@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
         long sz = ftell(f);
         fseek(f, 0, SEEK_SET);
         uint8_t* buf = (uint8_t*)malloc((size_t)sz);
-        fread(buf, 1, (size_t)sz, f);
+        size_t got = fread(buf, 1, (size_t)sz, f);
+        CHECK(got == (size_t)sz, "read v2 replay file");
         fclose(f);
         buf[120] ^= 0xFFu;
         f = fopen(pbad, "wb");
