@@ -95,9 +95,10 @@ cleanroom), `check_deps` OK, `check_flags` OK, `check_symbols` OK. Замер:
 **Golden-примечание (T-006):** смена `spin_dir` в `mt_default_desc.c` на канон `{+1,+1,-1,-1}`
 меняет хеши `det_hover`/`det_step`: траектория/поза совпадают, но из-за ulp-разницы моментов
 винтов по диагоналям сумма момента рыскания округляется иначе (≈1e-11 рад/с к тику 2780), что
-меняет `cp_state_hash`. Golden `tests/determinism/golden/{hover,step}.hashes` в T-006 не
-менялись (вне зоны владения) — требуется решение оркестратора/перегенерация в T-004.
-`free_fall`/`terminal`/`crash` не затронуты (нулевой вход).
+меняет `cp_state_hash`. По решению оркестратора эталоны перегенерированы в T-006:
+`tests/replays/{hover,step}.mtreplay` и `tests/determinism/golden/{hover,step}.hashes`
+(final: hover `0x196bac32aa1fb0d7`, step `0xa5bf636c4c12a905`); `free_fall`/`terminal`/`crash`
+не менялись (нулевой вход).
 
 **Не реализовано / PENDING:**
 - WASM-сборка и `--wasm`-гейты — PENDING (в среде Emscripten 3.1.40, нет `wasm-objdump`;
