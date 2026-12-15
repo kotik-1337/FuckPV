@@ -196,6 +196,28 @@ static void test_allocator(void) {
     CHECK(g_free_calls == 1, "custom free called once in destroy");
 }
 
+static _Alignas(16) unsigned char g_static_buf[65536];
+static void* static_alloc(void* ctx, size_t size, size_t align) {
+    (void)ctx;
+    (void)align;
+    if (size > sizeof(g_static_buf)) return NULL;
+    return g_static_buf;
+}
+
+static void test_alloc_missing_free(void) {
+    fc_config cfg = make_cfg();
+    mt_alloc a;
+    a.alloc = static_alloc;
+    a.free = NULL;
+    a.ctx = NULL;
+    fc_ctx* c = fc_create(&cfg, &a);
+    CHECK(c != NULL, "create with alloc and free=NULL");
+    if (c) {
+        fc_destroy(c); /* не должен вызывать libc free для чужой памяти */
+        CHECK(1, "destroy with alloc but free=NULL is safe");
+    }
+}
+
 /* Прогон nticks тиков с заданным RC/гироскопом, начиная с тика start. */
 static void run_fixed(fc_ctx* c, uint64_t start, uint16_t thr, uint16_t roll, uint16_t pitch,
                       uint16_t yaw, uint16_t aux, float gx, float gy, float gz, uint64_t nticks,
@@ -569,6 +591,24 @@ static void test_osd_bb_msp(void) {
         fc_destroy(ce);
     }
 
+    /* Загрузка глифа (путь Configurator/MSP) не должна влиять на fc_state_hash. */
+    {
+        fc_config cfg_h = make_cfg();
+        fc_ctx* h1 = fc_create(&cfg_h, NULL);
+        fc_ctx* h2 = fc_create(&cfg_h, NULL);
+        CHECK(h1 && h2, "glyph hash create");
+        if (h1 && h2) {
+            uint8_t g2[FC_OSD_GLYPH_BYTES];
+            memset(g2, 0x5A, sizeof(g2));
+            CHECK(fc_state_hash(h1) == fc_state_hash(h2), "glyph hash equal initially");
+            CHECK(fc_osd_upload_glyph(h1, 3u, g2) == 0, "glyph hash upload ok");
+            CHECK(fc_state_hash(h1) == fc_state_hash(h2),
+                  "glyph upload (font_rev) excluded from fc_state_hash");
+        }
+        if (h1) fc_destroy(h1);
+        if (h2) fc_destroy(h2);
+    }
+
     /* Blackbox/MSP заглушки. */
     fc_config cfg_bb = make_cfg();
     fc_ctx* c = fc_create(&cfg_bb, NULL);
@@ -609,6 +649,75 @@ static void test_loop_rates(void) {
         CHECK(out.tick_us == (uint32_t)(1999u * 125u), "tick_us = tick*125");
         fc_destroy(c);
     }
+}
+
+static void test_nan_inputs(void) {
+    fc_config cfg = make_cfg();
+    fc_ctx* a = fc_create(&cfg, NULL);
+    fc_ctx* b = fc_create(&cfg, NULL);
+    CHECK(a && b, "nan inputs create");
+    if (!a || !b) {
+        if (a) fc_destroy(a);
+        if (b) fc_destroy(b);
+        return;
+    }
+    fc_rc_input rc = make_rc(1600u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(a, &rc);
+    fc_set_rc(b, &rc);
+    fc_outputs oa, ob;
+    memset(&oa, 0, sizeof(oa));
+    memset(&ob, 0, sizeof(ob));
+    int finite = 1, armed_seen = 0;
+    uint64_t tick = 0;
+    /* 30 тиков с NaN/Inf в гироскопе, vbat, ibat. */
+    for (int k = 0; k < 30; k++) {
+        fc_sensors s = make_sensors(tick++, 0.0f, 0.0f, 0.0f);
+        if (k % 3 == 0) {
+            s.gyro_rad_s.x = MT_NAN;
+            s.vbat_v = MT_NAN;
+            s.ibat_a = MT_INF;
+        } else if (k % 3 == 1) {
+            s.gyro_rad_s.y = MT_INF;
+            s.gyro_rad_s.z = -MT_INF;
+            s.vbat_v = -MT_INF;
+        } else {
+            s.gyro_rad_s.x = MT_NAN;
+            s.gyro_rad_s.y = MT_NAN;
+            s.gyro_rad_s.z = MT_NAN;
+            s.ibat_a = MT_NAN;
+        }
+        fc_step(a, &s, &oa);
+        fc_step(b, &s, &ob);
+        if (oa.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED) armed_seen = 1;
+        for (int i = 0; i < 4; i++) {
+            if (!mt_is_finite(oa.motor_cmd[i]) || !mt_is_finite(oa.motor_rpm[i])) finite = 0;
+        }
+        if (!mt_is_finite(oa.vbat_v) || !mt_is_finite(oa.ibat_a)) finite = 0;
+    }
+    CHECK(finite, "NaN/Inf inputs -> finite outputs");
+    CHECK(armed_seen, "NaN/Inf test armed");
+    CHECK(outputs_numeric_equal(&oa, &ob), "NaN/Inf inputs deterministic outputs");
+    uint64_t ha = fc_state_hash(a);
+    uint64_t hb = fc_state_hash(b);
+    CHECK(ha == hb && ha != 0u, "NaN/Inf inputs -> equal hashes (no NaN in state)");
+
+    /* После нормальных датчиков выходы восстанавливаются и конечны. */
+    for (int k = 0; k < 400; k++) {
+        fc_sensors s = make_sensors(tick++, 0.0f, 0.0f, 0.0f);
+        fc_step(a, &s, &oa);
+        fc_step(b, &s, &ob);
+        for (int i = 0; i < 4; i++) {
+            if (!mt_is_finite(oa.motor_cmd[i])) finite = 0;
+        }
+    }
+    CHECK(finite, "normal sensors after NaN inputs -> finite");
+    CHECK(outputs_numeric_equal(&oa, &ob), "post-NaN outputs deterministic");
+    float avg = 0.0f;
+    for (int i = 0; i < 4; i++) avg += oa.motor_cmd[i];
+    CHECK(avg > 0.1f, "motors recover after NaN inputs");
+    CHECK(fc_state_hash(a) == fc_state_hash(b), "post-NaN equal hashes");
+    fc_destroy(a);
+    fc_destroy(b);
 }
 
 static void test_imu_internal_determinism(void) {
@@ -715,6 +824,7 @@ int main(void) {
     printf("-- cleanroom backend --\n");
     test_validate_config();
     test_allocator();
+    test_alloc_missing_free();
     test_arm_disarm();
     test_rate_setpoint_sign();
     test_throttle_response();
@@ -723,6 +833,7 @@ int main(void) {
     test_tick_resync();
     test_osd_bb_msp();
     test_loop_rates();
+    test_nan_inputs();
     test_imu_internal_determinism();
     test_benchmark();
 #else

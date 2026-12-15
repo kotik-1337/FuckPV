@@ -157,11 +157,19 @@ static void fc_biquad_lpf_init(fc_biquad* q, float f0, float fs, float qq) {
     q->z2 = 0.0f;
 }
 
-static float fc_biquad_process(fc_biquad* q, float x) {
+static float fc_biquad_process(fc_ctx* c, fc_biquad* q, float x) {
     float y = q->b0 * x + q->z1;
-    q->z1 = q->b1 * x - q->a1 * y + q->z2;
-    q->z2 = q->b2 * x - q->a2 * y;
-    return y;
+    float nz1 = q->b1 * x - q->a1 * y + q->z2;
+    float nz2 = q->b2 * x - q->a2 * y;
+    if (!mt_is_finite(y) || !mt_is_finite(nz1) || !mt_is_finite(nz2)) {
+        if (c) c->st.nan_count++;
+        q->z1 = 0.0f;
+        q->z2 = 0.0f;
+        return 0.0f;
+    }
+    q->z1 = mt_flushf(nz1);
+    q->z2 = mt_flushf(nz2);
+    return mt_flushf(y);
 }
 
 static uint16_t fc_cmd_to_dshot(float cmd) {
@@ -279,7 +287,8 @@ static void fc_inject_noise(fc_ctx* c, mt_vec3* gyro) {
     for (int i = 0; i < 3; i++) {
         float n_arw = mt_rng_gauss(&c->st.rng) * c->st.arw_sigma;
         float xi = mt_rng_gauss(&c->st.rng);
-        c->st.bias_g[i] = c->st.bias_g[i] * c->st.ou_a + c->st.ou_sigma * xi;
+        float nb = c->st.bias_g[i] * c->st.ou_a + c->st.ou_sigma * xi;
+        c->st.bias_g[i] = fc_sanitize(c, nb);
         float n_bb = mt_rng_gauss(&c->st.rng) * c->st.bb_sigma;
         out[i] = base[i] + c->st.bias_const + c->st.bias_g[i] + n_arw + n_bb;
         out[i] = fc_sanitize(c, out[i]);
@@ -293,14 +302,19 @@ static void fc_control_step(fc_ctx* c, const fc_sensors* s) {
     fc_state* st = &c->st;
     const float dt = st->dt_loop;
 
-    mt_vec3 gyro = s->gyro_rad_s;
+    /* Санитизация входного гироскопа до попадания в фильтры/состояние:
+     * NaN/Inf на входе не должны оседать в z1/z2 biquad и в хеше. */
+    mt_vec3 gyro;
+    gyro.x = fc_sanitize(c, s->gyro_rad_s.x);
+    gyro.y = fc_sanitize(c, s->gyro_rad_s.y);
+    gyro.z = fc_sanitize(c, s->gyro_rad_s.z);
     fc_inject_noise(c, &gyro);
 
     float g_in[3] = { gyro.x, gyro.y, gyro.z };
     int first = !st->was_armed;
     for (int i = 0; i < 3; i++) {
-        float y = fc_biquad_process(&st->gyro_lpf[i], g_in[i]);
-        st->gyro_filt[i] = fc_sanitize(c, y);
+        float y = fc_biquad_process(c, &st->gyro_lpf[i], g_in[i]);
+        st->gyro_filt[i] = y;
     }
     if (first) {
         for (int i = 0; i < 3; i++) {
@@ -490,8 +504,14 @@ fc_ctx* fc_create(const fc_config* cfg, const mt_alloc* alloc) {
 
 void fc_destroy(fc_ctx* c) {
     if (!c) return;
-    if (c->has_alloc && c->alloc.free) c->alloc.free(c->alloc.ctx, c);
-    else free(c);
+    if (c->has_alloc) {
+        /* Память выделена пользовательским alloc->alloc. Если free не задан,
+         * освободить её безопасно нельзя — не вызываем libc free для чужой
+         * памяти (см. docs/handoff/fc_sitl.md). */
+        if (c->alloc.free) c->alloc.free(c->alloc.ctx, c);
+        return;
+    }
+    free(c);
 }
 
 void fc_reset(fc_ctx* c, const fc_config* cfg) {
@@ -763,7 +783,8 @@ uint64_t fc_state_hash(const fc_ctx* c) {
     hb_u32(&b, c->st.osd_seq);
     hb_u32(&b, c->st.bb_bytes_written);
     hb_u32(&b, c->st.nan_count);
-    hb_u32(&b, c->osd.font_rev);
+    /* font_rev не хешируется: загрузка глифов идёт путём Configurator
+     * (MSP_OSD_CHAR_WRITE), а MSP-трафик исключён из fc_state_hash. */
     for (int i = 0; i < 3; i++) hb_f32(&b, c->st.bias_g[i]);
     for (int i = 0; i < 4; i++) hb_u64(&b, c->st.rng.s[i]);
 

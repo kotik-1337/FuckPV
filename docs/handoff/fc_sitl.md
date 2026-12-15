@@ -22,12 +22,18 @@
   AUX1 в low (гистерезис);
 - `fc_state_hash` — xxHash64 (`mt_xxh64`, seed 0) по канонической LE-раскладке (tick, режим,
   флаги, фильтры/интеграторы, гиро-фильтр, микшер/dshot/rpm, OSD/BB/NaN-счётчики, RNG/bias IMU);
-  MSP/CLI-трафик в хеш не входит;
+  MSP/CLI-трафик и `osd.font_rev` (путь Configurator `MSP_OSD_CHAR_WRITE`) в хеш не входят;
+- санитизация входов: компоненты `gyro_rad_s`, `vbat_v`, `ibat_a` и RNG/bias-состояние IMU
+  проверяются на конечность/денормали до попадания в фильтры и состояние; biquad при
+  нечисловом результате сбрасывает `z1/z2` (не оставляет NaN в состоянии и хеше), счётчик
+  `nan_count` инкрементится (R14);
 - `fc_validate_config`: проверяет NULL, `struct_size`, `abi_version`, `profile`, `loop_rate_hz`
   (2000/4000/8000), `gyro_model`, `imu_mode`, `osd.mode`, `osd.framerate_hz`, размеры OSD,
   `bb.device`, `rx.proto`, `board.cell_count`, `board.motor_pole_pairs`; текст ошибки в `err`;
 - выделение памяти только в `fc_create` (через `alloc` или libc `malloc`), освобождение в
-  `fc_destroy`; все буферы — поля `fc_ctx`; `fc_step` без аллокаций;
+  `fc_destroy`; если передан `alloc` с `alloc != NULL`, но `free == NULL`, память не
+  освобождается (нельзя безопасно вызвать libc `free` для чужого аллокатора); все буферы —
+  поля `fc_ctx`; `fc_step` без аллокаций;
 - IMU-режим `FC_IMU_INTERNAL`: детерминированный шум гироскопа (ARW, bias instability OU,
   turn-on bias/температурный дрейф, broadband) через RNG `core_math`, поток от `master_seed`;
 - безопасные заглушки: MSP/CLI (`fc_msp_rx/poll` → 0, `fc_msp_tx_pending` → 0,
@@ -40,7 +46,9 @@
 - нет Betaflight Configurator / CLI / MSP (нет разбора MSP-кадров и `diff all`);
 - нет Blackbox `.bbl` (запись/выгрузка пустая);
 - нет полного OSD (нет рендера строк/телеметрии, MAX7456/MSP DP только как пустой кадр +
-  встроенный шрифт; `FC_OSD_MODE_NONE` — штатный web-режим);
+  встроенный шрифт; `FC_OSD_MODE_NONE` — штатный web-режим); `fc_osd_frame` имеет фиксированные
+  массивы 30×16, поэтому `osd.cols/rows` в кадре ограничиваются 30×16, хотя `fc_validate_config`
+  допускает HD 53×20 (HD OSD вне MVP; `FC_OSD_FLAG_HD` выставляется, если `cols > 30`);
 - нет IMU-вибраций моторов/резонансов рамы (только шум гироскопа), нет акселерометра/AHRS,
   барометра, магнитометра, GPS, RSSI/failsafe (`FC_FLIGHT_MODE_FAILSAFE` не формируется);
 - PID-гейны и частоты фильтров фиксированы константами модуля: в замороженном `fc_config` нет
@@ -56,12 +64,14 @@
 
 **Тесты:** `tests/unit/test_fc_sitl.c` (зарегистрирован как `fc_sitl_unit`): общие ABI/lifecycle
 проверки выполняются и на `stub`, и на `cleanroom`; в `cleanroom` (`MT_FC_SITL_CLEANROOM`)
-дополнительно проверяются `fc_validate_config` (валидные/невалидные), allocator, ARM/DISARM и
-гистерезис, знак/направление реакции rate setpoint, throttle-отклик, ограничение интегратора,
-детерминизм (2×8000 тиков, reset/повтор, независимость от MSP), ресинхронизация тика, OSD/BB/MSP
-заглушки, профили 2/4/8 кГц, внутренний IMU-шум, замер `fc_step` (бюджет ≤60 мкс). Гейты:
-`ctest` 15/15 (stub и cleanroom), `check_deps` OK, `check_flags` OK, `check_symbols` OK.
-Замер: `docs/perf/fc_sitl.md` (~0.053 мкс/тик на 8к, бюджет 60).
+дополнительно проверяются `fc_validate_config` (валидные/невалидные), allocator (включая
+`alloc` без `free`), ARM/DISARM и гистерезис, знак/направление реакции rate setpoint,
+throttle-отклик, ограничение интегратора, детерминизм (2×8000 тиков, reset/повтор, независимость
+от MSP), ресинхронизация тика, OSD/BB/MSP заглушки (включая исключение загрузки глифа из хеша),
+профили 2/4/8 кГц, NaN/Inf-входы с восстановлением и детерминизмом, внутренний IMU-шум, замер
+`fc_step` (бюджет ≤60 мкс). Гейты: `ctest` 15/15 (stub и cleanroom), `check_deps` OK,
+`check_flags` OK, `check_symbols` OK. Замер: `docs/perf/fc_sitl.md` (~0.065 мкс/тик на 8к,
+бюджет 60).
 
 **Не реализовано / PENDING:**
 - WASM-сборка и `--wasm`-гейты — PENDING (в среде Emscripten 3.1.40, нет `wasm-objdump`;
