@@ -44,7 +44,7 @@ jobs:
       - name: Build (fc_sitl_bf + fc_sitl + mt_sim + tests)
         run: cmake --build build/linux-bf -j4
 
-      - name: Tests (ctest: unit + smoke + determinism)
+      - name: "Tests (ctest: unit + smoke + determinism)"
         run: ctest --test-dir build/linux-bf --output-on-failure
 
       - name: Smoke run (fc_sitl_bf_smoke)
