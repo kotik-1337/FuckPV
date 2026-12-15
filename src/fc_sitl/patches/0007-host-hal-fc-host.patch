@@ -1,7 +1,7 @@
 diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
 --- /dev/null
 +++ b/src/main/target/SITL/fc_host.c
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,483 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +/* fc_host.c — host-HAL слой Betaflight 4.5.1 для fc_sitl (desktop, T-008).
 + *
@@ -458,24 +458,28 @@ diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
 +    (void)bf_anchor_data_r;
 +    *data_count = 0;
 +    *bss_count = 0;
-+    if (__stop_bf_data > __start_bf_data) {
++    size_t sz = (size_t)(__stop_bf_data - __start_bf_data);
++    if (sz > 0) {
 +        data[*data_count].start = (void *)__start_bf_data;
-+        data[*data_count].size = (size_t)(__stop_bf_data - __start_bf_data);
++        data[*data_count].size = sz;
 +        (*data_count)++;
 +    }
-+    if (__stop_bf_data_rl > __start_bf_data_rl) {
++    sz = (size_t)(__stop_bf_data_rl - __start_bf_data_rl);
++    if (sz > 0) {
 +        data[*data_count].start = (void *)__start_bf_data_rl;
-+        data[*data_count].size = (size_t)(__stop_bf_data_rl - __start_bf_data_rl);
++        data[*data_count].size = sz;
 +        (*data_count)++;
 +    }
-+    if (__stop_bf_data_r > __start_bf_data_r) {
++    sz = (size_t)(__stop_bf_data_r - __start_bf_data_r);
++    if (sz > 0) {
 +        data[*data_count].start = (void *)__start_bf_data_r;
-+        data[*data_count].size = (size_t)(__stop_bf_data_r - __start_bf_data_r);
++        data[*data_count].size = sz;
 +        (*data_count)++;
 +    }
-+    if (__stop_bf_bss > __start_bf_bss) {
++    sz = (size_t)(__stop_bf_bss - __start_bf_bss);
++    if (sz > 0) {
 +        bss[0].start = (void *)__start_bf_bss;
-+        bss[0].size = (size_t)(__stop_bf_bss - __start_bf_bss);
++        bss[0].size = sz;
 +        *bss_count = 1;
 +    }
 +    return (*data_count > 0 && *bss_count > 0) ? 0 : 1;
