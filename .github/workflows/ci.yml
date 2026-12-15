@@ -77,6 +77,7 @@ jobs:
         env:
           QEMU_LD_PREFIX: /usr/aarch64-linux-gnu
           MT_RUN_PREFIX: qemu-aarch64 -L /usr/aarch64-linux-gnu
+          MT_EMULATED: "1"
         run: ctest --test-dir build/arm64 --output-on-failure
       - name: Gates (deps / flags / symbols)
         run: |

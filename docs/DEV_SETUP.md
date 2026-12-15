@@ -163,3 +163,7 @@ concurrency по `github.ref` (новый push отменяет предыдущ
 проверяет инструкции (SIMD/f64/atomics). `tests/unit/test_replay.c` проверяет результаты
 `fread`/`fwrite` (нужно для `-Werror=unused-result` в glibc Linux), в `tests/unit/test_presets.c`
 увеличен буфер под длинную строку (нужно для `-Werror=stringop-overflow` в glibc Linux).
+Для ARM64 под QEMU в CI выставлен `MT_EMULATED=1`: тесты по-прежнему проверяют функциональность,
+детерминизм и хеши, но пропускают проверки бюджета времени (`us/tick`) — они не имеют смысла под
+эмуляцией (QEMU даёт ~1.1–1.2× накладных расходов и превышает 25/10 мкс/тик); нативный x64
+(Linux/Windows/WASM) бюджеты проверяет.
