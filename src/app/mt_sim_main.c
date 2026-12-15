@@ -33,7 +33,7 @@
 #define SCEN_KI_STEP    0.010f  /* шаг интегратора по -vy */
 #define SCEN_GAS_LO     48.0f
 #define SCEN_GAS_HI     2047.0f
-#define SCEN_HOVER_FC_THROTTLE_US 1250u  /* RC газ около висения (калибруется прогоном) */
+#define SCEN_HOVER_FC_THROTTLE_US 1256u  /* RC газ висения/компенсации просадки (T-004) */
 
 typedef enum {
     SC_FREE_FALL,
