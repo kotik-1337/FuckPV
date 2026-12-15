@@ -63,7 +63,7 @@ WASM_SIMD_PREFIXES = ("f32x4.", "f64x2.", "i8x16.", "i16x8.", "i32x4.", "i64x2."
 ARM_DOUBLE_PREFIXES = re.compile(r"^(fadd|fsub|fmul|fdiv|fsqrt|fcvt|fcmp|fmax|fmin|fmadd|fmsub|fnmadd|fnmsub|fmov|fabs|fneg)$")
 INSTR_X86_RE = re.compile(r"^\s*[0-9a-fA-F]+:\s+(?:[0-9a-f]{2}\s+)+([a-z][a-z0-9._]*)\s*(.*)$")
 INSTR_ARM_RE = re.compile(r"^\s*[0-9a-fA-F]+:\s+[0-9a-f]{8}\s+([a-z][a-z0-9._]*)\s*(.*)$")
-INSTR_WASM_RE = re.compile(r"^\s*[0-9a-fA-F]+:\s+([a-z][a-z0-9._]*)\b\s*(.*)$")
+INSTR_WASM_RE = re.compile(r"^\s*[0-9a-fA-F]+:\s+(?:[0-9a-f]{2}\s+)+\|\s+([a-z][a-z0-9._]*)\b\s*(.*)$")
 
 
 def _utf8_stdio() -> None:
