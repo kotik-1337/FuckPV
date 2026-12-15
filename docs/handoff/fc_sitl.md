@@ -73,11 +73,50 @@ throttle-отклик, ограничение интегратора, детер
 `check_flags` OK, `check_symbols` OK. Замер: `docs/perf/fc_sitl.md` (~0.065 мкс/тик на 8к,
 бюджет 60).
 
+**Интеграция с mt_sim (T-004, ADR-023):**
+- `mt_sim` по умолчанию собирается с `MT_FC_BACKEND=cleanroom`; в default-сборке
+  зарегистрирован сценарий `hover_fc` (480 000 тиков = 60 с, `fc_step` 8 кГц) и ctest
+  `det_hover_fc` (`16/16`); stub-сборка — `15/15` без `hover_fc`.
+- Адаптер `src/app/mt_sim_fc.c/.h`: `fc_config` (High 8k/8k, `FC_GYRO_IDEAL`,
+  `FC_IMU_INTERNAL` — детерминированный шум от `master_seed`, `FC_OSD_MODE_NONE`,
+  `bb.enabled=0`, CRSF 16ch, board из пресета); RC-ZOH `rc_us[16]` в порядке AETR:
+  roll/pitch/yaw=1500, throttle=1250 мкс (`T_HOVER`), AUX1=1000 первые 2600 тиков
+  (325 мс для `arm_time_ms` ESC), затем 2000 (ARM).
+- `fc_sensors` из `cp_state`: `tick=0,1,2…` (ровно 1 `fc_step` на тик, счётчик синхронен);
+  `gyro_rad_s=st.gyro_body` (FRD, identity по ADR-023); `accel_m_s2=diag(1,1,-1)*st.accel_body`
+  (core_physics FRD в покое `(0,0,-g)` → контракт `(0,0,+9.80665)`; cleanroom accel не
+  использует); `vbat_v/ibat_a/valid_mask=GYRO|ACCEL|VBAT|IBAT`, `motor_cmd_applied`,
+  `esc_erpm=st.erpm`, `pose`, `temperature_c`, `airspeed_m_s`, `esc_temp_c`.
+- `cp_esc_input`: `dshot[i]=fc_out.dshot[i]` (преимущество ZOH: применяется со следующего
+  тика; на первом тике `dshot_valid=0`), `turtle_mode=0`, без подмены `motor_cmd`.
+- Хеш: `sim_state_hash = xxHash64(0, [cp_state_hash, fc_state_hash])` (16 Б LE) в FC-режиме;
+  см. `docs/handoff/mt_sim.md`, `docs/perf/mt_sim.md`.
+
+**Обнаруженный дефект cleanroom (T-004, не исправлялся — вне зоны задачи):**
+- При подключении к реальной физике `fc_cleanroom.c` даёт неустойчивый контур:
+  (1) микшер (`src/fc_sitl/fc_cleanroom.c:361-366`) предполагает иной порядок моторов,
+  чем принятый в проекте `FR, RL, FL, RR` (`mt_default_desc.c`, пресеты): его pitch-канал
+  (`m0+m1` против `m2+m3`) попадает на диагональные пары и создаёт **нулевой** физический
+  момент; yaw-канал (`m1+m3` против `m0+m2`) создаёт момент по pitch; (2) знак roll-канала
+  инвертирован относительно FRD: увеличение моторов 0,3 даёт отрицательный момент по x
+  (проверено временным harness: roll-паттерн → `ωx=-3.868`, pitch-паттерн → `ω=0`,
+  yaw-паттерн → `ωy=-3.877`). В результате при identity-гироскопе (FRD) roll-контур имеет
+  положительную обратную связь и расходится, pitch не управляется.
+- Дополнительно: `spin_dir` в `mt_default_desc.c` (`{1,-1,-1,1}`) расходится с пресетами
+  (`{1,-1,1,-1}`); оба варианта при порядке FR,RL,FL,RR дают вырожденную матрицу моментов.
+- Рекомендация: отдельной задачей исправить маппинг мотора/осей в `fc_cleanroom` (или
+  согласованно с физикой/presets через ADR), затем перегенерировать golden `hover_fc`.
+  В `tests/unit/test_fc_sitl.c` тест знаков микшера проверяет только внутренние разности
+  каналов FC, а не физический момент, поэтому дефект не был пойман в T-003.
+- Golden `hover_fc` в T-004 снят на текущем (неустойчивом) поведении при `T_HOVER=1250`:
+  финал 60 с `y=-517,033 м`, `vy=-29,308 м/с`, `vbat=21,337 В`, `dshot` 0…2047, 1 respawn,
+  `nan=0`; это детерминированно и воспроизводимо, но не является висением.
+
 **Не реализовано / PENDING:**
 - WASM-сборка и `--wasm`-гейты — PENDING (в среде Emscripten 3.1.40, нет `wasm-objdump`;
   проверка на Emscripten 7.0.5/Node 24.19.0 — на CI);
 - Linux/ARM64/MSVC — PENDING (CI).
 
-**Следующий шаг (T-004):** интеграция реального ZOH-входа FC в `mt_sim`/`core_physics`:
-hover-реплей 60 с с `fc_step` 8 кГц и `cp_state_hash` с `fc_hash`; выбор бэкенда `cleanroom`
-для web-цели. Desktop Betaflight 4.5.1 host-HAL — T-005 (blocked до Linux CI/clang-cl).
+**Следующий шаг:** исправить дефект маппинга микшера/осей cleanroom (см. выше) и
+перегенерировать golden `hover_fc`; Desktop Betaflight 4.5.1 host-HAL — T-005 (blocked до
+Linux CI/clang-cl).
