@@ -56,5 +56,5 @@ jobs:
       - name: Gate check_flags (R2, compile_commands.json)
         run: python3 scripts/check_flags.py --compile-commands build/linux-bf/compile_commands.json
 
-      - name: Gate check_symbols (lambda: libm/threads/time/FMA)
+      - name: "Gate check_symbols (lambda: libm/threads/time/FMA)"
         run: python3 scripts/check_symbols.py --build-dir build/linux-bf --platform linux
