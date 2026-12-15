@@ -160,7 +160,8 @@ concurrency по `github.ref` (новый push отменяет предыдущ
 
 Примечание (T-007): `scripts/check_symbols.py` исправлен — парсер `wasm-objdump -d` разбирает
 фактический формат строк (`<addr>: <bytes> | <mnemonic>`), поэтому WASM-дизассемблер-скан реально
-проверяет инструкции (SIMD/f64/atomics). `tests/unit/test_replay.c` проверяет результаты
+проверяет инструкции (SIMD/f64/atomics); для ARM64 `fmov` между GPR (`x/w`) и FPR (`d`) —
+побитовая передача, а не double-арифметика, и не считается нарушением. `tests/unit/test_replay.c` проверяет результаты
 `fread`/`fwrite` (нужно для `-Werror=unused-result` в glibc Linux), в `tests/unit/test_presets.c`
 увеличен буфер под длинную строку (нужно для `-Werror=stringop-overflow` в glibc Linux).
 Для ARM64 под QEMU в CI выставлен `MT_EMULATED=1`: тесты по-прежнему проверяют функциональность,

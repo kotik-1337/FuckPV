@@ -204,8 +204,12 @@ def scan_disasm_obj(obj: Path, objdump: str, platform: str, check_double: bool,
                 violations.append({"kind": "double", "where": f"{obj.name}:{module}",
                                    "detail": line.strip()[:120]})
             elif (ARM_DOUBLE_PREFIXES.match(mnem) and re.search(r"\bd\d+\b", rest)):
-                violations.append({"kind": "double", "where": f"{obj.name}:{module}",
-                                   "detail": line.strip()[:120]})
+                # fmov между GPR (x/w) и FPR (d) — побитовая передача, не double-арифметика.
+                gpr_fpr_move = (mnem == "fmov" and re.match(
+                    r"^(?:[xw]\d+,\s*d\d+|d\d+,\s*[xw]\d+)\b", rest.strip()) is not None)
+                if not gpr_fpr_move:
+                    violations.append({"kind": "double", "where": f"{obj.name}:{module}",
+                                       "detail": line.strip()[:120]})
     return violations
 
 
