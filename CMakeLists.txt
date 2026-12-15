@@ -149,7 +149,7 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
     __TARGET__="SITL" __REVISION__="4.5.1" __CONFIG_REVISION__="none")
   target_link_libraries(fc_sitl_bf PUBLIC mt_deterministic)
   target_compile_options(fc_sitl_bf PRIVATE
-    -include "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_host_compat.h")
+    "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_host_compat.h")
   foreach(src IN LISTS MT_BF_UPSTREAM_SOURCES)
     set_source_files_properties("${src}" PROPERTIES COMPILE_OPTIONS "-w")
   endforeach()
