@@ -818,6 +818,14 @@ if(MT_BUILD_TESTS)
               --c-checker "$<TARGET_FILE:test_render_retro_level>"
               --level-dir "${CMAKE_SOURCE_DIR}/levels/bando"
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/level_bando_test")
+    add_test(NAME level_race_ring_test
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_race_ring.py"
+              --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
+              --mtbake "$<TARGET_FILE:mtbake>"
+              --level-dir "${CMAKE_SOURCE_DIR}/levels/race_ring"
+              --layout-plan "${CMAKE_SOURCE_DIR}/docs/current_research/02_level_race_ring/layout_plan.json"
+              --c-checker "$<TARGET_FILE:test_render_retro_level>"
+              --workdir "${CMAKE_CURRENT_BINARY_DIR}/level_race_ring")
   endif()
 
   add_test(NAME check_symbols_selftest
