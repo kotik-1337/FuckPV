@@ -1,0 +1,283 @@
+{
+  "schema": "mt_bando_layout_plan-0.1",
+  "status": "research-plan",
+  "source": "docs/current_research/03_level_bando/report.md",
+  "date": "2026-12-16",
+  "note": "Proposal for T-041 (content bando). All tri/draw-call/luxel values are ESTIMATES, to be verified by generators, mtool validate, rr_ref/GL and mt_gl_smoke --bench. Not a level.json: missing asset URIs, colliders and triggers are filled in T-041.",
+  "level": {
+    "id": "bando",
+    "name": "Bando: Cekh 9 (Abandoned Yard 9)",
+    "mode": "freestyle",
+    "class": "5inch_freestyle",
+    "license": "CC0-1.0",
+    "bounds": {
+      "min": [-80.0, -2.0, -60.0],
+      "max": [80.0, 44.0, 60.0]
+    },
+    "geometry_mode": "grid",
+    "grid": {
+      "cell_size_m": 24.0,
+      "pvs_mode": "heightfield",
+      "pvs_eye_height_m": 1.5
+    },
+    "fog": {
+      "mode": "linear",
+      "start_m": 55.0,
+      "end_m": 200.0,
+      "color": [0.62, 0.60, 0.56],
+      "density": 0.004,
+      "height_falloff": 0.2,
+      "ground_z": 0.0
+    },
+    "sun": {
+      "direction": [-0.36, 0.55, 0.75],
+      "color": [1.0, 0.86, 0.68],
+      "intensity": 2.0,
+      "angular_radius_deg": 0.8,
+      "disc": true
+    },
+    "ambient": {
+      "color": [0.22, 0.25, 0.30],
+      "intensity": 1.0
+    },
+    "sky": {
+      "kind": "gradient",
+      "zenith_color": [0.20, 0.27, 0.38],
+      "horizon_color": [0.72, 0.63, 0.50],
+      "ground_color": [0.18, 0.16, 0.14],
+      "clouds": {
+        "coverage": 0.50,
+        "scale": 1.2,
+        "speed_m_s": 2.5,
+        "height_m": 950.0
+      },
+      "stars": false
+    },
+    "lightmap": {
+      "page_size": 512,
+      "format": "rgb565",
+      "max_pages": 6,
+      "default_luxels_per_meter": 6.0,
+      "overbright_scale": 2.0,
+      "bounce": 1
+    },
+    "spawns": [
+      {
+        "id": "sp_freestyle",
+        "kind": "freestyle",
+        "drone_class": "5inch_freestyle",
+        "position": [14.0, 1.6, 34.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "altitude_agl_m": 1.6
+      },
+      {
+        "id": "sp_respawn",
+        "kind": "respawn",
+        "drone_class": "5inch_freestyle",
+        "position": [14.0, 1.8, 30.0],
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "altitude_agl_m": 1.8
+      }
+    ],
+    "preview_camera": {
+      "position": [58.0, 26.0, 54.0],
+      "yaw_deg": 222.0,
+      "pitch_deg": -18.0,
+      "fov_h_deg": 90.0,
+      "cam_tilt_deg": 0.0,
+      "note": "approximate; verify with mtool preview"
+    }
+  },
+  "zones": [
+    {
+      "id": "yard",
+      "name": "Glavnyy dvor / start",
+      "rect_xz": [[-10.0, 38.0], [2.0, 42.0]],
+      "landmarks": ["spawn", "arch portal (west edge)", "crane (NE)", "hangar portals (N)", "frame (E)"],
+      "challenge": "start apron, low pass under pipe rack / arch, power loop around silo"
+    },
+    {
+      "id": "hangar_a",
+      "name": "Hangar A (Cekh-1)",
+      "center": [-40.0, 0.0, -24.0],
+      "footprint_m": [36.0, 22.0],
+      "height_m": 10.0,
+      "openings": [
+        {"wall": "south", "size_m": [8.0, 6.0], "purpose": "main garage gate"},
+        {"wall": "west", "size_m": [1.4, 2.2], "purpose": "personnel door"},
+        {"wall": "north", "size_m": [2.2, 2.6], "purpose": "narrow service gap"},
+        {"wall": "roof", "size_m": [8.0, 6.0], "center_offset": [0.0, 0.0], "purpose": "skylight hole, vertical exit"}
+      ],
+      "interior": ["gantry beam at y=7 m", "catwalk along north wall at y=5 m", "crates and barrels"],
+      "challenge": "fly in through 8x6 gate, pass under gantry, climb out through 8x6 roof hole"
+    },
+    {
+      "id": "hangar_b",
+      "name": "Hangar B (tunnel hall)",
+      "center": [34.0, 0.0, -30.0],
+      "footprint_m": [28.0, 18.0],
+      "height_m": 12.0,
+      "openings": [
+        {"wall": "south", "size_m": [8.0, 6.0], "purpose": "tunnel entry"},
+        {"wall": "north", "size_m": [8.0, 6.0], "purpose": "tunnel exit"},
+        {"wall": "west", "size_m": [4.0, 4.0], "purpose": "side entry"},
+        {"wall": "east", "size_m": [2.0, 2.0], "center_y_m": 5.0, "purpose": "window gap"}
+      ],
+      "interior": ["roof trusses every 6 m", "overhead ducts near roof"],
+      "challenge": "straight 18 m tunnel, side entry/exit, climb over roof"
+    },
+    {
+      "id": "container",
+      "name": "Container maze",
+      "rect_xz": [[-34.0, -12.0], [4.0, 32.0]],
+      "containers_total": 24,
+      "container_size_m": [6.06, 2.59, 2.44],
+      "canyon_width_m": 2.6,
+      "stack_heights": [1, 2, 3],
+      "bridge_height_m": 5.2,
+      "roofed_canyon_clearance_m": 2.6,
+      "challenge": "narrow canyon passes, container bridge fly-under, climb over stack, container tunnel"
+    },
+    {
+      "id": "frame",
+      "name": "Construction frame + scaffolding",
+      "center": [50.0, 0.0, 18.0],
+      "footprint_m": [18.0, 14.0],
+      "floors": 4,
+      "floor_height_m": 3.5,
+      "height_m": 14.0,
+      "scaffold_tower": {
+        "rect_xz": [[38.5, 41.0], [12.0, 18.0]],
+        "height_m": 14.0,
+        "platforms_y_m": [3.5, 7.0, 10.5, 14.0]
+      },
+      "floor_openings_m": [2.0, 2.0],
+      "challenge": "climb around columns/floor openings, exit open end, dive from 14 m"
+    },
+    {
+      "id": "silo_pipe",
+      "name": "Silo + pipe rack",
+      "silo": {"center": [-6.0, 0.0, -44.0], "radius_m": 4.0, "height_m": 24.0, "ring_platform_y_m": 16.0},
+      "pipe_rack": {
+        "from": [-22.0, 6.5, -24.0],
+        "to": [20.0, 6.5, -26.0],
+        "length_m": 42.0,
+        "pipes": 2,
+        "pipe_diameter_m": 1.4,
+        "support_step_m": 6.0,
+        "clearance_under_m": 5.1
+      },
+      "challenge": "over/under pipe rack, power loop around silo, climb to ring platform"
+    },
+    {
+      "id": "arch",
+      "name": "Arch portal (culvert)",
+      "rect_xz": [[-12.0, 0.0], [14.0, 24.0]],
+      "length_m": 12.0,
+      "outer_width_m": 10.0,
+      "outer_height_m": 5.5,
+      "opening_m": [5.0, 4.5],
+      "challenge": "short arch tunnel between yard and container maze"
+    },
+    {
+      "id": "crane",
+      "name": "Tower crane",
+      "base": [62.0, 0.0, -12.0],
+      "mast_m": [2.0, 34.0, 2.0],
+      "jib_length_m": 20.0,
+      "jib_y_m": 32.5,
+      "jib_direction": [-1.0, 0.0, 0.0],
+      "counter_jib_m": 6.0,
+      "challenge": "top landmark and altitude dive line"
+    },
+    {
+      "id": "perimeter",
+      "name": "Perimeter fence + warning band",
+      "fence_rect_xz": [[-72.0, 72.0], [-52.0, 52.0]],
+      "fence_height_m": 4.0,
+      "warning_band": {"abs_x_from_m": 68.0, "abs_z_from_m": 48.0, "y_from_m": 36.0},
+      "respawn_ring": {"abs_x_from_m": 78.0, "abs_z_from_m": 58.0, "y_from_m": 42.0},
+      "note": "invisible hard wall = world.bounds; timer 5-10 s is a gameplay/app feature not present in schema (see report open questions)"
+    }
+  ],
+  "track_elements": {
+    "hardcoded_timer": false,
+    "represent_as": "ordinary props[] (no gates[]/checkpoints[]/triggers mechanics); track layer design belongs to 01_levels_common",
+    "elements": [
+      {"type": "freestyle hoop/arch marker", "count": 4, "mesh_est_tris": 140, "collider": "none"},
+      {"type": "flag on pole", "count": 6, "dynamic": true, "mesh_est_tris": 48, "pole_tris": 24},
+      {"type": "banner/sign", "count": 6, "mesh_est_tris": 18},
+      {"type": "ground arrow decal quad", "count": 12, "mesh_est_tris": 2},
+      {"type": "traffic cone / barrier", "count": 16, "mesh_est_tris": 16}
+    ]
+  },
+  "budget_estimates": {
+    "triangles_level_l0_est": {
+      "ground_markings": 1400,
+      "hangar_a": 5200,
+      "hangar_b": 5800,
+      "container_stacks_24": 1440,
+      "frame_and_scaffold": 5300,
+      "silo_and_pipe_rack": 2000,
+      "crane": 1200,
+      "arch_portal": 550,
+      "perimeter_fence": 1200,
+      "interior_dressing": 2500,
+      "misc_static_props": 4000,
+      "track_elements": 1250,
+      "subtotal": 31840,
+      "detail_props": 7200,
+      "detailing_reserve": 15000,
+      "total_range_est": [39400, 64400]
+    },
+    "draw_calls_est": {
+      "world_static": [21, 32],
+      "props_static_merged": [8, 12],
+      "dynamic_flags": 6,
+      "track_markers_merged": 2,
+      "alpha_decals": 1,
+      "level_total": [38, 55],
+      "frame_total_with_sky_post_osd_ui": [47, 70]
+    },
+    "vram_est": {
+      "textures_desktop_dxt1_mib": 2.0,
+      "textures_web_rgb565_rgba8_mib": 5.9,
+      "lightmaps_3_4_pages_rgb565_mib": 1.5,
+      "geometry_mib": 2.0,
+      "buffers_mib": 2.0,
+      "render_targets_mib": 11.0,
+      "total_desktop_est_mib": 18.5,
+      "total_web_est_mib": 22.4
+    },
+    "lightmap_est": {
+      "luxels_est": 438000,
+      "page_area_luxels": 262144,
+      "pages_used_est": [3, 4],
+      "max_pages": 6
+    },
+    "dynamic_props_count": 6,
+    "gates_count": 0,
+    "checkpoints_count": 0,
+    "colliders_preferred_types": ["box", "convex"],
+    "trimesh_colliders": 0
+  },
+  "textures": [
+    {"file": "asphalt_yard_512.png", "size": [512, 512], "type": "opaque", "tileable": true},
+    {"file": "concrete_wall_512.png", "size": [512, 512], "type": "opaque", "tileable": true},
+    {"file": "concrete_floor_512.png", "size": [512, 512], "type": "opaque", "tileable": true},
+    {"file": "metal_corrugated_rust_512.png", "size": [512, 512], "type": "opaque", "tileable": true},
+    {"file": "metal_painted_rust_512.png", "size": [512, 512], "type": "opaque", "tileable": true},
+    {"file": "prop_atlas_512.png", "size": [512, 512], "type": "opaque_atlas_2x2", "tileable": false},
+    {"file": "concrete_raw_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "metal_galvanized_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "brick_old_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "wood_planks_old_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "hazard_stripes_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "roof_tar_gravel_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "flag_cloth_256.png", "size": [256, 256], "type": "opaque", "tileable": true},
+    {"file": "detail_noise_256.png", "size": [256, 256], "type": "r8", "tileable": true},
+    {"file": "weeds_256.png", "size": [256, 256], "type": "rgba8", "tileable": false},
+    {"file": "banner_bando_256x64.png", "size": [256, 64], "type": "rgba8", "tileable": false},
+    {"file": "arrow_decal_128.png", "size": [128, 128], "type": "rgba8", "tileable": false}
+  ]
+}
