@@ -1123,10 +1123,15 @@ golden/хешей. Cleanroom/stub-сборки и golden (`hover_fc` `0x84808355
 ### Тесты и гейты (T-016)
 - Приёмка: `ctest` default cleanroom 19/19, stub 18/18 (Windows GCC, локально);
   `check_deps`/`check_flags`/`check_symbols` PASS; `run_determinism.py` 6/6 OK (golden без
-  изменений); CI `betaflight-desktop` — ctest 25/25 (включая `fc_sitl_bf_bench`,
-  `fc_sitl_bf_msp` с фикстурой) и `det_hover_bf` PASS; `ci` (4 платформы) 19/19.
+  изменений); CI `betaflight-desktop` run `49681719641` (PR #18): ctest **25/25** (включая
+  `fc_sitl_bf_bench` 0.54 с и `fc_sitl_bf_msp` с фикстурой, checks=158), `det_hover_bf` Passed
+  1.64 с, `BENCH mt_sim hover_bf: 1.599 s wall`, `check_flags` 129, `check_symbols`
+  7 библиотек/88333 инструкции; `ci` run `49681719735` (4 платформы) — 19/19.
 - Локально (Windows reference-сборка bf-src + патчи 0001–0019): `test_fc_sitl_bf_bench`
-  проверки 28/28; `test_fc_sitl_bf_msp` 158/158, транскрипт 2410 Б совпадает с фикстурой.
+  проверки 28/28 (0.840 / 1.360 / 1.370 / 2.430 мкс/тик); `test_fc_sitl_bf_msp` 158/158,
+  транскрипт 2410 Б совпадает с фикстурой; в CI (Linux) фикстура также совпала побайтово.
+  CI bench-числа (`bf_armed_pid` 0.570, `bf_msp_crsf_rpm` 1.186, `bf_osd_bb` 1.024,
+  `bf_imu_noise` 2.340 мкс/тик) — `docs/perf/fc_sitl.md`, T-016.
 - Как воспроизвести bench на Linux:
   ```
   bash scripts/bench_betaflight.sh
