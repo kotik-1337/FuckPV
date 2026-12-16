@@ -207,8 +207,10 @@ static int mock_attrib_type[MOCK_MAX_ATTRIBS];
 static int mock_attrib_norm[MOCK_MAX_ATTRIBS];
 static int mock_attrib_stride[MOCK_MAX_ATTRIBS];
 static int mock_attrib_offset[MOCK_MAX_ATTRIBS];
+#ifndef __EMSCRIPTEN__
 static int mock_saw_world_ca_attrib;
 static int mock_saw_prop_uv_attrib;
+#endif
 static mock_draw mock_draws[MOCK_MAX_DRAWS];
 static int mock_draw_count;
 static float mock_last_m4[16];
@@ -299,8 +301,10 @@ static void reset_mock(void) {
     memset(mock_attrib_norm, 0, sizeof(mock_attrib_norm));
     memset(mock_attrib_stride, 0, sizeof(mock_attrib_stride));
     memset(mock_attrib_offset, 0, sizeof(mock_attrib_offset));
+#ifndef __EMSCRIPTEN__
     mock_saw_world_ca_attrib = 0;
     mock_saw_prop_uv_attrib = 0;
+#endif
     memset(mock_draws, 0, sizeof(mock_draws));
     mock_draw_count = 0;
     memset(mock_last_m4, 0, sizeof(mock_last_m4));
@@ -1170,6 +1174,7 @@ static void mock_vertex_attrib_pointer(rr_gl_uint index, rr_gl_int size,
     mock_attrib_norm[index] = (int)normalized;
     mock_attrib_stride[index] = (int)stride;
     mock_attrib_offset[index] = (int)(uintptr_t)pointer;
+#ifndef __EMSCRIPTEN__
     /* D-22 / T-037 canonical layouts:
      *   RR_VF_WORLD slot 4 = ca u8 at offset 15 (size 1, normalized ubyte)
      *   RR_VF_PROP  a_uv0 at offset 20 (after pos/nrm/color) */
@@ -1183,6 +1188,7 @@ static void mock_vertex_attrib_pointer(rr_gl_uint index, rr_gl_int size,
         (uintptr_t)pointer == 20u) {
         mock_saw_prop_uv_attrib = 1;
     }
+#endif
 }
 
 static void mock_enable_vertex_attrib_array(rr_gl_uint index) {
