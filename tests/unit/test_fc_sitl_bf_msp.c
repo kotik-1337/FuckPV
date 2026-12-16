@@ -324,6 +324,36 @@ static int load_fixture_hex(const char* path, uint8_t* out, size_t cap, size_t* 
     return 0;
 }
 
+/* Нормализация compile-time штампа сборки (`__DATE__ / __TIME__` в `version`/
+ * `diff all` выводе Betaflight): фикстура должна быть воспроизводима между
+ * сборками/платформами, поэтому сам штамп заменяется на <BUILD_DATE_TIME>,
+ * остальные байты транскрипта сохраняются побайтово. */
+static void tr_normalize_build_stamps(void) {
+    static const char prefix[] = "# Betaflight / SITL (SITL) 4.5.1 ";
+    static const char suffix[] = " (4.5.1) MSP API:";
+    static const char repl[] = "<BUILD_DATE_TIME>";
+    const size_t plen = strlen(prefix);
+    const size_t slen = strlen(suffix);
+    const size_t rlen = strlen(repl);
+    size_t scan = 0u;
+    while (scan + plen <= g_tr_len) {
+        size_t i = scan;
+        while (i + plen <= g_tr_len && memcmp(g_tr + i, prefix, plen) != 0) i++;
+        if (i + plen > g_tr_len) break;
+        const size_t stamp = i + plen;
+        size_t j = stamp;
+        while (j + slen <= g_tr_len && memcmp(g_tr + j, suffix, slen) != 0) j++;
+        if (j + slen > g_tr_len) break;
+        const size_t oldlen = j - stamp;
+        if (rlen <= oldlen) {
+            memmove(g_tr + stamp + rlen, g_tr + j, g_tr_len - j);
+            memcpy(g_tr + stamp, repl, rlen);
+            g_tr_len = g_tr_len - oldlen + rlen;
+        }
+        scan = stamp + (rlen <= oldlen ? rlen : oldlen);
+    }
+}
+
 static int write_fixture_hex(const char* path) {
     FILE* f = fopen(path, "wb");
     if (!f) return -1;
@@ -905,6 +935,7 @@ static void test_configurator_e2e(const char* fixture_path, int emit) {
     fc_get_stats(c, &st);
     CHECK(st.msp_dropped == 0u, "e2e: no dropped MSP bytes");
     CHECK(g_tr_overflow == 0, "e2e: transcript within capacity");
+    tr_normalize_build_stamps();
     printf("e2e transcript bytes=%zu\n", g_tr_len);
 
     if (emit) {

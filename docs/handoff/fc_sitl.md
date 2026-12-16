@@ -1086,9 +1086,11 @@ golden/хешей. Cleanroom/stub-сборки и golden (`hover_fc` `0x84808355
   `MSP_BOARD_INFO` (`SITL`), `MSP_STATUS`; вход в CLI `#`, команды `version`, `status`,
   `diff all` (1360 Б после патча 0019), `save` (подтверждение + `FC_STATUS_REBOOT_REQUIRED`);
   `fc_msp_disconnect()`, повторное подключение (MSP-хендшейк + CLI `version`).
-  Запросы и ответы (MSP-кадры и CLI-текст) пишутся в байтовый транскрипт (2425 Б) и
-  побайтово сверяются с эталоном `tests/fixtures/bf_configurator_e2e_transcript.hex`
-  (ctest передаёт путь к фикстуре аргументом; `--emit <path>` перегенерирует эталон).
+  Запросы и ответы (MSP-кадры и CLI-текст) пишутся в байтовый транскрипт (2410 Б; в нём
+  compile-time штамп сборки в выводе `version`/`diff all` нормализован в `<BUILD_DATE_TIME>`,
+  остальные байты — как есть) и побайтово сверяются с эталоном
+  `tests/fixtures/bf_configurator_e2e_transcript.hex` (ctest передаёт путь к фикстуре
+  аргументом; `--emit <path>` перегенерирует эталон).
   Test checks: 120 → 158 (локальная reference-сборка, 0 падений).
 - **Проверка GUI-приложений на машине:** установлен **Betaflight Configurator 10.9.0**
   (`C:\Program Files\Betaflight\Betaflight-Configurator\betaflight-configurator.exe`,
@@ -1124,7 +1126,7 @@ golden/хешей. Cleanroom/stub-сборки и golden (`hover_fc` `0x84808355
   изменений); CI `betaflight-desktop` — ctest 25/25 (включая `fc_sitl_bf_bench`,
   `fc_sitl_bf_msp` с фикстурой) и `det_hover_bf` PASS; `ci` (4 платформы) 19/19.
 - Локально (Windows reference-сборка bf-src + патчи 0001–0019): `test_fc_sitl_bf_bench`
-  проверки 28/28; `test_fc_sitl_bf_msp` 158/158, транскрипт 2425 Б совпадает с фикстурой.
+  проверки 28/28; `test_fc_sitl_bf_msp` 158/158, транскрипт 2410 Б совпадает с фикстурой.
 - Как воспроизвести bench на Linux:
   ```
   bash scripts/bench_betaflight.sh
