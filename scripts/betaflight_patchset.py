@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 PATCH_HINTS = [
@@ -35,22 +36,27 @@ PATCH_HINTS = [
 
 
 def find_tool(names: list[str], hints: list[str]) -> str | None:
-    for name in names:
-        found = shutil.which(name)
-        if found:
-            return found
+    # Известные каталоги Git for Windows/msys важнее PATH: на раннере в PATH
+    # может найтись посторонний patch.exe (например, из Strawberry Perl).
     for hint in hints:
         for name in names:
             cand = Path(hint) / name
             if cand.is_file():
                 return str(cand)
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
     return None
 
 
-def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+def run(cmd: list[str], cwd: Path | None = None, timeout: int = 120) -> tuple[int, str]:
     try:
         p = subprocess.run(cmd, cwd=str(cwd) if cwd else None, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace")
+                           stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        return 124, f"timeout {timeout}s: {exc.cmd}"
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, str(exc)
     out = (p.stdout or "") + (p.stderr or "")
@@ -93,6 +99,30 @@ def normalize_targets(src_dir: Path, patch_bytes: bytes) -> None:
             p.write_bytes(data.replace(b"\r\n", b"\n"))
 
 
+def _apply_with_patch(src_dir: Path, lf_patch: Path, patch_exe: str) -> tuple[bool, str]:
+    rc, out = run([patch_exe, "-p1", "--forward", "--batch", "--dry-run",
+                   "-d", str(src_dir), "-i", str(lf_patch)])
+    if rc != 0:
+        return False, f"patch --dry-run (rc={rc}): {out}"
+    rc, out = run([patch_exe, "-p1", "--forward", "--batch",
+                   "-d", str(src_dir), "-i", str(lf_patch)])
+    if rc == 0:
+        return True, ""
+    return False, f"patch (rc={rc}): {out}"
+
+
+def _apply_with_git(src_dir: Path, lf_patch: Path, git_exe: str) -> tuple[bool, str]:
+    rc, out = run([git_exe, "-C", str(src_dir), "apply", "--check",
+                   "--whitespace=nowarn", "-p1", str(lf_patch)])
+    if rc != 0:
+        return False, f"git apply --check (rc={rc}): {out}"
+    rc, out = run([git_exe, "-C", str(src_dir), "apply",
+                   "--whitespace=nowarn", "-p1", str(lf_patch)])
+    if rc == 0:
+        return True, ""
+    return False, f"git apply (rc={rc}): {out}"
+
+
 def apply_one(src_dir: Path, patch_file: Path, patch_exe: str | None,
               git_exe: str | None, tmp_dir: Path) -> tuple[bool, str]:
     lf_patch = normalize_patch(patch_file, tmp_dir)
@@ -100,29 +130,25 @@ def apply_one(src_dir: Path, patch_file: Path, patch_exe: str | None,
     normalize_targets(src_dir, patch_bytes)
     logs: list[str] = []
 
-    if patch_exe:
-        rc, out = run([patch_exe, "-p1", "--forward", "--batch", "--dry-run",
-                       "-d", str(src_dir), "-i", str(lf_patch)])
-        if rc == 0:
-            rc, out = run([patch_exe, "-p1", "--forward", "--batch",
-                           "-d", str(src_dir), "-i", str(lf_patch)])
-            if rc == 0:
-                return True, ""
-            logs.append(f"patch: {out}")
-        else:
-            logs.append(f"patch --dry-run: {out}")
+    # На Windows git apply надёжнее GNU patch (msys/patch.exe может зависнуть
+    # на перенаправленных потоках GitHub Actions); GNU patch оставлен фолбэком.
+    attempts: list[tuple[str, Callable[[], tuple[bool, str]]]] = []
+    if os.name == "nt":
+        if git_exe:
+            attempts.append(("git", lambda: _apply_with_git(src_dir, lf_patch, git_exe)))
+        if patch_exe:
+            attempts.append(("patch", lambda: _apply_with_patch(src_dir, lf_patch, patch_exe)))
+    else:
+        if patch_exe:
+            attempts.append(("patch", lambda: _apply_with_patch(src_dir, lf_patch, patch_exe)))
+        if git_exe:
+            attempts.append(("git", lambda: _apply_with_git(src_dir, lf_patch, git_exe)))
 
-    if git_exe:
-        rc, out = run([git_exe, "-C", str(src_dir), "apply", "--check",
-                       "--whitespace=nowarn", "-p1", str(lf_patch)])
-        if rc == 0:
-            rc, out = run([git_exe, "-C", str(src_dir), "apply",
-                           "--whitespace=nowarn", "-p1", str(lf_patch)])
-            if rc == 0:
-                return True, ""
-            logs.append(f"git apply: {out}")
-        else:
-            logs.append(f"git apply --check: {out}")
+    for _, attempt in attempts:
+        ok, log = attempt()
+        if ok:
+            return True, ""
+        logs.append(log)
     return False, "\n".join(logs)
 
 
@@ -158,16 +184,17 @@ def main() -> int:
     if not patch_exe and not git_exe:
         print("ERROR: не найдены ни patch, ни git", file=sys.stderr)
         return 1
-    print(f"bf-src: patch={patch_exe}, git={git_exe}")
+    print(f"bf-src: patch={patch_exe}, git={git_exe}", flush=True)
 
     with tempfile.TemporaryDirectory(prefix="mt_bf_patch_") as td:
         tmp_dir = Path(td)
         for p in patches:
+            print(f"bf-src: применение {p.name}...", flush=True)
             ok, log = apply_one(src_dir, p, patch_exe, git_exe, tmp_dir)
             if not ok:
-                print(f"ERROR: патч не применился ({p}):\n{log}", file=sys.stderr)
+                print(f"ERROR: патч не применился ({p}):\n{log}", file=sys.stderr, flush=True)
                 return 1
-            print(f"bf-src: применён патч {p}")
+            print(f"bf-src: применён патч {p}", flush=True)
     return 0
 
 

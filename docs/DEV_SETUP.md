@@ -83,8 +83,9 @@ python scripts/check_symbols.py --build-dir C:\dev\build-win-bf --platform windo
 Ожидается (T-017, clang-cl 19.1.7 + lld-link 19.1.7): `ctest` **25/25** PASS (`det_hover_bf`,
 smoke/vspi/osd_bb/msp/imu_noise/bench), `check_flags: OK (131, clang-cl)`, `check_symbols: OK
 (7 библиотек, платформа windows)`, `check_deps: OK (14)`. Патч-сет применяется через
-`scripts/betaflight_patchset.py` (GNU `patch` из Git for Windows/msys или фолбэк `git apply`,
-нормализация CRLF), COFF-секции `.data/.bss` переименовывает `scripts/coff_rename_sections.py`.
+`scripts/betaflight_patchset.py` (на Windows основной `git apply`, GNU `patch` — фолбэк; на Linux —
+GNU `patch`; нормализация CRLF, `stdin=DEVNULL` и таймаут на вызов), COFF-секции `.data/.bss`
+переименовывает `scripts/coff_rename_sections.py`.
 
 ## 4. Гейты (обязательны перед PR)
 

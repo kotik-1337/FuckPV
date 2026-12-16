@@ -34,16 +34,18 @@ set(BF_PATCH_HELPER "${CMAKE_CURRENT_LIST_DIR}/../../../scripts/betaflight_patch
 get_filename_component(BF_PATCH_HELPER "${BF_PATCH_HELPER}" ABSOLUTE)
 
 if(DEFINED Python3_EXECUTABLE AND EXISTS "${Python3_EXECUTABLE}" AND EXISTS "${BF_PATCH_HELPER}")
+  message(STATUS "bf-src: применение патч-сета ${BF_PATCH_DIR} (${Python3_EXECUTABLE})")
   execute_process(
     COMMAND "${Python3_EXECUTABLE}" "${BF_PATCH_HELPER}"
       --src-dir "${BF_SRC_DIR}" --patch-dir "${BF_PATCH_DIR}"
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
-    ERROR_VARIABLE err)
+    ERROR_VARIABLE err
+    ECHO_OUTPUT_VARIABLE
+    ECHO_ERROR_VARIABLE)
   if(NOT rc EQUAL 0)
     message(FATAL_ERROR "Применение патч-сета не удалось:\n${out}\n${err}")
   endif()
-  message(STATUS "${out}")
 else()
   set(BF_TOOL_HINTS
     "$ENV{ProgramFiles}/Git/usr/bin"
