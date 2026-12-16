@@ -701,7 +701,7 @@ if(MT_BUILD_TESTS)
               --tool "$<TARGET_FILE:mt_ref_render>"
               --mlvl "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.mtlvl"
               --asset-level "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rr_ref/synthetic_assets.mtlvl"
-              --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_ref_render")
+              --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_ref_render_test_work")
   else()
     add_test(NAME mtool_preview_test
       COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_mtool_preview.py"
