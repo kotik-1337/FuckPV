@@ -50,11 +50,12 @@ def find_tool(names: list[str], hints: list[str]) -> str | None:
     return None
 
 
-def run(cmd: list[str], cwd: Path | None = None, timeout: int = 120) -> tuple[int, str]:
+def run(cmd: list[str], cwd: Path | None = None, timeout: int = 120,
+        env: dict[str, str] | None = None) -> tuple[int, str]:
     try:
         p = subprocess.run(cmd, cwd=str(cwd) if cwd else None, capture_output=True,
                            stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout)
+                           errors="replace", timeout=timeout, env=env)
     except subprocess.TimeoutExpired as exc:
         return 124, f"timeout {timeout}s: {exc.cmd}"
     except (OSError, subprocess.SubprocessError) as exc:
@@ -112,12 +113,17 @@ def _apply_with_patch(src_dir: Path, lf_patch: Path, patch_exe: str) -> tuple[bo
 
 
 def _apply_with_git(src_dir: Path, lf_patch: Path, git_exe: str) -> tuple[bool, str]:
+    # bf-src лежит внутри build/ родительского репозитория: запрещаем git
+    # подниматься к чужому .git, чтобы apply работал как самостоятельный
+    # патчер и не зависел от .gitignore родителя.
+    env = os.environ.copy()
+    env["GIT_CEILING_DIRECTORIES"] = str(src_dir.resolve().parent)
     rc, out = run([git_exe, "-C", str(src_dir), "apply", "--check",
-                   "--whitespace=nowarn", "-p1", str(lf_patch)])
+                   "--whitespace=nowarn", "-p1", str(lf_patch)], env=env)
     if rc != 0:
         return False, f"git apply --check (rc={rc}): {out}"
     rc, out = run([git_exe, "-C", str(src_dir), "apply",
-                   "--whitespace=nowarn", "-p1", str(lf_patch)])
+                   "--whitespace=nowarn", "-p1", str(lf_patch)], env=env)
     if rc == 0:
         return True, ""
     return False, f"git apply (rc={rc}): {out}"
@@ -130,19 +136,13 @@ def apply_one(src_dir: Path, patch_file: Path, patch_exe: str | None,
     normalize_targets(src_dir, patch_bytes)
     logs: list[str] = []
 
-    # На Windows git apply надёжнее GNU patch (msys/patch.exe может зависнуть
-    # на перенаправленных потоках GitHub Actions); GNU patch оставлен фолбэком.
+    # GNU patch — основной инструмент на всех платформах (stdin закрыт,
+    # таймаут на вызов); git apply — фолбэк для окружений без patch.
     attempts: list[tuple[str, Callable[[], tuple[bool, str]]]] = []
-    if os.name == "nt":
-        if git_exe:
-            attempts.append(("git", lambda: _apply_with_git(src_dir, lf_patch, git_exe)))
-        if patch_exe:
-            attempts.append(("patch", lambda: _apply_with_patch(src_dir, lf_patch, patch_exe)))
-    else:
-        if patch_exe:
-            attempts.append(("patch", lambda: _apply_with_patch(src_dir, lf_patch, patch_exe)))
-        if git_exe:
-            attempts.append(("git", lambda: _apply_with_git(src_dir, lf_patch, git_exe)))
+    if patch_exe:
+        attempts.append(("patch", lambda: _apply_with_patch(src_dir, lf_patch, patch_exe)))
+    if git_exe:
+        attempts.append(("git", lambda: _apply_with_git(src_dir, lf_patch, git_exe)))
 
     for _, attempt in attempts:
         ok, log = attempt()

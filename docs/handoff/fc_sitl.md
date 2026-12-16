@@ -1298,14 +1298,15 @@ cleanroom golden не затронуты.
   - `fc_host.c`: `ffs`/`strtok_r` для MSVC/clang-cl CRT (объявления — в `bf_host_compat.h`).
 - Применение патч-сета: `src/fc_sitl/bf_host/prepare_betaflight.cmake` вызывает
   `scripts/betaflight_patchset.py`: нормализация CRLF→LF патча и затрагиваемых файлов,
-  dry-run/`--check` до применения, `new file mode` для новых файлов; на Windows основной
-  инструмент — `git apply` (GNU `patch.exe` из msys на раннере GitHub Actions мог зависнуть на
-  перенаправленных потоках), GNU `patch` — фолбэк; на Linux основной остаётся GNU `patch`, а
-  `git apply` — фолбэк. Каталоги Git for Windows/msys приоритетнее PATH; у `subprocess.run`
-  `stdin=DEVNULL` и таймаут 120 с на вызов; ход применения патчей виден в логе CMake
+  dry-run/`--check` до применения, `new file mode` для новых файлов. GNU `patch` — основной
+  инструмент на обеих платформах (каталоги Git for Windows/msys приоритетнее PATH, у
+  `subprocess.run` `stdin=DEVNULL` и таймаут 120 с на вызов — без этого msys `patch.exe` на
+  раннере GitHub Actions зависал на перенаправленных потоках). `git apply` — фолбэк; чтобы
+  патч-сет в `build/` не зависел от `.gitignore`/чужого `.git` родителя, для него задаётся
+  `GIT_CEILING_DIRECTORIES`. Ход применения патчей виден в логе CMake
   (`ECHO_OUTPUT_VARIABLE`, `PYTHONUNBUFFERED=1`). При отсутствии Python — прямой вызов
-  patch/git из PATH. Проверено: все 21 патч применяются на Windows через `git apply` и через
-  GNU `patch`, в т.ч. при CRLF-файлах submodule.
+  patch/git из PATH. Проверено: все 21 патч применяются на Windows через GNU `patch` и через
+  `git apply`, в т.ч. при CRLF-файлах submodule.
 - `tests/unit/test_fc_sitl_bf_smoke.c`: для clang-cl ссылка на шим `lrintf` через asm-метку
   (`bf_lrintf_shim` → `lrintf`), чтобы обойти `__imp_lrintf` UCRT и проверить именно
   `bf_libm_shim.c`.
