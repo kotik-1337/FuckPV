@@ -1,11 +1,38 @@
 {
-  "comment": "Research layout reference for T-040 (NOT a compiled input, NOT validated by mtlvl_build). Units: metres, degrees for yaw, quaternions [x,y,z,w]. World: Y-up, -Z forward. Draft 2026-12-16.",
+  "comment": "Research layout reference for T-040 (NOT a compiled input, NOT validated by mtlvl_build/schema 1.1 yet). Units: metres, degrees for yaw, quaternions [x,y,z,w]. World: Y-up, -Z forward. Updated 2026-12-16 for ADR-029 (schema 1.1, track, world.out_of_bounds, material_ref.diffuse, full gate-frame colliders with opening).",
+  "schema_target": "1.1",
   "arena": {
     "bounds_min": [-96.0, -4.0, -96.0],
     "bounds_max": [96.0, 50.0, 96.0],
     "playable_walls_inner_xz": 80.0,
     "ceiling_collider_y": [45.0, 46.0],
     "loop_length_estimate_m": 289.5
+  },
+  "world_out_of_bounds": {
+    "enabled": true,
+    "hard_wall": true,
+    "warning_distance_m": 8.0,
+    "warning_message_key": "oob.return_to_bounds",
+    "respawn_after_s": 8.0,
+    "respawn_point": "sp_respawn"
+  },
+  "track": {
+    "id": "race_ring_loop",
+    "name": "Race Ring Loop",
+    "kind": "loop",
+    "track_version": "1.0",
+    "closed": true,
+    "route": {
+      "nodes": [
+        {"id": "wp_00", "kind": "gate", "position": [0.0, 1.4, 48.0], "pass_direction": [-0.8609, 0.0, -0.5087], "prop": "pr_gate_00_start", "radius_m": 1.4, "tags": ["start"]},
+        {"id": "wp_01", "kind": "gate", "position": [-44.0, 2.2, 22.0], "pass_direction": [-0.0454, 0.0, -0.999], "prop": "pr_gate_01", "radius_m": 1.0},
+        {"id": "wp_02", "kind": "gate", "position": [-46.0, 3.4, -22.0], "pass_direction": [0.8321, 0.0, -0.5547], "prop": "pr_gate_02", "radius_m": 1.1},
+        {"id": "wp_03", "kind": "gate", "position": [-10.0, 4.3, -46.0], "pass_direction": [0.9676, 0.0, 0.2524], "prop": "pr_gate_03_tower", "radius_m": 1.0},
+        {"id": "wp_04", "kind": "gate", "position": [36.0, 3.0, -34.0], "pass_direction": [0.1713, 0.0, 0.9852], "prop": "pr_gate_04", "radius_m": 1.2},
+        {"id": "wp_05", "kind": "gate", "position": [44.0, 2.2, 12.0], "pass_direction": [-0.774, 0.0, 0.6332], "prop": "pr_gate_05", "radius_m": 1.0}
+      ]
+    },
+    "tags": ["loop", "visual_only", "mvp"]
   },
   "materials_expected": [
     "mat://shared/terrain_ground",
@@ -243,6 +270,24 @@
       "note": "outside walls ring 82..94 m, decorative, no collider"
     }
   ],
+  "gate_frame_collider_rule": {
+    "note": "ADR-029 §5: full collider with opening; all boxes in colliders[] (props[].collider is ignored by compiler). Local gate axes: +X right, +Y up, -Z pass direction; t=0.09 frame thickness, d=0.12 frame depth; opening w x h free.",
+    "top_beam": {"local_center": [0.0, "h/2 + t/2", 0.0], "half_extents": ["w/2 + t", "t/2", "d/2"]},
+    "bottom_beam": {"local_center": [0.0, "-(h/2 + t/2)", 0.0], "half_extents": ["w/2 + t", "t/2", "d/2"]},
+    "left_post": {"local_center": ["-(w/2 + t/2)", 0.0, 0.0], "half_extents": ["t/2", "h/2", "d/2"]},
+    "right_post": {"local_center": ["w/2 + t/2", 0.0, 0.0], "half_extents": ["t/2", "h/2", "d/2"]},
+    "pole_left": {"local_center": ["-(w/2 + t + 0.04)", "-(h/2 + t + L/2)", 0.0], "half_extents": [0.04, "L/2", 0.04]},
+    "pole_right": {"local_center": ["w/2 + t + 0.04", "-(h/2 + t + L/2)", 0.0], "half_extents": [0.04, "L/2", 0.04]},
+    "counts": "6 gates x 4 frame segments + 5 gates with poles x 2 = 34 box colliders; segments touch by faces (no overlap > 1 mm); check V-09 and corridor clearance in T-040",
+    "layouts": [
+      {"gate": "pr_gate_00_start", "w": 4.0, "h": 2.8, "poles": false},
+      {"gate": "pr_gate_01", "w": 2.0, "h": 2.0, "poles": true, "pole_length_m": 1.1},
+      {"gate": "pr_gate_02", "w": 2.2, "h": 2.2, "poles": true, "pole_length_m": 2.2},
+      {"gate": "pr_gate_03_tower", "w": 2.0, "h": 2.0, "poles": true, "pole_length_m": 0.6},
+      {"gate": "pr_gate_04", "w": 2.4, "h": 2.4, "poles": true, "pole_length_m": 1.7},
+      {"gate": "pr_gate_05", "w": 2.0, "h": 2.0, "poles": true, "pole_length_m": 1.1}
+    ]
+  },
   "colliders": [
     {"id": "col_ground", "type": "box", "position": [0.0, -0.5, 0.0], "half_extents": [96.0, 0.5, 96.0], "surface": "dirt"},
     {"id": "col_wall_n", "type": "box", "position": [0.0, 25.0, -81.0], "half_extents": [82.0, 25.0, 1.0], "surface": "concrete"},
