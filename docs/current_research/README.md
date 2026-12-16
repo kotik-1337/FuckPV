@@ -20,4 +20,5 @@
 
 | # | Тема | Статус | Дата | Отчёт | Основание/заказчик | Заметки |
 |---|---|---|---|---|---|---|
-| 03 | Уровень 2 `bando`: геометрия, наполнение, текстуры, элементы трассы и план реализации | draft (ЗАПРОС НА ГЕНЕРАЦИЮ ТЕКСТУР; цель — review) | 2026-12-16 | [03_level_bando/report.md](03_level_bando/report.md) | Оркестратор L-057/L-058, PO 2026-12-16; ветка `research/03-level-bando` | `layout_plan.json`, `texture_request.md` (17 PNG); после получения PNG в `textures/` — статус review |
+| 01 | Общая техническая часть уровней и трасс MVP (`01_levels_common`: формат, mtool, props-каталог, мультиагентная разработка) | review | 2026-12-16 | [report.md](01_levels_common/report.md) | RESEARCH-01, L-058 (решения PO 2026-12-16) | Ветка `research/01-levels-common`; проект схемы 1.1 (`track`/`prefab`), инвентаризация `mtool`, каталог props, уточнение T-038…T-042 |
+| 03 | Уровень 2 `bando`: геометрия, наполнение, текстуры, элементы трассы и план реализации | review | 2026-12-16 | [03_level_bando/report.md](03_level_bando/report.md) | Оркестратор L-057/L-058/L-059, PO 2026-12-16, ADR-029, T-043; ветка `research/03-level-bando` | `layout_plan.json`, `texture_request.md`, 17 PNG в `textures/` (T-043, README.txt); учтены ADR-029/схема 1.1, `out_of_bounds`, props-only, без merge/detail_props |
