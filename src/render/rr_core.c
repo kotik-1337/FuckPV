@@ -2924,7 +2924,9 @@ static void frame_build_surf_visibility(rr_frame_build* fb) {
          * D-35) is never culled by cell visibility. */
         {
             rr__grid_view gridv;
-            int have_grid = is_grid ? rr__level_grid_get(lv, &gridv) : 0;
+            int have_grid;
+            memset(&gridv, 0, sizeof(gridv));
+            have_grid = is_grid ? rr__level_grid_get(lv, &gridv) : 0;
             for (j = 0u; j < count; j++) {
                 uint32_t first = 0u;
                 uint32_t sc = 0u;
