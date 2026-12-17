@@ -4960,6 +4960,10 @@ int main(void) {
 #else
     printf("level fixture tests skipped under Emscripten (no raw FS)\n");
 #endif
+    /* The detail-variant assertion runs only on native targets (fixture-backed
+     * frame test), but the mock flag is set on every build; keep it read here
+     * so Emscripten -Wunused-but-set-global stays clean. */
+    (void)mock_saw_detail_shader;
     printf("checks=%d fails=%d\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }
