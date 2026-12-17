@@ -305,9 +305,13 @@ jobs:
           xvfb-run -a ctest --test-dir build/llvmpipe \
             -R '^(mt_gl_smoke_test|render_golden_test)$' -V --no-tests=error \
             2>&1 | tee gl_llvmpipe_ctest.log
-          # ctest -V префиксует строки выводов номером теста («22: GL_...»).
-          grep -Eq 'GL_RENDERER=.*llvmpipe' gl_llvmpipe_ctest.log \
-            || { echo "::error::ctest GL output has no llvmpipe renderer"; exit 1; }
+          # На успехе тесты не печатают GL_RENDERER (он проверен в probe-шаге тем же
+          # бинарником и strict-режимом mt_gl_smoke_test); здесь убеждаемся, что обе
+          # фазы golden реально выполнили GL-рендер и SSIM-сравнение (не SKIP).
+          grep -q 'INFO: render golden comparison: frames=9' gl_llvmpipe_ctest.log \
+            || { echo "::error::synthetic GL golden phase did not run"; exit 1; }
+          grep -q 'INFO: real-level golden comparison: frames=14' gl_llvmpipe_ctest.log \
+            || { echo "::error::real-level GL golden phase did not run"; exit 1; }
           if grep -Eq 'Skipped|SKIP: no GL' gl_llvmpipe_ctest.log; then
             echo "::error::GL tests were skipped (exit 77) — llvmpipe run required"
             exit 1
