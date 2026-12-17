@@ -305,7 +305,8 @@ jobs:
           xvfb-run -a ctest --test-dir build/llvmpipe \
             -R '^(mt_gl_smoke_test|render_golden_test)$' -V --no-tests=error \
             2>&1 | tee gl_llvmpipe_ctest.log
-          grep -Eq '^GL_RENDERER=.*llvmpipe' gl_llvmpipe_ctest.log \
+          # ctest -V префиксует строки выводов номером теста («22: GL_...»).
+          grep -Eq 'GL_RENDERER=.*llvmpipe' gl_llvmpipe_ctest.log \
             || { echo "::error::ctest GL output has no llvmpipe renderer"; exit 1; }
           if grep -Eq 'Skipped|SKIP: no GL' gl_llvmpipe_ctest.log; then
             echo "::error::GL tests were skipped (exit 77) — llvmpipe run required"
