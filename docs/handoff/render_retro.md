@@ -1672,9 +1672,11 @@ V-26 >8 страниц по чартам), регрессия 1.0-фикстур
    `state_changes ≤120` (97–246; per-item draw без merge, D-30) — в гейты T-042 не входит,
    зафиксировано в `docs/perf/render_retro.md` §17.4. Полный кадр Stage 4 (post/OSD/UI) и
    эталон 8600 GT не проверялись; CI без GPU → SKIP 77; Linux/llvmpipe не запускался.
-4. **Тесты/гейты:** default `ctest -LE slow -j 4` — **34/34 PASS, 82,83 с** (render_golden_test
-   отдельно 20,3 с; 65,5 с под параллельной нагрузкой); `check_deps` OK (14), `check_flags`
-   OK (25 файлов), `check_symbols` OK (7 библиотек / 47 874 инструкции, Windows);
+4. **Тесты/гейты:** default `ctest -LE slow -j 4` — **34/34 PASS** (82,83 с на полном
+   прогоне; повторный чистый прогон 99,31 с — вариативность доминирующего
+   `level_race_ring_test`: 81,7–97,9 с; `render_golden_test` отдельно 20,3 с, 65,5 с под
+   параллельной нагрузкой); `check_deps` OK (14), `check_flags` OK (25 файлов),
+   `check_symbols` OK (7 библиотек / 47 876 инструкций, Windows);
    `render_golden_test` `SKIP_RETURN_CODE 77` (без GL — SKIP). `test_shader_gen.py` теперь
    проверяет, что `world_lightmap.glsl`/`alpha_test.glsl` совпадают с research-эталоном
    после обратной подстановки документированных T-042 правок, а `osd_glyph.glsl`/
