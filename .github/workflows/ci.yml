@@ -316,7 +316,7 @@ jobs:
             echo "::error::GL tests were skipped (exit 77) — llvmpipe run required"
             exit 1
           fi
-          grep -q '100% tests passed, 0 tests failed out of 2' gl_llvmpipe_ctest.log \
+          grep -Eq '100% tests passed(, 0 tests failed)? out of 2' gl_llvmpipe_ctest.log \
             || { echo "::error::mt_gl_smoke_test/render_golden_test did not both pass"; exit 1; }
           test "$(grep -c 'checks=.* fails=0' gl_llvmpipe_ctest.log)" -ge 2 \
             || { echo "::error::expected checks=... fails=0 from both tests"; exit 1; }
