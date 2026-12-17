@@ -129,9 +129,9 @@ ctest --test-dir <build> -L slow -j 2
   отдельная задача Dev-H на профилирование/ускорение без изменения FP-порядка.
 - QEMU ARM64: даже fast-вариант (один bake) на эмулируемом `mtbake` занимает минуты,
   поэтому в `linux-arm64` исключаются все level-тесты по метке `level` (а не только `slow`).
-- `gh`/OAuth-токен без scope `workflow`: GitHub отклоняет push коммитов, меняющих
-  `.github/workflows/*`. Правки workflow T-046 вынесены в `ci/T-046-workflows.patch`
-  (применяется `git apply ci/T-046-workflows.patch` из корня и пушится тем, у кого есть
-  scope `workflow`). Имя slow-теста `level_race_ring_test_slow` выбрано так, чтобы старый
-  `-E "level_(race_ring|bando)_test"` в уже существующем `ci.yml` (до применения патча)
-  также исключал его в QEMU ARM64.
+- Правки workflow T-046 применяются в `.github/workflows/ci.yml` и `betaflight.yml`
+  (коммит с scope `workflow`): `-LE slow`/`-LE "slow|level"` в PR/ARM64 job'ах, отдельный
+  `linux-x64-slow` job (schedule/push main/workflow_dispatch) для `-L slow`. Имя slow-теста
+  `level_race_ring_test_slow` выбрано так, чтобы старый `-E "level_(race_ring|bando)_test"`
+  в `ci.yml` также исключал его в QEMU ARM64. Временный `ci/T-046-workflows.patch` удалён
+  после применения.
