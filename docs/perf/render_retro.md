@@ -885,3 +885,122 @@ Stats одинаковы во всех 3 прогонах и на обоих р�
   нет; slow-набор не менялся.
 - CI (PR): 7 проверок — см. отчёт задачи/PR (локальные гейты выше; на job'ах без GL новый
   тест корректно получает SKIP 77, как `mt_gl_smoke_test`/`render_golden_test`).
+
+## 20. T-059: runtime merge статики — state_changes/DC/tris до и после
+
+**Статус:** T-059, техдолг перед Stage 4, ветка `task/T-059-state-changes` (от `origin/main`
+`ca9aeeb`). Цель research §3/§7.2 (`perf_budget.md`: `state_changes` p50 ≤80, p99 ≤120) —
+снизить `state_changes` (по контракту `rr_stats` = texture binds + matrix uploads); до T-059:
+97–246 на реальных уровнях и 425 на стресс-сцене (per-item `u_mvp`+`u_normal` на каждый проп,
+D-30/D-39). Изменены только `src/render/rr_core.c`, `tests/unit/test_rr_core.c`,
+`tests/fixtures/stress/stress_scene_golden.json`, `docs/handoff/render_retro.md`,
+`docs/perf/render_retro.md`; `include/mt_api/`, `research/`, `tools/`, `levels/`,
+`tests/tooling/`, `shaders/`, `src/render/ref/rr_ref.c` не менялись.
+
+**Стенд:** Windows 10 x64, Intel Core i5-7500 @ 3,40 ГГц, GCC 16.2.0, CMake 4.5.0, Ninja,
+Release strict-FP. Реальный GL в этой сессии:
+`GL_VENDOR=NVIDIA Corporation`, `GL_RENDERER=NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2`,
+`GL_VERSION=4.6.0 NVIDIA 581.57`, `GLSL=4.60` (рендерер использует `RR_SHADER_GLSL120`).
+Это не RX 550 из §17–19: замеры ниже подписаны фактической GPU; старые RX 550 числа
+остаются в §17–19 как исторические. Методика §15.1: `mt_gl_smoke --bench 600`, warmup 3,
+`RR_FLAG_NO_POST`, скрытое окно/FBO, `glFinish`, capture/PNG вне замера; «до» — 1 прогон
+`--bench 60` на той же машине до изменений, «после» — 3 прогона на конфигурацию
+(1280×720; стресс дополнительно 640×360).
+
+### 20.1 Что изменилось в счётчиках
+
+- `merge_build_level` на `rr_upload_level`: статические пропы (static, не animated, `anim_kind=0`,
+  меш `RR_VF_PROP` без LOD-цепочки, материал класса 1/2/3, ключ батча не пересекается с SURF)
+  запекаются в world-space вершинные буферы, сгруппированные по полному ключу батча
+  `(pass, material_class, material_id, lightmap_page, batch_group, mat_flags)`; чанк ≤65 535
+  вершин. На чанк — merged VBO (STATIC_DRAW) + динамический IBO (DYNAMIC_DRAW); merged VBO/IBO
+  входят в `buffer_bytes`.
+- В кадре статические пропы по-прежнему проходят per-prop PVS/фрустум/distance-cull
+  (`objects_drawn/culled` не изменились), но рисуются одним `draw_elements` на чанк:
+  индексы видимых инстансов собираются в порядке отсортированных item'ов (порядок проходов и
+  alpha-sort сохранены), порядок инстансов кэшируется на уровне (`last_order`), IBO
+  перезаливается только при изменении порядка/хеша индексов (повторный кадр — 0 загрузок).
+- Матрицы: per-program кэш (16 слотов) — повторный `u_mvp`/`u_normal` с той же программой и
+  матрицей не выгружается; для merged-чанков `u_mvp=vp`, `u_normal=identity`, `u_static=0`.
+  Текстурные привязки не менялись.
+
+### 20.2 Замеры до/после (1280×720, NO_POST)
+
+| Сцена / ракурс | draw_calls до → после | batches | triangles до = после | state_changes до → после | buffer_bytes до → после | FPS до → после (median) |
+|---|---:|---:|---:|---:|---:|---:|
+| `stress_scene` (`stress_yard`) | 210 → **7** | 7 | 131 270 | 425 → **11** | 41 160 → 3 730 752 | 2 903,76 → **5 884,74** |
+| `race_ring/start_spawn` | 42 → **19** | 17 | 6 238 | 97* → **25** | 190 720 → 377 792 | — (до) → **10 041,07** |
+| `race_ring/start_gate` | 66 → **28** | 22 | 6 948 | 145 → **32** | 190 720 → 377 792 | 6 490,13 → **8 319,50** |
+| `bando/start_spawn` | 85 → **56** | 26 | 12 380 | 195* → **42** | 834 444 → 961 284 | — (до) → **6 238,96** |
+| `bando/site_overview` | 56 → **31** | 24 | 11 256 | 135* → **37** | 834 444 → 961 284 | — (до) → **7 653,73** |
+| `bando/yard_overview` (стресс) | 110 → **64** | 28 | 13 186 | 246 → **43** | 834 444 → 961 284 | 4 420,15 → **5 698,69** |
+
+\* значения «до» для start_spawn/site_overview — из §17.3 (RX 550; `state_changes` там же
+97/195/135); «до» на GTX 1050 Ti измерены для stress (425), race_ring/start_gate (145) и
+bando/yard_overview (246) — совпадают. `texture_bytes` не изменились: stress 143 360,
+race_ring 3 626 485, bando 2 490 545; `vram_estimate_kb=9 000` (1280×720) и
+`pvs_leafs/visible_leafs/objects_culled/objects_drawn/overflow_cmds` совпадают с прежними
+(например, stress: 6/6, culled 12, drawn 209). `batches` не изменились (группировка батчей
+та же; внутри батча пропы схлопнуты в один draw на чанк).
+
+Стресс-сцена, 640×360: 3 прогона `--bench 600` — `total_ms` 102,448 / 92,188 / 85,273,
+мс/кадр 0,1707 / 0,1536 / 0,1421, FPS 5 856,64 / 6 508,47 / 7 036,22 (median **6 508,47**);
+`vram_estimate_kb=2 250`; PNG 691 678 Б; хеш `0xcafcf6285053be6f`. 1280×720: `total_ms`
+101,972 / 101,959 / 102,036, FPS 5 883,95 / 5 884,74 / 5 880,28 (median **5 884,74**), PNG
+2 765 798 Б, хеш `0x206a207cd82768a9`. Все прогоны дают одинаковые stats/hash/PNG.
+
+### 20.3 Сверка с бюджетами Stage 3 (стресс, 1280×720, NO_POST)
+
+| Бюджет | Лимит | Факт до | Факт после | Вердикт |
+|---|---:|---:|---:|---|
+| draw calls | ≤250 | 210 | **7** | PASS |
+| треугольники в кадре | ≤150 000 | 131 270 | **131 270** | PASS (полоса 50k–140k) |
+| FPS | ≥60 | 2 903,76 | **5 884,74** | PASS (GTX 1050 Ti, NO_POST) |
+| текстуры/лайтмапы | ≤64 МБ | 143 360 Б | 143 360 Б | PASS |
+| буферы | ≤8 МБ | 41 160 Б | **3 730 752 Б** | PASS (merged VBO/IBO учтены; запас ~2,2×) |
+| геометрия уровня | ≤24 МБ | 41 168 Б | 41 168 Б | PASS |
+| суммарная оценка VRAM (tex+buf+RT) | ≤96 МБ | 9 400 520 Б (8,96 МиБ) | **13 090 112 Б (12,49 МиБ)** | PASS |
+| state changes (цель research) | ≤120 (p99) | 425 | **11** | **PASS (цель достигнута)** |
+
+На реальных уровнях `state_changes` после merge: 25 (`race_ring/start_spawn`), 32
+(`race_ring/start_gate`), 42 (`bando/start_spawn`), 37 (`bando/site_overview`), 43
+(`bando/yard_overview`) — все ≤120. FPS на уровнях (1280×720, 3 прогона): `race_ring`
+8 319–10 355, `bando` 5 543–7 726 — все ≥60.
+
+### 20.4 Визуальная корректность и golden
+
+- `render_golden_test` — **569 проверок, 0 FAIL**, пороги не менялись (SSIM ≥0,98,
+  outlier ≤0,5 %): synthetic 9 кадров mean 0,999858 / min 0,999723 / max outlier 0,000052;
+  `race_ring` mean 0,996942 / min 0,993143 / max outlier 0,004397 (`east_ring`);
+  `bando` mean 0,993400 / min 0,985958 / max outlier 0,003572. `level_render_hashes.json`
+  не изменялся (CPU `rr_ref` не менялся и совпал).
+- `render_stress_scene_test`: **145/0** (strict **146/0**), SSIM 0,999420, outlier 4 px
+  (до 0,999485 / 5 px); CPU `rr_ref_hash=0x2c72253a238d8da9` и PNG 691 678 Б не изменились.
+- Сравнение GL-кадров 1280×720 до/после merge (попиксельно): stress — 17 отличающихся
+  пикселей, max Δ 4/255; `bando/yard_overview` — 41 px, max Δ 1/255; `race_ring` —
+  69 px, max Δ 47/255 на 1 пикселе силуэта (субпиксельное округление запечённых позиций;
+  у повёрнутых пропов нормали пере-квантуются в i8, для чистой трансляции — бит-в-бит).
+- `stress_scene_golden.json` обновлён согласованно: `expected_stats.draw_calls` 210→7,
+  `expected_stats.buffer_bytes` 41160→3730752, `budgets.target_draw_calls_min` 150→1
+  (per-item DC-полоса снята; жёсткий ≤250 и triangle-band сохранены), `measured_rx550`
+  помечен историческим, добавлен `measured_t059_gtx1050ti`.
+
+### 20.5 Тесты и гейты
+
+- `render_retro_core_unit`: **1179 проверок, 0 FAIL** (было 1136); добавлен
+  `test_frame_merged_static_props` (3 статических пропа → 2 чанка; `draw_calls=4`,
+  `batches=4`, `triangles=50`, `state_changes=7`; кэш порядка: 2 загрузки IBO в первом
+  кадре, 0 в повторе, 1 при смене видимости/порядка, 0 в повторе, 1 при возврате камеры).
+  Обновлены ожидания synthetic-фикстуры (merged-чанк: 6 живых буферов, `buffer_bytes=2520`,
+  merged VBO/IBO id 5/6; LOD-тест — world LOD vbo1/ibo2 + merged chunk vbo5/ibo6).
+- Сборка Release/Ninja/GCC 16.2.0: OK. `ctest -LE slow -j4`: **36/36 PASS** (41,59 с).
+  Точечно: `render_golden_test` 569/0 (21,99 с), `render_stress_scene_test` 145/0
+  (2,31 с; strict 146/0), `render_retro_core_unit` 1179/0 (0,01 с).
+  `check_deps.py` OK (14 модулей, граф ацикличен); `check_flags.py` OK (25 файлов, gcc);
+  `check_symbols.py --platform windows` OK (7 библиотек, 50 060 инструкций; `render_retro`
+  19 567). GL-контекст локально доступен — GL-тесты выполнены реально (не SKIP).
+- Оговорки: Linux/llvmpipe и WebGL1 в этой сессии не перемерялись; `state_changes`
+  считается как texture binds + matrix uploads (после Stage 4 с post/OSD/UI счётчик вырастет —
+  бюджет ≤120 проверять на полном кадре отдельно); `buffer_bytes` вырос за счёт merged
+  буферов и учитывается в бюджете ≤8 МБ; при превышении 24 МБ геометрии merge отключается
+  (fallback на per-item).
