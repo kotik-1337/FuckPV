@@ -80,7 +80,7 @@
 `CMakeLists.txt`:
 
 - `level_race_ring_test` — `--mode fast`, `LABELS "level"`, `COST 60` (default CTest);
-- `level_race_ring_slow` — `--mode full`, `LABELS "slow;level"`, `COST 120` (`ctest -L slow`);
+- `level_race_ring_test_slow` — `--mode full`, `LABELS "slow;level"`, `COST 120` (`ctest -L slow`);
 - `level_bando_fast` — при наличии `levels/bando/level.json` (после T-041), generic-скрипт
   `tests/tooling/test_level_fast.py` (тот же fast-набор для любого уровня), `LABELS "level"`;
 - `if(TEST level_bando_test)` → `LABELS "slow;level"` (полный тест T-041 остаётся в `slow`);
@@ -129,3 +129,9 @@ ctest --test-dir <build> -L slow -j 2
   отдельная задача Dev-H на профилирование/ускорение без изменения FP-порядка.
 - QEMU ARM64: даже fast-вариант (один bake) на эмулируемом `mtbake` занимает минуты,
   поэтому в `linux-arm64` исключаются все level-тесты по метке `level` (а не только `slow`).
+- `gh`/OAuth-токен без scope `workflow`: GitHub отклоняет push коммитов, меняющих
+  `.github/workflows/*`. Правки workflow T-046 вынесены в `ci/T-046-workflows.patch`
+  (применяется `git apply ci/T-046-workflows.patch` из корня и пушится тем, у кого есть
+  scope `workflow`). Имя slow-теста `level_race_ring_test_slow` выбрано так, чтобы старый
+  `-E "level_(race_ring|bando)_test"` в уже существующем `ci.yml` (до применения патча)
+  также исключал его в QEMU ARM64.

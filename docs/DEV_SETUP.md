@@ -59,7 +59,7 @@ ctest --test-dir C:\dev\build-win -L slow -j 2
 ```
 Ожидается (после T-046, дефолтный бэкенд `cleanroom`): default-набор **33/33** PASS
 (включая `level_race_ring_test` в fast-режиме — один прогон пайплайна; `det_hover_fc`,
-`fc_sitl_unit`, `check_symbols_selftest` и др.); метка `slow` — `level_race_ring_slow`
+`fc_sitl_unit`, `check_symbols_selftest` и др.); метка `slow` — `level_race_ring_test_slow`
 (полный двойной прогон + детерминизм; при наличии `levels/bando` — ещё `level_bando_test` и
 `level_bando_fast`). Сборка `-DMT_FC_BACKEND=stub` — `32/32` fast (без `det_hover_fc`).
 Бюджеты времени (нативная машина, 4 CPU): default `ctest -LE slow -j 4` ≤ 90 с
@@ -199,7 +199,7 @@ Golden: `tests/determinism/golden/*.hashes`.
 | `linux-arm64` | ubuntu-latest, `gcc-aarch64-linux-gnu` + `qemu-user` | cross через `cmake/toolchains/aarch64-linux.cmake` → build → `ctest -LE "slow|level"` под QEMU (`QEMU_LD_PREFIX` и `MT_RUN_PREFIX="qemu-aarch64 -L /usr/aarch64-linux-gnu"`; level-тесты исключены по метке `level` — `mtbake` под QEMU ~6–7×) → `check_deps`, `check_flags`, `check_symbols --platform linux --nm aarch64-linux-gnu-nm --objdump aarch64-linux-gnu-objdump` |
 | `wasm-node` | ubuntu-latest, Emscripten 7.0.5 (`mymindstorm/setup-emsdk` v14, pin SHA), Node 24, wabt (`wasm-objdump`) | toolchain `emscripten.cmake`, default cleanroom → build → `ctest -LE slow` под Node (в WASM-сборке нет `mtbake`/level-тестов: `det_hover_fc`, `fc_sitl_unit`, `check_symbols_selftest` и др.) → `check_deps`, `check_flags --wasm`, `check_symbols --platform wasm --wasm build/wasm/mt_sim.wasm` |
 | `windows-msvc` | windows-latest, MSVC через `ilammy/msvc-dev-cmd` (pin SHA), LLVM tools (`llvm-nm`/`llvm-objdump`) | configure `-DCMAKE_C_COMPILER=cl` (default cleanroom), `_CRT_SECURE_NO_WARNINGS` → build → `ctest -LE slow -j 4` (default/fast) → `check_deps`, `check_flags`, `check_symbols --platform windows` |
-| `linux-x64-slow` (T-046) | ubuntu-latest, GCC, Python 3.12; `if:` push `main` / `schedule` / `workflow_dispatch` (НЕ на PR) | configure default cleanroom → build → `ctest -L slow -j 2` (полный double-run детерминизма: `level_race_ring_slow`, `level_bando_test` после T-041; timeout 30 мин) → артефакт hash-логов |
+| `linux-x64-slow` (T-046) | ubuntu-latest, GCC, Python 3.12; `if:` push `main` / `schedule` / `workflow_dispatch` (НЕ на PR) | configure default cleanroom → build → `ctest -L slow -j 2` (полный double-run детерминизма: `level_race_ring_test_slow`, `level_bando_test` после T-041; timeout 30 мин) → артефакт hash-логов |
 
 Метки CTest (T-046): `level` — все level-тесты (fast и slow; исключаются в QEMU ARM64 и
 betaflight-job'ах), `slow` — только полный double-run (`ctest -L slow`). Default-набор —

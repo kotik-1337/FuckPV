@@ -13,7 +13,7 @@ route/layout_plan consistency, gate frame colliders with a free opening
 T-046 modes:
 * ``--mode fast`` (default CTest test `level_race_ring_test`): one pipeline
   run in a fresh temp directory + all golden/budget/validate checks.
-* ``--mode full`` (label `slow`, CTest test `level_race_ring_slow`, run via
+* ``--mode full`` (label `slow`, CTest test `level_race_ring_test_slow`, run via
   ``ctest -L slow``): two fresh pipeline runs + byte-for-byte determinism
   checks between run1 and run2 (assets, bake, .mtbs, .mtlvl).
 """
