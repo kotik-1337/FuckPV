@@ -1956,6 +1956,125 @@ draw-call/triangle путь кадра, а не объём уникальных 
 `.mtmesh` как есть (world-space); в 1.0-схеме `world.grid.pvs_compress` не
 принимается валидатором (только API/1.1).
 
+## Валидатор уровня T-063: тримеш-проверки V-05..V-08, V-32 round-trip, JSON Schema 2020-12
+
+**Файлы:** `tools/mtlvl_schema.py`, `tools/mtlvl_build.py`, `tools/mtool.py`,
+`tools/json_schema_2020.py` (новый), `tools/mtlvl_decode.py` (новый),
+`tests/tooling/test_mtlvl_build.py`, `tests/tooling/test_mtlvl_t063.py` (новый),
+`tests/tooling/test_level_race_ring.py`, `CMakeLists.txt`,
+`docs/handoff/render_retro.md`. `include/mt_api/`, `research/`, `src/`, `levels/`,
+формат `.mtlvl` v1 и фикстура 1.0 не менялись; зависимостей нет (stdlib Python).
+Ветка `task/T-063-validator-assets-schema`; ctest-тест `mtool_mtlvl_t063`.
+
+### 1. Полный движок JSON Schema Draft 2020-12 (`tools/json_schema_2020.py`)
+
+- Stdlib-валидатор, используется как базовый слой V-01 перед доменными V-*/G-*/F-*:
+  типы (`integer` включает `1.0`, bool не число), `const`/`enum` (JSON-равенство),
+  числовые `minimum/maximum/exclusiveMinimum/exclusiveMaximum/multipleOf`, строки
+  `minLength/maxLength/pattern/format` (format — assertion для совместимости с V-01:
+  date/date-time/time/duration/email/hostname/ipv4/ipv6/uri/uuid/regex/json-pointer),
+  массивы `prefixItems/items/contains/minContains/maxContains/uniqueItems/minItems/maxItems`,
+  объекты `properties/patternProperties/additionalProperties/propertyNames/required/
+  dependentRequired/dependentSchemas/minProperties/maxProperties`,
+  композиция `allOf/anyOf/oneOf/not/if-then-else`, ссылки `$ref`/`$defs`/JSON Pointer/
+  `$anchor`/`$id` (вложенные ресурсы), `$dynamicRef`/`$dynamicAnchor` с динамическим
+  стеком, `unevaluatedProperties`/`unevaluatedItems` (отслеживание аннотаций),
+  булевы схемы. Внешние `$ref` — только через `registry` (без сети/ФС); неразрешённый
+  `$ref`/невалидный pattern — V-01 `schema error: ...`.
+- Ограничения честно зафиксированы: ECMA-262 `pattern` исполняется Python `re`
+  (JS-специфичные escape-классы не эмулируются; схемы 1.0/1.1 используют простые
+  шаблоны); `format` — assertion (не annotation), как требовал прежний валидатор;
+  внешние документы не загружаются автоматически; `contentEncoding/MediaType` —
+  аннотации. Сообщения существующего V-01 сохранены (`missing required property`,
+  `additional property ... is not allowed`, `expected type ...` и т.д.).
+- Схемы `level_schema.json` (1.0) и `schemas/level_schema_1_1.json` проходят новый
+  движок без изменений.
+
+### 2. Тримеш-проверки V-05..V-08 по `.mtmesh` из `--asset-dir`
+
+- `mtlvl_build._collect_asset_info` декодирует LOD0-треугольники/позиции/i8-нормали
+  каждого `.mtmesh`, на который ссылается trimesh-коллайдер (`colliders[]`,
+  `type="trimesh"`, `mesh="mesh://..."`), в `assets["collider_meshes"]`.
+- При наличии полного набора ассетов (`complete=True`) проверки идут по фактической
+  геометрии; без ассетов — прежние warning-пропуски `mesh data unavailable`
+  (совместимость с фикстурой и тестами без `--asset-dir`). Если trimesh-коллайдер
+  не имеет `mesh` — V-05 error.
+  - **V-05** (замкнутость): каждое неориентированное ребро должно принадлежать ровно
+    2 треугольникам; `count=1` — open edge, `count>2` — non-manifold; любое нарушение →
+    error `measured=open+non_manifold, limit=0`.
+  - **V-06** (вырожденные/дубли): повтор индекса вершины в треугольнике, `area < 1e-6 м²`,
+    дубликат треугольника (одинаковый отсортированный набор индексов); доля `> 0.1 %` →
+    error, `>0` но `≤ 0.1 %` → warning (порог канона).
+  - **V-07** (нормали/ориентация): длина каждой вершиной нормали `∈ [0.99, 1.01]`
+    (i8-нормали декодируются /127); число рёбер с одинаково направленными обходами
+    (нарушение согласованности обхода) и отрицательный signed volume замкнутого меша
+    (flipped) → error. Средний dot грань↔вершинные нормали не используется: на
+    гладких многогранниках с тупыми углами он может быть отрицательным законно.
+  - **V-08** (самопересечение): детерминированный sweep-and-prune по AABB + тест
+    треугольника-с-треугольником (плоскости/интервалы/копланарный 2D SAT); пары с общей
+    вершиной пропускаются; треугольники с нулевой площадью пропускаются (V-06).
+    Бюджеты: `V08_MAX_TRIANGLES = 20000`, `V08_PAIR_BUDGET = 500000` тестов пар;
+    превышение → **warning** «skipped/incomplete … NOT a pass» (не молчаливый PASS),
+    найденное пересечение → error с номерами треугольников.
+- Реальные уровни `race_ring`/`bando` trimesh-коллайдеров не содержат, поэтому с
+  ассетами новых warning/error по V-05..V-08 не возникает (проверено тестами).
+
+### 3. V-32: декодер `.mtlvl → JSON` и round-trip
+
+- `tools/mtlvl_decode.py` (`decode_mtlvl(data)`): проверяет magic/version/header_size/
+  flags/размеры/`header_hash`/`file_hash`/`content_hash`/таблицу секций (границы,
+  16-alignment, непересечение, `elem_size`), затем декодирует все канонические секции:
+  `INFO`/`STRT` → `meta`/`world`/`race`/`strings`, `MATL`, `MESI`, `TEXI`, `LMPI`,
+  `SURF`, `GRID`, `PROP`, `OCTR`, `GATE`, `CKPT`, `SPWN`, `TRIG` (+ хвост плоскостей),
+  `COLL` (+ размер/хеш convex-хвоста), `CBVH`, `AUDI`, `NAVG`, `BSPL`/`LEAF`/`PVSD`
+  (сводка), `MESD`/`TEXD`/`LMPD` — размер и xxHash64. Декодированные строки STRT
+  подставляются в sound/text-поля. Выход детерминирован (`json.dumps(sort_keys=True)`).
+  `unrecoverable` перечисляет поля, которых нет в `.mtlvl` v1 (id/license/editor_hints/
+  track/prefab/URI-материалов/lightmap-конфиг/разбиение convex-хвоста и т.п.) — декодер
+  не выдаёт себя за lossless round-trip.
+- CLI: `mtlvl_build.py decode <file.mtlvl> [-o OUT.json] [--force]` и `mtool decode ...`
+  (stdout без `-o`; существующий `-o` без `--force` → exit 3; битый файл → exit 1
+  `MT-E-FORMAT`; IO → 3).
+- V-32 в валидаторе: `validate --full` (или явный `build_mod`) компилирует документ в
+  памяти без ассетов, декодирует результат и сравнивает с **проекцией источника**:
+  `source_hash` (канонический JSON), `meta` (name/description/author/mode/difficulty/
+  class), `world` (bounds/fog/ambient/sky+sun), `race` (laps/time_limit/countdown/order/
+  respawn/spawn_default/freestyle/counts), `materials` (class/flags/alpha_ref/tint/
+  emissive/uv/program_hash; `diffuse/detail_tex` в in-memory режиме = None, т.к. TEXI
+  не собирается), `meshes` (format/LOD-цепочка; счётчики/ AABB=0 без ассетов), `surfaces`
+  (сортированный набор mesh/material/flags/batch; lightmap=None), `props` (по `prop_id`
+  = исходному индексу), `gates`, `checkpoints`, `spawns`, `triggers` (включая plane
+  tail/action_target/sound/text), `colliders` (тип/поверхность/flags/трансформ/
+  half_extents/friction/restitution/prim), `audio_emitters`, `nav`, `geometry_mode`,
+  `mesh_count`, `has_nav`, `texture/lightmap/tri_count=0`. Сравнение чисел — допуск
+  `1e-4·max(1,|a|,|b|)` (f32-округление). Расхождение → error V-32 с путём поля.
+- `validate --binary PATH` декодирует заданный `.mtlvl` и сравнивает с источником в
+  asset-независимом режиме: исключены `MESD/TEXI`-зависимые поля (счётчики геометрии,
+  `MATL.diffuse/detail_tex`, `SURF.lightmap_*`, `banner_tex`, header `texture_count/
+  lightmap_count/tri_count`), `source_hash` проверяется всегда. Проверено на
+  `levels/race_ring/race_ring.mtlvl` и `levels/bando/bando.mtlvl` — 0 находок.
+- В обычном `validate` (без `--full`/`--binary`) V-32 не запускается и находок не даёт
+  (вечный warning-пропуск удалён). При сбое компиляции/недекодируемом выводе
+  компилятора — warning-пропуск (совместимо с `_FakeBuild` теста T-036); при явном
+  `--binary` битый файл → error V-32.
+
+### 4. Тесты и гейты T-063
+
+- `tests/tooling/test_mtlvl_t063.py` (ctest `mtool_mtlvl_t063`, 80 проверок): полный
+  набор проверок движка JSON Schema 2020-12 (включая `$dynamicRef`, `unevaluated*`,
+  `$anchor`/`$id`, registry), V-32 (`--full`, `--binary`, `decode` CLI/`mtool decode`,
+  детерминизм, tamper с пересчётом хешей → `$.meta.difficulty`, битый хеш, stale
+  `source_hash`), V-05..V-08 (валидный замкнутый тетраэдр проходит; open→V-05,
+  дубль/вырожденный→V-06, нулевые нормали/flipped→V-07, самопересечение→V-08, нет
+  `mesh`→V-05, бюджеты V-08 → warning, без ассетов — прежние warning-пропуски).
+- `test_mtlvl_build.py`: синтетический `.mtmesh` для trimesh-коллайдера фикстуры
+  заменён замкнутым тетраэдром (ожидаемый `tri_count` = `len(mesh_refs)+3`), ожидание
+  вечного V-32 warning убрано; `mtool_mtlvl` PASS. `test_mtlvl_1_1.py` PASS (158).
+- `test_level_race_ring.py --mode fast`: 296/0 (разрешённые warnings только V-37/F-03;
+  V-32/V-05..V-08 отсутствуют). `test_level_fast.py` (bando): 52/0.
+  `test_level_bando.py`: 653/0.
+- `CMakeLists.txt`: зарегистрирован `mtool_mtlvl_t063` (COST 15). C-часть не менялась.
+
 ## T-064: наполнение каталога `assets/props` (техдолг перед Stage 4, зона Dev-H)
 
 **Файлы:** `tools/props_catalog_build.py` (новый stdlib-сборщик каталога),
@@ -2024,12 +2143,15 @@ ground+префабы, `MATL.diffuse_tex` привязаны к `TEXI`, выво
 
 ## T-059: merge/батчинг статики и state_changes (техдолг перед Stage 4, Dev-D)
 
-**Ветка:** `task/T-059-state-changes` (от `origin/main` `ca9aeeb`). **Файлы:**
-`src/render/rr_core.c`, `tests/unit/test_rr_core.c`, `tests/fixtures/stress/stress_scene_golden.json`,
-`docs/handoff/render_retro.md`, `docs/perf/render_retro.md`. `include/mt_api/*`, `research/`,
-`tools/`, `levels/`, `tests/tooling/`, `shaders/`, `src/render/ref/rr_ref.c` и
-`tests/fixtures/rr_ref/level_render_hashes.json` не менялись (CPU-эталон `rr_ref` не трогался,
-его хеши/PNG совпали).
+**Ветка:** `task/T-059-state-changes` (от `origin/main` `ca9aeeb`; в ветку влит `origin/main`
+`d4d122f` — T-060/T-063, конфликты в `rr_core.c`/`docs` разрешены с сохранением обеих сторон).
+**Файлы T-059:** `src/render/rr_core.c`, `tests/unit/test_rr_core.c`,
+`tests/fixtures/stress/stress_scene_golden.json`, `docs/handoff/render_retro.md`,
+`docs/perf/render_retro.md`. `include/mt_api/*`, `research/`, `tools/`, `levels/`,
+`tests/tooling/`, `shaders/`, `src/render/ref/rr_ref.c` в собственных изменениях T-059 не
+менялись; T-060/T-063 (`rr_ref.c`, `rr_shader.*`, `shaders/`, `golden_hashes.json`,
+`level_render_hashes.json`, tooling) пришли из `origin/main` merge-коммитом без откатов
+(R8 `GL_LUMINANCE`, `u_horizon`, detail-вариант, `mock_saw_detail_shader` сохранены).
 
 **Откуда брались `state_changes` (было).** `rr_stats.state_changes` по контракту заголовка —
 «texture binds + matrix uploads». В `rr_core.c` инкремент был в `frame_bind_tex`, `frame_mat4`,
@@ -2088,26 +2210,31 @@ hidden window/FBO, glFinish; 3 прогона после; до — 1 прого�
 `state_changes` **выполнена** на стресс-сцене (11) и всех измеренных ракурсах уровней
 (25–43); `buffer_bytes` вырос из-за merged VBO/IBO (стресс 3,73 МБ ≤ 8 МиБ бюджета;
 суммарная оценка VRAM 720p для стресса 13,09 МБ ≈ 12,49 МиБ ≤ 96 МиБ). FPS 1280×720 после
-merge: стресс median 5 884,74 (5 880,28–5 884,74; до 2 903,76 одним прогоном), `race_ring`
-8 319–10 355, `bando` 5 543–7 726 — все ≥60 FPS (GTX 1050 Ti, NO_POST).
+merge: стресс median 5 901,91 (5 892,14–5 903,43; после merge T-060, до merge 5 884,74;
+до T-059 2 903,76 одним прогоном), `race_ring` 8 319–10 355, `bando` 5 543–7 726 (замер
+на базе `ca9aeeb`; stats/DC/tris от T-060 не меняются) — все ≥60 FPS (GTX 1050 Ti, NO_POST).
 
-**Визуальный результат / golden.** `render_golden_test` — **569/0** с неизменными порогами
-(SSIM ≥0,98 / outlier ≤0,5 %): synthetic 9 кадров mean SSIM 0,999858 min 0,999723 max outlier
-0,000052; `race_ring` mean 0,996942 min 0,993143 max outlier 0,004397 (`east_ring`);
-`bando` mean 0,993400 min 0,985958 max outlier 0,003572. `render_stress_scene_test` — **145/0**
-(strict **146/0**): SSIM 0,999420, outlier 4 px (до 0,999485 / 5 px), CPU
-`rr_ref_hash=0x2c72253a238d8da9` не изменился. Попарное сравнение GL-кадров 1280×720 до/после
-merge: стресс — 17 px, max Δ 4/255; `bando/yard_overview` — 41 px, max Δ 1/255; `race_ring`
+**Визуальный результат / golden (после merge с T-060).** `render_golden_test` — **569/0** с
+неизменными порогами (SSIM ≥0,98 / outlier ≤0,5 %): synthetic 9 кадров mean SSIM 0,999842
+min 0,999702 max outlier 0,000052; `race_ring` mean 0,997266 min 0,993514 max outlier
+0,004418 (`east_ring`); `bando` mean 0,993380 min 0,985756 max outlier 0,003572 (golden
+`rr_ref_hash` перегенерированы T-060, пороги не ослаблялись). `render_stress_scene_test` —
+**145/0** (strict **146/0**): SSIM 0,999414, outlier 4 px; CPU
+`rr_ref_hash=0xa124e2e8c51c961e` (значение T-060 из `origin/main`, сохранено в golden), PNG
+691 678 Б. Попарное сравнение GL-кадров 1280×720 «до/после T-059» (на базе `ca9aeeb`, до
+T-060): стресс — 17 px, max Δ 4/255; `bando/yard_overview` — 41 px, max Δ 1/255; `race_ring`
 — 69 px, max Δ 47/255 на 1 пикселе силуэта (субпиксельное округление запечённых позиций и
-пере-квантование i8-нормалей у 21 повёрнутого пропа). `tests/fixtures/rr_ref/level_render_hashes.json`
-не менялся (CPU-эталон не изменился). В `tests/fixtures/stress/stress_scene_golden.json`
-обновлены согласованно: `expected_stats.draw_calls` 210→7, `expected_stats.buffer_bytes`
-41160→3730752, `budgets.target_draw_calls_min` 150→1 (per-item DC-полоса больше не применима;
-жёсткий лимит ≤250 и полоса tris 50k–140k не менялись), `measured_rx550` помечен как
-исторический pre-T-059, добавлен `measured_t059_gtx1050ti` (DC 7, tris 131 270, state_changes 11,
-buffer_bytes 3 730 752, хеши/PNG/FPS/SSIM). GL-хеши изменились (пример: стресс 640×360
-`0xcafcf6285053be6f`, 1280×720 `0x206a207cd82768a9`) — это справочные значения драйвера, не
-golden-равенство.
+пере-квантование i8-нормалей у 21 повёрнутого пропа); T-060 меняет картинку намеренно
+(небо/горизонт, detail-вариант), его golden согласован в main.
+`tests/fixtures/rr_ref/level_render_hashes.json` и `golden_hashes.json` — из T-060 (T-059 их
+не менял). В `tests/fixtures/stress/stress_scene_golden.json` обновлены согласованно:
+`expected_stats.draw_calls` 210→7, `expected_stats.buffer_bytes` 41160→3730752,
+`budgets.target_draw_calls_min` 150→1 (per-item DC-полоса больше не применима; жёсткий лимит
+≤250 и полоса tris 50k–140k не менялись), `measured_rx550` помечен как исторический
+pre-T-059, добавлен `measured_t059_gtx1050ti` (перезамерен после merge T-060: DC 7,
+tris 131 270, state_changes 11, buffer_bytes 3 730 752, GL-хеши 640×360
+`0x18be2808452119e1` / 1280×720 `0x5d54bd84871ac112`, median FPS 6 450,32 / 5 901,91,
+SSIM 0,999414, outlier 4 px). GL-хеши — справочные значения драйвера, не golden-равенство.
 
 **Тесты (`tests/unit/test_rr_core.c`, mock-GL).** Обновлены ожидания synthetic-уровня (появился
 1 merged-чанк: живых буферов 4→6, `buffer_bytes` 1680→2520, prop-draw использует merged VBO/IBO
@@ -2117,14 +2244,18 @@ id 5/6; LOD-тест: world LOD-меш vbo 1/ibo 2 + merged prop chunk 5/6). Д�
 `triangles=50`, `state_changes=7` (не растёт с числом пропов); первый кадр — 2 загрузки
 индексных буферов, повторный — 0; смещение камеры отсекает chunk 1 и меняет порядок chunk 0 —
 1 перезагрузка, повтор — 0, возврат камеры — 1 перезагрузка (chunk 1 остаётся в кэше).
-`render_retro_core_unit`: **1179 проверок, 0 fail** (было 1136).
+T-060-проверки и guard'ы сохранены при merge (`RR_GL_LUMINANCE` для R8, `u_horizon`/19 vec4,
+detail-вариант по `detail_tex`, `test_frame_detail_variant`, `(void)mock_saw_detail_shader`).
+`render_retro_core_unit`: **1192 проверки, 0 fail** (1136 на `ca9aeeb` + 43 T-059 + 13 T-060).
 
-**Проверки локально:** сборка Release/Ninja/GCC 16.2.0 (CMake 4.5.0) — OK; `ctest -LE slow -j4`
-— **36/36 PASS** (41,59 с); точечно `render_golden_test` 569/0 (21,99 с),
-`render_stress_scene_test` 145/0 (2,31 с; strict 146/0), `render_retro_core_unit` 1179/0;
-`check_deps.py` — OK (14 модулей, граф ацикличен); `check_flags.py` — OK (25 файлов, gcc);
-`check_symbols.py --platform windows` — OK (7 библиотек, 50 060 инструкций; `render_retro`
-19 567). GL-контекст доступен (GTX 1050 Ti), все GL-тесты выполнены реально, не SKIP.
+**Проверки локально (после merge с `origin/main`):** сборка Release/Ninja/GCC 16.2.0
+(CMake 4.5.0) — OK; `ctest -LE slow -j4` — **37/37 PASS** (45,58 с; T-063 добавил
+`mtool_mtlvl_t063`); точечно `render_golden_test` 569/0 (23,76 с),
+`render_stress_scene_test` 145/0 (2,45 с; strict 146/0), `render_retro_core_unit` 1192/0,
+`render_retro_ref_unit` 87/0; `check_deps.py` — OK (14 модулей, граф ацикличен);
+`check_flags.py` — OK (25 файлов, gcc); `check_symbols.py --platform windows` — OK
+(7 библиотек, 50 220 инструкций; `render_retro` 19 610, `rr_ref` 5 244). GL-контекст
+доступен (GTX 1050 Ti), все GL-тесты выполнены реально, не SKIP.
 
 **Отклонения/открытые вопросы T-059:**
 - Merge выполняется в рантайме на `rr_upload_level` (компилятор/`tools/` и ADR-029 не менялись;
@@ -2150,6 +2281,61 @@ id 5/6; LOD-тест: world LOD-меш vbo 1/ibo 2 + merged prop chunk 5/6). Д�
   добавлении новых проходов Stage 4 (post/OSD/UI) счётчик вырастет — бюджет ≤120 проверять на
   полном кадре отдельно.
 
+## T-060: паритет `rr_ref`/GL — `INFO.horizon_color` и detail-вариант `world_lightmap`
+
+**Файлы (зона Dev-D + фикстуры/доки):** `shaders/src/sky.glsl`, `shaders/variants.json`,
+`shaders/README.md`, `src/render/rr_core.c`, `src/render/rr_shader.h`, `src/render/rr_shader.c`,
+`src/render/ref/rr_ref.c`, `tests/unit/test_rr_core.c`, `tests/unit/test_rr_ref.c`,
+`tests/fixtures/rr_ref/golden_hashes.json`, `tests/fixtures/rr_ref/level_render_hashes.json`,
+`tests/fixtures/stress/stress_scene_golden.json`, `docs/handoff/render_retro.md`,
+`docs/perf/render_retro.md`. `include/mt_api/`, `research/`, `levels/`, `tools/` (кроме
+`shader_gen.py` — не понадобился), `tests/tooling/` не менялись; `.mtlvl` v1/`content_hash`
+уровней не тронуты.
+
+**1. Небо / `INFO.horizon_color`.** Канон `INFO` хранит `zenith_color` и `horizon_color`;
+ранее `sky.glsl` строил горизонт как `mix(zenith, sun_color, 0.35+0.25*haze)` и
+`horizon_color` не использовал (только GL clear color). Теперь шейдер берёт
+`uniform vec4 u_horizon` (rgb = `INFO.horizon_color`; FS 9 vec4 вместо 8), градиент
+`mix(horizon, zenith, pow(h,0.55))`, ниже горизонта `horizon*0.55`, солнце без изменений;
+`rr_core` передаёт `u_horizon` из `INFO` (`zenith.a` больше не haze), `rr_ref` считает ту же
+формулу по `sky_horizon`. В `rr_shader` добавлен append-only слот `RR_UNIFORM_HORIZON`
+(`u_horizon`). `shaders/variants.json` (sky `fs_uniform_vec4=9`) и `shaders/README.md`
+синхронизированы; `tools/shader_gen.py` не менялся, генератор детерминирован.
+Fallback `rr_ref` при обоих нулевых sky-цветах `(18,22,30)` сохранён.
+
+**2. Detail-вариант `world_lightmap`.** Канон: `RR_DETAIL` в `world_lightmap`; на реальных
+уровнях `SURF.flags=0`, но `MATL.detail_tex` заполнен компилятором T-039
+(`race_ring`: 1/21 материал, `bando`: 13/27; `shared/detail_noise` R8 256² с мипами).
+Вариант выбирается для world-материала (class 0) с валидным `detail_tex`
+(`< texture_count`): `rr_core` ставит `RR_SHADER_MATF_DETAIL` для SURF и PROP, `rr_ref`
+применяет `albedo *= detail(u0,v0)*2.0` с отдельным аналитическим LOD по мипам detail
+(тот же `u_lm.y=1.0`); уровни без detail-текстур остаются на base-варианте. Попутно R8 в
+GL переведён с `GL_ALPHA` на `GL_LUMINANCE` (RGB реплицируется, alpha=1) — иначе
+`texture2D(u_detail,...).rgb` не совпадал с `rr_ref` (R8 → RGB=значение).
+
+**3. Golden/SSIM (пороги 0,98/0,5 % не менялись).** Изображения изменились на всех кадрах
+(небо) и на статике с detail, поэтому `rr_ref_hash` перегенерированы: 9 synthetic,
+14 real-level, stress. `render_golden_test` — **569/0**: synthetic mean SSIM **0,999842**,
+min **0,999701**; `race_ring` mean **0,997257**, min **0,993514** (`east_ring`), max outlier
+**0,004418**; `bando` mean **0,993379**, min **0,985757** (`site_overview`), max outlier
+**0,003572**. `render_stress_scene_test` — 145/0, SSIM **0,999415**, CPU
+`rr_ref_hash=0xa124e2e8c51c961e`; `mt_gl_smoke_test` — 97/0. GL-хеши кадров изменились (не
+golden); `rr_ref` детерминизм ×2 и PNG байт-в-байт подтверждены.
+
+**4. Тесты/гейты.** `tests/unit/test_rr_ref.c`: + проверка горизонта вниз по
+`INFO.horizon_color` (example: `horizon*0.55` = 87/81/70) и detail-вариант на патченной
+синтетике (`MATL.detail_tex=0` при `SURF.flags=0` меняет пиксели/хеш) — **87 проверок**.
+`tests/unit/test_rr_core.c`: mock-перехват shader source (`u_detail`), uniform `u_horizon`
+(19 vec4), R8=`GL_LUMINANCE`, патченный synthetic → detail-вариант — **1149 проверок**.
+`render_retro_shader_unit`, `shader_gen_test` PASS; default `ctest -LE slow -j4` —
+**36/36 PASS** (50,1 с); `check_deps` OK (14), `check_flags` OK (25 gcc), `check_symbols` OK
+(7 библиотек / 48 940 инструкций, windows).
+
+**Отклонения/открытые вопросы:** `SURF.flags` bit 0 (`detail`) при отсутствии `detail_tex`
+не включает вариант (шейдер сэмплировал бы несвязанную текстуру); уровни с деталями уже
+покрыты через `MATL.detail_tex`, формат `.mtlvl` не менялся. Perf `--bench` не
+  перезамерялся (stats/DC/tris не изменились); llvmpipe/CI-прогон после T-060 — в PR.
+
 ## Что отложено (следующие срезы)
 
 - Пост A/B, OSD, UI draw-list, частицы, декали, debug-проводка и флаги `NO_POST/OSD/UI/DEBUG/
@@ -2161,19 +2347,19 @@ id 5/6; LOD-тест: world LOD-меш vbo 1/ibo 2 + merged prop chunk 5/6). Д�
   WebGL1-таблица/браузерный smoke (Stage 5); полный кадр Stage 4 (post/OSD/UI) и эталон
   8600 GT не измерялись; `state_changes ≤120` (runtime merge статики) **закрыт в T-059**
   (стресс 11, уровни 25–43; см. раздел T-059).
-- Паритет `rr_ref`/GL: `INFO.horizon_color` не используется шейдером; detail-вариант
-  `world_lightmap` не включается; мипы и вершинный туман выровнены в T-042.
+- Паритет `rr_ref`/GL: `INFO.horizon_color` в шейдере и detail-вариант `world_lightmap`
+  **закрыты в T-060**; мипы и вершинный туман выровнены в T-042.
 - `mtbake`: потоки/`--jobs` с фиксированным слиянием, полный hero-флаг поверхности/полный
   `hero_share` в отчёте, реальная производительность на большой сцене (интеграция
   `mtool bake-lightmaps`/`bake-level` и `mtlvl_build --lightmap-dir` — T-039).
 - `SURF→GRID`/PVS для >512 ячеек, AABB-привязка SURF и `pvs_compress` в схеме 1.1
   **закрыты в T-057** (см. раздел T-057); остаётся рантайм-часть Dev-D (убрать/сузить
-  T-042-консерватизм в `src/render/rr_core.c`) и BSP-лимит 256 листьев;
-  проверки валидатора, требующие ассетов: V-05/08 (тримеш-треугольники) и V-32 (декодер
-  `.mtlvl → JSON`) — остаются warning-пропусками; V-23/V-24/V-27/V-28/V-29/V-41 и V-26 по
-  реальным ассетам закрыты в T-039; V-06/V-07/V-41 проверяют доступную часть, V-09/V-10/V-25/
-  V-31 закрыты; V-13…V-19 зарезервированы каноном; полный движок JSON Schema 2020-12
-  (сейчас — подмножество под `level_schema.json`).
+  T-042-консерватизм в `src/render/rr_core.c`) и BSP-лимит 256 листьев.
+- Проверки валидатора V-05..V-08 по `.mtmesh`, V-32 round-trip и полный движок JSON
+  Schema 2020-12 **закрыты в T-063**; V-23/V-24/V-27/V-28/V-29/V-41 и V-26 по реальным
+  ассетам закрыты в T-039; V-09/V-10/V-25/V-31 закрыты; V-13…V-19 зарезервированы
+  каноном. Остатки V-37: mesh-дубликаты по вершинам для trimesh по-прежнему не
+  проверяются (сравниваются только box/convex; V-37-предупреждение сохраняется).
 - `rr_level_raycast` для convex/trimesh-геометрии **закрыт в T-058** (convex — точный тест по
   плоскостям/вершинам для единственного convex-коллайдера; trimesh — консервативный OBB по
   `half_extents`, т.к. `.mtlvl` v1 COLL не хранит ссылку на меш; см. раздел «Рейкаст уровня T-058»).
@@ -2184,11 +2370,10 @@ id 5/6; LOD-тест: world LOD-меш vbo 1/ibo 2 + merged prop chunk 5/6). Д�
 ## Следующий шаг
 
 Stage 3 принят по рендеру реальных уровней (T-042); Linux EGL/GLX + Mesa llvmpipe smoke
-закрыт в T-047 (CI job `llvmpipe-smoke`, §18 perf-дока); далее — повторный независимый аудит
-Stage 3.
+закрыт в T-047 (CI job `llvmpipe-smoke`, §18 perf-дока); T-057 (PVS/SURF→GRID),
+T-058 (`rr_level_raycast` convex/trimesh), T-064 (каталог `assets/props`) и T-063
+(V-05..V-08, V-32, JSON Schema 2020-12) выполнены.
 Остатки: WebGL1-совместимость (Stage 5); полный кадр Stage 4 (post/OSD/UI/частицы) и
-perf-бюджет с постобработкой; оставшиеся проверки валидатора с ассетами (V-05/08 тримеш, V-32);
-`SURF→GRID` для >512 ячеек закрыт в T-057; полный движок JSON Schema 2020-12.
-Рейкаст уровня `rr_level_raycast` для convex/trimesh закрыт в T-058 (см. раздел «Рейкаст уровня
-T-058»); остаются ограничения канона COLL (per-collider convex-хвост >1 коллайдера и ссылка на
-меш для trimesh отсутствуют в формате v1).
+perf-бюджет с постобработкой; ограничения канона COLL (per-collider convex-хвост >1
+коллайдера и ссылка на меш для trimesh отсутствуют в формате v1); рантайм-часть T-057
+Dev-D и BSP-лимит; V-37 mesh-дубликаты trimesh.

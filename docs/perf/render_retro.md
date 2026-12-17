@@ -395,9 +395,10 @@ Python 3.13.3/3.15.2; реальный GL на RX 550 (GL 4.6.0 Compatibility Pr
 менялся (изменён в T-035 `--bench`): CLI уже принимает тот же числовой формат
 `x,y,z,yaw,pitch[,fov]` (градусы, yaw 0 → −Z), что и `mt_ref_render`; проверено на всех 9
 ракурсах. `golden_cameras.json` не менялся после T-037; `golden_hashes.json` **перегенерирован**
-под новый `rr_ref` (T-037: каноническое небо, билинейная фильтрация, culling, алиас `a_ca`/D-22):
+в T-060 (небо берёт `INFO.horizon_color`, detail-вариант `world_lightmap` по `MATL.detail_tex`);
 каждый из 9 хешей снят двумя прогонами `mt_ref_render` — хеши и PNG байт-в-байт совпали, все 9
-хешей различны.
+хешей различны. Предыдущая перегенерация — T-037 (каноническое небо, билинейная фильтрация,
+culling, алиас `a_ca`/D-22).
 
 ### Формат JSON
 
@@ -414,22 +415,23 @@ Python 3.13.3/3.15.2; реальный GL на RX 550 (GL 4.6.0 Compatibility Pr
   хеши и PNG байт-в-байт совпали; все 9 хешей различны. Для GL-сравнения (`mt_gl_smoke`)
   считается SSIM по luma, `rr_ref_hash` GPU-кадра с CPU-эталоном не сравнивается.
 
-| Ракурс | spec (`x,y,z,yaw,pitch,fov`) | `rr_ref_hash` (после T-037) | GL hash (RX 550) | SSIM (luma) | outlier `|ΔY|>8/255` |
+| Ракурс | spec (`x,y,z,yaw,pitch,fov`) | `rr_ref_hash` (после T-060) | GL hash (GTX 1050 Ti, T-060) | SSIM (luma) | outlier `|ΔY|>8/255` |
 |---|---|---|---:|---:|---:|
-| `front_spawn` | `0,1.5,7,0.000,-0.818,120` | `0x8d9c3988a7ef01a3` | `0x3be76f1956274a3d` | 0,999838 | 0 % (0 px) |
-| `front_high` | `0,5,6,0.000,-32.347,100` | `0x43dcabc8fcb60b34` | `0xa914b49ebf92d82a` | 0,999874 | 0 % (0 px) |
-| `right_side` | `6,2,0.5,-85.236,-6.632,90` | `0xb5fc4989a730ebaa` | `0x2e6e4f9bafba31ef` | 0,999814 | 0 % (0 px) |
-| `left_side` | `-6,2.5,0.5,85.236,-11.272,90` | `0x7266cb8b66e8e945` | `0x01f5427500193fca` | 0,999807 | 0,0052 % (12 px) |
-| `back` | `0,2,-7,180.000,-6.520,110` | `0x92fb8d8923093388` | `0x51428b8e5fd0d1d8` | 0,999846 | 0 % (0 px) |
-| `corner_left_low` | `-4.5,1.2,4.5,45.000,0.900,100` | `0xb1aa6e72df140bda` | `0xa9e06d0705096460` | 0,999815 | 0 % (0 px) |
-| `corner_right_high` | `4.5,4.5,-4.5,-135.000,-27.409,100` | `0x175ee02685713bd5` | `0xb64f379af61fcffe` | 0,999874 | 0 % (0 px) |
-| `top_down` | `0,9,2,0.000,-75.964,110` | `0x3951f2d429dd1738` | `0xf88882e1d9d56289` | 0,999943 | 0 % (0 px) |
-| `prop_close` | `2.5,3.4,2.5,-45.000,-15.793,80` | `0x6aa4570bcdca7e61` | `0x40028d349a87b736` | 0,999696 | 0,0013 % (3 px) |
+| `front_spawn` | `0,1.5,7,0.000,-0.818,120` | `0xa832ebec7f1b5922` | `0xa2a17477f7ee9b9c` | 0,999853 | 0 % (0 px) |
+| `front_high` | `0,5,6,0.000,-32.347,100` | `0x005f1d87717d6dcb` | `0x8584a8521c4208d8` | 0,999871 | 0 % (0 px) |
+| `right_side` | `6,2,0.5,-85.236,-6.632,90` | `0x8889ba4d9f9642c6` | `0x89a547488ac23c42` | 0,999839 | 0 % (0 px) |
+| `left_side` | `-6,2.5,0.5,85.236,-11.272,90` | `0x9279bec3dcfe8ae4` | `0x382f5eabcb53a982` | 0,999813 | 0,0052 % (12 px) |
+| `back` | `0,2,-7,180.000,-6.520,110` | `0xecfcfa6f829b2871` | `0x85abc4efb484b8bc` | 0,999847 | 0 % (0 px) |
+| `corner_left_low` | `-4.5,1.2,4.5,45.000,0.900,100` | `0xd783cc07d45b418a` | `0x2a64b60020feb265` | 0,999838 | 0 % (0 px) |
+| `corner_right_high` | `4.5,4.5,-4.5,-135.000,-27.409,100` | `0x03ecbf788701f476` | `0xb3092ae21ae64618` | 0,999875 | 0 % (0 px) |
+| `top_down` | `0,9,2,0.000,-75.964,110` | `0x07ea9ac0346c85e2` | `0x4762f819911fc507` | 0,999942 | 0 % (0 px) |
+| `prop_close` | `2.5,3.4,2.5,-45.000,-15.793,80` | `0xd0b65d0deacbe612` | `0xe0d392858307067d` | 0,999701 | 0,0013 % (3 px) |
 
-Сводка (фактически, `render_golden_test` на RX 550): средний SSIM по 9 кадрам **0,999834**,
-минимум **0,999696** (`prop_close`), максимум outlier по камере **0,000052** (12 px, `left_side`),
+Сводка (фактически, `render_golden_test` после T-060): средний SSIM по 9 кадрам **0,999842**,
+минимум **0,999701** (`prop_close`), максимум outlier по камере **0,000052** (12 px, `left_side`),
 агрегатный outlier **0,000007** (15 px из 2 073 600 = 9×230 400); порог канона — SSIM ≥ 0,98 и
-outlier ≤ 0,5 % — **выполнен** (248/248 проверок, 0 FAIL). Все 9 GL-кадров имеют `draw_calls=3`,
+outlier ≤ 0,5 % — **выполнен** (569/569 проверок, 0 FAIL; до T-060 было 248/248 — тест вырос с
+добавлением реальных уровней в T-042). Все 9 GL-кадров имеют `draw_calls=3`,
 `triangles=26`, `batches=3`, `pvs_leafs=4`, `visible_leafs=4`, `objects_culled=0`,
 `objects_drawn=2`, `overflow_cmds=0`, PNG 691 678 Б; GL-кадр детерминирован (два прогона
 байт-в-байт равны). CPU-кадры: PNG 691 678 Б, непустые (не чёрные), детерминированы (два прогона
@@ -505,27 +507,27 @@ golden-ракурсов каждого уровня выбран по макси
 `tools/mt_ssim.py` по каждому ракурсу с **неизменёнными** порогами SSIM ≥ 0,98 и
 outlier ≤ 0,5 %.
 
-| Уровень / ракурс | spec (`x,y,z,yaw,pitch,fov`) | `rr_ref_hash` | SSIM (luma) | outlier `|ΔY|>8/255` |
+| Уровень / ракурс | spec (`x,y,z,yaw,pitch,fov`) | `rr_ref_hash` (после T-060) | SSIM (luma) | outlier `|ΔY|>8/255` |
 |---|---|---|---:|---:|
-| `race_ring/start_spawn` | `10.331,1.2,54.105,59.420,0.000,120` | `0x89dda5b325d6fe72` | 0,998714 | 0,0282 % (65 px) |
-| `race_ring/start_gate` | `0,4.0,62,0.000,-4.000,110` | `0x4a2692bce582951e` | 0,998767 | 0,0221 % (51 px) |
-| `race_ring/arena_overview` | `0,28,20,0.000,-55.000,110` | `0xbed418689352e4a6` | 0,994539 | 0,0694 % (160 px) |
-| `race_ring/gate_01_west` | `-22,4,30,-70.000,-4.400,110` | `0x4b31f9ac7fe02284` | 0,998244 | 0,0174 % (40 px) |
-| `race_ring/warehouse_corner` | `14,6,16,-41.200,-8.000,100` | `0x55f9a378aef959b1` | 0,996523 | 0,0304 % (70 px) |
-| `race_ring/tower_gate_03` | `20,10,-18,-47.000,-7.900,110` | `0x08b122d9512b4b4c` | 0,997833 | 0,0161 % (37 px) |
-| `race_ring/east_ring` | `60,30,0,-90.000,-35.000,110` | `0xece0445e90283228` | 0,996561 | 0,0404 % (93 px) |
-| `bando/start_spawn` | `14,1.6,34,0.000,0.000,120` | `0x2951ac4d04668891` | 0,992726 | 0,2205 % (508 px) |
-| `bando/site_overview` | `20,20,30,30.000,-30.000,110` | `0x36fe65dc2e04a9a5` | 0,984230 | 0,4023 % (927 px) |
-| `bando/hangar_a` | `0,8,-5,-64.600,-3.900,110` | `0x078b09a3942661df` | 0,997139 | 0,0334 % (77 px) |
-| `bando/container_maze` | `-10,5,26,-25.500,-4.900,110` | `0x23d4fafa4e1a02ac` | 0,997351 | 0,3477 % (801 px) |
-| `bando/silo_pipe` | `5,8,0,-14.000,5.000,110` | `0x62c1eb8d731c03fd` | 0,991276 | 0,1354 % (312 px) |
-| `bando/frame_crane` | `20,12,30,68.200,-8.800,110` | `0xd3af4c76a0672cf7` | 0,990767 | 0,1823 % (420 px) |
-| `bando/arch_view` | `-25,4,18,77.000,-2.000,100` | `0xf9f56729a9e6686e` | 0,994858 | 0,0499 % (115 px) |
+| `race_ring/start_spawn` | `10.331,1.2,54.105,59.420,0.000,120` | `0xaf7a30b3b2738153` | 0,998620 | 0,0321 % (74 px) |
+| `race_ring/start_gate` | `0,4.0,62,0.000,-4.000,110` | `0xeb9aa0dfea13f3b7` | 0,998795 | 0,0221 % (51 px) |
+| `race_ring/arena_overview` | `0,28,20,0.000,-55.000,110` | `0x231c70d130b86d6e` | 0,995405 | 0,0716 % (165 px) |
+| `race_ring/gate_01_west` | `-22,4,30,-70.000,-4.400,110` | `0x340a74fd54f5b7fc` | 0,998765 | 0,0174 % (40 px) |
+| `race_ring/warehouse_corner` | `14,6,16,-41.200,-8.000,100` | `0x7bce1ae48190562f` | 0,997130 | 0,0304 % (70 px) |
+| `race_ring/tower_gate_03` | `20,10,-18,-47.000,-7.900,110` | `0xedbe8b7274efc233` | 0,998571 | 0,0169 % (39 px) |
+| `race_ring/east_ring` | `60,30,0,-90.000,-35.000,110` | `0xaec49ab5104bc9f0` | 0,993514 | 0,4418 % (1018 px) |
+| `bando/start_spawn` | `14,1.6,34,0.000,0.000,120` | `0xd1c5d61181fd6555` | 0,992740 | 0,2218 % (511 px) |
+| `bando/site_overview` | `20,20,30,30.000,-30.000,110` | `0x56262cd5b5eca58b` | 0,985757 | 0,3398 % (783 px) |
+| `bando/hangar_a` | `0,8,-5,-64.600,-3.900,110` | `0x1fa750a308f04039` | 0,997845 | 0,0247 % (57 px) |
+| `bando/container_maze` | `-10,5,26,-25.500,-4.900,110` | `0xb4a4594138a47895` | 0,997160 | 0,3572 % (823 px) |
+| `bando/silo_pipe` | `5,8,0,-14.000,5.000,110` | `0x1c4cd81ed2b29abf` | 0,993006 | 0,1137 % (262 px) |
+| `bando/frame_crane` | `20,12,30,68.200,-8.800,110` | `0xbe89edfb5bae5f39` | 0,991748 | 0,1727 % (398 px) |
+| `bando/arch_view` | `-25,4,18,77.000,-2.000,100` | `0x3e3c59698ac35805` | 0,995399 | 0,0512 % (118 px) |
 
-Сводка (`render_golden_test`, RX 550): `race_ring` — mean SSIM **0,997312**, min **0,994539**
-(`arena_overview`), max outlier **0,000694** (160 px); `bando` — mean SSIM **0,992621**, min
-**0,984230** (`site_overview`), max outlier **0,004023** (927 px). Все 14 ракурсов проходят
-порог SSIM ≥ 0,98 и outlier ≤ 0,005; тест: `checks=569 fails=0`, **20,3 с** отдельно
+Сводка (`render_golden_test` после T-060): `race_ring` — mean SSIM **0,997257**, min **0,993514**
+(`east_ring`), max outlier **0,004418** (1018 px); `bando` — mean SSIM **0,993379**, min
+**0,985757** (`site_overview`), max outlier **0,003572** (823 px). Все 14 ракурсов проходят
+порог SSIM ≥ 0,98 и outlier ≤ 0,005; тест: `checks=569 fails=0`, **23,8 с** отдельно
 (65,5 с под параллельной нагрузкой default-набора). Остаточные пиксели — 1-px расхождения
 силуэтов/тонких рёбер (субпиксельные правила растеризации CPU/GPU) и мип-переходы на
 дальних объектах; систематической ошибки освещения/текстур нет.
@@ -812,16 +814,17 @@ golden/SSIM (synthetic 9 ракурсов и real 14 ракурсов) сохр�
   4 меша, 6 текстур, 1 лайтмап, `tri_count=1548`; `geometry_bytes=41 168`,
   `texture_bytes` payload 12 288, `lightmap_bytes=131 072`; JSON-документ сцены проходит
   `level_schema_1_1.json` с 0 ошибок (без ассетов — только warning-пропуски, как у `bando`).
-- **CPU golden** (`mt_ref_render`, 640×360, камера `stress_yard`):
-  `rr_ref_hash=0x2c72253a238d8da9`, PNG 691 678 Б; два прогона дают одинаковый хеш и
-  байт-в-байт одинаковый PNG; wall-clock 133,1 / 116,2 мс (включая запуск процесса, загрузку
-  уровня, растеризацию и PNG). CPU vs GL (640×360): **SSIM 0,999485**, outlier 5 px из
-  230 400 (0,00217 %) — пороги 0,98 / 0,5 % не менялись.
+- **CPU golden** (`mt_ref_render`, 640×360, камера `stress_yard`, перегенерирован в T-060):
+  `rr_ref_hash=0xa124e2e8c51c961e`, PNG 691 678 Б; два прогона дают одинаковый хеш и
+  байт-в-байт одинаковый PNG; wall-clock (до T-060) 133,1 / 116,2 мс (включая запуск процесса,
+  загрузку уровня, растеризацию и PNG). CPU vs GL (640×360, T-060): **SSIM 0,999415**,
+  outlier 4 px из 230 400 (0,0017 %) — пороги 0,98 / 0,5 % не менялись.
 - Stats рендерера (draw_calls, triangles, batches, pvs/visible leafs, objects drawn/culled,
   overflow, texture_bytes, buffer_bytes, vram_estimate_kb) и PNG при повторных прогонах
   совпадают; GL-хеш кадра стабилен на одной машине (`0xf55215b981d0b319` для 640×360,
-  `0xfc0f94f442049c1a` для 1280×720), но не является кросс-платформенным golden (как и в
-  T-042/T-047); `state_changes` тоже фиксируется по повторам на машине, а не по golden.
+  `0xfc0f94f442049c1a` для 1280×720 — снимок до T-060; после T-060 GL-хеши изменились из-за
+  `INFO.horizon_color` и detail-варианта, см. §20), но не является кросс-платформенным golden
+  (как и в T-042/T-047); `state_changes` тоже фиксируется по повторам на машине, а не по golden.
 
 ### 19.3 Фактические замеры GPU `mt_gl_smoke --bench 600` (RX 550, NO_POST)
 
@@ -886,16 +889,76 @@ Stats одинаковы во всех 3 прогонах и на обоих р�
 - CI (PR): 7 проверок — см. отчёт задачи/PR (локальные гейты выше; на job'ах без GL новый
   тест корректно получает SKIP 77, как `mt_gl_smoke_test`/`render_golden_test`).
 
-## 20. T-059: runtime merge статики — state_changes/DC/tris до и после
+## 20. T-060: паритет `rr_ref`/GL — `INFO.horizon_color` и detail-вариант `world_lightmap`
+
+**Статус:** T-060, Stage 3 tech-debt (ветка `task/T-060-ref-gl-parity`).
+**Стенд:** Windows 10 x64, GCC 16.2.0 (w64devkit), Release, strict-FP; Python 3.13.5;
+реальный GL: `GL_VENDOR=NVIDIA Corporation`, `GL_RENDERER=NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2`,
+`GL_VERSION=4.6.0 NVIDIA 581.57`, `GLSL=4.60` (диалект `RR_SHADER_GLSL120`). Это не RX 550 из
+§16–§19 — GL-хеши и SSIM ниже сняты на этой машине; пороги те же (SSIM ≥ 0,98, outlier ≤ 0,5 %).
+
+### 20.1 Что изменено
+
+- **Небо:** `shaders/src/sky.glsl` теперь берёт горизонт из `INFO.horizon_color`
+  (`uniform vec4 u_horizon`, FS 9 vec4 вместо 8; `variants.json`/`shaders/README.md`
+  обновлены). Формула `mix(zenith, sun_color, ...)` удалена; градиент
+  `mix(horizon, zenith, pow(h, 0.55))`, ниже горизонта `horizon*0.55`, солнце без изменений.
+  `src/render/rr_core.c` передаёт `u_horizon` из `INFO` (clear color остаётся horizon);
+  `src/render/ref/rr_ref.c` считает ту же формулу с `sky_horizon` (ранее также игнорировал
+  `horizon_color`). `rr_shader` получил uniform-слот `RR_UNIFORM_HORIZON` (`u_horizon`).
+- **Detail-вариант:** канон `world_lightmap` имеет `RR_DETAIL`; на реальных уровнях
+  `SURF.flags=0`, но `MATL.detail_tex` заполнен (`race_ring`: 1 из 21 материала,
+  `bando`: 13 из 27; текстура `shared/detail_noise` R8 256²). Выбор варианта: world-материал
+  (class 0) с валидным `detail_tex` (`< texture_count`). `rr_core` выставляет
+  `RR_SHADER_MATF_DETAIL` (SURF и PROP), `rr_ref` применяет ту же формулу
+  `albedo *= detail(u0,v0)*2.0` с отдельным аналитическим LOD по мипам detail-текстуры;
+  `u_lm.y` (detail tiling) = 1.0 в обоих путях.
+- **R8 → LUMINANCE:** GL-загрузка формата 7 (R8) переведена с `GL_ALPHA` на `GL_LUMINANCE`
+  (канал реплицируется в RGB, alpha=1), чтобы `texture2D(...).rgb` detail-текстуры и `.r`
+  масок совпадали с `rr_ref` (R8 → RGB = значение, alpha 255).
+- Уровни и их `.mtlvl`/`content_hash` не менялись; `levels/` и `tests/tooling/` не
+  редактировались.
+
+### 20.2 Golden/SSIM после изменений (пороги не менялись)
+
+Изображения реально изменились (небо на всех кадрах, detail на 2+44 статических SURF),
+поэтому перегенерированы `rr_ref_hash` и SSIM/outlier (файлы
+`tests/fixtures/rr_ref/golden_hashes.json`, `level_render_hashes.json`,
+`tests/fixtures/stress/stress_scene_golden.json`; хеши и PNG сняты дважды, совпали):
+
+- synthetic 9 ракурсов: mean SSIM **0,999842**, min **0,999701** (`prop_close`),
+  max outlier **0,000052** (12 px, `left_side`);
+- `race_ring` 7 ракурсов: mean **0,997257**, min **0,993514** (`east_ring`),
+  max outlier **0,004418** (1018 px);
+- `bando` 7 ракурсов: mean **0,993379**, min **0,985757** (`site_overview`),
+  max outlier **0,003572** (823 px);
+- стресс-сцена `stress_scene`: CPU `rr_ref_hash=0xa124e2e8c51c961e`, SSIM CPU vs GL
+  **0,999415**, outlier 4 px; stats/DC/tris не изменились на момент T-060 (210 DC / 131 270 tris /
+  425 state changes; после merge T-059 см. §21), GL-хеши кадров изменились (не golden).
+- `render_golden_test`: **569 проверок, 0 fails**; `render_stress_scene_test`: 145/0;
+  `mt_gl_smoke_test`: 97/0. Новые `rr_ref_hash` — в таблицах §16/§17 и §19.
+- Unit-тесты: `render_retro_ref_unit` **87 проверок** (добавлены горизонт по
+  `INFO.horizon_color` и detail-вариант `rr_ref`), `render_retro_core_unit` **1149 проверок**
+  (добавлены выбор detail-варианта по `MATL.detail_tex`, uniform `u_horizon`, R8=LUMINANCE),
+  `render_retro_shader_unit` и `shader_gen_test` PASS; default `ctest -LE slow -j4` —
+  **36/36 PASS** (50,1 с); `check_deps` OK (14), `check_flags` OK (25 gcc),
+  `check_symbols` OK (7 библиотек, 48 940 инструкций, windows).
+- Перф-замеры `--bench` (FPS) в T-060 не перезамерялись; stats/DC/tris детерминированы и не
+  изменились. LLVMpipe/CI после T-060 не запускались (ожидается в CI PR).
+
+## 21. T-059: runtime merge статики — state_changes/DC/tris до и после
 
 **Статус:** T-059, техдолг перед Stage 4, ветка `task/T-059-state-changes` (от `origin/main`
-`ca9aeeb`). Цель research §3/§7.2 (`perf_budget.md`: `state_changes` p50 ≤80, p99 ≤120) —
-снизить `state_changes` (по контракту `rr_stats` = texture binds + matrix uploads); до T-059:
-97–246 на реальных уровнях и 425 на стресс-сцене (per-item `u_mvp`+`u_normal` на каждый проп,
-D-30/D-39). Изменены только `src/render/rr_core.c`, `tests/unit/test_rr_core.c`,
+`ca9aeeb`; ветка смержена с `origin/main` `d4d122f` — T-060/T-063, конфликты разрешены с
+сохранением обеих сторон). Цель research §3/§7.2 (`perf_budget.md`: `state_changes` p50 ≤80,
+p99 ≤120) — снизить `state_changes` (по контракту `rr_stats` = texture binds + matrix
+uploads); до T-059: 97–246 на реальных уровнях и 425 на стресс-сцене (per-item
+`u_mvp`+`u_normal` на каждый проп, D-30/D-39). Собственные изменения T-059:
+`src/render/rr_core.c`, `tests/unit/test_rr_core.c`,
 `tests/fixtures/stress/stress_scene_golden.json`, `docs/handoff/render_retro.md`,
 `docs/perf/render_retro.md`; `include/mt_api/`, `research/`, `tools/`, `levels/`,
-`tests/tooling/`, `shaders/`, `src/render/ref/rr_ref.c` не менялись.
+`tests/tooling/`, `shaders/`, `src/render/ref/rr_ref.c` в T-059 не менялись (T-060/T-063
+пришли из `origin/main` merge-коммитом).
 
 **Стенд:** Windows 10 x64, Intel Core i5-7500 @ 3,40 ГГц, GCC 16.2.0, CMake 4.5.0, Ninja,
 Release strict-FP. Реальный GL в этой сессии:
@@ -907,7 +970,7 @@ Release strict-FP. Реальный GL в этой сессии:
 `--bench 60` на той же машине до изменений, «после» — 3 прогона на конфигурацию
 (1280×720; стресс дополнительно 640×360).
 
-### 20.1 Что изменилось в счётчиках
+### 21.1 Что изменилось в счётчиках
 
 - `merge_build_level` на `rr_upload_level`: статические пропы (static, не animated, `anim_kind=0`,
   меш `RR_VF_PROP` без LOD-цепочки, материал класса 1/2/3, ключ батча не пересекается с SURF)
@@ -924,11 +987,11 @@ Release strict-FP. Реальный GL в этой сессии:
   матрицей не выгружается; для merged-чанков `u_mvp=vp`, `u_normal=identity`, `u_static=0`.
   Текстурные привязки не менялись.
 
-### 20.2 Замеры до/после (1280×720, NO_POST)
+### 21.2 Замеры до/после (1280×720, NO_POST)
 
 | Сцена / ракурс | draw_calls до → после | batches | triangles до = после | state_changes до → после | buffer_bytes до → после | FPS до → после (median) |
 |---|---:|---:|---:|---:|---:|---:|
-| `stress_scene` (`stress_yard`) | 210 → **7** | 7 | 131 270 | 425 → **11** | 41 160 → 3 730 752 | 2 903,76 → **5 884,74** |
+| `stress_scene` (`stress_yard`) | 210 → **7** | 7 | 131 270 | 425 → **11** | 41 160 → 3 730 752 | 2 903,76 → **5 901,91** |
 | `race_ring/start_spawn` | 42 → **19** | 17 | 6 238 | 97* → **25** | 190 720 → 377 792 | — (до) → **10 041,07** |
 | `race_ring/start_gate` | 66 → **28** | 22 | 6 948 | 145 → **32** | 190 720 → 377 792 | 6 490,13 → **8 319,50** |
 | `bando/start_spawn` | 85 → **56** | 26 | 12 380 | 195* → **42** | 834 444 → 961 284 | — (до) → **6 238,96** |
@@ -943,19 +1006,22 @@ race_ring 3 626 485, bando 2 490 545; `vram_estimate_kb=9 000` (1280×720) и
 (например, stress: 6/6, culled 12, drawn 209). `batches` не изменились (группировка батчей
 та же; внутри батча пропы схлопнуты в один draw на чанк).
 
-Стресс-сцена, 640×360: 3 прогона `--bench 600` — `total_ms` 102,448 / 92,188 / 85,273,
-мс/кадр 0,1707 / 0,1536 / 0,1421, FPS 5 856,64 / 6 508,47 / 7 036,22 (median **6 508,47**);
-`vram_estimate_kb=2 250`; PNG 691 678 Б; хеш `0xcafcf6285053be6f`. 1280×720: `total_ms`
-101,972 / 101,959 / 102,036, FPS 5 883,95 / 5 884,74 / 5 880,28 (median **5 884,74**), PNG
-2 765 798 Б, хеш `0x206a207cd82768a9`. Все прогоны дают одинаковые stats/hash/PNG.
+Стресс-сцена после merge с T-060 (перезамерено на объединённой ветке), 640×360: 3 прогона
+`--bench 600` — `total_ms` 104,493 / 93,019 / 86,208, мс/кадр 0,1742 / 0,1550 / 0,1437,
+FPS 5 742,00 / 6 450,32 / 6 959,88 (median **6 450,32**); `vram_estimate_kb=2 250`;
+PNG 691 678 Б; хеш `0x18be2808452119e1`. 1280×720: `total_ms` 101,831 / 101,662 / 101,636,
+мс/кадр 0,1697 / 0,1694 / 0,1694, FPS 5 892,14 / 5 901,91 / 5 903,43 (median **5 901,91**),
+PNG 2 765 798 Б, хеш `0x5d54bd84871ac112`. Все прогоны дают одинаковые stats/hash/PNG;
+stats/DC/tris/state_changes от T-060 не изменились (DC 7, tris 131 270, batches 7,
+state_changes 11, buffer_bytes 3 730 752).
 
-### 20.3 Сверка с бюджетами Stage 3 (стресс, 1280×720, NO_POST)
+### 21.3 Сверка с бюджетами Stage 3 (стресс, 1280×720, NO_POST)
 
 | Бюджет | Лимит | Факт до | Факт после | Вердикт |
 |---|---:|---:|---:|---|
 | draw calls | ≤250 | 210 | **7** | PASS |
 | треугольники в кадре | ≤150 000 | 131 270 | **131 270** | PASS (полоса 50k–140k) |
-| FPS | ≥60 | 2 903,76 | **5 884,74** | PASS (GTX 1050 Ti, NO_POST) |
+| FPS | ≥60 | 2 903,76 | **5 901,91** | PASS (GTX 1050 Ti, NO_POST; после merge T-060) |
 | текстуры/лайтмапы | ≤64 МБ | 143 360 Б | 143 360 Б | PASS |
 | буферы | ≤8 МБ | 41 160 Б | **3 730 752 Б** | PASS (merged VBO/IBO учтены; запас ~2,2×) |
 | геометрия уровня | ≤24 МБ | 41 168 Б | 41 168 Б | PASS |
@@ -967,38 +1033,50 @@ race_ring 3 626 485, bando 2 490 545; `vram_estimate_kb=9 000` (1280×720) и
 (`bando/yard_overview`) — все ≤120. FPS на уровнях (1280×720, 3 прогона): `race_ring`
 8 319–10 355, `bando` 5 543–7 726 — все ≥60.
 
-### 20.4 Визуальная корректность и golden
+### 21.4 Визуальная корректность и golden
 
-- `render_golden_test` — **569 проверок, 0 FAIL**, пороги не менялись (SSIM ≥0,98,
-  outlier ≤0,5 %): synthetic 9 кадров mean 0,999858 / min 0,999723 / max outlier 0,000052;
-  `race_ring` mean 0,996942 / min 0,993143 / max outlier 0,004397 (`east_ring`);
-  `bando` mean 0,993400 / min 0,985958 / max outlier 0,003572. `level_render_hashes.json`
-  не изменялся (CPU `rr_ref` не менялся и совпал).
-- `render_stress_scene_test`: **145/0** (strict **146/0**), SSIM 0,999420, outlier 4 px
-  (до 0,999485 / 5 px); CPU `rr_ref_hash=0x2c72253a238d8da9` и PNG 691 678 Б не изменились.
-- Сравнение GL-кадров 1280×720 до/после merge (попиксельно): stress — 17 отличающихся
-  пикселей, max Δ 4/255; `bando/yard_overview` — 41 px, max Δ 1/255; `race_ring` —
-  69 px, max Δ 47/255 на 1 пикселе силуэта (субпиксельное округление запечённых позиций;
-  у повёрнутых пропов нормали пере-квантуются в i8, для чистой трансляции — бит-в-бит).
-- `stress_scene_golden.json` обновлён согласованно: `expected_stats.draw_calls` 210→7,
+- После merge с T-060 (golden `rr_ref_hash` перегенерированы T-060, пороги не менялись):
+  `render_golden_test` — **569 проверок, 0 FAIL**: synthetic 9 кадров mean 0,999842 /
+  min 0,999702 / max outlier 0,000052; `race_ring` mean 0,997266 / min 0,993514 /
+  max outlier 0,004418 (`east_ring`); `bando` mean 0,993380 / min 0,985756 /
+  max outlier 0,003572.
+- `render_stress_scene_test`: **145/0** (strict **146/0**), SSIM 0,999414, outlier 4 px;
+  CPU `rr_ref_hash=0xa124e2e8c51c961e` (значение T-060 из `origin/main`, сохранено), PNG
+  691 678 Б. `tests/fixtures/rr_ref/level_render_hashes.json` и
+  `golden_hashes.json` — из T-060 (main), T-059 их не менял.
+- Попарное сравнение GL-кадров 1280×720 «до/после T-059» (на базе `ca9aeeb`, до T-060,
+  попиксельно): stress — 17 отличающихся пикселей, max Δ 4/255; `bando/yard_overview` —
+  41 px, max Δ 1/255; `race_ring` — 69 px, max Δ 47/255 на 1 пикселе силуэта
+  (субпиксельное округление запечённых позиций; у повёрнутых пропов нормали
+  пере-квантуются в i8, для чистой трансляции — бит-в-бит). T-060 меняет картинку
+  намеренно (небо/горизонт и detail-вариант), его golden согласован в main.
+- `stress_scene_golden.json` согласован: `expected_stats.draw_calls` 210→7,
   `expected_stats.buffer_bytes` 41160→3730752, `budgets.target_draw_calls_min` 150→1
-  (per-item DC-полоса снята; жёсткий ≤250 и triangle-band сохранены), `measured_rx550`
-  помечен историческим, добавлен `measured_t059_gtx1050ti`.
+  (per-item DC-полоса снята; жёсткий ≤250 и triangle-band сохранены), `cpu_reference`
+  `rr_ref_hash=0xa124e2e8c51c961e` (T-060), `measured_rx550` помечен историческим,
+  добавлен `measured_t059_gtx1050ti` (перезамерен после merge T-060: GL-хеши 640×360
+  `0x18be2808452119e1` / 1280×720 `0x5d54bd84871ac112`, median FPS 6 450,32 / 5 901,91,
+  SSIM 0,999414, outlier 4 px).
 
-### 20.5 Тесты и гейты
+### 21.5 Тесты и гейты
 
-- `render_retro_core_unit`: **1179 проверок, 0 FAIL** (было 1136); добавлен
-  `test_frame_merged_static_props` (3 статических пропа → 2 чанка; `draw_calls=4`,
-  `batches=4`, `triangles=50`, `state_changes=7`; кэш порядка: 2 загрузки IBO в первом
-  кадре, 0 в повторе, 1 при смене видимости/порядка, 0 в повторе, 1 при возврате камеры).
-  Обновлены ожидания synthetic-фикстуры (merged-чанк: 6 живых буферов, `buffer_bytes=2520`,
-  merged VBO/IBO id 5/6; LOD-тест — world LOD vbo1/ibo2 + merged chunk vbo5/ibo6).
-- Сборка Release/Ninja/GCC 16.2.0: OK. `ctest -LE slow -j4`: **36/36 PASS** (41,59 с).
-  Точечно: `render_golden_test` 569/0 (21,99 с), `render_stress_scene_test` 145/0
-  (2,31 с; strict 146/0), `render_retro_core_unit` 1179/0 (0,01 с).
+- `render_retro_core_unit`: **1192 проверки, 0 FAIL** (1136 на `ca9aeeb` + 43 T-059 +
+  13 T-060; T-060-проверки `RR_GL_LUMINANCE`, `u_horizon`, detail-вариант и
+  `(void)mock_saw_detail_shader` сохранены). Добавлен `test_frame_merged_static_props`
+  (3 статических пропа → 2 чанка; `draw_calls=4`, `batches=4`, `triangles=50`,
+  `state_changes=7`; кэш порядка: 2 загрузки IBO в первом кадре, 0 в повторе, 1 при смене
+  видимости/порядка, 0 в повторе, 1 при возврате камеры). Обновлены ожидания
+  synthetic-фикстуры (merged-чанк: 6 живых буферов, `buffer_bytes=2520`, merged VBO/IBO
+  id 5/6; LOD-тест — world LOD vbo1/ibo2 + merged chunk vbo5/ibo6).
+  `render_retro_ref_unit`: **87/0** (T-060).
+- Сборка Release/Ninja/GCC 16.2.0: OK. `ctest -LE slow -j4`: **37/37 PASS** (45,58 с;
+  T-063 добавил `mtool_mtlvl_t063`). Точечно: `render_golden_test` 569/0 (23,76 с),
+  `render_stress_scene_test` 145/0 (2,45 с; strict 146/0), `render_retro_core_unit`
+  1192/0 (0,01 с), `render_retro_ref_unit` 87/0 (0,02 с).
   `check_deps.py` OK (14 модулей, граф ацикличен); `check_flags.py` OK (25 файлов, gcc);
-  `check_symbols.py --platform windows` OK (7 библиотек, 50 060 инструкций; `render_retro`
-  19 567). GL-контекст локально доступен — GL-тесты выполнены реально (не SKIP).
+  `check_symbols.py --platform windows` OK (7 библиотек, 50 220 инструкций; `render_retro`
+  19 610, `rr_ref` 5 244). GL-контекст локально доступен — GL-тесты выполнены реально
+  (не SKIP).
 - Оговорки: Linux/llvmpipe и WebGL1 в этой сессии не перемерялись; `state_changes`
   считается как texture binds + matrix uploads (после Stage 4 с post/OSD/UI счётчик вырастет —
   бюджет ≤120 проверять на полном кадре отдельно); `buffer_bytes` вырос за счёт merged

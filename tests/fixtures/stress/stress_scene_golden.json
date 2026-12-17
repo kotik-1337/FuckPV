@@ -58,7 +58,7 @@
     "tool": "mt_ref_render",
     "width": 640,
     "height": 360,
-    "rr_ref_hash": "0x2c72253a238d8da9",
+    "rr_ref_hash": "0xa124e2e8c51c961e",
     "png_bytes": 691678
   },
   "measured_rx550": {
@@ -110,7 +110,7 @@
   "measured_t059_gtx1050ti": {
     "date": "2026-12-17",
     "gpu": "NVIDIA Corporation / NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2 / GL 4.6.0 NVIDIA 581.57",
-    "method": "mt_gl_smoke --bench 600, warmup 3, RR_FLAG_NO_POST, hidden window/FBO, glFinish in timer, 3 runs per resolution",
+    "method": "mt_gl_smoke --bench 600, warmup 3, RR_FLAG_NO_POST, hidden window/FBO, glFinish in timer, 3 runs per resolution; re-measured after merging T-060 (horizon/detail parity)",
     "draw_calls": 7,
     "triangles": 131270,
     "batches": 7,
@@ -122,34 +122,34 @@
       "1280x720": 2765798
     },
     "gl_hash": {
-      "640x360": "0xcafcf6285053be6f",
-      "1280x720": "0x206a207cd82768a9"
+      "640x360": "0x18be2808452119e1",
+      "1280x720": "0x5d54bd84871ac112"
     },
     "fps_runs": {
       "640x360": [
-        5856.64,
-        6508.47,
-        7036.22
+        5742.00,
+        6450.32,
+        6959.88
       ],
       "1280x720": [
-        5883.95,
-        5884.74,
-        5880.28
+        5892.14,
+        5901.91,
+        5903.43
       ]
     },
     "ms_per_frame_runs": {
       "640x360": [
-        0.1707,
-        0.1536,
-        0.1421
+        0.1742,
+        0.1550,
+        0.1437
       ],
       "1280x720": [
-        0.1700,
-        0.1699,
-        0.1701
+        0.1697,
+        0.1694,
+        0.1694
       ]
     },
-    "ssim_cpu_vs_gl_640x360": 0.999420,
+    "ssim_cpu_vs_gl_640x360": 0.999414,
     "outlier_pixels_cpu_vs_gl_640x360": 4,
     "total_vram_estimate_bytes_1280x720": 13090112
   }
