@@ -277,14 +277,14 @@ jobs:
             -DCMAKE_C_COMPILER=gcc -DPython3_EXECUTABLE="$(which python3)"
       - name: Build GL smoke + CPU reference
         run: cmake --build build/llvmpipe --target mt_gl_smoke mt_ref_render
-      - name: Headless GL context probe (Mesa llvmpipe, EGL surfaceless / GLX via Xvfb)
+      - name: Headless GL context probe (Mesa llvmpipe, EGL surfaceless, no X server)
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
         run: |
           set -o pipefail
           mkdir -p gl_llvmpipe_out
-          xvfb-run -a build/llvmpipe/mt_gl_smoke \
+          build/llvmpipe/mt_gl_smoke \
             --level tests/fixtures/rr_ref/synthetic_assets.mtlvl \
             --width 640 --height 360 --camera preview \
             --out gl_llvmpipe_out/smoke_640x360.png \
