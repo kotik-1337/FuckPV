@@ -184,9 +184,11 @@ tri_count, vertex_count, draw_calls_est (=число SURF), lightmap_pages, gate
 count, texture/geometry/lightmap_bytes, bounds_min/max`.
 
 CPU-пробы: `rr_level_raycast` / `rr_level_overlap_sphere` работают по CPU-копии COLL:
-box — точный OBB (обратный кватернион, slab), convex — консервативный OBB по `half_extents`
-(полная выпуклая геометрия — T-010+), trimesh пропускается. Нет попадания → `RR_ERR_INVALID`
-с текстом в `rr_last_error()`.
+box — точный OBB (обратный кватернион, slab); convex — в T-058 переведён на точный тест по
+плоскостям/вершинам (см. раздел «Рейкаст уровня T-058», при одном convex-коллайдере; иначе
+консервативный OBB по `half_extents`); trimesh — в `.mtlvl` v1 COLL нет ссылки на меш/треугольники
+(пробел канона), поэтому используется консервативная оценка OBB по `half_extents` (не skip).
+Нет попадания → `RR_ERR_INVALID` с текстом в `rr_last_error()`.
 
 ### Тесты
 
@@ -1792,6 +1794,55 @@ FPS 3 027,87 ≥60 (RX 550, NO_POST), текстуры 143 360 Б ≤64 МБ, г
 draw-call/triangle путь кадра, а не объём уникальных ассетов (VRAM-бюджеты с большим
 запасом); WebGL1/llvmpipe FPS-гейт не применяется (SKIP 77 без GL / software-режим).
 
+## Рейкаст уровня T-058 (техдолг перед Stage 4, Dev-D)
+
+**Файлы:** `src/render/rr_level.c` (точный convex-рейкаст, консервативный trimesh, кэш хвоста),
+`src/render/rr_level_internal.h` (приватные поля кэша `convex_*` в `struct rr_level_gpu`),
+`tests/unit/test_render_retro_level.c` (42 новые проверки: 1150 → 1200). `include/mt_api/*`,
+`research/`, `tools/`, фикстура и чужие модули не менялись; ABI/заголовок не трогались.
+
+**Что сделано (`rr_level_raycast`):**
+- **box** (`type=0`): точный OBB (без изменений: обратный кватернион, slab, нормаль грани в
+  world). Нормаль/сортировка ближайшего hit подтверждены тестами.
+- **convex** (`type=1`): точный тест по полупространствам (плоскостям `f32[4]`, нормаль наружу,
+  «внутри» `n·p + d <= 0`) — вход/выход луча (`tin/tout`), нормаль — нормаль входной плоскости,
+  повёрнутая в world; origin внутри → `t = 0`, нормаль — локальная `+Z` (как у OBB), детерминизм
+  и только float32. Луч переводится в локальную систему коллайдера (позиция/обратный кватернион).
+- **trimesh** (`type=2`): `.mtlvl` v1 COLL **не хранит** ссылку на меш/треугольники и
+  per-collider `mesh`/count (пробел канона §4.19), поэтому «доступных треугольников» в `.mtlvl`
+  нет. Используется лучшая консервативная оценка — OBB по `half_extents` (не skip). В фикстуре
+  `col_rock_arch` без `half_extents` (нулевые), поэтому объём вырожден; при заданных
+  `half_extents` путь работает (проверено синтетической фикстурой).
+- `rr_level_overlap_sphere` по-прежнему консервативный OBB по `half_extents` для всех типов
+  (для box — точно; convex/trimesh — консервативно, теперь и trimesh не пропускается).
+
+**Отклонение / пробел канона (важно):** в `.mtlvl` v1 (binary_format_mtlvl.md §4.19) 64-байтный
+заголовок COLL не содержит `vertex_count`/`plane_count` для convex-хвоста, а хвост пишется
+последовательно по всем convex-коллайдерам. Точная сегментация хвоста поэтому возможна только
+при **одном** convex-коллайдере в уровне: тогда весь хвост — его вершины (`f32[3]*V`) и плоскости
+(`f32[4]*P`). Загрузчик детерминированно восстанавливает `(V,P)` (суффикс групп `f32[4]` с
+единичными нормалями + проверка «все вершины внутри всех плоскостей»), кэширует раскладку в
+`rr_level_gpu` (без аллокаций в рейкасте) и использует точный тест. При >1 convex-коллайдере
+(или неразбираемом хвосте) — консервативный OBB по `half_extents` (документировано, не skip).
+Изменение формата/компилятора потребовало бы смены `content_hash`/golden-фикстуры и выходит за
+зону T-058.
+
+**Тесты (`tests/unit/test_render_retro_level.c`, `mtlvl_unit` 1200 проверок, 0 fail):**
+- box hit (id 0, t≈7.4, поверхность metal, нормаль вверх) / miss / origin inside (`t=0`);
+- convex `col_ramp` (id 4, wood): hit против эталона (`t≈3.6154`, точка `(50.5589,1.3846,-42.424)`,
+  нормаль `(-0.419,0.908,0)`), ближе ground; miss; origin inside (`t=0`); round-tail вариант хвоста;
+- trimesh: синтетическая фикстура с `half_extents=2` — hit (id 5, t≈3.0, нормаль вверх, ближе
+  ground) и miss; на исходной фикстуре с нулевыми `half_extents` — задокументированное вырождение;
+- граничные случаи: `max_t` ниже/равно/0, нулевой `dir`, отрицательный `max_t`, NaN origin/dir,
+  Inf dir, NaN `max_t` — все `RR_ERR_INVALID`; сортировка ближайшего hit (convex/trimesh < ground).
+
+**Проверки локально (Windows GCC 16.2.0, strict-FP):** `cmake`/`ninja` Release, `ctest -LE slow
+-j4` — **35/35 PASS** (включая `mtlvl_unit` 1200/1200, `render_retro_ref_unit`,
+`render_retro_core_unit`, `render_retro_shader_unit`); `render_golden_test` PASS и
+`mt_gl_smoke_test` PASS (локальный GL доступен); `check_deps` OK (14 модулей, граф ацикличен),
+`check_flags` OK (25 файлов, gcc), `check_symbols` OK (7 библиотек, 48 283 инструкции, windows;
+`render_retro` 18 300).
+
 ## T-057: PVS/SURF→GRID (техдолг перед Stage 4, зона Dev-H/Dev-D, без правок `src/render/`)
 
 **Файлы:** `tools/mtlvl_build.py`, `tools/schemas/level_schema_1_1.json`,
@@ -2024,6 +2075,72 @@ draw-call/triangle путь кадра, а не объём уникальных 
   `test_level_bando.py`: 653/0.
 - `CMakeLists.txt`: зарегистрирован `mtool_mtlvl_t063` (COST 15). C-часть не менялась.
 
+## T-064: наполнение каталога `assets/props` (техдолг перед Stage 4, зона Dev-H)
+
+**Файлы:** `tools/props_catalog_build.py` (новый stdlib-сборщик каталога),
+`assets/props/catalog.json`, `assets/props/README.md`, `assets/props/shared/**` (16 пропов:
+`prop.json`, `.mtmesh`, `.mttex`, `gen/*.gen.json`; всего 82 файла, ~392 КБ),
+`tests/tooling/test_props_catalog.py`, `CMakeLists.txt` (одна строка —
+`add_test(NAME props_catalog_test ...)`), `docs/handoff/render_retro.md`.
+`include/mt_api/`, `research/`, `src/`, `levels/` не менялись; новых зависимостей нет.
+
+**Формат и состав.** Каталог собран по фактическому формату `tools/props_catalog.py`
+(ресёрч 01 §14, ADR-029): раскладка `assets/props/<namespace>/<category>/<id>/`
+(`prop.json` `mt_prop-1.0`, `<id>.mtmesh`, `<tex>.mttex`, `gen/*.mesh.gen.json`/
+`*.tex.gen.json`), индекс `catalog.json` `mt_props_catalog-1.0` (записи отсортированы по
+`id`, `manifest_hash` = xxHash64 канонического JSON манифеста, `catalog_hash` =
+xxHash64 канонического JSON индекса без `catalog_hash`; `catalog_hash=0x7dd5fff860859815`).
+16 переиспользуемых пропов покрывают повторяющиеся объекты MVP-уровней:
+4 ворот `shared/gates/{gate_square_2m,gate_arch_4m,gate_hex_2m,gate_hoop_2m}` (`gate`,
+`collision=none`, `capabilities.pass_through_opening/track_gate=true`, `pass_axis=-Z`);
+6 препятствий `shared/obstacles/{container_20ft,barrel,cone,barrier,crate,pallet}`
+(`container`/`obstacle`, box-коллайдеры); `shared/props/{flag,banner,light_pole,pole_3m,
+tree,bush}` (`flag`, `marker`, `obstacle`, `vegetation`; флаг — `default_static=false` +
+`animation.kind=flag`, флаг/баннер `two_sided`). Все ассеты — процедурная генерация
+`tools/mtgen` (лицензия `CC0-1.0`): текстуры 128×128 DXT1 (баннер 256×64 RGBA8),
+меши LOD0..LOD2 (ворота/стойка — LOD0, `vertex_format=prop`), AABB/габариты/счётчики
+вершин и LOD взяты из отчётов `gen-mesh`, хеши бинарных файлов — xxHash64 seed 0; текстовые
+спеки в `files[]` — с нулевыми плейсхолдерами (presence проверяется валидатором,
+целостность — по каноническому `provenance.spec_hash`), чтобы `core.autocrlf` не влиял
+на хеши.
+
+**Сборка и перегенерация.** `tools/props_catalog_build.py` пишет `gen/*.gen.json`,
+двумя пакетными вызовами `mtool gen-texture`/`gen-mesh` (`--asset-dir`, `--report`)
+генерирует `.mttex`/`.mtmesh`, затем собирает манифесты (проверяются
+`validate_manifest` с `base_dir`) и `catalog.json` (проверяется `validate_catalog`,
+загрузкой `PropsResolver`). Команда перегенерации:
+`python tools/props_catalog_build.py --out assets/props --force`; два прогона в чистые
+каталоги байт-в-байт идентичны (81 генерируемый файл; README в сравнение не входит).
+
+**Тест `props_catalog_test` (`tests/tooling/test_props_catalog.py`, 992 проверки, 0 fails,
+~11 с в ctest).** Проверяет: индексацию `catalog.json` (сортировка, типы, хеши,
+загрузку `PropsResolver`), каждый `prop.json` (валидация схемы и файлов/размеров/хешей,
+совпадение `manifest_hash` с записью индекса, id/uri/type/version), заголовки и хвостовые
+xxHash64 `.mtmesh`/`.mttex`, соответствие AABB/габаритов/LOD-таблицы/`vertex_format`
+манифесту, `budget`, наличие `gen/*.gen.json` и совпадение `provenance.spec_hash` с
+каноническим хешем спеки, компактность (<2 МиБ); детерминизм ×2 (`props_catalog_build.py`
+в два временных каталога — одинаковый набор файлов и байты) и побайтовое совпадение
+закоммиченного `assets/props` со сборкой; резолв `prefab://` из `--props-dir assets/props`
+(библиотека + негатив `P-01`), `mtool validate` (0 ошибок, нет `P-*`) и двойной
+`mtool compile` демо-уровня 1.1 с префабами (`PROP=4`, `SURF=1`, `MATL=5`, `tri_count`
+ground+префабы, `MATL.diffuse_tex` привязаны к `TEXI`, вывод байт-в-байт, `check-source`).
+
+**Гейты T-064:** сборка Cleanroom Release/Ninja/GCC 16.2.0 — PASS; default
+`ctest --test-dir C:\Temp\build-t064 -LE slow -j4` — **36/36 PASS** (50,33 с, в т.ч.
+`props_catalog_test` 10,93 с); прямой прогон теста — `checks=992 fails=0`; `check_deps.py`
+— OK (14 модулей, граф ацикличен); `check_flags.py` — OK (25 файлов, gcc). Уровни
+`levels/race_ring`/`levels/bando` и их golden/`.mtlvl` не изменялись (inline `props[]`
+сохранены; перевод уровней на `prefab://` — отдельная задача).
+
+**Отклонения/открытые вопросы:** `.mtmesh`/`.mttex` закоммичены вместе с манифестами и
+спеками (резолверу и `validate --props-dir` нужны реальные файлы в чистом checkout;
+тест дополнительно сверяет их побайтово с пересборкой из специй); `static_geometry`-
+префабы (`capabilities.lightmap=true`) в каталог не включались — каталог покрывает
+`props[]`; коллайдер контейнера `[3.03, 1.295, 1.25]` учитывает гофру (визуальный AABB
+2.5 м по Z против номинальных 2.44 м); флаг имеет `anchor.origin=custom` (offset
+`[0.6,0,0]`, пивот в левом нижнем углу меша); текстуры 128×128 выбраны ради компактности
+и скорости детерминированной перегенерации.
+
 ## Что отложено (следующие срезы)
 
 - Пост A/B, OSD, UI draw-list, частицы, декали, debug-проводка и флаги `NO_POST/OSD/UI/DEBUG/
@@ -2039,13 +2156,17 @@ draw-call/triangle путь кадра, а не объём уникальных 
 - `mtbake`: потоки/`--jobs` с фиксированным слиянием, полный hero-флаг поверхности/полный
   `hero_share` в отчёте, реальная производительность на большой сцене (интеграция
   `mtool bake-lightmaps`/`bake-level` и `mtlvl_build --lightmap-dir` — T-039).
-- `SURF→GRID`/PVS для >512 ячеек и `pvs_compress` **закрыты в T-057**; проверки
-  валидатора V-05..V-08 по `.mtmesh`, V-32 round-trip и полный движок JSON Schema
-  2020-12 **закрыты в T-063**; V-23/V-24/V-27/V-28/V-29/V-41 и V-26 по реальным ассетам —
-  T-039; V-09/V-10/V-25/V-31 закрыты; V-13…V-19 зарезервированы каноном.
-  Остатки V-37: mesh-дубликаты по вершинам для trimesh по-прежнему не проверяются
-  (сравниваются только box/convex; V-37-предупреждение сохраняется).
-- `rr_level_raycast` для convex/trimesh-геометрии (сейчас OBB-приближение/skip).
+- `SURF→GRID`/PVS для >512 ячеек, AABB-привязка SURF и `pvs_compress` в схеме 1.1
+  **закрыты в T-057** (см. раздел T-057); остаётся рантайм-часть Dev-D (убрать/сузить
+  T-042-консерватизм в `src/render/rr_core.c`) и BSP-лимит 256 листьев.
+- Проверки валидатора V-05..V-08 по `.mtmesh`, V-32 round-trip и полный движок JSON
+  Schema 2020-12 **закрыты в T-063**; V-23/V-24/V-27/V-28/V-29/V-41 и V-26 по реальным
+  ассетам закрыты в T-039; V-09/V-10/V-25/V-31 закрыты; V-13…V-19 зарезервированы
+  каноном. Остатки V-37: mesh-дубликаты по вершинам для trimesh по-прежнему не
+  проверяются (сравниваются только box/convex; V-37-предупреждение сохраняется).
+- `rr_level_raycast` для convex/trimesh-геометрии **закрыт в T-058** (convex — точный тест по
+  плоскостям/вершинам для единственного convex-коллайдера; trimesh — консервативный OBB по
+  `half_extents`, т.к. `.mtlvl` v1 COLL не хранит ссылку на меш; см. раздел «Рейкаст уровня T-058»).
 - Уровни MVP `race_ring`/`bando` (`levels/`), генераторы `mtool gen-*` — **on hold: отдельный
   ресерч** (не запускать до результатов; шаблоны research/09 не утверждены и содержат расхождения
   с MVP).
@@ -2053,6 +2174,10 @@ draw-call/triangle путь кадра, а не объём уникальных 
 ## Следующий шаг
 
 Stage 3 принят по рендеру реальных уровней (T-042); Linux EGL/GLX + Mesa llvmpipe smoke
-закрыт в T-047; T-057 (PVS/SURF→GRID) и T-063 (V-05..V-08, V-32, JSON Schema 2020-12)
-выполнены. Остатки: WebGL1-совместимость (Stage 5); полный кадр Stage 4 (post/OSD/UI/
-частицы) и perf-бюджет с постобработкой; `rr_level_raycast` для convex/trimesh.
+закрыт в T-047 (CI job `llvmpipe-smoke`, §18 perf-дока); T-057 (PVS/SURF→GRID),
+T-058 (`rr_level_raycast` convex/trimesh), T-064 (каталог `assets/props`) и T-063
+(V-05..V-08, V-32, JSON Schema 2020-12) выполнены.
+Остатки: WebGL1-совместимость (Stage 5); полный кадр Stage 4 (post/OSD/UI/частицы) и
+perf-бюджет с постобработкой; ограничения канона COLL (per-collider convex-хвост >1
+коллайдера и ссылка на меш для trimesh отсутствуют в формате v1); рантайм-часть T-057
+Dev-D и BSP-лимит; V-37 mesh-дубликаты trimesh.
