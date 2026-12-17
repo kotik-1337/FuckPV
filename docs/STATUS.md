@@ -42,7 +42,7 @@ bench-harness, протокольный e2e Configurator, доки), **T-018** (
 Configurator/Blackbox Explorer до Stage 4/6. Stage 1 «Ядро симуляции» **закрыт** (`AUDIT-004-stage1` —
 PASS WITH FINDINGS). Пресеты — JSON-загрузчик (T-002, PR #2).
 
-**Процесс:** журнал действий — `docs/ORCHESTRATOR_LOG.md` (последние записи `L-016..L-064`);
+**Процесс:** журнал действий — `docs/ORCHESTRATOR_LOG.md` (последние записи `L-016..L-065`);
 политика выбора модели/reasoning — `docs/ORCHESTRATOR.md` §13; независимый аудитор —
 `docs/AUDITOR.md`, отчёты в `docs/audit/` (последний: `AUDIT-006-stage2-final.md`,
 PASS WITH FINDINGS — Stage 2 закрыт; `docs/audit/README.md` обновлён).
@@ -346,6 +346,7 @@ PASS WITH FINDINGS — Stage 2 закрыт; `docs/audit/README.md` обновл
 | D-33 | T-038 | Введён новый продуктовый бюджетный код `V-42` (>150k tris — error/exit 2, 100001..150000 — warning; `compile` — `BudgetError`/warning в stderr); канонические `V-23` (400k) и `V-24` (150k в кадре) не изменены. `7inch_longrange` принимается схемой 1.1, но `.mtlvl` v1 `SPWN.drone_class` ограничен 0..4 C-загрузчиком → компилятор пишет 0 (бинарь/`src/` не менялись; расширение enum — отдельный ADR/пост-MVP). `F-01…F-03` — выполнимое advisory-подмножество §5.3 (`F-04/F-05` покрыты V-04/V-09; `F-06` — T-042); `--asset-dir` в `validate` считает только `tri_count`, полные ассетные бюджеты — T-039. Нулевые `content_hash`/`file_hash`/`size_bytes` в `files[]` — заглушки и пропускаются; `track.elements[]` валидируются резолвером, но не компилируются (MVP); `mtool gen-*`/`bake-*` — T-044/T-039 | Принято для T-038; ассетные бюджеты и `MATL.diffuse_tex/detail_tex` закрываются в T-039, расширение `drone_class` — отдельный ADR, если понадобится |
 | D-34 | T-044 | Генераторы `tools/mtgen/`: `gen-texture`/`gen-mesh` (stdlib) — типы текстур/мешей покрывают заявки 02/03 (17 `.mttex` + 27 `.mtmesh` в представительной генерации), DXT1 — только opaque 4-цветный режим (альфа — RGBA8), `.mtmesh` не хранит material slots; LOD1/2 нетеррейновых мешей — валидный поднабор LOD0 (общий буфер вершин, LOD-таблица), у `terrain` — реальное прореживание; `uv1` world-мешей — локальная [0,1]-развёртка (упаковка lightmap-чартов — T-039), у prop-формата `uv1` нет; `--out`/`--report` перезапись только с `--force`; проёмы `building`/`hangar` прямоугольные (люк — `side:"roof"`); кириллический шрифт добавлен в `tools/mtgen/font5x7.py` (T-043 `research_textures` не тронут) | Принято для T-044; чарты/lightmap-развёртка и `MATL` — T-039, материалы/слоты — на уровне материалов T-039/T-040; полноценный QEM-дециматор не требуется для бюджетов уровней |
 | D-35 | T-039 | Пайплайн лайтмапов: `.mtbs`-сборщик делает один планарный chart на bake-поверхность (сложные непланарные UV1-меши отклоняются явной ошибкой — дробить на поверхности или vertex/flat); albedo = `material.tint`; пропы в BVH теней не входят; `static_geometry.transform` применяется в `.mtbs`, но компилятор/рендер хранят `MESD` в world-координатах → статика уровня должна быть world-space (отражено в handoff); при отсутствующей/битой текстуре `validate --asset-dir` сохраняет warning-пропуски (совместимость с T-036/T-038), а `compile`/`bake-lightmaps` завершаются exit 3 `MT-E-IO-NOTFOUND`; `BUDGET_LIGHTMAPS` компилятора выровнен на 8; `src/render/` не изменялся; `test_mtlvl_1_1.py` обновлён под реальные `MATL` (158 проверок) | Принято для T-039; ограничения `.mtbs` (1 chart/поверхность, tint-альбедо, статика world-space) учитывать в T-040/T-041; полные тени пропов и многокартовые чарты — пост-MVP при необходимости |
+| D-37 | T-046 | Ускорение level-тестов и CI: тесты разделены CTest-метками — быстрый `level_race_ring_test` (`level`, один прогон + golden/бюджеты/validate) и полный `level_race_ring_test_slow` (`slow;level`, double-run); канонический default — `ctest -LE slow -j N` (голый `ctest` исполняет и slow); `linux-x64-slow` job только на schedule/push main/workflow_dispatch (на PR — skipping); QEMU ARM64 исключает все `level`-тесты (`-LE "slow|level"`); оптимизация `tools/mtgen/texcore.py` без изменения байт-артефактов (golden SHA-256 16/16); `mtbake` (C, ~37–40 с race_ring, ~20 с bando) остаётся узким местом и не менялся (отдельная задача Dev-H на профилирование); workflow-правки из `ci/T-046-workflows.patch` применены оркестратором после переавторизации `gh` со scope `workflow` (временный patch-файл удалён); в `ci.yml` исправлено YAML-экранирование имени шага с двоеточием | Принято; default ctest 33/33 за 72,3 с (бюджет ≤60–90 с), slow 1/1 за 94,3 с; CI PR #50 6/6 PASS (linux-x64 1m40s); `check_*` PASS; PO подтверждает приемлемость времени |
 
 ## Гейты Stage 2 (FC SITL) — ЗАКРЫТ (AUDIT-006, 2026-12-16)
 
@@ -432,9 +433,11 @@ PASS WITH FINDINGS — Stage 2 закрыт; `docs/audit/README.md` обновл
 | T-038 | Stage 3: ядро инструментов уровня — схема 1.1 (`tools/schemas/`), валидатор/компилятор 1.0/1.1 (`track`, `prefab`, `out_of_bounds`, `material_ref.diffuse/detail`, `7inch_longrange`), каталог props `mt_prop-1.0`/`mt_props_catalog-1.0` + `prefab://`-резолвер, `mtool validate/compile/info/check-source` + лимит 150k error | Dev-H (`tools/`, `tests/tooling/`, CMake) | done | PR #44 (merged `06ec5c4`); ветка `task/T-038-level-schema-props-cli`; 8 файлов, 5216 insertions; V-42 (≤150k error / >100k warning), F-01…F-03 advisory, prefab-резолвер; тесты `test_mtlvl_1_1.py` 157 PASS, `test_mtlvl_build.py` 1309 PASS, `test_mtool_preview.py` 129 PASS, cleanroom ctest 29/29, `check_*` PASS; 1.0-фикстура байт-в-байт 15816 Б; CI 6/6 PASS; D-33 |
 | T-044 | Stage 3: генераторы контента уровня — `mtool gen-mesh`/`gen-texture` (stdlib), `.mtmesh`/`.mttex` writer (DXT1/RGB565/RGBA8/R8, мипы), шрифт с кириллицей, меш-генераторы обоих уровней (вкл. промышленные для `bando`) | Dev-H (`tools/`, `tests/tooling/`, CMake) | done | PR #45 (merged `9a01517`); ветка `task/T-044-level-generators`; `tools/mtgen/` (14 модулей, 7040 строк), `mtool` 1.2.0 `gen-texture`/`gen-mesh`, кириллица в `font5x7.py`; тесты `test_gen_texture.py` 538 PASS, `test_gen_mesh.py` 731 PASS, cleanroom ctest 31/31 PASS, `check_*` PASS, T-043 verify PASS; генерация 17 `.mttex`+27 `.mtmesh`, компиляция временного уровня 1.1 PASS; CI 6/6 PASS; D-34 |
 | T-039 | Stage 3: пайплайн лайтмапов уровня (`mtool bake-lightmaps`/`bake-level`, сборщик `.mtbs`, `mtlvl_build --lightmap-dir`, `MATL.diffuse_tex/detail_tex` из `material_ref.diffuse/detail`, валидатор с ассетами/`--props-dir`; ADR-029) | Dev-H/Dev-D (`tools/`, `src/render/`) | done | PR #46 (merged `1d1d6b2`); ветка `task/T-039-lightmap-pipeline`; `tools/mtbs_build.py` (1326), `mtlvl_build.py`/`mtlvl_schema.py`/`mtool.py` (`bake-lightmaps`/`bake-level`/`--lightmap-dir`, `MATL.diffuse_tex/detail_tex`, `BUDGET_LIGHTMAPS=8`), `test_lightmap_pipeline.py` 144 PASS, `test_mtlvl_1_1.py` 158 PASS, cleanroom ctest 32/32 PASS, `check_*` PASS, C-загрузчик принимает реальный `.mtlvl` с `LMPI/LMPD`; 1.0-фикстура байт-в-байт; CI 6/6 PASS; D-35 |
-| T-040 | Stage 3: контент уровня `race_ring` (`level.json` 1.1 + `track`, коллайдеры ворот с проёмом, `out_of_bounds`, ассеты/`.mtlvl`, `mtool validate` 0 ошибок, бюджеты) | Dev-H/Dev-D (`levels/race_ring/`, `tests/`) | in-progress (2026-12-16) | ветка `task/T-040-level-race-ring` |
-| T-041 | Stage 3: контент уровня `bando` (`level.json` 1.1, промзона 160×120×46, только `props[]`, `out_of_bounds`, ассеты/`.mtlvl`, `mtool validate` 0 ошибок, бюджеты) | Dev-H/Dev-D (`levels/bando/`, `tests/`) | in-progress (2026-12-16) | ветка `task/T-041-level-bando` |
-| T-042 | Stage 3: приёмка рендера уровней (`rr_ref`/GL-кадры, golden/SSIM, `mt_gl_smoke --bench` с `NO_POST` на сценах A/B/C, бюджеты ≤250 DC/≤150k tris/60 FPS/VRAM ≤64 МБ, `check_*`, handoff/perf) | Dev-D/Dev-G | planned (после T-040, T-041) | — |
+| T-040 | Stage 3: контент уровня `race_ring` (`level.json` 1.1 + `track`, коллайдеры ворот с проёмом, `out_of_bounds`, ассеты/`.mtlvl`, `mtool validate` 0 ошибок, бюджеты) | Dev-H/Dev-D (`levels/race_ring/`, `tests/`) | done | PR #47 (merged `a235a5f`); ветка `task/T-040-level-race-ring`; 44 файла: `levels/race_ring/{level.json,gen/* (16 tex + 22 mesh),race_ring.mtlvl,golden.json,README.md}`, `tests/tooling/test_level_race_ring.py`, CTest `level_race_ring_test`; validate 0 errors (warnings V-37×1, F-03×6, V-32×1); tris 5 776, видимых 77 (SURF 2 + PROP 75), 16 текстур (TEXD 3,10 МБ), 1 LM-страница 512² (524 288 Б), `.mtlvl` 3 838 472 Б, `content_hash=0x0ff81a9e6fd400cc`, `source_hash=0xd8405dad2886210c`; ctest 32/32 PASS (level_race_ring_test ~260 с), `check_*` PASS, CI 6/6 PASS; D-35 учтён (world-space, `pvs_mode=none`, 1 bake-страница) |
+| T-041 | Stage 3: контент уровня `bando` (`level.json` 1.1, промзона 160×120×46, только `props[]`, `out_of_bounds`, ассеты/`.mtlvl`, `mtool validate` 0 ошибок, бюджеты) | Dev-H/Dev-D (`levels/bando/`, `tests/`) | in-progress: PR #48 (open, CI перезапущен после T-045 `cb9b6d2`) | ветка `task/T-041-level-bando`; validate 0 errors (warnings V-37, V-32); tris 11 842, видимых 111 (SURF 44 + PROP 67), 17 текстур (1,97 МБ), 1 LM-страница 512², `.mtlvl` 3 365 768 Б; `content_hash=0x754a90ac7e24085c`, `source_hash=0x0b8842e57011ca06`; ctest 33/33 локально, `level_bando_test` 115 с; PR #48 ARM64 job упал по таймауту (CI-001) |
+| T-045 | CI: исключить тяжёлые level-тесты (`level_race_ring_test`, `level_bando_test`) из эмулируемого QEMU ARM64 job `linux-arm64` (немедленное смягчение CI-001) | Dev-G (`.github/workflows/ci.yml`) | done | PR #49 (merged `cb9b6d2`); ветка `task/T-045-ci-arm64-heavy-tests`; в шаге `Test (QEMU user-mode)` добавлено `ctest -E "level_(race_ring|bando)_test"` + комментарий; CI PR #49 6/6 PASS; таймаут job и нативные job не изменялись |
+| T-046 | **P0:** ускорение тяжёлых level-тестов и CI (PO: «ТЕСТЫ СЛИШКОМ ДОЛГО ИДУТ»): профилирование gen/bake/compile, разделение fast/slow CTest (метки/цели), быстрый default `ctest` и отдельный полный double-run determinism job, `linux-arm64` QEMU без тяжёлых тестов, целевые бюджеты времени | Dev-G/Dev-H (`tests/tooling/`, `CMakeLists.txt`, `.github/workflows/ci.yml`, `tools/mtgen`, handoff) | done | PR #50 (merged `22a5e38`); ветка `task/T-046-ci-test-speedup`; `test_level_race_ring.py --mode fast|full`, `test_level_fast.py`, метки `level`/`slow`, `COST`, `linux-x64-slow` job; `mtgen/texcore.py` оптимизирован (golden 16/16); default ctest 33/33 (72,3 с), slow 1/1 (94,3 с); CI 6/6 PASS (linux-x64 1m40s); D-37 |
+| T-042 | Stage 3: приёмка рендера уровней (`rr_ref`/GL-кадры, golden/SSIM, `mt_gl_smoke --bench` с `NO_POST` на сценах A/B/C, бюджеты ≤250 DC/≤150k tris/60 FPS/VRAM ≤64 МБ, `check_*`, handoff/perf) | Dev-D/Dev-G | planned (после T-041) | — |
 
 ## Stage 3, срез 3 (выполнен: PR #23) — T-021 «mtool preview»
 
@@ -951,8 +954,8 @@ review`), при необходимости вспомогательные фа�
 | T-038 | Ядро инструментов уровня: схема 1.1 (`tools/schemas/`), валидатор/компилятор 1.0/1.1 (`track`, `prefab`, `out_of_bounds`, `material_ref.diffuse/detail`, `7inch_longrange`), каталог props `mt_prop-1.0`/`mt_props_catalog-1.0` + резолвер `prefab://`, `mtool validate/compile/info/check-source` + лимит 150k error, тесты; фикстура 1.0 байт-в-байт | Dev-H (`tools/`, `tests/tooling/`, CMake) | ресерч 01, ADR-029 | done (PR #44, `06ec5c4`) |
 | T-044 | Генераторы контента: `mtool gen-mesh`/`gen-texture` (stdlib), `.mtmesh`/`.mttex` writer (DXT1/RGB565/RGBA8/R8, мипы), шрифт с кириллицей, меш-генераторы обоих уровней (вкл. промышленные), тесты | Dev-H (`tools/`, `tests/tooling/`, CMake) | T-038 | done (PR #45, `9a01517`) |
 | T-039 | Пайплайн лайтмапов: `mtool bake-lightmaps`/`bake-level`, сборщик `.mtbs`, `mtlvl_build --lightmap-dir`, `MATL.diffuse_tex/detail_tex`, валидатор с ассетами (`--asset-dir`/`--props-dir`) | Dev-H/Dev-D (`tools/`, `src/render/`) | T-044 | done (PR #46, `1d1d6b2`) |
-| T-040 | Контент уровня `race_ring`: `level.json` 1.1 + `track`, коллайдеры ворот с проёмом, `out_of_bounds`, `.mtlvl`, `mtool validate` 0 ошибок, детерминизм, бюджеты | Dev-H/Dev-D (`levels/race_ring/`, `tests/`) | T-038, T-044, T-039 | in-progress |
-| T-041 | Контент уровня `bando`: `level.json` 1.1, только `props[]`, `out_of_bounds`, `.mtlvl`, `mtool validate` 0 ошибок, детерминизм, бюджеты | Dev-H/Dev-D (`levels/bando/`, `tests/`) | T-038, T-044, T-039 | in-progress |
+| T-040 | Контент уровня `race_ring`: `level.json` 1.1 + `track`, коллайдеры ворот с проёмом, `out_of_bounds`, `.mtlvl`, `mtool validate` 0 ошибок, детерминизм, бюджеты | Dev-H/Dev-D (`levels/race_ring/`, `tests/`) | T-038, T-044, T-039 | done (PR #47, `a235a5f`) |
+| T-041 | Контент уровня `bando`: `level.json` 1.1, только `props[]`, `out_of_bounds`, `.mtlvl`, `mtool validate` 0 ошибок, детерминизм, бюджеты | Dev-H/Dev-D (`levels/bando/`, `tests/`) | T-038, T-044, T-039 | in-progress (PR #48, CI после T-045) |
 | T-042 | Приёмка рендера уровней: `rr_ref`/GL-кадры реальных уровней, golden/SSIM, `mt_gl_smoke --bench` на сценах A/B/C, бюджеты ≤250 DC/≤150k tris/60 FPS/VRAM ≤64 МБ, `check_*`, handoff/perf | Dev-D/Dev-G | T-040, T-041 | planned |
 
 Интеграция уровней в `mt_app` и web — Stage 4/5. Независимый аудит Stage 3 — после T-042.
@@ -998,6 +1001,64 @@ review`), при необходимости вспомогательные фа�
   **RESEARCH-01 закрыт**; дальнейшие шаги — T-038 → T-039 → T-040/T-041 → T-042 → AUDIT-007.
   Открытые технические вопросы, решаемые в T-038/T-039/T-040: OQ-4 (состав генераторов
   `box`/опции ворот), OQ-5 (число страниц LM 512²), OQ-6 (движковые форматы текстур).
+
+## Инцидент CI 2026-12-17 — таймаут linux-arm64 на тяжёлых level-тестах (CI-001)
+
+**Симптом.** PR #48 (`task/T-041-level-bando`, T-041): CI job `linux-arm64` (QEMU user-mode)
+завершился `CANCELLED` с сообщением `##[error]The operation was canceled`; остальные 5 проверок —
+`SUCCESS`; `mergeStateStatus=UNSTABLE`.
+
+**Факты (лог job `153606618149`, workflow `.github/workflows/ci.yml`, job timeout 40 мин):**
+- шаг `Test (QEMU user-mode)` начал `ctest` ~16:46Z после сборки/установки;
+- `level_bando_test` — **789,64 с** (13 мин 10 с), Passed;
+- `level_race_ring_test` — старт 17:01:03Z, на 17:25:17Z — `The operation was canceled`
+  (спустя >24 мин 14 с тест не завершён; исчерпан `timeout-minutes: 40`; orphan-процессы
+  `ctest`/`python3`/`mtbake` завершены);
+- нативные job PR #48 прошли: `linux-x64` 5 м 38 с, `windows-msvc` 6 м 48 с,
+  `betaflight-desktop` 4 м 12 с, `betaflight-windows` 7 м 43 с, `wasm-node` 2 м 01 с;
+- локально (Windows, нативный): `level_bando_test` ≈115 с CTest (87 с standalone),
+  `level_race_ring_test` ≈260 с CTest; QEMU aarch64 замедляет pure-Python/бейк примерно
+  в 6–7 раз (bando: 115 → 790 с).
+
+**Причина (предварительно, подтверждена логом и локальными замерами).** Оба level-теста
+выполняют полный end-to-end **двойной** детерминированный прогон (`gen-texture`/`gen-mesh` всех
+текстур/мешей → `.mtbs` → `mtbake` → `compile` `.mtlvl`, ×2 на каждый уровень). На QEMU ARM64
+сумма (bando 13 мин + race_ring >24 мин) вместе со сборкой и остальными ctest превышает
+`timeout-minutes: 40` → job убивается по таймауту. Это **не функциональный провал тестов**: на
+нативных job оба теста PASS, на ARM64 тест не падал, а был отменён. PR #47 с одним
+`level_race_ring_test` проходил QEMU-job на грани лимита; добавление второго теста (T-041)
+вывело за 40 мин. Ограничения CI: `linux-arm64` последовательно гоняет весь CTest, тяжёлые
+Python-тесты не помечены/не отделены от быстрых; оба тяжёлых теста не имеют таймаута/метки.
+**Обратная связь PO:** «ТЕСТЫ СЛИШКОМ ДОЛГО ИДУТ» — проблема касается и нативных прогонов
+(~6 мин только на два level-теста в каждом PR-job).
+
+**Немедленное смягчение — T-045 (PR #49, merged `cb9b6d2`, CI 6/6 PASS).** Из шага
+`Test (QEMU user-mode)` job `linux-arm64` исключены `level_(race_ring|bando)_test`
+(`ctest -E`), с комментарием в workflow; таймаут и нативные job не менялись. Разблокирует
+PR #48, но не решает длительность тестов на нативных job и не заменяет T-046.
+
+**Критически важная первоочередная задача — T-046 (P0) — ВЫПОЛНЕНА (PR #50, merged `22a5e38`,
+L-066).** «Ускорение тяжёлых level-тестов и
+CI» — зона Dev-G/Dev-H (`tests/tooling/`, `CMakeLists.txt`, `.github/workflows/ci.yml`,
+профилирование `tools/mtgen`/`tools/mtbs_build.py`/`tools/mtool.py` без изменения golden,
+handoff). Объём:
+1. Профилировать этапы level-тестов: gen-texture/gen-mesh vs `.mtbs`-сборка vs `mtbake` vs
+   `compile`/`validate`; убрать узкие места pure-Python без изменения байтовых артефактов и
+   golden-хешей (детерминизм сохранить).
+2. Перестроить тесты: быстрая часть (JSON/schema, validate 0 errors, бюджеты, hashes/golden,
+   compile из одного прогона либо предсобранных в temp ассетов) — в default `ctest`; полный
+   double-run determinism/rebuild — в отдельную CTest-метку/цель `slow`/`full`, не
+   исполняемую в каждом PR-job; покрытие не терять (полный прогон — выделенный нативный
+   job/ночной запуск/локально, документированная команда).
+3. CI: `linux-arm64` QEMU — быстрый набор без тяжёлых тестов (T-045); убрать дублирование
+   тяжёлых прогонов между job'ами; при необходимости `ctest -j` для независимых тестов;
+   разумные таймауты/метки.
+4. Зафиксировать целевые бюджеты времени (предложение: default `ctest` ≤60–90 с на нативной
+   машине; PR CI `linux-x64` включая сборку ≤8 мин; полный `-L slow` — отдельный ограниченный
+   запуск) и обновить handoff/CI-документацию.
+**Приёмка T-046:** замеры до/после по этапам и по job'ам; `ctest` default PASS и укладывается
+в целевой бюджет; полный набор (включая оба level-теста в `slow`/`full`) PASS; CI 6/6 PASS;
+обновлены handoff, `docs/STATUS.md`, журнал; PO подтверждает приемлемость времени.
 
 ## Carry-over перед Stage 4 — T-019 (выполнена: PR #21; ручной GUI e2e — остаток A-001)
 
