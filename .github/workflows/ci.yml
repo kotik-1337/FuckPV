@@ -233,7 +233,7 @@ jobs:
             -DCMAKE_C_COMPILER=gcc -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/linux-slow
-      - name: Test (slow label: full double-run level determinism)
+      - name: "Test (slow label: full double-run level determinism)"
         run: ctest --test-dir build/linux-slow --output-on-failure -L slow -j 2
       - name: Upload determinism hash logs
         if: always()
