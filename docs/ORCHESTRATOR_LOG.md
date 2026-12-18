@@ -956,3 +956,12 @@
 - decisions: нет; report.md review, PR #78 перевести в ready for review, не сливать до приёмки PO; T-074 не начинать
 - next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074; FR-01/FR-02 — в бэклоге post-MVP
 - refs: commit b18ccb4; PR #78; FR-01; FR-02; T-074
+
+## L-102 — 2026-12-18 — research 06: учтены правки UI-ревью PO (ellipsis, tip, модалки, скроллы)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Deep Researcher внёс правки по ревью UI: ellipsis по метрикам + пунктирное подчёркивание + тултип полной строки (hover/focus, safe area), tip «?» с пунктирной обводкой, модалки с высотой по контенту и правило TEXT BOX со скроллом, аудит вёрстки 126 прогонов with_issues=0, 22 превью, отчёт/README/PROGRESS обновлены
+- files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
+- checks: python atlas/verify_coverage.py -> PASS (171/191, 0 errors); python tools/build_mockups.py -> PASS; python tools/audit_layout.py -> PASS (126, with_issues=0); по отчёту субагента: contrast PASS, shot_matrix 126 bad=0, analyze_shots empty=0, hover/focus Chromium PASS, check_mojibake OK
+- decisions: нет; report.md review, PR #78 ready for review, не сливать; T-074 не начинать
+- next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074
+- refs: commit 7831bc2; PR #78; T-074
