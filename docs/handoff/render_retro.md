@@ -2492,7 +2492,8 @@ T-070 правок (как T-042 для `world_lightmap`/`alpha_test`); пров
 ## T-071: OSD-композит, 2 режима, атлас и `rr_osd_*` (Stage 4, Dev-D)
 
 **Ветка:** `task/T-071-osd-composite` (от `origin/main` `c32ffa2`, render_retro v0.4,
-ADR-033 `RR_FLAG_OSD_READABLE`, `RR_API_VERSION 0x0220`).
+ADR-033 `RR_FLAG_OSD_READABLE`, `RR_API_VERSION 0x0220`; `main` с T-077 `db0cd96` влит
+merge-коммитом, пересечений с зоной T-071 нет).
 **Файлы:** `src/render/rr_core.c`, `src/render/rr_cpu_api.c`, `shaders/src/osd_glyph.glsl`,
 `shaders/README.md`, `tests/tooling/test_shader_gen.py`, `tests/unit/test_rr_core.c`,
 `tests/unit/test_rr_post_gl.c`, `docs/handoff/render_retro.md`, `docs/perf/render_retro.md`.
@@ -2629,10 +2630,14 @@ ADR-033 `RR_FLAG_OSD_READABLE`, `RR_API_VERSION 0x0220`).
 - `render_golden_test` **569/0** (golden/SSIM/пороги не менялись; 23,0 с);
   `render_stress_scene_test` **145/0** (strict `--require-renderer Radeon` — **146/0**,
   3,0 с); `render_retro_ref_unit` PASS (87/0); `mt_gl_smoke_test` PASS.
-- Default `ctest -LE slow -j4` — **41/41 PASS** (71,1 с; новых целей CMake нет,
-  расширены существующие); `ctest -L slow -j2` — **2/2 PASS**. `check_deps.py` OK
-  (14 модулей); `check_flags.py` OK (28 файлов, gcc); `check_symbols.py --platform
-  windows` OK (8 библиотек, 59 918 инструкций, `render_retro` 24 578).
+- Default `ctest -LE slow -j4` — **42/42 PASS** (66,8 с; после вливания `main` T-077
+  с `mtool_osd_mcm_test`; до merge было 41/41; своих новых целей CMake нет, расширены
+  существующие); `ctest -L slow -j2` — **2/2 PASS**. WASM (`emcc 24.0.0`,
+  `cmake/toolchains/emscripten.cmake`): сборка OK, `ctest -LE slow -j4` — **33/33 PASS**
+  (`render_retro_core_unit` 802/0, `shader_gen_test` 780/0, `mtool_osd_mcm_test` 52/0).
+  `check_deps.py` OK (14 модулей); `check_flags.py` OK (28 файлов, gcc);
+  `check_symbols.py --platform windows` OK (8 библиотек, 59 918 инструкций,
+  `render_retro` 24 578).
 
 ### Ограничения/открытые вопросы T-071
 

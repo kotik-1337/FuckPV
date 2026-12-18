@@ -1191,9 +1191,12 @@ state_changes 11, buffer_bytes 3 730 752).
   `render_stress_scene_test`: **145/0** (3,0 с; strict `--require-renderer Radeon` —
   **146/0**, renderer `Radeon RX550/550 Series`, 7 draw calls / 131 270 tris / 7 batches /
   11 state_changes); `mt_gl_smoke_test` PASS; `render_retro_ref_unit` 87/0.
-- Default `ctest -LE slow -j4`: **41/41 PASS** (71,1 с); `ctest -L slow -j2`: **2/2 PASS**.
-  `check_deps.py` OK (14); `check_flags.py` OK (28 файлов, gcc); `check_symbols.py
-  --platform windows` OK (8 библиотек, 59 918 инструкций, `render_retro` 24 578).
+- Default `ctest -LE slow -j4`: **42/42 PASS** (66,8 с после вливания `main` T-077
+  с `mtool_osd_mcm_test`; до merge 41/41); `ctest -L slow -j2`: **2/2 PASS**.
+  WASM (`emcc 24.0.0`): сборка OK, `ctest -LE slow -j4` — **33/33 PASS**
+  (`render_retro_core_unit` 802/0). `check_deps.py` OK (14); `check_flags.py` OK
+  (28 файлов, gcc); `check_symbols.py --platform windows` OK (8 библиотек, 59 918
+  инструкций, `render_retro` 24 578).
 
 ### 23.4 Честные ограничения
 
