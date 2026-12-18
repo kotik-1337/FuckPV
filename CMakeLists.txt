@@ -67,6 +67,26 @@ mt_add_deterministic_module(camera DEPS core_math SOURCES
 mt_add_deterministic_module(video_link DEPS core_math camera render_retro SOURCES
   src/app/video_link.c)
 
+# T-074: UI layer (ui_layer.h v2, ADR-038) — night-crt-osd / Phosphor screens,
+# 9 IBM Plex Sans R8 strike metrics; draws only via rr_draw_list_* (RR_PASS_UI).
+mt_add_deterministic_module(ui_layer DEPS core_math render_retro core_physics fc_sitl SOURCES
+  src/ui/ui_hash.c
+  src/ui/ui_text.c
+  src/ui/ui_font_data.c
+  src/ui/ui_core.c
+  src/ui/ui_garage.c
+  src/ui/ui_calib.c
+  src/ui/ui_input.c
+  src/ui/ui_keys.c
+  src/ui/ui_draw_core.c
+  src/ui/ui_draw_screens.c
+  src/ui/ui_draw_screens2.c
+  src/ui/ui_render.c)
+target_include_directories(ui_layer PRIVATE src/ui)
+if(TARGET platform_hid)
+  target_link_libraries(ui_layer PUBLIC platform_hid)
+endif()
+
 # T-023: generated shader catalog (12 programs / 25 variants / 2 dialects)
 # lives in the build tree; artifacts are never committed.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
@@ -722,6 +742,18 @@ if(MT_BUILD_TESTS)
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME camera_profiles_unit COMMAND test_camera_profiles)
+
+  # T-074: ui_layer unit/contract/golden tests (mock rr_draw_list + platform_hid stubs, no GL).
+  add_executable(test_ui_layer tests/unit/test_ui_layer.c)
+  target_include_directories(test_ui_layer PRIVATE src/ui)
+  target_link_libraries(test_ui_layer PRIVATE ui_layer core_math)
+  set_target_properties(test_ui_layer PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_ui_layer PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME ui_layer_unit COMMAND test_ui_layer)
 
   # T-082: радиотракт/VTX — video_link в пресетах, дом пилота = спавн уровня,
   # динамический SNR/окклюзия/Френель, analog-параметры, AGC/freeze, детерминизм.
