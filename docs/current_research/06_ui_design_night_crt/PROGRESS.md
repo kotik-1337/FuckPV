@@ -1,8 +1,10 @@
-# PROGRESS — 06_ui_design_night_crt (2026-12-18: TODO 1–3, A6, PID-таблица, раунд ревью PO)
+# PROGRESS — 06_ui_design_night_crt (2026-12-18: TODO 1–3, A6, PID-таблица, раунды ревью PO 1–2)
 
 **Статус:** ресёрч завершён — `report.md` **review** (ждут приёмки PO/оркестратора).
-TODO 1–3, A6 `previews/`, исправление PID-таблицы, а также раунд ревью PO (ellipsis + тултипы,
-tip «?», скроллбар-аудит, модалки без скролла и TEXT BOX) закрыты.
+TODO 1–3, A6 `previews/`, исправление PID-таблицы, раунд 1 ревью PO (ellipsis + тултипы,
+tip «?», скроллбар-аудит, модалки без скролла и TEXT BOX) и **раунд 2 ревью PO** (ellipsis без
+уменьшения шрифта, tip «?» по высоте строки/1 px/цвет текста, 1920×1080 и 4K без ресайза глифов,
+единая типографическая шкала плашек, тултип 0 мс + следование за мышью) закрыты.
 **Ветка:** `research/06-ui-design-night-crt` (PR #78, ready for review; **не сливать**).
 **Рабочая папка:** `docs/current_research/06_ui_design_night_crt/`.
 **PR:** https://github.com/kotik-1337/FuckPV/pull/78 (docs-only; обновлён этим раундом).
@@ -11,7 +13,106 @@ tip «?», скроллбар-аудит, модалки без скролла �
 
 ---
 
-## 0. Раунд ревью PO (2026-12-18): ellipsis+тултип, tip «?», скроллбар-аудит, модалки/TEXT BOX
+## 0. Раунд 2 ревью PO (2026-12-18): ellipsis, tip, шрифты 1920/4K, плашки, тултип
+
+### 1) Ellipsis без уменьшения шрифта — DONE
+- Причина: в `renderElement` признак small читался только с самого элемента (`classList.contains('sm')`),
+  поэтому `data-ru` внутри обёртки `.sm` (обычная строка TIPS, подзаголовки, теги, плашки) рисовался
+  страйком body 16 px, а обрезанная строка с `.sm` на самом элементе — small 12 px; визуально
+  «в обрезанной строке уменьшался шрифт» (та же проблема давала разный кегль одинаковых плашек).
+  Исправлено: `small` наследуется от ближайшего предка `.sm/.small` (`el.closest('.sm,.small')`),
+  обрезка `data-ellipsis` не меняет страйк/кегль/line-height (`blockW` меняется, но не шрифт);
+  пунктир `.ellip` (`1px dotted`, `padding-bottom:1px`, `overflow:visible`) сохранён, в фокусе —
+  `currentColor`. Проверено: TIPS 640×360/1280×720/1920×1080/2560×1440/3840×2160 — высота canvas
+  обрезанной и обычной строки совпадает (10/18/27/36/54 px), вывод `check_text_pixels.py` — PASS.
+
+### 2) Tip «?»: высота строки, 1 px, цвет текста — DONE
+- `.tip`: 22×22 вирт. px в body-контексте (line-height 22) и 18×18 в small-контексте (line-height 18)
+  (`.tip.sm`, `.sm .tip`); обводка **1 px dotted currentColor** (было 2 px/28×28); знак `?` из атласа
+  (body 16 px / small 12 px) — паддинги/размер знака уменьшены, чтобы обводка совпадала с высотой
+  строки текста. Цвет обводки и знака наследуется (`color: inherit; currentColor`, без фиксированного
+  cyan/amber): normal/dim/amber/focus/disabled берут цвет окружающего текста; focus-состояние
+  строки (`focus-fg` на `focus-bg`) и disabled (`dim`) работают по правилам текста. `tip()` в
+  `build_mockups.py` получил параметр `small`; обновлены применения: `SETTINGS_INPUT/A11Y/SYS` (body,
+  22×22), `CALIBRATION`, `PID_RATES` (small, 18×18), `TIPS` (демо normal/dim/accent/focus/disabled —
+  цвет tip = цвет подписи). Контраст прежний: `tip_ui_3=True`.
+
+### 3) Шрифты на 1920×1080 и 4K: диагноз и исправление — DONE
+- **Диагноз (проверено):** `.stage` масштабировался CSS `transform: scale(s)` при `image-rendering:
+  pixelated`. При 1.5× (1920×1080) Chromium сначала растеризует canvas в его CSS-бокс (intrinsic/1.5,
+  nearest-downscale с потерей каждой третьей строки/столбца), затем композитор растягивает слой
+  обратно 1.5× nearest (дубли строк/столбцов) — «ресайз глифов по соседним пикселям». Пиксельное
+  сравнение заголовка TIPS 1920×1080 с bitmap `ui_font_lg` до исправления: 211/1628 пикселей
+  расходились (max diff 224). При 0.5× ошибка маскировалась (upscale 2× → downscale 0.5× nearest
+  возвращал пиксели), при 1.0× масштаба нет; поэтому проявлялось именно на 1920. На 4K (3×) к этому
+  добавлялся выбор 24 px страйка при целевом 48 px (текст вдвое мельче + тройной nearest-ресайз).
+- **Решение:** масштаб холста через CSS `zoom` (`stage.style.zoom = s`, `transform:none`), при котором
+  layout и растеризация идут в целевом масштабе, а canvas рисуется в собственный размер 1:1 device px
+  (без промежуточного downscale/upscale). Для 2×/3× добавлены страйки: `ui_font_2x` 32 px,
+  `ui_font_small_2x` 24 px (байт-в-байт = `ui_font_lg`), `ui_font_3x` 48 px, `ui_font_small_3x`
+  36 px; `generate_atlas.ps1` v2.1 (вспомогательный холст `max(48, size*2+8)`), `metrics.json`/
+  `metrics.js`, `SOURCE.md`, `verify_coverage.py` (проверка 9 страйков/ролей/tiers), `atlas-text.js`
+  (выбор страйков 2×/3×). TTF взят из temp-копии прошлого раунда (SHA-256 сверен, 207 768 Б), не
+  коммитился; генерация 9 страйков — 18,4 с. VRAM: 2 981 888 Б = 2.84 МиБ (4.44 % 64 МиБ), уникально
+  без дубля 24 small — 2 719 744 Б = 2.59 МиБ (4.05 %); активный набор 4K — 1.5 МиБ.
+- **Проверка:** `tools/check_text_pixels.py` — 15/15 PASS (TIPS 5 разрешений, MAIN/ SETTINGS_INPUT
+  1920/3840): все непрозрачные пиксели canvas совпадают с bitmap атласа (допуск ±1), т.е. 1:1
+  без ресайза; на 1920 — 162×33 (24 px), 2560 — 211×44 (32 px), 3840 — 316×66 (48 px) для
+  h1; 640/1280 не изменились. `audit_layout` на 2560/3840 — 0 находок.
+- **Рекомендация ui_layer:** не масштабировать текстовые canvas/атласы CSS-transform'ом/GL-скейлом
+  поверх 1:1; выбирать страйк по `ui_ui_scale` (tier-таблица) и рисовать глифы 1:1 в физических
+  пикселях (в макетах — `zoom`); для 4K держать активными 2 текстуры (48+36 px, 1.5 МиБ), остальные
+  грузить лениво; `ui_font_small_2x` и `ui_font_lg` — одна и та же текстура 24 px (общий id).
+
+### 4) «Плашки с текстом разного размера» — DONE
+- Причина — та же потеря наследования `.sm` (см. п.1) + точечные исключения: на BINDINGS теги
+  рисовались body 16 px, в COMPONENTS — small 12 px; кнопки BINDINGS — small 12 px при body 16 px
+  в остальных экранах; заголовки PID-таблицы (`.ptable-hdr sm`) — small 12 px при значениях body
+  16 px; строки списка в SCROLLBARS — small 12 px при body 16 px в SETTINGS; mini-модалка
+  COMPONENTS_1 — title small 12 px при body 16 px в MODALS.
+- Исправлено: наследование `.sm`; описана **типографическая шкала/токены** в `shared/mock.css`:
+  H1/заголовок экрана — body 16 bold, line 22; заголовок панели/подпись/мета/тег/бейдж/вкладка —
+  small 12 (line 18); тело/значения/кнопки/поля — body 16 (line 22); плашки: `.tag`/`.badge`
+  высота 20 (`--plate-tag-h`), padding 0 6 (`--plate-tag-pad-x`), `.btn` 42 (`--plate-btn-h`),
+  компактные колонки 38 (`--plate-btn-h-compact`), `.mini` — только компактный предпросмотр
+  внутри COMPONENTS. Все теги/бейджи — small 12 в 20 px; все `.btn` — body 16; BINDINGS-кнопки
+  приведены к body 16/38 px; заголовки PID-таблицы и её значения — body 16; строки SCROLLBARS —
+  body 16 (как SETTINGS); title demo-модалки в COMPONENTS_1 — body 16 bold amber. Проверено
+  визуально и `audit_layout` (0 находок, в т.ч. исправлено обрезание подписи типографики в
+  COMPONENTS_2).
+
+### 5) Тултип: 0 мс и следование за мышью — DONE
+- Задержки убраны: `HOVER_DELAY=HIDE_DELAY=AUTO_HIDE=0`, `setTimeout` удалены; показ по `mouseover`
+  синхронный, скрытие по `mouseout`/`focusout` мгновенное, Esc скрывает, фокус показывает сразу;
+  CSS transition/animation нет (`0s`/`none`).
+- Следование: при показе по ховеру запоминаются `startMouse` и базовая позиция `basePos` (координаты
+  появления не меняются); на `mousemove` `left = baseX + (mouseX − startX)/s`, `top = baseY +
+  (mouseY − startY)/s` (в виртуальных px; клампинг в safe area 64×36 при выходе за границу); при
+  уходе с триггера — мгновенное скрытие. Клавиатурный фокус без следования; `?tip=<id>` — sticky
+  диагностика. Подтверждено `tools/check_tooltip.py` в headless Edge (офлайн): 1280×720 — показ
+  сразу (`base 95,261`), move +30/−20 → `125,241`, move +42/−12 → `137,249`; 1920×1080 (scale 1.5)
+  — `base 95,243`, move +30/−20 device → `115,229.667` (+20/−13.333 virtual = ровно device-сдвиг),
+  move +42/−12 → `123,235`; mouseout/focusout — скрыт; focusin/escape — работают; timings 0/0/0.
+  Превью с открытым тултипом обновлены (`tips-tooltip-ellipsis-*`, `tips-tooltip-icon-*`).
+
+### 6) Документация, превью, проверки — DONE
+- Обновлены `shared/atlas-text.js`, `shared/tooltip.js`, `shared/mock.css`, `shared/mock.js`,
+  `shared/viewer.js`, `index.html`, `tools/build_mockups.py`, `tools/shot_matrix.py`,
+  `tools/audit_layout.py`, добавлены `tools/check_text_pixels.py` и `tools/check_tooltip.py`;
+  атлас v2.1 и `atlas/{SOURCE.md,metrics.json,metrics.js,coverage_report.*}`; `report.md` (§4.14 и
+  обновления), `README.md`, `PROGRESS.md`, `previews/README.md`, строка 06 в
+  `docs/current_research/README.md`.
+- `previews/`: **26 PNG, 1 386 693 Б** (обновлены 22 существующих + добавлены
+  `main-1920x1080-ru`, `main-3840x2160-ru`, `tips-1920x1080-ru`, `tips-3840x2160-ru`).
+- Проверки: `build_mockups.py` — PASS; `verify_coverage.py` — PASS (9 fonts, 171/191, 2 981 888 Б,
+  0 ошибок); `contrast.py` — PASS; `check_tooltip.py` — PASS; `check_text_pixels.py` — PASS (15
+  кейсов); точечная съёмка (10+21+2+1+1 = 35 снимков) — `bad=0`, `analyze_shots` — `empty=0`;
+  `audit_layout` точечно (27+2+6 = 35) — `with_issues=0, errors=0`; `check_mojibake.py` — OK.
+  Полная матрица 126 снимков не гонялась (по требованию PO — при приёмке оркестратором).
+
+---
+
+## 0a. Раунд ревью PO 1 (2026-12-18): ellipsis+тултип, tip «?», скроллбар-аудит, модалки/TEXT BOX
 
 ### 1) Ellipsis + показ полной строки — DONE
 - В `shared/atlas-text.js` добавлена обрезка `data-ellipsis="<W вирт. px>"` по метрикам
@@ -134,7 +235,7 @@ tip «?», скроллбар-аудит, модалки без скролла �
   компактный вариант — в `COMPONENTS 3/3`. Заодно устранены обрезания/наложения нижних подписей
   `PID_RATES` на 1920×1080 и длинных подписей FLIGHT.
 
-### A6 — `previews/` (раунд до ревью PO; текущая подборка — 22 PNG / 1 019 002 Б, см. §0)
+### A6 — `previews/` (раунд до ревью PO; подборка на тот момент — 22 PNG / 1 019 002 Б; текущая — 26 PNG / 1 386 693 Б, см. §0)
 - Добавлены 13 PNG (551 854 Б) в `previews/`: MAIN, FLIGHT, SETTINGS_INPUT, CALIBRATION (RU/EN),
   BINDINGS, SCROLLBARS, PID_RATES (RU/EN) на 640×360 и 1280×720; описание и команда съёмки —
   `previews/README.md`.
@@ -167,56 +268,67 @@ tip «?», скроллбар-аудит, модалки без скролла �
 | 7 | Межбуквенный интервал (letter-spacing) | **DONE** | `letter_spacing_px` 0/1/1/1/2 в метриках; защита `advance ≥ ink_maxX+1` |
 | A1 | Корректная генерация малых атласов | **DONE** | `generate_atlas.ps1` v2, `finalize_atlas.py`; метрики/атласы/хеши обновлены |
 | A2 | Хинтинг растровых атласов | **DONE** | pre-baked GDI+ `AntiAliasGridFit`; альтернативы в `report.md` §3.2; детерминизм через SHA-256 |
-| A3 | Размер атласа | **DONE** | 5 POT R8 = 608 КиБ (0.93 %); отчёт §3.3/§7 |
-| A4 | Проверки `verify_coverage.py`, `SOURCE.md` | **DONE** | PASS (171/191 использовано, включая `…` и `?`, 0 ошибок); 126 снимков + анализ + аудит 126 прогонов |
-| A5 | Полный `report.md` по шаблону | **DONE (review)** | разделы 1–11 + приложения A–D; статус review |
-| A6 | `previews/` | **DONE** | 22 PNG (1 019 002 Б) + `previews/README.md` |
+| A3 | Размер атласа | **DONE** | 9 POT R8 (v2.1, 8–48 px) = 2 981 888 Б = 2.84 МиБ (4.44 %); уникально 2.59 МиБ (4.05 %); отчёт §3.3/§7 |
+| A4 | Проверки `verify_coverage.py`, `SOURCE.md` | **DONE** | PASS (171/191 использовано, включая `…` и `?`, 9 fonts, 0 ошибок); точечные снимки/аудит + `check_text_pixels`/`check_tooltip` |
+| A5 | Полный `report.md` по шаблону | **DONE (review)** | разделы 1–11 + приложения A–E; статус review |
+| A6 | `previews/` | **DONE** | 26 PNG (1 386 693 Б, 640×360…3840×2160) + `previews/README.md` |
 | PID | PID-таблица: левая сетка и границы ячеек | **DONE** | `mock.css` `.ptable-*/.pcell`, `screen_pid`, `COMPONENTS 3/3`; проверено 3 разрешения RU/EN |
 | PO-1 | Ellipsis + тултип полной строки (ховер/фокус, safe area, RU/EN) | **DONE** | `atlas-text.js` (`data-ellipsis`, U+2026), `tooltip.js`, `.ellip`, экран `TIPS`; `report.md` §4.11 |
 | PO-2 | Скроллбар в маленьких окнах: аудит всех экранов/компонентов | **DONE** | `tools/audit_layout.py` + `?audit=1`: 126 прогонов, `with_issues=0`; исправлены обрезания `COMPONENTS 1–3`, `GARAGE`, `SETTINGS_INPUT`, `CALIBRATION`, `SCROLLBARS`, `TIPS` |
 | PO-3 | Модалки без скролла: высота по контенту; компонент TEXT BOX | **DONE** | `.modal-grid`/`.modal-card` flow-layout; `.textbox` + скролл в `SCROLLBARS`/`TIPS`; `report.md` §4.13 |
-| PO-4 | Tip-значок «?» (пунктир, прозрачный фон, цвет текста, тултип) | **DONE** | `.tip` 28×28, `tip()` в `build_mockups.py`; применён в `SETTINGS_INPUT/A11Y/SYS`, `CALIBRATION`, `PID_RATES`, `TIPS`; `tip_ui_3=True` |
+| PO-4 | Tip-значок «?» (пунктир, прозрачный фон, цвет текста, тултип) | **DONE** | `.tip` 28×28 в раунде 1; переработан в PO-6 (18/22 px, 1 px dotted, currentColor); применён в `SETTINGS_INPUT/A11Y/SYS`, `CALIBRATION`, `PID_RATES`, `TIPS`; `tip_ui_3=True` |
+| PO-5 | Ellipsis без уменьшения шрифта; пунктир сохранить | **DONE** | наследование `.sm` в `atlas-text.js`; обрезка не меняет страйк/line-height; проверено TIPS 5 разрешений (`check_text_pixels.py` PASS) |
+| PO-6 | Tip «?» по высоте строки, 1 px dotted, цвет текста | **DONE** | `.tip` 22×22 body / 18×18 small, `1px dotted currentColor`, `?` из атласа; `tip(small=...)`; TIPS-демо normal/dim/accent/focus/disabled |
+| PO-7 | Шрифты 1920×1080/4K: причина ресайза и исправление | **DONE** | `transform: scale` → CSS `zoom`; страйки 32/24/48/36 px; атлас v2.1 (2.84 МиБ); `check_text_pixels.py` PASS (0 расхождений) |
+| PO-8 | Одинаковые плашки — один кегль/высота/паддинг | **DONE** | типографическая шкала/токены в `mock.css`; `.sm`-наследование; исправлены BINDINGS-кнопки, PID-заголовок, SCROLLBARS-строки, demo-модалка; COMPONENTS_2 подпись |
+| PO-9 | Тултип: 0 мс, следование за мышью, без анимации | **DONE** | `tooltip.js` (timings 0/0/0, mousemove-follow, мгновенное скрытие); `check_tooltip.py` PASS (1280/1920) |
 | P-MVP | Rates-кривые и 3D-модель квадрокоптера | **OUT OF SCOPE** | сознательно post-MVP, не реализовано; `report.md` §4.10 |
 
 ---
 
 ## 3. Проверки (2026-12-18, из `docs/current_research/06_ui_design_night_crt/`)
 
+### Раунд 2 (финальные, выборочно — по требованию PO без полной матрицы 126)
 - `python tools/build_mockups.py` → `built fosfor` — **PASS**.
-- `python atlas/verify_coverage.py` → `coverage: html=3 css=3 used=171/191 fonts=5 r8=622592B errors=0`
-  — **PASS** (`atlas/coverage_report.{json,md}` обновлены; проверяются `data-tip-ru/en`, наличие
-  `…` U+2026 и `?` U+003F в атласе).
-- `python colors/contrast.py` → **PASS**:
-  `text=17.13/15.16 dim=5.63/6.06 focus_fg=12.39 focus_dim=12.39 focus_on_panel2=1.37 ok=10.48
-  cyan=11.24 scroll=6.06/11.28/11.8 stick=12.7/12.39 tip=15.16/5.63/12.39`, `pass` включает
-  `text_AA/dim_AA/focus_AA/focus_AAA/border_3/scroll_ui_3/stick_ui_3/tip_ui_3 = True`
-  (`colors/contrast_report.{json,md}` обновлены).
-- `python tools/shot_matrix.py <temp>` → `shots: 126 total, bad=0` (21 экран × RU/EN ×
-  640×360/1280×720/1920×1080; temp вне репозитория).
-- `python tools/analyze_shots.py <temp> --json <temp>\analysis.json` → `analyzed=126
-  sizes=[(640,360),(1280,720),(1920,1080)] empty=0` — **PASS**.
-- `python tools/audit_layout.py` → `layout audit: checked=126 with_issues=0 errors=0` — **PASS**
-  (обрезания/наложения текста и box-overflow на 3 разрешениях RU/EN не выявлены).
-- Hover/фокус/позиционирование тултипа проверены в реальном браузере: `mouseover` → показ через
-  300 мс (330 мс — `on`), `mouseout` → скрытие через 80 мс, `focusin` — сразу, Escape — скрыть;
-  нижний правый анкор → тултип над ним, внутри safe area 64×36; `?tip=demo-ell` / `?tip=demo-tip`
-  дают PNG с открытым тултипом.
-- `python scripts/check_mojibake.py --root <repo>` → **OK** (0 нарушений).
-- Визуально просмотрены ключевые снимки (640×360/1280×720/1920×1080, RU/EN): `MODALS`, `TIPS`,
-  `SCROLLBARS`, `COMPONENTS_1/2/3`, `SETTINGS_INPUT/A11Y/SYS`, `CALIBRATION`, `PID_RATES`, `GARAGE`,
-  `FLIGHT`, `MAIN`; обрезаний/наложений не выявлено.
-- Атлас не перегенерировался (нужные `…`/`?` уже в наборе); SHA-256 и TTF-происхождение — `atlas/SOURCE.md`.
+- `python atlas/verify_coverage.py` → `coverage: html=3 css=3 used=171/191 fonts=9 r8=2981888B errors=0`
+  — **PASS** (проверяет 9 страйков/роли/tiers, SHA-256, AA, `Й≠И`, `Ё≠Е`, `…`/`?`).
+- `python colors/contrast.py` → **PASS** (те же значения; `tip_ui_3=True`).
+- `python tools/check_tooltip.py` → **PASS**: 1280×720 `base=(95,261)`, move1 `(125,241)`,
+  move2 `(137,249)`; 1920×1080 scale 1.5 `base=(95,243)`, move1 `(115,229.667)`, move2 `(123,235)`;
+  mouseout/focusout — скрыт сразу; focusin/Escape — работают; timings `0/0/0`, transition `0s`.
+- `python tools/check_text_pixels.py` → **PASS** (15 кейсов: TIPS×5 разрешений, MAIN/SETTINGS_INPUT
+  ×1920/3840) — все непрозрачные пиксели canvas совпадают с bitmap атласа 1:1 (допуск ±1),
+  `ellipsis` высота = `small` (10/18/27/36/54 px).
+- `python tools/shot_matrix.py <temp> --screens TIPS,MAIN --langs ru --res 640x360,1280x720,1920x1080,2560x1440,3840x2160`
+  → `shots: 10 total, bad=0`; `--screens SETTINGS_INPUT,CALIBRATION,MODALS,COMPONENTS_1,PID_RATES,SCROLLBARS,BINDINGS --langs ru --res 640x360,1280x720,1920x1080`
+  → `21 total, bad=0`; `--screens TIPS,MODALS --langs en --res 1280x720` → `2 total, bad=0`;
+  тултипы `--extra "tip=demo-ell|demo-tip"` → `1+1, bad=0`; `analyze_shots.py` →
+  `analyzed=35 sizes=[(640,360),(1280,720),(1920,1080),(2560,1440),(3840,2160)] empty=0`.
+- `python tools/audit_layout.py --screens TIPS,MAIN,SETTINGS_INPUT,CALIBRATION,MODALS,COMPONENTS_1,PID_RATES,SCROLLBARS,BINDINGS --langs ru --res 640x360,1280x720,1920x1080`
+  → `checked=27 with_issues=0 errors=0`; EN TIPS/MODALS 1280 → `2/0/0`; 2560/3840 TIPS/MAIN/SETTINGS_INPUT
+  → `6/0/0`; ранее в раунде — `42/0/0` (7 экранов × RU/EN × 3 разрешения) и `COMPONENTS_2` после
+  правки подписи — `6/0/0`. Полная матрица 126 — при приёмке оркестратором.
+- `python scripts/check_mojibake.py --root <repo>` → **OK (573 файла, бинарных пропущено 109)**.
+- `previews/`: 26 PNG, 1 386 693 Б; визуально проверены TIPS/MAIN/SETTINGS_INPUT/CALIBRATION/
+  MODALS/COMPONENTS_1–3/PID_RATES/SCROLLBARS/BINDINGS/FLIGHT.
+
+### Раунд 1 (историческая сводка)
+- `verify_coverage.py`: PASS (171/191, 5 strikes, 622 592 Б); точечная/полная матрица 126 — `bad=0`,
+  `empty=0`; `audit_layout` 126 — `with_issues=0`; hover тултипа 300/80/10 000 мс (заменено в раунде 2
+  на 0/0/0 + следование за мышью); `check_mojibake` — OK.
+- Атлас v2.1 перегенерирован из TTF (temp-копия, SHA-256 сверен; TTF не коммитился); SHA-256 и
+  TTF-происхождение — `atlas/SOURCE.md`.
 
 ---
 
 ## 4. Как продолжить (для оркестратора/PO)
 
-1. Приёмка `report.md` (статус review), макетов (`index.html`) и `previews/` (22 PNG) PO/оркестратором.
+1. Приёмка `report.md` (статус review), макетов (`index.html`) и `previews/` (26 PNG) PO/оркестратором.
 2. Открытые вопросы PO: список функций биндингов MVP, показ индикаторов стиков по умолчанию,
    Mode 1/3/4 в MVP, append-only ADR на события/настройки калибровки (`stick_mode`,
    `show_stick_indicators`), судьба `★☆◄►`/иконок, выбор палитры из 05; для тултипов/ellipsis —
    append-only ADR на события/состояние ховера/фокуса (`UI_EVT_*`/`ui_state`) и лимит текста в модалках.
-3. T-074 — только после приёмки и отдельного указания PO; проверить `ui_build_stats`, golden-хеш,
+3. T-074 — только после приёмки и отдельного указания PO; проверить `ui_build_stats`, golden-хеш, 640×360/1280×720/1920×1080/2560×1440/3840×2160 (1:1 текст, не масштабировать текстуры/UI transform-скейлом),
    640×360/1280×720/1920×1080, работу колеса/PgUp/PgDn, реальные пульты, клавиатурный/геймпадный
    фокус тултипов и отсутствие scroll в модалках.
 4. Post-MVP-бэклог: rates-экран с кривыми газа/рейтов и вращаемой 3D-моделью квадрокоптера;

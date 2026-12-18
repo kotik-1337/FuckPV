@@ -7,7 +7,8 @@
     var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
     return m ? decodeURIComponent(m[1]) : null;
   }
-  var RES = { '640x360': [640, 360], '1280x720': [1280, 720], '1920x1080': [1920, 1080] };
+  var RES = { '640x360': [640, 360], '1280x720': [1280, 720], '1920x1080': [1920, 1080],
+    '2560x1440': [2560, 1440], '3840x2160': [3840, 2160] };
   var state = {
     lang: (qs('lang') === 'en') ? 'en' : 'ru',
     screen: qs('screen'),
@@ -53,7 +54,8 @@
       if (Math.abs(s - prevScale) > 1e-6 && window.MTTooltip) window.MTTooltip.hide();
       if (window.MTText && window.MTText.setScale) window.MTText.setScale(s);
       vp.style.width = W + 'px'; vp.style.height = H + 'px';
-      stage.style.transform = 'scale(' + s + ')';
+      stage.style.transform = 'none';
+      stage.style.zoom = String(s);
       var st = document.querySelector('.stage-wrap');
       if (st) { st.style.padding = '0'; st.style.width = W + 'px'; st.style.height = H + 'px'; st.style.overflow = 'hidden'; }
       return;
@@ -68,7 +70,8 @@
     if (window.MTText && window.MTText.setScale) window.MTText.setScale(sc);
     vp.style.width = Math.ceil(1280 * sc) + 'px';
     vp.style.height = Math.ceil(720 * sc) + 'px';
-    stage.style.transform = 'scale(' + sc + ')';
+    stage.style.transform = 'none';
+    stage.style.zoom = String(sc);
   }
   function init() {
     document.body.classList.toggle('show-safe', state.safe);

@@ -1,26 +1,28 @@
 /* tooltip.js — всплывающие подсказки для обрезанных строк (ellipsis) и значков tip «?».
  * Офлайн, без CSS-шрифтов: содержимое тултипа рисуется тем же атласом (atlas-text.js).
- * Поведение: hover 300 мс, уход 80 мс, автоскрытие 10 с; фокус (Tab / будущий геймпад ui_layer)
- * показывает подсказку сразу; Esc скрывает. Тултип позиционируется в виртуальных px 1280x720
- * внутри safe area (64x36), при нехватке места снизу — сверху, с клампингом по горизонтали.
- * Диагностика/съёмка: ?tip=<id> открывает подсказку элемента принудительно (sticky). */
+ * Поведение (требование PO): ховер 0 мс (показ и скрытие мгновенно, без задержек и анимаций);
+ * окно следует за мышью: после появления на каждый сдвиг мыши (dx, dy) окно сдвигается на тот же
+ * вектор (в виртуальных px), начальные координаты появления не меняются; скрытие сразу при уходе
+ * с триггера; фокус (Tab / будущий геймпад ui_layer) показывает подсказку сразу; Esc скрывает.
+ * Тултип позиционируется в виртуальных px 1280x720 внутри safe area (64x36), при нехватке места
+ * снизу — сверху, с клампингом по горизонтали. Диагностика/съёмка: ?tip=<id> открывает подсказку
+ * элемента принудительно (sticky, без следования за мышью). */
 (function () {
   'use strict';
-  var HOVER_DELAY = 300;
-  var HIDE_DELAY = 80;
-  var AUTO_HIDE = 10000;
+  var HOVER_DELAY = 0;
+  var HIDE_DELAY = 0;
+  var AUTO_HIDE = 0;
   var TIP_MAX_W = 360;
   var SAFE = { l: 64, t: 36, r: 1216, b: 684 };
 
   var tipEl = null;
   var tipSpan = null;
   var anchor = null;
-  var showTimer = null;
-  var hideTimer = null;
-  var autoTimer = null;
   var forced = false;
-
-  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  var follow = false;
+  var startMouse = null;
+  var basePos = null;
+  var lastMouse = null;
 
   function resolveText(el) {
     if (!el) return '';
@@ -62,10 +64,32 @@
     return el;
   }
 
+  function stageScale() {
+    var stage = document.querySelector('.stage');
+    if (!stage) return (window.MTText && window.MTText.getScale) ? window.MTText.getScale() : 1;
+    var sr = stage.getBoundingClientRect();
+    var s = sr.width / 1280;
+    if (!(s > 0)) s = (window.MTText && window.MTText.getScale) ? window.MTText.getScale() : 1;
+    return s || 1;
+  }
+
+  function clampPos(left, top) {
+    var st = document.querySelector('.stage');
+    var sr = st ? st.getBoundingClientRect() : { width: 1280, height: 720 };
+    var s = stageScale();
+    var tw = tipEl ? tipEl.getBoundingClientRect().width / s : 0;
+    var th = tipEl ? tipEl.getBoundingClientRect().height / s : 0;
+    if (left + tw > SAFE.r) left = SAFE.r - tw;
+    if (left < SAFE.l) left = SAFE.l;
+    if (top + th > SAFE.b) top = SAFE.b - th;
+    if (top < SAFE.t) top = SAFE.t;
+    return { x: left, y: top };
+  }
+
   function place(a) {
     var stage = document.querySelector('.stage');
     var sr = stage ? stage.getBoundingClientRect() : { left: 0, top: 0, width: 1280, height: 720 };
-    var s = sr.width / 1280 || (window.MTText ? window.MTText.getScale() : 1) || 1;
+    var s = stageScale();
     var ar = a.getBoundingClientRect();
     var ax = (ar.left - sr.left) / s;
     var ay = (ar.top - sr.top) / s;
@@ -88,15 +112,19 @@
       if (top < SAFE.t) top = SAFE.t;
     }
     if (top + th > SAFE.b && top > SAFE.t) top = Math.max(SAFE.t, SAFE.b - th);
-    tipEl.style.left = Math.round(left) + 'px';
-    tipEl.style.top = Math.round(top) + 'px';
+    left = Math.round(left);
+    top = Math.round(top);
+    tipEl.style.left = left + 'px';
+    tipEl.style.top = top + 'px';
     tipEl.style.visibility = 'visible';
+    return { x: left, y: top };
   }
 
-  function show(a, immediate) {
+  function show(a, opts) {
     if (!a || !window.MTText) return;
     var text = resolveText(a);
     if (!text) return;
+    opts = opts || {};
     if (anchor && anchor !== a) {
       anchor.removeAttribute('data-tip-open');
       if (anchor.getAttribute('aria-describedby') === 'mt-tooltip') anchor.removeAttribute('aria-describedby');
@@ -112,24 +140,25 @@
     tipEl.id = 'mt-tooltip';
     a.setAttribute('aria-describedby', 'mt-tooltip');
     a.setAttribute('data-tip-open', '1');
-    place(a);
+    var pos = place(a);
+    basePos = { x: pos.x, y: pos.y };
+    follow = !!opts.follow && typeof opts.mouseX === 'number' && typeof opts.mouseY === 'number';
+    startMouse = follow ? { x: opts.mouseX, y: opts.mouseY } : null;
+    if (follow) lastMouse = { x: opts.mouseX, y: opts.mouseY };
     tipEl.classList.add('on');
     tipEl.setAttribute('aria-hidden', 'false');
     document.documentElement.setAttribute('data-tooltip-visible', '1');
-    clearTimeout(autoTimer);
-    if (!forced) {
-      autoTimer = setTimeout(function () { hide(); }, AUTO_HIDE);
-    }
-    if (immediate) {
+    if (opts.immediate) {
       tipEl.setAttribute('data-tip-immediate', '1');
     }
   }
 
   function hide() {
-    clearTimeout(showTimer);
-    clearTimeout(hideTimer);
-    clearTimeout(autoTimer);
     forced = false;
+    follow = false;
+    startMouse = null;
+    basePos = null;
+    lastMouse = null;
     if (anchor) {
       anchor.removeAttribute('data-tip-open');
       if (anchor.getAttribute('aria-describedby') === 'mt-tooltip') anchor.removeAttribute('aria-describedby');
@@ -149,46 +178,47 @@
     document.documentElement.removeAttribute('data-tooltip-visible');
   }
 
-  function scheduleShow(a) {
-    clearTimeout(hideTimer);
-    if (anchor === a && tipEl && tipEl.classList.contains('on')) return;
-    clearTimeout(showTimer);
-    showTimer = setTimeout(function () { show(a, false); }, HOVER_DELAY);
-  }
-
-  function scheduleHide() {
-    clearTimeout(showTimer);
-    if (forced) return;
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(hide, HIDE_DELAY);
-  }
-
   function onOver(e) {
     var a = closestTarget(e.target);
     if (a) {
-      if (anchor === a) { clearTimeout(hideTimer); return; }
-      scheduleShow(a);
+      if (anchor === a && tipEl && tipEl.classList.contains('on')) return;
+      if (forced) return;
+      show(a, { immediate: true, follow: true, mouseX: e.clientX, mouseY: e.clientY });
     } else if (anchor && !forced && !anchor.contains(e.target)) {
-      scheduleHide();
+      hide();
     }
   }
 
   function onOut(e) {
     if (!anchor || forced) return;
     var a = closestTarget(e.target);
-    if (a === anchor && !anchor.contains(e.relatedTarget)) scheduleHide();
+    if (a === anchor && !anchor.contains(e.relatedTarget)) hide();
+  }
+
+  function onMove(e) {
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (!anchor || !follow || !basePos || !startMouse || !tipEl) return;
+    var s = stageScale();
+    var nx = basePos.x + (e.clientX - startMouse.x) / s;
+    var ny = basePos.y + (e.clientY - startMouse.y) / s;
+    var p = clampPos(nx, ny);
+    tipEl.style.left = p.x + 'px';
+    tipEl.style.top = p.y + 'px';
   }
 
   function init() {
     document.addEventListener('mouseover', onOver, true);
     document.addEventListener('mouseout', onOut, true);
+    document.addEventListener('mousemove', onMove, true);
     document.addEventListener('focusin', function (e) {
       var a = closestTarget(e.target);
-      if (a) { clearTimeout(showTimer); clearTimeout(hideTimer); show(a, true); }
+      if (!a || forced) return;
+      if (anchor === a && tipEl && tipEl.classList.contains('on')) return;
+      show(a, { immediate: true, follow: false });
     }, true);
     document.addEventListener('focusout', function (e) {
       var a = closestTarget(e.target);
-      if (a && a === anchor) scheduleHide();
+      if (a && a === anchor && !forced) hide();
     }, true);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && anchor) { e.preventDefault(); hide(); }
@@ -201,7 +231,9 @@
         tipSpan.setAttribute('data-wrap', String(TIP_MAX_W));
         tipSpan.setAttribute('data-align', 'left');
         window.MTText.renderElement(tipSpan);
-        place(anchor);
+        var pos = place(anchor);
+        basePos = { x: pos.x, y: pos.y };
+        if (follow && lastMouse) startMouse = { x: lastMouse.x, y: lastMouse.y };
       }
     });
   }
@@ -210,9 +242,7 @@
     var el = document.getElementById(id);
     if (!el) return false;
     forced = true;
-    clearTimeout(showTimer);
-    clearTimeout(hideTimer);
-    show(el, true);
+    show(el, { immediate: true, follow: false });
     return true;
   }
 
@@ -220,14 +250,13 @@
   else init();
 
   window.MTTooltip = {
-    show: function (el, immediate) { forced = false; show(el, immediate !== false); },
+    show: function (el, immediate) { forced = false; show(el, { immediate: immediate !== false, follow: false }); },
     openById: openById,
     hide: hide,
     isOpen: function () { return !!(tipEl && tipEl.classList.contains('on')); },
     anchor: function () { return anchor; },
     timings: { hoverDelayMs: HOVER_DELAY, hideDelayMs: HIDE_DELAY, autoHideMs: AUTO_HIDE },
     maxWidth: TIP_MAX_W,
-    safe: SAFE,
-    _now: now
+    safe: SAFE
   };
 })();

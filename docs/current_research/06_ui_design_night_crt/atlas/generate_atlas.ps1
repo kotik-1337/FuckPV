@@ -54,12 +54,18 @@ $fmt = [System.Drawing.StringFormat]::GenericTypographic
 
 # Хинтованные strikes (px) и виртуальные line-height для ролей body (16->22) / small (12->18).
 # letter_spacing_px — межбуквенный интервал в физических px данного strike (условие «не слипаются»).
+# v2.1: добавлены страйки 2x/3x (2560x1440: 32/24 px, 3840x2160: 48/36 px) для 1:1 текста на больших
+# разрешениях без ресайза глифов.
 $fontsDef = @(
     @{ name = 'ui_font_xs';       size = 8;  role = 'body';  line_height = 11; letter_spacing = 0 },
     @{ name = 'ui_font_small';    size = 12; role = 'small'; line_height = 18; letter_spacing = 1 },
     @{ name = 'ui_font';          size = 16; role = 'body';  line_height = 22; letter_spacing = 1 },
     @{ name = 'ui_font_small_lg'; size = 18; role = 'small'; line_height = 27; letter_spacing = 1 },
-    @{ name = 'ui_font_lg';       size = 24; role = 'body';  line_height = 33; letter_spacing = 2 }
+    @{ name = 'ui_font_lg';       size = 24; role = 'body';  line_height = 33; letter_spacing = 2 },
+    @{ name = 'ui_font_2x';       size = 32; role = 'body';  line_height = 44; letter_spacing = 2 },
+    @{ name = 'ui_font_small_2x'; size = 24; role = 'small'; line_height = 36; letter_spacing = 2 },
+    @{ name = 'ui_font_3x';       size = 48; role = 'body';  line_height = 66; letter_spacing = 3 },
+    @{ name = 'ui_font_small_3x'; size = 36; role = 'small'; line_height = 54; letter_spacing = 3 }
 )
 
 function Next-Pow2([int]$n) {
@@ -71,13 +77,14 @@ function Next-Pow2([int]$n) {
 $fontBlocks = New-Object System.Collections.Generic.List[string]
 $tierBlocks = New-Object System.Collections.Generic.List[string]
 $summary = @()
-$scratchSize = 48
 $penX = 8
 $penY = 8
-$rect = New-Object System.Drawing.Rectangle(0, 0, $scratchSize, $scratchSize)
 
 foreach ($def in $fontsDef) {
     $size = [int]$def.size
+    # Вспомогательный холст под кегль: для 48 px нужно > ascent+descent с запасом.
+    $scratchSize = [int][Math]::Max(48, $size * 2 + 8)
+    $rect = New-Object System.Drawing.Rectangle(0, 0, $scratchSize, $scratchSize)
     $font = New-Object System.Drawing.Font($fam, [single]$size, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $scratch = New-Object System.Drawing.Bitmap($scratchSize, $scratchSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($scratch)
@@ -225,10 +232,10 @@ foreach ($def in $fontsDef) {
 }
 
 # Карта выбора strike по ui_ui_scale (информативно для ui_layer/рендерера; точные пороги — в отчёте).
-$tiers = '{"max_scale":0.75,"body":"ui_font_xs","small":"ui_font_xs"},{"max_scale":1.25,"body":"ui_font","small":"ui_font_small"},{"max_scale":99,"body":"ui_font_lg","small":"ui_font_small_lg"}'
+$tiers = '{"max_scale":0.75,"body":"ui_font_xs","small":"ui_font_xs"},{"max_scale":1.25,"body":"ui_font","small":"ui_font_small"},{"max_scale":1.75,"body":"ui_font_lg","small":"ui_font_small_lg"},{"max_scale":2.5,"body":"ui_font_2x","small":"ui_font_small_2x"},{"max_scale":99,"body":"ui_font_3x","small":"ui_font_small_3x"}'
 
 $cpsJson = ($cps | ForEach-Object { '"{0}"' -f $_ }) -join ','
-$metrics = ('{{"format_version":"mt-ui-font-atlas-2","generator":"atlas/generate_atlas.ps1 v2 (System.Drawing/GDI+ AntiAliasGridFit), IBM Plex Sans Regular","family":"{0}","style":"Regular","source_ttf":"IBMPlexSans-Regular.ttf","source_ttf_sha256":"{1}","license":"SIL OFL 1.1","raster":{{"antialias":"grayscale 0..255","hinting":"GDI+ AntiAliasGridFit (pre-baked hinted strikes)","coverage":"R8 (1 byte/px)","filter":"NEAREST 1:1 physical"}},"letter_spacing_px":{{"ui_font_xs":0,"ui_font_small":1,"ui_font":1,"ui_font_small_lg":1,"ui_font_lg":2}},"strike_tiers":[{2}],"glyph_count":{3},"charset":[{4}],"fonts":{{{5}}}}}' -f `
+$metrics = ('{{"format_version":"mt-ui-font-atlas-2","generator":"atlas/generate_atlas.ps1 v2.1 (System.Drawing/GDI+ AntiAliasGridFit), 9 strikes 8..48 px, IBM Plex Sans Regular","family":"{0}","style":"Regular","source_ttf":"IBMPlexSans-Regular.ttf","source_ttf_sha256":"{1}","license":"SIL OFL 1.1","raster":{{"antialias":"grayscale 0..255","hinting":"GDI+ AntiAliasGridFit (pre-baked hinted strikes)","coverage":"R8 (1 byte/px)","filter":"NEAREST 1:1 physical"}},"letter_spacing_px":{{"ui_font_xs":0,"ui_font_small":1,"ui_font":1,"ui_font_small_lg":1,"ui_font_lg":2,"ui_font_2x":2,"ui_font_small_2x":2,"ui_font_3x":3,"ui_font_small_3x":3}},"strike_tiers":[{2}],"glyph_count":{3},"charset":[{4}],"fonts":{{{5}}}}}' -f `
     $famName, $ttfHash, $tiers, $cps.Count, $cpsJson, ($fontBlocks -join ','))
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'metrics.json'), $metrics, $utf8)
 $pfc.Dispose()

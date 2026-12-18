@@ -157,6 +157,14 @@ def check_css(path):
     return {"file": rel, "errors": errors}
 
 
+EXPECTED_STRIKES = {
+    "ui_font_xs": (8, "body"), "ui_font_small": (12, "small"), "ui_font": (16, "body"),
+    "ui_font_small_lg": (18, "small"), "ui_font_lg": (24, "body"),
+    "ui_font_2x": (32, "body"), "ui_font_small_2x": (24, "small"),
+    "ui_font_3x": (48, "body"), "ui_font_small_3x": (36, "small"),
+}
+
+
 def check_atlases(metrics):
     errors = []
     charset = [int(c) for c in metrics["charset"]]
@@ -165,6 +173,16 @@ def check_atlases(metrics):
         errors.append("в charset нет U+2026 (…), нужного для ellipsis")
     if 0x003F not in charset_set:
         errors.append("в charset нет U+003F (?), нужного для tip «?»")
+    for name, (size_px, role) in EXPECTED_STRIKES.items():
+        f = metrics.get("fonts", {}).get(name)
+        if not f:
+            errors.append(f"нет страйка {name} ({size_px} px, {role})")
+        elif int(f.get("size_px", -1)) != size_px or f.get("role") != role:
+            errors.append(f"{name}: ожидалось {size_px} px / {role}, получено {f.get('size_px')} / {f.get('role')}")
+    for tier in metrics.get("strike_tiers", []):
+        for key in ("body", "small"):
+            if tier.get(key) not in metrics.get("fonts", {}):
+                errors.append(f"strike_tiers: неизвестный страйк {tier.get(key)}")
     fonts_info = {}
     base_keys = None
     for name, font in metrics["fonts"].items():
@@ -292,7 +310,7 @@ def main():
         "",
         f"- Атлас: `atlas/metrics.json` ({metrics.get('format_version')}), глифов в наборе: **{len(charset)}**; используется в макетах: **{len(used_all)}**.",
         f"- HTML-файлов: {len(results)}; CSS-файлов: {len(css_results)}; ошибок: **{len(all_errors)}**.",
-        f"- R8-атласы (5 strikes): суммарно **{total_bytes} байт** ({total_bytes / 1024:.1f} КиБ) — {total_bytes / (64 * 1024 * 1024) * 100:.3f} % VRAM-лимита 64 МиБ.",
+        f"- R8-атласы ({len(fonts_info)} strikes): суммарно **{total_bytes} байт** ({total_bytes / 1024:.1f} КиБ = {total_bytes / (1024 * 1024):.2f} МиБ) — {total_bytes / (64 * 1024 * 1024) * 100:.2f} % VRAM-лимита 64 МиБ.",
         f"- Итог: **{'PASS' if ok else 'FAIL'}**.",
         "",
         "| Strike | Кегль, px | Роль | Ячейка | Сетка | Атлас | R8, КиБ | Глифов | AA значений |",

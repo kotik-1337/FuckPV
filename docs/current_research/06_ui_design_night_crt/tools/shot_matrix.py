@@ -18,7 +18,8 @@ SCREENS = ["MAIN", "LEVELS", "FLIGHT", "PAUSE", "MODALS", "SETTINGS_UI", "SETTIN
            "CALIBRATION", "BINDINGS", "SCROLLBARS", "TIPS",
            "SETTINGS_DRONE", "SETTINGS_A11Y", "SETTINGS_SYS", "PID_RATES", "GARAGE", "BOOT",
            "COMPONENTS_1", "COMPONENTS_2", "COMPONENTS_3"]
-RES = {"640x360": (640, 360), "1280x720": (1280, 720), "1920x1080": (1920, 1080)}
+RES = {"640x360": (640, 360), "1280x720": (1280, 720), "1920x1080": (1920, 1080),
+       "2560x1440": (2560, 1440), "3840x2160": (3840, 2160)}
 
 
 def url_for(variant, screen, lang, res, safe=False, extra=""):

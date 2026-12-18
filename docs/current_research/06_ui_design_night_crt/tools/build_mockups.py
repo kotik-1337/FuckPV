@@ -88,9 +88,12 @@ def fx(text, cls="", wrap=0, align=None, lh=None, bold=False, ellipsis=0, el_id=
     return "<span " + " ".join(attrs) + "></span>"
 
 
-def tip(ru, en, el_id=None):
+def tip(ru, en, el_id=None, small=False):
+    """Tip «?»: высота обводки = высоте строки текста (body 22 / small 18); 1 px dotted currentColor.
+    Цвет наследуется от окружающего текста; в small-контексте добавляется класс sm (18x18, 12 px глиф)."""
+    cls = "tip sm" if small else "tip"
     id_attr = f' id="{esc(el_id)}"' if el_id else ""
-    return (f'<span class="tip sm"{id_attr} data-text="?" data-tip-ru="{esc(ru)}" data-tip-en="{esc(en)}" '
+    return (f'<span class="{cls}"{id_attr} data-text="?" data-tip-ru="{esc(ru)}" data-tip-en="{esc(en)}" '
             f'tabindex="0" role="button" aria-label="?"></span>')
 
 
@@ -574,8 +577,8 @@ def screen_settings_sys():
         "UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16",
     ]
     lic_rows = "".join(f'<div class="kv"><span class="k sm" data-text="{esc(x)}"></span></div>' for x in licenses[:4])
-    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font: 191 глифов, 16 px, 512×256 R8 AA", "ui_font: 191 glyphs, 16 px, 512×256 R8 AA")}</span></div>'
-    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font_small: 191 глифов, 12 px, 256×256 R8 AA", "ui_font_small: 191 glyphs, 12 px, 256×256 R8 AA")}</span></div>'
+    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font: 9 strikes 8–48 px, 191 глиф, 512×256 R8 AA", "ui_font: 9 strikes 8–48 px, 191 glyphs, 512×256 R8 AA")}</span></div>'
+    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font_3x: 48 px, 1024×1024 R8 AA", "ui_font_3x: 48 px, 1024×1024 R8 AA")}</span></div>'
     lic_rows += f'<div class="kv" style="border-bottom:none"><span class="k sm">{sp("UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16", "UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16")}</span></div>'
     right_html = '<div class="sm cyan" style="margin-bottom:8px">' + sp("ЛИЦЕНЗИИ И СБОРКА", "LICENSES AND BUILD") + '</div>' + lic_rows + note_box(
         "ИСТОЧНИКИ", "SOURCES",
@@ -654,7 +657,7 @@ def screen_calibration():
      <div class="calkv"><span class="k sm">{sp("Устройство", "Device")}</span><span class="v sm" data-text="HID RADIO · 8 CH"></span></div>
      <div class="calkv"><span class="k sm">{sp("Режим", "Mode")}</span><span class="v sm" data-text="MODE 2"></span></div>
      <div class="calkv"><span class="k sm">{sp("Захват", "Captured")}</span><span class="v sm ok">{sp("4 / 4", "4 / 4")}</span></div>
-     <div class="calkv"><span class="k sm withtip">{sp("Уход центра", "Center drift")}{tip("Дрейф центра после калибровки. Норма ≤ 3 %; при большем отклонении повторите шаг 2.", "Center drift after calibration. Norm ≤ 3 %; if larger, retry step 2.")}</span><span class="v sm" data-text="±1.2 %"></span></div>
+      <div class="calkv"><span class="k sm withtip">{sp("Уход центра", "Center drift")}{tip("Дрейф центра после калибровки. Норма ≤ 3 %; при большем отклонении повторите шаг 2.", "Center drift after calibration. Norm ≤ 3 %; if larger, retry step 2.", small=True)}</span><span class="v sm" data-text="±1.2 %"></span></div>
      <div class="calkv" style="border-bottom:none"><span class="k sm">{sp("Таймаут шага", "Step timeout")}</span><span class="v sm" data-text="20 s"></span></div>
      <div class="btncol" style="margin-top:14px">
        <div class="btn focus">{sp("ДАЛЕЕ →", "NEXT →", "b")}</div>
@@ -728,7 +731,7 @@ def screen_bindings():
      </div>
      <div style="margin-top:8px">{ax_html}</div>
      <div class="calkv" style="margin-top:4px"><span class="k sm">{sp("Результат", "Result")}</span><span class="v sm ok">{sp("AUX 1 · ↑ · 1700–2100", "AUX 1 · ↑ · 1700–2100")}</span></div>
-     <div style="display:flex; gap:8px; margin-top:8px"><div class="btn" style="height:36px"><span class="sm">{sp("ОТМЕНА", "CANCEL")}</span></div><div class="btn focus" style="height:36px"><span class="sm b">{sp("ПОВТОРИТЬ", "RETRY")}</span></div></div>
+      <div style="display:flex; gap:8px; margin-top:8px"><div class="btn" style="height:var(--plate-btn-h-compact)">{sp("ОТМЕНА", "CANCEL")}</div><div class="btn focus" style="height:var(--plate-btn-h-compact)">{sp("ПОВТОРИТЬ", "RETRY", "b")}</div></div>
      <div class="sm dim" style="margin-top:8px">{sp("Таймаут 10 с → возврат без изменения привязки; занятый канал → подтверждение замены.", "10 s timeout → return without changing the binding; busy channel → confirm replacement.", wrap=470)}</div>
    </div>
  </div>
@@ -741,13 +744,15 @@ def screen_scrollbars():
     rows_html = ""
     for i in range(1, 17):
         foc = ' focus' if i == 5 else ''
-        rows_html += (f'<div class="srow{foc}"><span class="sk sm">{sp("Параметр", "Option")}{fx(f" {i:02d}")}</span>'
-                      f'<span class="sv"><span class="arr off"></span><span class="val sm">{sp("ВКЛ", "ON")}</span><span class="arr off"></span></span></div>')
+        rows_html += (f'<div class="srow{foc}"><span class="sk">{sp("Параметр", "Option")}{fx(f" {i:02d}")}</span>'
+                      f'<span class="sv"><span class="arr off"></span><span class="val">{sp("ВКЛ", "ON")}</span><span class="arr off"></span></span></div>')
     tb_lines = [
         'FuckPV — GPL-3.0-or-later', 'Betaflight 4.5.1 — GPL-3.0',
         'IBM Plex Sans — SIL OFL 1.1', 'ui_font_xs: 8 px, 191 glyphs, 256×128 R8',
         'ui_font_small: 12 px, 191 glyphs, 256×256 R8', 'ui_font: 16 px, 191 glyphs, 512×256 R8',
         'ui_font_small_lg: 18 px, 191 glyphs, 512×256 R8', 'ui_font_lg: 24 px, 191 glyphs, 512×512 R8',
+        'ui_font_2x: 32 px, 191 glyphs, 1024×512 R8', 'ui_font_small_2x: 24 px, 191 glyphs, 512×512 R8',
+        'ui_font_3x: 48 px, 191 glyphs, 1024×1024 R8', 'ui_font_small_3x: 36 px, 191 glyphs, 1024×512 R8',
     ]
     tb_rows = "".join(f'<div class="mini-row" style="height:28px"><span class="sm">{fx(x)}</span></div>' for x in tb_lines)
     tb_rows += f'<div class="mini-row" style="height:28px"><span class="sm">{sp("TTF в дистрибутив не входят; тексты — в LICENSES/.", "TTF files are not shipped; texts live in LICENSES/.")}</span></div>'
@@ -820,21 +825,22 @@ def screen_tips():
     long2_en = "UI_MODAL_CONFIRM_EXIT_FLIGHT · The flight stops; the current session is not saved (MVP has no records or timer)"
     long3_ru = "Пресет 5\" FREESTYLE: 2306 1750KV · 6S 1300 LiPo · пропеллеры 51466 · VTX 500 мВт · OSD читаемый"
     long3_en = "Preset 5\" FREESTYLE: 2306 1750KV · 6S 1300 LiPo · 51466 props · VTX 500 mW · readable OSD"
-    tip_ru = "Подсказка показывается по ховеру или фокусу; цвет знака и обводки равен цвету текста."
-    tip_en = "The hint opens on hover or focus; icon and border use the current text color."
+    tip_ru = "Подсказка показывается по ховеру или фокусу сразу (0 мс); окно следует за мышью; цвет знака и обводки равен цвету текста."
+    tip_en = "The hint opens on hover or focus instantly (0 ms); the window follows the mouse; icon and border use the current text color."
 
     trows = (
         f'<div class="trow"><span class="sm" id="demo-ell" data-ru="{esc(long1_ru)}" data-en="{esc(long1_en)}" data-ellipsis="430"></span></div>'
         f'<div class="trow"><span class="sm" data-ru="{esc(long2_ru)}" data-en="{esc(long2_en)}" data-ellipsis="300"></span></div>'
         f'<div class="trow focus"><span class="sm" data-ru="{esc(long3_ru)}" data-en="{esc(long3_en)}" data-ellipsis="430"></span></div>'
-        f'<div class="trow"><span class="sm">{sp("Короткая строка — помещается целиком.", "Short line — fits completely.")}</span></div>'
+        f'<div class="trow">{sp("Короткая строка — помещается целиком.", "Short line — fits completely.", "sm")}</div>'
     )
 
     lines = [
         'FuckPV — GPL-3.0-or-later',
         'Betaflight 4.5.1 — GPL-3.0',
         'IBM Plex Sans — SIL OFL 1.1',
-        'ui_font_xs: 8 px, 191 glyphs',
+        'ui_font_lg: 24 px, 512×512 R8',
+        'ui_font_3x: 48 px, 1024×1024 R8',
     ]
     tb_rows = "".join(f'<div class="mini-row" style="height:24px"><span class="sm">{fx(x)}</span></div>' for x in lines)
     tb_rows += f'<div class="mini-row" style="height:24px"><span class="sm">{sp("TTF в поставку не входят.", "TTF files are not shipped.")}</span></div>'
@@ -844,32 +850,33 @@ def screen_tips():
  <div class="hdr">
    {sp("ПОДСКАЗКИ", "TIPS", "h1 b")}
    {sp("ELLIPSIS · TIP «?» · TEXT BOX · МОДАЛКИ", "ELLIPSIS · TIP «?» · TEXT BOX · MODALS", "sub sm")}
-   <span class="right sm">{sp("ХОВЕР 300 мс · ФОКУС · SAFE AREA 64×36", "HOVER 300 ms · FOCUS · SAFE AREA 64×36")}</span>
+   <span class="right sm">{sp("ХОВЕР 0 мс · СЛЕДУЕТ ЗА МЫШЬЮ · SAFE AREA 64×36", "HOVER 0 ms · FOLLOWS MOUSE · SAFE AREA 64×36")}</span>
  </div>
  <div class="panel" style="left:64px;top:98px;width:520px;height:530px">
    <span class="pt sm">{sp("ELLIPSIS · ДЛИННЫЕ СТРОКИ", "ELLIPSIS · LONG LINES")}{fx(" / TEXT", "dim")}</span>
    <div class="cal-body">
-     <div class="sm dim" style="margin-bottom:8px">{sp("Обрезка по метрикам advance; многоточие … (U+2026) из атласа; пунктир — признак полного текста. Ховер 300 мс, Tab/геймпад — тултип.", "Truncation by advance metrics; ellipsis … (U+2026) from the atlas; dotted underline marks full text. Hover 300 ms, Tab/gamepad — tooltip.", wrap=470)}</div>
+     <div class="sm dim" style="margin-bottom:8px">{sp("Обрезка по метрикам advance; шрифт, кегль и высота строки те же, что у обычного текста; … (U+2026) из атласа; пунктир — признак полного текста. Ховер 0 мс, окно следует за мышью; Tab/геймпад — фокус.", "Truncation by advance metrics; font, size and line height match normal text; ellipsis … (U+2026) from the atlas; dotted = full text. Hover 0 ms, window follows the mouse; Tab/gamepad — focus.", wrap=470)}</div>
      {trows}
      <div class="sm cyan" style="margin-top:10px;margin-bottom:4px">{sp("ПРАВИЛА ДЛЯ UI_LAYER", "RULES FOR UI_LAYER")}</div>
-     <div class="sm" style="margin-top:4px">{sp("Переполнение: сумма advance + spacing > W·scale → префикс + … из атласа.", "Overflow: sum(advance) + spacing > W·scale → prefix + … from the atlas.", wrap=470)}</div>
+     <div class="sm" style="margin-top:4px">{sp("Переполнение: сумма advance + spacing > W·scale → префикс + … из атласа; кегль/высота не меняются.", "Overflow: sum(advance) + spacing > W·scale → prefix + … from the atlas; size/height stay unchanged.", wrap=470)}</div>
      <div class="sm" style="margin-top:4px">{sp("Пунктир — признак обрезки; тултип 360 px, перенос, safe area, снизу/сверху.", "Dotted = truncated; tooltip 360 px, wrap, safe area, below/above.", wrap=470)}</div>
-     <div class="sm" style="margin-top:4px">{sp("Ховер 300/80 мс, автоскрытие 10 с; фокус — сразу; Esc закрывает.", "Hover 300/80 ms, auto-hide 10 s; focus — immediate; Esc hides.", wrap=470)}</div>
+     <div class="sm" style="margin-top:4px">{sp("Ховер 0/0 мс (сразу), окно следует за мышью; фокус — сразу; Esc закрывает.", "Hover 0/0 ms (instant), window follows the mouse; focus — immediate; Esc hides.", wrap=470)}</div>
    </div>
  </div>
  <div class="panel" style="left:600px;top:98px;width:616px;height:250px">
    <span class="pt sm">{sp("TIP «?» · ПОДСКАЗКИ", "TIP «?» · HINTS")}{fx(" / TIP", "dim")}</span>
    <div class="cal-body">
-     <div class="sm dim" style="margin-bottom:8px">{sp("Значок «?» 28×28 вирт. px: фон прозрачный, пунктир 2 px и знак цвета текста (currentColor); глиф ? из атласа.", "Tip «?» 28×28 virtual px: transparent background, 2 px dotted border and glyph in the current text color; ? from the atlas.", wrap=560)}</div>
+     <div class="sm dim" style="margin-bottom:8px">{sp("Значок «?»: обводка 1 px dotted по высоте строки (22 px body / 18 px small), фон прозрачный, цвет знака и обводки = цвет текста (currentColor); глиф ? из атласа.", "Tip «?»: 1 px dotted border matching the line height (22 px body / 18 px small), transparent background, glyph and border in the current text color; ? from the atlas.", wrap=560)}</div>
      <div class="c-row" style="margin-bottom:8px">
-       <span class="sm">{sp("Обычный", "Normal")}</span>{tip(tip_ru, tip_en, "demo-tip")}
-       <span class="sm dim">{sp("Тусклый", "Dim")}</span>{tip(tip_ru, tip_en)}
-       <span class="sm amber">{sp("Акцент", "Accent")}</span>{tip(tip_ru, tip_en)}
+       <span class="sm">{sp("Обычный", "Normal")}</span>{tip(tip_ru, tip_en, "demo-tip", small=True)}
+       <span class="sm dim withtip">{sp("Тусклый", "Dim")}{tip(tip_ru, tip_en, small=True)}</span>
+       <span class="sm amber withtip">{sp("Акцент", "Accent")}{tip(tip_ru, tip_en, small=True)}</span>
      </div>
      <div class="c-row" style="margin-bottom:8px">
-       <span class="tip-focus"><span class="sm">{sp("Фокус", "Focus")}</span>{tip(tip_ru, tip_en)}</span>
+       <span class="tip-focus">{sp("Фокус", "Focus", "sm")}{tip(tip_ru, tip_en, small=True)}</span>
+       <span class="sm dim withtip">{sp("Недоступно", "Disabled")}{tip(tip_ru, tip_en, small=True)}</span>
      </div>
-     <div class="sm dim">{sp("Фокус Tab/геймпад — тултип сразу; цвета: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", "Tab/gamepad focus — tooltip immediately; colors: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", wrap=560)}</div>
+     <div class="sm dim">{sp("Фокус Tab/геймпад — тултип сразу; цвет = цвет текста: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", "Tab/gamepad focus — tooltip immediately; color = text color: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", wrap=560)}</div>
    </div>
  </div>
  <div class="panel" style="left:600px;top:364px;width:616px;height:264px">
@@ -923,7 +930,7 @@ def screen_pid():
  <div class="panel pid-panel">
    <span class="pt sm">{sp("PID", "PID")}{fx(" / PID TUNING", "dim")}</span>
    <div class="pid-table">
-     <div class="ptable-hdr sm"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell withtip"><span data-text="FF"></span>{tip("FF (feedforward) — упреждающая добавка к газу; в MVP недоступно, значения Betaflight 4.5.1.", "FF (feedforward) — proactive throttle term; not in MVP, values from Betaflight 4.5.1.")}</span></div>
+      <div class="ptable-hdr"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell withtip"><span data-text="FF"></span>{tip("FF (feedforward) — упреждающая добавка к газу; в MVP недоступно, значения Betaflight 4.5.1.", "FF (feedforward) — proactive throttle term; not in MVP, values from Betaflight 4.5.1.")}</span></div>
      {rows}
    </div>
    <div class="pid-filters">
@@ -1053,8 +1060,8 @@ def comp_card(pos, title_ru, title_en, body, extra_cls=""):
 def comp_title(idx):
     return (f'<div class="comp-title"><span class="b" data-ru="ЭЛЕМЕНТЫ / COMPONENTS · ЧАСТЬ {idx}/3" '
             f'data-en="ELEMENTS / COMPONENTS · PART {idx}/3"></span>'
-            f'<span class="sub sm" data-ru="ВСЕ ТЕКСТЫ — АТЛАС IBM PLEX SANS 8–24 px AA · ХОЛСТ 1280×720 · ПОЛЯ 64×36" '
-            f'data-en="ALL TEXT FROM IBM PLEX SANS ATLAS 8–24 px AA · 1280×720 CANVAS · 64×36 MARGINS"></span>'
+            f'<span class="sub sm" data-ru="ВСЕ ТЕКСТЫ — АТЛАС IBM PLEX SANS 8–48 px AA · ХОЛСТ 1280×720 · ПОЛЯ 64×36" '
+            f'data-en="ALL TEXT FROM IBM PLEX SANS ATLAS 8–48 px AA · 1280×720 CANVAS · 64×36 MARGINS"></span>'
             f'<span class="right sm" data-text="night-crt-osd"></span></div>')
 
 
@@ -1117,8 +1124,8 @@ def screen_comp1():
         '<div class="hintbar" style="position:relative;left:0;top:0;width:344px;height:34px;gap:12px"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm">' + sp("выбор", "select") + '</span></span><span class="hk"><span class="key sm" data-text="F3"></span><span class="sm">' + sp("статистика", "stats") + '</span></span></div>')
     c9 = comp_card(
         "left:848px;top:452px;width:368px;height:176px", "МОДАЛКА / TOAST / БАННЕР", "MODAL / TOAST / BANNER",
-        '<div class="c-panel-demo" style="height:62px;border-color:var(--amber)"><span class="pt sm" style="top:4px">' + sp("ВЫЙТИ В МЕНЮ?", "EXIT TO MENU?") + '</span>'
-        '<div class="c-row" style="position:absolute;left:10px;right:10px;bottom:4px;gap:8px"><div class="btn focus" style="height:22px;flex:1"><span class="sm">' + sp("ОТМЕНА", "CANCEL") + '</span></div><div class="btn" style="height:22px;flex:1"><span class="sm">' + sp("ВЫЙТИ", "EXIT") + '</span></div></div></div>'
+        '<div class="c-panel-demo" style="height:62px;border-color:var(--amber)"><span class="pt" style="top:2px;color:var(--amber)">' + sp("ВЫЙТИ В МЕНЮ?", "EXIT TO MENU?", "b") + '</span>'
+        '<div class="c-row" style="position:absolute;left:10px;right:10px;bottom:4px;gap:8px"><div class="btn focus mini" style="flex:1">' + sp("ОТМЕНА", "CANCEL") + '</div><div class="btn mini" style="flex:1">' + sp("ВЫЙТИ", "EXIT") + '</div></div></div>'
         '<div class="c-well sm" style="margin-top:4px;height:24px;border-color:var(--ok);color:var(--ok)">' + sp("✓ СОХРАНЕНО", "✓ SAVED") + '</div>'
         '<div class="c-well sm" style="margin-top:4px;height:24px;border-color:var(--err);color:var(--err)">' + sp("! ОШИБКА: ПРЕСЕТ НЕ НАЙДЕН", "! ERROR: PRESET NOT FOUND") + '</div>')
     return f"""
@@ -1183,7 +1190,8 @@ def screen_comp2(variant):
         '<div class="typo-line"><span class="typo-box">' + sp("АБВГДЕЁЖЗИЙ 0123456789", "ABCDEFGHIJ 0123456789") + '</span></div>'
         '<div class="typo-line"><span class="typo-box sm">' + sp("абвгдеёжзий · 16 px / 12 px · AA 8–24", "abcdefghij · 16 px / 12 px · AA 8–24") + '</span></div>'
         '<div class="typo-line"><span class="typo-box"><span class="b">' + sp("ЖИРНЫЙ = ДВОЙНОЙ ЭМИТ +1 px", "BOLD = DOUBLE EMIT +1 px") + '</span></span></div>'
-        '<div class="sm dim">' + sp("R8 AA · хинтинг · 5 strikes 8–24 px", "R8 AA · hinting · 5 strikes 8–24 px") + '</div>')
+        '<div class="sm dim">' + sp("R8 AA · хинтинг · 9 strikes 8–48 px", "R8 AA · hinting · 9 strikes 8–48 px") + '</div>'
+        '<div class="sm dim">' + sp("роли: H1 · body 16 · small 12 · plate", "roles: H1 · body 16 · small 12 · plate") + '</div>')
     c8 = comp_card(
         "left:456px;top:452px;width:368px;height:176px", "ПАЛИТРА", "PALETTE",
         '<div class="swatch sm"><span class="sq" style="background:var(--bg)"></span>' + fx("bg " + pal["bg"]) +
@@ -1271,7 +1279,7 @@ def screen_comp3():
     c9 = comp_card(
         "left:848px;top:452px;width:368px;height:176px", "ТАБЛИЦА PID: ЛЕВАЯ СЕТКА", "PID TABLE: LEFT GRID",
         '<div class="pt-mini pid-table" style="position:relative;left:0;top:0;right:auto">'
-        '<div class="ptable-hdr sm"><span class="pcell label">' + sp("ОСЬ", "AXIS") + '</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>'
+        '<div class="ptable-hdr"><span class="pcell label">' + sp("ОСЬ", "AXIS") + '</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>'
         '<div class="ptable-row"><span class="pcell label" data-text="ROLL"></span><span class="pcell sel"><span data-text="45"></span></span><span class="pcell"><span data-text="80"></span></span><span class="pcell"><span data-text="30"></span></span><span class="pcell"><span data-text="120"></span></span></div>'
         '<div class="ptable-row"><span class="pcell label" data-text="PITCH"></span><span class="pcell"><span data-text="47"></span></span><span class="pcell"><span data-text="84"></span></span><span class="pcell"><span data-text="34"></span></span><span class="pcell"><span data-text="125"></span></span></div>'
         '</div>'
@@ -1317,6 +1325,8 @@ def topbar(variant):
  <button data-mock-res="640x360" data-text="640×360"></button>
  <button data-mock-res="1280x720" data-text="1280×720"></button>
  <button data-mock-res="1920x1080" data-text="1920×1080"></button>
+ <button data-mock-res="2560x1440" data-text="2560×1440"></button>
+ <button data-mock-res="3840x2160" data-text="3840×2160"></button>
 </header>"""
 
 

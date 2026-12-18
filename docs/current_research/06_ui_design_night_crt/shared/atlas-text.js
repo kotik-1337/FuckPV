@@ -1,10 +1,15 @@
 /* atlas-text.js — рендерер текста из растрового атласа IBM Plex Sans v2 (grayscale AA, R8).
  * Никаких системных/TTF/CSS-шрифтов: каждый текстовый элемент [data-ru]/[data-en]/[data-text]
- * заменяется на canvas. Пиксели берутся из хинтованных атласов-страйков:
- *   ui_font_xs (8 px), ui_font_small (12 px), ui_font (16 px), ui_font_small_lg (18 px), ui_font_lg (24 px).
- * Страйк выбирается по физическому масштабу ui_ui_scale (0.5× / 1.0× / 1.5× → 8/16, 12, 18/24 px);
- * текст рисуется в физических пикселях (1 пиксель атласа = 1 пиксель экрана), с привязкой к
- * пиксельной сетке (pen/baseline snap) и grayscale-альфа-смешиванием. Офлайн, детерминированно.
+ * заменяется на canvas. Пиксели берутся из хинтованных атласов-страйков (9 strikes, 8..48 px):
+ *   ui_font_xs (8), ui_font_small (12), ui_font (16), ui_font_small_lg (18), ui_font_lg (24),
+ *   ui_font_2x (32), ui_font_small_2x (24), ui_font_3x (48), ui_font_small_3x (36).
+ * Страйк выбирается по физическому масштабу ui_ui_scale (0.5× → 8/8, 1.0× → 16/12,
+ * 1.5× → 24/18, 2.0× → 32/24, 3.0× → 48/36 px); текст рисуется 1:1 в физических пикселях
+ * (1 пиксель атласа = 1 пиксель экрана), с привязкой к пиксельной сетке и grayscale-смешиванием.
+ * Роль "small" наследуется от ближайшего предка с классом .sm/.small (как CSS-контекст плашки),
+ * поэтому одинаковые плашки/строки всегда получают один и тот же страйк/кегль/высоту.
+ * Ellipsis не меняет страйк/кегль/line-height обрезанной строки — только текст и ширину.
+ * Офлайн, детерминированно.
  */
 (function () {
   'use strict';
@@ -16,7 +21,10 @@
   var lang = 'ru';
   var viewScale = 1;
   var loaded = false;
-  var FALLBACK = { body: ['ui_font_xs', 'ui_font', 'ui_font_lg'], small: ['ui_font_xs', 'ui_font_small', 'ui_font_small_lg'] };
+  var FALLBACK = {
+    body: ['ui_font_xs', 'ui_font', 'ui_font_lg', 'ui_font_2x', 'ui_font_3x'],
+    small: ['ui_font_xs', 'ui_font_small', 'ui_font_small_lg', 'ui_font_small_2x', 'ui_font_small_3x']
+  };
 
   function fontNames() {
     return Object.keys(A.fonts);
@@ -217,7 +225,8 @@
     }
     if (text === null) text = '';
     text = String(text).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-    var small = el.classList.contains('sm') || el.classList.contains('small') || el.getAttribute('data-font') === 'small';
+    var smallHost = el.closest ? el.closest('.sm,.small') : null;
+    var small = !!smallHost || el.getAttribute('data-font') === 'small';
     var s = viewScale;
     var strike = pickStrike(small, s);
     var info = A.fonts[strike];
@@ -244,6 +253,7 @@
     var truncated = false;
     var ellipsisPhys = 0;
     if (ellipsisW > 0) {
+      // Обрезка НЕ меняет страйк/кегль/line-height: та же высота и тот же шрифт, что у обычной строки.
       ellipsisPhys = Math.max(1, Math.floor(ellipsisW * s + 1e-6));
       var er = ellipsizePhys(text, strike, ellipsisPhys);
       text = er.text;

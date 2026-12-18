@@ -1,7 +1,8 @@
 /* viewer.js — логика офлайн-просмотрщика: экран / язык / разрешение / safe area. */
 (function () {
   'use strict';
-  var RES = { '640x360': [640, 360], '1280x720': [1280, 720], '1920x1080': [1920, 1080] };
+  var RES = { '640x360': [640, 360], '1280x720': [1280, 720], '1920x1080': [1920, 1080],
+    '2560x1440': [2560, 1440], '3840x2160': [3840, 2160] };
   function qs(name) {
     var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
     return m ? decodeURIComponent(m[1]) : null;

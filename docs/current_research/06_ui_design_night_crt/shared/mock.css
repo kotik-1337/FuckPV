@@ -9,9 +9,27 @@
   --focus-bg: var(--amber); --focus-fg: var(--bg);
   --hintbar-bg: rgba(8, 18, 21, 0.88);
   --row-h: 40px; --set-row-h: 44px; --kv-h: 26px; --pad: 24px;
+  --plate-tag-h: 20px; --plate-tag-pad-x: 6px;
+  --plate-btn-h: 42px; --plate-btn-h-compact: 38px;
   --veil: rgba(5, 10, 12, 0.72);
   --stage-scale: 1;
 }
+/* ==== ТИПОГРАФИЧЕСКАЯ ШКАЛА (роли; виртуальные px 1280x720) ====
+ * Шрифтов CSS нет: кегль/высота строки задаются ролью в atlas-text.js (страйки 8..48 px):
+ *   h1 / заголовок экрана   : body 16 px, line 22, bold (двойной эмит)      — .h1.b, .bigline.b
+ *   заголовок панели        : small 12 px, line 18                           — .pt, .c-h, .tb-title (класс .sm)
+ *   тело (строки/значения/  : body 16 px, line 22                            — .srow, .kv, .btn, .mbody, .mrow
+ *   кнопки, модалки, поля)                                                     (без .sm)
+ *   подпись/мета/подсказка  : small 12 px, line 18                           — .sm / .small (наследуется
+ *   /тег/бейдж/вкладка/                                                        потомками: .tag, .badge, .tab,
+ *   вкладка/заголовок HUD                                                      .sub, .mhint, .foot, .mini-row и т.п.)
+ *   значение/единицы        : body 16 px в строках и полях; в таблицах/      — .pcell, .kv .v, .cval
+ *                             компактных списках — small 12 px (класс .sm)
+ * Правила плашек: один тип — один кегль/высота/паддинг:
+ *   .tag / .badge : height 20 (--plate-tag-h), padding 0 6 (--plate-tag-pad-x), small 12;
+ *   .btn          : height 42 (--plate-btn-h), body 16; компактные колонки — 38 (--plate-btn-h-compact);
+ *   .tab          : height 28, small 12; .srow 44 (body 16); .mrow 40 (body 16); .mini-row 24 (small 12).
+ */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #000; color: #d8f4ec; }
 body.embed { overflow: hidden; }
@@ -122,7 +140,7 @@ body.show-safe .safe-overlay { display: block; }
 .pcard .sub { margin-top: 4px; color: var(--dim); }
 .pcard .meta { margin-top: 10px; color: var(--hi); }
 .selbar { position: absolute; left: 0; top: 0; width: 6px; height: 100%; background: var(--amber); }
-.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--amber); color: var(--amber); }
+.tag { display: inline-flex; align-items: center; height: var(--plate-tag-h); padding: 0 var(--plate-tag-pad-x); border: 1px solid var(--amber); color: var(--amber); }
 .tag.dim { border-color: var(--line2); color: var(--dim); }
 .tag.warn { border-color: var(--warn); color: var(--warn); }
 .tag.err { border-color: var(--err); color: var(--err); }
@@ -182,10 +200,12 @@ body.show-safe .safe-overlay { display: block; }
 .modal-card .mbody { position: static; color: var(--hi); }
 .modal-card .mhint { position: static; color: var(--dim); }
 .modal-card .mbtns { position: static; display: flex; gap: 12px; margin-top: 4px; }
-.btn { flex: 1; height: 42px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2);
+.btn { flex: 1; height: var(--plate-btn-h); display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2);
   background: var(--bg2); color: var(--hi); }
 .btn.focus { background: var(--focus-bg); color: var(--focus-fg); border-color: var(--focus-bg); }
 .btn.disabled { color: var(--dim); border-color: var(--line); background: var(--bg); }
+/* Компактный предпросмотр внутри COMPONENTS (тот же body 16 px, только уменьшенная высота). */
+.btn.mini { height: 26px; }
 .banner-row { position: absolute; left: 64px; top: 596px; width: 1152px; height: 32px; border: 1px solid var(--err);
   background: var(--bg2); display: flex; align-items: center; padding: 0 12px; gap: 10px; }
 
@@ -300,7 +320,7 @@ body.show-safe .safe-overlay { display: block; }
 .slider .s-pos { position: absolute; top: -3px; width: 6px; height: 16px; background: var(--hi); }
 .bar { height: 16px; border: 1px solid var(--line2); background: var(--bg2); position: relative; }
 .bar .b-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--amber); }
-.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--line2); color: var(--dim); }
+.badge { display: inline-flex; align-items: center; height: var(--plate-tag-h); padding: 0 var(--plate-tag-pad-x); border: 1px solid var(--line2); color: var(--dim); }
 .badge.ok { border-color: var(--ok); color: var(--ok); }
 .badge.warn { border-color: var(--warn); color: var(--warn); }
 .badge.err { border-color: var(--err); color: var(--err); }
@@ -372,7 +392,7 @@ body.show-safe .safe-overlay { display: block; }
 .calkv { display: flex; align-items: center; justify-content: space-between; height: 28px; border-bottom: 1px dotted var(--line); }
 .calkv .k { color: var(--dim); }
 .btncol { display: flex; flex-direction: column; gap: 8px; }
-.btncol .btn { flex: none; height: 38px; }
+.btncol .btn { flex: none; height: var(--plate-btn-h-compact); }
 .mini-progress { height: 12px; border: 1px solid var(--line2); background: var(--bg2); position: relative; }
 .mini-progress .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); }
 
@@ -433,15 +453,20 @@ body.show-safe .safe-overlay { display: block; }
 .pt-mini .ptable-hdr { height: 24px; }
 
 /* ==== ELLIPSIS + ТУЛТИП + TIP «?» (ревью PO) ==== */
-.ellip { border-bottom: 1px dotted var(--line2); cursor: help; }
-.ellip:focus { outline: 1px solid var(--amber); outline-offset: 2px; }
+/* Ellipsis: шрифт/кегль/высота строки НЕ меняются; пунктир под строкой (может выходить за
+   нижнюю границу текста, overflow не режем). */
+.ellip { border-bottom: 1px dotted var(--line2); padding-bottom: 1px; cursor: help; overflow: visible; }
+.ellip:focus { outline: 1px solid currentColor; outline-offset: 2px; }
 .mrow.focus .ellip, .srow.focus .ellip, .pcell.sel .ellip, .btn.focus .ellip,
 .mini-row.focus .ellip, .brow.focus .ellip, .grow-item.focus .ellip, .trow.focus .ellip,
 .step.cur .ellip, .rrow.sel .ellip, .sel-strip.focus .ellip { border-bottom-color: var(--focus-fg); }
-.tip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-  flex: none; border: 2px dotted currentColor; background: transparent; color: inherit;
-  cursor: help; box-sizing: border-box; vertical-align: middle; }
-.tip:focus { outline: 1px solid var(--amber); outline-offset: 2px; }
+/* Tip «?»: высота обводки = высоте строки/кегля окружающего текста (18 px для small, 22 px для body);
+   тонкая пунктирная обводка 1 px; цвет = currentColor (наследуется от текста); без фиксированных цветов. */
+.tip { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  flex: none; border: 1px dotted currentColor; background: transparent; color: inherit;
+  cursor: help; box-sizing: border-box; vertical-align: middle; padding: 0; }
+.tip.sm, .sm .tip, .small .tip { width: 18px; height: 18px; }
+.tip:focus { outline: 1px solid currentColor; outline-offset: 2px; }
 .tip .atlas-text-canvas { display: block; }
 .mt-tooltip { position: absolute; z-index: 300; display: none; background: var(--panel);
   border: 1px solid var(--dim); padding: 8px 10px; color: var(--hi); pointer-events: none; }
