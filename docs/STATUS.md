@@ -489,6 +489,13 @@ PASS WITH FINDINGS — Stage 3 закрыт; `docs/audit/README.md` обновл
 |---|---|---|---|
 | T-079 | **Исправление битой кодировки (mojibake) во всех файлах + тест-регресс:** исправлены 6 файлов (44 строки/225 сегментов: `tools/gen_osd_font.py`, `src/fc_sitl/fonts/fc_osd_font_data.c/.h`, `shaders/src/alpha_test.glsl`, `shaders/src/world_lightmap.glsl`, `src/render/rr_cpu_api.c`) — только символы комментариев/докстрингов, код/функционал не менялись; добавлены `scripts/check_mojibake.py` и ctest `encoding_hygiene_test` (скан всех текстовых файлов, самотест CP1251/Latin1 mojibake, без ложных срабатываний на типографику; узкое исключение — пример-цитата в строке T-079 `STATUS.md`); `test_shader_gen.py` нормализует mojibake архива `research/` при сравнении; документировано в `docs/handoff/ci_testing.md` | Dev-G/Dev-H (весь репозиторий, кроме `research/`, `third_party/`) | done: PR #73 (squash-merged `f476993`), ветка `task/T-079-mojibake-fix`; коммиты `b026895`, `9da1f3e`, `b72bf1e`; перегенерация `gen_osd_font.py` даёт `fc_osd_font_data.{c,h}` байт-в-байт; ctest 45/45, `check_mojibake` OK (534 файла), check_deps/flags/symbols OK; CI 7/7 PASS |
 
+## Бэклог будущих ресёрчей (post-MVP; НЕ реализовывать в research-06)
+
+| # | Тема будущего ресёрча | Область | Заметки |
+|---|---|---|---|
+| FR-01 | Отдельный экран `rates` как в Betaflight: кривые газа (throttle), кривые рейтов (rates) и вращаемая мини-модель квадрокоптера | post-MVP, UI/дизайн + `ui_layer` | Заказ PO 2026-12-18; в research-06 сознательно не реализуется; нужен отдельный Deep-Researcher перед реализацией |
+| FR-02 | Мини-модель квадрокоптера в мастере калибровки пульта для проверки стиков (вращение модели при движении стиков) | post-MVP, UI/дизайн + `ui_layer`/HID | Заказ PO 2026-12-18; в research-06 сознательно не реализуется; связана с FR-01 (общая 3D-модель/вращение) |
+
 ## Stage 4 — план задач (T-067+, старт 2026-12-17)
 
 **Цель Stage 4 (ORCHESTRATOR §5):** камера, аналоговый тракт/постобработка, OSD (2 режима), UI,
@@ -549,6 +556,11 @@ Dev-D (`src/render/`, `shaders/`, `tools/`), Dev-F (`src/platform/hid/`), Dev-I 
   отменяет их.
 - **T-074 пока не начинать:** остановиться после приёмки ресёрча `06_ui_design_night_crt`;
   старт T-074 — только по отдельному указанию PO после приёмки.
+- **Статус ресёрча 06 (2026-12-18):** доведён до статуса `review` и подготовлен к приёмке PO
+  (PR #78, ветка `research/06-ui-design-night-crt`, не сливать): закрыты TODO 1–3 (мастер
+  калибровки/биндинги, индикаторы стиков, скроллбары), `previews/` (13 PNG), исправлена
+  PID-таблица (левая сетка + пунктирные границы ячеек); 120 снимков, проверки PASS; см.
+  `docs/current_research/06_ui_design_night_crt/report.md`.
 
 | ID | Задача | Зона | Зависимости | Статус |
 |---|---|---|---|---|

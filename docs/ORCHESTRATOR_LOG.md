@@ -947,3 +947,12 @@
 - decisions: нет; report.md draft, PR #78 WIP не сливать; TODO 1-3 открыты
 - next: Закрыть TODO 1-3 (калибровка пульта, стики, скроллбары), финализировать report.md и сдать PR #78 на приёмку PO/оркестратора; T-074 не начинать
 - refs: commit 5490b17; PR #78; T-074
+
+## L-101 — 2026-12-18 — research 06: review-версия и подготовка к приёмке PO
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Ресёрч 06 доведён до review: закрыты TODO 1–3 (мастер калибровки/биндинги с автоопределением тумблера, индикаторы стиков, скроллбары), A6 previews (13 PNG), исправлена PID-таблица (левая сетка, пунктирные границы ячеек), обновлён report.md/PROGRESS/README; в STATUS добавлен бэклог post-MVP FR-01 (экран rates с кривыми и 3D-моделью) и FR-02 (3D-модель в калибровке)
+- files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
+- checks: python atlas/verify_coverage.py -> PASS (170/191, fonts=5, 0 errors); python tools/build_mockups.py -> PASS; по отчёту субагента: contrast.py PASS, shot_matrix 120 bad=0, analyze_shots 120 empty=0, check_mojibake PASS
+- decisions: нет; report.md review, PR #78 перевести в ready for review, не сливать до приёмки PO; T-074 не начинать
+- next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074; FR-01/FR-02 — в бэклоге post-MVP
+- refs: commit b18ccb4; PR #78; FR-01; FR-02; T-074
