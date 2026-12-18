@@ -965,3 +965,12 @@
 - decisions: нет; report.md review, PR #78 ready for review, не сливать; T-074 не начинать
 - next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074
 - refs: commit 7831bc2; PR #78; T-074
+
+## L-103 — 2026-12-18 — research 06: раунд 2 UI-ревью — 1080p/4K шрифты, ellipsis, tip, тултип, плашки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Deep Researcher внёс правки раунда 2: ellipsis без уменьшения кегля с пунктиром; tip «?» высотой с строку, 1px dotted currentColor; тултип 0 мс без анимации и с движением за мышью 1:1; диагностирован и исправлен ресайз глифов на 1920×1080/4K (CSS zoom вместо transform + 9 страйков 8–48 px, 2 981 888 Б R8 = 2.84 МиБ); унифицированы типографические плашки; оркестратор однократно прогнал полный финальный матрикс 210 снимков
+- files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
+- checks: python atlas/verify_coverage.py -> PASS (171/191, fonts=9, 0 errors); python tools/build_mockups.py -> PASS; python tools/shot_matrix.py (full, 210) -> PASS bad=0; python tools/analyze_shots.py -> PASS empty=0; python tools/audit_layout.py -> PASS (210, with_issues=0); python tools/check_text_pixels.py -> PASS 15/15; python tools/check_tooltip.py -> PASS; python scripts/check_mojibake.py -> PASS
+- decisions: нет; report.md review, PR #78 ready for review, не сливать до приёмки PO; T-074 не начинать
+- next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074
+- refs: commit b18ee81; PR #78; T-074
