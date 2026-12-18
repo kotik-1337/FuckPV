@@ -3,7 +3,7 @@
 **Статус:** **WIP / PAUSED** — работа приостановлена по указанию PO; продолжение — на другой машине.
 **Ветка:** `research/06-ui-design-night-crt` (от `main` `29d5e77`).
 **Рабочая папка:** `docs/current_research/06_ui_design_night_crt/`.
-**PR:** открыт (docs-only, **не сливать**; см. ссылку в `docs/current_research/README.md` / отчёте оркестратора).
+**PR:** https://github.com/kotik-1337/FuckPV/pull/78 (draft, docs-only, **WIP — не сливать**).
 **Решение PO:** дизайн `night-crt-osd`, шрифт `IBM Plex Sans`; T-074 **не начинать** до приёмки ресёрча и отдельного указания PO.
 
 ---
