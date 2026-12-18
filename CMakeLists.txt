@@ -874,6 +874,14 @@ if(MT_BUILD_TESTS)
                 --example-level "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.mtlvl"
                 --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_gl_smoke_test_work")
       set_tests_properties(mt_gl_smoke_test PROPERTIES SKIP_RETURN_CODE 77)
+      # T-072: deterministic test-frame PNG generator (analog/SNR + OSD).
+      add_test(NAME mt_test_frames_test
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_test_frames.py"
+                --tool "$<TARGET_FILE:mt_test_frames>"
+                --cameras "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rr_ref/level_render_cameras.json"
+                --repo-root "${CMAKE_SOURCE_DIR}"
+                --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_test_frames_test_work")
+      set_tests_properties(mt_test_frames_test PROPERTIES SKIP_RETURN_CODE 77)
       add_test(NAME render_golden_test
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_render_golden.py"
                 --ref-tool "$<TARGET_FILE:mt_ref_render>"
@@ -1040,6 +1048,7 @@ if(MT_BUILD_TESTS)
       "level_race_ring_test=60" "level_bando_fast=60"
       "mtool_mtlvl=30" "mtool_mtlvl_1_1=20" "mtool_mtlvl_t063=15" "mtool_gen_texture_test=20"
       "mtool_lightmap_test=20" "render_golden_test=35" "mt_gl_smoke_test=15"
+      "mt_test_frames_test=25"
       "mtool_preview_test=12" "mtool_gen_mesh_test=10"
       "render_stress_scene_test=6")
     string(REPLACE "=" ";" _kv "${_cost}")
