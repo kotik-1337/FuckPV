@@ -199,9 +199,13 @@ body.show-safe .safe-overlay { display: block; }
 .srow.focus .dim, .srow.focus .ok, .srow.focus .amber, .srow.focus .cyan, .srow.focus .warn { color: var(--focus-fg); }
 .srow.disabled { color: var(--dim); }
 .srow .sk { flex: 1; min-width: 0; }
-.srow .sv { display: flex; align-items: center; gap: 6px; color: var(--hi); }
+/* Селектор значения: стрелки ← и → в фиксированных колонках строго друг под другом,
+   значение по центру между ними (TODO 6). */
+.srow .sv { display: grid; grid-template-columns: 14px 1fr 14px; align-items: center;
+  justify-items: center; column-gap: 4px; width: 212px; flex: none; color: var(--hi); }
+.srow .sv .val { text-align: center; min-width: 0; }
 .srow.focus .sv { color: var(--focus-fg); }
-.srow .arr { color: var(--ok); }
+.srow .arr { width: 14px; text-align: center; color: var(--ok); }
 .srow.focus .arr { color: var(--focus-fg); }
 .srow .arr.off { color: var(--line2); }
 .srow.focus .arr.off { color: var(--focus-fg); }
@@ -267,7 +271,9 @@ body.show-safe .safe-overlay { display: block; }
 .mini-row.focus { background: var(--focus-bg); color: var(--focus-fg); }
 .mini-row.focus .dim { color: var(--focus-fg); }
 .mini-row.disabled { color: var(--dim); }
-.sel-strip { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; border: 1px solid var(--line); background: var(--bg2); }
+.sel-strip { display: grid; grid-template-columns: 1fr 14px 92px 14px; align-items: center; justify-items: center;
+  column-gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--line); background: var(--bg2); }
+.sel-strip > :first-child { justify-self: start; }
 .sel-strip.focus { background: var(--focus-bg); color: var(--focus-fg); border-color: var(--focus-bg); }
 .sel-strip.focus .arr { color: var(--focus-fg); }
 .sel-strip.disabled { color: var(--dim); border-color: var(--line); background: var(--bg); }

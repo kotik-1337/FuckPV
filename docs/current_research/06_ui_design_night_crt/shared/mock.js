@@ -48,6 +48,7 @@
     if (state.embed && state.res) {
       var W = state.res[0], H = state.res[1];
       var s = Math.min(W / 1280, H / 720);
+      if (window.MTText && window.MTText.setScale) window.MTText.setScale(s);
       vp.style.width = W + 'px'; vp.style.height = H + 'px';
       stage.style.transform = 'scale(' + s + ')';
       var st = document.querySelector('.stage-wrap');
@@ -60,6 +61,7 @@
     var availH = Math.max(120, window.innerHeight - topH - 24);
     var sc = Math.min(availW / 1280, availH / 720, 1.5);
     if (sc < 0.2) sc = 0.2;
+    if (window.MTText && window.MTText.setScale) window.MTText.setScale(sc);
     vp.style.width = Math.ceil(1280 * sc) + 'px';
     vp.style.height = Math.ceil(720 * sc) + 'px';
     stage.style.transform = 'scale(' + sc + ')';

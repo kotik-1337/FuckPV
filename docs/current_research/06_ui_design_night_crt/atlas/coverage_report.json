@@ -1,8 +1,93 @@
 {
-  "format_version": "ui-coverage-1",
+  "format_version": "ui-coverage-2",
   "atlas": "atlas/metrics.json",
+  "atlas_format_version": "mt-ui-font-atlas-2",
   "atlas_glyph_count": 191,
   "used_glyph_count": 168,
+  "raster": {
+    "antialias": "grayscale 0..255",
+    "hinting": "GDI+ AntiAliasGridFit (pre-baked hinted strikes)",
+    "coverage": "R8 (1 byte/px)",
+    "filter": "NEAREST 1:1 physical"
+  },
+  "fonts": {
+    "ui_font_xs": {
+      "size_px": 8,
+      "role": "body",
+      "cell_w": 10,
+      "cell_h": 12,
+      "cols": 20,
+      "rows": 10,
+      "atlas_w": 256,
+      "atlas_h": 128,
+      "r8_bytes": 32768,
+      "glyph_count": 191,
+      "letter_spacing_px": 0,
+      "baseline_y": 9.2,
+      "antialias_values": 16
+    },
+    "ui_font_small": {
+      "size_px": 12,
+      "role": "small",
+      "cell_w": 14,
+      "cell_h": 15,
+      "cols": 16,
+      "rows": 17,
+      "atlas_w": 256,
+      "atlas_h": 256,
+      "r8_bytes": 65536,
+      "glyph_count": 191,
+      "letter_spacing_px": 1,
+      "baseline_y": 12.3,
+      "antialias_values": 16
+    },
+    "ui_font": {
+      "size_px": 16,
+      "role": "body",
+      "cell_w": 18,
+      "cell_h": 20,
+      "cols": 16,
+      "rows": 12,
+      "atlas_w": 512,
+      "atlas_h": 256,
+      "r8_bytes": 131072,
+      "glyph_count": 191,
+      "letter_spacing_px": 1,
+      "baseline_y": 16.4,
+      "antialias_values": 16
+    },
+    "ui_font_small_lg": {
+      "size_px": 18,
+      "role": "small",
+      "cell_w": 20,
+      "cell_h": 23,
+      "cols": 20,
+      "rows": 11,
+      "atlas_w": 512,
+      "atlas_h": 256,
+      "r8_bytes": 131072,
+      "glyph_count": 191,
+      "letter_spacing_px": 1,
+      "baseline_y": 18.45,
+      "antialias_values": 16
+    },
+    "ui_font_lg": {
+      "size_px": 24,
+      "role": "body",
+      "cell_w": 26,
+      "cell_h": 29,
+      "cols": 16,
+      "rows": 17,
+      "atlas_w": 512,
+      "atlas_h": 512,
+      "r8_bytes": 262144,
+      "glyph_count": 191,
+      "letter_spacing_px": 2,
+      "baseline_y": 22.6,
+      "antialias_values": 16
+    }
+  },
+  "total_r8_bytes": 622592,
   "coverage_ok": true,
   "missing_used": [],
   "unused_atlas_codepoints": [
@@ -36,7 +121,7 @@
       "strings": 64,
       "ru_strings": 29,
       "en_strings": 29,
-      "used_codepoints": 122,
+      "used_codepoints": 121,
       "missing": {},
       "errors": []
     },
@@ -54,7 +139,7 @@
       "strings": 289,
       "ru_strings": 108,
       "en_strings": 108,
-      "used_codepoints": 153,
+      "used_codepoints": 155,
       "missing": {},
       "errors": []
     }

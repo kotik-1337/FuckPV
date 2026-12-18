@@ -329,20 +329,26 @@ TABS = [
 ]
 
 
+def _arrow(ch, enabled=True):
+    if not ch:
+        return '<span class="arr off"></span>'
+    c = "arr" if enabled else "arr off"
+    return f'<span class="{c}" data-text="{ch}"></span>'
+
+
 def srow(k_ru, k_en, v_ru, v_en, focus=False, disabled=False, arrows="both", action=False, vcls=""):
     cls = "srow" + (" focus" if focus else "") + (" disabled" if disabled else "")
+    enabled = not disabled
     if arrows == "none":
-        sv = f'<span class="sv"><span class="{vcls}">{sp(v_ru, v_en)}</span></span>'
+        lch, rch = "", ""
     elif action:
-        arr_cls = "arr off" if disabled else "arr"
-        sv = f'<span class="sv"><span class="{arr_cls}" data-text="→"></span><span class="{vcls}">{sp(v_ru, v_en)}</span></span>'
+        lch, rch = "", "→"
+    elif arrows == "left":
+        lch, rch = "←", ""
     else:
-        la = "arr off" if disabled else "arr"
-        ra = "arr off" if disabled else "arr"
-        if arrows == "left":
-            sv = f'<span class="sv"><span class="{la}" data-text="←"></span><span class="{vcls}">{sp(v_ru, v_en)}</span><span class="arr off" data-text="→"></span></span>'
-        else:
-            sv = f'<span class="sv"><span class="{la}" data-text="←"></span><span class="{vcls}">{sp(v_ru, v_en)}</span><span class="{ra}" data-text="→"></span></span>'
+        lch, rch = "←", "→"
+    val = f'<span class="val {vcls}">{sp(v_ru, v_en)}</span>'
+    sv = f'<span class="sv">{_arrow(lch, enabled)}{val}{_arrow(rch, enabled)}</span>'
     return f'<div class="{cls}"><span class="sk">{sp(k_ru, k_en)}</span>{sv}</div>'
 
 
@@ -516,8 +522,8 @@ def screen_settings_sys():
         "UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16",
     ]
     lic_rows = "".join(f'<div class="kv"><span class="k sm" data-text="{esc(x)}"></span></div>' for x in licenses[:4])
-    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font: 191 глифов, 16 px, 256×256 R8", "ui_font: 190 glyphs, 16 px, 256×256 R8")}</span></div>'
-    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font_small: 191 глифов, 12 px, 256×256 R8", "ui_font_small: 190 glyphs, 12 px, 256×256 R8")}</span></div>'
+    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font: 191 глифов, 16 px, 512×256 R8 AA", "ui_font: 191 glyphs, 16 px, 512×256 R8 AA")}</span></div>'
+    lic_rows += f'<div class="kv"><span class="k sm">{sp("ui_font_small: 191 глифов, 12 px, 256×256 R8 AA", "ui_font_small: 191 glyphs, 12 px, 256×256 R8 AA")}</span></div>'
     lic_rows += f'<div class="kv" style="border-bottom:none"><span class="k sm">{sp("UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16", "UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16")}</span></div>'
     right_html = '<div class="sm cyan" style="margin-bottom:8px">' + sp("ЛИЦЕНЗИИ И СБОРКА", "LICENSES AND BUILD") + '</div>' + lic_rows + note_box(
         "ИСТОЧНИКИ", "SOURCES",
@@ -691,8 +697,8 @@ def comp_card(pos, title_ru, title_en, body, extra_cls=""):
 def comp_title(idx):
     return (f'<div class="comp-title"><span class="b" data-ru="ЭЛЕМЕНТЫ / COMPONENTS · ЧАСТЬ {idx}/2" '
             f'data-en="ELEMENTS / COMPONENTS · PART {idx}/2"></span>'
-            f'<span class="sub sm" data-ru="ВСЕ ТЕКСТЫ — АТЛАС IBM PLEX SANS 16/12 px · ХОЛСТ 1280×720 · ПОЛЯ 64×36" '
-            f'data-en="ALL TEXT FROM IBM PLEX SANS ATLAS 16/12 px · 1280×720 CANVAS · 64×36 MARGINS"></span>'
+            f'<span class="sub sm" data-ru="ВСЕ ТЕКСТЫ — АТЛАС IBM PLEX SANS 8–24 px AA · ХОЛСТ 1280×720 · ПОЛЯ 64×36" '
+            f'data-en="ALL TEXT FROM IBM PLEX SANS ATLAS 8–24 px AA · 1280×720 CANVAS · 64×36 MARGINS"></span>'
             f'<span class="right sm" data-text="night-crt-osd"></span></div>')
 
 
@@ -713,10 +719,10 @@ def screen_comp1():
         '<div class="sm dim">' + sp("Высота 42 px; фокус = инверсия + рамка.", "Height 42 px; focus = inversion + border.") + '</div>')
     c3 = comp_card(
         "left:848px;top:84px;width:368px;height:164px", "ПЕРЕКЛЮЧАТЕЛЬ ← ЗНАЧЕНИЕ →", "SELECTOR ← VALUE →",
-        '<div class="sel-strip" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="arr sm" style="margin-left:auto" data-text="←"></span><span class="sm" data-text="RU"></span><span class="arr sm" data-text="→"></span></div>'
-        '<div class="sel-strip focus" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="sm" style="margin-left:auto" data-text="←"></span><span class="sm b" data-text="RU"></span><span class="sm" data-text="→"></span></div>'
-        '<div class="sel-strip disabled" style="margin-bottom:5px"><span class="sm">' + sp("Мощность VTX", "VTX power") + '</span><span class="sm" style="margin-left:auto" data-text="←"></span><span class="sm" data-text="500 мВт"></span><span class="sm" data-text="→"></span></div>'
-        '<div class="sel-strip"><span class="sm">' + sp("Профиль камеры", "Camera profile") + '</span><span class="sm" style="margin-left:auto" data-text="←"></span><span class="sm" data-text="P1"></span><span class="sm" data-text="→"></span></div>')
+        '<div class="sel-strip" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="arr sm" data-text="←"></span><span class="sm" data-text="RU"></span><span class="arr sm" data-text="→"></span></div>'
+        '<div class="sel-strip focus" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="sm arr" data-text="←"></span><span class="sm b" data-text="RU"></span><span class="sm arr" data-text="→"></span></div>'
+        '<div class="sel-strip disabled" style="margin-bottom:5px"><span class="sm">' + sp("Мощность VTX", "VTX power") + '</span><span class="sm arr" data-text="←"></span><span class="sm" data-text="500 мВт"></span><span class="sm arr" data-text="→"></span></div>'
+        '<div class="sel-strip"><span class="sm">' + sp("Профиль камеры", "Camera profile") + '</span><span class="sm arr" data-text="←"></span><span class="sm" data-text="P1"></span><span class="sm arr" data-text="→"></span></div>')
     c4 = comp_card(
         "left:64px;top:264px;width:368px;height:164px", "ФЛАЖКИ / РАДИО / ПЕРЕКЛЮЧАТЕЛИ", "CHECKBOX / RADIO / TOGGLES",
         '<div class="c-row" style="margin-bottom:8px"><span class="check on"></span><span class="sm">' + sp("ПОДСКАЗКИ ВКЛ", "HINTS ON") + '</span>'
@@ -817,11 +823,11 @@ def screen_comp2(variant):
         '<div class="sm" style="position:absolute;right:8px;bottom:6px;color:#e8f4ef" data-text="21.2V  47%"></div></div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("HUD — ui_layer; OSD — RR_FLAG_OSD.", "HUD — ui_layer; OSD — RR_FLAG_OSD.") + '</div>')
     c7 = comp_card(
-        "left:64px;top:444px;width:368px;height:176px", "ТИПОГРАФИКА 16 / 12", "TYPOGRAPHY 16 / 12",
+        "left:64px;top:444px;width:368px;height:176px", "ТИПОГРАФИКА 16 / 12 AA", "TYPOGRAPHY 16 / 12 AA",
         '<div class="typo-line"><span class="typo-box">' + sp("АБВГДЕЁЖЗИЙ 0123456789", "ABCDEFGHIJ 0123456789") + '</span></div>'
-        '<div class="typo-line"><span class="typo-box sm">' + sp("абвгдеёжзий · 16 px line 22 · 12 px line 18", "abcdefghij · 16 px line 22 · 12 px line 18") + '</span></div>'
+        '<div class="typo-line"><span class="typo-box sm">' + sp("абвгдеёжзий · 16 px / 12 px · AA 8–24", "abcdefghij · 16 px / 12 px · AA 8–24") + '</span></div>'
         '<div class="typo-line"><span class="typo-box"><span class="b">' + sp("ЖИРНЫЙ = ДВОЙНОЙ ЭМИТ +1 px", "BOLD = DOUBLE EMIT +1 px") + '</span></span></div>'
-        '<div class="sm dim">' + sp("Атлас 256×256 R8, 1 бит/пиксель, NEAREST.", "Atlas 256×256 R8, 1 bpp, NEAREST.") + '</div>')
+        '<div class="sm dim">' + sp("R8 AA · хинтинг · 5 strikes 8–24 px", "R8 AA · hinting · 5 strikes 8–24 px") + '</div>')
     c8 = comp_card(
         "left:456px;top:444px;width:368px;height:176px", "ПАЛИТРА", "PALETTE",
         '<div class="swatch sm"><span class="sq" style="background:var(--bg)"></span>' + fx("bg " + pal["bg"]) +

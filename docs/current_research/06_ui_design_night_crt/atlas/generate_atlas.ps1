@@ -1,9 +1,14 @@
-# generate_atlas.ps1 — воспроизводимый генератор растровых атласов шрифта IBM Plex Sans
+# generate_atlas.ps1 — воспроизводимый генератор растровых атласов IBM Plex Sans
 # для макетов 06_ui_design_night_crt (Windows PowerShell 5.1, System.Drawing/GDI+).
 #
+# Версия 2 (типографика/сглаживание): grayscale-антиалиасинг (0..255, R8) с хинтингом
+# GDI+ AntiAliasGridFit, хинтованные pre-baked strikes 8/12/16/18/24 px, корректные
+# ячейки по фактическим границам глифов (ascent/descent/overhang), baseline от ascent,
+# advance из MeasureString (GenericTypographic, совпадает с hmtx TTF) + защита от
+# наложения (advance >= правый край ink + 1), letter-spacing (0/1/2 px) в метриках.
+#
 # Вход: официальный TTF IBM Plex Sans Regular (OFL 1.1), скачанный ВНЕ репозитория.
-# Выход: ui_font.r8 / ui_font_small.r8 (256x256, R8, 1 бит/пиксель -> 0/255),
-#        metrics.json (глифы, advance, baseline, line_height, хеши).
+# Выход: <name>.r8 (R8, 1 байт/пиксель, coverage 0..255), metrics.json.
 # После этого запускается finalize_atlas.py: .r8 -> PNG (grayscale 8 bit) + metrics.js.
 # В репозиторий TTF НЕ коммитится; коммитятся только производные растровые атласы.
 param(
@@ -12,9 +17,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-
-function New-Text([string]$s) { return $s }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+$ic = [System.Globalization.CultureInfo]::InvariantCulture
 
 # --- Набор символов (только реально присутствующие в cmap IBM Plex Sans Regular) ---
 $cps = New-Object System.Collections.Generic.List[int]
@@ -44,86 +48,191 @@ $famName = $fam.Name
 $em = $fam.GetEmHeight([System.Drawing.FontStyle]::Regular)
 $cellAscent = $fam.GetCellAscent([System.Drawing.FontStyle]::Regular)
 $cellDescent = $fam.GetCellDescent([System.Drawing.FontStyle]::Regular)
-$lineSpacing = $fam.GetLineSpacing([System.Drawing.FontStyle]::Regular)
 
 $ttfHash = (Get-FileHash -LiteralPath $TtfPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $fmt = [System.Drawing.StringFormat]::GenericTypographic
 
+# Хинтованные strikes (px) и виртуальные line-height для ролей body (16->22) / small (12->18).
+# letter_spacing_px — межбуквенный интервал в физических px данного strike (условие «не слипаются»).
 $fontsDef = @(
-    @{ name = 'ui_font';       size = 16; line_height = 22 },
-    @{ name = 'ui_font_small'; size = 12; line_height = 18 }
+    @{ name = 'ui_font_xs';       size = 8;  role = 'body';  line_height = 11; letter_spacing = 0 },
+    @{ name = 'ui_font_small';    size = 12; role = 'small'; line_height = 18; letter_spacing = 1 },
+    @{ name = 'ui_font';          size = 16; role = 'body';  line_height = 22; letter_spacing = 1 },
+    @{ name = 'ui_font_small_lg'; size = 18; role = 'small'; line_height = 27; letter_spacing = 1 },
+    @{ name = 'ui_font_lg';       size = 24; role = 'body';  line_height = 33; letter_spacing = 2 }
 )
 
+function Next-Pow2([int]$n) {
+    $p = 1
+    while ($p -lt $n) { $p *= 2 }
+    return $p
+}
+
 $fontBlocks = New-Object System.Collections.Generic.List[string]
-$allMeta = @{}
+$tierBlocks = New-Object System.Collections.Generic.List[string]
+$summary = @()
+$scratchSize = 48
+$penX = 8
+$penY = 8
+$rect = New-Object System.Drawing.Rectangle(0, 0, $scratchSize, $scratchSize)
 
 foreach ($def in $fontsDef) {
     $size = [int]$def.size
     $font = New-Object System.Drawing.Font($fam, [single]$size, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
-    $ascPx = [double]$cellAscent * $size / [double]$em
-    $desPx = [double]$cellDescent * $size / [double]$em
-    $leadPx = [Math]::Max(0.0, [double]$def.line_height - [Math]::Ceiling($ascPx + $desPx))
-    $baselineY = 12.0
-    $atlas = New-Object byte[] 65536
-    $glyphItems = New-Object System.Collections.Generic.List[string]
-    $advItems = New-Object System.Collections.Generic.List[string]
+    $scratch = New-Object System.Drawing.Bitmap($scratchSize, $scratchSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($scratch)
+    $g.PageUnit = [System.Drawing.GraphicsUnit]::Pixel
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $brush = [System.Drawing.Brushes]::White
+
+    $glyphs = New-Object System.Collections.Generic.List[object]
     $idx = 0
     foreach ($cp in $cps) {
-        $s = [string][char]$cp
-        $bmp = New-Object System.Drawing.Bitmap(16, 16, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
-        $g = [System.Drawing.Graphics]::FromImage($bmp)
-        $g.Clear([System.Drawing.Color]::Black)
-        $g.PageUnit = [System.Drawing.GraphicsUnit]::Pixel
-        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::SingleBitPerPixelGridFit
-        $adv = $g.MeasureString($s, $font, 1000, $fmt).Width
-        $advance = [int][Math]::Round($adv, [MidpointRounding]::AwayFromZero)
-        if ($cp -eq 0x20 -and $advance -lt 2) { $advance = [int][Math]::Round($size * 0.25, [MidpointRounding]::AwayFromZero) }
-        if ($advance -lt 1) { $advance = 1 }
-        if ($advance -gt 16) { $advance = 16 }
-        $g.DrawString($s, $font, [System.Drawing.Brushes]::White, [single]0, [single]($baselineY - $ascPx), $fmt)
-        $col = $idx % 16
-        $row = [int][Math]::Floor($idx / 16)
-        $x0 = $col * 16
-        $y0 = $row * 16
-        for ($y = 0; $y -lt 16; $y++) {
-            for ($x = 0; $x -lt 16; $x++) {
-                $p = $bmp.GetPixel($x, $y)
-                if ($p.R -gt 64) { $atlas[($y0 + $y) * 256 + ($x0 + $x)] = 255 }
+        $ch = [string][char]$cp
+        $g.Clear([System.Drawing.Color]::FromArgb(255, 0, 0, 0))
+        $g.DrawString($ch, $font, $brush, [single]$penX, [single]$penY, $fmt)
+        $data = $scratch.LockBits($rect, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $stride = $data.Stride
+        $bytes = New-Object byte[] ($stride * $scratchSize)
+        [System.Runtime.InteropServices.Marshal]::Copy($data.Scan0, $bytes, 0, $bytes.Length)
+        $scratch.UnlockBits($data)
+
+        $minX = 9999; $minY = 9999; $maxX = -9999; $maxY = -9999
+        for ($y = 0; $y -lt $scratchSize; $y++) {
+            $row = $y * $stride
+            for ($x = 0; $x -lt $scratchSize; $x++) {
+                if ($bytes[$row + $x * 4] -gt 0) {
+                    if ($x -lt $minX) { $minX = $x }
+                    if ($x -gt $maxX) { $maxX = $x }
+                    if ($y -lt $minY) { $minY = $y }
+                    if ($y -gt $maxY) { $maxY = $y }
+                }
             }
         }
-        $g.Dispose(); $bmp.Dispose()
-        $glyphItems.Add(('"{0}":{{"cell":{1},"col":{2},"row":{3},"advance":{4}}}' -f $cp, $idx, $col, $row, $advance))
-        $advItems.Add(('"{0}":{1}' -f $cp, $advance))
+        $hasInk = ($maxX -ge 0)
+        $relMinX = 0; $relMinY = 0; $pw = 0; $ph = 0
+        $pix = $null
+        if ($hasInk) {
+            $relMinX = $minX - $penX
+            $relMinY = $minY - $penY
+            $relMaxX = $maxX - $penX
+            $relMaxY = $maxY - $penY
+            $pw = $maxX - $minX + 1
+            $ph = $maxY - $minY + 1
+            $pix = New-Object byte[] ($pw * $ph)
+            for ($yy = 0; $yy -lt $ph; $yy++) {
+                $srcRow = ($minY + $yy) * $stride
+                $dstRow = $yy * $pw
+                for ($xx = 0; $xx -lt $pw; $xx++) {
+                    $pix[$dstRow + $xx] = $bytes[$srcRow + ($minX + $xx) * 4]
+                }
+            }
+        } else {
+            $relMaxX = -1
+            $relMaxY = -1
+        }
+        $adv = [int][Math]::Round($g.MeasureString($ch, $font, 1000, $fmt).Width, [MidpointRounding]::AwayFromZero)
+        if ($cp -eq 0x20) {
+            # GenericTypographic не измеряет хвостовой пробел; advance пробела в TTF = 236/1000 em.
+            $adv = [int][Math]::Round([double]$size * 0.236, [MidpointRounding]::AwayFromZero)
+        }
+        if ($adv -lt 1) { $adv = 1 }
+        if ($hasInk -and ($relMaxX + 1) -gt $adv) { $adv = $relMaxX + 1 }
+        $glyphs.Add([pscustomobject]@{ cp = $cp; adv = $adv; hasInk = $hasInk; minx = $relMinX; miny = $relMinY; maxx = $relMaxX; maxy = $relMaxY; w = $pw; h = $ph; pix = $pix })
         $idx++
     }
-    $font.Dispose()
+
+    # Глобальные границы ink относительно пера (pen origin) по всем глифам набора.
+    $gMinX = 9999; $gMinY = 9999; $gMaxX = -9999; $gMaxY = -9999
+    foreach ($gl in $glyphs) {
+        if (-not $gl.hasInk) { continue }
+        if ($gl.minx -lt $gMinX) { $gMinX = $gl.minx }
+        if ($gl.miny -lt $gMinY) { $gMinY = $gl.miny }
+        if ($gl.maxx -gt $gMaxX) { $gMaxX = $gl.maxx }
+        if ($gl.maxy -gt $gMaxY) { $gMaxY = $gl.maxy }
+    }
+    $pad = 1
+    $originX = $pad - $gMinX
+    $originY = $pad - $gMinY
+    $cellW = $originX + $gMaxX + 1 + $pad
+    $cellH = $originY + $gMaxY + 1 + $pad
+
+    # Выбор сетки: минимальная площадь POT-текстуры (WebGL1/GL2.1-safe), при равенстве — меньше cols.
+    $bestCols = 16; $bestW = 0; $bestH = 0; $bestArea = [long]::MaxValue
+    foreach ($cand in @(16, 20, 24, 28, 32)) {
+        $r = [int][Math]::Floor(($cps.Count + $cand - 1) / $cand)
+        $aw = Next-Pow2 ($cand * $cellW)
+        $ah = Next-Pow2 ($r * $cellH)
+        $area = [long]$aw * [long]$ah
+        if ($area -lt $bestArea) { $bestArea = $area; $bestCols = $cand; $bestW = $aw; $bestH = $ah }
+    }
+    $cols = $bestCols
+    $rowsNeeded = [int][Math]::Floor(($cps.Count + $cols - 1) / $cols)
+    $rows = [int][Math]::Floor($bestH / $cellH)
+    $atlasW = $bestW
+    $atlasH = $bestH
+    $atlas = New-Object byte[] ($atlasW * $atlasH)
+
+    $glyphItems = New-Object System.Collections.Generic.List[string]
+    $advItems = New-Object System.Collections.Generic.List[string]
+    $i = 0
+    foreach ($gl in $glyphs) {
+        $col = $i % $cols
+        $row = [int][Math]::Floor($i / $cols)
+        $x0 = $col * $cellW
+        $y0 = $row * $cellH
+        if ($gl.hasInk) {
+            for ($yy = 0; $yy -lt $gl.h; $yy++) {
+                $cy = $y0 + $originY + $gl.miny + $yy
+                for ($xx = 0; $xx -lt $gl.w; $xx++) {
+                    $v = $gl.pix[$yy * $gl.w + $xx]
+                    if ($v -ne 0) {
+                        $cx = $x0 + $originX + $gl.minx + $xx
+                        if ($cx -lt 0 -or $cx -ge $atlasW -or $cy -lt 0 -or $cy -ge $atlasH) {
+                            throw "glyph U+$('{0:X4}' -f $gl.cp) out of atlas bounds"
+                        }
+                        $atlas[$cy * $atlasW + $cx] = $v
+                    }
+                }
+            }
+        }
+        $glyphItems.Add(('"{0}":{{"cell":{1},"col":{2},"row":{3},"advance":{4}}}' -f $gl.cp, $i, $col, $row, $gl.adv))
+        $advItems.Add(('"{0}":{1}' -f $gl.cp, $gl.adv))
+        $i++
+    }
+    $g.Dispose(); $scratch.Dispose(); $font.Dispose()
+
     $name = $def.name
     $r8Path = Join-Path $OutDir ($name + '.r8')
     [System.IO.File]::WriteAllBytes($r8Path, $atlas)
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $hash = (($sha.ComputeHash($atlas) | ForEach-Object { $_.ToString('x2') }) -join '')
     $sha.Dispose()
-    $ic = [System.Globalization.CultureInfo]::InvariantCulture
+
+    $ascPx = [double]$cellAscent * $size / [double]$em
+    $desPx = [double]$cellDescent * $size / [double]$em
+    $lineH = [double]$def.line_height
+    $leadPx = $lineH - ($ascPx + $desPx)
+    $baseY = $originY + $ascPx
     $ascS = ([Math]::Round($ascPx, 2)).ToString('0.##', $ic)
     $desS = ([Math]::Round($desPx, 2)).ToString('0.##', $ic)
     $leadS = ([Math]::Round($leadPx, 2)).ToString('0.##', $ic)
-    $baseS = ([double]$baselineY).ToString('0', $ic)
-    $allMeta[$name] = @{
-        size_px = $size; line_height = $def.line_height;
-        ascent_px = $ascS; descent_px = $desS;
-        leading_px = $leadS; baseline_y = $baseS;
-        r8_sha256 = $hash
-    }
-    $fontBlocks.Add(('"{0}":{{"size_px":{1},"line_height":{2},"ascent_px":{3},"descent_px":{4},"leading_px":{5},"baseline_y":{6},"cell":16,"cols":16,"rows":16,"atlas_w":256,"atlas_h":256,"glyph_count":{7},"r8":"{0}.r8","png":"{0}.png","r8_sha256":"{8}","glyphs":{{{9}}},"advance":{{{10}}}}}' -f `
-            $name, $size, $def.line_height, $ascS, $desS, $leadS, $baseS, $idx, $hash, ($glyphItems -join ','), ($advItems -join ',')))
+    $baseS = ([Math]::Round($baseY, 2)).ToString('0.##', $ic)
+
+    $fontBlocks.Add(('"{0}":{{"size_px":{1},"role":"{2}","line_height":{3},"ascent_px":{4},"descent_px":{5},"leading_px":{6},"baseline_y":{7},"origin_x":{8},"origin_y":{9},"cell_w":{10},"cell_h":{11},"cols":{12},"rows":{13},"atlas_w":{14},"atlas_h":{15},"letter_spacing_px":{16},"glyph_count":{17},"r8":"{0}.r8","png":"{0}.png","r8_sha256":"{18}","glyphs":{{{19}}},"advance":{{{20}}}}}' -f `
+        $name, $size, $def.role, $def.line_height, $ascS, $desS, $leadS, $baseS, $originX, $originY, $cellW, $cellH, $cols, $rows, $atlasW, $atlasH, $def.letter_spacing, $idx, $hash, ($glyphItems -join ','), ($advItems -join ',')))
+    $summary += ("{0} {1}px cell={2}x{3} atlas={4}x{5} grid={6}x{7} adv[{8}] sha={9}" -f $name, $size, $cellW, $cellH, $atlasW, $atlasH, $cols, $rows, $def.letter_spacing, $hash.Substring(0, 12))
 }
 
+# Карта выбора strike по ui_ui_scale (информативно для ui_layer/рендерера; точные пороги — в отчёте).
+$tiers = '{"max_scale":0.75,"body":"ui_font_xs","small":"ui_font_xs"},{"max_scale":1.25,"body":"ui_font","small":"ui_font_small"},{"max_scale":99,"body":"ui_font_lg","small":"ui_font_small_lg"}'
+
 $cpsJson = ($cps | ForEach-Object { '"{0}"' -f $_ }) -join ','
-$metrics = ('{{"format_version":"mt-ui-font-atlas-1","generator":"atlas/generate_atlas.ps1 (System.Drawing/GDI+), IBM Plex Sans Regular","family":"{0}","style":"Regular","source_ttf":"IBMPlexSans-Regular.ttf","source_ttf_sha256":"{1}","license":"SIL OFL 1.1","cell":16,"grid_cols":16,"grid_rows":16,"atlas_w":256,"atlas_h":256,"baseline_y":12,"glyph_count":{2},"charset":[{3}],"fonts":{{{4}}}}}' -f `
-    $famName, $ttfHash, $cps.Count, $cpsJson, ($fontBlocks -join ','))
+$metrics = ('{{"format_version":"mt-ui-font-atlas-2","generator":"atlas/generate_atlas.ps1 v2 (System.Drawing/GDI+ AntiAliasGridFit), IBM Plex Sans Regular","family":"{0}","style":"Regular","source_ttf":"IBMPlexSans-Regular.ttf","source_ttf_sha256":"{1}","license":"SIL OFL 1.1","raster":{{"antialias":"grayscale 0..255","hinting":"GDI+ AntiAliasGridFit (pre-baked hinted strikes)","coverage":"R8 (1 byte/px)","filter":"NEAREST 1:1 physical"}},"letter_spacing_px":{{"ui_font_xs":0,"ui_font_small":1,"ui_font":1,"ui_font_small_lg":1,"ui_font_lg":2}},"strike_tiers":[{2}],"glyph_count":{3},"charset":[{4}],"fonts":{{{5}}}}}' -f `
+    $famName, $ttfHash, $tiers, $cps.Count, $cpsJson, ($fontBlocks -join ','))
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'metrics.json'), $metrics, $utf8)
 $pfc.Dispose()
-Write-Output ("atlas: generated {0} glyphs x 2 fonts (16px, 12px) r8 sha ui_font={1} ui_font_small={2}" -f $cps.Count, $allMeta['ui_font'].r8_sha256, $allMeta['ui_font_small'].r8_sha256)
+foreach ($line in $summary) { Write-Output ("atlas: " + $line) }
 
 $py = Get-Command python -ErrorAction SilentlyContinue
 if ($null -ne $py) {

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""finalize_atlas.py — .r8 -> PNG (8-bit grayscale, 256x256) + metrics.js + хеши.
+"""finalize_atlas.py — .r8 -> PNG (8-bit grayscale, размеры из metrics.json) + metrics.js + хеши.
 
 Запуск: python atlas/finalize_atlas.py atlas
 Stdlib only. Детерминированно: PNG filter 0, zlib level 9, без метаданных.
+Атлас v2: grayscale-anti-aliasing (coverage 0..255, R8), несколько хинтованных strikes.
 """
 import base64
 import hashlib
@@ -11,8 +12,6 @@ import os
 import struct
 import sys
 import zlib
-
-FONTS = ("ui_font", "ui_font_small")
 
 
 def write_gray_png(path: str, width: int, height: int, data: bytes) -> None:
@@ -37,31 +36,40 @@ def main() -> int:
     metrics_path = os.path.join(out_dir, "metrics.json")
     with open(metrics_path, "r", encoding="utf-8") as f:
         metrics = json.load(f)
-    for name in FONTS:
+    names = list(metrics["fonts"].keys())
+    if not names:
+        raise SystemExit("metrics.json: no fonts")
+    for name in names:
+        font = metrics["fonts"][name]
+        w = int(font["atlas_w"])
+        h = int(font["atlas_h"])
+        if w <= 0 or h <= 0 or (w & (w - 1)) or (h & (h - 1)):
+            raise SystemExit(f"{name}: atlas size must be positive power of two, got {w}x{h}")
         r8_path = os.path.join(out_dir, name + ".r8")
         with open(r8_path, "rb") as f:
             data = f.read()
-        if len(data) != 256 * 256:
-            raise SystemExit(f"{name}.r8: expected 65536 bytes, got {len(data)}")
-        if set(data) - {0, 255}:
-            raise SystemExit(f"{name}.r8: non-monochrome bytes")
+        if len(data) != w * h:
+            raise SystemExit(f"{name}.r8: expected {w * h} bytes, got {len(data)}")
+        if any(v not in (0, 255) for v in data):
+            # допустимо для AA-атласа; проверяем только наличие приемлемого диапазона
+            if data and (max(data) == 0):
+                raise SystemExit(f"{name}.r8: empty atlas")
         png_path = os.path.join(out_dir, name + ".png")
-        write_gray_png(png_path, 256, 256, data)
+        write_gray_png(png_path, w, h, data)
         with open(png_path, "rb") as f:
             png_bytes = f.read()
-        font = metrics["fonts"][name]
         font["r8_sha256"] = hashlib.sha256(data).hexdigest()
         font["png_sha256"] = hashlib.sha256(png_bytes).hexdigest()
         font["png_data_uri"] = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
         font["png"] = name + ".png"
         font["r8"] = name + ".r8"
-        font["atlas_w"] = 256
-        font["atlas_h"] = 256
-        font["cell"] = 16
-        font["cols"] = 16
-        font["rows"] = 16
-    metrics["fonts"]["ui_font"]["baseline_y"] = 12
-    metrics["fonts"]["ui_font_small"]["baseline_y"] = 12
+        font["atlas_w"] = w
+        font["atlas_h"] = h
+        font["cell_w"] = int(font["cell_w"])
+        font["cell_h"] = int(font["cell_h"])
+        font["cols"] = int(font["cols"])
+        font["rows"] = int(font["rows"])
+        print(f"finalize: {name} {w}x{h} png {font['png_sha256'][:16]} r8 {font['r8_sha256'][:16]}")
     with open(metrics_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(metrics, f, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
         f.write("\n")
@@ -69,10 +77,6 @@ def main() -> int:
     js += "window.MT_ATLAS = " + json.dumps(metrics, ensure_ascii=False, separators=(",", ":")) + ";\n"
     with open(os.path.join(out_dir, "metrics.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write(js)
-    print("finalize: ui_font png", metrics["fonts"]["ui_font"]["png_sha256"][:16],
-          "r8", metrics["fonts"]["ui_font"]["r8_sha256"][:16])
-    print("finalize: ui_font_small png", metrics["fonts"]["ui_font_small"]["png_sha256"][:16],
-          "r8", metrics["fonts"]["ui_font_small"]["r8_sha256"][:16])
     return 0
 
 

@@ -2,7 +2,10 @@
 
 Исследование дополняет `research/06_camera_ui` и `docs/current_research/05_ui_design` в рамках
 решения PO от 2026-12-18 (концепция **night-crt-osd**, шрифт **IBM Plex Sans**, растровый атлас).
-**Статус: WIP (paused, 2026-12-18).** Главный документ — `report.md` (заглушка WIP); прогресс, пробелы и TODO после возобновления — `PROGRESS.md`. PR: https://github.com/kotik-1337/FuckPV/pull/78 (draft, WIP — не сливать); T-074 не начинать.
+**Статус: draft** (продолжено 2026-12-18: типографика/сглаживание/хинтинг/атласы v2 закрыты;
+открыты TODO 1–3 и приёмка PO). Главный документ — `report.md`; прогресс и открытые пункты —
+`PROGRESS.md`. PR: https://github.com/kotik-1337/FuckPV/pull/78 (draft, **не сливать**);
+T-074 не начинать до приёмки ресёрча и отдельного указания PO.
 
 ## Как открыть макеты (офлайн, без сети)
 
@@ -20,34 +23,40 @@
    Встраиваемый режим для headless-снимков: `?embed=1&screen=…&lang=…&res=…`.
 3. Вся вёрстка — только design-time HTML/CSS; рантайм — императивный `ui_layer` (C17,
    `RR_PASS_UI`, ≤ 2048 команд). CSS-шрифтов и внешних URL нет; весь видимый текст рисуется
-   из растрового атласа `atlas/ui_font.*` (16 px) и `atlas/ui_font_small.*` (12 px) через
-   `shared/atlas-text.js` (canvas, пиксели копируются из атласа, tint по CSS `color`).
+   из растровых атласов IBM Plex Sans (5 хинтованных grayscale-AA strikes 8/12/16/18/24 px,
+   R8 0..255) через `shared/atlas-text.js` (canvas, пиксели копируются из атласа 1:1 в
+   физические пиксели, tint по CSS `color`, `letter_spacing`). На 640×360 выбирается страйк 8 px,
+   на 1280×720 — 16/12 px, на 1920×1080 — 24/18 px; pen/baseline привязаны к пиксельной сетке.
 
 ## Структура папки
 
 ```text
 06_ui_design_night_crt/
-├── report.md                    отчёт Deep Researcher (WIP/заглушка; полный — TODO)
+├── report.md                    отчёт Deep Researcher (draft; типографика/атласы v2)
 ├── README.md                    этот файл
+├── PROGRESS.md                  статусы TODO, что сделано/открыто, команды
 ├── index.html                   офлайн-галерея/просмотрщик (экран/язык/разрешение/поля)
 ├── shared/
-│   ├── atlas-text.js            рендерер текста из атласа (RU/EN, wrap, alignment, bold, preload)
-│   ├── mock.css                 общая сетка 1280×720, компоненты, safe area
-│   ├── mock.js                  переключение экранов/языка/разрешения в страницах макета
+│   ├── atlas-text.js            рендерер текста v2 (grayscale AA, 5 strikes, 1:1 px, letter-spacing)
+│   ├── mock.css                 общая сетка 1280×720, компоненты, safe area, селекторы-сетка
+│   ├── mock.js                  переключение экранов/языка/разрешения; MTText.setScale
 │   ├── viewer.css, viewer.js    оболочка просмотрщика
 ├── variants/
 │   └── fosfor/{index.html,components.html,style.css}      «Фосфор» (night-crt-osd)
 ├── atlas/
-│   ├── generate_atlas.ps1       TTF → .r8 + metrics.json (Windows PowerShell, System.Drawing/GDI+)
+│   ├── generate_atlas.ps1       TTF → .r8 + metrics.json (v2: GDI+ AntiAliasGridFit, 5 strikes)
 │   ├── finalize_atlas.py        .r8 → PNG grayscale 8-bit + metrics.js (data URI), хеши
-│   ├── verify_coverage.py       автопроверка глифов/правил (внешние ссылки, font-family, литералы)
-│   ├── metrics.json             codepoint→cell/advance, line_height, baseline, хеши
+│   ├── verify_coverage.py       покрытие/атласы/хеши/AA/диакритика/правила (внешние ссылки и т.п.)
+│   ├── metrics.json             codepoint→cell/col/row/advance, ячейки, baseline, tracking, хеши
 │   ├── metrics.js               то же + встроенные PNG (data URI) для file://
-│   ├── ui_font.{r8,png}         IBM Plex Sans 16 px, 256×256 R8, 191 глиф, 16×16 ячеек
-│   ├── ui_font_small.{r8,png}   IBM Plex Sans 12 px, 256×256 R8, та же сетка/baseline
-│   ├── SOURCE.md                URL/коммит/дата/SHA-256 TTF, параметры генерации, хеши
+│   ├── ui_font_xs.{r8,png}      8 px, 256×128 R8 AA (×0.5: body+small)
+│   ├── ui_font_small.{r8,png}   12 px, 256×256 R8 AA (×1.0 small)
+│   ├── ui_font.{r8,png}         16 px, 512×256 R8 AA (×1.0 body)
+│   ├── ui_font_small_lg.{r8,png} 18 px, 512×256 R8 AA (×1.5 small)
+│   ├── ui_font_lg.{r8,png}      24 px, 512×512 R8 AA (×1.5 body)
+│   ├── SOURCE.md                URL/коммит/дата/SHA-256 TTF, параметры v2, хеши артефактов
 │   ├── OFL-IBM-Plex.txt         лицензия SIL OFL 1.1
-│   └── coverage_report.{json,md} отчёт проверки покрытия и правил
+│   └── coverage_report.{json,md} отчёт проверки покрытия/атласов/правил
 ├── colors/
 │   ├── contrast.py              расчёт WCAG 2.1 для палитры «Фосфор»
 │   └── contrast_report.{json,md}
@@ -55,16 +64,16 @@
 │   ├── build_mockups.py         детерминированная генерация HTML макета из описателей
 │   ├── shot_matrix.py           headless-съёмка (Edge) всех экранов/языков/разрешений в temp
 │   └── analyze_shots.py         анализ PNG (размер, пустота, доля цвета у краёв)
-└── previews/                    TODO после возобновления (в текущем WIP отсутствует)
+└── previews/                    TODO (в текущем коммите отсутствует)
 ```
 
 ## Перегенерация и проверки
 
 ```powershell
-# атлас (TTF скачать вне репозитория; URL и SHA-256 — в atlas/SOURCE.md)
+# атлас v2 (TTF скачать вне репозитория; URL и SHA-256 — в atlas/SOURCE.md)
 powershell -NoProfile -ExecutionPolicy Bypass -File atlas/generate_atlas.ps1 `
   -TtfPath <путь_к_IBMPlexSans-Regular.ttf> -OutDir atlas
-python atlas/verify_coverage.py          # покрытие глифов + запреты (font-family, URL, литералы)
+python atlas/verify_coverage.py          # покрытие + атласы/хеши/AA/диакритика + запреты
 
 # макеты (после правок tools/build_mockups.py)
 python tools/build_mockups.py
@@ -76,7 +85,12 @@ python colors/contrast.py
 # проверка на разрешениях 640×360 / 1280×720 / 1920×1080 (headless Edge, вне репозитория)
 python tools/shot_matrix.py C:\Temp\shots06
 python tools/analyze_shots.py C:\Temp\shots06
+
+# гигиена кодировки (из корня репозитория)
+python scripts/check_mojibake.py --root <repo>
 ```
 
 TTF в репозиторий не коммитится; в `atlas/` лежат только производные атласы и лицензия OFL.
 Открытие `index.html` и страниц макета не требует сети и локального сервера.
+Итог текущей проверки: `verify_coverage.py` — PASS (191 глиф, 5 strikes, 622 592 Б R8 = 608 КиБ,
+0 ошибок); `shot_matrix` — 96 снимков, `bad=0`; `analyze_shots` — `empty=0`.
