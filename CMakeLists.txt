@@ -426,6 +426,25 @@ if(NOT EMSCRIPTEN)
   if(MT_WERROR)
     target_compile_options(mt_gl_smoke PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
   endif()
+
+  # T-072: deterministic test-frame PNG generator (analog channel + OSD on the
+  # real render_retro GL post path); host-only, not for Emscripten.
+  add_executable(mt_test_frames
+    tools/mt_test_frames.c
+    src/fc_sitl/fonts/fc_osd_font_data.c)
+  target_include_directories(mt_test_frames PRIVATE src/render src/ui/camera
+    src/fc_sitl/fonts)
+  target_link_libraries(mt_test_frames PRIVATE render_retro mt_platform rr_ref
+    camera core_math mt_deterministic)
+  target_compile_definitions(mt_test_frames PRIVATE _CRT_SECURE_NO_WARNINGS)
+  if(NOT WIN32)
+    target_link_libraries(mt_test_frames PRIVATE m)
+  endif()
+  set_target_properties(mt_test_frames PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(mt_test_frames PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
+  endif()
 endif()
 
 add_executable(mt_sim
