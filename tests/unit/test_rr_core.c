@@ -5792,6 +5792,7 @@ static void test_frame_detail_variant(void) {
 }
 #endif /* !__EMSCRIPTEN__ */
 
+#ifndef __EMSCRIPTEN__
 /* ------------------------------------------------------- T-071 OSD tests */
 
 static void test_font_set_px(unsigned char* font, uint32_t glyph, uint32_t row,
@@ -6422,6 +6423,7 @@ static void test_frame_osd_composite(void) {
     CHECK(rr__core_unbind_gl() == RR_OK, "osd unbind");
     rr_level_free(lvl);
 }
+#endif /* !__EMSCRIPTEN__ */
 
 int main(void) {
     test_draw_list_api();
