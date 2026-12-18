@@ -71,6 +71,12 @@ def pairs(p):
         "stick_dot_on_bg": contrast(p["amber"], p["bg"]),
         "cell_border_on_panel": contrast(p["line"], p["panel"]),
         "dim_on_disabled_bg2": contrast(p["dim"], p["bg2"]),
+        "tip_border_hi_on_panel": contrast(p["hi"], p["panel"]),
+        "tip_border_dim_on_panel": contrast(p["dim"], p["panel"]),
+        "tip_border_focus_on_focus_bg": contrast(p["focus_fg"], p["focus_bg"]),
+        "tooltip_text_on_panel": contrast(p["hi"], p["panel"]),
+        "tooltip_border_on_panel": contrast(p["dim"], p["panel"]),
+        "tooltip_inner_line_on_panel": contrast(p["line"], p["panel"]),
     }
 
 
@@ -90,6 +96,9 @@ def main():
                                  c["scroll_thumb_hover_on_bg2"] >= 3.0 and
                                  c["scroll_thumb_active_on_bg2"] >= 3.0),
                  "stick_ui_3": c["stick_border_armed_on_bg"] >= 3.0 and c["stick_dot_on_bg"] >= 3.0,
+                 "tip_ui_3": (c["tip_border_hi_on_panel"] >= 3.0 and c["tip_border_dim_on_panel"] >= 3.0 and
+                              c["tip_border_focus_on_focus_bg"] >= 3.0 and c["tooltip_text_on_panel"] >= 4.5 and
+                              c["tooltip_border_on_panel"] >= 3.0),
              }}
         report["variants"][name] = v
     with open(os.path.join(ROOT, "colors", "contrast_report.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -109,7 +118,9 @@ def main():
               f"focus_fg={c['focus_fg_on_focus_bg']} focus_dim={c['focus_dim_on_focus_bg']} "
               f"focus_on_panel2={c['focus_accent_on_panel2']} ok={c['ok_on_panel']} cyan={c['cyan_on_panel']} "
               f"scroll={c['scroll_thumb_idle_on_bg2']}/{c['scroll_thumb_hover_on_bg2']}/{c['scroll_thumb_active_on_bg2']} "
-              f"stick={c['stick_border_armed_on_bg']}/{c['stick_dot_on_bg']} pass={v['pass']}")
+              f"stick={c['stick_border_armed_on_bg']}/{c['stick_dot_on_bg']} "
+              f"tip={c['tip_border_hi_on_panel']}/{c['tip_border_dim_on_panel']}/{c['tip_border_focus_on_focus_bg']} "
+              f"pass={v['pass']}")
     return 0
 
 

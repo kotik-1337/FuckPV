@@ -145,6 +145,57 @@
     return wrapInternal(String(text), pickStrike(!!small, viewScale), viewScale, maxW);
   }
 
+  var ELLIPSIS = '\u2026';
+
+  function ellipsisMark(strike) {
+    // U+2026 есть в атласе IBM Plex Sans; fallback на три ASCII-точки — только если глифа нет.
+    var info = A.fonts[strike];
+    return (info && info.glyphs && info.glyphs[String(ELLIPSIS.charCodeAt(0))]) ? ELLIPSIS : '...';
+  }
+
+  function markWidth(strike, mark) {
+    var sp = spacingOf(A.fonts[strike]);
+    var w = 0;
+    for (var i = 0; i < mark.length; i++) {
+      w += glyph(strike, mark.charCodeAt(i)).advance;
+      if (i < mark.length - 1) w += sp;
+    }
+    return w;
+  }
+
+  function ellipsizePhys(text, strike, maxWPhys) {
+    var full = String(text);
+    if (!full) return { text: '', truncated: false };
+    if (measurePhys(full, strike) <= maxWPhys) return { text: full, truncated: false };
+    var sp = spacingOf(A.fonts[strike]);
+    var mark = ellipsisMark(strike);
+    var ellipW = markWidth(strike, mark);
+    var prefix = '';
+    var w = 0;
+    for (var i = 0; i < full.length; i++) {
+      var g = glyph(strike, full.charCodeAt(i));
+      var add = g.advance + (prefix.length ? sp : 0);
+      var newW = w + add;
+      var withEllipsis = newW + sp + ellipW;
+      if (withEllipsis > maxWPhys) break;
+      prefix += full[i];
+      w = newW;
+    }
+    prefix = prefix.replace(/ +$/, '');
+    if (!prefix.length || (measurePhys(prefix, strike) + sp + ellipW) > maxWPhys) {
+      return { text: mark, truncated: true };
+    }
+    return { text: prefix + mark, truncated: true };
+  }
+
+  function ellipsize(text, small, maxW) {
+    var s = viewScale;
+    var strike = pickStrike(!!small, s);
+    var maxWPhys = Math.max(1, Math.floor(maxW * s + 1e-6));
+    var r = ellipsizePhys(String(text), strike, maxWPhys);
+    return { text: r.text, truncated: r.truncated, width: measurePhys(r.text, strike) / s };
+  }
+
   function parseColor(s) {
     var m = /rgba?\(([^)]+)\)/.exec(s || '');
     if (!m) return [255, 255, 255];
@@ -173,6 +224,7 @@
     var mask = masks[strike];
     if (!mask) return;
     var wrapW = parseInt(el.getAttribute('data-wrap') || '0', 10) || 0;
+    var ellipsisW = parseInt(el.getAttribute('data-ellipsis') || '0', 10) || 0;
     var align = el.getAttribute('data-align') || 'left';
     var lineH = parseInt(el.getAttribute('data-lh') || '0', 10) || (small ? 18 : 22);
     var bold = el.classList.contains('b') || el.hasAttribute('data-bold');
@@ -188,8 +240,19 @@
     var cellH = info.cell_h || 16;
     var aw = info.atlas_w || 256;
 
+    var fullText = text;
+    var truncated = false;
+    var ellipsisPhys = 0;
+    if (ellipsisW > 0) {
+      ellipsisPhys = Math.max(1, Math.floor(ellipsisW * s + 1e-6));
+      var er = ellipsizePhys(text, strike, ellipsisPhys);
+      text = er.text;
+      truncated = er.truncated;
+    }
     var lines;
-    if (wrapW > 0) {
+    if (ellipsisW > 0) {
+      lines = [text];
+    } else if (wrapW > 0) {
       lines = wrapInternal(text, strike, s, wrapW);
     } else if (text.indexOf('\n') >= 0) {
       lines = text.split('\n');
@@ -200,7 +263,9 @@
     var maxWPhys = 0;
     for (var mw = 0; mw < lineWidths.length; mw++) { if (lineWidths[mw] > maxWPhys) maxWPhys = lineWidths[mw]; }
     var blockW;
-    if (wrapW > 0) {
+    if (ellipsisW > 0) {
+      blockW = truncated ? ellipsisPhys : maxWPhys;
+    } else if (wrapW > 0) {
       var wrapPhys = Math.floor(wrapW * s + 1e-6);
       blockW = (align === 'left') ? Math.min(wrapPhys, maxWPhys) : wrapPhys;
     } else {
@@ -275,8 +340,25 @@
     ctx.putImageData(img, 0, 0);
     el.textContent = '';
     el.appendChild(canvas);
-    el.setAttribute('aria-label', text);
+    el.setAttribute('aria-label', truncated ? fullText : text);
     el.classList.add('atlas-rendered');
+    if (truncated) {
+      el.classList.add('ellip');
+      el.setAttribute('data-ellipsis-active', '1');
+      el.setAttribute('data-full-text', fullText);
+      if (!el.hasAttribute('tabindex')) {
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('data-tab-auto', '1');
+      }
+    } else {
+      el.classList.remove('ellip');
+      el.removeAttribute('data-ellipsis-active');
+      el.removeAttribute('data-full-text');
+      if (el.getAttribute('data-tab-auto') === '1') {
+        el.removeAttribute('tabindex');
+        el.removeAttribute('data-tab-auto');
+      }
+    }
   }
 
   function renderAll(root) {
@@ -346,6 +428,8 @@
     renderElement: renderElement,
     measure: function (text, small) { return measure(String(text), !!small); },
     wrap: function (text, small, maxW) { return wrap(String(text), !!small, maxW); },
+    ellipsize: function (text, small, maxW) { return ellipsize(String(text), !!small, maxW); },
+    ellipsisChar: ELLIPSIS,
     fonts: A.fonts,
     preload: preload
   };

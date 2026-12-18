@@ -59,7 +59,7 @@ class Scanner(html.parser.HTMLParser):
             self._check_void(tag, d)
             return
         self.stack.append((tag, d))
-        for key in ("data-ru", "data-en", "data-text"):
+        for key in ("data-ru", "data-en", "data-text", "data-tip-ru", "data-tip-en"):
             if key in d and d[key] is not None:
                 self.strings.append((key, d[key], self.getpos()[0]))
         for key in ("href", "src"):
@@ -125,6 +125,7 @@ def check_html(path, glyphs):
         "strings": len(sc.strings),
         "ru_strings": sum(1 for k, _, _ in sc.strings if k == "data-ru"),
         "en_strings": sum(1 for k, _, _ in sc.strings if k == "data-en"),
+        "tip_strings": sum(1 for k, _, _ in sc.strings if k in ("data-tip-ru", "data-tip-en")),
         "used_codepoints": len(used),
         "missing": {f"U+{ord(ch):04X}": len(v) for ch, v in missing.items()},
         "errors": errors,
@@ -160,6 +161,10 @@ def check_atlases(metrics):
     errors = []
     charset = [int(c) for c in metrics["charset"]]
     charset_set = set(charset)
+    if 0x2026 not in charset_set:
+        errors.append("в charset нет U+2026 (…), нужного для ellipsis")
+    if 0x003F not in charset_set:
+        errors.append("в charset нет U+003F (?), нужного для tip «?»")
     fonts_info = {}
     base_keys = None
     for name, font in metrics["fonts"].items():
@@ -301,11 +306,11 @@ def main():
         )
     lines += [
         "",
-        "| Файл | Строк (data-*) | RU | EN | Уникальных символов | Ошибок |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Файл | Строк (data-*) | RU | EN | Подсказок (tip) | Уникальных символов | Ошибок |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for r in results:
-        lines.append(f"| `{r['file']}` | {r['strings']} | {r['ru_strings']} | {r['en_strings']} | {r['used_codepoints']} | {len(r['errors'])} |")
+        lines.append(f"| `{r['file']}` | {r['strings']} | {r['ru_strings']} | {r['en_strings']} | {r.get('tip_strings', 0)} | {r['used_codepoints']} | {len(r['errors'])} |")
     if unused:
         lines.append("")
         lines.append("Глифы атласа, не задействованные в строках макетов (резерв для будущих строк): "

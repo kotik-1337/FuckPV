@@ -32,6 +32,7 @@ SCREENS = [
     ("CALIBRATION", "CALIBRATION", "CALIB"),
     ("BINDINGS", "BINDINGS", "BIND"),
     ("SCROLLBARS", "SCROLLBARS", "SCROLL"),
+    ("TIPS", "TIPS", "TIPS"),
     ("SETTINGS_DRONE", "SETTINGS_DRONE", "DRONE"),
     ("SETTINGS_A11Y", "SETTINGS_A11Y", "A11Y"),
     ("SETTINGS_SYS", "SETTINGS_SYS", "SYS"),
@@ -45,13 +46,15 @@ def esc(s):
     return html.escape(str(s), quote=True)
 
 
-def sp(ru, en=None, cls="", wrap=0, align=None, lh=None, bold=False):
+def sp(ru, en=None, cls="", wrap=0, align=None, lh=None, bold=False, ellipsis=0, el_id=None):
     en = ru if en is None else en
     if bold:
         cls = (cls + " b").strip()
     attrs = []
     if cls:
         attrs.append(f'class="{esc(cls)}"')
+    if el_id:
+        attrs.append(f'id="{esc(el_id)}"')
     attrs.append(f'data-ru="{esc(ru)}"')
     attrs.append(f'data-en="{esc(en)}"')
     if wrap:
@@ -60,15 +63,19 @@ def sp(ru, en=None, cls="", wrap=0, align=None, lh=None, bold=False):
         attrs.append(f'data-align="{esc(align)}"')
     if lh:
         attrs.append(f'data-lh="{int(lh)}"')
+    if ellipsis:
+        attrs.append(f'data-ellipsis="{int(ellipsis)}"')
     return "<span " + " ".join(attrs) + "></span>"
 
 
-def fx(text, cls="", wrap=0, align=None, lh=None, bold=False):
+def fx(text, cls="", wrap=0, align=None, lh=None, bold=False, ellipsis=0, el_id=None):
     if bold:
         cls = (cls + " b").strip()
     attrs = []
     if cls:
         attrs.append(f'class="{esc(cls)}"')
+    if el_id:
+        attrs.append(f'id="{esc(el_id)}"')
     attrs.append(f'data-text="{esc(text)}"')
     if wrap:
         attrs.append(f'data-wrap="{int(wrap)}"')
@@ -76,7 +83,15 @@ def fx(text, cls="", wrap=0, align=None, lh=None, bold=False):
         attrs.append(f'data-align="{esc(align)}"')
     if lh:
         attrs.append(f'data-lh="{int(lh)}"')
+    if ellipsis:
+        attrs.append(f'data-ellipsis="{int(ellipsis)}"')
     return "<span " + " ".join(attrs) + "></span>"
+
+
+def tip(ru, en, el_id=None):
+    id_attr = f' id="{esc(el_id)}"' if el_id else ""
+    return (f'<span class="tip sm"{id_attr} data-text="?" data-tip-ru="{esc(ru)}" data-tip-en="{esc(en)}" '
+            f'tabindex="0" role="button" aria-label="?"></span>')
 
 
 def key(label, cls=""):
@@ -287,36 +302,36 @@ def screen_pause():
 
 # ---------------------------------------------------------------- MODALS
 def screen_modals():
-    def modal_card(pos, tag, title_ru, title_en, body_ru, body_en, hint_ru, hint_en, cancel_ru, cancel_en, ok_ru, ok_en, ok_cls="", title_cls="amber"):
-        return f"""<div class="modal-card" style="{pos}">
+    def modal_card(tag, title_ru, title_en, body_ru, body_en, hint_ru, hint_en, cancel_ru, cancel_en, ok_ru, ok_en, ok_cls="", title_cls="amber"):
+        return f"""<div class="modal-card">
   <div class="mcard-tag sm" data-text="{esc(tag)}"></div>
   <div class="mtitle b {title_cls}">{sp(title_ru, title_en)}</div>
   <div class="mbody">{sp(body_ru, body_en, wrap=520)}</div>
   <div class="mhint sm">{sp(hint_ru, hint_en, wrap=520)}</div>
   <div class="mbtns"><div class="btn focus">{sp(cancel_ru, cancel_en, "b")}</div><div class="btn {ok_cls}">{sp(ok_ru, ok_en)}</div></div>
 </div>"""
-    cards = modal_card("left:0;top:0", "UI_MODAL_CONFIRM_EXIT_FLIGHT",
+    cards = modal_card("UI_MODAL_CONFIRM_EXIT_FLIGHT",
                        "ВЫЙТИ В МЕНЮ?", "EXIT TO MENU?",
                        "Полёт будет остановлен. Текущая сессия не сохраняется (в MVP нет рекордов и таймера).",
                        "The flight will stop. The current session is not saved (MVP has no records or timer).",
                        "Фокус по умолчанию — «Отмена» (защита от случайного выхода).",
                        "Default focus is Cancel (guards against accidental exit).",
                        "ОТМЕНА", "CANCEL", "ДА, ВЫЙТИ", "YES, EXIT")
-    cards += modal_card("left:592px;top:0", "UI_MODAL_CONFIRM_RESTART",
+    cards += modal_card("UI_MODAL_CONFIRM_RESTART",
                         "ПЕРЕЗАПУСТИТЬ ПОЛЁТ?", "RESTART FLIGHT?",
                         "Полёт начнётся заново с той же точки старта и тем же seed.",
                         "The flight restarts from the same spawn point with the same seed.",
                         "Показывается, если flight_ticks > 3 с; иначе рестарт сразу.",
                         "Shown when flight_ticks > 3 s; otherwise restart is immediate.",
                         "ОТМЕНА", "CANCEL", "РЕСТАРТ", "RESTART")
-    cards += modal_card("left:0;top:248px", "UI_MODAL_CONFIRM_QUIT_APP",
+    cards += modal_card("UI_MODAL_CONFIRM_QUIT_APP",
                         "ВЫЙТИ ИЗ ПРИЛОЖЕНИЯ?", "QUIT THE APP?",
                         "Настройки и выбранные пресет/уровень будут сохранены.",
                         "Settings and the selected preset/level will be saved.",
                         "Фокус по умолчанию — «Отмена». Выход через UI_REQ_QUIT_APP.",
                         "Default focus is Cancel. Quit is requested via UI_REQ_QUIT_APP.",
                         "ОТМЕНА", "CANCEL", "ВЫХОД", "QUIT")
-    cards += modal_card("left:592px;top:248px", "UI_MODAL_RESET_SETTINGS · ПРЕДЛОЖЕНИЕ",
+    cards += modal_card("UI_MODAL_RESET_SETTINGS · ПРЕДЛОЖЕНИЕ",
                         "СБРОСИТЬ НАСТРОЙКИ?", "RESET SETTINGS?",
                         "Все параметры вкладок вернутся к значениям по умолчанию.",
                         "All tab parameters return to their default values.",
@@ -329,7 +344,7 @@ def screen_modals():
  <div class="veil"></div>
  <div class="hdr" style="border-bottom:none">
    {sp("МОДАЛЬНЫЕ ОКНА", "MODAL DIALOGS", "h1 b")}
-   {sp("ПОВЕРХ ЭКРАНА · ФОКУС ТОЛЬКО В ОКНЕ · ESC = ОТМЕНА", "OVERLAY · FOCUS IN DIALOG ONLY · ESC = CANCEL", "sub sm")}
+   {sp("ПОВЕРХ ЭКРАНА · ФОКУС ТОЛЬКО В ОКНЕ · ESC = ОТМЕНА · ВЫСОТА ПО КОНТЕНТУ", "OVERLAY · FOCUS IN DIALOG ONLY · ESC = CANCEL · HEIGHT BY CONTENT", "sub sm")}
  </div>
  <div class="modal-grid">{cards}</div>
  <div class="banner-row">
@@ -360,7 +375,8 @@ def _arrow(ch, enabled=True):
     return f'<span class="{c}" data-text="{ch}"></span>'
 
 
-def srow(k_ru, k_en, v_ru, v_en, focus=False, disabled=False, arrows="both", action=False, vcls=""):
+def srow(k_ru, k_en, v_ru, v_en, focus=False, disabled=False, arrows="both", action=False, vcls="",
+         tip_ru=None, tip_en=None):
     cls = "srow" + (" focus" if focus else "") + (" disabled" if disabled else "")
     enabled = not disabled
     if arrows == "none":
@@ -373,7 +389,10 @@ def srow(k_ru, k_en, v_ru, v_en, focus=False, disabled=False, arrows="both", act
         lch, rch = "←", "→"
     val = f'<span class="val {vcls}">{sp(v_ru, v_en)}</span>'
     sv = f'<span class="sv">{_arrow(lch, enabled)}{val}{_arrow(rch, enabled)}</span>'
-    return f'<div class="{cls}"><span class="sk">{sp(k_ru, k_en)}</span>{sv}</div>'
+    key_html = sp(k_ru, k_en)
+    if tip_ru is not None:
+        key_html += tip(tip_ru, tip_en if tip_en is not None else tip_ru)
+    return f'<div class="{cls}"><span class="sk">{key_html}</span>{sv}</div>'
 
 
 def settings_screen(sid, tab_idx, title_ru, title_en, left_rows, right_html, foot_ru, foot_en):
@@ -457,7 +476,9 @@ def screen_settings_input():
         srow("Режим стиков", "Stick mode", "MODE 2", "MODE 2"),
         srow("Мастер калибровки", "Calibration wizard", "ВЫПОЛНИТЬ", "RUN", action=True),
         srow("Привязки функций", "Function bindings", "ОТКРЫТЬ", "OPEN", action=True),
-        srow("Мёртвая зона", "Deadzone", "15 %", "15 %"),
+        srow("Мёртвая зона", "Deadzone", "15 %", "15 %",
+             tip_ru="Мёртвая зона 0.05–0.40 (по умолчанию 0.15). Ниже 0.05 — дрожание, выше 0.40 — потеря управления.",
+             tip_en="Deadzone 0.05–0.40 (default 0.15). Below 0.05 — jitter, above 0.40 — loss of control."),
         srow("Trim / endpoints", "Trim / endpoints", "1500 · 1000–2000", "1500 · 1000–2000"),
         srow("Задержка автоповтора", "Repeat delay", "400 мс", "400 ms"),
         srow("Шаг автоповтора", "Repeat rate", "90 мс", "90 ms"),
@@ -474,8 +495,8 @@ def screen_settings_input():
         + sp("ПРИВЯЗКИ КЛАВИШ (ФИКСИРОВАНЫ)", "KEY BINDINGS (FIXED)")
         + "</div>" + bhtml + "</div>"
         + note_box("СТИКИ И СВИТЧИ", "STICKS AND SWITCHES",
-                   "Стики в меню: E/A — фокус, R — значение; свитчи SA/SB — подтвердить/назад. AUX1 (ARM) никогда не используется UI. Клавиатура, HID-пульт и геймпад равноправны.",
-                   "Menu sticks: E/A focus, R value; switches SA/SB confirm/back. AUX1 (ARM) is never used by UI. Keyboard, HID radio and gamepad are equal sources."))
+                   "Стики меню: E/A — фокус, R — значение; SA/SB — подтвердить/назад. AUX1 (ARM) не используется UI. Клавиатура, HID и геймпад равноправны.",
+                   "Menu sticks: E/A focus, R value; SA/SB confirm/back. AUX1 (ARM) is never used by UI. Keyboard, HID and gamepad are equal."))
     return settings_screen(
         "SETTINGS_INPUT", 2, "ВВОД / УПРАВЛЕНИЕ", "INPUT / CONTROL", left, right_html,
         "Мёртвая зона 0.05–0.40 (умолч. 0.15); автоповтор 100–1500 мс / 40–300 мс. Режим стиков MODE 2 (по умолч.), 1/3/4 — опция. Мастер калибровки и привязки — макеты CALIBRATION/BINDINGS; профиль HID — T-073.",
@@ -510,7 +531,9 @@ def screen_settings_drone():
 def screen_settings_a11y():
     left = [
         srow("Режим OSD", "OSD mode", "ЧИТАЕМЫЙ", "READABLE", focus=True),
-        srow("Снижение мерцания CRT", "Reduce CRT flicker", "ВКЛ", "ON", vcls="ok"),
+        srow("Снижение мерцания CRT", "Reduce CRT flicker", "ВКЛ", "ON", vcls="ok",
+             tip_ru="Отключает мерцание скан-линий и интерлейс; связано с профилем качества и RR_FLAG_OSD_READABLE.",
+             tip_en="Disables scanline flicker and interlace; tied to quality profile and RR_FLAG_OSD_READABLE."),
         srow("Скан-линии", "Scanlines", "ВЫКЛ", "OFF"),
         srow("CRT-эффекты", "CRT effects", "ВЫКЛ", "OFF"),
         srow("Масштаб HUD", "HUD scale", "125 %", "125 %"),
@@ -536,7 +559,9 @@ def screen_settings_sys():
         srow("FC", "FC", "Betaflight 4.5.1 SITL", "Betaflight 4.5.1 SITL", arrows="none"),
         srow("Звук", "Audio", "НЕТ В MVP", "NONE IN MVP", disabled=True, arrows="none"),
         srow("Лицензии", "Licenses", "ОТКРЫТЬ", "OPEN", action=True),
-        srow("Сбросить настройки", "Reset settings", "ОТКРЫТЬ", "OPEN", action=True, focus=True),
+        srow("Сбросить настройки", "Reset settings", "ОТКРЫТЬ", "OPEN", action=True, focus=True,
+             tip_ru="Сбрасывает все вкладки к значениям по умолчанию; требует подтверждения (UI_MODAL_RESET_SETTINGS, ADR).",
+             tip_en="Resets all tabs to defaults; requires confirmation (UI_MODAL_RESET_SETTINGS, ADR)."),
         srow("Выход из приложения", "Quit app", "ВЫХОД", "QUIT", action=True),
     ]
     licenses = [
@@ -629,7 +654,7 @@ def screen_calibration():
      <div class="calkv"><span class="k sm">{sp("Устройство", "Device")}</span><span class="v sm" data-text="HID RADIO · 8 CH"></span></div>
      <div class="calkv"><span class="k sm">{sp("Режим", "Mode")}</span><span class="v sm" data-text="MODE 2"></span></div>
      <div class="calkv"><span class="k sm">{sp("Захват", "Captured")}</span><span class="v sm ok">{sp("4 / 4", "4 / 4")}</span></div>
-     <div class="calkv"><span class="k sm">{sp("Уход центра", "Center drift")}</span><span class="v sm" data-text="±1.2 %"></span></div>
+     <div class="calkv"><span class="k sm withtip">{sp("Уход центра", "Center drift")}{tip("Дрейф центра после калибровки. Норма ≤ 3 %; при большем отклонении повторите шаг 2.", "Center drift after calibration. Norm ≤ 3 %; if larger, retry step 2.")}</span><span class="v sm" data-text="±1.2 %"></span></div>
      <div class="calkv" style="border-bottom:none"><span class="k sm">{sp("Таймаут шага", "Step timeout")}</span><span class="v sm" data-text="20 s"></span></div>
      <div class="btncol" style="margin-top:14px">
        <div class="btn focus">{sp("ДАЛЕЕ →", "NEXT →", "b")}</div>
@@ -718,15 +743,18 @@ def screen_scrollbars():
         foc = ' focus' if i == 5 else ''
         rows_html += (f'<div class="srow{foc}"><span class="sk sm">{sp("Параметр", "Option")}{fx(f" {i:02d}")}</span>'
                       f'<span class="sv"><span class="arr off"></span><span class="val sm">{sp("ВКЛ", "ON")}</span><span class="arr off"></span></span></div>')
-    presets = ['3" CINEWHOOP', '5" FREESTYLE', '7" LONG-RANGE', "APEX 5", "SOURCE ONE V5", "IFLIGHT XL5", "RACE RING", "BANDO", "USER 1"]
-    mini_rows = ""
-    for i, p in enumerate(presets):
-        foc = ' focus' if i == 1 else ''
-        mini_rows += f'<div class="mini-row{foc}" style="height:28px"><span class="sm">{fx(p)}</span></div>'
+    tb_lines = [
+        'FuckPV — GPL-3.0-or-later', 'Betaflight 4.5.1 — GPL-3.0',
+        'IBM Plex Sans — SIL OFL 1.1', 'ui_font_xs: 8 px, 191 glyphs, 256×128 R8',
+        'ui_font_small: 12 px, 191 glyphs, 256×256 R8', 'ui_font: 16 px, 191 glyphs, 512×256 R8',
+        'ui_font_small_lg: 18 px, 191 glyphs, 512×256 R8', 'ui_font_lg: 24 px, 191 glyphs, 512×512 R8',
+    ]
+    tb_rows = "".join(f'<div class="mini-row" style="height:28px"><span class="sm">{fx(x)}</span></div>' for x in tb_lines)
+    tb_rows += f'<div class="mini-row" style="height:28px"><span class="sm">{sp("TTF в дистрибутив не входят; тексты — в LICENSES/.", "TTF files are not shipped; texts live in LICENSES/.")}</span></div>'
 
     def sample(cls, label_ru, label_en):
-        return (f'<div style="width:72px"><div class="sbar-sample {cls}" style="height:64px">'
-                f'<div class="vtrack"></div><div class="vthumb" style="top:8px;height:22px"></div></div>'
+        return (f'<div style="width:72px"><div class="sbar-sample compact {cls}">'
+                f'<div class="vtrack"></div><div class="vthumb" style="top:6px;height:16px"></div></div>'
                 f'<div class="sm dim" style="margin-top:4px">{sp(label_ru, label_en)}</div></div>')
 
     samples = (sample("", "ОБЫЧН.", "IDLE") + sample("hover", "НАВЕД.", "HOVER") +
@@ -754,33 +782,112 @@ def screen_scrollbars():
    <div class="foot sm">{sp("Фокус виден; колесо — 1 строка; PgUp/PgDn — страница.", "Focus stays visible; wheel — 1 row; PgUp/PgDn — page.")}</div>
  </div>
  <div class="panel scr-right-top">
-   <span class="pt sm">{sp("МОДАЛКА · ПЕРЕПОЛНЕНИЕ", "MODAL · OVERFLOW")}{fx(" / SELECT", "dim")}</span>
-   <div class="smodal" style="position:absolute;left:20px;right:20px;top:42px;bottom:14px">
-     <div class="sm amber b" style="position:absolute;left:14px;top:10px">{sp("ВЫБЕРИТЕ ПРЕСЕТ", "CHOOSE PRESET")}</div>
-     <div class="scrollbox" style="position:absolute;left:12px;right:12px;top:32px;bottom:44px">
-       <div class="scrollview"><div class="scrollinner" style="margin-top:-56px">{mini_rows}</div></div>
+   <span class="pt sm">{sp("TEXT BOX · ПЕРЕПОЛНЕНИЕ", "TEXT BOX · OVERFLOW")}{fx(" / SCROLL", "dim")}</span>
+   <div class="textbox" style="position:absolute;left:20px;right:20px;top:42px;bottom:14px">
+     <div class="tb-title sm">{sp("ТЕКСТ · ЛИЦЕНЗИИ", "TEXT · LICENSES")}</div>
+     <div class="scrollbox tb-box">
+       <div class="scrollview"><div class="scrollinner" style="margin-top:-28px">{tb_rows}</div></div>
        <div class="vscroll">
          <div class="varr sm" data-text="↑"></div>
-         <div class="vtrack"><div class="vthumb active" style="top:26px;height:30px"></div></div>
+         <div class="vtrack"><div class="vthumb active" style="top:14px;height:24px"></div></div>
          <div class="varr sm" data-text="↓"></div>
        </div>
      </div>
-     <div style="position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:8px"><div class="btn" style="height:28px"><span class="sm">{sp("ОТМЕНА", "CANCEL")}</span></div><div class="btn focus" style="height:28px"><span class="sm b">{sp("ВЫБРАТЬ", "SELECT")}</span></div></div>
    </div>
  </div>
  <div class="panel scr-right-bot">
    <span class="pt sm">{sp("СОСТОЯНИЯ И ПРАВИЛА", "STATES AND RULES")}{fx(" / 640×360", "dim")}</span>
    <div class="cal-body">
      <div style="display:flex; gap:10px">{samples}</div>
-     <div style="margin-top:10px">
-       <div class="legend-row sm">{sp("Контент помещается → скрыт; переполнение → трек виден.", "Content fits → hidden; overflow → track visible.", wrap=520)}</div>
-       <div class="legend-row sm">{sp("Колесо — 1 строка; PgUp/PgDn — страница; ↑↓ — фокус.", "Wheel — 1 row; PgUp/PgDn — page; ↑↓ — focus.", wrap=520)}</div>
-       <div class="legend-row sm">{sp("Трек 16 px (8 px при 640×360); ползунок ≥ 24 px; без скруглений.", "Track 16 px (8 px at 640×360); thumb ≥ 24 px; no rounding.", wrap=520)}</div>
-       <div class="legend-row sm dim">{sp("Контраст: dim/bg2 6.06:1 · ok 10.5:1 · amber 10.9:1.", "Contrast: dim/bg2 6.06:1 · ok 10.5:1 · amber 10.9:1.", wrap=520)}</div>
+     <div style="margin-top:8px">
+       <div class="legend-line sm">{sp("Помещается → скрыт; переполнение → трек виден.", "Fits → hidden; overflow → track visible.", wrap=510)}</div>
+       <div class="legend-line sm">{sp("Колесо — 1 строка; PgUp/PgDn — страница; ↑↓ — фокус.", "Wheel — 1 row; PgUp/PgDn — page; ↑↓ — focus.", wrap=510)}</div>
+       <div class="legend-line sm">{sp("Трек 16 px (8 px при 640×360); ползунок ≥ 24 px.", "Track 16 px (8 px at 640×360); thumb ≥ 24 px.", wrap=510)}</div>
+       <div class="legend-line sm">{sp("Модалка растёт по высоте (без скролла); много текста → TEXT BOX.", "Modal grows in height (no scroll); lots of text → TEXT BOX.", wrap=510)}</div>
+       <div class="legend-line sm dim">{sp("Контраст: dim 6.06:1 · ok 10.5:1 · amber 10.9:1.", "Contrast: dim 6.06:1 · ok 10.5:1 · amber 10.9:1.", wrap=510)}</div>
      </div>
    </div>
  </div>
  {hintbar([("↑↓", "фокус", "focus"), ("PgUp/PgDn", "страница", "page"), ("Колесо", "строка", "row"), ("Esc", "назад", "back")])}
+</section>"""
+
+
+# ---------------------------------------------------------------- TIPS / ELLIPSIS / TEXT BOX
+def screen_tips():
+    long1_ru = "Калибровка пульта: центр, крайние положения, газ, мёртвая зона, trim и проверка профиля"
+    long1_en = "Radio calibration: center, stick extremes, throttle, deadzone, trim and profile verification"
+    long2_ru = "UI_MODAL_CONFIRM_EXIT_FLIGHT · Полёт будет остановлен; текущая сессия не сохраняется без рекордов и таймера"
+    long2_en = "UI_MODAL_CONFIRM_EXIT_FLIGHT · The flight stops; the current session is not saved (MVP has no records or timer)"
+    long3_ru = "Пресет 5\" FREESTYLE: 2306 1750KV · 6S 1300 LiPo · пропеллеры 51466 · VTX 500 мВт · OSD читаемый"
+    long3_en = "Preset 5\" FREESTYLE: 2306 1750KV · 6S 1300 LiPo · 51466 props · VTX 500 mW · readable OSD"
+    tip_ru = "Подсказка показывается по ховеру или фокусу; цвет знака и обводки равен цвету текста."
+    tip_en = "The hint opens on hover or focus; icon and border use the current text color."
+
+    trows = (
+        f'<div class="trow"><span class="sm" id="demo-ell" data-ru="{esc(long1_ru)}" data-en="{esc(long1_en)}" data-ellipsis="430"></span></div>'
+        f'<div class="trow"><span class="sm" data-ru="{esc(long2_ru)}" data-en="{esc(long2_en)}" data-ellipsis="300"></span></div>'
+        f'<div class="trow focus"><span class="sm" data-ru="{esc(long3_ru)}" data-en="{esc(long3_en)}" data-ellipsis="430"></span></div>'
+        f'<div class="trow"><span class="sm">{sp("Короткая строка — помещается целиком.", "Short line — fits completely.")}</span></div>'
+    )
+
+    lines = [
+        'FuckPV — GPL-3.0-or-later',
+        'Betaflight 4.5.1 — GPL-3.0',
+        'IBM Plex Sans — SIL OFL 1.1',
+        'ui_font_xs: 8 px, 191 glyphs',
+    ]
+    tb_rows = "".join(f'<div class="mini-row" style="height:24px"><span class="sm">{fx(x)}</span></div>' for x in lines)
+    tb_rows += f'<div class="mini-row" style="height:24px"><span class="sm">{sp("TTF в поставку не входят.", "TTF files are not shipped.")}</span></div>'
+
+    return f"""
+<section class="screen" id="scr-TIPS">
+ <div class="hdr">
+   {sp("ПОДСКАЗКИ", "TIPS", "h1 b")}
+   {sp("ELLIPSIS · TIP «?» · TEXT BOX · МОДАЛКИ", "ELLIPSIS · TIP «?» · TEXT BOX · MODALS", "sub sm")}
+   <span class="right sm">{sp("ХОВЕР 300 мс · ФОКУС · SAFE AREA 64×36", "HOVER 300 ms · FOCUS · SAFE AREA 64×36")}</span>
+ </div>
+ <div class="panel" style="left:64px;top:98px;width:520px;height:530px">
+   <span class="pt sm">{sp("ELLIPSIS · ДЛИННЫЕ СТРОКИ", "ELLIPSIS · LONG LINES")}{fx(" / TEXT", "dim")}</span>
+   <div class="cal-body">
+     <div class="sm dim" style="margin-bottom:8px">{sp("Обрезка по метрикам advance; многоточие … (U+2026) из атласа; пунктир — признак полного текста. Ховер 300 мс, Tab/геймпад — тултип.", "Truncation by advance metrics; ellipsis … (U+2026) from the atlas; dotted underline marks full text. Hover 300 ms, Tab/gamepad — tooltip.", wrap=470)}</div>
+     {trows}
+     <div class="sm cyan" style="margin-top:10px;margin-bottom:4px">{sp("ПРАВИЛА ДЛЯ UI_LAYER", "RULES FOR UI_LAYER")}</div>
+     <div class="sm" style="margin-top:4px">{sp("Переполнение: сумма advance + spacing > W·scale → префикс + … из атласа.", "Overflow: sum(advance) + spacing > W·scale → prefix + … from the atlas.", wrap=470)}</div>
+     <div class="sm" style="margin-top:4px">{sp("Пунктир — признак обрезки; тултип 360 px, перенос, safe area, снизу/сверху.", "Dotted = truncated; tooltip 360 px, wrap, safe area, below/above.", wrap=470)}</div>
+     <div class="sm" style="margin-top:4px">{sp("Ховер 300/80 мс, автоскрытие 10 с; фокус — сразу; Esc закрывает.", "Hover 300/80 ms, auto-hide 10 s; focus — immediate; Esc hides.", wrap=470)}</div>
+   </div>
+ </div>
+ <div class="panel" style="left:600px;top:98px;width:616px;height:250px">
+   <span class="pt sm">{sp("TIP «?» · ПОДСКАЗКИ", "TIP «?» · HINTS")}{fx(" / TIP", "dim")}</span>
+   <div class="cal-body">
+     <div class="sm dim" style="margin-bottom:8px">{sp("Значок «?» 28×28 вирт. px: фон прозрачный, пунктир 2 px и знак цвета текста (currentColor); глиф ? из атласа.", "Tip «?» 28×28 virtual px: transparent background, 2 px dotted border and glyph in the current text color; ? from the atlas.", wrap=560)}</div>
+     <div class="c-row" style="margin-bottom:8px">
+       <span class="sm">{sp("Обычный", "Normal")}</span>{tip(tip_ru, tip_en, "demo-tip")}
+       <span class="sm dim">{sp("Тусклый", "Dim")}</span>{tip(tip_ru, tip_en)}
+       <span class="sm amber">{sp("Акцент", "Accent")}</span>{tip(tip_ru, tip_en)}
+     </div>
+     <div class="c-row" style="margin-bottom:8px">
+       <span class="tip-focus"><span class="sm">{sp("Фокус", "Focus")}</span>{tip(tip_ru, tip_en)}</span>
+     </div>
+     <div class="sm dim">{sp("Фокус Tab/геймпад — тултип сразу; цвета: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", "Tab/gamepad focus — tooltip immediately; colors: hi 17.13:1, dim 5.63:1, focus-fg 12.39:1.", wrap=560)}</div>
+   </div>
+ </div>
+ <div class="panel" style="left:600px;top:364px;width:616px;height:264px">
+   <span class="pt sm">{sp("TEXT BOX И МОДАЛКИ", "TEXT BOX AND MODALS")}{fx(" / RULES", "dim")}</span>
+   <div class="cal-body">
+     <div class="textbox mini" style="height:90px">
+       <div class="tb-title sm">{sp("TEXT BOX", "TEXT BOX")}</div>
+       <div class="scrollbox tb-box">
+         <div class="scrollview"><div class="scrollinner" style="margin-top:-24px">{tb_rows}</div></div>
+         <div class="vscroll"><div class="varr sm" data-text="↑"></div><div class="vtrack"><div class="vthumb" style="top:8px;height:20px"></div></div><div class="varr sm" data-text="↓"></div></div>
+       </div>
+     </div>
+     <div class="sm" style="margin-top:8px">{sp("Модалка растёт по высоте; скролл в ней не нужен.", "A modal grows in height; no inner scroll needed.", wrap=560)}</div>
+     <div class="sm" style="margin-top:4px">{sp("Много текста → отдельный TEXT BOX со скроллом.", "Lots of text → a separate TEXT BOX with scroll.", wrap=560)}</div>
+     <div class="sm dim" style="margin-top:4px">{sp("В модалке — заголовок, 2–3 строки, кнопки.", "A modal holds a title, 2–3 lines, buttons.", wrap=560)}</div>
+   </div>
+ </div>
+ {hintbar([("Tab", "фокус/тултип", "focus/tip"), ("↑↓", "список", "list"), ("Esc", "закрыть", "close")])}
 </section>"""
 
 
@@ -816,7 +923,7 @@ def screen_pid():
  <div class="panel pid-panel">
    <span class="pt sm">{sp("PID", "PID")}{fx(" / PID TUNING", "dim")}</span>
    <div class="pid-table">
-     <div class="ptable-hdr sm"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>
+     <div class="ptable-hdr sm"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell withtip"><span data-text="FF"></span>{tip("FF (feedforward) — упреждающая добавка к газу; в MVP недоступно, значения Betaflight 4.5.1.", "FF (feedforward) — proactive throttle term; not in MVP, values from Betaflight 4.5.1.")}</span></div>
      {rows}
    </div>
    <div class="pid-filters">
@@ -889,7 +996,7 @@ def screen_garage():
  </div>
  <div class="postmvp-banner sm">
    <span class="tag warn sm">{sp("POST-MVP", "POST-MVP")}</span>
-   {sp("ПРИБЛИЗИТЕЛЬНЫЙ ДИЗАЙН-МАКЕТ; РЕАЛИЗАЦИЯ ПОСЛЕ MVP. ВКЛАДОК 6 (= UI_MAX_TABS), СВОДКА — ПОСТОЯННАЯ ПАНЕЛЬ.", "APPROXIMATE DESIGN MOCKUP; IMPLEMENTED AFTER MVP. 6 TABS (= UI_MAX_TABS), SUMMARY IS A PERMANENT PANEL.")}
+   {sp("ДИЗАЙН-МАКЕТ POST-MVP · 6 ВКЛАДОК (= UI_MAX_TABS) · СВОДКА — ПОСТОЯННАЯ ПАНЕЛЬ.", "POST-MVP MOCKUP · 6 TABS (= UI_MAX_TABS) · SUMMARY IS A PERMANENT PANEL.")}
  </div>
  <div class="panel garage-list">
    <span class="pt sm">{sp("РАМА", "FRAME")}{fx(" / FRAME", "dim")}</span>
@@ -953,27 +1060,27 @@ def comp_title(idx):
 
 def screen_comp1():
     c1 = comp_card(
-        "left:64px;top:84px;width:368px;height:164px", "9-SLICE ПАНЕЛИ / PANELS", "9-SLICE PANELS",
-        '<div class="c-panel-demo" style="height:60px"><span class="pt sm">' + fx("WINDOW / 9-SLICE") + '</span>'
+        "left:64px;top:84px;width:368px;height:184px", "9-SLICE ПАНЕЛИ / PANELS", "9-SLICE PANELS",
+        '<div class="c-panel-demo" style="height:52px"><span class="pt sm">' + fx("WINDOW / 9-SLICE") + '</span>'
         '<span class="inner-note sm">' + fx("32×32 · inset 8 · NEAREST") + '</span></div>'
-        '<div class="c-well sm" style="margin-top:8px;height:30px">' + sp("WELL · вдавленное поле", "WELL · inset field") + '</div>'
-        '<div class="sm dim" style="margin-top:8px">' + sp("9 квадов на панель; углы 8×8 не тянутся.", "9 quads per panel; 8×8 corners do not stretch.") + '</div>')
+        '<div class="c-well sm" style="margin-top:6px;height:28px">' + sp("WELL · вдавленное поле", "WELL · inset field") + '</div>'
+        '<div class="sm dim" style="margin-top:8px">' + sp("9 квадов на панель; углы 8×8 не тянутся.", "9 quads per panel; 8×8 corners do not stretch.", wrap=320) + '</div>')
     c2 = comp_card(
-        "left:456px;top:84px;width:368px;height:164px", "КНОПКИ / BUTTONS", "BUTTONS",
+        "left:456px;top:84px;width:368px;height:184px", "КНОПКИ / BUTTONS", "BUTTONS",
         '<div class="c-row" style="margin-bottom:10px;gap:4px"><div class="btn" style="flex:0 0 108px">' + sp("ОТМЕНА", "CANCEL") + '</div>'
         '<div class="btn focus" style="flex:0 0 108px">' + sp("ПРИМЕНИТЬ", "APPLY", "b") + '</div>'
         '<div class="btn disabled" style="flex:0 0 108px">' + sp("НЕДОСТУПНО", "DISABLED") + '</div></div>'
         '<div class="c-row" style="margin-bottom:8px"><span class="tag sm">' + sp("НОРМА", "NORMAL") + '</span><span class="tag sm amber">' + sp("ФОКУС", "FOCUS") + '</span>'
         '<span class="tag sm dim">' + sp("DISABLED", "DISABLED") + '</span></div>'
-        '<div class="sm dim">' + sp("Высота 42 px; фокус = инверсия + рамка.", "Height 42 px; focus = inversion + border.") + '</div>')
+        '<div class="sm dim">' + sp("Высота 42 px; фокус = инверсия + рамка.", "Height 42 px; focus = inversion + border.", wrap=320) + '</div>')
     c3 = comp_card(
-        "left:848px;top:84px;width:368px;height:164px", "ПЕРЕКЛЮЧАТЕЛЬ ← ЗНАЧЕНИЕ →", "SELECTOR ← VALUE →",
+        "left:848px;top:84px;width:368px;height:184px", "ПЕРЕКЛЮЧАТЕЛЬ ← ЗНАЧЕНИЕ →", "SELECTOR ← VALUE →",
         '<div class="sel-strip" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="arr sm" data-text="←"></span><span class="sm" data-text="RU"></span><span class="arr sm" data-text="→"></span></div>'
         '<div class="sel-strip focus" style="margin-bottom:5px"><span class="sm">' + sp("Язык", "Language") + '</span><span class="sm arr" data-text="←"></span><span class="sm b" data-text="RU"></span><span class="sm arr" data-text="→"></span></div>'
         '<div class="sel-strip disabled" style="margin-bottom:5px"><span class="sm">' + sp("Мощность VTX", "VTX power") + '</span><span class="sm arr" data-text="←"></span><span class="sm" data-text="500 мВт"></span><span class="sm arr" data-text="→"></span></div>'
         '<div class="sel-strip"><span class="sm">' + sp("Профиль камеры", "Camera profile") + '</span><span class="sm arr" data-text="←"></span><span class="sm" data-text="P1"></span><span class="sm arr" data-text="→"></span></div>')
     c4 = comp_card(
-        "left:64px;top:264px;width:368px;height:164px", "ФЛАЖКИ / РАДИО / ПЕРЕКЛЮЧАТЕЛИ", "CHECKBOX / RADIO / TOGGLES",
+        "left:64px;top:276px;width:368px;height:168px", "ФЛАЖКИ / РАДИО / ПЕРЕКЛЮЧАТЕЛИ", "CHECKBOX / RADIO / TOGGLES",
         '<div class="c-row" style="margin-bottom:8px"><span class="check on"></span><span class="sm">' + sp("ПОДСКАЗКИ ВКЛ", "HINTS ON") + '</span>'
         '<span class="check"></span><span class="sm">' + sp("FPS ВЫКЛ", "FPS OFF") + '</span></div>'
         '<div class="c-row" style="margin-bottom:8px"><span class="radio on"></span><span class="sm">' + sp("ВЫБРАНО", "SELECTED") + '</span>'
@@ -983,25 +1090,25 @@ def screen_comp1():
         '<span class="toggle on focus"><span class="knob"></span></span><span class="sm">' + sp("ФОКУС", "FOCUS") + '</span></div>'
         '<div class="c-row"><span class="tab sm on">' + sp("ВКЛАДКА", "TAB") + '</span><span class="tab sm">' + sp("ДРУГАЯ", "OTHER") + '</span></div>')
     c5 = comp_card(
-        "left:456px;top:264px;width:368px;height:164px", "СПИСОК / СТРОКИ", "LIST / ROWS",
+        "left:456px;top:276px;width:368px;height:168px", "СПИСОК / СТРОКИ", "LIST / ROWS",
         '<div class="mini-row" style="height:24px"><span class="sm">' + sp("ОБЫЧНАЯ СТРОКА", "NORMAL ROW") + '</span></div>'
         '<div class="mini-row focus" style="height:24px"><span class="sm b">' + fx("› ") + sp("ФОКУС (ИНВЕРСИЯ)", "FOCUS (INVERSE)") + '</span></div>'
         '<div class="mini-row" style="height:24px"><span class="sm amber">' + sp("ВЫБРАНО (SELECTED)", "SELECTED") + '</span><span class="sm amber" style="margin-left:auto">' + sp("ВЫБРАНО", "SELECTED") + '</span></div>'
         '<div class="mini-row disabled" style="height:24px"><span class="sm">' + sp("НЕДОСТУПНО · POST-MVP", "DISABLED · POST-MVP") + '</span></div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("Disabled пропускается фокусом.", "Disabled is skipped by focus.") + '</div>')
     c6 = comp_card(
-        "left:848px;top:264px;width:368px;height:164px", "ПОЛЯ / СТЕППЕРЫ", "FIELDS / STEPPERS",
+        "left:848px;top:276px;width:368px;height:168px", "ПОЛЯ / СТЕППЕРЫ", "FIELDS / STEPPERS",
         '<div class="c-row" style="margin-bottom:8px"><span class="key sm" data-text="−"></span><span class="c-well sm" style="flex:1;justify-content:center;height:28px">' + sp("400 мс", "400 ms") + '</span><span class="key sm" data-text="+"></span></div>'
         '<div class="c-well sm" style="border-color:var(--amber);justify-content:space-between;margin-bottom:8px;height:28px"><span>' + sp("Мёртвая зона", "Deadzone") + '</span><span>' + fx("← 15 % →") + '</span></div>'
         '<div class="sm dim">' + sp("Поля: квады + ←→; шаг 100 мс.", "Fields: quads + ←→; step 100 ms.") + '</div>')
     c7 = comp_card(
-        "left:64px;top:444px;width:368px;height:176px", "СЛАЙДЕРЫ / ПРОГРЕСС", "SLIDERS / PROGRESS",
+        "left:64px;top:452px;width:368px;height:176px", "СЛАЙДЕРЫ / ПРОГРЕСС", "SLIDERS / PROGRESS",
         '<div class="c-row" style="margin-bottom:10px"><span class="sm" style="width:72px">' + sp("МАСШТАБ", "SCALE") + '</span><div class="slider" style="flex:1"><div class="s-fill" style="width:60%"></div><div class="s-pos" style="left:58%"></div></div><span class="sm" data-text="75"></span></div>'
         '<div class="c-row" style="margin-bottom:12px"><span class="sm" style="width:72px">' + sp("ПРОЗРАЧ.", "OPACITY") + '</span><div class="slider" style="flex:1"><div class="s-fill" style="width:80%"></div><div class="s-pos" style="left:78%"></div></div><span class="sm" data-text="80"></span></div>'
         '<div class="bar" style="margin-bottom:6px"><div class="b-fill" style="width:64%"></div></div>'
         '<div class="sm dim">' + sp("Прогресс загрузки 64 % (8 сегментов).", "Loading progress 64 % (8 segments).") + '</div>')
     c8 = comp_card(
-        "left:456px;top:444px;width:368px;height:176px", "ФОКУС / КУРСОР / ПОДСКАЗКИ", "FOCUS / CURSOR / HINTS",
+        "left:456px;top:452px;width:368px;height:176px", "ФОКУС / КУРСОР / ПОДСКАЗКИ", "FOCUS / CURSOR / HINTS",
         '<div class="c-row" style="margin-bottom:8px"><span class="sm ok">' + fx("›") + '</span><span class="sm">' + sp("маркер фокуса", "focus marker") + '</span>'
         '<span class="sm amber">' + fx("_") + '</span><span class="sm">' + sp("каретка 500 мс", "caret 500 ms") + '</span></div>'
         '<div class="c-row" style="margin-bottom:10px"><span class="key sm" data-text="Enter"></span><span class="sm">' + sp("выбрать", "select") + '</span>'
@@ -1009,11 +1116,11 @@ def screen_comp1():
         '<span class="key sm" data-text="Q/E"></span><span class="sm">' + sp("вкладка", "tab") + '</span></div>'
         '<div class="hintbar" style="position:relative;left:0;top:0;width:344px;height:34px;gap:12px"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm">' + sp("выбор", "select") + '</span></span><span class="hk"><span class="key sm" data-text="F3"></span><span class="sm">' + sp("статистика", "stats") + '</span></span></div>')
     c9 = comp_card(
-        "left:848px;top:444px;width:368px;height:176px", "МОДАЛКА / TOAST / БАННЕР", "MODAL / TOAST / BANNER",
-        '<div class="c-panel-demo" style="height:58px;border-color:var(--amber)"><span class="pt sm">' + sp("ВЫЙТИ В МЕНЮ?", "EXIT TO MENU?") + '</span>'
-        '<div class="c-row" style="position:absolute;left:10px;right:10px;bottom:6px;gap:8px"><div class="btn focus" style="height:24px;flex:1"><span class="sm">' + sp("ОТМЕНА", "CANCEL") + '</span></div><div class="btn" style="height:24px;flex:1"><span class="sm">' + sp("ВЫЙТИ", "EXIT") + '</span></div></div></div>'
-        '<div class="c-well sm" style="margin-top:6px;height:26px;border-color:var(--ok);color:var(--ok)">' + sp("✓ СОХРАНЕНО", "✓ SAVED") + '</div>'
-        '<div class="c-well sm" style="margin-top:6px;height:26px;border-color:var(--err);color:var(--err)">' + sp("! ОШИБКА: ПРЕСЕТ НЕ НАЙДЕН", "! ERROR: PRESET NOT FOUND") + '</div>')
+        "left:848px;top:452px;width:368px;height:176px", "МОДАЛКА / TOAST / БАННЕР", "MODAL / TOAST / BANNER",
+        '<div class="c-panel-demo" style="height:62px;border-color:var(--amber)"><span class="pt sm" style="top:4px">' + sp("ВЫЙТИ В МЕНЮ?", "EXIT TO MENU?") + '</span>'
+        '<div class="c-row" style="position:absolute;left:10px;right:10px;bottom:4px;gap:8px"><div class="btn focus" style="height:22px;flex:1"><span class="sm">' + sp("ОТМЕНА", "CANCEL") + '</span></div><div class="btn" style="height:22px;flex:1"><span class="sm">' + sp("ВЫЙТИ", "EXIT") + '</span></div></div></div>'
+        '<div class="c-well sm" style="margin-top:4px;height:24px;border-color:var(--ok);color:var(--ok)">' + sp("✓ СОХРАНЕНО", "✓ SAVED") + '</div>'
+        '<div class="c-well sm" style="margin-top:4px;height:24px;border-color:var(--err);color:var(--err)">' + sp("! ОШИБКА: ПРЕСЕТ НЕ НАЙДЕН", "! ERROR: PRESET NOT FOUND") + '</div>')
     return f"""
 <section class="screen" id="scr-COMP_1">
  {comp_title(1)}
@@ -1025,7 +1132,7 @@ def screen_comp1():
 def screen_comp2(variant):
     pal = PALETTES[variant["id"]]
     c1 = comp_card(
-        "left:64px;top:84px;width:368px;height:164px", "БЕЙДЖИ / СТАТУСЫ", "BADGES / STATUSES",
+        "left:64px;top:84px;width:368px;height:184px", "БЕЙДЖИ / СТАТУСЫ", "BADGES / STATUSES",
         '<div class="c-row" style="margin-bottom:8px"><span class="badge ok sm">' + sp("ГОТОВ", "READY") + '</span>'
         '<span class="badge amber sm">' + sp("ВЫБРАНО", "SELECTED") + '</span>'
         '<span class="badge warn sm">' + sp("ВНИМАНИЕ", "WARN") + '</span></div>'
@@ -1035,28 +1142,28 @@ def screen_comp2(variant):
         '<div class="c-row" style="margin-bottom:8px"><span class="dot"></span><span class="dot amber"></span><span class="dot warn"></span><span class="dot err"></span><span class="dot dim"></span></div>'
         '<div class="sm dim">' + sp("Статус = текст + цвет + форма.", "Status = text + color + shape.") + '</div>')
     c2 = comp_card(
-        "left:456px;top:84px;width:368px;height:164px", "БАННЕРЫ / TOAST / CMS", "BANNERS / TOAST / CMS",
+        "left:456px;top:84px;width:368px;height:184px", "БАННЕРЫ / TOAST / CMS", "BANNERS / TOAST / CMS",
         '<div class="c-well sm" style="border-color:var(--ok);color:var(--ok);margin-bottom:6px;height:26px">' + sp("✓ НАСТРОЙКИ СОХРАНЕНЫ", "✓ SETTINGS SAVED") + '</div>'
         '<div class="c-well sm" style="border-color:var(--err);color:var(--err);margin-bottom:6px;height:26px;justify-content:space-between"><span>' + sp("! CMS НЕ ОТВЕЧАЕТ", "! CMS NOT RESPONDING") + '</span><span data-text="[OK]"></span></div>'
         '<div class="c-well sm" style="border-color:var(--warn);color:var(--warn);height:26px">' + sp("CMS: СТИКИ У FC", "CMS: STICKS → FC") + '</div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("Тост 3 с · баннер CMS 250 мс.", "Toast 3 s · CMS banner 250 ms.") + '</div>')
     c3 = comp_card(
-        "left:848px;top:84px;width:368px;height:164px", "СКРОЛЛБАР / ПРОКРУТКА", "SCROLLBAR / SCROLLING",
+        "left:848px;top:84px;width:368px;height:184px", "СКРОЛЛБАР / ПРОКРУТКА", "SCROLLBAR / SCROLLING",
         '<div class="c-row" style="gap:8px"><div style="flex:1"><div class="mini-row focus" style="height:24px"><span class="sm">' + sp("СТРОКА 01", "ROW 01") + '</span></div>'
         '<div class="mini-row" style="height:24px"><span class="sm">' + sp("СТРОКА 02", "ROW 02") + '</span></div>'
         '<div class="mini-row" style="height:24px"><span class="sm">' + sp("СТРОКА 03", "ROW 03") + '</span></div>'
         '<div class="mini-row" style="height:24px"><span class="sm">' + sp("СТРОКА 04", "ROW 04") + '</span></div></div>'
         '<div style="width:12px;height:96px;border:1px solid var(--line2);background:var(--bg2);position:relative"><div style="position:absolute;left:1px;right:1px;top:12px;height:28px;background:var(--ok)"></div><span class="sm" style="position:absolute;left:1px;top:-2px;color:var(--dim)" data-text="↑"></span><span class="sm" style="position:absolute;left:1px;bottom:-2px;color:var(--dim)" data-text="↓"></span></div></div>'
-        '<div class="sm dim" style="margin-top:6px">' + sp("Колесо — 1 строка; PgUp/PgDn — страница.", "Wheel — 1 row; PgUp/PgDn — page.") + '</div>')
+        '<div class="sm dim" style="margin-top:6px">' + sp("Колесо — строка; PgUp/PgDn — экран.", "Wheel — row; PgUp/PgDn — page.") + '</div>')
     c4 = comp_card(
-        "left:64px;top:264px;width:368px;height:164px", "ТАБЛИЦА КЛЮЧ-ЗНАЧЕНИЕ / РАЗДЕЛИТЕЛИ", "KEY-VALUE TABLE / SEPARATORS",
+        "left:64px;top:276px;width:368px;height:168px", "КЛЮЧ-ЗНАЧЕНИЕ / РАЗДЕЛИТЕЛИ", "KEY-VALUE / SEPARATORS",
         '<div class="kv" style="height:22px"><span class="k sm">' + sp("AUW", "AUW") + '</span><span class="v sm">' + sp("600 г", "600 g") + '</span></div>'
         '<div class="kv" style="height:22px"><span class="k sm">' + sp("T/W", "T/W") + '</span><span class="v sm" data-text="9.3"></span></div>'
         '<div class="kv" style="height:22px"><span class="k sm">' + sp("ВРЕМЯ (МИКС)", "TIME (MIXED)") + '</span><span class="v sm">' + sp("~3.0 мин", "~3.0 min") + '</span></div>'
         '<div class="kv" style="border-bottom:none;height:22px"><span class="k sm">' + sp("РАЗДЕЛИТЕЛЬ", "SEPARATOR") + '</span><span class="v sm">' + sp("1 px / 2 px", "1 px / 2 px") + '</span></div>'
         '<div style="border-top:2px solid var(--line2);margin-top:4px;padding-top:4px" class="sm dim">' + sp("Пунктир — строки; 2 px — фокус.", "Dotted — rows; 2 px — focus.") + '</div>')
     c5 = comp_card(
-        "left:456px;top:264px;width:368px;height:164px", "ИКОНКИ / ГЛИФЫ", "ICONS / GLYPHS",
+        "left:456px;top:276px;width:368px;height:168px", "ИКОНКИ / ГЛИФЫ", "ICONS / GLYPHS",
         '<div class="c-row" style="margin-bottom:10px"><span class="icon-box ok sm" data-text="✓"></span><span class="icon-box err sm" data-text="×"></span>'
         '<span class="icon-box sm" data-text="←"></span><span class="icon-box sm" data-text="→"></span>'
         '<span class="icon-box sm" data-text="↑"></span><span class="icon-box sm" data-text="↓"></span>'
@@ -1064,7 +1171,7 @@ def screen_comp2(variant):
         '<div class="sm">' + sp("Глифы атласа: ✓ × ← → ↑ ↓ № °", "Atlas glyphs: ✓ × ← → ↑ ↓ № °") + '</div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("ui_icons 16×16 — отдельный атлас.", "ui_icons 16×16 — separate atlas.", wrap=330) + '</div>')
     c6 = comp_card(
-        "left:848px;top:264px;width:368px;height:164px", "HUD-ПЛАШКИ / OSD 30×16", "HUD PLATES / OSD 30×16",
+        "left:848px;top:276px;width:368px;height:168px", "HUD-ПЛАШКИ / OSD 30×16", "HUD PLATES / OSD 30×16",
         '<div class="scene-mini" style="height:80px"><div class="horizon" style="top:44px"></div><div class="gate" style="top:22px;left:150px"></div>'
         '<div class="hudplate sm" style="position:absolute;left:8px;top:8px"><span class="dot"></span><span>' + fx("RACE_RING") + '</span></div>'
         '<div class="hudplate sm" style="position:absolute;right:8px;top:8px" data-text="FPS 60"></div>'
@@ -1072,13 +1179,13 @@ def screen_comp2(variant):
         '<div class="sm" style="position:absolute;right:8px;bottom:6px;color:#e8f4ef" data-text="21.2V  47%"></div></div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("HUD — ui_layer; OSD — RR_FLAG_OSD.", "HUD — ui_layer; OSD — RR_FLAG_OSD.") + '</div>')
     c7 = comp_card(
-        "left:64px;top:444px;width:368px;height:176px", "ТИПОГРАФИКА 16 / 12 AA", "TYPOGRAPHY 16 / 12 AA",
+        "left:64px;top:452px;width:368px;height:176px", "ТИПОГРАФИКА 16 / 12 AA", "TYPOGRAPHY 16 / 12 AA",
         '<div class="typo-line"><span class="typo-box">' + sp("АБВГДЕЁЖЗИЙ 0123456789", "ABCDEFGHIJ 0123456789") + '</span></div>'
         '<div class="typo-line"><span class="typo-box sm">' + sp("абвгдеёжзий · 16 px / 12 px · AA 8–24", "abcdefghij · 16 px / 12 px · AA 8–24") + '</span></div>'
         '<div class="typo-line"><span class="typo-box"><span class="b">' + sp("ЖИРНЫЙ = ДВОЙНОЙ ЭМИТ +1 px", "BOLD = DOUBLE EMIT +1 px") + '</span></span></div>'
         '<div class="sm dim">' + sp("R8 AA · хинтинг · 5 strikes 8–24 px", "R8 AA · hinting · 5 strikes 8–24 px") + '</div>')
     c8 = comp_card(
-        "left:456px;top:444px;width:368px;height:176px", "ПАЛИТРА", "PALETTE",
+        "left:456px;top:452px;width:368px;height:176px", "ПАЛИТРА", "PALETTE",
         '<div class="swatch sm"><span class="sq" style="background:var(--bg)"></span>' + fx("bg " + pal["bg"]) +
         '<span class="sq" style="background:var(--panel)"></span>' + fx("panel " + pal["panel"]) + '</div>'
         '<div class="swatch sm"><span class="sq" style="background:var(--line2)"></span>' + fx("line2 " + pal["line2"]) +
@@ -1088,7 +1195,7 @@ def screen_comp2(variant):
         '<div class="swatch sm"><span class="sq" style="background:var(--cyan)"></span>' + fx("cyan " + pal["cyan"]) +
         '<span class="sq" style="background:var(--err)"></span>' + fx("err " + pal["err"]) + '</div>')
     c9 = comp_card(
-        "left:848px;top:444px;width:368px;height:176px", "SAFE AREA 64×36 / СЕТКА", "SAFE AREA 64×36 / GRID",
+        "left:848px;top:452px;width:368px;height:176px", "SAFE AREA 64×36 / СЕТКА", "SAFE AREA 64×36 / GRID",
         '<div class="safe-mini" style="height:74px"><div class="safe-area"></div><span class="sm" style="position:absolute;left:22px;top:18px;color:var(--cyan)">' + sp("БЕЗОПАСНАЯ ЗОНА 1152×648", "SAFE AREA 1152×648") + '</span>'
         '<span class="sm dim" style="position:absolute;left:22px;bottom:14px">' + sp("поля 64×36 = 5 %", "margins 64×36 = 5 %") + '</span></div>'
         '<div class="sm dim" style="margin-top:8px">' + sp("Масштаб 0.5× / 1× / 1.5×; NEAREST.", "Scale 0.5× / 1× / 1.5×; NEAREST.") + '</div>')
@@ -1108,44 +1215,44 @@ def screen_comp3():
         steps += (f'<div class="step {st}" style="height:24px"><span class="snum sm" data-text="{mark}"></span>'
                   f'<span class="stitle sm">{sp(ru, en)}</span><span class="smeta sm" data-text="{meta}"></span></div>')
     c1 = comp_card(
-        "left:64px;top:84px;width:368px;height:164px", "КАЛИБРОВКА: ШАГИ / ПРОГРЕСС", "CALIBRATION: STEPS / PROGRESS",
+        "left:64px;top:84px;width:368px;height:184px", "КАЛИБРОВКА: ШАГИ / ПРОГРЕСС", "CALIBRATION: STEPS / PROGRESS",
         steps +
         '<div class="mini-progress" style="margin-top:8px"><div class="fill" style="width:50%"></div></div>'
         '<div class="sm dim" style="margin-top:4px">' + sp("Шаг 3/6 · таймаут 20 с · Esc — отмена", "Step 3/6 · 20 s timeout · Esc cancels") + '</div>')
     c2 = comp_card(
-        "left:456px;top:84px;width:368px;height:164px", "ИНДИКАТОР СТИКА · MODE 2", "STICK INDICATOR · MODE 2",
+        "left:456px;top:84px;width:368px;height:184px", "ИНДИКАТОР СТИКА · MODE 2", "STICK INDICATOR · MODE 2",
         '<div class="sticks-pair sticks-wide">'
         '<div class="stickwrap"><div class="sticklbl sm">' + sp("ГАЗ 47 % · РЫСК 0", "THR 47 % · YAW 0") + '</div>' + stickbox("thr", 50, 53, True, ticks=True) + '<div class="stickst sm">' + sp("ЦЕНТР ПО РЫСК", "YAW CENTER") + '</div></div>'
         '<div class="stickwrap"><div class="sticklbl sm">' + sp("КРЕН / ТАНГАЖ", "ROLL / PITCH") + '</div>' + stickbox("center", 62, 38, True) + '<div class="stickst sm">' + sp("DEADZONE 15 %", "DEADZONE 15 %") + '</div></div>'
         '</div>')
     c3 = comp_card(
-        "left:848px;top:84px;width:368px;height:164px", "СТИКИ В ПОЛЁТЕ · ARM / DISARM", "FLIGHT STICKS · ARM / DISARM",
+        "left:848px;top:84px;width:368px;height:184px", "СТИКИ В ПОЛЁТЕ · ARM / DISARM", "FLIGHT STICKS · ARM / DISARM",
         '<div class="sticks-pair" style="gap:8px">'
         '<div class="stickwrap"><div class="sticklbl sm" data-text="M2 ARM"></div>' + stickbox("thr", 50, 53, True, ticks=True) + '<div class="stickst sm" data-text="ARMED"></div></div>'
         '<div class="stickwrap disarm"><div class="sticklbl sm" data-text="M2 OFF"></div>' + stickbox("thr", 50, 100, False, ticks=True) + '<div class="stickst sm" data-text="DISARMED"></div></div>'
         '<div class="stickwrap"><div class="sticklbl sm" data-text="M1 ARM"></div>' + stickbox("center", 38, 62, True) + '<div class="stickst sm" data-text="ARMED"></div></div>'
         '</div>')
     c4 = comp_card(
-        "left:64px;top:264px;width:368px;height:164px", "КАНАЛ КАЛИБРОВКИ", "CALIBRATION CHANNEL",
+        "left:64px;top:276px;width:368px;height:168px", "КАНАЛ КАЛИБРОВКИ", "CALIBRATION CHANNEL",
         '<div class="calchan"><span class="cname sm" data-text="ROLL"></span><div class="calbar"><span class="cap" style="left:4%;right:4%"></span><span class="zeroline"></span><span class="live" style="left:82%"></span></div><span class="cval sm" data-text="1503"></span></div>'
         '<div class="calchan"><span class="cname sm" data-text="THR"></span><div class="calbar"><span class="cap" style="left:4%;right:4%"></span><span class="live" style="left:92%"></span></div><span class="cval sm" data-text="1992"></span></div>'
-        '<div class="sm dim" style="margin-top:8px">' + sp("MIN / CENTER / MAX; live-маркер янтарный.", "MIN / CENTER / MAX; amber live marker.") + '</div>')
+        '<div class="sm dim" style="margin-top:8px">' + sp("MIN / CENTER / MAX; live-маркер янтарный.", "MIN / CENTER / MAX; amber live marker.", wrap=320) + '</div>')
     c5 = comp_card(
-        "left:456px;top:264px;width:368px;height:164px", "АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА", "SWITCH AUTO-DETECT",
+        "left:456px;top:276px;width:368px;height:168px", "АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА", "SWITCH AUTO-DETECT",
         '<div class="detectbox" style="padding:8px 10px"><div class="dtitle sm">' + sp("НАЖМИТЕ ПЕРЕКЛЮЧАТЕЛЬ", "FLIP THE SWITCH") + '</div>'
         '<div class="sm">' + sp("Канал и направление — по фронту.", "Channel and direction on edge.") + '</div>'
         '<div class="mini-progress" style="margin-top:6px"><div class="fill" style="width:40%;background:var(--amber)"></div></div>'
         '<div class="sm dim" style="margin-top:4px">' + sp("ОЖИДАНИЕ 4 с / 10 с", "WAITING 4 s / 10 s") + '</div></div>')
     c6 = comp_card(
-        "left:848px;top:264px;width:368px;height:164px", "ПРИВЯЗКИ: СТРОКИ И СТАТУСЫ", "BINDING ROWS / STATES",
+        "left:848px;top:276px;width:368px;height:168px", "ПРИВЯЗКИ: СТРОКИ И СТАТУСЫ", "BINDING ROWS / STATES",
         '<div class="bind-mini">'
         '<div class="brow focus" style="height:28px"><span class="bfn sm" data-text="ARM"></span><span class="bch sm" data-text="AUX 1"></span><span class="brng sm" data-text="1700–2100"></span><span class="tag ok sm btag" data-text="MVP"></span></div>'
         '<div class="brow" style="height:28px"><span class="bfn sm" data-text="FLIP / TURTLE"></span><span class="bch sm" data-text="AUX 4"></span><span class="brng sm" data-text="1700–2100"></span><span class="tag warn sm btag" data-text="POST-MVP"></span></div>'
         '<div class="brow" style="height:28px"><span class="bfn sm">' + sp("КОНФЛИКТ AUX 1", "AUX 1 CONFLICT") + '</span><span class="bch sm" data-text="AUX 1"></span><span class="brng sm" data-text="—"></span><span class="tag err sm btag">' + sp("ЗАНЯТ", "BUSY") + '</span></div>'
         '</div>'
-        '<div class="sm dim" style="margin-top:6px">' + sp("Занятый канал → подтверждение замены.", "Busy channel → confirm replacement.") + '</div>')
+        '<div class="sm dim" style="margin-top:6px">' + sp("Занятый канал → замена.", "Busy channel → replace.") + '</div>')
     c7 = comp_card(
-        "left:64px;top:444px;width:368px;height:176px", "СКРОЛЛБАР: СОСТОЯНИЯ", "SCROLLBAR: STATES",
+        "left:64px;top:452px;width:368px;height:176px", "СКРОЛЛБАР: СОСТОЯНИЯ", "SCROLLBAR: STATES",
         '<div style="display:flex;gap:12px">'
         + ''.join(f'<div style="width:66px"><div class="sbar-sample {cls}" style="height:64px"><div class="vtrack"></div><div class="vthumb" style="top:8px;height:22px"></div></div><div class="sm dim" style="margin-top:4px">{sp(ru, en)}</div></div>'
                   for cls, ru, en in (("", "ОБЫЧН.", "IDLE"), ("hover", "НАВЕД.", "HOVER"), ("active", "АКТИВ.", "ACTIVE"), ("disabled", "ОТКЛ.", "DISABLED")))
@@ -1155,20 +1262,20 @@ def screen_comp3():
     for i, name in enumerate(['3" CINEWHOOP', '5" FREESTYLE', '7" LONG-RANGE', "APEX 5", "SOURCE ONE V5", "IFLIGHT XL5"]):
         mini_rows += f'<div class="mini-row{" focus" if i == 1 else ""}" style="height:24px"><span class="sm">{fx(name)}</span></div>'
     c8 = comp_card(
-        "left:456px;top:444px;width:368px;height:176px", "СКРОЛЛБАР: СПИСОК С ПЕРЕПОЛНЕНИЕМ", "SCROLLBAR: OVERFLOW LIST",
+        "left:456px;top:452px;width:368px;height:176px", "СКРОЛЛБАР: ПЕРЕПОЛНЕНИЕ", "SCROLLBAR: OVERFLOW",
         '<div class="scrollbox" style="height:78px;border:1px solid var(--line);background:var(--bg2)">'
         '<div class="scrollview">' + f'<div class="scrollinner" style="margin-top:-24px">{mini_rows}</div>' + '</div>'
         '<div class="vscroll"><div class="varr sm" data-text="↑"></div><div class="vtrack"><div class="vthumb active" style="top:8px;height:24px"></div></div><div class="varr sm" data-text="↓"></div></div>'
         '</div>'
         '<div class="sm dim" style="margin-top:6px">' + sp("6 строк в окне 78 px: полоса видна, фокус не теряется.", "6 rows in a 78 px window: bar visible, focus stays.", wrap=330) + '</div>')
     c9 = comp_card(
-        "left:848px;top:444px;width:368px;height:176px", "ТАБЛИЦА PID: ЛЕВАЯ СЕТКА", "PID TABLE: LEFT GRID",
+        "left:848px;top:452px;width:368px;height:176px", "ТАБЛИЦА PID: ЛЕВАЯ СЕТКА", "PID TABLE: LEFT GRID",
         '<div class="pt-mini pid-table" style="position:relative;left:0;top:0;right:auto">'
         '<div class="ptable-hdr sm"><span class="pcell label">' + sp("ОСЬ", "AXIS") + '</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>'
         '<div class="ptable-row"><span class="pcell label" data-text="ROLL"></span><span class="pcell sel"><span data-text="45"></span></span><span class="pcell"><span data-text="80"></span></span><span class="pcell"><span data-text="30"></span></span><span class="pcell"><span data-text="120"></span></span></div>'
         '<div class="ptable-row"><span class="pcell label" data-text="PITCH"></span><span class="pcell"><span data-text="47"></span></span><span class="pcell"><span data-text="84"></span></span><span class="pcell"><span data-text="34"></span></span><span class="pcell"><span data-text="125"></span></span></div>'
         '</div>'
-        '<div class="sm dim" style="margin-top:6px">' + sp("Выравнивание по левому краю во всех ячейках; границы — тот же пунктир.", "Left-aligned in every cell; borders use the same dotted line.", wrap=330) + '</div>')
+        '<div class="sm dim" style="margin-top:6px">' + sp("Слева; границы — тот же пунктир.", "Left-aligned; same dotted borders.") + '</div>')
     return f"""
 <section class="screen" id="scr-COMP_3">
  {comp_title(3)}
@@ -1186,7 +1293,7 @@ def all_screens(variant):
     parts = [
         screen_main(), screen_levels(), screen_flight(), screen_pause(), screen_modals(),
         screen_settings_ui(), screen_settings_gfx(), screen_settings_input(),
-        screen_calibration(), screen_bindings(), screen_scrollbars(),
+        screen_calibration(), screen_bindings(), screen_scrollbars(), screen_tips(),
         screen_settings_drone(), screen_settings_a11y(), screen_settings_sys(),
         screen_pid(), screen_garage(), screen_boot(),
     ]
@@ -1230,6 +1337,7 @@ def page(variant, title, screens_html, is_components=False):
 </div></div></div>
 <script src="../../atlas/metrics.js"></script>
 <script src="../../shared/atlas-text.js"></script>
+<script src="../../shared/tooltip.js"></script>
 <script src="../../shared/mock.js"></script>
 </body>
 </html>

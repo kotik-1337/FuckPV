@@ -171,15 +171,17 @@ body.show-safe .safe-overlay { display: block; }
 .pause-sub { position: absolute; left: 24px; top: 44px; right: 24px; color: var(--dim); }
 .pause-menu { position: absolute; left: 24px; right: 24px; top: 78px; }
 
-/* modals sheet */
-.modal-grid { position: absolute; left: 64px; top: 88px; width: 1152px; height: 540px; }
-.modal-card { position: absolute; width: 560px; height: 232px; border: 1px solid var(--amber); background: var(--panel); }
+/* modals sheet: карточки растут по высоте контента (без скролла в модалке) */
+.modal-grid { position: absolute; left: 64px; top: 84px; width: 1152px; display: grid;
+  grid-template-columns: 560px 560px; column-gap: 32px; row-gap: 12px; align-items: start; }
+.modal-card { position: relative; width: auto; height: auto; border: 1px solid var(--amber); background: var(--panel);
+  padding: 8px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
 .modal-card::after { content: ""; position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; border: 1px solid var(--line); pointer-events: none; }
-.modal-card .mcard-tag { position: absolute; left: 18px; top: 8px; color: var(--dim); }
-.modal-card .mtitle { position: absolute; left: 18px; top: 28px; color: var(--amber); }
-.modal-card .mbody { position: absolute; left: 18px; right: 18px; top: 60px; color: var(--hi); }
-.modal-card .mhint { position: absolute; left: 18px; right: 18px; top: 136px; color: var(--dim); }
-.modal-card .mbtns { position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; gap: 12px; }
+.modal-card .mcard-tag { position: static; color: var(--dim); }
+.modal-card .mtitle { position: static; color: var(--amber); }
+.modal-card .mbody { position: static; color: var(--hi); }
+.modal-card .mhint { position: static; color: var(--dim); }
+.modal-card .mbtns { position: static; display: flex; gap: 12px; margin-top: 4px; }
 .btn { flex: 1; height: 42px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2);
   background: var(--bg2); color: var(--hi); }
 .btn.focus { background: var(--focus-bg); color: var(--focus-fg); border-color: var(--focus-bg); }
@@ -198,7 +200,8 @@ body.show-safe .safe-overlay { display: block; }
 .srow.focus { background: var(--focus-bg); color: var(--focus-fg); }
 .srow.focus .dim, .srow.focus .ok, .srow.focus .amber, .srow.focus .cyan, .srow.focus .warn { color: var(--focus-fg); }
 .srow.disabled { color: var(--dim); }
-.srow .sk { flex: 1; min-width: 0; }
+.srow .sk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.withtip { display: inline-flex; align-items: center; gap: 6px; }
 /* Селектор значения: стрелки ← и → в фиксированных колонках строго друг под другом,
    значение по центру между ними (TODO 6). */
 .srow .sv { display: grid; grid-template-columns: 14px 1fr 14px; align-items: center;
@@ -270,7 +273,7 @@ body.show-safe .safe-overlay { display: block; }
 .c-row.wrap { flex-wrap: wrap; }
 .c-panel-demo { position: relative; height: 74px; border: 1px solid var(--line2); background: var(--panel2); }
 .c-panel-demo .pt { position: absolute; left: 12px; top: 8px; color: var(--ok); }
-.c-panel-demo .inner-note { position: absolute; left: 12px; top: 34px; color: var(--dim); }
+.c-panel-demo .inner-note { position: absolute; left: 12px; top: 28px; color: var(--dim); }
 .c-well { height: 32px; border: 1px solid var(--line); background: var(--bg2); display: flex; align-items: center; padding: 0 8px; color: var(--dim); }
 .mini-row { display: flex; align-items: center; height: 24px; padding: 0 8px; border-bottom: 1px dotted var(--line); }
 .mini-row.focus { background: var(--focus-bg); color: var(--focus-fg); }
@@ -358,7 +361,7 @@ body.show-safe .safe-overlay { display: block; }
 .cal-chans { margin-top: 14px; }
 .calchan { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px dotted var(--line); }
 .calchan .cname { width: 58px; color: var(--dim); }
-.calchan .cval { width: 140px; text-align: right; color: var(--hi); }
+.calchan .cval { width: 156px; text-align: right; color: var(--hi); }
 .sticks-wide .stickwrap { width: 168px; }
 .sticks-wide .stickbox { margin: 0 auto; }
 .calbar { position: relative; flex: 1; height: 14px; border: 1px solid var(--line2); background: var(--bg2); }
@@ -386,7 +389,7 @@ body.show-safe .safe-overlay { display: block; }
 .brow .btag { justify-self: start; }
 .brow.disabled { color: var(--dim); }
 .bind-mini .brow { grid-template-columns: 1fr 40px 82px 86px; column-gap: 4px; padding: 0 4px; }
-.bind-mini .brow .tag { height: 18px; }
+.bind-mini .brow .tag { height: 20px; }
 .detectbox { border: 1px solid var(--amber); background: var(--bg2); padding: 12px 14px; }
 .detectbox .dtitle { color: var(--amber); margin-bottom: 6px; }
 .axbar { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px dotted var(--line); }
@@ -410,8 +413,10 @@ body.show-safe .safe-overlay { display: block; }
 .vscroll.disabled .vthumb { background: var(--line2); }
 .vscroll.off { display: none; }
 .scr-left { left: 64px; top: 98px; width: 560px; height: 530px; }
-.scr-right-top { left: 648px; top: 98px; width: 568px; height: 250px; }
-.scr-right-bot { left: 648px; top: 366px; width: 568px; height: 262px; }
+.scr-right-top { left: 648px; top: 98px; width: 568px; height: 220px; }
+.scr-right-bot { left: 648px; top: 334px; width: 568px; height: 294px; }
+.legend-line { margin-top: 4px; }
+.sbar-sample.compact { height: 48px !important; }
 .smodal { border: 1px solid var(--amber); background: var(--panel); position: relative; }
 .smodal::after { content: ""; position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; border: 1px solid var(--line); pointer-events: none; }
 .legend-row { display: flex; align-items: center; gap: 8px; height: 26px; }
@@ -426,3 +431,38 @@ body.show-safe .safe-overlay { display: block; }
 .pt-mini .pcell.label { flex: 0 0 90px; width: 90px; }
 .pt-mini .ptable-row { height: 30px; }
 .pt-mini .ptable-hdr { height: 24px; }
+
+/* ==== ELLIPSIS + ТУЛТИП + TIP «?» (ревью PO) ==== */
+.ellip { border-bottom: 1px dotted var(--line2); cursor: help; }
+.ellip:focus { outline: 1px solid var(--amber); outline-offset: 2px; }
+.mrow.focus .ellip, .srow.focus .ellip, .pcell.sel .ellip, .btn.focus .ellip,
+.mini-row.focus .ellip, .brow.focus .ellip, .grow-item.focus .ellip, .trow.focus .ellip,
+.step.cur .ellip, .rrow.sel .ellip, .sel-strip.focus .ellip { border-bottom-color: var(--focus-fg); }
+.tip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  flex: none; border: 2px dotted currentColor; background: transparent; color: inherit;
+  cursor: help; box-sizing: border-box; vertical-align: middle; }
+.tip:focus { outline: 1px solid var(--amber); outline-offset: 2px; }
+.tip .atlas-text-canvas { display: block; }
+.mt-tooltip { position: absolute; z-index: 300; display: none; background: var(--panel);
+  border: 1px solid var(--dim); padding: 8px 10px; color: var(--hi); pointer-events: none; }
+.mt-tooltip::after { content: ""; position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px;
+  border: 1px solid var(--line); pointer-events: none; }
+.mt-tooltip.on { display: block; }
+.mt-tooltip .tt-text { display: inline-block; vertical-align: top; }
+.trow { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px;
+  border-bottom: 1px dotted var(--line); }
+.trow.focus { background: var(--focus-bg); color: var(--focus-fg); }
+.trow.focus .dim, .trow.focus .ok, .trow.focus .amber { color: var(--focus-fg); }
+.tip-focus { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px;
+  background: var(--focus-bg); color: var(--focus-fg); }
+.pcell { gap: 4px; }
+
+/* ==== TEXT BOX СО СКРОЛЛОМ (для длинных текстов вместо модалок) ==== */
+.textbox { position: relative; border: 1px solid var(--line2); background: var(--panel); }
+.textbox::after { content: ""; position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px;
+  border: 1px solid var(--line); pointer-events: none; }
+.textbox .tb-title { position: absolute; left: 16px; top: 8px; color: var(--cyan); }
+.textbox .tb-box { position: absolute; left: 12px; right: 12px; top: 34px; bottom: 12px;
+  border: 1px solid var(--line); background: var(--bg2); }
+.textbox.mini .tb-title { left: 10px; top: 4px; }
+.textbox.mini .tb-box { left: 8px; right: 8px; top: 26px; bottom: 8px; }

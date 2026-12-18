@@ -30,3 +30,9 @@
 | `stick_dot_on_bg` | 12.39 |
 | `cell_border_on_panel` | 1.36 |
 | `dim_on_disabled_bg2` | 6.06 |
+| `tip_border_hi_on_panel` | 15.16 |
+| `tip_border_dim_on_panel` | 5.63 |
+| `tip_border_focus_on_focus_bg` | 12.39 |
+| `tooltip_text_on_panel` | 15.16 |
+| `tooltip_border_on_panel` | 5.63 |
+| `tooltip_inner_line_on_panel` | 1.36 |
