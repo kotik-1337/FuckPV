@@ -2,24 +2,25 @@
 
 Исследование дополняет `research/06_camera_ui` и `docs/current_research/05_ui_design` в рамках
 решения PO от 2026-12-18 (концепция **night-crt-osd**, шрифт **IBM Plex Sans**, растровый атлас).
-**Статус: draft** (продолжено 2026-12-18: типографика/сглаживание/хинтинг/атласы v2 закрыты;
-открыты TODO 1–3 и приёмка PO). Главный документ — `report.md`; прогресс и открытые пункты —
-`PROGRESS.md`. PR: https://github.com/kotik-1337/FuckPV/pull/78 (draft, **не сливать**);
-T-074 не начинать до приёмки ресёрча и отдельного указания PO.
+**Статус: review** (2026-12-18: типографика/атласы v2, TODO 1–3 — калибровка/биндинги,
+индикаторы стиков, скроллбары, PID-таблица, `previews/` — закрыты; ждёт приёмки PO/оркестратора).
+Главный документ — `report.md`; прогресс и открытые пункты — `PROGRESS.md`. PR:
+https://github.com/kotik-1337/FuckPV/pull/78 (docs-only, **не сливать**); T-074 не начинать до
+приёмки ресёрча и отдельного указания PO.
 
 ## Как открыть макеты (офлайн, без сети)
 
 1. Откройте `index.html` в Chrome/Edge (двойной клик или `file://…/06_ui_design_night_crt/index.html`).
    Дизайн один: **«Фосфор»** (`night-crt-osd`). Просмотрщик позволяет выбрать:
-   - **экран**: MAIN, LEVELS, FLIGHT, PAUSE, MODALS, 6 вкладок SETTINGS, PID_RATES (post-MVP),
-     GARAGE (post-MVP), BOOT, COMPONENTS 1/2;
+   - **экран**: MAIN, LEVELS, FLIGHT, PAUSE, MODALS, 6 вкладок SETTINGS, CALIBRATION, BINDINGS,
+     SCROLLBARS, PID_RATES (post-MVP), GARAGE (post-MVP), BOOT, COMPONENTS 1/3–3/3;
    - **язык**: RU / EN;
    - **разрешение**: 640×360 (0.5×), 1280×720 (1.0×), 1920×1080 (1.5×) — кадр рендерится в
      iframe ровно в этом разрешении, масштаб `min(w/1280, h/720)`, `image-rendering: pixelated`;
    - **поля (safe area)** — оверлей 64×36 (5 %).
 2. Напрямую (если iframe ограничен политикой браузера для `file://`):
    `variants/fosfor/index.html`, `components.html`.
-   Параметры URL: `?screen=MAIN&lang=ru&res=1280x720&safe=1`; для `components.html`: `?part=1|2`.
+   Параметры URL: `?screen=MAIN&lang=ru&res=1280x720&safe=1`; для `components.html`: `?part=1|2|3`.
    Встраиваемый режим для headless-снимков: `?embed=1&screen=…&lang=…&res=…`.
 3. Вся вёрстка — только design-time HTML/CSS; рантайм — императивный `ui_layer` (C17,
    `RR_PASS_UI`, ≤ 2048 команд). CSS-шрифтов и внешних URL нет; весь видимый текст рисуется
@@ -32,7 +33,7 @@ T-074 не начинать до приёмки ресёрча и отдельн
 
 ```text
 06_ui_design_night_crt/
-├── report.md                    отчёт Deep Researcher (draft; типографика/атласы v2)
+├── report.md                    отчёт Deep Researcher (review; макеты/атласы/калибровка/стики/скроллбары)
 ├── README.md                    этот файл
 ├── PROGRESS.md                  статусы TODO, что сделано/открыто, команды
 ├── index.html                   офлайн-галерея/просмотрщик (экран/язык/разрешение/поля)
@@ -64,7 +65,7 @@ T-074 не начинать до приёмки ресёрча и отдельн
 │   ├── build_mockups.py         детерминированная генерация HTML макета из описателей
 │   ├── shot_matrix.py           headless-съёмка (Edge) всех экранов/языков/разрешений в temp
 │   └── analyze_shots.py         анализ PNG (размер, пустота, доля цвета у краёв)
-└── previews/                    TODO (в текущем коммите отсутствует)
+└── previews/                    13 PNG ключевых экранов (640×360/1280×720, RU/EN) + README.md
 ```
 
 ## Перегенерация и проверки
@@ -92,5 +93,7 @@ python scripts/check_mojibake.py --root <repo>
 
 TTF в репозиторий не коммитится; в `atlas/` лежат только производные атласы и лицензия OFL.
 Открытие `index.html` и страниц макета не требует сети и локального сервера.
-Итог текущей проверки: `verify_coverage.py` — PASS (191 глиф, 5 strikes, 622 592 Б R8 = 608 КиБ,
-0 ошибок); `shot_matrix` — 96 снимков, `bad=0`; `analyze_shots` — `empty=0`.
+Итог текущей проверки: `verify_coverage.py` — PASS (191 глиф, 5 strikes, 170 используется,
+622 592 Б R8 = 608 КиБ, 0 ошибок); `shot_matrix` — 120 снимков (20 экранов × RU/EN × 3
+разрешения), `bad=0`; `analyze_shots` — `empty=0`; `contrast.py` — PASS (включая scroll/stick);
+`previews/` — 13 PNG (551 854 Б).

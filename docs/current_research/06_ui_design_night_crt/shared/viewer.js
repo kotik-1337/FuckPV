@@ -16,8 +16,8 @@
 
   function iframeUrl() {
     var res = state.r;
-    if (state.s === 'COMPONENTS_1' || state.s === 'COMPONENTS_2') {
-      var part = state.s === 'COMPONENTS_2' ? '2' : '1';
+    if (state.s.indexOf('COMPONENTS_') === 0) {
+      var part = state.s.split('_')[1] || '1';
       return 'variants/' + VARIANT + '/components.html?embed=1&part=' + part + '&lang=' + state.l + '&res=' + res + (state.safe ? '&safe=1' : '');
     }
     return 'variants/' + VARIANT + '/index.html?embed=1&screen=' + encodeURIComponent(state.s) +

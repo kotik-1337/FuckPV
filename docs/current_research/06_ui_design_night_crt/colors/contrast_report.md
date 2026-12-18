@@ -22,3 +22,11 @@
 | `focus_accent_on_panel` | 1.13 |
 | `focus_accent_on_bg` | 1.0 |
 | `text_on_panel2` | 12.48 |
+| `scroll_thumb_idle_on_bg2` | 6.06 |
+| `scroll_thumb_hover_on_bg2` | 11.28 |
+| `scroll_thumb_active_on_bg2` | 11.8 |
+| `scroll_track_border_on_bg2` | 3.06 |
+| `stick_border_armed_on_bg` | 12.7 |
+| `stick_dot_on_bg` | 12.39 |
+| `cell_border_on_panel` | 1.36 |
+| `dim_on_disabled_bg2` | 6.06 |

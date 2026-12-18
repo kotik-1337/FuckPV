@@ -165,7 +165,7 @@ body.show-safe .safe-overlay { display: block; }
 .osd-bl { position: absolute; left: 208px; bottom: 106px; color: #e8f4ef; }
 .osd-br { position: absolute; right: 208px; bottom: 106px; color: #e8f4ef; }
 .osd-cross { position: absolute; left: 632px; top: 352px; color: var(--dim); }
-.osd-note { position: absolute; left: 380px; top: 94px; width: 520px; text-align: center; color: var(--dim); }
+.osd-note { position: absolute; left: 380px; top: 80px; width: 520px; text-align: center; color: var(--dim); }
 
 .pause-panel { left: 390px; top: 130px; width: 500px; height: 430px; }
 .pause-sub { position: absolute; left: 24px; top: 44px; right: 24px; color: var(--dim); }
@@ -220,11 +220,16 @@ body.show-safe .safe-overlay { display: block; }
 .pid-panel { left: 64px; top: 122px; width: 760px; height: 500px; }
 .rates-panel { left: 840px; top: 122px; width: 376px; height: 500px; }
 .pid-table { position: absolute; left: 24px; top: 56px; right: 24px; }
+/* Таблица PID: единая левая сетка (заголовки/значения/подписи), вертикальные границы
+   ячеек тем же пунктиром, что и строки; выбранная ячейка сохраняет выравнивание. */
 .ptable-hdr { display: flex; height: 28px; border-bottom: 1px solid var(--line2); color: var(--dim); }
-.ptable-row { display: flex; align-items: center; height: 40px; border-bottom: 1px dotted var(--line); }
-.pcell { width: 92px; }
-.pcell.label { width: 130px; color: var(--cyan); }
-.pcell.sel { background: var(--focus-bg); color: var(--focus-fg); height: 30px; display: flex; align-items: center; justify-content: center; }
+.ptable-row { display: flex; align-items: stretch; height: 40px; border-bottom: 1px dotted var(--line); }
+.pcell { flex: 0 0 92px; width: 92px; padding: 0 10px; display: flex; align-items: center; justify-content: flex-start; text-align: left; }
+.pcell + .pcell { border-left: 1px dotted var(--line); }
+.pcell.label { flex: 0 0 130px; width: 130px; color: var(--cyan); }
+.ptable-hdr .pcell, .ptable-hdr .pcell.label { color: var(--dim); }
+.pcell.sel { background: var(--focus-bg); color: var(--focus-fg); border-left-color: var(--focus-bg); }
+.pcell.sel + .pcell { border-left-color: var(--focus-bg); }
 .pid-filters { position: absolute; left: 24px; right: 24px; top: 262px; }
 .rates-body { position: absolute; left: 20px; right: 20px; top: 48px; }
 .rrow { display: flex; align-items: center; justify-content: space-between; height: 40px; border-bottom: 1px dotted var(--line); }
@@ -308,3 +313,116 @@ body.show-safe .safe-overlay { display: block; }
 .icon-box.ok { color: var(--ok); }
 .safe-mini { position: relative; height: 70px; border: 1px solid var(--line); background: var(--bg2); }
 .safe-mini .safe-area { position: absolute; left: 16px; top: 10px; right: 16px; bottom: 10px; border: 1px solid var(--cyan); }
+
+/* ==== ИНДИКАТОРЫ СТИКОВ (TODO 2) ==== */
+.sticks-pair { display: flex; gap: 10px; align-items: flex-end; }
+.stickwrap { width: 84px; }
+.sticklbl { height: 18px; color: var(--dim); white-space: nowrap; }
+.stickbox { position: relative; width: 84px; height: 84px; border: 2px solid var(--line2); background: rgba(5, 10, 12, 0.84); }
+.stickbox .ch, .stickbox .cv { position: absolute; background: var(--line2); }
+.stickbox .ch { left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; }
+.stickbox .cv { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; }
+.stickbox .dead { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1px dotted var(--line2); }
+.stickbox .dotmark { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--amber); border: 1px solid var(--bg); }
+.stickbox .tick { position: absolute; left: 0; width: 10px; height: 2px; background: var(--line2); }
+.stickbox .tick.min { bottom: 0; } .stickbox .tick.mid { bottom: 50%; } .stickbox .tick.max { top: 0; }
+.stickbox.armed { border-color: var(--cyan); }
+.stickwrap.disarm .stickbox, .stickbox.disarm { border-color: var(--line); }
+.stickbox.disarm .ch, .stickbox.disarm .cv, .stickbox.disarm .tick { background: var(--line); }
+.stickbox.disarm .dead { border-color: var(--line); }
+.stickbox.disarm .dotmark { background: var(--line2); }
+.stickst { height: 18px; color: var(--ok); white-space: nowrap; }
+.stickwrap.disarm .stickst { color: var(--dim); }
+.flight-sticks-left { position: absolute; left: 64px; top: 512px; width: 120px; }
+.flight-sticks-right { position: absolute; right: 64px; top: 512px; width: 120px; text-align: right; }
+.flight-sticks-right .stickbox { margin-left: auto; }
+
+/* ==== МАСТЕР КАЛИБРОВКИ (TODO 1) ==== */
+.cal-left { left: 64px; top: 98px; width: 340px; height: 530px; }
+.cal-mid { left: 420px; top: 98px; width: 500px; height: 530px; }
+.cal-right { left: 936px; top: 98px; width: 280px; height: 530px; }
+.cal-body { position: absolute; left: 20px; right: 20px; top: 44px; bottom: 16px; }
+.step { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px; border-bottom: 1px dotted var(--line); }
+.step .snum { width: 20px; color: var(--dim); }
+.step .stitle { flex: 1; min-width: 0; }
+.step .smeta { color: var(--dim); }
+.step.done .snum { color: var(--ok); }
+.step.done .smeta { color: var(--ok); }
+.step.cur { background: var(--focus-bg); color: var(--focus-fg); }
+.step.cur .snum, .step.cur .smeta { color: var(--focus-fg); }
+.step.todo { color: var(--dim); }
+.cal-instruction { border: 1px solid var(--amber); background: var(--bg2); padding: 10px 12px; color: var(--hi); }
+.cal-sticks { display: flex; gap: 28px; justify-content: center; margin-top: 14px; }
+.cal-sticks .stickwrap { width: 190px; }
+.cal-sticks .stickbox { margin: 0 auto; }
+.cal-chans { margin-top: 14px; }
+.calchan { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px dotted var(--line); }
+.calchan .cname { width: 58px; color: var(--dim); }
+.calchan .cval { width: 140px; text-align: right; color: var(--hi); }
+.sticks-wide .stickwrap { width: 168px; }
+.sticks-wide .stickbox { margin: 0 auto; }
+.calbar { position: relative; flex: 1; height: 14px; border: 1px solid var(--line2); background: var(--bg2); }
+.calbar .cap { position: absolute; top: 0; bottom: 0; background: var(--panel2); border-left: 1px dotted var(--ok); border-right: 1px dotted var(--ok); }
+.calbar .zeroline { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--line2); }
+.calbar .live { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: var(--amber); }
+.calhint { border: 1px solid var(--warn); background: var(--bg2); padding: 8px 10px; color: var(--warn); }
+.calkv { display: flex; align-items: center; justify-content: space-between; height: 28px; border-bottom: 1px dotted var(--line); }
+.calkv .k { color: var(--dim); }
+.btncol { display: flex; flex-direction: column; gap: 8px; }
+.btncol .btn { flex: none; height: 38px; }
+.mini-progress { height: 12px; border: 1px solid var(--line2); background: var(--bg2); position: relative; }
+.mini-progress .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); }
+
+/* ==== ПРИВЯЗКИ / АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА (TODO 1) ==== */
+.bind-left { left: 64px; top: 98px; width: 570px; height: 530px; }
+.bind-right { left: 654px; top: 98px; width: 562px; height: 530px; }
+.bind-grid-hdr, .brow { display: grid; grid-template-columns: 1fr 62px 128px 86px; column-gap: 8px; align-items: center; padding: 0 10px; }
+.bind-grid-hdr { height: 28px; border-bottom: 1px solid var(--line2); color: var(--dim); }
+.brow { height: 38px; border-bottom: 1px dotted var(--line); }
+.brow.focus { background: var(--focus-bg); color: var(--focus-fg); }
+.brow.focus .btag, .brow.focus .bch, .brow.focus .brng { border-color: var(--focus-fg); color: var(--focus-fg); }
+.brow .bch, .brow .brng { color: var(--dim); }
+.brow.focus .bch, .brow.focus .brng { color: var(--focus-fg); }
+.brow .btag { justify-self: start; }
+.brow.disabled { color: var(--dim); }
+.bind-mini .brow { grid-template-columns: 1fr 40px 82px 86px; column-gap: 4px; padding: 0 4px; }
+.bind-mini .brow .tag { height: 18px; }
+.detectbox { border: 1px solid var(--amber); background: var(--bg2); padding: 12px 14px; }
+.detectbox .dtitle { color: var(--amber); margin-bottom: 6px; }
+.axbar { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px dotted var(--line); }
+.axbar .axname { width: 54px; color: var(--dim); }
+.axbar .axtrack { position: relative; flex: 1; height: 12px; border: 1px solid var(--line2); background: var(--panel); }
+.axbar .axfill { position: absolute; top: 0; bottom: 0; background: var(--dim); }
+.axbar.hot .axfill { background: var(--amber); }
+.axbar .axval { width: 66px; text-align: right; color: var(--hi); }
+
+/* ==== СКРОЛЛБАРЫ (TODO 3) ==== */
+.scrollbox { position: relative; overflow: hidden; }
+.scrollview { position: absolute; left: 0; top: 0; right: 22px; bottom: 0; overflow: hidden; }
+.scrollinner { position: absolute; left: 0; right: 0; top: 0; }
+.vscroll { position: absolute; right: 0; top: 0; bottom: 0; width: 16px; display: flex; flex-direction: column; }
+.vscroll .varr { height: 16px; border: 1px solid var(--line2); background: var(--bg2); color: var(--dim); display: flex; align-items: center; justify-content: center; }
+.vscroll .vtrack { position: relative; flex: 1; border: 1px solid var(--line2); background: var(--bg2); margin: 2px 0; }
+.vscroll .vthumb { position: absolute; left: 2px; right: 2px; background: var(--dim); min-height: 24px; }
+.vscroll .vthumb.hover { background: var(--ok); }
+.vscroll .vthumb.active { background: var(--amber); }
+.vscroll.disabled .varr, .vscroll.disabled .vtrack { border-color: var(--line); color: var(--line2); }
+.vscroll.disabled .vthumb { background: var(--line2); }
+.vscroll.off { display: none; }
+.scr-left { left: 64px; top: 98px; width: 560px; height: 530px; }
+.scr-right-top { left: 648px; top: 98px; width: 568px; height: 250px; }
+.scr-right-bot { left: 648px; top: 366px; width: 568px; height: 262px; }
+.smodal { border: 1px solid var(--amber); background: var(--panel); position: relative; }
+.smodal::after { content: ""; position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; border: 1px solid var(--line); pointer-events: none; }
+.legend-row { display: flex; align-items: center; gap: 8px; height: 26px; }
+.sbar-sample { width: 28px; height: 104px; position: relative; flex: none; }
+.sbar-sample .vtrack { position: absolute; left: 6px; right: 6px; top: 0; bottom: 0; border: 1px solid var(--line2); background: var(--bg2); }
+.sbar-sample .vthumb { position: absolute; left: 8px; right: 8px; top: 10px; height: 34px; background: var(--dim); }
+.sbar-sample.hover .vthumb { background: var(--ok); }
+.sbar-sample.active .vthumb { background: var(--amber); }
+.sbar-sample.disabled .vtrack { border-color: var(--line); }
+.sbar-sample.disabled .vthumb { background: var(--line2); }
+.pt-mini .pcell { flex: 0 0 62px; width: 62px; padding: 0 6px; }
+.pt-mini .pcell.label { flex: 0 0 90px; width: 90px; }
+.pt-mini .ptable-row { height: 30px; }
+.pt-mini .ptable-hdr { height: 24px; }

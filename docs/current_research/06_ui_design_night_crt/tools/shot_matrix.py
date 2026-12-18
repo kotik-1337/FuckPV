@@ -14,8 +14,9 @@ import urllib.parse
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCREENS = ["MAIN", "LEVELS", "FLIGHT", "PAUSE", "MODALS", "SETTINGS_UI", "SETTINGS_GFX", "SETTINGS_INPUT",
+           "CALIBRATION", "BINDINGS", "SCROLLBARS",
            "SETTINGS_DRONE", "SETTINGS_A11Y", "SETTINGS_SYS", "PID_RATES", "GARAGE", "BOOT",
-           "COMPONENTS_1", "COMPONENTS_2"]
+           "COMPONENTS_1", "COMPONENTS_2", "COMPONENTS_3"]
 RES = {"640x360": (640, 360), "1280x720": (1280, 720), "1920x1080": (1920, 1080)}
 
 
@@ -24,7 +25,7 @@ def url_for(variant, screen, lang, res, safe=False):
     uri = "file:///" + urllib.parse.quote(base.replace("\\", "/"))
     q = {"embed": "1", "lang": lang, "res": res}
     if screen.startswith("COMPONENTS"):
-        q["part"] = "2" if screen.endswith("_2") else "1"
+        q["part"] = screen.split("_")[-1]
     else:
         q["screen"] = screen
     if safe:

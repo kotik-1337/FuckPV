@@ -3,7 +3,7 @@
   "atlas": "atlas/metrics.json",
   "atlas_format_version": "mt-ui-font-atlas-2",
   "atlas_glyph_count": 191,
-  "used_glyph_count": 168,
+  "used_glyph_count": 170,
   "raster": {
     "antialias": "grayscale 0..255",
     "hinting": "GDI+ AntiAliasGridFit (pre-baked hinted strikes)",
@@ -95,7 +95,6 @@
     "U+0027",
     "U+003C",
     "U+0040",
-    "U+005A",
     "U+005C",
     "U+005E",
     "U+0060",
@@ -104,7 +103,6 @@
     "U+007D",
     "U+00A7",
     "U+00A9",
-    "U+00B1",
     "U+00B3",
     "U+00B5",
     "U+00F7",
@@ -118,28 +116,28 @@
   "html": [
     {
       "file": "index.html",
-      "strings": 64,
-      "ru_strings": 29,
-      "en_strings": 29,
-      "used_codepoints": 121,
+      "strings": 74,
+      "ru_strings": 34,
+      "en_strings": 34,
+      "used_codepoints": 122,
       "missing": {},
       "errors": []
     },
     {
       "file": "variants/fosfor/index.html",
-      "strings": 1074,
-      "ru_strings": 400,
-      "en_strings": 400,
-      "used_codepoints": 160,
+      "strings": 1467,
+      "ru_strings": 544,
+      "en_strings": 544,
+      "used_codepoints": 163,
       "missing": {},
       "errors": []
     },
     {
       "file": "variants/fosfor/components.html",
-      "strings": 289,
-      "ru_strings": 108,
-      "en_strings": 108,
-      "used_codepoints": 155,
+      "strings": 411,
+      "ru_strings": 143,
+      "en_strings": 143,
+      "used_codepoints": 159,
       "missing": {},
       "errors": []
     }

@@ -69,6 +69,7 @@
   function init() {
     document.body.classList.toggle('show-safe', state.safe);
     var first = state.screen || (document.querySelector('.screen') ? document.querySelector('.screen').id.replace(/^scr-/, '') : null);
+    if (state.part === '3' && document.getElementById('scr-COMP_3')) first = 'COMP_3';
     if (state.part === '2' && document.getElementById('scr-COMP_2')) first = 'COMP_2';
     if (state.part === '1' && document.getElementById('scr-COMP_1')) first = 'COMP_1';
     showScreen(first);

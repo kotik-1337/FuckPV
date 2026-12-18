@@ -29,6 +29,9 @@ SCREENS = [
     ("SETTINGS_UI", "SETTINGS_UI", "UI"),
     ("SETTINGS_GFX", "SETTINGS_GFX", "GFX"),
     ("SETTINGS_INPUT", "SETTINGS_INPUT", "INPUT"),
+    ("CALIBRATION", "CALIBRATION", "CALIB"),
+    ("BINDINGS", "BINDINGS", "BIND"),
+    ("SCROLLBARS", "SCROLLBARS", "SCROLL"),
     ("SETTINGS_DRONE", "SETTINGS_DRONE", "DRONE"),
     ("SETTINGS_A11Y", "SETTINGS_A11Y", "A11Y"),
     ("SETTINGS_SYS", "SETTINGS_SYS", "SYS"),
@@ -214,6 +217,17 @@ def screen_levels():
 
 
 # ---------------------------------------------------------------- FLIGHT
+def stickbox(mode="thr", dot_left=50, dot_top=53, armed=True, extra_cls="", ticks=False):
+    """Квадрат индикатора стика: крест, deadzone, точка, метки газа."""
+    cls = "stickbox " + ("armed" if armed else "disarm") + (" " + extra_cls if extra_cls else "")
+    tick_html = ""
+    if ticks:
+        tick_html = '<span class="tick min"></span><span class="tick mid"></span><span class="tick max"></span>'
+    return (f'<div class="{cls}"><span class="ch"></span><span class="cv"></span>'
+            f'<span class="dead"></span>{tick_html}'
+            f'<span class="dotmark" style="left:{dot_left}%;top:{dot_top}%"></span></div>')
+
+
 def screen_flight():
     return f"""
 <section class="screen" id="scr-FLIGHT">
@@ -233,7 +247,17 @@ def screen_flight():
  <div class="osd-bl sm" data-text="BAT 21.2V   CUR 18.4A"></div>
  <div class="osd-br sm" data-text="THR 47%   ARMED"></div>
  <div class="osd-cross" data-text="+"></div>
- <div class="osd-note sm">{sp("OSD 30×16 — буфер FC (read-only), отдельный проход RR_FLAG_OSD; не команды ui_layer. Поля OSD не дублируются в HUD.", "OSD 30×16 — FC buffer (read-only), separate RR_FLAG_OSD pass; not ui_layer commands. OSD fields are not duplicated in the HUD.", wrap=660)}</div>
+ <div class="osd-note sm">{sp("OSD 30×16 — буфер FC (read-only), проход RR_FLAG_OSD; не команды ui_layer.", "OSD 30×16 — FC buffer (read-only), RR_FLAG_OSD pass; not ui_layer commands.", wrap=660)}</div>
+ <div class="flight-sticks-left">
+   <div class="sticklbl sm">{sp("L · ГАЗ/РЫСК", "L · THR/YAW")}</div>
+   {stickbox("thr", 50, 53, True, ticks=True)}
+   <div class="stickst sm">{sp("ARMED · MODE 2", "ARMED · MODE 2")}</div>
+ </div>
+ <div class="flight-sticks-right">
+   <div class="sticklbl sm" style="text-align:right">{sp("R · КРЕН/ТАНГАЖ", "R · ROLL/PITCH")}</div>
+   {stickbox("center", 62, 38, True)}
+   <div class="stickst sm" style="text-align:right">{sp("ARMED · 47%", "ARMED · 47%")}</div>
+ </div>
  {hintbar([("P", "пауза", "pause"), ("R", "рестарт", "restart"), ("O", "OSD", "OSD"), ("F3", "статистика", "stats")])}
 </section>"""
 
@@ -430,12 +454,14 @@ def screen_settings_gfx():
 def screen_settings_input():
     left = [
         srow("Устройство", "Device", "HID-ПУЛЬТ", "HID RADIO", focus=True),
-        srow("Калибровка", "Calibration", "ВЫПОЛНИТЬ", "RUN", action=True),
+        srow("Режим стиков", "Stick mode", "MODE 2", "MODE 2"),
+        srow("Мастер калибровки", "Calibration wizard", "ВЫПОЛНИТЬ", "RUN", action=True),
+        srow("Привязки функций", "Function bindings", "ОТКРЫТЬ", "OPEN", action=True),
         srow("Мёртвая зона", "Deadzone", "15 %", "15 %"),
+        srow("Trim / endpoints", "Trim / endpoints", "1500 · 1000–2000", "1500 · 1000–2000"),
         srow("Задержка автоповтора", "Repeat delay", "400 мс", "400 ms"),
         srow("Шаг автоповтора", "Repeat rate", "90 мс", "90 ms"),
         srow("Инверсия стика Y", "Invert stick Y", "ВЫКЛ", "OFF"),
-        srow("Привязки клавиш", "Key bindings", "ОТКРЫТЬ", "OPEN", action=True),
     ]
     binds = [
         ("P", "пауза", "pause"), ("R", "рестарт", "restart"), ("O", "OSD", "OSD"),
@@ -452,8 +478,8 @@ def screen_settings_input():
                    "Menu sticks: E/A focus, R value; switches SA/SB confirm/back. AUX1 (ARM) is never used by UI. Keyboard, HID radio and gamepad are equal sources."))
     return settings_screen(
         "SETTINGS_INPUT", 2, "ВВОД / УПРАВЛЕНИЕ", "INPUT / CONTROL", left, right_html,
-        "Мёртвая зона 0.05–0.40 (умолч. 0.15); автоповтор 100–1500 мс / 40–300 мс. Калибровка и привязки — дизайн-макет; T-073 даёт профили HID/геймпада/клавиатуры.",
-        "Deadzone 0.05–0.40 (default 0.15); repeat 100–1500 ms / 40–300 ms. Calibration and bindings are design mockups; T-073 provides HID/gamepad/keyboard profiles.")
+        "Мёртвая зона 0.05–0.40 (умолч. 0.15); автоповтор 100–1500 мс / 40–300 мс. Режим стиков MODE 2 (по умолч.), 1/3/4 — опция. Мастер калибровки и привязки — макеты CALIBRATION/BINDINGS; профиль HID — T-073.",
+        "Deadzone 0.05–0.40 (default 0.15); repeat 100–1500 ms / 40–300 ms. Stick mode MODE 2 (default), 1/3/4 optional. Calibration wizard and bindings — CALIBRATION/BINDINGS mockups; HID profile — T-073.")
 
 
 def screen_settings_drone():
@@ -488,18 +514,19 @@ def screen_settings_a11y():
         srow("Скан-линии", "Scanlines", "ВЫКЛ", "OFF"),
         srow("CRT-эффекты", "CRT effects", "ВЫКЛ", "OFF"),
         srow("Масштаб HUD", "HUD scale", "125 %", "125 %"),
+        srow("Индикаторы стиков", "Stick indicators", "ВКЛ", "ON", vcls="ok"),
         srow("Вспышки и анимации", "Flashes & animations", "УМЕНЬШЕНЫ", "REDUCED"),
         srow("Подсказки", "Hints", "ВКЛ", "ON", vcls="ok"),
         srow("Прозрачность OSD", "OSD opacity", "100 %", "100 %"),
     ]
     right_html = note_box(
         "ДОСТУПНОСТЬ", "ACCESSIBILITY",
-        "WCAG 2.x: основной текст ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), фокус ≥ 3:1. «Читаемый» OSD: белый + чёрная обводка после грейда. Цвет не единственный носитель смысла: статусы дублируются текстом и формой. Рекомендуемые значения: читаемый OSD, без скан-линий и CRT-эффектов, HUD 125 %, OSD 100 %.",
-        "WCAG 2.x: body text ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), focus ≥ 3:1. Readable OSD: white + black outline after grade. Color is not the only carrier of meaning: statuses are duplicated by text and shape. Recommended: readable OSD, no scanlines/CRT effects, HUD 125 %, OSD 100 %.")
+        "WCAG 2.x: основной текст ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), фокус ≥ 3:1. «Читаемый» OSD: белый + чёрная обводка после грейда. Цвет не единственный носитель смысла: статусы дублируются текстом и формой. Индикаторы стиков — опция HUD (по умолчанию ВКЛ, можно скрыть). Рекомендуемые значения: читаемый OSD, без скан-линий и CRT-эффектов, HUD 125 %, OSD 100 %.",
+        "WCAG 2.x: body text ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), focus ≥ 3:1. Readable OSD: white + black outline after grade. Color is not the only carrier of meaning: statuses are duplicated by text and shape. Stick indicators are a HUD option (ON by default, can be hidden). Recommended: readable OSD, no scanlines/CRT effects, HUD 125 %, OSD 100 %.")
     return settings_screen(
         "SETTINGS_A11Y", 4, "ДОСТУПНОСТЬ", "ACCESSIBILITY", left, right_html,
-        "Доступность не меняет физику и управление. «Снижение мерцания CRT» отключает интерлейс/мерцание скан-линий; в рантайме связано с профилем качества и RR_FLAG_OSD_READABLE.",
-        "Accessibility does not change physics or controls. Reduce CRT flicker disables interlace/scanline flicker; in runtime it is tied to quality profile and RR_FLAG_OSD_READABLE.")
+        "Доступность не меняет физику и управление. «Снижение мерцания CRT» отключает интерлейс/мерцание скан-линий; в рантайме связано с профилем качества и RR_FLAG_OSD_READABLE. Индикаторы стиков — слой ui_layer поверх OSD, не дублируют OSD-поля.",
+        "Accessibility does not change physics or controls. Reduce CRT flicker disables interlace/scanline flicker; in runtime it is tied to quality profile and RR_FLAG_OSD_READABLE. Stick indicators are a ui_layer overlay above OSD and do not duplicate OSD fields.")
 
 
 def screen_settings_sys():
@@ -535,15 +562,237 @@ def screen_settings_sys():
         "Settings are saved on exit (Esc). Reset restores defaults. Third-party components and licenses are listed to comply with GPL-3.0-or-later and OFL 1.1.")
 
 
+# ---------------------------------------------------------------- CALIBRATION
+def screen_calibration():
+    steps = [
+        ("done", "Устройство", "Device", "HID RADIO", "HID RADIO"),
+        ("done", "Центр стиков", "Center sticks", "1500", "1500"),
+        ("cur", "Края и углы", "Extremes & corners", "4/4", "4/4"),
+        ("todo", "Газ: мин/макс", "Throttle min/max", "0", "0"),
+        ("todo", "Мёртвая зона / trim", "Deadzone / trim", "15 %", "15 %"),
+        ("todo", "Проверка и сохранение", "Verify & save", "—", "—"),
+    ]
+    step_html = ""
+    for i, (st, ru, en, sru, sen) in enumerate(steps, 1):
+        mark = "✓" if st == "done" else (">" if st == "cur" else "·")
+        smeta = f'<span class="smeta sm">{sp(sru, sen)}</span>'
+        step_html += (f'<div class="step {st}"><span class="snum sm" data-text="{mark}"></span>'
+                      f'<span class="stitle sm">{fx(f"{i:02d} ")}{sp(ru, en)}</span>{smeta}</div>')
+
+    def calbar(lo, hi, live, zero=False):
+        z = '<span class="zeroline"></span>' if zero else ""
+        return (f'<div class="calbar"><span class="cap" style="left:{lo}%;right:{100 - hi}%"></span>'
+                f'{z}<span class="live" style="left:{live}%"></span></div>')
+
+    chans = [
+        ("ROLL", 4, 96, 82, "1503 · 1004–1997", True),
+        ("PITCH", 5, 95, 17, "1498 · 1005–1996", True),
+        ("YAW", 5, 95, 36, "1501 · 1004–1998", True),
+        ("THR", 4, 96, 92, "1992 · 1004–1998", False),
+    ]
+    ch_html = ""
+    for name, lo, hi, live, val, zero in chans:
+        ch_html += (f'<div class="calchan"><span class="cname sm" data-text="{name}"></span>'
+                    f'{calbar(lo, hi, live, zero)}<span class="cval sm" data-text="{val}"></span></div>')
+
+    return f"""
+<section class="screen" id="scr-CALIBRATION">
+ <div class="hdr">
+   {sp("МАСТЕР КАЛИБРОВКИ", "CALIBRATION WIZARD", "h1 b")}
+   {sp("ШАГ 3/6 · КРАЙНИЕ ПОЛОЖЕНИЯ", "STEP 3/6 · STICK EXTREMES", "sub sm")}
+   <span class="right sm">{sp("HID-ПУЛЬТ · MODE 2", "HID RADIO · MODE 2")}</span>
+ </div>
+ <div class="panel cal-left">
+   <span class="pt sm">{sp("ЭТАПЫ", "STEPS")}{fx(" / 6", "dim")}</span>
+   <div class="cal-body">
+     {step_html}
+     <div class="mini-progress" style="margin-top:12px"><div class="fill" style="width:50%"></div></div>
+     <div class="sm dim" style="margin-top:6px">{sp("ШАГ 3 ИЗ 6 · 50 %", "STEP 3 OF 6 · 50 %")}</div>
+     <div class="note-box sm" style="margin-top:14px">{sp("Таймаут шага 20 с: подсказка и повтор. Esc — отмена без сохранения профиля.", "Step timeout 20 s: hint and retry. Esc cancels without saving the profile.", wrap=270)}</div>
+   </div>
+ </div>
+ <div class="panel cal-mid">
+   <span class="pt sm">{sp("ШАГ 3 · КРАЙНИЕ ПОЛОЖЕНИЯ", "STEP 3 · STICK EXTREMES")}{fx(" / RANGE", "dim")}</span>
+   <div class="cal-body">
+     <div class="cal-instruction sm">{sp("Переведите оба стика по очереди в 4 угла и на полный газ, затем верните в центр.", "Move both sticks one by one to all 4 corners and full throttle, then return to center.", wrap=430)}</div>
+     <div class="cal-sticks">
+       <div class="stickwrap"><div class="sticklbl sm">{sp("L · ГАЗ/РЫСК", "L · THR/YAW")}</div>{stickbox("thr", 88, 12, True, ticks=True)}<div class="stickst sm">{sp("КРАЙ 4/4", "EDGE 4/4")}</div></div>
+       <div class="stickwrap"><div class="sticklbl sm">{sp("R · КРЕН/ТАНГАЖ", "R · ROLL/PITCH")}</div>{stickbox("center", 86, 16, True)}<div class="stickst sm">{sp("УГОЛ 4/4", "CORNER 4/4")}</div></div>
+     </div>
+     <div class="cal-chans">{ch_html}</div>
+     <div class="calhint sm" style="margin-top:12px">{sp("Подсказка: если канал не достигает края, проверьте MIXES на пульте; повторите шаг.", "Hint: if a channel does not reach the edge, check MIXES on the radio; retry the step.", wrap=430)}</div>
+   </div>
+ </div>
+ <div class="panel cal-right">
+   <span class="pt sm">{sp("ПРОВЕРКА", "VERIFY")}{fx(" / LIVE", "dim")}</span>
+   <div class="cal-body">
+     <div class="calkv"><span class="k sm">{sp("Устройство", "Device")}</span><span class="v sm" data-text="HID RADIO · 8 CH"></span></div>
+     <div class="calkv"><span class="k sm">{sp("Режим", "Mode")}</span><span class="v sm" data-text="MODE 2"></span></div>
+     <div class="calkv"><span class="k sm">{sp("Захват", "Captured")}</span><span class="v sm ok">{sp("4 / 4", "4 / 4")}</span></div>
+     <div class="calkv"><span class="k sm">{sp("Уход центра", "Center drift")}</span><span class="v sm" data-text="±1.2 %"></span></div>
+     <div class="calkv" style="border-bottom:none"><span class="k sm">{sp("Таймаут шага", "Step timeout")}</span><span class="v sm" data-text="20 s"></span></div>
+     <div class="btncol" style="margin-top:14px">
+       <div class="btn focus">{sp("ДАЛЕЕ →", "NEXT →", "b")}</div>
+       <div class="btn">{sp("← НАЗАД", "← BACK")}</div>
+       <div class="btn">{sp("ПОВТОР ШАГА", "RETRY STEP")}</div>
+       <div class="btn">{sp("ОТМЕНА", "CANCEL")}</div>
+     </div>
+     <div class="sm dim" style="margin-top:12px">{sp("Отмена не сохраняет профиль. Сохранение — шаг 6: settings_ui.json + профиль HID.", "Cancel discards the profile. Save — step 6: settings_ui.json + HID profile.", wrap=232)}</div>
+   </div>
+ </div>
+ {hintbar([("Enter", "далее", "next"), ("Esc", "отмена", "cancel"), ("Q/E", "шаг", "step")])}
+</section>"""
+
+
+# ---------------------------------------------------------------- BINDINGS
+def screen_bindings():
+    rows = [
+        ("ARM", "ARM", "AUX 1", "1700–2100", "MVP · FC", "ok", True, False),
+        ("PREARM", "PREARM", "AUX 2", "1700–2100", "MVP", "ok", False, False),
+        ("РЕЖИМ (ANGLE/HORIZON)", "MODE (ANGLE/HORIZON)", "AUX 3", "1300–1700", "MVP", "ok", False, False),
+        ("FLIP / TURTLE", "FLIP / TURTLE", "AUX 4", "1700–2100", "POST-MVP", "warn", False, False),
+        ("BEEPER", "BEEPER", "AUX 5", "1700–2100", "POST-MVP", "warn", False, False),
+        ("VTX PIT", "VTX PIT", "AUX 6", "1700–2100", "POST-MVP", "warn", False, False),
+        ("BLACKBOX", "BLACKBOX", "AUX 7", "1700–2100", "POST-MVP", "warn", False, False),
+        ("СВОБОДНЫЙ AUX 8", "FREE AUX 8", "—", "—", "—", "dim", False, True),
+    ]
+    rhtml = ""
+    for ru, en, ch, rng, tag_ru, tcls, foc, dis in rows:
+        tag_en = {"MVP · FC": "MVP · FC", "MVP": "MVP", "POST-MVP": "POST-MVP", "—": "—"}[tag_ru]
+        tag_html = f'<span class="tag sm {tcls} btag">{sp(tag_ru, tag_en)}</span>' if tag_ru != "—" else '<span class="sm dim btag" data-text="—"></span>'
+        cls = "brow" + (" focus" if foc else "") + (" disabled" if dis else "")
+        rhtml += (f'<div class="{cls}"><span class="bfn sm">{sp(ru, en)}</span>'
+                  f'<span class="bch sm" data-text="{esc(ch)}"></span>'
+                  f'<span class="brng sm" data-text="{esc(rng)}"></span>{tag_html}</div>')
+    ax_bars = [
+        ("AUX1", 4, 100, 2000, True),
+        ("AUX2", 0, 4, 1000, False),
+        ("AUX3", 48, 52, 1500, False),
+        ("AUX4", 0, 4, 1000, False),
+    ]
+    ax_html = ""
+    for name, lo, hi, val, hot in ax_bars:
+        ax_html += (f'<div class="axbar{" hot" if hot else ""}"><span class="axname sm" data-text="{name}"></span>'
+                    f'<div class="axtrack"><div class="axfill" style="left:{lo}%;right:{100 - hi}%"></div></div>'
+                    f'<span class="axval sm" data-text="{val}"></span></div>')
+    return f"""
+<section class="screen" id="scr-BINDINGS">
+ <div class="hdr">
+   {sp("НАСТРОЙКИ ПУЛЬТА", "REMOTE SETTINGS", "h1 b")}
+   {sp("ПРИВЯЗКИ ФУНКЦИЙ · АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА", "FUNCTION BINDINGS · SWITCH AUTO-DETECT", "sub sm")}
+   <span class="right sm" data-text="AUX 1–12 · 8 SW"></span>
+ </div>
+ <div class="panel bind-left">
+   <span class="pt sm">{sp("ФУНКЦИИ И ПРИВЯЗКИ", "FUNCTIONS AND BINDINGS")}{fx(" / BIND", "dim")}</span>
+   <div class="cal-body">
+     <div class="bind-grid-hdr sm"><span>{sp("ФУНКЦИЯ", "FUNCTION")}</span><span>{sp("КАНАЛ", "CH")}</span><span>{sp("ДИАПАЗОН", "RANGE")}</span><span>{sp("ЭТАП", "STAGE")}</span></div>
+     {rhtml}
+     <div class="note-box sm" style="margin-top:10px">{sp("AUX1 (ARM) не используется меню; UI читает свитчи только вне FLIGHT и при cms_active = 0. Занятый канал требует подтверждения замены.", "AUX1 (ARM) is never used by UI menus; UI reads switches only outside FLIGHT and when cms_active = 0. A busy channel asks to confirm replacement.", wrap=490)}</div>
+   </div>
+ </div>
+ <div class="panel bind-right">
+   <span class="pt sm">{sp("АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА", "SWITCH AUTO-DETECT")}{fx(" / AUTO", "dim")}</span>
+   <div class="cal-body">
+     <div class="calkv"><span class="k sm">{sp("Функция", "Function")}</span><span class="v sm b">{sp("ARM", "ARM")}</span></div>
+     <div class="calkv"><span class="k sm">{sp("Канал", "Channel")}</span><span class="v sm">{sp("AUX 1 · ожидание", "AUX 1 · waiting")}</span></div>
+     <div class="detectbox" style="margin-top:10px;padding:8px 12px">
+       <div class="dtitle sm">{sp("НАЖМИТЕ ПЕРЕКЛЮЧАТЕЛЬ ARM", "FLIP THE ARM SWITCH")}</div>
+       <div class="sm">{sp("Удерживайте 0.3 с; захват по фронту.", "Hold 0.3 s; capture on the edge.", wrap=470)}</div>
+       <div class="mini-progress" style="margin-top:6px"><div class="fill" style="width:40%;background:var(--amber)"></div></div>
+       <div class="sm dim" style="margin-top:4px">{sp("ОЖИДАНИЕ ВВОДА… 4 с / 10 с", "WAITING FOR INPUT… 4 s / 10 s")}</div>
+     </div>
+     <div style="margin-top:8px">{ax_html}</div>
+     <div class="calkv" style="margin-top:4px"><span class="k sm">{sp("Результат", "Result")}</span><span class="v sm ok">{sp("AUX 1 · ↑ · 1700–2100", "AUX 1 · ↑ · 1700–2100")}</span></div>
+     <div style="display:flex; gap:8px; margin-top:8px"><div class="btn" style="height:36px"><span class="sm">{sp("ОТМЕНА", "CANCEL")}</span></div><div class="btn focus" style="height:36px"><span class="sm b">{sp("ПОВТОРИТЬ", "RETRY")}</span></div></div>
+     <div class="sm dim" style="margin-top:8px">{sp("Таймаут 10 с → возврат без изменения привязки; занятый канал → подтверждение замены.", "10 s timeout → return without changing the binding; busy channel → confirm replacement.", wrap=470)}</div>
+   </div>
+ </div>
+ {hintbar([("Esc", "отмена", "cancel"), ("Enter", "назначить", "assign"), ("Del", "сброс", "clear")])}
+</section>"""
+
+
+# ---------------------------------------------------------------- SCROLLBARS
+def screen_scrollbars():
+    rows_html = ""
+    for i in range(1, 17):
+        foc = ' focus' if i == 5 else ''
+        rows_html += (f'<div class="srow{foc}"><span class="sk sm">{sp("Параметр", "Option")}{fx(f" {i:02d}")}</span>'
+                      f'<span class="sv"><span class="arr off"></span><span class="val sm">{sp("ВКЛ", "ON")}</span><span class="arr off"></span></span></div>')
+    presets = ['3" CINEWHOOP', '5" FREESTYLE', '7" LONG-RANGE', "APEX 5", "SOURCE ONE V5", "IFLIGHT XL5", "RACE RING", "BANDO", "USER 1"]
+    mini_rows = ""
+    for i, p in enumerate(presets):
+        foc = ' focus' if i == 1 else ''
+        mini_rows += f'<div class="mini-row{foc}" style="height:28px"><span class="sm">{fx(p)}</span></div>'
+
+    def sample(cls, label_ru, label_en):
+        return (f'<div style="width:72px"><div class="sbar-sample {cls}" style="height:64px">'
+                f'<div class="vtrack"></div><div class="vthumb" style="top:8px;height:22px"></div></div>'
+                f'<div class="sm dim" style="margin-top:4px">{sp(label_ru, label_en)}</div></div>')
+
+    samples = (sample("", "ОБЫЧН.", "IDLE") + sample("hover", "НАВЕД.", "HOVER") +
+               sample("active", "АКТИВ.", "ACTIVE") + sample("disabled", "ОТКЛ.", "DISABLED"))
+
+    return f"""
+<section class="screen" id="scr-SCROLLBARS">
+ <div class="hdr">
+   {sp("СКРОЛЛБАРЫ", "SCROLLBARS", "h1 b")}
+   {sp("МАЛЕНЬКИЕ ОКНА · ПЕРЕПОЛНЕНИЕ · 640×360", "SMALL WINDOWS · OVERFLOW · 640×360", "sub sm")}
+   <span class="right sm">{sp("ТРЕК 16 px · ПОЛЗУНОК ≥ 24 px", "TRACK 16 px · THUMB ≥ 24 px")}</span>
+ </div>
+ <div class="panel scr-left">
+   <span class="pt sm">{sp("СПИСОК НАСТРОЕК · 16 СТРОК", "SETTINGS LIST · 16 ROWS")}{sp(" / 9 ВИДНО", " / 9 VISIBLE", "dim")}</span>
+   <div class="scrollbox" style="position:absolute;left:18px;right:18px;top:44px;bottom:58px">
+     <div class="scrollview">
+       <div class="scrollinner" style="margin-top:-176px">{rows_html}</div>
+     </div>
+     <div class="vscroll">
+       <div class="varr sm" data-text="↑"></div>
+       <div class="vtrack"><div class="vthumb" style="top:78px;height:270px"></div></div>
+       <div class="varr sm" data-text="↓"></div>
+     </div>
+   </div>
+   <div class="foot sm">{sp("Фокус виден; колесо — 1 строка; PgUp/PgDn — страница.", "Focus stays visible; wheel — 1 row; PgUp/PgDn — page.")}</div>
+ </div>
+ <div class="panel scr-right-top">
+   <span class="pt sm">{sp("МОДАЛКА · ПЕРЕПОЛНЕНИЕ", "MODAL · OVERFLOW")}{fx(" / SELECT", "dim")}</span>
+   <div class="smodal" style="position:absolute;left:20px;right:20px;top:42px;bottom:14px">
+     <div class="sm amber b" style="position:absolute;left:14px;top:10px">{sp("ВЫБЕРИТЕ ПРЕСЕТ", "CHOOSE PRESET")}</div>
+     <div class="scrollbox" style="position:absolute;left:12px;right:12px;top:32px;bottom:44px">
+       <div class="scrollview"><div class="scrollinner" style="margin-top:-56px">{mini_rows}</div></div>
+       <div class="vscroll">
+         <div class="varr sm" data-text="↑"></div>
+         <div class="vtrack"><div class="vthumb active" style="top:26px;height:30px"></div></div>
+         <div class="varr sm" data-text="↓"></div>
+       </div>
+     </div>
+     <div style="position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:8px"><div class="btn" style="height:28px"><span class="sm">{sp("ОТМЕНА", "CANCEL")}</span></div><div class="btn focus" style="height:28px"><span class="sm b">{sp("ВЫБРАТЬ", "SELECT")}</span></div></div>
+   </div>
+ </div>
+ <div class="panel scr-right-bot">
+   <span class="pt sm">{sp("СОСТОЯНИЯ И ПРАВИЛА", "STATES AND RULES")}{fx(" / 640×360", "dim")}</span>
+   <div class="cal-body">
+     <div style="display:flex; gap:10px">{samples}</div>
+     <div style="margin-top:10px">
+       <div class="legend-row sm">{sp("Контент помещается → скрыт; переполнение → трек виден.", "Content fits → hidden; overflow → track visible.", wrap=520)}</div>
+       <div class="legend-row sm">{sp("Колесо — 1 строка; PgUp/PgDn — страница; ↑↓ — фокус.", "Wheel — 1 row; PgUp/PgDn — page; ↑↓ — focus.", wrap=520)}</div>
+       <div class="legend-row sm">{sp("Трек 16 px (8 px при 640×360); ползунок ≥ 24 px; без скруглений.", "Track 16 px (8 px at 640×360); thumb ≥ 24 px; no rounding.", wrap=520)}</div>
+       <div class="legend-row sm dim">{sp("Контраст: dim/bg2 6.06:1 · ok 10.5:1 · amber 10.9:1.", "Contrast: dim/bg2 6.06:1 · ok 10.5:1 · amber 10.9:1.", wrap=520)}</div>
+     </div>
+   </div>
+ </div>
+ {hintbar([("↑↓", "фокус", "focus"), ("PgUp/PgDn", "страница", "page"), ("Колесо", "строка", "row"), ("Esc", "назад", "back")])}
+</section>"""
+
+
 # ---------------------------------------------------------------- PID_RATES
 def screen_pid():
     def prow(axis, p, i, d, ff, sel=None):
         cells = []
         for idx, v in enumerate([p, i, d, ff]):
             if sel == idx:
-                cells.append(f'<span class="pcell"><span class="pcell sel" data-text="{esc(str(v))}"></span></span>')
+                cells.append(f'<span class="pcell sel"><span data-text="{esc(str(v))}"></span></span>')
             else:
-                cells.append(f'<span class="pcell" data-text="{esc(str(v))}"></span>')
+                cells.append(f'<span class="pcell"><span data-text="{esc(str(v))}"></span></span>')
         return f'<div class="ptable-row"><span class="pcell label">{fx(axis)}</span>{"".join(cells)}</div>'
     rows = (prow("ROLL", 45, 80, 30, 120, sel=0) + prow("PITCH", 47, 84, 34, 125) + prow("YAW", 45, 80, 0, 120))
     filters = [
@@ -567,7 +816,7 @@ def screen_pid():
  <div class="panel pid-panel">
    <span class="pt sm">{sp("PID", "PID")}{fx(" / PID TUNING", "dim")}</span>
    <div class="pid-table">
-     <div class="ptable-hdr sm"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell" data-text="P"></span><span class="pcell" data-text="I"></span><span class="pcell" data-text="D"></span><span class="pcell" data-text="FF"></span></div>
+     <div class="ptable-hdr sm"><span class="pcell label">{sp("ОСЬ", "AXIS")}</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>
      {rows}
    </div>
    <div class="pid-filters">
@@ -575,9 +824,9 @@ def screen_pid():
      {fhtml}
    </div>
    <div class="abs sm dim" style="left:24px;right:24px;bottom:56px">
-     {sp("Значения — иллюстрация (типовые для 5\" 6S); реальные гейны — из профиля Betaflight. Макет для будущей реализации.", "Values are illustrative (typical for 5\" 6S); real gains come from the Betaflight profile. Mockup for future implementation.", wrap=700)}
+     {sp("Значения — иллюстрация (5\" 6S); гейны — из профиля Betaflight.", "Values are illustrative (5\" 6S); gains come from the Betaflight profile.", wrap=700)}
    </div>
-   <div class="foot sm">{sp("PID Roll/Pitch/Yaw P/I/D/FF; фильтры гиро/D-term/dynamic notch/RPM. В MVP недоступно.", "PID Roll/Pitch/Yaw P/I/D/FF; gyro/D-term/dynamic notch/RPM filters. Not available in MVP.")}</div>
+   <div class="foot sm">{sp("PID P/I/D/FF; фильтры гиро/D-term/notch/RPM. В MVP недоступно.", "PID P/I/D/FF; gyro/D-term/notch/RPM filters. Not available in MVP.", wrap=700)}</div>
  </div>
  <div class="panel rates-panel">
    <span class="pt sm">{sp("РЕЙТЫ", "RATES")}{fx(" / RATES", "dim")}</span>
@@ -593,10 +842,10 @@ def screen_pid():
      <div class="rrow"><span class="sm">{sp("EXPO", "EXPO")}</span><span class="sm">{fx("← 0.00 →")}</span></div>
      <div class="rrow" style="border-bottom:none"><span class="sm">{sp("ОСЬ", "AXIS")}</span><span class="sm">{sp("ROLL / PITCH / YAW", "ROLL / PITCH / YAW")}</span></div>
      <div class="sm dim" style="margin-top:14px">
-       {sp("Rates и throttle curve — иллюстрация; за основу — Betaflight 4.5.1 defaults.", "Rates and throttle curve are illustrative; based on Betaflight 4.5.1 defaults.", wrap=330)}
+       {sp("Rates и throttle — иллюстрация; Betaflight 4.5.1 defaults.", "Rates and throttle — illustrative; Betaflight 4.5.1 defaults.", wrap=330)}
      </div>
    </div>
-   <div class="foot sm">{sp("Профили PID/рейтов 1–3. В MVP недоступно.", "PID/rate profiles 1–3. Not available in MVP.")}</div>
+   <div class="foot sm">{sp("Профили PID/рейтов 1–3. Не в MVP.", "PID/rate profiles 1–3. Not in MVP.")}</div>
  </div>
  {hintbar([("↑↓", "строка", "row"), ("←→", "значение", "value"), ("Q/E", "раздел", "section"), ("S", "применить", "apply"), ("Esc", "назад", "back")])}
 </section>"""
@@ -695,8 +944,8 @@ def comp_card(pos, title_ru, title_en, body, extra_cls=""):
 
 
 def comp_title(idx):
-    return (f'<div class="comp-title"><span class="b" data-ru="ЭЛЕМЕНТЫ / COMPONENTS · ЧАСТЬ {idx}/2" '
-            f'data-en="ELEMENTS / COMPONENTS · PART {idx}/2"></span>'
+    return (f'<div class="comp-title"><span class="b" data-ru="ЭЛЕМЕНТЫ / COMPONENTS · ЧАСТЬ {idx}/3" '
+            f'data-en="ELEMENTS / COMPONENTS · PART {idx}/3"></span>'
             f'<span class="sub sm" data-ru="ВСЕ ТЕКСТЫ — АТЛАС IBM PLEX SANS 8–24 px AA · ХОЛСТ 1280×720 · ПОЛЯ 64×36" '
             f'data-en="ALL TEXT FROM IBM PLEX SANS ATLAS 8–24 px AA · 1280×720 CANVAS · 64×36 MARGINS"></span>'
             f'<span class="right sm" data-text="night-crt-osd"></span></div>')
@@ -851,6 +1100,83 @@ def screen_comp2(variant):
 </section>"""
 
 
+def screen_comp3():
+    steps = ""
+    for st, mark, ru, en, meta in (("done", "✓", "Центр", "Center", "OK"),
+                                  ("cur", ">", "Края", "Extremes", "3/6"),
+                                  ("todo", "·", "Газ", "Throttle", "0")):
+        steps += (f'<div class="step {st}" style="height:24px"><span class="snum sm" data-text="{mark}"></span>'
+                  f'<span class="stitle sm">{sp(ru, en)}</span><span class="smeta sm" data-text="{meta}"></span></div>')
+    c1 = comp_card(
+        "left:64px;top:84px;width:368px;height:164px", "КАЛИБРОВКА: ШАГИ / ПРОГРЕСС", "CALIBRATION: STEPS / PROGRESS",
+        steps +
+        '<div class="mini-progress" style="margin-top:8px"><div class="fill" style="width:50%"></div></div>'
+        '<div class="sm dim" style="margin-top:4px">' + sp("Шаг 3/6 · таймаут 20 с · Esc — отмена", "Step 3/6 · 20 s timeout · Esc cancels") + '</div>')
+    c2 = comp_card(
+        "left:456px;top:84px;width:368px;height:164px", "ИНДИКАТОР СТИКА · MODE 2", "STICK INDICATOR · MODE 2",
+        '<div class="sticks-pair sticks-wide">'
+        '<div class="stickwrap"><div class="sticklbl sm">' + sp("ГАЗ 47 % · РЫСК 0", "THR 47 % · YAW 0") + '</div>' + stickbox("thr", 50, 53, True, ticks=True) + '<div class="stickst sm">' + sp("ЦЕНТР ПО РЫСК", "YAW CENTER") + '</div></div>'
+        '<div class="stickwrap"><div class="sticklbl sm">' + sp("КРЕН / ТАНГАЖ", "ROLL / PITCH") + '</div>' + stickbox("center", 62, 38, True) + '<div class="stickst sm">' + sp("DEADZONE 15 %", "DEADZONE 15 %") + '</div></div>'
+        '</div>')
+    c3 = comp_card(
+        "left:848px;top:84px;width:368px;height:164px", "СТИКИ В ПОЛЁТЕ · ARM / DISARM", "FLIGHT STICKS · ARM / DISARM",
+        '<div class="sticks-pair" style="gap:8px">'
+        '<div class="stickwrap"><div class="sticklbl sm" data-text="M2 ARM"></div>' + stickbox("thr", 50, 53, True, ticks=True) + '<div class="stickst sm" data-text="ARMED"></div></div>'
+        '<div class="stickwrap disarm"><div class="sticklbl sm" data-text="M2 OFF"></div>' + stickbox("thr", 50, 100, False, ticks=True) + '<div class="stickst sm" data-text="DISARMED"></div></div>'
+        '<div class="stickwrap"><div class="sticklbl sm" data-text="M1 ARM"></div>' + stickbox("center", 38, 62, True) + '<div class="stickst sm" data-text="ARMED"></div></div>'
+        '</div>')
+    c4 = comp_card(
+        "left:64px;top:264px;width:368px;height:164px", "КАНАЛ КАЛИБРОВКИ", "CALIBRATION CHANNEL",
+        '<div class="calchan"><span class="cname sm" data-text="ROLL"></span><div class="calbar"><span class="cap" style="left:4%;right:4%"></span><span class="zeroline"></span><span class="live" style="left:82%"></span></div><span class="cval sm" data-text="1503"></span></div>'
+        '<div class="calchan"><span class="cname sm" data-text="THR"></span><div class="calbar"><span class="cap" style="left:4%;right:4%"></span><span class="live" style="left:92%"></span></div><span class="cval sm" data-text="1992"></span></div>'
+        '<div class="sm dim" style="margin-top:8px">' + sp("MIN / CENTER / MAX; live-маркер янтарный.", "MIN / CENTER / MAX; amber live marker.") + '</div>')
+    c5 = comp_card(
+        "left:456px;top:264px;width:368px;height:164px", "АВТООПРЕДЕЛЕНИЕ ТУМБЛЕРА", "SWITCH AUTO-DETECT",
+        '<div class="detectbox" style="padding:8px 10px"><div class="dtitle sm">' + sp("НАЖМИТЕ ПЕРЕКЛЮЧАТЕЛЬ", "FLIP THE SWITCH") + '</div>'
+        '<div class="sm">' + sp("Канал и направление — по фронту.", "Channel and direction on edge.") + '</div>'
+        '<div class="mini-progress" style="margin-top:6px"><div class="fill" style="width:40%;background:var(--amber)"></div></div>'
+        '<div class="sm dim" style="margin-top:4px">' + sp("ОЖИДАНИЕ 4 с / 10 с", "WAITING 4 s / 10 s") + '</div></div>')
+    c6 = comp_card(
+        "left:848px;top:264px;width:368px;height:164px", "ПРИВЯЗКИ: СТРОКИ И СТАТУСЫ", "BINDING ROWS / STATES",
+        '<div class="bind-mini">'
+        '<div class="brow focus" style="height:28px"><span class="bfn sm" data-text="ARM"></span><span class="bch sm" data-text="AUX 1"></span><span class="brng sm" data-text="1700–2100"></span><span class="tag ok sm btag" data-text="MVP"></span></div>'
+        '<div class="brow" style="height:28px"><span class="bfn sm" data-text="FLIP / TURTLE"></span><span class="bch sm" data-text="AUX 4"></span><span class="brng sm" data-text="1700–2100"></span><span class="tag warn sm btag" data-text="POST-MVP"></span></div>'
+        '<div class="brow" style="height:28px"><span class="bfn sm">' + sp("КОНФЛИКТ AUX 1", "AUX 1 CONFLICT") + '</span><span class="bch sm" data-text="AUX 1"></span><span class="brng sm" data-text="—"></span><span class="tag err sm btag">' + sp("ЗАНЯТ", "BUSY") + '</span></div>'
+        '</div>'
+        '<div class="sm dim" style="margin-top:6px">' + sp("Занятый канал → подтверждение замены.", "Busy channel → confirm replacement.") + '</div>')
+    c7 = comp_card(
+        "left:64px;top:444px;width:368px;height:176px", "СКРОЛЛБАР: СОСТОЯНИЯ", "SCROLLBAR: STATES",
+        '<div style="display:flex;gap:12px">'
+        + ''.join(f'<div style="width:66px"><div class="sbar-sample {cls}" style="height:64px"><div class="vtrack"></div><div class="vthumb" style="top:8px;height:22px"></div></div><div class="sm dim" style="margin-top:4px">{sp(ru, en)}</div></div>'
+                  for cls, ru, en in (("", "ОБЫЧН.", "IDLE"), ("hover", "НАВЕД.", "HOVER"), ("active", "АКТИВ.", "ACTIVE"), ("disabled", "ОТКЛ.", "DISABLED")))
+        + '</div>'
+        '<div class="sm dim" style="margin-top:6px">' + sp("Трек 16 px; ползунок ≥ 24 px.", "Track 16 px; thumb ≥ 24 px.") + '</div>')
+    mini_rows = ""
+    for i, name in enumerate(['3" CINEWHOOP', '5" FREESTYLE', '7" LONG-RANGE', "APEX 5", "SOURCE ONE V5", "IFLIGHT XL5"]):
+        mini_rows += f'<div class="mini-row{" focus" if i == 1 else ""}" style="height:24px"><span class="sm">{fx(name)}</span></div>'
+    c8 = comp_card(
+        "left:456px;top:444px;width:368px;height:176px", "СКРОЛЛБАР: СПИСОК С ПЕРЕПОЛНЕНИЕМ", "SCROLLBAR: OVERFLOW LIST",
+        '<div class="scrollbox" style="height:78px;border:1px solid var(--line);background:var(--bg2)">'
+        '<div class="scrollview">' + f'<div class="scrollinner" style="margin-top:-24px">{mini_rows}</div>' + '</div>'
+        '<div class="vscroll"><div class="varr sm" data-text="↑"></div><div class="vtrack"><div class="vthumb active" style="top:8px;height:24px"></div></div><div class="varr sm" data-text="↓"></div></div>'
+        '</div>'
+        '<div class="sm dim" style="margin-top:6px">' + sp("6 строк в окне 78 px: полоса видна, фокус не теряется.", "6 rows in a 78 px window: bar visible, focus stays.", wrap=330) + '</div>')
+    c9 = comp_card(
+        "left:848px;top:444px;width:368px;height:176px", "ТАБЛИЦА PID: ЛЕВАЯ СЕТКА", "PID TABLE: LEFT GRID",
+        '<div class="pt-mini pid-table" style="position:relative;left:0;top:0;right:auto">'
+        '<div class="ptable-hdr sm"><span class="pcell label">' + sp("ОСЬ", "AXIS") + '</span><span class="pcell"><span data-text="P"></span></span><span class="pcell"><span data-text="I"></span></span><span class="pcell"><span data-text="D"></span></span><span class="pcell"><span data-text="FF"></span></span></div>'
+        '<div class="ptable-row"><span class="pcell label" data-text="ROLL"></span><span class="pcell sel"><span data-text="45"></span></span><span class="pcell"><span data-text="80"></span></span><span class="pcell"><span data-text="30"></span></span><span class="pcell"><span data-text="120"></span></span></div>'
+        '<div class="ptable-row"><span class="pcell label" data-text="PITCH"></span><span class="pcell"><span data-text="47"></span></span><span class="pcell"><span data-text="84"></span></span><span class="pcell"><span data-text="34"></span></span><span class="pcell"><span data-text="125"></span></span></div>'
+        '</div>'
+        '<div class="sm dim" style="margin-top:6px">' + sp("Выравнивание по левому краю во всех ячейках; границы — тот же пунктир.", "Left-aligned in every cell; borders use the same dotted line.", wrap=330) + '</div>')
+    return f"""
+<section class="screen" id="scr-COMP_3">
+ {comp_title(3)}
+ {c1}{c2}{c3}{c4}{c5}{c6}{c7}{c8}{c9}
+ {hintbar([(None, "КАРТОЧКИ: калибровка, стики, каналы, автоопределение, привязки, скроллбары, PID-таблица", "CARDS: calibration, sticks, channels, auto-detect, bindings, scrollbars, PID table")])}
+</section>"""
+
+
 PALETTES = {
     "fosfor": {"bg": "#050A0C", "panel": "#0C1B1F", "line2": "#2B6A6E", "hi": "#D8F4EC", "amber": "#FFC24D", "ok": "#35E29A", "cyan": "#4BE0FF", "err": "#FF5A36"},
 }
@@ -860,6 +1186,7 @@ def all_screens(variant):
     parts = [
         screen_main(), screen_levels(), screen_flight(), screen_pause(), screen_modals(),
         screen_settings_ui(), screen_settings_gfx(), screen_settings_input(),
+        screen_calibration(), screen_bindings(), screen_scrollbars(),
         screen_settings_drone(), screen_settings_a11y(), screen_settings_sys(),
         screen_pid(), screen_garage(), screen_boot(),
     ]
@@ -916,7 +1243,8 @@ def main():
         idx = page(v, f"FuckPV · {v['title_ru']} · UI mockups", all_screens(v))
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(idx)
-        comp = page(v, f"FuckPV · {v['title_ru']} · Components", screen_comp1() + "\n" + screen_comp2(v), True)
+        comp = page(v, f"FuckPV · {v['title_ru']} · Components",
+                    screen_comp1() + "\n" + screen_comp2(v) + "\n" + screen_comp3(), True)
         with open(os.path.join(d, "components.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(comp)
         print("built", v["id"])
