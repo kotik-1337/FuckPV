@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""shot_matrix.py — съёмка всех экранов всех вариантов на 3 разрешениях через headless Edge.
+"""shot_matrix.py — съёмка всех экранов макета на 3 разрешениях через headless Edge.
 
 Не является частью поставки макетов: вспомогательный инструмент проверки (Windows).
-Запуск: python tools/shot_matrix.py <out_dir> [--variants v1-fosfor,...] [--screens MAIN,...] [--langs ru,en] [--res 640x360,1280x720,1920x1080]
+Запуск: python tools/shot_matrix.py <out_dir> [--variants fosfor] [--screens MAIN,...] [--langs ru,en] [--res 640x360,1280x720,1920x1080]
 Пишет PNG в out_dir (вне репозитория), печатает сводку размеров.
 """
 import concurrent.futures
@@ -48,7 +48,7 @@ def shot(args):
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("TEMP", "."), "shots06")
     os.makedirs(out_dir, exist_ok=True)
-    variants = ["v1-fosfor", "v2-amber", "v3-cyan"]
+    variants = ["fosfor"]
     screens = SCREENS
     langs = ["ru", "en"]
     res_list = list(RES.keys())

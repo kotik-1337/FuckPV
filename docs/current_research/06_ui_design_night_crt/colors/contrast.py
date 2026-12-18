@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""contrast.py — расчёт контраста WCAG 2.x для палитр вариантов 06_ui_design_night_crt.
+"""contrast.py — расчёт контраста WCAG 2.x для палитры дизайна 06_ui_design_night_crt.
 
 Формула из WCAG 2.1 (relative luminance, sRGB):
   L = 0.2126 R + 0.7152 G + 0.0722 B,  c = c8/255; c <= 0.03928 ? c/12.92 : ((c+0.055)/1.055)^2.4
@@ -12,29 +12,13 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PALETTES = {
-    "v1-fosfor": {
+    "fosfor": {
         "bg": "#050A0C", "bg2": "#081215", "panel": "#0C1B1F", "panel2": "#0F2E2C",
         "line": "#16363C", "line2": "#2B6A6E", "hi": "#D8F4EC", "dim": "#6E9A94",
         "ok": "#35E29A", "amber": "#FFC24D", "cyan": "#4BE0FF", "err": "#FF5A36", "warn": "#FFD23F",
         "focus_bg": "#FFC24D", "focus_fg": "#050A0C", "hint_bg": "#081215",
         "focus_text": "#050A0C", "focus_dim": "#050A0C", "focus_accent": "#050A0C",
         "dim_on_focus": "#6E9A94",
-    },
-    "v2-amber": {
-        "bg": "#0A0704", "bg2": "#120C06", "panel": "#1A1108", "panel2": "#281A0B",
-        "line": "#3D2811", "line2": "#7A541F", "hi": "#FFE9C7", "dim": "#B08F5E",
-        "ok": "#D7E06A", "amber": "#FFB547", "cyan": "#8FE3C0", "err": "#FF5A36", "warn": "#FFD23F",
-        "focus_bg": "#281A0B", "focus_fg": "#FFB547", "hint_bg": "#120C06",
-        "focus_text": "#FFB547", "focus_dim": "#FFB547", "focus_accent": "#FFB547",
-        "dim_on_focus": "#FFB547",
-    },
-    "v3-cyan": {
-        "bg": "#04080D", "bg2": "#08131C", "panel": "#0D1D2A", "panel2": "#123044",
-        "line": "#1E3A52", "line2": "#3C7EA6", "hi": "#E6F6FF", "dim": "#86A9BE",
-        "ok": "#35E29A", "amber": "#FFC24D", "cyan": "#4BE0FF", "err": "#FF5A36", "warn": "#FFD23F",
-        "focus_bg": "#4BE0FF", "focus_fg": "#04080D", "hint_bg": "#08131C",
-        "focus_text": "#04080D", "focus_dim": "#04080D", "focus_accent": "#04080D",
-        "dim_on_focus": "#86A9BE",
     },
 }
 
@@ -99,13 +83,12 @@ def main():
     with open(os.path.join(ROOT, "colors", "contrast_report.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    md = ["# Контраст вариантов (WCAG 2.1, sRGB)", "",
-          "| Пара | V1 Фосфор | V2 Янтарь | V3 Циан |",
-          "|---|---:|---:|---:|"]
-    keys = list(report["variants"]["v1-fosfor"]["contrast"].keys())
+    md = ["# Контраст (WCAG 2.1, sRGB)", "",
+          "| Пара | Фосфор |",
+          "|---|---:|"]
+    keys = list(report["variants"]["fosfor"]["contrast"].keys())
     for k in keys:
-        md.append(f"| `{k}` | {report['variants']['v1-fosfor']['contrast'][k]} | "
-                  f"{report['variants']['v2-amber']['contrast'][k]} | {report['variants']['v3-cyan']['contrast'][k]} |")
+        md.append(f"| `{k}` | {report['variants']['fosfor']['contrast'][k]} |")
     with open(os.path.join(ROOT, "colors", "contrast_report.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(md) + "\n")
     for name, v in report["variants"].items():

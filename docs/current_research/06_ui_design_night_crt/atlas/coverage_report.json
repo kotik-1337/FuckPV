@@ -33,15 +33,15 @@
   "html": [
     {
       "file": "index.html",
-      "strings": 72,
-      "ru_strings": 33,
-      "en_strings": 33,
-      "used_codepoints": 127,
+      "strings": 64,
+      "ru_strings": 29,
+      "en_strings": 29,
+      "used_codepoints": 122,
       "missing": {},
       "errors": []
     },
     {
-      "file": "variants/v1-fosfor/index.html",
+      "file": "variants/fosfor/index.html",
       "strings": 1074,
       "ru_strings": 400,
       "en_strings": 400,
@@ -50,43 +50,7 @@
       "errors": []
     },
     {
-      "file": "variants/v1-fosfor/components.html",
-      "strings": 289,
-      "ru_strings": 108,
-      "en_strings": 108,
-      "used_codepoints": 153,
-      "missing": {},
-      "errors": []
-    },
-    {
-      "file": "variants/v2-amber/index.html",
-      "strings": 1074,
-      "ru_strings": 400,
-      "en_strings": 400,
-      "used_codepoints": 160,
-      "missing": {},
-      "errors": []
-    },
-    {
-      "file": "variants/v2-amber/components.html",
-      "strings": 289,
-      "ru_strings": 108,
-      "en_strings": 108,
-      "used_codepoints": 153,
-      "missing": {},
-      "errors": []
-    },
-    {
-      "file": "variants/v3-cyan/index.html",
-      "strings": 1074,
-      "ru_strings": 400,
-      "en_strings": 400,
-      "used_codepoints": 160,
-      "missing": {},
-      "errors": []
-    },
-    {
-      "file": "variants/v3-cyan/components.html",
+      "file": "variants/fosfor/components.html",
       "strings": 289,
       "ru_strings": 108,
       "en_strings": 108,
@@ -101,15 +65,7 @@
       "errors": []
     },
     {
-      "file": "variants/v1-fosfor/style.css",
-      "errors": []
-    },
-    {
-      "file": "variants/v2-amber/style.css",
-      "errors": []
-    },
-    {
-      "file": "variants/v3-cyan/style.css",
+      "file": "variants/fosfor/style.css",
       "errors": []
     },
     {

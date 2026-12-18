@@ -23,7 +23,7 @@ for rel in ("index.html",):
         HTML_FILES.append(p)
 for v in sorted(os.listdir(os.path.join(ROOT, "variants"))):
     vd = os.path.join(ROOT, "variants", v)
-    if os.path.isdir(vd) and v.startswith("v"):
+    if os.path.isdir(vd):
         for name in ("index.html", "components.html"):
             p = os.path.join(vd, name)
             if os.path.exists(p):

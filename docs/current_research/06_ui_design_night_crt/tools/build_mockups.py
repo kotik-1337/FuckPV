@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_mockups.py — детерминированный генератор HTML-макетов 06_ui_design_night_crt.
 
-Пишет в variants/<variant>/index.html и components.html из общих описателей экранов.
+Пишет в variants/fosfor/index.html и components.html из общих описателей экранов.
 Весь видимый текст — только через [data-ru]/[data-en]/[data-text] (рендерер atlas-text.js).
 Без внешних ссылок и без CSS-шрифтов. Запуск: python tools/build_mockups.py
 """
@@ -12,28 +12,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 VARIANTS = [
     {
-        "id": "v1-fosfor",
-        "title_ru": "V1 · ФОСФОР (night-crt-osd)",
-        "title_en": "V1 · PHOSPHOR (night-crt-osd)",
+        "id": "fosfor",
+        "title_ru": "ФОСФОР (night-crt-osd)",
+        "title_en": "PHOSPHOR (night-crt-osd)",
         "name_ru": "ФОСФОР",
         "name_en": "PHOSPHOR",
-        "short": "V1",
-    },
-    {
-        "id": "v2-amber",
-        "title_ru": "V2 · ЯНТАРЬ (night-crt-osd)",
-        "title_en": "V2 · AMBER (night-crt-osd)",
-        "name_ru": "ЯНТАРЬ",
-        "name_en": "AMBER",
-        "short": "V2",
-    },
-    {
-        "id": "v3-cyan",
-        "title_ru": "V3 · ЦИАН (night-crt-osd)",
-        "title_en": "V3 · CYAN (night-crt-osd)",
-        "name_ru": "ЦИАН",
-        "name_en": "CYAN",
-        "short": "V3",
     },
 ]
 
@@ -840,7 +823,7 @@ def screen_comp2(variant):
         '<div class="typo-line"><span class="typo-box"><span class="b">' + sp("ЖИРНЫЙ = ДВОЙНОЙ ЭМИТ +1 px", "BOLD = DOUBLE EMIT +1 px") + '</span></span></div>'
         '<div class="sm dim">' + sp("Атлас 256×256 R8, 1 бит/пиксель, NEAREST.", "Atlas 256×256 R8, 1 bpp, NEAREST.") + '</div>')
     c8 = comp_card(
-        "left:456px;top:444px;width:368px;height:176px", "ПАЛИТРА ВАРИАНТА", "VARIANT PALETTE",
+        "left:456px;top:444px;width:368px;height:176px", "ПАЛИТРА", "PALETTE",
         '<div class="swatch sm"><span class="sq" style="background:var(--bg)"></span>' + fx("bg " + pal["bg"]) +
         '<span class="sq" style="background:var(--panel)"></span>' + fx("panel " + pal["panel"]) + '</div>'
         '<div class="swatch sm"><span class="sq" style="background:var(--line2)"></span>' + fx("line2 " + pal["line2"]) +
@@ -863,9 +846,7 @@ def screen_comp2(variant):
 
 
 PALETTES = {
-    "v1-fosfor": {"bg": "#050A0C", "panel": "#0C1B1F", "line2": "#2B6A6E", "hi": "#D8F4EC", "amber": "#FFC24D", "ok": "#35E29A", "cyan": "#4BE0FF", "err": "#FF5A36"},
-    "v2-amber": {"bg": "#0A0704", "panel": "#1A1108", "line2": "#7A541F", "hi": "#FFE9C7", "amber": "#FFB547", "ok": "#D7E06A", "cyan": "#8FE3C0", "err": "#FF5A36"},
-    "v3-cyan": {"bg": "#04080D", "panel": "#0D1D2A", "line2": "#3C7EA6", "hi": "#E6F6FF", "amber": "#FFC24D", "ok": "#35E29A", "cyan": "#4BE0FF", "err": "#FF5A36"},
+    "fosfor": {"bg": "#050A0C", "panel": "#0C1B1F", "line2": "#2B6A6E", "hi": "#D8F4EC", "amber": "#FFC24D", "ok": "#35E29A", "cyan": "#4BE0FF", "err": "#FF5A36"},
 }
 
 

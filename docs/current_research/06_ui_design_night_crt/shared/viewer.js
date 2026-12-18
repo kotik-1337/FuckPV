@@ -1,4 +1,4 @@
-/* viewer.js — логика офлайн-просмотрщика: вариант / экран / язык / разрешение / safe area. */
+/* viewer.js — логика офлайн-просмотрщика: экран / язык / разрешение / safe area. */
 (function () {
   'use strict';
   var RES = { '640x360': [640, 360], '1280x720': [1280, 720], '1920x1080': [1920, 1080] };
@@ -6,22 +6,21 @@
     var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
     return m ? decodeURIComponent(m[1]) : null;
   }
+  var VARIANT = 'fosfor';
   var state = {
-    v: qs('v') || 'v1-fosfor',
     s: qs('s') || 'MAIN',
     l: (qs('l') === 'en') ? 'en' : 'ru',
     r: RES[qs('r')] ? qs('r') : '1280x720',
     safe: qs('safe') === '1'
   };
-  if (!/^v[123]-/.test(state.v)) state.v = 'v1-fosfor';
 
   function iframeUrl() {
     var res = state.r;
     if (state.s === 'COMPONENTS_1' || state.s === 'COMPONENTS_2') {
       var part = state.s === 'COMPONENTS_2' ? '2' : '1';
-      return 'variants/' + state.v + '/components.html?embed=1&part=' + part + '&lang=' + state.l + '&res=' + res + (state.safe ? '&safe=1' : '');
+      return 'variants/' + VARIANT + '/components.html?embed=1&part=' + part + '&lang=' + state.l + '&res=' + res + (state.safe ? '&safe=1' : '');
     }
-    return 'variants/' + state.v + '/index.html?embed=1&screen=' + encodeURIComponent(state.s) +
+    return 'variants/' + VARIANT + '/index.html?embed=1&screen=' + encodeURIComponent(state.s) +
       '&lang=' + state.l + '&res=' + res + (state.safe ? '&safe=1' : '');
   }
   function fit() {
@@ -44,9 +43,7 @@
     frame.style.imageRendering = 'pixelated';
   }
   function syncButtons() {
-    var all = document.querySelectorAll('[data-view-variant]');
-    for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-view-variant') === state.v);
-    all = document.querySelectorAll('[data-view-screen]');
+    var all = document.querySelectorAll('[data-view-screen]');
     for (var j = 0; j < all.length; j++) all[j].classList.toggle('on', all[j].getAttribute('data-view-screen') === state.s);
     all = document.querySelectorAll('[data-view-lang]');
     for (var k = 0; k < all.length; k++) all[k].classList.toggle('on', all[k].getAttribute('data-view-lang') === state.l);
@@ -55,10 +52,10 @@
     var sb = document.querySelector('[data-view-safe]');
     if (sb) sb.classList.toggle('on', state.safe);
     var link = document.getElementById('variant-link');
-    if (link) link.setAttribute('href', 'variants/' + state.v + '/index.html?screen=' + encodeURIComponent(state.s) + '&lang=' + state.l + '&res=' + state.r + '&safe=' + (state.safe ? '1' : '0'));
+    if (link) link.setAttribute('href', 'variants/' + VARIANT + '/index.html?screen=' + encodeURIComponent(state.s) + '&lang=' + state.l + '&res=' + state.r + '&safe=' + (state.safe ? '1' : '0'));
     var info = document.getElementById('frame-info');
     if (info) {
-      info.setAttribute('data-text', state.v + ' · ' + state.s + ' · ' + state.r + ' · ' + state.l.toUpperCase() + (state.safe ? ' · SAFE ON' : ''));
+      info.setAttribute('data-text', VARIANT + ' · ' + state.s + ' · ' + state.r + ' · ' + state.l.toUpperCase() + (state.safe ? ' · SAFE ON' : ''));
       if (window.MTText) window.MTText.renderElement(info);
     }
   }
@@ -85,7 +82,7 @@
     loadFrame().then(fit);
     if (push !== false) {
       try {
-        var q = '?v=' + encodeURIComponent(state.v) + '&s=' + encodeURIComponent(state.s) + '&l=' + state.l + '&r=' + state.r + (state.safe ? '&safe=1' : '');
+        var q = '?s=' + encodeURIComponent(state.s) + '&l=' + state.l + '&r=' + state.r + (state.safe ? '&safe=1' : '');
         history.replaceState(null, '', q);
       } catch (e) { /* file:// */ }
     }
@@ -100,7 +97,6 @@
         });
       }
     }
-    bind('[data-view-variant]', 'data-view-variant', function (v) { state.v = v; update(); });
     bind('[data-view-screen]', 'data-view-screen', function (s) { state.s = s; update(); });
     bind('[data-view-lang]', 'data-view-lang', function (l) {
       state.l = l;

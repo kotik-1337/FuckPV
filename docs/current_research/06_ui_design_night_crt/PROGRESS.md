@@ -11,19 +11,16 @@
 ## 1. Что уже сделано и лежит в ветке
 
 ### Макеты (HTML/CSS/JS, офлайн, без сети и CSS-шрифтов)
-- `index.html` — офлайн-просмотрщик: выбор варианта, экрана, языка RU/EN, разрешения
+- `index.html` — офлайн-просмотрщик: выбор экрана, языка RU/EN, разрешения
   `640×360` / `1280×720` / `1920×1080` (iframe ровно в разрешении, `ui_ui_scale=min(w/1280,h/720)`,
   `image-rendering: pixelated`), оверлей safe area.
-- Три различающихся варианта в рамках `night-crt-osd`:
-  - `variants/v1-fosfor/` — V1 «Фосфор» (зелёный фосфор);
-  - `variants/v2-amber/` — V2 «Янтарь»;
-  - `variants/v3-cyan/` — V3 «Циан».
-  В каждом: `index.html` (экраны), `components.html` (компоненты, 2 части), `style.css`.
-- Реализованные экраны в варианте: `MAIN`, `LEVELS`, `FLIGHT`, `PAUSE`, `MODALS`,
+- Дизайн один в рамках `night-crt-osd`: `variants/fosfor/` — «Фосфор» (зелёный фосфор);
+  в папке: `index.html` (экраны), `components.html` (компоненты, 2 части), `style.css`.
+- Реализованные экраны в макете: `MAIN`, `LEVELS`, `FLIGHT`, `PAUSE`, `MODALS`,
   6 вкладок `SETTINGS` (`SETTINGS_UI`, `SETTINGS_GFX`, `SETTINGS_INPUT`, `SETTINGS_DRONE`,
   `SETTINGS_A11Y`, `SETTINGS_SYS`), `PID_RATES` (post-MVP), `GARAGE` (post-MVP), `BOOT`,
   `COMPONENTS 1/2`.
-- Генератор макетов: `tools/build_mockups.py` (детерминированно пересобирает HTML вариантов;
+- Генератор макетов: `tools/build_mockups.py` (детерминированно пересобирает HTML макета;
   правки вносить в него, затем перегенерировать, не править `variants/*` вручную).
 - Общие файлы: `shared/atlas-text.js` (рендер текста из растрового атласа, RU/EN, wrap,
   alignment, bold, preload), `shared/mock.css`, `shared/mock.js`, `shared/viewer.{css,js}`.
@@ -40,17 +37,18 @@
   хеши производных; **TTF в репозиторий не коммитился**; `atlas/OFL-IBM-Plex.txt` — лицензия OFL 1.1;
 - генераторы: `atlas/generate_atlas.ps1` (Windows PowerShell 5.1 + .NET `System.Drawing`/GDI+),
   `atlas/finalize_atlas.py` (.r8 → PNG/metrics/hashes), `atlas/verify_coverage.py`.
-- Последний прогон `atlas/verify_coverage.py` (до паузы): **PASS**, 7 HTML-файлов, 191 глиф в
-  наборе / 168 использовано в макетах, 0 ошибок; отчёты — `atlas/coverage_report.{json,md}`.
+- Последний прогон `atlas/verify_coverage.py` (после удаления лишних дизайнов): **PASS**,
+  3 HTML-файла, 191 глиф в наборе / 168 использовано в макетах, 0 ошибок; отчёты —
+  `atlas/coverage_report.{json,md}`.
 - Найдено расхождение с каноном `research/06_camera_ui/ui_assets.md`: в официальном TTF
   отсутствуют `★ ☆ ✕` и геометрия `◄ ► ▲ ▼ ● ○ ■ □ ◆ ◇`; это зафиксировано в `atlas/SOURCE.md`
   (в макетах эти символы не используются; решения по замене/добавлению — при продолжении).
-- Контраст WCAG 2.1 для трёх палитр: `colors/contrast_report.{json,md}` (сгенерирован;
+- Контраст WCAG 2.1 для палитры «Фосфор»: `colors/contrast_report.{json,md}` (сгенерирован;
   отдельные пары требуют ревью — см. отчёт, правки не вносились).
 
 ### Что НЕ готово (важно при продолжении)
 - **`report.md` ещё не написан полностью**: сейчас лежит заглушка `WIP` по шаблону
-  `TEMPLATE-report.md`; полный отчёт (выводы, сравнение вариантов, полная спецификация
+  `TEMPLATE-report.md`; полный отчёт (выводы, полная спецификация
   компонентов/экранов/настроек, бюджеты, риски, рекомендации для T-074, источники) — TODO.
 - `previews/` упоминается в `README.md`, но в ветке отсутствует (скриншоты/превью не
   сохранялись; проверка разрешений делалась через `tools/shot_matrix.py` + `analyze_shots.py`
@@ -107,7 +105,7 @@
 1. `git fetch origin && git checkout research/06-ui-design-night-crt`
    (база — `main` `29d5e77`; ветка в `origin`; PR открыт, не слит).
 2. Прочитать: `README.md`, этот `PROGRESS.md`, `atlas/SOURCE.md`, `atlas/coverage_report.md`,
-   `colors/contrast_report.md`, `tools/build_mockups.py` (единственный источник HTML-вариантов),
+   `colors/contrast_report.md`, `tools/build_mockups.py` (единственный источник HTML-макета),
    `shared/atlas-text.js`, `shared/mock.css`, `docs/current_research/05_ui_design/report.md`
    (предыдущий ресёрч-основа), `research/06_camera_ui/ui_assets.md` и `ui_screens.md`.
 3. Шрифт: TTF в репозитории отсутствует (лицензия/хеш/URL — `atlas/SOURCE.md`). На новой машине

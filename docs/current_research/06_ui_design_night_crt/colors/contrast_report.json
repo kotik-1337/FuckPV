@@ -2,7 +2,7 @@
   "format_version": "wcag-contrast-1",
   "formula": "WCAG 2.1 relative luminance (sRGB)",
   "variants": {
-    "v1-fosfor": {
+    "fosfor": {
       "palette": {
         "bg": "#050A0C",
         "bg2": "#081215",
@@ -46,112 +46,6 @@
         "focus_accent_on_panel": 1.13,
         "focus_accent_on_bg": 1.0,
         "text_on_panel2": 12.48
-      },
-      "pass": {
-        "text_AA": true,
-        "dim_AA": true,
-        "focus_AA": true,
-        "focus_AAA": true,
-        "border_3": true
-      }
-    },
-    "v2-amber": {
-      "palette": {
-        "bg": "#0A0704",
-        "bg2": "#120C06",
-        "panel": "#1A1108",
-        "panel2": "#281A0B",
-        "line": "#3D2811",
-        "line2": "#7A541F",
-        "hi": "#FFE9C7",
-        "dim": "#B08F5E",
-        "ok": "#D7E06A",
-        "amber": "#FFB547",
-        "cyan": "#8FE3C0",
-        "err": "#FF5A36",
-        "warn": "#FFD23F",
-        "focus_bg": "#281A0B",
-        "focus_fg": "#FFB547",
-        "hint_bg": "#120C06",
-        "focus_text": "#FFB547",
-        "focus_dim": "#FFB547",
-        "focus_accent": "#FFB547",
-        "dim_on_focus": "#FFB547"
-      },
-      "contrast": {
-        "text_on_bg": 16.97,
-        "text_on_panel": 15.73,
-        "text_on_bg2": 16.4,
-        "dim_on_panel": 6.15,
-        "dim_on_bg": 6.64,
-        "dim_on_bg2": 6.42,
-        "ok_on_panel": 13.09,
-        "amber_on_panel": 10.6,
-        "cyan_on_panel": 12.34,
-        "err_on_panel": 6.0,
-        "warn_on_panel": 12.9,
-        "line2_on_panel": 2.76,
-        "line_on_bg": 1.44,
-        "focus_bg_on_panel": 1.1,
-        "focus_fg_on_focus_bg": 9.62,
-        "focus_dim_on_focus_bg": 9.62,
-        "focus_accent_on_panel2": 9.62,
-        "focus_accent_on_panel": 10.6,
-        "focus_accent_on_bg": 11.44,
-        "text_on_panel2": 14.27
-      },
-      "pass": {
-        "text_AA": true,
-        "dim_AA": true,
-        "focus_AA": true,
-        "focus_AAA": true,
-        "border_3": true
-      }
-    },
-    "v3-cyan": {
-      "palette": {
-        "bg": "#04080D",
-        "bg2": "#08131C",
-        "panel": "#0D1D2A",
-        "panel2": "#123044",
-        "line": "#1E3A52",
-        "line2": "#3C7EA6",
-        "hi": "#E6F6FF",
-        "dim": "#86A9BE",
-        "ok": "#35E29A",
-        "amber": "#FFC24D",
-        "cyan": "#4BE0FF",
-        "err": "#FF5A36",
-        "warn": "#FFD23F",
-        "focus_bg": "#4BE0FF",
-        "focus_fg": "#04080D",
-        "hint_bg": "#08131C",
-        "focus_text": "#04080D",
-        "focus_dim": "#04080D",
-        "focus_accent": "#04080D",
-        "dim_on_focus": "#86A9BE"
-      },
-      "contrast": {
-        "text_on_bg": 18.16,
-        "text_on_panel": 15.49,
-        "text_on_bg2": 16.95,
-        "dim_on_panel": 6.88,
-        "dim_on_bg": 8.06,
-        "dim_on_bg2": 7.53,
-        "ok_on_panel": 10.19,
-        "amber_on_panel": 10.66,
-        "cyan_on_panel": 10.93,
-        "err_on_panel": 5.52,
-        "warn_on_panel": 11.86,
-        "line2_on_panel": 3.85,
-        "line_on_bg": 1.7,
-        "focus_bg_on_panel": 10.93,
-        "focus_fg_on_focus_bg": 12.82,
-        "focus_dim_on_focus_bg": 12.82,
-        "focus_accent_on_panel2": 1.47,
-        "focus_accent_on_panel": 1.17,
-        "focus_accent_on_bg": 1.0,
-        "text_on_panel2": 12.4
       },
       "pass": {
         "text_AA": true,
