@@ -939,38 +939,56 @@
 - next: Запустить Deep Researcher 06_ui_design_night_crt; принять docs-only PR, обновить README/STATUS/журнал; остановиться после приёмки ресёрча (T-074 не начинать)
 - refs: T-074; T-068; research 05_ui_design; L-098
 
-## L-100 — 2026-12-18 — research 06: grayscale-AA hinted strikes и атласы v2
+## L-100 — 2026-12-18 — Research 06 UI night-crt-osd paused WIP (PR #78); progress + TODO documented
+- actor: orchestrator (deepseek-v4.1-flash/high)
+- task: Работа по Deep Researcher 06_ui_design_night_crt приостановлена (WIP/paused) по указанию PO. Все артефакты закоммичены в ветку research/06-ui-design-night-crt (a1824c6, c86a086): 3 варианта HTML/CSS-макетов, просмотрщик, реальный растровый атлас IBM Plex Sans 16/12 px (191 глиф), coverage/contrast отчёты, PROGRESS.md и WIP-заглушка report.md; добавлена строка 06 в docs/current_research/README.md. Создан draft PR #78 (не сливать). В PROGRESS.md задокументированы прогресс, пробелы, инструкция продолжения на другой машине и 7 TODO-пунктов PO (калибровка пульта/биндинги/автоопределение тумблера; индикаторы стиков; скроллбары; сглаживание шрифтов; Й/Ё и надстрочные/подстрочные знаки; выравнивание стрелок ←→ и текст по центру; letter-spacing). T-074 остаётся blocked.
+- files: docs/current_research/06_ui_design_night_crt/** (38 файлов); docs/current_research/README.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; python atlas/verify_coverage.py PASS (7 HTML, 168/191 глифов, 0 ошибок); python scripts/check_mojibake.py --root . OK (573 файла); код/тесты не менялись; PR #78 draft, не слит
+- decisions: Research 06 — WIP/paused, продолжение на другой машине; PR #78 draft не сливать до завершения/приёмки; T-074 не начинать без отдельного указания PO; 7 TODO-пунктов PO зафиксированы только как TODO (не выполнялись)
+- next: Возобновить research/06-ui-design-night-crt по PROGRESS.md §3 (ветка/PR #78): выполнить 7 TODO-пунктов, дописать report.md по TEMPLATE, прогнать coverage/contrast/shots на 640x360/1280x720/1920x1080, обновить PR; затем приёмка оркестратором; T-074 не начинать без указания PO
+- refs: PR #78; research/06-ui-design-night-crt; a1824c6; c86a086; T-074; T-068; L-099
+
+## L-101 — 2026-12-18 — Research 06 UI night-crt-osd: оставлен только дизайн «Фосфор» (amber/cyan удалены)
+- actor: orchestrator (deepseek-v4.1-flash/high)
+- task: По указанию PO в WIP-ресёрче 06 удалены дизайны amber и cyan «как будто их никогда не было»: удалены `variants/v2-amber/` и `variants/v3-cyan/`; `variants/v1-fosfor/` переименован в `variants/fosfor/` (id, title, body class); из `tools/build_mockups.py` убраны два варианта и палитры, в `index.html` удалена группа выбора варианта, `shared/viewer.js` фиксирует `fosfor`; `tools/shot_matrix.py` по умолчанию снимает только `fosfor`; `colors/contrast.py` считает только палитру «Фосфор»; `atlas/verify_coverage.py` обходит все папки в `variants/`; перегенерированы макеты и отчёты coverage/contrast; обновлены README/PROGRESS/report/docs/current_research/README. Коммит `5951285` в ветке, PR #78 обновлён (draft, не сливать), голова ветки `5951285`.
+- files: docs/current_research/06_ui_design_night_crt/**; docs/current_research/README.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: python tools/build_mockups.py — built fosfor; python atlas/verify_coverage.py — PASS (3 HTML, 3 CSS, 168/191, 0 ошибок); python colors/contrast.py — fosfor pass all true; python scripts/check_mojibake.py --root . — OK (567 файлов); код/тесты не менялись (docs-only ветка)
+- decisions: В ресёрче 06 остаётся только дизайн «Фосфор» (night-crt-osd); amber и cyan удалены полностью, ссылок на них нет; акцентные цвета `amber`/`cyan` внутри палитры «Фосфор» сохранены; PR #78 остаётся draft и не сливается; T-074 по-прежнему blocked
+- next: Возобновить research/06-ui-design-night-crt по PROGRESS.md §3 (ветка/PR #78): 7 TODO-пунктов PO, полный report.md по TEMPLATE, проверки разрешений; затем приёмка; T-074 не начинать без отдельного указания PO
+- refs: PR #78; research/06-ui-design-night-crt; 5951285; T-074; L-100
+
+## L-102 — 2026-12-18 — research 06: grayscale-AA hinted strikes и атласы v2
 - actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
-- task: Продолжен ресёрч 06: сглаживание шрифтов (TODO 4), исправлена генерация малых атласов и Й/Ё (TODO 5), стрелки селекторов (TODO 6), letter-spacing (TODO 7); исследован хинтинг и размер атласов (256x256 недостаточно, 5 POT R8 = 608 КиБ)
+- task: Продолжен ресёрч 06: сглаживание шрифтов (TODO 4), исправлена генерация малых атласов и Й/Ё (TODO 5), стрелки селекторов (TODO 6), letter-spacing (TODO 7); исследован хинтинг и размер атласов (256x256 недостаточно, 5 POT R8 = 608 КиБ). Нумерация ветки сдвинута L-100..L-103 → L-102..L-105 при слиянии с main (конфликт номеров с L-100/L-101 из main).
 - files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md
 - checks: python atlas/verify_coverage.py -> PASS (191 глиф, 5 strikes, 0 ошибок); build_mockups/contrast/shot_matrix(96)/analyze_shots(96)/check_mojibake -> PASS (по отчёту субагента); оркестратор: verify_coverage.py -> PASS
 - decisions: нет; report.md draft, PR #78 WIP не сливать; TODO 1-3 открыты
 - next: Закрыть TODO 1-3 (калибровка пульта, стики, скроллбары), финализировать report.md и сдать PR #78 на приёмку PO/оркестратора; T-074 не начинать
-- refs: commit 5490b17; PR #78; T-074
+- refs: commit 5490b17; PR #78; T-074; L-100
 
-## L-101 — 2026-12-18 — research 06: review-версия и подготовка к приёмке PO
+## L-103 — 2026-12-18 — research 06: review-версия и подготовка к приёмке PO
 - actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
 - task: Ресёрч 06 доведён до review: закрыты TODO 1–3 (мастер калибровки/биндинги с автоопределением тумблера, индикаторы стиков, скроллбары), A6 previews (13 PNG), исправлена PID-таблица (левая сетка, пунктирные границы ячеек), обновлён report.md/PROGRESS/README; в STATUS добавлен бэклог post-MVP FR-01 (экран rates с кривыми и 3D-моделью) и FR-02 (3D-модель в калибровке)
 - files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
 - checks: python atlas/verify_coverage.py -> PASS (170/191, fonts=5, 0 errors); python tools/build_mockups.py -> PASS; по отчёту субагента: contrast.py PASS, shot_matrix 120 bad=0, analyze_shots 120 empty=0, check_mojibake PASS
 - decisions: нет; report.md review, PR #78 перевести в ready for review, не сливать до приёмки PO; T-074 не начинать
 - next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074; FR-01/FR-02 — в бэклоге post-MVP
-- refs: commit b18ccb4; PR #78; FR-01; FR-02; T-074
+- refs: commit b18ccb4; PR #78; FR-01; FR-02; T-074; L-102
 
-## L-102 — 2026-12-18 — research 06: учтены правки UI-ревью PO (ellipsis, tip, модалки, скроллы)
+## L-104 — 2026-12-18 — research 06: учтены правки UI-ревью PO (ellipsis, tip, модалки, скроллы)
 - actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
 - task: Deep Researcher внёс правки по ревью UI: ellipsis по метрикам + пунктирное подчёркивание + тултип полной строки (hover/focus, safe area), tip «?» с пунктирной обводкой, модалки с высотой по контенту и правило TEXT BOX со скроллом, аудит вёрстки 126 прогонов with_issues=0, 22 превью, отчёт/README/PROGRESS обновлены
 - files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
 - checks: python atlas/verify_coverage.py -> PASS (171/191, 0 errors); python tools/build_mockups.py -> PASS; python tools/audit_layout.py -> PASS (126, with_issues=0); по отчёту субагента: contrast PASS, shot_matrix 126 bad=0, analyze_shots empty=0, hover/focus Chromium PASS, check_mojibake OK
 - decisions: нет; report.md review, PR #78 ready for review, не сливать; T-074 не начинать
 - next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074
-- refs: commit 7831bc2; PR #78; T-074
+- refs: commit 7831bc2; PR #78; T-074; L-103
 
-## L-103 — 2026-12-18 — research 06: раунд 2 UI-ревью — 1080p/4K шрифты, ellipsis, tip, тултип, плашки
+## L-105 — 2026-12-18 — research 06: раунд 2 UI-ревью — 1080p/4K шрифты, ellipsis, tip, тултип, плашки
 - actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
 - task: Deep Researcher внёс правки раунда 2: ellipsis без уменьшения кегля с пунктиром; tip «?» высотой с строку, 1px dotted currentColor; тултип 0 мс без анимации и с движением за мышью 1:1; диагностирован и исправлен ресайз глифов на 1920×1080/4K (CSS zoom вместо transform + 9 страйков 8–48 px, 2 981 888 Б R8 = 2.84 МиБ); унифицированы типографические плашки; оркестратор однократно прогнал полный финальный матрикс 210 снимков
 - files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md, docs/STATUS.md
 - checks: python atlas/verify_coverage.py -> PASS (171/191, fonts=9, 0 errors); python tools/build_mockups.py -> PASS; python tools/shot_matrix.py (full, 210) -> PASS bad=0; python tools/analyze_shots.py -> PASS empty=0; python tools/audit_layout.py -> PASS (210, with_issues=0); python tools/check_text_pixels.py -> PASS 15/15; python tools/check_tooltip.py -> PASS; python scripts/check_mojibake.py -> PASS
 - decisions: нет; report.md review, PR #78 ready for review, не сливать до приёмки PO; T-074 не начинать
 - next: Приёмка PO ресёрча 06 (PR #78); после приёмки — отдельное указание PO по T-074
-- refs: commit b18ee81; PR #78; T-074
+- refs: commit b18ee81; PR #78; T-074; L-104

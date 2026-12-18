@@ -1,11 +1,11 @@
 # PROGRESS — 06_ui_design_night_crt (2026-12-18: TODO 1–3, A6, PID-таблица, раунды ревью PO 1–2)
 
-**Статус:** ресёрч завершён — `report.md` **review** (ждут приёмки PO/оркестратора).
+**Статус:** ресёрч завершён — `report.md` **final** (принят PO и слит в `main` 2026-12-18, PR #78).
 TODO 1–3, A6 `previews/`, исправление PID-таблицы, раунд 1 ревью PO (ellipsis + тултипы,
 tip «?», скроллбар-аудит, модалки без скролла и TEXT BOX) и **раунд 2 ревью PO** (ellipsis без
 уменьшения шрифта, tip «?» по высоте строки/1 px/цвет текста, 1920×1080 и 4K без ресайза глифов,
 единая типографическая шкала плашек, тултип 0 мс + следование за мышью) закрыты.
-**Ветка:** `research/06-ui-design-night-crt` (PR #78, ready for review; **не сливать**).
+**Ветка:** `research/06-ui-design-night-crt` (PR #78, squash-merged 2026-12-18).
 **Рабочая папка:** `docs/current_research/06_ui_design_night_crt/`.
 **PR:** https://github.com/kotik-1337/FuckPV/pull/78 (docs-only; обновлён этим раундом).
 **Решение PO:** дизайн `night-crt-osd`, шрифт `IBM Plex Sans`; T-074 **не начинать** до приёмки
