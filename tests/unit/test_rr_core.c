@@ -2713,6 +2713,13 @@ static float test_nan_f32(void) {
     return f;
 }
 
+static float test_inf_f32(void) {
+    uint32_t u = 0x7F800000u;
+    float f;
+    memcpy(&f, &u, sizeof(f));
+    return f;
+}
+
 static mock_tex* find_tex_l0(int w, int h, int internalformat) {
     int i;
     for (i = 0; i < MOCK_MAX_TEX; i++) {
@@ -3666,6 +3673,158 @@ static void test_mesh_geometry_budget(void) {
     (void)ids;
 }
 
+static void test_draw_list_api(void) {
+    rr_draw_list* dl;
+    rr_draw_cmd c;
+    uint32_t i;
+    uint32_t t_off;
+    static char big[RR_MAX_TEXT_BYTES + 16u];
+    rr_stats st;
+
+    ensure_clean();
+    rr_reset_stats();
+    memset(&c, 0, sizeof(c));
+    c.struct_size = (uint32_t)sizeof(c);
+    c.kind = (uint32_t)RR_CMD_QUAD;
+    c.rect[2] = 10.0f;
+    c.rect[3] = 5.0f;
+    c.color = 0xFF112233u;
+
+    CHECK(rr_draw_list_begin(RR_PASS_WORLD) == NULL,
+          "draw list rejects scene pass");
+    dl = rr_draw_list_begin(RR_PASS_UI);
+    CHECK(dl != NULL, "draw list begin UI");
+    CHECK(rr_draw_list_begin(RR_PASS_UI) == NULL,
+          "second open draw list rejected");
+    rr_draw_list_end(dl);
+    dl = rr_draw_list_begin(RR_PASS_UI);
+    CHECK(dl != NULL, "draw list reopen after end");
+
+    /* Layer ordering + stable sort for equal layers. */
+    c.layer = 5u;
+    c.color = 0x00000005u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 5");
+    c.layer = 1u;
+    c.color = 0x00000001u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 1 first");
+    c.color = 0x00000002u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 1 second");
+    c.layer = 3u;
+    c.color = 0x00000003u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 3");
+    t_off = rr_draw_list_text(dl, "abc", 3u);
+    CHECK(t_off == 0u && rr_last_error()[0] == '\0', "text first offset 0");
+    CHECK(rr_draw_list_text(dl, "de", 2u) == 3u, "text second offset 3");
+    c.kind = (uint32_t)RR_CMD_TEXT;
+    c.text_offset = t_off;
+    c.text_len = 3u;
+    c.layer = 4u;
+    c.color = 0x00000004u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push TEXT");
+
+    /* Validation. */
+    CHECK(rr_draw_list_push(NULL, &c) == (mt_status)RR_ERR_INVALID,
+          "push NULL list invalid");
+    CHECK(rr_draw_list_push(dl, NULL) == (mt_status)RR_ERR_INVALID,
+          "push NULL cmd invalid");
+    {
+        rr_draw_cmd bad = c;
+        bad.struct_size = 4u;
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push bad struct_size");
+        bad = c;
+        bad.kind = 99u;
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push bad kind");
+        bad = c;
+        bad.rect[0] = test_nan_f32();
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push non-finite rect");
+        bad = c;
+        bad.transform[3] = test_inf_f32();
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push non-finite transform");
+        bad = c;
+        bad.material = 0x0001u;
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push unknown material rejected");
+        bad = c;
+        bad.text_offset = 100u;
+        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
+              "push text range outside arena");
+    }
+    CHECK(rr_last_error()[0] != '\0', "push error text set");
+
+    /* Text arena overflow. */
+    memset(big, 'x', sizeof(big));
+    CHECK(rr_draw_list_text(dl, big, (size_t)RR_MAX_TEXT_BYTES + 1u) == 0u,
+          "text overflow returns 0");
+    CHECK(rr_last_error()[0] != '\0', "text overflow sets error");
+    CHECK(rr_draw_list_text(dl, big, (size_t)RR_MAX_TEXT_BYTES - 5u) == 5u,
+          "text fills remaining arena");
+    CHECK(rr_draw_list_text(dl, "z", 1u) == 0u, "text arena full returns 0");
+
+    rr_draw_list_end(dl);
+    CHECK(rr__draw_list_ready(RR_PASS_UI) != 0, "list ready after end");
+    CHECK(rr__draw_list_count() == 5u, "list count 5");
+    {
+        static const uint32_t want_color[5] = {
+            0x00000001u, 0x00000002u, 0x00000003u, 0x00000004u, 0x00000005u
+        };
+        static const uint32_t want_layer[5] = { 1u, 1u, 3u, 4u, 5u };
+        for (i = 0u; i < 5u; i++) {
+            const rr_draw_cmd* p = rr__draw_list_cmd(i);
+            CHECK(p != NULL && p->layer == want_layer[i] &&
+                      p->color == want_color[i],
+                  "draw list stable layer order");
+        }
+    }
+    CHECK(rr__draw_list_cmd(99u) == NULL, "draw list cmd out of range NULL");
+
+    /* Push after end is rejected; end(NULL) is a no-op. */
+    c.kind = (uint32_t)RR_CMD_QUAD;
+    c.text_offset = 0u;
+    c.text_len = 0u;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_ERR_STATE,
+          "push after end rejected");
+    CHECK(rr_draw_list_text(dl, "q", 1u) == 0u, "text after end rejected");
+    rr_draw_list_end(NULL);
+    CHECK(rr__draw_list_count() == 5u, "end(NULL) does not clear list");
+
+    /* Command overflow increments rr_stats.overflow_cmds. */
+    rr_reset_stats();
+    dl = rr_draw_list_begin(RR_PASS_UI);
+    CHECK(dl != NULL, "begin overflow list");
+    c.struct_size = (uint32_t)sizeof(c);
+    c.kind = (uint32_t)RR_CMD_QUAD;
+    c.text_offset = 0u;
+    c.text_len = 0u;
+    c.layer = 0u;
+    for (i = 0u; i < RR_MAX_DRAW_CMDS; i++) {
+        c.color = i;
+        if (rr_draw_list_push(dl, &c) != (mt_status)RR_OK) {
+            CHECK(0, "push up to max succeeds");
+            break;
+        }
+    }
+    c.color = 0xFFFFFFFFu;
+    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_ERR_BUDGET,
+          "command 4097 dropped with BUDGET");
+    fetch_stats(&st);
+    CHECK(st.overflow_cmds == 1u, "command overflow counted in stats");
+    CHECK(rr_last_error()[0] != '\0', "overflow error text set");
+    rr_draw_list_end(dl);
+    CHECK(rr__draw_list_count() == RR_MAX_DRAW_CMDS, "count capped at arena");
+
+    /* Empty ended list is not ready and render-safe. */
+    dl = rr_draw_list_begin(RR_PASS_UI);
+    CHECK(dl != NULL, "begin empty list");
+    rr_draw_list_end(dl);
+    CHECK(rr__draw_list_ready(RR_PASS_UI) == 0, "empty list not ready");
+    CHECK(rr__draw_list_count() == 0u, "empty list count 0");
+    rr_shutdown();
+}
+
 #ifndef __EMSCRIPTEN__
 static void test_level_upload_synthetic(void) {
     rr_gl_api gl;
@@ -3943,13 +4102,6 @@ static void test_level_errors(void) {
 }
 
 /* ------------------------------------------------ T-031 frame/capture tests */
-
-static float test_inf_f32(void) {
-    uint32_t u = 0x7F800000u;
-    float f;
-    memcpy(&f, &u, sizeof(f));
-    return f;
-}
 
 static int test_near_f(float a, float b) {
     float d = a - b;
@@ -4387,157 +4539,6 @@ static void test_frame_synthetic_render(void) {
 
 static float test_mock_u4(int loc, int k) { return mock_u4_by_loc[loc][k]; }
 
-static void test_draw_list_api(void) {
-    rr_draw_list* dl;
-    rr_draw_cmd c;
-    uint32_t i;
-    uint32_t t_off;
-    static char big[RR_MAX_TEXT_BYTES + 16u];
-    rr_stats st;
-
-    ensure_clean();
-    rr_reset_stats();
-    memset(&c, 0, sizeof(c));
-    c.struct_size = (uint32_t)sizeof(c);
-    c.kind = (uint32_t)RR_CMD_QUAD;
-    c.rect[2] = 10.0f;
-    c.rect[3] = 5.0f;
-    c.color = 0xFF112233u;
-
-    CHECK(rr_draw_list_begin(RR_PASS_WORLD) == NULL,
-          "draw list rejects scene pass");
-    dl = rr_draw_list_begin(RR_PASS_UI);
-    CHECK(dl != NULL, "draw list begin UI");
-    CHECK(rr_draw_list_begin(RR_PASS_UI) == NULL,
-          "second open draw list rejected");
-    rr_draw_list_end(dl);
-    dl = rr_draw_list_begin(RR_PASS_UI);
-    CHECK(dl != NULL, "draw list reopen after end");
-
-    /* Layer ordering + stable sort for equal layers. */
-    c.layer = 5u;
-    c.color = 0x00000005u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 5");
-    c.layer = 1u;
-    c.color = 0x00000001u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 1 first");
-    c.color = 0x00000002u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 1 second");
-    c.layer = 3u;
-    c.color = 0x00000003u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push layer 3");
-    t_off = rr_draw_list_text(dl, "abc", 3u);
-    CHECK(t_off == 0u && rr_last_error()[0] == '\0', "text first offset 0");
-    CHECK(rr_draw_list_text(dl, "de", 2u) == 3u, "text second offset 3");
-    c.kind = (uint32_t)RR_CMD_TEXT;
-    c.text_offset = t_off;
-    c.text_len = 3u;
-    c.layer = 4u;
-    c.color = 0x00000004u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK, "push TEXT");
-
-    /* Validation. */
-    CHECK(rr_draw_list_push(NULL, &c) == (mt_status)RR_ERR_INVALID,
-          "push NULL list invalid");
-    CHECK(rr_draw_list_push(dl, NULL) == (mt_status)RR_ERR_INVALID,
-          "push NULL cmd invalid");
-    {
-        rr_draw_cmd bad = c;
-        bad.struct_size = 4u;
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push bad struct_size");
-        bad = c;
-        bad.kind = 99u;
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push bad kind");
-        bad = c;
-        bad.rect[0] = test_nan_f32();
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push non-finite rect");
-        bad = c;
-        bad.transform[3] = test_inf_f32();
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push non-finite transform");
-        bad = c;
-        bad.material = 0x0001u;
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push unknown material rejected");
-        bad = c;
-        bad.text_offset = 100u;
-        CHECK(rr_draw_list_push(dl, &bad) == (mt_status)RR_ERR_INVALID,
-              "push text range outside arena");
-    }
-    CHECK(rr_last_error()[0] != '\0', "push error text set");
-
-    /* Text arena overflow. */
-    memset(big, 'x', sizeof(big));
-    CHECK(rr_draw_list_text(dl, big, (size_t)RR_MAX_TEXT_BYTES + 1u) == 0u,
-          "text overflow returns 0");
-    CHECK(rr_last_error()[0] != '\0', "text overflow sets error");
-    CHECK(rr_draw_list_text(dl, big, (size_t)RR_MAX_TEXT_BYTES - 5u) == 5u,
-          "text fills remaining arena");
-    CHECK(rr_draw_list_text(dl, "z", 1u) == 0u, "text arena full returns 0");
-
-    rr_draw_list_end(dl);
-    CHECK(rr__draw_list_ready(RR_PASS_UI) != 0, "list ready after end");
-    CHECK(rr__draw_list_count() == 5u, "list count 5");
-    {
-        static const uint32_t want_color[5] = {
-            0x00000001u, 0x00000002u, 0x00000003u, 0x00000004u, 0x00000005u
-        };
-        static const uint32_t want_layer[5] = { 1u, 1u, 3u, 4u, 5u };
-        for (i = 0u; i < 5u; i++) {
-            const rr_draw_cmd* p = rr__draw_list_cmd(i);
-            CHECK(p != NULL && p->layer == want_layer[i] &&
-                      p->color == want_color[i],
-                  "draw list stable layer order");
-        }
-    }
-    CHECK(rr__draw_list_cmd(99u) == NULL, "draw list cmd out of range NULL");
-
-    /* Push after end is rejected; end(NULL) is a no-op. */
-    c.kind = (uint32_t)RR_CMD_QUAD;
-    c.text_offset = 0u;
-    c.text_len = 0u;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_ERR_STATE,
-          "push after end rejected");
-    CHECK(rr_draw_list_text(dl, "q", 1u) == 0u, "text after end rejected");
-    rr_draw_list_end(NULL);
-    CHECK(rr__draw_list_count() == 5u, "end(NULL) does not clear list");
-
-    /* Command overflow increments rr_stats.overflow_cmds. */
-    rr_reset_stats();
-    dl = rr_draw_list_begin(RR_PASS_UI);
-    CHECK(dl != NULL, "begin overflow list");
-    c.struct_size = (uint32_t)sizeof(c);
-    c.kind = (uint32_t)RR_CMD_QUAD;
-    c.text_offset = 0u;
-    c.text_len = 0u;
-    c.layer = 0u;
-    for (i = 0u; i < RR_MAX_DRAW_CMDS; i++) {
-        c.color = i;
-        if (rr_draw_list_push(dl, &c) != (mt_status)RR_OK) {
-            CHECK(0, "push up to max succeeds");
-            break;
-        }
-    }
-    c.color = 0xFFFFFFFFu;
-    CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_ERR_BUDGET,
-          "command 4097 dropped with BUDGET");
-    fetch_stats(&st);
-    CHECK(st.overflow_cmds == 1u, "command overflow counted in stats");
-    CHECK(rr_last_error()[0] != '\0', "overflow error text set");
-    rr_draw_list_end(dl);
-    CHECK(rr__draw_list_count() == RR_MAX_DRAW_CMDS, "count capped at arena");
-
-    /* Empty ended list is not ready and render-safe. */
-    dl = rr_draw_list_begin(RR_PASS_UI);
-    CHECK(dl != NULL, "begin empty list");
-    rr_draw_list_end(dl);
-    CHECK(rr__draw_list_ready(RR_PASS_UI) == 0, "empty list not ready");
-    CHECK(rr__draw_list_count() == 0u, "empty list count 0");
-    rr_shutdown();
-}
 static void test_snap_events(int* kinds, int* ea, int* eb, int* out_n) {
     int i;
     *out_n = mock_event_count;
@@ -5800,6 +5801,10 @@ int main(void) {
      * frame test), but the mock flag is set on every build; keep it read here
      * so Emscripten -Wunused-but-set-global stays clean. */
     (void)mock_saw_detail_shader;
+    /* Native-only post/UI/capture assertions read these mock flags; on
+     * Emscripten they are still set by mocks but not read by a test. */
+    (void)mock_read_pixels_fbo;
+    (void)mock_saw_lines_draw;
     printf("checks=%d fails=%d\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }
