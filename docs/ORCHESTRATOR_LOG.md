@@ -938,3 +938,12 @@
 - decisions: PO: night-crt-osd + IBM Plex Sans; T-074 blocked до приёмки 06_ui_design_night_crt и отдельного указания PO; ресёрч 06 дополняет предыдущие, не отменяет
 - next: Запустить Deep Researcher 06_ui_design_night_crt; принять docs-only PR, обновить README/STATUS/журнал; остановиться после приёмки ресёрча (T-074 не начинать)
 - refs: T-074; T-068; research 05_ui_design; L-098
+
+## L-100 — 2026-12-18 — research 06: grayscale-AA hinted strikes и атласы v2
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Продолжен ресёрч 06: сглаживание шрифтов (TODO 4), исправлена генерация малых атласов и Й/Ё (TODO 5), стрелки селекторов (TODO 6), letter-spacing (TODO 7); исследован хинтинг и размер атласов (256x256 недостаточно, 5 POT R8 = 608 КиБ)
+- files: docs/current_research/06_ui_design_night_crt/**, docs/current_research/README.md
+- checks: python atlas/verify_coverage.py -> PASS (191 глиф, 5 strikes, 0 ошибок); build_mockups/contrast/shot_matrix(96)/analyze_shots(96)/check_mojibake -> PASS (по отчёту субагента); оркестратор: verify_coverage.py -> PASS
+- decisions: нет; report.md draft, PR #78 WIP не сливать; TODO 1-3 открыты
+- next: Закрыть TODO 1-3 (калибровка пульта, стики, скроллбары), финализировать report.md и сдать PR #78 на приёмку PO/оркестратора; T-074 не начинать
+- refs: commit 5490b17; PR #78; T-074
