@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FuckPV · V2 · ЯНТАРЬ (night-crt-osd) · UI mockups</title>
+<link rel="stylesheet" href="../../shared/mock.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="variant v2-amber">
+<header class="topbar">
+ <a class="tb-link" href="../../index.html" data-ru="← ГАЛЕРЕЯ" data-en="← GALLERY"></a>
+ <a class="tb-link" href="components.html?part=1" data-ru="КОМПОНЕНТЫ" data-en="COMPONENTS"></a>
+ <span class="sp"></span>
+ <span data-ru="V2 · ЯНТАРЬ (night-crt-osd)" data-en="V2 · AMBER (night-crt-osd)"></span>
+ <span class="sp"></span>
+ <button data-mock-screen="MAIN"><span data-text="MAIN"></span></button><button data-mock-screen="LEVELS"><span data-text="LEVELS"></span></button><button data-mock-screen="FLIGHT"><span data-text="FLIGHT"></span></button><button data-mock-screen="PAUSE"><span data-text="PAUSE"></span></button><button data-mock-screen="MODALS"><span data-text="MODALS"></span></button><button data-mock-screen="SETTINGS_UI"><span data-text="UI"></span></button><button data-mock-screen="SETTINGS_GFX"><span data-text="GFX"></span></button><button data-mock-screen="SETTINGS_INPUT"><span data-text="INPUT"></span></button><button data-mock-screen="SETTINGS_DRONE"><span data-text="DRONE"></span></button><button data-mock-screen="SETTINGS_A11Y"><span data-text="A11Y"></span></button><button data-mock-screen="SETTINGS_SYS"><span data-text="SYS"></span></button><button data-mock-screen="PID_RATES"><span data-text="PID"></span></button><button data-mock-screen="GARAGE"><span data-text="GARAGE"></span></button><button data-mock-screen="BOOT"><span data-text="BOOT"></span></button>
+ <span class="sp"></span>
+ <button data-mock-lang="ru" data-text="RU"></button><button data-mock-lang="en" data-text="EN"></button>
+ <button data-mock-safe data-ru="ПОЛЯ" data-en="SAFE"></button>
+ <button data-mock-res="640x360" data-text="640×360"></button>
+ <button data-mock-res="1280x720" data-text="1280×720"></button>
+ <button data-mock-res="1920x1080" data-text="1920×1080"></button>
+</header>
+<div class="stage-wrap"><div class="viewport"><div class="stage" id="stage">
+
+<section class="screen" id="scr-MAIN">
+ <div class="scanline-top"></div>
+ <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+ <div class="hdr">
+   <span class="h1 b" data-ru="FUCKPV // FPV ТРЕНАЖЁР" data-en="FUCKPV // FPV SIM"></span>
+   <span class="sub sm" data-ru="СВОБОДНЫЙ ПОЛЁТ · v0.1 MVP" data-en="FREE FLIGHT · v0.1 MVP"></span>
+   <span class="right sm"><span data-ru="ЯЗЫК" data-en="LANG"></span> <span class="ok" data-text="RU"></span><span data-text="/EN"></span><span data-text=" · FPS 60"></span></span>
+ </div>
+
+ <div class="panel main-menu-panel">
+   <span class="pt sm"><span data-ru="ГЛАВНОЕ МЕНЮ" data-en="MAIN MENU"></span><span class="dim" data-text=" / MAIN"></span></span>
+   <div class="menu">
+     <div class="mrow focus"><span class="cur b" data-text="›"></span><span class="mkey sm" data-text="01"></span><span class="b" data-ru="ПОЛЁТ" data-en="FLY"></span><span class="mhint sm"><span data-ru="ПРЕСЕТ И УРОВЕНЬ" data-en="PRESET &amp;amp; LEVEL"></span></span></div>
+     <div class="mrow"><span class="cur" data-text=" "></span><span class="mkey sm" data-text="02"></span><span data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span><span class="mhint sm"><span data-ru="ИНТЕРФЕЙС · ГРАФИКА · ВВОД" data-en="INTERFACE · GRAPHICS · INPUT"></span></span></div>
+     <div class="mrow"><span class="cur" data-text=" "></span><span class="mkey sm" data-text="03"></span><span data-ru="ВЫХОД" data-en="QUIT"></span><span class="mhint sm"><span data-ru="ЗАКРЫТЬ ТРЕНАЖЁР" data-en="CLOSE SIMULATOR"></span></span></div>
+   </div>
+   <div class="abs sm dim" style="left:24px;right:24px;bottom:58px"><span data-ru="Гараж, гонка, рекорды, звук — post-MVP." data-en="Garage, race, records, audio — post-MVP." data-wrap="500"></span></div>
+   <div class="abs sm dim" style="left:24px;right:24px;bottom:18px"><span data-ru="Enter — открыть · Esc — выход из приложения · L — язык" data-en="Enter — open · Esc — quit app · L — language" data-wrap="500"></span></div>
+ </div>
+
+ <div class="panel main-info-panel">
+   <span class="pt sm"><span data-ru="ТЕКУЩИЙ ПРЕСЕТ" data-en="ACTIVE PRESET"></span><span class="dim" data-text=" / PRESET"></span></span>
+   <div class="main-info-body">
+     <span class="bigline b" data-text="5&quot; FREESTYLE"></span>
+     <div style="margin-top:4px"><span class="sm dim" data-text="2306 1750KV · 6S 1300 LiPo · 51466"></span></div>
+     <div class="main-info-sep"></div>
+   </div>
+   <div class="main-kvs">
+     <div class="kv"><span class="k sm" data-text="AUW"></span><span class="v sm"><span data-ru="600 г" data-en="600 g"></span></span></div>
+     <div class="kv"><span class="k sm" data-text="T/W"></span><span class="v sm" data-text="9.3"></span></div>
+     <div class="kv"><span class="k sm"><span data-ru="ВРЕМЯ (МИКС)" data-en="TIME (MIXED)"></span></span><span class="v sm"><span data-ru="~3.0 мин" data-en="~3.0 min"></span></span></div>
+     <div class="kv"><span class="k sm"><span data-ru="КЛАСС" data-en="CLASS"></span></span><span class="v sm" data-text='5" FREESTYLE'></span></div>
+     <div class="kv"><span class="k sm"><span data-ru="УРОВЕНЬ" data-en="LEVEL"></span></span><span class="v sm" data-text="RACE_RING"></span></div>
+     <div class="kv"><span class="k sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="v sm"><span data-ru="КЛАВИАТУРА" data-en="KEYBOARD"></span></span></div>
+     <div class="kv" style="border-bottom:none"><span class="k sm"><span data-ru="OSD" data-en="OSD"></span></span><span class="v sm ok"><span data-ru="ЧИТАЕМЫЙ" data-en="READABLE"></span></span></div>
+   </div>
+   <div class="abs sm dim" style="left:24px;right:24px;bottom:18px;border-top:1px solid var(--line);padding-top:8px"><span data-ru="Пресеты 3&quot; / 5&quot; / 7&quot; выбираются на экране УРОВНИ. Профиль камеры и OSD — в НАСТРОЙКАХ." data-en="Presets 3&quot; / 5&quot; / 7&quot; are selected on LEVELS. Camera profile and OSD are in SETTINGS." data-wrap="500"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="выбор" data-en="select"></span></span><span class="hk"><span class="key sm" data-text="Enter"></span><span class="sm" data-ru="открыть" data-en="open"></span></span><span class="hk"><span class="key sm" data-text="L"></span><span class="sm" data-ru="RU/EN" data-en="RU/EN"></span></span><span class="hk"><span class="key sm" data-text="F3"></span><span class="sm" data-ru="статистика" data-en="stats"></span></span></div>
+</section>
+
+<section class="screen" id="scr-LEVELS">
+ <div class="hdr">
+   <span class="h1 b" data-ru="УРОВНИ" data-en="LEVELS"></span>
+   <span class="sub sm" data-ru="ПРЕСЕТ → УРОВЕНЬ" data-en="PRESET → LEVEL"></span>
+   <span class="right sm"><span class="ok" data-text="RU"></span><span data-text="/EN"></span><span data-text=" · "></span><span data-ru="РЕЖИМ: СВОБОДНЫЙ ПОЛЁТ" data-en="MODE: FREE FLIGHT"></span></span>
+ </div>
+
+ <div class="panel levels-presets">
+   <span class="pt sm"><span data-ru="ПРЕСЕТ ДРОНА" data-en="DRONE PRESET"></span><span class="dim" data-text=" / PRESET"></span></span>
+   <div class="pcards"><div class="pcard">
+  <div class="row gap8"><span class="ptitle b" data-text="3&quot; CINEWHOOP"></span></div>
+  <div class="sub sm" data-text="1404 4600KV · 4S 850 LiPo · 3×2.5×3"></div>
+  <div class="meta sm"><span class="dim"><span data-ru="AUW 275 г · T/W ≈5.6 · VTX 23 дБм" data-en="AUW 275 g · T/W ≈5.6 · VTX 23 dBm"></span></span></div>
+</div><div class="pcard sel"><span class="selbar"></span>
+  <div class="row gap8"><span class="ptitle b" data-text="5&quot; FREESTYLE"></span><span class="tag sm"><span data-ru="ВЫБРАНО" data-en="SELECTED"></span></span></div>
+  <div class="sub sm" data-text="2306 1750KV · 6S 1300 LiPo · 51466"></div>
+  <div class="meta sm"><span class="dim"><span data-ru="AUW 600 г · T/W 9.3 · VTX 27 дБм" data-en="AUW 600 g · T/W 9.3 · VTX 27 dBm"></span></span></div>
+</div><div class="pcard">
+  <div class="row gap8"><span class="ptitle b" data-text="7&quot; LONG-RANGE"></span></div>
+  <div class="sub sm" data-text="2807 1300KV · 6S Li-Ion P45B 4.5 Ач · 7×4×3"></div>
+  <div class="meta sm"><span class="dim"><span data-ru="AUW 940 г · T/W ≈5.2 · VTX 30 дБм" data-en="AUW 940 g · T/W ≈5.2 · VTX 30 dBm"></span></span></div>
+</div></div>
+   <div class="levels-foot sm"><span data-ru="Пресет применяется к следующему полёту. VTX/антенна задаются пресетом (T-082)." data-en="The preset applies to the next flight. VTX/antenna come from the preset (T-082)." data-wrap="330"></span></div>
+ </div>
+
+ <div class="panel levels-list">
+   <span class="pt sm"><span data-ru="УРОВЕНЬ" data-en="LEVEL"></span><span class="dim" data-text=" / LEVEL"></span></span>
+   <div class="lrows">
+     <div class="lrow sel">
+       <span class="selbar"></span>
+       <div class="ptitle b"><span data-text="race_ring"></span><span class="dim" data-text=" — "></span><span data-ru="«КОЛЬЦО»" data-en="&quot;RING&quot;"></span></div>
+       <div class="sub sm"><span data-ru="Арена 160×160 м · 6 ворот-пропов · петля 289,5 м · открытый бетон" data-en="160×160 m arena · 6 gate props · 289.5 m loop · open concrete" data-wrap="500"></span></div>
+       <div class="meta sm"><span class="dim"><span data-ru="ТИП " data-en="TYPE "></span></span><span><span data-ru="СВОБОДНЫЙ ПОЛЁТ" data-en="FREE FLIGHT"></span></span><span class="dim" data-text=" · "></span><span class="dim"><span data-ru="СЛОЖНОСТЬ " data-en="DIFFICULTY "></span></span><span class="amber" data-text="2/3"></span></div>
+       <div class="lrow-tag tag sm"><span data-ru="ENTER → ЛЕТАТЬ" data-en="ENTER → FLY"></span></div>
+     </div>
+     <div class="lrow">
+       <div class="ptitle b"><span data-text="bando"></span><span class="dim" data-text=" — "></span><span data-ru="«ПРОМЗОНА»" data-en="&quot;BANDO&quot;"></span></div>
+       <div class="sub sm"><span data-ru="Дворы, склады и ангары · крытые проходы · близкие препятствия" data-en="Yards, warehouses and hangars · covered passages · tight obstacles" data-wrap="500"></span></div>
+       <div class="meta sm"><span class="dim"><span data-ru="ТИП " data-en="TYPE "></span></span><span><span data-ru="СВОБОДНЫЙ ПОЛЁТ" data-en="FREE FLIGHT"></span></span><span class="dim" data-text=" · "></span><span class="dim"><span data-ru="СЛОЖНОСТЬ " data-en="DIFFICULTY "></span></span><span class="amber" data-text="3/3"></span></div>
+     </div>
+   </div>
+   <div class="levels-foot sm"><span data-ru="Оба уровня доступны сразу. Гонка, таймер и рекорды — post-MVP." data-en="Both levels are available at once. Race, timer and records are post-MVP." data-wrap="700"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="уровень" data-en="level"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="пресет" data-en="preset"></span></span><span class="hk"><span class="key sm" data-text="Enter"></span><span class="sm" data-ru="летать" data-en="fly"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад" data-en="back"></span></span></div>
+</section>
+
+<section class="screen" id="scr-FLIGHT">
+ <svg class="scene" viewBox="0 0 1280 720" aria-hidden="true">
+ <rect class="s1" x="0" y="0" width="1280" height="300"/>
+ <rect class="s2" x="0" y="300" width="1280" height="220"/>
+ <rect class="s3" x="0" y="520" width="1280" height="200"/>
+ <polygon class="s4" points="0,520 1280,520 1280,540 0,560"/>
+ <rect class="s5" x="120" y="250" width="150" height="280"/>
+ <rect class="s6" x="140" y="270" width="24" height="20"/>
+ <rect class="s6" x="180" y="270" width="24" height="20"/>
+ <rect class="s7" x="960" y="200" width="200" height="330"/>
+ <rect class="s6" x="990" y="230" width="30" height="22"/>
+ <rect class="s6" x="1050" y="230" width="30" height="22"/>
+ <polygon class="gate1" points="560,430 760,380 810,470 610,530"/>
+ <polygon class="gate2" points="600,455 730,420 760,478 630,515"/>
+ <line class="dash" x1="640" y1="720" x2="640" y2="560"/>
+</svg>
+ <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+ <div class="flight-hud">
+   <div class="hudplate sm"><span class="dot"></span><span class="b" data-text="RACE_RING"></span><span class="dim" data-text=" / "></span><span data-text="5&quot; FREESTYLE"></span></div>
+   <span class="center sm" data-text="FUCKPV // LIVE"></span>
+   <div class="hud-right">
+     <div class="hudplate sm"><span class="dim"><span data-ru="OSD: " data-en="OSD: "></span></span><span class="cyan"><span data-ru="ЧИТАЕМЫЙ" data-en="READABLE"></span></span></div>
+     <div class="hudplate sm" data-text="FPS 60"></div>
+   </div>
+ </div>
+ <div class="osd-frame"></div>
+ <div class="osd-tl sm" data-text="LQ 98   RSSI -62"></div>
+ <div class="osd-tr sm" data-text="ALT 12 M"></div>
+ <div class="osd-bl sm" data-text="BAT 21.2V   CUR 18.4A"></div>
+ <div class="osd-br sm" data-text="THR 47%   ARMED"></div>
+ <div class="osd-cross" data-text="+"></div>
+ <div class="osd-note sm"><span data-ru="OSD 30×16 — буфер FC (read-only), отдельный проход RR_FLAG_OSD; не команды ui_layer. Поля OSD не дублируются в HUD." data-en="OSD 30×16 — FC buffer (read-only), separate RR_FLAG_OSD pass; not ui_layer commands. OSD fields are not duplicated in the HUD." data-wrap="660"></span></div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="P"></span><span class="sm" data-ru="пауза" data-en="pause"></span></span><span class="hk"><span class="key sm" data-text="R"></span><span class="sm" data-ru="рестарт" data-en="restart"></span></span><span class="hk"><span class="key sm" data-text="O"></span><span class="sm" data-ru="OSD" data-en="OSD"></span></span><span class="hk"><span class="key sm" data-text="F3"></span><span class="sm" data-ru="статистика" data-en="stats"></span></span></div>
+</section>
+
+<section class="screen" id="scr-PAUSE">
+ <svg class="scene" viewBox="0 0 1280 720" aria-hidden="true">
+ <rect class="s1" x="0" y="0" width="1280" height="300"/>
+ <rect class="s2" x="0" y="300" width="1280" height="220"/>
+ <rect class="s3" x="0" y="520" width="1280" height="200"/>
+ <polygon class="s4" points="0,520 1280,520 1280,540 0,560"/>
+ <rect class="s5" x="120" y="250" width="150" height="280"/>
+ <rect class="s6" x="140" y="270" width="24" height="20"/>
+ <rect class="s6" x="180" y="270" width="24" height="20"/>
+ <rect class="s7" x="960" y="200" width="200" height="330"/>
+ <rect class="s6" x="990" y="230" width="30" height="22"/>
+ <rect class="s6" x="1050" y="230" width="30" height="22"/>
+ <polygon class="gate1" points="560,430 760,380 810,470 610,530"/>
+ <polygon class="gate2" points="600,455 730,420 760,478 630,515"/>
+ <line class="dash" x1="640" y1="720" x2="640" y2="560"/>
+</svg>
+ <div class="veil"></div>
+ <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+ <div class="panel pause-panel">
+   <span class="pt sm"><span data-ru="ПАУЗА" data-en="PAUSED"></span><span class="dim" data-text=" / PAUSE"></span></span>
+   <div class="pause-sub sm"><span data-text="RACE_RING · 5&quot; FREESTYLE · "></span><span data-ru="СВОБОДНЫЙ ПОЛЁТ" data-en="FREE FLIGHT"></span></div>
+   <div class="pause-menu">
+     <div class="mrow focus"><span class="cur b" data-text="›"></span><span class="b" data-ru="ПРОДОЛЖИТЬ" data-en="RESUME"></span><span class="mhint sm" data-text="P / Esc"></span></div>
+     <div class="mrow"><span class="cur" data-text=" "></span><span data-ru="РЕСТАРТ" data-en="RESTART"></span><span class="mhint sm" data-text="R"></span></div>
+     <div class="mrow"><span class="cur" data-text=" "></span><span data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span><span class="mhint sm" data-text="S"></span></div>
+     <div class="mrow disabled"><span class="cur" data-text=" "></span><span data-ru="ГАРАЖ (POST-MVP)" data-en="GARAGE (POST-MVP)"></span><span class="mhint sm" data-text="—"></span></div>
+     <div class="mrow"><span class="cur" data-text=" "></span><span data-ru="ВЫЙТИ В МЕНЮ" data-en="EXIT TO MENU"></span><span class="mhint sm" data-text="Q"></span></div>
+   </div>
+   <div class="abs sm dim" style="left:24px;right:24px;bottom:16px;border-top:1px solid var(--line);padding-top:8px"><span data-ru="Пауза замораживает симуляцию на текущем тике. Анимации UI идут по презентационному тику." data-en="Pause freezes the simulation at the current tick. UI animations run on the presentation tick." data-wrap="440"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="выбор" data-en="select"></span></span><span class="hk"><span class="key sm" data-text="Enter"></span><span class="sm" data-ru="подтвердить" data-en="confirm"></span></span><span class="hk"><span class="key sm" data-text="P/Esc"></span><span class="sm" data-ru="продолжить" data-en="resume"></span></span></div>
+</section>
+
+<section class="screen" id="scr-MODALS">
+ <svg class="scene" viewBox="0 0 1280 720" aria-hidden="true">
+ <rect class="s1" x="0" y="0" width="1280" height="300"/>
+ <rect class="s2" x="0" y="300" width="1280" height="220"/>
+ <rect class="s3" x="0" y="520" width="1280" height="200"/>
+ <polygon class="s4" points="0,520 1280,520 1280,540 0,560"/>
+ <rect class="s5" x="120" y="250" width="150" height="280"/>
+ <rect class="s6" x="140" y="270" width="24" height="20"/>
+ <rect class="s6" x="180" y="270" width="24" height="20"/>
+ <rect class="s7" x="960" y="200" width="200" height="330"/>
+ <rect class="s6" x="990" y="230" width="30" height="22"/>
+ <rect class="s6" x="1050" y="230" width="30" height="22"/>
+ <polygon class="gate1" points="560,430 760,380 810,470 610,530"/>
+ <polygon class="gate2" points="600,455 730,420 760,478 630,515"/>
+ <line class="dash" x1="640" y1="720" x2="640" y2="560"/>
+</svg>
+ <div class="veil"></div>
+ <div class="hdr" style="border-bottom:none">
+   <span class="h1 b" data-ru="МОДАЛЬНЫЕ ОКНА" data-en="MODAL DIALOGS"></span>
+   <span class="sub sm" data-ru="ПОВЕРХ ЭКРАНА · ФОКУС ТОЛЬКО В ОКНЕ · ESC = ОТМЕНА" data-en="OVERLAY · FOCUS IN DIALOG ONLY · ESC = CANCEL"></span>
+ </div>
+ <div class="modal-grid"><div class="modal-card" style="left:0;top:0">
+  <div class="mcard-tag sm" data-text="UI_MODAL_CONFIRM_EXIT_FLIGHT"></div>
+  <div class="mtitle b amber"><span data-ru="ВЫЙТИ В МЕНЮ?" data-en="EXIT TO MENU?"></span></div>
+  <div class="mbody"><span data-ru="Полёт будет остановлен. Текущая сессия не сохраняется (в MVP нет рекордов и таймера)." data-en="The flight will stop. The current session is not saved (MVP has no records or timer)." data-wrap="520"></span></div>
+  <div class="mhint sm"><span data-ru="Фокус по умолчанию — «Отмена» (защита от случайного выхода)." data-en="Default focus is Cancel (guards against accidental exit)." data-wrap="520"></span></div>
+  <div class="mbtns"><div class="btn focus"><span class="b" data-ru="ОТМЕНА" data-en="CANCEL"></span></div><div class="btn "><span data-ru="ДА, ВЫЙТИ" data-en="YES, EXIT"></span></div></div>
+</div><div class="modal-card" style="left:592px;top:0">
+  <div class="mcard-tag sm" data-text="UI_MODAL_CONFIRM_RESTART"></div>
+  <div class="mtitle b amber"><span data-ru="ПЕРЕЗАПУСТИТЬ ПОЛЁТ?" data-en="RESTART FLIGHT?"></span></div>
+  <div class="mbody"><span data-ru="Полёт начнётся заново с той же точки старта и тем же seed." data-en="The flight restarts from the same spawn point with the same seed." data-wrap="520"></span></div>
+  <div class="mhint sm"><span data-ru="Показывается, если flight_ticks &gt; 3 с; иначе рестарт сразу." data-en="Shown when flight_ticks &gt; 3 s; otherwise restart is immediate." data-wrap="520"></span></div>
+  <div class="mbtns"><div class="btn focus"><span class="b" data-ru="ОТМЕНА" data-en="CANCEL"></span></div><div class="btn "><span data-ru="РЕСТАРТ" data-en="RESTART"></span></div></div>
+</div><div class="modal-card" style="left:0;top:248px">
+  <div class="mcard-tag sm" data-text="UI_MODAL_CONFIRM_QUIT_APP"></div>
+  <div class="mtitle b amber"><span data-ru="ВЫЙТИ ИЗ ПРИЛОЖЕНИЯ?" data-en="QUIT THE APP?"></span></div>
+  <div class="mbody"><span data-ru="Настройки и выбранные пресет/уровень будут сохранены." data-en="Settings and the selected preset/level will be saved." data-wrap="520"></span></div>
+  <div class="mhint sm"><span data-ru="Фокус по умолчанию — «Отмена». Выход через UI_REQ_QUIT_APP." data-en="Default focus is Cancel. Quit is requested via UI_REQ_QUIT_APP." data-wrap="520"></span></div>
+  <div class="mbtns"><div class="btn focus"><span class="b" data-ru="ОТМЕНА" data-en="CANCEL"></span></div><div class="btn "><span data-ru="ВЫХОД" data-en="QUIT"></span></div></div>
+</div><div class="modal-card" style="left:592px;top:248px">
+  <div class="mcard-tag sm" data-text="UI_MODAL_RESET_SETTINGS · ПРЕДЛОЖЕНИЕ"></div>
+  <div class="mtitle b amber"><span data-ru="СБРОСИТЬ НАСТРОЙКИ?" data-en="RESET SETTINGS?"></span></div>
+  <div class="mbody"><span data-ru="Все параметры вкладок вернутся к значениям по умолчанию." data-en="All tab parameters return to their default values." data-wrap="520"></span></div>
+  <div class="mhint sm"><span data-ru="Требует расширения ui_modal v1.0 (открытый вопрос / ADR)." data-en="Requires extending ui_modal v1.0 (open question / ADR)." data-wrap="520"></span></div>
+  <div class="mbtns"><div class="btn focus"><span class="b" data-ru="ОТМЕНА" data-en="CANCEL"></span></div><div class="btn "><span data-ru="СБРОСИТЬ" data-en="RESET"></span></div></div>
+</div></div>
+ <div class="banner-row">
+   <span class="tag err sm" data-text="UI_MODAL_ERROR_BANNER"></span>
+   <span class="err sm" data-ru="! ОШИБКА: УРОВЕНЬ НЕ НАЙДЕН" data-en="! ERROR: LEVEL NOT FOUND"></span>
+   <span class="dim sm" data-text="err.level_missing"></span>
+   <span style="margin-left:auto" class="sm"><span data-ru="Некритичная ошибка: баннер/тост, фокус не блокируется." data-en="Non-critical error: banner/toast, focus stays usable."></span></span>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="выбор" data-en="select"></span></span><span class="hk"><span class="key sm" data-text="Enter"></span><span class="sm" data-ru="подтвердить" data-en="confirm"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="отмена" data-en="cancel"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_UI">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm on"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow focus"><span class="sk"><span data-ru="Язык" data-en="Language"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="RU" data-en="RU"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Единицы" data-en="Units"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="м/с, м" data-en="m/s, m"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Масштаб HUD" data-en="HUD scale"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="100 %" data-en="100 %"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Прозрачность OSD" data-en="OSD opacity"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="80 %" data-en="80 %"></span></span><span class="arr" data-text="→"></span></span></div></div>
+     <div class="setcol"><div class="srow"><span class="sk"><span data-ru="Подсказки" data-en="Hints"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Показывать FPS" data-en="Show FPS"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="dim"><span data-ru="ВЫКЛ" data-en="OFF"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Анимации UI" data-en="UI animations"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Звук" data-en="Audio"></span></span><span class="sv"><span class=""><span data-ru="ВЫКЛ · POST-MVP" data-en="OFF · POST-MVP"></span></span></span></div><div class="note-box"><div class="nb-title sm"><span data-ru="ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ" data-en="DEFAULTS"></span></div><div class="sm"><span data-ru="RU · м/с, м · HUD 100 % · OSD 80 % · подсказки ВКЛ · FPS ВЫКЛ. Параметры ui_settings v1.0; «Анимации UI» — предложение (UI_CFG_NO_ANIM)." data-en="RU · m/s, m · HUD 100 % · OSD 80 % · hints ON · FPS OFF. ui_settings v1.0 fields; UI animations is a proposal (UI_CFG_NO_ANIM)." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Изменения применяются сразу и сохраняются на выходе (Esc). Звук в MVP отсутствует — вкладка «Звук» не показывается." data-en="Changes apply immediately and are saved on exit (Esc). MVP has no audio — the Audio tab is not shown." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_GFX">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm on"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="ГРАФИКА / ВИДЕО" data-en="GRAPHICS / VIDEO"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow"><span class="sk"><span data-ru="Разрешение" data-en="Resolution"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="1280×720" data-en="1280×720"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Режим окна" data-en="Window mode"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ОКОННЫЙ" data-en="WINDOWED"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Качество" data-en="Quality"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="MEDIUM" data-en="MEDIUM"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="VSync" data-en="VSync"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="HUD в полёте" data-en="Flight HUD"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div></div>
+     <div class="setcol"><div class="srow"><span class="sk"><span data-ru="OSD" data-en="OSD"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow focus"><span class="sk"><span data-ru="Режим OSD" data-en="OSD mode"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="РЕАЛИСТИЧНЫЙ" data-en="REALISTIC"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Профиль камеры" data-en="Camera profile"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="P1 RATEL 2" data-en="P1 RATEL 2"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Скан-линии" data-en="Scanlines"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="CRT-эффекты" data-en="CRT effects"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="СЛАБЫЕ" data-en="LOW"></span></span><span class="arr" data-text="→"></span></span></div><div class="note-box"><div class="nb-title sm"><span data-ru="ПРОФИЛИ КАМЕР P1–P5" data-en="CAMERA PROFILES P1–P5"></span></div><div class="sm"><span data-ru="P1 CADDX RATEL 2 · P2 FOXEER PREDATOR 5 M8 · P3 RUNCAM PHOENIX 2 SP · P4 FOXEER TOOTHLESS 2 WIDE · P5 CADDX ANT. P3/P4 имеют 16:9 CROP-варианты (T-069). Реалистичный OSD вжигается до VTX-помех; читаемый — чистый после грейда (ADR-035/036)." data-en="P1 CADDX RATEL 2 · P2 FOXEER PREDATOR 5 M8 · P3 RUNCAM PHOENIX 2 SP · P4 FOXEER TOOTHLESS 2 WIDE · P5 CADDX ANT. P3/P4 have 16:9 CROP variants (T-069). Realistic OSD burns in before VTX noise; readable OSD is clean after grade (ADR-035/036)." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Скан-линии и CRT-эффекты относятся к сцене/видеосигналу; UI рисуется после грейда (RR_PASS_UI) и не искажается. Профиль LOW отключает часть эффектов и подсказки." data-en="Scanlines and CRT effects belong to the scene/video signal; UI is drawn after grade (RR_PASS_UI) and is not distorted. LOW disables some effects and hints." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_INPUT">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm on"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="ВВОД / УПРАВЛЕНИЕ" data-en="INPUT / CONTROL"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow focus"><span class="sk"><span data-ru="Устройство" data-en="Device"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="HID-ПУЛЬТ" data-en="HID RADIO"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Калибровка" data-en="Calibration"></span></span><span class="sv"><span class="arr" data-text="→"></span><span class=""><span data-ru="ВЫПОЛНИТЬ" data-en="RUN"></span></span></span></div><div class="srow"><span class="sk"><span data-ru="Мёртвая зона" data-en="Deadzone"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="15 %" data-en="15 %"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Задержка автоповтора" data-en="Repeat delay"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="400 мс" data-en="400 ms"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Шаг автоповтора" data-en="Repeat rate"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="90 мс" data-en="90 ms"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Инверсия стика Y" data-en="Invert stick Y"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ВЫКЛ" data-en="OFF"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Привязки клавиш" data-en="Key bindings"></span></span><span class="sv"><span class="arr" data-text="→"></span><span class=""><span data-ru="ОТКРЫТЬ" data-en="OPEN"></span></span></span></div></div>
+     <div class="setcol"><div class="note-box" style="margin-top:0"><div class="nb-title sm"><span data-ru="ПРИВЯЗКИ КЛАВИШ (ФИКСИРОВАНЫ)" data-en="KEY BINDINGS (FIXED)"></span></div><div class="bind-row"><span class="key sm" data-text="P"></span><span class="sm"><span data-ru="пауза" data-en="pause"></span></span></div><div class="bind-row"><span class="key sm" data-text="R"></span><span class="sm"><span data-ru="рестарт" data-en="restart"></span></span></div><div class="bind-row"><span class="key sm" data-text="O"></span><span class="sm"><span data-ru="OSD" data-en="OSD"></span></span></div><div class="bind-row"><span class="key sm" data-text="L"></span><span class="sm"><span data-ru="RU/EN" data-en="RU/EN"></span></span></div><div class="bind-row"><span class="key sm" data-text="F3"></span><span class="sm"><span data-ru="статистика" data-en="stats"></span></span></div><div class="bind-row"><span class="key sm" data-text="Q/E"></span><span class="sm"><span data-ru="вкладка" data-en="tab"></span></span></div><div class="bind-row"><span class="key sm" data-text="Enter"></span><span class="sm"><span data-ru="выбрать" data-en="select"></span></span></div><div class="bind-row"><span class="key sm" data-text="Esc"></span><span class="sm"><span data-ru="назад" data-en="back"></span></span></div></div><div class="note-box"><div class="nb-title sm"><span data-ru="СТИКИ И СВИТЧИ" data-en="STICKS AND SWITCHES"></span></div><div class="sm"><span data-ru="Стики в меню: E/A — фокус, R — значение; свитчи SA/SB — подтвердить/назад. AUX1 (ARM) никогда не используется UI. Клавиатура, HID-пульт и геймпад равноправны." data-en="Menu sticks: E/A focus, R value; switches SA/SB confirm/back. AUX1 (ARM) is never used by UI. Keyboard, HID radio and gamepad are equal sources." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Мёртвая зона 0.05–0.40 (умолч. 0.15); автоповтор 100–1500 мс / 40–300 мс. Калибровка и привязки — дизайн-макет; T-073 даёт профили HID/геймпада/клавиатуры." data-en="Deadzone 0.05–0.40 (default 0.15); repeat 100–1500 ms / 40–300 ms. Calibration and bindings are design mockups; T-073 provides HID/gamepad/keyboard profiles." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_DRONE">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm on"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="ДРОН · КАМЕРА · VTX" data-en="DRONE · CAMERA · VTX"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow focus"><span class="sk"><span data-ru="Пресет дрона" data-en="Drone preset"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="5&quot; FREESTYLE" data-en="5&quot; FREESTYLE"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Профиль камеры" data-en="Camera profile"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="P1 RATEL 2" data-en="P1 RATEL 2"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Мощность VTX" data-en="VTX power"></span></span><span class="sv"><span class="arr off" data-text="←"></span><span class=""><span data-ru="500 мВт · 27 дБм" data-en="500 mW · 27 dBm"></span></span><span class="arr off" data-text="→"></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Антенна" data-en="Antenna"></span></span><span class="sv"><span class=""><span data-ru="RHCP 2 дБи" data-en="RHCP 2 dBi"></span></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Частота" data-en="Frequency"></span></span><span class="sv"><span class=""><span data-ru="5800 МГц" data-en="5800 MHz"></span></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Масса · T/W" data-en="Mass · T/W"></span></span><span class="sv"><span class=""><span data-ru="600 г · 9.3" data-en="600 g · 9.3"></span></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="PID и рейты" data-en="PID &amp; rates"></span></span><span class="sv"><span class="arr off" data-text="→"></span><span class=""><span data-ru="ОТКРЫТЬ · POST-MVP" data-en="OPEN · POST-MVP"></span></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Гараж и комплектующие" data-en="Garage &amp; parts"></span></span><span class="sv"><span class=""><span data-ru="POST-MVP" data-en="POST-MVP"></span></span></span></div></div>
+     <div class="setcol"><div class="kv"><span class="k sm" data-text="3&quot; CINEWHOOP"></span><span class="v sm"><span data-ru="200 мВт · 23 дБм" data-en="200 mW · 23 dBm"></span></span></div><div class="kv"><span class="k sm" data-text="5&quot; FREESTYLE"></span><span class="v sm"><span data-ru="500 мВт · 27 дБм" data-en="500 mW · 27 dBm"></span></span></div><div class="kv"><span class="k sm" data-text="7&quot; LONG-RANGE"></span><span class="v sm"><span data-ru="1000 мВт · 30 дБм" data-en="1000 mW · 30 dBm"></span></span></div><div class="note-box"><div class="nb-title sm"><span data-ru="ИСТОЧНИК ДАННЫХ" data-en="DATA SOURCE"></span></div><div class="sm"><span data-ru="presets/drone_*.json → video_link (T-082): 3&quot; 23 дБм, 5&quot; 27 дБм, 7&quot; 30 дБм; антенна RHCP 2 дБи, кабель 0.5 дБ, 5800 МГц. Профиль камеры — camera_profiles P1–P5 (T-069); VTX/антенна только для чтения из пресета." data-en="presets/drone_*.json → video_link (T-082): 3&quot; 23 dBm, 5&quot; 27 dBm, 7&quot; 30 dBm; RHCP antenna 2 dBi, cable 0.5 dB, 5800 MHz. Camera profile — camera_profiles P1–P5 (T-069); VTX/antenna are read-only from the preset." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Пресет меняется также на экране УРОВНИ и применяется к следующему полёту. PID/рейты и гараж — дизайн-макеты post-MVP." data-en="The preset can also be changed on LEVELS and applies to the next flight. PID/rates and garage are post-MVP design mockups." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_A11Y">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm on"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow focus"><span class="sk"><span data-ru="Режим OSD" data-en="OSD mode"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ЧИТАЕМЫЙ" data-en="READABLE"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Снижение мерцания CRT" data-en="Reduce CRT flicker"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Скан-линии" data-en="Scanlines"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ВЫКЛ" data-en="OFF"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="CRT-эффекты" data-en="CRT effects"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="ВЫКЛ" data-en="OFF"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Масштаб HUD" data-en="HUD scale"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="125 %" data-en="125 %"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Вспышки и анимации" data-en="Flashes &amp; animations"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="УМЕНЬШЕНЫ" data-en="REDUCED"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Подсказки" data-en="Hints"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class="ok"><span data-ru="ВКЛ" data-en="ON"></span></span><span class="arr" data-text="→"></span></span></div><div class="srow"><span class="sk"><span data-ru="Прозрачность OSD" data-en="OSD opacity"></span></span><span class="sv"><span class="arr" data-text="←"></span><span class=""><span data-ru="100 %" data-en="100 %"></span></span><span class="arr" data-text="→"></span></span></div></div>
+     <div class="setcol"><div class="note-box"><div class="nb-title sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></div><div class="sm"><span data-ru="WCAG 2.x: основной текст ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), фокус ≥ 3:1. «Читаемый» OSD: белый + чёрная обводка после грейда. Цвет не единственный носитель смысла: статусы дублируются текстом и формой. Рекомендуемые значения: читаемый OSD, без скан-линий и CRT-эффектов, HUD 125 %, OSD 100 %." data-en="WCAG 2.x: body text ≥ 7:1 (AAA), dim ≥ 4.5:1 (AA), focus ≥ 3:1. Readable OSD: white + black outline after grade. Color is not the only carrier of meaning: statuses are duplicated by text and shape. Recommended: readable OSD, no scanlines/CRT effects, HUD 125 %, OSD 100 %." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Доступность не меняет физику и управление. «Снижение мерцания CRT» отключает интерлейс/мерцание скан-линий; в рантайме связано с профилем качества и RR_FLAG_OSD_READABLE." data-en="Accessibility does not change physics or controls. Reduce CRT flicker disables interlace/scanline flicker; in runtime it is tied to quality profile and RR_FLAG_OSD_READABLE." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-SETTINGS_SYS">
+ <div class="hdr">
+   <span class="h1 b" data-ru="НАСТРОЙКИ" data-en="SETTINGS"></span>
+   <div class="tabs"><span class="tab sm"><span data-ru="ИНТЕРФЕЙС" data-en="INTERFACE"></span></span><span class="tab sm"><span data-ru="ГРАФИКА" data-en="GRAPHICS"></span></span><span class="tab sm"><span data-ru="ВВОД" data-en="INPUT"></span></span><span class="tab sm"><span data-ru="ДРОН / VTX" data-en="DRONE / VTX"></span></span><span class="tab sm"><span data-ru="ДОСТУПНОСТЬ" data-en="ACCESSIBILITY"></span></span><span class="tab sm on"><span data-ru="СИСТЕМА" data-en="SYSTEM"></span></span></div>
+   <span class="right sm"><span data-ru="Q/E · L RU/EN" data-en="Q/E · L RU/EN"></span></span>
+ </div>
+ <div class="panel settings-panel">
+   <span class="pt sm"><span data-ru="СИСТЕМА / О ПРОГРАММЕ" data-en="SYSTEM / ABOUT"></span><span class="dim" data-text=" / Q · E"></span></span>
+   <div class="settings-cols">
+     <div class="setcol"><div class="srow"><span class="sk"><span data-ru="Версия" data-en="Version"></span></span><span class="sv"><span class=""><span data-ru="v0.1 MVP" data-en="v0.1 MVP"></span></span></span></div><div class="srow"><span class="sk"><span data-ru="Движок" data-en="Engine"></span></span><span class="sv"><span class=""><span data-ru="GL 2.1 / WebGL1" data-en="GL 2.1 / WebGL1"></span></span></span></div><div class="srow"><span class="sk"><span data-ru="FC" data-en="FC"></span></span><span class="sv"><span class=""><span data-ru="Betaflight 4.5.1 SITL" data-en="Betaflight 4.5.1 SITL"></span></span></span></div><div class="srow disabled"><span class="sk"><span data-ru="Звук" data-en="Audio"></span></span><span class="sv"><span class=""><span data-ru="НЕТ В MVP" data-en="NONE IN MVP"></span></span></span></div><div class="srow"><span class="sk"><span data-ru="Лицензии" data-en="Licenses"></span></span><span class="sv"><span class="arr" data-text="→"></span><span class=""><span data-ru="ОТКРЫТЬ" data-en="OPEN"></span></span></span></div><div class="srow focus"><span class="sk"><span data-ru="Сбросить настройки" data-en="Reset settings"></span></span><span class="sv"><span class="arr" data-text="→"></span><span class=""><span data-ru="ОТКРЫТЬ" data-en="OPEN"></span></span></span></div><div class="srow"><span class="sk"><span data-ru="Выход из приложения" data-en="Quit app"></span></span><span class="sv"><span class="arr" data-text="→"></span><span class=""><span data-ru="ВЫХОД" data-en="QUIT"></span></span></span></div></div>
+     <div class="setcol"><div class="sm cyan" style="margin-bottom:8px"><span data-ru="ЛИЦЕНЗИИ И СБОРКА" data-en="LICENSES AND BUILD"></span></div><div class="kv"><span class="k sm" data-text="FuckPV — GPL-3.0-or-later"></span></div><div class="kv"><span class="k sm" data-text="Betaflight 4.5.1 — GPL-3.0"></span></div><div class="kv"><span class="k sm" data-text="IBM Plex Sans — SIL OFL 1.1"></span></div><div class="kv"><span class="k sm" data-text="JetBrains Mono — SIL OFL 1.1"></span></div><div class="kv"><span class="k sm"><span data-ru="ui_font: 191 глифов, 16 px, 256×256 R8" data-en="ui_font: 190 glyphs, 16 px, 256×256 R8"></span></span></div><div class="kv"><span class="k sm"><span data-ru="ui_font_small: 191 глифов, 12 px, 256×256 R8" data-en="ui_font_small: 190 glyphs, 12 px, 256×256 R8"></span></span></div><div class="kv" style="border-bottom:none"><span class="k sm"><span data-ru="UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16" data-en="UI_API v1.0 · render_retro v0.6 · OSD MAX7456 30×16"></span></span></div><div class="note-box"><div class="nb-title sm"><span data-ru="ИСТОЧНИКИ" data-en="SOURCES"></span></div><div class="sm"><span data-ru="Полный текст лицензий — в LICENSES/ и SOURCE_OFFER.md; TTF в дистрибутив не входят. Сброс настроек требует модального окна, которого нет в ui_modal v1.0 (открытый вопрос / ADR)." data-en="Full license texts live in LICENSES/ and SOURCE_OFFER.md; TTF files are not shipped. Reset settings needs a modal not present in ui_modal v1.0 (open question / ADR)." data-wrap="510"></span></div></div></div>
+   </div>
+   <div class="foot sm"><span data-ru="Настройки сохраняются на выходе (Esc). Сброс возвращает значения по умолчанию. Сторонние компоненты и лицензии перечислены для соблюдения GPL-3.0-or-later и OFL 1.1." data-en="Settings are saved on exit (Esc). Reset restores defaults. Third-party components and licenses are listed to comply with GPL-3.0-or-later and OFL 1.1." data-wrap="1096"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="параметр" data-en="item"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад (сохранить)" data-en="back (save)"></span></span></div>
+</section>
+
+<section class="screen" id="scr-PID_RATES">
+ <div class="hdr">
+   <span class="h1 b" data-ru="PID И РЕЙТЫ" data-en="PID &amp; RATES"></span>
+   <span class="sub sm" data-ru="ПРОФИЛЬ 1 / 3" data-en="PROFILE 1 / 3"></span>
+   <span class="right sm"><span class="tag warn sm"><span data-ru="POST-MVP · МАКЕТ" data-en="POST-MVP · MOCKUP"></span></span></span>
+ </div>
+ <div class="postmvp-banner sm">
+   <span class="tag warn sm"><span data-ru="POST-MVP" data-en="POST-MVP"></span></span>
+   <span data-ru="ДИЗАЙН-МАКЕТ, РЕАЛИЗАЦИЯ ПОСЛЕ MVP; ТРЕБУЕТ РАСШИРЕНИЯ ui_screen (ADR). В MVP НЕДОСТУПНО." data-en="DESIGN MOCKUP, IMPLEMENTED AFTER MVP; REQUIRES EXTENDING ui_screen (ADR). NOT AVAILABLE IN MVP."></span>
+ </div>
+ <div class="panel pid-panel">
+   <span class="pt sm"><span data-ru="PID" data-en="PID"></span><span class="dim" data-text=" / PID TUNING"></span></span>
+   <div class="pid-table">
+     <div class="ptable-hdr sm"><span class="pcell label"><span data-ru="ОСЬ" data-en="AXIS"></span></span><span class="pcell" data-text="P"></span><span class="pcell" data-text="I"></span><span class="pcell" data-text="D"></span><span class="pcell" data-text="FF"></span></div>
+     <div class="ptable-row"><span class="pcell label"><span data-text="ROLL"></span></span><span class="pcell"><span class="pcell sel" data-text="45"></span></span><span class="pcell" data-text="80"></span><span class="pcell" data-text="30"></span><span class="pcell" data-text="120"></span></div><div class="ptable-row"><span class="pcell label"><span data-text="PITCH"></span></span><span class="pcell" data-text="47"></span><span class="pcell" data-text="84"></span><span class="pcell" data-text="34"></span><span class="pcell" data-text="125"></span></div><div class="ptable-row"><span class="pcell label"><span data-text="YAW"></span></span><span class="pcell" data-text="45"></span><span class="pcell" data-text="80"></span><span class="pcell" data-text="0"></span><span class="pcell" data-text="120"></span></div>
+   </div>
+   <div class="pid-filters">
+     <div class="sm cyan" style="margin-bottom:8px"><span data-ru="ФИЛЬТРЫ" data-en="FILTERS"></span></div>
+     <div class="kv" style="height:26px"><span class="k sm"><span data-ru="ГИРО LPF" data-en="GYRO LPF"></span></span><span class="v sm"><span data-ru="250 Гц" data-en="250 Hz"></span></span></div><div class="kv" style="height:26px"><span class="k sm"><span data-ru="D-TERM LPF" data-en="D-TERM LPF"></span></span><span class="v sm"><span data-ru="120 Гц" data-en="120 Hz"></span></span></div><div class="kv" style="height:26px"><span class="k sm"><span data-ru="DYNAMIC NOTCH" data-en="DYNAMIC NOTCH"></span></span><span class="v sm"><span data-ru="ВКЛ" data-en="ON"></span></span></div><div class="kv" style="height:26px"><span class="k sm"><span data-ru="RPM-ФИЛЬТР" data-en="RPM FILTER"></span></span><span class="v sm"><span data-ru="ВКЛ" data-en="ON"></span></span></div>
+   </div>
+   <div class="abs sm dim" style="left:24px;right:24px;bottom:56px">
+     <span data-ru="Значения — иллюстрация (типовые для 5&quot; 6S); реальные гейны — из профиля Betaflight. Макет для будущей реализации." data-en="Values are illustrative (typical for 5&quot; 6S); real gains come from the Betaflight profile. Mockup for future implementation." data-wrap="700"></span>
+   </div>
+   <div class="foot sm"><span data-ru="PID Roll/Pitch/Yaw P/I/D/FF; фильтры гиро/D-term/dynamic notch/RPM. В MVP недоступно." data-en="PID Roll/Pitch/Yaw P/I/D/FF; gyro/D-term/dynamic notch/RPM filters. Not available in MVP."></span></div>
+ </div>
+ <div class="panel rates-panel">
+   <span class="pt sm"><span data-ru="РЕЙТЫ" data-en="RATES"></span><span class="dim" data-text=" / RATES"></span></span>
+   <div class="rates-body">
+     <div class="seg"><span class="sg on sm" data-text="1"></span><span class="sg sm" data-text="2"></span><span class="sg sm" data-text="3"></span></div>
+     <div style="height:12px"></div>
+     <div class="rrow sel"><span class="sm"><span data-ru="RC RATE" data-en="RC RATE"></span></span><span class="sm"><span data-text="← 1.00 →"></span></span></div>
+     <div class="rrow"><span class="sm"><span data-ru="SUPER RATE" data-en="SUPER RATE"></span></span><span class="sm"><span data-text="← 0.70 →"></span></span></div>
+     <div class="rrow"><span class="sm"><span data-ru="EXPO" data-en="EXPO"></span></span><span class="sm"><span data-text="← 0.20 →"></span></span></div>
+     <div style="height:12px"></div>
+     <div class="sm cyan" style="margin-bottom:6px"><span data-ru="THROTTLE CURVE" data-en="THROTTLE CURVE"></span></div>
+     <div class="rrow"><span class="sm"><span data-ru="MID" data-en="MID"></span></span><span class="sm"><span data-text="← 0.50 →"></span></span></div>
+     <div class="rrow"><span class="sm"><span data-ru="EXPO" data-en="EXPO"></span></span><span class="sm"><span data-text="← 0.00 →"></span></span></div>
+     <div class="rrow" style="border-bottom:none"><span class="sm"><span data-ru="ОСЬ" data-en="AXIS"></span></span><span class="sm"><span data-ru="ROLL / PITCH / YAW" data-en="ROLL / PITCH / YAW"></span></span></div>
+     <div class="sm dim" style="margin-top:14px">
+       <span data-ru="Rates и throttle curve — иллюстрация; за основу — Betaflight 4.5.1 defaults." data-en="Rates and throttle curve are illustrative; based on Betaflight 4.5.1 defaults." data-wrap="330"></span>
+     </div>
+   </div>
+   <div class="foot sm"><span data-ru="Профили PID/рейтов 1–3. В MVP недоступно." data-en="PID/rate profiles 1–3. Not available in MVP."></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="строка" data-en="row"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="значение" data-en="value"></span></span><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="раздел" data-en="section"></span></span><span class="hk"><span class="key sm" data-text="S"></span><span class="sm" data-ru="применить" data-en="apply"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад" data-en="back"></span></span></div>
+</section>
+
+<section class="screen" id="scr-GARAGE">
+ <div class="hdr">
+   <span class="h1 b" data-ru="ГАРАЖ" data-en="GARAGE"></span>
+   <div class="tabs"><span class="tab sm on"><span data-ru="РАМА" data-en="FRAME"></span></span><span class="tab sm"><span data-ru="МОТОРЫ" data-en="MOTORS"></span></span><span class="tab sm"><span data-ru="ПРОПЫ" data-en="PROPS"></span></span><span class="tab sm"><span data-ru="АКБ" data-en="BATTERY"></span></span><span class="tab sm"><span data-ru="ESC" data-en="ESC"></span></span><span class="tab sm"><span data-ru="КАМЕРА/VTX" data-en="CAMERA/VTX"></span></span></div>
+   <span class="right sm"><span data-text="5&quot; FREESTYLE"></span><span class="tag warn sm"><span data-ru="POST-MVP" data-en="POST-MVP"></span></span></span>
+ </div>
+ <div class="postmvp-banner sm">
+   <span class="tag warn sm"><span data-ru="POST-MVP" data-en="POST-MVP"></span></span>
+   <span data-ru="ПРИБЛИЗИТЕЛЬНЫЙ ДИЗАЙН-МАКЕТ; РЕАЛИЗАЦИЯ ПОСЛЕ MVP. ВКЛАДОК 6 (= UI_MAX_TABS), СВОДКА — ПОСТОЯННАЯ ПАНЕЛЬ." data-en="APPROXIMATE DESIGN MOCKUP; IMPLEMENTED AFTER MVP. 6 TABS (= UI_MAX_TABS), SUMMARY IS A PERMANENT PANEL."></span>
+ </div>
+ <div class="panel garage-list">
+   <span class="pt sm"><span data-ru="РАМА" data-en="FRAME"></span><span class="dim" data-text=" / FRAME"></span></span>
+   <div class="garage-rows"><div class="grow-item focus"><span class="gcur" data-text="›"></span><span class="b" data-text="APEX 5&quot; TRUE X"></span><span class="dim sm" style="margin-left:auto"><span data-ru="118 г · 30.5 мм · стек 20 мм · до 5.1&quot;" data-en="118 g · 30.5 mm · stack 20 mm · up to 5.1&quot;"></span></span></div><div class="grow-item"><span class="gcur" data-text="›"></span><span class="b" data-text="SOURCE ONE V5"></span><span class="dim sm" style="margin-left:auto"><span data-ru="126 г · 30.5 мм · стек 20 мм · до 5.1&quot;" data-en="126 g · 30.5 mm · stack 20 mm · up to 5.1&quot;"></span></span></div><div class="grow-item"><span class="gcur" data-text="›"></span><span class="b" data-text="IFLIGHT XL5"></span><span class="dim sm" style="margin-left:auto"><span data-ru="109 г · 30.5 мм · стек 25.5 мм · до 5.1&quot;" data-en="109 g · 30.5 mm · stack 25.5 mm · up to 5.1&quot;"></span></span></div></div>
+   <div class="garage-detail sm">
+     <div><span data-ru="КРЕПЁЖ 30.5×30.5 мм · СТЕК 20 мм · МАКС. ПРОП 5.1&quot;" data-en="MOUNT 30.5×30.5 mm · STACK 20 mm · MAX PROP 5.1&quot;"></span></div>
+     <div style="margin-top:6px"><span data-ru="Значения каталога — иллюстрация для вёрстки; реальные — из ui_parts_catalog." data-en="Catalog values are illustrative for layout; real ones come from ui_parts_catalog." data-wrap="700"></span></div>
+   </div>
+   <div class="foot sm"><span data-ru="↑↓ деталь · ←→ выбрать · Enter применить · F летать · S сохранить" data-en="↑↓ part · ←→ select · Enter apply · F fly · S save"></span></div>
+ </div>
+ <div class="panel garage-summary">
+   <span class="pt sm"><span data-ru="СВОДКА" data-en="SUMMARY"></span><span class="dim" data-text=" / SUMMARY"></span></span>
+   <div class="garage-sum-body">
+     <div class="kv" style="height:29px"><span class="k sm"><span data-ru="СБОРКА" data-en="BUILD"></span></span><span class="v sm"><span data-ru="5&quot; FREESTYLE" data-en="5&quot; FREESTYLE"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="AUW" data-en="AUW"></span></span><span class="v sm"><span data-ru="534.7 г" data-en="534.7 g"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="СУХАЯ МАССА" data-en="DRY MASS"></span></span><span class="v sm"><span data-ru="329.7 г" data-en="329.7 g"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ТЯГА (4)" data-en="THRUST (4)"></span></span><span class="v sm"><span data-ru="6.03 кгс" data-en="6.03 kgf"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="T/W" data-en="T/W"></span></span><span class="v sm"><span data-ru="11.3" data-en="11.3"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ГАЗ ВИСЕНИЯ" data-en="HOVER THR."></span></span><span class="v sm"><span data-ru="30 %" data-en="30 %"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ТОК ПИК" data-en="PEAK CURRENT"></span></span><span class="v sm"><span data-ru="130 А" data-en="130 A"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ВРЕМЯ (ВИС.)" data-en="TIME (HOVER)"></span></span><span class="v sm"><span data-ru="8.8 мин" data-en="8.8 min"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ВРЕМЯ (МИКС)" data-en="TIME (MIXED)"></span></span><span class="v sm"><span data-ru="3.0 мин" data-en="3.0 min"></span></span></div><div class="kv" style="height:29px"><span class="k sm"><span data-ru="ДИСК. НАГРУЗКА" data-en="DISK LOADING"></span></span><span class="v sm"><span data-ru="1.01 г/см²" data-en="1.01 g/cm²"></span></span></div>
+     <div class="kv" style="height:29px"><span class="k sm"><span data-ru="СТАТУС" data-en="STATUS"></span></span><span class="v sm ok"><span data-ru="К ПОЛЁТУ ГОТОВ" data-en="READY TO FLY"></span></span></div>
+   </div>
+   <div class="garage-warn sm">
+     <div><span data-ru="! C-RATE: ПИК 130 А &gt; 80 %" data-en="! C-RATE: PEAK 130 A &gt; 80 %"></span></div>
+     <div><span data-ru="! МОТОР: 784 ВТ &gt; 700 ВТ" data-en="! MOTOR: 784 W &gt; 700 W"></span></div>
+   </div>
+   <div class="foot sm"><span data-ru="Сводка — постоянная панель (не вкладка)." data-en="Summary is a permanent panel (not a tab)." data-wrap="330"></span></div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="Q/E"></span><span class="sm" data-ru="вкладка" data-en="tab"></span></span><span class="hk"><span class="key sm" data-text="↑↓"></span><span class="sm" data-ru="деталь" data-en="part"></span></span><span class="hk"><span class="key sm" data-text="←→"></span><span class="sm" data-ru="выбор" data-en="select"></span></span><span class="hk"><span class="key sm" data-text="F"></span><span class="sm" data-ru="летать" data-en="fly"></span></span><span class="hk"><span class="key sm" data-text="S"></span><span class="sm" data-ru="сохранить" data-en="save"></span></span><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="назад" data-en="back"></span></span></div>
+</section>
+
+<section class="screen" id="scr-BOOT">
+ <div class="scanline-top"></div>
+ <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+ <div class="panel boot-panel">
+   <span class="pt sm"><span data-ru="ЗАГРУЗКА УРОВНЯ" data-en="LOADING LEVEL"></span><span class="dim" data-text=" / LOADING"></span></span>
+   <div class="boot-body">
+     <div class="bigline b" data-text="FUCKPV // FPV SIM"></div>
+     <div class="sm" style="margin-top:4px" data-text='RACE_RING · 5" FREESTYLE'></div>
+     <div class="progress"><div class="fill" style="width:64%"></div></div>
+     <div class="row" style="margin-top:10px"><span class="sm" data-ru="ЗАГРУЗКА ГЕОМЕТРИИ И ФИЗИКИ… 64 %" data-en="LOADING GEOMETRY AND PHYSICS… 64 %"></span><span style="margin-left:auto" class="sm dim"><span data-ru="Esc — отмена" data-en="Esc — cancel"></span></span></div>
+     <div class="sm dim" style="margin-top:12px"><span data-ru="Подготовка OSD и видеотракта…" data-en="Preparing OSD and video link…"></span></div>
+     <div class="sm dim" style="margin-top:14px"><span data-ru="Переходный экран: показ до готовности cp_world/fc_ctx; анимация — шагами по тику (UI_CFG_NO_ANIM отключает)." data-en="Transition screen: shown until cp_world/fc_ctx are ready; animation is tick-stepped (UI_CFG_NO_ANIM disables it)." data-wrap="540"></span></div>
+   </div>
+ </div>
+ <div class="hintbar"><span class="hk"><span class="key sm" data-text="Esc"></span><span class="sm" data-ru="отмена" data-en="cancel"></span></span><span class="hk"><span class="key sm" data-text="F3"></span><span class="sm" data-ru="статистика" data-en="stats"></span></span></div>
+</section>
+<div class="safe-overlay"><div class="safe-rect"></div><span class="safe-label sm" data-text="SAFE AREA 64×36 · 1280×720"></span></div>
+</div></div></div>
+<script src="../../atlas/metrics.js"></script>
+<script src="../../shared/atlas-text.js"></script>
+<script src="../../shared/mock.js"></script>
+</body>
+</html>

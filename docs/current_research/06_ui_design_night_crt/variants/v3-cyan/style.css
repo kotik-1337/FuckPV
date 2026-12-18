@@ -1,0 +1,53 @@
+/* V3 «Циан» — night-crt-osd: холодный высококонтрастный вариант, 2 px рамки, воздушная плотность 46,
+ * фокус — циановая инверсия, горизонтальная полоса пресетов и два крупных уровня. */
+body.variant.v3-cyan {
+  --bg: #04080d; --bg2: #08131c; --panel: #0d1d2a; --panel2: #123044;
+  --line: #1e3a52; --line2: #3c7ea6; --hi: #e6f6ff; --dim: #86a9be;
+  --ok: #35e29a; --amber: #ffc24d; --cyan: #4be0ff; --err: #ff5a36; --warn: #ffd23f;
+  --focus-bg: #4be0ff; --focus-fg: #04080d;
+  --hintbar-bg: rgba(8, 19, 28, 0.9); --veil: rgba(4, 8, 13, 0.74);
+  --row-h: 46px; --set-row-h: 46px; --kv-h: 28px;
+  --sc1: #08131c; --sc2: #0d1d2a; --sc3: #04080d; --sc4: #123044;
+  --sc5: #08131c; --sc6: #1e3a52; --sc7: #08131c;
+  background: #04080d;
+}
+.v3-cyan .panel { border: 2px solid var(--line2); background: var(--panel); }
+.v3-cyan .panel::after { display: none; }
+.v3-cyan .scanline-top { background: var(--cyan); height: 2px; }
+.v3-cyan .corner { width: 12px; height: 12px; border-width: 2px; border-color: var(--cyan); }
+.v3-cyan .panel .pt { color: var(--cyan); }
+.v3-cyan .h1 { color: var(--cyan); }
+.v3-cyan .hdr { border-bottom: 2px solid var(--line); }
+.v3-cyan .main-menu-panel { left: 64px; top: 104px; width: 496px; height: 496px; }
+.v3-cyan .main-info-panel { left: 584px; top: 104px; width: 632px; height: 496px; }
+.v3-cyan .main-info-body { top: 46px; }
+.v3-cyan .main-kvs { top: 126px; }
+.v3-cyan .levels-presets { left: 64px; top: 98px; width: 1152px; height: 132px; }
+.v3-cyan .pcards { left: 18px; right: 18px; top: 36px; bottom: 12px; display: flex; gap: 12px; }
+.v3-cyan .pcard { flex: 1; height: 78px; margin-bottom: 0; padding: 6px 12px 6px 14px; }
+.v3-cyan .pcard .meta { margin-top: 4px; }
+.v3-cyan .levels-presets .levels-foot { display: none; }
+.v3-cyan .levels-list { left: 64px; top: 244px; width: 1152px; height: 374px; }
+.v3-cyan .lrows { top: 44px; bottom: 54px; gap: 12px; }
+.v3-cyan .lrow { min-height: 0; height: 124px; padding: 12px 16px; }
+.v3-cyan .lrow .sub { margin-top: 4px; }
+.v3-cyan .lrow .meta { margin-top: 6px; }
+.v3-cyan .settings-panel { left: 64px; top: 98px; width: 1152px; height: 524px; }
+.v3-cyan .settings-cols { top: 44px; bottom: 50px; }
+.v3-cyan .tab { height: 30px; border: 1px solid var(--line2); padding: 0 10px; }
+.v3-cyan .tab.on { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
+.v3-cyan .tabs { left: 126px; }
+.v3-cyan .btn { border-width: 2px; }
+.v3-cyan .btn.focus { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
+.v3-cyan .modal-card { border: 2px solid var(--cyan); }
+.v3-cyan .modal-card::after { display: none; }
+.v3-cyan .modal-card .mtitle { color: var(--cyan); }
+.v3-cyan .c-card { border: 2px solid var(--line2); }
+.v3-cyan .c-card .c-h { color: var(--cyan); }
+.v3-cyan .progress .fill { background: var(--cyan); }
+.v3-cyan .tag { border-color: var(--cyan); color: var(--cyan); }
+.v3-cyan .tag.amber { border-color: var(--amber); color: var(--amber); }
+.v3-cyan .tag.warn { border-color: var(--warn); color: var(--warn); }
+.v3-cyan .tag.err { border-color: var(--err); color: var(--err); }
+.v3-cyan .tag.ok { border-color: var(--ok); color: var(--ok); }
+.v3-cyan .tag.dim { border-color: var(--line2); color: var(--dim); }

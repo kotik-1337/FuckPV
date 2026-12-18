@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FuckPV · UI night-crt-osd · просмотр макетов</title>
+<link rel="stylesheet" href="shared/mock.css">
+<link rel="stylesheet" href="shared/viewer.css">
+</head>
+<body>
+<div class="viewer">
+  <aside class="side">
+    <h1 data-ru="FUCKPV · UI NIGHT-CRT-OSD" data-en="FUCKPV · UI NIGHT-CRT-OSD"></h1>
+    <div class="sub sm" data-ru="Просмотрщик макетов 06_ui_design_night_crt. Офлайн, без сети. Шрифт — растровый атлас IBM Plex Sans." data-en="06_ui_design_night_crt mockup viewer. Offline, no network. Font — IBM Plex Sans bitmap atlas." data-wrap="330"></div>
+
+    <div class="group">
+      <div class="g-title sm" data-ru="ВАРИАНТ" data-en="VARIANT"></div>
+      <div class="btn-row">
+        <button class="vbtn sm" data-view-variant="v1-fosfor"><span data-ru="V1 · ФОСФОР" data-en="V1 · PHOSPHOR"></span></button>
+        <button class="vbtn sm" data-view-variant="v2-amber"><span data-ru="V2 · ЯНТАРЬ" data-en="V2 · AMBER"></span></button>
+        <button class="vbtn sm" data-view-variant="v3-cyan"><span data-ru="V3 · ЦИАН" data-en="V3 · CYAN"></span></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="g-title sm" data-ru="ЭКРАН" data-en="SCREEN"></div>
+      <div class="scr-grid">
+        <button class="vbtn" data-view-screen="MAIN"><span data-ru="MAIN · главный" data-en="MAIN"></span></button>
+        <button class="vbtn" data-view-screen="LEVELS"><span data-ru="LEVELS · уровни" data-en="LEVELS"></span></button>
+        <button class="vbtn" data-view-screen="FLIGHT"><span data-ru="FLIGHT · полёт" data-en="FLIGHT"></span></button>
+        <button class="vbtn" data-view-screen="PAUSE"><span data-ru="PAUSE · пауза" data-en="PAUSE"></span></button>
+        <button class="vbtn" data-view-screen="MODALS"><span data-ru="MODALS · модалки" data-en="MODALS"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_UI"><span data-ru="SET · интерфейс" data-en="SET · interface"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_GFX"><span data-ru="SET · графика" data-en="SET · graphics"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_INPUT"><span data-ru="SET · ввод" data-en="SET · input"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_DRONE"><span data-ru="SET · дрон/VTX" data-en="SET · drone/VTX"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_A11Y"><span data-ru="SET · доступность" data-en="SET · accessibility"></span></button>
+        <button class="vbtn" data-view-screen="SETTINGS_SYS"><span data-ru="SET · система" data-en="SET · system"></span></button>
+        <button class="vbtn" data-view-screen="PID_RATES"><span data-ru="PID/РЕЙТЫ post-MVP" data-en="PID/RATES post-MVP"></span></button>
+        <button class="vbtn" data-view-screen="GARAGE"><span data-ru="GARAGE post-MVP" data-en="GARAGE post-MVP"></span></button>
+        <button class="vbtn" data-view-screen="BOOT"><span data-ru="BOOT · загрузка" data-en="BOOT · loading"></span></button>
+        <button class="vbtn" data-view-screen="COMPONENTS_1"><span data-ru="КОМПОНЕНТЫ 1/2" data-en="COMPONENTS 1/2"></span></button>
+        <button class="vbtn" data-view-screen="COMPONENTS_2"><span data-ru="КОМПОНЕНТЫ 2/2" data-en="COMPONENTS 2/2"></span></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="g-title sm" data-ru="ЯЗЫК" data-en="LANGUAGE"></div>
+      <div class="btn-row">
+        <button class="vbtn sm" data-view-lang="ru" data-text="RU"></button>
+        <button class="vbtn sm" data-view-lang="en" data-text="EN"></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="g-title sm" data-ru="РАЗРЕШЕНИЕ (ui_ui_scale)" data-en="RESOLUTION (ui_ui_scale)"></div>
+      <div class="btn-row">
+        <button class="vbtn sm" data-view-res="640x360" data-text="640×360"></button>
+        <button class="vbtn sm" data-view-res="1280x720" data-text="1280×720"></button>
+        <button class="vbtn sm" data-view-res="1920x1080" data-text="1920×1080"></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="btn-row">
+        <button class="vbtn sm" data-view-safe data-ru="ПОКАЗАТЬ ПОЛЯ" data-en="SHOW SAFE AREA"></button>
+        <a class="vbtn sm variant-link" id="variant-link" href="#"><span data-ru="ОТКРЫТЬ ВАРИАНТ" data-en="OPEN VARIANT"></span></a>
+      </div>
+    </div>
+
+    <div class="legend sm">
+      <div class="row" data-ru="• Масштаб холста: min(w/1280, h/720) = 0.5× / 1.0× / 1.5×; NEAREST, целые пиксели." data-en="• Canvas scale: min(w/1280, h/720) = 0.5× / 1.0× / 1.5×; NEAREST, integer pixels." data-wrap="330"></div>
+      <div class="row" data-ru="• Поля 64×36 (5 %); safe area 1152×648." data-en="• Margins 64×36 (5 %); safe area 1152×648." data-wrap="330"></div>
+      <div class="row" data-ru="• Только сплошные квады, 1–2 px линии, 9-slice и текст из атласа. Без blur/градиентов/скруглений." data-en="• Only flat quads, 1–2 px lines, 9-slice and atlas text. No blur/gradients/rounding." data-wrap="330"></div>
+      <div class="row" data-ru="• Звук в MVP отсутствует (post-MVP). PID/рейты и гараж — макеты post-MVP." data-en="• MVP has no audio (post-MVP). PID/rates and garage are post-MVP mockups." data-wrap="330"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-head sm">
+      <span id="frame-info" data-text="v1-fosfor · MAIN · 1280×720 · RU"></span>
+      <span class="sp"></span>
+      <span data-ru="Кадр рендерится в iframe в выбранном разрешении" data-en="Frame renders in an iframe at the selected resolution"></span>
+    </div>
+    <div class="frame-box">
+      <div class="frame-wrap">
+        <iframe id="frame" title="mockup frame" src="about:blank"></iframe>
+      </div>
+    </div>
+    <div class="foot-note sm" data-ru="Если iframe не отображается в вашем браузере при открытии file://, откройте вариант напрямую: variants/v1-fosfor/index.html (или v2-amber, v3-cyan)." data-en="If the iframe does not render from file:// in your browser, open the variant directly: variants/v1-fosfor/index.html (or v2-amber, v3-cyan)."></div>
+  </main>
+</div>
+<script src="atlas/metrics.js"></script>
+<script src="shared/atlas-text.js"></script>
+<script src="shared/viewer.js"></script>
+</body>
+</html>

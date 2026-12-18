@@ -1,0 +1,121 @@
+{
+  "format_version": "ui-coverage-1",
+  "atlas": "atlas/metrics.json",
+  "atlas_glyph_count": 191,
+  "used_glyph_count": 168,
+  "coverage_ok": true,
+  "missing_used": [],
+  "unused_atlas_codepoints": [
+    "U+0024",
+    "U+0027",
+    "U+003C",
+    "U+0040",
+    "U+005A",
+    "U+005C",
+    "U+005E",
+    "U+0060",
+    "U+007B",
+    "U+007C",
+    "U+007D",
+    "U+00A7",
+    "U+00A9",
+    "U+00B1",
+    "U+00B3",
+    "U+00B5",
+    "U+00F7",
+    "U+042A",
+    "U+044A",
+    "U+2039",
+    "U+2194",
+    "U+2260",
+    "U+2264"
+  ],
+  "html": [
+    {
+      "file": "index.html",
+      "strings": 72,
+      "ru_strings": 33,
+      "en_strings": 33,
+      "used_codepoints": 127,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v1-fosfor/index.html",
+      "strings": 1074,
+      "ru_strings": 400,
+      "en_strings": 400,
+      "used_codepoints": 160,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v1-fosfor/components.html",
+      "strings": 289,
+      "ru_strings": 108,
+      "en_strings": 108,
+      "used_codepoints": 153,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v2-amber/index.html",
+      "strings": 1074,
+      "ru_strings": 400,
+      "en_strings": 400,
+      "used_codepoints": 160,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v2-amber/components.html",
+      "strings": 289,
+      "ru_strings": 108,
+      "en_strings": 108,
+      "used_codepoints": 153,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v3-cyan/index.html",
+      "strings": 1074,
+      "ru_strings": 400,
+      "en_strings": 400,
+      "used_codepoints": 160,
+      "missing": {},
+      "errors": []
+    },
+    {
+      "file": "variants/v3-cyan/components.html",
+      "strings": 289,
+      "ru_strings": 108,
+      "en_strings": 108,
+      "used_codepoints": 153,
+      "missing": {},
+      "errors": []
+    }
+  ],
+  "css": [
+    {
+      "file": "shared/mock.css",
+      "errors": []
+    },
+    {
+      "file": "variants/v1-fosfor/style.css",
+      "errors": []
+    },
+    {
+      "file": "variants/v2-amber/style.css",
+      "errors": []
+    },
+    {
+      "file": "variants/v3-cyan/style.css",
+      "errors": []
+    },
+    {
+      "file": "shared/viewer.css",
+      "errors": []
+    }
+  ],
+  "errors": []
+}
