@@ -22,13 +22,25 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 ninja-build cmake gcc binutils
+          sudo apt-get install -y python3 python3-pip ninja-build cmake gcc binutils
       - name: Check system python3
         run: |
           python3 --version
           python3 -c "import sys; assert sys.version_info >= (3, 8), sys.version; print(sys.executable)"
+      - name: Install CMake >= 3.31 (PyPI)
+        run: |
+          python3 -m pip install --break-system-packages "cmake==3.31.6"
+          CMAKE_BIN="$(python3 -c 'import cmake, os; d = getattr(cmake, "CMAKE_BIN_DIR", os.path.join(os.path.dirname(cmake.__file__), "data", "bin")); print(os.path.join(d, "cmake"))')"
+          test -x "$CMAKE_BIN"
+          sudo ln -sf "$CMAKE_BIN" /usr/local/bin/cmake
+      - name: Check CMake >= 3.31
+        run: |
+          which cmake
+          cmake --version
+          python3 -c "import re, subprocess; out = subprocess.check_output(['cmake', '--version'], text=True); m = re.search(r'cmake version (\d+)\.(\d+)', out); assert m, out; ver = (int(m.group(1)), int(m.group(2))); assert ver >= (3, 31), ver; print('cmake', ver)"
       - name: Configure (default cleanroom)
         run: |
+          cmake --version
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DPython3_EXECUTABLE="$(which python3)"
       - name: Build

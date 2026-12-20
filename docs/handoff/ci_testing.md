@@ -369,6 +369,24 @@ esearch/; архив не
   вызываются через `python3`. Гейты не ослаблены, `.github/workflows/*` не изменялись.
   Ограничение: версия Python определяется образом раннера GitVerse (не фиксируется workflow);
   проверка `>= 3.8` — минимальная sanity-проверка, полный набор гейтов остаётся прежним.
+- **Исправление T-139-giga (2026-12-20, CMake):** второй прогон workflow на GitVerse (run
+  2677107, job `linux-x64`) прошёл checkout/apt/python3/начало `Configure`, но упал на шаге
+  `CMake Generate` с ошибкой `CMake Generate step failed` / `Expression did not evaluate to a
+  known generator expression`: установленный в образе раннера CMake 3.28.3 не поддерживает
+  генераторное выражение `$<C_COMPILER_FRONTEND_VARIANT:MSVC>` из
+  `cmake/DeterminismFlags.cmake:50` (на GitHub CI используется более новый CMake). В `Install deps`
+  добавлен `python3-pip`; новый шаг `Install CMake >= 3.31 (PyPI)` выполняет
+  `python3 -m pip install --break-system-packages "cmake==3.31.6"` (PyPI package `cmake`, версия
+  доступна по `https://pypi.org/pypi/cmake/json`), проверяет наличие бинарника в
+  `cmake.CMAKE_BIN_DIR` и ставит симлинк `/usr/local/bin/cmake` (идемпотентно, секреты не нужны,
+  GitHub API/actions не используются). Шаг `Check CMake >= 3.31` печатает `which cmake` и
+  `cmake --version` и проверяет `major.minor >= 3.31`; шаг `Configure` также печатает
+  `cmake --version` перед конфигурацией, так что используется CMake из pip, а не системный 3.28.3.
+  Гейты не ослаблены, `.github/workflows/*` и production-CMake (`CMakeLists.txt`, `cmake/*`) не
+  менялись. **Ограничение:** версия CMake задаётся workflow GitVerse (закреплена `cmake==3.31.6`
+  в `.gitverse/workflows/ci.yaml`); production-CMake остаётся прежним и по-прежнему требует
+  CMake с поддержкой `C_COMPILER_FRONTEND_VARIANT` (>= 3.31 для данного выражения), поэтому при
+  изменении workflow/образа версия должна оставаться >= 3.31.
 - **Триггеры:** `push` в `giga` и `main`, `pull_request` (base `giga`/`main`),
   `workflow_dispatch`. Секреты не используются (`permissions: contents: read`).
 - **Job `linux-x64`:** apt (`ninja-build cmake gcc binutils`) → configure
