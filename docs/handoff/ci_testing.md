@@ -355,9 +355,20 @@ esearch/; архив не
 
 - **Файл:** `.gitverse/workflows/ci.yaml` — workflow GitVerse CI (`name: ci`), синтаксис
   GitVerse (`.gitverse/workflows/*.yaml`, облачный раннер `runs-on: ubuntu-latest`,
-  `actions/checkout@v4`, `actions/setup-python@v4` с Python 3.12,
-  `actions/upload-artifact@v4`). GitHub-специфичные контексты (`github.*`, `GITHUB_PATH`)
-  и закреплённые SHA из GitHub Actions здесь не используются.
+  `actions/checkout@v4`, `actions/upload-artifact@v4`). GitHub-специфичные контексты (`github.*`,
+  `GITHUB_PATH`) и закреплённые SHA из GitHub Actions здесь не используются.
+- **Исправление T-139-giga (2026-12-20):** первый прогон workflow на GitVerse (run 2677080,
+  job `linux-x64`) упал на шаге `actions/setup-python@v4` с ошибкой
+  `API rate limit exceeded for 89.232.160.238` — действие обращается к GitHub API за версией
+  Python, и это ограничение GitHub API, а не ошибка кода проекта. Шаг `actions/setup-python@v4`
+  удалён: workflow использует системный `python3` из образа облачного раннера; в `Install deps`
+  добавлен `python3` в `apt-get install` (идемпотентно, если уже установлен), а новый шаг
+  `Check system python3` выводит `python3 --version` и `sys.executable` и проверяет
+  `sys.version_info >= (3, 8)`. CMake получает `-DPython3_EXECUTABLE="$(which python3)"`,
+  все гейты (`check_deps.py`, `check_flags.py`, `check_symbols.py`, `check_mojibake.py`)
+  вызываются через `python3`. Гейты не ослаблены, `.github/workflows/*` не изменялись.
+  Ограничение: версия Python определяется образом раннера GitVerse (не фиксируется workflow);
+  проверка `>= 3.8` — минимальная sanity-проверка, полный набор гейтов остаётся прежним.
 - **Триггеры:** `push` в `giga` и `main`, `pull_request` (base `giga`/`main`),
   `workflow_dispatch`. Секреты не используются (`permissions: contents: read`).
 - **Job `linux-x64`:** apt (`ninja-build cmake gcc binutils`) → configure
