@@ -1506,3 +1506,12 @@
 - decisions: T-125: 4 сферы опоры в точках лучей arm_pos_m вместо 3 коллинеарных, дедупликация ground_y_m с OBB/мешем по нормали/глубине; golden crash перегенерирован (финал 0x5e795a66d27d90e8), остальные det_* без изменений; контактный cb_step 9.49–9.63 мкс/тик, cp_step 10.68–11.14 мкс/тик. T-114: settings_graphics.json v1 с валидацией/клампами/атомарной записью/миграцией, 7 пресетов + Custom, окно/разрешение/VSync отдельно, экран «Графика/Видео» 24 строки, применение к рендеру/OSD/HUD/камере/VSync, приватный rr__core_graphics_apply. Запрещённые файлы/зоны не менялись; include/mt_api не изменён. T-114/T-125 done; волна принята
 - next: Продолжать по указанию PO; T-114 разблокирует T-137/T-122 (в части настроек); T-125 — P0-очередь паритета; следующий CI-прогон — после следующей волны
 - refs: T-114; T-125; PR #116; PR #117; f8aefea; 7b971f0; 98bbeff; L-161; AUDIT-010
+
+## L-163 — 2026-12-20 — Синхронизация giga с main; T-126/T-127/T-128 у другого оркестратора; запланирована T-139-giga (GitVerse)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Подтянуть актуальный main в giga; отметить T-126-giga, T-127-giga, T-128-giga как выполняемые другим оркестратором; запланировать задачу подключения второго remote gitverse и CI на GitVerse без затрагивания GitHub
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: git fetch origin; git merge --ff-only origin/main → Already up to date (origin/main 741d627); docs-only; python scripts/check_mojibake.py → PASS; код/сборки не запускались
+- decisions: T-126-giga, T-127-giga, T-128-giga помечены «выполняется другим оркестратором» (ветка hy4-p0-parity; в giga не запускать); T-139-giga planned — подключить второй remote с именем gitverse, не затрагивая origin/GitHub, настроить push/зеркалирование и CI на GitVerse с эквивалентными гейтами, секреты не коммитить; при нехватке доступа или необходимости токена/API-ключа спросить пользователя; origin/main не изменился относительно 741d627
+- next: Ждать указания PO на запуск T-139-giga; при старте сначала уточнить у пользователя URL/доступ GitVerse и необходимость вставки токена/API-ключа
+- refs: T-126-giga; T-127-giga; T-128-giga; T-139-giga; L-162; main 741d627
