@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [giga, main]
+  pull_request:
+    branches: [giga, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v4
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake gcc binutils
+      - name: Configure (default cleanroom)
+        run: |
+          cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc -DPython3_EXECUTABLE="$(which python3)"
+      - name: Build
+        run: cmake --build build/linux
+      - name: Test (default set, no `slow` label, parallel)
+        run: ctest --test-dir build/linux --output-on-failure -LE slow -j "$(nproc)"
+      - name: Gates (deps / flags / symbols / encoding)
+        run: |
+          python3 scripts/check_deps.py --root . --modules modules.json
+          python3 scripts/check_flags.py --compile-commands build/linux/compile_commands.json
+          python3 scripts/check_symbols.py --build-dir build/linux --platform linux
+          python3 scripts/check_mojibake.py
+      - name: Upload determinism hash logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hashes-linux-x64
+          path: |
+            build/linux/*.hashes
+            build/linux/det_*/*.hashes
+          if-no-files-found: warn
+          retention-days: 14

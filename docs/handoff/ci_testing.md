@@ -347,3 +347,35 @@ esearch/; архив не
 - **Проверки:** python scripts/check_mojibake.py → OK (532 текстовых файла, 82 бинарных
   пропущено); ctest -LE slow -j 4 → 45/45 PASS; check_deps.py/check_flags.py/
   check_symbols.py → OK.
+
+## 11. GitVerse CI (T-139-giga)
+
+**Дата:** 2026-12-20. **Задача:** T-139-giga (подключение второго remote `gitverse`).
+**Зона:** `.gitverse/workflows/ci.yaml`, `docs/handoff/ci_testing.md`.
+
+- **Файл:** `.gitverse/workflows/ci.yaml` — workflow GitVerse CI (`name: ci`), синтаксис
+  GitVerse (`.gitverse/workflows/*.yaml`, облачный раннер `runs-on: ubuntu-latest`,
+  `actions/checkout@v4`, `actions/setup-python@v4` с Python 3.12,
+  `actions/upload-artifact@v4`). GitHub-специфичные контексты (`github.*`, `GITHUB_PATH`)
+  и закреплённые SHA из GitHub Actions здесь не используются.
+- **Триггеры:** `push` в `giga` и `main`, `pull_request` (base `giga`/`main`),
+  `workflow_dispatch`. Секреты не используются (`permissions: contents: read`).
+- **Job `linux-x64`:** apt (`ninja-build cmake gcc binutils`) → configure
+  (`cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
+  -DPython3_EXECUTABLE="$(which python3)"`) → build → `ctest --test-dir build/linux
+  --output-on-failure -LE slow -j "$(nproc)"` → гейты `check_deps.py`, `check_flags.py`,
+  `check_symbols.py --build-dir build/linux --platform linux`, `check_mojibake.py` →
+  артефакт `hashes-linux-x64` (`build/linux/*.hashes`, `build/linux/det_*/*.hashes`).
+  Набор проверок эквивалентен linux-x64 из `.github/workflows/ci.yml` (плюс
+  `check_mojibake.py`); ничего не ослаблено.
+- **Ограничения:** на GitVerse-облачном раннере `ubuntu-latest` выполняется только
+  Linux x64. Job'ы `linux-arm64` (QEMU), `wasm-node` (Emscripten/Node), `windows-msvc`/
+  `windows-clangcl-cleanroom` (windows-latest, llvm-msvc-dev-cmd), `linux-x64-slow`
+  (schedule), `llvmpipe-smoke` и `betaflight.yml` (submodules, patchset) в GitVerse
+  workflow не переносились: их actions/раннеры не подтверждены документацией GitVerse
+  (cloud-hosted runners), поэтому остаются в GitHub Actions. Синтаксис GitVerse сверялся
+  с https://gitverse.ru/docs/cicd/quick-start , https://gitverse.ru/docs/cicd/docs/workflow ,
+  https://gitverse.ru/docs/cicd/docs/runners/cloud-hosted .
+- **Проверки:** YAML разобран парсером (см. отчёт задачи), `python scripts/check_mojibake.py`
+  → OK. Реальный запуск workflow на GitVerse — после пуша ветки в remote `gitverse`
+  и открытия PR в `giga`.
