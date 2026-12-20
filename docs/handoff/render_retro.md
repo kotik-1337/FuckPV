@@ -3399,15 +3399,99 @@ CPU-селектор `rr__core_post_select_optics_variant_vis(...)` (и обёр
   (mean race_ring 25% ~60–63 FPS, p95 ~22 мс; bando mean ~48–50 FPS).
 - Публичный контракт `include/mt_api/*`, UI/настройки T-114, окно/масштаб T-117 не менялись.
 
+## T-118: финальный 1080p-композит (fused clean VTX, RR_GRADE_NO_OSD, glBlitFramebuffer)
+
+**Статус:** T-118 (2026-12-20), ветка `task/T-118-final-1080p-composite` (от `main` `9b02e5e`,
+включает T-115/T-116/T-117). Зона: `shaders/src/post_*.glsl`, `shaders/variants.json`,
+`shaders/README.md`, `tools/shader_gen.py`, `src/render/rr_core.c/.h`, `src/render/rr_gl.h`,
+`src/render/rr_gl_loader.c/.h`, `tests/unit/test_rr_*`, `tests/tooling/test_shader_gen.py`,
+`docs/handoff/render_retro.md`, `docs/perf/render_retro.md`. `include/mt_api/*`, `research/`,
+`src/app/*`, `src/platform/*`, `src/ui/*`, `sky.glsl`/`world_lightmap.glsl`, `docs/STATUS.md`
+не менялись.
+
+### Что сделано
+
+- **Новая программа `post_final`** (4 варианта: `clean_no_scan_no_dither`,
+  `clean_no_scan_dither`, `clean_scan_no_dither`, `clean_scan_dither`) — fused-проход
+  `post_vtx/clean + identity post_grade` в 1080p без `postB` и runtime-ветвлений; scanlines
+  (`HIGH`) и dither — compile-time; dither по `v_uv` с фазой viewport (`u_dither_params.yz =
+  viewport/8`, `u_osd_params.yz = origin/8`), clamp убран (RGBA8 FB клампит сам).
+  Эффекты VTX (`vignette`/`interlace`/`AGC`) в 1080p не встраиваются: на 9600 GT их расчёт в
+  1080p-шейдере дороже внутреннего RT-прохода на +3…+7 мс (см. `docs/perf/render_retro.md`
+  §31); для них сохранена цепочка `post_vtx (480×270) -> postB -> post_grade`.
+- **`post_grade` +8 вариантов `RR_GRADE_NO_OSD`** (`no_osd`, `no_scan_no_osd`,
+  `no_dither_no_osd`, `no_scan_no_dither_no_osd`, `identity_no_osd`,
+  `identity_no_scan_no_osd`, `identity_no_dither_no_osd`,
+  `identity_no_scan_no_dither_no_osd`): ядро всегда передаёт `u_osd_params.x = 0`, поэтому
+  runtime-ветка OSD-композита из горячего 1080p-шейдера убрана (старые T-115-варианты
+  сохранены для публичного селектора/fallback); в no-OSD dither — по `v_uv`/viewport, clamp
+  убран. `tools/shader_gen.py`: define-бит `RR_GRADE_NO_OSD = 1<<20`; каталог **14 программ /
+  62 варианта / 124 блоба**.
+- **Опциональный `glBlitFramebuffer`**: в `rr_gl_api` добавлено append-поле
+  `blit_framebuffer` (может быть NULL; `rr__core_bind_gl` его не требует), `rr_gl_loader`
+  грузит `glBlitFramebuffer` или `glBlitFramebufferEXT`. При чистом апскейле (clean VTX /
+  identity grade, scanlines+dither off) 1080p draw заменяется одним blit'ом RT -> presented
+  viewport (`COLOR_BUFFER_BIT`, `GL_LINEAR`). Контексты без blit (WebGL1/GL2.1 без EXT)
+  используют двухпроходную цепочку с no-OSD grade (пиксельно эквивалентна).
+- **Внутренний API (`rr_core.h`):** `rr__core_post_select_grade_variant_ex(identity, scanlines,
+  dither, osd_composite)` (старый `rr__core_post_select_grade_variant` = `ex(...,1)`, поведение
+  сохранено), `rr__core_post_select_final_variant(vtx_variant, scanlines, dither)` (возвращает
+  вариант только для `"clean"`, иначе NULL), тестовый хук
+  `rr__core_post_legacy_final_set/get` (0 = fused/blit policy, 1 = принудительная legacy-цепочка
+  `post_vtx -> postB -> post_grade`; сбрасывается в `rr_init`/`rr_shutdown`). `rr__post_controls`
+  и `rr__visibility_controls` не менялись.
+- **Политика выбора:** fused/blit включаются при наличии `blit_framebuffer` в таблице GL и
+  `legacy_final == 0`; clean VTX + dither/scanlines -> `post_final`; чистый апскейл (выключены
+  dither/CRT) -> blit; эффектные VTX и `post_vtx/base` -> `post_vtx -> postB -> post_grade`
+  (grade всегда no-OSD). NO_POST fast-path, порядок `scene -> optics -> OSD burn-in -> vtx ->
+  grade`, T-115 переключатели/частичные проходы, T-116 visibility prep в `post_optics` до
+  OSD/апскейла, readable OSD/UI после post, детерминизм и strict-FP сохранены. Пиксельные
+  сравнения baseline vs ветка для default `snr` 25 % (320×240 и 1920×1080) — `max|ΔRGB| = 0`;
+  blit vs shader upscale — ≤1 LSB; fused/OSD/visibility bit-exact в `test_rr_post_gl`.
+
+### Проверки (локально, clang-cl 20.1.8 + lld-link, cleanroom, SDL, 9600 GT)
+
+- `shader_gen_test` (ctest, python): PASS (1790 проверок; 14 программ / 62 варианта / 124
+  заголовка; `glslangValidator` отсутствует — структурная проверка).
+- `render_retro_core_unit` (ctest): PASS (1873 проверки; новые тесты T-118: селекторы
+  grade_ex/final, mock-GL с blit: fused/blit/partial/legacy/HIGH/сброс хука).
+- `render_retro_shader_unit` (ctest): PASS (3625 проверок; 62 варианта / 124 блоба).
+- `render_retro_post_gl_test` (ctest, реальный GL на 9600 GT): PASS (353 проверки;
+  legacy vs fused/blit пиксельные сравнения, partial toggles, OSD burn-in/readable,
+  visibility prep, HIGH scanlines).
+- `render_golden_test` (ctest): PASS (пороги/SSIM не менялись).
+- `check_deps.py --root .` → OK (14 модулей); `check_flags.py --compile-commands <build>` → OK
+  (30 файлов, clang-cl); `check_symbols.py --build-dir <build> --platform windows` → OK
+  (9 библиотек, 73 804 инструкции); `check_mojibake.py --root .` → OK (659 файлов).
+- Замеры 9600 GT 1920×1080 25 % borderless (`snr` 3 пары, `stage4`/`stage4-bando` r1,
+  visibility contrast_presharp) — `docs/perf/render_retro.md` §31: default `snr` mean
+  16,75–17,17 → 15,00–15,18 мс (−1,6…−2,0 мс), FPS 58,0–59,4 → 65,6–66,4; p95 20,8–21,4 мс
+  (>16,7 — стабильные 60+ не заявляются). Логи — в temp, не в репо.
+
+### Отклонения/ограничения
+
+- Ожидание RESEARCH-09 P0.4 −5…−10 мс на default-конфиге не подтверждено: после T-115 grade
+  уже identity, а dither-on оставляет один 1080p shader-pass (~5 мс); фактический выигрыш на
+  default `snr` 25 % — ~−1,8 мс. Аппаратный blit (dither/CRT off) убирает 1080p draw и даст
+  эффект в пресетах T-114/T-122.
+- Fused-эффекты VTX на 1080p и аналитический Bayer dither отклонены по замерам (медленнее на
+  9600 GT); `post_final` покрывает только clean VTX.
+- Blit/fused зависят от наличия `glBlitFramebuffer` (GL 3.0 / EXT_framebuffer_blit); на
+  WebGL1/GL2.1 без расширения — legacy-цепочка с `RR_GRADE_NO_OSD` (визуально эквивалентна,
+  1080p-проход shader остаётся).
+- p95 на 9600 GT 1080p 25 % остаётся >16,7 мс (стартовые/фоновые спайки); окончательная
+  приёмка 60+ и чистый стенд — T-122. T-114 (пресеты/Custom) и T-122 не входят в T-118.
+
 ## T-120: сцена/небо/world-шейдеры (GeForce 9600 GT, P1.6)
 
-**Статус:** T-120 (2026-12-20), ветка `task/T-120-sky-world-shaders` (от `main` 9b02e5e).
-Зона: `shaders/src/{sky,world_lightmap,alpha_test}.glsl`, `shaders/variants.json`,
+**Статус:** T-120 (2026-12-20), ветка `task/T-120-sky-world-shaders` (от `main` 9b02e5e +
+merge `main` `c36718d`/T-118). Зона: `shaders/src/{sky,world_lightmap,alpha_test}.glsl`, `shaders/variants.json`,
 `shaders/README.md`, `tests/tooling/test_shader_gen.py`, `docs/handoff/render_retro.md`,
 `docs/perf/render_retro.md`. Пост-шейдеры (`post_*`), `src/render/rr_core.c`, `include/mt_api/*`,
 `src/app/*`, `src/platform/*`, `src/ui/*`, `research/`, `docs/STATUS.md`/журнал не менялись.
-Новых вариантов/define-битов нет — каталог остаётся **13 программ / 50 вариантов / 100 блобов**;
-`rr_shader`/`rr_core` не менялись.
+T-120 не менял пост-шейдеры/`rr_core.c` (изменения `post_final`/`RR_GRADE_NO_OSD`/`rr_core.*`
+пришли merge из T-118); своих вариантов/define-битов T-120 не добавляет; после merge каталог —
+**14 программ / 62 варианта / 124 блоба**.
 
 ### Изменения шейдеров
 
@@ -3428,7 +3512,7 @@ CPU-селектор `rr__core_post_select_optics_variant_vis(...)` (и обёр
 - `tests/tooling/test_shader_gen.py`: в `parity_edits` добавлены обратимые T-120-правки для
   `world_lightmap`/`alpha_test`, чтобы parity с research (T-042/T-083) оставалась проверяемой.
 
-### Замеры и приёмка (подробно — `docs/perf/render_retro.md` §31)
+### Замеры и приёмка (подробно — `docs/perf/render_retro.md` §32)
 
 - Scene-only A/B (`mt_gl_smoke --bench 200`, 1920×1080, NO_POST, реальный GL 9600 GT):
   **−0,42…−1,26 мс** по 5 камерам (`race_ring`/`bando`, −2,2…−7,4 %); в низконагрузочной
@@ -3442,10 +3526,11 @@ CPU-селектор `rr__core_post_select_optics_variant_vis(...)` (и обёр
 - Golden/SSIM (пороги не менялись): `render_golden_test` **569/569 PASS** — synthetic mean
   SSIM 0,999479 / min 0,999320 / max outlier 0,000052; `race_ring` mean 0,997256 / min 0,993841
   / max outlier 0,004323; `bando` mean 0,994861 / min 0,989795 / max outlier 0,003542.
-- Тесты/гейты: `shader_gen_test` 1504/0, `render_retro_shader_unit` 2983/0,
-  `render_retro_core_unit` 1811/0, `render_retro_post_gl_test` PASS (реальный GL),
-  `mt_gl_smoke_test` PASS (реальный GL), `check_deps` OK (14), `check_flags` OK (30, clang-cl),
-  `check_symbols` OK (9 библиотек, 73 195 инструкций), `check_mojibake` OK (659),
+- Тесты/гейты (после merge с T-118): `shader_gen_test` 1801/0 (14/62/124),
+  `render_retro_shader_unit` 3625/0, `render_retro_core_unit` 1873/0,
+  `render_retro_post_gl_test` PASS (реальный GL), `mt_gl_smoke_test` PASS (реальный GL),
+  `render_golden_test` 569/569 PASS, `check_deps` OK (14), `check_flags` OK (30, clang-cl),
+  `check_symbols` OK (9 библиотек, 73 804 инструкции), `check_mojibake` OK (664),
   `git diff --check` OK.
 
 ### Отклонения/ограничения
