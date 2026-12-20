@@ -45,7 +45,7 @@
     {
       "name": "windows-clangcl-cleanroom",
       "displayName": "Windows x64 / clang-cl 20.1.8 cleanroom (рекомендуемая локальная сборка)",
-      "description": "Cleanroom (MT_FC_BACKEND=cleanroom, без Betaflight) на clang-cl 20.1.8 + lld-link: SDL3/desktop как у windows-clangcl, /D_CRT_SECURE_NO_WARNINGS в C-флагах. Провалидирован CI job windows-clangcl-cleanroom (T-108): golden/det/53 теста и гейты check_deps/flags/symbols; ~2× меньше CPU, чем MinGW GCC (T-103). Запускать после vcvars64.bat с LLVM 20.1.8 в PATH (19.1.7 — только локальный fallback).",
+      "description": "Cleanroom (MT_FC_BACKEND=cleanroom, без Betaflight) на clang-cl 20.1.8 + lld-link: SDL3/desktop как у windows-clangcl, /D_CRT_SECURE_NO_WARNINGS в C-флагах. Провалидирован CI job windows-clangcl-cleanroom (T-108): ctest 54/54 (48 passed, 6 GL-зависимых skipped как в windows-msvc; CPU-golden и det_* проходят) и гейты check_deps/flags/symbols; ~2× меньше CPU, чем MinGW GCC (T-103). Запускать после vcvars64.bat с LLVM 20.1.8 в PATH (19.1.7 — только локальный fallback).",
       "inherits": "windows-clangcl",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang-cl",
