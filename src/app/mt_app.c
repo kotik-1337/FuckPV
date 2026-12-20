@@ -20,9 +20,11 @@
 #include "mt_api/camera.h"
 #include "mt_api/render_retro.h"
 
+#include "app_hid_device.h"
 #include "app_level_colliders.h"
 #include "app_settings.h"
 #include "app_ui_assets.h"
+#include "platform_hid_internal.h"
 #include "mt_preset.h"
 #include "mt_sim_fc.h"
 #include "mt_window_sdl.h"
@@ -93,7 +95,9 @@ typedef enum {
     SCEN_SNR, /* T-096: полёт + ручное изменение SNR (вариант C) */
     SCEN_RESTART,
     SCEN_DBLCLICK,
-    SCEN_CALRESET
+    SCEN_CALRESET,
+    SCEN_BINDINGS,
+    SCEN_HOTPLUG
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -209,6 +213,16 @@ typedef struct {
     int hid_keyboard_backend;
     int hid_connected_flag;
     int hid_profile_loaded;
+    /* T-101: hot-plug HID и выбор устройства */
+    app_hid_device_state hid_dev;
+    int hid_hotplug_active;
+    uint32_t hid_hotplug_events;
+    uint32_t hid_hotplug_switches;
+    int hid_hotplug_devices;
+    int hid_hotplug_selected;
+    int hid_hotplug_keyboard;
+    int hid_hotplug_manual_kb;
+    char hid_device_path[256];
     uint32_t ui_fps_est;
     /* T-086: счётчики выбора/спавна/падений для e2e/GL-проверок */
     uint32_t flight_starts;
@@ -413,6 +427,21 @@ static const scen_key g_keys_calreset[] = {
     {51, MT_APP_KEY_DOWN, 0},     {54, MT_APP_KEY_CONFIRM, 1},  {55, MT_APP_KEY_CONFIRM, 0},
     {64, MT_APP_KEY_BACK, 1},     {65, MT_APP_KEY_BACK, 0}};
 
+/* T-100 (HR-002-8j1..8j4): привязки — фронт AUX4 вверх (AUX2 вниз игнорируется),
+ * затем правка МИН/МАКС стрелками и сохранение HID-профиля. */
+static const scen_key g_keys_bindings[] = {
+    {5, MT_APP_KEY_DOWN, 1},       {6, MT_APP_KEY_DOWN, 0},       {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},    {12, MT_APP_KEY_TAB_NEXT, 1},  {13, MT_APP_KEY_TAB_NEXT, 0},
+    {16, MT_APP_KEY_TAB_NEXT, 1},  {17, MT_APP_KEY_TAB_NEXT, 0},  {20, MT_APP_KEY_DOWN, 1},
+    {21, MT_APP_KEY_DOWN, 0},      {22, MT_APP_KEY_DOWN, 1},      {23, MT_APP_KEY_DOWN, 0},
+    {24, MT_APP_KEY_DOWN, 1},      {25, MT_APP_KEY_DOWN, 0},      {28, MT_APP_KEY_CONFIRM, 1},
+    {29, MT_APP_KEY_CONFIRM, 0},   {34, MT_APP_KEY_UP, 1},        {35, MT_APP_KEY_UP, 0},
+    {38, MT_APP_KEY_CONFIRM, 1},   {39, MT_APP_KEY_CONFIRM, 0},   {110, MT_APP_KEY_RIGHT, 1},
+    {111, MT_APP_KEY_RIGHT, 0},    {116, MT_APP_KEY_RIGHT, 1},    {117, MT_APP_KEY_RIGHT, 0},
+    {122, MT_APP_KEY_TAB_NEXT, 1}, {123, MT_APP_KEY_TAB_NEXT, 0}, {128, MT_APP_KEY_LEFT, 1},
+    {129, MT_APP_KEY_LEFT, 0},     {134, MT_APP_KEY_BACK, 1},     {135, MT_APP_KEY_BACK, 0},
+    {140, MT_APP_KEY_BACK, 1},     {141, MT_APP_KEY_BACK, 0}};
+
 static const scen_key g_keys_input[] = {
     {5, MT_APP_KEY_DOWN, 1},        {6, MT_APP_KEY_DOWN, 0},        {7, MT_APP_KEY_UP, 1},
     {8, MT_APP_KEY_UP, 0},          {9, MT_APP_KEY_CONFIRM, 1},     {10, MT_APP_KEY_CONFIRM, 0},
@@ -447,6 +476,15 @@ typedef struct {
 
 static const scen_key g_keys_dblclick[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                            {11, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-101 (PP3): MAIN -> SETTINGS (вкладка «Ввод», строка «Устройство»), затем
+ * выбор устройства стрелками RIGHT; присоединения/отключения — по кадрам. */
+static const scen_key g_keys_hotplug[] = {
+    {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},   {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {16, MT_APP_KEY_TAB_NEXT, 1}, {17, MT_APP_KEY_TAB_NEXT, 0}, {30, MT_APP_KEY_RIGHT, 1},
+    {31, MT_APP_KEY_RIGHT, 0},    {60, MT_APP_KEY_RIGHT, 1},    {61, MT_APP_KEY_RIGHT, 0},
+    {90, MT_APP_KEY_RIGHT, 1},    {91, MT_APP_KEY_RIGHT, 0}};
 
 static const scen_ptr g_ptr_dblclick[] = {{20, 700, 400, 1, 1},  {21, 700, 400, 0, 1},
                                           {120, 700, 400, 1, 1}, {121, 700, 400, 0, 1},
@@ -582,6 +620,10 @@ static const char *scenario_name(app_scenario s) {
         return "dblclick";
     case SCEN_CALRESET:
         return "calreset";
+    case SCEN_BINDINGS:
+        return "bindings";
+    case SCEN_HOTPLUG:
+        return "hotplug";
     default:
         return "none";
     }
@@ -611,6 +653,10 @@ static int scenario_default_frames(app_scenario s) {
         return 160;
     case SCEN_CALRESET:
         return 80;
+    case SCEN_BINDINGS:
+        return 160;
+    case SCEN_HOTPLUG:
+        return 190;
     default:
         return 60;
     }
@@ -1366,6 +1412,247 @@ static int32_t us_to_raw(uint16_t us) {
     return (v + 500) / 1000;
 }
 
+/* ------------------------------------------------- T-101: hot-plug/выбор HID */
+
+static const char *app_hid_backend_name(uint8_t b) {
+    switch (b) {
+    case HID_BACKEND_AUTO:
+        return "auto";
+    case HID_BACKEND_HIDAPI:
+        return "hidapi";
+    case HID_BACKEND_SDL_JOYSTICK:
+        return "sdl_joystick";
+    case HID_BACKEND_WEBHID:
+        return "webhid";
+    case HID_BACKEND_GAMEPAD:
+        return "gamepad";
+    case HID_BACKEND_KEYBOARD:
+        return "keyboard";
+    case HID_BACKEND_REPLAY:
+        return "replay";
+    default:
+        return "unknown";
+    }
+}
+
+static void app_hid_events_str(uint32_t ev, char *buf, size_t cap) {
+    static const struct {
+        uint32_t bit;
+        const char *name;
+    } names[] = {{HID_HOTPLUG_EVT_ATTACHED, "attached"},
+                 {HID_HOTPLUG_EVT_DETACHED, "detached"},
+                 {HID_HOTPLUG_EVT_SWITCHED, "switched"},
+                 {HID_HOTPLUG_EVT_KEYBOARD_FALLBACK, "keyboard_fallback"},
+                 {HID_HOTPLUG_EVT_KEYBOARD_LEFT, "keyboard_left"},
+                 {HID_HOTPLUG_EVT_OPEN_FAILED, "open_failed"}};
+    size_t pos = 0u;
+    size_t i;
+    if (!buf || cap == 0u)
+        return;
+    buf[0] = '\0';
+    for (i = 0u; i < sizeof(names) / sizeof(names[0]); i++) {
+        int n;
+        if ((ev & names[i].bit) == 0u)
+            continue;
+        n = snprintf(buf + pos, cap - pos, "%s%s", pos ? "+" : "", names[i].name);
+        if (n < 0 || (size_t)n >= cap - pos)
+            break;
+        pos += (size_t)n;
+    }
+    if (pos == 0u)
+        snprintf(buf, cap, "none");
+}
+
+static void app_hid_refresh_state(app_ctx *ctx) {
+    hid_hotplug_status hs;
+    if (!ctx || !ctx->hid_ready)
+        return;
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    hid__hotplug_status_get(&hs);
+    ctx->hid_hotplug_devices = hs.device_count;
+    ctx->hid_hotplug_selected = hs.selected_index;
+    ctx->hid_hotplug_keyboard = hs.keyboard_fallback ? 1 : 0;
+    ctx->hid_hotplug_manual_kb = hs.manual_keyboard ? 1 : 0;
+    ctx->hid_opened = hs.device_open ? 1 : 0;
+    ctx->hid_keyboard_backend = hs.keyboard_fallback ? 1 : 0;
+    if (hs.active_path[0] != '\0')
+        snprintf(ctx->hid_device_path, sizeof(ctx->hid_device_path), "%s", hs.active_path);
+    else if (hs.selected_path[0] != '\0')
+        snprintf(ctx->hid_device_path, sizeof(ctx->hid_device_path), "%s", hs.selected_path);
+    else
+        ctx->hid_device_path[0] = '\0';
+}
+
+static void app_hid_hotplug_poll(app_ctx *ctx) {
+    uint32_t ev = 0u;
+    hid_hotplug_status hs;
+    hid_device_info dinfo;
+    char evbuf[128];
+    if (!ctx || !ctx->hid_ready)
+        return;
+    if (ctx->hid_hotplug_active)
+        ev = hid__hotplug_poll();
+    app_hid_refresh_state(ctx);
+    if (ev == 0u)
+        return;
+    ctx->hid_hotplug_events++;
+    if ((ev & HID_HOTPLUG_EVT_SWITCHED) != 0u)
+        ctx->hid_hotplug_switches++;
+    app_hid_events_str(ev, evbuf, sizeof(evbuf));
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    hid__hotplug_status_get(&hs);
+    memset(&dinfo, 0, sizeof(dinfo));
+    if (hs.active_index >= 0)
+        (void)hid__hotplug_device_get(hs.active_index, &dinfo);
+    else if (hs.selected_index >= 0)
+        (void)hid__hotplug_device_get(hs.selected_index, &dinfo);
+    printf("mt_app: HID_HOTPLUG evt=%s devices=%d active=%d selected=%d backend=%s "
+           "keyboard_fallback=%d manual_keyboard=%d path=%s product=\"%s\"\n",
+           evbuf, hs.device_count, hs.active_index, hs.selected_index,
+           app_hid_backend_name(hs.active_backend), hs.keyboard_fallback ? 1 : 0,
+           hs.manual_keyboard ? 1 : 0, (hs.active_path[0] != '\0') ? hs.active_path : "-",
+           dinfo.product[0] != '\0' ? dinfo.product : "-");
+}
+
+static void app_hid_device_cycle(app_ctx *ctx, int dir) {
+    hid_hotplug_status hs;
+    hid_device_info d;
+    int n;
+    int nslots;
+    int cur_slot;
+    int next_slot;
+    int target_index;
+    int rc;
+    const char *target_path = "keyboard";
+    if (!ctx || !ctx->hid_ready || !ctx->hid_hotplug_active)
+        return;
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    hid__hotplug_status_get(&hs);
+    n = hs.device_count;
+    if (n < 0)
+        n = 0;
+    nslots = n + 1;
+    if (!hs.manual_keyboard && hs.selected_index >= 0 && hs.selected_index < n)
+        cur_slot = hs.selected_index;
+    else
+        cur_slot = n;
+    next_slot = (cur_slot + (dir > 0 ? 1 : -1) + nslots) % nslots;
+    target_index = (next_slot >= n) ? -1 : next_slot;
+    if (target_index >= 0) {
+        memset(&d, 0, sizeof(d));
+        if (hid__hotplug_device_get(target_index, &d) == 0)
+            target_path = d.path;
+    }
+    rc = hid__hotplug_select(target_index);
+    printf("mt_app: HID_DEVICE_SELECT source=key slot=%d index=%d path=%s ok=%d\n", next_slot,
+           target_index, target_path, rc == 0 ? 1 : 0);
+    if (rc == 0) {
+        int ok = 0;
+        memset(&hs, 0, sizeof(hs));
+        hs.struct_size = (uint32_t)sizeof(hs);
+        hid__hotplug_status_get(&hs);
+        app_hid_device_set(&ctx->hid_dev, hs.manual_keyboard ? "" : hs.selected_path,
+                           hs.manual_keyboard);
+        if (!ctx->hid_dev.disabled)
+            ok = (app_hid_device_save(&ctx->hid_dev) == 0) ? 1 : 0;
+        printf("mt_app: HID_DEVICE_SAVED path=%s ok=%d skipped=%d\n", ctx->hid_dev.path, ok,
+               ctx->hid_dev.disabled ? 1 : 0);
+    }
+    app_hid_hotplug_poll(ctx);
+}
+
+static void app_hid_make_fake(hid_device_info *d, uint16_t vid, uint16_t pid, const char *product,
+                              const char *path) {
+    memset(d, 0, sizeof(*d));
+    d->vendor_id = vid;
+    d->product_id = pid;
+    snprintf(d->path, sizeof(d->path), "%s", path);
+    snprintf(d->product, sizeof(d->product), "%s", product);
+    d->usage_page = 1u;
+    d->usage = 5u;
+    d->release_number = 0x0100u;
+    d->interface_number = 0u;
+    d->bus = 3u;
+    d->backend = (uint8_t)HID_BACKEND_REPLAY;
+    d->is_gamepad = 1u;
+    d->report_len = 19u;
+    d->poll_hz_max = 1000u;
+}
+
+static int app_scen_hotplug_stage_devices(int stage) {
+    hid_device_info devs[2];
+    hid_device_info a;
+    hid_device_info b;
+    int count = 0;
+    app_hid_make_fake(&a, 0x1209u, 0x4F55u, "Virtual Pocket A", "virtual://hp-a");
+    app_hid_make_fake(&b, 0x1209u, 0x4F56u, "Virtual Pocket B", "virtual://hp-b");
+    switch (stage) {
+    case 0:
+        devs[count++] = a;
+        break;
+    case 1:
+        devs[count++] = a;
+        devs[count++] = b;
+        break;
+    case 2:
+        devs[count++] = b;
+        break;
+    case 3:
+        devs[count++] = b;
+        devs[count++] = a;
+        break;
+    case 4:
+        devs[count++] = a;
+        break;
+    case 5:
+        break;
+    case 6:
+        devs[count++] = b;
+        break;
+    default:
+        break;
+    }
+    return hid__hotplug_debug_set_devices(devs, count);
+}
+
+static void app_apply_scenario_hotplug(app_ctx *ctx, int frame_no) {
+    int stage = -1;
+    if (!ctx || ctx->opt.scenario != SCEN_HOTPLUG)
+        return;
+    switch (frame_no) {
+    case 10:
+        stage = 1;
+        break;
+    case 50:
+        stage = 2;
+        break;
+    case 80:
+        stage = 3;
+        break;
+    case 110:
+        stage = 4;
+        break;
+    case 130:
+        stage = 5;
+        break;
+    case 150:
+        stage = 6;
+        break;
+    case 170:
+        stage = 7;
+        break;
+    default:
+        break;
+    }
+    if (stage >= 0) {
+        int rc = app_scen_hotplug_stage_devices(stage);
+        printf("mt_app: HID_SCEN devices stage=%d rc=%d\n", stage, rc);
+    }
+}
+
 static int app_hid_setup(app_ctx *ctx, int window_mode) {
     char err[256];
     uint8_t *json;
@@ -1414,7 +1701,37 @@ static int app_hid_setup(app_ctx *ctx, int window_mode) {
     ctx->sim.rc.rc_us[4] = 1000u;
     ctx->sim.rc.channel_count = 16u;
 
-    if (ctx->opt.scenario != SCEN_NONE || ctx->opt.input_mode == APP_INPUT_SYNTHETIC)
+    {
+        int disabled =
+            (ctx->opt.no_save || (ctx->opt.headless && !ctx->opt.settings_explicit)) ? 1 : 0;
+        app_hid_device_init(&ctx->hid_dev, ctx->opt.settings_path, disabled);
+        (void)app_hid_device_load(&ctx->hid_dev);
+        printf("mt_app: HID_DEVICE_SETTINGS path=%s loaded=%d pref_keyboard=%d device_path=%s "
+               "saves=%u\n",
+               ctx->hid_dev.path, ctx->hid_dev.loaded, ctx->hid_dev.prefer_keyboard,
+               ctx->hid_dev.selected_path[0] ? ctx->hid_dev.selected_path : "-",
+               (unsigned)ctx->hid_dev.saves);
+    }
+
+    if (ctx->opt.scenario == SCEN_HOTPLUG) {
+        hid_device_config cfg;
+        (void)app_scen_hotplug_stage_devices(0);
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.struct_size = (uint32_t)sizeof(cfg);
+        cfg.backend = HID_BACKEND_AUTO;
+        cfg.channels = 16u;
+        cfg.poll_hz = 1000u;
+        cfg.read_timeout_ms = 1u;
+        cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
+        hid__hotplug_enable(&cfg);
+        hid__hotplug_set_preference(ctx->hid_dev.selected_path, ctx->hid_dev.prefer_keyboard);
+        ctx->hid_hotplug_active = 1;
+        if (hid_open(HID_DEVICE_ANY, &cfg) == 0) {
+            ctx->hid_opened = 1;
+        } else {
+            ctx->hid_synthetic = 1;
+        }
+    } else if (ctx->opt.scenario != SCEN_NONE || ctx->opt.input_mode == APP_INPUT_SYNTHETIC)
         ctx->hid_synthetic = 1;
     else if (ctx->opt.input_mode == APP_INPUT_KEYBOARD) {
         hid_device_config cfg;
@@ -1440,8 +1757,12 @@ static int app_hid_setup(app_ctx *ctx, int window_mode) {
         cfg.poll_hz = 1000u;
         cfg.read_timeout_ms = 1u;
         cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
+        hid__hotplug_enable(&cfg);
+        if (ctx->hid_dev.loaded)
+            hid__hotplug_set_preference(ctx->hid_dev.selected_path, ctx->hid_dev.prefer_keyboard);
         if (hid_open(HID_DEVICE_ANY, &cfg) == 0) {
             ctx->hid_opened = 1;
+            ctx->hid_hotplug_active = 1;
             memset(&hs, 0, sizeof(hs));
             hs.struct_size = (uint32_t)sizeof(hs);
             hid_get_status(&hs);
@@ -1453,6 +1774,7 @@ static int app_hid_setup(app_ctx *ctx, int window_mode) {
             ctx->hid_synthetic = 1;
         }
     }
+    app_hid_hotplug_poll(ctx);
     printf("mt_app: HID mode=%s profile=%s keyboard_fallback=%d\n",
            ctx->hid_synthetic
                ? "synthetic"
@@ -1477,7 +1799,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     hid_raw_sample r;
     int i;
     int s;
-    if (!ctx->hid_ready || !ctx->hid_synthetic)
+    if (!ctx->hid_ready || !(ctx->hid_synthetic || ctx->opt.scenario == SCEN_HOTPLUG))
         return;
     if (ctx->uist.screen == UI_SCREEN_PAUSE || ctx->focus_lost)
         return;
@@ -1526,6 +1848,18 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
             (void)hid_inject_sample(&r);
             return;
         }
+    }
+    if (ctx->opt.scenario == SCEN_BINDINGS && ctx->uist.screen == UI_SCREEN_BINDINGS) {
+        /* AUX2 (axis5): high -> low (descending) на кадре 72 — игнорируется;
+         * AUX4 (axis7): low -> high на кадре 80 — привязка FREE AUX. */
+        a[4] = 0;
+        a[5] = (frame_no < 72) ? 2047 : 0;
+        a[6] = 0;
+        a[7] = (frame_no < 80) ? 0 : 2047;
+        raw_fill(&r, a);
+        r.tick_hint = (uint32_t)ctx->app_tick;
+        (void)hid_inject_sample(&r);
+        return;
     }
     if (ctx->uist.screen == UI_SCREEN_FLIGHT || ctx->uist.screen == UI_SCREEN_PAUSE) {
         if (ctx->opt.scenario == SCEN_STAGE4 || ctx->opt.scenario == SCEN_STAGE4_BANDO ||
@@ -1664,6 +1998,14 @@ static int app_try_restart(app_ctx *ctx);
 static void app_push_key(app_ctx *ctx, uint8_t code, int pressed, int repeat) {
     ui_key_event ev;
     ui_key key;
+    /* T-101 (PP3): выбор HID-устройства/клавиатуры в строке «Устройство»
+     * вкладки «Ввод» настроек (LEFT/RIGHT). UI-строку не меняем. */
+    if (ctx->hid_hotplug_active && pressed && !repeat && ctx->ui &&
+        ctx->uist.screen == UI_SCREEN_SETTINGS && ctx->uist.tab == 2u && ctx->uist.focus == 0u &&
+        (code == MT_APP_KEY_LEFT || code == MT_APP_KEY_RIGHT)) {
+        app_hid_device_cycle(ctx, code == MT_APP_KEY_RIGHT ? 1 : -1);
+        return;
+    }
     /* T-096: ручное SNR в полёте обрабатывается в приложении, в UI не идёт. */
     if (code == MT_APP_KEY_SNR_UP || code == MT_APP_KEY_SNR_DOWN) {
         app_adjust_snr_key(ctx, code, pressed, repeat);
@@ -1956,6 +2298,14 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_calreset;
         n = sizeof(g_keys_calreset) / sizeof(g_keys_calreset[0]);
         break;
+    case SCEN_BINDINGS:
+        keys = g_keys_bindings;
+        n = sizeof(g_keys_bindings) / sizeof(g_keys_bindings[0]);
+        break;
+    case SCEN_HOTPLUG:
+        keys = g_keys_hotplug;
+        n = sizeof(g_keys_hotplug) / sizeof(g_keys_hotplug[0]);
+        break;
     default:
         break;
     }
@@ -2040,6 +2390,8 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     if (ctx->opt.scenario != SCEN_NONE)
         app_apply_scenario_keys(ctx, frame_no);
     app_apply_scenario_pointer(ctx, frame_no);
+    app_apply_scenario_hotplug(ctx, frame_no);
+    app_hid_hotplug_poll(ctx);
     app_poll_ui_events(ctx);
     app_process_requests(ctx, gl_ready);
     app_poll_ui_events(ctx);
@@ -2103,7 +2455,7 @@ static void usage(FILE *out) {
             "              [--width W] [--height H] [--frames N]\n"
             "              [--headless | --smoke]\n"
             "              [--scenario none|stage4|stage4-bando|settings|calib|input|quit|"
-            "select|snr|restart|dblclick|calreset]\n"
+            "select|snr|restart|dblclick|calreset|bindings|hotplug]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -2232,6 +2584,10 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_DBLCLICK;
     else if (strcmp(s, "calreset") == 0)
         *out = SCEN_CALRESET;
+    else if (strcmp(s, "bindings") == 0)
+        *out = SCEN_BINDINGS;
+    else if (strcmp(s, "hotplug") == 0)
+        *out = SCEN_HOTPLUG;
     else
         return 0;
     return 1;
@@ -2413,7 +2769,10 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "settings_hud=%u settings_osd=%u settings_stick_mode=%u settings_indicators=%u "
         "settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u "
         "calibration_loaded=%d calibration_saved=%u hid_mode=%s "
-        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u\n",
+        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u "
+        "hid_hotplug_devices=%d hid_hotplug_selected=%d hid_hotplug_keyboard=%d "
+        "hid_hotplug_manual_kb=%d hid_hotplug_events=%u hid_hotplug_switches=%u "
+        "hid_device_loaded=%d hid_device_saved=%u hid_device_pref_kb=%d hid_device_path=%s\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
         (unsigned)ctx->ui_stats.cmds, (unsigned)ctx->ui_stats.quads, (unsigned)ctx->ui_stats.texts,
         (unsigned)ctx->ui_stats.lines, (unsigned)ctx->ui_stats.text_bytes,
@@ -2428,7 +2787,11 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.saves, (unsigned)ctx->settings.hid_saves, ctx->hid_profile_loaded,
         ctx->settings.calibration_loaded, (unsigned)ctx->settings.calibration_saves,
         hid_mode_name(ctx), hid_connected, (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0,
-        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4]);
+        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4], ctx->hid_hotplug_devices,
+        ctx->hid_hotplug_selected, ctx->hid_hotplug_keyboard, ctx->hid_hotplug_manual_kb,
+        (unsigned)ctx->hid_hotplug_events, (unsigned)ctx->hid_hotplug_switches, ctx->hid_dev.loaded,
+        (unsigned)ctx->hid_dev.saves, ctx->hid_dev.prefer_keyboard,
+        ctx->hid_device_path[0] ? ctx->hid_device_path : "-");
 }
 
 /* --------------------------------------------------------------- main */

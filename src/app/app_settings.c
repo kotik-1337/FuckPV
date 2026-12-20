@@ -800,6 +800,7 @@ int app_settings_save_hid_profile(app_settings_state *ss, char *err, size_t cap)
         int src = p->src_axis[i];
         int32_t lmin = 0;
         int32_t lmax = 2047;
+        int raw_min, raw_center, raw_max;
         const char *role = (i == 0)   ? "roll"
                            : (i == 1) ? "pitch"
                            : (i == 2) ? "throttle"
@@ -815,12 +816,22 @@ int app_settings_save_hid_profile(app_settings_state *ss, char *err, size_t cap)
             lmin = 0;
             lmax = 2047;
         }
+        /* T-099: uncalibrated channel (min/max == 0) must export the full logical
+         * range so the JSON round-trips through hid__validate_profile. */
+        if (p->min[i] == 0.0f && p->max[i] == 0.0f) {
+            raw_min = lmin;
+            raw_max = lmax;
+            raw_center = norm_to_raw(0.0f, lmin, lmax);
+        } else {
+            raw_min = norm_to_raw(p->min[i], lmin, lmax);
+            raw_center = norm_to_raw(p->center[i], lmin, lmax);
+            raw_max = norm_to_raw(p->max[i], lmin, lmax);
+        }
         PROF_APPEND("%s      {\"channel\": %d, \"role\": \"%s\", \"src_axis\": %d, "
                     "\"min\": %d, \"center\": %d, \"max\": %d, \"invert\": %s, "
                     "\"deadband\": %.4f, \"expo\": %.4f, \"rate\": %.4f, \"trim\": %.4f}",
-                    written ? ",\n" : "", i, role, (src == 0xFF) ? -1 : src,
-                    norm_to_raw(p->min[i], lmin, lmax), norm_to_raw(p->center[i], lmin, lmax),
-                    norm_to_raw(p->max[i], lmin, lmax), p->invert[i] ? "true" : "false",
+                    written ? ",\n" : "", i, role, (src == 0xFF) ? -1 : src, raw_min, raw_center,
+                    raw_max, p->invert[i] ? "true" : "false",
                     (double)clampf_local(p->deadband[i], 0.0f, 0.5f),
                     (double)clampf_local(p->expo[i], 0.0f, 1.0f),
                     (double)(p->rate[i] > 0.0f ? clampf_local(p->rate[i], 0.1f, 2.0f) : 1.0f),
