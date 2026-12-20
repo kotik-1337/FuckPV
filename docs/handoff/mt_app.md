@@ -594,5 +594,9 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `tests/unit/test_ui_layer.c`; подробно `docs/handoff/ui_layer.md` §10.
 - `tests/tooling/test_mt_app.py`: e2e-блок `bindings` проверяет экраны, сохранение профиля,
   `free_aux` (`aux_channel=3`, `source=axis/index=7`, `threshold_milli [364, 955]`) и перезагрузку
-  `--hid-profile`; `mt_app_e2e` — 190 проверок PASS (cleanroom, Windows GCC + SDL3-сборка).
+  `--hid-profile`; после merge с T-101 (hot-plug) `mt_app_e2e` — 226 проверок PASS (cleanroom,
+  Windows GCC + SDL3-сборка).
+- Совместимость с T-101: в `mt_app.c` сохранены оба сценария (`bindings` и `hotplug`), общий
+  enum/usage/parse и обе ветки `app_apply_scenario_keys`; синтетическая инъекция T-100 работает
+  при `hid_synthetic` (headless-сценарии), hot-plug выбор устройства T-101 не затронут.
 - Ограничение: физический пульт в среде отсутствует; проверка синтетическая/виртуальная.
