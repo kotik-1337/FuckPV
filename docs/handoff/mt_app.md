@@ -582,6 +582,70 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   (`visibility=contrast_presharp`, `visibility_strength=1.500`) PASS; e2e — **175** PASS.
 - Локальные замеры 9600 GT 1920×1080 и таблицы — `docs/perf/render_retro.md` §30.
 
+### T-098 (2026-12-20): применение и персистентность «Графика»/окно/OSD/HUD/VTX
+
+- **settings_ui.json (аддитивное расширение, `format_version` остался 1):**
+  добавлены объекты `"graphics"` (`resolution`/`resolution_idx`, `window_mode`,
+  `quality`, `internal_scale_pct`, `vsync`, `hud`, `osd`, `osd_mode`,
+  `scanlines`, `crt`, `camera_profile`) и `"drone"` (`vtx_power_dbm`,
+  `vtx_power_override`); старые поля `ui_settings` не изменялись; `settings_graphics.json`
+  не создаётся (зона T-114). `app_settings_load` (`setup_ui`) читает и применяет
+  их до создания окна/`rr_init`.
+- **Порядок применения:** явные CLI-опции (`--width/--height`, `--vsync`,
+  `--window-mode`, `--internal-scale`) имеют приоритет; иначе разрешение/
+  режим окна/VSync/качество/масштаб берутся из `settings_ui.json` до
+  `mt_app_window_create_ex` и `rr_init` (`rr_config.quality`,
+  `internal_scale_pct`). Разрешение и режим окна применяются при следующем
+  запуске (в текущем сеансе сохраняются и показываются в сводке).
+- **Live-применение (без перезапуска):** смена режима стиков (ремап осей в
+  `sim_step_tick`: Mode1 pitch↔throttle, Mode3 roll↔yaw+pitch↔throttle,
+  Mode4 roll↔yaw); качество — `rr_set_quality` + `feature_mask`
+  `mt_post_feature_mask`; VSync — `mt_app_gl_set_vsync`; HUD/OSD/OSD-режим и
+  FPS — флаги UI/`fd->osd`/`RR_FLAG_OSD_READABLE`; прозрачность OSD —
+  `rr_osd_set_palette` (масштаб альфы от значения 80 % по умолчанию, при 80 %
+  палитра бит-в-бит прежняя); мощность VTX — `vl_cfg.link.tx_power_dbm`
+  (доходит до `mt_vl_update`, отражается в сводке `vtx_power_dbm`).
+- **Betaflight PID/рейты (Q13):** в bf-сборке (`MT_FC_BACKEND_BETAFLIGHT`)
+  в `fcfg` включается `msp.enabled=1` (иначе `fc_msp_rx` отбрасывает запросы и
+  `bf_pid_valid=0`); после `scene_rebind`/`app_reset_flight` асинхронно шлются MSP_PID (112) и
+  MSP_RC_TUNING (111) через `fc_msp_rx`; ответы парсятся из `fc_msp_poll`
+  без дополнительных тиков FC (MSP исключён из `fc_state_hash`, хеш не меняется), попадают в
+  `ui_drone_info` (read-only строка «PID и рейты») и в лог `BF_PID`/сводку
+  (`bf_pid_valid`, `bf_pid`, `bf_rates`). Cleanroom: `bf_pid_valid=0`, строка
+  остаётся post-MVP.
+- **Сценарий и тесты:** добавлен headless-сценарий `settings-gfx` (150
+  кадров: FPS/индикаторы → разрешение/окно/качество/VSync/HUD/OSD/режим
+  OSD/скан-линии/CRT → мощность VTX → сохранение). `test_mt_app.py`: дефолты
+  `gfx_*`/VTX из пресета 5" (27 dBm), сохранение/загрузка/приоритет CLI,
+  VTX 3" (23 dBm) из пресета, OSD/HUD off из файла (`osd_visible=0`),
+  реальный эффект Mode 1 (`rc_thr_us` меняется 1256→1500), условная проверка
+  BF PID для betaflight-бэкенда. После merge с main (T-099/T-100/T-101):
+  Headless: **107 проверок PASS**, `mt_app_e2e` — **324 проверки PASS** (cleanroom и
+  betaflight; `--mode headless`/`--mode e2e`), полный `ctest -LE "slow|level"` —
+  **53/53 PASS** cleanroom и **61/61 PASS** betaflight (`mt_app_gl_smoke` SKIP 77 без SDL);
+  BF PID-проверка подтверждена локально (`bf_pid_valid=1`, `45/80/40,47/84/46,45/80/0`).
+- **Ограничения:** реальный GL/окно локально не запускались (SDL-сборка не проверялась);
+  betaflight-сборка проверена headless (Windows clang-cl, `MT_ENABLE_SDL=OFF`); скан-линии/CRT
+  только сохраняются (подключение post — T-114/T-115); профиль камеры disabled (Q7).
+### T-100 (2026-12-20, HR-002-8j1–8j4): сценарий `bindings` и сохранение диапазонов
+
+- `src/app/mt_app.c`: новый детерминированный сценарий `--scenario bindings` (160 кадров):
+  MAIN→SETTINGS→INPUT→BINDINGS, выбор FREE AUX, старт автоопределения; синтетическая raw-инъекция
+  в `app_inject_frame_hid` подаёт AUX2 `high→low` на кадре 72 (нисходящий фронт игнорируется) и
+  AUX4 `low→high` на кадре 80 (привязка FREE AUX); далее `←/→`/`Q/E` правят МИН/МАКС (1700→1750,
+  MAX 2100→2075), `Esc` возвращает в настройки/меню; HID-профиль сохраняется (`HID_PROFILE_SAVED`).
+- UI-часть (алгоритм фронта +15 %, «Отмена» в конфликте, AUX1–AUX12 со скроллом и белой
+  полоской, редактор МИН/МАКС, синхронизация `hid_profile.switches`) — `src/ui/*`,
+  `tests/unit/test_ui_layer.c`; подробно `docs/handoff/ui_layer.md` §10.
+- `tests/tooling/test_mt_app.py`: e2e-блок `bindings` проверяет экраны, сохранение профиля,
+  `free_aux` (`aux_channel=3`, `source=axis/index=7`, `threshold_milli [364, 955]`) и перезагрузку
+  `--hid-profile`; после merge с T-101 (hot-plug) `mt_app_e2e` — 226 проверок PASS (cleanroom,
+  Windows GCC + SDL3-сборка).
+- Совместимость с T-101: в `mt_app.c` сохранены оба сценария (`bindings` и `hotplug`), общий
+  enum/usage/parse и обе ветки `app_apply_scenario_keys`; синтетическая инъекция T-100 работает
+  при `hid_synthetic` (headless-сценарии), hot-plug выбор устройства T-101 не затронут.
+- Ограничение: физический пульт в среде отсутствует; проверка синтетическая/виртуальная.
+
 ### T-102 (2026-12-20, HR-002-PP5, Q9): горячее подключение Betaflight Configurator
 
 - **Мост (`src/app/app_bf_bridge.c/.h`).** В betaflight-сборке (`MT_FC_BACKEND=betaflight`)
@@ -636,3 +700,15 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   PR). `UI_BF_*`/`ui_ext.h` — приватный интерфейс внутри `src/`; публичный контракт
   `include/mt_api/*` не менялся. Строка DRONE добавлена в конец списка (row 8), чтобы не
   пересекаться с T-098 (VTX/антенна/частота/масса), меняющим строки 0–7.
+- **Merge main (T-098…T-101, 2026-12-20) и исправление CI PR #115.** Конфликты разрешены с
+  сохранением всех наборов изменений: T-101 hot-plug/HID-устройство (`app_hid_device`,
+  `hid_hotplug*` в сводке), T-100 привязки (`bindings`), T-099 калибровка (`calreset`,
+  per-axis строки вкладки «Ввод»), T-098 графика/«Дрон‑VTX» (`settings-gfx`, VTX power, PID/рейты
+  из BF, `app_bf_poll_info`). В `mt_app.c` в одном кадре вызываются `app_bf_bridge_poll` и
+  `app_bf_poll_info`; `scene_rebind` сохраняет `fcfg.msp.enabled=1` (T-098) и `tx_ring=32768`
+  (T-102); в `ui_core.c` строки вкладок `{7,10,19,9,6,7}` (DRONE: 8 строк T-098 + строка 8
+  BF Configurator). Причина падения Linux/BF-desktop CI (`-Werror=unused-but-set-variable`) —
+  неиспользуемая переменная `line` в `ui_s2_draw_bf_status` удалена. После merge: betaflight
+  `ctest -LE "slow|level" -j4` — **62/62 PASS** (GL smoke SKIP); `ui_layer_unit` — **897**;
+  `mt_app_e2e` — **343**; `app_bf_bridge_test` — **51** (bf) / **15** (cleanroom);
+  `check_deps`/`check_flags`/`check_symbols`/`check_mojibake` OK; `git diff --check` чисто.
