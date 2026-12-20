@@ -1226,3 +1226,103 @@
 - decisions: Волна 1: T-092 (fix/T-092-flight-control-pid-axes), T-093 (fix/T-093-periodic-freeze), T-095 (fix/T-095-osd-render-levels); T-094 блокирована до T-092; остальные задачи HR-002 остаются planned
 - next: Получить PR/отчёты по T-092/T-093/T-095; проверить дифф и CI; слить; обновить STATUS/журнал
 - refs: T-092; T-093; T-095; HR-002; L-130
+
+## L-132 — 2026-12-20 — T-093 и T-092 приняты; T-095 не завершена
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Принять и слить PR #88 (T-093 фриз HID enumerate) и PR #89 (T-092 полёт/PID/оси/PP4); проверить T-095: работа не завершена (нет коммитов/PR, betaflight-сборка зависла, наработки в wt_T-095)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #88: ci 50517937545 success, betaflight 50517937616 success; cleanroom 53/53, betaflight 59/59; PR #89 после синхронизации с main: CI зелёный, cleanroom 54/54, betaflight 62/62; T-095: cleanroom 53/53 PASS в wt_T-095, betaflight не собирался, коммитов/PR нет
+- decisions: T-093 done (47c50f6); T-092 done (2847c10, конфликт docs/handoff/mt_app.md разрешён merge 40fd042, ADR-039); T-095 не принята, остаётся in_progress с наработками в wt_T-095; T-094 теперь разблокирована T-092, но не запускалась; новые задачи не начинать
+- next: По указанию PO: дозавершить T-095 (betaflight-сборка/тесты, handoff, гейты, коммит/PR) или запустить следующую волну; T-092/T-093 закрыты
+- refs: T-092; T-093; T-095; PR #88; PR #89; 47c50f6; 2847c10; L-131
+
+## L-133 — 2026-12-20 — T-095 переведена в wip; запрошены и задокументированы пути сборок и находки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По указанию PO пометить T-095 как wip, запросить у субагента T-095 пути сборок/логов (особенно betaflight) и найденную информацию, задокументировать в журнале
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktree wt_T-095 (не коммитится); build-каталоги в temp (не коммитятся)
+- checks: T-095 субагент подтвердил: cleanroom build-t095-clean2 ctest -LE slow 53/53 PASS; betaflight build-t095-bf не завершена (mt_app.exe отсутствует, 27 exe остатки, ctest не запускался); коммитов/PR нет; docs-only правка STATUS/журнала; код не менялся
+- decisions: T-095 = wip (не принята); изолированный worktree C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-095, ветка fix/T-095-osd-render-levels (HEAD 7919e28), незакоммиченные изменения 17 содержательных файлов + CRLF-шум в assets/props; build-t095-clean (ранняя, загрязнена T-092), build-t095-clean2 (изолированная cleanroom, Testing\Temporary\LastTest.log), build-t095-bf (betaflight: CMakeCache, clang-cl 23.1.3 C:\Program Files\LLVM\bin\clang-cl.exe + lld-link, Release/Ninja, -DMT_FC_BACKEND=betaflight, CMAKE_C_FLAGS=/clang:-Wno-unused-but-set-global, CXX clang-cl обязателен, vcvars64 VS2022 Professional, submodule SDL и betaflight должны быть инициализированы; сборка прервана/не завершена); прочитаны CMakeCache/логи прошлых сборок build-t090-clean, build-hr002-bf (включая .ninja_log и CMakeFiles\rules.ninja), build-t091-bf (.ninja_log, времена rr_core.c.obj/test_rr_core.c.obj); временные каталоги t095-levels\{race_ring,bando}, t095-golden-renders, t095-visual, t095_uvtest, t095-backup и скрипты %TEMP%\t095_*.py/old_meshbase.py
+- next: Дозавершить T-095 по отдельному указанию PO: betaflight-сборка/тесты, handoff/perf, check_* , очистка CRLF, коммит/PR; затем принять
+- refs: T-095; L-132; build-t095-bf; build-t095-clean2; wt_T-095
+- findings: из логов/предыдущих сборок и диагностики T-095: (1) clang-cl требует одинаковый frontend C/C++ (`-DCMAKE_CXX_COMPILER=clang-cl`) + vcvars64/lld-link, иначе ошибка `mixed frontend variants`; в изолированном worktree нужны `git submodule update --init --recursive third_party/SDL` и init `third_party/betaflight` (иначе GL SKIP / CMake error); (2) ранняя `build-t095-clean` и тесты общего дерева были загрязнены параллельной T-092 (`det_hover/det_step/det_hover_fc` hash mismatch), в изолированном worktree det-тесты прошли; `props_catalog_test` падал из-за несобранного каталога после UV-правок баннера, `render_golden_test` — из-за старого `level_content_hash` после пересборки уровней; (3) найдены корни: 2a — OSD обрезался до 80% safe area (нужна полная сетка 30×16), 2d — `+2*sim_time_s` в фазе multipath и ghost до 24 px, motion blur без порога 0.15 рад/с, 2f — текстуры top-down при v=0 на нижней кромке; визуальный flip residual 0.13/0.10 против 8.22/10.17, RING IoU 0.595 против 0.35; (4) пройдено cleanroom 53/53 в `build-t095-clean2`, betaflight-сборка `build-t095-bf` не завершена, handoff/perf/гейты не обновлены, коммитов/PR нет. Подробные пути — в decisions выше.
+
+## L-134 — 2026-12-20 — T-103 запущена вне очереди: ресерч ускорения сборки и зависания rr_core.c
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По указанию PO запустить вне очереди Deep Researcher T-103: изучить лучшие практики ускорения сборки на стеке (кэширование, не пересобирать неизменённые субмодули и т.п.), составить план, разобраться в зависании clang-cl 23 на rr_core.c (гипотеза — размер файла 6000+ строк); разрешить читать логи build-*-bf и использовать данные T-092/T-093/T-095
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; docs/current_research/07_build_speedup/** (создаст Deep Researcher); build-логи в temp (только чтение)
+- checks: docs-only регистрация старта; код/сборки не запускались; Deep Researcher будет работать в ветке research/07-build-speedup и откроет docs-only PR
+- decisions: T-103 in_progress вне очереди; Deep Researcher читает docs/DEEP_RESEARCHER.md; отчёт в docs/current_research/07_build_speedup/report.md и README; разрешён доступ к C:\Users\Kot\AppData\Local\Temp\gigatool\build-*-bf (включая build-t095-bf, build-t095-clean2, build-hr002-bf, build-t091-bf); использовать данные T-095 и T-093 о зависании rr_core.c на clang-cl 23/успешной сборке на 19.1.7; изучить гипотезу размера файла, кэширование, submodule/patchset
+- next: Получить отчёт/PR Deep Researcher; проверить и задокументировать план
+- refs: T-103; HR-002-PP6; T-095; T-093; L-133
+
+## L-135 — 2026-12-20 — T-103 принята: отчёт 07_build_speedup и план ускорения сборки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Принять и слить исследование Deep Researcher T-103 (PR #90): ускорение сборки, кэширование/субмодули, причина зависания clang-cl 23 на rr_core.c; зафиксировать результаты и открытые вопросы PO
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; docs/current_research/07_build_speedup/report.md; docs/current_research/07_build_speedup/measurements.json; docs/current_research/README.md
+- checks: PR #90 CI: ci run 50531077421 success, betaflight-desktop run 50531077451 success; отчёт 300 строк, статус review; выводы подтверждены controlled-экспериментами (clang-cl 23.1.3 /O2 timeout >30s/90s; 19.1.7 /O2 0.84s; /O1 0.63s; pragma 0.78s; GCC/MSVC падают без guard)
+- decisions: T-103 done (PR #90, 170c900); причина rr_core — loop-vectorize/post_update_lut при отключённой FP-контракции, не размер файла; рекомендуемые меры: P0 pin clang-cl и guarded pragma в post_update_lut, P1 идемпотентный prepare_betaflight, переиспользование build-каталогов, MT_ENABLE_SDL=OFF для headless, clang-cl cleanroom после валидации, P2 ccache/sccache после ADR; открытые вопросы §10.3 требуют решения PO/оркестратора, новые задачи не запускались
+- next: Дождаться решений PO по открытым вопросам §10.3 (пин clang-cl, pragma-фикс, SDL OFF preset, prepare_betaflight, кэш, clang-cl cleanroom, SDL в CI); затем оформить отдельные задачи/ADR
+- refs: T-103; HR-002-PP6; PR #90; 170c900; L-134
+
+## L-136 — 2026-12-20 — T-095 WIP: ветка запушена, draft PR #91 создан
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По указанию PO сохранить и задокументировать WIP T-095: очистить CRLF-шум, закоммитить 17 содержательных файлов, запушить ветку fix/T-095-osd-render-levels и открыть draft PR; обновить STATUS/журнал
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktree wt_T-095; ветка fix/T-095-osd-render-levels (коммит aacc336)
+- checks: commit aacc336 (17 файлов, +235/−97); git status wt_T-095 чистый, git diff --check чист; draft PR #91 создан (isDraft true, не слит); cleanroom build-t095-clean2 ctest -LE slow 53/53 PASS; betaflight build-t095-bf не завершена, mt_app.exe нет, betaflight ctest не запускался; handoff/perf/check_* не делались; docs-only проверка check_mojibake OK
+- decisions: T-095 остаётся wip (не принята); ветка fix/T-095-osd-render-levels с коммитом aacc336, draft PR #91; реализованы 2a/2d/2f, осталось: betaflight-сборка/тесты, handoff/perf, check_deps/flags/symbols, полный CI, приёмка; новые задачи не начинать
+- next: Дозавершить T-095 по отдельному указанию PO: betaflight-сборка/тесты, handoff/perf, гейты, обновление PR и перевод из draft после CI; затем принять
+- refs: T-095; PR #91; aacc336; L-133; L-134; L-135
+
+## L-137 — 2026-12-20 — Запланированы T-104…T-112: ускорение сборки как блокер Stage 4; clang-cl 20.1.8
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По решению PO зафиксировать единую версию clang-cl 20.1.8 и запланировать задачи ускорения сборки как блокер Stage 4: сильные по эффекту — в Queue 1 (блокируют T-095), малоэффективные/дорогие — Queue 2 (перед AUDIT-010)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only: сверка плана с docs/current_research/07_build_speedup/report.md §10; check_mojibake будет проверен при коммите; код/CI не менялись; задачи не запускались
+- decisions: Решение PO: единая версия clang-cl 20.1.8 (19.1.7 fallback). Queue 1 (сильный эффект, блокирует T-095): T-104 пин 20.1.8, T-105 guarded pragma post_update_lut, T-106 идемпотентный prepare_betaflight, T-107 переиспользуемые build-каталоги + Windows headless MT_ENABLE_SDL=OFF, T-108 валидация/переход cleanroom на clang-cl 20.1.8. Queue 2 (малый эффект/высокая стоимость, перед AUDIT-010): T-109 ccache/sccache+ADR, T-110 обрезка/предсобранный SDL, T-111 кэш субмодуля/зависимостей CI, T-112 отдельный SDL3 job в CI (покрытие, не ускорение). Не планируются PCH/unity и оптимизация времени тестов (отдельная тема). T-095 wip заблокирована T-104…T-108; AUDIT-010 зависит от T-104…T-112; ничего не запускать без указания PO
+- next: По указанию PO запустить Queue 1 (T-104…T-108), принять; затем T-095; Queue 2 (T-109…T-112) — перед AUDIT-010
+- refs: T-103; T-104…T-112; T-095; AUDIT-010; L-135; L-136
+
+## L-138 — 2026-12-20 — Запущена Queue 1 (волна 1): T-104, T-105, T-106
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По указанию PO запустить параллельно T-104 (пин clang-cl 20.1.8), T-105 (guarded pragma post_update_lut), T-106 (идемпотентный prepare_betaflight) с изолированными worktree/build и минимальными сборками; T-107/T-108 не запускать до merge волны 1; T-095 остаётся заблокирована
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only регистрация старта; код/сборки не запускались; минимальные локальные проверки в задачах, полный CI на PR
+- decisions: Волна 1: T-104 (infra/T-104-pin-clangcl-20-1-8, .github/workflows+DEV_SETUP version), T-105 (fix/T-105-post-update-lut-pragma, src/render+тесты), T-106 (fix/T-106-idempotent-prepare-betaflight, bf_host/scripts/CMake); T-107/T-108 после merge; T-095 ждёт T-104…T-108; T-104/T-105/T-106 не пересекаются по файлам; build только минимальные/целевые
+- next: Получить PR/отчёты T-104/T-105/T-106; ревью и merge волны 1; затем запустить T-107/T-108
+- refs: T-104; T-105; T-106; T-095; L-137
+
+## L-139 — 2026-12-20 — Волна 1 Queue 1 принята: T-104/T-105/T-106; запускается T-107
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Принять и слить волну 1 Queue 1 (T-104 PR #93, T-105 PR #92, T-106 PR #94) с зелёным CI; зафиксировать в STATUS/журнале; запустить T-107 (переиспользуемые build-каталоги + Windows headless-preset без SDL) с минимальными сборками
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; .github/workflows/{betaflight,ci}.yml; docs/DEV_SETUP.md; src/render/rr_core.c; docs/handoff/{render_retro,fc_sitl}.md; docs/perf/render_retro.md; src/fc_sitl/bf_host/prepare_betaflight.cmake; CMakeLists.txt; tests/tooling/test_betaflight_prepare_idempotent.py
+- checks: PR #93 (T-104) CI ci 50560552447/betaflight 50560552427 success, логи clang/lld 20.1.8; PR #92 (T-105) CI зелёный; PR #94 (T-106) CI зелёный, tooling 49/49; локально T-105 TU компиляция 23.1.3 0.79s; T-106 повторный configure 0.63s vs 4.92s, ninja fc_sitl_bf 0 объектов vs 106; docs-only check_mojibake проверяется при коммите
+- decisions: T-104 done (4601417), T-105 done (ffe2dde), T-106 done (d85e486); T-107 in_progress (infra/T-107-build-reuse-headless-preset) после merge волны 1; T-108 после T-107; T-095 остаётся заблокирована до T-107/T-108; T-109…T-112 Queue 2 не запускать
+- next: Принять T-107; затем запустить T-108 (валидация/переход cleanroom на clang-cl 20.1.8); после T-108 разблокировать T-095
+- refs: T-104; T-105; T-106; T-107; T-095; PR #92; PR #93; PR #94; L-137; L-138
+
+## L-140 — 2026-12-20 — T-107 принята; запускается T-108 (cleanroom на clang-cl 20.1.8)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Принять PR #95 T-107 (build-reuse/headless preset) и запустить T-108: валидация и переход Windows cleanroom на clang-cl 20.1.8 с сохранением GCC/MSVC-покрытия
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; CMakePresets.json; docs/DEV_SETUP.md; .github/workflows/ci.yml (предстоит T-108)
+- checks: PR #95 CI ci 50561966440 / betaflight 50561966316 success; configure windows-headless-nosdl 1.82s, SDL targets 0, mt_sim 1.33s; docs-only check_mojibake OK
+- decisions: T-107 done (2135632); T-108 in_progress (infra/T-108-clangcl-cleanroom): валидация cleanroom golden/SSIM/det/gates на clang-cl 20.1.8 через отдельный CI job/локальный пресет, сохранить windows-msvc и Linux GCC; T-095 разблокируется после T-108; Queue 2 не запускать
+- next: Принять T-108; после merge разблокировать T-095
+- refs: T-107; PR #95; 2135632; T-108; T-095; L-139
+
+## L-141 — 2026-12-20 — Queue 1 завершена: T-107/T-108 приняты; T-095 разблокирована
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: Принять PR #96 (T-108: clang-cl 20.1.8 cleanroom preset и CI job), зафиксировать завершение Queue 1 (T-104…T-108) и разблокировку T-095 в STATUS/журнале
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; CMakePresets.json; .github/workflows/ci.yml; docs/DEV_SETUP.md
+- checks: PR #96 CI: ci 50563712050 / betaflight 50563712036 success; новый job windows-clangcl-cleanroom PASS (clang 20.1.8, 48 passed + 6 GL skipped как windows-msvc, check_deps/flags/symbols OK, build CPU 75–90s/150 tasks); CMakePresets/list-presets PASS; docs-only check_mojibake проверяется при коммите
+- decisions: T-107 done (2135632); T-108 done (ec74fb9); Queue 1 (T-104…T-108) завершена: clang-cl 20.1.8 закреплён, pragma void-фикс T-105, prepare_betaflight идемпотентен T-106, build-reuse/headless preset T-107, cleanroom clang-cl CI preset T-108; T-095 разблокирована (wip, draft PR #91, ветка fix/T-095-osd-render-levels, коммит aacc336); Queue 2 (T-109…T-112) не запускать без указания PO
+- next: По указанию PO дозавершить T-095 (betaflight-сборка/тесты, handoff/perf, check_*, обновить draft PR #91, снять draft после зелёного CI, принять); затем Queue 2 перед AUDIT-010
+- refs: T-107; T-108; PR #95; PR #96; 2135632; ec74fb9; T-095; L-139; L-140
+
+## L-142 — 2026-12-20 — Запущено завершение T-095 после Queue 1; проверка новой сборки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high)
+- task: По указанию PO завершить T-095: синхронизировать ветку с main после T-104…T-108, выполнить betaflight/cleanroom сборки/тесты по новым правилам (20.1.8/идемпотентный prepare/переиспользуемые каталоги/новые пресеты), замерить ускорение, обновить handoff/PR, затем принять и перейти к следующим задачам
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; ветка fix/T-095-osd-render-levels
+- checks: docs-only старт; T-095 worktree wt_T-095 на aacc336, draft PR #91; main b9c5197; локально 20.1.8 нет (19.1.7 fallback), CI использует закреплённый 20.1.8
+- decisions: T-095 in_progress — завершение; субагент T-095 должен обновить ветку на main b9c5197, прогнать сборки/тесты с минимальными пересборками и замерить эффект от новых правил; после merge T-095 перейти к следующей волне ближайших задач (HR-002 T-094/T-096/T-097 и др. — по отдельному выбору оркестратора)
+- next: Получить завершённый PR #91 с зелёным CI; проверить/слить T-095; обновить STATUS/журнал; запустить следующую волну
+- refs: T-095; PR #91; aacc336; T-104…T-108; L-141

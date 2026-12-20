@@ -81,7 +81,7 @@ T-017 добавил Windows x86_64 clang-cl: `ctest` **25/25** (включая 
   барометра, магнитометра, GPS, RSSI/failsafe (`FC_FLIGHT_MODE_FAILSAFE` не формируется);
 - PID-гейны и частоты фильтров фиксированы константами модуля: в замороженном `fc_config` нет
   полей для их настройки (изменение контракта — только через отдельный ADR); типизированные
-  дефолты: roll/pitch kp 0.08, ki 0.20, kd 0.0008, kff 0.03; yaw kp 0.12, ki 0.30, kd 0.0005,
+  дефолты: roll/pitch kp 0.08, ki 0.20, kd 0.0008, kff 0.0 (T-092); yaw kp 0.12, ki 0.30, kd 0.0005,
   kff 0.02; max rate roll/pitch 8 рад/с, yaw 5 рад/с; iterm limit 0.35;
 - `fc_outputs.loop_rate_hz` (uint8_t) не вмещает 2000/4000/8000, поэтому отдаётся в кГц
   (2/4/8); это интерпретация поля, отмечена для ревью;
@@ -364,8 +364,8 @@ sensors/gyro/acc → pid/mixer/rx → `tasksInit`), на каждом тике �
   (`bf_to_contract={1,2,3,0}`). `motor_cmd = clamp(pwm/1000)` при armed (иначе 0),
   `dshot = 0` при disarmed / `round(cmd*2047)` при armed. `motor_rpm=0` (RPM-телеметрия —
   T-010+). Семантика осей (проверено тестами): roll-стик вправо / gyro roll+ → левые/правые
-  пары по ADR-024 (стик → +roll, gyro+ → коррекция -roll); pitch-стик вверх → передняя пара
-  (после инверсии PITCH: BF нативный высокий стик = нос вниз); yaw-стик вправо → FR+RL
+  пары по ADR-024 (стик → +roll, gyro+ → коррекция -roll); pitch-стик вверх (высокий канал) → нос вниз: задняя пара выше
+  (T-092/1b: инверсия PITCH убрана в обеих сборках, как нативный Betaflight/пульт); yaw-стик вправо → FR+RL
   (`spin_dir {+1,+1,-1,-1}`), gyro-оси — отрицательная обратная связь.
 - **`fc_state_hash`:** xxHash64 по канонической LE-раскладке. С T-010 (A-003) общий с
   cleanroom префикс: `tick_cur`, `total_ticks`, `armed`, `was_armed` (armed предыдущего тика;
@@ -803,8 +803,8 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
 - Вход в CLI: байт `#` (в BF 4.5.1 нет обработчика `MSP_CLI`; так же делает Configurator),
   вывод `Entering CLI Mode` и приглашение `# `. Команды идут через реальные `cli.c`/`settings.c`:
   `version` (Betaflight 4.5.1), `status`, `get mid_rc` (1500), `get p_pitch = ...`, `mixer`
-  (`Mixer:`), `diff all` (реальный вывод, **1313 Б** в тесте T-013; после патча 0019/T-014
-  с yaw PID 20/20 в host-HAL — **1360 Б**, см. T-016): `board_name SITL`, `feature`,
+  (`Mixer:`), `diff all` (реальный вывод, **1313 Б** в тесте T-013; в T-014…T-091 с патчем 0019
+  yaw 20/20 — 1360 Б, см. T-016; в T-092 патч 0019 удалён — снова **1313 Б**): `board_name SITL`, `feature`,
   `serial`, `aux` (ARM на AUX1), `# master`, `profile 0`, `rateprofile 0`, `save`, завершается
   приглашением `# `. PID/mixer-значения по умолчанию Betaflight не печатает в `diff` — они
   проверены отдельными `get p_pitch` и `mixer`, а не подменой строк.
@@ -1026,7 +1026,9 @@ ctest --test-dir build/linux-bf -R fc_sitl_bf_imu_noise --output-on-failure
 golden (`0x84808355567409fc`), а также cleanroom/stub-сборки не менялись (19/19 и 18/18).
 Подробности сценария/метрик — `docs/handoff/mt_sim.md`, `docs/perf/mt_sim.md`.
 
-### Патч 0019 (`0019-host-hal-sitl-yaw-pid.patch`)
+### Патч 0019 (`0019-host-hal-sitl-yaw-pid.patch`) — **удалён в T-092**
+
+> Историческая справка T-014; актуальное состояние — раздел T-092 ниже (штатные PID Betaflight 45/80).
 - В `bf_host_init` после `pgResetAll()` выставляются только yaw-гейны профиля PID:
   `pid[PID_YAW].P = 20`, `pid[PID_YAW].I = 20` (было по умолчанию 45/80).
 - **Причина (обнаружено в T-014):** реальный Betaflight PID/микшер/фильтры на растении
@@ -1786,3 +1788,145 @@ blink-фаза 2 Гц сохранена). Строки телеметрии (т
 `tests/unit/test_fc_sitl.c` (контент, arm/throttle/rates/time, safe area, MSP_DP,
 детерминизм), всего `fc_sitl_unit` 346 проверок. Проверки сборки/гейтов — см.
 `docs/handoff/mt_app.md` (T-086).
+
+
+---
+
+## T-092 — управление полётом: дефолтные PID Betaflight, pitch, роторное демпфирование, e2e PP4
+
+**Дата:** 2026-12-19. **Задачи:** HR-002-1, 1a–1c, PP4. **Статус:** исправлено; тесты/гейты зелёные; ADR-039.
+
+**Диагностика** (детерминированные прогоны `cp_step + fc_step`, 8 кГц, 5" пресет, seed=1; стик 1700 мкс =
+0.4 хода, удержание 1 с, идеальный IMU без шума):
+- cleanroom (старые дефолты, `kff=0.03`): roll/pitch mean 2.775 при цели 3.2, пик 8.23 рад/с (насыщение),
+  post_rms 1.79/1.89; yaw mean 1.92 (цель 2.0), post_rms 0.76. Причина раскачки roll/pitch — `kff=0.03`
+  при `kp=0.08`: ступенька стика перегружает моторы, интегратор/насыщение дают колебание; при `kff≈0`
+  step_mean 3.22, step_max 3.84, post_rms 0.43.
+- Betaflight, yaw PID 20/20 (патч 0019): yaw 1700 — mean 1.58, пик 5.13, post_rms 2.34; полный стик yaw
+  2000 — runaway-takeoff disarm (`arming_flags=0x020000a0`). roll/pitch устойчивы (mean 2.17).
+- Betaflight, штатные дефолты 4.5.1 (45/80 yaw) по всем 4 осям: roll/pitch mean 2.17, пик 2.23–2.48; yaw —
+  bang-bang колебание mean 1.58, пик 5.13, post_rms 2.34; на висении yaw rms 0.0225 даже с идеальным IMU
+  (`FC_GYRO_IDEAL`/`FC_IMU_EXTERNAL`) → **гипотеза «причина в гироскопе/шуме» не подтвердилась**. Вариации
+  yaw PID (P 20/45/80/100/200, I 1/20/40/80, D 0/10/20, `iterm_relax`, `yaw_lowpass_hz`, `itermLimit`):
+  устойчивость определяется отсутствием затухания в растении (yaw I-терм BF `×2.5`, `itermLimit=400`, D=0
+  работает как реле на растении без ротационного демпфирования).
+- **Корневая причина:** в `core_body` не было ротационного демпфирования винтов (в `physics_model.md §5.2`
+  для 5" принято `∂ω̇/∂ω ≈ 8 1/с`). С демпфированием 8 1/с (масштаб по суммарной тяге, 0 без вращения
+  винтов) дефолтные PID Betaflight устойчивы: roll/pitch mean 2.17 (rms < 0.01), yaw mean 2.20, step_max
+  3.03, post_rms 0.65, hover pre_rms 0.0003.
+
+**Изменения:**
+- `src/core/body/cb_integrator.c`: роторное демпфирование `M -= 8·ratio·I·ω` (`ratio=clamp(ΣT_eff/(m·g),0,1.5)`,
+  только для `rotors`; `cb_step_wrench` не затронут) — T-092 root cause.
+- `src/fc_sitl/patches/0019-host-hal-sitl-yaw-pid.patch` **удалён** из патч-сета; Betaflight работает на
+  штатных PID 4.5.1 (roll 45/80/40/120, pitch 47/84/46/125, yaw 45/80/0/120).
+- `fc_cleanroom.c`: дефолт `kff_def = {0.0, 0.0, 0.02}` (roll/pitch 0, yaw 0.02); `kp/ki/kd` прежние.
+- **1b (PITCH, обе сборки):** принято соглашение Betaflight/реального пульта — высокий канал PITCH
+  (стик вперёд) = нос вниз (`-y` FRD). `fc_betaflight.c`: инверсия PITCH убрана (`rc_bf[1] = rc_us[1]`);
+  `fc_cleanroom.c`: `sp[1] = -stick*8`. AETR-контракт не менялся (ADR-039).
+- **PP4 e2e:** `tests/unit/test_flight_control_e2e.c`, цель `test_flight_control_e2e`, тест
+  `flight_control_e2e` (cleanroom и betaflight) — 9 кейсов (roll/pitch/yaw ±0.4 и +0.2), 75 проверок:
+  знак/масштаб установившейся угловой скорости против желаемой по рейтам (cleanroom 8/8/5 рад/с; BF
+  default ACTUAL rates `70 dps·s + 600 dps·s²`, max 670 dps), знак pitch, наклон (угол q_start→q_end)
+  против интеграла желаемой скорости, перекрёстная связь, rms установившегося окна, покой до стика и
+  затухание после отпускания. Факт: cleanroom roll 3.239/3.2, pitch -3.240/-3.2, yaw 1.830/2.0, rms
+  0.022/0.023/0.041; betaflight roll 2.177/2.164, pitch -2.176/-2.164, yaw 2.174/2.164, rms 0.006/0.005/0.050.
+- Тесты под 1b/новые дефолты: `test_fc_sitl.c` (pitch-момент при высоком стике — отрицательный; `explicit
+  default tune` с kff 0), `test_fc_sitl_bf_smoke.c` (pitch high → задняя пара выше), `test_fc_sitl_bf_msp.c`
+  (CRSF pitch); фикстура `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована (`--emit`,
+  `diff all` 1313 Б, транскрипт 2363 Б — без `set p_yaw/i_yaw = 20`).
+- Golden/реплеи перегенерированы из-за демпфирования: `tests/replays/{hover,step,hover_fc,hover_bf}.mtreplay`,
+  `tests/determinism/golden/{hover,step,hover_fc,hover_bf}.hashes` (`platform=windows-gcc-local`). Новые
+  финальные хеши: hover `0xc2b1b64a484bc894`, step `0x84944aeb40f35a46` (32000 тиков, 321 хеш), hover_fc
+  `0x6a8aa9167f7804fd`, hover_bf `0x9de6277f64abd453`; free_fall/terminal/crash не менялись. Перегенерация
+  повторяется бит-в-бит; ранее указанные в логах T-010/T-014 значения (`0x196bac32aa1fb0d7`, `0xa5bf636c4c12a905`,
+  `0x84808355567409fc`, `0xe722f95daebc40a8`) относятся к конфигурации до T-092.
+
+**Проверки (Windows, локально):**
+- cleanroom `ctest -LE slow`: **54/54 PASS** (GCC 16.2.0 MinGW, Release/Ninja);
+- betaflight `ctest -LE slow`: **62/62 PASS** (clang-cl 19.1.7 + lld-link, Release/Ninja);
+- `flight_control_e2e`: 75/75 в обеих сборках; `fc_sitl_unit` 346/0; `fc_sitl_bf_smoke` 126/0;
+  `fc_sitl_bf_msp` 158/0;
+- `check_deps` OK (14), `check_mojibake` OK (640 файлов), `check_flags` OK (cleanroom 30, gcc; betaflight
+  140, clang-cl), `check_symbols --platform windows` OK (cleanroom 9 библиотек/63143 инстр.; betaflight
+  10/144302);
+- bench: cleanroom `fc_step` High 8k/4k/2k ≈ 0.11/0.07/0.05 мкс/тик; BF `bf_armed_pid` 0.690,
+  `bf_msp_crsf_rpm` 1.190, `bf_osd_bb` 1.010, `bf_imu_noise` 2.100 мкс/тик (checks=28/28).
+- Открытый вопрос: коэффициент роторного демпфирования 8 1/с — инженерная оценка по `physics_model.md §5.2`
+  (масштаб по тяге); стендовая идентификация/параметризация в пресете — пост-MVP.
+
+---
+
+## T-106 — идемпотентный `prepare_betaflight` (stamp/force)
+
+**Дата:** 2026-12-20. **Зона:** `src/fc_sitl/bf_host/prepare_betaflight.cmake`,
+`CMakeLists.txt`, `tests/tooling/test_betaflight_prepare_idempotent.py`.
+
+### Как работает stamp
+
+- После успешного копирования submodule и применения патч-сета в
+  `${BF_SRC_DIR}/.mt_bf_prepare_stamp` **атомарно** (`tmp` + `file(RENAME)`) пишется
+  ключ подготовки `mt_bf_prepare_stamp=1`:
+  - `submodule=git:<HEAD>` — `git -C third_party/betaflight rev-parse HEAD` (если в
+    каталоге submodule есть `.git` и найден `git`); иначе детерминированный fallback
+    `content-fallback:<SHA-256>` по содержимому ключевых файлов submodule
+    (`target.h`, `utils.h`, `maths.c`, `pg.h`, `atomic.h`, `version.c`, `scheduler.c`,
+    `core.c`);
+  - `patch=<имя>:<SHA-256>` для каждого `src/fc_sitl/patches/*.patch` (отсортировано);
+  - `patchset_script=<SHA-256>` (`scripts/betaflight_patchset.py`),
+    `prepare_script=<SHA-256>` (`prepare_betaflight.cmake`);
+  - пути подготовки `submodule_dir`, `patch_dir`.
+- При каждом configure (`MT_FC_BACKEND=betaflight`) скрипт пересчитывает ключ. Если
+  он совпадает с содержимым stamp **и** на месте ключевые файлы `bf-src`
+  (`target.h`, `fc_host.c`, `fc_vspi.c`, `utils.h`, `strtol.c`, `strtol.h`, `pg.h`,
+  `atomic.h`), `bf-src` не удаляется, не копируется и не перепатчивается: в лог
+  выводится `bf-src: up to date (stamp совпадает, подготовка пропущена)`, mtime
+  файлов не меняются, `ninja` не пересобирает объекты Betaflight.
+- Инвалидация: любое изменение содержимого любого `*.patch`, `betaflight_patchset.py`
+  или `prepare_betaflight.cmake`, смена HEAD submodule, повреждение/отсутствие stamp
+  или ключевого файла `bf-src` приводят к полной подготовке (удаление и копирование
+  `bf-src` заново + применение всех патчей). `git`-SHA и fallback также различаются,
+  поэтому появление/исчезновение `.git` у submodule сбрасывает stamp.
+- Ошибка применения патч-сета: `FATAL_ERROR`, сборка останавливается; старый stamp
+  удаляется до начала подготовки, новый не пишется — после исправления патча
+  следующий configure выполнит полную подготовку (не останется «ложного» успеха).
+- Принудительная переподготовка: `cmake ... -DBF_PREPARE_FORCE=ON` (cache-опция
+  `BF_PREPARE_FORCE`, по умолчанию `OFF`; при `ON` stamp игнорируется, после чего
+  ключ stamp перезаписывается тем же значением). Ручные правки внутри `bf-src`
+  stamp не отслеживает — для их сброса используйте `-DBF_PREPARE_FORCE=ON`.
+- Параметр `BF_PREPARE_FORCE` — cache-опция: после `-DBF_PREPARE_FORCE=ON` она
+  остаётся `ON` в `CMakeCache.txt` до явного `-DBF_PREPARE_FORCE=OFF` (иначе каждый
+  configure будет заново готовить `bf-src`).
+
+### Тест идемпотентности
+
+`tests/tooling/test_betaflight_prepare_idempotent.py` (ctest
+`betaflight_prepare_idempotency_test`, только Python + CMake, без сборки Betaflight):
+на фиктивном mini-submodule и копиях `prepare_betaflight.cmake` /
+`betaflight_patchset.py` проверяет первую подготовку, пропуск по stamp (содержимое и
+mtime `bf-src` неизменны, `up to date`), инвалидацию при изменении патча, обоих
+скриптов, git HEAD submodule и `content-fallback` без `.git`, force-переподготовку
+(совпадение SHA содержимого), удаление ключевого файла, повреждение stamp, ошибку
+патча (rc != 0, stamp отсутствует) и восстановление после неё — **49 проверок PASS**.
+
+### Проверки (Windows, temp-build `MT_ENABLE_SDL=OFF -DMT_FC_BACKEND=betaflight -DMT_BUILD_TESTS=OFF`, clang-cl 23.1.3 + lld-link)
+
+- Первый configure (с копированием/патчами 23 патчей): **4,92 с**; повторный
+  configure: **0,63 с**, в выводе `bf-src: up to date`; force-configure: **5,38 с**
+  (`.mt_bf_prepare_stamp` переписан, 23 патча применены заново).
+- Снимок `bf-src` (3822 файла): SHA-256 содержимого
+  `5a28dc9208740574091d18750d6f624f38d36da5157199c5cc0fa1b63592e824` совпадает
+  после первого configure, повторного configure (пропуск) и force-подготовки;
+  mtime всех файлов при пропуске не изменились (`SAME_CONTENT=True`,
+  `SAME_MTIME=True`), при force изменились только mtime (содержимое то же).
+- `ninja fc_sitl_bf` после повторного configure: `ninja: no work to do`
+  (**0** пересобранных BF-объектов); после force-подготовки: **106** BF-объектов
+  пересобрано (как и до T-106 на каждом configure; 110 объектов в архиве,
+  `coff_rename_sections` 110/110).
+- Тест: `betaflight_prepare_idempotency_test` — 49/49 PASS.
+- Отклонение локального прогона: установленный дома clang-cl **23.1.3** даёт 4
+  новых `-Wunused-but-set-global` в `bf-src/.../fc_host.c` при `/W4 /WX` (вне
+  рамок T-106; закрепление компилятора — T-104). Для проверки идемпотентности
+  сборка `fc_sitl_bf` выполнена с `-DCMAKE_C_FLAGS=/clang:-Wno-error=unused-but-set-global`;
+  на PR проверяются штатные CI job'ы `ci` и `betaflight-desktop`/`betaflight-windows`
+  с закреплённым компилятором.

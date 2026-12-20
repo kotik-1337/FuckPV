@@ -30,6 +30,7 @@ option(MT_WERROR "Предупреждения как ошибки" ON)
 option(MT_HEADLESS "Только headless-бинарь mt_sim" ON)
 set(MT_FC_BACKEND "cleanroom" CACHE STRING "betaflight | cleanroom | stub")
 set_property(CACHE MT_FC_BACKEND PROPERTY STRINGS betaflight cleanroom stub)
+option(BF_PREPARE_FORCE "T-106: принудительная переподготовка bf-src (сброс stamp)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(DeterminismFlags)
@@ -278,12 +279,17 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
   if(Python3_Interpreter_FOUND)
     set(MT_BF_PY_ARG "-DPython3_EXECUTABLE=${Python3_EXECUTABLE}")
   endif()
+  set(MT_BF_FORCE_ARG "-DBF_PREPARE_FORCE=OFF")
+  if(BF_PREPARE_FORCE)
+    set(MT_BF_FORCE_ARG "-DBF_PREPARE_FORCE=ON")
+  endif()
   execute_process(
     COMMAND ${CMAKE_COMMAND}
       "-DBF_SUBMODULE_DIR=${MT_BF_SUBMODULE}"
       "-DBF_SRC_DIR=${MT_BF_SRC}"
       "-DBF_PATCH_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/patches"
       ${MT_BF_PY_ARG}
+      ${MT_BF_FORCE_ARG}
       -P "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/prepare_betaflight.cmake"
     RESULT_VARIABLE MT_BF_PREP_RC)
   if(NOT MT_BF_PREP_RC EQUAL 0)
@@ -708,6 +714,30 @@ if(MT_BUILD_TESTS)
     target_compile_definitions(test_fc_sitl PRIVATE MT_FC_SITL_CLEANROOM=1)
   endif()
   add_test(NAME fc_sitl_unit COMMAND test_fc_sitl)
+
+  # T-092 / HR-002-PP4: e2e-проверка управления полётом (стики -> рейты/наклон)
+  # для обеих сборок: детерминированный прогон cp_step + fc_step с идеальным IMU.
+  add_executable(test_flight_control_e2e
+    tests/unit/test_flight_control_e2e.c
+    src/app/mt_sim_fc.c
+    src/app/mt_default_desc.c)
+  target_include_directories(test_flight_control_e2e PRIVATE src/app src/core/math)
+  target_link_libraries(test_flight_control_e2e PRIVATE fc_sitl core_physics core_math)
+  set_target_properties(test_flight_control_e2e PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(NOT MSVC)
+    target_link_libraries(test_flight_control_e2e PRIVATE m)
+  endif()
+  if(MT_WERROR)
+    target_compile_options(test_flight_control_e2e PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  if(MT_FC_BACKEND STREQUAL "cleanroom")
+    target_compile_definitions(test_flight_control_e2e PRIVATE MT_FC_BACKEND_CLEANROOM=1)
+  elseif(MT_FC_BACKEND STREQUAL "betaflight")
+    target_compile_definitions(test_flight_control_e2e PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
+  endif()
+  add_test(NAME flight_control_e2e COMMAND test_flight_control_e2e)
 
   if(MT_FC_BACKEND STREQUAL "betaflight")
     add_executable(test_fc_sitl_bf_smoke tests/unit/test_fc_sitl_bf_smoke.c)
@@ -1241,6 +1271,15 @@ if(MT_BUILD_TESTS)
   add_test(NAME check_symbols_selftest
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_check_symbols.py"
             --script "${CMAKE_SOURCE_DIR}/scripts/check_symbols.py")
+
+  # T-106: идемпотентность prepare_betaflight (stamp/инвалидация/force, лёгкий тест
+  # на фиктивном submodule, без сборки Betaflight).
+  add_test(NAME betaflight_prepare_idempotency_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_betaflight_prepare_idempotent.py"
+            --prepare "${CMAKE_SOURCE_DIR}/src/fc_sitl/bf_host/prepare_betaflight.cmake"
+            --patchset "${CMAKE_SOURCE_DIR}/scripts/betaflight_patchset.py"
+            --cmake "${CMAKE_COMMAND}"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/betaflight_prepare_test_work")
 
   # T-079: гигиена кодировки — mojibake/UTF-8 во всех текстовых файлах репозитория.
   add_test(NAME encoding_hygiene_test
