@@ -606,9 +606,10 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   палитра бит-в-бит прежняя); мощность VTX — `vl_cfg.link.tx_power_dbm`
   (доходит до `mt_vl_update`, отражается в сводке `vtx_power_dbm`).
 - **Betaflight PID/рейты (Q13):** в bf-сборке (`MT_FC_BACKEND_BETAFLIGHT`)
-  после `scene_rebind`/`app_reset_flight` асинхронно шлются MSP_PID (112) и
+  в `fcfg` включается `msp.enabled=1` (иначе `fc_msp_rx` отбрасывает запросы и
+  `bf_pid_valid=0`); после `scene_rebind`/`app_reset_flight` асинхронно шлются MSP_PID (112) и
   MSP_RC_TUNING (111) через `fc_msp_rx`; ответы парсятся из `fc_msp_poll`
-  без дополнительных тиков FC (MSP исключён из `fc_state_hash`), попадают в
+  без дополнительных тиков FC (MSP исключён из `fc_state_hash`, хеш не меняется), попадают в
   `ui_drone_info` (read-only строка «PID и рейты») и в лог `BF_PID`/сводку
   (`bf_pid_valid`, `bf_pid`, `bf_rates`). Cleanroom: `bf_pid_valid=0`, строка
   остаётся post-MVP.
@@ -618,10 +619,29 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `gfx_*`/VTX из пресета 5" (27 dBm), сохранение/загрузка/приоритет CLI,
   VTX 3" (23 dBm) из пресета, OSD/HUD off из файла (`osd_visible=0`),
   реальный эффект Mode 1 (`rc_thr_us` меняется 1256→1500), условная проверка
-  BF PID для betaflight-бэкенда. Headless: **107 проверок PASS**, `mt_app_e2e` —
-  **231 проверка PASS** (cleanroom; `--mode headless`/`--mode e2e`), полный
-  `ctest -LE slow` — **55/55 PASS** (`mt_app_gl_smoke` SKIP 77 без SDL); полный
-  bf/GL — на CI.
-- **Ограничения:** реальный GL/окно и betaflight-сборка локально не
-  запускались (нет SDL/bf submodule в worktree); скан-линии/CRT только
-  сохраняются (подключение post — T-114/T-115); профиль камеры disabled (Q7).
+  BF PID для betaflight-бэкенда. После merge с main (T-099/T-100/T-101):
+  Headless: **107 проверок PASS**, `mt_app_e2e` — **324 проверки PASS** (cleanroom и
+  betaflight; `--mode headless`/`--mode e2e`), полный `ctest -LE "slow|level"` —
+  **53/53 PASS** cleanroom и **61/61 PASS** betaflight (`mt_app_gl_smoke` SKIP 77 без SDL);
+  BF PID-проверка подтверждена локально (`bf_pid_valid=1`, `45/80/40,47/84/46,45/80/0`).
+- **Ограничения:** реальный GL/окно локально не запускались (SDL-сборка не проверялась);
+  betaflight-сборка проверена headless (Windows clang-cl, `MT_ENABLE_SDL=OFF`); скан-линии/CRT
+  только сохраняются (подключение post — T-114/T-115); профиль камеры disabled (Q7).
+### T-100 (2026-12-20, HR-002-8j1–8j4): сценарий `bindings` и сохранение диапазонов
+
+- `src/app/mt_app.c`: новый детерминированный сценарий `--scenario bindings` (160 кадров):
+  MAIN→SETTINGS→INPUT→BINDINGS, выбор FREE AUX, старт автоопределения; синтетическая raw-инъекция
+  в `app_inject_frame_hid` подаёт AUX2 `high→low` на кадре 72 (нисходящий фронт игнорируется) и
+  AUX4 `low→high` на кадре 80 (привязка FREE AUX); далее `←/→`/`Q/E` правят МИН/МАКС (1700→1750,
+  MAX 2100→2075), `Esc` возвращает в настройки/меню; HID-профиль сохраняется (`HID_PROFILE_SAVED`).
+- UI-часть (алгоритм фронта +15 %, «Отмена» в конфликте, AUX1–AUX12 со скроллом и белой
+  полоской, редактор МИН/МАКС, синхронизация `hid_profile.switches`) — `src/ui/*`,
+  `tests/unit/test_ui_layer.c`; подробно `docs/handoff/ui_layer.md` §10.
+- `tests/tooling/test_mt_app.py`: e2e-блок `bindings` проверяет экраны, сохранение профиля,
+  `free_aux` (`aux_channel=3`, `source=axis/index=7`, `threshold_milli [364, 955]`) и перезагрузку
+  `--hid-profile`; после merge с T-101 (hot-plug) `mt_app_e2e` — 226 проверок PASS (cleanroom,
+  Windows GCC + SDL3-сборка).
+- Совместимость с T-101: в `mt_app.c` сохранены оба сценария (`bindings` и `hotplug`), общий
+  enum/usage/parse и обе ветки `app_apply_scenario_keys`; синтетическая инъекция T-100 работает
+  при `hid_synthetic` (headless-сценарии), hot-plug выбор устройства T-101 не затронут.
+- Ограничение: физический пульт в среде отсутствует; проверка синтетическая/виртуальная.

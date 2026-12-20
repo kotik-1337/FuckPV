@@ -393,8 +393,12 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         else if (key == UI_KEY_CONFIRM)
             ui_settings_activate(ctx, st, st->focus, tick);
         else if (key == UI_KEY_BACK) {
-            if (!(ctx->cfg.flags & UI_CFG_NO_SAVE))
+            if (!(ctx->cfg.flags & UI_CFG_NO_SAVE)) {
                 ui_request(ctx, st, UI_REQ_SAVE_SETTINGS, tick);
+                if (ctx->cal_profile_dirty)
+                    ui_request(ctx, st, UI_REQ_SAVE_HID_PROFILE, tick);
+            }
+            ctx->cal_profile_dirty = 0u;
             st->dirty = 0u;
             st->flags &= ~UI_STATE_FLAG_DIRTY;
             st->state_rev++;
@@ -402,6 +406,21 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         }
         break;
     case UI_SCREEN_CALIBRATION:
+        if (ctx->cal_running && ctx->cal_step == 4u &&
+            (key == UI_KEY_UP || key == UI_KEY_DOWN || key == UI_KEY_LEFT || key == UI_KEY_RIGHT)) {
+            if (key == UI_KEY_UP) {
+                ctx->cal_edit_row =
+                    (uint8_t)((ctx->cal_edit_row + UI_CAL_EDIT_ROWS - 1u) % UI_CAL_EDIT_ROWS);
+                st->state_rev++;
+            } else if (key == UI_KEY_DOWN) {
+                ctx->cal_edit_row = (uint8_t)((ctx->cal_edit_row + 1u) % UI_CAL_EDIT_ROWS);
+                st->state_rev++;
+            } else {
+                ui_cal_edit_adjust(ctx, st, (int)ctx->cal_edit_row, (key == UI_KEY_RIGHT) ? 1 : -1,
+                                   tick);
+            }
+            break;
+        }
         if (key == UI_KEY_UP)
             ui_focus_move(ctx, st, -1, tick);
         else if (key == UI_KEY_DOWN)
@@ -420,11 +439,37 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
             ui_focus_move(ctx, st, -1, tick);
         else if (key == UI_KEY_DOWN)
             ui_focus_move(ctx, st, 1, tick);
-        else if (key == UI_KEY_CONFIRM || key == UI_KEY_RIGHT) {
+        else if (key == UI_KEY_PAGE_UP)
+            ui_scroll_action(ctx, st, UI_SCROLL_BINDINGS_AUX, -1, 1, 0u, tick);
+        else if (key == UI_KEY_PAGE_DOWN)
+            ui_scroll_action(ctx, st, UI_SCROLL_BINDINGS_AUX, 1, 1, 0u, tick);
+        else if (key == UI_KEY_TAB_PREV || key == UI_KEY_TAB_NEXT) {
+            if (!ctx->detect_active && !ctx->detect_conflict) {
+                ctx->bind_edit_field ^= 1u;
+                st->state_rev++;
+            }
+        } else if (key == UI_KEY_CONFIRM) {
             if (ctx->detect_conflict)
                 ui_bindings_confirm(ctx, st, tick);
             else if (!ctx->detect_active)
                 ui_bindings_start_detect(ctx, st, tick);
+        } else if (key == UI_KEY_RIGHT) {
+            if (ctx->detect_conflict)
+                ui_bindings_confirm(ctx, st, tick);
+            else if (!ctx->detect_active) {
+                if (st->focus < UI_BINDING_COUNT && ctx->bindings[st->focus].set)
+                    ui_bindings_adjust_range(ctx, st, (uint8_t)st->focus, (int)ctx->bind_edit_field,
+                                             1, tick);
+                else
+                    ui_bindings_start_detect(ctx, st, tick);
+            }
+        } else if (key == UI_KEY_LEFT) {
+            if (ctx->detect_conflict)
+                ui_bindings_cancel_detect(ctx, st, tick);
+            else if (!ctx->detect_active && st->focus < UI_BINDING_COUNT &&
+                     ctx->bindings[st->focus].set)
+                ui_bindings_adjust_range(ctx, st, (uint8_t)st->focus, (int)ctx->bind_edit_field, -1,
+                                         tick);
         } else if (key == UI_KEY_DELETE)
             ui_bindings_clear(ctx, st, tick);
         else if (key == UI_KEY_BACK) {

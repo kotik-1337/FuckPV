@@ -994,18 +994,21 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("settings_lang=1" in out, "e2e input: L key did not switch language")
     chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e input: nan/dropped")
 
-    # 5) calib: калибровка (6 шагов) -> CALIBRATION_SAVE|SAVE_HID_PROFILE ->
-    #    BINDINGS; профиль сохраняется и читается обратно.
+    # 5) T-099 calib: 6 шагов, удержание краёв, 4 направления (в т.ч. инверсия),
+    #    deadzone/trim per-axis, сохранение settings_calibration.json отдельно от
+    #    settings_ui.json и профиля HID; профиль и калибровка читаются обратно.
     cal_settings = work / "cal_settings.json"
     hid_out = work / "input_profile_custom.json"
-    for p in (cal_settings, hid_out):
+    cal_file = work / "settings_calibration.json"
+    for p in (cal_settings, hid_out, cal_file):
         if p.exists():
             p.unlink()
-    r = run([app, "--headless", "--scenario", "calib", "--frames", "100",
+    r = run([app, "--headless", "--scenario", "calib", "--frames", "200",
              "--settings", str(cal_settings), "--hid-profile-out", str(hid_out)],
-            work, timeout=120)
+            work, timeout=180)
     out = r.stdout
     chk.check(r.returncode == 0, f"e2e calib rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=calib frames=200" in out, "e2e calib: scenario/frames")
     chk.check("REQUEST bits=0x00010000" in out, "e2e calib: CALIBRATION_BEGIN req")
     for seq in ("CAL_STEP step=0 status=0", "CAL_STEP step=0 status=1",
                 "CAL_STEP step=1 status=0", "CAL_STEP step=1 status=1",
@@ -1016,16 +1019,23 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         chk.check(seq in out, f"e2e calib: missing '{seq}'")
     chk.check("CAL_STEP step=1 status=2" not in out,
               "e2e calib: step 1 error (center lost after 1->2)")
+    chk.check("CAL_STEP step=2 status=2" not in out, "e2e calib: step 2 error")
     chk.check("CAL_STEP step=5 status=2" not in out, "e2e calib: finish error")
     chk.check("CAL_COMPLETED result=0" in out, "e2e calib: wizard did not complete ok")
     chk.check("REQUEST bits=0x000a0000" in out, "e2e calib: SAVE|SAVE_HID_PROFILE req")
     chk.check("HID_PROFILE_SAVED" in out and "ok=1" in out, "e2e calib: profile save failed")
+    chk.check("CALIBRATION_SAVED path=settings_calibration.json ok=1" in out,
+              "e2e calib: calibration save failed")
     chk.check("SCREEN from=settings to=calibration" in out, "e2e calib: calibration not opened")
     chk.check("SCREEN from=calibration to=settings" in out, "e2e calib: calibration back")
     chk.check("SCREEN from=settings to=bindings" in out, "e2e calib: bindings not opened")
     chk.check("SCREEN from=bindings to=settings" in out, "e2e calib: bindings back")
     chk.check("hid_profile_saved=1" in out, "e2e calib: summary profile saved != 1")
+    chk.check("calibration_saved=1" in out, "e2e calib: summary calibration saved != 1")
     chk.check(hid_out.exists(), "e2e calib: HID profile file not created")
+    chk.check(cal_file.exists(), "e2e calib: settings_calibration.json not created")
+    chk.check(not (work / "calibration_settings.json").exists(),
+              "e2e calib: wrong calibration filename created")
     pcontent = hid_out.read_text(encoding="utf-8") if hid_out.exists() else ""
     for needle in ('"format_version": 1', '"layout_override"', '"switches"', '"arm"'):
         chk.check(needle in pcontent, f"e2e calib: profile missing {needle}")
@@ -1038,6 +1048,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         chk.check(False, f"e2e calib: profile JSON invalid: {exc}")
     chk.check(len([c for c in chans if c.get("channel", -1) in (0, 1, 2, 3)]) == 4,
               "e2e calib: 4 axis channels exported")
+    by_ch = {c.get("channel"): c for c in chans}
     for c in chans:
         if c.get("channel", -1) not in (0, 1, 2, 3):
             continue
@@ -1045,10 +1056,151 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                   f"e2e calib: channel {c.get('channel')} min/max not calibrated")
         chk.check(1015 <= c.get("center", -1) <= 1033,
                   f"e2e calib: channel {c.get('channel')} center not captured")
+    chk.check(by_ch.get(0, {}).get("invert") is False and
+              by_ch.get(1, {}).get("invert") is True and
+              by_ch.get(2, {}).get("invert") is False and
+              by_ch.get(3, {}).get("invert") is False,
+              "e2e calib: per-axis inversion flags exported")
+    chk.check(abs(float(by_ch.get(0, {}).get("deadband", 0)) - 0.02) < 1e-6 and
+              abs(float(by_ch.get(0, {}).get("trim", 0)) - 0.01) < 1e-6,
+              "e2e calib: step 4 deadzone/trim exported")
+    cj = {}
+    try:
+        cj = json.loads(cal_file.read_text(encoding="utf-8"))
+        axes = cj["axes"]
+    except Exception as exc:  # noqa: BLE001
+        axes = {}
+        chk.check(False, f"e2e calib: calibration JSON invalid: {exc}")
+    chk.check(isinstance(cj, dict) and cj.get("format_version") == 1,
+              "e2e calib: calibration format_version")
+    for name, ch_idx, inv in (("roll", 0, False), ("pitch", 1, True),
+                              ("yaw", 3, False), ("throttle", 2, False)):
+        ax = axes.get(name, {})
+        chk.check(ax.get("src_axis") == ch_idx and ax.get("invert") is inv,
+                  f"e2e calib: axis {name} mapping/invert")
+        chk.check(-1.001 <= float(ax.get("min", 0.0)) <= -0.999 and
+                  0.999 <= float(ax.get("max", 0.0)) <= 1.001 and
+                  abs(float(ax.get("center", 1.0))) < 0.01,
+                  f"e2e calib: axis {name} min/center/max")
+    chk.check(abs(float(axes.get("roll", {}).get("deadzone", 0)) - 0.02) < 1e-6 and
+              abs(float(axes.get("roll", {}).get("trim", 0)) - 0.01) < 1e-6,
+              "e2e calib: roll deadzone/trim in calibration file")
     r = run([app, "--headless", "--frames", "2", "--no-save",
              "--hid-profile", str(hid_out)], work, timeout=60)
     chk.check(r.returncode == 0, f"e2e calib: profile reload rc={r.returncode}: {r.stderr.strip()}")
     chk.check("hid_profile_loaded=1" in r.stdout, "e2e calib: profile not reloaded")
+    # calibration applied on load (with explicit settings path enabling disk reads)
+    r = run([app, "--headless", "--frames", "2", "--settings", str(cal_settings),
+             "--hid-profile", str(hid_out)], work, timeout=60)
+    chk.check(r.returncode == 0, f"e2e calib: calibration load rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("CALIBRATION_LOADED path=settings_calibration.json ok=1 migrated=0 skipped=0"
+              in r.stdout, "e2e calib: calibration not loaded")
+    chk.check("calibration_loaded=1" in r.stdout, "e2e calib: summary calibration_loaded")
+    # corrupt calibration is validated/ignored without breaking startup
+    bad_cal = work / "bad_calibration.json"
+    bad_cal.write_text("{not a calibration json", encoding="utf-8")
+    r = run([app, "--headless", "--frames", "2", "--settings", str(cal_settings),
+             "--calibration", str(bad_cal), "--hid-profile", str(hid_out)],
+            work, timeout=60)
+    chk.check(r.returncode == 0, f"e2e calib: corrupt calibration rc={r.returncode}")
+    chk.check("CALIBRATION_LOADED path=" in r.stdout and "ok=0" in r.stdout,
+              "e2e calib: corrupt calibration not reported")
+    chk.check("calibration ignored" in r.stderr, "e2e calib: corrupt calibration no warning")
+    chk.check("calibration_loaded=0" in r.stdout, "e2e calib: corrupt calibration loaded")
+    # legacy filename migration calibration_settings.json -> settings_calibration.json
+    leg_dir = work / "legacy_cal"
+    leg_dir.mkdir(parents=True, exist_ok=True)
+    leg_new = leg_dir / "settings_calibration.json"
+    leg_old = leg_dir / "calibration_settings.json"
+    if leg_new.exists():
+        leg_new.unlink()
+    leg_old.write_text(cal_file.read_text(encoding="utf-8"), encoding="utf-8")
+    r = run([app, "--headless", "--frames", "2", "--settings", str(cal_settings),
+             "--calibration", str(leg_new), "--hid-profile", str(hid_out)],
+            work, timeout=60)
+    chk.check(r.returncode == 0, f"e2e calib: legacy migration rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("ok=1 migrated=1" in r.stdout, "e2e calib: legacy migration not logged")
+    chk.check(leg_new.exists(), "e2e calib: migrated settings_calibration.json missing")
+    # separate reset of calibration (settings_calibration.json) vs settings_ui.json
+    reset_out = work / "input_profile_reset.json"
+    if reset_out.exists():
+        reset_out.unlink()
+    settings_before = settings.read_text(encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "calreset", "--frames", "80",
+             "--settings", str(settings), "--hid-profile", str(hid_out),
+             "--hid-profile-out", str(reset_out)], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e calreset rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("REQUEST bits=0x000a0000" in out, "e2e calreset: SAVE|SAVE_HID_PROFILE req")
+    chk.check("CALIBRATION_SAVED path=settings_calibration.json ok=1" in out,
+              "e2e calreset: calibration save failed")
+    chk.check("HID_PROFILE_SAVED path=" in out and "ok=1" in out,
+              "e2e calreset: profile save failed")
+    chk.check(settings.read_text(encoding="utf-8") == settings_before,
+              "e2e calreset: settings_ui.json changed by calibration reset")
+    cj = json.loads(cal_file.read_text(encoding="utf-8"))
+    for name in ("roll", "pitch", "yaw", "throttle"):
+        ax = cj["axes"].get(name, {})
+        chk.check(ax.get("invert") is False and float(ax.get("min", 1)) == 0.0 and
+                  float(ax.get("center", 1)) == 0.0 and float(ax.get("max", 1)) == 0.0 and
+                  float(ax.get("deadzone", 1)) == 0.0 and float(ax.get("trim", 1)) == 0.0,
+                  f"e2e calreset: axis {name} not reset")
+    chk.check(reset_out.exists(), "e2e calreset: reset profile not written")
+    rj = json.loads(reset_out.read_text(encoding="utf-8"))
+    rch = {c.get("channel"): c for c in rj["profile"]["channels"]}
+    for idx in (0, 1, 2, 3):
+        c = rch.get(idx, {})
+        chk.check(c.get("invert") is False and float(c.get("deadband", 1)) == 0.0 and
+                  float(c.get("trim", 1)) == 0.0,
+                  f"e2e calreset: profile channel {idx} not reset")
+
+    # 5c) T-100 (HR-002-8j1..8j4): bindings — фронт AUX4 вверх привязывает FREE AUX,
+    #     нисходящий фронт AUX2 игнорируется, диапазон правится стрелками и
+    #     сохраняется/читается обратно из HID-профиля.
+    bind_settings = work / "bind_settings.json"
+    bind_out = work / "input_profile_bindings.json"
+    for p in (bind_settings, bind_out):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "bindings", "--frames", "160",
+             "--settings", str(bind_settings), "--hid-profile-out", str(bind_out)],
+            work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e bindings rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=bindings frames=160" in out, "e2e bindings: scenario/frames")
+    chk.check("SCREEN from=settings to=bindings" in out, "e2e bindings: bindings not opened")
+    chk.check("SCREEN from=bindings to=settings" in out, "e2e bindings: bindings back")
+    chk.check("HID_PROFILE_SAVED" in out and "ok=1" in out,
+              "e2e bindings: profile save failed")
+    chk.check((_num(out, "hid_profile_saved") or 0) >= 1,
+              "e2e bindings: summary profile saved < 1")
+    chk.check(bind_out.exists(), "e2e bindings: HID profile file not created")
+    bcontent = bind_out.read_text(encoding="utf-8") if bind_out.exists() else ""
+    try:
+        bj = json.loads(bcontent)
+        bsw = bj["profile"]["switches"]
+    except Exception as exc:  # noqa: BLE001
+        bsw = []
+        chk.check(False, f"e2e bindings: profile JSON invalid: {exc}")
+    free_sw = next((s for s in bsw if s.get("name") == "free_aux"), None)
+    chk.check(free_sw is not None, "e2e bindings: free_aux switch not saved")
+    if free_sw is not None:
+        chk.check(free_sw.get("aux_channel") == 3,
+                  f"e2e bindings: free_aux aux_channel={free_sw.get('aux_channel')} (want 3)")
+        chk.check(free_sw.get("source") == "axis" and free_sw.get("index") == 7,
+                  "e2e bindings: free_aux source/index != axis/7")
+        chk.check(free_sw.get("positions") == 2, "e2e bindings: free_aux positions != 2")
+        th = free_sw.get("threshold_milli", [])
+        chk.check(len(th) == 2 and th[0] == 364 and th[1] == 955,
+                  f"e2e bindings: free_aux threshold_milli={th} (want [364, 955])")
+    arm_sw = next((s for s in bsw if s.get("name") == "arm"), None)
+    chk.check(arm_sw is not None and arm_sw.get("aux_channel") == 0,
+              "e2e bindings: arm binding changed unexpectedly")
+    r = run([app, "--headless", "--frames", "2", "--no-save",
+             "--hid-profile", str(bind_out)], work, timeout=60)
+    chk.check(r.returncode == 0,
+              f"e2e bindings: profile reload rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("hid_profile_loaded=1" in r.stdout, "e2e bindings: profile not reloaded")
 
     # 5b) T-094 (HR-002-2g): R в полёте после 3 с (раньше модалка не открывалась
     #     над FLIGHT и R молчал) и R в паузе (раньше UI игнорировал R в PAUSE).
@@ -1062,6 +1214,105 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("SCREEN from=pause to=flight" in out, "e2e restart: R in pause did not resume")
     chk.check("ui_screen=flight" in out, "e2e restart: final screen != flight")
     chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e restart: nan/dropped")
+
+    # 5c) T-101 (PP3): hot-plug HID и выбор устройства при нескольких HID
+    #     (виртуальные устройства через внутренний тестовый хук; e2e/headless).
+    hp_dir = work / "hotplug"
+    hp_dir.mkdir(parents=True, exist_ok=True)
+    hp_settings = hp_dir / "settings_ui.json"
+    hp_hid = hp_dir / "settings_hid.json"
+    for p in (hp_settings, hp_hid):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "hotplug", "--settings", str(hp_settings)],
+            work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e hotplug rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("mt_app: OK" in out, "e2e hotplug: missing OK")
+    chk.check("SCENARIO name=hotplug frames=190" in out, "e2e hotplug: scenario/frames")
+    chk.check("SCREEN from=main to=settings" in out, "e2e hotplug: settings not opened")
+    chk.check("HID_DEVICE_SETTINGS" in out and "loaded=0" in out,
+              "e2e hotplug: fresh settings not reported")
+    chk.check('evt=attached devices=2 active=0 selected=0 backend=replay '
+              'keyboard_fallback=0 manual_keyboard=0 path=virtual://hp-a' in out,
+              "e2e hotplug: second device attach/active A wrong")
+    chk.check("HID_DEVICE_SELECT source=key slot=1 index=1 path=virtual://hp-b ok=1" in out,
+              "e2e hotplug: select B key did not switch")
+    chk.check("HID_DEVICE_SAVED" in out and "ok=1" in out,
+              "e2e hotplug: selection not saved")
+    chk.check(out.count("HID_DEVICE_SAVED") >= 3, "e2e hotplug: expected >=3 saves")
+    chk.check('evt=switched devices=2 active=0 selected=0 backend=replay '
+              'keyboard_fallback=0 manual_keyboard=0 path=virtual://hp-b '
+              'product="Virtual Pocket B"' in out,
+              "e2e hotplug: switch to B not logged")
+    chk.check('evt=detached devices=1 active=0 selected=0' in out and
+              'path=virtual://hp-b' in out,
+              "e2e hotplug: detach A / keep B not logged")
+    chk.check("HID_DEVICE_SELECT source=key slot=1 index=-1 path=keyboard ok=1" in out,
+              "e2e hotplug: keyboard selection via UI keys failed")
+    chk.check('evt=switched+keyboard_fallback devices=1 active=-1 selected=-1 '
+              'backend=keyboard keyboard_fallback=1 manual_keyboard=1' in out,
+              "e2e hotplug: manual keyboard fallback not logged")
+    chk.check('evt=attached devices=2 active=-1 selected=-1 backend=keyboard '
+              'keyboard_fallback=1 manual_keyboard=1' in out,
+              "e2e hotplug: manual keyboard overridden by attach")
+    chk.check("HID_DEVICE_SELECT source=key slot=0 index=0 path=virtual://hp-b ok=1" in out,
+              "e2e hotplug: leaving manual keyboard failed")
+    chk.check('evt=switched+keyboard_left devices=2 active=0 selected=0' in out,
+              "e2e hotplug: keyboard->device switch not logged")
+    chk.check('evt=detached+switched devices=1' in out and
+              'path=virtual://hp-a' in out,
+              "e2e hotplug: active B detach did not switch to A")
+    chk.check(out.count('evt=detached+switched+keyboard_fallback devices=0') >= 2,
+              "e2e hotplug: last-device detach did not fall back to keyboard")
+    chk.check('evt=attached+switched+keyboard_left devices=1' in out and
+              'path=virtual://hp-b' in out,
+              "e2e hotplug: reattach did not leave keyboard")
+    chk.check("hid_hotplug_devices=0" in out and "hid_hotplug_selected=-1" in out and
+              "hid_hotplug_keyboard=1" in out and "hid_hotplug_manual_kb=0" in out,
+              "e2e hotplug: final hotplug summary wrong")
+    chk.check(_num(out, "hid_hotplug_switches") == 7,
+              f"e2e hotplug: switches={_num(out, 'hid_hotplug_switches')}")
+    chk.check(_num(out, "hid_hotplug_events") == 10,
+              f"e2e hotplug: events={_num(out, 'hid_hotplug_events')}")
+    chk.check("hid_device_loaded=0" in out and "hid_device_saved=3" in out,
+              "e2e hotplug: device settings summary wrong")
+    chk.check("hid_mode=keyboard" in out, "e2e hotplug: final HID mode != keyboard")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e hotplug: nan/dropped")
+    chk.check(hp_hid.exists(), "e2e hotplug: settings_hid.json not created")
+    hcontent = hp_hid.read_text(encoding="utf-8") if hp_hid.exists() else ""
+    try:
+        hj = json.loads(hcontent)
+    except Exception as exc:  # noqa: BLE001
+        hj = {}
+        chk.check(False, f"e2e hotplug: settings_hid.json invalid: {exc}")
+    chk.check(hj.get("format_version") == 1, "e2e hotplug: hid settings version")
+    chk.check(hj.get("device_path") == "virtual://hp-b",
+              f"e2e hotplug: saved device_path={hj.get('device_path')}")
+    chk.check(hj.get("prefer_keyboard") is False, "e2e hotplug: saved prefer_keyboard != false")
+    # Сохранённый выбор читается обратно.
+    r = run([app, "--headless", "--frames", "5", "--settings", str(hp_settings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e hotplug reload rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("HID_DEVICE_SETTINGS" in out and "loaded=1" in out and
+              "device_path=virtual://hp-b" in out,
+              "e2e hotplug: saved device_path not reloaded")
+    chk.check("hid_device_loaded=1" in out and "hid_device_saved=0" in out,
+              "e2e hotplug: reload summary wrong")
+    # Сохранённый выбор клавиатуры: устройство не перехватывает ввод даже при attach.
+    hp_hid.write_text('{"format_version": 1, "device_path": "", "prefer_keyboard": true}\n',
+                      encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "hotplug", "--frames", "3",
+             "--settings", str(hp_settings)], work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e hotplug kbpref rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("HID_DEVICE_SETTINGS" in out and "loaded=1" in out and
+              "pref_keyboard=1" in out,
+              "e2e hotplug: saved keyboard preference not loaded")
+    chk.check("hid_hotplug_manual_kb=1" in out and "hid_hotplug_keyboard=1" in out,
+              "e2e hotplug: saved keyboard preference not applied")
+    chk.check("HID mode=keyboard" in out, "e2e hotplug: keyboard preference mode != keyboard")
 
     # 6) quit: Esc -> модалка CONFIRM_QUIT_APP -> подтверждение -> UI_REQ_QUIT_APP.
     r = run([app, "--headless", "--scenario", "quit", "--no-save"], work, timeout=60)
