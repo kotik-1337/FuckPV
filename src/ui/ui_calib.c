@@ -387,7 +387,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
                 if (ctx->gfx.quality < 2u)
                     ctx->gfx.quality = 2u;
             } else {
-                ctx->gfx.post_effects &= (uint8_t)~UI_GFX_POST_FX_CRT;
+                ctx->gfx.post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CRT);
             }
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;

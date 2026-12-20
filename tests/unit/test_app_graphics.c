@@ -227,7 +227,7 @@ static void test_json_roundtrip_and_parse(void) {
     ui_gfx_defaults(&s);
     (void)ui_gfx_select_preset(&s, 4u); /* high */
     s.internal_scale_pct = 45u;
-    s.post_effects &= (uint8_t)~UI_GFX_POST_FX_DITHER;
+    s.post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_DITHER);
     s.vis_mode = UI_GFX_VIS_CONTRAST;
     s.vis_contrast = 1.2f;
     s.vis_presharp = 0.7f;

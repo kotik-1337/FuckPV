@@ -382,55 +382,55 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         if (v)
             s->post_passes |= (uint8_t)UI_GFX_POST_PASS_OPTICS;
         else
-            s->post_passes &= (uint8_t)~UI_GFX_POST_PASS_OPTICS;
+            s->post_passes &= (uint8_t)(UI_GFX_POST_PASS_ALL & ~UI_GFX_POST_PASS_OPTICS);
     }
     if (ag_get_bool(obj, "post_vtx", &v)) {
         if (v)
             s->post_passes |= (uint8_t)UI_GFX_POST_PASS_VTX;
         else
-            s->post_passes &= (uint8_t)~UI_GFX_POST_PASS_VTX;
+            s->post_passes &= (uint8_t)(UI_GFX_POST_PASS_ALL & ~UI_GFX_POST_PASS_VTX);
     }
     if (ag_get_bool(obj, "post_grade", &v)) {
         if (v)
             s->post_passes |= (uint8_t)UI_GFX_POST_PASS_GRADE;
         else
-            s->post_passes &= (uint8_t)~UI_GFX_POST_PASS_GRADE;
+            s->post_passes &= (uint8_t)(UI_GFX_POST_PASS_ALL & ~UI_GFX_POST_PASS_GRADE);
     }
     if (ag_get_bool(obj, "fx_agc", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_AGC;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_AGC;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_AGC);
     }
     if (ag_get_bool(obj, "fx_crt", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_CRT;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_CRT;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CRT);
     }
     if (ag_get_bool(obj, "fx_vignette", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_VIGNETTE;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_VIGNETTE);
     }
     if (ag_get_bool(obj, "fx_dither", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_DITHER;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_DITHER;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_DITHER);
     }
     if (ag_get_bool(obj, "fx_saturation", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_SATURATION;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_SATURATION;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_SATURATION);
     }
     if (ag_get_bool(obj, "fx_ca", &v)) {
         if (v)
             s->post_effects |= (uint8_t)UI_GFX_POST_FX_CA;
         else
-            s->post_effects &= (uint8_t)~UI_GFX_POST_FX_CA;
+            s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CA);
     }
     if (ag_get_str(obj, "visibility_mode", str, sizeof(str))) {
         uint8_t m = 0u;
@@ -669,7 +669,7 @@ int app_graphics_parse_legacy(const char *ui_json, ui_gfx_settings *out) {
                 s.post_effects |= (uint8_t)UI_GFX_POST_FX_CRT;
                 s.quality = 2u;
             } else if (have_scan || have_crt) {
-                s.post_effects &= (uint8_t)~UI_GFX_POST_FX_CRT;
+                s.post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CRT);
             }
         }
         /* ag_apply_settings_fields не трогает visibility-режим без поля —
