@@ -20,9 +20,11 @@
 #include "mt_api/camera.h"
 #include "mt_api/render_retro.h"
 
+#include "app_bf_bridge.h"
 #include "app_level_colliders.h"
 #include "app_settings.h"
 #include "app_ui_assets.h"
+#include "ui_ext.h"
 #include "mt_preset.h"
 #include "mt_sim_fc.h"
 #include "mt_window_sdl.h"
@@ -92,7 +94,8 @@ typedef enum {
     SCEN_SELECT,
     SCEN_SNR, /* T-096: полёт + ручное изменение SNR (вариант C) */
     SCEN_RESTART,
-    SCEN_DBLCLICK
+    SCEN_DBLCLICK,
+    SCEN_BF_BRIDGE /* T-102: кнопка Betaflight Configurator в «Дрон/VTX» */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -128,6 +131,7 @@ typedef struct {
     int no_save;
     int settings_explicit;
     int profile;
+    int bf_bridge_port; /* T-102: TCP-порт моста Betaflight Configurator (0=эфемерный) */
     int snr_override_set;
     float snr_override_db;
     mt_app_window_mode window_mode; /* T-117: независимо от пресетов рендера */
@@ -191,6 +195,8 @@ typedef struct {
     ui_state uist;
     app_ui_assets assets;
     app_settings_state settings;
+    app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
+    uint16_t bf_bridge_port;  /* T-102: фактический/последний порт моста */
     int ui_ready;
     uint64_t app_tick;
     uint64_t ui_frames;
@@ -422,6 +428,23 @@ typedef struct {
 static const scen_key g_keys_dblclick[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                            {11, MT_APP_KEY_CONFIRM, 0}};
 
+/* T-102 (PP5, Q9): MAIN -> SETTINGS -> вкладка «Дрон/VTX» (3×TAB_NEXT) ->
+ * строка «Betaflight Configurator» (8×DOWN, row 8) -> CONFIRM (запуск моста);
+ * на кадре 160 CONFIRM (остановка моста). 180 кадров = 3 с; в headless при
+ * активном мосте темп кадров реальный (1/60 с), чтобы клиент (Configurator /
+ * e2e-тест) успел подключиться по TCP. */
+static const scen_key g_keys_bf_bridge[] = {
+    {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},   {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {15, MT_APP_KEY_TAB_NEXT, 1}, {16, MT_APP_KEY_TAB_NEXT, 0}, {18, MT_APP_KEY_TAB_NEXT, 1},
+    {19, MT_APP_KEY_TAB_NEXT, 0}, {22, MT_APP_KEY_DOWN, 1},     {23, MT_APP_KEY_DOWN, 0},
+    {25, MT_APP_KEY_DOWN, 1},     {26, MT_APP_KEY_DOWN, 0},     {28, MT_APP_KEY_DOWN, 1},
+    {29, MT_APP_KEY_DOWN, 0},     {31, MT_APP_KEY_DOWN, 1},     {32, MT_APP_KEY_DOWN, 0},
+    {34, MT_APP_KEY_DOWN, 1},     {35, MT_APP_KEY_DOWN, 0},     {37, MT_APP_KEY_DOWN, 1},
+    {38, MT_APP_KEY_DOWN, 0},     {40, MT_APP_KEY_DOWN, 1},     {41, MT_APP_KEY_DOWN, 0},
+    {43, MT_APP_KEY_DOWN, 1},     {44, MT_APP_KEY_DOWN, 0},     {46, MT_APP_KEY_CONFIRM, 1},
+    {47, MT_APP_KEY_CONFIRM, 0},  {160, MT_APP_KEY_CONFIRM, 1}, {161, MT_APP_KEY_CONFIRM, 0}};
+
 static const scen_ptr g_ptr_dblclick[] = {{20, 700, 400, 1, 1},  {21, 700, 400, 0, 1},
                                           {120, 700, 400, 1, 1}, {121, 700, 400, 0, 1},
                                           {125, 700, 400, 1, 1}, {126, 700, 400, 0, 1}};
@@ -554,6 +577,8 @@ static const char *scenario_name(app_scenario s) {
         return "restart";
     case SCEN_DBLCLICK:
         return "dblclick";
+    case SCEN_BF_BRIDGE:
+        return "bf-bridge";
     default:
         return "none";
     }
@@ -581,6 +606,8 @@ static int scenario_default_frames(app_scenario s) {
         return 230;
     case SCEN_DBLCLICK:
         return 160;
+    case SCEN_BF_BRIDGE:
+        return 180;
     default:
         return 60;
     }
@@ -1073,6 +1100,12 @@ static int scene_rebind(app_ctx *ctx, const char *preset_path, char *err, size_t
     fcfg.osd.framerate_hz = 12u;
     fcfg.osd.invert = 0u;
     fcfg.osd.los = 0u;
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    /* T-102: VCP MSP/CLI для горячего подключения Betaflight Configurator. */
+    fcfg.msp.enabled = 1u;
+    if (fcfg.msp.tx_ring < 32768u)
+        fcfg.msp.tx_ring = 32768u;
+#endif
     if (fc_validate_config(&fcfg, ferr, sizeof(ferr)) < 0) {
         err_msg("MT-E-CONFIG", "fc_validate_config failed: %s", ferr);
         return 1;
@@ -1639,6 +1672,78 @@ static void app_push_key(app_ctx *ctx, uint8_t code, int pressed, int repeat) {
     (void)ui_input_key(ctx->ui, &ctx->uist, &ev);
 }
 
+/* T-102 (PP5, Q9): синхронизация состояния горячего TCP/MSP-моста Betaflight
+ * Configurator в ui_layer (приватный канал ui_ext.h; ui_layer.h не меняется). */
+static void app_bf_bridge_sync_ui(app_ctx *ctx, uint8_t notice) {
+    app_bf_bridge_info bi;
+    uint8_t err_code = UI_BF_ERR_NONE;
+    uint16_t port;
+    if (!ctx)
+        return;
+    memset(&bi, 0, sizeof(bi));
+    if (ctx->bf_bridge)
+        app_bf_bridge_get_info(ctx->bf_bridge, &bi);
+    if (bi.available) {
+        if (bi.error == (uint8_t)APP_BF_BRIDGE_ERR_PORT_BUSY)
+            err_code = UI_BF_ERR_PORT_BUSY;
+        else if (bi.error == (uint8_t)APP_BF_BRIDGE_ERR_START ||
+                 bi.error == (uint8_t)APP_BF_BRIDGE_ERR_TRANSPORT)
+            err_code = UI_BF_ERR_GENERAL;
+    }
+    if (bi.running && bi.bound_port != 0u)
+        ctx->bf_bridge_port = bi.bound_port;
+    port = bi.running ? bi.bound_port : bi.configured_port;
+    if (port == 0u)
+        port = (uint16_t)ctx->opt.bf_bridge_port;
+    if (ctx->ui)
+        ui_bf_bridge_set_state(ctx->ui, bi.available, bi.running, err_code, port, notice);
+}
+
+static void app_bf_bridge_toggle(app_ctx *ctx) {
+    app_bf_bridge_info bi;
+    uint8_t notice = (uint8_t)UI_BF_NOTICE_NONE;
+    if (!ctx || !ctx->bf_bridge)
+        return;
+    memset(&bi, 0, sizeof(bi));
+    app_bf_bridge_get_info(ctx->bf_bridge, &bi);
+    if (!bi.available) {
+        uint16_t dummy = 0u;
+        (void)app_bf_bridge_start(ctx->bf_bridge, ctx->sim.fc, &dummy);
+        app_bf_bridge_get_info(ctx->bf_bridge, &bi);
+        printf("mt_app: BF_BRIDGE_UNAVAILABLE detail=%s\n", bi.detail);
+        app_bf_bridge_sync_ui(ctx, (uint8_t)UI_BF_NOTICE_ERR_UNAVAILABLE);
+        return;
+    }
+    if (app_bf_bridge_is_running(ctx->bf_bridge)) {
+        const uint16_t old_port = ctx->bf_bridge_port;
+        const uint8_t had_client = bi.client_connected;
+        (void)app_bf_bridge_stop(ctx->bf_bridge, ctx->sim.fc);
+        if (had_client)
+            printf("mt_app: BF_BRIDGE_CLIENT connected=0 reason=stop\n");
+        printf("mt_app: BF_BRIDGE_STOP port=%u\n", (unsigned)old_port);
+        notice = (uint8_t)UI_BF_NOTICE_STOPPED;
+    } else {
+        uint16_t port = 0u;
+        const int rc = app_bf_bridge_start(ctx->bf_bridge, ctx->sim.fc, &port);
+        app_bf_bridge_get_info(ctx->bf_bridge, &bi);
+        if (rc == 0) {
+            ctx->bf_bridge_port = port;
+            printf("mt_app: BF_BRIDGE_START host=127.0.0.1 port=%u\n", (unsigned)port);
+            notice = (uint8_t)UI_BF_NOTICE_STARTED;
+        } else {
+            printf("mt_app: BF_BRIDGE_ERROR reason=%s detail=%s\n",
+                   app_bf_bridge_error_name((app_bf_bridge_err)bi.error), bi.detail);
+            if (bi.error == (uint8_t)APP_BF_BRIDGE_ERR_PORT_BUSY)
+                notice = (uint8_t)UI_BF_NOTICE_ERR_BUSY;
+            else if (bi.error == (uint8_t)APP_BF_BRIDGE_ERR_UNAVAILABLE)
+                notice = (uint8_t)UI_BF_NOTICE_ERR_UNAVAILABLE;
+            else
+                notice = (uint8_t)UI_BF_NOTICE_ERR_START;
+        }
+    }
+    app_bf_bridge_sync_ui(ctx, notice);
+}
+
 static void app_log_ui_event(app_ctx *ctx, const ui_event *ev) {
     (void)ctx;
     switch (ev->type) {
@@ -1675,6 +1780,9 @@ static void app_poll_ui_events(app_ctx *ctx) {
             break;
         for (i = 0u; i < n; i++) {
             (void)app_settings_on_event(&ctx->settings, &evs[i]);
+            /* T-102: кнопка «Подключить/Отключить» на вкладке «Дрон/VTX». */
+            if (evs[i].type == UI_EVT_VALUE_CHANGED && evs[i].a == 0x1308u)
+                app_bf_bridge_toggle(ctx);
             app_log_ui_event(ctx, &evs[i]);
         }
     }
@@ -1696,6 +1804,33 @@ static void app_reset_flight(app_ctx *ctx) {
     mt_cam_vib_init(&ctx->scene.vib);
     ctx->font_loaded = 0;
     ctx->last_font_rev = 0xFFFFFFFFu;
+}
+
+/* T-102: обслуживание TCP-моста Configurator (каждый кадр) и reboot FC по
+ * CLI save / MSP reboot, как в fc_e2e_bridge. */
+static void app_bf_bridge_poll(app_ctx *ctx) {
+    app_bf_bridge_info bi;
+    int ev;
+    if (!ctx || !ctx->bf_bridge || !app_bf_bridge_is_running(ctx->bf_bridge))
+        return;
+    ev = app_bf_bridge_service(ctx->bf_bridge, ctx->sim.fc);
+    if (ev & APP_BF_BRIDGE_EV_CONNECTED)
+        printf("mt_app: BF_BRIDGE_CLIENT connected=1 port=%u\n", (unsigned)ctx->bf_bridge_port);
+    if (ev & APP_BF_BRIDGE_EV_DISCONNECTED)
+        printf("mt_app: BF_BRIDGE_CLIENT connected=0\n");
+    if (ev & APP_BF_BRIDGE_EV_ERROR) {
+        app_bf_bridge_get_info(ctx->bf_bridge, &bi);
+        printf("mt_app: BF_BRIDGE_ERROR reason=%s detail=%s\n",
+               app_bf_bridge_error_name((app_bf_bridge_err)bi.error), bi.detail);
+        app_bf_bridge_sync_ui(ctx, (uint8_t)UI_BF_NOTICE_ERR_START);
+        return;
+    }
+    if (ctx->sim.fc && (ctx->sim.fcout.status_flags & FC_STATUS_REBOOT_REQUIRED) != 0u) {
+        printf("mt_app: BF_BRIDGE_REBOOT requested=1\n");
+        app_bf_bridge_on_fc_reset(ctx->bf_bridge, ctx->sim.fc);
+        app_reset_flight(ctx);
+        app_bf_bridge_sync_ui(ctx, (uint8_t)UI_BF_NOTICE_NONE);
+    }
 }
 
 static int app_try_restart(app_ctx *ctx) {
@@ -1892,6 +2027,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_dblclick;
         n = sizeof(g_keys_dblclick) / sizeof(g_keys_dblclick[0]);
         break;
+    case SCEN_BF_BRIDGE:
+        keys = g_keys_bf_bridge;
+        n = sizeof(g_keys_bf_bridge) / sizeof(g_keys_bf_bridge[0]);
+        break;
     default:
         break;
     }
@@ -1991,6 +2130,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
         if (sim_running && ctx->sim.world && ctx->sim.fc)
             sim_step_tick(ctx, hid_enabled);
     }
+    app_bf_bridge_poll(ctx);
 
     memset(&in, 0, sizeof(in));
     memset(&pin, 0, sizeof(pin));
@@ -2038,7 +2178,7 @@ static void usage(FILE *out) {
                  "              [--width W] [--height H] [--frames N]\n"
                  "              [--headless | --smoke]\n"
                  "              [--scenario none|stage4|stage4-bando|settings|calib|input|quit|"
-                 "select|snr|restart|dblclick]\n"
+                 "select|snr|restart|dblclick|bf-bridge]\n"
                  "              [--settings <file>] [--no-save] [--snr <dB>]\n"
                  "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
                  "              [--input auto|synthetic|keyboard]\n"
@@ -2049,9 +2189,12 @@ static void usage(FILE *out) {
                  "              [--visibility-strength <0..2>]\n"
                  "              [--visibility-contrast-strength <0..2>]\n"
                  "              [--visibility-presharp-strength <0..2>]\n"
-                 "              [--osd-readable] [--throttle-us N] [--profile] [--help]\n"
+                 "              [--osd-readable] [--throttle-us N] [--profile]\n"
+                 "              [--bf-bridge-port <0..65535>] [--help]\n"
                  "  --headless/--smoke: без окна и GL (smoke-проверка сборки кадра)\n"
                  "  --scenario: детерминированный сценарий Stage 4 (UI/HID/OSD)\n"
+                 "  --bf-bridge-port: TCP-порт горячего моста Betaflight Configurator\n"
+                 "         (по умолчанию 5761; 0 — эфемерный; только betaflight-сборка)\n"
                  "  --settings: settings_ui.json (по умолчанию settings_ui.json)\n"
                  "  --snr: постоянный SNR видеотракта, дБ (-10..60, по умолчанию 40);\n"
                  "         в полёте менять клавишами [ / ] или - / = (шаг 1 дБ)\n"
@@ -2163,6 +2306,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_RESTART;
     else if (strcmp(s, "dblclick") == 0)
         *out = SCEN_DBLCLICK;
+    else if (strcmp(s, "bf-bridge") == 0)
+        *out = SCEN_BF_BRIDGE;
     else
         return 0;
     return 1;
@@ -2291,6 +2436,10 @@ static uint64_t osd_frame_hash(const fc_osd_frame *f) {
 static void print_summary(app_ctx *ctx, const char *mode, int width, int height, int frames,
                           double fps, double ms, int vsync_eff) {
     int hid_connected = 0;
+    app_bf_bridge_info bfi;
+    memset(&bfi, 0, sizeof(bfi));
+    if (ctx->bf_bridge)
+        app_bf_bridge_get_info(ctx->bf_bridge, &bfi);
     if (ctx->hid_ready) {
         mt_input_tick_sample ts;
         memset(&ts, 0, sizeof(ts));
@@ -2343,7 +2492,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "asset_vram=%u settings_source=%s settings_lang=%u settings_units=%u "
         "settings_hud=%u settings_osd=%u settings_stick_mode=%u settings_indicators=%u "
         "settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u hid_mode=%s "
-        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u\n",
+        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u "
+        "bf_bridge=%s bf_bridge_port=%u bf_bridge_starts=%u bf_bridge_stops=%u "
+        "bf_bridge_errors=%u bf_bridge_clients=%u\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
         (unsigned)ctx->ui_stats.cmds, (unsigned)ctx->ui_stats.quads, (unsigned)ctx->ui_stats.texts,
         (unsigned)ctx->ui_stats.lines, (unsigned)ctx->ui_stats.text_bytes,
@@ -2357,7 +2508,11 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.s.stick_mode, (unsigned)ctx->settings.s.show_stick_indicators,
         (unsigned)ctx->settings.saves, (unsigned)ctx->settings.hid_saves, ctx->hid_profile_loaded,
         hid_mode_name(ctx), hid_connected, (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0,
-        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4]);
+        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4],
+        app_bf_bridge_state_name((app_bf_bridge_state)bfi.state),
+        (unsigned)(bfi.running ? bfi.bound_port
+                               : (ctx->bf_bridge_port ? ctx->bf_bridge_port : bfi.configured_port)),
+        (unsigned)bfi.starts, (unsigned)bfi.stops, (unsigned)bfi.errors, (unsigned)bfi.clients);
 }
 
 /* --------------------------------------------------------------- main */
@@ -2381,6 +2536,7 @@ int main(int argc, char **argv) {
     char merr[256];
     int vsync_eff = 0;
 
+    setvbuf(stdout, NULL, _IONBF, 0);
     memset(&ctx, 0, sizeof(ctx));
     o = &ctx.opt;
     o->level_path = MT_DEFAULT_LEVEL;
@@ -2396,6 +2552,7 @@ int main(int argc, char **argv) {
     o->throttle_us = MT_APP_DEFAULT_THROTTLE_US;
     o->window_mode = MT_APP_WINDOW_WINDOW;
     o->internal_scale_pct = 100;
+    o->bf_bridge_port = (int)APP_BF_BRIDGE_DEFAULT_PORT;
     o->visibility_mode = APP_VIS_OFF;
     o->visibility_strength = 0.0;
     o->visibility_contrast_strength = (double)RR__VIS_DEFAULT_CONTRAST;
@@ -2501,6 +2658,11 @@ int main(int argc, char **argv) {
             o->no_save = 1;
         } else if (strcmp(a, "--profile") == 0) {
             o->profile = 1;
+        } else if (strcmp(a, "--bf-bridge-port") == 0 && i + 1 < argc) {
+            if (!parse_int_arg(argv[++i], 0, 65535, &o->bf_bridge_port)) {
+                err_msg("MT-E-ARG", "--bf-bridge-port expects 0..65535");
+                return 1;
+            }
         } else if (strcmp(a, "--snr") == 0 && i + 1 < argc) {
             const char *sv = argv[++i];
             char *end = NULL;
@@ -2589,6 +2751,16 @@ int main(int argc, char **argv) {
         rc = 1;
         goto done;
     }
+    /* T-102 (PP5, Q9): контроллер горячего моста Betaflight Configurator
+     * (в cleanroom/stub-сборке недоступен и помечен в UI). */
+    ctx.bf_bridge = app_bf_bridge_create((uint16_t)o->bf_bridge_port);
+    if (!ctx.bf_bridge) {
+        err_msg("MT-E-INTERNAL", "app_bf_bridge_create failed");
+        rc = 4;
+        goto done;
+    }
+    ctx.bf_bridge_port = (uint16_t)o->bf_bridge_port;
+    app_bf_bridge_sync_ui(&ctx, (uint8_t)UI_BF_NOTICE_NONE);
     rc = app_hid_setup(&ctx, o->headless ? 0 : 1);
     if (rc != 0)
         goto done;
@@ -2625,6 +2797,10 @@ int main(int argc, char **argv) {
                     goto done;
                 }
                 executed++;
+                /* T-102: при активном TCP-мосте Configurator headless-цикл
+                 * идёт в реальном темпе 60 Гц (клиент успевает подключиться). */
+                if (ctx.bf_bridge && app_bf_bridge_is_running(ctx.bf_bridge))
+                    mt_app_sleep_ms(16u);
                 if (ctx.quit_requested)
                     break;
             }
@@ -2958,6 +3134,8 @@ done:
     app_hid_shutdown(&ctx);
     if (platform_up)
         mt_app_sdl_shutdown();
+    if (ctx.bf_bridge)
+        app_bf_bridge_destroy(ctx.bf_bridge);
     if (ctx.ui)
         ui_destroy(ctx.ui);
     app_ui_assets_release(&ctx.assets);

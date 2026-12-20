@@ -328,3 +328,21 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - **Отклонения:** в headless-сборке курсор/окно не проверяются визуально (логика курсора —
   в `mt_window_sdl.c` за `MT_WINDOW_SDL_HAVE_SDL`, проверена компиляцией; pointer-сигнал
   `hover_id` покрыт unit). Реальный пульт/окно не запускались (вне headless-проверок).
+
+## 10. T-102 — кнопка Betaflight Configurator на вкладке «Дрон/VTX» (2026-12-20)
+
+- **Строка DRONE (row 8):** `set.bf_bridge` «Betaflight Configurator»; значение
+  «ПОДКЛЮЧИТЬ»/«ОТКЛЮЧИТЬ» (action), в cleanroom — disabled «ТОЛЬКО BETAFLIGHT».
+  `ui_settings_row_count(3)`/`focus_count` для DRONE = 9 (строки 0–7 не трогались — зона T-098).
+- **Приватный канал:** `src/ui/ui_ext.h` (`ui_bf_bridge_set_state(ctx, available, running,
+  error_code, port, notice)`) + поля в `ui_ctx` (не входят в `ui_state_hash`). Публичный
+  `include/mt_api/ui_layer.h` не изменялся; новых `UI_REQ_*` нет.
+- **Статус/уведомление:** под note box вкладки DRONE блок «BETAFLIGHT CONFIGURATOR»:
+  «ОТКЛЮЧЕНО/ОЖИДАНИЕ CONFIGURATOR/ОШИБКА: ПОРТ ЗАНЯТ/СБОЙ ЗАПУСКА МОСТА/НЕДОСТУПНО
+  (CLEANROOM)» + `127.0.0.1:<port>`; тост на `UI_TOAST_TICKS` (3 с) при действии/ошибке.
+- **Событие:** CONFIRM/ACTION на строке 8 эмитит `UI_EVT_VALUE_CHANGED` с id `0x1308`
+  (`b` = running на момент нажатия); `mt_app` переключает мост (`app_bf_bridge`).
+- **Тесты:** `test_t102_bf_bridge_ui` в `tests/unit/test_ui_layer.c` (disabled/action,
+  статусы, тосты и истечение, событие 0x1308, отсутствие `pending_request`, неизменность
+  `ui_state_hash`); `ui_layer_unit` — **689** проверок; e2e `mt_app_test` — 182 (cleanroom) /
+  194 (betaflight). Golden-хеши не менялись.
