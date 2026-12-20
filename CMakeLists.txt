@@ -995,30 +995,33 @@ if(MT_BUILD_TESTS)
   add_test(NAME mtlvl_unit COMMAND test_render_retro_level
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.mtlvl")
 
-  # T-094 (HR-002-2e): перенос COLL .mtlvl в физический мир (OBB/материалы) —
-  # дрон садится на верх коллайдера уровня (wall race_ring, convex silo bando),
-  # а без коллайдеров проваливается; детерминизм двух прогонов.
-  add_executable(test_level_colliders
-    tests/unit/test_level_colliders.c
-    src/app/app_level_colliders.c
-    src/app/mt_preset.c)
-  target_include_directories(test_level_colliders PRIVATE
-    src/app src/render src/core/physics src/core/math)
-  target_link_libraries(test_level_colliders PRIVATE
-    render_retro core_physics core_math mt_api)
-  if(NOT WIN32)
-    target_link_libraries(test_level_colliders PRIVATE m)
+  if(NOT EMSCRIPTEN)
+    # T-094 (HR-002-2e): перенос COLL .mtlvl в физический мир (OBB/материалы) —
+    # дрон садится на верх коллайдера уровня (wall race_ring, convex silo bando),
+    # а без коллайдеров проваливается; детерминизм двух прогонов. Host-only:
+    # тест читает файлы уровней с диска (в WASM-сборке не регистрируется).
+    add_executable(test_level_colliders
+      tests/unit/test_level_colliders.c
+      src/app/app_level_colliders.c
+      src/app/mt_preset.c)
+    target_include_directories(test_level_colliders PRIVATE
+      src/app src/render src/core/physics src/core/math)
+    target_link_libraries(test_level_colliders PRIVATE
+      render_retro core_physics core_body core_powertrain core_math mt_api)
+    if(NOT WIN32)
+      target_link_libraries(test_level_colliders PRIVATE m)
+    endif()
+    target_compile_definitions(test_level_colliders PRIVATE
+      MT_LEVELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/levels"
+      MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets")
+    set_target_properties(test_level_colliders PROPERTIES
+      C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MT_WERROR)
+      target_compile_options(test_level_colliders PRIVATE
+        ${MT_TEST_WARN_AS_ERROR_FLAGS})
+    endif()
+    add_test(NAME level_colliders_test COMMAND test_level_colliders)
   endif()
-  target_compile_definitions(test_level_colliders PRIVATE
-    MT_LEVELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/levels"
-    MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets")
-  set_target_properties(test_level_colliders PROPERTIES
-    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-  if(MT_WERROR)
-    target_compile_options(test_level_colliders PRIVATE
-      ${MT_TEST_WARN_AS_ERROR_FLAGS})
-  endif()
-  add_test(NAME level_colliders_test COMMAND test_level_colliders)
 
   # T-023: mock-GL shader runtime test (render_retro already contains rr_shader.c
   # and the generated catalog; mock table supplies all GL calls, no real GL).
