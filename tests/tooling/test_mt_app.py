@@ -198,6 +198,15 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(extract_field(basic_out, "osd_hash") not in (None, "0x0000000000000000"),
               "headless basic: osd_hash missing/zero")
     chk.check((_num(basic_out, "osd_seq") or 0) > 0, "headless basic: osd_seq=0")
+    # T-096 (HR-002-2c, Q3): вариант C — постоянный SNR по умолчанию.
+    chk.check(extract_field(basic_out, "snr_fixed") == "1",
+              "headless basic: snr_fixed != 1 (variant C off)")
+    chk.check(extract_field(basic_out, "snr_db") == "40.00" and
+              extract_field(basic_out, "snr_set_db") == "40.00",
+              f"headless basic: snr_db={extract_field(basic_out, 'snr_db')} "
+              f"snr_set_db={extract_field(basic_out, 'snr_set_db')} (want 40.00)")
+    chk.check(_num(basic_out, "snr_manual") == 0,
+              f"headless basic: snr_manual={extract_field(basic_out, 'snr_manual')}")
 
     # T-093: профиль главного цикла headless — без периодических фризов.
     rp = run([app, "--headless", "--frames", "600", "--width", "640", "--height", "360",
@@ -271,6 +280,10 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         ("screenshot exists", [app, "--frames", "1", "--screenshot",
                                str(existing_png), "--level", level,
                                "--preset", preset5], 3),
+        ("snr out of range", [app, "--headless", "--frames", "1", "--snr", "999",
+                              "--level", level, "--preset", preset5], 1),
+        ("snr not a number", [app, "--headless", "--frames", "1", "--snr", "abc",
+                              "--level", level, "--preset", preset5], 1),
     ]
     for name, cmd, want in cases:
         rr = run(cmd, work, timeout=60)
@@ -454,7 +467,14 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check((_num(out, "osd_frames") or 0) > 0, "e2e stage4: osd_frames=0 (OSD not rendered)")
     chk.check((_num(out, "osd_seq") or 0) > 0, "e2e stage4: osd_seq=0 (no OSD telemetry)")
     chk.check(extract_field(out, "osd") == "1", "e2e stage4: osd flag != 1")
+    chk.check(extract_field(out, "snr_db") == "40.00" and
+              extract_field(out, "snr_fixed") == "1" and
+              _num(out, "snr_manual") == 0,
+              f"e2e stage4: snr_db={extract_field(out, 'snr_db')} "
+              f"snr_fixed={extract_field(out, 'snr_fixed')} "
+              f"snr_manual={extract_field(out, 'snr_manual')} (want 40.00/1/0)")
     chk.check("SPAWN " in out and "grounded=1" in out, "e2e stage4: no grounded SPAWN log")
+    chk.check("COLLIDERS count=43" in out, "e2e stage4: race_ring colliders not in physics")
 
     # 1b) T-086 (HR-001-01): выбор пресета/уровня клавиатурой без старта полёта.
     r = run([app, "--headless", "--scenario", "select", "--frames", "40",
@@ -495,6 +515,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"e2e select-start: pos_y={pos_y} did not take off / fell")
     chk.check(vel_y is not None and abs(vel_y) < 100.0,
               f"e2e select-start: vel_y={vel_y} non-finite")
+    chk.check("COLLIDERS count=204" in out, "e2e select-start: bando colliders not in physics")
 
     # 1d) T-097 (PP2): одиночный клик по уровню выбирает, двойной — запускает полёт.
     #     Сценарий двойного клика кликает уровень 1 (bando) мышью: если бы одиночный
@@ -527,6 +548,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"e2e bando: default frames != 140 ({extract_field(out, 'frames')})")
     chk.check("bando.mtlvl" in out, "e2e bando: bando level not loaded")
     chk.check("drone_3_cinewhoop.json" in out, "e2e bando: 3in preset not applied")
+    chk.check("COLLIDERS count=204" in out, "e2e bando: bando colliders not in physics")
     chk.check("SCREEN from=levels to=flight" in out, "e2e bando: no flight")
     chk.check("SCREEN from=flight to=pause" in out, "e2e bando: pause not reached by default")
     chk.check("MODAL_OPEN modal=2" in out, "e2e bando: exit modal not opened")
@@ -543,6 +565,49 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check((_num(out, "osd_frames") or 0) > 0, "e2e bando: osd_frames=0 (OSD not rendered)")
     chk.check((_num(out, "osd_seq") or 0) > 0, "e2e bando: osd_seq=0 (no OSD telemetry)")
     chk.check(extract_field(out, "osd") == "1", "e2e bando: osd flag != 1")
+    chk.check(extract_field(out, "snr_db") == "40.00" and
+              extract_field(out, "snr_fixed") == "1",
+              f"e2e bando: snr_db={extract_field(out, 'snr_db')} "
+              f"snr_fixed={extract_field(out, 'snr_fixed')} (want constant 40.00)")
+
+    # 2b) T-096 (HR-002-2c, Q3): вариант C — постоянный SNR и ручное изменение
+    #     прямо в полёте: сценарий snr жмёт -1 дБ (50), -1 дБ (54), +1 дБ (70).
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "100",
+             "--width", "1280", "--height", "720", "--no-save"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e snr rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=snr frames=100" in out,
+              f"e2e snr: scenario/default frames wrong ({extract_field(out, 'frames')})")
+    chk.check("SCREEN from=levels to=flight" in out, "e2e snr: no flight")
+    chk.check(out.count("SNR_MANUAL") == 3,
+              f"e2e snr: SNR_MANUAL count={out.count('SNR_MANUAL')} (want 3)")
+    chk.check("SNR_MANUAL snr_db=38.00" in out and "SNR_MANUAL snr_db=39.00" in out and
+              "screen=flight" in out,
+              "e2e snr: manual SNR logs missing (want 38.00/39.00 in flight)")
+    chk.check(extract_field(out, "snr_db") == "39.00" and
+              extract_field(out, "snr_set_db") == "39.00",
+              f"e2e snr: summary snr_db={extract_field(out, 'snr_db')} "
+              f"snr_set_db={extract_field(out, 'snr_set_db')} (want 39.00)")
+    chk.check(extract_field(out, "snr_fixed") == "1" and _num(out, "snr_manual") == 3,
+              f"e2e snr: snr_fixed={extract_field(out, 'snr_fixed')} "
+              f"snr_manual={extract_field(out, 'snr_manual')}")
+    chk.check(_num(out, "fc_armed") == 1 and _num(out, "flight_starts") == 1,
+              "e2e snr: not in armed flight")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e snr: nan/dropped")
+
+    # 2c) CLI --snr задаёт стартовый постоянный SNR (в т.ч. низкий => шум).
+    r = run([app, "--headless", "--frames", "30", "--width", "640", "--height", "360",
+             "--level", str(Path(args.level_bando)), "--preset",
+             str(Path(args.presets_dir) / "drone_3_cinewhoop.json"),
+             "--no-save", "--snr", "25"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e snr-cli rc={r.returncode}: {r.stderr.strip()}")
+    chk.check(extract_field(out, "snr_db") == "25.00" and
+              extract_field(out, "snr_set_db") == "25.00" and
+              extract_field(out, "snr_fixed") == "1",
+              f"e2e snr-cli: snr_db={extract_field(out, 'snr_db')} "
+              f"snr_set_db={extract_field(out, 'snr_set_db')} (want 25.00)")
+    chk.check(_num(out, "snr_manual") == 0 and "nan=0" in out, "e2e snr-cli: manual/nan")
 
     # 3) settings: сохранение и загрузка settings_ui.json.
     settings = work / "settings_ui.json"
@@ -648,6 +713,19 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
              "--hid-profile", str(hid_out)], work, timeout=60)
     chk.check(r.returncode == 0, f"e2e calib: profile reload rc={r.returncode}: {r.stderr.strip()}")
     chk.check("hid_profile_loaded=1" in r.stdout, "e2e calib: profile not reloaded")
+
+    # 5b) T-094 (HR-002-2g): R в полёте после 3 с (раньше модалка не открывалась
+    #     над FLIGHT и R молчал) и R в паузе (раньше UI игнорировал R в PAUSE).
+    r = run([app, "--headless", "--scenario", "restart", "--no-save"], work, timeout=180)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e restart rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=restart frames=230" in out, "e2e restart: scenario/frames")
+    chk.check(out.count("RESTART quick=1") == 2,
+              f"e2e restart: RESTART quick count={out.count('RESTART quick=1')} (want 2)")
+    chk.check("SCREEN from=flight to=pause" in out, "e2e restart: pause not reached")
+    chk.check("SCREEN from=pause to=flight" in out, "e2e restart: R in pause did not resume")
+    chk.check("ui_screen=flight" in out, "e2e restart: final screen != flight")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e restart: nan/dropped")
 
     # 6) quit: Esc -> модалка CONFIRM_QUIT_APP -> подтверждение -> UI_REQ_QUIT_APP.
     r = run([app, "--headless", "--scenario", "quit", "--no-save"], work, timeout=60)

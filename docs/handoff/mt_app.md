@@ -364,9 +364,115 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   мышью по карточке уровня 1: одиночный выбор, затем двойной клик через 100 кадров);
   `app_apply_scenario_pointer` подаёт виртуальные координаты указателя; в оконном цикле —
   обновление курсора после кадра.
-- `tests/tooling/test_mt_app.py`: e2e-блок `dblclick` (151 проверка в `mt_app_e2e`) проверяет
-  старт полёта двойным кликом именно выбранного уровня 1 (`bando.mtlvl`), один
-  `FLIGHT_START`, `ui_requests=1`.
+- `tests/tooling/test_mt_app.py`: e2e-блок `dblclick` (175 проверок в `mt_app_e2e` после
+  синхронизации с main/T-094/T-096) проверяет старт полёта двойным кликом именно выбранного
+  уровня 1 (`bando.mtlvl`), один `FLIGHT_START`, `ui_requests=1`.
 - Проверки T-097: headless-nosdl clang-cl 20.1.8 — `ui_layer_unit` 647 PASS, `mt_app_e2e`
-  151 PASS, `mt_app_smoke` PASS; SDL-ветка `mt_window_sdl.c` — синтаксическая компиляция
+  175 PASS, `mt_app_smoke` PASS; SDL-ветка `mt_window_sdl.c` — синтаксическая компиляция
   clang-cl PASS; полный CI — на PR. Подробности — `docs/handoff/ui_layer.md` §9.
+
+### T-094 (2026-12-20): коллизии препятствий (HR-002-2e) и рестарт R (HR-002-2g)
+
+- **Корень 2e (подтверждено):** `mt_app` создавал `cp_world` только из `cp_desc` пресета —
+  физический мир содержал бесконечную плоскость земли и НЕ получал геометрию уровня: секция
+  `COLL` `.mtlvl` была доступна только рендеру и raycast'у спавна (`rr_level_*`). Поэтому дрон
+  пролетал сквозь все коллайдеры уровня (в `src/app` не было ни одного `cb_world_add_obb/mesh`,
+  а публичный `core_physics.h` не имел функции передачи геометрии). Дефект воспроизведён в
+  детерминированном тесте: тело, отпущенное над стеной, падало сквозь неё до земли.
+- **Фикс 2e:** `src/app/app_level_colliders.c/.h` читает `COLL` загруженного `.mtlvl`
+  (`rr_level_internal.h`) и переносит статические OBB (`box`; для `convex` — локальный AABB по
+  вершинам хвоста, чтобы центр/полуразмеры учитывали смещение локальных вершин) + материалы
+  (`friction`/`restitution` из заголовка, дедупликация, до 32 пар) в `cp_world`; геометрия
+  финализируется до первого тика. Расширение фасада — приватный `src/core/physics/cp_world_geom.h`
+  (`cp_world_add_obb/set_materials/finalize_geometry`), без изменений `include/mt_api/*` и тика.
+  `scene_rebind` вызывает перенос при каждом создании мира (старт/смена уровня/пресета) и пишет
+  `COLLIDERS count=N` (race_ring 43, bando 204). CCD и дискретные контакты `core_body` не
+  менялись (при 8 кГц и радиусе ≥0,055 м туннелирования нет; OBB/материалы уже поддерживались
+  `cb_collide.c`). Детерминизм сохранён: добавление OBB детерминировано, `cb_hash` геометрию не
+  хеширует, `det_*` goldens совпадают.
+- **Корень 2g (подтверждено):** (1) в `ui_keys.c` R в FLIGHT при `flight_ticks > 3 с` вызывает
+  `ui_open_modal(CONFIRM_RESTART)`, но FLIGHT не принимает модалки (`accepts_modal=0`) —
+  запрос молча отклонялся, рестарт не происходил (работал только в первые 3 с); (2) в PAUSE
+  `UI_KEY_RESTART` вообще не обрабатывается; (3) буквенные клавиши в `mt_window_sdl.c`
+  маппились по `SDL_Keycode`, зависящему от раскладки (на RU физическая R даёт не `SDLK_R`).
+- **Фикс 2g:** `src/app/mt_app.c` — `app_push_key` перехватывает R (press, без auto-repeat): в
+  FLIGHT/PAUSE/OSD_MENU выполняет `app_reset_flight` и `RESTART quick=1`, из PAUSE возвращает
+  во FLIGHT (`ui_go`), в открытой модалке `CONFIRM_RESTART` подтверждает её; `src/ui/**` не
+  менялся. `src/platform/mt_window_sdl.c` — маппинг по физическому `SDL_Scancode` с fallback на
+  `SDL_Keycode` (раскладка RU/EN не влияет на R/P/O/L/Q/E/W/A/S/D).
+- **Регрессия:** `tests/unit/test_level_colliders.c` (ctest `level_colliders_test`, 29 проверок) —
+  `app_level_colliders_apply` (43/204), посадка на верх `col_wall_n` race_ring (y≈50,085) и на
+  convex `col_silo` bando (y≈24,085), контроль без коллайдеров (проваливается), детерминизм
+  двух прогонов; `tests/tooling/test_mt_app.py` — новый сценарий `restart` (R после 3 с полёта
+  и R в паузе → 2×`RESTART quick=1`, `pause→flight`) и проверки `COLLIDERS count=43/204`;
+  `mt_app_e2e` — 150 проверок.
+- **Проверки T-094 (локально, clang-cl 20.1.8 + lld-link, preset `windows-headless-nosdl`,
+  `-DMT_ENABLE_SDL=OFF`):** `level_colliders_test` PASS (29); `mt_app_e2e` PASS (150),
+  `mt_app_smoke` PASS (58); `core_body_unit`, `core_physics_unit`, `flight_control_e2e`,
+  `det_hover/step/terminal/crash`, `det_hover_fc` PASS; `check_deps` OK (14), `check_mojibake` OK
+  (645), `check_flags` OK (30, clang-cl), `check_symbols` OK (8 библиотек, 67 035 инструкций);
+  SDL-ветка `mt_window_sdl.c` проверена синтаксически clang-cl `/Zs` с заголовками SDL3
+  (`/W4 /WX`). Полный `ctest`/SDL-сборка/Betaflight — на CI PR.
+- **Отклонения:** trimesh-коллайдеры (`COLL.type=2`) в текущих уровнях отсутствуют и
+  пропускаются; для `convex` используется ограничивающий OBB (в уровнях один convex — silo);
+  R в FLIGHT теперь всегда быстрый рестарт без модалки подтверждения (модалка остаётся в
+  PAUSE-меню и подтверждается R/Enter); бут-оверлей после R не перезапускается; `include/mt_api/*`
+  не менялись.
+
+### T-096 (2026-12-20, HR-002-2c, Q3): вариант C — постоянный SNR с ручным изменением в полёте
+
+- **Модель.** `src/app/video_link.c/.h`: в `mt_vl_config` добавлены `snr_fixed` и
+  `snr_fixed_db`; `mt_vl_config_default()` включает вариант C по умолчанию
+  (`snr_fixed=1`, `snr_fixed_db=40 дБ`). Диапазон — `-10..60 дБ`
+  (`MT_VL_SNR_FIXED_MIN_DB/MAX_DB`), шаг ручной регулировки — `1 дБ`
+  (`MT_VL_SNR_FIXED_STEP_DB`). `mt_vl_config_apply_preset()` эти поля не меняет.
+- **Поведение в режиме `snr_fixed=1`.** `vl_eval_link_core()` вызывает
+  `mt_link_eval()` без occlusion-колбэка (лучи `rr_level_raycast` не трассируются,
+  `ray_calls=0`) и переопределяет радиолинк: `snr_db=snr_fixed_db`,
+  `rx_power_dbm=noise_dbm+snr_db`, `obstruction=0`, `fresnel_clearance=1`,
+  `pol_cos=1`, `pol_loss_db=0`, `fade_db=0`, `flags=MT_LINKF_LOS`
+  (+`MT_LINKF_OVER_RANGE` только если ручной SNR ниже `snr_usable_db`). Поэтому
+  бетон/окклюзия/дистанция/поляризация/multipath не дают провалов и шума; при
+  40 дБ аналог чистый (`noise/snow/chroma/ringing/ghost/sync = 0`,
+  `saturation=1`, без `MT_POSTF_FREEZE`). Физическая модель `mt_link_eval`
+  сохранена как opt-in `snr_fixed=0` (тесты физики явно выставляют его).
+- **Ручное управление.** API `mt_vl_set_fixed_snr(cfg, snr_db)` и
+  `mt_vl_adjust_fixed_snr(cfg, delta_db)` (clamp в диапазон, включение
+  `snr_fixed`, нечисловые значения санитизируются). В приложении:
+  - клавиши в полёте: `[` или `-` — SNR −1 дБ, `]` или `=` — SNR +1 дБ
+    (`MT_APP_KEY_SNR_DOWN/UP` в `src/platform/mt_window_sdl.h/.c`,
+    `map_sdl_scancode`/`map_sdl_key`; обрабатываются в `app_push_key` до
+    `ui_layer`, UI не затрагивается);
+  - CLI `--snr <dB>` — стартовое значение (`-10..60`, вне диапазона/не число →
+    exit 1 `MT-E-ARG`), применяется в `scene_rebind` при выборе/старте;
+    ручное значение переживает рестарт полёта (`app_reset_flight` не сбрасывает
+    `vl_cfg`), при смене пресета/старте заново берётся `--snr`/дефолт 40 дБ;
+  - лог каждого изменения: `mt_app: SNR_MANUAL snr_db=.. fixed=1 screen=..
+    repeat=..`; в сводке `mt_app: OK` добавлены `snr_fixed=`, `snr_set_db=`,
+    `snr_manual=` рядом с фактическим `snr_db=`.
+- **Сценарий/тесты.** Новый детерминированный сценарий `--scenario snr`
+  (100 кадров по умолчанию): старт полёта как в stage4, затем −1 дБ (кадр 50),
+  −1 дБ (54), +1 дБ (70) → 40→38→39 дБ в полёте. Обновлены тесты:
+  `test_video_link.c` (`test_fixed_snr_variant_c`: дефолты/clamp/adjust;
+  race_ring blocked/clear/far/time → ровно 40 дБ, `ray_calls=0`, чистый флаг
+  LOS, физика при `snr_fixed=0` даёт провал ≥20 дБ; `mt_vl_update` в бетоне —
+  чистый аналог; ручные 25/35/−2 дБ и реакция аналога; детерминизм ×2 с
+  ручными изменениями; bando 40 дБ/0 лучей), `test_mt_app.py` (headless:
+  `snr_fixed=1/snr_db=40.00`, ошибки `--snr 999`/`abc`; e2e stage4/bando 40 дБ,
+  сценарий `snr` с 3 `SNR_MANUAL` в полёте и итогом 39.00, CLI `--snr 25`).
+- **Счётчики/проверки (Windows clang-cl 20.1.8, `windows-headless-nosdl`,
+  `build/windows-headless-nosdl`, configure 0.5–1.3 с; после синхронизации с
+  main/T-094):** `video_link_unit` — **285 проверок**, `mt_app_smoke` — **63**,
+  `mt_app_e2e` — **164** (включая T-094 `restart`/`COLLIDERS`), `level_colliders_test`
+  — 29; целевой `ctest -R "^(video_link_unit|mt_app_smoke|mt_app_e2e|level_colliders_test)$"`
+  — **4/4 PASS**; `check_deps` OK (14), `check_mojibake` OK (653 файла,
+  128 бинарных), `check_flags` OK (30, clang-cl), `check_symbols --platform
+  windows` OK (8 библиотек, 67 141 инструкция, `video_link` 1936),
+  `git diff --check` чисто. Полная SDL/Betaflight-сборка локально не
+  запускалась (правило T-107/T-108) — проверяется CI на PR.
+- **Отклонения/ограничения:** вариант C временный по решению PO (Q3);
+  физическая модель остаётся доступной через `snr_fixed=0`; визуальная
+  индикация текущего SNR в HUD не добавлялась (только лог/сводка и клавиши —
+  чтобы не конфликтовать с T-097); при ручном SNR < 15 дБ аналог показывает
+  шум/снег как раньше (это ручной тест, не провал от бетона); реальный GL/
+  ручной прогон клавиш в окне не выполнялся (headless/e2e + GL в CI).

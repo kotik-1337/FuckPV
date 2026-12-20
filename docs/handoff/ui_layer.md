@@ -315,12 +315,12 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   отсутствие подписей/полос, hit-зоны), обновлены golden-хеши (MAIN/SETTINGS_INPUT/FLIGHT/
   CALIBRATION/MODAL/MAIN640; BINDINGS не менялся) и проверки старого HUD-теста;
   `ui_layer_unit` — 647 проверок. `tests/tooling/test_mt_app.py` — e2e-блок `dblclick`
-  (`mt_app_e2e` — 151 проверка).
+  (`mt_app_e2e` — 175 проверок после синхронизации с main/T-094/T-096).
 - **Проверки (Windows x64, clang-cl 20.1.8 + lld-link, Release/Ninja, headless-nosdl
   `MT_ENABLE_SDL=OFF`, `C:\Users\Kot\AppData\Local\Temp\gigatool\build-t097-nosdl`):**
   configure PASS (1.3 с); build `test_ui_layer`/`mt_app` PASS; `ctest -R
   "ui_layer_unit|mt_app_e2e|mt_app_smoke"` — **3/3 PASS** (`ui_layer_unit` 647, `mt_app_e2e`
-  151, `mt_app_smoke`); `check_deps` OK (14), `check_mojibake` OK (645 файлов, 128
+  175, `mt_app_smoke`); `check_deps` OK (14), `check_mojibake` OK (645 файлов, 128
   бинарных), `check_flags` OK (30, clang-cl), `check_symbols --platform windows` OK (8
   библиотек, 67 014 инструкций), `clang-format --dry-run --Werror` по изменённым файлам OK,
   `git diff --check` чисто; SDL-ветка `mt_window_sdl.c` проверена синтаксической компиляцией
