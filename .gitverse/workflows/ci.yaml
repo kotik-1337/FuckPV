@@ -22,7 +22,8 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip ninja-build cmake gcc binutils
+          sudo apt-get install -y python3 python3-pip ninja-build cmake gcc binutils \
+            mesa-utils libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 libx11-6 xvfb
       - name: Check system python3
         run: |
           python3 --version
@@ -45,8 +46,28 @@ jobs:
             -DCMAKE_C_COMPILER=gcc -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/linux
-      - name: Test (default set, no `slow` label, parallel)
-        run: ctest --test-dir build/linux --output-on-failure -LE slow -j "$(nproc)"
+      - name: Test (default set, no `slow` label, parallel; GL via Mesa llvmpipe)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          set -e
+          xvfb-run -a ctest --test-dir build/linux --output-on-failure -LE slow \
+            -E '^(ground_support_test|mt_test_frames_test)$' -j "$(nproc)" --no-tests=error
+      - name: Test mt_test_frames_test (headless GL, Mesa llvmpipe + Xvfb, isolated)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+          MT_GL_REQUIRE_RENDERER: llvmpipe
+        run: |
+          set -e
+          xvfb-run -a ctest --test-dir build/linux --output-on-failure \
+            -R '^mt_test_frames_test$' -j 1 --no-tests=error
+      - name: Test ground_support_test (perf budget, isolated, no CPU contention)
+        run: |
+          set -e
+          ctest --test-dir build/linux --output-on-failure \
+            -R '^ground_support_test$' -j 1 --no-tests=error
       - name: Gates (deps / flags / symbols / encoding)
         run: |
           python3 scripts/check_deps.py --root . --modules modules.json

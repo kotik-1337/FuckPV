@@ -387,16 +387,47 @@ esearch/; архив не
   в `.gitverse/workflows/ci.yaml`); production-CMake остаётся прежним и по-прежнему требует
   CMake с поддержкой `C_COMPILER_FRONTEND_VARIANT` (>= 3.31 для данного выражения), поэтому при
   изменении workflow/образа версия должна оставаться >= 3.31.
+- **Исправление T-139-giga (2026-12-20, GL и perf-тест):** третий прогон workflow на GitVerse
+  (run 2677142, job `linux-x64`) прошёл configure/build, но упал на ctest: 2 из 58 тестов failed.
+  1. `mt_test_frames_test` — все кадры чёрные (`FAIL base unique colours > 50 got 2`, nonblack 0;
+     проверки OSN/motion/SNR failed). Причина: на облачном раннере GitVerse без Mesa/Xvfb
+     GL-путь даёт чёрный вывод (в образе нет программного GL и X-сервера).
+  2. `ground_support_test` — perf-бюджеты `cb_step contact <= 25 us/tick` и `cp_step contact
+     <= 25 us/tick` не прошли (25,751 и 28,309 us/tick), функциональные проверки прошли.
+     Причина: тест запускался параллельно с другими тяжёлыми тестами в `ctest -j $(nproc)`,
+     что даёт конкуренцию CPU на облачном раннере (бюджеты не менялись).
+  Исправление в `.gitverse/workflows/ci.yaml` (production-код, тесты, пороги и `.github/workflows/*`
+  не менялись):
+  - в `Install deps` добавлены пакеты headless GL, как в GitHub job `llvmpipe-smoke`:
+    `mesa-utils libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 libx11-6 xvfb`;
+  - основной быстрый прогон: `xvfb-run -a ctest --test-dir build/linux --output-on-failure -LE slow
+    -E '^(ground_support_test|mt_test_frames_test)$' -j "$(nproc)" --no-tests=error` с
+    `LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe` (56 тестов; GL-тесты `mt_gl_smoke_test`,
+    `render_golden_test` и др. выполняются на Mesa llvmpipe, а не через SKIP 77);
+  - `mt_test_frames_test` запускается изолированно: `xvfb-run -a ctest --test-dir build/linux
+    --output-on-failure -R '^mt_test_frames_test$' -j 1 --no-tests=error` с
+    `LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe`, `MT_GL_REQUIRE_RENDERER=llvmpipe`
+    (strict-режим: отсутствие GL или не-llvmpipe рендерер → FAIL, а не SKIP 77);
+  - `ground_support_test` запускается изолированно без конкуренции CPU:
+    `ctest --test-dir build/linux --output-on-failure -R '^ground_support_test$' -j 1
+    --no-tests=error`.
+  Все три запуска ctest присутствуют в workflow (шаги с `set -e`), суммарно выполняются все
+  58 тестов быстрого набора (`56 + 1 + 1`), ни один тест не исключён навсегда и не пропущен;
+  `--no-tests=error` гарантирует падение при пустом наборе. Гейты и перф-бюджеты не ослаблены,
+  `slow`-тесты по-прежнему вне быстрого прогона (как и в GitHub CI).
 - **Триггеры:** `push` в `giga` и `main`, `pull_request` (base `giga`/`main`),
   `workflow_dispatch`. Секреты не используются (`permissions: contents: read`).
-- **Job `linux-x64`:** apt (`ninja-build cmake gcc binutils`) → configure
+- **Job `linux-x64`:** apt (`ninja-build cmake gcc binutils` + пакеты headless GL: `mesa-utils
+  libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 libx11-6 xvfb`) → configure
   (`cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-  -DPython3_EXECUTABLE="$(which python3)"`) → build → `ctest --test-dir build/linux
-  --output-on-failure -LE slow -j "$(nproc)"` → гейты `check_deps.py`, `check_flags.py`,
-  `check_symbols.py --build-dir build/linux --platform linux`, `check_mojibake.py` →
-  артефакт `hashes-linux-x64` (`build/linux/*.hashes`, `build/linux/det_*/*.hashes`).
-  Набор проверок эквивалентен linux-x64 из `.github/workflows/ci.yml` (плюс
-  `check_mojibake.py`); ничего не ослаблено.
+  -DPython3_EXECUTABLE="$(which python3)"`) → build → три запуска ctest: (1) быстрый набор
+  `-LE slow -E '^(ground_support_test|mt_test_frames_test)$' -j "$(nproc)"` под `xvfb-run -a`
+  и llvmpipe env, (2) `mt_test_frames_test` изолированно под `xvfb-run -a` + llvmpipe +
+  `MT_GL_REQUIRE_RENDERER=llvmpipe`, (3) `ground_support_test` изолированно `-j 1` → гейты
+  `check_deps.py`, `check_flags.py`, `check_symbols.py --build-dir build/linux --platform linux`,
+  `check_mojibake.py` → артефакт `hashes-linux-x64` (`build/linux/*.hashes`,
+  `build/linux/det_*/*.hashes`). Набор проверок эквивалентен linux-x64 из `.github/workflows/ci.yml`
+  (плюс `check_mojibake.py` и GL-окружение Mesa llvmpipe/Xvfb); ничего не ослаблено.
 - **Ограничения:** на GitVerse-облачном раннере `ubuntu-latest` выполняется только
   Linux x64. Job'ы `linux-arm64` (QEMU), `wasm-node` (Emscripten/Node), `windows-msvc`/
   `windows-clangcl-cleanroom` (windows-latest, llvm-msvc-dev-cmd), `linux-x64-slow`
