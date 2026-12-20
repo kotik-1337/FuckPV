@@ -28,6 +28,7 @@
 #include "mt_window_sdl.h"
 #include "rr_core.h"
 #include "rr_gl_loader.h"
+#include "ui_gfx.h"
 #include "video_link.h"
 
 #include <math.h>
@@ -92,7 +93,8 @@ typedef enum {
     SCEN_SELECT,
     SCEN_SNR, /* T-096: полёт + ручное изменение SNR (вариант C) */
     SCEN_RESTART,
-    SCEN_DBLCLICK
+    SCEN_DBLCLICK,
+    SCEN_SETTINGS_GFX /* T-098: настройки графики/окна/OSD/HUD/VTX */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -121,8 +123,14 @@ typedef struct {
     int smoke;
     int width;
     int height;
+    int width_set;
+    int height_set;
     int force;
     int vsync;
+    int vsync_set;
+    int window_mode_set;
+    int internal_scale_set;
+    uint8_t quality_current; /* T-098: применённый rr_quality */
     int osd_readable;
     int throttle_us;
     int no_save;
@@ -130,8 +138,8 @@ typedef struct {
     int profile;
     int snr_override_set;
     float snr_override_db;
-    mt_app_window_mode window_mode; /* T-117: независимо от пресетов рендера */
-    int internal_scale_pct;         /* T-117: внутренний масштаб RT, 25..200 */
+    mt_app_window_mode window_mode;      /* T-117: независимо от пресетов рендера */
+    int internal_scale_pct;              /* T-117: внутренний масштаб RT, 25..200 */
     app_visibility_mode visibility_mode; /* T-116: visibility prep (default off) */
     int visibility_strength_set;
     double visibility_strength;
@@ -222,6 +230,28 @@ typedef struct {
     int window_focus;
     char level_path_storage[4096];
     char preset_path_storage[4096];
+
+    /* T-098: графика/окно/OSD/HUD/VTX и live-применение настроек. */
+    mt_app_window *win;
+    mt_app_gl *gl;
+    int rr_ready;
+    int gl_ready_now;
+    int vsync_eff;
+    ui_gfx_settings applied_gfx;
+    ui_vtx_settings applied_vtx;
+    int last_osd_visible;
+    uint32_t osd_palette_state;
+    /* T-098 Q13: PID/рейты Betaflight (bf-версия), асинхронный MSP-запрос. */
+    int bf_msp_requested;
+    uint8_t bf_have_pid;
+    uint8_t bf_have_rates;
+    char bf_pid_str[48];
+    char bf_rates_str[32];
+    uint8_t bf_pid_raw[9];
+    uint8_t bf_rc_rates[3];
+    uint8_t bf_srates[3];
+    uint8_t bf_msp_buf[1024];
+    size_t bf_msp_len;
 } app_ctx;
 
 /* ------------------------------------------------------------- utilities */
@@ -308,6 +338,250 @@ static int file_exists(const char *path) {
     return 1;
 }
 
+/* ------------------------------------------------------ T-098: settings glue */
+
+static void app_update_drone_info(app_ctx *ctx) {
+    ui_drone_info info;
+    double mass_g;
+    const char *tw = "";
+    if (!ctx->ui || !ctx->ui_ready)
+        return;
+    memset(&info, 0, sizeof(info));
+    {
+        int dbm = (int)(ctx->scene.pvl.tx_power_dbm + 0.5f);
+        if (dbm < 23)
+            dbm = 23;
+        if (dbm > 30)
+            dbm = 30;
+        if (dbm != 23 && dbm != 27 && dbm != 30) {
+            if (dbm < 25)
+                dbm = 23;
+            else if (dbm < 29)
+                dbm = 27;
+            else
+                dbm = 30;
+        }
+        info.vtx_preset_dbm = (uint8_t)dbm;
+    }
+    snprintf(info.antenna, sizeof(info.antenna), "RHCP %.0f dBi",
+             (double)ctx->scene.pvl.tx_gain_dbi);
+    snprintf(info.frequency, sizeof(info.frequency), "%.0f MHz", (double)ctx->scene.pvl.freq_mhz);
+    mass_g = ((double)ctx->desc.body.dry_mass_kg + (double)ctx->desc.body.battery_mass_kg) * 1000.0;
+    if (ctx->uist.drone_preset_id == 0u)
+        tw = " · ≈5.6";
+    else if (ctx->uist.drone_preset_id == 1u)
+        tw = " · 9.3";
+    else if (ctx->uist.drone_preset_id == 2u)
+        tw = " · ≈5.2";
+    snprintf(info.mass_tw, sizeof(info.mass_tw), "%.0f g%s", mass_g, tw);
+    info.has_info = 1u;
+    if (ctx->bf_have_pid) {
+        int n = snprintf(info.pid_rates, sizeof(info.pid_rates), "%u/%u/%u,%u/%u/%u,%u/%u/%u",
+                         (unsigned)ctx->bf_pid_raw[0], (unsigned)ctx->bf_pid_raw[1],
+                         (unsigned)ctx->bf_pid_raw[2], (unsigned)ctx->bf_pid_raw[3],
+                         (unsigned)ctx->bf_pid_raw[4], (unsigned)ctx->bf_pid_raw[5],
+                         (unsigned)ctx->bf_pid_raw[6], (unsigned)ctx->bf_pid_raw[7],
+                         (unsigned)ctx->bf_pid_raw[8]);
+        if (n > 0 && (size_t)n < sizeof(info.pid_rates) && ctx->bf_have_rates) {
+            snprintf(info.pid_rates + n, sizeof(info.pid_rates) - (size_t)n, ";%u/%u/%u;%u/%u/%u",
+                     (unsigned)ctx->bf_rc_rates[0], (unsigned)ctx->bf_rc_rates[1],
+                     (unsigned)ctx->bf_rc_rates[2], (unsigned)ctx->bf_srates[0],
+                     (unsigned)ctx->bf_srates[1], (unsigned)ctx->bf_srates[2]);
+        }
+        info.pid_valid = 1u;
+    }
+    ui_drone_info_set(ctx->ui, &info);
+}
+
+static void app_apply_vtx_power(app_ctx *ctx) {
+    ui_vtx_settings vx;
+    if (ctx->ui && ctx->ui_ready) {
+        ui_vtx_get(ctx->ui, &vx);
+        ctx->settings.vtx = vx;
+        ctx->applied_vtx = vx;
+        ctx->scene.vl_cfg.link.tx_power_dbm = (float)vx.vtx_power_dbm;
+    } else {
+        ctx->scene.vl_cfg.link.tx_power_dbm = ctx->scene.pvl.tx_power_dbm;
+    }
+}
+
+static uint32_t app_scale_rgba_alpha(uint32_t rgba, uint32_t pct) {
+    uint32_t a = (rgba >> 24) & 0xffu;
+    uint32_t na = (a * pct) / 80u;
+    if (na > 255u)
+        na = 255u;
+    return (rgba & 0x00ffffffu) | (na << 24);
+}
+
+static void app_apply_osd_palette(app_ctx *ctx) {
+    uint32_t pct = (uint32_t)ctx->settings.s.osd_alpha_pct;
+    if (pct > 100u)
+        pct = 100u;
+    rr_osd_set_palette(app_scale_rgba_alpha(0xFFFAF5F2u, pct),
+                       app_scale_rgba_alpha(0xE6140E0Bu, pct),
+                       app_scale_rgba_alpha(0xB3BDA79Au, pct));
+}
+
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+static size_t app_msp_v1_req(uint8_t cmd, uint8_t out[6]) {
+    out[0] = '$';
+    out[1] = 'M';
+    out[2] = '<';
+    out[3] = 0u;
+    out[4] = cmd;
+    out[5] = (uint8_t)(cmd & 0xffu);
+    return 6u;
+}
+#endif
+
+static void app_bf_request_info(app_ctx *ctx) {
+    ctx->bf_have_pid = 0u;
+    ctx->bf_have_rates = 0u;
+    ctx->bf_pid_str[0] = '\0';
+    ctx->bf_rates_str[0] = '\0';
+    ctx->bf_msp_len = 0u;
+    ctx->bf_msp_requested = 0;
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    if (ctx->sim.fc) {
+        uint8_t req[6];
+        (void)fc_msp_rx(ctx->sim.fc, req, app_msp_v1_req(112u, req)); /* MSP_PID */
+        (void)fc_msp_rx(ctx->sim.fc, req, app_msp_v1_req(111u, req)); /* MSP_RC_TUNING */
+        ctx->bf_msp_requested = 1;
+    }
+#else
+    (void)ctx;
+#endif
+}
+
+static void app_bf_poll_info(app_ctx *ctx) {
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    size_t pos = 0u;
+    int changed = 0;
+    if (!ctx->bf_msp_requested || !ctx->sim.fc)
+        return;
+    for (;;) {
+        size_t got;
+        if (ctx->bf_msp_len >= sizeof(ctx->bf_msp_buf))
+            break;
+        got = fc_msp_poll(ctx->sim.fc, ctx->bf_msp_buf + ctx->bf_msp_len,
+                          sizeof(ctx->bf_msp_buf) - ctx->bf_msp_len);
+        if (got == 0u)
+            break;
+        ctx->bf_msp_len += got;
+    }
+    while (pos + 6u <= ctx->bf_msp_len) {
+        const uint8_t *f = ctx->bf_msp_buf + pos;
+        size_t plen, flen, k;
+        uint8_t crc = 0u;
+        if (f[0] != '$' || f[1] != 'M' || (f[2] != '>' && f[2] != '!')) {
+            pos++;
+            continue;
+        }
+        plen = (size_t)f[3];
+        flen = 6u + plen;
+        if (pos + flen > ctx->bf_msp_len)
+            break;
+        for (k = 3u; k < 5u + plen; k++)
+            crc ^= f[k];
+        if (f[2] != '>' || crc != f[5u + plen]) {
+            pos += flen;
+            continue;
+        }
+        if (f[4] == 112u && plen >= 9u) {
+            int i;
+            for (i = 0; i < 9; i++)
+                ctx->bf_pid_raw[i] = f[5u + (size_t)i];
+            ctx->bf_have_pid = 1u;
+            changed = 1;
+        } else if (f[4] == 111u && plen >= 14u) {
+            ctx->bf_rc_rates[0] = f[5u + 0u];
+            ctx->bf_rc_rates[1] = f[5u + 12u];
+            ctx->bf_rc_rates[2] = f[5u + 11u];
+            ctx->bf_srates[0] = f[5u + 2u];
+            ctx->bf_srates[1] = f[5u + 3u];
+            ctx->bf_srates[2] = f[5u + 4u];
+            ctx->bf_have_rates = 1u;
+            changed = 1;
+        }
+        pos += flen;
+    }
+    if (pos > 0u) {
+        memmove(ctx->bf_msp_buf, ctx->bf_msp_buf + pos, ctx->bf_msp_len - pos);
+        ctx->bf_msp_len -= pos;
+    }
+    if (changed) {
+        if (ctx->bf_have_pid) {
+            snprintf(ctx->bf_pid_str, sizeof(ctx->bf_pid_str), "%u/%u/%u,%u/%u/%u,%u/%u/%u",
+                     (unsigned)ctx->bf_pid_raw[0], (unsigned)ctx->bf_pid_raw[1],
+                     (unsigned)ctx->bf_pid_raw[2], (unsigned)ctx->bf_pid_raw[3],
+                     (unsigned)ctx->bf_pid_raw[4], (unsigned)ctx->bf_pid_raw[5],
+                     (unsigned)ctx->bf_pid_raw[6], (unsigned)ctx->bf_pid_raw[7],
+                     (unsigned)ctx->bf_pid_raw[8]);
+        }
+        if (ctx->bf_have_rates) {
+            snprintf(ctx->bf_rates_str, sizeof(ctx->bf_rates_str), "%u/%u/%u,%u/%u/%u",
+                     (unsigned)ctx->bf_rc_rates[0], (unsigned)ctx->bf_rc_rates[1],
+                     (unsigned)ctx->bf_rc_rates[2], (unsigned)ctx->bf_srates[0],
+                     (unsigned)ctx->bf_srates[1], (unsigned)ctx->bf_srates[2]);
+        }
+        app_update_drone_info(ctx);
+        if (ctx->bf_have_pid && ctx->bf_have_rates)
+            printf("mt_app: BF_PID pids=%s rates=%s\n", ctx->bf_pid_str, ctx->bf_rates_str);
+    }
+#else
+    (void)ctx;
+#endif
+}
+
+static void app_sync_gfx_from_ui(app_ctx *ctx) {
+    ui_gfx_settings g;
+    ui_vtx_settings vx;
+    if (!ctx->ui || !ctx->ui_ready)
+        return;
+    ui_gfx_get(ctx->ui, &g);
+    ui_vtx_get(ctx->ui, &vx);
+    if (memcmp(&g, &ctx->applied_gfx, sizeof(g)) != 0) {
+        int rw = 1280, rh = 720;
+        uint8_t old_quality = ctx->applied_gfx.quality;
+        ctx->applied_gfx = g;
+        ctx->settings.gfx = g;
+        /* Разрешение/режим окна применяются при следующем запуске. */
+        if (g.quality != old_quality) {
+            ctx->opt.internal_scale_pct = ui_gfx_quality_scale_pct(g.quality);
+            ctx->settings.internal_scale_pct = (uint8_t)ctx->opt.internal_scale_pct;
+            ctx->scene.vl_cfg.feature_mask =
+                mt_post_feature_mask((mt_post_profile)(g.quality % 3u));
+            if (ctx->rr_ready && ctx->gl_ready_now && g.quality != ctx->opt.quality_current) {
+                rr_set_quality((rr_quality)g.quality);
+                ctx->opt.quality_current = g.quality;
+            }
+        }
+        ctx->opt.vsync = g.vsync ? 1 : 0;
+        if (ctx->gl && ctx->gl_ready_now) {
+            mt_app_gl_set_vsync(ctx->gl, g.vsync ? 1 : 0);
+            ctx->vsync_eff = mt_app_gl_vsync(ctx->gl);
+        }
+        (void)ui_gfx_resolution_get(g.resolution_idx, &rw, &rh);
+        printf("mt_app: GFX_APPLIED res=%dx%d window_mode=%s quality=%s scale=%d vsync=%u "
+               "hud=%u osd=%u osd_mode=%s\n",
+               rw, rh, ui_gfx_window_mode_name(g.window_mode), ui_gfx_quality_name(g.quality),
+               ctx->opt.internal_scale_pct, (unsigned)g.vsync, (unsigned)g.hud, (unsigned)g.osd,
+               g.osd_readable ? "readable" : "realistic");
+    }
+    if (memcmp(&vx, &ctx->applied_vtx, sizeof(vx)) != 0) {
+        ctx->applied_vtx = vx;
+        ctx->settings.vtx = vx;
+        app_apply_vtx_power(ctx);
+        printf("mt_app: VTX_POWER dbm=%u override=%u\n", (unsigned)vx.vtx_power_dbm,
+               (unsigned)vx.vtx_power_override);
+    }
+    if (ctx->settings.s.osd_alpha_pct != (uint8_t)ctx->osd_palette_state) {
+        ctx->osd_palette_state = (uint32_t)ctx->settings.s.osd_alpha_pct;
+        if (ctx->rr_ready)
+            app_apply_osd_palette(ctx);
+    }
+}
+
 /* ----------------------------------------------------------- scenario keys */
 
 typedef struct {
@@ -328,13 +602,13 @@ static const scen_key g_keys_stage4[] = {
     {128, MT_APP_KEY_CONFIRM, 1}, {129, MT_APP_KEY_CONFIRM, 0}};
 
 static const scen_key g_keys_bando[] = {
-    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0}, {16, MT_APP_KEY_LEFT, 1},
-    {17, MT_APP_KEY_LEFT, 0},    {20, MT_APP_KEY_DOWN, 1},    {21, MT_APP_KEY_DOWN, 0},
-    {24, MT_APP_KEY_CONFIRM, 1}, {25, MT_APP_KEY_CONFIRM, 0}, {98, MT_APP_KEY_PAUSE, 1},
-    {99, MT_APP_KEY_PAUSE, 0},   {104, MT_APP_KEY_DOWN, 1},   {105, MT_APP_KEY_DOWN, 0},
-    {106, MT_APP_KEY_DOWN, 1},   {107, MT_APP_KEY_DOWN, 0},   {108, MT_APP_KEY_DOWN, 1},
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},  {16, MT_APP_KEY_LEFT, 1},
+    {17, MT_APP_KEY_LEFT, 0},    {20, MT_APP_KEY_DOWN, 1},     {21, MT_APP_KEY_DOWN, 0},
+    {24, MT_APP_KEY_CONFIRM, 1}, {25, MT_APP_KEY_CONFIRM, 0},  {98, MT_APP_KEY_PAUSE, 1},
+    {99, MT_APP_KEY_PAUSE, 0},   {104, MT_APP_KEY_DOWN, 1},    {105, MT_APP_KEY_DOWN, 0},
+    {106, MT_APP_KEY_DOWN, 1},   {107, MT_APP_KEY_DOWN, 0},    {108, MT_APP_KEY_DOWN, 1},
     {109, MT_APP_KEY_DOWN, 0},   {110, MT_APP_KEY_CONFIRM, 1}, {111, MT_APP_KEY_CONFIRM, 0},
-    {114, MT_APP_KEY_RIGHT, 1},  {115, MT_APP_KEY_RIGHT, 0},  {116, MT_APP_KEY_CONFIRM, 1},
+    {114, MT_APP_KEY_RIGHT, 1},  {115, MT_APP_KEY_RIGHT, 0},   {116, MT_APP_KEY_CONFIRM, 1},
     {117, MT_APP_KEY_CONFIRM, 0}};
 
 static const scen_key g_keys_settings[] = {
@@ -346,6 +620,34 @@ static const scen_key g_keys_settings[] = {
     {29, MT_APP_KEY_TAB_NEXT, 0}, {30, MT_APP_KEY_TAB_NEXT, 1}, {31, MT_APP_KEY_TAB_NEXT, 0},
     {34, MT_APP_KEY_DOWN, 1},     {35, MT_APP_KEY_DOWN, 0},     {36, MT_APP_KEY_RIGHT, 1},
     {37, MT_APP_KEY_RIGHT, 0},    {40, MT_APP_KEY_BACK, 1},     {41, MT_APP_KEY_BACK, 0}};
+
+/* T-098: интерфейс (FPS/индикаторы) -> графика (разрешение/режим/качество/
+ * VSync/HUD/OSD/режим OSD/скан-линии/CRT) -> мощность VTX -> сохранение. */
+static const scen_key g_keys_settings_gfx[] = {
+    {5, MT_APP_KEY_DOWN, 1},       {6, MT_APP_KEY_DOWN, 0},       {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},    {12, MT_APP_KEY_DOWN, 1},      {13, MT_APP_KEY_DOWN, 0},
+    {16, MT_APP_KEY_DOWN, 1},      {17, MT_APP_KEY_DOWN, 0},      {20, MT_APP_KEY_DOWN, 1},
+    {21, MT_APP_KEY_DOWN, 0},      {24, MT_APP_KEY_DOWN, 1},      {25, MT_APP_KEY_DOWN, 0},
+    {28, MT_APP_KEY_DOWN, 1},      {29, MT_APP_KEY_DOWN, 0},      {32, MT_APP_KEY_RIGHT, 1},
+    {33, MT_APP_KEY_RIGHT, 0},     {36, MT_APP_KEY_DOWN, 1},      {37, MT_APP_KEY_DOWN, 0},
+    {40, MT_APP_KEY_RIGHT, 1},     {41, MT_APP_KEY_RIGHT, 0},     {44, MT_APP_KEY_TAB_NEXT, 1},
+    {45, MT_APP_KEY_TAB_NEXT, 0},  {48, MT_APP_KEY_RIGHT, 1},     {49, MT_APP_KEY_RIGHT, 0},
+    {52, MT_APP_KEY_DOWN, 1},      {53, MT_APP_KEY_DOWN, 0},      {56, MT_APP_KEY_RIGHT, 1},
+    {57, MT_APP_KEY_RIGHT, 0},     {60, MT_APP_KEY_DOWN, 1},      {61, MT_APP_KEY_DOWN, 0},
+    {64, MT_APP_KEY_RIGHT, 1},     {65, MT_APP_KEY_RIGHT, 0},     {68, MT_APP_KEY_DOWN, 1},
+    {69, MT_APP_KEY_DOWN, 0},      {72, MT_APP_KEY_LEFT, 1},      {73, MT_APP_KEY_LEFT, 0},
+    {76, MT_APP_KEY_DOWN, 1},      {77, MT_APP_KEY_DOWN, 0},      {80, MT_APP_KEY_RIGHT, 1},
+    {81, MT_APP_KEY_RIGHT, 0},     {84, MT_APP_KEY_DOWN, 1},      {85, MT_APP_KEY_DOWN, 0},
+    {88, MT_APP_KEY_RIGHT, 1},     {89, MT_APP_KEY_RIGHT, 0},     {92, MT_APP_KEY_DOWN, 1},
+    {93, MT_APP_KEY_DOWN, 0},      {96, MT_APP_KEY_RIGHT, 1},     {97, MT_APP_KEY_RIGHT, 0},
+    {100, MT_APP_KEY_DOWN, 1},     {101, MT_APP_KEY_DOWN, 0},     {104, MT_APP_KEY_DOWN, 1},
+    {105, MT_APP_KEY_DOWN, 0},     {108, MT_APP_KEY_RIGHT, 1},    {109, MT_APP_KEY_RIGHT, 0},
+    {112, MT_APP_KEY_DOWN, 1},     {113, MT_APP_KEY_DOWN, 0},     {116, MT_APP_KEY_RIGHT, 1},
+    {117, MT_APP_KEY_RIGHT, 0},    {120, MT_APP_KEY_TAB_NEXT, 1}, {121, MT_APP_KEY_TAB_NEXT, 0},
+    {124, MT_APP_KEY_TAB_NEXT, 1}, {125, MT_APP_KEY_TAB_NEXT, 0}, {128, MT_APP_KEY_DOWN, 1},
+    {129, MT_APP_KEY_DOWN, 0},     {132, MT_APP_KEY_DOWN, 1},     {133, MT_APP_KEY_DOWN, 0},
+    {136, MT_APP_KEY_RIGHT, 1},    {137, MT_APP_KEY_RIGHT, 0},    {140, MT_APP_KEY_BACK, 1},
+    {141, MT_APP_KEY_BACK, 0}};
 
 static const scen_key g_keys_calib[] = {
     {5, MT_APP_KEY_DOWN, 1},
@@ -408,7 +710,7 @@ static const scen_key g_keys_select[] = {
     {15, MT_APP_KEY_DOWN, 0},     {18, MT_APP_KEY_UP, 1},       {19, MT_APP_KEY_UP, 0},
     {22, MT_APP_KEY_TAB_NEXT, 1}, {23, MT_APP_KEY_TAB_NEXT, 0}, {26, MT_APP_KEY_DOWN, 1},
     {27, MT_APP_KEY_DOWN, 0},     {30, MT_APP_KEY_TAB_PREV, 1}, {31, MT_APP_KEY_TAB_PREV, 0},
-    {34, MT_APP_KEY_TAB_NEXT, 1}, {35, MT_APP_KEY_TAB_NEXT, 0},     {50, MT_APP_KEY_CONFIRM, 1},
+    {34, MT_APP_KEY_TAB_NEXT, 1}, {35, MT_APP_KEY_TAB_NEXT, 0}, {50, MT_APP_KEY_CONFIRM, 1},
     {51, MT_APP_KEY_CONFIRM, 0}};
 
 /* T-097 (PP2): двойной клик по карточке уровня запускает полёт; одиночный — только выбор. */
@@ -479,8 +781,7 @@ static void app_profile_frame(app_profile *p, uint64_t now_ns) {
             p->stalls_250ms++;
         if (p->sample_count < APP_PROFILE_SAMPLES) {
             uint64_t us = (d + 500ull) / 1000ull;
-            p->samples_us[p->sample_count++] =
-                (us > 4000000000ull) ? 4000000000u : (uint32_t)us;
+            p->samples_us[p->sample_count++] = (us > 4000000000ull) ? 4000000000u : (uint32_t)us;
         }
     }
     p->prev_ns = now_ns;
@@ -498,12 +799,15 @@ static double app_profile_percentile_ms(const app_profile *p, int pct) {
     static uint32_t sorted[APP_PROFILE_SAMPLES];
     uint32_t i;
     uint32_t idx;
-    if (n == 0u) return 0.0;
-    if (n > APP_PROFILE_SAMPLES) n = APP_PROFILE_SAMPLES;
+    if (n == 0u)
+        return 0.0;
+    if (n > APP_PROFILE_SAMPLES)
+        n = APP_PROFILE_SAMPLES;
     memcpy(sorted, p->samples_us, (size_t)n * sizeof(uint32_t));
     qsort(sorted, n, sizeof(uint32_t), app_profile_cmp_u32);
     idx = (uint32_t)(((uint64_t)(n - 1u) * (uint64_t)pct + 99ull) / 100ull);
-    if (idx >= n) idx = n - 1u;
+    if (idx >= n)
+        idx = n - 1u;
     i = idx;
     return (double)sorted[i] / 1000.0;
 }
@@ -523,12 +827,10 @@ static void app_profile_print(const app_profile *p, const app_options *o) {
            "stalls_100ms=%u stalls_250ms=%u window_mode=%s internal_scale_pct=%d "
            "visibility=%s visibility_strength=%.3f\n",
            (unsigned)p->frames, mean_ms, app_profile_percentile_ms(p, 50),
-           app_profile_percentile_ms(p, 95), (double)p->max_ns / 1e6,
-           (unsigned)p->stalls_50ms,
+           app_profile_percentile_ms(p, 95), (double)p->max_ns / 1e6, (unsigned)p->stalls_50ms,
            (unsigned)p->stalls_100ms, (unsigned)p->stalls_250ms,
            mt_app_window_mode_name(o ? o->window_mode : MT_APP_WINDOW_WINDOW),
-           o ? o->internal_scale_pct : 100,
-           o ? visibility_mode_name(o->visibility_mode) : "off",
+           o ? o->internal_scale_pct : 100, o ? visibility_mode_name(o->visibility_mode) : "off",
            o ? visibility_reported_strength(o) : 0.0);
 }
 
@@ -554,6 +856,8 @@ static const char *scenario_name(app_scenario s) {
         return "restart";
     case SCEN_DBLCLICK:
         return "dblclick";
+    case SCEN_SETTINGS_GFX:
+        return "settings-gfx";
     default:
         return "none";
     }
@@ -567,6 +871,8 @@ static int scenario_default_frames(app_scenario s) {
         return 140;
     case SCEN_SETTINGS:
         return 50;
+    case SCEN_SETTINGS_GFX:
+        return 150;
     case SCEN_CALIB:
         return 100;
     case SCEN_INPUT:
@@ -745,6 +1051,29 @@ static void rc_frame_to_fc(const mt_rc_frame *in, fc_rc_input *out) {
     out->channel_count = in->channel_count ? in->channel_count : 16u;
 }
 
+/* T-098 (Q12): режим стиков реально меняет назначение осей полёта.
+ * hid_to_rc: rc_us[0]=roll, [1]=pitch, [2]=yaw, [3]=throttle (Mode 2 по умолчанию). */
+static void app_apply_stick_mode(const app_ctx *ctx, mt_rc_frame *rf) {
+    uint8_t mode = ctx->settings.s.stick_mode & 3u;
+    uint16_t tmp;
+    if (mode == 1u) { /* Mode 1: left pitch/yaw, right throttle/roll */
+        tmp = rf->rc_us[1];
+        rf->rc_us[1] = rf->rc_us[3];
+        rf->rc_us[3] = tmp;
+    } else if (mode == 2u) { /* Mode 3: left roll/pitch, right throttle/yaw */
+        tmp = rf->rc_us[0];
+        rf->rc_us[0] = rf->rc_us[2];
+        rf->rc_us[2] = tmp;
+        tmp = rf->rc_us[1];
+        rf->rc_us[1] = rf->rc_us[3];
+        rf->rc_us[3] = tmp;
+    } else if (mode == 3u) { /* Mode 4: left throttle/roll, right pitch/yaw */
+        tmp = rf->rc_us[0];
+        rf->rc_us[0] = rf->rc_us[2];
+        rf->rc_us[2] = tmp;
+    }
+}
+
 static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     app_sim *s = &ctx->sim;
     cp_esc_input in;
@@ -756,6 +1085,7 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         memset(&rf, 0, sizeof(rf));
         if (hid_tick_begin((mt_tick_t)ctx->app_tick, &ts) == 0) {
             hid_to_rc(&ts, &rf);
+            app_apply_stick_mode(ctx, &rf);
             rc_frame_to_fc(&rf, &s->rc);
         }
     }
@@ -1126,7 +1456,8 @@ static int scene_rebind(app_ctx *ctx, const char *preset_path, char *err, size_t
     cp_get_state(ctx->sim.world, &ctx->sim.st);
     mt_vl_config_default(&ctx->scene.vl_cfg);
     mt_vl_config_apply_preset(&ctx->scene.vl_cfg, &ctx->scene.pvl);
-    ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_MEDIUM);
+    ctx->scene.vl_cfg.feature_mask =
+        mt_post_feature_mask((mt_post_profile)(ctx->settings.gfx.quality % 3u));
     if (ctx->opt.snr_override_set)
         mt_vl_set_fixed_snr(&ctx->scene.vl_cfg, ctx->opt.snr_override_db);
     mt_vl_state_init(&ctx->scene.vl_state);
@@ -1135,6 +1466,9 @@ static int scene_rebind(app_ctx *ctx, const char *preset_path, char *err, size_t
     ctx->font_loaded = 0;
     snprintf(ctx->preset_path_storage, sizeof(ctx->preset_path_storage), "%s", preset_path);
     ctx->opt.preset_path = ctx->preset_path_storage;
+    app_update_drone_info(ctx);
+    app_apply_vtx_power(ctx);
+    app_bf_request_info(ctx);
     return 0;
 }
 
@@ -1219,8 +1553,11 @@ static int build_frame(app_ctx *ctx, int width, int height, float dt_s, int gl_r
         return 0;
     if (ofr)
         ctx->osd_frames++;
-    osd_visible =
-        (ofr && ctx->font_loaded && !(ctx->uist.flags & UI_STATE_FLAG_OSD_HIDDEN)) ? 1 : 0;
+    osd_visible = (ofr && ctx->font_loaded && !(ctx->uist.flags & UI_STATE_FLAG_OSD_HIDDEN) &&
+                   ctx->applied_gfx.osd)
+                      ? 1
+                      : 0;
+    ctx->last_osd_visible = osd_visible;
 
     memset(fd, 0, sizeof(*fd));
     fd->struct_size = (uint32_t)sizeof(*fd);
@@ -1238,7 +1575,7 @@ static int build_frame(app_ctx *ctx, int width, int height, float dt_s, int gl_r
         fd->flags |= RR_FLAG_OSD;
     if (gl_ready && ctx->opt.vsync)
         fd->flags |= RR_FLAG_VSYNC;
-    if (fd->osd && ctx->opt.osd_readable)
+    if (fd->osd && (ctx->applied_gfx.osd_readable || ctx->opt.osd_readable))
         fd->flags |= RR_FLAG_OSD_READABLE;
     if (capture)
         fd->flags |= RR_FLAG_CAPTURE;
@@ -1478,9 +1815,8 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         if (ctx->opt.scenario == SCEN_STAGE4 || ctx->opt.scenario == SCEN_STAGE4_BANDO ||
             ctx->opt.scenario == SCEN_INPUT) {
             uint64_t ft = ctx->sim.fc_tick;
-            uint16_t tus = (ft < MT_APP_SCEN_THROTTLE_TICKS)
-                               ? 1000u
-                               : (uint16_t)ctx->opt.throttle_us;
+            uint16_t tus =
+                (ft < MT_APP_SCEN_THROTTLE_TICKS) ? 1000u : (uint16_t)ctx->opt.throttle_us;
             if (ft < MT_APP_SCEN_THROTTLE_TICKS) {
                 a[0] = 1024;
                 a[1] = 1024;
@@ -1678,6 +2014,7 @@ static void app_poll_ui_events(app_ctx *ctx) {
             app_log_ui_event(ctx, &evs[i]);
         }
     }
+    app_sync_gfx_from_ui(ctx);
 }
 
 static void app_reset_flight(app_ctx *ctx) {
@@ -1696,6 +2033,7 @@ static void app_reset_flight(app_ctx *ctx) {
     mt_cam_vib_init(&ctx->scene.vib);
     ctx->font_loaded = 0;
     ctx->last_font_rev = 0xFFFFFFFFu;
+    app_bf_request_info(ctx);
 }
 
 static int app_try_restart(app_ctx *ctx) {
@@ -1810,6 +2148,7 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
     }
     if (req & UI_REQ_SAVE_SETTINGS) {
         int ok = 0;
+        app_sync_gfx_from_ui(ctx);
         if (!ctx->settings.disabled) {
             char serr[256];
             ok = (app_settings_save(&ctx->settings, &ctx->uist, serr, sizeof(serr)) == 0) ? 1 : 0;
@@ -1863,6 +2202,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
     case SCEN_SETTINGS:
         keys = g_keys_settings;
         n = sizeof(g_keys_settings) / sizeof(g_keys_settings[0]);
+        break;
+    case SCEN_SETTINGS_GFX:
+        keys = g_keys_settings_gfx;
+        n = sizeof(g_keys_settings_gfx) / sizeof(g_keys_settings_gfx[0]);
         break;
     case SCEN_CALIB:
         keys = g_keys_calib;
@@ -1929,7 +2272,7 @@ static int app_build_ui_frame(app_ctx *ctx, int width, int height, int gl_ready,
     fin.osd = ctx->sim.fc ? fc_osd_get(ctx->sim.fc) : NULL;
     fin.cells_series = ctx->desc.powertrain.battery.cells_series;
     fin.units_aviation = ctx->settings.s.units;
-    fin.flags = (uint8_t)UI_FRAME_OSD_VISIBLE;
+    fin.flags = ctx->applied_gfx.osd ? (uint8_t)UI_FRAME_OSD_VISIBLE : 0u;
     if (ctx->uist.flags & UI_STATE_FLAG_SHOW_HINTS)
         fin.flags |= (uint8_t)UI_FRAME_DRAW_HINTS;
     fin.perf_fps = ctx->ui_fps_est ? ctx->ui_fps_est : 60u;
@@ -1973,6 +2316,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     mt_input_sample hs;
     ui_pointer pin;
 
+    ctx->gl_ready_now = gl_ready;
     if (ctx->opt.scenario != SCEN_NONE)
         app_apply_scenario_keys(ctx, frame_no);
     app_apply_scenario_pointer(ctx, frame_no);
@@ -1991,6 +2335,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
         if (sim_running && ctx->sim.world && ctx->sim.fc)
             sim_step_tick(ctx, hid_enabled);
     }
+    app_bf_poll_info(ctx);
 
     memset(&in, 0, sizeof(in));
     memset(&pin, 0, sizeof(pin));
@@ -2037,8 +2382,8 @@ static void usage(FILE *out) {
     fprintf(out, "usage: mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]\n"
                  "              [--width W] [--height H] [--frames N]\n"
                  "              [--headless | --smoke]\n"
-                 "              [--scenario none|stage4|stage4-bando|settings|calib|input|quit|"
-                 "select|snr|restart|dblclick]\n"
+                 "              [--scenario none|stage4|stage4-bando|settings|settings-gfx|calib|"
+                 "input|quit|select|snr|restart|dblclick]\n"
                  "              [--settings <file>] [--no-save] [--snr <dB>]\n"
                  "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
                  "              [--input auto|synthetic|keyboard]\n"
@@ -2163,6 +2508,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_RESTART;
     else if (strcmp(s, "dblclick") == 0)
         *out = SCEN_DBLCLICK;
+    else if (strcmp(s, "settings-gfx") == 0 || strcmp(s, "settings_gfx") == 0)
+        *out = SCEN_SETTINGS_GFX;
     else
         return 0;
     return 1;
@@ -2198,6 +2545,33 @@ static const char *hid_mode_name(const app_ctx *ctx) {
     if (ctx->hid_opened)
         return "device";
     return "none";
+}
+
+static void app_apply_settings_to_options(app_ctx *ctx) {
+    app_options *o = &ctx->opt;
+    const ui_gfx_settings *g = &ctx->settings.gfx;
+    if (!o->width_set && !o->height_set) {
+        int rw = 1280, rh = 720;
+        (void)ui_gfx_resolution_get(g->resolution_idx, &rw, &rh);
+        o->width = rw;
+        o->height = rh;
+    }
+    if (!o->window_mode_set)
+        o->window_mode = (mt_app_window_mode)(g->window_mode % 3u);
+    if (!o->vsync_set)
+        o->vsync = g->vsync ? 1 : 0;
+    if (!o->internal_scale_set) {
+        int sc = ctx->settings.internal_scale_pct ? (int)ctx->settings.internal_scale_pct
+                                                  : ui_gfx_quality_scale_pct(g->quality);
+        if (sc < 25 || sc > 200)
+            sc = ui_gfx_quality_scale_pct(g->quality);
+        o->internal_scale_pct = sc;
+    }
+    o->quality_current = (uint8_t)(g->quality % 3u);
+    ctx->applied_gfx = *g;
+    ctx->applied_vtx = ctx->settings.vtx;
+    ctx->osd_palette_state = (uint32_t)ctx->settings.s.osd_alpha_pct;
+    ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask((mt_post_profile)(g->quality % 3u));
 }
 
 static int setup_ui(app_ctx *ctx, int width, int height) {
@@ -2237,6 +2611,8 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
     ctx->uist.level_id = (uint32_t)lid;
     ctx->uist.level_cursor = (uint32_t)lid;
     ctx->ui_ready = 1;
+    app_update_drone_info(ctx);
+    app_apply_vtx_power(ctx);
     printf("mt_app: UI screen=%s settings=%s lang=%u preset=%d level=%d\n",
            ui_screen_id(ctx->uist.screen), settings_source_name(ctx->settings.source),
            (unsigned)ctx->settings.s.lang, pid, lid);
@@ -2291,6 +2667,8 @@ static uint64_t osd_frame_hash(const fc_osd_frame *f) {
 static void print_summary(app_ctx *ctx, const char *mode, int width, int height, int frames,
                           double fps, double ms, int vsync_eff) {
     int hid_connected = 0;
+    int gfx_rw = 1280, gfx_rh = 720;
+    (void)ui_gfx_resolution_get(ctx->settings.gfx.resolution_idx, &gfx_rw, &gfx_rh);
     if (ctx->hid_ready) {
         mt_input_tick_sample ts;
         memset(&ts, 0, sizeof(ts));
@@ -2312,16 +2690,15 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                "respawns=%u crashes=%u nan=%u ",
                mode, mt_app_window_mode_name(ctx->opt.window_mode), ctx->opt.internal_scale_pct,
                visibility_mode_name(ctx->opt.visibility_mode),
-               visibility_reported_strength(&ctx->opt),
-               ctx->opt.visibility_contrast_strength, ctx->opt.visibility_presharp_strength,
-               ctx->opt.level_path, ctx->opt.preset_path, width, height, frames,
-               (unsigned long long)ctx->sim.tick_count,
+               visibility_reported_strength(&ctx->opt), ctx->opt.visibility_contrast_strength,
+               ctx->opt.visibility_presharp_strength, ctx->opt.level_path, ctx->opt.preset_path,
+               width, height, frames, (unsigned long long)ctx->sim.tick_count,
                (double)ctx->sim.tick_count / (double)MT_TICK_HZ,
                (unsigned long long)cp_state_hash(ctx->sim.world),
                (unsigned long long)fc_state_hash(ctx->sim.fc), (double)ctx->last_snr_db,
                ctx->scene.vl_cfg.snr_fixed ? 1 : 0, (double)ctx->scene.vl_cfg.snr_fixed_db,
-               (unsigned)ctx->snr_manual_changes,
-               (unsigned)ctx->last_font_rev, (unsigned)ctx->font_loads, ctx->font_loaded ? 1 : 0,
+               (unsigned)ctx->snr_manual_changes, (unsigned)ctx->last_font_rev,
+               (unsigned)ctx->font_loads, ctx->font_loaded ? 1 : 0,
                (unsigned)osd_nonblank_cells(ofr), (unsigned long long)osd_frame_hash(ofr),
                (unsigned)(ofr ? ofr->seq : 0u), (unsigned)ctx->osd_frames,
                (double)ctx->desc.spawn_pos.y, (double)ctx->sim.st.pose.pos.x,
@@ -2331,7 +2708,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                (unsigned)ctx->sim.nan_count);
     }
     if (strcmp(mode, "window") == 0) {
-        printf("vsync=%d draw_calls=%u triangles=%u vram_kb=%u fps=%.2f frame_ms=%.3f ", vsync_eff,
+        int vs = ctx->gl ? ctx->vsync_eff : vsync_eff;
+        printf("vsync=%d draw_calls=%u triangles=%u vram_kb=%u fps=%.2f frame_ms=%.3f ", vs,
                (unsigned)ctx->stats.draw_calls, (unsigned)ctx->stats.triangles,
                (unsigned)ctx->stats.vram_estimate_kb, fps, ms);
     }
@@ -2343,7 +2721,10 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "asset_vram=%u settings_source=%s settings_lang=%u settings_units=%u "
         "settings_hud=%u settings_osd=%u settings_stick_mode=%u settings_indicators=%u "
         "settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u hid_mode=%s "
-        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u\n",
+        "hid_connected=%d fc_armed=%d rc_thr_us=%u rc_arm_us=%u "
+        "gfx_quality=%u gfx_vsync=%u gfx_hud=%u gfx_osd=%u gfx_osd_mode=%u gfx_scanlines=%u "
+        "gfx_crt=%u gfx_fps=%u gfx_window_mode=%s gfx_res=%dx%d osd_visible=%u "
+        "vtx_power_dbm=%.1f vtx_preset_dbm=%.1f bf_pid_valid=%u bf_pid=%s bf_rates=%s\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
         (unsigned)ctx->ui_stats.cmds, (unsigned)ctx->ui_stats.quads, (unsigned)ctx->ui_stats.texts,
         (unsigned)ctx->ui_stats.lines, (unsigned)ctx->ui_stats.text_bytes,
@@ -2357,7 +2738,17 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.s.stick_mode, (unsigned)ctx->settings.s.show_stick_indicators,
         (unsigned)ctx->settings.saves, (unsigned)ctx->settings.hid_saves, ctx->hid_profile_loaded,
         hid_mode_name(ctx), hid_connected, (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0,
-        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4]);
+        (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[4],
+        (unsigned)(ctx->settings.gfx.quality % 3u), (unsigned)(ctx->settings.gfx.vsync ? 1u : 0u),
+        (unsigned)(ctx->settings.gfx.hud ? 1u : 0u), (unsigned)(ctx->settings.gfx.osd ? 1u : 0u),
+        (unsigned)(ctx->settings.gfx.osd_readable ? 1u : 0u),
+        (unsigned)(ctx->settings.gfx.scanlines ? 1u : 0u),
+        (unsigned)(ctx->settings.gfx.crt > 2u ? 2u : ctx->settings.gfx.crt),
+        (unsigned)(ctx->settings.s.show_fps ? 1u : 0u),
+        ui_gfx_window_mode_name(ctx->settings.gfx.window_mode), gfx_rw, gfx_rh,
+        (unsigned)ctx->last_osd_visible, (double)ctx->scene.vl_cfg.link.tx_power_dbm,
+        (double)ctx->scene.pvl.tx_power_dbm, (unsigned)(ctx->bf_have_pid ? 1u : 0u),
+        ctx->bf_have_pid ? ctx->bf_pid_str : "-", ctx->bf_have_rates ? ctx->bf_rates_str : "-");
 }
 
 /* --------------------------------------------------------------- main */
@@ -2422,11 +2813,13 @@ int main(int argc, char **argv) {
                 err_msg("MT-E-ARG", "--width expects 1..%d", APP_MAX_DIM);
                 return 1;
             }
+            o->width_set = 1;
         } else if (strcmp(a, "--height") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, APP_MAX_DIM, &o->height)) {
                 err_msg("MT-E-ARG", "--height expects 1..%d", APP_MAX_DIM);
                 return 1;
             }
+            o->height_set = 1;
         } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 0, 10000000, &o->frames)) {
                 err_msg("MT-E-ARG", "--frames expects 0..10000000");
@@ -2442,22 +2835,23 @@ int main(int argc, char **argv) {
                 err_msg("MT-E-ARG", "--vsync expects 0 or 1");
                 return 1;
             }
+            o->vsync_set = 1;
         } else if (strcmp(a, "--window-mode") == 0 && i + 1 < argc) {
             if (!mt_app_window_mode_parse(argv[++i], &o->window_mode)) {
-                err_msg("MT-E-ARG",
-                        "--window-mode expects window|borderless|fullscreen "
-                        "(aliases: windowed, full)");
+                err_msg("MT-E-ARG", "--window-mode expects window|borderless|fullscreen "
+                                    "(aliases: windowed, full)");
                 return 1;
             }
+            o->window_mode_set = 1;
         } else if (strcmp(a, "--internal-scale") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 25, 200, &o->internal_scale_pct)) {
                 err_msg("MT-E-ARG", "--internal-scale expects 25..200 (percent)");
                 return 1;
             }
+            o->internal_scale_set = 1;
         } else if (strcmp(a, "--visibility") == 0 && i + 1 < argc) {
             if (!parse_visibility_mode(argv[++i], &o->visibility_mode)) {
-                err_msg("MT-E-ARG",
-                        "--visibility expects off|contrast|presharp|contrast_presharp");
+                err_msg("MT-E-ARG", "--visibility expects off|contrast|presharp|contrast_presharp");
                 return 1;
             }
         } else if (strcmp(a, "--visibility-strength") == 0 && i + 1 < argc) {
@@ -2467,18 +2861,14 @@ int main(int argc, char **argv) {
             }
             o->visibility_strength_set = 1;
         } else if (strcmp(a, "--visibility-contrast-strength") == 0 && i + 1 < argc) {
-            if (!parse_double_arg(argv[++i], 0.0, 2.0,
-                                  &o->visibility_contrast_strength)) {
-                err_msg("MT-E-ARG",
-                        "--visibility-contrast-strength expects 0..2");
+            if (!parse_double_arg(argv[++i], 0.0, 2.0, &o->visibility_contrast_strength)) {
+                err_msg("MT-E-ARG", "--visibility-contrast-strength expects 0..2");
                 return 1;
             }
             o->visibility_contrast_set = 1;
         } else if (strcmp(a, "--visibility-presharp-strength") == 0 && i + 1 < argc) {
-            if (!parse_double_arg(argv[++i], 0.0, 2.0,
-                                  &o->visibility_presharp_strength)) {
-                err_msg("MT-E-ARG",
-                        "--visibility-presharp-strength expects 0..2");
+            if (!parse_double_arg(argv[++i], 0.0, 2.0, &o->visibility_presharp_strength)) {
+                err_msg("MT-E-ARG", "--visibility-presharp-strength expects 0..2");
                 return 1;
             }
             o->visibility_presharp_set = 1;
@@ -2507,8 +2897,8 @@ int main(int argc, char **argv) {
             double v = strtod(sv, &end);
             if (end == sv || *end != '\0' ||
                 !(v >= (double)MT_VL_SNR_FIXED_MIN_DB && v <= (double)MT_VL_SNR_FIXED_MAX_DB)) {
-                err_msg("MT-E-ARG", "--snr expects %.0f..%.0f dB",
-                        (double)MT_VL_SNR_FIXED_MIN_DB, (double)MT_VL_SNR_FIXED_MAX_DB);
+                err_msg("MT-E-ARG", "--snr expects %.0f..%.0f dB", (double)MT_VL_SNR_FIXED_MIN_DB,
+                        (double)MT_VL_SNR_FIXED_MAX_DB);
                 return 1;
             }
             o->snr_override_set = 1;
@@ -2589,6 +2979,9 @@ int main(int argc, char **argv) {
         rc = 1;
         goto done;
     }
+    /* T-098: настройки из settings_ui.json применяются до/при создании окна и
+     * rr_init; явные CLI-опции имеют приоритет. */
+    app_apply_settings_to_options(&ctx);
     rc = app_hid_setup(&ctx, o->headless ? 0 : 1);
     if (rc != 0)
         goto done;
@@ -2658,6 +3051,7 @@ int main(int argc, char **argv) {
         goto done;
     }
     win_up = 1;
+    ctx.win = win;
     {
         int dw = 0;
         int dh = 0;
@@ -2681,7 +3075,9 @@ int main(int argc, char **argv) {
         goto done;
     }
     gl_up = 1;
+    ctx.gl = gl;
     vsync_eff = mt_app_gl_vsync(gl);
+    ctx.vsync_eff = vsync_eff;
     if (o->vsync && !vsync_eff) {
         fprintf(stderr, "warning: VSync requested but SDL_GL_SetSwapInterval failed "
                         "(continuing without VSync)\n");
@@ -2715,7 +3111,7 @@ int main(int argc, char **argv) {
     cfg.window = NULL;
     cfg.gl = NULL;
     cfg.dialect = RR_SHADER_GLSL120;
-    cfg.quality = RR_QUALITY_MEDIUM;
+    cfg.quality = (rr_quality)(ctx.settings.gfx.quality % 3u);
     cfg.flags = 0u;
     cfg.width = o->width;
     cfg.height = o->height;
@@ -2729,25 +3125,24 @@ int main(int argc, char **argv) {
         goto done;
     }
     rr_up = 1;
+    ctx.rr_ready = 1;
+    ctx.gl_ready_now = 1;
     {
         rr__visibility_controls vc;
         memset(&vc, 0, sizeof(vc));
         vc.struct_size = (uint32_t)sizeof(vc);
         vc.enabled = (o->visibility_mode != APP_VIS_OFF) ? 1u : 0u;
-        vc.contrast_strength =
-            (o->visibility_mode == APP_VIS_CONTRAST ||
-             o->visibility_mode == APP_VIS_CONTRAST_PRESHARP)
-                ? (float)o->visibility_contrast_strength
-                : 0.0f;
-        vc.presharp_strength =
-            (o->visibility_mode == APP_VIS_PRESHARP ||
-             o->visibility_mode == APP_VIS_CONTRAST_PRESHARP)
-                ? (float)o->visibility_presharp_strength
-                : 0.0f;
+        vc.contrast_strength = (o->visibility_mode == APP_VIS_CONTRAST ||
+                                o->visibility_mode == APP_VIS_CONTRAST_PRESHARP)
+                                   ? (float)o->visibility_contrast_strength
+                                   : 0.0f;
+        vc.presharp_strength = (o->visibility_mode == APP_VIS_PRESHARP ||
+                                o->visibility_mode == APP_VIS_CONTRAST_PRESHARP)
+                                   ? (float)o->visibility_presharp_strength
+                                   : 0.0f;
         rst = rr__core_visibility_controls_set(&vc);
         if (rst != RR_OK) {
-            err_msg("MT-E-ARG", "visibility controls rejected: %s",
-                    rr_last_error());
+            err_msg("MT-E-ARG", "visibility controls rejected: %s", rr_last_error());
             rc = 1;
             goto done;
         }
@@ -2774,7 +3169,8 @@ int main(int argc, char **argv) {
     }
     rr_osd_set_layout(0.0f, 0.0f, (float)MT_FPV_RASTER_W / (float)FC_OSD_COLS,
                       (float)MT_FPV_RASTER_H / (float)FC_OSD_ROWS);
-    rr_osd_set_palette(0xFFFAF5F2u, 0xE6140E0Bu, 0xB3BDA79Au);
+    app_apply_osd_palette(&ctx);
+    ctx.osd_palette_state = (uint32_t)ctx.settings.s.osd_alpha_pct;
     rr_osd_set_enabled(1u);
     if (app_ui_assets_load(&ctx.assets, MT_ASSETS_UI_DIR, 1, merr, sizeof(merr)) != 0) {
         err_msg("MT-E-IO", "UI assets: %s", merr);

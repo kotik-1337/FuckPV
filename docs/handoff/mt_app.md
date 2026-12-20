@@ -581,3 +581,47 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   2.1/-0.1/abc/3/abc (итого **104** проверки PASS); GL — прогон borderless/25% с combo
   (`visibility=contrast_presharp`, `visibility_strength=1.500`) PASS; e2e — **175** PASS.
 - Локальные замеры 9600 GT 1920×1080 и таблицы — `docs/perf/render_retro.md` §30.
+
+### T-098 (2026-12-20): применение и персистентность «Графика»/окно/OSD/HUD/VTX
+
+- **settings_ui.json (аддитивное расширение, `format_version` остался 1):**
+  добавлены объекты `"graphics"` (`resolution`/`resolution_idx`, `window_mode`,
+  `quality`, `internal_scale_pct`, `vsync`, `hud`, `osd`, `osd_mode`,
+  `scanlines`, `crt`, `camera_profile`) и `"drone"` (`vtx_power_dbm`,
+  `vtx_power_override`); старые поля `ui_settings` не изменялись; `settings_graphics.json`
+  не создаётся (зона T-114). `app_settings_load` (`setup_ui`) читает и применяет
+  их до создания окна/`rr_init`.
+- **Порядок применения:** явные CLI-опции (`--width/--height`, `--vsync`,
+  `--window-mode`, `--internal-scale`) имеют приоритет; иначе разрешение/
+  режим окна/VSync/качество/масштаб берутся из `settings_ui.json` до
+  `mt_app_window_create_ex` и `rr_init` (`rr_config.quality`,
+  `internal_scale_pct`). Разрешение и режим окна применяются при следующем
+  запуске (в текущем сеансе сохраняются и показываются в сводке).
+- **Live-применение (без перезапуска):** смена режима стиков (ремап осей в
+  `sim_step_tick`: Mode1 pitch↔throttle, Mode3 roll↔yaw+pitch↔throttle,
+  Mode4 roll↔yaw); качество — `rr_set_quality` + `feature_mask`
+  `mt_post_feature_mask`; VSync — `mt_app_gl_set_vsync`; HUD/OSD/OSD-режим и
+  FPS — флаги UI/`fd->osd`/`RR_FLAG_OSD_READABLE`; прозрачность OSD —
+  `rr_osd_set_palette` (масштаб альфы от значения 80 % по умолчанию, при 80 %
+  палитра бит-в-бит прежняя); мощность VTX — `vl_cfg.link.tx_power_dbm`
+  (доходит до `mt_vl_update`, отражается в сводке `vtx_power_dbm`).
+- **Betaflight PID/рейты (Q13):** в bf-сборке (`MT_FC_BACKEND_BETAFLIGHT`)
+  после `scene_rebind`/`app_reset_flight` асинхронно шлются MSP_PID (112) и
+  MSP_RC_TUNING (111) через `fc_msp_rx`; ответы парсятся из `fc_msp_poll`
+  без дополнительных тиков FC (MSP исключён из `fc_state_hash`), попадают в
+  `ui_drone_info` (read-only строка «PID и рейты») и в лог `BF_PID`/сводку
+  (`bf_pid_valid`, `bf_pid`, `bf_rates`). Cleanroom: `bf_pid_valid=0`, строка
+  остаётся post-MVP.
+- **Сценарий и тесты:** добавлен headless-сценарий `settings-gfx` (150
+  кадров: FPS/индикаторы → разрешение/окно/качество/VSync/HUD/OSD/режим
+  OSD/скан-линии/CRT → мощность VTX → сохранение). `test_mt_app.py`: дефолты
+  `gfx_*`/VTX из пресета 5" (27 dBm), сохранение/загрузка/приоритет CLI,
+  VTX 3" (23 dBm) из пресета, OSD/HUD off из файла (`osd_visible=0`),
+  реальный эффект Mode 1 (`rc_thr_us` меняется 1256→1500), условная проверка
+  BF PID для betaflight-бэкенда. Headless: **107 проверок PASS**, `mt_app_e2e` —
+  **231 проверка PASS** (cleanroom; `--mode headless`/`--mode e2e`), полный
+  `ctest -LE slow` — **55/55 PASS** (`mt_app_gl_smoke` SKIP 77 без SDL); полный
+  bf/GL — на CI.
+- **Ограничения:** реальный GL/окно и betaflight-сборка локально не
+  запускались (нет SDL/bf submodule в worktree); скан-линии/CRT только
+  сохраняются (подключение post — T-114/T-115); профиль камеры disabled (Q7).
