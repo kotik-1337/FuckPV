@@ -204,6 +204,12 @@ static uint8_t map_sdl_key(SDL_Keycode key, SDL_Keymod mod) {
         return (uint8_t)MT_APP_KEY_OSD_TOGGLE;
     case SDLK_F3:
         return (uint8_t)MT_APP_KEY_DEBUG;
+    case SDLK_LEFTBRACKET:
+    case SDLK_MINUS:
+        return (uint8_t)MT_APP_KEY_SNR_DOWN;
+    case SDLK_RIGHTBRACKET:
+    case SDLK_EQUALS:
+        return (uint8_t)MT_APP_KEY_SNR_UP;
     default:
         return (uint8_t)MT_APP_KEY_UNKNOWN;
     }
