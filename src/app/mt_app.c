@@ -88,7 +88,8 @@ typedef enum {
     SCEN_CALIB,
     SCEN_INPUT,
     SCEN_QUIT,
-    SCEN_SELECT
+    SCEN_SELECT,
+    SCEN_DBLCLICK
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -388,6 +389,21 @@ static const scen_key g_keys_select[] = {
     {34, MT_APP_KEY_TAB_NEXT, 1}, {35, MT_APP_KEY_TAB_NEXT, 0}, {50, MT_APP_KEY_CONFIRM, 1},
     {51, MT_APP_KEY_CONFIRM, 0}};
 
+/* T-097 (PP2): двойной клик по карточке уровня запускает полёт; одиночный — только выбор. */
+typedef struct {
+    int16_t frame;
+    int32_t x, y;
+    uint8_t buttons;
+    uint8_t connected;
+} scen_ptr;
+
+static const scen_key g_keys_dblclick[] = {{10, MT_APP_KEY_CONFIRM, 1},
+                                           {11, MT_APP_KEY_CONFIRM, 0}};
+
+static const scen_ptr g_ptr_dblclick[] = {{20, 700, 400, 1, 1},  {21, 700, 400, 0, 1},
+                                          {120, 700, 400, 1, 1}, {121, 700, 400, 0, 1},
+                                          {125, 700, 400, 1, 1}, {126, 700, 400, 0, 1}};
+
 typedef struct {
     int enabled;
     uint32_t frames;
@@ -451,6 +467,8 @@ static const char *scenario_name(app_scenario s) {
         return "quit";
     case SCEN_SELECT:
         return "select";
+    case SCEN_DBLCLICK:
+        return "dblclick";
     default:
         return "none";
     }
@@ -472,6 +490,8 @@ static int scenario_default_frames(app_scenario s) {
         return 30;
     case SCEN_SELECT:
         return 60;
+    case SCEN_DBLCLICK:
+        return 160;
     default:
         return 60;
     }
@@ -1701,12 +1721,31 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_select;
         n = sizeof(g_keys_select) / sizeof(g_keys_select[0]);
         break;
+    case SCEN_DBLCLICK:
+        keys = g_keys_dblclick;
+        n = sizeof(g_keys_dblclick) / sizeof(g_keys_dblclick[0]);
+        break;
     default:
         break;
     }
     for (i = 0u; i < n; i++) {
         if ((int)keys[i].frame == frame_no)
             app_push_key(ctx, keys[i].code, keys[i].pressed, 0);
+    }
+}
+
+/* T-097 (PP2): сценарий указателя для e2e двойного клика (координаты виртуального холста). */
+static void app_apply_scenario_pointer(app_ctx *ctx, int frame_no) {
+    size_t i;
+    if (ctx->opt.scenario != SCEN_DBLCLICK)
+        return;
+    for (i = 0u; i < sizeof(g_ptr_dblclick) / sizeof(g_ptr_dblclick[0]); i++) {
+        if ((int)g_ptr_dblclick[i].frame == frame_no) {
+            ctx->ptr_connected = g_ptr_dblclick[i].connected;
+            ctx->ptr_x = g_ptr_dblclick[i].x;
+            ctx->ptr_y = g_ptr_dblclick[i].y;
+            ctx->ptr_buttons = g_ptr_dblclick[i].buttons;
+        }
     }
 }
 
@@ -1769,6 +1808,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
 
     if (ctx->opt.scenario != SCEN_NONE)
         app_apply_scenario_keys(ctx, frame_no);
+    app_apply_scenario_pointer(ctx, frame_no);
     app_poll_ui_events(ctx);
     app_process_requests(ctx, gl_ready);
     app_poll_ui_events(ctx);
@@ -1827,20 +1867,20 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
 /* -------------------------------------------------------------- CLI/help */
 
 static void usage(FILE *out) {
-    fprintf(out,
-            "usage: mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]\n"
-            "              [--width W] [--height H] [--frames N]\n"
-            "              [--headless | --smoke]\n"
-            "              [--scenario none|stage4|stage4-bando|settings|calib|input|quit|select]\n"
-            "              [--settings <file>] [--no-save]\n"
-            "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
-            "              [--input auto|synthetic|keyboard]\n"
-            "              [--screenshot <out.png> [--force]] [--vsync 0|1]\n"
-            "              [--osd-readable] [--throttle-us N] [--profile] [--help]\n"
-            "  --headless/--smoke: без окна и GL (smoke-проверка сборки кадра)\n"
-            "  --scenario: детерминированный сценарий Stage 4 (UI/HID/OSD)\n"
-            "  --settings: settings_ui.json (по умолчанию settings_ui.json)\n"
-            "  --frames 0 (по умолчанию в окне без сценария): до закрытия окна\n");
+    fprintf(out, "usage: mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]\n"
+                 "              [--width W] [--height H] [--frames N]\n"
+                 "              [--headless | --smoke]\n"
+                 "              [--scenario "
+                 "none|stage4|stage4-bando|settings|calib|input|quit|select|dblclick]\n"
+                 "              [--settings <file>] [--no-save]\n"
+                 "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
+                 "              [--input auto|synthetic|keyboard]\n"
+                 "              [--screenshot <out.png> [--force]] [--vsync 0|1]\n"
+                 "              [--osd-readable] [--throttle-us N] [--profile] [--help]\n"
+                 "  --headless/--smoke: без окна и GL (smoke-проверка сборки кадра)\n"
+                 "  --scenario: детерминированный сценарий Stage 4 (UI/HID/OSD)\n"
+                 "  --settings: settings_ui.json (по умолчанию settings_ui.json)\n"
+                 "  --frames 0 (по умолчанию в окне без сценария): до закрытия окна\n");
 }
 
 static int resolve_preset_path(app_options *o) {
@@ -1879,6 +1919,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_QUIT;
     else if (strcmp(s, "select") == 0)
         *out = SCEN_SELECT;
+    else if (strcmp(s, "dblclick") == 0)
+        *out = SCEN_DBLCLICK;
     else
         return 0;
     return 1;
@@ -2496,6 +2538,8 @@ int main(int argc, char **argv) {
                 rc = 1;
                 goto done;
             }
+            if (ctx.ui)
+                mt_app_window_set_cursor(win, ctx.uist.hover_id != 0u ? 1 : 0);
             if (ctx.quit_requested)
                 break;
             st = rr_render_frame(&fd);
