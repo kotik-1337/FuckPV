@@ -19,13 +19,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
-        with:
-          python-version: "3.12"
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build cmake gcc binutils
+          sudo apt-get install -y python3 ninja-build cmake gcc binutils
+      - name: Check system python3
+        run: |
+          python3 --version
+          python3 -c "import sys; assert sys.version_info >= (3, 8), sys.version; print(sys.executable)"
       - name: Configure (default cleanroom)
         run: |
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
