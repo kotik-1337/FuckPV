@@ -154,8 +154,11 @@ static int run_case_ex(const case_t* c, uint16_t hover_override, int hold_overri
     double sum2_ss[3] = {0.0, 0.0, 0.0};
     double sum_pre[3] = {0.0, 0.0, 0.0};
     double sum_post[3] = {0.0, 0.0, 0.0};
+    double sum2_post[3] = {0.0, 0.0, 0.0};
     double sum_early[3] = {0.0, 0.0, 0.0};
     int n_pre = 0, n_post = 0, n_early = 0, n_ss = 0;
+    int disarmed_during = 0;
+    int disarm_tick = -1;
     mt_quat q_start = {0, 0, 0, 1};
     mt_quat q_end = {0, 0, 0, 1};
     int got_q = 0;
@@ -212,8 +215,23 @@ static int run_case_ex(const case_t* c, uint16_t hover_override, int hold_overri
             q_end = st.pose.rot;
         }
         if (t >= t_stick + t_len + 4000 && t < t_total) {
-            for (int k = 0; k < 3; k++) sum_post[k] += g[k];
+            for (int k = 0; k < 3; k++) {
+                sum_post[k] += g[k];
+                sum2_post[k] += g[k] * (double)g[k];
+            }
             n_post++;
+        }
+        /* T-133: в высоком yaw (mode 1, команда выше общего предела) BF с
+         * дефолтным runaway_takeoff_prevention снимает arm, когда pidSum >= 600
+         * держится >= 75 мс при вращении > 50 dps: команда выше физической
+         * тяги yaw, поэтому ошибка P + I растёт. Дальше аппарат летит по инерции
+         * без моторов. Фиксируем disarm, чтобы не требовать торможения от
+         * снятого с охраны FC и проверить только ограниченность/отсутствие
+         * раскачки (см. ниже). */
+        if (mode == 1 && fabsf(desired_rate(c)) > FC_PARITY_YAW_LIMIT_RPS && !disarmed_during &&
+            t >= t_stick && fo.flight_mode != (uint8_t)FC_FLIGHT_MODE_ARMED) {
+            disarmed_during = 1;
+            disarm_tick = t;
         }
     }
 
@@ -266,9 +284,33 @@ static int run_case_ex(const case_t* c, uint16_t hover_override, int hold_overri
     snprintf(msg, sizeof(msg), "%s %+.2f: quiet before stick (%.4f)", axn,
              (double)(c->sign * c->mag), (double)pre_max);
     CHECK(pre_max < 0.05f, msg);
-    snprintf(msg, sizeof(msg), "%s %+.2f: settles after release (%.4f)", axn,
-             (double)(c->sign * c->mag), (double)post_max);
-    CHECK(post_max < 0.25f, msg);
+    if (disarmed_during) {
+        /* T-133: FC снял arm защитой anti-taz в высоком yaw — торможение
+         * инерционного вращения не ожидается; проверяем ограниченность и
+         * отсутствие раскачки после отпускания (аналог steady-saturation). */
+        const float post_mean_axis =
+            (float)(sum_post[c->axis] / (double)(n_post ? n_post : 1));
+        const float post_var = (float)(sum2_post[c->axis] / (double)(n_post ? n_post : 1) -
+                                       (double)post_mean_axis * (double)post_mean_axis);
+        const float post_rms = sqrtf(post_var > 0.0f ? post_var : 0.0f);
+        printf("E2E %-5s s=%+.2f: disarmed during high yaw at tick %d (anti-taz), "
+               "post mean=%.3f rms=%.4f\n",
+               axn, (double)(c->sign * c->mag), disarm_tick, (double)post_mean_axis,
+               (double)post_rms);
+        snprintf(msg, sizeof(msg), "%s %+.2f: disarmed coast bounded after release (%.3f)",
+                 axn, (double)(c->sign * c->mag), (double)post_mean_axis);
+        CHECK(fabsf(post_mean_axis) <= FC_YAW_HIGH_MAX_RPS + 0.5f, msg);
+        snprintf(msg, sizeof(msg), "%s %+.2f: disarmed coast no oscillation (rms=%.4f mean=%.3f)",
+                 axn, (double)(c->sign * c->mag), (double)post_rms, (double)post_mean_axis);
+        CHECK(post_rms <= 0.25f * fabsf(post_mean_axis) + 0.05f, msg);
+        snprintf(msg, sizeof(msg), "%s %+.2f: disarmed coast does not speed up (post=%.3f mean=%.3f)",
+                 axn, (double)(c->sign * c->mag), (double)post_mean_axis, (double)mean);
+        CHECK(fabsf(post_mean_axis) <= fabsf(mean) + 0.05f, msg);
+    } else {
+        snprintf(msg, sizeof(msg), "%s %+.2f: settles after release (%.4f)", axn,
+                 (double)(c->sign * c->mag), (double)post_max);
+        CHECK(post_max < 0.25f, msg);
+    }
 
     if (mode == 1 && fabsf(want) > FC_PARITY_YAW_LIMIT_RPS) {
         /* T-132: выше общего предела yaw паритет по слежению не требуется.
