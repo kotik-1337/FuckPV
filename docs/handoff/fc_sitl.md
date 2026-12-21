@@ -2499,8 +2499,9 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
 | throttle 1253 | motor 0.26872 / 0.26700 | — | — | — | — | — |
 | ground takeoff | Δpos 1 с: dv +2.695/+2.724 м | — | — | — | tilt 0.0031 / 0.0000° | — |
 
-**Оставшиеся Level A FAIL (23, все — абсолютные критерии, нарушаемые самим
-эталоном BF; CR≈BF, относительные проверки все PASS):**
+**Историческое: Level A FAIL до решения PO (23, все — абсолютные критерии,
+нарушаемые самим эталоном BF; CR≈BF, относительные проверки все PASS; закрыто
+решением PO 2026-12-21, вариант A — см. раздел в конце):**
 - `post-release ≤0.05 рад/с у обоих` (|Δ|≤0.03 PASS): step roll/pitch ±0.2
   (0.0745–0.0817), ±0.4 (0.1434–0.1650), `step_roll_long_0.4` (0.1632/0.1650),
   yaw ±0.1 (0.1166–0.1177), ±0.2 (0.3401–0.3416), ±0.4 (1.1006–1.1041),
@@ -2525,7 +2526,8 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
     tune BF (yaw P=45, I=80×2.5, D=0, yaw_lowpass 100 Гц) на данной
     инерции/демпфировании. rms/mean = 0.0444/0.673 = 6.6 % на yaw 0.2.
 
-**Предложения PO/оркестратору (допуски Level A не менялись до решения):**
+**Предложения PO/оркестратору (исторические; реализовано решением PO 2026-12-21,
+вариант A — см. раздел в конце):**
 1. `post-release`: заменить «max|ω| на [T+0.1,T+1] ≤0.05» на «время
    успокоения» (последний момент |ω|>0.05 рад/с после release) с порогом,
    например, ≤0.25 с для roll/pitch и ≤1.5 с для yaw, и/или измерять
@@ -2560,10 +2562,10 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
   (`mt_app_gl_smoke`, `flight_control_parity_compare_fast`); `fc_sitl_bf_msp`
   PASS с обновлённой фикстурой транскрипта (изменение только
   `set runaway_takeoff_prevention = OFF` в `diff all`: новый desktop-дефолт).
-- компаратор full вручную: 58 сценариев, 484 PASS, 23 Level A FAIL,
-  0 Level B FAIL; fast — 16 сценариев, 117 PASS, 6 FAIL, 0 Level B FAIL;
-  `--strict-b` (fast/full) — Level B fails=0; предусловие `shared yaw limit`
-  3.6/3.6 PASS; `yaw_high_*` PASS.
+- компаратор full вручную (до варианта A; итог — в разделе ниже): 58 сценариев,
+  484 PASS, 23 Level A FAIL, 0 Level B FAIL; fast — 16 сценариев, 117 PASS,
+  6 FAIL, 0 Level B FAIL; `--strict-b` (fast/full) — Level B fails=0;
+  предусловие `shared yaw limit` 3.6/3.6 PASS; `yaw_high_*` PASS.
 - `check_deps OK (14)`; `check_flags OK (32 gcc / 141 clang-cl)`;
   `check_symbols OK (9 библиотек/69075 инстр. CR; 10/145909 BF)`;
   `git diff --check` чист; `py_compile` компаратора OK.
@@ -2571,9 +2573,15 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
 
 ### Отклонения / открытые вопросы
 
-- **Абсолютные критерии Level A, нарушаемые эталоном BF** (`post-release` и
-  `rms` yaw): см. диагностику и предложения выше; требуется решение PO,
-  допуски не ослаблялись.
+- **Абсолютные критерии Level A — решено PO (2026-12-21, вариант A)**:
+  `post-release` заменён временем успокоения (roll/pitch ≤0.25 с, yaw ≤1.5 с
+  у обоих) с сохранением относительного `|post_max CR−BF|≤0.03`; для yaw
+  `|want|>0.1` и `doublet_yaw` `rms` стал относительным
+  `|rms CR−BF|≤tol` + отсутствие нарастающей раскачки `rms≤0.10·|mean|`;
+  для roll/pitch и yaw `|want|≤0.1` абсолютный `rms≤tol` сохранён; у
+  center/offset проверка `post_max≤0.05` и `|Δ|≤0.03` оставлена как была.
+  Компаратор: **0 Level A FAIL, 0 Level B FAIL** (full 58/536 PASS, fast
+  16/129 PASS, `--strict-b` тоже 0/0). Открытых вопросов по T-133 нет.
 - **Предел yaw и anti-taz — решено PO (2026-12-21)**: `FC_PARITY_YAW_LIMIT_RPS`
   поднят с 2.8 до **3.6 рад/с** (`FC_PARITY_YAW_LIMIT_DPS 206.26481f`,
   наблюдаемое плато air mode off 3.5953 CR / 3.5947–3.5949 BF на s=0.6..1.0);
@@ -2583,8 +2591,8 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
   CLI/Configurator-настройка `runaway_takeoff_prevention` осталась управляемой
   (desktop-дефолт OFF виден в `diff all`; фикстура транскрипта обновлена).
   Подробности и метрики — в разделе «Решение PO: yaw-limit 3.6 и anti-taz off»
-  ниже. Открытым остаётся только вопрос абсолютных критериев Level A (`post-
-  release`, `rms` yaw — 23 / 6 FAIL, не менялись).
+  ниже. Абсолютные критерии Level A уточнены решением PO 2026-12-21 (вариант A,
+  см. выше и раздел в конце).
 - **Golden `hover_fc` перегенерирован** (решение оркестратора, вариант A;
   ADR-040 §6; причина — BF-точное исправление двойного обновления AG/TPA,
   п.1 выше: старый golden фиксировал двойной PT2-проход AG/TPA с clamp
@@ -2669,9 +2677,9 @@ disarm после взвода, для всех кейсов проверяет�
 3.5951–3.5953 (все 6 кейсов ±0.6/±0.8/±1.0), rms 0.0380–0.0381, post 1.763,
 overshoot 1.5 %, rise 190 мс; `yaw_high_*` PASS, Level B 0, предусловие
 `shared yaw limit` 3.6/3.6 PASS. Компаратор: full 58 сценариев, 484 PASS,
-**23 Level A FAIL** (те же абсолютные `post-release`/`rms` yaw, не скрыты),
-Level B 0; fast 16 сценариев, 117 PASS, **6 Level A FAIL**, Level B 0;
-`--strict-b` (full) Level B 0.
+**23 Level A FAIL** (до варианта A; те же абсолютные `post-release`/`rms` yaw,
+не скрыты), Level B 0; fast 16 сценариев, 117 PASS, **6 Level A FAIL**, Level B 0;
+`--strict-b` (full) Level B 0. После варианта A — 0/0 (см. раздел ниже).
 
 **5. Проверки после пересборки (cleanroom GCC 16.2.0 / BF clang-cl, Release).**
 - cleanroom: `ctest -LE slow -j4` — 62/62 PASS (2 skipped: GL, compare без
@@ -2689,3 +2697,62 @@ Level B 0; fast 16 сценариев, 117 PASS, **6 Level A FAIL**, Level B 0;
 - `check_deps OK (14)`; `check_flags OK (32 gcc / 141 clang-cl)`;
   `check_symbols OK (9/69075 CR; 10/145909 BF)`; `py_compile` OK;
   `git diff --check` чист; `check_mojibake`/CJK не запускались.
+
+### Критерии Level A: вариант A (PO 2026-12-21) — settle time и rms yaw
+
+**1. `tests/unit/test_flight_control_parity.c`.**
+В JSON добавлена метрика `settle_ms` — время успокоения после release: последний
+момент `t ≥ rel2`, когда `|ω_основной оси| > 0.05 рад/с`, в мс от release;
+если сигнал ещё выше порога на конце хвоста — `-1` (для sat-кейсов не
+проверяется). Хвост для step/doublet увеличен с 1 до **3 с** (24000 тиков):
+yaw 0.4 укладывается в ~1.27 с, doublet_yaw — ~1.43 с; post-окно метрики
+`post_max` осталось `[T+0.1,T+1]` с. В self-check добавлена проверка
+`settle time measured within tail` для не-sat step/doublet (CR checks 124,
+BF checks 181). Фактические значения `settle_ms` CR/BF:
+- yaw 0.1: 451.8/451.9; yaw 0.2: 835.9/836.8; yaw 0.4: 1264.6/1266.4;
+  doublet_yaw: 1425.0/1426.2 (лимит yaw 1500 мс);
+- roll/pitch 0.1–0.4 и doublet roll/pitch: 35.2–200.2 мс (лимит 250 мс;
+  roll 0.1 81.5/36.5, roll/pitch 0.4 189.5–200.2, doublet roll 196.8/196.5,
+  doublet pitch 180.5/184.4);
+- sat high-yaw (не проверяется компаратором): 2012–2017 мс.
+
+**2. `tests/tooling/compare_flight_parity.py` (PO 2026-12-21, вариант A; docstring
+обновлён).**
+- Step/doublet post-release: абсолютный `post_max≤0.05` заменён на
+  `settle_ms ≤ 0.25 с` (roll/pitch) / `≤ 1.5 с` (yaw) у обоих; относительный
+  `|post_max CR−BF| ≤ 0.03` сохранён без ослабления.
+- Center/offset: оставлена прежняя проверка `post_max≤0.05` у обоих и
+  `|Δ|≤0.03` (фактические значения center offset 0.001–0.005 рад/с — строгость
+  не потеряна; см. docstring).
+- rms: для yaw (`axis==2`) на шагах с `|want|>0.1 рад/с` и для `doublet_yaw` —
+  относительный `|rms CR−BF| ≤ tol` (`tol=max(0.02; 2% want)`) и отсутствие
+  нарастающей раскачки `rms ≤ 0.10·|mean|` у обоих; для roll/pitch и yaw
+  `|want|≤0.1` сохранён абсолютный `rms≤tol`.
+  Фактические rms/|mean|: yaw 0.1 — 6.94/6.97 %, yaw 0.2 — 6.59/6.63 %, yaw 0.4 —
+  2.94/2.94 %, doublet_yaw — 2.94/2.94 % (все ≤10 %); |Δrms| ≤0.0005 ≤ tol.
+
+**3. Итоги компаратора (после пересборки и настройки peer).**
+- full: `cases=58 checks_passed=536 n/a=0 LevelA_fails=0 LevelB_fails=0`
+  (exit 0), `--strict-b`: так же 0/0;
+- fast: `cases=16 checks_passed=129 n/a=0 LevelA_fails=0 LevelB_fails=0`
+  (exit 0), `--strict-b`: так же 0/0;
+- `shared yaw limit` 3.6/3.6 PASS, `airmode=0` у обоих, `smoke_fails=0`.
+- `ctest -R flight_control_parity` с peer (CR peer=BF-бинарник и наоборот):
+  на обеих сборках 4/4 PASS — `flight_control_parity_fast`,
+  `flight_control_parity`, `flight_control_parity_compare_fast` (9.7/9.9 с),
+  `flight_control_parity_compare` (31.2/31.7 с), без SKIP.
+- `ctest -LE slow` cleanroom (peer задан): **62/62 PASS** (1 skipped:
+  `mt_app_gl_smoke`); `ctest -LE "slow|level"` betaflight (peer задан):
+  **69/69 PASS** (1 skipped: `mt_app_gl_smoke`); compare_fast в обоих PASS.
+- `test_flight_control_e2e` CR/BF: 209/0 FAIL оба; `det_hover_fc` PASS
+  (`0xd5663d236c58b61a`), `det_hover_bf` PASS (`0x3f88c1548340c81e`), golden не
+  менялись; `check_deps OK (14)`, `check_flags OK (32 gcc / 141 clang-cl)`,
+  `check_symbols OK (9/69075 CR; 10/145909 BF)`, `py_compile` OK,
+  `git diff --check` чист; `check_mojibake`/CJK не запускались.
+
+**Что осталось известным свойством BF:** незатухающая yaw-oscillation ≈2.5 Гц
+(штатный tune BF: P=45, I=80×2.5, D=0, yaw_lowpass 100 Гц) и медленное
+затухание yaw (D=0, слабое демпфирование) — это свойства эталонного профиля;
+теперь они фиксируются относительным rms + порогом `0.10·|mean|` и временем
+успокоения, без требования недостижимого абсолютного `post_max≤0.05`. Открытых
+вопросов по T-133 нет.
