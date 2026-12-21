@@ -125,6 +125,7 @@ typedef struct {
     float rise_ms;
     float lag_ms;
     float post_max;
+    float settle_ms; /* T-133/PO: время успокоения после release (step/doublet) */
     float cross_max;
     float angle_deg;
     float pos_delta_m;
@@ -345,7 +346,11 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
     int seq_len = hold;
     if (c->kind == K_DOUBLET)
         seq_len = 2 * hold + 4000;
-    const int tail = is_neutral ? 0 : 8000;
+    /* T-133/PO: для step/doublet хвост 3 с — достаточно, чтобы измерить
+     * время успокоения после release (yaw 0.4 фактически ~1.27 с; post-окно
+     * метрики post_max остаётся [T+0.1,T+1] с). */
+    const int tail = is_neutral ? 0
+                                : (((c->kind == K_STEP) || (c->kind == K_DOUBLET)) ? 24000 : 8000);
     int t_total = FP_T_EV + seq_len + tail;
     if (!is_neutral && t_total < FP_T_EV + 8001)
         t_total = FP_T_EV + 8001;
@@ -396,6 +401,7 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
     double peak_cmd = 0.0, peak_abs = 0.0;
     double cross_max = 0.0;
     double post_max = 0.0;
+    int settle_last_tick = -1;
     double drift_max = 0.0, drift_max5 = 0.0;
     double tilt_max = 0.0, roll_max = 0.0, pitch_max = 0.0;
     /* sine LS */
@@ -612,6 +618,20 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
                     post_max = a;
             }
         }
+        /* T-133/PO: последний момент после release, когда |ω_основной оси| > 0.05. */
+        if ((c->kind == K_STEP || c->kind == K_DOUBLET) && t >= rel2 &&
+            fabs((double)gv[c->axis]) > 0.05)
+            settle_last_tick = t;
+    }
+
+    if (c->kind == K_STEP || c->kind == K_DOUBLET) {
+        if (settle_last_tick < 0)
+            m->settle_ms = 0.0f;
+        else if (settle_last_tick == t_total - 1)
+            m->settle_ms = -1.0f; /* |ω| > 0.05 на конце хвоста: не успокоился */
+        else
+            m->settle_ms =
+                (float)((double)(settle_last_tick - rel2) * (double)FP_TICK_S * 1000.0);
     }
 
     m->hover_us = (float)frozen_thr;
@@ -751,6 +771,8 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
         CHECK(m->sign_ok, "center offset sign/snap");
     if (c->sat)
         CHECK(fabsf(m->mean) <= 6.0f, "high yaw bounded");
+    if ((c->kind == K_STEP || c->kind == K_DOUBLET) && !c->sat)
+        CHECK(m->settle_ms >= 0.0f, "settle time measured within tail");
 
     fc_destroy(fc);
     cp_destroy(w);
@@ -952,13 +974,14 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             "    {\"id\":\"%s\",\"kind\":%d,\"axis\":%d,\"sat\":%d,\"fast\":%d,\"off\":%d,"
             "\"finite\":%d,\"sign_ok\":%d,\"want\":%.6f,\"mean\":%.6f,\"mean2\":%.6f,"
             "\"rms\":%.6f,\"peak\":%.6f,\"overshoot_pct\":%.3f,\"rise_ms\":%.3f,"
-            "\"lag_ms\":%.3f,\"post_max\":%.6f,\"cross_max\":%.6f,\"angle_deg\":%.4f,"
+            "\"lag_ms\":%.3f,\"post_max\":%.6f,\"settle_ms\":%.2f,\"cross_max\":%.6f,\"angle_deg\":%.4f,"
             "\"pos_delta_m\":%.4f,\"pos_dh_m\":%.4f,\"pos_dv_m\":%.4f,"
             "\"pos5_dh_m\":%.4f,\"pos5_dv_m\":%.4f,\"roll_deg\":%.5f,\"pitch_deg\":%.5f,"
             "\"value\":%.6f,\"hover_us\":%.1f,\"hover_y_m\":%.4f,\"hover_vy_mps\":%.4f}%s\n",
             m->id, m->kind, m->axis, m->sat, m->fast, m->off, m->finite, m->sign_ok, jf(m->want),
             jf(m->mean), jf(m->mean2), jf(m->rms), jf(m->peak), jf(m->overshoot_pct),
-            jf(m->rise_ms), jf(m->lag_ms), jf(m->post_max), jf(m->cross_max), jf(m->angle_deg),
+            jf(m->rise_ms), jf(m->lag_ms), jf(m->post_max), jf(m->settle_ms), jf(m->cross_max),
+            jf(m->angle_deg),
             jf(m->pos_delta_m), jf(m->pos_dh_m), jf(m->pos_dv_m), jf(m->pos5_dh_m),
             jf(m->pos5_dv_m), jf(m->roll_deg), jf(m->pitch_deg), jf(m->value), jf(m->hover_us),
             jf(m->hover_y_m), jf(m->hover_vy_mps), last ? "" : ",");
@@ -1034,6 +1057,7 @@ int main(int argc, char **argv) {
         m.sat = c->sat;
         m.fast = c->fast;
         m.off = c->off;
+        m.settle_ms = -1.0f;
         if (c->kind == K_THROTTLE)
             sim_throttle(c, &m);
         else if (c->kind == K_GROUND)
@@ -1043,12 +1067,12 @@ int main(int argc, char **argv) {
         m.checks = (float)g_checks;
         m.fails = (float)g_fails;
         printf("PARITY %-22s kind=%d want=%+.4f mean=%+.4f mean2=%+.4f rms=%.4f ov=%.1f%% "
-               "rise=%.2f lag=%.2f post=%.4f cross=%.4f angle=%.3f dh=%.3f dv=%.3f "
+               "rise=%.2f lag=%.2f post=%.4f settle=%.1f cross=%.4f angle=%.3f dh=%.3f dv=%.3f "
                "roll=%.4f pitch=%.4f val=%.5f thr=%u %s\n",
                c->id, (int)c->kind, jf(m.want), jf(m.mean), jf(m.mean2), jf(m.rms),
-               jf(m.overshoot_pct), jf(m.rise_ms), jf(m.lag_ms), jf(m.post_max), jf(m.cross_max),
-               jf(m.angle_deg), jf(m.pos_dh_m), jf(m.pos_dv_m), jf(m.roll_deg), jf(m.pitch_deg),
-               jf(m.value), (unsigned)m.hover_us, g_fails == before ? "OK" : "FAIL");
+               jf(m.overshoot_pct), jf(m.rise_ms), jf(m.lag_ms), jf(m.post_max), jf(m.settle_ms),
+               jf(m.cross_max), jf(m.angle_deg), jf(m.pos_dh_m), jf(m.pos_dv_m), jf(m.roll_deg),
+               jf(m.pitch_deg), jf(m.value), (unsigned)m.hover_us, g_fails == before ? "OK" : "FAIL");
         if (out)
             json_case(out, &m, emitted == total - 1);
         emitted++;
