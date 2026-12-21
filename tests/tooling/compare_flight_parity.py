@@ -10,7 +10,8 @@ research/08 sec5.3 и ADR-040 (Acro, air mode в BF отключён — реш�
 
   Предусловия Level A: air mode выключен у обоих (cleanroom: airmode-off
            scaling профиля; BF: FEATURE_AIRMODE снят тестовым хуком),
-           cfg.tune == 0, общий yaw-limit 2.8 рад/с, одинаковый профиль.
+           cfg.tune == 0, общий yaw-limit 3.6 рад/с (T-133/PO: плато
+           air mode off 3.595 рад/с; anti-taz в host-HAL отключён), одинаковый профиль.
 
   Level A (обязательные):
     - знаки осей/стиков и направление импульсов doublet;
@@ -31,8 +32,9 @@ research/08 sec5.3 и ADR-040 (Acro, air mode в BF отключён — реш�
       1 мкс; facade motor_cmd проверяется smoke-тестом <=3 мкс);
     - земля 10 с: |roll|, |pitch| <= 0.05 град у обоих;
     - hover-hold: найденный порог газа висения |CR-BF| <= 3 мкс.
-    - выше общего предела yaw 2.8 рад/с: только знак, |mean| <= 6 рад/с,
-      rms <= 0.25*|mean|+0.05 (потолки CR и BF не выравниваются, ADR-040).
+    - выше общего предела yaw 3.6 рад/с: только знак, |mean| <= 6 рад/с,
+      rms <= 0.25*|mean|+0.05 (потолки CR и BF не выравниваются, ADR-040;
+      порог берётся из yaw_limit_rps JSON и сверяется предусловием).
 
   Level B (целевые, по умолчанию WARN; --strict-b делает ошибкой):
     - Delta pos за 1 с (горизонталь и вертикаль): |CR-BF| <= 0.1 м;
@@ -349,8 +351,8 @@ def check_preconditions(da, db, r):
     ya = float(da.get("yaw_limit_rps", 0.0))
     yb = float(db.get("yaw_limit_rps", 0.0))
     r.check("A", "pre", "shared yaw limit",
-            abs(ya - 2.8) <= 1e-3 and abs(yb - 2.8) <= 1e-3 and abs(ya - yb) <= 1e-3,
-            f"yaw_limit_rps={ya}/{yb} (ADR-040: 2.8)")
+            abs(ya - 3.6) <= 1e-3 and abs(yb - 3.6) <= 1e-3 and abs(ya - yb) <= 1e-3,
+            f"yaw_limit_rps={ya}/{yb} (T-133/PO, ADR-040: 3.6)")
     r.check("A", "pre", "same mode", da.get("mode") == db.get("mode"),
             f"mode={da.get('mode')}/{db.get('mode')}")
 
