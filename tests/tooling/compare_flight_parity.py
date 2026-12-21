@@ -13,15 +13,30 @@ research/08 sec5.3 и ADR-040 (Acro, air mode в BF отключён — реш�
            cfg.tune == 0, общий yaw-limit 3.6 рад/с (T-133/PO: плато
            air mode off 3.595 рад/с; anti-taz в host-HAL отключён), одинаковый профиль.
 
+  Уточнение критериев Level A — решение PO 2026-12-21 (T-133, вариант A):
+    - post-release: вместо абсолютного max|omega| на [T+0.1, T+1] <= 0.05
+      проверяется время успокоения (последний момент после release, когда
+      |omega основной оси| > 0.05 рад/с): <= 0.25 с для roll/pitch и <= 1.5 с
+      для yaw у обоих, для step и doublet применяется одинаковая семантика;
+      относительная проверка |post_max CR-BF| <= 0.03 сохранена. Center/offset
+      оставлены на прежней проверке post_max <= 0.05 у обоих и |CR-BF| <= 0.03
+      (фактически 0.001-0.005 рад/с, строгость не потеряна);
+    - rms steady yaw: для yaw (axis == 2) на шагах с |want| > 0.1 рад/с и для
+      doublet_yaw абсолютный rms <= tol заменён на относительный
+      |rms_CR - rms_BF| <= tol (tol = max(0.02; 2% команды)) + отсутствие
+      нарастающей раскачки rms <= 0.10 * |mean| у обоих; для roll/pitch и yaw
+      с |want| <= 0.1 сохранена абсолютная проверка rms <= tol.
+
   Level A (обязательные):
     - знаки осей/стиков и направление импульсов doublet;
     - установившаяся скорость (mean): |CR-BF| <= 2% команды или 0.02 рад/с;
     - перерегулирование: |CR-BF| <= 5 п.п.;
     - время нарастания (10-90%) и фаза/лаг синуса: |CR-BF| <= 5 мс;
-    - rms установившейся omega: у обоих <= 2% команды или 0.02 рад/с;
+    - rms установившейся omega: roll/pitch и yaw |want| <= 0.1 — у обоих
+      <= 2% команды или 0.02 рад/с; yaw |want| > 0.1 и doublet_yaw — см. выше;
     - перекрёстная связь cross (max |omega_other|): <= 2% или 0.02 рад/с;
-    - затухание после отпускания (max |omega| на [T+0.1, T+1] с):
-      <= 0.05 рад/с у обоих и |CR-BF| <= 0.03 рад/с;
+    - затухание после отпускания: время успокоения (см. выше) + относительный
+      |post_max CR-BF| <= 0.03 рад/с;
     - угол поворота на шаге <=60 град: |CR-BF| <= max(2 град, 3%);
     - синус: разность усиления <= 2% или 0.02 рад/с, разность лага <= 5 мс,
       разность rms ошибки слежения <= 2% амплитуды или 0.02 рад/с;
@@ -110,9 +125,43 @@ def tol_rate(want):
     return max(0.02, 0.02 * abs(want))
 
 
+def settle_limit_ms(axis):
+    """T-133/PO: время успокоения после release: yaw <=1.5 с, roll/pitch <=0.25 с."""
+    return 1500.0 if axis == 2 else 250.0
+
+
+def check_settle(ca, cb, r, cid, axis):
+    lim = settle_limit_ms(axis)
+    sa = num(ca, "settle_ms", -1.0)
+    sb = num(cb, "settle_ms", -1.0)
+    r.check("A", cid, "settle time",
+            sa >= 0.0 and sb >= 0.0 and sa <= lim and sb <= lim,
+            f"settle={sa:.0f}/{sb:.0f} мс > {lim:.0f} мс "
+            f"(ось={'yaw' if axis == 2 else 'roll/pitch'})")
+
+
+def check_rms(ca, cb, r, cid, axis, kind):
+    """T-133/PO: yaw |want|>0.1 и doublet_yaw — относительный rms + 0.10*|mean|."""
+    tol = tol_rate(num(ca, "want"))
+    rmsa, rmsb = num(ca, "rms"), num(cb, "rms")
+    ma, mb = num(ca, "mean"), num(cb, "mean")
+    use_rel = (axis == 2 and (kind == 1 or abs(num(ca, "want")) > 0.1))
+    if use_rel:
+        r.check("A", cid, "rms diff", abs(rmsa - rmsb) <= tol,
+                f"rms={rmsa:.4f}/{rmsb:.4f}, d={abs(rmsa - rmsb):.4f} > {tol:.4f}")
+        r.check("A", cid, "rms no growth",
+                rmsa <= 0.10 * abs(ma) and rmsb <= 0.10 * abs(mb),
+                f"rms={rmsa:.4f}/{rmsb:.4f} > 0.10*|mean| "
+                f"({0.10 * abs(ma):.4f}/{0.10 * abs(mb):.4f})")
+    else:
+        r.check("A", cid, "rms", rmsa <= tol and rmsb <= tol,
+                f"rms={rmsa:.4f}/{rmsb:.4f} > {tol:.4f}")
+
+
 def compare_case(ca, cb, r):
     cid = ca["id"]
     kind = int(ca.get("kind", 0))
+    axis = int(ca.get("axis", 0))
     sat = bool(ca.get("sat", 0))
     off = int(ca.get("off", 0))
     want = num(ca, "want")
@@ -160,15 +209,14 @@ def compare_case(ca, cb, r):
                     f"d={abs(ra - rb):.2f} мс > 5 ({ra:.2f}/{rb:.2f})")
         else:
             r.skip(cid, "rise", f"не измерен ({ra:.2f}/{rb:.2f} мс)")
-        r.check("A", cid, "rms", rmsa <= tol and rmsb <= tol,
-                f"rms={rmsa:.4f}/{rmsb:.4f} > {tol:.4f}")
+        check_rms(ca, cb, r, cid, axis, kind)
         tcross_a = max(0.02, 0.02 * abs(ma))
         tcross_b = max(0.02, 0.02 * abs(mb))
         r.check("A", cid, "cross", cross_a <= tcross_a and cross_b <= tcross_b,
                 f"cross={cross_a:.4f}/{cross_b:.4f} > {tcross_a:.4f}/{tcross_b:.4f}")
-        r.check("A", cid, "post-release",
-                post_a <= 0.05 and post_b <= 0.05 and abs(post_a - post_b) <= 0.03,
-                f"post={post_a:.4f}/{post_b:.4f} (предел 0.05, d<=0.03)")
+        check_settle(ca, cb, r, cid, axis)
+        r.check("A", cid, "post-release diff", abs(post_a - post_b) <= 0.03,
+                f"post={post_a:.4f}/{post_b:.4f}, d={abs(post_a - post_b):.4f} > 0.03")
         if max(ang_a, ang_b) <= 60.0:
             tol_ang = max(2.0, 0.03 * max(ang_a, ang_b))
             r.check("A", cid, "angle", abs(ang_a - ang_b) <= tol_ang,
@@ -198,15 +246,14 @@ def compare_case(ca, cb, r):
                 f"d={abs(m2a - m2b):.4f} > {tol:.4f} ({m2a:+.4f}/{m2b:+.4f})")
         r.check("A", cid, "symmetry", abs(m2a + ma) <= tol and abs(m2b + mb) <= tol,
                 f"residual={abs(m2a + ma):.4f}/{abs(m2b + mb):.4f} > {tol:.4f}")
-        r.check("A", cid, "rms", rmsa <= tol and rmsb <= tol,
-                f"rms={rmsa:.4f}/{rmsb:.4f} > {tol:.4f}")
+        check_rms(ca, cb, r, cid, axis, kind)
         tcross_a = max(0.02, 0.02 * abs(ma))
         tcross_b = max(0.02, 0.02 * abs(mb))
         r.check("A", cid, "cross", cross_a <= tcross_a and cross_b <= tcross_b,
                 f"cross={cross_a:.4f}/{cross_b:.4f}")
-        r.check("A", cid, "post-release",
-                post_a <= 0.05 and post_b <= 0.05 and abs(post_a - post_b) <= 0.03,
-                f"post={post_a:.4f}/{post_b:.4f} (предел 0.05, d<=0.03)")
+        check_settle(ca, cb, r, cid, axis)
+        r.check("A", cid, "post-release diff", abs(post_a - post_b) <= 0.03,
+                f"post={post_a:.4f}/{post_b:.4f}, d={abs(post_a - post_b):.4f} > 0.03")
         r.check("A", cid, "net angle", abs(ang_a - ang_b) <= 3.0,
                 f"d={abs(ang_a - ang_b):.2f}deg > 3deg ({ang_a:.2f}/{ang_b:.2f})")
         dha, dhb = num(ca, "pos_dh_m"), num(cb, "pos_dh_m")
@@ -321,6 +368,7 @@ def case_line(a, b, ok):
                 f"ov={num(a,'overshoot_pct'):.1f}/{num(b,'overshoot_pct'):.1f} "
                 f"rise={num(a,'rise_ms'):.1f}/{num(b,'rise_ms'):.1f} "
                 f"post={num(a,'post_max'):.3f}/{num(b,'post_max'):.3f} "
+                f"settle={num(a,'settle_ms'):.0f}/{num(b,'settle_ms'):.0f} "
                 f"ang={num(a,'angle_deg'):.1f}/{num(b,'angle_deg'):.1f}")
     if kind == 2:
         return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
