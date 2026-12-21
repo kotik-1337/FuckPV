@@ -168,6 +168,15 @@ clang-cl 23.1.3 на `rr_core.c` решается закреплением 20.1.
    `ctest` конкурируют за CPU; для параллельных задач используй изолированные build-каталоги и
    минимальные цели, а полную сборку SDL/Betaflight и полный `ctest` оставляй CI или
    последовательному прогону.
+7. **Обрезка SDL3 (T-110).** При сборке SDL3 из `third_party/SDL` отключены неиспользуемые проектом
+   подсистемы: `SDL_AUDIO`, `SDL_GPU`, `SDL_RENDER`, `SDL_CAMERA`, `SDL_HAPTIC`, `SDL_DIALOG`,
+   `SDL_POWER`, `SDL_SENSOR`, `SDL_TRAY` = `OFF`; сохранены `SDL_VIDEO`, `SDL_JOYSTICK`, `SDL_HIDAPI`
+   (встроенный HIDAPI), события/таймер/потоки (базовое ядро SDL3). Проверено (GCC 16.2.0 и
+   clang-cl 23.1.3, полный `ctest -LE slow -j 4` — 59/59, включая `platform_hid_smoke` с реальным
+   перечислением HID-устройств, `mt_app_gl_smoke`, `mt_app_e2e`, `render_golden_test`, `det_*`):
+   SDL-сборка дешевле на ~15–41 с CPU (GCC) и ~15–27 с CPU (clang-cl), configure — на ~4 с (GCC),
+   `mt_app.exe` меньше на ~0.9–1.2 МБ. Если в post-MVP понадобится `platform_audio`/`audio_synth`,
+   `SDL_AUDIO` нужно вернуть в `ON` (аналогично для остальных подсистем).
 
 ### 3.3. Windows cleanroom на clang-cl 20.1.8 (T-108, рекомендуется)
 
@@ -202,6 +211,55 @@ GL-контекста; среди пройденных — CPU-golden `mt_ref_re
 Для быстрой headless-итерации без SDL/окна используй `windows-headless-nosdl` (§3.2), для
 релизной desktop-сборки с Betaflight — `windows-clangcl` (§3.1), для контрольной MSVC-сборки —
 `windows-msvc`/CI job `windows-msvc`.
+
+### 3.4. Внешний кэш компиляции (T-109, опционально)
+
+Инструмент выбран по замерам: **sccache v0.22.0** (GCC и clang-cl 20.1.8).
+`ccache 4.14.4` для GCC работает (107/113 попаданий на тёплом кэше), но для **clang-cl
+исключает все TU** с флагами strict-FP `/clang:-...` как `unsupported_compiler_option`
+(113/113 uncacheable), поэтому для Windows clang-cl не подходит. Внешний инструмент
+**не обязателен**: по умолчанию `MT_COMPILER_CACHE=OFF`, без него сборка идёт как раньше;
+`compile_commands.json` от launcher-а не меняется (флаги/гейты проверяются по-прежнему).
+
+- CMake: `-DMT_COMPILER_CACHE=ON` (поиск `sccache`, затем `ccache` в PATH),
+  `-DMT_COMPILER_CACHE_TOOL=auto|sccache|ccache`, `-DMT_COMPILER_CACHE_PROGRAM=<путь>`.
+  Если инструмент не найден — предупреждение и сборка без кэша. Пресет:
+  `windows-clangcl-cleanroom-cache` (наследует `windows-clangcl-cleanroom`, `MT_COMPILER_CACHE=ON`).
+- Локально (PowerShell, sccache в PATH или через `MT_COMPILER_CACHE_PROGRAM`):
+  ```powershell
+  $env:SCCACHE_DIR = "C:\dev\sccache"                    # каталог кэша (вне репозитория)
+  $env:SCCACHE_BASEDIRS = (Resolve-Path .).Path          # попадания между worktree/каталогами
+  cmake --preset windows-clangcl-cleanroom-cache
+  cmake --build --preset windows-clangcl-cleanroom-cache
+  sccache --show-stats
+  ```
+  Для GCC/headless: `cmake -S . -B build/... -DMT_ENABLE_SDL=OFF -DMT_COMPILER_CACHE=ON ...`.
+  `SCCACHE_BASEDIRS` задавай одинаково на холодном и тёплом прогонах (иначе ключи
+  не совпадут); `SCCACHE_DIR` вне репозитория и не коммитится.
+- Замеры T-109 (Ryzen 5 3600, `-j6`; GCC cleanroom `MT_ENABLE_SDL=OFF`, 113 компиляций;
+  clang-cl 20.1.8 cleanroom `MT_ENABLE_SDL=OFF`, 113 компиляций):
+  - GCC без кэша: configure 1,2 с, build 13,9–15,1 с; sccache холодный 15,4/16,7 с (1–15
+    попаданий на дубли внутри сборки), тёплый 6,4–7,2 с, **107/113 попаданий (94,7 %)**,
+    6 промахов, 0 ошибок кэша;
+  - clang-cl 20.1.8 без кэша: configure+build 16,2 с; ccache холодный/тёплый 12,2/12,1 с,
+    **0 попаданий, 113/113 uncacheable**; sccache холодный 11,1 с, тёплый 5,6 с,
+    **107/113 попаданий (94,7 %)**, 6 промахов, 0 ошибок;
+  - смена флага (`-D...`) или компилятора (GCC → clang-cl в том же `SCCACHE_DIR`) даёт
+    промах, повтор с тем же ключом — попадание; `ctest -LE slow -j4` на кэшированной
+    сборке GCC: 58/58 (1 SKIP `mt_app_gl_smoke` без GL), `check_deps`/`check_flags`/
+    `check_mojibake` — OK.
+- CI: sccache включается в `linux-x64`, `windows-clangcl-cleanroom` (`ci.yml`) и
+  `betaflight-desktop`, `betaflight-windows` (`betaflight.yml`) через
+  `mozilla-actions/sccache-action` (SHA-pin, версия `v0.22.0`) и GHA cache backend
+  (`SCCACHE_GHA_ENABLED=true`). `SCCACHE_GHA_VERSION` включает ОС/архитектуру/компилятор
+  (clang-cl 20.1.8)/флаги strict-FP; в `SCCACHE_BASEDIRS` передаётся `github.workspace`.
+  На `pull_request` из того же репозитория — `SCCACHE_GHA_RW_MODE=READ_ONLY` (только
+  чтение базового кэша, без записи из PR); запись — на
+  `push main`/`schedule`/`workflow_dispatch`. На PR из форков GHA-бэкенд отключён
+  (`SCCACHE_GHA_ENABLED=false`: у форков нет токенов/записи в кэш) — sccache работает с
+  локальным диском. Секреты не нужны (`github.token`/встроенные `ACTIONS_*` от action).
+  Откат: убрать шаг action/env и `-DMT_COMPILER_CACHE=ON` (или локально
+  `-DMT_COMPILER_CACHE=OFF`); для сброса GHA-кэша — увеличить суффикс `SCCACHE_GHA_VERSION`.
 
 ## 4. Гейты (обязательны перед PR)
 
