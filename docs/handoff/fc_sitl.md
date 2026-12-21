@@ -2344,8 +2344,8 @@ research/08. Кросс-проверку BF — за CI `betaflight-desktop`.
 `tests/tooling/compare_flight_parity.py`; одинаковые RC-последовательности и
 hover-hold, прямое сравнение cleanroom (CR) vs Betaflight 4.5.1 (BF) на допусках
 Level A/B (§5.3 research/08, ADR-040), высокий yaw — только до/выше общего
-предела 2.8 рад/с (T-132), интеграция в ctest fast/slow. Angle/horizon — вне
-рамок T-133 (T-136).
+предела 3.6 рад/с (T-133/PO; в T-132 было 2.8 рад/с), интеграция в ctest
+fast/slow. Angle/horizon — вне рамок T-133 (T-136).
 
 ### Air mode в BF: фактическое состояние и отключение для паритета (PO)
 
@@ -2400,12 +2400,12 @@ ACTUAL-рейтов. CLI: `--json PATH`, `--fast`, `--filter`, `--list`.
 ### Компаратор (`tests/tooling/compare_flight_parity.py`, stdlib)
 
 Запускает два бинарника (CR и BF) и сравнивает JSON напрямую. Предусловия
-Level A: `airmode==0` у обоих, `tune==0`, общий yaw-limit 2.8 рад/с, одинаковый
-режим. Level A: знаки; steady mean |Δ|≤2 % или 0.02 рад/с; overshoot |Δ|≤5 п.п.;
+Level A: `airmode==0` у обоих, `tune==0`, общий yaw-limit 3.6 рад/с (T-133/PO),
+одинаковый режим. Level A: знаки; steady mean |Δ|≤2 % или 0.02 рад/с; overshoot |Δ|≤5 п.п.;
 rise/lag |Δ|≤5 мс; rms steady ≤2 % или 0.02 рад/с у обоих; cross ≤2 %/0.02;
 post-release ≤0.05 рад/с у обоих и |Δ|≤0.03; угол |Δ|≤max(2°,3 %) для ≤60°;
 синус — |Δgain|≤2 %/0.02, |Δlag|≤5 мс, |Δrms ошибки|≤2 % амплитуды;
-центр/газ/земля по §5.3; выше 2.8 рад/с — только знак, |mean|≤6,
+центр/газ/земля по §5.3; выше 3.6 рад/с — только знак, |mean|≤6,
 rms≤0.25·|mean|+0.05. Level B (WARN, `--strict-b` → FAIL): Δpos за 1 с по
 гориз./верт. ≤0.1 м; угол на длинном манёвре (>60°) ≤5°. Коды: 0/1/77 (нет
 peer → ctest SKIP)/2. `--json-out` пишет сводку.
@@ -2451,20 +2451,19 @@ peer-бинарнику — `-DMT_PARITY_PEER_BIN=...`.
    `center_offset_p5` 0.01314/0.01368, `center_offset_p10` 0.02850/0.02893,
    `step_roll_p_0.4` mean +2.1720/+2.1728.
 
-**Тест T-132 `test_flight_control_e2e.c` (BF был красный, 4 FAIL).** Причина —
-не parity-профиль, а штатная защита BF `runaway_takeoff_prevention` (anti-taz):
-при yaw ±0.8/±1.0 команда выше физической тяги yaw, pidSum (P+I) ≥ 600 держится
-≥ 75 мс при |ω_yaw| > 50 dps → BF снимает arm
-(`DISARM_REASON_RUNAWAY_TAKEOFF`, arming flags `0x020000a0` =
+**Тест T-132 `test_flight_control_e2e.c` (BF был красный, 4 FAIL; закрыто
+решением PO — anti-taz off).** Причина — не parity-профиль, а штатная защита BF
+`runaway_takeoff_prevention` (anti-taz): при yaw ±0.8/±1.0 команда выше
+физической тяги yaw, pidSum (P+I) ≥ 600 держится ≥ 75 мс при |ω_yaw| > 50 dps →
+BF снимает arm (`DISARM_REASON_RUNAWAY_TAKEOFF`, arming flags `0x020000a0` =
 RUNAWAY_TAKEOFF|THROTTLE|ARM_SWITCH) на тике 12935/12936 (~117 мс от начала
 импульса). После disarm моторы 0, аппарат летит по инерции с постоянной
-ω = 3.2936 рад/с; тест же требовал `post_max < 0.25`. Исправлено: в
-`run_case_ex` для mode 1 и |want| > 2.8 фиксируется disarm по `fo.flight_mode`;
-если FC снял arm, вместо «торможения» проверяются ограниченность
-(|post mean| ≤ 6.5), отсутствие раскачки (rms ≤ 0.25·|mean|+0.05) и отсутствие
-раскрутки (|post mean| ≤ |mean|+0.05); печатается тик disarm. Для |want| ≤ 2.8
-все проверки без изменений; CR в этих кейсах не дизармится (post 0.101–0.104).
-BF e2e: **182 проверки, 0 FAIL**; CR: **174, 0 FAIL**.
+ω = 3.2936 рад/с (e2e air mode on). Временная адаптация (ветка `disarmed_during`)
+заменена решением PO: anti-taz отключён в desktop/host-профиле (патч 0033,
+см. ниже), ветка disarm удалена, BF больше не дизармится; e2e проверяет
+`stays armed` после взвода, полные проверки для |want| ≤ 3.6 и для |want| > 3.6 —
+знак/ограниченность/отсутствие раскачки + затухание/отсутствие раскрутки после
+отпускания. BF e2e и CR e2e: **209 проверок, 0 FAIL** у обоих.
 
 `test_flight_control_parity` (self): CR full `cases=58 checks=102 fails=0`,
 BF full `cases=58 checks=159 fails=0`, airmode 0/0; fast CR
@@ -2485,7 +2484,7 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
 | step yaw +0.2 | +0.6732 / +0.6743 | 0.0444 / 0.0447 | 44.8 / 44.9 | 82.9 / 82.9 | 0.340 / 0.342 | 36.6 / 36.6 |
 | step yaw +0.4 | +2.1612 / +2.1623 | 0.0635 / 0.0635 | 27.6 / 27.5 | 87.2 / 87.4 | 1.102 / 1.104 | 118.5 / 118.6 |
 | yaw_high +0.6 | +3.5953 / +3.5949 | 0.0381 / 0.0380 | 1.5 / 1.5 | 189.9 / 190.0 | 1.764 / 1.763 | 177.7 / 177.8 |
-| yaw_high +0.8/+1.0 | CR +3.5951 (sat); BF +2.4411 (disarm) | 0.0381 / 0.0000 | 1.5 / 0.3 | 189.9 / 92.8 | 1.763 / 2.441 | 177.6 / 129.5 |
+| yaw_high +0.8/+1.0 (до PO: BF 2.4411 disarm; после PO — см. ниже) | CR +3.5951; BF +3.5947..+3.5948 | 0.0381 / 0.0380-0.0381 | 1.5 / 1.5 | 189.9 / 189.9-190.0 | 1.763 / 1.763 | 177.6 / 177.7 |
 | doublet roll | p1 +2.1720/+2.1728; post 0.0873/0.0873 | 0.0036 / 0.0049 | 5.9 / 5.9 | 34.8 / 34.8 | 0.087 / 0.087 | net 4.0 / 4.4 |
 | doublet pitch | mean −2.1716/−2.1726 | 0.0034 / 0.0046 | 0.0 / 0.0 | 34.9 / 35.0 | 0.073 / 0.073 | net 3.8 / 4.2 |
 | doublet yaw | +2.1612 / +2.1623 | 0.0635 / 0.0635 | 27.6 / 27.5 | 87.2 / 87.4 | 1.130 / 1.128 | net 4.7 / 5.1 |
@@ -2550,21 +2549,23 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
   `det_hover_fc` PASS (новый финальный хэш `0xd5663d236c58b61a`, 4801 хеш),
   `det_hover`/`det_step`/`det_terminal`/`det_crash`/`determinism_free_fall`
   PASS (6/6 determinism); `flight_control_parity` (slow) PASS;
-  `test_flight_control_e2e` PASS (174 проверки, 0 FAIL);
+  `test_flight_control_e2e` PASS (209 проверок, 0 FAIL);
   `fc_parity_unit`/`fc_sitl_unit`/`rc_center_throttle` PASS.
 - betaflight (clang-cl, Release, headless): `flight_control_parity_fast` PASS,
   `flight_control_parity` (slow) PASS, `det_hover_bf` PASS (golden
   `0x3f88c1548340c81e` и `hover_bf.mtreplay` не менялись), `fc_sitl_bf_smoke`
-  PASS, `fc_sitl_bf_bench` PASS, `test_flight_control_e2e` PASS (182 проверки,
-  0 FAIL; BF anti-taz disarm зафиксирован в high-yaw); `ctest -LE
-  "slow|level" -j4` — 69 тестов: 67 PASS, 1 skipped (`mt_app_gl_smoke`),
-  1 FAIL: `flight_control_parity_compare_fast` при локально заданном peer
-  (6 абсолютных Level A fail — см. выше; без peer ctest SKIP 77 и зелёный).
+  PASS, `fc_sitl_bf_bench` PASS, `test_flight_control_e2e` PASS (209 проверок,
+  0 FAIL; BF не дизармится в high-yaw); `ctest -LE "slow|level" -j4` (peer не
+  задан, compare SKIP 77) — 69 тестов: 69/69 PASS, 2 skipped
+  (`mt_app_gl_smoke`, `flight_control_parity_compare_fast`); `fc_sitl_bf_msp`
+  PASS с обновлённой фикстурой транскрипта (изменение только
+  `set runaway_takeoff_prevention = OFF` в `diff all`: новый desktop-дефолт).
 - компаратор full вручную: 58 сценариев, 484 PASS, 23 Level A FAIL,
   0 Level B FAIL; fast — 16 сценариев, 117 PASS, 6 FAIL, 0 Level B FAIL;
-  `--strict-b` (fast/full) — Level B fails=0.
+  `--strict-b` (fast/full) — Level B fails=0; предусловие `shared yaw limit`
+  3.6/3.6 PASS; `yaw_high_*` PASS.
 - `check_deps OK (14)`; `check_flags OK (32 gcc / 141 clang-cl)`;
-  `check_symbols OK (9 библиотек/69075 инстр. CR; 10/145908 BF)`;
+  `check_symbols OK (9 библиотек/69075 инстр. CR; 10/145909 BF)`;
   `git diff --check` чист; `py_compile` компаратора OK.
   `check_mojibake`/`encoding_hygiene` по указанию PO не запускались.
 
@@ -2573,18 +2574,17 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
 - **Абсолютные критерии Level A, нарушаемые эталоном BF** (`post-release` и
   `rms` yaw): см. диагностику и предложения выше; требуется решение PO,
   допуски не ослаблялись.
-- **Общий предел yaw 2.8 рад/с при air mode off**: при s=0.6 оба дают
-  контролируемое плато 3.595 рад/с (выше 2.8); при s=0.8/1.0 CR продолжает
-  управляемый полёт и держит 3.595 рад/с (физическое равновесие момента yaw
-  против сопротивления), а **BF дизармится** штатной anti-taz
-  (`runaway_takeoff_prevention`: pidSum yaw ≥600 ≥75 мс при |ω_yaw|>50 dps) —
-  значит наблюдаемые ранее BF 2.441 на 0.8/1.0 (и 3.294 в e2e с air mode on)
-  — это скорость свободного вращения после disarm, а не потолок насыщения.
-  Выше 2.8 сравнение только sign/bounded/no-oscillation и PASS. Константу 2.8
-  (ADR-040/T-132) не меняли; вопрос PO: семантика предела при air mode off
-  (оставить как порог протокола сравнения, поднять/убрать или ограничивать
-  yaw в контроллере) и нужно ли host-профилю отключать
-  `runaway_takeoff_prevention` для desktop-режима.
+- **Предел yaw и anti-taz — решено PO (2026-12-21)**: `FC_PARITY_YAW_LIMIT_RPS`
+  поднят с 2.8 до **3.6 рад/с** (`FC_PARITY_YAW_LIMIT_DPS 206.26481f`,
+  наблюдаемое плато air mode off 3.5953 CR / 3.5947–3.5949 BF на s=0.6..1.0);
+  `runaway_takeoff_prevention` отключён в desktop/host-профиле BF (патч 0033).
+  После этого BF на s=0.8/1.0 больше не дизармится и держит то же плато
+  3.595 рад/с (ранее наблюдаемые 2.441 были скоростью после disarm).
+  CLI/Configurator-настройка `runaway_takeoff_prevention` осталась управляемой
+  (desktop-дефолт OFF виден в `diff all`; фикстура транскрипта обновлена).
+  Подробности и метрики — в разделе «Решение PO: yaw-limit 3.6 и anti-taz off»
+  ниже. Открытым остаётся только вопрос абсолютных критериев Level A (`post-
+  release`, `rms` yaw — 23 / 6 FAIL, не менялись).
 - **Golden `hover_fc` перегенерирован** (решение оркестратора, вариант A;
   ADR-040 §6; причина — BF-точное исправление двойного обновления AG/TPA,
   п.1 выше: старый golden фиксировал двойной PT2-проход AG/TPA с clamp
@@ -2607,9 +2607,85 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
   (с offset 320 = тик 2700), final_hash и CRC (`replay_crc32`
   `0x45614f13` → `0xc8e48ed5`). `hover_bf.mtreplay`/`hover_bf.hashes` не
   трогались.
-- **Golden `hover_bf`**: не менялся (`0x3f88c1548340c81e`); штатный дефолт BF
-  (air mode on, runaway_takeoff_prevention on) сохранён; air mode выключается
-  только приватным тестовым хуком в `flight_control_parity`.
+- **Golden `hover_bf`**: не менялся (`0x3f88c1548340c81e`); air mode по
+  прежнему on по умолчанию (выключается только приватным тестовым хуком в
+  `flight_control_parity`), `runaway_takeoff_prevention` в desktop/host-профиле
+  теперь OFF (патч 0033; golden не затронут — hover не насыщает yaw).
+- **Фикстура `tests/fixtures/bf_configurator_e2e_transcript.hex`** обновлена:
+  необходимое следствие desktop-дефолта anti-taz OFF (T-016 `fc_sitl_bf_msp`);
+  проверено, что отличие транскрипта только в строке
+  `set runaway_takeoff_prevention = OFF` в `diff all` (2363→2401 байт).
 - **T-134**: приложение/UI и калибровка подсказок — следующий шаг; там же
-  решить, нужен ли air mode off по умолчанию в продукте или переключатель,
-  и судьбу anti-taz в desktop-продукте.
+  решить, нужен ли air mode off по умолчанию в продукте или переключатель.
+
+### Решение PO: yaw-limit 3.6 и anti-taz off в desktop/host-профиле (T-133)
+
+**1. Общий предел yaw (`src/fc_sitl/fc_parity.h`).**
+`FC_PARITY_YAW_LIMIT_RPS 3.6f`, `FC_PARITY_YAW_LIMIT_DPS 206.26481f` (3.6·180/π;
+согласованность RPS/DPS проверяется self-check в `test_flight_control_e2e`).
+Обоснование в комментарии: при air mode off оба FC на s=0.6 (команда 4.503
+рад/с) контролируемо выходят на плато 3.5953/3.5949 рад/с — равновесие момента
+yaw (pidSumLimitYaw=400, idle-пол 0.070, момент сопротивления винтов 8/с в
+core_body), а не срыв; прежние 2.8 (T-132) — верхняя граница насыщения при air
+mode on, а BF-значения 2.441 на s=0.8/1.0 были скоростью после anti-taz disarm.
+Тесты/компаратор согласованы: `test_flight_control_parity.c` (комментарии, `sat`
+для 0.6/0.8/1.0, JSON `yaw_limit_rps` 3.6), компаратор сверяет
+`yaw_limit_rps≈3.6` и берёт порог из JSON; `test_flight_control_e2e.c` —
+проверка DPS и mode 1 для |want|>3.6. Ниже предела (step yaw 0.1/0.2/0.4,
+s=0.4 → 2.164 рад/с) — полные проверки Level A/паритета без изменений; выше
+(s=0.6/0.8/1.0, команда 4.503..11.694) — только знак, ограниченность,
+отсутствие раскачки. Фактически на s=0.6..1.0 CR/BF mean совпадают до
+0.0006 рад/с (3.5953/3.5949), rms 0.0381/0.0380–0.0381.
+
+**2. Anti-taz в host-HAL/desktop-профиле BF.**
+Добавлен патч `src/fc_sitl/patches/0033-host-hal-desktop-anti-taz-off.patch`:
+в `bf_host_parity_apply()` (вызывается в `bf_host_init` после `readEEPROM`/
+`activateConfig`, до `mixerInit`/`pidInit`) добавлено
+`pidConfigMutable()->runaway_takeoff_prevention = 0u`. Штатные дефолты BF в
+остальном сохранены; настройка остаётся управляемой через CLI/Configurator
+(`runaway_takeoff_prevention` в `cli/settings.c`), дефолт desktop-профиля OFF
+виден в `diff all`. Применение патч-сета: `prepare_betaflight.cmake` →
+`scripts/betaflight_patchset.py` (stamp пересчитан, 0033 входит в ключ);
+submodule `third_party/betaflight` не редактировался.
+
+**3. `test_flight_control_e2e.c`.**
+Ветка `disarmed_during` удалена: `armed_seen`/`disarmed_during` фиксируют любой
+disarm после взвода, для всех кейсов проверяется `stays armed`. `post_max<0.25`
+на [T+0.5,T+1] сохранён — фактически выполняется и при anti-taz off (CR
+0.032–0.104, BF 0.001–0.135), обоснование в комментарии. Для |want|>3.6
+дополнительно проверяются `|post_mean| ≤ 0.25·|mean|+0.05` (затухание, не
+раскрутка) и `post_rms ≤ 0.25·|mean|+0.05` (нет остаточной раскачки).
+Результаты CR/BF (e2e, hover CR 1285 / BF 1256 мкс):
+
+| Сценарий | До (BF) | После CR | После BF |
+|---|---|---|---|
+| yaw s=0.6 | mean ±4.489, post 0.0015 | mean ±4.091, rms 0.0336, post 0.1043 | mean ±4.489/±4.481, rms 0.0330/0.0324, post 0.0015/0.0008 |
+| yaw s=0.8/1.0 | disarm anti-taz (тик 12935/12936), пост-инерция 3.294 | mean ±4.091, rms 0.0336–0.0337, post 0.101–0.102, armed | mean ±5.946, rms 0.1299–0.1300, post 0.1327/0.1347, armed, post_mean ±0.1327/±0.1347, post_rms 0.833–0.834 |
+
+Итог: `test_flight_control_e2e` CR **209/0 FAIL**, BF **209/0 FAIL**.
+
+**4. High-yaw в parity-компараторе (air mode off).**
+До: BF yaw_high 0.8/1.0 mean 2.4411 (disarm). После: BF 3.5947–3.5949, CR
+3.5951–3.5953 (все 6 кейсов ±0.6/±0.8/±1.0), rms 0.0380–0.0381, post 1.763,
+overshoot 1.5 %, rise 190 мс; `yaw_high_*` PASS, Level B 0, предусловие
+`shared yaw limit` 3.6/3.6 PASS. Компаратор: full 58 сценариев, 484 PASS,
+**23 Level A FAIL** (те же абсолютные `post-release`/`rms` yaw, не скрыты),
+Level B 0; fast 16 сценариев, 117 PASS, **6 Level A FAIL**, Level B 0;
+`--strict-b` (full) Level B 0.
+
+**5. Проверки после пересборки (cleanroom GCC 16.2.0 / BF clang-cl, Release).**
+- cleanroom: `ctest -LE slow -j4` — 62/62 PASS (2 skipped: GL, compare без
+  peer); `det_hover_fc` PASS (4801 хеш, финаль `0xd5663d236c58b61a`);
+  `flight_control_parity_fast`/`flight_control_parity` PASS; self full CR
+  `cases=58 checks=102 fails=0`, fast `cases=16 checks=29 fails=0`.
+- betaflight: `ctest -LE "slow|level" -j4` (peer пуст → compare SKIP 77) —
+  69/69 PASS (2 skipped: `mt_app_gl_smoke`, `flight_control_parity_compare_fast`);
+  `det_hover_bf` PASS (4801 хеш, финаль `0x3f88c1548340c81e`, golden/replay не
+  менялись); self full BF `cases=58 checks=159 fails=0`, fast `cases=16
+  checks=44 fails=0`; `fc_sitl_bf_msp` PASS после обновления
+  `tests/fixtures/bf_configurator_e2e_transcript.hex` (единственное отличие
+  транскрипта — строка `set runaway_takeoff_prevention = OFF` в `diff all`,
+  2363→2401 байт).
+- `check_deps OK (14)`; `check_flags OK (32 gcc / 141 clang-cl)`;
+  `check_symbols OK (9/69075 CR; 10/145909 BF)`; `py_compile` OK;
+  `git diff --check` чист; `check_mojibake`/CJK не запускались.
