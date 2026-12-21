@@ -31,16 +31,16 @@ jobs:
         with:
           path: |
             third_party/betaflight
-            .git/modules/third_party/betaflight
-            !.git/modules/third_party/betaflight/objects
-          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v1
+            .git/modules/third_party/betaflight/HEAD
+            .git/modules/third_party/betaflight/config
+          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v2
 
       - name: Init Betaflight 4.5.1 submodule (pinned commit, cache fallback)
         run: |
           expected="77d01ba3b76a22909d5f09cb0628820141f95eaa"
           actual=""
           if [ -e third_party/betaflight/.git ]; then
-            mkdir -p .git/modules/third_party/betaflight/objects
+            mkdir -p .git/modules/third_party/betaflight/objects .git/modules/third_party/betaflight/refs
             actual="$(git -C third_party/betaflight rev-parse HEAD 2>/dev/null || true)"
           fi
           if [ "$actual" = "$expected" ]; then
@@ -70,9 +70,9 @@ jobs:
         with:
           path: |
             third_party/betaflight
-            .git/modules/third_party/betaflight
-            !.git/modules/third_party/betaflight/objects
-          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v1
+            .git/modules/third_party/betaflight/HEAD
+            .git/modules/third_party/betaflight/config
+          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v2
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -159,9 +159,9 @@ jobs:
         with:
           path: |
             third_party/betaflight
-            .git/modules/third_party/betaflight
-            !.git/modules/third_party/betaflight/objects
-          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v1
+            .git/modules/third_party/betaflight/HEAD
+            .git/modules/third_party/betaflight/config
+          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v2
 
       - name: Init Betaflight 4.5.1 submodule (pinned commit, cache fallback)
         shell: bash
@@ -169,7 +169,7 @@ jobs:
           expected="77d01ba3b76a22909d5f09cb0628820141f95eaa"
           actual=""
           if [ -e third_party/betaflight/.git ]; then
-            mkdir -p .git/modules/third_party/betaflight/objects
+            mkdir -p .git/modules/third_party/betaflight/objects .git/modules/third_party/betaflight/refs
             actual="$(git -C third_party/betaflight rev-parse HEAD 2>/dev/null || true)"
           fi
           if [ "$actual" = "$expected" ]; then
@@ -199,9 +199,9 @@ jobs:
         with:
           path: |
             third_party/betaflight
-            .git/modules/third_party/betaflight
-            !.git/modules/third_party/betaflight/objects
-          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v1
+            .git/modules/third_party/betaflight/HEAD
+            .git/modules/third_party/betaflight/config
+          key: ${{ runner.os }}-betaflight-4.5.1-77d01ba3b76a22909d5f09cb0628820141f95eaa-v2
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
