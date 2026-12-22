@@ -1087,6 +1087,32 @@ static void ui_cal_s2_pct(char *buf, size_t cap, float v, int sign_plus) {
     ui_s2_cat(buf, cap, " %");
 }
 
+/* T-153: целевые квадраты калибровки (8x8 * hud_scale). Мигание детерминировано
+ * от тиков UI: фаза начинается с видимой при входе на этап (cal_step_tick). */
+static int ui_cal_target_blink_visible(const ui_ctx *ctx) {
+    mt_tick_t now = ctx->now_tick;
+    mt_tick_t start = ctx->cal_step_tick;
+    mt_tick_t el = (now >= start) ? (now - start) : 0u;
+    return (el % UI_CAL_TARGET_BLINK_TICKS) < UI_CAL_TARGET_BLINK_HALF;
+}
+
+static int ui_cal_axis_captured(const ui_ctx *ctx, int ch) {
+    int sa = (int)ctx->cal_profile.src_axis[ch];
+    if (sa >= (int)HID_MAX_AXES)
+        sa = ch;
+    return ((ctx->cal_capture_mask & (uint8_t)(1u << sa)) != 0u);
+}
+
+static void ui_cal_target_square(ui_ctx *ctx, float x, float y, float u, int captured,
+                                 int visible) {
+    float s = 8.0f * u;
+    if (captured) {
+        ui_d_quad(ctx, x, y, s, s, UI_COL_OK, UI_LAYER_CONTENT + 1u);
+    } else if (visible) {
+        ui_d_outline(ctx, x, y, s, s, 1.0f, UI_COL_ERR, UI_LAYER_CONTENT + 1u);
+    }
+}
+
 void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     static const char *keys[4] = {"↑↓", "Enter", "Q/E", "Esc"};
     static const char *labels[4] = {"hint.select", "hint.confirm", "hint.step", "hint.cancel"};
@@ -1279,6 +1305,58 @@ void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_fr
                 ui_d_hit(ctx, 0x8400u + (uint32_t)er, UI_HIT_ACTION, (uint16_t)er, 0, 0u, x,
                          y + 2.0f, w, 34.0f);
             }
+        }
+    } else if (step == 1 || step == 2) {
+        /* T-153: этап 2 (центр) и этап 3 (края и углы) — без янтарного индикатора
+         * живого стика; вместо него целевые квадраты. */
+        float u = (ctx->gfx.hud_scale_pct ? (float)ctx->gfx.hud_scale_pct / 100.0f : 1.0f);
+        float sz = 84.0f * u;
+        int vis = ui_cal_target_blink_visible(ctx);
+        int lh, lv, rh, rv;
+        if (mode == 0) {
+            lh = 3;
+            lv = 2;
+            rh = 0;
+            rv = 1;
+        } else if (mode == 1) {
+            lh = 3;
+            lv = 1;
+            rh = 0;
+            rv = 2;
+        } else if (mode == 2) {
+            lh = 0;
+            lv = 1;
+            rh = 3;
+            rv = 2;
+        } else {
+            lh = 0;
+            lv = 2;
+            rh = 3;
+            rv = 1;
+        }
+        ui_d_stickbox_frame(ctx, 460.0f, 238.0f);
+        ui_d_stickbox_frame(ctx, 760.0f, 238.0f);
+        if (step == 1) {
+            float lcx = 460.0f + 42.0f * u;
+            float lcy = 238.0f + 42.0f * u;
+            float rcx = 760.0f + 42.0f * u;
+            float rcy = 238.0f + 42.0f * u;
+            ui_cal_target_square(ctx, lcx - 4.0f * u, lcy - 4.0f * u, u, 0, vis);
+            ui_cal_target_square(ctx, rcx - 4.0f * u, rcy - 4.0f * u, u, 0, vis);
+        } else {
+            /* По одному угловому квадрату на ось стикбокса: горизонтальная ось —
+             * правый нижний угол, вертикальная — левый верхний; захват — бит
+             * cal_capture_mask для src_axis канала (модель захвата не меняется). */
+            float lo = 4.0f * u;
+            float hi = sz - lo - 8.0f * u;
+            ui_cal_target_square(ctx, 460.0f + hi, 238.0f + hi, u, ui_cal_axis_captured(ctx, lh),
+                                 vis);
+            ui_cal_target_square(ctx, 460.0f + lo, 238.0f + lo, u, ui_cal_axis_captured(ctx, lv),
+                                 vis);
+            ui_cal_target_square(ctx, 760.0f + hi, 238.0f + hi, u, ui_cal_axis_captured(ctx, rh),
+                                 vis);
+            ui_cal_target_square(ctx, 760.0f + lo, 238.0f + lo, u, ui_cal_axis_captured(ctx, rv),
+                                 vis);
         }
     } else {
         int throttle_left = (mode == 0 || mode == 2) ? 1 : 0;
