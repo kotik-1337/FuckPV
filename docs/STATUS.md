@@ -1,5 +1,19 @@
 ﻿# STATUS.md — доска оркестратора
 
+## Рабочая ветка `hy4-yaml-research` (2026-12-22, оркестратор Hy4 Flash / T3)
+
+- **Родительская ветка:** `hy4-yaml-research` от `origin/main` `e876c5d` (запушена, `main` не изменяется); worktree `C:/Users/Kot/AppData/Local/Temp/gigatool/wt_hy4-yaml-research`.
+- **Локальная нумерация (§0.4):** `RESEARCH-001-hy4-yaml-research`, `L-001-hy4-yaml-research`; при слиянии в `main` сопоставить `RESEARCH-001-hy4-yaml-research` → глобальному `RESEARCH-10` (`L-200`).
+- **Доска задач ветки:**
+
+| ID | Задача | Зона | Зависимости | Статус |
+|---|---|---|---|---|
+| `RESEARCH-001-hy4-yaml-research` | Исследование перевода описания уровней с JSON на YAML (полный переход vs dual-format; размер, ИИ-генерация, копипаст; плюсы/минусы; техническая реализация и миграция) | `docs/current_research/01_yaml_levels-hy4-yaml-research/` | `RESEARCH-10` (L-200), `RESEARCH-01` | **in-progress** — Deep Researcher запущена (`research/001-level-yaml-hy4-yaml-research`) |
+
+- **Следующий шаг:** принять docs-only PR research-ветки (ревью по шаблону/DoD, `check_mojibake`, `git diff --check`), слить в `hy4-yaml-research`; затем доложить PO рекомендацию и запросить продуктовое решение по формату до постановки задач реализации.
+
+---
+
 **Дата:** 2026-12-21. **Этап:** **Stage 3 «Рендер и уровни» — ЗАКРЫТ; техдолг перед Stage 4 закрыт** (T-055…T-064, T-066; ADR-030/ADR-031; `main` `6a13ea5`) (2026-12-17; повторный аудит
 `AUDIT-008-stage3-reaudit.md` — PASS WITH FINDINGS, BLOCKER/MAJOR нет; `AUDIT-007a`/`AUDIT-007b`
 закрыты: A-001 fixed-verified после T-047; задачи T-038…T-052 выполнены; 60 FPS — RX 550 + NO_POST,
