@@ -1,0 +1,48 @@
+{
+  "target_unique": 1000,
+  "unique_accepted": 0,
+  "deficit_vs_target": 1000,
+  "lowres_rejected": 8,
+  "reference_only_excluded": 0,
+  "rejected_duplicates": 2,
+  "total_manifest_rows": 11,
+  "azimuth_sectors": {
+    "N": 0,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "empty_azimuth_sectors": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "unknown_azimuth_share": 0.0,
+  "license_classes_accepted": {},
+  "unknown_arr_share": 0.0,
+  "files_checked": 11,
+  "missing_files": [],
+  "hash_mismatches": [],
+  "criteria": {
+    "unique_accepted_ge_1000": false,
+    "all_8_azimuth_sectors_nonempty": false,
+    "unknown_azimuth_share_le_30pct": true,
+    "unknown_arr_share_le_40pct": true,
+    "no_exact_duplicates": true,
+    "no_near_duplicates": true,
+    "accepted_resolution_ok": true,
+    "hashes_and_files_ok": true,
+    "manifest_fields_complete": true
+  },
+  "errors": [],
+  "PASS": false
+}

@@ -1,0 +1,4 @@
+# Raw downloaded images are kept locally only (not distributed, not committed).
+# See report.md, section "Лицензии и распространение".
+*
+!.gitignore

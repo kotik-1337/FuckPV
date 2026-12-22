@@ -1,0 +1,66 @@
+{
+  "research": "RESEARCH-10-level-sshges",
+  "location_name": "Драмтеатр им. Лермонтова г. Абакан; площадь и фонтан рядом с ним",
+  "date": "2026-12-22",
+  "coordinates_reference": {
+    "theatre_lat": 53.7210435,
+    "theatre_lon": 91.4449698,
+    "source": "OpenStreetMap Nominatim/Overpass (way 80859897), дата обращения 2026-12-22",
+    "fountain_musical_lat": 53.725366,
+    "fountain_musical_lon": 91.472119,
+    "distance_to_theatre_km": 1.85
+  },
+  "search_attempts": {
+    "wikimedia_commons": {
+      "api": "https://commons.wikimedia.org/w/api.php",
+      "categories_walked": ["Category:Abakan (19 files)", "Category:Buildings in Abakan (45)", "Category:Culture of Abakan (14)", "Category:Cultural heritage monuments in Abakan (29)"],
+      "geosearch_radius_m": 600,
+      "geosearch_files": 27,
+      "search_terms": ["Абакан театр Лермонтова", "Лермонтова Абакан", "Abakan theatre", "Abakan drama", "Драматический театр Абакан", "Абакан площадь", "Abakan square", "Abakan fountain"],
+      "relevant_found": 1,
+      "relevant_note": "File:Русский республиканский драматический театр имени М. Ю. Лермонтова.jpg — 800x600 (0.48 MP), CC BY-SA 4.0, 2015-09-29 -> rejected_lowres",
+      "out_of_scope_found": 1,
+      "out_of_scope_note": "File:Музыкальный фонтан в Абакане (172847407).jpeg — 2048x1365, CC BY-SA 3.0, but coordinates 53.725366,91.472119 (~1.85 km from theatre)"
+    },
+    "openverse": {
+      "api": "https://api.openverse.org/v1/images/",
+      "queries": {"Абакан": 240, "Abakan": 178, "Драмтеатр им. Лермонтова Абакан": 0, "Абаканский драматический театр": 0, "Abakan drama theatre Lermontov": 0},
+      "relevant_found": 0
+    },
+    "official_site_lermontovtheatre_ru": {
+      "robots": "https://lermontovtheatre.ru/robots.txt (Disallow: /wp-content, /*?, /search, /wp-admin; main pages allowed)",
+      "pages_checked": ["/", "/theatrehistory", "/category/news/", "/dramaticheskij-teatr-vpervye-rekonstruiruyut", "/5095-2", "/v-russkom-respublikanskom-dramaticheskom-teatre-imeni-m-yu-lermontova-nachalsya-remont-bolshoj-stseny", "/russkij-respublikanskij-teatr-prazdnuet-den-rozhdeniya"],
+      "content_photos_of_building_found": 0,
+      "note": "На проверенных страницах — только баннеры партнёров и изображения спектаклей; контентных фото фасада/площади/фонтана в открытом HTML не найдено."
+    },
+    "vk": {
+      "pages": ["https://vk.ru/wall-138337102_3686", "https://vk.com/album-8942066_305718951", "https://m.vk.com/album-8942066_305718951"],
+      "note": "В публичном HTML доступны только миниатюры (68–240 px); CDN полных версий вернул 403/404 без сессии. ToS VK ограничивает автоматизированный сбор. 5 миниатюр rejected_lowres, 2 дубля."
+    },
+    "pastvu": {"page": "https://pastvu.com/p/1922422", "found": 1, "size": "1038x716", "status": "rejected_lowres"},
+    "russiainphoto": {"page": "https://russiainphoto.ru/photos/238268", "found": 1, "size": "1024x747", "status": "rejected_lowres"},
+    "gorod_abakan_city": {"page": "https://gorod.abakan.city/autors_projects/fotoletopis-abakana-vladimira-azarenkova/abakan.-fontany-i-skulptury", "historical_previews_found": 20, "downloaded_to_manifest": 0, "note": "только миниатюры s001..s020 исторических фото, unknown license"},
+    "excluded_by_robots_or_tos": {
+      "yandex_maps": "robots.txt Disallow /maps/; ToS запрещает автоматизированный сбор; галерея театра существует (сниппет: 62 фото), но не использовалась",
+      "2gis": "SPA, фото через API; исключено",
+      "tripadvisor": "robots/403; исключено",
+      "vk_full_albums": "полные фото за сессией/API; ToS ограничивает автоматизированный сбор"
+    },
+    "no_coverage_or_token": {
+      "mapillary": "API требует OAuth-токен",
+      "panoramax": "0 объектов в bbox 91.44,53.72,91.45,53.722",
+      "kartaview": "TLS-ошибка API"
+    }
+  },
+  "result": {
+    "manifest_rows": 11,
+    "accepted": 0,
+    "rejected_lowres": 8,
+    "rejected_out_of_scope": 1,
+    "rejected_duplicate": 2,
+    "reference_only": 0,
+    "deficit_vs_1000": 1000,
+    "azimuth_sectors_nonempty": 0,
+    "check_stage1": "FAIL (exit 2)"
+  }
+}
