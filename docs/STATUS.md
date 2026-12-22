@@ -8,9 +8,10 @@
 
 | ID | Задача | Зона | Зависимости | Статус |
 |---|---|---|---|---|
-| `RESEARCH-001-hy4-yaml-research` | Исследование перевода описания уровней с JSON на YAML (полный переход vs dual-format; размер, ИИ-генерация, копипаст; плюсы/минусы; техническая реализация и миграция) | `docs/current_research/01_yaml_levels-hy4-yaml-research/` | `RESEARCH-10` (L-200), `RESEARCH-01` | **in-progress** — Deep Researcher запущена (`research/001-level-yaml-hy4-yaml-research`) |
+| `RESEARCH-001-hy4-yaml-research` | Исследование перевода описания уровней с JSON на YAML (полный переход vs dual-format; размер, ИИ-генерация, копипаст; плюсы/минусы; техническая реализация и миграция) | `docs/current_research/01_yaml_levels-hy4-yaml-research/` | `RESEARCH-10` (L-200), `RESEARCH-01` | **done** — 2026-12-22, PR #164 (squash `032c726`) слит в `hy4-yaml-research`; отчёт статуса `review`, гейты `check_mojibake`/`git diff --check` PASS |
 
-- **Следующий шаг:** принять docs-only PR research-ветки (ревью по шаблону/DoD, `check_mojibake`, `git diff --check`), слить в `hy4-yaml-research`; затем доложить PO рекомендацию и запросить продуктовое решение по формату до постановки задач реализации.
+- **Ключевой вывод research (рекомендация, не решение PO):** dual-format (YAML авторский + JSON сохранён), без правок `.mtlvl` v1, `include/mt_api/`, JSON Schema 1.1 и `source_hash`; `race_ring` 72 180 → 38 470 Б (−46,7 %), `bando` 172 020 → 90 120 Б (−47,6 %), с anchors −60,1 % / −60,6 %; `canonical_json`/`source_hash`/`.mtlvl` побайтово равны; цена — парсинг ×14–258 медленнее, нужны restricted-загрузчик и ADR на PyYAML (MIT) либо stdlib-парсер. Открытые вопросы PO/ADR — §10 отчёта.
+- **Следующий шаг:** доложить PO рекомендацию и запросить продуктовое решение (A dual-format или B полный перевод; каноническое имя файла; приоритет размера/токенов против полного устранения копипаста; профиль anchors/комментарии); до ответа PO задачи реализации не ставить.
 
 ---
 
