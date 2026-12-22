@@ -52,6 +52,20 @@ void ui_cal_state_set(struct ui_ctx *ctx, uint8_t state, uint8_t center_warn, ui
 
 void ui_hid_link_set(struct ui_ctx *ctx, uint8_t state, const char *label);
 
+/* T-150: имя активного hot-plug-устройства из единого источника приложения
+ * (независимое перечисление с fallback в UI не используется). */
+void ui_hid_device_name_set(struct ui_ctx *ctx, const char *name);
+
+/* T-150: уведомление авто-калибровки при заблокированном старте/возобновлении
+ * (приватный канал app->UI, не входит в ui_state_hash). */
+#define UI_CAL_NOTICE_NONE 0u
+#define UI_CAL_NOTICE_CANCELLED 1u
+#define UI_CAL_NOTICE_FAILED 2u
+void ui_cal_notice_set(struct ui_ctx *ctx, uint8_t kind);
+/* Сброс активного состояния мастера калибровки (без запроса сохранения/отмены);
+ * приложение само переводит экран на LEVELS при отмене/ошибке авто-калибровки. */
+void ui_calibration_reset(struct ui_ctx *ctx);
+
 /* T-149: реальный прогресс загрузки уровня (приватный канал app->UI,
  * не входит в ui_state_hash). Этапы упорядочены по ходу загрузки. */
 #define UI_LOAD_STAGE_READ 0u    /* чтение .mtlvl */
