@@ -984,9 +984,10 @@ static void ui_cal_reset_step(struct ui_ctx *ctx, uint8_t step, mt_tick_t tick) 
     ctx->cal_prev_step_emit = 0u;
     if (step < UI_CAL_STEP_COUNT)
         ctx->cal_status[step] = 0u;
-    if (step == 2u)
+    if (step == 2u) {
         ui_cal_reset_edges(ctx);
-    else if (step == 3u)
+        ctx->cal_corner_mask = 0u;
+    } else if (step == 3u)
         ui_cal_reset_dir_map(ctx);
     else if (step == 4u)
         ctx->cal_edit_row = 0u;
@@ -1012,6 +1013,7 @@ void ui_calibration_enter(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     ctx->cal_timeout = 0u;
     ctx->cal_step_tick = tick;
     ctx->cal_capture_mask = 0u;
+    ctx->cal_corner_mask = 0u;
     ctx->cal_dir_done = 0u;
     ctx->cal_dir_need_release = 0u;
     ctx->cal_dir_cand_axis = 0xFFu;
@@ -1190,6 +1192,7 @@ void ui_calibration_retry(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
             memset(ctx->cal.center, 0, sizeof(ctx->cal.center));
         } else if (ctx->cal_step == 2u) {
             ui_cal_reset_edges(ctx);
+            ctx->cal_corner_mask = 0u;
         } else if (ctx->cal_step == 3u) {
             ui_cal_reset_dir_map(ctx);
         } else if (ctx->cal_step == 4u) {
@@ -1352,6 +1355,55 @@ static void ui_cal_step3_sample(struct ui_ctx *ctx, const hid_raw_sample *r, mt_
     }
 }
 
+/* T-153 (fix): захват угла стика по live-каналам (оба канала у нужного края).
+ * Биты: младшие 4 — левый стикбокс, старшие 4 — правый; порядок TL/TR/BL/BR.
+ * Модель/пороги захвата ШАГА и счётчик «Захват 4/4» не меняются. */
+static int ui_cal_corner_at_edge(float v, int sign) {
+    return sign > 0 ? (v >= UI_CAL_CORNER_EDGE_LEVEL) : (v <= -UI_CAL_CORNER_EDGE_LEVEL);
+}
+
+static uint8_t ui_cal_corners_from_stick(float h, float v) {
+    uint8_t m = 0u;
+    if (ui_cal_corner_at_edge(h, -1) && ui_cal_corner_at_edge(v, 1))
+        m |= (uint8_t)UI_CAL_CORNER_TL;
+    if (ui_cal_corner_at_edge(h, 1) && ui_cal_corner_at_edge(v, 1))
+        m |= (uint8_t)UI_CAL_CORNER_TR;
+    if (ui_cal_corner_at_edge(h, -1) && ui_cal_corner_at_edge(v, -1))
+        m |= (uint8_t)UI_CAL_CORNER_BL;
+    if (ui_cal_corner_at_edge(h, 1) && ui_cal_corner_at_edge(v, -1))
+        m |= (uint8_t)UI_CAL_CORNER_BR;
+    return m;
+}
+
+static uint8_t ui_cal_corners_eval(uint8_t mode, const float live[4]) {
+    int lh, lv, rh, rv;
+    uint8_t left, right;
+    if (mode == 0u) {
+        lh = 3;
+        lv = 2;
+        rh = 0;
+        rv = 1;
+    } else if (mode == 1u) {
+        lh = 3;
+        lv = 1;
+        rh = 0;
+        rv = 2;
+    } else if (mode == 2u) {
+        lh = 0;
+        lv = 1;
+        rh = 3;
+        rv = 2;
+    } else {
+        lh = 0;
+        lv = 2;
+        rh = 3;
+        rv = 1;
+    }
+    left = ui_cal_corners_from_stick(live[lh], live[lv]);
+    right = ui_cal_corners_from_stick(live[rh], live[rv]);
+    return (uint8_t)(left | (uint8_t)(right << UI_CAL_CORNER_RIGHT_SHIFT));
+}
+
 void ui_calibration_update(struct ui_ctx *ctx, ui_state *st, const ui_input_frame *in,
                            mt_tick_t tick) {
     hid_raw_sample raws[UI_CAL_LIVE_CAP];
@@ -1385,6 +1437,8 @@ void ui_calibration_update(struct ui_ctx *ctx, ui_state *st, const ui_input_fram
         }
         if (!ctx->cal_running)
             continue;
+        if (ctx->cal_step == 2u)
+            ctx->cal_corner_mask |= ui_cal_corners_eval(st ? st->stick_mode : 0u, live);
         ctx->cal_drift_permille = (int16_t)(maxdev * 1000.0f);
         if (ctx->cal_step == 2u && ctx->cal_status[2] == 0u) {
             ui_cal_step2_capture(ctx, (uint32_t)tick);

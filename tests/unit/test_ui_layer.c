@@ -1775,6 +1775,28 @@ static void t153_build(ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     rr_draw_list_end(&g_dl);
 }
 
+static int t153_has_outline(const struct rr_draw_list *dl, float x, float y) {
+    return t153_has_quad(dl, UI_COL_ERR, x, y, 8.0f, 1.0f) &&
+           t153_has_quad(dl, UI_COL_ERR, x, y + 7.0f, 8.0f, 1.0f) &&
+           t153_has_quad(dl, UI_COL_ERR, x, y, 1.0f, 8.0f) &&
+           t153_has_quad(dl, UI_COL_ERR, x + 7.0f, y, 1.0f, 8.0f);
+}
+
+static void t153_set_hid(ui_ctx *ctx, ui_state *st, mt_tick_t tick, float c0, float c1, float c2,
+                         float c3) {
+    mt_input_sample hid;
+    ui_input_frame f;
+    memset(&hid, 0, sizeof(hid));
+    hid.connected = 1u;
+    hid.ch[0] = c0;
+    hid.ch[1] = c1;
+    hid.ch[2] = c2;
+    hid.ch[3] = c3;
+    make_input(&f, tick);
+    f.hid = &hid;
+    (void)ui_update(ctx, st, &f);
+}
+
 static void test_t153_calibration_targets(void) {
     ui_state st;
     ui_ctx *ctx;
@@ -1851,70 +1873,181 @@ static void test_t153_calibration_targets(void) {
     tap_key(ctx, &st, UI_KEY_CONFIRM, t);
     step_tick = t;
     t += 10;
+    CHECK_EQ_U(ctx->cal_corner_mask, 0u, "T-153 corners reset on step 3 entry");
     t153_build(ctx, &st, step_tick);
     amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
     CHECK(amber == 0, "T-153 step 3 has no amber stick indicator");
-    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 16u,
-               "T-153 step 3 visible: four red corner outlines (16 quads)");
-    CHECK(t153_has_quad(&g_dl, UI_COL_ERR, 464.0f, 242.0f, 8.0f, 1.0f) &&
-              t153_has_quad(&g_dl, UI_COL_ERR, 532.0f, 310.0f, 8.0f, 1.0f) &&
-              t153_has_quad(&g_dl, UI_COL_ERR, 764.0f, 242.0f, 8.0f, 1.0f) &&
-              t153_has_quad(&g_dl, UI_COL_ERR, 832.0f, 310.0f, 8.0f, 1.0f),
-          "T-153 corner targets at stickbox corners");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 32u,
+               "T-153 step 3 visible: eight red corner outlines (32 quads)");
+    /* 4 corners per stickbox (left box at 460,238; right at 760,238). */
+    CHECK(t153_has_outline(&g_dl, 464.0f, 242.0f) && t153_has_outline(&g_dl, 532.0f, 242.0f) &&
+              t153_has_outline(&g_dl, 464.0f, 310.0f) && t153_has_outline(&g_dl, 532.0f, 310.0f),
+          "T-153 left stickbox has four red corner targets");
+    CHECK(t153_has_outline(&g_dl, 764.0f, 242.0f) && t153_has_outline(&g_dl, 832.0f, 242.0f) &&
+              t153_has_outline(&g_dl, 764.0f, 310.0f) && t153_has_outline(&g_dl, 832.0f, 310.0f),
+          "T-153 right stickbox has four red corner targets");
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
                "T-153 uncaptured corners have no fill");
     t153_build(ctx, &st, step_tick + half);
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
                "T-153 step 3 invisible phase");
-    /* partial capture: axes 0 (roll, right horizontal) and 1 (pitch, right vertical). */
-    cal_feed(ctx, &st, &t, 0, 2047, 1024, 1024);
-    cal_feed(ctx, &st, &t, 2047, 0, 1024, 1024);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
+               "T-153 step 3 invisible phase no fill");
+    t153_build(ctx, &st, step_tick + period - 1u);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 step 3 hidden until 600 ms");
+    t153_build(ctx, &st, step_tick + period);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 32u,
+               "T-153 step 3 visible again at 600 ms");
+    /* hud scale 125 %: 8 corners x 10x10 outline, 32 quads (16 per orientation). */
+    {
+        ui_gfx_settings g;
+        ui_gfx_get(ctx, &g);
+        g.hud_scale_pct = 125u;
+        ui_gfx_set(ctx, &g);
+        t153_build(ctx, &st, step_tick);
+        CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 32u,
+                   "T-153 step 3 scaled outline count");
+        CHECK(t153_count_quads(&g_dl, UI_COL_ERR, 1, 10.0f, 1.0f) == 16 &&
+                  t153_count_quads(&g_dl, UI_COL_ERR, 1, 1.0f, 10.0f) == 16,
+              "T-153 step 3 red outlines scaled to 10x10 at hud 125%");
+        g.hud_scale_pct = 100u;
+        ui_gfx_set(ctx, &g);
+    }
+    /* Corner capture in Mode 2 (mode 0): raw tuple = (roll, pitch, throttle, yaw).
+     * Left stick = yaw (x) + throttle (y); right stick = roll (x) + pitch (y).
+     * 1) (2047,2047,2047,0): left TL (yaw-, thr+) and right TR (roll+, pitch+). */
+    cal_feed(ctx, &st, &t, 2047, 2047, 2047, 0);
     t153_build(ctx, &st, step_tick);
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
-               "T-153 two captured corners are green filled");
-    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 310.0f, 8.0f, 8.0f) &&
-              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 242.0f, 8.0f, 8.0f),
-          "T-153 right stick corners filled green after capture");
-    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
-               "T-153 two remaining corners still blink red (visible)");
-    /* captured squares are stable in the invisible phase and do not blink. */
+               "T-153 two stick corners captured (partial)");
+    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 464.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 242.0f, 8.0f, 8.0f),
+          "T-153 left TL and right TR corners filled green");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 24u,
+               "T-153 six remaining corners still blink red (visible)");
+    CHECK_EQ_U(ctx->cal_capture_mask, 0u, "T-153 single corner does not fake axis capture mask");
+    /* captured corners stable in invisible phase and do not blink */
     t153_build(ctx, &st, step_tick + half);
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
-               "T-153 captured squares stay green in invisible phase");
+               "T-153 captured corners stay green in invisible phase");
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
                "T-153 uncaptured red outline hidden in invisible phase");
     t153_build(ctx, &st, step_tick + period + 10u);
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
-               "T-153 captured squares stable across blink cycle");
-    /* capture remaining axes (yaw left horizontal, throttle left vertical). */
-    cal_feed(ctx, &st, &t, 1024, 1024, 0, 2047);
-    cal_feed(ctx, &st, &t, 1024, 1024, 2047, 0);
+               "T-153 captured corners stable across blink cycle");
+    /* 2) (0,0,0,2047): left BR (yaw+, thr-) and right BL (roll-, pitch-). */
+    cal_feed(ctx, &st, &t, 0, 0, 0, 2047);
     t153_build(ctx, &st, step_tick);
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 4u,
-               "T-153 all four corners green after full capture");
+               "T-153 four stick corners captured");
+    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 532.0f, 310.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 310.0f, 8.0f, 8.0f),
+          "T-153 left BR and right BL corners filled green");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 16u,
+               "T-153 four remaining corners still blink red");
+    CHECK_EQ_U(ctx->cal_status[2], 1u,
+               "T-153 axis capture model/counter still completes unchanged (4/4)");
+    /* 3) (0,2047,2047,2047): left TR (yaw+, thr+) and right TL (roll-, pitch+). */
+    cal_feed(ctx, &st, &t, 0, 2047, 2047, 2047);
+    t153_build(ctx, &st, step_tick);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 6u,
+               "T-153 six stick corners captured");
+    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 532.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 242.0f, 8.0f, 8.0f),
+          "T-153 left TR and right TL corners filled green");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+               "T-153 two remaining corners still blink red");
+    /* 4) (2047,0,0,0): left BL (yaw-, thr-) and right BR (roll+, pitch-). */
+    cal_feed(ctx, &st, &t, 2047, 0, 0, 0);
+    t153_build(ctx, &st, step_tick);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 8u,
+               "T-153 all eight stick corners green after full capture");
     CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
                "T-153 no blinking red left after full capture");
     t153_build(ctx, &st, step_tick + half);
-    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 4u,
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 8u,
                "T-153 full green capture does not blink");
     CHECK(t153_has_quad(&g_dl, UI_COL_OK, 464.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 532.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 464.0f, 310.0f, 8.0f, 8.0f) &&
               t153_has_quad(&g_dl, UI_COL_OK, 532.0f, 310.0f, 8.0f, 8.0f) &&
               t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 310.0f, 8.0f, 8.0f) &&
               t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 310.0f, 8.0f, 8.0f),
-          "T-153 all four corner squares green filled");
-    /* step 3 (directions) keeps amber live stick dots. */
+          "T-153 all eight corner squares green filled at stickbox corners");
+    /* retry resets corner flags and blinking phase */
+    tap_key(ctx, &st, UI_KEY_DOWN, t);
+    t += 10;
+    tap_key(ctx, &st, UI_KEY_DOWN, t);
+    t += 10;
+    CHECK(st.focus == 2u, "T-153 retry button focused");
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t);
+    step_tick = t;
+    t += 10;
+    CHECK_EQ_U(ctx->cal_corner_mask, 0u, "T-153 retry resets captured corners");
+    t153_build(ctx, &st, step_tick);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
+               "T-153 retry clears green corners");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 32u,
+               "T-153 retry restarts visible red corners");
+    /* back to Next button and confirm -> step 3 (directions), amber dots return. */
+    tap_key(ctx, &st, UI_KEY_UP, t);
+    t += 10;
+    tap_key(ctx, &st, UI_KEY_UP, t);
+    t += 10;
     tap_key(ctx, &st, UI_KEY_CONFIRM, t);
     t += 10;
+    /* calibration screen live dots: full + deflection reaches 4u inset corners */
+    cal_feed(ctx, &st, &t, 2047, 2047, 2047, 2047);
     t153_build(ctx, &st, t);
     amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
     CHECK(amber == 2, "T-153 step 4 (directions) keeps amber stick dots");
-    /* FLIGHT keeps amber stick indicators. */
+    CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 532.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_AMBER, 832.0f, 242.0f, 8.0f, 8.0f),
+          "T-153 calibration stick dots at full + reach 4u inset (top/right)");
+    cal_feed(ctx, &st, &t, 0, 0, 0, 0);
+    t153_build(ctx, &st, t);
+    CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 464.0f, 310.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_AMBER, 764.0f, 310.0f, 8.0f, 8.0f),
+          "T-153 calibration stick dots at full - reach 4u inset (bottom/left)");
+    /* FLIGHT amber stick indicators keep offsets: full deflection -> 4u inset. */
     ui_state_init(ctx, &st);
     (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, t);
     st.show_stick_indicators = 1u;
+    t += 10;
+    t153_set_hid(ctx, &st, t, 1.0f, 1.0f, 1.0f, 1.0f);
     t153_build(ctx, &st, t + 10);
     amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
     CHECK(amber == 2, "T-153 flight keeps two amber stick dots");
+    CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 232.0f, 524.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_AMBER, 1108.0f, 524.0f, 8.0f, 8.0f),
+          "T-153 flight dots at full + reach 4u inset (top/right)");
+    t153_set_hid(ctx, &st, t + 20, -1.0f, -1.0f, -1.0f, -1.0f);
+    t153_build(ctx, &st, t + 30);
+    CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 164.0f, 592.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_AMBER, 1040.0f, 592.0f, 8.0f, 8.0f),
+          "T-153 flight dots at full - reach 4u inset (bottom/left)");
+    t153_set_hid(ctx, &st, t + 40, 0.0f, 0.0f, 0.0f, 0.0f);
+    t153_build(ctx, &st, t + 50);
+    CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 198.0f, 558.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_AMBER, 1074.0f, 558.0f, 8.0f, 8.0f),
+          "T-153 flight dots stay centered at neutral");
+    /* FLIGHT at hud scale 125%: 10x10 dots, 4u (5 px) inset. */
+    {
+        ui_gfx_settings g;
+        ui_gfx_get(ctx, &g);
+        g.hud_scale_pct = 125u;
+        ui_gfx_set(ctx, &g);
+        t153_set_hid(ctx, &st, t + 60, 1.0f, 1.0f, 1.0f, 1.0f);
+        t153_build(ctx, &st, t + 70);
+        CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 240.0f, 515.0f, 10.0f, 10.0f) &&
+                  t153_has_quad(&g_dl, UI_COL_AMBER, 1116.0f, 515.0f, 10.0f, 10.0f),
+              "T-153 flight hud 125% dots 10x10 with 4u inset");
+        g.hud_scale_pct = 100u;
+        ui_gfx_set(ctx, &g);
+    }
     ui_destroy(ctx);
 }
 

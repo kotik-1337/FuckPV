@@ -1103,13 +1103,6 @@ static int ui_cal_target_blink_visible(const ui_ctx *ctx) {
     return (el % UI_CAL_TARGET_BLINK_TICKS) < UI_CAL_TARGET_BLINK_HALF;
 }
 
-static int ui_cal_axis_captured(const ui_ctx *ctx, int ch) {
-    int sa = (int)ctx->cal_profile.src_axis[ch];
-    if (sa >= (int)HID_MAX_AXES)
-        sa = ch;
-    return ((ctx->cal_capture_mask & (uint8_t)(1u << sa)) != 0u);
-}
-
 static void ui_cal_target_square(ui_ctx *ctx, float x, float y, float u, int captured,
                                  int visible) {
     float s = 8.0f * u;
@@ -1118,6 +1111,17 @@ static void ui_cal_target_square(ui_ctx *ctx, float x, float y, float u, int cap
     } else if (visible) {
         ui_d_outline(ctx, x, y, s, s, 1.0f, UI_COL_ERR, UI_LAYER_CONTENT + 1u);
     }
+}
+
+/* T-153 (fix): 4 угловых цели на каждый стикбокс (TL/TR/BL/BR). */
+static void ui_cal_corner_targets(ui_ctx *ctx, float xv, float yv, float u, uint8_t bits,
+                                  int visible) {
+    float lo = 4.0f * u;
+    float hi = 84.0f * u - lo - 8.0f * u;
+    ui_cal_target_square(ctx, xv + lo, yv + lo, u, (bits & UI_CAL_CORNER_TL) != 0u, visible);
+    ui_cal_target_square(ctx, xv + hi, yv + lo, u, (bits & UI_CAL_CORNER_TR) != 0u, visible);
+    ui_cal_target_square(ctx, xv + lo, yv + hi, u, (bits & UI_CAL_CORNER_BL) != 0u, visible);
+    ui_cal_target_square(ctx, xv + hi, yv + hi, u, (bits & UI_CAL_CORNER_BR) != 0u, visible);
 }
 
 void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
@@ -1317,30 +1321,7 @@ void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_fr
         /* T-153: этап 2 (центр) и этап 3 (края и углы) — без янтарного индикатора
          * живого стика; вместо него целевые квадраты. */
         float u = (ctx->gfx.hud_scale_pct ? (float)ctx->gfx.hud_scale_pct / 100.0f : 1.0f);
-        float sz = 84.0f * u;
         int vis = ui_cal_target_blink_visible(ctx);
-        int lh, lv, rh, rv;
-        if (mode == 0) {
-            lh = 3;
-            lv = 2;
-            rh = 0;
-            rv = 1;
-        } else if (mode == 1) {
-            lh = 3;
-            lv = 1;
-            rh = 0;
-            rv = 2;
-        } else if (mode == 2) {
-            lh = 0;
-            lv = 1;
-            rh = 3;
-            rv = 2;
-        } else {
-            lh = 0;
-            lv = 2;
-            rh = 3;
-            rv = 1;
-        }
         ui_d_stickbox_frame(ctx, 460.0f, 238.0f);
         ui_d_stickbox_frame(ctx, 760.0f, 238.0f);
         if (step == 1) {
@@ -1351,19 +1332,10 @@ void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_fr
             ui_cal_target_square(ctx, lcx - 4.0f * u, lcy - 4.0f * u, u, 0, vis);
             ui_cal_target_square(ctx, rcx - 4.0f * u, rcy - 4.0f * u, u, 0, vis);
         } else {
-            /* По одному угловому квадрату на ось стикбокса: горизонтальная ось —
-             * правый нижний угол, вертикальная — левый верхний; захват — бит
-             * cal_capture_mask для src_axis канала (модель захвата не меняется). */
-            float lo = 4.0f * u;
-            float hi = sz - lo - 8.0f * u;
-            ui_cal_target_square(ctx, 460.0f + hi, 238.0f + hi, u, ui_cal_axis_captured(ctx, lh),
-                                 vis);
-            ui_cal_target_square(ctx, 460.0f + lo, 238.0f + lo, u, ui_cal_axis_captured(ctx, lv),
-                                 vis);
-            ui_cal_target_square(ctx, 760.0f + hi, 238.0f + hi, u, ui_cal_axis_captured(ctx, rh),
-                                 vis);
-            ui_cal_target_square(ctx, 760.0f + lo, 238.0f + lo, u, ui_cal_axis_captured(ctx, rv),
-                                 vis);
+            ui_cal_corner_targets(ctx, 460.0f, 238.0f, u, ctx->cal_corner_mask, vis);
+            ui_cal_corner_targets(ctx, 760.0f, 238.0f, u,
+                                  (uint8_t)(ctx->cal_corner_mask >> UI_CAL_CORNER_RIGHT_SHIFT),
+                                  vis);
         }
     } else {
         int throttle_left = (mode == 0 || mode == 2) ? 1 : 0;
