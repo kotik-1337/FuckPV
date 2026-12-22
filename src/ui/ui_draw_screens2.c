@@ -917,10 +917,16 @@ static void ui_s2_draw_hid_link_banner(struct ui_ctx *ctx, const ui_state *st) {
     float h;
     if (!ctx || !st)
         return;
+    if (st->screen == UI_SCREEN_CALIBRATION || st->screen == UI_SCREEN_BINDINGS)
+        return;
+    if (ctx->hid_cal_notice != UI_CAL_NOTICE_NONE) {
+        key = (ctx->hid_cal_notice == UI_CAL_NOTICE_CANCELLED) ? "cal.auto_cancel"
+                                                               : "cal.auto_fail";
+        col = (ctx->hid_cal_notice == UI_CAL_NOTICE_CANCELLED) ? UI_COL_WARN : UI_COL_ERR;
+        goto draw_banner;
+    }
     if (ctx->hid_link_state == UI_HID_LINK_NONE ||
         ctx->hid_link_state == UI_HID_LINK_CONNECTED)
-        return;
-    if (st->screen == UI_SCREEN_CALIBRATION || st->screen == UI_SCREEN_BINDINGS)
         return;
     switch (ctx->hid_link_state) {
     case UI_HID_LINK_BLOCKED:
@@ -938,6 +944,7 @@ static void ui_s2_draw_hid_link_banner(struct ui_ctx *ctx, const ui_state *st) {
     default:
         return;
     }
+draw_banner:
     if (st->screen == UI_SCREEN_FLIGHT) {
         y = 48.0f;
         h = 22.0f;

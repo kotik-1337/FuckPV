@@ -4726,6 +4726,87 @@ static void test_t145_hotplug_link_banner(void) {
     ui_destroy(ctx);
 }
 
+static void test_t150_ui_device_name_and_cal_notice(void) {
+    ui_state st;
+    ui_ctx *ctx;
+    ui_input_frame inp;
+    ui_frame_in fi;
+    mt_tick_t t = 2500;
+    reset_stubs();
+    setup_cal_profile();
+    ctx = new_ctx_with_defaults(&st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, t);
+    st.tab = 2u;
+    t += 10;
+    /* Мышь (usage 0xf1f2) не должна показываться как устройство-пульт. */
+    g_hid_dev.usage_page = 0xf1f2u;
+    g_hid_dev.usage = 0xf1f2u;
+    snprintf(g_hid_dev.product, sizeof(g_hid_dev.product), "%s", "MI Mouse A1w");
+    make_input(&inp, t);
+    inp.pad_connected = 1u;
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-150 build mouse ignored");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-150 emit mouse ignored");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "MI Mouse") == NULL, "T-150 mouse not shown as device");
+    CHECK(g_hid_enumerate_calls == 1, "T-150 enumerate once for mouse rejection");
+    /* Имя из приложения (единый источник hot-plug) не перезаписывается
+     * независимым перечислением и событиями attach/detach. */
+    ui_hid_device_name_set(ctx, "Radiomaster Pocket Joystick (1209:4F54)");
+    t += 10;
+    g_hid_dev.usage_page = 1u;
+    g_hid_dev.usage = 5u;
+    snprintf(g_hid_dev.product, sizeof(g_hid_dev.product), "%s", "Other Radio");
+    g_hid_status.event_flags = HID_EVT_ATTACHED;
+    make_input(&inp, t);
+    inp.pad_connected = 1u;
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-150 build app device name");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-150 emit app device name");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Radiomaster Pocket Joystick (1209:4F54)") != NULL,
+          "T-150 settings show active radio name");
+    CHECK(strstr(g_dl.text_buf, "Other Radio") == NULL,
+          "T-150 independent enumerate does not override app name");
+    CHECK(g_hid_enumerate_calls == 1, "T-150 no extra enumerate when app provides name");
+    /* Баннер отмены/ошибки авто-калибровки. */
+    ui_state_init(ctx, &st);
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    ui_hid_link_set(ctx, UI_HID_LINK_CONNECTED, "usb://hp-a");
+    ui_cal_notice_set(ctx, UI_CAL_NOTICE_CANCELLED);
+    make_frame(&fi, t += 10, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-150 build cancel notice");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-150 emit cancel notice");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "CALIBRATION CANCELLED") != NULL &&
+              strstr(g_dl.text_buf, "FLIGHT NOT STARTED") != NULL,
+          "T-150 cancel banner shown");
+    ui_cal_notice_set(ctx, UI_CAL_NOTICE_FAILED);
+    make_frame(&fi, t += 10, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-150 build fail notice");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-150 emit fail notice");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "CALIBRATION FAILED") != NULL &&
+              strstr(g_dl.text_buf, "FLIGHT NOT STARTED") != NULL,
+          "T-150 fail banner shown");
+    ui_cal_notice_set(ctx, UI_CAL_NOTICE_NONE);
+    make_frame(&fi, t += 10, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-150 build no notice");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-150 emit no notice");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "CALIBRATION CANCELLED") == NULL &&
+              strstr(g_dl.text_buf, "CALIBRATION FAILED") == NULL,
+          "T-150 notice cleared");
+    ui_destroy(ctx);
+}
+
 static void test_t149_loading_progress_ui(void) {
     ui_state st;
     ui_ctx *ctx;
@@ -4839,6 +4920,7 @@ int main(void) {
     test_t100_bindings_range_editor();
     test_t144_calibration_hints();
     test_t145_hotplug_link_banner();
+    test_t150_ui_device_name_and_cal_notice();
     test_t149_loading_progress_ui();
     test_t153_calibration_targets();
     test_tips_and_pointer();

@@ -1477,7 +1477,6 @@ static void test_t144_device_keys_and_policy(void) {
             {(uint8_t)HID_BACKEND_HIDAPI, "usb://real", 1},
             {(uint8_t)HID_BACKEND_HIDAPI, "virtual://vradio", 0},
             {(uint8_t)HID_BACKEND_SDL_JOYSTICK, "sdl://pad", 1},
-            {(uint8_t)HID_BACKEND_KEYBOARD, "virtual://keyboard", 0},
             {(uint8_t)HID_BACKEND_WEBHID, "web://hid", 0},
             {(uint8_t)HID_BACKEND_GAMEPAD, "web://pad", 0},
             {(uint8_t)HID_BACKEND_REPLAY, "virtual://replay", 0},
@@ -1489,6 +1488,11 @@ static void test_t144_device_keys_and_policy(void) {
             CHECK(hid__hotplug_device_key(0, &k1) == 0);
             CHECK((int)k1.calibration_required == cases[i].want);
         }
+        /* T-150: клавиатурный backend не попадает в список кандидатов-пультов. */
+        t144_make_dev(&devs[0], 0x046du, 0xc31cu, "usb://keyboard", "",
+                      (uint8_t)HID_BACKEND_KEYBOARD);
+        CHECK(hid__hotplug_debug_set_devices(devs, 1) == 0);
+        CHECK(hid__hotplug_device_count() == 0);
     }
     /* Клавиатурный backend и replay не требуют калибровки, keyboard исключён из key. */
     memset(&cfg, 0, sizeof(cfg));
@@ -1674,6 +1678,195 @@ static void test_t145_hotplug_flow(void) {
     hid_shutdown();
 }
 
+static void t150_make_dev(hid_device_info *d, uint16_t vid, uint16_t pid, const char *product,
+                          const char *path, const char *serial, uint16_t usage_page, uint16_t usage,
+                          uint8_t backend) {
+    memset(d, 0, sizeof(*d));
+    d->vendor_id = vid;
+    d->product_id = pid;
+    snprintf(d->product, sizeof(d->product), "%s", product);
+    snprintf(d->path, sizeof(d->path), "%s", path);
+    snprintf(d->serial, sizeof(d->serial), "%s", serial);
+    d->usage_page = usage_page;
+    d->usage = usage;
+    d->backend = backend;
+    d->is_gamepad = (usage_page == 1u && (usage == 4u || usage == 5u)) ? 1u : 0u;
+    d->report_len = 19u;
+}
+
+/* T-150: только контроллеры выбираются активным пультом и попадают в список;
+ * MI Mouse A1w Col02 (usage 0xf1f2) и клавиатура игнорируются, не дают событий
+ * и переключений; serial-ключ T-144 сохраняется при изменении порядка/портов. */
+static void test_t150_controller_only_hotplug(void) {
+    hid_device_info pocket;
+    hid_device_info pocket2;
+    hid_device_info mouse;
+    hid_device_info kbd;
+    hid_device_info list[4];
+    hid_device_info devs[8];
+    hid_device_config cfg;
+    hid_hotplug_status hs;
+    hid_device_key_info k;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    mt_rc_frame rc;
+    uint32_t ev;
+    int i;
+
+    memset(&r, 0, sizeof(r));
+    r.axis_count = 8u;
+    for (i = 0; i < 8; i++)
+        r.axis_raw[i] = 1024;
+    t150_make_dev(&pocket, 0x1209u, 0x4F54u, "Radiomaster Pocket Joystick", "usb://rm-pocket",
+                  "00000000001B", 1u, 5u, (uint8_t)HID_BACKEND_REPLAY);
+    t150_make_dev(&pocket2, 0x1209u, 0x4F54u, "Radiomaster Pocket Joystick", "usb://rm-pocket-2",
+                  "00000000001B", 1u, 5u, (uint8_t)HID_BACKEND_REPLAY);
+    t150_make_dev(&mouse, 0x2717u, 0x004bu, "MI Mouse A1w", "usb://mi-mouse-col02", "", 0xf1f2u,
+                  0xf1f2u, (uint8_t)HID_BACKEND_REPLAY);
+    t150_make_dev(&kbd, 0x046du, 0xc31cu, "USB Keyboard", "usb://keyboard", "", 1u, 6u,
+                  (uint8_t)HID_BACKEND_REPLAY);
+
+    /* Мышь и клавиатура идут раньше пульта — активным всё равно выбирается пульт. */
+    list[0] = mouse;
+    list[1] = kbd;
+    list[2] = pocket;
+    CHECK(hid_init() == 0);
+    hid__hotplug_debug_set_calibration_required(1);
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    hp_cfg_auto(&cfg, HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT);
+    hid__hotplug_enable(&cfg);
+    hid__hotplug_set_preference(NULL, 0);
+    CHECK(hid_open(HID_DEVICE_ANY, &cfg) == 0);
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    hid__hotplug_status_get(&hs);
+    CHECK(hs.device_count == 1);
+    CHECK(hs.active_index == 0 && hs.selected_index == 0);
+    CHECK(strcmp(hs.active_path, "usb://rm-pocket") == 0);
+    CHECK(hs.keyboard_fallback == 0u && hs.manual_keyboard == 0u);
+    CHECK(hid__device_calibration_required() == 1);
+    CHECK(hid__device_key_active(&k) == 0);
+    CHECK(strcmp(k.key, "serial:00000000001B") == 0 && k.calibration_required == 1u);
+    CHECK(hid_enumerate(devs, 8) == 1);
+    CHECK(strcmp(devs[0].path, "usb://rm-pocket") == 0);
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(20000, &s) == 0);
+    ev = hid__hotplug_poll();
+    CHECK(ev == 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(hs.connected == 1u && strcmp(hs.active_path, "usb://rm-pocket") == 0);
+
+    /* Появление/исчезновение/перестановка мыши и клавиатуры не дают событий. */
+    list[0] = pocket;
+    list[1] = mouse;
+    list[2] = kbd;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    ev = hid__hotplug_poll();
+    CHECK(ev == 0u);
+    list[0] = kbd;
+    list[1] = pocket;
+    CHECK(hid__hotplug_debug_set_devices(list, 2) == 0); /* мышь исчезла */
+    ev = hid__hotplug_poll();
+    CHECK(ev == 0u);
+    list[0] = mouse;
+    list[1] = kbd;
+    list[2] = pocket;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0); /* мышь появилась */
+    ev = hid__hotplug_poll();
+    CHECK(ev == 0u);
+    list[0] = mouse;
+    list[1] = pocket;
+    list[2] = kbd;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    ev = hid__hotplug_poll();
+    CHECK(ev == 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(strcmp(hs.active_path, "usb://rm-pocket") == 0);
+    CHECK(hs.device_count == 1);
+    CHECK(hs.connected == 1u);
+    CHECK(hid__device_key_active(&k) == 0);
+    CHECK(strcmp(k.key, "serial:00000000001B") == 0);
+
+    /* Реальное отключение пульта при мыши/клавиатуре -> клавиатурный fallback,
+     * мышь не выбирается; переподключение на другом порту -> выбор по serial. */
+    list[0] = mouse;
+    list[1] = kbd;
+    CHECK(hid__hotplug_debug_set_devices(list, 2) == 0);
+    ev = hid__hotplug_poll();
+    CHECK((ev & HID_HOTPLUG_EVT_DETACHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_SWITCHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_KEYBOARD_FALLBACK) != 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(hs.device_count == 0 && hs.active_index == -1);
+    CHECK(hs.keyboard_fallback == 1u);
+    CHECK(hs.active_path[0] == '\0');
+    CHECK(hid__device_calibration_required() == 0);
+    CHECK(hid__device_key_active(&k) < 0);
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(20001, &s) == 0);
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[0] == 1500u && rc.rc_us[1] == 1500u && rc.rc_us[2] == 1500u);
+    CHECK(rc.rc_us[3] == 1000u);
+
+    list[0] = mouse;
+    list[1] = kbd;
+    list[2] = pocket2;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    ev = hid__hotplug_poll();
+    CHECK((ev & HID_HOTPLUG_EVT_ATTACHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_SWITCHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_KEYBOARD_LEFT) != 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(hs.device_count == 1 && hs.active_index == 0);
+    CHECK(strcmp(hs.active_path, "usb://rm-pocket-2") == 0);
+    CHECK(hs.keyboard_fallback == 0u);
+    CHECK(hid__device_key_active(&k) == 0);
+    CHECK(strcmp(k.key, "serial:00000000001B") == 0 && k.calibration_required == 1u);
+    hid_shutdown();
+
+    /* Без HID_OPEN_KEYBOARD_FALLBACK отключение пульта при наличии мыши/клавиатуры
+     * закрывает устройство (безопасный нейтральный RC), мышь не выбирается. */
+    CHECK(hid_init() == 0);
+    hid__hotplug_debug_set_calibration_required(1);
+    list[0] = mouse;
+    list[1] = kbd;
+    list[2] = pocket;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    hp_cfg_auto(&cfg, HID_OPEN_AUTO_RECONNECT);
+    hid__hotplug_enable(&cfg);
+    hid__hotplug_set_preference(NULL, 0);
+    CHECK(hid_open(HID_DEVICE_ANY, &cfg) == 0);
+    CHECK(hid__hotplug_poll() == 0u);
+    list[0] = mouse;
+    list[1] = kbd;
+    CHECK(hid__hotplug_debug_set_devices(list, 2) == 0);
+    ev = hid__hotplug_poll();
+    CHECK((ev & HID_HOTPLUG_EVT_DETACHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_KEYBOARD_FALLBACK) == 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(hs.device_open == 0u && hs.device_count == 0 && hs.active_index == -1);
+    CHECK(hs.keyboard_fallback == 0u);
+    CHECK(hs.active_path[0] == '\0');
+    CHECK(hid_tick_begin(20002, &s) == 0);
+    CHECK((s.flags & (HID_TICK_VALID | HID_TICK_FAILSAFE | HID_TICK_DISCONNECTED)) ==
+          (HID_TICK_VALID | HID_TICK_FAILSAFE | HID_TICK_DISCONNECTED));
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[0] == 1500u && rc.rc_us[1] == 1500u && rc.rc_us[2] == 1500u);
+    CHECK(rc.rc_us[3] == 1000u);
+    list[0] = mouse;
+    list[1] = kbd;
+    list[2] = pocket;
+    CHECK(hid__hotplug_debug_set_devices(list, 3) == 0);
+    ev = hid__hotplug_poll();
+    CHECK((ev & HID_HOTPLUG_EVT_ATTACHED) != 0u);
+    CHECK((ev & HID_HOTPLUG_EVT_SWITCHED) != 0u);
+    hid__hotplug_status_get(&hs);
+    CHECK(strcmp(hs.active_path, "usb://rm-pocket") == 0);
+    CHECK(hid__device_key_active(&k) == 0);
+    CHECK(strcmp(k.key, "serial:00000000001B") == 0);
+    hid_shutdown();
+}
+
 int main(void) {
     test_profile_json();
     test_pure_math();
@@ -1690,6 +1883,7 @@ int main(void) {
     test_hotplug_preference_and_no_fallback();
     test_t144_device_keys_and_policy();
     test_t145_hotplug_flow();
+    test_t150_controller_only_hotplug();
 #ifdef MT_HID_TEST_VIRTUAL
     test_hotplug_virtual_backend();
 #endif

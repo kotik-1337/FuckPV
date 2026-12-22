@@ -2354,6 +2354,42 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(out, "scene_frames") == "0" and
               "RENDER_MODE scene=1" not in out,
               "e2e calblock: T-148 menu tick/render active while blocked")
+    # T-150: при блокировке старт автоматически открывает мастер калибровки.
+    chk.check("CALIBRATION_AUTO_OPEN reason=calibration_required from=levels" in out and
+              "SCREEN from=levels to=calibration" in out and
+              "ui_screen=calibration" in out,
+              "e2e calblock: calibration wizard not opened automatically")
+    chk.check("LOAD_BEGIN" not in out and "FLIGHT_START" not in out,
+              "e2e calblock: level loaded/flight started before calibration")
+    # T-150: полный цикл — мастер калибровки проходит шаги, сохраняет калибровку
+    # и автоматически возвращается к старту (LOAD_BEGIN/FLIGHT_START после сохранения).
+    cb_save = work / "calblock_save"
+    cb_save.mkdir(parents=True, exist_ok=True)
+    for p in (cb_save / "settings_ui.json", cb_save / "settings_calibration.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "calblock",
+             "--settings", str(cb_save / "settings_ui.json"),
+             "--calibration", str(cb_save / "settings_calibration.json")],
+            work, timeout=180)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e calblock save rc={r.returncode}: {r.stderr.strip()}")
+    pos_auto = out.find("CALIBRATION_AUTO_OPEN reason=calibration_required from=levels")
+    pos_save = out.find("CALIBRATION_SAVED path=")
+    pos_load = out.find("LOAD_BEGIN kind=level")
+    pos_start = out.find("FLIGHT_START")
+    chk.check(0 <= pos_auto < pos_save < pos_load < pos_start,
+              "e2e calblock save: auto-open/save/load/start order wrong "
+              f"({pos_auto},{pos_save},{pos_load},{pos_start})")
+    chk.check("CALIBRATION_AUTO_RESUME action=start" in out and
+              "FLIGHT_START" in out and "flight_starts=1" in out,
+              "e2e calblock save: flight not started after calibration")
+    chk.check("CAL_STATE required=1 valid=1 blocked=0" in out and
+              "cal_blocked=0" in out and "cal_found=1" in out and "cal_valid=1" in out and
+              "cal_key=test:default" in out and "ui_screen=flight" in out,
+              "e2e calblock save: calibrated summary state wrong")
+    chk.check((cb_save / "settings_calibration.json").exists(),
+              "e2e calblock save: calibration file not written")
     # после калибровки (cal_file от сценария calib, test:default) полёт разрешён
     r = run([app, "--headless", "--scenario", "calblock", "--frames", "60",
              "--settings", str(cal_settings), "--calibration", str(cal_file)],
@@ -2366,6 +2402,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "e2e calblock: flight not allowed after calibration")
     chk.check("cal_blocked=0" in out and "cal_found=1" in out and "cal_valid=1" in out,
               "e2e calblock: calibrated summary state wrong")
+    chk.check("CALIBRATION_AUTO_OPEN" not in out and "FLIGHT_BLOCKED" not in out,
+              "e2e calblock: calibrated radio unexpectedly opened calibration/blocked")
     # Исключения T-144: клавиатура/виртуальный/тестовый ввод не блокируются.
     r = run([app, "--headless", "--frames", "2", "--input", "keyboard", "--no-save"],
             work, timeout=60)
@@ -2610,6 +2648,16 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "e2e hotplugcal: uncalibrated B not blocked")
     chk.check("FLIGHT_BLOCKED reason=calibration_required key=serial:HP-B" in out,
               "e2e hotplugcal: flight start not blocked for B")
+    chk.check("CALIBRATION_AUTO_OPEN reason=calibration_required from=levels "
+              "key=serial:HP-B" in out and
+              "CALIBRATION_AUTO_ABORT reason=cancelled" in out and
+              "SCREEN from=levels to=calibration" in out,
+              "e2e hotplugcal: blocked start did not open/abort calibration wizard")
+    chk.check("MI Mouse A1w" not in out and "USB Keyboard" not in out and
+              'product="Radiomaster Pocket Joystick"' in out,
+              "e2e hotplugcal: non-controller HID leaked into active radio/logs")
+    chk.check("hid_hotplug_devices=1" in out,
+              "e2e hotplugcal: non-controller in hotplug device list")
     chk.check("CALIBRATION_SWITCHED key=serial:HP-A kind=serial complete=1 found=1 blocked=0 "
               "path=usb://hp-a" in out,
               "e2e hotplugcal: calibration A not picked on attach")
@@ -2675,6 +2723,51 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               (_num(out, "scene_frames") or 0) > 0,
               "e2e hotplugcal cal: flight tick/render not active after calibration")
     chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e hotplugcal cal: nan/dropped")
+    chk.check("MI Mouse A1w" not in out and "USB Keyboard" not in out,
+              "e2e hotplugcal cal: non-controller leaked into logs")
+
+    # 5e) T-150: RESUME_FLIGHT при заблокированном пульте -> авто мастер
+    #     калибровки (из PAUSE), отмена -> возврат на LEVELS с баннером.
+    rsa_dir = work / "calblock_resume"
+    rsa_dir.mkdir(parents=True, exist_ok=True)
+    rsa_settings = rsa_dir / "settings_ui.json"
+    rsa_cal = rsa_dir / "settings_calibration.json"
+    for p in (rsa_settings, rsa_cal):
+        if p.exists():
+            p.unlink()
+    _hpc_write_cal([("HP-A", "Pocket A", "usb://hp-a")])
+    rsa_cal.write_text(hpc_cal.read_text(encoding="utf-8"), encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "calblock-resume",
+             "--settings", str(rsa_settings), "--calibration", str(rsa_cal)],
+            work, timeout=180)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e calblock-resume rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=calblock-resume frames=120" in out,
+              "e2e calblock-resume: scenario/frames")
+    chk.check("SCREEN from=levels to=flight" in out and
+              "SCREEN from=flight to=pause" in out and
+              out.count("FLIGHT_START") == 1,
+              "e2e calblock-resume: initial flight/pause flow wrong")
+    chk.check("CALIBRATION_SWITCHED key=serial:HP-B kind=serial complete=1 found=0 blocked=1 "
+              "path=usb://hp-b" in out,
+              "e2e calblock-resume: uncalibrated B switch not blocked")
+    chk.check("FLIGHT_BLOCKED reason=calibration_required key=serial:HP-B" in out and
+              "CALIBRATION_AUTO_OPEN reason=calibration_required from=pause "
+              "key=serial:HP-B" in out and
+              "SCREEN from=pause to=calibration" in out,
+              "e2e calblock-resume: blocked RESUME did not open calibration from PAUSE")
+    chk.check("mt_app: RESUME" not in out,
+              "e2e calblock-resume: flight resumed while calibration blocked")
+    chk.check("CALIBRATION_AUTO_ABORT reason=cancelled" in out and
+              "SCREEN from=calibration to=pause" in out and
+              "SCREEN from=pause to=levels" in out and
+              "ui_screen=levels" in out,
+              "e2e calblock-resume: cancel did not return to LEVELS")
+    chk.check("cal_blocked=1" in out and "cal_key=serial:HP-B" in out and
+              "flight_starts=1" in out,
+              "e2e calblock-resume: final blocked state wrong")
+    chk.check("MI Mouse A1w" not in out, "e2e calblock-resume: mouse leaked into logs")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "e2e calblock-resume: nan/dropped")
 
     # 6) quit: Esc -> модалка CONFIRM_QUIT_APP -> подтверждение -> UI_REQ_QUIT_APP.
     r = run([app, "--headless", "--scenario", "quit", "--no-save"], work, timeout=60)

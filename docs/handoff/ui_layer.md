@@ -582,3 +582,25 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   `t153_step3_corners_hidden.png`, `t153_step3_partial_visible.png`,
   `t153_step3_partial_hidden.png`, `t153_step3_captured.png` — растеризованы из дампа `rr_draw_cmd`
   реального `ui_layer` (1280×720, без GL). `include/mt_api/ui_layer.h` не изменялся.
+
+## 16. T-150 — имя активного пульта из hot-plug и баннеры авто-калибровки (2026-12-22)
+
+- **Единый источник имени (`ui_ext.h`, `ui_calib.c`):** приватный
+  `ui_hid_device_name_set(ctx, name)` задаёт имя активного hot-plug-контроллера из
+  приложения; флаг `hid_name_from_app` в `ui_ctx` (UI-local, не входит в
+  `ui_state_hash`) отключает независимое перечисление `ui_hid_name_refresh`.
+  `ui_hid_name_refresh` без приложения больше не берёт произвольное HID-устройство:
+  только контроллеры (`usage_page 1 && usage 4/5` или SDL joystick/gamepad).
+- **Баннеры авто-калибровки (`ui_ext.h`, `ui_draw_screens2.c`, `ui_text.c`):**
+  `ui_cal_notice_set(ctx, UI_CAL_NOTICE_NONE/CANCELLED/FAILED)` и
+  `ui_calibration_reset(ctx)` (сброс `cal_running`/таймаута; приложение само
+  переводит экран на LEVELS). При отмене/ошибке авто-калибровки на LEVELS/PAUSE/меню рисуется
+  предупреждающий баннер (`cal.auto_cancel`, `cal.auto_fail`) с приоритетом над
+  `hid.link_*`; при `CONNECTED`/`NONE` и без уведомления баннер не рисуется.
+  Целевые квадраты T-153 (этапы 2/3 калибровки) и общий `ui_d_stickbox_frame()` не
+  конфликтуют с баннерами/именем устройства.
+- **Тесты:** `test_t150_ui_device_name_and_cal_notice` в `tests/unit/test_ui_layer.c` —
+  мышь `0xf1f2` не отображается как устройство, имя из приложения показывается в
+  настройках и не перезаписывается attach/detach/перечислением, баннеры
+  CANCELLED/FAILED/очистка; `ui_layer_unit` PASS (1080 проверок вместе с T-153).
+  Публичный `include/mt_api/ui_layer.h` не менялся.

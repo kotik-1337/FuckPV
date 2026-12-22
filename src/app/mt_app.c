@@ -104,6 +104,7 @@ typedef enum {
     SCEN_SETTINGS_GFX, /* T-098: настройки графики/окна/OSD/HUD/VTX */
     SCEN_CALRESET,
     SCEN_CALBLOCK, /* T-144: блокировка неоткалиброванного пульта / повтор после калибровки */
+    SCEN_CALBLOCK_RESUME, /* T-150: RESUME_FLIGHT при заблокированном пульте */
     SCEN_BINDINGS,
     SCEN_HOTPLUG,
     SCEN_HOTPLUG_CAL, /* T-145: hot-plug с калибровкой по ключу/блокировкой/безопасным режимом */
@@ -272,6 +273,16 @@ typedef struct {
     int hid_hotplug_keyboard;
     int hid_hotplug_manual_kb;
     char hid_device_path[256];
+    /* T-150: активный hot-plug-контроллер как единый источник имени/статуса. */
+    char hid_active_name[128];
+    int hid_active_present;
+    int hid_link_connected;
+    /* T-150: контекст авто-калибровки при блокировке выбора/старта. */
+    int cal_auto_active;
+    uint8_t cal_auto_action; /* 1 start, 2 resume, 3 load-only */
+    uint32_t cal_auto_req;
+    uint32_t cal_auto_level_id;
+    uint32_t cal_auto_preset_id;
     uint32_t ui_fps_est;
     /* T-086: счётчики выбора/спавна/падений для e2e/GL-проверок */
     uint32_t flight_starts;
@@ -1113,12 +1124,26 @@ static const scen_key g_keys_calib[] = {
     {184, MT_APP_KEY_BACK, 1},
     {185, MT_APP_KEY_BACK, 0}};
 
-/* T-144: попытка старта полёта при неоткалиброванном пульте (MAIN -> LEVELS ->
- * CONFIRM): управление/старт блокируются, доступ к мастеру калибровки остаётся. */
+/* T-150: попытка старта при неоткалиброванном пульте (MAIN -> LEVELS -> CONFIRM):
+ * автоматически открывается мастер калибровки, затем он проходит 6 шагов
+ * (синтетический ввод в app_inject_frame_hid), сохраняется и полёт стартует. */
 static const scen_key g_keys_calblock[] = {
     {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0}, {16, MT_APP_KEY_RIGHT, 1},
     {17, MT_APP_KEY_RIGHT, 0},   {20, MT_APP_KEY_LEFT, 1},    {21, MT_APP_KEY_LEFT, 0},
-    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}};
+    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}, {38, MT_APP_KEY_CONFIRM, 1},
+    {39, MT_APP_KEY_CONFIRM, 0}, {44, MT_APP_KEY_CONFIRM, 1}, {45, MT_APP_KEY_CONFIRM, 0},
+    {60, MT_APP_KEY_CONFIRM, 1}, {61, MT_APP_KEY_CONFIRM, 0}, {152, MT_APP_KEY_CONFIRM, 1},
+    {153, MT_APP_KEY_CONFIRM, 0}, {156, MT_APP_KEY_CONFIRM, 1}, {157, MT_APP_KEY_CONFIRM, 0},
+    {160, MT_APP_KEY_CONFIRM, 1}, {161, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-150: полёт с откалиброванным пультом A, пауза, подмена на неоткалиброванный
+ * B, попытка возобновления -> авто мастер калибровки; отмена -> LEVELS с баннером. */
+static const scen_key g_keys_calblock_resume[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0}, {16, MT_APP_KEY_RIGHT, 1},
+    {17, MT_APP_KEY_RIGHT, 0},   {20, MT_APP_KEY_LEFT, 1},    {21, MT_APP_KEY_LEFT, 0},
+    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}, {60, MT_APP_KEY_PAUSE, 1},
+    {61, MT_APP_KEY_PAUSE, 0},   {80, MT_APP_KEY_CONFIRM, 1}, {81, MT_APP_KEY_CONFIRM, 0},
+    {94, MT_APP_KEY_BACK, 1},    {95, MT_APP_KEY_BACK, 0}};
 
 /* T-099: settings -> INPUT -> «Сбросить калибровку» (row 16) -> сохранить/назад. */
 static const scen_key g_keys_calreset[] = {
@@ -1264,15 +1289,16 @@ static const scen_key g_keys_hotplug[] = {
     {31, MT_APP_KEY_RIGHT, 0},    {60, MT_APP_KEY_RIGHT, 1},    {61, MT_APP_KEY_RIGHT, 0},
     {90, MT_APP_KEY_RIGHT, 1},    {91, MT_APP_KEY_RIGHT, 0}};
 
-/* T-145: hot-plug с per-device калибровкой: B (неоткалиброван) -> попытка старта
- * полёта заблокирована; A (калиброван) -> полёт; смена порта A; B снова ->
- * блокировка/безопасный RC; нет устройств -> клавиатура (исключение T-144);
- * A возвращается -> калибровка подхвачена без перезапуска; снова B -> блокировка. */
+/* T-145/T-150: hot-plug с per-device калибровкой: B (неоткалиброван) -> попытка
+ * старта открывает мастер калибровки (отменяем Esc); A (калиброван) -> полёт;
+ * смена порта A; B снова -> блокировка/безопасный RC; нет устройств -> клавиатура
+ * (исключение T-144); A возвращается -> калибровка подхвачена без перезапуска;
+ * снова B -> блокировка. */
 static const scen_key g_keys_hotplugcal[] = {
     {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0}, {16, MT_APP_KEY_RIGHT, 1},
     {17, MT_APP_KEY_RIGHT, 0},   {20, MT_APP_KEY_LEFT, 1},    {21, MT_APP_KEY_LEFT, 0},
-    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}, {50, MT_APP_KEY_CONFIRM, 1},
-    {51, MT_APP_KEY_CONFIRM, 0}};
+    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}, {50, MT_APP_KEY_BACK, 1},
+    {51, MT_APP_KEY_BACK, 0},    {56, MT_APP_KEY_CONFIRM, 1}, {57, MT_APP_KEY_CONFIRM, 0}};
 
 static const scen_ptr g_ptr_dblclick[] = {{20, 700, 400, 1, 1},  {21, 700, 400, 0, 1},
                                           {120, 700, 400, 1, 1}, {121, 700, 400, 0, 1},
@@ -1468,6 +1494,8 @@ static const char *scenario_name(app_scenario s) {
         return "calreset";
     case SCEN_CALBLOCK:
         return "calblock";
+    case SCEN_CALBLOCK_RESUME:
+        return "calblock-resume";
     case SCEN_BINDINGS:
         return "bindings";
     case SCEN_HOTPLUG:
@@ -1518,7 +1546,9 @@ static int scenario_default_frames(app_scenario s) {
     case SCEN_CALRESET:
         return 80;
     case SCEN_CALBLOCK:
-        return 60;
+        return 220;
+    case SCEN_CALBLOCK_RESUME:
+        return 120;
     case SCEN_BINDINGS:
         return 160;
     case SCEN_HOTPLUG:
@@ -2722,8 +2752,19 @@ static void app_hid_events_str(uint32_t ev, char *buf, size_t cap) {
         snprintf(buf, cap, "none");
 }
 
+static void app_hid_make_device_name(const hid_device_info *d, char *out, size_t cap) {
+    if (!out || cap == 0u)
+        return;
+    out[0] = '\0';
+    if (!d)
+        return;
+    snprintf(out, cap, "%.96s (%04X:%04X)", d->product[0] != '\0' ? d->product : "HID",
+             (unsigned)d->vendor_id, (unsigned)d->product_id);
+}
+
 static void app_hid_refresh_state(app_ctx *ctx) {
     hid_hotplug_status hs;
+    hid_device_info dinfo;
     if (!ctx || !ctx->hid_ready)
         return;
     memset(&hs, 0, sizeof(hs));
@@ -2736,6 +2777,21 @@ static void app_hid_refresh_state(app_ctx *ctx) {
     ctx->hid_opened = hs.device_open ? 1 : 0;
     ctx->hid_keyboard_backend = hs.keyboard_fallback ? 1 : 0;
     ctx->hid_connected_flag = hs.connected ? 1 : 0;
+    ctx->hid_active_name[0] = '\0';
+    ctx->hid_active_present = 0;
+    if (hs.active_index >= 0) {
+        memset(&dinfo, 0, sizeof(dinfo));
+        if (hid__hotplug_device_get(hs.active_index, &dinfo) == 0) {
+            app_hid_make_device_name(&dinfo, ctx->hid_active_name, sizeof(ctx->hid_active_name));
+            ctx->hid_active_present = 1;
+        }
+    }
+    ctx->hid_link_connected =
+        (hs.device_open && !hs.keyboard_fallback && (ctx->hid_active_present || hs.connected))
+            ? 1
+            : 0;
+    if (ctx->ui)
+        ui_hid_device_name_set(ctx->ui, ctx->hid_active_name);
     if (hs.active_path[0] != '\0')
         snprintf(ctx->hid_device_path, sizeof(ctx->hid_device_path), "%s", hs.active_path);
     else if (hs.selected_path[0] != '\0')
@@ -2896,14 +2952,26 @@ static int app_scen_hotplug_stage_devices(int stage) {
 /* T-145: эмуляция физических пультов с уникальным serial (debug-устройства
  * с USB-путём требуют калибровку по T-144). A — калиброван, B — нет. */
 static int app_scen_hotplugcal_stage_devices(int stage) {
-    hid_device_info devs[2];
+    hid_device_info devs[4];
     hid_device_info a;
     hid_device_info b;
+    hid_device_info mouse;
+    hid_device_info kbd;
     int count = 0;
-    app_hid_make_fake(&a, 0x1209u, 0x4F54u, "Pocket A", "usb://hp-a");
+    /* T-150: смесь «пульт + MI Mouse A1w Col02 (usage 0xf1f2) + клавиатура»:
+     * не-контроллеры должны игнорироваться hot-plug и не попадать в список. */
+    app_hid_make_fake(&a, 0x1209u, 0x4F54u, "Radiomaster Pocket Joystick", "usb://hp-a");
     snprintf(a.serial, sizeof(a.serial), "%s", "HP-A");
-    app_hid_make_fake(&b, 0x1209u, 0x4F54u, "Pocket B", "usb://hp-b");
+    app_hid_make_fake(&b, 0x1209u, 0x4F54u, "Other Radio", "usb://hp-b");
     snprintf(b.serial, sizeof(b.serial), "%s", "HP-B");
+    app_hid_make_fake(&mouse, 0x2717u, 0x004bu, "MI Mouse A1w", "usb://mi-mouse-col02");
+    mouse.usage_page = 0xf1f2u;
+    mouse.usage = 0xf1f2u;
+    mouse.is_gamepad = 0u;
+    app_hid_make_fake(&kbd, 0x046du, 0xc31cu, "USB Keyboard", "usb://keyboard");
+    kbd.usage_page = 1u;
+    kbd.usage = 6u;
+    kbd.is_gamepad = 0u;
     switch (stage) {
     case 0:
         devs[count++] = b;
@@ -2929,13 +2997,26 @@ static int app_scen_hotplugcal_stage_devices(int stage) {
     default:
         break;
     }
+    devs[count++] = mouse;
+    devs[count++] = kbd;
     return hid__hotplug_debug_set_devices(devs, count);
 }
 
 static void app_apply_scenario_hotplug(app_ctx *ctx, int frame_no) {
     int stage = -1;
     int hotcal = 0;
-    if (!ctx || (ctx->opt.scenario != SCEN_HOTPLUG && ctx->opt.scenario != SCEN_HOTPLUG_CAL))
+    if (!ctx)
+        return;
+    if (ctx->opt.scenario == SCEN_CALBLOCK_RESUME) {
+        if (frame_no == 70)
+            stage = 3; /* подмена A -> неоткалиброванный B во время паузы */
+        if (stage >= 0) {
+            int rc = app_scen_hotplugcal_stage_devices(stage);
+            printf("mt_app: HID_SCEN devices stage=%d rc=%d\n", stage, rc);
+        }
+        return;
+    }
+    if (ctx->opt.scenario != SCEN_HOTPLUG && ctx->opt.scenario != SCEN_HOTPLUG_CAL)
         return;
     hotcal = (ctx->opt.scenario == SCEN_HOTPLUG_CAL) ? 1 : 0;
     if (hotcal) {
@@ -3035,7 +3116,9 @@ static void app_ui_cal_sync(app_ctx *ctx) {
     char label[APP_CAL_DEVICE_LABEL_MAX];
     if (!ctx || !ctx->ui)
         return;
-    if (ctx->settings.calibration_device[0] != '\0')
+    if (ctx->hid_active_name[0] != '\0')
+        snprintf(label, sizeof(label), "%s", ctx->hid_active_name);
+    else if (ctx->settings.calibration_device[0] != '\0')
         snprintf(label, sizeof(label), "%s", ctx->settings.calibration_device);
     else
         snprintf(label, sizeof(label), "%s", "-");
@@ -3056,10 +3139,10 @@ static void app_ui_link_sync(app_ctx *ctx) {
         if (ctx->hid_keyboard_backend) {
             if (!ctx->hid_hotplug_manual_kb)
                 state = (uint8_t)UI_HID_LINK_FALLBACK;
-        } else if (ctx->hid_opened && !ctx->hid_connected_flag) {
-            state = (uint8_t)UI_HID_LINK_DISCONNECTED;
-        } else if (ctx->hid_opened && ctx->hid_connected_flag) {
+        } else if (ctx->hid_link_connected) {
             state = (uint8_t)UI_HID_LINK_CONNECTED;
+        } else {
+            state = (uint8_t)UI_HID_LINK_DISCONNECTED;
         }
     }
     ui_hid_link_set(ctx->ui, state, ctx->hid_device_path[0] ? ctx->hid_device_path : "");
@@ -3194,12 +3277,17 @@ static int app_hid_setup(app_ctx *ctx, int window_mode) {
                (unsigned)ctx->hid_dev.saves);
     }
 
-    if (ctx->opt.scenario == SCEN_HOTPLUG || ctx->opt.scenario == SCEN_HOTPLUG_CAL) {
+    if (ctx->opt.scenario == SCEN_HOTPLUG || ctx->opt.scenario == SCEN_HOTPLUG_CAL ||
+        ctx->opt.scenario == SCEN_CALBLOCK_RESUME) {
         hid_device_config cfg;
         int hotcal = (ctx->opt.scenario == SCEN_HOTPLUG_CAL) ? 1 : 0;
+        int resume_scen = (ctx->opt.scenario == SCEN_CALBLOCK_RESUME) ? 1 : 0;
         if (hotcal) {
             hid__hotplug_debug_set_calibration_required(1);
             (void)app_scen_hotplugcal_stage_devices(0);
+        } else if (resume_scen) {
+            hid__hotplug_debug_set_calibration_required(1);
+            (void)app_scen_hotplugcal_stage_devices(5); /* откалиброванный A */
         } else {
             (void)app_scen_hotplug_stage_devices(0);
         }
@@ -3290,12 +3378,44 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     int i;
     int s;
     if (!ctx->hid_ready || !(ctx->hid_synthetic || ctx->opt.scenario == SCEN_HOTPLUG ||
-                             ctx->opt.scenario == SCEN_HOTPLUG_CAL))
+                             ctx->opt.scenario == SCEN_HOTPLUG_CAL ||
+                             ctx->opt.scenario == SCEN_CALBLOCK_RESUME))
         return;
     if (ctx->uist.screen == UI_SCREEN_PAUSE || ctx->focus_lost)
         return;
     for (i = 0; i < (int)HID_MAX_AXES; i++)
         a[i] = 1024;
+    if (ctx->opt.scenario == SCEN_CALBLOCK || ctx->opt.scenario == SCEN_CALBLOCK_RESUME) {
+        if (ctx->uist.screen == UI_SCREEN_CALIBRATION) {
+            for (i = 0; i < (int)HID_MAX_AXES; i++)
+                a[i] = 1024;
+            if (ctx->opt.scenario == SCEN_CALBLOCK) {
+                if (frame_no >= 46 && frame_no <= 59) {
+                    int32_t v = (frame_no & 1) ? 2047 : 0;
+                    for (i = 0; i < 4; i++)
+                        a[i] = v;
+                } else if (frame_no >= 62 && frame_no <= 149) {
+                    int off = frame_no - 62;
+                    int block = off / 22;
+                    int phase = off % 22;
+                    if (phase < 18) {
+                        if (block == 0)
+                            a[0] = 2047;
+                        else if (block == 1)
+                            a[1] = 0;
+                        else if (block == 2)
+                            a[2] = 2047;
+                        else if (block == 3)
+                            a[3] = 2047;
+                    }
+                }
+            }
+            raw_fill(&r, a);
+            r.tick_hint = (uint32_t)ctx->app_tick;
+            (void)hid_inject_sample(&r);
+            return;
+        }
+    }
     if (ctx->opt.scenario == SCEN_CALIB) {
         if (ctx->uist.screen == UI_SCREEN_CALIBRATION) {
             /* T-099: детерминированный таймлайн по кадрам — центр (шаг 1), края всех
@@ -3401,7 +3521,9 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
 
 static void app_ui_hid_sample(app_ctx *ctx, int frame_no, mt_input_sample *out) {
     memset(out, 0, sizeof(*out));
-    if (ctx->opt.scenario == SCEN_CALIB && ctx->uist.screen == UI_SCREEN_CALIBRATION) {
+    if ((ctx->opt.scenario == SCEN_CALIB || ctx->opt.scenario == SCEN_CALBLOCK ||
+         ctx->opt.scenario == SCEN_CALBLOCK_RESUME) &&
+        ctx->uist.screen == UI_SCREEN_CALIBRATION) {
         /* Как у реального устройства: последний tick-сэмпл в CALIBRATION устарел
          * (hid_tick_begin выключен), живой мастер обязан брать значения из hid_poll_raw. */
         (void)frame_no;
@@ -3605,6 +3727,21 @@ static void app_bf_bridge_toggle(app_ctx *ctx) {
     app_bf_bridge_sync_ui(ctx, notice);
 }
 
+static void app_cal_auto_abort(app_ctx *ctx, uint8_t notice, const char *reason) {
+    if (!ctx || !ctx->cal_auto_active)
+        return;
+    ctx->cal_auto_active = 0;
+    ctx->cal_auto_action = 0;
+    if (ctx->ui) {
+        ui_cal_notice_set(ctx->ui, notice);
+        ui_calibration_reset(ctx->ui);
+        if (ctx->uist.screen != UI_SCREEN_LEVELS)
+            (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_LEVELS, (mt_tick_t)ctx->app_tick);
+    }
+    printf("mt_app: CALIBRATION_AUTO_ABORT reason=%s key=%s\n", reason ? reason : "unknown",
+           ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
+}
+
 static void app_log_ui_event(app_ctx *ctx, const ui_event *ev) {
     (void)ctx;
     switch (ev->type) {
@@ -3645,6 +3782,13 @@ static void app_poll_ui_events(app_ctx *ctx) {
             if (evs[i].type == UI_EVT_VALUE_CHANGED && evs[i].a == 0x1308u)
                 app_bf_bridge_toggle(ctx);
             app_log_ui_event(ctx, &evs[i]);
+            if (evs[i].type == UI_EVT_CALIBRATION_COMPLETED && evs[i].a != 0u &&
+                ctx->cal_auto_active) {
+                app_cal_auto_abort(ctx,
+                                   evs[i].a == 1u ? (uint8_t)UI_CAL_NOTICE_CANCELLED
+                                                  : (uint8_t)UI_CAL_NOTICE_FAILED,
+                                   evs[i].a == 1u ? "cancelled" : "failed");
+            }
         }
     }
     app_sync_gfx_from_ui(ctx);
@@ -3756,6 +3900,80 @@ static void app_fail_flight_start(app_ctx *ctx) {
     }
 }
 
+static void app_cal_auto_open(app_ctx *ctx, uint32_t req) {
+    ui_screen base = (req & UI_REQ_RESUME_FLIGHT) ? UI_SCREEN_PAUSE : UI_SCREEN_LEVELS;
+    uint8_t action;
+    if (req & UI_REQ_RESUME_FLIGHT)
+        action = 2u;
+    else if (req & UI_REQ_START_FLIGHT)
+        action = 1u;
+    else
+        action = 3u;
+    ctx->cal_auto_active = 1;
+    ctx->cal_auto_action = action;
+    ctx->cal_auto_req = req & (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT | UI_REQ_RESUME_FLIGHT);
+    ctx->cal_auto_level_id = ctx->uist.level_id;
+    ctx->cal_auto_preset_id = ctx->uist.drone_preset_id;
+    if (ctx->ui)
+        ui_cal_notice_set(ctx->ui, (uint8_t)UI_CAL_NOTICE_NONE);
+    printf("mt_app: CALIBRATION_AUTO_OPEN reason=calibration_required from=%s key=%s\n",
+           base == UI_SCREEN_PAUSE ? "pause" : "levels",
+           ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
+    if (ctx->ui && ctx->uist.screen != UI_SCREEN_CALIBRATION) {
+        if (ctx->uist.screen != base)
+            (void)ui_go(ctx->ui, &ctx->uist, base, (mt_tick_t)ctx->app_tick);
+        (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_CALIBRATION, (mt_tick_t)ctx->app_tick);
+    }
+}
+
+static void app_cal_auto_resume(app_ctx *ctx, int gl_ready) {
+    uint8_t action;
+    uint32_t req;
+    uint32_t lid;
+    uint32_t pid;
+    if (!ctx || !ctx->cal_auto_active || ctx->hid_cal_blocked)
+        return;
+    action = ctx->cal_auto_action;
+    req = ctx->cal_auto_req;
+    lid = ctx->cal_auto_level_id;
+    pid = ctx->cal_auto_preset_id;
+    ctx->cal_auto_active = 0;
+    ctx->cal_auto_action = 0;
+    ctx->uist.level_id = lid;
+    ctx->uist.drone_preset_id = pid;
+    if (ctx->ui)
+        ui_cal_notice_set(ctx->ui, (uint8_t)UI_CAL_NOTICE_NONE);
+    printf("mt_app: CALIBRATION_AUTO_RESUME action=%s key=%s\n",
+           action == 2u ? "resume" : (action == 1u ? "start" : "load"),
+           ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
+    if (action == 2u) {
+        if (ctx->ui)
+            (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_FLIGHT, (mt_tick_t)ctx->app_tick);
+        ctx->flight_active = 1;
+        printf("mt_app: RESUME\n");
+    } else if (action == 1u) {
+        if (ctx->ui)
+            (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_FLIGHT, (mt_tick_t)ctx->app_tick);
+        if (!ctx->load_progress.active) {
+            if (!app_loading_start(ctx, req | UI_REQ_START_FLIGHT))
+                app_fail_flight_start(ctx);
+        }
+    } else if (action == 3u) {
+        char buf[1024];
+        if (resolve_level_by_id(lid, buf, sizeof(buf))) {
+            int lrc = scene_load_level_mem(ctx, buf, gl_ready);
+            if (lrc != 0) {
+                app_fail_flight_start(ctx);
+            } else {
+                printf("mt_app: LEVEL path=%s id=%u\n", ctx->level_path_storage, (unsigned)lid);
+            }
+        } else {
+            err_msg("MT-E-CONFIG", "unknown level_id %u", (unsigned)lid);
+            app_fail_flight_start(ctx);
+        }
+    }
+}
+
 static void app_process_requests(app_ctx *ctx, int gl_ready) {
     uint32_t req;
     int load_ok = 1;
@@ -3768,6 +3986,19 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
     ctx->ui_requests++;
     printf("mt_app: REQUEST bits=0x%08x screen=%s\n", (unsigned)req,
            ui_screen_id(ctx->uist.screen));
+
+    /* T-150: при заблокированном пульте выбор уровня/старт/возобновление не
+     * игнорируются и не запускают полёт — автоматически открывается мастер
+     * калибровки с сохранением контекста (level_id/пресет/экран возврата). */
+    if (ctx->hid_cal_blocked &&
+        (req & (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT | UI_REQ_RESUME_FLIGHT)) != 0u) {
+        uint32_t action_bits = req & (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT | UI_REQ_RESUME_FLIGHT);
+        ctx->hid_cal_flight_blocked++;
+        printf("mt_app: FLIGHT_BLOCKED reason=calibration_required key=%s\n",
+               ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
+        app_cal_auto_open(ctx, req);
+        req &= ~action_bits;
+    }
 
     if ((req & UI_REQ_LOAD_LEVEL) && !(req & UI_REQ_START_FLIGHT)) {
         /* T-086 (HR-001-01): LOAD_LEVEL только загружает/выбирает уровень;
@@ -3800,28 +4031,13 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
         }
     }
     if ((req & UI_REQ_START_FLIGHT) && load_ok) {
-        if (ctx->hid_cal_blocked) {
-            /* T-144/T-145: полёт/ARM заблокированы до калибровки активного пульта;
-             * UI остаётся доступен (в т.ч. мастер калибровки), экран не уходит в
-             * полёт — остаёмся на выборе уровня с баннером-подсказкой. */
-            ctx->hid_cal_flight_blocked++;
-            printf("mt_app: FLIGHT_BLOCKED reason=calibration_required key=%s\n",
-                   ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
-            if (ctx->ui)
-                (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_LEVELS, (mt_tick_t)ctx->app_tick);
-        } else if (!ctx->load_progress.active) {
+        if (!ctx->hid_cal_blocked && !ctx->load_progress.active) {
             if (!app_loading_start(ctx, req))
                 app_fail_flight_start(ctx);
         }
     }
     if (req & UI_REQ_RESUME_FLIGHT) {
-        if (ctx->hid_cal_blocked) {
-            ctx->hid_cal_flight_blocked++;
-            printf("mt_app: FLIGHT_BLOCKED reason=calibration_required key=%s\n",
-                   ctx->settings.calibration_key[0] ? ctx->settings.calibration_key : "-");
-            if (ctx->ui)
-                (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_PAUSE, (mt_tick_t)ctx->app_tick);
-        } else {
+        if (!ctx->hid_cal_blocked) {
             ctx->flight_active = 1;
             printf("mt_app: RESUME\n");
         }
@@ -3904,6 +4120,12 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
         /* T-144: после успешной калибровки/сохранения разрешаем управление без
          * перезапуска (и наоборот, сброс калибровки снова блокирует пульт). */
         app_hid_calibration_apply_state(ctx, 1);
+        if (ctx->cal_auto_active) {
+            if (!ctx->hid_cal_blocked)
+                app_cal_auto_resume(ctx, gl_ready);
+            else
+                app_cal_auto_abort(ctx, (uint8_t)UI_CAL_NOTICE_FAILED, "still_blocked");
+        }
     }
     if (req & (UI_REQ_SAVE_PRESET | UI_REQ_DELETE_PRESET | UI_REQ_OPEN_REPLAY | UI_REQ_SAVE_RESULT |
                UI_REQ_SFX_UI)) {
@@ -3969,6 +4191,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
     case SCEN_CALBLOCK:
         keys = g_keys_calblock;
         n = sizeof(g_keys_calblock) / sizeof(g_keys_calblock[0]);
+        break;
+    case SCEN_CALBLOCK_RESUME:
+        keys = g_keys_calblock_resume;
+        n = sizeof(g_keys_calblock_resume) / sizeof(g_keys_calblock_resume[0]);
         break;
     case SCEN_BINDINGS:
         keys = g_keys_bindings;
@@ -4167,7 +4393,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     in.hid = &hs;
     in.pointer = pin;
     in.cms_active = 0u;
-    in.pad_connected = (hs.connected && !ctx->hid_keyboard_backend) ? 1u : 0u;
+    in.pad_connected = (ctx->hid_link_connected && !ctx->hid_keyboard_backend) ? 1u : 0u;
     in.window_focus = ctx->focus_lost ? 0u : 1u;
     if (ui_update(ctx->ui, &ctx->uist, &in) != UI_OK) {
         err_msg("MT-E-UI", "ui_update failed");
@@ -4221,7 +4447,7 @@ static void usage(FILE *out) {
             "              [--headless | --smoke]\n"
             "              [--scenario "
             "none|stage4|stage4-bando|settings|settings-gfx|gfx-presets|calib|input|quit|"
-            "select|snr|restart|dblclick|calreset|calblock|bindings|hotplug|hotplugcal|"
+            "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
             "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
@@ -4363,6 +4589,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_CALRESET;
     else if (strcmp(s, "calblock") == 0)
         *out = SCEN_CALBLOCK;
+    else if (strcmp(s, "calblock-resume") == 0 || strcmp(s, "calblock_resume") == 0)
+        *out = SCEN_CALBLOCK_RESUME;
     else if (strcmp(s, "bindings") == 0)
         *out = SCEN_BINDINGS;
     else if (strcmp(s, "hotplug") == 0)

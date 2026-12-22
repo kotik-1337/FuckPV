@@ -47,6 +47,31 @@ void ui_hid_link_set(struct ui_ctx *ctx, uint8_t state, const char *label) {
         ctx->hid_link_label[0] = '\0';
 }
 
+void ui_hid_device_name_set(struct ui_ctx *ctx, const char *name) {
+    if (!ctx)
+        return;
+    ctx->hid_name_from_app = 1u;
+    ctx->hid_name_resolved = 1u;
+    if (name && name[0] != '\0')
+        snprintf(ctx->hid_device_name, sizeof(ctx->hid_device_name), "%s", name);
+    else
+        ctx->hid_device_name[0] = '\0';
+}
+
+void ui_cal_notice_set(struct ui_ctx *ctx, uint8_t kind) {
+    if (!ctx)
+        return;
+    ctx->hid_cal_notice = kind;
+}
+
+void ui_calibration_reset(struct ui_ctx *ctx) {
+    if (!ctx)
+        return;
+    ctx->cal_running = 0u;
+    ctx->cal_timeout = 0u;
+    ctx->cal_profile_dirty = 0u;
+}
+
 /* T-149: реальный прогресс загрузки уровня (app -> UI). При active=0
  * перекрывающий экран загрузки снимается, в т.ч. старый boot-таймер. */
 void ui_loading_set(struct ui_ctx *ctx, uint8_t active, uint8_t percent, uint8_t stage) {
@@ -90,6 +115,15 @@ static void ui_cal_cat_hex4(char *dst, size_t cap, uint16_t v) {
     dst[n] = '\0';
 }
 
+static int ui_cal_dev_is_controller(const hid_device_info *d) {
+    if (!d || d->backend == (uint8_t)HID_BACKEND_KEYBOARD)
+        return 0;
+    if (d->backend == (uint8_t)HID_BACKEND_SDL_JOYSTICK ||
+        d->backend == (uint8_t)HID_BACKEND_GAMEPAD)
+        return 1;
+    return d->usage_page == 1u && (d->usage == 4u || d->usage == 5u) ? 1 : 0;
+}
+
 void ui_hid_name_refresh(struct ui_ctx *ctx, mt_tick_t tick) {
     hid_device_info devs[8];
     hid_status st;
@@ -99,7 +133,7 @@ void ui_hid_name_refresh(struct ui_ctx *ctx, mt_tick_t tick) {
     int best = -1;
     int supported;
     (void)tick;
-    if (!ctx)
+    if (!ctx || ctx->hid_name_from_app)
         return;
     memset(&st, 0, sizeof(st));
     st.struct_size = (uint32_t)sizeof(st);
@@ -134,6 +168,8 @@ void ui_hid_name_refresh(struct ui_ctx *ctx, mt_tick_t tick) {
         if (st.backend == (uint8_t)HID_BACKEND_REPLAY &&
             devs[i].backend != (uint8_t)HID_BACKEND_REPLAY)
             continue;
+        if (!ui_cal_dev_is_controller(&devs[i]))
+            continue;
         if (p) {
             if (p->vendor_id != 0u && devs[i].vendor_id != p->vendor_id)
                 continue;
@@ -159,27 +195,10 @@ void ui_hid_name_refresh(struct ui_ctx *ctx, mt_tick_t tick) {
             if (st.backend == (uint8_t)HID_BACKEND_REPLAY &&
                 devs[i].backend != (uint8_t)HID_BACKEND_REPLAY)
                 continue;
-            if (devs[i].usage_page == 1u && (devs[i].usage == 4u || devs[i].usage == 5u)) {
+            if (ui_cal_dev_is_controller(&devs[i])) {
                 best = i;
                 break;
             }
-        }
-    }
-    if (best < 0) {
-        /* T-145: hot-plug — активное устройство первым в списке hid_enumerate;
-         * показываем его, даже если профиль не совпал по VID:PID/usage. */
-        for (i = 0; i < n; i++) {
-            if (st.backend == (uint8_t)HID_BACKEND_HIDAPI &&
-                devs[i].backend != (uint8_t)HID_BACKEND_HIDAPI)
-                continue;
-            if (st.backend == (uint8_t)HID_BACKEND_SDL_JOYSTICK &&
-                devs[i].backend != (uint8_t)HID_BACKEND_SDL_JOYSTICK)
-                continue;
-            if (st.backend == (uint8_t)HID_BACKEND_REPLAY &&
-                devs[i].backend != (uint8_t)HID_BACKEND_REPLAY)
-                continue;
-            best = i;
-            break;
         }
     }
     if (best < 0)
