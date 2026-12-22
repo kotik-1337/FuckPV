@@ -40,6 +40,9 @@
 #define UI_DETECT_TIMEOUT_TICKS (10u * MT_TICK_HZ)
 #define UI_DETECT_PROGRESS_TICKS (4u * MT_TICK_HZ)
 #define UI_BOOT_TICKS (400u * MT_TICK_HZ / 1000u)
+/* T-153: целевые квадраты калибровки мигают с периодом 600 мс (300 видим / 300 скрыт). */
+#define UI_CAL_TARGET_BLINK_TICKS (600u * MT_TICK_HZ / 1000u)
+#define UI_CAL_TARGET_BLINK_HALF (300u * MT_TICK_HZ / 1000u)
 #define UI_SWITCH_CONFIRM_IDX 4u
 #define UI_SWITCH_BACK_IDX 5u
 
@@ -238,6 +241,7 @@ struct ui_ctx {
     char hid_device_name[96];
     uint8_t hid_name_resolved;
     uint8_t hid_name_backend;
+    uint8_t hid_name_from_app; /* T-150: имя задано приложением (hot-plug) */
     /* T-144: статус калибровки активного устройства (UI-local, не в ui_state_hash). */
     uint8_t hid_cal_state;
     uint8_t hid_center_warn;
@@ -247,6 +251,7 @@ struct ui_ctx {
     /* T-145: статус подключения hot-plug пульта (UI-local, не в ui_state_hash). */
     uint8_t hid_link_state;
     char hid_link_label[96];
+    uint8_t hid_cal_notice; /* T-150: отмена/ошибка авто-калибровки */
 
     /* bindings / auto-detect */
     ui_binding bindings[UI_BINDING_COUNT];

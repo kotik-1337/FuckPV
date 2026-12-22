@@ -1330,3 +1330,46 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 10/147438 BF), `check_mojibake` OK (711), `py_compile`, `git diff --check` — OK.
 Логи в git не коммитятся (`output/` уже в `.gitignore`); реальный пульт/PO-логи —
 после приёмки (T-152).
+
+### T-150 (2026-12-22): HID hot-plug/имя пульта и авто-калибровка при блокировке
+
+- **Корневые причины.** Активным пультом могла стать мышь `MI Mouse A1w Col02`
+  (`0xf1f2`) из-за fallback в hot-plug/перечислении `platform_hid` (исправлено в
+  ядре, см. `docs/handoff/platform_hid.md`); UI показывал имя через независимое
+  `hid_enumerate` с fallback, а `app_ui_link_sync` считал баннер DISCONNECTED,
+  потому что для мыши не было сэмплов. В настройках оставалось «КЛАВИАТУРА», в
+  меню висел «ПУЛЬТ ОТКЛЮЧЁН … (RC НЕЙТРАЛЬ)».
+- **Единый источник имени/статуса (`mt_app.c`).** `app_hid_refresh_state` строит
+  `hid_active_name` (`Product (VID:PID)`) только из активного hot-plug-контроллера
+  (`hid__hotplug_status_get/device_get`) и передаёт в UI через
+  `ui_hid_device_name_set`; `hid_link_connected` = открытый активный контроллер
+  (или есть сэмплы) без keyboard fallback. `app_ui_link_sync` даёт CONNECTED для
+  подключённого пульта (баннер не рисуется), FALLBACK/DISCONNECTED/BLOCKED — для
+  отключённого/заблокированного; `in.pad_connected` и `app_ui_cal_sync` используют
+  тот же источник.
+- **Авто-калибровка при блокировке (T-150 п.2).** В `app_process_requests` при
+  `hid_cal_blocked` запросы `UI_REQ_LOAD_LEVEL|UI_REQ_START_FLIGHT` и
+  `UI_REQ_RESUME_FLIGHT` больше не игнорируются: `FLIGHT_BLOCKED` + лог
+  `CALIBRATION_AUTO_OPEN`, контекст (`level_id`/пресет/экран возврата LEVELS или
+  PAUSE/биты запроса) сохраняется, экран переводится в
+  `UI_SCREEN_CALIBRATION` через `ui_go` (`ui_calibration_enter`), уровень не
+  загружается и полёт не стартует. После успешного сохранения калибровки
+  `app_cal_auto_resume` возвращает на LEVELS/PAUSE и повторяет действие
+  (`CALIBRATION_AUTO_RESUME`, `LOAD_BEGIN`/`FLIGHT_START` или `RESUME`);
+  отмена/ошибка (`UI_EVT_CALIBRATION_COMPLETED result!=0` или повторная блокировка
+  после сохранения) — `CALIBRATION_AUTO_ABORT` + `ui_calibration_reset` и возврат
+  на LEVELS с баннером (`cal.auto_cancel`/`cal.auto_fail`). Исключения
+  T-144 (клавиатура/виртуальный/веб-HID/тест) не затронуты.
+- **Сценарии/e2e.** `calblock` (220 кадров): авто-открытие мастера при старте без
+  калибровки, прохождение 6 шагов синтетикой, сохранение `test:default`, возврат и
+  успешный старт (`LOAD_BEGIN`/`FLIGHT_START` строго после `CALIBRATION_SAVED`);
+  `--frames 60` проверяет блокировку без загрузки уровня/полёта. `hotplugcal`:
+  в список добавлены MI Mouse A1w (`0xf1f2`) и клавиатура (игнорируются, в логах
+  и списке только пульты), отмена авто-мастера при B, затем старт после
+  подключения откалиброванного A. Новый сценарий `calblock-resume` (120 кадров):
+  полёт A → пауза → подмена на неоткалиброванный B → RESUME блокируется и
+  открывает мастер из PAUSE → отмена возвращает LEVELS, `RESUME` не выполняется.
+  `mt_app_e2e` PASS (551 проверка), `mt_app_smoke` — см. прогон гейтов T-150.
+- **Границы:** `include/mt_api/*`, `research/`, `docs/STATUS.md`,
+  `docs/ORCHESTRATOR_LOG.md` не менялись; реальный ввод PO-железа не проверялся,
+  используются debug/virtual HID сценарии.

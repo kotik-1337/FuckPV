@@ -208,6 +208,8 @@ typedef struct {
     int hp_debug_override;
     int hp_debug_cal_required;
     uint32_t hp_debug_gen;
+    hid_device_info hp_debug_devs[HID_INTERNAL_MAX_DEVICES];
+    int hp_debug_count;
     char hp_pref_path[256];
     char hp_pref_key[HID_DEVICE_KEY_MAX];
     char hp_prev_paths[HID_INTERNAL_MAX_DEVICES][256];
@@ -1448,6 +1450,42 @@ void hid_shutdown(void) {
     hid_queue_reset();
 }
 
+/* T-150: активным пультом/элементом списка может быть только контроллер
+ * (usage_page 1, usage 4/5 или джойстиковый бэкенд). Мышь, клавиатура,
+ * системные и вендорские коллекции (в т.ч. usage 0xf1f2) исключаются. */
+static int hid_dev_is_controller(const hid_device_info *d) {
+    hid_backend b;
+    if (!d) {
+        return 0;
+    }
+    b = (hid_backend)d->backend;
+    if (b == HID_BACKEND_KEYBOARD) {
+        return 0;
+    }
+    if (b == HID_BACKEND_SDL_JOYSTICK || b == HID_BACKEND_GAMEPAD) {
+        return 1;
+    }
+    return d->usage_page == 1u && (d->usage == 4u || d->usage == 5u) ? 1 : 0;
+}
+
+static int hid_filter_controllers(const hid_device_info *in, int n, hid_device_info *out) {
+    int i;
+    int k = 0;
+    if (!in || n <= 0) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        if (!hid_dev_is_controller(&in[i])) {
+            continue;
+        }
+        if (out) {
+            out[k] = in[i];
+        }
+        k++;
+    }
+    return k;
+}
+
 static void hid_active_first_reorder(void) {
     int i;
     if (!g_hid.device_open) {
@@ -1478,20 +1516,25 @@ static int hid_refresh_devices(void) {
         hid_active_first_reorder();
         return g_hid.device_count;
     }
-    memset(g_hid.devices, 0, sizeof(g_hid.devices));
-    total = hid__be_enumerate(g_hid.devices, HID_INTERNAL_MAX_DEVICES);
-    if (total < 0) {
-        g_hid.device_count = 0;
+    {
+        hid_device_info raw[HID_INTERNAL_MAX_DEVICES];
+        memset(raw, 0, sizeof(raw));
+        total = hid__be_enumerate(raw, HID_INTERNAL_MAX_DEVICES);
+        if (total < 0) {
+            memset(g_hid.devices, 0, sizeof(g_hid.devices));
+            g_hid.device_count = 0;
+            g_hid.enumerated = 1;
+            return total;
+        }
+        if (total > HID_INTERNAL_MAX_DEVICES) {
+            total = HID_INTERNAL_MAX_DEVICES;
+        }
+        memset(g_hid.devices, 0, sizeof(g_hid.devices));
+        g_hid.device_count = hid_filter_controllers(raw, total, g_hid.devices);
         g_hid.enumerated = 1;
-        return total;
+        hid_active_first_reorder();
+        return g_hid.device_count;
     }
-    if (total > HID_INTERNAL_MAX_DEVICES) {
-        total = HID_INTERNAL_MAX_DEVICES;
-    }
-    g_hid.device_count = total;
-    g_hid.enumerated = 1;
-    hid_active_first_reorder();
-    return total;
 }
 
 int hid_enumerate(hid_device_info *out, int cap) {
@@ -1523,6 +1566,9 @@ static int hid_device_matches(const hid_device_info *d, const hid_device_config 
                               const hid_profile *p, hid_backend req) {
     uint16_t vid;
     uint16_t pid;
+    if (!hid_dev_is_controller(d)) {
+        return 0;
+    }
     if (req != HID_BACKEND_AUTO && (hid_backend)d->backend != req) {
         return 0;
     }
@@ -1705,6 +1751,24 @@ static int hid_open_impl(mt_id_t device_id, const hid_device_config *cfg, int in
                     continue;
                 }
                 if (hid_device_matches(&g_hid.devices[i], &eff, p, HID_BACKEND_AUTO)) {
+                    info = g_hid.devices[i];
+                    have_info = 1;
+                    backend = b;
+                    found = 1;
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            /* T-150: реальный контроллер важнее клавиатурного fallback, даже если
+             * VID:PID/usage не совпали с профилем. */
+            for (i = 0; i < g_hid.device_count; i++) {
+                hid_backend b = (hid_backend)g_hid.devices[i].backend;
+                if (!hid__be_supported(b) || !hid_dev_is_controller(&g_hid.devices[i])) {
+                    continue;
+                }
+                if (g_hid.devices[i].usage_page == 1u &&
+                    (g_hid.devices[i].usage == 4u || g_hid.devices[i].usage == 5u)) {
                     info = g_hid.devices[i];
                     have_info = 1;
                     backend = b;
@@ -2039,22 +2103,36 @@ static int hid_hotplug_pref_index(void) {
     return -1;
 }
 
-/* T-145: запомнить ключ активного устройства, если оно предпочитаемое (для
- * восстановления выбора при переподключении на другом порту). */
+/* T-145/T-150: запомнить путь и стабильный ключ активного контроллера.
+ * Существующее предпочтение другого пульта не перезаписывается при временном
+ * failover (иначе возврат предпочитаемого пульта по serial был бы потерян). */
 static void hid_hotplug_remember_pref_key(void) {
     hid_device_key_info ki;
+    int pref_present;
     if (!g_hid.device_open || g_hid.active_backend == (uint32_t)HID_BACKEND_KEYBOARD) {
         return;
     }
-    if (g_hid.open_info.path[0] == '\0') {
+    if (g_hid.open_info.path[0] == '\0' || !hid_dev_is_controller(&g_hid.open_info)) {
         return;
     }
-    if (g_hid.hp_pref_path[0] == '\0' ||
-        strcmp(g_hid.open_info.path, g_hid.hp_pref_path) != 0) {
+    if (hid__device_key_active(&ki) != 0) {
         return;
     }
-    if (hid__device_key_active(&ki) == 0) {
+    pref_present = (g_hid.hp_pref_path[0] != '\0' &&
+                    hid_hotplug_find_path(g_hid.hp_pref_path) >= 0) ||
+                   g_hid.hp_pref_key[0] != '\0';
+    if (!pref_present) {
         hid_hp_copy(g_hid.hp_pref_key, sizeof(g_hid.hp_pref_key), ki.key);
+        hid_hp_copy(g_hid.hp_pref_path, sizeof(g_hid.hp_pref_path), g_hid.open_info.path);
+        return;
+    }
+    if (g_hid.hp_pref_path[0] != '\0' &&
+        strcmp(g_hid.open_info.path, g_hid.hp_pref_path) == 0) {
+        hid_hp_copy(g_hid.hp_pref_key, sizeof(g_hid.hp_pref_key), ki.key);
+        return;
+    }
+    if (g_hid.hp_pref_key[0] != '\0' && strcmp(ki.key, g_hid.hp_pref_key) == 0) {
+        hid_hp_copy(g_hid.hp_pref_path, sizeof(g_hid.hp_pref_path), g_hid.open_info.path);
     }
 }
 
@@ -2097,7 +2175,7 @@ static int hid_hotplug_pick_index(void) {
     mcfg.backend = HID_BACKEND_AUTO;
     for (i = 0; i < g_hid.device_count; i++) {
         hid_backend b = (hid_backend)g_hid.devices[i].backend;
-        if (!hid__be_supported(b)) {
+        if (!hid__be_supported(b) || !hid_dev_is_controller(&g_hid.devices[i])) {
             continue;
         }
         if (hid_device_matches(&g_hid.devices[i], &mcfg, p, HID_BACKEND_AUTO)) {
@@ -2106,17 +2184,11 @@ static int hid_hotplug_pick_index(void) {
     }
     for (i = 0; i < g_hid.device_count; i++) {
         hid_backend b = (hid_backend)g_hid.devices[i].backend;
-        if (!hid__be_supported(b)) {
+        if (!hid__be_supported(b) || !hid_dev_is_controller(&g_hid.devices[i])) {
             continue;
         }
         if (g_hid.devices[i].usage_page == 1u &&
             (g_hid.devices[i].usage == 4u || g_hid.devices[i].usage == 5u)) {
-            return i;
-        }
-    }
-    for (i = 0; i < g_hid.device_count; i++) {
-        hid_backend b = (hid_backend)g_hid.devices[i].backend;
-        if (hid__be_supported(b)) {
             return i;
         }
     }
@@ -2276,7 +2348,9 @@ uint32_t hid__hotplug_poll(void) {
     uint32_t gen;
     uint32_t events = 0u;
     hid_device_info ndevs[HID_INTERNAL_MAX_DEVICES];
+    hid_device_info raw[HID_INTERNAL_MAX_DEVICES];
     int n = -1;
+    int raw_n = -1;
     int i;
     int attached = 0;
     int detached = 0;
@@ -2291,19 +2365,23 @@ uint32_t hid__hotplug_poll(void) {
     }
     if (gen != g_hid.hp_generation || !g_hid.hp_prev_ready) {
         memset(ndevs, 0, sizeof(ndevs));
+        memset(raw, 0, sizeof(raw));
         if (g_hid.hp_debug_override) {
-            n = g_hid.device_count;
-            if (n > (int)HID_INTERNAL_MAX_DEVICES) {
-                n = (int)HID_INTERNAL_MAX_DEVICES;
+            raw_n = g_hid.hp_debug_count;
+            if (raw_n > (int)HID_INTERNAL_MAX_DEVICES) {
+                raw_n = (int)HID_INTERNAL_MAX_DEVICES;
             }
-            if (n > 0) {
-                memcpy(ndevs, g_hid.devices, (size_t)n * sizeof(hid_device_info));
+            if (raw_n > 0) {
+                memcpy(raw, g_hid.hp_debug_devs, (size_t)raw_n * sizeof(hid_device_info));
             }
         } else {
-            n = hid__be_hotplug_devices(ndevs, (int)HID_INTERNAL_MAX_DEVICES);
-            if (n > (int)HID_INTERNAL_MAX_DEVICES) {
-                n = (int)HID_INTERNAL_MAX_DEVICES;
+            raw_n = hid__be_hotplug_devices(raw, (int)HID_INTERNAL_MAX_DEVICES);
+            if (raw_n > (int)HID_INTERNAL_MAX_DEVICES) {
+                raw_n = (int)HID_INTERNAL_MAX_DEVICES;
             }
+        }
+        if (raw_n >= 0) {
+            n = hid_filter_controllers(raw, raw_n, ndevs);
         }
         if (n >= 0) {
             uint64_t nids[HID_INTERNAL_MAX_DEVICES];
@@ -2482,6 +2560,9 @@ int hid__hotplug_select(int index) {
     if (index < 0 || index >= g_hid.device_count) {
         return -(int)MT_ERR_INVALID;
     }
+    if (!hid_dev_is_controller(&g_hid.devices[index])) {
+        return -(int)MT_ERR_INVALID;
+    }
     cfg = (g_hid.hp_cfg.struct_size != 0u) ? g_hid.hp_cfg : g_hid.open_cfg;
     cfg.struct_size = (uint32_t)sizeof(cfg);
     cfg.path[0] = '\0';
@@ -2524,6 +2605,8 @@ int hid__hotplug_select_path(const char *path) {
 }
 
 int hid__hotplug_debug_set_devices(const hid_device_info *devs, int count) {
+    hid_device_info filtered[HID_INTERNAL_MAX_DEVICES];
+    int nf;
     int i;
     int added = 0;
     int removed = 0;
@@ -2531,13 +2614,20 @@ int hid__hotplug_debug_set_devices(const hid_device_info *devs, int count) {
         (count > 0 && !devs)) {
         return -(int)MT_ERR_INVALID;
     }
+    memset(g_hid.hp_debug_devs, 0, sizeof(g_hid.hp_debug_devs));
+    if (count > 0) {
+        memcpy(g_hid.hp_debug_devs, devs, (size_t)count * sizeof(hid_device_info));
+    }
+    g_hid.hp_debug_count = count;
+    memset(filtered, 0, sizeof(filtered));
+    nf = hid_filter_controllers(devs, count, filtered);
     if (g_hid.hp_prev_ready) {
-        for (i = 0; i < count; i++) {
+        for (i = 0; i < nf; i++) {
             int j;
             int found = 0;
-            uint64_t id = hid_hp_identity(&devs[i]);
+            uint64_t id = hid_hp_identity(&filtered[i]);
             for (j = 0; j < g_hid.hp_prev_count; j++) {
-                if (strcmp(devs[i].path, g_hid.hp_prev_paths[j]) == 0 &&
+                if (strcmp(filtered[i].path, g_hid.hp_prev_paths[j]) == 0 &&
                     id == g_hid.hp_prev_ids[j]) {
                     found = 1;
                     break;
@@ -2550,9 +2640,9 @@ int hid__hotplug_debug_set_devices(const hid_device_info *devs, int count) {
         for (i = 0; i < g_hid.hp_prev_count; i++) {
             int j;
             int found = 0;
-            for (j = 0; j < count; j++) {
-                uint64_t id = hid_hp_identity(&devs[j]);
-                if (strcmp(g_hid.hp_prev_paths[i], devs[j].path) == 0 &&
+            for (j = 0; j < nf; j++) {
+                uint64_t id = hid_hp_identity(&filtered[j]);
+                if (strcmp(g_hid.hp_prev_paths[i], filtered[j].path) == 0 &&
                     g_hid.hp_prev_ids[i] == id) {
                     found = 1;
                     break;
@@ -2564,10 +2654,10 @@ int hid__hotplug_debug_set_devices(const hid_device_info *devs, int count) {
         }
     }
     memset(g_hid.devices, 0, sizeof(g_hid.devices));
-    if (count > 0) {
-        memcpy(g_hid.devices, devs, (size_t)count * sizeof(hid_device_info));
+    if (nf > 0) {
+        memcpy(g_hid.devices, filtered, (size_t)nf * sizeof(hid_device_info));
     }
-    g_hid.device_count = count;
+    g_hid.device_count = nf;
     g_hid.enumerated = 1;
     g_hid.hp_debug_override = 1;
     g_hid.hp_debug_gen++;
@@ -2706,6 +2796,9 @@ static int hid_dev_key_required(const hid_device_info *dev, hid_backend active) 
          * USB-путём); клавиатура и virtual:// остаются исключениями T-144. */
     } else {
         return 0; /* клавиатура, веб-HID/Gamepad, replay/виртуальный, тест */
+    }
+    if (dev && !hid_dev_is_controller(dev)) {
+        return 0; /* мышь/клавиатура/системные и вендорские коллекции */
     }
     if (dev && strncmp(dev->path, "virtual://", 10) == 0) {
         return 0;
