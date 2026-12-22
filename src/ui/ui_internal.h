@@ -43,6 +43,13 @@
 /* T-153: целевые квадраты калибровки мигают с периодом 600 мс (300 видим / 300 скрыт). */
 #define UI_CAL_TARGET_BLINK_TICKS (600u * MT_TICK_HZ / 1000u)
 #define UI_CAL_TARGET_BLINK_HALF (300u * MT_TICK_HZ / 1000u)
+/* T-153 (fix): захват угла стика — оба канала стика у соответствующего края (live ±1). */
+#define UI_CAL_CORNER_EDGE_LEVEL 0.80f
+#define UI_CAL_CORNER_TL (1u << 0)
+#define UI_CAL_CORNER_TR (1u << 1)
+#define UI_CAL_CORNER_BL (1u << 2)
+#define UI_CAL_CORNER_BR (1u << 3)
+#define UI_CAL_CORNER_RIGHT_SHIFT 4u
 #define UI_SWITCH_CONFIRM_IDX 4u
 #define UI_SWITCH_BACK_IDX 5u
 
@@ -222,6 +229,7 @@ struct ui_ctx {
     hid_profile cal_profile;
     uint8_t cal_have_profile;
     uint8_t cal_capture_mask;
+    uint8_t cal_corner_mask; /* T-153: захваченные углы стиков (4 бита левого + 4 правого) */
     uint8_t cal_edge_seen[HID_MAX_AXES];
     int32_t cal_edge_min[HID_MAX_AXES];
     int32_t cal_edge_max[HID_MAX_AXES];

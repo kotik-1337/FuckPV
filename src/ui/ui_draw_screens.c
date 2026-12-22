@@ -376,21 +376,24 @@ void ui_d_stickbox(ui_ctx *ctx, float xv, float yv, float dx, float dy, int is_t
     float u = sz / 84.0f;
     float cx = xv + 42.0f * u;
     float cy = yv + 42.0f * u;
+    float range = 34.0f * u;
     float dot_x, dot_y;
     ui_d_stickbox_frame(ctx, xv, yv);
-    dot_x = cx + dx * 30.0f * u;
+    /* T-153: полное отклонение (±1) ставит 8×8 индикатор с отступом 4u от рамки
+     * (центр на 8u), как целевые/захваченные квадраты; нейтраль — в центре. */
+    dot_x = cx + dx * range;
     if (is_throttle)
-        dot_y = yv + 72.0f * u - dy * 60.0f * u;
+        dot_y = cy - (dy * 2.0f - 1.0f) * range;
     else
-        dot_y = cy - dy * 30.0f * u;
-    if (dot_x < xv + 6.0f * u)
-        dot_x = xv + 6.0f * u;
-    if (dot_x > xv + 74.0f * u)
-        dot_x = xv + 74.0f * u;
-    if (dot_y < yv + 6.0f * u)
-        dot_y = yv + 6.0f * u;
-    if (dot_y > yv + 78.0f * u)
-        dot_y = yv + 78.0f * u;
+        dot_y = cy - dy * range;
+    if (dot_x < xv + 8.0f * u)
+        dot_x = xv + 8.0f * u;
+    if (dot_x > xv + sz - 8.0f * u)
+        dot_x = xv + sz - 8.0f * u;
+    if (dot_y < yv + 8.0f * u)
+        dot_y = yv + 8.0f * u;
+    if (dot_y > yv + sz - 8.0f * u)
+        dot_y = yv + sz - 8.0f * u;
     ui_d_quad(ctx, dot_x - 4.0f * u, dot_y - 4.0f * u, 8.0f * u, 8.0f * u, UI_COL_AMBER,
               UI_LAYER_CONTENT + 1u);
 }
