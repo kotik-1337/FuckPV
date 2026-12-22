@@ -1738,6 +1738,186 @@ static void test_sticks_and_switches(void) {
     ui_destroy(ctx);
 }
 
+static int t153_count_quads(const struct rr_draw_list *dl, uint32_t color, int check_size, float w,
+                            float h) {
+    uint32_t i;
+    int n = 0;
+    for (i = 0u; i < dl->rec_count; i++) {
+        const rr_draw_cmd *c = &dl->rec[i];
+        if (c->kind != (uint32_t)RR_CMD_QUAD || c->material != 0u || c->color != color)
+            continue;
+        if (check_size && (c->rect[2] != w || c->rect[3] != h))
+            continue;
+        n++;
+    }
+    return n;
+}
+
+static int t153_has_quad(const struct rr_draw_list *dl, uint32_t color, float x, float y, float w,
+                         float h) {
+    uint32_t i;
+    for (i = 0u; i < dl->rec_count; i++) {
+        const rr_draw_cmd *c = &dl->rec[i];
+        if (c->kind == (uint32_t)RR_CMD_QUAD && c->material == 0u && c->color == color &&
+            c->rect[0] == x && c->rect[1] == y && c->rect[2] == w && c->rect[3] == h)
+            return 1;
+    }
+    return 0;
+}
+
+static void t153_build(ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
+    ui_frame_in fi;
+    make_frame(&fi, tick, 1280, 720);
+    fi.osd = NULL;
+    CHECK(ui_build(ctx, st, &fi) == UI_OK, "T-153 build");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-153 emit");
+    rr_draw_list_end(&g_dl);
+}
+
+static void test_t153_calibration_targets(void) {
+    ui_state st;
+    ui_ctx *ctx;
+    mt_tick_t t = 1000;
+    mt_tick_t step_tick;
+    mt_tick_t period = (mt_tick_t)(600u * MT_TICK_HZ / 1000u);
+    mt_tick_t half = period / 2u;
+    int amber;
+    reset_stubs();
+    setup_cal_profile();
+    ctx = new_ctx_with_defaults(&st);
+    /* step 0 (device intro) still shows live amber indicators (2 dots 8x8). */
+    (void)ui_go(ctx, &st, UI_SCREEN_CALIBRATION, t);
+    step_tick = t;
+    t153_build(ctx, &st, t + 100);
+    amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
+    CHECK(amber == 2, "T-153 step 0 keeps two amber stick dots");
+    /* step 0 -> step 1 (UI step 2, center): no amber dot, red blinking outline in centers. */
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t);
+    step_tick = t;
+    t += 10;
+    t153_build(ctx, &st, step_tick);
+    amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
+    CHECK(amber == 0, "T-153 step 2 has no amber stick indicator");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+               "T-153 step 2 visible: two red outlines (4 quads each)");
+    CHECK(t153_has_quad(&g_dl, UI_COL_ERR, 498.0f, 276.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 498.0f, 283.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 498.0f, 276.0f, 1.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 505.0f, 276.0f, 1.0f, 8.0f),
+          "T-153 left center red outline at center of left stickbox");
+    CHECK(t153_has_quad(&g_dl, UI_COL_ERR, 798.0f, 276.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 798.0f, 283.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 798.0f, 276.0f, 1.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 805.0f, 276.0f, 1.0f, 8.0f),
+          "T-153 right center red outline at center of right stickbox");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
+               "T-153 center targets have no fill");
+    /* blinking period 600 ms (4800 ticks @8k): 300 visible / 300 invisible. */
+    t153_build(ctx, &st, step_tick + half - 1u);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+               "T-153 visible just before 300 ms");
+    t153_build(ctx, &st, step_tick + half);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u, "T-153 invisible at 300 ms");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
+               "T-153 no target quad in invisible phase");
+    t153_build(ctx, &st, step_tick + period - 1u);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 invisible until 600 ms");
+    t153_build(ctx, &st, step_tick + period);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+               "T-153 visible again at 600 ms");
+    t153_build(ctx, &st, step_tick + period + half);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 second invisible half");
+    /* hud scale 125 % scales target squares (8 -> 10). */
+    {
+        ui_gfx_settings g;
+        ui_gfx_get(ctx, &g);
+        g.hud_scale_pct = 125u;
+        ui_gfx_set(ctx, &g);
+        t153_build(ctx, &st, step_tick);
+        CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+                   "T-153 scaled outline visible");
+        CHECK(t153_count_quads(&g_dl, UI_COL_ERR, 1, 10.0f, 1.0f) == 4 &&
+                  t153_count_quads(&g_dl, UI_COL_ERR, 1, 1.0f, 10.0f) == 4,
+              "T-153 red outline scaled to 10x10 at hud 125%");
+        g.hud_scale_pct = 100u;
+        ui_gfx_set(ctx, &g);
+    }
+    /* capture center and move to step 2 (UI step 3, corners). */
+    t += 10;
+    cal_feed(ctx, &st, &t, 1024, 1024, 1024, 1024);
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t);
+    step_tick = t;
+    t += 10;
+    t153_build(ctx, &st, step_tick);
+    amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
+    CHECK(amber == 0, "T-153 step 3 has no amber stick indicator");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 16u,
+               "T-153 step 3 visible: four red corner outlines (16 quads)");
+    CHECK(t153_has_quad(&g_dl, UI_COL_ERR, 464.0f, 242.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 532.0f, 310.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 764.0f, 242.0f, 8.0f, 1.0f) &&
+              t153_has_quad(&g_dl, UI_COL_ERR, 832.0f, 310.0f, 8.0f, 1.0f),
+          "T-153 corner targets at stickbox corners");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 0u,
+               "T-153 uncaptured corners have no fill");
+    t153_build(ctx, &st, step_tick + half);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 step 3 invisible phase");
+    /* partial capture: axes 0 (roll, right horizontal) and 1 (pitch, right vertical). */
+    cal_feed(ctx, &st, &t, 0, 2047, 1024, 1024);
+    cal_feed(ctx, &st, &t, 2047, 0, 1024, 1024);
+    t153_build(ctx, &st, step_tick);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
+               "T-153 two captured corners are green filled");
+    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 310.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 242.0f, 8.0f, 8.0f),
+          "T-153 right stick corners filled green after capture");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 8u,
+               "T-153 two remaining corners still blink red (visible)");
+    /* captured squares are stable in the invisible phase and do not blink. */
+    t153_build(ctx, &st, step_tick + half);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
+               "T-153 captured squares stay green in invisible phase");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 uncaptured red outline hidden in invisible phase");
+    t153_build(ctx, &st, step_tick + period + 10u);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 2u,
+               "T-153 captured squares stable across blink cycle");
+    /* capture remaining axes (yaw left horizontal, throttle left vertical). */
+    cal_feed(ctx, &st, &t, 1024, 1024, 0, 2047);
+    cal_feed(ctx, &st, &t, 1024, 1024, 2047, 0);
+    t153_build(ctx, &st, step_tick);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 4u,
+               "T-153 all four corners green after full capture");
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_ERR, 0, 0.0f, 0.0f), 0u,
+               "T-153 no blinking red left after full capture");
+    t153_build(ctx, &st, step_tick + half);
+    CHECK_EQ_U(t153_count_quads(&g_dl, UI_COL_OK, 1, 8.0f, 8.0f), 4u,
+               "T-153 full green capture does not blink");
+    CHECK(t153_has_quad(&g_dl, UI_COL_OK, 464.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 532.0f, 310.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 764.0f, 242.0f, 8.0f, 8.0f) &&
+              t153_has_quad(&g_dl, UI_COL_OK, 832.0f, 310.0f, 8.0f, 8.0f),
+          "T-153 all four corner squares green filled");
+    /* step 3 (directions) keeps amber live stick dots. */
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t);
+    t += 10;
+    t153_build(ctx, &st, t);
+    amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
+    CHECK(amber == 2, "T-153 step 4 (directions) keeps amber stick dots");
+    /* FLIGHT keeps amber stick indicators. */
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, t);
+    st.show_stick_indicators = 1u;
+    t153_build(ctx, &st, t + 10);
+    amber = t153_count_quads(&g_dl, UI_COL_AMBER, 1, 8.0f, 8.0f);
+    CHECK(amber == 2, "T-153 flight keeps two amber stick dots");
+    ui_destroy(ctx);
+}
+
 static void test_build_all_screens_and_golden(void) {
     ui_state st;
     ui_ctx *ctx = new_ctx_with_defaults(&st);
@@ -4742,6 +4922,7 @@ int main(void) {
     test_t145_hotplug_link_banner();
     test_t150_ui_device_name_and_cal_notice();
     test_t149_loading_progress_ui();
+    test_t153_calibration_targets();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();

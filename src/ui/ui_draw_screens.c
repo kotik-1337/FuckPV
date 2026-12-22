@@ -355,7 +355,21 @@ void ui_d_screen_garage(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
 /* ------------------------------------------------------------------ stickbox */
 
 /* T-097 (8k): stick box has no captions/status, no left-side ticks and no
- * arm/disarm colour change; the look is fixed. */
+ * arm/disarm colour change; the look is fixed. T-153: frame drawing is shared
+ * with the calibration screen (target squares instead of the live dot). */
+void ui_d_stickbox_frame(ui_ctx *ctx, float xv, float yv) {
+    float hs = (ctx && ctx->gfx.hud_scale_pct) ? ((float)ctx->gfx.hud_scale_pct / 100.0f) : 1.0f;
+    float sz = 84.0f * hs;
+    float u = sz / 84.0f;
+    float cx = xv + 42.0f * u;
+    float cy = yv + 42.0f * u;
+    ui_d_outline(ctx, xv, yv, sz, sz, 2.0f, UI_COL_CYAN, UI_LAYER_CONTENT);
+    ui_d_hline(ctx, xv + 4.0f * u, cy - 1.0f, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
+    ui_d_vline(ctx, cx - 1.0f, yv + 4.0f * u, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
+    ui_d_outline(ctx, cx - 6.0f * u, cy - 6.0f * u, 12.0f * u, 12.0f * u, 1.0f, UI_COL_LINE2,
+                 UI_LAYER_CONTENT);
+}
+
 void ui_d_stickbox(ui_ctx *ctx, float xv, float yv, float dx, float dy, int is_throttle) {
     float hs = (ctx && ctx->gfx.hud_scale_pct) ? ((float)ctx->gfx.hud_scale_pct / 100.0f) : 1.0f;
     float sz = 84.0f * hs;
@@ -363,11 +377,7 @@ void ui_d_stickbox(ui_ctx *ctx, float xv, float yv, float dx, float dy, int is_t
     float cx = xv + 42.0f * u;
     float cy = yv + 42.0f * u;
     float dot_x, dot_y;
-    ui_d_outline(ctx, xv, yv, sz, sz, 2.0f, UI_COL_CYAN, UI_LAYER_CONTENT);
-    ui_d_hline(ctx, xv + 4.0f * u, cy - 1.0f, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-    ui_d_vline(ctx, cx - 1.0f, yv + 4.0f * u, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-    ui_d_outline(ctx, cx - 6.0f * u, cy - 6.0f * u, 12.0f * u, 12.0f * u, 1.0f, UI_COL_LINE2,
-                 UI_LAYER_CONTENT);
+    ui_d_stickbox_frame(ctx, xv, yv);
     dot_x = cx + dx * 30.0f * u;
     if (is_throttle)
         dot_y = yv + 72.0f * u - dy * 60.0f * u;

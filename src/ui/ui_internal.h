@@ -40,6 +40,9 @@
 #define UI_DETECT_TIMEOUT_TICKS (10u * MT_TICK_HZ)
 #define UI_DETECT_PROGRESS_TICKS (4u * MT_TICK_HZ)
 #define UI_BOOT_TICKS (400u * MT_TICK_HZ / 1000u)
+/* T-153: целевые квадраты калибровки мигают с периодом 600 мс (300 видим / 300 скрыт). */
+#define UI_CAL_TARGET_BLINK_TICKS (600u * MT_TICK_HZ / 1000u)
+#define UI_CAL_TARGET_BLINK_HALF (300u * MT_TICK_HZ / 1000u)
 #define UI_SWITCH_CONFIRM_IDX 4u
 #define UI_SWITCH_BACK_IDX 5u
 
