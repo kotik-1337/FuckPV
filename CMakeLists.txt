@@ -1,6 +1,21 @@
 cmake_minimum_required(VERSION 3.28)
 project(mt_fpv VERSION 0.1.0 LANGUAGES C)
 
+# T-151: коммит сборки для метаданных лога полёта (без git => unknown).
+set(MT_APP_GIT_COMMIT "unknown")
+find_package(Git QUIET)
+if(GIT_FOUND)
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE MT_APP_GIT_COMMIT_OUT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+    RESULT_VARIABLE MT_APP_GIT_RESULT)
+  if(MT_APP_GIT_RESULT EQUAL 0 AND MT_APP_GIT_COMMIT_OUT)
+    set(MT_APP_GIT_COMMIT "${MT_APP_GIT_COMMIT_OUT}")
+  endif()
+endif()
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -615,6 +630,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_ui_assets.c
     src/app/app_level_colliders.c
     src/app/app_loading.c
+    src/app/app_flight_log.c
     src/app/app_bf_bridge.c)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
     src/platform/hid src/core/physics src/fc_sitl/bf_host)
@@ -626,7 +642,9 @@ if(NOT EMSCRIPTEN)
     MT_DEFAULT_PRESET="${CMAKE_CURRENT_SOURCE_DIR}/presets/drone_5_freestyle.json"
     MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets"
     MT_LEVELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/levels"
-    MT_ASSETS_UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/ui")
+    MT_ASSETS_UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/ui"
+    MT_APP_VERSION="${PROJECT_VERSION}"
+    MT_APP_GIT_COMMIT="${MT_APP_GIT_COMMIT}")
   if(MT_FC_BACKEND STREQUAL "cleanroom")
     target_compile_definitions(mt_app PRIVATE MT_FC_BACKEND_CLEANROOM=1)
   elseif(MT_FC_BACKEND STREQUAL "betaflight")
@@ -1104,6 +1122,24 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_loading PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_loading_unit COMMAND test_app_loading)
+  # T-151: диагностический CSV-лог полёта (формат/шаг/лимит/сегменты/meta.json).
+  add_executable(test_app_flight_log
+    tests/unit/test_app_flight_log.c
+    src/app/app_flight_log.c)
+  target_include_directories(test_app_flight_log PRIVATE src/app)
+  set_target_properties(test_app_flight_log PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_flight_log PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_flight_log_unit COMMAND test_app_flight_log
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  # T-151: сравнение CSV-лога с Betaflight Blackbox (.bbl), stdlib Python.
+  add_test(NAME flight_log_compare_selftest
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_log_compare.py"
+            --script "${CMAKE_SOURCE_DIR}/scripts/compare_flight_log_bb.py"
+            --fixture "${CMAKE_SOURCE_DIR}/docs/handoff/evidence/AUDIT-006-A-001/capture.bbl"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_log_compare_work")
   # T-114: settings_graphics.json (пресеты/Custom/валидация/миграция/GPU).
   add_executable(test_app_graphics
     tests/unit/test_app_graphics.c
@@ -1586,6 +1622,13 @@ if(MT_BUILD_TESTS)
               --presets-dir "${CMAKE_CURRENT_SOURCE_DIR}/presets"
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_app_e2e_work"
               --fc-backend "${MT_FC_BACKEND}")
+    # T-151: CSV-лог полёта (формат/шаг/wall_time/лимит/сегменты) и Blackbox .bbl.
+    add_test(NAME flight_log_e2e
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_log_e2e.py"
+              --app "$<TARGET_FILE:mt_app>"
+              --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_log_e2e_work"
+              --fc-backend "${MT_FC_BACKEND}"
+              --compare-script "${CMAKE_SOURCE_DIR}/scripts/compare_flight_log_bb.py")
   endif()
 
   add_test(NAME check_symbols_selftest
