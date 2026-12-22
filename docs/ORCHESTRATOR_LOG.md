@@ -2100,3 +2100,12 @@
 - decisions: Волна T-147/T-148/T-149 принята и проверена: MSP-мост BF Configurator работает в фоне, вкладки не зависают, save/reboot сохраняет настройки; в меню отключены рендер сцены и полётный тик; загрузка уровня показывает реальный пошаговый прогресс; CI на main зелёный
 - next: Ждать указаний PO по следующим задачам (HR-003, T-122, T-135 done, T-136, T-123; T-124/142/143 вне текущего MVP)
 - refs: T-147; T-148; T-149; PR #153; PR #154; PR #155; PR #156; CI 50960563869; CI 50960564016; 5d254b9; L-198
+
+## L-200 — 2026-12-22 — Запланирован ресёрч перевода языка описания уровней на YAML (RESEARCH-10)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По указанию PO запланировать ресёрч перевода описания уровней с JSON на YAML: авторский YAML, канонизация в JSON Schema 1.1, парсер/безопасность/детерминизм, интеграция в mtool/тесты/CI, сравнение на race_ring/bando, миграция; без изменения кода и levels/
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; тестовый конверт вне репо: output/bando-level.yaml
+- checks: docs-only; `python scripts/check_mojibake.py` → PASS; `git diff --check` → PASS; код/сборки не запускались; тестовый конверт YAML/JSON проверен ранее (round-trip равен, 90 120 Б против 172 020 Б)
+- decisions: RESEARCH-10 planned (research, не запускался); №10 — следующий свободный в `docs/current_research/README.md` (01…09 заняты); YAML рассматривается как авторский слой, `.mtlvl` не меняется; код и levels не трогать; новые зависимости через ADR
+- next: Ждать указания PO на запуск Deep Researcher; при запуске передать тему/вопросы из строки STATUS, ветка `research/10-level-yaml`, отчёт в `docs/current_research/10_level_yaml/report.md`
+- refs: RESEARCH-10; RESEARCH-01; T-038; T-039; T-040; T-041; T-044; T-046; output/bando-level.yaml; L-199
