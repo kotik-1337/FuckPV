@@ -301,6 +301,18 @@ static int hid_list_has_path(const hid_device_info *list, int count, const char 
     return 0;
 }
 
+/* T-150: события hot-plug/перечисления только для контроллеров; мышь,
+ * клавиатура и вендорские коллекции не должны генерировать attach/detach. */
+static int hid_be_is_controller(const hid_device_info *d) {
+    if (!d || d->backend == (uint8_t)HID_BACKEND_KEYBOARD) {
+        return 0;
+    }
+    if (d->backend == (uint8_t)HID_BACKEND_SDL_JOYSTICK) {
+        return 1;
+    }
+    return d->usage_page == 1u && (d->usage == 4u || d->usage == 5u) ? 1 : 0;
+}
+
 /* Обновляет кэш списка устройств (вызывать под list_lock). Возвращает 1, если
  * снимок изменился; added/removed — есть новые/пропавшие пути. */
 static int hid_refresh_snapshot_locked(int *added, int *removed) {
@@ -340,7 +352,8 @@ static int hid_refresh_snapshot_locked(int *added, int *removed) {
     if (had) {
         if (added) {
             for (i = 0; i < n; i++) {
-                if (!hid_list_has_path(g_be.list, g_be.list_count, tmp[i].path)) {
+                if (hid_be_is_controller(&tmp[i]) &&
+                    !hid_list_has_path(g_be.list, g_be.list_count, tmp[i].path)) {
                     *added = 1;
                     break;
                 }
@@ -348,7 +361,8 @@ static int hid_refresh_snapshot_locked(int *added, int *removed) {
         }
         if (removed) {
             for (i = 0; i < g_be.list_count; i++) {
-                if (!hid_list_has_path(tmp, n, g_be.list[i].path)) {
+                if (hid_be_is_controller(&g_be.list[i]) &&
+                    !hid_list_has_path(tmp, n, g_be.list[i].path)) {
                     *removed = 1;
                     break;
                 }

@@ -237,3 +237,41 @@
   fallback с газом 1000 (исключение T-144), ручная клавиатура не перехватывается,
   отключение без fallback → failsafe/нейтраль → переподключение, `virtual://`-исключение.
   `platform_hid_unit` PASS (5585 проверок в headless/virtual-only сборке).
+
+## T-150 (2026-12-22): только контроллеры, стабильный hot-plug и serial-предпочтение
+
+- **Корневые причины бага PO.** В `hid_refresh_devices`/`hid__hotplug_poll`/
+  `hid__hotplug_debug_set_devices` кэш устройств включал все HID-устройства, а в
+  `hid_hotplug_pick_index` был fallback на произвольное поддерживаемое устройство:
+  при изменении списка (MI Mouse A1w Col02, usage_page/usage `0xf1f2`) активным
+  выбиралась мышь, для неё `hid_dev_key_required` возвращал `required=1`, и
+  приложение получало `CALIBRATION_SWITCHED` на `desc:2717:004b:f1f2:f1f2:...`
+  и цикл attach/detach. Кроме того, `hid_hotplug_remember_pref_key()` запоминал
+  ключ только при уже заданном `hp_pref_path`, поэтому при чистом запуске
+  serial-ключ пульта не сохранялся и возврат к нему после failover не работал.
+- **Фиксация (T-150).**
+  - `hid_dev_is_controller`: кандидат — только `usage_page==1 && usage 4/5` или
+    SDL_JOYSTICK/GAMEPAD; клавиатура, мышь, системные и вендорские коллекции
+    (`0xf1f2`) отбрасываются. `hid_filter_controllers` применяется при
+    перечислении (`hid_refresh_devices`), в hot-plug poll (и в debug-списке),
+    `hid_device_matches` и `hid_hotplug_pick_index` (fallback на произвольный
+    HID удалён; остаются предпочтение по path/ключу T-144, профиль, usage 1/4–5).
+  - `hid_open_impl` (AUTO) перед клавиатурным fallback выбирает реальный
+    контроллер (usage 1/4–5), даже если профиль не совпал по VID:PID; клавиатура
+    остаётся только явным/безопасным fallback при отсутствии контроллера.
+  - `hid_hotplug_remember_pref_key()` запоминает path и стабильный ключ T-144
+    (serial приоритетно) для впервые открытого контроллера и не перезаписывает
+    сохранённое предпочтение другого пульта при временном failover.
+  - `hid_dev_key_required` возвращает 0 для не-контроллеров; `hid__hotplug_select`
+    отвергает не-контроллер. Desktop watcher (`platform_hid_backend_desktop.c`)
+    выставляет `HID_EVT_ATTACHED/DETACHED` только по контроллерам.
+  - Список `hid__hotplug_device_count/get` теперь содержит только активных
+    кандидатов-пультов (мышь/клавиатура не показываются в настройках).
+- **Тесты.** `test_t150_controller_only_hotplug` в `tests/unit/test_platform_hid.c`:
+  смесь Radiomaster Pocket (VID 1209 PID 4F54, serial `00000000001B`, usage 1/5),
+  MI Mouse A1w Col02 (VID 2717 PID 004b, usage `0xf1f2`) и клавиатуры; выбор
+  только пульта при любом порядке, `hid_enumerate`/device_count == 1, отсутствие
+  событий/переключений при появлении/исчезновении/перестановке мыши и клавиатуры,
+  detach пульта → keyboard fallback (или close/failsafe без флага), reconnect на
+  другом порту по `serial:00000000001B`, сохранение `calibration_required=1`.
+  `platform_hid_unit` PASS (5655 проверок в headless/virtual-only сборке).
