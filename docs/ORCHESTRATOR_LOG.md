@@ -2136,3 +2136,48 @@
 - decisions: T-150…T-153 и L-201/L-202/L-203 записаны в main (ранее изменения лежали незакоммиченными в worktree research/10-lermontov-theatre-abakan-level-sshges, поэтому main не менялся); T-151 расширена: `wall_time` (текущее время ISO-8601 с мс/epoch ms, часовой пояс) и сравнение с Betaflight Blackbox (выгрузка `.bbl` в BF-сборке + Python-парсер/компаратор, тесты, документация); T-152 уточнена под CSV+Blackbox; в реализацию не приступать без указания PO
 - next: Проверить origin/main после push; ждать указаний PO по запуску T-150, T-151, T-153 (T-152 — после логов T-151)
 - refs: T-150; T-151; T-152; T-153; RESEARCH-10; L-200; L-201; L-202
+
+## L-204 — 2026-12-22 — T-153 первый срез принят (PR #160); по уточнению PO нужна доработка
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Провести ревью и принять первый срез T-153 (целевые индикаторы центра/углов на экране калибровки)
+- files: docs/handoff/ui_layer.md; src/ui/ui_draw_priv.h; src/ui/ui_draw_screens.c; src/ui/ui_draw_screens2.c; src/ui/ui_internal.h; tests/unit/test_ui_layer.c
+- checks: Ревью PR #160: изменения только UI/tests/handoff, include/mt_api/research/STATUS/log не тронуты; локальные проверки субагента: headless cleanroom ctest -R ui_layer_unit|mt_app_e2e|mt_app_smoke 3/3 PASS (ui_layer_unit 1062), check_deps/flags/symbols/mojibake/diff-check OK; PR #160 squash-merged `43bd647`
+- decisions: Первый срез принят в main; PO уточнил дизайн: этап 3 — по 4 угла на КАЖДЫЙ стик (8 целей), не путать стики с осями; отступы всех индикаторов стиков на калибровке и в полёте должны быть 4u как у целевых квадратов. Доработка выделена в ветку fix/T-153-calibration-sticks-offsets (PR #163)
+- next: Доработка T-153 по уточнению PO
+- refs: T-153; PR #160; 43bd647; L-202
+
+## L-205 — 2026-12-22 — T-150 принята (PR #161): HID hot-plug только контроллеры, имя пульта и автокалибровка
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Провести ревью PR #161 (T-150), после конфликта с T-153 вернуть субагенту на merge main, принять и слить в main
+- files: src/platform/hid/platform_hid.c; src/platform/hid/platform_hid_backend_desktop.c; src/app/mt_app.c; src/ui/ui_calib.c; src/ui/ui_draw_screens2.c; src/ui/ui_ext.h; src/ui/ui_internal.h; src/ui/ui_text.c; tests/unit/test_platform_hid.c; tests/unit/test_ui_layer.c; tests/tooling/test_mt_app.py; docs/handoff/platform_hid.md; docs/handoff/mt_app.md; docs/handoff/ui_layer.md
+- checks: Ревью PR #161: include/mt_api/research/STATUS/log не тронуты; после T-153 PR был CONFLICTING — субагент смержил origin/main (`e0a6a19`), конфликт только в docs/handoff/ui_layer.md (сохранены обе секции T-153/T-150), тесты T-150+T-153 сохранены; повторные проверки субагента: headless cleanroom ctest 66/66 (2 штатных SKIP), platform_hid_unit 5655, ui_layer_unit 1080, mt_app_e2e 551 (calblock/hotplugcal/calblock-resume), mt_app_smoke, app_calibration_unit PASS; check_deps OK (14), check_flags OK (32, gcc), check_symbols OK (9/69333), check_mojibake OK (713), git diff --check OK; PR #161 squash-merged `285f31d`
+- decisions: T-150 done: кандидаты HID только контроллеры (usage_page 1 usage 4/5/SDL-джойстик), MI Mouse A1w/клавиатура/вендорские коллекции отфильтрованы; hot-plug по ключу T-144 (serial), калибровка serial:00000000001B сохраняется; UI-имя активного пульта/баннер CONNECTED; при hid_cal_blocked выбор уровня/старт/RESUME открывают мастер калибровки с контекстом и возвратом; реальная проверка PO с пультом+мышью остаётся за PO
+- next: Финальный CI после волны; ждать проверку PO на реальном железе
+- refs: T-150; T-153; PR #161; 285f31d; e0a6a19; L-201
+
+## L-206 — 2026-12-22 — T-151 принята (PR #162): CSV-лог полёта с wall_time и сравнение с Betaflight Blackbox
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Провести ревью PR #162 (T-151), вернуть замечание по usage (`\\n`), синхронизировать с main (T-150/T-153), принять и слить
+- files: CMakeLists.txt; src/app/app_flight_log.c; src/app/app_flight_log.h; src/app/mt_app.c; scripts/compare_flight_log_bb.py; tests/unit/test_app_flight_log.c; tests/tooling/test_flight_log_compare.py; tests/tooling/test_flight_log_e2e.py; docs/handoff/mt_app.md; docs/handoff/fc_sitl.md; docs/perf/mt_app.md
+- checks: Ревью PR #162: найден литерал `\\n` в usage-строках T-151 — субагент исправил (`e25a066`); merge origin/main (`c49ef8e`), конфликт только docs/handoff/mt_app.md (сохранены разделы T-150/T-151), код смержился; проверки после merge: cleanroom GCC 16.2.0 ctest 69/69 (2 штатных SKIP), целевые app_flight_log_unit/flight_log_compare_selftest/flight_log_e2e/mt_app_e2e/ui_layer_unit/platform_hid_unit 6/6 PASS; BF Windows clang-cl 19.1.7 + lld-link ctest 77/77 (1 SKIP); check_deps OK (14), check_flags OK (32 gcc/141 clang-cl), check_symbols OK (CR 9/69333, BF 10/147438), check_mojibake OK (717), diff-check OK; PR #162 squash-merged `40e6976`
+- decisions: T-151 done: CSV `output/logs/<YYYYMMDD-HHMMSS>/flight.csv` + meta.json с t_ms (1 мс), wall_time/wall_ms, AETR, gyro rad/s, armed/status, motor/DShot, лимит строк, сегменты рестарта; CLI --flight-log/--no-flight-log/--flight-log-rate/--flight-log-max-rows/--blackbox/--no-blackbox/--blackbox-out; BF .bbl выгружается рядом с CSV; scripts/compare_flight_log_bb.py сравнивает CSV с .bbl; геймплей/детерминизм не тронуты; анализ/фикс roll — T-152 после логов PO
+- next: Реальные логи полёта (CSV + .bbl) снимет PO; затем T-152
+- refs: T-151; T-152; T-150; PR #162; 40e6976; c49ef8e; e25a066; L-201
+
+## L-207 — 2026-12-22 — T-153 доработка по уточнению PO принята (PR #163): 8 углов (по 4 на стик) и отступы индикаторов 4u
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Переделать T-153 по уточнению PO: этап 3 — 4 угла на каждый из 2 стиков (8 целей), не путать стики с осями; исправить отступы всех индикаторов стиков на калибровке и в полёте (4u как в эталоне t153_step3_captured.png)
+- files: src/ui/ui_calib.c; src/ui/ui_draw_screens.c; src/ui/ui_draw_screens2.c; src/ui/ui_internal.h; tests/unit/test_ui_layer.c; docs/handoff/ui_layer.md
+- checks: Ревью PR #163: изменения UI/tests/handoff, include/mt_api/research/STATUS/log не тронуты; реализованы 8 угловых целей (TL/TR/BL/BR на каждый из 2 стикбоксов), захват угла по обоим каналам стика у края (`ctx->cal_corner_mask`, UI-local порог |live|≥0.80, логика/пороги захвата и счётчик 4/4 не менялись); `ui_d_stickbox`: range 34u, clamp центра [8u, sz-8u], при полном отклонении 8×8 индикатор с отступом 4u везде (калибровка, FLIGHT/PAUSE, HUD 75/100/125 %); мигание 600 мс (300/300) детерминированно; проверки субагента: headless cleanroom ctest 69/69 (2 SKIP), ui_layer_unit 1125, mt_app_e2e/mt_app_smoke/platform_hid_unit PASS; check_deps OK, check_flags OK, check_symbols OK (9/69333), check_mojibake OK (717), diff-check OK; PR #163 squash-merged `e876c5d`
+- decisions: T-153 done (первый PR #160 + доработка #163); handoff ui_layer обновлён; контрольные PNG перегенерированы в output/ worktree (вне git); реальный GL/SDL не запускался (PNG из дампа rr_draw_cmd)
+- next: Финальный CI на main после волны и сборки CR/BF
+- refs: T-153; T-150; PR #160; PR #163; e876c5d; 43bd647; L-204; L-205
+
+## L-208 — 2026-12-22 — Финальный CI на main после волны зелёный; собраны CR/BF сборки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: После слияния волны T-150/T-151/T-153 прогнать/проверить один финальный CI на main, затем собрать cleanroom и betaflight сборки
+- files: output/cr-bf-2026-12-22/cleanroom/mt_app.exe; output/cr-bf-2026-12-22/cleanroom/mt_sim.exe; output/cr-bf-2026-12-22/betaflight/mt_app.exe; output/cr-bf-2026-12-22/betaflight/mt_sim.exe; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: main после волны — `e876c5d`; финальные CI-прогоны на commit `e876c5d`: `ci` run 51090122956 — success, `betaflight-desktop` run 51090121499 — success (промежуточные push-прогоны GitHub запускал автоматически; финальный зелёный); локальная сборка Windows VS2022 `vcvars64.bat` + clang-cl 23.1.3 (локально доступная версия): `cmake --build build/windows-clangcl-cleanroom --target mt_app/mt_sim` PASS, `cmake --build build/windows-clangcl-betaflight --target mt_app/mt_sim` PASS; скопированы в `output/cr-bf-2026-12-22/`: cleanroom mt_app.exe 3119104 Б (SHA-256 738CAC17824B5E47…), mt_sim.exe 236544 Б (D5A761EA89300A86…); betaflight mt_app.exe 3469824 Б (54B04F33CE7B2C3C…), mt_sim.exe 576000 Б (9B19DF9A471073B3…); check_mojibake OK, git diff --check OK
+- decisions: Волна T-150/T-151/T-153 принята и проверена зелёным финальным CI; CR/BF сборки готовы в output/cr-bf-2026-12-22/{cleanroom,betaflight}; T-152 остаётся planned до реальных логов PO (CSV + .bbl); HR-003, T-122, AUDIT-010 в плане
+- next: Передать PO сборки и итоги; ждать логи полёта для T-152 и указаний по следующим задачам
+- refs: T-150; T-151; T-153; T-152; PR #160; PR #161; PR #162; PR #163; 285f31d; 40e6976; e876c5d; CI 51090122956; CI 51090121499; output/cr-bf-2026-12-22; L-204; L-205; L-206; L-207
