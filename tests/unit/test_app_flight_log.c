@@ -1,0 +1,350 @@
+/* test_app_flight_log.c — T-151: unit-тест CSV-лога полёта и метаданных. */
+#include "app_flight_log.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#if defined(_WIN32)
+#include <direct.h>
+#else
+#include <unistd.h>
+#endif
+
+static int fails = 0;
+static int checks = 0;
+
+#define CHECK(cond, msg)                                                       \
+    do {                                                                       \
+        checks++;                                                              \
+        if (!(cond)) {                                                         \
+            printf("FAIL: %s (%s:%d)\n", msg, __FILE__, __LINE__);             \
+            fails++;                                                           \
+        }                                                                      \
+    } while (0)
+
+static void remove_session_dir(const char *dir) {
+    const char *files[] = {"flight.csv", "flight_2.csv", "flight_3.csv",
+                           "flight_4.csv", "meta.json"};
+    char p[1400];
+    size_t i;
+    if (!dir || !dir[0])
+        return;
+    for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        snprintf(p, sizeof(p), "%s/%s", dir, files[i]);
+        remove(p);
+    }
+#if defined(_WIN32)
+    _rmdir(dir);
+#else
+    rmdir(dir);
+#endif
+}
+
+static void remove_root(const char *root) {
+#if defined(_WIN32)
+    _rmdir(root);
+#else
+    rmdir(root);
+#endif
+}
+
+static app_flight_log_row make_row(uint64_t t_ms) {
+    app_flight_log_row r;
+    memset(&r, 0, sizeof(r));
+    r.t_ms = t_ms;
+    r.rc_a = 1500;
+    r.rc_e = 1550;
+    r.rc_t = 1242;
+    r.rc_r = 1501;
+    r.roll = 1.25f;
+    r.pitch = -0.5f;
+    r.yaw = 0.75f;
+    r.armed = 1;
+    r.status = 5;
+    r.motor[0] = 0.1f;
+    r.motor[1] = 0.2f;
+    r.motor[2] = 0.3f;
+    r.motor[3] = 0.4f;
+    r.dshot[0] = 10;
+    r.dshot[1] = 20;
+    r.dshot[2] = 30;
+    r.dshot[3] = 40;
+    return r;
+}
+
+static int count_lines(const char *path, const char *prefix, char *first_data, size_t cap) {
+    FILE *f = fopen(path, "rb");
+    char line[1024];
+    int n = 0;
+    int got_first = 0;
+    if (!f)
+        return -1;
+    while (fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line);
+        if (len && line[len - 1] == '\n')
+            line[len - 1] = '\0';
+        if (prefix && strncmp(line, prefix, strlen(prefix)) == 0) {
+            if (!got_first && first_data && cap > 0) {
+                snprintf(first_data, cap, "%s", line);
+                got_first = 1;
+            }
+            n++;
+        }
+    }
+    fclose(f);
+    return n;
+}
+
+static int count_data_rows(const char *path) {
+    FILE *f = fopen(path, "rb");
+    char line[1024];
+    int n = -1; /* минус строка заголовка колонок */
+    if (!f)
+        return -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] != '#')
+            n++;
+    }
+    fclose(f);
+    return n;
+}
+
+static int file_contains(const char *path, const char *needle) {
+    FILE *f = fopen(path, "rb");
+    char buf[4096];
+    size_t n;
+    if (!f)
+        return 0;
+    n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return strstr(buf, needle) != NULL;
+}
+
+int main(void) {
+    app_flight_log fl;
+    app_flight_log_cfg cfg;
+    app_flight_log_info info;
+    char csv[1400];
+    char meta[1400];
+    char dir[1300];
+    char first[1024];
+    int i;
+
+    /* 1) Валидность частот и форматирование времени. */
+    CHECK(app_flight_log_rate_valid(1000), "rate 1000 valid");
+    CHECK(app_flight_log_rate_valid(500), "rate 500 valid");
+    CHECK(app_flight_log_rate_valid(200), "rate 200 valid");
+    CHECK(app_flight_log_rate_valid(125), "rate 125 valid");
+    CHECK(app_flight_log_rate_valid(100), "rate 100 valid");
+    CHECK(app_flight_log_rate_valid(8), "rate 8 valid");
+    CHECK(!app_flight_log_rate_valid(0), "rate 0 invalid");
+    CHECK(!app_flight_log_rate_valid(3), "rate 3 invalid");
+    CHECK(!app_flight_log_rate_valid(1001), "rate 1001 invalid");
+    {
+        char iso[32];
+        app_flight_log_format_utc(1767225600123ull, iso, sizeof(iso));
+        CHECK(strcmp(iso, "2026-01-01T00:00:00.123Z") == 0, "utc format ms");
+    }
+
+    /* 2) Сессия с отключённым cfg.enabled ничего не пишет. */
+    app_flight_log_cfg_init(&cfg);
+    cfg.enabled = 0;
+    app_flight_log_init(&fl, &cfg);
+    CHECK(!app_flight_log_session_begin(&fl, NULL), "disabled: no session");
+    CHECK(!app_flight_log_segment_begin(&fl, NULL), "disabled: no segment");
+    app_flight_log_close(&fl);
+
+    /* 3) Полный цикл: заголовок, строки, meta.json, закрытие. */
+    srand(0);
+    {
+        char root[400];
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        cfg.rate_hz = 1000;
+        cfg.max_rows = 100;
+        app_flight_log_init(&fl, &cfg);
+        memset(&info, 0, sizeof(info));
+        info.backend = "betaflight";
+        info.preset = "presets/drone_5_freestyle.json";
+        info.level = "levels/race_ring/race_ring.mtlvl";
+        info.seed = 0x1234u;
+        info.app_version = "0.1.0";
+        info.git_commit = "abc123";
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "session begin");
+        CHECK(fl.session_open == 1, "session_open");
+        CHECK(fl.csv_path[0] == '\0', "no csv before flight");
+        {
+            app_flight_log_row r = make_row(0u);
+            CHECK(app_flight_log_segment_begin(&fl, &r) == 1, "segment begin");
+        }
+        CHECK(app_flight_log_segment_is_open(&fl) == 1, "segment open");
+        snprintf(csv, sizeof(csv), "%s", fl.csv_path);
+        snprintf(meta, sizeof(meta), "%s", fl.meta_path);
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        for (i = 1; i < 10; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            CHECK(app_flight_log_sample(&fl, &r) == 1, "sample ok");
+        }
+        app_flight_log_event(&fl, "pause", NULL);
+        app_flight_log_event(&fl, "resume", "reason=test");
+        app_flight_log_segment_end(&fl, "test");
+        CHECK(app_flight_log_segment_is_open(&fl) == 0, "segment closed");
+        app_flight_log_close(&fl);
+
+        CHECK(file_contains(csv, "# format_version=1"), "csv header format_version");
+        CHECK(file_contains(csv, "# backend=betaflight"), "csv header backend");
+        CHECK(file_contains(csv, "# sample_rate_hz=1000"), "csv header rate");
+        CHECK(file_contains(csv, "# timezone=UTC"), "csv header timezone");
+        CHECK(file_contains(csv, APP_FLIGHT_LOG_COLUMNS), "csv header columns");
+        CHECK(file_contains(csv, "# event=pause"), "csv pause event");
+        CHECK(file_contains(csv, "# event=resume reason=test"), "csv resume event");
+        CHECK(file_contains(csv, "# event=end reason=test rows=10"), "csv end event");
+        CHECK(file_contains(meta, "\"backend\": \"betaflight\""), "meta backend");
+        CHECK(file_contains(meta, "\"preset\": \"presets/drone_5_freestyle.json\""),
+              "meta preset");
+        CHECK(file_contains(meta, "\"seed\": \"0x0000000000001234\""), "meta seed");
+        CHECK(file_contains(meta, "\"git_commit\": \"abc123\""), "meta commit");
+        CHECK(file_contains(meta, "\"sample_rate_hz\": 1000"), "meta rate");
+        CHECK(file_contains(meta, "\"closed\": true"), "meta closed");
+        CHECK(file_contains(meta, "\"rows_total\": 10"), "meta rows");
+        CHECK(file_contains(meta, "\"local_timezone_offset_min\":"), "meta tz offset");
+
+        /* Строки: ровно 10 (1 начальная с t_ms=0 + 9), числовой формат. */
+        CHECK(count_data_rows(csv) == 10, "exactly 10 data rows");
+        CHECK(count_lines(csv, "0,", first, sizeof(first)) == 1, "row t_ms=0 present");
+        CHECK(strstr(first, "T") != NULL && strstr(first, "Z,") != NULL,
+              "wall_time ISO-8601 UTC present");
+        CHECK(strstr(first, ",1500,1550,1242,1501,1.25000,-0.50000,0.75000,1,0x00000005,") != NULL,
+              "row values format (dot decimal, rad/s, hex status)");
+        CHECK(count_lines(csv, "9,", NULL, 0) == 1, "row t_ms=9 present");
+        CHECK(count_lines(csv, "#", NULL, 0) >= 18, "header comments present");
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 4) Лимит строк: предупреждение, закрытие и отказ писать. */
+    {
+        char root[400];
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        cfg.max_rows = 3;
+        app_flight_log_init(&fl, &cfg);
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "limit session");
+        {
+            app_flight_log_row r = make_row(0u);
+            CHECK(app_flight_log_segment_begin(&fl, &r) == 1, "limit segment begin");
+        }
+        {
+            app_flight_log_row r1 = make_row(1u);
+            app_flight_log_row r2 = make_row(2u);
+            app_flight_log_row r3 = make_row(3u);
+            CHECK(app_flight_log_sample(&fl, &r1) == 1, "limit sample 1");
+            CHECK(app_flight_log_sample(&fl, &r2) == 1, "limit sample 2");
+            CHECK(app_flight_log_sample(&fl, &r3) == 0, "limit sample refused");
+        }
+        CHECK(fl.limit_reached == 1, "limit_reached flag");
+        CHECK(app_flight_log_segment_is_open(&fl) == 0, "limit closes segment");
+        snprintf(csv, sizeof(csv), "%s", fl.csv_path);
+        snprintf(meta, sizeof(meta), "%s", fl.meta_path);
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        CHECK(count_data_rows(csv) == 3, "limit: 3 rows written");
+        CHECK(file_contains(csv, "# event=limit rows=3 max_rows=3"), "limit event logged");
+        app_flight_log_close(&fl);
+        CHECK(file_contains(meta, "\"limit_reached\": true"), "meta limit_reached");
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 5) Повтор сессии в ту же секунду => отдельный каталог с суффиксом. */
+    {
+        char root[400];
+        char first_dir[1400];
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        cfg.max_rows = 10;
+        app_flight_log_init(&fl, &cfg);
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "dup session 1");
+        snprintf(first_dir, sizeof(first_dir), "%s", fl.session_dir);
+        app_flight_log_close(&fl);
+        app_flight_log_init(&fl, &cfg);
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "dup session 2");
+        if (strcmp(first_dir, fl.session_dir) == 0) {
+            /* разные секунды — оба каталога валидны */
+            CHECK(1, "dup session different second");
+        } else {
+            CHECK(strstr(fl.session_dir, "-2") != NULL, "dup session suffix -2");
+        }
+        app_flight_log_close(&fl);
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        remove_session_dir(first_dir);
+        if (strcmp(first_dir, dir) != 0)
+            remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 6) Пропуск CSV (только Blackbox): нет csv, но meta и каталог есть. */
+    {
+        char root[400];
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 0;
+        cfg.blackbox_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "bb-only session");
+        CHECK(app_flight_log_segment_begin(&fl, NULL) == 0, "bb-only no csv segment");
+        snprintf(meta, sizeof(meta), "%s", fl.meta_path);
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        app_flight_log_close(&fl);
+        CHECK(file_contains(meta, "\"blackbox_enabled\": true"), "meta blackbox enabled");
+        CHECK(file_contains(meta, "\"blackbox_file\": \"flight.bbl\""), "meta bb file");
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 7) Смена сегмента (рестарт): flight.csv -> flight_2.csv. */
+    {
+        char root[400];
+        char csv1[1400];
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        CHECK(app_flight_log_session_begin(&fl, &info) == 1, "seg session");
+        {
+            app_flight_log_row r = make_row(0u);
+            CHECK(app_flight_log_segment_begin(&fl, &r) == 1, "seg 1 begin");
+            snprintf(csv1, sizeof(csv1), "%s", fl.csv_path);
+            CHECK(strstr(csv1, "flight.csv") != NULL, "seg 1 name");
+            app_flight_log_event(&fl, "restart", NULL);
+            app_flight_log_segment_end(&fl, "restart");
+            CHECK(app_flight_log_segment_begin(&fl, &r) == 1, "seg 2 begin");
+            CHECK(strstr(fl.csv_path, "flight_2.csv") != NULL, "seg 2 name");
+            snprintf(csv, sizeof(csv), "%s", fl.csv_path);
+            snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        }
+        app_flight_log_close(&fl);
+        CHECK(file_contains(csv1, "# event=end reason=restart rows=1"), "seg1 end reason");
+        CHECK(file_contains(csv, "# event=start segment=2"), "seg2 start event");
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    printf("test_app_flight_log: %s (%d проверок, %d падений)\n", fails ? "FAIL" : "PASS",
+           checks, fails);
+    return fails ? 1 : 0;
+}

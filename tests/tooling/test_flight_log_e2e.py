@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""test_flight_log_e2e.py — T-151: e2e-проверки CSV-лога полёта mt_app и
+выгрузки/сравнения Betaflight Blackbox .bbl.
+
+Запускается ctest для cleanroom и betaflight сборок. Работает в изолированном
+--workdir (не засоряет рабочее дерево).
+
+Зависимости: только stdlib Python 3.11+.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import importlib.util
+import math
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+COLS = ["t_ms", "wall_time", "wall_ms", "rc_a", "rc_e", "rc_t", "rc_r",
+        "roll", "pitch", "yaw", "armed", "status",
+        "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3"]
+ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z$")
+DATE_RE = re.compile(r"^\d{8}-\d{6}(-\d+)?$")
+
+
+class Checker:
+    def __init__(self):
+        self.checks = 0
+        self.failures: list[str] = []
+
+    def check(self, cond, msg: str) -> None:
+        self.checks += 1
+        if not cond:
+            self.failures.append(msg)
+            print(f"FAIL: {msg}", file=sys.stderr)
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 180) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(cmd, cwd=str(cwd), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        return subprocess.CompletedProcess(cmd, 124, exc.stdout or "", exc.stderr or "timeout")
+
+
+def field(out: str, name: str) -> str | None:
+    m = re.search(rf"(?:^|\s){re.escape(name)}=([^\s]+)", out, re.M)
+    return m.group(1) if m else None
+
+
+def parse_csv(path: Path):
+    comments: dict[str, str] = {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    idx = 0
+    while idx < len(lines) and lines[idx].startswith("#"):
+        body = lines[idx][1:].strip()
+        if "=" in body:
+            k, v = body.split("=", 1)
+            comments.setdefault(k.strip(), []).append(v.strip())
+        idx += 1
+    if idx >= len(lines):
+        raise ValueError("no header")
+    header = lines[idx].split(",")
+    rows = []
+    raw_rows = []
+    for row in csv.DictReader(lines[idx + 1:], fieldnames=header):
+        if not row["t_ms"] or row["t_ms"].startswith("#"):
+            # события/комментарии после заголовка (csv.DictReader склеит в один столбец)
+            continue
+        if None in row or any(row[c] is None for c in header):
+            continue
+        raw_rows.append(row)
+        obj = {}
+        for c in header:
+            if c in ("wall_time", "status"):
+                obj[c] = row[c]
+            else:
+                obj[c] = float(row[c])
+        rows.append(obj)
+    return comments, header, rows, raw_rows, lines
+
+
+def check_csv(chk: Checker, path: Path, label: str, expect_min_rows: int = 10):
+    comments, header, rows, raw, lines = parse_csv(path)
+    chk.check(header == COLS, f"{label}: columns {header}")
+    chk.check(comments.get("format_version", [""])[0] == "1", f"{label}: format_version")
+    for key in ("backend", "app_version", "git_commit", "preset", "level", "seed",
+                "sample_rate_hz", "timezone", "local_timezone_offset_min",
+                "wall_start_utc", "columns", "units"):
+        chk.check(key in comments, f"{label}: header comment missing {key}")
+    chk.check(comments.get("timezone", [""])[0] == "UTC", f"{label}: timezone UTC")
+    chk.check(any("event=start" in l for l in lines), f"{label}: event=start")
+    chk.check(any("event=end" in l for l in lines), f"{label}: event=end")
+    chk.check(len(rows) >= expect_min_rows, f"{label}: rows={len(rows)} < {expect_min_rows}")
+
+    # t_ms: 0, шаг 1 мс, монотонность
+    t = [r["t_ms"] for r in rows]
+    chk.check(t[0] == 0, f"{label}: t_ms starts {t[0]}")
+    steps = [t[i + 1] - t[i] for i in range(len(t) - 1)]
+    chk.check(all(s == 1 for s in steps), f"{label}: t_ms step != 1 "
+              f"(min={min(steps) if steps else None}, max={max(steps) if steps else None})")
+
+    # wall_time / wall_ms
+    prev_wall = None
+    prev_wall_ms = None
+    w0 = None
+    w_last = None
+    for i, r in enumerate(rows):
+        ws = r["wall_time"]
+        m = ISO_RE.match(ws)
+        if i == 0 or i == len(rows) - 1 or i == len(rows) // 2:
+            chk.check(m is not None, f"{label}: wall_time format '{ws}'")
+        if not m:
+            continue
+        parsed = dt.datetime.strptime(ws, "%Y-%m-%dT%H:%M:%S.%fZ").replace(
+            tzinfo=dt.timezone.utc)
+        epoch_ms = int(parsed.timestamp() * 1000)
+        if i in (0, len(rows) - 1):
+            chk.check(int(r["wall_ms"]) == epoch_ms,
+                      f"{label}: wall_ms {int(r['wall_ms'])} != wall_time ms {epoch_ms}")
+        if prev_wall_ms is not None:
+            chk.check(int(r["wall_ms"]) >= prev_wall_ms, f"{label}: wall_ms decreased row {i}")
+            chk.check(ws >= prev_wall, f"{label}: wall_time decreased row {i}")
+        prev_wall_ms = int(r["wall_ms"])
+        prev_wall = ws
+        if w0 is None:
+            w0 = r["wall_ms"]
+        w_last = r["wall_ms"]
+    chk.check(w0 is not None and w_last is not None and w_last >= w0,
+              f"{label}: wall range")
+    start_utc = comments.get("wall_start_utc", [""])[0]
+    if w0 is not None and ISO_RE.match(start_utc):
+        sp = dt.datetime.strptime(start_utc, "%Y-%m-%dT%H:%M:%S.%fZ").replace(
+            tzinfo=dt.timezone.utc)
+        chk.check(abs(w0 - int(sp.timestamp() * 1000)) < 60000,
+                  f"{label}: wall_time not near wall_start_utc")
+
+    # значения каналов
+    n_armed = 0
+    for i, r in enumerate(rows):
+        for c in ("rc_a", "rc_e", "rc_t", "rc_r"):
+            v = r[c]
+            if not (1000.0 <= v <= 2000.0):
+                chk.check(False, f"{label}: {c} out of range at row {i}: {v}")
+                break
+        for c in ("roll", "pitch", "yaw"):
+            if not math.isfinite(r[c]) or abs(r[c]) > 200.0:
+                chk.check(False, f"{label}: {c} non-finite/unrealistic at row {i}: {r[c]}")
+                break
+        for c in ("m0", "m1", "m2", "m3"):
+            if not (0.0 <= r[c] <= 1.0 + 1e-6):
+                chk.check(False, f"{label}: {c} out of range at row {i}: {r[c]}")
+                break
+        for c in ("dshot0", "dshot1", "dshot2", "dshot3"):
+            if not (0 <= r[c] <= 2047):
+                chk.check(False, f"{label}: {c} out of range at row {i}: {r[c]}")
+                break
+        if r["armed"] == 1:
+            n_armed += 1
+        # в disarmed моторы/DShot = 0
+        if i == 0 and r["armed"] == 0:
+            chk.check(r["m0"] == 0 and r["dshot0"] == 0, f"{label}: disarmed initial motors != 0")
+    chk.check(n_armed > 0, f"{label}: never armed")
+    chk.check(n_armed < len(rows), f"{label}: always armed (expected arm delay)")
+    # после ARM (0.65 c) gas=1242 (висение 5") и стики по центру (stage4)
+    late = rows[-1]
+    chk.check(abs(late["rc_t"] - 1242.0) < 1e-6,
+              f"{label}: last rc_t={late['rc_t']} (want 1242)")
+    chk.check(late["rc_a"] == 1500.0 and late["rc_e"] == 1500.0 and late["rc_r"] == 1500.0,
+              f"{label}: last AETR sticks not centered: "
+              f"{late['rc_a']},{late['rc_e']},{late['rc_r']}")
+    chk.check(late["armed"] == 1 and int(late["status"], 16) != 0,
+              f"{label}: last row not armed/status")
+    chk.check(late["m0"] > 0.0 and late["dshot0"] > 0,
+              f"{label}: last row motors/dshot zero while armed")
+    return comments, header, rows, raw, lines
+
+
+def check_meta(chk: Checker, meta_path: Path, label: str, backend: str, segments=None):
+    import json
+    chk.check(meta_path.exists(), f"{label}: meta.json exists")
+    if not meta_path.exists():
+        return {}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        chk.check(False, f"{label}: meta.json invalid: {exc}")
+        return {}
+    chk.check(meta.get("format_version") == 1, f"{label}: meta format_version")
+    chk.check(meta.get("kind") == "flight_log_csv", f"{label}: meta kind")
+    chk.check(meta.get("backend") == backend, f"{label}: meta backend={meta.get('backend')}")
+    chk.check(meta.get("timezone") == "UTC", f"{label}: meta timezone")
+    chk.check(isinstance(meta.get("local_timezone_offset_min"), int),
+              f"{label}: meta tz offset")
+    chk.check(meta.get("sample_rate_hz") in (1000, 500), f"{label}: meta rate")
+    chk.check(meta.get("columns") == ",".join(COLS), f"{label}: meta columns")
+    chk.check(bool(meta.get("preset")) and bool(meta.get("level")), f"{label}: meta preset/level")
+    chk.check(bool(meta.get("seed")) and bool(meta.get("git_commit")) and
+              bool(meta.get("app_version")), f"{label}: meta seed/commit/version")
+    chk.check(meta.get("closed") is True, f"{label}: meta closed")
+    chk.check(meta.get("rows_total", 0) > 0, f"{label}: meta rows_total")
+    if segments is not None:
+        chk.check(meta.get("segments") == segments,
+                  f"{label}: meta segments={meta.get('segments')} want {segments}")
+    return meta
+
+
+def find_session(logroot: Path) -> Path:
+    dirs = [p for p in logroot.iterdir() if p.is_dir() and DATE_RE.match(p.name)]
+    if not dirs:
+        raise AssertionError(f"no session dir in {logroot}")
+    return sorted(dirs)[0]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--app", required=True)
+    ap.add_argument("--workdir", required=True)
+    ap.add_argument("--fc-backend", choices=("cleanroom", "betaflight", "stub"),
+                    default="cleanroom")
+    ap.add_argument("--compare-script", required=True)
+    args = ap.parse_args()
+    app = str(Path(args.app))
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    chk = Checker()
+    backend = args.fc_backend
+
+    # 1) Headless default: лог отключён (не создаёт output/ и нет FLIGHT_LOG path).
+    d = work / "default_off"
+    d.mkdir()
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save"], d, timeout=120)
+    chk.check(r.returncode == 0, f"default_off rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG path=" not in r.stdout, "default_off: log unexpectedly enabled in headless")
+    chk.check(not (d / "output").exists(), "default_off: output/ created in headless")
+
+    # 2) Основной сценарий: --flight-log=<dir>, файл, колонки, шаг 1 мс, wall_time,
+    #    RC/armed/гироскоп, meta.json, строки соответствуют длительности полёта.
+    logroot = work / "logs1"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"csv rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("mt_app: OK" in out, "csv: no OK summary")
+    chk.check("FLIGHT_LOG_SESSION dir=" in out, "csv: no session log")
+    chk.check(f"FLIGHT_LOG path=" in out, "csv: no FLIGHT_LOG summary line")
+    chk.check("nan=0" in out, "csv: nan != 0")
+    chk.check("flight_starts=1" in out, "csv: flight_starts != 1")
+    sess = find_session(logroot)
+    csv_path = sess / "flight.csv"
+    chk.check(csv_path.exists(), f"csv: missing {csv_path}")
+    if csv_path.exists():
+        comments, header, rows, raw, lines = check_csv(chk, csv_path, "csv")
+        meta = check_meta(chk, sess / "meta.json", "csv", backend, segments=1)
+        ticks = int(field(out, "flight_ticks") or "0")
+        chk.check(abs(len(rows) - (ticks // 8 + 1)) <= 1,
+                  f"csv: rows={len(rows)} vs flight_ticks={ticks} (want {ticks // 8 + 1})")
+        # summary rc_* совпадает с последней строкой
+        chk.check(field(out, "rc_thr_us") == str(int(rows[-1]["rc_t"])),
+                  f"csv: summary rc_thr_us {field(out, 'rc_thr_us')} vs last {rows[-1]['rc_t']}")
+        chk.check(field(out, "rc_roll_us") == str(int(rows[-1]["rc_a"])),
+                  "csv: summary rc_roll_us mismatch")
+        # armed включается после 5200 тиков (~650 мс)
+        armed_ts = [r0["t_ms"] for r0 in rows if r0["armed"] == 1.0]
+        chk.check(armed_ts and armed_ts[0] >= 650, f"csv: armed too early at {armed_ts[:1]}")
+        # повторяемость: второй прогон в другой root даёт те же данные (кроме wall_*)
+        logroot2 = work / "logs2"
+        r2 = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+                  "--width", "320", "--height", "180", "--no-save",
+                  f"--flight-log={logroot2}"], work, timeout=120)
+        chk.check(r2.returncode == 0, f"csv repeat rc={r2.returncode}")
+        sess2 = find_session(logroot2)
+        _, _, rows2, raw2, _ = parse_csv(sess2 / "flight.csv")
+        chk.check(len(rows) == len(rows2), f"csv repeat rows {len(rows)} vs {len(rows2)}")
+        same = all(
+            [raw[i][c] for c in COLS if c not in ("wall_time", "wall_ms")] ==
+            [raw2[i][c] for c in COLS if c not in ("wall_time", "wall_ms")]
+            for i in range(min(len(raw), len(raw2))))
+        chk.check(same, "csv repeat: deterministic columns differ (excluding wall_*)")
+
+    # 3) --flight-log без значения => output/logs/<datetime>/flight.csv в cwd.
+    d = work / "default_path"
+    d.mkdir()
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save", "--flight-log"],
+            d, timeout=120)
+    chk.check(r.returncode == 0, f"default path rc={r.returncode}")
+    out_dir = d / "output" / "logs"
+    chk.check(out_dir.is_dir(), "default path: output/logs not created")
+    if out_dir.is_dir():
+        sess = find_session(out_dir)
+        chk.check(DATE_RE.match(sess.name) is not None, f"default path: bad dirname {sess.name}")
+        chk.check((sess / "flight.csv").exists(), "default path: flight.csv missing")
+        chk.check((sess / "meta.json").exists(), "default path: meta.json missing")
+
+    # 4) --no-flight-log отключает (даже с --flight-log до него).
+    d = work / "no_log"
+    d.mkdir()
+    logroot = work / "logs_no"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}", "--no-flight-log"], d, timeout=120)
+    chk.check(r.returncode == 0, f"no-log rc={r.returncode}")
+    chk.check("FLIGHT_LOG path=" not in r.stdout and not logroot.exists(),
+              "no-log: log created despite --no-flight-log")
+
+    # 5) Лимит строк: предупреждение, корректное закрытие, meta limit_reached, rc=0.
+    logroot = work / "logs_limit"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}", "--flight-log-max-rows", "50"], work, timeout=120)
+    chk.check(r.returncode == 0, f"limit rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG_LIMIT" in r.stdout, "limit: no FLIGHT_LOG_LIMIT warning")
+    chk.check("limit_reached=1" in r.stdout, "limit: summary limit_reached != 1")
+    sess = find_session(logroot)
+    csv_path = sess / "flight.csv"
+    raw_text = csv_path.read_text(encoding="utf-8")
+    chk.check("# event=limit rows=50 max_rows=50" in raw_text, "limit: event comment missing")
+    _, header, rows, raw, lines = parse_csv(csv_path)
+    chk.check(len(rows) == 50, f"limit: rows={len(rows)} != 50")
+    chk.check("# event=end" in raw_text, "limit: end event missing")
+    meta = check_meta(chk, sess / "meta.json", "limit", backend)
+    chk.check(meta.get("limit_reached") is True, "limit: meta limit_reached")
+    chk.check(len(rows) == 0 or rows[-1]["t_ms"] == 49.0, "limit: last t_ms != 49")
+
+    # 6) Частота 500 Гц => шаг t_ms = 2 мс, число строк ~ ticks/16+1.
+    logroot = work / "logs_500"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}", "--flight-log-rate", "500"], work, timeout=120)
+    chk.check(r.returncode == 0, f"rate500 rc={r.returncode}")
+    sess = find_session(logroot)
+    _, header, rows, raw, lines = parse_csv(sess / "flight.csv")
+    steps = [rows[i + 1]["t_ms"] - rows[i]["t_ms"] for i in range(len(rows) - 1)]
+    chk.check(rows and rows[0]["t_ms"] == 0 and all(s == 2 for s in steps),
+              f"rate500: step not 2 ms ({set(steps)})")
+    ticks = int(field(r.stdout, "flight_ticks") or "0")
+    chk.check(abs(len(rows) - (ticks // 16 + 1)) <= 1,
+              f"rate500: rows={len(rows)} vs ticks/16+1={ticks // 16 + 1}")
+
+    # 7) Рестарт: сегменты не смешиваются (flight.csv, flight_2.csv, ...), t_ms с нуля.
+    logroot = work / "logs_restart"
+    r = run([app, "--headless", "--scenario", "restart", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=180)
+    chk.check(r.returncode == 0, f"restart rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check(r.stdout.count("RESTART quick=1") >= 2, "restart: expected >=2 restarts")
+    sess = find_session(logroot)
+    segs = sorted(sess.glob("flight*.csv"))
+    chk.check(len(segs) >= 2, f"restart: segments={len(segs)} (<2)")
+    for i, seg in enumerate(segs):
+        _, header, rows, raw, lines = parse_csv(seg)
+        chk.check(header == COLS, f"restart {seg.name}: columns")
+        chk.check(rows and rows[0]["t_ms"] == 0, f"restart {seg.name}: t_ms not reset to 0")
+        chk.check(any(f"event=start segment={i + 1}" == l.lstrip("# ").strip()
+                      for l in lines), f"restart {seg.name}: start event")
+        if i > 0:
+            prev = segs[i - 1].read_text(encoding="utf-8")
+            chk.check("event=restart" in prev and "event=end reason=restart" in prev,
+                      f"restart {segs[i - 1].name}: restart/end markers")
+    check_meta(chk, sess / "meta.json", "restart", backend, segments=len(segs))
+
+    # 8) Неверные аргументы.
+    for bad in (["--flight-log-rate", "3"], ["--flight-log-rate", "0"],
+                ["--flight-log-max-rows", "0"], ["--flight-log-rate", "abc"]):
+        rb = run([app, "--headless", "--frames", "1", "--no-save"] + bad, work, timeout=60)
+        chk.check(rb.returncode == 1 and "MT-E-ARG" in rb.stderr,
+                  f"bad arg {bad}: rc={rb.returncode}")
+    rb = run([app, "--headless", "--frames", "1", "--no-save", "--flight-log="], work, timeout=60)
+    chk.check(rb.returncode == 1, f"empty --flight-log= rc={rb.returncode}")
+
+    # 9) Blackbox: BF-сборка пишет .bbl рядом с CSV, сравнение даёт метрики;
+    #    cleanroom — предупреждает BLACKBOX_UNAVAILABLE и .bbl не создаёт.
+    logroot = work / "logs_bb"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=240)
+    chk.check(r.returncode == 0, f"bb run rc={r.returncode}: {r.stderr.strip()[:200]}")
+    sess = find_session(logroot)
+    bbl_path = sess / "flight.bbl"
+    if backend == "betaflight":
+        chk.check("BLACKBOX_DUMP path=" in r.stdout, "bb: no BLACKBOX_DUMP log")
+        chk.check(bbl_path.exists() and bbl_path.stat().st_size > 1000,
+                  f"bb: flight.bbl missing/small "
+                  f"({bbl_path.stat().st_size if bbl_path.exists() else 0})")
+        spec = importlib.util.spec_from_file_location("cmp", args.compare_script)
+        cmp_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cmp_mod)  # type: ignore[union-attr]
+        if bbl_path.exists():
+            data = bbl_path.read_bytes()
+            chk.check(b"H Product:Blackbox flight data recorder" in data[:4096],
+                      "bb: header Product missing")
+            logs = cmp_mod.parse_bbl(data)
+            chk.check(len(logs) >= 1 and len(logs[0].frames) > 100,
+                      f"bb: parsed frames={len(logs[0].frames) if logs else 0}")
+            if logs and logs[0].frames:
+                names = [f.name for f in logs[0].fields_i]
+                for nm in ("time", "rcCommand[0]", "rcCommand[3]", "gyroADC[0]", "motor[0]"):
+                    chk.check(nm in names, f"bb: field {nm} missing")
+                ts = [f["time"] for f in logs[0].frames[:50]]
+                chk.check(all(ts[i + 1] > ts[i] for i in range(len(ts) - 1)),
+                          "bb: time not increasing")
+                chk.check(any(f["motor[0]"] > 1000 for f in logs[0].frames),
+                          "bb: motors never > 1000")
+            # сравнение CSV <-> BBL (stdlib)
+            class A:
+                align = True
+                max_lag_ms = 10.0
+                gyro_sign = [1.0, -1.0, -1.0]
+            try:
+                rep = cmp_mod.compare(sess / "flight.csv", bbl_path, A())
+                chk.check(rep["csv_meta"]["backend"] == "betaflight",
+                          "compare: csv backend != betaflight")
+                chk.check(rep["bbl_frames"] > 100, "compare: bbl frames")
+                chk.check(rep["overlap_ms"] > 100.0,
+                          f"compare: overlap {rep['overlap_ms']:.1f} ms")
+                chk.check("rc_t" in rep["channels"] and "gyro_roll" in rep["channels"],
+                          "compare: channels missing")
+                for k in ("rc_t", "gyro_roll", "rc_a"):
+                    m = rep["channels"][k]
+                    chk.check(all(math.isfinite(m[x]) for x in ("rms", "max", "amp_csv", "amp_bb")),
+                              f"compare: {k} metrics non-finite")
+                # На BF-сборке rcCommand/моторы в Blackbox идут через
+                # actual-rates/rc-smoothing/FEATURE_THRUST_LINEAR (семантика BF
+                # отличается от сырых мкс/команд), поэтому проверяем конечность/
+                # осмысленность; в cleanroom/throttle-эталонном тесте (selftest)
+                # сверка точная. Требуем: гироскоп совпадает с CSV (один поток IMU),
+                # RC roll/pitch/yaw в пределах 1 мкс (центр 1500).
+                rms_t = rep["channels"]["rc_t"]["rms"]
+                chk.check(math.isfinite(rms_t) and rms_t < 300.0,
+                          f"compare: rc_t rms={rms_t:.2f} (want finite <300 мкс)")
+                chk.check(rep["channels"]["rc_a"]["max"] <= 1.0 and
+                          rep["channels"]["rc_e"]["max"] <= 1.0,
+                          f"compare: rc roll/pitch mismatch "
+                          f"(a_max={rep['channels']['rc_a']['max']:.2f}, "
+                          f"e_max={rep['channels']['rc_e']['max']:.2f})")
+                gr = rep["channels"]["gyro_roll"]
+                chk.check(gr["rms"] < 0.05, f"compare: gyro_roll rms={gr['rms']:.4f} (want <0.05 рад/с)")
+                chk.check(gr["amp_csv"] > 0.0 and gr["amp_bb"] > 0.0,
+                          "compare: gyro amplitude zero")
+            except Exception as exc:
+                chk.check(False, f"compare raised: {exc}")
+        # --blackbox-out: явный путь .bbl
+        explicit = work / "explicit.bbl"
+        r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+                 "--width", "320", "--height", "180", "--no-save",
+                 f"--flight-log={work / 'logs_bbo'}", "--blackbox-out", str(explicit)],
+                work, timeout=240)
+        chk.check(r.returncode == 0 and explicit.exists() and explicit.stat().st_size > 1000,
+                  f"blackbox-out: missing .bbl (rc={r.returncode})")
+    else:
+        chk.check(not bbl_path.exists(), "bb: cleanroom unexpectedly wrote .bbl")
+        rb = run([app, "--headless", "--scenario", "stage4", "--frames", "40",
+                  "--width", "320", "--height", "180", "--no-save", "--blackbox",
+                  f"--flight-log={work / 'logs_bbu'}"], work, timeout=120)
+        chk.check(rb.returncode == 0 and "BLACKBOX_UNAVAILABLE" in rb.stdout,
+                  f"bb: no BLACKBOX_UNAVAILABLE in cleanroom (rc={rb.returncode})")
+        chk.check(not any((work / "logs_bbu").rglob("*.bbl")),
+                  "bb: cleanroom wrote .bbl")
+
+    if chk.failures:
+        print(f"flight_log_e2e: FAIL ({len(chk.failures)}/{chk.checks})", file=sys.stderr)
+        return 1
+    print(f"flight_log_e2e: PASS ({backend}, {chk.checks} проверок)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
