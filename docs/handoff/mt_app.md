@@ -1215,3 +1215,118 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `docs/ORCHESTRATOR_LOG.md` не менялись; реальный GL-прогон загрузки (`gl_ready=1`,
   `rr_upload_level` на GPU) локально не выполнялся (нет SDL submodule), проверены
   cleanroom headless и сборка; CI/GL-режим проверит GPU-ветку.
+
+### T-151 (2026-12-22): диагностический CSV-лог полёта и Blackbox для расследования раскачки roll
+
+**Назначение.** Лёгкая буферизованная запись параметров полёта для анализа T-152
+(раскачка roll) и сверки с Betaflight Blackbox. На физику/детерминизм/golden не влияет:
+в тике только `fprintf` в буфер 64 КБ, без обращений к симуляции/FC; в headless/e2e/perf
+по умолчанию выключен.
+
+**Включение (CLI `mt_app`).**
+```text
+--flight-log[=<dir>]         включить CSV-лог (по умолчанию <dir>=output/logs)
+--no-flight-log              отключить (в т.ч. в интерактивном окне)
+--flight-log-rate <Hz>       частота сэмплов 1..1000, делит 1000 и 8000
+                             (по умолчанию 1000 => каждый 8-й тик 8 кГц, шаг t_ms=1)
+--flight-log-max-rows <N>    лимит строк на сегмент (по умолчанию 600000)
+--blackbox / --no-blackbox   запись Blackbox .bbl (только betaflight-сборка)
+--blackbox-out <file.bbl>    явный путь .bbl (иначе рядом с CSV)
+```
+- **По умолчанию:** в интерактивном desktop-запуске (окно до закрытия: без
+  `--headless`, `--scenario` и `--frames`) CSV-лог включён:
+  `<cwd>/output/logs/<YYYYMMDD-HHMMSS>/flight.csv` и `meta.json` (каталог
+  создаётся автоматически; при совпадении секунды — суффикс `-2`, `-3`, …). В headless
+  (`--headless`/`--smoke`), e2e-сценариях, GL-прогонах с `--frames` и perf-прогонах
+  (`--profile`/`--profile-cpu`, бенчмарк T-137) по умолчанию **выключен**; для тестов
+  включается явно `--flight-log=<dir>`. `--no-flight-log` выключает всегда.
+- **Betaflight-сборка:** при включённом логе Blackbox включается автоматически
+  (`--no-blackbox` отключает): `fc_config.bb` = `FLASH` (W25Q128/flashfs, существующий
+  T-012), `sample_rate_div=8` (1 кГц, как CSV), `high_resolution=1`. При выходе/рестарте
+  `.bbl` выгружается в `<session>/flight.bbl` (`flight_2.bbl` при повторных сегментах)
+  или в `--blackbox-out`; в лог пишется `mt_app: BLACKBOX_DUMP path=... bytes=...`.
+  В cleanroom/stub с `--blackbox` пишется `mt_app: BLACKBOX_UNAVAILABLE backend=...`,
+  `.bbl` не создаётся. `--blackbox` без `--flight-log` создаёт только сессию/meta и `.bbl`.
+
+**Файл `flight.csv`.** Один файл на сегмент полёта (первый — `flight.csv`, после рестарта
+/ повторного входа в полёт — `flight_2.csv`, …): сегменты не смешиваются, `t_ms` каждого
+начинается с 0. Внутри сегмента `t_ms` монотонен с шагом `1000/rate` мс (при 1000 Гц —
+ровно 1 мс); первая строка — `t_ms=0` (начальное состояние полёта), далее каждый 8-й тик
+8 кГц. Заголовочные `#`-комментарии содержат `format_version=1`, `backend`, `app_version`,
+`git_commit`, `preset`, `level`, `seed`, `sample_rate_hz`, `timezone=UTC`,
+`local_timezone_offset_min`, `wall_start_utc`, `session_local`, `columns`, `units`; рядом
+пишется `meta.json` с теми же полями (плюс сегменты/строки/`limit_reached`/`closed_utc`).
+События и пометки — строки `# event=...`: `start segment=N`, `pause`, `resume`, `restart`,
+`reset`, `limit rows=... max_rows=...`, `end reason=... rows=...`.
+
+Колонки (числа с точкой, C locale; stdlib `csv`/pandas с `comment='#'`):
+
+| колонка | единицы / смысл |
+|---|---|
+| `t_ms` | сим-время с начала полёта (сегмента), мс; шаг `1000/rate` (по умолчанию 1 мс) |
+| `wall_time` | реальное UTC-время сэмпла, ISO-8601 с миллисекундами (`...Z`) |
+| `wall_ms` | то же в epoch ms UTC (для сопоставления с внешними логами/Blackbox) |
+| `rc_a`,`rc_e`,`rc_t`,`rc_r` | RC-кадр на входе FC (AETR: roll/pitch/throttle/yaw), мкс 1000..2000 (после `rc_frame_to_fc`/stick mode) |
+| `roll`,`pitch`,`yaw` | угловые скорости/гироскоп `cp_state.gyro_body`, рад/с, FRD (ADR-024) |
+| `armed` | 0/1 (`FC_STATUS_ARMED`) |
+| `status` | `fc_outputs.status_flags` hex (`0x%08x`) |
+| `m0`..`m3` | `fc_outputs.motor_cmd` (FR,RL,FL,RR), 0..1 |
+| `dshot0`..`dshot3` | `fc_outputs.dshot` (FR,RL,FL,RR), 0..2047 |
+
+Ограничение размера: на сегмент по умолчанию 600000 строк (~10 мин при 1 кГц, ~50 МБ;
+ориентир ~5–10 МБ/мин). При достижении лимита в файл пишется
+`# event=limit ...` + `# event=end reason=limit`, файл корректно закрывается,
+печатается `mt_app: FLIGHT_LOG_LIMIT ...` (ровно 1 раз), в сводке `limit_reached=1`.
+Выход закрывает сегмент (`# event=end reason=exit`), печатает
+`mt_app: FLIGHT_LOG path=... rows=... segments=... limit_reached=...`. Позиция/пауза:
+в меню/паузе тик не идёт (сэмплы не пишутся), при входе/выходе — `# event=pause/resume`;
+`t_ms` после паузы продолжает сим-время полёта.
+
+**Сравнение с Betaflight Blackbox.** `scripts/compare_flight_log_bb.py` (только stdlib
+Python 3.11+; парсер `.bbl` Data version 2: заголовки `H Field I/P/S`, I/P/S-кадры с
+предикторами и кодировками `SIGNED/UNSIGNED_VB`, `NEG_14BIT`, `TAG2_3S32`,
+`TAG2_3SVARIABLE`, `TAG8_4S16`, `TAG8_8SVB`, `NULL`, события `E`, `G`/повторный `H`):
+```powershell
+python scripts/compare_flight_log_bb.py --csv output/logs/<datetime>/flight.csv `
+  --bbl output/logs/<datetime>/flight.bbl --json report.json
+```
+Отчёт: смещение/лаг по roll-гироскопу (`lag_ms_roll`, поиск −50..+50 мс), для каналов
+`gyro_roll/pitch/yaw`, `rc_a/e/t/r`, `m0..m3` — `rms`, `max`, `mean`, амплитуда
+CSV/BBL и доминирующая частота (для гироскопов). Пересчёт единиц: BB `gyroADC` — deg/s ×
+`gyro_scale` / `10^high_resolution`, sensor frame → FRD знаками `--gyro-sign` (по
+умолчанию `+1,-1,-1`, как `sensor_sign_gyro` в `mt_sim_fc_default_config`), затем rad/s;
+BB `rcCommand[0..2]` — смещение от центра (после /high_res) → мкс `1500 + v`, [3] —
+throttle мкс; BB `motor[i]` (BF порядок RR,FR,RL,FL, PWM 1000..2000) → 0..1 и
+контрактный порядок FR,RL,FL,RR. **Важно:** BF пишет `rcCommand` внутреннего контура
+(после CRSF-маппинга/сглаживания/actual rates и `FEATURE_THRUST_LINEAR`), поэтому
+throttle/моторы могут систематически отличаться от сырых мкс CSV на десятки мкс/единиц —
+метрики показывают факт и величину расхождения; точная сверка 1:1 проверена на
+синтетическом `.bbl` и на фикстуре `docs/handoff/evidence/AUDIT-006-A-001/capture.bbl`.
+Пример чтения CSV на stdlib Python:
+```python
+import csv
+with open(path, encoding="utf-8") as f:
+    rows = [r for r in csv.DictReader(l for l in f if not l.startswith("#"))]
+t_ms = [float(r["t_ms"]) for r in rows]
+```
+Готовый парсер/метрики — `scripts/compare_flight_log_bb.py` (`parse_bbl`, `read_flight_csv`,
+`compare`).
+
+**Тесты.** `tests/unit/test_app_flight_log.c` (`app_flight_log_unit`, 73 проверки:
+формат/шаг/UTC/лимит/сегменты/meta/BB-only); `tests/tooling/test_flight_log_compare.py`
+(`flight_log_compare_selftest`, 33 проверки: синтетический `.bbl` 1600 кадров high_res,
+точечная сверка всех полей, лаг ±5 мс, реальная фикстура `capture.bbl` 18436 кадров);
+`tests/tooling/test_flight_log_e2e.py` (`flight_log_e2e`, 2850 проверок BF / 2830 CR:
+дефолт-off в headless, `output/logs/<datetime>/flight.csv`+`meta.json`, колонки, шаг 1 мс,
+монотонность, ISO/`wall_ms`/`wall_start_utc`, rc ≡ summary, armed после 650 мс, конечность
+roll/pitch/yaw, повторяемость без wall-колонок, `--no-flight-log`, лимит 50 строк,
+частота 500 Гц, сегменты рестарта, ошибки аргументов, v1-plus; для BF — `.bbl` рядом
+с CSV, парсинг и сравнение с метриками, `--blackbox-out`; для cleanroom — `.bbl` не
+создаётся и `BLACKBOX_UNAVAILABLE`). Локально проверено: cleanroom GCC 16.2.0
+`ctest -LE slow -j4` **69/69 PASS** (2 SKIP: GL smoke без SDL, compare без peer);
+betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде отсутствует) + lld-link
+`ctest -LE "slow|level" -j4` **77/77 PASS**; гейты `check_deps` OK (14),
+`check_flags` OK (32 gcc / 141 clang-cl), `check_symbols` OK (9/69333 CR,
+10/147438 BF), `check_mojibake` OK (711), `py_compile`, `git diff --check` — OK.
+Логи в git не коммитятся (`output/` уже в `.gitignore`); реальный пульт/PO-логи —
+после приёмки (T-152).

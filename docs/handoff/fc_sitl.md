@@ -3075,3 +3075,49 @@ build-каталоги вне репозитория):**
   `#`/`version` без `fc_step`) и `test_save_reboot_persist` (CLI `set p_pitch = 77`/`save`, reboot,
   `get p_pitch` = 77; после сброса backend — дефолты), 179/0; `tests/unit/test_app_bf_bridge.c` —
   фон без `env_step`, 53/0; `test_fc_sitl_bf_bridge` 119/0; `det_hover_bf` PASS.
+
+## T-151: Blackbox `.bbl` полёта в `mt_app` и сравнение с CSV-логом
+
+- **Включение (только `MT_FC_BACKEND=betaflight`).** В `mt_app` при включённом
+  диагностическом логе (`--flight-log[=<dir>]`; в интерактивном окне по умолчанию)
+  `app_preset_prepare` выставляет в `fc_config`: `bb.enabled=1`, `bb.device=FLASH`,
+  `bb.sample_rate_div=8` (1 кГц из 8 кГц — совпадает с CSV), `bb.high_resolution=1`,
+  `bb.flash_kb=16384`. Отдельные флаги: `--blackbox`/`--no-blackbox`,
+  `--blackbox-out <file.bbl>`. Публичный `include/mt_api/fc_sitl.h` и патч-сет BF не
+  менялись — используются существующие `fc_blackbox_size/seek/read`, `fc_blackbox_reset`
+  через `fc_reset` (W25Q128/flashfs, T-012).
+- **Выгрузка.** `app_blackbox_dump_fc()` вызывается при выходе (перед `fc_destroy`),
+  рестарте/смене сцены/сегмента (`app_reset_flight`, `app_scene_commit`): `seek(0)` +
+  потоковое чтение `fc_blackbox_read` в `<session>/flight.bbl` (следующие сегменты —
+  `flight_2.bbl`, …) или в `--blackbox-out`. В stdout: `mt_app: BLACKBOX_DUMP
+  path=... bytes=... log_number=...`. В cleanroom/stub `--blackbox` печатает
+  `mt_app: BLACKBOX_UNAVAILABLE backend=...` и `.bbl` не пишет. В `meta.json` —
+  `blackbox_enabled`, `blackbox_file`.
+- **Формат `.bbl`** — штатный Betaflight 4.5.1 (`H Product:Blackbox...`, `H Data
+  version:2`, `H Field I/P/S name|signed|predictor|encoding`, `H looptime:125`,
+  `H I interval:256`, `H P interval:4`, `H P ratio:64`, `H blackbox_high_resolution:1`,
+  `H gyro_scale:0x3f800000`), I/P/S-кадры и события (`SYNC_BEEP`, `FLIGHTMODE`,
+  `LOG_END`).
+- **Сравнение.** `scripts/compare_flight_log_bb.py` (stdlib Python): парсер `.bbl`
+  (Data version 2, кодировки VB/NEG_14BIT/TAG2_3S32/TAG2_3SVARIABLE/TAG8_4S16/
+  TAG8_8SVB/NULL + предикторы INC/STRAIGHT_LINE/AVERAGE_2/MOTOR_0/MINMOTOR/VBATREF/
+  LAST_MAIN_FRAME_TIME) + чтение CSV + метрики по каналам: лаг (сдвиг BB), rms/max/mean,
+  амплитуда, доминирующая частота. Единицы: `gyroADC` × `gyro_scale` /10^high_res,
+  sensor frame → FRD знаками `--gyro-sign` (по умолчанию `+1,-1,-1` = `sensor_sign_gyro`
+  T-011/T-013), rad/s; `rcCommand[0..2]` — смещение от центра (после /10) → мкс;
+  `rcCommand[3]` — throttle мкс; `motor[0..3]` (BF RR,FR,RL,FL) → 0..1 в порядке
+  контракта FR,RL,FL,RR. Ограничение: `rcCommand` в BF — внутренний контур (после
+  CRSF-маппинга/actual rates/RC smoothing/`thrust_linear`), поэтому throttle/моторы
+  системно отличаются от сырых мкс/команд CSV (на SITL throttle ~1202 против 1242 мкс);
+  гироскоп и стики roll/pitch/yaw (центр) сверяются в пределах шума/лаг-поиска
+  (на scripted-полёте `stage4`: lag roll ≈ −3 мс, rms roll ≈ 0.001 рад/с;
+  rc_a/rc_e max 0). Точная 1:1 сверка всех каналов — в самотесте на синтетическом
+  `.bbl` и на фикстуре `docs/handoff/evidence/AUDIT-006-A-001/capture.bbl`
+  (18436 кадров).
+- **Тесты.** `tests/tooling/test_flight_log_compare.py` (`flight_log_compare_selftest`,
+  33 проверки) и `tests/tooling/test_flight_log_e2e.py` (`flight_log_e2e`: BF — `.bbl`
+  создаётся рядом с CSV >1 КБ, заголовок/поля/монотонность времени, парсинг и сравнение;
+  cleanroom — `.bbl` нет, `BLACKBOX_UNAVAILABLE`). BF-сборка локально — clang-cl 19.1.7
+  fallback (20.1.8 отсутствует) + lld-link, ctest 77/77 PASS.
+- **Границы/не проверено:** реальный пульт PO и его `.bbl`/CSV не снимались (T-152);
+  `include/mt_api/*`, `research/`, патчи BF, `docs/STATUS.md` не менялись.
