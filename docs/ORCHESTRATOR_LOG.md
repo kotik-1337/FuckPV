@@ -2399,3 +2399,12 @@
 - decisions: T-163 done; T-164 planned (Dev-C/Dev-I/Dev-A + QA): реальные тесты T-162 выявили, что `BF_NVM_LOAD ... bytes=2775` не приводит к загрузке настроек после reboot/restart (шрифты/OSD/режимы) и RC-вход недоступен без фокуса/«продолжить» при одновременном полёте и BF Configurator; T-165 planned (Dev-I/Dev-A/Dev-C): настройка записи логов полёта T-151 в UI/JSON, default OFF, без создания `output/logs` при OFF
 - next: Ожидать указания PO на старт T-164 и T-165; T-160/HR-003/T-122/T-123/T-136/AUDIT-011/AUDIT-010 остаются в плане
 - refs: T-163; PR #174; a436b22; T-164; T-165; T-162; T-151; L-226
+
+## L-228 — 2026-12-23 — T-163 слита; параллельно начаты T-164 и T-165; CI после всех задач
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Подтвердить слияние T-163; начать T-164 (BF NVM load + приёмник всегда) и T-165 (настройка «писать логи полёта», default OFF); после ревью/слияния обеих задач — один прогон/фикс CI
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #174 T-163 подтверждён `MERGED` (squash `a436b22`); docs-only, `check_mojibake`/`git diff --check` при коммите; код не запускался
+- decisions: T-164 и T-165 в in progress (отдельные субагенты/worktree); каждая проходит ревью оркестратора, при замечаниях — возврат тому же субагенту, затем слияние; CI на main после обеих задач чинится ОДИН раз; T-163 done
+- next: Запустить T-164 (`task/T-164-bf-nvm-input`) и T-165 (`task/T-165-flight-log-setting`); принять обе; затем один фикс CI; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 остаются в плане
+- refs: T-163; PR #174; a436b22; T-164; T-165; L-227
