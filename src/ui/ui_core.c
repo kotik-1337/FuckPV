@@ -248,7 +248,7 @@ uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
     case UI_SCREEN_RECORDS:
         return 2u;
     case UI_SCREEN_SETTINGS: {
-    static const uint8_t rows[UI_MAX_TABS] = {5u, 24u, 19u, 11u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {6u, 24u, 19u, 11u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -261,7 +261,7 @@ uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
 }
 
 int ui_settings_row_count(int tab) {
-    static const uint8_t rows[UI_MAX_TABS] = {5u, 24u, 19u, 9u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {6u, 24u, 19u, 9u, 2u, 7u};
     if (tab < 0 || tab >= (int)UI_MAX_TABS)
         return rows[0];
     return rows[tab];
@@ -774,6 +774,7 @@ ui_ctx *ui_create(const ui_config *cfg, const mt_alloc *alloc) {
     ctx->a11y_scanlines = 0u;
     ctx->a11y_crt = 0u;
     ctx->a11y_flashes = 1u;
+    ctx->flight_log = 0u; /* T-165: логи полёта по умолчанию ВЫКЛ */
     ui_gfx_defaults(&ctx->gfx);
     ctx->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
     ctx->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;

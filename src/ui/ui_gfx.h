@@ -183,6 +183,11 @@ uint8_t ui_vtx_power_effective(const ui_ctx *ctx, const ui_state *st);
 void ui_drone_info_set(ui_ctx *ctx, const ui_drone_info *in);
 void ui_drone_info_get(const ui_ctx *ctx, ui_drone_info *out);
 
+/* T-165: пользовательская настройка «писать логи полёта» (settings_ui.json,
+ * по умолчанию ВЫКЛ). Хранится в ui_ctx (UI-local, не входит в ui_state_hash). */
+uint8_t ui_flight_log_get(const ui_ctx *ctx);
+void ui_flight_log_set(ui_ctx *ctx, uint8_t enabled);
+
 #ifdef __cplusplus
 }
 #endif

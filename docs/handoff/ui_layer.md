@@ -654,3 +654,17 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   в `tests/unit/test_ui_layer.c`: скрыт при `show_fps=0`, показан после базовой подписи при
   `show_fps=1` (144 FPS, RU/EN), fallback 60, 640×360 без dropped, детерминизм ×2, FLIGHT без
   дублирования и без заголовка MAIN. `ui_layer_unit` PASS; `include/mt_api/ui_layer.h` не менялся.
+
+## 19. T-165 — настройка «Писать логи полёта» (2026-12-23)
+
+- **Приватный канал (`ui_gfx.h/.c`, `ui_internal.h`, без изменения `include/mt_api/*`).**
+  В `ui_ctx` добавлено UI-local поле `flight_log` (не входит в `ui_state_hash`, по умолчанию 0)
+  и доступ `ui_flight_log_get(ctx)` / `ui_flight_log_set(ctx, enabled)` (нормализация 0/1).
+  Персистентность — `settings_ui.json` ключ `"flight_log"` через `app_settings`; при загрузке
+  UI получает значение, отсутствие поля = ВЫКЛ (миграция).
+- **Вкладка «Интерфейс» (`ui_draw_screens2.c`, `ui_calib.c`, `ui_core.c`, `ui_text.c`).**
+  Вкладка 0 расширена с 5 до 6 строк: row 5 `set.flight_log` («Писать логи полёта» / «Write flight
+  logs»), значение ВКЛ/ВЫКЛ, подсказка `set.flight_log_tip`, переключение RIGHT/LEFT, dirty-флаг,
+  событие `UI_EVT_VALUE_CHANGED 0x1005`; сброс SYS (row 5) возвращает `flight_log=0`. Golden-хеши
+  не затронуты (SETTINGS_INPUT — вкладка 2); `ui_layer_unit` расширен проверкой 6 строк,
+  строки 5, default OFF, toggle ON/OFF, события 0x1005 и dirty.

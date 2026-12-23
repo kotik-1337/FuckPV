@@ -307,6 +307,7 @@ struct ui_ctx {
     uint8_t a11y_scanlines;
     uint8_t a11y_crt;
     uint8_t a11y_flashes;
+    uint8_t flight_log; /* T-165: писать логи полёта (UI-local, settings_ui.json; по умолчанию ВЫКЛ) */
     uint8_t licenses_scroll;
 
     /* T-102: Betaflight Configurator hot-connect state/notice (UI-local; no public

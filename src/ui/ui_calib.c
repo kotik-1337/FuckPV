@@ -419,6 +419,12 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             s.show_stick_indicators = s.show_stick_indicators ? 0u : 1u;
             changed = 1;
             break;
+        case 5: /* T-165: писать логи полёта (UI-local, по умолчанию ВЫКЛ) */
+            ctx->flight_log = ctx->flight_log ? 0u : 1u;
+            st->dirty = 1u;
+            st->flags |= UI_STATE_FLAG_DIRTY;
+            changed = 2;
+            break;
         default:
             break;
         }
@@ -786,6 +792,7 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
             ctx->a11y_crt = 0u;
             ctx->a11y_flicker_reduce = 1u;
             ctx->a11y_flashes = 1u;
+            ctx->flight_log = 0u;
             ctx->vtx_power_override = 0u;
             ctx->vtx_power_dbm = ctx->vtx_preset_dbm;
             ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1505u, 0u, tick);

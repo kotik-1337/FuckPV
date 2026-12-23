@@ -112,6 +112,8 @@ static const char *json_value(const char *json, const char *key) {
     return p;
 }
 
+static int json_get_bool(const char *json, const char *key, int *out);
+
 static int json_get_int(const char *json, const char *key, int *out) {
     const char *p = json_value(json, key);
     char *end = NULL;
@@ -1101,6 +1103,7 @@ void app_settings_init(app_settings_state *ss, const char *path, const char *hid
     ui_vtx_defaults(&ss->vtx);
     ss->a11y_flicker_reduce = 1u;
     ss->a11y_flashes = 1u;
+    ss->flight_log = 0u;
     if (path)
         snprintf(ss->path, sizeof(ss->path), "%s", path);
     if (hid_out)
@@ -1137,6 +1140,8 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
         ui_gfx_defaults(&ss->gfx);
         ui_gfx_set(ui, &ss->gfx);
         ui_a11y_set(ui, 1u, 1u);
+        ss->flight_log = 0u;
+        ui_flight_log_set(ui, 0u);
         ss->graphics_loaded = 0;
         ss->graphics_migrated = 0;
         ss->graphics_corrupt = 0;
@@ -1148,6 +1153,7 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
     ui_vtx_defaults(&vx);
     ss->a11y_flicker_reduce = 1u;
     ss->a11y_flashes = 1u;
+    ss->flight_log = 0u; /* T-165: отсутствие поля = ВЫКЛ (миграция старых файлов) */
     buf = ss->path[0] ? read_file(ss->path, &len) : NULL;
     if (buf) {
         if (json_get_int((const char *)buf, "units", &v) && (v == 0 || v == 1))
@@ -1174,6 +1180,9 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
             ss->a11y_flicker_reduce = (uint8_t)(v ? 1 : 0);
         if (json_get_int((const char *)buf, "a11y_flashes", &v))
             ss->a11y_flashes = (uint8_t)(v ? 1 : 0);
+        /* T-165: bool/int, валидация/клампинг; отсутствие/мусор => ВЫКЛ. */
+        if (json_get_bool((const char *)buf, "flight_log", &v))
+            ss->flight_log = (uint8_t)(v ? 1 : 0);
         (void)json_get_lang((const char *)buf, &s.lang);
         /* T-098: мощность VTX остаётся в settings_ui.json (объект "drone"). */
         if (json_get_int((const char *)buf, "vtx_power_override", &v))
@@ -1217,6 +1226,7 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
     }
     ui_gfx_set(ui, &g);
     ui_a11y_set(ui, ss->a11y_flicker_reduce, ss->a11y_flashes);
+    ui_flight_log_set(ui, ss->flight_log);
     ui_vtx_set(ui, &vx);
     ss->s = s;
     ss->gfx = g;
@@ -1309,6 +1319,7 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
                  "%.*s,\n"
                  "  \"a11y_flicker_reduce\": %u,\n"
                  "  \"a11y_flashes\": %u,\n"
+                 "  \"flight_log\": %u,\n"
                  "  \"drone\": {\n"
                  "    \"vtx_power_dbm\": %u,\n"
                  "    \"vtx_power_override\": %u\n"
@@ -1316,6 +1327,7 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
                  "}\n",
                  (int)cut, filtered, (unsigned)(ss->a11y_flicker_reduce ? 1u : 0u),
                  (unsigned)(ss->a11y_flashes ? 1u : 0u),
+                 (unsigned)(ss->flight_log ? 1u : 0u),
                  (unsigned)(ss->vtx.vtx_power_override ? ss->vtx.vtx_power_dbm : 27u),
                  (unsigned)(ss->vtx.vtx_power_override ? 1u : 0u));
     if (n < 0 || (size_t)n >= sizeof(buf)) {
