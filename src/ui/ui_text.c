@@ -264,6 +264,25 @@ static const ui_tr_entry g_tr[] = {
     {"gfx.internal_scale", "Внутренний масштаб", "Internal scale"},
     {"gfx.render_quality", "Профиль рендера", "Render profile"},
     {"gfx.post", "Постобработка", "Post-processing"},
+    {"gfx.post_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
+    {"gfx.post_master", "Общий переключатель", "Master switch"},
+    {"gfx.post_master_tip",
+     "Общий переключатель постобработки (9 элементов: 3 прохода + 6 эффектов). "
+     "ВЫКЛ (0/9) — все выключены; ВКЛ (9/9) — все включены; [x/9] — выбрано x. "
+     "← выключить все 9, → включить все 9, подтверждение — переключить ВКЛ/ВЫКЛ.",
+     "Master post-processing switch (9 items: 3 passes + 6 effects). "
+     "OFF (0/9) — all off; ON (9/9) — all on; [x/9] — x enabled. "
+     "Left disables all 9, right enables all 9, confirm toggles ON/OFF."},
+    {"gfx.post_note_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
+    {"gfx.post_note",
+     "Все 9 переключателей (3 прохода и 6 эффектов) доступны по отдельности; "
+     "общий переключатель обновляется автоматически: 0/9 — ВЫКЛ, 9/9 — ВКЛ, "
+     "иначе [x/9]. Изменения применяются сразу и сохраняются в "
+     "settings_graphics.json; Esc возвращает на экран «Графика/Видео».",
+     "All 9 toggles (3 passes and 6 effects) are individually editable; the "
+     "master switch updates automatically: 0/9 — OFF, 9/9 — ON, otherwise "
+     "[x/9]. Changes apply live and are saved to settings_graphics.json; Esc "
+     "returns to Graphics/Video."},
     {"gfx.post_optics", "Проход: оптика", "Pass: optics"},
     {"gfx.post_vtx", "Проход: VTX", "Pass: VTX"},
     {"gfx.post_grade", "Проход: грейд", "Pass: grade"},
@@ -329,10 +348,12 @@ static const ui_tr_entry g_tr[] = {
      "Применяется сразу.",
      "Internal RT scale 25–200 % (25 % = 480×270 at 1080p; 125 % = 1.25× SSAA). Applies live."},
     {"gfx.post_tip",
-     "Общий выключатель постобработки: ВЫКЛ = NO_POST (максимальный FPS, без эффектов), "
-     "ниже — отдельные проходы и эффекты.",
-     "Master post-processing switch: OFF = NO_POST (max FPS, no effects); per-pass and per-effect "
-     "toggles below."},
+     "Открывает отдельный экран настроек постобработки: общий переключатель "
+     "(ВЫКЛ 0/9, ВКЛ 9/9, [x/9]) и 9 индивидуальных переключателей; "
+     "ВЫКЛ = NO_POST (максимальный FPS, без эффектов).",
+     "Opens the separate post-processing settings screen: master switch "
+     "(OFF 0/9, ON 9/9, [x/9]) and 9 individual toggles; OFF = NO_POST "
+     "(max FPS, no effects)."},
     {"gfx.vis_tip",
      "Source-res visibility prep в post_optics (25–99 % RT): contrast и/или presharp; на 100 "
      "%/SSAA "

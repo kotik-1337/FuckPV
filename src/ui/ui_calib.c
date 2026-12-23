@@ -385,6 +385,96 @@ void ui_cal_profile_reset(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     st->state_rev++;
 }
 
+/* ---------------------------------------------------- T-171: экран «Постобработка» */
+
+int ui_post_screen_active(const struct ui_ctx *ctx) {
+    return ctx && ctx->post_screen;
+}
+
+void ui_post_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
+    if (!ctx || !st || st->screen != UI_SCREEN_SETTINGS || st->tab != 1u)
+        return;
+    ctx->post_screen = 1u;
+    ctx->post_return_focus = st->focus;
+    st->focus = 0u;
+    st->scroll = 0u;
+    st->state_rev++;
+    st->last_input_tick = tick;
+    ui_state_sync_meta(ctx, st);
+    ui_tip_hide(ctx, 0u);
+    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1120u, 0u, tick);
+}
+
+void ui_post_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
+    if (!ctx || !st)
+        return;
+    ctx->post_screen = 0u;
+    st->focus = ctx->post_return_focus < 15u ? ctx->post_return_focus : 5u;
+    st->scroll = 0u;
+    st->state_rev++;
+    st->last_input_tick = tick;
+    ui_state_sync_meta(ctx, st);
+    ui_tip_hide(ctx, 0u);
+    /* Сохраняем настройки сразу при возврате на «Графику» (как при выходе
+     * из настроек), изменения уже применены live. */
+    if (!(ctx->cfg.flags & UI_CFG_NO_SAVE))
+        ui_request(ctx, st, UI_REQ_SAVE_SETTINGS, tick);
+    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1120u, 1u, tick);
+}
+
+/* Общий переключатель (строка 0) — tri-state 0/N, N/N, [x/N].
+ * Семантика LEFT/RIGHT/подтверждения:
+ *   RIGHT    — включить все 9 (если ещё не все); ВКЛ остаётся ВКЛ;
+ *   LEFT     — выключить все 9 (если что-то включено); ВЫКЛ остаётся ВЫКЛ;
+ *   CONFIRM  — переключить: ВКЛ -> ВЫКЛ, ВЫКЛ/[x/N] -> ВКЛ.
+ * Индивидуальные переключатели (строки 1..9): RIGHT/LEFT/CONFIRM переключают
+ * элемент; общий обновляется автоматически (0 -> ВЫКЛ, 9 -> ВКЛ, иначе [x/9]). */
+static void post_apply_change(struct ui_ctx *ctx, ui_state *st, ui_gfx_settings before,
+                              uint16_t row, mt_tick_t tick) {
+    ui_gfx_normalize(&ctx->gfx);
+    if (memcmp(&before, &ctx->gfx, sizeof(before)) == 0)
+        return;
+    st->dirty = 1u;
+    st->flags |= UI_STATE_FLAG_DIRTY;
+    st->state_rev++;
+    st->last_input_tick = tick;
+    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1130u + (uint32_t)row, 1u, tick);
+}
+
+void ui_post_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick) {
+    ui_gfx_settings before;
+    if (!ctx || !st || !ctx->post_screen || dir == 0 || row >= UI_POST_ROW_COUNT)
+        return;
+    before = ctx->gfx;
+    if (row == 0u) {
+        uint8_t x = ui_gfx_post_count(&ctx->gfx);
+        if (dir > 0) {
+            if (x < UI_GFX_POST_TOTAL)
+                ui_gfx_post_set_all(&ctx->gfx, 1);
+        } else {
+            if (x > 0u)
+                ui_gfx_post_set_all(&ctx->gfx, 0);
+        }
+    } else {
+        ui_gfx_post_item_toggle(&ctx->gfx, (uint8_t)(row - 1u));
+    }
+    post_apply_change(ctx, st, before, row, tick);
+}
+
+void ui_post_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick) {
+    ui_gfx_settings before;
+    if (!ctx || !st || !ctx->post_screen || row >= UI_POST_ROW_COUNT)
+        return;
+    before = ctx->gfx;
+    if (row == 0u) {
+        uint8_t x = ui_gfx_post_count(&ctx->gfx);
+        ui_gfx_post_set_all(&ctx->gfx, x >= UI_GFX_POST_TOTAL ? 0 : 1);
+    } else {
+        ui_gfx_post_item_toggle(&ctx->gfx, (uint8_t)(row - 1u));
+    }
+    post_apply_change(ctx, st, before, row, tick);
+}
+
 void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick) {
     ui_settings s;
     ui_row_meta meta;
@@ -392,6 +482,10 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
     int changed = 0;
     if (!ctx || !st || dir == 0)
         return;
+    if (ctx->post_screen) {
+        ui_post_settings_step(ctx, st, row, dir, tick);
+        return;
+    }
     ui_settings_row_get(ctx, st, (int)st->tab, row, tmp, sizeof(tmp), &meta);
     if (meta.disabled || meta.action || !meta.arrows)
         return;
@@ -465,71 +559,17 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
+        /* T-171: постобработка вынесена на отдельный экран (строка 5 — вход),
+         * здесь только видимость/VSync/HUD/OSD. */
         case 5:
-            ctx->gfx.post_enabled = ctx->gfx.post_enabled ? 0u : 1u;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
+            /* action-строка «Постобработка» (открытие — ui_settings_activate) */
             break;
         case 6:
-            ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_OPTICS;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 7:
-            ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_VTX;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 8:
-            ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_GRADE;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 9:
-            ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_AGC;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 10: {
-            /* CRT/scanlines отображаются только при rr_quality HIGH. */
-            int on = (ctx->gfx.post_effects & UI_GFX_POST_FX_CRT) ? 0 : 1;
-            if (on) {
-                ctx->gfx.post_effects |= (uint8_t)UI_GFX_POST_FX_CRT;
-                if (ctx->gfx.quality < 2u)
-                    ctx->gfx.quality = 2u;
-            } else {
-                ctx->gfx.post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CRT);
-            }
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        }
-        case 11:
-            ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 12:
-            ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_DITHER;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 13:
-            ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_SATURATION;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 14:
-            ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_CA;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 15:
             ctx->gfx.vis_mode = (uint8_t)(((int)ctx->gfx.vis_mode + (dir > 0 ? 1 : 3)) % 4);
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 16: {
+        case 7: {
             int si = (int)(ctx->gfx.vis_contrast * 10.0f + 0.5f) + (dir > 0 ? 1 : -1);
             if (si < 0)
                 si = 0;
@@ -540,7 +580,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 17: {
+        case 8: {
             int si = (int)(ctx->gfx.vis_presharp * 10.0f + 0.5f) + (dir > 0 ? 1 : -1);
             if (si < 0)
                 si = 0;
@@ -551,28 +591,28 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 18:
+        case 9:
             ctx->gfx.vsync = ctx->gfx.vsync ? 0u : 1u;
             ui_gfx_clamp(&ctx->gfx);
             changed = 2;
             break;
-        case 19:
+        case 10:
             ctx->gfx.hud = ctx->gfx.hud ? 0u : 1u;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 20:
+        case 11:
             ctx->gfx.osd = ctx->gfx.osd ? 0u : 1u;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 21:
+        case 12:
             ctx->gfx.osd_readable = ctx->gfx.osd_readable ? 0u : 1u;
             ctx->a11y_osd_readable = ctx->gfx.osd_readable;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 22: {
+        case 13: {
             int idx =
                 (ctx->gfx.hud_scale_pct >= 113u) ? 2 : (ctx->gfx.hud_scale_pct >= 88u ? 1 : 0);
             static const uint8_t vals[3] = {75u, 100u, 125u};
@@ -583,7 +623,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 23:
+        case 14:
             ctx->gfx.osd_alpha_pct =
                 (uint8_t)ui_clamp_int((int)ctx->gfx.osd_alpha_pct + dir * 5, 0, 100);
             s.osd_alpha_pct = ctx->gfx.osd_alpha_pct;
@@ -745,10 +785,19 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
     char tmp[8];
     if (!ctx || !st)
         return;
+    if (ctx->post_screen) {
+        ui_post_settings_activate(ctx, st, row, tick);
+        return;
+    }
     ui_settings_row_get(ctx, st, (int)st->tab, row, tmp, sizeof(tmp), &meta);
     if (meta.disabled)
         return;
     if (meta.action) {
+        if (st->tab == 1 && row == 5) {
+            /* T-171: «Постобработка» → отдельный экран настроек постобработки. */
+            ui_post_screen_open(ctx, st, tick);
+            return;
+        }
         if (st->tab == 1 && row == 3) {
             /* T-114/T-169: «Сбросить к пресету» (строка 3 после окна/разрешения/
              * пресета) — вернуть preset-поля к base_preset, независимые

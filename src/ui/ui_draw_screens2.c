@@ -48,14 +48,13 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
     static const char *t_ui[6] = {"set.lang", "set.units", "set.hints", "set.show_fps",
                                   "set.stick_indicators", "set.flight_log"};
-    /* T-169: разрешение и режим окна — первые строки экрана «Графика/Видео». */
-    static const char *t_gfx[24] = {
-        "set.window_mode", "set.resolution",  "gfx.preset",         "gfx.reset",
-        "gfx.internal_scale", "gfx.post",     "gfx.post_optics",    "gfx.post_vtx",
-        "gfx.post_grade",  "gfx.fx_agc",      "gfx.fx_crt",         "gfx.fx_vignette",
-        "gfx.fx_dither",   "gfx.fx_saturation", "gfx.fx_ca",        "gfx.vis_mode",
-        "gfx.vis_contrast", "gfx.vis_presharp", "set.vsync",        "set.flight_hud",
-        "set.osd",         "set.osd_mode",    "set.hud_scale",      "set.osd_alpha"};
+    /* T-169/T-171: окно/разрешение сверху; постобработка — одна строка-вход на
+     * отдельный экран (строка 5), далее видимость/VSync/HUD/OSD. */
+    static const char *t_gfx[15] = {"set.window_mode",    "set.resolution", "gfx.preset",
+                                    "gfx.reset",          "gfx.internal_scale", "gfx.post",
+                                    "gfx.vis_mode",       "gfx.vis_contrast", "gfx.vis_presharp",
+                                    "set.vsync",          "set.flight_hud", "set.osd",
+                                    "set.osd_mode",       "set.hud_scale", "set.osd_alpha"};
     static const char *t_in[19] = {
         "set.device",   "set.stick_mode", "set.calibration",  "set.bindings",   "set.dz_roll",
         "set.dz_pitch", "set.dz_yaw",     "set.dz_thr",       "set.trim_roll",  "set.trim_pitch",
@@ -72,7 +71,7 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
     case 0:
         return row < 6u ? t_ui[row] : "";
     case 1:
-        return row < 24u ? t_gfx[row] : "";
+        return row < 15u ? t_gfx[row] : "";
     case 2:
         return row < 19u ? t_in[row] : "";
     case 3:
@@ -81,8 +80,39 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
         return row < 2u ? t_a11y[row] : "";
     case 5:
         return row < 7u ? t_sys[row] : "";
+    case 6:
+        return ui_post_row_title_key(row);
     default:
         return "";
+    }
+}
+
+const char *ui_post_row_title_key(uint16_t row) {
+    if (row == 0u)
+        return "gfx.post_master";
+    if (row <= UI_GFX_POST_TOTAL)
+        return ui_gfx_post_item_key((uint8_t)(row - 1u));
+    return "";
+}
+
+/* T-171: строка состояния постобработки: ВЫКЛ (0/9), ВКЛ (9/9), [x/9]. */
+static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
+    uint8_t n = ui_gfx_post_count(&ctx->gfx);
+    uint8_t ms = ui_gfx_post_master_state(&ctx->gfx);
+    if (buf && cap > 0u)
+        buf[0] = '\0';
+    if (!buf || cap == 0u)
+        return;
+    if (ms == UI_GFX_POST_MASTER_OFF) {
+        ui_s2_cat(buf, cap, ui_tr(ctx, "set.off"));
+        ui_s2_cat(buf, cap, " (0/9)");
+    } else if (ms == UI_GFX_POST_MASTER_ON) {
+        ui_s2_cat(buf, cap, ui_tr(ctx, "set.on"));
+        ui_s2_cat(buf, cap, " (9/9)");
+    } else {
+        ui_s2_cat(buf, cap, "[");
+        ui_s2_cat_int(buf, cap, (int32_t)n);
+        ui_s2_cat(buf, cap, "/9]");
     }
 }
 
@@ -167,8 +197,8 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         }
         break;
-    case 1: /* GFX/Video (T-114): 24 строки (UI_MAX_ROWS=24); T-169:
-             * окно/разрешение — первые строки, пресет/сброс — следующие. */
+    case 1: /* GFX/Video (T-114, T-169, T-171): 15 строк; окно/разрешение — первые;
+             * строка 5 «Постобработка» открывает отдельный экран настроек поста. */
         meta->arrows = 1;
         switch (row) {
         case 0: {
@@ -195,89 +225,73 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             ui_s2_cat(buf, cap, " %");
             meta->tip_key = "gfx.scale_tip";
             break;
-        case 5:
-            ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.post_enabled ? "set.on" : "set.off"));
+        case 5: /* T-171: вход на отдельный экран постобработки. */
+            ui_post_state_str(ctx, buf, cap);
+            ui_s2_cat(buf, cap, " · ");
+            ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
+            meta->arrows = 0;
+            meta->action = 1;
             meta->tip_key = "gfx.post_tip";
             break;
-        case 6:
-            ui_s2_cat(buf, cap,
-                      ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_OPTICS) ? "set.on"
-                                                                                  : "set.off"));
-            break;
-        case 7:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_VTX) ? "set.on" : "set.off"));
-            break;
-        case 8:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_GRADE) ? "set.on" : "set.off"));
-            break;
-        case 9:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_AGC) ? "set.on" : "set.off"));
-            break;
-        case 10:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_CRT) ? "set.on" : "set.off"));
-            break;
-        case 11:
-            ui_s2_cat(buf, cap,
-                      ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_VIGNETTE) ? "set.on"
-                                                                                   : "set.off"));
-            break;
-        case 12:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_DITHER) ? "set.on" : "set.off"));
-            break;
-        case 13:
-            ui_s2_cat(buf, cap,
-                      ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_SATURATION) ? "set.on"
-                                                                                     : "set.off"));
-            break;
-        case 14:
-            ui_s2_cat(
-                buf, cap,
-                ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_CA) ? "set.on" : "set.off"));
-            break;
-        case 15: {
+        case 6: {
             static const char *vk[4] = {"gfx.vis_val_off", "gfx.vis_val_contrast",
                                         "gfx.vis_val_presharp", "gfx.vis_val_contrast_presharp"};
             ui_s2_cat(buf, cap, ui_tr(ctx, vk[ctx->gfx.vis_mode % 4u]));
             meta->tip_key = "gfx.vis_tip";
             break;
         }
-        case 16:
+        case 7:
             ui_s2_cat_tenths(buf, cap, ctx->gfx.vis_contrast);
             break;
-        case 17:
+        case 8:
             ui_s2_cat_tenths(buf, cap, ctx->gfx.vis_presharp);
             break;
-        case 18:
+        case 9:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.vsync ? "set.on" : "set.off"));
             break;
-        case 19:
+        case 10:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.hud ? "set.on" : "set.off"));
             break;
-        case 20:
+        case 11:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.osd ? "set.on" : "set.off"));
             break;
-        case 21:
+        case 12:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, ctx->gfx.osd_readable ? "preset.osd_readable" : "set.osd_realistic"));
             break;
-        case 22:
+        case 13:
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.hud_scale_pct);
             ui_s2_cat(buf, cap, " %");
             break;
-        case 23:
+        case 14:
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.osd_alpha_pct);
             ui_s2_cat(buf, cap, " %");
+            break;
+        default:
+            meta->arrows = 0;
+            break;
+        }
+        break;
+    case 6: /* T-171: отдельный экран «Постобработка» (10 строк). */
+        meta->arrows = 1;
+        switch (row) {
+        case 0:
+            ui_post_state_str(ctx, buf, cap);
+            meta->tip_key = "gfx.post_master_tip";
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+            ui_s2_cat(buf, cap,
+                      ui_tr(ctx, ui_gfx_post_item_get(&ctx->gfx, (uint8_t)(row - 1u)) ? "set.on"
+                                                                                        : "set.off"));
             break;
         default:
             meta->arrows = 0;
@@ -981,7 +995,36 @@ draw_banner:
 
 /* ------------------------------------------------------------------ SETTINGS */
 
+/* T-171: отдельный экран «Постобработка» (внутри UI_SCREEN_SETTINGS, tab 1 →
+ * подэкран; публичный enum экранов не меняется). */
+static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    static const char *keys[4] = {"↑↓", "←→", "Enter", "Esc"};
+    static const char *labels[4] = {"hint.select", "hint.value", "hint.confirm", "hint.back"};
+    char title[96];
+    char state[64];
+    int i;
+    ui_d_header(ctx, st, "gfx.post_title", NULL, "L RU/EN");
+    ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
+    title[0] = '\0';
+    ui_s2_cat(title, sizeof(title), ui_tr(ctx, "gfx.post"));
+    ui_s2_cat(title, sizeof(title), " · ");
+    ui_post_state_str(ctx, state, sizeof(state));
+    ui_s2_cat(title, sizeof(title), state);
+    ui_d_text(ctx, 92.0f, 116.0f, title, 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
+    for (i = 0; i < (int)UI_POST_ROW_COUNT; i++) {
+        ui_draw_setting_row(ctx, st, 6, (uint16_t)i, 92.0f, 146.0f + (float)i * 44.0f, 600.0f,
+                            44.0f);
+    }
+    (void)ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, "gfx.post_note_title"),
+                        ui_tr(ctx, "gfx.post_note"));
+    ui_d_hintbar(ctx, st, in, keys, labels, 4);
+}
+
 void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    if (ctx->post_screen) {
+        ui_d_screen_post(ctx, st, in);
+        return;
+    }
     static const char *keys[5] = {"↑↓", "←→", "Q/E", "Enter", "Esc"};
     static const char *labels[5] = {"hint.row", "hint.value", "hint.tab", "hint.confirm",
                                     "hint.back_save"};

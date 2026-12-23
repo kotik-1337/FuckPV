@@ -323,6 +323,10 @@ struct ui_ctx {
     /* T-114: полные графические настройки/пресет/Custom (UI-local; зеркало
      * settings_graphics.json через ui_gfx_get/set). */
     ui_gfx_settings gfx;
+    /* T-171: отдельный экран настроек постобработки внутри UI_SCREEN_SETTINGS
+     * (публичный enum экранов не меняется — include/mt_api заморожен). */
+    uint8_t post_screen;
+    uint16_t post_return_focus;
     uint8_t gfx_gpu_tier;
     uint8_t gfx_first_run;
     char gfx_gpu_renderer[96];
@@ -433,6 +437,15 @@ ui_result ui_settings_set_and_apply(struct ui_ctx *ctx, ui_state *st, ui_setting
                                     mt_tick_t tick);
 void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
 void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
+
+/* T-171: экран «Постобработка» (подэкран настроек графики). */
+#define UI_POST_ROW_COUNT 10u /* 0 = общий переключатель, 1..9 = элементы */
+int ui_post_screen_active(const struct ui_ctx *ctx);
+void ui_post_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+void ui_post_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+void ui_post_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
+void ui_post_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
+const char *ui_post_row_title_key(uint16_t row);
 
 /* calibration/bindings frame update (ui_calib.c) */
 void ui_calibration_update(struct ui_ctx *ctx, ui_state *st, const ui_input_frame *in,

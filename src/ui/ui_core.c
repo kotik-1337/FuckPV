@@ -248,7 +248,8 @@ uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
     case UI_SCREEN_RECORDS:
         return 2u;
     case UI_SCREEN_SETTINGS: {
-    static const uint8_t rows[UI_MAX_TABS] = {6u, 24u, 19u, 11u, 2u, 7u};
+        /* T-171: на вкладке «Графика/Видео» 15 строк (1 вход в постобработку). */
+        static const uint8_t rows[UI_MAX_TABS] = {6u, 15u, 19u, 11u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -261,7 +262,7 @@ uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
 }
 
 int ui_settings_row_count(int tab) {
-    static const uint8_t rows[UI_MAX_TABS] = {6u, 24u, 19u, 9u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {6u, 15u, 19u, 9u, 2u, 7u};
     if (tab < 0 || tab >= (int)UI_MAX_TABS)
         return rows[0];
     return rows[tab];
@@ -331,12 +332,18 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
     if (st->tab >= tc)
         st->tab = (uint8_t)(tc - 1u);
     fc = ui_focus_count_for(st->screen, st->tab);
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen) {
+        /* T-171: отдельный экран постобработки — 10 строк без скролла. */
+        fc = UI_POST_ROW_COUNT;
+    }
     st->focus_count = fc;
     if (fc == 0u)
         st->focus = 0u;
     else if (st->focus >= fc)
         st->focus = (uint16_t)(fc - 1u);
     vr = ui_screen_visible_rows(st);
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen)
+        vr = UI_POST_ROW_COUNT;
     if (vr < 2u)
         vr = 2u;
     if (vr > UI_MAX_ROWS)
