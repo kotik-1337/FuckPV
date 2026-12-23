@@ -2345,3 +2345,12 @@
 - decisions: T-155 done; T-156 начата (ветка `task/T-156-yaml-emitter`, тот же субагент T-154/T-155); T-157 зависит от T-156 и стартует после приёмки T-156; #157/#158 оставлены открытыми для PO/отдельного ревью
 - next: Запустить T-156 в том же субагенте; после приёмки T-156 — T-157; #157/#158 — решение PO; T-160 ждёт PO; HR-003, T-122, AUDIT-010 в плане
 - refs: T-155; PR #170; 66a30d9; T-156; T-157; PR #157; PR #158; L-220
+
+## L-222 — 2026-12-23 — Запланирован AUDIT-011-host-hal: аудит host-HAL и связки mt_app + Betaflight Configurator
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По указанию PO запланировать независимый read-only аудит host-HAL: что реализовано, что не реализовано, что работает/не работает; как ведёт себя mt_app вместе с Betaflight Configurator, с проведением реальных тестов
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; сверены `docs/AUDITOR.md` (регламент read-only, отчёт в `docs/audit/AUDIT-NNN-*.md`), `docs/handoff/fc_sitl.md` (host-HAL, PWM_TYPE_STANDARD, DShot telemetry/RPM), `src/fc_sitl/` и существующие аудиты AUDIT-001…AUDIT-010; код/сборки не запускались
+- decisions: AUDIT-011-host-hal planned (независимый аудитор T3, read-only): инвентаризация host-HAL (реализовано/нет, работает/нет) + реальные e2e-тесты mt_app с Betaflight Configurator (MSP/CLI/save/reboot, Sensors/Status, Motors tab и протокол PWM vs DShot, ARM/RC/OSD/Blackbox/DShot telemetry/RPM/EEPROM/IMU/питание), evidence и findings по `docs/AUDITOR.md`; старт по указанию PO; T-156/T-157 не блокирует; код не правится
+- next: Ждать указания PO на запуск AUDIT-011-host-hal; T-156 в фоне, после приёмки — T-157; T-160 ждёт PO; HR-003, T-122, AUDIT-010 в плане
+- refs: AUDIT-011-host-hal; AUDIT-010; T-156; T-157; T-160; docs/audit; L-221
