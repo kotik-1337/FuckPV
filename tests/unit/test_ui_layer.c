@@ -865,11 +865,12 @@ static void test_settings_navigation(void) {
     tap_key(ctx, &st, UI_KEY_LEFT, 280);
     n = poll_events(ctx, ev, 64);
     CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1204u), "deadzone stepped -5 event");
-    /* T-114: stick indicators live on INTERFACE row 4 (5 rows); A11Y has 2 rows. */
+    /* T-114/T-165: stick indicators live on INTERFACE row 4, flight log row 5
+     * (6 rows); A11Y has 2 rows. */
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 285);
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 286);
     CHECK(st.tab == 0u, "back to UI tab");
-    CHECK(st.focus_count == 5u, "UI tab 5 rows");
+    CHECK(st.focus_count == 6u, "UI tab 6 rows");
     {
         int i;
         for (i = 0; i < 4; i++)
@@ -882,6 +883,20 @@ static void test_settings_navigation(void) {
     n = poll_events(ctx, ev, 64);
     CHECK(events_contains(ev, n, UI_EVT_STICK_INDICATORS_CHANGED, 0u),
           "STICK_INDICATORS_CHANGED event");
+    /* T-165: row 5 «Писать логи полёта» — default OFF, toggle ON/OFF + event. */
+    CHECK(ui_flight_log_get(ctx) == 0u, "T-165: flight log default OFF");
+    tap_key(ctx, &st, UI_KEY_DOWN, 381);
+    CHECK(st.focus == 5u && strcmp(ui_settings_row_title_key(0, 5), "set.flight_log") == 0,
+          "T-165: flight log row 5 title");
+    (void)poll_events(ctx, ev, 64);
+    tap_key(ctx, &st, UI_KEY_RIGHT, 382);
+    CHECK(ui_flight_log_get(ctx) == 1u, "T-165: flight log toggled ON");
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1005u),
+          "T-165: flight log step event 0x1005");
+    CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-165: flight log marks dirty");
+    tap_key(ctx, &st, UI_KEY_LEFT, 383);
+    CHECK(ui_flight_log_get(ctx) == 0u, "T-165: flight log toggled OFF");
     tap_key(ctx, &st, UI_KEY_TAB_NEXT, 385);
     tap_key(ctx, &st, UI_KEY_TAB_NEXT, 386);
     tap_key(ctx, &st, UI_KEY_TAB_NEXT, 387);
@@ -2459,16 +2474,18 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(vx.vtx_power_dbm == 27u && vx.vtx_power_override == 0u,
           "T-114: vtx override reset -> preset");
 
-    /* UI tab: 5 rows (lang/units/hints/fps/indicators). */
+    /* UI tab: 6 rows (lang/units/hints/fps/indicators/flight log, T-165). */
     tap_key(ctx, &st, UI_KEY_DOWN, 5);
     tap_key(ctx, &st, UI_KEY_CONFIRM, 6);
     CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 0u, "T-114: open settings UI tab");
-    CHECK(st.focus_count == 5u, "T-114: UI tab 5 rows");
+    CHECK(st.focus_count == 6u, "T-165: UI tab 6 rows");
     for (i = 0; i < 4; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 10 + (mt_tick_t)i * 3);
     CHECK(st.focus == 4u, "T-114: interface focus row 4");
     CHECK(strcmp(ui_settings_row_title_key(0, 4), "set.stick_indicators") == 0,
           "T-114: interface row 4 is stick indicators");
+    CHECK(strcmp(ui_settings_row_title_key(0, 5), "set.flight_log") == 0,
+          "T-165: interface row 5 is flight log");
     (void)poll_events(ctx, ev, 256);
     tap_key(ctx, &st, UI_KEY_RIGHT, 40);
     CHECK(st.show_stick_indicators == 0u, "T-114: stick indicators toggled off");

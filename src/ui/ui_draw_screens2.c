@@ -46,8 +46,8 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 }
 
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
-    static const char *t_ui[5] = {"set.lang", "set.units", "set.hints", "set.show_fps",
-                                  "set.stick_indicators"};
+    static const char *t_ui[6] = {"set.lang", "set.units", "set.hints", "set.show_fps",
+                                  "set.stick_indicators", "set.flight_log"};
     static const char *t_gfx[24] = {
         "gfx.preset",      "gfx.reset",       "gfx.internal_scale", "gfx.post",
         "gfx.post_optics", "gfx.post_vtx",    "gfx.post_grade",     "gfx.fx_agc",
@@ -69,7 +69,7 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
                                    "set.licenses", "set.reset",  "set.quit"};
     switch (tab) {
     case 0:
-        return row < 5u ? t_ui[row] : "";
+        return row < 6u ? t_ui[row] : "";
     case 1:
         return row < 24u ? t_gfx[row] : "";
     case 2:
@@ -156,6 +156,10 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         case 4:
             ui_s2_cat(buf, cap, ui_tr(ctx, s->show_stick_indicators ? "set.on" : "set.off"));
+            break;
+        case 5: /* T-165: писать логи полёта (по умолчанию ВЫКЛ) */
+            ui_s2_cat(buf, cap, ui_tr(ctx, ctx->flight_log ? "set.on" : "set.off"));
+            meta->tip_key = "set.flight_log_tip";
             break;
         default:
             meta->arrows = 0;

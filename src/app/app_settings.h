@@ -30,6 +30,8 @@ typedef struct {
     ui_vtx_settings vtx; /* T-098: мощность VTX (settings_ui.json) */
     uint8_t a11y_flicker_reduce;
     uint8_t a11y_flashes;
+    /* T-165: «писать логи полёта» (settings_ui.json; по умолчанию ВЫКЛ). */
+    uint8_t flight_log;
     char path[1024];
     char graphics_path[1024];
     char hid_out[1024];

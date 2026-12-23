@@ -20,6 +20,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -1914,7 +1915,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     content = settings.read_text(encoding="utf-8") if settings.exists() else ""
     for needle in ('"lang": "en"', '"units": 1', '"show_fps": 1', '"stick_mode": 1',
                    '"show_stick_indicators": 0', '"a11y_flicker_reduce": 1',
-                   '"a11y_flashes": 1', '"drone": {', '"vtx_power_override": 0'):
+                   '"a11y_flashes": 1', '"flight_log": 0', '"drone": {',
+                   '"vtx_power_override": 0'):
         chk.check(needle in content, f"e2e settings: missing {needle}")
     for banned in ('"graphics"', '"hud_scale_pct"', '"osd_alpha_pct"',
                    '"internal_scale_pct"', '"resolution"', '"window_mode"', '"quality"'):
@@ -1951,7 +1953,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "e2e settings: summary save/first-run wrong")
     chk.check("settings_lang=1" in out and "settings_units=1" in out and
               "settings_hud=100" in out and "settings_osd=80" in out and
-              "settings_stick_mode=1" in out and "settings_indicators=0" in out,
+              "settings_stick_mode=1" in out and "settings_indicators=0" in out and
+              "settings_flight_log=0" in out,
               "e2e settings: mirror values wrong")
 
     r = run([app, "--headless", "--frames", "5", "--settings", str(settings)],
@@ -1966,6 +1969,155 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("gfx_loaded=1" in out and "gfx_migrated=0" in out and
               "gfx_preset=performance" in out and "gfx_scale=25" in out,
               "e2e settings: graphics not loaded from settings_graphics.json")
+    chk.check("settings_flight_log=0" in out,
+              "e2e settings: flight log default OFF not loaded")
+
+    # 3a) T-165: настройка «писать логи полёта» — default OFF (без output/logs),
+    #     миграция старых файлов (нет поля = OFF), UI-переключение/save/reload,
+    #     ON создаёт output/logs/.../flight.csv+meta.json, явные CLI-флаги важнее.
+    for stale_dir in (work / "t165_default_off", work / "t165_migration",
+                      work / "t165_ui_toggle", work / "t165_off_reload",
+                      work / "t165_cli_logs", work / "t165_cli_on_setting",
+                      work / "t165_on_no_cli"):
+        if stale_dir.exists():
+            shutil.rmtree(stale_dir, ignore_errors=True)
+    t165_off = work / "t165_default_off"
+    t165_off.mkdir(parents=True, exist_ok=True)
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save"], t165_off, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-165 off rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG_CONFIG enabled=0 csv=0" in out and
+              "settings_flight_log=0" in out,
+              "T-165 off: default log config not disabled")
+    chk.check("FLIGHT_LOG path=" not in out and "FLIGHT_LOG_SESSION" not in out,
+              "T-165 off: flight log unexpectedly written")
+    chk.check(not (t165_off / "output").exists(),
+              "T-165 off: output/ directory created with setting OFF")
+
+    t165_mig = work / "t165_migration"
+    t165_mig.mkdir(parents=True, exist_ok=True)
+    mig_settings = t165_mig / "settings_ui.json"
+    mig_settings.write_text(
+        '{"format_version": 1, "lang": "ru", "units": 1, "show_hints": 1, '
+        '"show_fps": 0, "stick_mode": 0, "show_stick_indicators": 1, "flags": 0}\n',
+        encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(mig_settings)],
+            t165_mig, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-165 migration rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("settings_source=loaded" in out and "settings_flight_log=0" in out and
+              "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out,
+              "T-165 migration: missing flight_log field not treated as OFF")
+    chk.check("FLIGHT_LOG path=" not in out and not (t165_mig / "output").exists(),
+              "T-165 migration: output created with absent field (should be OFF)")
+
+    t165_ui = work / "t165_ui_toggle"
+    t165_ui.mkdir(parents=True, exist_ok=True)
+    ui_settings = t165_ui / "settings_ui.json"
+    r = run([app, "--headless", "--scenario", "flight-log", "--frames", "60",
+             "--width", "640", "--height", "360", "--settings", str(ui_settings)],
+            t165_ui, timeout=90)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-165 UI toggle rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("SCENARIO name=flight-log frames=60" in out and
+              "SETTINGS_SAVED" in out and "ok=1" in out,
+              "T-165 UI toggle: scenario/save missing")
+    chk.check("settings_flight_log=1" in out and
+              "FLIGHT_LOG_CONFIG enabled=1 csv=1" in out and "source=ui" in out,
+              "T-165 UI toggle: setting not applied at runtime")
+    ui_content = ui_settings.read_text(encoding="utf-8") if ui_settings.exists() else ""
+    chk.check('"flight_log": 1' in ui_content,
+              "T-165 UI toggle: flight_log=1 not saved to settings_ui.json")
+    chk.check(not (t165_ui / "output").exists(),
+              "T-165 UI toggle: output created without a flight (must not)")
+
+    # Перезагрузка ON: stage4 создаёт output/logs/<date>/flight.csv + meta.json.
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(ui_settings)],
+            t165_ui, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-165 ON reload rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("settings_source=loaded" in out and "settings_flight_log=1" in out and
+              "FLIGHT_LOG_CONFIG enabled=1 csv=1" in out,
+              "T-165 ON reload: setting not loaded/applied")
+    chk.check("FLIGHT_LOG_SESSION dir=" in out and "FLIGHT_LOG path=" in out,
+              "T-165 ON reload: flight log session not started")
+    csvs = sorted((t165_ui / "output" / "logs").glob("*/flight.csv")) \
+        if (t165_ui / "output" / "logs").is_dir() else []
+    chk.check(len(csvs) >= 1, "T-165 ON reload: output/logs/*/flight.csv missing")
+    if csvs:
+        sess_dir = csvs[0].parent
+        csv_text = csvs[0].read_text(encoding="utf-8", errors="replace")
+        chk.check("t_ms,wall_time,wall_ms" in csv_text and csv_text.count("\n") > 10,
+                  "T-165 ON reload: flight.csv content invalid")
+        chk.check((sess_dir / "meta.json").exists(),
+                  "T-165 ON reload: meta.json missing")
+    if args.fc_backend == "betaflight":
+        chk.check(any((t165_ui / "output" / "logs").glob("*/flight.bbl")),
+                  "T-165 ON reload: Blackbox .bbl missing on betaflight build")
+
+    # Переключение ON -> OFF через UI и сохранение.
+    r = run([app, "--headless", "--scenario", "flight-log", "--frames", "60",
+             "--width", "640", "--height", "360", "--settings", str(ui_settings)],
+            t165_ui, timeout=90)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "settings_flight_log=0" in out and
+              "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out,
+              "T-165 UI toggle OFF: setting not turned off")
+    ui_content = ui_settings.read_text(encoding="utf-8") if ui_settings.exists() else ""
+    chk.check('"flight_log": 0' in ui_content,
+              "T-165 UI toggle OFF: flight_log=0 not saved")
+    t165_off2 = work / "t165_off_reload"
+    t165_off2.mkdir(parents=True, exist_ok=True)
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(ui_settings)],
+            t165_off2, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "settings_flight_log=0" in out and
+              "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out and
+              "FLIGHT_LOG path=" not in out,
+              "T-165 OFF reload: log not disabled after UI toggle OFF")
+    chk.check(not (t165_off2 / "output").exists(),
+              "T-165 OFF reload: output created with setting OFF")
+
+    # Явные CLI-флаги важнее настройки OFF: --flight-log включает, --no-flight-log
+    # выключает даже при ON.
+    logroot_cli = work / "t165_cli_logs"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(ui_settings),
+             f"--flight-log={logroot_cli}"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "FLIGHT_LOG_CONFIG enabled=1 csv=1" in out and
+              "source=cli" in out and "FLIGHT_LOG path=" in out and logroot_cli.is_dir(),
+              "T-165 CLI --flight-log: did not override OFF setting")
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(ui_settings),
+             "--flight-log", "--no-flight-log"], t165_off2, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out and
+              "source=cli" in out and "FLIGHT_LOG path=" not in out,
+              "T-165 CLI --no-flight-log: did not disable log")
+    logroot_on = work / "t165_cli_on_setting"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(ui_settings),
+             f"--flight-log={logroot_on}"], work, timeout=120)
+    chk.check(r.returncode == 0 and logroot_on.is_dir(),
+              "T-165 CLI --flight-log=<dir>: explicit dir failed")
+    # ON + --no-flight-log: отключает CSV даже при включённой настройке.
+    on_settings = t165_ui / "settings_ui_on.json"
+    on_settings.write_text('{"format_version": 1, "flight_log": 1}\n', encoding="utf-8")
+    t165_on_nocl = work / "t165_on_no_cli"
+    t165_on_nocl.mkdir(parents=True, exist_ok=True)
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--settings", str(on_settings),
+             "--no-flight-log"], t165_on_nocl, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "settings_flight_log=1" in out and
+              "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out and
+              "FLIGHT_LOG path=" not in out and not (t165_on_nocl / "output").exists(),
+              "T-165 ON + --no-flight-log: CLI did not override setting")
 
     bad_dir = work / "bad_settings"
     bad_dir.mkdir(parents=True, exist_ok=True)

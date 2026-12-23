@@ -145,7 +145,8 @@ typedef enum {
     SCEN_GFX_PRESETS, /* T-114: 7 пресетов, Custom, сброс к пресету, Ultra вручную */
     SCEN_LOADING,     /* T-149: реальный прогресс загрузки уровня и переход в полёт */
     SCEN_CAMERA,      /* T-159: FOV/tilt в настройках и стрелками в полёте */
-    SCEN_RX_ALWAYS    /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
+    SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
+    SCEN_FLIGHT_LOG   /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -424,6 +425,7 @@ static int app_flight_log_ensure_session(app_ctx *ctx);
 static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
                                     app_flight_log_row *row);
 static void app_flight_log_start_if_needed(app_ctx *ctx);
+static void app_sync_flight_log_from_ui(app_ctx *ctx);
 
 /* T-148: «пользователь в меню» — любой экран кроме FLIGHT, а также открытая
  * модалка поверх экрана. В меню полностью отключаются рендер сцены уровня и
@@ -1222,6 +1224,17 @@ static const scen_key g_keys_gfx_presets[] = {
     SCEN_KEY_PAIR(76, MT_APP_KEY_BACK)};
 #undef SCEN_KEY_PAIR
 
+/* T-165: сценарий «flight-log» — открыть настройки → вкладка «Интерфейс» →
+ * строка 5 «Писать логи полёта» → RIGHT (переключение) → BACK (сохранение). */
+static const scen_key g_keys_flight_log[] = {
+    {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_DOWN, 1},   {13, MT_APP_KEY_DOWN, 0},
+    {16, MT_APP_KEY_DOWN, 1},   {17, MT_APP_KEY_DOWN, 0},   {20, MT_APP_KEY_DOWN, 1},
+    {21, MT_APP_KEY_DOWN, 0},   {24, MT_APP_KEY_DOWN, 1},   {25, MT_APP_KEY_DOWN, 0},
+    {28, MT_APP_KEY_DOWN, 1},   {29, MT_APP_KEY_DOWN, 0},   {34, MT_APP_KEY_RIGHT, 1},
+    {35, MT_APP_KEY_RIGHT, 0},  {40, MT_APP_KEY_BACK, 1},   {41, MT_APP_KEY_BACK, 0},
+    {46, MT_APP_KEY_BACK, 1},   {47, MT_APP_KEY_BACK, 0}};
+
 static const scen_key g_keys_calib[] = {
     {5, MT_APP_KEY_DOWN, 1},
     {6, MT_APP_KEY_DOWN, 0},
@@ -1688,6 +1701,8 @@ static const char *scenario_name(app_scenario s) {
         return "camera";
     case SCEN_RX_ALWAYS:
         return "rx-always";
+    case SCEN_FLIGHT_LOG:
+        return "flight-log";
     default:
         return "none";
     }
@@ -1745,6 +1760,8 @@ static int scenario_default_frames(app_scenario s) {
         return 260;
     case SCEN_RX_ALWAYS:
         return 120;
+    case SCEN_FLIGHT_LOG:
+        return 60;
     default:
         return 60;
     }
@@ -4193,6 +4210,7 @@ static void app_poll_ui_events(app_ctx *ctx) {
         }
     }
     app_sync_gfx_from_ui(ctx);
+    app_sync_flight_log_from_ui(ctx);
 }
 
 /* ------------------------------------------------- T-151: лог полёта/BB */
@@ -4218,6 +4236,103 @@ static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
     for (i = 0; i < 4; i++) {
         row->motor[i] = s->fcout.motor_cmd[i];
         row->dshot[i] = s->fcout.dshot[i];
+    }
+}
+
+/* T-165: эффективные параметры лога полёта (CLI > настройка UI, default OFF). */
+static void app_flight_log_compute(const app_ctx *ctx, int *log_on, int *bb_on) {
+    const app_options *o = &ctx->opt;
+    int lg = ctx->settings.flight_log ? 1 : 0;
+    int bb;
+    if (o->flight_log_off)
+        lg = 0;
+    else if (o->flight_log_set)
+        lg = o->flight_log ? 1 : 0;
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    if (o->blackbox_off)
+        bb = 0;
+    else if (o->blackbox_explicit)
+        bb = 1;
+    else
+        bb = lg ? 1 : 0;
+#else
+    (void)o;
+    bb = 0;
+#endif
+    if (log_on)
+        *log_on = lg;
+    if (bb_on)
+        *bb_on = bb;
+}
+
+static const char *app_flight_log_source(const app_ctx *ctx) {
+    const app_options *o = &ctx->opt;
+    if (o->flight_log_off || o->flight_log_set)
+        return "cli";
+    if (o->blackbox_off || o->blackbox_explicit)
+        return "cli-blackbox";
+    return "setting";
+}
+
+static void app_init_flight_log(app_ctx *ctx) {
+    app_flight_log_cfg lcfg;
+    int log_on = 0;
+    int bb_on = 0;
+    if (!ctx)
+        return;
+    app_flight_log_compute(ctx, &log_on, &bb_on);
+    ctx->opt.flight_log = log_on;
+    ctx->opt.blackbox = bb_on;
+#ifndef MT_FC_BACKEND_BETAFLIGHT
+    if (ctx->opt.blackbox_explicit)
+        printf("mt_app: BLACKBOX_UNAVAILABLE backend=%s\n", app_backend_name());
+#endif
+    app_flight_log_cfg_init(&lcfg);
+    lcfg.enabled = (log_on || bb_on) ? 1 : 0;
+    lcfg.csv_enabled = log_on ? 1 : 0;
+    lcfg.blackbox_enabled = bb_on ? 1 : 0;
+    lcfg.root = ctx->opt.flight_log_dir ? ctx->opt.flight_log_dir : APP_FLIGHT_LOG_DEFAULT_ROOT;
+    lcfg.rate_hz = ctx->opt.flight_log_rate_hz;
+    lcfg.max_rows = ctx->opt.flight_log_max_rows;
+    lcfg.blackbox_out = ctx->opt.blackbox_out;
+    app_flight_log_init(&ctx->flog, &lcfg);
+    printf("mt_app: FLIGHT_LOG_CONFIG enabled=%d csv=%d blackbox=%d source=%s\n",
+           ctx->flog.cfg.enabled, ctx->flog.cfg.csv_enabled, ctx->flog.cfg.blackbox_enabled,
+           app_flight_log_source(ctx));
+}
+
+/* T-165: применение настройки, переключённой в UI во время запуска. */
+static void app_flight_log_apply_runtime(app_ctx *ctx) {
+    int log_on = 0;
+    int bb_on = 0;
+    if (!ctx)
+        return;
+    app_flight_log_compute(ctx, &log_on, &bb_on);
+    if (ctx->flog.cfg.csv_enabled != (log_on ? 1 : 0) ||
+        ctx->flog.cfg.blackbox_enabled != (bb_on ? 1 : 0) ||
+        ctx->flog.cfg.enabled != ((log_on || bb_on) ? 1 : 0)) {
+        if (ctx->flog.segment_open && !log_on) {
+            app_flight_log_event(&ctx->flog, "setting_off", NULL);
+            app_flight_log_segment_end(&ctx->flog, "setting_off");
+        }
+        ctx->flog.cfg.csv_enabled = log_on ? 1 : 0;
+        ctx->flog.cfg.blackbox_enabled = bb_on ? 1 : 0;
+        ctx->flog.cfg.enabled = (log_on || bb_on) ? 1 : 0;
+        ctx->opt.flight_log = log_on;
+        ctx->opt.blackbox = bb_on;
+        printf("mt_app: FLIGHT_LOG_CONFIG enabled=%d csv=%d blackbox=%d source=ui\n",
+               ctx->flog.cfg.enabled, ctx->flog.cfg.csv_enabled, ctx->flog.cfg.blackbox_enabled);
+    }
+}
+
+static void app_sync_flight_log_from_ui(app_ctx *ctx) {
+    uint8_t v;
+    if (!ctx || !ctx->ui || !ctx->ui_ready)
+        return;
+    v = ui_flight_log_get(ctx->ui);
+    if (ctx->settings.flight_log != v) {
+        ctx->settings.flight_log = v;
+        app_flight_log_apply_runtime(ctx);
     }
 }
 
@@ -4592,6 +4707,7 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
     if (req & UI_REQ_SAVE_SETTINGS) {
         int ok = 0;
         app_sync_gfx_from_ui(ctx);
+        app_sync_flight_log_from_ui(ctx);
         if (ctx->ui) {
             uint8_t fl = 1u, fls = 1u;
             ui_a11y_get(ctx->ui, &fl, &fls);
@@ -4765,6 +4881,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
     case SCEN_RX_ALWAYS:
         keys = g_keys_input;
         n = sizeof(g_keys_input) / sizeof(g_keys_input[0]);
+        break;
+    case SCEN_FLIGHT_LOG:
+        keys = g_keys_flight_log;
+        n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
     default:
         break;
@@ -4996,7 +5116,8 @@ static void usage(FILE *out) {
             "              [--scenario "
             "none|stage4|stage4-bando|settings|settings-gfx|gfx-presets|calib|input|quit|"
             "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
-             "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always]\n"
+             "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
+             "flight-log]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -5038,9 +5159,9 @@ static void usage(FILE *out) {
             "         силы contrast/presharp 0..2 (переопределяют --visibility-strength)\n"
             "  --frames 0 (по умолчанию в окне без сценария): до закрытия окна\n"
             "  --flight-log[=<dir>]: CSV-лог полёта в <dir>/<YYYYMMDD-HHMMSS>/flight.csv\n"
-            "         (по умолчанию <dir>=output/logs; включён в интерактивном окне\n"
-            "         без --frames/сценария, в headless/e2e выключен;\n"
-            "         --no-flight-log отключает)\n"
+            "         (по умолчанию <dir>=output/logs; по умолчанию ВЫКЛ — включается\n"
+            "         настройкой UI «Писать логи полёта» или этим флагом;\n"
+            "         --no-flight-log отключает всегда и имеет приоритет)\n"
             "  --flight-log-rate: частота сэмплов, Гц (1..1000, делит 1000 и 8000; 1000 => 1 мс)\n"
             "  --flight-log-max-rows: лимит строк на сегмент (по умолчанию %llu)\n"
             "  --blackbox/--no-blackbox: Blackbox .bbl (Betaflight-сборка; по умолчанию\n"
@@ -5173,6 +5294,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_CAMERA;
     else if (strcmp(s, "rx-always") == 0)
         *out = SCEN_RX_ALWAYS;
+    else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
+        *out = SCEN_FLIGHT_LOG;
     else
         return 0;
     return 1;
@@ -5434,7 +5557,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "gl_assets=%d "
         "asset_vram=%u settings_source=%s settings_lang=%u settings_units=%u "
         "settings_hud=%u settings_osd=%u settings_stick_mode=%u settings_indicators=%u "
-        "settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u "
+        "settings_flight_log=%u settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u "
         "calibration_loaded=%d calibration_saved=%u "
         "cal_required=%d cal_valid=%d cal_blocked=%d cal_found=%d cal_shared=%d "
         "cal_center_warn=%d cal_blocked_ticks=%u cal_flight_blocked=%u cal_key=%s cal_kind=%s "
@@ -5465,6 +5588,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.s.lang, (unsigned)ctx->settings.s.units,
         (unsigned)ctx->settings.s.hud_scale_pct, (unsigned)ctx->settings.s.osd_alpha_pct,
         (unsigned)ctx->settings.s.stick_mode, (unsigned)ctx->settings.s.show_stick_indicators,
+        (unsigned)ctx->settings.flight_log,
         (unsigned)ctx->settings.saves, (unsigned)ctx->settings.hid_saves, ctx->hid_profile_loaded,
         ctx->settings.calibration_loaded, (unsigned)ctx->settings.calibration_saves,
         ctx->hid_cal_required, ctx->hid_cal_valid, ctx->hid_cal_blocked,
@@ -5737,27 +5861,9 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
-    if (o->flight_log_off) {
-        o->flight_log = 0;
-    } else if (!o->flight_log_set) {
-        /* Интерактивный desktop-запуск (окно до закрытия, без сценария/лимита
-         * кадров) — лог включён по умолчанию; headless/e2e/GL-тренировки с
-         * --frames и perf-прогоны — выключен. */
-        o->flight_log =
-            (!o->headless && o->scenario == SCEN_NONE && !o->frames_set) ? 1 : 0;
-    }
-#ifdef MT_FC_BACKEND_BETAFLIGHT
-    if (o->blackbox_off)
-        o->blackbox = 0;
-    else if (o->blackbox_explicit)
-        o->blackbox = 1;
-    else
-        o->blackbox = o->flight_log ? 1 : 0;
-#else
-    o->blackbox = 0;
-    if (o->blackbox_explicit)
-        printf("mt_app: BLACKBOX_UNAVAILABLE backend=%s\n", app_backend_name());
-#endif
+    /* T-165: итоговое включение лога полёта определяется после загрузки
+     * settings_ui.json (app_init_flight_log): по умолчанию ВЫКЛ; явные
+     * --flight-log/--no-flight-log/--blackbox имеют приоритет. */
     if (o->visibility_strength_set) {
         if ((o->visibility_mode == APP_VIS_CONTRAST ||
              o->visibility_mode == APP_VIS_CONTRAST_PRESHARP) &&
@@ -5813,18 +5919,6 @@ int main(int argc, char **argv) {
     }
 
     mt_fp_env_init();
-    {
-        app_flight_log_cfg lcfg;
-        app_flight_log_cfg_init(&lcfg);
-        lcfg.enabled = (o->flight_log || o->blackbox) ? 1 : 0;
-        lcfg.csv_enabled = o->flight_log ? 1 : 0;
-        lcfg.blackbox_enabled = o->blackbox ? 1 : 0;
-        lcfg.root = o->flight_log_dir ? o->flight_log_dir : APP_FLIGHT_LOG_DEFAULT_ROOT;
-        lcfg.rate_hz = o->flight_log_rate_hz;
-        lcfg.max_rows = o->flight_log_max_rows;
-        lcfg.blackbox_out = o->blackbox_out;
-        app_flight_log_init(&ctx.flog, &lcfg);
-    }
 #ifdef MT_FC_BACKEND_BETAFLIGHT
     app_bf_nvm_configure(o);
 #endif
@@ -5838,6 +5932,8 @@ int main(int argc, char **argv) {
     /* T-098: настройки из settings_ui.json применяются до/при создании окна и
      * rr_init; явные CLI-опции имеют приоритет. */
     app_apply_settings_to_options(&ctx);
+    /* T-165: лог полёта — после загрузки settings_ui.json (по умолчанию ВЫКЛ). */
+    app_init_flight_log(&ctx);
 
     /* T-102 (PP5, Q9): контроллер горячего моста Betaflight Configurator
      * (в cleanroom/stub-сборке недоступен и помечен в UI). */

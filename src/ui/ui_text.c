@@ -246,6 +246,12 @@ static const ui_tr_entry g_tr[] = {
     {"set.osd_alpha", "Прозрачность OSD", "OSD opacity"},
     {"set.hints", "Подсказки", "Hints"},
     {"set.show_fps", "Показывать FPS", "Show FPS"},
+    {"set.flight_log", "Писать логи полёта", "Write flight logs"},
+    {"set.flight_log_tip",
+     "Сохранять диагностический CSV-лог полёта (output/logs/<дата>/flight.csv и meta.json). "
+     "По умолчанию ВЫКЛ. Явные --flight-log / --no-flight-log имеют приоритет.",
+     "Save a diagnostic flight CSV log (output/logs/<date>/flight.csv and meta.json). "
+     "OFF by default. Explicit --flight-log / --no-flight-log take priority."},
     {"set.anim", "Анимации UI", "UI animations"},
     {"set.audio", "Звук", "Audio"},
     {"set.audio_off", "ВЫКЛ · POST-MVP", "OFF · POST-MVP"},

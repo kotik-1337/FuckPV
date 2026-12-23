@@ -655,3 +655,15 @@ void ui_drone_info_get(const ui_ctx *ctx, ui_drone_info *out) {
     out->has_info = ctx->drone_info_valid;
     out->pid_valid = ctx->drone_pid_valid;
 }
+
+/* --------------------------------------------- логи полёта (T-165) */
+
+uint8_t ui_flight_log_get(const ui_ctx *ctx) {
+    return (ctx && ctx->flight_log) ? 1u : 0u;
+}
+
+void ui_flight_log_set(ui_ctx *ctx, uint8_t enabled) {
+    if (!ctx)
+        return;
+    ctx->flight_log = enabled ? 1u : 0u;
+}
