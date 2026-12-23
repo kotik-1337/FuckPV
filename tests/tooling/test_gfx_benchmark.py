@@ -641,6 +641,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     )
     joined = " ".join(cmd)
     for token in (
+        f"--data-dir {Path('C:/bench/data')}",
         "--scenario stage4-bando",
         "--frames 140",
         "--vsync 0",
@@ -931,6 +932,11 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
         "--vsync" in sample_cmd and "0" in sample_cmd and "--profile" in sample_cmd,
         "--dry-run sample cmd",
     )
+    chk.check(
+        "--data-dir" in sample_cmd
+        and sample_cmd[sample_cmd.index("--data-dir") + 1] == str(mini_data),
+        f"--dry-run sample cmd --data-dir: {sample_cmd}",
+    )
     chk.check(not marker.exists(), "--dry-run must not launch exe")
     chk.check(not (out_dir / "dry-sess").exists(), "--dry-run must not create session dir")
 
@@ -1047,6 +1053,11 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check(ok_row["config_id"] == "A" and ok_row["repeat"] == 1, "ok row cfg/repeat")
     chk.check(ok_row["settings"]["internal_scale_pct"] == 25, "ok row settings snapshot")
     chk.check("--window-mode window" in " ".join(ok_row["command"]), "ok row command window")
+    chk.check(
+        "--data-dir" in ok_row["command"]
+        and ok_row["command"][ok_row["command"].index("--data-dir") + 1] == str(mini_data),
+        f"ok row command --data-dir: {ok_row['command']}",
+    )
     chk.check("--window-mode borderless" in " ".join(records[3]["command"]),
               "borderless row command")
     chk.check("--vsync 0" in " ".join(ok_row["command"]), "command vsync 0")
@@ -1642,6 +1653,8 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
         chk.check(forbidden not in raw_text, f"short csv contains forbidden token {forbidden!r}")
     chk.check(len(marker.read_text(encoding="utf-8").splitlines()) == 4,
               "short invoked fake exe 1 warmup + 3 measured")
+    chk.check("--data-dir" in marker.read_text(encoding="utf-8"),
+              "short command passes --data-dir")
 
     # Повторный запуск: append в тот же единственный файл, заголовок один раз.
     r2 = run_cmd(
@@ -1863,6 +1876,61 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
               "manifest files include short launchers")
     chk.check("python/Lib/site-packages/big.py" not in paths, "manifest excludes site-packages")
     chk.check(manifest.get("bundle_size_bytes", 0) > 0, "manifest bundle size")
+    manifest_text = (dest / "MANIFEST.json").read_text(encoding="utf-8")
+
+    def _absolute_strings(obj, prefix=""):
+        found = []
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                found.extend(_absolute_strings(value, f"{prefix}.{key}" if prefix else key))
+        elif isinstance(obj, list):
+            for idx, value in enumerate(obj):
+                found.extend(_absolute_strings(value, f"{prefix}[{idx}]"))
+        elif isinstance(obj, str):
+            if re.match(r"^[A-Za-z]:[\\/]", obj) or obj.startswith(("/", "\\")):
+                found.append((prefix, obj))
+        return found
+
+    abs_entries = _absolute_strings(manifest)
+    chk.check(not abs_entries, f"manifest contains absolute paths: {abs_entries}")
+    for build_path in (str(mini_repo), str(fake_exe), str(runtime), str(dest)):
+        chk.check(build_path not in manifest_text,
+                  f"manifest leaks build-machine path {build_path}")
+    chk.check(manifest.get("source_repo") == mini_repo.name, "manifest source_repo logical name")
+    chk.check(manifest.get("exe_source") == fake_exe.name, "manifest exe_source logical name")
+    chk.check(manifest.get("data_source") == mini_repo.name, "manifest data_source logical name")
+    chk.check("source" not in manifest.get("python_runtime", {}),
+              "manifest python_runtime must not expose absolute source path")
+
+    # Упакованный бенчмарк без явного --data-dir находит данные рядом с собой
+    # и передаёт --data-dir в mt_app (T-174).
+    bundle_dry = work / "bundle_dry"
+    r_dry = run_cmd(
+        [
+            sys.executable, str(dest / "mt_gfx_bench.py"), "--dry-run",
+            "--exe", str(dest / "mt_app.exe"), "--out-dir", str(bundle_dry),
+            "--no-meta-probe", "--session-id", "bundle_dry",
+        ],
+        cwd=work,
+    )
+    chk.check(r_dry.returncode == 0,
+              f"bundle dry-run rc={r_dry.returncode}: {r_dry.stderr}\n{r_dry.stdout}")
+    chk.check(f"data_dir={dest / 'data'}" in r_dry.stdout,
+              f"bundle dry-run resolves bundled data dir: {r_dry.stdout}")
+    bundle_sample_line = next(
+        (ln for ln in r_dry.stdout.splitlines() if ln.startswith("sample_command=")), ""
+    )
+    bundle_cmd = (
+        json.loads(bundle_sample_line[len("sample_command="):]) if bundle_sample_line else []
+    )
+    chk.check(
+        "--data-dir" in bundle_cmd
+        and bundle_cmd[bundle_cmd.index("--data-dir") + 1] == str(dest / "data"),
+        f"bundle sample command --data-dir: {bundle_cmd}",
+    )
+    chk.check(bundle_cmd and bundle_cmd[0] == str(dest / "mt_app.exe"),
+              "bundle sample command exe path")
+    chk.check(not bundle_dry.exists(), "bundle dry-run creates no output")
 
     r2 = run_cmd(base_cmd)
     chk.check(r2.returncode == 2, "package existing dest requires --force")

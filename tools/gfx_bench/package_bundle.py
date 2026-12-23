@@ -180,7 +180,6 @@ def copy_python_runtime(src_root: Path, dest_python: Path) -> dict:
     version = _runtime_version(src_root)
     return {
         "included": True,
-        "source": str(src_root),
         "version": version,
         "exe": "python/python.exe",
         "dlls": dll_names,
@@ -246,9 +245,11 @@ def build_bundle(
         "timestamp_iso": ts,
         "epoch_ms": epoch_ms,
         "tool": {"name": core.TOOL_NAME, "version": core.TOOL_VERSION},
-        "source_repo": str(repo),
-        "exe_source": str(exe),
-        "data_source": str(data_dir),
+        # Только логические/относительные имена: манифест переносимого комплекта
+        # не должен содержать абсолютные пути машины сборки.
+        "source_repo": repo.name or "repo",
+        "exe_source": exe.name,
+        "data_source": data_dir.name or "data",
         "python_runtime": python_info,
         "bundle_size_bytes": total_bytes,
         "files": files,
