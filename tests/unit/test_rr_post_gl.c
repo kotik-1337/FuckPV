@@ -158,9 +158,10 @@ static int render_capture(const rr_frame_desc* fd, unsigned char* pixels,
     return 1;
 }
 
-#ifdef _WIN32
-/* T-166: read the presented default framebuffer (top-down RGBA) for the
- * NO_POST presentation regression check (Windows hidden window is W x H). */
+/* T-166/T-170: read the presented default framebuffer (top-down RGBA) at
+ * W x H. Defined on all platforms so the T-170 NO_POST UI scale checks compile
+ * everywhere; on non-Windows the headless pbuffer (1x1) returns to done
+ * before the readback checks run. */
 static int read_default_fb(unsigned char* pixels) {
     const rr_gl_api* gl = rr__core_gl();
     int y;
@@ -177,7 +178,6 @@ static int read_default_fb(unsigned char* pixels) {
     gl->bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
     return 1;
 }
-#endif
 
 static void fill_analog(mt_analog_params* a) {
     memset(a, 0, sizeof(*a));
