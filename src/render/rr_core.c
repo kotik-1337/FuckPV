@@ -5906,15 +5906,12 @@ static rr_status frame_emit_post_blit(rr_frame_ctx* ctx,
  * NOT fused: on the 9600 GT evaluating them at 1080p measured +3..+7 ms
  * versus the internal-RT post_vtx pass, so those configs keep the legacy
  * post_vtx -> postB -> post_grade chain (also kept by the legacy hook). */
-static rr_status frame_emit_post_final(rr_frame_ctx* ctx,
-                                       const rr_frame_desc* f,
-                                       rr_gl_uint src_tex,
-                                       const uint32_t present_vp[4]) {
+static rr_status frame_emit_post_final_variant(rr_frame_ctx* ctx,
+                                               const rr_frame_desc* f,
+                                               rr_gl_uint src_tex,
+                                               const uint32_t present_vp[4],
+                                               int scanlines, int dither) {
     rr_shader_program* prog = NULL;
-    uint32_t effects = g_post_controls.effects;
-    int scanlines = (g_quality == RR_QUALITY_HIGH) &&
-                    ((effects & RR__POST_FX_CRT) != 0u);
-    int dither = (effects & RR__POST_FX_DITHER) != 0u;
     const char* variant =
         rr__core_post_select_final_variant("clean", scanlines, dither);
     rr_status st;
@@ -5963,6 +5960,18 @@ static rr_status frame_emit_post_final(rr_frame_ctx* ctx,
     ctx->draw_calls++;
     ctx->triangles += 2u;
     return RR_OK;
+}
+
+static rr_status frame_emit_post_final(rr_frame_ctx* ctx,
+                                       const rr_frame_desc* f,
+                                       rr_gl_uint src_tex,
+                                       const uint32_t present_vp[4]) {
+    uint32_t effects = g_post_controls.effects;
+    int scanlines = (g_quality == RR_QUALITY_HIGH) &&
+                    ((effects & RR__POST_FX_CRT) != 0u);
+    int dither = (effects & RR__POST_FX_DITHER) != 0u;
+    return frame_emit_post_final_variant(ctx, f, src_tex, present_vp, scanlines,
+                                         dither);
 }
 
 /* Pass 3 (ADR-035): grade/display — lift/gamma/gain, scanlines (HIGH only),
@@ -6029,6 +6038,21 @@ static rr_status frame_emit_post_grade(rr_frame_ctx* ctx,
     g_gl.draw_arrays(RR_GL_TRIANGLES, 0, 6);
     ctx->draw_calls++;
     ctx->triangles += 2u;
+    return RR_OK;
+}
+
+/* T-166: present the NO_POST scene target to the default framebuffer. Post
+ * presentation normally happens in the last enabled pass; with all passes
+ * disabled the frame stayed in FBO scene, so the window kept showing the last
+ * menu/loading frame. Hardware blit is available on GL 3.0 / EXT contexts;
+ * the scene target stays unchanged for rr_capture in NO_POST mode. */
+static rr_status frame_present_no_post(rr_frame_ctx* ctx,
+                                       const rr_frame_desc* f,
+                                       const uint32_t present_vp[4]) {
+    (void)f;
+    if (g_gl.blit_framebuffer != NULL) {
+        return frame_emit_post_blit(ctx, g_rt.fbo.scene, present_vp);
+    }
     return RR_OK;
 }
 
@@ -7099,9 +7123,11 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             st = post_update_lut(f->cam.lens_k1, f->cam.lens_k2);
             if (st != RR_OK) return (mt_status)st;
         }
-        st = frame_compute_present_vp(vp, present_vp);
-        if (st != RR_OK) return (mt_status)st;
     }
+    /* T-166: NO_POST also presents into the default framebuffer (see
+     * frame_present_no_post); compute the presented rect for both paths. */
+    st = frame_compute_present_vp(vp, present_vp);
+    if (st != RR_OK) return (mt_status)st;
 
     memset(&fb, 0, sizeof(fb));
     fb.lv = g_level_owned;
@@ -7358,6 +7384,15 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
         ui_drawn = 1;
         (void)ui_drawn;
+    }
+
+    if (!post_enabled) {
+        st = frame_present_no_post(&ctx, f, present_vp);
+        if (st != RR_OK) {
+            frame_disable_all_attribs(&ctx);
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+            return (mt_status)st;
+        }
     }
 
     if (post_enabled) {

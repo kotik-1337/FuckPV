@@ -158,6 +158,25 @@ static int render_capture(const rr_frame_desc* fd, unsigned char* pixels,
     return 1;
 }
 
+/* T-166: read the presented default framebuffer (top-down RGBA) for the
+ * NO_POST presentation regression check (Windows hidden window is W x H). */
+static int read_default_fb(unsigned char* pixels) {
+    const rr_gl_api* gl = rr__core_gl();
+    int y;
+    if (!gl || !gl->bind_framebuffer || !gl->read_pixels ||
+        !gl->pixel_storei)
+        return 0;
+    gl->bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+    gl->pixel_storei(RR_GL_PACK_ALIGNMENT, 1);
+    for (y = 0; y < H; y++) {
+        gl->read_pixels(0, H - 1 - y, W, 1, RR_GL_RGBA,
+                        RR_GL_UNSIGNED_BYTE,
+                        pixels + (size_t)y * (size_t)W * 4u);
+    }
+    gl->bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+    return 1;
+}
+
 static void fill_analog(mt_analog_params* a) {
     memset(a, 0, sizeof(*a));
     a->noise = 0.6f;
@@ -520,6 +539,11 @@ int main(int argc, char** argv) {
     fd.flags = RR_FLAG_CAPTURE | RR_FLAG_NO_POST;
     fd.analog = NULL;
     CHECK(render_capture(&fd, pix_a, pix_cap, &h0), "NO_POST render 0");
+#ifdef _WIN32
+    CHECK(read_default_fb(pix_c), "T-166 default framebuffer readback");
+    CHECK(memcmp(pix_c, pix_a, pix_cap) == 0,
+          "T-166 NO_POST presents scene in default framebuffer");
+#endif
     CHECK(render_capture(&fd, pix_b, pix_cap, &h1), "NO_POST render 1");
     CHECK(h0 == h1 && memcmp(pix_a, pix_b, pix_cap) == 0,
           "NO_POST deterministic bit-exact");
