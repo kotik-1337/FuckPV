@@ -4938,6 +4938,7 @@ static void test_frame_post_analog_ui(void) {
     int sn2 = 0;
     int loc;
     int i;
+    int scene_fbo;
 
     ensure_clean();
     rr_reset_stats();
@@ -4990,6 +4991,8 @@ static void test_frame_post_analog_ui(void) {
               mock_calls[EV_TEX_IMAGE2D] == 0 &&
               mock_calls[EV_DRAW_ARRAYS] == 1,
           "NO_POST emits no post GL work");
+    scene_fbo = mock_draws[0].fbo;
+    CHECK(scene_fbo != 0, "NO_POST mock scene FBO bound");
     reset_event_log();
     memset(&img, 0, sizeof(img));
     img.struct_size = (uint32_t)sizeof(img);
@@ -5000,7 +5003,8 @@ static void test_frame_post_analog_ui(void) {
     img.data = cap;
     img.capacity = sizeof(cap);
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "NO_POST capture ok");
-    CHECK(mock_read_pixels_fbo == 0, "T-175: NO_POST capture reads default FB");
+    CHECK(mock_read_pixels_fbo == scene_fbo,
+          "T-175 fix: NO_POST without blit captures scene FBO");
 
     /* First post frame (lazy resources + shaders), clean analog=NULL. */
     test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_CAPTURE);
@@ -5332,8 +5336,9 @@ static void test_frame_post_analog_ui(void) {
               "ended one-quad list drawn");
     }
 
-    /* T-175: UI under NO_POST is drawn in the default framebuffer at the
-     * presented rect (after the scene present) and captured from there. */
+    /* T-175 fix: UI under NO_POST without blit (mock GL has no
+     * blit_framebuffer) stays in the scene FBO at the RT viewport and is
+     * captured from there; the default framebuffer is never touched. */
     fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI | RR_FLAG_NO_POST;
     reset_event_log();
     CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "NO_POST + UI frame");
@@ -5342,6 +5347,11 @@ static void test_frame_post_analog_ui(void) {
           "NO_POST + one UI quad stats");
     CHECK(mock_calls[EV_TEX_IMAGE2D] == 0 && mock_calls[EV_GEN_TEXTURES] == 0,
           "NO_POST + UI runs no post passes");
+    scene_fbo = mock_draws[0].fbo;
+    CHECK(scene_fbo != 0 && mock_draw_count == 4 &&
+              mock_draws[3].fbo == scene_fbo && mock_draws[3].vp_w == 320 &&
+              mock_draws[3].vp_h == 240,
+          "T-175 fix: NO_POST UI without blit draws into scene FBO");
     reset_event_log();
     memset(&img, 0, sizeof(img));
     img.struct_size = (uint32_t)sizeof(img);
@@ -5352,7 +5362,8 @@ static void test_frame_post_analog_ui(void) {
     img.data = cap;
     img.capacity = sizeof(cap);
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "NO_POST+UI capture ok");
-    CHECK(mock_read_pixels_fbo == 0, "T-175: NO_POST+UI capture reads default FB");
+    CHECK(mock_read_pixels_fbo == scene_fbo,
+          "T-175 fix: NO_POST+UI capture reads scene FBO without blit");
 
     /* Cleanup frees post resources, UI texture and programs. */
     rr_release_texture(tex_id);
@@ -6235,6 +6246,7 @@ static void test_frame_osd_composite(void) {
     int loc;
     int i;
     int before_bd;
+    int scene_fbo;
     uint32_t r;
     uint32_t c;
 
@@ -6408,7 +6420,8 @@ static void test_frame_osd_composite(void) {
               mock_draws[3].count == 6 && mock_draws[3].vbo == vbo_id &&
               mock_draws[3].first == 0,
           "osd one draw_arrays from glyph VBO");
-    CHECK(mock_draws[3].fbo != 0 && mock_draws[3].fbo == mock_draws[0].fbo &&
+    scene_fbo = mock_draws[0].fbo;
+    CHECK(mock_draws[3].fbo != 0 && mock_draws[3].fbo == scene_fbo &&
               mock_draws[3].vp_w == 320 && mock_draws[3].vp_h == 240,
           "NO_POST OSD target is scene FBO at frame viewport");
     CHECK(mock_live_programs == 4 && mock_draws[3].program > 0,
@@ -6463,7 +6476,8 @@ static void test_frame_osd_composite(void) {
     img.capacity = sizeof(cap);
     reset_event_log();
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "osd NO_POST capture ok");
-    CHECK(mock_read_pixels_fbo == 0, "T-175: osd NO_POST capture reads default FB");
+    CHECK(mock_read_pixels_fbo == scene_fbo,
+          "T-175 fix: osd NO_POST capture reads scene FBO without blit");
 
     /* Palette/invert are uniforms: they do not rebuild the VBO. */
     reset_event_log();
@@ -6669,8 +6683,8 @@ static void test_frame_osd_composite(void) {
               st.triangles == st_base.triangles,
           "RR_FLAG_OSD_READABLE without OSD flag keeps stats");
 
-    /* T-175: readable + NO_POST: OSD after the scene present in the default
-     * framebuffer at the presented rect (crisp, independent of internal scale). */
+    /* T-175 fix: readable + NO_POST without blit stays on the scene FBO at
+     * the RT viewport; with blit (t170) it uses the default FB presented rect. */
     fd.flags = RR_FLAG_CAPTURE | RR_FLAG_NO_POST | RR_FLAG_OSD |
                RR_FLAG_OSD_READABLE;
     reset_event_log();
@@ -6680,8 +6694,8 @@ static void test_frame_osd_composite(void) {
     CHECK(st.draw_calls == 4u && st.triangles == 28u,
           "readable NO_POST OSD stats");
     CHECK(mock_draw_count == 4 && mock_draws[3].vbo == vbo_id &&
-              mock_draws[3].fbo == 0,
-          "T-175: readable NO_POST OSD drawn in default FB");
+              mock_draws[3].fbo == scene_fbo,
+          "T-175 fix: readable NO_POST OSD drawn in scene FBO without blit");
 
     /* Disabled OSD or desc.osd == NULL: safe no-op. */
     rr_osd_set_enabled(0u);
@@ -9210,6 +9224,110 @@ static void test_no_post_ui_scale_t170(void) {
     }
 }
 
+/* T-175 fix: on GL 2.1 / Mesa llvmpipe (no EXT_framebuffer_blit) the NO_POST
+ * present is a no-op, so the default framebuffer stays black. The fallback
+ * must keep readable UI and rr_capture on the scene FBO at the RT viewport,
+ * matching pre-T-175 capture behaviour while blit-capable contexts (Windows
+ * GL 3.0, t166/t170 tests) keep the presented-rect default FB path. */
+static void test_no_post_no_blit_capture_t175fix(void) {
+    rr_gl_api gl;
+    rr_config cfg;
+    rr_level_gpu* lvl;
+    rr_frame_desc fd;
+    rr_stats st;
+    rr_draw_list* dl;
+    rr_draw_cmd c;
+    rr_image img;
+    static uint8_t cap[160 * 120 * 4];
+    uint32_t id;
+    int scene_fbo;
+    int i;
+
+    ensure_clean();
+    rr__core_post_controls_reset();
+    rr__core_visibility_controls_reset();
+    rr__core_post_legacy_final_set(0);
+    gl = make_mock_gl();
+    gl.blit_framebuffer = NULL; /* GL 2.1 context without FBO blit */
+    CHECK(rr__core_bind_gl(&gl) == RR_OK, "t175fix bind");
+    reset_mock();
+    cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, 50, RR_SHADER_GLSL120);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "t175fix init");
+    lvl = test_load_level("tests/fixtures/rr_ref/synthetic_assets.mtlvl");
+    CHECK(lvl != NULL, "t175fix synthetic loaded");
+    if (!lvl) {
+        rr_shutdown();
+        (void)rr__core_unbind_gl();
+        return;
+    }
+    CHECK(rr_upload_level(lvl) == (mt_status)RR_OK, "t175fix upload");
+    id = rr_level_id();
+
+    dl = rr_draw_list_begin(RR_PASS_UI);
+    CHECK(dl != NULL, "t175fix ui begin");
+    if (dl) {
+        memset(&c, 0, sizeof(c));
+        c.struct_size = (uint32_t)sizeof(c);
+        c.kind = (uint32_t)RR_CMD_QUAD;
+        c.layer = 10u;
+        c.rect[0] = 0.0f;
+        c.rect[1] = 0.0f;
+        c.rect[2] = 320.0f;
+        c.rect[3] = 40.0f;
+        c.color = 0xFFFF0000u;
+        CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK,
+              "t175fix ui push");
+        rr_draw_list_end(dl);
+    }
+
+    test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0,
+                    RR_FLAG_CAPTURE | RR_FLAG_NO_POST | RR_FLAG_UI);
+    reset_event_log();
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t175fix NO_POST frame");
+    fetch_stats(&st);
+    CHECK(st.draw_calls == 4u && st.triangles == 28u,
+          "t175fix NO_POST+UI stats");
+    CHECK(mock_blit_calls == 0, "t175fix no blit attempted");
+    scene_fbo = mock_draws[0].fbo;
+    CHECK(scene_fbo != 0 && mock_draw_count == 4 &&
+              mock_draws[3].fbo == scene_fbo && mock_draws[3].vp_w == 160 &&
+              mock_draws[3].vp_h == 120,
+          "t175fix UI drawn into scene FBO at RT viewport (50%)");
+    for (i = 0; i < mock_draw_count; i++) {
+        CHECK(mock_draws[i].fbo == scene_fbo,
+              "t175fix no scene/UI draw touches default FB");
+    }
+
+    memset(&img, 0, sizeof(img));
+    img.struct_size = (uint32_t)sizeof(img);
+    img.width = 320;
+    img.height = 240;
+    img.stride = 320 * 4;
+    img.format = 0u;
+    img.data = cap;
+    img.capacity = sizeof(cap);
+    CHECK(rr_capture(&img) == (mt_status)RR_ERR_INVALID,
+          "t175fix capture rejects backbuffer size larger than RT viewport");
+
+    memset(&img, 0, sizeof(img));
+    img.struct_size = (uint32_t)sizeof(img);
+    img.width = 160;
+    img.height = 120;
+    img.stride = 160 * 4;
+    img.format = 0u;
+    img.data = cap;
+    img.capacity = sizeof(cap);
+    reset_event_log();
+    CHECK(rr_capture(&img) == (mt_status)RR_OK, "t175fix scene capture ok");
+    CHECK(mock_read_pixels_fbo == scene_fbo,
+          "t175fix NO_POST without blit captures scene FBO");
+
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "t175fix unbind");
+    rr_level_free(lvl);
+    rr__core_post_controls_reset();
+}
+
 #endif /* !__EMSCRIPTEN__ */
 
 int main(void) {
@@ -9250,6 +9368,7 @@ int main(void) {
     test_render_ui_only_t148();
     test_no_post_present_t166();
     test_no_post_ui_scale_t170();
+    test_no_post_no_blit_capture_t175fix();
 #else
     printf("level fixture tests skipped under Emscripten (no raw FS)\n");
 #endif
