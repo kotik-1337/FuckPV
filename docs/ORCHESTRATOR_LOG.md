@@ -2426,3 +2426,12 @@
 - decisions: T-166/T-167/T-168 done; CI на финальном main после волны проверяется один раз; пересборка CR/BF (`build/windows-clangcl-cleanroom`, `build/windows-clangcl`) и упаковка `tools/gfx_bench/package_bundle.py` в `output/t137-benchmark` с новым `mt_app.exe`
 - next: Дождаться/проверить финальный CI на main; при падении — один фикс; собрать CR/BF и бенчмарк; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 остаются в плане
 - refs: T-166; PR #179; a6a8cb2; T-167; PR #177; c025c92; T-168; PR #178; 5b66fd2; L-229
+
+## L-231 — 2026-12-23 — Фикс Linux-сборки T-166 (PR #180); финальный CI зелёный; CR/BF/бенчмарк пересобраны
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Починить падение Linux CI после T-166; дождаться/проверить финальный CI main; положить пересобранные CR/BF и графический бенчмарк в output
+- files: docs/ORCHESTRATOR_LOG.md; tests/unit/test_rr_post_gl.c; output/cr-bf-2026-12-23/; output/t137-benchmark/
+- checks: PR #180 squash-merged `38b3722` (`read_default_fb` обёрнут в `#ifdef _WIN32`, иначе `-Werror=unused-function` на Linux); CI main `38b3722` после перезапуска упавшего job: success (run 51344586564), betaflight-desktop run 51344586715 success; локально собраны CR (`E5C3F244…`) и BF (`C8F5DE78…`) `mt_app.exe`, скопированы в `output/cr-bf-2026-12-23/{cleanroom,betaflight}/` вместе с `mt_sim.exe`; `output/t137-benchmark` пересобран `package_bundle.py --force` (new `mt_app.exe`, 667 files, 29.45 MB); `test_gfx_benchmark.py` PASS 5955 проверок
+- decisions: T-166/T-167/T-168 done; CI-фикс T-166 выполнен отдельным PR #180; известный флейк `ground_support_test` (cp_step 25.2 us/tick при бюджете 25) не связан с изменениями, перезапуск CI прошёл; CR/BF/бенчмарк готовы в output
+- next: Передать PO собранные CR/BF и бенчмарк (`output/cr-bf-2026-12-23/`, `output/t137-benchmark/`); T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
+- refs: T-166; PR #180; 38b3722; run 51344586564; run 51344586715; T-167; T-168; output/t137-benchmark; L-230
