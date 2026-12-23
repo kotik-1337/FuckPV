@@ -2354,3 +2354,12 @@
 - decisions: AUDIT-011-host-hal planned (независимый аудитор T3, read-only): инвентаризация host-HAL (реализовано/нет, работает/нет) + реальные e2e-тесты mt_app с Betaflight Configurator (MSP/CLI/save/reboot, Sensors/Status, Motors tab и протокол PWM vs DShot, ARM/RC/OSD/Blackbox/DShot telemetry/RPM/EEPROM/IMU/питание), evidence и findings по `docs/AUDITOR.md`; старт по указанию PO; T-156/T-157 не блокирует; код не правится
 - next: Ждать указания PO на запуск AUDIT-011-host-hal; T-156 в фоне, после приёмки — T-157; T-160 ждёт PO; HR-003, T-122, AUDIT-010 в плане
 - refs: AUDIT-011-host-hal; AUDIT-010; T-156; T-157; T-160; docs/audit; L-221
+
+## L-223 — 2026-12-23 — T-156 принята (PR #171); старт T-157 и T-162 (MSP/Configurator/receiver)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Проверить и слить T-156 (PR #171); после этого начать T-157; параллельно запланировать и начать T-162 — исправить мост MSP/BF Configurator: сохранение настроек в файл рядом с mt_app, зависание Save and Reboot, постоянную работу приёмника (пульт/клавиатура) в паузе/неактивном окне
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #171 (T-156): 7 файлов, 595+/2-, `include/mt_api`/`research`/STATUS/log/golden не тронуты; `tools/level_yaml_dump.py`, `mtool emit-yaml`, `test_level_yaml_dump` 72/0; CI: betaflight-desktop, linux-x64, betaflight-windows, llvmpipe, wasm-node, windows-clangcl-cleanroom, windows-msvc — pass; linux-arm64 pending на момент merge; PR #171 squash-merged `fd71cb7`; docs-only check_mojibake/diff-check при коммите
+- decisions: T-156 done; T-157 начата в том же субагенте T-154/T-155/T-156 (ветка `task/T-157-yaml-levels`, worktree `wt_T-157`); T-162 заведена и сразу начата параллельным субагентом (ветка `task/T-162-msp-bridge`, worktree `wt_T-162-msp`): (1) файл настроек BF в каталоге exe, атомарно, реальное сохранение/загрузка; (2) fix hang «Сохранить и перезагрузить»; (3) приёмник/пульт/клавиатура активны всегда, включая паузу и неактивное окно; реальные тесты с BF Configurator и вводом; без include/mt_api/research/STATUS/log; T-162 не блокирует T-157
+- next: Запустить T-157 (тот же субагент) и T-162 (новый субагент) в фоне; после приёмки T-157/T-162 — AUDIT-011 по указанию PO; T-160 ждёт PO; HR-003/T-122/AUDIT-010 в плане
+- refs: T-156; PR #171; fd71cb7; T-157; T-162; L-222
