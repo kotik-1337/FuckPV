@@ -2372,3 +2372,12 @@
 - decisions: T-163 planned (Dev-H): повторная/актуализированная конвертация `level.json → level.yaml` через эмиттер T-156 с anchors ≥75 Б, LF/детерминизм, JSON сохраняется, dual-format; тест на переконвертацию/byte-for-byte/round-trip/check-source/compile identity; зависит от T-156 и T-157; не трогать .mtlvl/golden/схему/C/include/mt_api/research; старт по указанию PO; T-157 и T-162 продолжаются в фоне
 - next: Ждать указания PO на запуск T-163 после T-157; T-157 fix CI Windows (CRLF) и T-162 MSP продолжаются
 - refs: T-163; T-156; T-157; PR #172; L-223
+
+## L-225 — 2026-12-23 — T-162 принята (PR #173); T-157 проверена и готова
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Слить T-162 (PR #173) в main; проверить T-157 (PR #172) после слияния
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #173 T-162 — все CI checks pass, PR squash-merged `840a057`; PR #172 T-157 — все проверки pass (linux-x64/arm64, Windows jobs, betaflight, llvmpipe, wasm), PR открыт, `mergeable=UNKNOWN` (пересчёт после смены main, конфликтов не выявлено), не слит
+- decisions: T-162 done: NVM BF `betaflight_eeprom.bin` рядом с exe, исправлен hang Save and Reboot (патч 0036), RC-вход всегда активен; T-157 остаётся in progress/green до отдельного решения о слиянии; T-163 ждёт T-157
+- next: Принять/слить T-157 по указанию PO; затем старт T-163; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
+- refs: T-162; PR #173; 840a057; T-157; PR #172; L-224
