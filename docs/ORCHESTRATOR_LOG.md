@@ -2453,3 +2453,12 @@
 - decisions: T-169/T-170/T-171/T-172/T-173 done; T-174 in progress; после T-174 — один финальный CI и сборка/упаковка переносимых CR/BF/бенчмарка в output
 - next: Дождаться/принять PR T-174; затем CI, проверить портативность output и собрать CR/BF/бенчмарк
 - refs: T-174; T-169; PR #184; 911b29e; T-170; PR #183; 9b58da8; PR #185; 2c406ee; T-171; PR #187; 401c0b9; T-172; T-173; PR #181; 6dc0a5e; L-232
+
+## L-234 — 2026-12-23 — T-174 принята: относительные пути и динамические уровни; переносимые CR/BF/бенчмарк собраны в output
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять T-174 (устранение абсолютных runtime-путей, exe-relative ресурсы, динамическое сканирование уровней и метаданных), исправить CI/упаковку, пересобрать переносимые CR/BF/бенчмарк в output; проверить финальный CI
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; src/app/app_paths.c/.h; src/app/app_levels.c/.h; CMakeLists.txt; tools/gfx_bench/bench_core.py; tools/gfx_bench/package_bundle.py; output/cr-bf-2026-12-23/{cleanroom,betaflight}; output/t137-benchmark
+- checks: PR #188 squash `c27f58d`; PR #189 squash `369cfd7` (бенчмарк передаёт `--data-dir`, манифест без абсолютных путей; `test_gfx_benchmark.py` 7274 PASS); PR #190 squash `e8c5976` (платформенные/CI-path-safe тесты T-174); из main собраны cleanroom (`450FACF1…`, 3 151 872 Б) и betaflight (`519A9F15…`, 3 504 128 Б) `mt_app.exe`, `mt_sim.exe`, staged `levels/`, `presets/`, `assets/ui/` скопированы в `output/cr-bf-2026-12-23/{cleanroom,betaflight}/`; `output/t137-benchmark` пересобран (`package_bundle OK`, 667 файлов, 29.49 МБ, `MANIFEST` без абсолютных путей, `--data-dir` в команде); проверены headless-запуски CR/BF и `--data-dir` комплекта; CI main `e8c5976` — ожидается/проверяется, финальный статус зафиксирован в следующем прогоне при необходимости
+- decisions: T-174 done; T-169/T-170/T-171/T-172/T-173 done; output содержит переносимые сборки с ресурсами рядом с exe и бенчмарк с data-dir; все runtime-пути больше не зашиты абсолютно
+- next: Дождаться зелёного CI на main; передать PO `output/cr-bf-2026-12-23/{cleanroom,betaflight}` и `output/t137-benchmark`; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
+- refs: T-174; PR #188; c27f58d; PR #189; 369cfd7; PR #190; e8c5976; output/cr-bf-2026-12-23; output/t137-benchmark; L-233
