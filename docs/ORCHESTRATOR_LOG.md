@@ -2336,3 +2336,12 @@
 - decisions: T-161 done; CR/BF пересобраны; для обновления betaflight exe в output пользователь должен закрыть работающие экземпляры `mt_app` из output, после чего скопировать новый `mt_app.exe`; T-155 (YAML) продолжается в фоновом субагенте `ses_e5d5e622c1affeGfcuwqQR48ZDtE`
 - next: Закрыть процессы mt_app и обновить betaflight exe в output; ждать завершения T-155, затем T-156/T-157
 - refs: T-161; PR #169; ab5a913; output/cr-bf-2026-12-23; L-219
+
+## L-221 — 2026-12-23 — T-155 принята (PR #170); старт T-156; открытые PR проверены
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Проверить и слить открытые PR; после T-155 начать T-156 (эмиттер canonical_json → YAML), затем T-157
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #170 (T-155): 10 файлов, 692+/52-, `include/mt_api`/`research`/STATUS/log не тронуты; YAML-вход в `mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`, `test_level_yaml_cli` 86/0, регрессия JSON-пути, все CI checks pass; PR #170 squash-merged `66a30d9`; открытые PR #158 (canyon_rush) и #157 (bando2) проверены: оба MERGEABLE, но без CI checks, большие новые уровни; #157 использует synthetic-lightmaps и не имеет test_level_bando2; не сливались (вне T-154…T-157, требуют отдельного решения/приёмки)
+- decisions: T-155 done; T-156 начата (ветка `task/T-156-yaml-emitter`, тот же субагент T-154/T-155); T-157 зависит от T-156 и стартует после приёмки T-156; #157/#158 оставлены открытыми для PO/отдельного ревью
+- next: Запустить T-156 в том же субагенте; после приёмки T-156 — T-157; #157/#158 — решение PO; T-160 ждёт PO; HR-003, T-122, AUDIT-010 в плане
+- refs: T-155; PR #170; 66a30d9; T-156; T-157; PR #157; PR #158; L-220
