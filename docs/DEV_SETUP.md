@@ -275,6 +275,28 @@ python scripts/check_symbols.py --build-dir C:\dev\build-win --platform windows
 `check_symbols.py --build-dir ... --platform wasm` (нужен `llvm-nm` из Emscripten и
 `wasm-objdump` из wabt).
 
+### 4.1. YAML-загрузчик уровней (T-154, ADR-042)
+
+Чистый Python PyYAML 6.0.5 (MIT) вендорен в `tools/_vendor/yaml/` (без C-расширений,
+`tools/_vendor/yaml/LICENSE`); системный `pyyaml`/`pip` не нужны. Restricted-загрузчик —
+`tools/level_yaml.py` (`load_level_document(path)`, `loads_level_document(text)`,
+`LevelYAMLError` с `code = "MT-E-FORMAT"` и 1-based `line`/`col`; лимиты `MAX_DEPTH = 64` и
+`MAX_CANONICAL_BYTES = 1 MiB` развёрнутого `canonical_json`, переопределяются kwargs).
+CLI-интеграция (`mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`) — T-155.
+
+```powershell
+python tests/tooling/test_level_yaml.py --tools tools
+# или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml_test --output-on-failure
+```
+
+Проверка offline/без системного `yaml`: тест запускает subprocess `python -I -S` и убеждается,
+что используется вендоренный пакет (`__with_libyaml__ = False`), а `yaml.load`/`FullLoader`/
+`UnsafeLoader` в загрузчике запрещены AST-проверкой. Допустимы только JSON-совместимые
+core-скаляры/контейнеры; `yes/no/on/off`, даты/время, `010`, `1:30`, `.inf/.nan` — строки,
+`1e5` — float; дубликаты ключей, нестроковые ключи, теги `!!python/*`/`!!timestamp`/
+`!!binary`/`!!set`/`!!omap`/merge `<<`, multi-doc, табуляция и alias-бомбы отклоняются
+`MT-E-FORMAT`.
+
 ## 5. Сборка WASM (Emscripten 7.0.5 + Node 24.19.0)
 
 ```powershell

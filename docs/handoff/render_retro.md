@@ -3613,3 +3613,33 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - Проверка: golden/SSIM-тесты рендера не менялись (rr_ref-камеры задают собственный FOV);
   сводка `mt_app` содержит `cam_fov`/`cam_tilt` из последнего `rr_camera` и `gfx_camera_*` из
   настроек; cleanroom `ctest -LE slow` 70/70, `mt_app_e2e`/smoke PASS.
+
+## T-154 (2026-12-23): вендоринг PyYAML 6.0.5 и restricted YAML-загрузчик (ADR-042, часть 1)
+
+- В `tools/_vendor/yaml/` вендорен чистый Python PyYAML **6.0.5** (MIT, © 2017–2021 Ingy döt
+  Net, © 2006–2016 Kirill Simonov; `tools/_vendor/yaml/LICENSE`, запись в
+  `LICENSES/README.md`): только `.py` исходники, без `_yaml*.pyd/.so`; загрузчик использует
+  приватное имя пакета и не зависит от системного `yaml`/libyaml (проверено subprocess
+  `python -I -S` без site-packages).
+- Добавлен `tools/level_yaml.py` — standalone restricted-загрузчик (CLI-интеграция — T-155):
+  API `load_level_document(path)`, `loads_level_document(text)`, класс ошибки
+  `LevelYAMLError(ValueError)` с `code = "MT-E-FORMAT"`, `line`/`col` (1-based), константы
+  `MAX_DEPTH = 64`, `MAX_CANONICAL_BYTES = 1 MiB` (переопределяются параметрами вызова).
+  Подкласс вендоренного `SafeLoader` (`RestrictedLoader`), `yaml.load`/`FullLoader`/
+  `UnsafeLoader` не используются.
+- Правила: ровно один документ; ключи только строки; допустимы только JSON-совместимые
+  core-теги (`null/bool/int/float/str/seq/map`), запрещены `!!python/*`, `!!timestamp`,
+  `!!binary`, `!!set`, `!!omap`, `!!pairs`, пользовательские теги и merge `<<`; дубликаты
+  ключей запрещены на любом уровне; скаляры — только `str`, десятичный `int` без ведущих
+  нулей/подчёркиваний, конечный `float` (без `.inf/.nan`), `bool` (`true/false`), `None`;
+  `yes/no/on/off`, даты/время, `010`, `0x10`, `0o10`, `1:30`, `.inf/.nan` остаются строками,
+  `1e5` → `100000.0`; лимиты глубины и **развёрнутого** `canonical_json` (мемоизация размеров
+  по узлам против alias-бомб — бомба 10^6 отсекается за миллисекунды).
+- Round-trip: `canonical_json` из YAML равен JSON для `example_level`, `race_ring`, `bando`;
+  `source_hash` совпадает (`0xe60c85054bfe1557`, `0xd8405dad2886210c`, `0x0b8842e57011ca06`).
+  Тест `tests/tooling/test_level_yaml.py` (ctest `level_yaml_test`, 1120 проверок:
+  позитив/негатив/лимиты/offline/AST-запрет небезопасных загрузчиков).
+- Ограничения: лимит по умолчанию `1 MiB` канонического JSON и глубина `64`; ошибки разбора
+  YAML (табуляция, indent, multi-doc и т.п.) маппятся в `MT-E-FORMAT` с `line:col`;
+  чистый Python PyYAML медленнее `json.loads` (как в RESEARCH-10); `.mtlvl`, схема 1.1,
+  `include/mt_api/`, C-код и golden не менялись.
