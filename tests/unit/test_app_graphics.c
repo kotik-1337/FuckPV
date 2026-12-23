@@ -359,6 +359,7 @@ static void test_files_and_migration(void) {
     s.resolution_idx = 1u;
     s.window_mode = 1u;
     s.vsync = 0u;
+    s.hud = 0u; /* T-176: HUD в полёте хранится в settings_graphics.json */
     CHECK(app_graphics_save_file(&s, gfx, err, sizeof(err)) == 0, "save_file ok");
     CHECK(file_exists(gfx), "gfx file created");
     migrated = 0;
@@ -366,8 +367,8 @@ static void test_files_and_migration(void) {
     rc = app_graphics_load_file(&out, gfx, ui, &migrated, &first_run, warn, sizeof(warn));
     CHECK(rc == 1 && migrated == 0 && first_run == 0, "load_file existing ok");
     CHECK(out.preset == 2u && out.internal_scale_pct == 35u && out.resolution_idx == 1u &&
-              out.window_mode == 1u && out.vsync == 0u,
-          "load_file roundtrip values");
+              out.window_mode == 1u && out.vsync == 0u && out.hud == 0u,
+          "load_file roundtrip values (including T-176 HUD)");
     remove(gfx);
 
     /* Corrupt file -> error/defaults, file NOT overwritten. */

@@ -283,8 +283,8 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
     case UI_SCREEN_RECORDS:
         return 2u;
     case UI_SCREEN_SETTINGS: {
-        /* T-171: на вкладке «Графика/Видео» 15 строк (1 вход в постобработку). */
-        static const uint8_t rows[UI_MAX_TABS] = {6u, 15u, 19u, 11u, 2u, 7u};
+        /* T-176: UI 7 строк (HUD в полёте), GFX 14 строк (HUD перенесён). */
+        static const uint8_t rows[UI_MAX_TABS] = {7u, 14u, 19u, 11u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -297,7 +297,7 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
 }
 
 int ui_settings_row_count(int tab) {
-    static const uint8_t rows[UI_MAX_TABS] = {6u, 15u, 19u, 9u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {7u, 14u, 19u, 9u, 2u, 7u};
     if (tab < 0 || tab >= (int)UI_MAX_TABS)
         return rows[0];
     return rows[tab];

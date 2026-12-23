@@ -891,7 +891,7 @@ static void test_settings_navigation(void) {
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 285);
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 286);
     CHECK(st.tab == 0u, "back to UI tab");
-    CHECK(st.focus_count == 6u, "UI tab 6 rows");
+    CHECK(st.focus_count == 7u, "T-176: UI tab 7 rows (flight HUD added)");
     {
         int i;
         for (i = 0; i < 4; i++)
@@ -2495,11 +2495,11 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(vx.vtx_power_dbm == 27u && vx.vtx_power_override == 0u,
           "T-114: vtx override reset -> preset");
 
-    /* UI tab: 6 rows (lang/units/hints/fps/indicators/flight log, T-165). */
+    /* UI tab: 7 rows (lang/units/hints/fps/indicators/flight log/flight HUD, T-176). */
     tap_key(ctx, &st, UI_KEY_DOWN, 5);
     tap_key(ctx, &st, UI_KEY_CONFIRM, 6);
     CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 0u, "T-114: open settings UI tab");
-    CHECK(st.focus_count == 6u, "T-165: UI tab 6 rows");
+    CHECK(st.focus_count == 7u, "T-176: UI tab 7 rows");
     for (i = 0; i < 4; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 10 + (mt_tick_t)i * 3);
     CHECK(st.focus == 4u, "T-114: interface focus row 4");
@@ -2507,6 +2507,8 @@ static void test_t098_gfx_drone_settings(void) {
           "T-114: interface row 4 is stick indicators");
     CHECK(strcmp(ui_settings_row_title_key(0, 5), "set.flight_log") == 0,
           "T-165: interface row 5 is flight log");
+    CHECK(strcmp(ui_settings_row_title_key(0, 6), "set.flight_hud") == 0,
+          "T-176: interface row 6 is flight HUD");
     (void)poll_events(ctx, ev, 256);
     tap_key(ctx, &st, UI_KEY_RIGHT, 40);
     CHECK(st.show_stick_indicators == 0u, "T-114: stick indicators toggled off");
@@ -2526,13 +2528,21 @@ static void test_t098_gfx_drone_settings(void) {
         CHECK(strcmp(tk, "set.invert_stick_y") != 0, "T-114: input has no invert_stick_y row");
     }
 
-    /* GFX tab: T-171 — 15 строк; T-169 окно/разрешение — первые строки, далее
-     * пресет (row2), сброс (row3), масштаб (row4), вход в постобработку (row5)
-     * и остальные тонкие настройки. */
+    /* GFX tab: T-176 — 14 строк (HUD перенесён на вкладку «Интерфейс»); T-169
+     * окно/разрешение — первые строки, далее пресет (row2), сброс (row3),
+     * масштаб (row4), вход в постобработку (row5) и остальные тонкие настройки. */
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 56);
-    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 15u, "T-171: gfx tab 15 rows");
-    for (i = 0; i < 15; i++)
+    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 14u, "T-176: gfx tab 14 rows");
+    for (i = 0; i < 14; i++)
         CHECK(ui_settings_row_title_key(1, (uint16_t)i)[0] != '\0', "T-114: gfx row title");
+    for (i = 0; i < 14; i++)
+        CHECK(strcmp(ui_settings_row_title_key(1, (uint16_t)i), "set.flight_hud") != 0,
+              "T-176: flight HUD row removed from graphics tab");
+    CHECK(strcmp(ui_settings_row_title_key(1, 10), "set.osd") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 11), "set.osd_mode") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 12), "set.hud_scale") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 13), "set.osd_alpha") == 0,
+          "T-176: gfx rows after HUD removal shifted (osd/osd_mode/hud_scale/osd_alpha)");
     CHECK(strcmp(ui_settings_row_title_key(1, 0), "set.window_mode") == 0 &&
               strcmp(ui_settings_row_title_key(1, 1), "set.resolution") == 0 &&
               strcmp(ui_settings_row_title_key(1, 2), "gfx.preset") == 0 &&
@@ -2605,22 +2615,38 @@ static void test_t098_gfx_drone_settings(void) {
           "T-169: reset to preset keeps window/resolution");
 
     /* Thin settings (independent window/res/vsync do not make Custom).
-     * T-171: строки сдвинуты: 6 vis_mode, 7/8 силы, 9 vsync, 10 hud, 11 osd,
-     * 12 osd_mode, 13 hud_scale, 14 osd_alpha. */
+     * T-176: HUD перенесён на вкладку «Интерфейс»; на «Графике» строки
+     * 6 vis_mode, 7/8 силы, 9 vsync, 10 osd, 11 osd_mode, 12 hud_scale,
+     * 13 osd_alpha. */
     ui_settings_step(ctx, &st, 9, 1, 82);
     ui_gfx_get(ctx, &g);
     CHECK(g.vsync == 0u && g.preset == 1u, "T-114: vsync independent");
     ui_settings_step(ctx, &st, 10, 1, 83);
     ui_gfx_get(ctx, &g);
-    CHECK(g.hud == 0u && g.preset == UI_GFX_PRESET_CUSTOM && g.base_preset == 1u,
-          "T-114: HUD off -> Custom");
+    CHECK(g.osd == 0u && g.preset == UI_GFX_PRESET_CUSTOM && g.base_preset == 1u,
+          "T-114: OSD off -> Custom");
     ui_settings_step(ctx, &st, 11, 1, 84);
     ui_settings_step(ctx, &st, 12, 1, 85);
     ui_settings_step(ctx, &st, 13, 1, 86);
-    ui_settings_step(ctx, &st, 14, 1, 87);
     ui_gfx_get(ctx, &g);
     CHECK(g.osd == 0u && g.osd_readable == 0u && g.hud_scale_pct == 125u && g.osd_alpha_pct == 85u,
           "T-114: OSD/readable/HUD scale/OSD alpha applied");
+    /* T-176: HUD в полёте на вкладке «Интерфейс» (строка 6) — live, Custom, dirty. */
+    {
+        st.tab = 0u;
+        (void)poll_events(ctx, ev, 256);
+        ui_settings_step(ctx, &st, 6, 1, 91);
+        n = poll_events(ctx, ev, 256);
+        ui_gfx_get(ctx, &g);
+        CHECK(g.hud == 0u, "T-176: UI tab row6 toggles flight HUD off");
+        CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-176: HUD toggle marks dirty");
+        CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1006u),
+              "T-176: HUD toggle event 0x1006");
+        ui_settings_step(ctx, &st, 6, 1, 92);
+        ui_gfx_get(ctx, &g);
+        CHECK(g.hud == 1u, "T-176: UI tab row6 restores flight HUD on");
+        st.tab = 1u;
+    }
     ui_settings_step(ctx, &st, 6, 1, 88);
     ui_gfx_get(ctx, &g);
     CHECK(g.vis_mode == 0u, "T-114: visibility mode cycles to off");
@@ -3744,9 +3770,9 @@ static void test_t097_ui_layout_interaction(void) {
         inp.pointer.y_px = 420;
         inp.pointer.buttons = 1u;
         (void)ui_update(ctx, &st, &inp);
-        /* T-171: на вкладке «Графика» 15 строк, видимо 7 -> max scroll 8. */
-        CHECK(st.scroll == 8u, "T-097 8e: track click jumps to max scroll");
-        CHECK(st.focus == 10u, "T-097 8e: scroll maps to visible focus");
+        /* T-176: на вкладке «Графика» 14 строк, видимо 7 -> max scroll 7. */
+        CHECK(st.scroll == 7u, "T-097 8e: track click jumps to max scroll");
+        CHECK(st.focus == 9u, "T-097 8e: scroll maps to visible focus");
         /* drag upwards while held: y=300 -> middle scroll (ceil(0.5*17)=9) */
         make_input(&inp, 4011);
         inp.pointer.connected = 1u;
@@ -3786,7 +3812,7 @@ static void test_t097_ui_layout_interaction(void) {
         inp.pointer.y_px = 400;
         inp.pointer.buttons = 1u;
         (void)ui_update(ctx, &st, &inp);
-        CHECK(st.scroll == 8u, "T-097 8e: thumb drag reaches bottom");
+        CHECK(st.scroll == 7u, "T-097 8e: thumb drag reaches bottom");
         make_input(&inp, 4022);
         inp.pointer.connected = 1u;
         inp.pointer.x_px = 705;
@@ -5479,8 +5505,8 @@ static void test_t171_post_settings_screen(void) {
     ui_state_init(ctx, &st);
     (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 200);
     tap_key(ctx, &st, UI_KEY_TAB_NEXT, 202);
-    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 15u,
-          "T-171: GFX tab 15 rows after removing 10 post rows");
+    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 14u,
+          "T-176: GFX tab 14 rows (post rows and HUD row removed)");
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
     CHECK(meta.action != 0 && meta.arrows == 0 && strstr(val, "ВЫКЛ") != NULL &&
               strstr(val, "0/9") != NULL && strstr(val, "ОТКРЫТЬ") != NULL,
@@ -5611,8 +5637,8 @@ static void test_t171_post_settings_screen(void) {
     st.pending_request = 0u;
     tap_key(ctx, &st, UI_KEY_BACK, 310);
     CHECK(!ui_post_screen_active(ctx) && st.screen == UI_SCREEN_SETTINGS && st.tab == 1u &&
-              st.focus == 5u && st.focus_count == 15u && st.visible_rows == 7u,
-          "T-171: BACK returns to graphics screen row5");
+              st.focus == 5u && st.focus_count == 14u && st.visible_rows == 7u,
+          "T-176: BACK returns to graphics screen row5 (14 rows)");
     CHECK((st.pending_request & UI_REQ_SAVE_SETTINGS) != 0u,
           "T-171: leaving post screen requests settings save");
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
@@ -5656,6 +5682,188 @@ static void test_t171_post_settings_screen(void) {
     ui_destroy(ctx);
 }
 
+static int ui_ctx_text_has(const ui_ctx *ctx, const char *needle) {
+    size_t n;
+    uint32_t i;
+    if (!ctx || !needle)
+        return 0;
+    n = strlen(needle);
+    if (n == 0u)
+        return 1;
+    for (i = 0u; i + n <= ctx->text_used; i++) {
+        if (memcmp(ctx->text + i, needle, n) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+/* T-175/T-176: HUD scale (75/100/125) stays inside the screen at all
+ * resolutions and scales only by hud_scale_pct; HUD OFF hides the whole HUD
+ * (top and bottom bars), F3 stats remain, HUD ON restores everything. */
+static void test_t175_t176_hud(void) {
+    ui_ctx *ctx;
+    ui_state st;
+    ui_frame_in fi;
+    ui_build_stats s[3];
+    ui_gfx_settings g;
+    ui_config cfg;
+    static const int sizes[3][2] = {{1280, 720}, {640, 360}, {1920, 1080}};
+    static const uint8_t scales[3] = {75u, 100u, 125u};
+    int wi, k;
+
+    (void)ui_config_defaults(&cfg);
+    ctx = ui_create(&cfg, NULL);
+    CHECK(ctx != NULL, "T-175: ctx create");
+    if (!ctx)
+        return;
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, 10);
+    for (wi = 0; wi < 3; wi++) {
+        for (k = 0; k < 3; k++) {
+            uint32_t i;
+            int bad = 0;
+            ui_gfx_get(ctx, &g);
+            g.hud = 1u;
+            g.hud_scale_pct = scales[k];
+            ui_gfx_set(ctx, &g);
+            make_frame(&fi, 20 + (mt_tick_t)(wi * 10 + k), sizes[wi][0], sizes[wi][1]);
+            CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-175: build flight HUD scale");
+            ui_build_stats_get(ctx, &s[k]);
+            for (i = 0u; i < ctx->cmd_count; i++) {
+                const rr_draw_cmd *c = &ctx->cmds[i];
+                float x0 = c->rect[0];
+                float y0 = c->rect[1];
+                float x1 = x0 + c->rect[2];
+                float y1 = y0 + c->rect[3];
+                if (x0 < -0.01f || y0 < -0.01f || x1 > (float)sizes[wi][0] + 0.01f ||
+                    y1 > (float)sizes[wi][1] + 0.01f)
+                    bad++;
+            }
+            CHECK(bad == 0, "T-175: HUD commands within screen (scale/resolution)");
+            CHECK(ctx->cmd_count > 0u, "T-175: flight HUD emits commands");
+            CHECK(ui_ctx_text_has(ctx, "OSD: "), "T-175: flight HUD top bar text present");
+            CHECK(ui_ctx_text_has(ctx, "пауза"), "T-175: flight HUD bottom hint bar present");
+        }
+        CHECK(s[0].hash != s[1].hash && s[1].hash != s[2].hash,
+              "T-175: HUD scale 75/100/125 changes layout");
+    }
+
+    /* HUD OFF hides top and bottom bars completely (0 UI commands). */
+    ui_gfx_get(ctx, &g);
+    g.hud = 1u;
+    g.hud_scale_pct = 100u;
+    ui_gfx_set(ctx, &g);
+    make_frame(&fi, 80, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK && ctx->cmd_count > 0u && ctx->text_used > 0u,
+          "T-176: HUD ON emits top+bottom UI");
+    g.hud = 0u;
+    ui_gfx_set(ctx, &g);
+    make_frame(&fi, 82, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-176: build flight HUD off");
+    CHECK(ctx->cmd_count == 0u && ctx->text_used == 0u,
+          "T-176: HUD OFF hides whole HUD (top+bottom+sticks+hints)");
+    /* F3 stats remain available with HUD off. */
+    tap_key(ctx, &st, UI_KEY_DEBUG, 84);
+    make_frame(&fi, 86, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-176: build flight HUD off + F3");
+    CHECK(ctx->cmd_count > 0u && ui_ctx_text_has(ctx, "CPU us") &&
+              ui_ctx_text_has(ctx, "FPS") && !ui_ctx_text_has(ctx, "пауза") &&
+              !ui_ctx_text_has(ctx, "OSD: "),
+          "T-176: F3 stats visible, HUD bars still hidden");
+    /* HUD ON restores both bars while F3 stays; F3 toggles off. */
+    g.hud = 1u;
+    ui_gfx_set(ctx, &g);
+    make_frame(&fi, 88, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK && ui_ctx_text_has(ctx, "пауза") &&
+              ui_ctx_text_has(ctx, "OSD: ") && ui_ctx_text_has(ctx, "CPU us"),
+          "T-176: HUD ON restores bars and keeps F3");
+    tap_key(ctx, &st, UI_KEY_DEBUG, 90);
+    make_frame(&fi, 92, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK && !ui_ctx_text_has(ctx, "CPU us") &&
+              ui_ctx_text_has(ctx, "пауза"),
+          "T-176: F3 toggles stats off, HUD stays");
+    /* Pause screen keeps its own UI even with flight HUD off. */
+    g.hud = 0u;
+    ui_gfx_set(ctx, &g);
+    (void)ui_go(ctx, &st, UI_SCREEN_PAUSE, 94);
+    make_frame(&fi, 96, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK && ctx->cmd_count > 0u,
+          "T-176: pause screen UI remains with flight HUD off");
+    ui_destroy(ctx);
+}
+
+/* T-176: «HUD в полёте» — строка 6 вкладки «Интерфейс», RU/EN, навигация,
+ * live apply, независимость от графических пресетов и Custom-логики. */
+static void test_t176_hud_setting_location(void) {
+    ui_ctx *ctx;
+    ui_state st;
+    ui_gfx_settings g;
+    ui_config cfg;
+    ui_event ev[32];
+    char val[64];
+    ui_row_meta meta;
+    int i;
+    int n;
+
+    (void)ui_config_defaults(&cfg);
+    ctx = ui_create(&cfg, NULL);
+    CHECK(ctx != NULL, "T-176: ctx create");
+    if (!ctx)
+        return;
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 10);
+    CHECK(st.tab == 0u && st.focus == 0u && st.focus_count == 7u,
+          "T-176: settings opens UI tab with 7 rows");
+    CHECK(strcmp(ui_settings_row_title_key(0, 6), "set.flight_hud") == 0 &&
+              strcmp(ui_settings_row_title_key(0, 5), "set.flight_log") == 0,
+          "T-176: row 6 is flight HUD, row 5 flight log");
+    for (i = 0; i < 14; i++)
+        CHECK(strcmp(ui_settings_row_title_key(1, (uint16_t)i), "set.flight_hud") != 0,
+              "T-176: graphics tab has no flight HUD row");
+    /* RU/EN titles and tooltip. */
+    CHECK(strcmp(ui_tr_static(UI_LANG_RU, "set.flight_hud"), "HUD в полёте") == 0 &&
+              strcmp(ui_tr_static(UI_LANG_EN, "set.flight_hud"), "Flight HUD") == 0,
+          "T-176: RU/EN flight HUD title");
+    CHECK(strstr(ui_tr_static(UI_LANG_RU, "set.flight_hud_tip"), "F3") != NULL &&
+              strstr(ui_tr_static(UI_LANG_EN, "set.flight_hud_tip"), "F3") != NULL,
+          "T-176: RU/EN flight HUD tooltip mentions F3");
+    /* Navigation to row 6, default ON, live toggle and event. */
+    for (i = 0; i < 6; i++)
+        tap_key(ctx, &st, UI_KEY_DOWN, 11 + (mt_tick_t)i);
+    CHECK(st.focus == 6u && st.focus_count == 7u, "T-176: navigation reaches row 6");
+    ui_settings_row_get(ctx, &st, 0, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ВКЛ") == 0 && meta.arrows != 0 &&
+              meta.tip_key && strcmp(meta.tip_key, "set.flight_hud_tip") == 0,
+          "T-176: row 6 default ON + tooltip");
+    ui_gfx_get(ctx, &g);
+    CHECK(g.hud == 1u, "T-176: flight HUD default ON");
+    /* Preset independent: toggle on a preset keeps preset/Custom state. */
+    CHECK(ui_gfx_select_preset(&g, 1u) != 0, "T-176: select competitive");
+    ui_gfx_set(ctx, &g);
+    (void)poll_events(ctx, ev, 32);
+    tap_key(ctx, &st, UI_KEY_RIGHT, 30);
+    n = poll_events(ctx, ev, 32);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.hud == 0u, "T-176: row 6 RIGHT toggles flight HUD off");
+    CHECK(g.preset == 1u && g.base_preset == 1u && ui_gfx_match_preset(&g) == 1u,
+          "T-176: HUD toggle keeps preset (not Custom)");
+    CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-176: HUD toggle marks dirty");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1006u),
+          "T-176: HUD toggle emits value-changed 0x1006");
+    ui_settings_row_get(ctx, &st, 0, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ВЫКЛ") == 0, "T-176: row 6 shows OFF after toggle");
+    /* Switching the graphics preset preserves the Interface HUD setting. */
+    CHECK(ui_gfx_select_preset(&g, 2u) != 0, "T-176: select balanced");
+    CHECK(g.hud == 0u && g.preset == 2u, "T-176: preset switch keeps HUD off");
+    ui_gfx_set(ctx, &g);
+    tap_key(ctx, &st, UI_KEY_LEFT, 35);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.hud == 1u && g.preset == 2u && g.base_preset == 2u &&
+              ui_gfx_match_preset(&g) == 2u,
+          "T-176: HUD on restores value, preset unchanged");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -5688,6 +5896,8 @@ int main(void) {
     test_t159_camera_fov_tilt();
     test_t171_post_settings_screen();
     test_t161_header_fps();
+    test_t175_t176_hud();
+    test_t176_hud_setting_location();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();

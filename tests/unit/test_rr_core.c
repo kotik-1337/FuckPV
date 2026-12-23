@@ -5000,7 +5000,7 @@ static void test_frame_post_analog_ui(void) {
     img.data = cap;
     img.capacity = sizeof(cap);
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "NO_POST capture ok");
-    CHECK(mock_read_pixels_fbo != 0, "NO_POST capture reads scene FBO");
+    CHECK(mock_read_pixels_fbo == 0, "T-175: NO_POST capture reads default FB");
 
     /* First post frame (lazy resources + shaders), clean analog=NULL. */
     test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_CAPTURE);
@@ -5332,7 +5332,8 @@ static void test_frame_post_analog_ui(void) {
               "ended one-quad list drawn");
     }
 
-    /* UI under NO_POST draws into the scene target and is captured there. */
+    /* T-175: UI under NO_POST is drawn in the default framebuffer at the
+     * presented rect (after the scene present) and captured from there. */
     fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI | RR_FLAG_NO_POST;
     reset_event_log();
     CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "NO_POST + UI frame");
@@ -5351,7 +5352,7 @@ static void test_frame_post_analog_ui(void) {
     img.data = cap;
     img.capacity = sizeof(cap);
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "NO_POST+UI capture ok");
-    CHECK(mock_read_pixels_fbo != 0, "NO_POST+UI capture reads scene FBO");
+    CHECK(mock_read_pixels_fbo == 0, "T-175: NO_POST+UI capture reads default FB");
 
     /* Cleanup frees post resources, UI texture and programs. */
     rr_release_texture(tex_id);
@@ -6449,7 +6450,8 @@ static void test_frame_osd_composite(void) {
           "osd default opts: no invert, base font");
     CHECK(mock_last_u1i == 0, "osd sampler u_atlas bound to unit 0");
 
-    /* Capture under NO_POST reads the scene FBO (OSD included there). */
+    /* T-175: capture under NO_POST reads the presented default framebuffer
+     * (the realistic OSD is burned into the scene target and presented). */
     memset(cap, 0xAA, sizeof(cap));
     memset(&img, 0, sizeof(img));
     img.struct_size = (uint32_t)sizeof(img);
@@ -6461,7 +6463,7 @@ static void test_frame_osd_composite(void) {
     img.capacity = sizeof(cap);
     reset_event_log();
     CHECK(rr_capture(&img) == (mt_status)RR_OK, "osd NO_POST capture ok");
-    CHECK(mock_read_pixels_fbo != 0, "osd NO_POST capture reads scene FBO");
+    CHECK(mock_read_pixels_fbo == 0, "T-175: osd NO_POST capture reads default FB");
 
     /* Palette/invert are uniforms: they do not rebuild the VBO. */
     reset_event_log();
@@ -6667,7 +6669,8 @@ static void test_frame_osd_composite(void) {
               st.triangles == st_base.triangles,
           "RR_FLAG_OSD_READABLE without OSD flag keeps stats");
 
-    /* Readable + NO_POST: OSD after scene in scene target before UI. */
+    /* T-175: readable + NO_POST: OSD after the scene present in the default
+     * framebuffer at the presented rect (crisp, independent of internal scale). */
     fd.flags = RR_FLAG_CAPTURE | RR_FLAG_NO_POST | RR_FLAG_OSD |
                RR_FLAG_OSD_READABLE;
     reset_event_log();
@@ -6677,9 +6680,8 @@ static void test_frame_osd_composite(void) {
     CHECK(st.draw_calls == 4u && st.triangles == 28u,
           "readable NO_POST OSD stats");
     CHECK(mock_draw_count == 4 && mock_draws[3].vbo == vbo_id &&
-              mock_draws[3].fbo != 0 &&
-              mock_draws[3].fbo == mock_draws[0].fbo,
-          "readable NO_POST OSD drawn in scene FBO");
+              mock_draws[3].fbo == 0,
+          "T-175: readable NO_POST OSD drawn in default FB");
 
     /* Disabled OSD or desc.osd == NULL: safe no-op. */
     rr_osd_set_enabled(0u);
@@ -9152,13 +9154,31 @@ static void test_no_post_ui_scale_t170(void) {
                     CHECK(st.draw_calls == 4u && st.triangles == 30u,
                           label);
                     snprintf(label, sizeof(label),
-                             "t170 scale=%d kind=%d ui viewport is RT", scale,
-                             kind);
+                             "T-175 scale=%d kind=%d ui viewport is presented default FB",
+                             scale, kind);
                     CHECK(mock_draw_count == 4 &&
-                              mock_draws[3].vp_w == rt_w &&
-                              mock_draws[3].vp_h == rt_h &&
-                              mock_draws[3].fbo != 0,
+                              mock_draws[3].vp_w == 320 &&
+                              mock_draws[3].vp_h == 240 &&
+                              mock_draws[3].fbo == 0,
                           label);
+                    /* T-175: capture of the full backbuffer succeeds at every
+                     * internal scale (previously NO_POST captured the RT). */
+                    {
+                        rr_image cimg;
+                        static uint8_t cbuf[320 * 240 * 4];
+                        memset(&cimg, 0, sizeof(cimg));
+                        cimg.struct_size = (uint32_t)sizeof(cimg);
+                        cimg.width = 320;
+                        cimg.height = 240;
+                        cimg.stride = 320 * 4;
+                        cimg.format = 0u;
+                        cimg.data = cbuf;
+                        cimg.capacity = sizeof(cbuf);
+                        snprintf(label, sizeof(label),
+                                 "T-175 scale=%d kind=%d capture %dx%d",
+                                 scale, kind, 320, 240);
+                        CHECK(rr_capture(&cimg) == (mt_status)RR_OK, label);
+                    }
                     snprintf(label, sizeof(label),
                              "t170 scale=%d kind=%d present blit", scale, kind);
                     CHECK(mock_blit_calls == 1 &&

@@ -415,6 +415,11 @@ static const ui_tr_entry g_tr[] = {
      "Weak GPU / 9600 GT detected: Performance is recommended; presets are not blocked."},
     {"set.vsync", "VSync", "VSync"},
     {"set.flight_hud", "HUD в полёте", "Flight HUD"},
+    {"set.flight_hud_tip",
+     "Показывать HUD в полёте (верхняя и нижняя плашки, стики, подсказки). При ВЫКЛ скрывается "
+     "весь HUD, кроме статистики по F3. Хранится в settings_graphics.json.",
+     "Show the in-flight HUD (top and bottom bars, sticks, hints). When OFF the whole HUD is "
+     "hidden except F3 stats. Stored in settings_graphics.json."},
     {"set.osd", "OSD", "OSD"},
     {"set.osd_mode", "Режим OSD", "OSD mode"},
     {"set.camera_profile", "Профиль камеры", "Camera profile"},
@@ -508,10 +513,11 @@ static const ui_tr_entry g_tr[] = {
     {"set.defaults_note",
      "RU · м/с, м · подсказки ВКЛ · FPS ВЫКЛ. Общие UI/язык/единицы/доступность — "
      "settings_ui.json; "
-     "графика/окно/OSD/HUD/камера — settings_graphics.json; мощность VTX — settings_ui.json.",
+     "графика/окно/OSD/камера — settings_graphics.json; HUD в полёте — вкладка «Интерфейс», "
+     "хранится в settings_graphics.json; мощность VTX — settings_ui.json.",
      "RU · m/s, m · hints ON · FPS OFF. General UI/language/units/a11y live in settings_ui.json; "
-     "graphics/window/OSD/HUD/camera live in settings_graphics.json; VTX power in "
-     "settings_ui.json."},
+     "graphics/window/OSD/camera live in settings_graphics.json; flight HUD lives on the "
+     "Interface tab and is stored in settings_graphics.json; VTX power in settings_ui.json."},
     {"set.cam_note_title", "ПРОФИЛИ КАМЕР P1–P5", "CAMERA PROFILES P1–P5"},
     {"set.cam_note",
      "P1 CADDX RATEL 2 · P2 FOXEER PREDATOR 5 M8 · P3 RUNCAM PHOENIX 2 SP · P4 FOXEER TOOTHLESS 2 "
@@ -563,15 +569,15 @@ static const ui_tr_entry g_tr[] = {
      "Полный текст лицензий — в LICENSES/ и SOURCE_OFFER.md; TTF в дистрибутив не входят.",
      "Full license texts live in LICENSES/ and SOURCE_OFFER.md; TTF files are not shipped."},
     {"set.foot_ui",
-     "Изменения применяются сразу и сохраняются на выходе (Esc). OSD/HUD — на вкладке «Графика»; "
-     "звук в MVP отсутствует.",
-     "Changes apply immediately and are saved on exit (Esc). OSD/HUD live on Graphics; MVP has no "
-     "audio."},
+     "Изменения применяются сразу и сохраняются на выходе (Esc). HUD в полёте — здесь; OSD — на "
+     "вкладке «Графика»; звук в MVP отсутствует.",
+     "Changes apply immediately and are saved on exit (Esc). Flight HUD lives here; OSD is on "
+     "Graphics; MVP has no audio."},
     {"set.foot_gfx",
-     "Пресет/масштаб/пост/visibility/VSync/HUD/OSD/камера применяются сразу; разрешение и режим "
-     "окна — при следующем запуске. Хранится в settings_graphics.json; любое изменение → Custom.",
-     "Preset/scale/post/visibility/VSync/HUD/OSD/camera apply immediately; resolution and window "
-     "mode apply on the next launch. Stored in settings_graphics.json; any edit → Custom."},
+     "Пресет/окно/разрешение/масштаб/пост/visibility/VSync/OSD/камера применяются сразу. "
+     "Хранится в settings_graphics.json; любое изменение → Custom.",
+     "Preset/window/resolution/scale/post/visibility/VSync/OSD/camera apply immediately. "
+     "Stored in settings_graphics.json; any edit → Custom."},
     {"set.foot_input",
      "Мёртвая зона 0.05–0.40 (умолч. 0.15); автоповтор 100–1500 мс / 40–300 мс. Режим стиков MODE "
      "2 (по умолч.), 1/3/4 реально меняют оси полёта.",
