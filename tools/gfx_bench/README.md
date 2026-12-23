@@ -154,6 +154,18 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 `--list` и `--dry-run` не запускают `mt_app` и не создают файлов (ни сессии, ни
 `runs_short.csv`).
 
+### Нумерация запусков в консоли (`[x/N]`)
+
+Каждый реальный запуск `mt_app` печатает ровно одну строку с номером `[x/N]`
+(`x` идёт по порядку `1..N`). `N` — общее число запусков текущей инвокации:
+`конфигураций × --repeats + --warmup`, с учётом `--limit`; оно одинаково для
+прогрева, повторов и всех конфигураций, в полном и short-режиме. Неуспешные
+запуски (`nonzero_exit`, `timeout`, `no_profile`, `launch_error`) тоже
+занимают свой номер и строку; прерванный по Ctrl+C запуск фиксируется со
+статусом `interrupted` и своим номером перед сохранением частичных логов.
+`--list` и `--dry-run` ничего не запускают и печатают `total_runs=...` для
+текущего плана (с учётом `--limit`, `--repeats`, `--warmup`).
+
 ## Сценарий, базовый профиль и компактная матрица
 
 **Сценарий по умолчанию — `stage4-bando`** (140 кадров): самый тяжёлый
@@ -380,7 +392,8 @@ minor-наборов, комментариев и любого другого т
   `config_name`, `minor_bundle` (`light`/`medium`/`heavy`/`custom`), `repeat`
   (0 для прогрева);
 - `timestamp_iso`, `epoch_ms`, `duration_ms`, `exit_code`, `timed_out`,
-  `status` (`ok`, `nonzero_exit`, `timeout`, `no_profile`, `launch_error`),
+  `status` (`ok`, `nonzero_exit`, `timeout`, `no_profile`, `launch_error`,
+  `interrupted`),
   `error_tag` (`MT-E-...`), `error`;
 - `settings` — полный снимок применённых настроек (все 23 поля), `cli_overrides`
   — значения, переданные в CLI, `command` — полная команда запуска;

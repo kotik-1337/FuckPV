@@ -12,10 +12,12 @@ from __future__ import annotations
 import argparse
 import ast
 import calendar
+import contextlib
 import csv
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -1124,6 +1126,327 @@ def test_timeout_and_launch_error(chk: Checker, tool: Path, work: Path, core, ma
     chk.check("minor_bundle" in rows[0], "timeout csv minor_bundle column")
 
 
+def _capture_main(main_mod, argv: list[str], fake_run) -> tuple[int, str, str]:
+    out = io.StringIO()
+    err = io.StringIO()
+    orig = main_mod.run_mt_app
+    main_mod.run_mt_app = fake_run
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main_mod.main(argv)
+    finally:
+        main_mod.run_mt_app = orig
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _numbered_lines(text: str) -> list[tuple[int, int, str]]:
+    entries = []
+    for line in text.splitlines():
+        m = re.match(r"^\[(\d+)/(\d+)\] ", line)
+        if m:
+            entries.append((int(m.group(1)), int(m.group(2)), line))
+    return entries
+
+
+def test_run_counter(chk: Checker, tool: Path, work: Path, main_mod) -> None:
+    # Полный режим: 2 прогрева + 2 повтора x 2 конфигурации = 6; ошибки/таймауты
+    # и launch_error тоже нумеруются и получают одинаковый N.
+    case = work / "counter_full"
+    mini_data = make_mini_data(case)
+    exe = case / "dummy_mt_app.exe"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"dummy")
+    plan_file = case / "plan.json"
+    plan_file.write_text(
+        json.dumps(
+            {
+                "plan_id": "counter",
+                "configs": [
+                    {"config_id": "C1", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "C2", "settings": {"internal_scale_pct": 25}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    calls = {"n": 0}
+
+    def fake_mixed(cmd, cwd, timeout):
+        calls["n"] += 1
+        n = calls["n"]
+        if n == 2:
+            return {"stdout": "", "stderr": "", "returncode": None, "timed_out": True,
+                    "launch_error": None, "duration_ms": 5.0}
+        if n == 3:
+            return {"stdout": "", "stderr": "", "returncode": None, "timed_out": False,
+                    "launch_error": "simulated launch error", "duration_ms": 1.0}
+        if n == 4:
+            return {"stdout": "", "stderr": "error: MT-E-GL-UNAVAILABLE: simulated\n",
+                    "returncode": 2, "timed_out": False, "launch_error": None,
+                    "duration_ms": 2.0}
+        return fake_ok_run_dict(cmd, cwd, timeout)
+
+    out_dir = case / "logs"
+    rc, out, err = _capture_main(
+        main_mod,
+        [
+            "--plan-file", str(plan_file), "--exe", str(exe), "--data-dir", str(mini_data),
+            "--out-dir", str(out_dir), "--session-id", "counter_full",
+            "--repeats", "2", "--warmup", "2", "--frames", "7", "--timeout", "10",
+            "--no-meta-probe",
+        ],
+        fake_mixed,
+    )
+    chk.check(rc == 0, f"counter full rc={rc}: {err}")
+    chk.check(calls["n"] == 6, f"counter full launches={calls['n']}")
+    numbered = _numbered_lines(out)
+    chk.check([x[0] for x in numbered] == [1, 2, 3, 4, 5, 6],
+              f"counter full seqs={[x[0] for x in numbered]}")
+    chk.check(len(numbered) == 6 and all(x[1] == 6 for x in numbered),
+              f"counter full N={[x[1] for x in numbered]}")
+    chk.check(sum(1 for x in numbered if "warmup" in x[2]) == 2, "counter full warmup lines")
+    chk.check(
+        "status=timeout" in numbered[1][2]
+        and "status=launch_error" in numbered[2][2]
+        and "status=nonzero_exit" in numbered[3][2],
+        "counter full failure statuses numbered",
+    )
+    chk.check("total_runs=6" in out, "counter full summary total_runs")
+    recs = [
+        json.loads(x)
+        for x in (out_dir / "counter_full" / "runs.jsonl").read_text(encoding="utf-8").splitlines()[1:]
+    ]
+    chk.check(len(recs) == 6, f"counter full records={len(recs)}")
+    chk.check(
+        [r["status"] for r in recs]
+        == ["ok", "timeout", "launch_error", "nonzero_exit", "ok", "ok"],
+        f"counter full statuses={[r['status'] for r in recs]}",
+    )
+
+    # Полный режим с --limit: N пересчитан (2 конфигурации x 2 + 1 прогрев = 5).
+    calls["n"] = 0
+
+    def fake_count_ok(cmd, cwd, timeout):
+        calls["n"] += 1
+        return fake_ok_run_dict(cmd, cwd, timeout)
+
+    rc, out, err = _capture_main(
+        main_mod,
+        [
+            "--limit", "2", "--exe", str(exe), "--data-dir", str(mini_data),
+            "--out-dir", str(out_dir), "--session-id", "counter_limit",
+            "--repeats", "2", "--warmup", "1", "--frames", "7", "--timeout", "10",
+            "--no-meta-probe",
+        ],
+        fake_count_ok,
+    )
+    chk.check(rc == 0, f"counter limit rc={rc}: {err}")
+    chk.check(calls["n"] == 5, f"counter limit launches={calls['n']}")
+    numbered = _numbered_lines(out)
+    chk.check([x[0] for x in numbered] == [1, 2, 3, 4, 5],
+              f"counter limit seqs={[x[0] for x in numbered]}")
+    chk.check(all(x[1] == 5 for x in numbered), "counter limit N=5")
+
+    dry_dir = out_dir / "dry"
+    r = run_cmd(
+        [
+            sys.executable, str(tool), "--dry-run", "--limit", "2", "--repeats", "2",
+            "--warmup", "1", "--exe", str(exe), "--data-dir", str(mini_data),
+            "--out-dir", str(dry_dir), "--no-meta-probe", "--session-id", "counter_dry",
+        ]
+    )
+    chk.check(r.returncode == 0 and "total_runs=5" in r.stdout,
+              f"counter dry-run --limit total_runs=5: {r.stdout}")
+    chk.check(not (dry_dir / "counter_dry").exists(), "counter dry-run creates no session")
+    r = run_cmd(
+        [
+            sys.executable, str(tool), "--list", "--plan", "default", "--limit", "2",
+            "--repeats", "2", "--warmup", "1",
+        ]
+    )
+    chk.check(
+        r.returncode == 0 and "configs=2" in r.stdout and "total_runs=5" in r.stdout,
+        f"counter list --limit total_runs=5: {r.stdout}",
+    )
+
+    # Short-режим: --limit 2, 2 повтора, 1 прогрев -> N=5; ошибки нумеруются.
+    scase = work / "counter_short"
+    smini = make_mini_data(scase)
+    sexe = scase / "dummy_mt_app.exe"
+    sexe.parent.mkdir(parents=True, exist_ok=True)
+    sexe.write_bytes(b"dummy")
+    splan = scase / "plan.json"
+    splan.write_text(
+        json.dumps(
+            {
+                "plan_id": "counter-short",
+                "configs": [
+                    {"config_id": "S1", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "S2", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "S3", "settings": {"internal_scale_pct": 25}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    scalls = {"n": 0}
+
+    def fake_short(cmd, cwd, timeout):
+        scalls["n"] += 1
+        n = scalls["n"]
+        if n == 2:
+            return {"stdout": "", "stderr": "", "returncode": None, "timed_out": True,
+                    "launch_error": None, "duration_ms": 3.0}
+        if n == 3:
+            return {"stdout": "", "stderr": "", "returncode": None, "timed_out": False,
+                    "launch_error": "simulated launch error", "duration_ms": 1.0}
+        return fake_ok_run_dict(cmd, cwd, timeout)
+
+    short_out = scase / "short_logs"
+    rc, out, err = _capture_main(
+        main_mod,
+        [
+            "--short", "--plan-file", str(splan), "--limit", "2", "--exe", str(sexe),
+            "--data-dir", str(smini), "--out-dir", str(short_out), "--repeats", "2",
+            "--warmup", "1", "--frames", "7", "--timeout", "10", "--no-meta-probe",
+        ],
+        fake_short,
+    )
+    chk.check(rc == 0, f"counter short rc={rc}: {err}")
+    chk.check(scalls["n"] == 5, f"counter short launches={scalls['n']}")
+    numbered = _numbered_lines(out)
+    chk.check([x[0] for x in numbered] == [1, 2, 3, 4, 5],
+              f"counter short seqs={[x[0] for x in numbered]}")
+    chk.check(all(x[1] == 5 for x in numbered),
+              f"counter short N={[x[1] for x in numbered]}")
+    chk.check("warmup" in numbered[0][2], "counter short warmup line")
+    chk.check(
+        "status=timeout" in numbered[1][2] and "status=launch_error" in numbered[2][2],
+        "counter short failure statuses numbered",
+    )
+    with open(short_out / "runs_short.csv", newline="", encoding="utf-8") as fh:
+        short_rows = list(csv.reader(fh))
+    chk.check(len(short_rows) == 5, f"counter short rows={len(short_rows)} (header+4)")
+    r = run_cmd(
+        [
+            sys.executable, str(tool), "--short", "--dry-run", "--limit", "2",
+            "--repeats", "2", "--warmup", "1", "--exe", str(sexe),
+            "--data-dir", str(smini), "--out-dir", str(scase / "dry"), "--no-meta-probe",
+        ]
+    )
+    chk.check(r.returncode == 0 and "total_runs=5" in r.stdout,
+              f"counter short dry-run total_runs=5: {r.stdout}")
+    chk.check(not (scase / "dry").exists(), "counter short dry-run creates nothing")
+    r = run_cmd(
+        [
+            sys.executable, str(tool), "--short", "--list", "--plan", "default",
+            "--limit", "2", "--repeats", "2", "--warmup", "1",
+        ]
+    )
+    chk.check(r.returncode == 0 and "total_runs=5" in r.stdout,
+              f"counter short list total_runs=5: {r.stdout}")
+
+    # Ctrl+C: текущий запуск всё равно получает номер/запись и статус interrupted.
+    icase = work / "counter_interrupt"
+    imini = make_mini_data(icase)
+    iexe = icase / "dummy_mt_app.exe"
+    iexe.parent.mkdir(parents=True, exist_ok=True)
+    iexe.write_bytes(b"dummy")
+    iplan = icase / "plan.json"
+    iplan.write_text(
+        json.dumps(
+            {
+                "plan_id": "counter-int",
+                "configs": [
+                    {"config_id": "I1", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "I2", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "I3", "settings": {"internal_scale_pct": 25}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    icalls = {"n": 0}
+
+    def fake_interrupt(cmd, cwd, timeout):
+        icalls["n"] += 1
+        if icalls["n"] == 2:
+            raise KeyboardInterrupt
+        return fake_ok_run_dict(cmd, cwd, timeout)
+
+    iout = icase / "logs"
+    rc, out, err = _capture_main(
+        main_mod,
+        [
+            "--plan-file", str(iplan), "--exe", str(iexe), "--data-dir", str(imini),
+            "--out-dir", str(iout), "--session-id", "counter_int", "--repeats", "1",
+            "--warmup", "0", "--frames", "7", "--timeout", "10", "--no-meta-probe",
+        ],
+        fake_interrupt,
+    )
+    chk.check(rc == 130, f"counter interrupt rc={rc}")
+    numbered = _numbered_lines(out)
+    chk.check([x[0] for x in numbered] == [1, 2],
+              f"counter interrupt seqs={[x[0] for x in numbered]}")
+    chk.check(all(x[1] == 3 for x in numbered), "counter interrupt N=3")
+    chk.check("status=interrupted" in numbered[1][2], "counter interrupt numbered status")
+    chk.check("interrupted; partial session saved" in err, "counter interrupt stderr")
+    irecs = [
+        json.loads(x)
+        for x in (iout / "counter_int" / "runs.jsonl").read_text(encoding="utf-8").splitlines()[1:]
+    ]
+    chk.check([r["status"] for r in irecs] == ["ok", "interrupted"],
+              f"counter interrupt statuses={[r['status'] for r in irecs]}")
+
+    # Short + Ctrl+C: прерванный запуск тоже нумеруется и пишется строкой.
+    siscase = work / "counter_short_int"
+    simini = make_mini_data(siscase)
+    siexe = siscase / "dummy_mt_app.exe"
+    siexe.parent.mkdir(parents=True, exist_ok=True)
+    siexe.write_bytes(b"dummy")
+    siplan = siscase / "plan.json"
+    siplan.write_text(
+        json.dumps(
+            {
+                "plan_id": "counter-short-int",
+                "configs": [
+                    {"config_id": "J1", "settings": {"internal_scale_pct": 25}},
+                    {"config_id": "J2", "settings": {"internal_scale_pct": 25}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    sicalls = {"n": 0}
+
+    def fake_short_interrupt(cmd, cwd, timeout):
+        sicalls["n"] += 1
+        if sicalls["n"] == 2:
+            raise KeyboardInterrupt
+        return fake_ok_run_dict(cmd, cwd, timeout)
+
+    siout = siscase / "logs"
+    rc, out, err = _capture_main(
+        main_mod,
+        [
+            "--short", "--plan-file", str(siplan), "--exe", str(siexe),
+            "--data-dir", str(simini), "--out-dir", str(siout), "--repeats", "1",
+            "--warmup", "0", "--frames", "7", "--timeout", "10", "--no-meta-probe",
+        ],
+        fake_short_interrupt,
+    )
+    chk.check(rc == 130, f"counter short interrupt rc={rc}")
+    numbered = _numbered_lines(out)
+    chk.check([x[0] for x in numbered] == [1, 2],
+              f"counter short interrupt seqs={[x[0] for x in numbered]}")
+    chk.check(all(x[1] == 2 for x in numbered), "counter short interrupt N=2")
+    chk.check("status=interrupted" in numbered[1][2],
+              "counter short interrupt numbered status")
+    with open(siout / "runs_short.csv", newline="", encoding="utf-8") as fh:
+        sirows = list(csv.reader(fh))
+    chk.check(len(sirows) == 3, f"counter short interrupt rows={len(sirows)} (header+2)")
+
+
 def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
     case = work / "short_case"
     case.mkdir(parents=True, exist_ok=True)
@@ -1484,6 +1807,7 @@ def main(argv=None) -> int:
     test_metadata(chk, core, work)
     test_cli_and_logs(chk, args.tool, work, core)
     test_timeout_and_launch_error(chk, args.tool, work, core, main_mod)
+    test_run_counter(chk, args.tool, work, main_mod)
     test_short(chk, args.tool, work, core, main_mod)
     test_package(chk, args.package, work)
 
