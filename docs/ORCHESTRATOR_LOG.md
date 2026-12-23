@@ -2462,3 +2462,21 @@
 - decisions: Исправлена ошибка L-001 об «недоступности DeepSeek v4.1 Flash»: модель по подсказке ветки доступна и назначена по §0.3; решение PO о Hy4 Flash отменяется как основанное на неверной предпосылке
 - next: Принять PR `research/01..04-*-creative-research`, проверить DoD, слить в `creative-research`, обновить `docs/current_research/README.md`
 - refs: L-001-creative-research; `opencode/deepseek-v4.1-flash-free`; `docs/ORCHESTRATOR.md` §0.3
+
+## L-003-creative-research — 2026-12-23 — Инфраструктурный блок субагентов: ресёрч Q1–Q3 выполняется оркестратором напрямую (docs-only)
+- actor: orchestrator (opencode/hy4-flash-free/high)
+- task: Повторный запуск Q1/Q2/Q3 на `opencode/deepseek-v4.1-flash-free` также прерван `Free usage limit reached` (лимит бесплатного провайдера на дочерние сессии). Q4 (`ses_d5c9ff332ffeWGCpUnrlmXyMnT`) не вернул ошибку — дублировать не будем. Q1–Q3 проводятся оркестратором в родительском worktree как docs-only research по регламенту `docs/DEEP_RESEARCHER.md` (код/`research/`/чужие доки не править); отклонение от §7.2 фиксируется явно
+- files: `docs/current_research/01_dcc_to_mtlvl-creative-research/`, `02_level_reverse_engineering-creative-research/`, `03_photo_ai_reconstruction-creative-research/` (планируются); `docs/ORCHESTRATOR_LOG.md`, `docs/STATUS.md`
+- checks: 2 волны субагентов → FAIL (provider free usage limit); текущая сессия работоспособна → PASS
+- decisions: Отклонение от §7.2 по причине недоступности субагентов; продуктовые/архитектурные решения не принимаются, отчёты — вход для PO/оркестратора; при восстановлении квоты субагенты могут быть перезапущены для независимого ревью отчётов
+- next: Подготовить отчёты Q1–Q3 с проверенными URL/файлами, дождаться/проверить Q4, обновить `docs/current_research/README.md`, прогнать `check_mojibake`/`git diff --check`, закоммитить в `creative-research`
+- refs: L-001-creative-research; L-002-creative-research; `docs/DEEP_RESEARCHER.md`
+
+## L-004-creative-research — 2026-12-23 — Отчёты Q1–Q3 приняты оркестратором (docs-only), индекс обновлён
+- actor: orchestrator (opencode/hy4-flash-free/high)
+- task: Подготовлены и проверены по `docs/DEEP_RESEARCHER.md` §6 отчёты `RESEARCH-001`…`003-creative-research` (DCC→mtlvl, reverse-engineering, фото/ИИ→mtlvl): проверены лицензии через GitHub API/LICENSE-файлы, документация COLMAP/Meshroom/Wikimedia, исходники пайплайна `.mtlvl`; Q4 ожидается от субагента
+- files: `docs/current_research/01_dcc_to_mtlvl-creative-research/report.md`, `02_level_reverse_engineering-creative-research/report.md`, `03_photo_ai_reconstruction-creative-research/report.md`, `docs/current_research/README.md`, `docs/ORCHESTRATOR_LOG.md`
+- checks: `python scripts/check_mojibake.py` → PASS (756 файлов); `git diff --check` → PASS; сверка фактов по `api.github.com` (2026-12-23), `colmap.github.io/faq.html`, `meshroom-manual.readthedocs.io`, `tools/mtlvl_build.py:70-73,1351-1379,1662-1701,1934-1975` → PASS
+- decisions: Продуктовые/архитектурные решения не приняты (только рекомендации); зафиксировано расхождение с `01_levels_common` §2 п.10: `MATL.diffuse_tex`/`detail_tex` в TOOL_VERSION 1.5.0 резолвятся при `--asset-dir` (`tools/mtlvl_build.py:1673-1689`)
+- next: Принять/завершить Q4, обновить индекс и STATUS, закоммитить в `creative-research`; при восстановлении квоты провайдера — независимое ревью отчётов субагентом
+- refs: L-001..L-003-creative-research; `docs/DEEP_RESEARCHER.md` §6
