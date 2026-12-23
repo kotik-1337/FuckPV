@@ -7064,6 +7064,7 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
     int post_grade = 0;
     int post_fused = 0;
     int post_blit = 0;
+    int present_default = 0;
     int ui_drawn = 0;
 
     rr__clear_error();
@@ -7129,6 +7130,12 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
      * frame_present_no_post); compute the presented rect for both paths. */
     st = frame_compute_present_vp(vp, present_vp);
     if (st != RR_OK) return (mt_status)st;
+    /* T-175 fix: the NO_POST present is a hardware blit. Contexts without
+     * EXT_framebuffer_blit (plain GL 2.1 / Mesa llvmpipe) leave the default
+     * framebuffer black, so readable OSD/UI and rr_capture must stay on the
+     * scene FBO (pre-T-175 behaviour). Post passes always end in the default
+     * framebuffer, so they keep the presented-rect capture. */
+    present_default = (post_enabled || g_gl.blit_framebuffer != NULL) ? 1 : 0;
 
     memset(&fb, 0, sizeof(fb));
     fb.lv = g_level_owned;
@@ -7368,8 +7375,13 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
     }
 
     if (frame_osd_visible(f) && (f->flags & RR_FLAG_OSD_READABLE) != 0u) {
-        st = frame_emit_osd(&ctx, 0u, present_vp[0], present_vp[1],
-                            present_vp[2], present_vp[3]);
+        if (present_default) {
+            st = frame_emit_osd(&ctx, 0u, present_vp[0], present_vp[1],
+                                present_vp[2], present_vp[3]);
+        } else {
+            st = frame_emit_osd(&ctx, g_rt.fbo.scene, vp[0], vp[1], vp[2],
+                                vp[3]);
+        }
         if (st != RR_OK) {
             frame_disable_all_attribs(&ctx);
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7377,16 +7389,22 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
     }
 
-    /* T-175: UI/HUD is always drawn in backbuffer pixels into the default
-     * framebuffer at the presented rect (post, optics-off and NO_POST alike).
-     * Drawing it into the internal-scaled scene target under NO_POST made the
-     * HUD resolution/scale follow internal_scale_pct (unreadable text at
-     * 25%) and diverged from the post path. T-170: the ortho mapping uses the
-     * presented (backbuffer) rect, never the RT viewport size. */
+    /* T-175: UI/HUD is drawn in backbuffer pixels into the default framebuffer
+     * at the presented rect (post, optics-off and NO_POST with blit). Without
+     * a blit (T-175 fix) the NO_POST frame never reaches the default
+     * framebuffer, so UI stays on the scene FBO with the RT viewport.
+     * T-170: the ortho mapping uses the presented (backbuffer) rect, never the
+     * RT viewport size. */
     if ((f->flags & RR_FLAG_UI) != 0u && rr__draw_list_ready(RR_PASS_UI)) {
-        g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
-        g_gl.viewport((rr_gl_int)present_vp[0], (rr_gl_int)present_vp[1],
-                      (rr_gl_int)present_vp[2], (rr_gl_int)present_vp[3]);
+        if (present_default) {
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+            g_gl.viewport((rr_gl_int)present_vp[0], (rr_gl_int)present_vp[1],
+                          (rr_gl_int)present_vp[2], (rr_gl_int)present_vp[3]);
+        } else {
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, g_rt.fbo.scene);
+            g_gl.viewport((rr_gl_int)vp[0], (rr_gl_int)vp[1],
+                          (rr_gl_int)vp[2], (rr_gl_int)vp[3]);
+        }
         st = frame_emit_ui(&ctx, present_vp[2], present_vp[3]);
         if (st != RR_OK) {
             frame_disable_all_attribs(&ctx);
@@ -7418,14 +7436,23 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         return (mt_status)RR_ERR_GL;
     }
 
-    /* T-175: both post and NO_POST present the final frame (scene + OSD/UI)
-     * into the default framebuffer at the presented rect; rr_capture reads
-     * that rect instead of the internal-scaled scene target. */
-    g_frame_vp[0] = present_vp[0];
-    g_frame_vp[1] = present_vp[1];
-    g_frame_vp[2] = present_vp[2];
-    g_frame_vp[3] = present_vp[3];
-    g_capture_source_post = 1;
+    /* T-175: post and NO_POST with blit present the final frame (scene +
+     * OSD/UI) into the default framebuffer at the presented rect; rr_capture
+     * reads that rect. T-175 fix: NO_POST without blit (GL 2.1 / llvmpipe)
+     * keeps capturing the scene FBO at the internal RT viewport. */
+    if (present_default) {
+        g_frame_vp[0] = present_vp[0];
+        g_frame_vp[1] = present_vp[1];
+        g_frame_vp[2] = present_vp[2];
+        g_frame_vp[3] = present_vp[3];
+        g_capture_source_post = 1;
+    } else {
+        g_frame_vp[0] = vp[0];
+        g_frame_vp[1] = vp[1];
+        g_frame_vp[2] = vp[2];
+        g_frame_vp[3] = vp[3];
+        g_capture_source_post = 0;
+    }
     g_capture_valid = ((f->flags & RR_FLAG_CAPTURE) != 0u) ? 1 : 0;
 
     if (g_stats_enabled) {
