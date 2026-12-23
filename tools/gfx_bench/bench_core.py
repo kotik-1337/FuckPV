@@ -908,6 +908,8 @@ def build_run_command(
     w, h = parse_resolution(s["resolution"])
     cmd = [
         str(Path(exe)),
+        "--data-dir",
+        str(data),
         "--scenario",
         str(scenario),
         "--frames",
@@ -963,8 +965,8 @@ def validate_run_paths(exe: str | Path, data_dir: str | Path) -> tuple[list[str]
                 errors.append(f"missing data file: {data / rel}")
         if not (data / "assets" / "ui" / "manifest.json").is_file():
             warnings.append(
-                "data/assets/ui/manifest.json not found (UI assets are read from the "
-                "compile-time path of mt_app.exe)"
+                "data/assets/ui/manifest.json not found (UI assets are resolved from "
+                "--data-dir or the mt_app.exe directory)"
             )
     return errors, warnings
 
