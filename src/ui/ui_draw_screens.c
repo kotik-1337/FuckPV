@@ -26,6 +26,15 @@ static void ui_cat_int(char *dst, size_t cap, int32_t v) {
     ui_cat(dst, cap, b);
 }
 
+/* T-161: единый формат строки FPS для MAIN-заголовка и плашки FLIGHT. */
+static void ui_fps_text(char *dst, size_t cap, const ui_frame_in *in) {
+    if (!dst || cap == 0u)
+        return;
+    dst[0] = '\0';
+    ui_cat_int(dst, cap, (int32_t)(in && in->perf_fps ? in->perf_fps : 60u));
+    ui_cat(dst, cap, " FPS");
+}
+
 static void ui_draw_corners(ui_ctx *ctx) {
     const uint32_t c = UI_COL_LINE2;
     ui_d_hline(ctx, 50.0f, 22.0f, 12.0f, 1.0f, c, UI_LAYER_HEADER);
@@ -87,8 +96,16 @@ void ui_d_screen_main(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in 
     char right[64];
     float y;
     uint32_t i;
-    (void)in;
-    ui_d_header(ctx, st, "app.title", "app.subtitle", "RU/EN · OSD 30×16 · F3");
+    right[0] = '\0';
+    ui_cat(right, sizeof(right), "RU/EN · OSD 30×16 · F3");
+    /* T-161: FPS в верхней правой части после подписи, только при show_fps. */
+    if (ctx->settings.show_fps) {
+        char fpsb[32];
+        ui_fps_text(fpsb, sizeof(fpsb), in);
+        ui_cat(right, sizeof(right), " · ");
+        ui_cat(right, sizeof(right), fpsb);
+    }
+    ui_d_header(ctx, st, "app.title", "app.subtitle", right);
     ui_d_panel(ctx, 64.0f, 104.0f, 560.0f, 496.0f);
     ui_d_text(ctx, 92.0f, 124.0f, ui_tr(ctx, "menu.main"), 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
     ui_d_text(ctx, 92.0f + ui_d_text_width_virtual(ctx, ui_tr(ctx, "menu.main"), 1) + 8.0f, 124.0f,
@@ -135,8 +152,6 @@ void ui_d_screen_main(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in 
             UI_COL_OK, 0);
     ui_d_text_wrap(ctx, 684.0f, 486.0f, 504.0f, ui_tr(ctx, "preset.note"), 1, UI_COL_DIM,
                    UI_LAYER_CONTENT, 0);
-    right[0] = '\0';
-    (void)right;
     ui_d_hintbar(ctx, st, in, keys, labels, 4);
 }
 
@@ -460,10 +475,8 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
             ui_cat(bcam, sizeof(bcam), "°");
         }
         b3[0] = '\0';
-        if (ctx->settings.show_fps) {
-            ui_cat_int(b3, sizeof(b3), (int32_t)(in && in->perf_fps ? in->perf_fps : 60u));
-            ui_cat(b3, sizeof(b3), " FPS");
-        }
+        if (ctx->settings.show_fps)
+            ui_fps_text(b3, sizeof(b3), in);
         {
             float fw = b3[0] ? ui_d_text_width_virtual(ctx, b3, 1) : 0.0f;
             float cw = ui_d_text_width_virtual(ctx, bcam, 1);

@@ -5169,6 +5169,99 @@ static void test_t159_camera_fov_tilt(void) {
     ui_destroy(ctx);
 }
 
+/* T-161: FPS в заголовке MAIN после подписи `RU/EN · OSD 30×16 · F3`,
+ * учёт show_fps, RU/EN, 640×360 без overflow, без дублирования в FLIGHT. */
+static void test_t161_header_fps(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_frame_in fi;
+    ui_build_stats s1, s2;
+    ui_settings s;
+    const char *p;
+
+    CHECK(ctx->settings.show_fps == 0u, "T-161: show_fps default off");
+    ui_state_init(ctx, &st);
+    make_frame(&fi, 100, 1280, 720);
+    fi.perf_fps = 144u;
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build MAIN default");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit MAIN default");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "RU/EN · OSD 30\xc3\x97" "16 · F3") != NULL,
+          "T-161: MAIN header base caption");
+    CHECK(strstr(g_dl.text_buf, " FPS") == NULL, "T-161: MAIN FPS hidden when show_fps=0");
+
+    (void)ui_settings_defaults(&s);
+    s.show_fps = 1u;
+    (void)ui_settings_apply(ctx, &st, &s);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build MAIN FPS on");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit MAIN FPS on");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "RU/EN · OSD 30\xc3\x97" "16 · F3 · 144 FPS") != NULL,
+          "T-161: MAIN header shows FPS after caption (RU)");
+    p = strstr(g_dl.text_buf, " FPS");
+    CHECK(p != NULL && strstr(p + 1, " FPS") == NULL, "T-161: single FPS string in MAIN");
+    ui_build_stats_get(ctx, &s1);
+    CHECK(s1.dropped == 0u, "T-161: no dropped commands MAIN 1280 FPS on");
+
+    /* EN: локальный формат числа тот же, подпись/значение на месте. */
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build MAIN EN");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit MAIN EN");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "RU/EN · OSD 30\xc3\x97" "16 · F3 · 144 FPS") != NULL,
+          "T-161: MAIN header FPS format EN");
+
+    /* 640×360: вмещается без overflow/dropped. */
+    make_frame(&fi, 110, 640, 360);
+    fi.perf_fps = 60u;
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build MAIN 640 FPS on");
+    ui_build_stats_get(ctx, &s2);
+    CHECK(s2.dropped == 0u, "T-161: no dropped at 640x360 header FPS");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit MAIN 640");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "RU/EN · OSD 30\xc3\x97" "16 · F3 · 60 FPS") != NULL,
+          "T-161: 640x360 MAIN header shows FPS");
+
+    /* fallback perf_fps=0 -> 60 (как в FLIGHT), без пустого значения. */
+    ui_state_init(ctx, &st);
+    make_frame(&fi, 120, 1280, 720);
+    fi.perf_fps = 0u;
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build MAIN fps fallback");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit MAIN fps fallback");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, " · 60 FPS") != NULL, "T-161: MAIN FPS fallback 60");
+    /* Детерминизм x2. */
+    {
+        ui_build_stats a, b;
+        (void)ui_build(ctx, &st, &fi);
+        ui_build_stats_get(ctx, &a);
+        (void)ui_build(ctx, &st, &fi);
+        ui_build_stats_get(ctx, &b);
+        CHECK(a.hash == b.hash && a.cmds == b.cmds, "T-161: MAIN header FPS deterministic");
+    }
+
+    /* FLIGHT: FPS не дублируется заголовком (только своя плашка). */
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, 200);
+    make_frame(&fi, 210, 1280, 720);
+    fi.perf_fps = 144u;
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-161: build FLIGHT");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-161: emit FLIGHT");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "RU/EN · OSD 30\xc3\x97" "16 · F3") == NULL,
+          "T-161: FLIGHT has no MAIN header caption");
+    CHECK(strstr(g_dl.text_buf, "144 FPS") != NULL, "T-161: FLIGHT keeps its own FPS");
+    p = strstr(g_dl.text_buf, " FPS");
+    CHECK(p != NULL && strstr(p + 1, " FPS") == NULL, "T-161: FLIGHT FPS not duplicated");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -5198,6 +5291,7 @@ int main(void) {
     test_t149_loading_progress_ui();
     test_t153_calibration_targets();
     test_t159_camera_fov_tilt();
+    test_t161_header_fps();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();
