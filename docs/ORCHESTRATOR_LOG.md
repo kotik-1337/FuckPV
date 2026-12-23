@@ -2282,3 +2282,21 @@
 - decisions: T-159 заведена (Dev-I / Dev-E / Dev-D, in progress): FOV и tilt как управляемые параметры камеры с дефолтами 110°/30°, пункты в настройках с сохранением/валидацией, показ в верхней плашке UI перед FPS, управление стрелками в полёте без изменения `include/mt_api/`; старт реализации — отдельная ветка `task/T-159-camera-fov-tilt`/worktree `wt_T-159` (субагент), PR не сливать; при изменении golden — ADR-040
 - next: Принять/смержить PR T-159 после проверок; затем T-154…T-157 (YAML), HR-003, T-122, AUDIT-010
 - refs: T-159; T-158; ADR-040; L-213
+
+## L-215 — 2026-12-23 — T-159 принята и слита (PR #167): FOV/угол камеры в полёте и настройках
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Провести ревью и принять PR #167 (T-159), проверить что FOV 110° и угол 30° управляются в полёте и настройках, залить новые сборки CR/BF в `output`, запланировать задачу приёмке управления полётом (PO, логи/Blackbox), начать YAML-задачи T-154…T-157
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: ревью PR #167 (17 файлов, 697+/13-, `include/mt_api/`/`research/` не тронуты; UI/app/render/тесты; golden UI только FLIGHT `0x75665428bb6a3955`); PR checks: linux-x64/betaflight-desktop/llvmpipe/wasm-node/windows-clangcl-cleanroom/windows-msvc — pass; linux-arm64 pending; `mergeable=MERGEABLE`; `gh pr merge --squash` → squash `b00d70b`, branch `task/T-159-camera-fov-tilt` deleted; CI на main отдельно
+- decisions: T-159 done: settings `camera_fov_deg` (60..150, default 110) and `camera_tilt_deg` (0..60, default 30) в JSON/миграции/клампах; настройки строки 9/10 (RU/EN, tips); FLIGHT верхняя плашка показывает FOV/УГОЛ перед FPS, FPS скрыт — значения остаются; стрелки ←/→ FOV, ↑/↓ tilt только в чистом FLIGHT, изменения сразу применяются и сохраняются; new scenario `camera` e2e; golden/unit/e2e обновлены; публичный `include/mt_api/` не изменён
+- next: Перегенерировать CR/BF сборки `output/` и карточки; запланировать приёмку управления полётом; запустить T-154 (YAML) как первый этап T-154…T-157; HR-003, T-122, AUDIT-010 остаются в плане
+- refs: T-159; PR #167; b00d70b; 2c04e9d; 0a57b1b; 0f72d96; L-214
+
+## L-216 — 2026-12-23 — Запланирована T-160: приёмка управления полётом PO после T-158/T-159
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Запланировать задачу T-160 — приёмка управления полётом PO после T-158/T-159: реальные полёты CR/BF на сборках output/cr-bf-2026-12-23, CSV T-151 + Betaflight Blackbox/.bbl, все оси (roll/pitch/yaw), паритет CR↔BF и устойчивость на полном газе; отчёты по итогам, подтверждение/находки PO; не начинать без отдельного указания PO
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; строки T-159 обновлены (done, PR #167/squash b00d70b), T-160 добавлена; сборки CR/BF перегенерированы и скопированы в output/cr-bf-2026-12-23; check_mojibake/diff-check перед push
+- decisions: T-160 planned (P2/acceptance, Dev-I/Dev-C/Dev-D + QA/PO); зависимость от T-151/T-152/T-158/T-159 и output/cr-bf-2026-12-23; запускается по указанию PO; выполняет приёмку и отчёт, не исправляет код без отдельного указания
+- next: Запустить T-154 (YAML-парсер) как первый этап T-154…T-157; затем — после завершения T-154 — T-155; T-160 ждёт PO; HR-003, T-122, AUDIT-010 остаются в плане
+- refs: T-159; T-160; T-158; T-152; T-151; output/cr-bf-2026-12-23; L-215
