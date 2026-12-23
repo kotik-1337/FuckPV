@@ -9010,6 +9010,186 @@ static void test_no_post_present_t166(void) {
     rr__core_post_controls_reset();
 }
 
+/* T-170: NO_POST UI must use the presented (backbuffer) rect for its ortho
+ * mapping even though the UI is drawn into the internal-scaled scene target.
+ * With internal_scale_pct != 100 the old vp[2]/vp[3] mapping magnified the UI
+ * below 100% (top bar/right HUD off-screen) and shrank it above 100%. */
+static void test_no_post_ui_scale_t170(void) {
+    static const int scales[] = {25, 50, 75, 100, 125, 200};
+    size_t si;
+
+    for (si = 0u; si < sizeof(scales) / sizeof(scales[0]); si++) {
+        int scale = scales[si];
+        int rt_w = (320 * scale + 50) / 100;
+        int rt_h = (240 * scale + 50) / 100;
+        rr_gl_api gl;
+        rr_config cfg;
+        rr_level_gpu* lvl;
+        rr_frame_desc fd;
+        rr_stats st;
+        rr__post_controls pc;
+        rr_draw_list* dl;
+        rr_draw_cmd c;
+        uint32_t id;
+        int loc;
+        char label[96];
+
+        ensure_clean();
+        rr__core_post_controls_reset();
+        rr__core_visibility_controls_reset();
+        rr__core_post_legacy_final_set(0);
+        gl = make_mock_gl();
+        gl.blit_framebuffer = mock_blit_framebuffer;
+        CHECK(rr__core_bind_gl(&gl) == RR_OK, "t170 bind");
+        reset_mock();
+        cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, scale, RR_SHADER_GLSL120);
+        snprintf(label, sizeof(label), "t170 scale=%d init", scale);
+        CHECK(rr_init(&cfg) == (mt_status)RR_OK, label);
+        lvl = test_load_level("tests/fixtures/rr_ref/synthetic_assets.mtlvl");
+        CHECK(lvl != NULL, "t170 synthetic loaded");
+        if (!lvl) {
+            rr_shutdown();
+            (void)rr__core_unbind_gl();
+            return;
+        }
+        CHECK(rr_upload_level(lvl) == (mt_status)RR_OK, "t170 upload");
+        id = rr_level_id();
+        test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0,
+                        RR_FLAG_CAPTURE | RR_FLAG_NO_POST | RR_FLAG_UI);
+
+        memset(&pc, 0, sizeof(pc));
+        pc.struct_size = (uint32_t)sizeof(pc);
+        pc.enabled = 1u;
+        pc.passes = (uint32_t)RR__POST_PASS_ALL;
+        pc.effects = (uint32_t)RR__POST_FX_ALL;
+
+        /* Modes that take the NO_POST fast path: explicit flag, master off,
+         * empty pass mask. All must present the scene and map the UI with the
+         * backbuffer-sized ortho. Also compare with post active (optics off
+         * grade-only and full chain). */
+        {
+            static const int kinds[] = {0, 1, 2, 3, 4};
+            size_t ki;
+            for (ki = 0u; ki < sizeof(kinds) / sizeof(kinds[0]); ki++) {
+                int kind = kinds[ki];
+                int post_active = (kind == 3 || kind == 4);
+                float exp_w = 2.0f / 320.0f;
+                float exp_h = -2.0f / 240.0f;
+
+                dl = rr_draw_list_begin(RR_PASS_UI);
+                CHECK(dl != NULL, "t170 ui list begin");
+                if (!dl) continue;
+                memset(&c, 0, sizeof(c));
+                c.struct_size = (uint32_t)sizeof(c);
+                c.kind = (uint32_t)RR_CMD_QUAD;
+                c.layer = 10u;
+                /* Top bar across the full backbuffer width. */
+                c.rect[0] = 0.0f;
+                c.rect[1] = 0.0f;
+                c.rect[2] = 320.0f;
+                c.rect[3] = 40.0f;
+                c.color = 0xFFFF0000u;
+                CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK,
+                      "t170 top bar push");
+                /* Right-anchored HUD element: would be off-screen if the UI
+                 * ortho used the smaller internal RT width below 100%. */
+                c.rect[0] = 280.0f;
+                c.rect[1] = 0.0f;
+                c.rect[2] = 40.0f;
+                c.rect[3] = 40.0f;
+                CHECK(rr_draw_list_push(dl, &c) == (mt_status)RR_OK,
+                      "t170 right hud push");
+                rr_draw_list_end(dl);
+
+                if (kind == 0) {
+                    rr__core_post_controls_reset();
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_NO_POST | RR_FLAG_UI;
+                } else if (kind == 1) {
+                    pc.enabled = 0u;
+                    pc.passes = (uint32_t)RR__POST_PASS_ALL;
+                    CHECK(rr__core_post_controls_set(&pc) == RR_OK,
+                          "t170 master off set");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else if (kind == 2) {
+                    pc.enabled = 1u;
+                    pc.passes = 0u;
+                    CHECK(rr__core_post_controls_set(&pc) == RR_OK,
+                          "t170 empty passes set");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else if (kind == 3) {
+                    pc.enabled = 1u;
+                    pc.passes = (uint32_t)RR__POST_PASS_GRADE;
+                    CHECK(rr__core_post_controls_set(&pc) == RR_OK,
+                          "t170 grade-only set");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else {
+                    pc.enabled = 1u;
+                    pc.passes = (uint32_t)RR__POST_PASS_ALL;
+                    CHECK(rr__core_post_controls_set(&pc) == RR_OK,
+                          "t170 all post set");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                }
+                reset_event_log();
+                snprintf(label, sizeof(label), "t170 scale=%d kind=%d frame",
+                         scale, kind);
+                CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, label);
+                fetch_stats(&st);
+                loc = mock_loc_of("u_ortho");
+                snprintf(label, sizeof(label),
+                         "t170 scale=%d kind=%d ui ortho=%g,%g (want 2/320,-2/240)",
+                         scale, kind, (double)test_mock_u4(loc, 0),
+                         (double)test_mock_u4(loc, 1));
+                CHECK(mock_u4_seen[loc] == 1 &&
+                          test_near_f(test_mock_u4(loc, 0), exp_w) &&
+                          test_near_f(test_mock_u4(loc, 1), exp_h) &&
+                          test_near_f(test_mock_u4(loc, 2), -1.0f) &&
+                          test_near_f(test_mock_u4(loc, 3), 1.0f),
+                      label);
+                if (!post_active) {
+                    snprintf(label, sizeof(label),
+                             "t170 scale=%d kind=%d NO_POST ui draw", scale,
+                             kind);
+                    CHECK(st.draw_calls == 4u && st.triangles == 30u,
+                          label);
+                    snprintf(label, sizeof(label),
+                             "t170 scale=%d kind=%d ui viewport is RT", scale,
+                             kind);
+                    CHECK(mock_draw_count == 4 &&
+                              mock_draws[3].vp_w == rt_w &&
+                              mock_draws[3].vp_h == rt_h &&
+                              mock_draws[3].fbo != 0,
+                          label);
+                    snprintf(label, sizeof(label),
+                             "t170 scale=%d kind=%d present blit", scale, kind);
+                    CHECK(mock_blit_calls == 1 &&
+                              mock_blit_read_fbo != 0 &&
+                              mock_blit_draw_fbo == 0 &&
+                              mock_blit_src[2] == rt_w &&
+                              mock_blit_src[3] == rt_h &&
+                              mock_blit_dst[2] == 320 &&
+                              mock_blit_dst[3] == 240,
+                          label);
+                    /* 3 scene programs + one solid ui_quad; no post
+                     * programs/textures are created by the NO_POST path. */
+                    CHECK(mock_live_programs == 4 && mock_live_tex == 6 &&
+                              mock_calls[EV_GEN_TEXTURES] == 0 &&
+                              mock_calls[EV_TEX_IMAGE2D] == 0,
+                          "t170 NO_POST creates no post resources");
+                } else if (kind == 3) {
+                    /* Grade-only (optics/vtx off): post active, last pass
+                     * renders to default fb; UI still maps like NO_POST. */
+                    CHECK(mock_draw_count > 0 && mock_draws[mock_draw_count - 1].vp_w == 320 &&
+                              mock_draws[mock_draw_count - 1].vp_h == 240,
+                          "t170 post ui viewport is presented rect");
+                }
+            }
+        }
+        rr_shutdown();
+        CHECK(rr__core_unbind_gl() == RR_OK, "t170 unbind");
+        rr__core_post_controls_reset();
+    }
+}
+
 #endif /* !__EMSCRIPTEN__ */
 
 int main(void) {
@@ -9049,6 +9229,7 @@ int main(void) {
     test_ui_batching();
     test_render_ui_only_t148();
     test_no_post_present_t166();
+    test_no_post_ui_scale_t170();
 #else
     printf("level fixture tests skipped under Emscripten (no raw FS)\n");
 #endif
