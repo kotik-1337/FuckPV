@@ -57,3 +57,11 @@ python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 Конвертация в author YAML — `python tools/level_yaml_dump.py levels/bando/level.json -o levels/bando/level.yaml --force`
 (или `mtool emit-yaml`): anchors/aliases только для повторяющихся поддеревьев канонического JSON
 ≥75 Б, имена `a0`, `a1`, …; `--no-anchors` даёт plain `safe_dump` (эталон `bando-level.yaml`).
+
+## Логи полёта
+По умолчанию запись диагностического лога **выключена** (настройки → «Интерфейс» → «Писать логи
+полёта» = ВЫКЛ; ключ `"flight_log"` в `settings_ui.json`, отсутствие поля в старых файлах = ВЫКЛ).
+При включении `mt_app` пишет `output/logs/<YYYYMMDD-HHMMSS>/flight.csv` и `meta.json` (Betaflight —
+рядом `flight.bbl`). Явные CLI-флаги `--flight-log[=<dir>]` / `--no-flight-log` имеют приоритет над
+настройкой; `--flight-log-rate`, `--flight-log-max-rows`, `--blackbox`, `--blackbox-out` — как
+раньше. Подробности — `docs/handoff/mt_app.md` (T-151, T-165).

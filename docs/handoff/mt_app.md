@@ -1233,13 +1233,14 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 --blackbox / --no-blackbox   запись Blackbox .bbl (только betaflight-сборка)
 --blackbox-out <file.bbl>    явный путь .bbl (иначе рядом с CSV)
 ```
-- **По умолчанию:** в интерактивном desktop-запуске (окно до закрытия: без
-  `--headless`, `--scenario` и `--frames`) CSV-лог включён:
+- **По умолчанию (T-165):** запись лога **выключена** во всех режимах (включая
+  интерактивное окно) — управляется настройкой UI «Писать логи полёта»
+  (`settings_ui.json`, ключ `"flight_log"`, по умолчанию `0`; отсутствие поля в
+  старых файлах = ВЫКЛ). При включённой настройке — прежний формат T-151:
   `<cwd>/output/logs/<YYYYMMDD-HHMMSS>/flight.csv` и `meta.json` (каталог
-  создаётся автоматически; при совпадении секунды — суффикс `-2`, `-3`, …). В headless
-  (`--headless`/`--smoke`), e2e-сценариях, GL-прогонах с `--frames` и perf-прогонах
-  (`--profile`/`--profile-cpu`, бенчмарк T-137) по умолчанию **выключен**; для тестов
-  включается явно `--flight-log=<dir>`. `--no-flight-log` выключает всегда.
+  создаётся автоматически только при старте полёта; при совпадении секунды —
+  суффикс `-2`, `-3`, …). Явные `--flight-log[=<dir>]` / `--no-flight-log`
+  имеют приоритет над настройкой; `--no-flight-log` выключает всегда.
 - **Betaflight-сборка:** при включённом логе Blackbox включается автоматически
   (`--no-blackbox` отключает): `fc_config.bb` = `FLASH` (W25Q128/flashfs, существующий
   T-012), `sample_rate_div=8` (1 кГц, как CSV), `high_resolution=1`. При выходе/рестарте
@@ -1495,3 +1496,39 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   синтетический HID + unit `platform_hid_unit` для клавиатурного fallback; клавиатурный backend
   использует прежний `hid_keyboard_tick`); GUI-окно mt_app с SDL/GL отдельно не запускалось,
   реальный Configurator работал через headless-мост с реальными TCP/MSP-сессиями.
+
+### T-165 (2026-12-23): настройка «писать логи полёта», по умолчанию ВЫКЛ
+
+- **Настройка UI (`src/ui`, приватный канал, `include/mt_api/*` не менялся).** В
+  `ui_ctx` добавлено `flight_log` (`ui_flight_log_get/set` в `ui_gfx.h/.c`, UI-local,
+  не входит в `ui_state_hash`), по умолчанию `0`. Вкладка «Интерфейс» (вкладка 0)
+  расширена до 6 строк: строка 5 `set.flight_log` («Писать логи полёта» / «Write
+  flight logs»), значение `set.on/set.off`, подсказка `set.flight_log_tip` (RU/EN),
+  переключение RIGHT/LEFT, событие `UI_EVT_VALUE_CHANGED 0x1005`, dirty-флаг;
+  сброс SYS возвращает `flight_log=0`.
+- **Хранение (`settings_ui.json`).** `app_settings_state.flight_log`; загрузка
+  `json_get_bool("flight_log")` (bool/int, нормализация в 0/1, мусор = 0), запись
+  `"flight_log": 0|1` (format_version 1, аддитивно), отсутствие поля = ВЫКЛ
+  (миграция старых файлов без перезаписи до сохранения). `mt_app` синхронизирует
+  значение из UI (`app_sync_flight_log_from_ui`) при событиях и перед сохранением.
+- **Поведение `mt_app`.** `app_init_flight_log` вызывается после загрузки
+  `settings_ui.json` (раньше лог включался до настроек): эффективные значения
+  `--no-flight-log` > `--flight-log[=<dir>]` > `--blackbox*` > `settings.flight_log`
+  (default OFF). При OFF `flog.cfg.enabled=0`, `output/logs` не создаётся, сессии/
+  CSV/meta не открываются (в т.ч. обычный запуск/меню/полёт); при ON — прежний T-151
+  (сегменты, лимиты, CSV/meta, авто-Blackbox в BF-сборке). Явные CLI-флаги
+  работают как раньше: `--flight-log=<dir>` включает CSV даже при OFF, `--no-flight-log`
+  выключает даже при ON, `--blackbox` без CSV создаёт сессию/meta+`.bbl` (BF),
+  `--blackbox-out` — явный путь. Переключение настройки в UI во время запуска
+  применяется (`FLIGHT_LOG_CONFIG ... source=ui`, при выключении активный сегмент
+  закрывается `setting_off`). Диагностика: `FLIGHT_LOG_CONFIG enabled=.. csv=..
+  blackbox=.. source=setting|ui|cli`, в сводке `settings_flight_log=`.
+- **Сценарий/e2e.** Новый детерминированный `--scenario flight-log` (60 кадров:
+  настройки → строка 5 → RIGHT → BACK/сохранение). `tests/tooling/test_mt_app.py`:
+  default OFF без `output/`, миграция (нет поля = OFF), UI-переключение ON/save/reload
+  (`"flight_log": 1`, `output/logs/*/flight.csv`+`meta.json`, BF `.bbl`), OFF обратно,
+  приоритет `--flight-log[=<dir>]` и `--no-flight-log`; `test_flight_log_e2e.py`
+  (default-off, явные флаги, лимиты, сегменты, BB) без регрессий. `test_ui_layer.c`:
+  вкладка «Интерфейс» 6 строк, строка 5/toggle/event/dirty. Golden-хеши не менялись.
+- **Границы:** ручной прогон в окне SDL/GL не выполнялся (headless e2e + сборки
+  SDL/BF проверяются CI/локально); реальный пульт не затрагивался.
