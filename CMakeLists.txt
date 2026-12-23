@@ -1413,6 +1413,11 @@ if(MT_BUILD_TESTS)
             --json "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.json"
             --mlvl "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.mtlvl")
 
+  # T-154: restricted YAML loader (vendored pure-Python PyYAML 6.0.5).
+  add_test(NAME level_yaml_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml.py"
+            --tools "${CMAKE_SOURCE_DIR}/tools")
+
   add_test(NAME mtool_gen_texture_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_gen_texture.py"
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
