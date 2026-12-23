@@ -2505,54 +2505,83 @@ static void test_t098_gfx_drone_settings(void) {
         CHECK(strcmp(tk, "set.invert_stick_y") != 0, "T-114: input has no invert_stick_y row");
     }
 
-    /* GFX tab: 24 rows, 7 presets + Custom, thin settings, reset. */
+    /* GFX tab: 24 rows; T-169 окно/разрешение — первые строки, далее пресет
+     * (row2), сброс (row3), масштаб (row4) и остальные тонкие настройки. */
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 56);
     CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 24u, "T-114: gfx tab 24 rows");
     for (i = 0; i < 24; i++)
         CHECK(ui_settings_row_title_key(1, (uint16_t)i)[0] != '\0', "T-114: gfx row title");
+    CHECK(strcmp(ui_settings_row_title_key(1, 0), "set.window_mode") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 1), "set.resolution") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 2), "gfx.preset") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 3), "gfx.reset") == 0,
+          "T-169: gfx window/resolution are the first two rows");
     ui_settings_row_get(ctx, &st, 1, 0, val, sizeof(val), &meta);
+    CHECK(strstr(val, "ОКОННЫЙ") != NULL && meta.arrows != 0,
+          "T-169: gfx row0 shows window mode");
+    ui_settings_row_get(ctx, &st, 1, 1, val, sizeof(val), &meta);
+    CHECK(strstr(val, "1280×720") != NULL && meta.arrows != 0,
+          "T-169: gfx row1 shows resolution");
+    ui_settings_row_get(ctx, &st, 1, 2, val, sizeof(val), &meta);
     CHECK(strstr(val, "ПРОИЗВОДИТЕЛЬНОСТЬ") != NULL && meta.arrows != 0,
-          "T-114: gfx row0 shows Performance");
+          "T-114: gfx row2 shows Performance");
     (void)poll_events(ctx, ev, 256);
+    /* T-169: window_mode и разрешение применяются независимо от пресета. */
     tap_key(ctx, &st, UI_KEY_RIGHT, 60);
     n = poll_events(ctx, ev, 256);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1100u), "T-114: preset step event");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1100u),
+          "T-169: window_mode row event");
     ui_gfx_get(ctx, &g);
-    CHECK(g.preset == 1u && g.internal_scale_pct == 30u && g.post_effects == 5u &&
-              (st.flags & UI_STATE_FLAG_DIRTY) != 0u,
-          "T-114: preset Competitive applied + dirty");
-    ui_settings_row_get(ctx, &st, 1, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "СОРЕВНОВАТЕЛЬНЫЙ") != NULL, "T-114: row0 shows Competitive");
+    CHECK(g.window_mode == 1u && g.preset == 0u && (st.flags & UI_STATE_FLAG_DIRTY) != 0u,
+          "T-169: window_mode applied live, preset untouched");
+    tap_key(ctx, &st, UI_KEY_DOWN, 62);
+    tap_key(ctx, &st, UI_KEY_RIGHT, 64);
+    n = poll_events(ctx, ev, 256);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1101u),
+          "T-169: resolution row event");
+    ui_gfx_get(ctx, &g);
+    CHECK(g.resolution_idx == 1u && g.window_mode == 1u && g.preset == 0u,
+          "T-169: resolution applied live, preset untouched");
 
-    tap_key(ctx, &st, UI_KEY_DOWN, 64);
     tap_key(ctx, &st, UI_KEY_DOWN, 66);
-    CHECK(st.focus == 2u, "T-114: gfx scale row");
     tap_key(ctx, &st, UI_KEY_RIGHT, 68);
+    n = poll_events(ctx, ev, 256);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1102u), "T-114: preset step event");
+    ui_gfx_get(ctx, &g);
+    CHECK(g.preset == 1u && g.internal_scale_pct == 30u && g.post_effects == 5u,
+          "T-114: preset Competitive applied");
+    CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
+          "T-169: preset switch keeps window/resolution");
+    ui_settings_row_get(ctx, &st, 1, 2, val, sizeof(val), &meta);
+    CHECK(strstr(val, "СОРЕВНОВАТЕЛЬНЫЙ") != NULL, "T-114: row2 shows Competitive");
+
+    tap_key(ctx, &st, UI_KEY_DOWN, 70);
+    tap_key(ctx, &st, UI_KEY_DOWN, 72);
+    CHECK(st.focus == 4u, "T-114: gfx scale row");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 74);
     ui_gfx_get(ctx, &g);
     CHECK(g.internal_scale_pct == 35u && g.preset == UI_GFX_PRESET_CUSTOM && g.base_preset == 1u,
           "T-114: edit scale -> Custom base competitive");
-    ui_settings_row_get(ctx, &st, 1, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "ПОЛЬЗОВАТЕЛЬСКИЙ") != NULL, "T-114: row0 indicates Custom");
+    CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
+          "T-169: Custom edit keeps window/resolution");
+    ui_settings_row_get(ctx, &st, 1, 2, val, sizeof(val), &meta);
+    CHECK(strstr(val, "ПОЛЬЗОВАТЕЛЬСКИЙ") != NULL, "T-114: row2 indicates Custom");
 
-    tap_key(ctx, &st, UI_KEY_UP, 72);
-    CHECK(st.focus == 1u, "T-114: reset row");
-    ui_settings_row_get(ctx, &st, 1, 1, val, sizeof(val), &meta);
+    tap_key(ctx, &st, UI_KEY_UP, 76);
+    CHECK(st.focus == 3u, "T-114: reset row");
+    ui_settings_row_get(ctx, &st, 1, 3, val, sizeof(val), &meta);
     CHECK(meta.action != 0 && meta.arrows == 0, "T-114: reset is action row");
     (void)poll_events(ctx, ev, 256);
-    tap_key(ctx, &st, UI_KEY_CONFIRM, 76);
+    tap_key(ctx, &st, UI_KEY_CONFIRM, 80);
     n = poll_events(ctx, ev, 256);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1101u), "T-114: reset event");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1103u), "T-114: reset event");
     ui_gfx_get(ctx, &g);
     CHECK(g.preset == 1u && g.base_preset == 1u && g.internal_scale_pct == 30u,
           "T-114: reset to preset restores Competitive");
+    CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
+          "T-169: reset to preset keeps window/resolution");
 
     /* Thin settings (independent window/res/vsync do not make Custom). */
-    ui_settings_step(ctx, &st, 16, 1, 80);
-    ui_gfx_get(ctx, &g);
-    CHECK(g.window_mode == 1u && g.preset == 1u, "T-114: window_mode independent");
-    ui_settings_step(ctx, &st, 17, 1, 81);
-    ui_gfx_get(ctx, &g);
-    CHECK(g.resolution_idx == 1u && g.preset == 1u, "T-114: resolution independent");
     ui_settings_step(ctx, &st, 18, 1, 82);
     ui_gfx_get(ctx, &g);
     CHECK(g.vsync == 0u && g.preset == 1u, "T-114: vsync independent");
@@ -2567,27 +2596,30 @@ static void test_t098_gfx_drone_settings(void) {
     ui_gfx_get(ctx, &g);
     CHECK(g.osd == 0u && g.osd_readable == 0u && g.hud_scale_pct == 125u && g.osd_alpha_pct == 85u,
           "T-114: OSD/readable/HUD scale/OSD alpha applied");
-    ui_settings_step(ctx, &st, 13, 1, 88);
+    ui_settings_step(ctx, &st, 15, 1, 88);
     ui_gfx_get(ctx, &g);
     CHECK(g.vis_mode == 0u, "T-114: visibility mode cycles to off");
-    ui_settings_step(ctx, &st, 14, 1, 89);
-    ui_settings_step(ctx, &st, 15, -1, 90);
+    ui_settings_step(ctx, &st, 16, 1, 89);
+    ui_settings_step(ctx, &st, 17, -1, 90);
     ui_gfx_get(ctx, &g);
     CHECK(g.vis_contrast > 1.55f && g.vis_contrast < 1.65f && g.vis_presharp > 0.85f &&
               g.vis_presharp < 0.95f,
           "T-114: visibility strengths step 0.1");
-    ui_settings_step(ctx, &st, 8, 1, 91);
+    ui_settings_step(ctx, &st, 10, 1, 91);
     ui_gfx_get(ctx, &g);
     CHECK((g.post_effects & UI_GFX_POST_FX_CRT) != 0u && g.quality == 2u,
           "T-114: CRT toggle enables HIGH quality for scanlines");
     n = poll_events(ctx, ev, 256);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1108u), "T-114: CRT row event");
-    ui_settings_step(ctx, &st, 4, 1, 92);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x110au), "T-114: CRT row event");
+    ui_settings_step(ctx, &st, 6, 1, 92);
     ui_gfx_get(ctx, &g);
     CHECK((g.post_passes & UI_GFX_POST_PASS_OPTICS) == 0u, "T-114: post pass optics toggle");
-    ui_settings_step(ctx, &st, 3, 1, 93);
+    ui_settings_step(ctx, &st, 5, 1, 93);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u, "T-114: post master toggle");
+    /* T-169: смена другого параметра пресета не меняет окно/разрешение. */
+    CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
+          "T-169: preset edits keep window/resolution");
 
     /* DRONE tab: camera profile editable (T-114) + VTX power. */
     tap_key(ctx, &st, UI_KEY_TAB_NEXT, 100);
@@ -3102,11 +3134,15 @@ static void test_hr001_ui_fixes(void) {
                  "\xd0\x95\xd0\x9b\xd0\xac\xd0\x9d\xd0\x9e\xd0\xa1\xd0\xa2\xd0\xac") != NULL,
           "GFX initial preset Performance");
     (void)poll_events(ctx, ev, 128);
-    tap_key(ctx, &st, UI_KEY_RIGHT, 106);
+    /* T-169: row0 — режим окна, row1 — разрешение, row2 — пресет, row3 — сброс. */
+    tap_key(ctx, &st, UI_KEY_DOWN, 106);
+    tap_key(ctx, &st, UI_KEY_DOWN, 108);
+    CHECK(st.focus == 2u, "GFX focus preset row 2");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 110);
     n = poll_events(ctx, ev, 128);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1100u), "GFX preset step event");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1102u), "GFX preset step event");
     CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "GFX change sets dirty");
-    make_frame(&fi, 108, 1280, 720);
+    make_frame(&fi, 112, 1280, 720);
     CHECK(ui_build(ctx, &st, &fi) == UI_OK, "build GFX res step");
     (void)rr_draw_list_begin(RR_PASS_UI);
     CHECK(ui_emit(ctx, &g_dl) == UI_OK, "emit GFX res step");
@@ -3115,12 +3151,12 @@ static void test_hr001_ui_fixes(void) {
                  "\xd0\xa1\xd0\x9e\xd0\xa0\xd0\x95\xd0\x92\xd0\x9d\xd0\x9e\xd0\x92\xd0\x90\xd0\xa2"
                  "\xd0\x95\xd0\x9b\xd0\xac\xd0\x9d\xd0\xab\xd0\x99") != NULL,
           "GFX preset changes to Competitive");
-    tap_key(ctx, &st, UI_KEY_DOWN, 110);
-    CHECK(st.focus == 1u, "GFX focus reset row");
-    tap_key(ctx, &st, UI_KEY_RIGHT, 112);
+    tap_key(ctx, &st, UI_KEY_DOWN, 114);
+    CHECK(st.focus == 3u, "GFX focus reset row");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 116);
     n = poll_events(ctx, ev, 128);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1101u), "GFX reset action event");
-    tap_key(ctx, &st, UI_KEY_RIGHT, 113);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1103u), "GFX reset action event");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 117);
     /* RIGHT arrow performs action rows (HR-001-20) and return keeps same tab/focus
      * (HR-001-16). */
     ui_state_init(ctx, &st);

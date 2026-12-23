@@ -36,6 +36,9 @@ int app_graphics_parse_legacy(const char *ui_json, ui_gfx_settings *out);
 /* Auto-detect класса GPU по GL_VENDOR/GL_RENDERER (не блокирует выбор). */
 int app_graphics_detect_gpu_tier(const char *vendor, const char *renderer);
 const char *app_graphics_gpu_tier_name(int tier);
+/* T-169: параметры окна для немедленного применения (разрешение и режим окна
+ * независимы от пресетов). 0 ok, -1 — невалидные аргументы. */
+int app_graphics_window_params(const ui_gfx_settings *s, int *out_w, int *out_h, int *out_mode);
 
 #ifdef __cplusplus
 }

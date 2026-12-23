@@ -48,12 +48,13 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
     static const char *t_ui[6] = {"set.lang", "set.units", "set.hints", "set.show_fps",
                                   "set.stick_indicators", "set.flight_log"};
+    /* T-169: разрешение и режим окна — первые строки экрана «Графика/Видео». */
     static const char *t_gfx[24] = {
-        "gfx.preset",      "gfx.reset",       "gfx.internal_scale", "gfx.post",
-        "gfx.post_optics", "gfx.post_vtx",    "gfx.post_grade",     "gfx.fx_agc",
-        "gfx.fx_crt",      "gfx.fx_vignette", "gfx.fx_dither",      "gfx.fx_saturation",
-        "gfx.fx_ca",       "gfx.vis_mode",    "gfx.vis_contrast",   "gfx.vis_presharp",
-        "set.window_mode", "set.resolution",  "set.vsync",          "set.flight_hud",
+        "set.window_mode", "set.resolution",  "gfx.preset",         "gfx.reset",
+        "gfx.internal_scale", "gfx.post",     "gfx.post_optics",    "gfx.post_vtx",
+        "gfx.post_grade",  "gfx.fx_agc",      "gfx.fx_crt",         "gfx.fx_vignette",
+        "gfx.fx_dither",   "gfx.fx_saturation", "gfx.fx_ca",        "gfx.vis_mode",
+        "gfx.vis_contrast", "gfx.vis_presharp", "set.vsync",        "set.flight_hud",
         "set.osd",         "set.osd_mode",    "set.hud_scale",      "set.osd_alpha"};
     static const char *t_in[19] = {
         "set.device",   "set.stick_mode", "set.calibration",  "set.bindings",   "set.dz_roll",
@@ -166,93 +167,95 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         }
         break;
-    case 1: /* GFX/Video (T-114): 24 строки (UI_MAX_ROWS=24) */
+    case 1: /* GFX/Video (T-114): 24 строки (UI_MAX_ROWS=24); T-169:
+             * окно/разрешение — первые строки, пресет/сброс — следующие. */
         meta->arrows = 1;
         switch (row) {
-        case 0:
+        case 0: {
+            static const char *wk[3] = {"set.viewport", "set.borderless", "set.fullscreen"};
+            ui_s2_cat(buf, cap, ui_tr(ctx, wk[ctx->gfx.window_mode % 3u]));
+            meta->tip_key = "gfx.window_tip";
+            break;
+        }
+        case 1:
+            ui_s2_cat(buf, cap, ui_gfx_res_str(ctx->gfx.resolution_idx));
+            meta->tip_key = "gfx.resolution_tip";
+            break;
+        case 2:
             ui_s2_cat(buf, cap, ui_tr(ctx, ui_gfx_preset_title_key(ctx->gfx.preset)));
             meta->tip_key = ui_gfx_preset_tip_key(ctx->gfx.preset);
             break;
-        case 1:
+        case 3:
             ui_s2_cat(buf, cap, ui_tr(ctx, "gfx.reset_action"));
             meta->arrows = 0;
             meta->action = 1;
             break;
-        case 2:
+        case 4:
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.internal_scale_pct);
             ui_s2_cat(buf, cap, " %");
             meta->tip_key = "gfx.scale_tip";
             break;
-        case 3:
+        case 5:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.post_enabled ? "set.on" : "set.off"));
             meta->tip_key = "gfx.post_tip";
             break;
-        case 4:
+        case 6:
             ui_s2_cat(buf, cap,
                       ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_OPTICS) ? "set.on"
                                                                                   : "set.off"));
             break;
-        case 5:
+        case 7:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_VTX) ? "set.on" : "set.off"));
             break;
-        case 6:
+        case 8:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_passes & UI_GFX_POST_PASS_GRADE) ? "set.on" : "set.off"));
             break;
-        case 7:
+        case 9:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_AGC) ? "set.on" : "set.off"));
             break;
-        case 8:
+        case 10:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_CRT) ? "set.on" : "set.off"));
             break;
-        case 9:
+        case 11:
             ui_s2_cat(buf, cap,
                       ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_VIGNETTE) ? "set.on"
                                                                                    : "set.off"));
             break;
-        case 10:
+        case 12:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_DITHER) ? "set.on" : "set.off"));
             break;
-        case 11:
+        case 13:
             ui_s2_cat(buf, cap,
                       ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_SATURATION) ? "set.on"
                                                                                      : "set.off"));
             break;
-        case 12:
+        case 14:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, (ctx->gfx.post_effects & UI_GFX_POST_FX_CA) ? "set.on" : "set.off"));
             break;
-        case 13: {
+        case 15: {
             static const char *vk[4] = {"gfx.vis_val_off", "gfx.vis_val_contrast",
                                         "gfx.vis_val_presharp", "gfx.vis_val_contrast_presharp"};
             ui_s2_cat(buf, cap, ui_tr(ctx, vk[ctx->gfx.vis_mode % 4u]));
             meta->tip_key = "gfx.vis_tip";
             break;
         }
-        case 14:
+        case 16:
             ui_s2_cat_tenths(buf, cap, ctx->gfx.vis_contrast);
             break;
-        case 15:
-            ui_s2_cat_tenths(buf, cap, ctx->gfx.vis_presharp);
-            break;
-        case 16: {
-            static const char *wk[3] = {"set.viewport", "set.borderless", "set.fullscreen"};
-            ui_s2_cat(buf, cap, ui_tr(ctx, wk[ctx->gfx.window_mode % 3u]));
-            meta->tip_key = "gfx.window_tip";
-            break;
-        }
         case 17:
-            ui_s2_cat(buf, cap, ui_gfx_res_str(ctx->gfx.resolution_idx));
+            ui_s2_cat_tenths(buf, cap, ctx->gfx.vis_presharp);
             break;
         case 18:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.vsync ? "set.on" : "set.off"));
@@ -581,8 +584,8 @@ static void ui_draw_setting_row(struct ui_ctx *ctx, const ui_state *st, int tab,
         uint32_t value_col = (meta.disabled && !focused) ? UI_COL_DIM : fg;
         if (tab == 2 && row == 0 && !(st->flags & UI_STATE_FLAG_PAD_CONNECTED) && !focused)
             value_col = UI_COL_DIM; /* HR-002-8g: KEYBOARD shown as disabled */
-        if (tab == 1 && row == 0 && ctx->gfx.preset == UI_GFX_PRESET_CUSTOM && !focused)
-            value_col = UI_COL_AMBER; /* T-114: индикация Custom */
+        if (tab == 1 && row == 2 && ctx->gfx.preset == UI_GFX_PRESET_CUSTOM && !focused)
+            value_col = UI_COL_AMBER; /* T-114/T-169: индикация Custom на строке пресета */
         if (meta.arrows) {
             /* T-097 (8f): on the amber focused row arrows stay dark on hover. */
             ui_d_text_clip_align(ctx, la_x, y + 13.0f, 28.0f, 28.0f, "←", 1,
