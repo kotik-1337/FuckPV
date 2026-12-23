@@ -565,6 +565,66 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check(doc["settings"]["resolution_idx"] == 2, "settings resolution_idx")
     chk.check(core.post_passes_mask(base_cfg["settings"]) == 5, "base passes mask 5")
     chk.check(core.post_effects_mask(base_cfg["settings"]) == 0, "base effects mask 0")
+
+    # Счётчик постобработки `post x/N` (как в UI): 3 прохода + 6 эффектов = 9;
+    # post_enabled — master: false -> 0/9, true -> число true среди 9 флагов.
+    expected_post_fields = (
+        "post_optics", "post_vtx", "post_grade",
+        "fx_agc", "fx_crt", "fx_vignette", "fx_dither", "fx_saturation", "fx_ca",
+    )
+    chk.check(core.POST_TOGGLE_FIELDS == expected_post_fields,
+              f"post toggle fields={core.POST_TOGGLE_FIELDS}")
+    chk.check(core.POST_TOGGLE_TOTAL == 9, f"post total={core.POST_TOGGLE_TOTAL}")
+    chk.check(len(core.POST_TOGGLE_FIELDS) == 9, "post toggle count 9")
+    chk.check("post x/9" in core.POST_COUNT_FORMULA, "post formula mentions post x/9")
+    base_norm = core.normalize_settings()
+    chk.check(core.post_enabled_count(base_norm) == 2, "base post count 2")
+    chk.check(core.post_label(base_norm) == "post 2/9", f"base post label={core.post_label(base_norm)}")
+    chk.check(core.post_summary(base_norm) == {
+        "post_enabled_count": 2, "post_total": 9, "post_label": "post 2/9",
+    }, f"base post summary={core.post_summary(base_norm)}")
+    all_on = dict(base_norm)
+    for key in core.POST_TOGGLE_FIELDS:
+        all_on[key] = True
+    chk.check(core.post_label(all_on) == "post 9/9", "all-on post 9/9")
+    master_off = dict(all_on)
+    master_off["post_enabled"] = False
+    chk.check(core.post_enabled_count(master_off) == 0, "master off count 0")
+    chk.check(core.post_label(master_off) == "post 0/9", "master off post 0/9")
+    for bundle, expected_label in (("light", "post 2/9"), ("medium", "post 2/9"),
+                                   ("heavy", "post 7/9")):
+        applied = core.apply_minor_bundle(base_norm, bundle)
+        chk.check(core.post_label(applied) == expected_label,
+                  f"bundle {bundle} post label={core.post_label(applied)}")
+    chk.check(core.post_count_from_masks(1, 5, 0) == 2, "post count from masks 2")
+    chk.check(core.post_count_from_masks(0, 5, 63) == 0, "post count from masks master off")
+    chk.check(core.post_count_from_masks(1, 7, 63) == 9, "post count from masks 9")
+
+    for plan_name, plan in (("default", default), ("full", full)):
+        chk.check(plan["post_toggle_total"] == 9, f"{plan_name}: post total 9")
+        chk.check(list(plan["post_toggle_fields"]) == list(core.POST_TOGGLE_FIELDS),
+                  f"{plan_name}: post toggle fields")
+        chk.check(plan["base_post_label"] == "post 2/9",
+                  f"{plan_name}: base post label {plan['base_post_label']}")
+        chk.check(bool(plan.get("post_formula")), f"{plan_name}: post formula present")
+        chk.check(sum(plan["post_label_counts"].values()) == plan["config_count"],
+                  f"{plan_name}: post label counts sum")
+        for cfg in plan["configs"]:
+            chk.check(cfg["post_enabled_count"] == core.post_enabled_count(cfg["settings"]),
+                      f"{plan_name}: {cfg['config_id']} post count mismatch")
+            chk.check(cfg["post_total"] == 9, f"{plan_name}: {cfg['config_id']} post total")
+            chk.check(cfg["post_label"] == core.post_label(cfg["settings"]),
+                      f"{plan_name}: {cfg['config_id']} post label mismatch")
+            chk.check(re.match(r"^post [0-9]/9$", cfg["post_label"]),
+                      f"{plan_name}: {cfg['config_id']} bad post label {cfg['post_label']}")
+    base_label_cfg = next(
+        c for c in default["configs"]
+        if c["settings"]["post_enabled"] is False and c["minor_bundle"] == "medium"
+    )
+    chk.check(base_label_cfg["post_label"] == "post 0/9", "post_enabled false config post 0/9")
+    limited_post = core.slice_plan(default, 5)
+    chk.check(sum(limited_post["post_label_counts"].values()) == 5,
+              "limited post label counts sum")
     border = next(
         c
         for c in default["configs"]
@@ -640,8 +700,22 @@ def test_parser(chk: Checker, core) -> None:
     chk.check(rep["gfx_scale"] == 25 and rep["gfx_visibility"] == "contrast_presharp",
               "reported gfx fields")
     chk.check(rep["gfx_passes"] == 5 and rep["gfx_effects"] == 0, "reported masks")
+    chk.check(rep["gfx_post_count"] == 2 and rep["gfx_post_total"] == 9,
+              "reported derived post count/total")
+    chk.check(rep["gfx_post_label"] == "post 2/9",
+              f"reported derived post label={rep.get('gfx_post_label')}")
     chk.check(rep["window_mode"] == "borderless" and rep["vsync"] == 0, "reported window/vsync")
     chk.check(rep["gfx_res"] == "1920x1080", "reported res")
+    all_post = SAMPLE_OK.replace("gfx_post=1", "gfx_post=1").replace(
+        "gfx_passes=5", "gfx_passes=7"
+    ).replace("gfx_effects=0", "gfx_effects=63")
+    parsed_all_post = core.parse_mt_app_output(all_post, "", 0, False)
+    chk.check(parsed_all_post["reported"]["gfx_post_label"] == "post 9/9",
+              "reported all post 9/9")
+    no_post = SAMPLE_OK.replace("gfx_post=1", "gfx_post=0")
+    parsed_no_post = core.parse_mt_app_output(no_post, "", 0, False)
+    chk.check(parsed_no_post["reported"]["gfx_post_label"] == "post 0/9",
+              "reported master off post 0/9")
 
     # Старый формат PROFILE без p99_ms/min_ms.
     old = (
@@ -816,7 +890,15 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check("dimension internal_scale_pct" in r.stdout, "--list dimension line")
     chk.check("minor_bundle light configs=16" in r.stdout, "--list light bundle line")
     chk.check("minor_bundle medium impact:" in r.stdout, "--list bundle impact line")
-    chk.check("C0001 base@light minor_bundle=light" in r.stdout, "--list C0001 base@light")
+    chk.check("C0001 base@light minor_bundle=light post 2/9" in r.stdout,
+              "--list C0001 base@light")
+    chk.check("post_total=9" in r.stdout and "post_fields=post_optics,post_vtx,post_grade,"
+              "fx_agc,fx_crt,fx_vignette,fx_dither,fx_saturation,fx_ca" in r.stdout,
+              "--list post counter header")
+    chk.check("base_post=post 2/9" in r.stdout, "--list base post label")
+    chk.check("dimension post_enabled: post 2/9:" in r.stdout
+              and "/post 0/9:" in r.stdout, "--list post_enabled enum labels")
+    chk.check("post_counts=" in r.stdout, "--list post label counts")
     chk.check(not marker.exists(), "--list must not launch exe")
     rfull = run_cmd([sys.executable, str(tool), "--list", "--plan", "full"])
     chk.check(rfull.returncode == 0 and "configs=264" in rfull.stdout, "--list full 264")
@@ -836,6 +918,9 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check("total_runs=145" in r.stdout, "--dry-run total runs 145")
     chk.check("major_settings=10 minor_bundles=light,medium,heavy" in r.stdout,
               "--dry-run major/bundles line")
+    chk.check("base_post=post 2/9" in r.stdout and "post_total=9" in r.stdout,
+              "--dry-run base post counter")
+    chk.check("post_counts=" in r.stdout, "--dry-run post label counts")
     chk.check('"light":16' in r.stdout or '"light": 16' in r.stdout,
               "--dry-run minor bundle counts")
     sample_line = next(
@@ -923,6 +1008,10 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
         chk.check("settings" in rec and "command" in rec and "metrics" in rec, "run sections")
         chk.check("minor_bundle" in rec and rec["minor_bundle"] in
                   ("light", "medium", "heavy", "custom"), "run minor_bundle field")
+        chk.check(rec["post_enabled_count"] == core.post_enabled_count(rec["settings"])
+                  and rec["post_total"] == 9
+                  and rec["post_label"] == core.post_label(rec["settings"]),
+                  f"run derived post fields {rec.get('post_label')}")
         chk.check(rec["settings"]["vsync"] is False, "run settings vsync false")
         chk.check(rec["cli_overrides"]["vsync"] == 0, "run cli vsync 0")
         chk.check(rec["metrics"]["frames"] == 7 or rec["status"] != "ok",
@@ -931,8 +1020,11 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
               "run kinds/order")
     chk.check(records[0]["config_id"] == "WARMUP" and records[0]["repeat"] == 0, "warmup row")
     chk.check(records[0]["minor_bundle"] == "medium", "warmup minor bundle medium")
+    chk.check(records[0]["post_label"] == "post 2/9", "warmup post 2/9")
     chk.check([x["minor_bundle"] for x in records] == ["medium", "light", "heavy", "medium"],
               f"run minor bundles {[x['minor_bundle'] for x in records]}")
+    chk.check([x["post_label"] for x in records] == ["post 2/9", "post 2/9", "post 7/9", "post 2/9"],
+              f"run post labels {[x['post_label'] for x in records]}")
     chk.check(records[1]["settings"]["osd"] is False and records[1]["settings"]["fx_ca"] is False,
               "light bundle values in snapshot")
     chk.check(records[2]["settings"]["fx_ca"] is True and records[2]["settings"]["fx_ca"] is True
@@ -996,8 +1088,14 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     for bad in ("gpus", "hostname", "provider", "driver", "display"):
         chk.check(bad not in fieldnames, f"csv metadata column {bad} present")
     for col in ("timestamp_iso", "epoch_ms", "config_id", "minor_bundle", "settings_json",
-                "fps_mean", "p99_ms", "min_ms", "stable", "command_json", "reported_json"):
+                "fps_mean", "p99_ms", "min_ms", "stable", "command_json", "reported_json",
+                "post_enabled_count", "post_total", "post_label"):
         chk.check(col in fieldnames, f"csv missing column {col}")
+    chk.check([row["post_label"] for row in rows] == ["post 2/9", "post 2/9", "post 7/9", "post 2/9"],
+              f"csv post labels {[row['post_label'] for row in rows]}")
+    chk.check(all(row["post_total"] == "9" for row in rows), "csv post_total 9")
+    chk.check([row["post_enabled_count"] for row in rows] == ["2", "2", "7", "2"],
+              "csv post_enabled_count")
     for row in rows:
         chk.check(bool(re.match(iso_ms_regex(), row["timestamp_iso"])), "csv ts ms")
         chk.check(row["epoch_ms"].isdigit(), "csv epoch_ms")
@@ -1212,6 +1310,8 @@ def test_run_counter(chk: Checker, tool: Path, work: Path, main_mod) -> None:
         "counter full failure statuses numbered",
     )
     chk.check("total_runs=6" in out, "counter full summary total_runs")
+    chk.check(all("post 2/9" in x[2] for x in numbered),
+              f"counter full post labels: {[x[2] for x in numbered]}")
     recs = [
         json.loads(x)
         for x in (out_dir / "counter_full" / "runs.jsonl").read_text(encoding="utf-8").splitlines()[1:]
@@ -1319,7 +1419,10 @@ def test_run_counter(chk: Checker, tool: Path, work: Path, main_mod) -> None:
               f"counter short seqs={[x[0] for x in numbered]}")
     chk.check(all(x[1] == 5 for x in numbered),
               f"counter short N={[x[1] for x in numbered]}")
-    chk.check("warmup" in numbered[0][2], "counter short warmup line")
+    chk.check("warmup" in numbered[0][2] and "post 2/9" in numbered[0][2],
+              "counter short warmup line")
+    chk.check(all("post 2/9" in x[2] for x in numbered),
+              f"counter short post labels: {[x[2] for x in numbered]}")
     chk.check(
         "status=timeout" in numbered[1][2] and "status=launch_error" in numbered[2][2],
         "counter short failure statuses numbered",
@@ -1738,6 +1841,9 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("run_short.cmd" in readme and "run_oneclick_short.cmd" in readme
               and "runs_short.csv" in readme,
               "README documents short launchers and runs_short.csv")
+    chk.check("post x/N" in readme and "post 2/9" in readme and "post 0/9" in readme
+              and "post 9/9" in readme,
+              "README documents post x/N counter")
     manifest = json.loads((dest / "MANIFEST.json").read_text(encoding="utf-8"))
     chk.check(bool(re.match(iso_ms_regex(), manifest["timestamp_iso"])), "manifest timestamp ms")
     paths = {item["path"]: item for item in manifest["files"]}

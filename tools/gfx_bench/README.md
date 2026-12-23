@@ -135,8 +135,8 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 | `--out-dir PATH` | `logs` | Родительский каталог сессий: `<out-dir>/<session-id>/` |
 | `--plan {default,full}` | `default` | Встроенный план конфигураций |
 | `--plan-file PATH` | — | Пользовательский JSON-план (см. ниже) |
-| `--list` | — | Показать пункты, покрытие, minor-наборы и все конфигурации без запусков |
-| `--dry-run` | — | Проверить пути и показать план/пример команды без запусков |
+| `--list` | — | Показать пункты, покрытие, minor-наборы, счётчик `post x/N` и все конфигурации без запусков |
+| `--dry-run` | — | Проверить пути и показать план (`post x/N`, `total_runs`)/пример команды без запусков |
 | `--limit N` | — | Взять первые `N` конфигураций плана |
 | `--repeats N` | `3` | Число повторов каждой конфигурации |
 | `--frames N` | `140` для `stage4-bando`/`stage4`, `100` для `snr` | Кадров на прогон |
@@ -180,6 +180,30 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 Performance (T-114) и использует независимые поля `1920x1080`, `window`,
 `vsync=0`; минорные поля базового профиля соответствуют набору `medium`.
 
+### Счётчик постобработки `post x/N`
+
+Постобработка в плане, `--list`, `--dry-run`, консоли, полных логах и README
+представляется счётчиком **`post x/N`** (как в UI, например `post 2/9`), а не
+парой on/off:
+
+- **N = 9** — общее число переключаемых настроек постобработки: 3 прохода
+  (`post_optics`, `post_vtx`, `post_grade`) + 6 эффектов (`fx_agc`, `fx_crt`,
+  `fx_vignette`, `fx_dither`, `fx_saturation`, `fx_ca`).
+- `post_enabled` — общий (master) выключатель. Если он `false`, счётчик равен
+  **0/N** независимо от сохранённых флагов проходов/эффектов; если `true`,
+  `x` — число включённых (`true`) проходов и эффектов из списка выше.
+- Базовый профиль Performance: `post_optics=true`, `post_grade=true`, остальные
+  флаги `false` → **`post 2/9`**; `post_enabled=false` → **`post 0/9`**; все 9
+  переключателей включены → **`post 9/9`**.
+- В minor-наборах: `light` и `medium` — `post 2/9`, `heavy` (дополнительно
+  `fx_agc`/`fx_vignette`/`fx_dither`/`fx_saturation`/`fx_ca`) — `post 7/9`.
+- Формула также сохранена в `plan.json` (`post_formula`, `post_toggle_fields`,
+  `post_toggle_total`, `base_post_label`, `post_label_counts`), а у каждой
+  конфигурации/строки прогона есть derived-поля `post_enabled_count`,
+  `post_total`, `post_label`. Исходные поля настроек (`post_enabled`,
+  `post_optics`, `post_vtx`, `post_grade`, `fx_*`) и формат `runs_short.csv`
+  сохранены для совместимости.
+
 ### 10 самых важных настроек FPS (перебираются по значениям)
 
 Состав выбран по RESEARCH-09 (§10, §12–§13), T-115…T-120 и T-124: это
@@ -194,7 +218,7 @@ Performance (T-114) и использует независимые поля `192
 | `quality` | low, medium, high | Влияет на разрешение/детализацию сцены, LOD и набор шейдеров/эффектов (`rr_quality`) |
 | `resolution` | 1280x720, 1920x1080, 2560x1440 | Размер выходного кадра и стоимость финального композита/UI/OSD; 1080p — цель T-122 |
 | `window_mode` | window, borderless, fullscreen | Present-налог окна (до ~9–13 мс на 9600 GT по research 09 §4.3) и путь swap |
-| `post_enabled` | true, false | Общий выключатель постобработки: NO_POST fast-path убирает полноэкранные проходы (T-115) |
+| `post_enabled` | `post 2/9` (true), `post 0/9` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/9`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
 | `post_optics` | true, false | Проход `post_optics` (оптика/visibility prep), отдельная стоимость на кадр (T-115/T-116) |
 | `post_vtx` | true, false | Проход `post_vtx` (FPV-эффекты/виньетка/CRT/AGC), крупная доля пост-стоимости (T-115/T-118) |
 | `post_grade` | true, false | Финальный `post_grade`/fused-композит и апскейл (T-115/T-118) |
@@ -324,7 +348,12 @@ stdout/stderr не сохраняются.
    `fx_saturation`, `fx_ca`, `visibility_mode`,
    `visibility_contrast_strength`, `visibility_presharp_strength`, `osd`,
    `hud`, `osd_mode`, `hud_scale_pct`, `osd_alpha_pct`, `camera_profile`,
-   `resolution`, `window_mode` (`vsync` не включается — он всегда 0);
+   `resolution`, `window_mode` (`vsync` не включается — он всегда 0).
+   Формат short-файла не меняется: счётчик `post x/N` выводится в `--list`,
+   `--dry-run`, консоли и полных логах, а в `runs_short.csv` остаются исходные
+   поля `post_enabled`/`post_*`/`fx_*` (по ним счётчик считается той же
+   формулой: 0/9 при `post_enabled=false`, иначе число `true` среди 3 проходов
+   и 6 эффектов);
 2. `fps` — средний FPS (`fps_mean` из `mt_app: PROFILE`);
 3. 4 ключевые метрики: `mean_ms`, `p95_ms`, `p99_ms`, `max_ms`.
 
@@ -397,6 +426,8 @@ minor-наборов, комментариев и любого другого т
   `error_tag` (`MT-E-...`), `error`;
 - `settings` — полный снимок применённых настроек (все 23 поля), `cli_overrides`
   — значения, переданные в CLI, `command` — полная команда запуска;
+- derived-поля счётчика постобработки: `post_enabled_count`, `post_total` (9),
+  `post_label` (`post x/9`, например `post 2/9`);
 - `metrics`: `frames`, `profile_frames`, `mean_ms`, `median_ms`, `p95_ms`,
   `p99_ms`, `min_ms`, `max_ms`, `fps_mean`, `fps_median`, `fps_p95`,
   `fps_p99`, `fps_min` (= 1000 / `max_ms`), `fps_max` (= 1000 / `min_ms`),
@@ -419,9 +450,11 @@ FPS и время кадра берутся из `mt_app: PROFILE` (`mean_ms`, `
 прогона не прерывают сессию: запись со статусом ошибки пишется в лог, и
 выполнение продолжается. Итог по статусам печатается в конце.
 
-В `runs.csv` те же данные плоскими столбцами (включая `minor_bundle`); полные
-снимки и блоки лежат в столбцах `settings_json`, `cli_overrides_json`,
-`reported_json`, `command_json`. Пустые значения — пустая строка.
+В `runs.csv` те же данные плоскими столбцами (включая `minor_bundle` и
+`post_enabled_count`/`post_total`/`post_label`); полные снимки и блоки лежат в
+столбцах `settings_json`, `cli_overrides_json`, `reported_json`, `command_json`.
+Пустые значения — пустая строка. В `reported_json` из `mt_app: OK` также
+добавлены derived-поля `gfx_post_count`, `gfx_post_total`, `gfx_post_label`.
 
 ## Как использовать логи в T-122 и передать в T-124
 

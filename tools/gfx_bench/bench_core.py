@@ -150,6 +150,21 @@ POST_FX_BITS = (
     ("fx_saturation", 16),
     ("fx_ca", 32),
 )
+POST_PASS_MASK_ALL = sum(bit for _, bit in POST_PASS_BITS)
+POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
+# Переключаемые настройки постобработки для счётчика UI/бенчмарка `post x/N`:
+# 3 прохода (post_optics/post_vtx/post_grade) + 6 эффектов
+# (fx_agc/fx_crt/fx_vignette/fx_dither/fx_saturation/fx_ca) = 9.
+# post_enabled — общий (master) выключатель: при false счётчик равен 0.
+POST_TOGGLE_FIELDS = tuple(key for key, _ in POST_PASS_BITS) + tuple(
+    key for key, _ in POST_FX_BITS
+)
+POST_TOGGLE_TOTAL = len(POST_TOGGLE_FIELDS)
+POST_COUNT_FORMULA = (
+    f"post x/{POST_TOGGLE_TOTAL}: post_enabled=false -> x=0; post_enabled=true -> "
+    "x = число true среди 3 проходов (post_optics, post_vtx, post_grade) и "
+    "6 эффектов (fx_agc, fx_crt, fx_vignette, fx_dither, fx_saturation, fx_ca)"
+)
 
 # 10 самых важных настроек FPS (settings_graphics.json): каждая перебирается
 # по значениям (2-3 значения). VSync принудительно 0 и в матрицу не входит.
@@ -422,6 +437,41 @@ def post_effects_mask(settings: dict) -> int:
     return sum(bit for key, bit in POST_FX_BITS if settings[key])
 
 
+def post_count_from_masks(post_enabled, passes_mask, effects_mask) -> int:
+    """Счётчик `post x/N` по master-флагу и битовым маскам проходов/эффектов."""
+    if not post_enabled:
+        return 0
+    passes = int(passes_mask or 0) & POST_PASS_MASK_ALL
+    effects = int(effects_mask or 0) & POST_FX_MASK_ALL
+    return passes.bit_count() + effects.bit_count()
+
+
+def post_enabled_count(settings: dict) -> int:
+    """Число включённых настроек постобработки (0..POST_TOGGLE_TOTAL).
+
+    post_enabled — общий выключатель: если он false, возвращается 0 независимо
+    от сохранённых флагов проходов/эффектов (как в UI: ВЫКЛ = 0/N).
+    """
+    if not settings.get("post_enabled"):
+        return 0
+    return sum(1 for key in POST_TOGGLE_FIELDS if settings.get(key))
+
+
+def post_label(settings: dict) -> str:
+    """Подпись счётчика для UI/консоли/логов: `post x/N` (например `post 2/9`)."""
+    return f"post {post_enabled_count(settings)}/{POST_TOGGLE_TOTAL}"
+
+
+def post_summary(settings: dict) -> dict:
+    """Derived-поля счётчика постобработки для плана/строк/заголовков."""
+    count = post_enabled_count(settings)
+    return {
+        "post_enabled_count": count,
+        "post_total": POST_TOGGLE_TOTAL,
+        "post_label": f"post {count}/{POST_TOGGLE_TOTAL}",
+    }
+
+
 def settings_graphics_document(settings: dict) -> dict:
     """Полный документ settings_graphics.json схемы T-114 (format_version 1)."""
     s = normalize_settings(settings)
@@ -653,6 +703,7 @@ def _plan_from_spec(spec: dict) -> dict:
                     "config_id": cid,
                     "config_name": cname,
                     "minor_bundle": resolved_bundle,
+                    **post_summary(snap),
                     "settings": snap,
                 }
             )
@@ -681,6 +732,7 @@ def _plan_from_spec(spec: dict) -> dict:
                     "config_id": cid,
                     "config_name": f"{name}@{bundle_name}",
                     "minor_bundle": bundle_name,
+                    **post_summary(snap),
                     "settings": snap,
                 }
             )
@@ -734,12 +786,21 @@ def _plan_from_spec(spec: dict) -> dict:
         if name in MINOR_BUNDLES
     }
 
+    post_label_counts = {}
+    for cfg in configs:
+        label = cfg.get("post_label") or post_label(cfg["settings"])
+        post_label_counts[label] = post_label_counts.get(label, 0) + 1
+
     return {
         "schema": PLAN_SCHEMA,
         "plan_id": plan_id,
         "plan_version": PLAN_VERSION,
         "description": description,
         "base_settings": base,
+        "base_post_label": post_label(base),
+        "post_toggle_fields": list(POST_TOGGLE_FIELDS),
+        "post_toggle_total": POST_TOGGLE_TOTAL,
+        "post_formula": POST_COUNT_FORMULA,
         "dimensions": {name: dim_values[name] for name in DIMENSION_NAMES},
         "major_dimension_names": list(DIMENSION_NAMES),
         "minor_setting_names": list(MINOR_SETTING_NAMES),
@@ -753,6 +814,7 @@ def _plan_from_spec(spec: dict) -> dict:
         "missing_coverage": missing,
         "minor_bundle_counts": bundle_counts,
         "missing_minor_bundles": missing_bundles,
+        "post_label_counts": post_label_counts,
         "configs": configs,
     }
 
@@ -785,6 +847,10 @@ def slice_plan(plan: dict, limit: int | None) -> dict:
     bundle_counts, missing_bundles = _bundle_counts_for(
         configs, list(plan.get("minor_bundle_order", MINOR_BUNDLE_ORDER))
     )
+    post_label_counts = {}
+    for cfg in configs:
+        label = cfg.get("post_label") or post_label(cfg["settings"])
+        post_label_counts[label] = post_label_counts.get(label, 0) + 1
     out = dict(plan)
     out["configs"] = configs
     out["config_count"] = len(configs)
@@ -792,6 +858,7 @@ def slice_plan(plan: dict, limit: int | None) -> dict:
     out["missing_coverage"] = missing
     out["minor_bundle_counts"] = bundle_counts
     out["missing_minor_bundles"] = missing_bundles
+    out["post_label_counts"] = post_label_counts
     out["limited_to"] = limit
     return out
 
@@ -1037,6 +1104,10 @@ def parse_mt_app_output(
             "gfx_post": _to_int(ok_kv.get("gfx_post")),
             "gfx_passes": _to_int(ok_kv.get("gfx_passes")),
             "gfx_effects": _to_int(ok_kv.get("gfx_effects")),
+            # Derived-счётчик постобработки по фактически применённым маскам.
+            "gfx_post_count": None,
+            "gfx_post_total": POST_TOGGLE_TOTAL,
+            "gfx_post_label": None,
             "gfx_visibility": ok_kv.get("gfx_visibility"),
             "gfx_vis_contrast": _to_float(ok_kv.get("gfx_vis_contrast")),
             "gfx_vis_presharp": _to_float(ok_kv.get("gfx_vis_presharp")),
@@ -1044,6 +1115,16 @@ def parse_mt_app_output(
             "gfx_osd_alpha": _to_int(ok_kv.get("gfx_osd_alpha")),
             "gfx_camera": _to_int(ok_kv.get("gfx_camera")),
         }
+        if (
+            ok.get("gfx_post") is not None
+            and ok.get("gfx_passes") is not None
+            and ok.get("gfx_effects") is not None
+        ):
+            reported_count = post_count_from_masks(
+                ok["gfx_post"], ok["gfx_passes"], ok["gfx_effects"]
+            )
+            ok["gfx_post_count"] = reported_count
+            ok["gfx_post_label"] = f"post {reported_count}/{POST_TOGGLE_TOTAL}"
 
     error_tag, error = _first_error(stderr or "", stdout or "")
     if timed_out:
