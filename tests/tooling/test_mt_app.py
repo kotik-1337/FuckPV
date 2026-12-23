@@ -2430,6 +2430,25 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               in out and
               "GFX_APPLIED reason=ui preset=custom base=competitive custom=1 scale=35 " in out,
               "e2e gfx: preset/Custom transitions missing")
+    # T-169: окно/разрешение и все остальные настройки применяются сразу при
+    # изменении в UI (GFX_APPLIED reason=ui до сохранения), а окно/разрешение
+    # не зависят от пресета. Headless фиксирует запрос без смены размера кадра.
+    chk.check("WINDOW_APPLY mode=borderless requested=1600x900 applied=0 reason=headless"
+              in out,
+              "T-169: headless window/resolution apply request missing")
+    gfx_ui_lines = [ln for ln in out.splitlines() if "GFX_APPLIED reason=ui " in ln]
+    chk.check(any("window_mode=borderless res=1600x900" in ln for ln in gfx_ui_lines),
+              "T-169: immediate window/resolution apply not logged")
+    chk.check(any("preset=competitive" in ln and "window_mode=borderless res=1600x900" in ln
+                  for ln in gfx_ui_lines),
+              "T-169: preset switch changed window/resolution?")
+    chk.check(any("vsync=0" in ln and "hud=0" in ln and "osd=0" in ln and
+                  "osd_mode=realistic" in ln and "hud_scale=125" in ln and
+                  "osd_alpha=85" in ln for ln in gfx_ui_lines),
+              "T-169: live apply of vsync/HUD/OSD/OSD-mode/HUD-scale/OSD-alpha missing")
+    chk.check("SETTINGS_SAVED" in out and
+              out.index("GFX_APPLIED reason=ui") < out.index("SETTINGS_SAVED"),
+              "T-169: settings applied only after save")
 
     r = run([app, "--headless", "--frames", "5", "--settings", str(gsettings)],
             work, timeout=60)
@@ -2527,6 +2546,11 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("GFX_NOTE key=gfx.warn_gpu_depends" in out and
               "GFX_NOTE key=gfx.warn_ssaa" in out,
               "e2e gfx-presets: GPU-depends/SSAA notes missing")
+    # T-169: смена пресетов/сброс/правка масштаба не меняют окно/разрешение.
+    chk.check("WINDOW_APPLY" not in out,
+              "T-169: preset scenario unexpectedly changed window/resolution")
+    chk.check(ui_lines and all("window_mode=window res=1280x720" in ln for ln in ui_lines),
+              "T-169: preset switch changed window_mode/resolution")
     chk.check("GFX_SAVED path=" in out and "preset=custom" in out,
               "e2e gfx-presets: not saved")
     chk.check("gfx_preset=custom" in out and "gfx_base=ultra" in out and

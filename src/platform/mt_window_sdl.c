@@ -350,6 +350,90 @@ mt_status mt_app_window_create(const char *title, int width, int height, mt_app_
     return mt_app_window_create_ex(title, width, height, MT_APP_WINDOW_WINDOW, out);
 }
 
+/* T-169: немедленное применение выбранных в настройках графики разрешения и
+ * режима окна к уже созданному SDL-окну (GL-контекст сохраняется). */
+mt_status mt_app_window_apply(mt_app_window *w, int width, int height, mt_app_window_mode mode) {
+    SDL_Window *win;
+    if (!w || !w->win) {
+        win_set_error("window is not created");
+        return MT_ERR_INVALID;
+    }
+    if (width <= 0 || height <= 0) {
+        win_set_error("invalid window size %dx%d", width, height);
+        return MT_ERR_INVALID;
+    }
+    if (mode != MT_APP_WINDOW_WINDOW && mode != MT_APP_WINDOW_BORDERLESS &&
+        mode != MT_APP_WINDOW_FULLSCREEN) {
+        win_set_error("invalid window mode %d", (int)mode);
+        return MT_ERR_INVALID;
+    }
+    win_clear_error();
+    win = w->win;
+    if (mode == MT_APP_WINDOW_WINDOW) {
+        if (w->mode == MT_APP_WINDOW_FULLSCREEN) {
+            if (!SDL_SetWindowFullscreen(win, false)) {
+                win_set_error("SDL leave fullscreen failed: %s", SDL_GetError());
+                return MT_ERR_CONFIG;
+            }
+        }
+        SDL_SetWindowBordered(win, true);
+        SDL_SetWindowResizable(win, true);
+        SDL_SetWindowSize(win, width, height);
+        {
+            SDL_DisplayID disp = win_pick_display_for_size(width, height);
+            win_center_on_display(win, disp, width, height);
+        }
+        SDL_ShowWindow(win);
+        SDL_SyncWindow(win);
+    } else if (mode == MT_APP_WINDOW_BORDERLESS) {
+        if (w->mode == MT_APP_WINDOW_FULLSCREEN) {
+            if (!SDL_SetWindowFullscreen(win, false)) {
+                win_set_error("SDL leave fullscreen failed: %s", SDL_GetError());
+                return MT_ERR_CONFIG;
+            }
+        }
+        SDL_SetWindowBordered(win, false);
+        SDL_SetWindowResizable(win, false);
+        SDL_SetWindowSize(win, width, height);
+        {
+            SDL_DisplayID disp = win_pick_display_for_size(width, height);
+            win_center_on_display(win, disp, width, height);
+        }
+        win_ensure_pixel_size(win, width, height);
+        SDL_ShowWindow(win);
+        SDL_SyncWindow(win);
+    } else {
+        SDL_DisplayID disp = 0;
+        SDL_DisplayMode fsmode;
+        int have_mode = 0;
+        int ok;
+        if (w->mode == MT_APP_WINDOW_FULLSCREEN) {
+            if (!SDL_SetWindowFullscreen(win, false)) {
+                win_set_error("SDL leave fullscreen failed: %s", SDL_GetError());
+                return MT_ERR_CONFIG;
+            }
+        }
+        win_pick_fullscreen(width, height, &disp, &fsmode, &have_mode);
+        win_center_on_display(win, disp, width, height);
+        if (have_mode)
+            ok = SDL_SetWindowFullscreenMode(win, &fsmode) ? 1 : 0;
+        else
+            ok = SDL_SetWindowFullscreenMode(win, NULL) ? 1 : 0;
+        if (!ok || !SDL_SetWindowFullscreen(win, true)) {
+            /* fallback: полноэкранный режим рабочего стола основного монитора */
+            if (!have_mode || !SDL_SetWindowFullscreenMode(win, NULL) ||
+                !SDL_SetWindowFullscreen(win, true)) {
+                win_set_error("SDL fullscreen failed: %s", SDL_GetError());
+                return MT_ERR_CONFIG;
+            }
+        }
+        SDL_ShowWindow(win);
+        SDL_SyncWindow(win);
+    }
+    w->mode = mode;
+    return MT_OK;
+}
+
 void mt_app_window_destroy(mt_app_window *w) {
     if (!w)
         return;
@@ -784,6 +868,16 @@ mt_status mt_app_window_create_ex(const char *title, int width, int height,
 
 mt_status mt_app_window_create(const char *title, int width, int height, mt_app_window **out) {
     return mt_app_window_create_ex(title, width, height, MT_APP_WINDOW_WINDOW, out);
+}
+
+mt_status mt_app_window_apply(mt_app_window *w, int width, int height, mt_app_window_mode mode) {
+    (void)w;
+    (void)width;
+    (void)height;
+    (void)mode;
+    win_set_error("SDL3 is not built (initialize third_party/SDL submodule or use "
+                  "--headless)");
+    return MT_ERR_CONFIG;
 }
 
 void mt_app_window_destroy(mt_app_window *w) {

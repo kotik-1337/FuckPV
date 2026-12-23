@@ -857,3 +857,21 @@ const char *app_graphics_gpu_tier_name(int tier) {
         return "unknown";
     }
 }
+
+int app_graphics_window_params(const ui_gfx_settings *s, int *out_w, int *out_h, int *out_mode) {
+    int w = 1280;
+    int h = 720;
+    int mode = 0;
+    if (!s)
+        return -1;
+    if (!ui_gfx_resolution_get(s->resolution_idx, &w, &h))
+        return -1;
+    mode = (int)(s->window_mode % UI_GFX_WINDOW_COUNT);
+    if (out_w)
+        *out_w = w;
+    if (out_h)
+        *out_h = h;
+    if (out_mode)
+        *out_mode = mode;
+    return 0;
+}

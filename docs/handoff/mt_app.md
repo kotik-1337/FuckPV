@@ -1566,3 +1566,40 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   этой сессии не автоматизировался (вместо него — реальные TCP/MSP-сессии к `mt_app.exe` с
   точными командами Configurator 10.9.0 и реальными файлами NVM); физический USB-пульт не
   подключался (синтетический HID); окно SDL/GL не запускалось (headless-мосты).
+
+### T-169 (2026-12-23): немедленное применение настроек графики (окно/разрешение и остальные)
+
+- **Окно/разрешение на лету (`src/platform/mt_window_sdl.c/.h`, `src/app/mt_app.c`).**
+  Добавлена `mt_app_window_apply(win, w, h, mode)` (SDL-ветка меняет размер/режим
+  существующего окна без пересоздания окна/GL-контекста: window/borderless/fullscreen,
+  центрирование, `win_ensure_pixel_size`, fallback fullscreen; stub-ветка возвращает
+  `MT_ERR_CONFIG`). `app_apply_window_settings()` вызывается из `app_sync_gfx_from_ui()`
+  при изменении `resolution_idx`/`window_mode`: применяет окно, читает drawable,
+  обновляет `ctx->win_width/win_height/opt.width/height/opt.window_mode`, вызывает
+  `rr_resize()` (render target/viewport), синхронизирует `width/height` кадра в
+  `app_process_frame()` и главном цикле — UI/OSD/HUD/scale пересчитываются от нового
+  drawable. В headless окно не создаётся: пишется `WINDOW_APPLY ... applied=0
+  reason=headless`, размеры детерминированного кадра не меняются.
+- **Остальные настройки сразу.** `app_sync_gfx_from_ui()` применяет без перезапуска:
+  `internal_scale_pct`/`quality` (`rr__core_graphics_apply`), пост-проходы/эффекты
+  (`rr__core_post_controls_set`), visibility (`rr__core_visibility_controls_set`),
+  `vsync` (`mt_app_gl_set_vsync`), камеру/FOV/tilt (линза, `rig.tilt_deg`, UI),
+  HUD/OSD/режим OSD/HUD-scale/OSD-alpha; добавлено применение `rr_osd_set_enabled()`
+  при переключении OSD. В логе `GFX_APPLIED reason=ui` отражается каждый live-переход.
+- **Порядок экрана «Графика/Видео» (T-172, `src/ui/ui_draw_screens2.c`,
+  `src/ui/ui_calib.c`, `src/ui/ui_text.c`).** Строки 0/1 — «Режим окна» и «Разрешение»,
+  затем пресет (row 2), сброс к пресету (row 3), масштаб (row 4) и остальные 24 строки;
+  обновлены заголовки/значения/подсказки (`gfx.window_tip` — применяется сразу,
+  добавлен `gfx.resolution_tip`), навигация и сценарии. Пресет/сброс/Custom не меняют
+  resolution/window_mode; изменение resolution/window_mode не меняет пресет/Custom.
+- **Тесты.** `test_app_graphics.c`: `test_t169_window_params_independent_of_presets`
+  (маппинг `app_graphics_window_params`, отвязка окна/разрешения от всех 7 пресетов,
+  Custom-логика). `test_ui_layer.c`: новые заголовки/строки 0-3, live-события 0x1100/
+  0x1101/0x1102/0x1103, независимость окна/разрешения от пресетов и сброса. `test_mt_app.py`:
+  `settings-gfx` проверяет `WINDOW_APPLY` (headless applied=0), немедленные `GFX_APPLIED
+  reason=ui` для окна/разрешения/vsync/HUD/OSD до `SETTINGS_SAVED`; `gfx-presets` —
+  отсутствие `WINDOW_APPLY` и сохранение `window_mode=window res=1280x720`. Сценарии
+  `settings-gfx`/`gfx-presets`/T-166 обновлены под новые номера строк.
+- **Проверки:** см. корневой отчёт задачи (cleanroom clang-cl 20.1.8, `app_graphics_unit`,
+  `ui_layer_unit`, `mt_app_e2e`, полная сборка/тесты). `include/mt_api/*`, `research/`,
+  `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись; golden не затронуты.

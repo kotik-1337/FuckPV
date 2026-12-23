@@ -574,8 +574,54 @@ static void test_t159_camera_fov_tilt(void) {
           "T-159: parse clamps FOV 150 / tilt 0");
 }
 
+/* T-169: окно/разрешение — независимые от пресета параметры немедленного
+ * применения; проверяем их отвязку от пресетов и маппинг в окно. */
+static void test_t169_window_params_independent_of_presets(void) {
+    ui_gfx_settings d, s;
+    int w = 0, h = 0, mode = -1;
+    int i;
+
+    ui_gfx_defaults(&d);
+    d.resolution_idx = 2u; /* 1920x1080 */
+    d.window_mode = 1u;    /* borderless */
+    for (i = 0; i < 7; i++) {
+        s = d;
+        CHECK(ui_gfx_select_preset(&s, (uint8_t)i), "T-169: select preset");
+        CHECK(s.resolution_idx == 2u && s.window_mode == 1u,
+              "T-169: preset keeps window/resolution");
+        CHECK(app_graphics_window_params(&s, &w, &h, &mode) == 0 && w == 1920 && h == 1080 &&
+                  mode == 1,
+              "T-169: window params from independent fields");
+    }
+    /* Window/res changes do not change preset or Custom logic. */
+    s = d;
+    (void)ui_gfx_select_preset(&s, 1u);
+    CHECK(s.preset == 1u && ui_gfx_match_preset(&s) == 1u, "T-169: competitive baseline");
+    s.resolution_idx = 3u;
+    s.window_mode = 2u;
+    ui_gfx_normalize(&s);
+    CHECK(s.preset == 1u && s.base_preset == 1u, "T-169: window/res do not make Custom");
+    CHECK(app_graphics_window_params(&s, &w, &h, &mode) == 0 && w == 2560 && h == 1440 &&
+              mode == 2,
+          "T-169: fullscreen 2560x1440 params");
+    s.internal_scale_pct = 55u;
+    ui_gfx_normalize(&s);
+    CHECK(s.preset == UI_GFX_PRESET_CUSTOM && s.base_preset == 1u,
+          "T-169: preset field edit makes Custom");
+    s.resolution_idx = 0u;
+    s.window_mode = 0u;
+    ui_gfx_normalize(&s);
+    CHECK(s.preset == UI_GFX_PRESET_CUSTOM && s.base_preset == 1u &&
+              app_graphics_window_params(&s, &w, &h, &mode) == 0 && w == 1280 && h == 720 &&
+                  mode == 0,
+          "T-169: window/res edit keeps Custom; params updated");
+    CHECK(app_graphics_window_params(NULL, &w, &h, &mode) != 0,
+          "T-169: null settings rejected");
+}
+
 int main(void) {
     test_defaults_and_presets();
+    test_t169_window_params_independent_of_presets();
     test_t159_camera_fov_tilt();
     test_custom_compare_and_reset();
     test_clamps();

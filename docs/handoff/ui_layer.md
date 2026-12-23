@@ -668,3 +668,23 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   событие `UI_EVT_VALUE_CHANGED 0x1005`; сброс SYS (row 5) возвращает `flight_log=0`. Golden-хеши
   не затронуты (SETTINGS_INPUT — вкладка 2); `ui_layer_unit` расширен проверкой 6 строк,
   строки 5, default OFF, toggle ON/OFF, события 0x1005 и dirty.
+
+## 20. T-169/T-172 — окно и разрешение в верху экрана «Графика/Видео» (2026-12-23)
+
+- **Порядок строк вкладки «Графика/Видео» (`ui_draw_screens2.c`, `ui_calib.c`).**
+  Первые две строки списка — row 0 «Режим окна» (`set.window_mode`), row 1 «Разрешение»
+  (`set.resolution`); далее row 2 «Пресет графики» (`gfx.preset`), row 3 «Сброс к пресету»
+  (`gfx.reset`, action), row 4 «Внутренний масштаб» (`gfx.internal_scale`), затем пост,
+  visibility, VSync, HUD/OSD (всего 24 строки). События `UI_EVT_VALUE_CHANGED`:
+  `0x1100` окно, `0x1101` разрешение, `0x1102` пресет, `0x1103` сброс, `0x110a` CRT и т.д.
+  Индикация Custom — на строке пресета row 2.
+- **Тексты подсказок (`ui_text.c`).** `gfx.window_tip` сообщает немедленное применение без
+  перезапуска; добавлен `gfx.resolution_tip` (сразу вместе с render target/UI/OSD/HUD);
+  `gfx.note_body` — окно/разрешение наверху и все настройки применяются сразу.
+- **Отвязка от пресетов.** `ui_gfx_select_preset`/`ui_gfx_reset_to_base` сохраняют
+  `resolution_idx`/`window_mode`; изменение этих полей не переводит пресет в Custom
+  (сравнение `ui_gfx_match_preset`/`ui_gfx_preset_fields_equal` их не учитывает).
+- **Тесты.** `tests/unit/test_ui_layer.c`: row 0/1/2/3 заголовки, значения, события
+  0x1100/0x1101/0x1102/0x1103, пресет/сброс сохраняют окно/разрешение, правка масштаба/
+  CRT/поста не меняет окно/разрешение; HR-001-08 обновлён под новые номера строк.
+  `ui_layer_unit` PASS; `include/mt_api/ui_layer.h` не менялся.

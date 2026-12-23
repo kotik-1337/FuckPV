@@ -429,9 +429,21 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             break;
         }
         break;
-    case 1: /* GFX/Video: 7 пресетов + Custom, тонкие настройки, окно/OSD/HUD (T-114) */
+    case 1: /* GFX/Video: T-169 окно/разрешение сверху; 7 пресетов + Custom,
+             * тонкие настройки, OSD/HUD (T-114). */
         switch (row) {
-        case 0: { /* выбор пресета 0..6; текущий Custom стартует с base_preset */
+        case 0:
+            ctx->gfx.window_mode = (uint8_t)(((int)ctx->gfx.window_mode + (dir > 0 ? 1 : 2)) % 3);
+            ui_gfx_clamp(&ctx->gfx);
+            changed = 2;
+            break;
+        case 1:
+            ctx->gfx.resolution_idx =
+                (uint8_t)(((int)ctx->gfx.resolution_idx + (dir > 0 ? 1 : 3)) % 4);
+            ui_gfx_clamp(&ctx->gfx);
+            changed = 2;
+            break;
+        case 2: { /* выбор пресета 0..6; текущий Custom стартует с base_preset */
             uint8_t cur = ctx->gfx.preset < 7u ? ctx->gfx.preset : ctx->gfx.base_preset;
             int n = (int)cur + (dir > 0 ? 1 : -1);
             if (n < 0)
@@ -442,7 +454,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 2: {
+        case 4: {
             int sc = (int)ctx->gfx.internal_scale_pct + dir * 5;
             if (sc < (int)UI_GFX_SCALE_MIN)
                 sc = (int)UI_GFX_SCALE_MIN;
@@ -453,32 +465,32 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 3:
+        case 5:
             ctx->gfx.post_enabled = ctx->gfx.post_enabled ? 0u : 1u;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 4:
+        case 6:
             ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_OPTICS;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 5:
+        case 7:
             ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_VTX;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 6:
+        case 8:
             ctx->gfx.post_passes ^= (uint8_t)UI_GFX_POST_PASS_GRADE;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 7:
+        case 9:
             ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_AGC;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 8: {
+        case 10: {
             /* CRT/scanlines отображаются только при rr_quality HIGH. */
             int on = (ctx->gfx.post_effects & UI_GFX_POST_FX_CRT) ? 0 : 1;
             if (on) {
@@ -492,32 +504,32 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 9:
+        case 11:
             ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 10:
+        case 12:
             ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_DITHER;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 11:
+        case 13:
             ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_SATURATION;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 12:
+        case 14:
             ctx->gfx.post_effects ^= (uint8_t)UI_GFX_POST_FX_CA;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 13:
+        case 15:
             ctx->gfx.vis_mode = (uint8_t)(((int)ctx->gfx.vis_mode + (dir > 0 ? 1 : 3)) % 4);
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 14: {
+        case 16: {
             int si = (int)(ctx->gfx.vis_contrast * 10.0f + 0.5f) + (dir > 0 ? 1 : -1);
             if (si < 0)
                 si = 0;
@@ -528,7 +540,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 15: {
+        case 17: {
             int si = (int)(ctx->gfx.vis_presharp * 10.0f + 0.5f) + (dir > 0 ? 1 : -1);
             if (si < 0)
                 si = 0;
@@ -539,17 +551,6 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 16:
-            ctx->gfx.window_mode = (uint8_t)(((int)ctx->gfx.window_mode + (dir > 0 ? 1 : 2)) % 3);
-            ui_gfx_clamp(&ctx->gfx);
-            changed = 2;
-            break;
-        case 17:
-            ctx->gfx.resolution_idx =
-                (uint8_t)(((int)ctx->gfx.resolution_idx + (dir > 0 ? 1 : 3)) % 4);
-            ui_gfx_clamp(&ctx->gfx);
-            changed = 2;
-            break;
         case 18:
             ctx->gfx.vsync = ctx->gfx.vsync ? 0u : 1u;
             ui_gfx_clamp(&ctx->gfx);
@@ -748,13 +749,14 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
     if (meta.disabled)
         return;
     if (meta.action) {
-        if (st->tab == 1 && row == 1) {
-            /* T-114: «Сбросить к пресету» — вернуть preset-поля к base_preset,
-             * независимые окно/разрешение/VSync сохраняются. */
+        if (st->tab == 1 && row == 3) {
+            /* T-114/T-169: «Сбросить к пресету» (строка 3 после окна/разрешения/
+             * пресета) — вернуть preset-поля к base_preset, независимые
+             * окно/разрешение/VSync сохраняются. */
             (void)ui_gfx_reset_to_base(&ctx->gfx);
             st->dirty = 1u;
             st->flags |= UI_STATE_FLAG_DIRTY;
-            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1101u, ctx->gfx.base_preset, tick);
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1103u, ctx->gfx.base_preset, tick);
             st->state_rev++;
             return;
         }

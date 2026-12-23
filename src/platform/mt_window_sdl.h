@@ -97,6 +97,9 @@ mt_status mt_app_window_create(const char *title, int width, int height, mt_app_
 /* T-117: то же с явным режимом окна (window/borderless/fullscreen). */
 mt_status mt_app_window_create_ex(const char *title, int width, int height,
                                   mt_app_window_mode mode, mt_app_window **out);
+/* T-169: применить размер/режим существующего окна на лету (без пересоздания
+ * окна/GL-контекста). Размер — желаемый drawable (клиентская область) в px. */
+mt_status mt_app_window_apply(mt_app_window *w, int width, int height, mt_app_window_mode mode);
 void mt_app_window_destroy(mt_app_window *w);
 
 /* Фактический размер drawable/backbuffer GL (пиксели). */

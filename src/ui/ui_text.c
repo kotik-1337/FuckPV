@@ -340,10 +340,15 @@ static const ui_tr_entry g_tr[] = {
      "Source-res visibility prep in post_optics (25–99 % RT): contrast and/or presharp; no-op at "
      "100 %/SSAA. Strengths 0–2."},
     {"gfx.window_tip",
-     "Режим окна не привязан к пресету и применяется при следующем запуске. Window добавляет "
-     "~9–13 мс present на слабых GPU.",
-     "Window mode is independent of presets and applies on the next launch. Window adds ~9–13 ms "
-     "present cost on weak GPUs."},
+     "Режим окна не привязан к пресету и применяется сразу после выбора (без перезапуска). "
+     "Window добавляет ~9–13 мс present на слабых GPU.",
+     "Window mode is independent of presets and applies immediately after selection (no restart). "
+     "Window adds ~9–13 ms present cost on weak GPUs."},
+    {"gfx.resolution_tip",
+     "Разрешение окна/клиентской области не привязано к пресету и применяется сразу вместе с "
+     "render target, UI, OSD и HUD (без перезапуска).",
+     "Window/client resolution is independent of presets and applies immediately together with the "
+     "render target, UI, OSD and HUD (no restart)."},
     {"gfx.cam_tip",
      "Профиль камеры P1–P5 подключается к линзе рендера (FOV/дисторсия) и хранится в "
      "settings_graphics.json.",
@@ -353,11 +358,13 @@ static const ui_tr_entry g_tr[] = {
     {"gfx.note_title", "ПРЕСЕТЫ ГРАФИКИ", "GRAPHICS PRESETS"},
     {"gfx.note_body",
      "7 пресетов: Performance/Competitive/Balanced/Quality/High/Ultra/True; любое изменение "
-     "настройки → «Пользовательский» (Custom), сброс возвращает к пресету. Окно/разрешение/VSync "
-     "отвязаны от пресетов. Хранится в settings_graphics.json.",
+     "настройки → «Пользовательский» (Custom), сброс возвращает к пресету. Окно/разрешение "
+     "наверху экрана, VSync — независимы от пресетов; все настройки применяются сразу без "
+     "перезапуска. Хранится в settings_graphics.json.",
      "7 presets: Performance/Competitive/Balanced/Quality/High/Ultra/True; editing any setting "
-     "switches to Custom, reset returns to the preset. Window/resolution/VSync are independent of "
-     "presets. Stored in settings_graphics.json."},
+     "switches to Custom, reset returns to the preset. Window/resolution at the top of the screen "
+     "and VSync are independent of presets; all settings apply live without restart. Stored in "
+     "settings_graphics.json."},
     {"gfx.note_first_run",
      "Первый запуск: выбран пресет «Производительность» (25 % + visibility prep).",
      "First run: Performance preset selected (25 % + visibility prep)."},

@@ -380,6 +380,9 @@ typedef struct {
     int vsync_eff;
     ui_gfx_settings applied_gfx;
     ui_vtx_settings applied_vtx;
+    /* T-169: актуальный drawable-размер окна после live-применения разрешения. */
+    int win_width;
+    int win_height;
     int last_osd_visible;
     uint32_t osd_palette_state;
     uint32_t gfx_applied_rev;
@@ -1162,6 +1165,58 @@ static void app_gfx_log_notes(app_ctx *ctx) {
                app_graphics_gpu_tier_name(ctx->gfx_gpu_tier));
 }
 
+/* T-169: немедленно применить разрешение/режим окна из настроек к живому
+ * окну и render target (viewport/UI/OSD/HUD пересчитываются по drawable).
+ * В headless окна нет — состояние фиксируется в логе без изменения размеров
+ * детерминированного кадра. */
+static int app_apply_window_settings(app_ctx *ctx, const ui_gfx_settings *g) {
+    int rw = 1280;
+    int rh = 720;
+    int dw = 0;
+    int dh = 0;
+    int mode_i = 0;
+    mt_app_window_mode mode;
+    mt_status st;
+    if (!ctx || !g)
+        return 0;
+    if (app_graphics_window_params(g, &rw, &rh, &mode_i) != 0)
+        return 0;
+    mode = (mt_app_window_mode)(mode_i % (int)UI_GFX_WINDOW_COUNT);
+    if (ctx->opt.headless || !ctx->win) {
+        printf("mt_app: WINDOW_APPLY mode=%s requested=%dx%d applied=0 reason=%s\n",
+               mt_app_window_mode_name(mode), rw, rh,
+               ctx->opt.headless ? "headless" : "no-window");
+        return 0;
+    }
+    st = mt_app_window_apply(ctx->win, rw, rh, mode);
+    if (st != MT_OK) {
+        err_msg("MT-E-RENDER", "window apply failed (%s %dx%d): %s",
+                mt_app_window_mode_name(mode), rw, rh, mt_app_window_error());
+        printf("mt_app: WINDOW_APPLY mode=%s requested=%dx%d applied=0 reason=error\n",
+               mt_app_window_mode_name(mode), rw, rh);
+        return 0;
+    }
+    ctx->opt.window_mode = mode;
+    mt_app_window_drawable_size(ctx->win, &dw, &dh);
+    if (dw <= 0 || dh <= 0) {
+        dw = rw;
+        dh = rh;
+    }
+    ctx->opt.width = dw;
+    ctx->opt.height = dh;
+    ctx->win_width = dw;
+    ctx->win_height = dh;
+    if (ctx->rr_ready && ctx->gl_ready_now) {
+        st = rr_resize(dw, dh);
+        if (st != MT_OK)
+            err_msg("MT-E-RENDER", "rr_resize %dx%d after window apply failed: %s (%s)", dw, dh,
+                    rr_status_string((rr_status)st), rr_last_error());
+    }
+    printf("mt_app: WINDOW_APPLY mode=%s requested=%dx%d drawable=%dx%d applied=1\n",
+           mt_app_window_mode_name(mode), rw, rh, dw, dh);
+    return 1;
+}
+
 static void app_sync_gfx_from_ui(app_ctx *ctx) {
     ui_gfx_settings g;
     ui_vtx_settings vx;
@@ -1170,6 +1225,7 @@ static void app_sync_gfx_from_ui(app_ctx *ctx) {
     ui_gfx_get(ctx->ui, &g);
     ui_vtx_get(ctx->ui, &vx);
     if (memcmp(&g, &ctx->applied_gfx, sizeof(g)) != 0) {
+        ui_gfx_settings old = ctx->applied_gfx;
         uint8_t old_preset = ctx->applied_gfx.preset;
         ctx->applied_gfx = g;
         ctx->settings.gfx = g;
@@ -1181,10 +1237,14 @@ static void app_sync_gfx_from_ui(app_ctx *ctx) {
         app_apply_camera_profile(ctx, g.camera_profile);
         app_apply_camera_controls(ctx, &g);
         app_gfx_apply_render(ctx);
+        if (old.window_mode != g.window_mode || old.resolution_idx != g.resolution_idx)
+            (void)app_apply_window_settings(ctx, &g);
         if (ctx->gl && ctx->gl_ready_now) {
             mt_app_gl_set_vsync(ctx->gl, g.vsync ? 1 : 0);
             ctx->vsync_eff = mt_app_gl_vsync(ctx->gl);
         }
+        if (ctx->rr_ready && ctx->gl_ready_now && old.osd != g.osd)
+            rr_osd_set_enabled(g.osd ? 1u : 0u);
         if (ctx->rr_ready && ctx->gl_ready_now &&
             ctx->applied_gfx.osd_alpha_pct != (uint8_t)ctx->osd_palette_state) {
             ctx->osd_palette_state = (uint32_t)ctx->applied_gfx.osd_alpha_pct;
@@ -1253,48 +1313,50 @@ static const scen_key g_keys_settings[] = {
 
 #define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
 
-/* T-114: сценарий «settings-gfx» — общие UI-настройки (FPS/индикаторы), затем
- * вкладка «Графика/Видео»: пресет Competitive, тонкая настройка масштаба ->
- * Custom, окно/разрешение/VSync (независимые), HUD/OSD/режим OSD/масштаб HUD/
- * прозрачность OSD, сохранение в settings_graphics.json. */
+/* T-114/T-169: сценарий «settings-gfx» — общие UI-настройки (FPS/индикаторы),
+ * затем вкладка «Графика/Видео»: сверху окно/разрешение (независимые),
+ * пресет Competitive, тонкая настройка масштаба -> Custom, VSync, HUD/OSD/
+ * режим OSD/масштаб HUD/прозрачность OSD, сохранение в settings_graphics.json. */
 static const scen_key g_keys_settings_gfx[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(12, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(15, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(18, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(21, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(27, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(31, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(46, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(55, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(58, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(61, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(64, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(67, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(73, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(79, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(82, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(85, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(88, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(91, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(94, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(97, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(100, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(103, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(106, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(109, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(112, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(115, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(118, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(121, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(124, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(127, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(130, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(133, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(138, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(31, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT), /* row0 window */
+    SCEN_KEY_PAIR(36, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(38, MT_APP_KEY_RIGHT), /* row1 res */
+    SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT), /* row2 preset */
+    SCEN_KEY_PAIR(44, MT_APP_KEY_DOWN),                                        /* row3 reset */
+    SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(48, MT_APP_KEY_RIGHT), /* row4 scale */
+    SCEN_KEY_PAIR(50, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(54, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(58, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(66, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(74, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN), /* row18 vsync */
+    SCEN_KEY_PAIR(78, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(80, MT_APP_KEY_DOWN), /* row19 hud */
+    SCEN_KEY_PAIR(82, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(84, MT_APP_KEY_DOWN), /* row20 osd */
+    SCEN_KEY_PAIR(86, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(88, MT_APP_KEY_DOWN), /* row21 osd_mode */
+    SCEN_KEY_PAIR(90, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(92, MT_APP_KEY_DOWN), /* row22 hud_scale */
+    SCEN_KEY_PAIR(94, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(96, MT_APP_KEY_DOWN), /* row23 osd_alpha */
+    SCEN_KEY_PAIR(98, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(102, MT_APP_KEY_BACK)};
 
-/* T-114: сценарий «gfx-presets» — выбор Competitive, правка масштаба -> Custom,
- * сброс к пресету -> Competitive, ручной выбор Ultra (с предупреждением),
- * правка масштаба -> Custom (base Ultra), сохранение. */
+/* T-114/T-169: сценарий «gfx-presets» — выбор Competitive, правка масштаба ->
+ * Custom, сброс к пресету -> Competitive, ручной выбор Ultra (с
+ * предупреждением), правка масштаба -> Custom (base Ultra), сохранение.
+ * Строки вкладки: 0 окно, 1 разрешение, 2 пресет, 3 сброс, 4 масштаб. */
 static const scen_key g_keys_gfx_presets[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(16, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(20, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(28, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(32, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(36, MT_APP_KEY_CONFIRM),  SCEN_KEY_PAIR(40, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(44, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(48, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(16, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(20, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(24, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(32, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(36, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(40, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(44, MT_APP_KEY_CONFIRM),  SCEN_KEY_PAIR(48, MT_APP_KEY_UP),
     SCEN_KEY_PAIR(52, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(56, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(68, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(72, MT_APP_KEY_BACK),
-    SCEN_KEY_PAIR(76, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(80, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
 #undef SCEN_KEY_PAIR
 
 /* T-165: сценарий «flight-log» — открыть настройки → вкладка «Интерфейс» →
@@ -1441,21 +1503,24 @@ static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                           {14, MT_APP_KEY_CONFIRM, 1},
                                           {15, MT_APP_KEY_CONFIRM, 0}};
 
-/* T-166: MAIN -> SETTINGS -> вкладка «Графика/Видео» -> строка 4 «Проход:
- * оптика» -> RIGHT (выключить) -> BACK (сохранение) -> MAIN -> LEVELS ->
- * CONFIRM (старт загрузки уровня). */
+/* T-166/T-169: MAIN -> SETTINGS -> вкладка «Графика/Видео» -> строка 6 «Проход:
+ * оптика» (после окна/разрешения/пресета/сброса/масштаба/поста) -> RIGHT
+ * (выключить) -> BACK (сохранение) -> MAIN -> LEVELS -> CONFIRM (старт загрузки). */
 static const scen_key g_keys_optics_off_load[] = {
     {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
     {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
     {16, MT_APP_KEY_DOWN, 1},   {17, MT_APP_KEY_DOWN, 0},   {19, MT_APP_KEY_DOWN, 1},
     {20, MT_APP_KEY_DOWN, 0},   {22, MT_APP_KEY_DOWN, 1},   {23, MT_APP_KEY_DOWN, 0},
-    {25, MT_APP_KEY_DOWN, 1},   {26, MT_APP_KEY_DOWN, 0},   {29, MT_APP_KEY_RIGHT, 1},
-    {30, MT_APP_KEY_RIGHT, 0},  {34, MT_APP_KEY_BACK, 1},   {35, MT_APP_KEY_BACK, 0},
-    {40, MT_APP_KEY_UP, 1},     {41, MT_APP_KEY_UP, 0},     {44, MT_APP_KEY_CONFIRM, 1},
-    {45, MT_APP_KEY_CONFIRM, 0}, {50, MT_APP_KEY_CONFIRM, 1}, {51, MT_APP_KEY_CONFIRM, 0}};
+    {25, MT_APP_KEY_DOWN, 1},   {26, MT_APP_KEY_DOWN, 0},   {28, MT_APP_KEY_DOWN, 1},
+    {29, MT_APP_KEY_DOWN, 0},   {31, MT_APP_KEY_DOWN, 1},   {32, MT_APP_KEY_DOWN, 0},
+    {35, MT_APP_KEY_RIGHT, 1},  {36, MT_APP_KEY_RIGHT, 0},  {40, MT_APP_KEY_BACK, 1},
+    {41, MT_APP_KEY_BACK, 0},   {44, MT_APP_KEY_UP, 1},     {45, MT_APP_KEY_UP, 0},
+    {48, MT_APP_KEY_CONFIRM, 1}, {49, MT_APP_KEY_CONFIRM, 0}, {54, MT_APP_KEY_CONFIRM, 1},
+    {55, MT_APP_KEY_CONFIRM, 0}};
 
-/* T-166: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» -> строка
- * 4 «Проход: оптика» -> RIGHT (выключить) -> BACK -> PAUSE -> BACK (продолжить). */
+/* T-166/T-169: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» ->
+ * строка 6 «Проход: оптика» -> RIGHT (выключить) -> BACK -> PAUSE -> BACK
+ * (продолжить). */
 static const scen_key g_keys_optics_off_resume[] = {
     {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
     {14, MT_APP_KEY_CONFIRM, 1}, {15, MT_APP_KEY_CONFIRM, 0},
@@ -1468,9 +1533,11 @@ static const scen_key g_keys_optics_off_resume[] = {
     {61, MT_APP_KEY_DOWN, 1},    {62, MT_APP_KEY_DOWN, 0},
     {64, MT_APP_KEY_DOWN, 1},    {65, MT_APP_KEY_DOWN, 0},
     {67, MT_APP_KEY_DOWN, 1},    {68, MT_APP_KEY_DOWN, 0},
-    {71, MT_APP_KEY_RIGHT, 1},   {72, MT_APP_KEY_RIGHT, 0},
-    {76, MT_APP_KEY_BACK, 1},    {77, MT_APP_KEY_BACK, 0},
-    {86, MT_APP_KEY_BACK, 1},    {87, MT_APP_KEY_BACK, 0}};
+    {70, MT_APP_KEY_DOWN, 1},    {71, MT_APP_KEY_DOWN, 0},
+    {73, MT_APP_KEY_DOWN, 1},    {74, MT_APP_KEY_DOWN, 0},
+    {77, MT_APP_KEY_RIGHT, 1},   {78, MT_APP_KEY_RIGHT, 0},
+    {82, MT_APP_KEY_BACK, 1},    {83, MT_APP_KEY_BACK, 0},
+    {92, MT_APP_KEY_BACK, 1},    {93, MT_APP_KEY_BACK, 0}};
 
 /* T-166: MAIN -> LEVELS -> DOWN (bando) -> CONFIRM: bando с пресетом 5"
  * Freestyle по умолчанию (без LEFT/RIGHT выбора пресета). */
@@ -5189,6 +5256,11 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     app_poll_ui_events(ctx);
     if (ctx->quit_requested)
         return 1;
+    /* T-169: live resolution/window_mode мог изменить drawable в этом кадре. */
+    if (ctx->win_width > 0 && ctx->win_height > 0) {
+        width = ctx->win_width;
+        height = ctx->win_height;
+    }
 
     app_inject_frame_hid(ctx, frame_no);
     if (g_cpu_prof.enabled) {
@@ -6268,6 +6340,8 @@ int main(int argc, char **argv) {
                mt_app_window_mode_name(o->window_mode), req_w, req_h, dw, dh);
         o->width = dw;
         o->height = dh;
+        ctx.win_width = dw;
+        ctx.win_height = dh;
     }
     st = mt_app_gl_create(win, 2, 1, o->vsync, &gl);
     if (st != MT_OK) {
@@ -6449,6 +6523,8 @@ int main(int argc, char **argv) {
                     }
                     width = dw;
                     height = dh;
+                    ctx.win_width = dw;
+                    ctx.win_height = dh;
                 }
             }
             app_apply_scenario_window_state(&ctx, (int)(rendered + 1u));
@@ -6493,6 +6569,11 @@ int main(int argc, char **argv) {
                                    dt_s, &fd)) {
                 rc = 1;
                 goto done;
+            }
+            /* T-169: синхронизировать размер окна после live-применения настроек. */
+            if (ctx.win_width > 0 && ctx.win_height > 0) {
+                width = ctx.win_width;
+                height = ctx.win_height;
             }
             if (ctx.ui)
                 mt_app_window_set_cursor(win, ctx.uist.hover_id != 0u ? 1 : 0);
