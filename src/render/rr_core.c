@@ -6044,8 +6044,9 @@ static rr_status frame_emit_post_grade(rr_frame_ctx* ctx,
 /* T-166: present the NO_POST scene target to the default framebuffer. Post
  * presentation normally happens in the last enabled pass; with all passes
  * disabled the frame stayed in FBO scene, so the window kept showing the last
- * menu/loading frame. Hardware blit is available on GL 3.0 / EXT contexts;
- * the scene target stays unchanged for rr_capture in NO_POST mode. */
+ * menu/loading frame. Hardware blit is available on GL 3.0 / EXT contexts.
+ * T-175: readable OSD/UI are drawn after this present in backbuffer pixels and
+ * rr_capture reads the presented default framebuffer rect. */
 static rr_status frame_present_no_post(rr_frame_ctx* ctx,
                                        const rr_frame_desc* f,
                                        const uint32_t present_vp[4]) {
@@ -7341,18 +7342,24 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
     }
 
-    /* T-071 / ADR-033: readable OSD after post B in the default framebuffer;
-     * under RR_FLAG_NO_POST (and the realistic NO_POST path) after the scene
-     * passes in the scene target, before RR_PASS_UI. */
-    if (frame_osd_visible(f) &&
-        (!post_enabled || (f->flags & RR_FLAG_OSD_READABLE) != 0u)) {
-        if (post_enabled) {
-            st = frame_emit_osd(&ctx, 0u, present_vp[0], present_vp[1],
-                                present_vp[2], present_vp[3]);
-        } else {
+    /* T-071 / ADR-033 / T-175: realistic (burn-in) OSD under NO_POST stays
+     * burned into the internal RT before present (analog look scales with the
+     * scene); readable OSD is drawn in the default framebuffer at the
+     * presented rect for both post and NO_POST (after the scene present). */
+    if (!post_enabled) {
+        if (frame_osd_visible(f) &&
+            (f->flags & RR_FLAG_OSD_READABLE) == 0u) {
             st = frame_emit_osd(&ctx, g_rt.fbo.scene, vp[0], vp[1], vp[2],
                                 vp[3]);
+            if (st != RR_OK) {
+                frame_disable_all_attribs(&ctx);
+                g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+                return (mt_status)st;
+            }
         }
+        /* T-166: present the NO_POST scene target to the default framebuffer
+         * before readable OSD/UI (T-175). */
+        st = frame_present_no_post(&ctx, f, present_vp);
         if (st != RR_OK) {
             frame_disable_all_attribs(&ctx);
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7360,29 +7367,27 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
     }
 
-    if ((f->flags & RR_FLAG_UI) != 0u && rr__draw_list_ready(RR_PASS_UI)) {
-        uint32_t ui_w;
-        uint32_t ui_h;
-        if (post_enabled) {
+    if (frame_osd_visible(f) && (f->flags & RR_FLAG_OSD_READABLE) != 0u) {
+        st = frame_emit_osd(&ctx, 0u, present_vp[0], present_vp[1],
+                            present_vp[2], present_vp[3]);
+        if (st != RR_OK) {
+            frame_disable_all_attribs(&ctx);
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
-            g_gl.viewport((rr_gl_int)present_vp[0], (rr_gl_int)present_vp[1],
-                          (rr_gl_int)present_vp[2], (rr_gl_int)present_vp[3]);
-            ui_w = present_vp[2];
-            ui_h = present_vp[3];
-        } else {
-            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, g_rt.fbo.scene);
-            g_gl.viewport((rr_gl_int)vp[0], (rr_gl_int)vp[1],
-                          (rr_gl_int)vp[2], (rr_gl_int)vp[3]);
-            /* T-170: the UI draw list is authored in backbuffer pixels, while
-             * the scene target may be internal-scaled (25..200%). The ortho
-             * mapping must use the presented (backbuffer) rect, not the RT
-             * viewport size; otherwise the UI is magnified/clipped below
-             * 100% (top bar off-screen) and shrunk above 100%. The same vw/vh
-             * as the post path keeps NO_POST and post UI geometry identical. */
-            ui_w = present_vp[2];
-            ui_h = present_vp[3];
+            return (mt_status)st;
         }
-        st = frame_emit_ui(&ctx, ui_w, ui_h);
+    }
+
+    /* T-175: UI/HUD is always drawn in backbuffer pixels into the default
+     * framebuffer at the presented rect (post, optics-off and NO_POST alike).
+     * Drawing it into the internal-scaled scene target under NO_POST made the
+     * HUD resolution/scale follow internal_scale_pct (unreadable text at
+     * 25%) and diverged from the post path. T-170: the ortho mapping uses the
+     * presented (backbuffer) rect, never the RT viewport size. */
+    if ((f->flags & RR_FLAG_UI) != 0u && rr__draw_list_ready(RR_PASS_UI)) {
+        g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+        g_gl.viewport((rr_gl_int)present_vp[0], (rr_gl_int)present_vp[1],
+                      (rr_gl_int)present_vp[2], (rr_gl_int)present_vp[3]);
+        st = frame_emit_ui(&ctx, present_vp[2], present_vp[3]);
         if (st != RR_OK) {
             frame_disable_all_attribs(&ctx);
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7390,15 +7395,6 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
         ui_drawn = 1;
         (void)ui_drawn;
-    }
-
-    if (!post_enabled) {
-        st = frame_present_no_post(&ctx, f, present_vp);
-        if (st != RR_OK) {
-            frame_disable_all_attribs(&ctx);
-            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
-            return (mt_status)st;
-        }
     }
 
     if (post_enabled) {
@@ -7422,19 +7418,14 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         return (mt_status)RR_ERR_GL;
     }
 
-    if (post_enabled) {
-        g_frame_vp[0] = present_vp[0];
-        g_frame_vp[1] = present_vp[1];
-        g_frame_vp[2] = present_vp[2];
-        g_frame_vp[3] = present_vp[3];
-        g_capture_source_post = 1;
-    } else {
-        g_frame_vp[0] = vp[0];
-        g_frame_vp[1] = vp[1];
-        g_frame_vp[2] = vp[2];
-        g_frame_vp[3] = vp[3];
-        g_capture_source_post = 0;
-    }
+    /* T-175: both post and NO_POST present the final frame (scene + OSD/UI)
+     * into the default framebuffer at the presented rect; rr_capture reads
+     * that rect instead of the internal-scaled scene target. */
+    g_frame_vp[0] = present_vp[0];
+    g_frame_vp[1] = present_vp[1];
+    g_frame_vp[2] = present_vp[2];
+    g_frame_vp[3] = present_vp[3];
+    g_capture_source_post = 1;
     g_capture_valid = ((f->flags & RR_FLAG_CAPTURE) != 0u) ? 1 : 0;
 
     if (g_stats_enabled) {

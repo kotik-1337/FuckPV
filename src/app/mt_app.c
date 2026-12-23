@@ -151,7 +151,8 @@ typedef enum {
     SCEN_OPTICS_OFF_RESUME, /* T-166: выключение «Оптики» в паузе и возврат в полёт */
     SCEN_OFF_RELOAD,        /* T-166: полёт без оптики -> меню -> повторная загрузка */
     SCEN_BANDO5_OFF,        /* T-166: bando + 5" Freestyle при выключенной оптике */
-    SCEN_POST_SCREEN        /* T-171: отдельный экран настроек постобработки */
+    SCEN_POST_SCREEN,       /* T-171: отдельный экран настроек постобработки */
+    SCEN_HUD_F3             /* T-176: полёт + F3 (статистика остаётся при HUD off) */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -1279,31 +1280,41 @@ static const scen_key g_keys_settings[] = {
 
 #define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
 
-/* T-114/T-169: сценарий «settings-gfx» — общие UI-настройки (FPS/индикаторы),
- * затем вкладка «Графика/Видео»: сверху окно/разрешение (независимые),
- * пресет Competitive, тонкая настройка масштаба -> Custom, VSync, HUD/OSD/
- * режим OSD/масштаб HUD/прозрачность OSD, сохранение в settings_graphics.json. */
+/* T-114/T-169/T-176: сценарий «settings-gfx» — общие UI-настройки
+ * (FPS/индикаторы/HUD в полёте на вкладке «Интерфейс», строка 6), затем вкладка
+ * «Графика/Видео»: сверху окно/разрешение (независимые), пресет Competitive,
+ * тонкая настройка масштаба -> Custom, VSync, OSD/режим OSD/масштаб HUD/
+ * прозрачность OSD (14 строк, HUD перенесён), сохранение в settings_graphics.json. */
 static const scen_key g_keys_settings_gfx[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(12, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(15, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(18, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(21, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(27, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(31, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT), /* row0 window */
-    SCEN_KEY_PAIR(36, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(38, MT_APP_KEY_RIGHT), /* row1 res */
-    SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT), /* row2 preset */
-    SCEN_KEY_PAIR(44, MT_APP_KEY_DOWN),                                        /* row3 reset */
-    SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(48, MT_APP_KEY_RIGHT), /* row4 scale */
-    /* T-171: после масштаба — row5 «Постобработка», row6..8 visibility, row9 vsync,
-     * row10 hud, row11 osd, row12 osd_mode, row13 hud_scale, row14 osd_alpha. */
-    SCEN_KEY_PAIR(50, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(54, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(58, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT), /* row9 vsync */
-    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT), /* row10 hud */
-    SCEN_KEY_PAIR(66, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(68, MT_APP_KEY_RIGHT), /* row11 osd */
-    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_RIGHT), /* row12 osd_mode */
-    SCEN_KEY_PAIR(74, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT), /* row13 hud_scale */
-    SCEN_KEY_PAIR(78, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(80, MT_APP_KEY_RIGHT), /* row14 osd_alpha */
-    SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(18, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(21, MT_APP_KEY_RIGHT), /* row3 fps */
+    SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(27, MT_APP_KEY_RIGHT), /* row4 indicators */
+    SCEN_KEY_PAIR(30, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(33, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(36, MT_APP_KEY_RIGHT),                                        /* row6 flight HUD off */
+    SCEN_KEY_PAIR(40, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(43, MT_APP_KEY_RIGHT), /* row0 window */
+    SCEN_KEY_PAIR(45, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(47, MT_APP_KEY_RIGHT), /* row1 res */
+    SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(51, MT_APP_KEY_RIGHT), /* row2 preset */
+    SCEN_KEY_PAIR(53, MT_APP_KEY_DOWN),                                        /* row3 reset */
+    SCEN_KEY_PAIR(55, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(57, MT_APP_KEY_RIGHT), /* row4 scale */
+    /* T-176: после масштаба — row5 «Постобработка», row6..8 visibility, row9 vsync,
+     * row10 osd, row11 osd_mode, row12 hud_scale, row13 osd_alpha (HUD нет). */
+    SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(64, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(66, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(70, MT_APP_KEY_RIGHT), /* row9 vsync */
+    SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(74, MT_APP_KEY_RIGHT), /* row10 osd */
+    SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(78, MT_APP_KEY_RIGHT), /* row11 osd_mode */
+    SCEN_KEY_PAIR(80, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(82, MT_APP_KEY_RIGHT), /* row12 hud_scale */
+    SCEN_KEY_PAIR(84, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(86, MT_APP_KEY_RIGHT), /* row13 osd_alpha */
+    SCEN_KEY_PAIR(90, MT_APP_KEY_BACK)};
+/* T-176: полёт (вход как в stage4) + нажатие F3 для проверки, что статистика
+ * остаётся доступной при выключенном HUD. */
+static const scen_key g_keys_hud_f3[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0}, {16, MT_APP_KEY_RIGHT, 1},
+    {17, MT_APP_KEY_RIGHT, 0},   {20, MT_APP_KEY_LEFT, 1},    {21, MT_APP_KEY_LEFT, 0},
+    {24, MT_APP_KEY_DOWN, 1},    {25, MT_APP_KEY_DOWN, 0},    {28, MT_APP_KEY_UP, 1},
+    {29, MT_APP_KEY_UP, 0},      {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0},
+    {55, MT_APP_KEY_DEBUG, 1},   {56, MT_APP_KEY_DEBUG, 0}};
 
 /* T-114/T-169: сценарий «gfx-presets» — выбор Competitive, правка масштаба ->
  * Custom, сброс к пресету -> Competitive, ручной выбор Ultra (с
@@ -1911,6 +1922,8 @@ static const char *scenario_name(app_scenario s) {
         return "bando5-off";
     case SCEN_POST_SCREEN:
         return "post-screen";
+    case SCEN_HUD_F3:
+        return "hud-f3";
     default:
         return "none";
     }
@@ -1981,6 +1994,8 @@ static int scenario_default_frames(app_scenario s) {
         return 150;
     case SCEN_POST_SCREEN:
         return 135;
+    case SCEN_HUD_F3:
+        return 90;
     default:
         return 60;
     }
@@ -4077,7 +4092,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     }
     if (ctx->uist.screen == UI_SCREEN_FLIGHT || ctx->uist.screen == UI_SCREEN_PAUSE) {
         if (ctx->opt.scenario == SCEN_STAGE4 || ctx->opt.scenario == SCEN_STAGE4_BANDO ||
-            ctx->opt.scenario == SCEN_INPUT) {
+            ctx->opt.scenario == SCEN_INPUT || ctx->opt.scenario == SCEN_HUD_F3) {
             uint64_t ft = ctx->sim.fc_tick;
             uint16_t tus =
                 (ft < MT_APP_SCEN_THROTTLE_TICKS) ? 1000u : (uint16_t)ctx->opt.throttle_us;
@@ -5182,6 +5197,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_post_screen;
         n = sizeof(g_keys_post_screen) / sizeof(g_keys_post_screen[0]);
         break;
+    case SCEN_HUD_F3:
+        keys = g_keys_hud_f3;
+        n = sizeof(g_keys_hud_f3) / sizeof(g_keys_hud_f3[0]);
+        break;
     case SCEN_RX_BRIDGE:
         keys = g_keys_bf_bridge_start;
         n = sizeof(g_keys_bf_bridge_start) / sizeof(g_keys_bf_bridge_start[0]);
@@ -5425,7 +5444,7 @@ static void usage(FILE *out) {
             "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
              "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
              "rx-bridge|flight-log|optics-off-load|optics-off-resume|off-reload|bando5-off|"
-             "post-screen]\n"
+             "post-screen|hud-f3]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -5620,6 +5639,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_BANDO5_OFF;
     else if (strcmp(s, "post-screen") == 0 || strcmp(s, "post_screen") == 0)
         *out = SCEN_POST_SCREEN;
+    else if (strcmp(s, "hud-f3") == 0 || strcmp(s, "hud_f3") == 0)
+        *out = SCEN_HUD_F3;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else

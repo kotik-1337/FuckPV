@@ -451,33 +451,45 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
     uint32_t bar_line = ui_d_col_alpha(UI_COL_LINE, 0x70);
     uint32_t bar_hi = ui_d_col_alpha(UI_COL_HI, 0xd8);
     uint32_t bar_cyan = ui_d_col_alpha(UI_COL_CYAN, 0xd0);
-    ui_top_scan(ctx);
     if (!ctx->gfx.hud) {
-        /* T-098: HUD в полёте выключен — остаётся только подсказка (если включена). */
-        ui_d_hintbar_flight(ctx, st, in, keys, labels, 4);
+        /* T-176: HUD в полёте выключен — скрывается ВЕСЬ HUD: верхняя и
+         * нижняя плашки, стики, углы и подсказки. Статистика F3 рисуется
+         * отдельно в ui_d_draw_frame (ui_d_debug) и остаётся доступной. */
         return;
     }
+    ui_top_scan(ctx);
     ui_draw_corners(ctx);
-    /* T-114: HUD scale (75/100/125 %) реально масштабирует верхнюю полосу и
-     * индикаторы стиков вокруг их центров. */
+    /* T-114/T-175: HUD scale (75/100/125 %) масштабирует верхнюю/нижнюю
+     * плашки и индикаторы стиков; геометрия ограничена экраном (16 px
+     * поля), чтобы на 125 % плашка и текст не уходили за границы. При 100 %
+     * геометрия совпадает с исходной. */
     {
         float hs = (float)(ctx->gfx.hud_scale_pct ? ctx->gfx.hud_scale_pct : 100u) / 100.0f;
         float bar_w = 1216.0f * hs;
         float bar_h = 26.0f * hs;
-        float bar_x = 32.0f + (1216.0f - bar_w) * 0.5f;
-        float bar_y = 14.0f + (26.0f - bar_h) * 0.5f;
-        float ty = 17.0f + (bar_y - 14.0f);
+        float bar_x;
+        float bar_y;
+        float ty;
+        if (bar_w > 1248.0f)
+            bar_w = 1248.0f;
+        if (bar_w < 320.0f)
+            bar_w = 320.0f;
+        bar_x = 640.0f - bar_w * 0.5f;
+        bar_y = 27.0f - bar_h * 0.5f;
+        if (bar_y < 8.0f)
+            bar_y = 8.0f;
+        ty = bar_y + 3.0f * hs;
         /* Compact translucent top strip, close to the top edge (T-085 / HR-001-05). */
         ui_d_quad(ctx, bar_x, bar_y, bar_w, bar_h, bar_bg, UI_LAYER_HEADER);
         ui_d_outline(ctx, bar_x, bar_y, bar_w, bar_h, 1.0f, bar_line, UI_LAYER_HEADER + 1u);
-        ui_d_quad(ctx, bar_x + 12.0f, bar_y + (bar_h - 8.0f) * 0.5f, 8.0f, 8.0f, UI_COL_OK,
-                  UI_LAYER_HEADER + 1u);
+        ui_d_quad(ctx, bar_x + 12.0f * hs, bar_y + (bar_h - 8.0f * hs) * 0.5f, 8.0f * hs,
+                  8.0f * hs, UI_COL_OK, UI_LAYER_HEADER + 1u);
         b1[0] = '\0';
         ui_cat(b1, sizeof(b1), ui_level_name(ctx, st->level_id));
         ui_cat(b1, sizeof(b1), " / ");
         ui_cat(b1, sizeof(b1), ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)));
-        ui_d_text_clip(ctx, bar_x + 26.0f, ty, 560.0f * hs, b1, 1, bar_hi, UI_LAYER_HEADER + 1u, 0,
-                       0u, NULL);
+        ui_d_text_clip(ctx, bar_x + 26.0f * hs, ty, 560.0f * hs, b1, 1, bar_hi,
+                       UI_LAYER_HEADER + 1u, 0, 0u, NULL);
         b2[0] = '\0';
         ui_cat(b2, sizeof(b2), ui_tr(ctx, "flight.osd_prefix"));
         if (st->flags & UI_STATE_FLAG_OSD_HIDDEN)
@@ -506,18 +518,18 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
             float fw = b3[0] ? ui_d_text_width_virtual(ctx, b3, 1) : 0.0f;
             float cw = ui_d_text_width_virtual(ctx, bcam, 1);
             if (b3[0]) {
-                ui_d_text_clip_align(ctx, bar_x, ty, bar_w - 12.0f, fw + 4.0f, b3, 1,
+                ui_d_text_clip_align(ctx, bar_x, ty, bar_w - 12.0f * hs, fw + 4.0f, b3, 1,
                                      ui_d_col_alpha(UI_COL_DIM, 0x90), UI_LAYER_HEADER + 1u, 0, 2,
                                      0u, NULL);
             }
             /* Камера: заканчивается левее FPS (или у правого края, если FPS скрыт). */
             {
-                float cam_area_w = bar_w - 12.0f - fw - (fw > 0.0f ? 14.0f : 0.0f);
+                float cam_area_w = bar_w - 12.0f * hs - fw - (fw > 0.0f ? 14.0f : 0.0f);
                 ui_d_text_clip_align(ctx, bar_x, ty, cam_area_w, cw + 4.0f, bcam, 1, bar_hi,
                                      UI_LAYER_HEADER + 1u, 0, 2, 0u, NULL);
             }
             ui_d_text_clip_align(ctx, bar_x, ty,
-                                 bar_w - 12.0f - fw - (fw > 0.0f ? 14.0f : 0.0f) - cw - 12.0f,
+                                 bar_w - 12.0f * hs - fw - (fw > 0.0f ? 14.0f : 0.0f) - cw - 12.0f,
                                  180.0f, b2, 1, bar_cyan, UI_LAYER_HEADER + 1u, 0, 2, 0u, NULL);
         }
     }

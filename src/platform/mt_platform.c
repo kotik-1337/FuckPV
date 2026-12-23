@@ -642,11 +642,30 @@ mt_status mt_window_create(const mt_window_desc* d, mt_window** out) {
                 return MT_ERR_CONFIG;
             }
         }
-        hwnd = CreateWindowExA(0, cls_name,
-                               (d->title && d->title[0]) ? d->title
-                                                         : "MultiTool",
-                               WS_OVERLAPPEDWINDOW, 0, 0, width, height,
-                               NULL, NULL, inst, NULL);
+        {
+            /* T-175: the GL default framebuffer size is the client area.
+             * CreateWindowExA takes the outer window size, so with
+             * WS_OVERLAPPEDWINDOW the drawable was smaller than requested
+             * (640x360 -> 624x321) and present/capture lost the edges. */
+            DWORD style = WS_OVERLAPPEDWINDOW;
+            RECT rc;
+            rc.left = 0;
+            rc.top = 0;
+            rc.right = width;
+            rc.bottom = height;
+            if (!AdjustWindowRectEx(&rc, style, FALSE, 0)) {
+                plat_set_error("AdjustWindowRectEx failed (error %lu)",
+                               (unsigned long)GetLastError());
+                free(w);
+                return MT_ERR_CONFIG;
+            }
+            hwnd = CreateWindowExA(0, cls_name,
+                                   (d->title && d->title[0]) ? d->title
+                                                             : "MultiTool",
+                                   style, 0, 0, rc.right - rc.left,
+                                   rc.bottom - rc.top, NULL, NULL, inst,
+                                   NULL);
+        }
         if (!hwnd) {
             plat_set_error("CreateWindowExA failed (error %lu)",
                            (unsigned long)GetLastError());

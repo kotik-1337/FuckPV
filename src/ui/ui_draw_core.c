@@ -529,6 +529,23 @@ static void ui_d_hintbar_impl(ui_ctx *ctx, const ui_state *st, const ui_frame_in
     float key_y = flight ? (by + 5.0f) : 650.0f;
     float key_h = flight ? 20.0f : 24.0f;
     float text_y = flight ? (by + 6.0f) : 653.0f;
+    if (flight) {
+        /* T-175: нижняя плашка полёта масштабируется только hud_scale_pct
+         * (75/100/125 %) и остаётся в пределах экрана; при 100 % геометрия
+         * совпадает с исходной. */
+        float hs = (float)(ctx && ctx->gfx.hud_scale_pct ? ctx->gfx.hud_scale_pct : 100u) / 100.0f;
+        bw = 1216.0f * hs;
+        if (bw > 1248.0f)
+            bw = 1248.0f;
+        if (bw < 320.0f)
+            bw = 320.0f;
+        bx = 640.0f - bw * 0.5f;
+        bh = 30.0f * hs;
+        by = 704.0f - bh;
+        key_h = 20.0f * hs;
+        key_y = by + (bh - key_h) * 0.5f;
+        text_y = by + 6.0f * hs;
+    }
     uint32_t bar_col = flight ? ui_d_col_alpha(UI_COL_HINTBAR, 0x80) : UI_COL_HINTBAR;
     uint32_t key_bg = flight ? ui_d_col_alpha(UI_COL_BG2, 0x90) : UI_COL_BG2;
     uint32_t key_line = flight ? ui_d_col_alpha(UI_COL_LINE2, 0xb0) : UI_COL_LINE2;

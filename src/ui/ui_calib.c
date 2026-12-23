@@ -491,7 +491,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
         return;
     s = ctx->settings;
     switch (st->tab) {
-    case 0: /* UI: язык/единицы/подсказки/FPS/индикаторы (OSD/HUD — в «Графике») */
+    case 0: /* UI: язык/единицы/подсказки/FPS/индикаторы/лог/HUD в полёте (T-176) */
         switch (row) {
         case 0:
             s.lang = s.lang ? 0u : 1u;
@@ -519,12 +519,20 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             st->flags |= UI_STATE_FLAG_DIRTY;
             changed = 2;
             break;
+        case 6: /* T-176: HUD в полёте (перенесён с вкладки «Графика»;
+                 * хранится в ctx->gfx / settings_graphics.json). */
+            ctx->gfx.hud = ctx->gfx.hud ? 0u : 1u;
+            ui_gfx_normalize(&ctx->gfx);
+            st->dirty = 1u;
+            st->flags |= UI_STATE_FLAG_DIRTY;
+            changed = 2;
+            break;
         default:
             break;
         }
         break;
     case 1: /* GFX/Video: T-169 окно/разрешение сверху; 7 пресетов + Custom,
-             * тонкие настройки, OSD/HUD (T-114). */
+             * тонкие настройки, VSync/OSD (HUD — во вкладке «Интерфейс», T-176). */
         switch (row) {
         case 0:
             ctx->gfx.window_mode = (uint8_t)(((int)ctx->gfx.window_mode + (dir > 0 ? 1 : 2)) % 3);
@@ -596,23 +604,18 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             ui_gfx_clamp(&ctx->gfx);
             changed = 2;
             break;
-        case 10:
-            ctx->gfx.hud = ctx->gfx.hud ? 0u : 1u;
-            ui_gfx_normalize(&ctx->gfx);
-            changed = 2;
-            break;
-        case 11:
+        case 10: /* T-176: HUD в полёте перенесён на вкладку «Интерфейс» (строка 6). */
             ctx->gfx.osd = ctx->gfx.osd ? 0u : 1u;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 12:
+        case 11:
             ctx->gfx.osd_readable = ctx->gfx.osd_readable ? 0u : 1u;
             ctx->a11y_osd_readable = ctx->gfx.osd_readable;
             ui_gfx_normalize(&ctx->gfx);
             changed = 2;
             break;
-        case 13: {
+        case 12: {
             int idx =
                 (ctx->gfx.hud_scale_pct >= 113u) ? 2 : (ctx->gfx.hud_scale_pct >= 88u ? 1 : 0);
             static const uint8_t vals[3] = {75u, 100u, 125u};
@@ -623,7 +626,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             changed = 2;
             break;
         }
-        case 14:
+        case 13:
             ctx->gfx.osd_alpha_pct =
                 (uint8_t)ui_clamp_int((int)ctx->gfx.osd_alpha_pct + dir * 5, 0, 100);
             s.osd_alpha_pct = ctx->gfx.osd_alpha_pct;

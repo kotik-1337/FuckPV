@@ -688,3 +688,31 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   0x1100/0x1101/0x1102/0x1103, пресет/сброс сохраняют окно/разрешение, правка масштаба/
   CRT/поста не меняет окно/разрешение; HR-001-08 обновлён под новые номера строк.
   `ui_layer_unit` PASS; `include/mt_api/ui_layer.h` не менялся.
+
+## 21. T-175/T-176 — масштаб HUD и перенос «HUD в полёте» на вкладку «Интерфейс» (2026-12-24)
+
+- **Вкладка «Интерфейс» (`ui_draw_screens2.c`, `ui_calib.c`, `ui_text.c`).** «HUD в полёте»
+  перенесён с вкладки «Графика/Видео» на вкладку 0 «Интерфейс», строка 6
+  (`set.flight_hud` / «HUD в полёте» · «Flight HUD»), после «Писать логи полёта» (строка 5);
+  всего 7 строк. Значение ВКЛ/ВЫКЛ из `ctx->gfx.hud`, переключение RIGHT/LEFT/CONFIRM,
+  `UI_EVT_VALUE_CHANGED` `0x1006`, dirty-флаг; поле хранится в `settings_graphics.json`
+  (`hud`), независимо от графических пресетов и Custom-логики. Вкладка «Графика/Видео» — 14
+  строк (row 5 пост, row 6..8 visibility, row 9 VSync, row 10 OSD, row 11 OSD mode,
+  row 12 масштаб HUD, row 13 прозрачность OSD); подсказка `set.foot_gfx` обновлена под T-169
+  (окно/разрешение применяются сразу).
+- **HUD в полёте (`ui_draw_screens.c`, `ui_draw_core.c`).** При `ctx->gfx.hud == 0`
+  `ui_d_screen_flight` выходит сразу: скрыты верхняя и нижняя плашки, стики, углы, подсказки;
+  `ui_d_debug` (F3: FPS/CPU/CMDS/OVF) рисуется отдельно в `ui_draw_frame` и остаётся. При
+  включении HUD всё возвращается. Верхняя и нижняя плашки, стики масштабируются только
+  `hud_scale_pct` (75/100/125 %), ширина ограничена полями экрана; на 100 % геометрия
+  совпадает с прежней. Текст и алерты F3 остаются читаемыми при любом `internal_scale_pct`.
+- **Тесты.** `tests/unit/test_ui_layer.c`: `test_t175_t176_hud` (3 разрешения × 3 масштаба,
+  все команды в пределах экрана, текст верхней/нижней плашки, HUD OFF = 0 команд, F3 остаётся,
+  HUD ON возвращает плашки, пауза сохраняет свой UI) и `test_t176_hud_setting_location`
+  (строка 6, RU/EN, tooltip, навигация, toggle/событие 0x1006, независимость пресета/Custom,
+  сохранение HUD при смене пресета). `tests/unit/test_app_graphics.c`: roundtrip `hud=0` в
+  `settings_graphics.json`. `tests/tooling/test_mt_app.py`: headless-матрица
+  `internal_scale 25..200 × hud_scale 75/100/125` (неизменный `ui_hash` по internal scale,
+  разный по hud_scale), HUD OFF/ON, сценарий `hud-f3` (8 текстов F3), real-GL проверки
+  NO_POST/post/optics-off и 1280×720 (видимость и границы плашек). Golden-хеши не менялись;
+  `include/mt_api/ui_layer.h` не менялся.

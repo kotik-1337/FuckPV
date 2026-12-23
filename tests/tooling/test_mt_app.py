@@ -808,6 +808,202 @@ def run_gl(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                       f"gl menu-pause: UI pixels={n_ui} (menu UI not drawn?)")
         except Exception as exc:  # noqa: BLE001
             chk.check(False, f"gl menu-pause: pixel check failed: {exc}")
+    # T-175/T-176: real GL HUD checks (internal_scale 25..200 x HUD scale
+    # 75/100/125, NO_POST/post/optics-off, HUD ON/OFF top+bottom, F3 stats).
+    hud_work = work / "hud_gl"
+    hud_work.mkdir(parents=True, exist_ok=True)
+
+    def hud_settings(d: Path, internal: int, hud_scale: int, hud: bool,
+                     osd: bool, mode: str, res: str = "640x360") -> Path:
+        d.mkdir(parents=True, exist_ok=True)
+        ui_s = d / "settings_ui.json"
+        ui_s.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+        post = {"nopost": (False, False, False, False),
+                "post": (True, True, True, True),
+                "optics_off": (True, False, True, True)}[mode]
+        (d / "settings_graphics.json").write_text(
+            json.dumps({
+                "format_version": 1, "preset": "custom",
+                "base_preset": "performance",
+                "settings": {
+                    "post_enabled": post[0], "post_optics": post[1],
+                    "post_vtx": post[2], "post_grade": post[3],
+                    "internal_scale_pct": internal, "hud_scale_pct": hud_scale,
+                    "hud": hud, "osd": osd, "resolution": res,
+                    "resolution_idx": 0, "window_mode": "window",
+                    "vsync": False, "camera_profile": 0,
+                },
+            }) + "\n", encoding="utf-8")
+        if (d / "settings_hid.json").exists():
+            (d / "settings_hid.json").unlink()
+        return ui_s
+
+    def run_hud_gl(tag: str, *, internal: int, hud_scale: int, hud: bool,
+                   osd: bool, mode: str, scenario: str = "stage4",
+                   frames: int = 45, width: int = 640,
+                   height: int = 360) -> tuple[str, Path]:
+        d = hud_work / tag
+        ui_s = hud_settings(d, internal, hud_scale, hud, osd, mode,
+                            res=f"{width}x{height}")
+        shot = d / "shot.png"
+        if shot.exists():
+            shot.unlink()
+        rr = run([app, "--scenario", scenario, "--frames", str(frames),
+                  "--width", str(width), "--height", str(height), "--vsync", "0",
+                  "--settings", str(ui_s), "--screenshot", str(shot), "--force"],
+                 work, timeout=240)
+        o = rr.stdout
+        chk.check(rr.returncode == 0, f"{tag} rc={rr.returncode}: {rr.stderr.strip()}")
+        chk.check("ui_screen=flight" in o and "nan=0" in o,
+                  f"{tag}: flight/nan")
+        ok, w, h, _ = check_png(shot)
+        chk.check(ok and w == width and h == height, f"{tag}: PNG {w}x{h}")
+        return o, shot
+
+    def diff_pixels(p1: Path, p2: Path, box: tuple[int, int, int, int],
+                    thr: int = 24) -> tuple[int, tuple[int, int, int, int]]:
+        w, h, pix1 = parse_png_rgb(p1)
+        _, _, pix2 = parse_png_rgb(p2)
+        x0, y0, x1, y1 = box
+        n = 0
+        minx, miny, maxx, maxy = w, h, -1, -1
+        for y in range(max(0, y0), min(h, y1)):
+            row = y * w * 3
+            for x in range(max(0, x0), min(w, x1)):
+                i = row + x * 3
+                d = (abs(pix1[i] - pix2[i]) + abs(pix1[i + 1] - pix2[i + 1]) +
+                     abs(pix1[i + 2] - pix2[i + 2]))
+                if d > thr:
+                    n += 1
+                    if x < minx: minx = x
+                    if y < miny: miny = y
+                    if x > maxx: maxx = x
+                    if y > maxy: maxy = y
+        return n, (minx, miny, maxx, maxy)
+
+    scales = (25, 50, 75, 100, 125, 200)
+    hscales = (75, 100, 125)
+    base_nopost: dict[int, Path] = {}
+    for sc in scales:
+        _, base_nopost[sc] = run_hud_gl(f"base_nopost_sc{sc}", internal=sc,
+                                       hud_scale=100, hud=False, osd=False,
+                                       mode="nopost")
+    gl_hashes: dict[int, set[str]] = {hs: set() for hs in hscales}
+    top_widths: dict[int, list[int]] = {hs: [] for hs in hscales}
+    bot_widths: dict[int, list[int]] = {hs: [] for hs in hscales}
+    for hs in hscales:
+        for sc in scales:
+            o, shot = run_hud_gl(f"nopost_hs{hs}_sc{sc}", internal=sc,
+                                 hud_scale=hs, hud=True, osd=False, mode="nopost")
+            tag = f"T-175 GL NO_POST hs={hs} sc={sc}"
+            chk.check(f"internal_scale_pct={sc}" in o and
+                      f"gfx_hud_scale={hs}" in o, f"{tag}: scale settings")
+            chk.check((_num(o, "ui_texts") or 0) > 0, f"{tag}: UI text missing")
+            h = extract_field(o, "ui_hash")
+            if h is not None:
+                gl_hashes[hs].add(h)
+            if os.path.exists(shot) and base_nopost[sc].exists():
+                nt, bt = diff_pixels(base_nopost[sc], shot, (0, 0, 640, 60))
+                nb, bb = diff_pixels(base_nopost[sc], shot, (0, 295, 640, 360))
+                chk.check(nt > 100, f"{tag}: top HUD diff pixels={nt}")
+                chk.check(nb > 100, f"{tag}: bottom HUD diff pixels={nb}")
+                # Короткие полосы внутри самих плашек (исключают верхнюю
+                # полноэкранную линию/углы и стики): ширина плашки HUD.
+                tb = (0, 9, 640, 12)
+                bb2 = (0, 344, 640, 348)
+                _, bt_band = diff_pixels(base_nopost[sc], shot, tb)
+                _, bb_band = diff_pixels(base_nopost[sc], shot, bb2)
+                if bt_band[2] >= bt_band[0] and bb_band[2] >= bb_band[0]:
+                    top_widths[hs].append(bt_band[2] - bt_band[0] + 1)
+                    bot_widths[hs].append(bb_band[2] - bb_band[0] + 1)
+                    chk.check(bt_band[0] >= 0 and bt_band[2] < 640 and
+                              bb_band[0] >= 0 and bb_band[2] < 640,
+                              f"{tag}: HUD bars within screen")
+    for hs in hscales:
+        chk.check(len(gl_hashes[hs]) == 1,
+                  f"T-175 GL hs={hs}: ui_hash depends on internal_scale "
+                  f"({len(gl_hashes[hs])})")
+        chk.check(len(top_widths[hs]) == len(scales) and
+                  len(set(top_widths[hs])) == 1 and
+                  len(set(bot_widths[hs])) == 1,
+                  f"T-175 GL hs={hs}: HUD bar geometry depends on internal_scale "
+                  f"top={top_widths[hs]} bot={bot_widths[hs]}")
+    chk.check(len({next(iter(gl_hashes[hs]), None) for hs in hscales}) == 3,
+              "T-175 GL: HUD layout differs across hud_scale 75/100/125")
+    if all(top_widths[hs] and bot_widths[hs] for hs in hscales):
+        chk.check(top_widths[75][0] < top_widths[100][0] < top_widths[125][0] and
+                  bot_widths[75][0] < bot_widths[100][0] < bot_widths[125][0],
+                  f"T-175 GL: HUD scale 75<100<125 widths top="
+                  f"{[top_widths[h][0] for h in hscales]} "
+                  f"bot={[bot_widths[h][0] for h in hscales]}")
+    # post and optics-off at 25/100/200: same HUD geometry as NO_POST, text visible.
+    for mode in ("post", "optics_off"):
+        for sc in (25, 100, 200):
+            _, shot_off = run_hud_gl(f"{mode}_off_sc{sc}", internal=sc,
+                                     hud_scale=100, hud=False, osd=False, mode=mode)
+            o, shot_on = run_hud_gl(f"{mode}_on_sc{sc}", internal=sc,
+                                    hud_scale=100, hud=True, osd=False, mode=mode)
+            tag = f"T-175 GL {mode} sc={sc}"
+            chk.check(extract_field(o, "ui_hash") in gl_hashes[100],
+                      f"{tag}: ui_hash differs from NO_POST (HUD geometry)")
+            if os.path.exists(shot_on) and os.path.exists(shot_off):
+                nt, bt = diff_pixels(shot_off, shot_on, (0, 0, 640, 60))
+                nb, bb = diff_pixels(shot_off, shot_on, (0, 295, 640, 360))
+                chk.check(nt > 100 and nb > 100,
+                          f"{tag}: HUD top/bottom not visible (top={nt} bot={nb})")
+                _, bt_band = diff_pixels(shot_off, shot_on, (0, 9, 640, 12))
+                if bt_band[2] >= bt_band[0] and top_widths[100]:
+                    chk.check(bt_band[2] - bt_band[0] + 1 == top_widths[100][0],
+                              f"{tag}: top HUD bar width differs from NO_POST")
+    # HUD OFF: no flight UI commands; ON restores; F3 stats remain.
+    o_off, shot_off = run_hud_gl("hud_off_post", internal=100, hud_scale=100,
+                                 hud=False, osd=False, mode="post")
+    o_on, shot_on = run_hud_gl("hud_on_post", internal=100, hud_scale=100,
+                               hud=True, osd=False, mode="post")
+    chk.check((_num(o_off, "ui_cmds") or 0) == 0 and "ui_texts=0" in o_off,
+              "T-176 GL: HUD OFF emits no flight HUD")
+    chk.check((_num(o_on, "ui_texts") or 0) > 0 and
+              (_num(o_on, "ui_cmds") or 0) > 0,
+              "T-176 GL: HUD ON restores flight HUD")
+    o_f3, shot_f3 = run_hud_gl("hud_off_f3", internal=100, hud_scale=100,
+                               hud=False, osd=False, mode="post",
+                               scenario="hud-f3", frames=70)
+    chk.check((_num(o_f3, "ui_texts") or 0) == 8 and
+              (_num(o_f3, "ui_cmds") or 0) > 0,
+              "T-176 GL: F3 stats remain with HUD OFF (8 texts)")
+    # Same frame count and input branch as hud-f3 so only the F3 panel differs.
+    o_base70, shot_base70 = run_hud_gl("hud_off_post70", internal=100,
+                                       hud_scale=100, hud=False, osd=False,
+                                       mode="post", frames=70)
+    if os.path.exists(shot_f3) and os.path.exists(shot_base70):
+        n_f3, b_f3 = diff_pixels(shot_base70, shot_f3, (0, 0, 640, 360))
+        n_dbg, _ = diff_pixels(shot_base70, shot_f3, (430, 35, 620, 110))
+        n_bot, _ = diff_pixels(shot_base70, shot_f3, (0, 295, 640, 360))
+        chk.check(n_dbg > 50 and n_f3 == n_dbg and n_bot == 0,
+                  f"T-176 GL: F3 overlay only in stats region "
+                  f"(all={n_f3} dbg={n_dbg} bottom={n_bot} box={b_f3})")
+    chk.check((_num(o_base70, "ui_cmds") or 0) == 0 and
+              "ui_texts=0" in o_base70,
+              "T-176 GL: HUD OFF baseline at 70 frames stays empty")
+    # 1280x720 real GL: HUD visible, readable and inside the screen at
+    # internal_scale=25 and hud_scale=125 (NO_POST).
+    o_720_off, shot_720_off = run_hud_gl(
+        "720p_off", internal=25, hud_scale=125, hud=False, osd=False,
+        mode="nopost", width=1280, height=720)
+    o_720_on, shot_720_on = run_hud_gl(
+        "720p_on", internal=25, hud_scale=125, hud=True, osd=False,
+        mode="nopost", width=1280, height=720)
+    chk.check((_num(o_720_on, "ui_texts") or 0) > 0, "T-175 GL 720p: HUD text")
+    if os.path.exists(shot_720_off) and os.path.exists(shot_720_on):
+        # Skip the full-width top scanline (y<8); bars/corners start inside margins.
+        n_top, bt = diff_pixels(shot_720_off, shot_720_on, (0, 8, 1280, 60))
+        n_bot, bb = diff_pixels(shot_720_off, shot_720_on, (0, 640, 1280, 720))
+        chk.check(n_top > 200 and n_bot > 200,
+                  f"T-175 GL 720p: HUD top/bottom visible (top={n_top} bot={n_bot})")
+        chk.check(bt[0] > 0 and bt[2] < 1279 and bb[0] > 0 and bb[2] < 1279 and
+                  bt[1] >= 8 and bb[3] < 719,
+                  f"T-175 GL 720p: HUD inside screen (top={bt} bot={bb})")
+
     if chk.failures:
         print(f"mt_app_test: FAIL (gl, {len(chk.failures)}/{chk.checks})", file=sys.stderr)
         return 1
@@ -3642,6 +3838,82 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                   f"{tag}: level loading/flight did not complete")
         chk.check("nan=0" in out and "ui_dropped=0" in out,
                   f"{tag}: nan/dropped")
+
+    # 7d) T-175/T-176: HUD в полёте — масштаб HUD зависит только от hud_scale_pct
+    #     (75/100/125) и не зависит от internal_scale_pct (25..200); при HUD=OFF
+    #     скрывается ВЕСЬ HUD (верх+низ), статистика F3 остаётся (ui_texts=8).
+    hud_dir = work / "hud_e2e"
+    hud_dir.mkdir(parents=True, exist_ok=True)
+    hud_hashes: dict[int, set[str]] = {75: set(), 100: set(), 125: set()}
+
+    def run_hud(tag: str, *, internal: int, hud_scale: int, hud: bool,
+                scenario: str = "stage4", frames: int = 100,
+                expect_texts: int | None = None) -> str:
+        d = hud_dir / tag
+        d.mkdir(parents=True, exist_ok=True)
+        ui_s = d / "settings_ui.json"
+        ui_s.write_text('{"format_version": 1}\n', encoding="utf-8")
+        (d / "settings_graphics.json").write_text(
+            json.dumps({
+                "format_version": 1, "preset": "custom",
+                "base_preset": "performance",
+                "settings": {
+                    "post_enabled": False, "internal_scale_pct": internal,
+                    "hud_scale_pct": hud_scale, "hud": hud, "osd": True,
+                },
+            }) + "\n", encoding="utf-8")
+        if (d / "settings_hid.json").exists():
+            (d / "settings_hid.json").unlink()
+        rr = run([app, "--headless", "--scenario", scenario, "--frames",
+                  str(frames), "--settings", str(ui_s)], work, timeout=120)
+        o = rr.stdout
+        chk.check(rr.returncode == 0, f"{tag} rc={rr.returncode}: {rr.stderr.strip()}")
+        chk.check("nan=0" in o and "ui_dropped=0" in o, f"{tag}: nan/dropped")
+        chk.check("ui_screen=flight" in o, f"{tag}: not in flight")
+        if expect_texts is not None:
+            chk.check(extract_field(o, "ui_texts") == str(expect_texts),
+                      f"{tag}: ui_texts={extract_field(o, 'ui_texts')} "
+                      f"(want {expect_texts})")
+        return o
+
+    for hs in (75, 100, 125):
+        for sc in (25, 50, 75, 100, 125, 200):
+            o = run_hud(f"hs{hs}_sc{sc}", internal=sc, hud_scale=hs, hud=True)
+            chk.check(f"internal_scale_pct={sc}" in o and
+                      f"gfx_hud_scale={hs}" in o and "gfx_hud=1" in o,
+                      f"T-175 hs={hs} sc={sc}: settings not applied")
+            chk.check((_num(o, "ui_texts") or 0) > 0 and
+                      (_num(o, "ui_cmds") or 0) > 0,
+                      f"T-175 hs={hs} sc={sc}: HUD commands/text missing")
+            h = extract_field(o, "ui_hash")
+            chk.check(h is not None, f"T-175 hs={hs} sc={sc}: ui_hash missing")
+            if h is not None:
+                hud_hashes[hs].add(h)
+    for hs in (75, 100, 125):
+        chk.check(len(hud_hashes[hs]) == 1,
+                  f"T-175 hs={hs}: HUD layout depends on internal_scale "
+                  f"({len(hud_hashes[hs])} distinct ui_hash)")
+    chk.check(len({next(iter(hud_hashes[hs]), None) for hs in (75, 100, 125)}) == 3,
+              "T-175: HUD layout differs across hud_scale 75/100/125")
+    o_off = run_hud("hud_off", internal=100, hud_scale=100, hud=False,
+                    expect_texts=0)
+    chk.check((_num(o_off, "ui_cmds") or 0) == 0 and
+              (_num(o_off, "ui_quads") or 0) == 0 and
+              "ui_texts=0" in o_off,
+              "T-176: HUD OFF hides whole flight HUD (top+bottom, 0 UI cmds)")
+    o_on = run_hud("hud_on", internal=100, hud_scale=100, hud=True)
+    chk.check((_num(o_on, "ui_texts") or 0) > 0 and
+              (_num(o_on, "ui_cmds") or 0) > (_num(o_off, "ui_cmds") or 0),
+              "T-176: HUD ON restores flight HUD")
+    o_f3 = run_hud("hud_off_f3", internal=100, hud_scale=100, hud=False,
+                   scenario="hud-f3", frames=80, expect_texts=8)
+    chk.check((_num(o_f3, "ui_cmds") or 0) > 0 and
+              (_num(o_f3, "ui_texts") or 0) == 8,
+              "T-176: HUD OFF + F3 keeps stats overlay (8 texts)")
+    chk.check("SCENARIO name=hud-f3 frames=80" in o_f3,
+              "T-176: hud-f3 scenario log missing")
+    # Обе сборки покрывают синхронизацию HUD: settings-gfx выше переключает
+    # HUD на вкладке «Интерфейс» и сохраняет/загружает gfx_hud=0.
 
     # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
     #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).

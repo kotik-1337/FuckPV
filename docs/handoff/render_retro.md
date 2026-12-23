@@ -3750,3 +3750,22 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   (`0xd8405dad2886210c` / `0x0b8842e57011ca06`), `check-source` PASS для JSON/YAML/каталога
   (приоритет `level.yaml`), временная компиляция JSON↔YAML побайтово идентична.
   `.mtlvl`, golden, JSON Schema 1.1, C-код, `include/mt_api/`, `research/` не менялись.
+
+## T-175 (2026-12-24): UI/HUD после present и default framebuffer в NO_POST
+
+- `src/render/rr_core.c`: читаемый OSD и UI/HUD вынесены после present в default framebuffer
+  с viewport `present_vp` (1080p/любой backbuffer), для NO_POST — после `frame_present_no_post`,
+  для post/optics-off — после финального прохода; `rr_capture` читает default framebuffer
+  (`g_capture_source_post=1`, `g_frame_vp=present_vp`) и включает OSD/UI/HUD. Реалистичный
+  OSD в NO_POST остаётся в scene FBO. `rr_render_ui_only` и unit-заглушки согласованы
+  (`tests/unit/test_rr_core.c` проверяет default-FB present/capture, `present_vp` и NO_POST
+  без изменения scene-FBO).
+- `src/platform/mt_platform.c`: скрытое Win32-окно `mt_window_create` создаёт клиентскую
+  область запрошенного размера через `AdjustWindowRectEx` (ранее `WS_OVERLAPPEDWINDOW`
+  уменьшал drawable, из-за чего default-FB capture терял края); `mt_window_size` остаётся
+  клиентским размером. Golden/stress SSIM и `mt_gl_smoke` проверены.
+- Ограничения: на GL-контекстах без `glBlitFramebuffer` NO_POST-present по-прежнему no-op
+  (существовало с T-166); захват в таком режиме не покрывает present-путь. Unit/real-GL:
+  `render_retro_core_unit`, `render_golden_test` PASS; `render_stress_scene_test` — SSIM PASS,
+  FPS FAIL только из-за 9600 GT в среде (базовая T-174 сборка также <60 FPS). Golden не
+  менялись, `include/mt_api/*` и `research/` не менялись.

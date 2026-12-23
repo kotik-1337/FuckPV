@@ -46,15 +46,16 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 }
 
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
-    static const char *t_ui[6] = {"set.lang", "set.units", "set.hints", "set.show_fps",
-                                  "set.stick_indicators", "set.flight_log"};
-    /* T-169/T-171: окно/разрешение сверху; постобработка — одна строка-вход на
-     * отдельный экран (строка 5), далее видимость/VSync/HUD/OSD. */
-    static const char *t_gfx[15] = {"set.window_mode",    "set.resolution", "gfx.preset",
+    /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» (строка 6). */
+    static const char *t_ui[7] = {"set.lang",   "set.units",   "set.hints",   "set.show_fps",
+                                  "set.stick_indicators", "set.flight_log", "set.flight_hud"};
+    /* T-169/T-171/T-176: окно/разрешение сверху; постобработка — одна
+     * строка-вход на отдельный экран (строка 5), далее видимость/VSync/OSD. */
+    static const char *t_gfx[14] = {"set.window_mode",    "set.resolution", "gfx.preset",
                                     "gfx.reset",          "gfx.internal_scale", "gfx.post",
                                     "gfx.vis_mode",       "gfx.vis_contrast", "gfx.vis_presharp",
-                                    "set.vsync",          "set.flight_hud", "set.osd",
-                                    "set.osd_mode",       "set.hud_scale", "set.osd_alpha"};
+                                    "set.vsync",          "set.osd", "set.osd_mode",
+                                    "set.hud_scale",      "set.osd_alpha"};
     static const char *t_in[19] = {
         "set.device",   "set.stick_mode", "set.calibration",  "set.bindings",   "set.dz_roll",
         "set.dz_pitch", "set.dz_yaw",     "set.dz_thr",       "set.trim_roll",  "set.trim_pitch",
@@ -69,9 +70,9 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
                                    "set.licenses", "set.reset",  "set.quit"};
     switch (tab) {
     case 0:
-        return row < 6u ? t_ui[row] : "";
+        return row < 7u ? t_ui[row] : "";
     case 1:
-        return row < 15u ? t_gfx[row] : "";
+        return row < 14u ? t_gfx[row] : "";
     case 2:
         return row < 19u ? t_in[row] : "";
     case 3:
@@ -192,13 +193,17 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->flight_log ? "set.on" : "set.off"));
             meta->tip_key = "set.flight_log_tip";
             break;
+        case 6: /* T-176: HUD в полёте (перенесён из «Графики»). */
+            ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.hud ? "set.on" : "set.off"));
+            meta->tip_key = "set.flight_hud_tip";
+            break;
         default:
             meta->arrows = 0;
             break;
         }
         break;
-    case 1: /* GFX/Video (T-114, T-169, T-171): 15 строк; окно/разрешение — первые;
-             * строка 5 «Постобработка» открывает отдельный экран настроек поста. */
+    case 1: /* GFX/Video (T-114, T-169, T-171, T-176): 14 строк; окно/разрешение —
+             * первые; строка 5 «Постобработка» открывает отдельный экран поста. */
         meta->arrows = 1;
         switch (row) {
         case 0: {
@@ -249,22 +254,19 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
         case 9:
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.vsync ? "set.on" : "set.off"));
             break;
-        case 10:
-            ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.hud ? "set.on" : "set.off"));
-            break;
-        case 11:
+        case 10: /* T-176: HUD перенесён на вкладку «Интерфейс»; здесь сразу OSD. */
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.osd ? "set.on" : "set.off"));
             break;
-        case 12:
+        case 11:
             ui_s2_cat(
                 buf, cap,
                 ui_tr(ctx, ctx->gfx.osd_readable ? "preset.osd_readable" : "set.osd_realistic"));
             break;
-        case 13:
+        case 12:
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.hud_scale_pct);
             ui_s2_cat(buf, cap, " %");
             break;
-        case 14:
+        case 13:
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.osd_alpha_pct);
             ui_s2_cat(buf, cap, " %");
             break;

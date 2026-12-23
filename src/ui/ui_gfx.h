@@ -120,7 +120,8 @@ typedef struct {
     uint8_t osd_alpha_pct;      /* 0..100 */
     uint8_t camera_profile;     /* 0..4 (P1..P5) */
     /* Независимые от пресета поля (не меняются при смене пресета и не
-     * участвуют в сравнении Custom). */
+     * участвуют в сравнении Custom). T-176: hud (настройка вкладки
+     * «Интерфейс») также независим от пресетов графики. */
     uint8_t resolution_idx; /* 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440 */
     uint8_t window_mode;    /* 0=window, 1=borderless, 2=fullscreen */
     uint8_t vsync;          /* 0/1 */

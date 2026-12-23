@@ -68,6 +68,7 @@ void ui_gfx_defaults(ui_gfx_settings *out) {
     out->resolution_idx = 0u;
     out->window_mode = 0u;
     out->vsync = 1u;
+    out->hud = k_common_hud; /* T-176: независимое поле, дефолт ВКЛ */
     out->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
     out->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;
     (void)ui_gfx_select_preset(out, 0u);
@@ -107,6 +108,9 @@ int ui_gfx_select_preset(ui_gfx_settings *io, uint8_t preset) {
     tmp.resolution_idx = io->resolution_idx;
     tmp.window_mode = io->window_mode;
     tmp.vsync = io->vsync;
+    /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» и не зависит
+     * от пресетов графики (как окно/разрешение/VSync). */
+    tmp.hud = io->hud;
     tmp.camera_fov_deg = io->camera_fov_deg;
     tmp.camera_tilt_deg = io->camera_tilt_deg;
     *io = tmp;
@@ -137,7 +141,8 @@ int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *
            a->post_enabled == b->post_enabled && a->post_passes == b->post_passes &&
            a->post_effects == b->post_effects && a->vis_mode == b->vis_mode &&
            strength_eq(a->vis_contrast, b->vis_contrast) &&
-           strength_eq(a->vis_presharp, b->vis_presharp) && a->osd == b->osd && a->hud == b->hud &&
+           strength_eq(a->vis_presharp, b->vis_presharp) && a->osd == b->osd &&
+           /* T-176: HUD в полёте — настройка «Интерфейса», не входит в пресет. */
            a->osd_readable == b->osd_readable && a->hud_scale_pct == b->hud_scale_pct &&
            a->osd_alpha_pct == b->osd_alpha_pct && a->camera_profile == b->camera_profile;
 }

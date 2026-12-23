@@ -1628,3 +1628,32 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `test_mt_app.py`/`test_flight_log_e2e.py` учитывают пути относительно exe/настроек.
 
 Проверки: cleanroom `ctest -LE slow -j4` 76/76 PASS; betaflight clang-cl — см. отчёт T-174.
+
+## T-175/T-176 (2026-12-24): масштаб HUD в полёте и «HUD в полёте» на вкладке «Интерфейс»
+
+- **Рендер и захват (`src/render/rr_core.c`).** UI/HUD и читаемый OSD рисуются в default
+  framebuffer после present (`frame_present_no_post` для NO_POST; финальный post-проход для
+  post/optics-off) в координатах `present_vp`, поэтому `internal_scale_pct` 25..200 больше не
+  масштабирует HUD и текст остаётся читаемым. `rr_capture` читает presented rect default
+  framebuffer (`g_capture_source_post=1`), включая UI/HUD/OSD; реалистичный OSD в NO_POST
+  по-прежнему запекается в scene FBO.
+- **Скрытый Win32-контекст (`src/platform/mt_platform.c`).** `mt_window_create` создаёт окно
+  с клиентской областью запрошенного размера (`AdjustWindowRectEx`), а не внешним размером:
+  иначе default framebuffer `mt_gl_smoke` был меньше (640×360 → 624×321) и present/capture
+  терял края; golden/stress SSIM снова совпадают.
+- **Приложение (`src/app/mt_app.c`).** Сценарий `hud-f3` (вход в полёт как stage4 + F3 на
+  кадре 55) для проверки, что статистика остаётся при выключенном HUD; HID-инъекция для
+  `hud-f3` использует тот же ветвь, что stage4 (детерминированное сравнение кадров). Сценарий
+  `settings-gfx` переводит HUD на вкладке «Интерфейс» (строка 6) и проверяет live apply и
+  сохранение `gfx_hud=0`; сценарии под новые номера строк обновлены.
+- **Проверки.** Cleanroom (GCC) `ctest -LE slow -j4`: 76/77 PASS, единственный FAIL —
+  `render_stress_scene_test` по FPS 39.65 < 60 на GeForce 9600 GT в этой среде (SSIM 0.998937,
+  outlier 0.000013; базовая сборка T-174 даёт 27.54 FPS — ограничение среды, не регрессия).
+  Betaflight clang-cl 23.1.3: сборка 609/609, `ctest -LE slow -j4`: 85/86 PASS (тот же
+  environment FPS FAIL, BF `mt_app_gl_smoke` и `mt_app_e2e` PASS). Гейты:
+  `check_deps.py` OK (14 модулей), `check_flags.py` OK (cleanroom 32 GCC, BF 141 clang-cl),
+  `check_symbols.py` OK (cleanroom 9 библиотек / 69451 инстр., BF 10 / 147029),
+  `check_mojibake.py` OK (762 файла), `git diff --check` OK.
+- **Границы.** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
+  не менялись; golden не менялись. В `mt_platform.c` на Windows исправлен только размер
+  клиентской области скрытого окна.
