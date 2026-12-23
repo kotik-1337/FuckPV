@@ -2444,3 +2444,12 @@
 - decisions: T-169+T-172 — один субагент/ветка (пересекаются UI/app), T-170 и T-173 — параллельно отдельными субагентами; T-171 стартует после T-169 (зависит от нового порядка строк/применения); финальный CI и пересборка CR/BF/бенчмарка после всех задач
 - next: Принять PR T-169/172, T-170, T-173; запустить T-171 от обновлённого main; затем один прогон/фикс CI и пересборка output
 - refs: T-169; T-170; T-171; T-172; T-173; L-231
+
+## L-001-creative-research — 2026-12-23 — Старт оркестратора `creative-research`: Creative Research по уровням (4 вопроса)
+- actor: orchestrator (opencode/hy4-flash-free/high; замена DeepSeek v4.1 Flash согласована PO 2026-12-23 по §0.3/§13)
+- task: Создан уникальный worktree `wt_creative_research_20261223` с веткой `creative-research` от актуального `origin/main` (`6dc0a5e`); запуск 4 параллельных Deep Researcher по вопросам: DCC «мышкой» → mtlvl, reverse-engineering карт других программ/игр, реконструкция местности по хаотичным снимкам с ИИ, пробелы mtlvl для полноценных локаций (без механики трасс)
+- files: worktree `C:/Users/Kot/AppData/Local/Temp/opencode/wt_creative_research_20261223`; `docs/current_research/01_dcc_to_mtlvl-creative-research/`, `02_level_reverse_engineering-creative-research/`, `03_photo_ai_reconstruction-creative-research/`, `04_mtlvl_location_gaps-creative-research/` (планируются)
+- checks: `git fetch origin main` → PASS (`6dc0a5e`); `git worktree add -b creative-research ... origin/main` → PASS; `git status` чистый → PASS
+- decisions: локальные ID `RESEARCH-001-creative-research`…`RESEARCH-004-creative-research` (§0.4); родительская ветка для PR субагентов — `creative-research`, `main` не изменяется; модель Hy4 Flash зафиксирована решением PO; `docs/current_research/README.md` обновляет оркестратор после приёмки (во избежание конфликтов)
+- next: Принять 4 docs-only PR, проверить DoD по `docs/DEEP_RESEARCHER.md` §6, слить в `creative-research`, обновить индекс/STATUS/журнал; продуктовые и архитектурные решения не принимать до запроса PO
+- refs: `6dc0a5e`; L-229..L-232; `docs/DEEP_RESEARCHER.md`; `docs/ORCHESTRATOR.md` §0
