@@ -8934,6 +8934,82 @@ static void test_render_ui_only_t148(void) {
     CHECK(rr__core_unbind_gl() == RR_OK, "t148 unbind");
 }
 
+/* T-166: NO_POST must present the scene target to the default framebuffer.
+ * Disabling the last post pass (e.g. only optics enabled + turn optics off)
+ * left the window on the last menu/loading UI frame even though the app had
+ * already entered flight. */
+static void test_no_post_present_t166(void) {
+    rr_gl_api gl;
+    rr_config cfg;
+    rr_level_gpu* lvl;
+    rr_frame_desc fd;
+    rr_stats st;
+    rr__post_controls pc;
+    uint32_t id;
+    int blits;
+
+    ensure_clean();
+    rr__core_post_controls_reset();
+    rr__core_visibility_controls_reset();
+    rr__core_post_legacy_final_set(0);
+
+    gl = make_mock_gl();
+    gl.blit_framebuffer = mock_blit_framebuffer;
+    CHECK(rr__core_bind_gl(&gl) == RR_OK, "t166 bind");
+    reset_mock();
+    cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, 25, RR_SHADER_GLSL120);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "t166 init");
+    lvl = test_load_level("tests/fixtures/rr_ref/synthetic_assets.mtlvl");
+    CHECK(lvl != NULL, "t166 synthetic loaded");
+    if (!lvl) return;
+    CHECK(rr_upload_level(lvl) == (mt_status)RR_OK, "t166 upload");
+    id = rr_level_id();
+    test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_CAPTURE | RR_FLAG_NO_POST);
+
+    reset_event_log();
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t166 NO_POST frame");
+    fetch_stats(&st);
+    CHECK(st.draw_calls == 3u && st.triangles == 26u,
+          "t166 NO_POST scene stats unchanged");
+    CHECK(mock_blit_calls == 1 && mock_blit_read_fbo != 0 &&
+              mock_blit_draw_fbo == 0 && mock_blit_src[0] == 0 &&
+              mock_blit_src[1] == 0 && mock_blit_src[2] == 80 &&
+              mock_blit_src[3] == 60 && mock_blit_dst[0] == 0 &&
+              mock_blit_dst[1] == 0 && mock_blit_dst[2] == 320 &&
+              mock_blit_dst[3] == 240,
+          "t166 NO_POST blits scene FBO to default framebuffer");
+    CHECK(mock_calls[EV_GEN_TEXTURES] == 0 &&
+              mock_calls[EV_TEX_IMAGE2D] == 0 && mock_live_programs == 3 &&
+              mock_live_tex == 6,
+          "t166 NO_POST blit creates no post resources/programs");
+
+    memset(&pc, 0, sizeof(pc));
+    pc.struct_size = (uint32_t)sizeof(pc);
+    pc.enabled = 0u;
+    pc.passes = (uint32_t)RR__POST_PASS_ALL;
+    pc.effects = (uint32_t)RR__POST_FX_ALL;
+    CHECK(rr__core_post_controls_set(&pc) == RR_OK, "t166 set master off");
+    fd.flags = RR_FLAG_CAPTURE;
+    blits = mock_blit_calls;
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t166 master off frame");
+    CHECK(mock_blit_calls == blits + 1 && mock_blit_read_fbo != 0 &&
+              mock_blit_draw_fbo == 0,
+          "t166 master off also presents NO_POST");
+
+    pc.enabled = 1u;
+    pc.passes = 0u;
+    CHECK(rr__core_post_controls_set(&pc) == RR_OK, "t166 set empty passes");
+    blits = mock_blit_calls;
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t166 empty passes frame");
+    CHECK(mock_blit_calls == blits + 1 &&
+              mock_live_programs == 3 && mock_live_tex == 6,
+          "t166 empty pass mask presents NO_POST with no resources");
+
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "t166 unbind");
+    rr__core_post_controls_reset();
+}
+
 #endif /* !__EMSCRIPTEN__ */
 
 int main(void) {
@@ -8972,6 +9048,7 @@ int main(void) {
     test_final_composite_t118();
     test_ui_batching();
     test_render_ui_only_t148();
+    test_no_post_present_t166();
 #else
     printf("level fixture tests skipped under Emscripten (no raw FS)\n");
 #endif

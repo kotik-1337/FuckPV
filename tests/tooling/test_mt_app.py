@@ -3451,6 +3451,60 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     #    возврат в полёт (полётный тик/FC в меню и паузе не идут).
     run_rx_always_e2e(chk, app, args, work)
 
+    # 7b) T-166: выключение прохода «Оптика» в UI и загрузка уровня без
+    #     включённых проходов постобработки (NO_POST, passes=0) не виснут.
+    t166_ui = work / "t166_optics_ui"
+    t166_ui.mkdir(parents=True, exist_ok=True)
+    t166_ui_settings = t166_ui / "settings_ui.json"
+    for p in (t166_ui_settings, t166_ui / "settings_graphics.json",
+              t166_ui / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "optics-off-load", "--frames", "120",
+             "--settings", str(t166_ui_settings)], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-166 optics-off-load rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=optics-off-load frames=120" in out,
+              "T-166 optics-off-load: scenario/frames")
+    chk.check("GFX_APPLIED reason=ui" in out and "passes=4" in out,
+              "T-166 optics-off-load: Оптика did not turn off via UI (passes!=4)")
+    chk.check("LOAD_DONE kind=level percent=100" in out and
+              (_num(out, "flight_starts") or 0) == 1 and
+              (_num(out, "scene_frames") or 0) > 0,
+              "T-166 optics-off-load: level loading/flight did not complete")
+    chk.check("nan=0" in out and "ui_dropped=0" in out,
+              "T-166 optics-off-load: nan/dropped")
+
+    t166_np = work / "t166_optics_nopost"
+    t166_np.mkdir(parents=True, exist_ok=True)
+    t166_np_settings = t166_np / "settings_ui.json"
+    t166_np_settings.write_text('{"format_version": 1}\n', encoding="utf-8")
+    (t166_np / "settings_graphics.json").write_text(
+        '{"format_version": 1, "preset": "custom", "base_preset": "performance", '
+        '"settings": {"post_enabled": true, "post_optics": false, '
+        '"post_vtx": false, "post_grade": false, "internal_scale_pct": 25}}\n',
+        encoding="utf-8")
+    for p in (t166_np / "settings_hid.json",):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "bando5-off", "--frames", "150",
+             "--settings", str(t166_np_settings)], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-166 bando5-off rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=bando5-off frames=150" in out,
+              "T-166 bando5-off: scenario/frames")
+    chk.check("gfx_loaded=1" in out and "gfx_passes=0" in out and "warn_no_post" in out,
+              "T-166 bando5-off: NO_POST settings not applied")
+    chk.check("FLIGHT_START level=" in out and "levels/bando/bando.mtlvl" in out and
+              "presets/drone_5_freestyle.json" in out,
+              "T-166 bando5-off: bando/5\" level preset not loaded")
+    chk.check("LOAD_DONE kind=level percent=100" in out and
+              (_num(out, "flight_starts") or 0) == 1 and
+              (_num(out, "scene_frames") or 0) > 0,
+              "T-166 bando5-off: level loading/flight did not complete under NO_POST")
+    chk.check("nan=0" in out and "ui_dropped=0" in out,
+              "T-166 bando5-off: nan/dropped")
+
     # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
     #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)
