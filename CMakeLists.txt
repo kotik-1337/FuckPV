@@ -1418,6 +1418,11 @@ if(MT_BUILD_TESTS)
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml.py"
             --tools "${CMAKE_SOURCE_DIR}/tools")
 
+  # T-155: YAML/JSON CLI integration for level tools (mtlvl_build/mtool).
+  add_test(NAME level_yaml_cli_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_cli.py"
+            --tools "${CMAKE_SOURCE_DIR}/tools")
+
   add_test(NAME mtool_gen_texture_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_gen_texture.py"
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
