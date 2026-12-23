@@ -38,6 +38,14 @@ python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 - `include/mt_api/` — замороженная публичная поверхность `mt_api v1.0`;
 - `src/` — модули (`core/math`, `stubs`, `app` и далее по плану);
 - `tests/` — unit, заголовочные тесты, эталонные реплеи и golden-хеши;
-- `tools/` — генераторы, спайк-страницы, зонды;
+- `tools/` — генераторы, спайк-страницы, зонды; `tools/mtool.py` и `tools/mtlvl_build.py` —
+  инструменты уровней (JSON и YAML через restricted-загрузчик `tools/level_yaml.py`, ADR-042);
 - `docs/` — продуктовые решения, регламент оркестратора, ADR, спайки, статус;
 - `research/` — архив исследования (не редактируется).
+
+## Уровни и YAML
+Авторские описания уровней — `levels/<name>/level.json`; при dual-format рядом может лежать
+`level.yaml` (ADR-042). Формат источника выбирается явно: расширением (`.json`/`.yaml`/`.yml`)
+или флагом `--format json|yaml`; тихого автопоиска второго расширения нет. Имя уровня или
+каталог без расширения использует приоритет `level.yaml`, затем `level.json`. Комменты `#`
+разрешены; `canonical_json`, `source_hash` и `.mtlvl` v1 для JSON и YAML совпадают.
