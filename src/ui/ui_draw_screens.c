@@ -403,7 +403,7 @@ void ui_d_stickbox(ui_ctx *ctx, float xv, float yv, float dx, float dy, int is_t
 void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     static const char *keys[4] = {"P", "R", "O", "F3"};
     static const char *labels[4] = {"flight.pause", "flight.restart", "flight.osd", "flight.stats"};
-    char b1[96], b2[96], b3[64];
+    char b1[96], b2[96], b3[64], bcam[64];
     float lx = 0.0f, ly = 0.0f, rx = 0.0f, ry = 0.0f;
     int mode = st->stick_mode;
     int throttle_left = (mode == 0 || mode == 2) ? 1 : 0;
@@ -445,6 +445,20 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
         else
             ui_cat(b2, sizeof(b2),
                    ui_tr(ctx, ctx->gfx.osd_readable ? "preset.osd_readable" : "set.osd_realistic"));
+        /* T-159: FOV и угол подъёма камеры перед FPS (в зоне справа). */
+        bcam[0] = '\0';
+        {
+            uint32_t fov = ctx->camera_fov_deg ? ctx->camera_fov_deg : (uint32_t)UI_GFX_CAM_FOV_DEFAULT;
+            uint32_t tilt = ctx->camera_tilt_deg;
+            ui_cat(bcam, sizeof(bcam), ui_tr(ctx, "flight.fov"));
+            ui_cat(bcam, sizeof(bcam), " ");
+            ui_cat_int(bcam, sizeof(bcam), (int32_t)fov);
+            ui_cat(bcam, sizeof(bcam), "° · ");
+            ui_cat(bcam, sizeof(bcam), ui_tr(ctx, "flight.tilt"));
+            ui_cat(bcam, sizeof(bcam), " ");
+            ui_cat_int(bcam, sizeof(bcam), (int32_t)tilt);
+            ui_cat(bcam, sizeof(bcam), "°");
+        }
         b3[0] = '\0';
         if (ctx->settings.show_fps) {
             ui_cat_int(b3, sizeof(b3), (int32_t)(in && in->perf_fps ? in->perf_fps : 60u));
@@ -452,12 +466,20 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
         }
         {
             float fw = b3[0] ? ui_d_text_width_virtual(ctx, b3, 1) : 0.0f;
+            float cw = ui_d_text_width_virtual(ctx, bcam, 1);
             if (b3[0]) {
                 ui_d_text_clip_align(ctx, bar_x, ty, bar_w - 12.0f, fw + 4.0f, b3, 1,
                                      ui_d_col_alpha(UI_COL_DIM, 0x90), UI_LAYER_HEADER + 1u, 0, 2,
                                      0u, NULL);
             }
-            ui_d_text_clip_align(ctx, bar_x, ty, bar_w - 12.0f - fw - (fw > 0.0f ? 14.0f : 0.0f),
+            /* Камера: заканчивается левее FPS (или у правого края, если FPS скрыт). */
+            {
+                float cam_area_w = bar_w - 12.0f - fw - (fw > 0.0f ? 14.0f : 0.0f);
+                ui_d_text_clip_align(ctx, bar_x, ty, cam_area_w, cw + 4.0f, bcam, 1, bar_hi,
+                                     UI_LAYER_HEADER + 1u, 0, 2, 0u, NULL);
+            }
+            ui_d_text_clip_align(ctx, bar_x, ty,
+                                 bar_w - 12.0f - fw - (fw > 0.0f ? 14.0f : 0.0f) - cw - 12.0f,
                                  180.0f, b2, 1, bar_cyan, UI_LAYER_HEADER + 1u, 0, 2, 0u, NULL);
         }
     }

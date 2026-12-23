@@ -68,6 +68,8 @@ void ui_gfx_defaults(ui_gfx_settings *out) {
     out->resolution_idx = 0u;
     out->window_mode = 0u;
     out->vsync = 1u;
+    out->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
+    out->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;
     (void)ui_gfx_select_preset(out, 0u);
 }
 
@@ -105,6 +107,8 @@ int ui_gfx_select_preset(ui_gfx_settings *io, uint8_t preset) {
     tmp.resolution_idx = io->resolution_idx;
     tmp.window_mode = io->window_mode;
     tmp.vsync = io->vsync;
+    tmp.camera_fov_deg = io->camera_fov_deg;
+    tmp.camera_tilt_deg = io->camera_tilt_deg;
     *io = tmp;
     ui_gfx_clamp(io);
     return 1;
@@ -199,6 +203,13 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
     io->resolution_idx = (uint8_t)(io->resolution_idx % UI_GFX_RES_COUNT);
     io->window_mode = (uint8_t)(io->window_mode % UI_GFX_WINDOW_COUNT);
     io->vsync = io->vsync ? 1u : 0u;
+    /* T-159: FOV/tilt — градусы, валидация/кламп (независимые поля). */
+    if (io->camera_fov_deg < (uint8_t)UI_GFX_CAM_FOV_MIN)
+        io->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_MIN;
+    if (io->camera_fov_deg > (uint8_t)UI_GFX_CAM_FOV_MAX)
+        io->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_MAX;
+    if (io->camera_tilt_deg > (uint8_t)UI_GFX_CAM_TILT_MAX)
+        io->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_MAX;
 }
 
 void ui_gfx_normalize(ui_gfx_settings *io) {

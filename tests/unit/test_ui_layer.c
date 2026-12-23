@@ -2116,7 +2116,7 @@ static void test_build_all_screens_and_golden(void) {
     /* golden hashes (record mode if 0) */
     {
         static const uint64_t g_main = 0xae53aeae368ab21aULL, g_set_input = 0xfc0244bcc31365a6ULL,
-                              g_flight = 0xb598f51b34bb5c97ULL, g_cal = 0x12a23ee2393df1a1ULL,
+                              g_flight = 0x75665428bb6a3955ULL, g_cal = 0x12a23ee2393df1a1ULL,
                               g_bind = 0xec6720fa4ad8f336ULL, g_modal = 0xd5ad499059fa2296ULL,
                               g_640 = 0x66ebbbced466c6a9ULL;
         ui_state_init(ctx, &st);
@@ -5028,6 +5028,147 @@ static void test_t149_loading_progress_ui(void) {
     ui_destroy(ctx);
 }
 
+/* T-159: FOV/tilt камеры — дефолты 110/30, клампы, независимость от пресета,
+ * строки настроек DRONE, шаг стрелками, отображение в плашке FLIGHT (RU/EN,
+ * перед FPS, при скрытом FPS). */
+static void test_t159_camera_fov_tilt(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_gfx_settings g;
+    ui_row_meta meta;
+    char val[64];
+    ui_frame_in fi;
+    ui_event ev[64];
+    uint32_t n;
+    ui_build_stats s1;
+
+    ui_gfx_defaults(&g);
+    CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_DEFAULT && g.camera_tilt_deg == UI_GFX_CAM_TILT_DEFAULT,
+          "T-159: defaults FOV 110 / tilt 30");
+    CHECK(g.camera_fov_deg == 110u && g.camera_tilt_deg == 30u, "T-159: exact defaults 110/30");
+    g.camera_fov_deg = 90u;
+    g.camera_tilt_deg = 15u;
+    CHECK(ui_gfx_select_preset(&g, 4u), "T-159: select preset");
+    CHECK(g.camera_fov_deg == 90u && g.camera_tilt_deg == 15u,
+          "T-159: preset selection preserves FOV/tilt");
+    CHECK(ui_gfx_match_preset(&g) == 4u, "T-159: FOV/tilt independent of preset match");
+    g = (ui_gfx_settings){0};
+    g.camera_fov_deg = 10u;
+    g.camera_tilt_deg = 99u;
+    ui_gfx_defaults(&g);
+    g.camera_fov_deg = 10u;
+    g.camera_tilt_deg = 99u;
+    ui_gfx_clamp(&g);
+    CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_MIN && g.camera_tilt_deg == UI_GFX_CAM_TILT_MAX,
+          "T-159: clamp FOV low 60 / tilt high 60");
+    g.camera_fov_deg = 255u;
+    g.camera_tilt_deg = 0u;
+    ui_gfx_clamp(&g);
+    CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_MAX && g.camera_tilt_deg == 0u,
+          "T-159: clamp FOV high 150 / tilt low 0");
+
+    /* DRONE tab rows 9/10: FOV and tilt are editable with arrows. */
+    ui_gfx_defaults(&g);
+    ui_gfx_set(ctx, &g);
+    CHECK(strcmp(ui_settings_row_title_key(3, 9), "set.camera_fov") == 0 &&
+              strcmp(ui_settings_row_title_key(3, 10), "set.camera_tilt") == 0,
+          "T-159: DRONE row titles FOV/tilt");
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
+    st.tab = 3u;
+    (void)ui_state_sync_meta(ctx, &st);
+    CHECK(st.focus_count == 11u, "T-159: DRONE tab 11 rows");
+    ui_settings_row_get(ctx, &st, 3, 9, val, sizeof(val), &meta);
+    CHECK(strstr(val, "110") != NULL && strstr(val, "°") != NULL && meta.arrows != 0,
+          "T-159: FOV row shows 110 deg");
+    ui_settings_row_get(ctx, &st, 3, 10, val, sizeof(val), &meta);
+    CHECK(strstr(val, "30") != NULL && strstr(val, "°") != NULL && meta.arrows != 0,
+          "T-159: tilt row shows 30 deg");
+    (void)poll_events(ctx, ev, 64);
+    ui_settings_step(ctx, &st, 9, 1, 110);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.camera_fov_deg == 111u, "T-159: settings FOV +1 -> 111");
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1309u), "T-159: FOV row event");
+    ui_settings_step(ctx, &st, 10, 1, 112);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.camera_tilt_deg == 31u, "T-159: settings tilt +1 -> 31");
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Au), "T-159: tilt row event");
+    g.camera_fov_deg = UI_GFX_CAM_FOV_MIN;
+    g.camera_tilt_deg = UI_GFX_CAM_TILT_MIN;
+    ui_gfx_set(ctx, &g);
+    ui_settings_step(ctx, &st, 9, -1, 114);
+    ui_settings_step(ctx, &st, 10, -1, 116);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_MIN && g.camera_tilt_deg == UI_GFX_CAM_TILT_MIN,
+          "T-159: settings step clamps at min");
+
+    /* FLIGHT top bar: FOV/tilt before FPS, localized, still shown if FPS hidden. */
+    ui_gfx_defaults(&g);
+    ui_gfx_set(ctx, &g);
+    ui_state_init(ctx, &st);
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+    (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, 200);
+    make_frame(&fi, 200, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight RU");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-159: emit flight RU");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "FOV 110° · УГОЛ 30°") != NULL,
+          "T-159: RU flight bar shows FOV 110 deg · TILT 30 deg");
+    {
+        ui_settings s;
+        (void)ui_settings_defaults(&s);
+        s.show_fps = 1u;
+        (void)ui_settings_apply(ctx, &st, &s);
+        CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight FPS on");
+        (void)rr_draw_list_begin(RR_PASS_UI);
+        CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-159: emit flight FPS on");
+        rr_draw_list_end(&g_dl);
+        CHECK(strstr(g_dl.text_buf, "FOV 110° · УГОЛ 30°") != NULL &&
+                  strstr(g_dl.text_buf, " FPS") != NULL,
+              "T-159: RU flight bar shows camera and FPS");
+        s.show_fps = 0u;
+        (void)ui_settings_apply(ctx, &st, &s);
+    }
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight FPS hidden");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-159: emit flight FPS hidden");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "FOV 110° · УГОЛ 30°") != NULL &&
+              strstr(g_dl.text_buf, " FPS") == NULL,
+          "T-159: camera readout stays when FPS hidden");
+    /* EN localization. */
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight EN");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-159: emit flight EN");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "FOV 110° · TILT 30°") != NULL,
+          "T-159: EN flight bar shows FOV 110 deg · TILT 30 deg");
+    /* Dynamic app->UI channel + clamp + HUD scale 125 / 640x360. */
+    ui_camera_state_set(ctx, 140u, 45u);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight updated camera");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-159: emit flight updated camera");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "FOV 140° · TILT 45°") != NULL,
+          "T-159: updated FOV/tilt reaches flight bar");
+    ui_camera_state_set(ctx, 10u, 99u);
+    CHECK(ctx->camera_fov_deg == 110u && ctx->camera_tilt_deg == 60u,
+          "T-159: UI camera state clamps invalid values");
+    g = (ui_gfx_settings){0};
+    ui_gfx_defaults(&g);
+    g.hud_scale_pct = 125u;
+    ui_gfx_set(ctx, &g);
+    make_frame(&fi, 210, 640, 360);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-159: build flight 640x360 hud 125");
+    ui_build_stats_get(ctx, &s1);
+    CHECK(s1.dropped == 0u, "T-159: no dropped commands at 640x360 HUD 125%");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -5056,6 +5197,7 @@ int main(void) {
     test_t150_ui_device_name_and_cal_notice();
     test_t149_loading_progress_ui();
     test_t153_calibration_targets();
+    test_t159_camera_fov_tilt();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();
