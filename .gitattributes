@@ -1,0 +1,6 @@
+# T-157: authoring YAML uses LF in the working tree on all platforms.
+# The byte-for-byte contract (level_yaml_dump.py / level_yaml_dual_format_test)
+# relies on LF checkouts; do not let core.autocrlf convert these files to CRLF.
+*.yaml text eol=lf
+*.yml text eol=lf
+levels/**/*.yaml text eol=lf
