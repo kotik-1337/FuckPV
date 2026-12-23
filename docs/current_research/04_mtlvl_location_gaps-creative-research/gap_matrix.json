@@ -1,0 +1,281 @@
+{
+  "schema": "mt_research_gap_matrix-1.0",
+  "research": "04_mtlvl_location_gaps-creative-research",
+  "role": "Deep Researcher",
+  "date": "2026-12-23",
+  "status": "review",
+  "note": "??????????????? ?????????????? ???????? ??????? ?4.2 ?????? report.md; ?? ???????? ?????. ?????? ???????????? ? ??????????, ?? ???????????.",
+  "source_report": "docs/current_research/04_mtlvl_location_gaps-creative-research/report.md",
+  "columns": [
+    "id",
+    "subsystem",
+    "have",
+    "missing",
+    "why_needed",
+    "layer",
+    "priority",
+    "effort_estimate"
+  ],
+  "rows": [
+    {
+      "id": "G-01",
+      "subsystem": "Рельеф/ландшафт: mesh-путь",
+      "have": "`static_geometry` принимает произвольный `.mtmesh` (схема `975–1003`; компилятор `1254`, `1524–1535`); `geometry_mode grid/bsp` и `pvs_mode none/heightfield` (схема `407–448`); в `race_ring` 2 блока, в `bando` 44, все `collision: none`; рантайм рисует SURF через MESD (`rr_core.c:4590–4625`).",
+      "missing": "Нет генератора/правил рельефа, проверки покрытия земли/швов/трис-бюджета, авто-LOD и terrain-коллизий; `collision` не компилируется; в схеме нет `terrain` (ключи `15–93`).",
+      "why_needed": "Нужна связная поверхность земли/склонов; без workflow авторы собирают её вручную и получают щели, перерасход tris и несовпадение коллизий.",
+      "layer": "авторский формат + компилятор + валидатор + рантайм/шейдеры (mesh-путь без v2); heightfield — G-02",
+      "priority": "P1",
+      "effort_estimate": "2–4 + контент (оценка)"
+    },
+    {
+      "id": "G-02",
+      "subsystem": "Рельеф/ландшафт: heightfield",
+      "have": "Только `grid.pvs_mode=heightfield` как режим PVS (схема `427–448`) и произвольные меши; в `bando` `pvs_mode: heightfield`.",
+      "missing": "Секции/структуры terrain, карты высот, terrain-LOD/сэмплинга, terrain-коллизий и API; в `TAG_ORDER` нет тега terrain (`mtlvl_build.py:77–81`).",
+      "why_needed": "Компактное представление больших ландшафтов, быстрый scatter и коллизии; MVP-локации 80–96 м можно собрать мешами.",
+      "layer": "авторский формат + новая секция `.mtlvl` + компилятор + рантайм + шейдеры + `mt_api` + ADR",
+      "priority": "P1 условный",
+      "effort_estimate": "8–15 (оценка)"
+    },
+    {
+      "id": "G-03",
+      "subsystem": "Коллизии: box/convex из авторских полей",
+      "have": "`colliders[]` box/convex компилируются в COLL (`mtlvl_build.py:2190–2248`), convex получает вершины/плоскости (`2238–2246`); CBVH строится по box/convex (`2250–2275`); в `bando` 203 box + 1 convex из 16 вершин.",
+      "missing": "`static_geometry.collision` (схема `975–983`) и `prop.collider` (схема `1160–1180`, `1255–1274`) не читаются компилятором; все `static_geometry` в уровнях `collision:none`, все prop.collider в `bando` none; коллайдеры дублируются вручную.",
+      "why_needed": "Контракт «коллизия следует за геометрией» не работает; при 2/44 блоках статики и 43/204 ручных коллайдерах легко пропустить стену/рампу.",
+      "layer": "авторский формат + компилятор + валидатор + рантайм/физика (box/convex в COLL v1 — без v2)",
+      "priority": "P0",
+      "effort_estimate": "1–2 (оценка)"
+    },
+    {
+      "id": "G-04",
+      "subsystem": "Коллизии: trimesh и точная физика",
+      "have": "Тип `collider.type: trimesh` есть в схеме (`1727–1732`); загрузчик допускает COLL type ≤2 (`rr_level_sections.c:889`).",
+      "missing": "В COLL v1 у trimesh `prim_cnt=0`, нет привязки к мешу (`rr_level.c:40–49`, `414–417`); `rr_level_raycast` трактует trimesh как OBB; `app_level_colliders.c:157–158` пропускает type>1; convex в приложении сводится к AABB (`182–190`).",
+      "why_needed": "Точные наклонные поверхности, сложные корпуса и выступы нельзя описать box/OBB без клиппинга и ложных столкновений.",
+      "layer": "секция `.mtlvl` (COLL v2) + компилятор + загрузчик + приложение/физика + `mt_api` + ADR",
+      "priority": "P1",
+      "effort_estimate": "4–7 (оценка)"
+    },
+    {
+      "id": "G-05",
+      "subsystem": "Коллизии: материал и флаги",
+      "have": "Схема: `friction 0..2`, `restitution 0..1`, `surface`, flags solid/one_way/kill/water/no_drone (`1752–1797`); компилятор пишет `COLLIDER_FLAG_BITS` (`88`) и `SURFACE_MAP` (`86–87`); app переносит только solid и не no_drone (`154–156`).",
+      "missing": "`one_way/kill/water` и material в физику не транслируются; разные поверхности в игре не различаются.",
+      "why_needed": "Трава/грязь/металл и зоны-ловушки/вода влияют на посадку и физику; сейчас все solid-коллайдеры ведут себя одинаково.",
+      "layer": "приложение/физика + компилятор/загрузчик (данные уже в COLL v1 — без v2)",
+      "priority": "P1",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-06",
+      "subsystem": "Границы: минимальный OOB/respawn",
+      "have": "`world.out_of_bounds` в схеме (`838–840`, `2310–2345`), валидатор T-08 `respawn_after_s` 5..10 и V-03 `respawn_point` (`3211–3224`); `spawn_points` 2 в каждом уровне; границы мира есть в INFO/`rr_level_info` (`render_retro.h:211–225`).",
+      "missing": "Рантайм/приложение не реализуют hard_wall, warning_distance, respawn_after, respawn_point; grep по `src/` не находит обработки этих полей; OOB-поля не сериализуются в `.mtlvl`.",
+      "why_needed": "Без границ пилот вылетает за локацию; без warning/respawn страдает целостность и управляемость.",
+      "layer": "рантайм/приложение (минимальный respawn по bounds/spawn без изменения v1) + валидатор",
+      "priority": "P0",
+      "effort_estimate": "1–2 (оценка)"
+    },
+    {
+      "id": "G-07",
+      "subsystem": "Границы: OOB config первого класса",
+      "have": "Только проектная схема/валидатор OOB (`schema:2310–2345`; `mtlvl_schema.py:3211–3224`); в `bando` respawn 7 с, в `race_ring` 8 с, warning 8 м.",
+      "missing": "В INFO 160 Б (`mtlvl_build.py:1593–1656`) нет OOB/fog height/облаков; `frame_read_env` (`3718–3750`) читает только базовые поля; нет публичного API/callback для respawn.",
+      "why_needed": "Настраиваемая политика границ (невидимая стена, предупреждение, точка возврата) — часть авторского замысла локации; захардкоженные значения хуже.",
+      "layer": "секция `.mtlvl` (INFO v2 или новая секция) + компилятор + рантайм + `mt_api` + ADR",
+      "priority": "P1",
+      "effort_estimate": "2–4 + ADR (оценка)"
+    },
+    {
+      "id": "G-08",
+      "subsystem": "Материалы/поверхности (MATL)",
+      "have": "Классы 0..7 (`mtlvl_build.py:97–99`), флаги masked/alpha_test/additive/decal (`101`); `material_ref` tint/uv_scale/uv_offset/alpha_ref/emissive/diffuse/detail; SURF detail-флаг; рантайм применяет tint/uv/emissive/alpha (`rr_core.c:4610–4621`, `4704–4718`), detail-вариант для class 0 (`4600–4607`); `world_lightmap`, `prop_vertexlit`, `alpha_test` и др. (`shaders/README.md:14–31`).",
+      "missing": "Классы 4/6/7 не рисуются как материалы (`4120–4128`); generic transparent/decal/particle/sky-материалы не достижимы из `material_ref`; нет water-класса; detail_texture активен только для class 0; нет слоёв/блендинга материалов.",
+      "why_needed": "Богатство поверхности (стекло, решётки, вода, листва, вывески) определяет читаемость ретро-локации; сейчас доступны только world/vertexlit/masked/emissive.",
+      "layer": "рантайм + шейдеры + компилятор/валидатор (активация существующих классов — без v2; новые классы/семантика — ADR/v2)",
+      "priority": "P1",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-09",
+      "subsystem": "Текстуры и WebGL1",
+      "have": "Компилятор принимает `.mttex` 0/1/2/7 (`mtlvl_build.py:1363`); рантайм знает 0/1/2/3/4/6/7 и caps S3TC/ETC1/ASTC (`rr_core.c:1300–1400`, `2918–2920`); `race_ring`: 11 DXT1, 4 RGBA8, 1 R8 (`golden.json`).",
+      "missing": "ETC1/ASTC/DXT5/RGBA4444 не генерируются и не принимаются компилятором; `map_level_texture_format` не отображает 5 (`rr_core.c:1372–1383`); `RR_TEX_ETC1_ALPHA` отвергается (`1808–1813`); нет fallback-сборки/авто-конвертации и WebGL1-теста без S3TC.",
+      "why_needed": "B5 требует WebGL1; без S3TC DXT1 даёт `RR_ERR_UNSUPPORTED` на загрузке; RGBA8-фоллбэк до 8× тяжелее DXT1 по байтам (оценка), ETC1/RGBA4444 — компромисс.",
+      "layer": "авторский формат/`.mttex` + компилятор + рантайм + тесты; расширение существующих enum v1 — без v2/`mt_api` (проверить контейнер `.mttex`)",
+      "priority": "P0",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-10",
+      "subsystem": "Пропы: prefab-каталог",
+      "have": "Схема `prefab` для props и static_geometry (`1005–1081`, `1222–1318`); `props_catalog.py`: `mt_prop-1.0`, резолв `prefab://` (`675–1050`), license CC0-1.0/MIT (`59`), lightmap-capability проверка (`924–937`); оба уровня — 0 prefab.",
+      "missing": "Реального каталога/наполнения prefab в контенте; проверки бюджета и коллайдеров prefab на уровне; prefab-пропы в компиляторе/валидаторе не испытаны текущими уровнями (только inline-меши).",
+      "why_needed": "Повторяемые заборы, контейнеры, фонари, деревья с коллизиями и LOD — основа быстрого авторства и единого качества.",
+      "layer": "авторский формат + компилятор + валидатор + контент/каталог (без v2)",
+      "priority": "P1",
+      "effort_estimate": "1–3 + контент (оценка)"
+    },
+    {
+      "id": "G-11",
+      "subsystem": "Пропы: анимации",
+      "have": "Схема kind none/flag/rotor/sway/blink, amplitude_m, frequency_hz, axis, rpm (`1181–1219`, `1276–1314`); компилятор пишет anim_kind/amplitude/frequency в PROP (`mtlvl_build.py:2002–2026`); 6 флагов в каждом уровне; шейдер alpha_test имеет wind/wind_fog (`shaders/variants.json:62–63`; `shaders/src/alpha_test.glsl:43–45`).",
+      "missing": "`u_wind=0` (`rr_core.c:5099`) — флаги не качаются; рантайм не применяет anim_kind/axis/rpm; axis/rpm не записываются в PROP v1; анимация исключена из merge (`4275–4276`), но фактически не проигрывается.",
+      "why_needed": "Флаги, вымпелы, антенны, вентиляторы и мигающие огни оживляют сцену; контент заявляет анимацию, а рендер её не показывает.",
+      "layer": "рантайм + шейдеры (flag/sway на существующих полях — без v2; rotor/blink с axis/rpm — ADR/v2)",
+      "priority": "P0",
+      "effort_estimate": "1–3 (оценка)"
+    },
+    {
+      "id": "G-12",
+      "subsystem": "Пропы: батчинг, merge, инстансинг",
+      "have": "Рантайм-merge статических неанимированных PROP без LOD (T-059): `rr_core.c:4255–4300`, `5135+`; замеры 42→19, 66→28, 85→56, 56→31, 110→64, 210→7 DC (`docs/perf/render_retro.md:949–1084`); fallback при >24 МиБ геометрии.",
+      "missing": "GPU-инстансинга и компиляторного pre-merge нет; анимированные/многомешевые/с-LOD пропы не объединяются; `state_changes` не отдельный гейт T-059 (цель ≤120 из `perf_budget.md:261`); V-25 — оценка, не факт; T-042 числа и хеши устарели.",
+      "why_needed": "Плотные локации с растительностью и динамикой могут выйти за 250 DC; нужен предсказуемый бюджет и замер после каждого изменения.",
+      "layer": "рантайм/компилятор/валидатор (внутренний батчинг без v2/`mt_api`; GPU-инстансинг — отдельный эксперимент)",
+      "priority": "P1",
+      "effort_estimate": "2–5 (оценка)"
+    },
+    {
+      "id": "G-13",
+      "subsystem": "Detail props (scatter)",
+      "have": "Схема `world.detail_props`: enabled, max_instances 0..20000 default 4000, cell_m 1..32, rules mesh/density_per_m2/scale_range/material/on_material/max_slope_deg, описание «baked at compile time into static instance batches» (`778–837`); в уровнях `enabled:false` (`level.yaml` 54/53); компилятор читает rules только в STRT/mesh_refs (`mtlvl_build.py:1461–1469`, `1516–1518`).",
+      "missing": "Генерации инстансов, детерминированного seed/раскладки по ячейкам и материалам, соблюдения max_instances/бюджета, учёта в merge и preview.",
+      "why_needed": "Мелкий грунт, гравий, кусты и мусор дают плотность ретро-локации при малом числе tris; схема уже обещает функцию, но она не работает.",
+      "layer": "компилятор + валидатор + рантайм через существующие PROP + превью/доки (без v2/`mt_api`)",
+      "priority": "P1",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-14",
+      "subsystem": "Растительность/трава/деревья",
+      "have": "Alpha-test пропы/статика (`MAT_FLAGS` masked=8, `mtlvl_build.py:101`), шейдер alpha_test с wind-вариантом, `gen-mesh`/каталог; можно собрать кросс-квады и LOD-цепочки.",
+      "missing": "Специализированных vegetation-полей/правил, billboard/cross-quad, scatter (зависит от G-13), включённого ветра (G-11), LOD-контента, бюджетов alpha-fill и плотности; в уровнях нет ни одного растения/дерева как отдельной сущности.",
+      "why_needed": "Природные локации и озеленение промзоны невозможны без листвы; alpha-test — главный риск fill rate (`perf_budget.md:175–183`).",
+      "layer": "шейдеры + рантайм + компилятор/scatter + контент (база без v2; новые поля vegetation — ADR/v2)",
+      "priority": "P1",
+      "effort_estimate": "2–5 + контент (оценка)"
+    },
+    {
+      "id": "G-15",
+      "subsystem": "Декали и частицы",
+      "have": "Шейдерные программы `decal`, `particle` (`shaders/README.md:14–31`), классы 6/7 и флаги additive/decal (`mtlvl_build.py:97–101`); `MAT_CLASS` `particle=6, decal=7`.",
+      "missing": "Классы 6/7 не рисуются как материалы (`rr_core.c:4120–4128`); в схеме нет decal/particle-секций; нет эмиттеров/API/форматов вершин и поведения; `decal`/`particle` недостижимы через `material_ref`.",
+      "why_needed": "Грязь, масляные пятна, следы, пыль/дым генератора добавляют атмосферу, но для ретро-локации можно обойтись текстурами/геометрией.",
+      "layer": "авторский формат + секция `.mtlvl` + рантайм + шейдеры + `mt_api` + ADR",
+      "priority": "P2",
+      "effort_estimate": "6–10 (оценка)"
+    },
+    {
+      "id": "G-16",
+      "subsystem": "Небо: облака, звёзды, кубмапа, солнце",
+      "have": "Схема `sky` gradient/cubemap, zenith/horizon/ground, sun direction/color/intensity/angular_radius/disc, clouds coverage/scale/speed/height, stars bool (`449–540`); INFO хранит zenith/horizon/cloud_cover/sun (`mtlvl_build.py:1593–1656`, `rr_core.c:3718–3750`); шейдер sky имеет base/no_clouds; `frame_emit_sky` рисует 6 вершин (`5382–5414`).",
+      "missing": "Рантайм всегда выбирает `sky/no_clouds` (`5386`), `u_sun_color.a=cloud_cover` (`5399–5400`); scale/speed/height/stars/cubemap/angular_radius/disc не хранятся в INFO и не читаются; `rr_ref` рисует только градиент+солнце (`1137–1180`); в `bando` coverage 0.5, но облака не видны.",
+      "why_needed": "Небо задаёт ретро-атмосферу и время суток; `bando` уже просит облака, но получает только градиент.",
+      "layer": "шейдеры + рантайм (базовые облака на существующем cloud_cover — без v2); полные параметры/звёзды/кубмапа — INFO v2 + ADR; `rr_ref`",
+      "priority": "P1",
+      "effort_estimate": "2–5 (оценка)"
+    },
+    {
+      "id": "G-17",
+      "subsystem": "Туман/ambient/атмосфера",
+      "have": "Схема fog none/linear/exp2, color/start/end/density/height_falloff/ground_z (`542–586`); ambient color/intensity/cube_map (`588–609`); INFO и рантайм поддерживают linear fog, ambient color/intensity, sun (`1593–1656`, `3718–3750`); `rr_ref` — linear fog (`1–31`, `1137–1180`).",
+      "missing": "exp2, height_falloff/ground_z, ambient cube_map не пишутся в INFO и не читаются рантаймом; нет локального тумана/дымки; ground color не влияет на нижнюю полусферу.",
+      "why_needed": "Высотный туман и кубическая проба дают глубину и металлический блик; для минимального набора достаточно linear fog.",
+      "layer": "секция `.mtlvl` (INFO/новая секция v2) + компилятор + рантайм + шейдеры + ADR; линейный туман уже есть",
+      "priority": "P2",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-18",
+      "subsystem": "Вода",
+      "have": "В схеме нет water-сущности/класса; `MAT_CLASS` содержит только sky/sprite/particle/decal, water отсутствует (`mtlvl_build.py:97–99`); `frame_pass_for_class` не имеет water (`4120–4128`); прозрачный проход 5 есть, но анимации UV/отражений нет; в `rr_ref` нет transparent/additive (`1–31`).",
+      "missing": "Авторского материала/класса воды, шейдера (UV-scroll/colored depth/simple reflection), water-коллизии/поверхности, параметров и API; тест-данных.",
+      "why_needed": "Водоёмы/каналы/лужи — сильный визуальный маркер, но для двух MVP-уровней можно обойтись без воды; RTT-отражения дороги для 8600 GT.",
+      "layer": "авторский формат + `.mtlvl` (класс/секция v2) + шейдеры + рантайм + `mt_api` + ADR",
+      "priority": "P1 (простая) / P2 (отражения)",
+      "effort_estimate": "5–9 (оценка)"
+    },
+    {
+      "id": "G-19",
+      "subsystem": "Свет/лайтмапы: контракт и лимиты",
+      "have": "`mtbs_build.py`: `.mtbs` v1, `MTB_MAX_PAGES=8` (`35`); `mtbake` (RGB565, quality, bounce 0..2, skyline/AO, 2-texel dilate, `lm_index.json`, jobs не влияет на пиксели); компилятор: `--synthetic-lightmaps` (`1804–1833`) или `--lightmap-dir` (`1834–1916`) с проверкой `lm_index`; LMPI/LMPD; в обоих уровнях одна страница 524 288 Б; V-26 ≤8 страниц; `meta.build.lightmap_quality/bake_bounce` в YAML; runtime форматы RGB565/DXT1/RGBA4444 (`1385–1392`).",
+      "missing": "Единого контракта нет: `max_pages` в схеме 1..16 (`751–756`), компилятор `BUDGET_LIGHTMAPS=8` (`71`), загрузчик `RR_BUDGET_LIGHTMAPS=16` (`rr_level_validate.c:20`); `LIGHTMAP_PAGE_SIZE=256` (`74`) против 512 в уровнях/схеме; `mtbake` только RGB565; не проверено, что `meta.build.bake_bounce`/`lightmap_quality` автоматически прокидываются в реальный bake (`bake-level`); нет валидации фактического числа страниц из `.mtbs` до компиляции.",
+      "why_needed": "Светокарты — основа ретро-освещения и VRAM-бюджета; расхождение лимитов ломает приёмку и может пропустить уровень, который не загрузится/не влезет.",
+      "layer": "компилятор + валидатор + загрузчик + `mtbs`/`mtbake` + тесты (без v2/`mt_api` при сохранении LMPI/LMPD v1)",
+      "priority": "P0",
+      "effort_estimate": "1–3 (оценка)"
+    },
+    {
+      "id": "G-20",
+      "subsystem": "Светокарты: форматы и сжатие",
+      "have": "Рантайм умеет светокарты 0 RGB565/1 DXT1/2 RGBA4444 (`rr_core.c:1385–1392`); LMPI fmt ≤2 (`rr_level_sections.c:436–444`); схема lightmap.format rgb565/dxt1/rgba4444 (`743–749`); `--lightmap-dir` проверяет RGB565 (`mtlvl_build.py:1834–1916`).",
+      "missing": "`mtbake` генерирует только RGB565; нет DXT1/RGBA4444-паковки/тестов и данных в уровнях; нет выбора формата по профилю качества/платформе.",
+      "why_needed": "DXT1/RGBA4444 может снизить VRAM/трафик для WebGL1, но в текущих бюджетах одна страница 0,5 МБ (арифметика) и без нужды усложняет пайплайн; полезно при росте числа страниц.",
+      "layer": "`mtbake`/`mtbs_build` + компилятор + валидатор + тесты; существующий LMPI v1 — без смены версии, если формат уже допустим",
+      "priority": "P2",
+      "effort_estimate": "2–4 (оценка)"
+    },
+    {
+      "id": "G-21",
+      "subsystem": "LOD, PVS/GRID/BSP и масштаб мира",
+      "have": "LOD: схема (`1086–1107`), компилятор (`1524–1546`, `1754`), загрузчик проверяет ацикличность (`rr_level_sections.c:374–383`), рантайм `frame_select_lod` (`4026–4034`); PVS/GRID/BSP+frustum (`3831–3981`), grid cell_size 32/24, 36/35 ячеек, BSP не используется в уровнях; `pvs_mode` none/heightfield; LOD/prefab 0 в контенте.",
+      "missing": "Нет политики/предупреждений валидатора об отсутствии LOD у крупных/многочисленных объектов, контроля бюджета на PVS/ячейки и опыта больших миров; `cull_distance_m` и поведение BSP не проверялись на контенте; 96×96 и 80×60 м — малые арены.",
+      "why_needed": "При расширении локации за пределы арены 100 м PVS/GRID и LOD становятся обязательными для 150k tris и 60 FPS; без этого оптимизация останется неиспользованной.",
+      "layer": "валидатор + компилятор + контент + шейдеры/рантайм (существующие механизмы — без v2/`mt_api`)",
+      "priority": "P1",
+      "effort_estimate": "1–3 + контент (оценка)"
+    },
+    {
+      "id": "G-22",
+      "subsystem": "Бюджеты и единый источник истины",
+      "have": "`ORCHESTRATOR.md:100–102`: кадр ≤250 DC, ≤150k tris, ≤64 МБ текстур, <100 МиБ дистрибутив, профили High 8k/Medium 4k/Low 2k, 60+ FPS класса GT 8600; `PRODUCT_DECISIONS.md:35–36`: WebGL1, 512 МБ VRAM, 1280×720, ~200 МБ; валидатор: `DRAW_CALL_LIMIT=250`, `TRI_FRAME_LIMIT=150000`, `PRODUCT_TRI_LIMIT=150000`, V-41 ≤96 МиБ, V-42 >150k error/>100k warning (`mtlvl_schema.py:84–92`, `2988–3049`); компилятор/загрузчик: 400k tris, 24 МиБ geometry, 64 МиБ texture, 8/16 страниц (`mtlvl_build.py:68–75`, `rr_level_validate.c:18–24`).",
+      "missing": "Нет единого набора констант и гейта: 400k против 150k, 8 против 16 страниц, 256 против 512; V-25 оценивает DC по JSON и не гарантирует фактические `rr_stats`; `state_changes` ≤120 не является гейтом; `merge_static_props` влияет только на оценку; размер дистрибутива не проверяется `mtool`; `docs/perf/render_retro.md` T-042 устарели (см. 4.1.1).",
+      "why_needed": "Бюджеты — ядро продукта (B3/B9); уровень, прошедший validate, должен гарантированно влезать в кадр и VRAM, иначе 60 FPS на слабом GPU недостижимы.",
+      "layer": "валидатор + компилятор + загрузчик + тесты/CI + документация (без v2/`mt_api`)",
+      "priority": "P0",
+      "effort_estimate": "1–3 (оценка)"
+    },
+    {
+      "id": "G-23",
+      "subsystem": "Авторская диагностика и UX",
+      "have": "Dual-format JSON/YAML (`tools/level_yaml.py`, ADR-042; `mtool validate` с `--format/--asset-dir/--full/--binary/--report`, `mtool compile` с флагами, `mtool emit-yaml`); `preview` map/top с overlay/camera/report; `gen-texture`, `gen-mesh`, `bake-lightmaps`, `bake-level`; `--asset-dir`.",
+      "missing": "Нет ошибок/предупреждений на молчаливо игнорируемые поля (`static_geometry.collision`, `prop.collider`, `out_of_bounds`, `detail_props`, `wind_volumes`, параметры облаков); `preview` не показывает 3D/анимации/облака/воду; нет шаблонов/гайдов для рельефа и растительности; `check-source`/детерминизм не покрывают новые сущности; `mtlvl_schema.py` и `mtlvl_build.py` дублируют логику.",
+      "why_needed": "Автор тратит итерации на поля, которые ничего не делают; для полноценных локаций нужна быстрая обратная связь до запуска GPU.",
+      "layer": "инструменты + валидатор + документация (без v2/`mt_api`)",
+      "priority": "P0",
+      "effort_estimate": "1–3 (оценка)"
+    },
+    {
+      "id": "G-24",
+      "subsystem": "Golden `rr_ref` и визуальная регрессия",
+      "have": "CPU `rr_ref` с явным скоупом (`rr_ref.c:1–31`), `RR_REF_MAX_PIXELS` 2560×1440 (`42`); golden/хеши в `levels/*/golden.json`; T-120 подтверждает 569/569 golden (`docs/perf/render_retro.md:1652–1745`); `mtool preview --renderer ref` через `mt_ref_render` (`mtool.py:1812–1850`).",
+      "missing": "`rr_ref` не поддерживает ETC1/DXT5/ASTC, mip/bilinear, transparent/additive, спрайты, gates/sky-меши, decal/particles, OSD/UI/post, новые облака/воду/террейн; для golden новых фич нужно либо расширять `rr_ref`, либо явно исключать их; нет теста WebGL1 без S3TC.",
+      "why_needed": "Любая визуальная доработка без эталонного покрытия либо ломает golden, либо попадает в прод непроверенной; golden — основной контракт детерминизма рендера.",
+      "layer": "`rr_ref` + тесты/golden + `mtool preview` (без v2/`mt_api`)",
+      "priority": "P0 (на каждую новую визуальную фичу)",
+      "effort_estimate": "1–3 на фичу (оценка)"
+    },
+    {
+      "id": "G-25",
+      "subsystem": "Аудио и триггеры (ощущение локации)",
+      "have": "Секция AUDI компилируется (`TAG_ORDER` `mtlvl_build.py:77–81`), `audio_emitters: []` в обоих уровнях; `triggers: []`; в `PRODUCT_DECISIONS.md` звук в MVP отсутствует (`31`, B8/B11 `20`, `23`).",
+      "missing": "Рантайм-потребителя AUDI/эмиттеров и триггеров нет; звуковой дизайн и API — post-MVP; в MVP аудио не влияет на ощущение локации, кроме будущих требований к точкам/зонам.",
+      "why_needed": "Ветер, гул, шаги и эхо — сильный фактор атмосферы, но по B8/B11 звук после MVP и не блокирует поставку.",
+      "layer": "post-MVP: аудио-рантайм + `mt_api` + расширение AUDI/секций (ADR)",
+      "priority": "P2",
+      "effort_estimate": "вне MVP (ориентир 4–7 post-MVP, оценка)"
+    },
+    {
+      "id": "G-26",
+      "subsystem": "Контент, лицензии и объём дистрибутива",
+      "have": "Оба уровня процедурные/собственные; лицензии каталога CC0-1.0/MIT (`props_catalog.py:59`); `.mtlvl` 3,84 МБ и 3,37 МБ, текстуры внутри; дистрибутив <100 МиБ (`ORCHESTRATOR.md:101`), `PRODUCT_DECISIONS.md` ~200 МБ (`35`); структура авторских источников (`01_levels_common/report.md:412–416`).",
+      "missing": "В `mtool`/валидаторе нет гейта суммарного размера пакета/дистрибутива и учёта внешних лицензий; fallback RGBA8 и mesh-террейн могут раздуть объём; нет проверки, что каталог не содержит GPL-несовместимых ассетов (кроме соглашения CC0/MIT).",
+      "why_needed": "Ограничения C6/B4/B10 (GPL-3.0-or-later, <100 МиБ) — юридический и продуктовый риск; внешние модели/текстуры легко нарушают лицензию или раздувают пакет.",
+      "layer": "инструменты/CI + лицензионный чек-лист/манифест (без v2/`mt_api`)",
+      "priority": "P1",
+      "effort_estimate": "1–2 + юридическая проверка (оценка)"
+    }
+  ]
+}
