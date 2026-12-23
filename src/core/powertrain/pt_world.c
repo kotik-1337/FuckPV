@@ -401,7 +401,11 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
         if (f_e > 1.0f) {
             float t_window = 1.0f / (6.0f * f_e);
             float e_ph = w_motor_kt(&d->motor[i]) * mt_fabsf(m->omega);
-            float denom = w->v_bus_v - e_ph;
+            /* T-158: на свободном ходу ток фазы спадает против ЭДС и напряжения шины
+             * (диоды/рекуперация), т.е. V_bus + |E|. Формула V_bus - |E| — это
+             * напряжение разгона на ON-интервале; она давала ложный demag_cut на
+             * установившемся полном газу (demag_metric ~1.9 при ~30 А/6S). */
+            float denom = w->v_bus_v + e_ph;
             if (denom < 1.0f) denom = 1.0f;
             float t_demag = d->motor[i].l_phase_h * mt_fabsf(m->current_a) / denom;
             metric = t_demag / t_window;

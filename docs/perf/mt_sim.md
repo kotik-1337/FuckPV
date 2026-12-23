@@ -247,3 +247,32 @@ boot-фазы). 1242 выбран по 60-с прогону при реалис�
   `ctest -LE "slow|level"` 72 (70 PASS + 2 SKIP); гейты `check_deps/flags/symbols/
   mojibake`, `py_compile`, `git diff --check` PASS. CI в GitHub не проверялся по
   указанию PO (один прогон после T-144/T-145/T-135).
+
+## T-158 (2026-12-23): перегенерация golden после исправления demag-метрики
+
+Причина: `pt_hash` включает `demag_metric`; исправление формулы спада тока в `pt_world.c`
+(`V_bus + |E|` вместо `V_bus - |E|`) изменило хеши сценариев с вращающимися моторами.
+Процедура ADR-040 / `docs/perf/mt_sim.md`: двойная генерация replay (byte-в-байт) + 3 replay
+(byte-в-байт), `--hash-every 100`, платформа `windows-gcc-local`:
+
+- `hover` (80 000 тиков): replay SHA-256 `f855470140e30e18be9f973862f3f0dcd9772e6b41efeffe4665f8918adde06c`,
+  `replay_crc32=0x1b288d7a`, 801 хеш, SHA-256 hashes
+  `3238ec3dff1709d0e76044512df91c3f8faf2e7997fc7fb2d00404ca198d21f0`, финальный хеш
+  **`0x0e490c90e4b9bc4e`** (прежний `0x195ddfcff020b547`; первое расхождение — тик 2700).
+- `step` (32 000 тиков): replay SHA-256 `23451554a9f29707381284131db88441fb81e53325d103736988a81ac68180af`,
+  `replay_crc32=0x81229c93`, 321 хеш, SHA-256 hashes
+  `39c536b2d7c53e634e35574bef5fa23301c0115ee8bb7c76df1a017e50963c00`, финальный хеш
+  **`0x87a58453fe8cf109`** (прежний `0xd4bd77b9bbf625f1`; первое расхождение — тик 2700).
+- `hover_fc` (480 000 тиков, cleanroom): replay SHA-256 `98f077ee79968e6c6e09c88f44dfa9538d83194aa64a8e9cff6580b87b85ca52`,
+  `replay_crc32=0xd561b93f`, 4801 хеш, SHA-256 hashes
+  `c4c6fe6b869bc9aed4f79afa87f318cbddbe5c74fc847f093e9ca0dd39f11288`, финальный хеш
+  **`0x7e07c53ba985ed4f`** (прежний `0x3aa251d1f7b2bc05`; первое расхождение — тик 5300).
+- `hover_bf` (480 000 тиков, betaflight): replay SHA-256 `45a9747015f3bb4bd226627970cea2029f0e2cdb73087551b03ce403b599c2b5`,
+  `replay_crc32=0xcac06290`, 4801 хеш, SHA-256 hashes
+  `25683a934fb1c0a070037d758e3b5d3dffb2fe790f84a60c0b2c252eee6bf1c9`, финальный хеш
+  **`0xc8737a12cbfb09b0`** (прежний `0x1de1f2f6b52d129d`).
+- `free_fall`/`terminal`/`crash` не менялись и прошли на прежних golden.
+- Проверка: `ctest -LE slow -j4` — cleanroom 69/69 (2 штатных SKIP: GL smoke без SDL,
+  parity compare без peer), betaflight 78/78 (2 SKIP); `det_hover`, `det_step`,
+  `det_hover_fc`, `det_hover_bf` PASS; `test_core_powertrain` 123/0,
+  `test_flight_control_e2e` 215/0, `flight_log_e2e` 2844 CR / 2864 BF.

@@ -1316,7 +1316,8 @@ t_ms = [float(r["t_ms"]) for r in rows]
 формат/шаг/UTC/лимит/сегменты/meta/BB-only); `tests/tooling/test_flight_log_compare.py`
 (`flight_log_compare_selftest`, 33 проверки: синтетический `.bbl` 1600 кадров high_res,
 точечная сверка всех полей, лаг ±5 мс, реальная фикстура `capture.bbl` 18436 кадров);
-`tests/tooling/test_flight_log_e2e.py` (`flight_log_e2e`, 2850 проверок BF / 2830 CR:
+`tests/tooling/test_flight_log_e2e.py` (`flight_log_e2e`, 2864 проверки BF / 2844 CR; T-158:
+полный газ 2000 мкс — rms roll/pitch/yaw < 0.05 рад/с, моторы > 0.90 без асимметрии):
 дефолт-off в headless, `output/logs/<datetime>/flight.csv`+`meta.json`, колонки, шаг 1 мс,
 монотонность, ISO/`wall_ms`/`wall_start_utc`, rc ≡ summary, armed после 650 мс, конечность
 roll/pitch/yaw, повторяемость без wall-колонок, `--no-flight-log`, лимит 50 строк,

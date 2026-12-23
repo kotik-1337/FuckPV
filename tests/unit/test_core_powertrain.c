@@ -692,6 +692,71 @@ static uint64_t run_world_world(pt_desc* d, int with_nan) {
     return h1;
 }
 
+/* T-158: полный газ (DShot 2047) на 5" 6S пресете. До исправления demag-метрики
+ * (ошибочное V_bus - |E| в pt_world.c) порог LOW=0.95 срабатывал на каждом тике:
+ * demag_cut сбрасывал duty в 0, rpm_power_slope давал пилу скважности ~150 Гц,
+ * тяга падала, а асимметрия моторов/Vm приводила к раскачке. */
+static void test_full_throttle_demag(void) {
+    pt_desc d;
+    make_desc(&d, 4u);
+    for (int i = 0; i < 4; i++) {
+        d.esc[i].rpm_power_slope = 9.0f; /* как в пресете drone_5_freestyle */
+        d.esc[i].pwm_khz = 48;
+    }
+    pt_world* w = pt_create(&d, NULL);
+    CHECK(w != NULL, "full-throttle world create");
+    if (!w) return;
+    pt_in in;
+    memset(&in, 0, sizeof(in));
+    in.esc_enable = 1u;
+    in.rho_kg_m3 = 1.225f;
+    in.ambient_c = 25.0f;
+    in.dshot_valid = 0x0Fu;
+    pt_out out;
+    uint16_t fzero = thr_frame(0u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
+    int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    for (int k = 0; k < arm_ticks; k++) pt_step(w, &in, &out);
+    CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "full-throttle armed");
+
+    uint16_t ffull = thr_frame(2047u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = ffull;
+    int total_ticks = (int)(2.0f * PT_STEP_HZ);
+    int settle_ticks = (int)(0.75f * PT_STEP_HZ);
+    float max_demag = 0.0f;
+    float min_duty = 1.0f;
+    float max_spread = 0.0f;
+    int non_run = 0;
+    int faults = 0;
+    for (int k = 0; k < total_ticks; k++) {
+        pt_step(w, &in, &out);
+        float mn = out.duty[0], mx = out.duty[0];
+        for (uint32_t i = 0; i < 4u; i++) {
+            if (out.demag_metric[i] > max_demag) max_demag = out.demag_metric[i];
+            if (out.esc_fault[i] != 0u) faults++;
+            if (k >= settle_ticks) {
+                if (out.esc_state[i] != (uint8_t)PT_ESC_ST_RUN) non_run++;
+                if (out.duty[i] < min_duty) min_duty = out.duty[i];
+                if (out.duty[i] < mn) mn = out.duty[i];
+                if (out.duty[i] > mx) mx = out.duty[i];
+            }
+        }
+        if (k >= settle_ticks && (mx - mn) > max_spread) max_spread = mx - mn;
+    }
+    check_out_finite(&out);
+    CHECK(non_run == 0, "full throttle: ESC stays in RUN after spin-up");
+    CHECK(faults == 0, "full throttle: no ESC faults");
+    CHECK((out.flags & (PT_OUT_FLAG_ANY_DESYNC | PT_OUT_FLAG_STALL)) == 0u,
+          "full throttle: no desync/stall flags");
+    CHECK(max_demag < 0.95f, "full throttle: demag_metric below LOW cut threshold");
+    CHECK(min_duty > 0.90f, "full throttle: duty not cut (min > 0.90)");
+    CHECK(max_spread < 0.02f, "full throttle: symmetric motor duties");
+    CHECK(out.erpm[0] > 120000.0f, "full throttle: high eRPM");
+    pt_destroy(w);
+    printf("full-throttle demag: ok (max_demag=%.3f min_duty=%.3f spread=%.4f)\n",
+           (double)max_demag, (double)min_duty, (double)max_spread);
+}
+
 static void test_world(void) {
     pt_desc d;
     make_desc(&d, 4u);
@@ -794,6 +859,7 @@ int main(void) {
     test_motor_prop();
     test_validate();
     test_world();
+    test_full_throttle_demag();
     test_benchmark();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");

@@ -287,6 +287,36 @@ def main() -> int:
             for i in range(min(len(raw), len(raw2))))
         chk.check(same, "csv repeat: deterministic columns differ (excluding wall_*)")
 
+    # 2b) T-158: полный газ (2000 мкс), нейтральные стики — устойчивость всех осей.
+    #     До фикса demag-метрики ESC (V_bus - |E|) demag_cut давал пилу duty ~150 Гц,
+    #     тяга падала, а roll/pitch/yaw расходились (rms ~0.5 рад/с, motory 0.3..1.0).
+    logroot_ft = work / "logs_full_throttle"
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "320", "--height", "180", "--no-save", "--throttle-us", "2000",
+             f"--flight-log={logroot_ft}"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0,
+              f"full-thr: rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("respawns=0" in out and "crashes=0" in out and "nan=0" in out,
+              "full-thr: respawns/crashes/nan")
+    sess_ft = find_session(logroot_ft)
+    _, _, rows_ft, _, _ = parse_csv(sess_ft / "flight.csv")
+    sel_ft = [x for x in rows_ft if x["t_ms"] >= 800.0 and x["rc_t"] >= 1999.0]
+    chk.check(len(sel_ft) > 300, f"full-thr: short full-throttle window {len(sel_ft)}")
+    for ax in ("roll", "pitch", "yaw"):
+        vals = [x[ax] for x in sel_ft]
+        rms_ax = math.sqrt(sum(v * v for v in vals) / len(vals))
+        max_ax = max(abs(v) for v in vals)
+        chk.check(rms_ax < 0.05, f"full-thr {ax}: rms={rms_ax:.4f} (want <0.05 rad/s)")
+        chk.check(max_ax < 0.2, f"full-thr {ax}: max={max_ax:.4f} (want <0.2 rad/s)")
+    for m in ("m0", "m1", "m2", "m3"):
+        vals = [x[m] for x in sel_ft]
+        chk.check(min(vals) > 0.90, f"full-thr {m}: min={min(vals):.3f} (want >0.90)")
+    tail = sel_ft[-100:]
+    means = [sum(x[m] for x in tail) / len(tail) for m in ("m0", "m1", "m2", "m3")]
+    chk.check(max(means) - min(means) < 0.02,
+              f"full-thr: motor asymmetry mean={means}")
+
     # 3) --flight-log без значения => output/logs/<datetime>/flight.csv в cwd.
     d = work / "default_path"
     d.mkdir()
