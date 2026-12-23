@@ -1,0 +1,27 @@
+From: FuckPV T-162
+Subject: [PATCH 0036/0036] msp: return from mspRebootFn in host-HAL (no hang on Save and Reboot)
+
+T-162: в host-HAL Betaflight `systemReset()`/`systemResetToBootloader()` лишь
+устанавливают флаг перезагрузки и возвращаются, тогда как `mspRebootFn()`
+после switch содержит `while (true) ;` (в прошивке управление туда не
+возвращается). Из-за этого MSP_SET_REBOOT / «Save and Reboot» из Betaflight
+Configurator навсегда зависал внутри обработки MSP и `mt_app` переставал
+отвечать. Под `FC_SITL_VIRTUAL_CLOCK` возвращаемся в цикл MSP; флаг reboot
+дальше обрабатывает приложение (`BF_BRIDGE_REBOOT` -> `fc_reset`).
+
+diff --git a/src/main/msp/msp.c b/src/main/msp/msp.c
+--- a/src/main/msp/msp.c
++++ b/src/main/msp/msp.c
+@@ -389,7 +389,12 @@ static void mspRebootFn(serialPort_t *serialPort)
+     }
+ 
+     // control should never return here.
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    /* T-162: host-HAL systemReset() only sets a flag and returns. */
++    return;
++#else
+     while (true) ;
++#endif
+ }
+ 
+ #define MSP_DISPATCH_DELAY_US 1000000
