@@ -1532,3 +1532,37 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   вкладка «Интерфейс» 6 строк, строка 5/toggle/event/dirty. Golden-хеши не менялись.
 - **Границы:** ручной прогон в окне SDL/GL не выполнялся (headless e2e + сборки
   SDL/BF проверяются CI/локально); реальный пульт не затрагивался.
+
+### T-164 (2026-12-23): EEPROM save/restart + шрифт OSD + RC-вход в фоне
+
+- **Корневые причины (T-162 остаточные):** (1) `MSP_EEPROM_WRITE`/`MSP_SET_REBOOT` в
+  Betaflight отклонялись при `ARMING_FLAG(ARMED)` — реальный сценарий «открыт полёт +
+  Configurator»/пауза оставляли FC armed, поэтому «Сохранить» и «Сохранить и перезагрузить»
+  не писали NVM (после перезапуска режимы/OSD откатывались к предыдущему снимку);
+  (2) шрифт OSD хранится в NVM MAX7456, а виртуальный MAX7456 сбрасывался в встроенный
+  шрифт на каждом boot/restart, и Configurator грузит глифы через `MSP_OSD_CHAR_WRITE` без
+  `MSP_EEPROM_WRITE` — загрузка шрифта терялась; (3) `app_input_tick()` обновлял
+  `sim.rc` в меню/паузе/неактивном окне, но `fc_set_rc`/RC-тракт BF не обновлялись без
+  `fc_step`, поэтому `MSP_RC` (автодетект стика/режима Angle в Configurator) оставался
+  замороженным до фокуса окна и «Продолжить».
+- **Исправления:** патч 0037 (save/reboot при armed в SITL, `bf_host_rc_service`,
+  `bf_host_osd_nvm_get/set`); `betaflight_osd_font.bin` рядом с exe (`MTFO` + len + crc,
+  атомарная запись, `BF_OSD_FONT_LOAD/SAVED`); `app_service_rc()` (fc_set_rc +
+  `fc_service_rc`) в меню/паузе/focus_lost/minimized; `fc_osd_font` синхронизируется с
+  восстановленным шрифтом. NVM PG-снимок остаётся `betaflight_eeprom.bin` (`MTBF`, 2775 Б,
+  путь — каталог `mt_app.exe`). Golden не менялись.
+- **Проверки:** BF clang-cl 23.1.3 (VS2022 Pro): `mt_app_e2e` PASS (705), `mt_app_smoke`,
+  `flight_log_e2e`, `fc_sitl_bf_*`, `app_bf_bridge_test` — 13/13; cleanroom clang-cl 23.1.3
+  `mt_app_smoke`/`mt_app_e2e`/`flight_log_e2e` PASS; `check_deps`/`check_flags` (141/32)/
+  `check_symbols` (10/9 библиотек)/`check_mojibake`/`git diff --check` PASS.
+  Протокольный e2e: `MSP_SET_MODE_RANGE`/`MSP_SET_OSD_CONFIG`/`MSP_OSD_CHAR_WRITE` ->
+  `MSP_EEPROM_WRITE` -> `MSP_SET_REBOOT` -> перезапуск: режим/OSD/`MTFO`-шрифт загружаются;
+  `rx-bridge`: `MSP_RC` меняется в меню, `focus_lost` и minimized (Evidence:
+  `docs/handoff/evidence/T-164/mt_app-nvm-configurator-protocol.log`,
+  `mt_app-rx-bridge-msp-rc.log`; команды сверены с Betaflight Configurator 10.9.0 `main.js`,
+  endpoint TCP `127.0.0.1:<port>`). Новые e2e: `run_bf_configurator_persist_e2e`,
+  `run_rx_bridge_e2e`, сценарий `rx-bridge`.
+- **Границы:** ручной GUI-клик-прогон устанавливаемого Betaflight Configurator 10.9.0 в
+  этой сессии не автоматизировался (вместо него — реальные TCP/MSP-сессии к `mt_app.exe` с
+  точными командами Configurator 10.9.0 и реальными файлами NVM); физический USB-пульт не
+  подключался (синтетический HID); окно SDL/GL не запускалось (headless-мосты).

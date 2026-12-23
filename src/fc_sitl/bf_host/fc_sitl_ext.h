@@ -43,6 +43,12 @@ typedef struct {
     int (*load)(void *user, uint8_t *out, size_t cap, size_t *out_len);
     /* Записать снимок NVM: 0 — успех, <0 — ошибка. */
     int (*store)(void *user, const uint8_t *data, size_t len);
+    /* T-164: отдельное хранилище NVM MAX7456 (шрифт OSD, 13824 Б):
+     * Configurator загружает глифы без MSP_EEPROM_WRITE, поэтому шрифт
+     * сохраняется отдельно от PG-снимка. Необязательные колбэки (NULL —
+     * только память процесса). */
+    int (*load_osd)(void *user, uint8_t *out, size_t cap, size_t *out_len);
+    int (*store_osd)(void *user, const uint8_t *data, size_t len);
 } fc_nvm_backend;
 
 /* Регистрирует backend хранилища (NULL или пустые колбэки — только память
@@ -52,6 +58,14 @@ void fc_nvm_set_backend(const fc_nvm_backend *be);
 /* Доступ к NVM снимку для host-HAL (реализация в fc_betaflight.c). */
 int fc_nvm_load(uint8_t *out, size_t cap, size_t *out_len);
 int fc_nvm_store(const uint8_t *data, size_t len);
+
+/* T-164: NVM MAX7456 (шрифт OSD) — снимок/восстановление. */
+int fc_nvm_load_osd(uint8_t *out, size_t cap, size_t *out_len);
+int fc_nvm_store_osd(const uint8_t *data, size_t len);
+
+/* T-164: обновить RC-вход FC без полётного тика/физики (MSP_RC в фоне,
+ * меню и паузе). Для Betaflight — bf_host_rc_service; cleanroom/stub — 0. */
+int fc_service_rc(struct fc_ctx *fc);
 
 #ifdef __cplusplus
 }

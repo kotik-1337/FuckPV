@@ -249,6 +249,9 @@ void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3], const ui
  * (imuSetAttitudeQuat(1,0,0,0)) и сбросить накопленный I-term PID
  * (pidResetIterm()); armed/arm-lock и MSP-мост не меняются. */
 void bf_host_on_respawn(void);
+/* T-164: обновление RC-входа в BF без шага планировщика/физики
+ * (MSP_RC/автодетект Configurator в меню, паузе, неактивном окне). */
+int bf_host_rc_service(const uint16_t rc_us[16], uint8_t rc_channels);
 
 /* T-013: вход виртуальных ESC для bidir DShot (eRPM, °C) на ближайший тик. */
 void bf_host_set_esc_telemetry(const float esc_erpm[4], const float esc_temp_c[4]);
@@ -373,6 +376,9 @@ int bf_host_vspi_osd_read_burst(uint8_t reg, uint8_t *out, int len);
 int bf_host_vspi_osd_read_nvm(uint8_t addr, uint8_t out[54]);
 /* T-078: инициализация NVM виртуального MAX7456 встроенным шрифтом (13824 Б). */
 int bf_host_osd_font_init(const uint8_t *font, size_t len);
+/* T-164: NVM MAX7456 (шрифт OSD) — снимок/восстановление для персистентности. */
+int bf_host_osd_nvm_get(uint8_t *out, size_t cap, uint32_t *generation);
+int bf_host_osd_nvm_set(const uint8_t *data, size_t len);
 int bf_host_flash_raw_cmd(const uint8_t *tx, uint8_t *rx, int len);
 int bf_host_flash_raw_cmd2(const uint8_t *tx1, int len1, const uint8_t *tx2, uint8_t *rx2,
                            int len2);

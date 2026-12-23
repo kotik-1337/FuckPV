@@ -146,7 +146,8 @@ typedef enum {
     SCEN_LOADING,     /* T-149: реальный прогресс загрузки уровня и переход в полёт */
     SCEN_CAMERA,      /* T-159: FOV/tilt в настройках и стрелками в полёте */
     SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
-    SCEN_FLIGHT_LOG   /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
+    SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
+    SCEN_RX_BRIDGE    /* T-164: MSP-мост видит живой RC-вход в фоне/меню */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -774,7 +775,9 @@ static void app_bf_service_ui_msp(app_ctx *ctx) {
  * сохранение перезаписывает файл. Отключается --no-save и headless без
  * явного --settings. */
 #define APP_BF_NVM_FILE "betaflight_eeprom.bin"
+#define APP_BF_OSD_FONT_FILE "betaflight_osd_font.bin"
 static char g_bf_nvm_path[1200];
+static char g_bf_osd_path[1200];
 static int g_bf_nvm_enabled;
 
 static int app_exe_dir(char *out, size_t cap) {
@@ -810,22 +813,26 @@ static int app_exe_dir(char *out, size_t cap) {
     return 1;
 }
 
-static int app_bf_nvm_derive_path(char *out, size_t cap) {
+static int app_bf_nvm_derive_path_named(char *out, size_t cap, const char *file) {
     char dir[1000];
     size_t n;
-    if (!out || cap == 0u)
+    if (!out || cap == 0u || !file)
         return 0;
     if (!app_exe_dir(dir, sizeof(dir)))
         return 0;
     n = strlen(dir);
     if (!strcmp(dir, "/"))
         n = 0u;
-    if (n + 1u + strlen(APP_BF_NVM_FILE) + 1u > cap)
+    if (n + 1u + strlen(file) + 1u > cap)
         return 0;
     memcpy(out, dir, n);
     out[n] = '/';
-    memcpy(out + n + 1u, APP_BF_NVM_FILE, strlen(APP_BF_NVM_FILE) + 1u);
+    memcpy(out + n + 1u, file, strlen(file) + 1u);
     return 1;
+}
+
+static int app_bf_nvm_derive_path(char *out, size_t cap) {
+    return app_bf_nvm_derive_path_named(out, cap, APP_BF_NVM_FILE);
 }
 
 static int app_bf_nvm_load_cb(void *user, uint8_t *out, size_t cap, size_t *out_len) {
@@ -882,17 +889,79 @@ static int app_bf_nvm_store_cb(void *user, const uint8_t *data, size_t len) {
     return ok ? 0 : -1;
 }
 
+/* T-164: NVM виртуального MAX7456 (шрифт OSD) — отдельный файл рядом с exe:
+ * Configurator загружает глифы через MSP_OSD_CHAR_WRITE без MSP_EEPROM_WRITE,
+ * поэтому шрифт сохраняется при изменении NVM и переживает reboot/restart. */
+static int app_bf_osd_load_cb(void *user, uint8_t *out, size_t cap, size_t *out_len) {
+    FILE *f;
+    size_t n;
+    (void)user;
+    if (!g_bf_nvm_enabled || !g_bf_osd_path[0] || !out || !out_len || cap == 0u)
+        return 0;
+    f = fopen(g_bf_osd_path, "rb");
+    if (!f)
+        return 0;
+    n = fread(out, 1u, cap, f);
+    if (ferror(f)) {
+        fclose(f);
+        return -1;
+    }
+    fclose(f);
+    if (n == 0u)
+        return 0;
+    *out_len = n;
+    printf("mt_app: BF_OSD_FONT_LOAD path=%s bytes=%u\n", g_bf_osd_path, (unsigned)n);
+    return 1;
+}
+
+static int app_bf_osd_store_cb(void *user, const uint8_t *data, size_t len) {
+    char tmp[1300];
+    FILE *f;
+    int ok = 0;
+    (void)user;
+    if (!g_bf_nvm_enabled || !g_bf_osd_path[0] || !data || len == 0u)
+        return -1;
+    if (snprintf(tmp, sizeof(tmp), "%s.tmp", g_bf_osd_path) >= (int)sizeof(tmp))
+        return -1;
+    f = fopen(tmp, "wb");
+    if (f) {
+        const int wrote = (fwrite(data, 1u, len, f) == len);
+        const int flushed = (fflush(f) == 0);
+        const int closed = (fclose(f) == 0);
+        if (wrote && flushed && closed) {
+#ifdef _WIN32
+            ok = MoveFileExA(tmp, g_bf_osd_path,
+                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+                     ? 1
+                     : 0;
+#else
+            ok = (rename(tmp, g_bf_osd_path) == 0) ? 1 : 0;
+#endif
+        }
+    }
+    if (!ok)
+        (void)remove(tmp);
+    printf("mt_app: BF_OSD_FONT_SAVED path=%s bytes=%u ok=%d\n", g_bf_osd_path,
+           (unsigned)len, ok);
+    return ok ? 0 : -1;
+}
+
 static void app_bf_nvm_configure(const app_options *o) {
     fc_nvm_backend nb;
     const int disabled = (o->no_save || (o->headless && !o->settings_explicit)) ? 1 : 0;
     g_bf_nvm_path[0] = '\0';
+    g_bf_osd_path[0] = '\0';
     g_bf_nvm_enabled = 0;
     memset(&nb, 0, sizeof(nb));
     if (!disabled && app_bf_nvm_derive_path(g_bf_nvm_path, sizeof(g_bf_nvm_path))) {
         g_bf_nvm_enabled = 1;
+        (void)app_bf_nvm_derive_path_named(g_bf_osd_path, sizeof(g_bf_osd_path),
+                                           APP_BF_OSD_FONT_FILE);
         nb.user = NULL;
         nb.load = app_bf_nvm_load_cb;
         nb.store = app_bf_nvm_store_cb;
+        nb.load_osd = app_bf_osd_load_cb;
+        nb.store_osd = app_bf_osd_store_cb;
         fc_nvm_set_backend(&nb);
         printf("mt_app: BF_NVM path=%s enabled=1\n", g_bf_nvm_path);
     } else {
@@ -1703,6 +1772,8 @@ static const char *scenario_name(app_scenario s) {
         return "rx-always";
     case SCEN_FLIGHT_LOG:
         return "flight-log";
+    case SCEN_RX_BRIDGE:
+        return "rx-bridge";
     default:
         return "none";
     }
@@ -1762,6 +1833,8 @@ static int scenario_default_frames(app_scenario s) {
         return 120;
     case SCEN_FLIGHT_LOG:
         return 60;
+    case SCEN_RX_BRIDGE:
+        return 360;
     default:
         return 60;
     }
@@ -1947,6 +2020,19 @@ static void app_apply_stick_mode(const app_ctx *ctx, mt_rc_frame *rf) {
         rf->rc_us[0] = rf->rc_us[2];
         rf->rc_us[2] = tmp;
     }
+}
+
+/* T-164: передать обновлённый RC-вход (ctx->sim.rc) в FC без полётного
+ * тика/физики: MSP_RC (Configurator, автодетект стика/режима) видит актуальные
+ * каналы в меню, паузе, неактивном и свёрнутом окне. */
+static void app_service_rc(app_ctx *ctx) {
+    if (!ctx || !ctx->sim.fc)
+        return;
+    if (ctx->uist.screen == UI_SCREEN_CALIBRATION ||
+        ctx->uist.screen == UI_SCREEN_BINDINGS)
+        return;
+    fc_set_rc(ctx->sim.fc, &ctx->sim.rc);
+    (void)fc_service_rc(ctx->sim.fc);
 }
 
 /* T-162: один тик физического RC-входа (hid_tick_begin -> hid_to_rc ->
@@ -3385,6 +3471,20 @@ static void app_apply_scenario_window_state(app_ctx *ctx, int frame_no) {
             ctx->sim_minimized = 0;
             state = "active";
         }
+    } else if (ctx->opt.scenario == SCEN_RX_BRIDGE) {
+        if (frame_no == 120) {
+            ctx->focus_lost = 1;
+            ctx->sim_minimized = 0;
+            state = "focus_lost";
+        } else if (frame_no == 200) {
+            ctx->focus_lost = 0;
+            ctx->sim_minimized = 1;
+            state = "minimized";
+        } else if (frame_no == 280) {
+            ctx->focus_lost = 0;
+            ctx->sim_minimized = 0;
+            state = "active";
+        }
     } else if (ctx->opt.scenario == SCEN_RX_ALWAYS) {
         if (frame_no == 80) {
             ctx->focus_lost = 1;
@@ -3688,6 +3788,18 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         a[i] = 1024;
     /* T-162: детерминированный сценарий «вход всегда» — значения меняются в
      * меню, полёте, паузе, неактивном и свёрнутом окне. */
+    if (ctx->opt.scenario == SCEN_RX_BRIDGE) {
+        const int block = (frame_no / 45) % 2;
+        a[0] = us_to_raw(block ? 1250 : 1750);
+        a[1] = us_to_raw(block ? 1700 : 1250);
+        a[2] = us_to_raw(block ? 1120 : 1700);
+        a[3] = us_to_raw(block ? 1800 : 1600);
+        a[4] = 2047;
+        raw_fill(&r, a);
+        r.tick_hint = (uint32_t)ctx->app_tick;
+        (void)hid_inject_sample(&r);
+        return;
+    }
     if (ctx->opt.scenario == SCEN_RX_ALWAYS) {
         if (frame_no < 26) {
             /* MAIN/LEVELS (меню): произвольный вход при отсутствии полёта. */
@@ -4886,6 +4998,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_flight_log;
         n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
+    case SCEN_RX_BRIDGE:
+        keys = g_keys_bf_bridge_start;
+        n = sizeof(g_keys_bf_bridge_start) / sizeof(g_keys_bf_bridge_start[0]);
+        break;
     default:
         break;
     }
@@ -5022,6 +5138,8 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     }
     if (steps == 0u)
         app_input_tick(ctx);
+    if (!sim_running)
+        app_service_rc(ctx);
     if (g_cpu_prof.enabled) {
         pt = mt_app_now_ns();
         pq = pt;
@@ -5117,7 +5235,7 @@ static void usage(FILE *out) {
             "none|stage4|stage4-bando|settings|settings-gfx|gfx-presets|calib|input|quit|"
             "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
              "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
-             "flight-log]\n"
+             "rx-bridge|flight-log]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -5294,6 +5412,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_CAMERA;
     else if (strcmp(s, "rx-always") == 0)
         *out = SCEN_RX_ALWAYS;
+    else if (strcmp(s, "rx-bridge") == 0)
+        *out = SCEN_RX_BRIDGE;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else
@@ -5977,6 +6097,7 @@ int main(int argc, char **argv) {
                      * обслуживаются фоново (как в оконном цикле). */
                     app_inject_frame_hid(&ctx, f + 1);
                     app_input_tick(&ctx);
+                    app_service_rc(&ctx);
                     app_bg_service(&ctx, 8);
                     app_bf_service_ui_msp(&ctx);
                     mt_app_sleep_ms(10u);
@@ -6239,6 +6360,7 @@ int main(int argc, char **argv) {
                  * FC и физический RC-вход. */
                 app_inject_frame_hid(&ctx, (int)(rendered + 1u));
                 app_input_tick(&ctx);
+                app_service_rc(&ctx);
                 app_bg_service(&ctx, 8);
                 app_bf_service_ui_msp(&ctx);
                 mt_app_sleep_ms(10u);

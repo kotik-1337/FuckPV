@@ -3161,3 +3161,34 @@ build-каталоги вне репозитория):**
   Проверено unit/e2e (`fc_sitl_bf_msp`, `mt_app_e2e`) и реальным Betaflight Configurator 10.9.0
   (`tcp://127.0.0.1:5761`): после команды `BF_BRIDGE_REBOOT requested=1` мост отвечает и
   переподключается. Golden не менялись; `include/mt_api`/`research` не трогались.
+
+
+### T-164 (2026-12-23): патч 0037 — NVM/armed save, шрифт OSD, RC-сервис в фоне
+
+- Новый патч `0037-host-hal-nvm-armed-rc-service.patch`:
+  - `src/main/msp/msp.c`: проверки `ARMING_FLAG(ARMED)` для `MSP_EEPROM_WRITE`,
+    `writeReadEeprom()`, `mspReboot()` отключены под `FC_SITL_VIRTUAL_CLOCK` — в SITL
+    «Сохранить»/«Сохранить и перезагрузить» из Configurator работают и при открытом
+    полёте/паузе (раньше меню/пауза оставляли FC armed, и сохранение молча отклонялось,
+    после перезапуска настройки терялись).
+  - `src/main/target/SITL/fc_host.c`: `bf_host_rc_service()` — инъекция RC (CRSF или MSP)
+    и обновление `rcData` через `rxFrameCheck`/`calculateRxChannelsAndUpdateFailsafe` без
+    шага планировщика/физики (`MSP_RC` в Configurator видит стик/режимы в меню, паузе,
+    неактивном/свёрнутом окне; при `tick==0` используется ненулевое виртуальное время).
+  - `src/main/target/SITL/fc_vspi.c`: `bf_host_osd_nvm_get/set` — снимок/восстановление NVM
+    виртуального MAX7456 (шрифт OSD, 13824 Б).
+- `fc_sitl_ext.h`/`fc_betaflight.c`: `fc_nvm_backend` расширен необязательными
+  `load_osd`/`store_osd` и `fc_nvm_load_osd/store_osd`; формат блоба `MTFO` + len + crc32
+  (low mt_xxh64). В `bf_boot` NVM MAX7456 восстанавливается из сохранённого шрифта (иначе
+  встроенный), при изменении поколения NVM (`MSP_OSD_CHAR_WRITE` в фоне/полёте) вызывается
+  `fc_nvm_store_osd`; `bf_init_state` синхронизирует `osd_font`. `fc_service_rc()` в
+  Betaflight вызывает `bf_host_rc_service` (cleanroom/stub — no-op).
+- `mt_app.c`: второй файл рядом с exe `betaflight_osd_font.bin` (атомарная запись `.tmp` +
+  MoveFileEx, логи `BF_OSD_FONT_LOAD/SAVED`), очистка/использование при `--no-save` как у
+  `betaflight_eeprom.bin`. Порядок загрузки: `bf_nvm_cold_boot` -> `bf_host_init`
+  (`pgResetAll` -> host-overrides -> `readEEPROM()`/`loadEEPROM()` PG-снимок) -> шрифт
+  MAX7456 из блоба (или builtin) -> `bf_init_state`.
+- Тесты: `test_fc_sitl_bf_msp` 212/0 (`test_osd_font_persist`, `test_save_while_armed`,
+  `test_rc_service_background`); `fc_sitl_bf_*`, `fc_sitl_bf_bridge` 119/0,
+  `app_bf_bridge` 53/0, `mt_app_smoke`, `mt_app_e2e`, `flight_log_e2e` PASS (BF и cleanroom).
+  Evidence: `docs/handoff/evidence/T-164/`.

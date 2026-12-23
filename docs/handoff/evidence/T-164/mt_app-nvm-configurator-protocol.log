@@ -1,0 +1,77 @@
+# T-164 evidence: real mt_app.exe (BF backend) + real Betaflight Configurator 10.9.0 protocol
+# Endpoint: TCP 127.0.0.1:<port> (manual bridge port in tests; default 5761)
+# Commands verified from Betaflight Configurator 10.9.0 main.js: MSP_SET_MODE_RANGE=35, MSP_OSD_CONFIG=84, MSP_SET_OSD_CONFIG=85, MSP_OSD_CHAR_WRITE=87, MSP_EEPROM_WRITE=250, MSP_SET_REBOOT=68, MSP_RC=105
+
+== Session 1 (port 54041): set mode range + OSD + font glyph, Save and Reboot ==
+SET_MODE_RANGE -> (62, b'')
+SET_OSD_CONFIG -> (62, b'')
+OSD_CHAR_WRITE -> (62, b'')
+MODE_RANGES (RAM) -> 000020300100283000000000
+OSD_CONFIG (RAM) -> 3103012d4c04005064008108
+EEPROM_WRITE -> (62, b'')
+SET_REBOOT -> (62, b'\x00')
+API after Save and Reboot -> (62, b'\x00\x01.')
+mt_app log:
+mt_app: BF_NVM path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin enabled=1
+mt_app: SPAWN level_y=1.200 drone_y=0.085 body_radius=0.085 grounded=1
+mt_app: COLLIDERS count=43
+mt_app: GFX_LOAD gfx_path=C:\Users\Kot\AppData\Local\Temp\gigatool\t164_evidence_work\nvm1\settings_graphics.json graphics_loaded=0 migrated=0 corrupt=0 first_run=1 warn=settings_graphics.json missing: Performance defaults in memory
+mt_app: GFX_WARN_LOAD text=settings_graphics.json missing: Performance defaults in memory
+mt_app: UI screen=main settings=default lang=0 preset=1 level=0
+mt_app: CAMERA_APPLY fov=110 tilt=30
+mt_app: GFX_APPLIED reason=init preset=performance base=performance custom=0 scale=25 quality=medium post=1 passes=5 effects=0 visibility=contrast_presharp vis_contrast=1.500 vis_presharp=1.000 window_mode=window res=1280x720 vsync=1 hud=1 osd=1 osd_mode=readable hud_scale=100 osd_alpha=80 camera=0 camera_fov=110 camera_tilt=30
+mt_app: GFX_NOTE key=gfx.note_first_run
+mt_app: GFX_FIRST_RUN preset=performance hint=1
+mt_app: GFX_TIP key=gfx.tip_preset_performance
+mt_app: HID_DEVICE_SETTINGS path=C:\Users\Kot\AppData\Local\Temp\gigatool\t164_evidence_work\nvm1\settings_hid.json loaded=0 pref_keyboard=0 device_path=- saves=0
+mt_app: CALIBRATION_LOADED path=settings_calibration.json ok=0 migrated=0 skipped=0 key=test:default kind=test shared=0 complete=1
+mt_app: CAL_STATE required=0 valid=1 blocked=0 shared=0 complete=1 found=0 center_warn=0 key=test:default kind=test
+mt_app: HID mode=synthetic profile=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-164/presets/input_profile_elrs.json keyboard_fallback=0
+mt_app: SCENARIO name=bf-bridge-save frames=700
+mt_app: RC_LIVE screen=none focus=1 minimized=0 thr_us=1500 roll_us=1500 pitch_us=1500 yaw_us=1500 arm_us=2000 live_ticks=1 live_changes=1
+mt_app: BF_PID pids=45/80/40,47/84/46,45/20/0 rates=7/7/7,67/67/67
+mt_app: RENDER_MODE scene=0 menu=1 screen=main modal=0 frame=1
+mt_app: SCREEN from=main to=settings
+mt_app: RENDER_MODE scene=0 menu=1 screen=settings modal=0 frame=7
+mt_app: BF_BRIDGE_START host=127.0.0.1 port=54041
+mt_app: BF_BRIDGE_CLIENT connected=1 port=54041
+mt_app: BF_OSD_FONT_SAVED path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_osd_font.bin bytes=13836 ok=1
+mt_app: BF_NVM_SAVED path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin bytes=2775 ok=1
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin bytes=2775
+mt_app: BF_BRIDGE_REBOOT requested=1
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin bytes=2775
+mt_app: BF_OSD_FONT_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_osd_font.bin bytes=13836
+mt_app: BF_BRIDGE_CLIENT connected=0
+NVM file: True bytes=2775 magic=b'MTBF'
+OSD font NVM file: True bytes=13836 magic=b'MTFO'
+
+== Session 2 (restart, port 54045): read back after application restart ==
+MODE_RANGES (loaded) -> 000020300100283000000000 slot1=[1, 0, 40, 48]
+OSD_CONFIG (loaded) -> 3103012d4c04005064008108 units=1 rssi_alarm=45
+mt_app log:
+mt_app: BF_NVM path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin enabled=1
+mt_app: SPAWN level_y=1.200 drone_y=0.085 body_radius=0.085 grounded=1
+mt_app: COLLIDERS count=43
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_eeprom.bin bytes=2775
+mt_app: BF_OSD_FONT_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-164\build\windows-clangcl/betaflight_osd_font.bin bytes=13836
+mt_app: GFX_LOAD gfx_path=C:\Users\Kot\AppData\Local\Temp\gigatool\t164_evidence_work\nvm2\settings_graphics.json graphics_loaded=0 migrated=0 corrupt=0 first_run=1 warn=settings_graphics.json missing: Performance defaults in memory
+mt_app: GFX_WARN_LOAD text=settings_graphics.json missing: Performance defaults in memory
+mt_app: UI screen=main settings=default lang=0 preset=1 level=0
+mt_app: CAMERA_APPLY fov=110 tilt=30
+mt_app: GFX_APPLIED reason=init preset=performance base=performance custom=0 scale=25 quality=medium post=1 passes=5 effects=0 visibility=contrast_presharp vis_contrast=1.500 vis_presharp=1.000 window_mode=window res=1280x720 vsync=1 hud=1 osd=1 osd_mode=readable hud_scale=100 osd_alpha=80 camera=0 camera_fov=110 camera_tilt=30
+mt_app: GFX_NOTE key=gfx.note_first_run
+mt_app: GFX_FIRST_RUN preset=performance hint=1
+mt_app: GFX_TIP key=gfx.tip_preset_performance
+mt_app: HID_DEVICE_SETTINGS path=C:\Users\Kot\AppData\Local\Temp\gigatool\t164_evidence_work\nvm2\settings_hid.json loaded=0 pref_keyboard=0 device_path=- saves=0
+mt_app: CALIBRATION_LOADED path=settings_calibration.json ok=0 migrated=0 skipped=0 key=test:default kind=test shared=0 complete=1
+mt_app: CAL_STATE required=0 valid=1 blocked=0 shared=0 complete=1 found=0 center_warn=0 key=test:default kind=test
+mt_app: HID mode=synthetic profile=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-164/presets/input_profile_elrs.json keyboard_fallback=0
+mt_app: SCENARIO name=bf-bridge-save frames=500
+mt_app: RC_LIVE screen=none focus=1 minimized=0 thr_us=1500 roll_us=1500 pitch_us=1500 yaw_us=1500 arm_us=2000 live_ticks=1 live_changes=1
+mt_app: BF_PID pids=45/80/40,47/84/46,45/20/0 rates=7/7/7,67/67/67
+mt_app: RENDER_MODE scene=0 menu=1 screen=main modal=0 frame=1
+mt_app: SCREEN from=main to=settings
+mt_app: RENDER_MODE scene=0 menu=1 screen=settings modal=0 frame=7
+mt_app: BF_BRIDGE_START host=127.0.0.1 port=54045
+mt_app: BF_BRIDGE_CLIENT connected=1 port=54045
+mt_app: BF_BRIDGE_CLIENT connected=0

@@ -113,11 +113,91 @@ int fc_nvm_store(const uint8_t *data, size_t len) {
     return 0;
 }
 
+/* T-164: NVM виртуального MAX7456 (шрифт OSD) — отдельный снимок,
+ * персистентный между reboot/restart. Формат блоба: "MTFO" (4), u32 len,
+ * u32 crc32-low(mt_xxh64), data[len]. */
+#define FC_OSD_NVM_BLOB_HDR 12u
+static uint8_t g_nvm_osd_cache[FC_OSD_FONT_BYTES];
+static size_t g_nvm_osd_len;
+static int g_nvm_osd_valid;
+
+static uint32_t bf_get_u32_le(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static void bf_put_u32_le(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)((v >> 8) & 0xFFu);
+    p[2] = (uint8_t)((v >> 16) & 0xFFu);
+    p[3] = (uint8_t)((v >> 24) & 0xFFu);
+}
+
+int fc_nvm_load_osd(uint8_t *out, size_t cap, size_t *out_len) {
+    if (!out || !out_len || cap == 0u)
+        return 0;
+    *out_len = 0u;
+    if (g_nvm_backend.load_osd) {
+        uint8_t raw[FC_OSD_NVM_BLOB_HDR + FC_OSD_FONT_BYTES];
+        size_t n = 0u;
+        const int rc = g_nvm_backend.load_osd(g_nvm_backend.user, raw, sizeof(raw), &n);
+        if (rc == 1 && n >= FC_OSD_NVM_BLOB_HDR) {
+            const uint32_t len = bf_get_u32_le(raw + 4u);
+            const uint32_t crc = bf_get_u32_le(raw + 8u);
+            if (raw[0] == 'M' && raw[1] == 'T' && raw[2] == 'F' && raw[3] == 'O' &&
+                len == (uint32_t)FC_OSD_FONT_BYTES &&
+                n == (size_t)FC_OSD_NVM_BLOB_HDR + (size_t)len &&
+                len <= cap) {
+                const uint32_t calc =
+                    (uint32_t)mt_xxh64(raw + FC_OSD_NVM_BLOB_HDR, (size_t)len, 0x4F534446u);
+                if (calc == crc) {
+                    memcpy(out, raw + FC_OSD_NVM_BLOB_HDR, (size_t)len);
+                    *out_len = (size_t)len;
+                    return 1;
+                }
+            }
+        }
+        if (rc < 0)
+            return -1;
+    }
+    if (g_nvm_osd_valid && g_nvm_osd_len > 0u && g_nvm_osd_len <= cap) {
+        memcpy(out, g_nvm_osd_cache, g_nvm_osd_len);
+        *out_len = g_nvm_osd_len;
+        return 1;
+    }
+    return 0;
+}
+
+int fc_nvm_store_osd(const uint8_t *data, size_t len) {
+    if (!data || len == 0u || len > sizeof(g_nvm_osd_cache))
+        return -1;
+    memcpy(g_nvm_osd_cache, data, len);
+    g_nvm_osd_len = len;
+    g_nvm_osd_valid = 1;
+    if (g_nvm_backend.store_osd) {
+        uint8_t raw[FC_OSD_NVM_BLOB_HDR + FC_OSD_FONT_BYTES];
+        const uint32_t crc =
+            (uint32_t)mt_xxh64(data, len, 0x4F534446u);
+        raw[0] = 'M';
+        raw[1] = 'T';
+        raw[2] = 'F';
+        raw[3] = 'O';
+        bf_put_u32_le(raw + 4u, (uint32_t)len);
+        bf_put_u32_le(raw + 8u, crc);
+        memcpy(raw + FC_OSD_NVM_BLOB_HDR, data, len);
+        (void)g_nvm_backend.store_osd(g_nvm_backend.user, raw,
+                                      FC_OSD_NVM_BLOB_HDR + len);
+    }
+    return 0;
+}
+
 static void bf_nvm_cold_boot(void) {
     /* Холодный старт fc_create: без файла снимок из памяти прошлого
      * экземпляра не подхватываем (изоляция тестов/новых прогонов). */
     g_nvm_cache_len = 0u;
     g_nvm_cache_valid = 0;
+    g_nvm_osd_len = 0u;
+    g_nvm_osd_valid = 0;
 }
 
 typedef struct {
@@ -157,6 +237,7 @@ struct fc_ctx {
     fc_osd_frame osd;
     uint8_t osd_font[FC_OSD_FONT_BYTES];
     uint32_t osd_nvm_gen; /* T-078: увиденное поколение NVM MAX7456 */
+    uint32_t osd_nvm_saved_gen; /* T-164: поколение, уже записанное в NVM-файл */
     /* T-012: Blackbox (чтение/порция) и MAX7456. */
     uint8_t bb_chunk[FC_BB_CHUNK_MAX];
     size_t bb_chunk_len;
@@ -280,6 +361,32 @@ static int bf_mem_reset(void) {
     return 0;
 }
 
+/* T-164: синхронизировать буфер шрифта фасада с NVM MAX7456 host-HAL. */
+static void bf_osd_sync_font_boot(fc_ctx *c) {
+    uint8_t nvm[FC_OSD_FONT_BYTES];
+    uint32_t gen = 0u;
+    if (c && bf_host_osd_nvm_get(nvm, sizeof(nvm), &gen) == 0) {
+        memcpy(c->osd_font, nvm, sizeof(c->osd_font));
+        c->osd_nvm_gen = gen;
+    }
+    if (c)
+        c->osd_nvm_saved_gen = c->osd_nvm_gen;
+}
+
+/* T-164: если глифы MAX7456 изменились (загрузка шрифта в Configurator),
+ * сохранить NVM чипа в отдельный backend-файл. */
+static void bf_osd_persist_nvm(fc_ctx *c) {
+    uint8_t nvm[FC_OSD_FONT_BYTES];
+    uint32_t gen = 0u;
+    if (!c || bf_host_osd_nvm_get(nvm, sizeof(nvm), &gen) != 0)
+        return;
+    if (gen == c->osd_nvm_saved_gen)
+        return;
+    (void)fc_nvm_store_osd(nvm, sizeof(nvm));
+    c->osd_nvm_gen = gen;
+    c->osd_nvm_saved_gen = gen;
+}
+
 static void bf_init_state(fc_ctx *c) {
     memset(&c->st, 0, sizeof(c->st));
     memset(&c->hs, 0, sizeof(c->hs));
@@ -287,6 +394,7 @@ static void bf_init_state(fc_ctx *c) {
     /* T-018: встроенный оригинальный OSD-шрифт MAX7456 (MIT, R-12). */
     memcpy(c->osd_font, fc_osd_font_builtin, sizeof(c->osd_font));
     c->osd_nvm_gen = 0u;
+    bf_osd_sync_font_boot(c);
     memset(c->bb_chunk, 0, sizeof(c->bb_chunk));
     c->bb_chunk_len = 0u;
     c->bb_read_pos = 0u;
@@ -415,9 +523,17 @@ static int bf_boot(fc_ctx *c) {
     hc.disable_airmode = g_parity_disable_airmode;
     if (bf_host_init(&hc) != 0)
         return -1;
-    /* T-078: виртуальная NVM MAX7456 стартует со встроенного шрифта (частичная
-     * загрузка через Configurator сохраняет остальные глифы). */
-    (void)bf_host_osd_font_init(fc_osd_font_builtin, FC_OSD_FONT_BYTES);
+    /* T-164: NVM MAX7456 стартует из сохранённого шрифта (загрузка шрифта в
+     * Configurator переживает reboot/restart), иначе — встроенный шрифт. */
+    {
+        uint8_t font[FC_OSD_FONT_BYTES];
+        size_t fn = 0u;
+        if (!(fc_nvm_load_osd(font, sizeof(font), &fn) == 1 && fn == FC_OSD_FONT_BYTES &&
+              bf_host_osd_nvm_set(font, fn) == 0)) {
+            (void)bf_host_osd_font_init(fc_osd_font_builtin, FC_OSD_FONT_BYTES);
+        }
+    }
+    bf_osd_sync_font_boot(c);
     return 0;
 }
 
@@ -575,6 +691,24 @@ void fc_set_rc(fc_ctx *c, const fc_rc_input *rc) {
     c->st.rc = *rc;
 }
 
+/* T-164: обновление RC-входа в Betaflight без полётного тика/физики. */
+int fc_service_rc(fc_ctx *c) {
+    uint16_t rc_bf[16];
+    if (!c)
+        return 0;
+    for (int i = 0; i < 16; i++)
+        rc_bf[i] = bf_clamp_rc(c->st.rc.rc_us[i]);
+    {
+        const uint16_t aux = bf_clamp_rc(c->st.rc.rc_us[FC_AUX_ARM_CH]);
+        if (c->st.arm_lock) {
+            if (aux <= FC_AUX_ARM_LOW)
+                c->st.arm_lock = 0u;
+            rc_bf[FC_AUX_ARM_CH] = 1000u;
+        }
+    }
+    return bf_host_rc_service(rc_bf, c->st.rc.channel_count);
+}
+
 /* T-133: приватные тестовые хуки паритетного набора (fc_parity_test_hooks.h). */
 void fc_parity_bf_set_airmode(int enabled) {
     g_parity_disable_airmode = enabled ? 0u : 1u;
@@ -640,6 +774,7 @@ static void bf_osd_update(fc_ctx *c, uint64_t cur) {
         bf_host_osd_info info;
         bf_host_osd_info_get(&info);
         bf_osd_sync_font(c, info.nvm_generation);
+        bf_osd_persist_nvm(c);
         if (info.video_ntsc) {
             flags &= (uint8_t)(~FC_OSD_FLAG_PAL & 0xFFu);
         } else {
@@ -908,6 +1043,7 @@ int fc_msp_service(fc_ctx *c) {
     if (!c || !c->cfg.msp.enabled)
         return 0;
     (void)bf_host_msp_service();
+    bf_osd_persist_nvm(c);
     if (bf_host_reboot_required()) {
         c->st.status_flags |= FC_STATUS_REBOOT_REQUIRED;
         return 1;

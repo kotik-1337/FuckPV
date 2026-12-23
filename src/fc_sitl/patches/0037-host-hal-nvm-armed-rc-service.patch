@@ -1,0 +1,121 @@
+From: FuckPV T-164
+Subject: [PATCH 0037/0037] host-hal: NVM/armed save, OSD font persist, background RC service
+
+T-164: (1) MSP_EEPROM_WRITE и MSP_SET_REBOOT в SITL выполняются и при ARMED
+(Configurator «Сохранить»/«Сохранить и перезагрузить» при открытом полёте);
+(2) fc_host.c: bf_host_rc_service — инъекция RC (CRSF/MSP) и обновление rcData
+без шага планировщика/физики (MSP_RC/автодетект стика в Configurator в меню,
+паузе, неактивном окне); (3) fc_vspi.c: bf_host_osd_nvm_get/set — снимок NVM
+виртуального MAX7456 (шрифт OSD) для персистентности в fc_sitl (отдельный
+файл betaflight_osd_font.bin, Configurator грузит глифы без EEPROM_WRITE).
+
+diff --git a/src/main/msp/msp.c b/src/main/msp/msp.c
+--- a/src/main/msp/msp.c
++++ b/src/main/msp/msp.c
+@@ -403,9 +403,11 @@
+ {
+     UNUSED(self);
+ 
++#ifndef FC_SITL_VIRTUAL_CLOCK
+     if (ARMING_FLAG(ARMED)) {
+         return;
+     }
++#endif
+ 
+     mspRebootFn(NULL);
+ }
+@@ -422,9 +424,11 @@
+ {
+     UNUSED(self);
+ 
++#ifndef FC_SITL_VIRTUAL_CLOCK
+     if (ARMING_FLAG(ARMED)) {
+         return;
+     }
++#endif
+ 
+     bf_host_nvm_user_save = 1;
+     writeEEPROM();
+@@ -3307,9 +3311,11 @@
+ 
+         break;
+     case MSP_EEPROM_WRITE:
++#ifndef FC_SITL_VIRTUAL_CLOCK
+         if (ARMING_FLAG(ARMED)) {
+             return MSP_RESULT_ERROR;
+         }
++#endif
+ 
+         // This is going to take some time and won't be done where real-time performance is needed so
+         // ignore how long it takes to avoid confusing the scheduler
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1696,6 +1696,39 @@
+     scheduler();
+ }
+ 
++/* T-164: обновление RC-входа в BF без шага планировщика/физики — используется
++ * приложением в меню/паузе/неактивном окне, чтобы MSP_RC (Configurator,
++ * автодетект стика/режима) видел актуальные каналы, а полётный тик не шёл. */
++int bf_host_rc_service(const uint16_t rc_us[16], uint8_t rc_channels) {
++    if (!rc_us) return 0;
++    if (host_rx_proto == 0u) {
++        uint16_t ch[16];
++        for (int i = 0; i < 16; i++) ch[i] = 1500u;
++        const uint8_t n = (rc_channels == 0u || rc_channels > 16u) ? 16u : rc_channels;
++        const uint8_t lim = n > host_rx_channel_count ? host_rx_channel_count : n;
++        for (uint8_t i = 0; i < lim; i++) ch[i] = rc_us[i];
++        host_crsf_send_frame(ch, (uint8_t)host_rx_channel_count);
++    } else if (host_rx_proto == 1u) {
++        uint16_t frame[MAX_SUPPORTED_RC_CHANNEL_COUNT];
++        for (int i = 0; i < MAX_SUPPORTED_RC_CHANNEL_COUNT; i++) frame[i] = 1500u;
++        const uint8_t n = rc_channels > MAX_SUPPORTED_RC_CHANNEL_COUNT
++                              ? (uint8_t)MAX_SUPPORTED_RC_CHANNEL_COUNT
++                              : (rc_channels ? rc_channels : (uint8_t)MAX_SUPPORTED_RC_CHANNEL_COUNT);
++        for (uint8_t i = 0; i < n; i++) frame[i] = rc_us[i];
++        rxMspFrameReceive(frame, MAX_SUPPORTED_RC_CHANNEL_COUNT);
++    } else {
++        return 0;
++    }
++    /* В меню/паузе bf_host_tick() не растёт (tick=0): rx.c игнорирует кадр
++     * при currentTimeUs <= suspendRxSignalUntil (0), поэтому берём ненулевое
++     * виртуальное время, не сдвигая тик полёта. */
++    timeUs_t now = micros();
++    if (now == 0u) now = 1u;
++    rxFrameCheck(now, 0);
++    (void)calculateRxChannelsAndUpdateFailsafe(now);
++    return 1;
++}
++
+ /* T-152: физический автореспавн (cb_respawn) — вернуть AHRS к ровной
+  * ориентации и сбросить накопленный I-term PID. armed/arm-lock и MSP-мост
+  * не меняются (Configurator продолжает получать MSP_ATTITUDE). */
+diff --git a/src/main/target/SITL/fc_vspi.c b/src/main/target/SITL/fc_vspi.c
+--- a/src/main/target/SITL/fc_vspi.c
++++ b/src/main/target/SITL/fc_vspi.c
+@@ -1348,6 +1348,24 @@
+     return 0;
+ }
+ 
++/* T-164: снимок NVM виртуального MAX7456 для персистентности шрифта OSD
++ * (betaflight_osd_font.bin) — Configurator загружает глифы через
++ * MSP_OSD_CHAR_WRITE без EEPROM_WRITE, поэтому NVM чипа сохраняется отдельно. */
++int bf_host_osd_nvm_get(uint8_t *out, size_t cap, uint32_t *generation) {
++    if (!g_osd.present || !out || cap < (size_t)BF_OSD_NVM_SIZE) return -1;
++    memcpy(out, g_osd.nvm, (size_t)BF_OSD_NVM_SIZE);
++    if (generation) *generation = g_osd.nvm_generation;
++    return 0;
++}
++
++int bf_host_osd_nvm_set(const uint8_t *data, size_t len) {
++    if (!g_osd.present || !data) return -1;
++    if (len != (size_t)BF_OSD_NVM_SIZE) return -1;
++    memcpy(g_osd.nvm, data, (size_t)BF_OSD_NVM_SIZE);
++    g_osd.nvm_generation++;
++    return 0;
++}
++
+ int bf_host_flash_raw_cmd(const uint8_t *tx, uint8_t *rx, int len) {
+     if (!g_flash.present || !tx || len <= 0) return -1;
+     extDevice_t dev;

@@ -796,6 +796,12 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
 /* T-152: автореспавн физики (cb_respawn) не перезагружает FC — сбрасываем
  * PID и фильтры (согласованно с ручным fc_reset для PID/фильтров), сохраняя
  * armed/arm-lock и текущую калибровку IMU. */
+/* T-164: cleanroom не имеет внешнего MSP/RX-тракта; вход уже в st->rc. */
+int fc_service_rc(fc_ctx *c) {
+    (void)c;
+    return 0;
+}
+
 int fc_on_respawn(fc_ctx *c) {
     if (!c || c->st.total_ticks == 0u)
         return 0;
