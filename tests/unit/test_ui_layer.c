@@ -5186,6 +5186,98 @@ static void test_t159_camera_fov_tilt(void) {
     ui_destroy(ctx);
 }
 
+/* T-167: стабильность live-индикаторов стиков на экране калибровки.
+ * Шум покоя ±2 отсчёта на шаге 2 (края) не должен усиливаться до полного
+ * хода (min/max шума — не диапазон) и не должен давать ложные углы/оси; кадр
+ * без новых raw-сэмплов не затирает живые каналы устаревшим tick-сэмплом;
+ * после захвата краёв бары по-прежнему отражают реальное отклонение. */
+static void test_t167_calibration_stick_stability(void) {
+    ui_state st;
+    ui_ctx *ctx;
+    ui_frame_in fi;
+    mt_tick_t t = 1000;
+    char val[64];
+    int i;
+    int c;
+
+    reset_stubs();
+    setup_cal_profile();
+    for (i = 0; i < 4; i++)
+        g_profile.deadband[i] = 0.01f;
+    ctx = new_ctx_with_defaults(&st);
+    (void)ui_go(ctx, &st, UI_SCREEN_CALIBRATION, t);
+    t += 10;
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t); /* step 0 -> 1 */
+    t += 10;
+    cal_feed(ctx, &st, &t, 1024, 1024, 1024, 1024);
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t); /* capture center -> step 2 */
+    t += 10;
+    CHECK(ctx->cal_step == 2u, "T-167: step 2 after center capture");
+
+    for (i = 0; i < 40; i++) {
+        int32_t j = (int32_t)((i & 1) ? 2 : -2);
+        cal_feed(ctx, &st, &t, 1024 + j, 1024 - j, 1024 + j, 1024 - j);
+        make_frame(&fi, t, 1280, 720);
+        CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-167: build noised step 2");
+        (void)rr_draw_list_begin(RR_PASS_UI);
+        CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-167: emit noised step 2");
+        rr_draw_list_end(&g_dl);
+        CHECK(text_line_after("ROLL", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: ROLL bar stable under center noise");
+        CHECK(text_line_after("PITCH", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: PITCH bar stable under center noise");
+        CHECK(text_line_after("THR", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: THR bar stable under center noise");
+        CHECK(text_line_after("YAW", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: YAW bar stable under center noise");
+        for (c = 0; c < 4; c++)
+            CHECK(ctx->hid_ch[c] > -1.0e-6f && ctx->hid_ch[c] < 1.0e-6f,
+                  "T-167: live channel stays neutral under noise");
+    }
+    CHECK(ctx->cal_corner_mask == 0u, "T-167: center noise captures no corners");
+    CHECK(ctx->cal_capture_mask == 0u, "T-167: center noise captures no axes");
+
+    /* Кадр без новых raw-сэмплов: устаревший tick-сэмпл (in->hid) не затирает
+     * живые каналы мастера калибровки. */
+    {
+        mt_input_sample hid;
+        ui_input_frame f;
+        memset(&hid, 0, sizeof(hid));
+        hid.connected = 1u;
+        hid.ch[0] = 0.8f;
+        hid.ch[1] = -0.8f;
+        hid.ch[2] = 0.7f;
+        hid.ch[3] = -0.6f;
+        make_input(&f, t);
+        f.hid = &hid;
+        (void)ui_update(ctx, &st, &f);
+        t += 10;
+        make_frame(&fi, t, 1280, 720);
+        CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-167: build no-raw frame");
+        (void)rr_draw_list_begin(RR_PASS_UI);
+        CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-167: emit no-raw frame");
+        rr_draw_list_end(&g_dl);
+        CHECK(text_line_after("ROLL", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: stale tick sample does not move ROLL bar");
+        CHECK(text_line_after("THR", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-167: stale tick sample does not move THR bar");
+    }
+
+    /* После захвата краёв live-бары отражают реальное отклонение (регрессия
+     * отображения/точности не допущена). */
+    cal_feed(ctx, &st, &t, 2047, 0, 1024, 1024);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-167: build captured edges");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-167: emit captured edges");
+    rr_draw_list_end(&g_dl);
+    CHECK(text_line_after("ROLL", val, sizeof(val)) && strcmp(val, "2000") == 0,
+          "T-167: ROLL bar reaches +1 after edge capture");
+    CHECK(text_line_after("PITCH", val, sizeof(val)) && strcmp(val, "1000") == 0,
+          "T-167: PITCH bar reaches -1 after edge capture");
+    ui_destroy(ctx);
+}
+
 /* T-161: FPS в заголовке MAIN после подписи `RU/EN · OSD 30×16 · F3`,
  * учёт show_fps, RU/EN, 640×360 без overflow, без дублирования в FLIGHT. */
 static void test_t161_header_fps(void) {
@@ -5307,6 +5399,7 @@ int main(void) {
     test_t150_ui_device_name_and_cal_notice();
     test_t149_loading_progress_ui();
     test_t153_calibration_targets();
+    test_t167_calibration_stick_stability();
     test_t159_camera_fov_tilt();
     test_t161_header_fps();
     test_tips_and_pointer();

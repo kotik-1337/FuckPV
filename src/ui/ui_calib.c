@@ -878,6 +878,22 @@ int ui_cal_next_dir(const struct ui_ctx *ctx) {
     return -1;
 }
 
+/* T-167: минимальный размах захваченных краёв (та же доля логического
+ * диапазона, что и порог захвата краёв UI_CAL_EDGE_SPAN_FRAC). Пока размах
+ * меньше, min/max — это шум покоя в ±1..3 отсчёта; нормировать по ним живой
+ * индикатор нельзя — 1 отсчёт шума превращается в полный ход ±1 (дребезг баров
+ * и ложные углы). В этом случае используются края профиля/логического
+ * диапазона вокруг захваченного центра. */
+static int ui_cal_span_valid(int32_t span, int32_t lmin, int32_t lmax) {
+    int32_t thresh;
+    if (span <= 0)
+        return 0;
+    thresh = (int32_t)((float)(lmax - lmin) * UI_CAL_EDGE_SPAN_FRAC);
+    if (thresh < 4)
+        thresh = 4;
+    return span >= thresh;
+}
+
 static float ui_cal_channel_value(const struct ui_ctx *ctx, const hid_profile *prof, int c,
                                   const hid_raw_sample *r) {
     int axis;
@@ -901,7 +917,7 @@ static float ui_cal_channel_value(const struct ui_ctx *ctx, const hid_profile *p
     ce = prof->center[c];
     if (ctx && ctx->cal_running && ctx->cal.has_center && axis < (int)ctx->cal.axis_count) {
         ce = ui_cal_norm_axis(ctx->cal.center[axis], lmin, lmax);
-        if (ctx->cal.max[axis] > ctx->cal.min[axis]) {
+        if (ui_cal_span_valid(ctx->cal.max[axis] - ctx->cal.min[axis], lmin, lmax)) {
             mn = ui_cal_norm_axis(ctx->cal.min[axis], lmin, lmax);
             mx = ui_cal_norm_axis(ctx->cal.max[axis], lmin, lmax);
         } else {
@@ -1284,11 +1300,13 @@ static void ui_cal_step2_capture(struct ui_ctx *ctx, uint32_t tick) {
 
 static float ui_cal_deflection(const struct ui_ctx *ctx, int axis, int32_t raw, int8_t *sign) {
     int32_t lmin, lmax, center, ref;
+    int have_edges;
     float t;
     ui_cal_axis_range(&ctx->cal_profile, axis, &lmin, &lmax);
     center = ctx->cal.center[axis];
+    have_edges = ui_cal_span_valid(ctx->cal.max[axis] - ctx->cal.min[axis], lmin, lmax);
     if (raw >= center) {
-        if (ctx->cal.max[axis] > center)
+        if (have_edges && ctx->cal.max[axis] > center)
             ref = ctx->cal.max[axis] - center;
         else if (lmax > center)
             ref = lmax - center;
@@ -1302,7 +1320,7 @@ static float ui_cal_deflection(const struct ui_ctx *ctx, int axis, int32_t raw, 
         if (sign)
             *sign = 1;
     } else {
-        if (ctx->cal.min[axis] < center)
+        if (have_edges && ctx->cal.min[axis] < center)
             ref = center - ctx->cal.min[axis];
         else if (center > lmin)
             ref = center - lmin;

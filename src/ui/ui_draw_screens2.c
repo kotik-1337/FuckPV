@@ -1392,7 +1392,13 @@ void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_fr
                 ui_d_quad(ctx, 512.0f + 160.0f + 156.0f * norm, y + 2.0f, -156.0f * norm, 10.0f,
                           UI_COL_CYAN, UI_LAYER_CONTENT + 1u);
             buf[0] = '\0';
-            ui_s2_cat_int(buf, sizeof(buf), (int32_t)(1500.0f + v * 500.0f));
+            /* T-167: округление как в hid_to_rc (без смещения -1 мкс на
+             * центре из-за усечения) и стабильное число при шуме ±1 отсчёт. */
+            {
+                float usf = 1500.0f + v * 500.0f;
+                int32_t us = (int32_t)(usf >= 0.0f ? usf + 0.5f : usf - 0.5f);
+                ui_s2_cat_int(buf, sizeof(buf), us);
+            }
             ui_d_text_clip(ctx, 842.0f, y + 1.0f, 64.0f, buf, 1, UI_COL_HI, UI_LAYER_CONTENT, 0, 0u,
                            NULL);
         }
