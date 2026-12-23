@@ -1,0 +1,25 @@
+# T-164 evidence: MSP_RC (Configurator auto-detect stick/mode) with menu/inactive/minimized window, no flight tick
+# Scenario rx-bridge (synthetic HID input changing every 45 frames); mt_app.exe BF backend
+
+port=54047
+t=0.00s MSP_RC roll/pitch/c2/c3=[1252, 1696, 1798, 1120] log_states=[]
+t=0.35s MSP_RC roll/pitch/c2/c3=[1252, 1696, 1798, 1120] log_states=[]
+t=0.70s MSP_RC roll/pitch/c2/c3=[1746, 1252, 1595, 1700] log_states=[]
+t=1.05s MSP_RC roll/pitch/c2/c3=[1746, 1252, 1595, 1700] log_states=[]
+t=1.40s MSP_RC roll/pitch/c2/c3=[1746, 1252, 1595, 1700] log_states=['mt_app: WINDOW_STATE state=focus_lost frame=120']
+t=1.75s MSP_RC roll/pitch/c2/c3=[1252, 1696, 1798, 1120] log_states=['mt_app: WINDOW_STATE state=focus_lost frame=120']
+t=2.10s MSP_RC roll/pitch/c2/c3=[1252, 1696, 1798, 1120] log_states=['mt_app: WINDOW_STATE state=focus_lost frame=120']
+t=2.45s MSP_RC roll/pitch/c2/c3=[1746, 1252, 1595, 1700] log_states=['mt_app: WINDOW_STATE state=minimized frame=200']
+t=2.80s MSP_RC roll/pitch/c2/c3=[1252, 1696, 1798, 1120] log_states=['mt_app: WINDOW_STATE state=minimized frame=200']
+mt_app log (selected):
+mt_app: SCENARIO name=rx-bridge frames=360
+mt_app: RC_LIVE screen=none focus=1 minimized=0 thr_us=1700 roll_us=1747 pitch_us=1253 yaw_us=1596 arm_us=2000 live_ticks=1 live_changes=1
+mt_app: RC_LIVE screen=settings focus=1 minimized=0 thr_us=1120 roll_us=1253 pitch_us=1697 yaw_us=1798 arm_us=2000 live_ticks=5867 live_changes=2
+mt_app: BF_BRIDGE_START host=127.0.0.1 port=54047
+mt_app: BF_BRIDGE_CLIENT connected=1 port=54047
+mt_app: RC_LIVE screen=settings focus=1 minimized=0 thr_us=1700 roll_us=1747 pitch_us=1253 yaw_us=1596 arm_us=2000 live_ticks=11867 live_changes=3
+mt_app: WINDOW_STATE state=focus_lost frame=120
+mt_app: RC_LIVE screen=settings focus=0 minimized=0 thr_us=1120 roll_us=1253 pitch_us=1697 yaw_us=1798 arm_us=2000 live_ticks=17867 live_changes=4
+mt_app: RC_LIVE screen=settings focus=0 minimized=0 thr_us=1700 roll_us=1747 pitch_us=1253 yaw_us=1596 arm_us=2000 live_ticks=23867 live_changes=5
+mt_app: WINDOW_STATE state=minimized frame=200
+mt_app: RC_LIVE screen=settings focus=1 minimized=1 thr_us=1120 roll_us=1253 pitch_us=1697 yaw_us=1798 arm_us=2000 live_ticks=26559 live_changes=6
