@@ -237,6 +237,24 @@ def write_atomic_text(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
+def _interrupted_process() -> dict:
+    return {
+        "stdout": "",
+        "stderr": "",
+        "returncode": None,
+        "timed_out": False,
+        "launch_error": None,
+        "interrupted": True,
+        "duration_ms": 0.0,
+    }
+
+
+def planned_run_counts(plan: dict, repeats: int, warmup: int) -> tuple[int, int]:
+    measured = int(plan["config_count"]) * int(repeats)
+    total = measured + max(0, int(warmup))
+    return measured, total
+
+
 def run_mt_app(cmd: list[str], cwd: Path, timeout: float) -> dict:
     start = time.perf_counter()
     try:
@@ -278,11 +296,14 @@ def run_mt_app(cmd: list[str], cwd: Path, timeout: float) -> dict:
             "launch_error": str(exc),
             "duration_ms": round((time.perf_counter() - start) * 1000.0, 3),
         }
+    except KeyboardInterrupt:
+        proc = _interrupted_process()
+        proc["duration_ms"] = round((time.perf_counter() - start) * 1000.0, 3)
+        return proc
 
 
 def _print_plan_summary(plan: dict, scenario: str, frames: int, repeats: int, warmup: int) -> None:
-    measured = plan["config_count"] * repeats
-    total = measured + max(0, warmup)
+    measured, total = planned_run_counts(plan, repeats, warmup)
     print(
         f"plan={plan['plan_id']} v{plan['plan_version']} configs={plan['config_count']} "
         f"repeats={repeats} warmup={warmup} measured_runs={measured} total_runs={total}"
@@ -301,8 +322,12 @@ def _print_plan_summary(plan: dict, scenario: str, frames: int, repeats: int, wa
         print("minor_bundles_missing=" + ",".join(plan["missing_minor_bundles"]))
 
 
-def _print_list(plan: dict) -> None:
+def _print_list(plan: dict, repeats: int, warmup: int) -> None:
     print(f"plan: {plan['plan_id']} (version {plan['plan_version']}) configs={plan['config_count']}")
+    measured, total = planned_run_counts(plan, repeats, warmup)
+    print(
+        f"repeats={repeats} warmup={warmup} measured_runs={measured} total_runs={total}"
+    )
     if plan.get("description"):
         print(f"description: {plan['description']}")
     print(f"major_settings={len(core.DIMENSION_NAMES)} minor_settings={len(core.MINOR_SETTING_NAMES)}")
@@ -418,7 +443,11 @@ def _execute_and_log(
     overrides = core.cli_overrides(config, scenario, frames)
     ts, epoch_ms = core.now_timestamp()
 
-    proc = run_mt_app(cmd, work_dir, timeout)
+    try:
+        proc = run_mt_app(cmd, work_dir, timeout)
+    except KeyboardInterrupt:
+        proc = _interrupted_process()
+    interrupted = bool(proc.get("interrupted"))
     parsed = core.parse_mt_app_output(
         proc["stdout"], proc["stderr"], proc["returncode"], proc["timed_out"]
     )
@@ -426,6 +455,10 @@ def _execute_and_log(
         parsed["status"] = "launch_error"
         parsed["error_tag"] = None
         parsed["error"] = proc["launch_error"]
+    if interrupted:
+        parsed["status"] = "interrupted"
+        parsed["error_tag"] = None
+        parsed["error"] = "interrupted"
     record = {
         "record": "run",
         "schema": core.RUN_SCHEMA,
@@ -472,6 +505,8 @@ def _execute_and_log(
         f"rep={repeat} rc={proc['returncode']} status={parsed['status']} ts={ts}{extra}",
         flush=True,
     )
+    if interrupted:
+        raise KeyboardInterrupt
     return parsed["status"]
 
 
@@ -487,7 +522,10 @@ def _execute_config(
 ) -> tuple[dict, dict]:
     write_atomic_text(work_dir / "settings_graphics.json", core.settings_graphics_text(config["settings"]))
     cmd = core.build_run_command(exe, data_dir, work_dir, config, scenario, frames, extra_args)
-    proc = run_mt_app(cmd, work_dir, timeout)
+    try:
+        proc = run_mt_app(cmd, work_dir, timeout)
+    except KeyboardInterrupt:
+        proc = _interrupted_process()
     parsed = core.parse_mt_app_output(
         proc["stdout"], proc["stderr"], proc["returncode"], proc["timed_out"]
     )
@@ -495,6 +533,10 @@ def _execute_config(
         parsed["status"] = "launch_error"
         parsed["error_tag"] = None
         parsed["error"] = proc["launch_error"]
+    if proc.get("interrupted"):
+        parsed["status"] = "interrupted"
+        parsed["error_tag"] = None
+        parsed["error"] = "interrupted"
     return proc, parsed
 
 
@@ -510,8 +552,7 @@ def _run_short(
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "runs_short.csv"
     need_header = not log_path.exists() or log_path.stat().st_size == 0
-    measured_total = plan["config_count"] * args.repeats
-    total = measured_total + args.warmup
+    measured_total, total = planned_run_counts(plan, args.repeats, args.warmup)
     counts: dict[str, int] = {}
     print(
         f"gfx_bench[short]: file={log_path} configs={plan['config_count']} "
@@ -548,6 +589,8 @@ def _run_short(
                             f"[{seq}/{total}] warmup rc={proc['returncode']} status={status}",
                             flush=True,
                         )
+                        if proc.get("interrupted"):
+                            raise KeyboardInterrupt
                 for repeat in range(1, args.repeats + 1):
                     for cfg in plan["configs"]:
                         seq += 1
@@ -567,6 +610,8 @@ def _run_short(
                             + (f" fps={fps}" if fps is not None else ""),
                             flush=True,
                         )
+                        if proc.get("interrupted"):
+                            raise KeyboardInterrupt
             except KeyboardInterrupt:
                 csv_fh.flush()
                 print("gfx_bench[short]: interrupted; partial rows saved", file=sys.stderr)
@@ -634,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.list:
-        _print_list(plan)
+        _print_list(plan, args.repeats, args.warmup)
         return 0
 
     exe = resolve_exe(args.exe).resolve()
@@ -713,8 +758,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(header, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
-    measured_total = plan["config_count"] * args.repeats
-    total = measured_total + args.warmup
+    measured_total, total = planned_run_counts(plan, args.repeats, args.warmup)
     counts: dict[str, int] = {}
 
     print(
