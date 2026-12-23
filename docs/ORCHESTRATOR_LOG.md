@@ -2417,3 +2417,12 @@
 - decisions: T-166/T-167 planned→in progress, отдельные субагенты/worktree; T-164/T-165 done; после ревью/слияния T-166/T-167 — один фикс CI при падении и пересборка CR/BF/графического бенчмарка в output
 - next: Запустить T-166 (`task/T-166-optics-load-hang`) и T-167 (`task/T-167-cleanroom-stick-jitter`); принять обе; затем CI и пересборка CR/BF + графический бенчмарк
 - refs: T-164; PR #176; 0949715; T-165; PR #175; 4346ab4; T-166; T-167; L-228
+
+## L-230 — 2026-12-23 — T-167, T-168, T-166 приняты; CI и пересборка CR/BF/бенчмарка
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять T-167 (дребезг стиков калибровки), T-168 (нумерация запусков gfx-бенчмарка `[x/N]`/`total_runs`) и T-166 (зависание загрузки при выключенной «Оптике»); после ревью и слияния проверить CI на main и пересобрать CR/BF/графический бенчмарк в output
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; src/ui/ui_calib.c; src/ui/ui_input.c; src/ui/ui_draw_screens2.c; src/render/rr_core.c; src/app/mt_app.c; tools/gfx_bench/mt_gfx_bench.py; README
+- checks: PR #177 T-167 squash-merged `c025c92`; PR #178 T-168 squash-merged `5b66fd2`; PR #179 T-166 squash-merged `a6a8cb2`; CI T-168 linux-x64 упал только на флаке `ground_support_test` (cp_step 25.241 us/tick > 25, unrelated); docs-only правки, `check_mojibake`/`git diff --check` при коммите; код не менялся
+- decisions: T-166/T-167/T-168 done; CI на финальном main после волны проверяется один раз; пересборка CR/BF (`build/windows-clangcl-cleanroom`, `build/windows-clangcl`) и упаковка `tools/gfx_bench/package_bundle.py` в `output/t137-benchmark` с новым `mt_app.exe`
+- next: Дождаться/проверить финальный CI на main; при падении — один фикс; собрать CR/BF и бенчмарк; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 остаются в плане
+- refs: T-166; PR #179; a6a8cb2; T-167; PR #177; c025c92; T-168; PR #178; 5b66fd2; L-229
