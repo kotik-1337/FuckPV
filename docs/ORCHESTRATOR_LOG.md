@@ -2480,3 +2480,12 @@
 - decisions: Продуктовые/архитектурные решения не приняты (только рекомендации); зафиксировано расхождение с `01_levels_common` §2 п.10: `MATL.diffuse_tex`/`detail_tex` в TOOL_VERSION 1.5.0 резолвятся при `--asset-dir` (`tools/mtlvl_build.py:1673-1689`)
 - next: Принять/завершить Q4, обновить индекс и STATUS, закоммитить в `creative-research`; при восстановлении квоты провайдера — независимое ревью отчётов субагентом
 - refs: L-001..L-003-creative-research; `docs/DEEP_RESEARCHER.md` §6
+
+## L-005-creative-research — 2026-12-23 — Принят RESEARCH-004 (PR #186); Creative Research по 4 вопросам завершён
+- actor: orchestrator (opencode/hy4-flash-free/high) + Deep Researcher (`opencode/deepseek-v4.1-flash-free`, T3/high)
+- task: Ревью PR #186 (`research/04-mtlvl-location-gaps-creative-research` → `creative-research`): 450 строк отчёта + `gap_matrix.json` (26 строк G-01…G-26), сверка ключевых выводов с кодом, squash-merge, исправление 9 LLM-артефактов в Q1–Q4, обновление индекса и STATUS
+- files: `docs/current_research/04_mtlvl_location_gaps-creative-research/{report.md,gap_matrix.json}`, `docs/current_research/README.md`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, правки Q1–Q3 `report.md`
+- checks: `python -m json.tool gap_matrix.json` → PASS; `python scripts/check_mojibake.py` → PASS (761 файлов, после исправления 9 артефактов); `git diff --check` → PASS; `git merge --squash origin/research/04-...` → конфликтов нет; Q4: read-only `mtlvl_build.py info --json` по обоим уровням, рантайм/GPU/golden не запускались (явно отмечено в §11)
+- decisions: Приняты 4 отчёта статуса `review` как вход для PO/оркестратора; продуктовые/архитектурные решения и ADR не принимались; Q4 зафиксировал 4 P0-разрыва (WebGL1-текстуры, коллизии/OOB, неактивированные возможности, рассогласованные лимиты), 9 открытых вопросов в Приложении B; базовая ветка `creative-research` опубликована на origin субагентом без изменения содержимого
+- next: Передать сводку и открытые вопросы product-owner; по решению PO сформулировать ADR/задачи (T-LOC-01…T-LOC-11); при восстановлении квоты провайдера — независимое ревью отчётов
+- refs: PR #186; commit `7f3472c4` (ветка Q4); L-001..L-004-creative-research; `docs/DEEP_RESEARCHER.md` §6
