@@ -2462,3 +2462,12 @@
 - decisions: T-174 done; T-169/T-170/T-171/T-172/T-173 done; output содержит переносимые сборки с ресурсами рядом с exe и бенчмарк с data-dir; все runtime-пути больше не зашиты абсолютно
 - next: Дождаться зелёного CI на main; передать PO `output/cr-bf-2026-12-23/{cleanroom,betaflight}` и `output/t137-benchmark`; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
 - refs: T-174; PR #188; c27f58d; PR #189; 369cfd7; PR #190; e8c5976; output/cr-bf-2026-12-23; output/t137-benchmark; L-233
+
+## L-235 — 2026-12-23 — Запланированы и начаты T-175/T-176 (HUD), RESEARCH-011 (creative-research) и RESEARCH-012 (полный JSON→YAML)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По новому запросу PO: (1) исправить баг зависимости масштаба/текста HUD от «внутреннего масштаба» (T-175); (2) перенести «HUD в полёте» на экран «Интерфейс» и скрывать весь HUD при ВЫКЛ, кроме F3-статистики (T-176); (3) слить `creative-research` в main как ОДИН общий ресерч с уникальным номером RESEARCH-011; (4) провести research полного перехода JSON→YAML с пулом задач/stage (RESEARCH-012); после всех задач один фикс CI и пересборка CR/BF/бенчмарка
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktrees wt_T-175, wt_RESEARCH-011, wt_RESEARCH-012
+- checks: docs-only; созданы ветки/worktree от main `433d314`; `check_mojibake`/`git diff --check` при коммите
+- decisions: T-175+T-176 — один субагент/ветка (HUD/UI пересекаются); RESEARCH-011 — консолидация creative-research в один отчёт `11_creative_research` с ID RESEARCH-011-creative-research; RESEARCH-012 — отдельный Deep Researcher; после слияния всех — один прогон/фикс CI и сборка переносимых CR/BF/бенчмарка в output
+- next: Дождаться/принять PR T-175/176, RESEARCH-011, RESEARCH-012; затем CI и сборка output
+- refs: T-175; T-176; RESEARCH-011; RESEARCH-012; PR #182; L-234
