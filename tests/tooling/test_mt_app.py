@@ -294,6 +294,13 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"snr_set_db={extract_field(basic_out, 'snr_set_db')} (want 40.00)")
     chk.check(_num(basic_out, "snr_manual") == 0,
               f"headless basic: snr_manual={extract_field(basic_out, 'snr_manual')}")
+    # T-159: дефолтная камера FOV 110° / tilt 30° применяется к рендер-камере.
+    chk.check("CAMERA_APPLY fov=110 tilt=30" in basic_out and
+              extract_field(basic_out, "gfx_camera_fov") == "110" and
+              extract_field(basic_out, "gfx_camera_tilt") == "30",
+              f"headless basic: camera defaults wrong "
+              f"(fov={extract_field(basic_out, 'gfx_camera_fov')} "
+              f"tilt={extract_field(basic_out, 'gfx_camera_tilt')})")
     # T-117/T-114: окно/масштаб независимы от пресетов; дефолт Performance — 25 %.
     chk.check(extract_field(basic_out, "window_mode") == "window" and
               extract_field(basic_out, "internal_scale_pct") == "25",
@@ -1459,6 +1466,12 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"tune_zero={extract_field(out, 'fc_tune_zero')})")
     chk.check(extract_field(out, "demo_sticks") == "0",
               "e2e stage4: demo_sticks marker != 0")
+    # T-159: в полёте FOV 110°/tilt 30° реально доходят до rr_camera.
+    chk.check(extract_field(out, "cam_fov") == "110.00" and
+              extract_field(out, "cam_tilt") == "30.00",
+              f"e2e stage4: camera FOV/tilt not applied "
+              f"(cam_fov={extract_field(out, 'cam_fov')} "
+              f"cam_tilt={extract_field(out, 'cam_tilt')}, want 110.00/30.00)")
     # T-149: загрузка уровня показывает реальные этапы/прогресс 0->100% и завершается полётом.
     validate_load_progress(chk, out, "e2e stage4")
 
@@ -2027,6 +2040,99 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"preset={extract_field(out, 'gfx_preset')})")
     chk.check(cgfx.read_text(encoding="utf-8") == "{broken gfx json\n",
               "e2e gfx corrupt: corrupt file was overwritten")
+
+    # T-159: FOV/tilt камеры — настройки DRONE (строки 9/10), стрелки в полёте,
+    # пауза не меняет камеру, сохранение/загрузка, пределы и миграция.
+    cam_dir = work / "camera_settings"
+    cam_dir.mkdir(parents=True, exist_ok=True)
+    cam_settings = cam_dir / "settings_ui.json"
+    cam_gfx = cam_dir / "settings_graphics.json"
+    for p in (cam_settings, cam_gfx, cam_dir / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "camera", "--frames", "260",
+             "--width", "640", "--height", "360", "--settings", str(cam_settings)],
+            work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"e2e camera rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=camera frames=260" in out, "e2e camera: scenario/frames")
+    chk.check("SCREEN from=settings to=main" in out and
+              "SCREEN from=levels to=flight" in out,
+              "e2e camera: navigation settings->flight missing")
+    chk.check(out.count("CAMERA_MANUAL") == 6,
+              f"e2e camera: CAMERA_MANUAL count={out.count('CAMERA_MANUAL')} (want 6)")
+    chk.check(extract_field(out, "gfx_camera_fov") == "112" and
+              extract_field(out, "gfx_camera_tilt") == "32" and
+              extract_field(out, "cam_fov") == "112.00" and
+              extract_field(out, "cam_tilt") == "32.00" and
+              extract_field(out, "cam_manual") == "6" and
+              "nan=0" in out and "ui_dropped=0" in out,
+              f"e2e camera: final camera wrong "
+              f"(gfx={extract_field(out, 'gfx_camera_fov')}/{extract_field(out, 'gfx_camera_tilt')} "
+              f"rr={extract_field(out, 'cam_fov')}/{extract_field(out, 'cam_tilt')} "
+              f"manual={extract_field(out, 'cam_manual')})")
+    # В паузе RIGHT возобновил полёт, камера не изменилась (6 изменений: 4 в полёте
+    # до паузы + 2 после возобновления; стрелки в паузе не считаются).
+    chk.check("CAMERA_MANUAL fov=113 tilt=32" in out and
+              "CAMERA_MANUAL fov=113 tilt=33" in out and
+              "CAMERA_MANUAL fov=112 tilt=33" in out and
+              "CAMERA_MANUAL fov=112 tilt=32" in out,
+              "e2e camera: expected flight FOV/tilt sequence missing")
+    chk.check(cam_gfx.exists(), "e2e camera: settings_graphics.json not saved")
+    try:
+        cj = json.loads(cam_gfx.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        cj = {}
+        chk.check(False, f"e2e camera: settings_graphics.json invalid: {exc}")
+    cs = cj.get("settings", {}) if isinstance(cj, dict) else {}
+    chk.check(cj.get("format_version") == 1 and
+              cs.get("camera_fov_deg") == 112 and cs.get("camera_tilt_deg") == 32,
+              f"e2e camera: saved FOV/tilt wrong (fov={cs.get('camera_fov_deg')} "
+              f"tilt={cs.get('camera_tilt_deg')})")
+    # Перезапуск с теми же настройками: FOV 112°/tilt 32° загружаются и применяются.
+    r = run([app, "--headless", "--frames", "3", "--settings", str(cam_settings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "gfx_loaded=1" in out and
+              "CAMERA_APPLY fov=112 tilt=32" in out and
+              extract_field(out, "gfx_camera_fov") == "112" and
+              extract_field(out, "gfx_camera_tilt") == "32",
+              f"e2e camera: reload after restart wrong "
+              f"(fov={extract_field(out, 'gfx_camera_fov')} "
+              f"tilt={extract_field(out, 'gfx_camera_tilt')})")
+    # Клампы при загрузке (999/-5 -> 150/0) и отсутствие FOV/tilt -> 110/30.
+    clamp_dir = work / "camera_clamp"
+    clamp_dir.mkdir(parents=True, exist_ok=True)
+    csettings = clamp_dir / "settings_ui.json"
+    csettings.write_text('{"format_version": 1}\n', encoding="utf-8")
+    (clamp_dir / "settings_graphics.json").write_text(
+        '{"format_version": 1, "preset": "performance", "settings": '
+        '{"camera_fov_deg": 999, "camera_tilt_deg": -5}}\n', encoding="utf-8")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(csettings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "CAMERA_APPLY fov=150 tilt=0" in out and
+              extract_field(out, "gfx_camera_fov") == "150" and
+              extract_field(out, "gfx_camera_tilt") == "0",
+              f"e2e camera clamp wrong (fov={extract_field(out, 'gfx_camera_fov')} "
+              f"tilt={extract_field(out, 'gfx_camera_tilt')})")
+    legacy_dir = work / "camera_legacy"
+    legacy_dir.mkdir(parents=True, exist_ok=True)
+    lsettings2 = legacy_dir / "settings_ui.json"
+    lsettings2.write_text('{"format_version": 1}\n', encoding="utf-8")
+    (legacy_dir / "settings_graphics.json").write_text(
+        '{"format_version": 1, "preset": "balanced"}\n', encoding="utf-8")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(lsettings2)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "CAMERA_APPLY fov=110 tilt=30" in out and
+              extract_field(out, "gfx_camera_fov") == "110" and
+              extract_field(out, "gfx_camera_tilt") == "30" and
+              extract_field(out, "gfx_preset") == "balanced",
+              f"e2e camera legacy defaults wrong "
+              f"(fov={extract_field(out, 'gfx_camera_fov')} "
+              f"tilt={extract_field(out, 'gfx_camera_tilt')} "
+              f"preset={extract_field(out, 'gfx_preset')})")
 
     # Legacy settings_ui.json с секцией graphics (T-098) мигрирует один раз.
     ldir = work / "gfx_legacy"
