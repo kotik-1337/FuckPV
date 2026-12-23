@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-22",
+  "environment": "Windows x64, Python 3.12.4, PyYAML 6.0.5 (CSafeLoader available)",
+  "method": "read-only inputs from repo + output/bando-level.yaml; probes in C:/Users/Kot/AppData/Local/Temp/gigatool/yaml_probe",
+  "levels": {
+    "race_ring": {
+      "json_bytes": 72180,
+      "canonical_json_bytes": 36238,
+      "source_hash": "0xd8405dad2886210c",
+      "yaml_block_width100_bytes": 43463,
+      "yaml_flow_width120_bytes": 38470,
+      "yaml_flow_width120_short_anchors_bytes": 28828,
+      "anchors": 14,
+      "aliases": 104,
+      "maximal_duplicate_canonical_bytes": 11671,
+      "maximal_duplicate_share_pct": 32.2,
+      "duplicate_groups": 45,
+      "json_tokens_chars_per_4": 18018,
+      "yaml_flow_tokens_chars_per_4": 9591,
+      "yaml_anchors_tokens_chars_per_4": 7180,
+      "json_tokens_word_punct": 17605,
+      "yaml_flow_tokens_word_punct": 11367,
+      "yaml_anchors_tokens_word_punct": 8654,
+      "parse_json_ms": 0.65,
+      "parse_yaml_csafe_ms": 14.34,
+      "parse_yaml_pure_py_ms": 133.63,
+      "parse_yaml_restricted_ms": 126.1
+    },
+    "bando": {
+      "json_bytes": 172020,
+      "canonical_json_bytes": 80728,
+      "source_hash": "0x0b8842e57011ca06",
+      "yaml_block_width100_bytes": 101821,
+      "yaml_flow_width120_bytes": 90120,
+      "yaml_flow_width120_short_anchors_bytes": 67731,
+      "anchors": 25,
+      "aliases": 330,
+      "maximal_duplicate_canonical_bytes": 30955,
+      "maximal_duplicate_share_pct": 38.3,
+      "duplicate_groups": 57,
+      "json_tokens_chars_per_4": 43005,
+      "yaml_flow_tokens_chars_per_4": 22530,
+      "yaml_anchors_tokens_chars_per_4": 16933,
+      "json_tokens_word_punct": 40271,
+      "yaml_flow_tokens_word_punct": 26062,
+      "yaml_anchors_tokens_word_punct": 19245,
+      "parse_json_ms": 1.24,
+      "parse_yaml_csafe_ms": 34.59,
+      "parse_yaml_pure_py_ms": 320.62,
+      "parse_yaml_restricted_ms": 292.3
+    },
+    "example_level_1_0": {
+      "json_bytes": 40581,
+      "canonical_json_bytes": 18789,
+      "source_hash": "0xe60c85054bfe1557",
+      "yaml_block_width100_bytes": 23638,
+      "yaml_flow_width120_bytes": 20399,
+      "yaml_flow_width120_short_anchors_bytes": 17775
+    },
+    "po_convert_output_bando_level_yaml": {
+      "bytes": 90120,
+      "exact_reproduction": "yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, default_flow_style=None, width=120)",
+      "canonical_json_bytes": 80728,
+      "source_hash": "0x0b8842e57011ca06"
+    }
+  },
+  "compile_check": {
+    "race_ring_temp_no_assets": {
+      "from_json_bytes": 20232,
+      "from_yaml_bytes": 20232,
+      "byte_identical": true,
+      "content_hash": "0x76e706ab582f4aa3",
+      "source_hash": "0xd8405dad2886210c"
+    },
+    "bando_temp_no_assets": {
+      "from_json_bytes": 39560,
+      "from_yaml_bytes": 39560,
+      "byte_identical": true,
+      "content_hash": "0x9103fff16c5ccb98",
+      "source_hash": "0x0b8842e57011ca06"
+    },
+    "note": "committed .mtlvl includes generated assets and lightmaps; source_hash matches committed header for both levels"
+  },
+  "bomb_test": {
+    "yaml_bytes": 291,
+    "canonical_json_bytes": 196653,
+    "amplification": 676,
+    "safe_load_ms": 1.52,
+    "canonical_json_ms": 50.73
+  }
+}

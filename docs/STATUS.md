@@ -1,5 +1,22 @@
 ﻿# STATUS.md — доска оркестратора
 
+## Рабочая ветка `hy4-yaml-research` (2026-12-22, оркестратор Hy4 Flash / T3)
+
+- **Родительская ветка:** `hy4-yaml-research` от `origin/main` `e876c5d` (запушена, `main` не изменяется); worktree `C:/Users/Kot/AppData/Local/Temp/gigatool/wt_hy4-yaml-research`.
+- **Локальная нумерация (§0.4):** `RESEARCH-001-hy4-yaml-research`, `L-001-hy4-yaml-research`; при слиянии в `main` сопоставить `RESEARCH-001-hy4-yaml-research` → глобальному `RESEARCH-10` (`L-200`).
+- **Доска задач ветки:**
+
+| ID | Задача | Зона | Зависимости | Статус |
+|---|---|---|---|---|
+| `RESEARCH-001-hy4-yaml-research` | Исследование перевода описания уровней с JSON на YAML (полный переход vs dual-format; размер, ИИ-генерация, копипаст; плюсы/минусы; техническая реализация и миграция) | `docs/current_research/01_yaml_levels-hy4-yaml-research/` | `RESEARCH-10` (L-200), `RESEARCH-01` | **done** — 2026-12-22, PR #164 (squash `032c726`) слит в `hy4-yaml-research`; отчёт статуса `review`, гейты `check_mojibake`/`git diff --check` PASS |
+
+- **Ключевой вывод research (рекомендация, не решение PO):** dual-format (YAML авторский + JSON сохранён), без правок `.mtlvl` v1, `include/mt_api/`, JSON Schema 1.1 и `source_hash`; `race_ring` 72 180 → 38 470 Б (−46,7 %), `bando` 172 020 → 90 120 Б (−47,6 %), с anchors −60,1 % / −60,6 %; `canonical_json`/`source_hash`/`.mtlvl` побайтово равны; цена — парсинг ×14–258 медленнее, нужны restricted-загрузчик и ADR на PyYAML (MIT) либо stdlib-парсер. Открытые вопросы PO/ADR — §10 отчёта.
+- **Решения PO (2026-12-23, `L-003-hy4-yaml-research`, `L-004-hy4-yaml-research`):** (1) **dual-format** — добавить YAML как авторский слой при сохранении JSON, без правок `.mtlvl`/`include/mt_api/`/JSON Schema 1.1; (2) **приоритет «размер/токены»** перед полным устранением копипаста; каноническое авторское имя — **`level.yaml`** (`level.json` сохраняется как допустимый вход); при dual-format — явный путь/формат без тихого автопоиска, по имени уровня без расширения брать `level.yaml`, `check-source` сверяет выбранный вход с `.mtlvl`; комментарии `#` **разрешить**; парсер — **вендоринг PyYAML 6.0.5 (MIT) + restricted-обёртка** (через ADR); `mtool preview --report` — хешировать **`canonical_json`**.
+- **Решение PO по профилю anchors (2026-12-23, `L-005-hy4-yaml-research`):** **порог ≥75 Б** канонического JSON (эквивалентен 80 Б из-за пустого зазора 58–81 Б в `bando` и 56–113 Б в `race_ring`: 18 anchors / 85 aliases / −10 742 Б на `bando`, 8 anchors / 56 aliases / −7 179 Б на `race_ring`). Все продуктовые вопросы закрыты.
+- **Следующий шаг:** оформить ADR `ADR-001-hy4-yaml-research` на вендоринг PyYAML 6.0.5 (MIT) + restricted-загрузчик (артефакт оркестратора). **Реализацию не начинать** — зона этой ветки только ресёрч; задача `T-001-hy4-yaml-research` будет поставлена отдельно по явному указанию PO.
+
+---
+
 **Дата:** 2026-12-21. **Этап:** **Stage 3 «Рендер и уровни» — ЗАКРЫТ; техдолг перед Stage 4 закрыт** (T-055…T-064, T-066; ADR-030/ADR-031; `main` `6a13ea5`) (2026-12-17; повторный аудит
 `AUDIT-008-stage3-reaudit.md` — PASS WITH FINDINGS, BLOCKER/MAJOR нет; `AUDIT-007a`/`AUDIT-007b`
 закрыты: A-001 fixed-verified после T-047; задачи T-038…T-052 выполнены; 60 FPS — RX 550 + NO_POST,
