@@ -793,6 +793,27 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
     fc_init_state(c);
 }
 
+/* T-152: автореспавн физики (cb_respawn) не перезагружает FC — сбрасываем
+ * PID и фильтры (согласованно с ручным fc_reset для PID/фильтров), сохраняя
+ * armed/arm-lock и текущую калибровку IMU. */
+int fc_on_respawn(fc_ctx *c) {
+    if (!c || c->st.total_ticks == 0u)
+        return 0;
+    fc_state *st = &c->st;
+    fc_parity_ctrl_reset_pid(&st->parity);
+    fc_parity_ctrl_reset_filters(&st->parity);
+    for (int i = 0; i < 3; i++) {
+        st->pid_sum_bf[i] = 0.0f;
+        st->setpoint_bf[i] = 0.0f;
+    }
+    for (int i = 0; i < 4; i++) {
+        st->motor_cmd[i] = 0.0f;
+        st->dshot[i] = 0u;
+        st->motor_rpm[i] = 0.0f;
+    }
+    return 1;
+}
+
 void fc_set_rc(fc_ctx *c, const fc_rc_input *rc) {
     if (!c || !rc)
         return;

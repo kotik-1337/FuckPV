@@ -1,0 +1,20 @@
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+index 264d7e7..382a1b9 100644
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1696,6 +1696,15 @@ void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3],
+     scheduler();
+ }
+ 
++/* T-152: физический автореспавн (cb_respawn) — вернуть AHRS к ровной
++ * ориентации и сбросить накопленный I-term PID. armed/arm-lock и MSP-мост
++ * не меняются (Configurator продолжает получать MSP_ATTITUDE). */
++void bf_host_on_respawn(void)
++{
++    imuSetAttitudeQuat(1.0f, 0.0f, 0.0f, 0.0f);
++    pidResetIterm();
++}
++
+ void bf_host_get_state(bf_host_state *st) {
+     memset(st, 0, sizeof(*st));
+     st->armed = ARMING_FLAG(ARMED) ? 1u : 0u;

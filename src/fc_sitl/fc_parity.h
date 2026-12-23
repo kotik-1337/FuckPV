@@ -261,6 +261,9 @@ typedef struct {
 /* Инициализация/сброс состояния. dT = 1/loop_rate_hz. */
 void fc_parity_ctrl_init(fc_parity_ctrl *c, const fc_parity_profile *p, float dT);
 void fc_parity_ctrl_reset_pid(fc_parity_ctrl *c);
+/* T-152: сброс состояний фильтров/сглаживания при физическом автореспавне без
+ * перезагрузки FC (конфигурация и коэффициенты фильтров сохраняются). */
+void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);
 
 /* Один PID-цикл BF: RC -> рейты/FF/smoothing -> фильтры -> PID -> микшер.
  * gyro_bf_dps — гироскоп в BF-рамке, time_ms — виртуальное время (тик*0.125).

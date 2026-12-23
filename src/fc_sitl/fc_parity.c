@@ -536,6 +536,62 @@ void fc_parity_ctrl_reset_pid(fc_parity_ctrl *c) {
     c->first_tick = 1u;
 }
 
+void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c) {
+    if (!c)
+        return;
+    for (int i = 0; i < 3; i++) {
+        c->gyro_lpf1[i].state = 0.0f;
+        c->gyro_lpf2[i].state = 0.0f;
+        c->gyro_out[i] = 0.0f;
+        c->prev_gyro_d[i] = 0.0f;
+        c->d_lpf1[i].state = 0.0f;
+        c->d_lpf2[i].state = 0.0f;
+        c->d_out[i] = 0.0f;
+        c->iterm_lpf_state[i].state = 0.0f;
+        c->dmin_range[i].state = 0.0f;
+        c->dmin_range[i].state1 = 0.0f;
+        c->dmin_lowpass[i].state = 0.0f;
+        c->dmin_lowpass[i].state1 = 0.0f;
+        c->d_min_percent[i] = 0.0f;
+        c->sm_ff[i].state = 0.0f;
+        c->sm_ff[i].state1 = 0.0f;
+        c->sm_ff[i].state2 = 0.0f;
+        c->ff_smoothed[i] = 0.0f;
+        c->raw_setpoint[i] = 0.0f;
+        c->ff_raw[i] = 0.0f;
+    }
+    for (int i = 0; i < 4; i++) {
+        c->sm_setpoint[i].state = 0.0f;
+        c->sm_setpoint[i].state1 = 0.0f;
+        c->sm_setpoint[i].state2 = 0.0f;
+        c->rx_data[i] = 0.0f;
+        c->rc_command[i] = 0.0f;
+    }
+    c->pterm_yaw_lpf.state = 0.0f;
+    c->ag_lpf.state = 0.0f;
+    c->ag_lpf.state1 = 0.0f;
+    c->ag_throttle_d = 0.0f;
+    c->iterm_accelerator = 0.0f;
+    c->throttle_lpf.state = 0.0f;
+    c->throttle = 0.0f;
+    c->motor_mix_range = 0.0f;
+    for (int i = 0; i < 4; i++)
+        c->motor_cmd[i] = 0.0f;
+    c->prev_throttle = 0.0f;
+    c->prev_q_throttle = -1;
+    c->last_dyn_update_ms = 0u;
+    c->tpa_factor = 0.0f;
+    c->tpa_low_faded = 0u;
+    c->smoothed_rx_rate_hz = 0.0f;
+    c->prev_rx_rate_hz = 0.0f;
+    c->prev_rx_interval_us = 0.0f;
+    c->sample_count = 0u;
+    c->smoothing_seeded = 0u;
+    c->filter_initialized = 0u;
+    c->sm_initialized = 0u;
+    c->first_tick = 1u;
+}
+
 /* Массив ровно из 4 каналов BF: ROLL, PITCH, YAW, THROTTLE. */
 static void fc_update_rc_command(fc_parity_ctrl *c, const fc_parity_profile *p,
                                  const uint16_t rc_us[4]) {

@@ -30,6 +30,12 @@ struct fc_ctx;
  * MSP reboot), иначе 0. */
 int fc_msp_service(struct fc_ctx *fc);
 
+/* T-152: физический автореспавн (cb_respawn) — телепорт позы/скоростей без
+ * перезагрузки FC. Сбрасывает AHRS-ориентацию (Betaflight: imuSetAttitudeQuat
+ * + pidResetIterm; cleanroom: PID/фильтры fc_parity_ctrl), не разрывая
+ * MSP-мост и не меняя armed/arm-lock. Возвращает 1, если сброс выполнен. */
+int fc_on_respawn(struct fc_ctx *fc);
+
 typedef struct {
     void *user;
     /* Прочитать сохранённый снимок NVM: 1 — прочитано, 0 — нет данных,

@@ -3121,3 +3121,33 @@ build-каталоги вне репозитория):**
   fallback (20.1.8 отсутствует) + lld-link, ctest 77/77 PASS.
 - **Границы/не проверено:** реальный пульт PO и его `.bbl`/CSV не снимались (T-152);
   `include/mt_api/*`, `research/`, патчи BF, `docs/STATUS.md` не менялись.
+
+### T-152 (2026-12-23): сброс состояния FC/AHRS/PID при автореспавне (Betaflight Configurator)
+
+- **Причина.** `cb_respawn_internal()` (`src/core/body/cb_integrator.c`) телепортирует позу/скорости/омеги и
+  ставит `CP_STATE_FLAG_RESPAWNED`, но FC не оповещался: `sim_step_tick()` (`src/app/mt_app.c`) только
+  увеличивал `respawn_count`. Betaflight AHRS (`USE_IMU_CALC`) сохранял старую ориентацию (в Configurator
+  через `MSP_ATTITUDE` дрон оставался перевёрнутым после респавна), I-term/фильтры PID не сбрасывались;
+  в cleanroom PID/фильтры также не сбрасывались.
+- **Изменения (публичный `include/mt_api/fc_sitl.h` не менялся).**
+  - Приватный хук `int fc_on_respawn(struct fc_ctx *fc)` в `src/fc_sitl/bf_host/fc_sitl_ext.h`,
+    реализован в `fc_betaflight.c`, `fc_cleanroom.c` и `src/stubs/fc_stub.c` (0).
+  - Betaflight: `bf_host_on_respawn()` (новый патч `src/fc_sitl/patches/0035-host-hal-respawn-reset.patch`,
+    `src/main/target/SITL/fc_host.c`) -> `imuSetAttitudeQuat(1,0,0,0)` + `pidResetIterm()`;
+    armed/arm-lock и MSP-мост не трогаются, следующее `MSP_ATTITUDE` отдаёт roll/pitch ≈ 0.
+  - cleanroom: `fc_parity_ctrl_reset_pid()` + новый `fc_parity_ctrl_reset_filters()`
+    (`src/fc_sitl/fc_parity.c/.h`), обнуление `pid_sum_bf`/`setpoint_bf`/моторов; armed и калибровка IMU
+    сохраняются (аналог ручного `fc_reset` для PID/фильтров).
+  - `sim_step_tick()` при `CP_STATE_FLAG_RESPAWNED` вызывает `fc_on_respawn(s->fc)` перед `fc_step`;
+    при успехе печатает `mt_app: FC_RESPAWN_RESET respawns=N` (MSP-мост/`app_bf_bridge` не разрываются).
+- **Тесты.** `fc_sitl_unit` (`test_fc_sitl.c`, cleanroom): `test_respawn_reset` — ARM + roll-стик
+  (накопление момента), `fc_on_respawn`, нейтральные стики/газ висения -> моменты roll/pitch/yaw ≈ 0,
+  FC остаётся armed. `fc_sitl_bf_msp` (`test_fc_sitl_bf_msp.c`): `test_respawn_msp_attitude` — ARM +
+  gyro-«переворот» -> `MSP_ATTITUDE` ненулевой, моторы асимметричны; `fc_on_respawn` -> MSP-мост отвечает,
+  `MSP_ATTITUDE` roll/pitch ≤ 3°, моторы симметричны (разброс < 0.02), armed сохранён.
+- **Проверки.** cleanroom clang-cl 23.1.3 headless: `ctest -LE slow` 69/69 (2 SKIP), `fc_sitl_unit` 366/0,
+  `flight_control_e2e` 215/0; BF clang-cl 23.1.3 headless: `ctest -LE slow` 78/78 (2 SKIP),
+  `fc_sitl_bf_msp` 192/0; golden/детерминизм (`det_*`) без изменений. Патч `0035` применяется
+  `prepare_betaflight.cmake` (SHA входит в stamp). Границы: реальный Configurator/окно не проверялись
+  (протокольный MSP harness), `include/mt_api`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
+  не менялись.

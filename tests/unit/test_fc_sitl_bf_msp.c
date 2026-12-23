@@ -725,6 +725,7 @@ static void test_dshot_telemetry(void) {
     dshot_run a = run_dshot_once(1, 1, erpm, temp, 1);
     dshot_run b = run_dshot_once(1, 1, erpm, temp, 0);
     CHECK(a.ok && b.ok, "dshot: create/run");
+    CHECK(g_alloc_count > 0, "dshot: custom allocator used in fc_create");
     CHECK(a.armed && b.armed, "dshot telemetry active -> ARM works");
     CHECK(a.hash == b.hash, "dshot + RPM filter deterministic 2x hash");
     for (int i = 0; i < 4; i++) {
@@ -1144,6 +1145,115 @@ static void test_save_reboot_persist(void) {
     }
 }
 
+/* T-152: автореспавн при активном MSP-мосте (Configurator): AHRS-ориентация
+ * возвращается к ровной (MSP_ATTITUDE roll/pitch ~ 0), I-term/PID сброшены,
+ * моторы симметричны, мост не разрывается (MSP_ATTITUDE отвечает). */
+static int16_t rd_le_i16(const uint8_t* p) {
+    return (int16_t)((uint16_t)p[0] | (uint16_t)((uint16_t)p[1] << 8));
+}
+
+static void test_respawn_msp_attitude(void) {
+    printf("-- T-152: автореспавн — MSP_ATTITUDE ровный, моторы симметричны --\n");
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "respawn_bf: fc_create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 5000u, &out); /* прогрев/калибровка, как test_crsf_rx */
+
+    /* ARM при низком газе (BF блокирует ARM с поднятым газом), затем газ и
+     * «переворот»: gyro по roll/pitch уводит AHRS и PID в насыщение. */
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+    run_ticks(c, &t, &rc, 500u, &out);
+    rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (int i = 0; i < 1600; i++) {
+        fc_sensors s = make_sensors(t);
+        s.gyro_rad_s.x = 4.0f;
+        s.gyro_rad_s.y = 3.0f;
+        fc_step(c, &s, &out);
+        t++;
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn_bf: armed before respawn");
+    float mn = out.motor_cmd[0], mx = out.motor_cmd[0];
+    for (int i = 1; i < 4; i++) {
+        if (out.motor_cmd[i] < mn) mn = out.motor_cmd[i];
+        if (out.motor_cmd[i] > mx) mx = out.motor_cmd[i];
+    }
+    CHECK(mx - mn > 0.01f, "respawn_bf: motors asymmetric before respawn");
+
+    /* MSP_ATTITUDE до респавна — ненулевой (дрон «перевёрнут» в Configurator). */
+    uint8_t req[16];
+    uint8_t rx[256];
+    size_t rxlen = 0u;
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    size_t rlen = msp_v1_request(108u /* MSP_ATTITUDE */, NULL, 0u, req);
+    CHECK(fc_msp_rx(c, req, rlen) == rlen, "respawn_bf: MSP_ATTITUDE request queued");
+    int got = 0;
+    for (int i = 0; i < 200 && !got; i++) {
+        fc_sensors s = make_sensors(t);
+        s.gyro_rad_s.x = 4.0f;
+        s.gyro_rad_s.y = 3.0f;
+        fc_step(c, &s, &out);
+        t++;
+        poll_all(c, rx, sizeof(rx), &rxlen);
+        const int pr = msp_parse_v1(rx, rxlen, &rep);
+        if (pr > 0) {
+            got = (rep.cmd == 108u);
+            break;
+        }
+    }
+    CHECK(got && rep.len == 6u, "respawn_bf: MSP_ATTITUDE reply before respawn");
+    const int16_t r0 = rep.len == 6u ? rd_le_i16(rep.payload) : 0;
+    const int16_t p0 = rep.len == 6u ? rd_le_i16(rep.payload + 2) : 0;
+    CHECK(r0 > 100 || r0 < -100 || p0 > 100 || p0 < -100,
+          "respawn_bf: attitude non-level before respawn");
+
+    /* Автореспавн: ровные сенсоры, стики нейтральны, газ висения. */
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    CHECK(fc_on_respawn(c) == 1, "respawn_bf: fc_on_respawn returns 1");
+    memset(&rep, 0, sizeof(rep));
+    rxlen = 0u;
+    rlen = msp_v1_request(108u, NULL, 0u, req);
+    CHECK(fc_msp_rx(c, req, rlen) == rlen, "respawn_bf: MSP_ATTITUDE request after respawn");
+    got = 0;
+    for (int i = 0; i < 200 && !got; i++) {
+        fc_sensors s = make_sensors(t);
+        fc_step(c, &s, &out);
+        t++;
+        poll_all(c, rx, sizeof(rx), &rxlen);
+        const int pr = msp_parse_v1(rx, rxlen, &rep);
+        if (pr > 0) {
+            got = (rep.cmd == 108u);
+            break;
+        }
+    }
+    CHECK(got && rep.len == 6u, "respawn_bf: MSP_ATTITUDE reply after respawn (bridge alive)");
+    const int16_t r1 = rep.len == 6u ? rd_le_i16(rep.payload) : 32767;
+    const int16_t p1 = rep.len == 6u ? rd_le_i16(rep.payload + 2) : 32767;
+    CHECK(r1 >= -30 && r1 <= 30 && p1 >= -30 && p1 <= 30,
+          "respawn_bf: attitude level (~0) after respawn");
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn_bf: stays armed after respawn");
+    /* После сброса нейтральные стики/ровные сенсоры: PID-контур успокаивается,
+     * моторы симметричны. */
+    run_ticks(c, &t, &rc, 500u, &out);
+    mn = out.motor_cmd[0];
+    mx = out.motor_cmd[0];
+    for (int i = 1; i < 4; i++) {
+        if (out.motor_cmd[i] < mn) mn = out.motor_cmd[i];
+        if (out.motor_cmd[i] > mx) mx = out.motor_cmd[i];
+    }
+    CHECK(mx - mn < 0.02f, "respawn_bf: motors symmetric after respawn");
+    fc_destroy(c);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     const char* arg = argc > 1 ? argv[1] : NULL;
@@ -1157,6 +1267,7 @@ int main(int argc, char** argv) {
     test_msp_hash_invariant();
     test_bg_service_no_step();
     test_save_reboot_persist();
+    test_respawn_msp_attitude();
     if (emit && fixture == NULL) {
         printf("FAIL: --emit requires output path\n");
         return 2;

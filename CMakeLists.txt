@@ -786,7 +786,7 @@ if(MT_BUILD_TESTS)
   add_test(NAME core_physics_refs COMMAND test_core_physics_refs)
 
   add_executable(test_fc_sitl tests/unit/test_fc_sitl.c)
-  target_include_directories(test_fc_sitl PRIVATE src/core/math)
+  target_include_directories(test_fc_sitl PRIVATE src/core/math src/fc_sitl/bf_host)
   target_link_libraries(test_fc_sitl PRIVATE fc_sitl core_math)
   set_target_properties(test_fc_sitl PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(MT_WERROR)

@@ -43,6 +43,7 @@ int fc_validate_config(const fc_config* cfg, char* err, size_t err_cap) {
     if (!cfg) return 0;
     return 1;
 }
+int fc_on_respawn(fc_ctx* c) { (void)c; return 0; }
 void fc_set_rc(fc_ctx* c, const fc_rc_input* rc) {
     if (!c || !rc) return;
     c->rc = *rc;
