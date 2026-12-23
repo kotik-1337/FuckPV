@@ -117,13 +117,23 @@ int main(void) {
     /* пути: join/resolve относительные, без абсолютных compile-time */
     {
         char out[256];
+#ifdef _WIN32
+        const char *abs_path = "C:/abs/x";
+#else
+        const char *abs_path = "/abs/x";
+#endif
         chk(app_paths_is_abs("levels/x") == 0, "relative path not abs");
         chk(app_paths_join(out, sizeof(out), "base/dir", "levels/x") == 1 &&
                 strcmp(out, "base/dir/levels/x") == 0,
             "join relative");
-        chk(app_paths_join(out, sizeof(out), "base", "C:/abs/x") == 1 &&
-                strcmp(out, "C:/abs/x") == 0,
+        chk(app_paths_is_abs(abs_path) == 1, "abs path detected");
+        chk(app_paths_join(out, sizeof(out), "base", abs_path) == 1 &&
+                strcmp(out, abs_path) == 0,
             "abs path kept");
+#ifdef _WIN32
+        chk(app_paths_is_abs("C:\\abs\\x") == 1, "win drive backslash abs detected");
+        chk(app_paths_is_abs("levels\\x") == 0, "win relative path not abs");
+#endif
     }
 
     /* cleanup */
