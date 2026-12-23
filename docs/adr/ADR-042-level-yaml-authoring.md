@@ -1,12 +1,12 @@
-# ADR-001-hy4-yaml-research — Авторский формат уровней YAML (dual-format) и вендоринг PyYAML
+# ADR-042 — Авторский формат уровней YAML (dual-format) и вендоринг PyYAML
 
 **Дата:** 2026-12-23. **Статус:** принято оркестратором ветки `hy4-yaml-research` по решениям PO 2026-12-23; **реализация не начата** (отдельная задача по явному указанию PO).
 
-**Нумерация:** локальный ID ветки `hy4-yaml-research` по `docs/ORCHESTRATOR.md` §0.4; при слиянии в `main` оркестратор `main` присваивает глобальный `ADR-NNN` и фиксирует соответствие в `docs/ORCHESTRATOR_LOG.md`.
+**Нумерация:** глобальный ADR-042; локальный ID ветки `hy4-yaml-research` — `ADR-001-hy4-yaml-research` (при слиянии в `main` сопоставлен с ADR-042; см. `docs/ORCHESTRATOR_LOG.md` L-209).
 
 ## Контекст
 
-- Исследование `RESEARCH-001-hy4-yaml-research` (`docs/current_research/01_yaml_levels-hy4-yaml-research/report.md`, PR #164, слит в `hy4-yaml-research` `032c726`) сравнило полный перевод описания уровней с JSON на YAML и добавление YAML при сохранении JSON.
+- Исследование `RESEARCH-10` (локальный ID `RESEARCH-001-hy4-yaml-research`) (`docs/current_research/01_yaml_levels-hy4-yaml-research/report.md`, PR #164, слит в `hy4-yaml-research` `032c726`) сравнило полный перевод описания уровней с JSON на YAML и добавление YAML при сохранении JSON.
 - Проверенные числа на уровнях MVP: `race_ring` 72 180 → 38 470 Б (−46,7 %), `bando` 172 020 → 90 120 Б (−47,6 %); с anchors/aliases −60,1 % / −60,6 %; дублирующиеся структуры 32,2 % / 38,3 % канонического JSON; оценка токенов падает ~40–60 %. Round-trip `canonical_json`, `source_hash` (`0xd8405dad2886210c`, `0x0b8842e57011ca06`) и компиляция `.mtlvl` побайтово совпадают с JSON-путём.
 - Цена: парсинг YAML в ~27–258 раз медленнее `json.loads`; `yaml.safe_load` по умолчанию неоднозначен (`yes/no`, даты, `010`, `1:30`, `.inf/.nan`, дубликаты ключей), `yaml.load(..., Loader=yaml.Loader)` исполняет произвольный код (CVE-2017-18342); alias-бомба 291 Б → 196 653 Б канона; встроенный offline Python дистрибутива (`output/t137-benchmark/python/python.exe`) модуль `yaml` не содержит.
 - Решения PO 2026-12-23 (`L-003-hy4-yaml-research`, `L-004-hy4-yaml-research`, `L-005-hy4-yaml-research`): dual-format; приоритет «размер/токены» перед полным устранением копипаста; `level.yaml`; явный путь без тихого автопоиска; anchors для повторов ≥75 Б; комментарии `#` разрешены; вендоринг PyYAML; `sha256` в отчёте `mtool preview` от `canonical_json`.
@@ -36,5 +36,5 @@
 ## Связанные документы
 
 - `docs/current_research/01_yaml_levels-hy4-yaml-research/report.md` (§2, §3, §4, §6, §10, §11)
-- `docs/ORCHESTRATOR_LOG.md`: `L-001-hy4-yaml-research` … `L-005-hy4-yaml-research`, `L-200`
+- `docs/ORCHESTRATOR_LOG.md`: `L-001-hy4-yaml-research` … `L-005-hy4-yaml-research`, `L-200`, `L-209`
 - `docs/adr/ADR-029-stage3-levels-schema-props-materials-bounds.md`; `research/CONSTRAINTS.md` C9; `include/mt_api/render_retro.h`

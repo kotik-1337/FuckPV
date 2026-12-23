@@ -13,4 +13,4 @@
 - [ADR-037 — SDL3 3.4.22 как кроссплатформенный слой и встроенный HIDAPI для desktop HID (OQ-2)](ADR-037-sdl3-hidapi-platform-layer.md)
 - [ADR-038 — Append-only расширение ui_layer: события тултипов/калибровки, настройки стиков, страйки шрифта](ADR-038-ui-layer-append-only-events-settings.md)
 - [ADR-041 — Внешний кэш компиляции sccache (T-109)](ADR-041-sccache-build-cache.md)
-- [ADR-001-hy4-yaml-research — Авторский формат уровней YAML (dual-format) и вендоринг PyYAML](ADR-001-hy4-yaml-research-yaml-authoring.md) (локальный ID ветки `hy4-yaml-research`; при слиянии в `main` — глобальный ADR-NNN)
+- [ADR-042 — Авторский формат уровней YAML (dual-format) и вендоринг PyYAML](ADR-042-level-yaml-authoring.md) (локальный ID ветки `hy4-yaml-research` — `ADR-001-hy4-yaml-research`, сопоставлен при слиянии в `main`)
