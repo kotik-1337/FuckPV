@@ -2327,3 +2327,12 @@
 - decisions: T-154 done; T-155 продолжается в том же субагенте T-154 (`ses_e5d5e622c1affeGfcuwqQR48ZDtE`) на ветке `task/T-155-yaml-cli`/worktree `wt_T-155`; T-161 PR #169 открыт, отдельно ждёт review; T-160 ждёт PO; T-156/T-157 — после T-155
 - next: Запустить T-155 в том же субагенте; после приёмки T-155 — T-156, затем T-157
 - refs: T-154; PR #168; 7d24336; T-155; T-161; PR #169; output/cr-bf-2026-12-23; L-218
+
+## L-220 — 2026-12-23 — T-161 принята (PR #169); CR/BF пересобраны
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Проверить и слить T-161 (rolling 500 мс FPS + FPS в MAIN-заголовке), после этого пересобрать CR/BF
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: ревью PR #169 (9 файлов, 405+/13-, `include/mt_api`/`research`/STATUS/log не тронуты; `app_fps_window.[ch]`, `mt_app.c`, `ui_draw_screens.c`, unit/e2e, handoff); все CI checks pass (linux-x64/arm64, betaflight desktop/windows, llvmpipe, wasm-node, windows-clangcl-cleanroom, windows-msvc); PR #169 squash-merged `ab5a913`; cleanroom build PASS (`mt_app.exe` 3 125 760 Б, SHA-256 `FF15E10E…`), betaflight build PASS (`mt_app.exe` 3 475 968 Б, SHA-256 `145EE80A…`); cleanroom exe и betaflight `mt_sim.exe` (без изменений) в output обновлены; `output/cr-bf-2026-12-23/betaflight/mt_app.exe` не перезаписан — файл занят двумя работающими процессами `mt_app` (PID 3500, 15024), новая betaflight-сборка лежит в `build/windows-clangcl-betaflight/mt_app.exe`
+- decisions: T-161 done; CR/BF пересобраны; для обновления betaflight exe в output пользователь должен закрыть работающие экземпляры `mt_app` из output, после чего скопировать новый `mt_app.exe`; T-155 (YAML) продолжается в фоновом субагенте `ses_e5d5e622c1affeGfcuwqQR48ZDtE`
+- next: Закрыть процессы mt_app и обновить betaflight exe в output; ждать завершения T-155, затем T-156/T-157
+- refs: T-161; PR #169; ab5a913; output/cr-bf-2026-12-23; L-219
