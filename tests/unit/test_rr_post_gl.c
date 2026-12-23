@@ -158,6 +158,7 @@ static int render_capture(const rr_frame_desc* fd, unsigned char* pixels,
     return 1;
 }
 
+#ifdef _WIN32
 /* T-166: read the presented default framebuffer (top-down RGBA) for the
  * NO_POST presentation regression check (Windows hidden window is W x H). */
 static int read_default_fb(unsigned char* pixels) {
@@ -176,6 +177,7 @@ static int read_default_fb(unsigned char* pixels) {
     gl->bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
     return 1;
 }
+#endif
 
 static void fill_analog(mt_analog_params* a) {
     memset(a, 0, sizeof(*a));
