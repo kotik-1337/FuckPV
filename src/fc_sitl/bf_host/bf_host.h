@@ -245,6 +245,11 @@ void bf_host_force_disarm(void);
 void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3], const uint16_t rc_us[16],
                   uint8_t rc_channels, float vbat_v, float ibat_a);
 
+/* T-152: физический автореспавн — вернуть AHRS к ровной ориентации
+ * (imuSetAttitudeQuat(1,0,0,0)) и сбросить накопленный I-term PID
+ * (pidResetIterm()); armed/arm-lock и MSP-мост не меняются. */
+void bf_host_on_respawn(void);
+
 /* T-013: вход виртуальных ESC для bidir DShot (eRPM, °C) на ближайший тик. */
 void bf_host_set_esc_telemetry(const float esc_erpm[4], const float esc_temp_c[4]);
 

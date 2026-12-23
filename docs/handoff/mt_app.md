@@ -1373,3 +1373,22 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы:** `include/mt_api/*`, `research/`, `docs/STATUS.md`,
   `docs/ORCHESTRATOR_LOG.md` не менялись; реальный ввод PO-железа не проверялся,
   используются debug/virtual HID сценарии.
+
+### T-152 (2026-12-23): автореспавн с подключённым Betaflight Configurator — сброс FC/AHRS/PID
+
+- **Причина.** `cb_respawn_internal()` ставит `CP_STATE_FLAG_RESPAWNED`, но `sim_step_tick()` только
+  считал `ctx->respawn_count`; FC продолжал работать на состоянии упавшего дрона: AHRS Betaflight
+  оставался перевёрнутым в Configurator (`MSP_ATTITUDE`), I-term/фильтры PID сохранялись; в cleanroom
+  PID/фильтры также не сбрасывались. Ручной рестарт (`app_reset_flight`/`fc_reset`) сбрасывал, автореспавн — нет.
+- **Изменение.** В `sim_step_tick()` при `CP_STATE_FLAG_RESPAWNED` вызывается внутренний
+  `fc_on_respawn(s->fc)` (`src/fc_sitl/bf_host/fc_sitl_ext.h`, публичный API не менялся):
+  Betaflight — `imuSetAttitudeQuat(1,0,0,0)` + `pidResetIterm()` (патч `0035-host-hal-respawn-reset.patch`),
+  cleanroom — `fc_parity_ctrl_reset_pid`/`reset_filters`; armed/arm-lock и MSP-мост не рвутся;
+  при успехе лог `mt_app: FC_RESPAWN_RESET respawns=N`. Включение `fc_sitl_ext.h` в `mt_app.c` сделано
+  безусловным (заголовок бэкенд-нейтральный).
+- **Тесты/проверки.** `fc_sitl_unit` (`test_respawn_reset`, cleanroom), `fc_sitl_bf_msp`
+  (`test_respawn_msp_attitude`: ARM -> переворот -> автореспавн -> MSP_ATTITUDE roll/pitch ≈ 0, моторы
+  симметричны, мост отвечает); cleanroom `ctest -LE slow` 69/69, `mt_app_e2e`/smoke PASS; BF
+  `ctest -LE slow` 78/78, `mt_app_e2e` PASS; `det_*`/golden не изменились.
+- **Границы:** живой Configurator/окно не проверялись (протокольный MSP harness); диагностика раскачки
+  осей вынесена в T-158.

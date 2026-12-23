@@ -11,6 +11,7 @@
 
 #ifdef MT_FC_SITL_CLEANROOM
 #include "imu_semantics.h"
+#include "fc_sitl_ext.h"
 #endif
 
 #include <stdio.h>
@@ -1376,6 +1377,47 @@ static void test_benchmark(void) {
     fc_destroy(c);
 }
 
+/* T-152: автореспавн физики (cb_respawn) сбрасывает PID/фильтры FC без
+ * DISARM и без перезагрузки (аналог ручного fc_reset для PID/фильтров). */
+static void test_respawn_reset(void) {
+    printf("-- T-152: сброс PID/фильтров при автореспавне --\n");
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "respawn: fc_create");
+    if (!c) return;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+
+    /* ARM + постоянная ошибка roll -> накопление I-term и фильтров. */
+    fc_rc_input rc = make_rc(1500u, 1750u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 0; t < 4000u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn: armed before reset");
+    CHECK(moment_roll(&out) > 0.05f, "respawn: roll moment accumulated before reset");
+
+    /* Автореспавн: нейтральные стики, газ висения; сброс состояния FC. */
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    CHECK(fc_on_respawn(c) == 1, "respawn: fc_on_respawn returns 1");
+    for (uint64_t t = 4000u; t < 4250u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn: stays armed after reset");
+    const float mr = moment_roll(&out);
+    const float mp = moment_pitch(&out);
+    const float my = moment_yaw(&out);
+    CHECK(mr > -0.01f && mr < 0.01f, "respawn: roll moment reset (~0)");
+    CHECK(mp > -0.01f && mp < 0.01f, "respawn: pitch moment reset (~0)");
+    CHECK(my > -0.01f && my < 0.01f, "respawn: yaw moment reset (~0)");
+    fc_destroy(c);
+}
+
 #endif /* MT_FC_SITL_CLEANROOM */
 
 int main(void) {
@@ -1401,6 +1443,7 @@ int main(void) {
     test_nan_inputs();
     test_imu_internal_determinism();
     test_imu_semantics();
+    test_respawn_reset();
     test_benchmark();
 #else
     printf("-- stub backend (contract/lifecycle only) --\n");

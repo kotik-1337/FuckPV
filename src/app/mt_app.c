@@ -22,9 +22,7 @@
 #include "camera/camera_profiles.h"
 
 #include "app_bf_bridge.h"
-#ifdef MT_FC_BACKEND_BETAFLIGHT
-#include "fc_sitl_ext.h"
-#endif
+#include "fc_sitl_ext.h" /* T-152: fc_on_respawn (private hook; all FC backends) */
 #include "app_hid_device.h"
 #include "app_graphics.h"
 #include "app_level_colliders.h"
@@ -1859,8 +1857,14 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     } else {
         ctx->was_crashed = 0u;
     }
-    if ((s->st.flags & CP_STATE_FLAG_RESPAWNED) != 0u)
+    if ((s->st.flags & CP_STATE_FLAG_RESPAWNED) != 0u) {
         ctx->respawn_count++;
+        /* T-152: cb_respawn() телепортирует физику без перезагрузки FC —
+         * сбрасываем AHRS/PID/фильтры, иначе BF Configurator (MSP_ATTITUDE)
+         * и моторы остаются в состоянии упавшего дрона. MSP-мост не рвём. */
+        if (fc_on_respawn(s->fc) != 0)
+            printf("mt_app: FC_RESPAWN_RESET respawns=%u\n", (unsigned)ctx->respawn_count);
+    }
     mt_sim_fc_fill_sensors(&s->st, s->fc_tick, &fs);
     if (g_cpu_prof.enabled) {
         tb = mt_app_now_ns();

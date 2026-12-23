@@ -554,6 +554,21 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
     bf_boot(c);
 }
 
+/* T-152: автореспавн физики (cb_respawn) не перезагружает FC — сбрасываем
+ * AHRS-ориентацию и I-term PID через host-HAL, чтобы Configurator (MSP_ATTITUDE)
+ * и моторы не оставались в состоянии упавшего дрона. MSP-мост не разрывается. */
+int fc_on_respawn(fc_ctx *c) {
+    if (!c || c->st.total_ticks == 0u)
+        return 0;
+    bf_host_on_respawn();
+    memset(&c->hs, 0, sizeof(c->hs));
+    for (int i = 0; i < 4; i++) {
+        c->st.motor_cmd[i] = 0.0f;
+        c->st.dshot[i] = 0u;
+    }
+    return 1;
+}
+
 void fc_set_rc(fc_ctx *c, const fc_rc_input *rc) {
     if (!c || !rc)
         return;
