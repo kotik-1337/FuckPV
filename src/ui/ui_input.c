@@ -1105,8 +1105,13 @@ ui_result ui_update(ui_ctx *ctx, ui_state *st, const ui_input_frame *in) {
         st->state_rev++;
     }
 
-    /* snapshot HID channels for rendering */
-    if (in->hid && in->hid->connected) {
+    /* snapshot HID channels for rendering.
+     * T-167: на экране калибровки каналы ведёт мастер из hid_poll_raw; не
+     * затирать их устаревшим tick-сэмплом (in->hid) в кадрах без новых raw-
+     * сэмплов — иначе бары дёргаются между живым значением и старым. */
+    if (st->screen == UI_SCREEN_CALIBRATION) {
+        /* hid_ch/hid_connected обновляет ui_calibration_update */
+    } else if (in->hid && in->hid->connected) {
         ctx->hid_connected = 1u;
         ctx->hid_ch[0] = in->hid->ch[0];
         ctx->hid_ch[1] = in->hid->ch[1];
