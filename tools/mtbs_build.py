@@ -1021,9 +1021,10 @@ def _write_atomic(path: Path, data: bytes, force: bool = True):
         raise build.AssetIOError(f"cannot write {path}: {exc}") from exc
 
 
-def _load_doc(level_path: Path, asset_dir, props_dir):
+def _load_doc(level_path: Path, asset_dir, props_dir, level_format=None):
     issues, code, raw_doc, resolved_doc, _info = build._load_validate(
-        level_path, None, None, props_dir=props_dir, asset_dir=asset_dir)
+        level_path, None, None, props_dir=props_dir, asset_dir=asset_dir,
+        fmt=level_format)
     return issues, code, raw_doc, resolved_doc
 
 
@@ -1091,8 +1092,11 @@ def run_bake_core(raw_doc, resolved_doc, level_path: Path, asset_dir,
 def cmd_bake_lightmaps(argv) -> int:
     ap = argparse.ArgumentParser(
         prog="mtool bake-lightmaps",
-        description="build .mtbs v1 from level.json + assets and run mtbake")
-    ap.add_argument("--level", required=True, metavar="LEVEL_JSON")
+        description="build .mtbs v1 from level source (.json/.yaml) + assets and run mtbake")
+    ap.add_argument("--level", required=True, metavar="LEVEL")
+    ap.add_argument("--format", choices=("json", "yaml"), default=None,
+                    help="level source format (default: by extension; "
+                         "extensionless name prefers level.yaml)")
     ap.add_argument("--asset-dir", required=True, metavar="DIR")
     ap.add_argument("--props-dir", default=None, metavar="DIR")
     ap.add_argument("--out", required=True, metavar="DIR")
@@ -1114,7 +1118,7 @@ def cmd_bake_lightmaps(argv) -> int:
         mtbake = _find_mtbake(args.mtbake)
         level_path = Path(args.level)
         issues, code, raw_doc, resolved_doc = _load_doc(
-            level_path, args.asset_dir, args.props_dir)
+            level_path, args.asset_dir, args.props_dir, args.format)
         if code != 0:
             build._print_issues(issues, False)
             return code
@@ -1147,7 +1151,10 @@ def cmd_bake_level(argv) -> int:
     ap = argparse.ArgumentParser(
         prog="mtool bake-level",
         description="validate -> bake lightmaps -> compile .mtlvl -> checks")
-    ap.add_argument("--level", required=True, metavar="LEVEL_JSON")
+    ap.add_argument("--level", required=True, metavar="LEVEL")
+    ap.add_argument("--format", choices=("json", "yaml"), default=None,
+                    help="level source format (default: by extension; "
+                         "extensionless name prefers level.yaml)")
     ap.add_argument("--asset-dir", required=True, metavar="DIR")
     ap.add_argument("--props-dir", default=None, metavar="DIR")
     ap.add_argument("--out", required=True, metavar="DIR")
@@ -1171,7 +1178,7 @@ def cmd_bake_level(argv) -> int:
         level_path = Path(args.level)
         out_dir = Path(args.out)
         issues, code, raw_doc, resolved_doc = _load_doc(
-            level_path, args.asset_dir, args.props_dir)
+            level_path, args.asset_dir, args.props_dir, args.format)
         if code != 0:
             build._print_issues(issues, False)
             return code
