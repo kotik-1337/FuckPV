@@ -2363,3 +2363,12 @@
 - decisions: T-156 done; T-157 начата в том же субагенте T-154/T-155/T-156 (ветка `task/T-157-yaml-levels`, worktree `wt_T-157`); T-162 заведена и сразу начата параллельным субагентом (ветка `task/T-162-msp-bridge`, worktree `wt_T-162-msp`): (1) файл настроек BF в каталоге exe, атомарно, реальное сохранение/загрузка; (2) fix hang «Сохранить и перезагрузить»; (3) приёмник/пульт/клавиатура активны всегда, включая паузу и неактивное окно; реальные тесты с BF Configurator и вводом; без include/mt_api/research/STATUS/log; T-162 не блокирует T-157
 - next: Запустить T-157 (тот же субагент) и T-162 (новый субагент) в фоне; после приёмки T-157/T-162 — AUDIT-011 по указанию PO; T-160 ждёт PO; HR-003/T-122/AUDIT-010 в плане
 - refs: T-156; PR #171; fd71cb7; T-157; T-162; L-222
+
+## L-224 — 2026-12-23 — Запланирована T-163: переконвертация race_ring/bando в YAML и тест (JSON оставить)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По указанию PO запланировать T-163 — переконвертацию уровней `race_ring` и `bando` в YAML и тест; `level.json` оставить
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; сверены T-156 (`tools/level_yaml_dump.py`, `mtool emit-yaml`), T-157 (dual-format YAML, PR #172, Windows CI fix в работе), ADR-042; код не запускался
+- decisions: T-163 planned (Dev-H): повторная/актуализированная конвертация `level.json → level.yaml` через эмиттер T-156 с anchors ≥75 Б, LF/детерминизм, JSON сохраняется, dual-format; тест на переконвертацию/byte-for-byte/round-trip/check-source/compile identity; зависит от T-156 и T-157; не трогать .mtlvl/golden/схему/C/include/mt_api/research; старт по указанию PO; T-157 и T-162 продолжаются в фоне
+- next: Ждать указания PO на запуск T-163 после T-157; T-157 fix CI Windows (CRLF) и T-162 MSP продолжаются
+- refs: T-163; T-156; T-157; PR #172; L-223
