@@ -2435,3 +2435,12 @@
 - decisions: T-166/T-167/T-168 done; CI-фикс T-166 выполнен отдельным PR #180; известный флейк `ground_support_test` (cp_step 25.2 us/tick при бюджете 25) не связан с изменениями, перезапуск CI прошёл; CR/BF/бенчмарк готовы в output
 - next: Передать PO собранные CR/BF и бенчмарк (`output/cr-bf-2026-12-23/`, `output/t137-benchmark/`); T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
 - refs: T-166; PR #180; 38b3722; run 51344586564; run 51344586715; T-167; T-168; output/t137-benchmark; L-230
+
+## L-232 — 2026-12-23 — Запланированы и начаты T-169…T-173 (настройки графики и баги, 5 пунктов PO)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По запросу PO: (1) немедленное применение всех настроек графики, включая resolution/window_mode (T-169); (2) исправить масштаб UI при выключенной оптике и internal_scale<100% (T-170); (3) отдельный экран постобработки с общим tri-state и `[x/N]` (T-171); (4) resolution/window_mode в самый верх и отвязаны от пресетов (T-172); (5) бенчмарк `post x/N` вместо post on/off (T-173)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktrees wt_T-169, wt_T-170, wt_T-173
+- checks: docs-only; созданы ветки/worktree от main 7c44cee; `check_mojibake`/`git diff --check` при коммите; код не запускался
+- decisions: T-169+T-172 — один субагент/ветка (пересекаются UI/app), T-170 и T-173 — параллельно отдельными субагентами; T-171 стартует после T-169 (зависит от нового порядка строк/применения); финальный CI и пересборка CR/BF/бенчмарка после всех задач
+- next: Принять PR T-169/172, T-170, T-173; запустить T-171 от обновлённого main; затем один прогон/фикс CI и пересборка output
+- refs: T-169; T-170; T-171; T-172; T-173; L-231
