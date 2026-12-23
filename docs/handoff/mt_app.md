@@ -1,4 +1,4 @@
-# handoff: mt_app — Stage 4: сценарий, UI/HID/OSD, настройки (T-076, ADR-037)
+﻿# handoff: mt_app — Stage 4: сценарий, UI/HID/OSD, настройки (T-076, ADR-037)
 
 > **Актуальное состояние (T-135, 2026-12-22):** разделы ниже — исторические срезы по
 > задачам; итоговые дефолты и поведение приложения: профиль ADR-040 (`tune=0`, единый газ
@@ -1462,3 +1462,36 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы:** реальный GL/SDL-прогон окна и ручной визуальный контроль заголовка MAIN
   локально не выполнялись (headless-сборка без SDL); `include/mt_api/*`, `research/`,
   `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись.
+
+### T-162 (2026-12-23): NVM рядом с mt_app.exe, Save and Reboot, приёмник/вход всегда
+
+- **NVM BF Configurator:** файл перенесён из CWD/каталога settings_ui.json в каталог исполняемого файла
+  `mt_app.exe` — `betaflight_eeprom.bin` (имя зафиксировано `APP_BF_NVM_FILE` в `src/app/mt_app.c`).
+  Загрузка при старте, атомарная запись `.tmp` -> `MoveFileExA(REPLACE_EXISTING|WRITE_THROUGH)`
+  (POSIX `rename`), обработка отсутствующего/повреждённого файла (валидация `MTBF`/CRC в host-HAL:
+  дефолты, затем перезапись). Логи `BF_NVM path=... enabled=1`, `BF_NVM_LOAD ... bytes=`,
+  `BF_NVM_SAVED ... bytes=... ok=1`. Отключается `--no-save` / headless без `--settings`.
+- **Save and Reboot hang:** причина — `mspRebootFn()` в `src/main/msp/msp.c` после возврата host-HAL
+  `systemReset()` попадал в `while (true) ;` (в прошивке туда не возвращаются). Патч
+  `0036-host-hal-msp-reboot-return.patch` под `FC_SITL_VIRTUAL_CLOCK` возвращает управление в MSP;
+  reboot-флаг обрабатывает приложение (`BF_BRIDGE_REBOOT` -> `fc_reset`/`BF_NVM_LOAD`).
+- **Приёмник/вход всегда:** `app_input_tick()` в `mt_app.c` обновляет физический RC-вход
+  (`hid_tick_begin -> hid_to_rc -> stick_mode -> sim.rc`) в полёте, меню, паузе, неактивном
+  и свёрнутом окне; игровой тик/физика/UI-действия по-прежнему отключены в неподходящих экранах
+  (`app_menu_active`), на экранах калибровки/привязок сырые сэмплы забирает мастер. Добавлены счётчики
+  `hid_live_ticks`/`hid_live_changes` и лог `RC_LIVE`; сценарий `rx-always` и проверки
+  `run_rx_always_e2e` (меню/пауза/focus_lost/minimized/возврат в полёт).
+- **Проверки:** cleanroom и betaflight clang-cl 20.1.8: `mt_app_e2e` PASS (587 / 670 проверок),
+  `mt_app_smoke` PASS (114/114), `fc_sitl_bf_msp`, `fc_sitl_bf_bridge`, `app_bf_bridge_test`,
+  `platform_hid_unit`, `ui_layer_unit` PASS; `check_deps`/`check_flags` (32/141)/
+  `check_symbols` (8/9 библиотек)/`check_mojibake`/`git diff --check` PASS. Golden не менялись.
+- **Реальный Betaflight Configurator 10.9.0 (tcp://127.0.0.1:5761, SITL 4.5.1 BTFL):**
+  PID-вкладка -> изменение Yaw P -> «Сохранить» -> лог `BF_NVM_SAVED ... bytes=2775 ok=1` /
+  `BF_NVM_LOAD`; вкладка «Конфигурация» -> «Сохранить и Перезагрузить» -> `BF_NVM_SAVED`,
+  `BF_BRIDGE_REBOOT requested=1`, `BF_BRIDGE_CLIENT connected=0`, `mt_app` не завис;
+  повторное «Подключиться» -> `BF_BRIDGE_CLIENT connected=1 port=5761` (Configurator 10.9.0
+  переподключается вручную; порт и прошивка видны). Evidence: лог `docs/handoff/evidence/T-162/mt_app-real-configurator.log`; скриншоты сессии — локально в build/bf/real_cfg/evidence/ (бинарники в репозиторий не коммитятся).
+- **Границы:** реальный физический USB-пульт на этой машине не подключался (проверка ввода —
+  синтетический HID + unit `platform_hid_unit` для клавиатурного fallback; клавиатурный backend
+  использует прежний `hid_keyboard_tick`); GUI-окно mt_app с SDL/GL отдельно не запускалось,
+  реальный Configurator работал через headless-мост с реальными TCP/MSP-сессиями.

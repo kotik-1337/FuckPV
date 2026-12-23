@@ -3151,3 +3151,13 @@ build-каталоги вне репозитория):**
   `prepare_betaflight.cmake` (SHA входит в stamp). Границы: реальный Configurator/окно не проверялись
   (протокольный MSP harness), `include/mt_api`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
   не менялись.
+
+### T-162 (2026-12-23): патч 0036 — возврат из mspRebootFn в host-HAL
+
+- Новый патч `0036-host-hal-msp-reboot-return.patch`: в `src/main/msp/msp.c` после
+  `systemReset()`/`systemResetToBootloader()` под `FC_SITL_VIRTUAL_CLOCK` выполняется `return`
+  вместо `while (true) ;`. Без него MSP_SET_REBOOT / «Сохранить и перезагрузить» из
+  Betaflight Configurator навсегда блокировал `fc_msp_service`/`fc_step` (зависание mt_app).
+  Проверено unit/e2e (`fc_sitl_bf_msp`, `mt_app_e2e`) и реальным Betaflight Configurator 10.9.0
+  (`tcp://127.0.0.1:5761`): после команды `BF_BRIDGE_REBOOT requested=1` мост отвечает и
+  переподключается. Golden не менялись; `include/mt_api`/`research` не трогались.

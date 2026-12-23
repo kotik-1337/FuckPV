@@ -264,9 +264,16 @@ def main() -> int:
         ticks = int(field(out, "flight_ticks") or "0")
         chk.check(abs(len(rows) - (ticks // 8 + 1)) <= 1,
                   f"csv: rows={len(rows)} vs flight_ticks={ticks} (want {ticks // 8 + 1})")
-        # summary rc_* совпадает с последней строкой
-        chk.check(field(out, "rc_thr_us") == str(int(rows[-1]["rc_t"])),
-                  f"csv: summary rc_thr_us {field(out, 'rc_thr_us')} vs last {rows[-1]['rc_t']}")
+        # summary rc_* совпадает с последней строкой, пока сценарий в полёте.
+        # T-162: после завершения полёта приёмник остаётся активным, поэтому
+        # в меню/паузе live-RC меняется на нейтральный 1500, а CSV хранит
+        # последний полётный отсчёт.
+        if "ui_screen=flight" in out:
+            chk.check(field(out, "rc_thr_us") == str(int(rows[-1]["rc_t"])),
+                      f"csv: summary rc_thr_us {field(out, 'rc_thr_us')} vs last {rows[-1]['rc_t']}")
+        else:
+            chk.check(field(out, "rc_thr_us") == "1500",
+                      f"csv: summary live rc_thr_us {field(out, 'rc_thr_us')} after flight (want 1500)")
         chk.check(field(out, "rc_roll_us") == str(int(rows[-1]["rc_a"])),
                   "csv: summary rc_roll_us mismatch")
         # armed включается после 5200 тиков (~650 мс)
