@@ -49,6 +49,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #ifndef MT_DEFAULT_LEVEL
 #define MT_DEFAULT_LEVEL "levels/race_ring/race_ring.mtlvl"
 #endif
@@ -131,7 +140,8 @@ typedef enum {
     SCEN_BF_BRIDGE_SAVE, /* T-147: CLI save/reboot + сохранение NVM BF */
     SCEN_GFX_PRESETS, /* T-114: 7 пресетов, Custom, сброс к пресету, Ultra вручную */
     SCEN_LOADING,     /* T-149: реальный прогресс загрузки уровня и переход в полёт */
-    SCEN_CAMERA       /* T-159: FOV/tilt в настройках и стрелками в полёте */
+    SCEN_CAMERA,      /* T-159: FOV/tilt в настройках и стрелками в полёте */
+    SCEN_RX_ALWAYS    /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -263,6 +273,12 @@ typedef struct {
     uint64_t flight_ticks;
     uint64_t menu_skip_ticks;
     uint64_t hid_ticks;
+    /* T-162: физический RC-вход обновляется всегда (меню/пауза/неактивное/
+     * свёрнутое окно); hid_ticks остаётся счётчиком полётных тиков. */
+    uint64_t hid_live_ticks;
+    uint64_t hid_live_changes;
+    uint64_t hid_live_log_tick;
+    uint64_t rc_live_logged_pack;
     int last_frame_menu;
     int render_mode_valid;
     int last_render_menu;
@@ -743,32 +759,66 @@ static void app_bf_service_ui_msp(app_ctx *ctx) {
 }
 
 #ifdef MT_FC_BACKEND_BETAFLIGHT
-/* T-147: NVM BF Configurator в workspace — settings_bf_nvm.bin рядом с
- * settings_ui.json (атомарная запись .tmp -> rename). Отключается вместе с
- * настройками приложения (--no-save; headless без явного --settings). */
-#define APP_BF_NVM_FILE "settings_bf_nvm.bin"
-static char g_bf_nvm_path[1100];
+/* T-147/T-162: NVM BF Configurator — betaflight_eeprom.bin в каталоге
+ * исполняемого файла (mt_app.exe), а не в текущем рабочем каталоге:
+ * настройки Configurator переживают перезапуск приложения независимо от CWD.
+ * Запись атомарная: .tmp + flush/close -> rename/MoveFileEx(REPLACE_EXISTING).
+ * Отсутствующий/повреждённый файл не роняет приложение: loadEEPROM() в
+ * host-HAL проверяет magic/CRC и при ошибке поднимает дефолты, а следующее
+ * сохранение перезаписывает файл. Отключается --no-save и headless без
+ * явного --settings. */
+#define APP_BF_NVM_FILE "betaflight_eeprom.bin"
+static char g_bf_nvm_path[1200];
 static int g_bf_nvm_enabled;
 
-static int app_bf_nvm_derive_path(const char *settings_path, char *out, size_t cap) {
-    const char *s1;
-    const char *s2;
-    const char *sep;
+static int app_exe_dir(char *out, size_t cap) {
+    char buf[1100];
+    char *s1;
+    char *s2;
+    char *sep;
+    size_t len;
+#ifdef _WIN32
+    DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)sizeof(buf));
+    if (n == 0u || n >= (DWORD)sizeof(buf))
+        return 0;
+#else
+    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1u);
+    if (n <= 0 || (size_t)n >= sizeof(buf))
+        return 0;
+    buf[n] = '\0';
+#endif
+    s1 = strrchr(buf, '/');
+    s2 = strrchr(buf, '\\');
+    sep = (s1 && (!s2 || s1 > s2)) ? s1 : s2;
+    if (sep) {
+        *sep = '\0';
+    } else {
+        snprintf(buf, sizeof(buf), ".");
+    }
+    len = strlen(buf);
+    if (len == 0u)
+        return 0;
+    if (len + 1u > cap)
+        return 0;
+    memcpy(out, buf, len + 1u);
+    return 1;
+}
+
+static int app_bf_nvm_derive_path(char *out, size_t cap) {
+    char dir[1000];
     size_t n;
     if (!out || cap == 0u)
         return 0;
-    if (!settings_path || settings_path[0] == '\0')
-        settings_path = MT_DEFAULT_SETTINGS;
-    s1 = strrchr(settings_path, '/');
-    s2 = strrchr(settings_path, '\\');
-    sep = (s1 && (!s2 || s1 > s2)) ? s1 : s2;
-    if (!sep)
-        return snprintf(out, cap, "%s", APP_BF_NVM_FILE) < (int)cap;
-    n = (size_t)(sep - settings_path) + 1u;
-    if (n + strlen(APP_BF_NVM_FILE) + 1u > cap)
+    if (!app_exe_dir(dir, sizeof(dir)))
         return 0;
-    memcpy(out, settings_path, n);
-    memcpy(out + n, APP_BF_NVM_FILE, strlen(APP_BF_NVM_FILE) + 1u);
+    n = strlen(dir);
+    if (!strcmp(dir, "/"))
+        n = 0u;
+    if (n + 1u + strlen(APP_BF_NVM_FILE) + 1u > cap)
+        return 0;
+    memcpy(out, dir, n);
+    out[n] = '/';
+    memcpy(out + n + 1u, APP_BF_NVM_FILE, strlen(APP_BF_NVM_FILE) + 1u);
     return 1;
 }
 
@@ -795,7 +845,7 @@ static int app_bf_nvm_load_cb(void *user, uint8_t *out, size_t cap, size_t *out_
 }
 
 static int app_bf_nvm_store_cb(void *user, const uint8_t *data, size_t len) {
-    char tmp[1200];
+    char tmp[1300];
     FILE *f;
     int ok = 0;
     (void)user;
@@ -809,9 +859,14 @@ static int app_bf_nvm_store_cb(void *user, const uint8_t *data, size_t len) {
         const int flushed = (fflush(f) == 0);
         const int closed = (fclose(f) == 0);
         if (wrote && flushed && closed) {
-            (void)remove(g_bf_nvm_path);
-            if (rename(tmp, g_bf_nvm_path) == 0)
-                ok = 1;
+#ifdef _WIN32
+            ok = MoveFileExA(tmp, g_bf_nvm_path,
+                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+                     ? 1
+                     : 0;
+#else
+            ok = (rename(tmp, g_bf_nvm_path) == 0) ? 1 : 0;
+#endif
         }
     }
     if (!ok)
@@ -827,8 +882,7 @@ static void app_bf_nvm_configure(const app_options *o) {
     g_bf_nvm_path[0] = '\0';
     g_bf_nvm_enabled = 0;
     memset(&nb, 0, sizeof(nb));
-    if (!disabled && o->settings_path &&
-        app_bf_nvm_derive_path(o->settings_path, g_bf_nvm_path, sizeof(g_bf_nvm_path))) {
+    if (!disabled && app_bf_nvm_derive_path(g_bf_nvm_path, sizeof(g_bf_nvm_path))) {
         g_bf_nvm_enabled = 1;
         nb.user = NULL;
         nb.load = app_bf_nvm_load_cb;
@@ -1628,6 +1682,8 @@ static const char *scenario_name(app_scenario s) {
         return "loading";
     case SCEN_CAMERA:
         return "camera";
+    case SCEN_RX_ALWAYS:
+        return "rx-always";
     default:
         return "none";
     }
@@ -1683,6 +1739,8 @@ static int scenario_default_frames(app_scenario s) {
         return 40;
     case SCEN_CAMERA:
         return 260;
+    case SCEN_RX_ALWAYS:
+        return 120;
     default:
         return 60;
     }
@@ -1870,6 +1928,80 @@ static void app_apply_stick_mode(const app_ctx *ctx, mt_rc_frame *rf) {
     }
 }
 
+/* T-162: один тик физического RC-входа (hid_tick_begin -> hid_to_rc ->
+ * stick_mode -> sim.rc). Вызывается всегда, когда есть способ ввода: в
+ * полёте, меню, паузе, неактивном/свёрнутом окне. Игровые действия (UI,
+ * полётный тик FC/физики) при этом остаются отдельными и не идут в
+ * неподходящих экранах. На экранах калибровки/привязок сырые сэмплы
+ * забирает мастер через hid_poll_raw, поэтому hid_tick_begin пропускается.
+ * Возвращает 1, если hid_tick_begin выполнен успешно. */
+static int app_input_tick(app_ctx *ctx) {
+    mt_input_tick_sample ts;
+    mt_rc_frame rf;
+    fc_rc_input prev;
+    uint64_t prev_changes;
+    int ok = 0;
+    if (!ctx || !ctx->hid_ready)
+        return 0;
+    if (ctx->uist.screen == UI_SCREEN_CALIBRATION ||
+        ctx->uist.screen == UI_SCREEN_BINDINGS)
+        return 0;
+    memset(&ts, 0, sizeof(ts));
+    memset(&rf, 0, sizeof(rf));
+    prev = ctx->sim.rc;
+    prev_changes = ctx->hid_live_changes;
+    if (hid_tick_begin((mt_tick_t)ctx->app_tick, &ts) == 0) {
+        ok = 1;
+        if (ctx->hid_cal_blocked) {
+            /* T-144: неоткалиброванный пульт — стики/ARM заблокированы,
+             * в FC/симуляцию уходит безопасный нейтральный кадр. */
+            app_hid_safe_rc(&rf);
+            rc_frame_to_fc(&rf, &ctx->sim.rc);
+        } else {
+            hid_to_rc(&ts, &rf);
+            app_apply_stick_mode(ctx, &rf);
+            rc_frame_to_fc(&rf, &ctx->sim.rc);
+        }
+    } else {
+        /* T-145: сбой HID-тика/отключение — безопасный нейтральный RC
+         * вместо удержания последнего кадра стиков. */
+        app_hid_safe_rc(&rf);
+        rc_frame_to_fc(&rf, &ctx->sim.rc);
+    }
+    ctx->hid_live_ticks++;
+    if (memcmp(&prev, &ctx->sim.rc, sizeof(prev)) != 0) {
+        ctx->hid_live_changes++;
+        /* Лог изменений RC вне полёта (в полёте — сводка rc_*_us) с
+         * ограничением частоты, чтобы не спамить при плавном клавиатурном
+         * вводе. */
+        if ((!ctx->uist.screen || ctx->uist.screen != UI_SCREEN_FLIGHT ||
+             ctx->focus_lost || ctx->sim_minimized) &&
+            (ctx->hid_live_changes != prev_changes) &&
+            (ctx->hid_live_log_tick == 0u ||
+             ctx->app_tick >= ctx->hid_live_log_tick + 800u)) {
+            uint64_t pack = (uint64_t)ctx->sim.rc.rc_us[0] |
+                            ((uint64_t)ctx->sim.rc.rc_us[1] << 16) |
+                            ((uint64_t)ctx->sim.rc.rc_us[2] << 32) |
+                            ((uint64_t)ctx->sim.rc.rc_us[3] << 48);
+            if (pack != ctx->rc_live_logged_pack || ctx->hid_live_log_tick == 0u) {
+                ctx->rc_live_logged_pack = pack;
+                ctx->hid_live_log_tick = ctx->app_tick;
+                printf("mt_app: RC_LIVE screen=%s focus=%d minimized=%d "
+                       "thr_us=%u roll_us=%u pitch_us=%u yaw_us=%u arm_us=%u "
+                       "live_ticks=%llu live_changes=%llu\n",
+                       ctx->uist.screen ? ui_screen_id(ctx->uist.screen) : "none",
+                       ctx->focus_lost ? 0 : 1, ctx->sim_minimized ? 1 : 0,
+                       (unsigned)ctx->sim.rc.rc_us[2], (unsigned)ctx->sim.rc.rc_us[0],
+                       (unsigned)ctx->sim.rc.rc_us[1], (unsigned)ctx->sim.rc.rc_us[3],
+                       (unsigned)ctx->sim.rc.rc_us[4],
+                       (unsigned long long)ctx->hid_live_ticks,
+                       (unsigned long long)ctx->hid_live_changes);
+            }
+        }
+    }
+    return ok;
+}
+
 static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     app_sim *s = &ctx->sim;
     cp_esc_input in;
@@ -1883,28 +2015,10 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     }
     app_flight_log_start_if_needed(ctx);
     if (hid_tick_enabled && ctx->hid_ready) {
-        mt_input_tick_sample ts;
-        mt_rc_frame rf;
-        memset(&ts, 0, sizeof(ts));
-        memset(&rf, 0, sizeof(rf));
-        if (hid_tick_begin((mt_tick_t)ctx->app_tick, &ts) == 0) {
+        if (app_input_tick(ctx)) {
             ctx->hid_ticks++;
-            if (ctx->hid_cal_blocked) {
-                /* T-144: неоткалиброванный пульт — стики/ARM заблокированы,
-                 * в FC уходит безопасный нейтральный кадр. */
-                app_hid_safe_rc(&rf);
-                rc_frame_to_fc(&rf, &s->rc);
+            if (ctx->hid_cal_blocked)
                 ctx->hid_cal_blocked_ticks++;
-            } else {
-                hid_to_rc(&ts, &rf);
-                app_apply_stick_mode(ctx, &rf);
-                rc_frame_to_fc(&rf, &s->rc);
-            }
-        } else {
-            /* T-145: сбой HID-тика/отключение — безопасный нейтральный RC
-             * вместо удержания последнего кадра стиков. */
-            app_hid_safe_rc(&rf);
-            rc_frame_to_fc(&rf, &s->rc);
         }
     }
     if (g_cpu_prof.enabled) {
@@ -3250,6 +3364,20 @@ static void app_apply_scenario_window_state(app_ctx *ctx, int frame_no) {
             ctx->sim_minimized = 0;
             state = "active";
         }
+    } else if (ctx->opt.scenario == SCEN_RX_ALWAYS) {
+        if (frame_no == 80) {
+            ctx->focus_lost = 1;
+            ctx->sim_minimized = 0;
+            state = "focus_lost";
+        } else if (frame_no == 100) {
+            ctx->focus_lost = 0;
+            ctx->sim_minimized = 1;
+            state = "minimized";
+        } else if (frame_no == 110) {
+            ctx->focus_lost = 0;
+            ctx->sim_minimized = 0;
+            state = "active";
+        }
     }
     if (state)
         printf("mt_app: WINDOW_STATE state=%s frame=%d\n", state, frame_no);
@@ -3535,10 +3663,52 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                              ctx->opt.scenario == SCEN_HOTPLUG_CAL ||
                              ctx->opt.scenario == SCEN_CALBLOCK_RESUME))
         return;
-    if (ctx->uist.screen == UI_SCREEN_PAUSE || ctx->focus_lost)
-        return;
     for (i = 0; i < (int)HID_MAX_AXES; i++)
         a[i] = 1024;
+    /* T-162: детерминированный сценарий «вход всегда» — значения меняются в
+     * меню, полёте, паузе, неактивном и свёрнутом окне. */
+    if (ctx->opt.scenario == SCEN_RX_ALWAYS) {
+        if (frame_no < 26) {
+            /* MAIN/LEVELS (меню): произвольный вход при отсутствии полёта. */
+            a[0] = us_to_raw(1750);
+            a[1] = us_to_raw(1250);
+            a[2] = us_to_raw(1700);
+            a[3] = us_to_raw(1600);
+            a[4] = 2047;
+        } else if (frame_no < 62) {
+            /* Полёт: обычный hover-газ, стики в центре. */
+            a[0] = 1024;
+            a[1] = 1024;
+            a[2] = us_to_raw(MT_APP_DEFAULT_THROTTLE_US);
+            a[3] = 1024;
+            a[4] = (ctx->sim.fc_tick < MT_APP_SCEN_ARM_TICKS) ? 0 : 2047;
+        } else if (frame_no < 80) {
+            /* Пауза: меняем вход, полётный тик при этом не идёт. */
+            a[0] = us_to_raw(1250);
+            a[1] = us_to_raw(1700);
+            a[2] = us_to_raw(1120);
+            a[3] = us_to_raw(1800);
+            a[4] = 2047;
+        } else if (frame_no < 100) {
+            /* Неактивное окно (focus_lost): вход продолжает обновляться. */
+            a[0] = us_to_raw(1350);
+            a[1] = us_to_raw(1150);
+            a[2] = us_to_raw(1350);
+            a[3] = us_to_raw(1200);
+            a[4] = 2047;
+        } else {
+            /* Свёрнутое окно (minimized): вход продолжает обновляться. */
+            a[0] = us_to_raw(1900);
+            a[1] = us_to_raw(1024);
+            a[2] = us_to_raw(1600);
+            a[3] = us_to_raw(1400);
+            a[4] = 2047;
+        }
+        raw_fill(&r, a);
+        r.tick_hint = (uint32_t)ctx->app_tick;
+        (void)hid_inject_sample(&r);
+        return;
+    }
     if (ctx->opt.scenario == SCEN_CALBLOCK || ctx->opt.scenario == SCEN_CALBLOCK_RESUME) {
         if (ctx->uist.screen == UI_SCREEN_CALIBRATION) {
             for (i = 0; i < (int)HID_MAX_AXES; i++)
@@ -4588,6 +4758,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_camera;
         n = sizeof(g_keys_camera) / sizeof(g_keys_camera[0]);
         break;
+    case SCEN_RX_ALWAYS:
+        keys = g_keys_input;
+        n = sizeof(g_keys_input) / sizeof(g_keys_input[0]);
+        break;
     default:
         break;
     }
@@ -4713,10 +4887,17 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
         if (sim_running && ctx->sim.world && ctx->sim.fc) {
             sim_step_tick(ctx, hid_enabled);
             ctx->flight_ticks++;
-        } else if (in_menu) {
-            ctx->menu_skip_ticks++;
+        } else {
+            /* T-162: физический RC-вход обновляется всегда, даже когда
+             * полётный тик/игровое управление отключены (меню/пауза/
+             * неактивное/свёрнутое окно). */
+            app_input_tick(ctx);
+            if (in_menu)
+                ctx->menu_skip_ticks++;
         }
     }
+    if (steps == 0u)
+        app_input_tick(ctx);
     if (g_cpu_prof.enabled) {
         pt = mt_app_now_ns();
         pq = pt;
@@ -4811,7 +4992,7 @@ static void usage(FILE *out) {
             "              [--scenario "
             "none|stage4|stage4-bando|settings|settings-gfx|gfx-presets|calib|input|quit|"
             "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
-            "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading]\n"
+             "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -4986,6 +5167,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_LOADING;
     else if (strcmp(s, "camera") == 0)
         *out = SCEN_CAMERA;
+    else if (strcmp(s, "rx-always") == 0)
+        *out = SCEN_RX_ALWAYS;
     else
         return 0;
     return 1;
@@ -5197,6 +5380,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                "visibility_presharp_strength=%.3f level=%s preset=%s "
                "width=%d height=%d frames=%d ticks=%llu "
                "flight_ticks=%llu menu_skip_ticks=%llu hid_ticks=%llu "
+               "hid_live_ticks=%llu hid_live_changes=%llu "
                "scene_frames=%u menu_frames=%u frame_scene=%d "
                "sim_time_s=%.3f cp_hash=0x%016llx fc_hash=0x%016llx snr_db=%.2f snr_fixed=%d "
                "snr_set_db=%.2f snr_manual=%u osd_font_rev=%u "
@@ -5211,7 +5395,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                ctx->opt.visibility_presharp_strength, ctx->opt.level_path, ctx->opt.preset_path,
                width, height, frames, (unsigned long long)ctx->sim.tick_count,
                (unsigned long long)ctx->flight_ticks, (unsigned long long)ctx->menu_skip_ticks,
-               (unsigned long long)ctx->hid_ticks, (unsigned)ctx->scene_frames,
+               (unsigned long long)ctx->hid_ticks, (unsigned long long)ctx->hid_live_ticks,
+               (unsigned long long)ctx->hid_live_changes, (unsigned)ctx->scene_frames,
                (unsigned)ctx->menu_frames, ctx->last_frame_menu ? 0 : 1,
                (double)ctx->sim.tick_count / (double)MT_TICK_HZ,
                (unsigned long long)cp_state_hash(ctx->sim.world),
@@ -5690,6 +5875,8 @@ int main(int argc, char **argv) {
                 if (ctx.sim_minimized) {
                     /* T-147: свёрнутое окно — кадр не строится, но мост/FC
                      * обслуживаются фоново (как в оконном цикле). */
+                    app_inject_frame_hid(&ctx, f + 1);
+                    app_input_tick(&ctx);
                     app_bg_service(&ctx, 8);
                     app_bf_service_ui_msp(&ctx);
                     mt_app_sleep_ms(10u);
@@ -5948,7 +6135,10 @@ int main(int argc, char **argv) {
             }
             app_apply_scenario_window_state(&ctx, (int)(rendered + 1u));
             if (minimized || ctx.sim_minimized) {
-                /* T-147: в свёрнутом окне продолжаем обслуживать мост и FC. */
+                /* T-147/T-162: в свёрнутом окне продолжаем обслуживать мост,
+                 * FC и физический RC-вход. */
+                app_inject_frame_hid(&ctx, (int)(rendered + 1u));
+                app_input_tick(&ctx);
                 app_bg_service(&ctx, 8);
                 app_bf_service_ui_msp(&ctx);
                 mt_app_sleep_ms(10u);

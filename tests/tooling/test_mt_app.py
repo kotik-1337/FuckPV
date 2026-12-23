@@ -1175,83 +1175,259 @@ def bf_bridge_save_verify_pitch(chk: Checker, sock: socket.socket, tag: str) -> 
     return data
 
 
+def _wait_line_count(sp: StreamProc, needle: str, count: int, timeout: float) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if sum(1 for ln in sp.lines if needle in ln) >= count:
+            return True
+        time.sleep(0.05)
+    return sum(1 for ln in sp.lines if needle in ln) >= count
+
+
+def _nvm_path_for_app(app: str) -> Path:
+    """T-162: NVM BF-настроек — betaflight_eeprom.bin рядом с mt_app.exe."""
+    return Path(app).resolve().parent / "betaflight_eeprom.bin"
+
+
 def run_bf_bridge_save_e2e(chk: Checker, app: str, work: Path) -> None:
-    """T-147: CLI set/save/reboot + NVM BF Configurator (reboot и restart)."""
+    """T-147/T-162: CLI save/reboot, MSP_EEPROM_WRITE+MSP_SET_REBOOT (Save and
+    Reboot без зависания), NVM рядом с exe, restart и повреждённый файл."""
     sub = work / "bf_bridge_save"
     sub.mkdir(parents=True, exist_ok=True)
     settings = sub / "settings_ui.json"
-    nvm = sub / "settings_bf_nvm.bin"
-    if nvm.exists():
-        nvm.unlink()
-    sp = StreamProc([app, "--headless", "--scenario", "bf-bridge-save",
-                     "--width", "640", "--height", "360",
-                     "--settings", str(settings), "--bf-bridge-port", "0"], sub)
-    port = bf_bridge_extract_port("", 20.0, sp)
-    chk.check(port > 0, f"bf-bridge-save: start not logged (port={port})")
-    chk.check("BF_NVM path=" in sp.seen and "enabled=1" in sp.seen,
-              f"bf-bridge-save: NVM not enabled in log: {sp.seen[:200]!r}")
-    if port <= 0:
-        sp.finish(timeout=10.0)
-        return
+    nvm = _nvm_path_for_app(app)
+    for p in (nvm, Path(str(nvm) + ".tmp")):
+        if p.exists():
+            p.unlink()
     try:
-        sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
-        sock.settimeout(0.2)
-        r = msp_wait_reply(sock, 1)
-        chk.check(r is not None and r[0] == 0x3E, f"bf-bridge-save: API before save ({r!r})")
-        sock.sendall(b"#")
-        data = sock_read_until(sock, b"Entering CLI Mode", timeout=4.0)
-        chk.check(b"Entering CLI Mode" in data, f"bf-bridge-save: CLI not entered ({data[:64]!r})")
-        data = sock_read_until(sock, b"# ", timeout=4.0, start=data)
-        chk.check(b"# " in data, f"bf-bridge-save: CLI prompt missing ({data[:120]!r})")
-        sock.sendall(b"set p_pitch = 77\r\n")
-        data = sock_read_until(sock, b"# ", timeout=4.0)
-        chk.check(b"# " in data, f"bf-bridge-save: set not completed ({data[:120]!r})")
-        sock.sendall(b"save\r\n")
-        data = sock_read_until(sock, b"Rebooting", timeout=4.0)
-        chk.check(b"Rebooting" in data or b"# saving" in data,
-                  f"bf-bridge-save: save not acknowledged ({data[:160]!r})")
-        chk.check(sp.wait_for("BF_BRIDGE_REBOOT requested=1", 6.0),
-                  "bf-bridge-save: reboot not logged")
-        chk.check(sp.wait_for("BF_NVM_SAVED", 6.0),
-                  "bf-bridge-save: NVM snapshot not stored")
-        chk.check(sp.wait_for("BF_NVM_LOAD", 6.0),
-                  "bf-bridge-save: NVM not reloaded after reboot")
-        time.sleep(0.2)
-        r = msp_wait_reply(sock, 1, timeout=5.0)
-        chk.check(r is not None and r[0] == 0x3E,
-                  f"bf-bridge-save: no MSP reply after reboot (hang?) ({r!r})")
-        bf_bridge_save_verify_pitch(chk, sock, "bf-bridge-save reboot")
-        sock.close()
-    except OSError as exc:
-        chk.check(False, f"bf-bridge-save: TCP failed: {exc}")
-    rc, out = sp.finish(timeout=30.0)
-    chk.check(rc == 0, f"bf-bridge-save rc={rc}")
-    chk.check("SCENARIO name=bf-bridge-save" in out, "bf-bridge-save: scenario log missing")
-    chk.check("BF_BRIDGE_ERROR" not in out, "bf-bridge-save: unexpected bridge error")
-    chk.check("nan=0" in out and "ui_dropped=0" in out, "bf-bridge-save: nan/dropped")
-    chk.check(nvm.is_file() and nvm.stat().st_size > 0,
-              f"bf-bridge-save: NVM file missing/empty: {nvm}")
-
-    # Второй запуск приложения с тем же workspace: настройки переживают restart.
-    sp2 = StreamProc([app, "--headless", "--scenario", "bf-bridge-save", "--frames", "150",
-                      "--width", "640", "--height", "360",
-                      "--settings", str(settings), "--bf-bridge-port", "0"], sub)
-    port2 = bf_bridge_extract_port("", 20.0, sp2)
-    chk.check(port2 > 0, f"bf-bridge-save restart: start not logged (port={port2})")
-    if port2 > 0:
+        sp = StreamProc([app, "--headless", "--scenario", "bf-bridge-save",
+                         "--frames", "400", "--width", "640", "--height", "360",
+                         "--settings", str(settings), "--bf-bridge-port", "0"], sub)
+        port = bf_bridge_extract_port("", 20.0, sp)
+        chk.check(port > 0, f"bf-bridge-save: start not logged (port={port})")
+        chk.check("BF_NVM path=" in sp.seen and "enabled=1" in sp.seen,
+                  f"bf-bridge-save: NVM not enabled in log: {sp.seen[:200]!r}")
+        chk.check(str(nvm).replace("\\", "/").lower() in sp.seen.replace("\\", "/").lower(),
+                  f"bf-bridge-save: NVM path not next to exe (want {nvm})")
+        if port <= 0:
+            sp.finish(timeout=10.0)
+            return
         try:
-            sock2 = socket.create_connection(("127.0.0.1", port2), timeout=3.0)
-            sock2.settimeout(0.2)
-            r = msp_wait_reply(sock2, 1)
+            sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+            sock.settimeout(0.2)
+            r = msp_wait_reply(sock, 1)
+            chk.check(r is not None and r[0] == 0x3E, f"bf-bridge-save: API before save ({r!r})")
+            sock.sendall(b"#")
+            data = sock_read_until(sock, b"Entering CLI Mode", timeout=4.0)
+            chk.check(b"Entering CLI Mode" in data, f"bf-bridge-save: CLI not entered ({data[:64]!r})")
+            data = sock_read_until(sock, b"# ", timeout=4.0, start=data)
+            chk.check(b"# " in data, f"bf-bridge-save: CLI prompt missing ({data[:120]!r})")
+            sock.sendall(b"set p_pitch = 77\r\n")
+            data = sock_read_until(sock, b"# ", timeout=4.0)
+            chk.check(b"# " in data, f"bf-bridge-save: set not completed ({data[:120]!r})")
+            sock.sendall(b"save\r\n")
+            data = sock_read_until(sock, b"Rebooting", timeout=4.0)
+            chk.check(b"Rebooting" in data or b"# saving" in data,
+                      f"bf-bridge-save: save not acknowledged ({data[:160]!r})")
+            chk.check(sp.wait_for("BF_BRIDGE_REBOOT requested=1", 6.0),
+                      "bf-bridge-save: reboot not logged")
+            chk.check(sp.wait_for("BF_NVM_SAVED", 6.0),
+                      "bf-bridge-save: NVM snapshot not stored")
+            chk.check(sp.wait_for("BF_NVM_LOAD", 6.0),
+                      "bf-bridge-save: NVM not reloaded after reboot")
+            time.sleep(0.2)
+            r = msp_wait_reply(sock, 1, timeout=5.0)
             chk.check(r is not None and r[0] == 0x3E,
-                      f"bf-bridge-save restart: API failed ({r!r})")
-            bf_bridge_save_verify_pitch(chk, sock2, "bf-bridge-save restart")
-            sock2.close()
+                      f"bf-bridge-save: no MSP reply after reboot (hang?) ({r!r})")
+            # T-162: «Save and Reboot» как в Configurator 10.9:
+            # MSP_EEPROM_WRITE -> MSP_SET_REBOOT, без зависания mspRebootFn.
+            r = msp_wait_reply(sock, 250, timeout=4.0)
+            chk.check(r is not None and r[0] == 0x3E,
+                      f"bf-bridge-save: MSP_EEPROM_WRITE failed ({r!r})")
+            r = msp_wait_reply(sock, 68, timeout=4.0)
+            chk.check(r is not None and r[0] == 0x3E,
+                      f"bf-bridge-save: MSP_SET_REBOOT failed/hung ({r!r})")
+            chk.check(_wait_line_count(sp, "BF_BRIDGE_REBOOT", 2, 6.0),
+                      "bf-bridge-save: MSP reboot not applied (mspRebootFn hang?)")
+            time.sleep(0.2)
+            r = msp_wait_reply(sock, 1, timeout=5.0)
+            chk.check(r is not None and r[0] == 0x3E,
+                      f"bf-bridge-save: no MSP reply after Save and Reboot ({r!r})")
+            bf_bridge_save_verify_pitch(chk, sock, "bf-bridge-save reboot")
+            sock.close()
         except OSError as exc:
-            chk.check(False, f"bf-bridge-save restart: TCP failed: {exc}")
-    rc2, out2 = sp2.finish(timeout=30.0)
-    chk.check("BF_NVM_LOAD" in out2, "bf-bridge-save restart: NVM not loaded")
-    chk.check(rc2 == 0, f"bf-bridge-save restart rc={rc2}")
+            chk.check(False, f"bf-bridge-save: TCP failed: {exc}")
+        rc, out = sp.finish(timeout=30.0)
+        chk.check(rc == 0, f"bf-bridge-save rc={rc}")
+        chk.check("SCENARIO name=bf-bridge-save" in out, "bf-bridge-save: scenario log missing")
+        chk.check("BF_BRIDGE_ERROR" not in out, "bf-bridge-save: unexpected bridge error")
+        chk.check("nan=0" in out and "ui_dropped=0" in out, "bf-bridge-save: nan/dropped")
+        chk.check(nvm.is_file() and nvm.stat().st_size > 0,
+                  f"bf-bridge-save: NVM file missing/empty: {nvm}")
+        chk.check(not Path(str(nvm) + ".tmp").exists(),
+                  "bf-bridge-save: temp NVM file left after atomic write")
+
+        # Второй запуск приложения из ДРУГОГО CWD: настройки переживают restart.
+        sub2 = sub / "other_cwd"
+        sub2.mkdir(parents=True, exist_ok=True)
+        settings2 = sub2 / "settings_ui.json"
+        sp2 = StreamProc([app, "--headless", "--scenario", "bf-bridge-save", "--frames", "150",
+                          "--width", "640", "--height", "360",
+                          "--settings", str(settings2), "--bf-bridge-port", "0"], sub2)
+        port2 = bf_bridge_extract_port("", 20.0, sp2)
+        chk.check(port2 > 0, f"bf-bridge-save restart: start not logged (port={port2})")
+        if port2 > 0:
+            try:
+                sock2 = socket.create_connection(("127.0.0.1", port2), timeout=3.0)
+                sock2.settimeout(0.2)
+                r = msp_wait_reply(sock2, 1)
+                chk.check(r is not None and r[0] == 0x3E,
+                          f"bf-bridge-save restart: API failed ({r!r})")
+                bf_bridge_save_verify_pitch(chk, sock2, "bf-bridge-save restart")
+                sock2.close()
+            except OSError as exc:
+                chk.check(False, f"bf-bridge-save restart: TCP failed: {exc}")
+        rc2, out2 = sp2.finish(timeout=30.0)
+        chk.check("BF_NVM_LOAD" in out2, "bf-bridge-save restart: NVM not loaded")
+        chk.check(rc2 == 0, f"bf-bridge-save restart rc={rc2}")
+
+        # T-162: повреждённый файл NVM — не падаем, дефолты, затем перезапись.
+        nvm.write_bytes(b"NOT-A-VALID-BF-NVM" * 64)
+        sp3 = StreamProc([app, "--headless", "--scenario", "bf-bridge-save", "--frames", "150",
+                          "--width", "640", "--height", "360",
+                          "--settings", str(settings2), "--bf-bridge-port", "0"], sub2)
+        port3 = bf_bridge_extract_port("", 20.0, sp3)
+        chk.check(port3 > 0, f"bf-bridge-save corrupt: start not logged (port={port3})")
+        if port3 > 0:
+            try:
+                sock3 = socket.create_connection(("127.0.0.1", port3), timeout=3.0)
+                sock3.settimeout(0.2)
+                r = msp_wait_reply(sock3, 1)
+                chk.check(r is not None and r[0] == 0x3E,
+                          f"bf-bridge-save corrupt: API failed ({r!r})")
+                sock3.sendall(b"#")
+                data = sock_read_until(sock3, b"Entering CLI Mode", timeout=4.0)
+                data = sock_read_until(sock3, b"# ", timeout=4.0, start=data)
+                sock3.sendall(b"get p_pitch\r\n")
+                data = sock_read_until(sock3, b"# ", timeout=4.0)
+                m = re.search(rb"p_pitch = (\d+)", data)
+                chk.check(m is not None and m.group(1) != b"77",
+                          f"bf-bridge-save corrupt: p_pitch not reset to default ({data[:160]!r})")
+                sock3.sendall(b"set p_pitch = 66\r\n")
+                sock3.sendall(b"save\r\n")
+                chk.check(sp3.wait_for("BF_NVM_SAVED", 6.0),
+                          "bf-bridge-save corrupt: NVM not rewritten after corrupt load")
+                sock3.close()
+            except OSError as exc:
+                chk.check(False, f"bf-bridge-save corrupt: TCP failed: {exc}")
+        rc3, out3 = sp3.finish(timeout=30.0)
+        chk.check(rc3 == 0, f"bf-bridge-save corrupt rc={rc3}")
+        chk.check("BF_BRIDGE_ERROR" not in out3, "bf-bridge-save corrupt: bridge error")
+        chk.check(nvm.is_file() and nvm.read_bytes()[:4] == b"MTBF",
+                  "bf-bridge-save corrupt: rewritten NVM has no MTBF header")
+    finally:
+        for p in (nvm, Path(str(nvm) + ".tmp")):
+            if p.exists():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+
+def run_rx_always_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-162: физический RC-вход обновляется всегда (меню, пауза, неактивное
+    и свёрнутое окно), а полётный тик/FC при этом не идёт; возврат в полёт
+    не сломан."""
+    preset5 = str(Path(args.presets_dir) / "drone_5_freestyle.json")
+    base = [app, "--headless", "--scenario", "rx-always", "--width", "640",
+            "--height", "360", "--no-save", "--level", str(args.level),
+            "--preset", preset5]
+
+    def go(frames: int) -> str:
+        r = run(base + ["--frames", str(frames)], work, timeout=120)
+        chk.check(r.returncode == 0,
+                  f"rx-always f{frames} rc={r.returncode}: {r.stderr.strip()}")
+        return r.stdout
+
+    # 1) Меню/загрузка (до первого полётного тика): вход поступает,
+    #    полётного тика нет.
+    out20 = go(20)
+    chk.check(extract_field(out20, "frame_scene") == "0" and
+              _num(out20, "flight_ticks") == 0 and _num(out20, "hid_ticks") == 0,
+              f"rx-always menu: flight tick went (scene={extract_field(out20, 'frame_scene')} "
+              f"flight={_num(out20, 'flight_ticks')} hid={_num(out20, 'hid_ticks')})")
+    chk.check(extract_field(out20, "rc_thr_us") == "1700" and
+              int(extract_field(out20, "rc_roll_us") or "0") > 1500 and
+              (_num(out20, "hid_live_ticks") or 0) > 0,
+              f"rx-always menu: input not updated (thr={extract_field(out20, 'rc_thr_us')} "
+              f"roll={extract_field(out20, 'rc_roll_us')} "
+              f"live={extract_field(out20, 'hid_live_ticks')})")
+    chk.check("RC_LIVE" in out20, "rx-always menu: RC_LIVE log missing")
+
+    # 2) Пауза (кадры 63/65, до возврата в полёт на 66): вход меняется и
+    #    обновляется, полётный тик и FC-хеш заморожены.
+    out63 = go(63)
+    out65 = go(65)
+    chk.check("ui_screen=pause" in out63 and "ui_screen=pause" in out65,
+              "rx-always pause: not paused at frames 63/65")
+    chk.check(extract_field(out63, "rc_thr_us") == "1120" and
+              extract_field(out65, "rc_thr_us") == "1120" and
+              int(extract_field(out65, "rc_yaw_us") or "0") > 1500,
+              f"rx-always pause: input not active (thr={extract_field(out65, 'rc_thr_us')} "
+              f"yaw={extract_field(out65, 'rc_yaw_us')})")
+    chk.check(_num(out63, "ticks") == _num(out65, "ticks") and
+              _num(out63, "flight_ticks") == _num(out65, "flight_ticks") and
+              _num(out63, "hid_ticks") == _num(out65, "hid_ticks") and
+              extract_field(out63, "cp_hash") == extract_field(out65, "cp_hash") and
+              extract_field(out63, "fc_hash") == extract_field(out65, "fc_hash"),
+              "rx-always pause: flight/FC ticked while paused")
+    chk.check((_num(out65, "hid_live_ticks") or 0) > (_num(out63, "hid_live_ticks") or 0),
+              f"rx-always pause: live input ticks did not advance "
+              f"({_num(out63, 'hid_live_ticks')} -> {_num(out65, 'hid_live_ticks')})")
+    chk.check("RC_LIVE screen=pause" in out63, "rx-always pause: RC_LIVE screen=pause missing")
+
+    # 3) Возврат в полёт после паузы (frame 66..73).
+    out70 = go(70)
+    chk.check("ui_screen=flight" in out70 and
+              "SCREEN from=pause to=flight" in out70 and "RESUME" in out70,
+              "rx-always resume: pause->flight not reached")
+    chk.check((_num(out70, "flight_ticks") or 0) > (_num(out65, "flight_ticks") or 0) and
+              _num(out70, "ticks") == _num(out70, "flight_ticks"),
+              f"rx-always resume: flight ticks did not resume "
+              f"({_num(out65, 'flight_ticks')} -> {_num(out70, 'flight_ticks')})")
+
+    # 4) Неактивное окно (focus_lost, кадры 80..99): вход обновляется, тик стоит.
+    out85 = go(85)
+    out95 = go(95)
+    chk.check("WINDOW_STATE state=focus_lost" in out85 and
+              extract_field(out85, "rc_thr_us") == "1350" and
+              extract_field(out95, "rc_thr_us") == "1350",
+              f"rx-always focus_lost: input not updated "
+              f"(thr={extract_field(out95, 'rc_thr_us')})")
+    chk.check(_num(out85, "ticks") == _num(out95, "ticks") and
+              _num(out85, "hid_ticks") == _num(out95, "hid_ticks") and
+              extract_field(out85, "cp_hash") == extract_field(out95, "cp_hash") and
+              extract_field(out85, "fc_hash") == extract_field(out95, "fc_hash"),
+              "rx-always focus_lost: flight/FC ticked while window inactive")
+    chk.check((_num(out95, "hid_live_ticks") or 0) > (_num(out85, "hid_live_ticks") or 0),
+              f"rx-always focus_lost: live input ticks did not advance "
+              f"({_num(out85, 'hid_live_ticks')} -> {_num(out95, 'hid_live_ticks')})")
+    chk.check("RC_LIVE screen=pause focus=0" in out85,
+              "rx-always focus_lost: RC_LIVE focus=0 log missing")
+
+    # 5) Свёрнутое окно (minimized, кадры 100..109) и возврат active.
+    out105 = go(105)
+    chk.check("WINDOW_STATE state=minimized" in out105 and
+              extract_field(out105, "rc_thr_us") == "1600" and
+              int(extract_field(out105, "rc_roll_us") or "0") > 1850 and
+              "RC_LIVE screen=pause focus=1 minimized=1" in out105,
+              f"rx-always minimized: input not updated (thr={extract_field(out105, 'rc_thr_us')} "
+              f"roll={extract_field(out105, 'rc_roll_us')})")
+    out120 = go(120)
+    chk.check("WINDOW_STATE state=active" in out120 and
+              "ui_screen=pause" in out120 and
+              extract_field(out120, "rc_thr_us") == "1600",
+              "rx-always active: state/input after restore wrong")
 
 
 def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
@@ -2883,7 +3059,11 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("REQUEST bits=0x00000020" in out, "e2e quit: QUIT_APP req missing")
     chk.check("ui_quits=1" in out, "e2e quit: ui_quits != 1")
 
-    # 7) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
+    # 7) T-162: приёмник/вход всегда — меню, пауза, неактивное/свёрнутое окно,
+    #    возврат в полёт (полётный тик/FC в меню и паузе не идут).
+    run_rx_always_e2e(chk, app, args, work)
+
+    # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
     #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)
 

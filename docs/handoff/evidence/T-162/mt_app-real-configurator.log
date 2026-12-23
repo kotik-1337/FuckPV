@@ -1,0 +1,32 @@
+mt_app: BF_NVM path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin enabled=1
+mt_app: SPAWN level_y=1.200 drone_y=0.085 body_radius=0.085 grounded=1
+mt_app: COLLIDERS count=43
+mt_app: GFX_LOAD gfx_path=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-162-msp/build/bf/real_cfg/settings_graphics.json graphics_loaded=0 migrated=0 corrupt=0 first_run=1 warn=settings_graphics.json missing: Performance defaults in memory
+mt_app: GFX_WARN_LOAD text=settings_graphics.json missing: Performance defaults in memory
+mt_app: UI screen=main settings=default lang=0 preset=1 level=0
+mt_app: CAMERA_APPLY fov=110 tilt=30
+mt_app: GFX_APPLIED reason=init preset=performance base=performance custom=0 scale=25 quality=medium post=1 passes=5 effects=0 visibility=contrast_presharp vis_contrast=1.500 vis_presharp=1.000 window_mode=window res=1280x720 vsync=1 hud=1 osd=1 osd_mode=readable hud_scale=100 osd_alpha=80 camera=0 camera_fov=110 camera_tilt=30
+mt_app: GFX_NOTE key=gfx.note_first_run
+mt_app: GFX_FIRST_RUN preset=performance hint=1
+mt_app: GFX_TIP key=gfx.tip_preset_performance
+mt_app: HID_DEVICE_SETTINGS path=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-162-msp/build/bf/real_cfg/settings_hid.json loaded=0 pref_keyboard=0 device_path=- saves=0
+mt_app: CALIBRATION_LOADED path=settings_calibration.json ok=0 migrated=0 skipped=0 key=test:default kind=test shared=0 complete=1
+mt_app: CAL_STATE required=0 valid=1 blocked=0 shared=0 complete=1 found=0 center_warn=0 key=test:default kind=test
+mt_app: HID mode=synthetic profile=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-162-msp/presets/input_profile_elrs.json keyboard_fallback=0
+mt_app: SCENARIO name=bf-bridge-save frames=20000
+mt_app: RC_LIVE screen=none focus=1 minimized=0 thr_us=1500 roll_us=1500 pitch_us=1500 yaw_us=1500 arm_us=2000 live_ticks=1 live_changes=1
+mt_app: BF_PID pids=45/80/40,47/84/46,45/20/0 rates=7/7/7,67/67/67
+mt_app: RENDER_MODE scene=0 menu=1 screen=main modal=0 frame=1
+mt_app: SCREEN from=main to=settings
+mt_app: RENDER_MODE scene=0 menu=1 screen=settings modal=0 frame=7
+mt_app: BF_BRIDGE_START host=127.0.0.1 port=5761
+mt_app: BF_BRIDGE_CLIENT connected=1 port=5761
+mt_app: BF_NVM_SAVED path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin bytes=2775 ok=1
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin bytes=2775
+mt_app: BF_NVM_SAVED path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin bytes=2775 ok=1
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin bytes=2775
+mt_app: BF_BRIDGE_REBOOT requested=1
+mt_app: BF_NVM_LOAD path=C:\Users\Kot\AppData\Local\Temp\gigatool\wt_T-162-msp\build\bf/betaflight_eeprom.bin bytes=2775
+mt_app: BF_BRIDGE_CLIENT connected=0
+mt_app: BF_BRIDGE_CLIENT connected=1 port=5761
+mt_app: OK mode=headless window_mode=window internal_scale_pct=25 visibility=contrast_presharp visibility_strength=1.500 visibility_contrast_strength=1.500 visibility_presharp_strength=1.000 level=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-162-msp/levels/race_ring/race_ring.mtlvl preset=C:/Users/Kot/AppData/Local/Temp/gigatool/wt_T-162-msp/presets/drone_5_freestyle.json width=640 height=360 frames=20000 ticks=0 flight_ticks=0 menu_skip_ticks=2666666 hid_ticks=0 hid_live_ticks=2666666 hid_live_changes=1 scene_frames=0 menu_frames=20000 frame_scene=0 sim_time_s=0.000 cp_hash=0x0cc90a30e71eee4d fc_hash=0xe52d3eb21ebda248 snr_db=40.00 snr_fixed=1 snr_set_db=40.00 snr_manual=0 osd_font_rev=4294967295 osd_font_loads=0 osd=0 osd_cells=0 osd_hash=0xba5dd6b78e4a7083 osd_seq=0 osd_frames=0 spawn_y=0.0850 pos_x=10.3310 pos_y=0.0850 pos_z=54.1050 vel_y=0.0000 flight_starts=0 respawns=0 crashes=0 nan=0 fc_gyro_model=1 fc_imu_mode=1 fc_loop_hz=8000 fc_tune_zero=1 rc_roll_us=1500 rc_pitch_us=1500 rc_yaw_us=1500 demo_sticks=0 scenario=bf-bridge-save ui_screen=settings ui_cmds=432 ui_quads=388 ui_texts=44 ui_lines=0 ui_text_bytes=1238 ui_dropped=0 ui_hash=0xba500636a17b895b ui_requests=0 ui_quits=0 ui_frames=20000 ui_overflows=0 ui_preset=1 ui_focus=8 ui_scale=0.50 assets=1 gl_assets=0 asset_vram=0 settings_source=default settings_lang=0 settings_units=0 settings_hud=100 settings_osd=80 settings_stick_mode=0 settings_indicators=1 settings_saved=0 hid_profile_saved=0 hid_profile_loaded=1 calibration_loaded=0 calibration_saved=0 cal_required=0 cal_valid=1 cal_blocked=0 cal_found=0 cal_shared=0 cal_center_warn=0 cal_blocked_ticks=0 cal_flight_blocked=0 cal_key=test:default cal_kind=test hid_mode=synthetic hid_connected=1 fc_armed=0 rc_thr_us=1500 rc_arm_us=2000 hid_hotplug_devices=0 hid_hotplug_selected=-1 hid_hotplug_keyboard=0 hid_hotplug_manual_kb=0 hid_hotplug_events=0 hid_hotplug_switches=0 hid_device_loaded=0 hid_device_saved=0 hid_device_pref_kb=0 hid_device_path=- gfx_quality=1 gfx_vsync=1 gfx_hud=1 gfx_osd=1 gfx_osd_mode=1 gfx_scanlines=0 gfx_crt=0 gfx_fps=0 gfx_window_mode=window gfx_res=1280x720 osd_visible=0 gfx_preset=performance gfx_base=performance gfx_custom=0 gfx_scale=25 gfx_post=1 gfx_passes=5 gfx_effects=0 gfx_visibility=contrast_presharp gfx_vis_contrast=1.500 gfx_vis_presharp=1.000 gfx_hud_scale=100 gfx_osd_alpha=80 gfx_camera=0 gfx_camera_hfov=131.00 gfx_camera_fov=110 gfx_camera_tilt=30 cam_fov=0.00 cam_tilt=0.00 cam_manual=0 gfx_gpu_tier=unknown gfx_first_run=1 gfx_loaded=0 gfx_migrated=0 gfx_corrupt=0 gfx_saves=0 gfx_scene_hfov=131.00 vtx_power_dbm=27.0 vtx_preset_dbm=27.0 bf_pid_valid=1 bf_pid=45/80/40,47/84/46,45/20/0 bf_rates=7/7/7,67/67/67 bf_bridge=running bf_bridge_port=5761 bf_bridge_starts=1 bf_bridge_stops=0 bf_bridge_errors=0 bf_bridge_clients=2
