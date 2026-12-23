@@ -617,3 +617,23 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   настройках и не перезаписывается attach/detach/перечислением, баннеры
   CANCELLED/FAILED/очистка; `ui_layer_unit` PASS (1080 проверок вместе с T-153).
   Публичный `include/mt_api/ui_layer.h` не менялся.
+
+## 17. T-159 — FOV и угол подъёма камеры в UI (2026-12-23)
+
+- **Приватные поля/канал (`ui_gfx.h`, `ui_gfx.c`, `ui_ext.h`, `ui_internal.h`):** в
+  `ui_gfx_settings` добавлены независимые от пресета `camera_fov_deg` (60..150, дефолт 110) и
+  `camera_tilt_deg` (0..60, дефолт 30); `ui_gfx_clamp` валидирует, `ui_gfx_select_preset`
+  сохраняет их, `ui_gfx_match_preset` их не сравнивает. Для плашки FLIGHT приватный
+  `ui_camera_state_set(ctx, fov, tilt)` (не входит в `ui_state_hash`), дефолты в
+  `ui_create`. `include/mt_api/ui_layer.h` не менялся.
+- **Настройки (`ui_draw_screens2.c`, `ui_calib.c`, `ui_core.c`):** вкладка «Дрон/VTX» — 11 строк:
+  строки 9 «FOV камеры» (`set.camera_fov`) и 10 «Угол камеры» (`set.camera_tilt`), значение
+  `<N> °`, шаг 1°, события `0x1309`/`0x130A`, клампы 60..150 / 0..60.
+- **Плашка FLIGHT (`ui_draw_screens.c`, `ui_text.c`):** справа перед `FPS` выводится
+  `FOV 110° · УГОЛ 30°` (RU) / `FOV 110° · TILT 30°` (EN); при `show_fps=0` значения остаются
+  у правого края, `FPS` скрыт. Вёрстка масштабируется `hud_scale_pct` (проверено 125 % и
+  640×360 без overflow/dropped). При `hud=0` вся верхняя плашка, как и раньше, не рисуется.
+- **Golden/тесты:** FLIGHT golden обновлён (`0x75665428bb6a3955`) из-за текста камеры;
+  остальные golden без изменений. `test_t159_camera_fov_tilt` в `tests/unit/test_ui_layer.c`:
+  дефолты/клампы/независимость от пресета, строки DRONE и шаг, плашка RU/EN, скрытый FPS,
+  `ui_camera_state_set`, HUD 125 %, 640×360. `ui_layer_unit` PASS (1159 checks).

@@ -79,6 +79,10 @@ void ui_calibration_reset(struct ui_ctx *ctx);
 
 void ui_loading_set(struct ui_ctx *ctx, uint8_t active, uint8_t percent, uint8_t stage);
 
+/* T-159: текущие FOV (горизонтальный, град.) и угол подъёма камеры (град.)
+ * для верхней плашки FLIGHT (приватный канал app->UI, не входит в ui_state_hash). */
+void ui_camera_state_set(struct ui_ctx *ctx, uint8_t fov_deg, uint8_t tilt_deg);
+
 #ifdef __cplusplus
 }
 #endif

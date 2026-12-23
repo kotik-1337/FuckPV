@@ -88,6 +88,18 @@ void ui_loading_set(struct ui_ctx *ctx, uint8_t active, uint8_t percent, uint8_t
     ctx->boot_until_tick = 0u;
 }
 
+/* T-159: камера (FOV/tilt) для плашки FLIGHT; клампы как в ui_gfx_clamp. */
+void ui_camera_state_set(struct ui_ctx *ctx, uint8_t fov_deg, uint8_t tilt_deg) {
+    if (!ctx)
+        return;
+    if (fov_deg < (uint8_t)UI_GFX_CAM_FOV_MIN || fov_deg > (uint8_t)UI_GFX_CAM_FOV_MAX)
+        fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
+    if (tilt_deg > (uint8_t)UI_GFX_CAM_TILT_MAX)
+        tilt_deg = (uint8_t)UI_GFX_CAM_TILT_MAX;
+    ctx->camera_fov_deg = fov_deg;
+    ctx->camera_tilt_deg = tilt_deg;
+}
+
 /* ------------------------------------------------------------------ device name */
 
 static void ui_cal_cat(char *dst, size_t cap, const char *src) {
@@ -663,6 +675,30 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             st->flags |= UI_STATE_FLAG_DIRTY;
             st->state_rev++;
             ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1302u, (uint32_t)vals[idx], tick);
+            return;
+        }
+        if (row == 9 || row == 10) {
+            /* T-159: FOV (60..150°) / угол подъёма (0..60°), независимые поля. */
+            int v = (row == 9) ? (int)ctx->gfx.camera_fov_deg : (int)ctx->gfx.camera_tilt_deg;
+            int step = dir > 0 ? (int)UI_GFX_CAM_FOV_STEP : -(int)UI_GFX_CAM_FOV_STEP;
+            int lo = (row == 9) ? (int)UI_GFX_CAM_FOV_MIN : (int)UI_GFX_CAM_TILT_MIN;
+            int hi = (row == 9) ? (int)UI_GFX_CAM_FOV_MAX : (int)UI_GFX_CAM_TILT_MAX;
+            v += step;
+            if (v < lo)
+                v = lo;
+            if (v > hi)
+                v = hi;
+            if (row == 9)
+                ctx->gfx.camera_fov_deg = (uint8_t)v;
+            else
+                ctx->gfx.camera_tilt_deg = (uint8_t)v;
+            ui_gfx_clamp(&ctx->gfx);
+            st->dirty = 1u;
+            st->flags |= UI_STATE_FLAG_DIRTY;
+            st->state_rev++;
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED,
+                          (uint32_t)(0x1000u + (uint32_t)st->tab * 0x100u + row), (uint32_t)dir,
+                          tick);
             return;
         }
         return;

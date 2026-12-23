@@ -32,6 +32,15 @@ extern "C" {
 #define UI_GFX_STRENGTH_MAX 2.0f
 #define UI_GFX_HUD_SCALE_DEFAULT 100u
 #define UI_GFX_OSD_ALPHA_DEFAULT 80u
+/* T-159: пользовательские FOV и угол подъёма камеры (градусы). */
+#define UI_GFX_CAM_FOV_DEFAULT 110u
+#define UI_GFX_CAM_FOV_MIN 60u
+#define UI_GFX_CAM_FOV_MAX 150u
+#define UI_GFX_CAM_FOV_STEP 1u
+#define UI_GFX_CAM_TILT_DEFAULT 30u
+#define UI_GFX_CAM_TILT_MIN 0u
+#define UI_GFX_CAM_TILT_MAX 60u
+#define UI_GFX_CAM_TILT_STEP 1u
 
 /* Маска проходов/эффектов постобработки (1:1 с rr__post_controls из
  * src/render/rr_core.h; ui_layer не включает приватный render-заголовок). */
@@ -106,7 +115,11 @@ typedef struct {
     uint8_t resolution_idx; /* 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440 */
     uint8_t window_mode;    /* 0=window, 1=borderless, 2=fullscreen */
     uint8_t vsync;          /* 0/1 */
-    uint8_t reserved[3];
+    /* T-159: FOV (горизонтальный) и угол подъёма камеры, градусы; независимы
+     * от пресета графики (как окно/разрешение/VSync). */
+    uint8_t camera_fov_deg;  /* 60..150, по умолчанию 110 */
+    uint8_t camera_tilt_deg; /* 0..60, по умолчанию 30 */
+    uint8_t reserved;
 } ui_gfx_settings;
 
 /* Заполняет дефолт первого запуска: Performance + независимые дефолты

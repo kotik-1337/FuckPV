@@ -292,6 +292,10 @@ struct ui_ctx {
     uint8_t bind_candidate_source;
     uint8_t bind_candidate_index;
 
+    /* T-159: FOV/угол камеры для верхней плашки FLIGHT (app->UI). */
+    uint8_t camera_fov_deg;
+    uint8_t camera_tilt_deg;
+
     /* flight / results */
     mt_tick_t flight_start_tick;
     uint8_t has_result;

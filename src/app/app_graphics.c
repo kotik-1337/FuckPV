@@ -327,6 +327,11 @@ int app_graphics_build_json(const ui_gfx_settings *s, char *buf, size_t cap, siz
         return -1;
     if (ag_append_fmt(buf, cap, &pos, "    \"camera_profile\": %d,\n", (int)c.camera_profile) != 0)
         return -1;
+    if (ag_append_fmt(buf, cap, &pos, "    \"camera_fov_deg\": %d,\n", (int)c.camera_fov_deg) != 0)
+        return -1;
+    if (ag_append_fmt(buf, cap, &pos, "    \"camera_tilt_deg\": %d,\n", (int)c.camera_tilt_deg) !=
+        0)
+        return -1;
     {
         int rw = 1280, rh = 720;
         char res[32];
@@ -463,6 +468,22 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         if (v > 4)
             v = 4;
         s->camera_profile = (uint8_t)v;
+    }
+    /* T-159: FOV/tilt; отсутствие полей => дефолты 110/30 (из defaults),
+     * значения вне диапазона клампятся. */
+    if (ag_get_int(obj, "camera_fov_deg", &v)) {
+        if (v < (int)UI_GFX_CAM_FOV_MIN)
+            v = (int)UI_GFX_CAM_FOV_MIN;
+        if (v > (int)UI_GFX_CAM_FOV_MAX)
+            v = (int)UI_GFX_CAM_FOV_MAX;
+        s->camera_fov_deg = (uint8_t)v;
+    }
+    if (ag_get_int(obj, "camera_tilt_deg", &v)) {
+        if (v < (int)UI_GFX_CAM_TILT_MIN)
+            v = (int)UI_GFX_CAM_TILT_MIN;
+        if (v > (int)UI_GFX_CAM_TILT_MAX)
+            v = (int)UI_GFX_CAM_TILT_MAX;
+        s->camera_tilt_deg = (uint8_t)v;
     }
     if (ag_get_str(obj, "resolution", str, sizeof(str))) {
         const char *x = strchr(str, 'x');
@@ -682,6 +703,22 @@ int app_graphics_parse_legacy(const char *ui_json, ui_gfx_settings *out) {
     }
     if (ag_get_int(ui_json, "osd_alpha_pct", &v)) {
         s.osd_alpha_pct = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+        found = 1;
+    }
+    /* T-159: legacy-поля камеры (если встречаются) + дефолты 110/30 уже в s. */
+    if (ag_get_int(ui_json, "camera_fov_deg", &v)) {
+        s.camera_fov_deg = (uint8_t)(v < (int)UI_GFX_CAM_FOV_MIN
+                                         ? (int)UI_GFX_CAM_FOV_MIN
+                                         : (v > (int)UI_GFX_CAM_FOV_MAX ? (int)UI_GFX_CAM_FOV_MAX
+                                                                        : v));
+        found = 1;
+    }
+    if (ag_get_int(ui_json, "camera_tilt_deg", &v)) {
+        s.camera_tilt_deg = (uint8_t)(v < (int)UI_GFX_CAM_TILT_MIN
+                                          ? (int)UI_GFX_CAM_TILT_MIN
+                                          : (v > (int)UI_GFX_CAM_TILT_MAX
+                                                 ? (int)UI_GFX_CAM_TILT_MAX
+                                                 : v));
         found = 1;
     }
     if (!found)

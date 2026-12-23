@@ -129,7 +129,8 @@ typedef enum {
     SCEN_BF_BRIDGE_TABS, /* T-147: вкладки Configurator (MSP/CLI) без зависаний */
     SCEN_BF_BRIDGE_SAVE, /* T-147: CLI save/reboot + сохранение NVM BF */
     SCEN_GFX_PRESETS, /* T-114: 7 пресетов, Custom, сброс к пресету, Ultra вручную */
-    SCEN_LOADING      /* T-149: реальный прогресс загрузки уровня и переход в полёт */
+    SCEN_LOADING,     /* T-149: реальный прогресс загрузки уровня и переход в полёт */
+    SCEN_CAMERA       /* T-159: FOV/tilt в настройках и стрелками в полёте */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -361,6 +362,13 @@ typedef struct {
     char gfx_gpu_vendor[128];
     char gfx_gpu_renderer[128];
     uint8_t applied_camera_profile;
+    /* T-159: пользовательские FOV/tilt камеры (применяются к рендер-камере). */
+    uint8_t applied_camera_fov_deg;
+    uint8_t applied_camera_tilt_deg;
+    int camera_controls_logged;
+    uint32_t camera_manual_changes;
+    float last_rr_cam_fov;
+    float last_rr_cam_tilt;
     int applied_post_valid;
     uint8_t applied_post_enabled;
     uint8_t applied_post_passes;
@@ -886,6 +894,46 @@ static void app_apply_camera_profile(app_ctx *ctx, uint8_t profile) {
     }
 }
 
+/* T-159: пользовательский FOV (горизонтальный, град.) с клампом. */
+static uint8_t app_camera_fov_eff(const app_ctx *ctx) {
+    int v = (int)ctx->applied_gfx.camera_fov_deg;
+    if (v < (int)UI_GFX_CAM_FOV_MIN || v > (int)UI_GFX_CAM_FOV_MAX)
+        v = (int)UI_GFX_CAM_FOV_DEFAULT;
+    return (uint8_t)v;
+}
+
+static uint8_t app_camera_tilt_eff(const app_ctx *ctx) {
+    int v = (int)ctx->applied_gfx.camera_tilt_deg;
+    if (v < (int)UI_GFX_CAM_TILT_MIN || v > (int)UI_GFX_CAM_TILT_MAX)
+        v = (int)UI_GFX_CAM_TILT_DEFAULT;
+    return (uint8_t)v;
+}
+
+/* T-159: применяет FOV/tilt из настроек к рендер-камере/UI. FOV переопределяет
+ * hfov профиля линзы в build_frame (дисторсия k1/k2 сохраняется), tilt пишется
+ * в scene.rig.tilt_deg (view-матрица и rr_camera.cam_tilt_deg). */
+static void app_apply_camera_controls(app_ctx *ctx, const ui_gfx_settings *g) {
+    uint8_t fov;
+    uint8_t tilt;
+    if (!ctx || !g)
+        return;
+    ctx->applied_gfx.camera_fov_deg = g->camera_fov_deg;
+    ctx->applied_gfx.camera_tilt_deg = g->camera_tilt_deg;
+    ui_gfx_clamp(&ctx->applied_gfx);
+    fov = app_camera_fov_eff(ctx);
+    tilt = app_camera_tilt_eff(ctx);
+    ctx->scene.rig.tilt_deg = (float)tilt;
+    if (ctx->ui && ctx->ui_ready)
+        ui_camera_state_set(ctx->ui, fov, tilt);
+    if (!ctx->camera_controls_logged || fov != ctx->applied_camera_fov_deg ||
+        tilt != ctx->applied_camera_tilt_deg) {
+        ctx->applied_camera_fov_deg = fov;
+        ctx->applied_camera_tilt_deg = tilt;
+        ctx->camera_controls_logged = 1;
+        printf("mt_app: CAMERA_APPLY fov=%u tilt=%u\n", (unsigned)fov, (unsigned)tilt);
+    }
+}
+
 static void app_gfx_apply_render(app_ctx *ctx) {
     const ui_gfx_settings *g = &ctx->applied_gfx;
     ctx->scene.vl_cfg.feature_mask =
@@ -944,7 +992,7 @@ static void app_gfx_log_applied(app_ctx *ctx, const char *reason) {
     printf("mt_app: GFX_APPLIED reason=%s preset=%s base=%s custom=%d scale=%d quality=%s "
            "post=%u passes=%u effects=%u visibility=%s vis_contrast=%.3f vis_presharp=%.3f "
            "window_mode=%s res=%dx%d vsync=%d hud=%u osd=%u osd_mode=%s hud_scale=%u "
-           "osd_alpha=%u camera=%u\n",
+           "osd_alpha=%u camera=%u camera_fov=%u camera_tilt=%u\n",
            reason ? reason : "-", ui_gfx_preset_name(g->preset),
            ui_gfx_preset_name(g->base_preset < 7u ? g->base_preset : 0u),
            g->preset == UI_GFX_PRESET_CUSTOM ? 1 : 0, ctx->opt.internal_scale_pct,
@@ -956,7 +1004,8 @@ static void app_gfx_log_applied(app_ctx *ctx, const char *reason) {
            (double)ctx->opt.visibility_presharp_strength, ui_gfx_window_mode_name(g->window_mode),
            rw, rh, g->vsync ? 1 : 0, (unsigned)g->hud, (unsigned)g->osd,
            g->osd_readable ? "readable" : "realistic", (unsigned)g->hud_scale_pct,
-           (unsigned)g->osd_alpha_pct, (unsigned)g->camera_profile);
+           (unsigned)g->osd_alpha_pct, (unsigned)g->camera_profile, (unsigned)g->camera_fov_deg,
+           (unsigned)g->camera_tilt_deg);
 }
 
 static void app_gfx_log_notes(app_ctx *ctx) {
@@ -996,6 +1045,7 @@ static void app_sync_gfx_from_ui(app_ctx *ctx) {
         ctx->opt.vsync = g.vsync ? 1 : 0;
         app_gfx_compute_visibility(ctx, &g, 0);
         app_apply_camera_profile(ctx, g.camera_profile);
+        app_apply_camera_controls(ctx, &g);
         app_gfx_apply_render(ctx);
         if (ctx->gl && ctx->gl_ready_now) {
             mt_app_gl_set_vsync(ctx->gl, g.vsync ? 1 : 0);
@@ -1215,6 +1265,32 @@ static const scen_key g_keys_bindings[] = {
 
 /* T-149: MAIN -> LEVELS -> CONFIRM (LOAD_LEVEL|START_FLIGHT): прогресс
  * реальной загрузки (этапы по кадрам), 100% и переход в полёт. */
+/* T-159: сценарий «camera» — вкладка «Дрон/VTX»: FOV 110→112 (2×→) и tilt
+ * 30→32 (2×→) в настройках, сохранение; затем полёт: ←/→ FOV (→113, ←112),
+ * ↑/↓ tilt (↑33, ↓32), пауза и стрелки в паузе (не меняют камеру), возобновление,
+ * ещё ↑/↓ в полёте (33→32). Итог: FOV 112, tilt 32, 6 ручных изменений. */
+#define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
+static const scen_key g_keys_camera[] = {
+    SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(16, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(20, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(32, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(36, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(44, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(48, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(82, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(90, MT_APP_KEY_UP),       SCEN_KEY_PAIR(94, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(98, MT_APP_KEY_CONFIRM),  SCEN_KEY_PAIR(140, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(146, MT_APP_KEY_UP),      SCEN_KEY_PAIR(152, MT_APP_KEY_LEFT),
+    SCEN_KEY_PAIR(158, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(168, MT_APP_KEY_PAUSE),
+    SCEN_KEY_PAIR(176, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(190, MT_APP_KEY_PAUSE),
+    SCEN_KEY_PAIR(198, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(202, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(206, MT_APP_KEY_PAUSE),   SCEN_KEY_PAIR(224, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(230, MT_APP_KEY_DOWN)};
+#undef SCEN_KEY_PAIR
+
 static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                           {11, MT_APP_KEY_CONFIRM, 0},
                                           {14, MT_APP_KEY_CONFIRM, 1},
@@ -1549,6 +1625,8 @@ static const char *scenario_name(app_scenario s) {
         return "gfx-presets";
     case SCEN_LOADING:
         return "loading";
+    case SCEN_CAMERA:
+        return "camera";
     default:
         return "none";
     }
@@ -1602,6 +1680,8 @@ static int scenario_default_frames(app_scenario s) {
         return 100;
     case SCEN_LOADING:
         return 40;
+    case SCEN_CAMERA:
+        return 260;
     default:
         return 60;
     }
@@ -2616,6 +2696,9 @@ static int build_frame(app_ctx *ctx, int width, int height, float dt_s, int gl_r
     mt_cam_vib_step(&sc->vib, &vin, dt_s);
     mt_cam_build_view(&camv, &sc->lens, &sc->rig, &s->st.pose, &s->st.pose.ang_vel, &sc->vib, 60.0f,
                       width, height);
+    /* T-159: пользовательский FOV имеет приоритет над HFOV профиля линзы;
+     * дисторсия/модель линзы (lens k1/k2) остаются из профиля. */
+    camv.hfov_deg = (float)app_camera_fov_eff(ctx);
 
     memset(&ctx->vl_frame, 0, sizeof(ctx->vl_frame));
     {
@@ -2647,6 +2730,8 @@ static int build_frame(app_ctx *ctx, int width, int height, float dt_s, int gl_r
     fd->alpha = 0.0f;
     fd->osd = osd_visible ? ofr : NULL;
     build_rr_camera(&fd->cam, &camv, &sc->lens, &sc->rig, width, height);
+    ctx->last_rr_cam_fov = fd->cam.fov_deg;
+    ctx->last_rr_cam_tilt = fd->cam.cam_tilt_deg;
     fd->level_id = sc->level_id;
     fd->time_of_day = 12.0f;
     fd->time_s = sim_time_s;
@@ -3678,6 +3763,76 @@ static void app_adjust_snr_key(app_ctx *ctx, uint8_t code, int pressed, int repe
     }
 }
 
+/* T-159: стрелки в полёте управляют камерой только в чистом FLIGHT
+ * (без модалок, CMS, загрузки и паузы/других экранов). */
+static int app_camera_key_active(const app_ctx *ctx) {
+    if (!ctx->ui || !ctx->ui_ready)
+        return 0;
+    if (ctx->uist.screen != UI_SCREEN_FLIGHT)
+        return 0;
+    if (ctx->uist.modal != (uint8_t)UI_MODAL_NONE)
+        return 0;
+    if ((ctx->uist.flags & UI_STATE_FLAG_MODAL_OPEN) != 0u)
+        return 0;
+    if (ctx->uist.cms_active)
+        return 0;
+    if (ctx->load_progress.active)
+        return 0;
+    return 1;
+}
+
+static int app_adjust_camera_key(app_ctx *ctx, uint8_t code, int pressed, int repeat) {
+    ui_gfx_settings g;
+    int dfov = 0;
+    int dtilt = 0;
+    int nf, nt;
+    int saved = 0;
+    if (!pressed || !app_camera_key_active(ctx))
+        return 0;
+    if (code == MT_APP_KEY_LEFT)
+        dfov = -(int)UI_GFX_CAM_FOV_STEP;
+    else if (code == MT_APP_KEY_RIGHT)
+        dfov = (int)UI_GFX_CAM_FOV_STEP;
+    else if (code == MT_APP_KEY_UP)
+        dtilt = (int)UI_GFX_CAM_TILT_STEP;
+    else if (code == MT_APP_KEY_DOWN)
+        dtilt = -(int)UI_GFX_CAM_TILT_STEP;
+    else
+        return 0;
+    ui_gfx_get(ctx->ui, &g);
+    nf = (int)g.camera_fov_deg + dfov;
+    nt = (int)g.camera_tilt_deg + dtilt;
+    if (nf < (int)UI_GFX_CAM_FOV_MIN)
+        nf = (int)UI_GFX_CAM_FOV_MIN;
+    if (nf > (int)UI_GFX_CAM_FOV_MAX)
+        nf = (int)UI_GFX_CAM_FOV_MAX;
+    if (nt < (int)UI_GFX_CAM_TILT_MIN)
+        nt = (int)UI_GFX_CAM_TILT_MIN;
+    if (nt > (int)UI_GFX_CAM_TILT_MAX)
+        nt = (int)UI_GFX_CAM_TILT_MAX;
+    if (nf == (int)g.camera_fov_deg && nt == (int)g.camera_tilt_deg)
+        return 1; /* на пределе: клавиша всё равно принадлежит камере */
+    g.camera_fov_deg = (uint8_t)nf;
+    g.camera_tilt_deg = (uint8_t)nt;
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx->ui, &g);
+    ui_gfx_get(ctx->ui, &g);
+    ctx->settings.gfx = g;
+    ctx->applied_gfx = g;
+    app_apply_camera_controls(ctx, &g);
+    ctx->camera_manual_changes++;
+    if (!ctx->settings.disabled) {
+        char serr[160];
+        serr[0] = '\0';
+        if (app_settings_save(&ctx->settings, &ctx->uist, serr, sizeof(serr)) == 0)
+            saved = 1;
+    }
+    printf("mt_app: CAMERA_MANUAL fov=%u tilt=%u screen=%s repeat=%d saved=%d\n",
+           (unsigned)g.camera_fov_deg, (unsigned)g.camera_tilt_deg, ui_screen_id(ctx->uist.screen),
+           repeat ? 1 : 0, saved);
+    return 1;
+}
+
 static int app_try_restart(app_ctx *ctx);
 
 static void app_push_key(app_ctx *ctx, uint8_t code, int pressed, int repeat) {
@@ -3691,6 +3846,9 @@ static void app_push_key(app_ctx *ctx, uint8_t code, int pressed, int repeat) {
         app_hid_device_cycle(ctx, code == MT_APP_KEY_RIGHT ? 1 : -1);
         return;
     }
+    /* T-159: в полёте ←/→ меняют FOV, ↑/↓ — угол подъёма камеры. */
+    if (app_adjust_camera_key(ctx, code, pressed, repeat))
+        return;
     /* T-096: ручное SNR в полёте обрабатывается в приложении, в UI не идёт. */
     if (code == MT_APP_KEY_SNR_UP || code == MT_APP_KEY_SNR_DOWN) {
         app_adjust_snr_key(ctx, code, pressed, repeat);
@@ -4425,6 +4583,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_loading;
         n = sizeof(g_keys_loading) / sizeof(g_keys_loading[0]);
         break;
+    case SCEN_CAMERA:
+        keys = g_keys_camera;
+        n = sizeof(g_keys_camera) / sizeof(g_keys_camera[0]);
+        break;
     default:
         break;
     }
@@ -4821,6 +4983,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_GFX_PRESETS;
     else if (strcmp(s, "loading") == 0)
         *out = SCEN_LOADING;
+    else if (strcmp(s, "camera") == 0)
+        *out = SCEN_CAMERA;
     else
         return 0;
     return 1;
@@ -4887,6 +5051,7 @@ static void app_apply_settings_to_options(app_ctx *ctx) {
     ctx->scene.vl_cfg.feature_mask =
         mt_post_feature_mask((mt_post_profile)(g->quality % UI_GFX_QUALITY_COUNT));
     app_apply_camera_profile(ctx, g->camera_profile);
+    app_apply_camera_controls(ctx, g);
     app_gfx_log_applied(ctx, "init");
     app_gfx_log_notes(ctx);
 }
@@ -5093,6 +5258,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "gfx_preset=%s gfx_base=%s gfx_custom=%u gfx_scale=%d gfx_post=%u gfx_passes=%u "
         "gfx_effects=%u gfx_visibility=%s gfx_vis_contrast=%.3f gfx_vis_presharp=%.3f "
         "gfx_hud_scale=%u gfx_osd_alpha=%u gfx_camera=%u gfx_camera_hfov=%.2f "
+        "gfx_camera_fov=%u gfx_camera_tilt=%u cam_fov=%.2f cam_tilt=%.2f cam_manual=%u "
         "gfx_gpu_tier=%s gfx_first_run=%u gfx_loaded=%d gfx_migrated=%d gfx_corrupt=%d "
         "gfx_saves=%u gfx_scene_hfov=%.2f "
         "vtx_power_dbm=%.1f vtx_preset_dbm=%.1f bf_pid_valid=%u bf_pid=%s bf_rates=%s "
@@ -5138,7 +5304,10 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         ui_gfx_vis_mode_name(ctx->settings.gfx.vis_mode), (double)ctx->settings.gfx.vis_contrast,
         (double)ctx->settings.gfx.vis_presharp, (unsigned)ctx->settings.gfx.hud_scale_pct,
         (unsigned)ctx->settings.gfx.osd_alpha_pct, (unsigned)ctx->settings.gfx.camera_profile,
-        (double)ctx->scene.lens.hfov_eff_deg, app_graphics_gpu_tier_name(ctx->gfx_gpu_tier),
+        (double)ctx->scene.lens.hfov_eff_deg, (unsigned)ctx->settings.gfx.camera_fov_deg,
+        (unsigned)ctx->settings.gfx.camera_tilt_deg, (double)ctx->last_rr_cam_fov,
+        (double)ctx->last_rr_cam_tilt, (unsigned)ctx->camera_manual_changes,
+        app_graphics_gpu_tier_name(ctx->gfx_gpu_tier),
         (unsigned)ctx->gfx_first_run, ctx->settings.graphics_loaded,
         ctx->settings.graphics_migrated, ctx->settings.graphics_corrupt,
         (unsigned)ctx->settings.graphics_saves, (double)ctx->scene.lens.hfov_eff_deg,

@@ -3599,3 +3599,17 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - Тест: `tests/unit/test_rr_core.c::test_render_ui_only_t148` (mock GL, без загруженного
   уровня: clear-only и UI-квад → 1 draw/2 треугольника в default FBO 320×240, 0
   scene-объектов, отклонение scene/OSD-флагов, `RR_ERR_STATE` после shutdown).
+
+## T-159 (2026-12-23): пользовательские FOV/угол камеры в приватном слое приложения
+
+- `render_retro` и публичный `include/mt_api/render_retro.h`/`camera.h` не менялись. В
+  `src/app/mt_app.c` `build_frame()` переопределяет `camv.hfov_deg` пользовательским FOV
+  (`settings_graphics.json`: `camera_fov_deg`, дефолт 110°) после `mt_cam_build_view()` и до
+  `build_rr_camera()`, поэтому `rr_camera.fov_deg`/`proj` получают пользовательский FOV;
+  `scene.rig.tilt_deg` (`camera_tilt_deg`, дефолт 30°) идёт в view-матрицу и
+  `rr_camera.cam_tilt_deg`. Приоритет пользовательского FOV над HFOV профиля линзы
+  зафиксирован в `docs/handoff/mt_app.md` (T-159); дисторсия `lens_k1/lens_k2` и
+  аналоговый тракт сохраняются. Пределы 60..150°/0..60°, шаг 1°.
+- Проверка: golden/SSIM-тесты рендера не менялись (rr_ref-камеры задают собственный FOV);
+  сводка `mt_app` содержит `cam_fov`/`cam_tilt` из последнего `rr_camera` и `gfx_camera_*` из
+  настроек; cleanroom `ctest -LE slow` 70/70, `mt_app_e2e`/smoke PASS.

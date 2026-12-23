@@ -248,7 +248,7 @@ uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
     case UI_SCREEN_RECORDS:
         return 2u;
     case UI_SCREEN_SETTINGS: {
-        static const uint8_t rows[UI_MAX_TABS] = {5u, 24u, 19u, 9u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {5u, 24u, 19u, 11u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -775,6 +775,8 @@ ui_ctx *ui_create(const ui_config *cfg, const mt_alloc *alloc) {
     ctx->a11y_crt = 0u;
     ctx->a11y_flashes = 1u;
     ui_gfx_defaults(&ctx->gfx);
+    ctx->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
+    ctx->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;
     ctx->gfx_gpu_tier = UI_GPU_TIER_UNKNOWN;
     ctx->gfx_first_run = 0u;
     ctx->gfx_gpu_renderer[0] = '\0';

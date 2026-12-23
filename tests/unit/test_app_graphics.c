@@ -526,8 +526,57 @@ static void test_note_keys(void) {
     }
 }
 
+/* T-159: FOV/tilt камеры — дефолты 110/30, сериализация, парсинг/кламп,
+ * независимость от пресета, миграция существующих файлов. */
+static void test_t159_camera_fov_tilt(void) {
+    ui_gfx_settings d, s, out;
+    char buf[8192];
+    size_t len = 0u;
+    char err[160];
+
+    ui_gfx_defaults(&d);
+    CHECK(d.camera_fov_deg == 110u && d.camera_tilt_deg == 30u, "T-159: defaults FOV 110/tilt 30");
+    d.camera_fov_deg = 80u;
+    d.camera_tilt_deg = 45u;
+    CHECK(ui_gfx_select_preset(&d, 5u), "T-159: select preset");
+    CHECK(d.camera_fov_deg == 80u && d.camera_tilt_deg == 45u,
+          "T-159: preset keeps independent FOV/tilt");
+    CHECK(ui_gfx_match_preset(&d) == 5u, "T-159: FOV/tilt do not change preset");
+    d.camera_fov_deg = 10u;
+    d.camera_tilt_deg = 90u;
+    ui_gfx_clamp(&d);
+    CHECK(d.camera_fov_deg == 60u && d.camera_tilt_deg == 60u, "T-159: clamp low FOV/high tilt");
+    d.camera_fov_deg = 250u;
+    d.camera_tilt_deg = 0u;
+    ui_gfx_clamp(&d);
+    CHECK(d.camera_fov_deg == 150u && d.camera_tilt_deg == 0u, "T-159: clamp high FOV/low tilt");
+
+    ui_gfx_defaults(&s);
+    s.camera_fov_deg = 123u;
+    s.camera_tilt_deg = 41u;
+    CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0, "T-159: build_json");
+    CHECK(strstr(buf, "\"camera_fov_deg\": 123") != NULL, "T-159: json FOV");
+    CHECK(strstr(buf, "\"camera_tilt_deg\": 41") != NULL, "T-159: json tilt");
+    CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0, "T-159: parse json");
+    CHECK(out.camera_fov_deg == 123u && out.camera_tilt_deg == 41u, "T-159: roundtrip FOV/tilt");
+    /* Старый файл без полей -> дефолты 110/30. */
+    CHECK(app_graphics_parse_json("{\"format_version\":1,\"preset\":\"performance\"}", &out, err,
+                                  sizeof(err)) == 0,
+          "T-159: parse legacy without FOV/tilt");
+    CHECK(out.camera_fov_deg == 110u && out.camera_tilt_deg == 30u,
+          "T-159: missing FOV/tilt -> defaults 110/30");
+    /* Клампы при парсинге. */
+    CHECK(app_graphics_parse_json("{\"format_version\":1,\"preset\":\"performance\",\"settings\":{"
+                                  "\"camera_fov_deg\":999,\"camera_tilt_deg\":-5}}",
+                                  &out, err, sizeof(err)) == 0,
+          "T-159: parse out-of-range FOV/tilt");
+    CHECK(out.camera_fov_deg == 150u && out.camera_tilt_deg == 0u,
+          "T-159: parse clamps FOV 150 / tilt 0");
+}
+
 int main(void) {
     test_defaults_and_presets();
+    test_t159_camera_fov_tilt();
     test_custom_compare_and_reset();
     test_clamps();
     test_json_roundtrip_and_parse();
