@@ -83,3 +83,7 @@ CTest: `level_bando_test` (регистрируется в `CMakeLists.txt` пр
   (ctest `level_yaml_dual_format_test`).
 - Откат dual-format: удалить `levels/bando/level.yaml`; `level.json`, `.mtlvl`,
   `golden.json` и `source_hash` не затрагиваются. Полный отказ от JSON не планируется.
+- T-163 (2026-12-23): повторная переконвертация из `level.json` через эмиттер подтвердила
+  байт-в-байт совпадение с `level.yaml` (79 395 Б, 18 anchors / 85 aliases, LF; SHA-256
+  `d720dd249a6f437e2d04f9c0669e52db1627d891b277fa9837a9ceaf387f1e94`); тест усилен проверкой
+  CLI `mtool emit-yaml`, LF и правил `.gitattributes` для Windows checkout.

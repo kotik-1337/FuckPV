@@ -3732,3 +3732,21 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   `example_level`.
 - Откат: удалить `levels/*/level.yaml`; `level.json`, `.mtlvl`, golden и `source_hash` не
   затрагиваются.
+
+## T-163 (2026-12-23): переконвертация уровней MVP в YAML и усиленный тест
+
+- Повторная переконвертация `levels/race_ring/level.json` и `levels/bando/level.json` через
+  `tools/level_yaml_dump.py` / `mtool emit-yaml` (anchors ≥75 Б, детерминированно, LF) совпала
+  с уже коммитнутыми `level.yaml` **байт-в-байт**: `race_ring` 31 068 Б / 8 anchors / 56 aliases
+  (SHA-256 `1bf3222488530888643d82f998a7855e910d33e389b9a1fb286a5df9787507bd`, 20 LF-строк
+  без CRLF); `bando` 79 395 Б / 18 anchors / 85 aliases
+  (SHA-256 `d720dd249a6f437e2d04f9c0669e52db1627d891b277fa9837a9ceaf387f1e94`). Файлы не
+  менялись; `level.json` не тронут, dual-format сохранён.
+- Тест `tests/tooling/test_level_yaml_dual_format.py` усилен (64 проверки): добавлены явная
+  проверка LF (нет `\r`/`\r\n`, файл оканчивается LF), CLI-переконвертация `mtool emit-yaml`
+  с побайтовым сравнением с коммитнутым `level.yaml` и проверка правил `.gitattributes`
+  (`*.yaml`, `*.yml`, `levels/**/*.yaml` → `eol=lf`) для Windows checkout.
+- Проверки: `canonical_json` JSON == YAML, `source_hash` совпадает с `.mtlvl`/golden
+  (`0xd8405dad2886210c` / `0x0b8842e57011ca06`), `check-source` PASS для JSON/YAML/каталога
+  (приоритет `level.yaml`), временная компиляция JSON↔YAML побайтово идентична.
+  `.mtlvl`, golden, JSON Schema 1.1, C-код, `include/mt_api/`, `research/` не менялись.

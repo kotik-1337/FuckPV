@@ -121,3 +121,7 @@ levels/race_ring/level.json --asset-dir "$W/assets" --props-dir "$W/props"
   (ctest `level_yaml_dual_format_test`).
 - Откат dual-format: удалить `levels/race_ring/level.yaml`; `level.json`, `.mtlvl`,
   `golden.json` и `source_hash` не затрагиваются. Полный отказ от JSON не планируется.
+- T-163 (2026-12-23): повторная переконвертация из `level.json` через эмиттер подтвердила
+  байт-в-байт совпадение с `level.yaml` (31 068 Б, 8 anchors / 56 aliases, LF; SHA-256
+  `1bf3222488530888643d82f998a7855e910d33e389b9a1fb286a5df9787507bd`); тест усилен проверкой
+  CLI `mtool emit-yaml`, LF и правил `.gitattributes` для Windows checkout.
