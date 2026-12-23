@@ -282,11 +282,18 @@ python scripts/check_symbols.py --build-dir C:\dev\build-win --platform windows
 `tools/level_yaml.py` (`load_level_document(path)`, `loads_level_document(text)`,
 `LevelYAMLError` с `code = "MT-E-FORMAT"` и 1-based `line`/`col`; лимиты `MAX_DEPTH = 64` и
 `MAX_CANONICAL_BYTES = 1 MiB` развёрнутого `canonical_json`, переопределяются kwargs).
-CLI-интеграция (`mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`) — T-155.
+CLI-интеграция (`mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`) — T-155 (готово):
+`mtlvl_build validate|compile|check-source`, `mtool validate|compile|check-source|preview`,
+`mtool bake-lightmaps|bake-level` принимают `.json`/`.yaml`/`.yml`, флаг `--format json|yaml`
+и имя уровня/каталог без расширения (приоритет `level.yaml`, затем `level.json`, без тихого
+фолбэка между расширениями). `mtool preview --report` считает `subject.sha256` от
+`canonical_json(doc)` (формато-независимо от JSON/YAML); `check-source` сверяет выбранный
+источник с `.mtlvl` по `source_hash`; ошибки YAML — `MT-E-FORMAT` с `line:col`.
 
 ```powershell
 python tests/tooling/test_level_yaml.py --tools tools
-# или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml_test --output-on-failure
+python tests/tooling/test_level_yaml_cli.py --tools tools
+# или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml --output-on-failure
 ```
 
 Проверка offline/без системного `yaml`: тест запускает subprocess `python -I -S` и убеждается,

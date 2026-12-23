@@ -180,6 +180,12 @@ def main() -> int:
     tool = Path(args.tool).resolve()
     json_path = Path(args.json).resolve()
     mlvl_path = Path(args.mlvl).resolve()
+    tools_dir = tool.parent
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    import mtlvl_hash  # noqa: E402
+    json_doc = json.loads(json_path.read_text(encoding="utf-8-sig"))
+    subject_canon_sha = sha256_bytes(mtlvl_hash.canonical_json(json_doc))
     ref_level = Path(args.ref_level).resolve() if args.ref_level else None
     ref_tool = Path(args.ref_renderer).resolve() if args.ref_renderer else None
     has_ref = bool(ref_tool and ref_tool.is_file() and ref_level and ref_level.is_file())
@@ -237,8 +243,8 @@ def main() -> int:
               "report width/height 640x360")
         subj = report.get("subject", {})
         check(subj.get("kind") == "level_source", "report subject.kind level_source")
-        check(subj.get("sha256") == sha256_bytes(json_path.read_bytes()),
-              "report subject sha256 matches subject file")
+        check(subj.get("sha256") == subject_canon_sha,
+              "report subject sha256 matches canonical_json (format-independent)")
         check(not os.path.isabs(str(subj.get("path", ""))),
               f"report subject.path is relative (got {subj.get('path')})")
         png_rep = report.get("png", {})

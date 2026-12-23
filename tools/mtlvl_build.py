@@ -5,19 +5,25 @@ Canon: research/05_graphics_levels/binary_format_mtlvl.md (version 1, LE).
 Python stdlib only (no jsonschema, no numpy).
 
 Commands:
-  validate <level.json> [--json] [--report PATH] [--schema PATH]
-          [--props-dir DIR] [--asset-dir DIR] [--full] [--binary FILE]
-  compile <level.json> -o <out.mtlvl> [--release] [--strip-editor]
-          [--no-detail-props] [--force] [--schema PATH]
+  validate <level.json|level.yaml> [--format json|yaml] [--json] [--report PATH]
+          [--schema PATH] [--props-dir DIR] [--asset-dir DIR] [--full] [--binary FILE]
+  compile <level.json|level.yaml> [--format json|yaml] -o <out.mtlvl>
+          [--release] [--strip-editor] [--no-detail-props] [--force] [--schema PATH]
           [--props-dir DIR] [--asset-dir DIR] [--lightmap-dir DIR]
           [--synthetic-lightmaps]
   info <file.mtlvl> [--json]
-  check-source <level.json> <file.mtlvl>
+  check-source <level.json|level.yaml> [--format json|yaml] <file.mtlvl>
   decode <file.mtlvl> [-o OUT.json] [--force]
 
 T-063: --asset-dir also feeds real V-05..V-08 trimesh collider checks
 (mtlvl_schema.py); --full enables V-31/V-32 (mtlvl_decode.py round-trip);
 --binary compares an explicit .mtlvl against the source.
+
+T-155 (ADR-042): level source format is selected explicitly by extension
+(.json / .yaml / .yml) or --format; there is no silent fallback between
+extensions. An extensionless name or directory prefers level.yaml then
+level.json. YAML uses the restricted loader and canonical_json/source_hash
+are identical to the equivalent JSON.
 
 Schema selection: format_version "1.0" uses research/05_graphics_levels/
 level_schema.json (unchanged); "1.1" uses tools/schemas/level_schema_1_1.json.
@@ -2702,19 +2708,24 @@ def _count_mesh_triangles(doc, asset_dir):
 
 def _load_validate(doc_path: Path, schema_path=None, schema: dict | None = None,
                    props_dir=None, asset_dir=None, full: bool = False,
-                   binary=None):
+                   binary=None, fmt=None):
     """Load + validate a level document (schema selected by format_version).
 
     Returns (issues, exit_code, raw_doc, resolved_doc, prefab_report).
-    `full` enables V-31/V-32 (build determinism + .mtlvl round-trip) and
-    `binary` supplies an explicit .mtlvl for the V-32 comparison.
+    `full` enables V-31/V-32 (build determinism + .mtlvl round-trip),
+    `binary` supplies an explicit .mtlvl for the V-32 comparison, and `fmt`
+    (``"json"``/``"yaml"``/None) explicitly selects the source format instead
+    of extension-based detection (ADR-042, T-155).
     """
     issues: list = []
     try:
-        raw_doc = schema_mod.load_json_file(doc_path)
+        raw_doc = schema_mod.load_level_file(doc_path, fmt)
     except (OSError, UnicodeDecodeError) as exc:
         print(f"error: MT-E-IO-NOTFOUND: {exc}", file=sys.stderr)
         return [], 3, None, None, None
+    except schema_mod.LevelFormatError as exc:
+        issues.append(schema_mod._finding("V-01", "$", f"{exc.code}: {exc}"))
+        return issues, 1, None, None, None
     except schema_mod.JsonError as exc:
         issues.append(schema_mod._finding("V-01", "$", str(exc)))
         return issues, 1, None, None, None
@@ -2754,8 +2765,10 @@ def _load_validate(doc_path: Path, schema_path=None, schema: dict | None = None,
     return issues, code, raw_doc, resolved_doc, pref_report
 
 
-def _run_validate(doc_path: Path, schema_path, schema: dict | None) -> tuple[list, int]:
-    issues, code, _raw, _resolved, _info = _load_validate(doc_path, schema_path, schema)
+def _run_validate(doc_path: Path, schema_path, schema: dict | None,
+                  fmt=None) -> tuple[list, int]:
+    issues, code, _raw, _resolved, _info = _load_validate(
+        doc_path, schema_path, schema, fmt=fmt)
     return issues, code
 
 
@@ -2774,7 +2787,8 @@ def cmd_validate(args) -> int:
         props_dir=getattr(args, "props_dir", None),
         asset_dir=getattr(args, "asset_dir", None),
         full=getattr(args, "full", False),
-        binary=binary)
+        binary=binary,
+        fmt=getattr(args, "format", None))
     if args.report:
         try:
             report_path = Path(args.report)
@@ -2797,7 +2811,8 @@ def cmd_compile(args) -> int:
     issues, code, raw_doc, resolved_doc, _info = _load_validate(
         Path(args.level), schema_path, None,
         props_dir=getattr(args, "props_dir", None),
-        asset_dir=getattr(args, "asset_dir", None))
+        asset_dir=getattr(args, "asset_dir", None),
+        fmt=getattr(args, "format", None))
     if code not in (0,):
         _print_issues(issues, False)
         return code
@@ -2914,9 +2929,16 @@ def cmd_decode(args) -> int:
 
 def cmd_check_source(args) -> int:
     try:
-        doc = schema_mod.load_json_file(Path(args.level))
-    except (OSError, schema_mod.JsonError) as exc:
+        doc = schema_mod.load_level_file(
+            Path(args.level), getattr(args, "format", None))
+    except OSError as exc:
         print(f"error: MT-E-IO-NOTFOUND: {exc}", file=sys.stderr)
+        return 3
+    except schema_mod.LevelFormatError as exc:
+        print(f"error: {exc.code}: {exc}", file=sys.stderr)
+        return 1
+    except schema_mod.JsonError as exc:
+        print(f"error: MT-E-FORMAT: {exc}", file=sys.stderr)
         return 1
     try:
         data = Path(args.file).read_bytes()
@@ -2941,8 +2963,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--version", action="version", version=f"mtlvl_build {TOOL_VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("validate", help="validate level.json (schema + semantic checks)")
+    fmt_help = ("level source format: json|yaml (default: by extension; "
+                "extensionless name prefers level.yaml, no fallback between extensions)")
+    p = sub.add_parser("validate", help="validate level source (.json/.yaml; schema + semantic checks)")
     p.add_argument("level")
+    p.add_argument("--format", choices=schema_mod.LEVEL_FORMATS, default=None,
+                   help=fmt_help)
     p.add_argument("--json", action="store_true", help="print JSON issue list")
     p.add_argument("--report", default=None, help="write JSON report to PATH")
     p.add_argument("--schema", default=None)
@@ -2956,8 +2982,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="explicit .mtlvl to compare against the source (V-32)")
     p.set_defaults(func=cmd_validate)
 
-    p = sub.add_parser("compile", help="compile level.json to .mtlvl")
+    p = sub.add_parser("compile", help="compile level source (.json/.yaml) to .mtlvl")
     p.add_argument("level")
+    p.add_argument("--format", choices=schema_mod.LEVEL_FORMATS, default=None,
+                   help=fmt_help)
     p.add_argument("-o", "--out", required=True)
     p.add_argument("--release", action="store_true")
     p.add_argument("--strip-editor", action="store_true")
@@ -2979,8 +3007,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_info)
 
-    p = sub.add_parser("check-source", help="check that .mtlvl source_hash matches level.json")
+    p = sub.add_parser("check-source",
+                       help="check that .mtlvl source_hash matches level source (.json/.yaml)")
     p.add_argument("level")
+    p.add_argument("--format", choices=schema_mod.LEVEL_FORMATS, default=None,
+                   help=fmt_help)
     p.add_argument("file")
     p.set_defaults(func=cmd_check_source)
 

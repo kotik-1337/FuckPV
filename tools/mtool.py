@@ -15,9 +15,14 @@ specifications (implemented in the lazy-imported ``tools/mtgen/`` package).
 ``preview`` (T-021) renders deterministic PNG previews; see below.
 
 ``mtool preview SUBJECT --out PNG`` renders a deterministic PNG preview of a
-level without GPU, window or native Windows build.  Two subjects are accepted:
+level without GPU, window or native Windows build.  Subject types:
 
-* ``level.json`` (format_version 1.0) - read directly from JSON;
+* ``level.json`` / ``level.yaml`` / ``level.yml`` - level source read through
+  the strict JSON loader or the restricted YAML loader (T-155); an
+  extensionless name or directory prefers ``level.yaml`` then ``level.json``
+  (no silent fallback between extensions; ``--format json|yaml`` overrides);
+  the report ``subject.sha256`` is SHA-256 of ``canonical_json(doc)`` and is
+  therefore format-independent;
 * ``.mtlvl`` (version 1, LE) - read sections INFO/STRT/GRID/PROP/GATE/CKPT/
   SPWN/COLL/NAVG (assets MESD/TEXD/LMPD are not required: no textures are
   drawn, only the layout scheme).
@@ -945,24 +950,78 @@ def _parse_mtlvl(data: bytes, path: Path):
     return subj
 
 
-def load_subject(path: Path):
-    try:
-        raw = path.read_bytes()
-    except OSError as exc:
-        raise ToolError(3, "MT-E-IO-NOTFOUND", f"cannot read {path}: {exc}") from exc
-    sha = hashlib.sha256(raw).hexdigest()
+def _import_level_loaders():
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    schema_mod = importlib.import_module("mtlvl_schema")
+    hash_mod = importlib.import_module("mtlvl_hash")
+    return schema_mod, hash_mod.canonical_json
+
+
+def load_subject(path: Path, level_format=None):
+    schema_mod, canonical_json = _import_level_loaders()
     suffix = path.suffix.lower()
-    if suffix == ".mtlvl" or raw[:8] == MAGIC_MTLVL:
-        subj = _parse_mtlvl(raw, path)
-    else:
+    if level_format is not None and suffix == ".mtlvl":
+        raise ToolError(1, "MT-E-ARG",
+                        "--format applies to level sources (.json/.yaml), not .mtlvl")
+    raw = None
+    if level_format is None and suffix == ".mtlvl":
         try:
-            doc = json.loads(raw.decode("utf-8-sig"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ToolError(1, "MT-E-FORMAT", f"invalid level JSON: {exc}") from exc
-        subj = _parse_json_doc(doc)
-        subj["kind"] = "level_source"
-    subj["path"] = _rel_path(path)
-    subj["sha256"] = sha
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise ToolError(3, "MT-E-IO-NOTFOUND",
+                            f"cannot read {path}: {exc}") from exc
+        subj = _parse_mtlvl(raw, path)
+        subj["path"] = _rel_path(path)
+        subj["sha256"] = hashlib.sha256(raw).hexdigest()
+        subj["size_bytes"] = len(raw)
+        if not subj["name"]:
+            subj["name"] = subj["level_id"] or "LEVEL"
+        return subj
+    # Preserve legacy: a non-YAML file with the .mtlvl magic is binary even
+    # when its extension differs.
+    if level_format is None and suffix not in (".yaml", ".yml") and path.is_file():
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise ToolError(3, "MT-E-IO-NOTFOUND",
+                            f"cannot read {path}: {exc}") from exc
+        if raw[:8] == MAGIC_MTLVL:
+            subj = _parse_mtlvl(raw, path)
+            subj["path"] = _rel_path(path)
+            subj["sha256"] = hashlib.sha256(raw).hexdigest()
+            subj["size_bytes"] = len(raw)
+            if not subj["name"]:
+                subj["name"] = subj["level_id"] or "LEVEL"
+            return subj
+    try:
+        resolved, fmt = schema_mod.resolve_level_source(path, level_format)
+    except schema_mod.LevelFormatError as exc:
+        raise ToolError(1, exc.code, str(exc)) from exc
+    except OSError as exc:
+        raise ToolError(3, "MT-E-IO-NOTFOUND",
+                        f"cannot read {path}: {exc}") from exc
+    try:
+        raw = resolved.read_bytes()
+    except OSError as exc:
+        raise ToolError(3, "MT-E-IO-NOTFOUND",
+                        f"cannot read {resolved}: {exc}") from exc
+    try:
+        doc = schema_mod.load_level_file(resolved, fmt)
+    except schema_mod.LevelFormatError as exc:
+        raise ToolError(1, exc.code, str(exc)) from exc
+    except schema_mod.JsonError as exc:
+        raise ToolError(1, "MT-E-FORMAT",
+                        f"invalid level JSON: {exc}") from exc
+    except OSError as exc:
+        raise ToolError(3, "MT-E-IO-NOTFOUND",
+                        f"cannot read {resolved}: {exc}") from exc
+    subj = _parse_json_doc(doc)
+    subj["kind"] = "level_source"
+    subj["path"] = _rel_path(resolved)
+    # Format-independent subject hash (ADR-042): canonical JSON of the model.
+    subj["sha256"] = hashlib.sha256(canonical_json(doc)).hexdigest()
     subj["size_bytes"] = len(raw)
     if not subj["name"]:
         if subj["level_id"]:
@@ -1784,7 +1843,7 @@ def cmd_preview(args) -> int:
             if p.exists() and not args.force:
                 raise ToolError(3, "MT-E-IO-EXISTS", f"{p} exists (use --force)")
 
-    subj = load_subject(subject_path)
+    subj = load_subject(subject_path, getattr(args, "format", None))
     if renderer == "ref":
         png = _run_ref_renderer(str(tool), compiled_path, width, height,
                                 camera, out_path)
@@ -1867,7 +1926,10 @@ def build_parser():
         delegated.add_argument("args", nargs=argparse.REMAINDER)
     prev = sub.add_parser("preview", help="deterministic PNG level preview (no GPU)")
     prev.add_argument("subject", metavar="SUBJECT",
-                      help="level.json or .mtlvl file")
+                      help="level.json/level.yaml (or extensionless level name) or .mtlvl file")
+    prev.add_argument("--format", choices=("json", "yaml"), default=None,
+                      help="level source format (default: by extension; "
+                           "extensionless name prefers level.yaml; not for .mtlvl)")
     prev.add_argument("--out", required=True, metavar="PNG",
                       help="output PNG (no tIME/text chunks)")
     prev.add_argument("--renderer", choices=("auto", "map", "ref"), default="auto",

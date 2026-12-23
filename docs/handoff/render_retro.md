@@ -3643,3 +3643,36 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   YAML (табуляция, indent, multi-doc и т.п.) маппятся в `MT-E-FORMAT` с `line:col`;
   чистый Python PyYAML медленнее `json.loads` (как в RESEARCH-10); `.mtlvl`, схема 1.1,
   `include/mt_api/`, C-код и golden не менялись.
+
+## T-155 (2026-12-23): интеграция YAML-входа в инструменты уровней (ADR-042, часть 2)
+
+- `tools/mtlvl_schema.py`: добавлены `resolve_level_source(path, fmt=None)`, `load_level_file(path, fmt=None)`
+  и `LevelFormatError(JsonError)` (`code = "MT-E-FORMAT"`, `line`/`col`); `load_json_file(path)` сохраняет
+  JSON-контракт и диспетчеризует `.yaml`/`.yml` в restricted loader T-154. Правила выбора:
+  явный `--format json|yaml` побеждает; иначе расширение (`.yaml`/`.yml`/`.json`) с **запретом
+  тихого фолбэка** на другое расширение при отсутствии файла; имя без расширения или каталог —
+  приоритет `level.yaml`, затем `level.json`; неизвестное расширение — `MT-E-FORMAT`.
+- `tools/mtlvl_build.py`: `_load_validate(..., fmt=None)` и `cmd_check_source` читают уровень через
+  `load_level_file`; `validate`/`compile`/`check-source` получили `--format json|yaml`; YAML-ошибка
+  попадает в finding `V-01` с текстом `MT-E-FORMAT: ... at line X col Y` (exit 1), check-source
+  печатает `error: MT-E-FORMAT: ...`; `check-source` сверяет выбранный источник с `.mtlvl` по
+  `source_hash` канонического JSON. JSON-путь (strict duplicate/non-finite, коды выхода) сохранён;
+  `loads_strict`/`_load_json_file_strict` теперь заворачивают `json.JSONDecodeError` в `JsonError`.
+- `tools/mtbs_build.py`: `bake-lightmaps` и `bake-level` получили `--format` и передают его через
+  `_load_doc` → `build._load_validate` (YAML работает через тот же поток, `source_hash` в `.mtbs`
+  считается от канонического `raw_doc`).
+- `tools/mtool.py`: `load_subject(path, level_format=None)` использует `resolve_level_source`/
+  `load_level_file`; `preview` получил `--format json|yaml`; для level-source `subject.sha256`
+  считается от `canonical_json(doc)` (формато-независимо, ADR-042), PNG не изменился; для `.mtlvl`
+  сохранён SHA-256 файла. `--format` на `.mtlvl` отклоняется `MT-E-ARG`.
+- Тест `tests/tooling/test_level_yaml_cli.py` (ctest `level_yaml_cli_test`, 86 проверок):
+  round-trip `canonical_json` и `source_hash` против коммитнутых `.mtlvl` для `example_level`/
+  `race_ring`/`bando`; побайтовая идентичность `compile` JSON↔YAML без ассетов (20 232 / 39 560 Б,
+  `example_level` — 15 816 Б); `check-source` PASS для JSON и YAML через `mtlvl_build` и `mtool`;
+  негативные `MT-E-FORMAT` + `line:col`; выбор формата/`--format`/приоритет `level.yaml`; preview
+  JSON↔YAML (одинаковые PNG и `canonical_json` sha256); регрессия JSON-пути. Обновлена проверка
+  `test_mtool_preview.py` (sha256 от `canonical_json`). Сборка с `--asset-dir`/`--lightmap-dir`
+  проверена без изменений кода (флаги прокидываются в компилятор; генерация ассетов — slow-тесты).
+- Ограничения: компиляция с реальными ассетами/лайтмапами в этом тесте не генерируется (нет
+  коммитнутых `.mtmesh/.mttex` для уровней; покрыто существующими slow-тестами T-040/T-042);
+  `.mtlvl` v1, JSON Schema 1.1, C-код, `include/mt_api/`, golden и `research/` не менялись.

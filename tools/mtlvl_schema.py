@@ -113,6 +113,27 @@ class JsonError(ValueError):
     pass
 
 
+class LevelFormatError(JsonError):
+    """Format error while selecting/loading a level source (MT-E-FORMAT).
+
+    Carries 1-based ``line``/``col`` when the underlying error has a source
+    mark (YAML restrictions always do when possible).
+    """
+
+    code = "MT-E-FORMAT"
+
+    def __init__(self, message: str, line: int | None = None,
+                 col: int | None = None):
+        super().__init__(message)
+        self.line = line
+        self.col = col
+
+
+LEVEL_FORMATS = ("json", "yaml")
+YAML_SUFFIXES = (".yaml", ".yml")
+JSON_SUFFIXES = (".json",)
+
+
 def _no_dup_pairs(pairs):
     out = {}
     for k, v in pairs:
@@ -130,13 +151,91 @@ def loads_strict(text: str):
     return json.loads(text, object_pairs_hook=_no_dup_pairs, parse_constant=_reject_constant)
 
 
-def load_json_file(path: Path):
+def _load_json_file_strict(path: Path):
     raw = path.read_bytes()
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise JsonError(f"file is not valid UTF-8: {exc}") from exc
-    return loads_strict(text)
+    try:
+        return loads_strict(text)
+    except json.JSONDecodeError as exc:
+        raise JsonError(f"invalid JSON: {exc}") from exc
+
+
+def resolve_level_source(path, fmt=None) -> tuple[Path, str]:
+    """Resolve a level source path to ``(path, format)``.
+
+    Explicit selection rules (ADR-042, T-155):
+      * an explicit ``fmt`` (``"json"``/``"yaml"``) wins;
+      * otherwise the extension decides (``.yaml``/``.yml`` -> yaml,
+        ``.json`` -> json) and there is **no silent fallback** to the other
+        extension when the named file is missing;
+      * an extensionless name (or a directory) resolves with priority
+        ``level.yaml`` then ``level.json`` (directory: ``<dir>/level.*``);
+      * a missing extensionless path or an unknown extension is an error
+        (``FileNotFoundError`` / ``LevelFormatError``).
+    """
+    path = Path(path)
+    if fmt is not None:
+        fmt = str(fmt).lower()
+        if fmt not in LEVEL_FORMATS:
+            raise LevelFormatError(
+                f"unsupported level source format {fmt!r} (expected json|yaml)")
+        if path.is_dir():
+            name = "level.yaml" if fmt == "yaml" else "level.json"
+            return path / name, fmt
+        if not path.suffix:
+            suffix = ".yaml" if fmt == "yaml" else ".json"
+            candidate = path.with_name(path.name + suffix)
+            if not path.is_file() and candidate.is_file():
+                return candidate, fmt
+        return path, fmt
+    suffix = path.suffix.lower()
+    if suffix in YAML_SUFFIXES:
+        return path, "yaml"
+    if suffix in JSON_SUFFIXES:
+        return path, "json"
+    if path.is_dir():
+        for name, fmt_name in (("level.yaml", "yaml"), ("level.json", "json")):
+            cand = path / name
+            if cand.is_file():
+                return cand, fmt_name
+        raise FileNotFoundError(
+            f"no level source found in {path} (expected level.yaml or level.json)")
+    if not suffix:
+        for ext, fmt_name in ((".yaml", "yaml"), (".json", "json")):
+            cand = path.with_name(path.name + ext)
+            if cand.is_file():
+                return cand, fmt_name
+        if path.is_file():
+            return path, "json"
+        raise FileNotFoundError(
+            f"level source not found: {path} (tried {path.name}.yaml/.json)")
+    raise LevelFormatError(
+        f"unsupported level source extension {path.suffix!r} for {path} "
+        f"(use .json/.yaml/.yml or --format json|yaml)")
+
+
+def load_level_file(path, fmt=None):
+    """Load a level source (.json or YAML) into the JSON-compatible model.
+
+    YAML goes through the restricted loader ``tools/level_yaml.py`` (T-154);
+    JSON keeps the strict duplicate/non-finite-aware loader.
+    """
+    resolved, format_name = resolve_level_source(path, fmt)
+    if format_name == "yaml":
+        import level_yaml
+        try:
+            return level_yaml.load_level_document(resolved)
+        except level_yaml.LevelYAMLError as exc:
+            raise LevelFormatError(str(exc), line=exc.line, col=exc.col) from None
+    return _load_json_file_strict(resolved)
+
+
+def load_json_file(path: Path):
+    """Backward-compatible loader: JSON stays strict, YAML is dispatched."""
+    return load_level_file(path, None)
 
 
 def default_schema_path() -> Path:
