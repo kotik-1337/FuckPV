@@ -304,8 +304,18 @@ python tools/mtool.py emit-yaml levels/race_ring/level.json --stats > race_ring.
 python tests/tooling/test_level_yaml.py --tools tools
 python tests/tooling/test_level_yaml_cli.py --tools tools
 python tests/tooling/test_level_yaml_dump.py --tools tools
+python tests/tooling/test_level_yaml_dual_format.py --tools tools
 # или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml --output-on-failure
 ```
+
+Dual-format уровней (T-157): `levels/race_ring/level.yaml` (31 068 Б, 8/56 anchors/aliases) и
+`levels/bando/level.yaml` (79 395 Б, 18/85) лежат рядом с `level.json` и сгенерированы
+`tools/level_yaml_dump.py`/`mtool emit-yaml`; JSON не изменяется и остаётся допустимым входом.
+`source_hash` обоих форматов совпадает с коммитнутыми `.mtlvl` (`0xd8405dad2886210c` /
+`0x0b8842e57011ca06`); `mtool check-source levels/<name> levels/<name>/<name>.mtlvl` при имени без
+расширения использует приоритет `level.yaml`; временная компиляция JSON↔YAML побайтово идентична.
+Комментарии `#` разрешены и не влияют на хэши; откат dual-format — удалить `level.yaml` (JSON,
+`.mtlvl`, golden и `source_hash` не затрагиваются).
 
 Проверка offline/без системного `yaml`: тест запускает subprocess `python -I -S` и убеждается,
 что используется вендоренный пакет (`__with_libyaml__ = False`), а `yaml.load`/`FullLoader`/

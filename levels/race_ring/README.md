@@ -101,3 +101,23 @@ levels/race_ring/level.json --asset-dir "$W/assets" --props-dir "$W/props"
 - 4 статических флага расставлены у G1, G3, G5 и ангара (в `layout_plan.json` их
   координаты не заданы); координаты/кватернионы ворот, спавнов, коллайдеров,
   узлов `track` и `world.out_of_bounds` совпадают с `layout_plan.json`.
+
+## Dual-format `level.yaml` (T-157, ADR-042)
+
+- Рядом с `level.json` лежит авторский `level.yaml` (31 068 Б, `safe_dump`-формат
+  RESEARCH-10, 8 anchors / 56 aliases для повторяющихся поддеревьев канонического JSON
+  ≥75 Б; имена `a0`…`a7`). JSON сохранён без изменений и остаётся полноправным входом.
+- `level.yaml` сгенерирован детерминированно:
+  `python tools/level_yaml_dump.py levels/race_ring/level.json -o levels/race_ring/level.yaml --force`
+  (или `mtool emit-yaml`); повторная генерация байт-в-байт совпадает.
+- При имени/каталоге без расширения (`mtool validate levels/race_ring`,
+  `mtool check-source levels/race_ring levels/race_ring/race_ring.mtlvl`) приоритет у
+  `level.yaml`; явный путь или `--format json|yaml` выбирает формат. Комментарии `#`
+  разрешены и не влияют на `canonical_json`/`source_hash`.
+- `canonical_json` JSON и YAML совпадает; `source_hash=0xd8405dad2886210c` совпадает с
+  коммитнутым `race_ring.mtlvl`; `check-source` PASS для обоих форматов; временная компиляция
+  JSON↔YAML побайтово идентична (20 232 Б без ассетов, 15 816 Б — `example_level`).
+- Тест: `python tests/tooling/test_level_yaml_dual_format.py --tools tools`
+  (ctest `level_yaml_dual_format_test`).
+- Откат dual-format: удалить `levels/race_ring/level.yaml`; `level.json`, `.mtlvl`,
+  `golden.json` и `source_hash` не затрагиваются. Полный отказ от JSON не планируется.

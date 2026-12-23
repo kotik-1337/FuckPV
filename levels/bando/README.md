@@ -63,3 +63,23 @@ CTest: `level_bando_test` (регистрируется в `CMakeLists.txt` пр
 (генерация → bake → compile в два временных каталога → побайтово равен коммитируемому
 `.mtlvl` и `golden.json`), бюджеты по `info --json`, привязки `MATL`/`SURF`/`LMPI`,
 `check-source`, C-загрузчик и smoke `mtool preview --renderer map`.
+
+## Dual-format `level.yaml` (T-157, ADR-042)
+
+- Рядом с `level.json` лежит авторский `level.yaml` (79 395 Б, `safe_dump`-формат
+  RESEARCH-10, 18 anchors / 85 aliases для повторяющихся поддеревьев канонического JSON
+  ≥75 Б; имена `a0`…`a17`). JSON сохранён без изменений и остаётся полноправным входом.
+- `level.yaml` сгенерирован детерминированно:
+  `python tools/level_yaml_dump.py levels/bando/level.json -o levels/bando/level.yaml --force`
+  (или `mtool emit-yaml`); повторная генерация байт-в-байт совпадает.
+- При имени/каталоге без расширения (`mtool validate levels/bando`,
+  `mtool check-source levels/bando levels/bando/bando.mtlvl`) приоритет у `level.yaml`;
+  явный путь или `--format json|yaml` выбирает формат. Комментарии `#` разрешены и не
+  влияют на `canonical_json`/`source_hash`.
+- `canonical_json` JSON и YAML совпадает; `source_hash=0x0b8842e57011ca06` совпадает с
+  коммитнутым `bando.mtlvl`; `check-source` PASS для обоих форматов; временная компиляция
+  JSON↔YAML побайтово идентична (39 560 Б без ассетов, 15 816 Б — `example_level`).
+- Тест: `python tests/tooling/test_level_yaml_dual_format.py --tools tools`
+  (ctest `level_yaml_dual_format_test`).
+- Откат dual-format: удалить `levels/bando/level.yaml`; `level.json`, `.mtlvl`,
+  `golden.json` и `source_hash` не затрагиваются. Полный отказ от JSON не планируется.
