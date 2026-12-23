@@ -2318,3 +2318,12 @@
 - decisions: T-154 возвращена в planned/не начата и перезапускается в новом worktree/branch с новым субагентом; T-155…T-157 будут продолжены в том же субагенте после T-154; T-161 — in progress, отдельный worktree/branch, параллельный субагент
 - next: Создать новые worktree/branch T-154 и T-161, запустить два фоновых субагента; принять PR T-161 и T-154 после проверок; затем T-155…T-157; HR-003, T-122, AUDIT-010 остаются в плане
 - refs: T-154; T-161; T-155; T-156; T-157; L-217
+
+## L-219 — 2026-12-23 — T-154 принята (PR #168); продолжение YAML — T-155 в том же субагенте
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Проверить и принять T-154 (PR #168), после этого продолжить YAML-задачи в том же субагенте; сверить/скопировать последние CR/BF сборки в output
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: ревью PR #168 (24 файла, 6886+, `include/mt_api`/`research`/STATUS/log не тронуты; CMakeLists — регистрация level_yaml_test, LICENSES/README, DEV_SETUP/handoff; PyYAML 6.0.5 pure-Python + tools/level_yaml.py + tests/tooling/test_level_yaml.py); все CI checks pass (linux-x64, linux-arm64, betaflight-desktop/windows, llvmpipe, wasm-node, windows-clangcl-cleanroom, windows-msvc); PR #168 squash-merged `7d24336`; build output `output/cr-bf-2026-12-23/{cleanroom,betaflight}` совпадает с build-каталогами (хеши и размеры сверены; пересборка не требовалась)
+- decisions: T-154 done; T-155 продолжается в том же субагенте T-154 (`ses_e5d5e622c1affeGfcuwqQR48ZDtE`) на ветке `task/T-155-yaml-cli`/worktree `wt_T-155`; T-161 PR #169 открыт, отдельно ждёт review; T-160 ждёт PO; T-156/T-157 — после T-155
+- next: Запустить T-155 в том же субагенте; после приёмки T-155 — T-156, затем T-157
+- refs: T-154; PR #168; 7d24336; T-155; T-161; PR #169; output/cr-bf-2026-12-23; L-218
