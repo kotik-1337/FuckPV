@@ -1032,10 +1032,14 @@ static void test_bg_service_no_step(void) {
 }
 
 /* --- T-147: CLI save/reboot и сохранение настроек BF Configurator --- */
+#define TEST_NVM_OSD_CAP (13824u + 12u)
 typedef struct {
     uint8_t data[32768];
     size_t len;
     int valid;
+    uint8_t osd[TEST_NVM_OSD_CAP];
+    size_t osd_len;
+    int osd_valid;
 } test_nvm_store;
 
 static int test_nvm_load_cb(void* user, uint8_t* out, size_t cap, size_t* out_len) {
@@ -1055,6 +1059,23 @@ static int test_nvm_store_cb(void* user, const uint8_t* data, size_t len) {
     return 0;
 }
 
+static int test_nvm_load_osd_cb(void* user, uint8_t* out, size_t cap, size_t* out_len) {
+    test_nvm_store* s = (test_nvm_store*)user;
+    if (!s || !s->osd_valid || !out || !out_len || s->osd_len > cap) return 0;
+    memcpy(out, s->osd, s->osd_len);
+    *out_len = s->osd_len;
+    return 1;
+}
+
+static int test_nvm_store_osd_cb(void* user, const uint8_t* data, size_t len) {
+    test_nvm_store* s = (test_nvm_store*)user;
+    if (!s || !data || len == 0u || len > sizeof(s->osd)) return -1;
+    memcpy(s->osd, data, len);
+    s->osd_len = len;
+    s->osd_valid = 1;
+    return 0;
+}
+
 static size_t cli_cmd(fc_ctx* c, uint64_t* t, const char* cmd, uint8_t* out, size_t cap) {
     if (cmd && cmd[0]) {
         const size_t n = strlen(cmd);
@@ -1068,9 +1089,12 @@ static void test_save_reboot_persist(void) {
     test_nvm_store store;
     memset(&store, 0, sizeof(store));
     fc_nvm_backend be;
+    memset(&be, 0, sizeof(be));
     be.user = &store;
     be.load = test_nvm_load_cb;
     be.store = test_nvm_store_cb;
+    be.load_osd = test_nvm_load_osd_cb;
+    be.store_osd = test_nvm_store_osd_cb;
     fc_nvm_set_backend(&be);
 
     fc_config cfg = make_cfg();
@@ -1254,6 +1278,202 @@ static void test_respawn_msp_attitude(void) {
     fc_destroy(c);
 }
 
+
+/* T-164: шрифт OSD (NVM MAX7456) сохраняется при загрузке через Configurator
+ * (MSP_OSD_CHAR_WRITE без MSP_EEPROM_WRITE) и восстанавливается после reboot/restart. */
+static void test_osd_font_persist(void) {
+    printf("-- T-164: NVM MAX7456 (шрифт OSD) — сохранение/restore --\n");
+    test_nvm_store store;
+    memset(&store, 0, sizeof(store));
+    fc_nvm_backend be;
+    memset(&be, 0, sizeof(be));
+    be.user = &store;
+    be.load = test_nvm_load_cb;
+    be.store = test_nvm_store_cb;
+    be.load_osd = test_nvm_load_osd_cb;
+    be.store_osd = test_nvm_store_osd_cb;
+    fc_nvm_set_backend(&be);
+
+    fc_config cfg = make_cfg();
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "font: fc_create");
+    if (!c) {
+        fc_nvm_set_backend(NULL);
+        return;
+    }
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 400u, &out);
+
+    /* Загрузка глифа 0 как Configurator: MSP_OSD_CHAR_WRITE (87), 8-бит адрес + 54 Б. */
+    uint8_t glyph[54];
+    for (int i = 0; i < 54; i++) glyph[i] = (uint8_t)(0xC0u + (uint8_t)i);
+    uint8_t payload[55];
+    payload[0] = 0u;
+    memcpy(payload + 1, glyph, 54u);
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 87u, payload, sizeof(payload), &rep),
+          "font: MSP_OSD_CHAR_WRITE reply");
+    /* Фоновая обработка (без fc_step): NVM чипа должна сохраниться в backend. */
+    for (int i = 0; i < 20; i++) (void)fc_msp_service(c);
+    CHECK(store.osd_valid && store.osd_len == TEST_NVM_OSD_CAP,
+          "font: OSD NVM blob stored on glyph write");
+    CHECK(store.osd_len >= 4u && memcmp(store.osd, "MTFO", 4u) == 0,
+          "font: OSD blob magic MTFO");
+
+    /* Reboot FC: шрифт восстанавливается из backend (сброс в builtin больше не теряет глиф). */
+    fc_reset(c, &cfg);
+    size_t fsz = 0u;
+    const uint8_t* fnt = fc_osd_font(c, &fsz);
+    CHECK(fnt != NULL && fsz == 13824u, "font: fc_osd_font after reboot");
+    CHECK(fnt && memcmp(fnt, glyph, 54u) == 0, "font: uploaded glyph restored after reboot");
+    fc_destroy(c);
+
+    /* Перезапуск приложения (cold boot, новый экземпляр). */
+    fc_ctx* c2 = fc_create(&cfg, NULL);
+    CHECK(c2 != NULL, "font: fc_create after restart");
+    if (c2) {
+        fsz = 0u;
+        fnt = fc_osd_font(c2, &fsz);
+        CHECK(fnt != NULL && fsz == 13824u &&
+                  memcmp(fnt, glyph, 54u) == 0,
+              "font: uploaded glyph restored after restart");
+        fc_destroy(c2);
+    }
+    fc_nvm_set_backend(NULL);
+}
+
+/* T-164: Save и Save and Reboot из Configurator работают и при ARMED (реальный
+ * сценарий «открыт полёт + Configurator»); без этого Configurator сохранял
+ * настройки в RAM, а после перезапуска они терялись. */
+static void test_save_while_armed(void) {
+    printf("-- T-164: MSP_EEPROM_WRITE/MSP_SET_REBOOT при ARMED --\n");
+    test_nvm_store store;
+    memset(&store, 0, sizeof(store));
+    fc_nvm_backend be;
+    memset(&be, 0, sizeof(be));
+    be.user = &store;
+    be.load = test_nvm_load_cb;
+    be.store = test_nvm_store_cb;
+    be.load_osd = test_nvm_load_osd_cb;
+    be.store_osd = test_nvm_store_osd_cb;
+    fc_nvm_set_backend(&be);
+
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "armed_save: fc_create");
+    if (!c) {
+        fc_nvm_set_backend(NULL);
+        return;
+    }
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 5000u, &out);
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+    run_ticks(c, &t, &rc, 500u, &out);
+    CHECK((out.status_flags & FC_STATUS_ARMED) != 0u, "armed_save: FC armed");
+
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 250u, NULL, 0u, &rep), "armed_save: MSP_EEPROM_WRITE ACK while armed");
+    CHECK(store.valid && store.len > 0u, "armed_save: NVM snapshot stored while armed");
+
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 68u, NULL, 0u, &rep), "armed_save: MSP_SET_REBOOT ACK while armed");
+    run_ticks(c, &t, &rc, 20u, &out);
+    CHECK((out.status_flags & FC_STATUS_REBOOT_REQUIRED) != 0u,
+          "armed_save: reboot requested while armed");
+    fc_destroy(c);
+    fc_nvm_set_backend(NULL);
+}
+
+/* T-164: RC-вход обновляется в BF без полётного тика (меню/пауза/фон):
+ * MSP_RC (автодетект стика/режима в Configurator) видит актуальные каналы. */
+static uint16_t rd_le_u16(const uint8_t* p) {
+    return (uint16_t)((uint16_t)p[0] | (uint16_t)((uint16_t)p[1] << 8));
+}
+
+static int msp_no_step_call(fc_ctx* c, uint8_t cmd, const uint8_t* payload, size_t plen,
+                            msp_reply* rep) {
+    uint8_t req[6 + 64];
+    const size_t rlen = msp_v1_request(cmd, payload, plen, req);
+    if (fc_msp_rx(c, req, rlen) != rlen) return 0;
+    uint8_t rx[512];
+    size_t rxlen = 0u;
+    for (int attempt = 0; attempt < 60; attempt++) {
+        (void)fc_msp_service(c);
+        for (;;) {
+            const size_t got = fc_msp_poll(c, rx + rxlen, sizeof(rx) - rxlen);
+            if (got == 0u) break;
+            rxlen += got;
+        }
+        const int pr = msp_parse_v1(rx, rxlen, rep);
+        if (pr > 0) return rep->cmd == cmd;
+    }
+    return 0;
+}
+
+static void test_rc_service_background(void) {
+    printf("-- T-164: MSP_RC без полётного тика (fc_service_rc) --\n");
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "rc_service: fc_create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1500u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 400u, &out);
+
+    /* Меню/пауза: только fc_set_rc + fc_service_rc, без fc_step. */
+    rc = make_rc(1700u, 1750u, 1250u, 1600u, 1000u);
+    fc_set_rc(c, &rc);
+    CHECK(fc_service_rc(c) == 1, "rc_service: fc_service_rc returns 1");
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_no_step_call(c, 105u /* MSP_RC */, NULL, 0u, &rep) && rep.len >= 32u,
+          "rc_service: MSP_RC reply without fc_step");
+    if (rep.len >= 32u) {
+        const uint16_t roll = rd_le_u16(rep.payload + 0u);
+        const uint16_t pitch = rd_le_u16(rep.payload + 2u);
+        const uint16_t c2 = rd_le_u16(rep.payload + 4u);
+        const uint16_t c3 = rd_le_u16(rep.payload + 6u);
+        CHECK(roll >= 1740u && roll <= 1760u, "rc_service: MSP_RC roll updated");
+        CHECK(pitch >= 1240u && pitch <= 1260u, "rc_service: MSP_RC pitch updated");
+        CHECK((c2 >= 1690u && c2 <= 1710u && c3 >= 1590u && c3 <= 1610u) ||
+                  (c3 >= 1690u && c3 <= 1710u && c2 >= 1590u && c2 <= 1610u),
+              "rc_service: MSP_RC sticks updated (channels 2/3)");
+    }
+    /* Смена входа в фоне обновляет MSP_RC снова. */
+    rc = make_rc(1100u, 1250u, 1700u, 1400u, 1000u);
+    fc_set_rc(c, &rc);
+    (void)fc_service_rc(c);
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_no_step_call(c, 105u, NULL, 0u, &rep) && rep.len >= 32u,
+          "rc_service: second MSP_RC reply");
+    if (rep.len >= 32u) {
+        const uint16_t roll = rd_le_u16(rep.payload + 0u);
+        const uint16_t pitch = rd_le_u16(rep.payload + 2u);
+        const uint16_t c2 = rd_le_u16(rep.payload + 4u);
+        const uint16_t c3 = rd_le_u16(rep.payload + 6u);
+        CHECK(roll >= 1240u && roll <= 1260u && pitch >= 1690u && pitch <= 1710u,
+              "rc_service: MSP_RC reflects second roll/pitch");
+        CHECK((c2 >= 1090u && c2 <= 1110u && c3 >= 1390u && c3 <= 1410u) ||
+                  (c3 >= 1090u && c3 <= 1110u && c2 >= 1390u && c2 <= 1410u),
+              "rc_service: MSP_RC reflects second sticks");
+    }
+    fc_destroy(c);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     const char* arg = argc > 1 ? argv[1] : NULL;
@@ -1267,6 +1487,9 @@ int main(int argc, char** argv) {
     test_msp_hash_invariant();
     test_bg_service_no_step();
     test_save_reboot_persist();
+    test_osd_font_persist();
+    test_save_while_armed();
+    test_rc_service_background();
     test_respawn_msp_attitude();
     if (emit && fixture == NULL) {
         printf("FAIL: --emit requires output path\n");

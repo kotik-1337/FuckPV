@@ -856,6 +856,64 @@ def msp_v1_request(cmd: int) -> bytes:
     return bytes([0x24, 0x4D, 0x3C, 0, cmd & 0xFF, cmd & 0xFF])
 
 
+def msp_v1_payload_request(cmd: int, payload: bytes) -> bytes:
+    n = len(payload)
+    body = bytes([cmd & 0xFF, n]) + payload
+    crc = 0
+    for b in body:
+        crc ^= b
+    return bytes([0x24, 0x4D, 0x3C, n, cmd & 0xFF]) + payload + bytes([crc])
+
+
+def msp_send_payload(sock: socket.socket, cmd: int, payload: bytes,
+                     timeout: float = 4.0) -> tuple[int, bytes] | None:
+    sock.sendall(msp_v1_payload_request(cmd, payload))
+    buf = bytearray()
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        while len(buf) >= 6:
+            idx = buf.find(b"$M")
+            if idx < 0:
+                buf.clear()
+                break
+            if idx > 0:
+                del buf[:idx]
+            if len(buf) < 6:
+                break
+            typ = buf[2]
+            if typ not in (0x3E, 0x21):
+                del buf[:1]
+                continue
+            n = buf[3]
+            flen = 6 + n
+            if len(buf) < flen:
+                break
+            frame = bytes(buf[:flen])
+            del buf[:flen]
+            crc = 0
+            for b in frame[3:5 + n]:
+                crc ^= b
+            if crc != frame[5 + n]:
+                continue
+            if frame[4] == cmd:
+                return typ, frame[5:5 + n]
+        try:
+            chunk = sock.recv(4096)
+        except socket.timeout:
+            continue
+        if not chunk:
+            break
+        buf += chunk
+    return None
+
+
+def _msp_rc_channels(sock: socket.socket) -> list[int] | None:
+    r = msp_wait_reply(sock, 105, timeout=3.0)
+    if r is None or r[0] != 0x3E or len(r[1]) < 32:
+        return None
+    return [int.from_bytes(r[1][2 * i:2 * i + 2], "little") for i in range(16)]
+
+
 class StreamProc:
     """Popen с построчным чтением stdout в фоне (без блокировки до выхода)."""
 
@@ -1431,6 +1489,182 @@ def run_rx_always_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Pa
               "rx-always active: state/input after restore wrong")
 
 
+
+def run_rx_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-164: RC-вход виден Configurator по MSP_RC в меню, неактивном и
+    свёрнутом окне (без полётного тика/фокуса)."""
+    sp = StreamProc([app, "--headless", "--scenario", "rx-bridge", "--frames", "360",
+                     "--width", "640", "--height", "360", "--no-save",
+                     "--bf-bridge-port", "0"], work)
+    port = bf_bridge_extract_port("", 20.0, sp)
+    chk.check(port > 0, f"rx-bridge: start not logged (port={port})")
+    if port <= 0:
+        sp.finish(timeout=10.0)
+        return
+    try:
+        sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+        sock.settimeout(0.2)
+        r = msp_wait_reply(sock, 1)
+        chk.check(r is not None and r[0] == 0x3E, f"rx-bridge: API failed ({r!r})")
+        menu_seen = set()
+        deadline = time.time() + 2.0
+        while time.time() < deadline and len(menu_seen) < 2:
+            ch = _msp_rc_channels(sock)
+            if ch:
+                menu_seen.add(ch[0])
+            time.sleep(0.15)
+        chk.check(any(abs(v - 1750) <= 10 for v in menu_seen) and
+                  any(abs(v - 1250) <= 10 for v in menu_seen),
+                  f"rx-bridge: menu MSP_RC roll not updating ({sorted(menu_seen)})")
+        # В неактивном окне (focus_lost, кадры 120..199) MSP_RC продолжает меняться.
+        end = time.time() + 4.0
+        while time.time() < end and not any("WINDOW_STATE state=focus_lost" in ln for ln in sp.lines):
+            time.sleep(0.05)
+        chk.check(any("WINDOW_STATE state=focus_lost" in ln for ln in sp.lines),
+                  "rx-bridge: focus_lost state not reached")
+        fl_vals = []
+        end = time.time() + 1.3
+        while time.time() < end:
+            ch = _msp_rc_channels(sock)
+            if ch:
+                fl_vals.append(ch[0])
+            time.sleep(0.12)
+        chk.check(any(v != fl_vals[0] for v in fl_vals[1:]) if fl_vals else False,
+                  f"rx-bridge: MSP_RC frozen while window inactive ({fl_vals})")
+        # Свёрнутое окно (minimized, кадры 200..279): тоже обновляется.
+        end = time.time() + 4.0
+        while time.time() < end and not any("WINDOW_STATE state=minimized" in ln for ln in sp.lines):
+            time.sleep(0.05)
+        min_vals = []
+        end = time.time() + 1.2
+        while time.time() < end:
+            ch = _msp_rc_channels(sock)
+            if ch:
+                min_vals.append(ch[0])
+            time.sleep(0.12)
+        chk.check(any(v != min_vals[0] for v in min_vals[1:]) if min_vals else False,
+                  f"rx-bridge: MSP_RC frozen while window minimized ({min_vals})")
+        sock.close()
+    except OSError as exc:
+        chk.check(False, f"rx-bridge: TCP failed: {exc}")
+    rc, out = sp.finish(timeout=30.0)
+    chk.check(rc == 0, f"rx-bridge rc={rc}")
+    chk.check("SCENARIO name=rx-bridge" in out, "rx-bridge: scenario log missing")
+    chk.check("BF_BRIDGE_ERROR" not in out, "rx-bridge: unexpected bridge error")
+    chk.check("nan=0" in out, "rx-bridge: nan != 0")
+
+
+def run_bf_configurator_persist_e2e(chk: Checker, app: str, work: Path) -> None:
+    """T-164: Configurator-подобное сохранение режимов/OSD/шрифта OSD ->
+    Save and Reboot -> перезапуск mt_app: значения и шрифт MAX7456 применяются."""
+    import struct
+    sub = work / "bf_cfg_persist"
+    sub.mkdir(parents=True, exist_ok=True)
+    nvm = _nvm_path_for_app(app)
+    osd_font = nvm.with_name("betaflight_osd_font.bin")
+    for p in (nvm, Path(str(nvm) + ".tmp"), osd_font, Path(str(osd_font) + ".tmp")):
+        if p.exists():
+            p.unlink()
+    glyph = bytes(0xC0 + (i & 0x3F) for i in range(54))
+    osd_payload = (bytes([0xFF, 0, 1, 45]) + struct.pack("<HHH", 1100, 0, 100) +
+                   struct.pack("<H", 0xFFFF) + struct.pack("<I", 0xFFFF) +
+                   bytes([1, 0, 0, 0, 0]))
+    try:
+        sp = StreamProc([app, "--headless", "--scenario", "bf-bridge-save",
+                         "--frames", "700", "--width", "640", "--height", "360",
+                         "--settings", str(sub / "settings_ui.json"),
+                         "--bf-bridge-port", "0"], sub)
+        port = bf_bridge_extract_port("", 20.0, sp)
+        chk.check(port > 0, f"cfg-persist: start not logged (port={port})")
+        if port > 0:
+            try:
+                sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+                sock.settimeout(0.2)
+                r = msp_wait_reply(sock, 1)
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: API failed ({r!r})")
+                # Режим (MSP_SET_MODE_RANGE 35), OSD (MSP_SET_OSD_CONFIG 85),
+                # глиф шрифта (MSP_OSD_CHAR_WRITE 87) — как Configurator.
+                r = msp_send_payload(sock, 35, bytes([1, 1, 0, 40, 48, 0, 0]))
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: SET_MODE_RANGE ({r!r})")
+                r = msp_send_payload(sock, 85, osd_payload)
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: SET_OSD_CONFIG ({r!r})")
+                r = msp_send_payload(sock, 87, bytes([0]) + glyph)
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: OSD_CHAR_WRITE ({r!r})")
+                mr = msp_wait_reply(sock, 34)
+                chk.check(mr is not None and mr[0] == 0x3E and
+                          mr[1][4:8] == bytes([1, 0, 40, 48]),
+                          f"cfg-persist: mode range RAM ({mr!r})")
+                orp = msp_wait_reply(sock, 84)
+                chk.check(orp is not None and orp[0] == 0x3E and
+                          orp[1][2] == 1 and orp[1][3] == 45,
+                          f"cfg-persist: OSD config RAM ({orp!r})")
+                r = msp_wait_reply(sock, 250)
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: EEPROM_WRITE ({r!r})")
+                chk.check(sp.wait_for("BF_NVM_SAVED", 6.0),
+                          "cfg-persist: BF_NVM_SAVED missing")
+                chk.check(sp.wait_for("BF_OSD_FONT_SAVED", 6.0),
+                          "cfg-persist: BF_OSD_FONT_SAVED missing")
+                r = msp_wait_reply(sock, 68)
+                chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: SET_REBOOT ({r!r})")
+                chk.check(sp.wait_for("BF_BRIDGE_REBOOT requested=1", 6.0),
+                          "cfg-persist: reboot not logged")
+                time.sleep(0.4)
+                r = msp_wait_reply(sock, 1, timeout=5.0)
+                chk.check(r is not None and r[0] == 0x3E,
+                          f"cfg-persist: no MSP after Save and Reboot ({r!r})")
+                sock.close()
+            except OSError as exc:
+                chk.check(False, f"cfg-persist: TCP failed: {exc}")
+        rc, out = sp.finish(timeout=30.0)
+        chk.check(rc == 0, f"cfg-persist rc={rc}")
+        chk.check("BF_BRIDGE_ERROR" not in out, "cfg-persist: unexpected bridge error")
+        chk.check(nvm.is_file() and nvm.read_bytes()[:4] == b"MTBF",
+                  "cfg-persist: NVM missing/not MTBF")
+        chk.check(osd_font.is_file() and osd_font.read_bytes()[:4] == b"MTFO",
+                  "cfg-persist: OSD font NVM file missing/not MTFO")
+
+        # Перезапуск приложения из другого CWD: настройки и шрифт применяются.
+        sub2 = sub / "restart"
+        sub2.mkdir(parents=True, exist_ok=True)
+        sp2 = StreamProc([app, "--headless", "--scenario", "bf-bridge-save",
+                          "--frames", "500", "--width", "640", "--height", "360",
+                          "--settings", str(sub2 / "settings_ui.json"),
+                          "--bf-bridge-port", "0"], sub2)
+        port2 = bf_bridge_extract_port("", 20.0, sp2)
+        chk.check(port2 > 0, f"cfg-persist restart: start not logged (port={port2})")
+        if port2 > 0:
+            try:
+                sock2 = socket.create_connection(("127.0.0.1", port2), timeout=3.0)
+                sock2.settimeout(0.2)
+                r = msp_wait_reply(sock2, 1)
+                chk.check(r is not None and r[0] == 0x3E,
+                          f"cfg-persist restart: API failed ({r!r})")
+                mr = msp_wait_reply(sock2, 34)
+                chk.check(mr is not None and mr[0] == 0x3E and
+                          mr[1][4:8] == bytes([1, 0, 40, 48]),
+                          f"cfg-persist restart: mode range not loaded ({mr!r})")
+                orp = msp_wait_reply(sock2, 84)
+                chk.check(orp is not None and orp[0] == 0x3E and
+                          orp[1][2] == 1 and orp[1][3] == 45,
+                          f"cfg-persist restart: OSD config not loaded ({orp!r})")
+                sock2.close()
+            except OSError as exc:
+                chk.check(False, f"cfg-persist restart: TCP failed: {exc}")
+        rc2, out2 = sp2.finish(timeout=30.0)
+        chk.check(rc2 == 0, f"cfg-persist restart rc={rc2}")
+        chk.check("BF_NVM_LOAD" in out2, "cfg-persist restart: BF_NVM_LOAD missing")
+        chk.check("BF_OSD_FONT_LOAD" in out2,
+                  "cfg-persist restart: BF_OSD_FONT_LOAD missing (font not persisted)")
+        chk.check("BF_BRIDGE_ERROR" not in out2, "cfg-persist restart: bridge error")
+    finally:
+        for p in (nvm, Path(str(nvm) + ".tmp"), osd_font, Path(str(osd_font) + ".tmp")):
+            if p.exists():
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+
 def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
     """T-102 (PP5, Q9): кнопка «Подключить/Отключить» Betaflight Configurator."""
     backend = args.fc_backend
@@ -1545,6 +1779,8 @@ def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Pa
     run_bf_bridge_bg_e2e(chk, app, work)
     run_bf_bridge_tabs_e2e(chk, app, work)
     run_bf_bridge_save_e2e(chk, app, work)
+    run_bf_configurator_persist_e2e(chk, app, work)
+    run_rx_bridge_e2e(chk, app, args, work)
 
 
 def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
