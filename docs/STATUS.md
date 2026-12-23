@@ -5,9 +5,10 @@ worktree `C:/Users/Kot/AppData/Local/Temp/opencode/wt_creative_research_20261223
 Deep Researcher (`RESEARCH-001-creative-research`…`RESEARCH-004-creative-research`): (1) создание уровней
 «мышкой» в 3D/DCC-редакторах и конвертация в `mtlvl`; (2) реверс-инжиниринг карт из других программ/игр;
 (3) реконструкция местности по хаотичным открытым снимкам с упором на бесплатные ИИ-инструменты;
-(4) пробелы `mtlvl` для полноценных локаций FPV-симулятора без механики трасс. Модель: Hy4 Flash
-(`opencode/hy4-flash-free`, high) — замена DeepSeek v4.1 Flash по §0.3 согласована PO 2026-12-23.
-`main` не изменяется; дочерние PR сливаются в `creative-research`. См. `L-001-creative-research`.
+(4) пробелы `mtlvl` для полноценных локаций FPV-симулятора без механики трасс. Модель субагентов:
+`opencode/deepseek-v4.1-flash-free` (T3/high) — по §0.3 для ветки без подсказки `giga`/`hy4`;
+первый запуск на `hy4-flash-free` прерван лимитом провайдера (`L-002-creative-research`).
+`main` не изменяется; дочерние PR сливаются в `creative-research`. См. `L-001`…`L-002-creative-research`.
 
 **Ветка `hy4-yaml-research` принята и слита в `main`** (2026-12-23, merge `c154a6d`, ветка `d6d893a`): RESEARCH-10 (локальный ID `RESEARCH-001-hy4-yaml-research`) — исследование перевода описания уровней на YAML; отчёт `docs/current_research/01_yaml_levels-hy4-yaml-research/report.md` (статус `review`), `measurements.json`, индекс `docs/current_research/README.md`. Локальный ADR `ADR-001-hy4-yaml-research` → глобальный **ADR-042** (`docs/adr/ADR-042-level-yaml-authoring.md`); записи журнала ветки `L-001-hy4-yaml-research`…`L-005-hy4-yaml-research` сохранены в истории. Вывод исследования: dual-format (YAML авторский + JSON сохранён) без правок `.mtlvl` v1, `include/mt_api/`, JSON Schema 1.1, `source_hash` и golden — `race_ring` 72 180 → 38 470 Б (−46,7 %), `bando` 172 020 → 90 120 Б (−47,6 %), с anchors −60,1 % / −60,6 %; `canonical_json`/`source_hash`/`.mtlvl` побайтово равны; парсинг ×14–258 медленнее; нужны restricted-загрузчик и ADR на PyYAML (MIT). Решения PO 2026-12-23 (`L-003…L-005-hy4-yaml-research`): dual-format, приоритет «размер/токены», `level.yaml` (при сохранении `level.json`), явный путь/формат без тихого автопоиска, комментарии `#` разрешены, anchors/aliases для повторов ≥75 Б, вендоринг PyYAML 6.0.5 (MIT) + restricted-загрузчик, `sha256` preview от `canonical_json`. Реализация не начата — отдельная задача только по указанию PO. Проверки: docs-only, `check_mojibake` OK (720 файлов на ветке), `git diff --check` OK; merge-конфликт `docs/ORCHESTRATOR_LOG.md` разрешён сохранением обеих частей.
 

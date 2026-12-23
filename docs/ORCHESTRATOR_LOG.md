@@ -2453,3 +2453,12 @@
 - decisions: локальные ID `RESEARCH-001-creative-research`…`RESEARCH-004-creative-research` (§0.4); родительская ветка для PR субагентов — `creative-research`, `main` не изменяется; модель Hy4 Flash зафиксирована решением PO; `docs/current_research/README.md` обновляет оркестратор после приёмки (во избежание конфликтов)
 - next: Принять 4 docs-only PR, проверить DoD по `docs/DEEP_RESEARCHER.md` §6, слить в `creative-research`, обновить индекс/STATUS/журнал; продуктовые и архитектурные решения не принимать до запроса PO
 - refs: `6dc0a5e`; L-229..L-232; `docs/DEEP_RESEARCHER.md`; `docs/ORCHESTRATOR.md` §0
+
+## L-002-creative-research — 2026-12-23 — Коррекция модели: доступна DeepSeek v4.1 Flash Free; перезапуск 4 Deep Researcher
+- actor: orchestrator (opencode/hy4-flash-free/high)
+- task: Первый запуск 4 субагентов на `hy4-flash-free` прерван провайдером (`Free usage limit reached`); при проверке `opencode.models` обнаружена доступная `opencode/deepseek-v4.1-flash-free`, соответствующая §0.3 для ветки `creative-research`. Перезапущены все 4 Deep Researcher на ней (T3/high)
+- files: `docs/ORCHESTRATOR_LOG.md`, `docs/STATUS.md`; worktree `wt_cr_q1`..`wt_cr_q4` (создаются субагентами)
+- checks: `tools.opencode.models` → PASS (`opencode/deepseek-v4.1-flash-free` active, cost 0); повторный запуск субагентов → запущены без ошибки провайдера (PENDING: результаты ресёрчей)
+- decisions: Исправлена ошибка L-001 об «недоступности DeepSeek v4.1 Flash»: модель по подсказке ветки доступна и назначена по §0.3; решение PO о Hy4 Flash отменяется как основанное на неверной предпосылке
+- next: Принять PR `research/01..04-*-creative-research`, проверить DoD, слить в `creative-research`, обновить `docs/current_research/README.md`
+- refs: L-001-creative-research; `opencode/deepseek-v4.1-flash-free`; `docs/ORCHESTRATOR.md` §0.3
