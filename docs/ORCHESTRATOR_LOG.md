@@ -2390,3 +2390,12 @@
 - decisions: T-157 done; T-163 начата в том же субагенте T-154…T-157 (`ses_e5d5e622c1affeGfcuwqQR48ZDtE`, ветка `task/T-163-yaml-reconvert`, worktree `wt_T-163`): переконвертация `race_ring`/`bando` YAML через эмиттер T-156, JSON оставить, тест byte-for-byte/round-trip/compile/check-source/LF; без .mtlvl/golden/схемы/C/include_mt_api/research
 - next: Запустить T-163 в том же субагенте; после T-163 — AUDIT-011 по указанию PO; T-160/HR-003/T-122/AUDIT-010 в плане
 - refs: T-157; PR #172; 086f7e7; T-163; L-225
+
+## L-227 — 2026-12-23 — T-163 принята; запланированы T-164 (регрессии T-162) и T-165 (настройка логов полёта)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Зафиксировать приёмку T-163; по указанию PO запланировать T-164 (BF EEPROM не загружается после сохранения; приёмник должен работать всегда при неактивном окне и паузе) и T-165 (настройка «писать логи полёта», по умолчанию ВЫКЛ)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #174 T-163 squash-merged `a436b22` (до этого все CI pass, linux-arm64 pending); docs-only правки, `check_mojibake`/`git diff --check` при коммите; код не запускался
+- decisions: T-163 done; T-164 planned (Dev-C/Dev-I/Dev-A + QA): реальные тесты T-162 выявили, что `BF_NVM_LOAD ... bytes=2775` не приводит к загрузке настроек после reboot/restart (шрифты/OSD/режимы) и RC-вход недоступен без фокуса/«продолжить» при одновременном полёте и BF Configurator; T-165 planned (Dev-I/Dev-A/Dev-C): настройка записи логов полёта T-151 в UI/JSON, default OFF, без создания `output/logs` при OFF
+- next: Ожидать указания PO на старт T-164 и T-165; T-160/HR-003/T-122/T-123/T-136/AUDIT-011/AUDIT-010 остаются в плане
+- refs: T-163; PR #174; a436b22; T-164; T-165; T-162; T-151; L-226
