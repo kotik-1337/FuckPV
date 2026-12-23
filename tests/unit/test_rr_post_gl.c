@@ -2166,6 +2166,124 @@ int main(int argc, char** argv) {
         cfg.quality = RR_QUALITY_MEDIUM;
     }
 
+    /* 9. T-170: UI geometry must be identical in NO_POST, optics-off post and
+     * full post at every internal scale (25..200%). Regression: the NO_POST
+     * path mapped UI with vp/RT dimensions instead of the presented rect, so
+     * the top bar/HUD were off-screen below 100% and shrunk above 100%. */
+    {
+        static const int scales170[] = {25, 50, 75, 100, 125, 200};
+        size_t si;
+        rr__post_controls pc170;
+        memset(&pc170, 0, sizeof(pc170));
+        pc170.struct_size = (uint32_t)sizeof(pc170);
+        rr__core_post_controls_reset();
+        rr__core_visibility_controls_reset();
+        rr_osd_set_enabled(0u);
+        for (si = 0u; si < sizeof(scales170) / sizeof(scales170[0]); si++) {
+            int scale = scales170[si];
+            int kind;
+            CHECK(rr__core_graphics_apply(RR_QUALITY_MEDIUM, scale) == RR_OK,
+                  "t170 graphics apply scale");
+            for (kind = 0; kind < 5; kind++) {
+                rr_draw_list* dl170;
+                rr_draw_cmd c170;
+                char msg[128];
+                make_frame(&fd, &cam, id);
+                fd.osd = NULL;
+                fd.analog = NULL;
+                if (kind == 0) {
+                    rr__core_post_controls_reset();
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI | RR_FLAG_NO_POST;
+                } else if (kind == 1) {
+                    pc170.enabled = 0u;
+                    pc170.passes = (uint32_t)RR__POST_PASS_ALL;
+                    pc170.effects = 0u;
+                    CHECK(rr__core_post_controls_set(&pc170) == RR_OK,
+                          "t170 master off");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else if (kind == 2) {
+                    pc170.enabled = 1u;
+                    pc170.passes = 0u;
+                    pc170.effects = 0u;
+                    CHECK(rr__core_post_controls_set(&pc170) == RR_OK,
+                          "t170 passes zero");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else if (kind == 3) {
+                    pc170.enabled = 1u;
+                    pc170.passes = (uint32_t)RR__POST_PASS_GRADE;
+                    pc170.effects = 0u;
+                    CHECK(rr__core_post_controls_set(&pc170) == RR_OK,
+                          "t170 optics off post");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                } else {
+                    pc170.enabled = 1u;
+                    pc170.passes = (uint32_t)RR__POST_PASS_ALL;
+                    pc170.effects = (uint32_t)RR__POST_FX_ALL;
+                    CHECK(rr__core_post_controls_set(&pc170) == RR_OK,
+                          "t170 full post");
+                    fd.flags = RR_FLAG_CAPTURE | RR_FLAG_UI;
+                }
+                dl170 = rr_draw_list_begin(RR_PASS_UI);
+                CHECK(dl170 != NULL, "t170 ui list begin");
+                if (dl170) {
+                    memset(&c170, 0, sizeof(c170));
+                    c170.struct_size = (uint32_t)sizeof(c170);
+                    c170.kind = (uint32_t)RR_CMD_QUAD;
+                    c170.layer = 100u;
+                    /* Top bar spans the full backbuffer width. */
+                    c170.rect[0] = 0.0f;
+                    c170.rect[1] = 0.0f;
+                    c170.rect[2] = (float)W;
+                    c170.rect[3] = 24.0f;
+                    c170.color = 0xFF0000FFu; /* red */
+                    CHECK(rr_draw_list_push(dl170, &c170) == (mt_status)RR_OK,
+                          "t170 push top bar");
+                    /* Right-anchored marker. */
+                    c170.rect[0] = (float)(W - 32);
+                    c170.rect[1] = 0.0f;
+                    c170.rect[2] = 32.0f;
+                    c170.rect[3] = 24.0f;
+                    c170.color = 0xFF00FF00u; /* green */
+                    CHECK(rr_draw_list_push(dl170, &c170) == (mt_status)RR_OK,
+                          "t170 push right marker");
+                    /* Bottom HUD strip. */
+                    c170.rect[0] = 0.0f;
+                    c170.rect[1] = (float)(H - 16);
+                    c170.rect[2] = (float)W;
+                    c170.rect[3] = 16.0f;
+                    c170.color = 0xFFFF0000u; /* blue */
+                    CHECK(rr_draw_list_push(dl170, &c170) == (mt_status)RR_OK,
+                          "t170 push bottom strip");
+                    rr_draw_list_end(dl170);
+                }
+                snprintf(msg, sizeof(msg),
+                         "t170 scale=%d kind=%d render", scale, kind);
+                CHECK(rr_render_frame(&fd) == MT_OK, msg);
+                CHECK(read_default_fb(pix_c), "t170 read default fb");
+                snprintf(msg, sizeof(msg),
+                         "t170 scale=%d kind=%d top bar inside screen", scale,
+                         kind);
+                CHECK(post_pixel_near(pix_c, W / 2, 12, 255, 0, 0, 4), msg);
+                snprintf(msg, sizeof(msg),
+                         "t170 scale=%d kind=%d top bar height 24px", scale,
+                         kind);
+                CHECK(!post_pixel_near(pix_c, W / 2, 32, 255, 0, 0, 12), msg);
+                snprintf(msg, sizeof(msg),
+                         "t170 scale=%d kind=%d right marker on screen", scale,
+                         kind);
+                CHECK(post_pixel_near(pix_c, W - 8, 12, 0, 255, 0, 4), msg);
+                snprintf(msg, sizeof(msg),
+                         "t170 scale=%d kind=%d bottom hud on screen", scale,
+                         kind);
+                CHECK(post_pixel_near(pix_c, W / 2, H - 8, 0, 0, 255, 4), msg);
+            }
+        }
+        rr__core_post_controls_reset();
+        rr__core_visibility_controls_reset();
+        CHECK(rr__core_graphics_apply(RR_QUALITY_MEDIUM, 100) == RR_OK,
+              "t170 restore scale 100");
+    }
+
     mt_gl_swap(glctx);
     CHECK(1, "mt_gl_swap present");
     printf("checks=%d fails=%d\n", checks, fails);

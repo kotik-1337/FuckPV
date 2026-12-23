@@ -3505,6 +3505,72 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("nan=0" in out and "ui_dropped=0" in out,
               "T-166 bando5-off: nan/dropped")
 
+    # 7c) T-170: выключенная «Оптика»/NO_POST (passes=0) на разных внутренних
+    #     масштабах 25..200% — сценарии загружаются, UI строится без overflow,
+    #     масштаб применяется в рендер (gfx_scale/internal_scale_pct).
+    for scale in (25, 50, 75, 100, 125, 200):
+        t170_np = work / f"t170_nopost_{scale}"
+        t170_np.mkdir(parents=True, exist_ok=True)
+        t170_ui = t170_np / "settings_ui.json"
+        t170_ui.write_text('{"format_version": 1}\n', encoding="utf-8")
+        (t170_np / "settings_graphics.json").write_text(
+            json.dumps({
+                "format_version": 1, "preset": "custom", "base_preset": "performance",
+                "settings": {"post_enabled": True, "post_optics": False,
+                             "post_vtx": False, "post_grade": False,
+                             "internal_scale_pct": scale},
+            }) + "\n", encoding="utf-8")
+        if (t170_np / "settings_hid.json").exists():
+            (t170_np / "settings_hid.json").unlink()
+        r = run([app, "--headless", "--scenario", "bando5-off", "--frames", "150",
+                 "--settings", str(t170_ui)], work, timeout=120)
+        out = r.stdout
+        tag = f"T-170 bando5-off NO_POST scale={scale}"
+        chk.check(r.returncode == 0, f"{tag} rc={r.returncode}: {r.stderr.strip()}")
+        chk.check(f"internal_scale_pct={scale}" in out and
+                  f"gfx_scale={scale}" in out,
+                  f"{tag}: scale not applied to renderer")
+        chk.check("gfx_loaded=1" in out and "gfx_passes=0" in out and "warn_no_post" in out,
+                  f"{tag}: NO_POST settings not applied")
+        chk.check("LOAD_DONE kind=level percent=100" in out and
+                  (_num(out, "flight_starts") or 0) == 1 and
+                  (_num(out, "scene_frames") or 0) > 0,
+                  f"{tag}: level loading/flight did not complete")
+        chk.check("nan=0" in out and "ui_dropped=0" in out,
+                  f"{tag}: nan/dropped")
+
+    for scale in (25, 125, 200):
+        t170_opt = work / f"t170_optics_off_{scale}"
+        t170_opt.mkdir(parents=True, exist_ok=True)
+        t170_ui = t170_opt / "settings_ui.json"
+        t170_ui.write_text('{"format_version": 1}\n', encoding="utf-8")
+        (t170_opt / "settings_graphics.json").write_text(
+            json.dumps({
+                "format_version": 1, "preset": "custom", "base_preset": "performance",
+                "settings": {"post_enabled": True, "post_optics": True,
+                             "post_vtx": False, "post_grade": True,
+                             "internal_scale_pct": scale},
+            }) + "\n", encoding="utf-8")
+        if (t170_opt / "settings_hid.json").exists():
+            (t170_opt / "settings_hid.json").unlink()
+        r = run([app, "--headless", "--scenario", "optics-off-load", "--frames", "120",
+                 "--settings", str(t170_ui)], work, timeout=120)
+        out = r.stdout
+        tag = f"T-170 optics-off-load scale={scale}"
+        chk.check(r.returncode == 0, f"{tag} rc={r.returncode}: {r.stderr.strip()}")
+        chk.check(f"internal_scale_pct={scale}" in out and
+                  f"gfx_scale={scale}" in out,
+                  f"{tag}: scale not applied to renderer")
+        chk.check("GFX_APPLIED reason=ui" in out and "passes=4" in out and
+                  "gfx_passes=4" in out,
+                  f"{tag}: Оптика did not turn off via UI (passes!=4)")
+        chk.check("LOAD_DONE kind=level percent=100" in out and
+                  (_num(out, "flight_starts") or 0) == 1 and
+                  (_num(out, "scene_frames") or 0) > 0,
+                  f"{tag}: level loading/flight did not complete")
+        chk.check("nan=0" in out and "ui_dropped=0" in out,
+                  f"{tag}: nan/dropped")
+
     # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
     #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)

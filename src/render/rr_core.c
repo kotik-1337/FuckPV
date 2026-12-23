@@ -7373,8 +7373,14 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, g_rt.fbo.scene);
             g_gl.viewport((rr_gl_int)vp[0], (rr_gl_int)vp[1],
                           (rr_gl_int)vp[2], (rr_gl_int)vp[3]);
-            ui_w = vp[2];
-            ui_h = vp[3];
+            /* T-170: the UI draw list is authored in backbuffer pixels, while
+             * the scene target may be internal-scaled (25..200%). The ortho
+             * mapping must use the presented (backbuffer) rect, not the RT
+             * viewport size; otherwise the UI is magnified/clipped below
+             * 100% (top bar off-screen) and shrunk above 100%. The same vw/vh
+             * as the post path keeps NO_POST and post UI geometry identical. */
+            ui_w = present_vp[2];
+            ui_h = present_vp[3];
         }
         st = frame_emit_ui(&ctx, ui_w, ui_h);
         if (st != RR_OK) {
