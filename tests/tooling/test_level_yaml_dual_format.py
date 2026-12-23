@@ -81,6 +81,17 @@ def main() -> int:
 
     build_tool = tools_dir / "mtlvl_build.py"
     mtool_tool = tools_dir / "mtool.py"
+    dump_tool = tools_dir / "level_yaml_dump.py"
+
+    # T-163: Windows checkout contract — YAML attributes must force LF.
+    ga_path = repo_root / ".gitattributes"
+    check(ga_path.is_file(), ".gitattributes present (LF checkout contract)")
+    ga_lines = (ga_path.read_text(encoding="utf-8").splitlines()
+                if ga_path.is_file() else [])
+    ga_norm = {ln.strip() for ln in ga_lines}
+    for rule in ("*.yaml text eol=lf", "*.yml text eol=lf",
+                 "levels/**/*.yaml text eol=lf"):
+        check(rule in ga_norm, f".gitattributes has rule: {rule}")
 
     with tempfile.TemporaryDirectory(prefix="t157_dual_") as td:
         tmp = Path(td)
@@ -111,6 +122,21 @@ def main() -> int:
                   f"{name}: level.yaml reproduces via emitter byte-for-byte")
             check(committed == dump_mod.convert_level_file(jpath).encode("utf-8"),
                   f"{name}: emitter deterministic across calls")
+            # T-163: explicit reconversion via CLI emitter + LF contract
+            check(b"\r" not in committed and b"\r\n" not in committed,
+                  f"{name}: level.yaml uses LF only (no CR/CRLF)")
+            check(committed.endswith(b"\n"),
+                  f"{name}: level.yaml ends with LF")
+            reconverted = tmp / f"{name}.reconverted.yaml"
+            rr = run_tool(mtool_tool, ["emit-yaml", jpath, "-o", reconverted,
+                                       "--force"])
+            check(rr.returncode == 0 and reconverted.is_file()
+                  and "emit-yaml: OK" in rr.stdout,
+                  f"{name}: mtool emit-yaml reconversion exit 0: "
+                  f"{rr.returncode} {rr.stderr[:200]}")
+            if reconverted.is_file():
+                check(reconverted.read_bytes() == committed,
+                      f"{name}: CLI reconversion matches committed level.yaml bytes")
             check(len(committed) == meta["yaml_bytes"],
                   f"{name}: level.yaml size {len(committed)} != {meta['yaml_bytes']}")
             stats = dump_mod.emitter_stats(committed.decode("utf-8"))

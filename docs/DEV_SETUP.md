@@ -316,6 +316,9 @@ Dual-format уровней (T-157): `levels/race_ring/level.yaml` (31 068 Б, 8/
 расширения использует приоритет `level.yaml`; временная компиляция JSON↔YAML побайтово идентична.
 Комментарии `#` разрешены и не влияют на хэши; откат dual-format — удалить `level.yaml` (JSON,
 `.mtlvl`, golden и `source_hash` не затрагиваются).
+T-163: переконвертация обоих уровней через `mtool emit-yaml` совпала с коммитнутыми
+`level.yaml` байт-в-байт; тест `test_level_yaml_dual_format.py` (64 проверки) дополнительно
+проверяет CLI-переконвертацию, LF (без CR/CRLF) и правила `.gitattributes` `eol=lf` для Windows.
 
 Проверка offline/без системного `yaml`: тест запускает subprocess `python -I -S` и убеждается,
 что используется вендоренный пакет (`__with_libyaml__ = False`), а `yaml.load`/`FullLoader`/
