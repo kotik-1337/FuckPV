@@ -11,6 +11,9 @@
 - Зависимости: SDL3 (zlib), glad2 (MIT), Emscripten (MIT/UIUC), xxHash (BSD-2-Clause, если
   имплементация берётся из upstream — текущая реализация в `src/core/math/mt_xxh64.c` написана
   по спецификации), шрифты UI (OFL 1.1).
+- Вендоренный PyYAML 6.0.5 (`tools/_vendor/yaml/`, только чистый Python, без C-расширений) —
+  **MIT** (© 2017–2021 Ingy döt Net, © 2006–2016 Kirill Simonov; полный текст —
+  `tools/_vendor/yaml/LICENSE`, совместим с `LICENSES/MIT.txt`); ADR-042, T-154.
 - Шрифт MAX7456 `.mcm` (R-12, T-018): сторонние `.mcm` не используются. Встроенный шрифт
   `src/fc_sitl/fonts/fc_osd_font_data.c` (256 глифов × 54 Б = 13 824 Б, 12×18, 2 бит/пиксель)
   сгенерирован детерминированным скриптом `tools/gen_osd_font.py` из оригинальной растровой
