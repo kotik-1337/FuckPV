@@ -42,6 +42,9 @@ CSV_COLUMNS = [
     "internal_scale_pct",
     "quality",
     "post_enabled",
+    "post_enabled_count",
+    "post_total",
+    "post_label",
     "post_passes",
     "post_optics",
     "post_vtx",
@@ -140,6 +143,9 @@ def csv_row_from_record(record: dict) -> dict:
         "internal_scale_pct": s["internal_scale_pct"],
         "quality": s["quality"],
         "post_enabled": s["post_enabled"],
+        "post_enabled_count": core.post_enabled_count(s),
+        "post_total": core.POST_TOGGLE_TOTAL,
+        "post_label": core.post_label(s),
         "post_passes": core.post_passes_mask(s),
         "post_optics": s["post_optics"],
         "post_vtx": s["post_vtx"],
@@ -315,6 +321,10 @@ def _print_plan_summary(plan: dict, scenario: str, frames: int, repeats: int, wa
           f"sweep_rest={'true' if plan['sweep_rest'] else 'false'} "
           f"max_configs={plan.get('max_configs', core.MAX_PLAN_CONFIGS)}")
     print(f"base={_json_compact(plan['base_settings'])}")
+    print(f"base_post={plan.get('base_post_label') or core.post_label(plan['base_settings'])} "
+          f"post_total={plan.get('post_toggle_total', core.POST_TOGGLE_TOTAL)} "
+          f"post_fields={','.join(plan.get('post_toggle_fields', core.POST_TOGGLE_FIELDS))}")
+    print(f"post_counts={_json_compact(plan.get('post_label_counts', {}))}")
     print(f"minor_bundle_counts={_json_compact(plan.get('minor_bundle_counts', {}))}")
     if plan.get("missing_coverage"):
         print("coverage_missing=" + ",".join(plan["missing_coverage"]))
@@ -331,10 +341,25 @@ def _print_list(plan: dict, repeats: int, warmup: int) -> None:
     if plan.get("description"):
         print(f"description: {plan['description']}")
     print(f"major_settings={len(core.DIMENSION_NAMES)} minor_settings={len(core.MINOR_SETTING_NAMES)}")
+    print(f"post_total={plan.get('post_toggle_total', core.POST_TOGGLE_TOTAL)} "
+          f"post_fields={','.join(plan.get('post_toggle_fields', core.POST_TOGGLE_FIELDS))} "
+          f"base_post={plan.get('base_post_label') or core.post_label(plan['base_settings'])}")
+    print(f"post_counts={_json_compact(plan.get('post_label_counts', {}))}")
     for name in core.DIMENSION_NAMES:
         vals = plan["dimensions"][name]
         cov = plan["coverage"][name]
-        val_text = "/".join(f"{core._fmt_value(v)}:{cov.get(core._fmt_value(v), 0)}" for v in vals)
+        if name == "post_enabled":
+            # Enum master-флага показываем в терминах счётчика `post x/N`.
+            parts = []
+            for v in vals:
+                probe = dict(plan["base_settings"])
+                probe[name] = v
+                parts.append(f"{core.post_label(probe)}:{cov.get(core._fmt_value(v), 0)}")
+            val_text = "/".join(parts)
+        else:
+            val_text = "/".join(
+                f"{core._fmt_value(v)}:{cov.get(core._fmt_value(v), 0)}" for v in vals
+            )
         print(f"dimension {name}: {val_text}")
     for bundle in plan.get("minor_bundle_order", []):
         info = plan.get("minor_bundles", {}).get(bundle)
@@ -348,9 +373,10 @@ def _print_list(plan: dict, repeats: int, warmup: int) -> None:
     if plan.get("missing_minor_bundles"):
         print("missing_minor_bundles: " + ", ".join(plan["missing_minor_bundles"]))
     for cfg in plan["configs"]:
+        label = cfg.get("post_label") or core.post_label(cfg["settings"])
         print(
             f"{cfg['config_id']} {cfg['config_name']} minor_bundle={cfg.get('minor_bundle', 'custom')} "
-            f"{_json_compact(cfg['settings'])}"
+            f"{label} {_json_compact(cfg['settings'])}"
         )
 
 
@@ -409,6 +435,11 @@ def _build_header(
             "missing_coverage": plan["missing_coverage"],
             "limited_to": plan.get("limited_to"),
             "base_settings": plan["base_settings"],
+            "base_post_label": plan.get("base_post_label") or core.post_label(plan["base_settings"]),
+            "post_toggle_fields": plan.get("post_toggle_fields", list(core.POST_TOGGLE_FIELDS)),
+            "post_toggle_total": plan.get("post_toggle_total", core.POST_TOGGLE_TOTAL),
+            "post_formula": plan.get("post_formula", core.POST_COUNT_FORMULA),
+            "post_label_counts": plan.get("post_label_counts", {}),
         },
     }
     return header
@@ -459,6 +490,7 @@ def _execute_and_log(
         parsed["status"] = "interrupted"
         parsed["error_tag"] = None
         parsed["error"] = "interrupted"
+    post = core.post_summary(settings)
     record = {
         "record": "run",
         "schema": core.RUN_SCHEMA,
@@ -467,6 +499,9 @@ def _execute_and_log(
         "config_id": config_id,
         "config_name": config_name,
         "minor_bundle": minor_bundle,
+        "post_enabled_count": post["post_enabled_count"],
+        "post_total": post["post_total"],
+        "post_label": post["post_label"],
         "repeat": repeat,
         "timestamp_iso": ts,
         "epoch_ms": epoch_ms,
@@ -502,7 +537,8 @@ def _execute_and_log(
         extra = f" fps_mean={m['fps_mean']} mean_ms={m['mean_ms']}"
     print(
         f"[{seq}/{total}] {run_id} {run_kind} cfg={config_id} bundle={minor_bundle} "
-        f"rep={repeat} rc={proc['returncode']} status={parsed['status']} ts={ts}{extra}",
+        f"{post['post_label']} rep={repeat} rc={proc['returncode']} status={parsed['status']} "
+        f"ts={ts}{extra}",
         flush=True,
     )
     if interrupted:
@@ -586,7 +622,8 @@ def _run_short(
                         status = parsed["status"]
                         counts[status] = counts.get(status, 0) + 1
                         print(
-                            f"[{seq}/{total}] warmup rc={proc['returncode']} status={status}",
+                            f"[{seq}/{total}] warmup {core.post_label(warm_cfg['settings'])} "
+                            f"rc={proc['returncode']} status={status}",
                             flush=True,
                         )
                         if proc.get("interrupted"):
@@ -606,6 +643,7 @@ def _run_short(
                         fps = row.get("fps")
                         print(
                             f"[{seq}/{total}] rep={repeat} cfg={cfg['config_id']} "
+                            f"{core.post_label(cfg['settings'])} "
                             f"rc={proc['returncode']} status={status}"
                             + (f" fps={fps}" if fps is not None else ""),
                             flush=True,
