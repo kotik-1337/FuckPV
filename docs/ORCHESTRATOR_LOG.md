@@ -2273,3 +2273,12 @@
 - decisions: T-158 done: причина раскачки всех осей — ошибка модели demag ESC на полном газу; исправлена, e2e на устойчивость всех осей добавлен, golden обновлены по ADR-040; архивный документ `research/03_powertrain_battery/bluejay_emulation.md §8` не редактировался; slow/level/WASM/CI локально не запускались (вне объёма `-LE slow`), CI после слияния — отдельно; живая проверка PO за PO
 - next: Проверить CI на main после `5473d0f`; живая проверка PO (CR/BF, полный газ); T-154…T-157 (YAML), HR-003, T-122, AUDIT-010
 - refs: T-158; PR #166; 5473d0f; 9d9c892; b57fcbf; ADR-040; T-151; L-211; L-212
+
+## L-214 — 2026-12-23 — Запланирована и начата T-159: изменение FOV и угла подъёма камеры в полёте + настройки
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По указанию PO запланировать и сразу начать T-159: управляемое изменение FOV и угла подъёма камеры во время полёта, пункты FOV/угла в настройках, отображение FOV и угла в верхней плашке UI перед FPS, управление стрелками ←/→ (FOV) и ↑/↓ (угол), значения по умолчанию FOV 110°, угол 30°
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; сверка текущих мест FOV/camera profile/наклона в `src/app/mt_app.c` (`app_apply_camera_profile`, `build_rr_camera`), `src/render/rr_core.c`, `src/ui/ui_gfx.h`, `src/ui/ui_draw_screens.c` (верхняя плашка/FPS), `include/mt_api/camera.h`; `check_mojibake`/`git diff --check` — см. финальный коммит; код/сборки не запускались
+- decisions: T-159 заведена (Dev-I / Dev-E / Dev-D, in progress): FOV и tilt как управляемые параметры камеры с дефолтами 110°/30°, пункты в настройках с сохранением/валидацией, показ в верхней плашке UI перед FPS, управление стрелками в полёте без изменения `include/mt_api/`; старт реализации — отдельная ветка `task/T-159-camera-fov-tilt`/worktree `wt_T-159` (субагент), PR не сливать; при изменении golden — ADR-040
+- next: Принять/смержить PR T-159 после проверок; затем T-154…T-157 (YAML), HR-003, T-122, AUDIT-010
+- refs: T-159; T-158; ADR-040; L-213
