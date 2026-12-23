@@ -1440,6 +1440,11 @@ if(MT_BUILD_TESTS)
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_dump.py"
             --tools "${CMAKE_SOURCE_DIR}/tools")
 
+  # T-157: dual-format levels (levels/*/level.yaml next to level.json).
+  add_test(NAME level_yaml_dual_format_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_dual_format.py"
+            --tools "${CMAKE_SOURCE_DIR}/tools")
+
   add_test(NAME mtool_gen_texture_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_gen_texture.py"
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
