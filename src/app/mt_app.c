@@ -147,7 +147,11 @@ typedef enum {
     SCEN_CAMERA,      /* T-159: FOV/tilt в настройках и стрелками в полёте */
     SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
     SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
-    SCEN_RX_BRIDGE    /* T-164: MSP-мост видит живой RC-вход в фоне/меню */
+    SCEN_RX_BRIDGE,   /* T-164: MSP-мост видит живой RC-вход в фоне/меню */
+    SCEN_OPTICS_OFF_LOAD,   /* T-166: выключение «Оптики» в UI и загрузка уровня */
+    SCEN_OPTICS_OFF_RESUME, /* T-166: выключение «Оптики» в паузе и возврат в полёт */
+    SCEN_OFF_RELOAD,        /* T-166: полёт без оптики -> меню -> повторная загрузка */
+    SCEN_BANDO5_OFF         /* T-166: bando + 5" Freestyle при выключенной оптике */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -1437,6 +1441,60 @@ static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                           {14, MT_APP_KEY_CONFIRM, 1},
                                           {15, MT_APP_KEY_CONFIRM, 0}};
 
+/* T-166: MAIN -> SETTINGS -> вкладка «Графика/Видео» -> строка 4 «Проход:
+ * оптика» -> RIGHT (выключить) -> BACK (сохранение) -> MAIN -> LEVELS ->
+ * CONFIRM (старт загрузки уровня). */
+static const scen_key g_keys_optics_off_load[] = {
+    {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {16, MT_APP_KEY_DOWN, 1},   {17, MT_APP_KEY_DOWN, 0},   {19, MT_APP_KEY_DOWN, 1},
+    {20, MT_APP_KEY_DOWN, 0},   {22, MT_APP_KEY_DOWN, 1},   {23, MT_APP_KEY_DOWN, 0},
+    {25, MT_APP_KEY_DOWN, 1},   {26, MT_APP_KEY_DOWN, 0},   {29, MT_APP_KEY_RIGHT, 1},
+    {30, MT_APP_KEY_RIGHT, 0},  {34, MT_APP_KEY_BACK, 1},   {35, MT_APP_KEY_BACK, 0},
+    {40, MT_APP_KEY_UP, 1},     {41, MT_APP_KEY_UP, 0},     {44, MT_APP_KEY_CONFIRM, 1},
+    {45, MT_APP_KEY_CONFIRM, 0}, {50, MT_APP_KEY_CONFIRM, 1}, {51, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-166: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» -> строка
+ * 4 «Проход: оптика» -> RIGHT (выключить) -> BACK -> PAUSE -> BACK (продолжить). */
+static const scen_key g_keys_optics_off_resume[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
+    {14, MT_APP_KEY_CONFIRM, 1}, {15, MT_APP_KEY_CONFIRM, 0},
+    {35, MT_APP_KEY_PAUSE, 1},   {36, MT_APP_KEY_PAUSE, 0},
+    {40, MT_APP_KEY_DOWN, 1},    {41, MT_APP_KEY_DOWN, 0},
+    {44, MT_APP_KEY_DOWN, 1},    {45, MT_APP_KEY_DOWN, 0},
+    {48, MT_APP_KEY_CONFIRM, 1}, {49, MT_APP_KEY_CONFIRM, 0},
+    {54, MT_APP_KEY_TAB_NEXT, 1}, {55, MT_APP_KEY_TAB_NEXT, 0},
+    {58, MT_APP_KEY_DOWN, 1},    {59, MT_APP_KEY_DOWN, 0},
+    {61, MT_APP_KEY_DOWN, 1},    {62, MT_APP_KEY_DOWN, 0},
+    {64, MT_APP_KEY_DOWN, 1},    {65, MT_APP_KEY_DOWN, 0},
+    {67, MT_APP_KEY_DOWN, 1},    {68, MT_APP_KEY_DOWN, 0},
+    {71, MT_APP_KEY_RIGHT, 1},   {72, MT_APP_KEY_RIGHT, 0},
+    {76, MT_APP_KEY_BACK, 1},    {77, MT_APP_KEY_BACK, 0},
+    {86, MT_APP_KEY_BACK, 1},    {87, MT_APP_KEY_BACK, 0}};
+
+/* T-166: MAIN -> LEVELS -> DOWN (bando) -> CONFIRM: bando с пресетом 5"
+ * Freestyle по умолчанию (без LEFT/RIGHT выбора пресета). */
+static const scen_key g_keys_bando5_off[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
+    {16, MT_APP_KEY_DOWN, 1},    {17, MT_APP_KEY_DOWN, 0},
+    {24, MT_APP_KEY_CONFIRM, 1}, {25, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-166: загрузка уровня без оптики -> полёт -> PAUSE -> выход в меню ->
+ * LEVELS (bando) -> повторная загрузка уровня. */
+static const scen_key g_keys_off_reload[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
+    {14, MT_APP_KEY_CONFIRM, 1}, {15, MT_APP_KEY_CONFIRM, 0},
+    {40, MT_APP_KEY_PAUSE, 1},   {41, MT_APP_KEY_PAUSE, 0},
+    {45, MT_APP_KEY_DOWN, 1},    {46, MT_APP_KEY_DOWN, 0},
+    {48, MT_APP_KEY_DOWN, 1},    {49, MT_APP_KEY_DOWN, 0},
+    {51, MT_APP_KEY_DOWN, 1},    {52, MT_APP_KEY_DOWN, 0},
+    {55, MT_APP_KEY_CONFIRM, 1}, {56, MT_APP_KEY_CONFIRM, 0},
+    {59, MT_APP_KEY_RIGHT, 1},   {60, MT_APP_KEY_RIGHT, 0},
+    {63, MT_APP_KEY_CONFIRM, 1}, {64, MT_APP_KEY_CONFIRM, 0},
+    {70, MT_APP_KEY_CONFIRM, 1}, {71, MT_APP_KEY_CONFIRM, 0},
+    {76, MT_APP_KEY_DOWN, 1},    {77, MT_APP_KEY_DOWN, 0},
+    {80, MT_APP_KEY_CONFIRM, 1}, {81, MT_APP_KEY_CONFIRM, 0}};
+
 /* T-149: полёт стартует после 7 кадров реальной загрузки, поэтому события
  * после старта сдвинуты на 8 кадров (60->62, 58->66 и т.д.): окно полёта до
  * паузы сохраняет 36+ кадров, нужных таймлайну ARM 5200 тиков (39 кадров). */
@@ -1774,6 +1832,14 @@ static const char *scenario_name(app_scenario s) {
         return "flight-log";
     case SCEN_RX_BRIDGE:
         return "rx-bridge";
+    case SCEN_OPTICS_OFF_LOAD:
+        return "optics-off-load";
+    case SCEN_OPTICS_OFF_RESUME:
+        return "optics-off-resume";
+    case SCEN_OFF_RELOAD:
+        return "off-reload";
+    case SCEN_BANDO5_OFF:
+        return "bando5-off";
     default:
         return "none";
     }
@@ -1835,6 +1901,13 @@ static int scenario_default_frames(app_scenario s) {
         return 60;
     case SCEN_RX_BRIDGE:
         return 360;
+    case SCEN_OPTICS_OFF_LOAD:
+        return 120;
+    case SCEN_OPTICS_OFF_RESUME:
+        return 150;
+    case SCEN_OFF_RELOAD:
+    case SCEN_BANDO5_OFF:
+        return 150;
     default:
         return 60;
     }
@@ -4998,6 +5071,22 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_flight_log;
         n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
+    case SCEN_OPTICS_OFF_LOAD:
+        keys = g_keys_optics_off_load;
+        n = sizeof(g_keys_optics_off_load) / sizeof(g_keys_optics_off_load[0]);
+        break;
+    case SCEN_OPTICS_OFF_RESUME:
+        keys = g_keys_optics_off_resume;
+        n = sizeof(g_keys_optics_off_resume) / sizeof(g_keys_optics_off_resume[0]);
+        break;
+    case SCEN_OFF_RELOAD:
+        keys = g_keys_off_reload;
+        n = sizeof(g_keys_off_reload) / sizeof(g_keys_off_reload[0]);
+        break;
+    case SCEN_BANDO5_OFF:
+        keys = g_keys_bando5_off;
+        n = sizeof(g_keys_bando5_off) / sizeof(g_keys_bando5_off[0]);
+        break;
     case SCEN_RX_BRIDGE:
         keys = g_keys_bf_bridge_start;
         n = sizeof(g_keys_bf_bridge_start) / sizeof(g_keys_bf_bridge_start[0]);
@@ -5414,6 +5503,14 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_RX_ALWAYS;
     else if (strcmp(s, "rx-bridge") == 0)
         *out = SCEN_RX_BRIDGE;
+    else if (strcmp(s, "optics-off-load") == 0 || strcmp(s, "optics_off_load") == 0)
+        *out = SCEN_OPTICS_OFF_LOAD;
+    else if (strcmp(s, "optics-off-resume") == 0 || strcmp(s, "optics_off_resume") == 0)
+        *out = SCEN_OPTICS_OFF_RESUME;
+    else if (strcmp(s, "off-reload") == 0 || strcmp(s, "off_reload") == 0)
+        *out = SCEN_OFF_RELOAD;
+    else if (strcmp(s, "bando5-off") == 0 || strcmp(s, "bando5_off") == 0)
+        *out = SCEN_BANDO5_OFF;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else
