@@ -3676,3 +3676,35 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - Ограничения: компиляция с реальными ассетами/лайтмапами в этом тесте не генерируется (нет
   коммитнутых `.mtmesh/.mttex` для уровней; покрыто существующими slow-тестами T-040/T-042);
   `.mtlvl` v1, JSON Schema 1.1, C-код, `include/mt_api/`, golden и `research/` не менялись.
+
+## T-156 (2026-12-23): детерминированный эмиттер `canonical_json` → author YAML (ADR-042, часть 3)
+
+- Добавлен `tools/level_yaml_dump.py` (standalone CLI + API) и команда `mtool emit-yaml`
+  (делегирование через `importlib`, без новых зависимостей кроме вендоренного PyYAML 6.0.5).
+  API: `dump_level_yaml(doc, *, anchors=True, min_anchor_bytes=75)`,
+  `dump_level_yaml_bytes(...)`, `convert_level_file(path, fmt=None, ...)`; CLI:
+  `level_yaml_dump.py INPUT [-o OUT] [--format json|yaml] [--no-anchors]
+  [--min-anchor-bytes N] [--stats] [--force]` (атомарная запись, `MT-E-IO-EXISTS` без `--force`).
+- Формат: `safe_dump(..., sort_keys=False, allow_unicode=True, default_flow_style=None, width=120)`
+  (RESEARCH-10); `--no-anchors` воспроизводит эталонный `output/bando-level.yaml` **байт-в-байт**
+  (90 120 Б, SHA-256 `ed6fc851f1ba049184e47cb35999b8281dab18f7316f2395033dcc0585da7932`);
+  plain YAML: `race_ring` 38 470 Б, `example_level` 20 399 Б.
+- Anchors/aliases: первый проход считает `canonical_json` каждого контейнера (dict/list),
+  второй — разделяет объектную идентичность для повторяющихся значений с canonical-размером
+  **≥75 Б** (`ANCHOR_MIN_BYTES = 75`); меньшие повторы (<75 Б) не интернируются; имена короткие
+  детерминированные `a0`, `a1`, … в порядке первого обхода; скаляры не анкорятся. На текущих
+  уровнях: `bando` 18 anchors / 85 aliases (79 395 Б), `race_ring` 8 anchors / 56 aliases
+  (31 068 Б), `example_level` 1/1 (20 270 Б); round-trip `YAML → canonical_json` равен эталону,
+  `source_hash` совпадает с коммитнутыми `.mtlvl`. Комментарии `#` допускаются и не влияют на
+  `canonical_json`/`source_hash`.
+- Детерминизм: фиксированные опции dump, UTF-8/LF, порядок обхода от insertion order входа;
+  повторные запуски и разные `PYTHONHASHSEED` дают побайтово одинаковый результат.
+- Тест `tests/tooling/test_level_yaml_dump.py` (ctest `level_yaml_dump_test`, 72 проверки):
+  воспроизведение эталона/размеров, round-trip plain+anchors и comments, граница порога 75 Б
+  (синтетика + отсутствие интернирования малых повторов), счётчики anchors/aliases, имена `a0..`,
+  стабильность вывода и `PYTHONHASHSEED`, CLI/`mtool emit-yaml`, ошибки, регрессия: emitted YAML
+  компилируется побайтово как JSON для `example_level` и проходит `check-source` против
+  коммитнутого `.mtlvl`.
+- Ограничения: эмиттер не добавляет комментарии сам (они допустимы вручную и не влияют на хэши);
+  `.mtlvl` v1, JSON Schema 1.1, JSON-файлы уровней, C-код, `include/mt_api/`, golden и
+  `research/` не изменялись.

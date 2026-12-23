@@ -290,9 +290,20 @@ CLI-интеграция (`mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`) —
 `canonical_json(doc)` (формато-независимо от JSON/YAML); `check-source` сверяет выбранный
 источник с `.mtlvl` по `source_hash`; ошибки YAML — `MT-E-FORMAT` с `line:col`.
 
+Эмиттер author YAML (T-156) — `tools/level_yaml_dump.py` и `mtool emit-yaml`:
+`dump_level_yaml(doc, anchors=True, min_anchor_bytes=75)` / `convert_level_file(path, fmt=None, ...)`
+(safe_dump `sort_keys=False, allow_unicode=True, default_flow_style=None, width=120`, anchors/aliases
+только для повторяющихся dict/list-поддеревьев канонического JSON ≥75 Б, имена `a0`, `a1`, …;
+`--no-anchors` воспроизводит эталонный `output/bando-level.yaml` 90 120 Б байт-в-байт,
+порог ≥75 Б даёт 18/85 anchors/aliases на `bando` и 8/56 на `race_ring`, round-trip
+`canonical_json`/`source_hash` сохраняется; комментарии `#` разрешены).
+
 ```powershell
+python tools/level_yaml_dump.py levels/bando/level.json -o bando.yaml --force
+python tools/mtool.py emit-yaml levels/race_ring/level.json --stats > race_ring.yaml
 python tests/tooling/test_level_yaml.py --tools tools
 python tests/tooling/test_level_yaml_cli.py --tools tools
+python tests/tooling/test_level_yaml_dump.py --tools tools
 # или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml --output-on-failure
 ```
 

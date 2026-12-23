@@ -73,6 +73,7 @@ TOOL_VERSION = "1.3.0"
 BUILD_COMMANDS = ("validate", "compile", "info", "check-source", "decode")
 GEN_COMMANDS = ("gen-texture", "gen-mesh")
 LIGHTMAP_COMMANDS = ("bake-lightmaps", "bake-level")
+EMIT_COMMANDS = ("emit-yaml",)
 MAGIC_MTLVL = b"MTLVL\x00\x00\x00"
 GATE_KIND_NAMES = {0: "race", 1: "freestyle", 2: "start_finish"}
 SPAWN_KIND_NAMES = {0: "race", 1: "freestyle", 2: "respawn"}
@@ -1921,7 +1922,8 @@ def build_parser():
             ("gen-texture", "generate .mttex v1 from mt_texgen-1.0 spec"),
             ("gen-mesh", "generate .mtmesh v1 from mt_meshgen-1.0 spec"),
             ("bake-lightmaps", "build .mtbs v1 and run mtbake lightmap baker"),
-            ("bake-level", "validate -> bake-lightmaps -> compile .mtlvl -> checks")):
+            ("bake-level", "validate -> bake-lightmaps -> compile .mtlvl -> checks"),
+            ("emit-yaml", "emit author YAML from level source (anchors >=75 B)")):
         delegated = sub.add_parser(name, help=helptext, add_help=False)
         delegated.add_argument("args", nargs=argparse.REMAINDER)
     prev = sub.add_parser("preview", help="deterministic PNG level preview (no GPU)")
@@ -1978,6 +1980,14 @@ def _delegate_lightmap(command, argv) -> int:
     return mod.main(command, argv)
 
 
+def _delegate_emit(command, argv) -> int:
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    mod = importlib.import_module("level_yaml_dump")
+    return mod.main(argv)
+
+
 def main(argv=None) -> int:
     if argv is None:
         argv = sys.argv[1:]
@@ -2006,13 +2016,21 @@ def main(argv=None) -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"error: MT-E-INTERNAL: {type(exc).__name__}: {exc}", file=sys.stderr)
             return 4
+    if argv and argv[0] in EMIT_COMMANDS:
+        try:
+            return _delegate_emit(argv[0], argv[1:])
+        except SystemExit:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            print(f"error: MT-E-INTERNAL: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 4
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command != "preview":
         parser.print_help(sys.stderr)
         print("error: MT-E-ARG: command required "
               "(preview|validate|compile|info|check-source|decode|gen-texture|gen-mesh|"
-              "bake-lightmaps|bake-level)",
+              "bake-lightmaps|bake-level|emit-yaml)",
               file=sys.stderr)
         return 1
     try:
