@@ -2381,3 +2381,12 @@
 - decisions: T-162 done: NVM BF `betaflight_eeprom.bin` рядом с exe, исправлен hang Save and Reboot (патч 0036), RC-вход всегда активен; T-157 остаётся in progress/green до отдельного решения о слиянии; T-163 ждёт T-157
 - next: Принять/слить T-157 по указанию PO; затем старт T-163; T-160/HR-003/T-122/AUDIT-011/AUDIT-010 в плане
 - refs: T-162; PR #173; 840a057; T-157; PR #172; L-224
+
+## L-226 — 2026-12-23 — T-157 принята (PR #172); старт T-163
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Слить T-157 (PR #172) в main; после приёмки начать T-163 — переконвертация race_ring/bando в YAML + тест (JSON оставить)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: PR #172 T-157 — все CI checks pass, PR squash-merged `086f7e7` (`.gitattributes`, `levels/race_ring/level.yaml`, `levels/bando/level.yaml`, `test_level_yaml_dual_format.py` 52/0); docs-only check_mojibake/diff-check при коммите
+- decisions: T-157 done; T-163 начата в том же субагенте T-154…T-157 (`ses_e5d5e622c1affeGfcuwqQR48ZDtE`, ветка `task/T-163-yaml-reconvert`, worktree `wt_T-163`): переконвертация `race_ring`/`bando` YAML через эмиттер T-156, JSON оставить, тест byte-for-byte/round-trip/compile/check-source/LF; без .mtlvl/golden/схемы/C/include_mt_api/research
+- next: Запустить T-163 в том же субагенте; после T-163 — AUDIT-011 по указанию PO; T-160/HR-003/T-122/AUDIT-010 в плане
+- refs: T-157; PR #172; 086f7e7; T-163; L-225
