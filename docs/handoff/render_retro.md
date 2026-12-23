@@ -3708,3 +3708,27 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - Ограничения: эмиттер не добавляет комментарии сам (они допустимы вручную и не влияют на хэши);
   `.mtlvl` v1, JSON Schema 1.1, JSON-файлы уровней, C-код, `include/mt_api/`, golden и
   `research/` не изменялись.
+
+## T-157 (2026-12-23): dual-format уровней MVP — `levels/*/level.yaml` (ADR-042, часть 4)
+
+- Добавлены авторские `levels/race_ring/level.yaml` (31 068 Б, 8 anchors / 56 aliases)
+  и `levels/bando/level.yaml` (79 395 Б, 18 anchors / 85 aliases), сгенерированные
+  `tools/level_yaml_dump.py`/`mtool emit-yaml` порогом ≥75 Б (имена `a0…`); повторная генерация
+  из `level.json` совпадает байт-в-байт. `level.json` обоих уровней не изменялись и остаются
+  полноправным входом; `.mtlvl` v1 (3 838 472 / 3 365 656 Б), `golden.json`, JSON Schema 1.1,
+  C-код, `include/mt_api/` и `research/` не менялись.
+- `canonical_json` JSON == YAML; `source_hash` совпадает с коммитнутыми `.mtlvl`
+  (`race_ring` `0xd8405dad2886210c`, `bando` `0x0b8842e57011ca06`); `mtlvl_build check-source`
+  и `mtool check-source` PASS для JSON, YAML и имени без расширения (приоритет `level.yaml`);
+  временная компиляция JSON↔YAML побайтово идентична (20 232 / 39 560 Б без ассетов).
+- Обновлены `levels/race_ring/README.md`, `levels/bando/README.md`, `README.md`,
+  `docs/DEV_SETUP.md`: авторский YAML, приоритет `level.yaml` при имени без расширения,
+  комментарии `#` и anchors ≥75 Б, команды проверки/генерации и откат (удаление `level.yaml`
+  без затрагивания JSON/.mtlvl/golden/`source_hash`). Полный отказ от JSON не планируется.
+- Тест `tests/tooling/test_level_yaml_dual_format.py` (ctest `level_yaml_dual_format_test`,
+  52 проверки): наличие/воспроизводимость `level.yaml` эмиттером, размеры и anchors/aliases,
+  round-trip `canonical_json` и `source_hash` против `.mtlvl`/golden, приоритет `level.yaml`,
+  `check-source` JSON/YAML/каталог, побайтовая идентичность временной компиляции, регрессия
+  `example_level`.
+- Откат: удалить `levels/*/level.yaml`; `level.json`, `.mtlvl`, golden и `source_hash` не
+  затрагиваются.

@@ -45,10 +45,15 @@ python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 
 ## Уровни и YAML
 Авторские описания уровней — `levels/<name>/level.json`; при dual-format рядом может лежать
-`level.yaml` (ADR-042). Формат источника выбирается явно: расширением (`.json`/`.yaml`/`.yml`)
+`level.yaml` (ADR-042). В MVP оба уровня (`race_ring`, `bando`) уже имеют dual-format:
+`level.json` сохранён без изменений, `level.yaml` сгенерирован эмиттером T-156 с anchors/aliases
+≥75 Б (8/56 и 18/85). Формат источника выбирается явно: расширением (`.json`/`.yaml`/`.yml`)
 или флагом `--format json|yaml`; тихого автопоиска второго расширения нет. Имя уровня или
 каталог без расширения использует приоритет `level.yaml`, затем `level.json`. Комменты `#`
-разрешены; `canonical_json`, `source_hash` и `.mtlvl` v1 для JSON и YAML совпадают.
-Конвертация в author YAML — `python tools/level_yaml_dump.py levels/bando/level.json -o bando.yaml`
+разрешены; `canonical_json`, `source_hash` и `.mtlvl` v1 для JSON и YAML совпадают
+(`0xd8405dad2886210c` / `0x0b8842e57011ca06`); `mtool check-source levels/<name> <name>.mtlvl`
+работает для обоих форматов. Откат dual-format — удалить `level.yaml` (JSON/golden/`.mtlvl` не
+затрагиваются).
+Конвертация в author YAML — `python tools/level_yaml_dump.py levels/bando/level.json -o levels/bando/level.yaml --force`
 (или `mtool emit-yaml`): anchors/aliases только для повторяющихся поддеревьев канонического JSON
 ≥75 Б, имена `a0`, `a1`, …; `--no-anchors` даёт plain `safe_dump` (эталон `bando-level.yaml`).
