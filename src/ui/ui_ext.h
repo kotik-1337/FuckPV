@@ -83,6 +83,23 @@ void ui_loading_set(struct ui_ctx *ctx, uint8_t active, uint8_t percent, uint8_t
  * для верхней плашки FLIGHT (приватный канал app->UI, не входит в ui_state_hash). */
 void ui_camera_state_set(struct ui_ctx *ctx, uint8_t fov_deg, uint8_t tilt_deg);
 
+/* T-174: динамический список уровней (метаданные из папок levels/).
+ * Программа не хранит список уровней/имён хардкодом: приложение сканирует
+ * каталог и передаёт сюда найденные метаданные. UI_MAX_LEVELS/UI_MAX_ROWS. */
+typedef struct {
+    char id[64];
+    char name[160];
+    char description[512];
+    char mode[40];
+    uint8_t difficulty;
+    uint8_t reserved[3];
+} ui_level_desc;
+
+void ui_levels_set(struct ui_ctx *ctx, const ui_level_desc *levels, uint32_t count);
+uint32_t ui_levels_count(const struct ui_ctx *ctx);
+const ui_level_desc *ui_levels_get(const struct ui_ctx *ctx, uint32_t index);
+const char *ui_levels_name(const struct ui_ctx *ctx, uint32_t index);
+
 #ifdef __cplusplus
 }
 #endif

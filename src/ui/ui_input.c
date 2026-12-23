@@ -448,7 +448,7 @@ ui_result ui_go(ui_ctx *ctx, ui_state *st, ui_screen screen, mt_tick_t tick) {
         st->tab = 0u;
         st->scroll = 0u;
         st->focus = (ctx->focus_valid[screen] &&
-                     ctx->focus_retained[screen] < ui_focus_count_for(screen, 0u))
+                     ctx->focus_retained[screen] < ui_focus_count_for(ctx, screen, 0u))
                         ? ctx->focus_retained[screen]
                         : 0u;
     }

@@ -20,10 +20,15 @@
 #include "mt_default_desc.h"
 #include "mt_preset.h"
 #include "mt_sim_fc.h"
+#include "app_paths.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifndef MT_PRESETS_DIR
+#define MT_PRESETS_DIR "presets"
+#endif
 
 #define MAX_HASHES 100000u
 
@@ -409,17 +414,33 @@ int main(int argc, char** argv) {
             return 2;
         }
         int found = 0;
-        const char* dirs[2] = { "presets", MT_PRESETS_DIR };
-        for (int d = 0; d < 2 && !found; d++) {
-            int w = snprintf(preset_buf, sizeof(preset_buf), "%s/%s", dirs[d], fn);
-            if (w <= 0 || (size_t)w >= sizeof(preset_buf)) continue;
-            FILE* tf = fopen(preset_buf, "rb");
-            if (tf) {
-                fclose(tf);
-                preset_path = preset_buf;
-                found = 1;
+        char rel[300];
+        char cand[1000];
+        int w = snprintf(rel, sizeof(rel), "%s/%s", "presets", fn);
+        if (w > 0 && (size_t)w < sizeof(rel)) {
+            if (app_paths_resolve(cand, sizeof(cand), rel)) {
+                FILE* tf = fopen(cand, "rb");
+                if (tf) {
+                    fclose(tf);
+                    snprintf(preset_buf, sizeof(preset_buf), "%s", cand);
+                    preset_path = preset_buf;
+                    found = 1;
+                }
+            }
+            if (!found) {
+                w = snprintf(cand, sizeof(cand), "%s/%s", "presets", fn);
+                if (w > 0 && (size_t)w < sizeof(cand)) {
+                    FILE* tf = fopen(cand, "rb");
+                    if (tf) {
+                        fclose(tf);
+                        snprintf(preset_buf, sizeof(preset_buf), "%s", cand);
+                        preset_path = preset_buf;
+                        found = 1;
+                    }
+                }
             }
         }
+        (void)MT_PRESETS_DIR;
         if (!found) {
             fprintf(stderr, "preset file not found for --preset-name %s\n", preset_name);
             return 3;

@@ -261,6 +261,27 @@ GL-контекста; среди пройденных — CPU-golden `mt_ref_re
   Откат: убрать шаг action/env и `-DMT_COMPILER_CACHE=ON` (или локально
   `-DMT_COMPILER_CACHE=OFF`); для сброса GHA-кэша — увеличить суффикс `SCCACHE_GHA_VERSION`.
 
+## 3.4. Переносимая сборка (T-174)
+
+Сборка `mt_app` автоматически выполняет post-build staging: рядом с `mt_app.exe`
+появляются `levels/`, `presets/`, `assets/ui/`. Runtime-пути относительны каталога
+`mt_app` (абсолютных compile-time путей `MT_*_DIR` больше нет; тестовые таргеты могут
+получать пути к исходникам отдельно).
+
+```powershell
+cmake -S . -B C:\dev\build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
+cmake --build C:\dev\build-win --target mt_app
+# папка C:\dev\build-win уже содержит mt_app.exe + levels/ + presets/ + assets/ui/
+# её можно переименовать/перенести и запускать из любого cwd:
+C:\dev\build-win\mt_app.exe --headless --frames 5 --no-save
+```
+
+Проверки T-174: `ctest --test-dir C:\dev\build-win -R "app_levels_unit|portable_dist_test" --output-on-failure`
+(юнит динамического обнаружения уровней и портативный тест: перенос папки в temp,
+другой cwd, новая папка уровня без правок C-кода, битая папка, отсутствие source-путей
+в выводе, проверка staging). Уровни: `level.json`/`level.yaml` в папке уровня, `meta.id`,
+`name`, `description`, `mode`, `difficulty`; `--data-dir` — явный каталог данных.
+
 ## 4. Гейты (обязательны перед PR)
 
 ```powershell

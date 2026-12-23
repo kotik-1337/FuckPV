@@ -28,6 +28,8 @@
 #include "app_bf_bridge.h"
 #include "fc_sitl_ext.h" /* T-152: fc_on_respawn (private hook; all FC backends) */
 #include "app_hid_device.h"
+#include "app_levels.h"
+#include "app_paths.h"
 #include "app_graphics.h"
 #include "app_level_colliders.h"
 #include "app_loading.h"
@@ -62,9 +64,6 @@
 #include <unistd.h>
 #endif
 
-#ifndef MT_DEFAULT_LEVEL
-#define MT_DEFAULT_LEVEL "levels/race_ring/race_ring.mtlvl"
-#endif
 #ifndef MT_DEFAULT_PRESET
 #define MT_DEFAULT_PRESET "presets/drone_5_freestyle.json"
 #endif
@@ -174,6 +173,12 @@ typedef struct {
     const char *calibration_path;
     const char *hid_profile_path;
     const char *hid_profile_out;
+    const char *data_dir; /* T-174: явный каталог данных (по умолчанию рядом с mt_app) */
+    int calibration_explicit;
+    int hid_out_explicit;
+    char settings_buf[4096];
+    char calibration_buf[4096];
+    char flight_log_dir_buf[4096];
     char hid_profile_buf[4096];
     char hid_out_buf[4096];
     int frames;
@@ -273,6 +278,7 @@ typedef struct {
     ui_state uist;
     app_ui_assets assets;
     app_settings_state settings;
+    app_levels_list levels; /* T-174: уровни, найденные в levels/ рядом с mt_app */
     app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
     uint16_t bf_bridge_port;  /* T-102: фактический/последний порт моста */
     int ui_ready;
@@ -788,55 +794,14 @@ static char g_bf_nvm_path[1200];
 static char g_bf_osd_path[1200];
 static int g_bf_nvm_enabled;
 
-static int app_exe_dir(char *out, size_t cap) {
-    char buf[1100];
-    char *s1;
-    char *s2;
-    char *sep;
-    size_t len;
-#ifdef _WIN32
-    DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)sizeof(buf));
-    if (n == 0u || n >= (DWORD)sizeof(buf))
-        return 0;
-#else
-    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1u);
-    if (n <= 0 || (size_t)n >= sizeof(buf))
-        return 0;
-    buf[n] = '\0';
-#endif
-    s1 = strrchr(buf, '/');
-    s2 = strrchr(buf, '\\');
-    sep = (s1 && (!s2 || s1 > s2)) ? s1 : s2;
-    if (sep) {
-        *sep = '\0';
-    } else {
-        snprintf(buf, sizeof(buf), ".");
-    }
-    len = strlen(buf);
-    if (len == 0u)
-        return 0;
-    if (len + 1u > cap)
-        return 0;
-    memcpy(out, buf, len + 1u);
-    return 1;
-}
 
 static int app_bf_nvm_derive_path_named(char *out, size_t cap, const char *file) {
     char dir[1000];
-    size_t n;
     if (!out || cap == 0u || !file)
         return 0;
-    if (!app_exe_dir(dir, sizeof(dir)))
+    if (!app_paths_exe_dir(dir, sizeof(dir)))
         return 0;
-    n = strlen(dir);
-    if (!strcmp(dir, "/"))
-        n = 0u;
-    if (n + 1u + strlen(file) + 1u > cap)
-        return 0;
-    memcpy(out, dir, n);
-    out[n] = '/';
-    memcpy(out + n + 1u, file, strlen(file) + 1u);
-    return 1;
+    return app_paths_join(out, cap, dir, file);
 }
 
 static int app_bf_nvm_derive_path(char *out, size_t cap) {
@@ -2487,20 +2452,18 @@ static int resolve_preset_by_id(uint32_t id, char *buf, size_t cap) {
         name = "drone_7_longrange.json";
         break;
     }
-    if (snprintf(buf, cap, "%s/%s", MT_PRESETS_DIR, name) >= (int)cap)
-        return 0;
-    return 1;
+    {
+        char rel[256];
+        if (snprintf(rel, sizeof(rel), "%s/%s", MT_PRESETS_DIR, name) >= (int)sizeof(rel))
+            return 0;
+        return app_paths_resolve(buf, cap, rel);
+    }
 }
 
-static int resolve_level_by_id(uint32_t id, char *buf, size_t cap) {
-    const char *rel;
-    if (id == 0u)
-        rel = "race_ring/race_ring.mtlvl";
-    else if (id == 1u)
-        rel = "bando/bando.mtlvl";
-    else
+static int resolve_level_by_id(const app_ctx *ctx, uint32_t id, char *buf, size_t cap) {
+    if (!ctx || id >= (uint32_t)ctx->levels.count)
         return 0;
-    if (snprintf(buf, cap, "%s/%s", MT_LEVELS_DIR, rel) >= (int)cap)
+    if (snprintf(buf, cap, "%s", ctx->levels.items[id].path) >= (int)cap)
         return 0;
     return 1;
 }
@@ -2515,10 +2478,12 @@ static int preset_id_from_path(const char *path) {
     return 1;
 }
 
-static int level_id_from_path(const char *path) {
-    if (path && strstr(path, "bando"))
-        return 1;
-    return 0;
+static int level_id_from_path(const app_ctx *ctx, const char *path) {
+    int idx;
+    if (!ctx || !path)
+        return 0;
+    idx = app_levels_find_path(&ctx->levels, path);
+    return idx >= 0 ? idx : 0;
 }
 
 static int scene_load_level_mem(app_ctx *ctx, const char *path, int gl_ready) {
@@ -3004,7 +2969,7 @@ static int app_loading_start(app_ctx *ctx, uint32_t req) {
         return 0;
     need_level = (uint8_t)(((req & UI_REQ_LOAD_LEVEL) != 0u || !ctx->level) ? 1u : 0u);
     if (need_level) {
-        if (!resolve_level_by_id(ctx->uist.level_id, lvl_buf, sizeof(lvl_buf))) {
+        if (!resolve_level_by_id(ctx, ctx->uist.level_id, lvl_buf, sizeof(lvl_buf))) {
             err_msg("MT-E-CONFIG", "unknown level_id %u", (unsigned)ctx->uist.level_id);
             return 0;
         }
@@ -4584,7 +4549,25 @@ static void app_init_flight_log(app_ctx *ctx) {
     lcfg.enabled = (log_on || bb_on) ? 1 : 0;
     lcfg.csv_enabled = log_on ? 1 : 0;
     lcfg.blackbox_enabled = bb_on ? 1 : 0;
-    lcfg.root = ctx->opt.flight_log_dir ? ctx->opt.flight_log_dir : APP_FLIGHT_LOG_DEFAULT_ROOT;
+    if (ctx->opt.flight_log_dir) {
+        lcfg.root = ctx->opt.flight_log_dir;
+    } else {
+        char base[1000];
+        char sdir[1000];
+        int have_dir = 0;
+        if (ctx->opt.settings_explicit &&
+            app_paths_dirname(ctx->opt.settings_path, sdir, sizeof(sdir)) && sdir[0]) {
+            (void)app_paths_join(ctx->opt.flight_log_dir_buf,
+                                 sizeof(ctx->opt.flight_log_dir_buf), sdir,
+                                 APP_FLIGHT_LOG_DEFAULT_ROOT);
+            have_dir = ctx->opt.flight_log_dir_buf[0] != '\0';
+        } else if (app_paths_resolve(base, sizeof(base), APP_FLIGHT_LOG_DEFAULT_ROOT)) {
+            (void)app_paths_join(ctx->opt.flight_log_dir_buf,
+                                 sizeof(ctx->opt.flight_log_dir_buf), base, "");
+            have_dir = ctx->opt.flight_log_dir_buf[0] != '\0';
+        }
+        lcfg.root = have_dir ? ctx->opt.flight_log_dir_buf : APP_FLIGHT_LOG_DEFAULT_ROOT;
+    }
     lcfg.rate_hz = ctx->opt.flight_log_rate_hz;
     lcfg.max_rows = ctx->opt.flight_log_max_rows;
     lcfg.blackbox_out = ctx->opt.blackbox_out;
@@ -4894,7 +4877,7 @@ static void app_cal_auto_resume(app_ctx *ctx, int gl_ready) {
         }
     } else if (action == 3u) {
         char buf[1024];
-        if (resolve_level_by_id(lid, buf, sizeof(buf))) {
+        if (resolve_level_by_id(ctx, lid, buf, sizeof(buf))) {
             int lrc = scene_load_level_mem(ctx, buf, gl_ready);
             if (lrc != 0) {
                 app_fail_flight_start(ctx);
@@ -4938,7 +4921,7 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
         /* T-086 (HR-001-01): LOAD_LEVEL только загружает/выбирает уровень;
          * полёт не стартует — старт только по явному UI_REQ_START_FLIGHT. */
         char buf[1024];
-        if (resolve_level_by_id(ctx->uist.level_id, buf, sizeof(buf))) {
+        if (resolve_level_by_id(ctx, ctx->uist.level_id, buf, sizeof(buf))) {
             int lrc = scene_load_level_mem(ctx, buf, gl_ready);
             if (lrc != 0) {
                 load_ok = 0;
@@ -5434,7 +5417,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
 
 static void usage(FILE *out) {
     fprintf(out,
-            "usage: mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]\n"
+            "usage: mt_app [--level <file.mtlvl|id>] [--preset <file|3|5|7>] [--data-dir <dir>]\n"
             "              [--width W] [--height H] [--frames N]\n"
             "              [--headless | --smoke]\n"
             "              [--scenario "
@@ -5466,7 +5449,8 @@ static void usage(FILE *out) {
             "  --demo-sticks: явные демо-стики roll/pitch/yaw в проверочных сценариях\n"
             "  --bf-bridge-port: TCP-порт горячего моста Betaflight Configurator\n"
             "         (по умолчанию 5761; 0 — эфемерный; только betaflight-сборка)\n"
-            "  --settings: settings_ui.json (по умолчанию settings_ui.json)\n"
+            "  --data-dir: каталог с levels/, presets/, assets/ui/ (по умолчанию рядом с mt_app)\n"
+            "  --settings: settings_ui.json (по умолчанию рядом с mt_app)\n"
             "  --calibration: settings_calibration.json (по умолчанию "
             "settings_calibration.json)\n"
             "  --snr: постоянный SNR видеотракта, дБ (-10..60, по умолчанию 40);\n"
@@ -5499,16 +5483,21 @@ static int resolve_preset_path(app_options *o) {
     if (o->preset_path && (strcmp(o->preset_path, "3") == 0 || strcmp(o->preset_path, "5") == 0 ||
                            strcmp(o->preset_path, "7") == 0)) {
         const char *name = NULL;
+        char rel[256];
         if (strcmp(o->preset_path, "3") == 0)
             name = "drone_3_cinewhoop.json";
         if (strcmp(o->preset_path, "5") == 0)
             name = "drone_5_freestyle.json";
         if (strcmp(o->preset_path, "7") == 0)
             name = "drone_7_longrange.json";
-        if (snprintf(o->preset_buf, sizeof(o->preset_buf), "%s/%s", MT_PRESETS_DIR, name) >=
-            (int)sizeof(o->preset_buf)) {
+        if (snprintf(rel, sizeof(rel), "%s/%s", MT_PRESETS_DIR, name) >= (int)sizeof(rel))
             return 0;
-        }
+        if (!app_paths_resolve(o->preset_buf, sizeof(o->preset_buf), rel))
+            return 0;
+        o->preset_path = o->preset_buf;
+    } else if (o->preset_path && !app_paths_is_abs(o->preset_path)) {
+        if (!app_paths_resolve_existing(o->preset_buf, sizeof(o->preset_buf), o->preset_path))
+            return 0;
         o->preset_path = o->preset_buf;
     }
     return 1;
@@ -5726,6 +5715,24 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
         err_msg("MT-E-UI", "ui_create failed");
         return 0;
     }
+    if (ctx->levels.count > 0) {
+        ui_level_desc *ud = (ui_level_desc *)calloc((size_t)ctx->levels.count, sizeof(*ud));
+        int li;
+        if (!ud) {
+            err_msg("MT-E-UI", "out of memory (levels)");
+            return 0;
+        }
+        for (li = 0; li < ctx->levels.count; li++) {
+            const app_level_info *src = &ctx->levels.items[li];
+            snprintf(ud[li].id, sizeof(ud[li].id), "%s", src->id);
+            snprintf(ud[li].name, sizeof(ud[li].name), "%s", src->name);
+            snprintf(ud[li].description, sizeof(ud[li].description), "%s", src->description);
+            snprintf(ud[li].mode, sizeof(ud[li].mode), "%s", src->mode);
+            ud[li].difficulty = (uint8_t)(src->difficulty < 0 ? 0 : (src->difficulty > 5 ? 5 : src->difficulty));
+        }
+        ui_levels_set(ctx->ui, ud, (uint32_t)ctx->levels.count);
+        free(ud);
+    }
     if (ui_state_init(ctx->ui, &ctx->uist) != UI_OK) {
         err_msg("MT-E-UI", "ui_state_init failed");
         return 0;
@@ -5752,7 +5759,7 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
     if (ctx->settings.graphics_warn[0] != '\0')
         printf("mt_app: GFX_WARN_LOAD text=%s\n", ctx->settings.graphics_warn);
     pid = preset_id_from_path(ctx->opt.preset_path);
-    lid = level_id_from_path(ctx->opt.level_path);
+    lid = level_id_from_path(ctx, ctx->opt.level_path);
     ctx->uist.drone_preset_id = (uint32_t)pid;
     ctx->uist.preset_cursor = (uint32_t)pid;
     ctx->uist.level_id = (uint32_t)lid;
@@ -5995,8 +6002,8 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     memset(&ctx, 0, sizeof(ctx));
     o = &ctx.opt;
-    o->level_path = MT_DEFAULT_LEVEL;
-    o->preset_path = MT_DEFAULT_PRESET;
+    o->level_path = NULL;
+    o->preset_path = NULL;
     o->settings_path = MT_DEFAULT_SETTINGS;
     o->calibration_path = APP_DEFAULT_CALIBRATION_FILE;
     o->hid_profile_out = MT_DEFAULT_HID_PROFILE_OUT;
@@ -6116,8 +6123,11 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--settings") == 0 && i + 1 < argc) {
             o->settings_path = argv[++i];
             o->settings_explicit = 1;
+        } else if (strcmp(a, "--data-dir") == 0 && i + 1 < argc) {
+            o->data_dir = argv[++i];
         } else if (strcmp(a, "--calibration") == 0 && i + 1 < argc) {
             o->calibration_path = argv[++i];
+            o->calibration_explicit = 1;
         } else if (strcmp(a, "--no-save") == 0) {
             o->no_save = 1;
         } else if (strcmp(a, "--profile") == 0) {
@@ -6188,6 +6198,7 @@ int main(int argc, char **argv) {
             o->hid_profile_path = argv[++i];
         } else if (strcmp(a, "--hid-profile-out") == 0 && i + 1 < argc) {
             o->hid_profile_out = argv[++i];
+            o->hid_out_explicit = 1;
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             if (!parse_input_mode(argv[++i], &o->input_mode)) {
                 err_msg("MT-E-ARG", "unknown --input: %s", argv[i]);
@@ -6213,9 +6224,89 @@ int main(int argc, char **argv) {
             o->visibility_presharp_strength = o->visibility_strength;
         }
     }
+    if (o->data_dir)
+        app_paths_set_data_dir(o->data_dir);
+    /* T-174: все ресурсы по умолчанию — относительно каталога mt_app. */
+    if (!o->settings_explicit) {
+        if (!app_paths_resolve(o->settings_buf, sizeof(o->settings_buf), MT_DEFAULT_SETTINGS)) {
+            err_msg("MT-E-ARG", "settings path too long");
+            return 1;
+        }
+        o->settings_path = o->settings_buf;
+    }
+    if (!o->calibration_explicit) {
+        char cdir[1000];
+        if (o->settings_explicit &&
+            app_paths_dirname(o->settings_path, cdir, sizeof(cdir)) && cdir[0]) {
+            if (!app_paths_join(o->calibration_buf, sizeof(o->calibration_buf), cdir,
+                                APP_DEFAULT_CALIBRATION_FILE)) {
+                err_msg("MT-E-ARG", "calibration path too long");
+                return 1;
+            }
+        } else if (!app_paths_resolve(o->calibration_buf, sizeof(o->calibration_buf),
+                                      APP_DEFAULT_CALIBRATION_FILE)) {
+            err_msg("MT-E-ARG", "calibration path too long");
+            return 1;
+        }
+        o->calibration_path = o->calibration_buf;
+    }
+    if (!o->hid_out_explicit) {
+        if (!app_paths_resolve(o->hid_out_buf, sizeof(o->hid_out_buf),
+                               MT_DEFAULT_HID_PROFILE_OUT)) {
+            err_msg("MT-E-ARG", "hid profile out path too long");
+            return 1;
+        }
+        o->hid_profile_out = o->hid_out_buf;
+    }
+    if (!o->preset_path) {
+        if (!app_paths_resolve(o->preset_buf, sizeof(o->preset_buf), MT_DEFAULT_PRESET)) {
+            err_msg("MT-E-ARG", "preset path too long");
+            return 1;
+        }
+        o->preset_path = o->preset_buf;
+    }
+    {
+        char ldir[1100];
+        char lwarn[512];
+        int li;
+        if (!app_paths_resolve(ldir, sizeof(ldir), MT_LEVELS_DIR)) {
+            err_msg("MT-E-ARG", "levels dir too long");
+            return 1;
+        }
+        app_levels_scan(ldir, &ctx.levels, lwarn, sizeof(lwarn));
+        printf("mt_app: LEVELS dir=%s count=%d skipped=%d\n", ldir, ctx.levels.count,
+               ctx.levels.skipped);
+        if (lwarn[0])
+            printf("mt_app: LEVELS_WARN text=%s\n", lwarn);
+        for (li = 0; li < ctx.levels.count; li++) {
+            const app_level_info *it = &ctx.levels.items[li];
+            printf("mt_app: LEVEL_META index=%d id=%s name=%s desc=%s difficulty=%d mode=%s path=%s\n",
+                   li, it->id, it->name, it->description, it->difficulty, it->mode, it->path);
+        }
+        if (o->level_path) {
+            int li_idx = app_levels_find_id(&ctx.levels, o->level_path);
+            if (li_idx < 0)
+                li_idx = app_levels_find_path(&ctx.levels, o->level_path);
+            if (li_idx >= 0) {
+                snprintf(o->level_buf, sizeof(o->level_buf), "%s",
+                         ctx.levels.items[li_idx].path);
+            } else if (!app_paths_resolve_existing(o->level_buf, sizeof(o->level_buf),
+                                                   o->level_path)) {
+                err_msg("MT-E-ARG", "level path too long");
+                return 1;
+            }
+            o->level_path = o->level_buf;
+        } else if (ctx.levels.count > 0) {
+            snprintf(o->level_buf, sizeof(o->level_buf), "%s", ctx.levels.items[0].path);
+            o->level_path = o->level_buf;
+        } else {
+            err_msg("MT-E-IO-NOTFOUND", "no levels found in %s", ldir);
+            return 3;
+        }
+    }
     if (!o->hid_profile_path) {
-        if (snprintf(o->hid_profile_buf, sizeof(o->hid_profile_buf), "%s/input_profile_elrs.json",
-                     MT_PRESETS_DIR) >= (int)sizeof(o->hid_profile_buf)) {
+        if (!app_paths_resolve(o->hid_profile_buf, sizeof(o->hid_profile_buf),
+                               MT_PRESETS_DIR "/input_profile_elrs.json")) {
             err_msg("MT-E-ARG", "hid profile path too long");
             return 1;
         }
@@ -6293,7 +6384,11 @@ int main(int argc, char **argv) {
         int executed = 0;
         uint64_t acc = 0u;
         int f;
-        if (app_ui_assets_load(&ctx.assets, MT_ASSETS_UI_DIR, 0, merr, sizeof(merr)) != 0) {
+        char uiad[1100];
+        char uirel[256];
+        snprintf(uirel, sizeof(uirel), "%s", MT_ASSETS_UI_DIR);
+        (void)app_paths_resolve(uiad, sizeof(uiad), uirel);
+        if (app_ui_assets_load(&ctx.assets, uiad, 0, merr, sizeof(merr)) != 0) {
             err_msg("MT-E-IO", "UI assets: %s", merr);
             rc = 1;
             goto done;
@@ -6493,10 +6588,16 @@ int main(int argc, char **argv) {
     app_apply_osd_palette(&ctx);
     ctx.osd_palette_state = (uint32_t)ctx.applied_gfx.osd_alpha_pct;
     rr_osd_set_enabled(ctx.applied_gfx.osd ? 1u : 0u);
-    if (app_ui_assets_load(&ctx.assets, MT_ASSETS_UI_DIR, 1, merr, sizeof(merr)) != 0) {
+    {
+        char uiad[1100];
+        char uirel[256];
+        snprintf(uirel, sizeof(uirel), "%s", MT_ASSETS_UI_DIR);
+        (void)app_paths_resolve(uiad, sizeof(uiad), uirel);
+    if (app_ui_assets_load(&ctx.assets, uiad, 1, merr, sizeof(merr)) != 0) {
         err_msg("MT-E-IO", "UI assets: %s", merr);
         rc = 1;
         goto done;
+    }
     }
     app_ui_assets_apply_theme(&ctx.assets, ctx.ui);
 

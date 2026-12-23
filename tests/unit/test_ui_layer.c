@@ -560,11 +560,32 @@ static void make_frame(ui_frame_in *f, mt_tick_t tick, int32_t w, int32_t h) {
     f->perf_cpu_us = 350u;
 }
 
+/* T-174: тестовая фикстура уровней (в программе список не зашит). */
+static void set_fixture_levels(ui_ctx *ctx) {
+    ui_level_desc lv[2];
+    memset(lv, 0, sizeof(lv));
+    snprintf(lv[0].id, sizeof(lv[0].id), "race_ring");
+    snprintf(lv[0].name, sizeof(lv[0].name), "«КОЛЬЦО»");
+    snprintf(lv[0].description, sizeof(lv[0].description),
+             "Арена 160×160 м · 6 ворот-пропов · петля 289,5 м · открытый бетон");
+    snprintf(lv[0].mode, sizeof(lv[0].mode), "freestyle");
+    lv[0].difficulty = 2u;
+    snprintf(lv[1].id, sizeof(lv[1].id), "bando");
+    snprintf(lv[1].name, sizeof(lv[1].name), "«ПРОМЗОНА»");
+    snprintf(lv[1].description, sizeof(lv[1].description),
+             "Дворы, склады и ангары · крытые проходы · близкие препятствия");
+    snprintf(lv[1].mode, sizeof(lv[1].mode), "freestyle");
+    lv[1].difficulty = 3u;
+    ui_levels_set(ctx, lv, 2u);
+}
+
 static ui_ctx *new_ctx_with_defaults(ui_state *st) {
     ui_config cfg;
     ui_ctx *ctx;
     (void)ui_config_defaults(&cfg);
     ctx = ui_create(&cfg, NULL);
+    if (ctx)
+        set_fixture_levels(ctx);
     if (ctx && st)
         (void)ui_state_init(ctx, st);
     return ctx;
