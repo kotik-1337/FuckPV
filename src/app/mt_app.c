@@ -11,6 +11,10 @@
  * Коды возврата: 0 ok; 1 аргументы/формат/рендер; 2 SDL/GL недоступны;
  * 3 IO (нет файла/не пишется/файл существует); 4 внутренняя ошибка/память.
  */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "mt_api/mt_types.h"
 #include "mt_api/core_math.h"
 #include "mt_api/core_physics.h"
