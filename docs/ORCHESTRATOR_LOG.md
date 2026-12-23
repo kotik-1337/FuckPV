@@ -2489,3 +2489,12 @@
 - decisions: Приняты 4 отчёта статуса `review` как вход для PO/оркестратора; продуктовые/архитектурные решения и ADR не принимались; Q4 зафиксировал 4 P0-разрыва (WebGL1-текстуры, коллизии/OOB, неактивированные возможности, рассогласованные лимиты), 9 открытых вопросов в Приложении B; базовая ветка `creative-research` опубликована на origin субагентом без изменения содержимого
 - next: Передать сводку и открытые вопросы product-owner; по решению PO сформулировать ADR/задачи (T-LOC-01…T-LOC-11); при восстановлении квоты провайдера — независимое ревью отчётов
 - refs: PR #186; commit `7f3472c4` (ветка Q4); L-001..L-004-creative-research; `docs/DEEP_RESEARCHER.md` §6
+
+## L-006-creative-research — 2026-12-23 — Сдача волны: creative-research push'нута, PR #186 закрыт
+- actor: orchestrator (opencode/hy4-flash-free/high)
+- task: Опубликовать итоговое состояние родительской ветки `creative-research` и закрыть PR #186 после squash-merge
+- files: `docs/STATUS.md`, `docs/current_research/README.md`, `docs/current_research/0[1-4]_*-creative-research/report.md`
+- checks: `git push origin creative-research` → PASS (`d6fb4b1..ea10ccd`); `gh pr close 186` → PASS; `git status` чистый → PASS; `check_mojibake`/`git diff --check` → PASS
+- decisions: `main` не изменялся; 4 отчёта переданы PO на ревью; решения по 9 открытым вопросам Q4 и рекомендациям Q1–Q3 не принимались
+- next: Ревью PO и формулировка ADR/задач по отобранным направлениям; при необходимости — независимый аудит отчётов субагентом после восстановления квоты провайдера
+- refs: commit `ea10ccd`; PR #186; L-005-creative-research
