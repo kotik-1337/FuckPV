@@ -49,3 +49,6 @@ python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 или флагом `--format json|yaml`; тихого автопоиска второго расширения нет. Имя уровня или
 каталог без расширения использует приоритет `level.yaml`, затем `level.json`. Комменты `#`
 разрешены; `canonical_json`, `source_hash` и `.mtlvl` v1 для JSON и YAML совпадают.
+Конвертация в author YAML — `python tools/level_yaml_dump.py levels/bando/level.json -o bando.yaml`
+(или `mtool emit-yaml`): anchors/aliases только для повторяющихся поддеревьев канонического JSON
+≥75 Б, имена `a0`, `a1`, …; `--no-anchors` даёт plain `safe_dump` (эталон `bando-level.yaml`).
