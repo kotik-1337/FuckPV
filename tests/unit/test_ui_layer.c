@@ -2505,17 +2505,19 @@ static void test_t098_gfx_drone_settings(void) {
         CHECK(strcmp(tk, "set.invert_stick_y") != 0, "T-114: input has no invert_stick_y row");
     }
 
-    /* GFX tab: 24 rows; T-169 окно/разрешение — первые строки, далее пресет
-     * (row2), сброс (row3), масштаб (row4) и остальные тонкие настройки. */
+    /* GFX tab: T-171 — 15 строк; T-169 окно/разрешение — первые строки, далее
+     * пресет (row2), сброс (row3), масштаб (row4), вход в постобработку (row5)
+     * и остальные тонкие настройки. */
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 56);
-    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 24u, "T-114: gfx tab 24 rows");
-    for (i = 0; i < 24; i++)
+    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 15u, "T-171: gfx tab 15 rows");
+    for (i = 0; i < 15; i++)
         CHECK(ui_settings_row_title_key(1, (uint16_t)i)[0] != '\0', "T-114: gfx row title");
     CHECK(strcmp(ui_settings_row_title_key(1, 0), "set.window_mode") == 0 &&
               strcmp(ui_settings_row_title_key(1, 1), "set.resolution") == 0 &&
               strcmp(ui_settings_row_title_key(1, 2), "gfx.preset") == 0 &&
-              strcmp(ui_settings_row_title_key(1, 3), "gfx.reset") == 0,
-          "T-169: gfx window/resolution are the first two rows");
+              strcmp(ui_settings_row_title_key(1, 3), "gfx.reset") == 0 &&
+              strcmp(ui_settings_row_title_key(1, 5), "gfx.post") == 0,
+          "T-169/T-171: gfx window/resolution first, row5 = post-processing");
     ui_settings_row_get(ctx, &st, 1, 0, val, sizeof(val), &meta);
     CHECK(strstr(val, "ОКОННЫЙ") != NULL && meta.arrows != 0,
           "T-169: gfx row0 shows window mode");
@@ -2581,42 +2583,43 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
           "T-169: reset to preset keeps window/resolution");
 
-    /* Thin settings (independent window/res/vsync do not make Custom). */
-    ui_settings_step(ctx, &st, 18, 1, 82);
+    /* Thin settings (independent window/res/vsync do not make Custom).
+     * T-171: строки сдвинуты: 6 vis_mode, 7/8 силы, 9 vsync, 10 hud, 11 osd,
+     * 12 osd_mode, 13 hud_scale, 14 osd_alpha. */
+    ui_settings_step(ctx, &st, 9, 1, 82);
     ui_gfx_get(ctx, &g);
     CHECK(g.vsync == 0u && g.preset == 1u, "T-114: vsync independent");
-    ui_settings_step(ctx, &st, 19, 1, 83);
+    ui_settings_step(ctx, &st, 10, 1, 83);
     ui_gfx_get(ctx, &g);
     CHECK(g.hud == 0u && g.preset == UI_GFX_PRESET_CUSTOM && g.base_preset == 1u,
           "T-114: HUD off -> Custom");
-    ui_settings_step(ctx, &st, 20, 1, 84);
-    ui_settings_step(ctx, &st, 21, 1, 85);
-    ui_settings_step(ctx, &st, 22, 1, 86);
-    ui_settings_step(ctx, &st, 23, 1, 87);
+    ui_settings_step(ctx, &st, 11, 1, 84);
+    ui_settings_step(ctx, &st, 12, 1, 85);
+    ui_settings_step(ctx, &st, 13, 1, 86);
+    ui_settings_step(ctx, &st, 14, 1, 87);
     ui_gfx_get(ctx, &g);
     CHECK(g.osd == 0u && g.osd_readable == 0u && g.hud_scale_pct == 125u && g.osd_alpha_pct == 85u,
           "T-114: OSD/readable/HUD scale/OSD alpha applied");
-    ui_settings_step(ctx, &st, 15, 1, 88);
+    ui_settings_step(ctx, &st, 6, 1, 88);
     ui_gfx_get(ctx, &g);
     CHECK(g.vis_mode == 0u, "T-114: visibility mode cycles to off");
-    ui_settings_step(ctx, &st, 16, 1, 89);
-    ui_settings_step(ctx, &st, 17, -1, 90);
+    ui_settings_step(ctx, &st, 7, 1, 89);
+    ui_settings_step(ctx, &st, 8, -1, 90);
     ui_gfx_get(ctx, &g);
     CHECK(g.vis_contrast > 1.55f && g.vis_contrast < 1.65f && g.vis_presharp > 0.85f &&
               g.vis_presharp < 0.95f,
           "T-114: visibility strengths step 0.1");
-    ui_settings_step(ctx, &st, 10, 1, 91);
+    /* T-171: строка 5 «Постобработка» — action-строка, открывает отдельный
+     * экран; на экране графики не осталось 10 старых строк поста. */
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(strcmp(ui_settings_row_title_key(1, 5), "gfx.post") == 0 && meta.action != 0 &&
+              meta.arrows == 0 && strstr(val, "ОТКРЫТЬ") != NULL,
+          "T-171: gfx row5 = post-processing entry with Open action");
+    CHECK(strstr(val, "[5/9]") != NULL, "T-171: gfx row5 shows post [5/9] state (Competitive)");
+    ui_settings_step(ctx, &st, 5, 1, 91);
     ui_gfx_get(ctx, &g);
-    CHECK((g.post_effects & UI_GFX_POST_FX_CRT) != 0u && g.quality == 2u,
-          "T-114: CRT toggle enables HIGH quality for scanlines");
-    n = poll_events(ctx, ev, 256);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x110au), "T-114: CRT row event");
-    ui_settings_step(ctx, &st, 6, 1, 92);
-    ui_gfx_get(ctx, &g);
-    CHECK((g.post_passes & UI_GFX_POST_PASS_OPTICS) == 0u, "T-114: post pass optics toggle");
-    ui_settings_step(ctx, &st, 5, 1, 93);
-    ui_gfx_get(ctx, &g);
-    CHECK(g.post_enabled == 0u, "T-114: post master toggle");
+    CHECK(g.post_passes == UI_GFX_POST_PASS_ALL && g.post_effects == 5u,
+          "T-171: step on action row5 does not change post");
     /* T-169: смена другого параметра пресета не меняет окно/разрешение. */
     CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
           "T-169: preset edits keep window/resolution");
@@ -3720,8 +3723,9 @@ static void test_t097_ui_layout_interaction(void) {
         inp.pointer.y_px = 420;
         inp.pointer.buttons = 1u;
         (void)ui_update(ctx, &st, &inp);
-        CHECK(st.scroll == 17u, "T-097 8e: track click jumps to max scroll");
-        CHECK(st.focus == 19u, "T-097 8e: scroll maps to visible focus");
+        /* T-171: на вкладке «Графика» 15 строк, видимо 7 -> max scroll 8. */
+        CHECK(st.scroll == 8u, "T-097 8e: track click jumps to max scroll");
+        CHECK(st.focus == 10u, "T-097 8e: scroll maps to visible focus");
         /* drag upwards while held: y=300 -> middle scroll (ceil(0.5*17)=9) */
         make_input(&inp, 4011);
         inp.pointer.connected = 1u;
@@ -3729,7 +3733,7 @@ static void test_t097_ui_layout_interaction(void) {
         inp.pointer.y_px = 300;
         inp.pointer.buttons = 1u;
         (void)ui_update(ctx, &st, &inp);
-        CHECK(st.scroll == 9u, "T-097 8e: drag moves scrollbar to middle");
+        CHECK(st.scroll == 4u, "T-097 8e: drag moves scrollbar to middle");
         /* y=180 (near top) -> scroll 0 */
         make_input(&inp, 4012);
         inp.pointer.connected = 1u;
@@ -3761,7 +3765,7 @@ static void test_t097_ui_layout_interaction(void) {
         inp.pointer.y_px = 400;
         inp.pointer.buttons = 1u;
         (void)ui_update(ctx, &st, &inp);
-        CHECK(st.scroll == 17u, "T-097 8e: thumb drag reaches bottom");
+        CHECK(st.scroll == 8u, "T-097 8e: thumb drag reaches bottom");
         make_input(&inp, 4022);
         inp.pointer.connected = 1u;
         inp.pointer.x_px = 705;
@@ -5407,6 +5411,230 @@ static void test_t161_header_fps(void) {
     ui_destroy(ctx);
 }
 
+/* T-171: отдельный экран настроек постобработки — вход с вкладки «Графика/Видео»,
+ * tri-state общий переключатель (ВЫКЛ 0/9, ВКЛ 9/9, [x/9]), 9 индивидуальных
+ * переключателей (не disabled), автосинхронизация общего, возврат BACK, RU/EN. */
+static void test_t171_post_settings_screen(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_gfx_settings g;
+    ui_row_meta meta;
+    char val[128];
+    ui_frame_in fi;
+    ui_event ev[128];
+    uint32_t n;
+    int i;
+
+    ui_gfx_defaults(&g);
+    CHECK(ui_gfx_post_count(&g) == 2u && ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_PARTIAL,
+          "T-171: Performance defaults -> [2/9] partial");
+    CHECK(ui_gfx_post_item_get(&g, 0u) == 1 && ui_gfx_post_item_get(&g, 1u) == 0 &&
+              ui_gfx_post_item_get(&g, 2u) == 1,
+          "T-171: defaults optics/grade on, vtx off");
+    ui_gfx_post_set_all(&g, 1);
+    CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL &&
+              ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_ON,
+          "T-171: set_all on -> 9/9 ON");
+    ui_gfx_post_set_all(&g, 0);
+    ui_gfx_clamp(&g);
+    CHECK(ui_gfx_post_count(&g) == 0u && g.post_enabled == 0u && g.post_passes == 0u &&
+              g.post_effects == 0u && ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_OFF,
+          "T-171: set_all off -> 0/9 OFF, masks cleared");
+    /* Неканонический вход: master OFF с битами эффективно 0/N; включение
+     * индивидуального делает общий активным. */
+    g.post_enabled = 0u;
+    g.post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
+    g.post_effects = (uint8_t)UI_GFX_POST_FX_ALL;
+    CHECK(ui_gfx_post_count(&g) == 0u, "T-171: effective count 0 when master OFF");
+    ui_gfx_post_item_toggle(&g, 1u); /* vtx */
+    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 1u &&
+              ui_gfx_post_item_get(&g, 1u) == 1 && ui_gfx_post_item_get(&g, 0u) == 0,
+          "T-171: toggle individual from OFF -> ON, single bit");
+
+    /* Вход с вкладки «Графика/Видео»: строка 5 «Постобработка». */
+    ui_gfx_post_set_all(&g, 0);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 200);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, 202);
+    CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 15u,
+          "T-171: GFX tab 15 rows after removing 10 post rows");
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(meta.action != 0 && meta.arrows == 0 && strstr(val, "ВЫКЛ") != NULL &&
+              strstr(val, "0/9") != NULL && strstr(val, "ОТКРЫТЬ") != NULL,
+          "T-171: gfx row5 shows OFF (0/9) and Open action");
+    for (i = 0; i < 5; i++)
+        tap_key(ctx, &st, UI_KEY_DOWN, 204 + (mt_tick_t)i);
+    CHECK(st.focus == 5u, "T-171: focus post row");
+    tap_key(ctx, &st, UI_KEY_CONFIRM, 210);
+    CHECK(ui_post_screen_active(ctx) && st.screen == UI_SCREEN_SETTINGS && st.focus == 0u &&
+              st.focus_count == 10u && st.visible_rows == 10u,
+          "T-171: post screen opened, 10 rows, focus master");
+    CHECK(strcmp(ui_post_row_title_key(0), "gfx.post_master") == 0 &&
+              strcmp(ui_post_row_title_key(1), "gfx.post_optics") == 0 &&
+              strcmp(ui_post_row_title_key(3), "gfx.post_grade") == 0 &&
+              strcmp(ui_post_row_title_key(4), "gfx.fx_agc") == 0 &&
+              strcmp(ui_post_row_title_key(9), "gfx.fx_ca") == 0,
+          "T-171: post row title keys (master + 9 items)");
+    make_frame(&fi, 212, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-171: build post RU");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-171: emit post RU");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "ПОСТОБРАБОТКА") != NULL &&
+              strstr(g_dl.text_buf, "Общий переключатель") != NULL &&
+              strstr(g_dl.text_buf, "Проход: оптика") != NULL &&
+              strstr(g_dl.text_buf, "Эффект: CRT/скан-линии") != NULL &&
+              strstr(g_dl.text_buf, "ВЫКЛ (0/9)") != NULL,
+          "T-171: post screen RU titles/state rendered");
+    for (i = 0; i < 10; i++) {
+        CHECK(ui_post_row_title_key((uint16_t)i)[0] != '\0', "T-171: post row title key");
+        ui_settings_row_get(ctx, &st, 6, (uint16_t)i, val, sizeof(val), &meta);
+        CHECK(meta.disabled == 0 && meta.arrows != 0, "T-171: post row not disabled");
+    }
+    for (i = 1; i < 10; i++) {
+        ui_settings_row_get(ctx, &st, 6, (uint16_t)i, val, sizeof(val), &meta);
+        CHECK(strstr(val, "ВЫКЛ") != NULL, "T-171: individual toggle starts OFF");
+    }
+
+    /* Все 9 индивидуальных переключателей включаются; счётчик и общий
+     * обновляются автоматически: [1/9]..[8/9] -> ВКЛ (9/9). */
+    (void)poll_events(ctx, ev, 128);
+    for (i = 1; i <= 9; i++) {
+        tap_key(ctx, &st, UI_KEY_DOWN, 220 + (mt_tick_t)i * 2);
+        CHECK(st.focus == (uint16_t)i, "T-171: focus individual row");
+        tap_key(ctx, &st, UI_KEY_RIGHT, 221 + (mt_tick_t)i * 2);
+        ui_gfx_get(ctx, &g);
+        CHECK(ui_gfx_post_count(&g) == (uint8_t)i, "T-171: individual toggle increments count");
+        CHECK(g.post_enabled == 1u, "T-171: individual toggle activates master");
+        ui_settings_row_get(ctx, &st, 6, 0, val, sizeof(val), &meta);
+        if (i < 9)
+            CHECK(strstr(val, "[") != NULL && strstr(val, "/9]") != NULL,
+                  "T-171: master shows [x/9] partial");
+        else
+            CHECK(strstr(val, "ВКЛ") != NULL && strstr(val, "9/9") != NULL,
+                  "T-171: master shows ON (9/9)");
+        if (i == 5) { /* row5 = CRT (idx 4) */
+            CHECK((g.post_effects & UI_GFX_POST_FX_CRT) != 0u && g.quality == 2u,
+                  "T-171: CRT toggle enables HIGH quality");
+        }
+        n = poll_events(ctx, ev, 128);
+        CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1130u + (uint32_t)i),
+              "T-171: post row event emitted");
+    }
+    CHECK(ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_ON, "T-171: master ON at 9/9");
+
+    /* Общий: LEFT из ВКЛ -> ВЫКЛ (все 9 выкл), RIGHT из ВЫКЛ -> ВКЛ. */
+    for (i = 0; i < 9; i++)
+        tap_key(ctx, &st, UI_KEY_UP, 260 + (mt_tick_t)i);
+    CHECK(st.focus == 0u, "T-171: focus master");
+    tap_key(ctx, &st, UI_KEY_LEFT, 280);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 0u && g.post_passes == 0u && g.post_effects == 0u &&
+              ui_gfx_post_count(&g) == 0u,
+          "T-171: master LEFT disables all 9");
+    tap_key(ctx, &st, UI_KEY_LEFT, 282); /* уже ВЫКЛ — no-op */
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u, "T-171: master LEFT at OFF no-op");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 284);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL &&
+              g.post_passes == UI_GFX_POST_PASS_ALL && g.post_effects == UI_GFX_POST_FX_ALL,
+          "T-171: master RIGHT enables all 9 (ON)");
+    tap_key(ctx, &st, UI_KEY_CONFIRM, 286);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u,
+          "T-171: master CONFIRM ON -> OFF");
+    tap_key(ctx, &st, UI_KEY_CONFIRM, 288);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL,
+          "T-171: master CONFIRM OFF -> ON");
+
+    /* Частичное [1/9]: CONFIRM/ RIGHT -> ВКЛ, LEFT -> ВЫКЛ. */
+    tap_key(ctx, &st, UI_KEY_LEFT, 290); /* OFF */
+    tap_key(ctx, &st, UI_KEY_DOWN, 292); /* row1 optics */
+    tap_key(ctx, &st, UI_KEY_RIGHT, 294);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 1u &&
+              ui_gfx_post_item_get(&g, 0u) == 1,
+          "T-171: partial [1/9] after one individual toggle");
+    tap_key(ctx, &st, UI_KEY_UP, 296); /* master */
+    tap_key(ctx, &st, UI_KEY_CONFIRM, 298);
+    ui_gfx_get(ctx, &g);
+    CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL, "T-171: CONFIRM partial -> ON (all 9)");
+    /* Вернуть partial [1/9] и проверить LEFT. */
+    ui_gfx_post_set_all(&g, 0);
+    ui_gfx_post_item_toggle(&g, 0u);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    tap_key(ctx, &st, UI_KEY_LEFT, 300);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u,
+          "T-171: LEFT from partial -> OFF");
+    /* RIGHT из partial -> ON. */
+    ui_gfx_post_item_toggle(&g, 0u);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    tap_key(ctx, &st, UI_KEY_RIGHT, 302);
+    ui_gfx_get(ctx, &g);
+    CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL, "T-171: RIGHT from partial -> ON");
+
+    /* BACK возвращает на экран «Графика/Видео» (строка 5), не выходя из настроек. */
+    ui_gfx_post_set_all(&g, 0);
+    ui_gfx_post_item_toggle(&g, 0u);
+    ui_gfx_post_item_toggle(&g, 1u);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    ui_tip_hide(ctx, 0u); /* Esc сначала закрывает видимую подсказку строки master */
+    st.pending_request = 0u;
+    tap_key(ctx, &st, UI_KEY_BACK, 310);
+    CHECK(!ui_post_screen_active(ctx) && st.screen == UI_SCREEN_SETTINGS && st.tab == 1u &&
+              st.focus == 5u && st.focus_count == 15u && st.visible_rows == 7u,
+          "T-171: BACK returns to graphics screen row5");
+    CHECK((st.pending_request & UI_REQ_SAVE_SETTINGS) != 0u,
+          "T-171: leaving post screen requests settings save");
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(strstr(val, "[2/9]") != NULL && strstr(val, "ОТКРЫТЬ") != NULL,
+          "T-171: gfx row5 shows [2/9] and Open");
+    ui_gfx_post_set_all(&g, 1);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(strstr(val, "ВКЛ") != NULL && strstr(val, "9/9") != NULL,
+          "T-171: gfx row5 shows ON (9/9)");
+    ui_gfx_post_set_all(&g, 0);
+    ui_gfx_clamp(&g);
+    ui_gfx_set(ctx, &g);
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(strstr(val, "ВЫКЛ") != NULL && strstr(val, "0/9") != NULL,
+          "T-171: gfx row5 shows OFF (0/9)");
+
+    /* RIGHT на action-строке 5 тоже открывает экран; EN-локализация. */
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    st.pending_request = 0u;
+    tap_key(ctx, &st, UI_KEY_RIGHT, 320);
+    CHECK(ui_post_screen_active(ctx) && st.focus_count == 10u,
+          "T-171: RIGHT on row5 opens post screen");
+    make_frame(&fi, 322, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-171: build post EN");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-171: emit post EN");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "POST-PROCESSING") != NULL &&
+              strstr(g_dl.text_buf, "Master switch") != NULL &&
+              strstr(g_dl.text_buf, "Pass: optics") != NULL &&
+              strstr(g_dl.text_buf, "Effect: chroma aberration") != NULL &&
+              strstr(g_dl.text_buf, "OFF (0/9)") != NULL,
+          "T-171: post screen EN titles/state rendered");
+    ui_tip_hide(ctx, 0u);
+    tap_key(ctx, &st, UI_KEY_BACK, 326);
+    ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
+    CHECK(strstr(val, "OFF") != NULL && strstr(val, "OPEN") != NULL,
+          "T-171: gfx row5 EN shows OFF + OPEN");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -5437,6 +5665,7 @@ int main(void) {
     test_t153_calibration_targets();
     test_t167_calibration_stick_stability();
     test_t159_camera_fov_tilt();
+    test_t171_post_settings_screen();
     test_t161_header_fps();
     test_tips_and_pointer();
     test_sticks_and_switches();

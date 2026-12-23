@@ -212,7 +212,8 @@ void ui_wheel_step(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick) {
         if (ctx->pointer_connected) {
             float mx = (float)ctx->tip_mouse_x;
             float my = (float)ctx->tip_mouse_y;
-            if (st->tab == 5 && mx >= 740.0f && mx <= 1192.0f && my >= 146.0f && my <= 446.0f) {
+            if (!ctx->post_screen && st->tab == 5 && mx >= 740.0f && mx <= 1192.0f &&
+                my >= 146.0f && my <= 446.0f) {
                 ui_licenses_scroll_step(ctx, st, dir, tick);
                 return;
             }

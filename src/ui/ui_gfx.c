@@ -182,6 +182,14 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
     io->post_enabled = io->post_enabled ? 1u : 0u;
     io->post_passes &= (uint8_t)UI_GFX_POST_PASS_ALL;
     io->post_effects &= (uint8_t)UI_GFX_POST_FX_ALL;
+    /* T-171: канонизация общего выключателя: ВЫКЛ = все 9 элементов выключены;
+     * включённый общий при 0 элементов эффективно ВЫКЛ (NO_POST). */
+    if (!io->post_enabled) {
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+    } else if ((uint8_t)(io->post_passes | io->post_effects) == 0u) {
+        io->post_enabled = 0u;
+    }
     if (io->vis_mode >= UI_GFX_VIS_COUNT)
         io->vis_mode = UI_GFX_VIS_OFF;
     io->vis_contrast = clamp_strength(io->vis_contrast, 1.5f);
@@ -223,6 +231,94 @@ void ui_gfx_normalize(ui_gfx_settings *io) {
         io->base_preset = m;
     } else {
         io->preset = (uint8_t)UI_GFX_PRESET_CUSTOM;
+    }
+}
+
+/* ------------------------------------------------- T-171: постобработка */
+
+static const uint8_t k_post_pass_bits[3] = {UI_GFX_POST_PASS_OPTICS, UI_GFX_POST_PASS_VTX,
+                                            UI_GFX_POST_PASS_GRADE};
+static const uint8_t k_post_fx_bits[6] = {UI_GFX_POST_FX_AGC,      UI_GFX_POST_FX_CRT,
+                                          UI_GFX_POST_FX_VIGNETTE, UI_GFX_POST_FX_DITHER,
+                                          UI_GFX_POST_FX_SATURATION, UI_GFX_POST_FX_CA};
+static const char *const k_post_item_keys[9] = {
+    "gfx.post_optics", "gfx.post_vtx",      "gfx.post_grade",    "gfx.fx_agc", "gfx.fx_crt",
+    "gfx.fx_vignette", "gfx.fx_dither",     "gfx.fx_saturation", "gfx.fx_ca"};
+
+const char *ui_gfx_post_item_key(uint8_t idx) {
+    return idx < UI_GFX_POST_TOTAL ? k_post_item_keys[idx] : "";
+}
+
+int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
+    if (!s || !s->post_enabled || idx >= UI_GFX_POST_TOTAL)
+        return 0;
+    if (idx < 3u)
+        return (s->post_passes & k_post_pass_bits[idx]) ? 1 : 0;
+    return (s->post_effects & k_post_fx_bits[idx - 3u]) ? 1 : 0;
+}
+
+uint8_t ui_gfx_post_count(const ui_gfx_settings *s) {
+    uint8_t n = 0u;
+    uint8_t i;
+    if (!s || !s->post_enabled)
+        return 0u;
+    for (i = 0u; i < 3u; i++) {
+        if (s->post_passes & k_post_pass_bits[i])
+            n++;
+    }
+    for (i = 0u; i < 6u; i++) {
+        if (s->post_effects & k_post_fx_bits[i])
+            n++;
+    }
+    return n;
+}
+
+uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s) {
+    uint8_t n = ui_gfx_post_count(s);
+    if (n == 0u)
+        return UI_GFX_POST_MASTER_OFF;
+    if (n >= UI_GFX_POST_TOTAL)
+        return UI_GFX_POST_MASTER_ON;
+    return UI_GFX_POST_MASTER_PARTIAL;
+}
+
+void ui_gfx_post_set_all(ui_gfx_settings *io, int on) {
+    if (!io)
+        return;
+    if (on) {
+        io->post_enabled = 1u;
+        io->post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
+        io->post_effects = (uint8_t)UI_GFX_POST_FX_ALL;
+    } else {
+        io->post_enabled = 0u;
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+    }
+}
+
+void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
+    uint8_t bit;
+    if (!io || idx >= UI_GFX_POST_TOTAL)
+        return;
+    /* Неканонический вход (master OFF с битами): считаем все 9 выключенными. */
+    if (!io->post_enabled) {
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+    }
+    if (idx < 3u) {
+        bit = k_post_pass_bits[idx];
+        io->post_passes ^= bit;
+    } else {
+        bit = k_post_fx_bits[idx - 3u];
+        io->post_effects ^= bit;
+        /* CRT/scanlines отображаются только при rr_quality HIGH. */
+        if (idx == 4u && (io->post_effects & bit) && io->quality < 2u)
+            io->quality = 2u;
+    }
+    io->post_enabled = (uint8_t)(((io->post_passes | io->post_effects) != 0u) ? 1u : 0u);
+    if (!io->post_enabled) {
+        io->post_passes = 0u;
+        io->post_effects = 0u;
     }
 }
 

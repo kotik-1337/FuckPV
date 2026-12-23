@@ -60,6 +60,15 @@ extern "C" {
     (UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |   \
      UI_GFX_POST_FX_SATURATION | UI_GFX_POST_FX_CA)
 
+/* T-171: 9 переключаемых элементов постобработки (3 прохода + 6 эффектов),
+ * согласовано с формулой T-173 (bench_core.POST_TOGGLE_FIELDS/POST_COUNT_FORMULA). */
+#define UI_GFX_POST_TOTAL 9u
+/* Состояние общего (master) переключателя: 0 = ВЫКЛ (0/N), 1 = ВКЛ (N/N),
+ * 2 = промежуточное [x/N] (1..N-1). */
+#define UI_GFX_POST_MASTER_OFF 0u
+#define UI_GFX_POST_MASTER_ON 1u
+#define UI_GFX_POST_MASTER_PARTIAL 2u
+
 /* Режим visibility prep (T-116). */
 #define UI_GFX_VIS_OFF 0u
 #define UI_GFX_VIS_CONTRAST 1u
@@ -141,6 +150,16 @@ uint8_t ui_gfx_match_preset(const ui_gfx_settings *s);
 void ui_gfx_normalize(ui_gfx_settings *io);
 /* Сравнение preset-полей двух снимков (1 = равны). */
 int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *b);
+
+/* T-171: постобработка — счётчик/общий tri-state и 9 индивидуальных
+ * переключателей (индексы 0..8: 0 optics, 1 vtx, 2 grade, 3 agc, 4 crt,
+ * 5 vignette, 6 dither, 7 saturation, 8 ca). */
+uint8_t ui_gfx_post_count(const ui_gfx_settings *s);
+uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s);
+void ui_gfx_post_set_all(ui_gfx_settings *io, int on);
+int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx);
+void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx);
+const char *ui_gfx_post_item_key(uint8_t idx);
 
 const char *ui_gfx_preset_name(uint8_t preset); /* performance..true/custom */
 int ui_gfx_preset_parse(const char *s, uint8_t *preset);

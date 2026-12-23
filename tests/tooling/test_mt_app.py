@@ -2488,6 +2488,53 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"mode={extract_field(out, 'window_mode')} "
               f"scale={extract_field(out, 'internal_scale_pct')}")
 
+    # 3b2) T-171: отдельный экран настроек постобработки — вход с «Графики/Видео»
+    #      (строка 5), tri-state общий (ВЫКЛ/ВКЛ/x из 9), 9 индивидуальных
+    #      переключателей, возврат BACK, live apply и сохранение/загрузка.
+    postdir = work / "post_screen"
+    postdir.mkdir(parents=True, exist_ok=True)
+    post_settings = postdir / "settings_ui.json"
+    post_gfx = postdir / "settings_graphics.json"
+    for p in (post_settings, post_gfx, postdir / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "post-screen", "--frames", "135",
+             "--settings", str(post_settings)], work, timeout=90)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-171 post-screen rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=post-screen frames=135" in out, "T-171: scenario/frames")
+    chk.check("SETTINGS_SAVED" in out and "ok=1" in out and "GFX_SAVED" in out,
+              "T-171: settings not saved after leaving post screen")
+    post_applied = [ln for ln in out.splitlines() if "GFX_APPLIED reason=ui " in ln]
+    chk.check(any("post=1 passes=7 effects=63" in ln for ln in post_applied),
+              "T-171: master ON (9/9, all passes/effects) not applied live")
+    chk.check(any("post=0 passes=0 effects=0" in ln for ln in post_applied),
+              "T-171: master OFF (0/9, NO_POST) not applied live")
+    chk.check(any("post=1 passes=1 effects=0" in ln for ln in post_applied),
+              "T-171: partial [1/9] optics-only post not applied live")
+    try:
+        pj = json.loads(post_gfx.read_text(encoding="utf-8")) if post_gfx.exists() else {}
+    except Exception as exc:  # noqa: BLE001
+        pj = {}
+        chk.check(False, f"T-171: settings_graphics.json invalid: {exc}")
+    pgs = pj.get("settings", {}) if isinstance(pj, dict) else {}
+    for key, want in (("post_enabled", True), ("post_optics", True), ("post_vtx", False),
+                      ("post_grade", False), ("fx_agc", False), ("fx_crt", False),
+                      ("fx_vignette", False), ("fx_dither", False),
+                      ("fx_saturation", False), ("fx_ca", False)):
+        chk.check(pgs.get(key) == want,
+                  f"T-171: saved graphics {key}={pgs.get(key)!r} (want {want!r})")
+    chk.check(pj.get("preset") == "custom" and pj.get("base_preset") == "performance",
+              f"T-171: saved preset/base={pj.get('preset')}/{pj.get('base_preset')}")
+
+    r = run([app, "--headless", "--frames", "5", "--settings", str(post_settings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-171 post load rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("gfx_loaded=1" in out and "gfx_passes=1" in out and "gfx_effects=0" in out,
+              "T-171: post partial [1/9] not restored from settings_graphics.json")
+    chk.check(extract_field(out, "gfx_crt") == "0", "T-171: CRT off restored")
+
     # VTX-мощность читается из пресета (3" = 23 dBm), без override (чистый cwd).
     run_dir = work / "vtx_default"
     run_dir.mkdir(parents=True, exist_ok=True)

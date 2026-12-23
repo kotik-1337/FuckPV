@@ -151,7 +151,8 @@ typedef enum {
     SCEN_OPTICS_OFF_LOAD,   /* T-166: выключение «Оптики» в UI и загрузка уровня */
     SCEN_OPTICS_OFF_RESUME, /* T-166: выключение «Оптики» в паузе и возврат в полёт */
     SCEN_OFF_RELOAD,        /* T-166: полёт без оптики -> меню -> повторная загрузка */
-    SCEN_BANDO5_OFF         /* T-166: bando + 5" Freestyle при выключенной оптике */
+    SCEN_BANDO5_OFF,        /* T-166: bando + 5" Freestyle при выключенной оптике */
+    SCEN_POST_SCREEN        /* T-171: отдельный экран настроек постобработки */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -1327,19 +1328,17 @@ static const scen_key g_keys_settings_gfx[] = {
     SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT), /* row2 preset */
     SCEN_KEY_PAIR(44, MT_APP_KEY_DOWN),                                        /* row3 reset */
     SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(48, MT_APP_KEY_RIGHT), /* row4 scale */
+    /* T-171: после масштаба — row5 «Постобработка», row6..8 visibility, row9 vsync,
+     * row10 hud, row11 osd, row12 osd_mode, row13 hud_scale, row14 osd_alpha. */
     SCEN_KEY_PAIR(50, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(54, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(58, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(66, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(74, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN), /* row18 vsync */
-    SCEN_KEY_PAIR(78, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(80, MT_APP_KEY_DOWN), /* row19 hud */
-    SCEN_KEY_PAIR(82, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(84, MT_APP_KEY_DOWN), /* row20 osd */
-    SCEN_KEY_PAIR(86, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(88, MT_APP_KEY_DOWN), /* row21 osd_mode */
-    SCEN_KEY_PAIR(90, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(92, MT_APP_KEY_DOWN), /* row22 hud_scale */
-    SCEN_KEY_PAIR(94, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(96, MT_APP_KEY_DOWN), /* row23 osd_alpha */
-    SCEN_KEY_PAIR(98, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(102, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(58, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT), /* row9 vsync */
+    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT), /* row10 hud */
+    SCEN_KEY_PAIR(66, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(68, MT_APP_KEY_RIGHT), /* row11 osd */
+    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_RIGHT), /* row12 osd_mode */
+    SCEN_KEY_PAIR(74, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT), /* row13 hud_scale */
+    SCEN_KEY_PAIR(78, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(80, MT_APP_KEY_RIGHT), /* row14 osd_alpha */
+    SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
 
 /* T-114/T-169: сценарий «gfx-presets» — выбор Competitive, правка масштаба ->
  * Custom, сброс к пресету -> Competitive, ручной выбор Ultra (с
@@ -1357,10 +1356,41 @@ static const scen_key g_keys_gfx_presets[] = {
     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(80, MT_APP_KEY_BACK),
     SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
+/* T-171: сценарий «post-screen» — вход с вкладки «Графика/Видео» (строка 5
+ * «Постобработка»), экран поста: общий переключатель RIGHT (все 9), затем
+ * каждый из 9 индивидуальных переключателей выключается (счётчик 8..0 ->
+ * ВЫКЛ), общий RIGHT/CONFIRM (ВКЛ/ВЫКЛ/ВКЛ), затем только «оптика» -> [1/9],
+ * BACK закрывает экран поста, BACK сохраняет настройки. */
+static const scen_key g_keys_post_screen[] = {
+    SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(16, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(19, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(22, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(25, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(31, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),    /* master: ВЫКЛ/partial -> ВКЛ (9/9) */
+    SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(39, MT_APP_KEY_RIGHT), /* 1 optics */
+    SCEN_KEY_PAIR(42, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(44, MT_APP_KEY_RIGHT), /* 2 vtx */
+    SCEN_KEY_PAIR(47, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_RIGHT), /* 3 grade */
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(54, MT_APP_KEY_RIGHT), /* 4 agc */
+    SCEN_KEY_PAIR(57, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT), /* 5 crt */
+    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT), /* 6 vignette */
+    SCEN_KEY_PAIR(67, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(69, MT_APP_KEY_RIGHT), /* 7 dither */
+    SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(74, MT_APP_KEY_RIGHT), /* 8 saturation */
+    SCEN_KEY_PAIR(77, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(79, MT_APP_KEY_RIGHT), /* 9 ca -> 0/9 */
+    SCEN_KEY_PAIR(82, MT_APP_KEY_UP),       SCEN_KEY_PAIR(84, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(86, MT_APP_KEY_UP),       SCEN_KEY_PAIR(88, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(90, MT_APP_KEY_UP),       SCEN_KEY_PAIR(92, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(94, MT_APP_KEY_UP),       SCEN_KEY_PAIR(96, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(98, MT_APP_KEY_UP),       /* master */
+    SCEN_KEY_PAIR(101, MT_APP_KEY_RIGHT),   /* ВКЛ (9/9) */
+    SCEN_KEY_PAIR(104, MT_APP_KEY_CONFIRM), /* ВЫКЛ (0/9) */
+    SCEN_KEY_PAIR(107, MT_APP_KEY_RIGHT),   /* ВКЛ */
+    SCEN_KEY_PAIR(110, MT_APP_KEY_CONFIRM), /* ВЫКЛ */
+    SCEN_KEY_PAIR(113, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(115, MT_APP_KEY_RIGHT), /* optics -> [1/9] */
+    SCEN_KEY_PAIR(118, MT_APP_KEY_BACK),    /* закрыть экран поста */
+    SCEN_KEY_PAIR(122, MT_APP_KEY_BACK)};   /* выйти из настроек (сохранение) */
 #undef SCEN_KEY_PAIR
 
-/* T-165: сценарий «flight-log» — открыть настройки → вкладка «Интерфейс» →
- * строка 5 «Писать логи полёта» → RIGHT (переключение) → BACK (сохранение). */
 static const scen_key g_keys_flight_log[] = {
     {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
     {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_DOWN, 1},   {13, MT_APP_KEY_DOWN, 0},
@@ -1509,14 +1539,17 @@ static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
 static const scen_key g_keys_optics_off_load[] = {
     {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
     {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    /* T-171: 5 DOWN до row5 «Постобработка» → CONFIRM (открыть экран поста) →
+     * DOWN (row1 «Проход: оптика») → RIGHT (выключить) → BACK (закрыть экран) → BACK (выйти). */
     {16, MT_APP_KEY_DOWN, 1},   {17, MT_APP_KEY_DOWN, 0},   {19, MT_APP_KEY_DOWN, 1},
     {20, MT_APP_KEY_DOWN, 0},   {22, MT_APP_KEY_DOWN, 1},   {23, MT_APP_KEY_DOWN, 0},
     {25, MT_APP_KEY_DOWN, 1},   {26, MT_APP_KEY_DOWN, 0},   {28, MT_APP_KEY_DOWN, 1},
-    {29, MT_APP_KEY_DOWN, 0},   {31, MT_APP_KEY_DOWN, 1},   {32, MT_APP_KEY_DOWN, 0},
-    {35, MT_APP_KEY_RIGHT, 1},  {36, MT_APP_KEY_RIGHT, 0},  {40, MT_APP_KEY_BACK, 1},
-    {41, MT_APP_KEY_BACK, 0},   {44, MT_APP_KEY_UP, 1},     {45, MT_APP_KEY_UP, 0},
-    {48, MT_APP_KEY_CONFIRM, 1}, {49, MT_APP_KEY_CONFIRM, 0}, {54, MT_APP_KEY_CONFIRM, 1},
-    {55, MT_APP_KEY_CONFIRM, 0}};
+    {29, MT_APP_KEY_DOWN, 0},   {31, MT_APP_KEY_CONFIRM, 1}, {32, MT_APP_KEY_CONFIRM, 0},
+    {35, MT_APP_KEY_DOWN, 1},   {36, MT_APP_KEY_DOWN, 0},   {39, MT_APP_KEY_RIGHT, 1},
+    {40, MT_APP_KEY_RIGHT, 0},  {43, MT_APP_KEY_BACK, 1},   {44, MT_APP_KEY_BACK, 0},
+    {47, MT_APP_KEY_BACK, 1},   {48, MT_APP_KEY_BACK, 0},   {52, MT_APP_KEY_UP, 1},
+    {53, MT_APP_KEY_UP, 0},     {56, MT_APP_KEY_CONFIRM, 1}, {57, MT_APP_KEY_CONFIRM, 0},
+    {62, MT_APP_KEY_CONFIRM, 1}, {63, MT_APP_KEY_CONFIRM, 0}};
 
 /* T-166/T-169: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» ->
  * строка 6 «Проход: оптика» -> RIGHT (выключить) -> BACK -> PAUSE -> BACK
@@ -1529,15 +1562,19 @@ static const scen_key g_keys_optics_off_resume[] = {
     {44, MT_APP_KEY_DOWN, 1},    {45, MT_APP_KEY_DOWN, 0},
     {48, MT_APP_KEY_CONFIRM, 1}, {49, MT_APP_KEY_CONFIRM, 0},
     {54, MT_APP_KEY_TAB_NEXT, 1}, {55, MT_APP_KEY_TAB_NEXT, 0},
+    /* T-171: 5 DOWN до row5 → CONFIRM (экран поста) → DOWN (оптика) → RIGHT
+     * (выключить) → BACK (закрыть экран) → BACK (выйти в паузу) → BACK (полёт). */
     {58, MT_APP_KEY_DOWN, 1},    {59, MT_APP_KEY_DOWN, 0},
     {61, MT_APP_KEY_DOWN, 1},    {62, MT_APP_KEY_DOWN, 0},
     {64, MT_APP_KEY_DOWN, 1},    {65, MT_APP_KEY_DOWN, 0},
     {67, MT_APP_KEY_DOWN, 1},    {68, MT_APP_KEY_DOWN, 0},
     {70, MT_APP_KEY_DOWN, 1},    {71, MT_APP_KEY_DOWN, 0},
-    {73, MT_APP_KEY_DOWN, 1},    {74, MT_APP_KEY_DOWN, 0},
-    {77, MT_APP_KEY_RIGHT, 1},   {78, MT_APP_KEY_RIGHT, 0},
-    {82, MT_APP_KEY_BACK, 1},    {83, MT_APP_KEY_BACK, 0},
-    {92, MT_APP_KEY_BACK, 1},    {93, MT_APP_KEY_BACK, 0}};
+    {73, MT_APP_KEY_CONFIRM, 1}, {74, MT_APP_KEY_CONFIRM, 0},
+    {77, MT_APP_KEY_DOWN, 1},    {78, MT_APP_KEY_DOWN, 0},
+    {81, MT_APP_KEY_RIGHT, 1},   {82, MT_APP_KEY_RIGHT, 0},
+    {85, MT_APP_KEY_BACK, 1},    {86, MT_APP_KEY_BACK, 0},
+    {89, MT_APP_KEY_BACK, 1},    {90, MT_APP_KEY_BACK, 0},
+    {99, MT_APP_KEY_BACK, 1},    {100, MT_APP_KEY_BACK, 0}};
 
 /* T-166: MAIN -> LEVELS -> DOWN (bando) -> CONFIRM: bando с пресетом 5"
  * Freestyle по умолчанию (без LEFT/RIGHT выбора пресета). */
@@ -1907,6 +1944,8 @@ static const char *scenario_name(app_scenario s) {
         return "off-reload";
     case SCEN_BANDO5_OFF:
         return "bando5-off";
+    case SCEN_POST_SCREEN:
+        return "post-screen";
     default:
         return "none";
     }
@@ -1975,6 +2014,8 @@ static int scenario_default_frames(app_scenario s) {
     case SCEN_OFF_RELOAD:
     case SCEN_BANDO5_OFF:
         return 150;
+    case SCEN_POST_SCREEN:
+        return 135;
     default:
         return 60;
     }
@@ -5154,6 +5195,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_bando5_off;
         n = sizeof(g_keys_bando5_off) / sizeof(g_keys_bando5_off[0]);
         break;
+    case SCEN_POST_SCREEN:
+        keys = g_keys_post_screen;
+        n = sizeof(g_keys_post_screen) / sizeof(g_keys_post_screen[0]);
+        break;
     case SCEN_RX_BRIDGE:
         keys = g_keys_bf_bridge_start;
         n = sizeof(g_keys_bf_bridge_start) / sizeof(g_keys_bf_bridge_start[0]);
@@ -5396,7 +5441,8 @@ static void usage(FILE *out) {
             "none|stage4|stage4-bando|settings|settings-gfx|gfx-presets|calib|input|quit|"
             "select|snr|restart|dblclick|calreset|calblock|calblock-resume|bindings|hotplug|hotplugcal|"
              "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
-             "rx-bridge|flight-log]\n"
+             "rx-bridge|flight-log|optics-off-load|optics-off-resume|off-reload|bando5-off|"
+             "post-screen]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -5583,6 +5629,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_OFF_RELOAD;
     else if (strcmp(s, "bando5-off") == 0 || strcmp(s, "bando5_off") == 0)
         *out = SCEN_BANDO5_OFF;
+    else if (strcmp(s, "post-screen") == 0 || strcmp(s, "post_screen") == 0)
+        *out = SCEN_POST_SCREEN;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else

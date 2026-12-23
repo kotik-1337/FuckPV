@@ -619,7 +619,100 @@ static void test_t169_window_params_independent_of_presets(void) {
           "T-169: null settings rejected");
 }
 
+/* T-171: постобработка — 9 элементов (3 прохода + 6 эффектов), согласовано с
+ * T-173; канонизация master/masks, roundtrip settings_graphics.json, Custom. */
+static void test_t171_post_helpers_and_json(void) {
+    ui_gfx_settings s, out;
+    char buf[8192];
+    size_t len = 0u;
+    char err[160];
+    uint8_t i;
+
+    ui_gfx_defaults(&s);
+    CHECK(UI_GFX_POST_TOTAL == 9u, "T-171: post toggle total N=9");
+    CHECK(ui_gfx_post_count(&s) == 2u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL,
+          "T-171: Performance defaults = [2/9]");
+    ui_gfx_post_set_all(&s, 1);
+    CHECK(ui_gfx_post_count(&s) == 9u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_ON &&
+              s.post_enabled == 1u && s.post_passes == UI_GFX_POST_PASS_ALL &&
+              s.post_effects == UI_GFX_POST_FX_ALL,
+          "T-171: set_all ON enables all 9");
+    for (i = 0u; i < 9u; i++) {
+        CHECK(ui_gfx_post_item_get(&s, i) == 1, "T-171: all 9 items on");
+        CHECK(ui_gfx_post_item_key(i)[0] != '\0', "T-171: item title key");
+    }
+    ui_gfx_post_set_all(&s, 0);
+    ui_gfx_clamp(&s);
+    CHECK(ui_gfx_post_count(&s) == 0u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_OFF &&
+              s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
+          "T-171: set_all OFF disables all 9 and clears masks");
+
+    /* Канонизация: post_enabled=false обнуляет биты; enabled=true с пустыми
+     * масками эффективно ВЫКЛ/NO_POST. */
+    s.post_enabled = 0u;
+    s.post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
+    s.post_effects = (uint8_t)UI_GFX_POST_FX_ALL;
+    ui_gfx_clamp(&s);
+    CHECK(s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u &&
+              ui_gfx_post_count(&s) == 0u,
+          "T-171: clamp canonicalizes master OFF -> masks 0");
+    s.post_enabled = 1u;
+    s.post_passes = 0u;
+    s.post_effects = 0u;
+    ui_gfx_clamp(&s);
+    CHECK(s.post_enabled == 0u && ui_gfx_post_count(&s) == 0u,
+          "T-171: clamp canonicalizes enabled with 0 items -> OFF");
+
+    /* Включение любого индивидуального делает общий активным. */
+    ui_gfx_post_set_all(&s, 0);
+    ui_gfx_clamp(&s);
+    ui_gfx_post_item_toggle(&s, 4u); /* crt */
+    CHECK(s.post_enabled == 1u && ui_gfx_post_count(&s) == 1u &&
+              ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL &&
+              s.quality == 2u,
+          "T-171: individual CRT toggle activates master, [1/9], HIGH quality");
+    ui_gfx_normalize(&s);
+    CHECK(s.preset == UI_GFX_PRESET_CUSTOM, "T-171: post edit -> Custom");
+    ui_gfx_post_item_toggle(&s, 4u);
+    CHECK(s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
+          "T-171: last individual off -> master OFF/NO_POST");
+
+    /* JSON roundtrip: частичное [3/9] (passes optics+vtx, effect ca). */
+    ui_gfx_defaults(&s);
+    ui_gfx_post_set_all(&s, 0);
+    ui_gfx_post_item_toggle(&s, 0u);
+    ui_gfx_post_item_toggle(&s, 1u);
+    ui_gfx_post_item_toggle(&s, 8u);
+    ui_gfx_normalize(&s);
+    CHECK(ui_gfx_post_count(&s) == 3u && s.post_enabled == 1u, "T-171: partial [3/9] setup");
+    CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0, "T-171: build json");
+    CHECK(strstr(buf, "\"post_enabled\": true") != NULL, "T-171: json post_enabled true");
+    CHECK(strstr(buf, "\"post_optics\": true") != NULL &&
+              strstr(buf, "\"post_vtx\": true") != NULL &&
+              strstr(buf, "\"post_grade\": false") != NULL &&
+              strstr(buf, "\"fx_agc\": false") != NULL && strstr(buf, "\"fx_ca\": true") != NULL,
+          "T-171: json 9 individual fields");
+    memset(&out, 0, sizeof(out));
+    err[0] = '\0';
+    CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0, "T-171: parse json");
+    CHECK(out.post_enabled == 1u && out.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
+              out.post_effects == UI_GFX_POST_FX_CA && ui_gfx_post_count(&out) == 3u,
+          "T-171: json roundtrip preserves partial [3/9]");
+    CHECK(preset_fields_eq(&out, &s), "T-171: roundtrip preset fields equal");
+
+    /* JSON: post_enabled=false с включёнными элементами -> эффективно 0/9. */
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"custom\",\"base_preset\":\"performance\","
+              "\"settings\":{\"post_enabled\":false,\"post_optics\":true,\"fx_crt\":true}}",
+              &out, err, sizeof(err)) == 0,
+          "T-171: parse master-off json");
+    CHECK(out.post_enabled == 0u && out.post_passes == 0u && out.post_effects == 0u &&
+              ui_gfx_post_count(&out) == 0u,
+          "T-171: master-off json canonicalized to 0/9");
+}
+
 int main(void) {
+    test_t171_post_helpers_and_json();
     test_defaults_and_presets();
     test_t169_window_params_independent_of_presets();
     test_t159_camera_fov_tilt();
