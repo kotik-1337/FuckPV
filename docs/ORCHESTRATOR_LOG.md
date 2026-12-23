@@ -2163,3 +2163,12 @@
 - decisions: Зафиксированы продуктовые решения PO: dual-format (YAML авторский + JSON сохранён) и приоритет размера/токенов; решения об имени файла, профиле anchors, комментариях, парсере и `sha256` preview пока не приняты — направлены пояснения с рекомендациями по умолчанию. Код, `levels/`, `research/`, `include/mt_api/`, `main` не изменялись
 - next: Дождаться ответа PO по открытым вопросам → ADR на парсер/зависимость → задача реализации загрузчика (PR в `hy4-yaml-research`)
 - refs: RESEARCH-001-hy4-yaml-research; RESEARCH-10; L-002-hy4-yaml-research; PR #164; docs/current_research/01_yaml_levels-hy4-yaml-research/report.md §10
+
+## L-004-hy4-yaml-research — 2026-12-23 — Решения PO по пунктам 1, 2, 4, 5, 6; пункт 3 (профиль anchors) запрошено пояснить
+- actor: orchestrator (opencode/hy4-flash-free/high, ветка `hy4-yaml-research`)
+- task: Зафиксировать ответы PO 2026-12-23: `level.yaml`; «как рекомендуется» для приоритета dual-format и `sha256` preview; комментарии разрешить; вендоринг PyYAML; по профилю anchors/aliases PO запросил пояснение (решение отложено)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: docs-only; сверка с `report.md` §3.3/§4.5/§6.2/§10 и `measurements.json`; `python scripts/check_mojibake.py`, `git diff --check` — см. финальный коммит
+- decisions: Авторский файл — `level.yaml`, `level.json` сохраняется; при dual-format явный путь/формат без тихого автопоиска, по имени уровня без расширения — `level.yaml`, `check-source` сверяет выбранный вход с `.mtlvl`; комментарии `#` разрешены (не влияют на `canonical_json`/`source_hash`); парсер — вендоринг чистого Python PyYAML 6.0.5 (MIT, ~218,6 кБ) + restricted-обёртка, оформляется ADR; `mtool preview --report` — `sha256` от `canonical_json` (формато-независимый отчёт). Профиль anchors/aliases остаётся открытым: направлено пояснение с тремя профилями (без anchors / порог 80–120 Б / порог 40 Б). Код, `levels/`, `research/`, `include/mt_api/`, `main` не изменялись
+- next: Дождаться выбора профиля anchors от PO → ADR на парсер/зависимость → задача реализации загрузчика отдельным PR в `hy4-yaml-research`
+- refs: RESEARCH-001-hy4-yaml-research; L-003-hy4-yaml-research; PR #164; docs/current_research/01_yaml_levels-hy4-yaml-research/report.md §4.5, §6.2, §10
