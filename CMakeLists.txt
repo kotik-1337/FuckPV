@@ -1435,6 +1435,11 @@ if(MT_BUILD_TESTS)
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_cli.py"
             --tools "${CMAKE_SOURCE_DIR}/tools")
 
+  # T-156: deterministic YAML emitter with anchors/aliases (>=75 B subtrees).
+  add_test(NAME level_yaml_dump_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_dump.py"
+            --tools "${CMAKE_SOURCE_DIR}/tools")
+
   add_test(NAME mtool_gen_texture_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_gen_texture.py"
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
