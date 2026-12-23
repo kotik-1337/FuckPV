@@ -1425,3 +1425,40 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   Golden UI обновлён только для FLIGHT (`0x75665428bb6a3955`) из-за новой надписи камеры в плашке.
 - **Границы:** живой ввод PO/реальный пульт не проверялись (синтетические клавиши/сценарий);
   golden симуляции/паритет CR↔BF не затронуты (FOV/tilt — только презентация).
+
+### T-161 (2026-12-23): FPS за скользящее окно ~500 мс и показ FPS в заголовке MAIN
+
+- **Окно 500 мс (`src/app/app_fps_window.h/.c`, unit `app_fps_window_unit`).**
+  `ui_fps_est` больше не среднее за всю сессию: в оконном цикле `mt_app` метки кадров
+  (после swap) подаются в `app_fps_window_push(&fps_win, last_frame_ns)`; оценка — число
+  интервалов между метками в окне `[now − 500 мс, now]` / прошедшее время (целочисленное
+  `intervals*1e9/elapsed`, округление до целого). Граница окна — последняя метка `≤ cutoff`
+  (чтобы окно покрывало ~500 мс); при истории `< 500 мс` используется доступное окно
+  (старшая метка). Пока период `< 50 мс` (`APP_FPS_WINDOW_MIN_SPAN_NS`) возвращается пустое
+  значение/последняя оценка — без скачков на первых кадрах. Разрыв `> 2 с` (пауза/сворачивание)
+  не считается границей окна — после resume оценка восстанавливается за ~500 мс. Дубликат/немонотонная
+  метка не ломает окно (возвращается последняя оценка). Кольцо на `APP_FPS_WINDOW_CAP=256`
+  меток (500 мс при ~500 FPS), аллокаций нет. Итоговая сводка perf (`fps`/`ms` в `print_summary`)
+  по-прежнему считает среднее за прогон; физика/детерминизм/рендер-детерминизм не затронуты.
+- **Тесты.** `tests/unit/test_app_fps_window.c` (`app_fps_window_unit`, 22 проверки):
+  пустое окно/дубликаты, 60/30/120/144 FPS, смена 60→120 (rolling, не среднее), 1 кадр/с
+  (граница ≤ cutoff), пауза 10 с (оценка не прилипает), немонотонность, джиттер 10/20 мс,
+  длинная сессия 5000 кадров (кольцо ограничено), NULL/ноль. `ui_layer_unit` расширен
+  `test_t161_header_fps`; `mt_app_e2e`/`mt_app_smoke` без изменений.
+- **Проверки (Windows GCC 16.2.0 MinGW, Release/Ninja, cleanroom headless без SDL,
+  `C:\Users\Kot\AppData\Local\Temp\gigatool\build-t161-clean`):** configure/build PASS;
+  `ctest -LE slow -j4` **70/70 PASS** (2 ожидаемых SKIP: `mt_app_gl_smoke` без SDL,
+  `flight_control_parity_compare_fast` без peer); `mt_app_e2e` PASS, `ui_layer_unit` PASS,
+  `app_fps_window_unit` PASS, `app_graphics_unit` PASS; `check_deps` OK (14),
+  `check_flags` OK (32, gcc), `check_symbols --platform windows` OK (9 библиотек, 69 422
+  инструкции), `check_mojibake` OK (721 файл, 140 бинарных), `git diff --check` чисто;
+  `clang-format` по новым файлам OK (предсуществующие отклонения старых файлов не трогались).
+  BF (`clang-cl` 23.1.3 + `lld-link`, headless, `MT_FC_BACKEND=betaflight`,
+  `C:\Users\Kot\AppData\Local\Temp\gigatool\build-t161-bf`): configure/build PASS;
+  `ctest -LE slow -j4` **79/79 PASS** (те же 2 ожидаемых SKIP); `check_flags` OK (141,
+  clang-cl), `check_symbols --platform windows` OK (10 библиотек, 146 552 инструкции),
+  `check_mojibake` OK (721), `git diff --check` чисто; `mt_app_e2e`, `ui_layer_unit`,
+  `app_fps_window_unit`, `app_graphics_unit` PASS; `det_*`/golden CR↔BF не изменились.
+- **Границы:** реальный GL/SDL-прогон окна и ручной визуальный контроль заголовка MAIN
+  локально не выполнялись (headless-сборка без SDL); `include/mt_api/*`, `research/`,
+  `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись.

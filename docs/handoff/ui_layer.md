@@ -637,3 +637,20 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   остальные golden без изменений. `test_t159_camera_fov_tilt` в `tests/unit/test_ui_layer.c`:
   дефолты/клампы/независимость от пресета, строки DRONE и шаг, плашка RU/EN, скрытый FPS,
   `ui_camera_state_set`, HUD 125 %, 640×360. `ui_layer_unit` PASS (1159 checks).
+
+## 18. T-161 — FPS в заголовке MAIN после `RU/EN · OSD 30×16 · F3` (2026-12-23)
+
+- **Где показывается (`src/ui/ui_draw_screens.c`).** В `ui_d_header` MAIN справа выводится
+  базисная подпись `RU/EN · OSD 30×16 · F3`; при `ctx->settings.show_fps=1` к ней справа
+  добавляется ` · <N> FPS` (тот же формат, что в плашке FLIGHT; `perf_fps=0` → `60 FPS`).
+  При `show_fps=0` заголовок MAIN не меняется. Подпись `RU/EN · OSD 30×16 · F3` встречается
+  только на MAIN; на других экранах заголовок не дополнялся (FLIGHT использует собственную
+  верхнюю плашку и не дублирует FPS). Формат числа — целочисленный `ui_fmt_int` (RU/EN
+  идентичен, без локале-зависимости); правый край — `1152` px safe-area, проверено 1280×720
+  и 640×360 без overflow/dropped.
+- **Общий формат.** Приватный helper `ui_fps_text()` в `ui_draw_screens.c` используется и
+  для MAIN-заголовка, и для плашки FLIGHT (`<N> FPS`).
+- **Golden/тесты.** Golden-хеши не менялись (дефолт `show_fps=0`). Добавлен `test_t161_header_fps`
+  в `tests/unit/test_ui_layer.c`: скрыт при `show_fps=0`, показан после базовой подписи при
+  `show_fps=1` (144 FPS, RU/EN), fallback 60, 640×360 без dropped, детерминизм ×2, FLIGHT без
+  дублирования и без заголовка MAIN. `ui_layer_unit` PASS; `include/mt_api/ui_layer.h` не менялся.
