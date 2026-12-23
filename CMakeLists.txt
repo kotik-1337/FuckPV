@@ -630,6 +630,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_ui_assets.c
     src/app/app_level_colliders.c
     src/app/app_loading.c
+    src/app/app_fps_window.c
     src/app/app_flight_log.c
     src/app/app_bf_bridge.c)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
@@ -1122,6 +1123,17 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_loading PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_loading_unit COMMAND test_app_loading)
+  # T-161: скользящее окно 500 мс для оценки FPS в UI (синтетические кадры).
+  add_executable(test_app_fps_window
+    tests/unit/test_app_fps_window.c
+    src/app/app_fps_window.c)
+  target_include_directories(test_app_fps_window PRIVATE src/app)
+  set_target_properties(test_app_fps_window PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_fps_window PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_fps_window_unit COMMAND test_app_fps_window)
   # T-151: диагностический CSV-лог полёта (формат/шаг/лимит/сегменты/meta.json).
   add_executable(test_app_flight_log
     tests/unit/test_app_flight_log.c

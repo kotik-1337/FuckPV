@@ -27,6 +27,7 @@
 #include "app_graphics.h"
 #include "app_level_colliders.h"
 #include "app_loading.h"
+#include "app_fps_window.h"
 #include "app_flight_log.h"
 #include "app_settings.h"
 #include "app_ui_assets.h"
@@ -5885,8 +5886,10 @@ int main(int argc, char **argv) {
         int height = o->height;
         int need_capture = 0;
         app_profile prof;
+        app_fps_window fps_win;
 
         memset(&prof, 0, sizeof(prof));
+        app_fps_window_reset(&fps_win);
         prof.enabled = o->profile;
         app_cpu_prof_reset(o->profile_cpu);
         for (;;) {
@@ -6026,11 +6029,9 @@ int main(int argc, char **argv) {
             if (rendered == 1u)
                 first_ns = now;
             last_frame_ns = mt_app_now_ns();
-            if (last_frame_ns > first_ns && rendered > 1u) {
-                double elapsed = (double)(last_frame_ns - first_ns) / 1e9;
-                if (elapsed > 0.0)
-                    ctx.ui_fps_est = (uint32_t)((double)(rendered - 1u) / elapsed);
-            }
+            /* T-161: UI-оценка FPS — скользящее окно ~500 мс, а не среднее за сессию.
+             * Итоговая сводка perf (fps/ms ниже) остаётся средним за прогон. */
+            ctx.ui_fps_est = app_fps_window_push(&fps_win, last_frame_ns);
             if (target_set && target > 0 && rendered >= (uint32_t)target) {
                 break;
             }
