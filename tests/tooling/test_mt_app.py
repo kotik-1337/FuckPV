@@ -2918,7 +2918,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("CAL_COMPLETED result=0" in out, "e2e calib: wizard did not complete ok")
     chk.check("REQUEST bits=0x000a0000" in out, "e2e calib: SAVE|SAVE_HID_PROFILE req")
     chk.check("HID_PROFILE_SAVED" in out and "ok=1" in out, "e2e calib: profile save failed")
-    chk.check("CALIBRATION_SAVED path=settings_calibration.json ok=1" in out,
+    chk.check("CALIBRATION_SAVED path=" in out and "settings_calibration.json ok=1" in out,
               "e2e calib: calibration save failed")
     chk.check("SCREEN from=settings to=calibration" in out, "e2e calib: calibration not opened")
     chk.check("SCREEN from=calibration to=settings" in out, "e2e calib: calibration back")
@@ -3012,7 +3012,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     r = run([app, "--headless", "--frames", "2", "--settings", str(cal_settings),
              "--hid-profile", str(hid_out)], work, timeout=60)
     chk.check(r.returncode == 0, f"e2e calib: calibration load rc={r.returncode}: {r.stderr.strip()}")
-    chk.check("CALIBRATION_LOADED path=settings_calibration.json ok=1 migrated=0 skipped=0"
+    chk.check("CALIBRATION_LOADED path=" in out and "settings_calibration.json ok=1 migrated=0 skipped=0"
               in r.stdout, "e2e calib: calibration not loaded")
     chk.check("calibration_loaded=1" in r.stdout, "e2e calib: summary calibration_loaded")
     # corrupt calibration is validated/ignored without breaking startup
@@ -3157,12 +3157,13 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         reset_out.unlink()
     settings_before = settings.read_text(encoding="utf-8")
     r = run([app, "--headless", "--scenario", "calreset", "--frames", "80",
-             "--settings", str(settings), "--hid-profile", str(hid_out),
+             "--settings", str(settings), "--calibration", str(cal_file),
+             "--hid-profile", str(hid_out),
              "--hid-profile-out", str(reset_out)], work, timeout=120)
     out = r.stdout
     chk.check(r.returncode == 0, f"e2e calreset rc={r.returncode}: {r.stderr.strip()}")
     chk.check("REQUEST bits=0x000a0000" in out, "e2e calreset: SAVE|SAVE_HID_PROFILE req")
-    chk.check("CALIBRATION_SAVED path=settings_calibration.json ok=1" in out,
+    chk.check("CALIBRATION_SAVED path=" in out and "settings_calibration.json ok=1" in out,
               "e2e calreset: calibration save failed")
     chk.check("HID_PROFILE_SAVED path=" in out and "ok=1" in out,
               "e2e calreset: profile save failed")

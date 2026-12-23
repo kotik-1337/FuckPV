@@ -324,15 +324,19 @@ def main() -> int:
     chk.check(max(means) - min(means) < 0.02,
               f"full-thr: motor asymmetry mean={means}")
 
-    # 3) --flight-log без значения => output/logs/<datetime>/flight.csv в cwd.
+    # 3) --flight-log без значения => output/logs/<datetime>/flight.csv
+    # относительно каталога mt_app (T-174, не cwd).
     d = work / "default_path"
     d.mkdir()
+    app_dir = Path(app).resolve().parent
+    out_dir = app_dir / "output" / "logs"
+    if out_dir.is_dir():
+        shutil.rmtree(out_dir)
     r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
              "--width", "320", "--height", "180", "--no-save", "--flight-log"],
             d, timeout=120)
     chk.check(r.returncode == 0, f"default path rc={r.returncode}")
-    out_dir = d / "output" / "logs"
-    chk.check(out_dir.is_dir(), "default path: output/logs not created")
+    chk.check(out_dir.is_dir(), "default path: output/logs not created next to mt_app")
     if out_dir.is_dir():
         sess = find_session(out_dir)
         chk.check(DATE_RE.match(sess.name) is not None, f"default path: bad dirname {sess.name}")

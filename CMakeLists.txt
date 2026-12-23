@@ -632,20 +632,33 @@ if(NOT EMSCRIPTEN)
     src/app/app_loading.c
     src/app/app_fps_window.c
     src/app/app_flight_log.c
+    src/app/app_levels.c
+    src/app/app_paths.c
     src/app/app_bf_bridge.c)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
     src/platform/hid src/core/physics src/fc_sitl/bf_host)
   target_link_libraries(mt_app PRIVATE render_retro video_link camera
     core_physics fc_sitl core_math mt_api mt_window_sdl ui_layer platform_hid)
+  # T-174: runtime-ресурсы разрешаются относительно каталога mt_app;
+  # compile-time абсолютные пути сюда НЕ передаются.
   target_compile_definitions(mt_app PRIVATE
     _CRT_SECURE_NO_WARNINGS
-    MT_DEFAULT_LEVEL="${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
-    MT_DEFAULT_PRESET="${CMAKE_CURRENT_SOURCE_DIR}/presets/drone_5_freestyle.json"
-    MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets"
-    MT_LEVELS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/levels"
-    MT_ASSETS_UI_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/ui"
+    MT_DEFAULT_PRESET="presets/drone_5_freestyle.json"
+    MT_PRESETS_DIR="presets"
+    MT_LEVELS_DIR="levels"
+    MT_ASSETS_UI_DIR="assets/ui"
     MT_APP_VERSION="${PROJECT_VERSION}"
     MT_APP_GIT_COMMIT="${MT_APP_GIT_COMMIT}")
+  # T-174: вся сборка складывается в одну папку рядом с mt_app: levels/,
+  # presets/, assets/ui/. Работает при переносе/переименовании папки сборки.
+  add_custom_command(TARGET mt_app POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/levels" "$<TARGET_FILE_DIR:mt_app>/levels"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/presets" "$<TARGET_FILE_DIR:mt_app>/presets"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui" "$<TARGET_FILE_DIR:mt_app>/assets/ui"
+    COMMENT "Staging runtime data next to mt_app (levels, presets, assets/ui)")
   if(MT_FC_BACKEND STREQUAL "cleanroom")
     target_compile_definitions(mt_app PRIVATE MT_FC_BACKEND_CLEANROOM=1)
   elseif(MT_FC_BACKEND STREQUAL "betaflight")
@@ -677,10 +690,11 @@ add_executable(mt_sim
   src/app/mt_sim_fc.c
   src/app/mt_replay.c
   src/app/mt_default_desc.c
-  src/app/mt_preset.c)
+  src/app/mt_preset.c
+  src/app/app_paths.c)
 target_include_directories(mt_sim PRIVATE src/app src/core/math)
 target_link_libraries(mt_sim PRIVATE core_math core_physics fc_sitl mt_api)
-target_compile_definitions(mt_sim PRIVATE MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets")
+target_compile_definitions(mt_sim PRIVATE MT_PRESETS_DIR="presets")
 if(MT_FC_BACKEND STREQUAL "cleanroom")
   target_compile_definitions(mt_sim PRIVATE MT_FC_BACKEND_CLEANROOM=1)
 elseif(MT_FC_BACKEND STREQUAL "betaflight")
@@ -1622,7 +1636,26 @@ if(MT_BUILD_TESTS)
     endif()
   endif()
 
+  # T-174: динамическое обнаружение уровней/метаданных (без правок C-кода).
+  add_executable(test_app_levels tests/unit/test_app_levels.c
+    src/app/app_levels.c src/app/app_paths.c)
+  target_include_directories(test_app_levels PRIVATE src/app)
+  set_target_properties(test_app_levels PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_levels PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_levels_unit COMMAND test_app_levels)
+
   if(TARGET mt_app)
+    # T-174: портативность (перенос папки сборки/другой cwd/новая папка уровня),
+    # отсутствие абсолютных compile-time путей в выводе и упаковка.
+    add_test(NAME portable_dist_test
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_portable_dist.py"
+              --app "$<TARGET_FILE:mt_app>"
+              --source-root "${CMAKE_SOURCE_DIR}"
+              --presets-dir "${CMAKE_CURRENT_SOURCE_DIR}/presets"
+              --workdir "${CMAKE_CURRENT_BINARY_DIR}/portable_dist_work")
     # T-075: headless-smoke mt_app (без окна/GL) и опциональный реальный GL
     # smoke/скриншот (нет SDL/дисплея -> SKIP 77, если не MT_APP_REQUIRE_GL=1).
     add_test(NAME mt_app_smoke

@@ -1603,3 +1603,28 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Проверки:** см. корневой отчёт задачи (cleanroom clang-cl 20.1.8, `app_graphics_unit`,
   `ui_layer_unit`, `mt_app_e2e`, полная сборка/тесты). `include/mt_api/*`, `research/`,
   `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись; golden не затронуты.
+
+## T-174: переносимые пути и динамические уровни
+
+- `src/app/app_paths.c/.h` — единый каталог исполняемого файла (Windows
+  `GetModuleFileNameA`, Linux `/proc/self/exe`, macOS `_NSGetExecutablePath`,
+  Emscripten fallback `.`), `app_paths_resolve*`/`join`/`dirname`, `--data-dir`.
+- `src/app/app_levels.c/.h` — сканирование `levels/` рядом с `mt_app`: метаданные из
+  `level.json` (`meta`) с fallback на `level.yaml` (id/name/description/mode/
+  difficulty/tags), выбор `<id>.mtlvl`/`<папка>.mtlvl`/первого `.mtlvl`, детерминированная
+  сортировка по difficulty/id, пропуск битых папок без падения.
+- `mt_app`: убраны абсолютные дефайны `MT_DEFAULT_LEVEL/MT_*_DIR`; default-пути
+  (`settings_ui.json`, калибровка, HID-профиль/out, пресеты, `assets/ui`, `output/logs`,
+  BF NVM/OSD font) разрешаются от каталога mt_app; `--level <id|file>` ищет id через
+  метаданные; в логе `LEVELS dir=.. count=..` и `LEVEL_META ...` для диагностики.
+- `ui_layer` (приватный `ui_ext.h`): `ui_levels_set/count/get/name`; экран LEVELS строит
+  карточки и прокрутку по динамическому списку (без `levels.ring_*`/`levels.bando_*`);
+  хардкод-ключи удалены из `ui_text.c`; `ui_levels_set` ограничивает UI_MAX_ROWS.
+- `mt_sim`: `MT_PRESETS_DIR="presets"` (относительно), поиск пресетов относительно
+  exe/данных с fallback на cwd.
+- `CMakeLists.txt`: post-build staging `levels/`, `presets/`, `assets/ui/` рядом с
+  `mt_app`; новые тесты `app_levels_unit` и `portable_dist_test`.
+- Тесты обновлены под новые пути: `test_ui_layer.c` задаёт тестовую фикстуру уровней;
+  `test_mt_app.py`/`test_flight_log_e2e.py` учитывают пути относительно exe/настроек.
+
+Проверки: cleanroom `ctest -LE slow -j4` 76/76 PASS; betaflight clang-cl — см. отчёт T-174.

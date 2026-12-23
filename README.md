@@ -58,10 +58,40 @@ python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 (или `mtool emit-yaml`): anchors/aliases только для повторяющихся поддеревьев канонического JSON
 ≥75 Б, имена `a0`, `a1`, …; `--no-anchors` даёт plain `safe_dump` (эталон `bando-level.yaml`).
 
+## Переносимая сборка и уровни (T-174)
+
+`mt_app` не содержит абсолютных compile-time путей: все runtime-ресурсы разрешаются
+относительно каталога исполняемого файла (`GetModuleFileNameA` на Windows,
+`/proc/self/exe` на Linux, `_NSGetExecutablePath` на macOS, fallback `.` для WASM):
+
+- `levels/`, `presets/`, `assets/ui/` — рядом с `mt_app.exe`;
+- `settings_ui.json`, `settings_graphics.json`, `settings_hid.json`,
+  `settings_calibration.json`, `input_profile_custom.json`, `betaflight_eeprom.bin`,
+  `betaflight_osd_font.bin` — рядом с `mt_app.exe` (если явно не заданы CLI-флагами);
+- логи полёта по умолчанию — `<каталог mt_app>/output/logs` (при явном `--settings`
+  каталог берётся рядом с файлом настроек).
+
+`--data-dir <dir>` позволяет переопределить каталог данных (levels/presets/assets/ui).
+CMake post-build автоматически складывает `levels/`, `presets/`, `assets/ui/` в папку
+с `mt_app` — папку сборки можно переименовать/перенести и запускать из любого cwd.
+
+Список уровней и метаданные не зашиты в программе: `mt_app` сканирует `levels/`
+(подпапки уровней), читает `level.json` (`meta`: `id`, `name`, `description`, `mode`,
+`difficulty`, `tags`) с fallback на `level.yaml`/имя папки и выбирает `*.mtlvl`
+(приоритет `<id>.mtlvl`, затем `<папка>.mtlvl`). Отсутствующий/повреждённый уровень
+пропускается без падения; UI экрана LEVELS строится по найденному списку. Уровни
+сортируются детерминированно по `difficulty`, затем по `id`. `--level <id|file>`
+принимает id метаданных или путь; сценарии ищут уровень через метаданные.
+
+```
+mt_app --help
+mt_app --data-dir <dir> --level <id|file> --preset <file|3|5|7>
+```
+
 ## Логи полёта
 По умолчанию запись диагностического лога **выключена** (настройки → «Интерфейс» → «Писать логи
 полёта» = ВЫКЛ; ключ `"flight_log"` в `settings_ui.json`, отсутствие поля в старых файлах = ВЫКЛ).
-При включении `mt_app` пишет `output/logs/<YYYYMMDD-HHMMSS>/flight.csv` и `meta.json` (Betaflight —
-рядом `flight.bbl`). Явные CLI-флаги `--flight-log[=<dir>]` / `--no-flight-log` имеют приоритет над
+При включении `mt_app` пишет `<каталог mt_app>/output/logs/<YYYYMMDD-HHMMSS>/flight.csv` и `meta.json` (Betaflight —
+рядом `flight.bbl`; при явном `--settings` — рядом с файлом настроек). Явные CLI-флаги `--flight-log[=<dir>]` / `--no-flight-log` имеют приоритет над
 настройкой; `--flight-log-rate`, `--flight-log-max-rows`, `--blackbox`, `--blackbox-out` — как
 раньше. Подробности — `docs/handoff/mt_app.md` (T-151, T-165).

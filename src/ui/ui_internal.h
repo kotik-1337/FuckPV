@@ -355,6 +355,10 @@ struct ui_ctx {
     uint8_t detect_conflict_func;
     uint8_t detect_conflict_reason; /* 0 none, 1 channel busy, 2 channel unknown */
 
+    /* T-174: динамический список уровней из метаданных levels/ (UI-local). */
+    ui_level_desc levels[UI_MAX_LEVELS];
+    uint32_t level_count;
+
     /* baseline facade */
     mt_tick_t facade_tick;
     uint8_t facade_cms;
@@ -401,7 +405,7 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st);
 void ui_focus_set(struct ui_ctx *ctx, ui_state *st, uint16_t new_focus, mt_tick_t tick);
 void ui_focus_move(struct ui_ctx *ctx, ui_state *st, int delta, mt_tick_t tick);
 void ui_focus_page(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick);
-uint16_t ui_focus_count_for(ui_screen s, uint8_t tab);
+uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab);
 void ui_tab_set(struct ui_ctx *ctx, ui_state *st, uint8_t new_tab, mt_tick_t tick);
 void ui_modal_content_info(ui_modal m, const char **title_key, const char **body_key,
                            const char **hint_key);

@@ -229,12 +229,47 @@ static void ui_libc_free(void *ctx, void *ptr) {
 
 /* ------------------------------------------------------------------ state */
 
-uint16_t ui_focus_count_for(ui_screen s, uint8_t tab) {
+void ui_levels_set(struct ui_ctx *ctx, const ui_level_desc *levels, uint32_t count) {
+    uint32_t i;
+    if (!ctx)
+        return;
+    if (!levels)
+        count = 0u;
+    if (count > UI_MAX_LEVELS)
+        count = UI_MAX_LEVELS;
+    if (count > UI_MAX_ROWS)
+        count = UI_MAX_ROWS;
+    memset(ctx->levels, 0, sizeof(ctx->levels[0]) * UI_MAX_LEVELS);
+    for (i = 0u; i < count; i++)
+        ctx->levels[i] = levels[i];
+    ctx->level_count = count;
+}
+
+uint32_t ui_levels_count(const struct ui_ctx *ctx) {
+    return ctx ? ctx->level_count : 0u;
+}
+
+const ui_level_desc *ui_levels_get(const struct ui_ctx *ctx, uint32_t index) {
+    if (!ctx || index >= ctx->level_count)
+        return NULL;
+    return &ctx->levels[index];
+}
+
+const char *ui_levels_name(const struct ui_ctx *ctx, uint32_t index) {
+    const ui_level_desc *d = ui_levels_get(ctx, index);
+    return (d && d->name[0]) ? d->name : NULL;
+}
+
+uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) {
     switch (s) {
     case UI_SCREEN_MAIN:
         return 3u;
-    case UI_SCREEN_LEVELS:
-        return 2u;
+    case UI_SCREEN_LEVELS: {
+        uint32_t n = ctx ? ctx->level_count : 0u;
+        if (n > UI_MAX_ROWS)
+            n = UI_MAX_ROWS;
+        return (uint16_t)n;
+    }
     case UI_SCREEN_GARAGE:
         return 3u;
     case UI_SCREEN_FLIGHT:
@@ -271,7 +306,7 @@ int ui_settings_row_count(int tab) {
 uint16_t ui_screen_focus_count(const ui_state *st) {
     if (!st)
         return 0u;
-    return ui_focus_count_for(st->screen, st->tab);
+    return ui_focus_count_for(NULL, st->screen, st->tab);
 }
 
 uint16_t ui_screen_visible_rows(const ui_state *st) {
@@ -331,7 +366,7 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
     st->tab_count = tc;
     if (st->tab >= tc)
         st->tab = (uint8_t)(tc - 1u);
-    fc = ui_focus_count_for(st->screen, st->tab);
+    fc = ui_focus_count_for(ctx, st->screen, st->tab);
     if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen) {
         /* T-171: отдельный экран постобработки — 10 строк без скролла. */
         fc = UI_POST_ROW_COUNT;
