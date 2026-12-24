@@ -5,6 +5,9 @@
  * маски, backpressure с частичной записью без потерь/дублей байт.
  */
 #ifndef _WIN32
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 #endif
 
