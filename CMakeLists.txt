@@ -1240,6 +1240,26 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_bf_bridge PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_bf_bridge_test COMMAND test_app_bf_bridge)
+  if(MT_FC_BACKEND STREQUAL "betaflight")
+    # T-183: транспорт MSP-моста — raw TCP + WebSocket (RFC6455), 16/64-бит
+    # исходящие фреймы, backpressure.
+    add_executable(test_fc_bridge_transport
+      tests/unit/test_fc_bridge_transport.c
+      src/app/fc_bridge_transport.c)
+    target_include_directories(test_fc_bridge_transport PRIVATE src/app)
+    if(WIN32)
+      target_link_libraries(test_fc_bridge_transport PRIVATE ws2_32)
+    else()
+      set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
+        COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
+    endif()
+    set_target_properties(test_fc_bridge_transport PROPERTIES
+      C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MT_WERROR)
+      target_compile_options(test_fc_bridge_transport PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+    endif()
+    add_test(NAME fc_bridge_transport_test COMMAND test_fc_bridge_transport)
+  endif()
   # T-073: platform_hid unit test (виртуальный/инъекционный бэкенд; публичный контракт).
   add_executable(test_platform_hid tests/unit/test_platform_hid.c)
   target_include_directories(test_platform_hid PRIVATE src/platform/hid)

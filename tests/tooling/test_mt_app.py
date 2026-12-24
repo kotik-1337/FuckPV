@@ -16,6 +16,8 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import queue
@@ -1382,6 +1384,179 @@ def msp_collect_burst(sock: socket.socket, cmds: list[int], timeout: float = 5.0
     return got
 
 
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+def ws_accept_key(key: str) -> str:
+    digest = hashlib.sha1((key + WS_GUID).encode("ascii")).digest()
+    return base64.b64encode(digest).decode("ascii")
+
+
+def ws_client_frame(opcode: int, payload: bytes, fin: bool = True,
+                    mask: bytes = b"\x37\xfa\x21\x3d") -> bytes:
+    """Клиентский WS-фрейм (RFC6455): всегда маскированный, длины 7/16/64."""
+    h = bytes([(0x80 if fin else 0) | (opcode & 0x0F)])
+    n = len(payload)
+    if n <= 125:
+        h += bytes([0x80 | n])
+    elif n <= 0xFFFF:
+        h += bytes([0x80 | 126]) + struct.pack(">H", n)
+    else:
+        h += bytes([0x80 | 127]) + struct.pack(">Q", n)
+    h += mask
+    return h + bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+
+
+class WsReader:
+    """Чтение серверных WS-фреймов (без маски) из буферизованного сокета."""
+
+    def __init__(self, sock: socket.socket) -> None:
+        self.sock = sock
+        self.buf = bytearray()
+        self.msp = bytearray()
+        self.last_masked = False
+
+    def read_frame(self, timeout: float = 4.0) -> tuple[bool, int, bytes] | None:
+        deadline = time.time() + timeout
+        while True:
+            if len(self.buf) >= 2:
+                b0 = self.buf[0]
+                b1 = self.buf[1]
+                n = b1 & 0x7F
+                hl = 2
+                ok = True
+                if n == 126:
+                    if len(self.buf) >= 4:
+                        n = struct.unpack(">H", bytes(self.buf[2:4]))[0]
+                        hl = 4
+                    else:
+                        ok = False
+                elif n == 127:
+                    if len(self.buf) >= 10:
+                        n = struct.unpack(">Q", bytes(self.buf[2:10]))[0]
+                        hl = 10
+                    else:
+                        ok = False
+                if ok:
+                    masked = bool(b1 & 0x80)
+                    extra = 4 if masked else 0
+                    total = hl + extra + n
+                    if len(self.buf) >= total:
+                        payload = bytes(self.buf[hl + extra:total])
+                        if masked:
+                            m = bytes(self.buf[hl:hl + 4])
+                            payload = bytes(b ^ m[i & 3] for i, b in enumerate(payload))
+                        del self.buf[:total]
+                        self.last_masked = masked
+                        return bool(b0 & 0x80), b0 & 0x0F, payload
+            if time.time() >= deadline:
+                return None
+            self.sock.settimeout(max(0.05, min(0.5, deadline - time.time())))
+            try:
+                chunk = self.sock.recv(4096)
+            except socket.timeout:
+                continue
+            if not chunk:
+                return None
+            self.buf += chunk
+
+
+def ws_msp_take(stream: bytearray, want_cmd: int) -> tuple[int, bytes] | None:
+    """Извлекает из накопленного MSP-потока ответ want_cmd (с CRC)."""
+    pos = 0
+    while True:
+        while pos < len(stream):
+            if stream[pos] == 0x24:
+                if pos + 1 >= len(stream) or stream[pos + 1] == 0x4D:
+                    break
+            pos += 1
+        if pos >= len(stream):
+            del stream[:]
+            return None
+        if pos + 2 > len(stream):
+            if pos:
+                del stream[:pos]
+            return None
+        if stream[pos + 1] != 0x4D:
+            pos += 1
+            continue
+        if pos + 6 > len(stream):
+            if pos:
+                del stream[:pos]
+            return None
+        typ = stream[pos + 2]
+        if typ not in (0x3E, 0x21):
+            pos += 1
+            continue
+        n = stream[pos + 3]
+        flen = 6 + n
+        if pos + flen > len(stream):
+            if pos:
+                del stream[:pos]
+            return None
+        frame = bytes(stream[pos:pos + flen])
+        crc = 0
+        for b in frame[3:5 + n]:
+            crc ^= b
+        if crc != frame[5 + n]:
+            pos += 1
+            continue
+        cmd = frame[4]
+        del stream[:pos + flen]
+        if cmd == want_cmd:
+            return typ, frame[5:5 + n]
+        pos = 0
+
+
+def ws_wait_msp(sock: socket.socket, reader: WsReader, cmd: int,
+                timeout: float = 5.0) -> tuple[int, bytes] | None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        got = ws_msp_take(reader.msp, cmd)
+        if got is not None:
+            return got
+        fr = reader.read_frame(timeout=max(0.1, deadline - time.time()))
+        if fr is None:
+            return None
+        _fin, opcode, payload = fr
+        if opcode in (0x2, 0x0):
+            reader.msp += payload
+    return None
+
+
+def ws_handshake(port: int, path: str = "/", timeout: float = 4.0) -> tuple[socket.socket, str, str]:
+    key = base64.b64encode(os.urandom(16)).decode("ascii")
+    sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
+    sock.settimeout(timeout)
+    req = (f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+           "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\n"
+           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+    sock.sendall(req.encode("ascii"))
+    resp = b""
+    deadline = time.time() + timeout
+    while b"\r\n\r\n" not in resp and time.time() < deadline:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        resp += chunk
+    return sock, resp.decode("latin1", "replace"), ws_accept_key(key)
+
+
+def ws_wait_closed(sock: socket.socket, timeout: float = 4.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        sock.settimeout(0.2)
+        try:
+            chunk = sock.recv(1024)
+        except socket.timeout:
+            continue
+        except OSError:
+            return True
+        if not chunk:
+            return True
+    return False
+
+
 def bf_bridge_extract_port(out: str, timeout: float = 20.0, sp: StreamProc | None = None) -> int:
     if sp is not None:
         if not sp.wait_for("BF_BRIDGE_START host=127.0.0.1 port=", timeout):
@@ -1452,6 +1627,146 @@ def run_bf_bridge_bg_e2e(chk: Checker, app: str, work: Path) -> None:
     chk.check("nan=0" in out and "ui_dropped=0" in out, "bf-bridge-bg: nan/dropped")
     chk.check(extract_field(out, "bf_bridge") == "stopped",
               f"bf-bridge-bg: bf_bridge={extract_field(out, 'bf_bridge')} (want stopped)")
+
+
+def run_bf_bridge_ws_e2e(chk: Checker, app: str, work: Path) -> None:
+    """T-183: WebSocket (app.betaflight.com) на том же порту моста 5761."""
+    sub = work / "bf_bridge_ws"
+    sub.mkdir(parents=True, exist_ok=True)
+    sp = StreamProc([app, "--headless", "--scenario", "bf-bridge-bg",
+                     "--width", "640", "--height", "360", "--no-save",
+                     "--bf-bridge-port", "0"], sub)
+    port = bf_bridge_extract_port("", 20.0, sp)
+    chk.check(port > 0, f"bf-bridge-ws: start not logged (port={port})")
+    if port <= 0:
+        sp.finish(timeout=10.0)
+        return
+    try:
+        sock, resp, accept = ws_handshake(port)
+        chk.check("HTTP/1.1 101 Switching Protocols" in resp,
+                  f"bf-bridge-ws: no 101 ({resp[:80]!r})")
+        chk.check("Upgrade: websocket" in resp, "bf-bridge-ws: no Upgrade header")
+        chk.check("Connection: Upgrade" in resp, "bf-bridge-ws: no Connection header")
+        chk.check(f"Sec-WebSocket-Accept: {accept}" in resp,
+                  f"bf-bridge-ws: bad accept ({resp[:160]!r})")
+        reader = WsReader(sock)
+
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(1)))
+        r = ws_wait_msp(sock, reader, 1)
+        chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3 and r[1][0] == 0,
+                  f"bf-bridge-ws: MSP_API_VERSION failed ({r!r})")
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(2)))
+        r = ws_wait_msp(sock, reader, 2)
+        chk.check(r is not None and r[0] == 0x3E and r[1] == b"BTFL",
+                  f"bf-bridge-ws: MSP_FC_VARIANT failed ({r!r})")
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(3)))
+        r = ws_wait_msp(sock, reader, 3)
+        chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3,
+                  f"bf-bridge-ws: MSP_FC_VERSION failed ({r!r})")
+        chk.check(not reader.last_masked, "bf-bridge-ws: server frame masked")
+
+        # Ping -> pong с тем же payload.
+        sock.sendall(ws_client_frame(0x9, b"ping42"))
+        pong = None
+        deadline = time.time() + 4.0
+        while time.time() < deadline:
+            fr = reader.read_frame(timeout=max(0.1, deadline - time.time()))
+            if fr is None:
+                break
+            fin, op, pl = fr
+            if op == 0xA:
+                chk.check(fin and not reader.last_masked,
+                          "bf-bridge-ws: pong fin/unmasked")
+                pong = pl
+                break
+        chk.check(pong == b"ping42", f"bf-bridge-ws: pong payload ({pong!r})")
+
+        # Фрагментация: binary FIN=0 + continuation FIN=1.
+        req = msp_v1_request(1)
+        sock.sendall(ws_client_frame(0x2, req[:3], fin=False))
+        sock.sendall(ws_client_frame(0x0, req[3:], fin=True))
+        r = ws_wait_msp(sock, reader, 1)
+        chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3,
+                  f"bf-bridge-ws: fragmented MSP failed ({r!r})")
+
+        # Несколько фреймов в одном TCP-сегменте.
+        both = (ws_client_frame(0x2, msp_v1_request(1)) +
+                ws_client_frame(0x2, msp_v1_request(2)))
+        sock.sendall(both)
+        r1 = ws_wait_msp(sock, reader, 1)
+        r2 = ws_wait_msp(sock, reader, 2)
+        chk.check(r1 is not None and r2 is not None and r2[1] == b"BTFL",
+                  f"bf-bridge-ws: coalesced frames failed ({r1!r}/{r2!r})")
+
+        # Текстовый фрейм игнорируется, бинарный MSP продолжает работать.
+        sock.sendall(ws_client_frame(0x1, b"hello"))
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(1)))
+        r = ws_wait_msp(sock, reader, 1)
+        chk.check(r is not None and r[0] == 0x3E,
+                  f"bf-bridge-ws: text broke MSP ({r!r})")
+
+        # 16-битная длина payload (126..65535): 130 нулей + MSP-запрос.
+        big = bytes(130) + msp_v1_request(1)
+        sock.sendall(ws_client_frame(0x2, big))
+        r = ws_wait_msp(sock, reader, 1)
+        chk.check(r is not None and r[0] == 0x3E and r[1][:1] == b"\x00",
+                  f"bf-bridge-ws: 16-bit payload failed ({r!r})")
+
+        # Close -> сервер отвечает close с тем же payload и закрывает.
+        sock.sendall(ws_client_frame(0x8, b"\x03\xe8"))
+        close_pl = None
+        deadline = time.time() + 4.0
+        while time.time() < deadline:
+            fr = reader.read_frame(timeout=max(0.1, deadline - time.time()))
+            if fr is None:
+                break
+            _fin, op, pl = fr
+            if op == 0x8:
+                close_pl = pl
+                break
+        chk.check(close_pl == b"\x03\xe8", f"bf-bridge-ws: close echo ({close_pl!r})")
+        chk.check(ws_wait_closed(sock, 4.0), "bf-bridge-ws: socket not closed after close")
+        sock.close()
+
+        # Неверный handshake (без ключа) -> 400.
+        bad = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+        bad.settimeout(3.0)
+        bad.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n"
+                    b"Connection: Upgrade\r\n\r\n")
+        bad_resp = b""
+        try:
+            while b"\r\n\r\n" not in bad_resp:
+                chunk = bad.recv(1024)
+                if not chunk:
+                    break
+                bad_resp += chunk
+        except socket.timeout:
+            pass
+        chk.check(b"HTTP/1.1 400 Bad Request" in bad_resp,
+                  f"bf-bridge-ws: missing key not rejected ({bad_resp[:80]!r})")
+        bad.close()
+
+        # Переподключение WebSocket после close.
+        sock2, resp2, accept2 = ws_handshake(port)
+        chk.check("HTTP/1.1 101 Switching Protocols" in resp2 and accept2 in resp2,
+                  f"bf-bridge-ws: reconnect failed ({resp2[:80]!r})")
+        reader2 = WsReader(sock2)
+        sock2.sendall(ws_client_frame(0x2, msp_v1_request(1)))
+        r = ws_wait_msp(sock2, reader2, 1)
+        chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3,
+                  f"bf-bridge-ws: MSP after reconnect failed ({r!r})")
+        sock2.close()
+
+        chk.check(sp.wait_for("BF_BRIDGE_STOP", 20.0), "bf-bridge-ws: bridge stop not logged")
+    except OSError as exc:
+        chk.check(False, f"bf-bridge-ws: WS/TCP failed: {exc}")
+    rc, out = sp.finish(timeout=30.0)
+    chk.check(rc == 0, f"bf-bridge-ws rc={rc}")
+    chk.check("SCENARIO name=bf-bridge-bg" in out, "bf-bridge-ws: scenario log missing")
+    chk.check("BF_BRIDGE_ERROR" not in out, "bf-bridge-ws: unexpected bridge error")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "bf-bridge-ws: nan/dropped")
+    chk.check(extract_field(out, "bf_bridge") == "stopped",
+              f"bf-bridge-ws: bf_bridge={extract_field(out, 'bf_bridge')} (want stopped)")
 
 
 def run_bf_bridge_tabs_e2e(chk: Checker, app: str, work: Path) -> None:
@@ -2068,6 +2383,7 @@ def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Pa
               f"starts={extract_field(out, 'bf_bridge_starts')} (want error/1/0)")
 
     run_bf_bridge_bg_e2e(chk, app, work)
+    run_bf_bridge_ws_e2e(chk, app, work)
     run_bf_bridge_tabs_e2e(chk, app, work)
     run_bf_bridge_save_e2e(chk, app, work)
     run_bf_configurator_persist_e2e(chk, app, work)

@@ -431,6 +431,753 @@ static void test_betaflight_bridge(void) {
     env_free(&env);
 }
 
+/* ---- T-183: WebSocket (RFC6455) поверх TCP-порта моста ------------------ */
+
+typedef struct {
+    test_sock_t s;
+    uint8_t buf[16384];
+    size_t len;
+    uint8_t msp[8192];
+    size_t msp_len;
+} ws_client;
+
+typedef struct {
+    uint8_t opcode;
+    int fin;
+    int masked;
+    uint8_t payload[16384];
+    size_t plen;
+} ws_frame;
+
+static int ws_app(char *out, size_t cap, int pos, const char *s) {
+    const size_t l = strlen(s);
+    if (pos < 0 || (size_t)pos + l >= cap)
+        return -1;
+    memcpy(out + pos, s, l);
+    out[pos + (int)l] = '\0';
+    return pos + (int)l;
+}
+
+static int ws_make_request(char *out, size_t cap, const char *path, const char *key,
+                           int with_upgrade, int with_conn, const char *version,
+                           const char *extra) {
+    if (cap == 0u)
+        return -1;
+    out[0] = '\0';
+    int pos = 0;
+    pos = ws_app(out, cap, pos, "GET ");
+    pos = ws_app(out, cap, pos, path);
+    pos = ws_app(out, cap, pos, " HTTP/1.1\r\nHost: 127.0.0.1\r\n");
+    if (pos < 0)
+        return -1;
+    if (with_upgrade)
+        pos = ws_app(out, cap, pos, "Upgrade: websocket\r\n");
+    if (with_conn)
+        pos = ws_app(out, cap, pos, "Connection: keep-alive, Upgrade\r\n");
+    if (key) {
+        pos = ws_app(out, cap, pos, "Sec-WebSocket-Key: ");
+        pos = ws_app(out, cap, pos, key);
+        pos = ws_app(out, cap, pos, "\r\n");
+    }
+    if (version) {
+        pos = ws_app(out, cap, pos, "Sec-WebSocket-Version: ");
+        pos = ws_app(out, cap, pos, version);
+        pos = ws_app(out, cap, pos, "\r\n");
+    }
+    if (extra)
+        pos = ws_app(out, cap, pos, extra);
+    pos = ws_app(out, cap, pos, "\r\n");
+    return pos;
+}
+
+static int ws_make_frame(uint8_t *out, size_t cap, int fin, uint8_t opcode, int masked,
+                         const uint8_t *payload, size_t len, const uint8_t *mask) {
+    static const uint8_t default_mask[4] = {0x37u, 0xFAu, 0x21u, 0x3Du};
+    const uint8_t *m = masked ? (mask ? mask : default_mask) : NULL;
+    size_t h = 0u;
+    if (cap < 14u)
+        return -1;
+    out[h++] = (uint8_t)((fin ? 0x80u : 0u) | (opcode & 0x0Fu));
+    const uint8_t mb = masked ? 0x80u : 0u;
+    if (len <= 125u) {
+        out[h++] = (uint8_t)(mb | len);
+    } else if (len <= 65535u) {
+        out[h++] = (uint8_t)(mb | 126u);
+        out[h++] = (uint8_t)((len >> 8) & 0xFFu);
+        out[h++] = (uint8_t)(len & 0xFFu);
+    } else {
+        out[h++] = (uint8_t)(mb | 127u);
+        const uint64_t l64 = (uint64_t)len;
+        for (int i = 0; i < 8; i++)
+            out[h++] = (uint8_t)((l64 >> (56 - 8 * i)) & 0xFFu);
+    }
+    if (masked) {
+        memcpy(out + h, m, 4u);
+        h += 4u;
+    }
+    if (h + len > cap)
+        return -1;
+    for (size_t k = 0u; k < len; k++)
+        out[h + k] = masked ? (uint8_t)(payload[k] ^ m[k & 3u]) : payload[k];
+    return (int)(h + len);
+}
+
+static int ws_pump_socket(ws_client *c, test_env *e, app_bf_bridge *b, int *events) {
+    int got = 0;
+    for (;;) {
+        if (c->len >= sizeof(c->buf))
+            break;
+        const int n = recv(c->s, (char *)(c->buf + c->len), (int)(sizeof(c->buf) - c->len), 0);
+        if (n > 0) {
+            c->len += (size_t)n;
+            got = 1;
+            continue;
+        }
+        if (n == 0)
+            return got ? 1 : -2;
+        if (test_sock_wouldblock())
+            break;
+        return got ? 1 : -1;
+    }
+    if (!got)
+        env_step(e, 16u, b, events);
+    return got;
+}
+
+static int ws_parse_frame(ws_client *c, ws_frame *f) {
+    if (c->len < 2u)
+        return 0;
+    const size_t b0len = c->buf[1] & 0x7Fu;
+    size_t hl = 2u;
+    uint64_t plen = b0len;
+    if (b0len == 126u) {
+        if (c->len < 4u)
+            return 0;
+        plen = ((uint64_t)c->buf[2] << 8) | (uint64_t)c->buf[3];
+        hl = 4u;
+    } else if (b0len == 127u) {
+        if (c->len < 10u)
+            return 0;
+        plen = 0u;
+        for (int k = 0; k < 8; k++)
+            plen = (plen << 8) | (uint64_t)c->buf[2 + k];
+        hl = 10u;
+    }
+    const int masked = (c->buf[1] & 0x80u) != 0u;
+    const size_t extra = masked ? 4u : 0u;
+    if (plen > sizeof(f->payload))
+        return -1;
+    if (c->len < hl + extra + (size_t)plen)
+        return 0;
+    f->opcode = (uint8_t)(c->buf[0] & 0x0Fu);
+    f->fin = (c->buf[0] & 0x80u) != 0u;
+    f->masked = masked;
+    f->plen = (size_t)plen;
+    if (plen > 0u)
+        memcpy(f->payload, c->buf + hl + extra, (size_t)plen);
+    const size_t total = hl + extra + (size_t)plen;
+    if (total < c->len)
+        memmove(c->buf, c->buf + total, c->len - total);
+    c->len -= total;
+    return 1;
+}
+
+static int ws_read_http(ws_client *c, test_env *e, app_bf_bridge *b, int *events, char *out,
+                        size_t cap) {
+    for (int r = 0; r < 600; r++) {
+        for (size_t i = 0u; i + 4u <= c->len; i++) {
+            if (memcmp(c->buf + i, "\r\n\r\n", 4u) == 0) {
+                const size_t total = i + 4u;
+                size_t n = total < cap - 1u ? total : cap - 1u;
+                memcpy(out, c->buf, n);
+                out[n] = '\0';
+                if (total < c->len)
+                    memmove(c->buf, c->buf + total, c->len - total);
+                c->len -= total;
+                return (int)total;
+            }
+        }
+        const int w = ws_pump_socket(c, e, b, events);
+        if (w < 0)
+            return -1;
+    }
+    return 0;
+}
+
+static int ws_wait_frame(ws_client *c, test_env *e, app_bf_bridge *b, int *events, ws_frame *f) {
+    for (int r = 0; r < 600; r++) {
+        const int p = ws_parse_frame(c, f);
+        if (p != 0)
+            return p;
+        const int w = ws_pump_socket(c, e, b, events);
+        if (w < 0)
+            return -1;
+    }
+    return 0;
+}
+
+static int ws_send_bytes(test_env *e, app_bf_bridge *b, int *events, ws_client *c,
+                         const uint8_t *data, size_t len) {
+    return send_all(e, b, events, c->s, data, len);
+}
+
+static int ws_handshake(test_env *e, app_bf_bridge *b, int *events, uint16_t port, ws_client *c,
+                        const char *path, int split) {
+    static const char key[] = "dGhlIHNhbXBsZSBub25jZQ==";
+    memset(c, 0, sizeof(*c));
+    c->s = client_open(port);
+    if (c->s == TEST_SOCK_INVALID)
+        return 0;
+    int ev = 0;
+    if (!pump_for_event(e, b, &ev, APP_BF_BRIDGE_EV_CONNECTED)) {
+        test_sock_close(c->s);
+        c->s = TEST_SOCK_INVALID;
+        return 0;
+    }
+    if (events)
+        *events |= ev;
+    char req[768];
+    const int rlen = ws_make_request(req, sizeof(req), path, key, 1, 1, "13", NULL);
+    if (rlen <= 0) {
+        test_sock_close(c->s);
+        c->s = TEST_SOCK_INVALID;
+        return 0;
+    }
+    if (split) {
+        if (ws_send_bytes(e, b, events, c, (const uint8_t *)req, 11u) != 0) {
+            test_sock_close(c->s);
+            c->s = TEST_SOCK_INVALID;
+            return 0;
+        }
+        env_step(e, 32u, b, events);
+        if (ws_send_bytes(e, b, events, c, (const uint8_t *)(req + 11), (size_t)(rlen - 11)) != 0) {
+            test_sock_close(c->s);
+            c->s = TEST_SOCK_INVALID;
+            return 0;
+        }
+    } else if (ws_send_bytes(e, b, events, c, (const uint8_t *)req, (size_t)rlen) != 0) {
+        test_sock_close(c->s);
+        c->s = TEST_SOCK_INVALID;
+        return 0;
+    }
+    char resp[512];
+    if (ws_read_http(c, e, b, events, resp, sizeof(resp)) <= 0)
+        return 0;
+    return strstr(resp, "HTTP/1.1 101 Switching Protocols") != NULL &&
+           strstr(resp, "Upgrade: websocket") != NULL &&
+           strstr(resp, "Connection: Upgrade") != NULL &&
+           strstr(resp, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") != NULL;
+}
+
+static int ws_expect_eof(ws_client *c, test_env *e, app_bf_bridge *b, int *events) {
+    uint8_t tmp[512];
+    for (int r = 0; r < 600; r++) {
+        const int n = recv(c->s, (char *)tmp, (int)sizeof(tmp), 0);
+        if (n == 0)
+            return 1;
+        if (n > 0)
+            continue;
+        if (!test_sock_wouldblock())
+            return 1;
+        env_step(e, 16u, b, events);
+    }
+    return 0;
+}
+
+static void ws_close_client(ws_client *c, test_env *e, app_bf_bridge *b, int *events) {
+    if (c->s != TEST_SOCK_INVALID)
+        test_sock_close(c->s);
+    c->s = TEST_SOCK_INVALID;
+    c->len = 0u;
+    env_step(e, 32u, b, events);
+}
+
+static int ws_conn_send_msp(test_env *e, app_bf_bridge *b, int *events, ws_client *c,
+                            const uint8_t *frame, size_t flen) {
+    return ws_send_bytes(e, b, events, c, frame, flen) == 0 ? 1 : 0;
+}
+
+/* Извлекает из потока MSP v1 ответ want_cmd (валидный CRC); удаляет
+ * разобранные кадры из начала буфера. 1 — найден, 0 — нужны ещё байты. */
+static int ws_msp_take(uint8_t *stream, size_t *slen, uint8_t want_cmd, uint8_t *payload,
+                       size_t *plen) {
+    size_t pos = 0u;
+    for (;;) {
+        while (pos < *slen) {
+            if (stream[pos] == '$') {
+                if (pos + 1u >= *slen || stream[pos + 1u] == 'M')
+                    break;
+            }
+            pos++;
+        }
+        if (pos >= *slen) {
+            *slen = 0u;
+            return 0;
+        }
+        if (pos + 2u > *slen) {
+            if (pos > 0u) {
+                memmove(stream, stream + pos, *slen - pos);
+                *slen -= pos;
+            }
+            return 0;
+        }
+        if (stream[pos + 1u] != 'M') {
+            pos++;
+            continue;
+        }
+        if (pos + 6u > *slen) {
+            if (pos > 0u) {
+                memmove(stream, stream + pos, *slen - pos);
+                *slen -= pos;
+            }
+            return 0;
+        }
+        const uint8_t typ = stream[pos + 2u];
+        if (typ != 0x3Eu && typ != 0x21u) {
+            pos++;
+            continue;
+        }
+        const size_t n = stream[pos + 3u];
+        const size_t flen = 6u + n;
+        if (pos + flen > *slen) {
+            if (pos > 0u) {
+                memmove(stream, stream + pos, *slen - pos);
+                *slen -= pos;
+            }
+            return 0;
+        }
+        uint8_t crc = 0u;
+        for (size_t k = pos + 3u; k < pos + 5u + n; k++)
+            crc ^= stream[k];
+        if (crc != stream[pos + 5u + n]) {
+            pos++;
+            continue;
+        }
+        const uint8_t cmd = stream[pos + 4u];
+        if (plen)
+            *plen = n;
+        if (payload)
+            memcpy(payload, stream + pos + 5u, n);
+        const size_t end = pos + flen;
+        if (end < *slen)
+            memmove(stream, stream + end, *slen - end);
+        *slen -= end;
+        if (cmd == want_cmd)
+            return 1;
+        pos = 0u;
+    }
+}
+
+static int ws_read_msp_reply(ws_client *c, test_env *e, app_bf_bridge *b, int *events,
+                             uint8_t want_cmd, uint8_t *payload, size_t *plen) {
+    for (int r = 0; r < 800; r++) {
+        if (ws_msp_take(c->msp, &c->msp_len, want_cmd, payload, plen))
+            return 1;
+        ws_frame f;
+        const int p = ws_parse_frame(c, &f);
+        if (p == 0) {
+            const int w = ws_pump_socket(c, e, b, events);
+            if (w < 0)
+                return 0;
+            continue;
+        }
+        if (p < 0)
+            return 0;
+        CHECK(!f.masked, "ws server frame unmasked");
+        CHECK(f.fin, "ws server frame FIN=1");
+        if (f.opcode == 0x2u || f.opcode == 0x0u) {
+            if (c->msp_len + f.plen <= sizeof(c->msp)) {
+                memcpy(c->msp + c->msp_len, f.payload, f.plen);
+                c->msp_len += f.plen;
+            }
+        }
+    }
+    return 0;
+}
+
+static int ws_http_error_case(test_env *e, app_bf_bridge *b, int *events, uint16_t port,
+                              const char *req, size_t req_len, const char *expect) {
+    ws_client c;
+    memset(&c, 0, sizeof(c));
+    c.s = client_open(port);
+    if (c.s == TEST_SOCK_INVALID)
+        return 0;
+    int ev = 0;
+    if (!pump_for_event(e, b, &ev, APP_BF_BRIDGE_EV_CONNECTED)) {
+        test_sock_close(c.s);
+        return 0;
+    }
+    if (events)
+        *events |= ev;
+    if (send_all(e, b, events, c.s, (const uint8_t *)req, req_len) != 0) {
+        test_sock_close(c.s);
+        return 0;
+    }
+    char resp[512];
+    const int n = ws_read_http(&c, e, b, events, resp, sizeof(resp));
+    const int ok = n > 0 && strstr(resp, expect) != NULL;
+    const int closed = ws_expect_eof(&c, e, b, events);
+    test_sock_close(c.s);
+    env_step(e, 32u, b, events);
+    return ok && closed;
+}
+
+static int ws_proto_error_case(test_env *e, app_bf_bridge *b, int *events, uint16_t port,
+                               const uint8_t *frame, size_t flen) {
+    ws_client c;
+    if (!ws_handshake(e, b, events, port, &c, "/", 0))
+        return 0;
+    if (ws_send_bytes(e, b, events, &c, frame, flen) != 0) {
+        test_sock_close(c.s);
+        return 0;
+    }
+    ws_frame f;
+    int ok = 0;
+    if (ws_wait_frame(&c, e, b, events, &f) == 1 && f.opcode == 0x8u && f.fin && !f.masked &&
+        f.plen >= 2u)
+        ok = (f.payload[0] == 0x03u && f.payload[1] == 0xEAu) ? 1 : 0;
+    const int closed = ws_expect_eof(&c, e, b, events);
+    test_sock_close(c.s);
+    env_step(e, 32u, b, events);
+    return ok && closed;
+}
+
+static void test_betaflight_ws(void) {
+    printf("-- app_bf_bridge: T-183 WebSocket / RFC6455 + MSP over WS --\n");
+    CHECK(test_sock_init() == 0, "ws sockets init");
+    test_env env;
+    CHECK(env_init(&env) == 0, "ws fc env init");
+    if (!env.fc || !env.world)
+        return;
+    app_bf_bridge *b = app_bf_bridge_create(0u);
+    CHECK(b != NULL, "ws bridge create");
+    if (!b) {
+        env_free(&env);
+        return;
+    }
+    uint16_t port = 0u;
+    CHECK(app_bf_bridge_start(b, env.fc, &port) == 0 && port != 0u, "ws bridge start");
+    int events = 0;
+    uint8_t req[16];
+    uint8_t payload[512];
+    size_t plen = 0u;
+    size_t rlen;
+
+    /* 1) Handshake (RFC6455 пример ключа, частичный заголовок). */
+    ws_client c;
+    CHECK(ws_handshake(&env, b, &events, port, &c, "/", 1),
+          "ws handshake partial headers -> 101 + RFC accept");
+    app_bf_bridge_info info;
+    app_bf_bridge_get_info(b, &info);
+    CHECK(info.client_connected == 1u, "ws client_connected");
+
+    /* 2) MSP_API_VERSION через бинарный WS-фрейм (7-битная длина). */
+    uint8_t frame[512];
+    rlen = msp_v1_request(1u, req);
+    int flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+    CHECK(flen > 0 && ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen),
+          "ws send MSP_API_VERSION");
+    CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws API reply");
+    CHECK(plen == 3u && payload[0] == 0u && payload[1] == FC_SITL_API_MAJOR &&
+              payload[2] == FC_SITL_API_MINOR,
+          "ws API 1.46 payload");
+
+    /* 3) MSP_FC_VARIANT / MSP_FC_VERSION. */
+    rlen = msp_v1_request(2u, req);
+    flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+    CHECK(ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen), "ws send MSP_FC_VARIANT");
+    CHECK(ws_read_msp_reply(&c, &env, b, &events, 2u, payload, &plen), "ws variant reply");
+    CHECK(plen == 4u && memcmp(payload, "BTFL", 4) == 0, "ws variant BTFL");
+    rlen = msp_v1_request(3u, req);
+    flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+    CHECK(ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen), "ws send MSP_FC_VERSION");
+    CHECK(ws_read_msp_reply(&c, &env, b, &events, 3u, payload, &plen), "ws version reply");
+    CHECK(plen == 3u, "ws version payload len");
+
+    /* 4) Частичный WS-фрейм (заголовок и payload частями TCP). */
+    rlen = msp_v1_request(1u, req);
+    flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+    CHECK(ws_send_bytes(&env, b, &events, &c, frame, 1u) == 0, "ws partial header byte 0");
+    env_step(&env, 32u, b, &events);
+    CHECK(ws_send_bytes(&env, b, &events, &c, frame + 1, 2u) == 0, "ws partial header bytes 1-2");
+    env_step(&env, 32u, b, &events);
+    CHECK(ws_send_bytes(&env, b, &events, &c, frame + 3, (size_t)flen - 3u) == 0,
+          "ws partial frame tail");
+    CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws partial frame reply");
+    CHECK(plen == 3u && payload[1] == FC_SITL_API_MAJOR, "ws partial frame API ok");
+
+    /* 5) Несколько фреймов в одном TCP-сегменте. */
+    {
+        uint8_t both[512];
+        uint8_t req2[8];
+        const size_t r1 = msp_v1_request(1u, req);
+        const size_t r2 = msp_v1_request(2u, req2);
+        const int f1 = ws_make_frame(both, sizeof(both), 1, 0x2u, 1, req, r1, NULL);
+        const int f2 = ws_make_frame(both + f1, sizeof(both) - (size_t)f1, 1, 0x2u, 1, req2, r2,
+                                     NULL);
+        CHECK(f1 > 0 && f2 > 0 &&
+                  ws_send_bytes(&env, b, &events, &c, both, (size_t)(f1 + f2)) == 0,
+              "ws send coalesced frames");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws coalesced API");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 2u, payload, &plen), "ws coalesced variant");
+        CHECK(plen == 4u && memcmp(payload, "BTFL", 4) == 0, "ws coalesced variant BTFL");
+    }
+
+    /* 6) Несколько MSP-запросов в одном WS-фрейме. */
+    {
+        uint8_t msp2[16];
+        const size_t r1 = msp_v1_request(1u, req);
+        const size_t r2 = msp_v1_request(2u, req + 8);
+        memcpy(msp2, req, r1);
+        memcpy(msp2 + r1, req + 8, r2);
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, msp2, r1 + r2, NULL);
+        CHECK(ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen), "ws send 2 MSP in frame");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws 2in1 API");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 2u, payload, &plen), "ws 2in1 variant");
+    }
+
+    /* 7) Фрагментация (continuation 0x0 + FIN) с ping между фрагментами. */
+    {
+        uint8_t frag[256];
+        rlen = msp_v1_request(1u, req);
+        int n1 = ws_make_frame(frag, sizeof(frag), 0, 0x2u, 1, req, 2u, NULL);
+        uint8_t ping_pl[2] = {0xAAu, 0xBBu};
+        int n2 = ws_make_frame(frag + n1, sizeof(frag) - (size_t)n1, 1, 0x9u, 1, ping_pl, 2u, NULL);
+        int n3 = ws_make_frame(frag + n1 + n2, sizeof(frag) - (size_t)(n1 + n2), 0, 0x0u, 1,
+                               req + 2, rlen - 4u, NULL);
+        int n4 = ws_make_frame(frag + n1 + n2 + n3, sizeof(frag) - (size_t)(n1 + n2 + n3), 1,
+                               0x0u, 1, req + rlen - 2u, 2u, NULL);
+        CHECK(n1 > 0 && n2 > 0 && n3 > 0 && n4 > 0 &&
+                  ws_send_bytes(&env, b, &events, &c, frag, (size_t)(n1 + n2 + n3 + n4)) == 0,
+              "ws send fragmented message + interleaved ping");
+        int got_pong = 0;
+        int got_api = 0;
+        uint8_t stream[256];
+        size_t slen = 0u;
+        for (int r = 0; r < 800 && !(got_pong && got_api); r++) {
+            ws_frame f;
+            const int p = ws_parse_frame(&c, &f);
+            if (p == 0) {
+                if (ws_pump_socket(&c, &env, b, &events) < 0)
+                    break;
+                continue;
+            }
+            if (p < 0)
+                break;
+            if (f.opcode == 0xAu) {
+                got_pong = (f.fin && !f.masked && f.plen == 2u && f.payload[0] == 0xAAu &&
+                            f.payload[1] == 0xBBu)
+                               ? 1
+                               : 0;
+            } else if (f.opcode == 0x2u || f.opcode == 0x0u) {
+                if (slen + f.plen <= sizeof(stream)) {
+                    memcpy(stream + slen, f.payload, f.plen);
+                    slen += f.plen;
+                }
+                uint8_t got = 0u;
+                if (msp_find_reply(stream, slen, &got, payload, &plen) && got == 1u)
+                    got_api = 1;
+            }
+        }
+        CHECK(got_pong, "ws pong echo payload between fragments");
+        CHECK(got_api && plen == 3u && payload[1] == FC_SITL_API_MAJOR, "ws fragmented MSP reply");
+    }
+
+    /* 8) Ping -> pong (7-битная длина, payload 4). */
+    {
+        const uint8_t pp[4] = {1u, 2u, 3u, 4u};
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x9u, 1, pp, 4u, NULL);
+        CHECK(ws_send_bytes(&env, b, &events, &c, frame, (size_t)flen) == 0, "ws send ping");
+        ws_frame f;
+        int got = 0;
+        for (int r = 0; r < 400 && !got; r++) {
+            const int p = ws_wait_frame(&c, &env, b, &events, &f);
+            if (p <= 0)
+                break;
+            if (f.opcode == 0xAu)
+                got = (f.fin && !f.masked && f.plen == 4u && memcmp(f.payload, pp, 4u) == 0) ? 1
+                                                                                            : 0;
+        }
+        CHECK(got, "ws ping -> pong same payload");
+    }
+
+    /* 9) Текстовый фрейм не ломает MSP-поток. */
+    {
+        const uint8_t txt[5] = {'h', 'e', 'l', 'l', 'o'};
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x1u, 1, txt, 5u, NULL);
+        CHECK(ws_send_bytes(&env, b, &events, &c, frame, (size_t)flen) == 0, "ws send text frame");
+        rlen = msp_v1_request(1u, req);
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+        CHECK(ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen), "ws MSP after text");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws reply after text");
+        CHECK(plen == 3u && payload[1] == FC_SITL_API_MAJOR, "ws API after text");
+    }
+
+    /* 10) 16-битная длина payload (126..65535). */
+    {
+        static uint8_t big[512];
+        memset(big, 0, 130u);
+        rlen = msp_v1_request(1u, req);
+        memcpy(big + 130u, req, rlen);
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, big, 130u + rlen, NULL);
+        CHECK(flen > 0 && (frame[1] & 0x7Fu) == 126u, "ws 16-bit length header");
+        CHECK(ws_conn_send_msp(&env, b, &events, &c, frame, (size_t)flen), "ws send 16-bit frame");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws 16-bit reply");
+        CHECK(plen == 3u && payload[1] == FC_SITL_API_MAJOR, "ws 16-bit API ok");
+    }
+
+    /* 11) 64-битная длина payload (65536, masked). */
+    {
+        static uint8_t big[65536];
+        static uint8_t bigframe[65536 + 32];
+        memset(big, 0, sizeof(big));
+        rlen = msp_v1_request(1u, req);
+        memcpy(big + sizeof(big) - rlen, req, rlen);
+        flen = ws_make_frame(bigframe, sizeof(bigframe), 1, 0x2u, 1, big, sizeof(big), NULL);
+        CHECK(flen > 0 && (bigframe[1] & 0x7Fu) == 127u, "ws 64-bit length header");
+        CHECK(ws_send_bytes(&env, b, &events, &c, bigframe, (size_t)flen) == 0,
+              "ws send 64-bit frame");
+        CHECK(ws_read_msp_reply(&c, &env, b, &events, 1u, payload, &plen), "ws 64-bit reply");
+        CHECK(plen == 3u && payload[1] == FC_SITL_API_MAJOR, "ws 64-bit API ok");
+    }
+
+    /* 12) Close-фрейм: сервер отвечает close с тем же payload и закрывает. */
+    {
+        const uint8_t cp[2] = {0x03u, 0xE8u};
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x8u, 1, cp, 2u, NULL);
+        CHECK(ws_send_bytes(&env, b, &events, &c, frame, (size_t)flen) == 0, "ws send close");
+        ws_frame f;
+        int got_close = 0;
+        for (int r = 0; r < 400 && !got_close; r++) {
+            const int p = ws_wait_frame(&c, &env, b, &events, &f);
+            if (p <= 0)
+                break;
+            if (f.opcode == 0x8u)
+                got_close = (f.fin && !f.masked && f.plen == 2u && f.payload[0] == 0x03u &&
+                             f.payload[1] == 0xE8u)
+                                ? 1
+                                : 0;
+        }
+        CHECK(got_close, "ws close echo payload");
+        CHECK(ws_expect_eof(&c, &env, b, &events), "ws closed after close");
+        test_sock_close(c.s);
+        c.s = TEST_SOCK_INVALID;
+        env_step(&env, 64u, b, &events);
+        app_bf_bridge_get_info(b, &info);
+        CHECK(info.client_connected == 0u, "ws client_connected cleared after close");
+    }
+
+    /* 13) Сырой TCP после WebSocket (регрессия десктопного Configurator). */
+    {
+        test_sock_t raw = client_open(port);
+        CHECK(raw != TEST_SOCK_INVALID, "raw client after ws connects");
+        if (raw != TEST_SOCK_INVALID) {
+            events = 0;
+            CHECK(pump_for_event(&env, b, &events, APP_BF_BRIDGE_EV_CONNECTED),
+                  "raw accept after ws");
+            rlen = msp_v1_request(1u, req);
+            CHECK(send_all(&env, b, &events, raw, req, rlen) == 0, "raw send API after ws");
+            CHECK(read_reply(&env, b, &events, raw, 1u, payload, &plen), "raw reply after ws");
+            CHECK(plen == 3u && payload[1] == FC_SITL_API_MAJOR, "raw API after ws ok");
+            test_sock_close(raw);
+            env_step(&env, 64u, b, &events);
+        }
+    }
+
+    /* 14) Неверные/особые HTTP-запросы. */
+    {
+        char reqbuf[1024];
+        int n;
+        /* Другой путь — 101 (Configurator может использовать не только "/"). */
+        ws_client c2;
+        CHECK(ws_handshake(&env, b, &events, port, &c2, "/ws/custom", 0), "ws other path -> 101");
+        ws_close_client(&c2, &env, b, &events);
+
+        n = ws_make_request(reqbuf, sizeof(reqbuf), "/", NULL, 1, 1, "13", NULL);
+        CHECK(n > 0 && ws_http_error_case(&env, b, &events, port, reqbuf, (size_t)n,
+                                          "HTTP/1.1 400 Bad Request"),
+              "ws missing key -> 400");
+        n = ws_make_request(reqbuf, sizeof(reqbuf), "/", "dGhlIHNhbXBsZSBub25jZQ==", 1, 1, "8",
+                            NULL);
+        CHECK(n > 0 && ws_http_error_case(&env, b, &events, port, reqbuf, (size_t)n,
+                                          "HTTP/1.1 426 Upgrade Required"),
+              "ws bad version -> 426");
+        n = ws_make_request(reqbuf, sizeof(reqbuf), "/", "dGhlIHNhbXBsZSBub25jZQ==", 0, 1, "13",
+                            NULL);
+        CHECK(n > 0 && ws_http_error_case(&env, b, &events, port, reqbuf, (size_t)n,
+                                          "HTTP/1.1 400 Bad Request"),
+              "ws no Upgrade header -> 400");
+        n = ws_make_request(reqbuf, sizeof(reqbuf), "/", "dGhlIHNhbXBsZSBub25jZQ==", 1, 0, "13",
+                            NULL);
+        CHECK(n > 0 && ws_http_error_case(&env, b, &events, port, reqbuf, (size_t)n,
+                                          "HTTP/1.1 400 Bad Request"),
+              "ws no Connection: Upgrade -> 400");
+        {
+            const char *http10 = "GET / HTTP/1.0\r\nUpgrade: websocket\r\n"
+                                 "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+            CHECK(ws_http_error_case(&env, b, &events, port, http10, strlen(http10),
+                                     "HTTP/1.1 400 Bad Request"),
+                  "ws HTTP/1.0 -> 400");
+        }
+        {
+            const char *badpath = "GET nopath HTTP/1.1\r\nUpgrade: websocket\r\n"
+                                  "Connection: Upgrade\r\nSec-WebSocket-Key: x\r\n\r\n";
+            CHECK(ws_http_error_case(&env, b, &events, port, badpath, strlen(badpath),
+                                     "HTTP/1.1 400 Bad Request"),
+                  "ws path without '/' -> 400");
+        }
+        /* Переполнение заголовка (>4096) -> 400. */
+        {
+            static char huge[4360];
+            int hp = ws_app(huge, sizeof(huge), 0, "GET / HTTP/1.1\r\nX: ");
+            for (int k = 0; k < 4200; k++)
+                huge[hp++] = 'A';
+            CHECK(ws_http_error_case(&env, b, &events, port, huge, (size_t)hp,
+                                     "HTTP/1.1 400 Bad Request"),
+                  "ws oversized header -> 400");
+        }
+    }
+
+    /* 15) Нарушения RFC6455 -> close 1002 + закрытие. */
+    {
+        rlen = msp_v1_request(1u, req);
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 0, req, rlen, NULL);
+        CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+              "ws unmasked client frame -> close 1002");
+
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x3u, 1, req, rlen, NULL);
+        CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+              "ws unknown opcode 0x3 -> close 1002");
+
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x0u, 1, req, rlen, NULL);
+        CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+              "ws continuation without start -> close 1002");
+
+        flen = ws_make_frame(frame, sizeof(frame), 0, 0x9u, 1, req, 4u, NULL);
+        CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+              "ws fragmented control frame -> close 1002");
+
+        {
+            static uint8_t ctrl126[140];
+            memset(ctrl126, 0, sizeof(ctrl126));
+            flen = ws_make_frame(frame, sizeof(frame), 1, 0x9u, 1, ctrl126, 126u, NULL);
+            CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+                  "ws control frame len>125 -> close 1002");
+        }
+        {
+            /* RSV1 без согласованных расширений. */
+            flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+            frame[0] |= 0x40u;
+            CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
+                  "ws RSV bit set -> close 1002");
+        }
+    }
+
+    CHECK(app_bf_bridge_stop(b, env.fc) == 0, "ws bridge stop");
+    app_bf_bridge_destroy(b);
+    env_free(&env);
+}
+
 #else /* cleanroom/stub */
 
 static void test_cleanroom_unavailable(void) {
@@ -475,6 +1222,7 @@ int main(void) {
     }
 #ifdef MT_FC_BACKEND_BETAFLIGHT
     test_betaflight_bridge();
+    test_betaflight_ws();
 #else
     test_cleanroom_unavailable();
 #endif
