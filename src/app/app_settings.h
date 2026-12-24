@@ -27,7 +27,7 @@ typedef struct {
     ui_settings s;
     ui_gfx_settings gfx; /* T-114: графика/пресеты/окно/OSD/HUD/камера
                           * (settings_graphics.json, рядом с settings_ui.json) */
-    ui_vtx_settings vtx; /* T-098: мощность VTX (settings_ui.json) */
+    ui_vtx_settings vtx; /* T-098: мощность VTX; T-186: VTX SNR (settings_ui.json) */
     uint8_t a11y_flicker_reduce;
     uint8_t a11y_flashes;
     /* T-165: «писать логи полёта» (settings_ui.json; по умолчанию ВЫКЛ). */

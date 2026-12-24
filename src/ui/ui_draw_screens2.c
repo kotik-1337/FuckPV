@@ -61,10 +61,10 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
         "set.dz_pitch", "set.dz_yaw",     "set.dz_thr",       "set.trim_roll",  "set.trim_pitch",
         "set.trim_yaw", "set.trim_thr",   "set.inv_roll",     "set.inv_pitch",  "set.inv_yaw",
         "set.inv_thr",  "set.reset_cal",  "set.repeat_delay", "set.repeat_rate"};
-    static const char *t_dr[11] = {"set.preset",    "set.camera_profile", "set.vtx_power",
+    static const char *t_dr[12] = {"set.preset",    "set.camera_profile", "set.vtx_power",
                                    "set.antenna",   "set.frequency",      "set.mass_tw",
                                    "set.pid_rates", "set.garage_parts",   "set.bf_bridge",
-                                   "set.camera_fov", "set.camera_tilt"};
+                                   "set.camera_fov", "set.camera_tilt",   "set.vtx_snr"};
     static const char *t_a11y[2] = {"set.flicker", "set.flashes"};
     static const char *t_sys[7] = {"set.version",  "set.engine", "set.fc",  "set.audio",
                                    "set.licenses", "set.reset",  "set.quit"};
@@ -76,7 +76,7 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
     case 2:
         return row < 19u ? t_in[row] : "";
     case 3:
-        return row < 11u ? t_dr[row] : "";
+        return row < 12u ? t_dr[row] : "";
     case 4:
         return row < 2u ? t_a11y[row] : "";
     case 5:
@@ -460,6 +460,19 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             meta->arrows = 1;
             meta->tip_key = "set.camera_tilt_tip";
             break;
+        case 11: { /* T-186: постоянный SNR видеотракта, -10..60 дБ */
+            int snr = (int)ctx->vtx_snr_db;
+            if (snr < UI_VTX_SNR_MIN)
+                snr = UI_VTX_SNR_MIN;
+            if (snr > UI_VTX_SNR_MAX)
+                snr = UI_VTX_SNR_MAX;
+            ui_s2_cat_int(buf, cap, (int32_t)snr);
+            ui_s2_cat(buf, cap, " ");
+            ui_s2_cat(buf, cap, ui_tr(ctx, "set.unit_db"));
+            meta->arrows = 1;
+            meta->tip_key = "set.vtx_snr_tip";
+            break;
+        }
         default:
             break;
         }

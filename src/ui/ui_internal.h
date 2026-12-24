@@ -336,6 +336,7 @@ struct ui_ctx {
     uint8_t vtx_power_dbm;
     uint8_t vtx_power_override;
     uint8_t vtx_preset_dbm;
+    int8_t vtx_snr_db; /* T-186: постоянный SNR видеотракта, -10..60 дБ */
     char drone_antenna[32];
     char drone_frequency[32];
     char drone_mass_tw[48];

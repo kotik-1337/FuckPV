@@ -5181,7 +5181,7 @@ static void test_t159_camera_fov_tilt(void) {
     (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
     st.tab = 3u;
     (void)ui_state_sync_meta(ctx, &st);
-    CHECK(st.focus_count == 11u, "T-159: DRONE tab 11 rows");
+    CHECK(st.focus_count == 12u, "T-186: DRONE tab 12 rows (VTX SNR added)");
     ui_settings_row_get(ctx, &st, 3, 9, val, sizeof(val), &meta);
     CHECK(strstr(val, "110") != NULL && strstr(val, "°") != NULL && meta.arrows != 0,
           "T-159: FOV row shows 110 deg");
@@ -6324,6 +6324,96 @@ static void test_t176_hud_setting_location(void) {
     ui_destroy(ctx);
 }
 
+/* T-186: строка 11 «VTX SNR (дБ)» во вкладке «Дрон/VTX» — дефолт 40,
+ * шаг ±1 дБ, клампы -10..60, событие 0x130B, RU/EN, сброс SYS -> 40. */
+static void test_t186_vtx_snr_setting(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_vtx_settings vx;
+    ui_event ev[64];
+    ui_row_meta meta;
+    char val[160];
+    uint32_t n;
+
+    CHECK(UI_VTX_SNR_DEFAULT == 40 && UI_VTX_SNR_MIN == -10 && UI_VTX_SNR_MAX == 60 &&
+              UI_VTX_SNR_STEP == 1,
+          "T-186: VTX SNR constants match video_link (-10..60, 40, step 1)");
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 40, "T-186: default VTX SNR = 40 dB");
+    vx.vtx_snr_db = 99;
+    ui_vtx_set(ctx, &vx);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 60, "T-186: VTX SNR set clamps high 60");
+    vx.vtx_snr_db = -99;
+    ui_vtx_set(ctx, &vx);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == -10, "T-186: VTX SNR set clamps low -10");
+
+    CHECK(ui_settings_row_count(3) == 12, "T-186: DRONE row_count 12");
+    CHECK(strcmp(ui_settings_row_title_key(3, 11), "set.vtx_snr") == 0,
+          "T-186: DRONE row 11 title key");
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
+    st.tab = 3u;
+    ui_state_sync_meta(ctx, &st);
+    CHECK(st.focus_count == 12u, "T-186: DRONE focus_count 12");
+    ui_vtx_defaults(&vx);
+    ui_vtx_set(ctx, &vx);
+    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
+    CHECK(strstr(val, "40") != NULL && strstr(val, "дБ") != NULL && meta.arrows != 0 &&
+              meta.disabled == 0 && meta.tip_key != NULL &&
+              strcmp(meta.tip_key, "set.vtx_snr_tip") == 0,
+          "T-186: row 11 shows 40 дБ with arrows and tooltip");
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
+    CHECK(strstr(val, "40 dB") != NULL, "T-186: EN row 11 shows 40 dB");
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+
+    (void)poll_events(ctx, ev, 64);
+    ui_settings_step(ctx, &st, 11, 1, 110);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 41, "T-186: step +1 -> 41 dB");
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Bu), "T-186: row 11 event 0x130B");
+    CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-186: SNR edit marks dirty");
+    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
+    CHECK(strstr(val, "41") != NULL, "T-186: row 11 shows 41 дБ");
+    ui_settings_step(ctx, &st, 11, -1, 112);
+    ui_settings_step(ctx, &st, 11, -1, 114);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 39, "T-186: step -1 twice -> 39 dB");
+
+    vx.vtx_snr_db = 59;
+    ui_vtx_set(ctx, &vx);
+    ui_settings_step(ctx, &st, 11, 1, 116);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 60, "T-186: step +1 clamps at 60 dB");
+    ui_settings_step(ctx, &st, 11, 1, 118);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 60, "T-186: clamp stays at 60 dB");
+    vx.vtx_snr_db = -9;
+    ui_vtx_set(ctx, &vx);
+    ui_settings_step(ctx, &st, 11, -1, 120);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == -10, "T-186: step -1 clamps at -10 dB");
+    ui_settings_step(ctx, &st, 11, -1, 122);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == -10, "T-186: clamp stays at -10 dB");
+
+    /* SYS reset (tab 5 row 5) restores VTX SNR to 40 and emits 0x1505. */
+    vx.vtx_snr_db = 25;
+    ui_vtx_set(ctx, &vx);
+    st.tab = 5u;
+    ui_state_sync_meta(ctx, &st);
+    (void)poll_events(ctx, ev, 64);
+    ui_settings_activate(ctx, &st, 5, 130);
+    ui_vtx_get(ctx, &vx);
+    CHECK(vx.vtx_snr_db == 40, "T-186: SYS reset restores VTX SNR 40 dB");
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1505u), "T-186: SYS reset event 0x1505");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -6355,6 +6445,7 @@ int main(void) {
     test_t177_stickbox_center_alignment();
     test_t167_calibration_stick_stability();
     test_t159_camera_fov_tilt();
+    test_t186_vtx_snr_setting();
     test_t171_post_settings_screen();
     test_t161_header_fps();
     test_t175_t176_hud();

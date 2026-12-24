@@ -2722,6 +2722,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(out, "snr_fixed") == "1",
               f"e2e snr-cli: snr_db={extract_field(out, 'snr_db')} "
               f"snr_set_db={extract_field(out, 'snr_set_db')} (want 25.00)")
+    chk.check(extract_field(out, "vtx_snr_db") == "25",
+              f"T-186: --snr override should sync UI setting (vtx_snr_db={extract_field(out, 'vtx_snr_db')})")
     chk.check(_num(out, "snr_manual") == 0 and "nan=0" in out, "e2e snr-cli: manual/nan")
 
     # 3) settings: settings_ui.json (UI-only) + settings_graphics.json (T-114).
@@ -2759,7 +2761,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     for needle in ('"lang": "en"', '"units": 1', '"show_fps": 1', '"stick_mode": 1',
                    '"show_stick_indicators": 0', '"a11y_flicker_reduce": 1',
                    '"a11y_flashes": 1', '"flight_log": 0', '"drone": {',
-                   '"vtx_power_override": 0'):
+                   '"vtx_power_override": 0', '"vtx_snr_db": 40'):
         chk.check(needle in content, f"e2e settings: missing {needle}")
     for banned in ('"graphics"', '"hud_scale_pct"', '"osd_alpha_pct"',
                    '"internal_scale_pct"', '"resolution"', '"window_mode"', '"quality"'):
@@ -3452,6 +3454,143 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r2.returncode == 0 and "gfx_migrated=0" in r2.stdout and
               "gfx_loaded=1" in r2.stdout and "gfx_preset=custom" in r2.stdout,
               "e2e gfx legacy: second run migrated again")
+
+    # T-186: строка 11 «VTX SNR (дБ)» в «Дрон/VTX» — шаг ±1 дБ, live apply
+    # (в меню/полёте/паузе), сохранение/загрузка settings_ui.json (drone.vtx_snr_db),
+    # отсутствие поля -> 40, значения вне диапазона -> clamp, сброс SYS -> 40,
+    # приоритет CLI --snr (стартовый override) и ручных ключей T-096.
+    vsnr_dir = work / "vtx_snr"
+    vsnr_dir.mkdir(parents=True, exist_ok=True)
+    vsnr_settings = vsnr_dir / "settings_ui.json"
+    for p in (vsnr_settings, vsnr_dir / "settings_graphics.json",
+              vsnr_dir / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "vtx-snr", "--frames", "230",
+             "--width", "640", "--height", "360", "--settings", str(vsnr_settings)],
+            work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-186 vtx-snr rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=vtx-snr frames=230" in out, "T-186 vtx-snr: scenario/frames")
+    chk.check(out.count("VTX_SNR snr_db=41") >= 2 and
+              out.count("VTX_SNR snr_db=42") >= 2 and "fixed=1" in out,
+              f"T-186 vtx-snr: expected VTX_SNR 41/42 logs missing "
+              f"(41={out.count('VTX_SNR snr_db=41')}, 42={out.count('VTX_SNR snr_db=42')})")
+    chk.check(extract_field(out, "vtx_snr_db") == "41" and
+              extract_field(out, "snr_set_db") == "41.00" and
+              extract_field(out, "snr_db") == "41.00" and
+              extract_field(out, "snr_fixed") == "1",
+              f"T-186 vtx-snr: summary snr_db={extract_field(out, 'snr_db')} "
+              f"snr_set_db={extract_field(out, 'snr_set_db')} "
+              f"vtx_snr_db={extract_field(out, 'vtx_snr_db')} (want 41.00/41)")
+    chk.check("nan=0" in out and "ui_dropped=0" in out, "T-186 vtx-snr: nan/dropped")
+    try:
+        vj = json.loads(vsnr_settings.read_text(encoding="utf-8")) if vsnr_settings.exists() else {}
+    except Exception as exc:  # noqa: BLE001
+        vj = {}
+        chk.check(False, f"T-186 vtx-snr: settings_ui.json invalid: {exc}")
+    chk.check(vj.get("drone", {}).get("vtx_snr_db") == 41,
+              f"T-186 vtx-snr: saved drone.vtx_snr_db={vj.get('drone', {}).get('vtx_snr_db')} (want 41)")
+    # Перезапуск с тем же settings_ui.json: SNR 41 загружается и применяется.
+    r = run([app, "--headless", "--frames", "3", "--settings", str(vsnr_settings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "settings_source=loaded" in out and
+              extract_field(out, "vtx_snr_db") == "41" and
+              extract_field(out, "snr_db") == "41.00" and
+              extract_field(out, "snr_set_db") == "41.00" and
+              extract_field(out, "snr_fixed") == "1",
+              f"T-186 vtx-snr load: snr_db={extract_field(out, 'snr_db')} "
+              f"snr_set_db={extract_field(out, 'snr_set_db')} "
+              f"vtx_snr_db={extract_field(out, 'vtx_snr_db')} (want 41 loaded)")
+
+    # Сброс SYS (вкладка 5, строка 5) возвращает VTX SNR к 40 и применяет.
+    rst_dir = work / "vtx_snr_reset"
+    rst_dir.mkdir(parents=True, exist_ok=True)
+    rst_settings = rst_dir / "settings_ui.json"
+    for p in (rst_settings, rst_dir / "settings_graphics.json",
+              rst_dir / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "vtx-snr-reset", "--frames", "110",
+             "--width", "640", "--height", "360", "--settings", str(rst_settings)],
+            work, timeout=90)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-186 vtx-snr-reset rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=vtx-snr-reset frames=110" in out, "T-186 reset: scenario/frames")
+    chk.check("VTX_SNR snr_db=41" in out and "VTX_SNR snr_db=40" in out and
+              out.index("VTX_SNR snr_db=41") < out.index("VTX_SNR snr_db=40"),
+              "T-186 reset: expected VTX_SNR 41 -> 40 live apply logs")
+    chk.check(extract_field(out, "vtx_snr_db") == "40" and
+              extract_field(out, "snr_set_db") == "40.00" and
+              extract_field(out, "snr_db") == "40.00",
+              f"T-186 reset: summary vtx_snr_db={extract_field(out, 'vtx_snr_db')} "
+              f"snr_set_db={extract_field(out, 'snr_set_db')} snr_db={extract_field(out, 'snr_db')} "
+              f"(want 40)")
+    try:
+        rj = json.loads(rst_settings.read_text(encoding="utf-8")) if rst_settings.exists() else {}
+    except Exception as exc:  # noqa: BLE001
+        rj = {}
+        chk.check(False, f"T-186 reset: settings_ui.json invalid: {exc}")
+    chk.check(rj.get("drone", {}).get("vtx_snr_db") == 40,
+              f"T-186 reset: saved vtx_snr_db={rj.get('drone', {}).get('vtx_snr_db')} (want 40)")
+
+    # Отсутствие поля vtx_snr_db в старом файле -> дефолт 40 дБ.
+    old_dir = work / "vtx_snr_legacy"
+    old_dir.mkdir(parents=True, exist_ok=True)
+    old_settings = old_dir / "settings_ui.json"
+    old_settings.write_text('{"format_version": 1, "lang": "ru", "drone": '
+                            '{"vtx_power_dbm": 27, "vtx_power_override": 0}}\n',
+                            encoding="utf-8")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(old_settings)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0 and "settings_source=loaded" in out and
+              extract_field(out, "vtx_snr_db") == "40" and
+              extract_field(out, "snr_set_db") == "40.00" and
+              extract_field(out, "snr_db") == "40.00" and
+              extract_field(out, "snr_fixed") == "1",
+              f"T-186 legacy: absent vtx_snr_db not 40 (vtx_snr_db="
+              f"{extract_field(out, 'vtx_snr_db')} snr_db={extract_field(out, 'snr_db')})")
+
+    # Значения вне диапазона нормализуются клампом (-10..60).
+    for tag, raw, want in (("hi", 999, 60), ("lo", -999, -10)):
+        cdir = work / f"vtx_snr_clamp_{tag}"
+        cdir.mkdir(parents=True, exist_ok=True)
+        csettings = cdir / "settings_ui.json"
+        csettings.write_text(
+            f'{{"format_version": 1, "drone": {{"vtx_snr_db": {raw}}}}}\n',
+            encoding="utf-8")
+        r = run([app, "--headless", "--frames", "3", "--settings", str(csettings)],
+                work, timeout=60)
+        out = r.stdout
+        chk.check(r.returncode == 0 and
+                  extract_field(out, "vtx_snr_db") == str(want) and
+                  extract_field(out, "snr_set_db") == f"{want}.00" and
+                  extract_field(out, "snr_db") == f"{want}.00",
+                  f"T-186 clamp {tag}: vtx_snr_db={extract_field(out, 'vtx_snr_db')} "
+                  f"snr_set_db={extract_field(out, 'snr_set_db')} (want {want})")
+
+    # UI-изменение поверх CLI --snr: CLI задаёт старт 25, строка меняет на 26+...
+    # (сценарий из +1/+1/-1/+1 и -1 в паузе даёт 26 при старте 25).
+    cli_dir = work / "vtx_snr_cli"
+    cli_dir.mkdir(parents=True, exist_ok=True)
+    cli_settings = cli_dir / "settings_ui.json"
+    for p in (cli_settings, cli_dir / "settings_graphics.json",
+              cli_dir / "settings_hid.json"):
+        if p.exists():
+            p.unlink()
+    r = run([app, "--headless", "--scenario", "vtx-snr", "--frames", "230",
+             "--width", "640", "--height", "360", "--settings", str(cli_settings),
+             "--snr", "25"], work, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-186 cli override rc={r.returncode}: {r.stderr.strip()}")
+    chk.check(extract_field(out, "vtx_snr_db") == "26" and
+              extract_field(out, "snr_set_db") == "26.00" and
+              extract_field(out, "snr_db") == "26.00" and
+              "VTX_SNR snr_db=26" in out and "VTX_SNR snr_db=27" in out,
+              f"T-186 cli override: summary vtx_snr_db={extract_field(out, 'vtx_snr_db')} "
+              f"snr_db={extract_field(out, 'snr_db')} (want 26; UI overrides CLI)")
 
     # «Режим стиков» реально меняет оси полёта (Mode 2 vs Mode 1, Q12).
     sm1 = work / "settings_stick_mode1.json"

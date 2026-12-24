@@ -671,12 +671,21 @@ static void ui_gfx_copy(char *dst, size_t cap, const char *src) {
     dst[n] = '\0';
 }
 
+static int ui_vtx_snr_clamp(int v) {
+    if (v < UI_VTX_SNR_MIN)
+        return UI_VTX_SNR_MIN;
+    if (v > UI_VTX_SNR_MAX)
+        return UI_VTX_SNR_MAX;
+    return v;
+}
+
 void ui_vtx_defaults(ui_vtx_settings *out) {
     if (!out)
         return;
     memset(out, 0, sizeof(*out));
     out->vtx_power_dbm = 27u;
     out->vtx_power_override = 0u;
+    out->vtx_snr_db = (int8_t)UI_VTX_SNR_DEFAULT;
 }
 
 void ui_vtx_get(const ui_ctx *ctx, ui_vtx_settings *out) {
@@ -694,6 +703,7 @@ void ui_vtx_get(const ui_ctx *ctx, ui_vtx_settings *out) {
     if (v < 23u || v > 30u)
         v = 27u;
     out->vtx_power_dbm = v;
+    out->vtx_snr_db = (int8_t)ui_vtx_snr_clamp((int)ctx->vtx_snr_db);
 }
 
 void ui_vtx_set(ui_ctx *ctx, const ui_vtx_settings *in) {
@@ -708,6 +718,7 @@ void ui_vtx_set(ui_ctx *ctx, const ui_vtx_settings *in) {
         if (ctx->vtx_preset_dbm >= 23u && ctx->vtx_preset_dbm <= 30u)
             ctx->vtx_power_dbm = ctx->vtx_preset_dbm;
     }
+    ctx->vtx_snr_db = (int8_t)ui_vtx_snr_clamp((int)in->vtx_snr_db);
 }
 
 uint8_t ui_vtx_power_effective(const ui_ctx *ctx, const ui_state *st) {

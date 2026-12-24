@@ -739,3 +739,30 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   пиксельные bbox-центры рамки и точки на 640×360/1280×720/1920×1080 × 75/100/125 %
   и e2e-проверка нейтральных стиков 1500 µs. Golden-хеши и `include/mt_api/` не
   менялись.
+
+## 23. T-186 — строка «VTX SNR (дБ)» во вкладке «Дрон/VTX» (2026-12-25)
+
+- **Приватные поля/константы (`ui_gfx.h/.c`, `ui_internal.h`, `ui_core.c`).** В `ui_vtx_settings`
+  добавлено `int8_t vtx_snr_db`; константы `UI_VTX_SNR_DEFAULT=40`, `UI_VTX_SNR_MIN=-10`,
+  `UI_VTX_SNR_MAX=60`, `UI_VTX_SNR_STEP=1` (соответствуют `MT_VL_SNR_FIXED_*` из
+  `src/app/video_link.h`). `ui_vtx_defaults/get/set` нормализуют значение клампом; в `ui_ctx`
+  поле `vtx_snr_db` инициализируется 40 в `ui_create`. `ui_settings_row_count(3)` и
+  `ui_focus_count_for` для DRONE = 12. `include/mt_api/ui_layer.h` не менялся.
+- **Вкладка «Дрон/VTX» (`ui_draw_screens2.c`, `ui_calib.c`, `ui_text.c`).** Строка 11
+  `set.vtx_snr` («VTX SNR (дБ)» / «VTX SNR (dB)»), значение `<N> дБ` / `<N> dB` (`set.unit_db`),
+  подсказка `set.vtx_snr_tip`, `meta->arrows=1`; LEFT/RIGHT меняют на ±1 с клампом -10..60,
+  помечают dirty и эмитят `UI_EVT_VALUE_CHANGED` id `0x130B`; CONFIRM (стрелочная строка)
+  прибавляет +1. Сброс SYS (tab 5 row 5) возвращает `ctx->vtx_snr_db=40`. Полное число строк
+  DRONE теперь рисуется (ранее `row_count` был 9 при focus_count 11); сценарий `camera` обновлён
+  вторым BACK (строка 10 с подсказкой: первый BACK закрывает tip, второй выходит из настроек).
+- **Персистентность/применение.** `settings_ui.json` → `drone.vtx_snr_db` (аддитивно; нет поля = 40,
+  вне диапазона — кламп) через `app_settings.c`; `mt_app.c` применяет `mt_vl_set_fixed_snr`
+  (`snr_fixed=1`) в `app_apply_vtx_power`/`app_sync_gfx_from_ui` live, логирует
+  `VTX_SNR snr_db=.. fixed=1`, `--snr` синхронизируется в UI-настройку на старте (UI-правка
+  применяется поверх CLI); ручные ключи T-096 сохранены.
+- **Тесты.** `tests/unit/test_ui_layer.c`: `test_t186_vtx_snr_setting` (дефолт 40, set-клампы,
+  row_count/focus_count 12, заголовок строки 11, RU/EN «40 дБ»/«40 dB», подсказка, шаг ±1,
+  клампы -10/60, событие 0x130B, dirty, сброс SYS → 40/0x1505); обновлена проверка DRONE в
+  `test_t159_camera_fov_tilt` (12 строк). `tests/tooling/test_mt_app.py`: сценарии `vtx-snr` и
+  `vtx-snr-reset`, save/load `drone.vtx_snr_db`, отсутствие поля → 40, клампы, сброс SYS,
+  приоритет `--snr`/UI; `mt_app_e2e` PASS (cleanroom и Betaflight).

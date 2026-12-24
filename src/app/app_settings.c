@@ -1191,6 +1191,15 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
             vx.vtx_power_dbm = (uint8_t)v;
         if (vx.vtx_power_override != 1u)
             vx.vtx_power_override = 0u;
+        /* T-186: «VTX SNR (дБ)» — аддитивно; отсутствие поля => 40 (дефолт
+         * ui_vtx_defaults), значения вне диапазона нормализуются клампом. */
+        if (json_get_int((const char *)buf, "vtx_snr_db", &v)) {
+            if (v < UI_VTX_SNR_MIN)
+                v = UI_VTX_SNR_MIN;
+            if (v > UI_VTX_SNR_MAX)
+                v = UI_VTX_SNR_MAX;
+            vx.vtx_snr_db = (int8_t)v;
+        }
         free(buf);
         any = 1;
     }
@@ -1322,14 +1331,16 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
                  "  \"flight_log\": %u,\n"
                  "  \"drone\": {\n"
                  "    \"vtx_power_dbm\": %u,\n"
-                 "    \"vtx_power_override\": %u\n"
+                 "    \"vtx_power_override\": %u,\n"
+                 "    \"vtx_snr_db\": %d\n"
                  "  }\n"
                  "}\n",
                  (int)cut, filtered, (unsigned)(ss->a11y_flicker_reduce ? 1u : 0u),
                  (unsigned)(ss->a11y_flashes ? 1u : 0u),
                  (unsigned)(ss->flight_log ? 1u : 0u),
                  (unsigned)(ss->vtx.vtx_power_override ? ss->vtx.vtx_power_dbm : 27u),
-                 (unsigned)(ss->vtx.vtx_power_override ? 1u : 0u));
+                 (unsigned)(ss->vtx.vtx_power_override ? 1u : 0u),
+                 (int)ss->vtx.vtx_snr_db);
     if (n < 0 || (size_t)n >= sizeof(buf)) {
         set_err(err, cap, "settings: JSON too large");
         return -1;
