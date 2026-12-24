@@ -2525,3 +2525,12 @@
 - decisions: T-181 и T-182 — один субагент/ветка `fix/T-181-flightlog-blackbox` (общие файлы `mt_app.c`/`app_flight_log.c`/тесты); T-183 — отдельный субагент/ветка `fix/T-183-web-configurator-ws`; оба пушат ветки в origin и gitverse, PR не сливают; один CI-прогон после слияния волны и пересборка всех версий/бенчмарка
 - next: Дождаться отчётов субагентов, ревью PR, слияние, один CI, пересборка `output`
 - refs: T-181; T-182; T-183; T-165; T-151; T-147; T-164; L-240
+
+## L-242 — 2026-12-24 — Заведена T-184 (fix check_deps: bf_x86_ceil_compat.h в модуле fc_sitl); PR #197/#198 готовы
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По результатам CI завести fix-задачу T-184: `check_deps` падает на `src/fc_sitl/bf_host/bf_x86_ceil_compat.h:12: 'math.h' запрещён в fc_sitl` (внесено T-178, CI main 51605204240/51605204086 и PR #197 51621437659/51621437549 красные из-за этого); вынести заголовок в `cmake/` и обновить `/FI` в CMakeLists.txt; проверить check_deps и x86 BF сборку
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktree wt_T-184, ветка fix/T-184-check-deps-ceil-header
+- checks: subagent T-181/T-182: PR #198 https://github.com/kotik-1337/FuckPV/pull/198 (ветка fix/T-181-flightlog-blackbox, commit 2c333c7; cleanroom/BF build OK, ctest 76/77 и 85/86 — единственный fail encoding_hygiene_test из-за опечатки, исправлен; flight_log_e2e/mt_app_e2e/app_flight_log_unit PASS; check_mojibake/git diff --check OK); subagent T-183: PR #197 https://github.com/kotik-1337/FuckPV/pull/197 (ветка fix/T-183-web-configurator-ws, commit ea7ccb2; build CR/BF OK; test_app_bf_bridge 143/15, test_fc_bridge_transport 30, run_bf_bridge_ws_e2e 26/0 PASS; check_flags/symbols/mojibake OK; check_deps FAILED из-за чужого bf_x86_ceil_compat.h); CI на PR #197 красный (check_deps), PR #198 in_progress
+- decisions: check_deps-регрессию T-178 исправить отдельной T-184 до слияния волны; T-181/T-182 и T-183 PR ревьюятся и сливаются после T-184; затем один CI на main и пересборка CR/BF 32/64 + бенчмарков 32/64
+- next: Запустить субагента T-184; ревью и слияние T-184/T-183/T-181-182; один CI; пересборка output
+- refs: T-184; T-181; T-182; T-183; T-178; PR #197; PR #198; L-241
