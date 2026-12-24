@@ -2543,3 +2543,12 @@
 - decisions: T-181/T-182 — общий PR #198; T-183 — PR #197; регрессия check_deps T-178 закрыта T-184; регрессия Linux-сборки теста закрыта T-185; llvmpipe-smoke красный не маскируется — отдельная задача/решение PO (предсуществующая проблема на main)
 - next: Отдельная задача по llvmpipe-smoke (render_golden_test на Mesa llvmpipe) по решению PO; иначе волна закрыта
 - refs: T-181; T-182; T-183; T-184; T-185; PR #197; PR #198; PR #199; PR #200; bcf19c5; 387f81c; 37d2323; 8b3e0b5; CI 51626509350; CI 51626509490; L-241; L-242
+
+## L-244 — 2026-12-25 — Заведена и запущена T-186: настройка «VTX SNR (дБ)» в меню «ДРОН/VTX»
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По запросу PO добавить настройку графики для теста «VTX SNR (дБ)» в пункт меню «ДРОН/VTX» (tab 3), изменение стрелками ±1 дБ, применение к SNR видео-тракта и сохранение
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktree wt_T-186, ветка task/T-186-vtx-snr-setting
+- checks: рекогносцировка кода: вкладка «Дрон/VTX» — tab 3 (`ui_draw_screens2.c: t_dr[11]`, `ui_calib.c: case 3`), VTX power хранится в `ui_vtx_settings` (`ui_gfx.h/.c` `ui_vtx_defaults/get/set`) и `settings_ui.json` (объект `drone`, `app_settings.c`), SNR видео-тракта — `video_link.h` (`MT_VL_SNR_FIXED_MIN_DB=-10`, `MAX=60`, `DEFAULT=40`, `STEP=1`, `mt_vl_set_fixed_snr`/`mt_vl_adjust_fixed_snr`), в `mt_app.c` — `--snr`, `opt.snr_override`, `MT_APP_KEY_SNR_UP/DOWN`, `scene.vl_cfg.snr_fixed*`, сводка `snr_db/snr_fixed/snr_set_db`
+- decisions: T-186 выполняет субагент (оркестратор код не пишет); диапазон/шаг взять из `video_link.h`; приоритет `--snr` CLI сохранить; настройку хранить в `settings_ui.json` (объект `drone`, аддитивно `vtx_snr_db`, отсутствие = 40); live apply через `scene.vl_cfg` + существующий UI-путь; без изменений `include/mt_api` без ADR, `research/`, `.github/workflows`
+- next: Дождаться PR субагента T-186, ревью и слияние; обновить docs; при необходимости пересобрать output
+- refs: T-186; T-096; T-098; T-114; T-159; L-243
