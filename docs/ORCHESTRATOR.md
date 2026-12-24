@@ -461,6 +461,11 @@ subagent-типов, текущая сессия), и только потом н
   пути); `gh` авторизован (`kotik-1337`), scopes `gist`, `read:org`, `repo` — scope `workflow`
   отсутствует (`.github/workflows/` не активировать без переавторизации). Развёртывание на другой
   машине — `docs/DEV_SETUP.md`; пути с кириллицей на Windows ломают binutils (использовать ASCII).
+- **Два remote (T-179, 2026-12-24):** `origin` — https://github.com/kotik-1337/FuckPV.git (GitHub,
+  основной CI) и `gitverse` — https://gitverse.ru/kotik1337/FuckPV (SSH
+  `git@gitverse.ru:kotik1337/FuckPV.git`, авторизован на машине; CI на Gitverse не настраивается).
+  Любой push выполнять сразу в оба remote: `git push origin <ref> && git push gitverse <ref>`
+  (ветки задач — субагентом, `main` — оркестратором).
 
 ### 15.2 Цикл задачи
 1. Оркестратор заводит задачу `T-NNN` в `docs/STATUS.md`, формулирует по шаблону §7.1 (роль, зона,

@@ -2489,3 +2489,21 @@
 - decisions: субагенту поручена вся реализация T-178 (оркестратор код не пишет); объём: cleanroom x86 обязателен, betaflight x86 — оценка осуществимости и при простой реализации поддержка, иначе явная x64-only ошибка и follow-up; CI-джоб windows-x86 — если надёжно проверяется, иначе отдельным решением PO; без изменений include/mt_api и research/
 - next: Дождаться отчёта субагента по T-178 (ветка/PR), ревью и слияние; затем CI на main и артефакт output
 - refs: T-178; L-236
+
+## L-238 — 2026-12-24 — T-178 принята: x86-сборка Windows (CR+BF); пересобраны CR/BF/бенчмарк 32 и 64 бит
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять PR #196 (T-178, 32-разрядная сборка Windows) по ревью и слить в main; пересобрать CR, BF и бенчмарк для 32 и 64 бит в output; запустить T-179 (remote gitverse)
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; CMakePresets.json; CMakeLists.txt; src/render/rr_gl.h; src/platform/mt_platform.c; src/platform/mt_platform_internal.h; src/platform/mt_window_sdl.c; src/fc_sitl/bf_host/bf_libm_shim.c; src/fc_sitl/bf_host/bf_x86_ceil_compat.h; scripts/check_symbols.py; tests/unit/test_fc_sitl_bf_smoke.c; tests/unit/test_rr_core.c; tests/unit/test_rr_shader.c; tests/tooling/test_check_symbols.py; docs/DEV_SETUP.md; README.md; output/cr-bf-2026-12-24/; output/cr-bf-2026-12-24-x86/; output/t137-benchmark/; output/t137-benchmark-x86/
+- checks: PR #196 squash `7cceb77`; x64 CR (`build/windows-clangcl-cleanroom`): PE 0x8664, mt_app.exe sha256 `60287AFB…`; x64 BF (`build/windows-clangcl`): PE 0x8664, sha256 `2DB7617F…`; x86 CR (`build/windows-x86-clangcl-cleanroom`): PE 0x014C, sha256 `839AA4C0…`; x86 BF (`build/windows-x86-clangcl`): PE 0x014C, sha256 `E679FFBB…`; 4 сборки скопированы в `output/cr-bf-2026-12-24{,-x86}/{cleanroom,betaflight}` (по 155 файлов, staged levels/presets/assets); бенчмарк `output/t137-benchmark` (x64, `mt_app.exe` sha256 `60287AFB…`, 2199 файлов, 52,44 МБ) и `output/t137-benchmark-x86` (x86, `mt_app.exe` sha256 `839AA4C0…`, 554 файла, 27,77 МБ), `Сценарий Windows.cmd` сохранён/добавлен; проверки субагента: cleanroom ctest 77 (75 passed, 1 failed `render_stress_scene_test` fps-гейт 45,96<60 на 9600 GT, не регрессия x86, 1 skipped), BF ctest 84 (82 passed, 1 failed, 1 skipped), golden/det PASS без перегенерации, check_deps/flags/symbols/mojibake OK, реальный запуск x86 под WOW64 (headless/GL GeForce 9600 GT) PASS
+- decisions: T-178 done (x86 CR и BF, пресеты `windows-x86-*`, `RR_GL_APIENTRY`, x86 check_symbols, BF ceilf shim); `render_stress_scene_test` fps-гейт — машинно-зависимый (на x64 54,16 fps), порог не ослаблялся; CI job `windows-x86` не добавлен — отдельное решение PO; бенчмарк x86 упакован с тем же встроенным 64-битным Python (скрипт запускает 32-битный `mt_app.exe`)
+- next: T-179 (remote gitverse и push в оба remote); возможен CI job `windows-x86`/фикс fps-гейта по решению PO
+- refs: T-178; PR #196; 7cceb77; T-179; L-237
+
+## L-239 — 2026-12-24 — T-179: remote `gitverse` и правило push в два remote (origin + gitverse)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Проверить/добавить remote `gitverse` (https://gitverse.ru/kotik1337/FuckPV), убедиться в авторизации на машине, CI на Gitverse не настраивать; отметить правило push сразу в 2 remote: `origin` и `gitverse`
+- files: AGENTS.md; docs/ORCHESTRATOR.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: remote `gitverse` уже существовал (`git@gitverse.ru:kotik1337/FuckPV.git`); `git ls-remote` SSH/HTTPS — OK; push dry-run по SSH — `[new branch] main -> main`; HTTPS-push без интерактивного ввода пароля недоступен (оставлен SSH); `main` запушен в `origin` и `gitverse`
+- decisions: remote name `gitverse`, сохранён рабочий SSH URL (HTTPS URL указан в доках как веб-адрес); CI настроен только на GitHub (origin), на Gitverse CI не настраивается; правило двух remote закреплено в `AGENTS.md` (п.10) и `docs/ORCHESTRATOR.md` §15.1
+- next: Все push (main и ветки) выполнять в оба remote; при работе субагентов — пушить ветки в оба remote
+- refs: T-179; L-238
