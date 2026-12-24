@@ -2507,3 +2507,12 @@
 - decisions: remote name `gitverse`, сохранён рабочий SSH URL (HTTPS URL указан в доках как веб-адрес); CI настроен только на GitHub (origin), на Gitverse CI не настраивается; правило двух remote закреплено в `AGENTS.md` (п.10) и `docs/ORCHESTRATOR.md` §15.1
 - next: Все push (main и ветки) выполнять в оба remote; при работе субагентов — пушить ветки в оба remote
 - refs: T-179; L-238
+
+## L-240 — 2026-12-24 — Заведена T-180: оценка выполнимости сборки под Windows 2000/XP
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По запросу PO завести отдельную задачу T-180 (оценка реальности сборки под Windows 2000/XP) и дать предварительную оценку
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: проверены PE-заголовки и импорты всех 4 сборок (CR/BF, x86/x64): `MajorOperatingSystemVersion=6.0`, `MajorSubsystemVersion=6.0`, `VCRUNTIME140.dll` + `api-ms-win-crt-*` (UCRT); SDL3 README-windows: «All desktop Windows versions, back to Windows XP, are still supported»; grep исходников `src/` не нашёл Vista+/Win7+ API; в импортах x86 — Raw Input (USER32, XP+) и `GetModuleHandleExW`
+- decisions: предварительный вердикт: XP x86 — реально только отдельной legacy-сборкой (MinGW-w64 i686/legacy CRT + SDL3 под XP + `/SUBSYSTEM:...,5.01`, без UCRT; OpenGL 2.1 на XP обеспечивается драйверами NVIDIA/AMD), но это существенные трудозатраты и отдельное сопровождение; Windows 2000 — практически нереально/крайне дорого (SDL3 не заявляет 2000, нет драйверов OpenGL 2.1 для целевых GPU, старый CRT/API); x64 на 32-битном XP невозможен; детальный ресёрч/прототип — T-180
+- next: Ждать решения PO по запуску T-180
+- refs: T-180; T-178; T-179; L-239
