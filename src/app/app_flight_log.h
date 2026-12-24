@@ -28,6 +28,8 @@ extern "C" {
 #define APP_FLIGHT_LOG_DEFAULT_RATE_HZ 1000
 #define APP_FLIGHT_LOG_DEFAULT_MAX_ROWS 600000u /* ~10 мин на 1 кГц, ~50 МБ */
 #define APP_FLIGHT_LOG_TICK_HZ 8000u
+/* T-182: полёт короче 3 с симуляционного времени (ARM -> DISARM) не сохраняется. */
+#define APP_FLIGHT_LOG_MIN_FLIGHT_MS 3000u
 #define APP_FLIGHT_LOG_COLUMNS                                                                     \
     "t_ms,wall_time,wall_ms,rc_a,rc_e,rc_t,rc_r,roll,pitch,yaw,armed,status,m0,m1,m2,m3,"          \
     "dshot0,dshot1,dshot2,dshot3"
@@ -39,6 +41,7 @@ typedef struct {
     const char *root;         /* корневой каталог (output/logs) */
     int rate_hz;              /* частота сэмплирования, Гц (1..1000, делит 1000 и 8000) */
     uint64_t max_rows;        /* лимит строк на сегмент (0 => дефолт) */
+    uint32_t min_flight_ms;   /* T-182: минимальная длительность полёта для сохранения */
     const char *blackbox_out; /* явный путь .bbl (опционально) */
 } app_flight_log_cfg;
 
@@ -91,6 +94,28 @@ typedef struct {
     uint64_t seed;
     FILE *fp;
     char *iobuf; /* 64 КБ буфер буферизованной записи */
+
+    /* T-182: жизненный цикл полёта ARM -> DISARM с отложенным созданием папки. */
+    int flight_open;          /* идёт запись полёта (строки буферизуются/пишутся) */
+    int flight_saved;         /* папка/файлы уже созданы (порог min_flight_ms пройден) */
+    int flight_pending_limit; /* лимит max_rows достигнут до материализации */
+    int pending_use_session;  /* продолжение после restart: сессия уже существует */
+    int restart_pending;      /* после restart ждём следующий ARM в ту же сессию */
+    uint32_t min_flight_ms;   /* действующий порог (cfg.min_flight_ms или дефолт) */
+    uint64_t flight_start_ms; /* t_ms первого сэмпла (обычно 0) */
+    uint64_t flight_last_ms;  /* последний t_ms */
+    uint64_t flight_duration_ms; /* итоговая длительность полёта (для meta) */
+    char end_reason[24];
+    char forced_session[32];  /* имя папки, вычисленное на ARM */
+    char p_backend[32];
+    char p_preset[1024];
+    char p_level[1024];
+    char p_app_version[32];
+    char p_git_commit[64];
+    uint64_t p_seed;
+    app_flight_log_row *pending; /* буфер строк до достижения min_flight_ms */
+    size_t pending_count;
+    size_t pending_cap;
 } app_flight_log;
 
 void app_flight_log_cfg_init(app_flight_log_cfg *cfg);
@@ -102,6 +127,16 @@ int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row);
 void app_flight_log_event(app_flight_log *fl, const char *name, const char *detail);
 void app_flight_log_segment_end(app_flight_log *fl, const char *reason);
 void app_flight_log_close(app_flight_log *fl);
+
+/* T-182: полёт = ARM -> DISARM; папка YYYYMMDD-hhmmss на полёт, порог min_flight_ms. */
+int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *info,
+                                const app_flight_log_row *first_row);
+int app_flight_log_flight_sample(app_flight_log *fl, const app_flight_log_row *row);
+int app_flight_log_flight_end(app_flight_log *fl, uint64_t end_ms, const char *reason);
+int app_flight_log_flight_restart(app_flight_log *fl, uint64_t end_ms);
+void app_flight_log_flight_discard(app_flight_log *fl, const char *reason);
+int app_flight_log_flight_is_open(const app_flight_log *fl);
+int app_flight_log_flight_is_saved(const app_flight_log *fl);
 
 int app_flight_log_segment_is_open(const app_flight_log *fl);
 int app_flight_log_get_session_dir(const app_flight_log *fl, char *out, size_t cap);

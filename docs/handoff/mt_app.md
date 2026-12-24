@@ -1533,6 +1533,60 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы:** ручной прогон в окне SDL/GL не выполнялся (headless e2e + сборки
   SDL/BF проверяются CI/локально); реальный пульт не затрагивался.
 
+### T-181/T-182 (2026-12-24): BF Blackbox/модуль памяти, hot-toggle лога; CSV по ARM/DISARM, папка на полёт, порог 3 с
+
+- **T-181 (BF Blackbox/FLASHFS).** `app_preset_prepare` теперь всегда (`MT_FC_BACKEND_BETAFLIGHT`)
+  задаёт `fcfg.bb.enabled=1`, `device=FC_BB_DEVICE_FLASH` (W25Q128, `flash_kb=16384`, 16 МиБ,
+  `sample_rate_div=8`, `high_resolution=1`) независимо от настройки «Писать логи полёта» и
+  CLI-флагов — Betaflight Configurator всегда видит модуль памяти (`MSP_DATAFLASH_SUMMARY`,
+  cmd 70: flags bit1 supported, total 16 МиБ). `flog.cfg.blackbox_enabled`/`--no-blackbox`/OFF
+  управляют только выгрузкой `.bbl` приложением, не наличием FLASHFS у FC. После полёта
+  (`disarm`/`restart`/`reset`/`exit`/`setting_off`) память BB очищается (`fc_blackbox_erase`),
+  чтобы каждая папка полёта содержала `.bbl` только этого полёта; короткий/выключенный полёт
+  запись не оставляет. `--blackbox` без CSV (`--no-flight-log --blackbox`, bb-only) создаёт
+  папку/meta+`.bbl` без `flight.csv`.
+- **T-181 hot-toggle.** `app_flight_log_apply_runtime` (UI `RIGHT` по строке 5 → `source=ui`)
+  при ВЫКЛ завершает текущий полёт/сегмент (`reason=setting_off`, `FLIGHT_LOG_END`), выгружает
+  `.bbl` (если полёт >= порога и BB включён) и очищает BB FC; при ВКЛ без перезапуска начинает
+  новую запись: если FC уже armed и полёт активен — с текущего момента (новая ARM-запись t_ms=0),
+  иначе — по следующему rising edge ARM. FC/MSP-мост/Configurator не перезапускаются.
+  Приоритеты CLI/настройки: `--no-flight-log` (sticky) > `--flight-log[=<dir>]` > `--blackbox*`
+  (`--no-blackbox` sticky) > `settings.flight_log` (default OFF). Матрица (BF):
+  | Условие | CSV | `.bbl` | FLASHFS/модуль памяти |
+  |---|---|---|---|
+  | setting OFF (default), без CLI | нет | нет | есть (Configurator видит) |
+  | setting ON | да (полёт >= 3 с) | да | есть |
+  | `--flight-log[=<dir>]` (setting OFF) | да | да | есть |
+  | `--no-flight-log` (+setting ON) | нет | нет (если не `--blackbox`) | есть |
+  | `--no-blackbox` (+`--flight-log`) | да | нет | есть |
+  | `--blackbox` / `--blackbox-out` (`--no-flight-log`) | нет | да / в явный путь | есть |
+  Cleanroom: `--blackbox*` печатает `BLACKBOX_UNAVAILABLE`, `.bbl`/папок BB не создаёт.
+- **T-182 (ARM→DISARM).** Полёт = rising edge `FC_STATUS_ARMED` в `fcout.status_flags` после
+  `fc_step` → falling edge. На каждый полёт — отдельная папка `output/logs/YYYYMMDD-hhmmss(-N)`
+  (локальное время момента ARM), в ней `flight.csv` + `meta.json` (+ `flight.bbl` в BF при
+  включённом BB). `t_ms` — симуляционное время от ARM/начала записи (`t_ms_origin=ARM`),
+  первая строка `t_ms=0, armed=1`, шаг `1000/rate_hz` мс, отсчёт каждого сегмента с нуля.
+  Строки до порога буферизуются в памяти (не теряются); папка/файлы/meta создаются только при
+  достижении `min_flight_ms=3000` (симуляционное время ARM→DISARM), короткий полёт
+  отбрасывается (`FLIGHT_LOG_DISCARD ... reason=short`, папки/0-байтных файлов нет).
+  На DISARM немедленно `fflush`/`fclose` CSV, финализируется `meta.json` (`closed=true`,
+  `duration_ms`, `end_reason`, `t_ms_origin`, `min_flight_ms` — аддитивно), выгружается `.bbl`;
+  после disarm файл полный и читаемый. `app_reset_flight`/reset/exit/setting_off завершают или
+  перезапускают запись с reason; при ручном restart после сохранённого сегмента сессия остаётся
+  и следующий сегмент пишется в `flight_2.csv` (T-151-совместимость, покрыто unit-тестом).
+  Рестарт до 3 с отбрасывается (`restart_short`). Лимиты `--flight-log-max-rows` (в т.ч. limit
+  до 3 с — файл материализуется/финализируется на пороге), `rate_hz`, CLI T-165 и UI-настройка
+  сохранены.
+- **Сценарии/e2e/unit.** `--scenario flight-log-cycle` (560 кадров: ARM→DISARM→ARM→DISARM,
+  два полёта по ~3.25 с), `flight-log-short` (1 с → discard), `flight-log-hot` (ON→OFF в паузе,
+  `setting_off`), `flight-log-hot-on` (OFF→ON, новая запись), `flight-log-fullthrottle`
+  (T-158: длинный полёт с финальным полным газом). `tests/unit/test_app_flight_log.c`:
+  буферизация/порог/дискрад/две папки/`flight_2.csv`/meta. `tests/tooling/test_flight_log_e2e.py`
+  переписан под ARM-семантику (snr 320 для длинных полётов, короткий discard, цикл 2 папок,
+  hot-toggle OFF/ON, bb-only, `--no-blackbox`, restart); `test_mt_app.py`: T-165 ON/CLI на
+  длинном полёте + BF `MSP_DATAFLASH_SUMMARY` (OFF и ON, flags supported, total 16 МиБ);
+  BF `.bbl`/сравнение CSV↔BBL сохранены. Golden-хеши не менялись.
+
 ### T-164 (2026-12-23): EEPROM save/restart + шрифт OSD + RC-вход в фоне
 
 - **Корневые причины (T-162 остаточные):** (1) `MSP_EEPROM_WRITE`/`MSP_SET_REBOOT` в
