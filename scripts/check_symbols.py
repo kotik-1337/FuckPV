@@ -234,12 +234,44 @@ def parse_disasm_text(text: str, is_wasm: bool) -> list[tuple[str, str, str]]:
     return rows
 
 
+def _x86_32_u32_to_float_span(rows: list[tuple[str, str, str]],
+                               i: int) -> set[int] | None:
+    """T-178: clang/LLVM для i386 (SSE2) понижает (float)uint32 до точной
+    последовательности orpd/por (2^52) + subsd (2^52) + cvtsd2ss — это
+    преобразование целого в float32, а не double-арифметика (double тут
+    только промежуточный контейнер, результат совпадает с прямым округлением).
+    Возвращает индексы subsd/cvtsd2ss или None, если последовательность не та."""
+    if rows[i][0] != "subsd" or "%xmm" not in rows[i][1]:
+        return None
+    prev_ok = any(rows[j][0] in ("orpd", "por") and "%xmm" in rows[j][1]
+                  for j in range(max(0, i - 2), i))
+    if not prev_ok:
+        return None
+    for d in (1, 2):
+        j = i + d
+        if (j < len(rows) and rows[j][0] == "cvtsd2ss"
+                and "%xmm" in rows[j][1]):
+            return {i, j}
+    return None
+
+
 def scan_disasm_text(text: str, obj_name: str, platform: str, check_double: bool,
                      module: str, is_wasm: bool) -> tuple[list[dict], int]:
     """Сканирует текст дизассемблирования; возвращает (нарушения, число инструкций)."""
     violations: list[dict] = []
     rows = parse_disasm_text(text, is_wasm)
-    for mnem_raw, rest, line in rows:
+    low_text = text.lower()
+    is_x86_32 = (not is_wasm) and (
+        "file format coff-i386" in low_text or "file format elf32-i386" in low_text)
+    consumed: set[int] = set()
+    for idx, (mnem_raw, rest, line) in enumerate(rows):
+        if idx in consumed:
+            continue
+        if is_x86_32 and check_double and mnem_raw == "subsd":
+            span = _x86_32_u32_to_float_span(rows, idx)
+            if span is not None:
+                consumed.update(span)
+                continue
         if is_wasm:
             mnem = mnem_raw
             if mnem.startswith(WASM_SIMD_PREFIXES) or "relaxed" in mnem or "atomic" in mnem:

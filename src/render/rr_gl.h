@@ -22,6 +22,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* T-178: на 32-разрядной Windows (x86) точки входа OpenGL используют
+ * __stdcall (APIENTRY); на x64/WebGL/Linux соглашение одно и макрос пуст. */
+#if defined(_WIN32) && !defined(_WIN64)
+#define RR_GL_APIENTRY __stdcall
+#else
+#define RR_GL_APIENTRY
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -138,119 +146,119 @@ typedef float         rr_gl_float;
 typedef struct rr_gl_api {
     uint32_t struct_size; /* must be sizeof(rr_gl_api) */
     /* --- shader runtime (T-023, unchanged order) --- */
-    rr_gl_uint (*create_shader)(rr_gl_enum type);
-    void (*shader_source)(rr_gl_uint shader, rr_gl_sizei count,
+    rr_gl_uint (RR_GL_APIENTRY *create_shader)(rr_gl_enum type);
+    void (RR_GL_APIENTRY *shader_source)(rr_gl_uint shader, rr_gl_sizei count,
                           const rr_gl_char* const* string,
                           const rr_gl_int* length);
-    void (*compile_shader)(rr_gl_uint shader);
-    void (*get_shader_iv)(rr_gl_uint shader, rr_gl_enum pname,
+    void (RR_GL_APIENTRY *compile_shader)(rr_gl_uint shader);
+    void (RR_GL_APIENTRY *get_shader_iv)(rr_gl_uint shader, rr_gl_enum pname,
                           rr_gl_int* params);
-    void (*get_shader_info_log)(rr_gl_uint shader, rr_gl_sizei buf_size,
+    void (RR_GL_APIENTRY *get_shader_info_log)(rr_gl_uint shader, rr_gl_sizei buf_size,
                                 rr_gl_sizei* length, rr_gl_char* info_log);
-    void (*delete_shader)(rr_gl_uint shader);
-    rr_gl_uint (*create_program)(void);
-    void (*attach_shader)(rr_gl_uint program, rr_gl_uint shader);
-    void (*bind_attrib_location)(rr_gl_uint program, rr_gl_uint index,
+    void (RR_GL_APIENTRY *delete_shader)(rr_gl_uint shader);
+    rr_gl_uint (RR_GL_APIENTRY *create_program)(void);
+    void (RR_GL_APIENTRY *attach_shader)(rr_gl_uint program, rr_gl_uint shader);
+    void (RR_GL_APIENTRY *bind_attrib_location)(rr_gl_uint program, rr_gl_uint index,
                                  const rr_gl_char* name);
-    void (*link_program)(rr_gl_uint program);
-    void (*get_program_iv)(rr_gl_uint program, rr_gl_enum pname,
+    void (RR_GL_APIENTRY *link_program)(rr_gl_uint program);
+    void (RR_GL_APIENTRY *get_program_iv)(rr_gl_uint program, rr_gl_enum pname,
                            rr_gl_int* params);
-    void (*get_program_info_log)(rr_gl_uint program, rr_gl_sizei buf_size,
+    void (RR_GL_APIENTRY *get_program_info_log)(rr_gl_uint program, rr_gl_sizei buf_size,
                                  rr_gl_sizei* length, rr_gl_char* info_log);
-    void (*use_program)(rr_gl_uint program);
-    void (*delete_program)(rr_gl_uint program);
-    rr_gl_int (*get_uniform_location)(rr_gl_uint program,
+    void (RR_GL_APIENTRY *use_program)(rr_gl_uint program);
+    void (RR_GL_APIENTRY *delete_program)(rr_gl_uint program);
+    rr_gl_int (RR_GL_APIENTRY *get_uniform_location)(rr_gl_uint program,
                                       const rr_gl_char* name);
     /* --- state (T-024) --- */
-    void (*enable)(rr_gl_enum cap);
-    void (*disable)(rr_gl_enum cap);
-    void (*viewport)(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h);
-    void (*clear_color)(rr_gl_float r, rr_gl_float g, rr_gl_float b,
+    void (RR_GL_APIENTRY *enable)(rr_gl_enum cap);
+    void (RR_GL_APIENTRY *disable)(rr_gl_enum cap);
+    void (RR_GL_APIENTRY *viewport)(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h);
+    void (RR_GL_APIENTRY *clear_color)(rr_gl_float r, rr_gl_float g, rr_gl_float b,
                         rr_gl_float a);
     /* float parameter: desktop binders cast to GLdouble; WebGL takes float. */
-    void (*clear_depth)(rr_gl_float depth);
-    void (*clear)(rr_gl_bitfield mask);
-    void (*depth_func)(rr_gl_enum func);
-    void (*depth_mask)(rr_gl_boolean flag);
-    void (*cull_face)(rr_gl_enum mode);
-    void (*front_face)(rr_gl_enum mode);
-    void (*blend_func)(rr_gl_enum sfactor, rr_gl_enum dfactor);
-    void (*color_mask)(rr_gl_boolean r, rr_gl_boolean g, rr_gl_boolean b,
+    void (RR_GL_APIENTRY *clear_depth)(rr_gl_float depth);
+    void (RR_GL_APIENTRY *clear)(rr_gl_bitfield mask);
+    void (RR_GL_APIENTRY *depth_func)(rr_gl_enum func);
+    void (RR_GL_APIENTRY *depth_mask)(rr_gl_boolean flag);
+    void (RR_GL_APIENTRY *cull_face)(rr_gl_enum mode);
+    void (RR_GL_APIENTRY *front_face)(rr_gl_enum mode);
+    void (RR_GL_APIENTRY *blend_func)(rr_gl_enum sfactor, rr_gl_enum dfactor);
+    void (RR_GL_APIENTRY *color_mask)(rr_gl_boolean r, rr_gl_boolean g, rr_gl_boolean b,
                        rr_gl_boolean a);
-    void (*pixel_storei)(rr_gl_enum pname, rr_gl_int param);
-    void (*read_pixels)(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h,
+    void (RR_GL_APIENTRY *pixel_storei)(rr_gl_enum pname, rr_gl_int param);
+    void (RR_GL_APIENTRY *read_pixels)(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h,
                         rr_gl_enum format, rr_gl_enum type, void* pixels);
-    rr_gl_enum (*get_error)(void);
+    rr_gl_enum (RR_GL_APIENTRY *get_error)(void);
     /* --- textures / FBO (T-024) --- */
-    void (*gen_textures)(rr_gl_sizei n, rr_gl_uint* textures);
-    void (*bind_texture)(rr_gl_enum target, rr_gl_uint texture);
-    void (*tex_image2d)(rr_gl_enum target, rr_gl_int level,
+    void (RR_GL_APIENTRY *gen_textures)(rr_gl_sizei n, rr_gl_uint* textures);
+    void (RR_GL_APIENTRY *bind_texture)(rr_gl_enum target, rr_gl_uint texture);
+    void (RR_GL_APIENTRY *tex_image2d)(rr_gl_enum target, rr_gl_int level,
                         rr_gl_int internalformat, rr_gl_sizei width,
                         rr_gl_sizei height, rr_gl_int border,
                         rr_gl_enum format, rr_gl_enum type,
                         const void* pixels);
-    void (*tex_parameteri)(rr_gl_enum target, rr_gl_enum pname,
+    void (RR_GL_APIENTRY *tex_parameteri)(rr_gl_enum target, rr_gl_enum pname,
                            rr_gl_int param);
-    void (*delete_textures)(rr_gl_sizei n, const rr_gl_uint* textures);
-    void (*gen_framebuffers)(rr_gl_sizei n, rr_gl_uint* framebuffers);
-    void (*bind_framebuffer)(rr_gl_enum target, rr_gl_uint framebuffer);
-    void (*framebuffer_texture2d)(rr_gl_enum target, rr_gl_enum attachment,
+    void (RR_GL_APIENTRY *delete_textures)(rr_gl_sizei n, const rr_gl_uint* textures);
+    void (RR_GL_APIENTRY *gen_framebuffers)(rr_gl_sizei n, rr_gl_uint* framebuffers);
+    void (RR_GL_APIENTRY *bind_framebuffer)(rr_gl_enum target, rr_gl_uint framebuffer);
+    void (RR_GL_APIENTRY *framebuffer_texture2d)(rr_gl_enum target, rr_gl_enum attachment,
                                   rr_gl_enum textarget, rr_gl_uint texture,
                                   rr_gl_int level);
-    rr_gl_enum (*check_framebuffer_status)(rr_gl_enum target);
-    void (*delete_framebuffers)(rr_gl_sizei n,
+    rr_gl_enum (RR_GL_APIENTRY *check_framebuffer_status)(rr_gl_enum target);
+    void (RR_GL_APIENTRY *delete_framebuffers)(rr_gl_sizei n,
                                 const rr_gl_uint* framebuffers);
     /* --- buffers (T-024) --- */
-    void (*gen_buffers)(rr_gl_sizei n, rr_gl_uint* buffers);
-    void (*bind_buffer)(rr_gl_enum target, rr_gl_uint buffer);
-    void (*buffer_data)(rr_gl_enum target, rr_gl_sizeiptr size,
+    void (RR_GL_APIENTRY *gen_buffers)(rr_gl_sizei n, rr_gl_uint* buffers);
+    void (RR_GL_APIENTRY *bind_buffer)(rr_gl_enum target, rr_gl_uint buffer);
+    void (RR_GL_APIENTRY *buffer_data)(rr_gl_enum target, rr_gl_sizeiptr size,
                         const void* data, rr_gl_enum usage);
-    void (*delete_buffers)(rr_gl_sizei n, const rr_gl_uint* buffers);
+    void (RR_GL_APIENTRY *delete_buffers)(rr_gl_sizei n, const rr_gl_uint* buffers);
     /* --- queries (T-024) --- */
-    const rr_gl_char* (*get_string)(rr_gl_enum name);
-    void (*get_integer)(rr_gl_enum pname, rr_gl_int* data);
+    const rr_gl_char* (RR_GL_APIENTRY *get_string)(rr_gl_enum name);
+    void (RR_GL_APIENTRY *get_integer)(rr_gl_enum pname, rr_gl_int* data);
     /* --- compressed texture upload (T-028, appended after T-024 fields) --- */
-    void (*compressed_tex_image2d)(rr_gl_enum target, rr_gl_int level,
+    void (RR_GL_APIENTRY *compressed_tex_image2d)(rr_gl_enum target, rr_gl_int level,
                                    rr_gl_enum internalformat,
                                    rr_gl_sizei width, rr_gl_sizei height,
                                    rr_gl_int border, rr_gl_sizei image_size,
                                    const void* data);
     /* --- frame draw path (T-031, appended after T-028 fields) --- */
-    void (*vertex_attrib_pointer)(rr_gl_uint index, rr_gl_int size,
+    void (RR_GL_APIENTRY *vertex_attrib_pointer)(rr_gl_uint index, rr_gl_int size,
                                   rr_gl_enum type, rr_gl_boolean normalized,
                                   rr_gl_sizei stride, const void* pointer);
-    void (*enable_vertex_attrib_array)(rr_gl_uint index);
-    void (*disable_vertex_attrib_array)(rr_gl_uint index);
-    void (*draw_elements)(rr_gl_enum mode, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *enable_vertex_attrib_array)(rr_gl_uint index);
+    void (RR_GL_APIENTRY *disable_vertex_attrib_array)(rr_gl_uint index);
+    void (RR_GL_APIENTRY *draw_elements)(rr_gl_enum mode, rr_gl_sizei count,
                           rr_gl_enum type, const void* indices);
-    void (*draw_arrays)(rr_gl_enum mode, rr_gl_int first, rr_gl_sizei count);
-    void (*active_texture)(rr_gl_enum texture);
-    void (*uniform1i)(rr_gl_int location, rr_gl_int v0);
-    void (*uniform1f)(rr_gl_int location, rr_gl_float v0);
-    void (*uniform2f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1);
-    void (*uniform3f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1,
+    void (RR_GL_APIENTRY *draw_arrays)(rr_gl_enum mode, rr_gl_int first, rr_gl_sizei count);
+    void (RR_GL_APIENTRY *active_texture)(rr_gl_enum texture);
+    void (RR_GL_APIENTRY *uniform1i)(rr_gl_int location, rr_gl_int v0);
+    void (RR_GL_APIENTRY *uniform1f)(rr_gl_int location, rr_gl_float v0);
+    void (RR_GL_APIENTRY *uniform2f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1);
+    void (RR_GL_APIENTRY *uniform3f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1,
                       rr_gl_float v2);
-    void (*uniform4f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1,
+    void (RR_GL_APIENTRY *uniform4f)(rr_gl_int location, rr_gl_float v0, rr_gl_float v1,
                       rr_gl_float v2, rr_gl_float v3);
-    void (*uniform1fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform1fv)(rr_gl_int location, rr_gl_sizei count,
                        const rr_gl_float* value);
-    void (*uniform2fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform2fv)(rr_gl_int location, rr_gl_sizei count,
                        const rr_gl_float* value);
-    void (*uniform3fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform3fv)(rr_gl_int location, rr_gl_sizei count,
                        const rr_gl_float* value);
-    void (*uniform4fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform4fv)(rr_gl_int location, rr_gl_sizei count,
                        const rr_gl_float* value);
-    void (*uniform_matrix3fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform_matrix3fv)(rr_gl_int location, rr_gl_sizei count,
                               rr_gl_boolean transpose,
                               const rr_gl_float* value);
-    void (*uniform_matrix4fv)(rr_gl_int location, rr_gl_sizei count,
+    void (RR_GL_APIENTRY *uniform_matrix4fv)(rr_gl_int location, rr_gl_sizei count,
                               rr_gl_boolean transpose,
                               const rr_gl_float* value);
     /* --- T-118 optional framebuffer blit (appended; may be NULL) --------
      * GL 3.0 glBlitFramebuffer or EXT_framebuffer_blit glBlitFramebufferEXT.
      * Optional: mock tables and GL 2.1 contexts without the extension leave
      * it NULL and the renderer keeps the shader final pass. */
-    void (*blit_framebuffer)(rr_gl_int src_x0, rr_gl_int src_y0,
+    void (RR_GL_APIENTRY *blit_framebuffer)(rr_gl_int src_x0, rr_gl_int src_y0,
                              rr_gl_int src_x1, rr_gl_int src_y1,
                              rr_gl_int dst_x0, rr_gl_int dst_y0,
                              rr_gl_int dst_x1, rr_gl_int dst_y1,

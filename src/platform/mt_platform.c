@@ -34,8 +34,9 @@
 
 /* Real GL entry points used only behind ABI adapters (glClearDepth takes
  * double on desktop GL, glGetString returns GLubyte*). */
-static const unsigned char* (*g_real_get_string)(unsigned int) = NULL;
-static void (*g_real_clear_depth)(double) = NULL;
+static const unsigned char* (MT_PLATFORM_GL_APIENTRY *g_real_get_string)(
+    unsigned int) = NULL;
+static void (MT_PLATFORM_GL_APIENTRY *g_real_clear_depth)(double) = NULL;
 
 static char g_platform_error[256] = "";
 
@@ -76,14 +77,16 @@ const char* mt__platform_gl_error(void) {
 }
 
 /* Adapters matching the rr_gl_api signatures (rr_gl_char/rr_gl_float). */
-static const char* platform_get_string_adapter(unsigned int name) {
+static const char* MT_PLATFORM_GL_APIENTRY
+platform_get_string_adapter(unsigned int name) {
     const unsigned char* s;
     if (!g_real_get_string) return NULL;
     s = g_real_get_string(name);
     return (const char*)s;
 }
 
-static void platform_clear_depth_adapter(float depth) {
+static void MT_PLATFORM_GL_APIENTRY
+platform_clear_depth_adapter(float depth) {
     if (g_real_clear_depth) g_real_clear_depth((double)depth);
 }
 
@@ -96,12 +99,13 @@ static void* fnptr_storage_to_void(const void* fnptr, size_t fnptr_size) {
 }
 
 static void* adapterGetStringPtr(void) {
-    const char* (*fn)(unsigned int) = platform_get_string_adapter;
+    const char* (MT_PLATFORM_GL_APIENTRY *fn)(unsigned int) =
+        platform_get_string_adapter;
     return fnptr_storage_to_void(&fn, sizeof(fn));
 }
 
 static void* adapterClearDepthPtr(void) {
-    void (*fn)(float) = platform_clear_depth_adapter;
+    void (MT_PLATFORM_GL_APIENTRY *fn)(float) = platform_clear_depth_adapter;
     return fnptr_storage_to_void(&fn, sizeof(fn));
 }
 

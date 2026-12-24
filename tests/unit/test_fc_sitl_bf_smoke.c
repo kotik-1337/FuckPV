@@ -28,7 +28,13 @@
 /* T-017: asm-метка lrintf обходит UCRT dllimport (__imp_lrintf) и адресует
  * шим fc_sitl_bf (bf_libm_shim.c). */
 #if defined(_MSC_VER) && defined(_WIN32)
+#if defined(_M_IX86)
+/* T-178: в COFF x86 C-имена получают ведущее подчёркивание (_lrintf),
+ * поэтому asm-метка на 32-разрядной сборке должна совпадать с ним. */
+long bf_lrintf_shim(float) __asm__("_lrintf");
+#else
 long bf_lrintf_shim(float) __asm__("lrintf");
+#endif
 #endif
 
 /* host-HAL шимы (bf_libm_shim.c / bf_host_clock.c), A-006. */

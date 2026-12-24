@@ -477,7 +477,7 @@ static void reset_mock(void) {
     mock_pixel_store_calls = 0;
 }
 
-static void mock_override_int(int pname, int value) {
+static void RR_GL_APIENTRY mock_override_int(int pname, int value) {
     if (mock_override_count < MOCK_MAX_OVERRIDES) {
         mock_override_pname[mock_override_count] = pname;
         mock_override_value[mock_override_count] = value;
@@ -487,7 +487,7 @@ static void mock_override_int(int pname, int value) {
 
 /* ---- shader mocks (minimal, enough for shader-runtime integration) ---- */
 
-static rr_gl_uint mock_create_shader(rr_gl_enum type) {
+static rr_gl_uint RR_GL_APIENTRY mock_create_shader(rr_gl_enum type) {
     int i;
     rr_gl_uint id = 0u;
     log_call(EV_CREATE_SHADER, (int)type, 0);
@@ -505,7 +505,7 @@ static rr_gl_uint mock_create_shader(rr_gl_enum type) {
     return id;
 }
 
-static int mock_src_has(const rr_gl_char* s, rr_gl_int len,
+static int RR_GL_APIENTRY mock_src_has(const rr_gl_char* s, rr_gl_int len,
                         const char* needle) {
     size_t nlen = strlen(needle);
     if (!s || len < (rr_gl_int)nlen) return 0;
@@ -515,7 +515,7 @@ static int mock_src_has(const rr_gl_char* s, rr_gl_int len,
     return 0;
 }
 
-static void mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
                                const rr_gl_char* const* string,
                                const rr_gl_int* length) {
     unsigned int traits = 0u;
@@ -634,7 +634,7 @@ static void mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
     mock_shaders[shader - 1u].traits |= traits;
 }
 
-static void mock_compile_shader(rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_compile_shader(rr_gl_uint shader) {
     log_call(EV_COMPILE_SHADER, (int)shader, 0);
     if (shader == 0u || shader > MOCK_MAX_SHADERS ||
         !mock_shaders[shader - 1u].alive) {
@@ -642,7 +642,7 @@ static void mock_compile_shader(rr_gl_uint shader) {
     }
 }
 
-static void mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
+static void RR_GL_APIENTRY mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
                                rr_gl_int* params) {
     log_call(EV_GET_SHADER_IV, (int)shader, (int)pname);
     if (!params) {
@@ -664,7 +664,7 @@ static void mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
     }
 }
 
-static void mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
+static void RR_GL_APIENTRY mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
                                      rr_gl_sizei* length, rr_gl_char* info_log) {
     log_call(EV_GET_SHADER_INFO_LOG, (int)shader, (int)buf_size);
     if (shader == 0u || shader > MOCK_MAX_SHADERS ||
@@ -676,7 +676,7 @@ static void mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
     if (length) *length = 0;
 }
 
-static void mock_delete_shader(rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_delete_shader(rr_gl_uint shader) {
     log_call(EV_DELETE_SHADER, (int)shader, 0);
     if (shader == 0u || shader > MOCK_MAX_SHADERS ||
         !mock_shaders[shader - 1u].alive) {
@@ -687,7 +687,7 @@ static void mock_delete_shader(rr_gl_uint shader) {
     mock_live_shaders--;
 }
 
-static rr_gl_uint mock_create_program(void) {
+static rr_gl_uint RR_GL_APIENTRY mock_create_program(void) {
     int i;
     rr_gl_uint id = 0u;
     log_call(EV_CREATE_PROGRAM, 0, 0);
@@ -706,7 +706,7 @@ static rr_gl_uint mock_create_program(void) {
     return id;
 }
 
-static void mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
     log_call(EV_ATTACH_SHADER, (int)program, (int)shader);
     if (program == 0u || program > MOCK_MAX_PROGRAMS ||
         !mock_programs[program - 1u].alive || shader == 0u ||
@@ -718,7 +718,7 @@ static void mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
     mock_programs[program - 1u].traits |= mock_shaders[shader - 1u].traits;
 }
 
-static void mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
+static void RR_GL_APIENTRY mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
                                       const rr_gl_char* name) {
     log_call(EV_BIND_ATTRIB, (int)program, (int)index);
     if (program == 0u || program > MOCK_MAX_PROGRAMS ||
@@ -727,7 +727,7 @@ static void mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
     }
 }
 
-static void mock_link_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_link_program(rr_gl_uint program) {
     log_call(EV_LINK_PROGRAM, (int)program, 0);
     if (program == 0u || program > MOCK_MAX_PROGRAMS ||
         !mock_programs[program - 1u].alive) {
@@ -741,7 +741,7 @@ static void mock_link_program(rr_gl_uint program) {
     mock_programs[program - 1u].linked = 1;
 }
 
-static void mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
+static void RR_GL_APIENTRY mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
                                 rr_gl_int* params) {
     log_call(EV_GET_PROGRAM_IV, (int)program, (int)pname);
     if (!params) {
@@ -764,7 +764,7 @@ static void mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
     }
 }
 
-static void mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
+static void RR_GL_APIENTRY mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
                                       rr_gl_sizei* length,
                                       rr_gl_char* info_log) {
     log_call(EV_GET_PROGRAM_INFO_LOG, (int)program, (int)buf_size);
@@ -777,7 +777,7 @@ static void mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
     if (length) *length = 0;
 }
 
-static void mock_use_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_use_program(rr_gl_uint program) {
     log_call(EV_USE_PROGRAM, (int)program, 0);
     if (program != 0u && (program > MOCK_MAX_PROGRAMS ||
                           !mock_programs[program - 1u].alive)) {
@@ -794,7 +794,7 @@ static void mock_use_program(rr_gl_uint program) {
     }
 }
 
-static void mock_delete_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_delete_program(rr_gl_uint program) {
     log_call(EV_DELETE_PROGRAM, (int)program, 0);
     if (program == 0u || program > MOCK_MAX_PROGRAMS ||
         !mock_programs[program - 1u].alive) {
@@ -806,7 +806,7 @@ static void mock_delete_program(rr_gl_uint program) {
     mock_live_programs--;
 }
 
-static int mock_loc_of(const char* name) {
+static int RR_GL_APIENTRY mock_loc_of(const char* name) {
     const unsigned char* p = (const unsigned char*)name;
     int h = 17;
     /* T-083: keep u_motion distinct from u_feat2 (both hash to 75). */
@@ -820,7 +820,7 @@ static int mock_loc_of(const char* name) {
     return h + 1;
 }
 
-static rr_gl_int mock_get_uniform_location(rr_gl_uint program,
+static rr_gl_int RR_GL_APIENTRY mock_get_uniform_location(rr_gl_uint program,
                                            const rr_gl_char* name) {
     log_call(EV_GET_UNIFORM_LOCATION, (int)program, 0);
     if (program == 0u || program > MOCK_MAX_PROGRAMS ||
@@ -833,7 +833,7 @@ static rr_gl_int mock_get_uniform_location(rr_gl_uint program,
 
 /* ---- state mocks ---- */
 
-static void mock_enable(rr_gl_enum cap) {
+static void RR_GL_APIENTRY mock_enable(rr_gl_enum cap) {
     log_call(EV_ENABLE, (int)cap, 0);
     if (cap == RR_GL_DEPTH_TEST) {
         mock_depth_test = 1;
@@ -846,7 +846,7 @@ static void mock_enable(rr_gl_enum cap) {
     }
 }
 
-static void mock_disable(rr_gl_enum cap) {
+static void RR_GL_APIENTRY mock_disable(rr_gl_enum cap) {
     log_call(EV_DISABLE, (int)cap, 0);
     if (cap == RR_GL_DEPTH_TEST) {
         mock_depth_test = 0;
@@ -859,7 +859,7 @@ static void mock_disable(rr_gl_enum cap) {
     }
 }
 
-static void mock_viewport(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h) {
+static void RR_GL_APIENTRY mock_viewport(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h) {
     log_call(EV_VIEWPORT, (int)w, (int)h);
     if (w <= 0 || h <= 0) mock_protocol_errors++;
     mock_vp_x = (int)x;
@@ -868,7 +868,7 @@ static void mock_viewport(rr_gl_int x, rr_gl_int y, rr_gl_int w, rr_gl_int h) {
     mock_vp_h = (int)h;
 }
 
-static void mock_clear_color(rr_gl_float r, rr_gl_float g, rr_gl_float b,
+static void RR_GL_APIENTRY mock_clear_color(rr_gl_float r, rr_gl_float g, rr_gl_float b,
                              rr_gl_float a) {
     log_call(EV_CLEAR_COLOR, 0, 0);
     mock_cc[0] = r;
@@ -877,42 +877,42 @@ static void mock_clear_color(rr_gl_float r, rr_gl_float g, rr_gl_float b,
     mock_cc[3] = a;
 }
 
-static void mock_clear_depth(rr_gl_float depth) {
+static void RR_GL_APIENTRY mock_clear_depth(rr_gl_float depth) {
     log_call(EV_CLEAR_DEPTH, 0, 0);
     mock_cd = depth;
 }
 
-static void mock_clear(rr_gl_bitfield mask) {
+static void RR_GL_APIENTRY mock_clear(rr_gl_bitfield mask) {
     log_call(EV_CLEAR, (int)mask, 0);
 }
 
-static void mock_depth_func(rr_gl_enum func) {
+static void RR_GL_APIENTRY mock_depth_func(rr_gl_enum func) {
     log_call(EV_DEPTH_FUNC, (int)func, 0);
     mock_depth_func_val = (int)func;
 }
 
-static void mock_depth_mask(rr_gl_boolean flag) {
+static void RR_GL_APIENTRY mock_depth_mask(rr_gl_boolean flag) {
     log_call(EV_DEPTH_MASK, (int)flag, 0);
     mock_depth_mask_val = (int)flag;
 }
 
-static void mock_cull_face(rr_gl_enum mode) {
+static void RR_GL_APIENTRY mock_cull_face(rr_gl_enum mode) {
     log_call(EV_CULL_FACE, (int)mode, 0);
     mock_cull_face_val = (int)mode;
 }
 
-static void mock_front_face(rr_gl_enum mode) {
+static void RR_GL_APIENTRY mock_front_face(rr_gl_enum mode) {
     log_call(EV_FRONT_FACE, (int)mode, 0);
     mock_front_face_val = (int)mode;
 }
 
-static void mock_blend_func(rr_gl_enum sfactor, rr_gl_enum dfactor) {
+static void RR_GL_APIENTRY mock_blend_func(rr_gl_enum sfactor, rr_gl_enum dfactor) {
     log_call(EV_BLEND_FUNC, (int)sfactor, (int)dfactor);
     mock_blend_sf = (int)sfactor;
     mock_blend_df = (int)dfactor;
 }
 
-static void mock_color_mask(rr_gl_boolean r, rr_gl_boolean g, rr_gl_boolean b,
+static void RR_GL_APIENTRY mock_color_mask(rr_gl_boolean r, rr_gl_boolean g, rr_gl_boolean b,
                             rr_gl_boolean a) {
     log_call(EV_COLOR_MASK, 0, 0);
     mock_cmask[0] = (int)r;
@@ -921,14 +921,14 @@ static void mock_color_mask(rr_gl_boolean r, rr_gl_boolean g, rr_gl_boolean b,
     mock_cmask[3] = (int)a;
 }
 
-static void mock_pixel_storei(rr_gl_enum pname, rr_gl_int param) {
+static void RR_GL_APIENTRY mock_pixel_storei(rr_gl_enum pname, rr_gl_int param) {
     log_call(EV_PIXEL_STOREI, (int)pname, (int)param);
     mock_pixel_store_pname = (int)pname;
     mock_pixel_store_param = (int)param;
     mock_pixel_store_calls++;
 }
 
-static void mock_read_pixels(rr_gl_int x, rr_gl_int y, rr_gl_int w,
+static void RR_GL_APIENTRY mock_read_pixels(rr_gl_int x, rr_gl_int y, rr_gl_int w,
                              rr_gl_int h, rr_gl_enum format, rr_gl_enum type,
                              void* pixels) {
     int row;
@@ -977,14 +977,14 @@ static void mock_read_pixels(rr_gl_int x, rr_gl_int y, rr_gl_int w,
     }
 }
 
-static rr_gl_enum mock_get_error(void) {
+static rr_gl_enum RR_GL_APIENTRY mock_get_error(void) {
     log_call(EV_GET_ERROR, (int)mock_error_code, 0);
     return mock_error_code;
 }
 
 /* ---- texture / FBO mocks ---- */
 
-static void mock_gen_textures(rr_gl_sizei n, rr_gl_uint* textures) {
+static void RR_GL_APIENTRY mock_gen_textures(rr_gl_sizei n, rr_gl_uint* textures) {
     rr_gl_sizei i;
     log_call(EV_GEN_TEXTURES, (int)n, 0);
     if (!textures || n <= 0 || n > MOCK_MAX_TEX) {
@@ -1012,7 +1012,7 @@ static void mock_gen_textures(rr_gl_sizei n, rr_gl_uint* textures) {
     }
 }
 
-static void mock_bind_texture(rr_gl_enum target, rr_gl_uint texture) {
+static void RR_GL_APIENTRY mock_bind_texture(rr_gl_enum target, rr_gl_uint texture) {
     log_call(EV_BIND_TEXTURE, (int)target, (int)texture);
     if (target != RR_GL_TEXTURE_2D) {
         mock_protocol_errors++;
@@ -1033,7 +1033,7 @@ static void mock_bind_texture(rr_gl_enum target, rr_gl_uint texture) {
     }
 }
 
-static void mock_tex_image2d(rr_gl_enum target, rr_gl_int level,
+static void RR_GL_APIENTRY mock_tex_image2d(rr_gl_enum target, rr_gl_int level,
                              rr_gl_int internalformat, rr_gl_sizei width,
                              rr_gl_sizei height, rr_gl_int border,
                              rr_gl_enum format, rr_gl_enum type,
@@ -1075,7 +1075,7 @@ static void mock_tex_image2d(rr_gl_enum target, rr_gl_int level,
     if ((int)level > t->max_level) t->max_level = (int)level;
 }
 
-static void mock_compressed_tex_image2d(rr_gl_enum target, rr_gl_int level,
+static void RR_GL_APIENTRY mock_compressed_tex_image2d(rr_gl_enum target, rr_gl_int level,
                                         rr_gl_enum internalformat,
                                         rr_gl_sizei width, rr_gl_sizei height,
                                         rr_gl_int border,
@@ -1108,7 +1108,7 @@ static void mock_compressed_tex_image2d(rr_gl_enum target, rr_gl_int level,
     if ((int)level > t->max_level) t->max_level = (int)level;
 }
 
-static void mock_tex_parameteri(rr_gl_enum target, rr_gl_enum pname,
+static void RR_GL_APIENTRY mock_tex_parameteri(rr_gl_enum target, rr_gl_enum pname,
                                 rr_gl_int param) {
     mock_tex* t;
     log_call(EV_TEX_PARAMETERI, (int)pname, (int)param);
@@ -1133,7 +1133,7 @@ static void mock_tex_parameteri(rr_gl_enum target, rr_gl_enum pname,
     t->params_set++;
 }
 
-static void mock_delete_textures(rr_gl_sizei n, const rr_gl_uint* textures) {
+static void RR_GL_APIENTRY mock_delete_textures(rr_gl_sizei n, const rr_gl_uint* textures) {
     rr_gl_sizei i;
     log_call(EV_DELETE_TEXTURES, (int)n, 0);
     if (!textures || n <= 0 || n > MOCK_MAX_TEX) {
@@ -1152,7 +1152,7 @@ static void mock_delete_textures(rr_gl_sizei n, const rr_gl_uint* textures) {
     }
 }
 
-static void mock_gen_framebuffers(rr_gl_sizei n, rr_gl_uint* framebuffers) {
+static void RR_GL_APIENTRY mock_gen_framebuffers(rr_gl_sizei n, rr_gl_uint* framebuffers) {
     rr_gl_sizei i;
     log_call(EV_GEN_FRAMEBUFFERS, (int)n, 0);
     if (!framebuffers || n <= 0 || n > MOCK_MAX_FBO) {
@@ -1180,7 +1180,7 @@ static void mock_gen_framebuffers(rr_gl_sizei n, rr_gl_uint* framebuffers) {
     }
 }
 
-static void mock_bind_framebuffer(rr_gl_enum target, rr_gl_uint framebuffer) {
+static void RR_GL_APIENTRY mock_bind_framebuffer(rr_gl_enum target, rr_gl_uint framebuffer) {
     log_call(EV_BIND_FRAMEBUFFER, (int)target, (int)framebuffer);
     if (target != RR_GL_FRAMEBUFFER && target != RR_GL_READ_FRAMEBUFFER &&
         target != RR_GL_DRAW_FRAMEBUFFER) {
@@ -1204,7 +1204,7 @@ static void mock_bind_framebuffer(rr_gl_enum target, rr_gl_uint framebuffer) {
 }
 
 #ifndef __EMSCRIPTEN__
-static void mock_blit_framebuffer(rr_gl_int src_x0, rr_gl_int src_y0,
+static void RR_GL_APIENTRY mock_blit_framebuffer(rr_gl_int src_x0, rr_gl_int src_y0,
                                   rr_gl_int src_x1, rr_gl_int src_y1,
                                   rr_gl_int dst_x0, rr_gl_int dst_y0,
                                   rr_gl_int dst_x1, rr_gl_int dst_y1,
@@ -1230,7 +1230,7 @@ static void mock_blit_framebuffer(rr_gl_int src_x0, rr_gl_int src_y0,
 }
 #endif
 
-static void mock_framebuffer_texture2d(rr_gl_enum target,
+static void RR_GL_APIENTRY mock_framebuffer_texture2d(rr_gl_enum target,
                                        rr_gl_enum attachment,
                                        rr_gl_enum textarget,
                                        rr_gl_uint texture, rr_gl_int level) {
@@ -1255,7 +1255,7 @@ static void mock_framebuffer_texture2d(rr_gl_enum target,
     }
 }
 
-static rr_gl_enum mock_check_framebuffer_status(rr_gl_enum target) {
+static rr_gl_enum RR_GL_APIENTRY mock_check_framebuffer_status(rr_gl_enum target) {
     int call_index;
     rr_gl_enum result = (rr_gl_enum)RR_GL_FRAMEBUFFER_COMPLETE;
     log_call(EV_CHECK_FBO_STATUS, (int)target, 0);
@@ -1271,7 +1271,7 @@ static rr_gl_enum mock_check_framebuffer_status(rr_gl_enum target) {
     return result;
 }
 
-static void mock_delete_framebuffers(rr_gl_sizei n,
+static void RR_GL_APIENTRY mock_delete_framebuffers(rr_gl_sizei n,
                                      const rr_gl_uint* framebuffers) {
     rr_gl_sizei i;
     log_call(EV_DELETE_FRAMEBUFFERS, (int)n, 0);
@@ -1293,7 +1293,7 @@ static void mock_delete_framebuffers(rr_gl_sizei n,
 
 /* ---- buffer mocks (unused by slice 1, required to be complete) ---- */
 
-static void mock_gen_buffers(rr_gl_sizei n, rr_gl_uint* buffers) {
+static void RR_GL_APIENTRY mock_gen_buffers(rr_gl_sizei n, rr_gl_uint* buffers) {
     rr_gl_sizei i;
     log_call(EV_GEN_BUFFERS, (int)n, 0);
     if (!buffers || n <= 0 || n > MOCK_MAX_BUF) {
@@ -1321,7 +1321,7 @@ static void mock_gen_buffers(rr_gl_sizei n, rr_gl_uint* buffers) {
     }
 }
 
-static void mock_bind_buffer(rr_gl_enum target, rr_gl_uint buffer) {
+static void RR_GL_APIENTRY mock_bind_buffer(rr_gl_enum target, rr_gl_uint buffer) {
     log_call(EV_BIND_BUFFER, (int)target, (int)buffer);
     if (target != RR_GL_ARRAY_BUFFER &&
         target != RR_GL_ELEMENT_ARRAY_BUFFER) {
@@ -1341,7 +1341,7 @@ static void mock_bind_buffer(rr_gl_enum target, rr_gl_uint buffer) {
     }
 }
 
-static void mock_buffer_data(rr_gl_enum target, rr_gl_sizeiptr size,
+static void RR_GL_APIENTRY mock_buffer_data(rr_gl_enum target, rr_gl_sizeiptr size,
                              const void* data, rr_gl_enum usage) {
     int bound = (target == RR_GL_ARRAY_BUFFER) ? mock_bound_vbo : mock_bound_ibo;
     log_call(EV_BUFFER_DATA, (int)size, (int)usage);
@@ -1370,7 +1370,7 @@ static void mock_buffer_data(rr_gl_enum target, rr_gl_sizeiptr size,
     }
 }
 
-static void mock_delete_buffers(rr_gl_sizei n, const rr_gl_uint* buffers) {
+static void RR_GL_APIENTRY mock_delete_buffers(rr_gl_sizei n, const rr_gl_uint* buffers) {
     rr_gl_sizei i;
     log_call(EV_DELETE_BUFFERS, (int)n, 0);
     if (!buffers || n <= 0 || n > MOCK_MAX_BUF) {
@@ -1393,7 +1393,7 @@ static void mock_delete_buffers(rr_gl_sizei n, const rr_gl_uint* buffers) {
 
 /* ---- query mocks ---- */
 
-static const rr_gl_char* mock_get_string(rr_gl_enum name) {
+static const rr_gl_char* RR_GL_APIENTRY mock_get_string(rr_gl_enum name) {
     log_call(EV_GET_STRING, (int)name, 0);
     switch (name) {
         case RR_GL_VENDOR: return "Mock Vendor";
@@ -1407,7 +1407,7 @@ static const rr_gl_char* mock_get_string(rr_gl_enum name) {
     }
 }
 
-static void mock_get_integer(rr_gl_enum pname, rr_gl_int* data) {
+static void RR_GL_APIENTRY mock_get_integer(rr_gl_enum pname, rr_gl_int* data) {
     rr_gl_int v = 0;
     int i;
     log_call(EV_GET_INTEGER, (int)pname, 0);
@@ -1448,7 +1448,7 @@ static void mock_get_integer(rr_gl_enum pname, rr_gl_int* data) {
 
 /* ---- T-031 draw/uniform/attribute mocks ---- */
 
-static int mock_uniform_ok(int loc) {
+static int RR_GL_APIENTRY mock_uniform_ok(int loc) {
     if (loc < 0 || mock_cur_program <= 0 ||
         mock_cur_program > MOCK_MAX_PROGRAMS ||
         !mock_programs[mock_cur_program - 1].alive) {
@@ -1458,7 +1458,7 @@ static int mock_uniform_ok(int loc) {
     return 1;
 }
 
-static void mock_active_texture(rr_gl_enum texture) {
+static void RR_GL_APIENTRY mock_active_texture(rr_gl_enum texture) {
     log_call(EV_ACTIVE_TEXTURE, (int)texture, 0);
     if (texture < RR_GL_TEXTURE0 ||
         texture >= RR_GL_TEXTURE0 + MOCK_MAX_TEX_UNITS) {
@@ -1468,7 +1468,7 @@ static void mock_active_texture(rr_gl_enum texture) {
     mock_active_unit = (int)texture;
 }
 
-static void mock_vertex_attrib_pointer(rr_gl_uint index, rr_gl_int size,
+static void RR_GL_APIENTRY mock_vertex_attrib_pointer(rr_gl_uint index, rr_gl_int size,
                                        rr_gl_enum type,
                                        rr_gl_boolean normalized,
                                        rr_gl_sizei stride,
@@ -1504,7 +1504,7 @@ static void mock_vertex_attrib_pointer(rr_gl_uint index, rr_gl_int size,
 #endif
 }
 
-static void mock_enable_vertex_attrib_array(rr_gl_uint index) {
+static void RR_GL_APIENTRY mock_enable_vertex_attrib_array(rr_gl_uint index) {
     log_call(EV_ENABLE_ATTRIB, (int)index, 0);
     if (index >= MOCK_MAX_ATTRIBS) {
         mock_protocol_errors++;
@@ -1513,7 +1513,7 @@ static void mock_enable_vertex_attrib_array(rr_gl_uint index) {
     mock_attrib_enabled[index] = 1;
 }
 
-static void mock_disable_vertex_attrib_array(rr_gl_uint index) {
+static void RR_GL_APIENTRY mock_disable_vertex_attrib_array(rr_gl_uint index) {
     log_call(EV_DISABLE_ATTRIB, (int)index, 0);
     if (index >= MOCK_MAX_ATTRIBS) {
         mock_protocol_errors++;
@@ -1522,7 +1522,7 @@ static void mock_disable_vertex_attrib_array(rr_gl_uint index) {
     mock_attrib_enabled[index] = 0;
 }
 
-static void mock_draw_elements(rr_gl_enum mode, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_draw_elements(rr_gl_enum mode, rr_gl_sizei count,
                                rr_gl_enum type, const void* indices) {
     int offset = (int)(uintptr_t)indices;
     log_call(EV_DRAW_ELEMENTS, (int)count, offset);
@@ -1555,7 +1555,7 @@ static void mock_draw_elements(rr_gl_enum mode, rr_gl_sizei count,
     mock_draw_count++;
 }
 
-static void mock_draw_arrays(rr_gl_enum mode, rr_gl_int first,
+static void RR_GL_APIENTRY mock_draw_arrays(rr_gl_enum mode, rr_gl_int first,
                              rr_gl_sizei count) {
     log_call(EV_DRAW_ARRAYS, (int)count, (int)first);
     if (first < 0 || count <= 0 || !mock_attrib_enabled[0] ||
@@ -1585,25 +1585,25 @@ static void mock_draw_arrays(rr_gl_enum mode, rr_gl_int first,
     if (mode == RR_GL_LINES) mock_saw_lines_draw = 1;
 }
 
-static void mock_uniform1i(rr_gl_int location, rr_gl_int v0) {
+static void RR_GL_APIENTRY mock_uniform1i(rr_gl_int location, rr_gl_int v0) {
     log_call(EV_UNIFORM1I, (int)location, (int)v0);
     if (!mock_uniform_ok((int)location)) return;
     mock_last_u1i = (int)v0;
 }
 
-static void mock_uniform1f(rr_gl_int location, rr_gl_float v0) {
+static void RR_GL_APIENTRY mock_uniform1f(rr_gl_int location, rr_gl_float v0) {
     log_call(EV_UNIFORM1F, (int)location, (int)v0);
     (void)mock_uniform_ok((int)location);
 }
 
-static void mock_uniform2f(rr_gl_int location, rr_gl_float v0,
+static void RR_GL_APIENTRY mock_uniform2f(rr_gl_int location, rr_gl_float v0,
                            rr_gl_float v1) {
     log_call(EV_UNIFORM2F, (int)location, (int)v0);
     (void)v1;
     (void)mock_uniform_ok((int)location);
 }
 
-static void mock_uniform3f(rr_gl_int location, rr_gl_float v0,
+static void RR_GL_APIENTRY mock_uniform3f(rr_gl_int location, rr_gl_float v0,
                            rr_gl_float v1, rr_gl_float v2) {
     log_call(EV_UNIFORM3F, (int)location, (int)v0);
     (void)v1;
@@ -1611,7 +1611,7 @@ static void mock_uniform3f(rr_gl_int location, rr_gl_float v0,
     (void)mock_uniform_ok((int)location);
 }
 
-static void mock_uniform4f(rr_gl_int location, rr_gl_float v0,
+static void RR_GL_APIENTRY mock_uniform4f(rr_gl_int location, rr_gl_float v0,
                            rr_gl_float v1, rr_gl_float v2, rr_gl_float v3) {
     log_call(EV_UNIFORM4F, (int)location, (int)v0);
     if (!mock_uniform_ok((int)location)) return;
@@ -1628,7 +1628,7 @@ static void mock_uniform4f(rr_gl_int location, rr_gl_float v0,
     }
 }
 
-static void mock_uniform1fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform1fv(rr_gl_int location, rr_gl_sizei count,
                             const rr_gl_float* value) {
     log_call(EV_UNIFORM1FV, (int)location, (int)count);
     if (!mock_uniform_ok((int)location) || count <= 0 || !value) {
@@ -1636,7 +1636,7 @@ static void mock_uniform1fv(rr_gl_int location, rr_gl_sizei count,
     }
 }
 
-static void mock_uniform2fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform2fv(rr_gl_int location, rr_gl_sizei count,
                             const rr_gl_float* value) {
     log_call(EV_UNIFORM2FV, (int)location, (int)count);
     if (!mock_uniform_ok((int)location) || count <= 0 || !value) {
@@ -1644,7 +1644,7 @@ static void mock_uniform2fv(rr_gl_int location, rr_gl_sizei count,
     }
 }
 
-static void mock_uniform3fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform3fv(rr_gl_int location, rr_gl_sizei count,
                             const rr_gl_float* value) {
     log_call(EV_UNIFORM3FV, (int)location, (int)count);
     if (!mock_uniform_ok((int)location) || count <= 0 || !value) {
@@ -1652,7 +1652,7 @@ static void mock_uniform3fv(rr_gl_int location, rr_gl_sizei count,
     }
 }
 
-static void mock_uniform4fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform4fv(rr_gl_int location, rr_gl_sizei count,
                             const rr_gl_float* value) {
     log_call(EV_UNIFORM4FV, (int)location, (int)count);
     if (!mock_uniform_ok((int)location) || count <= 0 || !value) {
@@ -1660,7 +1660,7 @@ static void mock_uniform4fv(rr_gl_int location, rr_gl_sizei count,
     }
 }
 
-static void mock_uniform_matrix3fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform_matrix3fv(rr_gl_int location, rr_gl_sizei count,
                                    rr_gl_boolean transpose,
                                    const rr_gl_float* value) {
     log_call(EV_UNIFORM_MATRIX3FV, (int)location, (int)count);
@@ -1672,7 +1672,7 @@ static void mock_uniform_matrix3fv(rr_gl_int location, rr_gl_sizei count,
     if (count == 1) memcpy(mock_last_m3, value, sizeof(mock_last_m3));
 }
 
-static void mock_uniform_matrix4fv(rr_gl_int location, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_uniform_matrix4fv(rr_gl_int location, rr_gl_sizei count,
                                    rr_gl_boolean transpose,
                                    const rr_gl_float* value) {
     log_call(EV_UNIFORM_MATRIX4FV, (int)location, (int)count);
