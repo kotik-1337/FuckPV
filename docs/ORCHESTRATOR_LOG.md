@@ -2471,3 +2471,12 @@
 - decisions: T-175+T-176 — один субагент/ветка (HUD/UI пересекаются); RESEARCH-011 — консолидация creative-research в один отчёт `11_creative_research` с ID RESEARCH-011-creative-research; RESEARCH-012 — отдельный Deep Researcher; после слияния всех — один прогон/фикс CI и сборка переносимых CR/BF/бенчмарка в output
 - next: Дождаться/принять PR T-175/176, RESEARCH-011, RESEARCH-012; затем CI и сборка output
 - refs: T-175; T-176; RESEARCH-011; RESEARCH-012; PR #182; L-234
+
+## L-236 — 2026-12-24 — T-177 принята: пиксельно точное центрирование индикаторов стиков
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Исправить смещение индикатора стика на 1–2 px при строго центральном положении (1500) на экране калибровки и в полёте; проверить разные разрешения/масштабы
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; src/ui/ui_draw_core.c; src/ui/ui_draw_priv.h; src/ui/ui_draw_screens.c; src/ui/ui_draw_screens2.c; tests/unit/test_ui_layer.c; tests/tooling/test_mt_app.py; docs/handoff/ui_layer.md
+- checks: PR #195 squash `f49c54b`; cleanroom clang-cl build + `ctest -LE slow` 77/77 (1 skipped), BF clang-cl build + релевантные `ui_layer_unit`/`rc_center_throttle`/`flight_control_e2e`/`mt_app_gl_smoke`/`mt_app_e2e` PASS; real-GL bbox-центры 640×360/1280×720/1920×1080 × HUD 75/100/125% PASS; check_deps/flags/symbols/mojibake/git diff --check OK
+- decisions: причина — независимое округление `ui_d_quad` (нечётные физические размеры при масштабах 0.5/0.75/1.25/1.5), а не остаток значения 1500 (1500→0.0); введена общая целочисленная геометрия стикбокса с чётными размерами и симметричным центром; full deflection 4u/clamp сохранены
+- next: Пересобрать CR/BF/бенчмарк в output с T-177; T-175/T-176/RESEARCH-011/RESEARCH-012/T-177 closed
+- refs: T-177; PR #195; f49c54b; T-153; T-170; T-175; T-176; L-235
