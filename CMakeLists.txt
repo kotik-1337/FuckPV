@@ -515,7 +515,7 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
       "${MT_BF_SRC}/src/main/flight/rpm_filter.c"
       "${MT_BF_SRC}/src/main/osd/osd_elements.c"
       APPEND PROPERTY COMPILE_OPTIONS
-      "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_x86_ceil_compat.h")
+      "/FI${CMAKE_CURRENT_SOURCE_DIR}/cmake/bf_x86_ceil_compat.h")
   endif()
   # T-018: MSP DisplayPort — штатный displayport_msp.c + PG-профиль MSP.
   # Макросы включаются точечно для этих файлов (common_pre.h видит USE_OSD

@@ -330,7 +330,7 @@ python scripts/check_mojibake.py
   который остаётся `AMD64` хоста). Два отличия от x64: (1) в `test_fc_sitl_bf_smoke.c`
   asm-метка шима `lrintf` на x86 — `_lrintf` (COFF x86 добавляет `_`); (2) в UCRT x86 `ceilf`
   объявлен `__inline` через double `ceil()`, поэтому `rpm_filter.c`/`osd_elements.c` получают
-  `/FI src/fc_sitl/bf_host/bf_x86_ceil_compat.h` (перенаправляет `ceilf` на детерминированный
+  `/FI cmake/bf_x86_ceil_compat.h` (перенаправляет `ceilf` на детерминированный
   float32 `bf_host_ceilf` из `bf_libm_shim.c`); x64 не затронут.
 - **Python и бенчмарк.** Скрипты тестов/гейтов и `tools/` — Python и от разрядности C-сборки не
   зависят; встроенный `python\` в `output/t137-benchmark` — 64-битный, поэтому для 32-битной
