@@ -2516,3 +2516,12 @@
 - decisions: предварительный вердикт: XP x86 — реально только отдельной legacy-сборкой (MinGW-w64 i686/legacy CRT + SDL3 под XP + `/SUBSYSTEM:...,5.01`, без UCRT; OpenGL 2.1 на XP обеспечивается драйверами NVIDIA/AMD), но это существенные трудозатраты и отдельное сопровождение; Windows 2000 — практически нереально/крайне дорого (SDL3 не заявляет 2000, нет драйверов OpenGL 2.1 для целевых GPU, старый CRT/API); x64 на 32-битном XP невозможен; детальный ресёрч/прототип — T-180
 - next: Ждать решения PO по запуску T-180
 - refs: T-180; T-178; T-179; L-239
+
+## L-241 — 2026-12-24 — Зафиксированы и начаты T-181/T-182 (BF Blackbox + жизненный цикл логов полёта) и T-183 (WebSocket для app.betaflight.com)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По запросу PO зафиксировать 3 бага и сразу начать выполнение: T-181 (BF `.bbl`/«отсутствует модуль памяти»/горячее переключение «Писать логи полёта»), T-182 (CSV-лог по ARM/DISARM, отдельная папка на полёт, <3 с не сохранять, без висящего 0-байтного файла), T-183 (подключение новой web-версии Betaflight Configurator app.betaflight.com через WebSocket, не ломая десктопную); после задач — один CI, слияние, пересборка CR/BF (32/64) и бенчмарка
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktrees wt_T-181, wt_T-183
+- checks: рекогносцировка кода: `app_flight_log.c` (session/segment, 64 КБ буфер, закрытие только reset/exit), `mt_app.c:2660–2668` (`fcfg.bb` включается только при `ctx->opt.blackbox`), `app_flight_log_compute`/`app_init_flight_log`/`app_flight_log_apply_runtime`; мост `fc_bridge_transport.c` — сырой TCP; веб-поиск: Betaflight 2025.12+ online configurator требует WebSocket (`ws://127.0.0.1:5761`, сырой tcp «tcp is not allowed»; SITL-док предлагает websockify 6761→5761)
+- decisions: T-181 и T-182 — один субагент/ветка `fix/T-181-flightlog-blackbox` (общие файлы `mt_app.c`/`app_flight_log.c`/тесты); T-183 — отдельный субагент/ветка `fix/T-183-web-configurator-ws`; оба пушат ветки в origin и gitverse, PR не сливают; один CI-прогон после слияния волны и пересборка всех версий/бенчмарка
+- next: Дождаться отчётов субагентов, ревью PR, слияние, один CI, пересборка `output`
+- refs: T-181; T-182; T-183; T-165; T-151; T-147; T-164; L-240
