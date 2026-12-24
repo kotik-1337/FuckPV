@@ -396,46 +396,70 @@ void ui_d_screen_garage(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
 
 /* T-097 (8k): stick box has no captions/status, no left-side ticks and no
  * arm/disarm colour change; the look is fixed. T-153: frame drawing is shared
- * with the calibration screen (target squares instead of the live dot). */
+ * with the calibration screen (target squares instead of the live dot).
+ * T-177: all stickbox shapes are drawn in physical pixels around one common
+ * integer pixel center with even sizes, so the cross, center square, dot and
+ * calibration targets share the exact geometric center of the stickbox at
+ * every resolution and HUD scale (no 0.5/1 px rounding shift). */
+void ui_d_stickbox_frame_geom(ui_ctx *ctx, const ui_stickbox_geom *g) {
+    float left = g->cx - g->box * 0.5f;
+    float top = g->cy - g->box * 0.5f;
+    float len = g->box - 2.0f * g->inset;
+    float t = ui_d_px_even(ctx, 2.0f);
+    float cs = ui_d_px_even(ctx, 12.0f * g->u);
+    if (len < 2.0f)
+        len = 2.0f;
+    ui_d_outline_px(ctx, left, top, g->box, g->box, ui_d_px_len(ctx, 2.0f), UI_COL_CYAN,
+                    UI_LAYER_CONTENT);
+    ui_d_quad_px(ctx, g->cx - len * 0.5f, g->cy - t * 0.5f, len, t, UI_COL_LINE, UI_LAYER_CONTENT);
+    ui_d_quad_px(ctx, g->cx - t * 0.5f, g->cy - len * 0.5f, t, len, UI_COL_LINE, UI_LAYER_CONTENT);
+    ui_d_outline_px(ctx, g->cx - cs * 0.5f, g->cy - cs * 0.5f, cs, cs, ui_d_px_len(ctx, 1.0f),
+                    UI_COL_LINE2, UI_LAYER_CONTENT);
+}
+
 void ui_d_stickbox_frame(ui_ctx *ctx, float xv, float yv) {
-    float hs = (ctx && ctx->gfx.hud_scale_pct) ? ((float)ctx->gfx.hud_scale_pct / 100.0f) : 1.0f;
-    float sz = 84.0f * hs;
-    float u = sz / 84.0f;
-    float cx = xv + 42.0f * u;
-    float cy = yv + 42.0f * u;
-    ui_d_outline(ctx, xv, yv, sz, sz, 2.0f, UI_COL_CYAN, UI_LAYER_CONTENT);
-    ui_d_hline(ctx, xv + 4.0f * u, cy - 1.0f, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-    ui_d_vline(ctx, cx - 1.0f, yv + 4.0f * u, 76.0f * u, 2.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-    ui_d_outline(ctx, cx - 6.0f * u, cy - 6.0f * u, 12.0f * u, 12.0f * u, 1.0f, UI_COL_LINE2,
-                 UI_LAYER_CONTENT);
+    ui_stickbox_geom g;
+    ui_d_stickbox_geom(ctx, xv, yv, &g);
+    ui_d_stickbox_frame_geom(ctx, &g);
+}
+
+static float ui_stick_signed_round(float v) {
+    if (v >= 0.0f)
+        return (float)(int32_t)(v + 0.5f);
+    return -(float)(int32_t)(-v + 0.5f);
 }
 
 void ui_d_stickbox(ui_ctx *ctx, float xv, float yv, float dx, float dy, int is_throttle) {
-    float hs = (ctx && ctx->gfx.hud_scale_pct) ? ((float)ctx->gfx.hud_scale_pct / 100.0f) : 1.0f;
-    float sz = 84.0f * hs;
-    float u = sz / 84.0f;
-    float cx = xv + 42.0f * u;
-    float cy = yv + 42.0f * u;
-    float range = 34.0f * u;
-    float dot_x, dot_y;
-    ui_d_stickbox_frame(ctx, xv, yv);
-    /* T-153: полное отклонение (±1) ставит 8×8 индикатор с отступом 4u от рамки
-     * (центр на 8u), как целевые/захваченные квадраты; нейтраль — в центре. */
-    dot_x = cx + dx * range;
+    ui_stickbox_geom g;
+    float scale = (ctx && ctx->scale > 0.0f) ? ctx->scale : 1.0f;
+    float offx;
+    float offy;
+    float dot_x;
+    float dot_y;
+    ui_d_stickbox_geom(ctx, xv, yv, &g);
+    ui_d_stickbox_frame_geom(ctx, &g);
+    /* T-153/T-177: полное отклонение (±1) ставит 8×8 индикатор с отступом 4u
+     * от рамки (центр на 8u), как целевые/захваченные квадраты; нейтраль —
+     * строго в геометрическом центре стикбокса. */
+    offx = dx * 34.0f * g.u;
     if (is_throttle)
-        dot_y = cy - (dy * 2.0f - 1.0f) * range;
+        offy = -(dy * 2.0f - 1.0f) * 34.0f * g.u;
     else
-        dot_y = cy - dy * range;
-    if (dot_x < xv + 8.0f * u)
-        dot_x = xv + 8.0f * u;
-    if (dot_x > xv + sz - 8.0f * u)
-        dot_x = xv + sz - 8.0f * u;
-    if (dot_y < yv + 8.0f * u)
-        dot_y = yv + 8.0f * u;
-    if (dot_y > yv + sz - 8.0f * u)
-        dot_y = yv + sz - 8.0f * u;
-    ui_d_quad(ctx, dot_x - 4.0f * u, dot_y - 4.0f * u, 8.0f * u, 8.0f * u, UI_COL_AMBER,
-              UI_LAYER_CONTENT + 1u);
+        offy = -dy * 34.0f * g.u;
+    offx = ui_stick_signed_round(offx * scale);
+    offy = ui_stick_signed_round(offy * scale);
+    if (offx > g.travel)
+        offx = g.travel;
+    if (offx < -g.travel)
+        offx = -g.travel;
+    if (offy > g.travel)
+        offy = g.travel;
+    if (offy < -g.travel)
+        offy = -g.travel;
+    dot_x = g.cx + offx;
+    dot_y = g.cy + offy;
+    ui_d_quad_px(ctx, dot_x - g.marker * 0.5f, dot_y - g.marker * 0.5f, g.marker, g.marker,
+                 UI_COL_AMBER, UI_LAYER_CONTENT + 1u);
 }
 
 /* ------------------------------------------------------------------ FLIGHT */

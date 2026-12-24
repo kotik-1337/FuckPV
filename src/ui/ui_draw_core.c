@@ -121,6 +121,81 @@ void ui_d_outline(ui_ctx *ctx, float xv, float yv, float wv, float hv, float thi
     ui_d_vline(ctx, xv + wv - thick, yv, hv, thick, color, layer);
 }
 
+/* T-177: physical-pixel helpers for pixel-exact centering of stickboxes.
+ * A centered rectangle can share the exact same geometric center only when
+ * its physical size has the same parity as the box/indicators; stickbox
+ * shapes therefore use even physical sizes and an integer pixel center. */
+float ui_d_px_len(const struct ui_ctx *ctx, float len_v) {
+    float scale = (ctx && ctx->scale > 0.0f) ? ctx->scale : 1.0f;
+    float w = ui_rnd(len_v * scale);
+    if (len_v > 0.0f && w < 1.0f)
+        w = 1.0f;
+    return w;
+}
+
+float ui_d_px_even(const struct ui_ctx *ctx, float len_v) {
+    float scale = (ctx && ctx->scale > 0.0f) ? ctx->scale : 1.0f;
+    int k;
+    if (len_v <= 0.0f)
+        return 2.0f;
+    k = (int)(len_v * scale * 0.5f + 0.5f);
+    if (k < 1)
+        k = 1;
+    return (float)(k * 2);
+}
+
+void ui_d_quad_px(ui_ctx *ctx, float x, float y, float w, float h, uint32_t color, uint32_t layer) {
+    rr_draw_cmd c;
+    if (!ctx || w <= 0.0f || h <= 0.0f)
+        return;
+    memset(&c, 0, sizeof(c));
+    c.struct_size = (uint32_t)sizeof(c);
+    c.kind = (uint32_t)RR_CMD_QUAD;
+    c.layer = layer;
+    c.color = color;
+    c.material = 0u;
+    ui_identity(c.transform);
+    c.rect[0] = x;
+    c.rect[1] = y;
+    c.rect[2] = w;
+    c.rect[3] = h;
+    c.uv[2] = 1.0f;
+    c.uv[3] = 1.0f;
+    ui_push_cmd(ctx, &c);
+}
+
+void ui_d_outline_px(ui_ctx *ctx, float x, float y, float w, float h, float thick, uint32_t color,
+                     uint32_t layer) {
+    if (thick <= 0.0f)
+        thick = 1.0f;
+    ui_d_quad_px(ctx, x, y, w, thick, color, layer);
+    ui_d_quad_px(ctx, x, y + h - thick, w, thick, color, layer);
+    ui_d_quad_px(ctx, x, y, thick, h, color, layer);
+    ui_d_quad_px(ctx, x + w - thick, y, thick, h, color, layer);
+}
+
+void ui_d_stickbox_geom(const struct ui_ctx *ctx, float xv, float yv, ui_stickbox_geom *g) {
+    float scale = (ctx && ctx->scale > 0.0f) ? ctx->scale : 1.0f;
+    float ox = ctx ? ctx->off_x : 0.0f;
+    float oy = ctx ? ctx->off_y : 0.0f;
+    float hs = (ctx && ctx->gfx.hud_scale_pct) ? ((float)ctx->gfx.hud_scale_pct / 100.0f) : 1.0f;
+    float cxv;
+    float cyv;
+    if (!g)
+        return;
+    g->u = hs;
+    cxv = xv + 42.0f * hs;
+    cyv = yv + 42.0f * hs;
+    g->cx = ui_rnd(ox + cxv * scale);
+    g->cy = ui_rnd(oy + cyv * scale);
+    g->box = ui_d_px_even(ctx, 84.0f * hs);
+    g->marker = ui_d_px_even(ctx, 8.0f * hs);
+    g->inset = ui_d_px_len(ctx, 4.0f * hs);
+    g->travel = g->box * 0.5f - g->inset - g->marker * 0.5f;
+    if (g->travel < 0.0f)
+        g->travel = 0.0f;
+}
+
 void ui_d_dotted_hline(ui_ctx *ctx, float xv, float yv, float wv, uint32_t color, uint32_t layer) {
     float x = xv;
     float end = xv + wv;

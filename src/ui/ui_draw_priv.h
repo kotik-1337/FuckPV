@@ -22,6 +22,24 @@ void ui_d_dotted_hline(struct ui_ctx *ctx, float xv, float yv, float wv, uint32_
 void ui_d_dotted_rect(struct ui_ctx *ctx, float xv, float yv, float wv, float hv, uint32_t color,
                       uint32_t layer);
 
+/* T-177: пиксельно точные примитивы и общая геометрия стикбокса. */
+typedef struct ui_stickbox_geom {
+    float cx, cy; /* физический геометрический центр (integer pixels) */
+    float box;    /* внешний размер рамки (even pixels) */
+    float marker; /* размер индикатора/цели 8u (even pixels) */
+    float inset;  /* отступ 4u в физических пикселях */
+    float travel; /* максимальное отклонение центра индикатора */
+    float u;      /* масштаб HUD (75/100/125 %) */
+} ui_stickbox_geom;
+float ui_d_px_len(const struct ui_ctx *ctx, float len_v);
+float ui_d_px_even(const struct ui_ctx *ctx, float len_v);
+void ui_d_quad_px(struct ui_ctx *ctx, float x, float y, float w, float h, uint32_t color,
+                  uint32_t layer);
+void ui_d_outline_px(struct ui_ctx *ctx, float x, float y, float w, float h, float thick,
+                     uint32_t color, uint32_t layer);
+void ui_d_stickbox_geom(const struct ui_ctx *ctx, float xv, float yv, ui_stickbox_geom *g);
+void ui_d_stickbox_frame_geom(struct ui_ctx *ctx, const ui_stickbox_geom *g);
+
 float ui_d_text(struct ui_ctx *ctx, float xv, float yv, const char *text, int small, uint32_t color,
                 uint32_t layer, int bold);
 float ui_d_text_align(struct ui_ctx *ctx, float xv, float yv, float wv, const char *text, int small,

@@ -1168,25 +1168,31 @@ static int ui_cal_target_blink_visible(const ui_ctx *ctx) {
     return (el % UI_CAL_TARGET_BLINK_TICKS) < UI_CAL_TARGET_BLINK_HALF;
 }
 
-static void ui_cal_target_square(ui_ctx *ctx, float x, float y, float u, int captured,
+static void ui_cal_target_square(ui_ctx *ctx, float cx, float cy, float size, int captured,
                                  int visible) {
-    float s = 8.0f * u;
+    float x = cx - size * 0.5f;
+    float y = cy - size * 0.5f;
     if (captured) {
-        ui_d_quad(ctx, x, y, s, s, UI_COL_OK, UI_LAYER_CONTENT + 1u);
+        ui_d_quad_px(ctx, x, y, size, size, UI_COL_OK, UI_LAYER_CONTENT + 1u);
     } else if (visible) {
-        ui_d_outline(ctx, x, y, s, s, 1.0f, UI_COL_ERR, UI_LAYER_CONTENT + 1u);
+        ui_d_outline_px(ctx, x, y, size, size, ui_d_px_len(ctx, 1.0f), UI_COL_ERR,
+                        UI_LAYER_CONTENT + 1u);
     }
 }
 
-/* T-153 (fix): 4 угловых цели на каждый стикбокс (TL/TR/BL/BR). */
-static void ui_cal_corner_targets(ui_ctx *ctx, float xv, float yv, float u, uint8_t bits,
+/* T-153 (fix): 4 угловых цели на каждый стикбокс (TL/TR/BL/BR).
+ * T-177: цели строятся от того же физического центра и 4u-отступа, что
+ * рамка/крест/индикатор (симметрично и без 1-пиксельного сдвига). */
+static void ui_cal_corner_targets(ui_ctx *ctx, const ui_stickbox_geom *g, uint8_t bits,
                                   int visible) {
-    float lo = 4.0f * u;
-    float hi = 84.0f * u - lo - 8.0f * u;
-    ui_cal_target_square(ctx, xv + lo, yv + lo, u, (bits & UI_CAL_CORNER_TL) != 0u, visible);
-    ui_cal_target_square(ctx, xv + hi, yv + lo, u, (bits & UI_CAL_CORNER_TR) != 0u, visible);
-    ui_cal_target_square(ctx, xv + lo, yv + hi, u, (bits & UI_CAL_CORNER_BL) != 0u, visible);
-    ui_cal_target_square(ctx, xv + hi, yv + hi, u, (bits & UI_CAL_CORNER_BR) != 0u, visible);
+    float left = g->cx - g->box * 0.5f + g->inset + g->marker * 0.5f;
+    float right = g->cx + g->box * 0.5f - g->inset - g->marker * 0.5f;
+    float top = g->cy - g->box * 0.5f + g->inset + g->marker * 0.5f;
+    float bottom = g->cy + g->box * 0.5f - g->inset - g->marker * 0.5f;
+    ui_cal_target_square(ctx, left, top, g->marker, (bits & UI_CAL_CORNER_TL) != 0u, visible);
+    ui_cal_target_square(ctx, right, top, g->marker, (bits & UI_CAL_CORNER_TR) != 0u, visible);
+    ui_cal_target_square(ctx, left, bottom, g->marker, (bits & UI_CAL_CORNER_BL) != 0u, visible);
+    ui_cal_target_square(ctx, right, bottom, g->marker, (bits & UI_CAL_CORNER_BR) != 0u, visible);
 }
 
 void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
@@ -1385,22 +1391,19 @@ void ui_d_screen_calibration(struct ui_ctx *ctx, const ui_state *st, const ui_fr
     } else if (step == 1 || step == 2) {
         /* T-153: этап 2 (центр) и этап 3 (края и углы) — без янтарного индикатора
          * живого стика; вместо него целевые квадраты. */
-        float u = (ctx->gfx.hud_scale_pct ? (float)ctx->gfx.hud_scale_pct / 100.0f : 1.0f);
+        ui_stickbox_geom lg, rg;
         int vis = ui_cal_target_blink_visible(ctx);
-        ui_d_stickbox_frame(ctx, 460.0f, 238.0f);
-        ui_d_stickbox_frame(ctx, 760.0f, 238.0f);
+        ui_d_stickbox_geom(ctx, 460.0f, 238.0f, &lg);
+        ui_d_stickbox_geom(ctx, 760.0f, 238.0f, &rg);
+        ui_d_stickbox_frame_geom(ctx, &lg);
+        ui_d_stickbox_frame_geom(ctx, &rg);
         if (step == 1) {
-            float lcx = 460.0f + 42.0f * u;
-            float lcy = 238.0f + 42.0f * u;
-            float rcx = 760.0f + 42.0f * u;
-            float rcy = 238.0f + 42.0f * u;
-            ui_cal_target_square(ctx, lcx - 4.0f * u, lcy - 4.0f * u, u, 0, vis);
-            ui_cal_target_square(ctx, rcx - 4.0f * u, rcy - 4.0f * u, u, 0, vis);
+            ui_cal_target_square(ctx, lg.cx, lg.cy, lg.marker, 0, vis);
+            ui_cal_target_square(ctx, rg.cx, rg.cy, rg.marker, 0, vis);
         } else {
-            ui_cal_corner_targets(ctx, 460.0f, 238.0f, u, ctx->cal_corner_mask, vis);
-            ui_cal_corner_targets(ctx, 760.0f, 238.0f, u,
-                                  (uint8_t)(ctx->cal_corner_mask >> UI_CAL_CORNER_RIGHT_SHIFT),
-                                  vis);
+            ui_cal_corner_targets(ctx, &lg, ctx->cal_corner_mask, vis);
+            ui_cal_corner_targets(
+                ctx, &rg, (uint8_t)(ctx->cal_corner_mask >> UI_CAL_CORNER_RIGHT_SHIFT), vis);
         }
     } else {
         int throttle_left = (mode == 0 || mode == 2) ? 1 : 0;
