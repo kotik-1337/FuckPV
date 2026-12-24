@@ -1657,3 +1657,68 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы.** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
   не менялись; golden не менялись. В `mt_platform.c` на Windows исправлен только размер
   клиентской области скрытого окна.
+
+## T-183 (2026-12-24): WebSocket для новой Betaflight App (app.betaflight.com)
+
+- **Причина.** Новая Betaflight App (`app.betaflight.com`, с Betaflight 2025.12) — веб-конфигуратор:
+  браузер не может открыть сырой TCP к SITL («tcp is not allowed») и подключается к SITL по
+  WebSocket `ws://127.0.0.1:5761` (официальный SITL-док Betaflight предлагает для этого
+  websockify-прокси, например 6761→5761). Наш мост на `127.0.0.1:5761` (и `--bf-bridge-port`)
+  принимал только сырой TCP с MSP-кадрами.
+- **Решение (`src/app/fc_bridge_transport.c`).** На том же порту 5761 (и `--bf-bridge-port`) первый
+  клиент каждого TCP-соединения автоопределяется: начинается с `$` (MSP) — прежний сырой TCP без
+  изменений (десктопный Betaflight Configurator 10.9.0, `tcp://127.0.0.1:5761`); начинается с
+  `GET ` в HTTP/1.1 — HTTP Upgrade → `HTTP/1.1 101 Switching Protocols` (`Upgrade: websocket`,
+  `Connection: Upgrade`, `Sec-WebSocket-Accept: base64(SHA1(key + 258EAFA5-...-C5AB0DC85B11))`;
+  SHA-1/base64 встроены, новых зависимостей нет). Далее RFC6455:
+  - клиент→сервер только masked-фреймы (немаркированный фрейм → close 1002), сервер→клиент без
+    маски; payload len 7/16/64 бит; фрагментация FIN/continuation (включая ping между фрагментами);
+    несколько фреймов в одном TCP-сегменте; частичные TCP-байты handshake и фреймов;
+  - ping (0x9) → pong (0xA) с тем же payload; close (0x8) → эхо close с тем же payload и
+    корректное закрытие; текст (0x1) валидируется и игнорируется, не ломая MSP-поток; неизвестный
+    opcode, continuation без начала, фрагментированный control или control >125, RSV-биты → close
+    1002 и закрытие;
+  - внутри binary-фреймов — те же байты MSP/CLI, что и в сыром TCP (`fc_bridge_io`/`fc_msp_bridge`/
+    живой `fc_ctx` не менялись);
+  - handshake: GET, HTTP/1.1, путь, начинающийся с `/` (любой путь → 101), `Upgrade: websocket`,
+    `Connection` с токеном `upgrade` (в т.ч. `keep-alive, Upgrade`), обязательный
+    `Sec-WebSocket-Key`, `Sec-WebSocket-Version` при наличии только `13` (иначе 426 +
+    `Sec-WebSocket-Version: 13`); без ключа/Upgrade/Connection, HTTP/1.0, путь без `/`, заголовок
+    >4096 Б → `400 Bad Request`; перед серверным закрытием входящие байты вычитываются, чтобы
+    Windows не отправил RST и не потерял HTTP-ответ;
+  - backpressure: исходящая очередь `ws_out` 131072 Б (частичная запись, остаток досылается),
+    входящий поток декодируется streaming (`ws_in` 16384 Б + `sock_rx` 4096 Б); один MSP-ответ
+    может занимать один или несколько WS-фреймов без потери/дублирования байт.
+- **Как подключаться (web-версия).** Запустить betaflight-сборку `mt_app`, включить «Betaflight
+  Configurator» в «Дрон/VTX» (или сценарий `bf-bridge*`) — мост слушает `127.0.0.1:5761` (порт
+  задаётся `--bf-bridge-port`). В `app.betaflight.com` подключиться к SITL по адресу
+  `ws://127.0.0.1:5761`; внешний websockify-прокси (6761→5761) больше не нужен. Десктопный
+  Configurator 10.9.0 продолжает подключаться по `tcp://127.0.0.1:5761` без изменений (тот же
+  порт). Cleanroom-сборка по-прежнему без моста (`available=0`).
+- **Тесты.** `tests/unit/test_app_bf_bridge.c` — блок `test_betaflight_ws`: RFC-вектор accept
+  (`dGhlIHNhbXBsZSBub25jZQ==` → `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`), частичный handshake, MSP
+  API/VARIANT/VERSION через WS, частичные фреймы, склейка фреймов, 2 MSP в одном фрейме,
+  фрагментация с ping, pong, текст, длины 7/16/64 (фрейм 65536 с нулями перед запросом), close-эхо
+  и закрытие, сырой TCP после WS, другой путь/неверные handshake (400/426/переполнение заголовка),
+  нарушения RFC6455 (unmasked, opcode 0x3, continuation без начала, фрагментированный/126 control,
+  RSV) — всего `app_bf_bridge_test` 143 проверки PASS (BF; cleanroom 15 — unavailable).
+  `tests/unit/test_fc_bridge_transport.c` — прямой тест транспорта (raw TCP, handshake, входящий
+  16-бит masked, исходящие 16/64-битные фреймы без маски, backpressure-поток без потерь/дублей) —
+  30 PASS. `tests/tooling/test_mt_app.py` — `run_bf_bridge_ws_e2e`: реальный stdlib
+  WebSocket-клиент к запущенному `mt_app.exe` (сценарий `bf-bridge-bg`), 26 проверок PASS.
+- **Проверки (Windows x64, clang-cl 23.1.3, VS2022 Professional, `CXX=clang-cl`).** Сборки
+  betaflight и cleanroom — без ошибок. Betaflight `ctest -LE slow -j4`: 86/87 PASS; cleanroom
+  `ctest -LE slow -j4`: 76/77 PASS; единственное падение в обеих сборках — известный env-флейк
+  `render_stress_scene_test` (FPS 51.10/51.30 < 60 на GeForce 9600 GT, SSIM 0.998937);
+  `flight_control_parity_compare_fast` Skipped (нет peer). `app_bf_bridge_test` 143 (BF) / 15 (CR),
+  `fc_bridge_transport_test` 30, `det_*` golden PASS. `check_deps` FAILED (1) — предсуществующее
+  нарушение в `src/fc_sitl/bf_host/bf_x86_ceil_compat.h:12` (`math.h`, T-178), не наши файлы;
+  `check_flags` OK (cleanroom 32); `check_symbols` OK (CR 9/77728, BF 10/147080); `check_mojibake`
+  OK (766 файлов); `git diff --check` чисто. Новый `test_fc_bridge_transport.c` отформатирован
+  clang-format; изменённые исторические файлы сохраняют исходный стиль (как в T-102;
+  clang-format-гейта в CI нет).
+- **Границы.** Реальная сессия `app.betaflight.com` в браузере на этой машине не выполнялась
+  (протокол проверен реальным loopback WebSocket-клиентом на Python stdlib против запущенного
+  `mt_app.exe` с точными MSP-командами); ручной прогон десктопного Configurator 10.9.0 не
+  повторялся — регрессия подтверждена тестами raw TCP и протокольными e2e. `include/mt_api/*`,
+  `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, `.github/workflows/*` не менялись.
