@@ -2480,3 +2480,12 @@
 - decisions: причина — независимое округление `ui_d_quad` (нечётные физические размеры при масштабах 0.5/0.75/1.25/1.5), а не остаток значения 1500 (1500→0.0); введена общая целочисленная геометрия стикбокса с чётными размерами и симметричным центром; full deflection 4u/clamp сохранены
 - next: Пересобрать CR/BF/бенчмарк в output с T-177; T-175/T-176/RESEARCH-011/RESEARCH-012/T-177 closed
 - refs: T-177; PR #195; f49c54b; T-153; T-170; T-175; T-176; L-235
+
+## L-237 — 2026-12-24 — Запланирована и запущена T-178 (32-разрядная сборка Windows)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По запросу PO завести и запустить T-178: 32-разрядная (Win32/x86) сборка Windows — x86-пресет (clang-cl + x86 lld-link, cleanroom) с проверкой SDL3/HIDAPI/mt_platform WGL/64-битных допущений, гейтами check_deps/flags/symbols, ctest/real-GL/e2e под WOW64, 32-битным exe в output (PE 0x014C); решение по MT_FC_BACKEND=betaflight на x86 (сейчас требует x86_64) — оценить/поддержать или явно оставить x64-only; CI windows-x86 — по возможности
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; worktree wt_T-178, ветка task/T-178-win32-x86-build
+- checks: docs-only; проверено локально: все 200 .exe в репозитории — PE 0x8664 (x64), CMakePresets — только x64, CMakeLists.txt:290–307 для betaflight требует x86_64; есть VS 2022 Professional с vcvars32.bat, clang-cl/lld-link 23.1.3 (локально), SDL3 submodule присутствует; `check_mojibake`/`git diff --check` при коммите
+- decisions: субагенту поручена вся реализация T-178 (оркестратор код не пишет); объём: cleanroom x86 обязателен, betaflight x86 — оценка осуществимости и при простой реализации поддержка, иначе явная x64-only ошибка и follow-up; CI-джоб windows-x86 — если надёжно проверяется, иначе отдельным решением PO; без изменений include/mt_api и research/
+- next: Дождаться отчёта субагента по T-178 (ветка/PR), ревью и слияние; затем CI на main и артефакт output
+- refs: T-178; L-236
