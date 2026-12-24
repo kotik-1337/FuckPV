@@ -70,3 +70,19 @@ float ceilf(float x) {
     }
     return (float)t;
 }
+
+/* T-178: на x86 UCRT объявляет ceilf как __inline через double ceil(), что
+ * тянет libm/double в rpm_filter.c/osd_elements.c; эти файлы подключают
+ * bf_x86_ceil_compat.h и вызывают bf_host_ceilf. */
+float bf_host_ceilf(float x);
+float bf_host_ceilf(float x) {
+    /* Не вызываем ceilf(): clang на x86 сворачивает builtin ceilf в
+     * double ceil(), поэтому дублируем float32-реализацию. */
+    if (!(x == x)) return x;
+    if (x >= BF_LRINTF_LIMIT || x <= -BF_LRINTF_LIMIT) return x;
+    int32_t t = (int32_t)x;
+    if ((float)t < x) {
+        return (float)(t + 1);
+    }
+    return (float)t;
+}

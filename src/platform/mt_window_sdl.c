@@ -725,8 +725,8 @@ mt_status mt_app_gl_create(mt_app_window *w, int major, int minor, int vsync, mt
     SDL_GLContext ctx;
     SDL_FunctionPointer p_get;
     SDL_FunctionPointer p_clear;
-    const unsigned char *(*get_fn)(unsigned int) = NULL;
-    void (*clear_fn)(double) = NULL;
+const unsigned char *(MT_PLATFORM_GL_APIENTRY *get_fn)(unsigned int) = NULL;
+void (MT_PLATFORM_GL_APIENTRY *clear_fn)(double) = NULL;
     int gl_vsync_applied = 0;
     if (!out)
         return MT_ERR_INVALID;

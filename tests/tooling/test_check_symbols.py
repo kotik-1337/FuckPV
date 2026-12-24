@@ -48,6 +48,29 @@ WASM_BAD_SAMPLE = """\
  000055: fe 00                      | i32.atomic.load
 """
 
+X86_32_SAMPLE = """\
+fc.o:\tfile format coff-i386
+
+00000000 <_f>:
+   0:\t50                           \tpushl\t%eax
+   1:\tf3 0f 10 44 24 08            \tmovss\t0x8(%esp), %xmm0
+   7:\t66 0f 56 05 00 00 00 00      \torpd\t0x0, %xmm0
+   f:\tf2 0f 5c 05 00 00 00 00      \tsubsd\t0x0, %xmm0
+  17:\tf2 0f 5a c0                  \tcvtsd2ss\t%xmm0, %xmm0
+  1b:\tf3 0f 11 04 24               \tmovss\t%xmm0, (%esp)
+  20:\tc3                           \tretl
+"""
+
+X86_32_BAD_SAMPLE = """\
+fc.o:\tfile format coff-i386
+
+00000000 <_g>:
+   0:\tf3 0f 10 05 00 00 00 00      \tmovss\t0x0, %xmm0
+   7:\tf2 0f 58 c1                  \taddsd\t%xmm1, %xmm0
+   b:\tf2 0f 5a c0                  \tcvtsd2ss\t%xmm0, %xmm0
+   f:\tc3                           \tretl
+"""
+
 X86_SAMPLE = """\
 0000000000000000 <fc_step>:
    0:\tf3 0f 1e fa                   \tendbr64
@@ -112,6 +135,15 @@ def main() -> int:
     kinds = sorted(x["kind"] for x in v)
     check(n == 6, f"x86: счётчик инструкций {n}")
     check(kinds == ["double", "fma"], f"x86: виды нарушений {kinds}")
+
+    # --- objdump -d x86 (i386): допустимое понижение (float)uint32 ---
+    v, n = mod.scan_disasm_text(X86_32_SAMPLE, "fc.o", "windows", True, "core_body", False)
+    check(n == 7, f"x86-32: счётчик инструкций {n}")
+    check(not v, f"x86-32 u32->float (orpd/subsd/cvtsd2ss) не должен быть нарушением: {v}")
+    v, n = mod.scan_disasm_text(X86_32_BAD_SAMPLE, "fc.o", "windows", True, "core_body", False)
+    kinds = sorted(x["kind"] for x in v)
+    check(n == 4 and kinds == ["double", "double"],
+          f"x86-32: настоящий addsd/cvtsd2ss должен флагироваться: {kinds}")
 
     # --- objdump -d aarch64 ---
     rows = mod.parse_disasm_text(ARM_SAMPLE, is_wasm=False)

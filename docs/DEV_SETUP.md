@@ -261,6 +261,97 @@ GL-контекста; среди пройденных — CPU-golden `mt_ref_re
   Откат: убрать шаг action/env и `-DMT_COMPILER_CACHE=ON` (или локально
   `-DMT_COMPILER_CACHE=OFF`); для сброса GHA-кэша — увеличить суффикс `SCCACHE_GHA_VERSION`.
 
+### 3.5. Windows x86 (32-разрядная сборка, T-178)
+
+Пресеты (существующие x64-пресеты не меняются):
+`windows-x86-clangcl-cleanroom` (cleanroom, SDL3/desktop, рекомендуется),
+`windows-x86-clangcl` (Betaflight host-HAL),
+`windows-x86-headless-nosdl` (быстрая итерация без SDL/GL).
+
+**Тулчейн.** Нужны x86-окружение MSVC/Windows SDK (`vcvars32.bat` или x86 Native Tools Command
+Prompt; в CI — `ilammy/msvc-dev-cmd` с `arch: x86`), `clang-cl` и `lld-link` из одного LLVM.
+Целевая/CI-версия — **LLVM 20.1.8** (как для x64, T-104; 19.1.7 — локальный fallback); локально
+в T-178 проверено на **clang-cl 23.1.3 + lld-link 23.1.3**. Пресет явно задаёт
+`--target=i686-pc-windows-msvc` для C и CXX и `CMAKE_CXX_COMPILER=clang-cl` (SDL3 вызывает
+`enable_language(CXX)`; смешение clang-cl и GNU-подобного clang++ CMake не допускает).
+`clang-cl` в `vcvars32` по умолчанию собирает x64 (хост), поэтому `--target=i686...` обязателен.
+
+```powershell
+# из x86 Native Tools Command Prompt / после vcvars32.bat, LLVM в PATH
+clang-cl --version | Select-Object -First 1
+lld-link --version | Select-Object -First 1
+cmake --preset windows-x86-clangcl-cleanroom "-DPython3_EXECUTABLE=C:\Python312\python.exe"
+cmake --build --preset windows-x86-clangcl-cleanroom --parallel 6
+ctest --test-dir build/windows-x86-clangcl-cleanroom --output-on-failure -LE slow -j 4
+python scripts/check_deps.py --root . --modules modules.json
+python scripts/check_flags.py --compile-commands build/windows-x86-clangcl-cleanroom/compile_commands.json
+python scripts/check_symbols.py --build-dir build/windows-x86-clangcl-cleanroom --platform windows
+python scripts/check_mojibake.py
+```
+
+**Проверено локально (T-178, Windows 10 x64, WOW64, clang-cl 23.1.3):**
+
+- configure/build cleanroom и betaflight — PASS; `mt_app.exe`/`mt_sim.exe` — PE32,
+  machine `0x014C`, optional magic `0x010B`; SDL3/HIDAPI и `mt_platform` WGL собираются x86;
+- `ctest -LE slow -j 4` cleanroom: **77 тестов — 75 passed, 1 failed, 1 skipped**; betaflight
+  (`-LE "slow|level"`): **84 теста — 82 passed, 1 failed, 1 skipped**. Единственный failed в обоих —
+  `render_stress_scene_test`: проходит все проверки, кроме fps-гейта `>= 60` на аппаратном GL
+  (`45.96` under parallel load; standalone `52.71` против `54.16` у x64-сборки на той же
+  GeForce 9600 GT/PCIe/SSE2 — ограничение/нагрузка стенда, не регрессия x86). Skipped —
+  `flight_control_parity_compare_fast` (как и на x64);
+- golden/детерминизм x86 совпадают с x64: `det_hover`, `det_step`, `det_terminal`, `det_crash`,
+  `det_hover_fc` (cleanroom), `det_hover_bf` (betaflight), `mt_ref_render_test`, level-тесты и
+  `portable_dist_test` — PASS (перегенерация golden не требовалась, ADR-040 не затронут);
+- гейты: `check_deps OK (14)`, `check_flags OK` (cleanroom 32, betaflight 141, clang-cl),
+  `check_symbols OK` (cleanroom 9 библиотек/86 080 инструкций; betaflight 10 библиотек/162 766
+  инструкций), `check_mojibake OK`;
+- реальный запуск 32-битного `mt_app.exe` на 64-битной Windows (WOW64): headless `--profile`
+  (60 кадров, stall=0) и реальное окно/GL 640×360 (`GL_VENDOR=NVIDIA Corporation`,
+  `GL_RENDERER=GeForce 9600 GT/PCIe/SSE2`, `GL_VERSION=3.3.0`, PNG-скриншот 691 678 Б) — OK;
+  `mt_app_gl_smoke`/`mt_app_e2e` на x86 PASS; артефакт в `output/cr-2026-12-24-x86/` запускается
+  из другого cwd (ресурсы рядом с exe).
+
+**Особенности x86, внесённые в код (T-178):**
+
+- **Соглашение вызова OpenGL.** На Win32/x86 точки входа OpenGL — `__stdcall` (`APIENTRY`).
+  В `src/render/rr_gl.h` введён `RR_GL_APIENTRY` (`__stdcall` только `_WIN32 && !_WIN64`) для
+  всех полей `rr_gl_api`; те же типы у `g_real_get_string`/`g_real_clear_depth`, адаптеров и
+  `get_fn`/`clear_fn` в `src/platform/mt_platform.c`/`mt_window_sdl.c`; mock-таблицы
+  `test_rr_core.c`/`test_rr_shader.c` аннотированы макросом. Без этого на x86 стек портится
+  при первом вызове GL.
+- **`check_symbols.py` для i386.** Clang/LLVM на i386 (SSE2) понижает `(float)uint32` до
+  `orpd/por` + `subsd 2^52` + `cvtsd2ss`; это точное преобразование, не double-арифметика
+  (на x64 — `cvtsi2ss`). Скрипт распознаёт `file format coff-i386` и допускает только эту
+  последовательность (самотест `tests/tooling/test_check_symbols.py` расширен); прочие
+  `addsd/subsd/...` и `cvtsd2ss` без неё по-прежнему флагируются.
+- **Betaflight x86.** Host-HAL, патч-сет и `coff_rename_sections.py` (COFF `0x014C`) работают
+  без изменений; `CMakeLists.txt` определяет x86-платформу по
+  `CMAKE_C_COMPILER_ARCHITECTURE_ID`/`CMAKE_SIZEOF_VOID_P` (не по `CMAKE_SYSTEM_PROCESSOR`,
+  который остаётся `AMD64` хоста). Два отличия от x64: (1) в `test_fc_sitl_bf_smoke.c`
+  asm-метка шима `lrintf` на x86 — `_lrintf` (COFF x86 добавляет `_`); (2) в UCRT x86 `ceilf`
+  объявлен `__inline` через double `ceil()`, поэтому `rpm_filter.c`/`osd_elements.c` получают
+  `/FI src/fc_sitl/bf_host/bf_x86_ceil_compat.h` (перенаправляет `ceilf` на детерминированный
+  float32 `bf_host_ceilf` из `bf_libm_shim.c`); x64 не затронут.
+- **Python и бенчмарк.** Скрипты тестов/гейтов и `tools/` — Python и от разрядности C-сборки не
+  зависят; встроенный `python\` в `output/t137-benchmark` — 64-битный, поэтому для 32-битной
+  сборки бенчмарк/скрипты запускаются системным Python (как в примерах выше) или Python из
+  репозитория, а не 32-битным runtime. C-утилиты (`mt_sim`, `mt_gl_smoke`, `mtbake`) — x86 и
+  запускаются под WOW64.
+
+**Артефакт T-178 (gitignored):** `output/cr-2026-12-24-x86/cleanroom/` и
+`output/cr-2026-12-24-x86/betaflight/` — `mt_app.exe`, `mt_sim.exe`, `levels/`, `presets/`,
+`assets/ui/` (около 14,3 и 15,0 МБ всего). SHA-256 `mt_app.exe`:
+cleanroom `B4D49F70AA505EBB49A8DA0A1B5929A134D240EB12CDB77F150225CD915CCBAD` (2 966 528 Б),
+betaflight `8DB02A98419B89B17C7E07B6C2960487D4EC4D3FAEBF1B1D53AFE6449D3D11A2` (3 322 368 Б).
+
+**CI.** Job `windows-x86` в `.github/workflows/` в T-178 не добавлен (нет возможности проверить
+его в GitHub Actions локально и нет scope `workflow` у токена; решение PO о стоимости —
+обязательный или schedule/manual). Рекомендуемый следующий шаг: job `windows-x86` по образцу
+`windows-clangcl-cleanroom` с `ilammy/msvc-dev-cmd` (`arch: x86`), закреплённым LLVM 20.1.8,
+пресетом `windows-x86-clangcl-cleanroom`, `ctest -LE slow -j 4` и гейтами
+deps/flags/symbols; запускать по `schedule`/`workflow_dispatch` (как `linux-x64-sdl`) до
+решения PO о включении в обязательные PR-проверки.
+
 ## 3.4. Переносимая сборка (T-174)
 
 Сборка `mt_app` автоматически выполняет post-build staging: рядом с `mt_app.exe`

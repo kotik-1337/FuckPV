@@ -287,25 +287,34 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
   # Desktop Betaflight 4.5.1 host-HAL (ADR-025, T-005/T-017). Первый срез:
   # submodule -> bf-src + патч-сет -> fc_sitl_bf (реальные исходники) + фасад.
   # T-017: Linux x86_64 (GCC) и Windows x86_64 (clang-cl; COFF/lld-link).
+  # T-178: Windows x86 (Win32/i686, PE 0x014C) с clang-cl + lld-link — тот же
+  # host-HAL/патч-сет; COFF-переименование секций поддерживает 0x014C.
+  # Внимание: CMAKE_SYSTEM_PROCESSOR на x86-сборке остаётся AMD64 (хост),
+  # архитектуру цели берём из CMAKE_C_COMPILER_ARCHITECTURE_ID/SIZEOF_VOID_P.
   set(MT_BF_PLATFORM "")
-  if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND
      CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-      set(MT_BF_PLATFORM "linux")
-    elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-      if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND
-         CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-        set(MT_BF_PLATFORM "windows-clang-cl")
-      endif()
-    endif()
+    set(MT_BF_PLATFORM "linux")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND
+         CMAKE_C_COMPILER_ID STREQUAL "Clang" AND
+         CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND
+         CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|X64)$" AND
+         CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(MT_BF_PLATFORM "windows-clang-cl")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND
+         CMAKE_C_COMPILER_ID STREQUAL "Clang" AND
+         CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND
+         CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^(X86|x86|i[3-6]86|IA32)$" AND
+         CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(MT_BF_PLATFORM "windows-clang-cl-x86")
   endif()
   if(MT_BF_PLATFORM STREQUAL "")
     message(FATAL_ERROR
       "MT_FC_BACKEND=betaflight (ADR-025) поддерживается на Linux x86_64 (GCC) "
-      "и Windows x86_64 с clang-cl (COFF/MSVC-ABI). Используйте Linux/WSL2, "
-      "Windows + clang-cl или -DMT_FC_BACKEND=cleanroom.")
+      "и Windows x86_64/x86 с clang-cl (COFF/MSVC-ABI). Используйте Linux/WSL2, "
+      "Windows + clang-cl (x64 или x86) или -DMT_FC_BACKEND=cleanroom.")
   endif()
-  if(MT_BF_PLATFORM STREQUAL "windows-clang-cl" AND
+  if(MT_BF_PLATFORM MATCHES "windows-clang-cl.*" AND
      NOT CMAKE_LINKER MATCHES "lld-link")
     message(FATAL_ERROR
       "MT_FC_BACKEND=betaflight на Windows clang-cl требует lld-link "
@@ -326,7 +335,7 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
   endif()
   find_package(Python3 COMPONENTS Interpreter QUIET)
-  if(MT_BF_PLATFORM STREQUAL "windows-clang-cl" AND NOT Python3_Interpreter_FOUND)
+  if(MT_BF_PLATFORM MATCHES "windows-clang-cl.*" AND NOT Python3_Interpreter_FOUND)
     message(FATAL_ERROR
       "MT_FC_BACKEND=betaflight на Windows требует Python 3 (подготовка патчей и "
       "переименование COFF-секций); укажите -DPython3_EXECUTABLE=...")
@@ -499,6 +508,15 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
   foreach(src IN LISTS MT_BF_HOST_SOURCES)
     set_source_files_properties("${src}" PROPERTIES COMPILE_OPTIONS "${MT_BF_HOST_WARN_FLAGS}")
   endforeach()
+  if(MT_BF_PLATFORM MATCHES "windows-clang-cl-x86")
+    # T-178: UCRT x86 ceilf — inline через double ceil(); перенаправляем
+    # вызовы в этих двух файлах на детерминированный float32 bf_host_ceilf.
+    set_property(SOURCE
+      "${MT_BF_SRC}/src/main/flight/rpm_filter.c"
+      "${MT_BF_SRC}/src/main/osd/osd_elements.c"
+      APPEND PROPERTY COMPILE_OPTIONS
+      "/FI${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_x86_ceil_compat.h")
+  endif()
   # T-018: MSP DisplayPort — штатный displayport_msp.c + PG-профиль MSP.
   # Макросы включаются точечно для этих файлов (common_pre.h видит USE_OSD
   # только после target.h; не меняем CLI settings/диффы остальных файлов).
@@ -517,7 +535,7 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
   # Linux: GNU objcopy --rename-section (ELF); Windows clang-cl: переименование
   # COFF-секций в .lib (llvm-objcopy не умеет --rename-section для COFF),
   # lld-link сохраняет имена входных секций в PE section table fallback.
-  if(MT_BF_PLATFORM STREQUAL "windows-clang-cl")
+  if(MT_BF_PLATFORM MATCHES "windows-clang-cl.*")
     add_custom_command(TARGET fc_sitl_bf POST_BUILD
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/coff_rename_sections.py"

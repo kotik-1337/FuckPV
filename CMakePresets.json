@@ -64,6 +64,53 @@
       }
     },
     {
+      "name": "windows-x86-base",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_LINKER": "lld-link",
+        "CMAKE_C_FLAGS": "--target=i686-pc-windows-msvc /D_CRT_SECURE_NO_WARNINGS",
+        "CMAKE_CXX_FLAGS": "--target=i686-pc-windows-msvc",
+        "CMAKE_C_FLAGS_RELEASE": "-O2 -DNDEBUG",
+        "MT_ENABLE_SDL": "ON",
+        "MT_ENABLE_VIEWER": "ON",
+        "MT_ENABLE_WASM": "OFF"
+      }
+    },
+    {
+      "name": "windows-x86-clangcl",
+      "displayName": "Windows x86 / clang-cl (релизная сборка с Betaflight SITL)",
+      "description": "32-разрядная (Win32/x86, PE 0x014C) сборка: MSVC ABI/CRT/SDK, clang-cl с явной целью --target=i686-pc-windows-msvc и x86 lld-link. Запускать из x86 Native Tools Command Prompt или после vcvars32.bat (нужны x86 Windows SDK и ninja в PATH; CXX=clang-cl нужен для SDL3). T-178: Betaflight host-HAL на x86 поддерживается тем же патч-сетом и scripts/coff_rename_sections.py (COFF 0x014C).",
+      "inherits": "windows-x86-base",
+      "cacheVariables": {
+        "MT_FC_BACKEND": "betaflight"
+      }
+    },
+    {
+      "name": "windows-x86-clangcl-cleanroom",
+      "displayName": "Windows x86 / clang-cl cleanroom (32-битная сборка без Betaflight)",
+      "description": "Cleanroom (MT_FC_BACKEND=cleanroom) на clang-cl + x86 lld-link: SDL3/HIDAPI/desktop как у windows-clangcl-cleanroom, но цель i686-pc-windows-msvc (PE machine 0x014C, 4-байтные указатели). Запускать после vcvars32.bat с LLVM 20.1.8 в PATH (локально допустим 23.1.3; 19.1.7 — fallback). Совместим с запуском на 64-битной Windows через WOW64.",
+      "inherits": "windows-x86-clangcl",
+      "cacheVariables": {
+        "MT_FC_BACKEND": "cleanroom"
+      }
+    },
+    {
+      "name": "windows-x86-headless-nosdl",
+      "displayName": "Windows x86 / clang-cl headless (mt_sim/mt_app, без SDL/GL/окна)",
+      "description": "Быстрая 32-разрядная итерация без SDL3: MT_ENABLE_SDL=OFF (platform_hid — виртуальный бэкенд), MT_HEADLESS=ON, MT_ENABLE_VIEWER=OFF, MT_FC_BACKEND=cleanroom. Не для релизных/desktop-сборок. Запускать после vcvars32.bat.",
+      "inherits": "windows-x86-clangcl",
+      "cacheVariables": {
+        "MT_HEADLESS": "ON",
+        "MT_ENABLE_SDL": "OFF",
+        "MT_ENABLE_VIEWER": "OFF",
+        "MT_FC_BACKEND": "cleanroom"
+      }
+    },
+    {
       "name": "windows-headless-nosdl",
       "displayName": "Windows x64 / clang-cl headless (mt_sim/mt_app, без SDL/GL/окна)",
       "description": "Быстрая локальная итерация и headless-разработка без SDL3: MT_ENABLE_SDL=OFF (platform_hid — виртуальный бэкенд), MT_HEADLESS=ON, MT_ENABLE_VIEWER=OFF, MT_FC_BACKEND=cleanroom, /D_CRT_SECURE_NO_WARNINGS как в windows-msvc CI. Configure ~1 с вместо ~58 с (T-103). НЕ для релизных/desktop-сборок и артефактов — там windows-clangcl с MT_ENABLE_SDL=ON. Запускать после vcvars64.bat.",
@@ -164,6 +211,9 @@
     { "name": "windows-clangcl", "configurePreset": "windows-clangcl" },
     { "name": "windows-clangcl-cleanroom", "configurePreset": "windows-clangcl-cleanroom" },
     { "name": "windows-clangcl-cleanroom-cache", "configurePreset": "windows-clangcl-cleanroom-cache" },
+    { "name": "windows-x86-clangcl", "configurePreset": "windows-x86-clangcl" },
+    { "name": "windows-x86-clangcl-cleanroom", "configurePreset": "windows-x86-clangcl-cleanroom" },
+    { "name": "windows-x86-headless-nosdl", "configurePreset": "windows-x86-headless-nosdl" },
     { "name": "windows-headless-nosdl", "configurePreset": "windows-headless-nosdl" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" },
     { "name": "linux-arm64", "configurePreset": "linux-arm64" },
@@ -177,6 +227,9 @@
     { "name": "windows-clangcl", "configurePreset": "windows-clangcl", "output": { "outputOnFailure": true } },
     { "name": "windows-clangcl-cleanroom", "configurePreset": "windows-clangcl-cleanroom", "output": { "outputOnFailure": true } },
     { "name": "windows-clangcl-cleanroom-cache", "configurePreset": "windows-clangcl-cleanroom-cache", "output": { "outputOnFailure": true } },
+    { "name": "windows-x86-clangcl", "configurePreset": "windows-x86-clangcl", "output": { "outputOnFailure": true } },
+    { "name": "windows-x86-clangcl-cleanroom", "configurePreset": "windows-x86-clangcl-cleanroom", "output": { "outputOnFailure": true } },
+    { "name": "windows-x86-headless-nosdl", "configurePreset": "windows-x86-headless-nosdl", "output": { "outputOnFailure": true } },
     { "name": "windows-headless-nosdl", "configurePreset": "windows-headless-nosdl", "output": { "outputOnFailure": true } },
     { "name": "linux-gcc", "configurePreset": "linux-gcc", "output": { "outputOnFailure": true } },
     { "name": "linux-arm64", "configurePreset": "linux-arm64", "output": { "outputOnFailure": true } },

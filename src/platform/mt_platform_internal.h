@@ -8,6 +8,13 @@
 #ifndef MT_PLATFORM_INTERNAL_H
 #define MT_PLATFORM_INTERNAL_H
 
+/* T-178: точки входа OpenGL на 32-разрядной Windows (x86) — __stdcall. */
+#if defined(_WIN32) && !defined(_WIN64)
+#define MT_PLATFORM_GL_APIENTRY __stdcall
+#else
+#define MT_PLATFORM_GL_APIENTRY
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

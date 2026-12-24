@@ -34,6 +34,25 @@ python scripts/check_flags.py --compile-commands build/local-gcc/compile_command
 python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
 ```
 
+## Платформы и 32-разрядная сборка Windows (x86, T-178)
+
+Поддерживаются Windows x64/x86 (clang-cl + lld-link), Linux x86_64/ARM64 (GCC) и Web (WASM32).
+32-разрядная Windows-сборка (PE machine `0x014C`, Win32/x86, запуск на 64-битной Windows через WOW64)
+добавлена в T-178 и проверена для обоих FC-бэкендов (`cleanroom` и `betaflight`):
+
+```powershell
+# из x86 Native Tools Command Prompt или после vcvars32.bat, LLVM/clang-cl в PATH
+cmake --preset windows-x86-clangcl-cleanroom
+cmake --build --preset windows-x86-clangcl-cleanroom
+ctest --test-dir build/windows-x86-clangcl-cleanroom --output-on-failure -LE slow -j 4
+# Betaflight SITL на x86 — пресет windows-x86-clangcl (тот же патч-сет и COFF-переименование)
+```
+
+Подробности (тулчейн, ограничения, статус Betaflight x86, гейты `check_symbols` для i386,
+artefakt `output/cr-2026-12-24-x86/`, замечание о 64-битном встроенном Python бенчмарка) —
+`docs/DEV_SETUP.md` §3.5. Пресеты: `windows-x86-clangcl-cleanroom`, `windows-x86-clangcl`,
+`windows-x86-headless-nosdl`.
+
 ## Структура
 - `include/mt_api/` — замороженная публичная поверхность `mt_api v1.0`;
 - `src/` — модули (`core/math`, `stubs`, `app` и далее по плану);

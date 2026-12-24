@@ -144,7 +144,7 @@ static mock_program* program_by_id(rr_gl_uint id) {
     return &mock_programs[id - 1u];
 }
 
-static rr_gl_uint mock_create_shader(rr_gl_enum type) {
+static rr_gl_uint RR_GL_APIENTRY mock_create_shader(rr_gl_enum type) {
     int i;
     rr_gl_uint id = 0u;
     mock_create_shader_calls++;
@@ -162,7 +162,7 @@ static rr_gl_uint mock_create_shader(rr_gl_enum type) {
     return id;
 }
 
-static void mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
+static void RR_GL_APIENTRY mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
                                const rr_gl_char* const* string,
                                const rr_gl_int* length) {
     mock_shader* sh = shader_by_id(shader, NULL);
@@ -198,7 +198,7 @@ static void mock_shader_source(rr_gl_uint shader, rr_gl_sizei count,
     mock_last_source_len[type_idx] = pos;
 }
 
-static void mock_compile_shader(rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_compile_shader(rr_gl_uint shader) {
     mock_shader* sh = shader_by_id(shader, NULL);
     int fail = 0;
     mock_compile_calls++;
@@ -220,7 +220,7 @@ static void mock_compile_shader(rr_gl_uint shader) {
     }
 }
 
-static void mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
+static void RR_GL_APIENTRY mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
                                rr_gl_int* params) {
     mock_shader* sh = shader_by_id(shader, NULL);
     push_event(EV_GET_SHADER_IV, (int)shader, (int)pname, NULL);
@@ -242,7 +242,7 @@ static void mock_get_shader_iv(rr_gl_uint shader, rr_gl_enum pname,
     }
 }
 
-static void mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
+static void RR_GL_APIENTRY mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
                                      rr_gl_sizei* length, rr_gl_char* info_log) {
     mock_shader* sh = shader_by_id(shader, NULL);
     size_t n;
@@ -262,7 +262,7 @@ static void mock_get_shader_info_log(rr_gl_uint shader, rr_gl_sizei buf_size,
     if (length) *length = copied;
 }
 
-static void mock_delete_shader(rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_delete_shader(rr_gl_uint shader) {
     mock_shader* sh = shader_by_id(shader, NULL);
     mock_delete_shader_calls++;
     push_event(EV_DELETE_SHADER, (int)shader, 0, NULL);
@@ -274,7 +274,7 @@ static void mock_delete_shader(rr_gl_uint shader) {
     mock_live_shaders--;
 }
 
-static rr_gl_uint mock_create_program(void) {
+static rr_gl_uint RR_GL_APIENTRY mock_create_program(void) {
     int i;
     rr_gl_uint id = 0u;
     mock_create_program_calls++;
@@ -291,7 +291,7 @@ static rr_gl_uint mock_create_program(void) {
     return id;
 }
 
-static void mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
+static void RR_GL_APIENTRY mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
     mock_program* pr = program_by_id(program);
     push_event(EV_ATTACH_SHADER, (int)program, (int)shader, NULL);
     if (!pr || !shader_by_id(shader, NULL)) {
@@ -301,7 +301,7 @@ static void mock_attach_shader(rr_gl_uint program, rr_gl_uint shader) {
     pr->attached++;
 }
 
-static void mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
+static void RR_GL_APIENTRY mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
                                       const rr_gl_char* name) {
     push_event(EV_BIND_ATTRIB, (int)program, (int)index, name);
     if (!program_by_id(program)) {
@@ -311,7 +311,7 @@ static void mock_bind_attrib_location(rr_gl_uint program, rr_gl_uint index,
     if (index >= 8u) mock_protocol_errors++;
 }
 
-static void mock_link_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_link_program(rr_gl_uint program) {
     mock_program* pr = program_by_id(program);
     mock_link_calls++;
     push_event(EV_LINK_PROGRAM, (int)program, 0, NULL);
@@ -335,7 +335,7 @@ static void mock_link_program(rr_gl_uint program) {
     pr->log[0] = '\0';
 }
 
-static void mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
+static void RR_GL_APIENTRY mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
                                 rr_gl_int* params) {
     mock_program* pr = program_by_id(program);
     push_event(EV_GET_PROGRAM_IV, (int)program, (int)pname, NULL);
@@ -357,7 +357,7 @@ static void mock_get_program_iv(rr_gl_uint program, rr_gl_enum pname,
     }
 }
 
-static void mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
+static void RR_GL_APIENTRY mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
                                       rr_gl_sizei* length, rr_gl_char* info_log) {
     mock_program* pr = program_by_id(program);
     size_t n;
@@ -377,7 +377,7 @@ static void mock_get_program_info_log(rr_gl_uint program, rr_gl_sizei buf_size,
     if (length) *length = copied;
 }
 
-static void mock_use_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_use_program(rr_gl_uint program) {
     mock_use_calls++;
     push_event(EV_USE_PROGRAM, (int)program, 0, NULL);
     if (program != 0u && !program_by_id(program)) {
@@ -387,7 +387,7 @@ static void mock_use_program(rr_gl_uint program) {
     mock_current_program = (int)program;
 }
 
-static void mock_delete_program(rr_gl_uint program) {
+static void RR_GL_APIENTRY mock_delete_program(rr_gl_uint program) {
     mock_program* pr = program_by_id(program);
     mock_delete_program_calls++;
     push_event(EV_DELETE_PROGRAM, (int)program, 0, NULL);
@@ -400,7 +400,7 @@ static void mock_delete_program(rr_gl_uint program) {
     mock_live_programs--;
 }
 
-static rr_gl_int mock_get_uniform_location(rr_gl_uint program,
+static rr_gl_int RR_GL_APIENTRY mock_get_uniform_location(rr_gl_uint program,
                                            const rr_gl_char* name) {
     mock_uniform_calls++;
     push_event(EV_GET_UNIFORM_LOCATION, (int)program, 0, name);
