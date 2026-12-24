@@ -206,6 +206,41 @@ def count_rgb_color(path: Path, rgb: tuple[int, int, int],
     return n
 
 
+def color_bbox(pix: bytes, w: int, h: int, rgb: tuple[int, int, int],
+               box: tuple[int, int, int, int], tol: int = 12) -> tuple[int, int, int, int, int]:
+    """Bounding box (inclusive pixel indices) of pixels near rgb inside box."""
+    x0, y0, x1, y1 = box
+    minx = w
+    miny = h
+    maxx = -1
+    maxy = -1
+    n = 0
+    tr, tg, tb = rgb
+    for y in range(max(0, y0), min(h, y1)):
+        row = y * w * 3
+        for x in range(max(0, x0), min(w, x1)):
+            i = row + x * 3
+            if (abs(pix[i] - tr) <= tol and abs(pix[i + 1] - tg) <= tol and
+                    abs(pix[i + 2] - tb) <= tol):
+                n += 1
+                if x < minx:
+                    minx = x
+                if y < miny:
+                    miny = y
+                if x > maxx:
+                    maxx = x
+                if y > maxy:
+                    maxy = y
+    return minx, miny, maxx, maxy, n
+
+
+def stickbox_even_len(v: float) -> int:
+    k = int(v * 0.5 + 0.5)
+    if k < 1:
+        k = 1
+    return k * 2
+
+
 def check_png(path: Path) -> tuple[bool, int, int, int]:
     try:
         data = path.read_bytes()
@@ -841,17 +876,19 @@ def run_gl(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     def run_hud_gl(tag: str, *, internal: int, hud_scale: int, hud: bool,
                    osd: bool, mode: str, scenario: str = "stage4",
                    frames: int = 45, width: int = 640,
-                   height: int = 360) -> tuple[str, Path]:
+                   height: int = 360,
+                   throttle_us: int | None = None) -> tuple[str, Path]:
         d = hud_work / tag
         ui_s = hud_settings(d, internal, hud_scale, hud, osd, mode,
                             res=f"{width}x{height}")
         shot = d / "shot.png"
         if shot.exists():
             shot.unlink()
+        extra = ["--throttle-us", str(throttle_us)] if throttle_us is not None else []
         rr = run([app, "--scenario", scenario, "--frames", str(frames),
                   "--width", str(width), "--height", str(height), "--vsync", "0",
-                  "--settings", str(ui_s), "--screenshot", str(shot), "--force"],
-                 work, timeout=240)
+                  "--settings", str(ui_s), "--screenshot", str(shot), "--force"] +
+                 extra, work, timeout=240)
         o = rr.stdout
         chk.check(rr.returncode == 0, f"{tag} rc={rr.returncode}: {rr.stderr.strip()}")
         chk.check("ui_screen=flight" in o and "nan=0" in o,
@@ -1003,6 +1040,64 @@ def run_gl(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         chk.check(bt[0] > 0 and bt[2] < 1279 and bb[0] > 0 and bb[2] < 1279 and
                   bt[1] >= 8 and bb[3] < 719,
                   f"T-175 GL 720p: HUD inside screen (top={bt} bot={bb})")
+
+    # T-177: real-GL pixel bbox centre of flight stickbox and neutral amber
+    # indicator at 640x360 / 1280x720 / 1920x1080 x HUD 75/100/125 (neutral HID).
+    t177_cases = [(640, 360, 75), (640, 360, 100), (640, 360, 125),
+                  (1280, 720, 75), (1280, 720, 100), (1280, 720, 125),
+                  (1920, 1080, 100)]
+    for (tw, th, hs) in t177_cases:
+        tag = f"t177_{tw}x{th}_hs{hs}"
+        o_t, shot_t = run_hud_gl(tag, internal=100, hud_scale=hs, hud=True,
+                                 osd=False, mode="nopost", width=tw, height=th,
+                                 frames=100, throttle_us=1500)
+        scale = min(tw / 1280.0, th / 720.0)
+        if scale < 0.5:
+            scale = 0.5
+        offx = (tw - 1280.0 * scale) * 0.5
+        offy = (th - 720.0 * scale) * 0.5
+        u = hs / 100.0
+        chk.check("ui_screen=flight" in o_t and "nan=0" in o_t and
+                  (extract_field(o_t, "rc_roll_us") == "1500") and
+                  (extract_field(o_t, "rc_pitch_us") == "1500") and
+                  (extract_field(o_t, "rc_thr_us") == "1500") and
+                  (extract_field(o_t, "rc_yaw_us") == "1500"),
+                  f"T-177 GL {tag}: neutral stick / screenshot state")
+        if not os.path.exists(shot_t):
+            continue
+        try:
+            iw, ih, ipix = parse_png_rgb(shot_t)
+            for k, vcx in enumerate((202.0, 1078.0)):
+                pxc = offx + vcx * scale
+                pyc = offy + 562.0 * scale
+                half = 42.0 * u * scale + 8.0
+                region = (int(pxc - half), int(pyc - half),
+                          int(pxc + half) + 1, int(pyc + half) + 1)
+                bb = color_bbox(ipix, iw, ih, (0x4B, 0xE0, 0xFF), region)
+                db = color_bbox(ipix, iw, ih, (0xFF, 0xC2, 0x4D), region)
+                chk.check(bb[4] > 0 and db[4] > 0,
+                          f"T-177 GL {tag} stick{k}: box/dot pixels missing "
+                          f"(box={bb[4]} dot={db[4]})")
+                if bb[4] == 0 or db[4] == 0:
+                    continue
+                bcx = (bb[0] + bb[2] + 1) * 0.5
+                bcy = (bb[1] + bb[3] + 1) * 0.5
+                dcx = (db[0] + db[2] + 1) * 0.5
+                dcy = (db[1] + db[3] + 1) * 0.5
+                chk.check(bcx == dcx and bcy == dcy,
+                          f"T-177 GL {tag} stick{k}: centre mismatch "
+                          f"box=({bcx},{bcy}) dot=({dcx},{dcy})")
+                exp_box = stickbox_even_len(84.0 * u * scale)
+                exp_dot = stickbox_even_len(8.0 * u * scale)
+                chk.check(bb[2] - bb[0] + 1 == exp_box and
+                          bb[3] - bb[1] + 1 == exp_box and
+                          db[2] - db[0] + 1 == exp_dot and
+                          db[3] - db[1] + 1 == exp_dot,
+                          f"T-177 GL {tag} stick{k}: even sizes "
+                          f"box={bb[2]-bb[0]+1}/{bb[3]-bb[1]+1} want {exp_box}, "
+                          f"dot={db[2]-db[0]+1}/{db[3]-db[1]+1} want {exp_dot}")
+        except Exception as exc:  # noqa: BLE001
+            chk.check(False, f"T-177 GL {tag}: pixel check failed: {exc}")
 
     if chk.failures:
         print(f"mt_app_test: FAIL (gl, {len(chk.failures)}/{chk.checks})", file=sys.stderr)
@@ -3895,6 +3990,19 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                   f"({len(hud_hashes[hs])} distinct ui_hash)")
     chk.check(len({next(iter(hud_hashes[hs]), None) for hs in (75, 100, 125)}) == 3,
               "T-175: HUD layout differs across hud_scale 75/100/125")
+    # T-177 e2e: neutral stick HUD (roll/pitch/yaw = 1500 us, no demo sticks)
+    # stays centered/stable across HUD scales without dropped UI commands.
+    for hs in (75, 100, 125):
+        o_t177 = run_hud(f"t177_hs{hs}", internal=100, hud_scale=hs, hud=True)
+        chk.check(extract_field(o_t177, "rc_roll_us") == "1500" and
+                  extract_field(o_t177, "rc_pitch_us") == "1500" and
+                  extract_field(o_t177, "rc_yaw_us") == "1500" and
+                  extract_field(o_t177, "demo_sticks") == "0",
+                  f"T-177 e2e hs={hs}: neutral sticks not 1500/no-demo")
+        chk.check("ui_dropped=0" in o_t177 and
+                  (_num(o_t177, "ui_quads") or 0) > 0 and
+                  (_num(o_t177, "ui_cmds") or 0) > 0,
+                  f"T-177 e2e hs={hs}: HUD stick commands missing/dropped")
     o_off = run_hud("hud_off", internal=100, hud_scale=100, hud=False,
                     expect_texts=0)
     chk.check((_num(o_off, "ui_cmds") or 0) == 0 and

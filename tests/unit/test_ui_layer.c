@@ -2078,8 +2078,8 @@ static void test_t153_calibration_targets(void) {
         ui_gfx_set(ctx, &g);
         t153_set_hid(ctx, &st, t + 60, 1.0f, 1.0f, 1.0f, 1.0f);
         t153_build(ctx, &st, t + 70);
-        CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 240.0f, 515.0f, 10.0f, 10.0f) &&
-                  t153_has_quad(&g_dl, UI_COL_AMBER, 1116.0f, 515.0f, 10.0f, 10.0f),
+        CHECK(t153_has_quad(&g_dl, UI_COL_AMBER, 240.0f, 514.0f, 10.0f, 10.0f) &&
+                  t153_has_quad(&g_dl, UI_COL_AMBER, 1116.0f, 514.0f, 10.0f, 10.0f),
               "T-153 flight hud 125% dots 10x10 with 4u inset");
         g.hud_scale_pct = 100u;
         ui_gfx_set(ctx, &g);
@@ -5278,6 +5278,466 @@ static void test_t159_camera_fov_tilt(void) {
  * хода (min/max шума — не диапазон) и не должен давать ложные углы/оси; кадр
  * без новых raw-сэмплов не затирает живые каналы устаревшим tick-сэмплом;
  * после захвата краёв бары по-прежнему отражают реальное отклонение. */
+/* ------------------------------------------------------------ T-177 */
+/* Проверка пиксельно точного центрирования стикбокса: рамка, крест,
+ * центральный квадрат, янтарный индикатор и целевые квадраты калибровки
+ * имеют один и тот же физический геометрический центр; полное отклонение
+ * сохраняет отступ 4u, clamp и размеры T-153. */
+typedef struct t177_box {
+    float x, y, w, h;
+} t177_box;
+
+static float t177_rnd(float v) {
+    if (v >= 0.0f)
+        return (float)(int32_t)(v + 0.5f);
+    return (float)(int32_t)(v - 0.5f);
+}
+
+static float t177_len(const ui_ctx *ctx, float len_v) {
+    float w = t177_rnd(len_v * ctx->scale);
+    if (len_v > 0.0f && w < 1.0f)
+        w = 1.0f;
+    return w;
+}
+
+static float t177_even(const ui_ctx *ctx, float len_v) {
+    int k;
+    if (len_v <= 0.0f)
+        return 2.0f;
+    k = (int)(len_v * ctx->scale * 0.5f + 0.5f);
+    if (k < 1)
+        k = 1;
+    return (float)(k * 2);
+}
+
+static int t177_bbox(const struct rr_draw_list *dl, uint32_t color, float rx0, float ry0, float rx1,
+                     float ry1, t177_box *out) {
+    uint32_t i;
+    int found = 0;
+    float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+    for (i = 0u; i < dl->rec_count; i++) {
+        const rr_draw_cmd *c = &dl->rec[i];
+        float cx, cy;
+        if (c->kind != (uint32_t)RR_CMD_QUAD || c->material != 0u || c->color != color)
+            continue;
+        cx = c->rect[0] + c->rect[2] * 0.5f;
+        cy = c->rect[1] + c->rect[3] * 0.5f;
+        if (cx < rx0 || cx > rx1 || cy < ry0 || cy > ry1)
+            continue;
+        if (!found) {
+            x0 = c->rect[0];
+            y0 = c->rect[1];
+            x1 = c->rect[0] + c->rect[2];
+            y1 = c->rect[1] + c->rect[3];
+            found = 1;
+        } else {
+            if (c->rect[0] < x0)
+                x0 = c->rect[0];
+            if (c->rect[1] < y0)
+                y0 = c->rect[1];
+            if (c->rect[0] + c->rect[2] > x1)
+                x1 = c->rect[0] + c->rect[2];
+            if (c->rect[1] + c->rect[3] > y1)
+                y1 = c->rect[1] + c->rect[3];
+        }
+    }
+    if (found && out) {
+        out->x = x0;
+        out->y = y0;
+        out->w = x1 - x0;
+        out->h = y1 - y0;
+    }
+    return found;
+}
+
+static int t177_same_center(const t177_box *a, const t177_box *b) {
+    float acx = a->x + a->w * 0.5f;
+    float acy = a->y + a->h * 0.5f;
+    float bcx = b->x + b->w * 0.5f;
+    float bcy = b->y + b->h * 0.5f;
+    return acx == bcx && acy == bcy;
+}
+
+static void t177_weight_center(const t177_box *box, float *cx, float *cy) {
+    *cx = box->x + box->w * 0.5f;
+    *cy = box->y + box->h * 0.5f;
+}
+
+static void t177_build_screen(ui_ctx *ctx, ui_state *st, int32_t w, int32_t h, mt_tick_t tick) {
+    ui_frame_in fi;
+    make_frame(&fi, tick, w, h);
+    fi.osd = NULL;
+    CHECK(ui_build(ctx, st, &fi) == UI_OK, "T-177: build");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-177: emit");
+    rr_draw_list_end(&g_dl);
+}
+
+static void t177_check_flight_centered(ui_ctx *ctx, ui_state *st, int32_t w, int32_t h,
+                                       uint8_t hud_pct, mt_tick_t *tick) {
+    ui_gfx_settings g;
+    ui_input_frame f;
+    mt_input_sample hid;
+    float scale = (float)w / 1280.0f;
+    float offx, offy, u = (float)hud_pct / 100.0f;
+    int k;
+    if ((float)h / 720.0f < scale)
+        scale = (float)h / 720.0f;
+    if (scale < 0.5f)
+        scale = 0.5f;
+    offx = ((float)w - 1280.0f * scale) * 0.5f;
+    offy = ((float)h - 720.0f * scale) * 0.5f;
+    ui_gfx_get(ctx, &g);
+    g.hud = 1u;
+    g.hud_scale_pct = hud_pct;
+    ui_gfx_set(ctx, &g);
+    memset(&hid, 0, sizeof(hid));
+    hid.connected = 1u;
+    make_input(&f, *tick);
+    f.hid = &hid;
+    CHECK(ui_update(ctx, st, &f) == UI_OK, "T-177: flight neutral update");
+    *tick += 10;
+    t177_build_screen(ctx, st, w, h, *tick);
+    *tick += 10;
+    for (k = 0; k < 2; k++) {
+        float vcx = (k == 0 ? 202.0f : 1078.0f);
+        float vcy = 562.0f;
+        float pxc = offx + vcx * scale;
+        float pyc = offy + vcy * scale;
+        float rad = 90.0f * u * scale + 4.0f;
+        t177_box box, cross, csq, dot;
+
+        CHECK(t177_bbox(&g_dl, UI_COL_CYAN, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &box),
+              "T-177 flight: box found");
+        CHECK(t177_bbox(&g_dl, UI_COL_LINE, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &cross),
+              "T-177 flight: cross found");
+        CHECK(t177_bbox(&g_dl, UI_COL_LINE2, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &csq),
+              "T-177 flight: center square found");
+        CHECK(t177_bbox(&g_dl, UI_COL_AMBER, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &dot),
+              "T-177 flight: dot found");
+        if (!box.w || !dot.w || !cross.w || !csq.w)
+            continue;
+        {
+            float expect_box = t177_even(ctx, 84.0f * u);
+            float expect_mark = t177_even(ctx, 8.0f * u);
+            CHECK(box.w == expect_box && box.h == expect_box, "T-177 flight: even box size");
+            CHECK(dot.w == expect_mark && dot.h == expect_mark, "T-177 flight: even dot size");
+            CHECK(t177_same_center(&box, &cross), "T-177 flight: cross at box center");
+            CHECK(t177_same_center(&box, &csq), "T-177 flight: center square at box center");
+            CHECK(t177_same_center(&box, &dot), "T-177 flight: dot at box center");
+            {
+                float bcx, bcy;
+                t177_weight_center(&box, &bcx, &bcy);
+                CHECK(bcx == t177_rnd(pxc) && bcy == t177_rnd(pyc),
+                      "T-177 flight: box center at virtual center");
+            }
+        }
+    }
+}
+
+static void t177_check_calibration_targets(ui_ctx *ctx, ui_state *st, int32_t w, int32_t h,
+                                           uint8_t hud_pct, mt_tick_t *tick) {
+    ui_gfx_settings g;
+    float scale = (float)w / 1280.0f;
+    float offx, offy, u = (float)hud_pct / 100.0f;
+    mt_tick_t step_tick;
+    int k;
+    if ((float)h / 720.0f < scale)
+        scale = (float)h / 720.0f;
+    if (scale < 0.5f)
+        scale = 0.5f;
+    offx = ((float)w - 1280.0f * scale) * 0.5f;
+    offy = ((float)h - 720.0f * scale) * 0.5f;
+    ui_gfx_get(ctx, &g);
+    g.hud = 1u;
+    g.hud_scale_pct = hud_pct;
+    ui_gfx_set(ctx, &g);
+    reset_stubs();
+    setup_cal_profile();
+    ui_state_init(ctx, st);
+    (void)ui_go(ctx, st, UI_SCREEN_CALIBRATION, *tick);
+    step_tick = *tick;
+    tap_key(ctx, st, UI_KEY_CONFIRM, *tick); /* step 0 -> step 1 (center) */
+    step_tick = *tick;
+    *tick += 10;
+    t177_build_screen(ctx, st, w, h, step_tick);
+    for (k = 0; k < 2; k++) {
+        float vcx = (k == 0 ? 502.0f : 802.0f);
+        float vcy = 280.0f;
+        float pxc = offx + vcx * scale;
+        float pyc = offy + vcy * scale;
+        float rad = 90.0f * u * scale + 4.0f;
+        t177_box box, tgt;
+        CHECK(t177_bbox(&g_dl, UI_COL_CYAN, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &box),
+              "T-177 cal: box found");
+        CHECK(t177_bbox(&g_dl, UI_COL_ERR, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &tgt),
+              "T-177 cal: center target found");
+        if (!box.w || !tgt.w)
+            continue;
+        CHECK(t177_same_center(&box, &tgt), "T-177 cal: center target at box center");
+        CHECK(tgt.w == t177_even(ctx, 8.0f * u) && tgt.h == tgt.w,
+              "T-177 cal: center target even size");
+    }
+    /* Step 2 (corners): all four targets per box symmetric and inset 4u. */
+    cal_feed(ctx, st, tick, 1024, 1024, 1024, 1024);
+    tap_key(ctx, st, UI_KEY_CONFIRM, *tick); /* step 1 -> 2 */
+    step_tick = *tick;
+    *tick += 10;
+    t177_build_screen(ctx, st, w, h, step_tick);
+    for (k = 0; k < 2; k++) {
+        float vcx = (k == 0 ? 502.0f : 802.0f);
+        float vcy = 280.0f;
+        float pxc = offx + vcx * scale;
+        float pyc = offy + vcy * scale;
+        float rad = 90.0f * u * scale + 4.0f;
+        float midx = pxc;
+        t177_box box, tl, tr, bl, br;
+        float inset = t177_len(ctx, 4.0f * u);
+        float mark = t177_even(ctx, 8.0f * u);
+        CHECK(t177_bbox(&g_dl, UI_COL_CYAN, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &box),
+              "T-177 cal2: box found");
+        if (!box.w)
+            continue;
+        CHECK(t177_bbox(&g_dl, UI_COL_ERR, box.x - 2.0f, box.y - 2.0f, midx - 0.5f,
+                        box.y + box.h * 0.5f, &tl),
+              "T-177 cal2: TL target found");
+        CHECK(t177_bbox(&g_dl, UI_COL_ERR, midx + 0.5f, box.y - 2.0f, box.x + box.w + 2.0f,
+                        box.y + box.h * 0.5f, &tr),
+              "T-177 cal2: TR target found");
+        CHECK(t177_bbox(&g_dl, UI_COL_ERR, box.x - 2.0f, box.y + box.h * 0.5f, midx - 0.5f,
+                        box.y + box.h + 2.0f, &bl),
+              "T-177 cal2: BL target found");
+        CHECK(t177_bbox(&g_dl, UI_COL_ERR, midx + 0.5f, box.y + box.h * 0.5f, box.x + box.w + 2.0f,
+                        box.y + box.h + 2.0f, &br),
+              "T-177 cal2: BR target found");
+        if (!tl.w || !tr.w || !bl.w || !br.w)
+            continue;
+        CHECK(tl.x == box.x + inset && tl.y == box.y + inset &&
+                  br.x == box.x + box.w - inset - mark && br.y == box.y + box.h - inset - mark &&
+                  tl.w == mark && tl.h == mark,
+              "T-177 cal2: corner targets 4u inset and even size");
+        CHECK(tl.x + tr.x + mark == box.x + box.x + box.w &&
+                  tl.y + bl.y + mark == box.y + box.y + box.h,
+              "T-177 cal2: corner target pairs symmetric around box center");
+    }
+}
+
+static void test_t177_stickbox_center_alignment(void) {
+    static const int32_t sizes[3][2] = {{640, 360}, {1280, 720}, {1920, 1080}};
+    static const uint8_t hscales[3] = {75u, 100u, 125u};
+    ui_state st;
+    ui_ctx *ctx;
+    mt_tick_t t = 1000;
+    int si, hi, mode;
+    reset_stubs();
+    setup_cal_profile();
+    ctx = new_ctx_with_defaults(&st);
+    for (si = 0; si < 3; si++) {
+        for (hi = 0; hi < 3; hi++) {
+            /* Flight: neutral both sticks centered, cross/center-square aligned. */
+            ui_state_init(ctx, &st);
+            (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, t);
+            t177_check_flight_centered(ctx, &st, sizes[si][0], sizes[si][1], hscales[hi], &t);
+            /* Calibration: center target and corner targets aligned/inset. */
+            t177_check_calibration_targets(ctx, &st, sizes[si][0], sizes[si][1], hscales[hi], &t);
+        }
+    }
+    /* Full deflection keeps 4u inset and clamps; neutral stays centered. */
+    {
+        ui_gfx_settings g;
+        ui_input_frame f;
+        mt_input_sample hid;
+        float scale = 1.0f, offx = 0.0f, offy = 0.0f;
+        int k;
+        ui_state_init(ctx, &st);
+        (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, t);
+        ui_gfx_get(ctx, &g);
+        g.hud = 1u;
+        g.hud_scale_pct = 125u;
+        ui_gfx_set(ctx, &g);
+        memset(&hid, 0, sizeof(hid));
+        hid.connected = 1u;
+        for (k = 0; k < 2; k++) {
+            float vcx = (k == 0 ? 202.0f : 1078.0f);
+            float vcy = 562.0f;
+            float pxc = offx + vcx * scale, pyc = offy + vcy * scale;
+            float u = 1.25f;
+            float rad = 90.0f * u * scale + 4.0f;
+            float inset = 5.0f; /* 4u at hud 125 %, 1280x720 */
+            t177_box box, dot;
+            memset(&hid, 0, sizeof(hid));
+            hid.connected = 1u;
+            hid.ch[0] = 1.0f;
+            hid.ch[1] = 1.0f;
+            hid.ch[2] = 1.0f;
+            hid.ch[3] = 1.0f;
+            make_input(&f, t);
+            f.hid = &hid;
+            (void)ui_update(ctx, &st, &f);
+            t += 10;
+            t177_build_screen(ctx, &st, 1280, 720, t);
+            t += 10;
+            CHECK(t177_bbox(&g_dl, UI_COL_CYAN, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &box),
+                  "T-177 full: box");
+            CHECK(t177_bbox(&g_dl, UI_COL_AMBER, pxc - rad, pyc - rad, pxc + rad, pyc + rad, &dot),
+                  "T-177 full: dot");
+            if (k == 0) {
+                /* throttle left: full + = top/right */
+                CHECK(pxc == 202.0f && scale == 1.0f, "T-177 full: coords sanity");
+            }
+            if (box.w && dot.w) {
+                /* left stick: up/right corners -> dot right/top gaps 5 px */
+                CHECK(box.x + box.w - (dot.x + dot.w) == inset, "T-177 full: right gap 4u");
+                CHECK(dot.y - box.y == inset, "T-177 full: top gap 4u");
+            }
+            /* clamped bound: dx=dy=3 gives same extreme dot position */
+            hid.ch[0] = 3.0f;
+            hid.ch[1] = 3.0f;
+            hid.ch[2] = 3.0f;
+            hid.ch[3] = 3.0f;
+            make_input(&f, t);
+            f.hid = &hid;
+            (void)ui_update(ctx, &st, &f);
+            t177_build_screen(ctx, &st, 1280, 720, t + 10);
+            {
+                t177_box clampdot;
+                CHECK(t177_bbox(&g_dl, UI_COL_AMBER, pxc - rad, pyc - rad, pxc + rad, pyc + rad,
+                                &clampdot),
+                      "T-177 clamp: dot");
+                CHECK(clampdot.w && clampdot.x == dot.x && clampdot.y == dot.y &&
+                          clampdot.w == dot.w && clampdot.h == dot.h,
+                      "T-177 clamp: bounds hold at extreme input");
+            }
+            t += 20;
+        }
+        /* Full - reaches bottom/left with same inset. */
+        ui_gfx_get(ctx, &g);
+        g.hud_scale_pct = 100u;
+        ui_gfx_set(ctx, &g);
+        memset(&hid, 0, sizeof(hid));
+        hid.connected = 1u;
+        hid.ch[0] = -1.0f;
+        hid.ch[1] = -1.0f;
+        hid.ch[2] = -1.0f;
+        hid.ch[3] = -1.0f;
+        make_input(&f, t);
+        f.hid = &hid;
+        (void)ui_update(ctx, &st, &f);
+        t += 10;
+        t177_build_screen(ctx, &st, 1280, 720, t);
+        {
+            t177_box box, dot;
+            CHECK(t177_bbox(&g_dl, UI_COL_CYAN, 130.0f, 490.0f, 280.0f, 630.0f, &box),
+                  "T-177 full-: left box");
+            CHECK(t177_bbox(&g_dl, UI_COL_AMBER, 130.0f, 490.0f, 280.0f, 630.0f, &dot),
+                  "T-177 full-: left dot");
+            if (box.w && dot.w) {
+                CHECK(dot.x - box.x == 4.0f && box.y + box.h - (dot.y + dot.h) == 4.0f,
+                      "T-177 full-: 4u inset bottom/left");
+            }
+        }
+    }
+    /* All stick modes: neutral both sticks centered; channel 0 deflects the
+     * expected stick in +x and leaves the other stick centered. */
+    {
+        ui_settings s;
+        for (mode = 0; mode < 4; mode++) {
+            ui_input_frame f;
+            mt_input_sample hid;
+            t177_box lbox, rbox, ldot, rdot;
+            ui_state_init(ctx, &st);
+            (void)ui_settings_defaults(&s);
+            s.stick_mode = (uint8_t)mode;
+            (void)ui_settings_apply(ctx, &st, &s);
+            (void)ui_go(ctx, &st, UI_SCREEN_FLIGHT, t);
+            memset(&hid, 0, sizeof(hid));
+            hid.connected = 1u;
+            make_input(&f, t);
+            f.hid = &hid;
+            (void)ui_update(ctx, &st, &f);
+            t += 10;
+            t177_build_screen(ctx, &st, 1280, 720, t);
+            CHECK(t177_bbox(&g_dl, UI_COL_CYAN, 130.0f, 490.0f, 280.0f, 630.0f, &lbox) &&
+                      t177_bbox(&g_dl, UI_COL_CYAN, 1000.0f, 490.0f, 1150.0f, 630.0f, &rbox),
+                  "T-177 mode: boxes found");
+            CHECK(t177_bbox(&g_dl, UI_COL_AMBER, 130.0f, 490.0f, 280.0f, 630.0f, &ldot) &&
+                      t177_bbox(&g_dl, UI_COL_AMBER, 1000.0f, 490.0f, 1150.0f, 630.0f, &rdot),
+                  "T-177 mode: dots found");
+            if (lbox.w && rbox.w && ldot.w && rdot.w) {
+                CHECK(t177_same_center(&lbox, &ldot) && t177_same_center(&rbox, &rdot),
+                      "T-177 mode: neutral dots centered");
+            }
+            memset(&hid, 0, sizeof(hid));
+            hid.connected = 1u;
+            hid.ch[0] = 0.5f; /* roll channel */
+            make_input(&f, t);
+            f.hid = &hid;
+            (void)ui_update(ctx, &st, &f);
+            t += 10;
+            t177_build_screen(ctx, &st, 1280, 720, t);
+            CHECK(t177_bbox(&g_dl, UI_COL_AMBER, 130.0f, 490.0f, 280.0f, 630.0f, &ldot) &&
+                      t177_bbox(&g_dl, UI_COL_AMBER, 1000.0f, 490.0f, 1150.0f, 630.0f, &rdot),
+                  "T-177 mode: deflected dots found");
+            if (lbox.w && rbox.w && ldot.w && rdot.w) {
+                float lcx, lcy, rcx, rcy;
+                float lcx_d, lcy_d, rcx_d, rcy_d;
+                t177_weight_center(&lbox, &lcx, &lcy);
+                t177_weight_center(&rbox, &rcx, &rcy);
+                t177_weight_center(&ldot, &lcx_d, &lcy_d);
+                t177_weight_center(&rdot, &rcx_d, &rcy_d);
+                if (mode == 0 || mode == 1) {
+                    CHECK(lcx_d == lcx && lcy_d == lcy && rcx_d > rcx,
+                          "T-177 mode: channel0 moves right stick +x");
+                } else {
+                    CHECK(rcx_d == rcx && rcy_d == rcy && lcx_d > lcx,
+                          "T-177 mode: channel0 moves left stick +x");
+                }
+            }
+        }
+    }
+    /* Calibration live indicator and 1500 us: captured raw center gives
+     * exactly 0.0 after deadband, bar shows 1500 and live dot is centered. */
+    {
+        char val[64];
+        t177_box box, dot;
+        reset_stubs();
+        setup_cal_profile();
+        for (mode = 0; mode < 4; mode++)
+            g_profile.deadband[mode] = 0.01f;
+        ui_state_init(ctx, &st);
+        (void)ui_go(ctx, &st, UI_SCREEN_CALIBRATION, t);
+        tap_key(ctx, &st, UI_KEY_CONFIRM, t); /* 0 -> 1 */
+        t += 10;
+        cal_feed(ctx, &st, &t, 1200, 1200, 1200, 1200);
+        tap_key(ctx, &st, UI_KEY_CONFIRM, t); /* capture center -> 2 */
+        t += 10;
+        cal_feed(ctx, &st, &t, 1200, 1200, 1200, 1200);
+        CHECK(ctx->hid_ch[0] == 0.0f && ctx->hid_ch[1] == 0.0f && ctx->hid_ch[2] == 0.0f &&
+                  ctx->hid_ch[3] == 0.0f,
+              "T-177 cal: raw 1500 center gives exactly 0.0 after deadband");
+        /* Finish wizard to verify step (live dots visible on steps 0/3/4/5). */
+        (void)ui_go(ctx, &st, UI_SCREEN_MAIN, t);
+        t += 10;
+        (void)ui_go(ctx, &st, UI_SCREEN_CALIBRATION, t);
+        t += 10;
+        cal_wizard_to_step5(ctx, &st, &t);
+        CHECK(ctx->cal_step == 5u, "T-177 cal: reached verify step");
+        cal_feed(ctx, &st, &t, 1024, 1024, 1024, 1024);
+        t177_build_screen(ctx, &st, 1280, 720, t);
+        CHECK(text_line_after("THR", val, sizeof(val)) && strcmp(val, "1500") == 0 &&
+                  text_line_after("YAW", val, sizeof(val)) && strcmp(val, "1500") == 0 &&
+                  text_line_after("ROLL", val, sizeof(val)) && strcmp(val, "1500") == 0 &&
+                  text_line_after("PITCH", val, sizeof(val)) && strcmp(val, "1500") == 0,
+              "T-177 cal verify: bars show 1500 at center");
+        CHECK(t177_bbox(&g_dl, UI_COL_CYAN, 430.0f, 210.0f, 580.0f, 350.0f, &box) &&
+                  t177_bbox(&g_dl, UI_COL_AMBER, 430.0f, 210.0f, 580.0f, 350.0f, &dot),
+              "T-177 cal verify: box/dot");
+        if (box.w && dot.w)
+            CHECK(t177_same_center(&box, &dot), "T-177 cal verify: live dot centered");
+    }
+    ui_destroy(ctx);
+}
+
 static void test_t167_calibration_stick_stability(void) {
     ui_state st;
     ui_ctx *ctx;
@@ -5892,6 +6352,7 @@ int main(void) {
     test_t150_ui_device_name_and_cal_notice();
     test_t149_loading_progress_ui();
     test_t153_calibration_targets();
+    test_t177_stickbox_center_alignment();
     test_t167_calibration_stick_stability();
     test_t159_camera_fov_tilt();
     test_t171_post_settings_screen();
