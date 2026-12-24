@@ -1776,3 +1776,46 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `mt_app.exe` с точными MSP-командами); ручной прогон десктопного Configurator 10.9.0 не
   повторялся — регрессия подтверждена тестами raw TCP и протокольными e2e. `include/mt_api/*`,
   `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, `.github/workflows/*` не менялись.
+
+## T-186 (2026-12-25): настройка «VTX SNR (дБ)» в «Дрон/VTX»
+
+- **UI/хранение.** Вкладка «Дрон/VTX» (tab 3) — 12 строк: строка 11 «VTX SNR (дБ)» / «VTX SNR (dB)»
+  (`set.vtx_snr`), значение `<N> дБ` / `<N> dB` (`set.unit_db`), подсказка `set.vtx_snr_tip`,
+  шаг ±1 дБ, клампы `UI_VTX_SNR_MIN/MAX = -10..60`, дефолт `40`
+  (`UI_VTX_SNR_DEFAULT`, совпадает с `MT_VL_SNR_FIXED_*`; проверено `_Static_assert` в `mt_app.c`).
+  Поле `int8_t vtx_snr_db` добавлено в `ui_vtx_settings` (`ui_gfx.h/.c`: `ui_vtx_defaults/get/set`,
+  нормализация клампом) и в `ui_ctx`; событие `UI_EVT_VALUE_CHANGED` id `0x130B`. Хранение —
+  `settings_ui.json`, объект `drone`, аддитивное поле `"vtx_snr_db": <int>` (`app_settings.c`);
+  отсутствие поля = 40, значения вне диапазона нормализуются клампом. Сброс SYS (tab 5 row 5)
+  возвращает 40 и применяет его. `ui_settings_row_count(3)`/`focus_count` обновлены до 12.
+- **Применение (live).** `app_apply_vtx_power()` дополнительно вызывает
+  `mt_vl_set_fixed_snr(&scene.vl_cfg, vx.vtx_snr_db)` (`snr_fixed=1`, `snr_fixed_db`), обновляет
+  `last_snr_db`; `app_sync_gfx_from_ui()` по изменению `ui_vtx_settings` применяет настройку и
+  логирует `mt_app: VTX_SNR snr_db=<N> fixed=1` — сразу в меню, полёте и на паузе, без перезапуска.
+  Сводка дополнена `vtx_snr_db=<int>`.
+- **Приоритет `--snr` CLI / UI / T-096.** `--snr <dB>` остаётся стартовым override: в `setup_ui()`
+  значение CLI копируется в UI-настройку (строка показывает фактический SNR), после чего любое
+  изменение в UI применяется поверх и сохраняется; при последующих пересборах сцены действует
+  UI-настройка. Ручные ключи T-096 (`MT_APP_KEY_SNR_UP/DOWN`, `SNR_MANUAL`, `snr_manual_changes`)
+  не изменены и работают с тем же `scene.vl_cfg`. Дефолт без опций — 40 дБ (`snr_fixed=1`).
+- **Сценарии/тесты.** Новые headless-сценарии `vtx-snr` (230 кадров: 40→41→42→41→42, выход,
+  полёт, пауза → настройки → 41, возврат в полёт) и `vtx-snr-reset` (40→41, сброс SYS → 40).
+  В сценарии `camera` добавлен второй BACK (первый закрывает подсказку сфокусированной строки 10,
+  т.к. строки DRONE теперь рисуются полностью; таймлайн полёта не сдвинут).
+  `tests/tooling/test_mt_app.py`: сценарии `vtx-snr`/`vtx-snr-reset`, save/load
+  `drone.vtx_snr_db`, отсутствие поля → 40, клампы 999/-999 → 60/-10, сброс SYS → 40,
+  совместимость `--snr 25` (и UI-изменение поверх CLI → 26), существующие `snr`/`stage4`/`camera`
+  проверки. `ui_layer_unit` (новый `test_t186_vtx_snr_setting`: дефолт/клампы/строка 11 RU/EN,
+  шаг ±1, событие 0x130B, dirty, сброс SYS) PASS.
+- **Проверки (Windows x64, clang-cl 23.1.3, VS2022 Professional).** Cleanroom и Betaflight
+  собраны (cleanroom + `-DCMAKE_CXX_COMPILER=clang-cl` из-за CMake 4.5/SDL3 CXX). Cleanroom
+  `ctest -LE slow -j4`: 73/77 PASS при параллельном прогоне; последовательно перепроверены
+  `render_golden_test`, `mt_test_frames_test`, `mt_app_gl_smoke` — PASS;
+  `render_stress_scene_test` — известный env-флейк FPS 57.75 < 60 (SSIM 0.998937). Betaflight
+  `ctest -LE slow -j4`: 85/87 PASS; `mt_app_gl_smoke` последовательно PASS;
+  `render_stress_scene_test` — тот же FPS-флейк (39.22). `mt_app_e2e` PASS в обеих сборках;
+  `check_deps` OK (14), `check_flags` OK (CR 32 / BF 141 clang-cl), `check_symbols` OK
+  (CR 9/77728, BF 10/147080), `check_mojibake` OK (767 файлов), `git diff --check` чисто.
+- **Границы.** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`,
+  `.github/workflows/*`, `third_party/*` не менялись; golden/детерминизм симуляции не затронуты
+  (изменения — только UI-настройка и прикладной `vl_cfg`, без влияния на физику/FC).

@@ -457,6 +457,13 @@ static const ui_tr_entry g_tr[] = {
     {"set.invert_y", "Инверсия стика Y", "Invert stick Y"},
     {"set.preset", "Пресет дрона", "Drone preset"},
     {"set.vtx_power", "Мощность VTX", "VTX power"},
+    {"set.vtx_snr", "VTX SNR (дБ)", "VTX SNR (dB)"},
+    {"set.vtx_snr_tip",
+     "Постоянный SNR видеотракта для теста, −10…60 дБ (по умолчанию 40, шаг 1 дБ); "
+     "стрелки ←/→. В полёте также [ / ] или − / =.",
+     "Fixed video-link SNR for testing, −10…60 dB (default 40, step 1 dB); "
+     "arrows ←/→. In flight also [ / ] or − / =."},
+    {"set.unit_db", "дБ", "dB"},
     {"set.antenna", "Антенна", "Antenna"},
     {"set.frequency", "Частота", "Frequency"},
     {"set.mass_tw", "Масса · T/W", "Mass · T/W"},

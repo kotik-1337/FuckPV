@@ -157,7 +157,9 @@ typedef enum {
     SCEN_OFF_RELOAD,        /* T-166: полёт без оптики -> меню -> повторная загрузка */
     SCEN_BANDO5_OFF,        /* T-166: bando + 5" Freestyle при выключенной оптике */
     SCEN_POST_SCREEN,       /* T-171: отдельный экран настроек постобработки */
-    SCEN_HUD_F3             /* T-176: полёт + F3 (статистика остаётся при HUD off) */
+    SCEN_HUD_F3,            /* T-176: полёт + F3 (статистика остаётся при HUD off) */
+    SCEN_VTX_SNR,           /* T-186: строка «VTX SNR (дБ)» в DRONE/VTX + live apply */
+    SCEN_VTX_SNR_RESET      /* T-186: сброс SYS возвращает VTX SNR к 40 дБ */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -636,10 +638,20 @@ static void app_apply_vtx_power(app_ctx *ctx) {
         ctx->settings.vtx = vx;
         ctx->applied_vtx = vx;
         ctx->scene.vl_cfg.link.tx_power_dbm = (float)vx.vtx_power_dbm;
+        /* T-186: настройка «VTX SNR (дБ)» задаёт постоянный SNR (snr_fixed=1). */
+        mt_vl_set_fixed_snr(&ctx->scene.vl_cfg, (float)vx.vtx_snr_db);
+        if (ctx->scene.vl_cfg.snr_fixed)
+            ctx->last_snr_db = ctx->scene.vl_cfg.snr_fixed_db;
     } else {
         ctx->scene.vl_cfg.link.tx_power_dbm = ctx->scene.pvl.tx_power_dbm;
     }
 }
+
+/* T-186: значения UI_VTX_SNR_* должны совпадать с MT_VL_SNR_FIXED_* видеотракта. */
+_Static_assert(UI_VTX_SNR_DEFAULT == 40, "T-186: UI VTX SNR default must match video_link 40 dB");
+_Static_assert(UI_VTX_SNR_MIN == -10, "T-186: UI VTX SNR min must match video_link -10 dB");
+_Static_assert(UI_VTX_SNR_MAX == 60, "T-186: UI VTX SNR max must match video_link 60 dB");
+_Static_assert(UI_VTX_SNR_STEP == 1, "T-186: UI VTX SNR step must match video_link 1 dB");
 
 static uint32_t app_scale_rgba_alpha(uint32_t rgba, uint32_t pct) {
     uint32_t a = (rgba >> 24) & 0xffu;
@@ -1243,11 +1255,15 @@ static void app_sync_gfx_from_ui(app_ctx *ctx) {
             app_gfx_log_notes(ctx);
     }
     if (memcmp(&vx, &ctx->applied_vtx, sizeof(vx)) != 0) {
+        int old_snr = (int)ctx->applied_vtx.vtx_snr_db;
         ctx->applied_vtx = vx;
         ctx->settings.vtx = vx;
         app_apply_vtx_power(ctx);
         printf("mt_app: VTX_POWER dbm=%u override=%u\n", (unsigned)vx.vtx_power_dbm,
                (unsigned)vx.vtx_power_override);
+        if ((int)vx.vtx_snr_db != old_snr)
+            printf("mt_app: VTX_SNR snr_db=%d fixed=%d\n", (int)vx.vtx_snr_db,
+                   ctx->scene.vl_cfg.snr_fixed ? 1 : 0);
     }
 }
 
@@ -1544,7 +1560,11 @@ static const scen_key g_keys_camera[] = {
     SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(82, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),
+    /* T-186: строки DRONE рисуются полностью (ui_settings_row_count=12), у
+     * сфокусированной строки 10 видна подсказка — BACK #1 закрывает её,
+     * BACK #2 выходит из настроек (таймлайн полёта не сдвигается). */
+    SCEN_KEY_PAIR(82, MT_APP_KEY_BACK),     SCEN_KEY_PAIR(86, MT_APP_KEY_BACK),
     SCEN_KEY_PAIR(90, MT_APP_KEY_UP),       SCEN_KEY_PAIR(94, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(98, MT_APP_KEY_CONFIRM),  SCEN_KEY_PAIR(140, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(146, MT_APP_KEY_UP),      SCEN_KEY_PAIR(152, MT_APP_KEY_LEFT),
@@ -1553,6 +1573,68 @@ static const scen_key g_keys_camera[] = {
     SCEN_KEY_PAIR(198, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(202, MT_APP_KEY_UP),
     SCEN_KEY_PAIR(206, MT_APP_KEY_PAUSE),   SCEN_KEY_PAIR(224, MT_APP_KEY_UP),
     SCEN_KEY_PAIR(230, MT_APP_KEY_DOWN)};
+#undef SCEN_KEY_PAIR
+
+/* T-186: сценарий «vtx-snr» — вкладка «Дрон/VTX» (tab 3): строка 11
+ * «VTX SNR (дБ)»: 40→41→42→41→42 стрелками, сохранение/выход, полёт, пауза ->
+ * настройки -> снижение до 41 (live apply на паузе), возврат в полёт. */
+#define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
+static const scen_key g_keys_vtx_snr[] = {
+    SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(15, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(18, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(22, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(25, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(31, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(34, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     /* row 11 */
+    SCEN_KEY_PAIR(56, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
+    SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
+    SCEN_KEY_PAIR(62, MT_APP_KEY_LEFT),     /* 42 -> 41 */
+    SCEN_KEY_PAIR(65, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
+    /* BACK #1 закрывает подсказку строки 11, BACK #2 сохраняет/выходит в MAIN. */
+    SCEN_KEY_PAIR(70, MT_APP_KEY_BACK),     SCEN_KEY_PAIR(74, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(78, MT_APP_KEY_UP),       SCEN_KEY_PAIR(82, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(86, MT_APP_KEY_CONFIRM),  /* старт полёта */
+    SCEN_KEY_PAIR(110, MT_APP_KEY_PAUSE),   /* пауза */
+    SCEN_KEY_PAIR(116, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(119, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(122, MT_APP_KEY_CONFIRM), /* пауза -> настройки */
+    SCEN_KEY_PAIR(126, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(129, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(132, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(136, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(139, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(142, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(145, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(148, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(151, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(154, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(157, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(160, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(163, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(166, MT_APP_KEY_DOWN),    /* row 11 */
+    SCEN_KEY_PAIR(170, MT_APP_KEY_LEFT),    /* 42 -> 41 (live на паузе) */
+    /* BACK #1 закрывает подсказку, #2 — настройки -> пауза, #3 — пауза -> полёт. */
+    SCEN_KEY_PAIR(176, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(180, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(184, MT_APP_KEY_BACK)};
+#undef SCEN_KEY_PAIR
+
+/* T-186: сценарий «vtx-snr-reset» — строка 11 (40 -> 41), затем вкладка
+ * «Система» (tab 5), строка 5 «Сбросить настройки» -> VTX SNR снова 40 дБ. */
+#define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
+static const scen_key g_keys_vtx_snr_reset[] = {
+    SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(15, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(18, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(22, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(25, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(31, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(34, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     /* row 11 */
+    SCEN_KEY_PAIR(56, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
+    SCEN_KEY_PAIR(60, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(63, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(67, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(73, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(79, MT_APP_KEY_DOWN),     /* SYS row 5 reset */
+    SCEN_KEY_PAIR(83, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(90, MT_APP_KEY_BACK),     /* закрыть подсказку/сохранить */
+    SCEN_KEY_PAIR(94, MT_APP_KEY_BACK)};
 #undef SCEN_KEY_PAIR
 
 static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
@@ -1985,6 +2067,10 @@ static const char *scenario_name(app_scenario s) {
         return "post-screen";
     case SCEN_HUD_F3:
         return "hud-f3";
+    case SCEN_VTX_SNR:
+        return "vtx-snr";
+    case SCEN_VTX_SNR_RESET:
+        return "vtx-snr-reset";
     default:
         return "none";
     }
@@ -2066,6 +2152,10 @@ static int scenario_default_frames(app_scenario s) {
         return 135;
     case SCEN_HUD_F3:
         return 90;
+    case SCEN_VTX_SNR:
+        return 230;
+    case SCEN_VTX_SNR_RESET:
+        return 110;
     default:
         return 60;
     }
@@ -5458,6 +5548,14 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_hud_f3;
         n = sizeof(g_keys_hud_f3) / sizeof(g_keys_hud_f3[0]);
         break;
+    case SCEN_VTX_SNR:
+        keys = g_keys_vtx_snr;
+        n = sizeof(g_keys_vtx_snr) / sizeof(g_keys_vtx_snr[0]);
+        break;
+    case SCEN_VTX_SNR_RESET:
+        keys = g_keys_vtx_snr_reset;
+        n = sizeof(g_keys_vtx_snr_reset) / sizeof(g_keys_vtx_snr_reset[0]);
+        break;
     case SCEN_RX_BRIDGE:
         keys = g_keys_bf_bridge_start;
         n = sizeof(g_keys_bf_bridge_start) / sizeof(g_keys_bf_bridge_start[0]);
@@ -5898,6 +5996,10 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_POST_SCREEN;
     else if (strcmp(s, "hud-f3") == 0 || strcmp(s, "hud_f3") == 0)
         *out = SCEN_HUD_F3;
+    else if (strcmp(s, "vtx-snr") == 0 || strcmp(s, "vtx_snr") == 0)
+        *out = SCEN_VTX_SNR;
+    else if (strcmp(s, "vtx-snr-reset") == 0 || strcmp(s, "vtx_snr_reset") == 0)
+        *out = SCEN_VTX_SNR_RESET;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else if (strcmp(s, "flight-log-cycle") == 0 || strcmp(s, "flight_log_cycle") == 0)
@@ -6054,6 +6156,21 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
     ctx->uist.level_id = (uint32_t)lid;
     ctx->uist.level_cursor = (uint32_t)lid;
     ctx->ui_ready = 1;
+    /* T-186: --snr CLI — стартовый override: копируется в UI-настройку, чтобы
+     * строка «VTX SNR (дБ)» показывала фактическое значение, а последующее
+     * изменение в UI применялось поверх CLI и сохранялось. */
+    if (ctx->opt.snr_override_set) {
+        ui_vtx_settings vx;
+        int v = (int)ctx->opt.snr_override_db;
+        if (v < UI_VTX_SNR_MIN)
+            v = UI_VTX_SNR_MIN;
+        if (v > UI_VTX_SNR_MAX)
+            v = UI_VTX_SNR_MAX;
+        ui_vtx_get(ctx->ui, &vx);
+        vx.vtx_snr_db = (int8_t)v;
+        ui_vtx_set(ctx->ui, &vx);
+        ctx->settings.vtx = vx;
+    }
     app_update_drone_info(ctx);
     app_apply_vtx_power(ctx);
     printf("mt_app: UI screen=%s settings=%s lang=%u preset=%d level=%d\n",
@@ -6208,7 +6325,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "gfx_camera_fov=%u gfx_camera_tilt=%u cam_fov=%.2f cam_tilt=%.2f cam_manual=%u "
         "gfx_gpu_tier=%s gfx_first_run=%u gfx_loaded=%d gfx_migrated=%d gfx_corrupt=%d "
         "gfx_saves=%u gfx_scene_hfov=%.2f "
-        "vtx_power_dbm=%.1f vtx_preset_dbm=%.1f bf_pid_valid=%u bf_pid=%s bf_rates=%s "
+        "vtx_power_dbm=%.1f vtx_preset_dbm=%.1f vtx_snr_db=%d bf_pid_valid=%u bf_pid=%s "
+        "bf_rates=%s "
         "bf_bridge=%s bf_bridge_port=%u bf_bridge_starts=%u bf_bridge_stops=%u "
         "bf_bridge_errors=%u bf_bridge_clients=%u\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
@@ -6262,6 +6380,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         ctx->settings.graphics_migrated, ctx->settings.graphics_corrupt,
         (unsigned)ctx->settings.graphics_saves, (double)ctx->scene.lens.hfov_eff_deg,
         (double)ctx->scene.vl_cfg.link.tx_power_dbm, (double)ctx->scene.pvl.tx_power_dbm,
+        (int)ctx->settings.vtx.vtx_snr_db,
         (unsigned)(ctx->bf_have_pid ? 1u : 0u), ctx->bf_have_pid ? ctx->bf_pid_str : "-",
         ctx->bf_have_rates ? ctx->bf_rates_str : "-",
         app_bf_bridge_state_name((app_bf_bridge_state)bfi.state),

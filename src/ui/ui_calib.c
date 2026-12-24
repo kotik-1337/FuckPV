@@ -751,6 +751,23 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
                           tick);
             return;
         }
+        if (row == 11) {
+            /* T-186: «VTX SNR (дБ)» — постоянный SNR видеотракта, ±1 дБ,
+             * диапазон -10..60, дефолт 40 (MT_VL_SNR_FIXED_*). */
+            int v = (int)ctx->vtx_snr_db + (dir > 0 ? (int)UI_VTX_SNR_STEP : -(int)UI_VTX_SNR_STEP);
+            if (v < UI_VTX_SNR_MIN)
+                v = UI_VTX_SNR_MIN;
+            if (v > UI_VTX_SNR_MAX)
+                v = UI_VTX_SNR_MAX;
+            ctx->vtx_snr_db = (int8_t)v;
+            st->dirty = 1u;
+            st->flags |= UI_STATE_FLAG_DIRTY;
+            st->state_rev++;
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED,
+                          (uint32_t)(0x1000u + (uint32_t)st->tab * 0x100u + row), (uint32_t)dir,
+                          tick);
+            return;
+        }
         return;
     case 4: /* A11Y: только flicker reduce / flashes (OSD/CRT/scanlines — в «Графике», T-114) */
         switch (row) {
@@ -849,6 +866,7 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
             ctx->flight_log = 0u;
             ctx->vtx_power_override = 0u;
             ctx->vtx_power_dbm = ctx->vtx_preset_dbm;
+            ctx->vtx_snr_db = (int8_t)UI_VTX_SNR_DEFAULT; /* T-186: SYS reset -> 40 дБ */
             ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1505u, 0u, tick);
             st->state_rev++;
             return;

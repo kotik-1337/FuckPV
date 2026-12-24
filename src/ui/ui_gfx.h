@@ -81,11 +81,19 @@ extern "C" {
 #define UI_GPU_TIER_GT_9600 2u
 #define UI_GPU_TIER_MODERN 3u
 
-/* Настройки мощности VTX (редактируется; сохраняется в settings_ui.json). */
+/* T-186: постоянный SNR видеотракта (дБ) для теста VTX; диапазон/дефолт/шаг
+ * совпадают с MT_VL_SNR_FIXED_* из src/app/video_link.h. */
+#define UI_VTX_SNR_DEFAULT 40
+#define UI_VTX_SNR_MIN (-10)
+#define UI_VTX_SNR_MAX 60
+#define UI_VTX_SNR_STEP 1
+
+/* Настройки мощности VTX и SNR (редактируются; сохраняются в settings_ui.json). */
 typedef struct {
     uint8_t vtx_power_dbm;      /* 23/27/30 dBm */
     uint8_t vtx_power_override; /* 0 = значение пресета, 1 = выбрано пользователем */
-    uint8_t reserved[2];
+    int8_t vtx_snr_db;          /* T-186: -10..60 дБ, по умолчанию 40 */
+    uint8_t reserved;
 } ui_vtx_settings;
 
 /* Данные пресета/FC для вкладки «Дрон/VTX» (только чтение). */
