@@ -27,6 +27,7 @@ void app_flight_log_cfg_init(app_flight_log_cfg *cfg) {
     cfg->root = APP_FLIGHT_LOG_DEFAULT_ROOT;
     cfg->rate_hz = APP_FLIGHT_LOG_DEFAULT_RATE_HZ;
     cfg->max_rows = APP_FLIGHT_LOG_DEFAULT_MAX_ROWS;
+    cfg->min_flight_ms = APP_FLIGHT_LOG_MIN_FLIGHT_MS;
 }
 
 int app_flight_log_rate_valid(int rate_hz) {
@@ -170,7 +171,10 @@ void app_flight_log_init(app_flight_log *fl, const app_flight_log_cfg *cfg) {
             fl->cfg.rate_hz = APP_FLIGHT_LOG_DEFAULT_RATE_HZ;
         if (fl->cfg.max_rows == 0u)
             fl->cfg.max_rows = APP_FLIGHT_LOG_DEFAULT_MAX_ROWS;
+        if (fl->cfg.min_flight_ms == 0u)
+            fl->cfg.min_flight_ms = APP_FLIGHT_LOG_MIN_FLIGHT_MS;
     }
+    fl->min_flight_ms = fl->cfg.min_flight_ms;
 }
 
 static void fl_write_meta(app_flight_log *fl, int closed) {
@@ -192,7 +196,13 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
     fprintf(f, "  \"tick_rate_hz\": %u,\n", (unsigned)APP_FLIGHT_LOG_TICK_HZ);
     fprintf(f, "  \"columns\": ");
     fl_json_str(f, APP_FLIGHT_LOG_COLUMNS);
-    fprintf(f, ",\n  \"units\": {\"t_ms\": \"ms_sim\", \"wall_time\": \"ISO-8601-UTC-ms\", "
+    fprintf(f, ",\n  \"t_ms_origin\": \"ARM\",\n");
+    fprintf(f, "  \"min_flight_ms\": %u,\n", (unsigned)fl->min_flight_ms);
+    fprintf(f, "  \"duration_ms\": %llu,\n", (unsigned long long)fl->flight_duration_ms);
+    fprintf(f, "  \"end_reason\": ");
+    fl_json_str(f, fl->end_reason[0] ? fl->end_reason : "-");
+    fprintf(f, ",\n  \"units\": {\"t_ms\": \"ms_sim_since_ARM_or_log_start\", "
+               "\"wall_time\": \"ISO-8601-UTC-ms\", "
                "\"wall_ms\": \"epoch_ms_UTC\", \"rc_a/e/t/r\": \"us_AETR_to_FC\", "
                "\"roll/pitch/yaw\": \"rad/s_FRD_gyro\", \"armed\": \"0/1\", "
                "\"status\": \"fc_status_flags_hex\", \"m0..m3\": \"motor_cmd_0..1\", "
@@ -241,7 +251,14 @@ int app_flight_log_session_begin(app_flight_log *fl, const app_flight_log_info *
     now_ms = app_flight_log_now_epoch_ms();
     fl->wall_start_ms = now_ms;
     app_flight_log_format_utc(now_ms, fl->created_utc, sizeof(fl->created_utc));
-    fl_compute_tz(&fl->tz_offset_min, fl->session_name, sizeof(fl->session_name));
+    {
+        char local_now[32];
+        fl_compute_tz(&fl->tz_offset_min, local_now, sizeof(local_now));
+        if (fl->forced_session[0])
+            snprintf(fl->session_name, sizeof(fl->session_name), "%s", fl->forced_session);
+        else
+            snprintf(fl->session_name, sizeof(fl->session_name), "%s", local_now);
+    }
     if (info) {
         fl_copy(fl->backend, sizeof(fl->backend), info->backend);
         fl_copy(fl->preset, sizeof(fl->preset), info->preset);
@@ -307,6 +324,7 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
         setvbuf(fl->fp, fl->iobuf, _IOFBF, FL_IOBUF_BYTES);
     fprintf(fl->fp, "# format_version=%d\n", APP_FLIGHT_LOG_FORMAT_VERSION);
     fprintf(fl->fp, "# kind=flight_log_csv\n");
+    fprintf(fl->fp, "# t_ms_origin=ARM\n");
     fprintf(fl->fp, "# backend=%s\n", fl->backend[0] ? fl->backend : "unknown");
     fprintf(fl->fp, "# app_version=%s\n", fl->app_version[0] ? fl->app_version : "unknown");
     fprintf(fl->fp, "# git_commit=%s\n", fl->git_commit[0] ? fl->git_commit : "unknown");
@@ -319,7 +337,8 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
     fprintf(fl->fp, "# wall_start_utc=%s\n", fl->created_utc);
     fprintf(fl->fp, "# session_local=%s\n", fl->session_name);
     fprintf(fl->fp, "# columns=%s\n", APP_FLIGHT_LOG_COLUMNS);
-    fprintf(fl->fp, "# units=rc:us_AETR; gyro:rad/s_FRD; t_ms:ms_sim(step=1000/rate); "
+    fprintf(fl->fp, "# units=rc:us_AETR; gyro:rad/s_FRD; "
+                    "t_ms:ms_sim_since_ARM_or_log_start(step=1000/rate); "
                     "wall_time:ISO-8601-UTC-ms; wall_ms:epoch_ms_UTC; motor:0..1; dshot:0..2047\n");
     fprintf(fl->fp, "# event=start segment=%d\n", fl->segment_index);
     fprintf(fl->fp, "%s\n", APP_FLIGHT_LOG_COLUMNS);
@@ -341,6 +360,51 @@ int app_flight_log_get_session_dir(const app_flight_log *fl, char *out, size_t c
     return 1;
 }
 
+static void fl_pending_free(app_flight_log *fl) {
+    if (!fl)
+        return;
+    if (fl->pending) {
+        free(fl->pending);
+        fl->pending = NULL;
+    }
+    fl->pending_count = 0u;
+    fl->pending_cap = 0u;
+}
+
+static int fl_pending_push(app_flight_log *fl, const app_flight_log_row *row) {
+    if (!fl || !row)
+        return 0;
+    if (fl->pending_count >= fl->pending_cap) {
+        size_t ncap = fl->pending_cap ? fl->pending_cap * 2u : 1024u;
+        app_flight_log_row *np =
+            (app_flight_log_row *)realloc(fl->pending, ncap * sizeof(*np));
+        if (!np)
+            return 0;
+        fl->pending = np;
+        fl->pending_cap = ncap;
+    }
+    fl->pending[fl->pending_count++] = *row;
+    return 1;
+}
+
+static void fl_limit_close(app_flight_log *fl) {
+    if (!fl || !fl->fp)
+        return;
+    fprintf(fl->fp, "# event=limit rows=%llu max_rows=%llu\n",
+            (unsigned long long)fl->rows_segment, (unsigned long long)fl->cfg.max_rows);
+    fprintf(fl->fp, "# event=end reason=limit rows=%llu\n",
+            (unsigned long long)fl->rows_segment);
+    fclose(fl->fp);
+    fl->fp = NULL;
+    fl->segment_open = 0;
+    fl->limit_reached = 1;
+    if (!fl->limit_warned) {
+        printf("mt_app: FLIGHT_LOG_LIMIT path=%s rows=%llu max_rows=%llu\n", fl->csv_path,
+               (unsigned long long)fl->rows_segment, (unsigned long long)fl->cfg.max_rows);
+        fl->limit_warned = 1;
+    }
+}
+
 int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row) {
     uint64_t wall_ms;
     char iso[32];
@@ -349,19 +413,7 @@ int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row) {
     if (fl->limit_reached)
         return 0;
     if (fl->rows_segment >= fl->cfg.max_rows) {
-        fprintf(fl->fp, "# event=limit rows=%llu max_rows=%llu\n",
-                (unsigned long long)fl->rows_segment, (unsigned long long)fl->cfg.max_rows);
-        fprintf(fl->fp, "# event=end reason=limit rows=%llu\n",
-                (unsigned long long)fl->rows_segment);
-        fclose(fl->fp);
-        fl->fp = NULL;
-        fl->segment_open = 0;
-        fl->limit_reached = 1;
-        if (!fl->limit_warned) {
-            printf("mt_app: FLIGHT_LOG_LIMIT path=%s rows=%llu max_rows=%llu\n", fl->csv_path,
-                   (unsigned long long)fl->rows_segment, (unsigned long long)fl->cfg.max_rows);
-            fl->limit_warned = 1;
-        }
+        fl_limit_close(fl);
         return 0;
     }
     wall_ms = app_flight_log_now_epoch_ms();
@@ -400,10 +452,252 @@ void app_flight_log_segment_end(app_flight_log *fl, const char *reason) {
     fl->segment_open = 0;
 }
 
+/* T-182: создание папки/meta/CSV при достижении порога min_flight_ms и
+ * сброс буферизованных строк первых (до)port 3 с. */
+static int fl_materialize(app_flight_log *fl) {
+    size_t i;
+    if (!fl || !fl->cfg.enabled)
+        return 0;
+    if (fl->flight_saved && fl->session_open)
+        return 1;
+    if (!fl->session_open) {
+        app_flight_log_info info;
+        memset(&info, 0, sizeof(info));
+        info.backend = fl->p_backend;
+        info.preset = fl->p_preset;
+        info.level = fl->p_level;
+        info.seed = fl->p_seed;
+        info.app_version = fl->p_app_version;
+        info.git_commit = fl->p_git_commit;
+        if (!app_flight_log_session_begin(fl, &info))
+            return 0;
+    }
+    if (fl->cfg.csv_enabled && !fl->fp) {
+        if (!app_flight_log_segment_begin(fl, NULL))
+            return 0;
+        for (i = 0u; i < fl->pending_count; i++) {
+            if (fl->limit_reached)
+                break;
+            if (fl->rows_segment >= fl->cfg.max_rows) {
+                fl_limit_close(fl);
+                break;
+            }
+            (void)app_flight_log_sample(fl, &fl->pending[i]);
+        }
+        if (fl->fp)
+            fflush(fl->fp);
+        fl_pending_free(fl);
+        if (fl->flight_pending_limit && fl->fp) {
+            fl_limit_close(fl);
+            fl->flight_pending_limit = 0;
+        }
+    } else {
+        fl_pending_free(fl);
+    }
+    fl->flight_saved = 1;
+    return 1;
+}
+
+int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *info,
+                                const app_flight_log_row *first_row) {
+    uint64_t t0 = 0u;
+    if (!fl || !fl->cfg.enabled)
+        return 0;
+    if (fl->flight_open)
+        app_flight_log_flight_end(fl, fl->flight_last_ms, "rebegin");
+    fl->flight_open = 1;
+    fl->flight_saved = 0;
+    fl->flight_pending_limit = 0;
+    fl->pending_count = 0u;
+    fl->limit_reached = 0;
+    fl->limit_warned = 0;
+    fl->flight_duration_ms = 0u;
+    fl->end_reason[0] = '\0';
+    if (info) {
+        fl_copy(fl->p_backend, sizeof(fl->p_backend), info->backend);
+        fl_copy(fl->p_preset, sizeof(fl->p_preset), info->preset);
+        fl_copy(fl->p_level, sizeof(fl->p_level), info->level);
+        fl->p_seed = info->seed;
+        fl_copy(fl->p_app_version, sizeof(fl->p_app_version), info->app_version);
+        fl_copy(fl->p_git_commit, sizeof(fl->p_git_commit), info->git_commit);
+    }
+    if (fl->restart_pending && fl->session_open) {
+        fl->pending_use_session = 1;
+        fl->forced_session[0] = '\0';
+    } else {
+        fl->pending_use_session = 0;
+        if (fl->session_open) {
+            fl->session_open = 0;
+            fl->segment_open = 0;
+        }
+        fl_compute_tz(&fl->tz_offset_min, fl->forced_session, sizeof(fl->forced_session));
+    }
+    fl->restart_pending = 0;
+    t0 = first_row ? first_row->t_ms : 0u;
+    fl->flight_start_ms = t0;
+    fl->flight_last_ms = t0;
+    if (first_row && fl->cfg.csv_enabled) {
+        if (fl->cfg.max_rows == 0u || fl->pending_count < fl->cfg.max_rows)
+            (void)fl_pending_push(fl, first_row);
+        else
+            fl->flight_pending_limit = 1;
+    }
+    if (fl->min_flight_ms == 0u ||
+        (first_row && first_row->t_ms - fl->flight_start_ms >= fl->min_flight_ms))
+        (void)fl_materialize(fl);
+    printf("mt_app: FLIGHT_LOG_ARM t_ms=0 csv=%d blackbox=%d min_ms=%u\n",
+           fl->cfg.csv_enabled, fl->cfg.blackbox_enabled, (unsigned)fl->min_flight_ms);
+    return 1;
+}
+
+int app_flight_log_flight_sample(app_flight_log *fl, const app_flight_log_row *row) {
+    if (!fl || !row || !fl->flight_open)
+        return 0;
+    if (row->t_ms < fl->flight_start_ms)
+        return 0;
+    fl->flight_last_ms = row->t_ms;
+    if (!fl->cfg.csv_enabled) {
+        if (!fl->flight_saved &&
+            row->t_ms - fl->flight_start_ms >= fl->min_flight_ms)
+            (void)fl_materialize(fl);
+        return 1;
+    }
+    if (!fl->flight_saved) {
+        if (fl->pending_count >= fl->cfg.max_rows)
+            fl->flight_pending_limit = 1;
+        else
+            (void)fl_pending_push(fl, row);
+        if (row->t_ms - fl->flight_start_ms >= fl->min_flight_ms)
+            (void)fl_materialize(fl);
+        return 1;
+    }
+    if (fl->limit_reached)
+        return 0;
+    if (fl->rows_segment >= fl->cfg.max_rows) {
+        fl_limit_close(fl);
+        return 0;
+    }
+    return app_flight_log_sample(fl, row);
+}
+
+int app_flight_log_flight_end(app_flight_log *fl, uint64_t end_ms, const char *reason) {
+    int saved = 0;
+    if (!fl || !fl->flight_open)
+        return 0;
+    if (end_ms < fl->flight_start_ms)
+        end_ms = fl->flight_start_ms;
+    fl->flight_last_ms = end_ms;
+    fl->flight_duration_ms = end_ms - fl->flight_start_ms;
+    snprintf(fl->end_reason, sizeof(fl->end_reason), "%s", reason ? reason : "disarm");
+    if (!fl->flight_saved && fl->flight_duration_ms >= fl->min_flight_ms)
+        (void)fl_materialize(fl);
+    if (fl->flight_saved) {
+        if (fl->cfg.csv_enabled)
+            app_flight_log_segment_end(fl, reason ? reason : "disarm");
+        if (fl->session_open) {
+            fl_write_meta(fl, 1);
+            if (fl->cfg.csv_enabled)
+                printf("mt_app: FLIGHT_LOG path=%s rows=%llu segments=%d limit_reached=%d "
+                       "duration_ms=%llu reason=%s\n",
+                       fl->csv_path[0] ? fl->csv_path : "-", (unsigned long long)fl->rows_total,
+                       fl->segment_index, fl->limit_reached ? 1 : 0,
+                       (unsigned long long)fl->flight_duration_ms, fl->end_reason);
+            else
+                printf("mt_app: FLIGHT_LOG dir=%s csv=0 rows=0 segments=%d duration_ms=%llu "
+                       "reason=%s\n",
+                       fl->session_dir, fl->segment_index,
+                       (unsigned long long)fl->flight_duration_ms, fl->end_reason);
+        }
+        saved = 1;
+        fl->session_open = 0;
+        fl->segment_open = 0;
+        fl->restart_pending = 0;
+    } else {
+        printf("mt_app: FLIGHT_LOG_DISCARD duration_ms=%llu min_ms=%u reason=short\n",
+               (unsigned long long)fl->flight_duration_ms, (unsigned)fl->min_flight_ms);
+        fl_pending_free(fl);
+        if (fl->pending_use_session && fl->session_open)
+            fl->restart_pending = 1; /* папка предыдущего сегмента остаётся */
+        else
+            fl->restart_pending = 0;
+    }
+    fl->flight_open = 0;
+    fl->flight_saved = 0;
+    fl->pending_use_session = 0;
+    return saved;
+}
+
+int app_flight_log_flight_restart(app_flight_log *fl, uint64_t end_ms) {
+    int saved = 0;
+    if (!fl || !fl->flight_open)
+        return 0;
+    if (end_ms < fl->flight_start_ms)
+        end_ms = fl->flight_start_ms;
+    fl->flight_last_ms = end_ms;
+    fl->flight_duration_ms = end_ms - fl->flight_start_ms;
+    snprintf(fl->end_reason, sizeof(fl->end_reason), "restart");
+    if (!fl->flight_saved && fl->flight_duration_ms >= fl->min_flight_ms)
+        (void)fl_materialize(fl);
+    if (fl->flight_saved) {
+        if (fl->cfg.csv_enabled) {
+            app_flight_log_event(fl, "restart", NULL);
+            app_flight_log_segment_end(fl, "restart");
+        }
+        if (fl->session_open)
+            fl_write_meta(fl, 0);
+        fl->restart_pending = 1;
+        saved = 1;
+    } else {
+        printf("mt_app: FLIGHT_LOG_DISCARD duration_ms=%llu min_ms=%u reason=restart_short\n",
+               (unsigned long long)fl->flight_duration_ms, (unsigned)fl->min_flight_ms);
+        fl_pending_free(fl);
+        if (fl->pending_use_session && fl->session_open)
+            fl->restart_pending = 1;
+    }
+    fl->flight_open = 0;
+    fl->flight_saved = 0;
+    fl->pending_use_session = 0;
+    return saved;
+}
+
+void app_flight_log_flight_discard(app_flight_log *fl, const char *reason) {
+    if (!fl || !fl->flight_open)
+        return;
+    fl->flight_duration_ms = fl->flight_last_ms - fl->flight_start_ms;
+    snprintf(fl->end_reason, sizeof(fl->end_reason), "%s", reason ? reason : "discard");
+    if (fl->flight_saved) {
+        if (fl->cfg.csv_enabled)
+            app_flight_log_segment_end(fl, reason ? reason : "discard");
+        if (fl->session_open)
+            fl_write_meta(fl, 1);
+    } else {
+        fl_pending_free(fl);
+        printf("mt_app: FLIGHT_LOG_DISCARD duration_ms=%llu min_ms=%u reason=%s\n",
+               (unsigned long long)fl->flight_duration_ms, (unsigned)fl->min_flight_ms,
+               fl->end_reason);
+    }
+    fl->flight_open = 0;
+    fl->flight_saved = 0;
+    fl->restart_pending = 0;
+    fl->pending_use_session = 0;
+    if (fl->flight_duration_ms >= fl->min_flight_ms)
+        fl->session_open = 0;
+}
+
+int app_flight_log_flight_is_open(const app_flight_log *fl) {
+    return fl && fl->flight_open;
+}
+
+int app_flight_log_flight_is_saved(const app_flight_log *fl) {
+    return fl && fl->flight_saved;
+}
+
 void app_flight_log_close(app_flight_log *fl) {
     if (!fl)
         return;
     if (fl->cfg.enabled) {
+        if (fl->flight_open)
+            (void)app_flight_log_flight_end(fl, fl->flight_last_ms, "exit");
         app_flight_log_segment_end(fl, "exit");
         if (fl->session_open) {
             fl_write_meta(fl, 1);
@@ -414,12 +708,16 @@ void app_flight_log_close(app_flight_log *fl) {
             else
                 printf("mt_app: FLIGHT_LOG dir=%s csv=0 rows=0 segments=%d\n", fl->session_dir,
                        fl->segment_index);
+            fl->session_open = 0;
         }
     }
+    fl_pending_free(fl);
     if (fl->iobuf) {
         free(fl->iobuf);
         fl->iobuf = NULL;
     }
     fl->session_open = 0;
     fl->segment_open = 0;
+    fl->flight_open = 0;
+    fl->flight_saved = 0;
 }

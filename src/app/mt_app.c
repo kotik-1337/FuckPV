@@ -146,6 +146,11 @@ typedef enum {
     SCEN_CAMERA,      /* T-159: FOV/tilt в настройках и стрелками в полёте */
     SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
     SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
+    SCEN_FLIGHT_LOG_CYCLE, /* T-182: ARM->DISARM->ARM->DISARM (два полёта) */
+    SCEN_FLIGHT_LOG_SHORT, /* T-182: короткий полёт < 3 с (не сохраняется) */
+    SCEN_FLIGHT_LOG_HOT,   /* T-181/T-182: горячее ВЫКЛ настройки в полёте */
+    SCEN_FLIGHT_LOG_HOT_ON, /* T-181/T-182: горячее ВКЛ настройки в полёте */
+    SCEN_FLIGHT_LOG_FULL,   /* T-158/T-182: длинный полёт: 0.9 с полный газ, затем висение */
     SCEN_RX_BRIDGE,   /* T-164: MSP-мост видит живой RC-вход в фоне/меню */
     SCEN_OPTICS_OFF_LOAD,   /* T-166: выключение «Оптики» в UI и загрузка уровня */
     SCEN_OPTICS_OFF_RESUME, /* T-166: выключение «Оптики» в паузе и возврат в полёт */
@@ -430,17 +435,28 @@ typedef struct {
     int sim_minimized; /* T-147: headless-сценарий «окно свёрнуто» */
     /* T-151: лог полёта и Blackbox. */
     app_flight_log flog;
+    /* T-182: ARM/DISARM-цикл и счётчики полётов журнала. */
+    int flog_arm_prev;
+    uint64_t flog_arm_tick;
+    uint32_t flog_flights_started;
+    uint32_t flog_flights_saved;
+    uint32_t flog_flights_discarded;
+    uint32_t bb_dumps;
+    uint32_t bb_erases;
     int flog_was_menu;
 } app_ctx;
 
 static void app_hid_safe_rc(mt_rc_frame *rf);
 static void app_hid_calibration_reload(app_ctx *ctx, int log_loaded);
 static void app_fail_flight_start(app_ctx *ctx);
-static void app_blackbox_dump_fc(app_ctx *ctx);
+#ifdef MT_FC_BACKEND_BETAFLIGHT
 static int app_flight_log_ensure_session(app_ctx *ctx);
+#endif
 static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
                                     app_flight_log_row *row);
-static void app_flight_log_start_if_needed(app_ctx *ctx);
+static void app_flight_log_begin_flight(app_ctx *ctx);
+static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int restart_mode);
+static void app_flight_log_on_tick(app_ctx *ctx);
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
 
 /* T-148: «пользователь в меню» — любой экран кроме FLIGHT, а также открытая
@@ -1376,6 +1392,41 @@ static const scen_key g_keys_flight_log[] = {
     {35, MT_APP_KEY_RIGHT, 0},  {40, MT_APP_KEY_BACK, 1},   {41, MT_APP_KEY_BACK, 0},
     {46, MT_APP_KEY_BACK, 1},   {47, MT_APP_KEY_BACK, 0}};
 
+/* T-182: старт полёта (MAIN -> LEVELS -> CONFIRM) для сценариев цикла ARM/DISARM. */
+static const scen_key g_keys_flight_log_cycle[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
+    {32, MT_APP_KEY_CONFIRM, 1}, {33, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-181/T-182: старт полёта; HOT-таймлайн: пауза -> настройки -> строка 5 ->
+ * RIGHT (ВЫКЛ) -> BACK -> BACK (продолжить); затем снова пауза -> настройки ->
+ * строка 5 -> RIGHT (ВКЛ) -> BACK -> BACK. */
+static const scen_key g_keys_flight_log_hot[] = {
+    {10, MT_APP_KEY_CONFIRM, 1},  {11, MT_APP_KEY_CONFIRM, 0}, {32, MT_APP_KEY_CONFIRM, 1},
+    {33, MT_APP_KEY_CONFIRM, 0},  {300, MT_APP_KEY_PAUSE, 1},  {301, MT_APP_KEY_PAUSE, 0},
+    {306, MT_APP_KEY_DOWN, 1},    {307, MT_APP_KEY_DOWN, 0},   {310, MT_APP_KEY_DOWN, 1},
+    {311, MT_APP_KEY_DOWN, 0},    {314, MT_APP_KEY_CONFIRM, 1}, {315, MT_APP_KEY_CONFIRM, 0},
+    {320, MT_APP_KEY_DOWN, 1},    {321, MT_APP_KEY_DOWN, 0},   {324, MT_APP_KEY_DOWN, 1},
+    {325, MT_APP_KEY_DOWN, 0},    {328, MT_APP_KEY_DOWN, 1},   {329, MT_APP_KEY_DOWN, 0},
+    {332, MT_APP_KEY_DOWN, 1},    {333, MT_APP_KEY_DOWN, 0},   {336, MT_APP_KEY_DOWN, 1},
+    {337, MT_APP_KEY_DOWN, 0},    {342, MT_APP_KEY_RIGHT, 1},  {343, MT_APP_KEY_RIGHT, 0},
+    /* BACK #1 закрывает подсказку (tip), #2 — настройки (сохранение), #3 — resume. */
+    {348, MT_APP_KEY_BACK, 1},    {349, MT_APP_KEY_BACK, 0},   {354, MT_APP_KEY_BACK, 1},
+    {355, MT_APP_KEY_BACK, 0},    {360, MT_APP_KEY_BACK, 1},   {361, MT_APP_KEY_BACK, 0}};
+
+/* T-181/T-182: старт с OFF; пауза -> настройки -> строка 5 -> RIGHT (ВКЛ) ->
+ * BACK -> BACK (продолжить) -> полёт > 3 с до выхода. */
+static const scen_key g_keys_flight_log_hot_on[] = {
+    {10, MT_APP_KEY_CONFIRM, 1},  {11, MT_APP_KEY_CONFIRM, 0}, {32, MT_APP_KEY_CONFIRM, 1},
+    {33, MT_APP_KEY_CONFIRM, 0},  {300, MT_APP_KEY_PAUSE, 1},  {301, MT_APP_KEY_PAUSE, 0},
+    {306, MT_APP_KEY_DOWN, 1},    {307, MT_APP_KEY_DOWN, 0},   {310, MT_APP_KEY_DOWN, 1},
+    {311, MT_APP_KEY_DOWN, 0},    {314, MT_APP_KEY_CONFIRM, 1}, {315, MT_APP_KEY_CONFIRM, 0},
+    {320, MT_APP_KEY_DOWN, 1},    {321, MT_APP_KEY_DOWN, 0},   {324, MT_APP_KEY_DOWN, 1},
+    {325, MT_APP_KEY_DOWN, 0},    {328, MT_APP_KEY_DOWN, 1},   {329, MT_APP_KEY_DOWN, 0},
+    {332, MT_APP_KEY_DOWN, 1},    {333, MT_APP_KEY_DOWN, 0},   {336, MT_APP_KEY_DOWN, 1},
+    {337, MT_APP_KEY_DOWN, 0},    {342, MT_APP_KEY_RIGHT, 1},  {343, MT_APP_KEY_RIGHT, 0},
+    {348, MT_APP_KEY_BACK, 1},    {349, MT_APP_KEY_BACK, 0},   {354, MT_APP_KEY_BACK, 1},
+    {355, MT_APP_KEY_BACK, 0},    {360, MT_APP_KEY_BACK, 1},   {361, MT_APP_KEY_BACK, 0}};
+
 static const scen_key g_keys_calib[] = {
     {5, MT_APP_KEY_DOWN, 1},
     {6, MT_APP_KEY_DOWN, 0},
@@ -1910,6 +1961,16 @@ static const char *scenario_name(app_scenario s) {
         return "rx-always";
     case SCEN_FLIGHT_LOG:
         return "flight-log";
+    case SCEN_FLIGHT_LOG_CYCLE:
+        return "flight-log-cycle";
+    case SCEN_FLIGHT_LOG_SHORT:
+        return "flight-log-short";
+    case SCEN_FLIGHT_LOG_HOT:
+        return "flight-log-hot";
+    case SCEN_FLIGHT_LOG_HOT_ON:
+        return "flight-log-hot-on";
+    case SCEN_FLIGHT_LOG_FULL:
+        return "flight-log-fullthrottle";
     case SCEN_RX_BRIDGE:
         return "rx-bridge";
     case SCEN_OPTICS_OFF_LOAD:
@@ -1983,6 +2044,15 @@ static int scenario_default_frames(app_scenario s) {
         return 120;
     case SCEN_FLIGHT_LOG:
         return 60;
+    case SCEN_FLIGHT_LOG_CYCLE:
+        return 560;
+    case SCEN_FLIGHT_LOG_SHORT:
+        return 180;
+    case SCEN_FLIGHT_LOG_HOT:
+    case SCEN_FLIGHT_LOG_HOT_ON:
+        return 560;
+    case SCEN_FLIGHT_LOG_FULL:
+        return 320;
     case SCEN_RX_BRIDGE:
         return 360;
     case SCEN_OPTICS_OFF_LOAD:
@@ -2281,7 +2351,6 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         t0 = mt_app_now_ns();
         ta = t0;
     }
-    app_flight_log_start_if_needed(ctx);
     if (hid_tick_enabled && ctx->hid_ready) {
         if (app_input_tick(ctx)) {
             ctx->hid_ticks++;
@@ -2344,17 +2413,7 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     s->have_out = 1;
     s->fc_tick++;
     s->tick_count++;
-    if (ctx->flog.cfg.enabled && ctx->flog.cfg.csv_enabled && ctx->flight_active &&
-        app_flight_log_segment_is_open(&ctx->flog)) {
-        int rate = ctx->flog.cfg.rate_hz;
-        uint64_t div = (uint64_t)APP_FLIGHT_LOG_TICK_HZ / (uint64_t)(rate > 0 ? rate : 1000);
-        if (div > 0u && (s->tick_count % div) == 0u) {
-            app_flight_log_row row;
-            uint64_t t_ms = (s->tick_count * 1000ull) / (uint64_t)APP_FLIGHT_LOG_TICK_HZ;
-            app_flight_log_fill_row(ctx, t_ms, &row);
-            (void)app_flight_log_sample(&ctx->flog, &row);
-        }
-    }
+    app_flight_log_on_tick(ctx);
     if (s->st.nan_count > 0)
         s->nan_count = (uint32_t)s->st.nan_count;
 }
@@ -2657,15 +2716,17 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
     fcfg.msp.enabled = 1u;
     if (fcfg.msp.tx_ring < 32768u)
         fcfg.msp.tx_ring = 32768u;
-    /* T-151: Blackbox на W25Q128 (FLASHFS), 1 кГц (8k/8) — рядом с CSV. */
-    if (ctx && ctx->opt.blackbox) {
-        fcfg.bb.enabled = 1u;
-        fcfg.bb.device = (uint8_t)FC_BB_DEVICE_FLASH;
-        fcfg.bb.sample_rate_div = 8u;
-        fcfg.bb.high_resolution = 1u;
-        if (fcfg.bb.flash_kb == 0u)
-            fcfg.bb.flash_kb = 16384u;
-    }
+    /* T-181: Blackbox/FLASHFS (W25Q128, 16 МиБ) у FC Betaflight настроен ВСЕГДА,
+     * независимо от настройки «Писать логи полёта» и CLI-флагов: Betaflight
+     * Configurator всегда видит модуль памяти (MSP_DATAFLASH_SUMMARY). Запись
+     * .bbl/выгрузка управляются приложением (flog.cfg.blackbox_enabled). */
+    fcfg.bb.enabled = 1u;
+    fcfg.bb.device = (uint8_t)FC_BB_DEVICE_FLASH;
+    fcfg.bb.sample_rate_div = 8u;
+    fcfg.bb.high_resolution = 1u;
+    if (fcfg.bb.flash_kb == 0u)
+        fcfg.bb.flash_kb = 16384u;
+    (void)ctx;
 #endif
     if (fc_validate_config(&fcfg, ferr, sizeof(ferr)) < 0) {
         err_msg("MT-E-CONFIG", "fc_validate_config failed: %s", ferr);
@@ -2707,11 +2768,11 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
                             const mt_preset_video_link *pvl, const mt_vl_home *home,
                             const fc_config *fcfg, cp_world *nw) {
     int i;
-    if (app_flight_log_segment_is_open(&ctx->flog)) {
-        app_blackbox_dump_fc(ctx);
-        app_flight_log_event(&ctx->flog, "reset", NULL);
-        app_flight_log_segment_end(&ctx->flog, "reset");
-    }
+    if (app_flight_log_flight_is_open(&ctx->flog))
+        (void)app_flight_log_end_active(ctx, "reset", 0);
+    if (ctx->flog.session_open)
+        app_flight_log_close(&ctx->flog);
+    ctx->flog_arm_prev = 0;
     ctx->flog_was_menu = 0;
     if (!ctx->sim.fc) {
         ctx->sim.fc = fc_create(fcfg, NULL);
@@ -4090,6 +4151,64 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         (void)hid_inject_sample(&r);
         return;
     }
+    /* T-181/T-182: детерминированный ARM/DISARM-таймлайн для сценариев
+     * жизненного цикла лога (цикл из двух полётов, короткий полёт, hot-toggle). */
+    if ((ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_SHORT ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT_ON ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_FULL) &&
+        (ctx->uist.screen == UI_SCREEN_FLIGHT || ctx->uist.screen == UI_SCREEN_PAUSE)) {
+        uint64_t ft = ctx->sim.fc_tick;
+        int arm = 0;
+        uint16_t thr = 1000u;
+        const uint64_t arm0 = (uint64_t)MT_APP_SCEN_ARM_TICKS;
+        const uint64_t arm_hold = 26000ull; /* 3.25 с в тиках 8 кГц */
+        const uint64_t gap = 2400ull;                            /* 0.3 с DISARM */
+        if (ctx->opt.scenario == SCEN_FLIGHT_LOG_SHORT) {
+            if (ft >= arm0 && ft < arm0 + 8000ull) { /* 1.0 с < 3 с */
+                arm = 1;
+                thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+            }
+        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE) {
+            if (ft >= arm0 && ft < arm0 + arm_hold) {
+                arm = 1;
+                thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+            } else if (ft >= arm0 + arm_hold + gap &&
+                       ft < arm0 + arm_hold + gap + arm_hold) {
+                const uint64_t p = ft - (arm0 + arm_hold + gap);
+                arm = 1;
+                thr = (p < 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+            }
+        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_FULL) {
+            if (ft >= arm0) {
+                arm = 1;
+                if (ft < arm0 + 600ull)
+                    thr = 1000u;
+                else if (ft < arm0 + 600ull + 24000ull) /* ~3.0 с висение (порог 3 с) */
+                    thr = (uint16_t)MT_APP_DEFAULT_THROTTLE_US;
+                else /* финальные ~1 с полный газ до выхода */
+                    thr = 2000u;
+            }
+        } else {
+            if (ft >= arm0) {
+                arm = 1;
+                thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+            }
+        }
+        a[0] = 1024;
+        a[1] = 1024;
+        a[3] = 1024;
+        a[2] = us_to_raw(thr);
+        a[4] = arm ? 2047 : 0;
+        a[5] = 0;
+        a[6] = 0;
+        a[7] = 1024;
+        raw_fill(&r, a);
+        r.tick_hint = (uint32_t)ctx->app_tick;
+        (void)hid_inject_sample(&r);
+        return;
+    }
     if (ctx->uist.screen == UI_SCREEN_FLIGHT || ctx->uist.screen == UI_SCREEN_PAUSE) {
         if (ctx->opt.scenario == SCEN_STAGE4 || ctx->opt.scenario == SCEN_STAGE4_BANDO ||
             ctx->opt.scenario == SCEN_INPUT || ctx->opt.scenario == SCEN_HUD_F3) {
@@ -4512,12 +4631,15 @@ static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
     }
 }
 
-/* T-165: эффективные параметры лога полёта (CLI > настройка UI, default OFF). */
+/* T-165/T-181: эффективные параметры лога полёта.
+ * Приоритеты: --no-flight-log > --flight-log[=<dir>] > --blackbox* >
+ * settings.flight_log (default OFF). bb_on — выгрузка .bbl приложением; сам
+ * модуль памяти/FLASHFS у FC Betaflight настроен всегда (T-181). */
 static void app_flight_log_compute(const app_ctx *ctx, int *log_on, int *bb_on) {
     const app_options *o = &ctx->opt;
     int lg = ctx->settings.flight_log ? 1 : 0;
     int bb;
-    if (o->flight_log_off)
+    if (o->flight_log_off) /* sticky: --no-flight-log сильнее --flight-log */
         lg = 0;
     else if (o->flight_log_set)
         lg = o->flight_log ? 1 : 0;
@@ -4596,23 +4718,43 @@ static void app_init_flight_log(app_ctx *ctx) {
 static void app_flight_log_apply_runtime(app_ctx *ctx) {
     int log_on = 0;
     int bb_on = 0;
+    int old_log;
+    int old_bb;
+    int was_on;
+    int now_on;
     if (!ctx)
         return;
     app_flight_log_compute(ctx, &log_on, &bb_on);
-    if (ctx->flog.cfg.csv_enabled != (log_on ? 1 : 0) ||
-        ctx->flog.cfg.blackbox_enabled != (bb_on ? 1 : 0) ||
-        ctx->flog.cfg.enabled != ((log_on || bb_on) ? 1 : 0)) {
-        if (ctx->flog.segment_open && !log_on) {
-            app_flight_log_event(&ctx->flog, "setting_off", NULL);
-            app_flight_log_segment_end(&ctx->flog, "setting_off");
+    old_log = ctx->flog.cfg.csv_enabled;
+    old_bb = ctx->flog.cfg.blackbox_enabled;
+    was_on = (old_log || old_bb);
+    now_on = (log_on || bb_on);
+    if (old_log != (log_on ? 1 : 0) || old_bb != (bb_on ? 1 : 0) ||
+        ctx->flog.cfg.enabled != (now_on ? 1 : 0)) {
+        /* T-181/T-182: выключение на лету — корректно завершить текущий
+         * CSV/полёт и BB-дамп (короткий полёт будет отброшен). */
+        if (was_on && ((old_log && !log_on) || (old_bb && !bb_on))) {
+            if (ctx->flog.flight_open) {
+                (void)app_flight_log_end_active(ctx, "setting_off", 0);
+            } else if (ctx->flog.session_open) {
+                app_flight_log_close(&ctx->flog);
+            }
         }
         ctx->flog.cfg.csv_enabled = log_on ? 1 : 0;
         ctx->flog.cfg.blackbox_enabled = bb_on ? 1 : 0;
-        ctx->flog.cfg.enabled = (log_on || bb_on) ? 1 : 0;
+        ctx->flog.cfg.enabled = now_on ? 1 : 0;
         ctx->opt.flight_log = log_on;
         ctx->opt.blackbox = bb_on;
         printf("mt_app: FLIGHT_LOG_CONFIG enabled=%d csv=%d blackbox=%d source=ui\n",
                ctx->flog.cfg.enabled, ctx->flog.cfg.csv_enabled, ctx->flog.cfg.blackbox_enabled);
+    }
+    /* T-181: включение на лету — начать новую запись без перезапуска: если FC
+     * уже armed, стартуем новый полёт-запись с текущего момента; иначе (в
+     * меню/до взлёта) запись начнётся по штатному rising edge ARM. */
+    if (now_on && !was_on && ctx->sim.fc && ctx->sim.world && ctx->flight_active &&
+        (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) && !ctx->flog.flight_open) {
+        app_flight_log_begin_flight(ctx);
+        ctx->flog_arm_prev = 1;
     }
 }
 
@@ -4627,6 +4769,7 @@ static void app_sync_flight_log_from_ui(app_ctx *ctx) {
     }
 }
 
+#ifdef MT_FC_BACKEND_BETAFLIGHT
 static int app_flight_log_ensure_session(app_ctx *ctx) {
     app_flight_log_info info;
     if (!ctx || !ctx->flog.cfg.enabled)
@@ -4642,18 +4785,30 @@ static int app_flight_log_ensure_session(app_ctx *ctx) {
     info.git_commit = MT_APP_GIT_COMMIT;
     return app_flight_log_session_begin(&ctx->flog, &info);
 }
+#endif
 
-static void app_flight_log_start_if_needed(app_ctx *ctx) {
+static void app_flight_log_begin_flight(app_ctx *ctx) {
+    app_flight_log_info info;
     app_flight_log_row row;
-    if (!ctx || !ctx->flog.cfg.enabled || !ctx->flog.cfg.csv_enabled || !ctx->flight_active)
+    if (!ctx || !ctx->sim.fc || !ctx->sim.world)
         return;
-    if (ctx->flog.limit_reached || app_flight_log_segment_is_open(&ctx->flog))
+    if (!ctx->flog.cfg.enabled || ctx->flog.flight_open)
         return;
-    if (!app_flight_log_ensure_session(ctx))
+    if (!ctx->flog.cfg.csv_enabled && !ctx->flog.cfg.blackbox_enabled)
         return;
+    memset(&info, 0, sizeof(info));
+    info.backend = app_backend_name();
+    info.preset = ctx->preset_path_storage[0] ? ctx->preset_path_storage : ctx->opt.preset_path;
+    info.level = ctx->level_path_storage[0] ? ctx->level_path_storage : ctx->opt.level_path;
+    info.seed = ctx->desc.master_seed;
+    info.app_version = MT_APP_VERSION;
+    info.git_commit = MT_APP_GIT_COMMIT;
     app_flight_log_fill_row(ctx, 0u, &row);
-    if (app_flight_log_segment_begin(&ctx->flog, &row))
+    ctx->flog_arm_tick = ctx->sim.tick_count;
+    if (app_flight_log_flight_begin(&ctx->flog, &info, &row)) {
+        ctx->flog_flights_started++;
         ctx->flog_was_menu = 0;
+    }
 }
 
 #ifdef MT_FC_BACKEND_BETAFLIGHT
@@ -4682,50 +4837,133 @@ static int app_blackbox_write_file(app_ctx *ctx, const char *path) {
     fclose(f);
     printf("mt_app: BLACKBOX_DUMP path=%s bytes=%llu log_number=%u\n", path,
            (unsigned long long)total, (unsigned)ctx->sim.fcout.bb_log_number);
+    if (total > 0u)
+        ctx->bb_dumps++;
     return total > 0u ? 1 : 0;
 }
-#endif
 
-static void app_blackbox_dump_fc(app_ctx *ctx) {
-#ifdef MT_FC_BACKEND_BETAFLIGHT
-    uint32_t size;
-    char path[1500];
+static void app_blackbox_erase_fc(app_ctx *ctx) {
     if (!ctx || !ctx->sim.fc)
         return;
     if (!ctx->fcfg.bb.enabled || ctx->fcfg.bb.device != (uint8_t)FC_BB_DEVICE_FLASH)
         return;
+    fc_blackbox_erase(ctx->sim.fc);
+    ctx->bb_erases++;
+    printf("mt_app: BLACKBOX_ERASE ok=1\n");
+}
+
+static int app_blackbox_dump_active(app_ctx *ctx, const char *session_dir) {
+    uint32_t size;
+    char path[1500];
+    if (!ctx || !ctx->sim.fc || !ctx->flog.cfg.blackbox_enabled)
+        return 0;
+    if (!ctx->fcfg.bb.enabled || ctx->fcfg.bb.device != (uint8_t)FC_BB_DEVICE_FLASH)
+        return 0;
     size = fc_blackbox_size(ctx->sim.fc);
     if (size == 0u)
-        return;
+        return 0;
     if (ctx->opt.blackbox_out && ctx->opt.blackbox_out[0]) {
-        (void)app_blackbox_write_file(ctx, ctx->opt.blackbox_out);
-        return;
+        return app_blackbox_write_file(ctx, ctx->opt.blackbox_out);
     }
-    if (app_flight_log_ensure_session(ctx)) {
+    if (!session_dir || !session_dir[0]) {
+        if (!app_flight_log_ensure_session(ctx))
+            return 0;
+        session_dir = ctx->flog.session_dir;
+    }
+    {
         int idx;
         for (idx = 1; idx <= 99; idx++) {
-            const char *dir = ctx->flog.session_dir;
             if (idx == 1)
-                snprintf(path, sizeof(path), "%s/flight.bbl", dir);
+                snprintf(path, sizeof(path), "%s/flight.bbl", session_dir);
             else
-                snprintf(path, sizeof(path), "%s/flight_%d.bbl", dir, idx);
-            if (!file_exists(path)) {
-                (void)app_blackbox_write_file(ctx, path);
-                break;
-            }
+                snprintf(path, sizeof(path), "%s/flight_%d.bbl", session_dir, idx);
+            if (!file_exists(path))
+                return app_blackbox_write_file(ctx, path);
         }
     }
-#else
-    (void)ctx;
+    return 0;
+}
 #endif
+
+/* T-182: завершение записи полёта (DISARM / restart / reset / exit / setting_off). */
+static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int restart_mode) {
+    uint64_t end_ms = 0u;
+    int saved = 0;
+    int session_materialized;
+    char sdir[1200];
+    if (!ctx || !ctx->flog.flight_open)
+        return 0;
+    if (ctx->sim.fc && ctx->sim.tick_count >= ctx->flog_arm_tick)
+        end_ms = (ctx->sim.tick_count - ctx->flog_arm_tick) * 1000ull / APP_FLIGHT_LOG_TICK_HZ;
+    if (restart_mode)
+        saved = app_flight_log_flight_restart(&ctx->flog, end_ms);
+    else
+        saved = app_flight_log_flight_end(&ctx->flog, end_ms, reason);
+    session_materialized = saved && ctx->flog.session_dir[0] != '\0';
+    snprintf(sdir, sizeof(sdir), "%s", session_materialized ? ctx->flog.session_dir : "");
+    if (saved) {
+        ctx->flog_flights_saved++;
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+        if (ctx->flog.cfg.blackbox_enabled && sdir[0])
+            (void)app_blackbox_dump_active(ctx, sdir);
+#endif
+    } else {
+        ctx->flog_flights_discarded++;
+    }
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    /* T-181: память BB у FC всегда доступна Configurator'у; после полёта
+     * очищаем дамп (короткий/выключенный полёт не оставляет запись, длинный
+     * уже выгружен в папку полёта). */
+    app_blackbox_erase_fc(ctx);
+#endif
+    printf("mt_app: FLIGHT_LOG_END reason=%s saved=%d duration_ms=%llu\n",
+           reason ? reason : "disarm", saved,
+           (unsigned long long)ctx->flog.flight_duration_ms);
+    return saved;
+}
+
+/* T-182: сэмплирование текущего полёта (вызывается после fc_step). */
+static void app_flight_log_sample_tick(app_ctx *ctx) {
+    uint64_t dt;
+    uint64_t t_ms;
+    int rate;
+    uint64_t div;
+    app_flight_log_row row;
+    if (!ctx || !ctx->flog.flight_open || !ctx->flog.cfg.csv_enabled)
+        return;
+    if (!ctx->sim.fc || ctx->sim.tick_count <= ctx->flog_arm_tick)
+        return;
+    dt = ctx->sim.tick_count - ctx->flog_arm_tick;
+    rate = ctx->flog.cfg.rate_hz > 0 ? ctx->flog.cfg.rate_hz : APP_FLIGHT_LOG_DEFAULT_RATE_HZ;
+    div = (uint64_t)APP_FLIGHT_LOG_TICK_HZ / (uint64_t)rate;
+    if (div == 0u || (dt % div) != 0u)
+        return;
+    t_ms = dt * 1000ull / (uint64_t)APP_FLIGHT_LOG_TICK_HZ;
+    app_flight_log_fill_row(ctx, t_ms, &row);
+    (void)app_flight_log_flight_sample(&ctx->flog, &row);
+}
+
+/* T-182: границы ARM/DISARM по FC_STATUS_ARMED после fc_step. */
+static void app_flight_log_on_tick(app_ctx *ctx) {
+    int armed_now;
+    if (!ctx || !ctx->sim.fc)
+        return;
+    armed_now = (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0;
+    if (armed_now && !ctx->flog_arm_prev) {
+        app_flight_log_begin_flight(ctx);
+    } else if (!armed_now && ctx->flog_arm_prev) {
+        app_flight_log_sample_tick(ctx);
+        (void)app_flight_log_end_active(ctx, "disarm", 0);
+    }
+    if (armed_now)
+        app_flight_log_sample_tick(ctx);
+    ctx->flog_arm_prev = armed_now;
 }
 
 static void app_reset_flight(app_ctx *ctx) {
-    if (app_flight_log_segment_is_open(&ctx->flog)) {
-        app_blackbox_dump_fc(ctx);
-        app_flight_log_event(&ctx->flog, "restart", NULL);
-        app_flight_log_segment_end(&ctx->flog, "restart");
-    }
+    if (ctx->flog.flight_open)
+        (void)app_flight_log_end_active(ctx, "restart", 1);
+    ctx->flog_arm_prev = 0;
     ctx->flog_was_menu = 0;
     cp_reset(ctx->sim.world, &ctx->desc, ctx->desc.master_seed);
     fc_reset(ctx->sim.fc, &ctx->fcfg);
@@ -4987,6 +5225,8 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
         printf("mt_app: PAUSE_TOGGLE screen=%s\n", ui_screen_id(ctx->uist.screen));
     }
     if (req & UI_REQ_EXIT_FLIGHT) {
+        if (ctx->flog.flight_open)
+            (void)app_flight_log_end_active(ctx, "exit_flight", 0);
         ctx->flight_active = 0;
         printf("mt_app: EXIT_FLIGHT\n");
     }
@@ -5177,6 +5417,23 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_flight_log;
         n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
+    case SCEN_FLIGHT_LOG_CYCLE:
+    case SCEN_FLIGHT_LOG_SHORT:
+        keys = g_keys_flight_log_cycle;
+        n = sizeof(g_keys_flight_log_cycle) / sizeof(g_keys_flight_log_cycle[0]);
+        break;
+    case SCEN_FLIGHT_LOG_HOT:
+        keys = g_keys_flight_log_hot;
+        n = sizeof(g_keys_flight_log_hot) / sizeof(g_keys_flight_log_hot[0]);
+        break;
+    case SCEN_FLIGHT_LOG_HOT_ON:
+        keys = g_keys_flight_log_hot_on;
+        n = sizeof(g_keys_flight_log_hot_on) / sizeof(g_keys_flight_log_hot_on[0]);
+        break;
+    case SCEN_FLIGHT_LOG_FULL:
+        keys = g_keys_flight_log_cycle;
+        n = sizeof(g_keys_flight_log_cycle) / sizeof(g_keys_flight_log_cycle[0]);
+        break;
     case SCEN_OPTICS_OFF_LOAD:
         keys = g_keys_optics_off_load;
         n = sizeof(g_keys_optics_off_load) / sizeof(g_keys_optics_off_load[0]);
@@ -5319,7 +5576,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
      * паузу, настройки, выбор уровня/пресета, OSD-меню, калибровку, привязки
      * и модалки). */
     in_menu = app_menu_active(ctx);
-    if (app_flight_log_segment_is_open(&ctx->flog)) {
+    if (app_flight_log_flight_is_open(&ctx->flog) && app_flight_log_segment_is_open(&ctx->flog)) {
         if (in_menu && !ctx->flog_was_menu)
             app_flight_log_event(&ctx->flog, "pause", NULL);
         else if (!in_menu && ctx->flog_was_menu)
@@ -5643,6 +5900,17 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_HUD_F3;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
+    else if (strcmp(s, "flight-log-cycle") == 0 || strcmp(s, "flight_log_cycle") == 0)
+        *out = SCEN_FLIGHT_LOG_CYCLE;
+    else if (strcmp(s, "flight-log-short") == 0 || strcmp(s, "flight_log_short") == 0)
+        *out = SCEN_FLIGHT_LOG_SHORT;
+    else if (strcmp(s, "flight-log-hot") == 0 || strcmp(s, "flight_log_hot") == 0)
+        *out = SCEN_FLIGHT_LOG_HOT;
+    else if (strcmp(s, "flight-log-hot-on") == 0 || strcmp(s, "flight_log_hot_on") == 0)
+        *out = SCEN_FLIGHT_LOG_HOT_ON;
+    else if (strcmp(s, "flight-log-fullthrottle") == 0 ||
+             strcmp(s, "flight_log_fullthrottle") == 0)
+        *out = SCEN_FLIGHT_LOG_FULL;
     else
         return 0;
     return 1;
@@ -5922,7 +6190,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "gl_assets=%d "
         "asset_vram=%u settings_source=%s settings_lang=%u settings_units=%u "
         "settings_hud=%u settings_osd=%u settings_stick_mode=%u settings_indicators=%u "
-        "settings_flight_log=%u settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u "
+        "settings_flight_log=%u flog_started=%u flog_saved=%u flog_discarded=%u "
+        "bb_dumps=%u bb_erases=%u settings_saved=%u hid_profile_saved=%u hid_profile_loaded=%u "
         "calibration_loaded=%d calibration_saved=%u "
         "cal_required=%d cal_valid=%d cal_blocked=%d cal_found=%d cal_shared=%d "
         "cal_center_warn=%d cal_blocked_ticks=%u cal_flight_blocked=%u cal_key=%s cal_kind=%s "
@@ -5953,7 +6222,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.s.lang, (unsigned)ctx->settings.s.units,
         (unsigned)ctx->settings.s.hud_scale_pct, (unsigned)ctx->settings.s.osd_alpha_pct,
         (unsigned)ctx->settings.s.stick_mode, (unsigned)ctx->settings.s.show_stick_indicators,
-        (unsigned)ctx->settings.flight_log,
+        (unsigned)ctx->settings.flight_log, (unsigned)ctx->flog_flights_started,
+        (unsigned)ctx->flog_flights_saved, (unsigned)ctx->flog_flights_discarded,
+        (unsigned)ctx->bb_dumps, (unsigned)ctx->bb_erases,
         (unsigned)ctx->settings.saves, (unsigned)ctx->settings.hid_saves, ctx->hid_profile_loaded,
         ctx->settings.calibration_loaded, (unsigned)ctx->settings.calibration_saves,
         ctx->hid_cal_required, ctx->hid_cal_valid, ctx->hid_cal_blocked,
@@ -6158,7 +6429,6 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--flight-log") == 0) {
             o->flight_log = 1;
             o->flight_log_set = 1;
-            o->flight_log_off = 0;
         } else if (strncmp(a, "--flight-log=", 13) == 0) {
             if (!a[13]) {
                 err_msg("MT-E-ARG", "--flight-log=<dir> expects non-empty dir");
@@ -6166,12 +6436,11 @@ int main(int argc, char **argv) {
             }
             o->flight_log = 1;
             o->flight_log_set = 1;
-            o->flight_log_off = 0;
             o->flight_log_dir = a + 13;
         } else if (strcmp(a, "--no-flight-log") == 0) {
             o->flight_log = 0;
             o->flight_log_set = 1;
-            o->flight_log_off = 1;
+            o->flight_log_off = 1; /* sticky: сильнее --flight-log */
         } else if (strcmp(a, "--flight-log-rate") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, 1000, &o->flight_log_rate_hz) ||
                 !app_flight_log_rate_valid(o->flight_log_rate_hz)) {
@@ -6189,15 +6458,13 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--blackbox") == 0) {
             o->blackbox = 1;
             o->blackbox_explicit = 1;
-            o->blackbox_off = 0;
         } else if (strcmp(a, "--no-blackbox") == 0) {
             o->blackbox = 0;
             o->blackbox_explicit = 0;
-            o->blackbox_off = 1;
+            o->blackbox_off = 1; /* sticky */
         } else if (strcmp(a, "--blackbox-out") == 0 && i + 1 < argc) {
             o->blackbox_out = argv[++i];
             o->blackbox_explicit = 1;
-            o->blackbox_off = 0;
         } else if (strcmp(a, "--bf-bridge-port") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 0, 65535, &o->bf_bridge_port)) {
                 err_msg("MT-E-ARG", "--bf-bridge-port expects 0..65535");
@@ -6460,6 +6727,8 @@ int main(int argc, char **argv) {
             app_profile_print(&prof, o);
             app_cpu_prof_print();
         }
+        if (ctx.flog.flight_open)
+            (void)app_flight_log_end_active(&ctx, "exit", 0);
         print_summary(&ctx, "headless", o->width, o->height, executed, 0.0, 0.0, 0);
         rc = 0;
         goto done;
@@ -6813,6 +7082,8 @@ int main(int argc, char **argv) {
                             : 0.0;
             app_profile_print(&prof, o);
             app_cpu_prof_print();
+            if (ctx.flog.flight_open)
+                (void)app_flight_log_end_active(&ctx, "exit", 0);
             print_summary(&ctx, "window", width, height, (int)rendered, fps, ms, vsync_eff);
         }
     }
@@ -6836,7 +7107,8 @@ done:
     if (ctx.ui)
         ui_destroy(ctx.ui);
     app_ui_assets_release(&ctx.assets);
-    app_blackbox_dump_fc(&ctx);
+    if (ctx.flog.flight_open)
+        (void)app_flight_log_end_active(&ctx, "exit", 0);
     app_flight_log_close(&ctx.flog);
     if (ctx.sim.fc)
         fc_destroy(ctx.sim.fc);

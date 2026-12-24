@@ -91,8 +91,9 @@ def check_csv(chk: Checker, path: Path, label: str, expect_min_rows: int = 10):
     chk.check(comments.get("format_version", [""])[0] == "1", f"{label}: format_version")
     for key in ("backend", "app_version", "git_commit", "preset", "level", "seed",
                 "sample_rate_hz", "timezone", "local_timezone_offset_min",
-                "wall_start_utc", "columns", "units"):
+                "wall_start_utc", "columns", "units", "t_ms_origin"):
         chk.check(key in comments, f"{label}: header comment missing {key}")
+    chk.check(comments.get("t_ms_origin", [""])[0] == "ARM", f"{label}: t_ms_origin ARM")
     chk.check(comments.get("timezone", [""])[0] == "UTC", f"{label}: timezone UTC")
     chk.check(any("event=start" in l for l in lines), f"{label}: event=start")
     chk.check(any("event=end" in l for l in lines), f"{label}: event=end")
@@ -165,19 +166,25 @@ def check_csv(chk: Checker, path: Path, label: str, expect_min_rows: int = 10):
         # в disarmed моторы/DShot = 0
         if i == 0 and r["armed"] == 0:
             chk.check(r["m0"] == 0 and r["dshot0"] == 0, f"{label}: disarmed initial motors != 0")
+        if r["armed"] == 0:
+            chk.check(r["m0"] == 0 and r["dshot0"] == 0,
+                      f"{label}: disarmed motors != 0 at row {i}")
+    # T-182: запись начинается с ARM; первая строка t_ms=0 и armed=1.
+    chk.check(rows[0]["armed"] == 1.0, f"{label}: first row not armed")
     chk.check(n_armed > 0, f"{label}: never armed")
-    chk.check(n_armed < len(rows), f"{label}: always armed (expected arm delay)")
-    # после ARM (0.65 c) gas=1242 (висение 5") и стики по центру (stage4)
+    # ARM-строка t_ms=0; газ висения 1242 устанавливается через 75 мс после ARM
+    chk.check(len(rows) > 100 and rows[100]["rc_t"] == 1242.0,
+              f"{label}: row100 rc_t={rows[100]['rc_t']} (want 1242)")
     late = rows[-1]
     chk.check(abs(late["rc_t"] - 1242.0) < 1e-6,
               f"{label}: last rc_t={late['rc_t']} (want 1242)")
     chk.check(late["rc_a"] == 1500.0 and late["rc_e"] == 1500.0 and late["rc_r"] == 1500.0,
               f"{label}: last AETR sticks not centered: "
               f"{late['rc_a']},{late['rc_e']},{late['rc_r']}")
-    chk.check(late["armed"] == 1 and int(late["status"], 16) != 0,
-              f"{label}: last row not armed/status")
-    chk.check(late["m0"] > 0.0 and late["dshot0"] > 0,
-              f"{label}: last row motors/dshot zero while armed")
+    if late["armed"] == 1:
+        chk.check(int(late["status"], 16) != 0, f"{label}: last status zero while armed")
+        chk.check(late["m0"] > 0.0 and late["dshot0"] > 0,
+                  f"{label}: last row motors/dshot zero while armed")
     return comments, header, rows, raw, lines
 
 
@@ -203,18 +210,30 @@ def check_meta(chk: Checker, meta_path: Path, label: str, backend: str, segments
     chk.check(bool(meta.get("seed")) and bool(meta.get("git_commit")) and
               bool(meta.get("app_version")), f"{label}: meta seed/commit/version")
     chk.check(meta.get("closed") is True, f"{label}: meta closed")
-    chk.check(meta.get("rows_total", 0) > 0, f"{label}: meta rows_total")
+    chk.check(isinstance(meta.get("rows_total"), int), f"{label}: meta rows_total")
+    chk.check(meta.get("t_ms_origin") == "ARM", f"{label}: meta t_ms_origin")
+    chk.check(meta.get("min_flight_ms") == 3000, f"{label}: meta min_flight_ms")
+    chk.check(isinstance(meta.get("duration_ms"), int) and meta["duration_ms"] >= 3000,
+              f"{label}: meta duration_ms={meta.get('duration_ms')}")
+    chk.check(bool(meta.get("end_reason")) and meta.get("end_reason") != "-",
+              f"{label}: meta end_reason")
     if segments is not None:
         chk.check(meta.get("segments") == segments,
                   f"{label}: meta segments={meta.get('segments')} want {segments}")
     return meta
 
 
+def find_sessions(logroot: Path) -> list[Path]:
+    if not logroot.is_dir():
+        return []
+    return sorted(p for p in logroot.iterdir() if p.is_dir() and DATE_RE.match(p.name))
+
+
 def find_session(logroot: Path) -> Path:
-    dirs = [p for p in logroot.iterdir() if p.is_dir() and DATE_RE.match(p.name)]
+    dirs = find_sessions(logroot)
     if not dirs:
         raise AssertionError(f"no session dir in {logroot}")
-    return sorted(dirs)[0]
+    return dirs[0]
 
 
 def main() -> int:
@@ -242,46 +261,37 @@ def main() -> int:
     chk.check("FLIGHT_LOG path=" not in r.stdout, "default_off: log unexpectedly enabled in headless")
     chk.check(not (d / "output").exists(), "default_off: output/ created in headless")
 
-    # 2) Основной сценарий: --flight-log=<dir>, файл, колонки, шаг 1 мс, wall_time,
-    #    RC/armed/гироскоп, meta.json, строки соответствуют длительности полёта.
+    # 2) Основной сценарий (T-182: длинный полёт snr >= 3 с): --flight-log=<dir>,
+    #    файл с ARM (t_ms=0), колонки, шаг 1 мс, wall_time, RC/armed/гироскоп, meta.json.
     logroot = work / "logs1"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save",
              f"--flight-log={logroot}"], work, timeout=120)
     out = r.stdout
     chk.check(r.returncode == 0, f"csv rc={r.returncode}: {r.stderr.strip()[:200]}")
     chk.check("mt_app: OK" in out, "csv: no OK summary")
     chk.check("FLIGHT_LOG_SESSION dir=" in out, "csv: no session log")
-    chk.check(f"FLIGHT_LOG path=" in out, "csv: no FLIGHT_LOG summary line")
+    chk.check("FLIGHT_LOG_ARM t_ms=0" in out, "csv: no FLIGHT_LOG_ARM log")
+    chk.check("FLIGHT_LOG path=" in out, "csv: no FLIGHT_LOG summary line")
     chk.check("nan=0" in out, "csv: nan != 0")
     chk.check("flight_starts=1" in out, "csv: flight_starts != 1")
+    chk.check("flog_started=1" in out and "flog_saved=1" in out,
+              "csv: summary flog counters wrong")
     sess = find_session(logroot)
     csv_path = sess / "flight.csv"
     chk.check(csv_path.exists(), f"csv: missing {csv_path}")
     if csv_path.exists():
         comments, header, rows, raw, lines = check_csv(chk, csv_path, "csv")
         meta = check_meta(chk, sess / "meta.json", "csv", backend, segments=1)
-        ticks = int(field(out, "flight_ticks") or "0")
-        chk.check(abs(len(rows) - (ticks // 8 + 1)) <= 1,
-                  f"csv: rows={len(rows)} vs flight_ticks={ticks} (want {ticks // 8 + 1})")
-        # summary rc_* совпадает с последней строкой, пока сценарий в полёте.
-        # T-162: после завершения полёта приёмник остаётся активным, поэтому
-        # в меню/паузе live-RC меняется на нейтральный 1500, а CSV хранит
-        # последний полётный отсчёт.
-        if "ui_screen=flight" in out:
-            chk.check(field(out, "rc_thr_us") == str(int(rows[-1]["rc_t"])),
-                      f"csv: summary rc_thr_us {field(out, 'rc_thr_us')} vs last {rows[-1]['rc_t']}")
-        else:
-            chk.check(field(out, "rc_thr_us") == "1500",
-                      f"csv: summary live rc_thr_us {field(out, 'rc_thr_us')} after flight (want 1500)")
+        chk.check(len(rows) == meta.get("duration_ms", -1) + 1,
+                  f"csv: rows={len(rows)} vs duration_ms={meta.get('duration_ms')} + 1")
+        chk.check(field(out, "rc_thr_us") == str(int(rows[-1]["rc_t"])),
+                  f"csv: summary rc_thr_us {field(out, 'rc_thr_us')} vs last {rows[-1]['rc_t']}")
         chk.check(field(out, "rc_roll_us") == str(int(rows[-1]["rc_a"])),
                   "csv: summary rc_roll_us mismatch")
-        # armed включается после 5200 тиков (~650 мс)
-        armed_ts = [r0["t_ms"] for r0 in rows if r0["armed"] == 1.0]
-        chk.check(armed_ts and armed_ts[0] >= 650, f"csv: armed too early at {armed_ts[:1]}")
         # повторяемость: второй прогон в другой root даёт те же данные (кроме wall_*)
         logroot2 = work / "logs2"
-        r2 = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+        r2 = run([app, "--headless", "--scenario", "snr", "--frames", "320",
                   "--width", "320", "--height", "180", "--no-save",
                   f"--flight-log={logroot2}"], work, timeout=120)
         chk.check(r2.returncode == 0, f"csv repeat rc={r2.returncode}")
@@ -298,9 +308,9 @@ def main() -> int:
     #     До фикса demag-метрики ESC (V_bus - |E|) demag_cut давал пилу duty ~150 Гц,
     #     тяга падала, а roll/pitch/yaw расходились (rms ~0.5 рад/с, motory 0.3..1.0).
     logroot_ft = work / "logs_full_throttle"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
-             "--width", "320", "--height", "180", "--no-save", "--throttle-us", "2000",
-             f"--flight-log={logroot_ft}"], work, timeout=120)
+    r = run([app, "--headless", "--scenario", "flight-log-fullthrottle", "--frames", "320",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot_ft}"], work, timeout=180)
     out = r.stdout
     chk.check(r.returncode == 0,
               f"full-thr: rc={r.returncode}: {r.stderr.strip()[:200]}")
@@ -308,7 +318,9 @@ def main() -> int:
               "full-thr: respawns/crashes/nan")
     sess_ft = find_session(logroot_ft)
     _, _, rows_ft, _, _ = parse_csv(sess_ft / "flight.csv")
-    sel_ft = [x for x in rows_ft if x["t_ms"] >= 800.0 and x["rc_t"] >= 1999.0]
+    # T-158/T-182: полный газ — финальные ~1 с длинного полёта (после 3 с
+    # висения); переходный ~225 мс после скачка газа исключаем.
+    sel_ft = [x for x in rows_ft if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0]
     chk.check(len(sel_ft) > 300, f"full-thr: short full-throttle window {len(sel_ft)}")
     for ax in ("roll", "pitch", "yaw"):
         vals = [x[ax] for x in sel_ft]
@@ -332,7 +344,7 @@ def main() -> int:
     out_dir = app_dir / "output" / "logs"
     if out_dir.is_dir():
         shutil.rmtree(out_dir)
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save", "--flight-log"],
             d, timeout=120)
     chk.check(r.returncode == 0, f"default path rc={r.returncode}")
@@ -356,7 +368,7 @@ def main() -> int:
 
     # 5) Лимит строк: предупреждение, корректное закрытие, meta limit_reached, rc=0.
     logroot = work / "logs_limit"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save",
              f"--flight-log={logroot}", "--flight-log-max-rows", "50"], work, timeout=120)
     chk.check(r.returncode == 0, f"limit rc={r.returncode}: {r.stderr.strip()[:200]}")
@@ -375,7 +387,7 @@ def main() -> int:
 
     # 6) Частота 500 Гц => шаг t_ms = 2 мс, число строк ~ ticks/16+1.
     logroot = work / "logs_500"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save",
              f"--flight-log={logroot}", "--flight-log-rate", "500"], work, timeout=120)
     chk.check(r.returncode == 0, f"rate500 rc={r.returncode}")
@@ -384,30 +396,32 @@ def main() -> int:
     steps = [rows[i + 1]["t_ms"] - rows[i]["t_ms"] for i in range(len(rows) - 1)]
     chk.check(rows and rows[0]["t_ms"] == 0 and all(s == 2 for s in steps),
               f"rate500: step not 2 ms ({set(steps)})")
-    ticks = int(field(r.stdout, "flight_ticks") or "0")
-    chk.check(abs(len(rows) - (ticks // 16 + 1)) <= 1,
-              f"rate500: rows={len(rows)} vs ticks/16+1={ticks // 16 + 1}")
+    meta500 = check_meta(chk, sess / "meta.json", "rate500", backend)
+    chk.check(abs(len(rows) - (meta500.get("duration_ms", 0) // 2 + 1)) <= 1,
+              f"rate500: rows={len(rows)} vs duration/2+1={meta500.get('duration_ms', 0) // 2 + 1}")
 
-    # 7) Рестарт: сегменты не смешиваются (flight.csv, flight_2.csv, ...), t_ms с нуля.
+    # 7) T-182: рестарт/сброс сцены. Короткий первый полёт (<3 с до R) отбрасывается
+    #    (restart_short), следующий длинный полёт сохраняется в отдельную папку.
     logroot = work / "logs_restart"
-    r = run([app, "--headless", "--scenario", "restart", "--no-save",
-             f"--flight-log={logroot}"], work, timeout=180)
+    r = run([app, "--headless", "--scenario", "restart", "--frames", "480", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=240)
     chk.check(r.returncode == 0, f"restart rc={r.returncode}: {r.stderr.strip()[:200]}")
     chk.check(r.stdout.count("RESTART quick=1") >= 2, "restart: expected >=2 restarts")
-    sess = find_session(logroot)
-    segs = sorted(sess.glob("flight*.csv"))
-    chk.check(len(segs) >= 2, f"restart: segments={len(segs)} (<2)")
-    for i, seg in enumerate(segs):
-        _, header, rows, raw, lines = parse_csv(seg)
-        chk.check(header == COLS, f"restart {seg.name}: columns")
-        chk.check(rows and rows[0]["t_ms"] == 0, f"restart {seg.name}: t_ms not reset to 0")
-        chk.check(any(f"event=start segment={i + 1}" == l.lstrip("# ").strip()
-                      for l in lines), f"restart {seg.name}: start event")
-        if i > 0:
-            prev = segs[i - 1].read_text(encoding="utf-8")
-            chk.check("event=restart" in prev and "event=end reason=restart" in prev,
-                      f"restart {segs[i - 1].name}: restart/end markers")
-    check_meta(chk, sess / "meta.json", "restart", backend, segments=len(segs))
+    chk.check("FLIGHT_LOG_DISCARD" in r.stdout and "reason=restart_short" in r.stdout,
+              "restart: short first flight not discarded")
+    sessions = find_sessions(logroot)
+    chk.check(len(sessions) == 1, f"restart: sessions={len(sessions)} (want 1)")
+    if sessions:
+        sess = sessions[0]
+        seg = sess / "flight.csv"
+        chk.check(seg.exists(), "restart: flight.csv missing")
+        if seg.exists():
+            _, header, rows, raw, lines = parse_csv(seg)
+            chk.check(header == COLS, "restart: columns")
+            chk.check(rows and rows[0]["t_ms"] == 0, "restart: t_ms not reset to 0")
+            chk.check(any(l.lstrip("# ").strip() == "event=start segment=1" for l in lines),
+                      "restart: start event")
+            check_meta(chk, sess / "meta.json", "restart", backend, segments=1)
 
     # 8) Неверные аргументы.
     for bad in (["--flight-log-rate", "3"], ["--flight-log-rate", "0"],
@@ -421,7 +435,7 @@ def main() -> int:
     # 9) Blackbox: BF-сборка пишет .bbl рядом с CSV, сравнение даёт метрики;
     #    cleanroom — предупреждает BLACKBOX_UNAVAILABLE и .bbl не создаёт.
     logroot = work / "logs_bb"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save",
              f"--flight-log={logroot}"], work, timeout=240)
     chk.check(r.returncode == 0, f"bb run rc={r.returncode}: {r.stderr.strip()[:200]}")
@@ -491,12 +505,41 @@ def main() -> int:
                 chk.check(False, f"compare raised: {exc}")
         # --blackbox-out: явный путь .bbl
         explicit = work / "explicit.bbl"
-        r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+        r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
                  "--width", "320", "--height", "180", "--no-save",
                  f"--flight-log={work / 'logs_bbo'}", "--blackbox-out", str(explicit)],
                 work, timeout=240)
         chk.check(r.returncode == 0 and explicit.exists() and explicit.stat().st_size > 1000,
                   f"blackbox-out: missing .bbl (rc={r.returncode})")
+        # T-181: --no-blackbox с CSV: CSV есть, .bbl нет.
+        logroot_nb = work / "logs_no_bb"
+        r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
+                 "--width", "320", "--height", "180", "--no-save",
+                 f"--flight-log={logroot_nb}", "--no-blackbox"], work, timeout=240)
+        chk.check(r.returncode == 0, f"no-blackbox rc={r.returncode}")
+        sess_nb = find_session(logroot_nb)
+        chk.check((sess_nb / "flight.csv").exists(), "no-blackbox: CSV missing")
+        chk.check(not (sess_nb / "flight.bbl").exists(), "no-blackbox: .bbl written")
+        # T-181: --blackbox без --flight-log (bb-only): папка/meta + .bbl, без CSV.
+        logroot_bbo = work / "logs_bb_only"
+        r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
+                 "--width", "320", "--height", "180", "--no-save",
+                 f"--flight-log={logroot_bbo}", "--no-flight-log", "--blackbox"],
+                work, timeout=240)
+        # --no-flight-log сильнее --flight-log, но --blackbox* включает bb-сессию
+        # (приоритет T-181: --no-flight-log > --flight-log > --blackbox* > settings).
+        chk.check(r.returncode == 0, f"bb-only rc={r.returncode}")
+        sessions_bbo = find_sessions(logroot_bbo)
+        chk.check(len(sessions_bbo) == 1, f"bb-only: sessions={len(sessions_bbo)}")
+        if sessions_bbo:
+            sess_bbo = sessions_bbo[0]
+            chk.check(not (sess_bbo / "flight.csv").exists(), "bb-only: unexpected CSV")
+            chk.check((sess_bbo / "flight.bbl").exists() and
+                      (sess_bbo / "flight.bbl").stat().st_size > 1000,
+                      "bb-only: flight.bbl missing/small")
+            meta_bbo = check_meta(chk, sess_bbo / "meta.json", "bb-only", backend)
+            chk.check(meta_bbo.get("blackbox_enabled") is True, "bb-only: meta blackbox")
+            chk.check(meta_bbo.get("rows_total", 0) == 0, "bb-only: meta rows_total != 0")
     else:
         chk.check(not bbl_path.exists(), "bb: cleanroom unexpectedly wrote .bbl")
         rb = run([app, "--headless", "--scenario", "stage4", "--frames", "40",
@@ -506,6 +549,119 @@ def main() -> int:
                   f"bb: no BLACKBOX_UNAVAILABLE in cleanroom (rc={rb.returncode})")
         chk.check(not any((work / "logs_bbu").rglob("*.bbl")),
                   "bb: cleanroom wrote .bbl")
+
+    # 10) T-182: короткий полёт (<3 с симуляционного времени ARM->DISARM) не
+    #     сохраняется: папки/meta/0-байтных файлов не остаётся.
+    logroot = work / "logs_short"
+    r = run([app, "--headless", "--scenario", "flight-log-short", "--frames", "180",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=180)
+    chk.check(r.returncode == 0, f"short rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG_ARM" in r.stdout, "short: ARM not logged")
+    chk.check("FLIGHT_LOG_DISCARD" in r.stdout and "reason=short" in r.stdout,
+              "short: discard event missing")
+    chk.check("flog_discarded=1" in r.stdout, "short: summary flog_discarded != 1")
+    chk.check(not logroot.exists() or not find_sessions(logroot),
+              "short: flight dir created for <3 s flight")
+    chk.check(not any(logroot.rglob("*.csv")) if logroot.exists() else True,
+              "short: CSV left for short flight")
+
+    # 11) T-182: два полёта в одном запуске (ARM->DISARM->ARM->DISARM) =>
+    #     две отдельные папки YYYYMMDD-hhmmss(-2), в каждой flight.csv/meta.
+    logroot = work / "logs_cycle"
+    r = run([app, "--headless", "--scenario", "flight-log-cycle", "--frames", "560",
+             "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=300)
+    chk.check(r.returncode == 0, f"cycle rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check(r.stdout.count("FLIGHT_LOG_END reason=disarm saved=1") == 2,
+              "cycle: expected 2 saved disarm flights")
+    chk.check("flog_started=2" in r.stdout and "flog_saved=2" in r.stdout,
+              "cycle: summary flog counters != 2/2")
+    sessions = find_sessions(logroot)
+    chk.check(len(sessions) == 2, f"cycle: sessions={len(sessions)} (want 2)")
+    for si, sess in enumerate(sessions):
+        tag = f"cycle[{si}]"
+        csv_path = sess / "flight.csv"
+        chk.check(csv_path.exists(), f"{tag}: flight.csv missing")
+        chk.check(csv_path.exists() and csv_path.stat().st_size > 1000,
+                  f"{tag}: flight.csv empty")
+        if csv_path.exists():
+            _, header, rows, raw, lines = parse_csv(csv_path)
+            chk.check(header == COLS, f"{tag}: columns")
+            chk.check(rows and rows[0]["t_ms"] == 0 and rows[0]["armed"] == 1.0,
+                      f"{tag}: first row not ARM/t_ms=0")
+            steps = [rows[i + 1]["t_ms"] - rows[i]["t_ms"] for i in range(len(rows) - 1)]
+            chk.check(all(s == 1 for s in steps), f"{tag}: t_ms step != 1 ({set(steps)})")
+            meta = check_meta(chk, sess / "meta.json", tag, backend, segments=1)
+            chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
+            chk.check(len(rows) == meta.get("duration_ms", -1) + 1,
+                      f"{tag}: rows vs duration")
+            if backend == "betaflight":
+                bbl = sess / "flight.bbl"
+                chk.check(bbl.exists() and bbl.stat().st_size > 1000,
+                          f"{tag}: flight.bbl missing/small")
+            else:
+                chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
+
+    # 12) T-181: hot toggle настройки «Писать логи полёта» через UI (без перезапуска/CLI).
+    # 12a) ON -> OFF в полёте (пауза): текущий полёт сохраняется (setting_off).
+    hot = work / "hot_off"
+    hot.mkdir()
+    hot_settings = hot / "settings_ui.json"
+    hot_settings.write_text('{"format_version": 1, "flight_log": 1}\n', encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "flight-log-hot", "--frames", "560",
+             "--width", "640", "--height", "360", "--settings", str(hot_settings)],
+            hot, timeout=300)
+    chk.check(r.returncode == 0, f"hot-off rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG_CONFIG enabled=1 csv=1" in r.stdout and
+              "source=setting" in r.stdout, "hot-off: initial ON missing")
+    chk.check("FLIGHT_LOG_CONFIG enabled=0 csv=0" in r.stdout and
+              "source=ui" in r.stdout, "hot-off: hot OFF not applied")
+    chk.check("FLIGHT_LOG_END reason=setting_off saved=1" in r.stdout,
+              "hot-off: setting_off save missing")
+    sessions = find_sessions(hot / "output" / "logs")
+    chk.check(len(sessions) == 1, f"hot-off: sessions={len(sessions)} (want 1)")
+    if sessions:
+        sess = sessions[0]
+        chk.check((sess / "flight.csv").exists() and
+                  (sess / "flight.csv").stat().st_size > 1000, "hot-off: CSV missing")
+        meta = check_meta(chk, sess / "meta.json", "hot-off", backend, segments=1)
+        chk.check(meta.get("end_reason") == "setting_off", "hot-off: meta end_reason")
+        if backend == "betaflight":
+            chk.check((sess / "flight.bbl").exists() and
+                      (sess / "flight.bbl").stat().st_size > 1000,
+                      "hot-off: flight.bbl missing/small")
+    chk.check('"flight_log": 0' in hot_settings.read_text(encoding="utf-8"),
+              "hot-off: settings not saved OFF")
+    # 12b) OFF -> ON в полёте (пауза): новая запись стартует без перезапуска.
+    hot2 = work / "hot_on"
+    hot2.mkdir()
+    hot2_settings = hot2 / "settings_ui.json"
+    hot2_settings.write_text('{"format_version": 1, "flight_log": 0}\n', encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "flight-log-hot-on", "--frames", "560",
+             "--width", "640", "--height", "360", "--settings", str(hot2_settings)],
+            hot2, timeout=300)
+    chk.check(r.returncode == 0, f"hot-on rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check("FLIGHT_LOG_CONFIG enabled=0 csv=0" in r.stdout,
+              "hot-on: initial OFF missing")
+    chk.check("FLIGHT_LOG_CONFIG enabled=1 csv=1" in r.stdout and
+              "source=ui" in r.stdout, "hot-on: hot ON not applied")
+    chk.check("FLIGHT_LOG_ARM" in r.stdout, "hot-on: new log not started")
+    chk.check("FLIGHT_LOG_END reason=exit saved=1" in r.stdout,
+              "hot-on: saved flight log missing")
+    sessions = find_sessions(hot2 / "output" / "logs")
+    chk.check(len(sessions) == 1, f"hot-on: sessions={len(sessions)} (want 1)")
+    if sessions:
+        sess = sessions[0]
+        chk.check((sess / "flight.csv").exists() and
+                  (sess / "flight.csv").stat().st_size > 1000, "hot-on: CSV missing")
+        check_meta(chk, sess / "meta.json", "hot-on", backend, segments=1)
+        if backend == "betaflight":
+            chk.check((sess / "flight.bbl").exists() and
+                      (sess / "flight.bbl").stat().st_size > 1000,
+                      "hot-on: flight.bbl missing/small")
+    chk.check('"flight_log": 1' in hot2_settings.read_text(encoding="utf-8"),
+              "hot-on: settings not saved ON")
 
     if chk.failures:
         print(f"flight_log_e2e: FAIL ({len(chk.failures)}/{chk.checks})", file=sys.stderr)

@@ -113,13 +113,45 @@ static int count_data_rows(const char *path) {
 static int file_contains(const char *path, const char *needle) {
     FILE *f = fopen(path, "rb");
     char buf[4096];
-    size_t n;
-    if (!f)
+    char prev[1024];
+    size_t plen = 0u;
+    size_t nlen = strlen(needle);
+    int found = 0;
+    if (!f || nlen == 0u) {
+        if (f)
+            fclose(f);
         return 0;
-    n = fread(buf, 1, sizeof(buf) - 1, f);
+    }
+    if (nlen >= sizeof(prev))
+        nlen = sizeof(prev) - 1u;
+    while (!found) {
+        size_t n = fread(buf, 1u, sizeof(buf) - 1u, f);
+        if (n == 0u)
+            break;
+        buf[n] = '\0';
+        if (plen) {
+            char tmp[1024 + 4096];
+            memcpy(tmp, prev, plen);
+            memcpy(tmp + plen, buf, n + 1u);
+            if (strstr(tmp, needle) != NULL)
+                found = 1;
+        } else if (strstr(buf, needle) != NULL) {
+            found = 1;
+        }
+        /* хвост для совпадений на границе чанков */
+        {
+            size_t keep = nlen - 1u;
+            if (keep >= sizeof(buf))
+                keep = sizeof(buf) - 1u;
+            if (n < keep)
+                keep = n;
+            memmove(prev, buf + (n - keep), keep);
+            plen = keep;
+            prev[plen] = '\0';
+        }
+    }
     fclose(f);
-    buf[n] = '\0';
-    return strstr(buf, needle) != NULL;
+    return found;
 }
 
 int main(void) {
@@ -340,6 +372,178 @@ int main(void) {
         app_flight_log_close(&fl);
         CHECK(file_contains(csv1, "# event=end reason=restart rows=1"), "seg1 end reason");
         CHECK(file_contains(csv, "# event=start segment=2"), "seg2 start event");
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 8) T-182: короткий полёт (< min_flight_ms) не сохраняется и не создаёт папку. */
+    {
+        char root[400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "short: begin");
+        for (i = 1; i < 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "short: sample");
+        }
+        CHECK(fl.session_open == 0, "short: session materialized before 3 s");
+        CHECK(fl.session_dir[0] == '\0', "short: session dir allocated before 3 s");
+        CHECK(app_flight_log_flight_end(&fl, 2999u, "disarm") == 0, "short: not saved");
+        CHECK(fl.session_open == 0 && !fl.flight_open, "short: flags after discard");
+        app_flight_log_close(&fl);
+    }
+
+    /* 9) T-182: полёт >= 3 с: папка создаётся только на пороге, строки первых 3 с
+     *    не теряются; DISARM немедленно закрывает/фиксирует CSV и meta.json. */
+    {
+        char root[400];
+        char dir[1300];
+        char csv[1400];
+        char meta[1400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "long: begin");
+        for (i = 1; i < 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "long: sample pre");
+        }
+        CHECK(fl.session_open == 0, "long: materialized too early");
+        {
+            app_flight_log_row r = make_row(3000u);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "long: sample threshold");
+        }
+        CHECK(fl.session_open == 1 && fl.segment_open == 1, "long: session at 3000 ms");
+        CHECK(count_data_rows(fl.csv_path) == 3001, "long: buffered first 3 s flushed");
+        {
+            app_flight_log_row r = make_row(3500u);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "long: sample 3500");
+        }
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        snprintf(csv, sizeof(csv), "%s", fl.csv_path);
+        snprintf(meta, sizeof(meta), "%s", fl.meta_path);
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "long: saved");
+        CHECK(fl.session_open == 0 && !app_flight_log_segment_is_open(&fl),
+              "long: closed on disarm");
+        CHECK(file_contains(csv, "# event=end reason=disarm rows=3002"),
+              "long: end event on disarm");
+        CHECK(file_contains(meta, "\"closed\": true"), "long: meta closed");
+        CHECK(file_contains(meta, "\"duration_ms\": 3500"), "long: meta duration");
+        CHECK(file_contains(meta, "\"t_ms_origin\": \"ARM\""), "long: meta origin");
+        CHECK(file_contains(meta, "\"end_reason\": \"disarm\""), "long: meta end_reason");
+        app_flight_log_close(&fl);
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 10) T-182: повторный полёт в одном запуске => отдельная папка. */
+    {
+        char root[400];
+        char dir1[1300];
+        char dir2[1300];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "multi: begin1");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "multi: end1");
+        snprintf(dir1, sizeof(dir1), "%s", fl.session_dir);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "multi: begin2");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "multi: end2");
+        snprintf(dir2, sizeof(dir2), "%s", fl.session_dir);
+        CHECK(strcmp(dir1, dir2) != 0, "multi: same dir for two flights");
+        app_flight_log_close(&fl);
+        remove_session_dir(dir1);
+        remove_session_dir(dir2);
+        remove_root(root);
+    }
+
+    /* 11) T-182: restart сохраняет сессию, следующий полёт — flight_2.csv. */
+    {
+        char root[400];
+        char dir[1300];
+        char csv2[1400];
+        char meta[1400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "restartseg: begin1");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_restart(&fl, 3500u) == 1, "restartseg: restart1");
+        CHECK(fl.session_open == 1 && fl.restart_pending == 1, "restartseg: session kept");
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "restartseg: begin2");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_segment_is_open(&fl) == 1, "restartseg: seg2 open");
+        snprintf(csv2, sizeof(csv2), "%s", fl.csv_path);
+        snprintf(meta, sizeof(meta), "%s", fl.meta_path);
+        CHECK(strstr(csv2, "flight_2.csv") != NULL, "restartseg: second segment name");
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "restartseg: end2");
+        CHECK(file_contains(csv2, "# event=end reason=disarm"), "restartseg: csv2 end");
+        CHECK(file_contains(meta, "\"segments\": 2"), "restartseg: meta segments=2");
+        app_flight_log_close(&fl);
         remove_session_dir(dir);
         remove_root(root);
     }

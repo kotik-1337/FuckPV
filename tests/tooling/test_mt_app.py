@@ -2560,10 +2560,10 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(not (t165_ui / "output").exists(),
               "T-165 UI toggle: output created without a flight (must not)")
 
-    # Перезагрузка ON: stage4 создаёт output/logs/<date>/flight.csv + meta.json.
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    # Перезагрузка ON: длинный полёт (T-182, >=3 с) создаёт output/logs/<date>/flight.csv+meta.
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--settings", str(ui_settings)],
-            t165_ui, timeout=120)
+            t165_ui, timeout=180)
     out = r.stdout
     chk.check(r.returncode == 0, f"T-165 ON reload rc={r.returncode}: {r.stderr.strip()[:200]}")
     chk.check("settings_source=loaded" in out and "settings_flight_log=1" in out and
@@ -2612,9 +2612,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # Явные CLI-флаги важнее настройки OFF: --flight-log включает, --no-flight-log
     # выключает даже при ON.
     logroot_cli = work / "t165_cli_logs"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--settings", str(ui_settings),
-             f"--flight-log={logroot_cli}"], work, timeout=120)
+             f"--flight-log={logroot_cli}"], work, timeout=180)
     out = r.stdout
     chk.check(r.returncode == 0 and "FLIGHT_LOG_CONFIG enabled=1 csv=1" in out and
               "source=cli" in out and "FLIGHT_LOG path=" in out and logroot_cli.is_dir(),
@@ -2627,9 +2627,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "source=cli" in out and "FLIGHT_LOG path=" not in out,
               "T-165 CLI --no-flight-log: did not disable log")
     logroot_on = work / "t165_cli_on_setting"
-    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--settings", str(ui_settings),
-             f"--flight-log={logroot_on}"], work, timeout=120)
+             f"--flight-log={logroot_on}"], work, timeout=180)
     chk.check(r.returncode == 0 and logroot_on.is_dir(),
               "T-165 CLI --flight-log=<dir>: explicit dir failed")
     # ON + --no-flight-log: отключает CSV даже при включённой настройке.
@@ -2645,6 +2645,53 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "FLIGHT_LOG_CONFIG enabled=0 csv=0" in out and
               "FLIGHT_LOG path=" not in out and not (t165_on_nocl / "output").exists(),
               "T-165 ON + --no-flight-log: CLI did not override setting")
+
+    # T-181: в BF-сборке модуль памяти Blackbox/FLASHFS (W25Q128, 16 МиБ) виден
+    # Configurator'у (MSP_DATAFLASH_SUMMARY, cmd 70) всегда — при OFF и ON.
+    if args.fc_backend == "betaflight":
+        for tag, fl_val in (("off", 0), ("on", 1)):
+            sub = work / f"t181_dataflash_{tag}"
+            sub.mkdir(parents=True, exist_ok=True)
+            fl_settings = sub / "settings_ui.json"
+            fl_settings.write_text(
+                '{"format_version": 1, "flight_log": %d}\n' % fl_val, encoding="utf-8")
+            sp = StreamProc([app, "--headless", "--scenario", "bf-bridge-tabs",
+                             "--frames", "260", "--width", "640", "--height", "360",
+                             "--settings", str(fl_settings), "--bf-bridge-port", "0"], sub)
+            port = bf_bridge_extract_port("", 20.0, sp)
+            chk.check(port > 0, f"T-181 dataflash {tag}: bridge start not logged (port={port})")
+            if port > 0:
+                try:
+                    sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+                    sock.settimeout(0.2)
+                    r = msp_wait_reply(sock, 1)
+                    chk.check(r is not None and r[0] == 0x3E,
+                              f"T-181 dataflash {tag}: API failed ({r!r})")
+                    rep = msp_wait_reply(sock, 70)
+                    chk.check(rep is not None and rep[0] == 0x3E,
+                              f"T-181 dataflash {tag}: MSP_DATAFLASH_SUMMARY missing ({rep!r})")
+                    if rep is not None and rep[0] == 0x3E:
+                        payload = rep[1]
+                        chk.check(len(payload) >= 13,
+                                  f"T-181 dataflash {tag}: payload len={len(payload)}")
+                        if len(payload) >= 13:
+                            flags = payload[0]
+                            sectors = int.from_bytes(payload[1:5], "little")
+                            total = int.from_bytes(payload[5:9], "little")
+                            used = int.from_bytes(payload[9:13], "little")
+                            chk.check((flags & 0x02) != 0,
+                                      f"T-181 dataflash {tag}: supported flag=0x{flags:02x}")
+                            chk.check(sectors > 0, f"T-181 dataflash {tag}: sectors={sectors}")
+                            chk.check(total == 16 * 1024 * 1024,
+                                      f"T-181 dataflash {tag}: total={total} (want 16 MiB)")
+                            chk.check(used <= total, f"T-181 dataflash {tag}: used={used}")
+                    sock.close()
+                except OSError as exc:
+                    chk.check(False, f"T-181 dataflash {tag}: TCP failed: {exc}")
+            rc_d, out_d = sp.finish(timeout=30.0)
+            chk.check(rc_d == 0, f"T-181 dataflash {tag}: rc={rc_d}")
+            chk.check("settings_flight_log=%d" % fl_val in out_d,
+                      f"T-181 dataflash {tag}: setting not applied")
 
     bad_dir = work / "bad_settings"
     bad_dir.mkdir(parents=True, exist_ok=True)
