@@ -43,6 +43,7 @@ typedef struct {
     uint64_t max_rows;        /* лимит строк на сегмент (0 => дефолт) */
     uint32_t min_flight_ms;   /* T-182: минимальная длительность полёта для сохранения */
     const char *blackbox_out; /* явный путь .bbl (опционально) */
+    int autotest;             /* 1 — лог снят автоматическим тестом (--autotest) */
 } app_flight_log_cfg;
 
 typedef struct {

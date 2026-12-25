@@ -57,9 +57,10 @@ static unsigned char *g_bf_snap[BF_HOST_MAX_DATA_REGIONS];
 static size_t g_bf_snap_size[BF_HOST_MAX_DATA_REGIONS];
 static int g_bf_snap_ready;
 
-/* T-133: тестовый переключатель air mode (0 = штатный BF, 1 = выключить).
- * Меняется только через fc_parity_bf_set_airmode() до fc_create/fc_reset. */
-static uint8_t g_parity_disable_airmode;
+/* T-133 + PO 2026-12-25: air mode в BF-сборке выключен по умолчанию
+ * (как в cleanroom/паритетном профиле). Можно включить через
+ * fc_parity_bf_set_airmode(1) до fc_create/fc_reset. */
+static uint8_t g_parity_disable_airmode = 1u;
 
 /* T-147: NVM BF Configurator (снимок PG-реестра). Хранится в fc_betaflight.c
  * (секция модуля fc_sitl, не bf_data/bf_bss), поэтому переживает bf_mem_reset()

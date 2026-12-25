@@ -186,6 +186,7 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
         return;
     fprintf(f, "{\n  \"format_version\": %d,\n", APP_FLIGHT_LOG_FORMAT_VERSION);
     fprintf(f, "  \"kind\": \"flight_log_csv\",\n");
+    fprintf(f, "  \"autotest\": %s,\n", fl->cfg.autotest ? "true" : "false");
     fprintf(f, "  \"created_utc\": ");
     fl_json_str(f, fl->created_utc);
     fprintf(f, ",\n  \"timezone\": \"UTC\",\n");
@@ -324,6 +325,8 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
         setvbuf(fl->fp, fl->iobuf, _IOFBF, FL_IOBUF_BYTES);
     fprintf(fl->fp, "# format_version=%d\n", APP_FLIGHT_LOG_FORMAT_VERSION);
     fprintf(fl->fp, "# kind=flight_log_csv\n");
+    if (fl->cfg.autotest)
+        fprintf(fl->fp, "# autotest=1\n");
     fprintf(fl->fp, "# t_ms_origin=ARM\n");
     fprintf(fl->fp, "# backend=%s\n", fl->backend[0] ? fl->backend : "unknown");
     fprintf(fl->fp, "# app_version=%s\n", fl->app_version[0] ? fl->app_version : "unknown");
