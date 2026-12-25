@@ -317,7 +317,7 @@ static void destroy_linux_backend(mt_gl_context* ctx) {
     ctx->backend = 0;
 }
 
-static int try_egl(mt_gl_context* ctx) {
+static int try_egl(mt_gl_context* ctx, int width, int height) {
     static const char* const egl_names[] = { "libEGL.so.1", "libEGL.so", NULL };
     static const char* const gl_names[] = { "libGL.so.1", "libGL.so", NULL };
     static const int cfg_pb[] = {
@@ -333,7 +333,7 @@ static int try_egl(mt_gl_context* ctx) {
         0x3025, 24,
         0x3038
     };
-    static const int pbuf_attrs[] = { 0x3057, 1, 0x3056, 1, 0x3038 };
+    int pbuf_attrs[5];
     static const int ctx_attrs[] = { 0x3098, 2, 0x30FB, 1, 0x3038 };
     void* lib = dlopen_first(egl_names);
     void* lib_gl = NULL;
@@ -433,6 +433,11 @@ static int try_egl(mt_gl_context* ctx) {
             if (p_terminate) p_terminate(dpy);
             continue;
         }
+        pbuf_attrs[0] = 0x3057; /* EGL_WIDTH */
+        pbuf_attrs[1] = width;
+        pbuf_attrs[2] = 0x3056; /* EGL_HEIGHT */
+        pbuf_attrs[3] = height;
+        pbuf_attrs[4] = 0x3038; /* EGL_NONE */
         if (p_create_pbuffer) surf = p_create_pbuffer(dpy, cfg, pbuf_attrs);
         c = p_create_context(dpy, cfg, NULL, ctx_attrs);
         if (!c) c = p_create_context(dpy, cfg, NULL, NULL);
@@ -472,7 +477,7 @@ static int try_egl(mt_gl_context* ctx) {
     return 0;
 }
 
-static int try_glx(mt_gl_context* ctx) {
+static int try_glx(mt_gl_context* ctx, int width, int height) {
     static const char* const x11_names[] = { "libX11.so.6", "libX11.so", NULL };
     static const char* const gl_names[] = { "libGL.so.1", "libGL.so", NULL };
     static const int fb_attrs[] = {
@@ -482,11 +487,7 @@ static int try_glx(mt_gl_context* ctx) {
         8, 8, 9, 8, 10, 8, 11, 8, 12, 24, /* RGBA/depth sizes */
         0
     };
-    static const int pbuf_attrs[] = {
-        0x8041, 1, /* GLX_PBUFFER_WIDTH */
-        0x8042, 1, /* GLX_PBUFFER_HEIGHT */
-        0
-    };
+    int pbuf_attrs[5];
     void* lib_x11 = dlopen_first(x11_names);
     void* lib_gl = dlopen_first(gl_names);
     void* (*p_open_display)(const char*) = NULL;
@@ -558,6 +559,11 @@ static int try_glx(mt_gl_context* ctx) {
     }
     {
         void* fbconfig = fbc[0];
+        pbuf_attrs[0] = 0x8041; /* GLX_PBUFFER_WIDTH */
+        pbuf_attrs[1] = width;
+        pbuf_attrs[2] = 0x8042; /* GLX_PBUFFER_HEIGHT */
+        pbuf_attrs[3] = height;
+        pbuf_attrs[4] = 0;
         pbuf = p_create_pbuffer(dpy, fbconfig, pbuf_attrs);
         if (p_free) p_free(fbc);
         if (pbuf == 0ul) {
@@ -836,16 +842,20 @@ mt_status mt_gl_create(mt_window* w, const mt_gl_desc* d, mt_gl_context** out) {
         ctx->rc = rc;
     }
 #else /* MT_PLAT_LINUX */
-    (void)w;
-    if (!try_egl(ctx)) {
-        if (!try_glx(ctx)) {
-            destroy_linux_backend(ctx);
-            if (g_platform_error[0] == '\0') {
-                plat_set_error(
-                    "no EGL/GLX OpenGL context available (libEGL/libGL/X11)");
+    {
+        int win_w = (w && w->width > 0) ? w->width : 640;
+        int win_h = (w && w->height > 0) ? w->height : 360;
+        if (!try_egl(ctx, win_w, win_h)) {
+            if (!try_glx(ctx, win_w, win_h)) {
+                destroy_linux_backend(ctx);
+                if (g_platform_error[0] == '\0') {
+                    plat_set_error(
+                        "no EGL/GLX OpenGL context available "
+                        "(libEGL/libGL/X11)");
+                }
+                free(ctx);
+                return MT_ERR_CONFIG;
             }
-            free(ctx);
-            return MT_ERR_CONFIG;
         }
     }
     g_active_ctx = ctx;
