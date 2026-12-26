@@ -160,8 +160,11 @@ static void test_throttle_table(void) {
         fc_outputs out;
         memset(&out, 0, sizeof(out));
         arm(c, &t);
+        /* T-189: таблица проверяется в установившемся режиме. После шага газа
+         * throttle-boost HPF (15 Гц, 0.5× при boost 5 %) затухает ~exp(-t/10.6мс);
+         * 300 тиков (37.5 мс) оставляли остаток ~0.006 motor_cmd на шаге 50 %. */
         run_rc(c, &t, us_table[i], FC_PARITY_RC_CENTER_US, FC_PARITY_RC_CENTER_US,
-               FC_PARITY_RC_CENTER_US, 300u, &out);
+               FC_PARITY_RC_CENTER_US, 1000u, &out);
         float sum = 0.0f;
         const uint64_t n = 64u;
         for (uint64_t k = 0; k < n; k++) {
@@ -212,18 +215,44 @@ static void test_centers(void) {
              * проверяется только момент от стика. */
             run_rc(c, &t, 1000u, stick[0], stick[1], stick[2], 200u, &out);
             const float mom = motor_moment(&out, axis);
+#if defined(MT_FC_BACKEND_BETAFLIGHT)
+            float exact_bf[4];
+            bf_host_motor_float_get(exact_bf);
+            fc_outputs exact_out;
+            memset(&exact_out, 0, sizeof(exact_out));
+            /* BF order RR,FR,RL,FL -> контракт FR,RL,FL,RR (как в fc_betaflight.c). */
+            exact_out.motor_cmd[0] = exact_bf[1] * 0.001f;
+            exact_out.motor_cmd[1] = exact_bf[2] * 0.001f;
+            exact_out.motor_cmd[2] = exact_bf[3] * 0.001f;
+            exact_out.motor_cmd[3] = exact_bf[0] * 0.001f;
+            const float mom_exact = motor_moment(&exact_out, axis);
+#else
+            const float mom_exact = mom;
+#endif
             const int inside =
                 off >= -(int)FC_PARITY_RC_DEADBAND_US && off <= (int)FC_PARITY_RC_DEADBAND_US;
             /* T-092: высокий канал pitch (положительное смещение) => нос вниз. */
             const int want_sign = (axis == 1) ? -((off > 0) - (off < 0)) : ((off > 0) - (off < 0));
-            printf("CENTER backend=%s axis=%d off=%+d moment=%+.5f inside=%d\n", BACKEND_NAME, axis,
-                   (int)off, mom, inside);
+            printf("CENTER backend=%s axis=%d off=%+d moment=%+.5f exact=%+.5f inside=%d\n",
+                   BACKEND_NAME, axis, (int)off, mom, mom_exact, inside);
             if (inside) {
                 CHECK(mom < 0.006f && mom > -0.006f, "center deadband -> zero moment");
             } else {
-                CHECK(want_sign != 0 &&
-                          ((mom > 0.0005f && want_sign > 0) || (mom < -0.0005f && want_sign < 0)),
+                /* T-189: BF motor_cmd квантуется в int16 µs (усечение); при ±5 мкс
+                 * на idle разница <1 мкс может обнулиться. Знак момента проверяем по
+                 * точному float-выходу BF (bf_host_motor_float_get), а квантованный
+                 * motor_cmd — в пределах 1 мкс/мотор от точного (порог 4.5e-3). */
+                const float sign_mom = mom_exact;
+                CHECK(want_sign != 0 && ((sign_mom > 0.0005f && want_sign > 0) ||
+                                         (sign_mom < -0.0005f && want_sign < 0)),
                       "center offset -> signed moment");
+#if defined(MT_FC_BACKEND_BETAFLIGHT)
+                CHECK(NEAR(mom, mom_exact, 0.0045f),
+                      "BF quantized motor moment matches exact float within 1 us/motor");
+                CHECK(mom == 0.0f || ((mom > 0.0f) == (want_sign > 0)) ||
+                          (mom < 0.0f) == (want_sign < 0),
+                      "BF quantized motor moment sign agrees or quantizes to zero");
+#endif
             }
 #if defined(MT_FC_BACKEND_BETAFLIGHT)
             bf_host_state hs;
