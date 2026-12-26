@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "mt_api/core_math.h"
+#include "bf_host/fc_parity_class.h"
 
 #define FC_PARITY_PROFILE_VERSION 1u
 
@@ -145,8 +146,14 @@ typedef struct {
     uint16_t rx_rate_hz;    /* 250 (CRSF) */
 } fc_parity_profile;
 
-/* Дефолты BF 4.5.1 (и общий RC-профиль T-128). */
+/* Дефолты BF 4.5.1 (и общий RC-профиль T-128): baseline-профиль 5". */
 fc_parity_profile fc_parity_default(void);
+
+/* T-191: детерминированный профиль класса 3"/5"/7" (FC_DRONE_CLASS_*).
+ * 5" — в точности fc_parity_default(); 3"/7" отличаются PID/rates/FF/D_MIN/
+ * TPA/фильтрами (базовая раскладка механизма до тюнинга T-195). Неизвестный
+ * class_id трактуется как 5". */
+fc_parity_profile fc_parity_default_for_class(int class_id);
 
 /* Копия src с подстановкой дефолтов вместо нулевых полей. Возвращает 0 при
  * успехе, -1 при NULL-указателе/неизвестной версии. */

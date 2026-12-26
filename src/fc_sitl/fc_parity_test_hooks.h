@@ -12,6 +12,9 @@
 #ifndef FC_SITL_FC_PARITY_TEST_HOOKS_H
 #define FC_SITL_FC_PARITY_TEST_HOOKS_H
 
+#include "mt_api/fc_sitl.h"
+#include "fc_parity.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -22,6 +25,12 @@ void fc_parity_bf_set_airmode(int enabled);
 
 /* Фактическое состояние air mode в BF (1 = включён, 0 = выключен). */
 int fc_parity_bf_airmode_enabled(void);
+
+/* T-191: фактический профиль, применённый бэкендом (CR — собранный профиль
+ * класса+tune; BF — readback из PG после bf_host_parity_apply). Возвращают
+ * 0/-1. Реализуются только в соответствующей сборке fc_sitl. */
+int fc_parity_cr_profile_get(const fc_ctx *c, fc_parity_profile *out);
+int fc_parity_bf_profile_get(fc_parity_profile *out);
 
 #ifdef __cplusplus
 }

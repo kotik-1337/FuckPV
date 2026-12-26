@@ -779,9 +779,87 @@ int main(void) {
         CHECK(got.gyro_lpf_min_hz == 300.0f && got.gyro_lpf_max_hz == 600.0f &&
                   got.dterm_lpf_min_hz == 80.0f && got.dterm_lpf_max_hz == 160.0f,
               "T-189 filters unchanged by iterm_relax enum round-trip");
+        /* T-191: per-class профиль 3"/7" -> PG -> readback (полный round-trip). */
+        {
+            bf_host_parity_cfg c3 = bf_host_parity_default_for_class(FC_DRONE_CLASS_3IN);
+            bf_host_parity_apply(&c3);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 60.0f && got.rate[1] == 60.0f && got.rate[2] == 60.0f &&
+                      got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
+                  "T-191 BF 3in rates PG round-trip (7/60/0)");
+            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 50.0f &&
+                      got.pid_i[0] == 82.0f && got.pid_i[1] == 86.0f && got.pid_i[2] == 22.0f &&
+                      got.pid_d[0] == 42.0f && got.pid_d[1] == 48.0f && got.pid_d[2] == 0.0f &&
+                      got.pid_ff[0] == 125.0f && got.pid_ff[1] == 130.0f &&
+                      got.pid_ff[2] == 125.0f && got.d_min[0] == 32.0f && got.d_min[1] == 36.0f,
+                  "T-191 BF 3in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 60.0f && got.dterm_lpf_min_hz == 80.0f &&
+                      got.dterm_lpf_max_hz == 160.0f && got.dterm_lpf2_hz == 160.0f,
+                  "T-191 BF 3in TPA/D-term filters PG round-trip");
+
+            bf_host_parity_cfg c7 = bf_host_parity_default_for_class(FC_DRONE_CLASS_7IN);
+            bf_host_parity_apply(&c7);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 55.0f && got.rate[1] == 55.0f && got.rate[2] == 55.0f &&
+                      got.rc_rate[0] == 7.0f,
+                  "T-191 BF 7in rates PG round-trip (7/55/0)");
+            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 48.0f &&
+                      got.pid_i[0] == 90.0f && got.pid_i[1] == 95.0f && got.pid_i[2] == 25.0f &&
+                      got.pid_d[0] == 45.0f && got.pid_d[1] == 50.0f && got.pid_d[2] == 0.0f &&
+                      got.pid_ff[0] == 130.0f && got.pid_ff[1] == 135.0f &&
+                      got.pid_ff[2] == 130.0f && got.d_min[0] == 35.0f && got.d_min[1] == 40.0f,
+                  "T-191 BF 7in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 60.0f && got.gyro_lpf_min_hz == 200.0f &&
+                      got.gyro_lpf_max_hz == 400.0f && got.gyro_lpf2_hz == 400.0f &&
+                      got.dterm_lpf_min_hz == 70.0f && got.dterm_lpf_max_hz == 140.0f &&
+                      got.dterm_lpf2_hz == 140.0f,
+                  "T-191 BF 7in TPA/gyro/D-term filters PG round-trip");
+
+            bf_host_parity_cfg c5 = bf_host_parity_default_for_class(FC_DRONE_CLASS_5IN);
+            bf_host_parity_apply(&c5);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 67.0f && got.pid_p[0] == 45.0f && got.pid_i[2] == 20.0f &&
+                      got.pid_ff[1] == 125.0f,
+                  "T-191 BF 5in baseline PG round-trip unchanged");
+        }
         /* Вернуть дефолтный профиль: последующие тесты создают свежий ctx, но
          * PG обязаны остаться в каноническом состоянии. */
         bf_host_parity_apply(&default_snapshot);
+    }
+
+    /* T-191: фасад выбирает профиль класса по board.craft_name и применяет
+     * legacy cfg.tune одинаково с cleanroom. */
+    {
+        bf_host_parity_cfg got;
+        fc_config c3 = cfg;
+        strncpy(c3.board.craft_name, "FuckPV 3in", sizeof(c3.board.craft_name) - 1u);
+        c3.tune.pid_kp[0] = 0.16f; /* 0.08 * 2 -> 3in pid_p[0] 50*2 = 100 */
+        fc_ctx *fc3 = fc_create(&c3, NULL);
+        CHECK(fc3 != NULL, "T-191 BF create with 3in craft_name+tune");
+        if (fc3) {
+            memset(&got, 0, sizeof(got));
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 60.0f && got.pid_p[0] == 100.0f &&
+                      got.pid_p[1] == 52.0f && got.pid_i[0] == 82.0f,
+                  "T-191 BF facade applies 3in class profile and legacy tune x2");
+            fc_destroy(fc3);
+        }
+        fc_config c7 = cfg;
+        strncpy(c7.board.craft_name, "FuckPV 7in", sizeof(c7.board.craft_name) - 1u);
+        fc_ctx *fc7 = fc_create(&c7, NULL);
+        CHECK(fc7 != NULL, "T-191 BF create with 7in craft_name");
+        if (fc7) {
+            memset(&got, 0, sizeof(got));
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 55.0f && got.pid_p[2] == 48.0f && got.pid_i[2] == 25.0f &&
+                      got.gyro_lpf_max_hz == 400.0f,
+                  "T-191 BF facade applies 7in class profile");
+            fc_destroy(fc7);
+        }
+        fc_config cbad = cfg;
+        cbad.tune.pid_kp[0] = -1.0f;
+        CHECK(fc_validate_config(&cbad, NULL, 0u) != 0,
+              "T-191 BF validate_config rejects invalid tune like cleanroom");
     }
 
     /* ---- T-131: ARM/газ и таблица газ -> мотор -------------------------- */

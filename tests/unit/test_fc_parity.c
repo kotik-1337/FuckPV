@@ -5,6 +5,7 @@
  * детерминированный шаг контроллера (моторный выход в [idle, 1]).
  */
 #include "fc_parity.h"
+#include "fc_parity_tune.h"
 #include "bf_host/fc_parity_bf_defaults.h"
 
 #include <stdio.h>
@@ -377,15 +378,212 @@ static void test_t189_control_profile_fixes(void) {
            "mixer LEGACY/QUADX + airmode-off scaling apply/readback\n");
 }
 
-/* T-188/T-190: остаточные расхождения вне T-189 фиксируются явно,
- * без маскирования. */
+/* T-191: per-class профиль 3"/5"/7" (PID/rates/FF/D_MIN/TPA/фильтры) и
+ * единое применение legacy cfg.tune в CR и BF. */
+static void check_class_sync(const fc_parity_profile *p, const bf_host_parity_cfg *b,
+                             int class_id) {
+    char m[96];
+#define SYNC_M(cond, what)                                                                         \
+    do {                                                                                           \
+        snprintf(m, sizeof(m), "T-191 class %d sync %s", class_id, what);                          \
+        CHECK(cond, m);                                                                            \
+    } while (0)
+    SYNC_M(p->struct_size == (uint32_t)sizeof(*p) &&
+               b->struct_size == (uint32_t)sizeof(*b) && p->version == b->version,
+           "struct/version");
+    SYNC_M(p->rates_type == b->rates_type, "rates_type");
+    for (int i = 0; i < 3; i++) {
+        SYNC_M(p->rc_rate[i] == b->rc_rate[i], "rc_rate");
+        SYNC_M(p->rate[i] == b->rate[i], "rate");
+        SYNC_M(p->expo[i] == b->expo[i], "expo");
+        SYNC_M(p->rate_limit[i] == b->rate_limit[i], "rate_limit");
+        SYNC_M(p->pid_p[i] == b->pid_p[i], "pid_p");
+        SYNC_M(p->pid_i[i] == b->pid_i[i], "pid_i");
+        SYNC_M(p->pid_d[i] == b->pid_d[i], "pid_d");
+        SYNC_M(p->pid_ff[i] == b->pid_ff[i], "pid_ff");
+        SYNC_M(p->d_min[i] == b->d_min[i], "d_min");
+        SYNC_M(p->rc_trim_us[i] == b->rc_trim_us[i], "rc_trim_us");
+    }
+    SYNC_M(p->iterm_relax == b->iterm_relax && p->iterm_relax_type == b->iterm_relax_type &&
+               p->iterm_relax_cutoff_hz == b->iterm_relax_cutoff_hz,
+           "iterm_relax");
+    SYNC_M(p->tpa_mode == b->tpa_mode && p->tpa_rate_pct == b->tpa_rate_pct &&
+               p->tpa_breakpoint_us == b->tpa_breakpoint_us &&
+               p->tpa_low_rate_pct == b->tpa_low_rate_pct &&
+               p->tpa_low_breakpoint_us == b->tpa_low_breakpoint_us &&
+               p->tpa_low_always == b->tpa_low_always,
+           "tpa");
+    SYNC_M(p->anti_gravity == b->anti_gravity && p->anti_gravity_gain == b->anti_gravity_gain &&
+               p->anti_gravity_cutoff_hz == b->anti_gravity_cutoff_hz &&
+               p->anti_gravity_p_gain == b->anti_gravity_p_gain,
+           "anti_gravity");
+    SYNC_M(p->airmode_off_mix_scaling == b->airmode_off_mix_scaling, "airmode_off_mix_scaling");
+    SYNC_M(p->gyro_lpf_min_hz == b->gyro_lpf_min_hz && p->gyro_lpf_max_hz == b->gyro_lpf_max_hz &&
+               p->gyro_lpf_expo == b->gyro_lpf_expo && p->gyro_lpf2_hz == b->gyro_lpf2_hz,
+           "gyro filters");
+    SYNC_M(p->dterm_lpf_min_hz == b->dterm_lpf_min_hz &&
+               p->dterm_lpf_max_hz == b->dterm_lpf_max_hz &&
+               p->dterm_lpf_expo == b->dterm_lpf_expo && p->dterm_lpf2_hz == b->dterm_lpf2_hz,
+           "dterm filters");
+    SYNC_M(p->d_min_gain == b->d_min_gain && p->d_min_advance == b->d_min_advance &&
+               p->dyn_lpf == b->dyn_lpf && p->use_d_min == b->use_d_min,
+           "d_min/flags");
+    SYNC_M(p->rc_smoothing_mode == b->rc_smoothing_mode &&
+               p->rc_smoothing_auto_factor == b->rc_smoothing_auto_factor &&
+               p->rc_smoothing_setpoint_cutoff_hz == b->rc_smoothing_setpoint_cutoff_hz &&
+               p->rc_smoothing_throttle_cutoff_hz == b->rc_smoothing_throttle_cutoff_hz &&
+               p->rc_smoothing_feedforward_cutoff_hz == b->rc_smoothing_feedforward_cutoff_hz,
+           "rc_smoothing");
+    SYNC_M(p->feedforward_smooth_pct == b->feedforward_smooth_pct &&
+               p->feedforward_jitter == b->feedforward_jitter &&
+               p->feedforward_boost == b->feedforward_boost &&
+               p->feedforward_max_rate_pct == b->feedforward_max_rate_pct,
+           "feedforward");
+    SYNC_M(p->yaw_lpf_hz == b->yaw_lpf_hz && p->pid_sum_limit == b->pid_sum_limit &&
+               p->pid_sum_limit_yaw == b->pid_sum_limit_yaw && p->iterm_limit == b->iterm_limit &&
+               p->iterm_windup_pct == b->iterm_windup_pct,
+           "limits");
+    SYNC_M(p->throttle_boost == b->throttle_boost &&
+               p->throttle_boost_pct == b->throttle_boost_pct &&
+               p->throttle_boost_cutoff_hz == b->throttle_boost_cutoff_hz,
+           "throttle boost");
+    SYNC_M(p->mincheck_us == b->mincheck_us && p->minthrottle_us == b->minthrottle_us &&
+               p->maxthrottle_us == b->maxthrottle_us && p->mincommand_us == b->mincommand_us &&
+               p->motor_idle == b->motor_idle && p->motor_range == b->motor_range &&
+               p->sag_compensation == b->sag_compensation && p->rc_center_us == b->rc_center_us &&
+               p->rc_deadband_us == b->rc_deadband_us && p->rx_rate_hz == b->rx_rate_hz,
+           "rc/throttle/motor");
+#undef SYNC_M
+}
+
+static void test_t191_class_profiles(void) {
+    char err[128] = {0};
+    CHECK(fc_parity_class_from_craft_name("FuckPV 3in") == FC_DRONE_CLASS_3IN,
+          "T-191 craft_name 3in -> class 3");
+    CHECK(fc_parity_class_from_craft_name("FuckPV 5in") == FC_DRONE_CLASS_5IN,
+          "T-191 craft_name 5in -> class 5");
+    CHECK(fc_parity_class_from_craft_name("FuckPV 7in") == FC_DRONE_CLASS_7IN,
+          "T-191 craft_name 7in -> class 7");
+    CHECK(fc_parity_class_from_craft_name("custom") == FC_DRONE_CLASS_5IN,
+          "T-191 unknown craft_name -> baseline 5in");
+    CHECK(fc_parity_class_from_craft_name(NULL) == FC_DRONE_CLASS_5IN,
+          "T-191 NULL craft_name -> baseline 5in");
+    CHECK(strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_3IN), "FuckPV 3in") == 0 &&
+              strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_5IN), "FuckPV 5in") == 0 &&
+              strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_7IN), "FuckPV 7in") == 0,
+          "T-191 canonical craft names");
+    CHECK(fc_parity_class_from_prop_diameter_m(0.0762f) == FC_DRONE_CLASS_3IN &&
+              fc_parity_class_from_prop_diameter_m(0.12954f) == FC_DRONE_CLASS_5IN &&
+              fc_parity_class_from_prop_diameter_m(0.1778f) == FC_DRONE_CLASS_7IN &&
+              fc_parity_class_from_prop_diameter_m(0.0f) == FC_DRONE_CLASS_5IN,
+          "T-191 class from preset prop diameter");
+
+    fc_parity_profile p5 = fc_parity_default();
+    fc_parity_profile p5b = fc_parity_default_for_class(FC_DRONE_CLASS_5IN);
+    fc_parity_profile p3 = fc_parity_default_for_class(FC_DRONE_CLASS_3IN);
+    fc_parity_profile p7 = fc_parity_default_for_class(FC_DRONE_CLASS_7IN);
+    fc_parity_profile p_unknown = fc_parity_default_for_class(99);
+    CHECK(memcmp(&p5, &p5b, sizeof(p5)) == 0, "T-191 5in baseline == fc_parity_default");
+    CHECK(memcmp(&p5, &p_unknown, sizeof(p5)) == 0, "T-191 unknown class -> baseline 5in");
+    CHECK(fc_parity_validate(&p3, err, sizeof(err)) == 0, "T-191 3in profile valid");
+    CHECK(fc_parity_validate(&p7, err, sizeof(err)) == 0, "T-191 7in profile valid");
+
+    /* 3": rates 600 dps (7/60/0), PID 50/52/50 82/86/22 42/48/0, FF 125/130/125,
+     * D_MIN 32/36/0, TPA 60%, D-term 80/160/5 LPF2 160. */
+    CHECK(p3.rate[0] == 60.0f && p3.rate[1] == 60.0f && p3.rate[2] == 60.0f &&
+              p3.rc_rate[0] == 7.0f && p3.rate_limit[0] == 1998.0f,
+          "T-191 3in rates 7/60/0, limit 1998");
+    CHECK(fc_parity_rates_actual_dps(0, 1.0f, &p3) > 599.9f &&
+              fc_parity_rates_actual_dps(0, 1.0f, &p3) < 600.1f,
+          "T-191 3in full stick = 600 dps");
+    CHECK(p3.pid_p[0] == 50.0f && p3.pid_p[1] == 52.0f && p3.pid_p[2] == 50.0f &&
+              p3.pid_i[0] == 82.0f && p3.pid_i[1] == 86.0f && p3.pid_i[2] == 22.0f &&
+              p3.pid_d[0] == 42.0f && p3.pid_d[1] == 48.0f && p3.pid_d[2] == 0.0f &&
+              p3.pid_ff[0] == 125.0f && p3.pid_ff[1] == 130.0f && p3.pid_ff[2] == 125.0f &&
+              p3.d_min[0] == 32.0f && p3.d_min[1] == 36.0f && p3.d_min[2] == 0.0f,
+          "T-191 3in PID/FF/D_MIN");
+    CHECK(p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_min_hz == 80.0f &&
+              p3.dterm_lpf_max_hz == 160.0f && p3.dterm_lpf2_hz == 160.0f,
+          "T-191 3in TPA/D-term filters");
+
+    /* 7": rates 550 dps (7/55/0), PID 50/52/48 90/95/25 45/50/0, FF 130/135/130,
+     * D_MIN 35/40/0, TPA 60%, gyro 200/400/5 LPF2 400, D-term 70/140/5 LPF2 140. */
+    CHECK(p7.rate[0] == 55.0f && p7.rate[1] == 55.0f && p7.rate[2] == 55.0f &&
+              p7.rc_rate[0] == 7.0f && p7.rate_limit[0] == 1998.0f,
+          "T-191 7in rates 7/55/0, limit 1998");
+    CHECK(fc_parity_rates_actual_dps(0, 1.0f, &p7) > 549.9f &&
+              fc_parity_rates_actual_dps(0, 1.0f, &p7) < 550.1f,
+          "T-191 7in full stick = 550 dps");
+    CHECK(p7.pid_p[0] == 50.0f && p7.pid_p[1] == 52.0f && p7.pid_p[2] == 48.0f &&
+              p7.pid_i[0] == 90.0f && p7.pid_i[1] == 95.0f && p7.pid_i[2] == 25.0f &&
+              p7.pid_d[0] == 45.0f && p7.pid_d[1] == 50.0f && p7.pid_d[2] == 0.0f &&
+              p7.pid_ff[0] == 130.0f && p7.pid_ff[1] == 135.0f && p7.pid_ff[2] == 130.0f &&
+              p7.d_min[0] == 35.0f && p7.d_min[1] == 40.0f && p7.d_min[2] == 0.0f,
+          "T-191 7in PID/FF/D_MIN");
+    CHECK(p7.tpa_rate_pct == 60.0f && p7.gyro_lpf_min_hz == 200.0f &&
+              p7.gyro_lpf_max_hz == 400.0f && p7.gyro_lpf2_hz == 400.0f &&
+              p7.dterm_lpf_min_hz == 70.0f && p7.dterm_lpf_max_hz == 140.0f &&
+              p7.dterm_lpf2_hz == 140.0f,
+          "T-191 7in TPA/gyro/D-term filters");
+    CHECK(memcmp(&p3, &p7, sizeof(p3)) != 0 && memcmp(&p3, &p5, sizeof(p3)) != 0 &&
+              memcmp(&p7, &p5, sizeof(p7)) != 0,
+          "T-191 class profiles differ 3/5/7");
+
+    /* Синхронизация per-class дефолтов CR <-> BF поле-в-поле. */
+    const int classes[3] = {FC_DRONE_CLASS_3IN, FC_DRONE_CLASS_5IN, FC_DRONE_CLASS_7IN};
+    for (int k = 0; k < 3; k++) {
+        fc_parity_profile pc = fc_parity_default_for_class(classes[k]);
+        bf_host_parity_cfg bc = bf_host_parity_default_for_class(classes[k]);
+        check_class_sync(&pc, &bc, classes[k]);
+    }
+
+    /* T-191: legacy cfg.tune одинаково масштабирует профиль класса в CR и BF:
+     * pid_kp = 0.10 (legacy 0.08) -> x1.25; gyro 100 Гц -> x0.5;
+     * dterm 50 Гц -> x0.5. */
+    fc_tune_params t;
+    memset(&t, 0, sizeof(t));
+    t.pid_kp[0] = 0.10f;
+    t.gyro_lpf_hz = 100.0f;
+    t.dterm_lpf_hz = 50.0f;
+    CHECK(fc_parity_tune_valid(&t) == 1, "T-191 valid tune accepted by shared helper");
+    fc_tune_params tbad;
+    memset(&tbad, 0, sizeof(tbad));
+    tbad.pid_kp[0] = -0.1f;
+    CHECK(fc_parity_tune_valid(&tbad) == 0, "T-191 invalid tune rejected by shared helper");
+
+    fc_parity_profile p3t = p3;
+    bf_host_parity_cfg b3 = bf_host_parity_default_for_class(FC_DRONE_CLASS_3IN);
+    fc_parity_apply_legacy_tune(&t, p3t.pid_p, p3t.pid_i, p3t.pid_d, p3t.pid_ff,
+                                &p3t.gyro_lpf_min_hz, &p3t.gyro_lpf_max_hz, &p3t.dterm_lpf_min_hz,
+                                &p3t.dterm_lpf_max_hz);
+    fc_parity_apply_legacy_tune(&t, b3.pid_p, b3.pid_i, b3.pid_d, b3.pid_ff, &b3.gyro_lpf_min_hz,
+                                &b3.gyro_lpf_max_hz, &b3.dterm_lpf_min_hz, &b3.dterm_lpf_max_hz);
+    CHECK(p3t.pid_p[0] == 62.5f && p3t.pid_p[1] == 52.0f && p3t.pid_i[0] == 82.0f,
+          "T-191 tune scales 3in pid_p[0] x1.25 only");
+    CHECK(p3t.gyro_lpf_min_hz == 125.0f && p3t.gyro_lpf_max_hz == 250.0f,
+          "T-191 tune scales 3in gyro LPF x0.5");
+    CHECK(p3t.dterm_lpf_min_hz == 40.0f && p3t.dterm_lpf_max_hz == 80.0f,
+          "T-191 tune scales 3in dterm LPF x0.5");
+    CHECK(b3.pid_p[0] == p3t.pid_p[0] && b3.pid_p[1] == p3t.pid_p[1] &&
+              b3.pid_i[0] == p3t.pid_i[0] && b3.pid_d[0] == p3t.pid_d[0] &&
+              b3.pid_ff[0] == p3t.pid_ff[0] &&
+              b3.gyro_lpf_min_hz == p3t.gyro_lpf_min_hz &&
+              b3.gyro_lpf_max_hz == p3t.gyro_lpf_max_hz &&
+              b3.dterm_lpf_min_hz == p3t.dterm_lpf_min_hz &&
+              b3.dterm_lpf_max_hz == p3t.dterm_lpf_max_hz,
+          "T-191 tuned class profile identical CR<->BF");
+}
+
+/* T-188/T-190/T-191: остаточные расхождения фиксируются явно, без маскирования. */
 static void test_known_parity_diagnostics(void) {
     fc_parity_profile p = fc_parity_default();
     printf("DIAG T-190 gyro_overflow: CR and BF share latch 0.98*FSR trigger / "
            "0.925*FSR 50ms reset; FC_STATUS_GYRO_OVERFLOW bit 7\n");
     printf("DIAG T-190 dshot/rpm: motor_cmd tolerance <=1 us PWM quantization (BF int16), "
            "dshot=round(cmd*2047), motor_rpm=0 telemetry off / eRPM/pole_pairs on\n");
-    printf("DIAG T-190 remaining for T-191: per-class PID/rates/tune (cfg.tune), "
+    printf("DIAG T-191 fixed: per-class profiles 3\"/5\"/7\" (canonical craft_name) and "
+           "shared legacy cfg.tune apply in CR+BF; baseline 5in unchanged\n");
+    printf("DIAG T-191 remaining for T-195: tune final per-class PID/rates/FF/filters from logs; "
            "custom feedforward_transition/averaging not in profile v1\n");
     CHECK(p.throttle_boost_pct == 5.0f, "diag: profile throttle_boost_pct documented as 5");
     CHECK(p.iterm_relax == 1u && p.iterm_relax_type == 0u && p.tpa_mode == 0u,
@@ -591,6 +789,7 @@ int main(void) {
     test_defaults();
     test_default_matrix();
     test_t189_control_profile_fixes();
+    test_t191_class_profiles();
     test_known_parity_diagnostics();
     test_normalize_and_validate();
     test_formulas();

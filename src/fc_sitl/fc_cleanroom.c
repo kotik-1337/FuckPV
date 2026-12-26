@@ -25,6 +25,8 @@
 #include "bf_host/fc_rc_parity.h"
 #include "fonts/fc_osd_font_data.h"
 #include "fc_parity.h"
+#include "fc_parity_tune.h"
+#include "fc_parity_test_hooks.h"
 
 #include <string.h>
 
@@ -375,37 +377,18 @@ static void fc_disarm_state(fc_ctx *c) {
 
 /* T-130/ADR-040: legacy-поля cfg.tune (ADR-031) сохраняются как относительные
  * множители к профилю BF 4.5.1. Явные старые дефолты дают множитель 1.0,
- * поэтому "zero tune == explicit legacy defaults" продолжает выполняться. */
+ * поэтому "zero tune == explicit legacy defaults" продолжает выполняться.
+ * T-191: профиль выбирается по классу 3"/5"/7" из канонического
+ * board.craft_name (baseline 5" для любого другого имени); tune применяется
+ * тем же общим helper-ом, что и в Betaflight-бэкенде (fc_parity_tune.h). */
 static fc_parity_profile fc_build_parity_profile(const fc_config *cfg) {
-    fc_parity_profile p = fc_parity_default();
-    const fc_tune_params *t = &cfg->tune;
+    int class_id = fc_parity_class_from_craft_name(cfg->board.craft_name);
+    fc_parity_profile p = fc_parity_default_for_class(class_id);
     if (cfg->rx.rate_hz >= 50u && cfg->rx.rate_hz <= 1000u)
         p.rx_rate_hz = cfg->rx.rate_hz;
-    static const float def[4][3] = {{0.08f, 0.08f, 0.12f},
-                                    {0.20f, 0.20f, 0.30f},
-                                    {0.0008f, 0.0008f, 0.0005f},
-                                    {0.02f, 0.02f, 0.02f}};
-    const float *values[4] = {t->pid_kp, t->pid_ki, t->pid_kd, t->pid_kff};
-    float *targets[4] = {p.pid_p, p.pid_i, p.pid_d, p.pid_ff};
-    static const float limits[4] = {500.0f, 500.0f, 1000.0f, 1000.0f};
-    for (int k = 0; k < 4; k++) {
-        for (int i = 0; i < 3; i++) {
-            float v = values[k][i];
-            if (v > 0.0f) {
-                targets[k][i] *= v / def[k][i];
-                if (targets[k][i] > limits[k])
-                    targets[k][i] = limits[k];
-            }
-        }
-    }
-    float gyro_factor = (t->gyro_lpf_hz > 0.0f ? t->gyro_lpf_hz : 200.0f) / 200.0f;
-    if (t->gyro_lpf_q > 0.0f)
-        gyro_factor *= t->gyro_lpf_q / 0.70710678f;
-    p.gyro_lpf_min_hz = fc_clampf(p.gyro_lpf_min_hz * gyro_factor, 10.0f, 2000.0f);
-    p.gyro_lpf_max_hz = fc_clampf(p.gyro_lpf_max_hz * gyro_factor, p.gyro_lpf_min_hz, 3000.0f);
-    float dterm_factor = (t->dterm_lpf_hz > 0.0f ? t->dterm_lpf_hz : 100.0f) / 100.0f;
-    p.dterm_lpf_min_hz = fc_clampf(p.dterm_lpf_min_hz * dterm_factor, 10.0f, 2000.0f);
-    p.dterm_lpf_max_hz = fc_clampf(p.dterm_lpf_max_hz * dterm_factor, p.dterm_lpf_min_hz, 3000.0f);
+    fc_parity_apply_legacy_tune(&cfg->tune, p.pid_p, p.pid_i, p.pid_d, p.pid_ff,
+                                &p.gyro_lpf_min_hz, &p.gyro_lpf_max_hz, &p.dterm_lpf_min_hz,
+                                &p.dterm_lpf_max_hz);
     return p;
 }
 
@@ -830,6 +813,14 @@ void fc_destroy(fc_ctx *c) {
         return;
     }
     free(c);
+}
+
+/* T-191: приватный тестовый хук — фактически применённый профиль cleanroom. */
+int fc_parity_cr_profile_get(const fc_ctx *c, fc_parity_profile *out) {
+    if (!c || !out)
+        return -1;
+    *out = c->parity_profile;
+    return 0;
 }
 
 void fc_reset(fc_ctx *c, const fc_config *cfg) {
