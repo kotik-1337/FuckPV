@@ -42,6 +42,15 @@
 #define FC_PARITY_YAW_LIMIT_RPS 3.6f
 #define FC_PARITY_YAW_LIMIT_DPS 206.26481f /* 3.6 * 180/pi */
 
+/* T-190: единая семантика GYRO_OVERFLOW для CR<->BF (ADR-040).
+ * Триггер — любая ось > 0.98*FSR (тот же порог, что IMU-модель BF
+ * bf_imu_model.c и статус фасада FC_STATUS_GYRO_OVERFLOW); сброс — все оси
+ * < 0.925*FSR непрерывно > 50 мс (BF gyro.c GYRO_OVERFLOW_RESET_THRESHOLD/50ms).
+ * Пока флаг установлен, PID-термы обнуляются (BF pid.c). */
+#define FC_PARITY_GYRO_OVERFLOW_TRIGGER_FSR 0.98f
+#define FC_PARITY_GYRO_OVERFLOW_RESET_FSR 0.925f
+#define FC_PARITY_GYRO_OVERFLOW_RESET_US 50000u
+
 /* Флаги с дефолтом "вкл" кодируются троицей: 0 = принять дефолт,
  * 1 = явно вкл, 2 = явно выкл. Для флагов с дефолтом "выкл" 0/1 = выкл/вкл. */
 #define FC_PARITY_FLAG_DEFAULT 0u
@@ -277,9 +286,12 @@ void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);
 
 /* Один PID-цикл BF: RC -> рейты/FF/smoothing -> фильтры -> PID -> микшер.
  * gyro_bf_dps — гироскоп в BF-рамке, time_ms — виртуальное время (тик*0.125).
+ * gyro_overflow (T-190) — 1, если latched gyro overflow активен: PID-термы
+ * обнуляются как в BF pid.c (gyroOverflowDetected()).
  * Результат: motor_cmd в контрактном порядке моторов FR,RL,FL,RR. */
 void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const uint16_t rc_us[16],
                          uint8_t rx_new, const float gyro_bf_dps[3], uint32_t time_ms, float dT,
-                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3]);
+                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3],
+                         uint8_t gyro_overflow);
 
 #endif /* FC_SITL_FC_PARITY_H */

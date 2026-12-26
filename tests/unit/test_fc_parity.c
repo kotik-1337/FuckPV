@@ -372,23 +372,21 @@ static void test_t189_control_profile_fixes(void) {
 
     printf("DIAG T-189 fixed: throttle_boost factor=0.1*pct (5 -> 0.5); rate_limit=1998; "
            "iterm_relax RPY_INC roundtrip; tpa/rc_smoothing ranges BF-aligned\n");
-    printf("DIAG T-188/T-190 remaining: gyro_overflow status bit (CR never sets), "
-           "dshot/rpm quantization/telemetry, RC trim index/quantization, "
-           "airmode_off_mix_scaling/mixer_type apply-readback, scheduler jitter\n");
+    printf("DIAG T-190 fixed: GYRO_OVERFLOW/0x95 latch 0.98*FSR/0.925*FSR 50ms (CR+BF), "
+           "dshot/motor_rpm contract, RC trim AETR/deadband/CRSF, "
+           "mixer LEGACY/QUADX + airmode-off scaling apply/readback\n");
 }
 
 /* T-188/T-190: остаточные расхождения вне T-189 фиксируются явно,
  * без маскирования. */
 static void test_known_parity_diagnostics(void) {
     fc_parity_profile p = fc_parity_default();
-    printf("DIAG T-188 gyro_overflow: CR never sets FC_STATUS_GYRO_OVERFLOW "
-           "(fc_cleanroom.c:908-912) vs BF status bit from >0.98 FSR "
-           "(fc_betaflight.c:978-980, bf_imu_model.c:508-515): DIFF (T-190)\n");
-    printf("DIAG T-188 dshot/rpm: CR float motor_cmd -> dshot/motor_rpm=cmd*26000 "
-           "(fc_cleanroom.c:585-587) vs BF int16 PWM -> dshot and telemetry RPM "
-           "(fc_betaflight.c:945-956,994): DIFF_QUANT (T-190)\n");
-    printf("DIAG T-188 enum mapping: BF PG iterm_relax_type=SETPOINT(1), tpa_mode=D(1), "
-           "iterm_relax=RP(1) match ADR 0/0/1 via patch 0031: OK (not a DIFF)\n");
+    printf("DIAG T-190 gyro_overflow: CR and BF share latch 0.98*FSR trigger / "
+           "0.925*FSR 50ms reset; FC_STATUS_GYRO_OVERFLOW bit 7\n");
+    printf("DIAG T-190 dshot/rpm: motor_cmd tolerance <=1 us PWM quantization (BF int16), "
+           "dshot=round(cmd*2047), motor_rpm=0 telemetry off / eRPM/pole_pairs on\n");
+    printf("DIAG T-190 remaining for T-191: per-class PID/rates/tune (cfg.tune), "
+           "custom feedforward_transition/averaging not in profile v1\n");
     CHECK(p.throttle_boost_pct == 5.0f, "diag: profile throttle_boost_pct documented as 5");
     CHECK(p.iterm_relax == 1u && p.iterm_relax_type == 0u && p.tpa_mode == 0u,
           "diag: documented iterm_relax/tpa ADR values");
@@ -441,7 +439,7 @@ static void test_ctrl_step(void) {
         if (t == 8000u)
             rc[0] = 1700u;
         fc_parity_ctrl_step(&c, &p, rc, (t % 32u) == 0u, gyro, t / 8u, 1.0f / 8000.0f, cmd, sum,
-                            sp);
+                            sp, 0u);
         for (int i = 0; i < 4; i++) {
             CHECK(mt_is_finite(cmd[i]), "motor command finite");
             CHECK(cmd[i] >= p.motor_idle && cmd[i] <= 1.0f, "motor command bounded");
@@ -453,6 +451,142 @@ static void test_ctrl_step(void) {
     }
 }
 
+/* T-190: RC trim/deadband (AETR, yaw trim[2]), manual RC cutoffs, mixer
+ * airmode-off scaling, and GYRO_OVERFLOW PID-zero semantics. */
+static void test_t190_rc_trim_deadband(void) {
+    fc_parity_profile p = fc_parity_default();
+    fc_parity_ctrl c;
+    uint16_t rc[16];
+    for (int i = 0; i < 16; i++)
+        rc[i] = 1500u;
+    rc[2] = 1253u;
+    float gyro[3] = {0.0f, 0.0f, 0.0f};
+    float cmd[4], sum[3], sp[3];
+
+    /* Deadband boundaries: +/-2 us -> zero, +/-3 us -> nonzero. */
+    fc_parity_ctrl_init(&c, &p, 1.0f / 8000.0f);
+    rc[0] = 1502u;
+    rc[1] = 1498u;
+    rc[3] = 1502u;
+    fc_parity_ctrl_step(&c, &p, rc, 1u, gyro, 0u, 1.0f / 8000.0f, cmd, sum, sp, 0u);
+    CHECK(c.rc_command[0] == 0.0f && c.rc_command[1] == 0.0f && c.rc_command[2] == 0.0f,
+          "T-190 deadband +/-2us -> zero rc_command");
+    rc[0] = 1503u;
+    rc[1] = 1497u;
+    rc[3] = 1503u;
+    fc_parity_ctrl_step(&c, &p, rc, 1u, gyro, 0u, 1.0f / 8000.0f, cmd, sum, sp, 0u);
+    CHECK(c.rc_command[0] == 3.0f && c.rc_command[1] == -3.0f && c.rc_command[2] == -3.0f,
+          "T-190 deadband +/-3us -> nonzero (yaw sign inverted)");
+
+    /* Nonzero trim: roll +20, pitch -20, yaw (AETR ch3) +15 -> trim[2].
+     * Throttle trim is not applied (rc[2] stays throttle). */
+    fc_parity_profile t = fc_parity_default();
+    t.rc_trim_us[0] = 20.0f;
+    t.rc_trim_us[1] = -20.0f;
+    t.rc_trim_us[2] = 15.0f;
+    for (int i = 0; i < 16; i++)
+        rc[i] = 1500u;
+    rc[2] = 1253u;
+    fc_parity_ctrl_init(&c, &t, 1.0f / 8000.0f);
+    fc_parity_ctrl_step(&c, &t, rc, 1u, gyro, 0u, 1.0f / 8000.0f, cmd, sum, sp, 0u);
+    CHECK(c.rc_command[0] == 20.0f && c.rc_command[1] == -20.0f && c.rc_command[2] == -15.0f,
+          "T-190 nonzero trim applied per BF axis (roll/pitch/yaw)");
+    CHECK(c.rc_command[3] > 1100.0f,
+          "T-190 throttle channel unaffected by stick trim");
+
+    /* Trim enters deadband: +2 us after trim snaps to center. */
+    t.rc_trim_us[0] = 2.0f;
+    t.rc_trim_us[1] = 0.0f;
+    t.rc_trim_us[2] = 0.0f;
+    rc[0] = 1500u;
+    fc_parity_ctrl_init(&c, &t, 1.0f / 8000.0f);
+    fc_parity_ctrl_step(&c, &t, rc, 1u, gyro, 0u, 1.0f / 8000.0f, cmd, sum, sp, 0u);
+    CHECK(c.rc_command[0] == 0.0f, "T-190 trim+2us stays inside deadband");
+}
+
+static void test_t190_manual_rc_cutoffs(void) {
+    fc_parity_profile p = fc_parity_default();
+    p.rc_smoothing_setpoint_cutoff_hz = 40.0f;
+    p.rc_smoothing_throttle_cutoff_hz = 50.0f;
+    p.rc_smoothing_feedforward_cutoff_hz = 60.0f;
+    fc_parity_ctrl c;
+    fc_parity_ctrl_init(&c, &p, 1.0f / 8000.0f);
+    uint16_t rc[16];
+    for (int i = 0; i < 16; i++)
+        rc[i] = 1500u;
+    rc[2] = 1253u;
+    float gyro[3] = {0.0f, 0.0f, 0.0f};
+    float cmd[4], sum[3], sp[3];
+    for (uint32_t tk = 0; tk < 20000u; tk++) {
+        fc_parity_ctrl_step(&c, &p, rc, (tk % 32u) == 0u, gyro, tk / 8u, 1.0f / 8000.0f, cmd,
+                            sum, sp, 0u);
+    }
+    CHECK(c.filter_initialized && c.smoothing_seeded, "T-190 smoothing initialized/seeded");
+    CHECK(c.sm_cutoff_sp == 40.0f && c.sm_cutoff_thr == 50.0f && c.sm_cutoff_ff == 60.0f,
+          "T-190 manual RC smoothing cutoffs applied (40/50/60)");
+}
+
+static void run_low_throttle_mix(const fc_parity_profile *p, float *spread_out) {
+    fc_parity_ctrl c;
+    fc_parity_ctrl_init(&c, p, 1.0f / 8000.0f);
+    uint16_t rc[16];
+    for (int i = 0; i < 16; i++)
+        rc[i] = 1500u;
+    rc[2] = 1000u; /* low throttle: airmode-off factor 0.5 */
+    rc[0] = 1600u;
+    float gyro[3] = {0.0f, 0.0f, 0.0f};
+    float cmd[4], sum[3], sp[3];
+    for (uint32_t tk = 0; tk < 12000u; tk++) {
+        fc_parity_ctrl_step(&c, p, rc, (tk % 32u) == 0u, gyro, tk / 8u, 1.0f / 8000.0f, cmd, sum,
+                            sp, 0u);
+    }
+    float mx = cmd[0], mn = cmd[0];
+    for (int i = 1; i < 4; i++) {
+        if (cmd[i] > mx) mx = cmd[i];
+        if (cmd[i] < mn) mn = cmd[i];
+    }
+    *spread_out = mx - mn;
+}
+
+static void test_t190_mixer_airmode_off(void) {
+    fc_parity_profile on = fc_parity_default();
+    on.airmode_off_mix_scaling = FC_PARITY_FLAG_ON;
+    fc_parity_profile off = fc_parity_default();
+    off.airmode_off_mix_scaling = FC_PARITY_FLAG_OFF;
+    float s_on = 0.0f, s_off = 0.0f;
+    run_low_throttle_mix(&on, &s_on);
+    run_low_throttle_mix(&off, &s_off);
+    printf("T-190 airmode-off low-throttle spread on=%.5f off=%.5f ratio=%.2f\n", s_on, s_off,
+           s_on > 0.0f ? s_off / s_on : 0.0f);
+    CHECK(s_off > 0.002f && s_on > 0.0f, "T-190 low-throttle stick produces mix");
+    CHECK(s_off / s_on > 1.7f && s_off / s_on < 2.3f,
+          "T-190 airmode-off scaling ~0.5 at zero throttle");
+}
+
+static void test_t190_overflow_pid_zero(void) {
+    fc_parity_profile p = fc_parity_default();
+    fc_parity_ctrl c;
+    fc_parity_ctrl_init(&c, &p, 1.0f / 8000.0f);
+    uint16_t rc[16];
+    for (int i = 0; i < 16; i++)
+        rc[i] = 1500u;
+    rc[2] = 1253u;
+    rc[0] = 1600u;
+    float gyro[3] = {0.0f, 0.0f, 0.0f};
+    float cmd[4], sum[3], sp[3];
+    fc_parity_ctrl_step(&c, &p, rc, 1u, gyro, 0u, 1.0f / 8000.0f, cmd, sum, sp, 1u);
+    CHECK(sum[0] == 0.0f && sum[1] == 0.0f && sum[2] == 0.0f,
+          "T-190 gyro overflow zeroes PID sums");
+    CHECK(c.i_term[0] == 0.0f && c.i_term[1] == 0.0f && c.i_term[2] == 0.0f,
+          "T-190 gyro overflow resets I terms");
+    float mx = cmd[0], mn = cmd[0];
+    for (int i = 1; i < 4; i++) {
+        if (cmd[i] > mx) mx = cmd[i];
+        if (cmd[i] < mn) mn = cmd[i];
+    }
+    CHECK(mx - mn < 1.0e-6f, "T-190 gyro overflow -> motors equal throttle map");
+}
+
 int main(void) {
     test_defaults();
     test_default_matrix();
@@ -461,6 +595,10 @@ int main(void) {
     test_normalize_and_validate();
     test_formulas();
     test_ctrl_step();
+    test_t190_rc_trim_deadband();
+    test_t190_manual_rc_cutoffs();
+    test_t190_mixer_airmode_off();
+    test_t190_overflow_pid_zero();
     printf("== fc_parity checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0)
         printf("ALL TESTS PASSED\n");
