@@ -567,9 +567,18 @@ int main(void) {
         CHECK(got.rate[0] == 67.0f && got.rate[1] == 67.0f && got.rate[2] == 67.0f,
               "PG rate == 67");
         CHECK(got.expo[0] == 0.0f && got.expo[1] == 0.0f && got.expo[2] == 0.0f, "PG expo == 0");
-        /* BF CLI cap: 1998 вместо 2000 из профиля (0.1% — зафиксированный допуск). */
-        CHECK(got.rate_limit[0] == 1998.0f && got.rate_limit[2] == 1998.0f,
-              "PG rate_limit capped at BF max 1998");
+        /* T-189: профиль и BF PG используют один предел 1998 dps. */
+        CHECK(got.rate_limit[0] == 1998.0f && got.rate_limit[1] == 1998.0f &&
+                  got.rate_limit[2] == 1998.0f,
+              "T-189 PG rate_limit == profile 1998 (BF cap)");
+        /* T-189: simplified tuning выключен в PG -> фильтры профиля не
+         * перезаписываются CLI/MSP simplified_tuning apply. */
+        {
+            uint8_t sg = 1u, sd = 1u;
+            bf_host_parity_simplified_get(&sg, &sd);
+            CHECK(sg == 0u && sd == 0u,
+                  "T-189 parity apply disables simplified gyro/dterm tuning in PG");
+        }
         CHECK(got.pid_p[0] == 45.0f && got.pid_p[1] == 47.0f && got.pid_p[2] == 45.0f,
               "PG PID P defaults 45/47/45");
         CHECK(got.pid_i[0] == 80.0f && got.pid_i[1] == 84.0f && got.pid_i[2] == 20.0f,
@@ -627,9 +636,10 @@ int main(void) {
                   got.anti_gravity == BF_PARITY_FLAG_ON &&
                   got.throttle_boost == BF_PARITY_FLAG_ON,
               "PG effective feature flags on (normalised readback)");
-        printf("DIAG T-188 PG enum mapping: iterm_relax=RP(1), iterm_relax_type=SETPOINT(1), "
-               "tpa_mode=D(1) -> ADR 1/0/0: OK (enum numbering differs)\n");
-        printf("DIAG T-188 PG rate_limit cap=%.0f vs profile 2000: DIFF_MINOR (T-189)\n",
+        printf("DIAG T-188/T-189 PG enum mapping: iterm_relax=RP(1), "
+               "iterm_relax_type=SETPOINT(1), tpa_mode=D(1) -> ADR 1/0/0: OK "
+               "(enum numbering differs)\n");
+        printf("DIAG T-189 PG rate_limit=%.0f == profile 1998, simplified flags off: FIXED\n",
                (double)got.rate_limit[0]);
 
         /* Не-дефолтный профиль: полный round-trip «профиль -> PG -> readback». */
@@ -646,6 +656,7 @@ int main(void) {
         custom.iterm_relax = 3u;
         custom.iterm_relax_type = 1u;
         custom.iterm_relax_cutoff_hz = 20.0f;
+        custom.tpa_mode = 1u;
         custom.tpa_rate_pct = 50.0f;
         custom.tpa_breakpoint_us = 1400.0f;
         custom.tpa_low_rate_pct = 30.0f;
@@ -697,10 +708,10 @@ int main(void) {
         CHECK(got.iterm_relax == 3u && got.iterm_relax_type == 1u &&
                   got.iterm_relax_cutoff_hz == 20.0f,
               "custom iterm relax round-trip");
-        CHECK(got.tpa_rate_pct == 50.0f && got.tpa_breakpoint_us == 1400.0f &&
+        CHECK(got.tpa_mode == 1u && got.tpa_rate_pct == 50.0f && got.tpa_breakpoint_us == 1400.0f &&
                   got.tpa_low_rate_pct == 30.0f && got.tpa_low_breakpoint_us == 1100.0f &&
                   got.tpa_low_always == 1u,
-              "custom TPA round-trip");
+              "custom TPA mode/rate/breakpoints round-trip");
         CHECK(got.anti_gravity_gain == 90.0f && got.anti_gravity_cutoff_hz == 6.0f &&
                   got.anti_gravity_p_gain == 110.0f,
               "custom anti-gravity round-trip");
@@ -725,6 +736,26 @@ int main(void) {
               "custom throttle/center/sag round-trip");
         CHECK(got.rc_deadband_us == 3.0f && got.rc_trim_us[0] == 5.0f,
               "custom RC deadband/trim stored");
+        /* T-189: enum iterm_relax без потерь для RP_INC (2) и RPY_INC (4). */
+        custom.iterm_relax = 2u;
+        bf_host_parity_apply(&custom);
+        bf_host_parity_readback(&got);
+        CHECK(got.iterm_relax == 2u, "T-189 PG iterm_relax RP_INC round-trip");
+        custom.iterm_relax = 4u;
+        bf_host_parity_apply(&custom);
+        bf_host_parity_readback(&got);
+        CHECK(got.iterm_relax == 4u, "T-189 PG iterm_relax RPY_INC round-trip");
+        CHECK(got.iterm_relax_type == 1u && got.tpa_mode == 1u,
+              "T-189 PG enum mapping type/mode round-trip intact");
+        {
+            uint8_t sg = 1u, sd = 1u;
+            bf_host_parity_simplified_get(&sg, &sd);
+            CHECK(sg == 0u && sd == 0u,
+                  "T-189 simplified tuning stays off after custom apply");
+        }
+        CHECK(got.gyro_lpf_min_hz == 300.0f && got.gyro_lpf_max_hz == 600.0f &&
+                  got.dterm_lpf_min_hz == 80.0f && got.dterm_lpf_max_hz == 160.0f,
+              "T-189 filters unchanged by iterm_relax enum round-trip");
         /* Вернуть дефолтный профиль: последующие тесты создают свежий ctx, но
          * PG обязаны остаться в каноническом состоянии. */
         bf_host_parity_apply(&default_snapshot);

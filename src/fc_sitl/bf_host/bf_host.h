@@ -212,6 +212,9 @@ int bf_host_init(const bf_host_init_cfg *cfg);
 void bf_host_parity_apply(const bf_host_parity_cfg *p);
 /* Прочитать фактические значения PG обратно в профиль (тесты/интроспекция). */
 void bf_host_parity_readback(bf_host_parity_cfg *out);
+/* T-189: фактические simplified_gyro_filter / simplified_dterm_filter PG
+ * (1 = включён, 0 = выключен); после bf_host_parity_apply оба обязаны быть 0. */
+void bf_host_parity_simplified_get(uint8_t *gyro_filter, uint8_t *dterm_filter);
 /* Точное (до усечения до целых мкс) значение моторного выхода в порядке BF
  * RR,FR,RL,FL; host_motor_pwm остаётся целочисленным для совместимости. */
 void bf_host_motor_float_get(float out[4]);

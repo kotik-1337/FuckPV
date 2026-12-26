@@ -27,7 +27,8 @@ static inline bf_host_parity_cfg bf_host_parity_default(void) {
         p.rc_rate[i] = 7.0f;
         p.rate[i] = 67.0f;
         p.expo[i] = 0.0f;
-        p.rate_limit[i] = 2000.0f;
+        /* T-189: синхронно с fc_parity.c — BF CLI/PG cap 1998 dps. */
+        p.rate_limit[i] = 1998.0f;
     }
     p.pid_p[0] = 45.0f;
     p.pid_p[1] = 47.0f;

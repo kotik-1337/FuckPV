@@ -28,6 +28,8 @@ static void test_defaults(void) {
     CHECK(p.version == FC_PARITY_PROFILE_VERSION, "default version");
     CHECK(p.rates_type == 0u, "rates ACTUAL");
     CHECK(p.rc_rate[0] == 7.0f && p.rate[0] == 67.0f, "rate defaults");
+    CHECK(p.rate_limit[0] == 1998.0f && p.rate_limit[1] == 1998.0f && p.rate_limit[2] == 1998.0f,
+          "rate_limit defaults 1998 (BF CLI/PG cap, T-189)");
     /* BF 4.5.1 pid.h: ROLL 45/80/40/120, PITCH 47/84/46/125, YAW 45/80/0/120.
      * T-146 (ADR-040): yaw I = 20 (вместо BF-дефолта 80) — при исправленном
      * демпфировании yaw 2 1/с обеспечивает устойчивое слежение до 670 dps. */
@@ -95,6 +97,60 @@ static void test_normalize_and_validate(void) {
     bad = p;
     bad.rx_rate_hz = 1u;
     CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "RX rate rejected");
+    /* T-189: границы приведены к BF (rate_limit 200..1998, TPA 0..100,
+     * rc_smoothing cutoff 0..200, enum iterm_relax 0..4). */
+    bad = p;
+    bad.rate_limit[0] = 1999.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 rate_limit >1998 rejected");
+    bad = p;
+    bad.rate_limit[0] = 199.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 rate_limit <200 rejected");
+    bad = p;
+    bad.rate_limit[0] = 200.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == 0, "T-189 rate_limit min 200 accepted");
+    bad = p;
+    bad.tpa_rate_pct = 100.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == 0, "T-189 TPA rate max 100 accepted");
+    bad = p;
+    bad.tpa_rate_pct = 101.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 TPA rate >100 rejected");
+    bad = p;
+    bad.tpa_low_rate_pct = 101.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 TPA low rate >100 rejected");
+    bad = p;
+    bad.rc_smoothing_setpoint_cutoff_hz = 200.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == 0,
+          "T-189 rc_smoothing cutoff max 200 accepted");
+    bad = p;
+    bad.rc_smoothing_setpoint_cutoff_hz = 201.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1,
+          "T-189 rc_smoothing setpoint cutoff >200 rejected");
+    bad = p;
+    bad.rc_smoothing_throttle_cutoff_hz = -1.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1,
+          "T-189 rc_smoothing throttle cutoff <0 rejected");
+    bad = p;
+    bad.rc_smoothing_feedforward_cutoff_hz = 201.0f;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1,
+          "T-189 rc_smoothing feedforward cutoff >200 rejected");
+    bad = p;
+    bad.iterm_relax = 4u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == 0, "T-189 iterm_relax RPY_INC valid");
+    bad = p;
+    bad.iterm_relax = 5u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 iterm_relax >4 rejected");
+    bad = p;
+    bad.iterm_relax_type = 2u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 iterm_relax_type >1 rejected");
+    bad = p;
+    bad.tpa_mode = 2u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 tpa_mode >1 rejected");
+    bad = p;
+    bad.tpa_low_always = 2u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 tpa_low_always >1 rejected");
+    bad = p;
+    bad.throttle_boost = 3u;
+    CHECK(fc_parity_validate(&bad, err, sizeof(err)) == -1, "T-189 flag >2 rejected");
     CHECK(fc_parity_validate(NULL, err, sizeof(err)) == -1, "NULL profile rejected");
     CHECK(fc_parity_normalize(NULL, &n) == -1, "NULL source rejected");
 
@@ -117,7 +173,7 @@ static void test_default_matrix(void) {
         CHECK(p.rc_rate[i] == 7.0f, "matrix: rc_rate 7");
         CHECK(p.rate[i] == 67.0f, "matrix: rate 67");
         CHECK(p.expo[i] == 0.0f, "matrix: expo 0");
-        CHECK(p.rate_limit[i] == 2000.0f, "matrix: profile rate_limit 2000");
+        CHECK(p.rate_limit[i] == 1998.0f, "matrix: profile rate_limit 1998 (T-189)");
         CHECK(p.rc_trim_us[i] == 0.0f, "matrix: rc_trim 0");
     }
     CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 45.0f,
@@ -259,16 +315,72 @@ static void test_default_matrix(void) {
 #undef SYNC_FLAG
 }
 
-/* T-188: явная диагностика известных расхождений матрицы T-188.
- * Не валит тест: production-поведение исправляется задачами T-189/T-190.
- * После исправления диагностические строки должны быть обновлены. */
+/* T-189: исправления профиля управления — точный BF-коэффициент throttle
+ * boost, rate_limit 1998, без потерь enum iterm_relax (RPY_INC=4), границы
+ * TPA/RC smoothing как в BF. Остаточные расхождения T-190 остаются
+ * зафиксированными диагностикой (не маскируются). */
+static void test_t189_control_profile_fixes(void) {
+    fc_parity_profile p = fc_parity_default();
+
+    /* P0 throttle boost: BF pid_init.c:317 / mixer.c:663 -> 0.1 * pct. */
+    CHECK(fc_parity_throttle_boost_factor(0.0f) == 0.0f, "T-189 boost factor pct=0 -> 0");
+    CHECK(fc_parity_throttle_boost_factor(5.0f) == 0.5f, "T-189 boost factor pct=5 -> 0.5");
+    CHECK(fc_parity_throttle_boost_factor(100.0f) == 10.0f, "T-189 boost factor pct=100 -> 10");
+    CHECK(fc_parity_throttle_boost_factor(5.0f) != 0.05f,
+          "T-189 boost factor is not old 0.01*pct (0.05)");
+    CHECK(p.throttle_boost_pct == 5.0f && p.throttle_boost_cutoff_hz == 15.0f &&
+              p.throttle_boost == FC_PARITY_FLAG_DEFAULT,
+          "T-189 default boost params 5 % / 15 Hz");
+    {
+        bf_host_parity_cfg b = bf_host_parity_default();
+        CHECK(fc_parity_throttle_boost_factor(b.throttle_boost_pct) ==
+                  fc_parity_throttle_boost_factor(p.throttle_boost_pct),
+              "T-189 CR<->BF default boost pct identical");
+        CHECK(b.rate_limit[0] == 1998.0f && b.rate_limit[1] == 1998.0f &&
+                  b.rate_limit[2] == 1998.0f,
+              "T-189 BF defaults rate_limit 1998");
+    }
+
+    /* P1 rate_limit: профиль и CR-кламп = BF cap 1998. */
+    CHECK(p.rate_limit[0] == 1998.0f && p.rate_limit[1] == 1998.0f && p.rate_limit[2] == 1998.0f,
+          "T-189 CR profile rate_limit 1998");
+    fc_parity_profile fast = p;
+    fast.rc_rate[0] = 100.0f;
+    fast.rate[0] = 300.0f;
+    CHECK(fc_parity_max_rate_dps(0, &fast) == 1998.0f,
+          "T-189 CR max rate clamped to profile/BF 1998");
+    CHECK(fc_parity_max_rate_dps(0, &p) == fc_parity_rates_actual_dps(0, 1.0f, &p),
+          "T-189 default 670 dps below rate_limit unchanged");
+
+    /* P2 enum iterm_relax: ADR 4 = RPY_INC не теряется, валидируется. */
+    char err[128] = {0};
+    fc_parity_profile rpy_inc = p;
+    rpy_inc.iterm_relax = 4u;
+    CHECK(fc_parity_validate(&rpy_inc, err, sizeof(err)) == 0, "T-189 iterm_relax RPY_INC=4 valid");
+    fc_parity_profile n;
+    CHECK(fc_parity_normalize(&rpy_inc, &n) == 0 && n.iterm_relax == 4u,
+          "T-189 iterm_relax RPY_INC=4 preserved by normalize");
+    fc_parity_profile rp_inc = p;
+    rp_inc.iterm_relax = 2u;
+    CHECK(fc_parity_normalize(&rp_inc, &n) == 0 && n.iterm_relax == 2u,
+          "T-189 iterm_relax RP_INC=2 preserved by normalize");
+
+    /* Подтверждение ложных подозрений T-188: маппинг enum не сломан. */
+    CHECK(p.iterm_relax == 1u, "T-189 iterm_relax default RP");
+    CHECK(p.iterm_relax_type == 0u, "T-189 iterm_relax_type default SETPOINT (ADR 0)");
+    CHECK(p.tpa_mode == 0u, "T-189 tpa_mode default D (ADR 0)");
+
+    printf("DIAG T-189 fixed: throttle_boost factor=0.1*pct (5 -> 0.5); rate_limit=1998; "
+           "iterm_relax RPY_INC roundtrip; tpa/rc_smoothing ranges BF-aligned\n");
+    printf("DIAG T-188/T-190 remaining: gyro_overflow status bit (CR never sets), "
+           "dshot/rpm quantization/telemetry, RC trim index/quantization, "
+           "airmode_off_mix_scaling/mixer_type apply-readback, scheduler jitter\n");
+}
+
+/* T-188/T-190: остаточные расхождения вне T-189 фиксируются явно,
+ * без маскирования. */
 static void test_known_parity_diagnostics(void) {
     fc_parity_profile p = fc_parity_default();
-    printf("DIAG T-188 throttle_boost: CR factor=0.01*pct (fc_parity.c:961-963) vs "
-           "BF factor=0.1*pct (BF pid_init.c:317, mixer.c:663): DIFF (T-189)\n");
-    printf("DIAG T-188 rate_limit: CR profile %.0f (fc_parity.c:52) vs BF PG cap 1998 "
-           "(BF rc.c:161-163, patch 0031): DIFF_MINOR (T-189)\n",
-           (double)p.rate_limit[0]);
     printf("DIAG T-188 gyro_overflow: CR never sets FC_STATUS_GYRO_OVERFLOW "
            "(fc_cleanroom.c:908-912) vs BF status bit from >0.98 FSR "
            "(fc_betaflight.c:978-980, bf_imu_model.c:508-515): DIFF (T-190)\n");
@@ -277,7 +389,6 @@ static void test_known_parity_diagnostics(void) {
            "(fc_betaflight.c:945-956,994): DIFF_QUANT (T-190)\n");
     printf("DIAG T-188 enum mapping: BF PG iterm_relax_type=SETPOINT(1), tpa_mode=D(1), "
            "iterm_relax=RP(1) match ADR 0/0/1 via patch 0031: OK (not a DIFF)\n");
-    CHECK(p.rate_limit[0] == 2000.0f, "diag: profile rate_limit documented as 2000");
     CHECK(p.throttle_boost_pct == 5.0f, "diag: profile throttle_boost_pct documented as 5");
     CHECK(p.iterm_relax == 1u && p.iterm_relax_type == 0u && p.tpa_mode == 0u,
           "diag: documented iterm_relax/tpa ADR values");
@@ -345,6 +456,7 @@ static void test_ctrl_step(void) {
 int main(void) {
     test_defaults();
     test_default_matrix();
+    test_t189_control_profile_fixes();
     test_known_parity_diagnostics();
     test_normalize_and_validate();
     test_formulas();
