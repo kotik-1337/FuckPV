@@ -1,0 +1,153 @@
+# T-188 — Этап 2: аудит и матрица фактического профиля управления CR↔BF
+
+**Дата:** 2026-12-26  
+**Задача:** T-188 (Этап 2 приёмки T-160, запрос PO 2026-12-26)  
+**Ветка:** `task/T-188-parity-audit-matrix`, база `caf9620` (`task/T-160-long-autotests`), submodule `third_party/betaflight` — `77d01ba3b` (Betaflight 4.5.1)  
+**Статус:** аудит выполнен, production-код не изменялся (исправления — T-189/T-190/T-191); расширены регрессионные тесты.  
+**Связанные отчёты:** `docs/acceptance/T-160-flight-acceptance-stage1.md`, `docs/acceptance/T-160-manual-logs-analysis.md`, `docs/acceptance/T-160-racing-logs-powertrain-analysis.md`, `docs/acceptance/T-160-autotest-long-analysis.md`.
+
+## 1. Источники истины и метод
+
+- **CR parity profile:** `src/fc_sitl/fc_parity.c/.h` (дефолты `fc_parity_default()`), `src/fc_sitl/fc_cleanroom.c` (сборка профиля и шаг контроллера).
+- **BF host-HAL / PG:** `src/fc_sitl/fc_betaflight.c`, `src/fc_sitl/bf_host/fc_parity_bf_defaults.h`, `src/fc_sitl/bf_host/bf_host.h`, патчи `src/fc_sitl/patches/0031-fc-parity-profile-pg.patch` (маппинг профиля в PG), `0032-host-hal-parity-airmode-switch.patch`, `0017-host-hal-msp-cli-crsf-dshot.patch`, `0024-fc-rc-smoothing-sitl-seed.patch`, `0007-host-hal-fc-host.patch`.
+- **Исходники Betaflight 4.5.1:** `third_party/betaflight/src/main/flight/pid.c/.h`, `pid_init.c`, `mixer.c`, `mixer_init.c`, `fc/rc.c`, `pg/rx.c`, `pg/motor.c`, `sensors/gyro.c/.h`, `sensors/gyro_init.c`, `sensors/gyro_filter_impl.c`, `config/feature.c`, `config/simplified_tuning.c`.
+- **Фактические BF-логи:** заголовки `flight.bbl` из `output/cr-bf-2026-12-24/betaflight/output/logs/20261224-172301/flight.bbl` и `output/fucking_logs/betaflight/output/logs/20261226-120049-7r-base-and-freestyle/flight.bbl`; сводки T-160.
+- **Проверка «профиль → PG → readback»:** `tests/unit/test_fc_sitl_bf_smoke.c` (Betaflight-сборка), расширен в T-188.
+
+Статусы: **OK** — поведение/значение совпадает (с учётом документированной разницы кодирования enum); **DIFF** — подтверждённое расхождение; **DIFF_MINOR** — подтверждённое, но при текущих rates не влияющее на полёт; **UNKNOWN** — не проверено/зависит от конфигурации и требует отдельной проверки в T-189/T-190.
+
+## 2. Матрица фактического профиля
+
+### 2.1 PID, rates, expo, лимиты, FF, D_MIN, TPA, iterm_relax, anti-gravity, throttle boost
+
+| Параметр | Источник истины BF | Факт CR | Факт BF | Ожидание | Статус | Доказательство | Влияние / задача |
+|---|---|---|---|---|---|---|---|
+| Rates type | BF `RATES_TYPE_ACTUAL` | `rates_type=0` (ACTUAL) | PG `rates_type=RATES_TYPE_ACTUAL`; BBL `rates_type:3` (BF enum) | ACTUAL у обоих | **OK** | `fc_parity.c:47`, `fc_host` patch 0031:78–80, `test_fc_sitl_bf_smoke.c` readback | — |
+| RC rate / rate / expo | BF дефолты `rc_rate=7`, `rate=67`, `expo=0` | `7/67/0` на всех осях | PG `rcRates=7`, `rates=67`, `rcExpo=0`; BBL `rc_rates:7,7,7`, `rates:67,67,67`, `rc_expo:0,0,0` | Совпадает | **OK** | `fc_parity.c:48–53`, patch 0031:84–87, `flight.bbl` | — |
+| Rate limit | BF CLI max `1998` dps (`SETPOINT_RATE_LIMIT_MAX`) | Профиль и CR-кламп `2000` dps | PG readback `1998` dps; BBL `rate_limits:1998,1998,1998` | Должно быть одинаково | **DIFF_MINOR** | `fc_parity.c:52`, patch 0031:88–89, `third_party/betaflight/src/main/fc/rc.c:161–163`, `test_fc_sitl_bf_smoke.c:570–572` | При текущих rates (670 dps) не проявляется; выровнять/задокументировать в T-189 |
+| PID P | BF 4.5.1 roll/pitch/yaw `45/47/45` | `45/47/45` | PG `45/47/45`; BBL `rollPID:45,80,40`, `pitchPID:47,84,46`, `yawPID:45,20,0` | Совпадает | **OK** | `fc_parity.c:54–56`, `pid.h:62–64`, patch 0031:93–96 | — |
+| PID I | BF stock yaw I=`80`; профиль паритета T-146 задаёт yaw I=`20` для обоих FC | `80/84/20` | PG `80/84/20`; BBL `yawPID:45,20,0` | Осознанное общее отклонение от stock BF (T-146), не CR↔BF | **OK (joint T-146)** | `fc_parity.c:57–63`, `fc_parity_bf_defaults.h:35–39`, patch 0031:94 | Не считать расхождением CR↔BF; пересматривать только вместе |
+| PID D | BF `40/46/0` | `40/46/0` | PG `40/46/0`; BBL `rollPID/pitchPID/yawPID` | Совпадает | **OK** | `fc_parity.c:64–66`, `pid.h:62–64` | — |
+| PID FF | BF `120/125/120` | `120/125/120` | PG `120/125/120`; BBL `ff_weight:120,125,120` | Совпадает | **OK** | `fc_parity.c:67–69`, patch 0031:97 | — |
+| Масштабы PID/FF | BF `PTERM=0.032029`, `ITERM=0.244381`, `DTERM=0.000529`, `FEEDFORWARD=0.013754`; yaw I `*2.5` | Те же константы, yaw I `*2.5` | Те же константы | Совпадает | **OK** | `fc_parity.c:12–15,910–913`, `pid.h:44–50`, `pid_init.c:275–284` | — |
+| D_MIN / gain / advance | BF `30/34/0`, gain `37`, advance `20` | `30/34/0`, `37`, `20` | PG `30/34/0`, `37`, `20`; BBL `d_min:30,34,0`, `d_max_gain:37`, `d_max_advance:20` | Совпадает | **OK** | `fc_parity.c:70–72,95–96`, `pid.c:187–189`, patch 0031:98–100,128–129 | — |
+| D_MIN setpoint factor | BF берёт `getFeedforward(axis)` (сглаженный FF) | Берёт `ff_smoothed[axis]` | То же | Совпадает | **OK** | `fc_parity.c:937`, `pid.c:1010–1015,1038`, `rc.c:94–100` | — |
+| `iterm_relax` | BF enum `OFF=0, RP=1, RPY=2, RP_INC=3, RPY_INC=4`; default `RP=1` | `1` = RP; применяется к roll/pitch | PG numeric `1` = BF RP; BBL `iterm_relax:1` | RP у обоих | **OK** | `fc_parity.c:73,892–908`, `pid.h:112–119`, patch 0031:101–108, BBL | Подозрение не подтверждено |
+| `iterm_relax_type` | BF enum `GYRO=0, SETPOINT=1`; default `SETPOINT=1` | `0` = SETPOINT; CR реализует setpoint-фактор | Patch 0031 маппит ADR `0 → PG 1`; BBL numeric `iterm_relax_type:1` = **SETPOINT**; readback возвращает ADR `0` | SETPOINT у обоих | **OK** | `fc_parity.c:74,900–901`, `pid.h:121–125`, patch 0031:101–108,204–206, BBL, `test_fc_sitl_bf_smoke.c` | Подозрение «1 vs 0» — ложное, разница нумерации enum; поведение совпадает |
+| `iterm_relax_cutoff` | BF default `15` Hz | `15` Hz | PG `15`; BBL `iterm_relax_cutoff:15` | Совпадает | **OK** | `fc_parity.c:75`, `pid.c:158–160`, patch 0031:108 | — |
+| TPA mode | BF enum `TPA_MODE_PD=0, TPA_MODE_D=1`; default `D=1` | `0` = D (CR умножает только D-терм на `tpa_factor`) | Patch 0031 маппит ADR `0 → PG 1`; BBL numeric `tpa_mode:1` = **TPA_MODE_D**; readback возвращает ADR `0` | D-only у обоих | **OK** | `fc_parity.c:76,927–944`, `pid.h:73–75`, `pid.c:221,794–795`, patch 0031:101–109,208, BBL | Подозрение «1 vs 0» — ложное, разница нумерации enum |
+| TPA rate / breakpoint / low | BF `65% @1350`, low `20% @1050`, `low_always=0` | `65/1350/20/1050/0` | PG те же; BBL `tpa_rate:65`, `tpa_breakpoint:1350`, `tpa_low_rate:20`, `tpa_low_breakpoint:1050`, `tpa_low_always:0` | Совпадает | **OK** | `fc_parity.c:77–81`, `pid.c:221–229`, `pid_init.c:428–435`, patch 0031:110–114 | — |
+| Anti-gravity | BF feature `FEATURE_ANTI_GRAVITY` включён по умолчанию; gain `80`, cutoff `5`, p_gain `100` | Флаг default=on; `80/5/100`, формулы совпадают | Feature default on (`feature.c:35`), PG `80/5/100`; BBL `anti_gravity_gain:80`, `anti_gravity_cutoff_hz:5`, `anti_gravity_p_gain:100` | Включено у обоих | **OK** | `fc_parity.c:82–85,812–828,883`, `feature.c:35`, `pid.c:142,219–220,298–317,844–853`, `pid_init.c:323–324`, patch 0031:115–118, BBL | Readback возвращает флаг `ON`, а не `DEFAULT`; эффективно совпадает |
+| Throttle boost | BF `throttleBoost = throttle_boost * 0.1` (5 → **0.5**), cutoff `15` Hz | `throttle_boost_pct=5`, но множитель `0.01*pct` (5 → **0.05**) | PG `throttle_boost=5`, cutoff `15`; в BF множитель `0.5` | Один и тот же коэффициент boost | **DIFF (major)** | `fc_parity.c:110–112,961–963`, `pid_init.c:316–318`, `mixer.c:660–664`, `pid.h:169`, patch 0031:135–139 | CR boost в 10 раз слабее BF; исправить в T-189, добавить парный тест переходного газа |
+| Feedforward smooth/jitter/boost/max_rate | BF `25/7/15/90`; smooth factor `1-0.01*25=0.75`, boost factor `0.1*15=1.5`, max rate limit `90` (без /100) | `25/7/15/90`; те же формулы (0.75, 1.5, 90) | PG те же; BBL `feedforward_smooth_factor:25`, `feedforward_jitter_factor:7`, `feedforward_boost:15`, `feedforward_max_rate_limit:90` | Совпадает | **OK** | `fc_parity.c:101–104,626–681`, `pid_init.c:415–424`, `rc.c:499–626`, patch 0031:131–134, BBL | Transition/averaging в BF default off; CR их не реализует — см. «UNKNOWN» ниже |
+| PID sum limits / I-term / windup / yaw LPF | BF `pidSumLimit=500`, yaw `400`, `itermLimit=400`, windup `85`, yaw LPF `100` | Те же | PG те же; BBL `pidsum_limit:500`, `pidsum_limit_yaw:400`, `iterm_windup:85`, `yaw_lowpass_hz:100` | Совпадает | **OK** | `fc_parity.c:105–109,919,953`, `pid.c:131–136,154`, patch 0031:119–123, BBL | — |
+
+### 2.2 Фильтры, RC, микшер, моторы, DShot, overflow
+
+| Параметр | Источник истины BF | Факт CR | Факт BF | Ожидание | Статус | Доказательство | Влияние / задача |
+|---|---|---|---|---|---|---|---|
+| Gyro LPF1 dynamic | BF default `250…500 Hz`, expo `5`, тип PT1; `downsampleFilterEnabled` включает LPF2 | `250/500/5`, PT1 dyn LPF, LPF2 применяется последовательно | PG `250/500/5`, LPF2 `500`, типы PT1; BBL `gyro_lpf1_type:0` (PT1), `gyro_lpf1_dyn_hz:250,500`, `gyro_lpf1_dyn_expo:5`, `gyro_lpf2_type:0`, `gyro_lpf2_static_hz:500` | Совпадает | **OK** | `fc_parity.c:87–90,770–792,863–867`, `gyro.h:43–45`, `gyro.c:105–134`, `gyro_init.c:246–268`, `gyro_filter_impl.c:38–40,59–62`, patch 0031:141–151 | Simplified-tuning флаги в BF default `true`, но не применяются при boot (только CLI/MSP) — см. UNKNOWN |
+| D-term LPF1/2 | BF default dyn `75…150 Hz`, expo `5`, LPF2 `150 Hz`, PT1; static LPF1 `75` | `75/150/5`, LPF2 `150`, PT1 | PG те же; BBL `dterm_lpf1_type:0`, `dterm_lpf1_dyn_hz:75,150`, `dterm_lpf1_dyn_expo:5`, `dterm_lpf2_static_hz:150` | Совпадает | **OK** | `fc_parity.c:91–94,868–870`, `pid.h:67–69`, `pid.c:169–178`, patch 0031:124–127, BBL | — |
+| Notch / RPM filters | BF default notches `0`; RPM filter выключен (`rpm_filter_harmonics=0`, `dshot_bidir:0`) | Notch/RPM в CR не реализованы | Notch `0`; BBL `gyro_notch_hz:0,0`, `rpm_filter_harmonics:0`, `dshot_bidir:0` | По умолчанию оба выключены | **OK (default)** | `fc_parity.c` (нет фильтров), BBL, patch 0017:770–782 | При включении RPM/notch через конфиг CR не сможет повторить — вне текущего профиля |
+| RC center / deadband | BF `midrc=1500`, `mincheck=1050`; `rcControlsConfig()->deadband=0`, `yaw_deadband=0`; BBL `deadband:0` | `rc_center_us=1500`, `rc_deadband_us=2` мкс, `mincheck=1050`, trim `0` | Host CRSF: `midrc=1500`, snapping центра `±2 мкс` до 1500 **до** 11-битного CRSF-кодирования; BF PG deadband остаётся `0` | Эффективный мёртвый центр ±2 мкс, центр 1500 у обоих | **OK (CRSF, trim=0)** | `fc_parity.c:113–121,596–615`, `fc_parity_bf_defaults.h:89–97`, patch 0031:30–38,153–156, `pg/rx.c:90–91,105–111`, BBL | Механизм разный: BF PG deadband=0, снап делает host-HAL на CRSF; при не-CRSF RX поведение разойдётся — T-190 |
+| RC trim | Профиль trim `0`; host применяет trim к CRSF-кадрам | Применяет `rc_trim_us` к `rc_us` до дедбенда | В `host_crsf_send_frame` trim берётся по индексу `ch < 3 ? ch : 0` (для AETR ch2 — throttle, а не yaw) | При нулевом trim совпадает | **UNKNOWN (nonzero trim)** | `fc_parity.c:601`, `fc_parity_bf_defaults.h:94`, patch 0031:32–35 | Латентный баг индекса trim при ненулевом trim/yaw; T-190 |
+| RC 11-bit квантование | BF принимает CRSF 11 бит | CR получает исходные `rc_us` без квантования | BF host кодирует/декодирует CRSF (шаг ~0.62 мкс; центр снапится ±2 мкс); после снапа остаётся квантование стиков вне deadband | Нулевой центр и близкие стики; малая разница на краях | **DIFF_MINOR (quant)** | patch 0031:30–40, `rc.c:691–709`, T-160 stage1 §3.3 | Малый фазовый/амплитудный эффект; учесть в тестах/допусках T-190 |
+| RC smoothing / feedforward | BF `rc_smoothing_mode=1`, auto factor `30` (rpy+throttle), cutoff auto `0`, PT3; feedforward smoothing/boost/jitter | Те же параметры; PT3-фильтры, авто-кадастр 15 Гц min, seed состояний в первом кадре | PG те же; patch 0024 в SITL (`FC_SITL_VIRTUAL_CLOCK`) сидит PT3 состояния первым входом; BBL/`test_fc_sitl_bf_rc_smoothing` подтверждают отсутствие провала газа на 1 с | Совпадает в SITL-сборках | **OK** | `fc_parity.c:99–104,683–768`, `pg/rx.c:105–111`, `rc.c:296–488`, patch 0024:36–52, patch 0031:157–162 | Seed включён только в SITL-патче BF; реальный BF без патча сохраняет upstream-поведение — вне паритета SITL |
+| RC timing / loop | 8 кГц (`loop_rate_hz=8000`), CRSF 250 Гц | 8 кГц тик, RX-кадр каждые 32 тика (250 Гц) | `targetLooptime=125 us`, RX CRSF 250 Гц; scheduler host-HAL | Одинаковая сетка 8 кГц / 250 Гц | **OK (configured)** | `mt_sim_fc.c:35,103–105`, `fc_cleanroom.c:882–889`, `fc_parity.c:492–493`, `fc_betaflight.c:447–457` | Фазовый джиттер scheduler BF vs простой делитель CR не измерялся — UNKNOWN, проверить в T-190 |
+| Throttle map / endpoints | BF `mincheck=1050`, `maxthrottle=2000`, `minthrottle=1070`, `mincommand=1000`; `thrMid8=50`, `thrExpo8=0` | `mincheck=1050`, `maxthrottle=2000`, `minthrottle=1070`, `mincommand=1000`; линейная карта | PG те же; BBL `minthrottle:1070`, `maxthrottle:2000`, `motorOutput:1070,2000`, `thr_mid:50`, `thr_expo:0`; `test_fc_sitl_bf_smoke` таблица газа | Совпадает (допуск 1–2 мкс на INT PWM) | **OK** | `fc_parity.c:113–122,481–486,617–623`, `pg/rx.c:90–92`, `pg/motor.c:61–76`, `rc.c:710–725,781–787`, patch 0031:164–167, `test_fc_sitl_bf_smoke.c:731–758` | Таблица подтверждена тестом BF; CR использует ту же формулу |
+| Motor idle / range | BF `minthrottle-mincommand = 70/1000 = 0.070`, `max-min = 930/1000 = 0.930` | `motor_idle=0.070`, `motor_range=0.930` | PG/readback `0.070/0.930`; BBL endpoints | Совпадает | **OK** | `fc_parity.c:117–118`, `fc_parity_bf_defaults.h:93–94`, patch 0031:164–167,255–256, `test_fc_sitl_bf_smoke.c:598–602` | BF моторный выход квантуется в целые мкс (`int16_t`) — см. DShot |
+| Mixer QUADX / motor order | BF `mixerQuadX`: RR, FR, RL, FL; facade переставляет в контракт FR,RL,FL,RR | CR `rows` для FR,RL,FL,RR | PG `MIXER_QUADX`; BBL `mixer_type:LEGACY`; mapping и знаки совпадают с `mixer_init.c:72–77` | Совпадает | **OK** | `fc_parity.c:965–983`, `fc_betaflight.c:895,944–956`, `mixer_init.c:72–77`, `test_flight_control_parity` (знаки осей) | — |
+| Airmode-off mix scaling | BF `applyMixerAdjustment` при `MIXER_LEGACY`: throttle<0.5 → factor `scaleRangef(throttle,0,0.5,0.5,1)=0.5+throttle`, нормализация mix при range>1, clamp throttle | CR: при `throttle<0.5` factor `0.5+throttle`, при range>1 `factor/=range`, clamp throttle | BF build по умолчанию `disable_airmode=1` → `FEATURE_AIRMODE` снят; `mixer_type=LEGACY`; формула `applyMixerAdjustment` совпадает с CR | Совпадает при default-профиле | **OK (default)** | `fc_parity.c:986–999`, `mixer.c:571–600,735–749`, `fc_betaflight.c:60–63,524`, patch 0032, BBL `mixer_type:LEGACY` | Профильный флаг `airmode_off_mix_scaling` в PG не пишется; `mixer_type` не форсируется при apply — при смене через NVM/CLI возможен дрейф (**UNKNOWN**, T-190) |
+| DShot / motor output | BF в SITL использует PWM-мок (`PWM_TYPE_STANDARD` + `useUnsyncedPwm`), реальный DShot bit-bang/DMA не моделируется; фасад синтезирует 11-бит DShot | CR: `dshot=floor(motor_cmd*2047+0.5)`, `motor_cmd` float | BF: `motor_cmd = pwm_int16 * 0.001` (усечение до 1 мкс), затем `dshot=floor(cmd*2047+0.5)`; PG `dshot_bidir:0`, `rpm_filter_harmonics:0`; BBL | Одинаковая формула DShot; допуск по квантованию | **DIFF/UNKNOWN (quant)** | `fc_parity.c:303–312`, `fc_betaflight.c:944–957`, `fc_cleanroom.c:148–158,584–587`, patch 0017:770–782, patch 0031:273–278, BBL | BF PWM-путь и int16-усечение дают отставание/дискретизацию относительно float CR; транспорт DShot не эмулируется — T-190 |
+| Motor RPM / ESC telemetry | BF `out->motor_rpm` из DShot telemetry/RPM filter (`hs.dshot_rpm`); при `enable_dshot_telemetry=0` (default конфиг) — 0 | CR синтезирует `motor_rpm = motor_cmd * 26000` всегда | BF при default `enable_dshot_telemetry=0` → `dshot_rpm=0`; BBL `rpm_filter_harmonics:0` | Не определено; сейчас расходятся | **DIFF** | `fc_cleanroom.c:55,585–587`, `fc_betaflight.c:514–515,994`, `bf_host.h:310`, patch 0017:773–781, `mt_sim_fc.c` (enable_dshot_telemetry не задан => 0) | Влияет на `fc_outputs.motor_rpm`/OSD/телеметрию; T-190 |
+| GYRO_OVERFLOW / статус `0x95` | BF: флаг `FC_STATUS_GYRO_OVERFLOW = 1<<7`, устанавливается фасадом при `bf_host_imu_status() & 1` (IMU-модель: любая ось > `0.98*FSR`); BF internal `gyroOverflowDetected()` имеет свои пороги 97.5%/92.5% counts и обнуляет PID | CR **никогда** не выставляет `FC_STATUS_GYRO_OVERFLOW`; FSR-насыщение/overflow не отслеживается | BF-логи содержат `0x95 = ARMED(0x1)+BLACKBOX_ACTIVE(0x4)+MSP_CONNECTED(0x10)+GYRO_OVERFLOW(0x80)` (894/11/146/265/38/261 сэмплов в T-160 отчётах); CR `0x95` не встречается | Флаг overflow и реакция на него должны быть согласованы | **DIFF (major)** | `include/mt_api/fc_sitl.h:108–115`, `fc_betaflight.c:969–987` (978–980), `bf_imu_model.c:507–515`, `fc_cleanroom.c:908–912`, `docs/acceptance/T-160-manual-logs-analysis.md:44`, `T-160-autotest-long-analysis.md:26–35,73` | CR не знает о переполнении; BF внутренний `gyroOverflowDetected()` и флаг фасада — два разных механизма; T-190 |
+
+### 2.3 Per-class профиль и tune
+
+| Параметр | Факт | Статус | Доказательство | Влияние / задача |
+|---|---|---|---|---|
+| PID/rates по классам 3"/5"/7" | Пресеты не содержат PID/rates; все классы используют единый 5" профиль `45/47/45`, `80/84/20`, `40/46/0`, FF `120/125/120`, D_MIN `30/34/0`, rates `7/67/0`, TPA и т.д. | **DIFF (product limitation)** | `presets/drone_*.json` (нет PID/rates), `fc_parity.c:42–124`, T-160 stage1 §3.1 | 3" и 7" не имеют своего tune; T-191 (зависит от T-189/T-190) |
+| `cfg.tune` | Приложение обнуляет `fcfg.tune` перед полётом; BF игнорирует `cfg->tune`; CR при ненулевом `tune` масштабирует PID/FF/фильтры (legacy-множители) | **DIFF (если tune != 0); OK при default 0** | `src/app/mt_app.c:2816–2819`, `fc_betaflight.c:551–553`, `fc_cleanroom.c:376–406` | При нулевом tune оба FC на одном дефолте; для per-class tune нужен общий механизм (T-191) |
+
+## 3. Подтверждённые и опровергнутые подозрения
+
+**Подтверждено кодом/логами:**
+1. **`throttle_boost` — реальное 10-кратное расхождение коэффициента:** CR `0.01*pct = 0.05` против BF `0.1*pct = 0.5` (`fc_parity.c:961–963` vs `pid_init.c:317`, `mixer.c:663`). Параметры PG (`throttle_boost=5`, cutoff 15) совпадают; расходится формула.
+2. **`rate_limit`:** профиль CR `2000`, BF CLI/PG `1998` (патч 0031 клампит).
+3. **`GYRO_OVERFLOW`/статус `0x95`:** CR не устанавливает бит `FC_STATUS_GYRO_OVERFLOW` и не моделирует насыщение FSR; BF выставляет его по IMU-модели >0.98 FSR; в BF-логах `0x95` присутствует, в CR — нет.
+4. **DShot/ESC/motor output:** BF SITL использует PWM-мок и `int16_t` мкс-квантование, DShot-значение синтезируется фасадом; CR работает с float `motor_cmd`; `motor_rpm` в CR синтетический (`cmd*26000`), в BF — из DShot telemetry/RPM filter (по умолчанию 0).
+5. **RC/trim:** эффективный центральный deadband ±2 мкс в BF реализован только в CRSF-энкодере host-HAL, а не в PG (`debug`/BBL `deadband:0`); CR применяет deadband напрямую. CRSF 11-бит квантование даёт шаг ~0.62 мкс. В host-HAL trim для каналов `>=3`/AETR ch2 использует индекс `ch<3 ? ch : 0` — латентное расхождение при ненулевом trim.
+6. **Airmode-off/mixer:** в default-профиле поведение совпадает, но `mixer_type` и флаг `airmode_off_mix_scaling` не закреплены в PG apply/readback — при изменении через NVM/CLI возможен дрейф.
+7. **Единый 5" профиль для 3"/5"/7" и обнуление/игнорирование `tune`** — подтверждено пресетами и кодом (T-191).
+
+**Опровергнуто (ложные подозрения из этапа 1):**
+- **`iterm_relax_type=1` в BF против `0` в профиле:** BF enum имеет `ITERM_RELAX_GYRO=0, ITERM_RELAX_SETPOINT=1` (`pid.h:121–125`), патч 0031 маппит ADR `0` (SETPOINT) → PG `1` (SETPOINT), readback возвращает ADR `0`; BBL `iterm_relax_type:1` — это **SETPOINT**, а не GYRO. CR реализует setpoint-фактор. **Поведение совпадает, расхождения нет.**
+- **`tpa_mode=1` в BF против `0` в профиле:** BF enum `TPA_MODE_PD=0, TPA_MODE_D=1` (`pid.h:73–75`), патч маппит ADR `0` (D) → PG `1` (D); BBL `tpa_mode:1` — это **D-only**. CR применяет TPA только к D-терму. **Поведение совпадает, расхождения нет.**
+- **`iterm_relax=1`:** BF `RP=1`, профиль `1=RP`; совпадает (BBL `iterm_relax:1`).
+
+## 4. Неизвестное / требует проверки в T-189/T-190
+
+- **BF internal `gyroOverflowDetected()` против флага фасада:** порог фасада `0.98*FSR` из `bf_imu_model.c:514`; драйвер BF считает overflow по counts (`31980/32768 = 97.5%`, reset `92.5%`) и обнуляет PID (`pid.c:1139–1150`). Нужно проверить, срабатывает ли `gyroOverflowDetected()` в host-HAL от vSPI-данных синхронно с `FC_STATUS_GYRO_OVERFLOW`, и какая семантика нужна для паритета.
+- **Scheduler timing BF vs CR:** настроенная сетка 8 кГц/250 Гц совпадает, но фазовый джиттер scheduler host-HAL и задержки задач относительно простого делителя CR не измерялись.
+- **Custom-поля профиля:** `iterm_relax` значение `RPY_INC` (BF 4) при readback теряется (маппится в ADR `RPY=3`); `airmode_off_mix_scaling` не пишется в PG; `mixer_type` не форсируется; `feedforward_transition`/`feedforward_averaging` (BF default 0/off) отсутствуют в профиле; диапазоны `tpa_rate_pct` (до 300 в CR, 100 в BF) и `rc_smoothing_*cutoff` (до 1000 в CR, 200 в BF) шире BF.
+- **Simplified tuning:** в BF default `gyroConfig()->simplified_gyro_filter=true`, `currentPidProfile->simplified_dterm_filter=true` (`gyro.c:132`, `pid.c` defaults); при boot/`bf_host_parity_apply` они не пересчитывают фильтры, но CLI `simplified_tuning apply` / MSP-путь может перезаписать фильтры (`config/simplified_tuning.c`, `msp.c:3576`). Нужно решение: отключать simplified flags в parity apply или запрещать их в SITL-профиле.
+- **`motor_rpm`/DShot telemetry:** фактическое использование `fc_outputs.motor_rpm` в UI/OSD/логгере не показало активного потребителя (grep по `src/app`, `src/ui` пуст); тем не менее контракт и возможные будущие потребители расходятся.
+- **Trim index bug:** при `rc_trim_us != 0` host-HAL применяет trim по AETR индексу `ch<3 ? ch : 0` (для yaw ch3 берётся trim[0]) — не проверено тестом с ненулевым yaw trim.
+
+## 5. Приоритетный список расхождений
+
+### T-189 (профиль управления)
+1. **P0 — `throttle_boost`:** исправить коэффициент CR на BF-семантику (`0.1 * throttle_boost_pct`) или привести обе стороны к одному масштабу; добавить парный тест переходного газа (5% boost).
+2. **P1 — `rate_limit`:** согласовать 2000/1998 (сделать профиль/CR-кламп 1998 или задокументировать; тест readback уже проверяет PG cap).
+3. **P1 — `simplified_tuning` flags:** в `bf_host_parity_apply` явно выключать `simplified_gyro_filter`/`simplified_dterm_filter` (или гарантировать, что профиль не будет перезаписан), чтобы значения фильтров оставались равны CR.
+4. **P2 — lossy custom enums/диапазоны:** `RPY_INC`, `airmode_off_mix_scaling`, `mixer_type`; сузить/проверить диапазоны `tpa_rate_pct`, `rc_smoothing_*` при apply.
+5. **P2 — передача per-class tune (в связке с T-191):** единый механизм применения PID/rates для 3"/5"/7" в CR и BF вместо `cfg.tune=0`/игнорирования.
+
+### T-190 (микшер/airmode/RC/DShot/overflow)
+1. **P0 — `GYRO_OVERFLOW` и статус `0x95`:** добавить в CR модель/порог переполнения FSR и установку `FC_STATUS_GYRO_OVERFLOW` (согласовать порог с BF `0.98*FSR`/97.5%); проверить и синхронизировать BF internal `gyroOverflowDetected()` с IMU-моделью; парный тест на насыщение и статус.
+2. **P1 — DShot/ESC/motor output:** выровнять/задокументировать квантование BF `int16` PWM vs CR float, синтез `dshot` и `motor_rpm` (CR synthetic vs BF telemetry), проверить DShot protocol mock; добавить тест `motor_cmd`/`dshot`/`motor_rpm` на граничных значениях.
+3. **P1 — RC deadband/smoothing/trim/quantization:** исправить индекс trim в host-HAL; решить, переносить ли deadband в PG или документировать как CRSF-only; проверить/допустить 11-битное квантование; тест с ненулевым trim и границами deadband.
+4. **P1 — mixer/airmode-off:** закрепить `mixer_type=MIXER_LEGACY`, `mixerMode=QUADX`, `airmode_off_mix_scaling` в apply/readback; тест при airmode-off и низком газе.
+5. **P2 — timing/ordering:** проверить джиттер scheduler BF vs CR-делитель; при необходимости синхронизировать порядок/фазу RC-кадров и PID-тика.
+6. **P2 — custom RC smoothing/feedforward:** реализовать/явно ограничить `feedforward_transition`, `feedforward_averaging`, ручные cutoff'ы (сейчас только default 0/off).
+
+## 6. Регрессионные тесты T-188
+
+Расширены существующие тесты (без изменения production-поведения):
+
+- **`tests/unit/test_fc_parity.c`** (цель `test_fc_parity`, собирается и запускается в cleanroom и Betaflight сборках):
+  - `test_default_matrix()` — полная матрица дефолтов профиля: rates/expo/rate_limit, PID/FF/D_MIN, iterm_relax/type/cutoff, TPA mode/rate/breakpoints/low_always, anti-gravity, airmode-off, фильтры gyro/dterm, D_MIN gain/advance, RC smoothing/feedforward, yaw LPF, PID/I-term лимиты, throttle endpoints, motor idle/range, RC center/deadband/trim, RX rate.
+  - Внутри `test_default_matrix()` — **синхронизация** `fc_parity_default()` ↔ `bf_host_parity_default()` поле-в-поле (критический инвариант; расхождение дефолтов CR/BF ловится сразу).
+  - `test_known_parity_diagnostics()` — явные диагностические строки `DIAG T-188 ...` для подтверждённых расхождений (`throttle_boost`, `rate_limit`, `gyro_overflow`, `dshot/rpm`) и подтверждение маппинга enum; тест проходит на текущем коде, не маскируя дефекты (фиксация в отчёте/матрице).
+- **`tests/unit/test_fc_sitl_bf_smoke.c`** (только Betaflight-сборка):
+  - расширен readback-блок PG: `iterm_windup/iterm/pidSum/yaw LPF`, `tpa_mode` (ADR D), `tpa_low_always`, `rc_deadband/trim/RX rate`, `feedforward 25/7/15/90`, `throttle_boost 5/15`, `sag=0`, `d_min_gain/advance`, эффективные флаги `dyn_lpf/use_d_min/anti_gravity/throttle_boost`;
+  - диагностические строки по enum-маппингу и PG rate_limit cap;
+  - проверка `bf_host_airmode_enabled() == 0` при штатном parity-init (airmode-off совпадает с CR).
+
+## 7. Локальные проверки (выполнено)
+
+Сборка и запуск (Windows x64, clang-cl, существующие build-каталоги):
+
+```text
+cmake --build build/windows-clangcl-cleanroom --target test_fc_parity
+cmake --build build/windows-clangcl --target test_fc_parity test_fc_sitl_bf_smoke
+```
+
+Результаты:
+
+- `build/windows-clangcl-cleanroom/test_fc_parity.exe` → `== fc_parity checks=128189 fails=0 ==`, `ALL TESTS PASSED`.
+- `build/windows-clangcl/test_fc_parity.exe` → `== fc_parity checks=128189 fails=0 ==`, `ALL TESTS PASSED`.
+- `build/windows-clangcl/test_fc_sitl_bf_smoke.exe` → `== checks=212 fails=0 ==`, `ALL TESTS PASSED`.
+- `ctest --test-dir build/windows-clangcl-cleanroom -R "fc_parity_unit|flight_control_parity_fast|rc_center_throttle|app_fc_defaults|flight_control_e2e" --output-on-failure` → **5/5 passed**.
+- `ctest --test-dir build/windows-clangcl -R "fc_parity_unit|fc_sitl_bf_smoke|flight_control_parity_fast|rc_center_throttle|app_fc_defaults|flight_control_e2e" --output-on-failure` → **6/6 passed**.
+
+Гейты:
+
+- `python scripts/check_deps.py --root . --modules modules.json` → `check_deps: OK (14 модулей, граф ацикличен)` (только предупреждения о отсутствующих путях `audio_synth`, `platform_fs` — вне изменений T-188).
+- `python scripts/check_mojibake.py` → `check_mojibake: OK (773 файлов, бинарных пропущено: 140)`.
+- `python scripts/check_flags.py --compile-commands build/windows-clangcl-cleanroom/compile_commands.json` → `check_flags: OK (32 детерминированных файлов, clang-cl)`.
+- `python scripts/check_symbols.py --build-dir build/windows-clangcl-cleanroom --platform windows` → `check_symbols: OK (9 библиотек, 77728 инструкций)`.
+- `python scripts/check_flags.py --compile-commands build/windows-clangcl/compile_commands.json` → `check_flags: OK (141 детерминированных файлов, clang-cl)`.
+- `python scripts/check_symbols.py --build-dir build/windows-clangcl --platform windows` → `check_symbols: OK (10 библиотек, 147080 инструкций)`.
+
+Ограничение: полный `ctest` и x86/WASM-сборки в этой задаче не перезапускались (production-код не менялся); релевантный parity-набор и гейты для затронутых сборок пройдены. `check_deps` выдаёт два штатных warning'а о модулях без каталогов в текущей ветке.

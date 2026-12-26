@@ -5,6 +5,7 @@
  * детерминированный шаг контроллера (моторный выход в [idle, 1]).
  */
 #include "fc_parity.h"
+#include "bf_host/fc_parity_bf_defaults.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -104,6 +105,184 @@ static void test_normalize_and_validate(void) {
     CHECK(n.pid_p[0] == 60.0f && n.rc_deadband_us == 5.0f, "custom fields preserved");
 }
 
+/* T-188: полная матрица дефолтов профиля паритета (CR↔BF).
+ * Значения сверяются с fc_parity_default() и bf_host_parity_default();
+ * расхождения с BF CLI/производительностью фиксируются диагностикой. */
+static void test_default_matrix(void) {
+    fc_parity_profile p = fc_parity_default();
+    CHECK(p.struct_size == (uint32_t)sizeof(p), "matrix: struct_size");
+    CHECK(p.version == FC_PARITY_PROFILE_VERSION, "matrix: version v1");
+    CHECK(p.rates_type == 0u, "matrix: rates ACTUAL");
+    for (int i = 0; i < 3; i++) {
+        CHECK(p.rc_rate[i] == 7.0f, "matrix: rc_rate 7");
+        CHECK(p.rate[i] == 67.0f, "matrix: rate 67");
+        CHECK(p.expo[i] == 0.0f, "matrix: expo 0");
+        CHECK(p.rate_limit[i] == 2000.0f, "matrix: profile rate_limit 2000");
+        CHECK(p.rc_trim_us[i] == 0.0f, "matrix: rc_trim 0");
+    }
+    CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 45.0f,
+          "matrix: PID P 45/47/45");
+    CHECK(p.pid_i[0] == 80.0f && p.pid_i[1] == 84.0f && p.pid_i[2] == 20.0f,
+          "matrix: PID I 80/84/20 (yaw 20 T-146)");
+    CHECK(p.pid_d[0] == 40.0f && p.pid_d[1] == 46.0f && p.pid_d[2] == 0.0f,
+          "matrix: PID D 40/46/0");
+    CHECK(p.pid_ff[0] == 120.0f && p.pid_ff[1] == 125.0f && p.pid_ff[2] == 120.0f,
+          "matrix: PID FF 120/125/120");
+    CHECK(p.d_min[0] == 30.0f && p.d_min[1] == 34.0f && p.d_min[2] == 0.0f,
+          "matrix: D_MIN 30/34/0");
+    CHECK(p.iterm_relax == 1u, "matrix: iterm_relax RP");
+    CHECK(p.iterm_relax_type == 0u, "matrix: iterm_relax_type SETPOINT (ADR encoding)");
+    CHECK(p.iterm_relax_cutoff_hz == 15.0f, "matrix: iterm_relax_cutoff 15 Hz");
+    CHECK(p.tpa_mode == 0u, "matrix: tpa_mode D (ADR encoding)");
+    CHECK(p.tpa_rate_pct == 65.0f && p.tpa_breakpoint_us == 1350.0f,
+          "matrix: TPA 65% @1350");
+    CHECK(p.tpa_low_rate_pct == 20.0f && p.tpa_low_breakpoint_us == 1050.0f &&
+              p.tpa_low_always == 0u,
+          "matrix: TPA low 20% @1050, fade");
+    CHECK(p.anti_gravity == FC_PARITY_FLAG_DEFAULT, "matrix: anti-gravity default on");
+    CHECK(p.anti_gravity_gain == 80.0f && p.anti_gravity_cutoff_hz == 5.0f &&
+              p.anti_gravity_p_gain == 100.0f,
+          "matrix: anti-gravity 80/5/100");
+    CHECK(p.airmode_off_mix_scaling == FC_PARITY_FLAG_DEFAULT,
+          "matrix: airmode-off mix scaling default on");
+    CHECK(p.gyro_lpf_min_hz == 250.0f && p.gyro_lpf_max_hz == 500.0f &&
+              p.gyro_lpf_expo == 5.0f && p.gyro_lpf2_hz == 500.0f,
+          "matrix: gyro LPF 250/500/5 + LPF2 500");
+    CHECK(p.dterm_lpf_min_hz == 75.0f && p.dterm_lpf_max_hz == 150.0f &&
+              p.dterm_lpf_expo == 5.0f && p.dterm_lpf2_hz == 150.0f,
+          "matrix: dterm LPF 75/150/5 + LPF2 150");
+    CHECK(p.d_min_gain == 37.0f && p.d_min_advance == 20.0f, "matrix: D_MIN gain/advance");
+    CHECK(p.dyn_lpf == FC_PARITY_FLAG_DEFAULT && p.use_d_min == FC_PARITY_FLAG_DEFAULT,
+          "matrix: dyn_lpf/use_d_min default on");
+    CHECK(p.rc_smoothing_mode == FC_PARITY_FLAG_DEFAULT,
+          "matrix: rc_smoothing default on");
+    CHECK(p.rc_smoothing_auto_factor == 30.0f, "matrix: rc_smoothing auto 30");
+    CHECK(p.rc_smoothing_setpoint_cutoff_hz == 0.0f &&
+              p.rc_smoothing_throttle_cutoff_hz == 0.0f &&
+              p.rc_smoothing_feedforward_cutoff_hz == 0.0f,
+          "matrix: rc_smoothing cutoffs auto 0");
+    CHECK(p.feedforward_smooth_pct == 25.0f && p.feedforward_jitter == 7.0f &&
+              p.feedforward_boost == 15.0f && p.feedforward_max_rate_pct == 90.0f,
+          "matrix: feedforward 25/7/15/90");
+    CHECK(p.yaw_lpf_hz == 100.0f, "matrix: yaw LPF 100");
+    CHECK(p.pid_sum_limit == 500.0f && p.pid_sum_limit_yaw == 400.0f,
+          "matrix: pidSum limits 500/400");
+    CHECK(p.iterm_limit == 400.0f && p.iterm_windup_pct == 85.0f,
+          "matrix: iterm limit/windup 400/85");
+    CHECK(p.throttle_boost == FC_PARITY_FLAG_DEFAULT && p.throttle_boost_pct == 5.0f &&
+              p.throttle_boost_cutoff_hz == 15.0f,
+          "matrix: throttle boost default/5/15");
+    CHECK(p.mincheck_us == 1050.0f && p.minthrottle_us == 1070.0f &&
+              p.maxthrottle_us == 2000.0f && p.mincommand_us == 1000.0f,
+          "matrix: throttle endpoints 1050/1070/2000/1000");
+    CHECK(p.motor_idle == 0.070f && p.motor_range == 0.930f,
+          "matrix: motor idle/range 0.070/0.930");
+    CHECK(p.sag_compensation == 0.0f, "matrix: sag compensation 0");
+    CHECK(p.rc_center_us == 1500.0f && p.rc_deadband_us == 2.0f,
+          "matrix: RC center/deadband 1500/2");
+    CHECK(p.rx_rate_hz == 250u, "matrix: RX rate 250 Hz");
+
+    /* Критический инвариант: плоская копия для Betaflight host-HAL
+     * (fc_parity_bf_defaults.h) не должна расходиться с fc_parity_default(). */
+    bf_host_parity_cfg b = bf_host_parity_default();
+    CHECK(b.struct_size == (uint32_t)sizeof(b), "sync: BF defaults struct_size");
+    CHECK(b.version == FC_PARITY_PROFILE_VERSION, "sync: BF defaults version");
+#define SYNC_SCALAR(field) CHECK(p.field == b.field, "sync: " #field)
+#define SYNC_FLAG(field) CHECK(p.field == b.field, "sync flag: " #field)
+    SYNC_FLAG(rates_type);
+    for (int i = 0; i < 3; i++) {
+        CHECK(p.rc_rate[i] == b.rc_rate[i], "sync rc_rate");
+        CHECK(p.rate[i] == b.rate[i], "sync rate");
+        CHECK(p.expo[i] == b.expo[i], "sync expo");
+        CHECK(p.rate_limit[i] == b.rate_limit[i], "sync rate_limit");
+        CHECK(p.pid_p[i] == b.pid_p[i], "sync pid_p");
+        CHECK(p.pid_i[i] == b.pid_i[i], "sync pid_i");
+        CHECK(p.pid_d[i] == b.pid_d[i], "sync pid_d");
+        CHECK(p.pid_ff[i] == b.pid_ff[i], "sync pid_ff");
+        CHECK(p.d_min[i] == b.d_min[i], "sync d_min");
+        CHECK(p.rc_trim_us[i] == b.rc_trim_us[i], "sync rc_trim");
+    }
+    SYNC_FLAG(iterm_relax);
+    SYNC_FLAG(iterm_relax_type);
+    SYNC_SCALAR(iterm_relax_cutoff_hz);
+    SYNC_FLAG(tpa_mode);
+    SYNC_SCALAR(tpa_rate_pct);
+    SYNC_SCALAR(tpa_breakpoint_us);
+    SYNC_SCALAR(tpa_low_rate_pct);
+    SYNC_SCALAR(tpa_low_breakpoint_us);
+    SYNC_FLAG(tpa_low_always);
+    SYNC_FLAG(anti_gravity);
+    SYNC_SCALAR(anti_gravity_gain);
+    SYNC_SCALAR(anti_gravity_cutoff_hz);
+    SYNC_SCALAR(anti_gravity_p_gain);
+    SYNC_FLAG(airmode_off_mix_scaling);
+    SYNC_SCALAR(gyro_lpf_min_hz);
+    SYNC_SCALAR(gyro_lpf_max_hz);
+    SYNC_SCALAR(gyro_lpf_expo);
+    SYNC_SCALAR(gyro_lpf2_hz);
+    SYNC_SCALAR(dterm_lpf_min_hz);
+    SYNC_SCALAR(dterm_lpf_max_hz);
+    SYNC_SCALAR(dterm_lpf_expo);
+    SYNC_SCALAR(dterm_lpf2_hz);
+    SYNC_SCALAR(d_min_gain);
+    SYNC_SCALAR(d_min_advance);
+    SYNC_FLAG(dyn_lpf);
+    SYNC_FLAG(use_d_min);
+    SYNC_FLAG(rc_smoothing_mode);
+    SYNC_SCALAR(rc_smoothing_auto_factor);
+    SYNC_SCALAR(rc_smoothing_setpoint_cutoff_hz);
+    SYNC_SCALAR(rc_smoothing_throttle_cutoff_hz);
+    SYNC_SCALAR(rc_smoothing_feedforward_cutoff_hz);
+    SYNC_SCALAR(feedforward_smooth_pct);
+    SYNC_SCALAR(feedforward_jitter);
+    SYNC_SCALAR(feedforward_boost);
+    SYNC_SCALAR(feedforward_max_rate_pct);
+    SYNC_SCALAR(yaw_lpf_hz);
+    SYNC_SCALAR(pid_sum_limit);
+    SYNC_SCALAR(pid_sum_limit_yaw);
+    SYNC_SCALAR(iterm_limit);
+    SYNC_SCALAR(iterm_windup_pct);
+    SYNC_FLAG(throttle_boost);
+    SYNC_SCALAR(throttle_boost_pct);
+    SYNC_SCALAR(throttle_boost_cutoff_hz);
+    SYNC_SCALAR(mincheck_us);
+    SYNC_SCALAR(minthrottle_us);
+    SYNC_SCALAR(maxthrottle_us);
+    SYNC_SCALAR(mincommand_us);
+    SYNC_SCALAR(motor_idle);
+    SYNC_SCALAR(motor_range);
+    SYNC_SCALAR(sag_compensation);
+    SYNC_SCALAR(rc_center_us);
+    SYNC_SCALAR(rc_deadband_us);
+    SYNC_SCALAR(rx_rate_hz);
+#undef SYNC_SCALAR
+#undef SYNC_FLAG
+}
+
+/* T-188: явная диагностика известных расхождений матрицы T-188.
+ * Не валит тест: production-поведение исправляется задачами T-189/T-190.
+ * После исправления диагностические строки должны быть обновлены. */
+static void test_known_parity_diagnostics(void) {
+    fc_parity_profile p = fc_parity_default();
+    printf("DIAG T-188 throttle_boost: CR factor=0.01*pct (fc_parity.c:961-963) vs "
+           "BF factor=0.1*pct (BF pid_init.c:317, mixer.c:663): DIFF (T-189)\n");
+    printf("DIAG T-188 rate_limit: CR profile %.0f (fc_parity.c:52) vs BF PG cap 1998 "
+           "(BF rc.c:161-163, patch 0031): DIFF_MINOR (T-189)\n",
+           (double)p.rate_limit[0]);
+    printf("DIAG T-188 gyro_overflow: CR never sets FC_STATUS_GYRO_OVERFLOW "
+           "(fc_cleanroom.c:908-912) vs BF status bit from >0.98 FSR "
+           "(fc_betaflight.c:978-980, bf_imu_model.c:508-515): DIFF (T-190)\n");
+    printf("DIAG T-188 dshot/rpm: CR float motor_cmd -> dshot/motor_rpm=cmd*26000 "
+           "(fc_cleanroom.c:585-587) vs BF int16 PWM -> dshot and telemetry RPM "
+           "(fc_betaflight.c:945-956,994): DIFF_QUANT (T-190)\n");
+    printf("DIAG T-188 enum mapping: BF PG iterm_relax_type=SETPOINT(1), tpa_mode=D(1), "
+           "iterm_relax=RP(1) match ADR 0/0/1 via patch 0031: OK (not a DIFF)\n");
+    CHECK(p.rate_limit[0] == 2000.0f, "diag: profile rate_limit documented as 2000");
+    CHECK(p.throttle_boost_pct == 5.0f, "diag: profile throttle_boost_pct documented as 5");
+    CHECK(p.iterm_relax == 1u && p.iterm_relax_type == 0u && p.tpa_mode == 0u,
+          "diag: documented iterm_relax/tpa ADR values");
+}
+
 static void test_formulas(void) {
     const fc_parity_profile p = fc_parity_default();
     float r1 = fc_parity_rates_actual_dps(0, 1.0f, &p);
@@ -165,6 +344,8 @@ static void test_ctrl_step(void) {
 
 int main(void) {
     test_defaults();
+    test_default_matrix();
+    test_known_parity_diagnostics();
     test_normalize_and_validate();
     test_formulas();
     test_ctrl_step();
