@@ -383,7 +383,25 @@ static uint32_t imu_phase_inc(float f_hz) {
 void bf_host_imu_model_step(float gyro_rad_s[3], float accel_m_s2[3]) {
     if (!gyro_rad_s || !accel_m_s2) return;
     g_st.status = 0u;
-    if (!g_cfg.configured || !g_cfg.enabled) return;
+    if (!g_cfg.configured) return;
+    if (!g_cfg.enabled) {
+        /* T-190: FC_IMU_EXTERNAL/FC_GYRO_IDEAL — модель шума выключена, но
+         * FSR-статус переполнения (0.98*FSR, бит 1 гироскоп / бит 2 accel)
+         * считается по тем же порогам, что и в модели, для синхронизации с
+         * gyroOverflowDetected()/FC_STATUS_GYRO_OVERFLOW. Выходы не меняются. */
+        const float glim = g_cfg.gyro_fsr_rad;
+        const float alim = g_cfg.accel_fsr_mps2;
+        for (int i = 0; i < 3; i++) {
+            const float g = imu_sanitize(gyro_rad_s[i]);
+            const float a = imu_sanitize(accel_m_s2[i]);
+            gyro_rad_s[i] = mt_flushf(g);
+            accel_m_s2[i] = mt_flushf(a);
+            if (mt_fabsf(g) > 0.98f * glim) g_st.status |= 1u;
+            if (mt_fabsf(a) > 0.98f * alim) g_st.status |= 2u;
+        }
+        if (g_st.status) g_st.overflow_count++;
+        return;
+    }
 
     g_st.ticks++;
 

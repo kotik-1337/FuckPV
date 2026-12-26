@@ -246,3 +246,39 @@ relative/Level B и остальные абсолютные проверки н�
 - **Вне T-189:** T-190 (mixer/airmode-off apply/readback, RC trim/квантование, DShot/RPM,
   GYRO_OVERFLOW/0x95, scheduler timing, feedforward transition/averaging) и T-191 (per-class
   tune / `cfg.tune`).
+
+## T-190 — микшер/airmode-off, RC/DShot/timing и overflow 0x95 (2026-12-26)
+
+- **GYRO_OVERFLOW/0x95:** единый latch: триггер `>0.98*FSR` (IMU-модель BF и вход CR/фасад),
+  сброс `все оси <0.925*FSR` непрерывно `>50 мс`; `FC_STATUS_GYRO_OVERFLOW` (бит 7) и внутренний
+  `gyroOverflowDetected()` BF синхронизированы; при активном latch PID-термы обнуляются (BF
+  `pid.c`; CR `fc_parity_ctrl_step` с флагом overflow). В SITL проверка BF включена и для ICM/BMI
+  (patch 0038), триггер берётся из статуса IMU-модели `0.98*FSR`.
+- **DShot/motor_cmd/motor_rpm:** контракт — `dshot = round(clamp(motor_cmd,0,1)*2047)`;
+  `motor_rpm = 0` при `enable_dshot_telemetry=0`, иначе `eRPM / pole_pairs` (CR — из `s->esc_erpm`,
+  BF — из bidir DShot/RPM фильтра). Неустранимая разница транспорта: BF `motor_cmd` квантуется
+  int16 PWM (`≤1 мкс`), CR — float; парные допуски `≤1.2e-2` motor_cmd и `≤1` ПВМ-мкс.
+- **RC trim/deadband/квантование:** AETR-маппинг trim исправлен (`roll/pitch/yaw -> trim[0/1/2]`,
+  throttle без trim), deadband ±2 мкс оставлен на стороне виртуального CRSF RX (PG BF deadband=0,
+  явное соответствие), 11-бит CRSF roundtrip проверен (`≤1 мкс`). RC-smoothing seed T-127 сохранён;
+  ручные cutoff'ы (`rc_smoothing_*cutoff_hz`) применяются и читаются; `feedforward_transition` и
+  `feedforward_averaging` не входят в профиль v1 и принудительно фиксируются на дефолтах BF `0/OFF`.
+- **Микшер/airmode-off:** `parity_apply` фиксирует `mixer_type=MIXER_LEGACY`, `mixerMode=MIXER_QUADX`;
+  `airmode_off_mix_scaling` применяется к FEATURE_AIRMODE (DEFAULT/ON -> off) и читается обратно из
+  фактического состояния; `disable_airmode` в `bf_host_init` имеет приоритет.
+- **Timing:** CR-делитель RC и BF host-HAL используют одну сетку `tick % (8000/rx_rate) == 0`
+  (250 Гц -> 32 тика, фаза 0) при кванте scheduler 125 мкс; фазового джиттера нет.
+- **Golden:** обновлены `hover_fc` (новый контракт motor_rpm + состояние overflow в хеше; финаль
+  `0x8f92e73dee28b9e4`) и `hover_bf` (устаревший после T-189 simplified_* фильтров; финаль
+  `0x4afa0bb431c05c31`), по процедуре двойной генерации replay + 3 replay байт-в-байт.
+- **Тесты:** `test_fc_parity` 128233/0; `test_fc_sitl_bf_smoke` 222/0; `rc_center_throttle`
+  CR 229/0, BF 1306/0; `flight_control_parity` + компаратор fast 133 PASS / full 560 PASS
+  (Level A/B 0); `fc_sitl_bf_rc_smoothing` 23/0; `fc_sitl_bf_msp` 215/0; `fc_sitl_bf_osd_bb`
+  236/0; `det_hover_fc`/`det_hover_bf` PASS; гейты
+  `check_deps`/`check_flags`/`check_symbols`/`check_mojibake` OK.
+- **E2E fixture:** `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована
+  штатным `--emit`; diff — только ожидаемые CLI-строки `feature -AIRMODE` (airmode-off T-160/PO)
+  и `set simplified_gyro_filter/simplified_pids_mode/simplified_dterm_filter = OFF` (T-189);
+  OSD-тест `fc_sitl_bf_osd_bb` обновлён на `ACRO` в OSD_FLYMODE при airmode-off.
+- **Остатки:** T-191 (per-class PID/rates/tune, `cfg.tune`), кастомные feedforward
+  transition/averaging (вне профиля v1), T-193 (расширение parity-тестов/CI).

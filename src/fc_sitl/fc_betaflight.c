@@ -975,8 +975,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
         st->status_flags |= FC_STATUS_REBOOT_REQUIRED;
     if (c->cfg.osd.mode != (uint8_t)FC_OSD_MODE_NONE && c->cfg.osd.los)
         st->status_flags |= FC_STATUS_OSD_LOS;
-    /* T-015: флаг переполнения гироскопа по 0.98*FSR модели IMU. */
-    if (bf_host_imu_status() & 1u)
+    /* T-190: флаг переполнения гироскопа синхронизирован с внутренним
+     * gyroOverflowDetected() BF (latch 0.98*FSR trigger / 0.925*FSR 50ms reset,
+     * триггер — IMU-модель/вход > 0.98*FSR, как в CR). */
+    if (bf_host_gyro_overflow_detected())
         st->status_flags |= FC_STATUS_GYRO_OVERFLOW;
     if (bb_on) {
         if (st->armed)

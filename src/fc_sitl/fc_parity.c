@@ -853,7 +853,8 @@ static void fc_update_anti_gravity(fc_parity_ctrl *c, const fc_parity_profile *p
 
 void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const uint16_t rc_us[16],
                          uint8_t rx_new, const float gyro_bf_dps[3], uint32_t time_ms, float dT,
-                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3]) {
+                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3],
+                         uint8_t gyro_overflow) {
     if (!c || !p || !gyro_bf_dps)
         return;
     const float pid_freq = 1.0f / dT;
@@ -906,8 +907,17 @@ void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const ui
     }
     float ag_p_gain = (p->anti_gravity_p_gain * 0.01f) * FC_ITERM_AG_KP;
 
-    /* 5. PID-контроллер BF (Acro). */
+    /* 5. PID-контроллер BF (Acro). T-190: при активном gyro overflow BF
+     * обнуляет P/I/D/F и Sum (pid.c:1137-1150); микшер и газ продолжают
+     * работать, моторы идут по карте газа без стабилизации. */
     for (int axis = 0; axis < 3; axis++) {
+        if (gyro_overflow) {
+            c->i_term[axis] = 0.0f;
+            c->pid_sum[axis] = 0.0f;
+            c->prev_gyro_d[axis] = gyro_dterm[axis];
+            c->prev_pid_setpoint[axis] = c->setpoint_rate[axis];
+            continue;
+        }
         float sp = c->setpoint_rate[axis];
         float gyro = gyro_filtered[axis];
         float error = sp - gyro;

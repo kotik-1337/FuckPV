@@ -614,6 +614,18 @@ int main(void) {
               "PG center/pidSum/iterm limits");
         CHECK(got.rc_smoothing_mode != 0u && got.rc_smoothing_auto_factor == 30.0f,
               "PG RC smoothing on, auto 30");
+        /* T-190: mixer_type/mixerMode, airmode-off flag, FF transition/averaging. */
+        CHECK(got.airmode_off_mix_scaling == BF_PARITY_FLAG_ON,
+              "T-190 PG airmode-off mix scaling ON (air mode disabled)");
+        {
+            uint8_t mt = 0xFFu, mm = 0xFFu;
+            bf_host_parity_mixer_get(&mt, &mm);
+            CHECK(mt == 0u && mm == 3u, "T-190 PG mixer_type LEGACY=0 / mixerMode QUADX=3");
+            uint8_t ft = 0xFFu, fa = 0xFFu;
+            bf_host_parity_feedforward_get(&ft, &fa);
+            CHECK(ft == 0u && fa == 0u,
+                  "T-190 PG feedforward transition/averaging forced defaults 0/OFF");
+        }
         /* T-188: остальные поля матрицы паритета из PG/readback. */
         CHECK(got.iterm_windup_pct == 85.0f && got.iterm_limit == 400.0f &&
                   got.pid_sum_limit == 500.0f && got.pid_sum_limit_yaw == 400.0f &&
@@ -678,6 +690,10 @@ int main(void) {
         custom.d_min_advance = 25.0f;
         custom.rc_smoothing_mode = BF_PARITY_FLAG_OFF;
         custom.rc_smoothing_auto_factor = 40.0f;
+        custom.rc_smoothing_setpoint_cutoff_hz = 35.0f;
+        custom.rc_smoothing_throttle_cutoff_hz = 45.0f;
+        custom.rc_smoothing_feedforward_cutoff_hz = 55.0f;
+        custom.airmode_off_mix_scaling = BF_PARITY_FLAG_OFF;
         custom.feedforward_smooth_pct = 30.0f;
         custom.feedforward_jitter = 8.0f;
         custom.feedforward_boost = 20.0f;
@@ -725,10 +741,17 @@ int main(void) {
                   got.iterm_limit == 500.0f && got.iterm_windup_pct == 80.0f,
               "custom d_min/limits round-trip");
         CHECK(got.rc_smoothing_mode == BF_PARITY_FLAG_OFF &&
-                  got.rc_smoothing_auto_factor == 40.0f && got.feedforward_smooth_pct == 30.0f &&
+                  got.rc_smoothing_auto_factor == 40.0f &&
+                  got.rc_smoothing_setpoint_cutoff_hz == 35.0f &&
+                  got.rc_smoothing_throttle_cutoff_hz == 45.0f &&
+                  got.rc_smoothing_feedforward_cutoff_hz == 55.0f &&
+                  got.feedforward_smooth_pct == 30.0f &&
                   got.feedforward_jitter == 8.0f && got.feedforward_boost == 20.0f &&
                   got.feedforward_max_rate_pct == 80.0f,
-              "custom RC smoothing/feedforward round-trip");
+              "T-190 custom RC smoothing cutoffs/feedforward round-trip");
+        CHECK(got.airmode_off_mix_scaling == BF_PARITY_FLAG_OFF &&
+                  bf_host_airmode_enabled() == 1,
+              "T-190 airmode_off_mix_scaling OFF pins air mode ON (readback)");
         CHECK(got.throttle_boost_pct == 7.0f && got.throttle_boost_cutoff_hz == 20.0f &&
                   got.mincheck_us == 1060.0f && got.minthrottle_us == 1080.0f &&
                   got.maxthrottle_us == 1900.0f && got.mincommand_us == 1000.0f &&

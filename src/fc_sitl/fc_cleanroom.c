@@ -52,7 +52,6 @@ extern uint64_t mt_xxh64(const void *data, size_t len, uint64_t seed);
 
 /* PID-гейны: [axis] = roll, pitch, yaw; поля kp, ki, kd, kff. */
 #define FC_PID_IT_LIMIT 0.35f
-#define FC_MOTOR_MAX_RPM 26000.0f
 
 #define FC_IMU_NOISE_STREAM 0x1111u
 
@@ -76,6 +75,10 @@ typedef struct {
     uint8_t flight_mode;
     uint32_t status_flags;
     uint32_t arming_flags;
+    /* T-190: latched GYRO_OVERFLOW (0.98*FSR trigger, 0.925*FSR/50ms reset)
+     * — синхронно с BF gyroOverflowDetected()/FC_STATUS_GYRO_OVERFLOW. */
+    uint8_t gyro_overflow;
+    uint64_t gyro_overflow_time_us;
 
     /* T-130/ADR-040: всё состояние контура BF живёт в приватном модуле.
      * `pid_sum_bf` и `setpoint_bf` нужны только для хеша/интроспекции. */
@@ -551,6 +554,42 @@ static void fc_inject_noise(fc_ctx *c, mt_vec3 *gyro) {
     gyro->z = out[2];
 }
 
+/* T-190: FSR-насыщение гироскопа и latch переполнения. Порог триггера и
+ * сброса согласован с BF (IMU-модель 0.98*FSR, gyro.c reset 92.5% / 50 мс). */
+static float fc_gyro_fsr_rad(const fc_ctx *c) {
+    float fsr_dps = c->cfg.imu.gyro_fsr_dps;
+    if (!(fsr_dps > 0.0f) || !mt_is_finite(fsr_dps))
+        fsr_dps = 2000.0f;
+    return fsr_dps * MT_DEG_TO_RAD;
+}
+
+static float fc_abs_finite(float x) {
+    return mt_is_finite(x) ? mt_fabsf(x) : 0.0f;
+}
+
+static void fc_update_gyro_overflow(fc_ctx *c, const mt_vec3 *gyro, uint64_t time_us) {
+    fc_state *st = &c->st;
+    const float lim = fc_gyro_fsr_rad(c);
+    const float trigger = FC_PARITY_GYRO_OVERFLOW_TRIGGER_FSR * lim;
+    const float reset = FC_PARITY_GYRO_OVERFLOW_RESET_FSR * lim;
+    const float a0 = fc_abs_finite(gyro->x);
+    const float a1 = fc_abs_finite(gyro->y);
+    const float a2 = fc_abs_finite(gyro->z);
+    int above_trigger = (a0 > trigger) || (a1 > trigger) || (a2 > trigger);
+    int below_reset = (a0 < reset) && (a1 < reset) && (a2 < reset);
+    if (st->gyro_overflow) {
+        if (below_reset) {
+            if (time_us - st->gyro_overflow_time_us > (uint64_t)FC_PARITY_GYRO_OVERFLOW_RESET_US)
+                st->gyro_overflow = 0u;
+        } else {
+            st->gyro_overflow_time_us = time_us;
+        }
+    } else if (above_trigger) {
+        st->gyro_overflow = 1u;
+        st->gyro_overflow_time_us = time_us;
+    }
+}
+
 static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     fc_state *st = &c->st;
 
@@ -580,11 +619,22 @@ static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     uint32_t time_ms = (uint32_t)(s->tick / 8u); /* 8 кГц -> 1 мс на 8 тиков */
 
     fc_parity_ctrl_step(&st->parity, &c->parity_profile, st->rc.rc_us, rx_new, gyro_bf, time_ms,
-                        st->dt_loop, st->motor_cmd, st->pid_sum_bf, st->setpoint_bf);
+                        st->dt_loop, st->motor_cmd, st->pid_sum_bf, st->setpoint_bf,
+                        st->gyro_overflow);
     for (int i = 0; i < 4; i++) {
         st->motor_cmd[i] = fc_sanitize(c, st->motor_cmd[i]);
         st->dshot[i] = fc_cmd_to_dshot(st->motor_cmd[i]);
-        st->motor_rpm[i] = fc_sanitize(c, st->motor_cmd[i] * FC_MOTOR_MAX_RPM);
+        /* T-190: единый контракт с BF — motor_rpm = 0 при выключенной DShot
+         * телеметрии; при включённой — электрический eRPM / pole_pairs
+         * (вход s->esc_erpm в контрактном порядке моторов, как у BF). */
+        if (c->cfg.enable_dshot_telemetry) {
+            const float pp = (float)(c->cfg.board.motor_pole_pairs ? c->cfg.board.motor_pole_pairs
+                                                                   : 1u);
+            float erpm = mt_is_finite(s->esc_erpm[i]) ? s->esc_erpm[i] : 0.0f;
+            st->motor_rpm[i] = fc_sanitize(c, erpm / pp);
+        } else {
+            st->motor_rpm[i] = 0.0f;
+        }
     }
 }
 
@@ -854,6 +904,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     st->next_tick = cur + 1u;
     st->total_ticks++;
 
+    /* T-190: GYRO_OVERFLOW/статус 0x95 — та же сетка/семантика, что BF:
+     * триггер 0.98*FSR, сброс 0.925*FSR >50 мс; latch виден и в DISARM. */
+    fc_update_gyro_overflow(c, &s->gyro_rad_s, cur * 125u);
+
     /* ARM/DISARM по AUX1 с гистерезисом. */
     int prev_armed = st->armed ? 1 : 0;
     uint16_t aux = st->rc.rc_us[FC_AUX_ARM_CH];
@@ -908,6 +962,8 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     st->status_flags = 0u;
     if (st->armed)
         st->status_flags |= FC_STATUS_ARMED;
+    if (st->gyro_overflow)
+        st->status_flags |= FC_STATUS_GYRO_OVERFLOW;
     if (c->cfg.osd.mode != (uint8_t)FC_OSD_MODE_NONE && c->cfg.osd.los)
         st->status_flags |= FC_STATUS_OSD_LOS;
     st->flight_mode = st->armed ? (uint8_t)FC_FLIGHT_MODE_ARMED : (uint8_t)FC_FLIGHT_MODE_DISARMED;
@@ -1118,6 +1174,8 @@ uint64_t fc_state_hash(const fc_ctx *c) {
     hb_u8(&b, c->st.flight_mode);
     hb_u32(&b, c->st.status_flags);
     hb_u32(&b, c->st.arming_flags);
+    hb_u8(&b, c->st.gyro_overflow);
+    hb_u64(&b, c->st.gyro_overflow_time_us);
     hb_f32(&b, c->st.vbat);
     hb_f32(&b, c->st.ibat);
     for (int i = 0; i < 4; i++)
