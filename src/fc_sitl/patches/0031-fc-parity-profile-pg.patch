@@ -39,7 +39,7 @@ index f948722..1e25d74 100644
          const uint16_t raw = host_crsf_us_to_raw(us) & 0x7FFu;
          for (unsigned b = 0; b < 11u; b++) {
              if (raw & (1u << b)) {
-@@ -685,6 +695,225 @@ static int16_t host_motor_pwm[MAX_SUPPORTED_MOTORS];
+@@ -685,6 +695,240 @@ static int16_t host_motor_pwm[MAX_SUPPORTED_MOTORS];
  static uint8_t host_motor_count;
  static int16_t host_idle_pulse;
  
@@ -85,11 +85,17 @@ index f948722..1e25d74 100644
 +        cr->rcRates[i] = host_clamp_u8(p->rc_rate[i], 1u, 100u);
 +        cr->rcExpo[i] = host_clamp_u8(p->expo[i], 0u, 100u);
 +        cr->rates[i] = host_clamp_u8(p->rate[i], 0u, 200u);
-+        /* BF CLI ограничивает rate_limit 1998 dps; профиль задаёт 2000. */
-+        cr->rate_limit[i] = host_clamp_u16(p->rate_limit[i], 0u, 1998u);
++        /* T-189: профиль и BF CLI/PG используют один предел 1998 dps
++         * (CONTROL_RATE_CONFIG_RATE_LIMIT_MIN..MAX = 200..1998). */
++        cr->rate_limit[i] = host_clamp_u16(p->rate_limit[i], 200u, 1998u);
 +    }
 +
 +    pidProfile_t *pid = currentPidProfile;
++    /* T-189: parity-профиль задаёт фильтры явно; отключаем simplified tuning,
++     * чтобы CLI `simplified_tuning apply`/MSP не перезаписывали фильтры. */
++    pid->simplified_dterm_filter = false;
++    pid->simplified_pids_mode = 0u; /* PID_SIMPLIFIED_TUNING_OFF */
++    gyroConfigMutable()->simplified_gyro_filter = false;
 +    for (int i = 0; i < 3; i++) {
 +        pid->pid[i].P = host_clamp_u8(p->pid_p[i], 0u, 255u);
 +        pid->pid[i].I = host_clamp_u8(p->pid_i[i], 0u, 255u);
@@ -98,11 +104,11 @@ index f948722..1e25d74 100644
 +        pid->d_min[i] = (p->use_d_min == BF_PARITY_FLAG_OFF)
 +                            ? 0u : host_clamp_u8(p->d_min[i], 0u, 255u);
 +    }
-+    /* Перечисления ADR-040 != BF: iterm_relax 2/3 = RP_INC/RPY ↔ BF 3/2;
-+     * iterm_relax_type 0/1 = SETPOINT/GYRO ↔ BF 1/0; tpa_mode 0/1 = D/PD ↔
-+     * BF 1/0 (TPA_MODE_PD=0). */
-+    static const uint8_t relax_map[4] = {0u, 1u, 3u, 2u};
-+    uint8_t relax = p->iterm_relax < 4u ? p->iterm_relax : 0u;
++    /* Перечисления ADR-040 != BF: iterm_relax 2/3/4 = RP_INC/RPY/RPY_INC ↔
++     * BF 3/2/4; iterm_relax_type 0/1 = SETPOINT/GYRO ↔ BF 1/0; tpa_mode
++     * 0/1 = D/PD ↔ BF 1/0 (TPA_MODE_PD=0). T-189: RPY_INC больше не теряется. */
++    static const uint8_t relax_map[5] = {0u, 1u, 3u, 2u, 4u};
++    uint8_t relax = p->iterm_relax < 5u ? p->iterm_relax : 0u;
 +    pid->iterm_relax = relax_map[relax];
 +    pid->iterm_relax_type = (p->iterm_relax_type == 0u) ? 1u : 0u;
 +    pid->iterm_relax_cutoff = host_clamp_u8(p->iterm_relax_cutoff_hz, 1u, 200u);
@@ -201,7 +207,8 @@ index f948722..1e25d74 100644
 +        out->pid_ff[i] = (float)pid->pid[i].F;
 +        out->d_min[i] = (float)pid->d_min[i];
 +    }
-+    static const uint8_t relax_unmap[5] = {0u, 1u, 3u, 2u, 3u};
++    /* T-189: биекция BF -> ADR, включая BF 4 = RPY_INC -> ADR 4. */
++    static const uint8_t relax_unmap[5] = {0u, 1u, 3u, 2u, 4u};
 +    out->iterm_relax = pid->iterm_relax < 5u ? relax_unmap[pid->iterm_relax] : 0u;
 +    out->iterm_relax_type = (pid->iterm_relax_type == 1u) ? 0u : 1u;
 +    out->iterm_relax_cutoff_hz = (float)pid->iterm_relax_cutoff;
@@ -256,6 +263,14 @@ index f948722..1e25d74 100644
 +    out->motor_range = (float)(motorConfig()->maxthrottle - motorConfig()->minthrottle) / 1000.0f;
 +}
 +
++/* T-189: фактическое состояние simplified tuning в PG (readback для тестов):
++ * после parity apply оба флага обязаны быть 0, иначе фильтры профиля могут
++ * быть перезаписаны BF-командой simplified_tuning apply / MSP. */
++void bf_host_parity_simplified_get(uint8_t *gyro_filter, uint8_t *dterm_filter) {
++    if (gyro_filter) *gyro_filter = gyroConfig()->simplified_gyro_filter ? 1u : 0u;
++    if (dterm_filter) *dterm_filter = currentPidProfile->simplified_dterm_filter ? 1u : 0u;
++}
++
 +void bf_host_motor_float_get(float out[4]) {
 +    for (int i = 0; i < 4; i++) {
 +        out[i] = (i < MAX_SUPPORTED_MOTORS) ? host_motor_float[i] : 0.0f;
@@ -265,7 +280,7 @@ index f948722..1e25d74 100644
  int16_t bf_host_motor_get_pwm(int index) {
      if (index < 0 || index >= MAX_SUPPORTED_MOTORS) return 0;
      return host_motor_pwm[index];
-@@ -711,7 +940,11 @@ static bool host_pwm_enable_motors(void) {
+@@ -711,7 +955,11 @@ static bool host_pwm_enable_motors(void) {
  
  static void host_pwm_write_motor(uint8_t index, float value) {
      if (index < MAX_SUPPORTED_MOTORS) {
@@ -278,7 +293,7 @@ index f948722..1e25d74 100644
      }
  }
  
-@@ -751,6 +984,7 @@ motorDevice_t *motorPwmDevInit(const motorDevConfig_t *motorConfig, uint16_t idl
+@@ -751,6 +999,7 @@ motorDevice_t *motorPwmDevInit(const motorDevConfig_t *motorConfig, uint16_t idl
  
      memset(motors, 0, sizeof(motors));
      memset(host_motor_pwm, 0, sizeof(host_motor_pwm));
@@ -286,7 +301,7 @@ index f948722..1e25d74 100644
      host_idle_pulse = (int16_t)idlePulse;
      host_motor_count = motorCount;
      for (int i = 0; i < MAX_SUPPORTED_MOTORS && i < motorCount; i++) {
-@@ -806,6 +1040,7 @@ void dshotCommandWrite(uint8_t index, uint8_t motorCount, uint8_t command, dshot
+@@ -806,6 +1055,7 @@ void dshotCommandWrite(uint8_t index, uint8_t motorCount, uint8_t command, dshot
      UNUSED(motorCount);
      UNUSED(commandType);
      host_last_dshot_cmd = command;
@@ -294,7 +309,7 @@ index f948722..1e25d74 100644
  }
  
  void dshotSetPidLoopTime(uint32_t pidLoopTime) {
-@@ -1148,6 +1383,10 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
+@@ -1148,6 +1398,10 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
      tasksInitData();
  
      readEEPROM();

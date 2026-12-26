@@ -49,7 +49,8 @@ fc_parity_profile fc_parity_default(void) {
         p.rc_rate[i] = 7.0f;
         p.rate[i] = 67.0f;
         p.expo[i] = 0.0f;
-        p.rate_limit[i] = 2000.0f;
+        /* T-189: BF CLI/PG cap CONTROL_RATE_CONFIG_RATE_LIMIT_MAX = 1998. */
+        p.rate_limit[i] = 1998.0f;
     }
     p.pid_p[0] = 45.0f;
     p.pid_p[1] = 47.0f;
@@ -242,6 +243,20 @@ int fc_parity_validate(const fc_parity_profile *p, char *err, size_t err_cap) {
         return fc_bad("parity version mismatch", err, err_cap);
     if (p->rates_type != 0u)
         return fc_bad("rates_type must be ACTUAL", err, err_cap);
+    /* T-189: перечисления профиля — как в ADR-040 v1 (расширено RPY_INC=4
+     * для iterm_relax); значения вне допустимых отвергаются до apply/PG. */
+    if (p->iterm_relax > 4u)
+        return fc_bad("iterm_relax out of range", err, err_cap);
+    if (p->iterm_relax_type > 1u)
+        return fc_bad("iterm_relax_type out of range", err, err_cap);
+    if (p->tpa_mode > 1u)
+        return fc_bad("tpa_mode out of range", err, err_cap);
+    if (p->tpa_low_always > 1u)
+        return fc_bad("tpa_low_always out of range", err, err_cap);
+    if (p->anti_gravity > FC_PARITY_FLAG_OFF || p->airmode_off_mix_scaling > FC_PARITY_FLAG_OFF ||
+        p->dyn_lpf > FC_PARITY_FLAG_OFF || p->use_d_min > FC_PARITY_FLAG_OFF ||
+        p->rc_smoothing_mode > FC_PARITY_FLAG_OFF || p->throttle_boost > FC_PARITY_FLAG_OFF)
+        return fc_bad("parity flag value out of range", err, err_cap);
     for (int i = 0; i < 3; i++) {
         if (fc_finite_range(p->rc_rate[i], 0.1f, 100.0f, "rc_rate out of range", err, err_cap) != 0)
             return -1;
@@ -249,7 +264,8 @@ int fc_parity_validate(const fc_parity_profile *p, char *err, size_t err_cap) {
             return -1;
         if (fc_finite_range(p->expo[i], 0.0f, 100.0f, "expo out of range", err, err_cap) != 0)
             return -1;
-        if (fc_finite_range(p->rate_limit[i], 0.0f, 10000.0f, "rate_limit out of range", err,
+        /* T-189: BF CLI range CONTROL_RATE_CONFIG_RATE_LIMIT_MIN..MAX. */
+        if (fc_finite_range(p->rate_limit[i], 200.0f, 1998.0f, "rate_limit out of range", err,
                             err_cap) != 0)
             return -1;
         if (fc_finite_range(p->pid_p[i], 0.0f, 500.0f, "pid_p out of range", err, err_cap) != 0)
@@ -330,10 +346,11 @@ int fc_parity_validate(const fc_parity_profile *p, char *err, size_t err_cap) {
         return fc_bad("sag_compensation out of range", err, err_cap);
     if (p->rx_rate_hz < 50u || p->rx_rate_hz > 1000u)
         return fc_bad("rx_rate_hz out of range", err, err_cap);
-    if (fc_finite_range(p->tpa_rate_pct, 0.0f, 300.0f, "tpa_rate_pct out of range", err, err_cap) !=
+    /* T-189: BF TPA_MAX = 100 (pid.h); PG-поле uint8_t с тем же диапазоном. */
+    if (fc_finite_range(p->tpa_rate_pct, 0.0f, 100.0f, "tpa_rate_pct out of range", err, err_cap) !=
         0)
         return -1;
-    if (fc_finite_range(p->tpa_low_rate_pct, 0.0f, 300.0f, "tpa_low_rate_pct out of range", err,
+    if (fc_finite_range(p->tpa_low_rate_pct, 0.0f, 100.0f, "tpa_low_rate_pct out of range", err,
                         err_cap) != 0)
         return -1;
     if (fc_finite_range(p->tpa_breakpoint_us, 1000.0f, 2000.0f, "tpa_breakpoint_us out of range",
@@ -368,13 +385,14 @@ int fc_parity_validate(const fc_parity_profile *p, char *err, size_t err_cap) {
     if (fc_finite_range(p->feedforward_max_rate_pct, 0.0f, 100.0f,
                         "feedforward_max_rate_pct out of range", err, err_cap) != 0)
         return -1;
-    if (p->rc_smoothing_setpoint_cutoff_hz > 1000.0f ||
-        p->rc_smoothing_throttle_cutoff_hz > 1000.0f ||
-        p->rc_smoothing_feedforward_cutoff_hz > 1000.0f ||
-        !mt_is_finite(p->rc_smoothing_setpoint_cutoff_hz) ||
-        !mt_is_finite(p->rc_smoothing_throttle_cutoff_hz) ||
-        !mt_is_finite(p->rc_smoothing_feedforward_cutoff_hz))
-        return fc_bad("rc_smoothing cutoff out of range", err, err_cap);
+    /* T-189: те же 0..200, что пишет/читает parity PG (patch 0031, BF uint8). */
+    if (fc_finite_range(p->rc_smoothing_setpoint_cutoff_hz, 0.0f, 200.0f,
+                        "rc_smoothing cutoff out of range", err, err_cap) != 0 ||
+        fc_finite_range(p->rc_smoothing_throttle_cutoff_hz, 0.0f, 200.0f,
+                        "rc_smoothing cutoff out of range", err, err_cap) != 0 ||
+        fc_finite_range(p->rc_smoothing_feedforward_cutoff_hz, 0.0f, 200.0f,
+                        "rc_smoothing cutoff out of range", err, err_cap) != 0)
+        return -1;
     if (fc_finite_range(p->rc_smoothing_auto_factor, 1.0f, 100.0f,
                         "rc_smoothing_auto_factor out of range", err, err_cap) != 0)
         return -1;
@@ -476,6 +494,12 @@ float fc_parity_max_rate_dps(int axis, const fc_parity_profile *p) {
     int a = (axis >= 0 && axis < 3) ? axis : 0;
     float v = fc_parity_rates_actual_dps(a, 1.0f, p);
     return mt_clampf(v, -p->rate_limit[a], p->rate_limit[a]);
+}
+
+float fc_parity_throttle_boost_factor(float throttle_boost_pct) {
+    /* BF pid_init.c:315-317 — throttleBoost = pidProfile->throttle_boost * 0.1f;
+     * mixer.c:661-663 — throttle += throttleBoost * throttleHpf. */
+    return 0.1f * throttle_boost_pct;
 }
 
 float fc_parity_throttle_norm(uint16_t us, const fc_parity_profile *p) {
@@ -895,7 +919,9 @@ void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const ui
             float factor = fc_fmax(0.0f, 1.0f - hpf / FC_ITERM_RELAX_THRESHOLD);
             int decreasing =
                 ((iterm > 0.0f && iterm_error < 0.0f) || (iterm < 0.0f && iterm_error > 0.0f));
-            if (p->iterm_relax >= 2u && decreasing) {
+            /* T-189: BF пропускает relax только для RP_INC/RPY_INC
+             * (пиковый нарастающий I); RPY (ADR 3) релаксируется всегда. */
+            if ((p->iterm_relax == 2u || p->iterm_relax == 4u) && decreasing) {
                 /* nothing: keep itermErrorRate */
             } else if (p->iterm_relax_type == 0u) {
                 iterm_error *= factor;
@@ -960,7 +986,9 @@ void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const ui
     fc_update_dyn_lpf(c, p, throttle, time_ms, dT);
     if (fc_flag_on(p->throttle_boost, 1) && p->throttle_boost_pct > 0.0f) {
         float hpf = throttle - fc_parity_pt1_apply(&c->throttle_lpf, throttle);
-        throttle = mt_clampf(throttle + 0.01f * p->throttle_boost_pct * hpf, 0.0f, 1.0f);
+        /* T-189: точная BF-семантика (0.1 * pct, а не 0.01 * pct). */
+        throttle = mt_clampf(
+            throttle + fc_parity_throttle_boost_factor(p->throttle_boost_pct) * hpf, 0.0f, 1.0f);
     }
     float scaled[3];
     scaled[0] = mt_clampf(c->pid_sum[0], -p->pid_sum_limit, p->pid_sum_limit) / 1000.0f;

@@ -127,7 +127,7 @@ relative/Level B и остальные абсолютные проверки н�
 ## Санкционированные отклонения от буквальных дефолтов BF 4.5.1 (после AUDIT-001)
 
 - `rc_deadband_us = 2` вместо BF-дефолта 0 — компенсация 11-битного CRSF-квантования центра (T-128).
-- `rate_limit` 2000 dps в профиле ограничивается BF CLI-максимумом 1998 dps (0,1 %) при записи в PG (T-131).
+- `rate_limit`: T-189 выровнял профиль и CR-кламп на BF CLI/PG cap **1998 dps** (`CONTROL_RATE_CONFIG_RATE_LIMIT_MAX`); ранее (T-131) профиль 2000 ограничивался 1998 при записи в PG.
 - Моторный выход: точное float-значение хранится в `host_motor_float[]`, целочисленный PWM — `int16_t` с усечением; зафиксированный допуск 1 мкс (T-131).
 - Наследие ADR-031: ненулевой `cfg.tune` в cleanroom и BF расходятся; parity-сравнение T-133 выполняется при нулевом `tune`.
 - Решение PO 2026-12-21 (T-133): для паритета Acro в BF отключается air mode (`FEATURE_AIRMODE`, приватный тестовый хук) и в desktop/host-профиле BF отключён anti-taz (`runaway_takeoff_prevention=0`, патч 0033); чистый сенсор (`FC_GYRO_IDEAL`/`FC_IMU_EXTERNAL`), `cfg.tune=0`, общий предел yaw 3.6 рад/с.
@@ -219,3 +219,30 @@ relative/Level B и остальные абсолютные проверки н�
   публичное API тюнинга профиля — пост-MVP; CI в GitHub не проверялся по указанию PO
   (один прогон после T-144/T-145/T-135). Подробности — `docs/handoff/fc_sitl.md` (T-135),
   `docs/perf/mt_sim.md` (T-135), `docs/perf/fc_sitl.md` (T-135).
+
+## T-189 — паритет фактического профиля управления (2026-12-26)
+
+- **`throttle_boost`:** CR приведён к BF-семантике `0.1 * throttle_boost_pct` (5 % → **0.5**;
+  было `0.01 * pct` → 0.05). Добавлена чистая функция `fc_parity_throttle_boost_factor()`,
+  числовой/парный тест pct=0/5/100 и сверка дефолтов CR↔BF (`test_fc_parity.c`).
+- **`rate_limit`:** профиль CR/CR-кламп и BF-дефолты = `1998` dps (BF CLI/PG cap); валидация
+  `200..1998`; patch 0031 клампит `200..1998`; обновлены тесты и матрица T-188.
+- **`simplified_tuning`:** в `bf_host_parity_apply` (patch 0031) явно выключаются
+  `simplified_gyro_filter`, `simplified_dterm_filter`, `simplified_pids_mode=OFF` — CLI/MSP
+  `simplified_tuning apply` не перезаписывает фильтры профиля; добавлен readback-хук
+  `bf_host_parity_simplified_get()` и проверка в Betaflight smoke-тесте.
+- **`iterm_relax`:** ADR-кодировка расширена `4 = RPY_INC`; маппинг ADR↔BF биективный
+  `{0,1,3,2,4}` (readback без потерь, включая RPY_INC); INC-семантика (relax только для
+  RP_INC/RPY_INC при уменьшении I) приведена к BF. `iterm_relax_type=SETPOINT` и `tpa_mode=D`
+  подтверждены как корректный маппинг enum (не дефект).
+- **Диапазоны/валидация:** `tpa_rate_pct`/`tpa_low_rate_pct` сужены до BF `TPA_MAX=100`,
+  `rc_smoothing_*cutoff` — до `0..200` (как пишет/читает parity PG); enum и флаги валидируются.
+- **Тесты:** `test_fc_parity` — 128221 checks/0 fails (CR и BF); `test_fc_sitl_bf_smoke` — 218/0;
+  `rc_center_throttle` — CR 101/0, BF 147/0 (таблица газа прогревается до установившегося
+  режима с учётом throttle boost; BF момент проверяется по точному float-выходу с допуском
+  квантования int16 PWM ≤1 мкс/мотор); `flight_control_parity` + компаратор CR↔BF — fast 133 PASS,
+  full 560 PASS, Level A 0 / Level B 0; `ctest` cleanroom 8/8, BF 9/9; гейты
+  `check_deps`/`check_flags`/`check_symbols`/`check_mojibake` OK.
+- **Вне T-189:** T-190 (mixer/airmode-off apply/readback, RC trim/квантование, DShot/RPM,
+  GYRO_OVERFLOW/0x95, scheduler timing, feedforward transition/averaging) и T-191 (per-class
+  tune / `cfg.tune`).
