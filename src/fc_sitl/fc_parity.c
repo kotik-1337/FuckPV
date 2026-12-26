@@ -40,6 +40,10 @@ static float fc_fmin(float a, float b) {
 }
 
 fc_parity_profile fc_parity_default(void) {
+    return fc_parity_default_for_class(FC_DRONE_CLASS_DEFAULT);
+}
+
+fc_parity_profile fc_parity_default_for_class(int class_id) {
     fc_parity_profile p;
     memset(&p, 0, sizeof(p));
     p.struct_size = (uint32_t)sizeof(p);
@@ -121,6 +125,60 @@ fc_parity_profile fc_parity_default(void) {
     p.rc_center_us = 1500.0f;
     p.rc_deadband_us = 2.0f; /* T-128: ±2 мкс подавление CRSF-кванта */
     p.rx_rate_hz = 250u;
+    /* T-191: per-class базовая раскладка (до финального тюнинга T-195).
+     * 5" не меняется — это прежний канонический профиль ADR-040. */
+    if (class_id == FC_DRONE_CLASS_3IN) {
+        /* 3" cinewhoop 4S: короче плечо/меньше винт — ниже темпы и фильтры
+         * выше; более тяжёлый корпус с защитами — чуть выше P/FF. */
+        for (int i = 0; i < 3; i++)
+            p.rate[i] = 60.0f; /* 600 dps max, center 70 dps */
+        p.pid_p[0] = 50.0f;
+        p.pid_p[1] = 52.0f;
+        p.pid_p[2] = 50.0f;
+        p.pid_i[0] = 82.0f;
+        p.pid_i[1] = 86.0f;
+        p.pid_i[2] = 22.0f;
+        p.pid_d[0] = 42.0f;
+        p.pid_d[1] = 48.0f;
+        p.pid_d[2] = 0.0f;
+        p.pid_ff[0] = 125.0f;
+        p.pid_ff[1] = 130.0f;
+        p.pid_ff[2] = 125.0f;
+        p.d_min[0] = 32.0f;
+        p.d_min[1] = 36.0f;
+        p.d_min[2] = 0.0f;
+        p.tpa_rate_pct = 60.0f;
+        p.dterm_lpf_min_hz = 80.0f;
+        p.dterm_lpf_max_hz = 160.0f;
+        p.dterm_lpf2_hz = 160.0f;
+    } else if (class_id == FC_DRONE_CLASS_7IN) {
+        /* 7" long-range/racing 6S: больше инерция/шум винтов — медленнее темпы,
+         * выше I/D/FF и ниже срезы фильтров gyro/D-term. */
+        for (int i = 0; i < 3; i++)
+            p.rate[i] = 55.0f; /* 550 dps max, center 70 dps */
+        p.pid_p[0] = 50.0f;
+        p.pid_p[1] = 52.0f;
+        p.pid_p[2] = 48.0f;
+        p.pid_i[0] = 90.0f;
+        p.pid_i[1] = 95.0f;
+        p.pid_i[2] = 25.0f;
+        p.pid_d[0] = 45.0f;
+        p.pid_d[1] = 50.0f;
+        p.pid_d[2] = 0.0f;
+        p.pid_ff[0] = 130.0f;
+        p.pid_ff[1] = 135.0f;
+        p.pid_ff[2] = 130.0f;
+        p.d_min[0] = 35.0f;
+        p.d_min[1] = 40.0f;
+        p.d_min[2] = 0.0f;
+        p.tpa_rate_pct = 60.0f;
+        p.gyro_lpf_min_hz = 200.0f;
+        p.gyro_lpf_max_hz = 400.0f;
+        p.gyro_lpf2_hz = 400.0f;
+        p.dterm_lpf_min_hz = 70.0f;
+        p.dterm_lpf_max_hz = 140.0f;
+        p.dterm_lpf2_hz = 140.0f;
+    }
     return p;
 }
 

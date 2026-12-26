@@ -20,6 +20,7 @@
 #include "mt_api/core_physics.h"
 #include "mt_api/fc_sitl.h"
 #include "fc_parity.h"
+#include "fc_parity_test_hooks.h"
 #include "mt_default_desc.h"
 #include "mt_sim_fc.h"
 
@@ -365,6 +366,91 @@ static int run_case_ex(const case_t* c, uint16_t hover_override, int hold_overri
     return 1;
 }
 
+/* T-191: профиль класса 3"/5"/7" реально применяется обоими бэкендами
+ * (CR — собранный профиль, BF — readback из PG), включая legacy cfg.tune. */
+static int read_applied_profile(const char* craft_name, float tune_kp0, float tune_gyro_hz,
+                                fc_parity_profile* out) {
+    cp_desc d;
+    mt_default_desc(&d);
+    fc_config cfg;
+    mt_sim_fc_default_config(&d, 1u, &cfg);
+    cfg.gyro_model = (uint8_t)FC_GYRO_IDEAL;
+    cfg.imu_mode = (uint8_t)FC_IMU_EXTERNAL;
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    if (craft_name)
+        snprintf(cfg.board.craft_name, sizeof(cfg.board.craft_name), "%s", craft_name);
+    else
+        cfg.board.craft_name[0] = '\0';
+    cfg.tune.pid_kp[0] = tune_kp0;
+    if (tune_gyro_hz > 0.0f)
+        cfg.tune.gyro_lpf_hz = tune_gyro_hz;
+    char err[256] = {0};
+    if (fc_validate_config(&cfg, err, sizeof(err)) != 0) {
+        printf("FAIL: T-191 fc_validate_config(%s): %s\n", craft_name ? craft_name : "",
+               err);
+        return 0;
+    }
+    fc_ctx* fc = fc_create(&cfg, NULL);
+    if (!fc) {
+        printf("FAIL: T-191 fc_create\n");
+        return 0;
+    }
+    int rc;
+#if defined(MT_FC_BACKEND_BETAFLIGHT)
+    rc = fc_parity_bf_profile_get(out);
+#else
+    rc = fc_parity_cr_profile_get(fc, out);
+#endif
+    fc_destroy(fc);
+    return rc == 0;
+}
+
+static void test_class_profiles(void) {
+    fc_parity_profile p3, p5, p7, pun, t3;
+    memset(&p3, 0, sizeof(p3));
+    memset(&p5, 0, sizeof(p5));
+    memset(&p7, 0, sizeof(p7));
+    memset(&pun, 0, sizeof(pun));
+    memset(&t3, 0, sizeof(t3));
+    CHECK(read_applied_profile("FuckPV 3in", 0.0f, 0.0f, &p3),
+          "T-191 backend applies 3in class profile");
+    CHECK(read_applied_profile("FuckPV 5in", 0.0f, 0.0f, &p5),
+          "T-191 backend applies 5in class profile");
+    CHECK(read_applied_profile("FuckPV 7in", 0.0f, 0.0f, &p7),
+          "T-191 backend applies 7in class profile");
+    CHECK(read_applied_profile("custom-name", 0.0f, 0.0f, &pun),
+          "T-191 unknown craft_name -> baseline 5in");
+    CHECK(p3.rate[0] == 60.0f && p3.pid_p[0] == 50.0f && p3.pid_i[2] == 22.0f &&
+              p3.pid_ff[1] == 130.0f && p3.d_min[1] == 36.0f &&
+              p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_max_hz == 160.0f,
+          "T-191 3in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p7.rate[0] == 55.0f && p7.pid_p[2] == 48.0f && p7.pid_i[0] == 90.0f &&
+              p7.pid_ff[0] == 130.0f && p7.d_min[1] == 40.0f &&
+              p7.gyro_lpf_max_hz == 400.0f && p7.dterm_lpf_max_hz == 140.0f,
+          "T-191 7in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p5.rate[0] == 67.0f && p5.pid_p[0] == 45.0f && p5.pid_i[2] == 20.0f &&
+              p5.pid_ff[0] == 120.0f && p5.d_min[0] == 30.0f &&
+              p5.dterm_lpf_max_hz == 150.0f,
+          "T-191 5in baseline profile unchanged");
+    CHECK(pun.rate[0] == p5.rate[0] && pun.pid_p[0] == p5.pid_p[0] &&
+              pun.pid_i[2] == p5.pid_i[2] && pun.pid_ff[0] == p5.pid_ff[0],
+          "T-191 unknown craft_name equals 5in baseline");
+    CHECK(p3.rate[0] != p5.rate[0] && p7.rate[0] != p5.rate[0] &&
+              p3.pid_i[2] != p5.pid_i[2] && p7.pid_i[2] != p5.pid_i[2] &&
+              p3.dterm_lpf_max_hz != p5.dterm_lpf_max_hz &&
+              p7.gyro_lpf_max_hz != p5.gyro_lpf_max_hz,
+          "T-191 classes 3/5/7 give different profiles");
+
+    /* T-191: legacy cfg.tune одинаково применяется реальным FC (x2 pid_p[0]
+     * и x0.5 фильтров gyro) в CR и BF. */
+    CHECK(read_applied_profile("FuckPV 3in", 0.16f, 100.0f, &t3),
+          "T-191 backend applies 3in profile with legacy tune");
+    CHECK(t3.pid_p[0] == 100.0f && t3.pid_p[1] == 52.0f &&
+              t3.gyro_lpf_min_hz == 125.0f && t3.gyro_lpf_max_hz == 250.0f,
+          "T-191 legacy tune applied identically by backend (3in x2/x0.5)");
+}
+
 int main(void) {
     const case_t cases[] = {
         { 0, +1, 0.40f }, { 0, -1, 0.40f },
@@ -386,6 +472,7 @@ int main(void) {
         printf("FAIL: FC_PARITY_YAW_LIMIT_DPS mismatch (%.5f)\n", (double)yaw_limit_dps);
         g_fails++;
     }
+    test_class_profiles();
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         if (!run_case(&cases[i])) g_fails++;
     }

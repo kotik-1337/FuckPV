@@ -282,3 +282,32 @@ relative/Level B и остальные абсолютные проверки н�
   OSD-тест `fc_sitl_bf_osd_bb` обновлён на `ACRO` в OSD_FLYMODE при airmode-off.
 - **Остатки:** T-191 (per-class PID/rates/tune, `cfg.tune`), кастомные feedforward
   transition/averaging (вне профиля v1), T-193 (расширение parity-тестов/CI).
+
+## T-191 — per-class профиль PID/rates/tune (2026-12-27)
+
+- **Явный класс 3"/5"/7".** Приложение определяет класс по диаметру пропеллера пресета
+  и передаёт его FC через существующее публичное поле `fc_config.board.craft_name`
+  каноническим именем `FuckPV 3in`/`FuckPV 5in`/`FuckPV 7in` (публичный ABI v3 и
+  `include/mt_api/*` не менялись). Приватный `fc_parity_class_from_craft_name()` трактует
+  любое иное/пустое имя как baseline 5", поэтому штатный 5" профиль, паритет и golden
+  не изменились.
+- **Профиль класса.** `fc_parity_default_for_class()` (CR) и
+  `bf_host_parity_default_for_class()` (BF) синхронны: 5" — ровно прежний канонический
+  профиль (rates 7/67/0, PID 45/47/45, 80/84/20, 40/46/0, FF 120/125/120, D_MIN 30/34/0,
+  TPA 65/1350, фильтры 250/500 и 75/150). 3" — rates 7/60/0, PID 50/52/50, 82/86/22,
+  42/48/0, FF 125/130/125, D_MIN 32/36/0, TPA 60 %, D-term LPF 80/160/5 + LPF2 160.
+  7" — rates 7/55/0, PID 50/52/48, 90/95/25, 45/50/0, FF 130/135/130, D_MIN 35/40/0,
+  TPA 60 %, gyro LPF 200/400/5 + LPF2 400, D-term LPF 70/140/5 + LPF2 140. Общие поля
+  (RC, газ, моторы, overflow, feedforward, лимиты) едины для всех классов. Значения —
+  базовая раскладка механизма; финальный тюнинг по логам — T-195.
+- **`cfg.tune`.** Legacy-тюн ADR-031 (`fc_parity_apply_legacy_tune()` в
+  `fc_parity_tune.h`) одинаково применяется в CR и BF к выбранному профилю класса
+  (те же относительные множители PID/FF и gyro/D-term LPF, нулевое поле — без
+  изменений); BF валидирует `tune` по тем же границам, что CR. Приложение не обнуляет
+  `fcfg.tune` поверх адаптера; default `mt_sim_fc_default_config` сохраняет `tune=0`.
+- **Тесты.** `test_fc_parity` — 128391/0 (CR и BF): маппинг класса, профили 3/5/7,
+  валидация, синхронизация CR↔BF, tune scaling; `test_fc_sitl_bf_smoke` — 234/0:
+  round-trip PG 3/5/7, выбор класса через `fc_create` и валидация tune; `test_app_fc_defaults`
+  — 37/0: craft_name по геометрии; `test_flight_control_e2e` — 226/0 CR/BF: применение
+  профиля класса и tune реальным FC. Компаратор CR↔BF: fast 133 PASS / full 560 PASS,
+  Level A 0 / Level B 0; `det_*`, `replay_v1_v2` PASS (golden не перегенерировались).

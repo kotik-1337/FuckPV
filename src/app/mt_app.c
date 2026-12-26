@@ -2813,10 +2813,11 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
         desc = desc_sp;
     }
     mt_sim_fc_default_config(&desc, desc.master_seed, &fcfg);
-    /* T-134: приложение не обходит parity-профиль ADR-040: tune всегда ноль
-     * (для cleanroom — канонический профиль, для Betaflight — bf_host_parity_default
-     * внутри fc_betaflight), IMU-профиль/RC одинаковы для обоих бэкендов. */
-    memset(&fcfg.tune, 0, sizeof(fcfg.tune));
+    /* T-134/T-191: приложение не обходит parity-профиль ADR-040 и не обнуляет
+     * tune поверх адаптера: per-class профиль 3"/5"/7" выбирается по пресету
+     * (канонический board.craft_name из mt_sim_fc_default_config) и одинаково
+     * применяется cleanroom и Betaflight; legacy-tune остаётся как задан
+     * (по умолчанию 0), IMU/RC одинаковы для обоих бэкендов. */
     fcfg.osd.mode = (uint8_t)FC_OSD_MODE_MAX7456;
     fcfg.osd.cols = (uint8_t)FC_OSD_COLS;
     fcfg.osd.rows = (uint8_t)FC_OSD_ROWS;
