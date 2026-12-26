@@ -605,6 +605,32 @@ int main(void) {
               "PG center/pidSum/iterm limits");
         CHECK(got.rc_smoothing_mode != 0u && got.rc_smoothing_auto_factor == 30.0f,
               "PG RC smoothing on, auto 30");
+        /* T-188: остальные поля матрицы паритета из PG/readback. */
+        CHECK(got.iterm_windup_pct == 85.0f && got.iterm_limit == 400.0f &&
+                  got.pid_sum_limit == 500.0f && got.pid_sum_limit_yaw == 400.0f &&
+                  got.yaw_lpf_hz == 100.0f,
+              "PG iterm/pidSum/yaw LPF defaults");
+        CHECK(got.tpa_mode == 0u && got.tpa_low_always == 0u,
+              "PG TPA mode D (BF numeric 1) / low fade");
+        CHECK(got.rc_deadband_us == 2.0f && got.rc_trim_us[0] == 0.0f &&
+                  got.rc_trim_us[1] == 0.0f && got.rc_trim_us[2] == 0.0f &&
+                  got.rx_rate_hz == 250u,
+              "PG RC deadband/trim/RX rate defaults");
+        CHECK(got.feedforward_smooth_pct == 25.0f && got.feedforward_jitter == 7.0f &&
+                  got.feedforward_boost == 15.0f && got.feedforward_max_rate_pct == 90.0f,
+              "PG feedforward defaults 25/7/15/90");
+        CHECK(got.throttle_boost_pct == 5.0f && got.throttle_boost_cutoff_hz == 15.0f &&
+                  got.sag_compensation == 0.0f && got.d_min_gain == 37.0f &&
+                  got.d_min_advance == 20.0f,
+              "PG throttle boost/sag/D_MIN params");
+        CHECK(got.dyn_lpf == BF_PARITY_FLAG_ON && got.use_d_min == BF_PARITY_FLAG_ON &&
+                  got.anti_gravity == BF_PARITY_FLAG_ON &&
+                  got.throttle_boost == BF_PARITY_FLAG_ON,
+              "PG effective feature flags on (normalised readback)");
+        printf("DIAG T-188 PG enum mapping: iterm_relax=RP(1), iterm_relax_type=SETPOINT(1), "
+               "tpa_mode=D(1) -> ADR 1/0/0: OK (enum numbering differs)\n");
+        printf("DIAG T-188 PG rate_limit cap=%.0f vs profile 2000: DIFF_MINOR (T-189)\n",
+               (double)got.rate_limit[0]);
 
         /* Не-дефолтный профиль: полный round-trip «профиль -> PG -> readback». */
         bf_host_parity_cfg custom = got;
@@ -708,6 +734,8 @@ int main(void) {
     {
         fc_ctx *c = fc_create(&cfg, NULL);
         CHECK(c != NULL, "parity throttle create");
+        CHECK(bf_host_airmode_enabled() == 0,
+              "T-188: BF parity init disables air mode (matches CR airmode-off)");
         if (c) {
             uint64_t t = 0;
             fc_outputs out;
