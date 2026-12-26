@@ -273,7 +273,12 @@ relative/Level B и остальные абсолютные проверки н�
   `0x4afa0bb431c05c31`), по процедуре двойной генерации replay + 3 replay байт-в-байт.
 - **Тесты:** `test_fc_parity` 128233/0; `test_fc_sitl_bf_smoke` 222/0; `rc_center_throttle`
   CR 229/0, BF 1306/0; `flight_control_parity` + компаратор fast 133 PASS / full 560 PASS
-  (Level A/B 0); `fc_sitl_bf_rc_smoothing` 23/0; `det_hover_fc`/`det_hover_bf` PASS; гейты
+  (Level A/B 0); `fc_sitl_bf_rc_smoothing` 23/0; `fc_sitl_bf_msp` 215/0; `fc_sitl_bf_osd_bb`
+  236/0; `det_hover_fc`/`det_hover_bf` PASS; гейты
   `check_deps`/`check_flags`/`check_symbols`/`check_mojibake` OK.
+- **E2E fixture:** `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована
+  штатным `--emit`; diff — только ожидаемые CLI-строки `feature -AIRMODE` (airmode-off T-160/PO)
+  и `set simplified_gyro_filter/simplified_pids_mode/simplified_dterm_filter = OFF` (T-189);
+  OSD-тест `fc_sitl_bf_osd_bb` обновлён на `ACRO` в OSD_FLYMODE при airmode-off.
 - **Остатки:** T-191 (per-class PID/rates/tune, `cfg.tune`), кастомные feedforward
   transition/averaging (вне профиля v1), T-193 (расширение parity-тестов/CI).
