@@ -70,6 +70,11 @@ static app_flight_log_row make_row(uint64_t t_ms) {
     r.dshot[1] = 20;
     r.dshot[2] = 30;
     r.dshot[3] = 40;
+    /* T-192: телеметрия АКБ. */
+    r.vbat = 22.20f;
+    r.ibat = 5.00f;
+    r.cell_v_min = 3.700f;
+    r.soc = 0.900f;
     return r;
 }
 
@@ -245,6 +250,12 @@ int main(void) {
         CHECK(file_contains(meta, "\"closed\": true"), "meta closed");
         CHECK(file_contains(meta, "\"rows_total\": 10"), "meta rows");
         CHECK(file_contains(meta, "\"local_timezone_offset_min\":"), "meta tz offset");
+        CHECK(file_contains(meta, "\"vbat\": 22.20"), "T-192 meta vbat");
+        CHECK(file_contains(meta, "\"ibat\": 5.00"), "T-192 meta ibat");
+        CHECK(file_contains(meta, "\"cell_v_min\": 3.700"), "T-192 meta cell_v_min");
+        CHECK(file_contains(meta, "\"soc\": 0.900"), "T-192 meta soc");
+        CHECK(file_contains(meta, "\"vbat\": \"V_pack_terminal\""), "T-192 meta units vbat");
+        CHECK(file_contains(meta, "\"soc\": \"0..1\""), "T-192 meta units soc");
 
         /* Строки: ровно 10 (1 начальная с t_ms=0 + 9), числовой формат. */
         CHECK(count_data_rows(csv) == 10, "exactly 10 data rows");
@@ -253,6 +264,8 @@ int main(void) {
               "wall_time ISO-8601 UTC present");
         CHECK(strstr(first, ",1500,1550,1242,1501,1.25000,-0.50000,0.75000,1,0x00000005,") != NULL,
               "row values format (dot decimal, rad/s, hex status)");
+        CHECK(strstr(first, ",10,20,30,40,22.20,5.00,3.700,0.900") != NULL,
+              "T-192 telemetry columns vbat/ibat/cell_v_min/soc in row");
         CHECK(count_lines(csv, "9,", NULL, 0) == 1, "row t_ms=9 present");
         CHECK(count_lines(csv, "#", NULL, 0) >= 18, "header comments present");
         remove_session_dir(dir);

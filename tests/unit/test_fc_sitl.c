@@ -1164,6 +1164,48 @@ static void test_osd_content(void) {
     fc_destroy(c);
 }
 
+/* T-192: пороги OSD батареи 3.50/3.30 В/яч (BF) > cutoff модели 3.00 В/яч;
+ * предупреждение в строке BAT, безопасная зона не нарушается. */
+static void test_osd_battery_thresholds(void) {
+    struct {
+        float vbat;
+        const char* want;
+        const char* deny;
+        const char* label;
+    } cases[] = {
+        {21.00f, "BAT 21.0V 5.0A", " LOW", "3.50 V/cell: no warning"},
+        {20.94f, " LOW", " CRIT", "3.49 V/cell: LOW"},
+        {19.80f, "BAT 19.8V 5.0A LOW", " CRIT", "3.30 V/cell: LOW (not CRIT)"},
+        {19.74f, "CRIT", " LOW", "3.29 V/cell: CRIT"},
+    };
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_MAX7456;
+    cfg.board.cell_count = 6u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "osd bat thresholds create");
+    if (!c)
+        return;
+    const fc_osd_frame* fr = fc_osd_get(c);
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    fc_set_rc(c, &rc);
+    uint64_t tick = 0u;
+    fc_outputs o;
+    memset(&o, 0, sizeof(o));
+    for (unsigned i = 0u; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        for (int k = 0; k < 700; k++) {
+            fc_sensors s = make_sensors(tick++, 0.0f, 0.0f, 0.0f);
+            s.vbat_v = cases[i].vbat;
+            fc_step(c, &s, &o);
+        }
+        CHECK(fr != NULL && osd_row_has(fr, 3, cases[i].want), cases[i].label);
+        if (cases[i].deny[1] != '\0' || cases[i].deny[0] == ' ')
+            CHECK(fr != NULL && !osd_row_has(fr, 3, cases[i].deny),
+                  "osd bat threshold deny suffix");
+        CHECK(fr != NULL && osd_in_safe_area(fr), "osd bat warning inside safe area");
+    }
+    fc_destroy(c);
+}
+
 static void test_loop_rates(void) {
     const uint16_t rates[3] = { 2000u, 4000u, 8000u };
     for (int r = 0; r < 3; r++) {
@@ -1439,6 +1481,7 @@ int main(void) {
     test_tick_resync();
     test_osd_bb_msp();
     test_osd_content();
+    test_osd_battery_thresholds();
     test_loop_rates();
     test_nan_inputs();
     test_imu_internal_determinism();

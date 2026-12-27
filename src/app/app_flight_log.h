@@ -32,7 +32,7 @@ extern "C" {
 #define APP_FLIGHT_LOG_MIN_FLIGHT_MS 3000u
 #define APP_FLIGHT_LOG_COLUMNS                                                                     \
     "t_ms,wall_time,wall_ms,rc_a,rc_e,rc_t,rc_r,roll,pitch,yaw,armed,status,m0,m1,m2,m3,"          \
-    "dshot0,dshot1,dshot2,dshot3"
+    "dshot0,dshot1,dshot2,dshot3,vbat,ibat,cell_v_min,soc"
 
 typedef struct {
     int enabled;              /* 1 — сессия включена (каталог/meta/CSV/BB) */
@@ -68,6 +68,11 @@ typedef struct {
     uint32_t status;        /* fc_outputs.status_flags */
     float motor[4];         /* motor_cmd 0..1 */
     uint16_t dshot[4];      /* 0..2047 */
+    /* T-192: телеметрия АКБ/питания. */
+    float vbat;             /* напряжение АКБ (сборка), В */
+    float ibat;             /* ток разряда АКБ, А */
+    float cell_v_min;       /* мин. напряжение ячейки под нагрузкой, В */
+    float soc;              /* заряд 0..1 */
 } app_flight_log_row;
 
 typedef struct {
@@ -117,6 +122,12 @@ typedef struct {
     app_flight_log_row *pending; /* буфер строк до достижения min_flight_ms */
     size_t pending_count;
     size_t pending_cap;
+    /* T-192: сводка телеметрии АКБ для meta.json. */
+    int telemetry_seen;
+    float last_vbat_v;
+    float last_ibat_a;
+    float min_cell_v;
+    float last_soc;
 } app_flight_log;
 
 void app_flight_log_cfg_init(app_flight_log_cfg *cfg);

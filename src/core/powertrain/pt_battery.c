@@ -221,9 +221,13 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
     /* аварийное ограничение тока */
     float i_burst = d->c_rate_burst * q_eff;
     if (i_burst < 1.0e-3f) i_burst = 1.0e-3f;
+    float i_cont = d->c_rate_max * q_eff;
+    if (i_cont < 1.0e-3f) i_cont = 1.0e-3f;
+    if (i_cont > i_burst) i_cont = i_burst; /* страховка для старых пресетов */
     if (i > 1.5f * i_burst) i = 1.5f * i_burst;
 
     uint32_t flags = PT_BAT_FLAG_NONE;
+    if (i > i_cont) flags |= PT_BAT_FLAG_OVERCONTINUOUS;
     if (i > i_burst) flags |= PT_BAT_FLAG_OVERCURRENT;
 
     /* R0 сборки с T/SoC/деградацией */
