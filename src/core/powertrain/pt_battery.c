@@ -131,7 +131,7 @@ float pt_battery_r0_pack(const pt_battery* b, float soc, float temp_c) {
     return (ns / np) * d->r0_ohm * f;
 }
 
-static float q_pack_eff(const pt_battery* b) {
+float pt_battery_q_eff(const pt_battery* b) {
     float q = b->desc.cap_ah_cell * (float)b->desc.cells_parallel;
     float qs = 1.0f - 0.0008f * b->desc.deg_cycles;
     if (qs < 0.1f) qs = 0.1f;
@@ -223,7 +223,7 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
 
     float ns = (float)(d->cells_series > 0u ? d->cells_series : 1u);
     float np = (float)(d->cells_parallel > 0u ? d->cells_parallel : 1u);
-    float q_eff = q_pack_eff(b);                 /* А·ч */
+    float q_eff = pt_battery_q_eff(b);              /* А·ч */
     float i_ref = q_eff > 1.0e-6f ? q_eff : 1.0f; /* 1C, А */
 
     float i = ibat_a;

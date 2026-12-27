@@ -35,6 +35,8 @@ void mt_put_u64le(uint8_t* p, uint64_t v);
  * include чужого приватного заголовка, как mt_xxh64 выше. */
 extern void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
                                      int have_vbat, int have_ibat, float pre_idle_s);
+/* T-209: приватный символ core_powertrain (pt_internal.h), тот же приём. */
+extern void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]);
 
 #define CP_ENV_TURB_W20_M_S 6.0f
 #define CP_ENV_H_REF_M      10.0f
@@ -298,6 +300,24 @@ int cp_world_restore_battery_state(cp_world* w, float soc, float vbat_v, float i
     pt_world_battery_restore(w->pt, soc, vbat_v, ibat_a, have_vbat ? 1 : 0, have_ibat ? 1 : 0,
                              pre_idle_s);
     cp_fill_state(w, NULL, &w->last_state);
+    return 0;
+}
+
+int cp_world_get_powertrain_diag(const cp_world* w, cp_powertrain_diag* out) {
+    if (!w || !w->pt || !out) return -1;
+    float f[8] = { 0 };
+    uint32_t u[2] = { 0 };
+    pt_world_get_diag_raw(w->pt, f, u);
+    out->ibat_req_a = f[0];
+    out->ibat_req_max_a = f[1];
+    out->bat_limit_a = f[2];
+    out->bat_burst_used_s = f[3];
+    out->esc_limit_a = f[4];
+    out->esc_current_max_a = f[5];
+    out->bat_limit_time_s = f[6];
+    out->esc_limit_time_s = f[7];
+    out->bat_limit_ticks = (unsigned int)u[0];
+    out->esc_limit_ticks = (unsigned int)u[1];
     return 0;
 }
 

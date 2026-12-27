@@ -4672,8 +4672,13 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                      * уже материализована), затем падение/крэш/авто-респавн.
                      * T-205: early — импульс на ~1.0 с, crash и respawn приходятся
                      * на первые <3 с, до материализации сессии, а полёт длится 4.5 с. */
-                    const uint64_t pulse = early ? 8000ull : 24000ull;
-                    thr = (p >= pulse && p < pulse + 600ull) ? 2000u : 1000u;
+                    /* T-209: с согласованным токовым пределом powertrain
+                     * (АКБ burst 195 А / ESC 60 А на мотор) короткий импульс
+                     * 75 мс даёт недостаточную энергию удара для crash_energy_j;
+                     * 100 мс и начало чуть раньше (2.75 с) сохраняют сценарий
+                     * крэша/респавна после материализации лога (>=3 с). */
+                    const uint64_t pulse = early ? 8000ull : 22000ull;
+                    thr = (p >= pulse && p < pulse + 800ull) ? 2000u : 1000u;
                 } else {
                     thr = (uint16_t)ctx->opt.throttle_us;
                 }
@@ -5463,6 +5468,21 @@ static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int resta
     printf("mt_app: FLIGHT_LOG_END reason=%s saved=%d duration_ms=%llu\n",
            reason ? reason : "disarm", saved,
            (unsigned long long)ctx->flog.flight_duration_ms);
+    /* T-209: диагностика токового предела powertrain (приватный hook, без ABI). */
+    if (ctx->sim.world) {
+        cp_powertrain_diag pd;
+        if (cp_world_get_powertrain_diag(ctx->sim.world, &pd) == 0) {
+            printf("mt_app: POWERTRAIN_LIMIT ibat_req_max=%.2f bat_limit=%.2f "
+                   "bat_limit_ticks=%u bat_limit_time=%.2f burst_used=%.2f "
+                   "esc_limit=%.2f esc_limit_ticks=%u esc_limit_time=%.2f "
+                   "esc_current_max=%.2f\n",
+                   (double)pd.ibat_req_max_a, (double)pd.bat_limit_a,
+                   pd.bat_limit_ticks, (double)pd.bat_limit_time_s,
+                   (double)pd.bat_burst_used_s, (double)pd.esc_limit_a,
+                   pd.esc_limit_ticks, (double)pd.esc_limit_time_s,
+                   (double)pd.esc_current_max_a);
+        }
+    }
     return saved;
 }
 

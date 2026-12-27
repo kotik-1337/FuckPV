@@ -441,7 +441,74 @@ def main() -> int:
             min_cell_all = min(x["cell_v_min"] for x in rows7)
             chk.check(min_cell_all > 3.30,
                       f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
+            max_i7 = max(x["ibat"] for x in rows7)
+            chk.check(max_i7 <= 4.0 * 60.0 + 1.0,
+                      f"7racing: max ibat={max_i7:.2f} A (want <=4x60 A ESC limit, no 495 A)")
             check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
+
+    # 2c2) T-209: headless-полный газ для 3" cinewhoop, 5 Racing и 7 Longrange:
+    #      согласованный токовый предел (сумма моторов + idle == ibat в пределах
+    #      квантования CSV), нет скрытых плато 1.5*burst, 7LR burst<=60/длительный<=45,
+    #      5 Racing ~T-192 (~122 А в полёте), ESC 60 А на мотор.
+    for pname, tag in (("drone_3_cinewhoop", "3cine-t209"),
+                       ("drone_5_racing", "5racing-t209"),
+                       ("drone_7_longrange", "7lr-t209")):
+        ppreset = repo_root / "presets" / f"{pname}.json"
+        if not ppreset.exists():
+            ppreset = work / "presets" / f"{pname}.json"
+        chk.check(ppreset.exists(), f"{tag}: preset not found: {ppreset}")
+        if not ppreset.exists():
+            continue
+        lr = work / f"logs_{tag}"
+        r = run([app, "--headless", "--start-flight", "--scenario", "none",
+                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "320",
+                 "--width", "320", "--height", "180", "--no-save",
+                 "--preset", str(ppreset), f"--flight-log={lr}"],
+                work, timeout=240)
+        chk.check(r.returncode == 0,
+                  f"{tag}: rc={r.returncode}: {r.stderr.strip()[:200]}")
+        if r.returncode != 0 or not lr.exists() or not find_sessions(lr):
+            continue
+        sess = find_session(lr)
+        _, _, rows, _, lines = parse_csv(sess / "flight.csv")
+        chk.check(len(rows) > 1000, f"{tag}: rows={len(rows)}")
+        if not rows:
+            continue
+        if pname == "drone_3_cinewhoop":
+            max_burst, sel_lo, sel_hi, tail_max_cap = 127.5, 10.0, 80.0, 127.5
+            tail_lo, tail_hi = 10.0, 80.0
+        elif pname == "drone_5_racing":
+            max_burst, sel_lo, sel_hi, tail_max_cap = 195.0, 90.0, 160.0, 195.0
+            tail_lo, tail_hi = 80.0, 160.0
+        else:
+            max_burst, sel_lo, sel_hi, tail_max_cap = 60.0, 35.0, 45.2, 45.2
+            tail_lo, tail_hi = 35.0, 45.2
+        max_i = max(x["ibat"] for x in rows)
+        chk.check(max_i <= max_burst + 0.3,
+                  f"{tag}: max ibat={max_i:.2f} A (want <= burst {max_burst})")
+        chk.check(max_i < 1.5 * max_burst - 0.5,
+                  f"{tag}: hidden 1.5*burst plateau at {max_i:.2f} A")
+        sel = [x for x in rows if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0]
+        chk.check(len(sel) > 300, f"{tag}: short full-throttle window {len(sel)}")
+        if sel:
+            mean_i = sum(x["ibat"] for x in sel) / len(sel)
+            chk.check(sel_lo <= mean_i <= sel_hi,
+                      f"{tag}: steady ibat mean={mean_i:.1f} A (want {sel_lo}..{sel_hi})")
+            min_cell = min(x["cell_v_min"] for x in sel)
+            chk.check(min_cell > 3.30,
+                      f"{tag}: steady cell_v_min={min_cell:.3f} V (want >3.30)")
+        if pname == "drone_7_longrange":
+            tail = [x for x in rows if x["t_ms"] >= rows[-1]["t_ms"] - 1000.0]
+            tail_mean = sum(x["ibat"] for x in tail) / max(1, len(tail))
+            chk.check(tail_lo <= tail_mean <= tail_hi,
+                      f"{tag}: sustained ibat={tail_mean:.2f} A (want <=45.2)")
+            chk.check(max(x["ibat"] for x in tail) <= tail_max_cap,
+                      f"{tag}: sustained max ibat={max(x['ibat'] for x in tail):.2f} A")
+        # диагностика токового предела в stdout (приватный hook, без ABI)
+        chk.check("mt_app: POWERTRAIN_LIMIT" in r.stdout,
+                  f"{tag}: POWERTRAIN_LIMIT diagnostic missing")
+        if pname != "drone_3_cinewhoop":
+            check_meta(chk, sess / "meta.json", tag, backend, segments=1)
 
     # 2d) T-203 (F-3): длинный полный газ 7" Racing до отсечки АКБ.
     #     Проверяем воспроизведение условий 023804: при активной отсечке

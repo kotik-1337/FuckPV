@@ -53,8 +53,49 @@ static inline float pt_thermal_node(float t, float t_eq, float x) {
  * бит 4 зарезервирован в pt_battery_out.flags для диагностики. */
 #define PT_BAT_FLAG_OVERCONTINUOUS (1u << 4)
 
+/* T-209: энергетический конверт токового предела (приватные параметры модели,
+ * без изменения публичного ABI).
+ *  - Предел ESC: 60 А на ESC (паспорт 4-в-1 ESC 60 А у Racing-пресетов; для
+ *    классов 3"/5" freestyle ток ниже предела, 7LR ограничен АКБ).
+ *  - Бюджет burst АКБ: допускается работа между c_rate_max и c_rate_burst;
+ *    при длительной перегрузке предел линейно снижается от c_rate_burst к
+ *    c_rate_max за PT_BAT_BURST_WINDOW_S (нормированное время перегрева).
+ *    Восстановление (охлаждение) — медленнее в PT_BAT_RECOVER_DIV раз. */
+#define PT_ESC_CURRENT_LIMIT_A  60.0f
+#define PT_BAT_BURST_WINDOW_S   3.0f
+#define PT_BAT_RECOVER_DIV      4.0f
+
+/* T-209: приватная диагностика токового предела pt_world (не входит в
+ * публичный pt_out/ABI; доступна тестам и логам приложения через
+ * pt_world_get_diag). */
+typedef struct pt_world_diag_s {
+    float ibat_req_a;         /* запрошенный ток АКБ до ограничений на последнем тике, А */
+    float ibat_req_max_a;     /* максимум ibat_req_a за прогон, А */
+    float bat_limit_a;        /* действующий предел тока АКБ (cont..burst) на тике, А */
+    float bat_burst_used_s;   /* израсходованный burst-бюджет, с (0..window) */
+    float esc_limit_a;        /* предел тока ESC (PT_ESC_CURRENT_LIMIT_A), А */
+    float esc_current_max_a;  /* максимум фактического тока одного ESC за прогон, А */
+    uint32_t bat_limit_ticks; /* тиков, где ограничение АКБ снизило ток */
+    uint32_t esc_limit_ticks; /* тиков, где ограничение ESC снизило ток хотя бы одного мотора */
+    float bat_limit_time_s;   /* суммарное время ограничения АКБ, с */
+    float esc_limit_time_s;   /* суммарное время ограничения ESC, с */
+} pt_world_diag;
+
 /* R0 сборки с поправкой T/SoC/деградацию (для алгебры шины). */
 float pt_battery_r0_pack(const pt_battery* b, float soc, float temp_c);
+/* T-209: эффективная ёмкость сборки с учётом деградации, А·ч. */
+float pt_battery_q_eff(const pt_battery* b);
+/* T-209: предсказание тока мотора на тике (та же формула, что в pt_motor_step;
+ * нужно для согласованного токового предела шины/ESC без скрытых клэмпов). */
+float pt_motor_predict_current(const pt_motor* m, float v_bus, float esc_duty,
+                               float omega, float dt);
+void pt_world_get_diag(const pt_world* w, pt_world_diag* out);
+/* T-209: упакованная диагностика для приватного моста core_physics/app
+ * (без включения pt_internal.h в другие модули):
+ * out_f[0..7] = ibat_req_a, ibat_req_max_a, bat_limit_a, bat_burst_used_s,
+ *               esc_limit_a, esc_current_max_a, bat_limit_time_s, esc_limit_time_s;
+ * out_u[0..1] = bat_limit_ticks, esc_limit_ticks. */
+void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]);
 
 /* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
  * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
