@@ -25,6 +25,8 @@
 #include "bf_host/fc_rc_parity.h"
 #include "fonts/fc_osd_font_data.h"
 #include "fc_parity.h"
+#include "fc_parity_tune.h"
+#include "fc_parity_test_hooks.h"
 
 #include <string.h>
 
@@ -52,7 +54,6 @@ extern uint64_t mt_xxh64(const void *data, size_t len, uint64_t seed);
 
 /* PID-гейны: [axis] = roll, pitch, yaw; поля kp, ki, kd, kff. */
 #define FC_PID_IT_LIMIT 0.35f
-#define FC_MOTOR_MAX_RPM 26000.0f
 
 #define FC_IMU_NOISE_STREAM 0x1111u
 
@@ -76,6 +77,10 @@ typedef struct {
     uint8_t flight_mode;
     uint32_t status_flags;
     uint32_t arming_flags;
+    /* T-190: latched GYRO_OVERFLOW (0.98*FSR trigger, 0.925*FSR/50ms reset)
+     * — синхронно с BF gyroOverflowDetected()/FC_STATUS_GYRO_OVERFLOW. */
+    uint8_t gyro_overflow;
+    uint64_t gyro_overflow_time_us;
 
     /* T-130/ADR-040: всё состояние контура BF живёт в приватном модуле.
      * `pid_sum_bf` и `setpoint_bf` нужны только для хеша/интроспекции. */
@@ -257,6 +262,14 @@ static uint32_t fc_throttle_pct(uint16_t us) {
     return pct > 100u ? 100u : pct;
 }
 
+/* T-192: пороги OSD согласованы с Betaflight 4.5.1 (PG batteryConfig:
+ * vbatwarningcellvoltage=350, vbatmincellvoltage=330 -> 3.50/3.30 В/яч) и
+ * моделью АКБ core_powertrain (v_cutoff_cell=3.00 В/яч, v_min_cell=2.50 В/яч):
+ * WARN > CRIT > CUTOFF > MIN. Предупреждение — advisory, отсечка модели —
+ * аварийная. */
+#define FC_OSD_BAT_WARN_CELL_V 3.50f
+#define FC_OSD_BAT_CRIT_CELL_V 3.30f
+
 /* Строки: armed/mode, батарея, газ, время, темпы. Детерминированно, без
  * libm/аллокаций; вызывается с частотой osd.framerate_hz. */
 static void fc_osd_render(fc_ctx *c, const fc_sensors *s, const fc_state *st) {
@@ -292,6 +305,15 @@ static void fc_osd_render(fc_ctx *c, const fc_sensors *s, const fc_state *st) {
     else
         fc_sb_str(&b, "--.-");
     fc_sb_ch(&b, 'A');
+    /* T-192: предупреждение/критика по ячейке (как OSD warnings BF). */
+    if ((s->valid_mask & FC_SENSOR_VALID_VBAT) != 0u) {
+        uint32_t cells = (c->cfg.board.cell_count > 0u) ? (uint32_t)c->cfg.board.cell_count : 1u;
+        float cell_v = st->vbat / (float)cells;
+        if (cell_v < FC_OSD_BAT_CRIT_CELL_V)
+            fc_sb_str(&b, " CRIT");
+        else if (cell_v < FC_OSD_BAT_WARN_CELL_V)
+            fc_sb_str(&b, " LOW");
+    }
     line[b.n] = '\0';
     fc_osd_text(nch, 3u, FC_OSD_SAFE_COL0, max_col, line);
 
@@ -372,37 +394,18 @@ static void fc_disarm_state(fc_ctx *c) {
 
 /* T-130/ADR-040: legacy-поля cfg.tune (ADR-031) сохраняются как относительные
  * множители к профилю BF 4.5.1. Явные старые дефолты дают множитель 1.0,
- * поэтому "zero tune == explicit legacy defaults" продолжает выполняться. */
+ * поэтому "zero tune == explicit legacy defaults" продолжает выполняться.
+ * T-191: профиль выбирается по классу 3"/5"/7" из канонического
+ * board.craft_name (baseline 5" для любого другого имени); tune применяется
+ * тем же общим helper-ом, что и в Betaflight-бэкенде (fc_parity_tune.h). */
 static fc_parity_profile fc_build_parity_profile(const fc_config *cfg) {
-    fc_parity_profile p = fc_parity_default();
-    const fc_tune_params *t = &cfg->tune;
+    int class_id = fc_parity_class_from_craft_name(cfg->board.craft_name);
+    fc_parity_profile p = fc_parity_default_for_class(class_id);
     if (cfg->rx.rate_hz >= 50u && cfg->rx.rate_hz <= 1000u)
         p.rx_rate_hz = cfg->rx.rate_hz;
-    static const float def[4][3] = {{0.08f, 0.08f, 0.12f},
-                                    {0.20f, 0.20f, 0.30f},
-                                    {0.0008f, 0.0008f, 0.0005f},
-                                    {0.02f, 0.02f, 0.02f}};
-    const float *values[4] = {t->pid_kp, t->pid_ki, t->pid_kd, t->pid_kff};
-    float *targets[4] = {p.pid_p, p.pid_i, p.pid_d, p.pid_ff};
-    static const float limits[4] = {500.0f, 500.0f, 1000.0f, 1000.0f};
-    for (int k = 0; k < 4; k++) {
-        for (int i = 0; i < 3; i++) {
-            float v = values[k][i];
-            if (v > 0.0f) {
-                targets[k][i] *= v / def[k][i];
-                if (targets[k][i] > limits[k])
-                    targets[k][i] = limits[k];
-            }
-        }
-    }
-    float gyro_factor = (t->gyro_lpf_hz > 0.0f ? t->gyro_lpf_hz : 200.0f) / 200.0f;
-    if (t->gyro_lpf_q > 0.0f)
-        gyro_factor *= t->gyro_lpf_q / 0.70710678f;
-    p.gyro_lpf_min_hz = fc_clampf(p.gyro_lpf_min_hz * gyro_factor, 10.0f, 2000.0f);
-    p.gyro_lpf_max_hz = fc_clampf(p.gyro_lpf_max_hz * gyro_factor, p.gyro_lpf_min_hz, 3000.0f);
-    float dterm_factor = (t->dterm_lpf_hz > 0.0f ? t->dterm_lpf_hz : 100.0f) / 100.0f;
-    p.dterm_lpf_min_hz = fc_clampf(p.dterm_lpf_min_hz * dterm_factor, 10.0f, 2000.0f);
-    p.dterm_lpf_max_hz = fc_clampf(p.dterm_lpf_max_hz * dterm_factor, p.dterm_lpf_min_hz, 3000.0f);
+    fc_parity_apply_legacy_tune(&cfg->tune, p.pid_p, p.pid_i, p.pid_d, p.pid_ff,
+                                &p.gyro_lpf_min_hz, &p.gyro_lpf_max_hz, &p.dterm_lpf_min_hz,
+                                &p.dterm_lpf_max_hz);
     return p;
 }
 
@@ -551,6 +554,42 @@ static void fc_inject_noise(fc_ctx *c, mt_vec3 *gyro) {
     gyro->z = out[2];
 }
 
+/* T-190: FSR-насыщение гироскопа и latch переполнения. Порог триггера и
+ * сброса согласован с BF (IMU-модель 0.98*FSR, gyro.c reset 92.5% / 50 мс). */
+static float fc_gyro_fsr_rad(const fc_ctx *c) {
+    float fsr_dps = c->cfg.imu.gyro_fsr_dps;
+    if (!(fsr_dps > 0.0f) || !mt_is_finite(fsr_dps))
+        fsr_dps = 2000.0f;
+    return fsr_dps * MT_DEG_TO_RAD;
+}
+
+static float fc_abs_finite(float x) {
+    return mt_is_finite(x) ? mt_fabsf(x) : 0.0f;
+}
+
+static void fc_update_gyro_overflow(fc_ctx *c, const mt_vec3 *gyro, uint64_t time_us) {
+    fc_state *st = &c->st;
+    const float lim = fc_gyro_fsr_rad(c);
+    const float trigger = FC_PARITY_GYRO_OVERFLOW_TRIGGER_FSR * lim;
+    const float reset = FC_PARITY_GYRO_OVERFLOW_RESET_FSR * lim;
+    const float a0 = fc_abs_finite(gyro->x);
+    const float a1 = fc_abs_finite(gyro->y);
+    const float a2 = fc_abs_finite(gyro->z);
+    int above_trigger = (a0 > trigger) || (a1 > trigger) || (a2 > trigger);
+    int below_reset = (a0 < reset) && (a1 < reset) && (a2 < reset);
+    if (st->gyro_overflow) {
+        if (below_reset) {
+            if (time_us - st->gyro_overflow_time_us > (uint64_t)FC_PARITY_GYRO_OVERFLOW_RESET_US)
+                st->gyro_overflow = 0u;
+        } else {
+            st->gyro_overflow_time_us = time_us;
+        }
+    } else if (above_trigger) {
+        st->gyro_overflow = 1u;
+        st->gyro_overflow_time_us = time_us;
+    }
+}
+
 static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     fc_state *st = &c->st;
 
@@ -580,11 +619,22 @@ static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     uint32_t time_ms = (uint32_t)(s->tick / 8u); /* 8 кГц -> 1 мс на 8 тиков */
 
     fc_parity_ctrl_step(&st->parity, &c->parity_profile, st->rc.rc_us, rx_new, gyro_bf, time_ms,
-                        st->dt_loop, st->motor_cmd, st->pid_sum_bf, st->setpoint_bf);
+                        st->dt_loop, st->motor_cmd, st->pid_sum_bf, st->setpoint_bf,
+                        st->gyro_overflow);
     for (int i = 0; i < 4; i++) {
         st->motor_cmd[i] = fc_sanitize(c, st->motor_cmd[i]);
         st->dshot[i] = fc_cmd_to_dshot(st->motor_cmd[i]);
-        st->motor_rpm[i] = fc_sanitize(c, st->motor_cmd[i] * FC_MOTOR_MAX_RPM);
+        /* T-190: единый контракт с BF — motor_rpm = 0 при выключенной DShot
+         * телеметрии; при включённой — электрический eRPM / pole_pairs
+         * (вход s->esc_erpm в контрактном порядке моторов, как у BF). */
+        if (c->cfg.enable_dshot_telemetry) {
+            const float pp = (float)(c->cfg.board.motor_pole_pairs ? c->cfg.board.motor_pole_pairs
+                                                                   : 1u);
+            float erpm = mt_is_finite(s->esc_erpm[i]) ? s->esc_erpm[i] : 0.0f;
+            st->motor_rpm[i] = fc_sanitize(c, erpm / pp);
+        } else {
+            st->motor_rpm[i] = 0.0f;
+        }
     }
 }
 
@@ -782,6 +832,14 @@ void fc_destroy(fc_ctx *c) {
     free(c);
 }
 
+/* T-191: приватный тестовый хук — фактически применённый профиль cleanroom. */
+int fc_parity_cr_profile_get(const fc_ctx *c, fc_parity_profile *out) {
+    if (!c || !out)
+        return -1;
+    *out = c->parity_profile;
+    return 0;
+}
+
 void fc_reset(fc_ctx *c, const fc_config *cfg) {
     if (!c)
         return;
@@ -854,6 +912,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     st->next_tick = cur + 1u;
     st->total_ticks++;
 
+    /* T-190: GYRO_OVERFLOW/статус 0x95 — та же сетка/семантика, что BF:
+     * триггер 0.98*FSR, сброс 0.925*FSR >50 мс; latch виден и в DISARM. */
+    fc_update_gyro_overflow(c, &s->gyro_rad_s, cur * 125u);
+
     /* ARM/DISARM по AUX1 с гистерезисом. */
     int prev_armed = st->armed ? 1 : 0;
     uint16_t aux = st->rc.rc_us[FC_AUX_ARM_CH];
@@ -908,6 +970,8 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     st->status_flags = 0u;
     if (st->armed)
         st->status_flags |= FC_STATUS_ARMED;
+    if (st->gyro_overflow)
+        st->status_flags |= FC_STATUS_GYRO_OVERFLOW;
     if (c->cfg.osd.mode != (uint8_t)FC_OSD_MODE_NONE && c->cfg.osd.los)
         st->status_flags |= FC_STATUS_OSD_LOS;
     st->flight_mode = st->armed ? (uint8_t)FC_FLIGHT_MODE_ARMED : (uint8_t)FC_FLIGHT_MODE_DISARMED;
@@ -1118,6 +1182,8 @@ uint64_t fc_state_hash(const fc_ctx *c) {
     hb_u8(&b, c->st.flight_mode);
     hb_u32(&b, c->st.status_flags);
     hb_u32(&b, c->st.arming_flags);
+    hb_u8(&b, c->st.gyro_overflow);
+    hb_u64(&b, c->st.gyro_overflow_time_us);
     hb_f32(&b, c->st.vbat);
     hb_f32(&b, c->st.ibat);
     for (int i = 0; i < 4; i++)

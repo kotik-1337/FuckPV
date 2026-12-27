@@ -73,6 +73,8 @@ static void test_default_config(void) {
     CHECK(a.osd.mode == (uint8_t)FC_OSD_MODE_NONE, "OSD none by default");
     CHECK(a.bb.enabled == 0u && a.bb.device == (uint8_t)FC_BB_DEVICE_NONE, "blackbox off");
     CHECK(all_zero(&a.tune, sizeof(a.tune)), "tune=0 (app must not bypass ADR-040 profile)");
+    CHECK(strcmp(a.board.craft_name, "FuckPV 5in") == 0,
+          "T-191 default 5in preset selects canonical 5in class craft_name");
 
     CHECK(a.board.sensor_rot_gyro[0] == 1.0f && a.board.sensor_rot_gyro[4] == 1.0f &&
               a.board.sensor_rot_gyro[8] == 1.0f && a.board.sensor_rot_gyro[1] == 0.0f,
@@ -96,6 +98,29 @@ static void test_default_config(void) {
     CHECK(fc != NULL, "fc_create with default config");
     if (fc)
         fc_destroy(fc);
+
+    /* T-191: класс 3"/5"/7" определяется по диаметру пропеллера пресета и
+     * передаётся каноническим craft_name. */
+    {
+        cp_desc d3 = d;
+        d3.powertrain.prop[0].diameter_m = 0.0762f;
+        d3.body.prop_radius_m = 0.0381f;
+        fc_config c3;
+        mt_sim_fc_default_config(&d3, 777u, &c3);
+        CHECK(strcmp(c3.board.craft_name, "FuckPV 3in") == 0,
+              "T-191 3in preset geometry -> canonical craft_name");
+        cp_desc d7 = d;
+        d7.powertrain.prop[0].diameter_m = 0.1778f;
+        d7.body.prop_radius_m = 0.0889f;
+        fc_config c7;
+        mt_sim_fc_default_config(&d7, 777u, &c7);
+        CHECK(strcmp(c7.board.craft_name, "FuckPV 7in") == 0,
+              "T-191 7in preset geometry -> canonical craft_name");
+        CHECK(strcmp(c3.board.craft_name, c7.board.craft_name) != 0,
+              "T-191 class craft_names differ");
+        CHECK(all_zero(&c3.tune, sizeof(c3.tune)) && all_zero(&c7.tune, sizeof(c7.tune)),
+              "T-191 default per-class config keeps legacy tune zero");
+    }
 }
 
 static void test_rc_timeline(void) {

@@ -32,6 +32,7 @@
 #include "bf_host/fc_parity_bf_defaults.h"
 #include "bf_host/fc_sitl_ext.h"
 #include "fc_parity_test_hooks.h"
+#include "fc_parity_tune.h"
 #include "fonts/fc_osd_font_data.h"
 
 #include <stddef.h>
@@ -57,9 +58,10 @@ static unsigned char *g_bf_snap[BF_HOST_MAX_DATA_REGIONS];
 static size_t g_bf_snap_size[BF_HOST_MAX_DATA_REGIONS];
 static int g_bf_snap_ready;
 
-/* T-133: тестовый переключатель air mode (0 = штатный BF, 1 = выключить).
- * Меняется только через fc_parity_bf_set_airmode() до fc_create/fc_reset. */
-static uint8_t g_parity_disable_airmode;
+/* T-133 + PO 2026-12-25: air mode в BF-сборке выключен по умолчанию
+ * (как в cleanroom/паритетном профиле). Можно включить через
+ * fc_parity_bf_set_airmode(1) до fc_create/fc_reset. */
+static uint8_t g_parity_disable_airmode = 1u;
 
 /* T-147: NVM BF Configurator (снимок PG-реестра). Хранится в fc_betaflight.c
  * (секция модуля fc_sitl, не bf_data/bf_bss), поэтому переживает bf_mem_reset()
@@ -516,10 +518,20 @@ static int bf_boot(fc_ctx *c) {
     hc.rx_channel_count = c->cfg.rx.channel_count ? c->cfg.rx.channel_count : 16u;
     hc.msp_rx_ring = c->cfg.msp.rx_ring;
     hc.msp_tx_ring = c->cfg.msp.tx_ring;
-    /* T-131/ADR-040: bf-бэкенд использует тот же приватный профиль v1, что и
-     * cleanroom. Публичный fc_config/tune заморожен и не расширяется: общий
-     * профиль остаётся приватным, дефолты совпадают с BF 4.5.1. */
-    hc.parity = bf_host_parity_default();
+    /* T-131/ADR-040 + T-191: bf-бэкенд использует тот же приватный профиль v1,
+     * что и cleanroom, с выбором per-class профиля 3"/5"/7" по каноническому
+     * craft_name и единым применением legacy cfg.tune (fc_parity_tune.h).
+     * Публичный fc_config/tune заморожен и не расширяется. */
+    {
+        int class_id = fc_parity_class_from_craft_name(c->cfg.board.craft_name);
+        bf_host_parity_cfg parity = bf_host_parity_default_for_class(class_id);
+        if (c->cfg.rx.rate_hz >= 50u && c->cfg.rx.rate_hz <= 1000u)
+            parity.rx_rate_hz = c->cfg.rx.rate_hz;
+        fc_parity_apply_legacy_tune(&c->cfg.tune, parity.pid_p, parity.pid_i, parity.pid_d,
+                                    parity.pid_ff, &parity.gyro_lpf_min_hz, &parity.gyro_lpf_max_hz,
+                                    &parity.dterm_lpf_min_hz, &parity.dterm_lpf_max_hz);
+        hc.parity = parity;
+    }
     hc.disable_airmode = g_parity_disable_airmode;
     if (bf_host_init(&hc) != 0)
         return -1;
@@ -547,9 +559,9 @@ static void bf_set_err(char *err, size_t err_cap, const char *msg) {
     err[n] = '\0';
 }
 
-/* T-062/ADR-031: betaflight-бэкенд cfg->tune игнорирует (PID/фильтры задаются
- * реальной конфигурацией Betaflight 4.5.1, host-HAL/ADR-026). Проверяются
- * только существующие поля; tune намеренно не валидируется и не применяется. */
+/* T-062/ADR-031 + T-191: betaflight-бэкенд применяет cfg->tune теми же
+ * относительными множителями, что и cleanroom (fc_parity_tune.h), к профилю
+ * класса 3"/5"/7". Валидация tune — та же, что в cleanroom (0 => дефолт). */
 int fc_validate_config(const fc_config *cfg, char *err, size_t err_cap) {
     if (err && err_cap)
         err[0] = '\0';
@@ -607,6 +619,10 @@ int fc_validate_config(const fc_config *cfg, char *err, size_t err_cap) {
     }
     if (cfg->board.motor_pole_pairs == 0u) {
         bf_set_err(err, err_cap, "board.motor_pole_pairs must be > 0");
+        return -1;
+    }
+    if (!fc_parity_tune_valid(&cfg->tune)) {
+        bf_set_err(err, err_cap, "tune out of range");
         return -1;
     }
     return 0;
@@ -716,6 +732,23 @@ void fc_parity_bf_set_airmode(int enabled) {
 
 int fc_parity_bf_airmode_enabled(void) {
     return bf_host_airmode_enabled();
+}
+
+/* T-191: приватный тестовый хук — фактический профиль в PG Betaflight после
+ * bf_host_parity_apply (readback). bf_host_parity_cfg — плоская копия
+ * fc_parity_profile v1; layout синхронизирован и проверяется test_fc_parity. */
+int fc_parity_bf_profile_get(fc_parity_profile *out) {
+    if (!out)
+        return -1;
+    bf_host_parity_cfg b;
+    memset(&b, 0, sizeof(b));
+    bf_host_parity_readback(&b);
+    if (sizeof(*out) != sizeof(b))
+        return -1;
+    memcpy(out, &b, sizeof(b));
+    out->struct_size = (uint32_t)sizeof(*out);
+    out->version = FC_PARITY_PROFILE_VERSION;
+    return 0;
 }
 
 static int bf_bb_is_enabled(const fc_ctx *c) {
@@ -974,8 +1007,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
         st->status_flags |= FC_STATUS_REBOOT_REQUIRED;
     if (c->cfg.osd.mode != (uint8_t)FC_OSD_MODE_NONE && c->cfg.osd.los)
         st->status_flags |= FC_STATUS_OSD_LOS;
-    /* T-015: флаг переполнения гироскопа по 0.98*FSR модели IMU. */
-    if (bf_host_imu_status() & 1u)
+    /* T-190: флаг переполнения гироскопа синхронизирован с внутренним
+     * gyroOverflowDetected() BF (latch 0.98*FSR trigger / 0.925*FSR 50ms reset,
+     * триггер — IMU-модель/вход > 0.98*FSR, как в CR). */
+    if (bf_host_gyro_overflow_detected())
         st->status_flags |= FC_STATUS_GYRO_OVERFLOW;
     if (bb_on) {
         if (st->armed)

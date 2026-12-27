@@ -30,9 +30,11 @@ extern "C" {
 /* Конфиг FC для приложения и сценариев mt_sim (T-134/ADR-040): единые дефолты
  * cleanroom и Betaflight — 8k/8k, High, ICM42688P + FC_IMU_INTERNAL (одинаковый
  * реалистичный IMU-профиль, T-126), OSD/blackbox выключены, CRSF 16 каналов
- * 250 Гц, калиброванные знаки сенсоров FRD→BF, tune=0 (приложение не обходит
- * parity-профиль ADR-040), board из пресета (cell_count, motor_pole_pairs).
- * Заполняет *out полностью (memset). */
+ * 250 Гц, калиброванные знаки сенсоров FRD→BF, tune=0 (базовый legacy-tune;
+ * per-class профиль 3"/5"/7" T-191 выбирается каноническим craft_name по
+ * геометрии пресета и одинаково применяется CR/BF), board из пресета
+ * (cell_count, motor_pole_pairs, craft_name класса). Заполняет *out полностью
+ * (memset). */
 void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_config* out);
 
 /* T-134: единый сценарный RC-ZOH таймлайн для cleanroom и Betaflight (8 кГц):

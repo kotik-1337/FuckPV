@@ -48,6 +48,11 @@ static inline float pt_thermal_node(float t, float t_eq, float x) {
     return t_eq + (t - t_eq) * mt_exp(-x);
 }
 
+/* T-192: внутренний флаг длительной перегрузки по c_rate_max. Публичный
+ * pt_bat_flag (include/mt_api/core_powertrain.h) не расширяется без ADR;
+ * бит 4 зарезервирован в pt_battery_out.flags для диагностики. */
+#define PT_BAT_FLAG_OVERCONTINUOUS (1u << 4)
+
 /* R0 сборки с поправкой T/SoC/деградацию (для алгебры шины). */
 float pt_battery_r0_pack(const pt_battery* b, float soc, float temp_c);
 

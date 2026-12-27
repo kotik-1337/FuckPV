@@ -161,6 +161,91 @@ def check_rms(ca, cb, r, cid, axis, kind):
                 f"rms={rmsa:.4f}/{rmsb:.4f} > {tol:.4f}")
 
 
+def check_racing_metrics(ca, cb, r, cid):
+    """T-193: сравнение ключевых метрик Racing/low-thr/overflow CR<->BF:
+    класс/пресет, overflow 0x95, моторы/газ (motor_cmd/dshot/spread),
+    vbat/ibat (в окне манёвра) и насыщение. Допуски — из контракта T-190
+    (квантование BF int16 PWM <=1 мкс -> motor_cmd <=1.2e-2 в статике;
+    в динамике с обратной связью физики — 3e-2) и энергетики АКБ."""
+    pa = int(ca.get("preset_id", 0))
+    pb = int(cb.get("preset_id", 0))
+    cla = int(ca.get("class_id", 0))
+    clb = int(cb.get("class_id", 0))
+    r.check("A", cid, "same class/preset", pa == pb and cla == clb,
+            f"class={cla}/{clb} preset={pa}/{pb}")
+
+    kind = int(ca.get("kind", 0))
+    if kind != 8:
+        oa = int(ca.get("overflow_hits", 0))
+        ob = int(cb.get("overflow_hits", 0))
+        r.check("A", cid, "overflow 0x95 parity",
+                oa == ob and oa == 0,
+                f"overflow_hits={oa}/{ob} (ожидается 0 в обычном полёте)")
+
+    na = int(ca.get("motor_n", 0))
+    nb = int(cb.get("motor_n", 0))
+    if na > 0 and nb > 0:
+        mma, mmb = num(ca, "motor_mean"), num(cb, "motor_mean")
+        r.check("A", cid, "motor mean",
+                abs(mma - mmb) <= 0.03,
+                f"motor_mean={mma:.4f}/{mmb:.4f} d={abs(mma - mmb):.4f} > 0.03")
+        spa, spb = num(ca, "motor_spread"), num(cb, "motor_spread")
+        r.check("A", cid, "motor spread",
+                abs(spa - spb) <= 0.03,
+                f"spread={spa:.4f}/{spb:.4f} d={abs(spa - spb):.4f} > 0.03")
+        mna, mnb = num(ca, "motor_min"), num(cb, "motor_min")
+        mxa, mxb = num(ca, "motor_max"), num(cb, "motor_max")
+        r.check("A", cid, "motor bounds",
+                mna >= 0.0 and mnb >= 0.0 and mxa <= 1.001 and mxb <= 1.001 and
+                abs(mna - mnb) <= 0.03 and abs(mxa - mxb) <= 0.03,
+                f"min={mna:.4f}/{mnb:.4f} max={mxa:.4f}/{mxb:.4f}")
+        per_ok = True
+        det = []
+        for k in range(4):
+            va = num(ca, f"motor{k}")
+            vb = num(cb, f"motor{k}")
+            if abs(va - vb) > 0.03:
+                per_ok = False
+            det.append(f"{va:.4f}/{vb:.4f}")
+        r.check("A", cid, "motor per-motor", per_ok,
+                f"m0..3 CR/BF={' '.join(det)} (d>0.03)")
+        da, db = num(ca, "dshot_max"), num(cb, "dshot_max")
+        r.check("A", cid, "dshot max",
+                da >= 0.0 and db >= 0.0 and abs(da - db) <= 64.0,
+                f"dshot_max={da:.0f}/{db:.0f} d={abs(da - db):.0f} > 64 "
+                "(квантование int16 PWM/динамика)")
+        sa = int(ca.get("motor_sat_ticks", 0))
+        sb = int(cb.get("motor_sat_ticks", 0))
+        ia = int(ca.get("motor_idle_ticks", 0))
+        ib = int(cb.get("motor_idle_ticks", 0))
+        # окно манёвра: na тиков * 4 мотора; допуск по счётчикам 3% + 2
+        lim = max(2, int(0.03 * na * 4) + 2)
+        r.check("A", cid, "saturation parity",
+                abs(sa - sb) <= lim and abs(ia - ib) <= lim,
+                f"sat={sa}/{sb} idle={ia}/{ib} (d>{lim})")
+
+    # vbat/ibat в динамике: у CR/BF одинаковое питание и близкие токи.
+    vma, vmb = ca.get("vbat_min"), cb.get("vbat_min")
+    if isinstance(vma, (int, float)) and isinstance(vmb, (int, float)) and vma > 0 and vmb > 0:
+        r.check("A", cid, "vbat min",
+                abs(float(vma) - float(vmb)) <= 0.15,
+                f"vbat_min={vma:.3f}/{vmb:.3f} V d={abs(float(vma) - float(vmb)):.3f} > 0.15")
+        vea, veb = num(ca, "vbat_end"), num(cb, "vbat_end")
+        r.check("A", cid, "vbat end",
+                abs(vea - veb) <= 0.15,
+                f"vbat_end={vea:.3f}/{veb:.3f} V d={abs(vea - veb):.3f} > 0.15")
+        ima, imb = num(ca, "ibat_max"), num(cb, "ibat_max")
+        tol_i = max(3.0, 0.10 * max(abs(ima), abs(imb)))
+        r.check("A", cid, "ibat max",
+                abs(ima - imb) <= tol_i,
+                f"ibat_max={ima:.2f}/{imb:.2f} A d={abs(ima - imb):.2f} > {tol_i:.2f}")
+        iea, ieb = num(ca, "ibat_end"), num(cb, "ibat_end")
+        tol_ie = max(2.0, 0.10 * max(abs(iea), abs(ieb)))
+        r.check("A", cid, "ibat end",
+                abs(iea - ieb) <= tol_ie,
+                f"ibat_end={iea:.2f}/{ieb:.2f} A d={abs(iea - ieb):.2f} > {tol_ie:.2f}")
+
+
 def compare_case(ca, cb, r):
     cid = ca["id"]
     kind = int(ca.get("kind", 0))
@@ -179,12 +264,38 @@ def compare_case(ca, cb, r):
     r.check("A", cid, "finite", fin_a and fin_b, f"finite={fin_a}/{fin_b}")
 
     # Общие предусловия T-133: hover-hold даёт одинаковый порог газа.
-    if kind in (0, 1, 2, 3):
+    if kind in (0, 1, 2, 3, 6):
         ha, hb = num(ca, "hover_us"), num(cb, "hover_us")
         r.check("A", cid, "hover throttle", abs(ha - hb) <= 3.0,
                 f"hover_us={ha:.1f}/{hb:.1f} (|d|={abs(ha - hb):.1f} > 3 мкс)")
 
     if kind == 0:  # step
+        if sat == 2:
+            # T-193: полные стики roll/pitch (s=1.0) — физический предел по
+            # тяге у обоих; Level A: знак, ограниченность, устойчивость,
+            # успокоение; взаимное отличие mean — в пределах 10% (оба следуют
+            # общей физике/профилю, отличает только квантование/задержка BF).
+            for tag, c in (("CR", ca), ("BF", cb)):
+                mean = num(c, "mean")
+                rms = num(c, "rms")
+                r.check("A", cid, f"sign ({tag})", bool(c.get("sign_ok", 0)),
+                        f"sign_ok=0 mean={mean:+.4f} want={want:+.4f}")
+                r.check("A", cid, f"{tag} bounded", abs(mean) <= 13.0,
+                        f"|mean|={abs(mean):.3f} > 13.0")
+                r.check("A", cid, f"{tag} steady", rms <= 0.15 * abs(mean) + 0.05,
+                        f"rms={rms:.4f} > 0.15*|mean|+0.05")
+                st = num(c, "settle_ms", -1.0)
+                r.check("A", cid, f"{tag} settles", 0.0 <= st <= 1500.0,
+                        f"settle={st:.0f} мс вне [0, 1500]")
+            tol_m = max(0.05, 0.10 * max(abs(ma), abs(mb)))
+            r.check("A", cid, "full-stick mean diff", abs(ma - mb) <= tol_m,
+                    f"mean={ma:+.4f}/{mb:+.4f} d={abs(ma - mb):.4f} > {tol_m:.4f}")
+            tcross_a = max(0.02, 0.02 * abs(ma))
+            tcross_b = max(0.02, 0.02 * abs(mb))
+            r.check("A", cid, "cross", cross_a <= tcross_a and cross_b <= tcross_b,
+                    f"cross={cross_a:.4f}/{cross_b:.4f}")
+            check_rms(ca, cb, r, cid, axis, kind)
+            return
         if sat:
             # T-146: высокий yaw выше порога Level A 3.6 рад/с; паритет CR<->BF
             # не требуется, но оба должны выходить на нормальные рейты ~670 dps.
@@ -344,6 +455,107 @@ def compare_case(ca, cb, r):
                 f"motor_cmd={va:.5f}/{vb:.5f} d={abs(va - vb):.5f} > 0.003 "
                 "(T-131: <=3 мкс)")
 
+    elif kind == 6:  # T-193 double-step (две ступеньки одного знака)
+        w1 = num(ca, "want")
+        w2 = num(ca, "want2", num(cb, "want2"))
+        m2a, m2b = num(ca, "mean2"), num(cb, "mean2")
+        r.check("A", cid, "sign pulses",
+                sign_a and sign_b and ma * w1 > 0.0 and mb * w1 > 0.0 and
+                m2a * w2 > 0.0 and m2b * w2 > 0.0,
+                f"pulse1={ma:+.4f}/{mb:+.4f} pulse2={m2a:+.4f}/{m2b:+.4f} "
+                f"want={w1:+.4f}/{w2:+.4f}")
+        r.check("A", cid, "monotonic levels",
+                abs(m2a) > abs(ma) and abs(m2b) > abs(mb),
+                f"|mean2|>|mean|: CR {abs(m2a):.4f}>{abs(ma):.4f}, "
+                f"BF {abs(m2b):.4f}>{abs(mb):.4f}")
+        tol1 = max(0.02, 0.02 * max(abs(ma), abs(mb)))
+        tol2 = max(0.02, 0.02 * max(abs(m2a), abs(m2b)))
+        r.check("A", cid, "steady level1", abs(ma - mb) <= tol1,
+                f"d={abs(ma - mb):.4f} > {tol1:.4f} ({ma:+.4f}/{mb:+.4f})")
+        r.check("A", cid, "steady level2", abs(m2a - m2b) <= tol2,
+                f"d={abs(m2a - m2b):.4f} > {tol2:.4f} ({m2a:+.4f}/{m2b:+.4f})")
+        # T-193: rms оценивается на второй (установившейся) ступеньке.
+        rmsa, rmsb = num(ca, "rms"), num(cb, "rms")
+        tol_r = tol_rate(w2 if abs(w2) > 0.1 else m2a)
+        if axis == 2 and abs(w2) > 0.1:
+            r.check("A", cid, "rms diff", abs(rmsa - rmsb) <= tol_r,
+                    f"rms={rmsa:.4f}/{rmsb:.4f}, d={abs(rmsa - rmsb):.4f} > {tol_r:.4f}")
+            r.check("A", cid, "rms no growth",
+                    rmsa <= 0.10 * abs(m2a) and rmsb <= 0.10 * abs(m2b),
+                    f"rms={rmsa:.4f}/{rmsb:.4f} > 0.10*|mean2| "
+                    f"({0.10 * abs(m2a):.4f}/{0.10 * abs(m2b):.4f})")
+        else:
+            r.check("A", cid, "rms", rmsa <= tol_r and rmsb <= tol_r,
+                    f"rms={rmsa:.4f}/{rmsb:.4f} > {tol_r:.4f}")
+        tcross_a = max(0.02, 0.02 * abs(ma))
+        tcross_b = max(0.02, 0.02 * abs(mb))
+        r.check("A", cid, "cross", cross_a <= tcross_a and cross_b <= tcross_b,
+                f"cross={cross_a:.4f}/{cross_b:.4f}")
+        check_settle(ca, cb, r, cid, axis)
+        r.check("A", cid, "post-release diff", abs(post_a - post_b) <= 0.03,
+                f"post={post_a:.4f}/{post_b:.4f}, d={abs(post_a - post_b):.4f} > 0.03")
+        r.check("A", cid, "net angle", abs(ang_a - ang_b) <= 3.0,
+                f"d={abs(ang_a - ang_b):.2f}deg > 3deg ({ang_a:.2f}/{ang_b:.2f})")
+        dha, dhb = num(ca, "pos_dh_m"), num(cb, "pos_dh_m")
+        dva, dvb = num(ca, "pos_dv_m"), num(cb, "pos_dv_m")
+        r.check("B", cid, "pos horizontal 1s", abs(dha - dhb) <= 0.1,
+                f"dh={dha:.3f}/{dhb:.3f} м, d={abs(dha - dhb):.3f} > 0.1")
+        r.check("B", cid, "pos vertical 1s", abs(dva - dvb) <= 0.1,
+                f"dv={dva:.3f}/{dvb:.3f} м, d={abs(dva - dvb):.3f} > 0.1")
+
+    elif kind == 7:  # T-193 low-throttle full stick (airmode-off mixer)
+        # Одни и те же входы/профиль: ARMED, есть микс, bounds и паритет
+        # motor_cmd/spread/dshot (T-190 контракт: int16 PWM <=1.2e-2;
+        # допуск 3e-2 из-за округления/динамики стенда).
+        r.check("A", cid, "armed",
+                int(ca.get("armed_ticks", 0)) > 0 and int(cb.get("armed_ticks", 0)) > 0,
+                f"armed={ca.get('armed_ticks')}/{cb.get('armed_ticks')}")
+        va, vb = num(ca, "value"), num(cb, "value")
+        r.check("A", cid, "mix present", va > 0.001 and vb > 0.001,
+                f"spread={va:.5f}/{vb:.5f} (ожидается >0.001)")
+        r.check("A", cid, "spread diff", abs(va - vb) <= 0.03,
+                f"spread={va:.5f}/{vb:.5f} d={abs(va - vb):.5f} > 0.03")
+        r.check("A", cid, "motor mean",
+                abs(num(ca, "motor_mean") - num(cb, "motor_mean")) <= 0.03,
+                f"mean={num(ca,'motor_mean'):.5f}/{num(cb,'motor_mean'):.5f}")
+        per_ok = True
+        det = []
+        for k in range(4):
+            x = num(ca, f"motor{k}")
+            y = num(cb, f"motor{k}")
+            if abs(x - y) > 0.03:
+                per_ok = False
+            det.append(f"{x:.5f}/{y:.5f}")
+        r.check("A", cid, "motor per-motor", per_ok,
+                f"m0..3={' '.join(det)} (d>0.03)")
+        r.check("A", cid, "motor bounds",
+                num(ca, "motor_min") >= 0.0 and num(cb, "motor_min") >= 0.0 and
+                num(ca, "motor_max") <= 1.001 and num(cb, "motor_max") <= 1.001,
+                f"min={num(ca,'motor_min'):.4f}/{num(cb,'motor_min'):.4f} "
+                f"max={num(ca,'motor_max'):.4f}/{num(cb,'motor_max'):.4f}")
+        r.check("A", cid, "dshot max",
+                abs(num(ca, "dshot_max") - num(cb, "dshot_max")) <= 64.0,
+                f"dshot_max={num(ca,'dshot_max'):.0f}/{num(cb,'dshot_max'):.0f}")
+
+    elif kind == 8:  # T-193 GYRO_OVERFLOW / 0x95 latch
+        oa, ob = int(ca.get("overflow_hits", 0)), int(cb.get("overflow_hits", 0))
+        r.check("A", cid, "overflow hit", oa > 0 and ob > 0,
+                f"overflow_hits={oa}/{ob}")
+        r.check("A", cid, "overflow hits diff", abs(oa - ob) <= 4,
+                f"overflow_hits={oa}/{ob} d={abs(oa - ob)} > 4 тика")
+        cla, clb = num(ca, "overflow_clear_ms"), num(cb, "overflow_clear_ms")
+        r.check("A", cid, "latch clear time",
+                40.0 <= cla <= 60.0 and 40.0 <= clb <= 60.0 and abs(cla - clb) <= 2.0,
+                f"clear={cla:.1f}/{clb:.1f} мс (ожидается ~50 мс, d<=2)")
+        spa, spb = num(ca, "overflow_spread"), num(cb, "overflow_spread")
+        r.check("A", cid, "PID zero on overflow",
+                spa <= 0.005 and spb <= 0.005,
+                f"overflow_spread={spa:.5f}/{spb:.5f} > 0.005 (PID обнулён)")
+        nsa, nsb = num(ca, "normal_spread"), num(cb, "normal_spread")
+        r.check("A", cid, "PID active after clear",
+                nsa > 0.001 and nsb > 0.001,
+                f"normal_spread={nsa:.5f}/{nsb:.5f}")
+
     elif kind == 5:  # ground
         if off == 0:
             ra, pa = num(ca, "roll_deg"), num(ca, "pitch_deg")
@@ -368,6 +580,11 @@ def compare_case(ca, cb, r):
                     f"dh={dha:.3f}/{dhb:.3f} м, d={abs(dha - dhb):.3f} > 0.1")
             r.check("B", cid, "pos vertical 1s", abs(dva - dvb) <= 0.1,
                     f"dv={dva:.3f}/{dvb:.3f} м, d={abs(dva - dvb):.3f} > 0.1")
+
+    # T-193: Racing/новые сценарии — парные метрики моторов/питания/overflow.
+    if int(ca.get("preset_id", 0)) != 0 or int(cb.get("preset_id", 0)) != 0 or \
+            kind in (7, 8) or (kind == 0 and sat == 2):
+        check_racing_metrics(ca, cb, r, cid)
 
 
 def case_line(a, b, ok):

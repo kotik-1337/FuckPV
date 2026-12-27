@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "mt_api/core_math.h"
+#include "bf_host/fc_parity_class.h"
 
 #define FC_PARITY_PROFILE_VERSION 1u
 
@@ -42,6 +43,15 @@
 #define FC_PARITY_YAW_LIMIT_RPS 3.6f
 #define FC_PARITY_YAW_LIMIT_DPS 206.26481f /* 3.6 * 180/pi */
 
+/* T-190: единая семантика GYRO_OVERFLOW для CR<->BF (ADR-040).
+ * Триггер — любая ось > 0.98*FSR (тот же порог, что IMU-модель BF
+ * bf_imu_model.c и статус фасада FC_STATUS_GYRO_OVERFLOW); сброс — все оси
+ * < 0.925*FSR непрерывно > 50 мс (BF gyro.c GYRO_OVERFLOW_RESET_THRESHOLD/50ms).
+ * Пока флаг установлен, PID-термы обнуляются (BF pid.c). */
+#define FC_PARITY_GYRO_OVERFLOW_TRIGGER_FSR 0.98f
+#define FC_PARITY_GYRO_OVERFLOW_RESET_FSR 0.925f
+#define FC_PARITY_GYRO_OVERFLOW_RESET_US 50000u
+
 /* Флаги с дефолтом "вкл" кодируются троицей: 0 = принять дефолт,
  * 1 = явно вкл, 2 = явно выкл. Для флагов с дефолтом "выкл" 0/1 = выкл/вкл. */
 #define FC_PARITY_FLAG_DEFAULT 0u
@@ -57,7 +67,7 @@ typedef struct {
     float rc_rate[3];    /* 7 (center sensitivity = *10 dps) */
     float rate[3];       /* 67 (max = *10 dps) */
     float expo[3];       /* 0 */
-    float rate_limit[3]; /* 2000 dps */
+    float rate_limit[3]; /* 1998 dps — BF CLI/PG cap (CONTROL_RATE_CONFIG_RATE_LIMIT_MAX) */
 
     /* PID и D_MIN (значения до масштабирования PTERM_SCALE и т.д.). */
     float pid_p[3];  /* 45 / 47 / 45 */
@@ -66,12 +76,16 @@ typedef struct {
     float pid_ff[3]; /* 120 / 125 / 120 (*0.01) */
     float d_min[3];  /* 30 / 34 / 0 */
 
-    /* Iterm relax / TPA / anti-gravity. */
-    uint8_t iterm_relax;             /* 0 off, 1 RP, 2 RP_INC, 3 RPY */
+    /* Iterm relax / TPA / anti-gravity.
+     * T-189: кодировка ADR сохранена и расширена до полного набора BF:
+     * iterm_relax 0 off, 1 RP, 2 RP_INC, 3 RPY, 4 RPY_INC (нумерация BF
+     * отличается: BF 2 = RPY, BF 3 = RP_INC; маппинг — патч 0031).
+     * iterm_relax_type 0 SETPOINT, 1 GYRO; tpa_mode 0 D, 1 PD (BF: D=1). */
+    uint8_t iterm_relax;             /* 0 off, 1 RP, 2 RP_INC, 3 RPY, 4 RPY_INC */
     uint8_t iterm_relax_type;        /* 0 SETPOINT, 1 GYRO */
     float iterm_relax_cutoff_hz;     /* 15 */
     uint8_t tpa_mode;                /* 0 = D only (BF 4.5.1 default) */
-    float tpa_rate_pct;              /* 65 */
+    float tpa_rate_pct;              /* 65; диапазон BF TPA_MAX 0..100 */
     float tpa_breakpoint_us;         /* 1350 */
     float tpa_low_rate_pct;          /* 20 */
     float tpa_low_breakpoint_us;     /* 1050 */
@@ -101,7 +115,7 @@ typedef struct {
     float rc_smoothing_auto_factor; /* 30 */
     float rc_smoothing_setpoint_cutoff_hz;
     float rc_smoothing_throttle_cutoff_hz;
-    float rc_smoothing_feedforward_cutoff_hz; /* 0 = auto */
+    float rc_smoothing_feedforward_cutoff_hz; /* 0 = auto; T-189: диапазон 0..200 как BF/PG */
     float feedforward_smooth_pct;             /* 25 */
     float feedforward_jitter;                 /* 7 */
     float feedforward_boost;                  /* 15 */
@@ -114,7 +128,7 @@ typedef struct {
     float iterm_limit;              /* 400 */
     float iterm_windup_pct;         /* 85 */
     uint8_t throttle_boost;         /* flag, default on */
-    float throttle_boost_pct;       /* 5 */
+    float throttle_boost_pct;       /* 5; BF коэффициент boost = 0.1 * pct */
     float throttle_boost_cutoff_hz; /* 15 */
 
     /* RC/газ/моторы. Унифицированный профиль T-128: 1500 ±2 мкс,
@@ -132,8 +146,14 @@ typedef struct {
     uint16_t rx_rate_hz;    /* 250 (CRSF) */
 } fc_parity_profile;
 
-/* Дефолты BF 4.5.1 (и общий RC-профиль T-128). */
+/* Дефолты BF 4.5.1 (и общий RC-профиль T-128): baseline-профиль 5". */
 fc_parity_profile fc_parity_default(void);
+
+/* T-191: детерминированный профиль класса 3"/5"/7" (FC_DRONE_CLASS_*).
+ * 5" — в точности fc_parity_default(); 3"/7" отличаются PID/rates/FF/D_MIN/
+ * TPA/фильтрами (базовая раскладка механизма до тюнинга T-195). Неизвестный
+ * class_id трактуется как 5". */
+fc_parity_profile fc_parity_default_for_class(int class_id);
 
 /* Копия src с подстановкой дефолтов вместо нулевых полей. Возвращает 0 при
  * успехе, -1 при NULL-указателе/неизвестной версии. */
@@ -185,6 +205,12 @@ float fc_parity_dyn_lpf_cutoff(float throttle, float min_hz, float max_hz, float
 /* BF applyActualRates(): deg/s. */
 float fc_parity_rates_actual_dps(int axis, float stick, const fc_parity_profile *p);
 float fc_parity_max_rate_dps(int axis, const fc_parity_profile *p);
+
+/* T-189: коэффициент throttle boost как в BF (pid_init.c: throttleBoost =
+ * throttle_boost * 0.1f; mixer.c: throttle += throttleBoost * throttleHpf).
+ * Вход — throttle_boost_pct (0..100), результат — безразмерный множитель
+ * (5 % -> 0.5). Вынесено для числового/парного теста CR<->BF. */
+float fc_parity_throttle_boost_factor(float throttle_boost_pct);
 
 /* Газ -> нормализованный throttle 0..1 (до boost) по общему профилю T-128. */
 float fc_parity_throttle_norm(uint16_t us, const fc_parity_profile *p);
@@ -267,9 +293,12 @@ void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);
 
 /* Один PID-цикл BF: RC -> рейты/FF/smoothing -> фильтры -> PID -> микшер.
  * gyro_bf_dps — гироскоп в BF-рамке, time_ms — виртуальное время (тик*0.125).
+ * gyro_overflow (T-190) — 1, если latched gyro overflow активен: PID-термы
+ * обнуляются как в BF pid.c (gyroOverflowDetected()).
  * Результат: motor_cmd в контрактном порядке моторов FR,RL,FL,RR. */
 void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const uint16_t rc_us[16],
                          uint8_t rx_new, const float gyro_bf_dps[3], uint32_t time_ms, float dT,
-                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3]);
+                         float motor_cmd[4], float pid_sum[3], float setpoint_rate[3],
+                         uint8_t gyro_overflow);
 
 #endif /* FC_SITL_FC_PARITY_H */

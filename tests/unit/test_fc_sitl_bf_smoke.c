@@ -567,9 +567,18 @@ int main(void) {
         CHECK(got.rate[0] == 67.0f && got.rate[1] == 67.0f && got.rate[2] == 67.0f,
               "PG rate == 67");
         CHECK(got.expo[0] == 0.0f && got.expo[1] == 0.0f && got.expo[2] == 0.0f, "PG expo == 0");
-        /* BF CLI cap: 1998 вместо 2000 из профиля (0.1% — зафиксированный допуск). */
-        CHECK(got.rate_limit[0] == 1998.0f && got.rate_limit[2] == 1998.0f,
-              "PG rate_limit capped at BF max 1998");
+        /* T-189: профиль и BF PG используют один предел 1998 dps. */
+        CHECK(got.rate_limit[0] == 1998.0f && got.rate_limit[1] == 1998.0f &&
+                  got.rate_limit[2] == 1998.0f,
+              "T-189 PG rate_limit == profile 1998 (BF cap)");
+        /* T-189: simplified tuning выключен в PG -> фильтры профиля не
+         * перезаписываются CLI/MSP simplified_tuning apply. */
+        {
+            uint8_t sg = 1u, sd = 1u;
+            bf_host_parity_simplified_get(&sg, &sd);
+            CHECK(sg == 0u && sd == 0u,
+                  "T-189 parity apply disables simplified gyro/dterm tuning in PG");
+        }
         CHECK(got.pid_p[0] == 45.0f && got.pid_p[1] == 47.0f && got.pid_p[2] == 45.0f,
               "PG PID P defaults 45/47/45");
         CHECK(got.pid_i[0] == 80.0f && got.pid_i[1] == 84.0f && got.pid_i[2] == 20.0f,
@@ -605,6 +614,45 @@ int main(void) {
               "PG center/pidSum/iterm limits");
         CHECK(got.rc_smoothing_mode != 0u && got.rc_smoothing_auto_factor == 30.0f,
               "PG RC smoothing on, auto 30");
+        /* T-190: mixer_type/mixerMode, airmode-off flag, FF transition/averaging. */
+        CHECK(got.airmode_off_mix_scaling == BF_PARITY_FLAG_ON,
+              "T-190 PG airmode-off mix scaling ON (air mode disabled)");
+        {
+            uint8_t mt = 0xFFu, mm = 0xFFu;
+            bf_host_parity_mixer_get(&mt, &mm);
+            CHECK(mt == 0u && mm == 3u, "T-190 PG mixer_type LEGACY=0 / mixerMode QUADX=3");
+            uint8_t ft = 0xFFu, fa = 0xFFu;
+            bf_host_parity_feedforward_get(&ft, &fa);
+            CHECK(ft == 0u && fa == 0u,
+                  "T-190 PG feedforward transition/averaging forced defaults 0/OFF");
+        }
+        /* T-188: остальные поля матрицы паритета из PG/readback. */
+        CHECK(got.iterm_windup_pct == 85.0f && got.iterm_limit == 400.0f &&
+                  got.pid_sum_limit == 500.0f && got.pid_sum_limit_yaw == 400.0f &&
+                  got.yaw_lpf_hz == 100.0f,
+              "PG iterm/pidSum/yaw LPF defaults");
+        CHECK(got.tpa_mode == 0u && got.tpa_low_always == 0u,
+              "PG TPA mode D (BF numeric 1) / low fade");
+        CHECK(got.rc_deadband_us == 2.0f && got.rc_trim_us[0] == 0.0f &&
+                  got.rc_trim_us[1] == 0.0f && got.rc_trim_us[2] == 0.0f &&
+                  got.rx_rate_hz == 250u,
+              "PG RC deadband/trim/RX rate defaults");
+        CHECK(got.feedforward_smooth_pct == 25.0f && got.feedforward_jitter == 7.0f &&
+                  got.feedforward_boost == 15.0f && got.feedforward_max_rate_pct == 90.0f,
+              "PG feedforward defaults 25/7/15/90");
+        CHECK(got.throttle_boost_pct == 5.0f && got.throttle_boost_cutoff_hz == 15.0f &&
+                  got.sag_compensation == 0.0f && got.d_min_gain == 37.0f &&
+                  got.d_min_advance == 20.0f,
+              "PG throttle boost/sag/D_MIN params");
+        CHECK(got.dyn_lpf == BF_PARITY_FLAG_ON && got.use_d_min == BF_PARITY_FLAG_ON &&
+                  got.anti_gravity == BF_PARITY_FLAG_ON &&
+                  got.throttle_boost == BF_PARITY_FLAG_ON,
+              "PG effective feature flags on (normalised readback)");
+        printf("DIAG T-188/T-189 PG enum mapping: iterm_relax=RP(1), "
+               "iterm_relax_type=SETPOINT(1), tpa_mode=D(1) -> ADR 1/0/0: OK "
+               "(enum numbering differs)\n");
+        printf("DIAG T-189 PG rate_limit=%.0f == profile 1998, simplified flags off: FIXED\n",
+               (double)got.rate_limit[0]);
 
         /* Не-дефолтный профиль: полный round-trip «профиль -> PG -> readback». */
         bf_host_parity_cfg custom = got;
@@ -620,6 +668,7 @@ int main(void) {
         custom.iterm_relax = 3u;
         custom.iterm_relax_type = 1u;
         custom.iterm_relax_cutoff_hz = 20.0f;
+        custom.tpa_mode = 1u;
         custom.tpa_rate_pct = 50.0f;
         custom.tpa_breakpoint_us = 1400.0f;
         custom.tpa_low_rate_pct = 30.0f;
@@ -641,6 +690,10 @@ int main(void) {
         custom.d_min_advance = 25.0f;
         custom.rc_smoothing_mode = BF_PARITY_FLAG_OFF;
         custom.rc_smoothing_auto_factor = 40.0f;
+        custom.rc_smoothing_setpoint_cutoff_hz = 35.0f;
+        custom.rc_smoothing_throttle_cutoff_hz = 45.0f;
+        custom.rc_smoothing_feedforward_cutoff_hz = 55.0f;
+        custom.airmode_off_mix_scaling = BF_PARITY_FLAG_OFF;
         custom.feedforward_smooth_pct = 30.0f;
         custom.feedforward_jitter = 8.0f;
         custom.feedforward_boost = 20.0f;
@@ -671,10 +724,10 @@ int main(void) {
         CHECK(got.iterm_relax == 3u && got.iterm_relax_type == 1u &&
                   got.iterm_relax_cutoff_hz == 20.0f,
               "custom iterm relax round-trip");
-        CHECK(got.tpa_rate_pct == 50.0f && got.tpa_breakpoint_us == 1400.0f &&
+        CHECK(got.tpa_mode == 1u && got.tpa_rate_pct == 50.0f && got.tpa_breakpoint_us == 1400.0f &&
                   got.tpa_low_rate_pct == 30.0f && got.tpa_low_breakpoint_us == 1100.0f &&
                   got.tpa_low_always == 1u,
-              "custom TPA round-trip");
+              "custom TPA mode/rate/breakpoints round-trip");
         CHECK(got.anti_gravity_gain == 90.0f && got.anti_gravity_cutoff_hz == 6.0f &&
                   got.anti_gravity_p_gain == 110.0f,
               "custom anti-gravity round-trip");
@@ -688,10 +741,17 @@ int main(void) {
                   got.iterm_limit == 500.0f && got.iterm_windup_pct == 80.0f,
               "custom d_min/limits round-trip");
         CHECK(got.rc_smoothing_mode == BF_PARITY_FLAG_OFF &&
-                  got.rc_smoothing_auto_factor == 40.0f && got.feedforward_smooth_pct == 30.0f &&
+                  got.rc_smoothing_auto_factor == 40.0f &&
+                  got.rc_smoothing_setpoint_cutoff_hz == 35.0f &&
+                  got.rc_smoothing_throttle_cutoff_hz == 45.0f &&
+                  got.rc_smoothing_feedforward_cutoff_hz == 55.0f &&
+                  got.feedforward_smooth_pct == 30.0f &&
                   got.feedforward_jitter == 8.0f && got.feedforward_boost == 20.0f &&
                   got.feedforward_max_rate_pct == 80.0f,
-              "custom RC smoothing/feedforward round-trip");
+              "T-190 custom RC smoothing cutoffs/feedforward round-trip");
+        CHECK(got.airmode_off_mix_scaling == BF_PARITY_FLAG_OFF &&
+                  bf_host_airmode_enabled() == 1,
+              "T-190 airmode_off_mix_scaling OFF pins air mode ON (readback)");
         CHECK(got.throttle_boost_pct == 7.0f && got.throttle_boost_cutoff_hz == 20.0f &&
                   got.mincheck_us == 1060.0f && got.minthrottle_us == 1080.0f &&
                   got.maxthrottle_us == 1900.0f && got.mincommand_us == 1000.0f &&
@@ -699,15 +759,115 @@ int main(void) {
               "custom throttle/center/sag round-trip");
         CHECK(got.rc_deadband_us == 3.0f && got.rc_trim_us[0] == 5.0f,
               "custom RC deadband/trim stored");
+        /* T-189: enum iterm_relax без потерь для RP_INC (2) и RPY_INC (4). */
+        custom.iterm_relax = 2u;
+        bf_host_parity_apply(&custom);
+        bf_host_parity_readback(&got);
+        CHECK(got.iterm_relax == 2u, "T-189 PG iterm_relax RP_INC round-trip");
+        custom.iterm_relax = 4u;
+        bf_host_parity_apply(&custom);
+        bf_host_parity_readback(&got);
+        CHECK(got.iterm_relax == 4u, "T-189 PG iterm_relax RPY_INC round-trip");
+        CHECK(got.iterm_relax_type == 1u && got.tpa_mode == 1u,
+              "T-189 PG enum mapping type/mode round-trip intact");
+        {
+            uint8_t sg = 1u, sd = 1u;
+            bf_host_parity_simplified_get(&sg, &sd);
+            CHECK(sg == 0u && sd == 0u,
+                  "T-189 simplified tuning stays off after custom apply");
+        }
+        CHECK(got.gyro_lpf_min_hz == 300.0f && got.gyro_lpf_max_hz == 600.0f &&
+                  got.dterm_lpf_min_hz == 80.0f && got.dterm_lpf_max_hz == 160.0f,
+              "T-189 filters unchanged by iterm_relax enum round-trip");
+        /* T-191: per-class профиль 3"/7" -> PG -> readback (полный round-trip). */
+        {
+            bf_host_parity_cfg c3 = bf_host_parity_default_for_class(FC_DRONE_CLASS_3IN);
+            bf_host_parity_apply(&c3);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 60.0f && got.rate[1] == 60.0f && got.rate[2] == 60.0f &&
+                      got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
+                  "T-191 BF 3in rates PG round-trip (7/60/0)");
+            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 50.0f &&
+                      got.pid_i[0] == 82.0f && got.pid_i[1] == 86.0f && got.pid_i[2] == 22.0f &&
+                      got.pid_d[0] == 42.0f && got.pid_d[1] == 48.0f && got.pid_d[2] == 0.0f &&
+                      got.pid_ff[0] == 125.0f && got.pid_ff[1] == 130.0f &&
+                      got.pid_ff[2] == 125.0f && got.d_min[0] == 32.0f && got.d_min[1] == 36.0f,
+                  "T-191 BF 3in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 60.0f && got.dterm_lpf_min_hz == 80.0f &&
+                      got.dterm_lpf_max_hz == 160.0f && got.dterm_lpf2_hz == 160.0f,
+                  "T-191 BF 3in TPA/D-term filters PG round-trip");
+
+            bf_host_parity_cfg c7 = bf_host_parity_default_for_class(FC_DRONE_CLASS_7IN);
+            bf_host_parity_apply(&c7);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 55.0f && got.rate[1] == 55.0f && got.rate[2] == 55.0f &&
+                      got.rc_rate[0] == 7.0f,
+                  "T-191 BF 7in rates PG round-trip (7/55/0)");
+            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 48.0f &&
+                      got.pid_i[0] == 90.0f && got.pid_i[1] == 95.0f && got.pid_i[2] == 25.0f &&
+                      got.pid_d[0] == 45.0f && got.pid_d[1] == 50.0f && got.pid_d[2] == 0.0f &&
+                      got.pid_ff[0] == 130.0f && got.pid_ff[1] == 135.0f &&
+                      got.pid_ff[2] == 130.0f && got.d_min[0] == 35.0f && got.d_min[1] == 40.0f,
+                  "T-191 BF 7in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 60.0f && got.gyro_lpf_min_hz == 200.0f &&
+                      got.gyro_lpf_max_hz == 400.0f && got.gyro_lpf2_hz == 400.0f &&
+                      got.dterm_lpf_min_hz == 70.0f && got.dterm_lpf_max_hz == 140.0f &&
+                      got.dterm_lpf2_hz == 140.0f,
+                  "T-191 BF 7in TPA/gyro/D-term filters PG round-trip");
+
+            bf_host_parity_cfg c5 = bf_host_parity_default_for_class(FC_DRONE_CLASS_5IN);
+            bf_host_parity_apply(&c5);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 67.0f && got.pid_p[0] == 45.0f && got.pid_i[2] == 20.0f &&
+                      got.pid_ff[1] == 125.0f,
+                  "T-191 BF 5in baseline PG round-trip unchanged");
+        }
         /* Вернуть дефолтный профиль: последующие тесты создают свежий ctx, но
          * PG обязаны остаться в каноническом состоянии. */
         bf_host_parity_apply(&default_snapshot);
+    }
+
+    /* T-191: фасад выбирает профиль класса по board.craft_name и применяет
+     * legacy cfg.tune одинаково с cleanroom. */
+    {
+        bf_host_parity_cfg got;
+        fc_config c3 = cfg;
+        strncpy(c3.board.craft_name, "FuckPV 3in", sizeof(c3.board.craft_name) - 1u);
+        c3.tune.pid_kp[0] = 0.16f; /* 0.08 * 2 -> 3in pid_p[0] 50*2 = 100 */
+        fc_ctx *fc3 = fc_create(&c3, NULL);
+        CHECK(fc3 != NULL, "T-191 BF create with 3in craft_name+tune");
+        if (fc3) {
+            memset(&got, 0, sizeof(got));
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 60.0f && got.pid_p[0] == 100.0f &&
+                      got.pid_p[1] == 52.0f && got.pid_i[0] == 82.0f,
+                  "T-191 BF facade applies 3in class profile and legacy tune x2");
+            fc_destroy(fc3);
+        }
+        fc_config c7 = cfg;
+        strncpy(c7.board.craft_name, "FuckPV 7in", sizeof(c7.board.craft_name) - 1u);
+        fc_ctx *fc7 = fc_create(&c7, NULL);
+        CHECK(fc7 != NULL, "T-191 BF create with 7in craft_name");
+        if (fc7) {
+            memset(&got, 0, sizeof(got));
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 55.0f && got.pid_p[2] == 48.0f && got.pid_i[2] == 25.0f &&
+                      got.gyro_lpf_max_hz == 400.0f,
+                  "T-191 BF facade applies 7in class profile");
+            fc_destroy(fc7);
+        }
+        fc_config cbad = cfg;
+        cbad.tune.pid_kp[0] = -1.0f;
+        CHECK(fc_validate_config(&cbad, NULL, 0u) != 0,
+              "T-191 BF validate_config rejects invalid tune like cleanroom");
     }
 
     /* ---- T-131: ARM/газ и таблица газ -> мотор -------------------------- */
     {
         fc_ctx *c = fc_create(&cfg, NULL);
         CHECK(c != NULL, "parity throttle create");
+        CHECK(bf_host_airmode_enabled() == 0,
+              "T-188: BF parity init disables air mode (matches CR airmode-off)");
         if (c) {
             uint64_t t = 0;
             fc_outputs out;

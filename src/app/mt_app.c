@@ -147,6 +147,7 @@ typedef enum {
     SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
     SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
     SCEN_FLIGHT_LOG_CYCLE, /* T-182: ARM->DISARM->ARM->DISARM (два полёта) */
+    SCEN_FLIGHT_LOG_CYCLE_CRASH, /* T-192: два полёта с крэшем/респавном (сброс счётчиков) */
     SCEN_FLIGHT_LOG_SHORT, /* T-182: короткий полёт < 3 с (не сохраняется) */
     SCEN_FLIGHT_LOG_HOT,   /* T-181/T-182: горячее ВЫКЛ настройки в полёте */
     SCEN_FLIGHT_LOG_HOT_ON, /* T-181/T-182: горячее ВКЛ настройки в полёте */
@@ -159,7 +160,9 @@ typedef enum {
     SCEN_POST_SCREEN,       /* T-171: отдельный экран настроек постобработки */
     SCEN_HUD_F3,            /* T-176: полёт + F3 (статистика остаётся при HUD off) */
     SCEN_VTX_SNR,           /* T-186: строка «VTX SNR (дБ)» в DRONE/VTX + live apply */
-    SCEN_VTX_SNR_RESET      /* T-186: сброс SYS возвращает VTX SNR к 40 дБ */
+    SCEN_VTX_SNR_RESET,     /* T-186: сброс SYS возвращает VTX SNR к 40 дБ */
+    SCEN_AUTOTEST_AXES,     /* длинный автотест: все оси, виражи, подъёмы/спуски */
+    SCEN_AUTOTEST_ACRO      /* длинный автотест: роллы, флипы, развороты, комбинации */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -207,6 +210,8 @@ typedef struct {
     int throttle_us;
     int demo_sticks; /* T-134: явные демо-стики только по --demo-sticks */
     int no_save;
+    int start_flight; /* сразу запустить выбранный уровень/пресет без главного меню */
+    int autotest;     /* пометить логи как снятые автотестом */
     int settings_explicit;
     int profile;
     int profile_cpu;
@@ -368,6 +373,8 @@ typedef struct {
     int window_focus;
     char level_path_storage[4096];
     char preset_path_storage[4096];
+    /* путь пресета для первого автозапуска (в т.ч. внешнего racing-пресета) */
+    char start_preset_path[4096];
 
     /* T-149: пошаговая реальная загрузка уровня (один этап на кадр). */
     app_load_progress load_progress;
@@ -2045,6 +2052,8 @@ static const char *scenario_name(app_scenario s) {
         return "flight-log";
     case SCEN_FLIGHT_LOG_CYCLE:
         return "flight-log-cycle";
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+        return "flight-log-cycle-crash";
     case SCEN_FLIGHT_LOG_SHORT:
         return "flight-log-short";
     case SCEN_FLIGHT_LOG_HOT:
@@ -2071,6 +2080,10 @@ static const char *scenario_name(app_scenario s) {
         return "vtx-snr";
     case SCEN_VTX_SNR_RESET:
         return "vtx-snr-reset";
+    case SCEN_AUTOTEST_AXES:
+        return "autotest-axes";
+    case SCEN_AUTOTEST_ACRO:
+        return "autotest-acro";
     default:
         return "none";
     }
@@ -2132,6 +2145,8 @@ static int scenario_default_frames(app_scenario s) {
         return 60;
     case SCEN_FLIGHT_LOG_CYCLE:
         return 560;
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+        return 720;
     case SCEN_FLIGHT_LOG_SHORT:
         return 180;
     case SCEN_FLIGHT_LOG_HOT:
@@ -2156,6 +2171,10 @@ static int scenario_default_frames(app_scenario s) {
         return 230;
     case SCEN_VTX_SNR_RESET:
         return 110;
+    case SCEN_AUTOTEST_AXES:
+        return 1900;
+    case SCEN_AUTOTEST_ACRO:
+        return 3000;
     default:
         return 60;
     }
@@ -2473,14 +2492,23 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         ta = tb;
     }
     if ((s->st.flags & CP_STATE_FLAG_CRASHED) != 0u) {
-        if (!ctx->was_crashed)
+        if (!ctx->was_crashed) {
+            char detail[96];
             ctx->crash_count++;
+            snprintf(detail, sizeof(detail), "count=%u", (unsigned)ctx->crash_count);
+            app_flight_log_event(&ctx->flog, "crash", detail);
+            printf("mt_app: CRASH count=%u\n", (unsigned)ctx->crash_count);
+        }
         ctx->was_crashed = 1u;
     } else {
         ctx->was_crashed = 0u;
     }
     if ((s->st.flags & CP_STATE_FLAG_RESPAWNED) != 0u) {
+        char detail[96];
         ctx->respawn_count++;
+        snprintf(detail, sizeof(detail), "count=%u", (unsigned)ctx->respawn_count);
+        app_flight_log_event(&ctx->flog, "respawn", detail);
+        printf("mt_app: RESPAWN count=%u\n", (unsigned)ctx->respawn_count);
         /* T-152: cb_respawn() телепортирует физику без перезагрузки FC —
          * сбрасываем AHRS/PID/фильтры, иначе BF Configurator (MSP_ATTITUDE)
          * и моторы остаются в состоянии упавшего дрона. MSP-мост не рвём. */
@@ -2790,10 +2818,11 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
         desc = desc_sp;
     }
     mt_sim_fc_default_config(&desc, desc.master_seed, &fcfg);
-    /* T-134: приложение не обходит parity-профиль ADR-040: tune всегда ноль
-     * (для cleanroom — канонический профиль, для Betaflight — bf_host_parity_default
-     * внутри fc_betaflight), IMU-профиль/RC одинаковы для обоих бэкендов. */
-    memset(&fcfg.tune, 0, sizeof(fcfg.tune));
+    /* T-134/T-191: приложение не обходит parity-профиль ADR-040 и не обнуляет
+     * tune поверх адаптера: per-class профиль 3"/5"/7" выбирается по пресету
+     * (канонический board.craft_name из mt_sim_fc_default_config) и одинаково
+     * применяется cleanroom и Betaflight; legacy-tune остаётся как задан
+     * (по умолчанию 0), IMU/RC одинаковы для обоих бэкендов. */
     fcfg.osd.mode = (uint8_t)FC_OSD_MODE_MAX7456;
     fcfg.osd.cols = (uint8_t)FC_OSD_COLS;
     fcfg.osd.rows = (uint8_t)FC_OSD_ROWS;
@@ -3142,7 +3171,9 @@ static int app_loading_start(app_ctx *ctx, uint32_t req) {
     } else {
         lvl_buf[0] = '\0';
     }
-    if (!resolve_preset_by_id(ctx->uist.drone_preset_id, preset_buf, sizeof(preset_buf))) {
+    if (ctx->start_preset_path[0]) {
+        snprintf(preset_buf, sizeof(preset_buf), "%s", ctx->start_preset_path);
+    } else if (!resolve_preset_by_id(ctx->uist.drone_preset_id, preset_buf, sizeof(preset_buf))) {
         err_msg("MT-E-CONFIG", "unknown preset_id %u", (unsigned)ctx->uist.drone_preset_id);
         return 0;
     }
@@ -3154,6 +3185,7 @@ static int app_loading_start(app_ctx *ctx, uint32_t req) {
     snprintf(ctx->load_level_path, sizeof(ctx->load_level_path), "%s",
              need_level ? lvl_buf : ctx->level_path_storage);
     snprintf(ctx->load_preset_path, sizeof(ctx->load_preset_path), "%s", preset_buf);
+    ctx->start_preset_path[0] = '\0';
     if (!need_level)
         start = APP_LOAD_STEP_PRESET;
     app_load_progress_begin(&ctx->load_progress, start);
@@ -4087,6 +4119,137 @@ static void app_hid_shutdown(app_ctx *ctx) {
     ctx->hid_ready = 0;
 }
 
+/* Автономные длинные полётные сценарии (без участия пользователя, окно/GL).
+ * Ключевые кадры задают стики AETR в мкс; throttle — смещение от hover-газа. */
+typedef struct {
+    uint32_t t_ms; /* мс от ARM (совпадает с t_ms в flight.csv) */
+    int16_t roll;
+    int16_t pitch;
+    int16_t yaw;
+    int16_t thr_delta;
+    uint8_t arm;
+} app_autotest_key;
+
+static const app_autotest_key g_keys_autotest_axes[] = {
+    {0, 1500, 1500, 1500, -500, 1},   {600, 1500, 1500, 1500, 0, 1},
+    {1500, 1500, 1500, 1500, 0, 1},   {2100, 1650, 1500, 1500, 0, 1},
+    {3200, 1650, 1500, 1500, 0, 1},   {3700, 1500, 1500, 1500, 0, 1},
+    {4300, 1350, 1500, 1500, 0, 1},   {5400, 1350, 1500, 1500, 0, 1},
+    {5900, 1500, 1500, 1500, 0, 1},   {6500, 1500, 1650, 1500, 0, 1},
+    {7600, 1500, 1650, 1500, 0, 1},   {8100, 1500, 1500, 1500, 0, 1},
+    {8700, 1500, 1350, 1500, 0, 1},   {9800, 1500, 1350, 1500, 0, 1},
+    {10300, 1500, 1500, 1500, 0, 1},  {10900, 1500, 1500, 1650, 0, 1},
+    {12000, 1500, 1500, 1650, 0, 1},  {12500, 1500, 1500, 1500, 0, 1},
+    {13100, 1500, 1500, 1350, 0, 1},  {14200, 1500, 1500, 1350, 0, 1},
+    {14700, 1500, 1500, 1500, 0, 1},  {15300, 1650, 1500, 1350, 250, 1},
+    {17300, 1650, 1500, 1350, 250, 1}, {17800, 1500, 1500, 1500, 0, 1},
+    {18400, 1350, 1500, 1650, -200, 1}, {20400, 1350, 1500, 1650, -200, 1},
+    {20900, 1500, 1500, 1500, 0, 1},  {21500, 1650, 1600, 1650, 100, 1},
+    {22500, 1350, 1400, 1350, 100, 1}, {23500, 1500, 1500, 1500, 0, 1},
+    {26500, 1500, 1500, 1500, 0, 1},  {27100, 1500, 1500, 1500, -400, 0},
+    {28000, 1500, 1500, 1500, -400, 0},
+};
+
+static const app_autotest_key g_keys_autotest_acro[] = {
+    {0, 1500, 1500, 1500, -500, 1},    {600, 1500, 1500, 1500, 0, 1},
+    {1200, 1500, 1500, 1500, 250, 1},  {3000, 1500, 1500, 1500, 250, 1},
+    {3500, 1500, 1500, 1500, 0, 1},    {4000, 2000, 1500, 1500, 150, 1},
+    {5000, 2000, 1500, 1500, 150, 1},  {5400, 1500, 1500, 1500, 0, 1},
+    {5800, 1000, 1500, 1500, 150, 1},  {6800, 1000, 1500, 1500, 150, 1},
+    {7200, 1500, 1500, 1500, 0, 1},    {7600, 1500, 1000, 1500, 200, 1},
+    {8700, 1500, 1000, 1500, 200, 1},  {9100, 1500, 1500, 1500, 0, 1},
+    {9500, 1500, 2000, 1500, 200, 1},  {10600, 1500, 2000, 1500, 200, 1},
+    {11000, 1500, 1500, 1500, 0, 1},   {11400, 1500, 1500, 2000, 150, 1},
+    {12400, 1500, 1500, 2000, 150, 1}, {12800, 1500, 1500, 1500, 0, 1},
+    {13200, 1500, 1500, 1000, 150, 1}, {14200, 1500, 1500, 1000, 150, 1},
+    {14600, 1500, 1500, 1500, 0, 1},   {15000, 2000, 1500, 2000, 250, 1},
+    {16200, 2000, 1500, 2000, 250, 1}, {16600, 1500, 1500, 1500, 0, 1},
+    {17000, 1350, 2000, 1500, 250, 1}, {18200, 1350, 2000, 1500, 250, 1},
+    {18600, 1500, 1500, 1500, 0, 1},   {19000, 1650, 1000, 1500, 250, 1},
+    {20200, 1650, 1000, 1500, 250, 1}, {20600, 1500, 1500, 1500, 0, 1},
+    {21000, 1000, 1500, 1500, 200, 1}, {22000, 1000, 1500, 1500, 200, 1},
+    {22400, 1500, 1500, 1500, 0, 1},   {22800, 1500, 1000, 1500, 250, 1},
+    {23800, 1500, 1000, 1500, 250, 1}, {24200, 1500, 1500, 1500, 0, 1},
+    {24600, 1900, 1900, 1900, 200, 1}, {25800, 1900, 1900, 1900, 200, 1},
+    {26200, 1500, 1500, 1500, 0, 1},   {26600, 1100, 1100, 1100, 200, 1},
+    {27800, 1100, 1100, 1100, 200, 1}, {28200, 1500, 1500, 1500, 0, 1},
+    {28600, 1000, 1500, 1500, 200, 1}, {29600, 1000, 1500, 1500, 200, 1},
+    {30000, 1500, 1500, 1500, 0, 1},   {30400, 1500, 2000, 1500, 200, 1},
+    {31400, 1500, 2000, 1500, 200, 1}, {31800, 1500, 1500, 1500, 0, 1},
+    {32200, 2000, 1500, 1000, 200, 1}, {33400, 2000, 1500, 1000, 200, 1},
+    {33800, 1500, 1500, 1500, 0, 1},   {34200, 1500, 2000, 1500, 250, 1},
+    {35400, 1500, 2000, 1500, 250, 1}, {35800, 1500, 1500, 1500, 0, 1},
+    {36200, 1000, 1000, 2000, 250, 1}, {37400, 1000, 1000, 2000, 250, 1},
+    {37800, 1500, 1500, 1500, 0, 1},   {38200, 2000, 2000, 1000, 250, 1},
+    {39400, 2000, 2000, 1000, 250, 1}, {39800, 1500, 1500, 1500, 0, 1},
+    {40200, 1500, 1500, 1500, 0, 1},   {41200, 1500, 1500, 1500, 0, 1},
+    {43600, 1500, 1500, 1500, -400, 0}, {45000, 1500, 1500, 1500, -400, 0},
+};
+
+static int autotest_clamp_rc(int v) {
+    if (v < 1000)
+        return 1000;
+    if (v > 2000)
+        return 2000;
+    return v;
+}
+
+static void app_autotest_eval(const app_autotest_key *keys, size_t n, uint32_t t_ms,
+                              int base_thr, uint16_t rc[4], int *arm) {
+    const app_autotest_key *a;
+    const app_autotest_key *b;
+    size_t i;
+    int64_t off = 0, span = 1;
+    int r, p, y, td;
+    if (!keys || n == 0u) {
+        rc[0] = rc[1] = rc[3] = 1500u;
+        rc[2] = 1000u;
+        *arm = 0;
+        return;
+    }
+    if (t_ms <= keys[0].t_ms) {
+        a = b = &keys[0];
+    } else if (t_ms >= keys[n - 1u].t_ms) {
+        a = b = &keys[n - 1u];
+    } else {
+        a = &keys[0];
+        b = &keys[1];
+        for (i = 0u; i + 1u < n; i++) {
+            if (t_ms >= keys[i].t_ms && t_ms < keys[i + 1u].t_ms) {
+                a = &keys[i];
+                b = &keys[i + 1u];
+                break;
+            }
+        }
+        span = (int64_t)b->t_ms - (int64_t)a->t_ms;
+        off = (int64_t)t_ms - (int64_t)a->t_ms;
+        if (span <= 0)
+            span = 1;
+    }
+    if (a == b) {
+        r = a->roll;
+        p = a->pitch;
+        y = a->yaw;
+        td = a->thr_delta;
+    } else {
+        r = (int)((int64_t)a->roll + ((int64_t)b->roll - (int64_t)a->roll) * off / span);
+        p = (int)((int64_t)a->pitch + ((int64_t)b->pitch - (int64_t)a->pitch) * off / span);
+        y = (int)((int64_t)a->yaw + ((int64_t)b->yaw - (int64_t)a->yaw) * off / span);
+        td = (int)((int64_t)a->thr_delta +
+                   ((int64_t)b->thr_delta - (int64_t)a->thr_delta) * off / span);
+    }
+    *arm = (t_ms >= keys[n - 1u].t_ms) ? (int)keys[n - 1u].arm : (int)a->arm;
+    if (!*arm) {
+        r = p = y = 1500;
+        rc[2] = 1000u;
+    } else {
+        rc[2] = (uint16_t)autotest_clamp_rc(base_thr + td);
+    }
+    rc[0] = (uint16_t)autotest_clamp_rc(r);
+    rc[1] = (uint16_t)autotest_clamp_rc(p);
+    rc[3] = (uint16_t)autotest_clamp_rc(y);
+}
+
 static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     int32_t a[HID_MAX_AXES];
     hid_raw_sample r;
@@ -4098,6 +4261,39 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         return;
     for (i = 0; i < (int)HID_MAX_AXES; i++)
         a[i] = 1024;
+    if ((ctx->opt.scenario == SCEN_AUTOTEST_AXES || ctx->opt.scenario == SCEN_AUTOTEST_ACRO) &&
+        (ctx->uist.screen == UI_SCREEN_FLIGHT || ctx->uist.screen == UI_SCREEN_PAUSE)) {
+        uint64_t ft = ctx->sim.fc_tick;
+        uint64_t arm0 = (uint64_t)MT_APP_SCEN_ARM_TICKS;
+        uint16_t rc[4] = {1500u, 1500u, 1000u, 1500u};
+        int arm = 0;
+        if (ft >= arm0) {
+            uint32_t t_ms = (uint32_t)((ft - arm0) / 8ull);
+            if (ctx->opt.scenario == SCEN_AUTOTEST_AXES) {
+                app_autotest_eval(g_keys_autotest_axes,
+                                  sizeof(g_keys_autotest_axes) /
+                                      sizeof(g_keys_autotest_axes[0]), t_ms,
+                                  ctx->opt.throttle_us, rc, &arm);
+            } else {
+                app_autotest_eval(g_keys_autotest_acro,
+                                  sizeof(g_keys_autotest_acro) /
+                                      sizeof(g_keys_autotest_acro[0]), t_ms,
+                                  ctx->opt.throttle_us, rc, &arm);
+            }
+        }
+        a[0] = us_to_raw(rc[0]);
+        a[1] = us_to_raw(rc[1]);
+        a[2] = us_to_raw(rc[2]);
+        a[3] = us_to_raw(rc[3]);
+        a[4] = arm ? 2047 : 0;
+        a[5] = 0;
+        a[6] = 0;
+        a[7] = 1024;
+        raw_fill(&r, a);
+        r.tick_hint = (uint32_t)ctx->app_tick;
+        (void)hid_inject_sample(&r);
+        return;
+    }
     /* T-162: детерминированный сценарий «вход всегда» — значения меняются в
      * меню, полёте, паузе, неактивном и свёрнутом окне. */
     if (ctx->opt.scenario == SCEN_RX_BRIDGE) {
@@ -4244,6 +4440,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     /* T-181/T-182: детерминированный ARM/DISARM-таймлайн для сценариев
      * жизненного цикла лога (цикл из двух полётов, короткий полёт, hot-toggle). */
     if ((ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_SHORT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT_ON ||
@@ -4260,15 +4457,31 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                 arm = 1;
                 thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
             }
-        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE) {
-            if (ft >= arm0 && ft < arm0 + arm_hold) {
+        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
+                   ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH) {
+            const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH);
+            const uint64_t hold = crash ? 36000ull : arm_hold; /* 4.5 с для крэш-цикла */
+            uint64_t p = hold;
+            int in_flight = 0;
+            if (ft >= arm0 && ft < arm0 + hold) {
+                p = ft - arm0;
+                in_flight = 1;
+            } else if (ft >= arm0 + hold + gap &&
+                       ft < arm0 + hold + gap + hold) {
+                p = ft - (arm0 + hold + gap);
+                in_flight = 1;
+            }
+            if (in_flight) {
                 arm = 1;
-                thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
-            } else if (ft >= arm0 + arm_hold + gap &&
-                       ft < arm0 + arm_hold + gap + arm_hold) {
-                const uint64_t p = ft - (arm0 + arm_hold + gap);
-                arm = 1;
-                thr = (p < 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+                if (p < 600ull) {
+                    thr = 1000u; /* ARM: нулевой газ */
+                } else if (crash) {
+                    /* T-192: короткий импульс полного газа на ~3.0 с (сессия лога
+                     * уже материализована), затем падение/крэш/авто-респавн. */
+                    thr = (p >= 24000ull && p < 24600ull) ? 2000u : 1000u;
+                } else {
+                    thr = (uint16_t)ctx->opt.throttle_us;
+                }
             }
         } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_FULL) {
             if (ft >= arm0) {
@@ -4719,6 +4932,16 @@ static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
         row->motor[i] = s->fcout.motor_cmd[i];
         row->dshot[i] = s->fcout.dshot[i];
     }
+    /* T-192: телеметрия АКБ/питания в строке лога. */
+    row->vbat = s->st.vbat_v;
+    row->ibat = s->st.ibat_a;
+    {
+        float cells = (ctx->desc.powertrain.battery.cells_series > 0u)
+                          ? (float)ctx->desc.powertrain.battery.cells_series
+                          : 1.0f;
+        row->cell_v_min = s->st.vbat_v / cells;
+    }
+    row->soc = s->st.soc;
 }
 
 /* T-165/T-181: эффективные параметры лога полёта.
@@ -4798,6 +5021,7 @@ static void app_init_flight_log(app_ctx *ctx) {
     lcfg.rate_hz = ctx->opt.flight_log_rate_hz;
     lcfg.max_rows = ctx->opt.flight_log_max_rows;
     lcfg.blackbox_out = ctx->opt.blackbox_out;
+    lcfg.autotest = ctx->opt.autotest ? 1 : 0;
     app_flight_log_init(&ctx->flog, &lcfg);
     printf("mt_app: FLIGHT_LOG_CONFIG enabled=%d csv=%d blackbox=%d source=%s\n",
            ctx->flog.cfg.enabled, ctx->flog.cfg.csv_enabled, ctx->flog.cfg.blackbox_enabled,
@@ -5040,6 +5264,10 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
         return;
     armed_now = (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0;
     if (armed_now && !ctx->flog_arm_prev) {
+        /* T-192: счётчики крэшей/респавнов относятся к текущему полёту
+         * (ARM -> DISARM), а не ко всей сессии приложения. */
+        ctx->crash_count = 0u;
+        ctx->respawn_count = 0u;
         app_flight_log_begin_flight(ctx);
     } else if (!armed_now && ctx->flog_arm_prev) {
         app_flight_log_sample_tick(ctx);
@@ -5051,8 +5279,10 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
 }
 
 static void app_reset_flight(app_ctx *ctx) {
-    if (ctx->flog.flight_open)
+    if (ctx->flog.flight_open) {
+        app_flight_log_event(&ctx->flog, "restart", "reason=reset");
         (void)app_flight_log_end_active(ctx, "restart", 1);
+    }
     ctx->flog_arm_prev = 0;
     ctx->flog_was_menu = 0;
     cp_reset(ctx->sim.world, &ctx->desc, ctx->desc.master_seed);
@@ -5508,6 +5738,7 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
     case SCEN_FLIGHT_LOG_CYCLE:
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
     case SCEN_FLIGHT_LOG_SHORT:
         keys = g_keys_flight_log_cycle;
         n = sizeof(g_keys_flight_log_cycle) / sizeof(g_keys_flight_log_cycle[0]);
@@ -5801,6 +6032,7 @@ static void usage(FILE *out) {
              "rx-bridge|flight-log|optics-off-load|optics-off-resume|off-reload|bando5-off|"
              "post-screen|hud-f3]\n"
             "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
+            "              [--start-flight] [--autotest]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
             "              [--screenshot <out.png> [--force]] [--vsync 0|1]\n"
@@ -6004,6 +6236,9 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_FLIGHT_LOG;
     else if (strcmp(s, "flight-log-cycle") == 0 || strcmp(s, "flight_log_cycle") == 0)
         *out = SCEN_FLIGHT_LOG_CYCLE;
+    else if (strcmp(s, "flight-log-cycle-crash") == 0 ||
+             strcmp(s, "flight_log_cycle_crash") == 0)
+        *out = SCEN_FLIGHT_LOG_CYCLE_CRASH;
     else if (strcmp(s, "flight-log-short") == 0 || strcmp(s, "flight_log_short") == 0)
         *out = SCEN_FLIGHT_LOG_SHORT;
     else if (strcmp(s, "flight-log-hot") == 0 || strcmp(s, "flight_log_hot") == 0)
@@ -6013,6 +6248,10 @@ static int parse_scenario(const char *s, app_scenario *out) {
     else if (strcmp(s, "flight-log-fullthrottle") == 0 ||
              strcmp(s, "flight_log_fullthrottle") == 0)
         *out = SCEN_FLIGHT_LOG_FULL;
+    else if (strcmp(s, "autotest-axes") == 0 || strcmp(s, "autotest_axes") == 0)
+        *out = SCEN_AUTOTEST_AXES;
+    else if (strcmp(s, "autotest-acro") == 0 || strcmp(s, "autotest_acro") == 0)
+        *out = SCEN_AUTOTEST_ACRO;
     else
         return 0;
     return 1;
@@ -6173,6 +6412,15 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
     }
     app_update_drone_info(ctx);
     app_apply_vtx_power(ctx);
+    if (ctx->opt.start_flight) {
+        snprintf(ctx->start_preset_path, sizeof(ctx->start_preset_path), "%s",
+                 ctx->opt.preset_path ? ctx->opt.preset_path : "");
+        ctx->uist.pending_request |= UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT;
+        (void)ui_go(ctx->ui, &ctx->uist, UI_SCREEN_FLIGHT, (mt_tick_t)ctx->app_tick);
+        printf("mt_app: AUTOSTART level=%s preset=%s id=%d\n",
+               ctx->opt.level_path ? ctx->opt.level_path : "-",
+               ctx->start_preset_path[0] ? ctx->start_preset_path : "-", lid);
+    }
     printf("mt_app: UI screen=%s settings=%s lang=%u preset=%d level=%d\n",
            ui_screen_id(ctx->uist.screen), settings_source_name(ctx->settings.source),
            (unsigned)ctx->settings.s.lang, pid, lid);
@@ -6539,6 +6787,10 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--calibration") == 0 && i + 1 < argc) {
             o->calibration_path = argv[++i];
             o->calibration_explicit = 1;
+        } else if (strcmp(a, "--start-flight") == 0) {
+            o->start_flight = 1;
+        } else if (strcmp(a, "--autotest") == 0) {
+            o->autotest = 1;
         } else if (strcmp(a, "--no-save") == 0) {
             o->no_save = 1;
         } else if (strcmp(a, "--profile") == 0) {

@@ -404,6 +404,60 @@ static void test_battery(void) {
         pt_battery_step(&bn, nanv, dt, &o);
         CHECK(o.i_a == 0.0f && is_finite_f(o.v_terminal_v), "M-BAT-17 NaN -> finite, i_a=0");
     }
+
+    /* T-192 M-BAT-18: c_rate_max (continuous) и c_rate_burst раздельно.
+     * 6S 1.3 А·ч: 100C = 130 А (continuous), 150C = 195 А (burst).
+     * Внутренний бит 4 (PT_BAT_FLAG_OVERCONTINUOUS, T-192) не входит в
+     * публичный pt_bat_flag без ADR. */
+    {
+        const uint32_t k_overcont = (1u << 4);
+        pt_battery_desc db = d;
+        db.c_rate_max = 100.0f;
+        db.c_rate_burst = 150.0f;
+        pt_battery bb;
+        pt_battery_out bo;
+
+        /* Ровно continuous (130 А): без перегрузки. */
+        pt_battery_init(&bb, &db);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 130.0f, dt, &bo);
+        CHECK((bo.flags & (k_overcont | PT_BAT_FLAG_OVERCURRENT)) == 0u,
+              "M-BAT-18 at c_rate_max: no overcurrent flags");
+        /* Чуть выше continuous: только long-term флаг. */
+        pt_battery_init(&bb, &db);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 130.5f, dt, &bo);
+        CHECK((bo.flags & k_overcont) != 0u && (bo.flags & PT_BAT_FLAG_OVERCURRENT) == 0u,
+              "M-BAT-18 just above c_rate_max: OVERCONTINUOUS only");
+        /* Ровно burst (195 А): ещё без burst-флага. */
+        pt_battery_init(&bb, &db);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 195.0f, dt, &bo);
+        CHECK((bo.flags & PT_BAT_FLAG_OVERCURRENT) == 0u && (bo.flags & k_overcont) != 0u,
+              "M-BAT-18 at c_rate_burst: no OVERCURRENT");
+        /* Выше burst: оба флага. */
+        pt_battery_init(&bb, &db);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 195.5f, dt, &bo);
+        CHECK((bo.flags & PT_BAT_FLAG_OVERCURRENT) != 0u && (bo.flags & k_overcont) != 0u,
+              "M-BAT-18 above c_rate_burst: OVERCURRENT + OVERCONTINUOUS");
+        /* Аварийный клэмп 1.5·burst = 292.5 А. */
+        pt_battery_init(&bb, &db);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 400.0f, dt, &bo);
+        CHECK(bo.i_a <= 292.5f + 1.0e-3f && bo.i_a >= 292.0f,
+              "M-BAT-18 emergency clamp at 1.5*burst");
+        CHECK((bo.flags & PT_BAT_FLAG_OVERCURRENT) != 0u,
+              "M-BAT-18 clamped burst still OVERCURRENT");
+        /* c_rate_max == c_rate_burst допустим (burst-флаг покрывает оба). */
+        pt_battery_desc deq = db;
+        deq.c_rate_burst = deq.c_rate_max;
+        pt_battery_init(&bb, &deq);
+        pt_battery_reset(&bb, 1.0f, 25.0f);
+        pt_battery_step(&bb, 130.5f, dt, &bo);
+        CHECK((bo.flags & PT_BAT_FLAG_OVERCURRENT) != 0u,
+              "M-BAT-18 equal max/burst: overcurrent flag at >max");
+    }
     printf("battery: ok\n");
 }
 
@@ -614,8 +668,13 @@ static void test_validate(void) {
     /* 12 NaN в поле */
     tmp = good; tmp.motor[0].kv = mt_bits_f32(0x7FC00000u);
     CHECK(pt_validate(&tmp, err, sizeof(err)) == MT_ERR_CONFIG, "V12 NaN field"); ncases++;
-    CHECK(ncases == 12, "12 negative validate cases");
-    printf("validate: ok (12 negatives)\n");
+    /* 13 T-192: c_rate_burst < c_rate_max */
+    tmp = good; tmp.battery.c_rate_max = 100.0f; tmp.battery.c_rate_burst = 99.0f;
+    CHECK(pt_validate(&tmp, err, sizeof(err)) == MT_ERR_CONFIG, "V13 burst<max"); ncases++;
+    tmp = good; tmp.battery.c_rate_max = 100.0f; tmp.battery.c_rate_burst = 100.0f;
+    CHECK(pt_validate(&tmp, err, sizeof(err)) == MT_OK, "V13 burst==max ok");
+    CHECK(ncases == 13, "13 negative validate cases");
+    printf("validate: ok (13 negatives)\n");
 }
 
 /* ---------------- world tests + benchmark ---------------- */

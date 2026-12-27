@@ -1,0 +1,164 @@
+diff --git a/src/main/sensors/gyro.c b/src/main/sensors/gyro.c
+--- a/src/main/sensors/gyro.c
++++ b/src/main/sensors/gyro.c
+@@ -278,6 +278,10 @@
+ #endif
+ 
+ #ifdef USE_GYRO_OVERFLOW_CHECK
++#ifdef SIMULATOR_BUILD
++/* T-190: SITL host IMU model FSR status (bit 1 = gyro > 0.98*FSR). */
++extern uint32_t bf_host_imu_status(void);
++#endif
+ static FAST_CODE_NOINLINE void handleOverflow(timeUs_t currentTimeUs)
+ {
+     // This will need to be revised if we ever allow different sensor types to be
+@@ -309,7 +313,18 @@
+     if (overflowDetected) {
+         handleOverflow(currentTimeUs);
+     } else {
+-#ifndef SIMULATOR_BUILD
++#ifdef SIMULATOR_BUILD
++        /* T-190: SITL uses the shared IMU-model FSR trigger (0.98*FSR), so
++         * gyroOverflowDetected() triggers synchronously with the facade
++         * FC_STATUS_GYRO_OVERFLOW; reset stays BF 92.5%/50ms in handleOverflow. */
++        if (bf_host_imu_status() & 1u) {
++            overflowDetected = true;
++            overflowTimeUs = currentTimeUs;
++#ifdef USE_YAW_SPIN_RECOVERY
++            yawSpinDetected = false;
++#endif // USE_YAW_SPIN_RECOVERY
++        }
++#else
+         // check for overflow in the axes set in overflowAxisMask
+         gyroOverflow_e overflowCheck = GYRO_OVERFLOW_NONE;
+ 
+@@ -520,9 +535,18 @@
+     }
+ 
+ #ifdef USE_GYRO_OVERFLOW_CHECK
++#ifdef SIMULATOR_BUILD
++    /* T-190: SITL ICM/BMI are flagged as having built-in overflow protection
++     * (no sign flip), but parity requires the shared latch triggered from the
++     * host IMU-model FSR status; keep the check enabled in SITL. */
++    if (gyroConfig()->checkOverflow) {
++        checkForOverflow(currentTimeUs);
++    }
++#else
+     if (gyroConfig()->checkOverflow && !gyro.gyroHasOverflowProtection) {
+         checkForOverflow(currentTimeUs);
+     }
++#endif
+ #endif
+ 
+ #ifdef USE_YAW_SPIN_RECOVERY
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -474,8 +474,11 @@
+         uint16_t us = (ch < channels && rc_us) ? rc_us[ch] : FC_PARITY_RC_CENTER_US;
+         /* T-128/T-131: общий deadband/трим центра по профилю ADR-040.
+          * 1500 +/-2 мкс кодируются одной канонической 11-битной суммой. */
+-        if (host_parity.rc_trim_us[ch < 3u ? ch : 0u] != 0.0f) {
+-            int t = (int)us + (int)host_parity.rc_trim_us[ch < 3u ? ch : 0u];
++        /* T-190: AETR ch0=roll,1=pitch,2=throttle,3=yaw -> trim[3] BF axes
++         * 0=roll,1=pitch,2=yaw; throttle trim is not applied. */
++        const int trim_idx = (ch < 2u) ? (int)ch : (ch == 3u ? 2 : -1);
++        if (trim_idx >= 0 && host_parity.rc_trim_us[trim_idx] != 0.0f) {
++            int t = (int)us + (int)host_parity.rc_trim_us[trim_idx];
+             us = (uint16_t)(t < 1000 ? 1000 : (t > 2000 ? 2000 : t));
+         }
+         if (fc_parity_center_offset_us(us) <= (uint16_t)host_parity.rc_deadband_us) {
+@@ -828,9 +831,20 @@
+     /* Микшер: LINEAR + стандартный airmode-off scaling 0.5..1.0 в BF уже
+      * реализован в applyMixerAdjustmentLinear(); флаг профиля только
+      * фиксирует намерение (инверсия моторов не меняется). */
+-    /* mixer_type/yaw_motors_reversed остаются BF-дефолтами (LEGACY/false):
+-     * airmode-off масштабирование 0.5..1.0 есть и в applyMixerAdjustment. */
++    /* T-190: pin LEGACY mixer (airmode-off scaling 0.5..1.0) and exclude
++     * feedforward_transition/averaging drift outside profile v1. */
+     mixerConfigMutable()->mixerMode = MIXER_QUADX;
++    mixerConfigMutable()->mixer_type = MIXER_LEGACY;
++    pid->feedforward_transition = 0u;
++    pid->feedforward_averaging = FEEDFORWARD_AVERAGING_OFF;
++    /* T-190: airmode_off_mix_scaling pins air mode state: DEFAULT/ON = air
++     * mode off (scaling active), OFF = air mode on. bf_host_init() switch
++     * disable_airmode overrides this after apply. */
++    if (p->airmode_off_mix_scaling == BF_PARITY_FLAG_OFF) {
++        featureEnableImmediate(FEATURE_AIRMODE);
++    } else {
++        featureDisableImmediate(FEATURE_AIRMODE);
++    }
+     /* T-133 (решение PO): desktop/host-профиль отключает anti-taz
+      * (runaway_takeoff_prevention). При длительном насыщении yaw (s>=0.8,
+      * pidSum yaw >= 600) BF 4.5.1 штатно снимает arm, из-за чего метрики
+@@ -905,6 +919,11 @@
+     out->throttle_boost_cutoff_hz = (float)pid->throttle_boost_cutoff;
+     out->throttle_boost = (uint8_t)(pid->throttle_boost > 0u ? BF_PARITY_FLAG_ON : BF_PARITY_FLAG_OFF);
+     out->anti_gravity = (uint8_t)(pid->anti_gravity_gain > 0u ? BF_PARITY_FLAG_ON : BF_PARITY_FLAG_OFF);
++    /* T-190: actual airmode-off scaling state from PG/feature: ON when air
++     * mode is disabled (scaling active), OFF when air mode is enabled. */
++    out->airmode_off_mix_scaling =
++        (uint8_t)((featureIsConfigured(FEATURE_AIRMODE) || airmodeIsEnabled()) ? BF_PARITY_FLAG_OFF
++                                                                              : BF_PARITY_FLAG_ON);
+     out->gyro_lpf_min_hz = (float)gyroConfig()->gyro_lpf1_dyn_min_hz;
+     out->gyro_lpf_max_hz = (float)gyroConfig()->gyro_lpf1_dyn_max_hz;
+     out->gyro_lpf_expo = (float)gyroConfig()->gyro_lpf1_dyn_expo;
+@@ -933,6 +952,31 @@
+ 
+ int bf_host_airmode_enabled(void) {
+     return (featureIsConfigured(FEATURE_AIRMODE) || airmodeIsEnabled()) ? 1 : 0;
++}
++
++/* T-190: PG mixer state readback + internal gyro overflow + CRSF codec hooks. */
++void bf_host_parity_mixer_get(uint8_t *mixer_type, uint8_t *mixer_mode) {
++    if (mixer_type) *mixer_type = (uint8_t)mixerConfig()->mixer_type;
++    if (mixer_mode) *mixer_mode = (uint8_t)mixerConfig()->mixerMode;
++}
++
++void bf_host_parity_feedforward_get(uint8_t *transition, uint8_t *averaging) {
++    if (transition) *transition = currentPidProfile->feedforward_transition;
++    if (averaging) *averaging = currentPidProfile->feedforward_averaging;
++}
++
++int bf_host_gyro_overflow_detected(void) {
++    return gyroOverflowDetected() ? 1 : 0;
++}
++
++uint16_t bf_host_crsf_encode_us(uint16_t us) {
++    return host_crsf_us_to_raw(us) & 0x7FFu;
++}
++
++uint16_t bf_host_crsf_decode_us(uint16_t raw) {
++    /* inverse of host_crsf_us_to_raw(): crsfReadRawRC scale/offset. */
++    float v = 0.62477120195241f * (float)(raw & 0x7FFu) + 881.0f;
++    return (uint16_t)(v + 0.5f);
+ }
+ 
+ void bf_host_motor_float_get(float out[4]) {
+@@ -1597,6 +1641,10 @@
+      * (FEATURE_AIRMODE включён) не меняется, пока disable_airmode == 0. */
+     if (cfg->disable_airmode) {
+         featureDisableImmediate(FEATURE_AIRMODE);
++    } else {
++        /* T-190: switch disable_airmode==0 is authoritative (air mode on),
++         * overriding profile default airmode-off scaling. */
++        featureEnableImmediate(FEATURE_AIRMODE);
+     }
+     useDshotTelemetry = (motorConfig()->dev.useDshotTelemetry != 0u) ? true : false;
+     batteryInit();
+diff --git a/src/main/target/SITL/fc_vspi.c b/src/main/target/SITL/fc_vspi.c
+--- a/src/main/target/SITL/fc_vspi.c
++++ b/src/main/target/SITL/fc_vspi.c
+@@ -1120,9 +1120,9 @@
+      * scale/misalignment, гармоники моторов, резонансы рамы, broadband,
+      * AAF/UI, quantize/clamp. Только FC_IMU_INTERNAL на реальных чипах;
+      * FC_GYRO_IDEAL и FC_IMU_EXTERNAL — без шумовой модели. */
+-    if (g_cfg.imu_mode == 1u && !g_cfg.ideal) {
+-        bf_host_imu_model_step(gv, av);
+-    }
++    /* T-190: always call the model step: when the noise model is disabled
++     * (EXTERNAL/IDEAL) it preserves inputs and computes FSR overflow status. */
++    bf_host_imu_model_step(gv, av);
+ 
+     /* Задержка шины (fc_bus_params): детерминированные целые тики 125 мкс. */
+     int lat = 0;

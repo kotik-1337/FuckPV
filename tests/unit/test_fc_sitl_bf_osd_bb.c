@@ -464,14 +464,14 @@ static void test_osd_flags_ntsc_and_mspdp(void) {
                             (at & (uint8_t)(~0x43u & 0xFFu)) != 0u) attr_ok = 0;
                     }
                 }
-                if (frame_has_string(f, 1u, 1, "AIR")) saw_air = 1;
+                if (frame_has_string(f, 1u, 1, "ACRO")) saw_air = 1;
             }
             CHECK(frame_ok, "msp dp live: frame metadata/flags stable");
             CHECK(saw_nonzero, "msp dp live: canvas contains non-space chars");
             CHECK(saw_letter, "msp dp live: letters rendered (flight mode)");
             CHECK(saw_digit, "msp dp live: digits rendered (battery/timer)");
             CHECK(saw_colon, "msp dp live: timer colon rendered");
-            CHECK(saw_air, "msp dp live: row 1 shows AIR (OSD_FLYMODE)");
+            CHECK(saw_air, "msp dp live: row 1 shows ACRO (OSD_FLYMODE, airmode off)");
             CHECK(attr_ok, "msp dp live: attr layout (bit7=0, bit6 blink, bits1:0 font)");
             bf_host_osd_info_get(&info);
             CHECK(info.dp_bad_frames == 0u && info.dp_frames > 10u,
@@ -628,9 +628,9 @@ static void test_osd_live_render(void) {
         }
         if (nz > max_nonzero) max_nonzero = nz;
         if (nz > 0u) saw_nonzero = 1;
-        if (frame_has_string(f, 1u, 1, "AIR")) saw_mode_row = 1;
+        if (frame_has_string(f, 1u, 1, "ACRO")) saw_mode_row = 1;
         if (frame_row_has_digit(f, 2u)) saw_volt_row = 1;
-        if (frame_has_string(f, 1u, 1, "AIR") && frame_row_has_digit(f, 2u) &&
+        if (frame_has_string(f, 1u, 1, "ACRO") && frame_row_has_digit(f, 2u) &&
             frame_row_has_colon(f, 3u)) {
             saw_full_frame = 1;
         }
@@ -645,7 +645,7 @@ static void test_osd_live_render(void) {
     CHECK(saw_letter, "osd live: letters rendered (flight mode)");
     CHECK(saw_digit, "osd live: digits rendered (battery/timer/RSSI)");
     CHECK(saw_colon, "osd live: timer colon rendered");
-    CHECK(saw_mode_row, "osd live: row 1 shows AIR (OSD_FLYMODE)");
+    CHECK(saw_mode_row, "osd live: row 1 shows ACRO (OSD_FLYMODE, airmode off)");
     CHECK(saw_volt_row, "osd live: row 2 shows battery voltage digits");
     CHECK(saw_full_frame, "osd live: complete frame with mode+battery+timer");
     CHECK(seq_changes >= 3u, "osd live: seq changes during flight");

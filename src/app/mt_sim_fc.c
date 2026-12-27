@@ -6,6 +6,8 @@
  */
 #include "mt_sim_fc.h"
 
+#include "../fc_sitl/bf_host/fc_parity_class.h"
+
 #include <string.h>
 
 extern uint64_t mt_xxh64(const void* data, size_t len, uint64_t seed);
@@ -52,10 +54,19 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
     out->bus.flash_spi_hz = 24000000u;
 
     strncpy(out->board.target, "SITL", sizeof(out->board.target) - 1u);
-    strncpy(out->board.craft_name, "FuckPV 5in", sizeof(out->board.craft_name) - 1u);
+    /* T-191: класс дрона 3"/5"/7" определяется по геометрии пресета и
+     * передаётся FC каноническим craft_name (публичный fc_config не меняется).
+     * Неизвестная/пустая геометрия => baseline 5". */
+    float prop_diameter_m = 0.0f;
     uint8_t cells = 1u;
     uint8_t poles = 7u;
     if (desc) {
+        if (desc->powertrain.motor_count > 0u &&
+            desc->powertrain.prop[0].diameter_m > 0.0f) {
+            prop_diameter_m = desc->powertrain.prop[0].diameter_m;
+        } else if (desc->body.prop_radius_m > 0.0f) {
+            prop_diameter_m = 2.0f * desc->body.prop_radius_m;
+        }
         if (desc->powertrain.battery.cells_series >= 1u &&
             desc->powertrain.battery.cells_series <= 6u) {
             cells = desc->powertrain.battery.cells_series;
@@ -64,6 +75,9 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
             poles = desc->powertrain.motor[0].pole_pairs;
         }
     }
+    strncpy(out->board.craft_name,
+            fc_parity_class_craft_name(fc_parity_class_from_prop_diameter_m(prop_diameter_m)),
+            sizeof(out->board.craft_name) - 1u);
     out->board.cell_count = cells;
     out->board.motor_pole_pairs = poles;
     out->board.gyro_spi_bus = 1u;
@@ -105,8 +119,10 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
     out->rx.baud = 420000u;
     out->rx.channel_count = 16u;
 
-    /* T-062/ADR-031: tune нулевой (0 => дефолты cleanroom; betaflight tune
-     * игнорирует). Явно фиксируем, чтобы будущие правки выше его не задели. */
+    /* T-062/ADR-031 + T-191: базовый tune нулевой; per-class профиль 3"/5"/7"
+     * выбирается каноническим craft_name выше и одинаково применяется CR/BF.
+     * Явный ненулевой cfg.tune (legacy-множители) теперь тоже одинаково
+     * применяется обоими FC. */
     memset(&out->tune, 0, sizeof(out->tune));
 }
 

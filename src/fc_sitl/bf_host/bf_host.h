@@ -212,6 +212,23 @@ int bf_host_init(const bf_host_init_cfg *cfg);
 void bf_host_parity_apply(const bf_host_parity_cfg *p);
 /* Прочитать фактические значения PG обратно в профиль (тесты/интроспекция). */
 void bf_host_parity_readback(bf_host_parity_cfg *out);
+/* T-189: фактические simplified_gyro_filter / simplified_dterm_filter PG
+ * (1 = включён, 0 = выключен); после bf_host_parity_apply оба обязаны быть 0. */
+void bf_host_parity_simplified_get(uint8_t *gyro_filter, uint8_t *dterm_filter);
+
+/* T-190: фактический mixer_type/mixerMode PG (BF enums; parity apply обязан
+ * закрепить MIXER_LEGACY=0 и MIXER_QUADX=3 — проверяется тестом). */
+void bf_host_parity_mixer_get(uint8_t *mixer_type, uint8_t *mixer_mode);
+/* T-190: feedforward_transition/averaging фактические PG (профиль v1 не
+ * содержит этих полей; parity apply фиксирует дефолты BF 0/0 = OFF). */
+void bf_host_parity_feedforward_get(uint8_t *transition, uint8_t *averaging);
+/* T-190: фактическое состояние internal gyroOverflowDetected() BF
+ * (latch 0.98*FSR trigger / 0.925*FSR 50ms reset, синхронизирован с IMU-моделью
+ * и текущим FC_STATUS_GYRO_OVERFLOW). 1 = обнаружено. */
+int bf_host_gyro_overflow_detected(void);
+/* T-190: CRSF 11-bit кодирование/декодирование (тест квантования и deadband). */
+uint16_t bf_host_crsf_encode_us(uint16_t us);
+uint16_t bf_host_crsf_decode_us(uint16_t raw);
 /* Точное (до усечения до целых мкс) значение моторного выхода в порядке BF
  * RR,FR,RL,FL; host_motor_pwm остаётся целочисленным для совместимости. */
 void bf_host_motor_float_get(float out[4]);

@@ -2561,3 +2561,75 @@
 - decisions: настройка «VTX SNR (дБ)» — строка 11 вкладки «Дрон/VTX», ±1 дБ, clamp -10..60, дефолт 40, live apply `mt_vl_set_fixed_snr`, хранение `settings_ui.json` `drone.vtx_snr_db`, сброс SYS→40; `--snr`/T-096 сохранены; исправлен `ui_settings_row_count(3)` 9→12 (сценарий `camera` обновлён)
 - next: Тестирование PO; всё готово
 - refs: T-186; PR #201; 9dd6c95; T-096; T-098; T-159; L-244
+
+## L-246 — 2026-12-25 — T-160: ЭТАП 1 приёмки полёта — аудит логов и паритета CR/BF (код не менялся)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Начать приёмку полёта PO (ЭТАП 1): собрать и разобрать логи из output/cr-bf-2026-12-24, провести аудит полёта, проверить паритет CR↔BF, выявить причину поведения 3"/7"; код и пресеты не менять; зафиксировать прогресс в docs и отчёте
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; docs/acceptance/T-160-flight-acceptance-stage1.md; временные файлы вне repo: C:\Users\Kot\AppData\Local\Temp\gigatool\flight_audit_step1..5.py, bf_bb_compare.json, flight_stage1/
+- checks: все логи сняты на git_commit=37d2323d802a, текущий main=6112945; разобраны 1 BF-лог (7", 92,012 с, .bbl 91 890 кадров) и 8 CR-сессий (9 CSV: 5" ×5, 7" ×1, 3" ×2); в BF 7" status 0x95 (ARMED+BLACKBOX+MSP+GYRO_OVERFLOW) 28 сэмплов на 42,875 и 77,473–77,499 с; BBL заголовок: rollPID 45/80/40, pitchPID 47/84/46, yawPID 45/20/0, d_min 30/34/0, FF 120/125/120, rates 7/67/67; compare_flight_log_bb: overlap 78 717 мс, lag(roll)=50 мс; tracking после коррекции знаков: CR 7" 173517 yaw corr −0,129/gain −0,76, pitch gain 0,58 (BF 7": 0,380/0,64 и 1,01), CR 5" 173236 gain 0,96 roll/pitch; автономные headless-пробы hud-f3 --demo-sticks 5" (8966/8960 мс) невалидны: разные уровни (race_ring vs stress_scene) и постоянные стики увели квад к земле; временные логи в Temp, в output ничего не добавлено
+- decisions: ЭТАП 1 выполняется без правок кода/пресетов; причина поведения 3"/7" — единый 5" PID/rates-профиль для всех классов (в presets нет PID/rates, mt_app.c:2793–2796 обнуляет fcfg.tune, fc_betaflight.c:550 игнорирует tune, CR/BF используют fc_parity_default/fc_parity_bf_defaults); CR 7" имеет отдельное расхождение паритета с BF 7"; конкретные PID не подобраны — нужны валидные парные логи/step-response и ЭТАП 2 для применения per-class PID; отчёт сохранён в docs/acceptance/T-160-flight-acceptance-stage1.md
+- next: Ждать указания PO о продолжении ЭТАПА 1; при продолжении — снять свежие парные логи CR/BF 3"/5"/7" на текущей сборке (одинаковый data-dir/уровень) + step-response, сверить знаки setpoint/gyroADC по BBL, разобрать iterm_relax_type/tpa_mode и CSV↔BBL; ЭТАП 2 не начинать без отдельного указания
+- refs: T-160; T-151; T-152; T-158; T-159; T-186; L-245; docs/acceptance/T-160-flight-acceptance-stage1.md
+
+## L-247 — 2026-12-26 — T-160: разобраны новые ручные логи BF/CR; паритет CF/BF не принят; ожидаются логи 5"/7" Racing
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Разобрать новые ручные логи в output/fucking_logs, сравнить BF и CR, зафиксировать находки; зафиксировать, что ручные логи 5" Racing и 7" Racing скоро будут записаны
+- files: docs/acceptance/T-160-manual-logs-analysis.md; scripts/analyze_manual_logs.py; output/fucking_logs/manual_logs_analysis.json; docs/acceptance/T-160-flight-acceptance-stage1.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: разобраны 9 ручных логов (BF 4: 5" freestyle, 7" freestyle/base, 3" freestyle; CR 5: 5" base/freestyle, 7" freestyle/base-with-tricks, 3" base-with-tricks), все autotest=false, level=bando, closed=true, сняты 2026-12-26 на штатных пресетах 5/7/3 freestyle/longrange/cinewhoop; метки crash/respawn/restart присутствуют; BF overflow 0x95: 894/11/146 сэмплов (5" freestyle / 7" base / 3" freestyle), в CR 0x95 нет; до первого крэша corr стик↔gyro высокая (BF/CR ~0,87–0,96 по roll, −0,86…−0,95 по pitch, 0,69–0,81 по yaw), после крэшей/манёвров падает (CR 5" yaw 0,19 vs BF 0,43); насыщение моторов 5" freestyle BF 2,3 % vs CR 10,0 %, 3" BF 28,9 % vs CR 14,9 %; счётчики crash_count/respawn_count в CR начинаются с 2 и 4 — не сбрасываются при DISARM между полётами в одном процессе; ручных логов 5"/7" Racing пока нет
+- decisions: **паритет CF/BF (CR↔BF) НЕ принят и должен быть пересмотрен**; **нужна запись ручных логов**; **скоро ожидаются ручные логи 5" Racing и 7" Racing**; отчёт сохранён в docs/acceptance/T-160-manual-logs-analysis.md
+- next: Дождаться ручных логов 5"/7" Racing, разобрать и сравнить BF↔CR; при необходимости исправить сброс счётчиков крэшей на новый полёт; ЭТАП 2 не начинать без отдельного указания
+- refs: T-160; L-246; docs/acceptance/T-160-manual-logs-analysis.md; docs/acceptance/T-160-autotest-long-analysis.md
+
+## L-248 — 2026-12-26 — T-160: ЭТАП 1 завершён; запланирован пул задач ЭТАПА 2 (T-188…T-196)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Зафиксировать завершение ЭТАПА 1 приёмки полёта и спланировать пул задач: исправление паритета CR↔BF, повторная приёмка, настройка PID; занести задачи в docs/STATUS.md и журнал
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md; docs/acceptance/T-160-flight-acceptance-stage1.md; docs/acceptance/T-160-racing-logs-powertrain-analysis.md; scripts/analyze_racing_logs.py; output/fucking_logs/racing_logs_analysis.json
+- checks: новые ручные логи 5/7 Racing (6 сессий: BF 5/7 и CR 5/7) разобраны; до первого крэша corr стик↔gyro 0,68–0,95, CR 5 Racing показывает повышенные p95/RMS и полные отклонения стиков (согласуется с «дёргается»), yaw 7 медленнее (наклон 246–283 против 422–494 °/с по roll/pitch), медианное затухание yaw после отпускания стика ~1,85–2,46 с у 5/7; powertrain steady-оценка: 5 Racing ~167 А / 3,36 В/яч, 7 Racing ~281 А / 3,23 В/яч, BF OSD warning 3,5 В/яч/critical 3,3 В/яч против модельного cutoff 3,0 В/яч; IR модели 30/20,8 мОм и ток 7 Racing ~70 А/мотор выглядят завышенными; `c_rate_max` в pt_battery не проверяется; `vbat/ibat` в flight.csv отсутствуют
+- decisions: ЭТАП 1 завершён; **паритет CF/BF (CR↔BF) НЕ принят**; ЭТАП 2 разбит на T-188 (аудит/матрица), T-189 (профиль управления), T-190 (микшер/airmode/RC/DShot/0x95), T-191 (per-class tune), T-192 (powertrain/OSD/логи), T-193 (parity-тесты/CI), T-194 (повторная приёмка паритета), T-195 (PID/rates 3/5/7, yaw 7 и отскоки), T-196 (финальная приёмка); старт T-188 после указания PO
+- next: Ждать указания PO на старт T-188 (и далее по зависимостям); не начинать T-194/T-195 до завершения исправлений
+- refs: T-160; T-188…T-196; L-246; L-247; docs/acceptance/T-160-racing-logs-powertrain-analysis.md
+
+## L-249 — 2026-12-26 — T-160 переведена в done; дан старт T-188 (аудит и матрица паритета CR↔BF)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: По указанию PO 2026-12-26 пометить T-160 как done и начать задачи исправления паритета CR↔BF; первая задача — T-188 (аудит и матрица фактического профиля управления), затем зависящие T-189/T-190
+- files: docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: строка T-160 в docs/STATUS.md переведена в `done` с фиксацией завершения ЭТАПА 1; паритет CR↔BF по-прежнему НЕ принят; задачи T-188…T-196 остаются в плане
+- decisions: T-160 = done; первым запускается T-188 (аудит/матрица), T-189/T-190 — после его результата; T-192 может идти независимо
+- next: Запустить субагента T-188; после ревью запустить T-189/T-190
+- refs: T-160; T-188; L-248
+
+## L-250 — 2026-12-26 — T-188 принят и слит (PR #203); старт T-189/T-190
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять и слить T-188, зафиксировать результаты аудита паритета и запустить зависящие задачи исправления паритета
+- files: docs/acceptance/T-188-parity-audit-matrix.md; tests/unit/test_fc_parity.c; tests/unit/test_fc_sitl_bf_smoke.c; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: ревью diff T-188 (только docs+тесты, production-код не менялся); локально подтверждены cleanroom parity-набор 5/5 и Betaflight 6/6; PR #203 base task/T-160-long-autotests, squash-merge `11d81eb`
+- decisions: T-188 = done; подтверждённые расхождения — throttle_boost ×10 (T-189), rate_limit 2000/1998 (T-189), GYRO_OVERFLOW/0x95 (T-190), DShot/RPM/квантование (T-190), RC trim/квантование (T-190), per-class tune (T-191); iterm_relax_type/tpa_mode — ложные подозрения (enum-маппинг корректен); следующие задачи — T-189 и T-190
+- next: Запустить субагента T-189; после ревью/слияния — T-190
+- refs: T-188; T-189; T-190; PR #203; L-249
+
+## L-251 — 2026-12-26 — T-189 принят и слит (PR #204); старт T-190
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять T-189 (исправление профиля управления CR↔BF) после доработки теста rc_center_throttle, слить и запустить T-190
+- files: src/fc_sitl/fc_parity.c; src/fc_sitl/fc_parity.h; src/fc_sitl/bf_host/bf_host.h; src/fc_sitl/bf_host/fc_parity_bf_defaults.h; src/fc_sitl/patches/0031-fc-parity-profile-pg.patch; tests/unit/test_fc_parity.c; tests/unit/test_fc_sitl_bf_smoke.c; tests/unit/test_rc_center_throttle.c; docs/acceptance/T-188-parity-audit-matrix.md; docs/adr/ADR-040-fc-flight-control-parity-profile.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: первичное ревью выявило падение rc_center_throttle (остаточный throttle-boost HPF); возвращено субагенту, исправлено в `a4be21d` (прогрев 1000 тиков, точный float-момент BF для ±5 мкс); локально подтверждены cleanroom 8/8 и Betaflight 9/9 (2 compare skipped без peer), compare full 560 PASS Level A/B 0; PR #204 squash-merge `606503b`
+- decisions: T-189 = done; исправлены throttle_boost ×10, rate_limit 1998, simplified tuning flags, RPY_INC/диапазоны; T-188/ADR-040 актуализированы; следующие — T-190 (микшер/airmode/RC/DShot/overflow), затем T-191
+- next: Запустить субагента T-190; после ревью/слияния — T-191
+- refs: T-189; T-190; T-191; PR #204; L-250
+
+## L-252 — 2026-12-26 — T-190 принят и слит (PR #205); старт T-191
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Принять T-190 (микшер/airmode-off, RC/DShot/timing, GYRO_OVERFLOW/0x95) после доработки фикстур, слить и запустить T-191
+- files: src/fc_sitl/fc_cleanroom.c; src/fc_sitl/fc_parity.c; src/fc_sitl/fc_parity.h; src/fc_sitl/bf_host/bf_host.h; src/fc_sitl/bf_host/bf_imu_model.c; src/fc_sitl/fc_betaflight.c; src/fc_sitl/patches/0038-host-hal-t190-gyro-overflow-rc-mixer.patch; tests/unit/test_fc_parity.c; tests/unit/test_fc_sitl_bf_smoke.c; tests/unit/test_fc_sitl_bf_osd_bb.c; tests/unit/test_rc_center_throttle.c; tests/fixtures/bf_configurator_e2e_transcript.hex; tests/determinism/golden/hover_{fc,bf}.hashes; tests/replays/hover_{fc,bf}.mtreplay; docs/acceptance/T-188-parity-audit-matrix.md; docs/adr/ADR-040-fc-flight-control-parity-profile.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: первичное ревью выявило падение fc_sitl_bf_msp (устаревшая фикстура: airmode-off/simplified tuning строки в diff all) и fc_sitl_bf_osd_bb (AIR vs ACRO при airmode-off); возвращено субагенту, исправлено в `48e7878` (фикстура через --emit, ожидание ACRO); локально подтверждены cleanroom 10/10 и Betaflight 19/19 (2 compare skipped без peer); PR #205 squash-merge `148ff60`
+- decisions: T-190 = done; GYRO_OVERFLOW latch 0.98/0.925 FSR, DShot/RPM контракт, AETR trim, mixer/airmode-off pin, golden/replay обновлены; следующие — T-191 (per-class PID/rates/tune), T-192, T-193
+- next: Запустить субагента T-191; после ревью/слияния — T-192/T-193
+- refs: T-190; T-191; T-192; T-193; PR #205; L-251
+
+## L-253 — 2026-12-27 — T-191, T-192 и T-193 приняты и слиты (PR #206, #207, #208)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash/high по указанию PO)
+- task: Выполнить задачи T-191 (per-class PID/rates/tune), T-192 (powertrain/OSD/логи) и T-193 (расширение parity-тестов/CI), провести ревью и слить в родительскую ветку
+- files: src/fc_sitl/fc_parity_tune.h; src/fc_sitl/bf_host/fc_parity_class.h; src/app/mt_app.c; src/app/mt_sim_fc.c; src/core/powertrain/pt_battery.c; src/app/app_flight_log.c; presets/drone_{5,7}_racing.json; .github/workflows/betaflight.yml; CMakeLists.txt; tests/unit/test_flight_control_parity.c; tests/tooling/compare_flight_parity.py; tests/tooling/test_compare_flight_parity.py; docs/acceptance/T-188-parity-audit-matrix.md; docs/adr/ADR-040-fc-flight-control-parity-profile.md; docs/acceptance/T-192-powertrain-osd-logs.md; docs/acceptance/T-193-parity-tests-ci.md; docs/STATUS.md; docs/ORCHESTRATOR_LOG.md
+- checks: T-191 — cleanroom 12/12 и Betaflight 21/21, compare full 560 PASS Level A/B 0, PR #206 squash `f339a71`; T-192 — cleanroom 8/8 и Betaflight 9/9, powertrain/log/OSD/e2e PASS, PR #207 squash `1f44079`; T-193 — 90 сценариев parity, fast 31, compare full 1059 PASS Level A/B 0, self-test 21/0, cleanroom 8/8 и BF 8/8, CI-гейт cleanroom↔BF добавлен в betaflight.yml, PR #208 squash `d1d5cb8`
+- decisions: T-191 = done (профили 3"/5"/7" через канонический `craft_name`, 5" baseline не меняет golden, общий `cfg.tune` для CR/BF); T-192 = done (IR Racing 19,2/15,0 мОм, 7 Racing ~197–208 А, раздельные c_rate_max/burst, OSD 3,5/3,3/3,0, поля vbat/ibat/cell_v_min/soc, сброс счётчиков на ARM); T-193 = done (90 сценариев, Racing/overflow/class-tune, comparator self-test, CI-гейт); production-дефектов новыми сценариями не выявлено; остатки для T-194/T-195: 7" yaw 1.0 settle >1.5 с и Racing roll/pitch 0.4 на малой высоте
+- next: Перейти к T-194 (повторная приёмка паритета CR↔BF на новых сборках и логах), затем T-195/T-196; не начинать T-194/T-195 без указания PO
+- refs: T-191; T-192; T-193; T-194; T-195; PR #206; PR #207; PR #208; L-252
