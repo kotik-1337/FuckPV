@@ -377,6 +377,7 @@ def main() -> int:
         bad_norm = set()
         ovf_bit = 0
         ovf_81 = 0
+        ovf_80 = 0
         ovf_95 = 0
         for row in rows1:
             try:
@@ -393,14 +394,19 @@ def main() -> int:
                 ovf_bit += 1
             if st == 0x81:
                 ovf_81 += 1
+            if st == 0x80:
+                ovf_80 += 1
             if st == 0x95:
                 ovf_95 += 1
         chk.check(mism == 0, f"status: ARMED bit mismatches armed column ({mism})")
-        chk.check(bad_norm <= {0x00, 0x01, 0x81},
+        # T-212: после force disarm ARMED=0; overflow latch во время crash
+        # может быть 0x80 (disarmed+overflow), 0x81 (armed+overflow).
+        chk.check(bad_norm <= {0x00, 0x01, 0x80, 0x81},
                   f"status: normalized values={sorted(hex(v) for v in bad_norm)}")
         chk.check(ovf_95 == 0, f"status: CR literal 0x95 samples={ovf_95} want 0")
-        chk.check(ovf_bit == ovf_81,
-                  f"status: overflow by bit 0x80={ovf_bit} vs literal 0x81={ovf_81}")
+        chk.check(ovf_bit == ovf_81 + ovf_80,
+                  f"status: overflow by bit 0x80={ovf_bit} vs literal 0x81={ovf_81} "
+                  f"+ 0x80={ovf_80}")
 
     # 6) Исходные BF-логи по-прежнему не изменены.
     chk.check(src_csv.read_bytes() == src_bytes, "final: source flight.csv changed")

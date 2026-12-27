@@ -30,14 +30,21 @@ struct fc_ctx;
  * MSP reboot), иначе 0. */
 int fc_msp_service(struct fc_ctx *fc);
 
-/* T-152/T-201/T-202: физический автореспавн (cb_respawn) — телепорт позы/скоростей
- * без перезагрузки FC. Сбрасывает AHRS-ориентацию и переходное состояние
- * PID/фильтров (Betaflight: imuSetAttitudeQuat + pidResetRespawnTransient +
- * gyroInitFilters; cleanroom: fc_parity_ctrl_reset_respawn — I-term, D-терм,
- * фильтры гироскопа/d_min/iterm relax/pterm-yaw/throttle boost/anti-gravity
- * LPF; RC-smoothing/FF/throttle-история сохраняются), не разрывая MSP-мост и
- * не меняя armed/arm-lock. Возвращает 1, если сброс выполнен. */
+/* T-152/T-201/T-202/T-212: физический автореспавн (cb_respawn) — телепорт
+ * позы/скоростей без перезагрузки FC. Выполняет force disarm (идемпотентно):
+ * снимает ARM (armed/was_armed=0, ARMED-бит статуса снят, моторы/DShot=0),
+ * ставит arm_lock=1 до явного AUX low (новый ARM — только по AUX low->high),
+ * сбрасывает полное переходное состояние PID/фильтров/RC-smoothing/FF/
+ * throttle/AG/TPA и latch GYRO_OVERFLOW; Betaflight дополнительно сбрасывает
+ * AHRS/Mahony integral, gyro state и RC-smoothing, cleanroom — свой контур.
+ * MSP-мост не разрывается. Возвращает 1, если сброс выполнен. */
 int fc_on_respawn(struct fc_ctx *fc);
+
+/* T-212: приватный force disarm (crash/restart) — та же семантика, что
+ * fc_on_respawn, без привязки к respawn (доступен сразу после fc_create).
+ * Публичный ABI include/mt_api/fc_sitl.h не меняется. Возвращает 1, если FC
+ * обработан. */
+int fc_force_disarm(struct fc_ctx *fc);
 
 typedef struct {
     void *user;

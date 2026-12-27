@@ -1,0 +1,437 @@
+diff --git a/src/main/fc/rc.c b/src/main/fc/rc.c
+index 44ec72c..decffd0 100644
+--- a/src/main/fc/rc.c
++++ b/src/main/fc/rc.c
+@@ -104,7 +104,25 @@ float getFeedforward(int axis)
+ #ifdef USE_RC_SMOOTHING_FILTER
+ static FAST_DATA_ZERO_INIT rcSmoothingFilter_t rcSmoothingData;
+ static float rcDeflectionSmoothed[3];
++/* T-212: состояние RC-smoothing/FF, сбрасываемое при force disarm. */
++static float rxDataToSmooth[4];
++static bool rcSmoothingInitialized;
++static bool rcSmoothingCalculateCutoffs;
++static uint16_t rcSmoothingPreviousRxIntervalUs;
++static float rcSmoothingPrevRxRateHz;
++#ifdef FC_SITL_VIRTUAL_CLOCK
++static bool smoothingSeeded; /* T-127: SITL-only startup seed */
++#endif
+ #endif // USE_RC_SMOOTHING_FILTER
++/* T-212: feedforward-состояние calculateFeedforward (файловые переменные). */
++static float ffPrevRxInterval;
++static float ffPrevRcCommand[3];
++static float ffPrevRcCommandDeltaAbs[3];
++static float ffPrevSetpoint[3];
++static float ffPrevSetpointSpeed[3];
++static float ffPrevAcceleration[3];
++static bool ffPrevDuplicatePacket[3];
++static uint16_t ffFeedforwardAveraging;
+ 
+ #define RX_INTERVAL_MIN_US     950 // 0.950ms to fit 1kHz without an issue
+ #define RX_INTERVAL_MAX_US   65500 // 65.5ms or 15.26hz
+@@ -369,16 +387,9 @@ FAST_CODE_NOINLINE bool rcSmoothingAutoCalculate(void)
+ 
+ static FAST_CODE void processRcSmoothingFilter(void)
+ {
+-    static FAST_DATA_ZERO_INIT float rxDataToSmooth[4];
+-    static FAST_DATA_ZERO_INIT bool initialized;
+-    static FAST_DATA_ZERO_INIT bool calculateCutoffs;
+-#ifdef FC_SITL_VIRTUAL_CLOCK
+-    static FAST_DATA_ZERO_INIT bool smoothingSeeded; /* T-127: SITL-only startup seed */
+-#endif
+-
+-    // first call initialization
+-    if (!initialized) {
+-        initialized = true;
++    // first call initialization (T-212: state is file scope for reset)
++    if (!rcSmoothingInitialized) {
++        rcSmoothingInitialized = true;
+         rcSmoothingData.filterInitialized = false;
+         rcSmoothingData.smoothedRxRateHz = 0.0f;
+         rcSmoothingData.sampleCount = 0;
+@@ -397,9 +408,9 @@ static FAST_CODE void processRcSmoothingFilter(void)
+         rcSmoothingData.throttleCutoffFrequency = rcSmoothingData.throttleCutoffSetting;
+ 
+         if (rxConfig()->rc_smoothing_mode) {
+-            calculateCutoffs = rcSmoothingAutoCalculate();
++            rcSmoothingCalculateCutoffs = rcSmoothingAutoCalculate();
+             // if we don't need to calculate cutoffs dynamically then the filters can be initialized now
+-            if (!calculateCutoffs) {
++            if (!rcSmoothingCalculateCutoffs) {
+                 rcSmoothingSetFilterCutoffs(&rcSmoothingData);
+                 rcSmoothingData.filterInitialized = true;
+             }
+@@ -407,7 +418,7 @@ static FAST_CODE void processRcSmoothingFilter(void)
+     }
+ 
+     if (isRxDataNew) {
+-        if (calculateCutoffs) {
++        if (rcSmoothingCalculateCutoffs) {
+             // for auto calculated filters, calculate the link interval and update the RC smoothing filters at regular intervals
+             // this is more efficient than monitoring for significant changes and making comparisons to decide whether to update the filter
+             const timeMs_t currentTimeMs = millis();
+@@ -417,16 +428,16 @@ static FAST_CODE void processRcSmoothingFilter(void)
+                 // Wait 1000ms after power to let the PID loop stabilize before starting average frame rate calculation
+                 if (rxIsReceivingSignal() && isRxIntervalValid) {
+ 
+-                    static uint16_t previousRxIntervalUs;
++                    uint16_t previousRxIntervalUs = rcSmoothingPreviousRxIntervalUs;
+                     if (abs(currentRxIntervalUs - previousRxIntervalUs) < (previousRxIntervalUs - (previousRxIntervalUs / 8))) {
+                         // exclude large steps, eg after dropouts or telemetry
+                         // by using interval here, we catch a dropout/telemetry where the inteval increases by 100%, but accept
+                         // the return to normal value, which is only 50% different from the 100% interval of a single drop, and 66% of a return after a double drop.
+-                        static float prevRxRateHz;
++                        float prevRxRateHz = rcSmoothingPrevRxRateHz;
+                         // smooth the current Rx link frequency estimates
+                         const float kF = 0.1f; // first order lowpass smoothing filter coefficient
+                         const float smoothedRxRateHz = prevRxRateHz + kF * (currentRxRateHz - prevRxRateHz);
+-                        prevRxRateHz = smoothedRxRateHz;
++                        rcSmoothingPrevRxRateHz = smoothedRxRateHz;
+       
+                         // recalculate cutoffs every 3 acceptable samples
+                         if (rcSmoothingData.sampleCount) {
+@@ -440,7 +451,7 @@ static FAST_CODE void processRcSmoothingFilter(void)
+                             sampleState = 2;
+                         }
+                     }
+-                    previousRxIntervalUs = currentRxIntervalUs;
++                    rcSmoothingPreviousRxIntervalUs = currentRxIntervalUs;
+                 } else {
+                     // either we stopped receiving rx samples (failsafe?) or the sample interval is unreasonable
+                     // require a full re-evaluation period after signal is restored
+@@ -531,15 +542,14 @@ FAST_CODE_NOINLINE void calculateFeedforward(const pidRuntime_t *pid, int axis)
+ {
+     const float rxInterval = currentRxIntervalUs * 1e-6f; // seconds
+     float rxRate = currentRxRateHz;
+-    static float prevRxInterval;
+-
+-    static float prevRcCommand[3];
+-    static float prevRcCommandDeltaAbs[3];          // for duplicate interpolation
+-    static float prevSetpoint[3];                   // equals raw unless interpolated 
+-    static float prevSetpointSpeed[3];
+-    static float prevAcceleration[3];               // for duplicate interpolation
+-    static bool prevDuplicatePacket[3];             // to identify multiple identical packets
+-    static uint16_t feedforwardAveraging = 0;
++    float prevRxInterval = ffPrevRxInterval;
++    float *prevRcCommand = ffPrevRcCommand;
++    float *prevRcCommandDeltaAbs = ffPrevRcCommandDeltaAbs;
++    float *prevSetpoint = ffPrevSetpoint;
++    float *prevSetpointSpeed = ffPrevSetpointSpeed;
++    float *prevAcceleration = ffPrevAcceleration;
++    bool *prevDuplicatePacket = ffPrevDuplicatePacket;
++    uint16_t feedforwardAveraging = ffFeedforwardAveraging;
+ 
+     if (feedforwardAveraging != pid->feedforwardAveraging) {
+         feedforwardAveraging = pid->feedforwardAveraging;
+@@ -654,6 +664,53 @@ FAST_CODE_NOINLINE void calculateFeedforward(const pidRuntime_t *pid, int axis)
+         DEBUG_SET(DEBUG_FEEDFORWARD_LIMIT, 2, lrintf(setpoint)); // un-smoothed final feedforward
+         DEBUG_SET(DEBUG_FEEDFORWARD_LIMIT, 3, lrintf(feedforwardRaw[axis])); // un-smoothed final feedforward
+     }
++    ffPrevRxInterval = prevRxInterval;
++    ffFeedforwardAveraging = feedforwardAveraging;
++}
++
++/* T-212: force disarm — сбросить RC-smoothing (фильтры/автокадастр/посев),
++ * setpoint/rawSetpoint/feedforward state; профиль/коэффициенты и rxConfig
++ * сохраняются, при новом ARM фильтры и авто-кадастр инициализируются заново. */
++void rcSmoothingReset(void)
++{
++    for (int i = 0; i < XYZ_AXIS_COUNT; i++) {
++        rawSetpoint[i] = 0.0f;
++        setpointRate[i] = 0.0f;
++        rcDeflection[i] = 0.0f;
++        rcDeflectionAbs[i] = 0.0f;
++        ffPrevRcCommand[i] = 0.0f;
++        ffPrevRcCommandDeltaAbs[i] = 0.0f;
++        ffPrevSetpoint[i] = 0.0f;
++        ffPrevSetpointSpeed[i] = 0.0f;
++        ffPrevAcceleration[i] = 0.0f;
++        ffPrevDuplicatePacket[i] = false;
++#ifdef USE_FEEDFORWARD
++        feedforwardSmoothed[i] = 0.0f;
++        feedforwardRaw[i] = 0.0f;
++        feedforwardDeltaAvg[i].filter.movingWindowIndex = 0;
++        feedforwardDeltaAvg[i].filter.movingSum = 0.0f;
++        feedforwardDeltaAvg[i].filter.primed = false;
++        for (int k = 0; k < 4; k++) {
++            feedforwardDeltaAvg[i].buf[k] = 0.0f;
++        }
++#endif
++    }
++    maxRcDeflectionAbs = 0.0f;
++    ffPrevRxInterval = 0.0f;
++    ffFeedforwardAveraging = 0;
++#ifdef USE_RC_SMOOTHING_FILTER
++    memset(&rcSmoothingData, 0, sizeof(rcSmoothingData));
++    memset(rcDeflectionSmoothed, 0, sizeof(rcDeflectionSmoothed));
++    memset(rxDataToSmooth, 0, sizeof(rxDataToSmooth));
++    rcSmoothingInitialized = false;
++    rcSmoothingCalculateCutoffs = false;
++    rcSmoothingPreviousRxIntervalUs = 0;
++    rcSmoothingPrevRxRateHz = 0.0f;
++    isRxDataNew = false;
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    smoothingSeeded = false;
++#endif
++#endif
+ }
+ 
+ FAST_CODE void processRcCommand(void)
+diff --git a/src/main/fc/rc.h b/src/main/fc/rc.h
+index 34911c7..984515e 100644
+--- a/src/main/fc/rc.h
++++ b/src/main/fc/rc.h
+@@ -38,6 +38,8 @@ float getMaxRcDeflectionAbs(void);
+ void updateRcCommands(void);
+ void resetYawAxis(void);
+ void initRcProcessing(void);
++/* T-212: force disarm — сброс RC-smoothing/FF/setpoint состояния. */
++void rcSmoothingReset(void);
+ bool isMotorsReversed(void);
+ rcSmoothingFilter_t *getRcSmoothingData(void);
+ bool rcSmoothingAutoCalculate(void);
+diff --git a/src/main/flight/imu.c b/src/main/flight/imu.c
+index 8f4e41d..d781108 100644
+--- a/src/main/flight/imu.c
++++ b/src/main/flight/imu.c
+@@ -215,13 +215,15 @@ static float invSqrt(float x)
+ // headingErrMag - heading error (in earth frame) derived from magnetometter, rad/s around Z axis (* dcmKpGain)
+ // headingErrCog - heading error (in earth frame) derived from CourseOverGround, rad/s around Z axis (* dcmKpGain)
+ // dcmKpGain - gain applied to all error sources
++/* T-212: Mahony integral вынесен на уровень файла для сброса при force disarm. */
++static float integralFBx = 0.0f, integralFBy = 0.0f, integralFBz = 0.0f;
+ STATIC_UNIT_TESTED void imuMahonyAHRSupdate(float dt,
+                                 float gx, float gy, float gz,
+                                 bool useAcc, float ax, float ay, float az,
+                                 float headingErrMag, float headingErrCog,
+                                 const float dcmKpGain)
+ {
+-    static float integralFBx = 0.0f,  integralFBy = 0.0f, integralFBz = 0.0f;    // integral error terms scaled by Ki
++    // integralFBx/y/z — файловые переменные (T-212: сброс force disarm).
+ 
+     // Calculate general spin rate (rad/s)
+     const float spin_rate = sqrtf(sq(gx) + sq(gy) + sq(gz));
+@@ -791,6 +793,24 @@ void imuSetAttitudeQuat(float w, float x, float y, float z)
+ 
+     IMU_UNLOCK;
+ }
++
++/* T-212: force disarm — полный сброс AHRS: кватернион/rotation matrix/углы
++ * (imuSetAttitudeQuat), Mahony integral, headfree/offset. */
++void imuResetAttitudeState(void)
++{
++    integralFBx = 0.0f;
++    integralFBy = 0.0f;
++    integralFBz = 0.0f;
++    headfree.w = 1.0f;
++    headfree.x = 0.0f;
++    headfree.y = 0.0f;
++    headfree.z = 0.0f;
++    offset.w = 1.0f;
++    offset.x = 0.0f;
++    offset.y = 0.0f;
++    offset.z = 0.0f;
++    imuSetAttitudeQuat(1.0f, 0.0f, 0.0f, 0.0f);
++}
+ #endif
+ #if defined(SIMULATOR_BUILD) && defined(SIMULATOR_IMU_SYNC)
+ void imuSetHasNewData(uint32_t dt)
+diff --git a/src/main/flight/imu.h b/src/main/flight/imu.h
+index 9e7c662..b8bf21a 100644
+--- a/src/main/flight/imu.h
++++ b/src/main/flight/imu.h
+@@ -78,6 +78,8 @@ void imuInit(void);
+ #ifdef SIMULATOR_BUILD
+ void imuSetAttitudeRPY(float roll, float pitch, float yaw);  // in deg
+ void imuSetAttitudeQuat(float w, float x, float y, float z);
++/* T-212: сброс кватерниона/углов/Mahony integral/headfree/offset. */
++void imuResetAttitudeState(void);
+ #if defined(SIMULATOR_IMU_SYNC)
+ void imuSetHasNewData(uint32_t dt);
+ #endif
+diff --git a/src/main/flight/pid.c b/src/main/flight/pid.c
+index 576dfd2..d841072 100644
+--- a/src/main/flight/pid.c
++++ b/src/main/flight/pid.c
+@@ -79,6 +79,10 @@ const char pidNames[] =
+ FAST_DATA_ZERO_INIT uint32_t targetPidLooptime;
+ FAST_DATA_ZERO_INIT pidAxisData_t pidData[XYZ_AXIS_COUNT];
+ FAST_DATA_ZERO_INIT pidRuntime_t pidRuntime;
++/* T-212: состояние, сбрасываемое при force disarm/новом ARM. */
++static bool isTpaLowFaded;
++static float previousThrottle;
++static float previousSetpoint[XYZ_AXIS_COUNT];
+ /* T-202: состояние D-терма, сбрасываемое при физическом автореспавне. */
+ static float previousGyroRateDterm[XYZ_AXIS_COUNT];
+ static float previousRawGyroRateDterm[XYZ_AXIS_COUNT];
+@@ -325,9 +329,38 @@ void pidResetRespawnTransient(void)
+ #endif
+ }
+ 
++/* T-212: force disarm/новый ARM — полный сброс PID/фильтров, включая
++ * throttle-LPF/AG/airmode-LPF, TPA-гистерезис, previousThrottle и
++ * previousSetpoint (в отличие от T-202 respawn, где эти состояния
++ * сохраняются ради непрерывности RC). Коэффициенты из профиля сохраняются. */
++void pidResetForceDisarm(void)
++{
++    pidResetRespawnTransient();
++#if defined(USE_THROTTLE_BOOST)
++    throttleLpf.state = 0.0f;
++#endif
++    pidRuntime.antiGravityLpf.state = 0.0f;
++    pidRuntime.antiGravityLpf.state1 = 0.0f;
++#if defined(USE_AIRMODE_LPF)
++    pidRuntime.airmodeThrottleLpf1.state = 0.0f;
++    pidRuntime.airmodeThrottleLpf2.state = 0.0f;
++#endif
++    isTpaLowFaded = false;
++    previousThrottle = 0.0f;
++    for (int axis = 0; axis < XYZ_AXIS_COUNT; axis++) {
++        previousSetpoint[axis] = 0.0f;
++        pidData[axis].P = 0.0f;
++        pidData[axis].I = 0.0f;
++        pidData[axis].D = 0.0f;
++        pidData[axis].F = 0.0f;
++        pidData[axis].Sum = 0.0f;
++        pidRuntime.previousPidSetpoint[axis] = 0.0f;
++    }
++}
++
+ void pidUpdateTpaFactor(float throttle)
+ {
+-    static bool isTpaLowFaded = false;
++    /* T-212: isTpaLowFaded — файловая переменная (сбрасывается force disarm). */
+     // don't permit throttle > 1 & throttle < 0 ? is this needed ? can throttle be > 1 or < 0 at this point
+     throttle = constrainf(throttle, 0.0f, 1.0f);
+     bool isThrottlePastTpaLowBreakpoint = (throttle < pidRuntime.tpaLowBreakpoint && pidRuntime.tpaLowBreakpoint > 0.01f) ? false : true;
+@@ -345,7 +378,7 @@ void pidUpdateTpaFactor(float throttle)
+ 
+ void pidUpdateAntiGravityThrottleFilter(float throttle)
+ {
+-    static float previousThrottle = 0.0f;
++    /* T-212: previousThrottle — файловая переменная (сбрасывается force disarm). */
+     const float throttleInv = 1.0f - throttle;
+     float throttleDerivative = fabsf(throttle - previousThrottle) * pidRuntime.pidFrequency;
+     DEBUG_SET(DEBUG_ANTI_GRAVITY, 0, lrintf(throttleDerivative * 100));
+@@ -630,7 +663,7 @@ static FAST_CODE_NOINLINE float applyAcroTrainer(int axis, const rollAndPitchTri
+ 
+ static float accelerationLimit(int axis, float currentPidSetpoint)
+ {
+-    static float previousSetpoint[XYZ_AXIS_COUNT];
++    /* T-212: previousSetpoint — файловая переменная (сбрасывается force disarm). */
+     const float currentVelocity = currentPidSetpoint - previousSetpoint[axis];
+ 
+     if (fabsf(currentVelocity) > pidRuntime.maxVelocity[axis]) {
+diff --git a/src/main/flight/pid.h b/src/main/flight/pid.h
+index e0415cc..e8db7a3 100644
+--- a/src/main/flight/pid.h
++++ b/src/main/flight/pid.h
+@@ -441,6 +441,8 @@ void resetPidProfile(pidProfile_t *profile);
+ void pidResetIterm(void);
+ /* T-202: сброс переходного состояния контура на физическом автореспавне. */
+ void pidResetRespawnTransient(void);
++/* T-212: полный сброс контура при force disarm/crash/respawn/новом ARM. */
++void pidResetForceDisarm(void);
+ void pidStabilisationState(pidStabilisationState_e pidControllerState);
+ void pidSetItermAccelerator(float newItermAccelerator);
+ bool crashRecoveryModeActive(void);
+diff --git a/src/main/sensors/gyro.c b/src/main/sensors/gyro.c
+index b54730c..ceb2761 100644
+--- a/src/main/sensors/gyro.c
++++ b/src/main/sensors/gyro.c
+@@ -619,6 +619,27 @@ bool gyroYawSpinDetected(void)
+ }
+ #endif // USE_YAW_SPIN_RECOVERY
+ 
++/* T-212: force disarm — сбросить latch overflow/yaw-spin и таймеры, буферы
++ * даунсэмплинга и фильтрованный выход. Коэффициенты фильтров пересоздаёт
++ * gyroInitFilters(); калибровка гироскопа (gyroZero) сохраняется. */
++void gyroResetState(void)
++{
++    overflowDetected = false;
++#ifdef USE_GYRO_OVERFLOW_CHECK
++    overflowTimeUs = 0;
++#endif
++#ifdef USE_YAW_SPIN_RECOVERY
++    yawSpinDetected = false;
++    yawSpinTimeUs = 0;
++#endif
++    gyro.sampleCount = 0;
++    for (int axis = 0; axis < XYZ_AXIS_COUNT; axis++) {
++        gyro.sampleSum[axis] = 0.0f;
++        gyro.gyroADCf[axis] = 0.0f;
++        gyroFilteredDownsampled[axis] = 0.0f;
++    }
++}
++
+ uint16_t gyroAbsRateDps(int axis)
+ {
+     return fabsf(gyro.gyroADCf[axis]);
+diff --git a/src/main/sensors/gyro.h b/src/main/sensors/gyro.h
+index 8af82be..f308aa5 100644
+--- a/src/main/sensors/gyro.h
++++ b/src/main/sensors/gyro.h
+@@ -212,6 +212,8 @@ void gyroReadTemperature(void);
+ int16_t gyroGetTemperature(void);
+ bool gyroOverflowDetected(void);
+ bool gyroYawSpinDetected(void);
++/* T-212: сброс latch overflow/yaw-spin, таймеров и буферов даунсэмплинга. */
++void gyroResetState(void);
+ uint16_t gyroAbsRateDps(int axis);
+ #ifdef USE_DYN_LPF
+ float dynThrottle(float throttle);
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+index c3e6471..9e5772d 100644
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1715,10 +1715,28 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
+     return 0;
+ }
+ 
++/* T-212: force disarm (расхождение тика, crash, respawn, restart).
++ * Снимает ARM немедленно, запрещает повторный ARM (ARMING_DISABLED_NOT_DISARMED
++ * снимается BF при BOXARM low — фасадный arm_lock удерживает AUX low до явного
++ * AUX low), обнуляет моторные выходы и сбрасывает переходное состояние:
++ * PID/FF/TPA/AG/throttle, фильтры гироскопа/D-терма, latch overflow/yaw-spin,
++ * RC-smoothing, AHRS (кватернион, Mahony integral, headfree/offset). MSP-мост и
++ * NVM/OSD/Blackbox-драйвер не затрагиваются (disarm закрывает текущий .bbl при
++ * штатном blackbox mode). */
+ void bf_host_force_disarm(void) {
+     if (ARMING_FLAG(ARMED)) {
+         disarm(DISARM_REASON_SWITCH);
+     }
++    setArmingDisabled(ARMING_DISABLED_NOT_DISARMED);
++    pidResetForceDisarm();
++    gyroResetState();
++    gyroInitFilters();
++    imuResetAttitudeState();
++    rcSmoothingReset();
++    resetYawAxis();
++    memset(host_motor_pwm, 0, sizeof(host_motor_pwm));
++    memset(host_motor_float, 0, sizeof(host_motor_float));
++    memset(motor, 0, sizeof(float) * MAX_SUPPORTED_MOTORS);
+ }
+ 
+ void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3],
+@@ -1792,17 +1810,13 @@ int bf_host_rc_service(const uint16_t rc_us[16], uint8_t rc_channels) {
+     return 1;
+ }
+ 
+-/* T-152/T-202: физический автореспавн (cb_respawn) — вернуть AHRS к ровной
+- * ориентации и сбросить переходное состояние PID/фильтров (I-term, D-терм,
+- * фильтры гироскопа/D-терма/d_min/iterm relax/throttle boost/anti-gravity LPF),
+- * чтобы скачок гироскопа при телепорте не создавал искусственный выброс
+- * моторов; armed/arm-lock и MSP-мост не меняются (Configurator продолжает
+- * получать MSP_ATTITUDE). */
++/* T-152/T-202/T-212: физический автореспавн (cb_respawn) — force disarm +
++ * полный сброс переходного состояния (PID/фильтры/RC-smoothing/FF/throttle/
++ * AG/TPA, gyro overflow/yaw-spin latch, AHRS + Mahony integral), моторы 0.
++ * MSP-мост не разрывается (Configurator продолжает получать MSP_ATTITUDE). */
+ void bf_host_on_respawn(void)
+ {
+-    imuSetAttitudeQuat(1.0f, 0.0f, 0.0f, 0.0f);
+-    pidResetRespawnTransient();
+-    gyroInitFilters();
++    bf_host_force_disarm();
+ }
+ 
+ void bf_host_get_state(bf_host_state *st) {

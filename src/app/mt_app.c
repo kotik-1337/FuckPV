@@ -373,6 +373,10 @@ typedef struct {
     uint32_t respawn_count;
     uint32_t crash_count;
     uint8_t was_crashed;
+    /* T-212: force disarm на crash/respawn/restart; arm_lock до AUX low;
+     * rearm_low_until — сценарии/replay синтезируют AUX low после respawn. */
+    uint8_t force_disarm_active;
+    uint64_t rearm_low_until;
     /* указатель/фокус окна */
     uint8_t ptr_connected;
     int32_t ptr_x;
@@ -466,6 +470,7 @@ typedef struct {
     app_flight_replay replay;
     int replay_active;
     int replay_done;
+    uint8_t replay_source_ended; /* T-212: replay span исчерпан (явное завершение) */
     uint64_t replay_arm_tick;
     int replay_battery_applied; /* T-207: начальное состояние АКБ применено */
 } app_ctx;
@@ -483,7 +488,13 @@ static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int resta
 static void app_flight_log_on_tick(app_ctx *ctx);
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
 static void app_flight_log_fill_replay_info(const app_ctx *ctx, app_flight_log_info *info);
-static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out);
+static void app_replay_fill_rc(app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out);
+
+/* T-212: сценарии/replay удерживают AUX low окно после crash/respawn, чтобы
+ * arm_lock снялся и произошёл явный новый ARM (AUX low->high). */
+static int app_arm_forced_low(const app_ctx *ctx) {
+    return ctx && ctx->force_disarm_active && ctx->sim.fc_tick < ctx->rearm_low_until;
+}
 
 /* T-148: «пользователь в меню» — любой экран кроме FLIGHT, а также открытая
  * модалка поверх экрана. В меню полностью отключаются рендер сцены уровня и
@@ -2504,7 +2515,7 @@ static int app_input_tick(app_ctx *ctx) {
  * (MT_APP_SCEN_ARM_TICKS) подаются записанные AETR той же шкалой t_ms, что и
  * в исходном логе (1000 Гц -> 8 тиков FC на 1 мс); после последней строки —
  * AUX1=1000 (DISARM). Гироскоп/моторы источника не подаются. */
-static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out) {
+static void app_replay_fill_rc(app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out) {
     int i;
     uint64_t div;
     if (!out)
@@ -2536,8 +2547,12 @@ static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input
             span = 0u;
         /* Строка t=span пишется на elapsed=span*div; на следующем тике
          * AUX1=1000 (DISARM), чтобы длительность CR-лога совпала с duration_ms. */
-        if (elapsed >= span * div + 1u)
+        if (elapsed >= span * div + 1u) {
+            /* T-212: если FC был force-disarmed (crash перед концом replay),
+             * спада ARMED для завершения нет — помечаем source_ended. */
+            ctx->replay_source_ended = 1u;
             return;
+        }
         t_rel = elapsed / div;
         smp = app_flight_replay_at(&ctx->replay, base + t_rel);
         if (smp) {
@@ -2547,6 +2562,11 @@ static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input
             out->rc_us[3] = smp->rc_r;
             out->rc_us[4] = smp->armed ? 2000u : 1000u;
         }
+        /* T-212: старые BF-логи держат armed=1 через crash/respawn; новый FC
+         * force-disarm'ится, поэтому replay синтезирует AUX low->high после
+         * respawn, иначе полёт остаётся disarmed. */
+        if (app_arm_forced_low(ctx))
+            out->rc_us[4] = 1000u;
     }
 }
 
@@ -2632,6 +2652,14 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
             snprintf(detail, sizeof(detail), "count=%u", (unsigned)ctx->crash_count);
             app_flight_log_event(&ctx->flog, "crash", detail);
             printf("mt_app: CRASH count=%u\n", (unsigned)ctx->crash_count);
+            /* T-212: crash — немедленный force disarm FC (ARM снят, моторы 0,
+             * arm_lock до AUX low); системный disarm не завершает полёт. */
+            if (fc_force_disarm(s->fc) != 0) {
+                ctx->force_disarm_active = 1u;
+                ctx->rearm_low_until = s->fc_tick + 4000ull;
+                printf("mt_app: FORCE_DISARM reason=crash count=%u\n",
+                       (unsigned)ctx->crash_count);
+            }
         }
         ctx->was_crashed = 1u;
     } else {
@@ -2643,11 +2671,14 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         snprintf(detail, sizeof(detail), "count=%u", (unsigned)ctx->respawn_count);
         app_flight_log_event(&ctx->flog, "respawn", detail);
         printf("mt_app: RESPAWN count=%u\n", (unsigned)ctx->respawn_count);
-        /* T-152: cb_respawn() телепортирует физику без перезагрузки FC —
-         * сбрасываем AHRS/PID/фильтры, иначе BF Configurator (MSP_ATTITUDE)
-         * и моторы остаются в состоянии упавшего дрона. MSP-мост не рвём. */
-        if (fc_on_respawn(s->fc) != 0)
+        /* T-152/T-212: cb_respawn() телепортирует физику без перезагрузки FC —
+         * force disarm (идемпотентно) + сброс AHRS/PID/фильтров/overflow;
+         * MSP-мост не рвём. Сценарии/replay синтезируют AUX low->high. */
+        if (fc_on_respawn(s->fc) != 0) {
+            ctx->force_disarm_active = 1u;
+            ctx->rearm_low_until = s->fc_tick + 2400ull;
             printf("mt_app: FC_RESPAWN_RESET respawns=%u\n", (unsigned)ctx->respawn_count);
+        }
     }
     mt_sim_fc_fill_sensors(&s->st, s->fc_tick, &fs);
     if (g_cpu_prof.enabled) {
@@ -3084,6 +3115,11 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
         }
     } else {
         fc_reset(ctx->sim.fc, fcfg);
+        /* T-212: restart/rebind — после fc_reset принудительно не armed и
+         * arm_lock до явного AUX low->high. Первичный fc_create стартует
+         * штатно (disarmed, без lock), чтобы --start-flight ARM по AUX high
+         * работал как раньше. */
+        (void)fc_force_disarm(ctx->sim.fc);
     }
     if (ctx->sim.world)
         cp_destroy(ctx->sim.world);
@@ -3101,6 +3137,7 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
         ctx->sim.rc.rc_us[i] = 1500u;
     ctx->sim.rc.rc_us[2] = 1000u;
     ctx->sim.rc.rc_us[4] = 1000u;
+    ctx->replay_source_ended = 0u;
     memset(&ctx->sim.fcout, 0, sizeof(ctx->sim.fcout));
     ctx->sim.have_out = 0;
     ctx->sim.fc_tick = 0u;
@@ -3109,6 +3146,8 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
     ctx->respawn_count = 0u;
     ctx->crash_count = 0u;
     ctx->was_crashed = 0u;
+    ctx->force_disarm_active = 0u;
+    ctx->rearm_low_until = 0u;
     cp_get_state(ctx->sim.world, &ctx->sim.st);
     mt_vl_config_default(&ctx->scene.vl_cfg);
     mt_vl_config_apply_preset(&ctx->scene.vl_cfg, &ctx->scene.pvl);
@@ -4474,7 +4513,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         a[1] = us_to_raw(rc[1]);
         a[2] = us_to_raw(rc[2]);
         a[3] = us_to_raw(rc[3]);
-        a[4] = arm ? 2047 : 0;
+        a[4] = (arm && !app_arm_forced_low(ctx)) ? 2047 : 0;
         a[5] = 0;
         a[6] = 0;
         a[7] = 1024;
@@ -4652,7 +4691,11 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                    ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH) {
             const int early = (ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH);
             const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH || early);
-            const uint64_t hold = crash ? 36000ull : arm_hold; /* 4.5 с для крэш-цикла */
+            /* T-212: cycle-crash — 5.0 с, чтобы после crash (~3.9 с) успеть
+             * respawn (0.35 с) + AUX low->high re-arm (0.3 с) до конца полёта. */
+            const uint64_t hold = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH)
+                                      ? 40000ull
+                                      : (early ? 36000ull : arm_hold);
             uint64_t p = hold;
             int in_flight = 0;
             if (ft >= arm0 && ft < arm0 + hold) {
@@ -4703,7 +4746,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         a[1] = 1024;
         a[3] = 1024;
         a[2] = us_to_raw(thr);
-        a[4] = arm ? 2047 : 0;
+        a[4] = (arm && !app_arm_forced_low(ctx)) ? 2047 : 0;
         a[5] = 0;
         a[6] = 0;
         a[7] = 1024;
@@ -4732,7 +4775,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                 a[3] = 1024;
             }
             a[2] = us_to_raw(tus);
-            a[4] = (ft < MT_APP_SCEN_ARM_TICKS) ? 0 : 2047;
+            a[4] = (ft < MT_APP_SCEN_ARM_TICKS || app_arm_forced_low(ctx)) ? 0 : 2047;
             a[5] = 0;
             a[6] = 0;
             a[7] = 1024;
@@ -4743,7 +4786,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
             a[1] = us_to_raw(tmp.rc_us[1]);
             a[2] = us_to_raw(tmp.rc_us[2]);
             a[3] = us_to_raw(tmp.rc_us[3]);
-            a[4] = (tmp.rc_us[4] >= 1700u) ? 2047 : 0;
+            a[4] = (tmp.rc_us[4] >= 1700u && !app_arm_forced_low(ctx)) ? 2047 : 0;
             a[5] = 0;
             a[6] = 0;
             a[7] = 1024;
@@ -5514,40 +5557,73 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
         return;
     armed_now = (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0;
     if (armed_now && !ctx->flog_arm_prev) {
-        /* T-192: счётчики крэшей/респавнов относятся к текущему полёту
-         * (ARM -> DISARM), а не ко всей сессии приложения. */
-        ctx->crash_count = 0u;
-        ctx->respawn_count = 0u;
-        app_flight_log_begin_flight(ctx);
-        if (ctx->replay_active && !ctx->replay_done) {
-            ctx->replay_arm_tick = ctx->sim.tick_count;
-            printf("mt_app: REPLAY_START t_ms=0 source_session=%s rows=%llu duration_ms=%llu\n",
-                   ctx->replay.session_local, (unsigned long long)ctx->replay.rows,
-                   (unsigned long long)ctx->replay.duration_ms);
+        if (ctx->force_disarm_active && ctx->flog.flight_open) {
+            /* T-212: системный re-arm (AUX low->high) внутри того же полёта:
+             * не начинаем новый полёт и не сбрасываем crash/respawn-счётчики. */
+            app_flight_log_event(&ctx->flog, "rearm", NULL);
+            printf("mt_app: FC_REARM crashes=%u respawns=%u\n",
+                   (unsigned)ctx->crash_count, (unsigned)ctx->respawn_count);
+            ctx->force_disarm_active = 0u;
+        } else {
+            /* T-192: счётчики крэшей/респавнов относятся к текущему полёту
+             * (ARM -> DISARM), а не ко всей сессии приложения. */
+            ctx->crash_count = 0u;
+            ctx->respawn_count = 0u;
+            ctx->force_disarm_active = 0u;
+            app_flight_log_begin_flight(ctx);
+            if (ctx->replay_active && !ctx->replay_done) {
+                ctx->replay_arm_tick = ctx->sim.tick_count;
+                printf("mt_app: REPLAY_START t_ms=0 source_session=%s rows=%llu duration_ms=%llu\n",
+                       ctx->replay.session_local, (unsigned long long)ctx->replay.rows,
+                       (unsigned long long)ctx->replay.duration_ms);
+            }
         }
     } else if (!armed_now && ctx->flog_arm_prev) {
         const char *reason = "disarm";
-        app_flight_log_sample_tick(ctx);
-        if (ctx->replay_active && !ctx->replay_done) {
-            if (ctx->replay.has_pause)
-                app_flight_log_event(&ctx->flog, "pause", NULL);
-            if (ctx->replay.source_end_reason[0])
-                reason = ctx->replay.source_end_reason;
-            printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu rows=%llu\n",
-                   reason, ctx->replay.session_local,
-                   (unsigned long long)ctx->replay.duration_ms,
-                   (unsigned long long)ctx->replay.rows);
-            ctx->replay_done = 1;
-        }
-        (void)app_flight_log_end_active(ctx, reason, 0);
-        if (ctx->replay_active && ctx->replay_done) {
-            /* T-200: replay завершён — корректно выйти из цикла приложения. */
-            ctx->quit_requested = 1;
+        if (ctx->force_disarm_active && ctx->flog.flight_open) {
+            /* T-212: системный force disarm (crash/respawn/restart) не
+             * завершает сессию полёта; событие respawn остаётся в логе,
+             * строки CSV продолжаются (armed=0) без разрыва t_ms. */
+        } else {
+            app_flight_log_sample_tick(ctx);
+            if (ctx->replay_active && !ctx->replay_done) {
+                if (ctx->replay.has_pause)
+                    app_flight_log_event(&ctx->flog, "pause", NULL);
+                if (ctx->replay.source_end_reason[0])
+                    reason = ctx->replay.source_end_reason;
+                printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu rows=%llu\n",
+                       reason, ctx->replay.session_local,
+                       (unsigned long long)ctx->replay.duration_ms,
+                       (unsigned long long)ctx->replay.rows);
+                ctx->replay_done = 1;
+            }
+            (void)app_flight_log_end_active(ctx, reason, 0);
+            if (ctx->replay_active && ctx->replay_done) {
+                /* T-200: replay завершён — корректно выйти из цикла приложения. */
+                ctx->quit_requested = 1;
+            }
         }
     }
-    if (armed_now)
+    if (armed_now || (ctx->force_disarm_active && ctx->flog.flight_open))
         app_flight_log_sample_tick(ctx);
     ctx->flog_arm_prev = armed_now;
+    /* T-212: явное завершение replay по исчерпанию source-span, даже если
+     * FC остался force-disarmed после crash (нет спада ARMED). */
+    if (ctx->replay_active && !ctx->replay_done && ctx->replay_source_ended &&
+        ctx->flog.flight_open) {
+        const char *reason =
+            ctx->replay.source_end_reason[0] ? ctx->replay.source_end_reason : "disarm";
+        if (ctx->replay.has_pause)
+            app_flight_log_event(&ctx->flog, "pause", NULL);
+        printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu rows=%llu\n",
+               reason, ctx->replay.session_local,
+               (unsigned long long)ctx->replay.duration_ms,
+               (unsigned long long)ctx->replay.rows);
+        ctx->replay_done = 1;
+        (void)app_flight_log_end_active(ctx, reason, 0);
+        if (ctx->replay_done)
+            ctx->quit_requested = 1;
+    }
 }
 
 static void app_reset_flight(app_ctx *ctx) {
@@ -5559,6 +5635,9 @@ static void app_reset_flight(app_ctx *ctx) {
     ctx->flog_was_menu = 0;
     cp_reset(ctx->sim.world, &ctx->desc, ctx->desc.master_seed);
     fc_reset(ctx->sim.fc, &ctx->fcfg);
+    /* T-212: restart — после fc_reset принудительно не armed и arm_lock до
+     * явного AUX low->high (иначе удержанный ARM-тумблер ARM-ит сразу). */
+    (void)fc_force_disarm(ctx->sim.fc);
     cp_get_state(ctx->sim.world, &ctx->sim.st);
     memset(&ctx->sim.fcout, 0, sizeof(ctx->sim.fcout));
     ctx->sim.have_out = 0;
@@ -5568,6 +5647,16 @@ static void app_reset_flight(app_ctx *ctx) {
     ctx->respawn_count = 0u;
     ctx->crash_count = 0u;
     ctx->was_crashed = 0u;
+    ctx->force_disarm_active = 0u;
+    ctx->rearm_low_until = 0u;
+    /* T-212: replay-маркеры сбрасываются при restart, состояние АКБ replay
+     * применяется повторно (исходные метаданные сохраняются). */
+    ctx->replay_done = 0;
+    ctx->replay_source_ended = 0u;
+    ctx->replay_arm_tick = 0u;
+    ctx->replay_battery_applied = 0;
+    if (ctx->replay_active)
+        app_replay_apply_battery_state(ctx);
     mt_vl_state_init(&ctx->scene.vl_state);
     mt_cam_vib_init(&ctx->scene.vib);
     ctx->font_loaded = 0;
