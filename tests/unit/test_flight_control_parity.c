@@ -1095,6 +1095,39 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
     if ((c->kind == K_STEP || c->kind == K_DOUBLET || c->kind == K_DSTEP) && !c->sat)
         CHECK(m->settle_ms >= 0.0f, "settle time measured within tail");
 
+    /* T-210: регрессия отскока/звона после нового per-class профиля (CR и BF
+     * одинаково): бывший overshoot yaw 28-37 % снижен до <=26 %, settle yaw
+     * сокращён; roll/pitch 3" не ухудшены сверх границ; высокий yaw успокаивается
+     * раньше прежних 1123-1241 мс. Пороги измеряются в сим-тиках, не wall-clock. */
+    if (strcmp(c->id, "step_yaw_p_0.2") == 0 || strcmp(c->id, "step_yaw_p_0.4") == 0 ||
+        strcmp(c->id, "doublet_yaw") == 0 || strcmp(c->id, "r5_step_yaw_0.4") == 0 ||
+        strcmp(c->id, "r3_step_yaw_0.4") == 0 || strcmp(c->id, "r7_step_yaw_0.4") == 0) {
+        CHECK(m->overshoot_pct <= 26.0f, "T-210 yaw overshoot <= 26%");
+        if (strcmp(c->id, "step_yaw_p_0.2") == 0)
+            CHECK(m->settle_ms <= 560.0f, "T-210 yaw 0.2 settle <= 560 ms");
+        else if (strcmp(c->id, "r5_step_yaw_0.4") == 0)
+            CHECK(m->settle_ms <= 560.0f, "T-210 r5 yaw settle <= 560 ms");
+        else if (strcmp(c->id, "r7_step_yaw_0.4") == 0)
+            CHECK(m->settle_ms <= 700.0f, "T-210 r7 yaw settle <= 700 ms");
+        else
+            CHECK(m->settle_ms <= 650.0f, "T-210 yaw settle <= 650 ms");
+    }
+    if (strcmp(c->id, "r3_step_roll_0.2") == 0) {
+        CHECK(m->overshoot_pct <= 35.0f && m->settle_ms <= 260.0f,
+              "T-210 3in roll overshoot/settle bounded");
+    }
+    if (strcmp(c->id, "r3_step_pitch_0.2") == 0)
+        CHECK(m->overshoot_pct <= 15.0f && m->settle_ms <= 260.0f,
+              "T-210 3in pitch overshoot/settle bounded");
+    if (strcmp(c->id, "yaw_high_p_0.6") == 0)
+        CHECK(m->settle_ms <= 950.0f, "T-210 5in high yaw settle <= 950 ms");
+    if (strcmp(c->id, "r3_yaw_high_0.8") == 0)
+        CHECK(m->settle_ms <= 900.0f, "T-210 3in high yaw settle <= 900 ms");
+    if (strcmp(c->id, "r7_yaw_high_0.6") == 0)
+        CHECK(m->settle_ms <= 800.0f, "T-210 7in high yaw settle <= 800 ms");
+    if (strcmp(c->id, "yaw_high_p_1.0") == 0)
+        CHECK(m->settle_ms <= 1100.0f, "T-210 5in full yaw settle <= 1100 ms");
+
     fc_destroy(fc);
     cp_destroy(w);
 }
@@ -2067,7 +2100,7 @@ static int read_backend_profile(const char *craft_name, float kp0, float gyro_hz
     return rc == 0;
 }
 
-static int profile_core_equal(const fc_parity_profile *a, const fc_parity_profile *b) {
+static int profile_core_fields_equal(const fc_parity_profile *a, const fc_parity_profile *b) {
     if (a->rates_type != b->rates_type)
         return 0;
     for (int i = 0; i < 3; i++) {
@@ -2078,10 +2111,27 @@ static int profile_core_equal(const fc_parity_profile *a, const fc_parity_profil
             a->d_min[i] != b->d_min[i])
             return 0;
     }
-    return a->tpa_rate_pct == b->tpa_rate_pct && a->gyro_lpf_min_hz == b->gyro_lpf_min_hz &&
+    return a->tpa_rate_pct == b->tpa_rate_pct;
+}
+
+static int profile_core_equal(const fc_parity_profile *a, const fc_parity_profile *b) {
+    return profile_core_fields_equal(a, b) &&
+           a->gyro_lpf_min_hz == b->gyro_lpf_min_hz &&
            a->gyro_lpf_max_hz == b->gyro_lpf_max_hz &&
            a->dterm_lpf_min_hz == b->dterm_lpf_min_hz &&
            a->dterm_lpf_max_hz == b->dterm_lpf_max_hz;
+}
+
+/* T-210: legacy tune x0.5 даёт дробные dterm_min/max (3": 75/145 -> 37.5/72.5).
+ * Betaflight PG хранит частоты как uint16 с округлением, CR — float; допускаем
+ * расхождение <=0.5 Гц именно для tuned-фильтров (PID/rates сверяются точно). */
+static int profile_core_equal_tuned(const fc_parity_profile *a, const fc_parity_profile *b) {
+    if (!profile_core_fields_equal(a, b))
+        return 0;
+    return fabsf(a->gyro_lpf_min_hz - b->gyro_lpf_min_hz) <= 0.5001f &&
+           fabsf(a->gyro_lpf_max_hz - b->gyro_lpf_max_hz) <= 0.5001f &&
+           fabsf(a->dterm_lpf_min_hz - b->dterm_lpf_min_hz) <= 0.5001f &&
+           fabsf(a->dterm_lpf_max_hz - b->dterm_lpf_max_hz) <= 0.5001f;
 }
 
 static void test_t193_profile_roundtrip(void) {
@@ -2135,7 +2185,7 @@ static void test_t193_profile_roundtrip(void) {
     want7.dterm_lpf_max_hz *= 0.5f;
     CHECK(read_backend_profile("FuckPV 7in", 0.16f, 100.0f, 50.0f, &got),
           "T-193 readback 7in tuned");
-    CHECK(profile_core_equal(&got, &want7),
+    CHECK(profile_core_equal_tuned(&got, &want7),
           "T-193 7in legacy tune x2 PID / x0.5 LPF applied identically");
     CHECK(read_backend_profile("FuckPV 5in", 0.0f, 0.0f, 0.0f, &got),
           "T-193 readback 5in after 7in");
@@ -2148,7 +2198,7 @@ static void test_t193_profile_roundtrip(void) {
     want3.dterm_lpf_max_hz *= 0.5f;
     CHECK(read_backend_profile("FuckPV 3in", 0.16f, 100.0f, 50.0f, &got),
           "T-193 readback 3in tuned");
-    CHECK(profile_core_equal(&got, &want3),
+    CHECK(profile_core_equal_tuned(&got, &want3),
           "T-193 3in legacy tune applied identically");
     CHECK(read_backend_profile("FuckPV 5in", 0.0f, 0.0f, 0.0f, &got),
           "T-193 readback 5in baseline after 3in");
