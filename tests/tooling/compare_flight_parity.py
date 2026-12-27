@@ -583,6 +583,42 @@ def compare_case(ca, cb, r):
         r.check("A", cid, "armed",
                 int(ca.get("armed_ticks", 0)) > 0 and int(cb.get("armed_ticks", 0)) > 0,
                 f"armed={ca.get('armed_ticks')}/{cb.get('armed_ticks')}")
+        # T-202: переходный процесс питания/моторов вокруг respawn (окно 60 мс).
+        rta, rtb = int(ca.get("resp_ticks", 0)), int(cb.get("resp_ticks", 0))
+        r.check("A", cid, "respawn transition window",
+                rta > 0 and rta == rtb,
+                f"resp_ticks={rta}/{rtb}")
+        rva, rvb = num(ca, "resp_vbat_min"), num(cb, "resp_vbat_min")
+        r.check("A", cid, "respawn vbat min",
+                rva > 0 and rvb > 0 and abs(rva - rvb) <= 0.15,
+                f"resp_vbat_min={rva:.3f}/{rvb:.3f} V d={abs(rva - rvb):.3f} > 0.15")
+        rca, rcb = num(ca, "resp_vbat_cell_min"), num(cb, "resp_vbat_cell_min")
+        r.check("A", cid, "respawn cell min",
+                rca > 0 and rcb > 0 and abs(rca - rcb) <= 0.025,
+                f"resp_vbat_cell_min={rca:.4f}/{rcb:.4f} V d={abs(rca - rcb):.4f} > 0.025")
+        ria, rib = num(ca, "resp_ibat_max"), num(cb, "resp_ibat_max")
+        tol_ri = max(3.0, 0.10 * max(abs(ria), abs(rib)))
+        r.check("A", cid, "respawn ibat max",
+                abs(ria - rib) <= tol_ri,
+                f"resp_ibat_max={ria:.2f}/{rib:.2f} A d={abs(ria - rib):.2f} > {tol_ri:.2f}")
+        for tag in ("motor_mean", "motor_spread", "motor_max"):
+            xa, xb = num(ca, "resp_" + tag), num(cb, "resp_" + tag)
+            r.check("A", cid, f"respawn {tag}",
+                    abs(xa - xb) <= 0.03,
+                    f"resp_{tag}={xa:.4f}/{xb:.4f} d={abs(xa - xb):.4f} > 0.03")
+        rsa, rsb = int(ca.get("resp_sat_ticks", 0)), int(cb.get("resp_sat_ticks", 0))
+        lim_rs = max(2, int(0.03 * max(rta, 1) * 4)) + 2
+        r.check("A", cid, "respawn saturation",
+                abs(rsa - rsb) <= lim_rs,
+                f"resp_sat_ticks={rsa}/{rsb} d={abs(rsa - rsb)} > {lim_rs}")
+        rda, rdb = num(ca, "resp_dshot_max"), num(cb, "resp_dshot_max")
+        r.check("A", cid, "respawn dshot max",
+                abs(rda - rdb) <= 64.0,
+                f"resp_dshot_max={rda:.0f}/{rdb:.0f} d={abs(rda - rdb):.0f} > 64")
+        roa, rob = int(ca.get("resp_overflow_hits", 0)), int(cb.get("resp_overflow_hits", 0))
+        r.check("A", cid, "respawn overflow",
+                abs(roa - rob) <= 4,
+                f"resp_overflow_hits={roa}/{rob} d={abs(roa - rob)} > 4")
 
     elif kind == 5:  # ground
         if off == 0:
@@ -644,7 +680,9 @@ def case_line(a, b, ok):
                 f"mean={num(a,'mean'):+.4f}/{num(b,'mean'):+.4f} "
                 f"rms={num(a,'rms'):.4f}/{num(b,'rms'):.4f} "
                 f"post={num(a,'post_max'):.3f}/{num(b,'post_max'):.3f} "
-                f"ovf={int(a.get('overflow_hits', 0))}/{int(b.get('overflow_hits', 0))}")
+                f"ovf={int(a.get('overflow_hits', 0))}/{int(b.get('overflow_hits', 0))} "
+                f"rvbat={num(a,'resp_vbat_min'):.2f}/{num(b,'resp_vbat_min'):.2f} "
+                f"ribat={num(a,'resp_ibat_max'):.1f}/{num(b,'resp_ibat_max'):.1f}")
     return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
             f"tilt={num(a,'value'):.4f}/{num(b,'value'):.4f} "
             f"dh={num(a,'pos_dh_m'):.3f}/{num(b,'pos_dh_m'):.3f} "

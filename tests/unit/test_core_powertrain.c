@@ -862,6 +862,57 @@ static void test_world(void) {
     printf("world: ok\n");
 }
 
+/* T-202: pt_respawn_reset() сбрасывает переходное состояние моторов/ESC на
+ * respawn, сохраняя АКБ/SoC/armed и позволяя моторам снова раскрутиться. */
+static void test_respawn_reset(void) {
+    pt_desc d;
+    make_desc(&d, 4u);
+    pt_world* w = pt_create(&d, NULL);
+    CHECK(w != NULL, "respawn reset: world create");
+    if (!w) return;
+    pt_in in;
+    memset(&in, 0, sizeof(in));
+    in.esc_enable = 1u;
+    in.rho_kg_m3 = 1.225f;
+    in.ambient_c = 25.0f;
+    in.dshot_valid = 0x0Fu;
+    pt_out out;
+    uint16_t fzero = thr_frame(0u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
+    const int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    for (int k = 0; k < arm_ticks; k++) pt_step(w, &in, &out);
+    CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "respawn reset: armed");
+    uint16_t fgas = thr_frame(1500u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fgas;
+    for (int k = 0; k < 3000; k++) pt_step(w, &in, &out);
+    const float soc_before = out.soc;
+    const float vbat_before = out.vbat_v;
+    const float rpm_before = out.rpm[0];
+    CHECK(rpm_before > 1000.0f && out.duty[0] > 0.2f, "respawn reset: motors spinning before");
+
+    pt_respawn_reset(w);
+    pt_get_out(w, &out);
+    check_out_finite(&out);
+    CHECK(out.rpm[0] == 0.0f && out.erpm[0] == 0.0f, "respawn reset: rpm/erpm zero");
+    CHECK(out.duty[0] == 0.0f && out.thrust_n[0] == 0.0f && out.current_a[0] == 0.0f,
+          "respawn reset: duty/thrust/current zero");
+    CHECK(out.esc_state[0] == (uint8_t)PT_ESC_ST_IDLE, "respawn reset: ESC idle");
+    CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "respawn reset: armed preserved");
+    CHECK(f_abs(out.soc - soc_before) < 1.0e-6f, "respawn reset: SOC preserved");
+    CHECK(f_abs(out.vbat_v - vbat_before) < 0.5f, "respawn reset: vbat preserved");
+    CHECK(out.ibat_a < 2.0f, "respawn reset: ibat idle current");
+
+    /* После respawn те же DShot-кадры снова раскручивают моторы (ESC STARTUP/RUN). */
+    for (int k = 0; k < 3000; k++) pt_step(w, &in, &out);
+    check_out_finite(&out);
+    CHECK(out.rpm[0] > 1000.0f && out.duty[0] > 0.2f, "respawn reset: motors spin up again");
+    CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "respawn reset: still armed after restart");
+    pt_destroy(w);
+    /* NULL/чужой world безопасны. */
+    pt_respawn_reset(NULL);
+    printf("respawn reset: ok\n");
+}
+
 static void test_benchmark(void) {
     pt_desc d;
     make_desc(&d, 4u);
@@ -919,6 +970,7 @@ int main(void) {
     test_validate();
     test_world();
     test_full_throttle_demag();
+    test_respawn_reset();
     test_benchmark();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");

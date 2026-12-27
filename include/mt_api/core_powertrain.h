@@ -560,6 +560,10 @@ void pt_destroy(pt_world* w);
 /* Сбросить состояние (батарея в полный заряд, моторы стоят, ESC disarmed).
  * seed зарезервирован (детерминированная генерация шума телеметрии). */
 void pt_reset(pt_world* w, const pt_desc* desc, uint64_t seed);
+/* T-202: сброс переходного состояния моторов/ESC на физическом respawn
+ * (обороты/ток/угол моторов, FSM/скважность/демодуляция ESC, но armed и
+ * тепловое состояние сохраняются; АКБ/SoC/RC-ветви не сбрасываются). */
+void pt_respawn_reset(pt_world* w);
 
 /* Проверка пресета: диапазоны, OCV-таблица, сходимость. MT_OK или MT_ERR_CONFIG. */
 mt_status pt_validate(const pt_desc* desc, char* err, size_t err_cap);

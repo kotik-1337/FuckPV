@@ -1,0 +1,119 @@
+diff --git a/src/main/flight/pid.c b/src/main/flight/pid.c
+--- a/src/main/flight/pid.c
++++ b/src/main/flight/pid.c
+@@ -49,6 +49,7 @@
+ #include "flight/gps_rescue.h"
+ #include "flight/imu.h"
+ #include "flight/mixer.h"
++#include "flight/pid_init.h"
+ #include "flight/rpm_filter.h"
+ 
+ #include "io/gps.h"
+@@ -78,6 +79,9 @@
+ FAST_DATA_ZERO_INIT uint32_t targetPidLooptime;
+ FAST_DATA_ZERO_INIT pidAxisData_t pidData[XYZ_AXIS_COUNT];
+ FAST_DATA_ZERO_INIT pidRuntime_t pidRuntime;
++/* T-202: состояние D-терма, сбрасываемое при физическом автореспавне. */
++static float previousGyroRateDterm[XYZ_AXIS_COUNT];
++static float previousRawGyroRateDterm[XYZ_AXIS_COUNT];
+ 
+ #if defined(USE_ABSOLUTE_CONTROL)
+ STATIC_UNIT_TESTED FAST_DATA_ZERO_INIT float axisError[XYZ_AXIS_COUNT];
+@@ -277,6 +281,50 @@
+     }
+ }
+ 
++/* T-202: физический автореспавн (телепорт позы/скоростей) — сбросить
++ * переходное состояние PID/фильтров гироскопа и D-терма, чтобы скачок
++ * гироскопа при телепорте не создавал искусственный D/P-выброс моторов.
++ * Коэффициенты PID и конфигурация фильтров сохраняются (pidInitFilters
++ * пересчитывает коэффициенты из текущего профиля с нулевыми состояниями).
++ * RC-smoothing, feedforward и throttle-история не сбрасываются — они
++ * зависят только от входа RC и должны совпадать с cleanroom. */
++void pidResetRespawnTransient(void)
++{
++    pidResetIterm();
++    for (int axis = 0; axis < XYZ_AXIS_COUNT; axis++) {
++        pidData[axis].P = 0.0f;
++        pidData[axis].I = 0.0f;
++        pidData[axis].D = 0.0f;
++        pidData[axis].F = 0.0f;
++        pidData[axis].Sum = 0.0f;
++        previousGyroRateDterm[axis] = 0.0f;
++        previousRawGyroRateDterm[axis] = 0.0f;
++        pidRuntime.previousPidSetpoint[axis] = 0.0f;
++    }
++    /* pidInitFilters пересоздаёт фильтры D-терма/d_min/pterm-yaw/iterm-relax.
++     * Throttle LPF (throttle boost) и anti-gravity LPF зависят только от RC
++     * газа: их сброс на respawn дал бы ложный boost и не совпадал бы с CR. */
++#if defined(USE_THROTTLE_BOOST)
++    pt1Filter_t savedThrottleLpf = throttleLpf;
++#endif
++    pt2Filter_t savedAntiGravityLpf = pidRuntime.antiGravityLpf;
++#if defined(USE_AIRMODE_LPF)
++    pt1Filter_t savedAirmodeLpf1 = pidRuntime.airmodeThrottleLpf1;
++    pt1Filter_t savedAirmodeLpf2 = pidRuntime.airmodeThrottleLpf2;
++#endif
++    if (currentPidProfile) {
++        pidInitFilters(currentPidProfile);
++    }
++#if defined(USE_THROTTLE_BOOST)
++    throttleLpf = savedThrottleLpf;
++#endif
++    pidRuntime.antiGravityLpf = savedAntiGravityLpf;
++#if defined(USE_AIRMODE_LPF)
++    pidRuntime.airmodeThrottleLpf1 = savedAirmodeLpf1;
++    pidRuntime.airmodeThrottleLpf2 = savedAirmodeLpf2;
++#endif
++}
++
+ void pidUpdateTpaFactor(float throttle)
+ {
+     static bool isTpaLowFaded = false;
+@@ -788,9 +836,6 @@
+ // Based on 2DOF reference design (matlab)
+ void FAST_CODE pidController(const pidProfile_t *pidProfile, timeUs_t currentTimeUs)
+ {
+-    static float previousGyroRateDterm[XYZ_AXIS_COUNT];
+-    static float previousRawGyroRateDterm[XYZ_AXIS_COUNT];
+-
+ #ifdef USE_TPA_MODE
+     const float tpaFactorKp = (pidProfile->tpa_mode == TPA_MODE_PD) ? pidRuntime.tpaFactor : 1.0f;
+ #else
+diff --git a/src/main/flight/pid.h b/src/main/flight/pid.h
+--- a/src/main/flight/pid.h
++++ b/src/main/flight/pid.h
+@@ -439,6 +439,8 @@
+ void resetPidProfile(pidProfile_t *profile);
+ 
+ void pidResetIterm(void);
++/* T-202: сброс переходного состояния контура на физическом автореспавне. */
++void pidResetRespawnTransient(void);
+ void pidStabilisationState(pidStabilisationState_e pidControllerState);
+ void pidSetItermAccelerator(float newItermAccelerator);
+ bool crashRecoveryModeActive(void);
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1792,13 +1792,17 @@
+     return 1;
+ }
+ 
+-/* T-152: физический автореспавн (cb_respawn) — вернуть AHRS к ровной
+- * ориентации и сбросить накопленный I-term PID. armed/arm-lock и MSP-мост
+- * не меняются (Configurator продолжает получать MSP_ATTITUDE). */
++/* T-152/T-202: физический автореспавн (cb_respawn) — вернуть AHRS к ровной
++ * ориентации и сбросить переходное состояние PID/фильтров (I-term, D-терм,
++ * фильтры гироскопа/D-терма/d_min/iterm relax/throttle boost/anti-gravity LPF),
++ * чтобы скачок гироскопа при телепорте не создавал искусственный выброс
++ * моторов; armed/arm-lock и MSP-мост не меняются (Configurator продолжает
++ * получать MSP_ATTITUDE). */
+ void bf_host_on_respawn(void)
+ {
+     imuSetAttitudeQuat(1.0f, 0.0f, 0.0f, 0.0f);
+-    pidResetIterm();
++    pidResetRespawnTransient();
++    gyroInitFilters();
+ }
+ 
+ void bf_host_get_state(bf_host_state *st) {

@@ -298,6 +298,93 @@ void pt_reset(pt_world* w, const pt_desc* desc, uint64_t seed) {
     memset(&w->out, 0, sizeof(w->out));
 }
 
+/* T-202: физический respawn — сбросить переходное состояние моторов/ESC,
+ * сохранив АКБ (SoC/RC-ветви/температуру) и тепловое состояние моторов/ESC,
+ * а также armed/reverse ESC: после телепорта все моторы стартуют одинаково
+ * из нулевых оборотов, и переходный процесс питания не зависит от того,
+ * какие команды были до крэша. Значения АКБ в последнем выходе сохраняются,
+ * силовые/моторные поля обнуляются. */
+void pt_respawn_reset(pt_world* w) {
+    if (!w || w->magic != PT_WORLD_MAGIC) return;
+    uint32_t n = w->desc.motor_count;
+    if (n > PT_MAX_MOTORS) n = PT_MAX_MOTORS;
+    for (uint32_t i = 0; i < n; i++) {
+        pt_motor* m = &w->motor[i];
+        m->omega = 0.0f;
+        m->current_a = 0.0f;
+        m->theta_e = 0.0f;
+        m->copper_loss_w = 0.0f;
+        m->iron_loss_w = 0.0f;
+        m->mech_loss_w = 0.0f;
+        m->v_back_emf_v = 0.0f;
+        pt_esc* e = &w->esc[i];
+        uint8_t armed = e->armed;
+        uint8_t reverse = e->reverse;
+        float temp_c = e->temp_c;
+        uint32_t frames_ok = e->frames_ok;
+        uint32_t crc_errors = e->crc_errors;
+        uint8_t desync_count = e->desync_count;
+        e->last_frame = 0u;
+        e->throttle_cmd = 0u;
+        e->throttle_norm = 0.0f;
+        e->telem_req = 0u;
+        e->cmd_repeat = 0u;
+        e->last_cmd = 0u;
+        e->state = armed ? PT_ESC_ST_IDLE : PT_ESC_ST_DISARMED;
+        e->fault = PT_FAULT_NONE;
+        e->armed = armed;
+        e->reverse = reverse;
+        e->t_state_s = 0.0f;
+        e->t_since_frame_s = 0.0f;
+        e->t_arm_zero_s = 0.0f;
+        e->startup_attempts = 0u;
+        e->duty_target = 0.0f;
+        e->duty_applied = 0.0f;
+        e->dither_acc = 0u;
+        e->v_bus_v = 0.0f;
+        e->omega_rad_s = 0.0f;
+        e->erpm_meas = 0.0f;
+        e->demag_metric = 0.0f;
+        e->demag_metric_max = 0.0f;
+        e->demag_cut = 0u;
+        e->temp_c = temp_c;
+        e->loss_w = 0.0f;
+        e->edt_phase = 0u;
+        e->telemetry_field12 = 0u;
+        e->telemetry_frame16 = 0u;
+        e->frames_ok = frames_ok;
+        e->crc_errors = crc_errors;
+        e->desync_count = desync_count;
+    }
+    /* Сохранить АКБ (кроме тока моторов), обнулить силовые/моторные поля. */
+    pt_out saved = w->out;
+    const float i_idle = w->desc.idle_current_a;
+    memset(&w->out, 0, sizeof(w->out));
+    w->out.tick = saved.tick;
+    w->out.vbat_v = saved.vbat_v;
+    w->out.ibat_a = i_idle;
+    w->out.power_w = saved.vbat_v * i_idle;
+    w->out.soc = saved.soc;
+    w->out.cell_v_min = saved.cell_v_min;
+    w->out.cell_temp_c = saved.cell_temp_c;
+    w->out.energy_used_wh = saved.energy_used_wh;
+    w->out.flags = (uint32_t)(saved.flags & (PT_OUT_FLAG_BAT_CUTOFF | PT_OUT_FLAG_SIGNAL_LOST));
+    w->out.err_count = saved.err_count;
+    int all_armed = (n > 0u);
+    for (uint32_t i = 0; i < n; i++) {
+        const pt_esc* e = &w->esc[i];
+        w->out.esc_state[i] = e->state;
+        w->out.esc_fault[i] = e->fault;
+        w->out.esc_temp_c[i] = e->temp_c;
+        w->out.motor_temp_c[i] = w->motor[i].t_winding_c;
+        w->out.bell_temp_c[i] = w->motor[i].t_bell_c;
+        if (e->armed) w->out.flags |= PT_OUT_FLAG_ARMED;
+        else all_armed = 0;
+    }
+    if (all_armed) w->out.flags |= PT_OUT_FLAG_ARMED;
+    w->ibat_a = i_idle;
+}
+
 void pt_get_out(const pt_world* w, pt_out* out) {
     if (!w || !out || w->magic != PT_WORLD_MAGIC) {
         if (out) memset(out, 0, sizeof(*out));
