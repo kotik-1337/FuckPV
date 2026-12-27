@@ -257,6 +257,14 @@ typedef struct pt_battery_s {
     /* диагностика */
     uint32_t flags;              /* pt_bat_flag */
     uint32_t step_count;
+    /* T-203 (ADR-044, append-only): состояние отсечки по напряжению.
+     * research/03_powertrain_battery/battery_model.md §10:
+     * V_cell < v_cutoff_cell 50 мс -> CUTOFF; восстановление при
+     * V_cell > v_cutoff_cell + 0.2 В в течение 1 с. */
+    uint8_t  cutoff_active;      /* 1 = отсечка активна, ток на клеммах 0 */
+    uint8_t  _pad_cut[3];
+    float    cutoff_timer_s;     /* накопленное время ниже v_cutoff_cell, с */
+    float    cutoff_recover_s;   /* накопленное время выше порога восстановления, с */
 } pt_battery;
 
 typedef struct pt_battery_out_s {

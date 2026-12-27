@@ -3,6 +3,11 @@
  */
 #include "pt_internal.h"
 
+/* T-203 (ADR-044): пороги отсечки по research battery_model.md §10. */
+#define PT_BAT_CUTOFF_DEBOUNCE_S     0.05f  /* V_cell < v_cutoff_cell 50 мс */
+#define PT_BAT_CUTOFF_RECOVER_HYST_V 0.20f  /* +0.2 В/яч. выше cutoff */
+#define PT_BAT_CUTOFF_RECOVER_S      1.0f   /* удержание порога 1 с */
+
 /* ---------- OCV-таблицы (25 °C, покой), 21 точка, шаг 5 % ---------- */
 static const float OCV_LIPO[PT_OCV_POINTS] = {
     3.000f, 3.320f, 3.450f, 3.550f, 3.620f, 3.660f, 3.700f,
@@ -160,6 +165,10 @@ void pt_battery_reset(pt_battery* b, float soc0, float temp_c) {
     b->temp_c = temp_c > -50.0f ? temp_c : b->desc.temp_init_c;
     b->flags = PT_BAT_FLAG_NONE;
     b->step_count = 0u;
+    /* T-203: сбросить состояние отсечки АКБ. */
+    b->cutoff_active = 0u;
+    b->cutoff_timer_s = 0.0f;
+    b->cutoff_recover_s = 0.0f;
 }
 
 float pt_battery_ocv(const pt_battery* b, float soc) {
@@ -237,26 +246,60 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
 
     float ocv_pack = pt_battery_ocv(b, b->soc);
     float v_rc = b->v_rc1 + b->v_rc2;
-    float v_term = ocv_pack - i * (r0_pack + r_har) - v_rc;
-
-    float cell_v = v_term / ns;
     float v_cut = d->v_cutoff_cell;
     float v_min = d->v_min_cell;
 
-    /* отсечка: мягкий порог и жёсткий минимум */
-    int cutoff = 0;
-    if (cell_v < v_cut) {
-        flags |= PT_BAT_FLAG_LOW_VOLTAGE | PT_BAT_FLAG_CUTOFF;
-        cutoff = 1;
+    /* T-203: напряжение под запрошенной нагрузкой (для решения об отсечке)
+     * и напряжение покоя (без тока) для гистерезиса восстановления. */
+    float v_load = ocv_pack - i * (r0_pack + r_har) - v_rc;
+    float cell_load = v_load / ns;
+    float cell_rest = (ocv_pack - v_rc) / ns;
+
+    /* T-203 (ADR-044): отсечка с фильтром 50 мс и гистерезисом +0.2 В / 1 с
+     * (research battery_model.md §10). Жёсткий минимум v_min срабатывает
+     * мгновенно. Состояние хранится в pt_battery. */
+    int cutoff = b->cutoff_active ? 1 : 0;
+    if (cutoff) {
+        b->cutoff_timer_s = 0.0f;
+        if (cell_rest > v_cut + PT_BAT_CUTOFF_RECOVER_HYST_V) {
+            b->cutoff_recover_s += dt;
+            if (b->cutoff_recover_s >= PT_BAT_CUTOFF_RECOVER_S) {
+                cutoff = 0;
+                b->cutoff_recover_s = 0.0f;
+            }
+        } else {
+            b->cutoff_recover_s = 0.0f;
+        }
+    } else {
+        b->cutoff_recover_s = 0.0f;
+        if (cell_load < v_min) {
+            cutoff = 1;
+            b->cutoff_timer_s = 0.0f;
+        } else if (cell_load < v_cut) {
+            b->cutoff_timer_s += dt;
+            if (b->cutoff_timer_s >= PT_BAT_CUTOFF_DEBOUNCE_S) {
+                cutoff = 1;
+                b->cutoff_timer_s = 0.0f;
+            }
+        } else {
+            b->cutoff_timer_s = 0.0f;
+        }
     }
-    if (cell_v < v_min) {
-        flags |= PT_BAT_FLAG_CUTOFF | PT_BAT_FLAG_LOW_VOLTAGE;
-        cutoff = 1;
+    b->cutoff_active = cutoff ? 1u : 0u;
+    if (cutoff) {
+        flags |= PT_BAT_FLAG_LOW_VOLTAGE | PT_BAT_FLAG_CUTOFF;
+    } else if (cell_load < v_cut) {
+        /* Идёт 50-мс фильтр: нагрузка ещё подключена, напряжение под нагрузкой. */
+        flags |= PT_BAT_FLAG_LOW_VOLTAGE;
     }
     if (b->temp_c > d->temp_max_c) flags |= PT_BAT_FLAG_OVERTEMP;
 
-    /* при отсечке ток прекращается */
+    /* при отсечке ток прекращается; напряжение/мощность на клеммах считаются
+     * по фактически отданному току i_eff (T-203: без фантомной просадки под
+     * нулевым током при активной отсечке). */
     float i_eff = cutoff ? 0.0f : i;
+    float v_term = ocv_pack - i_eff * (r0_pack + r_har) - v_rc;
+    float cell_v = v_term / ns;
 
     /* обновление RC-ветвей (точная ZOH) */
     float v1_new = b->a1 * b->v_rc1 + b->b1 * i_eff;

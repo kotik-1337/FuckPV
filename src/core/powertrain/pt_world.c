@@ -525,9 +525,18 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
         H += (D * ke * w->motor[i].omega) / denom;
     }
     float i_idle = d->idle_current_a;
-    float v_bus = (v_src + r_s * (H - i_idle)) / (1.0f + r_s * G);
-    if (!(v_bus >= 0.0f)) v_bus = 0.0f;
-    if (v_bus > 400.0f) v_bus = 400.0f;
+    float v_bus;
+    /* T-203: при активной отсечке АКБ шина обесточена — моторы не могут
+     * создавать тягу без энергии батареи (lap: состояние отсечки пришло с
+     * предыдущего тика; повторное решение принимает pt_battery_step ниже). */
+    int bat_cut = (bat->flags & (uint32_t)PT_BAT_FLAG_CUTOFF) != 0u;
+    if (bat_cut) {
+        v_bus = 0.0f;
+    } else {
+        v_bus = (v_src + r_s * (H - i_idle)) / (1.0f + r_s * G);
+        if (!(v_bus >= 0.0f)) v_bus = 0.0f;
+        if (v_bus > 400.0f) v_bus = 400.0f;
+    }
 
     /* 4. Моторы, пропеллеры, механика */
     float i_bat = i_idle;
@@ -593,7 +602,10 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     /* 6. Батарея */
     pt_battery_out bo;
     pt_battery_step(bat, i_bat, dt, &bo);
-    w->v_bus_v = bo.v_terminal_v;
+    /* T-203: vbat_v/ibat_a/cell_v_min/pt_out берутся из bo (напряжение при
+     * фактическом токе), а внутренняя шина ESC/моторов при отсечке — 0. */
+    w->v_bus_v = (bo.flags & (uint32_t)PT_BAT_FLAG_CUTOFF) != 0u ? 0.0f
+                                                                : bo.v_terminal_v;
     w->ibat_a = bo.i_a;
 
     /* 7. Сборка выхода */

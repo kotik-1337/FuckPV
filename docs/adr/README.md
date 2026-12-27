@@ -15,3 +15,4 @@
 - [ADR-041 — Внешний кэш компиляции sccache (T-109)](ADR-041-sccache-build-cache.md)
 - [ADR-042 — Авторский формат уровней YAML (dual-format) и вендоринг PyYAML](ADR-042-level-yaml-authoring.md) (локальный ID ветки `hy4-yaml-research` — `ADR-001-hy4-yaml-research`, сопоставлен при слиянии в `main`)
 - [ADR-043 — Append-only API core_powertrain: `pt_respawn_reset()` (T-202)](ADR-043-powertrain-respawn-reset.md)
+- [ADR-044 — Append-only API core_powertrain: состояние отсечки АКБ (T-203)](ADR-044-battery-cutoff-state.md)
