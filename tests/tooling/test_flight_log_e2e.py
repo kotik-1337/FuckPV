@@ -792,6 +792,70 @@ def main() -> int:
             meta = check_meta(chk, sess / "meta.json", tag, backend, segments=1)
             chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
 
+    # 11c) T-205 (F-5): crash/respawn в первые <3 с (до материализации сессии)
+    #      буферизуются и попадают в CSV/materialized-лог; два полёта подряд
+    #      дают по одной паре событий count=1 в каждом CSV, без дублей.
+    logroot = work / "logs_early_crash"
+    r = run([app, "--headless", "--scenario", "flight-log-early-crash",
+             "--frames", "720", "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=360)
+    chk.check(r.returncode == 0,
+              f"early-crash rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check(r.stdout.count("mt_app: CRASH count=1") == 2,
+              f"early-crash: CRASH count=1 x{r.stdout.count('mt_app: CRASH count=1')} (want 2)")
+    chk.check("mt_app: CRASH count=2" not in r.stdout,
+              "early-crash: crash_count not reset on second flight")
+    chk.check(r.stdout.count("mt_app: RESPAWN count=1") == 2,
+              f"early-crash: RESPAWN count=1 x{r.stdout.count('mt_app: RESPAWN count=1')} (want 2)")
+    chk.check("mt_app: RESPAWN count=2" not in r.stdout,
+              "early-crash: respawn_count not reset on second flight")
+    chk.check("flog_started=2" in r.stdout and "flog_saved=2" in r.stdout,
+              "early-crash: summary flog counters != 2/2")
+    sessions = find_sessions(logroot)
+    chk.check(len(sessions) == 2, f"early-crash: sessions={len(sessions)} (want 2)")
+    for si, sess in enumerate(sessions):
+        tag = f"early-crash[{si}]"
+        csv_path = sess / "flight.csv"
+        chk.check(csv_path.exists(), f"{tag}: flight.csv missing")
+        if not csv_path.exists():
+            continue
+        _, header, rows, raw, lines = parse_csv(csv_path)
+        chk.check(header == COLS, f"{tag}: columns")
+        chk.check(rows and rows[0]["t_ms"] == 0.0 and rows[0]["armed"] == 1.0,
+                  f"{tag}: first row not ARM/t_ms=0")
+        steps = [rows[i + 1]["t_ms"] - rows[i]["t_ms"] for i in range(len(rows) - 1)]
+        chk.check(all(s == 1 for s in steps), f"{tag}: t_ms step != 1 ({set(steps)})")
+        events = [l.lstrip("# ").strip() for l in lines if l.startswith("# event=")]
+        chk.check(sum(1 for e in events if e == "event=crash count=1") == 1,
+                  f"{tag}: crash count=1 missing/duplicated "
+                  f"({[e for e in events if 'crash' in e]})")
+        chk.check(sum(1 for e in events if e == "event=respawn count=1") == 1,
+                  f"{tag}: respawn count=1 missing/duplicated "
+                  f"({[e for e in events if 'respawn' in e]})")
+        chk.check(not any("count=2" in e for e in events),
+                  f"{tag}: stale count=2 event present")
+        ev_t = event_times(lines)
+        crash_ev = [t for k, t in ev_t if k == "crash"]
+        respawn_ev = [t for k, t in ev_t if k == "respawn"]
+        chk.check(len(crash_ev) == 1 and len(respawn_ev) == 1,
+                  f"{tag}: event_times crash={crash_ev} respawn={respawn_ev}")
+        if crash_ev and respawn_ev:
+            chk.check(crash_ev[0] < 3000.0 and respawn_ev[0] < 3000.0,
+                      f"{tag}: early events not in first 3 s "
+                      f"(crash={crash_ev[0]}, respawn={respawn_ev[0]})")
+            chk.check(crash_ev[0] < respawn_ev[0],
+                      f"{tag}: event order crash={crash_ev[0]} respawn={respawn_ev[0]}")
+        meta = check_meta(chk, sess / "meta.json", tag, backend, segments=1)
+        chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
+        chk.check(len(rows) == meta.get("duration_ms", -1) + 1,
+                  f"{tag}: rows={len(rows)} vs duration_ms={meta.get('duration_ms')} + 1")
+        if backend == "betaflight":
+            bbl = sess / "flight.bbl"
+            chk.check(bbl.exists() and bbl.stat().st_size > 1000,
+                      f"{tag}: flight.bbl missing/small")
+        else:
+            chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
+
     # 12) T-181: hot toggle настройки «Писать логи полёта» через UI (без перезапуска/CLI).
     # 12a) ON -> OFF в полёте (пауза): текущий полёт сохраняется (setting_off).
     hot = work / "hot_off"

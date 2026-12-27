@@ -89,6 +89,14 @@ typedef struct {
     float soc;              /* заряд 0..1 */
 } app_flight_log_row;
 
+/* T-205: событие, буферизованное до материализации сессии лога. after_row —
+ * число pending-строк, уже накопленных к моменту события (порядок в CSV). */
+typedef struct {
+    uint32_t after_row;
+    char name[32];
+    char detail[128];
+} app_flight_log_pending_event;
+
 typedef struct {
     app_flight_log_cfg cfg;
     int session_open;
@@ -136,6 +144,10 @@ typedef struct {
     app_flight_log_row *pending; /* буфер строк до достижения min_flight_ms */
     size_t pending_count;
     size_t pending_cap;
+    /* T-205: буфер событий crash/respawn/restart до материализации сессии. */
+    app_flight_log_pending_event *pending_events;
+    size_t pending_event_count;
+    size_t pending_event_cap;
     /* T-192: сводка телеметрии АКБ для meta.json. */
     int telemetry_seen;
     float last_vbat_v;
