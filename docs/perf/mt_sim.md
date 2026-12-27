@@ -276,3 +276,29 @@ boot-фазы). 1242 выбран по 60-с прогону при реалис�
   parity compare без peer), betaflight 78/78 (2 SKIP); `det_hover`, `det_step`,
   `det_hover_fc`, `det_hover_bf` PASS; `test_core_powertrain` 123/0,
   `test_flight_control_e2e` 215/0, `flight_log_e2e` 2844 CR / 2864 BF.
+
+## T-195 (2026-12-27): перегенерация golden после per-class тюнинга yaw 3"/5"/7"
+
+Причина: в общем профиле ADR-040 изменены yaw-параметры per-class (5" baseline:
+P 45→50, D 0→12, yaw LPF 100→120; 3": P 50→72, I 22→24, D 0→30, yaw LPF 100→150;
+7": P 48→70, D 0→30, yaw LPF 100→150) — см. `docs/acceptance/T-195-pid-rates-tuning.md`.
+Процедура ADR-040 / `docs/perf/mt_sim.md`: двойная генерация replay (byte-в-байт) + 3 replay
+(byte-в-байт), `--hash-every 100`, платформа `windows-gcc-local`:
+
+- `hover_fc` (480 000 тиков, cleanroom): replay SHA-256
+  `1625cc676dd42c08788faa4f9d14d05761b8033f66cf2eaea194f5d2e443d371`,
+  `replay_crc32=0x520e8509`, 4801 хеш, SHA-256 hashes
+  `7d40c07f3574ae92b14b6fedb619b87af3a4b2daadbd509ab0b616f307fa2792`, финальный хеш
+  **`0x56ac7eec007055d9`** (прежний `0x8f92e73dee28b9e4`; первое расхождение — тик 5300).
+- `hover_bf` (480 000 тиков, betaflight): replay SHA-256
+  `b2a366a68e7063d1a9d544e044aafaf1a6a09f9a77615de48d4937a66e0ae240`,
+  `replay_crc32=0xc95832a0`, 4801 хеш, SHA-256 hashes
+  `b13b85c17f24b706c1067bee1e9bd53cf70438af925f105ca80c8fbf3049f35bd`, финальный хеш
+  **`0x913887f9db7a6996`** (прежний `0x4afa0bb431c05c31`; первое расхождение — тик 100).
+- `hover`/`step`/`free_fall`/`terminal`/`crash` не менялись и прошли на прежних golden.
+- fixture `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована штатным
+  `test_fc_sitl_bf_msp.exe --emit`: LF SHA-256
+  `3f1543bdf7318b48e49ce97214888f7cc294333cfcbccca7e1e6358fd5b8ec2a`, `fc_sitl_bf_msp`
+  215/0 (обновлены yaw P/D/yaw_lpf в CLI `diff all`).
+- Проверка: `det_*` cleanroom 6/6 и betaflight 6/6 PASS; comparator CR↔BF fast 37/509 PASS,
+  full 105/1387 PASS, Level A/B 0; отчёт — `docs/acceptance/T-195-pid-rates-tuning.md`.

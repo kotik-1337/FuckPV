@@ -34,12 +34,12 @@ static void test_defaults(void) {
     /* BF 4.5.1 pid.h: ROLL 45/80/40/120, PITCH 47/84/46/125, YAW 45/80/0/120.
      * T-146 (ADR-040): yaw I = 20 (вместо BF-дефолта 80) — при исправленном
      * демпфировании yaw 2 1/с обеспечивает устойчивое слежение до 670 dps. */
-    CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 45.0f,
-          "pid P defaults all axes");
+    CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 50.0f,
+          "pid P defaults all axes (yaw P 50 T-195)");
     CHECK(p.pid_i[0] == 80.0f && p.pid_i[1] == 84.0f && p.pid_i[2] == 20.0f,
           "pid I defaults all axes (pitch 84, yaw 20 T-146)");
-    CHECK(p.pid_d[0] == 40.0f && p.pid_d[1] == 46.0f && p.pid_d[2] == 0.0f,
-          "pid D defaults all axes");
+    CHECK(p.pid_d[0] == 40.0f && p.pid_d[1] == 46.0f && p.pid_d[2] == 12.0f,
+          "pid D defaults all axes (yaw D 12 T-195)");
     CHECK(p.pid_ff[0] == 120.0f && p.pid_ff[1] == 125.0f && p.pid_ff[2] == 120.0f,
           "pid FF defaults all axes");
     CHECK(p.d_min[0] == 30.0f && p.d_min[1] == 34.0f && p.d_min[2] == 0.0f,
@@ -177,12 +177,12 @@ static void test_default_matrix(void) {
         CHECK(p.rate_limit[i] == 1998.0f, "matrix: profile rate_limit 1998 (T-189)");
         CHECK(p.rc_trim_us[i] == 0.0f, "matrix: rc_trim 0");
     }
-    CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 45.0f,
-          "matrix: PID P 45/47/45");
+    CHECK(p.pid_p[0] == 45.0f && p.pid_p[1] == 47.0f && p.pid_p[2] == 50.0f,
+          "matrix: PID P 45/47/50 (yaw 50 T-195)");
     CHECK(p.pid_i[0] == 80.0f && p.pid_i[1] == 84.0f && p.pid_i[2] == 20.0f,
           "matrix: PID I 80/84/20 (yaw 20 T-146)");
-    CHECK(p.pid_d[0] == 40.0f && p.pid_d[1] == 46.0f && p.pid_d[2] == 0.0f,
-          "matrix: PID D 40/46/0");
+    CHECK(p.pid_d[0] == 40.0f && p.pid_d[1] == 46.0f && p.pid_d[2] == 12.0f,
+          "matrix: PID D 40/46/12 (yaw 12 T-195)");
     CHECK(p.pid_ff[0] == 120.0f && p.pid_ff[1] == 125.0f && p.pid_ff[2] == 120.0f,
           "matrix: PID FF 120/125/120");
     CHECK(p.d_min[0] == 30.0f && p.d_min[1] == 34.0f && p.d_min[2] == 0.0f,
@@ -221,7 +221,7 @@ static void test_default_matrix(void) {
     CHECK(p.feedforward_smooth_pct == 25.0f && p.feedforward_jitter == 7.0f &&
               p.feedforward_boost == 15.0f && p.feedforward_max_rate_pct == 90.0f,
           "matrix: feedforward 25/7/15/90");
-    CHECK(p.yaw_lpf_hz == 100.0f, "matrix: yaw LPF 100");
+    CHECK(p.yaw_lpf_hz == 120.0f, "matrix: yaw LPF 120 (T-195)");
     CHECK(p.pid_sum_limit == 500.0f && p.pid_sum_limit_yaw == 400.0f,
           "matrix: pidSum limits 500/400");
     CHECK(p.iterm_limit == 400.0f && p.iterm_windup_pct == 85.0f,
@@ -488,43 +488,48 @@ static void test_t191_class_profiles(void) {
     CHECK(fc_parity_validate(&p3, err, sizeof(err)) == 0, "T-191 3in profile valid");
     CHECK(fc_parity_validate(&p7, err, sizeof(err)) == 0, "T-191 7in profile valid");
 
-    /* 3": rates 600 dps (7/60/0), PID 50/52/50 82/86/22 42/48/0, FF 125/130/125,
-     * D_MIN 32/36/0, TPA 60%, D-term 80/160/5 LPF2 160. */
+    /* 3": rates 600 dps (7/60/0), PID 50/52/72 82/86/24 42/48/30,
+     * FF 125/130/125, D_MIN 32/36/0, TPA 60%, yaw LPF 150 (T-195),
+     * D-term 80/160/5 LPF2 160. */
     CHECK(p3.rate[0] == 60.0f && p3.rate[1] == 60.0f && p3.rate[2] == 60.0f &&
               p3.rc_rate[0] == 7.0f && p3.rate_limit[0] == 1998.0f,
           "T-191 3in rates 7/60/0, limit 1998");
     CHECK(fc_parity_rates_actual_dps(0, 1.0f, &p3) > 599.9f &&
               fc_parity_rates_actual_dps(0, 1.0f, &p3) < 600.1f,
           "T-191 3in full stick = 600 dps");
-    CHECK(p3.pid_p[0] == 50.0f && p3.pid_p[1] == 52.0f && p3.pid_p[2] == 50.0f &&
-              p3.pid_i[0] == 82.0f && p3.pid_i[1] == 86.0f && p3.pid_i[2] == 22.0f &&
-              p3.pid_d[0] == 42.0f && p3.pid_d[1] == 48.0f && p3.pid_d[2] == 0.0f &&
+    CHECK(p3.pid_p[0] == 50.0f && p3.pid_p[1] == 52.0f && p3.pid_p[2] == 72.0f &&
+              p3.pid_i[0] == 82.0f && p3.pid_i[1] == 86.0f && p3.pid_i[2] == 24.0f &&
+              p3.pid_d[0] == 42.0f && p3.pid_d[1] == 48.0f && p3.pid_d[2] == 30.0f &&
               p3.pid_ff[0] == 125.0f && p3.pid_ff[1] == 130.0f && p3.pid_ff[2] == 125.0f &&
               p3.d_min[0] == 32.0f && p3.d_min[1] == 36.0f && p3.d_min[2] == 0.0f,
-          "T-191 3in PID/FF/D_MIN");
-    CHECK(p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_min_hz == 80.0f &&
-              p3.dterm_lpf_max_hz == 160.0f && p3.dterm_lpf2_hz == 160.0f,
-          "T-191 3in TPA/D-term filters");
+          "T-191/T-195 3in PID/FF/D_MIN");
+    CHECK(p3.tpa_rate_pct == 60.0f && p3.yaw_lpf_hz == 150.0f &&
+              p3.dterm_lpf_min_hz == 80.0f && p3.dterm_lpf_max_hz == 160.0f &&
+              p3.dterm_lpf2_hz == 160.0f,
+          "T-191/T-195 3in TPA/yaw/D-term filters");
 
-    /* 7": rates 550 dps (7/55/0), PID 50/52/48 90/95/25 45/50/0, FF 130/135/130,
-     * D_MIN 35/40/0, TPA 60%, gyro 200/400/5 LPF2 400, D-term 70/140/5 LPF2 140. */
+    /* 7": rates 550 dps (7/55/0), PID 50/52/70 90/95/25 45/50/30,
+     * FF 130/135/130, D_MIN 35/40/0, TPA 60%, yaw LPF 150 (T-195),
+     * gyro 200/400/5 LPF2 400, D-term 70/140/5 LPF2 140. */
     CHECK(p7.rate[0] == 55.0f && p7.rate[1] == 55.0f && p7.rate[2] == 55.0f &&
               p7.rc_rate[0] == 7.0f && p7.rate_limit[0] == 1998.0f,
           "T-191 7in rates 7/55/0, limit 1998");
     CHECK(fc_parity_rates_actual_dps(0, 1.0f, &p7) > 549.9f &&
               fc_parity_rates_actual_dps(0, 1.0f, &p7) < 550.1f,
           "T-191 7in full stick = 550 dps");
-    CHECK(p7.pid_p[0] == 50.0f && p7.pid_p[1] == 52.0f && p7.pid_p[2] == 48.0f &&
+    CHECK(p7.pid_p[0] == 50.0f && p7.pid_p[1] == 52.0f && p7.pid_p[2] == 70.0f &&
               p7.pid_i[0] == 90.0f && p7.pid_i[1] == 95.0f && p7.pid_i[2] == 25.0f &&
-              p7.pid_d[0] == 45.0f && p7.pid_d[1] == 50.0f && p7.pid_d[2] == 0.0f &&
+              p7.pid_d[0] == 45.0f && p7.pid_d[1] == 50.0f && p7.pid_d[2] == 30.0f &&
               p7.pid_ff[0] == 130.0f && p7.pid_ff[1] == 135.0f && p7.pid_ff[2] == 130.0f &&
               p7.d_min[0] == 35.0f && p7.d_min[1] == 40.0f && p7.d_min[2] == 0.0f,
-          "T-191 7in PID/FF/D_MIN");
-    CHECK(p7.tpa_rate_pct == 60.0f && p7.gyro_lpf_min_hz == 200.0f &&
-              p7.gyro_lpf_max_hz == 400.0f && p7.gyro_lpf2_hz == 400.0f &&
-              p7.dterm_lpf_min_hz == 70.0f && p7.dterm_lpf_max_hz == 140.0f &&
-              p7.dterm_lpf2_hz == 140.0f,
-          "T-191 7in TPA/gyro/D-term filters");
+          "T-191/T-195 7in PID/FF/D_MIN");
+    CHECK(p7.tpa_rate_pct == 60.0f && p7.yaw_lpf_hz == 150.0f &&
+              p7.gyro_lpf_min_hz == 200.0f && p7.gyro_lpf_max_hz == 400.0f &&
+              p7.gyro_lpf2_hz == 400.0f && p7.dterm_lpf_min_hz == 70.0f &&
+              p7.dterm_lpf_max_hz == 140.0f && p7.dterm_lpf2_hz == 140.0f,
+          "T-191/T-195 7in TPA/yaw/gyro/D-term filters");
+    CHECK(p5.pid_p[2] == 50.0f && p5.pid_d[2] == 12.0f && p5.yaw_lpf_hz == 120.0f,
+          "T-195 5in yaw tune P50/D12/LPF120");
     CHECK(memcmp(&p3, &p7, sizeof(p3)) != 0 && memcmp(&p3, &p5, sizeof(p3)) != 0 &&
               memcmp(&p7, &p5, sizeof(p7)) != 0,
           "T-191 class profiles differ 3/5/7");
@@ -583,8 +588,8 @@ static void test_known_parity_diagnostics(void) {
            "dshot=round(cmd*2047), motor_rpm=0 telemetry off / eRPM/pole_pairs on\n");
     printf("DIAG T-191 fixed: per-class profiles 3\"/5\"/7\" (canonical craft_name) and "
            "shared legacy cfg.tune apply in CR+BF; baseline 5in unchanged\n");
-    printf("DIAG T-191 remaining for T-195: tune final per-class PID/rates/FF/filters from logs; "
-           "custom feedforward_transition/averaging not in profile v1\n");
+    printf("DIAG T-195 tuned 3\"/5\"/7\" yaw: P/D (5in P50/D12/LPF120, 3in P72/I24/D30/LPF150, "
+           "7in P70/D30/LPF150); custom feedforward_transition/averaging not in profile v1\n");
     CHECK(p.throttle_boost_pct == 5.0f, "diag: profile throttle_boost_pct documented as 5");
     CHECK(p.iterm_relax == 1u && p.iterm_relax_type == 0u && p.tpa_mode == 0u,
           "diag: documented iterm_relax/tpa ADR values");

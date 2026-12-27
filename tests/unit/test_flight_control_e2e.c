@@ -421,18 +421,21 @@ static void test_class_profiles(void) {
           "T-191 backend applies 7in class profile");
     CHECK(read_applied_profile("custom-name", 0.0f, 0.0f, &pun),
           "T-191 unknown craft_name -> baseline 5in");
-    CHECK(p3.rate[0] == 60.0f && p3.pid_p[0] == 50.0f && p3.pid_i[2] == 22.0f &&
+    CHECK(p3.rate[0] == 60.0f && p3.pid_p[0] == 50.0f && p3.pid_p[2] == 72.0f &&
+              p3.pid_i[2] == 24.0f && p3.pid_d[2] == 30.0f && p3.yaw_lpf_hz == 150.0f &&
               p3.pid_ff[1] == 130.0f && p3.d_min[1] == 36.0f &&
               p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_max_hz == 160.0f,
-          "T-191 3in expected PID/rates/FF/D_MIN/TPA/filters");
-    CHECK(p7.rate[0] == 55.0f && p7.pid_p[2] == 48.0f && p7.pid_i[0] == 90.0f &&
+          "T-191/T-195 3in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p7.rate[0] == 55.0f && p7.pid_p[2] == 70.0f && p7.pid_d[2] == 30.0f &&
+              p7.yaw_lpf_hz == 150.0f && p7.pid_i[0] == 90.0f &&
               p7.pid_ff[0] == 130.0f && p7.d_min[1] == 40.0f &&
               p7.gyro_lpf_max_hz == 400.0f && p7.dterm_lpf_max_hz == 140.0f,
-          "T-191 7in expected PID/rates/FF/D_MIN/TPA/filters");
-    CHECK(p5.rate[0] == 67.0f && p5.pid_p[0] == 45.0f && p5.pid_i[2] == 20.0f &&
+          "T-191/T-195 7in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p5.rate[0] == 67.0f && p5.pid_p[0] == 45.0f && p5.pid_p[2] == 50.0f &&
+              p5.pid_i[2] == 20.0f && p5.pid_d[2] == 12.0f && p5.yaw_lpf_hz == 120.0f &&
               p5.pid_ff[0] == 120.0f && p5.d_min[0] == 30.0f &&
               p5.dterm_lpf_max_hz == 150.0f,
-          "T-191 5in baseline profile unchanged");
+          "T-191/T-195 5in baseline profile (yaw P50/D12/LPF120)");
     CHECK(pun.rate[0] == p5.rate[0] && pun.pid_p[0] == p5.pid_p[0] &&
               pun.pid_i[2] == p5.pid_i[2] && pun.pid_ff[0] == p5.pid_ff[0],
           "T-191 unknown craft_name equals 5in baseline");

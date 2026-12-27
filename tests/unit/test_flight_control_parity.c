@@ -318,9 +318,20 @@ static const fp_case g_cases[] = {
     {"r7_step_pitch_0.2", K_STEP, 1, +1, 0.20f, 0.0f, 0, 0, 8000, 0u, 0},
     {"r7_step_yaw_0.4", K_STEP, 2, +1, 0.40f, 0.0f, 0, 0, 8000, 0u, 0},
     {"r7_yaw_high_0.6", K_STEP, 2, +1, 0.60f, 0.0f, 1, 0, 8000, 0u, 0},
+    /* T-195: полный стик yaw 7" (T-193/T-194: settle 1622-1624 мс > 1.5 с). */
+    {"r7_yaw_high_1.0", K_STEP, 2, +1, 1.00f, 0.0f, 1, 0, 8000, 0u, 0},
     {"r7_sine_roll_2.0_0.50", K_SINE, 0, +1, 0.50f, 2.0f, 0, 0, 0, 0u, 0},
     {"r7_lowthr_roll_full", K_LOWTHR, 0, +1, 1.00f, 0.0f, 0, 1, 0, 1000u, 0},
     {"r7_overflow_spike", K_OVERFLOW, 0, +1, 1.00f, 0.0f, 0, 0, 0, 0u, 0},
+    /* T-195: 3" cinewhoop (preset r3_) — per-class профиль 3" в parity-матрице. */
+    {"r3_step_roll_0.2", K_STEP, 0, +1, 0.20f, 0.0f, 0, 1, 8000, 0u, 0},
+    {"r3_step_pitch_0.2", K_STEP, 1, +1, 0.20f, 0.0f, 0, 1, 8000, 0u, 0},
+    {"r3_step_yaw_0.4", K_STEP, 2, +1, 0.40f, 0.0f, 0, 1, 8000, 0u, 0},
+    {"r3_yaw_high_0.8", K_STEP, 2, +1, 0.80f, 0.0f, 1, 0, 8000, 0u, 0},
+    {"r3_yaw_high_1.0", K_STEP, 2, +1, 1.00f, 0.0f, 1, 0, 8000, 0u, 0},
+    {"r3_sine_roll_2.0_0.50", K_SINE, 0, +1, 0.50f, 2.0f, 0, 0, 0, 0u, 0},
+    {"r3_lowthr_roll_full", K_LOWTHR, 0, +1, 1.00f, 0.0f, 0, 0, 0, 1000u, 0},
+    {"r3_overflow_spike", K_OVERFLOW, 0, +1, 1.00f, 0.0f, 0, 0, 0, 0u, 0},
     /* T-201: регрессия CR<->BF после 5-го respawn: 5 циклов возмущение ->
      * fc_on_respawn, затем step-проверка roll/yaw (RMS/насыщение/overflow). */
     {"r5_respawn5_roll_0.2", K_RESPAWN, 0, +1, 0.20f, 0.0f, 0, 1, 0, 0u, 0},
@@ -340,32 +351,41 @@ static int selected(const fp_case *c) {
     return 1;
 }
 
-/* T-193: пресет сценария: 0 = дефолтный 5" freestyle, 1 = 5" Racing,
- * 2 = 7" Racing. Задаётся префиксом id ("r5_"/"r7_"), чтобы не менять
- * сигнатуру всех существующих записей матрицы. */
+/* T-193/T-195: пресет сценария: 0 = дефолтный 5" freestyle, 1 = 5" Racing,
+ * 2 = 7" Racing, 3 = 3" Cinewhoop. Задаётся префиксом id
+ * ("r5_"/"r7_"/"r3_"), чтобы не менять сигнатуру всех существующих записей. */
 static int case_preset_id(const fp_case *c) {
     if (strncmp(c->id, "r5_", 3u) == 0)
         return 1;
     if (strncmp(c->id, "r7_", 3u) == 0)
         return 2;
+    if (strncmp(c->id, "r3_", 3u) == 0)
+        return 3;
     return 0;
 }
 
 static int case_class_id(const fp_case *c) {
-    return (case_preset_id(c) == 2) ? FC_DRONE_CLASS_7IN : FC_DRONE_CLASS_5IN;
+    const int p = case_preset_id(c);
+    if (p == 2)
+        return FC_DRONE_CLASS_7IN;
+    if (p == 3)
+        return FC_DRONE_CLASS_3IN;
+    return FC_DRONE_CLASS_5IN;
 }
 
 /* T-193: загрузка Racing-пресетов (те же файлы, что у приложения/autotest).
  * Путь MT_PRESETS_DIR задаётся CMake; fallback "presets/..." для запуска из
  * корня репозитория. Результат кешируется: загрузка детерминирована. */
 static int load_racing_preset(int preset, cp_desc *out) {
-    static cp_desc cache[3];
-    static int loaded[3] = {0, 0, 0};
-    static int ok[3] = {0, 0, 0};
-    if (preset <= 0 || preset > 2)
+    static cp_desc cache[4];
+    static int loaded[4] = {0, 0, 0, 0};
+    static int ok[4] = {0, 0, 0, 0};
+    if (preset <= 0 || preset > 3)
         return 0;
     if (!loaded[preset]) {
-        const char *name = (preset == 1) ? "drone_5_racing.json" : "drone_7_racing.json";
+        const char *name = (preset == 1)   ? "drone_5_racing.json"
+                           : (preset == 2) ? "drone_7_racing.json"
+                                           : "drone_3_cinewhoop.json";
         char path[1024];
         char err[256] = {0};
         snprintf(path, sizeof(path), "%s/%s", MT_PRESETS_DIR, name);
@@ -391,7 +411,9 @@ static int load_racing_preset(int preset, cp_desc *out) {
  * ось pitch -> FRD -y. T-193: рейты берутся из per-class профиля T-191
  * (5" Racing = 7/67/0 670 dps, 7" Racing = 7/55/0 550 dps). */
 static float rate_from_stick_ex(int axis, float s, int preset) {
-    const int cls = (preset == 2) ? FC_DRONE_CLASS_7IN : FC_DRONE_CLASS_5IN;
+    const int cls = (preset == 2)   ? FC_DRONE_CLASS_7IN
+                    : (preset == 3) ? FC_DRONE_CLASS_3IN
+                                    : FC_DRONE_CLASS_5IN;
     fc_parity_profile p = fc_parity_default_for_class(cls);
     float dps = fc_parity_rates_actual_dps(axis, s, &p);
     float r = dps / FP_DEG;
@@ -576,7 +598,10 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
 
     /* T-193: газ висения/база alt-hold по классу (5" Racing 1242 мкс,
      * 7" Racing 1380 мкс — те же значения, что scripts/run_autotest_flights). */
-    const float base_us = (preset == 2) ? 1380.0f : ((preset == 1) ? 1242.0f : FP_HOVER_BASE_US);
+    const float base_us = (preset == 2)   ? 1380.0f
+                          : (preset == 1) ? 1242.0f
+                          : (preset == 3) ? 1300.0f
+                                          : FP_HOVER_BASE_US;
     const float hover_y0 = (preset > 0) ? FP_HOVER_Y0_RACING : FP_HOVER_Y0;
     float thr_cmd = base_us;
     float alt_int = 0.0f;
@@ -1116,8 +1141,10 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     memset(&fo, 0, sizeof(fo));
     int have_out = 0;
 
-    const float base_us =
-        (preset == 2) ? 1380.0f : ((preset == 1) ? 1242.0f : FP_HOVER_BASE_US);
+    const float base_us = (preset == 2)   ? 1380.0f
+                          : (preset == 1) ? 1242.0f
+                          : (preset == 3) ? 1300.0f
+                                          : FP_HOVER_BASE_US;
     const float hover_y0 = (preset > 0) ? FP_HOVER_Y0_RACING : FP_HOVER_Y0;
     float thr_cmd = base_us, alt_int = 0.0f;
     uint16_t frozen_thr = 0u;
@@ -1445,7 +1472,7 @@ static void sim_lowthr(const fp_case *c, fp_metric *m) {
     fc_sensors s;
     memset(&s, 0, sizeof(s));
     s.accel_m_s2.z = 9.80665f;
-    s.vbat_v = (preset == 2) ? 24.0f : 24.0f;
+    s.vbat_v = (preset == 3) ? 15.0f : 24.0f;
     s.ibat_a = 1.0f;
     s.valid_mask = FC_SENSOR_VALID_GYRO | FC_SENSOR_VALID_ACCEL | FC_SENSOR_VALID_VBAT |
                    FC_SENSOR_VALID_IBAT;
@@ -2069,13 +2096,18 @@ static void test_t193_profile_roundtrip(void) {
 
     /* Racing-пресеты: класс из геометрии пропеллера -> канонический craft_name,
      * тот же профиль класса, что и fc_parity_default_for_class(5in/7in). */
-    for (int preset = 1; preset <= 2; preset++) {
+    for (int preset = 1; preset <= 3; preset++) {
         cp_desc d;
         if (!init_world_ex(&d, 0, preset))
             continue;
         fc_config cfg;
         set_cfg(&d, &cfg);
-        const int expect_cls = (preset == 2) ? FC_DRONE_CLASS_7IN : FC_DRONE_CLASS_5IN;
+        const int expect_cls = (preset == 2)   ? FC_DRONE_CLASS_7IN
+                               : (preset == 3) ? FC_DRONE_CLASS_3IN
+                                               : FC_DRONE_CLASS_5IN;
+        const fc_parity_profile *expect_p = (preset == 2)   ? &p7
+                                            : (preset == 3) ? &p3
+                                                            : &p5;
         CHECK(fc_parity_class_from_craft_name(cfg.board.craft_name) == expect_cls,
               "T-193 racing preset selects canonical class craft_name");
         fc_ctx *fc = fc_create(&cfg, NULL);
@@ -2087,7 +2119,7 @@ static void test_t193_profile_roundtrip(void) {
 #else
             rc = fc_parity_cr_profile_get(fc, &got);
 #endif
-            CHECK(rc == 0 && profile_core_equal(&got, expect_cls == FC_DRONE_CLASS_7IN ? &p7 : &p5),
+            CHECK(rc == 0 && profile_core_equal(&got, expect_p),
                   "T-193 racing preset applies common class profile");
             fc_destroy(fc);
         }
