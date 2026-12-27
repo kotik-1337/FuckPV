@@ -222,9 +222,9 @@ void bf_host_parity_mixer_get(uint8_t *mixer_type, uint8_t *mixer_mode);
 /* T-190: feedforward_transition/averaging фактические PG (профиль v1 не
  * содержит этих полей; parity apply фиксирует дефолты BF 0/0 = OFF). */
 void bf_host_parity_feedforward_get(uint8_t *transition, uint8_t *averaging);
-/* T-190: фактическое состояние internal gyroOverflowDetected() BF
- * (latch 0.98*FSR trigger / 0.925*FSR 50ms reset, синхронизирован с IMU-моделью
- * и текущим FC_STATUS_GYRO_OVERFLOW). 1 = обнаружено. */
+/* T-190/T-204: фактическое состояние internal gyroOverflowDetected() BF
+ * (устойчивый 13-тиковый триггер >0.98*FSR / 0.925*FSR 50ms reset,
+ * синхронизирован с IMU-моделью и текущим FC_STATUS_GYRO_OVERFLOW). 1 = обнаружено. */
 int bf_host_gyro_overflow_detected(void);
 /* T-190: CRSF 11-bit кодирование/декодирование (тест квантования и deadband). */
 uint16_t bf_host_crsf_encode_us(uint16_t us);
