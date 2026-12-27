@@ -1242,6 +1242,11 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME app_flight_replay_unit COMMAND test_app_flight_replay
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  # T-208: self-test сравнения BF<->CR replay-логов и контракта статуса FC.
+  add_test(NAME replay_log_compare_selftest
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_compare_replay_logs.py"
+            --script "${CMAKE_SOURCE_DIR}/scripts/compare_replay_logs.py")
+  set_tests_properties(replay_log_compare_selftest PROPERTIES LABELS "fast;parity" TIMEOUT 60)
   # T-151: сравнение CSV-лога с Betaflight Blackbox (.bbl), stdlib Python.
   add_test(NAME flight_log_compare_selftest
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_log_compare.py"

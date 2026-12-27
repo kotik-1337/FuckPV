@@ -144,6 +144,38 @@ int main(void) {
     CHECK(strcmp(sha, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
           "sha256 abc vector");
 
+    /* T-208: контракт статуса BF<->CR (ARMED|GYRO_OVERFLOW, overflow — бит 0x80). */
+    {
+        CHECK(app_flight_replay_status_normalize(0x00000015u) == 0x01u,
+              "status normalize BF base 0x15 -> ARMED");
+        CHECK(app_flight_replay_status_normalize(0x00000001u) == 0x01u,
+              "status normalize CR base 0x01 -> ARMED");
+        CHECK(app_flight_replay_status_normalize(0x00000095u) == 0x81u,
+              "status normalize BF overflow 0x95 -> 0x81");
+        CHECK(app_flight_replay_status_normalize(0x00000081u) == 0x81u,
+              "status normalize CR overflow 0x81 -> 0x81");
+        CHECK(app_flight_replay_status_normalize(0x00000010u) == 0x00u,
+              "status normalize MSP-only -> 0");
+        CHECK(app_flight_replay_status_has_overflow(0x95u) == 1,
+              "status overflow bit 0x80 in BF 0x95");
+        CHECK(app_flight_replay_status_has_overflow(0x81u) == 1,
+              "status overflow bit 0x80 in CR 0x81");
+        CHECK(app_flight_replay_status_has_overflow(0x15u) == 0,
+              "status no overflow in BF 0x15");
+        CHECK(app_flight_replay_status_has_overflow(0x01u) == 0,
+              "status no overflow in CR 0x01");
+        CHECK(app_flight_replay_status_equivalent(0x95u, 0x81u) == 1,
+              "BF 0x95 equivalent to CR 0x81");
+        CHECK(app_flight_replay_status_equivalent(0x15u, 0x01u) == 1,
+              "BF base 0x15 equivalent to CR base 0x01");
+        CHECK(app_flight_replay_status_equivalent(0x95u, 0x15u) == 0,
+              "BF overflow 0x95 NOT equivalent to BF base 0x15 (no masking)");
+        CHECK(app_flight_replay_status_equivalent(0x81u, 0x01u) == 0,
+              "CR overflow 0x81 NOT equivalent to CR base 0x01 (no masking)");
+        CHECK(app_flight_replay_status_equivalent(0x04u, 0x10u) == 1,
+              "capability bits ignored in parity equivalence");
+    }
+
     /* 2) Подготовка синтетической BF-сессии. */
     snprintf(sess, sizeof(sess), "%s/session_a", root);
     T_MKDIR(sess);

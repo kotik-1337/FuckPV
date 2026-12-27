@@ -369,6 +369,39 @@ def main() -> int:
             chk.check(not any(float(r["soc"]) > 0.9 for r in low_rows[1:]),
                       "low_soc: CR soc never jumps to full charge")
 
+    # 5c) T-208: контракт статуса CR-лога: normalized (ARMED|GYRO_OVERFLOW=0x81)
+    # совпадает с BF 0x15->0x01; overflow считается по биту 0x80, literal 0x95 у CR
+    # не используется (0x81), capability-биты BLACKBOX/MSP не маскируют overflow.
+    if rows1:
+        mism = 0
+        bad_norm = set()
+        ovf_bit = 0
+        ovf_81 = 0
+        ovf_95 = 0
+        for row in rows1:
+            try:
+                st = int(row["status"], 0)
+            except (KeyError, ValueError):
+                mism += 1
+                continue
+            norm = st & 0x81
+            bad_norm.add(norm)
+            armed = 1 if float(row["armed"]) >= 0.5 else 0
+            if (st & 0x01) != armed:
+                mism += 1
+            if st & 0x80:
+                ovf_bit += 1
+            if st == 0x81:
+                ovf_81 += 1
+            if st == 0x95:
+                ovf_95 += 1
+        chk.check(mism == 0, f"status: ARMED bit mismatches armed column ({mism})")
+        chk.check(bad_norm <= {0x00, 0x01, 0x81},
+                  f"status: normalized values={sorted(hex(v) for v in bad_norm)}")
+        chk.check(ovf_95 == 0, f"status: CR literal 0x95 samples={ovf_95} want 0")
+        chk.check(ovf_bit == ovf_81,
+                  f"status: overflow by bit 0x80={ovf_bit} vs literal 0x81={ovf_81}")
+
     # 6) Исходные BF-логи по-прежнему не изменены.
     chk.check(src_csv.read_bytes() == src_bytes, "final: source flight.csv changed")
     chk.check(src_meta.read_bytes() == src_meta_bytes, "final: source meta.json changed")

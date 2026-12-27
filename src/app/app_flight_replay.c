@@ -910,6 +910,18 @@ const app_flight_replay_sample *app_flight_replay_at(const app_flight_replay *rp
     return &rp->samples[lo];
 }
 
+uint32_t app_flight_replay_status_normalize(uint32_t status_flags) {
+    return status_flags & APP_FLIGHT_REPLAY_STATUS_NORMALIZED_MASK;
+}
+
+int app_flight_replay_status_has_overflow(uint32_t status_flags) {
+    return (status_flags & 0x80u) != 0u ? 1 : 0;
+}
+
+int app_flight_replay_status_equivalent(uint32_t a, uint32_t b) {
+    return app_flight_replay_status_normalize(a) == app_flight_replay_status_normalize(b) ? 1 : 0;
+}
+
 int app_flight_replay_resolve_asset(const char *source_path, const char *asset_dir, char *out,
                                     size_t cap) {
     char norm[APP_FLIGHT_REPLAY_COL_MAX];
