@@ -918,10 +918,19 @@ if(MT_BUILD_TESTS)
   add_executable(test_flight_control_parity
     tests/unit/test_flight_control_parity.c
     src/app/mt_sim_fc.c
-    src/app/mt_default_desc.c)
+    src/app/mt_default_desc.c
+    src/app/mt_preset.c)
   target_include_directories(test_flight_control_parity PRIVATE
     src/app src/core/math src/fc_sitl)
-  target_link_libraries(test_flight_control_parity PRIVATE fc_sitl core_physics core_math)
+  target_link_libraries(test_flight_control_parity PRIVATE
+    fc_sitl core_physics core_powertrain core_math)
+  target_compile_definitions(test_flight_control_parity PRIVATE
+    MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets")
+  if(MT_FC_BACKEND STREQUAL "betaflight")
+    # T-193: в BF-сборке fc_parity.c не входит в fc_sitl (только cleanroom);
+    # тесту нужны per-class профиль/рейты (fc_parity_default_for_class и др.).
+    target_sources(test_flight_control_parity PRIVATE src/fc_sitl/fc_parity.c)
+  endif()
   set_target_properties(test_flight_control_parity PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(NOT MSVC)
@@ -965,6 +974,14 @@ if(MT_BUILD_TESTS)
       --b "${MT_PARITY_PEER_BIN}")
   set_tests_properties(flight_control_parity_compare PROPERTIES
     LABELS "slow;parity" SKIP_RETURN_CODE 77 TIMEOUT 300)
+  # T-193: self-test логики компаратора CR<->BF (новые сценарии double-step,
+  # low-throttle/airmode-off, overflow 0x95, Racing-метрики) без peer-бинаря.
+  add_test(NAME flight_control_parity_compare_selftest
+    COMMAND ${Python3_EXECUTABLE}
+      "${CMAKE_SOURCE_DIR}/tests/tooling/test_compare_flight_parity.py"
+      --script "${CMAKE_SOURCE_DIR}/tests/tooling/compare_flight_parity.py")
+  set_tests_properties(flight_control_parity_compare_selftest PROPERTIES
+    LABELS "fast;parity" TIMEOUT 60)
 
   if(MT_FC_BACKEND STREQUAL "betaflight")
     add_executable(test_fc_sitl_bf_smoke tests/unit/test_fc_sitl_bf_smoke.c)
