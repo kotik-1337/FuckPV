@@ -311,3 +311,31 @@ relative/Level B и остальные абсолютные проверки н�
   — 37/0: craft_name по геометрии; `test_flight_control_e2e` — 226/0 CR/BF: применение
   профиля класса и tune реальным FC. Компаратор CR↔BF: fast 133 PASS / full 560 PASS,
   Level A 0 / Level B 0; `det_*`, `replay_v1_v2` PASS (golden не перегенерировались).
+
+## T-193 — расширение parity-тестов и CI-гейтов (2026-12-27)
+
+- **Профиль/ABI/поведение не менялись:** изменения только в тестах, компараторе, CMake/ctest,
+  CI-workflow и отчётах; `include/mt_api/*`, `src/`, golden и параметры профиля ADR-040
+  (включая per-class T-191) не затронуты.
+- **Parity-матрица `test_flight_control_parity`:** 58 → 90 сценариев (fast 16 → 31): double-step
+  0.2→0.4 по roll/pitch/yaw; полные стики roll/pitch s=1.0; yaw на пределе/выше 3.6 рад/с
+  (0.53/0.55); низкий газ + полный стик/airmode-off (моторы/микс/dshot); GYRO_OVERFLOW/0x95
+  (1980 dps >0.98·FSR, latch ~50 мс, PID zero/active); 5"/7" Racing на реальных пресетах
+  (`presets/drone_{5,7}_racing.json`) с общим per-class профилем T-191 и парными метриками
+  gyro tracking/yaw/saturation/overflow/моторов/газа/vbat/ibat. Для Racing-манёвров roll/pitch
+  step = 0.2 и стартовая высота 40 м (в Acro при фиксированном газе наклон после release
+  теряет высоту; это геометрия стенда, не расхождение CR↔BF).
+- **Компаратор:** kind 6/7/8, sat=2 и Racing-метрики; допуски Level A/B T-133/T-146 не
+  ослаблены. Добавлен deterministic self-test логики компаратора
+  (`tests/tooling/test_compare_flight_parity.py`, ctest `flight_control_parity_compare_selftest`).
+  Per-class/tune/замена классов проверены e2e readback реального FC CR/BF.
+- **CI:** в `.github/workflows/betaflight.yml` (Linux и Windows) добавлен реальный CR↔BF
+  compare-гейт: сборка cleanroom peer-бинаря `test_flight_control_parity` (без SDL/GL) и запуск
+  `compare_flight_parity.py --fast` + full. `ci.yml` default ctest гоняет новые parity fast и
+  self-test; compare без peer штатно Skipped (77).
+- **Результаты (Windows, clang-cl):** CR fast 31/116/0, BF fast 31/146/0; full CR 90/291/0,
+  BF 90/380/0; compare fast 360 PASS / full 1059 PASS, Level A 0 / Level B 0; `test_fc_parity`
+  128391/0; e2e 226/0; BF smoke 234/0; ctest cleanroom 7/7, BF 8/8; гейты
+  `check_deps/flags/symbols/mojibake` OK. Реальных дефектов паритета новые сценарии не выявили;
+  7" yaw 1.0 settle 1622–1624 мс > 1.5 с при идентичном CR/BF и ручные 5"/7" Racing 0.4 —
+  остаток для T-194/T-195. Подробно — `docs/acceptance/T-193-parity-tests-ci.md`.

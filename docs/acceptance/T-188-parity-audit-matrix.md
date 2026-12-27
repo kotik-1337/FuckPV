@@ -178,6 +178,33 @@ cmake --build build/windows-clangcl --target test_fc_parity test_fc_sitl_bf_smok
 - **Фикстура/e2e (ревью T-190):** `tests/fixtures/bf_configurator_e2e_transcript.hex` обновлена штатным `--emit`; diff с прежней фикстурой — только ожидаемые строки CLI `diff all`: `feature -AIRMODE` (airmode-off по умолчанию, T-160/PO) и `set simplified_{gyro,pids,dterm}_* = OFF` (T-189 simplified_tuning off). Регрессии протокола нет; `fc_sitl_bf_msp` 215/0, `fc_sitl_bf_osd_bb` 236/0.
 - **Остатки для T-191/T-193:** per-class PID/rates/tune (`cfg.tune`) — **выполнено в T-191** (см. §10); кастомные `feedforward_transition`/`feedforward_averaging` (не входят в профиль v1), расширение parity-матрицы ступенек/синуса/дабл-степа и CI-гейтов — T-193.
 
+## T-193 — расширение parity-тестов и CI-гейтов (выполнено)
+
+Ветка `task/T-193-parity-tests-ci`; отчёт — `docs/acceptance/T-193-parity-tests-ci.md`.
+Production-код, профиль ADR-040, `include/mt_api/*` и golden не менялись.
+
+- **Матрица `test_flight_control_parity`:** 58 → **90 сценариев** (fast 16 → **31**): double-step 0.2→0.4
+  по roll/pitch/yaw, полные стики roll/pitch (s=1.0), yaw на пределе/выше 3.6 рад/с (0.53/0.55),
+  низкий газ + полный стик/airmode-off, GYRO_OVERFLOW/0x95 (1980 dps latch ~50 мс, PID zero/active),
+  5"/7" Racing на реальных пресетах (`presets/drone_{5,7}_racing.json`, per-class T-191) с метриками
+  gyro tracking/yaw/saturation/overflow/моторов/газа/vbat/ibat. В JSON добавлены `class_id/preset_id`
+  и метрики моторов/питания/overflow.
+- **Компаратор `compare_flight_parity.py`:** kind 6/7/8, sat=2 и парные Racing-допуски (class/preset,
+  overflow 0x95=0 в норме, motor_mean/spread/per-motor ≤0.03, dshot_max ≤64, saturation ticks,
+  vbat ≤0.15 В, ibat ≤max(3 A;10%) / max(2 A;10%)); существующие Level A/B допуски не ослаблены.
+  Добавлен self-test `tests/tooling/test_compare_flight_parity.py` (ctest
+  `flight_control_parity_compare_selftest`, 21/0).
+- **Per-class/tune round-trip e2e:** readback реального FC для 3/5/7, Racing-пресеты → класс,
+  legacy tune (×2 PID axis0 / ×0.5 LPF) одинаково CR/BF, замена класса 7in→5in→3in→5in без утечек.
+- **CI:** в `betaflight.yml` Linux/Windows добавлена сборка cleanroom peer-цели и реальный
+  `compare_flight_parity.py --fast` + full; в default ctest новых тестов/сирот нет.
+- **Проверки:** CR fast 31/116/0, BF fast 31/146/0; full CR 90/291/0, BF 90/380/0; compare fast
+  360 PASS / full 1059 PASS, Level A 0 / Level B 0; `test_fc_parity` 128391/0; e2e 226/0; BF smoke
+  234/0; ctest cleanroom 7/7, BF 8/8 (compare_fast Skipped 77 без peer); гейты
+  `check_deps/flags/symbols/mojibake` OK; `py_compile` OK. Реальных дефектов паритета не выявлено;
+  остатки (7" yaw 1.0 settle 1622–1624 мс > 1.5 с при идентичном CR/BF, Racing 0.4 в Acro и ручные
+  логи) — T-194/T-195.
+
 ## 10. T-191 — per-class профиль PID/rates/tune (выполнено)
 
 Ветка `task/T-191-per-class-tune`; production-код `src/fc_sitl/`, `src/app/mt_sim_fc.c`, `src/app/mt_app.c`, приватные заголовки и тесты обновлены; `include/mt_api/*` не менялся.
