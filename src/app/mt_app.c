@@ -149,6 +149,7 @@ typedef enum {
     SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
     SCEN_FLIGHT_LOG_CYCLE, /* T-182: ARM->DISARM->ARM->DISARM (два полёта) */
     SCEN_FLIGHT_LOG_CYCLE_CRASH, /* T-192: два полёта с крэшем/респавном (сброс счётчиков) */
+    SCEN_FLIGHT_LOG_EARLY_CRASH, /* T-205: два полёта с crash/respawn в первые <3 с */
     SCEN_FLIGHT_LOG_SHORT, /* T-182: короткий полёт < 3 с (не сохраняется) */
     SCEN_FLIGHT_LOG_HOT,   /* T-181/T-182: горячее ВЫКЛ настройки в полёте */
     SCEN_FLIGHT_LOG_HOT_ON, /* T-181/T-182: горячее ВКЛ настройки в полёте */
@@ -2064,6 +2065,8 @@ static const char *scenario_name(app_scenario s) {
         return "flight-log-cycle";
     case SCEN_FLIGHT_LOG_CYCLE_CRASH:
         return "flight-log-cycle-crash";
+    case SCEN_FLIGHT_LOG_EARLY_CRASH:
+        return "flight-log-early-crash";
     case SCEN_FLIGHT_LOG_SHORT:
         return "flight-log-short";
     case SCEN_FLIGHT_LOG_HOT:
@@ -2156,6 +2159,7 @@ static int scenario_default_frames(app_scenario s) {
     case SCEN_FLIGHT_LOG_CYCLE:
         return 560;
     case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+    case SCEN_FLIGHT_LOG_EARLY_CRASH:
         return 720;
     case SCEN_FLIGHT_LOG_SHORT:
         return 180;
@@ -4510,6 +4514,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
      * жизненного цикла лога (цикл из двух полётов, короткий полёт, hot-toggle). */
     if ((ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_SHORT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT_ON ||
@@ -4527,8 +4532,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                 thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
             }
         } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
-                   ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH) {
-            const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH);
+                   ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH ||
+                   ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH) {
+            const int early = (ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH);
+            const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH || early);
             const uint64_t hold = crash ? 36000ull : arm_hold; /* 4.5 с для крэш-цикла */
             uint64_t p = hold;
             int in_flight = 0;
@@ -4546,8 +4553,11 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                     thr = 1000u; /* ARM: нулевой газ */
                 } else if (crash) {
                     /* T-192: короткий импульс полного газа на ~3.0 с (сессия лога
-                     * уже материализована), затем падение/крэш/авто-респавн. */
-                    thr = (p >= 24000ull && p < 24600ull) ? 2000u : 1000u;
+                     * уже материализована), затем падение/крэш/авто-респавн.
+                     * T-205: early — импульс на ~1.0 с, crash и respawn приходятся
+                     * на первые <3 с, до материализации сессии, а полёт длится 4.5 с. */
+                    const uint64_t pulse = early ? 8000ull : 24000ull;
+                    thr = (p >= pulse && p < pulse + 600ull) ? 2000u : 1000u;
                 } else {
                     thr = (uint16_t)ctx->opt.throttle_us;
                 }
@@ -5865,6 +5875,7 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         break;
     case SCEN_FLIGHT_LOG_CYCLE:
     case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+    case SCEN_FLIGHT_LOG_EARLY_CRASH:
     case SCEN_FLIGHT_LOG_SHORT:
         keys = g_keys_flight_log_cycle;
         n = sizeof(g_keys_flight_log_cycle) / sizeof(g_keys_flight_log_cycle[0]);
@@ -6370,6 +6381,9 @@ static int parse_scenario(const char *s, app_scenario *out) {
     else if (strcmp(s, "flight-log-cycle-crash") == 0 ||
              strcmp(s, "flight_log_cycle_crash") == 0)
         *out = SCEN_FLIGHT_LOG_CYCLE_CRASH;
+    else if (strcmp(s, "flight-log-early-crash") == 0 ||
+             strcmp(s, "flight_log_early_crash") == 0)
+        *out = SCEN_FLIGHT_LOG_EARLY_CRASH;
     else if (strcmp(s, "flight-log-short") == 0 || strcmp(s, "flight_log_short") == 0)
         *out = SCEN_FLIGHT_LOG_SHORT;
     else if (strcmp(s, "flight-log-hot") == 0 || strcmp(s, "flight_log_hot") == 0)

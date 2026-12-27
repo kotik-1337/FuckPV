@@ -462,6 +462,43 @@ static void fl_pending_free(app_flight_log *fl) {
     }
     fl->pending_count = 0u;
     fl->pending_cap = 0u;
+    if (fl->pending_events) {
+        free(fl->pending_events);
+        fl->pending_events = NULL;
+    }
+    fl->pending_event_count = 0u;
+    fl->pending_event_cap = 0u;
+}
+
+/* T-205: буферизация события до материализации сессии (fp ещё не открыт). */
+static int fl_pending_event_push(app_flight_log *fl, const char *name, const char *detail) {
+    app_flight_log_pending_event *ev;
+    if (!fl || !name || !name[0])
+        return 0;
+    if (fl->pending_event_count >= fl->pending_event_cap) {
+        size_t ncap = fl->pending_event_cap ? fl->pending_event_cap * 2u : 16u;
+        app_flight_log_pending_event *np =
+            (app_flight_log_pending_event *)realloc(fl->pending_events, ncap * sizeof(*np));
+        if (!np)
+            return 0;
+        fl->pending_events = np;
+        fl->pending_event_cap = ncap;
+    }
+    ev = &fl->pending_events[fl->pending_event_count++];
+    memset(ev, 0, sizeof(*ev));
+    ev->after_row = (uint32_t)fl->pending_count;
+    snprintf(ev->name, sizeof(ev->name), "%s", name);
+    snprintf(ev->detail, sizeof(ev->detail), "%s", detail ? detail : "");
+    return 1;
+}
+
+static void fl_write_event_line(FILE *fp, const char *name, const char *detail) {
+    if (!fp || !name || !name[0])
+        return;
+    if (detail && detail[0])
+        fprintf(fp, "# event=%s %s\n", name, detail);
+    else
+        fprintf(fp, "# event=%s\n", name);
 }
 
 static int fl_pending_push(app_flight_log *fl, const app_flight_log_row *row) {
@@ -534,12 +571,19 @@ int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row) {
 }
 
 void app_flight_log_event(app_flight_log *fl, const char *name, const char *detail) {
-    if (!fl || !fl->fp || !fl->segment_open || !name || !name[0])
+    if (!fl || !name || !name[0])
         return;
-    if (detail && detail[0])
-        fprintf(fl->fp, "# event=%s %s\n", name, detail);
-    else
-        fprintf(fl->fp, "# event=%s\n", name);
+    if (!fl->cfg.csv_enabled)
+        return;
+    /* T-205: до материализации сессии (fp=NULL) события копим в pending-буфере,
+     * чтобы crash/respawn/restart первых <3 с попали в итоговый CSV. */
+    if (fl->flight_open && !fl->flight_saved) {
+        (void)fl_pending_event_push(fl, name, detail);
+        return;
+    }
+    if (!fl->fp || !fl->segment_open)
+        return;
+    fl_write_event_line(fl->fp, name, detail);
 }
 
 void app_flight_log_segment_end(app_flight_log *fl, const char *reason) {
@@ -587,9 +631,19 @@ static int fl_materialize(app_flight_log *fl) {
             return 0;
     }
     if (fl->cfg.csv_enabled && !fl->fp) {
+        size_t ev = 0u;
         if (!app_flight_log_segment_begin(fl, NULL))
             return 0;
+        /* T-205: строки и события первых <3 с выводим в исходном порядке
+         * (событие пишется после after_row строк, накопленных к его моменту). */
         for (i = 0u; i < fl->pending_count; i++) {
+            while (ev < fl->pending_event_count &&
+                   fl->pending_events[ev].after_row <= (uint32_t)i) {
+                if (fl->fp && fl->segment_open)
+                    fl_write_event_line(fl->fp, fl->pending_events[ev].name,
+                                        fl->pending_events[ev].detail);
+                ev++;
+            }
             if (fl->limit_reached)
                 break;
             if (fl->rows_segment >= fl->cfg.max_rows) {
@@ -597,6 +651,12 @@ static int fl_materialize(app_flight_log *fl) {
                 break;
             }
             (void)app_flight_log_sample(fl, &fl->pending[i]);
+        }
+        while (ev < fl->pending_event_count) {
+            if (fl->fp && fl->segment_open)
+                fl_write_event_line(fl->fp, fl->pending_events[ev].name,
+                                    fl->pending_events[ev].detail);
+            ev++;
         }
         if (fl->fp)
             fflush(fl->fp);
@@ -623,6 +683,7 @@ int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *i
     fl->flight_saved = 0;
     fl->flight_pending_limit = 0;
     fl->pending_count = 0u;
+    fl->pending_event_count = 0u;
     fl->limit_reached = 0;
     fl->limit_warned = 0;
     fl->flight_duration_ms = 0u;

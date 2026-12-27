@@ -115,6 +115,61 @@ static int count_data_rows(const char *path) {
     return n;
 }
 
+static int count_occurrences(const char *path, const char *needle) {
+    FILE *f = fopen(path, "rb");
+    char line[2048];
+    int n = 0;
+    if (!f || !needle || !needle[0]) {
+        if (f)
+            fclose(f);
+        return -1;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        if (strstr(line, needle) != NULL)
+            n++;
+    }
+    fclose(f);
+    return n;
+}
+
+/* T-205: номер строки события и t_ms последней строки данных до него. */
+static int event_line_and_last_t(const char *path, const char *needle, uint64_t *last_t_before) {
+    FILE *f = fopen(path, "rb");
+    char line[2048];
+    int line_no = 0;
+    uint64_t last_t = 0u;
+    int seen_header = 0;
+    if (!f || !needle || !needle[0]) {
+        if (f)
+            fclose(f);
+        return -1;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        line_no++;
+        if (line[0] == '#') {
+            if (strstr(line, needle) != NULL) {
+                fclose(f);
+                if (last_t_before)
+                    *last_t_before = last_t;
+                return line_no;
+            }
+            continue;
+        }
+        if (!seen_header) {
+            seen_header = 1;
+            continue;
+        }
+        if (line[0] >= '0' && line[0] <= '9') {
+            char *end = NULL;
+            unsigned long long v = strtoull(line, &end, 10);
+            if (end && *end == ',')
+                last_t = (uint64_t)v;
+        }
+    }
+    fclose(f);
+    return -1;
+}
+
 static int file_contains(const char *path, const char *needle) {
     FILE *f = fopen(path, "rb");
     char buf[4096];
@@ -558,6 +613,182 @@ int main(void) {
         CHECK(file_contains(meta, "\"segments\": 2"), "restartseg: meta segments=2");
         app_flight_log_close(&fl);
         remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 12) T-205: crash/respawn до порога 3 с буферизуются и попадают в CSV
+     *     в правильном порядке, если полёт в итоге достигает min_flight_ms. */
+    {
+        char root[400];
+        char dir[1300];
+        char csv[1400];
+        uint64_t crash_t = 0u;
+        uint64_t respawn_t = 0u;
+        uint64_t restart_t = 0u;
+        int crash_line;
+        int respawn_line;
+        int restart_line;
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "early: begin");
+        for (i = 1; i <= 2999; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            if (i == 1000)
+                app_flight_log_event(&fl, "crash", "count=1");
+            if (i == 1500)
+                app_flight_log_event(&fl, "respawn", "count=1");
+            if (i == 1800)
+                app_flight_log_event(&fl, "restart", NULL);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "early: sample pre");
+        }
+        CHECK(fl.session_open == 0 && fl.session_dir[0] == '\0',
+              "early: events materialized session before threshold");
+        CHECK(fl.pending_event_count == 3, "early: events not buffered");
+        {
+            app_flight_log_row r = make_row(3000u);
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "early: sample threshold");
+        }
+        CHECK(fl.session_open == 1 && fl.segment_open == 1, "early: session at 3000 ms");
+        CHECK(fl.pending_count == 0 && fl.pending_event_count == 0 && fl.pending_events == NULL,
+              "early: pending buffers not flushed");
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        snprintf(csv, sizeof(csv), "%s", fl.csv_path);
+        CHECK(count_occurrences(csv, "# event=crash count=1") == 1,
+              "early: crash count=1 missing/duplicated in CSV");
+        CHECK(count_occurrences(csv, "# event=respawn count=1") == 1,
+              "early: respawn count=1 missing/duplicated in CSV");
+        CHECK(count_occurrences(csv, "# event=restart") == 1,
+              "early: restart missing/duplicated in CSV");
+        crash_line = event_line_and_last_t(csv, "# event=crash count=1", &crash_t);
+        respawn_line = event_line_and_last_t(csv, "# event=respawn count=1", &respawn_t);
+        restart_line = event_line_and_last_t(csv, "# event=restart", &restart_t);
+        CHECK(crash_line > 0 && respawn_line > 0 && restart_line > 0,
+              "early: event lines not found");
+        CHECK(crash_line < respawn_line && respawn_line < restart_line,
+              "early: event order corrupted");
+        CHECK(crash_t == 999u && respawn_t == 1499u && restart_t == 1799u,
+              "early: events not placed before current tick rows");
+        CHECK(count_data_rows(csv) == 3001, "early: first 3 s rows lost");
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "early: saved");
+        app_flight_log_close(&fl);
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
+    /* 13) T-205: короткий полёт <3 с с ранними crash/respawn не материализуется,
+     *     события из pending-буфера отбрасываются без утечки. */
+    {
+        char root[400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "early-short: begin");
+        for (i = 1; i < 2500; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            if (i == 500)
+                app_flight_log_event(&fl, "crash", "count=1");
+            if (i == 850)
+                app_flight_log_event(&fl, "respawn", "count=1");
+            CHECK(app_flight_log_flight_sample(&fl, &r) == 1, "early-short: sample");
+        }
+        CHECK(fl.pending_event_count == 2, "early-short: events not buffered");
+        CHECK(fl.session_open == 0 && fl.session_dir[0] == '\0',
+              "early-short: session materialized before 3 s");
+        CHECK(app_flight_log_flight_end(&fl, 2499u, "disarm") == 0,
+              "early-short: not saved");
+        CHECK(fl.pending_event_count == 0 && fl.pending_events == NULL &&
+                  fl.pending_count == 0 && fl.pending == NULL,
+              "early-short: pending memory not released");
+        CHECK(!fl.flight_open && !fl.session_open, "early-short: flags after discard");
+        app_flight_log_close(&fl);
+    }
+
+    /* 14) T-205: несколько полётов с ранними событиями — каждая сессия пишет
+     *     свои crash/respawn ровно один раз, без переноса/дублей. */
+    {
+        char root[400];
+        char dir1[1300];
+        char dir2[1300];
+        char csv1[1400];
+        char csv2[1400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "early-multi: begin1");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            if (i == 1000)
+                app_flight_log_event(&fl, "crash", "count=1");
+            if (i == 1500)
+                app_flight_log_event(&fl, "respawn", "count=1");
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        snprintf(csv1, sizeof(csv1), "%s", fl.csv_path);
+        snprintf(dir1, sizeof(dir1), "%s", fl.session_dir);
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "early-multi: end1");
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "early-multi: begin2");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            if (i == 1000)
+                app_flight_log_event(&fl, "crash", "count=1");
+            if (i == 1500)
+                app_flight_log_event(&fl, "respawn", "count=1");
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        snprintf(csv2, sizeof(csv2), "%s", fl.csv_path);
+        snprintf(dir2, sizeof(dir2), "%s", fl.session_dir);
+        CHECK(app_flight_log_flight_end(&fl, 3500u, "disarm") == 1, "early-multi: end2");
+        CHECK(strcmp(dir1, dir2) != 0, "early-multi: same dir for two flights");
+        CHECK(count_occurrences(csv1, "# event=crash count=1") == 1,
+              "early-multi: flight1 crash missing/duplicated");
+        CHECK(count_occurrences(csv1, "# event=respawn count=1") == 1,
+              "early-multi: flight1 respawn missing/duplicated");
+        CHECK(count_occurrences(csv2, "# event=crash count=1") == 1,
+              "early-multi: flight2 crash missing/duplicated");
+        CHECK(count_occurrences(csv2, "# event=respawn count=1") == 1,
+              "early-multi: flight2 respawn missing/duplicated");
+        CHECK(count_occurrences(csv2, "count=2") == 0,
+              "early-multi: stale count=2 in flight2");
+        app_flight_log_close(&fl);
+        remove_session_dir(dir1);
+        remove_session_dir(dir2);
         remove_root(root);
     }
 
