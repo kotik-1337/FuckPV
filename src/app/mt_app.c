@@ -37,6 +37,7 @@
 #include "app_fps_window.h"
 #include "app_flight_log.h"
 #include "app_flight_replay.h"
+#include "cp_world_battery.h" /* T-207: private battery restore hook */
 #include "app_settings.h"
 #include "app_ui_assets.h"
 #include "platform_hid_internal.h"
@@ -466,6 +467,7 @@ typedef struct {
     int replay_active;
     int replay_done;
     uint64_t replay_arm_tick;
+    int replay_battery_applied; /* T-207: начальное состояние АКБ применено */
 } app_ctx;
 
 static void app_hid_safe_rc(mt_rc_frame *rf);
@@ -2548,6 +2550,37 @@ static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input
     }
 }
 
+/* T-207: восстановить начальное состояние АКБ BF-лога из первой строки
+ * source CSV при создании мира replay. Состояние предкомпенсируется на
+ * idle-период до ARM (MT_APP_SCEN_ARM_TICKS), поэтому к строке t_ms=0 CR
+ * совпадает с исходным BF-логом; для полного заряда поведение равно pt_reset.
+ * Без данных первой строки CR стартует как раньше (полный заряд). */
+static void app_replay_apply_battery_state(app_ctx *ctx) {
+    float pre_idle_s;
+    if (!ctx || ctx->replay_battery_applied)
+        return;
+    ctx->replay_battery_applied = 1;
+    if (!ctx->sim.world || !ctx->replay_active || !ctx->replay.has_initial_soc)
+        return;
+    pre_idle_s = (float)MT_APP_SCEN_ARM_TICKS / (float)MT_TICK_HZ;
+    if (cp_world_restore_battery_state(ctx->sim.world, ctx->replay.initial_soc,
+                                       ctx->replay.has_initial_vbat ? ctx->replay.initial_vbat_v
+                                                                    : 0.0f,
+                                       ctx->replay.has_initial_ibat ? ctx->replay.initial_ibat_a
+                                                                    : 0.0f,
+                                       ctx->replay.has_initial_vbat,
+                                       ctx->replay.has_initial_ibat, pre_idle_s) != 0)
+        return;
+    cp_get_state(ctx->sim.world, &ctx->sim.st);
+    printf("mt_app: REPLAY_BATTERY soc=%.3f vbat=%.2f ibat=%.2f cell_v_min=%.3f pre_idle_s=%.3f\n",
+           (double)ctx->replay.initial_soc,
+           (double)(ctx->replay.has_initial_vbat ? ctx->replay.initial_vbat_v : 0.0f),
+           (double)(ctx->replay.has_initial_ibat ? ctx->replay.initial_ibat_a : 0.0f),
+           (double)(ctx->replay.has_initial_cell_v_min ? ctx->replay.initial_cell_v_min_v
+                                                       : 0.0f),
+           (double)pre_idle_s);
+}
+
 static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     app_sim *s = &ctx->sim;
     cp_esc_input in;
@@ -3055,7 +3088,10 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
     if (ctx->sim.world)
         cp_destroy(ctx->sim.world);
     ctx->sim.world = nw;
+    ctx->replay_battery_applied = 0;
     ctx->desc = *desc;
+    if (ctx->replay_active)
+        app_replay_apply_battery_state(ctx);
     ctx->fcfg = *fcfg;
     ctx->scene.pvl = *pvl;
     ctx->scene.home = *home;

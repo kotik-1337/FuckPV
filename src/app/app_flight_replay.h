@@ -50,6 +50,17 @@ typedef struct {
     int source_autotest;
     int has_pause;
     int have_meta;
+    /* T-207: начальное состояние АКБ из первой строки flight.csv (t=0/ARM).
+     * meta.json хранит ПОСЛЕДНИЕ значения сессии, поэтому источник старта —
+     * только первая строка данных. Флаги показывают, какие колонки валидны. */
+    int has_initial_soc;
+    int has_initial_vbat;
+    int has_initial_ibat;
+    int has_initial_cell_v_min;
+    float initial_soc;          /* 0..1 */
+    float initial_vbat_v;       /* В, сборка */
+    float initial_ibat_a;       /* А, ток разряда */
+    float initial_cell_v_min_v; /* В, ячейка */
     app_flight_replay_sample *samples;
     size_t sample_count;
     size_t sample_cap;

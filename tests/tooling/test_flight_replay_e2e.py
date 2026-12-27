@@ -77,12 +77,17 @@ def parse_csv(path: Path):
 def make_bf_session(root: Path, session: str, duration_ms: int = 3200,
                     preset: str = "C:/Users/test/FuckPV/output/build/win/betaflight/presets/drone_5_racing.json",
                     level: str = "C:/Users/test/FuckPV/output/build/win/betaflight/levels/bando/bando.mtlvl",
-                    end_reason: str = "exit_flight", seed: str = "0x000000000000002a") -> Path:
+                    end_reason: str = "exit_flight", seed: str = "0x000000000000002a",
+                    init_soc: float = 1.000, init_vbat: float = 25.19,
+                    init_ibat: float = 0.30, init_cell: float = 4.198,
+                    high_throttle: bool = False) -> Path:
     d = root / session
     d.mkdir(parents=True, exist_ok=True)
     rows = []
     for t in range(duration_ms + 1):
-        if t < 100:
+        if high_throttle:
+            thr = 2000 if t >= 100 else 1000
+        elif t < 100:
             thr = 1000
         elif t < 2400:
             thr = 1242
@@ -95,7 +100,8 @@ def make_bf_session(root: Path, session: str, duration_ms: int = 3200,
         rows.append(
             f"{t},2026-01-01T00:00:00.000Z,{t},{roll},{pitch},{thr},{yaw},"
             f"0.00000,0.00000,0.00000,1,0x00000015,"
-            f"0.100,0.100,0.100,0.100,143,143,143,143,25.00,1.00,4.100,1.000\n")
+            f"0.100,0.100,0.100,0.100,143,143,143,143,"
+            f"{init_vbat:.2f},{init_ibat:.2f},{init_cell:.3f},{init_soc:.3f}\n")
     header = ",".join(COLS)
     text = (
         "# format_version=1\n# kind=flight_log_csv\n# backend=betaflight\n"
@@ -204,6 +210,16 @@ def check_replay_log(chk: Checker, sess: Path, src: Path, src_sha: str, src_meta
                 chk.check(False, f"{sess}: bad {c} at row {i}: {b[c]}")
                 break
     chk.check(mismatch == 0, f"{sess}: RC/t_ms mismatch={mismatch} first={first}")
+    # T-207: начальное состояние АКБ CR совпадает с первой строкой BF-лога.
+    if rows and s_rows:
+        if "soc" in rows[0] and "soc" in s_rows[0]:
+            dsoc = abs(float(rows[0]["soc"]) - float(s_rows[0]["soc"]))
+            chk.check(dsoc <= 0.003,
+                      f"{sess}: initial soc CR={rows[0]['soc']} src={s_rows[0]['soc']}")
+        if "vbat" in rows[0] and "vbat" in s_rows[0]:
+            dvbat = abs(float(rows[0]["vbat"]) - float(s_rows[0]["vbat"]))
+            chk.check(dvbat <= 0.08,
+                      f"{sess}: initial vbat CR={rows[0]['vbat']} src={s_rows[0]['vbat']}")
     if backend == "cleanroom":
         chk.check(not any(sess.glob("*.bbl")), f"{sess}: cleanroom wrote .bbl")
     else:
@@ -328,6 +344,30 @@ def main() -> int:
     chk.check(len(sess_at) == 1, f"autotest: sessions={len(sess_at)} want 1")
     if sess_at:
         check_replay_log(chk, sess_at[0], src, src_sha, src_meta_sha, backend, autotest=True)
+
+    # 5b) T-207: низкий начальный SoC/vbat из первой строки (как 063101):
+    # CR стартует с ~0.050 и ~19.68 В, а не с полного заряда 1.000/25.20.
+    low_src = make_bf_session(src_root, "20260101-010206", init_soc=0.050,
+                              init_vbat=19.68, init_ibat=0.30, init_cell=3.279,
+                              high_throttle=True)
+    out_low = work / "out_low_soc"
+    rl = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+              "--replay-log", str(low_src), f"--flight-log={out_low}"], app.parent)
+    chk.check(rl.returncode == 0, f"low_soc rc={rl.returncode}: {rl.stderr.strip()[:300]}")
+    chk.check("REPLAY_BATTERY soc=0.050" in rl.stdout,
+              "low_soc: stdout REPLAY_BATTERY")
+    sess_low = find_sessions(out_low)
+    chk.check(len(sess_low) == 1, f"low_soc: sessions={len(sess_low)} want 1")
+    if sess_low:
+        _, _, low_rows = check_replay_log(
+            chk, sess_low[0], low_src,
+            sha256_bytes((low_src / "flight.csv").read_bytes()),
+            sha256_bytes((low_src / "meta.json").read_bytes()), backend)
+        if low_rows:
+            chk.check(float(low_rows[0]["soc"]) < 0.06,
+                      f"low_soc: initial CR soc={low_rows[0]['soc']} want ~0.050")
+            chk.check(not any(float(r["soc"]) > 0.9 for r in low_rows[1:]),
+                      "low_soc: CR soc never jumps to full charge")
 
     # 6) Исходные BF-логи по-прежнему не изменены.
     chk.check(src_csv.read_bytes() == src_bytes, "final: source flight.csv changed")

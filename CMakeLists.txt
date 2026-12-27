@@ -799,6 +799,16 @@ if(MT_BUILD_TESTS)
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME core_powertrain_unit COMMAND test_core_powertrain)
+  # T-207: приватное восстановление начального состояния АКБ для replay BF-лога.
+  add_executable(test_replay_battery_restore tests/unit/test_replay_battery_restore.c)
+  target_link_libraries(test_replay_battery_restore PRIVATE core_powertrain core_math)
+  set_target_properties(test_replay_battery_restore PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_replay_battery_restore PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME replay_battery_restore_unit COMMAND test_replay_battery_restore)
 
   add_executable(test_core_physics tests/unit/test_core_physics.c)
   target_include_directories(test_core_physics PRIVATE src/core/math)

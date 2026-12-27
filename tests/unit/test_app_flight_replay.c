@@ -177,6 +177,19 @@ int main(void) {
         CHECK(strcmp(rp.source_git_commit, "abcdef123456") == 0, "source git commit");
         CHECK(strstr(rp.source_preset, "drone_5_racing.json") != NULL, "source preset");
         CHECK(strstr(rp.source_level, "bando.mtlvl") != NULL, "source level");
+        /* T-207: начальное состояние АКБ — из первой строки CSV. */
+        CHECK(rp.has_initial_soc == 1 && rp.initial_soc > 0.999f &&
+                  rp.initial_soc < 1.001f,
+              "initial soc from first row");
+        CHECK(rp.has_initial_vbat == 1 && rp.initial_vbat_v > 24.99f &&
+                  rp.initial_vbat_v < 25.01f,
+              "initial vbat from first row");
+        CHECK(rp.has_initial_ibat == 1 && rp.initial_ibat_a > 0.99f &&
+                  rp.initial_ibat_a < 1.01f,
+              "initial ibat from first row");
+        CHECK(rp.has_initial_cell_v_min == 1 && rp.initial_cell_v_min_v > 4.09f &&
+                  rp.initial_cell_v_min_v < 4.11f,
+              "initial cell_v_min from first row");
 
         /* 4) Таймлайн RC: точные/промежуточные/после последней. */
         {
@@ -233,6 +246,60 @@ int main(void) {
               "repeat load timeline");
     }
 
+    /* 6b) T-207: начальное состояние АКБ берётся из первой строки, а не meta
+     * (meta.json содержит последние значения сессии). */
+    {
+        char low_dir[320];
+        char low_csv[400];
+        char low_meta[400];
+        const char *LOW_CSV =
+            "# format_version=1\n"
+            "# backend=betaflight\n"
+            "# columns=t_ms,rc_a,rc_e,rc_t,rc_r,armed,vbat,ibat,cell_v_min,soc\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed,vbat,ibat,cell_v_min,soc\n"
+            "0,1500,1500,1000,1500,1,19.68,0.30,3.279,0.050\n"
+            "1,1500,1500,1000,1500,1,19.60,5.00,3.260,0.049\n"
+            "# event=end reason=disarm rows=2\n";
+        const char *LOW_META =
+            "{\n"
+            "  \"session_local\": \"20261227-063101\",\n"
+            "  \"backend\": \"betaflight\",\n"
+            "  \"preset\": \"C:/bf/presets/drone_7_racing.json\",\n"
+            "  \"level\": \"C:/bf/levels/bando/bando.mtlvl\",\n"
+            "  \"duration_ms\": 1,\n"
+            "  \"end_reason\": \"disarm\",\n"
+            "  \"vbat\": 19.24,\n"
+            "  \"ibat\": 0.00,\n"
+            "  \"cell_v_min\": 2.772,\n"
+            "  \"soc\": 0.039\n"
+            "}\n";
+        snprintf(low_dir, sizeof(low_dir), "%s/session_low", root);
+        T_MKDIR(low_dir);
+        snprintf(low_csv, sizeof(low_csv), "%s/flight.csv", low_dir);
+        snprintf(low_meta, sizeof(low_meta), "%s/meta.json", low_dir);
+        CHECK(write_text(low_csv, LOW_CSV), "write low-soc csv");
+        CHECK(write_text(low_meta, LOW_META), "write low-soc meta");
+        memset(&rp, 0, sizeof(rp));
+        err[0] = '\0';
+        CHECK(app_flight_replay_load(&rp, low_dir, err, sizeof(err)) == 0,
+              "load low-soc session");
+        CHECK(rp.has_initial_soc == 1 && rp.initial_soc > 0.049f && rp.initial_soc < 0.051f,
+              "low initial soc=0.050 (not meta 0.039)");
+        CHECK(rp.has_initial_vbat == 1 && rp.initial_vbat_v > 19.67f &&
+                  rp.initial_vbat_v < 19.69f,
+              "low initial vbat=19.68");
+        CHECK(rp.has_initial_ibat == 1 && rp.initial_ibat_a > 0.29f &&
+                  rp.initial_ibat_a < 0.31f,
+              "low initial ibat=0.30");
+        CHECK(rp.has_initial_cell_v_min == 1 && rp.initial_cell_v_min_v > 3.27f &&
+                  rp.initial_cell_v_min_v < 3.29f,
+              "low initial cell_v_min=3.279");
+        app_flight_replay_free(&rp);
+        remove_file(low_csv);
+        remove_file(low_meta);
+        T_RMDIR(low_dir);
+    }
+
     /* 7) Ошибки парсинга/отсутствия файла. */
     {
         char bad_dir[320];
@@ -256,6 +323,33 @@ int main(void) {
         app_flight_replay_free(&rp);
         remove_file(bad_csv);
         T_RMDIR(bad_dir);
+    }
+
+    /* 7b) T-207: CSV без колонок АКБ загружается, флаги начального состояния 0. */
+    {
+        char nvb_dir[320];
+        char nvb_csv[400];
+        const char *NOBAT_CSV =
+            "# backend=betaflight\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed\n"
+            "0,1500,1500,1000,1500,1\n"
+            "1,1500,1500,1100,1500,1\n"
+            "# event=end reason=disarm rows=2\n";
+        snprintf(nvb_dir, sizeof(nvb_dir), "%s/session_nobat", root);
+        T_MKDIR(nvb_dir);
+        snprintf(nvb_csv, sizeof(nvb_csv), "%s/flight.csv", nvb_dir);
+        CHECK(write_text(nvb_csv, NOBAT_CSV), "write nobat csv");
+        memset(&rp, 0, sizeof(rp));
+        err[0] = '\0';
+        CHECK(app_flight_replay_load(&rp, nvb_dir, err, sizeof(err)) == 0,
+              "load csv without battery columns");
+        CHECK(rp.has_initial_soc == 0 && rp.has_initial_vbat == 0 &&
+                  rp.has_initial_ibat == 0 && rp.has_initial_cell_v_min == 0,
+              "no battery columns -> initial flags 0");
+        CHECK(rp.rows == 2u, "nobat rows");
+        app_flight_replay_free(&rp);
+        remove_file(nvb_csv);
+        T_RMDIR(nvb_dir);
     }
 
     /* 8) Маркировка replay в app_flight_log (CSV + meta.json). */

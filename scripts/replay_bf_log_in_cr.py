@@ -94,6 +94,22 @@ def count_events(events: list[str], name: str) -> int:
     return sum(1 for e in events if e == name or e.startswith(name + " "))
 
 
+def read_first_row(path: Path, header: list[str]) -> dict[str, str]:
+    """Первая строка данных CSV как dict имя-колонки -> строка (T-207)."""
+    for row in iter_rows(path, header):
+        return {name: row[i] for i, name in enumerate(header) if i < len(row)}
+    return {}
+
+
+def first_row_num(row: dict[str, str], key: str):
+    if key not in row:
+        return None
+    try:
+        return float(row[key])
+    except (TypeError, ValueError):
+        return None
+
+
 def discover_sources(items: list[str], dirs: list[str]) -> list[Path]:
     out: list[Path] = []
     for raw in items:
@@ -216,6 +232,15 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
     cr_comments: dict[str, str] = {}
     rc_match = False
     src_rows = 0
+    src_first = read_first_row(scsv, sheader)
+    src_init_soc = first_row_num(src_first, "soc")
+    src_init_vbat = first_row_num(src_first, "vbat")
+    src_init_ibat = first_row_num(src_first, "ibat")
+    src_init_cell = first_row_num(src_first, "cell_v_min")
+    cr_init_soc = None
+    cr_init_vbat = None
+    cr_init_ibat = None
+    cr_init_cell = None
     if cr_sess is not None:
         cr_meta = read_meta(cr_sess)
         ccsv = cr_sess / "flight.csv"
@@ -256,6 +281,18 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
             else:
                 checks.append((False, f"required CSV columns missing: {needed}"))
             checks.append((cr_rows == (smeta.get("rows_total") or cr_rows), f"rows={cr_rows} vs meta rows_total"))
+            # T-207: начальное состояние АКБ CR должно совпадать с первой строкой BF-лога.
+            cr_first = read_first_row(ccsv, cheader)
+            cr_init_soc = first_row_num(cr_first, "soc")
+            cr_init_vbat = first_row_num(cr_first, "vbat")
+            cr_init_ibat = first_row_num(cr_first, "ibat")
+            cr_init_cell = first_row_num(cr_first, "cell_v_min")
+            if src_init_soc is not None and cr_init_soc is not None:
+                checks.append((abs(cr_init_soc - src_init_soc) <= 0.003,
+                               f"initial soc CR={cr_init_soc:.3f} vs source={src_init_soc:.3f}"))
+            if src_init_vbat is not None and cr_init_vbat is not None:
+                checks.append((abs(cr_init_vbat - src_init_vbat) <= 0.08,
+                               f"initial vbat CR={cr_init_vbat:.2f} vs source={src_init_vbat:.2f}"))
         checks.append((cr_meta.get("closed") is True, "meta closed=true"))
         checks.append((cr_meta.get("replay") is True, "meta replay=true"))
         checks.append((cr_meta.get("autotest") is (True if args.autotest else False),
@@ -305,8 +342,16 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
         "source_sha256": src_sha_before,
         "source_meta_sha256": src_meta_sha_before,
         "source_unchanged": src_sha_after == src_sha_before,
+        "source_init_soc": src_init_soc,
+        "source_init_vbat": src_init_vbat,
+        "source_init_ibat": src_init_ibat,
+        "source_init_cell_v_min": src_init_cell,
         "cr_output_dir": str(cr_sess) if cr_sess else None,
         "cr_rows": cr_rows,
+        "cr_init_soc": cr_init_soc,
+        "cr_init_vbat": cr_init_vbat,
+        "cr_init_ibat": cr_init_ibat,
+        "cr_init_cell_v_min": cr_init_cell,
         "cr_events": cr_events,
         "cr_crash_count": count_events(cr_events, "crash"),
         "cr_respawn_count": count_events(cr_events, "respawn"),

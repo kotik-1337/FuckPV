@@ -567,6 +567,8 @@ int app_flight_replay_load(app_flight_replay *rp, const char *path, char *err, s
     int meta_autotest = 0;
     int csv_autotest = 0;
     int idx_t = -1, idx_a = -1, idx_e = -1, idx_t_thr = -1, idx_r = -1, idx_armed = -1;
+    int idx_vbat = -1, idx_ibat = -1, idx_cell = -1, idx_soc = -1;
+    int battery_captured = 0;
     int header_seen = 0;
     int have_csv_rate = 0;
     int have_csv_seed = 0;
@@ -723,6 +725,14 @@ int app_flight_replay_load(app_flight_replay *rp, const char *path, char *err, s
                     idx_r = i;
                 else if (strcmp(tok[i], "armed") == 0)
                     idx_armed = i;
+                else if (strcmp(tok[i], "vbat") == 0)
+                    idx_vbat = i;
+                else if (strcmp(tok[i], "ibat") == 0)
+                    idx_ibat = i;
+                else if (strcmp(tok[i], "cell_v_min") == 0)
+                    idx_cell = i;
+                else if (strcmp(tok[i], "soc") == 0)
+                    idx_soc = i;
             }
             if (idx_t < 0 || idx_a < 0 || idx_e < 0 || idx_t_thr < 0 || idx_r < 0) {
                 if (err && err_cap)
@@ -770,6 +780,31 @@ int app_flight_replay_load(app_flight_replay *rp, const char *path, char *err, s
             memset(&smp, 0, sizeof(smp));
             if (!rp_parse_u64_str(tok[idx_t], &tv))
                 continue;
+            /* T-207: начальное состояние АКБ — из первой валидной строки данных. */
+            if (!battery_captured) {
+                double bv;
+                battery_captured = 1;
+                if (idx_vbat >= 0 && nt > idx_vbat && rp_parse_double(tok[idx_vbat], &bv) &&
+                    bv > 0.0) {
+                    rp->has_initial_vbat = 1;
+                    rp->initial_vbat_v = (float)bv;
+                }
+                if (idx_ibat >= 0 && nt > idx_ibat && rp_parse_double(tok[idx_ibat], &bv) &&
+                    bv >= 0.0) {
+                    rp->has_initial_ibat = 1;
+                    rp->initial_ibat_a = (float)bv;
+                }
+                if (idx_cell >= 0 && nt > idx_cell && rp_parse_double(tok[idx_cell], &bv) &&
+                    bv > 0.0) {
+                    rp->has_initial_cell_v_min = 1;
+                    rp->initial_cell_v_min_v = (float)bv;
+                }
+                if (idx_soc >= 0 && nt > idx_soc && rp_parse_double(tok[idx_soc], &bv) &&
+                    bv >= 0.0 && bv <= 1.0) {
+                    rp->has_initial_soc = 1;
+                    rp->initial_soc = (float)bv;
+                }
+            }
             if (!rp_parse_double(tok[idx_a], &va) || !rp_parse_double(tok[idx_e], &ve) ||
                 !rp_parse_double(tok[idx_t_thr], &vt) || !rp_parse_double(tok[idx_r], &vr))
                 continue;

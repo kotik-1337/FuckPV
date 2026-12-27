@@ -19,6 +19,7 @@
 #include "mt_api/core_math.h"
 #include "mt_api/mt_constants.h"
 #include "cp_world_geom.h"
+#include "cp_world_battery.h"
 
 #include <string.h>
 
@@ -29,6 +30,11 @@ extern void free(void* ptr);
 /* Символы core_math (граница библиотек; тот же приём, что в cb_internal.h). */
 uint64_t mt_xxh64(const void* data, size_t len, uint64_t seed);
 void mt_put_u64le(uint8_t* p, uint64_t v);
+
+/* T-207: приватный символ core_powertrain (pt_internal.h); объявлен здесь без
+ * include чужого приватного заголовка, как mt_xxh64 выше. */
+extern void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
+                                     int have_vbat, int have_ibat, float pre_idle_s);
 
 #define CP_ENV_TURB_W20_M_S 6.0f
 #define CP_ENV_H_REF_M      10.0f
@@ -281,6 +287,18 @@ void cp_set_env(cp_world* w, const cp_env_state* env) {
 void cp_get_desc(const cp_world* w, cp_desc* out) {
     if (!w || !out) return;
     *out = w->desc;
+}
+
+/* ---------------- private battery extension (cp_world_battery.h, T-207) ---------------- */
+
+int cp_world_restore_battery_state(cp_world* w, float soc, float vbat_v, float ibat_a,
+                                   int have_vbat, int have_ibat, float pre_idle_s) {
+    if (!w || !w->pt) return -1;
+    if (!mt_is_finite(soc) || soc < 0.0f || soc > 1.0f) return -1;
+    pt_world_battery_restore(w->pt, soc, vbat_v, ibat_a, have_vbat ? 1 : 0, have_ibat ? 1 : 0,
+                             pre_idle_s);
+    cp_fill_state(w, NULL, &w->last_state);
+    return 0;
 }
 
 /* ---------------- private geometry extension (cp_world_geom.h, T-094) ---------------- */
