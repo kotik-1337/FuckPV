@@ -38,7 +38,7 @@
 
 В профиле TPA — процент **снижения** D на высоком газе (`tpa_mode=0` = D). В CR
 (`fc_update_tpa`, `fc_parity.c`) и BF (`pidUpdateTpaFactor`, `pid.c`; `D = preTpaD * tpaFactor`)
-формула одинаковa:
+формула одинакова:
 
 - `tpa_factor = 1 - tpa_rate_pct/100` на полном газе (при breakpoint 1350 мкс, `tb=0.35`:
   `tpaMultiplier = (0.01*tpa_rate_pct)/(1-tb)`, `rate = tpaMultiplier*(1-tb) = 0.01*tpa_rate_pct`);
