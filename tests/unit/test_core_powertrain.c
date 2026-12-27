@@ -385,14 +385,32 @@ static void test_battery(void) {
         CHECK(qr >= 1.8 && qr <= 2.2, "M-BAT-14 2P SoC drop half");
     }
 
-    /* M-BAT-15 отсечка + флаг, i_a=0 */
+    /* M-BAT-15 отсечка + флаг, i_a=0.
+     * T-203: по research battery_model.md §10 отсечка срабатывает после 50 мс
+     * ниже v_cutoff_cell; на событии отсечки напряжение считается при нулевом
+     * фактическом токе (покой), а не по до-отсечной нагрузке. */
     {
         pt_battery bc;
         pt_battery_init(&bc, &d);
         pt_battery_reset(&bc, 0.0f, 25.0f);
-        pt_battery_step(&bc, 10.0f, dt, &o);
-        CHECK((o.flags & PT_BAT_FLAG_CUTOFF) != 0u, "M-BAT-15 cutoff flag");
+        const int n50 = (int)(0.05f * PT_STEP_HZ);
+        const int n49 = (int)(0.049f * PT_STEP_HZ);
+        int early_cut = 0;
+        int cut_at = -1;
+        for (int k = 0; k < n50 + 8; k++) {
+            pt_battery_step(&bc, 10.0f, dt, &o);
+            if ((o.flags & PT_BAT_FLAG_CUTOFF) != 0u) {
+                if (cut_at < 0) cut_at = k;
+                if (k < n49) early_cut = 1;
+            }
+        }
+        CHECK(!early_cut, "M-BAT-15 no cutoff before 50ms filter");
+        CHECK(cut_at >= 0, "M-BAT-15 cutoff flag");
+        CHECK((o.flags & PT_BAT_FLAG_CUTOFF) != 0u, "M-BAT-15 cutoff flag persists");
         CHECK(o.i_a == 0.0f, "M-BAT-15 i_a=0 at cutoff");
+        CHECK_NEAR(o.v_terminal_v, o.v_ocv_v - o.v_rc_v, 1.0e-3f,
+                   "M-BAT-15 cutoff vterm at zero current");
+        CHECK(o.cell_v_min >= 2.99f, "M-BAT-15 cutoff cell_v_min is resting value");
     }
 
     /* M-BAT-17 NaN на входе */
@@ -913,6 +931,153 @@ static void test_respawn_reset(void) {
     printf("respawn reset: ok\n");
 }
 
+/* T-203 (F-3 T-194): отсечка АКБ без «фантомной» просадки при ibat=0.
+ * Сценарий воспроизводит условия CR 7 Racing 023804 (t≈66.55–78.71 с):
+ * разряженная батарея 6S 2200 мА·ч 7 Racing (Racing IR из T-192), остаточные
+ * RC-напряжения, длительная нагрузка ~120 А. До исправления vbat/cell_v_min
+ * считались по до-отсечному току при i_a=0, давая 2.865 В/яч; отсечка
+ * дребезжала без 50 мс/гистерезиса. */
+static void test_battery_cutoff_t203(void) {
+    const float dt = PT_DT_S;
+    pt_battery_desc d;
+    pt_battery_desc_default(&d, PT_CHEM_LIPO, 6, 1, 2.2f);
+    /* Параметры АКБ 7 Racing из T-192 / presets/drone_7_racing.json. */
+    d.r0_ohm = 1.2e-3f;
+    d.r1_ohm = 0.55e-3f;
+    d.c1_f = 909.0909f;
+    d.r2_ohm = 0.55e-3f;
+    d.c2_f = 36363.636f;
+    d.r_harness_ohm = 1.2e-3f;
+    d.peukert_p = 1.03f;
+    d.c_rate_max = 100.0f;
+    d.c_rate_burst = 150.0f;
+    d.v_cutoff_cell = 3.0f;
+    d.v_min_cell = 2.5f;
+
+    pt_battery b;
+    pt_battery_out o;
+    pt_battery_init(&b, &d);
+    pt_battery_reset(&b, 0.03f, 25.0f);
+    /* Остаточные RC-ветви после длительной нагрузки + гистерезис. */
+    b.v_rc1 = 0.25f;
+    b.v_rc2 = 0.25f;
+    b.ocv_hyst = -0.004f;
+
+    int trig = -1;
+    int false_sag = 0;
+    int loaded_below = 0;
+    float loaded_min = 10.0f;
+    const int n_limit = (int)(0.2f * PT_STEP_HZ);
+    for (int k = 0; k < n_limit; k++) {
+        pt_battery_step(&b, 120.0f, dt, &o);
+        if ((o.flags & PT_BAT_FLAG_CUTOFF) != 0u) {
+            if (trig < 0) trig = k;
+            /* При активной отсечке ток 0, напряжение — напряжение покоя
+             * (без IR-падения от запрошенного тока). */
+            if (o.i_a != 0.0f || o.cell_v_min < 3.0f) false_sag++;
+            if (f_abs(o.v_terminal_v - (o.v_ocv_v - o.v_rc_v)) > 1.0e-3f) false_sag++;
+        } else {
+            if (o.cell_v_min < loaded_min) loaded_min = o.cell_v_min;
+            if (o.cell_v_min < 3.0f && o.i_a > 1.0f) loaded_below++;
+        }
+    }
+    CHECK(trig >= 0, "T-203 cutoff triggered under 120A near 3.0V/cell");
+    CHECK(trig >= (int)(0.049f * PT_STEP_HZ), "T-203 cutoff not earlier than 50ms filter");
+    CHECK(loaded_below > 0 && loaded_min < 3.0f,
+          "T-203 loaded voltage dips below cutoff during 50ms debounce");
+    CHECK(false_sag == 0, "T-203 no phantom sag / vbat=OCV-Vrc while cutoff (ibat=0)");
+    CHECK(o.i_a == 0.0f, "T-203 ibat=0 at cutoff");
+    CHECK(o.cell_v_min > 3.0f, "T-203 cell_v_min above cutoff at ibat=0");
+    CHECK(o.p_w == 0.0f, "T-203 power 0 at cutoff");
+    CHECK_NEAR(o.cell_v_min, o.v_terminal_v / 6.0f, 1.0e-4f,
+               "T-203 cell_v_min = vbat/6");
+    CHECK(f_abs(o.cell_v_min - 2.865f) > 0.1f,
+          "T-203 fixed 023804 phantom 2.865V/cell at ibat=0");
+
+    /* Отсечка должна держаться (гистерезис: покой ниже cutoff+0.2 В =
+     * 3.2 В/яч, OCV при SoC 3 % = 3.19 В/яч), без дребезга и без расхода SoC. */
+    const float soc_at_cut = o.soc;
+    int latched = 1;
+    int zero_i_all = 1;
+    int below_cut_all = 0;
+    float min_rest = 10.0f;
+    for (int k = 0; k < 5 * (int)PT_STEP_HZ; k++) {
+        pt_battery_step(&b, 120.0f, dt, &o);
+        if ((o.flags & PT_BAT_FLAG_CUTOFF) == 0u) latched = 0;
+        if (o.i_a != 0.0f) zero_i_all = 0;
+        if (o.cell_v_min < min_rest) min_rest = o.cell_v_min;
+        if (o.cell_v_min < 3.0f) below_cut_all++;
+    }
+    CHECK(latched, "T-203 cutoff latches at low resting voltage (no chatter)");
+    CHECK(zero_i_all, "T-203 ibat stays 0 while latched");
+    CHECK(below_cut_all == 0 && min_rest > 3.0f,
+          "T-203 resting cell voltage stays above cutoff while ibat=0");
+    CHECK(f_abs(o.soc - soc_at_cut) < 1.0e-6f, "T-203 SoC frozen during cutoff");
+
+    /* Гистерезис восстановления: V_cell > cutoff+0.2 В в течение 1 с. */
+    pt_battery_init(&b, &d);
+    pt_battery_reset(&b, 0.05f, 25.0f);
+    pt_battery_step(&b, 400.0f, dt, &o); /* V_cell<v_min (2.5) -> мгновенно */
+    CHECK((o.flags & (PT_BAT_FLAG_CUTOFF | PT_BAT_FLAG_LOW_VOLTAGE)) ==
+              (PT_BAT_FLAG_CUTOFF | PT_BAT_FLAG_LOW_VOLTAGE),
+          "T-203 hard minimum v_min triggers immediate cutoff");
+    CHECK(o.i_a == 0.0f, "T-203 i_a=0 at hard-min cutoff");
+    CHECK(o.cell_v_min > 3.2f, "T-203 rest voltage above recovery threshold");
+    for (int k = 0; k < (int)(0.9f * PT_STEP_HZ); k++) pt_battery_step(&b, 0.0f, dt, &o);
+    CHECK((o.flags & PT_BAT_FLAG_CUTOFF) != 0u, "T-203 still cut before 1s recovery");
+    int released = 0;
+    for (int k = 0; k < (int)(0.2f * PT_STEP_HZ); k++) {
+        pt_battery_step(&b, 0.0f, dt, &o);
+        if ((o.flags & PT_BAT_FLAG_CUTOFF) == 0u) { released = 1; break; }
+    }
+    CHECK(released, "T-203 cutoff released after 1s above cutoff+0.2V");
+    pt_battery_step(&b, 1.0f, dt, &o);
+    CHECK(o.i_a > 0.99f && o.i_a < 1.01f, "T-203 current accepted after recovery");
+
+    /* T-203: при отсечке АКБ шина обесточена — ESC brownout, моторы без тяги. */
+    {
+        pt_desc wd;
+        make_desc(&wd, 4u);
+        wd.battery.cap_ah_cell = 0.0001f;      /* быстро разряжаемая АКБ */
+        wd.battery.c_rate_max = 100000.0f;
+        wd.battery.c_rate_burst = 200000.0f;
+        pt_world* w = pt_create(&wd, NULL);
+        CHECK(w != NULL, "T-203 world create");
+        if (w) {
+            pt_in in;
+            memset(&in, 0, sizeof(in));
+            in.esc_enable = 1u;
+            in.rho_kg_m3 = 1.225f;
+            in.ambient_c = 25.0f;
+            in.dshot_valid = 0x0Fu;
+            pt_out wo;
+            for (int i = 0; i < 4; i++) in.dshot[i] = thr_frame(0u, 1u);
+            for (int k = 0; k < (int)(0.31f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
+            for (int i = 0; i < 4; i++) in.dshot[i] = thr_frame(1500u, 1u);
+            int cut_seen = 0;
+            for (int k = 0; k < 10 * (int)PT_STEP_HZ; k++) {
+                pt_step(w, &in, &wo);
+                if ((wo.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u) { cut_seen = 1; break; }
+            }
+            CHECK(cut_seen, "T-203 world reaches battery cutoff");
+            if (cut_seen) {
+                CHECK(wo.ibat_a == 0.0f, "T-203 world ibat=0 at cutoff");
+                CHECK(is_finite_f(wo.vbat_v) && wo.vbat_v > 15.0f,
+                      "T-203 world vbat is resting battery voltage");
+                CHECK((wo.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u,
+                      "T-203 world BAT_CUTOFF flag propagated");
+            }
+            for (int k = 0; k < (int)(0.5f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
+            check_out_finite(&wo);
+            CHECK(wo.esc_fault[0] == (uint8_t)PT_FAULT_BROWNOUT,
+                  "T-203 ESC brownout on cutoff bus");
+            CHECK(wo.thrust_n[0] < 0.05f, "T-203 motors produce no thrust on cutoff bus");
+            pt_destroy(w);
+        }
+    }
+    printf("T-203 battery cutoff: ok\n");
+}
+
 static void test_benchmark(void) {
     pt_desc d;
     make_desc(&d, 4u);
@@ -971,6 +1136,7 @@ int main(void) {
     test_world();
     test_full_throttle_demag();
     test_respawn_reset();
+    test_battery_cutoff_t203();
     test_benchmark();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");

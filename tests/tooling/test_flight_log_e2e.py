@@ -443,6 +443,48 @@ def main() -> int:
                       f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
             check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
 
+    # 2d) T-203 (F-3): длинный полный газ 7" Racing до отсечки АКБ.
+    #     Проверяем воспроизведение условий 023804: при активной отсечке
+    #     ibat=0, но vbat/cell_v_min — напряжение покоя (> cutoff 3.0 В/яч),
+    #     без «фантомной» просадки ниже cutoff при нулевом токе; SoC не растёт.
+    if preset7r.exists():
+        logroot_cut = work / "logs_7racing_cutoff"
+        r = run([app, "--headless", "--start-flight", "--scenario", "none",
+                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "2400",
+                 "--width", "320", "--height", "180", "--no-save",
+                 "--preset", str(preset7r), f"--flight-log={logroot_cut}"],
+                work, timeout=300)
+        chk.check(r.returncode == 0,
+                  f"7racing-cut: rc={r.returncode}: {r.stderr.strip()[:200]}")
+        if r.returncode == 0 and logroot_cut.exists() and find_sessions(logroot_cut):
+            sess_cut = find_session(logroot_cut)
+            _, _, rows_cut, _, _ = parse_csv(sess_cut / "flight.csv")
+            chk.check(len(rows_cut) > 30000, f"7racing-cut: rows={len(rows_cut)}")
+            zero_i = [x for x in rows_cut if x["ibat"] <= 0.01]
+            cut_rows = [x for x in zero_i
+                        if max(x["m0"], x["m1"], x["m2"], x["m3"]) > 0.5]
+            chk.check(len(cut_rows) > 100,
+                      f"7racing-cut: cutoff rows with motors>0.5: {len(cut_rows)}")
+            if zero_i:
+                bad_sag = [x for x in zero_i if x["cell_v_min"] < 3.0]
+                chk.check(not bad_sag,
+                          f"7racing-cut: cell_v_min<3.0 at ibat=0: n={len(bad_sag)} "
+                          f"min={min(x['cell_v_min'] for x in bad_sag) if bad_sag else 0:.3f}")
+                min_vbat = min(x["vbat"] for x in zero_i)
+                chk.check(min_vbat > 18.0,
+                          f"7racing-cut: min vbat at ibat=0 is {min_vbat:.2f} V "
+                          f"(want resting >18.0 V)")
+            chk.check(all(abs(x["cell_v_min"] - x["vbat"] / 6.0) <= 0.01
+                          for x in rows_cut),
+                      "7racing-cut: cell_v_min != vbat/6")
+            chk.check(all(rows_cut[i + 1]["soc"] <= rows_cut[i]["soc"] + 1e-3
+                          for i in range(len(rows_cut) - 1)),
+                      "7racing-cut: soc increased")
+            if cut_rows:
+                chk.check(cut_rows[0]["cell_v_min"] >= 3.0,
+                          f"7racing-cut: first cutoff cell={cut_rows[0]['cell_v_min']:.3f}")
+            check_meta(chk, sess_cut / "meta.json", "7racing-cut", backend)
+
     # 3) --flight-log без значения => output/logs/<datetime>/flight.csv
     # относительно каталога mt_app (T-174, не cwd).
     d = work / "default_path"
