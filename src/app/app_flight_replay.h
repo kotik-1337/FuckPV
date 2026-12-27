@@ -86,6 +86,21 @@ int app_flight_replay_resolve_asset(const char *source_path, const char *asset_d
 int app_flight_replay_sha256_file(const char *path, char out_hex[65]);
 int app_flight_replay_sha256_buf(const void *data, size_t len, char out_hex[65]);
 
+/* T-208: контракт сравнения статуса FC в логах BF<->CR.
+ * В CSV-колонке status пишутся сырые fc_status_flags:
+ *   0x01 ARMED, 0x04 BLACKBOX_ACTIVE, 0x08 BLACKBOX_FULL,
+ *   0x10 MSP_CONNECTED, 0x80 GYRO_OVERFLOW (см. include/mt_api/fc_sitl.h).
+ * BF-бэкенд выставляет capability-биты 0x04/0x10 (база 0x15), cleanroom — нет
+ * (база 0x01); поэтому для паритета сравниваются только общие биты
+ * ARMED|GYRO_OVERFLOW, а overflow определяется битом 0x80 (literal 0x95 у BF
+ * эквивалентен 0x81 у CR и НЕ маскирует реальное переполнение). */
+#define APP_FLIGHT_REPLAY_STATUS_NORMALIZED_MASK 0x81u
+uint32_t app_flight_replay_status_normalize(uint32_t status_flags);
+int app_flight_replay_status_has_overflow(uint32_t status_flags);
+/* 1, если нормализованные статусы эквивалентны (ARMED и GYRO_OVERFLOW совпали);
+ * capability-биты BLACKBOX/MSP игнорируются. */
+int app_flight_replay_status_equivalent(uint32_t a, uint32_t b);
+
 #ifdef __cplusplus
 }
 #endif

@@ -22,6 +22,29 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CR_BIN = ROOT / "build" / "windows-clangcl-cleanroom" / "mt_app.exe"
 DEFAULT_OUT = ROOT / "output" / "replay_cr"
 
+# T-208: контракт статуса FC для сравнения BF<->CR (include/mt_api/fc_sitl.h).
+FLIGHT_STATUS_ARMED = 0x01
+FLIGHT_STATUS_BLACKBOX_ACTIVE = 0x04
+FLIGHT_STATUS_BLACKBOX_FULL = 0x08
+FLIGHT_STATUS_MSP_CONNECTED = 0x10
+FLIGHT_STATUS_GYRO_OVERFLOW = 0x80
+STATUS_NORMALIZED_MASK = FLIGHT_STATUS_ARMED | FLIGHT_STATUS_GYRO_OVERFLOW
+STATUS_CAPABILITY_MASK = (FLIGHT_STATUS_BLACKBOX_ACTIVE |
+                          FLIGHT_STATUS_BLACKBOX_FULL |
+                          FLIGHT_STATUS_MSP_CONNECTED)
+STATUS_CONTRACT = {
+    "normalized_mask": "0x81",
+    "normalized_bits": ["ARMED(0x01)", "GYRO_OVERFLOW(0x80)"],
+    "ignored_capability_bits": [
+        "BLACKBOX_ACTIVE(0x04)", "BLACKBOX_FULL(0x08)", "MSP_CONNECTED(0x10)"
+    ],
+    "overflow_bit": "0x80",
+    "bf_overflow_literal": "0x95",
+    "cr_overflow_literal": "0x81",
+    "equivalence": "normalize(x) = x & 0x81; 0x95 == 0x81 after normalize; "
+                   "overflow detected by bit 0x80, not by literal 0x95",
+}
+
 
 def now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -108,6 +131,72 @@ def first_row_num(row: dict[str, str], key: str):
         return float(row[key])
     except (TypeError, ValueError):
         return None
+
+
+def normalize_status(status: int) -> int:
+    """T-208: общие для BF/CR биты статуса (ARMED|GYRO_OVERFLOW)."""
+    return status & STATUS_NORMALIZED_MASK
+
+
+def status_has_overflow(status: int) -> bool:
+    """T-208: overflow определяется битом 0x80 (0x95 у BF <=> 0x81 у CR)."""
+    return (status & FLIGHT_STATUS_GYRO_OVERFLOW) != 0
+
+
+def summarize_status_rows(path: Path, header: list[str]) -> dict | None:
+    """Сводка статуса CSV по контракту T-208 (norm-биты и overflow по 0x80)."""
+    idx = {name: i for i, name in enumerate(header)}
+    if "status" not in idx:
+        return None
+    have_armed = "armed" in idx
+    rows = 0
+    raw_hist: dict[str, int] = {}
+    norm_hist: dict[str, int] = {}
+    overflow_samples = 0
+    overflow_runs = 0
+    in_run = False
+    literal_95 = 0
+    literal_81 = 0
+    armed_mismatch = 0
+    for row in iter_rows(path, header):
+        try:
+            st = int(row[idx["status"]], 0)
+        except (TypeError, ValueError, IndexError):
+            continue
+        rows += 1
+        raw_hist[f"0x{st:08x}"] = raw_hist.get(f"0x{st:08x}", 0) + 1
+        nk = f"0x{normalize_status(st):02x}"
+        norm_hist[nk] = norm_hist.get(nk, 0) + 1
+        if status_has_overflow(st):
+            overflow_samples += 1
+            if not in_run:
+                overflow_runs += 1
+                in_run = True
+        else:
+            in_run = False
+        if st == 0x95:
+            literal_95 += 1
+        if st == 0x81:
+            literal_81 += 1
+        if have_armed:
+            try:
+                ar = 1 if float(row[idx["armed"]]) >= 0.5 else 0
+            except (TypeError, ValueError):
+                ar = None
+            if ar is not None and ar != (1 if (st & FLIGHT_STATUS_ARMED) else 0):
+                armed_mismatch += 1
+    return {
+        "rows": rows,
+        "raw_hist": raw_hist,
+        "normalized_hist": norm_hist,
+        "overflow_samples": overflow_samples,
+        "overflow_runs": overflow_runs,
+        "literal_0x95_samples": literal_95,
+        "literal_0x81_samples": literal_81,
+        "capability_bits_present": any(
+            (int(k, 16) & STATUS_CAPABILITY_MASK) != 0 for k in raw_hist),
+        "armed_bit_mismatch_rows": armed_mismatch,
+    }
 
 
 def discover_sources(items: list[str], dirs: list[str]) -> list[Path]:
@@ -241,6 +330,8 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
     cr_init_vbat = None
     cr_init_ibat = None
     cr_init_cell = None
+    src_status = summarize_status_rows(scsv, sheader)
+    cr_status = None
     if cr_sess is not None:
         cr_meta = read_meta(cr_sess)
         ccsv = cr_sess / "flight.csv"
@@ -293,6 +384,33 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
             if src_init_vbat is not None and cr_init_vbat is not None:
                 checks.append((abs(cr_init_vbat - src_init_vbat) <= 0.08,
                                f"initial vbat CR={cr_init_vbat:.2f} vs source={src_init_vbat:.2f}"))
+            # T-208: статус CR сравнивается по контракту (ARMED|GYRO_OVERFLOW, overflow по 0x80).
+            cr_status = summarize_status_rows(ccsv, cheader)
+            if cr_status is not None:
+                checks.append((cr_status["armed_bit_mismatch_rows"] == 0,
+                               "CR status ARMED bit matches armed column "
+                               f"(mismatches={cr_status['armed_bit_mismatch_rows']})"))
+                checks.append((all(k in ("0x00", "0x01", "0x81")
+                                   for k in cr_status["normalized_hist"]),
+                               f"CR normalized status histogram={cr_status['normalized_hist']}"))
+                checks.append((cr_status["literal_0x95_samples"] == 0,
+                               "CR does not use BF literal 0x95 (base 0x01 -> 0x81, "
+                               f"0x95={cr_status['literal_0x95_samples']})"))
+                checks.append((cr_status["overflow_samples"] == cr_status["literal_0x81_samples"],
+                               "CR overflow samples counted by bit 0x80 "
+                               f"({cr_status['overflow_samples']} vs 0x81 "
+                               f"{cr_status['literal_0x81_samples']})"))
+        if src_status is not None:
+            checks.append((src_status["armed_bit_mismatch_rows"] == 0,
+                           "source status ARMED bit matches armed column "
+                           f"(mismatches={src_status['armed_bit_mismatch_rows']})"))
+            # BF base 0x15 (ARMED|BLACKBOX|MSP): overflow пишется literal 0x95.
+            has_bf_base = any((int(k, 0) & 0x7F) == 0x15 for k in src_status["raw_hist"])
+            if has_bf_base:
+                checks.append((src_status["literal_0x95_samples"] == src_status["overflow_samples"],
+                               "source BF overflow mapped by bit 0x80 "
+                               f"(ovf={src_status['overflow_samples']}, "
+                               f"0x95={src_status['literal_0x95_samples']})"))
         checks.append((cr_meta.get("closed") is True, "meta closed=true"))
         checks.append((cr_meta.get("replay") is True, "meta replay=true"))
         checks.append((cr_meta.get("autotest") is (True if args.autotest else False),
@@ -346,12 +464,14 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
         "source_init_vbat": src_init_vbat,
         "source_init_ibat": src_init_ibat,
         "source_init_cell_v_min": src_init_cell,
+        "source_status": src_status,
         "cr_output_dir": str(cr_sess) if cr_sess else None,
         "cr_rows": cr_rows,
         "cr_init_soc": cr_init_soc,
         "cr_init_vbat": cr_init_vbat,
         "cr_init_ibat": cr_init_ibat,
         "cr_init_cell_v_min": cr_init_cell,
+        "cr_status": cr_status,
         "cr_events": cr_events,
         "cr_crash_count": count_events(cr_events, "crash"),
         "cr_respawn_count": count_events(cr_events, "respawn"),
@@ -405,6 +525,7 @@ def main() -> int:
         "out_root": str(out_root),
         "sources_count": len(sources),
         "all_ok": all(r["ok"] for r in runs),
+        "status_contract": STATUS_CONTRACT,
         "runs": runs,
     }
     mp = out_root / "manifest.json"

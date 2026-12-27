@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""test_compare_replay_logs.py — T-208: self-test compare_replay_logs.py.
+
+Проверяет на синтетических BF/CR логах:
+  - normalize(x)=x&0x81: BF base 0x15 ~ CR base 0x01; BF 0x95 ~ CR 0x81;
+  - overflow определяется битом 0x80 и НЕ маскируется (0x95 != 0x15, 0x81 != 0x01);
+  - capability-биты BLACKBOX/MSP игнорируются при сравнении;
+  - счётчики crash/respawn, overflow samples/runs, low_peak_runs, sat fraction;
+  - diff RMS траектории до первого крэша и за сессию;
+  - compare_dirs находит CR-сессии через manifest.json.
+Только stdlib Python.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import math
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+COLS = ["t_ms", "wall_time", "wall_ms", "rc_a", "rc_e", "rc_t", "rc_r",
+        "roll", "pitch", "yaw", "armed", "status",
+        "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3",
+        "vbat", "ibat", "cell_v_min", "soc"]
+
+
+class Checker:
+    def __init__(self):
+        self.checks = 0
+        self.fails = 0
+
+    def check(self, cond, msg):
+        self.checks += 1
+        if not cond:
+            print(f"FAIL: {msg}", file=sys.stderr)
+            self.fails += 1
+
+
+def load_module(path: Path):
+    spec = importlib.util.spec_from_file_location("compare_replay_logs", path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def write_log(path: Path, rows: list[tuple], events: dict[int, list[str]] | None = None):
+    """rows: (t_ms, gx, gy, gz, armed, status)."""
+    events = events or {}
+    lines = [
+        "# format_version=1",
+        "# kind=flight_log_csv",
+        "# sample_rate_hz=1000",
+        "# columns=" + ",".join(COLS),
+        "# event=start segment=1",
+        ",".join(COLS),
+    ]
+    for (t, gx, gy, gz, armed, status) in rows:
+        for ev in events.get(t, []):
+            lines.append(f"# event={ev}")
+        lines.append(
+            f"{t},2026-01-01T00:00:00.000Z,{t},1500,1500,1000,1500,"
+            f"{gx:.5f},{gy:.5f},{gz:.5f},{armed},0x{status:08x},"
+            "0.070,0.070,0.070,0.070,143,143,143,143,25.00,1.00,4.167,1.000")
+    lines.append("# event=end reason=disarm rows=0")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--script", required=True)
+    args = ap.parse_args()
+    mod = load_module(Path(args.script).resolve())
+    chk = Checker()
+
+    # 1) Контракт normalize/overflow.
+    chk.check(mod.normalize_status(0x15) == 0x01, "normalize BF base 0x15 -> 0x01")
+    chk.check(mod.normalize_status(0x01) == 0x01, "normalize CR base 0x01 -> 0x01")
+    chk.check(mod.normalize_status(0x95) == 0x81, "normalize BF 0x95 -> 0x81")
+    chk.check(mod.normalize_status(0x81) == 0x81, "normalize CR 0x81 -> 0x81")
+    chk.check(mod.normalize_status(0x10) == 0x00, "normalize MSP-only -> 0x00")
+    chk.check(mod.status_has_overflow(0x95) and mod.status_has_overflow(0x81),
+              "overflow bit 0x80 in 0x95/0x81")
+    chk.check(not mod.status_has_overflow(0x15) and not mod.status_has_overflow(0x01),
+              "no overflow bit in 0x15/0x01")
+    chk.check(mod.status_equivalent(0x95, 0x81), "0x95 equivalent to 0x81")
+    chk.check(mod.status_equivalent(0x15, 0x01), "0x15 equivalent to 0x01")
+    chk.check(not mod.status_equivalent(0x95, 0x15),
+              "overflow 0x95 not equivalent to 0x15 (masking guard)")
+    chk.check(not mod.status_equivalent(0x81, 0x01),
+              "overflow 0x81 not equivalent to 0x01 (masking guard)")
+    chk.check(mod.status_equivalent(0x04, 0x10),
+              "capability bits ignored (0x04 vs 0x10 both normalize to 0)")
+
+    work = Path(tempfile.mkdtemp(prefix="replay_cmp_"))
+    try:
+        # 2) Синтетическая пара: BF 0x15/0x95, CR 0x01/0x81, крэш/респавн и overflow.
+        src_dir = work / "bf" / "20260101-000001"
+        cr_dir = work / "cr" / "20260101-000001" / "ts"
+        src_dir.mkdir(parents=True)
+        cr_dir.mkdir(parents=True)
+
+        # 20 строк: крэш на t=5; 3 сэмпла overflow (t=6..8) с пиком 40 rad/s,
+        # плюс серия low-peak overflow (t=12..13) без пика > 0.98*FSR.
+        fsr_trigger = 0.98 * 2000.0 * math.pi / 180.0
+        bf_rows = []
+        cr_rows = []
+        for t in range(20):
+            if 6 <= t <= 8 or 12 <= t <= 13:
+                st_bf, st_cr = 0x95, 0x81
+            else:
+                st_bf, st_cr = 0x15, 0x01
+            # траектория: до t=5 совпадает, после — расходится
+            gx = 0.5 if t < 5 else (1.0 + 0.1 * t if t < 12 else 3.0)
+            gy = 0.2
+            gz = -0.3
+            if 6 <= t <= 8:
+                gy = 40.0  # выше триггера 0.98*FSR
+            elif 12 <= t <= 13:
+                gy = 5.0   # ниже триггера -> low_peak run
+            bf_rows.append((t, gx, gy, gz, 1, st_bf))
+            cr_rows.append((t, gx * 1.001, gy, gz, 1, st_cr))
+        events = {5: ["crash count=1", "respawn count=1"]}
+        write_log(src_dir / "flight.csv", bf_rows, events)
+        write_log(cr_dir / "flight.csv", cr_rows, events)
+        meta = {"session_local": "20260101-000001", "duration_ms": 19, "end_reason": "disarm"}
+        (src_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        (cr_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+        a_bf = mod.analyze(src_dir / "flight.csv")
+        a_cr = mod.analyze(cr_dir / "flight.csv")
+        chk.check(a_bf["crash_count"] == 1 and a_cr["crash_count"] == 1,
+                  f"crash counts {a_bf['crash_count']}/{a_cr['crash_count']}")
+        chk.check(a_bf["first_crash_ms"] == 5 and a_cr["first_crash_ms"] == 5,
+                  "first crash t_ms=5")
+        chk.check(a_bf["overflow_samples"] == 5 and a_cr["overflow_samples"] == 5,
+                  f"overflow samples {a_bf['overflow_samples']}/{a_cr['overflow_samples']}")
+        chk.check(a_bf["overflow_runs"] == 2 and a_cr["overflow_runs"] == 2,
+                  f"overflow runs {a_bf['overflow_runs']}/{a_cr['overflow_runs']}")
+        chk.check(a_bf["low_peak_runs"] == 1 and a_cr["low_peak_runs"] == 1,
+                  f"low_peak_runs {a_bf['low_peak_runs']}/{a_cr['low_peak_runs']}")
+        chk.check(a_bf["armed_bit_mismatch_rows"] == 0 and
+                  a_cr["armed_bit_mismatch_rows"] == 0, "armed bit matches armed column")
+        chk.check(a_bf["capability_bits_present"] and not a_cr["capability_bits_present"],
+                  "BF capability bits present, CR absent")
+        chk.check(a_bf["normalized_status_hist"].keys() == a_cr["normalized_status_hist"].keys(),
+                  f"normalized hist keys {a_bf['normalized_status_hist']} / "
+                  f"{a_cr['normalized_status_hist']}")
+        chk.check(a_bf["sat_fraction"] > 0.0 and a_cr["sat_fraction"] > 0.0,
+                  "sat fraction computed")
+
+        pair = mod.compare_pair(src_dir / "flight.csv", cr_dir / "flight.csv")
+        chk.check(pair["status_contract_ok"], "pair status contract ok")
+        pre = pair["trajectory"]["before_first_crash"]
+        full = pair["trajectory"]["full"]
+        chk.check(pre["diff_rms_dps"] is not None and pre["rows"] == 5,
+                  f"pre-crash trajectory rows={pre['rows']} want 5")
+        chk.check(full["diff_rms_dps"] is not None and
+                  full["diff_rms_dps"] >= pre["diff_rms_dps"],
+                  f"full rms {full['diff_rms_dps']} >= pre {pre['diff_rms_dps']}")
+
+        # 3) compare_dirs через manifest.json.
+        cr_root = work / "cr"
+        manifest = {
+            "all_ok": True,
+            "runs": [{
+                "source_session": "20260101-000001",
+                "source_dir": str(work / "bf" / "20260101-000001"),
+                "cr_output_dir": str(cr_dir),
+            }],
+        }
+        (cr_root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        res = mod.compare_dirs(work / "bf", cr_root)
+        chk.check(len(res["pairs"]) == 1 and "error" not in res["pairs"][0],
+                  f"compare_dirs pairs={len(res['pairs'])}")
+        if res["pairs"] and "error" not in res["pairs"][0]:
+            p0 = res["pairs"][0]
+            chk.check(p0["cr"]["overflow_samples"] == 5 and
+                      p0["bf"]["overflow_samples"] == 5,
+                      "compare_dirs overflow samples")
+
+        # 4) Маскирование overflow не проходит: CR 0x01 при BF 0x95 -> !equivalent.
+        chk.check(not mod.status_equivalent(0x95, 0x01),
+                  "compare guard: overflow vs base differs")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+    if chk.fails:
+        print(f"test_compare_replay_logs: FAIL ({chk.fails}/{chk.checks})", file=sys.stderr)
+        return 1
+    print(f"test_compare_replay_logs: PASS ({chk.checks} checks)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
