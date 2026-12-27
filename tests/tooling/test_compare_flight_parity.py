@@ -175,6 +175,20 @@ def main() -> int:
     chk.check(any("PID active after clear" in e for e in r.a_fail),
               "T-193 overflow PID-active-after-clear caught")
 
+    # 4b) T-204 overflow boundary (kind 10): нет ложных срабатываний на границе
+    # крэша/респавна, реальный спайк ловится.
+    b1 = base_case("overflow_boundary_t204", 10, value=50.0, mean=50.0,
+                   overflow_hits=520, overflow_false_hits=0,
+                   overflow_clear_ms=50.0, overflow_spread=0.0,
+                   normal_spread=0.66, armed_ticks=0)
+    b2 = dict(b1, overflow_hits=521, overflow_clear_ms=50.125)
+    r = run_compare(mod, b1, b2)
+    chk.check(len(r.a_fail) == 0, "T-204 overflow boundary paired pass")
+    b_false = dict(b2, overflow_false_hits=2)
+    r = run_compare(mod, b1, b_false)
+    chk.check(any("no false overflow" in e for e in r.a_fail),
+              "T-204 false boundary overflow caught")
+
     # 5) Racing-метрики (preset_id!=0): моторы/питание/класс/overflow.
     r1 = base_case("r5_step_roll_0.2", 0, preset_id=1, class_id=5,
                    motor_n=8000, motor_mean=0.2217, motor_min=0.070, motor_max=0.36,

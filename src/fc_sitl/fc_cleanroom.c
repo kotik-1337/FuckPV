@@ -579,14 +579,25 @@ static void fc_update_gyro_overflow(fc_ctx *c, const mt_vec3 *gyro, uint64_t tim
     int below_reset = (a0 < reset) && (a1 < reset) && (a2 < reset);
     if (st->gyro_overflow) {
         if (below_reset) {
-            if (time_us - st->gyro_overflow_time_us > (uint64_t)FC_PARITY_GYRO_OVERFLOW_RESET_US)
+            if (time_us - st->gyro_overflow_time_us > (uint64_t)FC_PARITY_GYRO_OVERFLOW_RESET_US) {
                 st->gyro_overflow = 0u;
+                st->gyro_overflow_time_us = 0u;
+            }
         } else {
             st->gyro_overflow_time_us = time_us;
         }
     } else if (above_trigger) {
-        st->gyro_overflow = 1u;
-        st->gyro_overflow_time_us = time_us;
+        /* T-204: при неактивном latch поле gyro_overflow_time_us хранит
+         * начало серии превышений (+1, чтобы отличать от «нет серии»). */
+        if (st->gyro_overflow_time_us == 0u) {
+            st->gyro_overflow_time_us = time_us + 1u;
+        } else if ((time_us + 1u) - st->gyro_overflow_time_us >=
+                   (uint64_t)FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US) {
+            st->gyro_overflow = 1u;
+            st->gyro_overflow_time_us = time_us;
+        }
+    } else {
+        st->gyro_overflow_time_us = 0u;
     }
 }
 

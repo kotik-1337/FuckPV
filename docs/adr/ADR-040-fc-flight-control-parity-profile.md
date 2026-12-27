@@ -339,3 +339,38 @@ relative/Level B и остальные абсолютные проверки н�
   `check_deps/flags/symbols/mojibake` OK. Реальных дефектов паритета новые сценарии не выявили;
   7" yaw 1.0 settle 1622–1624 мс > 1.5 с при идентичном CR/BF и ручные 5"/7" Racing 0.4 —
   остаток для T-194/T-195. Подробно — `docs/acceptance/T-193-parity-tests-ci.md`.
+
+## T-204 — устойчивый триггер GYRO_OVERFLOW на границах крэша/респавна (2026-12-27)
+
+- **Причина F-4 (T-194):** на тике крэша контактный импульс физики даёт кламп
+  `max_rate_rad_s` = 40 рад/с (2291.83 dps) на 1–9 отсчётов 8 кГц (125–1125 мкс).
+  Это выше порога 0.98·FSR (1960 dps), но в 1-кГц логе пик не виден (сэмпл после
+  спайка — 287–338 dps), поэтому T-194 помечал срабатывания как `low_peak`.
+  CR проверял сырой вход `s->gyro_rad_s` без фильтра и мгновенно ставил latch;
+  BF SITL IMU-модель считала статус после AAF 258 Гц Butterworth 2-го порядка
+  (одиночный импульс 40 рад/с даёт ~210 dps) и не срабатывала. Случай 5 freestyle
+  `021538` t≈54945 — артефакт clean-окна T-194: реальный latch начался на крэше
+  t≈54595 (устойчивый пик 2185–2292 dps 350 мс), clean-окно обрезало прогон до
+  хвоста 33 мс с пиком 1788.8 dps (<0.95·1960).
+- **Исправление (пороги не ослаблены):** порог 0.98·FSR, сброс 0.925·FSR / 50 мс и
+  `FC_STATUS_GYRO_OVERFLOW` сохранены. Добавлено требование устойчивости триггера:
+  `FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US = 1625` мкс (13 отсчётов 8 кГц) — время выхода
+  AAF 258 Гц на 0.98·FSR для входа 40 рад/с. CR (`fc_cleanroom.c`) и BF SITL
+  (`bf_imu_model.c`) считают статус по сырому входу до AAF/UI/шума; BF-патч 0038
+  по-прежнему читает `bf_host_imu_status()`, поэтому `gyroOverflowDetected()` и
+  `FC_STATUS_GYRO_OVERFLOW` синхронны в обоих режимах IMU. В CR начало серии
+  хранится в существующем `gyro_overflow_time_us` (+1 как признак серии), поэтому
+  раскладка `fc_state_hash` и golden `hover_fc`/`hover_bf` не меняются.
+- **Тесты:** `test_rc_center_throttle` (CR и BF) — короткие пики 1/2/9 тиков и пик на
+  границе respawn не ставят latch, устойчивый 1980 dps/15 мс ловится; BF
+  `test_fc_sitl_bf_imu_noise` — одиночный отсчёт 1000 рад/с не ставит флаг,
+  устойчивое насыщение ставит; `test_flight_control_parity` — новый kind 10
+  `overflow_boundary_t204` (`overflow_false_hits=0`, реальный latch ~50 мс);
+  `compare_flight_parity.py` — ветка kind 10 и self-test; pid `test_compare_flight_parity.py`.
+- **Результаты:** CR `test_fc_parity` 128391/0, BF 128391/0; `test_fc_sitl` 381/0;
+  `rc_center_throttle` CR 234/0, BF 1315/0; `fc_sitl_bf_imu_noise` 110/0;
+  comparator full cases=96 checks=1231 LevelA/B=0, fast cases=34 checks=433,
+  overflow filter 4/32 (kind 10 `false=0/0 ovf=507/509 clear=50.0/50.1ms`);
+  self-test 23/0. Свежие логи `acro_7`/`axes_7` (CR и BF, `261227-t204-final`):
+  `low_peak=0`, реальные overflow-прогоны сохранены. Подробно —
+  `docs/acceptance/T-204-overflow-lowpeak.md`.

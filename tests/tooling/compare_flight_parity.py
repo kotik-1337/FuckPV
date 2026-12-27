@@ -537,7 +537,13 @@ def compare_case(ca, cb, r):
                 abs(num(ca, "dshot_max") - num(cb, "dshot_max")) <= 64.0,
                 f"dshot_max={num(ca,'dshot_max'):.0f}/{num(cb,'dshot_max'):.0f}")
 
-    elif kind == 8:  # T-193 GYRO_OVERFLOW / 0x95 latch
+    elif kind in (8, 10):  # T-193/T-204 GYRO_OVERFLOW / 0x95 latch
+        if kind == 10:
+            fa = int(ca.get("overflow_false_hits", -1))
+            fb = int(cb.get("overflow_false_hits", -1))
+            r.check("A", cid, "no false overflow on crash/respawn boundary",
+                    fa == 0 and fb == 0,
+                    f"overflow_false_hits={fa}/{fb} (ожидается 0)")
         oa, ob = int(ca.get("overflow_hits", 0)), int(cb.get("overflow_hits", 0))
         r.check("A", cid, "overflow hit", oa > 0 and ob > 0,
                 f"overflow_hits={oa}/{ob}")
@@ -674,6 +680,12 @@ def case_line(a, b, ok):
                 f"rms={num(a,'rms'):.4f}/{num(b,'rms'):.4f} "
                 f"post={num(a,'post_max'):.3f}/{num(b,'post_max'):.3f} "
                 f"ang={num(a,'angle_deg'):.2f}/{num(b,'angle_deg'):.2f}")
+    if kind == 10:
+        return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
+                f"false={int(a.get('overflow_false_hits', -1))}/"
+                f"{int(b.get('overflow_false_hits', -1))} "
+                f"ovf={int(a.get('overflow_hits', 0))}/{int(b.get('overflow_hits', 0))} "
+                f"clear={num(a,'overflow_clear_ms'):.1f}/{num(b,'overflow_clear_ms'):.1f}ms")
     if kind == 9:
         return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
                 f"respawn={int(a.get('respawn_count', 0))}/{int(b.get('respawn_count', 0))} "

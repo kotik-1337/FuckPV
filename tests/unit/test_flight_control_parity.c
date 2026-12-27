@@ -115,7 +115,8 @@ typedef enum {
     K_DSTEP = 6,    /* T-193: double-step, две ступеньки одного знака 0.2 -> 0.4 */
     K_LOWTHR = 7,   /* T-193: низкий газ + полный стик (airmode-off микс) */
     K_OVERFLOW = 8, /* T-193: насыщение FSR -> GYRO_OVERFLOW/0x95 latch */
-    K_RESPAWN = 9   /* T-201: 5 циклов respawn (fc_on_respawn) + step-проверка после 5-го */
+    K_RESPAWN = 9,  /* T-201: 5 циклов respawn (fc_on_respawn) + step-проверка после 5-го */
+    K_OVERFLOW_BOUNDARY = 10 /* T-204: короткие пики на границах крэша/respawn — без ложного latch */
 } fp_kind;
 
 typedef struct {
@@ -171,6 +172,7 @@ typedef struct {
     int class_id;
     int preset_id;
     int overflow_hits;
+    int overflow_false_hits; /* T-204: тики с overflow до реального спайка */
     int respawn_count; /* T-201: число выполненных fc_on_respawn (ожидается 5) */
     float overflow_clear_ms;
     float overflow_spread;
@@ -298,6 +300,10 @@ static const fp_case g_cases[] = {
     {"lowthr_yaw_full_1000", K_LOWTHR, 2, +1, 1.00f, 0.0f, 0, 1, 0, 1000u, 0},
     /* T-193: overflow 0x95 (насыщение FSR > 0.98, latch ~50 мс) */
     {"overflow_spike_fsr", K_OVERFLOW, 0, +1, 1.00f, 0.0f, 0, 1, 0, 0u, 0},
+    /* T-204: короткие (1/2/9 тиков) сырые пики на границе крэша/respawn
+     * (кламп 40 рад/с = 2291.8 dps) не поднимают latch; устойчивый 15-мс
+     * спайк >0.98*FSR ловится с тем же latch ~50 мс. */
+    {"overflow_boundary_t204", K_OVERFLOW_BOUNDARY, 0, +1, 1.00f, 0.0f, 0, 1, 0, 0u, 0},
     /* T-193: 5"/7" Racing на общем per-class профиле T-191 (preset r5_/r7_).
      * Roll/pitch step 0.2 (<=37° за 1 с) — манёвр остаётся в воздухе без
      * кувырка; yaw 0.4/1.0 без крена; sine 0.5 2 Гц (±13°). */
@@ -1655,6 +1661,164 @@ static void sim_overflow(const fp_case *c, fp_metric *m) {
     fc_destroy(fc);
 }
 
+/* T-204: границы крэша/респавна. Короткие сырые пики на клампе
+ * max_rate_rad_s=40 рад/с (2291.8 dps > 0.98*FSR=1960 dps), в т.ч. сразу
+ * после fc_on_respawn, не должны поднимать GYRO_OVERFLOW/0x95 (в 1-кГц логе
+ * они выглядят как low_peak). Реальный устойчивый спайк 1980 dps/15 мс
+ * по-прежнему ловится тем же latch ~50 мс; PID Zeroed/active. */
+static void sim_overflow_boundary(const fp_case *c, fp_metric *m) {
+    const float deg_to_rad = 0.017453292519943295f;
+    const float over = 1980.0f * deg_to_rad;
+    const float crash_peak = 40.0f; /* rad/s = 2291.83 dps (кламп физики) */
+    const float post_spike = 338.4f * deg_to_rad;
+    fc_config cfg;
+    set_cfg(NULL, &cfg);
+    cfg.imu.gyro_fsr_dps = 2000.0f;
+    fc_ctx *fc = fc_create(&cfg, NULL);
+    if (!fc) {
+        printf("FAIL: %s fc_create\n", c->id);
+        m->fails += 1.0f;
+        return;
+    }
+    check_airmode_config();
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_sensors s;
+    memset(&s, 0, sizeof(s));
+    s.accel_m_s2.z = 9.80665f;
+    s.vbat_v = 22.2f;
+    s.ibat_a = 1.0f;
+    s.valid_mask = FC_SENSOR_VALID_GYRO | FC_SENSOR_VALID_ACCEL | FC_SENSOR_VALID_VBAT |
+                   FC_SENSOR_VALID_IBAT;
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    fc_set_rc(fc, &rc);
+    for (int i = 0; i < 5000; i++) {
+        s.tick = t++;
+        fc_step(fc, &s, &out);
+    }
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(fc, &rc);
+    for (int i = 0; i < 700; i++) {
+        s.tick = t++;
+        fc_step(fc, &s, &out);
+    }
+    rc = make_rc(1253u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(fc, &rc);
+    int false_hits = 0;
+    /* Нормальный полёт 100 dps: флага быть не должно. */
+    for (int i = 0; i < 400; i++) {
+        s.tick = t++;
+        s.gyro_rad_s.x = 100.0f * deg_to_rad;
+        s.gyro_rad_s.y = 0.0f;
+        s.gyro_rad_s.z = 0.0f;
+        fc_step(fc, &s, &out);
+        if (out.status_flags & FC_STATUS_GYRO_OVERFLOW)
+            false_hits++;
+    }
+    static const int short_ticks[3] = {1, 2, 9};
+    for (int k = 0; k < 3; k++) {
+        if (k == 1)
+            (void)fc_on_respawn(fc); /* граница respawn */
+        s.gyro_rad_s.x = 0.0f;
+        s.gyro_rad_s.y = 0.0f;
+        s.gyro_rad_s.z = 0.0f;
+        for (int i = 0; i < short_ticks[k]; i++) {
+            s.tick = t++;
+            s.gyro_rad_s.x = crash_peak;
+            s.gyro_rad_s.y = crash_peak;
+            fc_step(fc, &s, &out);
+            if (out.status_flags & FC_STATUS_GYRO_OVERFLOW)
+                false_hits++;
+        }
+        for (int i = 0; i < 160; i++) {
+            s.tick = t++;
+            s.gyro_rad_s.x = post_spike;
+            s.gyro_rad_s.y = 0.0f;
+            s.gyro_rad_s.z = 0.0f;
+            fc_step(fc, &s, &out);
+            if (out.status_flags & FC_STATUS_GYRO_OVERFLOW)
+                false_hits++;
+        }
+    }
+    /* Реальное устойчивое переполнение FSR (15 мс, 1980 dps). */
+    rc = make_rc(1253u, 2000u, 1500u, 1500u, 2000u);
+    fc_set_rc(fc, &rc);
+    int spike_hits = 0, tail_hits = 0, cleared_at = -1;
+    const int spike_ticks = 120;
+    const int tail_ticks = 640;
+    double spike_spread_max = 0.0;
+    for (int i = 0; i < spike_ticks; i++) {
+        s.tick = t++;
+        s.gyro_rad_s.x = over;
+        s.gyro_rad_s.y = 0.0f;
+        s.gyro_rad_s.z = 0.0f;
+        fc_step(fc, &s, &out);
+        if (out.status_flags & FC_STATUS_GYRO_OVERFLOW) {
+            spike_hits++;
+            float mx = out.motor_cmd[0];
+            float mn = out.motor_cmd[0];
+            for (int k = 1; k < 4; k++) {
+                if (out.motor_cmd[k] > mx) mx = out.motor_cmd[k];
+                if (out.motor_cmd[k] < mn) mn = out.motor_cmd[k];
+            }
+            double sp = (double)(mx - mn);
+            if (sp > spike_spread_max)
+                spike_spread_max = sp;
+        } else if (spike_hits > 0) {
+            /* latch уже был активен, но снялся во время спайка — ошибка */
+            false_hits++;
+        }
+    }
+    double normal_spread = 0.0;
+    int normal_n = 0;
+    for (int i = 0; i < tail_ticks; i++) {
+        s.tick = t++;
+        s.gyro_rad_s.x = 0.0f;
+        s.gyro_rad_s.y = 0.0f;
+        s.gyro_rad_s.z = 0.0f;
+        fc_step(fc, &s, &out);
+        if (out.status_flags & FC_STATUS_GYRO_OVERFLOW) {
+            tail_hits++;
+        } else if (cleared_at < 0) {
+            cleared_at = i;
+        } else {
+            float mx = out.motor_cmd[0];
+            float mn = out.motor_cmd[0];
+            for (int k = 1; k < 4; k++) {
+                if (out.motor_cmd[k] > mx) mx = out.motor_cmd[k];
+                if (out.motor_cmd[k] < mn) mn = out.motor_cmd[k];
+            }
+            normal_spread += (double)(mx - mn);
+            normal_n++;
+        }
+    }
+    if (cleared_at < 0)
+        cleared_at = tail_ticks;
+    m->overflow_false_hits = false_hits;
+    m->overflow_hits = spike_hits + tail_hits;
+    m->overflow_clear_ms = (float)((double)cleared_at * (double)FP_TICK_S * 1000.0);
+    m->overflow_spread = (float)spike_spread_max;
+    m->normal_spread = (float)(normal_n > 0 ? normal_spread / (double)normal_n : 0.0);
+    m->value = m->overflow_clear_ms;
+    m->mean = m->overflow_clear_ms;
+    m->sign_ok = (false_hits == 0 && spike_hits > 0 && cleared_at < tail_ticks) ? 1 : 0;
+    m->finite = mt_is_finite(m->overflow_clear_ms) && mt_is_finite(m->overflow_spread);
+    printf("T-204 %s overflow boundary: false_hits=%d spike_hits=%d tail_hits=%d "
+           "clear=%.1fms spread_overflow=%.5f spread_normal=%.5f\n",
+           c->id, false_hits, spike_hits, tail_hits, (double)m->overflow_clear_ms,
+           (double)m->overflow_spread, (double)m->normal_spread);
+    CHECK(m->finite, "T-204 overflow boundary metrics finite");
+    CHECK(false_hits == 0, "T-204 no false overflow on crash/respawn boundary");
+    CHECK(spike_hits > 0, "T-204 real FSR saturation still sets bit7");
+    CHECK(cleared_at < tail_ticks, "T-204 latch clears after ~50ms");
+    CHECK(m->overflow_clear_ms >= 40.0f && m->overflow_clear_ms <= 60.0f,
+          "T-204 clear time ~50ms (BF/CR latch)");
+    CHECK(m->overflow_spread <= 0.003f, "T-204 PID zeroed -> motors equal throttle map");
+    CHECK(m->normal_spread > 0.001f, "T-204 PID active after clear");
+    fc_destroy(fc);
+}
+
 static void sim_ground(const fp_case *c, fp_metric *m) {
     cp_desc d;
     init_world(&d, 1);
@@ -1808,7 +1972,8 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             "\"pos_delta_m\":%.4f,\"pos_dh_m\":%.4f,\"pos_dv_m\":%.4f,"
             "\"pos5_dh_m\":%.4f,\"pos5_dv_m\":%.4f,\"roll_deg\":%.5f,\"pitch_deg\":%.5f,"
             "\"value\":%.6f,\"hover_us\":%.1f,\"hover_y_m\":%.4f,\"hover_vy_mps\":%.4f,"
-            "\"overflow_hits\":%d,\"overflow_clear_ms\":%.3f,\"overflow_spread\":%.6f,"
+            "\"overflow_hits\":%d,\"overflow_false_hits\":%d,"
+            "\"overflow_clear_ms\":%.3f,\"overflow_spread\":%.6f,"
             "\"normal_spread\":%.6f,\"armed_ticks\":%d,\"motor_n\":%d,"
             "\"motor_mean\":%.6f,\"motor_min\":%.6f,\"motor_max\":%.6f,\"motor_spread\":%.6f,"
             "\"motor0\":%.6f,\"motor1\":%.6f,\"motor2\":%.6f,\"motor3\":%.6f,"
@@ -1825,7 +1990,7 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             jf(m->post_max), jf(m->settle_ms), jf(m->cross_max), jf(m->angle_deg),
             jf(m->pos_delta_m), jf(m->pos_dh_m), jf(m->pos_dv_m), jf(m->pos5_dh_m),
             jf(m->pos5_dv_m), jf(m->roll_deg), jf(m->pitch_deg), jf(m->value), jf(m->hover_us),
-            jf(m->hover_y_m), jf(m->hover_vy_mps), m->overflow_hits,
+            jf(m->hover_y_m), jf(m->hover_vy_mps), m->overflow_hits, m->overflow_false_hits,
             jf(m->overflow_clear_ms), jf(m->overflow_spread), jf(m->normal_spread),
             m->armed_ticks, m->motor_n, jf(m->motor_mean), jf(m->motor_min), jf(m->motor_max),
             jf(m->motor_spread), jf(m->motor[0]), jf(m->motor[1]), jf(m->motor[2]),
@@ -2040,6 +2205,8 @@ int main(int argc, char **argv) {
             sim_lowthr(c, &m);
         else if (c->kind == K_OVERFLOW)
             sim_overflow(c, &m);
+        else if (c->kind == K_OVERFLOW_BOUNDARY)
+            sim_overflow_boundary(c, &m);
         else if (c->kind == K_RESPAWN)
             sim_respawn(c, &m);
         else

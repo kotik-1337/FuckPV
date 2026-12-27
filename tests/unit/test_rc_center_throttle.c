@@ -14,6 +14,7 @@
  */
 #include "mt_api/fc_sitl.h"
 #include "fc_rc_parity.h"
+#include "fc_sitl_ext.h" /* T-204: fc_on_respawn */
 
 #if defined(MT_FC_BACKEND_BETAFLIGHT)
 #include "bf_host.h"
@@ -442,10 +443,68 @@ static void test_gyro_overflow(void) {
     CHECK(bf_host_gyro_overflow_detected() == 0, "T-190 BF internal overflow clear in normal flight");
 #endif
 
+    /* T-204: короткий контактный пик крэша на клампе max_rate_rad_s=40 рад/с
+     * (2291.8 dps > 0.98*FSR) длительностью 1/2/9 тиков (125..1125 мкс),
+     * затем спад до 338 dps (как в логах acro_7/axes_7), не должен ставить
+     * latch ни в одной сборке; пик на границе respawn — тоже. */
+    {
+        const float crash_peak = 40.0f;
+        const float post_spike = 5.9f;
+        static const int short_ticks[3] = {1, 2, 9};
+        for (int k = 0; k < 3; k++) {
+            s.gyro_rad_s.x = 0.0f;
+            s.gyro_rad_s.y = 0.0f;
+            s.gyro_rad_s.z = 0.0f;
+            for (int i = 0; i < short_ticks[k]; i++) {
+                s.tick = t++;
+                s.gyro_rad_s.x = crash_peak;
+                s.gyro_rad_s.y = crash_peak;
+                fc_step(c, &s, &out);
+            }
+            for (int i = 0; i < 160; i++) {
+                s.tick = t++;
+                s.gyro_rad_s.x = post_spike;
+                s.gyro_rad_s.y = 0.0f;
+                s.gyro_rad_s.z = 0.0f;
+                fc_step(c, &s, &out);
+            }
+            CHECK((out.status_flags & FC_STATUS_GYRO_OVERFLOW) == 0u,
+                  "T-204 short crash/clamp spike does not set GYRO_OVERFLOW");
+#if defined(MT_FC_BACKEND_BETAFLIGHT)
+            CHECK(bf_host_gyro_overflow_detected() == 0,
+                  "T-204 BF internal overflow clear after short crash spike");
+#endif
+        }
+        /* Граница respawn: fc_on_respawn + короткий пик сразу после него. */
+        CHECK(fc_on_respawn(c) == 1, "T-204 fc_on_respawn returns 1");
+        for (int i = 0; i < 2; i++) {
+            s.tick = t++;
+            s.gyro_rad_s.x = crash_peak;
+            s.gyro_rad_s.y = 0.0f;
+            s.gyro_rad_s.z = 0.0f;
+            fc_step(c, &s, &out);
+        }
+        for (int i = 0; i < 160; i++) {
+            s.tick = t++;
+            s.gyro_rad_s.x = 0.0f;
+            s.gyro_rad_s.y = 0.0f;
+            s.gyro_rad_s.z = 0.0f;
+            fc_step(c, &s, &out);
+        }
+        CHECK((out.status_flags & FC_STATUS_GYRO_OVERFLOW) == 0u,
+              "T-204 respawn-boundary short spike does not set GYRO_OVERFLOW");
+#if defined(MT_FC_BACKEND_BETAFLIGHT)
+        CHECK(bf_host_gyro_overflow_detected() == 0,
+              "T-204 BF internal overflow clear after respawn-boundary spike");
+#endif
+    }
+
     /* Насыщение: флаг статуса и внутренний BF latch. */
     for (int i = 0; i < 120; i++) {
         s.tick = t++;
         s.gyro_rad_s.x = over;
+        s.gyro_rad_s.y = 0.0f;
+        s.gyro_rad_s.z = 0.0f;
         fc_step(c, &s, &out);
     }
     CHECK((out.status_flags & FC_STATUS_GYRO_OVERFLOW) != 0u,

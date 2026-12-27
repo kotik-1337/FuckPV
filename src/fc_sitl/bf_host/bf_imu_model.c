@@ -44,6 +44,9 @@
 #define IMU_AAF_FC_MAX    3600.0f   /* < 0.45*8000 */
 #define IMU_RES_Q_MAX     50.0f
 #define IMU_BLADE_MAX     64.0f
+/* T-204: устойчивый FSR-триггер — 13 отсчётов 8 кГц (1625 мкс),
+ * синхронно с FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US (fc_parity.h). */
+#define IMU_OVERFLOW_SUSTAIN_TICKS 13u
 
 enum {
     STREAM_ARW = 1,
@@ -138,6 +141,7 @@ typedef struct {
     uint32_t status;
     uint32_t overflow_count;
     uint32_t ticks;
+    uint32_t overflow_above_ticks;
 } bf_imu_model_state_s;
 
 static bf_imu_model_cfg g_cfg;
@@ -360,6 +364,26 @@ uint32_t bf_host_imu_status(void) {
     return g_st.status;
 }
 
+/* T-204: устойчивый FSR-триггер по сырому входу гироскопа (до AAF/UI/шума):
+ * одиночный 8-кГц контактный пик крэша (кламп max_rate_rad_s) не должен
+ * поднимать latch; порог 13 отсчётов = 1625 мкс синхронен с CR
+ * (FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US). */
+static uint32_t imu_update_gyro_overflow(const float gyro_rad_s[3]) {
+    const float trigger = 0.98f * g_cfg.gyro_fsr_rad;
+    int above = 0;
+    for (int i = 0; i < 3; i++) {
+        const float g = imu_sanitize(gyro_rad_s[i]);
+        if (mt_fabsf(g) > trigger) above = 1;
+    }
+    if (above) {
+        if (g_st.overflow_above_ticks < IMU_OVERFLOW_SUSTAIN_TICKS)
+            g_st.overflow_above_ticks++;
+        return (g_st.overflow_above_ticks >= IMU_OVERFLOW_SUSTAIN_TICKS) ? 1u : 0u;
+    }
+    g_st.overflow_above_ticks = 0u;
+    return 0u;
+}
+
 /* Biquad DF2T (общие коэффициенты AAF); состояние — 2 float. */
 static float imu_biquad(float x, float b0, float b1, float b2, float a1, float a2,
                         float* z1, float* z2) {
@@ -386,19 +410,19 @@ void bf_host_imu_model_step(float gyro_rad_s[3], float accel_m_s2[3]) {
     if (!g_cfg.configured) return;
     if (!g_cfg.enabled) {
         /* T-190: FC_IMU_EXTERNAL/FC_GYRO_IDEAL — модель шума выключена, но
-         * FSR-статус переполнения (0.98*FSR, бит 1 гироскоп / бит 2 accel)
-         * считается по тем же порогам, что и в модели, для синхронизации с
-         * gyroOverflowDetected()/FC_STATUS_GYRO_OVERFLOW. Выходы не меняются. */
-        const float glim = g_cfg.gyro_fsr_rad;
+         * FSR-статус переполнения (бит 1 гироскоп / бит 2 accel) считается
+         * по тем же порогам, что и в модели, для синхронизации с
+         * gyroOverflowDetected()/FC_STATUS_GYRO_OVERFLOW. Выходы не меняются.
+         * T-204: гироскоп — устойчивый триггер (13 тиков >0.98*FSR). */
         const float alim = g_cfg.accel_fsr_mps2;
         for (int i = 0; i < 3; i++) {
             const float g = imu_sanitize(gyro_rad_s[i]);
             const float a = imu_sanitize(accel_m_s2[i]);
             gyro_rad_s[i] = mt_flushf(g);
             accel_m_s2[i] = mt_flushf(a);
-            if (mt_fabsf(g) > 0.98f * glim) g_st.status |= 1u;
             if (mt_fabsf(a) > 0.98f * alim) g_st.status |= 2u;
         }
+        if (imu_update_gyro_overflow(gyro_rad_s)) g_st.status |= 1u;
         if (g_st.status) g_st.overflow_count++;
         return;
     }
@@ -410,6 +434,8 @@ void bf_host_imu_model_step(float gyro_rad_s[3], float accel_m_s2[3]) {
         g[i] = imu_sanitize(gyro_rad_s[i]);
         a[i] = imu_sanitize(accel_m_s2[i]);
     }
+    /* T-204: единый устойчивый FSR-триггер по сырому входу (как в CR). */
+    if (imu_update_gyro_overflow(g)) g_st.status |= 1u;
 
     /* ---- Гироскоп: порядок операций imu_model §5.5 ---- */
     /* 1) M * x (misalignment) */
@@ -522,14 +548,14 @@ void bf_host_imu_model_step(float gyro_rad_s[3], float accel_m_s2[3]) {
         }
     }
 
-    /* 10/11) quantize + clamp/overflow по FSR */
+    /* 10/11) quantize + clamp по FSR (статус переполнения уже посчитан по
+     * сырому устойчивому входу T-204, чтобы не зависеть от AAF/UI). */
     const float gyro_lim = g_cfg.gyro_fsr_rad;
     for (int i = 0; i < 3; i++) {
         if (g_cfg.quantize && g_cfg.gyro_q_rad > 0.0f) {
             gm[i] = mt_roundf(gm[i] / g_cfg.gyro_q_rad) * g_cfg.gyro_q_rad;
         }
         const float ab = mt_fabsf(gm[i]);
-        if (ab > 0.98f * gyro_lim) g_st.status |= 1u;
         if (g_cfg.clamp_enable && ab > gyro_lim) {
             gm[i] = imu_copysign(gyro_lim, gm[i]);
         }

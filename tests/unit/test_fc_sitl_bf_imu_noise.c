@@ -644,6 +644,14 @@ static void test_saturation_nan(void) {
         s.gyro_rad_s.y = -1000.0f;
         s.accel_m_s2.x = 1000.0f;
         fc_step(c, &s, &o);
+        /* T-204: одиночный 8-кГц отсчёт >0.98*FSR (как контактный пик крэша)
+         * не поднимает latch — триггер требует устойчивого превышения. */
+        CHECK((o.status_flags & FC_STATUS_GYRO_OVERFLOW) == 0u,
+              "T-204 single-sample FSR spike does not set overflow");
+        for (uint64_t t = 1u; t < 24u; t++) {
+            s.tick = t;
+            fc_step(c, &s, &o);
+        }
         int16_t g[3], a[3];
         read_counts(c, (uint8_t)FC_GYRO_ICM42688P, g, a);
         printf("   saturation: gyro=(%d,%d,%d) acc=(%d,%d,%d) status=0x%x\n",
@@ -657,7 +665,7 @@ static void test_saturation_nan(void) {
             CHECK(a[i] >= -32768 && a[i] <= 32767, "accel counts within int16 FSR");
         }
         CHECK((o.status_flags & FC_STATUS_GYRO_OVERFLOW) != 0u,
-              "FC_STATUS_GYRO_OVERFLOW set at >0.98 FSR");
+              "FC_STATUS_GYRO_OVERFLOW set at sustained >0.98 FSR");
         CHECK(isfinite(o.motor_cmd[0]) && isfinite(o.motor_cmd[1]) &&
               isfinite(o.motor_cmd[2]) && isfinite(o.motor_cmd[3]),
               "outputs finite at saturation");
