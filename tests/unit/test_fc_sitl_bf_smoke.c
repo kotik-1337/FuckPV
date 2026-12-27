@@ -564,8 +564,8 @@ int main(void) {
         CHECK(got.rates_type == 0u, "PG rates_type == ACTUAL");
         CHECK(got.rc_rate[0] == 7.0f && got.rc_rate[1] == 7.0f && got.rc_rate[2] == 7.0f,
               "PG rcRate == 7");
-        CHECK(got.rate[0] == 67.0f && got.rate[1] == 67.0f && got.rate[2] == 67.0f,
-              "PG rate == 67");
+        CHECK(got.rate[0] == 67.0f && got.rate[1] == 67.0f && got.rate[2] == 70.0f,
+              "PG rate roll/pitch 67, yaw 70 (T-212 round2)");
         CHECK(got.expo[0] == 0.0f && got.expo[1] == 0.0f && got.expo[2] == 0.0f, "PG expo == 0");
         /* T-189: профиль и BF PG используют один предел 1998 dps. */
         CHECK(got.rate_limit[0] == 1998.0f && got.rate_limit[1] == 1998.0f &&
@@ -579,22 +579,22 @@ int main(void) {
             CHECK(sg == 0u && sd == 0u,
                   "T-189 parity apply disables simplified gyro/dterm tuning in PG");
         }
-        CHECK(got.pid_p[0] == 41.0f && got.pid_p[1] == 43.0f && got.pid_p[2] == 56.0f,
-              "PG PID P defaults 41/43/56 (yaw 56 T-210, RP T-212)");
-        CHECK(got.pid_i[0] == 76.0f && got.pid_i[1] == 80.0f && got.pid_i[2] == 18.0f,
-              "PG PID I defaults 76/80/18 (yaw 18 T-210, RP T-212)");
-        CHECK(got.pid_d[0] == 42.0f && got.pid_d[1] == 48.0f && got.pid_d[2] == 35.0f,
-              "PG PID D defaults 42/48/35 (yaw 35 T-210, RP T-212)");
-        CHECK(got.pid_ff[0] == 120.0f && got.pid_ff[1] == 125.0f && got.pid_ff[2] == 120.0f,
-              "PG PID FF defaults 120/125/120");
+        CHECK(got.pid_p[0] == 41.0f && got.pid_p[1] == 43.0f && got.pid_p[2] == 60.0f,
+              "PG PID P defaults 41/43/60 (T-212 round2)");
+        CHECK(got.pid_i[0] == 76.0f && got.pid_i[1] == 80.0f && got.pid_i[2] == 16.0f,
+              "PG PID I defaults 76/80/16 (T-212 round2)");
+        CHECK(got.pid_d[0] == 46.0f && got.pid_d[1] == 52.0f && got.pid_d[2] == 48.0f,
+              "PG PID D defaults 46/52/48 (T-212 round2)");
+        CHECK(got.pid_ff[0] == 120.0f && got.pid_ff[1] == 125.0f && got.pid_ff[2] == 125.0f,
+              "PG PID FF defaults 120/125/125 (T-212 round2)");
         CHECK(got.d_min[0] == 32.0f && got.d_min[1] == 36.0f && got.d_min[2] == 0.0f,
-              "PG D_MIN defaults 32/36/0 (T-212)");
+              "PG D_MIN defaults 32/36/0 (T-212 round2 iter1)");
         CHECK(got.iterm_relax == 1u && got.iterm_relax_type == 0u &&
-                  got.iterm_relax_cutoff_hz == 15.0f,
-              "PG iterm relax RP/SETPOINT/15");
-        CHECK(got.tpa_rate_pct == 45.0f && got.tpa_breakpoint_us == 1350.0f &&
+                  got.iterm_relax_cutoff_hz == 16.0f,
+              "PG iterm relax RP/SETPOINT/16");
+        CHECK(got.tpa_rate_pct == 38.0f && got.tpa_breakpoint_us == 1350.0f &&
                   got.tpa_low_rate_pct == 20.0f && got.tpa_low_breakpoint_us == 1050.0f,
-              "PG TPA defaults 45 (T-212)");
+              "PG TPA defaults 38 (T-212 round2)");
         CHECK(got.anti_gravity_gain == 80.0f && got.anti_gravity_cutoff_hz == 5.0f &&
                   got.anti_gravity_p_gain == 100.0f,
               "PG anti-gravity defaults");
@@ -610,7 +610,7 @@ int main(void) {
         CHECK(got.motor_idle == 0.070f && got.motor_range == 0.930f,
               "PG motor idle/range 0.070/0.930");
         CHECK(got.rc_center_us == 1500.0f && got.pid_sum_limit == 500.0f &&
-                  got.pid_sum_limit_yaw == 400.0f && got.iterm_limit == 400.0f,
+                  got.pid_sum_limit_yaw == 450.0f && got.iterm_limit == 400.0f,
               "PG center/pidSum/iterm limits");
         CHECK(got.rc_smoothing_mode != 0u && got.rc_smoothing_auto_factor == 30.0f,
               "PG RC smoothing on, auto 30");
@@ -628,9 +628,9 @@ int main(void) {
         }
         /* T-188: остальные поля матрицы паритета из PG/readback. */
         CHECK(got.iterm_windup_pct == 85.0f && got.iterm_limit == 400.0f &&
-                  got.pid_sum_limit == 500.0f && got.pid_sum_limit_yaw == 400.0f &&
-                  got.yaw_lpf_hz == 140.0f,
-              "PG iterm/pidSum/yaw LPF defaults (yaw LPF 140 T-210)");
+                  got.pid_sum_limit == 500.0f && got.pid_sum_limit_yaw == 450.0f &&
+                  got.yaw_lpf_hz == 160.0f,
+              "PG iterm/pidSum/yaw LPF defaults (yaw LPF 160 T-212 round2)");
         CHECK(got.tpa_mode == 0u && got.tpa_low_always == 0u,
               "PG TPA mode D (BF numeric 1) / low fade");
         CHECK(got.rc_deadband_us == 2.0f && got.rc_trim_us[0] == 0.0f &&
@@ -700,7 +700,7 @@ int main(void) {
         custom.feedforward_max_rate_pct = 80.0f;
         custom.yaw_lpf_hz = 110.0f;
         custom.pid_sum_limit = 600.0f;
-        custom.pid_sum_limit_yaw = 450.0f;
+        custom.pid_sum_limit_yaw = 470.0f;
         custom.iterm_limit = 500.0f;
         custom.iterm_windup_pct = 80.0f;
         custom.throttle_boost_pct = 7.0f;
@@ -737,7 +737,7 @@ int main(void) {
                   got.dterm_lpf_expo == 4.0f && got.dterm_lpf2_hz == 140.0f,
               "custom gyro/dterm filters round-trip");
         CHECK(got.d_min_gain == 40.0f && got.d_min_advance == 25.0f && got.yaw_lpf_hz == 110.0f &&
-                  got.pid_sum_limit == 600.0f && got.pid_sum_limit_yaw == 450.0f &&
+                  got.pid_sum_limit == 600.0f && got.pid_sum_limit_yaw == 470.0f &&
                   got.iterm_limit == 500.0f && got.iterm_windup_pct == 80.0f,
               "custom d_min/limits round-trip");
         CHECK(got.rc_smoothing_mode == BF_PARITY_FLAG_OFF &&
@@ -784,55 +784,58 @@ int main(void) {
             bf_host_parity_cfg c3 = bf_host_parity_default_for_class(FC_DRONE_CLASS_3IN);
             bf_host_parity_apply(&c3);
             bf_host_parity_readback(&got);
-            CHECK(got.rate[0] == 60.0f && got.rate[1] == 60.0f && got.rate[2] == 55.0f &&
+            CHECK(got.rate[0] == 60.0f && got.rate[1] == 60.0f && got.rate[2] == 62.0f &&
                       got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
-                  "T-210 BF 3in rates PG round-trip (7/60/7/55)");
-            CHECK(got.pid_p[0] == 40.0f && got.pid_p[1] == 42.0f && got.pid_p[2] == 68.0f &&
-                      got.pid_i[0] == 78.0f && got.pid_i[1] == 82.0f && got.pid_i[2] == 16.0f &&
-                      got.pid_d[0] == 46.0f && got.pid_d[1] == 52.0f && got.pid_d[2] == 45.0f &&
+                  "T-212 round2 BF 3in rates PG round-trip (7/60/7/62)");
+            CHECK(got.pid_p[0] == 44.0f && got.pid_p[1] == 46.0f && got.pid_p[2] == 70.0f &&
+                      got.pid_i[0] == 70.0f && got.pid_i[1] == 74.0f && got.pid_i[2] == 10.0f &&
+                      got.pid_d[0] == 56.0f && got.pid_d[1] == 62.0f && got.pid_d[2] == 60.0f &&
                       got.pid_ff[0] == 100.0f && got.pid_ff[1] == 105.0f &&
-                      got.pid_ff[2] == 125.0f && got.d_min[0] == 32.0f && got.d_min[1] == 36.0f,
-                  "T-212 BF 3in PID/FF/D_MIN PG round-trip");
-            CHECK(got.tpa_rate_pct == 40.0f && got.tpa_breakpoint_us == 1350.0f &&
-                      got.yaw_lpf_hz == 150.0f && got.gyro_lpf_min_hz == 250.0f &&
+                      got.pid_ff[2] == 110.0f && got.d_min[0] == 44.0f && got.d_min[1] == 48.0f,
+                  "T-212 round2 BF 3in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 25.0f && got.tpa_breakpoint_us == 1350.0f &&
+                      got.yaw_lpf_hz == 180.0f && got.gyro_lpf_min_hz == 250.0f &&
                       got.gyro_lpf_max_hz == 500.0f && got.gyro_lpf2_hz == 500.0f &&
-                      got.dterm_lpf_min_hz == 75.0f && got.dterm_lpf_max_hz == 145.0f &&
-                      got.dterm_lpf2_hz == 145.0f &&
-                      got.feedforward_smooth_pct == 35.0f && got.feedforward_jitter == 9.0f &&
-                      got.feedforward_boost == 10.0f,
-                  "T-210 BF 3in TPA/yaw/gyro/D-term/FF filters PG round-trip");
+                      got.dterm_lpf_min_hz == 80.0f && got.dterm_lpf_max_hz == 150.0f &&
+                      got.dterm_lpf2_hz == 150.0f && got.iterm_relax_cutoff_hz == 16.0f &&
+                      got.pid_sum_limit_yaw == 450.0f &&
+                      got.feedforward_smooth_pct == 30.0f && got.feedforward_jitter == 5.0f &&
+                      got.feedforward_boost == 5.0f,
+                  "T-212 round2 BF 3in TPA/yaw/gyro/D-term/FF filters PG round-trip");
 
             bf_host_parity_cfg c7 = bf_host_parity_default_for_class(FC_DRONE_CLASS_7IN);
             bf_host_parity_apply(&c7);
             bf_host_parity_readback(&got);
-            CHECK(got.rate[0] == 55.0f && got.rate[1] == 55.0f && got.rate[2] == 55.0f &&
+            CHECK(got.rate[0] == 55.0f && got.rate[1] == 55.0f && got.rate[2] == 62.0f &&
                       got.rc_rate[0] == 7.0f,
-                  "T-210 BF 7in rates PG round-trip (7/55/0)");
-            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 72.0f &&
-                      got.pid_i[0] == 90.0f && got.pid_i[1] == 95.0f && got.pid_i[2] == 18.0f &&
-                      got.pid_d[0] == 45.0f && got.pid_d[1] == 50.0f && got.pid_d[2] == 45.0f &&
+                  "T-212 round2 BF 7in rates PG round-trip (7/55/7/62)");
+            CHECK(got.pid_p[0] == 50.0f && got.pid_p[1] == 52.0f && got.pid_p[2] == 74.0f &&
+                      got.pid_i[0] == 90.0f && got.pid_i[1] == 95.0f && got.pid_i[2] == 12.0f &&
+                      got.pid_d[0] == 47.0f && got.pid_d[1] == 52.0f && got.pid_d[2] == 55.0f &&
                       got.pid_ff[0] == 130.0f && got.pid_ff[1] == 135.0f &&
                       got.pid_ff[2] == 130.0f && got.d_min[0] == 35.0f && got.d_min[1] == 40.0f,
-                  "T-210 BF 7in PID/FF/D_MIN PG round-trip");
-            CHECK(got.tpa_rate_pct == 50.0f && got.yaw_lpf_hz == 150.0f &&
+                  "T-212 round2 BF 7in PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 46.0f && got.yaw_lpf_hz == 170.0f &&
                       got.gyro_lpf_min_hz == 200.0f && got.gyro_lpf_max_hz == 400.0f &&
                       got.gyro_lpf2_hz == 400.0f && got.dterm_lpf_min_hz == 70.0f &&
                       got.dterm_lpf_max_hz == 140.0f && got.dterm_lpf2_hz == 140.0f &&
+                      got.iterm_relax_cutoff_hz == 20.0f && got.pid_sum_limit_yaw == 450.0f &&
                       got.feedforward_smooth_pct == 30.0f && got.feedforward_jitter == 8.0f &&
                       got.feedforward_boost == 12.0f,
-                  "T-210 BF 7in TPA/yaw/gyro/D-term/FF filters PG round-trip");
+                  "T-212 round2 BF 7in TPA/yaw/gyro/D-term/FF filters PG round-trip");
 
             bf_host_parity_cfg c5 = bf_host_parity_default_for_class(FC_DRONE_CLASS_5IN);
             bf_host_parity_apply(&c5);
             bf_host_parity_readback(&got);
-            CHECK(got.rate[0] == 67.0f && got.pid_p[0] == 41.0f && got.pid_i[0] == 76.0f &&
-                      got.pid_i[2] == 18.0f && got.pid_p[2] == 56.0f &&
-                      got.pid_d[0] == 42.0f && got.pid_d[2] == 35.0f &&
-                      got.d_min[0] == 32.0f && got.tpa_rate_pct == 45.0f &&
-                      got.yaw_lpf_hz == 140.0f && got.pid_ff[1] == 125.0f &&
+            CHECK(got.rate[0] == 67.0f && got.rate[2] == 70.0f && got.pid_p[0] == 41.0f &&
+                      got.pid_i[0] == 76.0f && got.pid_i[2] == 16.0f &&
+                      got.pid_p[2] == 60.0f && got.pid_d[0] == 46.0f && got.pid_d[2] == 48.0f &&
+                      got.d_min[0] == 32.0f && got.tpa_rate_pct == 38.0f &&
+                      got.yaw_lpf_hz == 160.0f && got.pid_ff[1] == 125.0f &&
+                      got.iterm_relax_cutoff_hz == 16.0f && got.pid_sum_limit_yaw == 450.0f &&
                       got.feedforward_smooth_pct == 25.0f && got.feedforward_jitter == 7.0f &&
                       got.feedforward_boost == 15.0f,
-                  "T-212 BF 5in baseline PG round-trip");
+                  "T-212 round2 BF 5in baseline PG round-trip");
         }
         /* Вернуть дефолтный профиль: последующие тесты создают свежий ctx, но
          * PG обязаны остаться в каноническом состоянии. */
@@ -845,15 +848,15 @@ int main(void) {
         bf_host_parity_cfg got;
         fc_config c3 = cfg;
         strncpy(c3.board.craft_name, "FuckPV 3in", sizeof(c3.board.craft_name) - 1u);
-        c3.tune.pid_kp[0] = 0.16f; /* 0.08 * 2 -> 3in pid_p[0] 40*2 = 80 (T-212) */
+        c3.tune.pid_kp[0] = 0.16f; /* 0.08 * 2 -> 3in pid_p[0] 44*2 = 88 (T-212 round2) */
         fc_ctx *fc3 = fc_create(&c3, NULL);
         CHECK(fc3 != NULL, "T-191 BF create with 3in craft_name+tune");
         if (fc3) {
             memset(&got, 0, sizeof(got));
             bf_host_parity_readback(&got);
-            CHECK(got.rate[0] == 60.0f && got.rate[2] == 55.0f && got.pid_p[0] == 80.0f &&
-                      got.pid_p[1] == 42.0f && got.pid_i[0] == 78.0f,
-                  "T-212 BF facade applies 3in class profile and legacy tune x2");
+            CHECK(got.rate[0] == 60.0f && got.rate[2] == 62.0f && got.pid_p[0] == 88.0f &&
+                      got.pid_p[1] == 46.0f && got.pid_i[0] == 70.0f,
+                  "T-212 round2 BF facade applies 3in class profile and legacy tune x2");
             fc_destroy(fc3);
         }
         fc_config c7 = cfg;
@@ -863,10 +866,10 @@ int main(void) {
         if (fc7) {
             memset(&got, 0, sizeof(got));
             bf_host_parity_readback(&got);
-            CHECK(got.rate[0] == 55.0f && got.pid_p[2] == 72.0f && got.pid_d[2] == 45.0f &&
-                      got.pid_i[2] == 18.0f && got.yaw_lpf_hz == 150.0f &&
-                      got.gyro_lpf_max_hz == 400.0f,
-                  "T-210 BF facade applies 7in class profile");
+            CHECK(got.rate[0] == 55.0f && got.rate[2] == 62.0f && got.pid_p[2] == 74.0f &&
+                      got.pid_d[2] == 55.0f && got.pid_i[2] == 12.0f &&
+                      got.yaw_lpf_hz == 170.0f && got.gyro_lpf_max_hz == 400.0f,
+                  "T-212 round2 BF facade applies 7in class profile");
             fc_destroy(fc7);
         }
         fc_config cbad = cfg;

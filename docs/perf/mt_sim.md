@@ -357,3 +357,36 @@ TPA 40 %/1350; 7": только TPA 60 %→50 %/1350) — см. `docs/acceptance
   PASS (обновлены PID/TPA/FF/D_MIN в CLI `diff all`).
 - Проверка: `det_*` cleanroom и betaflight PASS; comparator CR↔BF fast 37/509 PASS,
   full 105/1387 PASS, Level A/B 0; отчёт — `docs/acceptance/T-212-pid-tuning.md`.
+
+## T-212 round2 (2026-12-27): перегенерация golden после второй PID/TPA/FF/yaw-коррекции 3"/5"/7" по логам 194749
+
+Причина: в общем профиле ADR-040 скорректированы per-class PID/TPA/FF/yaw по 14 новым ручным
+BF-логам PO (сборка `261227-194749-main`, commit `a1d68d2`): 5" baseline P 41/43/60, I 76/80/16,
+D 46/52/48, D_MIN 32/36/0, TPA 38 %/1350, yaw P60/D48/FF125, yaw rates 70, yaw LPF 160,
+iterm_relax_cutoff 16; 3" P 44/46/70, I 70/74/10, D 56/62/60, D_MIN 44/48/0, TPA 25 %/1350,
+FF 100/105/110, FF smooth/jitter/boost 30/5/5, rates 60/60/62, yaw LPF 180, dterm 80/150/150,
+iterm_relax_cutoff 16; 7" P 50/52/74, I 90/95/12, D 47/52/55, D_MIN 35/40/0, TPA 46 %/1350,
+rates 55/55/62, yaw LPF 170, iterm_relax_cutoff 20; синхронно `pid_sum_limit_yaw` 400→450 —
+см. `docs/acceptance/T-212-pid-tuning-round2.md`.
+Процедура ADR-040 / `docs/perf/mt_sim.md`: двойная генерация replay (byte-в-байт) + 2 replay
+(byte-в-байт), `--hash-every 100`, платформа `windows-gcc-local`:
+
+- `hover_fc` (480 000 тиков, cleanroom): replay SHA-256
+  `40215d83a799951729dfd584c1be9d6dc6f0a176046690d470d47f66fbababd9`,
+  4801 хеш, SHA-256 hashes
+  `295928867f35458c30edc40845e8a7d1014713ed80c6aadf846c62b2f9d1ca53`, финальный хеш
+  **`0xe4da71d7ad8fa7e8`** (прежний `0xff0178baf37007fa`).
+- `hover_bf` (480 000 тиков, betaflight): replay SHA-256
+  `ed9b27a2802fddd1e7cddf90fe658a79a66b28115a2762afec3eeb1f514e951f`,
+  4801 хеш, SHA-256 hashes
+  `4814221a1bd1a435cceb8f2e25a8ebf88b29f2049c853a389a6b1681cfb497ba`, финальный хеш
+  **`0xfbb8baaf12cefe04`** (прежний `0xec908767bac6c756`).
+- `hover`/`step`/`free_fall`/`terminal`/`crash` не менялись и прошли на прежних golden.
+- fixture `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована штатным
+  `test_fc_sitl_bf_msp.exe --emit`: LF SHA-256
+  `b3f73845a4554148c8a6ba4501cdf1822fdc35adfbbe3d6912f18a03f5f05cda`; `--emit` 213/0,
+  проверка с fixture 215/0 (обновлены PID/TPA/FF/D_MIN/`pid_sum_limit_yaw` в CLI `diff all`).
+- Проверка: ctest cleanroom 22/22 (2 штатных skip без peer), betaflight 30/30 (2 skip);
+  comparator CR↔BF fast 37/509 PASS, full 105/1387 PASS, Level A/B 0; гейты
+  `check_deps`/`check_flags`/`check_symbols`/`check_mojibake`/`git diff --check` OK;
+  отчёт — `docs/acceptance/T-212-pid-tuning-round2.md`.
