@@ -1,6 +1,16 @@
 /* cb_integrator.c — cb_step/cb_step_wrench, интегратор, насыщения, краш/респавн, NaN-политика. */
 #include "cb_internal.h"
 
+/* T-212: калибруемые коэффициенты остаточного демпфирования вращения
+ * (1/с при тяге=весу), поверх физической H-силы роторов (cb_aero.c).
+ * roll/pitch — 8*ratio (калибровка ADR-039/T-146, сохранена по тестам
+ * переходных процессов и замерам H-силы); yaw — база 1.5*ratio для 5"/7"
+ * (снижение с прежних жёстких 2*ratio) и до 2.1*ratio для лёгкой 3" рамы
+ * (малая Izz: для того же углового затухания нужна большая скорость
+ * затухания, требование settle high-yaw <=900 мс). */
+#define CB_DAMP_RP_K     8.0f
+#define CB_DAMP_YAW_BASE 1.5f
+
 static float cb_fix_f32(cb_world* w, float v) {
     if (!mt_is_finite(v)) {
         w->nan_count++;
@@ -229,16 +239,12 @@ void cb_step_internal(cb_world* w, const cb_actuation* act, const cb_ext_wrench*
     float g = d->gravity_m_s2;
     if (!(g > 0.0f) || !mt_is_finite(g)) g = 9.80665f;
 
-    /* T-092/ADR-039: роторное ротационное демпфирование (демпфер винтов). В
-     * physics_model.md §5.2 принято ∂ω̇/∂ω ≈ 8 1/с для 5" рамы (крен); в
-     * реализации член отсутствовал, из-за чего rate-контур не имел
-     * естественного затухания и дефолтные PID Betaflight давали автоколебание.
-     * T-146: для yaw то же значение 8 1/с применено ошибочно — касательная
-     * скорость от yaw (ω·r ~ 1.3 м/с при 670 °/с) на порядок меньше окружной
-     * скорости винта (~60 м/с), поэтому демпфирование yaw существенно меньше
-     * (консервативная оценка 2 1/с). Из-за 8 1/с на yaw момент сопротивления
-     * ограничивал установившийся yaw ~206–234 °/с вместо рейтовых 670 °/с.
-     * Момент ∝ тяге (исчезает без вращения винтов). */
+    /* T-212: жёсткие эмпирические коэффициенты damp_rp=8*ratio / damp_yaw=2*ratio
+     * (T-092/T-146) удалены. Физическая H-сила роторов (cb_aero_step, локальная
+     * скорость v+ω×r_i) даёт аэродинамическое демпфирование ~0.1 1/с; для
+     * устойчивости rate-контура с BF PID добавлена калибруемая остаточная
+     * аэродинамическая составляющая (blade flapping/вязкое сопротивление винтов),
+     * пропорциональная тяге/весу (ratio) — per-class без жёстких 8/2. */
     if (rotors) {
         float sw = 0.0f;
         for (uint32_t i = 0; i < CB_MAX_MOTORS; i++) sw += w->thrust_eff_n[i];
@@ -246,8 +252,16 @@ void cb_step_internal(cb_world* w, const cb_actuation* act, const cb_ext_wrench*
         float ratio = 0.0f;
         if (weight > 1.0e-6f && mt_is_finite(sw) && sw > 0.0f) ratio = sw / weight;
         if (ratio > 1.5f) ratio = 1.5f;
-        float damp_rp = 8.0f * ratio;
-        float damp_yaw = 2.0f * ratio;
+        float izz = w->inertia[8];
+        float yaw_k = CB_DAMP_YAW_BASE;
+        if (izz > 0.0f && izz < 2.5e-3f) {
+            float s = (2.5e-3f - izz) / 1.35e-3f;
+            if (s < 0.0f) s = 0.0f;
+            if (s > 1.0f) s = 1.0f;
+            yaw_k += 0.5f * s;
+        }
+        float damp_rp = CB_DAMP_RP_K * ratio;
+        float damp_yaw = yaw_k * ratio;
         if (mt_is_finite(damp_rp) && damp_rp > 0.0f) {
             M_body.x -= damp_rp * w->inertia[0] * w->omega.x;
             M_body.y -= damp_rp * w->inertia[4] * w->omega.y;

@@ -107,12 +107,13 @@ static void run_profile(pt_world* w, uint16_t cmd0, uint16_t cmd1, uint16_t cmd2
         pt_world_diag dg;
         pt_world_get_diag(w, &dg);
         float msum = 0.0f;
+        float esc_lim = dg.esc_limit_a > 0.0f ? dg.esc_limit_a : PT_ESC_CURRENT_LIMIT_A;
         for (int i = 0; i < 4; i++) {
             float ic = out.current_a[i];
             if (ic < 0.0f) ic = -ic;
             if (ic > st->max_motor) st->max_motor = ic;
             msum += out.current_a[i];
-            if (out.current_a[i] > PT_ESC_CURRENT_LIMIT_A + 0.05f) st->esc_viol = 1;
+            if (out.current_a[i] > esc_lim + 0.05f) st->esc_viol = 1;
         }
         if (out.ibat_a > st->max_ibat) st->max_ibat = out.ibat_a;
         if (msum > st->max_msum) st->max_msum = msum;
@@ -151,6 +152,15 @@ static int load_preset(const char* path, cp_desc* cd, const char* label) {
     return st == MT_OK;
 }
 
+/* T-212: применить per-preset пределы ESC/burst из JSON к pt_world. */
+static void apply_limits(pt_world* w, const char* path) {
+    mt_preset_limits lim;
+    char err[256];
+    if (mt_preset_load_limits_file(path, &lim, err, sizeof(err)) == MT_OK) {
+        pt_world_set_limits(w, lim.esc_current_limit_a, lim.bat_burst_window_s);
+    }
+}
+
 static void test_presets(void) {
     run_stats s;
     cp_desc cd;
@@ -161,15 +171,18 @@ static void test_presets(void) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "3cine create");
         if (w) {
+            apply_limits(w, "presets/drone_3_cinewhoop.json");
             run_profile(w, 2047, 2047, 2047, 2047, 5.0f, 4.0f, 4.5f, &s);
             printf("T209 3cine max_ibat=%.2f tail=%.2f max_motor=%.2f req_max=%.1f "
-                   "bat_limits=%u esc_limits=%u\n",
+                   "bat_limits=%u esc_limits=%u esc_limit=%.1f\n",
                    (double)s.max_ibat, (double)(s.tail_n ? s.tail_sum / s.tail_n : 0),
                    (double)s.max_motor, (double)s.diag.ibat_req_max_a,
-                   (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks);
+                   (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks,
+                   (double)s.diag.esc_limit_a);
             CHECK(s.inv_mismatch == 0, "3cine: ibat == idle + sum motor");
             CHECK(s.limit_viol == 0, "3cine: ibat <= active battery limit");
-            CHECK(s.esc_viol == 0, "3cine: ESC current <= 60 A");
+            CHECK(s.esc_viol == 0, "3cine: ESC current <= per-preset 45 A");
+            CHECK(s.diag.esc_limit_a == 45.0f, "3cine: per-preset ESC limit 45 A");
             CHECK(s.max_ibat < 1.5f * 127.5f - 0.5f, "3cine: no 1.5*burst plateau");
             CHECK(s.max_ibat <= 127.5f + 0.2f, "3cine: ibat <= burst 127.5 A");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
@@ -178,24 +191,28 @@ static void test_presets(void) {
         }
     }
 
-    /* 5" freestyle: 6S 1300 100C/150C = 130/195 А; полный газ ~119 А. */
+    /* 5" freestyle: T-212 батарея 6S 1300 45C/90C = 58.5/117 А (IR как 5R,
+     * 19.2 мОм); прежние 100C/150C = 130/195 А завышали расход/насыщение. */
     if (load_preset("presets/drone_5_freestyle.json", &cd, "5free")) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "5free create");
         if (w) {
+            apply_limits(w, "presets/drone_5_freestyle.json");
             run_profile(w, 2047, 2047, 2047, 2047, 5.0f, 4.0f, 4.5f, &s);
             printf("T209 5free max_ibat=%.2f tail=%.2f max_motor=%.2f req_max=%.1f "
-                   "bat_limits=%u esc_limits=%u\n",
+                   "bat_limits=%u esc_limits=%u esc_limit=%.1f\n",
                    (double)s.max_ibat, (double)(s.tail_n ? s.tail_sum / s.tail_n : 0),
                    (double)s.max_motor, (double)s.diag.ibat_req_max_a,
-                   (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks);
+                   (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks,
+                   (double)s.diag.esc_limit_a);
             CHECK(s.inv_mismatch == 0, "5free: ibat == idle + sum motor");
             CHECK(s.limit_viol == 0, "5free: ibat <= active battery limit");
-            CHECK(s.esc_viol == 0, "5free: ESC current <= 60 A");
-            CHECK(s.max_ibat < 1.5f * 195.0f - 0.5f, "5free: no 1.5*burst plateau");
-            CHECK(s.max_ibat <= 195.0f + 0.2f, "5free: ibat <= burst 195 A");
+            CHECK(s.esc_viol == 0, "5free: ESC current <= per-preset 55 A");
+            CHECK(s.diag.esc_limit_a == 55.0f, "5free: per-preset ESC limit 55 A");
+            CHECK(s.max_ibat < 1.5f * 117.0f - 0.5f, "5free: no 1.5*burst plateau");
+            CHECK(s.max_ibat <= 117.0f + 0.2f, "5free: ibat <= burst 117 A");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 80.0f && tail < 135.0f, "5free: steady full throttle sane");
+            CHECK(tail > 45.0f && tail < 62.0f, "5free: sustained full throttle ~58.5 A");
             pt_destroy(w);
         }
     }
@@ -207,6 +224,7 @@ static void test_presets(void) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "5racing create");
         if (w) {
+            apply_limits(w, "presets/drone_5_racing.json");
             run_profile(w, 2047, 2047, 2047, 2047, 5.0f, 4.0f, 4.5f, &s);
             printf("T209 5racing max_ibat=%.2f tail=%.2f max_motor=%.2f req_max=%.1f "
                    "bat_limits=%u esc_limits=%u\n",
@@ -233,6 +251,7 @@ static void test_presets(void) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "7lr create");
         if (w) {
+            apply_limits(w, "presets/drone_7_longrange.json");
             run_profile(w, 2047, 2047, 2047, 2047, 6.0f, 4.0f, 5.0f, &s);
             printf("T209 7lr max_ibat=%.2f tail=%.2f max_motor=%.2f req_max=%.1f "
                    "bat_limits=%u time=%.2fs burst_used=%.2f\n",
@@ -255,30 +274,32 @@ static void test_presets(void) {
         }
     }
 
-    /* 7" Racing: конверт 6S 2200 100C/150C = 220/330 А; ESC 60 А на мотор =>
-     * явный предел 4*60=240 А (вместо скрытых 495 А); T-192 ориентир
-     * 197–208 А в полёте, статически ~240 А. */
+    /* 7" Racing: T-212 конверт согласован: per-preset ESC 55 А/мотор =>
+     * 4*55=220 А = continuous АКБ 100C*2.2=220 А (burst 330 не основной режим;
+     * прежние 4*60=240 А). T-192 ориентир 197–208 А в полёте. */
     if (load_preset("presets/drone_7_racing.json", &cd, "7racing")) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "7racing create");
         if (w) {
+            apply_limits(w, "presets/drone_7_racing.json");
             run_profile(w, 2047, 2047, 2047, 2047, 5.0f, 4.0f, 4.5f, &s);
             printf("T209 7racing max_ibat=%.2f tail=%.2f max_motor=%.2f req_max=%.1f "
-                   "bat_limits=%u esc_limits=%u esc_time=%.2fs\n",
+                   "bat_limits=%u esc_limits=%u esc_time=%.2fs esc_limit=%.1f\n",
                    (double)s.max_ibat, (double)(s.tail_n ? s.tail_sum / s.tail_n : 0),
                    (double)s.max_motor, (double)s.diag.ibat_req_max_a,
                    (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks,
-                   (double)s.diag.esc_limit_time_s);
+                   (double)s.diag.esc_limit_time_s, (double)s.diag.esc_limit_a);
             CHECK(s.inv_mismatch == 0, "7racing: ibat == idle + sum motor");
             CHECK(s.limit_viol == 0, "7racing: ibat <= active battery limit");
-            CHECK(s.esc_viol == 0, "7racing: ESC current <= 60 A");
+            CHECK(s.esc_viol == 0, "7racing: ESC current <= per-preset 55 A");
+            CHECK(s.diag.esc_limit_a == 55.0f, "7racing: per-preset ESC limit 55 A");
             CHECK(s.max_ibat < 1.5f * 330.0f - 0.5f, "7racing: no hidden clamp 495 A");
-            CHECK(s.max_ibat <= 4.0f * 60.0f + 1.0f, "7racing: explicit 4x60 A ESC limit");
+            CHECK(s.max_ibat <= 4.0f * 55.0f + 1.0f, "7racing: explicit 4x55=220 A ESC limit");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 150.0f && tail < 260.0f,
+            CHECK(tail > 150.0f && tail < 230.0f,
                   "7racing: steady full throttle near T-192/ESC limit");
             CHECK(s.diag.esc_limit_ticks > 1000u, "7racing: ESC limit tick diagnostic");
-            CHECK(s.diag.esc_current_max_a <= 60.1f, "7racing: ESC current max diag <=60");
+            CHECK(s.diag.esc_current_max_a <= 55.1f, "7racing: ESC current max diag <=55");
             CHECK(s.diag.ibat_req_max_a > 300.0f, "7racing: ibat_req diagnostic");
             pt_destroy(w);
         }
@@ -292,6 +313,7 @@ static void test_asymmetry(void) {
     pt_world* w = pt_create(&cd.powertrain, NULL);
     CHECK(w != NULL, "asym create");
     if (!w) return;
+    apply_limits(w, "presets/drone_5_racing.json");
     run_stats s;
     run_profile(w, 2047, 1500, 1300, 800, 1.0f, 0.9f, 0.9f, &s);
     printf("T209 asym max_ibat=%.2f max_motor=%.2f req_max=%.1f bat_limits=%u esc_limits=%u\n",
@@ -316,6 +338,7 @@ static void test_step_and_recovery(void) {
     pt_world* w = pt_create(&cd.powertrain, NULL);
     CHECK(w != NULL, "step create");
     if (!w) return;
+    apply_limits(w, "presets/drone_7_longrange.json");
     pt_in in;
     pt_out out;
     arm_world(w, &in, &out);
@@ -363,6 +386,7 @@ static void test_esc_limit_only(void) {
     pt_world* w = pt_create(&cd.powertrain, NULL);
     CHECK(w != NULL, "esc-only create");
     if (!w) return;
+    apply_limits(w, "presets/drone_5_racing.json");
     run_stats s;
     run_profile(w, 2047, 2047, 2047, 2047, 0.8f, 0.7f, 0.7f, &s);
     printf("T209 esc-only max_ibat=%.2f max_motor=%.2f esc_limits=%u\n",
@@ -385,6 +409,7 @@ static void test_battery_limit_only(void) {
     pt_world* w = pt_create(&cd.powertrain, NULL);
     CHECK(w != NULL, "bat-only create");
     if (!w) return;
+    apply_limits(w, "presets/drone_5_racing.json");
     pt_in in;
     pt_out out;
     arm_world(w, &in, &out);
@@ -426,6 +451,8 @@ static void test_determinism(void) {
     pt_world* b = pt_create(&cd.powertrain, NULL);
     CHECK(a && b, "det create");
     if (!a || !b) return;
+    apply_limits(a, "presets/drone_5_racing.json");
+    apply_limits(b, "presets/drone_5_racing.json");
     pt_in in;
     pt_out oa, ob;
     arm_world(a, &in, &oa);

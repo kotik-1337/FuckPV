@@ -39,7 +39,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     p.pid_p[2] = 60.0f;
     p.pid_i[0] = 76.0f;
     p.pid_i[1] = 80.0f;
-    p.pid_i[2] = 16.0f; /* T-212 round2: yaw I 18 -> 16 (settle yaw parity) */
+    p.pid_i[2] = 16.0f;
     p.pid_d[0] = 46.0f;
     p.pid_d[1] = 52.0f;
     p.pid_d[2] = 48.0f;
@@ -101,31 +101,34 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     p.rc_deadband_us = 2.0f;
     p.rx_rate_hz = 250u;
     /* T-191: per-class раскладка, синхронно с fc_parity_default_for_class(). */
-    p.rate[2] = 70.0f; /* T-212 round2: 5" yaw rates 67 -> 70 */
+    p.rate[2] = 70.0f; /* T-212 phys: 5" yaw rate 70 */
     if (class_id == FC_DRONE_CLASS_3IN) {
-        /* T-212 round2 final: 3" P 44/46/70, I 70/74/10, D 56/62/60,
-         * D_MIN 44/48/0, TPA 25%/1350, FF 100/105/110, FF 30/5/5,
-         * rates 60/60/62, yaw LPF 180, dterm 80/150/150, iterm_relax 16 (паритет). */
+        /* T-212 физика: 3" rates 60/60/64, P 52/54/70, I 70/74/10,
+         * D 70/76/60, D_MIN 52/56/0, FF 100/105/110, FF smooth 38 / boost 2,
+         * TPA 25%, AG gain/p_gain 50/50, yaw LPF 180, dterm 80/150/150,
+         * iterm_relax 16 — синхронно с fc_parity.c. */
         p.rate[0] = 60.0f;
         p.rate[1] = 60.0f;
         p.rate[2] = 62.0f;
-        p.pid_p[0] = 44.0f;
-        p.pid_p[1] = 46.0f;
-        p.pid_p[2] = 70.0f; /* T-212 round2: settle yaw parity */
+        p.pid_p[0] = 52.0f;
+        p.pid_p[1] = 54.0f;
+        p.pid_p[2] = 70.0f;
         p.pid_i[0] = 70.0f;
         p.pid_i[1] = 74.0f;
         p.pid_i[2] = 10.0f;
-        p.pid_d[0] = 56.0f;
-        p.pid_d[1] = 62.0f;
-        p.pid_d[2] = 60.0f;
+        p.pid_d[0] = 70.0f;
+        p.pid_d[1] = 76.0f;
+        p.pid_d[2] = 62.0f;
         p.pid_ff[0] = 100.0f;
         p.pid_ff[1] = 105.0f;
         p.pid_ff[2] = 110.0f;
-        p.d_min[0] = 44.0f;
-        p.d_min[1] = 48.0f;
+        p.d_min[0] = 52.0f;
+        p.d_min[1] = 56.0f;
         p.d_min[2] = 0.0f;
         p.tpa_rate_pct = 25.0f;
         p.tpa_breakpoint_us = 1350.0f;
+        p.anti_gravity_gain = 50.0f;
+        p.anti_gravity_p_gain = 50.0f;
         p.yaw_lpf_hz = 180.0f;
         p.gyro_lpf_min_hz = 250.0f;
         p.gyro_lpf_max_hz = 500.0f;
@@ -133,33 +136,33 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.dterm_lpf_min_hz = 80.0f;
         p.dterm_lpf_max_hz = 150.0f;
         p.dterm_lpf2_hz = 150.0f;
-        p.feedforward_smooth_pct = 30.0f;
+        p.feedforward_smooth_pct = 38.0f;
         p.feedforward_jitter = 5.0f;
-        p.feedforward_boost = 5.0f;
+        p.feedforward_boost = 2.0f;
         p.iterm_relax_cutoff_hz = 16.0f;
     } else if (class_id == FC_DRONE_CLASS_7IN) {
-        /* T-212 round2: 7" per-class компромисс 7LR/7R: P yaw 74,
-         * I yaw 12, D 47/52/55, D_MIN 35/40/0, TPA 46%, yaw rates 62,
-         * yaw LPF 170, iterm_relax 20. */
+        /* T-212 физика: 7" rates 55/55/65, P 50/52/77, I 90/95/20,
+         * D 48/52/50, D_MIN 35/40/0, FF 130/135/142, TPA 42%, yaw LPF 170,
+         * iterm_relax 20 — синхронно с fc_parity.c. */
         p.rate[0] = 55.0f;
         p.rate[1] = 55.0f;
-        p.rate[2] = 62.0f;
+        p.rate[2] = 65.0f;
         p.pid_p[0] = 50.0f;
         p.pid_p[1] = 52.0f;
-        p.pid_p[2] = 74.0f;
+        p.pid_p[2] = 77.0f;
         p.pid_i[0] = 90.0f;
         p.pid_i[1] = 95.0f;
-        p.pid_i[2] = 12.0f;
-        p.pid_d[0] = 47.0f;
+        p.pid_i[2] = 20.0f;
+        p.pid_d[0] = 48.0f;
         p.pid_d[1] = 52.0f;
-        p.pid_d[2] = 55.0f;
+        p.pid_d[2] = 50.0f;
         p.pid_ff[0] = 130.0f;
         p.pid_ff[1] = 135.0f;
-        p.pid_ff[2] = 130.0f;
+        p.pid_ff[2] = 142.0f;
         p.d_min[0] = 35.0f;
         p.d_min[1] = 40.0f;
         p.d_min[2] = 0.0f;
-        p.tpa_rate_pct = 46.0f;
+        p.tpa_rate_pct = 42.0f;
         p.tpa_breakpoint_us = 1350.0f;
         p.yaw_lpf_hz = 170.0f;
         p.gyro_lpf_min_hz = 200.0f;

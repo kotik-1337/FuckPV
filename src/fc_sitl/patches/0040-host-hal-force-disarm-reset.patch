@@ -380,10 +380,10 @@ index 8af82be..f308aa5 100644
  #ifdef USE_DYN_LPF
  float dynThrottle(float throttle);
 diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
-index c3e6471..9e5772d 100644
+index c3e6471..68c9f95 100644
 --- a/src/main/target/SITL/fc_host.c
 +++ b/src/main/target/SITL/fc_host.c
-@@ -1715,10 +1715,28 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
+@@ -1715,10 +1715,76 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
      return 0;
  }
  
@@ -395,7 +395,13 @@ index c3e6471..9e5772d 100644
 + * RC-smoothing, AHRS (кватернион, Mahony integral, headfree/offset). MSP-мост и
 + * NVM/OSD/Blackbox-драйвер не затрагиваются (disarm закрывает текущий .bbl при
 + * штатном blackbox mode). */
++static uint8_t host_arm_switch_state;
++static uint8_t host_arm_switch_ready;
++static uint8_t host_force_disarm_rearm;
++
  void bf_host_force_disarm(void) {
++    host_force_disarm_rearm = 1u;
++    host_arm_switch_ready = 0u;
      if (ARMING_FLAG(ARMED)) {
          disarm(DISARM_REASON_SWITCH);
      }
@@ -409,10 +415,62 @@ index c3e6471..9e5772d 100644
 +    memset(host_motor_pwm, 0, sizeof(host_motor_pwm));
 +    memset(host_motor_float, 0, sizeof(host_motor_float));
 +    memset(motor, 0, sizeof(float) * MAX_SUPPORTED_MOTORS);
++}
++
++/* T-212: host-SITL — детерминированная обработка BOXARM/AUX1 low->high на
++ * том же тике, что и вход (паритет с cleanroom). Штатный CRSF-кадр приходит
++ * раз в host_rx_period_ticks (32 тика при 250 Гц), mode-mask обновляется после
++ * processRcStickPositions, и ARM после force disarm запаздывал на 45 тиков.
++ * На фронте переключателя AUX1 обновляем rcData[4], mode-mask и tryArm
++ * синхронно до scheduler() этого тика; профиль BOXARM остаётся штатным. */
++static void host_sync_arm_switch(uint16_t aux_us) {
++    if (!host_force_disarm_rearm) return;
++    const uint16_t raw = host_crsf_us_to_raw(aux_us) & 0x7FFu;
++    float pwm = 0.62477120195241f * (float)raw + 881.0f;
++    if (!fc_parity_center_nonzero(aux_us)) pwm = 1500.0f;
++    const uint16_t pwm_u = (uint16_t)(pwm + 0.5f);
++    const modeActivationCondition_t *mac = modeActivationConditions(0);
++    const uint16_t lo = (uint16_t)(900u + (uint16_t)mac->range.startStep * 25u);
++    const uint16_t hi = (uint16_t)(900u + (uint16_t)mac->range.endStep * 25u);
++    const uint8_t want = (mac->modeId == BOXARM && pwm_u >= lo && pwm_u < hi) ? 1u : 0u;
++    if (host_arm_switch_ready && want == host_arm_switch_state) return;
++    host_arm_switch_ready = 1u;
++    host_arm_switch_state = want;
++    rcData[4] = pwm;
++    updateActivatedModes();
++    if (want) {
++        if (!ARMING_FLAG(ARMED)) {
++            pidResetForceDisarm();
++            gyroInitFilters();
++            rcSmoothingReset();
++            resetYawAxis();
++            memset(host_motor_pwm, 0, sizeof(host_motor_pwm));
++            memset(host_motor_float, 0, sizeof(host_motor_float));
++            memset(motor, 0, sizeof(float) * MAX_SUPPORTED_MOTORS);
++        }
++        tryArm();
++    } else {
++        resetTryingToArm();
++        resetArmingDisabled();
++        updateArmingStatus();
++        if (ARMING_FLAG(ARMED) && failsafeIsReceivingRxData()) {
++            disarm(DISARM_REASON_SWITCH);
++        }
++    }
  }
  
  void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3],
-@@ -1792,17 +1810,13 @@ int bf_host_rc_service(const uint16_t rc_us[16], uint8_t rc_channels) {
+@@ -1755,6 +1821,9 @@ void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3],
+     host_ibat_a = ibat_a;
+     host_vbat_cv = host_float_to_clamp_u32(vbat_v * 100.0f, 65535.0f);
+     host_ibat_ca = host_float_to_clamp_i32(ibat_a * 100.0f, -2147483000.0f, 2147483000.0f);
++    if (host_rx_proto == 0u && rc_us) {
++        host_sync_arm_switch(rc_us[4]);
++    }
+
+     scheduler();
+ }
+@@ -1792,17 +1861,13 @@ int bf_host_rc_service(const uint16_t rc_us[16], uint8_t rc_channels) {
      return 1;
  }
  

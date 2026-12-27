@@ -3,6 +3,12 @@
 
 #define CB_TWO_PI_F MT_TWO_PI
 #define CB_PI_F MT_PI_F
+/* T-212: параметры H-силы ротора (в плоскости диска) для демпфирования
+ * вращения тела. c_h = 0.10 и Ct_ref = 0.16 — базовые значения пресетов
+ * (core_powertrain c_h/Ct(0)); H = c_h*T*|v_in|/(n*D) => линейная связь
+ * F_H = -c_h*sqrt(Ct*rho)*D*sqrt(T)*v_inplane. */
+#define CB_ROTOR_C_H 0.10f
+#define CB_ROTOR_CT_REF 0.16f
 
 static float cb_clampf_safe(float v, float lo, float hi) {
     if (!mt_is_finite(v)) return lo;
@@ -364,7 +370,12 @@ void cb_aero_vax_at(const cb_world* w, const mt_vec3* v_rel_body,
                     float v_ax[CB_MAX_MOTORS], mt_vec3 inplane[CB_MAX_MOTORS]) {
     mt_vec3 axis = cb_axis_unit(w);
     for (uint32_t i = 0; i < CB_MAX_MOTORS; i++) {
-        float axcomp = cb_v3_dot(*v_rel_body, axis);
+        /* T-212: локальная скорость в точке мотора — скорость ЦТ + ω × r_i.
+         * Даёт физическую H-силу/демпфирование от вращения тела и потерю тяги
+         * от поперечного потока (omega×r). */
+        mt_vec3 arm = cb_arm_pos(w, i);
+        mt_vec3 v_loc = cb_v3_add(*v_rel_body, cb_v3_cross(w->omega, arm));
+        float axcomp = cb_v3_dot(v_loc, axis);
         float sum = 0.0f;
         for (uint32_t j = 0; j < CB_MAX_MOTORS; j++) {
             if (i == j) continue;
@@ -377,7 +388,7 @@ void cb_aero_vax_at(const cb_world* w, const mt_vec3* v_rel_body,
         if (va < -60.0f) va = -60.0f;
         v_ax[i] = va;
         mt_vec3 tang = cb_v3(axis.x * axcomp, axis.y * axcomp, axis.z * axcomp);
-        inplane[i] = cb_v3_sub(*v_rel_body, tang);
+        inplane[i] = cb_v3_sub(v_loc, tang);
     }
 }
 
@@ -553,6 +564,23 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
         F = cb_v3_add(F, fthr);
         mt_vec3 tq = cb_v3_cross(arm, fthr);
         M = cb_v3_add(M, tq);
+
+        /* T-212: H-сила в плоскости диска (демпфирование вращения/потока).
+         * Применяется к телу (F) и моменту (arm × F_H). */
+        if (rotors && Teff > 0.0f) {
+            mt_vec3 vin = inpl[i];
+            float vin2 = cb_v3_dot(vin, vin);
+            if (vin2 > 1.0e-12f && mt_is_finite(vin2)) {
+                float k_h = CB_ROTOR_C_H * mt_sqrt(CB_ROTOR_CT_REF * rho) *
+                            (2.0f * R) * mt_sqrt(Teff);
+                if (mt_is_finite(k_h) && k_h > 0.0f) {
+                    mt_vec3 fh = cb_v3_scale(vin, -k_h);
+                    F = cb_v3_add(F, fh);
+                    mt_vec3 mh = cb_v3_cross(arm, fh);
+                    M = cb_v3_add(M, mh);
+                }
+            }
+        }
 
         /* induced velocity from previous/current thrust */
         float vi = 0.0f;

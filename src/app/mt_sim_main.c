@@ -21,6 +21,7 @@
 #include "mt_preset.h"
 #include "mt_sim_fc.h"
 #include "app_paths.h"
+#include "cp_world_battery.h" /* T-212: private per-preset limits hook */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -193,7 +194,8 @@ static uint64_t sim_state_hash(const cp_world* w, const fc_ctx* fc) {
 
 static int run_sim(uint8_t kind, const mt_replay_t* rep, uint64_t tick_count,
                    uint32_t hash_every, hash_rec* hashes, size_t* hash_count,
-                   uint64_t* final_hash, uint64_t* final_nan, const cp_desc* preset) {
+                   uint64_t* final_hash, uint64_t* final_nan, const cp_desc* preset,
+                   const mt_preset_limits* plim) {
     cp_desc desc;
     if (preset) desc = *preset;
     else mt_default_desc(&desc);
@@ -207,6 +209,10 @@ static int run_sim(uint8_t kind, const mt_replay_t* rep, uint64_t tick_count,
     desc.master_seed = rep ? rep->master_seed : 1u;
     cp_world* w = cp_create(&desc, NULL);
     if (!w) return 1;
+    if (plim && (plim->esc_current_limit_a > 0.0f || plim->bat_burst_window_s > 0.0f)) {
+        (void)cp_world_set_powertrain_limits(w, plim->esc_current_limit_a,
+                                             plim->bat_burst_window_s);
+    }
     cp_reset(w, &desc, rep ? rep->master_seed : 1u);
 
     int use_fc = (kind == SC_HOVER_FC || kind == SC_HOVER_BF);
@@ -448,10 +454,17 @@ int main(int argc, char** argv) {
     }
     cp_desc preset_desc;
     int have_preset = 0;
+    mt_preset_limits preset_lim;
+    memset(&preset_lim, 0, sizeof(preset_lim));
     if (preset_path) {
         char perr[256];
         if (mt_preset_load_file(preset_path, &preset_desc, perr, sizeof(perr)) != MT_OK) {
             fprintf(stderr, "preset error (%s): %s\n", preset_path, perr);
+            return 3;
+        }
+        char lerr[128];
+        if (mt_preset_load_limits_file(preset_path, &preset_lim, lerr, sizeof(lerr)) != MT_OK) {
+            fprintf(stderr, "preset limits error (%s): %s\n", preset_path, lerr);
             return 3;
         }
         have_preset = 1;
@@ -480,7 +493,7 @@ int main(int argc, char** argv) {
         size_t hn = 0;
         uint64_t final_hash = 0, final_nan = 0;
         if (run_sim((uint8_t)kind, &rep, rep.tick_count, rep.hash_every, hashes, &hn,
-                    &final_hash, &final_nan, preset_ptr)) {
+                    &final_hash, &final_nan, preset_ptr, &preset_lim)) {
             free(hashes); return 1;
         }
         uint64_t* manifest = (uint64_t*)malloc(sizeof(uint64_t) * hn);
@@ -517,7 +530,7 @@ int main(int argc, char** argv) {
     size_t hn = 0;
     uint64_t final_hash = 0, final_nan = 0;
     if (run_sim((uint8_t)kind, &rep, ticks, every, hashes, &hn, &final_hash, &final_nan,
-                preset_ptr)) {
+                preset_ptr, &preset_lim)) {
         mt_replay_free(&rep); free(hashes); return 1;
     }
     if (rep.version == MT_REPLAY_VERSION_V1) rep.tick_count = ticks;

@@ -3077,13 +3077,24 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
 }
 
 /* T-149: этап PHYSICS — мир, коллайдеры уровня, cp_reset. */
-static cp_world *app_world_prepare(const cp_desc *desc, const rr_level_gpu *level_gpu) {
+static cp_world *app_world_prepare(const cp_desc *desc, const rr_level_gpu *level_gpu,
+                                   const char *preset_path) {
     cp_world *nw;
     uint32_t ncoll = 0u;
     nw = cp_create(desc, NULL);
     if (!nw) {
         err_msg("MT-E-CONFIG", "cp_create failed (preset/level config)");
         return NULL;
+    }
+    /* T-212: per-preset пределы ESC/burst (приватно, без публичного ABI). */
+    if (preset_path && preset_path[0] != '\0') {
+        mt_preset_limits lim;
+        char lerr[128];
+        if (mt_preset_load_limits_file(preset_path, &lim, lerr, sizeof(lerr)) == MT_OK &&
+            (lim.esc_current_limit_a > 0.0f || lim.bat_burst_window_s > 0.0f)) {
+            (void)cp_world_set_powertrain_limits(nw, lim.esc_current_limit_a,
+                                                 lim.bat_burst_window_s);
+        }
     }
     if (app_level_colliders_apply(nw, level_gpu, &ncoll) < 0) {
         cp_destroy(nw);
@@ -3182,7 +3193,7 @@ static int scene_rebind(app_ctx *ctx, const char *preset_path, char *err, size_t
                             &pvl, &home, &fcfg, err, err_cap);
     if (rc != 0)
         return rc;
-    nw = app_world_prepare(&desc, ctx->level);
+    nw = app_world_prepare(&desc, ctx->level, preset_path);
     if (!nw)
         return 1;
     return app_scene_commit(ctx, preset_path, &desc, &pvl, &home, &fcfg, nw);
@@ -3264,7 +3275,7 @@ static int app_load_step_preset(app_ctx *ctx, char *err, size_t err_cap) {
 
 static int app_load_step_physics(app_ctx *ctx) {
     const rr_level_gpu *lvl = ctx->load_need_level ? ctx->load_level : ctx->level;
-    ctx->load_world = app_world_prepare(&ctx->load_desc, lvl);
+    ctx->load_world = app_world_prepare(&ctx->load_desc, lvl, ctx->load_preset_path);
     return ctx->load_world ? 0 : 1;
 }
 
@@ -4721,7 +4732,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                      * 100 мс и начало чуть раньше (2.75 с) сохраняют сценарий
                      * крэша/респавна после материализации лога (>=3 с). */
                     const uint64_t pulse = early ? 8000ull : 22000ull;
-                    thr = (p >= pulse && p < pulse + 800ull) ? 2000u : 1000u;
+                    /* T-212: новая батарея 5" Freestyle 45C/90C и ESC/burst-лимиты
+                     * снижают импульс тяги; длительность подобрана под энергию удара
+                     * > crash_energy_j и тайминги cycle/early crash. */
+                    thr = (p >= pulse && p < pulse + 1200ull) ? 2000u : 1000u;
                 } else {
                     thr = (uint16_t)ctx->opt.throttle_us;
                 }
@@ -4782,6 +4796,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
         } else {
             fc_rc_input tmp;
             mt_sim_fc_fill_rc_bf(ctx->sim.fc_tick, (uint16_t)ctx->opt.throttle_us, &tmp);
+            /* T-212: после crash/respawn мало AUX low — для BF нужен ещё и низкий газ
+             * в момент AUX low->high; держим его на окне re-arm + 100 мс запаса. */
+            if (ctx->force_disarm_active && ctx->sim.fc_tick < ctx->rearm_low_until + 800ull)
+                tmp.rc_us[2] = 1000u;
             a[0] = us_to_raw(tmp.rc_us[0]);
             a[1] = us_to_raw(tmp.rc_us[1]);
             a[2] = us_to_raw(tmp.rc_us[2]);

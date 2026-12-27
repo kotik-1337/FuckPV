@@ -37,6 +37,8 @@ extern void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float
                                      int have_vbat, int have_ibat, float pre_idle_s);
 /* T-209: приватный символ core_powertrain (pt_internal.h), тот же приём. */
 extern void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]);
+/* T-212: per-preset токовые пределы (pt_internal.h). */
+extern void pt_world_set_limits(pt_world* w, float esc_limit_a, float bat_burst_window_s);
 
 #define CP_ENV_TURB_W20_M_S 6.0f
 #define CP_ENV_H_REF_M      10.0f
@@ -318,6 +320,15 @@ int cp_world_get_powertrain_diag(const cp_world* w, cp_powertrain_diag* out) {
     out->esc_limit_time_s = f[7];
     out->bat_limit_ticks = (unsigned int)u[0];
     out->esc_limit_ticks = (unsigned int)u[1];
+    return 0;
+}
+
+int cp_world_set_powertrain_limits(cp_world* w, float esc_limit_a,
+                                   float bat_burst_window_s) {
+    if (!w || !w->pt) return -1;
+    if (!mt_is_finite(esc_limit_a) || esc_limit_a < 0.0f) return -1;
+    if (!mt_is_finite(bat_burst_window_s) || bat_burst_window_s < 0.0f) return -1;
+    pt_world_set_limits(w->pt, esc_limit_a, bat_burst_window_s);
     return 0;
 }
 

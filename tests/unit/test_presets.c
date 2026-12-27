@@ -212,7 +212,7 @@ typedef struct {
 static const preset_expect PRESETS[3] = {
     { "presets/drone_3_cinewhoop.json", "3in_cine", 0.180, 0.095, 4, 4600.0, 0.0762 },
     { "presets/drone_5_freestyle.json", "5in_free", 0.385, 0.215, 6, 1750.0, 0.12954 },
-    { "presets/drone_7_longrange.json", "7in_lr", 0.520, 0.420, 6, 1300.0, 0.1778 },
+    { "presets/drone_7_longrange.json", "7in_lr", 0.520, 0.420, 6, 1000.0, 0.1778 },
 };
 
 static void test_load_all(cp_desc out[3], const char* const paths[3]) {

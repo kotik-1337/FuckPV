@@ -67,6 +67,20 @@ mt_status mt_preset_load_video_link_text(const char* json, size_t len,
 mt_status mt_preset_load_video_link_file(const char* path, mt_preset_video_link* out,
                                          char* err, size_t err_cap);
 
+/* --- T-212: опциональный объект "powertrain_limits" (приватно, без ABI) ----
+ * Пределы тока ESC/окна burst АКБ на пресет. 0 = дефолт T-209 (60 А / 3 с).
+ * Приложение/тесты применяют их к pt_world/cp_world приватным мостом. */
+typedef struct {
+    float esc_current_limit_a;  /* А на ESC; 0 = дефолт 60 А */
+    float bat_burst_window_s;   /* с; 0 = дефолт 3 с */
+} mt_preset_limits;
+
+void mt_preset_limits_default(mt_preset_limits* out);
+mt_status mt_preset_load_limits_text(const char* json, size_t len, mt_preset_limits* out,
+                                     char* err, size_t err_cap);
+mt_status mt_preset_load_limits_file(const char* path, mt_preset_limits* out,
+                                     char* err, size_t err_cap);
+
 #ifdef __cplusplus
 }
 #endif

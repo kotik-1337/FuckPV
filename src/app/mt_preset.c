@@ -844,6 +844,44 @@ static int check_known_keys(mctx* m, const jval* o, const char* const* keys,
     return 1;
 }
 
+/* --- T-212: опциональный объект "powertrain_limits" (приватные пределы) --- */
+
+static const char* const LIMITS_KEYS[] = {
+    "esc_current_limit_a", "bat_burst_window_s"
+};
+
+static int map_limits_obj(mctx* m, const jval* o, mt_preset_limits* out) {
+    memset(out, 0, sizeof(*out));
+    if (!o || o->type != J_OBJ) {
+        m_failf(m, o, "field 'powertrain_limits' must be an object");
+        return 0;
+    }
+    float v = 0.0f;
+    if (get_f32(m, o, "esc_current_limit_a", 0, &v)) {
+        if (v != 0.0f) {
+            if (!(v >= 10.0f && v <= 200.0f)) {
+                m_failf(m, o, "field 'esc_current_limit_a' out of range [10, 200]");
+                return 0;
+            }
+            out->esc_current_limit_a = v;
+        }
+    } else {
+        return 0;
+    }
+    if (get_f32(m, o, "bat_burst_window_s", 0, &v)) {
+        if (v != 0.0f) {
+            if (!(v >= 0.5f && v <= 20.0f)) {
+                m_failf(m, o, "field 'bat_burst_window_s' out of range [0.5, 20]");
+                return 0;
+            }
+            out->bat_burst_window_s = v;
+        }
+    } else {
+        return 0;
+    }
+    return check_known_keys(m, o, LIMITS_KEYS, sizeof(LIMITS_KEYS) / sizeof(LIMITS_KEYS[0]));
+}
+
 /* --- T-082: опциональный объект "video_link" (VTX/антенны) ---------------- */
 
 static const char* const VIDEO_LINK_KEYS[] = {
@@ -1276,7 +1314,7 @@ static int map_powertrain(mctx* m, const jval* o, pt_desc* d) {
 
 static const char* const ROOT_KEYS[] = {
     "$schema", "format_version", "kind", "name", "class", "notes", "master_seed",
-    "body", "powertrain", "video_link"
+    "body", "powertrain", "video_link", "powertrain_limits"
 };
 
 static mt_status map_root(mctx* m, const jval* root, cp_desc* out) {
@@ -1317,6 +1355,11 @@ static mt_status map_root(mctx* m, const jval* root, cp_desc* out) {
     if (vl) {
         mt_preset_video_link tmp;
         if (!map_video_link_obj(m, vl, &tmp)) return MT_ERR_INVALID;
+    }
+    const jval* lm = obj_get(root, "powertrain_limits");
+    if (lm) {
+        mt_preset_limits tmp;
+        if (!map_limits_obj(m, lm, &tmp)) return MT_ERR_INVALID;
     }
     if (!check_known_keys(m, root, ROOT_KEYS, sizeof(ROOT_KEYS) / sizeof(ROOT_KEYS[0])))
         return MT_ERR_INVALID;
@@ -1543,6 +1586,115 @@ mt_status mt_preset_load_video_link_file(const char* path, mt_preset_video_link*
     }
     buf[n] = '\0';
     mt_status st = mt_preset_load_video_link_text(buf, n, out, err, err_cap);
+    free(buf);
+    return st;
+}
+
+void mt_preset_limits_default(mt_preset_limits* out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    out->esc_current_limit_a = 0.0f;
+    out->bat_burst_window_s = 0.0f;
+}
+
+mt_status mt_preset_load_limits_text(const char* json, size_t len, mt_preset_limits* out,
+                                     char* err, size_t err_cap) {
+    if (err && err_cap) err[0] = '\0';
+    if (!out) {
+        set_err0(err, err_cap, "out powertrain_limits is NULL");
+        return MT_ERR_INVALID;
+    }
+    mt_preset_limits_default(out);
+    if (!json) {
+        set_err0(err, err_cap, "json input is NULL");
+        return MT_ERR_INVALID;
+    }
+    if (len == 0u) {
+        set_err0(err, err_cap, "empty JSON input");
+        return MT_ERR_INVALID;
+    }
+    jparse p;
+    jval* root = jp_parse(json, len, err, err_cap, &p);
+    if (!root) return MT_ERR_INVALID;
+    if (root->type != J_OBJ) {
+        set_err0(err, err_cap, "preset root must be a JSON object");
+        jval_free(root);
+        return MT_ERR_INVALID;
+    }
+    mctx m;
+    memset(&m, 0, sizeof(m));
+    m.src = json;
+    m.len = len;
+    m.err = err;
+    m.err_cap = err_cap;
+    const jval* lm = obj_get(root, "powertrain_limits");
+    if (lm) {
+        mt_preset_limits tmp;
+        if (map_limits_obj(&m, lm, &tmp)) {
+            *out = tmp;
+            jval_free(root);
+            return MT_OK;
+        }
+        jval_free(root);
+        return MT_ERR_INVALID;
+    }
+    jval_free(root);
+    return MT_OK;
+}
+
+mt_status mt_preset_load_limits_file(const char* path, mt_preset_limits* out,
+                                     char* err, size_t err_cap) {
+    if (err && err_cap) err[0] = '\0';
+    if (!out) {
+        set_err0(err, err_cap, "out powertrain_limits is NULL");
+        return MT_ERR_INVALID;
+    }
+    if (!path || path[0] == '\0') {
+        set_err0(err, err_cap, "preset path is NULL or empty");
+        return MT_ERR_INVALID;
+    }
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open preset file '%s'", path);
+        return MT_ERR_INVALID;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        set_err0(err, err_cap, "cannot seek preset file");
+        return MT_ERR_INVALID;
+    }
+    long sz = ftell(f);
+    if (sz < 0) {
+        fclose(f);
+        set_err0(err, err_cap, "cannot determine preset file size");
+        return MT_ERR_INVALID;
+    }
+    if ((unsigned long)sz > (unsigned long)MT_PRESET_MAX_FILE_BYTES) {
+        fclose(f);
+        set_err0(err, err_cap, "preset file too large");
+        return MT_ERR_INVALID;
+    }
+    if (fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        set_err0(err, err_cap, "cannot rewind preset file");
+        return MT_ERR_INVALID;
+    }
+    size_t n = (size_t)sz;
+    char* buf = (char*)malloc(n + 1u);
+    if (!buf) {
+        fclose(f);
+        set_err0(err, err_cap, "out of memory");
+        return MT_ERR_NOMEM;
+    }
+    size_t rd = (n > 0u) ? fread(buf, 1u, n, f) : 0u;
+    fclose(f);
+    if (rd != n) {
+        free(buf);
+        set_err0(err, err_cap, "short read of preset file");
+        return MT_ERR_INVALID;
+    }
+    buf[n] = '\0';
+    mt_status st = mt_preset_load_limits_text(buf, n, out, err, err_cap);
     free(buf);
     return st;
 }
