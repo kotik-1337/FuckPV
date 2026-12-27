@@ -723,6 +723,8 @@ void ui_vtx_set(ui_ctx *ctx, const ui_vtx_settings *in) {
 
 uint8_t ui_vtx_power_effective(const ui_ctx *ctx, const ui_state *st) {
     uint32_t pid;
+    int known = 0;
+    uint8_t dbm;
     if (!ctx)
         return 27u;
     if (ctx->vtx_power_override &&
@@ -730,6 +732,10 @@ uint8_t ui_vtx_power_effective(const ui_ctx *ctx, const ui_state *st) {
         return ctx->vtx_power_dbm;
     if (ctx->vtx_preset_dbm == 23u || ctx->vtx_preset_dbm == 27u || ctx->vtx_preset_dbm == 30u)
         return ctx->vtx_preset_dbm;
+    pid = st ? st->drone_preset_id : 1u;
+    dbm = ui_preset_tx_dbm(ctx, pid, &known);
+    if (known && dbm >= 23u && dbm <= 30u)
+        return dbm;
     pid = st ? st->drone_preset_id % 3u : 1u;
     if (pid == 0u)
         return 23u;

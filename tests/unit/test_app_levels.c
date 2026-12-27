@@ -59,18 +59,24 @@ int main(void) {
     snprintf(p2, sizeof(p2), "%s/level.json", p);
     write_file(p2,
                "{\"format_version\":\"1.1\",\"meta\":{\"id\":\"alpha\",\"name\":\"Alpha Zone\","
-               "\"description\":\"Test description A\",\"mode\":\"freestyle\","
-               "\"difficulty\":1,\"tags\":[\"test\"]}}\n");
+               "\"name_ru\":\"Альфа\",\"name_en\":\"Alpha EN\","
+               "\"description\":\"Test description A\","
+               "\"description_ru\":\"Описание А\",\"description_en\":\"Desc A EN\","
+               "\"mode\":\"freestyle\",\"difficulty\":1,\"tags\":[\"test\"]}}\n");
     snprintf(p2, sizeof(p2), "%s/alpha.mtlvl", p);
     write_file(p2, "dummy");
 
-    /* beta: только level.yaml (fallback) + beta.mtlvl */
+    /* beta: только level.yaml (fallback) + sidecar level.i18n.json + beta.mtlvl */
     snprintf(p, sizeof(p), "%s/beta", levels);
     MK_DIR(p);
     snprintf(p2, sizeof(p2), "%s/level.yaml", p);
     write_file(p2,
                "format_version: '1.1'\nmeta:\n  id: beta\n  name: 'Beta Yard'\n"
                "  description: 'Beta description'\n  mode: freestyle\n  difficulty: 3\n");
+    snprintf(p2, sizeof(p2), "%s/level.i18n.json", p);
+    write_file(p2,
+               "{\"format_version\":\"1.0\",\"name_ru\":\"Бета\",\"name_en\":\"Beta EN\","
+               "\"description_ru\":\"Описание Беты\",\"description_en\":\"Beta EN desc\"}\n");
     snprintf(p2, sizeof(p2), "%s/beta.mtlvl", p);
     write_file(p2, "dummy");
 
@@ -99,6 +105,18 @@ int main(void) {
         chk(strcmp(list.items[idx].name, "Alpha Zone") == 0, "alpha name from json");
         chk(strcmp(list.items[idx].description, "Test description A") == 0,
             "alpha description from json");
+        chk(strcmp(list.items[idx].name_ru, "Альфа") == 0, "alpha name_ru from json");
+        chk(strcmp(list.items[idx].name_en, "Alpha EN") == 0, "alpha name_en from json");
+        chk(strcmp(list.items[idx].description_ru, "Описание А") == 0,
+            "alpha description_ru from json");
+        chk(strcmp(list.items[idx].description_en, "Desc A EN") == 0,
+            "alpha description_en from json");
+        chk(strcmp(app_levels_name_lang(&list.items[idx], 0), "Альфа") == 0 &&
+                strcmp(app_levels_name_lang(&list.items[idx], 1), "Alpha EN") == 0,
+            "alpha localized name helper");
+        chk(strcmp(app_levels_desc_lang(&list.items[idx], 0), "Описание А") == 0 &&
+                strcmp(app_levels_desc_lang(&list.items[idx], 1), "Desc A EN") == 0,
+            "alpha localized desc helper");
         chk(list.items[idx].difficulty == 1, "alpha difficulty from json");
         chk(strcmp(list.items[idx].mode, "freestyle") == 0, "alpha mode from json");
         chk(app_levels_find_path(&list, list.items[idx].path) == idx, "find_path alpha");
@@ -109,7 +127,19 @@ int main(void) {
         chk(strcmp(list.items[idx].name, "Beta Yard") == 0, "beta name from yaml fallback");
         chk(strcmp(list.items[idx].description, "Beta description") == 0,
             "beta description from yaml fallback");
+        chk(strcmp(list.items[idx].name_ru, "Бета") == 0, "beta name_ru from sidecar");
+        chk(strcmp(list.items[idx].name_en, "Beta EN") == 0, "beta name_en from sidecar");
+        chk(strcmp(list.items[idx].description_ru, "Описание Беты") == 0,
+            "beta description_ru from sidecar");
+        chk(strcmp(list.items[idx].description_en, "Beta EN desc") == 0,
+            "beta description_en from sidecar");
         chk(list.items[idx].difficulty == 3, "beta difficulty from yaml fallback");
+    }
+    idx = app_levels_find_id(&list, "corrupt");
+    if (idx >= 0) {
+        chk(strcmp(app_levels_name_lang(&list.items[idx], 0), "corrupt") == 0 &&
+                strcmp(app_levels_name_lang(&list.items[idx], 1), "corrupt") == 0,
+            "corrupt fallback name for both langs");
     }
     chk(app_levels_find_id(&list, "missing") < 0, "missing id returns -1");
     chk(app_levels_find_id(&list, "broken") < 0, "broken level not listed");
@@ -144,6 +174,8 @@ int main(void) {
     snprintf(p2, sizeof(p2), "%s/alpha", levels);
     RM_DIR(p2);
     snprintf(p2, sizeof(p2), "%s/beta/level.yaml", levels);
+    remove(p2);
+    snprintf(p2, sizeof(p2), "%s/beta/level.i18n.json", levels);
     remove(p2);
     snprintf(p2, sizeof(p2), "%s/beta/beta.mtlvl", levels);
     remove(p2);

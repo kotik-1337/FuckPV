@@ -6,6 +6,46 @@
 
 /* ------------------------------------------------------------------ helpers */
 
+/* T-206: выбрать пресет по индексу с учётом динамического списка и окна 3
+ * видимых карточек; возвращает 1 при изменении cursor. */
+int ui_preset_cursor_set(struct ui_ctx *ctx, ui_state *st, int n, mt_tick_t tick) {
+    int slots;
+    int changed = 0;
+    if (!ctx || !st)
+        return 0;
+    (void)tick;
+    slots = (int)ui_preset_slots(ctx);
+    if (slots <= 0) {
+        if (st->preset_cursor != 0u) {
+            st->preset_cursor = 0u;
+            st->state_rev++;
+            return 1;
+        }
+        return 0;
+    }
+    if (n < 0)
+        n = 0;
+    if (n >= slots)
+        n = slots - 1;
+    if (st->preset_cursor != (uint32_t)n) {
+        st->preset_cursor = (uint32_t)n;
+        st->state_rev++;
+        changed = 1;
+    }
+    {
+        uint16_t max_scroll = (slots > 3) ? (uint16_t)(slots - 3) : 0u;
+        uint16_t sc = ctx->preset_scroll;
+        if (st->preset_cursor < sc)
+            sc = (uint16_t)st->preset_cursor;
+        if (st->preset_cursor >= (uint32_t)sc + 3u)
+            sc = (uint16_t)(st->preset_cursor - 3u + 1u);
+        if (sc > max_scroll)
+            sc = max_scroll;
+        ctx->preset_scroll = sc;
+    }
+    return changed;
+}
+
 void ui_focus_set(struct ui_ctx *ctx, ui_state *st, uint16_t new_focus, mt_tick_t tick) {
     uint16_t old;
     if (!ctx || !st)
@@ -140,6 +180,17 @@ void ui_scroll_action(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int d
         ui_focus_step_clamped(ctx, st, dir * step, tick);
         return;
     }
+    if (scroll_id == UI_SCROLL_LEVELS) {
+        int step = (page && st->visible_rows > 2u) ? ((int)st->visible_rows - 1) : 1;
+        ui_focus_step_clamped(ctx, st, dir * step, tick);
+        return;
+    }
+    if (scroll_id == UI_SCROLL_PRESETS) {
+        int cur = (int)st->preset_cursor + dir;
+        if (ui_preset_cursor_set(ctx, st, cur, tick))
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
+        return;
+    }
 }
 
 /* T-097 (8e): absolute scroll position for scrollbar track click/drag. */
@@ -201,6 +252,54 @@ void ui_scroll_set(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int scro
         ui_state_sync_meta(ctx, st);
         if (changed)
             st->state_rev++;
+        return;
+    }
+    if (scroll_id == UI_SCROLL_LEVELS) {
+        uint32_t total = ui_levels_count(ctx);
+        int vis = (int)st->visible_rows;
+        int max_scroll;
+        int s = scroll;
+        int target_focus;
+        int changed = 0;
+        if (total == 0u)
+            return;
+        max_scroll = ((int)total > vis) ? ((int)total - vis) : 0;
+        if (s < 0)
+            s = 0;
+        if (s > max_scroll)
+            s = max_scroll;
+        if (s != (int)st->scroll)
+            changed = 1;
+        target_focus = s;
+        if (target_focus >= (int)total)
+            target_focus = (int)total - 1;
+        if (st->focus != (uint16_t)target_focus)
+            ui_focus_set(ctx, st, (uint16_t)target_focus, tick);
+        st->scroll = (uint16_t)s;
+        ui_state_sync_meta(ctx, st);
+        if (changed)
+            st->state_rev++;
+        return;
+    }
+    if (scroll_id == UI_SCROLL_PRESETS) {
+        uint32_t total = ui_preset_slots(ctx);
+        int vis = 3;
+        int max_scroll;
+        int s = scroll;
+        if (total == 0u)
+            return;
+        max_scroll = ((int)total > vis) ? ((int)total - vis) : 0;
+        if (s < 0)
+            s = 0;
+        if (s > max_scroll)
+            s = max_scroll;
+        ctx->preset_scroll = (uint16_t)s;
+        if ((uint32_t)s < total) {
+            if (ui_preset_cursor_set(ctx, st, s, tick))
+                ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
+        }
+        st->state_rev++;
+        return;
     }
 }
 
@@ -229,15 +328,8 @@ void ui_wheel_step(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick) {
     if (st->screen == UI_SCREEN_LEVELS) {
         if (ctx->pointer_connected && (float)ctx->tip_mouse_x < 450.0f) {
             int n = (int)st->preset_cursor + dir;
-            if (n < 0)
-                n = 0;
-            if (n > 2)
-                n = 2;
-            if ((uint32_t)n != st->preset_cursor) {
-                st->preset_cursor = (uint32_t)n;
-                st->state_rev++;
-                ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, (uint32_t)n, tick);
-            }
+            if (ui_preset_cursor_set(ctx, st, n, tick))
+                ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
             return;
         }
         ui_focus_step_clamped(ctx, st, dir, tick);
@@ -660,11 +752,9 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
         if (st->screen == UI_SCREEN_LEVELS) {
             if (hit->aux == 1) {
                 /* preset card: select only, no start (HR-001-01 / T-086 split) */
-                if (hit->row < 3u && st->preset_cursor != (uint32_t)hit->row) {
-                    st->preset_cursor = (uint32_t)hit->row;
-                    st->state_rev++;
-                    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, (uint32_t)hit->row, tick);
-                }
+                if (hit->row < ui_preset_slots(ctx) &&
+                    ui_preset_cursor_set(ctx, st, (int)hit->row, tick))
+                    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
             } else if (hit->focus_row < st->focus_count) {
                 ui_focus_set(ctx, st, hit->focus_row, tick);
                 /* T-097 (PP2 / Q8): double-click on a level card starts the flight;
@@ -705,7 +795,16 @@ static int ui_scroll_max_for(const ui_ctx *ctx, const ui_state *st, uint8_t scro
         int max_scroll = total - (int)st->visible_rows;
         return max_scroll > 0 ? max_scroll : 0;
     }
-    (void)ctx;
+    if (scroll_id == UI_SCROLL_LEVELS) {
+        int total = (int)ui_levels_count(ctx);
+        int max_scroll = total - (int)st->visible_rows;
+        return max_scroll > 0 ? max_scroll : 0;
+    }
+    if (scroll_id == UI_SCROLL_PRESETS) {
+        int total = (int)ui_preset_slots(ctx);
+        int max_scroll = total - 3;
+        return max_scroll > 0 ? max_scroll : 0;
+    }
     return 0;
 }
 
@@ -716,6 +815,10 @@ static int ui_scroll_current_for(const ui_ctx *ctx, const ui_state *st, uint8_t 
         return (int)ctx->bind_aux_scroll;
     if (scroll_id == UI_SCROLL_SETTINGS)
         return (int)st->scroll;
+    if (scroll_id == UI_SCROLL_LEVELS)
+        return (int)st->scroll;
+    if (scroll_id == UI_SCROLL_PRESETS)
+        return (int)ctx->preset_scroll;
     return 0;
 }
 
@@ -903,14 +1006,17 @@ static void ui_stick_aux_action(struct ui_ctx *ctx, ui_state *st, int dir, mt_ti
         ui_settings_step(ctx, st, st->focus, dir, tick);
         break;
     case UI_SCREEN_LEVELS: {
-        int n = (int)st->preset_cursor + dir;
-        if (n < 0)
-            n = 2;
-        if (n > 2)
-            n = 0;
-        st->preset_cursor = (uint32_t)n;
-        st->state_rev++;
-        ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, (uint32_t)n, tick);
+        int slots = (int)ui_preset_slots(ctx);
+        int n;
+        if (slots <= 0)
+            break;
+        n = (int)st->preset_cursor + dir;
+        while (n < 0)
+            n += slots;
+        while (n >= slots)
+            n -= slots;
+        if (ui_preset_cursor_set(ctx, st, n, tick))
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
         break;
     }
     case UI_SCREEN_CALIBRATION:

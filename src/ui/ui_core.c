@@ -260,6 +260,38 @@ const char *ui_levels_name(const struct ui_ctx *ctx, uint32_t index) {
     return (d && d->name[0]) ? d->name : NULL;
 }
 
+void ui_presets_set(struct ui_ctx *ctx, const ui_preset_desc *presets, uint32_t count) {
+    uint32_t i;
+    if (!ctx)
+        return;
+    if (!presets)
+        count = 0u;
+    if (count > UI_EXT_MAX_PRESETS)
+        count = UI_EXT_MAX_PRESETS;
+    memset(ctx->presets, 0, sizeof(ctx->presets[0]) * UI_EXT_MAX_PRESETS);
+    for (i = 0u; i < count; i++)
+        ctx->presets[i] = presets[i];
+    ctx->preset_count = count;
+    ctx->preset_loaded = 1u;
+    if (ctx->preset_scroll >= count)
+        ctx->preset_scroll = 0u;
+}
+
+uint32_t ui_presets_count(const struct ui_ctx *ctx) {
+    return ctx ? ctx->preset_count : 0u;
+}
+
+const ui_preset_desc *ui_presets_get(const struct ui_ctx *ctx, uint32_t index) {
+    if (!ctx || !ctx->preset_loaded || index >= ctx->preset_count)
+        return NULL;
+    return &ctx->presets[index];
+}
+
+const char *ui_presets_name(const struct ui_ctx *ctx, uint32_t index) {
+    const ui_preset_desc *d = ui_presets_get(ctx, index);
+    return (d && d->name[0]) ? d->name : NULL;
+}
+
 uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) {
     switch (s) {
     case UI_SCREEN_MAIN:
@@ -394,8 +426,8 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         if (st->focus < st->scroll)
             st->scroll = st->focus;
     }
-    /* keep focus visible with a 2 row margin */
-    if (fc > vr) {
+    /* keep focus visible with a 2 row margin (LEVELS has its own 2-card window) */
+    if (fc > vr && st->screen != UI_SCREEN_LEVELS) {
         uint16_t f = st->focus;
         uint16_t sc = st->scroll;
         if (f < (uint16_t)(sc + 2u))
@@ -406,6 +438,44 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
             sc = (want > max_scroll) ? max_scroll : want;
         }
         st->scroll = sc;
+    }
+    /* T-206: LEVELS — фиксированное окно в 2 карточки; выбранный уровень
+     * всегда должен быть виден (общий 2-строчный запас для vr=2 скрывал
+     * focused-строку). */
+    if (st->screen == UI_SCREEN_LEVELS) {
+        uint16_t max_scroll = (fc > vr) ? (uint16_t)(fc - vr) : 0u;
+        uint16_t sc = st->scroll;
+        if (fc <= vr)
+            sc = 0u;
+        else {
+            if (st->focus < sc)
+                sc = st->focus;
+            if (st->focus >= (uint16_t)(sc + vr))
+                sc = (uint16_t)(st->focus - vr + 1u);
+            if (sc > max_scroll)
+                sc = max_scroll;
+        }
+        st->scroll = sc;
+        {
+            struct ui_ctx *mctx = (struct ui_ctx *)ctx;
+            uint32_t slots = ui_preset_slots(ctx);
+            uint16_t vis = 3u;
+            uint16_t max_ps;
+            if (slots == 0u) {
+                st->preset_cursor = 0u;
+                mctx->preset_scroll = 0u;
+            } else {
+                if (st->preset_cursor >= slots)
+                    st->preset_cursor = slots - 1u;
+                max_ps = (slots > vis) ? (uint16_t)(slots - vis) : 0u;
+                if (mctx->preset_scroll > max_ps)
+                    mctx->preset_scroll = max_ps;
+                if (st->preset_cursor < mctx->preset_scroll)
+                    mctx->preset_scroll = st->preset_cursor;
+                if (st->preset_cursor >= (uint32_t)mctx->preset_scroll + vis)
+                    mctx->preset_scroll = (uint16_t)(st->preset_cursor - vis + 1u);
+            }
+        }
     }
 }
 

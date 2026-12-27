@@ -29,6 +29,7 @@
 #include "fc_sitl_ext.h" /* T-152: fc_on_respawn (private hook; all FC backends) */
 #include "app_hid_device.h"
 #include "app_levels.h"
+#include "app_presets.h"
 #include "app_paths.h"
 #include "app_graphics.h"
 #include "app_level_colliders.h"
@@ -163,6 +164,8 @@ typedef enum {
     SCEN_HUD_F3,            /* T-176: полёт + F3 (статистика остаётся при HUD off) */
     SCEN_VTX_SNR,           /* T-186: строка «VTX SNR (дБ)» в DRONE/VTX + live apply */
     SCEN_VTX_SNR_RESET,     /* T-186: сброс SYS возвращает VTX SNR к 40 дБ */
+    SCEN_T206_PRESETS,      /* T-206: выбор 4-го динамического пресета из presets/ */
+    SCEN_T206_LEVELS,       /* T-206: выбор 3-го уровня из списка со скроллом */
     SCEN_AUTOTEST_AXES,     /* длинный автотест: все оси, виражи, подъёмы/спуски */
     SCEN_AUTOTEST_ACRO      /* длинный автотест: роллы, флипы, развороты, комбинации */
 } app_scenario;
@@ -296,6 +299,7 @@ typedef struct {
     app_ui_assets assets;
     app_settings_state settings;
     app_levels_list levels; /* T-174: уровни, найденные в levels/ рядом с mt_app */
+    app_presets_list presets; /* T-206: пресеты дрона, найденные в presets/ */
     app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
     uint16_t bf_bridge_port;  /* T-102: фактический/последний порт моста */
     int ui_ready;
@@ -623,7 +627,18 @@ static void app_update_drone_info(app_ctx *ctx) {
              (double)ctx->scene.pvl.tx_gain_dbi);
     snprintf(info.frequency, sizeof(info.frequency), "%.0f MHz", (double)ctx->scene.pvl.freq_mhz);
     mass_g = ((double)ctx->desc.body.dry_mass_kg + (double)ctx->desc.body.battery_mass_kg) * 1000.0;
-    if (ctx->uist.drone_preset_id == 0u)
+    if (ctx->presets.count > 0) {
+        int pi = (ctx->uist.drone_preset_id < (uint32_t)ctx->presets.count)
+                     ? (int)ctx->uist.drone_preset_id
+                     : 0;
+        const char *pid = ctx->presets.items[pi].id;
+        if (strcmp(pid, "drone_3_cinewhoop") == 0)
+            tw = " · ≈5.6";
+        else if (strcmp(pid, "drone_5_freestyle") == 0)
+            tw = " · 9.3";
+        else if (strcmp(pid, "drone_7_longrange") == 0)
+            tw = " · ≈5.2";
+    } else if (ctx->uist.drone_preset_id == 0u)
         tw = " · ≈5.6";
     else if (ctx->uist.drone_preset_id == 1u)
         tw = " · 9.3";
@@ -1753,6 +1768,19 @@ static const scen_key g_keys_select[] = {
     {34, MT_APP_KEY_TAB_NEXT, 1}, {35, MT_APP_KEY_TAB_NEXT, 0}, {50, MT_APP_KEY_CONFIRM, 1},
     {51, MT_APP_KEY_CONFIRM, 0}};
 
+/* T-206: выбор динамического пресета/уровня из расширенного списка. */
+static const scen_key g_keys_t206_presets[] = {
+    {10, MT_APP_KEY_CONFIRM, 1},    {11, MT_APP_KEY_CONFIRM, 0},
+    {14, MT_APP_KEY_TAB_NEXT, 1},   {15, MT_APP_KEY_TAB_NEXT, 0},
+    {18, MT_APP_KEY_TAB_NEXT, 1},   {19, MT_APP_KEY_TAB_NEXT, 0},
+    {30, MT_APP_KEY_CONFIRM, 1},    {31, MT_APP_KEY_CONFIRM, 0}};
+
+static const scen_key g_keys_t206_levels[] = {
+    {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
+    {14, MT_APP_KEY_DOWN, 1},    {15, MT_APP_KEY_DOWN, 0},
+    {18, MT_APP_KEY_DOWN, 1},    {19, MT_APP_KEY_DOWN, 0},
+    {30, MT_APP_KEY_CONFIRM, 1}, {31, MT_APP_KEY_CONFIRM, 0}};
+
 /* T-097 (PP2): двойной клик по карточке уровня запускает полёт; одиночный — только выбор. */
 typedef struct {
     int16_t frame;
@@ -2093,6 +2121,10 @@ static const char *scenario_name(app_scenario s) {
         return "vtx-snr";
     case SCEN_VTX_SNR_RESET:
         return "vtx-snr-reset";
+    case SCEN_T206_PRESETS:
+        return "t206-presets";
+    case SCEN_T206_LEVELS:
+        return "t206-levels";
     case SCEN_AUTOTEST_AXES:
         return "autotest-axes";
     case SCEN_AUTOTEST_ACRO:
@@ -2185,6 +2217,9 @@ static int scenario_default_frames(app_scenario s) {
         return 230;
     case SCEN_VTX_SNR_RESET:
         return 110;
+    case SCEN_T206_PRESETS:
+    case SCEN_T206_LEVELS:
+        return 120;
     case SCEN_AUTOTEST_AXES:
         return 1900;
     case SCEN_AUTOTEST_ACRO:
@@ -2697,8 +2732,15 @@ static void app_scene_defaults(app_ctx *ctx) {
     mt_vl_state_init(&ctx->scene.vl_state);
 }
 
-static int resolve_preset_by_id(uint32_t id, char *buf, size_t cap) {
+static int resolve_preset_by_id(const app_ctx *ctx, uint32_t id, char *buf, size_t cap) {
     const char *name;
+    if (ctx && ctx->presets.count > 0) {
+        if (id >= (uint32_t)ctx->presets.count)
+            return 0;
+        if (snprintf(buf, cap, "%s", ctx->presets.items[id].path) >= (int)cap)
+            return 0;
+        return 1;
+    }
     switch (id % 3u) {
     case 0u:
         name = "drone_3_cinewhoop.json";
@@ -2726,7 +2768,44 @@ static int resolve_level_by_id(const app_ctx *ctx, uint32_t id, char *buf, size_
     return 1;
 }
 
-static int preset_id_from_path(const char *path) {
+static int preset_id_from_path(const app_ctx *ctx, const char *path) {
+    if (ctx && ctx->presets.count > 0) {
+        int idx;
+        if (path) {
+            idx = app_presets_find_path(&ctx->presets, path);
+            if (idx < 0)
+                idx = app_presets_find_id(&ctx->presets, path);
+            if (idx >= 0)
+                return idx;
+            if (strcmp(path, "3") == 0 || strstr(path, "drone_3_cinewhoop")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_3_cinewhoop");
+                if (idx >= 0)
+                    return idx;
+            }
+            if (strcmp(path, "7") == 0 || strstr(path, "drone_7_longrange")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_7_longrange");
+                if (idx >= 0)
+                    return idx;
+            }
+            if (strcmp(path, "5") == 0 || strstr(path, "drone_5_freestyle")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
+                if (idx >= 0)
+                    return idx;
+            }
+            if (strstr(path, "drone_5_racing")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_5_racing");
+                if (idx >= 0)
+                    return idx;
+            }
+            if (strstr(path, "drone_7_racing")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_7_racing");
+                if (idx >= 0)
+                    return idx;
+            }
+        }
+        idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
+        return idx >= 0 ? idx : 0;
+    }
     if (!path)
         return 1;
     if (strstr(path, "drone_3") || strcmp(path, "3") == 0)
@@ -3246,7 +3325,8 @@ static int app_loading_start(app_ctx *ctx, uint32_t req) {
     }
     if (ctx->start_preset_path[0]) {
         snprintf(preset_buf, sizeof(preset_buf), "%s", ctx->start_preset_path);
-    } else if (!resolve_preset_by_id(ctx->uist.drone_preset_id, preset_buf, sizeof(preset_buf))) {
+    } else if (!resolve_preset_by_id(ctx, ctx->uist.drone_preset_id, preset_buf,
+                                     sizeof(preset_buf))) {
         err_msg("MT-E-CONFIG", "unknown preset_id %u", (unsigned)ctx->uist.drone_preset_id);
         return 0;
     }
@@ -5648,7 +5728,7 @@ static void app_process_requests(app_ctx *ctx, int gl_ready) {
     if ((req & UI_REQ_APPLY_PRESET) && !(req & UI_REQ_START_FLIGHT) && load_ok) {
         char buf[1024];
         char err[256];
-        if (resolve_preset_by_id(ctx->uist.drone_preset_id, buf, sizeof(buf)) &&
+        if (resolve_preset_by_id(ctx, ctx->uist.drone_preset_id, buf, sizeof(buf)) &&
             scene_rebind(ctx, buf, err, sizeof(err)) == 0) {
             printf("mt_app: PRESET_APPLIED path=%s id=%u\n", ctx->preset_path_storage,
                    (unsigned)ctx->uist.drone_preset_id);
@@ -5923,6 +6003,14 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
     case SCEN_VTX_SNR_RESET:
         keys = g_keys_vtx_snr_reset;
         n = sizeof(g_keys_vtx_snr_reset) / sizeof(g_keys_vtx_snr_reset[0]);
+        break;
+    case SCEN_T206_PRESETS:
+        keys = g_keys_t206_presets;
+        n = sizeof(g_keys_t206_presets) / sizeof(g_keys_t206_presets[0]);
+        break;
+    case SCEN_T206_LEVELS:
+        keys = g_keys_t206_levels;
+        n = sizeof(g_keys_t206_levels) / sizeof(g_keys_t206_levels[0]);
         break;
     case SCEN_RX_BRIDGE:
         keys = g_keys_bf_bridge_start;
@@ -6374,6 +6462,10 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_VTX_SNR;
     else if (strcmp(s, "vtx-snr-reset") == 0 || strcmp(s, "vtx_snr_reset") == 0)
         *out = SCEN_VTX_SNR_RESET;
+    else if (strcmp(s, "t206-presets") == 0 || strcmp(s, "t206_presets") == 0)
+        *out = SCEN_T206_PRESETS;
+    else if (strcmp(s, "t206-levels") == 0 || strcmp(s, "t206_levels") == 0)
+        *out = SCEN_T206_LEVELS;
     else if (strcmp(s, "flight-log") == 0 || strcmp(s, "flight_log") == 0)
         *out = SCEN_FLIGHT_LOG;
     else if (strcmp(s, "flight-log-cycle") == 0 || strcmp(s, "flight_log_cycle") == 0)
@@ -6502,11 +6594,40 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
             snprintf(ud[li].id, sizeof(ud[li].id), "%s", src->id);
             snprintf(ud[li].name, sizeof(ud[li].name), "%s", src->name);
             snprintf(ud[li].description, sizeof(ud[li].description), "%s", src->description);
+            snprintf(ud[li].name_ru, sizeof(ud[li].name_ru), "%s", src->name_ru);
+            snprintf(ud[li].name_en, sizeof(ud[li].name_en), "%s", src->name_en);
+            snprintf(ud[li].description_ru, sizeof(ud[li].description_ru), "%s",
+                     src->description_ru);
+            snprintf(ud[li].description_en, sizeof(ud[li].description_en), "%s",
+                     src->description_en);
             snprintf(ud[li].mode, sizeof(ud[li].mode), "%s", src->mode);
             ud[li].difficulty = (uint8_t)(src->difficulty < 0 ? 0 : (src->difficulty > 5 ? 5 : src->difficulty));
         }
         ui_levels_set(ctx->ui, ud, (uint32_t)ctx->levels.count);
         free(ud);
+    }
+    /* T-206: динамический список пресетов из presets/ -> UI (даже пустой). */
+    if (ctx->presets.count > 0) {
+        ui_preset_desc *pd = (ui_preset_desc *)calloc((size_t)ctx->presets.count, sizeof(*pd));
+        int pi;
+        if (!pd) {
+            err_msg("MT-E-UI", "out of memory (presets)");
+            return 0;
+        }
+        for (pi = 0; pi < ctx->presets.count; pi++) {
+            const app_preset_info *src = &ctx->presets.items[pi];
+            snprintf(pd[pi].id, sizeof(pd[pi].id), "%s", src->id);
+            snprintf(pd[pi].name, sizeof(pd[pi].name), "%s", src->name);
+            snprintf(pd[pi].subtitle, sizeof(pd[pi].subtitle), "%s", src->subtitle);
+            snprintf(pd[pi].meta_ru, sizeof(pd[pi].meta_ru), "%s", src->meta_ru);
+            snprintf(pd[pi].meta_en, sizeof(pd[pi].meta_en), "%s", src->meta_en);
+            pd[pi].auw_g = src->auw_g;
+            pd[pi].tx_power_dbm = src->tx_power_dbm;
+        }
+        ui_presets_set(ctx->ui, pd, (uint32_t)ctx->presets.count);
+        free(pd);
+    } else {
+        ui_presets_set(ctx->ui, NULL, 0u);
     }
     if (ui_state_init(ctx->ui, &ctx->uist) != UI_OK) {
         err_msg("MT-E-UI", "ui_state_init failed");
@@ -6533,7 +6654,7 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
            ctx->settings.graphics_warn[0] ? ctx->settings.graphics_warn : "-");
     if (ctx->settings.graphics_warn[0] != '\0')
         printf("mt_app: GFX_WARN_LOAD text=%s\n", ctx->settings.graphics_warn);
-    pid = preset_id_from_path(ctx->opt.preset_path);
+    pid = preset_id_from_path(ctx, ctx->opt.preset_path);
     lid = level_id_from_path(ctx, ctx->opt.level_path);
     ctx->uist.drone_preset_id = (uint32_t)pid;
     ctx->uist.preset_cursor = (uint32_t)pid;
@@ -7165,6 +7286,11 @@ int main(int argc, char **argv) {
             const app_level_info *it = &ctx.levels.items[li];
             printf("mt_app: LEVEL_META index=%d id=%s name=%s desc=%s difficulty=%d mode=%s path=%s\n",
                    li, it->id, it->name, it->description, it->difficulty, it->mode, it->path);
+            if (it->name_ru[0] || it->name_en[0] || it->description_ru[0] ||
+                it->description_en[0])
+                printf("mt_app: LEVEL_I18N index=%d id=%s name_ru=%s name_en=%s desc_ru=%s desc_en=%s\n",
+                       li, it->id, it->name_ru, it->name_en, it->description_ru,
+                       it->description_en);
         }
         if (o->level_path) {
             int li_idx = app_levels_find_id(&ctx.levels, o->level_path);
@@ -7198,6 +7324,27 @@ int main(int argc, char **argv) {
     if (!resolve_preset_path(o)) {
         err_msg("MT-E-ARG", "preset path too long");
         return 1;
+    }
+    /* T-206: динамическое сканирование presets/ (drone_*.json) для UI и загрузки. */
+    {
+        char pdir[1100];
+        char pwarn[512];
+        int pi;
+        if (!app_paths_resolve(pdir, sizeof(pdir), MT_PRESETS_DIR)) {
+            err_msg("MT-E-ARG", "presets dir too long");
+            return 1;
+        }
+        app_presets_scan(pdir, &ctx.presets, pwarn, sizeof(pwarn));
+        printf("mt_app: PRESETS dir=%s count=%d skipped=%d\n", pdir, ctx.presets.count,
+               ctx.presets.skipped);
+        if (pwarn[0])
+            printf("mt_app: PRESETS_WARN text=%s\n", pwarn);
+        for (pi = 0; pi < ctx.presets.count; pi++) {
+            const app_preset_info *it = &ctx.presets.items[pi];
+            printf("mt_app: PRESET_META index=%d id=%s name=%s class=%s auw=%u tx=%u path=%s\n",
+                   pi, it->id, it->name, it->class_name, (unsigned)it->auw_g,
+                   (unsigned)it->tx_power_dbm, it->path);
+        }
     }
     if ((uint64_t)(uint32_t)o->width * (uint64_t)(uint32_t)o->height > (uint64_t)APP_MAX_PIXELS) {
         err_msg("MT-E-ARG", "image %dx%d exceeds limit (%u pixels)", o->width, o->height,

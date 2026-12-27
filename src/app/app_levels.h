@@ -18,6 +18,10 @@ typedef struct {
     char dirname[96];
     char name[160];
     char description[512];
+    char name_ru[160];
+    char name_en[160];
+    char description_ru[512];
+    char description_en[512];
     char mode[40];
     char tags[160];
     char path[1024]; /* полный путь к .mtlvl */
@@ -41,6 +45,10 @@ int app_levels_find_id(const app_levels_list *list, const char *id);
 /* Индекс по пути к .mtlvl (сравнение по канонизированному пути и по id/имени
  * файла). Возвращает -1, если путь не соответствует найденному уровню. */
 int app_levels_find_path(const app_levels_list *list, const char *path);
+
+/* T-206: локализованное имя/описание с fallback на общее name/description. */
+const char *app_levels_name_lang(const app_level_info *it, int lang_en);
+const char *app_levels_desc_lang(const app_level_info *it, int lang_en);
 
 #ifdef __cplusplus
 }

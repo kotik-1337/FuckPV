@@ -299,6 +299,25 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     basic_out = r.stdout
     chk.check(extract_field(basic_out, "cp_hash") is not None, "headless basic: no cp_hash")
     chk.check(extract_field(basic_out, "fc_hash") is not None, "headless basic: no fc_hash")
+    # T-206: динамические списки из levels/ и presets/ + локализация уровней.
+    chk.check("mt_app: PRESETS dir=" in basic_out and
+              "count=5 skipped=0" in basic_out,
+              "T-206 headless: dynamic presets scan (5 valid) missing")
+    chk.check("PRESET_META index=0 id=drone_3_cinewhoop" in basic_out and
+              "PRESET_META index=1 id=drone_5_freestyle" in basic_out and
+              "PRESET_META index=2 id=drone_7_longrange" in basic_out and
+              "PRESET_META index=3 id=drone_5_racing" in basic_out and
+              "PRESET_META index=4 id=drone_7_racing" in basic_out,
+              "T-206 headless: dynamic preset metadata/order missing")
+    chk.check("mt_app: LEVELS dir=" in basic_out and
+              "count=2 skipped=0" in basic_out,
+              "T-206 headless: levels scan count changed")
+    chk.check("LEVEL_I18N index=0 id=race_ring" in basic_out and
+              "name_ru=Гоночное кольцо" in basic_out and
+              "name_en=Race Ring" in basic_out and
+              "LEVEL_I18N index=1 id=bando" in basic_out and
+              "name_ru=Бандо: Цех 9" in basic_out,
+              "T-206 headless: RU/EN level metadata not loaded")
     # T-086: спавн на земле (не в воздухе), без падений/респавнов; OSD реальный.
     chk.check(extract_field(basic_out, "respawns") == "0",
               f"headless basic: respawns={extract_field(basic_out, 'respawns')}")
@@ -4525,6 +4544,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # Обе сборки покрывают синхронизацию HUD: settings-gfx выше переключает
     # HUD на вкладке «Интерфейс» и сохраняет/загружает gfx_hud=0.
 
+    # T-206: динамические пресеты, локализованные уровни, список >2 уровней.
+    run_t206_e2e(chk, app, args, work)
+
     # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
     #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)
@@ -4534,6 +4556,104 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         return 1
     print(f"mt_app_test: PASS (e2e, {chk.checks} проверок)")
     return 0
+
+
+def run_t206_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-206: динамический выбор пресета (racing) и 3-го уровня со скроллом,
+    локализация уровней RU/EN, пропуск битого пресета без падения."""
+    # 1) Выбор 4-го динамического пресета (drone_5_racing) и старт полёта с ним.
+    r = run([app, "--headless", "--scenario", "t206-presets", "--frames", "120",
+             "--width", "1280", "--height", "720", "--no-save"], work, timeout=180)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-206 presets rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=t206-presets" in out,
+              "T-206 presets: scenario log missing")
+    chk.check("PRESETS dir=" in out and "count=5 skipped=0" in out,
+              "T-206 presets: dynamic 5 presets not scanned")
+    chk.check("PRESET_META index=3 id=drone_5_racing" in out and
+              "PRESET_META index=4 id=drone_7_racing" in out,
+              "T-206 presets: racing presets not in dynamic list")
+    chk.check("SCREEN from=main to=levels" in out and
+              "SCREEN from=levels to=flight" in out,
+              "T-206 presets: UI navigation failed")
+    chk.check("drone_5_racing.json" in out and
+              "FLIGHT_START" in out and
+              extract_field(out, "level") is not None,
+              "T-206 presets: selected racing preset not loaded for flight")
+    chk.check(extract_field(out, "ui_preset") == "3",
+              f"T-206 presets: ui_preset={extract_field(out, 'ui_preset')} (want 3)")
+    chk.check(extract_field(out, "vtx_preset_dbm") == "23.0",
+              f"T-206 presets: racing VTX={extract_field(out, 'vtx_preset_dbm')} (want 23.0)")
+
+    # 2) Временный data-dir: 3 уровня (третий — extra), битый пресет в presets/.
+    data = work / "t206_data"
+    if data.exists():
+        shutil.rmtree(data)
+    lv_src_root = Path(args.level).resolve().parents[1]
+    preset_src = Path(args.presets_dir).resolve()
+    repo_root = preset_src.parent
+    (data / "levels").mkdir(parents=True, exist_ok=True)
+    (data / "presets").mkdir(parents=True, exist_ok=True)
+    ui_assets_src = repo_root / "assets" / "ui"
+    if ui_assets_src.is_dir():
+        shutil.copytree(ui_assets_src, data / "assets" / "ui", dirs_exist_ok=True)
+    for name in ("race_ring", "bando"):
+        src = lv_src_root / name
+        dst = data / "levels" / name
+        dst.mkdir(parents=True, exist_ok=True)
+        for fn in ("level.json", "level.yaml", "level.i18n.json", f"{name}.mtlvl"):
+            if (src / fn).is_file():
+                shutil.copyfile(src / fn, dst / fn)
+    # Третий уровень: геометрия bando под своим id/метаданными и RU/EN sidecar.
+    extra = data / "levels" / "extra"
+    extra.mkdir(parents=True, exist_ok=True)
+    bando_dir = lv_src_root / "bando"
+    shutil.copyfile(bando_dir / "bando.mtlvl", extra / "extra.mtlvl")
+    doc = json.loads((bando_dir / "level.json").read_text(encoding="utf-8-sig"))
+    doc.setdefault("meta", {})
+    doc["meta"]["id"] = "extra"
+    doc["meta"]["name"] = "Extra Level"
+    doc["meta"]["description"] = "Extra legacy description"
+    doc["meta"]["difficulty"] = 4
+    (extra / "level.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+    (extra / "level.i18n.json").write_text(
+        json.dumps({
+            "format_version": "1.0",
+            "name_ru": "Доп. уровень",
+            "name_en": "Extra Level",
+            "description_ru": "Описание доп. уровня",
+            "description_en": "Extra level description",
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for p in preset_src.glob("*.json"):
+        shutil.copyfile(p, data / "presets" / p.name)
+    (data / "presets" / "drone_bad.json").write_text("{not json\n", encoding="utf-8")
+
+    r2 = run([app, "--headless", "--data-dir", str(data), "--scenario", "t206-levels",
+              "--frames", "120", "--width", "1280", "--height", "720", "--no-save"],
+             work, timeout=180)
+    out2 = r2.stdout
+    chk.check(r2.returncode == 0, f"T-206 levels rc={r2.returncode}: {r2.stderr.strip()}")
+    chk.check("SCENARIO name=t206-levels" in out2,
+              "T-206 levels: scenario log missing")
+    chk.check("PRESETS dir=" in out2 and "count=5 skipped=1" in out2 and
+              "PRESETS_WARN" in out2 and "drone_bad.json" in out2,
+              "T-206 levels: invalid preset not skipped with warning")
+    chk.check("LEVELS dir=" in out2 and "count=3 skipped=0" in out2,
+              "T-206 levels: 3 levels not scanned from data-dir")
+    chk.check("LEVEL_META index=2 id=extra" in out2 and
+              "LEVEL_I18N index=2 id=extra" in out2 and
+              "name_ru=Доп. уровень" in out2 and
+              "desc_en=Extra level description" in out2,
+              "T-206 levels: third level localization metadata missing")
+    chk.check("SCREEN from=main to=levels" in out2 and
+              "SCREEN from=levels to=flight" in out2,
+              "T-206 levels: UI navigation failed")
+    chk.check("extra.mtlvl" in out2 and "FLIGHT_START" in out2 and
+              "spawn_y=0.0850" in out2,
+              "T-206 levels: 3rd level behind scroll not selected/started")
+    chk.check(extract_field(out2, "ui_preset") == "1",
+              f"T-206 levels: ui_preset={extract_field(out2, 'ui_preset')} (want 1)")
 
 
 def main() -> int:

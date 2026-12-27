@@ -652,6 +652,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_flight_log.c
     src/app/app_flight_replay.c
     src/app/app_levels.c
+    src/app/app_presets.c
     src/app/app_paths.c
     src/app/app_bf_bridge.c)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
@@ -1721,6 +1722,17 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_levels PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_levels_unit COMMAND test_app_levels)
+
+  # T-206: динамическое обнаружение пресетов дрона и их метаданных.
+  add_executable(test_app_presets tests/unit/test_app_presets.c
+    src/app/app_presets.c src/app/app_paths.c)
+  target_include_directories(test_app_presets PRIVATE src/app)
+  set_target_properties(test_app_presets PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_presets PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_presets_unit COMMAND test_app_presets)
 
   if(TARGET mt_app)
     # T-174: портативность (перенос папки сборки/другой cwd/новая папка уровня),

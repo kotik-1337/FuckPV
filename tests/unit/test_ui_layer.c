@@ -6414,6 +6414,331 @@ static void test_t186_vtx_snr_setting(void) {
     ui_destroy(ctx);
 }
 
+/* T-206: скроллбар уровней/пресетов, локализация RU/EN, цвет ENTER->FLY и
+ * динамический список пресетов из presets/. */
+static void test_t206_ui_fixes(void) {
+    const uint32_t col_amber = 0xff4dc2ffu;
+    const uint32_t col_hi = 0xffecf4d8u;
+    const uint32_t col_bg2 = 0xff151208u;
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_frame_in fi;
+    ui_input_frame inp;
+    mt_tick_t t = 50000;
+    int i;
+
+    /* --- 1) 4 уровня: скроллбар, доступ ко всем уровням, фокус видим --- */
+    {
+        ui_level_desc lv[4];
+        memset(lv, 0, sizeof(lv));
+        snprintf(lv[0].id, sizeof(lv[0].id), "stress");
+        snprintf(lv[0].name, sizeof(lv[0].name), "Stress legacy");
+        snprintf(lv[0].name_ru, sizeof(lv[0].name_ru), "Стресс-сцена");
+        snprintf(lv[0].name_en, sizeof(lv[0].name_en), "Stress Scene");
+        snprintf(lv[0].description, sizeof(lv[0].description), "Legacy stress desc");
+        snprintf(lv[0].description_ru, sizeof(lv[0].description_ru), "Описание стресс-сцены");
+        snprintf(lv[0].description_en, sizeof(lv[0].description_en), "Stress scene description");
+        snprintf(lv[0].mode, sizeof(lv[0].mode), "freestyle");
+        lv[0].difficulty = 1u;
+        snprintf(lv[1].id, sizeof(lv[1].id), "race_ring");
+        snprintf(lv[1].name, sizeof(lv[1].name), "Race Ring legacy");
+        snprintf(lv[1].name_ru, sizeof(lv[1].name_ru), "Гоночное кольцо");
+        snprintf(lv[1].name_en, sizeof(lv[1].name_en), "Race Ring");
+        snprintf(lv[1].description, sizeof(lv[1].description), "Legacy ring desc");
+        snprintf(lv[1].description_ru, sizeof(lv[1].description_ru), "Описание кольца");
+        snprintf(lv[1].description_en, sizeof(lv[1].description_en), "Ring description");
+        snprintf(lv[1].mode, sizeof(lv[1].mode), "freestyle");
+        lv[1].difficulty = 2u;
+        snprintf(lv[2].id, sizeof(lv[2].id), "bando");
+        snprintf(lv[2].name, sizeof(lv[2].name), "Bando legacy");
+        snprintf(lv[2].name_ru, sizeof(lv[2].name_ru), "Бандо");
+        snprintf(lv[2].name_en, sizeof(lv[2].name_en), "Bando");
+        snprintf(lv[2].description, sizeof(lv[2].description), "Legacy bando desc");
+        snprintf(lv[2].description_ru, sizeof(lv[2].description_ru), "Описание бандо");
+        snprintf(lv[2].description_en, sizeof(lv[2].description_en), "Bando description");
+        snprintf(lv[2].mode, sizeof(lv[2].mode), "freestyle");
+        lv[2].difficulty = 3u;
+        snprintf(lv[3].id, sizeof(lv[3].id), "plain");
+        snprintf(lv[3].name, sizeof(lv[3].name), "Plain Level");
+        snprintf(lv[3].description, sizeof(lv[3].description), "Plain legacy description");
+        snprintf(lv[3].mode, sizeof(lv[3].mode), "freestyle");
+        lv[3].difficulty = 4u;
+        ui_levels_set(ctx, lv, 4u);
+    }
+    ui_state_init(ctx, &st);
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+    (void)ui_go(ctx, &st, UI_SCREEN_LEVELS, t);
+    CHECK(st.focus_count == 4u && st.visible_rows == 2u && st.scroll == 0u,
+          "T-206: LEVELS 4 levels, 2 visible, scroll 0");
+
+    make_frame(&fi, t + 1, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build LEVELS RU");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit LEVELS RU");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Стресс-сцена") != NULL &&
+              strstr(g_dl.text_buf, "Описание стресс-сцены") != NULL,
+          "T-206: RU level name/description visible");
+    CHECK(strstr(g_dl.text_buf, "Гоночное кольцо") != NULL,
+          "T-206: second RU level visible");
+    CHECK(find_hit(ctx, 0x1400u) != NULL && find_hit(ctx, 0x1401u) != NULL &&
+              find_hit(ctx, 0x1402u) != NULL && find_hit(ctx, 0x1403u) != NULL,
+          "T-206: LEVELS scrollbar hits emitted when levels > visible");
+    CHECK(t097_has_quad(1192.0f, 150.0f, 18.0f, 360.0f, col_bg2),
+          "T-206: LEVELS scrollbar track quad drawn");
+
+    /* Фокус уходит на 3-й и 4-й уровень — скролл следует за фокусом, выбранный виден. */
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 10);
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 12);
+    CHECK(st.focus == 2u && st.scroll == 1u, "T-206: focus 2 -> scroll 1");
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 14);
+    CHECK(st.focus == 3u && st.scroll == 2u, "T-206: focus 3 -> scroll 2");
+    make_frame(&fi, t + 15, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build LEVELS scrolled");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit LEVELS scrolled");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Plain Level") != NULL &&
+              strstr(g_dl.text_buf, "Plain legacy description") != NULL,
+          "T-206: 4th level visible after keyboard scroll + legacy fallback");
+    CHECK(strstr(g_dl.text_buf, "Стресс-сцена") == NULL,
+          "T-206: first level scrolled out at scroll 2");
+
+    /* Клик по треку скроллбара уровней устанавливает максимальный скролл. */
+    ui_scroll_set(ctx, &st, UI_SCROLL_LEVELS, 0, t + 15);
+    make_frame(&fi, t + 16, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: rebuild for scrollbar click");
+    click_virtual(ctx, &st, 1200, 480, t + 18);
+    CHECK(st.scroll == 2u && st.focus == 2u, "T-206: scrollbar track click maps to max level scroll");
+    ui_scroll_set(ctx, &st, UI_SCROLL_LEVELS, 0, t + 22);
+    CHECK(st.scroll == 0u && st.focus == 0u, "T-206: ui_scroll_set(LEVELS,0) -> top");
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 24);
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 26);
+    tap_key(ctx, &st, UI_KEY_DOWN, t + 28);
+    CHECK(st.focus == 3u && st.scroll == 2u, "T-206: keyboard re-scrolls to 4th level");
+
+    /* --- 3) локализация RU/EN --- */
+    ui_scroll_set(ctx, &st, UI_SCROLL_LEVELS, 0, t + 30);
+    make_frame(&fi, t + 31, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build RU");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit RU");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Стресс-сцена") != NULL &&
+              strstr(g_dl.text_buf, "Stress Scene") == NULL,
+          "T-206: RU names in RU UI");
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    make_frame(&fi, t + 32, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build EN");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit EN");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Stress Scene") != NULL &&
+              strstr(g_dl.text_buf, "Stress scene description") != NULL,
+          "T-206: EN names/descriptions in EN UI");
+    CHECK(strstr(g_dl.text_buf, "Стресс-сцена") == NULL &&
+              strstr(g_dl.text_buf, "Описание стресс-сцены") == NULL,
+          "T-206: no RU text in EN UI");
+    /* fallback: plain level без ru/en показывается своим name/description в обоих языках */
+    ui_scroll_set(ctx, &st, UI_SCROLL_LEVELS, 2, t + 34);
+    make_frame(&fi, t + 35, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build EN fallback");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit EN fallback");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Plain Level") != NULL &&
+              strstr(g_dl.text_buf, "Plain legacy description") != NULL,
+          "T-206: EN fallback to plain name/description");
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+    make_frame(&fi, t + 36, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build RU fallback");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit RU fallback");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Plain Level") != NULL,
+          "T-206: RU fallback to plain name/description");
+
+    /* --- 4) ENTER -> FLY остаётся жёлтым при фокусе и ховере --- */
+    ui_scroll_set(ctx, &st, UI_SCROLL_LEVELS, 0, t + 40);
+    ui_focus_set(ctx, &st, 0u, t + 41);
+    make_frame(&fi, t + 42, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build focused level");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit focused level");
+    rr_draw_list_end(&g_dl);
+    {
+        uint32_t c = 0;
+        CHECK(t097_text_color_at("ENTER → ЛЕТАТЬ", -1.0f, &c),
+              "T-206: ENTER->FLY tag emitted");
+        CHECK(c == col_amber, "T-206: ENTER->FLY amber on keyboard focus");
+        CHECK(c != col_hi, "T-206: ENTER->FLY not white on keyboard focus");
+    }
+    /* ховер по карточке уровня (0x1200) */
+    make_frame(&fi, t + 43, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build before hover");
+    make_input(&inp, t + 44);
+    inp.pointer.connected = 1u;
+    inp.pointer.x_px = 600;
+    inp.pointer.y_px = 200;
+    (void)ui_update(ctx, &st, &inp);
+    CHECK(st.hover_id != 0u, "T-206: hover over level card registered");
+    make_frame(&fi, t + 45, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build hovered level");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit hovered level");
+    rr_draw_list_end(&g_dl);
+    {
+        uint32_t c = 0;
+        CHECK(t097_text_color_at("ENTER → ЛЕТАТЬ", -1.0f, &c),
+              "T-206: ENTER->FLY tag emitted on hover");
+        CHECK(c == col_amber, "T-206: ENTER->FLY amber on level card hover");
+        CHECK(c != col_hi, "T-206: ENTER->FLY stays yellow (not white) on hover");
+    }
+    /* ховер по зоне действия 0x1300 */
+    make_input(&inp, t + 46);
+    inp.pointer.connected = 1u;
+    inp.pointer.x_px = 1040;
+    inp.pointer.y_px = 170;
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t + 47, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build action hover");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit action hover");
+    rr_draw_list_end(&g_dl);
+    {
+        uint32_t c = 0;
+        CHECK(t097_text_color_at("ENTER → ЛЕТАТЬ", -1.0f, &c) && c == col_amber,
+              "T-206: ENTER->FLY amber on action hover");
+    }
+    /* EN вариант тега тоже жёлтый */
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    make_frame(&fi, t + 48, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build EN tag");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit EN tag");
+    rr_draw_list_end(&g_dl);
+    {
+        uint32_t c = 0;
+        CHECK(t097_text_color_at("ENTER → FLY", -1.0f, &c) && c == col_amber,
+              "T-206: ENTER->FLY amber in EN UI");
+    }
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+
+    /* --- 2) динамический список пресетов + скроллбар + выбор --- */
+    {
+        ui_preset_desc pd[5];
+        memset(pd, 0, sizeof(pd));
+        for (i = 0; i < 5; i++) {
+            snprintf(pd[i].id, sizeof(pd[i].id), "drone_test_%d", i);
+            snprintf(pd[i].name, sizeof(pd[i].name), "Preset %c", 'A' + i);
+            snprintf(pd[i].subtitle, sizeof(pd[i].subtitle), "Subtitle %c", 'A' + i);
+            snprintf(pd[i].meta_ru, sizeof(pd[i].meta_ru), "AUW %d г · VTX %d дБм", 200 + i * 100, 23);
+            snprintf(pd[i].meta_en, sizeof(pd[i].meta_en), "AUW %d g · VTX %d dBm", 200 + i * 100, 23);
+            pd[i].auw_g = (uint16_t)(200 + i * 100);
+            pd[i].tx_power_dbm = 23u;
+        }
+        snprintf(pd[0].meta_ru, sizeof(pd[0].meta_ru), "AUW 275 г · VTX 23 дБм");
+        snprintf(pd[0].meta_en, sizeof(pd[0].meta_en), "AUW 275 g · VTX 23 dBm");
+        ui_presets_set(ctx, pd, 5u);
+    }
+    CHECK(ui_presets_count(ctx) == 5u && ui_preset_slots(ctx) == 5u,
+          "T-206: dynamic presets count 5");
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_LEVELS, t + 50);
+    CHECK(st.preset_cursor == 0u && ctx->preset_scroll == 0u,
+          "T-206: presets start at 0");
+    make_frame(&fi, t + 51, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build presets LEVELS");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit presets LEVELS");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Preset A") != NULL &&
+              strstr(g_dl.text_buf, "Preset B") != NULL &&
+              strstr(g_dl.text_buf, "Preset C") != NULL,
+          "T-206: first 3 dynamic presets visible");
+    CHECK(strstr(g_dl.text_buf, "Preset D") == NULL,
+          "T-206: 4th preset hidden before scroll");
+    CHECK(strstr(g_dl.text_buf, "Subtitle A") != NULL &&
+              strstr(g_dl.text_buf, "275 г") != NULL &&
+              strstr(g_dl.text_buf, "23 дБм") != NULL,
+          "T-206: dynamic preset subtitle/meta RU");
+    CHECK(find_hit(ctx, 0x1600u) != NULL && find_hit(ctx, 0x1601u) != NULL &&
+              find_hit(ctx, 0x1602u) != NULL && find_hit(ctx, 0x1603u) != NULL,
+          "T-206: presets scrollbar hits emitted when >3 presets");
+    CHECK(t097_has_quad(426.0f, 150.0f, 16.0f, 240.0f, col_bg2) ||
+              t097_has_quad_in_band(150.0f, 150.0f, 200.0f, 360.0f, col_bg2),
+          "T-206: presets scrollbar drawn");
+
+    /* TAB_NEXT 3 раза: cursor 3 (4-й пресет), скролл 1, виден Preset D. */
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, t + 52);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, t + 53);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, t + 54);
+    CHECK(st.preset_cursor == 3u && ctx->preset_scroll == 1u,
+          "T-206: keyboard moves preset cursor 3 and scrolls list");
+    make_frame(&fi, t + 55, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build scrolled presets");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit scrolled presets");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Preset D") != NULL &&
+              strstr(g_dl.text_buf, "Preset A") == NULL,
+          "T-206: 4th preset visible after preset scrollbar/scroll");
+    /* EN meta в том же списке */
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    make_frame(&fi, t + 56, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build presets EN");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit presets EN");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "AUW 500 g") != NULL &&
+              strstr(g_dl.text_buf, "Preset D") != NULL,
+          "T-206: dynamic preset meta EN");
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+
+    /* Клик по треку скроллбара пресетов меняет скролл/выбор. */
+    make_frame(&fi, t + 57, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: rebuild presets scrollbar");
+    click_virtual(ctx, &st, 434, 360, t + 58);
+    CHECK(ctx->preset_scroll > 0u && st.preset_cursor >= 1u,
+          "T-206: presets scrollbar track click changes scroll/cursor");
+
+    /* Выбор пресета сохраняется и запускает полёт с этим id (не %3). */
+    ui_preset_cursor_set(ctx, &st, 4, t + 60);
+    CHECK(st.preset_cursor == 4u && ctx->preset_scroll == 2u,
+          "T-206: preset cursor 4 with scroll 2");
+    st.pending_request = 0u;
+    st.preset_cursor = 4u;
+    st.focus = 0u;
+    ui_state_sync_meta(ctx, &st);
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t + 62);
+    CHECK(st.drone_preset_id == 4u, "T-206: start uses selected dynamic preset id 4");
+    CHECK((st.pending_request & (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT)) ==
+              (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT),
+          "T-206: start request emitted with dynamic preset");
+    CHECK(st.screen == UI_SCREEN_FLIGHT, "T-206: confirm starts flight");
+
+    /* Пустой список пресетов: сообщение, без падения/старта. */
+    ui_presets_set(ctx, NULL, 0u);
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_LEVELS, t + 70);
+    ui_state_sync_meta(ctx, &st);
+    CHECK(ui_preset_slots(ctx) == 0u && st.preset_cursor == 0u && ctx->preset_scroll == 0u,
+          "T-206: empty presets reset cursor/scroll");
+    make_frame(&fi, t + 71, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-206: build empty presets");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-206: emit empty presets");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "Нет пресетов") != NULL,
+          "T-206: empty presets message shown");
+    st.pending_request = 0u;
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t + 72);
+    CHECK(st.pending_request == 0u && st.screen == UI_SCREEN_LEVELS,
+          "T-206: no flight start with empty presets");
+
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -6457,6 +6782,7 @@ int main(void) {
     test_emit_and_facade();
     test_pressure_and_alloc();
     test_garage_and_presets();
+    test_t206_ui_fixes();
     if (fails != 0) {
         printf("test_ui_layer: %d failure(s) of %d checks\n", fails, checks);
         return 1;
