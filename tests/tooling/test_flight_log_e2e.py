@@ -22,7 +22,8 @@ from pathlib import Path
 
 COLS = ["t_ms", "wall_time", "wall_ms", "rc_a", "rc_e", "rc_t", "rc_r",
         "roll", "pitch", "yaw", "armed", "status",
-        "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3"]
+        "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3",
+        "vbat", "ibat", "cell_v_min", "soc"]
 ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z$")
 DATE_RE = re.compile(r"^\d{8}-\d{6}(-\d+)?$")
 
@@ -161,6 +162,27 @@ def check_csv(chk: Checker, path: Path, label: str, expect_min_rows: int = 10):
             if not (0 <= r[c] <= 2047):
                 chk.check(False, f"{label}: {c} out of range at row {i}: {r[c]}")
                 break
+        # T-192: телеметрия АКБ/питания.
+        if not (15.0 <= r["vbat"] <= 30.0):
+            chk.check(False, f"{label}: vbat out of range at row {i}: {r['vbat']}")
+            break
+        if not (0.0 <= r["ibat"] <= 600.0):
+            chk.check(False, f"{label}: ibat out of range at row {i}: {r['ibat']}")
+            break
+        if not (1.5 <= r["cell_v_min"] <= 4.4):
+            chk.check(False, f"{label}: cell_v_min out of range at row {i}: {r['cell_v_min']}")
+            break
+        if out_of_sync := abs(r["cell_v_min"] - r["vbat"] / 6.0) > 0.01:
+            chk.check(False, f"{label}: cell_v_min != vbat/6 at row {i}: "
+                             f"{r['cell_v_min']} vs {r['vbat'] / 6.0:.3f}")
+            break
+        if not (0.0 <= r["soc"] <= 1.0):
+            chk.check(False, f"{label}: soc out of range at row {i}: {r['soc']}")
+            break
+        if i > 0 and r["soc"] > rows[i - 1]["soc"] + 1e-3:
+            chk.check(False, f"{label}: soc increased at row {i}: "
+                             f"{rows[i - 1]['soc']} -> {r['soc']}")
+            break
         if r["armed"] == 1:
             n_armed += 1
         # в disarmed моторы/DShot = 0
@@ -206,6 +228,21 @@ def check_meta(chk: Checker, meta_path: Path, label: str, backend: str, segments
               f"{label}: meta tz offset")
     chk.check(meta.get("sample_rate_hz") in (1000, 500), f"{label}: meta rate")
     chk.check(meta.get("columns") == ",".join(COLS), f"{label}: meta columns")
+    for k in ("vbat", "ibat", "cell_v_min", "soc"):
+        chk.check(k in meta, f"{label}: meta missing {k}")
+    if meta.get("rows_total", 0) > 0:
+        chk.check(isinstance(meta.get("vbat"), (int, float)) and
+                  15.0 <= meta["vbat"] <= 30.0, f"{label}: meta vbat={meta.get('vbat')}")
+        chk.check(isinstance(meta.get("ibat"), (int, float)) and
+                  0.0 <= meta["ibat"] <= 600.0, f"{label}: meta ibat={meta.get('ibat')}")
+        chk.check(isinstance(meta.get("cell_v_min"), (int, float)) and
+                  1.5 <= meta["cell_v_min"] <= 4.4,
+                  f"{label}: meta cell_v_min={meta.get('cell_v_min')}")
+        chk.check(isinstance(meta.get("soc"), (int, float)) and
+                  0.0 <= meta["soc"] <= 1.0, f"{label}: meta soc={meta.get('soc')}")
+    units = meta.get("units") or {}
+    for k in ("vbat", "ibat", "cell_v_min", "soc"):
+        chk.check(k in units, f"{label}: meta units missing {k}")
     chk.check(bool(meta.get("preset")) and bool(meta.get("level")), f"{label}: meta preset/level")
     chk.check(bool(meta.get("seed")) and bool(meta.get("git_commit")) and
               bool(meta.get("app_version")), f"{label}: meta seed/commit/version")
@@ -335,6 +372,42 @@ def main() -> int:
     means = [sum(x[m] for x in tail) / len(tail) for m in ("m0", "m1", "m2", "m3")]
     chk.check(max(means) - min(means) < 0.02,
               f"full-thr: motor asymmetry mean={means}")
+
+    # 2c) T-192: 7" Racing на полном газу (после калибровки IR) — реалистичный
+    #     ток и отсутствие устойчивого low battery (<3.5 В/яч) на свежей АКБ.
+    repo_root = Path(args.compare_script).resolve().parents[1]
+    preset7r = repo_root / "presets" / "drone_7_racing.json"
+    if not preset7r.exists():
+        preset7r = work / "presets" / "drone_7_racing.json"
+    chk.check(preset7r.exists(), f"7racing: preset not found: {preset7r}")
+    if preset7r.exists():
+        logroot_7r = work / "logs_7racing_full"
+        r = run([app, "--headless", "--start-flight", "--scenario", "none",
+                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "320",
+                 "--width", "320", "--height", "180", "--no-save",
+                 "--preset", str(preset7r), f"--flight-log={logroot_7r}"],
+                work, timeout=240)
+        chk.check(r.returncode == 0,
+                  f"7racing: rc={r.returncode}: {r.stderr.strip()[:200]}")
+        if r.returncode == 0 and logroot_7r.exists() and find_sessions(logroot_7r):
+            sess7 = find_session(logroot_7r)
+            _, _, rows7, _, _ = parse_csv(sess7 / "flight.csv")
+            chk.check(len(rows7) > 1000, f"7racing: rows={len(rows7)}")
+            sel7 = [x for x in rows7
+                    if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0]
+            chk.check(len(sel7) > 300, f"7racing: short full-throttle window {len(sel7)}")
+            if sel7:
+                mean_i = sum(x["ibat"] for x in sel7) / len(sel7)
+                chk.check(120.0 < mean_i < 260.0,
+                          f"7racing: steady ibat mean={mean_i:.1f} A (want 120..260)")
+                min_cell_ss = min(x["cell_v_min"] for x in sel7)
+                chk.check(min_cell_ss > 3.50,
+                          f"7racing: steady cell_v_min={min_cell_ss:.3f} V "
+                          f"(want >3.50, no low battery at full throttle)")
+            min_cell_all = min(x["cell_v_min"] for x in rows7)
+            chk.check(min_cell_all > 3.30,
+                      f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
+            check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
 
     # 3) --flight-log без значения => output/logs/<datetime>/flight.csv
     # относительно каталога mt_app (T-174, не cwd).
@@ -602,6 +675,46 @@ def main() -> int:
                           f"{tag}: flight.bbl missing/small")
             else:
                 chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
+
+    # 11b) T-192: два полёта с крэшем/респавном в одном процессе — счётчики
+    #      crash_count/respawn_count сбрасываются на новый ARM (снова count=1).
+    logroot = work / "logs_cycle_crash"
+    r = run([app, "--headless", "--scenario", "flight-log-cycle-crash",
+             "--frames", "720", "--width", "320", "--height", "180", "--no-save",
+             f"--flight-log={logroot}"], work, timeout=360)
+    chk.check(r.returncode == 0,
+              f"cycle-crash rc={r.returncode}: {r.stderr.strip()[:200]}")
+    chk.check(r.stdout.count("mt_app: CRASH count=1") == 2,
+              f"cycle-crash: CRASH count=1 x{r.stdout.count('mt_app: CRASH count=1')} (want 2)")
+    chk.check("mt_app: CRASH count=2" not in r.stdout,
+              "cycle-crash: crash_count not reset on second flight")
+    chk.check(r.stdout.count("mt_app: RESPAWN count=1") == 2,
+              f"cycle-crash: RESPAWN count=1 x{r.stdout.count('mt_app: RESPAWN count=1')} (want 2)")
+    chk.check("mt_app: RESPAWN count=2" not in r.stdout,
+              "cycle-crash: respawn_count not reset on second flight")
+    chk.check(r.stdout.count("FLIGHT_LOG_END reason=disarm saved=1") == 2,
+              "cycle-crash: expected 2 saved disarm flights")
+    sessions = find_sessions(logroot)
+    chk.check(len(sessions) == 2, f"cycle-crash: sessions={len(sessions)} (want 2)")
+    for si, sess in enumerate(sessions):
+        tag = f"cycle-crash[{si}]"
+        csv_path = sess / "flight.csv"
+        chk.check(csv_path.exists(), f"{tag}: flight.csv missing")
+        if csv_path.exists():
+            _, header, rows, raw, lines = parse_csv(csv_path)
+            chk.check(header == COLS, f"{tag}: columns")
+            chk.check(rows and rows[0]["t_ms"] == 0 and rows[0]["armed"] == 1.0,
+                      f"{tag}: first row not ARM/t_ms=0")
+            events = [l.lstrip("# ").strip() for l in lines if l.startswith("# event=")]
+            chk.check("event=crash count=1" in events,
+                      f"{tag}: crash count=1 event missing ({[e for e in events if 'crash' in e]})")
+            chk.check("event=respawn count=1" in events,
+                      f"{tag}: respawn count=1 event missing "
+                      f"({[e for e in events if 'respawn' in e]})")
+            chk.check(not any("count=2" in e for e in events),
+                      f"{tag}: stale count=2 event present")
+            meta = check_meta(chk, sess / "meta.json", tag, backend, segments=1)
+            chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
 
     # 12) T-181: hot toggle настройки «Писать логи полёта» через UI (без перезапуска/CLI).
     # 12a) ON -> OFF в полёте (пауза): текущий полёт сохраняется (setting_off).

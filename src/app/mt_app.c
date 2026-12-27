@@ -147,6 +147,7 @@ typedef enum {
     SCEN_RX_ALWAYS,   /* T-162: приёмник/вход всегда (меню/пауза/неактивное окно) */
     SCEN_FLIGHT_LOG,  /* T-165: UI-переключатель «Писать логи полёта» + сохранение */
     SCEN_FLIGHT_LOG_CYCLE, /* T-182: ARM->DISARM->ARM->DISARM (два полёта) */
+    SCEN_FLIGHT_LOG_CYCLE_CRASH, /* T-192: два полёта с крэшем/респавном (сброс счётчиков) */
     SCEN_FLIGHT_LOG_SHORT, /* T-182: короткий полёт < 3 с (не сохраняется) */
     SCEN_FLIGHT_LOG_HOT,   /* T-181/T-182: горячее ВЫКЛ настройки в полёте */
     SCEN_FLIGHT_LOG_HOT_ON, /* T-181/T-182: горячее ВКЛ настройки в полёте */
@@ -2051,6 +2052,8 @@ static const char *scenario_name(app_scenario s) {
         return "flight-log";
     case SCEN_FLIGHT_LOG_CYCLE:
         return "flight-log-cycle";
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+        return "flight-log-cycle-crash";
     case SCEN_FLIGHT_LOG_SHORT:
         return "flight-log-short";
     case SCEN_FLIGHT_LOG_HOT:
@@ -2142,6 +2145,8 @@ static int scenario_default_frames(app_scenario s) {
         return 60;
     case SCEN_FLIGHT_LOG_CYCLE:
         return 560;
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
+        return 720;
     case SCEN_FLIGHT_LOG_SHORT:
         return 180;
     case SCEN_FLIGHT_LOG_HOT:
@@ -4435,6 +4440,7 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
     /* T-181/T-182: детерминированный ARM/DISARM-таймлайн для сценариев
      * жизненного цикла лога (цикл из двух полётов, короткий полёт, hot-toggle). */
     if ((ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
+         ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_SHORT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT ||
          ctx->opt.scenario == SCEN_FLIGHT_LOG_HOT_ON ||
@@ -4451,15 +4457,31 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                 arm = 1;
                 thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
             }
-        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE) {
-            if (ft >= arm0 && ft < arm0 + arm_hold) {
+        } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE ||
+                   ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH) {
+            const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH);
+            const uint64_t hold = crash ? 36000ull : arm_hold; /* 4.5 с для крэш-цикла */
+            uint64_t p = hold;
+            int in_flight = 0;
+            if (ft >= arm0 && ft < arm0 + hold) {
+                p = ft - arm0;
+                in_flight = 1;
+            } else if (ft >= arm0 + hold + gap &&
+                       ft < arm0 + hold + gap + hold) {
+                p = ft - (arm0 + hold + gap);
+                in_flight = 1;
+            }
+            if (in_flight) {
                 arm = 1;
-                thr = (ft < arm0 + 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
-            } else if (ft >= arm0 + arm_hold + gap &&
-                       ft < arm0 + arm_hold + gap + arm_hold) {
-                const uint64_t p = ft - (arm0 + arm_hold + gap);
-                arm = 1;
-                thr = (p < 600ull) ? 1000u : (uint16_t)ctx->opt.throttle_us;
+                if (p < 600ull) {
+                    thr = 1000u; /* ARM: нулевой газ */
+                } else if (crash) {
+                    /* T-192: короткий импульс полного газа на ~3.0 с (сессия лога
+                     * уже материализована), затем падение/крэш/авто-респавн. */
+                    thr = (p >= 24000ull && p < 24600ull) ? 2000u : 1000u;
+                } else {
+                    thr = (uint16_t)ctx->opt.throttle_us;
+                }
             }
         } else if (ctx->opt.scenario == SCEN_FLIGHT_LOG_FULL) {
             if (ft >= arm0) {
@@ -4910,6 +4932,16 @@ static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
         row->motor[i] = s->fcout.motor_cmd[i];
         row->dshot[i] = s->fcout.dshot[i];
     }
+    /* T-192: телеметрия АКБ/питания в строке лога. */
+    row->vbat = s->st.vbat_v;
+    row->ibat = s->st.ibat_a;
+    {
+        float cells = (ctx->desc.powertrain.battery.cells_series > 0u)
+                          ? (float)ctx->desc.powertrain.battery.cells_series
+                          : 1.0f;
+        row->cell_v_min = s->st.vbat_v / cells;
+    }
+    row->soc = s->st.soc;
 }
 
 /* T-165/T-181: эффективные параметры лога полёта.
@@ -5232,6 +5264,10 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
         return;
     armed_now = (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0;
     if (armed_now && !ctx->flog_arm_prev) {
+        /* T-192: счётчики крэшей/респавнов относятся к текущему полёту
+         * (ARM -> DISARM), а не ко всей сессии приложения. */
+        ctx->crash_count = 0u;
+        ctx->respawn_count = 0u;
         app_flight_log_begin_flight(ctx);
     } else if (!armed_now && ctx->flog_arm_prev) {
         app_flight_log_sample_tick(ctx);
@@ -5702,6 +5738,7 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         n = sizeof(g_keys_flight_log) / sizeof(g_keys_flight_log[0]);
         break;
     case SCEN_FLIGHT_LOG_CYCLE:
+    case SCEN_FLIGHT_LOG_CYCLE_CRASH:
     case SCEN_FLIGHT_LOG_SHORT:
         keys = g_keys_flight_log_cycle;
         n = sizeof(g_keys_flight_log_cycle) / sizeof(g_keys_flight_log_cycle[0]);
@@ -6199,6 +6236,9 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_FLIGHT_LOG;
     else if (strcmp(s, "flight-log-cycle") == 0 || strcmp(s, "flight_log_cycle") == 0)
         *out = SCEN_FLIGHT_LOG_CYCLE;
+    else if (strcmp(s, "flight-log-cycle-crash") == 0 ||
+             strcmp(s, "flight_log_cycle_crash") == 0)
+        *out = SCEN_FLIGHT_LOG_CYCLE_CRASH;
     else if (strcmp(s, "flight-log-short") == 0 || strcmp(s, "flight_log_short") == 0)
         *out = SCEN_FLIGHT_LOG_SHORT;
     else if (strcmp(s, "flight-log-hot") == 0 || strcmp(s, "flight_log_hot") == 0)

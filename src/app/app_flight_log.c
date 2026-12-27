@@ -207,8 +207,30 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
                "\"wall_ms\": \"epoch_ms_UTC\", \"rc_a/e/t/r\": \"us_AETR_to_FC\", "
                "\"roll/pitch/yaw\": \"rad/s_FRD_gyro\", \"armed\": \"0/1\", "
                "\"status\": \"fc_status_flags_hex\", \"m0..m3\": \"motor_cmd_0..1\", "
-               "\"dshot0..3\": \"dshot_0..2047\"},\n");
-    fprintf(f, "  \"backend\": ");
+               "\"dshot0..3\": \"dshot_0..2047\", \"vbat\": \"V_pack_terminal\", "
+               "\"ibat\": \"A_discharge\", \"cell_v_min\": \"V_per_cell_min\", "
+               "\"soc\": \"0..1\"},\n");
+    fprintf(f, "  \"vbat\": ");
+    if (fl->telemetry_seen)
+        fprintf(f, "%.2f", (double)fl->last_vbat_v);
+    else
+        fprintf(f, "null");
+    fprintf(f, ",\n  \"ibat\": ");
+    if (fl->telemetry_seen)
+        fprintf(f, "%.2f", (double)fl->last_ibat_a);
+    else
+        fprintf(f, "null");
+    fprintf(f, ",\n  \"cell_v_min\": ");
+    if (fl->telemetry_seen)
+        fprintf(f, "%.3f", (double)fl->min_cell_v);
+    else
+        fprintf(f, "null");
+    fprintf(f, ",\n  \"soc\": ");
+    if (fl->telemetry_seen)
+        fprintf(f, "%.3f", (double)fl->last_soc);
+    else
+        fprintf(f, "null");
+    fprintf(f, ",\n  \"backend\": ");
     fl_json_str(f, fl->backend);
     fprintf(f, ",\n  \"preset\": ");
     fl_json_str(f, fl->preset);
@@ -342,7 +364,8 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
     fprintf(fl->fp, "# columns=%s\n", APP_FLIGHT_LOG_COLUMNS);
     fprintf(fl->fp, "# units=rc:us_AETR; gyro:rad/s_FRD; "
                     "t_ms:ms_sim_since_ARM_or_log_start(step=1000/rate); "
-                    "wall_time:ISO-8601-UTC-ms; wall_ms:epoch_ms_UTC; motor:0..1; dshot:0..2047\n");
+                    "wall_time:ISO-8601-UTC-ms; wall_ms:epoch_ms_UTC; motor:0..1; dshot:0..2047; "
+                    "vbat:V; ibat:A; cell_v_min:V; soc:0..1\n");
     fprintf(fl->fp, "# event=start segment=%d\n", fl->segment_index);
     fprintf(fl->fp, "%s\n", APP_FLIGHT_LOG_COLUMNS);
     fl->segment_open = 1;
@@ -422,13 +445,22 @@ int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row) {
     wall_ms = app_flight_log_now_epoch_ms();
     app_flight_log_format_utc(wall_ms, iso, sizeof(iso));
     fprintf(fl->fp,
-            "%llu,%s,%llu,%u,%u,%u,%u,%.5f,%.5f,%.5f,%u,0x%08x,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u\n",
+            "%llu,%s,%llu,%u,%u,%u,%u,%.5f,%.5f,%.5f,%u,0x%08x,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u,"
+            "%.2f,%.2f,%.3f,%.3f\n",
             (unsigned long long)row->t_ms, iso, (unsigned long long)wall_ms, (unsigned)row->rc_a,
             (unsigned)row->rc_e, (unsigned)row->rc_t, (unsigned)row->rc_r, (double)row->roll,
             (double)row->pitch, (double)row->yaw, (unsigned)row->armed, (unsigned)row->status,
             (double)row->motor[0], (double)row->motor[1], (double)row->motor[2],
             (double)row->motor[3], (unsigned)row->dshot[0], (unsigned)row->dshot[1],
-            (unsigned)row->dshot[2], (unsigned)row->dshot[3]);
+            (unsigned)row->dshot[2], (unsigned)row->dshot[3], (double)row->vbat,
+            (double)row->ibat, (double)row->cell_v_min, (double)row->soc);
+    /* T-192: сводка телеметрии для meta.json. */
+    fl->telemetry_seen = 1;
+    fl->last_vbat_v = row->vbat;
+    fl->last_ibat_a = row->ibat;
+    if (fl->min_cell_v <= 0.0f || row->cell_v_min < fl->min_cell_v)
+        fl->min_cell_v = row->cell_v_min;
+    fl->last_soc = row->soc;
     fl->rows_segment++;
     fl->rows_total++;
     return 1;
@@ -516,6 +548,11 @@ int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *i
     fl->limit_warned = 0;
     fl->flight_duration_ms = 0u;
     fl->end_reason[0] = '\0';
+    fl->telemetry_seen = 0;
+    fl->last_vbat_v = 0.0f;
+    fl->last_ibat_a = 0.0f;
+    fl->min_cell_v = 0.0f;
+    fl->last_soc = 0.0f;
     if (info) {
         fl_copy(fl->p_backend, sizeof(fl->p_backend), info->backend);
         fl_copy(fl->p_preset, sizeof(fl->p_preset), info->preset);

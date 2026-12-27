@@ -86,6 +86,8 @@ mt_status pt_validate(const pt_desc* desc, char* err, size_t err_cap) {
         PT_VALIDATE_FAIL("battery c_rate_max invalid");
     if (!f_ok(b->c_rate_burst) || !(b->c_rate_burst > 0.0f))
         PT_VALIDATE_FAIL("battery c_rate_burst invalid");
+    if (b->c_rate_burst < b->c_rate_max)
+        PT_VALIDATE_FAIL("battery c_rate_burst < c_rate_max");
     if (!f_ok(b->v_cutoff_cell) || !(b->v_cutoff_cell > 0.0f))
         PT_VALIDATE_FAIL("battery v_cutoff invalid");
     if (!f_ok(b->v_min_cell) || !(b->v_min_cell > 0.0f))

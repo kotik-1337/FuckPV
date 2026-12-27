@@ -737,11 +737,15 @@ def _snapshot(cur: list[int], names: list[str]) -> dict:
 # --------------------------------------------------------------------------
 # CSV читатель
 # --------------------------------------------------------------------------
-EXPECTED_COLS = [
+BASE_COLS = [
     "t_ms", "wall_time", "wall_ms", "rc_a", "rc_e", "rc_t", "rc_r",
     "roll", "pitch", "yaw", "armed", "status",
     "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3",
 ]
+# T-192: добавленные колонки телеметрии АКБ; старые CSV (v1, без них)
+# по-прежнему читаются.
+TELEMETRY_COLS = ["vbat", "ibat", "cell_v_min", "soc"]
+EXPECTED_COLS = BASE_COLS + TELEMETRY_COLS
 
 
 def read_flight_csv(path: Path) -> tuple[dict, list[dict]]:
@@ -770,7 +774,7 @@ def read_flight_csv(path: Path) -> tuple[dict, list[dict]]:
     if idx >= len(lines):
         raise ValueError("CSV: no header")
     header = [h.strip() for h in lines[idx].strip().split(",")]
-    if header != EXPECTED_COLS:
+    if header not in (EXPECTED_COLS, BASE_COLS):
         raise ValueError(f"CSV: unexpected columns: {header}")
     data_lines = [ln for ln in lines[idx + 1:] if ln.strip() and not ln.startswith("#")]
     rdr = csv.DictReader(data_lines, fieldnames=header)

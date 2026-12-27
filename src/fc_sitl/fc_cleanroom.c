@@ -262,6 +262,14 @@ static uint32_t fc_throttle_pct(uint16_t us) {
     return pct > 100u ? 100u : pct;
 }
 
+/* T-192: пороги OSD согласованы с Betaflight 4.5.1 (PG batteryConfig:
+ * vbatwarningcellvoltage=350, vbatmincellvoltage=330 -> 3.50/3.30 В/яч) и
+ * моделью АКБ core_powertrain (v_cutoff_cell=3.00 В/яч, v_min_cell=2.50 В/яч):
+ * WARN > CRIT > CUTOFF > MIN. Предупреждение — advisory, отсечка модели —
+ * аварийная. */
+#define FC_OSD_BAT_WARN_CELL_V 3.50f
+#define FC_OSD_BAT_CRIT_CELL_V 3.30f
+
 /* Строки: armed/mode, батарея, газ, время, темпы. Детерминированно, без
  * libm/аллокаций; вызывается с частотой osd.framerate_hz. */
 static void fc_osd_render(fc_ctx *c, const fc_sensors *s, const fc_state *st) {
@@ -297,6 +305,15 @@ static void fc_osd_render(fc_ctx *c, const fc_sensors *s, const fc_state *st) {
     else
         fc_sb_str(&b, "--.-");
     fc_sb_ch(&b, 'A');
+    /* T-192: предупреждение/критика по ячейке (как OSD warnings BF). */
+    if ((s->valid_mask & FC_SENSOR_VALID_VBAT) != 0u) {
+        uint32_t cells = (c->cfg.board.cell_count > 0u) ? (uint32_t)c->cfg.board.cell_count : 1u;
+        float cell_v = st->vbat / (float)cells;
+        if (cell_v < FC_OSD_BAT_CRIT_CELL_V)
+            fc_sb_str(&b, " CRIT");
+        else if (cell_v < FC_OSD_BAT_WARN_CELL_V)
+            fc_sb_str(&b, " LOW");
+    }
     line[b.n] = '\0';
     fc_osd_text(nch, 3u, FC_OSD_SAFE_COL0, max_col, line);
 

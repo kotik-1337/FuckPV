@@ -355,16 +355,18 @@ def write_csv_paired(path: Path, last: dict, n_frames: int, high_res: int, lag_m
         rc_e = int(round(pitch_dps * 10))
         rc_r = int(round(yaw_dps * 10))
         rc_t = int(1300 + 50 * math.sin(2 * math.pi * 0.2 * t_eff))
+        vbat = 22.2 - 0.2 * math.sin(2 * math.pi * 0.2 * t_eff)
         rows.append(
             f"{t_ms},2026-01-01T00:00:{k % 60:02d}.000Z,{1767225600000 + t_ms},"
             f"{1500 + int(rc_a)},{1500 + int(rc_e)},{rc_t},{1500 + int(rc_r)},"
             f"{roll_dps * math.pi / 180:.5f},{-pitch_dps * math.pi / 180:.5f},"
-            f"{-yaw_dps * math.pi / 180:.5f},1,0x00000005,0.1,0.1,0.1,0.1,2047,2047,2047,2047"
+            f"{-yaw_dps * math.pi / 180:.5f},1,0x00000005,0.1,0.1,0.1,0.1,2047,2047,2047,2047,"
+            f"{vbat:.2f},12.50,{vbat / 6.0:.3f},0.900"
         )
     header = ("# format_version=1\n# sample_rate_hz=1000\n# timezone=UTC\n"
               "# local_timezone_offset_min=0\n"
               "t_ms,wall_time,wall_ms,rc_a,rc_e,rc_t,rc_r,roll,pitch,yaw,armed,status,"
-              "m0,m1,m2,m3,dshot0,dshot1,dshot2,dshot3\n")
+              "m0,m1,m2,m3,dshot0,dshot1,dshot2,dshot3,vbat,ibat,cell_v_min,soc\n")
     path.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
 
 
