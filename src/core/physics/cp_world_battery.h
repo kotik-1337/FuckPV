@@ -24,6 +24,23 @@ extern "C" {
 int cp_world_restore_battery_state(cp_world *w, float soc, float vbat_v, float ibat_a,
                                    int have_vbat, int have_ibat, float pre_idle_s);
 
+/* T-209: приватная диагностика токового предела powertrain для логов
+ * приложения (не публичный ABI). Возвращает 0 при успехе, -1 при ошибке. */
+typedef struct cp_powertrain_diag_s {
+    float ibat_req_a;
+    float ibat_req_max_a;
+    float bat_limit_a;
+    float bat_burst_used_s;
+    float esc_limit_a;
+    float esc_current_max_a;
+    float bat_limit_time_s;
+    float esc_limit_time_s;
+    unsigned int bat_limit_ticks;
+    unsigned int esc_limit_ticks;
+} cp_powertrain_diag;
+
+int cp_world_get_powertrain_diag(const cp_world *w, cp_powertrain_diag *out);
+
 #ifdef __cplusplus
 }
 #endif

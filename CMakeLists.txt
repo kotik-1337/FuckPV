@@ -810,6 +810,25 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME replay_battery_restore_unit COMMAND test_replay_battery_restore)
 
+  # T-209: согласованность токового предела powertrain и конверт пресетов.
+  add_executable(test_powertrain_current_limit
+    tests/unit/test_powertrain_current_limit.c
+    src/app/mt_preset.c src/app/mt_default_desc.c)
+  target_include_directories(test_powertrain_current_limit PRIVATE
+    src/app src/core/powertrain src/core/math)
+  target_link_libraries(test_powertrain_current_limit PRIVATE
+    core_physics core_body core_powertrain core_math)
+  set_target_properties(test_powertrain_current_limit PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_powertrain_current_limit PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME powertrain_current_limit_unit
+    COMMAND test_powertrain_current_limit)
+  set_tests_properties(powertrain_current_limit_unit PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
   add_executable(test_core_physics tests/unit/test_core_physics.c)
   target_include_directories(test_core_physics PRIVATE src/core/math)
   target_link_libraries(test_core_physics PRIVATE core_physics core_body core_powertrain core_math)

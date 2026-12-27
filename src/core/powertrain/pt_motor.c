@@ -23,6 +23,35 @@ void pt_motor_init(pt_motor* m, const pt_motor_desc* d) {
     m->t_bell_c = d->temp_init_c;
 }
 
+/* T-209: предсказание тока мотора тем же порядком операций, что в
+ * pt_motor_step (используется pt_world для согласованного токового предела). */
+float pt_motor_predict_current(const pt_motor* m, float v_bus, float esc_duty,
+                               float omega, float dt) {
+    if (!m || m->magic != PT_MOTOR_MAGIC) return 0.0f;
+    const pt_motor_desc* d = &m->desc;
+    pt_sanitize_f(&v_bus);
+    pt_sanitize_f(&esc_duty);
+    pt_sanitize_f(&omega);
+    pt_sanitize_f(&dt);
+    if (!(dt > 0.0f)) dt = PT_DT_S;
+    esc_duty = mt_clampf(esc_duty, -1.0f, 1.0f);
+    v_bus = mt_clampf(v_bus, 0.0f, 200.0f);
+    omega = mt_clampf(omega, -PT_OMEGA_MAX, PT_OMEGA_MAX);
+    float kt = motor_kt_from_desc(d);
+    float ke = kt;
+    float r_eq = motor_r_eq(d, m->t_winding_c);
+    if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
+    float l_eq = 2.0f * d->l_phase_h;
+    if (!(l_eq > 1.0e-9f)) l_eq = 1.0e-9f;
+    float v_term = esc_duty * v_bus;
+    float v_bemf = ke * omega;
+    float i_ss = (v_term - v_bemf) / r_eq;
+    float tau = l_eq / r_eq;
+    float a_e = 1.0f - pt_1mexp(dt / tau);
+    float i_new = i_ss + (m->current_a - i_ss) * a_e;
+    return pt_flush(i_new);
+}
+
 void pt_motor_step(pt_motor* m, float v_bus, float esc_duty, float omega, float dt,
                    pt_motor_out* out) {
     if (!m || !out || m->magic != PT_MOTOR_MAGIC) {
