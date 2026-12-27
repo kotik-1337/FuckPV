@@ -39,6 +39,7 @@
 #include "mt_api/fc_sitl.h"
 #include "fc_parity.h"
 #include "fc_parity_test_hooks.h"
+#include "bf_host/fc_sitl_ext.h" /* T-201: fc_on_respawn для respawn-сценария */
 #include "mt_default_desc.h"
 #include "mt_preset.h"
 #include "mt_sim_fc.h"
@@ -113,7 +114,8 @@ typedef enum {
     K_GROUND = 5,
     K_DSTEP = 6,    /* T-193: double-step, две ступеньки одного знака 0.2 -> 0.4 */
     K_LOWTHR = 7,   /* T-193: низкий газ + полный стик (airmode-off микс) */
-    K_OVERFLOW = 8  /* T-193: насыщение FSR -> GYRO_OVERFLOW/0x95 latch */
+    K_OVERFLOW = 8, /* T-193: насыщение FSR -> GYRO_OVERFLOW/0x95 latch */
+    K_RESPAWN = 9   /* T-201: 5 циклов respawn (fc_on_respawn) + step-проверка после 5-го */
 } fp_kind;
 
 typedef struct {
@@ -169,6 +171,7 @@ typedef struct {
     int class_id;
     int preset_id;
     int overflow_hits;
+    int respawn_count; /* T-201: число выполненных fc_on_respawn (ожидается 5) */
     float overflow_clear_ms;
     float overflow_spread;
     float normal_spread;
@@ -301,6 +304,10 @@ static const fp_case g_cases[] = {
     {"r7_sine_roll_2.0_0.50", K_SINE, 0, +1, 0.50f, 2.0f, 0, 0, 0, 0u, 0},
     {"r7_lowthr_roll_full", K_LOWTHR, 0, +1, 1.00f, 0.0f, 0, 1, 0, 1000u, 0},
     {"r7_overflow_spike", K_OVERFLOW, 0, +1, 1.00f, 0.0f, 0, 0, 0, 0u, 0},
+    /* T-201: регрессия CR<->BF после 5-го respawn: 5 циклов возмущение ->
+     * fc_on_respawn, затем step-проверка roll/yaw (RMS/насыщение/overflow). */
+    {"r5_respawn5_roll_0.2", K_RESPAWN, 0, +1, 0.20f, 0.0f, 0, 1, 0, 0u, 0},
+    {"r5_respawn5_yaw_0.2", K_RESPAWN, 2, +1, 0.20f, 0.0f, 0, 0, 0, 0u, 0},
 };
 
 static int selected(const fp_case *c) {
@@ -1046,6 +1053,249 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
 }
 
 /* Таблица газ->motor_cmd: только fc_ctx, нулевой гироскоп, 8 кГц. */
+/* T-201: парный CR<->BF сценарий после 5-го respawn: hover-hold, 5 циклов
+ * «возмущение стиком -> fc_on_respawn» (как mt_app по CP_STATE_FLAG_RESPAWNED),
+ * затем контролируемый step по оси и замер устойчивого отклика (mean/rms),
+ * насыщения моторов, overflow/0x95, питания и пост-реакции. */
+static void sim_respawn(const fp_case *c, fp_metric *m) {
+    const int preset = case_preset_id(c);
+    cp_desc d;
+    if (!init_world_ex(&d, 0, preset)) {
+        m->fails += 1.0f;
+        return;
+    }
+    char err[256] = {0};
+    if (cp_validate(&d, err, sizeof(err)) != MT_OK) {
+        printf("FAIL: %s cp_validate: %s\n", c->id, err);
+        m->fails += 1.0f;
+        return;
+    }
+    cp_world *w = cp_create(&d, NULL);
+    if (!w) {
+        printf("FAIL: %s cp_create\n", c->id);
+        m->fails += 1.0f;
+        return;
+    }
+    cp_reset(w, &d, 1u);
+    fc_config cfg;
+    set_cfg(&d, &cfg);
+    fc_ctx *fc = fc_create(&cfg, NULL);
+    if (!fc) {
+        printf("FAIL: %s fc_create\n", c->id);
+        cp_destroy(w);
+        m->fails += 1.0f;
+        return;
+    }
+    check_airmode_config();
+
+    cp_state st;
+    cp_get_state(w, &st);
+    fc_outputs fo;
+    memset(&fo, 0, sizeof(fo));
+    int have_out = 0;
+
+    const float base_us =
+        (preset == 2) ? 1380.0f : ((preset == 1) ? 1242.0f : FP_HOVER_BASE_US);
+    const float hover_y0 = (preset > 0) ? FP_HOVER_Y0_RACING : FP_HOVER_Y0;
+    float thr_cmd = base_us, alt_int = 0.0f;
+    uint16_t frozen_thr = 0u;
+    float hover_y = 0.0f, hover_vy = 0.0f;
+
+    enum { RS_CYCLE = 4000, RS_NCYC = 5 };
+    const int t_cycles_end = FP_T_EV + RS_NCYC * RS_CYCLE;
+    const int t_step = t_cycles_end + 1600;
+    const int t_step_end = t_step + 8000;
+    const int t_total = t_step_end + 4000;
+
+    int respawns = 0;
+    int overflow_hits = 0;
+    int armed_ticks = 0;
+    double sum_axis = 0.0, sum2_axis = 0.0;
+    int n_steady = 0;
+    double cross_max = 0.0, post_max = 0.0;
+    double motor_sum = 0.0, motor_min = 1e9, motor_max = -1e9, motor_spread = 0.0;
+    double motor_sum_i[4] = {0.0, 0.0, 0.0, 0.0};
+    double dshot_max = 0.0, vbat_min = 1e9, ibat_max = 0.0;
+    int motor_n = 0, motor_sat_ticks = 0, motor_idle_ticks = 0;
+
+    for (int t = 0; t < t_total; t++) {
+        uint16_t thr = 1000u, aux = 1000u;
+        uint16_t r = 1500u, p = 1500u, y = 1500u;
+        if (t >= FP_T_ARM)
+            aux = 2000u;
+        if (t >= FP_T_THR) {
+            if (t < t_step) {
+                if (((t - FP_T_THR) % FP_ALT_STEP_TICKS) == 0) {
+                    float ey = hover_y0 - st.pose.pos.y;
+                    float vy = st.pose.vel.y;
+                    if (ey > 3.0f)
+                        ey = 3.0f;
+                    if (ey < -3.0f)
+                        ey = -3.0f;
+                    alt_int += ey * (FP_ALT_STEP_TICKS * FP_TICK_S);
+                    if (alt_int > 1.0f)
+                        alt_int = 1.0f;
+                    if (alt_int < -1.0f)
+                        alt_int = -1.0f;
+                    float u = base_us + FP_ALT_KP * ey - FP_ALT_KD * vy +
+                              FP_ALT_KI * alt_int;
+                    if (u < 1100.0f)
+                        u = 1100.0f;
+                    if (u > 1700.0f)
+                        u = 1700.0f;
+                    thr_cmd = u;
+                }
+                thr = (uint16_t)(thr_cmd + 0.5f);
+            } else {
+                if (frozen_thr == 0u) {
+                    frozen_thr = (uint16_t)(thr_cmd + 0.5f);
+                    hover_y = st.pose.pos.y;
+                    hover_vy = st.pose.vel.y;
+                }
+                thr = frozen_thr;
+            }
+        }
+
+        int respawn_now = 0;
+        if (t >= FP_T_EV && t < t_cycles_end) {
+            const int k = (t - FP_T_EV) / RS_CYCLE;
+            const int ph = (t - FP_T_EV) % RS_CYCLE;
+            if (ph < 1600) {
+                float s = ((k & 1) ? -1.0f : 1.0f) * 0.10f;
+                uint16_t us = stick_us_f(s);
+                if (c->axis == 0)
+                    r = us;
+                else if (c->axis == 1)
+                    p = us;
+                else
+                    y = us;
+            }
+            if (ph == RS_CYCLE - 1)
+                respawn_now = 1;
+        } else if (t >= t_step && t < t_step_end) {
+            uint16_t us = stick_us_f((float)c->sign * c->mag);
+            if (c->axis == 0)
+                r = us;
+            else if (c->axis == 1)
+                p = us;
+            else
+                y = us;
+        }
+
+        fc_rc_input rc = make_rc(thr, r, p, y, aux);
+        fc_set_rc(fc, &rc);
+        cp_esc_input in;
+        memset(&in, 0, sizeof(in));
+        if (have_out) {
+            for (int i = 0; i < 4; i++)
+                in.dshot[i] = fo.dshot[i];
+            in.dshot_valid = 0x0Fu;
+        }
+        cp_step(w, &in, &st);
+        if (respawn_now && fc_on_respawn(fc) == 1)
+            respawns++;
+        fc_sensors fs;
+        mt_sim_fc_fill_sensors(&st, (uint64_t)t, &fs);
+        fc_step(fc, &fs, &fo);
+        have_out = 1;
+
+        const float gv[3] = {st.gyro_body.x, st.gyro_body.y, st.gyro_body.z};
+        if (fo.status_flags & FC_STATUS_GYRO_OVERFLOW)
+            overflow_hits++;
+        if (fo.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED)
+            armed_ticks++;
+        const int in_steady = (t >= t_step + 4000 && t < t_step_end);
+        const int in_post = (t >= t_step_end && t < t_total);
+        if (in_steady) {
+            sum_axis += gv[c->axis];
+            sum2_axis += (double)gv[c->axis] * (double)gv[c->axis];
+            n_steady++;
+            for (int k = 0; k < 3; k++) {
+                if (k != c->axis) {
+                    double o = fabs((double)gv[k]);
+                    if (o > cross_max)
+                        cross_max = o;
+                }
+            }
+            double tmin = 1e9, tmax = -1e9;
+            for (int i = 0; i < 4; i++) {
+                double cm = (double)fo.motor_cmd[i];
+                motor_sum += cm;
+                motor_sum_i[i] += cm;
+                if (cm < tmin)
+                    tmin = cm;
+                if (cm > tmax)
+                    tmax = cm;
+                if (cm > motor_max)
+                    motor_max = cm;
+                if (cm < motor_min)
+                    motor_min = cm;
+                if (cm >= 0.999)
+                    motor_sat_ticks++;
+                if (cm <= 0.072)
+                    motor_idle_ticks++;
+                if ((double)fo.dshot[i] > dshot_max)
+                    dshot_max = (double)fo.dshot[i];
+            }
+            motor_spread += tmax - tmin;
+            motor_n++;
+            if ((double)st.vbat_v < vbat_min)
+                vbat_min = (double)st.vbat_v;
+            if ((double)st.ibat_a > ibat_max)
+                ibat_max = (double)st.ibat_a;
+        }
+        if (in_post) {
+            for (int k = 0; k < 3; k++) {
+                double a = fabs((double)gv[k]);
+                if (a > post_max)
+                    post_max = a;
+            }
+        }
+    }
+
+    const double nd = n_steady > 0 ? (double)n_steady : 1.0;
+    const double mn = sum_axis / nd;
+    m->respawn_count = respawns;
+    m->want = want_rate(c);
+    m->mean = (float)mn;
+    {
+        double var = sum2_axis / nd - mn * mn;
+        m->rms = (float)sqrt(var > 0.0 ? var : 0.0);
+    }
+    m->sign_ok = (m->mean * m->want > 0.0f) ? 1 : 0;
+    m->post_max = (float)post_max;
+    m->cross_max = (float)cross_max;
+    m->overflow_hits = overflow_hits;
+    m->armed_ticks = armed_ticks;
+    m->hover_us = (float)frozen_thr;
+    m->hover_y_m = hover_y;
+    m->hover_vy_mps = hover_vy;
+    m->motor_n = motor_n;
+    if (motor_n > 0) {
+        m->motor_mean = (float)(motor_sum / (4.0 * (double)motor_n));
+        m->motor_min = (float)motor_min;
+        m->motor_max = (float)motor_max;
+        m->motor_spread = (float)(motor_spread / (double)motor_n);
+        m->dshot_max = (float)dshot_max;
+        for (int i = 0; i < 4; i++)
+            m->motor[i] = (float)(motor_sum_i[i] / (double)motor_n);
+        if (vbat_min < 1e8)
+            m->vbat_min = (float)vbat_min;
+        m->ibat_max = (float)ibat_max;
+    }
+    m->vbat_end = st.vbat_v;
+    m->ibat_end = st.ibat_a;
+    m->motor_sat_ticks = motor_sat_ticks;
+    m->motor_idle_ticks = motor_idle_ticks;
+    m->finite = mt_is_finite(m->mean) && mt_is_finite(m->rms) && mt_is_finite(m->want) &&
+                mt_is_finite(m->post_max) && mt_is_finite(m->cross_max) &&
+                mt_is_finite(m->hover_y_m) && armed_ticks > 0;
+    CHECK(m->respawn_count == RS_NCYC, "respawn5: five fc_on_respawn cycles");
+    CHECK(m->finite, "respawn5: finite metrics and armed");
+    fc_destroy(fc);
+    cp_destroy(w);
+}
+
 static void sim_throttle(const fp_case *c, fp_metric *m) {
     fc_config cfg;
     set_cfg(NULL, &cfg);
@@ -1497,7 +1747,8 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             "\"motor_mean\":%.6f,\"motor_min\":%.6f,\"motor_max\":%.6f,\"motor_spread\":%.6f,"
             "\"motor0\":%.6f,\"motor1\":%.6f,\"motor2\":%.6f,\"motor3\":%.6f,"
             "\"dshot_max\":%.1f,\"motor_sat_ticks\":%d,\"motor_idle_ticks\":%d,"
-            "\"vbat_min\":%.4f,\"vbat_end\":%.4f,\"ibat_max\":%.4f,\"ibat_end\":%.4f}%s\n",
+            "\"vbat_min\":%.4f,\"vbat_end\":%.4f,\"ibat_max\":%.4f,\"ibat_end\":%.4f,"
+            "\"respawn_count\":%d}%s\n",
             m->id, m->kind, m->axis, m->sat, m->fast, m->off, m->class_id, m->preset_id,
             m->finite, m->sign_ok, jf(m->want), jf(m->want2), jf(m->mean), jf(m->mean2),
             jf(m->rms), jf(m->peak), jf(m->overshoot_pct), jf(m->rise_ms), jf(m->lag_ms),
@@ -1510,7 +1761,7 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             jf(m->motor_spread), jf(m->motor[0]), jf(m->motor[1]), jf(m->motor[2]),
             jf(m->motor[3]), jf(m->dshot_max), m->motor_sat_ticks, m->motor_idle_ticks,
             jf(m->vbat_min), jf(m->vbat_end), jf(m->ibat_max), jf(m->ibat_end),
-            last ? "" : ",");
+            m->respawn_count, last ? "" : ",");
 }
 
 /* T-193: e2e-проверка per-class профиля и tune на Racing-пресетах и при
@@ -1716,6 +1967,8 @@ int main(int argc, char **argv) {
             sim_lowthr(c, &m);
         else if (c->kind == K_OVERFLOW)
             sim_overflow(c, &m);
+        else if (c->kind == K_RESPAWN)
+            sim_respawn(c, &m);
         else
             sim_dynamic(c, &m);
         m.checks = (float)g_checks;
