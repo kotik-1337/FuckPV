@@ -3156,8 +3156,11 @@ static int app_loading_tick(app_ctx *ctx, int gl_ready) {
 
 /* T-149: запуск пошаговой загрузки уровня/полёта (один этап на кадр). */
 static int app_loading_start(app_ctx *ctx, uint32_t req) {
-    char lvl_buf[1024];
-    char preset_buf[1024];
+    /* T-197: буферы того же размера, что и load_level_path/load_preset_path (4096):
+     * путь из start_preset_path не обрезается до 1023 и GCC не падает с
+     * -Wformat-truncation. */
+    char lvl_buf[sizeof(ctx->load_level_path)];
+    char preset_buf[sizeof(ctx->load_preset_path)];
     app_load_step start = APP_LOAD_STEP_READ;
     uint8_t need_level;
     if (!ctx->ui || ctx->load_progress.active)
