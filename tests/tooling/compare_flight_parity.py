@@ -264,7 +264,7 @@ def compare_case(ca, cb, r):
     r.check("A", cid, "finite", fin_a and fin_b, f"finite={fin_a}/{fin_b}")
 
     # Общие предусловия T-133: hover-hold даёт одинаковый порог газа.
-    if kind in (0, 1, 2, 3, 6):
+    if kind in (0, 1, 2, 3, 6, 9):
         ha, hb = num(ca, "hover_us"), num(cb, "hover_us")
         r.check("A", cid, "hover throttle", abs(ha - hb) <= 3.0,
                 f"hover_us={ha:.1f}/{hb:.1f} (|d|={abs(ha - hb):.1f} > 3 мкс)")
@@ -556,6 +556,34 @@ def compare_case(ca, cb, r):
                 nsa > 0.001 and nsb > 0.001,
                 f"normal_spread={nsa:.5f}/{nsb:.5f}")
 
+    elif kind == 9:  # T-201: respawn x5 — отклик/насыщение/overflow после 5-го respawn
+        na, nb = int(ca.get("respawn_count", 0)), int(cb.get("respawn_count", 0))
+        r.check("A", cid, "respawn count",
+                na == 5 and nb == 5,
+                f"respawn_count={na}/{nb} (ожидается 5 циклов fc_on_respawn)")
+        r.check("A", cid, "sign",
+                sign_a and sign_b and (abs(want) <= 0.05 or (ma * want > 0.0 and mb * want > 0.0)),
+                f"sign_ok={sign_a}/{sign_b} mean={ma:+.4f}/{mb:+.4f} want={want:+.4f}")
+        tol = tol_rate(want)
+        r.check("A", cid, "steady mean", abs(ma - mb) <= tol,
+                f"d={abs(ma - mb):.4f} > {tol:.4f} (mean {ma:+.4f}/{mb:+.4f})")
+        for tag, c in (("CR", ca), ("BF", cb)):
+            mean = num(c, "mean")
+            rms = num(c, "rms")
+            r.check("A", cid, f"{tag} steady", rms <= 0.15 * abs(mean) + 0.05,
+                    f"rms={rms:.4f} > 0.15*|mean|+0.05")
+        r.check("A", cid, "rms diff", abs(rmsa - rmsb) <= tol,
+                f"rms={rmsa:.4f}/{rmsb:.4f}, d={abs(rmsa - rmsb):.4f} > {tol:.4f}")
+        tcross_a = max(0.02, 0.02 * abs(ma))
+        tcross_b = max(0.02, 0.02 * abs(mb))
+        r.check("A", cid, "cross", cross_a <= tcross_a and cross_b <= tcross_b,
+                f"cross={cross_a:.4f}/{cross_b:.4f}")
+        r.check("A", cid, "post-release diff", abs(post_a - post_b) <= 0.03,
+                f"post={post_a:.4f}/{post_b:.4f}, d={abs(post_a - post_b):.4f} > 0.03")
+        r.check("A", cid, "armed",
+                int(ca.get("armed_ticks", 0)) > 0 and int(cb.get("armed_ticks", 0)) > 0,
+                f"armed={ca.get('armed_ticks')}/{cb.get('armed_ticks')}")
+
     elif kind == 5:  # ground
         if off == 0:
             ra, pa = num(ca, "roll_deg"), num(ca, "pitch_deg")
@@ -610,6 +638,13 @@ def case_line(a, b, ok):
                 f"rms={num(a,'rms'):.4f}/{num(b,'rms'):.4f} "
                 f"post={num(a,'post_max'):.3f}/{num(b,'post_max'):.3f} "
                 f"ang={num(a,'angle_deg'):.2f}/{num(b,'angle_deg'):.2f}")
+    if kind == 9:
+        return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
+                f"respawn={int(a.get('respawn_count', 0))}/{int(b.get('respawn_count', 0))} "
+                f"mean={num(a,'mean'):+.4f}/{num(b,'mean'):+.4f} "
+                f"rms={num(a,'rms'):.4f}/{num(b,'rms'):.4f} "
+                f"post={num(a,'post_max'):.3f}/{num(b,'post_max'):.3f} "
+                f"ovf={int(a.get('overflow_hits', 0))}/{int(b.get('overflow_hits', 0))}")
     return (f"  {'PASS' if ok else 'FAIL'}  {cid:<22} "
             f"tilt={num(a,'value'):.4f}/{num(b,'value'):.4f} "
             f"dh={num(a,'pos_dh_m'):.3f}/{num(b,'pos_dh_m'):.3f} "

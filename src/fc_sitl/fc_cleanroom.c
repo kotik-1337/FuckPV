@@ -851,9 +851,13 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
     fc_init_state(c);
 }
 
-/* T-152: автореспавн физики (cb_respawn) не перезагружает FC — сбрасываем
- * PID и фильтры (согласованно с ручным fc_reset для PID/фильтров), сохраняя
- * armed/arm-lock и текущую калибровку IMU. */
+/* T-152: автореспавн физики (cb_respawn) не перезагружает FC.
+ * T-201: семантика сброса состояния согласована с Betaflight host-HAL
+ * (`bf_host_on_respawn`: imuSetAttitudeQuat + pidResetIterm). Сбрасываем
+ * только I-term PID; фильтры, RC-smoothing, feedforward, D-term и dyn LPF
+ * продолжают работу с накопленным состоянием, как в BF. Полный
+ * reset_pid/reset_filters здесь приводил к расхождению CR<->BF после
+ * повторных respawn. armed/arm-lock и текущая калибровка IMU сохраняются. */
 /* T-164: cleanroom не имеет внешнего MSP/RX-тракта; вход уже в st->rc. */
 int fc_service_rc(fc_ctx *c) {
     (void)c;
@@ -864,8 +868,7 @@ int fc_on_respawn(fc_ctx *c) {
     if (!c || c->st.total_ticks == 0u)
         return 0;
     fc_state *st = &c->st;
-    fc_parity_ctrl_reset_pid(&st->parity);
-    fc_parity_ctrl_reset_filters(&st->parity);
+    fc_parity_ctrl_reset_iterm(&st->parity);
     for (int i = 0; i < 3; i++) {
         st->pid_sum_bf[i] = 0.0f;
         st->setpoint_bf[i] = 0.0f;

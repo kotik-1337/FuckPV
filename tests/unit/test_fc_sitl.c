@@ -1419,10 +1419,11 @@ static void test_benchmark(void) {
     fc_destroy(c);
 }
 
-/* T-152: автореспавн физики (cb_respawn) сбрасывает PID/фильтры FC без
- * DISARM и без перезагрузки (аналог ручного fc_reset для PID/фильтров). */
+/* T-152/T-201: автореспавн физики (cb_respawn) сбрасывает только I-term PID
+ * (как BF pidResetIterm), без DISARM и без перезагрузки FC; фильтры/RC-
+ * smoothing/FF/D-term сохраняют состояние. */
 static void test_respawn_reset(void) {
-    printf("-- T-152: сброс PID/фильтров при автореспавне --\n");
+    printf("-- T-152/T-201: сброс I-term при автореспавне (PID/фильтры как BF) --\n");
     fc_config cfg = make_cfg();
     cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
     cfg.bb.enabled = 0u;

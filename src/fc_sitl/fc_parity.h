@@ -287,6 +287,10 @@ typedef struct {
 /* Инициализация/сброс состояния. dT = 1/loop_rate_hz. */
 void fc_parity_ctrl_init(fc_parity_ctrl *c, const fc_parity_profile *p, float dT);
 void fc_parity_ctrl_reset_pid(fc_parity_ctrl *c);
+/* T-201: сброс только I-term PID при физическом автореспавне — семантика
+ * Betaflight pidResetIterm() (pidData[axis].I = 0). Фильтры, RC-smoothing,
+ * feedforward, D-term и dyn LPF сохраняют состояние, как в BF. */
+void fc_parity_ctrl_reset_iterm(fc_parity_ctrl *c);
 /* T-152: сброс состояний фильтров/сглаживания при физическом автореспавне без
  * перезагрузки FC (конфигурация и коэффициенты фильтров сохраняются). */
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);

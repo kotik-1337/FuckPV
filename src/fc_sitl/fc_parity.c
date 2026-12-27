@@ -618,6 +618,13 @@ void fc_parity_ctrl_reset_pid(fc_parity_ctrl *c) {
     c->first_tick = 1u;
 }
 
+void fc_parity_ctrl_reset_iterm(fc_parity_ctrl *c) {
+    if (!c)
+        return;
+    for (int i = 0; i < 3; i++)
+        c->i_term[i] = 0.0f;
+}
+
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c) {
     if (!c)
         return;
