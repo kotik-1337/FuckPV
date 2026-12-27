@@ -187,6 +187,32 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
     fprintf(f, "{\n  \"format_version\": %d,\n", APP_FLIGHT_LOG_FORMAT_VERSION);
     fprintf(f, "  \"kind\": \"flight_log_csv\",\n");
     fprintf(f, "  \"autotest\": %s,\n", fl->cfg.autotest ? "true" : "false");
+    if (fl->replay) {
+        fprintf(f, "  \"replay\": true,\n");
+        fprintf(f, "  \"replay_of\": ");
+        fl_json_str(f, fl->replay_of);
+        fprintf(f, ",\n  \"replay_session\": ");
+        fl_json_str(f, fl->replay_session);
+        fprintf(f, ",\n  \"replay_backend\": ");
+        fl_json_str(f, fl->replay_backend);
+        fprintf(f, ",\n  \"replay_source_git_commit\": ");
+        fl_json_str(f, fl->replay_source_commit);
+        fprintf(f, ",\n  \"replay_source_sha256\": ");
+        fl_json_str(f, fl->replay_source_sha256);
+        fprintf(f, ",\n  \"replay_source_meta_sha256\": ");
+        fl_json_str(f, fl->replay_source_meta_sha256);
+        fprintf(f, ",\n  \"replay_source_preset\": ");
+        fl_json_str(f, fl->replay_source_preset);
+        fprintf(f, ",\n  \"replay_source_level\": ");
+        fl_json_str(f, fl->replay_source_level);
+        fprintf(f, ",\n  \"replay_end_reason\": ");
+        fl_json_str(f, fl->replay_end_reason);
+        fprintf(f, ",\n  \"replay_duration_ms\": %llu",
+                (unsigned long long)fl->replay_duration_ms);
+        fprintf(f, ",\n  \"replay_source_autotest\": %s",
+                fl->replay_source_autotest ? "true" : "false");
+        fprintf(f, ",\n");
+    }
     fprintf(f, "  \"created_utc\": ");
     fl_json_str(f, fl->created_utc);
     fprintf(f, ",\n  \"timezone\": \"UTC\",\n");
@@ -289,6 +315,23 @@ int app_flight_log_session_begin(app_flight_log *fl, const app_flight_log_info *
         fl->seed = info->seed;
         fl_copy(fl->app_version, sizeof(fl->app_version), info->app_version);
         fl_copy(fl->git_commit, sizeof(fl->git_commit), info->git_commit);
+        fl->replay = info->replay ? 1 : 0;
+        fl_copy(fl->replay_of, sizeof(fl->replay_of), info->replay_of);
+        fl_copy(fl->replay_session, sizeof(fl->replay_session), info->replay_session);
+        fl_copy(fl->replay_backend, sizeof(fl->replay_backend), info->replay_backend);
+        fl_copy(fl->replay_source_commit, sizeof(fl->replay_source_commit),
+                info->replay_source_commit);
+        fl_copy(fl->replay_source_sha256, sizeof(fl->replay_source_sha256),
+                info->replay_source_sha256);
+        fl_copy(fl->replay_source_meta_sha256, sizeof(fl->replay_source_meta_sha256),
+                info->replay_source_meta_sha256);
+        fl_copy(fl->replay_source_preset, sizeof(fl->replay_source_preset),
+                info->replay_source_preset);
+        fl_copy(fl->replay_source_level, sizeof(fl->replay_source_level),
+                info->replay_source_level);
+        fl_copy(fl->replay_end_reason, sizeof(fl->replay_end_reason), info->replay_end_reason);
+        fl->replay_duration_ms = info->replay_duration_ms;
+        fl->replay_source_autotest = info->replay_source_autotest ? 1 : 0;
     }
     for (attempt = 0; attempt < 100; attempt++) {
         if (attempt == 0)
@@ -349,6 +392,30 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
     fprintf(fl->fp, "# kind=flight_log_csv\n");
     if (fl->cfg.autotest)
         fprintf(fl->fp, "# autotest=1\n");
+    if (fl->replay) {
+        fprintf(fl->fp, "# replay=true\n");
+        fprintf(fl->fp, "# replay_of=%s\n",
+                fl->replay_of[0] ? fl->replay_of : "-");
+        fprintf(fl->fp, "# replay_session=%s\n",
+                fl->replay_session[0] ? fl->replay_session : "-");
+        fprintf(fl->fp, "# replay_backend=%s\n",
+                fl->replay_backend[0] ? fl->replay_backend : "unknown");
+        fprintf(fl->fp, "# replay_source_git_commit=%s\n",
+                fl->replay_source_commit[0] ? fl->replay_source_commit : "unknown");
+        fprintf(fl->fp, "# replay_source_sha256=%s\n", fl->replay_source_sha256);
+        fprintf(fl->fp, "# replay_source_meta_sha256=%s\n",
+                fl->replay_source_meta_sha256);
+        fprintf(fl->fp, "# replay_source_preset=%s\n",
+                fl->replay_source_preset[0] ? fl->replay_source_preset : "-");
+        fprintf(fl->fp, "# replay_source_level=%s\n",
+                fl->replay_source_level[0] ? fl->replay_source_level : "-");
+        fprintf(fl->fp, "# replay_end_reason=%s\n",
+                fl->replay_end_reason[0] ? fl->replay_end_reason : "-");
+        fprintf(fl->fp, "# replay_duration_ms=%llu\n",
+                (unsigned long long)fl->replay_duration_ms);
+        fprintf(fl->fp, "# replay_source_autotest=%d\n",
+                fl->replay_source_autotest ? 1 : 0);
+    }
     fprintf(fl->fp, "# t_ms_origin=ARM\n");
     fprintf(fl->fp, "# backend=%s\n", fl->backend[0] ? fl->backend : "unknown");
     fprintf(fl->fp, "# app_version=%s\n", fl->app_version[0] ? fl->app_version : "unknown");
@@ -504,6 +571,18 @@ static int fl_materialize(app_flight_log *fl) {
         info.seed = fl->p_seed;
         info.app_version = fl->p_app_version;
         info.git_commit = fl->p_git_commit;
+        info.replay = fl->p_replay;
+        info.replay_of = fl->p_replay_of;
+        info.replay_session = fl->p_replay_session;
+        info.replay_backend = fl->p_replay_backend;
+        info.replay_source_commit = fl->p_replay_source_commit;
+        info.replay_source_sha256 = fl->p_replay_source_sha256;
+        info.replay_source_meta_sha256 = fl->p_replay_source_meta_sha256;
+        info.replay_source_preset = fl->p_replay_source_preset;
+        info.replay_source_level = fl->p_replay_source_level;
+        info.replay_end_reason = fl->p_replay_end_reason;
+        info.replay_duration_ms = fl->p_replay_duration_ms;
+        info.replay_source_autotest = fl->p_replay_source_autotest;
         if (!app_flight_log_session_begin(fl, &info))
             return 0;
     }
@@ -560,6 +639,24 @@ int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *i
         fl->p_seed = info->seed;
         fl_copy(fl->p_app_version, sizeof(fl->p_app_version), info->app_version);
         fl_copy(fl->p_git_commit, sizeof(fl->p_git_commit), info->git_commit);
+        fl->p_replay = info->replay ? 1 : 0;
+        fl_copy(fl->p_replay_of, sizeof(fl->p_replay_of), info->replay_of);
+        fl_copy(fl->p_replay_session, sizeof(fl->p_replay_session), info->replay_session);
+        fl_copy(fl->p_replay_backend, sizeof(fl->p_replay_backend), info->replay_backend);
+        fl_copy(fl->p_replay_source_commit, sizeof(fl->p_replay_source_commit),
+                info->replay_source_commit);
+        fl_copy(fl->p_replay_source_sha256, sizeof(fl->p_replay_source_sha256),
+                info->replay_source_sha256);
+        fl_copy(fl->p_replay_source_meta_sha256, sizeof(fl->p_replay_source_meta_sha256),
+                info->replay_source_meta_sha256);
+        fl_copy(fl->p_replay_source_preset, sizeof(fl->p_replay_source_preset),
+                info->replay_source_preset);
+        fl_copy(fl->p_replay_source_level, sizeof(fl->p_replay_source_level),
+                info->replay_source_level);
+        fl_copy(fl->p_replay_end_reason, sizeof(fl->p_replay_end_reason),
+                info->replay_end_reason);
+        fl->p_replay_duration_ms = info->replay_duration_ms;
+        fl->p_replay_source_autotest = info->replay_source_autotest ? 1 : 0;
     }
     if (fl->restart_pending && fl->session_open) {
         fl->pending_use_session = 1;

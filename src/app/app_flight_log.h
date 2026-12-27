@@ -53,6 +53,20 @@ typedef struct {
     uint64_t seed;         /* master_seed */
     const char *app_version;
     const char *git_commit;
+    /* T-200: маркеры replay ручного BF-лога (CR-лог не является autotest,
+     * если не передан --autotest). */
+    int replay;
+    const char *replay_of;             /* каталог/путь исходной сессии BF */
+    const char *replay_session;        /* session_local источника */
+    const char *replay_backend;        /* backend источника */
+    const char *replay_source_commit;  /* git_commit источника */
+    const char *replay_source_sha256;  /* SHA-256 flight.csv источника */
+    const char *replay_source_meta_sha256; /* SHA-256 meta.json источника */
+    const char *replay_source_preset;  /* preset источника */
+    const char *replay_source_level;   /* level источника */
+    const char *replay_end_reason;     /* end_reason источника */
+    uint64_t replay_duration_ms;       /* duration_ms источника */
+    int replay_source_autotest;        /* autotest-флаг источника */
 } app_flight_log_info;
 
 typedef struct {
@@ -128,6 +142,31 @@ typedef struct {
     float last_ibat_a;
     float min_cell_v;
     float last_soc;
+    /* T-200: маркеры replay источника (CSV-комментарии и meta.json). */
+    int replay;
+    char replay_of[1300];
+    char replay_session[64];
+    char replay_backend[32];
+    char replay_source_commit[64];
+    char replay_source_sha256[65];
+    char replay_source_meta_sha256[65];
+    char replay_source_preset[1024];
+    char replay_source_level[1024];
+    char replay_end_reason[32];
+    uint64_t replay_duration_ms;
+    int replay_source_autotest;
+    int p_replay;
+    char p_replay_of[1300];
+    char p_replay_session[64];
+    char p_replay_backend[32];
+    char p_replay_source_commit[64];
+    char p_replay_source_sha256[65];
+    char p_replay_source_meta_sha256[65];
+    char p_replay_source_preset[1024];
+    char p_replay_source_level[1024];
+    char p_replay_end_reason[32];
+    uint64_t p_replay_duration_ms;
+    int p_replay_source_autotest;
 } app_flight_log;
 
 void app_flight_log_cfg_init(app_flight_log_cfg *cfg);

@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""replay_bf_log_in_cr.py — T-200: пакетный replay ручных BF-логов в cleanroom.
+
+Запускает cleanroom `mt_app.exe` с `--replay-log <session-dir|flight.csv>`,
+проверяет созданный CR-лог (replay-маркеры, hash источника, closed=true,
+совпадение длительности/строк/RC AETR/событий) и формирует manifest.json.
+Исходные BF-логи только читаются и не изменяются. Только stdlib Python.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from itertools import zip_longest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CR_BIN = ROOT / "build" / "windows-clangcl-cleanroom" / "mt_app.exe"
+DEFAULT_OUT = ROOT / "output" / "replay_cr"
+
+
+def now_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def safe_name(s: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9._-]+", "_", s.strip())
+    return s.strip("._") or "session"
+
+
+def norm_path(p) -> str:
+    return str(p).replace("\\", "/")
+
+
+def read_meta(session_dir: Path) -> dict:
+    p = session_dir / "meta.json"
+    if not p.is_file():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def read_comments(path: Path) -> tuple[dict[str, str], list[str], list[str]]:
+    comments: dict[str, str] = {}
+    events: list[str] = []
+    header: list[str] = []
+    with path.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            s = line.strip()
+            if not s:
+                continue
+            if s.startswith("#"):
+                body = s[1:].strip()
+                if body.startswith("event="):
+                    events.append(body[6:])
+                elif "=" in body:
+                    k, v = body.split("=", 1)
+                    comments.setdefault(k.strip(), v.strip())
+                continue
+            if not header:
+                header = [c.strip() for c in s.split(",")]
+    return comments, events, header
+
+
+def iter_rows(path: Path, header: list[str]):
+    with path.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if not line or line[0] == "#":
+                continue
+            s = line.rstrip("\r\n")
+            if not s or s.startswith("t_ms,"):
+                continue
+            parts = s.split(",")
+            if len(parts) != len(header):
+                continue
+            yield parts
+
+
+def count_events(events: list[str], name: str) -> int:
+    return sum(1 for e in events if e == name or e.startswith(name + " "))
+
+
+def discover_sources(items: list[str], dirs: list[str]) -> list[Path]:
+    out: list[Path] = []
+    for raw in items:
+        p = Path(raw).resolve()
+        if p.is_dir():
+            csv_path = p / "flight.csv"
+            if csv_path.is_file():
+                out.append(p)
+            else:
+                print(f"ERROR: no flight.csv in {p}", file=sys.stderr)
+        elif p.is_file():
+            out.append(p)
+        else:
+            print(f"ERROR: source not found: {p}", file=sys.stderr)
+    for raw in dirs:
+        d = Path(raw).resolve()
+        if not d.is_dir():
+            print(f"ERROR: source dir not found: {d}", file=sys.stderr)
+            continue
+        found = []
+        if (d / "flight.csv").is_file():
+            found.append(d)
+        for sub in sorted(d.iterdir()):
+            if sub.is_dir() and (sub / "flight.csv").is_file():
+                found.append(sub)
+        if not found:
+            print(f"ERROR: no BF sessions (flight.csv) in {d}", file=sys.stderr)
+        out.extend(found)
+    # dedup preserving order
+    seen = set()
+    res = []
+    for p in out:
+        key = str(p)
+        if key not in seen:
+            seen.add(key)
+            res.append(p)
+    return res
+
+
+def source_paths(src: Path) -> tuple[Path, Path | None, str]:
+    if src.is_dir():
+        sdir = src
+        scsv = src / "flight.csv"
+        meta = src / "meta.json"
+        return scsv, (meta if meta.is_file() else None), sdir.name
+    sdir = src.parent
+    meta = sdir / "meta.json"
+    return src, (meta if meta.is_file() else None), sdir.name
+
+
+def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
+    scsv, smeta_path, dir_name = source_paths(src)
+    smeta = read_meta(scsv.parent)
+    scomments, sevents, sheader = read_comments(scsv)
+    session_name = smeta.get("session_local") or scomments.get("session_local") or dir_name
+    session_name = safe_name(str(session_name))
+    src_sha_before = sha256_file(scsv)
+    src_meta_sha_before = sha256_file(smeta_path) if smeta_path else ""
+    src_dir = scsv.parent
+    src_duration = smeta.get("duration_ms")
+    src_end_reason = smeta.get("end_reason")
+    src_preset = smeta.get("preset") or scomments.get("preset", "")
+    src_level = smeta.get("level") or scomments.get("level", "")
+
+    out_dir = out_root / session_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    before = {p.name for p in out_dir.iterdir() if p.is_dir() and (p / "meta.json").is_file()}
+    started = now_utc()
+    cmd = [
+        str(cr_bin),
+        "--headless",
+        "--no-save",
+        "--width", "320",
+        "--height", "180",
+        "--replay-log", str(src_dir if src.is_dir() else scsv),
+        f"--flight-log={out_dir}",
+    ]
+    if args.preset:
+        cmd += ["--preset", args.preset]
+    if args.level:
+        cmd += ["--level", args.level]
+    if args.autotest:
+        cmd += ["--autotest"]
+    try:
+        r = subprocess.run(
+            cmd,
+            cwd=str(cr_bin.parent),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=args.timeout,
+        )
+        rc, out, err = r.returncode, r.stdout, r.stderr
+    except subprocess.TimeoutExpired as exc:
+        rc = 124
+        out = exc.stdout or ""
+        err = (exc.stderr or "") + "\nTIMEOUT"
+    finished = now_utc()
+    (out_dir / "run.stdout.log").write_text(out, encoding="utf-8")
+    (out_dir / "run.stderr.log").write_text(err, encoding="utf-8")
+
+    after = {p.name for p in out_dir.iterdir() if p.is_dir() and (p / "meta.json").is_file() or
+             (p.is_dir() and (p / "flight.csv").is_file())}
+    # after-фильтр: сессии с meta.json (частичные без meta тоже считаем новыми)
+    after_meta = {p.name for p in out_dir.iterdir() if p.is_dir() and (p / "meta.json").is_file()}
+    new_dirs = sorted(after_meta - before)
+    cr_sess = (out_dir / new_dirs[0]) if new_dirs else None
+    checks: list[tuple[bool, str]] = []
+    checks.append((rc == 0, f"exit code {rc}"))
+    checks.append((len(new_dirs) == 1, f"new CR sessions={len(new_dirs)} (want 1)"))
+    checks.append(("mt_app: REPLAY_LOAD" in out, "stdout REPLAY_LOAD"))
+    checks.append(("mt_app: REPLAY_START" in out, "stdout REPLAY_START"))
+    checks.append(("mt_app: REPLAY_END" in out, "stdout REPLAY_END"))
+
+    cr_meta: dict = {}
+    cr_rows = 0
+    cr_events: list[str] = []
+    cr_comments: dict[str, str] = {}
+    rc_match = False
+    src_rows = 0
+    if cr_sess is not None:
+        cr_meta = read_meta(cr_sess)
+        ccsv = cr_sess / "flight.csv"
+        checks.append((ccsv.is_file(), "CR flight.csv exists"))
+        if ccsv.is_file():
+            cr_comments, cr_events, cheader = read_comments(ccsv)
+            checks.append((cheader == sheader, "CSV columns match source"))
+            checks.append((cr_comments.get("replay") == "true", "CSV # replay=true"))
+            checks.append((norm_path(cr_comments.get("replay_of", "")) == norm_path(src_dir),
+                           "CSV replay_of"))
+            checks.append((cr_comments.get("replay_source_sha256", "") == src_sha_before,
+                           "CSV replay_source_sha256"))
+            checks.append((cr_comments.get("autotest") == ("1" if args.autotest else None),
+                           "CSV autotest marker"))
+            # Streaming RC compare + counts.
+            si = {name: i for i, name in enumerate(sheader)}
+            needed = ["t_ms", "rc_a", "rc_e", "rc_t", "rc_r"]
+            if all(k in si for k in needed):
+                mismatch = 0
+                first_mismatch = None
+                for idx, (a, b) in enumerate(zip_longest(iter_rows(scsv, sheader),
+                                                          iter_rows(ccsv, cheader))):
+                    if a is None or b is None:
+                        mismatch += 1
+                        first_mismatch = first_mismatch or (idx, "row-count")
+                        break
+                    src_rows = idx + 1
+                    cr_rows = idx + 1
+                    for key in needed:
+                        if a[si[key]] != b[si[key]]:
+                            mismatch += 1
+                            first_mismatch = first_mismatch or (idx, key, a[si[key]], b[si[key]])
+                            break
+                checks.append((mismatch == 0, f"RC/t_ms rows match source "
+                                              f"({src_rows} rows, mismatches={mismatch}"
+                                              f"{', first=' + str(first_mismatch) if first_mismatch else ''})"))
+                rc_match = mismatch == 0
+            else:
+                checks.append((False, f"required CSV columns missing: {needed}"))
+            checks.append((cr_rows == (smeta.get("rows_total") or cr_rows), f"rows={cr_rows} vs meta rows_total"))
+        checks.append((cr_meta.get("closed") is True, "meta closed=true"))
+        checks.append((cr_meta.get("replay") is True, "meta replay=true"))
+        checks.append((cr_meta.get("autotest") is (True if args.autotest else False),
+                       "meta autotest flag"))
+        checks.append((cr_meta.get("backend") == "cleanroom", "meta backend=cleanroom"))
+        checks.append((norm_path(cr_meta.get("replay_of", "")) == norm_path(src_dir),
+                       "meta replay_of"))
+        checks.append((cr_meta.get("replay_session") == (smeta.get("session_local") or
+                                                         scomments.get("session_local") or dir_name),
+                       "meta replay_session"))
+        checks.append((cr_meta.get("replay_source_sha256") == src_sha_before,
+                       "meta replay_source_sha256"))
+        if src_meta_sha_before:
+            checks.append((cr_meta.get("replay_source_meta_sha256") == src_meta_sha_before,
+                           "meta replay_source_meta_sha256"))
+        exp_dur = int(smeta.get("duration_ms") or smeta.get("rows_total", 1) - 1)
+        checks.append((cr_meta.get("duration_ms") == exp_dur,
+                       f"duration_ms={cr_meta.get('duration_ms')} vs {exp_dur}"))
+        exp_end = str(smeta.get("end_reason") or "disarm")
+        checks.append((cr_meta.get("end_reason") == exp_end,
+                       f"end_reason={cr_meta.get('end_reason')} vs {exp_end}"))
+        if "pause" in sevents:
+            checks.append(("pause" in cr_events, "pause event mirrored"))
+        checks.append((cr_meta.get("segments") == 1, "meta segments=1"))
+        checks.append((cr_meta.get("limit_reached") is False, "meta limit_reached=false"))
+    # Source unchanged.
+    src_sha_after = sha256_file(scsv)
+    checks.append((src_sha_after == src_sha_before, "source flight.csv unchanged"))
+    if smeta_path:
+        src_meta_sha_after = sha256_file(smeta_path)
+        checks.append((src_meta_sha_after == src_meta_sha_before, "source meta.json unchanged"))
+
+    ok = all(c for c, _ in checks)
+    for c, d in checks:
+        if not c:
+            print(f"FAIL {session_name}: {d}", file=sys.stderr)
+    return {
+        "source": str(src),
+        "source_dir": str(src_dir),
+        "source_session": session_name,
+        "source_preset": src_preset,
+        "source_level": src_level,
+        "source_duration_ms": src_duration,
+        "source_rows": smeta.get("rows_total") or src_rows,
+        "source_end_reason": src_end_reason,
+        "source_events": sevents,
+        "source_sha256": src_sha_before,
+        "source_meta_sha256": src_meta_sha_before,
+        "source_unchanged": src_sha_after == src_sha_before,
+        "cr_output_dir": str(cr_sess) if cr_sess else None,
+        "cr_rows": cr_rows,
+        "cr_events": cr_events,
+        "cr_crash_count": count_events(cr_events, "crash"),
+        "cr_respawn_count": count_events(cr_events, "respawn"),
+        "cr_meta": cr_meta,
+        "rc_match": rc_match,
+        "cmd": cmd,
+        "started_utc": started,
+        "finished_utc": finished,
+        "returncode": rc,
+        "timeout": args.timeout,
+        "ok": ok,
+        "checks": [{"ok": bool(c), "desc": d} for c, d in checks],
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Replay BF flight logs in cleanroom")
+    ap.add_argument("sources", nargs="*", help="BF session dir or flight.csv")
+    ap.add_argument("--source-dir", action="append", default=[],
+                    help="каталог с сессиями BF (подкаталоги с flight.csv)")
+    ap.add_argument("--cr-bin", default=str(DEFAULT_CR_BIN), help="путь к cleanroom mt_app.exe")
+    ap.add_argument("--out", default=str(DEFAULT_OUT), help="корневой output-каталог replay")
+    ap.add_argument("--preset", default="", help="явный --preset для переопределения")
+    ap.add_argument("--level", default="", help="явный --level для переопределения")
+    ap.add_argument("--autotest", action="store_true", help="передать --autotest в CR-лог")
+    ap.add_argument("--timeout", type=int, default=300, help="таймаут на один лог, с")
+    args = ap.parse_args()
+
+    cr_bin = Path(args.cr_bin).resolve()
+    if not cr_bin.is_file():
+        print(f"ERROR: CR binary not found: {cr_bin}", file=sys.stderr)
+        return 2
+    out_root = Path(args.out).resolve()
+    out_root.mkdir(parents=True, exist_ok=True)
+    sources = discover_sources(list(args.sources), list(args.source_dir))
+    if not sources:
+        print("ERROR: no replay sources", file=sys.stderr)
+        return 2
+
+    runs = []
+    for src in sources:
+        print(f"REPLAY {src} ...", flush=True)
+        res = run_one(cr_bin, out_root, src, args)
+        print(f"  {'OK' if res['ok'] else 'FAIL'} rc={res['returncode']} "
+              f"rows={res['cr_rows']} out={res['cr_output_dir']}", flush=True)
+        runs.append(res)
+    manifest = {
+        "generated_by": "scripts/replay_bf_log_in_cr.py",
+        "generated_utc": now_utc(),
+        "cr_bin": str(cr_bin),
+        "out_root": str(out_root),
+        "sources_count": len(sources),
+        "all_ok": all(r["ok"] for r in runs),
+        "runs": runs,
+    }
+    mp = out_root / "manifest.json"
+    mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"MANIFEST {mp} all_ok={manifest['all_ok']}")
+    return 0 if manifest["all_ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""test_flight_replay_e2e.py — T-200: e2e replay ручного BF-лога в cleanroom.
+
+Проверяет: парсинг BF CSV/meta, подачу RC AETR по времени, маркировку replay
+(CSV/meta), совпадение длительности/строк/событий, несовместимый preset/level,
+явные --preset/--level, неизменность BF-логов, повторный запуск. Только stdlib.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+COLS = ["t_ms", "wall_time", "wall_ms", "rc_a", "rc_e", "rc_t", "rc_r",
+        "roll", "pitch", "yaw", "armed", "status",
+        "m0", "m1", "m2", "m3", "dshot0", "dshot1", "dshot2", "dshot3",
+        "vbat", "ibat", "cell_v_min", "soc"]
+
+
+class Checker:
+    def __init__(self):
+        self.checks = 0
+        self.failures: list[str] = []
+
+    def check(self, cond, msg: str) -> None:
+        self.checks += 1
+        if not cond:
+            self.failures.append(msg)
+            print(f"FAIL: {msg}", file=sys.stderr)
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 240) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(cmd, cwd=str(cwd), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        return subprocess.CompletedProcess(cmd, 124, exc.stdout or "", exc.stderr or "timeout")
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def parse_csv(path: Path):
+    comments: dict[str, str] = {}
+    events: list[str] = []
+    rows = []
+    header: list[str] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            body = s[1:].strip()
+            if body.startswith("event="):
+                events.append(body[6:])
+            elif "=" in body:
+                k, v = body.split("=", 1)
+                comments.setdefault(k.strip(), v.strip())
+            continue
+        if not header:
+            header = [c.strip() for c in s.split(",")]
+            continue
+        parts = s.split(",")
+        if len(parts) != len(header):
+            continue
+        rows.append(dict(zip(header, parts)))
+    return comments, header, rows, events
+
+
+def make_bf_session(root: Path, session: str, duration_ms: int = 3200,
+                    preset: str = "C:/Users/test/FuckPV/output/build/win/betaflight/presets/drone_5_racing.json",
+                    level: str = "C:/Users/test/FuckPV/output/build/win/betaflight/levels/bando/bando.mtlvl",
+                    end_reason: str = "exit_flight", seed: str = "0x000000000000002a") -> Path:
+    d = root / session
+    d.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for t in range(duration_ms + 1):
+        if t < 100:
+            thr = 1000
+        elif t < 2400:
+            thr = 1242
+        else:
+            thr = 1242 + ((t - 2400) // 20)
+        thr = max(1000, min(2000, thr))
+        roll = 1500 + int(round(120 * math.sin(t / 180.0)))
+        pitch = 1500 + int(round(80 * math.cos(t / 230.0)))
+        yaw = 1500 + int(round(60 * math.sin(t / 310.0)))
+        rows.append(
+            f"{t},2026-01-01T00:00:00.000Z,{t},{roll},{pitch},{thr},{yaw},"
+            f"0.00000,0.00000,0.00000,1,0x00000015,"
+            f"0.100,0.100,0.100,0.100,143,143,143,143,25.00,1.00,4.100,1.000\n")
+    header = ",".join(COLS)
+    text = (
+        "# format_version=1\n# kind=flight_log_csv\n# backend=betaflight\n"
+        f"# preset={preset}\n# level={level}\n# seed={seed}\n"
+        "# sample_rate_hz=1000\n# tick_rate_hz=8000\n"
+        f"# columns={header}\n# event=start segment=1\n"
+        f"{header}\n" + "".join(rows) +
+        "# event=pause\n"
+        f"# event=end reason={end_reason} rows={len(rows)}\n"
+    )
+    (d / "flight.csv").write_text(text, encoding="utf-8")
+    meta = {
+        "format_version": 1,
+        "kind": "flight_log_csv",
+        "autotest": False,
+        "session_local": session,
+        "sample_rate_hz": 1000,
+        "tick_rate_hz": 8000,
+        "duration_ms": duration_ms,
+        "end_reason": end_reason,
+        "backend": "betaflight",
+        "preset": preset,
+        "level": level,
+        "seed": seed,
+        "git_commit": "deadbeef1234",
+        "rows_total": len(rows),
+        "closed": True,
+    }
+    (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+    return d
+
+
+def find_sessions(out_root: Path) -> list[Path]:
+    if not out_root.is_dir():
+        return []
+    return sorted(p for p in out_root.iterdir() if p.is_dir() and (p / "meta.json").is_file())
+
+
+def check_replay_log(chk: Checker, sess: Path, src: Path, src_sha: str, src_meta_sha: str,
+                     backend: str, autotest: bool = False, expire_dur: int = 3200,
+                     expire_end: str = "exit_flight") -> tuple[dict, list, list]:
+    meta_path = sess / "meta.json"
+    csv_path = sess / "flight.csv"
+    chk.check(csv_path.is_file(), f"{sess}: flight.csv missing")
+    if not csv_path.is_file():
+        return {}, [], []
+    comments, header, rows, events = parse_csv(csv_path)
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    chk.check(header == COLS, f"{sess}: columns")
+    chk.check(comments.get("replay") == "true", f"{sess}: CSV replay=true")
+    chk.check(comments.get("replay_of", "").replace("\\", "/") ==
+              str(src.resolve()).replace("\\", "/"), f"{sess}: CSV replay_of")
+    chk.check(comments.get("replay_source_sha256") == src_sha, f"{sess}: CSV source sha")
+    chk.check(comments.get("replay_source_meta_sha256") == src_meta_sha,
+              f"{sess}: CSV source meta sha")
+    chk.check(comments.get("replay_session") == src.name, f"{sess}: CSV replay_session")
+    chk.check(comments.get("replay_backend") == "betaflight", f"{sess}: CSV replay_backend")
+    chk.check(comments.get("replay_source_git_commit") == "deadbeef1234",
+              f"{sess}: CSV replay source commit")
+    chk.check(comments.get("replay_end_reason") == expire_end, f"{sess}: CSV replay_end_reason")
+    if autotest:
+        chk.check(comments.get("autotest") == "1", f"{sess}: CSV autotest=1")
+        chk.check(meta.get("autotest") is True, f"{sess}: meta autotest=true")
+    else:
+        chk.check("autotest" not in comments, f"{sess}: CSV autotest marker unexpectedly present")
+        chk.check(meta.get("autotest") is False, f"{sess}: meta autotest=false")
+    chk.check(meta.get("replay") is True, f"{sess}: meta replay=true")
+    chk.check(meta.get("closed") is True, f"{sess}: meta closed=true")
+    chk.check(meta.get("backend") == backend, f"{sess}: meta backend")
+    chk.check(meta.get("replay_of", "").replace("\\", "/") ==
+              str(src.resolve()).replace("\\", "/"), f"{sess}: meta replay_of")
+    chk.check(meta.get("replay_source_sha256") == src_sha, f"{sess}: meta source sha")
+    chk.check(meta.get("replay_source_meta_sha256") == src_meta_sha,
+              f"{sess}: meta source meta sha")
+    chk.check(meta.get("replay_session") == src.name, f"{sess}: meta replay_session")
+    chk.check(meta.get("replay_backend") == "betaflight", f"{sess}: meta replay_backend")
+    chk.check(meta.get("replay_source_git_commit") == "deadbeef1234",
+              f"{sess}: meta replay source commit")
+    chk.check(meta.get("replay_end_reason") == expire_end, f"{sess}: meta replay_end_reason")
+    chk.check(meta.get("replay_duration_ms") == expire_dur, f"{sess}: meta replay_duration_ms")
+    chk.check(meta.get("duration_ms") == expire_dur,
+              f"{sess}: meta duration_ms={meta.get('duration_ms')} want {expire_dur}")
+    chk.check(meta.get("rows_total") == expire_dur + 1,
+              f"{sess}: meta rows_total={meta.get('rows_total')} want {expire_dur + 1}")
+    chk.check(len(rows) == expire_dur + 1, f"{sess}: CSV rows={len(rows)} want {expire_dur + 1}")
+    chk.check(meta.get("end_reason") == expire_end,
+              f"{sess}: meta end_reason={meta.get('end_reason')} want {expire_end}")
+    chk.check(meta.get("segments") == 1, f"{sess}: meta segments")
+    chk.check(meta.get("limit_reached") is False, f"{sess}: meta limit_reached")
+    chk.check("pause" in events, f"{sess}: pause event mirrored")
+    # RC/тайминг совпадают с источником построчно.
+    s_comments, s_header, s_rows, _ = parse_csv(src / "flight.csv")
+    chk.check(len(rows) == len(s_rows), f"{sess}: rows vs source")
+    mismatch = 0
+    first = None
+    for i, (a, b) in enumerate(zip(s_rows, rows)):
+        for c in ("t_ms", "rc_a", "rc_e", "rc_t", "rc_r"):
+            if a[c] != b[c]:
+                mismatch += 1
+                first = first or (i, c, a[c], b[c])
+                break
+        for c in ("roll", "pitch", "yaw"):
+            v = float(b[c])
+            if not math.isfinite(v) or abs(v) > 200.0:
+                chk.check(False, f"{sess}: bad {c} at row {i}: {b[c]}")
+                break
+    chk.check(mismatch == 0, f"{sess}: RC/t_ms mismatch={mismatch} first={first}")
+    if backend == "cleanroom":
+        chk.check(not any(sess.glob("*.bbl")), f"{sess}: cleanroom wrote .bbl")
+    else:
+        chk.check((sess / "flight.bbl").exists(), f"{sess}: betaflight .bbl missing")
+    return meta, header, rows
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--app", required=True)
+    ap.add_argument("--workdir", required=True)
+    ap.add_argument("--fc-backend", choices=("cleanroom", "betaflight", "stub"),
+                    default="cleanroom")
+    args = ap.parse_args()
+    app = Path(args.app).resolve()
+    work = Path(args.workdir).resolve()
+    if work.exists():
+        shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    chk = Checker()
+    backend = args.fc_backend
+    if backend != "cleanroom":
+        print("flight_replay_e2e: SKIP (replay target is cleanroom)")
+        return 77
+
+    src_root = work / "bf_logs"
+    src = make_bf_session(src_root, "20260101-010203")
+    src_csv = src / "flight.csv"
+    src_meta = src / "meta.json"
+    src_bytes = src_csv.read_bytes()
+    src_meta_bytes = src_meta.read_bytes()
+    src_sha = sha256_bytes(src_bytes)
+    src_meta_sha = sha256_bytes(src_meta_bytes)
+
+    # 1) Основной replay: авто preset/level/seed из meta, RC по времени, exit_flight.
+    out1 = work / "out1"
+    r = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+             "--replay-log", str(src), f"--flight-log={out1}"], app.parent)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"main rc={r.returncode}: {r.stderr.strip()[:300]}")
+    chk.check("mt_app: REPLAY_LOAD" in out, "main: stdout REPLAY_LOAD")
+    chk.check("mt_app: REPLAY_START" in out, "main: stdout REPLAY_START")
+    chk.check("mt_app: REPLAY_END" in out, "main: stdout REPLAY_END")
+    chk.check("source_preset" not in r.stderr, "main: stderr")
+    sess1 = find_sessions(out1)
+    chk.check(len(sess1) == 1, f"main: sessions={len(sess1)} want 1")
+    rows1 = []
+    if sess1:
+        meta1, _, rows1 = check_replay_log(chk, sess1[0], src, src_sha, src_meta_sha, backend)
+        chk.check(meta1.get("seed") == "0x000000000000002a",
+                  f"main: seed from meta = {meta1.get('seed')}")
+        chk.check("drone_5_racing.json" in str(meta1.get("preset", "")),
+                  f"main: preset from meta = {meta1.get('preset')}")
+        chk.check("bando.mtlvl" in str(meta1.get("level", "")),
+                  f"main: level from meta = {meta1.get('level')}")
+    # BF-источник не изменён.
+    chk.check(src_csv.read_bytes() == src_bytes, "main: source flight.csv changed")
+    chk.check(src_meta.read_bytes() == src_meta_bytes, "main: source meta.json changed")
+
+    # 2) Повторный запуск в тот же output-root: новая сессия, данные детерминированы.
+    r = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+             "--replay-log", str(src), f"--flight-log={out1}"], app.parent)
+    chk.check(r.returncode == 0, f"repeat rc={r.returncode}: {r.stderr.strip()[:300]}")
+    sess_all = find_sessions(out1)
+    chk.check(len(sess_all) == 2, f"repeat: sessions={len(sess_all)} want 2")
+    if len(sess_all) == 2:
+        new_sess = [p for p in sess_all if not sess1 or p.name != sess1[0].name]
+        if new_sess:
+            check_replay_log(chk, new_sess[0], src, src_sha, src_meta_sha, backend)
+            if rows1:
+                _, _, rows2, _ = parse_csv(new_sess[0] / "flight.csv")
+                same = len(rows1) == len(rows2) and all(
+                    all(rows1[i][c] == rows2[i][c] for c in COLS
+                        if c not in ("wall_time", "wall_ms"))
+                    for i in range(min(len(rows1), len(rows2))))
+                chk.check(same, "repeat: deterministic columns differ (excluding wall_*)")
+
+    # 3) Несовместимый preset/level из meta: ошибка MT-E-REPLAY, код != 0, лог не создан.
+    bad_preset = make_bf_session(src_root, "20260101-010204",
+                                 preset="C:/bf/presets/unknown_preset_t200.json")
+    bad_level = make_bf_session(src_root, "20260101-010205",
+                                level="C:/bf/levels/unknown/unknown_t200.mtlvl")
+    for tag, bad in (("bad_preset", bad_preset), ("bad_level", bad_level)):
+        out_bad = work / f"out_{tag}"
+        rb = run([str(app), "--headless", "--no-save", "--replay-log", str(bad),
+                  f"--flight-log={out_bad}"], app.parent)
+        chk.check(rb.returncode != 0, f"{tag}: rc={rb.returncode} want non-zero")
+        chk.check("MT-E-REPLAY" in rb.stderr, f"{tag}: MT-E-REPLAY missing: {rb.stderr[:200]}")
+        chk.check(len(find_sessions(out_bad)) == 0, f"{tag}: CR log created on failure")
+
+    # 4) Явные --preset/--level переопределяют несовместимые пути из meta.
+    preset_ok = app.parent / "presets" / "drone_5_freestyle.json"
+    level_ok = app.parent / "levels" / "bando" / "bando.mtlvl"
+    chk.check(preset_ok.is_file(), f"override preset exists: {preset_ok}")
+    chk.check(level_ok.is_file(), f"override level exists: {level_ok}")
+    out_ovr = work / "out_override"
+    ro = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+              "--replay-log", str(bad_preset),
+              "--preset", str(preset_ok), "--level", str(level_ok),
+              f"--flight-log={out_ovr}"], app.parent)
+    chk.check(ro.returncode == 0, f"override rc={ro.returncode}: {ro.stderr.strip()[:300]}")
+    chk.check("REPLAY_PRESET override=" in ro.stdout, "override: preset override log")
+    chk.check("REPLAY_LEVEL override=" in ro.stdout, "override: level override log")
+    sess_ovr = find_sessions(out_ovr)
+    chk.check(len(sess_ovr) == 1, f"override: sessions={len(sess_ovr)} want 1")
+    if sess_ovr:
+        meta_o, _, _ = check_replay_log(chk, sess_ovr[0], bad_preset,
+                                        sha256_bytes((bad_preset / "flight.csv").read_bytes()),
+                                        sha256_bytes((bad_preset / "meta.json").read_bytes()),
+                                        backend)
+        chk.check("drone_5_freestyle.json" in str(meta_o.get("preset", "")),
+                  "override: preset not overridden")
+        chk.check(meta_o.get("replay_source_preset", "").endswith("unknown_preset_t200.json"),
+                  "override: source preset not preserved")
+
+    # 5) --autotest помечает лог autotest=true вместе с replay=true.
+    out_at = work / "out_autotest"
+    ra = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+              "--autotest", "--replay-log", str(src), f"--flight-log={out_at}"], app.parent)
+    chk.check(ra.returncode == 0, f"autotest rc={ra.returncode}: {ra.stderr.strip()[:300]}")
+    sess_at = find_sessions(out_at)
+    chk.check(len(sess_at) == 1, f"autotest: sessions={len(sess_at)} want 1")
+    if sess_at:
+        check_replay_log(chk, sess_at[0], src, src_sha, src_meta_sha, backend, autotest=True)
+
+    # 6) Исходные BF-логи по-прежнему не изменены.
+    chk.check(src_csv.read_bytes() == src_bytes, "final: source flight.csv changed")
+    chk.check(src_meta.read_bytes() == src_meta_bytes, "final: source meta.json changed")
+
+    if chk.failures:
+        print(f"flight_replay_e2e: FAIL ({len(chk.failures)}/{chk.checks})", file=sys.stderr)
+        return 1
+    print(f"flight_replay_e2e: PASS ({backend}, {chk.checks} проверок)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
