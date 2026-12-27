@@ -387,9 +387,9 @@ int main(void) {
     /* 8) Маркировка replay в app_flight_log (CSV + meta.json). */
     {
         char lroot[256];
-        char ldir[400];
-        char lcsv[480];
-        char lmeta[480];
+        char ldir[1300];
+        char lcsv[1400];
+        char lmeta[1400];
         app_flight_log fl;
         app_flight_log_cfg cfg;
         app_flight_log_info info;

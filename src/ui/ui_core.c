@@ -470,8 +470,8 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
                 max_ps = (slots > vis) ? (uint16_t)(slots - vis) : 0u;
                 if (mctx->preset_scroll > max_ps)
                     mctx->preset_scroll = max_ps;
-                if (st->preset_cursor < mctx->preset_scroll)
-                    mctx->preset_scroll = st->preset_cursor;
+                if (st->preset_cursor < (uint32_t)mctx->preset_scroll)
+                    mctx->preset_scroll = (uint16_t)st->preset_cursor;
                 if (st->preset_cursor >= (uint32_t)mctx->preset_scroll + vis)
                     mctx->preset_scroll = (uint16_t)(st->preset_cursor - vis + 1u);
             }
