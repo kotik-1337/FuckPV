@@ -1264,9 +1264,27 @@ static void test_respawn_msp_attitude(void) {
     const int16_t p1 = rep.len == 6u ? rd_le_i16(rep.payload + 2) : 32767;
     CHECK(r1 >= -30 && r1 <= 30 && p1 >= -30 && p1 <= 30,
           "respawn_bf: attitude level (~0) after respawn");
-    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn_bf: stays armed after respawn");
-    /* После сброса нейтральные стики/ровные сенсоры: PID-контур успокаивается,
-     * моторы симметричны. */
+    /* T-212: force disarm на respawn — ARM снят, моторы 0, arm_lock до AUX low. */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "respawn_bf T-212: disarmed after respawn (arm_lock blocks AUX high)");
+    CHECK((out.status_flags & FC_STATUS_ARMED) == 0u,
+          "respawn_bf T-212: status ARMED bit clear");
+    for (int i = 0; i < 4; i++) {
+        CHECK(out.motor_cmd[i] == 0.0f, "respawn_bf T-212: motor_cmd == 0 while disarmed");
+        CHECK(out.dshot[i] == 0u, "respawn_bf T-212: dshot == 0 while disarmed");
+    }
+    /* Явный AUX low -> high: новый ARM; после сброса нейтральные стики/ровные
+     * сенсоры: PID-контур успокаивается, моторы симметричны. */
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 300u, &out);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "respawn_bf T-212: stays disarmed on AUX low");
+    /* BF ARM требует газ ниже mincheck: AUX high при низком газе, потом газ. */
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+    run_ticks(c, &t, &rc, 100u, &out);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "respawn_bf T-212: re-armed after AUX low->high");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
     run_ticks(c, &t, &rc, 500u, &out);
     mn = out.motor_cmd[0];
     mx = out.motor_cmd[0];
@@ -1275,6 +1293,22 @@ static void test_respawn_msp_attitude(void) {
         if (out.motor_cmd[i] > mx) mx = out.motor_cmd[i];
     }
     CHECK(mx - mn < 0.02f, "respawn_bf: motors symmetric after respawn");
+    /* T-212: force_disarm напрямую (crash/restart) идемпотентен и также
+     * блокирует ARM до AUX low->high; latch overflow сбрасывается. */
+    CHECK(fc_force_disarm(c) == 1, "force_disarm_bf: returns 1");
+    CHECK(fc_force_disarm(c) == 1, "force_disarm_bf: idempotent");
+    run_ticks(c, &t, &rc, 50u, &out);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "force_disarm_bf: arm_lock blocks AUX high");
+    for (int i = 0; i < 4; i++)
+        CHECK(out.motor_cmd[i] == 0.0f && out.dshot[i] == 0u,
+              "force_disarm_bf: motors/DShot zero");
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 50u, &out);
+    rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+    run_ticks(c, &t, &rc, 100u, &out);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "force_disarm_bf: re-armed after AUX low->high");
     fc_destroy(c);
 }
 

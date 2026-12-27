@@ -202,6 +202,11 @@ typedef struct {
     float resp_dshot_max;
     int resp_sat_ticks;
     int resp_overflow_hits;
+    /* T-212: force disarm на respawn — disarmed-тики, задержка re-arm после
+     * AUX low->high и максимум моторов/DShot в disarmed-состоянии. */
+    int resp_disarmed_ticks;
+    int resp_rearm_ticks;
+    float resp_motor_zero_max;
 } fp_metric;
 
 static const fp_case g_cases[] = {
@@ -1183,7 +1188,7 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     uint16_t frozen_thr = 0u;
     float hover_y = 0.0f, hover_vy = 0.0f;
 
-    enum { RS_CYCLE = 4000, RS_NCYC = 5, RS_TRANS = 480 };
+    enum { RS_CYCLE = 4000, RS_NCYC = 5, RS_TRANS = 480, RS_REARM_LOW = 300, RS_REARM_HOLD = 120 };
     const int t_cycles_end = FP_T_EV + RS_NCYC * RS_CYCLE;
     const int t_step = t_cycles_end + 1600;
     const int t_step_end = t_step + 8000;
@@ -1204,6 +1209,15 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     int resp_ticks = 0, resp_sat_ticks = 0, resp_overflow_hits = 0;
     double resp_vbat_min = 1e9, resp_ibat_max = 0.0, resp_motor_sum = 0.0;
     double resp_motor_spread = 0.0, resp_motor_max = -1e9, resp_dshot_max = 0.0;
+    /* T-212: явный re-arm AUX low->high после respawn. */
+    int rearm_left = 0;
+    int rearm_hold = 0;
+    int resp_window_pending = 0;
+    int resp_window_started = 0;
+    int respawn_age = -1;
+    int resp_disarmed_ticks = 0;
+    int resp_rearm_ticks = 0;
+    double resp_motor_zero_max = 0.0;
     const double cells = (d.powertrain.battery.cells_series > 0u)
                              ? (double)d.powertrain.battery.cells_series
                              : 1.0;
@@ -1246,6 +1260,19 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
             }
         }
 
+        /* T-212: после respawn AUX удерживается low (arm_lock снимается),
+         * затем high — явный новый ARM. */
+        if (rearm_left > 0) {
+            aux = 1000u;
+            thr = 1000u;
+            rearm_left--;
+        } else if (rearm_hold > 0) {
+            /* AUX high, газ низкий: BF ARM требует mincheck; фиксированное
+             * окно выравнивает CR/BF до восстановления газа/окна метрик. */
+            aux = 2000u;
+            thr = 1000u;
+            rearm_hold--;
+        }
         int respawn_now = 0;
         if (t >= FP_T_EV && t < t_cycles_end) {
             const int k = (t - FP_T_EV) / RS_CYCLE;
@@ -1273,7 +1300,6 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
         }
 
         fc_rc_input rc = make_rc(thr, r, p, y, aux);
-        fc_set_rc(fc, &rc);
         cp_esc_input in;
         memset(&in, 0, sizeof(in));
         if (have_out) {
@@ -1284,12 +1310,45 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
         cp_step(w, &in, &st);
         if (respawn_now && fc_on_respawn(fc) == 1) {
             respawns++;
-            resp_left = RS_TRANS;
+            /* T-212: force disarm -> AUX low для снятия arm_lock + re-arm. */
+            rearm_left = RS_REARM_LOW;
+            rearm_hold = RS_REARM_HOLD;
+            resp_window_pending = 1;
+            resp_window_started = 0;
+            rc.rc_us[4] = 1000u;
+            rc.rc_us[2] = 1000u;
+            respawn_age = 0;
         }
+        fc_set_rc(fc, &rc);
         fc_sensors fs;
         mt_sim_fc_fill_sensors(&st, (uint64_t)t, &fs);
         fc_step(fc, &fs, &fo);
         have_out = 1;
+        if (respawn_age >= 0) {
+            respawn_age++;
+            if (fo.flight_mode != (uint8_t)FC_FLIGHT_MODE_ARMED) {
+                resp_disarmed_ticks++;
+                for (int i = 0; i < 4; i++) {
+                    double cm = (double)fo.motor_cmd[i];
+                    double ds = (double)fo.dshot[i];
+                    if (cm > resp_motor_zero_max)
+                        resp_motor_zero_max = cm;
+                    if (ds > resp_motor_zero_max)
+                        resp_motor_zero_max = ds;
+                }
+            } else {
+                resp_rearm_ticks = respawn_age;
+                respawn_age = -1;
+            }
+        }
+        if (resp_window_pending && rearm_left == 0 && rearm_hold == 0 &&
+            !resp_window_started) {
+            /* T-202: окно 60 мс после нового ARM (газ восстановлен на
+             * следующем тике) — паритет переходного процесса моторов/питания. */
+            resp_left = RS_TRANS;
+            resp_window_pending = 0;
+            resp_window_started = 1;
+        }
 
         const float gv[3] = {st.gyro_body.x, st.gyro_body.y, st.gyro_body.z};
         if (fo.status_flags & FC_STATUS_GYRO_OVERFLOW)
@@ -1405,6 +1464,9 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     m->ibat_end = st.ibat_a;
     m->motor_sat_ticks = motor_sat_ticks;
     m->motor_idle_ticks = motor_idle_ticks;
+    m->resp_disarmed_ticks = resp_disarmed_ticks;
+    m->resp_rearm_ticks = resp_rearm_ticks;
+    m->resp_motor_zero_max = (float)resp_motor_zero_max;
     m->resp_ticks = resp_ticks;
     if (resp_ticks > 0) {
         m->resp_vbat_min = (float)resp_vbat_min;
@@ -1423,6 +1485,11 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
                 mt_is_finite(m->resp_ibat_max) && armed_ticks > 0;
     CHECK(m->respawn_count == RS_NCYC, "respawn5: five fc_on_respawn cycles");
     CHECK(m->resp_ticks == RS_NCYC * RS_TRANS, "respawn5: transition window sampled");
+    CHECK(m->resp_disarmed_ticks >= RS_REARM_LOW,
+          "respawn5 T-212: disarmed after respawn until AUX low->high");
+    CHECK(m->resp_rearm_ticks > 0, "respawn5 T-212: explicit re-arm after respawn");
+    CHECK(m->resp_motor_zero_max == 0.0f,
+          "respawn5 T-212: motors/DShot zero while disarmed");
     CHECK(m->finite, "respawn5: finite metrics and armed");
     fc_destroy(fc);
     cp_destroy(w);
@@ -1778,8 +1845,35 @@ static void sim_overflow_boundary(const fp_case *c, fp_metric *m) {
     }
     static const int short_ticks[3] = {1, 2, 9};
     for (int k = 0; k < 3; k++) {
-        if (k == 1)
-            (void)fc_on_respawn(fc); /* граница respawn */
+        if (k == 1) {
+            /* T-212: respawn -> force disarm; явный AUX low->high re-arm
+             * (с низким газом для BF mincheck), затем продолжаем полёт. */
+            (void)fc_on_respawn(fc);
+            fc_rc_input rl = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+            fc_set_rc(fc, &rl);
+            for (int i = 0; i < 300; i++) {
+                s.tick = t++;
+                s.gyro_rad_s.x = 0.0f;
+                s.gyro_rad_s.y = 0.0f;
+                s.gyro_rad_s.z = 0.0f;
+                fc_step(fc, &s, &out);
+                if (out.status_flags & FC_STATUS_GYRO_OVERFLOW)
+                    false_hits++;
+            }
+            fc_rc_input rh = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+            fc_set_rc(fc, &rh);
+            for (int i = 0; i < 100; i++) {
+                s.tick = t++;
+                s.gyro_rad_s.x = 0.0f;
+                s.gyro_rad_s.y = 0.0f;
+                s.gyro_rad_s.z = 0.0f;
+                fc_step(fc, &s, &out);
+                if (out.status_flags & FC_STATUS_GYRO_OVERFLOW)
+                    false_hits++;
+            }
+            fc_rc_input rt = make_rc(1253u, 1500u, 1500u, 1500u, 2000u);
+            fc_set_rc(fc, &rt);
+        }
         s.gyro_rad_s.x = 0.0f;
         s.gyro_rad_s.y = 0.0f;
         s.gyro_rad_s.z = 0.0f;
@@ -2043,7 +2137,8 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             "\"resp_ticks\":%d,\"resp_vbat_min\":%.4f,\"resp_vbat_cell_min\":%.4f,"
             "\"resp_ibat_max\":%.4f,\"resp_motor_mean\":%.6f,\"resp_motor_spread\":%.6f,"
             "\"resp_motor_max\":%.6f,\"resp_dshot_max\":%.1f,\"resp_sat_ticks\":%d,"
-            "\"resp_overflow_hits\":%d}%s\n",
+            "\"resp_overflow_hits\":%d,\"resp_disarmed_ticks\":%d,\"resp_rearm_ticks\":%d,"
+            "\"resp_motor_zero_max\":%.6f}%s\n",
             m->id, m->kind, m->axis, m->sat, m->fast, m->off, m->class_id, m->preset_id,
             m->finite, m->sign_ok, jf(m->want), jf(m->want2), jf(m->mean), jf(m->mean2),
             jf(m->rms), jf(m->peak), jf(m->overshoot_pct), jf(m->rise_ms), jf(m->lag_ms),
@@ -2059,7 +2154,8 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             m->respawn_count, m->resp_ticks, jf(m->resp_vbat_min), jf(m->resp_vbat_cell_min),
             jf(m->resp_ibat_max), jf(m->resp_motor_mean), jf(m->resp_motor_spread),
             jf(m->resp_motor_max), jf(m->resp_dshot_max), m->resp_sat_ticks,
-            m->resp_overflow_hits, last ? "" : ",");
+            m->resp_overflow_hits, m->resp_disarmed_ticks, m->resp_rearm_ticks,
+            jf(m->resp_motor_zero_max), last ? "" : ",");
 }
 
 /* T-193: e2e-проверка per-class профиля и tune на Racing-пресетах и при

@@ -676,6 +676,25 @@ void fc_parity_ctrl_reset_respawn(fc_parity_ctrl *c) {
     c->pterm_yaw_lpf.state = 0.0f;
 }
 
+/* T-212: force disarm — снять все переходные состояния контура (PID, FF,
+ * RC-smoothing, фильтры приёма, throttle/AG/TPA) до нового ARM. Профиль и
+ * коэффициенты не меняются; при новом ARM фильтры пересеиваются по стикам. */
+void fc_parity_ctrl_reset_force_disarm(fc_parity_ctrl *c) {
+    if (!c)
+        return;
+    fc_parity_ctrl_reset_pid(c);
+    fc_parity_ctrl_reset_filters(c);
+    for (int i = 0; i < 3; i++) {
+        c->setpoint_rate[i] = 0.0f;
+        c->pid_sum[i] = 0.0f;
+    }
+    for (int i = 0; i < 4; i++)
+        c->motor_cmd[i] = 0.0f;
+    c->ff_prev_rx_interval = 0.0f;
+    c->throttle_cmd = 1000.0f;
+    c->first_tick = 1u;
+}
+
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c) {
     if (!c)
         return;

@@ -1444,7 +1444,8 @@ static void test_respawn_reset(void) {
     CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn: armed before reset");
     CHECK(moment_roll(&out) > 0.05f, "respawn: roll moment accumulated before reset");
 
-    /* Автореспавн: нейтральные стики, газ висения; сброс состояния FC. */
+    /* T-212: force disarm на respawn: ARM снят, моторы 0, arm_lock до AUX low;
+     * AUX high блокируется, новый ARM — только после AUX low->high. */
     rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
     fc_set_rc(c, &rc);
     CHECK(fc_on_respawn(c) == 1, "respawn: fc_on_respawn returns 1");
@@ -1452,7 +1453,31 @@ static void test_respawn_reset(void) {
         fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
         fc_step(c, &s, &out);
     }
-    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "respawn: stays armed after reset");
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "respawn T-212: disarmed after reset (arm_lock blocks AUX high)");
+    CHECK((out.status_flags & FC_STATUS_ARMED) == 0u,
+          "respawn T-212: status ARMED bit clear");
+    for (int i = 0; i < 4; i++) {
+        CHECK(out.motor_cmd[i] == 0.0f, "respawn T-212: motor_cmd == 0 while disarmed");
+        CHECK(out.dshot[i] == 0u, "respawn T-212: dshot == 0 while disarmed");
+    }
+    /* Явный AUX low снимает arm_lock; следующий AUX high — новый ARM. */
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 1000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4250u; t < 4300u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "respawn T-212: stays disarmed on AUX low");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4300u; t < 4550u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "respawn T-212: re-armed after AUX low->high");
     const float mr = moment_roll(&out);
     const float mp = moment_pitch(&out);
     const float my = moment_yaw(&out);
@@ -1460,21 +1485,38 @@ static void test_respawn_reset(void) {
     CHECK(mp > -0.01f && mp < 0.01f, "respawn: pitch moment reset (~0)");
     CHECK(my > -0.01f && my < 0.01f, "respawn: yaw moment reset (~0)");
 
-    /* T-202: перед respawn был большой гироскоп/фильтры — после сброса
-     * переходное состояние не должно давать D/P-выброс моторов. */
+    /* T-202/T-212: перед respawn был большой гироскоп/фильтры — после сброса
+     * и нового ARM переходное состояние не должно давать D/P-выброс моторов. */
     rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
     fc_set_rc(c, &rc);
-    for (uint64_t t = 4250u; t < 4350u; t++) {
+    for (uint64_t t = 4550u; t < 4650u; t++) {
         fc_sensors s = make_sensors(t, 3.0f, -5.0f, 2.0f);
         fc_step(c, &s, &out);
     }
     CHECK(fc_on_respawn(c) == 1, "respawn: second fc_on_respawn returns 1");
-    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    {
+        /* Один тик при AUX=2000: arm_lock держит DISARMED и моторы 0. */
+        fc_sensors s = make_sensors(4650u, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "respawn T-212: second reset disarmed immediately");
+    for (int i = 0; i < 4; i++)
+        CHECK(out.motor_cmd[i] == 0.0f, "respawn T-212: motors 0 immediately after reset");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 1000u);
     fc_set_rc(c, &rc);
-    for (uint64_t t = 4350u; t < 4382u; t++) {
+    for (uint64_t t = 4651u; t < 4700u; t++) {
         fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
         fc_step(c, &s, &out);
     }
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4700u; t < 4732u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "respawn T-212: re-armed after second low->high");
     {
         const float r2 = moment_roll(&out);
         const float p2 = moment_pitch(&out);
@@ -1483,6 +1525,48 @@ static void test_respawn_reset(void) {
                   y2 > -0.02f && y2 < 0.02f,
               "respawn T-202: no stale gyro/filter kick after reset");
     }
+
+    /* T-212: latch GYRO_OVERFLOW (0x95) и калибровка/фильтры сбрасываются
+     * force disarm/respawn; после AUX low->high overflow снят. */
+    {
+        for (uint64_t t = 4732u; t < 4850u; t++) {
+            fc_sensors s = make_sensors(t, 40.0f, 0.0f, 0.0f); /* >0.98*FSR */
+            fc_step(c, &s, &out);
+        }
+        CHECK((out.status_flags & FC_STATUS_GYRO_OVERFLOW) != 0u,
+              "force_disarm T-212: overflow latch set before reset");
+    }
+    CHECK(fc_force_disarm(c) == 1, "force_disarm T-212: fc_force_disarm returns 1");
+    CHECK(fc_force_disarm(c) == 1, "force_disarm T-212: idempotent second call");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4850u; t < 4900u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "force_disarm T-212: arm_lock blocks AUX high");
+    CHECK((out.status_flags & FC_STATUS_GYRO_OVERFLOW) == 0u,
+          "force_disarm T-212: overflow latch cleared");
+    CHECK((out.status_flags & FC_STATUS_ARMED) == 0u,
+          "force_disarm T-212: ARMED bit cleared");
+    for (int i = 0; i < 4; i++)
+        CHECK(out.motor_cmd[i] == 0.0f && out.dshot[i] == 0u,
+              "force_disarm T-212: motors/DShot zero");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 1000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4900u; t < 4920u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4920u; t < 5100u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "force_disarm T-212: re-armed after AUX low->high");
     fc_destroy(c);
 }
 

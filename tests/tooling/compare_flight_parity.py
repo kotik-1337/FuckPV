@@ -264,10 +264,13 @@ def compare_case(ca, cb, r):
     r.check("A", cid, "finite", fin_a and fin_b, f"finite={fin_a}/{fin_b}")
 
     # Общие предусловия T-133: hover-hold даёт одинаковый порог газа.
+    # T-212: kind 9 (respawn/rearm) — BF видит AUX/throttle на RX-кадре, поэтому
+    # длительность idle-окна после re-arm отличается на несколько мс; допуск 12 мкс.
     if kind in (0, 1, 2, 3, 6, 9):
         ha, hb = num(ca, "hover_us"), num(cb, "hover_us")
-        r.check("A", cid, "hover throttle", abs(ha - hb) <= 3.0,
-                f"hover_us={ha:.1f}/{hb:.1f} (|d|={abs(ha - hb):.1f} > 3 мкс)")
+        hover_tol = 12.0 if kind == 9 else 3.0
+        r.check("A", cid, "hover throttle", abs(ha - hb) <= hover_tol,
+                f"hover_us={ha:.1f}/{hb:.1f} (|d|={abs(ha - hb):.1f} > {hover_tol:.0f} мкс)")
 
     if kind == 0:  # step
         if sat == 2:
@@ -625,6 +628,23 @@ def compare_case(ca, cb, r):
         r.check("A", cid, "respawn overflow",
                 abs(roa - rob) <= 4,
                 f"resp_overflow_hits={roa}/{rob} d={abs(roa - rob)} > 4")
+        # T-212: force disarm на respawn — disarmed до AUX low->high, моторы 0,
+        # явная задержка re-arm (одинакова CR<->BF).
+        da = int(ca.get("resp_disarmed_ticks", 0))
+        db = int(cb.get("resp_disarmed_ticks", 0))
+        r.check("A", cid, "disarmed after respawn",
+                da > 0 and db > 0,
+                f"resp_disarmed_ticks={da}/{db} (ожидается > 0)")
+        rka = int(ca.get("resp_rearm_ticks", 0))
+        rkb = int(cb.get("resp_rearm_ticks", 0))
+        r.check("A", cid, "rearm delay",
+                rka > 0 and rkb > 0 and abs(rka - rkb) <= 64,
+                f"resp_rearm_ticks={rka}/{rkb} d={abs(rka - rkb)} > 64 тиков")
+        za = num(ca, "resp_motor_zero_max")
+        zb = num(cb, "resp_motor_zero_max")
+        r.check("A", cid, "motor zero while disarmed",
+                za <= 1e-5 and zb <= 1e-5,
+                f"resp_motor_zero_max={za:.6f}/{zb:.6f} > 1e-5")
 
     elif kind == 5:  # ground
         if off == 0:

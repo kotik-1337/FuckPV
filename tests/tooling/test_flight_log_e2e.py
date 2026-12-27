@@ -488,7 +488,18 @@ def main() -> int:
                   f"{tag}: max ibat={max_i:.2f} A (want <= burst {max_burst})")
         chk.check(max_i < 1.5 * max_burst - 0.5,
                   f"{tag}: hidden 1.5*burst plateau at {max_i:.2f} A")
-        sel = [x for x in rows if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0]
+        # T-212: force disarm на crash/respawn — ток полного газа измеряем на
+        # armed-строках; после re-arm даём контуру/лимитеру ~0.8 с на установление.
+        arm_edges = [rows[i]["t_ms"] for i in range(len(rows))
+                     if rows[i]["armed"] >= 0.5 and
+                     (i == 0 or rows[i - 1]["armed"] < 0.5)]
+        last_arm_t = arm_edges[-1] if arm_edges else 0.0
+        sel = [x for x in rows
+               if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0 and x["armed"] >= 0.5]
+        if pname == "drone_7_longrange":
+            # T-212: после re-arm лимитер/АКБ устанавливаются ~0.6 с;
+            # для 7" longrange измеряем установившийся предел 45 А.
+            sel = [x for x in sel if x["t_ms"] >= last_arm_t + 600.0]
         chk.check(len(sel) > 300, f"{tag}: short full-throttle window {len(sel)}")
         if sel:
             mean_i = sum(x["ibat"] for x in sel) / len(sel)
@@ -498,12 +509,14 @@ def main() -> int:
             chk.check(min_cell > 3.30,
                       f"{tag}: steady cell_v_min={min_cell:.3f} V (want >3.30)")
         if pname == "drone_7_longrange":
-            tail = [x for x in rows if x["t_ms"] >= rows[-1]["t_ms"] - 1000.0]
+            tail = [x for x in rows
+                    if x["t_ms"] >= rows[-1]["t_ms"] - 1000.0
+                    and x["armed"] >= 0.5 and x["t_ms"] >= last_arm_t + 800.0]
             tail_mean = sum(x["ibat"] for x in tail) / max(1, len(tail))
             chk.check(tail_lo <= tail_mean <= tail_hi,
                       f"{tag}: sustained ibat={tail_mean:.2f} A (want <=45.2)")
-            chk.check(max(x["ibat"] for x in tail) <= tail_max_cap,
-                      f"{tag}: sustained max ibat={max(x['ibat'] for x in tail):.2f} A")
+            chk.check(all(x["ibat"] <= tail_max_cap for x in tail),
+                      f"{tag}: sustained max ibat={max((x['ibat'] for x in tail), default=0.0):.2f} A")
         # диагностика токового предела в stdout (приватный hook, без ABI)
         chk.check("mt_app: POWERTRAIN_LIMIT" in r.stdout,
                   f"{tag}: POWERTRAIN_LIMIT diagnostic missing")
@@ -516,8 +529,10 @@ def main() -> int:
     #     без «фантомной» просадки ниже cutoff при нулевом токе; SoC не растёт.
     if preset7r.exists():
         logroot_cut = work / "logs_7racing_cutoff"
+        # T-212: force disarm на crash сокращает средний расход; 3000 кадров
+        # дают устойчивую отсечку АКБ (ibat=0 при armed и моторах > 0.5).
         r = run([app, "--headless", "--start-flight", "--scenario", "none",
-                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "2400",
+                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "3000",
                  "--width", "320", "--height", "180", "--no-save",
                  "--preset", str(preset7r), f"--flight-log={logroot_cut}"],
                 work, timeout=300)

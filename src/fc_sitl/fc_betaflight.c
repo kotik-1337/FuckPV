@@ -686,20 +686,42 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
     bf_boot(c);
 }
 
-/* T-152/T-202: автореспавн физики (cb_respawn) не перезагружает FC — сбрасываем
- * AHRS-ориентацию и переходное состояние PID/фильтров через host-HAL (T-202),
- * чтобы Configurator (MSP_ATTITUDE) и моторы не оставались в состоянии упавшего
- * дрона и скачок гироскопа при телепорте не давал выброса моторов. MSP-мост не
- * разрывается. */
-int fc_on_respawn(fc_ctx *c) {
-    if (!c || c->st.total_ticks == 0u)
-        return 0;
-    bf_host_on_respawn();
+/* T-212: force disarm через host-HAL + состояние фасада: ARM снят, моторы/0,
+ * arm_lock=1 до явного AUX low (новый ARM — только по AUX low->high), статус
+ * без ARMED; MSP-мост не разрывается (bf_host_force_disarm не зовёт MSP
+ * disconnect). */
+static void bf_force_disarm_state(fc_ctx *c) {
+    bf_host_force_disarm();
+    c->st.arm_lock = 1u;
+    c->st.armed = 0u;
+    c->st.was_armed = 0u;
+    c->st.flight_mode = (uint8_t)FC_FLIGHT_MODE_DISARMED;
+    c->st.status_flags &= ~FC_STATUS_ARMED;
+    c->st.arming_flags = 1u;
     memset(&c->hs, 0, sizeof(c->hs));
     for (int i = 0; i < 4; i++) {
         c->st.motor_cmd[i] = 0.0f;
         c->st.dshot[i] = 0u;
     }
+}
+
+/* T-212: приватный force disarm (crash/restart) для Betaflight-бэкенда. */
+int fc_force_disarm(fc_ctx *c) {
+    if (!c)
+        return 0;
+    bf_force_disarm_state(c);
+    return 1;
+}
+
+/* T-152/T-202/T-212: автореспавн физики (cb_respawn) не перезагружает FC —
+ * выполняет force disarm (идемпотентно): снимает ARM, моторы 0, arm_lock до
+ * AUX low, сбрасывает AHRS/Mahony integral, PID/фильтры/overflow/RC-smoothing/
+ * FF/TPA/AG через host-HAL. MSP-мост не разрывается (Configurator продолжает
+ * получать MSP_ATTITUDE). */
+int fc_on_respawn(fc_ctx *c) {
+    if (!c || c->st.total_ticks == 0u)
+        return 0;
+    bf_force_disarm_state(c);
     return 1;
 }
 
@@ -885,8 +907,9 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     uint64_t cur = s->tick;
     int resync = (cur != st->next_tick);
     if (resync) {
-        st->arm_lock = 1u;
-        bf_host_force_disarm();
+        /* T-212: force disarm (та же семантика, что crash/respawn) +
+         * arm_lock до явного AUX low. */
+        bf_force_disarm_state(c);
     }
     st->tick_cur = cur;
     st->next_tick = cur + 1u;

@@ -23,6 +23,7 @@
 #include "mt_api/fc_sitl.h"
 #include "mt_api/core_math.h"
 #include "bf_host/fc_rc_parity.h"
+#include "bf_host/fc_sitl_ext.h"
 #include "fonts/fc_osd_font_data.h"
 #include "fc_parity.h"
 #include "fc_parity_tune.h"
@@ -385,6 +386,34 @@ static void fc_disarm_state(fc_ctx *c) {
     for (int i = 0; i < 3; i++) {
         st->calib_sum[i] = 0.0f;
         st->calib_bias[i] = 0.0f;
+    }
+}
+
+/* T-212: force disarm (crash/respawn/restart/resync) — немедленно снять ARM,
+ * обнулить моторы/телеметрию, выставить arm_lock=1 до явного AUX low и
+ * сбросить полное переходное состояние контура (PID/FF/RC-smoothing/фильтры/
+ * throttle/AG/TPA), latch GYRO_OVERFLOW и калибровку (перекалибровка на новом
+ * ARM по T-126). Калибровка IMU-модели (bias/OU/RNG) сохраняется как общий
+ * сенсор. */
+static void fc_force_disarm_state(fc_ctx *c) {
+    fc_state *st = &c->st;
+    fc_disarm_state(c);
+    st->arm_lock = 1u;
+    st->flight_mode = (uint8_t)FC_FLIGHT_MODE_DISARMED;
+    st->status_flags &= ~FC_STATUS_ARMED;
+    st->arming_flags = 1u;
+    st->gyro_overflow = 0u;
+    st->gyro_overflow_time_us = 0u;
+    st->rx_new_pending = 0u;
+    fc_parity_ctrl_reset_force_disarm(&st->parity);
+    for (int i = 0; i < 3; i++) {
+        st->pid_sum_bf[i] = 0.0f;
+        st->setpoint_bf[i] = 0.0f;
+    }
+    for (int i = 0; i < 4; i++) {
+        st->motor_cmd[i] = 0.0f;
+        st->dshot[i] = 0u;
+        st->motor_rpm[i] = 0.0f;
     }
 }
 
@@ -862,35 +891,34 @@ void fc_reset(fc_ctx *c, const fc_config *cfg) {
     fc_init_state(c);
 }
 
-/* T-152: автореспавн физики (cb_respawn) не перезагружает FC.
- * T-201/T-202: семантика сброса состояния согласована с Betaflight host-HAL
- * (`bf_host_on_respawn`: imuSetAttitudeQuat + pidResetRespawnTransient +
- * gyroInitFilters). Телепорт физики скачком меняет гироскоп, поэтому на
- * respawn сбрасывается переходное состояние PID/фильтров (I-term, D-терм,
- * фильтры гироскопа/d_min/iterm relax/pterm-yaw); RC-smoothing, feedforward,
- * throttle boost/anti-gravity LPF и throttle-история сохраняются. Так
- * переходный процесс моторов/питания после respawn не зависит от состояния
- * до крэша и совпадает CR<->BF. armed/arm-lock и калибровка IMU сохраняются. */
 /* T-164: cleanroom не имеет внешнего MSP/RX-тракта; вход уже в st->rc. */
 int fc_service_rc(fc_ctx *c) {
     (void)c;
     return 0;
 }
 
+/* T-212: приватный force disarm (crash/restart) — без публичного ABI.
+ * Снимает ARM, обнуляет моторы, ставит arm_lock до AUX low и сбрасывает
+ * переходное состояние/overflow. Возвращает 1, если FC обработан. */
+int fc_force_disarm(fc_ctx *c) {
+    if (!c)
+        return 0;
+    fc_force_disarm_state(c);
+    return 1;
+}
+
+/* T-152/T-201/T-202/T-212: автореспавн физики (cb_respawn) не перезагружает
+ * FC. Телепорт скачком меняет гироскоп, поэтому respawn выполняет force
+ * disarm (идемпотентно): снимает ARM (armed/was_armed=0, ARMED-бит снят,
+ * моторы/DShot=0), ставит arm_lock=1 до явного AUX low (новый ARM — только
+ * по AUX low->high), сбрасывает полное переходное состояние контура PID/
+ * фильтров/RC-smoothing/FF/throttle/AG/TPA, overflow latch и калибровку.
+ * MSP-контракт cleanroom не задействован; калибровка IMU-модели/RNG
+ * (сенсор) сохраняются. */
 int fc_on_respawn(fc_ctx *c) {
     if (!c || c->st.total_ticks == 0u)
         return 0;
-    fc_state *st = &c->st;
-    fc_parity_ctrl_reset_respawn(&st->parity);
-    for (int i = 0; i < 3; i++) {
-        st->pid_sum_bf[i] = 0.0f;
-        st->setpoint_bf[i] = 0.0f;
-    }
-    for (int i = 0; i < 4; i++) {
-        st->motor_cmd[i] = 0.0f;
-        st->dshot[i] = 0u;
-        st->motor_rpm[i] = 0.0f;
-    }
+    fc_force_disarm_state(c);
     return 1;
 }
 
@@ -918,11 +946,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     int resync = (cur != st->next_tick);
     if (resync) {
         /* Рассинхронизация счётчика тиков: безопасное детерминированное
-         * поведение — принудительный DISARM, сброс делителя/фильтров и
+         * поведение — force disarm (T-212), сброс делителя/фильтров и
          * блокировка повторного ARM до перевода AUX1 в 0 (гистерезис). */
-        fc_disarm_state(c);
+        fc_force_disarm_state(c);
         st->loop_count = 0u;
-        st->arm_lock = 1u;
     }
     st->tick_cur = cur;
     st->next_tick = cur + 1u;
@@ -950,9 +977,17 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     } else {
         st->armed = 1u;
         st->arming_flags = 0u;
-        /* T-126: калибровка нуля гироскопа начинается на фронте ARM. */
-        if (!prev_armed)
+        /* T-212: новый ARM — полный согласованный сброс переходного
+         * состояния контура (после force disarm/respawn/restart/обычного
+         * disarm), чтобы старые фильтры/FF не давали выброс. На первом ARM
+         * после init состояние уже нулевое — golden не меняется. */
+        if (!prev_armed) {
+            fc_parity_ctrl_reset_force_disarm(&st->parity);
+            st->gyro_overflow = 0u;
+            st->gyro_overflow_time_us = 0u;
+            /* T-126: калибровка нуля гироскопа начинается на фронте ARM. */
             fc_start_calibration(c);
+        }
     }
 
     /* T-013/T-130: виртуальный приёмник выдаёт кадр с частотой rx.rate_hz

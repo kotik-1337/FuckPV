@@ -253,7 +253,10 @@ float bf_host_imu_bus_jitter(float jitter_us);
 uint32_t bf_host_imu_status(void);
 size_t bf_host_imu_model_state(uint8_t *out, size_t cap);
 
-/* Принудительный DISARM (безопасный сброс при рассинхроне тика). */
+/* T-212: force disarm (рассинхрон тика, crash, respawn, restart) — снять ARM,
+ * выставить ARMING_DISABLED_NOT_DISARMED до BOXARM low, обнулить моторы,
+ * сбросить PID/фильтры/gyro latch/RC-smoothing/FF/TPA/AG/AHRS (Mahony
+ * integral); MSP-мост не разрывается. */
 void bf_host_force_disarm(void);
 
 /* Один шаг контура (сетка 8 кГц): входы в рамке Betaflight (gyro/accel —
@@ -262,9 +265,9 @@ void bf_host_force_disarm(void);
 void bf_host_step(const float gyro_rad_s[3], const float accel_m_s2[3], const uint16_t rc_us[16],
                   uint8_t rc_channels, float vbat_v, float ibat_a);
 
-/* T-152: физический автореспавн — вернуть AHRS к ровной ориентации
- * (imuSetAttitudeQuat(1,0,0,0)) и сбросить накопленный I-term PID
- * (pidResetIterm()); armed/arm-lock и MSP-мост не меняются. */
+/* T-152/T-212: физический автореспавн — force disarm (bf_host_force_disarm):
+ * ARM снят, моторы 0, arm_lock фасада до AUX low, AHRS/PID/фильтры/overflow/
+ * RC-smoothing/FF/TPA/AG сброшены; MSP-мост не разрывается. */
 void bf_host_on_respawn(void);
 /* T-164: обновление RC-входа в BF без шага планировщика/физики
  * (MSP_RC/автодетект Configurator в меню, паузе, неактивном окне). */

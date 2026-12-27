@@ -305,6 +305,11 @@ void fc_parity_ctrl_reset_iterm(fc_parity_ctrl *c);
  * RC-smoothing, feedforward, throttle-LPF/boost и anti-gravity LPF сохраняются
  * (как в BF). */
 void fc_parity_ctrl_reset_respawn(fc_parity_ctrl *c);
+/* T-212: полный сброс контура при force disarm/crash/respawn/новом ARM:
+ * PID (P/I/D/F/Sum, prev setpoint/gyro), фильтры гироскопа/D-терма/d_min/
+ * iterm relax/pterm-yaw, RC-smoothing и feedforward, throttle/boost/AG/TPA,
+ * setpoint/rates и микшер. Конфигурация/коэффициенты профиля сохраняются. */
+void fc_parity_ctrl_reset_force_disarm(fc_parity_ctrl *c);
 /* T-152: сброс состояний фильтров/сглаживания при физическом автореспавне без
  * перезагрузки FC (конфигурация и коэффициенты фильтров сохраняются). */
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);
