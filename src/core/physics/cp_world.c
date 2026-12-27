@@ -352,6 +352,15 @@ void cp_step(cp_world* w, const cp_esc_input* in, cp_state* out) {
 
     cp_state st;
     cp_fill_state(w, &po, &st);
+    /* T-202: физический respawn — сбросить переходное состояние моторов/ESC
+     * в том же тике, чтобы переходный процесс питания/моторов после
+     * телепорта не зависел от состояния до крэша (CR/BF используют общий
+     * cp_world). АКБ/SoC/RC-ветви не сбрасываются. */
+    if ((st.flags & CP_STATE_FLAG_RESPAWNED) != 0u) {
+        pt_respawn_reset(w->pt);
+        pt_get_out(w->pt, &po);
+        cp_fill_state(w, &po, &st);
+    }
     w->last_state = st;
     if (out) *out = st;
 }

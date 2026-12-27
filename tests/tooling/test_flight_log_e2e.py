@@ -86,6 +86,27 @@ def parse_csv(path: Path):
     return comments, header, rows, raw_rows, lines
 
 
+def event_times(lines: list[str]) -> list[tuple[str, float]]:
+    """T-202: времена событий (t_ms последней строки перед комментарием)."""
+    events: list[tuple[str, float]] = []
+    last_t = 0.0
+    header_seen = False
+    for line in lines:
+        if line.startswith("#"):
+            if line.startswith("# event=crash") or line.startswith("# event=respawn"):
+                name = line[len("# event="):].split()[0]
+                events.append((name, last_t))
+            continue
+        if not header_seen:
+            header_seen = True
+            continue
+        try:
+            last_t = float(line.split(",", 1)[0])
+        except ValueError:
+            pass
+    return events
+
+
 def check_csv(chk: Checker, path: Path, label: str, expect_min_rows: int = 10):
     comments, header, rows, raw, lines = parse_csv(path)
     chk.check(header == COLS, f"{label}: columns {header}")
@@ -391,10 +412,23 @@ def main() -> int:
                   f"7racing: rc={r.returncode}: {r.stderr.strip()[:200]}")
         if r.returncode == 0 and logroot_7r.exists() and find_sessions(logroot_7r):
             sess7 = find_session(logroot_7r)
-            _, _, rows7, _, _ = parse_csv(sess7 / "flight.csv")
+            _, _, rows7, _, lines7 = parse_csv(sess7 / "flight.csv")
             chk.check(len(rows7) > 1000, f"7racing: rows={len(rows7)}")
+            # T-202: respawn сбрасывает переходное состояние моторов/ESC (общий
+            # cp_world для CR/BF), поэтому окно от crash до respawn+250 мс —
+            # переходный процесс (включая пусковой пик тока), а не
+            # установившийся полный газ; исключаем его из steady-окна.
+            respawn_windows7 = []
+            crash_t7 = None
+            for kind, ev_t in event_times(lines7):
+                if kind == "crash":
+                    crash_t7 = ev_t
+                elif kind == "respawn" and crash_t7 is not None:
+                    respawn_windows7.append((crash_t7, ev_t + 250.0))
+                    crash_t7 = None
             sel7 = [x for x in rows7
-                    if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0]
+                    if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0
+                    and not any(a <= x["t_ms"] <= b for a, b in respawn_windows7)]
             chk.check(len(sel7) > 300, f"7racing: short full-throttle window {len(sel7)}")
             if sel7:
                 mean_i = sum(x["ibat"] for x in sel7) / len(sel7)

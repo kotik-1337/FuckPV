@@ -189,6 +189,17 @@ typedef struct {
     float vbat_end;
     float ibat_max;
     float ibat_end;
+    /* T-202: переходный процесс питания/моторов вокруг respawn (RS_TRANS тиков). */
+    int resp_ticks;
+    float resp_vbat_min;
+    float resp_vbat_cell_min;
+    float resp_ibat_max;
+    float resp_motor_mean;
+    float resp_motor_spread;
+    float resp_motor_max;
+    float resp_dshot_max;
+    int resp_sat_ticks;
+    int resp_overflow_hits;
 } fp_metric;
 
 static const fp_case g_cases[] = {
@@ -308,6 +319,11 @@ static const fp_case g_cases[] = {
      * fc_on_respawn, затем step-проверка roll/yaw (RMS/насыщение/overflow). */
     {"r5_respawn5_roll_0.2", K_RESPAWN, 0, +1, 0.20f, 0.0f, 0, 1, 0, 0u, 0},
     {"r5_respawn5_yaw_0.2", K_RESPAWN, 2, +1, 0.20f, 0.0f, 0, 0, 0, 0u, 0},
+    /* T-202: 7 Racing — тот же respawn-сценарий с окном переходного процесса
+     * vbat/ibat/cell/motor_cmd/saturation/overflow вокруг каждого respawn. */
+    {"r7_respawn5_roll_0.2", K_RESPAWN, 0, +1, 0.20f, 0.0f, 0, 1, 0, 0u, 0},
+    {"r7_respawn5_pitch_0.2", K_RESPAWN, 1, +1, 0.20f, 0.0f, 0, 0, 0, 0u, 0},
+    {"r7_respawn5_yaw_0.2", K_RESPAWN, 2, +1, 0.20f, 0.0f, 0, 0, 0, 0u, 0},
 };
 
 static int selected(const fp_case *c) {
@@ -1101,7 +1117,7 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     uint16_t frozen_thr = 0u;
     float hover_y = 0.0f, hover_vy = 0.0f;
 
-    enum { RS_CYCLE = 4000, RS_NCYC = 5 };
+    enum { RS_CYCLE = 4000, RS_NCYC = 5, RS_TRANS = 480 };
     const int t_cycles_end = FP_T_EV + RS_NCYC * RS_CYCLE;
     const int t_step = t_cycles_end + 1600;
     const int t_step_end = t_step + 8000;
@@ -1117,6 +1133,14 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     double motor_sum_i[4] = {0.0, 0.0, 0.0, 0.0};
     double dshot_max = 0.0, vbat_min = 1e9, ibat_max = 0.0;
     int motor_n = 0, motor_sat_ticks = 0, motor_idle_ticks = 0;
+    /* T-202: окно 60 мс после каждого fc_on_respawn. */
+    int resp_left = 0;
+    int resp_ticks = 0, resp_sat_ticks = 0, resp_overflow_hits = 0;
+    double resp_vbat_min = 1e9, resp_ibat_max = 0.0, resp_motor_sum = 0.0;
+    double resp_motor_spread = 0.0, resp_motor_max = -1e9, resp_dshot_max = 0.0;
+    const double cells = (d.powertrain.battery.cells_series > 0u)
+                             ? (double)d.powertrain.battery.cells_series
+                             : 1.0;
 
     for (int t = 0; t < t_total; t++) {
         uint16_t thr = 1000u, aux = 1000u;
@@ -1192,8 +1216,10 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
             in.dshot_valid = 0x0Fu;
         }
         cp_step(w, &in, &st);
-        if (respawn_now && fc_on_respawn(fc) == 1)
+        if (respawn_now && fc_on_respawn(fc) == 1) {
             respawns++;
+            resp_left = RS_TRANS;
+        }
         fc_sensors fs;
         mt_sim_fc_fill_sensors(&st, (uint64_t)t, &fs);
         fc_step(fc, &fs, &fo);
@@ -1251,6 +1277,32 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
                     post_max = a;
             }
         }
+        if (resp_left > 0) {
+            resp_ticks++;
+            if (fo.status_flags & FC_STATUS_GYRO_OVERFLOW)
+                resp_overflow_hits++;
+            if ((double)st.vbat_v < resp_vbat_min)
+                resp_vbat_min = (double)st.vbat_v;
+            if ((double)st.ibat_a > resp_ibat_max)
+                resp_ibat_max = (double)st.ibat_a;
+            double tmin = 1e9, tmax = -1e9;
+            for (int i = 0; i < 4; i++) {
+                double cm = (double)fo.motor_cmd[i];
+                resp_motor_sum += cm;
+                if (cm < tmin)
+                    tmin = cm;
+                if (cm > tmax)
+                    tmax = cm;
+                if (cm > resp_motor_max)
+                    resp_motor_max = cm;
+                if (cm >= 0.999)
+                    resp_sat_ticks++;
+                if ((double)fo.dshot[i] > resp_dshot_max)
+                    resp_dshot_max = (double)fo.dshot[i];
+            }
+            resp_motor_spread += tmax - tmin;
+            resp_left--;
+        }
     }
 
     const double nd = n_steady > 0 ? (double)n_steady : 1.0;
@@ -1287,10 +1339,24 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     m->ibat_end = st.ibat_a;
     m->motor_sat_ticks = motor_sat_ticks;
     m->motor_idle_ticks = motor_idle_ticks;
+    m->resp_ticks = resp_ticks;
+    if (resp_ticks > 0) {
+        m->resp_vbat_min = (float)resp_vbat_min;
+        m->resp_vbat_cell_min = (float)(resp_vbat_min / cells);
+        m->resp_ibat_max = (float)resp_ibat_max;
+        m->resp_motor_mean = (float)(resp_motor_sum / (4.0 * (double)resp_ticks));
+        m->resp_motor_spread = (float)(resp_motor_spread / (double)resp_ticks);
+        m->resp_motor_max = (float)resp_motor_max;
+        m->resp_dshot_max = (float)resp_dshot_max;
+        m->resp_sat_ticks = resp_sat_ticks;
+        m->resp_overflow_hits = resp_overflow_hits;
+    }
     m->finite = mt_is_finite(m->mean) && mt_is_finite(m->rms) && mt_is_finite(m->want) &&
                 mt_is_finite(m->post_max) && mt_is_finite(m->cross_max) &&
-                mt_is_finite(m->hover_y_m) && armed_ticks > 0;
+                mt_is_finite(m->hover_y_m) && mt_is_finite(m->resp_vbat_min) &&
+                mt_is_finite(m->resp_ibat_max) && armed_ticks > 0;
     CHECK(m->respawn_count == RS_NCYC, "respawn5: five fc_on_respawn cycles");
+    CHECK(m->resp_ticks == RS_NCYC * RS_TRANS, "respawn5: transition window sampled");
     CHECK(m->finite, "respawn5: finite metrics and armed");
     fc_destroy(fc);
     cp_destroy(w);
@@ -1748,7 +1814,11 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             "\"motor0\":%.6f,\"motor1\":%.6f,\"motor2\":%.6f,\"motor3\":%.6f,"
             "\"dshot_max\":%.1f,\"motor_sat_ticks\":%d,\"motor_idle_ticks\":%d,"
             "\"vbat_min\":%.4f,\"vbat_end\":%.4f,\"ibat_max\":%.4f,\"ibat_end\":%.4f,"
-            "\"respawn_count\":%d}%s\n",
+            "\"respawn_count\":%d,"
+            "\"resp_ticks\":%d,\"resp_vbat_min\":%.4f,\"resp_vbat_cell_min\":%.4f,"
+            "\"resp_ibat_max\":%.4f,\"resp_motor_mean\":%.6f,\"resp_motor_spread\":%.6f,"
+            "\"resp_motor_max\":%.6f,\"resp_dshot_max\":%.1f,\"resp_sat_ticks\":%d,"
+            "\"resp_overflow_hits\":%d}%s\n",
             m->id, m->kind, m->axis, m->sat, m->fast, m->off, m->class_id, m->preset_id,
             m->finite, m->sign_ok, jf(m->want), jf(m->want2), jf(m->mean), jf(m->mean2),
             jf(m->rms), jf(m->peak), jf(m->overshoot_pct), jf(m->rise_ms), jf(m->lag_ms),
@@ -1761,7 +1831,10 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
             jf(m->motor_spread), jf(m->motor[0]), jf(m->motor[1]), jf(m->motor[2]),
             jf(m->motor[3]), jf(m->dshot_max), m->motor_sat_ticks, m->motor_idle_ticks,
             jf(m->vbat_min), jf(m->vbat_end), jf(m->ibat_max), jf(m->ibat_end),
-            m->respawn_count, last ? "" : ",");
+            m->respawn_count, m->resp_ticks, jf(m->resp_vbat_min), jf(m->resp_vbat_cell_min),
+            jf(m->resp_ibat_max), jf(m->resp_motor_mean), jf(m->resp_motor_spread),
+            jf(m->resp_motor_max), jf(m->resp_dshot_max), m->resp_sat_ticks,
+            m->resp_overflow_hits, last ? "" : ",");
 }
 
 /* T-193: e2e-проверка per-class профиля и tune на Racing-пресетах и при

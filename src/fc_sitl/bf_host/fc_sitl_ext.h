@@ -30,12 +30,13 @@ struct fc_ctx;
  * MSP reboot), иначе 0. */
 int fc_msp_service(struct fc_ctx *fc);
 
-/* T-152/T-201: физический автореспавн (cb_respawn) — телепорт позы/скоростей
- * без перезагрузки FC. Сбрасывает AHRS-ориентацию (Betaflight:
- * imuSetAttitudeQuat + pidResetIterm; cleanroom: только I-term PID
- * fc_parity_ctrl_reset_iterm, фильтры/RC-smoothing/FF/D-term сохраняются —
- * как в BF), не разрывая MSP-мост и не меняя armed/arm-lock. Возвращает 1,
- * если сброс выполнен. */
+/* T-152/T-201/T-202: физический автореспавн (cb_respawn) — телепорт позы/скоростей
+ * без перезагрузки FC. Сбрасывает AHRS-ориентацию и переходное состояние
+ * PID/фильтров (Betaflight: imuSetAttitudeQuat + pidResetRespawnTransient +
+ * gyroInitFilters; cleanroom: fc_parity_ctrl_reset_respawn — I-term, D-терм,
+ * фильтры гироскопа/d_min/iterm relax/pterm-yaw/throttle boost/anti-gravity
+ * LPF; RC-smoothing/FF/throttle-история сохраняются), не разрывая MSP-мост и
+ * не меняя armed/arm-lock. Возвращает 1, если сброс выполнен. */
 int fc_on_respawn(struct fc_ctx *fc);
 
 typedef struct {

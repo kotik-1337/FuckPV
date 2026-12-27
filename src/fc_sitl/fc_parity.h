@@ -291,6 +291,12 @@ void fc_parity_ctrl_reset_pid(fc_parity_ctrl *c);
  * Betaflight pidResetIterm() (pidData[axis].I = 0). Фильтры, RC-smoothing,
  * feedforward, D-term и dyn LPF сохраняют состояние, как в BF. */
 void fc_parity_ctrl_reset_iterm(fc_parity_ctrl *c);
+/* T-202: сброс переходного состояния PID/фильтров при физическом автореспавне —
+ * семантика BF pidResetRespawnTransient() + gyroInitFilters(): I-term, P/I/D/F/Sum,
+ * previousGyroRateDterm, фильтры гироскопа/D-терма/d_min/iterm relax/pterm-yaw.
+ * RC-smoothing, feedforward, throttle-LPF/boost и anti-gravity LPF сохраняются
+ * (как в BF). */
+void fc_parity_ctrl_reset_respawn(fc_parity_ctrl *c);
 /* T-152: сброс состояний фильтров/сглаживания при физическом автореспавне без
  * перезагрузки FC (конфигурация и коэффициенты фильтров сохраняются). */
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c);

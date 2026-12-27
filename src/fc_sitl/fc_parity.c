@@ -625,6 +625,36 @@ void fc_parity_ctrl_reset_iterm(fc_parity_ctrl *c) {
         c->i_term[i] = 0.0f;
 }
 
+/* T-202: сброс переходного состояния контура при физическом автореспавне —
+ * та же семантика, что pidResetRespawnTransient() + gyroInitFilters() в
+ * Betaflight host-HAL (T-202): обнуляются I-term и P/I/D/F/Sum, предыдущий
+ * отфильтрованный гироскоп D-терма, фильтры гироскопа/D-терма/d_min/iterm
+ * relax/pterm-yaw. RC-smoothing, feedforward, throttle-LPF/boost, anti-gravity
+ * LPF, throttle-история и TPA-гистерезис сохраняются — они зависят только от RC. */
+void fc_parity_ctrl_reset_respawn(fc_parity_ctrl *c) {
+    if (!c)
+        return;
+    for (int i = 0; i < 3; i++) {
+        c->i_term[i] = 0.0f;
+        c->prev_pid_setpoint[i] = 0.0f;
+        c->pid_sum[i] = 0.0f;
+        c->gyro_lpf1[i].state = 0.0f;
+        c->gyro_lpf2[i].state = 0.0f;
+        c->gyro_out[i] = 0.0f;
+        c->prev_gyro_d[i] = 0.0f;
+        c->d_lpf1[i].state = 0.0f;
+        c->d_lpf2[i].state = 0.0f;
+        c->d_out[i] = 0.0f;
+        c->iterm_lpf_state[i].state = 0.0f;
+        c->dmin_range[i].state = 0.0f;
+        c->dmin_range[i].state1 = 0.0f;
+        c->dmin_lowpass[i].state = 0.0f;
+        c->dmin_lowpass[i].state1 = 0.0f;
+        c->d_min_percent[i] = 0.0f;
+    }
+    c->pterm_yaw_lpf.state = 0.0f;
+}
+
 void fc_parity_ctrl_reset_filters(fc_parity_ctrl *c) {
     if (!c)
         return;

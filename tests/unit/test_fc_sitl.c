@@ -1419,11 +1419,12 @@ static void test_benchmark(void) {
     fc_destroy(c);
 }
 
-/* T-152/T-201: автореспавн физики (cb_respawn) сбрасывает только I-term PID
- * (как BF pidResetIterm), без DISARM и без перезагрузки FC; фильтры/RC-
- * smoothing/FF/D-term сохраняют состояние. */
+/* T-152/T-201/T-202: автореспавн физики (cb_respawn) сбрасывает переходное
+ * состояние PID/фильтров (I-term, D-терм, фильтры гироскопа/d_min/iterm
+ * relax/pterm-yaw), без DISARM и перезагрузки FC; RC-smoothing/FF/throttle
+ * сохраняются. */
 static void test_respawn_reset(void) {
-    printf("-- T-152/T-201: сброс I-term при автореспавне (PID/фильтры как BF) --\n");
+    printf("-- T-152/T-201/T-202: сброс переходного состояния PID/фильтров при автореспавне --\n");
     fc_config cfg = make_cfg();
     cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
     cfg.bb.enabled = 0u;
@@ -1458,6 +1459,30 @@ static void test_respawn_reset(void) {
     CHECK(mr > -0.01f && mr < 0.01f, "respawn: roll moment reset (~0)");
     CHECK(mp > -0.01f && mp < 0.01f, "respawn: pitch moment reset (~0)");
     CHECK(my > -0.01f && my < 0.01f, "respawn: yaw moment reset (~0)");
+
+    /* T-202: перед respawn был большой гироскоп/фильтры — после сброса
+     * переходное состояние не должно давать D/P-выброс моторов. */
+    rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4250u; t < 4350u; t++) {
+        fc_sensors s = make_sensors(t, 3.0f, -5.0f, 2.0f);
+        fc_step(c, &s, &out);
+    }
+    CHECK(fc_on_respawn(c) == 1, "respawn: second fc_on_respawn returns 1");
+    rc = make_rc(1242u, 1500u, 1500u, 1500u, 2000u);
+    fc_set_rc(c, &rc);
+    for (uint64_t t = 4350u; t < 4382u; t++) {
+        fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+        fc_step(c, &s, &out);
+    }
+    {
+        const float r2 = moment_roll(&out);
+        const float p2 = moment_pitch(&out);
+        const float y2 = moment_yaw(&out);
+        CHECK(r2 > -0.02f && r2 < 0.02f && p2 > -0.02f && p2 < 0.02f &&
+                  y2 > -0.02f && y2 < 0.02f,
+              "respawn T-202: no stale gyro/filter kick after reset");
+    }
     fc_destroy(c);
 }
 
