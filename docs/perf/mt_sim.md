@@ -302,3 +302,31 @@ P 45→50, D 0→12, yaw LPF 100→120; 3": P 50→72, I 22→24, D 0→30, yaw 
   215/0 (обновлены yaw P/D/yaw_lpf в CLI `diff all`).
 - Проверка: `det_*` cleanroom 6/6 и betaflight 6/6 PASS; comparator CR↔BF fast 37/509 PASS,
   full 105/1387 PASS, Level A/B 0; отчёт — `docs/acceptance/T-195-pid-rates-tuning.md`.
+
+## T-210 (2026-12-27): перегенерация golden после коррекции PID/фильтров 3"/5"/7"
+
+Причина: в общем профиле ADR-040 скорректированы per-class PID/FF/фильтры по новым
+BF-логам PO (5" baseline: yaw P 50→56, I 20→18, D 12→35, yaw LPF 120→140, FF smooth/jitter/boost
+25/7/15→30/8/12; 3": P 44/46/70, I 82/86/16, D 46/52/45, FF 100/105/125, rates 60/60/55,
+D-term 75/145/145, FF 35/9/10; 7": yaw P 70→72, I 25→18, D 30→45, FF 30/8/12) — см.
+`docs/acceptance/T-210-pid-overshoot-tuning.md`.
+Процедура ADR-040 / `docs/perf/mt_sim.md`: двойная генерация replay (byte-в-байт) + 3 replay
+(byte-в-байт), `--hash-every 100`, платформа `windows-gcc-local`:
+
+- `hover_fc` (480 000 тиков, cleanroom): replay SHA-256
+  `7a1c6ba237ff21f4a33a62d7f7d7ed98b7dcadc72459c74b221197ff846c6628`,
+  `replay_crc32=0x8bcd7abe`, 4801 хеш, SHA-256 hashes
+  `d4e7c0705671267fbe6408d62730a9d72195c053976d0dff182e1cc50f6fbd06`, финальный хеш
+  **`0xc9f454cdbc82e61a`** (прежний `0x56ac7eec007055d9`; первое расхождение — тик 5300).
+- `hover_bf` (480 000 тиков, betaflight): replay SHA-256
+  `5b428cee7c44a27b3c5206fd14c4e0ef248ef50c97ca65181d021136d8cba347`,
+  `replay_crc32=0x0c3b5d81`, 4801 хеш, SHA-256 hashes
+  `f1f7a98effc73a19f6c1dad81d4fa8a12b55f735a026173fbc6bcd8cb2e9a6d5`, финальный хеш
+  **`0x9e0855c7bc60e7d9`** (прежний `0x913887f9db7a6996`; первое расхождение — тик 100).
+- `hover`/`step`/`free_fall`/`terminal`/`crash` не менялись и прошли на прежних golden.
+- fixture `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована штатным
+  `test_fc_sitl_bf_msp.exe --emit`: LF SHA-256
+  `756985f50c575625af1e75c9ff64fbfefda1b63c84e1284d01feaba891b98fc0`, `fc_sitl_bf_msp`
+  215/0 (обновлены PID/FF/yaw_lpf в CLI `diff all`).
+- Проверка: `det_*` cleanroom 6/6 и betaflight 6/6 PASS; comparator CR↔BF fast 37/509 PASS,
+  full 105/1387 PASS, Level A/B 0; отчёт — `docs/acceptance/T-210-pid-overshoot-tuning.md`.

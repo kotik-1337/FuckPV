@@ -421,26 +421,29 @@ static void test_class_profiles(void) {
           "T-191 backend applies 7in class profile");
     CHECK(read_applied_profile("custom-name", 0.0f, 0.0f, &pun),
           "T-191 unknown craft_name -> baseline 5in");
-    CHECK(p3.rate[0] == 60.0f && p3.pid_p[0] == 50.0f && p3.pid_p[2] == 72.0f &&
-              p3.pid_i[2] == 24.0f && p3.pid_d[2] == 30.0f && p3.yaw_lpf_hz == 150.0f &&
-              p3.pid_ff[1] == 130.0f && p3.d_min[1] == 36.0f &&
-              p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_max_hz == 160.0f,
-          "T-191/T-195 3in expected PID/rates/FF/D_MIN/TPA/filters");
-    CHECK(p7.rate[0] == 55.0f && p7.pid_p[2] == 70.0f && p7.pid_d[2] == 30.0f &&
-              p7.yaw_lpf_hz == 150.0f && p7.pid_i[0] == 90.0f &&
+    CHECK(p3.rate[0] == 60.0f && p3.rate[2] == 55.0f && p3.pid_p[0] == 44.0f &&
+              p3.pid_p[2] == 70.0f && p3.pid_i[2] == 16.0f && p3.pid_d[2] == 45.0f &&
+              p3.yaw_lpf_hz == 150.0f && p3.pid_ff[1] == 105.0f && p3.d_min[1] == 34.0f &&
+              p3.tpa_rate_pct == 60.0f && p3.dterm_lpf_max_hz == 145.0f &&
+              p3.feedforward_smooth_pct == 35.0f && p3.feedforward_jitter == 9.0f &&
+              p3.feedforward_boost == 10.0f,
+          "T-210 3in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p7.rate[0] == 55.0f && p7.pid_p[2] == 72.0f && p7.pid_d[2] == 45.0f &&
+              p7.yaw_lpf_hz == 150.0f && p7.pid_i[0] == 90.0f && p7.pid_i[2] == 18.0f &&
               p7.pid_ff[0] == 130.0f && p7.d_min[1] == 40.0f &&
               p7.gyro_lpf_max_hz == 400.0f && p7.dterm_lpf_max_hz == 140.0f,
-          "T-191/T-195 7in expected PID/rates/FF/D_MIN/TPA/filters");
-    CHECK(p5.rate[0] == 67.0f && p5.pid_p[0] == 45.0f && p5.pid_p[2] == 50.0f &&
-              p5.pid_i[2] == 20.0f && p5.pid_d[2] == 12.0f && p5.yaw_lpf_hz == 120.0f &&
+          "T-210 7in expected PID/rates/FF/D_MIN/TPA/filters");
+    CHECK(p5.rate[0] == 67.0f && p5.pid_p[0] == 45.0f && p5.pid_p[2] == 56.0f &&
+              p5.pid_i[2] == 18.0f && p5.pid_d[2] == 35.0f && p5.yaw_lpf_hz == 140.0f &&
               p5.pid_ff[0] == 120.0f && p5.d_min[0] == 30.0f &&
-              p5.dterm_lpf_max_hz == 150.0f,
-          "T-191/T-195 5in baseline profile (yaw P50/D12/LPF120)");
+              p5.dterm_lpf_max_hz == 150.0f && p5.feedforward_smooth_pct == 30.0f &&
+              p5.feedforward_jitter == 8.0f && p5.feedforward_boost == 12.0f,
+          "T-210 5in baseline profile (yaw P56/I18/D35/LPF140, FF 30/8/12)");
     CHECK(pun.rate[0] == p5.rate[0] && pun.pid_p[0] == p5.pid_p[0] &&
               pun.pid_i[2] == p5.pid_i[2] && pun.pid_ff[0] == p5.pid_ff[0],
           "T-191 unknown craft_name equals 5in baseline");
     CHECK(p3.rate[0] != p5.rate[0] && p7.rate[0] != p5.rate[0] &&
-              p3.pid_i[2] != p5.pid_i[2] && p7.pid_i[2] != p5.pid_i[2] &&
+              p3.pid_i[2] != p5.pid_i[2] && p7.pid_p[2] != p5.pid_p[2] &&
               p3.dterm_lpf_max_hz != p5.dterm_lpf_max_hz &&
               p7.gyro_lpf_max_hz != p5.gyro_lpf_max_hz,
           "T-191 classes 3/5/7 give different profiles");
@@ -449,9 +452,9 @@ static void test_class_profiles(void) {
      * и x0.5 фильтров gyro) в CR и BF. */
     CHECK(read_applied_profile("FuckPV 3in", 0.16f, 100.0f, &t3),
           "T-191 backend applies 3in profile with legacy tune");
-    CHECK(t3.pid_p[0] == 100.0f && t3.pid_p[1] == 52.0f &&
+    CHECK(t3.pid_p[0] == 88.0f && t3.pid_p[1] == 46.0f &&
               t3.gyro_lpf_min_hz == 125.0f && t3.gyro_lpf_max_hz == 250.0f,
-          "T-191 legacy tune applied identically by backend (3in x2/x0.5)");
+          "T-210 legacy tune applied identically by backend (3in x2/x0.5)");
 }
 
 int main(void) {
