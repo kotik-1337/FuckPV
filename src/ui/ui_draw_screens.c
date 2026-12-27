@@ -53,40 +53,89 @@ static void ui_top_scan(ui_ctx *ctx) {
     ui_d_hline(ctx, 0.0f, 2.0f, 1280.0f, 1.0f, UI_COL_LINE, UI_LAYER_BG + 1u);
 }
 
-static const char *preset_auw_str(uint32_t id) {
-    switch (id % 3u) {
-    case 0u:
-        return "275 g";
-    case 1u:
-        return "600 g";
-    default:
-        return "940 g";
+/* T-206: значения пресета из динамического списка (или legacy fallback). */
+static const char *preset_auw_str(struct ui_ctx *ctx, uint32_t id, char *buf, size_t cap) {
+    int known = 0;
+    uint32_t g = ui_preset_auw_g(ctx, id, &known);
+    if (known && g > 0u) {
+        snprintf(buf, cap, "%u g", (unsigned)g);
+        return buf;
     }
+    return "—";
 }
-static const char *preset_tw_str(uint32_t id) {
-    switch (id % 3u) {
-    case 0u:
-        return "≈5.6";
-    case 1u:
-        return "9.3";
-    default:
-        return "≈5.2";
+static const char *preset_tw_str(struct ui_ctx *ctx, uint32_t id) {
+    if (!ctx || !ctx->preset_loaded) {
+        switch (id % 3u) {
+        case 0u:
+            return "≈5.6";
+        case 1u:
+            return "9.3";
+        default:
+            return "≈5.2";
+        }
     }
-}
-static const char *preset_time_str(uint32_t id) {
-    switch (id % 3u) {
-    case 0u:
-        return "—";
-    case 1u:
-        return "~3.0 min";
-    default:
-        return "—";
+    {
+        const ui_preset_desc *d = ui_presets_get(ctx, id);
+        if (!d)
+            return "—";
+        if (strcmp(d->id, "drone_3_cinewhoop") == 0)
+            return "≈5.6";
+        if (strcmp(d->id, "drone_5_freestyle") == 0)
+            return "9.3";
+        if (strcmp(d->id, "drone_7_longrange") == 0)
+            return "≈5.2";
     }
+    return "—";
 }
-/* T-174: имя уровня из динамического списка (метаданные levels/). */
+static const char *preset_time_str(struct ui_ctx *ctx, uint32_t id) {
+    if (!ctx || !ctx->preset_loaded) {
+        switch (id % 3u) {
+        case 1u:
+            return "~3.0 min";
+        default:
+            return "—";
+        }
+    }
+    {
+        const ui_preset_desc *d = ui_presets_get(ctx, id);
+        if (d && strcmp(d->id, "drone_5_freestyle") == 0)
+            return "~3.0 min";
+    }
+    return "—";
+}
+/* T-174/T-206: имя уровня из динамического списка с локализацией RU/EN
+ * и fallback на общее name (старые уровни без локализованных полей). */
+static const char *ui_level_name_lang(struct ui_ctx *ctx, uint32_t id) {
+    const ui_level_desc *d = ui_levels_get(ctx, id);
+    if (!d)
+        return ui_tr(ctx, "levels.unknown");
+    if (ctx->lang == UI_LANG_EN) {
+        if (d->name_en[0])
+            return d->name_en;
+        if (d->name[0])
+            return d->name;
+    } else {
+        if (d->name_ru[0])
+            return d->name_ru;
+        if (d->name[0])
+            return d->name;
+    }
+    return ui_tr(ctx, "levels.unknown");
+}
 static const char *ui_level_name(struct ui_ctx *ctx, uint32_t id) {
-    const char *n = ui_levels_name(ctx, id);
-    return n ? n : ui_tr(ctx, "levels.unknown");
+    return ui_level_name_lang(ctx, id);
+}
+static const char *ui_level_desc_lang(struct ui_ctx *ctx, const ui_level_desc *d) {
+    if (!d)
+        return "";
+    if (ctx->lang == UI_LANG_EN) {
+        if (d->description_en[0])
+            return d->description_en;
+        return d->description;
+    }
+    if (d->description_ru[0])
+        return d->description_ru;
+    return d->description;
 }
 
 /* ------------------------------------------------------------------ MAIN */
@@ -133,17 +182,20 @@ void ui_d_screen_main(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in 
     ui_d_text(ctx, 684.0f, 124.0f, ui_tr(ctx, "preset.active"), 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
     ui_d_text(ctx, 684.0f + ui_d_text_width_virtual(ctx, ui_tr(ctx, "preset.active"), 1) + 8.0f,
               124.0f, "/ PRESET", 1, UI_COL_DIM, UI_LAYER_CONTENT, 0);
-    ui_d_text(ctx, 684.0f, 162.0f, ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)), 0,
+    ui_d_text(ctx, 684.0f, 162.0f, ui_preset_display_name(ctx, st->drone_preset_id), 0,
               UI_COL_AMBER, UI_LAYER_CONTENT, 1);
-    ui_d_text_clip(ctx, 684.0f, 198.0f, 500.0f, ui_tr(ctx, ui_preset_sub_key(st->drone_preset_id)),
+    ui_d_text_clip(ctx, 684.0f, 198.0f, 500.0f, ui_preset_display_sub(ctx, st->drone_preset_id),
                    1, UI_COL_DIM, UI_LAYER_CONTENT, 0, 0u, NULL);
     ui_d_hline(ctx, 684.0f, 230.0f, 504.0f, 1.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-    ui_d_kv(ctx, 684.0f, 244.0f, 504.0f, ui_tr(ctx, "preset.auw"),
-            preset_auw_str(st->drone_preset_id), UI_COL_HI, 0);
+    {
+        char auw_buf[24];
+        ui_d_kv(ctx, 684.0f, 244.0f, 504.0f, ui_tr(ctx, "preset.auw"),
+                preset_auw_str(ctx, st->drone_preset_id, auw_buf, sizeof(auw_buf)), UI_COL_HI, 0);
+    }
     ui_d_kv(ctx, 684.0f, 280.0f, 504.0f, ui_tr(ctx, "preset.tw"),
-            preset_tw_str(st->drone_preset_id), UI_COL_HI, 0);
+            preset_tw_str(ctx, st->drone_preset_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 684.0f, 316.0f, 504.0f, ui_tr(ctx, "preset.time_mix"),
-            preset_time_str(st->drone_preset_id), UI_COL_HI, 0);
+            preset_time_str(ctx, st->drone_preset_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 684.0f, 352.0f, 504.0f, ui_tr(ctx, "preset.level"),
             ui_level_name(ctx, st->level_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 684.0f, 388.0f, 504.0f, ui_tr(ctx, "preset.input"),
@@ -175,43 +227,64 @@ void ui_d_screen_levels(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
     ui_d_text(ctx, 92.0f + ui_d_text_width_virtual(ctx, ui_tr(ctx, "levels.preset"), 1) + 8.0f,
               118.0f, "/ PRESET", 1, UI_COL_DIM, UI_LAYER_CONTENT, 0);
     /* T-097 (PP1): no "SELECTED" plate; card height shrinks to wrapped text. */
-    for (i = 0u; i < 3u; i++) {
-        int ls = ui_text_wrap_lines(ctx, ui_tr(ctx, ui_preset_sub_key(i)), 304.0f, 1);
-        int lm = ui_text_wrap_lines(ctx, ui_tr(ctx, ui_preset_meta_key(i)), 304.0f, 1);
-        float h = 46.0f + (float)(ls + lm) * 18.0f;
-        if (h > card_h)
-            card_h = h;
-    }
-    if (card_h < 72.0f)
-        card_h = 72.0f;
-    if (card_h > 110.0f)
-        card_h = 110.0f;
-    step = card_h + 12.0f;
-    for (i = 0u; i < 3u; i++) {
-        float y = 150.0f + (float)i * step;
-        int sel = ((uint32_t)st->preset_cursor == i);
-        int hov = ui_hit_hovered(ctx, 0x1100u + i);
-        const char *subs = ui_tr(ctx, ui_preset_sub_key(i));
-        const char *meta = ui_tr(ctx, ui_preset_meta_key(i));
-        int lm = ui_text_wrap_lines(ctx, meta, 304.0f, 1);
-        float meta_y = y + card_h - 8.0f - (float)lm * 18.0f;
-        ui_hit *h;
-        if (sel) {
-            ui_d_quad(ctx, 84.0f, y, 340.0f, card_h, UI_COL_PANEL2, UI_LAYER_CONTENT);
-            ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 2.0f, UI_COL_AMBER, UI_LAYER_CONTENT + 1u);
-        } else if (hov) {
-            ui_d_quad(ctx, 84.0f, y, 340.0f, card_h, UI_COL_BG2, UI_LAYER_CONTENT);
-            ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 1.0f, UI_COL_LINE2, UI_LAYER_CONTENT + 1u);
-        } else {
-            ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 1.0f, UI_COL_LINE, UI_LAYER_CONTENT);
+    {
+        uint32_t slots = ui_preset_slots(ctx);
+        uint32_t pvis = 3u;
+        uint32_t first = (uint32_t)ctx->preset_scroll;
+        if (first >= slots)
+            first = 0u;
+        for (i = 0u; i < slots; i++) {
+            int ls = ui_text_wrap_lines(ctx, ui_preset_display_sub(ctx, i), 304.0f, 1);
+            int lm = ui_text_wrap_lines(ctx, ui_preset_display_meta(ctx, i), 304.0f, 1);
+            float h = 46.0f + (float)(ls + lm) * 18.0f;
+            if (h > card_h)
+                card_h = h;
         }
-        ui_d_text_clip(ctx, 100.0f, y + 8.0f, 304.0f, ui_tr(ctx, ui_preset_name_key(i)), 0,
-                       sel ? UI_COL_AMBER : UI_COL_HI, UI_LAYER_CONTENT + 1u, 1, 0u, NULL);
-        ui_d_text_wrap(ctx, 100.0f, y + 34.0f, 304.0f, subs, 1, UI_COL_HI, UI_LAYER_CONTENT + 1u,
-                       0);
-        ui_d_text_wrap(ctx, 100.0f, meta_y, 304.0f, meta, 1, UI_COL_DIM, UI_LAYER_CONTENT + 1u, 0);
-        h = ui_d_hit(ctx, 0x1100u + i, UI_HIT_ROW, (uint16_t)i, 1, 0u, 84.0f, y, 340.0f, card_h);
-        (void)h;
+        if (card_h < 72.0f)
+            card_h = 72.0f;
+        if (card_h > 110.0f)
+            card_h = 110.0f;
+        step = card_h + 12.0f;
+        if (slots == 0u) {
+            ui_d_text_wrap(ctx, 100.0f, 150.0f, 304.0f, ui_tr(ctx, "levels.presets_empty"), 1,
+                           UI_COL_DIM, UI_LAYER_CONTENT, 0);
+        }
+        for (i = 0u; i < pvis && first + i < slots; i++) {
+            uint32_t idx = first + i;
+            float y = 150.0f + (float)i * step;
+            int sel = ((uint32_t)st->preset_cursor == idx);
+            int hov = ui_hit_hovered(ctx, 0x1100u + idx);
+            const char *subs = ui_preset_display_sub(ctx, idx);
+            const char *meta = ui_preset_display_meta(ctx, idx);
+            int lm = ui_text_wrap_lines(ctx, meta, 304.0f, 1);
+            float meta_y = y + card_h - 8.0f - (float)lm * 18.0f;
+            ui_hit *h;
+            if (sel) {
+                ui_d_quad(ctx, 84.0f, y, 340.0f, card_h, UI_COL_PANEL2, UI_LAYER_CONTENT);
+                ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 2.0f, UI_COL_AMBER,
+                             UI_LAYER_CONTENT + 1u);
+            } else if (hov) {
+                ui_d_quad(ctx, 84.0f, y, 340.0f, card_h, UI_COL_BG2, UI_LAYER_CONTENT);
+                ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 1.0f, UI_COL_LINE2,
+                             UI_LAYER_CONTENT + 1u);
+            } else {
+                ui_d_outline(ctx, 84.0f, y, 340.0f, card_h, 1.0f, UI_COL_LINE, UI_LAYER_CONTENT);
+            }
+            ui_d_text_clip(ctx, 100.0f, y + 8.0f, 304.0f, ui_preset_display_name(ctx, idx), 0,
+                           sel ? UI_COL_AMBER : UI_COL_HI, UI_LAYER_CONTENT + 1u, 1, 0u, NULL);
+            ui_d_text_wrap(ctx, 100.0f, y + 34.0f, 304.0f, subs, 1, UI_COL_HI,
+                           UI_LAYER_CONTENT + 1u, 0);
+            ui_d_text_wrap(ctx, 100.0f, meta_y, 304.0f, meta, 1, UI_COL_DIM,
+                           UI_LAYER_CONTENT + 1u, 0);
+            h = ui_d_hit(ctx, 0x1100u + idx, UI_HIT_ROW, (uint16_t)idx, 1, 0u, 84.0f, y, 340.0f,
+                         card_h);
+            (void)h;
+        }
+        if (slots > pvis) {
+            ui_d_scrollbar(ctx, 426.0f, 150.0f, 16.0f, 3.0f * card_h + 24.0f,
+                           (uint16_t)ctx->preset_scroll, (uint16_t)pvis, (uint16_t)slots, 0x1600u,
+                           UI_SCROLL_PRESETS);
+        }
     }
     note_y = 150.0f + 2.0f * step + card_h + 14.0f;
     ui_d_text_wrap(ctx, 92.0f, note_y, 324.0f, ui_tr(ctx, "levels.preset_note"), 1, UI_COL_DIM,
@@ -225,6 +298,8 @@ void ui_d_screen_levels(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
         uint32_t total = ui_levels_count(ctx);
         uint32_t first = (uint32_t)st->scroll;
         char cnt[48];
+        if (first >= total && total > 0u)
+            first = total - 1u;
         if (total == 0u) {
             ui_d_text_wrap(ctx, 506.0f, 160.0f, 660.0f, ui_tr(ctx, "levels.empty"), 1, UI_COL_DIM,
                            UI_LAYER_CONTENT, 0);
@@ -239,8 +314,8 @@ void ui_d_screen_levels(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
             float y = 150.0f + (float)i * 190.0f;
             int sel = (st->focus == (uint16_t)idx);
             int hov = ui_hit_hovered(ctx, 0x1200u + idx) || ui_hit_hovered(ctx, 0x1300u + idx);
-            const char *nk = (ld && ld->name[0]) ? ld->name : ui_tr(ctx, "levels.unknown");
-            const char *sk = (ld && ld->description[0]) ? ld->description : "";
+            const char *nk = ui_level_name_lang(ctx, idx);
+            const char *sk = ld ? ui_level_desc_lang(ctx, ld) : "";
             int dlev = ld ? (int)ld->difficulty : 0;
             int di;
             if (sel) {
@@ -274,8 +349,9 @@ void ui_d_screen_levels(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
                           UI_LAYER_CONTENT + 1u);
             }
             if (sel) {
+                /* T-206: ENTER -> FLY всегда жёлтый, ховер не меняет цвет на белый. */
                 ui_d_text_align(ctx, 900.0f, y + 14.0f, 244.0f, ui_tr(ctx, "levels.fly_tag"), 1,
-                                hov ? UI_COL_HI : UI_COL_AMBER, UI_LAYER_CONTENT + 2u, 0, 2);
+                                UI_COL_AMBER, UI_LAYER_CONTENT + 2u, 0, 2);
             }
             ui_d_hit(ctx, 0x1200u + idx, UI_HIT_ROW, (uint16_t)idx, 0, (uint16_t)idx, 486.0f, y,
                      704.0f, 170.0f);
@@ -283,6 +359,10 @@ void ui_d_screen_levels(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
                 ui_d_hit(ctx, 0x1300u + idx, UI_HIT_ACTION, (uint16_t)idx, 0, (uint16_t)idx,
                          980.0f, y + 8.0f, 180.0f, 26.0f);
             }
+        }
+        if (total > 2u) {
+            ui_d_scrollbar(ctx, 1192.0f, 150.0f, 18.0f, 360.0f, (uint16_t)st->scroll, 2u,
+                           (uint16_t)total, 0x1400u, UI_SCROLL_LEVELS);
         }
     }
     ui_d_text_wrap(ctx, 488.0f, 560.0f, 700.0f, ui_tr(ctx, "levels.note"), 1, UI_COL_DIM,
@@ -371,20 +451,23 @@ void ui_d_screen_garage(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
     ui_d_text(ctx, 824.0f, 142.0f, ui_tr(ctx, "garage.summary"), 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
     ui_d_text(ctx, 824.0f + ui_d_text_width_virtual(ctx, ui_tr(ctx, "garage.summary"), 1) + 8.0f,
               142.0f, "/ SUMMARY", 1, UI_COL_DIM, UI_LAYER_CONTENT, 0);
-    ui_d_kv(ctx, 824.0f, 186.0f, 368.0f, ui_tr(ctx, "garage.auw"),
-            preset_auw_str(st->drone_preset_id), UI_COL_HI, 0);
+    {
+        char auw_buf[24];
+        ui_d_kv(ctx, 824.0f, 186.0f, 368.0f, ui_tr(ctx, "garage.auw"),
+                preset_auw_str(ctx, st->drone_preset_id, auw_buf, sizeof(auw_buf)), UI_COL_HI, 0);
+    }
     ui_d_kv(ctx, 824.0f, 224.0f, 368.0f, ui_tr(ctx, "garage.tw"),
-            preset_tw_str(st->drone_preset_id), UI_COL_HI, 0);
+            preset_tw_str(ctx, st->drone_preset_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 262.0f, 368.0f, ui_tr(ctx, "garage.hover"),
-            st->drone_preset_id % 3u == 1u ? "29.8 %" : "—", UI_COL_HI, 0);
+            (!ctx->preset_loaded && st->drone_preset_id % 3u == 1u) ? "29.8 %" : "—", UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 300.0f, 368.0f, ui_tr(ctx, "garage.peak_current"),
-            st->drone_preset_id % 3u == 1u ? "130 A" : "—", UI_COL_HI, 0);
+            (!ctx->preset_loaded && st->drone_preset_id % 3u == 1u) ? "130 A" : "—", UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 338.0f, 368.0f, ui_tr(ctx, "garage.flight_hover"),
-            st->drone_preset_id % 3u == 1u ? "8.8 min" : "—", UI_COL_HI, 0);
+            (!ctx->preset_loaded && st->drone_preset_id % 3u == 1u) ? "8.8 min" : "—", UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 376.0f, 368.0f, ui_tr(ctx, "garage.flight_mixed"),
-            preset_time_str(st->drone_preset_id), UI_COL_HI, 0);
+            preset_time_str(ctx, st->drone_preset_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 414.0f, 368.0f, ui_tr(ctx, "garage.disk"),
-            st->drone_preset_id % 3u == 1u ? "1.01 g/cm²" : "—", UI_COL_HI, 0);
+            (!ctx->preset_loaded && st->drone_preset_id % 3u == 1u) ? "1.01 g/cm²" : "—", UI_COL_HI, 0);
     ui_d_kv(ctx, 824.0f, 452.0f, 368.0f, ui_tr(ctx, "garage.status"), ui_tr(ctx, "garage.can_fly"),
             UI_COL_OK, 0);
     ui_d_text_wrap(ctx, 824.0f, 506.0f, 368.0f, ui_tr(ctx, "garage.postmvp_note"), 1, UI_COL_DIM,
@@ -511,7 +594,7 @@ void ui_d_screen_flight(struct ui_ctx *ctx, const ui_state *st, const ui_frame_i
         b1[0] = '\0';
         ui_cat(b1, sizeof(b1), ui_level_name(ctx, st->level_id));
         ui_cat(b1, sizeof(b1), " / ");
-        ui_cat(b1, sizeof(b1), ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)));
+        ui_cat(b1, sizeof(b1), ui_preset_display_name(ctx, st->drone_preset_id));
         ui_d_text_clip(ctx, bar_x + 26.0f * hs, ty, 560.0f * hs, b1, 1, bar_hi,
                        UI_LAYER_HEADER + 1u, 0, 0u, NULL);
         b2[0] = '\0';
@@ -614,7 +697,7 @@ void ui_d_screen_pause(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in
         sub[0] = '\0';
         ui_cat(sub, sizeof(sub), ui_level_name(ctx, st->level_id));
         ui_cat(sub, sizeof(sub), " · ");
-        ui_cat(sub, sizeof(sub), ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)));
+        ui_cat(sub, sizeof(sub), ui_preset_display_name(ctx, st->drone_preset_id));
         ui_cat(sub, sizeof(sub), " · ");
         ui_cat(sub, sizeof(sub), ui_tr(ctx, "app.mode_free"));
         ui_d_text_wrap(ctx, 418.0f, 178.0f, 444.0f, sub, 1, UI_COL_DIM, UI_LAYER_CONTENT, 0);
@@ -853,7 +936,7 @@ void ui_d_screen_results(struct ui_ctx *ctx, const ui_state *st, const ui_frame_
     ui_d_kv(ctx, 864.0f, 154.0f, 324.0f, ui_tr(ctx, "results.race"),
             ui_level_name(ctx, st->level_id), UI_COL_HI, 0);
     ui_d_kv(ctx, 864.0f, 192.0f, 324.0f, ui_tr(ctx, "results.drone"),
-            ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)), UI_COL_HI, 0);
+            ui_preset_display_name(ctx, st->drone_preset_id), UI_COL_HI, 0);
     b1[0] = '\0';
     if (r) {
         (void)ui_fmt_fixed(b1, sizeof(b1), r->energy_wh, 1);
@@ -976,7 +1059,7 @@ void ui_d_screen_records(struct ui_ctx *ctx, const ui_state *st, const ui_frame_
             ui_d_text_clip(ctx, 1010.0f, y + 16.0f, 170.0f,
                            rec && rec->drone_name[0]
                                ? rec->drone_name
-                               : ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)),
+                               : ui_preset_display_name(ctx, st->drone_preset_id),
                            1, dim, UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
         }
         ui_d_hit(ctx, 0x7100u + (uint32_t)i, UI_HIT_ROW, (uint16_t)i, 0, (uint16_t)i, 88.0f, y,

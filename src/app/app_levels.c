@@ -371,9 +371,21 @@ static void yaml_parse(const char *text, app_level_info *it) {
             } else if (strcmp(key, "name") == 0) {
                 yaml_unquote(val);
                 copy_str(it->name, sizeof(it->name), val);
+            } else if (strcmp(key, "name_ru") == 0) {
+                yaml_unquote(val);
+                copy_str(it->name_ru, sizeof(it->name_ru), val);
+            } else if (strcmp(key, "name_en") == 0) {
+                yaml_unquote(val);
+                copy_str(it->name_en, sizeof(it->name_en), val);
             } else if (strcmp(key, "description") == 0) {
                 yaml_unquote(val);
                 copy_str(it->description, sizeof(it->description), val);
+            } else if (strcmp(key, "description_ru") == 0) {
+                yaml_unquote(val);
+                copy_str(it->description_ru, sizeof(it->description_ru), val);
+            } else if (strcmp(key, "description_en") == 0) {
+                yaml_unquote(val);
+                copy_str(it->description_en, sizeof(it->description_en), val);
             } else if (strcmp(key, "mode") == 0) {
                 yaml_unquote(val);
                 copy_str(it->mode, sizeof(it->mode), val);
@@ -479,6 +491,45 @@ static int find_mtlvl(const char *level_dir, const char *id, const char *dirname
     return 0;
 }
 
+/* T-206: локализация из sidecar level.i18n.json (не меняет source_hash
+ * level.json/.mtlvl). Ключи: name_ru/name_en/description_ru/description_en
+ * (в корне или в объекте meta). */
+static void fill_i18n_sidecar(const char *level_dir, app_level_info *it) {
+    char p[1200];
+    char *text;
+    const char *ms = NULL;
+    const char *me = NULL;
+    if (!app_paths_join(p, sizeof(p), level_dir, "level.i18n.json"))
+        return;
+    text = read_text(p, 256u * 1024u);
+    if (!text)
+        return;
+    if (json_find_meta(text, &ms, &me)) {
+        if (!it->name_ru[0])
+            (void)json_get_str(ms, me, "name_ru", it->name_ru, sizeof(it->name_ru));
+        if (!it->name_en[0])
+            (void)json_get_str(ms, me, "name_en", it->name_en, sizeof(it->name_en));
+        if (!it->description_ru[0])
+            (void)json_get_str(ms, me, "description_ru", it->description_ru,
+                               sizeof(it->description_ru));
+        if (!it->description_en[0])
+            (void)json_get_str(ms, me, "description_en", it->description_en,
+                               sizeof(it->description_en));
+    } else {
+        if (!it->name_ru[0])
+            (void)json_get_str(text, NULL, "name_ru", it->name_ru, sizeof(it->name_ru));
+        if (!it->name_en[0])
+            (void)json_get_str(text, NULL, "name_en", it->name_en, sizeof(it->name_en));
+        if (!it->description_ru[0])
+            (void)json_get_str(text, NULL, "description_ru", it->description_ru,
+                               sizeof(it->description_ru));
+        if (!it->description_en[0])
+            (void)json_get_str(text, NULL, "description_en", it->description_en,
+                               sizeof(it->description_en));
+    }
+    free(text);
+}
+
 static void fill_meta(const char *level_dir, const char *dirname, app_level_info *it) {
     char p[1200];
     char *text = NULL;
@@ -486,6 +537,10 @@ static void fill_meta(const char *level_dir, const char *dirname, app_level_info
     it->id[0] = '\0';
     it->name[0] = '\0';
     it->description[0] = '\0';
+    it->name_ru[0] = '\0';
+    it->name_en[0] = '\0';
+    it->description_ru[0] = '\0';
+    it->description_en[0] = '\0';
     it->mode[0] = '\0';
     it->tags[0] = '\0';
     it->difficulty = 0;
@@ -500,6 +555,12 @@ static void fill_meta(const char *level_dir, const char *dirname, app_level_info
             (void)json_get_str(ms, me, "name", it->name, sizeof(it->name));
             (void)json_get_str(ms, me, "description", it->description,
                                sizeof(it->description));
+            (void)json_get_str(ms, me, "name_ru", it->name_ru, sizeof(it->name_ru));
+            (void)json_get_str(ms, me, "name_en", it->name_en, sizeof(it->name_en));
+            (void)json_get_str(ms, me, "description_ru", it->description_ru,
+                               sizeof(it->description_ru));
+            (void)json_get_str(ms, me, "description_en", it->description_en,
+                               sizeof(it->description_en));
             (void)json_get_str(ms, me, "mode", it->mode, sizeof(it->mode));
             (void)json_get_int(ms, me, "difficulty", &it->difficulty);
             if (it->difficulty < 0)
@@ -526,6 +587,14 @@ static void fill_meta(const char *level_dir, const char *dirname, app_level_info
             copy_str(it->name, sizeof(it->name), y.name);
         if (y.description[0] && !it->description[0])
             copy_str(it->description, sizeof(it->description), y.description);
+        if (y.name_ru[0] && !it->name_ru[0])
+            copy_str(it->name_ru, sizeof(it->name_ru), y.name_ru);
+        if (y.name_en[0] && !it->name_en[0])
+            copy_str(it->name_en, sizeof(it->name_en), y.name_en);
+        if (y.description_ru[0] && !it->description_ru[0])
+            copy_str(it->description_ru, sizeof(it->description_ru), y.description_ru);
+        if (y.description_en[0] && !it->description_en[0])
+            copy_str(it->description_en, sizeof(it->description_en), y.description_en);
         if (y.mode[0] && !it->mode[0])
             copy_str(it->mode, sizeof(it->mode), y.mode);
         if (y.tags[0] && !it->tags[0])
@@ -533,12 +602,47 @@ static void fill_meta(const char *level_dir, const char *dirname, app_level_info
         if (y.difficulty > 0 && it->difficulty == 0)
             it->difficulty = y.difficulty;
     }
+    fill_i18n_sidecar(level_dir, it);
     if (!it->id[0])
         copy_str(it->id, sizeof(it->id), dirname);
     if (!it->name[0])
         copy_str(it->name, sizeof(it->name), it->id);
     if (!it->mode[0])
         copy_str(it->mode, sizeof(it->mode), "freestyle");
+}
+
+const char *app_levels_name_lang(const app_level_info *it, int lang_en) {
+    if (!it)
+        return "";
+    if (lang_en) {
+        if (it->name_en[0])
+            return it->name_en;
+        if (it->name[0])
+            return it->name;
+    } else {
+        if (it->name_ru[0])
+            return it->name_ru;
+        if (it->name[0])
+            return it->name;
+    }
+    return it->id;
+}
+
+const char *app_levels_desc_lang(const app_level_info *it, int lang_en) {
+    if (!it)
+        return "";
+    if (lang_en) {
+        if (it->description_en[0])
+            return it->description_en;
+        if (it->description[0])
+            return it->description;
+    } else {
+        if (it->description_ru[0])
+            return it->description_ru;
+        if (it->description[0])
+            return it->description;
+    }
+    return "";
 }
 
 static int cmp_levels(const void *a, const void *b) {

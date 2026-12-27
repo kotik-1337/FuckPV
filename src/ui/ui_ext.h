@@ -90,6 +90,10 @@ typedef struct {
     char id[64];
     char name[160];
     char description[512];
+    char name_ru[160];
+    char name_en[160];
+    char description_ru[512];
+    char description_en[512];
     char mode[40];
     uint8_t difficulty;
     uint8_t reserved[3];
@@ -99,6 +103,26 @@ void ui_levels_set(struct ui_ctx *ctx, const ui_level_desc *levels, uint32_t cou
 uint32_t ui_levels_count(const struct ui_ctx *ctx);
 const ui_level_desc *ui_levels_get(const struct ui_ctx *ctx, uint32_t index);
 const char *ui_levels_name(const struct ui_ctx *ctx, uint32_t index);
+
+/* T-206: динамический список пресетов дрона из presets/ (аналог уровней).
+ * Если ui_presets_set не вызывался, UI сохраняет legacy-список из 3 пресетов
+ * (3"/5" freestyle/7" longrange) для обратной совместимости unit-тестов. */
+#define UI_EXT_MAX_PRESETS 32
+typedef struct {
+    char id[64];
+    char name[160];
+    char subtitle[192];
+    char meta_ru[160];
+    char meta_en[160];
+    uint16_t auw_g;
+    uint8_t tx_power_dbm;
+    uint8_t reserved[3];
+} ui_preset_desc;
+
+void ui_presets_set(struct ui_ctx *ctx, const ui_preset_desc *presets, uint32_t count);
+uint32_t ui_presets_count(const struct ui_ctx *ctx);
+const ui_preset_desc *ui_presets_get(const struct ui_ctx *ctx, uint32_t index);
+const char *ui_presets_name(const struct ui_ctx *ctx, uint32_t index);
 
 #ifdef __cplusplus
 }

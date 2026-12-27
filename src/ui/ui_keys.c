@@ -36,6 +36,96 @@ const char *ui_preset_meta_key(uint32_t preset_id) {
     }
 }
 
+/* T-206: слоты пресетов — динамический список из presets/ после ui_presets_set,
+ * иначе legacy 3 пресета (обратная совместимость существующих тестов). */
+uint32_t ui_preset_slots(const struct ui_ctx *ctx) {
+    if (!ctx || !ctx->preset_loaded)
+        return 3u;
+    return ctx->preset_count;
+}
+
+const char *ui_preset_display_name(const struct ui_ctx *ctx, uint32_t preset_id) {
+    if (ctx && ctx->preset_loaded) {
+        const ui_preset_desc *d = ui_presets_get(ctx, preset_id);
+        if (d && d->name[0])
+            return d->name;
+        if (d && d->id[0])
+            return d->id;
+        return ui_tr(ctx, "preset.unknown");
+    }
+    return ui_tr(ctx, ui_preset_name_key(preset_id));
+}
+
+const char *ui_preset_display_sub(const struct ui_ctx *ctx, uint32_t preset_id) {
+    if (ctx && ctx->preset_loaded) {
+        const ui_preset_desc *d = ui_presets_get(ctx, preset_id);
+        if (d && d->subtitle[0])
+            return d->subtitle;
+        return "";
+    }
+    return ui_tr(ctx, ui_preset_sub_key(preset_id));
+}
+
+const char *ui_preset_display_meta(const struct ui_ctx *ctx, uint32_t preset_id) {
+    if (ctx && ctx->preset_loaded) {
+        const ui_preset_desc *d = ui_presets_get(ctx, preset_id);
+        if (!d)
+            return "";
+        if (ctx->lang == UI_LANG_EN)
+            return d->meta_en[0] ? d->meta_en : d->meta_ru;
+        return d->meta_ru[0] ? d->meta_ru : d->meta_en;
+    }
+    return ui_tr(ctx, ui_preset_meta_key(preset_id));
+}
+
+uint8_t ui_preset_tx_dbm(const struct ui_ctx *ctx, uint32_t preset_id, int *known) {
+    if (known)
+        *known = 0;
+    if (ctx && ctx->preset_loaded) {
+        const ui_preset_desc *d = ui_presets_get(ctx, preset_id);
+        if (d && d->tx_power_dbm >= 23u && d->tx_power_dbm <= 30u) {
+            if (known)
+                *known = 1;
+            return d->tx_power_dbm;
+        }
+        return 27u;
+    }
+    if (known)
+        *known = 1;
+    switch (preset_id % 3u) {
+    case 0u:
+        return 23u;
+    case 1u:
+        return 27u;
+    default:
+        return 30u;
+    }
+}
+
+uint32_t ui_preset_auw_g(const struct ui_ctx *ctx, uint32_t preset_id, int *known) {
+    if (known)
+        *known = 0;
+    if (ctx && ctx->preset_loaded) {
+        const ui_preset_desc *d = ui_presets_get(ctx, preset_id);
+        if (d && d->auw_g > 0u) {
+            if (known)
+                *known = 1;
+            return d->auw_g;
+        }
+        return 0u;
+    }
+    if (known)
+        *known = 1;
+    switch (preset_id % 3u) {
+    case 0u:
+        return 275u;
+    case 1u:
+        return 600u;
+    default:
+        return 940u;
+    }
+}
+
 void ui_tab_menu_labels(int menu, const char **keys, int *count) {
     static const char *set_keys[6] = {"set.tab.ui",    "set.tab.gfx",  "set.tab.input",
                                       "set.tab.drone", "set.tab.a11y", "set.tab.sys"};
@@ -99,8 +189,12 @@ static void ui_activate_row(ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
             (void)ui_open_modal(ctx, st, UI_MODAL_CONFIRM_QUIT_APP, tick);
         break;
     case UI_SCREEN_LEVELS:
+        if (ui_preset_slots(ctx) == 0u)
+            break;
         st->level_id = st->focus;
-        st->drone_preset_id = st->preset_cursor % 3u;
+        if (st->preset_cursor >= ui_preset_slots(ctx))
+            st->preset_cursor = ui_preset_slots(ctx) - 1u;
+        st->drone_preset_id = st->preset_cursor;
         ui_request(ctx, st, UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT, tick);
         ui_emit_event(ctx, UI_EVT_START_FLIGHT, st->level_id, st->drone_preset_id, tick);
         ctx->boot_active = 1u;
@@ -312,15 +406,15 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
             ui_focus_move(ctx, st, 1, tick);
         else if (key == UI_KEY_LEFT || key == UI_KEY_TAB_PREV || key == UI_KEY_TAB_NEXT) {
             int delta = (key == UI_KEY_LEFT || key == UI_KEY_TAB_PREV) ? -1 : 1;
-            int n = (int)st->preset_cursor + delta;
-            if (n < 0)
-                n = 2;
-            if (n > 2)
-                n = 0;
-            if ((uint32_t)n != st->preset_cursor) {
-                st->preset_cursor = (uint32_t)n;
-                st->state_rev++;
-                ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, (uint32_t)n, tick);
+            int slots = (int)ui_preset_slots(ctx);
+            if (slots > 0) {
+                int n = (int)st->preset_cursor + delta;
+                while (n < 0)
+                    n += slots;
+                while (n >= slots)
+                    n -= slots;
+                if (ui_preset_cursor_set(ctx, st, n, tick))
+                    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x2101u, st->preset_cursor, tick);
             }
         } else if (key == UI_KEY_CONFIRM || key == UI_KEY_RIGHT)
             ui_activate_row(ctx, st, tick);
@@ -341,14 +435,16 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         else if (key == UI_KEY_TAB_NEXT)
             ui_tab_cycle(ctx, st, 1, tick);
         else if (key == UI_KEY_LEFT || key == UI_KEY_RIGHT) {
-            int n = (int)st->preset_cursor + ((key == UI_KEY_RIGHT) ? 1 : -1);
-            if (n < 0)
-                n = 2;
-            if (n > 2)
-                n = 0;
-            st->preset_cursor = (uint32_t)n;
-            st->state_rev++;
-            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x0202u, (uint32_t)n, tick);
+            int slots = (int)ui_preset_slots(ctx);
+            if (slots > 0) {
+                int n = (int)st->preset_cursor + ((key == UI_KEY_RIGHT) ? 1 : -1);
+                while (n < 0)
+                    n += slots;
+                while (n >= slots)
+                    n -= slots;
+                if (ui_preset_cursor_set(ctx, st, n, tick))
+                    ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x0202u, st->preset_cursor, tick);
+            }
         } else if (key == UI_KEY_CONFIRM)
             ui_activate_row(ctx, st, tick);
         else if (key == UI_KEY_BACK)

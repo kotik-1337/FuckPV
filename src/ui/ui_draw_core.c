@@ -1178,7 +1178,7 @@ void ui_d_boot(ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     ui_d_panel(ctx, 360.0f, 180.0f, 560.0f, 360.0f);
     ui_d_text(ctx, 384.0f, 196.0f, ui_tr(ctx, "boot.title"), 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
     ui_d_text(ctx, 384.0f, 236.0f, ui_tr(ctx, "app.title"), 0, UI_COL_AMBER, UI_LAYER_CONTENT, 1);
-    ui_d_text(ctx, 384.0f, 266.0f, ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)), 1,
+    ui_d_text(ctx, 384.0f, 266.0f, ui_preset_display_name(ctx, st->drone_preset_id), 1,
               UI_COL_HI, UI_LAYER_CONTENT, 0);
     ui_d_well(ctx, 384.0f, 310.0f, 512.0f, 18.0f);
     if (fill_w > 0.0f)

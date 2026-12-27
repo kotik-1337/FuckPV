@@ -284,6 +284,16 @@
           "minLength": 1,
           "maxLength": 96
         },
+        "name_ru": {
+          "type": "string",
+          "maxLength": 96,
+          "description": "T-206: optional Russian display name for UI (fallback: name)."
+        },
+        "name_en": {
+          "type": "string",
+          "maxLength": 96,
+          "description": "T-206: optional English display name for UI (fallback: name)."
+        },
         "mode": {
           "enum": [
             "race",
@@ -303,6 +313,16 @@
         "description": {
           "type": "string",
           "maxLength": 2000
+        },
+        "description_ru": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "T-206: optional Russian UI description (fallback: description)."
+        },
+        "description_en": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "T-206: optional English UI description (fallback: description)."
         },
         "created": {
           "type": "string",

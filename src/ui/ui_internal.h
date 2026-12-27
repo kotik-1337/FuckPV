@@ -12,7 +12,7 @@
 #include <stddef.h>
 
 #define UI_HIT_MAX 64u
-#define UI_SCROLL_COUNT 4u
+#define UI_SCROLL_COUNT 6u
 #define UI_DOUBLE_CLICK_TICKS (400u * MT_TICK_HZ / 1000u)
 #define UI_DOUBLE_CLICK_DIST_PX 8
 #define UI_TIP_TEXT_CAP 192u
@@ -94,6 +94,9 @@ typedef enum {
 #define UI_SCROLL_SETTINGS 1u
 #define UI_SCROLL_LICENSES 2u
 #define UI_SCROLL_BINDINGS_AUX 3u
+/* T-206: прокрутка списков на экране LEVELS (уровни/пресеты). */
+#define UI_SCROLL_LEVELS 4u
+#define UI_SCROLL_PRESETS 5u
 
 typedef struct {
     int arrows;   /* 1 = value row with <- / -> zones */
@@ -360,6 +363,12 @@ struct ui_ctx {
     ui_level_desc levels[UI_MAX_LEVELS];
     uint32_t level_count;
 
+    /* T-206: динамический список пресетов дрона из presets/ (UI-local). */
+    ui_preset_desc presets[UI_EXT_MAX_PRESETS];
+    uint32_t preset_count;
+    uint8_t preset_loaded;
+    uint16_t preset_scroll;
+
     /* baseline facade */
     mt_tick_t facade_tick;
     uint8_t facade_cms;
@@ -407,6 +416,7 @@ void ui_focus_set(struct ui_ctx *ctx, ui_state *st, uint16_t new_focus, mt_tick_
 void ui_focus_move(struct ui_ctx *ctx, ui_state *st, int delta, mt_tick_t tick);
 void ui_focus_page(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick);
 uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab);
+int ui_preset_cursor_set(struct ui_ctx *ctx, ui_state *st, int n, mt_tick_t tick);
 void ui_tab_set(struct ui_ctx *ctx, ui_state *st, uint8_t new_tab, mt_tick_t tick);
 void ui_modal_content_info(ui_modal m, const char **title_key, const char **body_key,
                            const char **hint_key);
@@ -469,6 +479,13 @@ void ui_wheel_step(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick);
 const char *ui_preset_name_key(uint32_t preset_id);
 const char *ui_preset_sub_key(uint32_t preset_id);
 const char *ui_preset_meta_key(uint32_t preset_id);
+/* T-206: динамические/legacy-подписи пресетов и число слотов выбора. */
+uint32_t ui_preset_slots(const struct ui_ctx *ctx);
+const char *ui_preset_display_name(const struct ui_ctx *ctx, uint32_t preset_id);
+const char *ui_preset_display_sub(const struct ui_ctx *ctx, uint32_t preset_id);
+const char *ui_preset_display_meta(const struct ui_ctx *ctx, uint32_t preset_id);
+uint8_t ui_preset_tx_dbm(const struct ui_ctx *ctx, uint32_t preset_id, int *known);
+uint32_t ui_preset_auw_g(const struct ui_ctx *ctx, uint32_t preset_id, int *known);
 void ui_tab_menu_labels(int menu, const char **keys, int *count);
 
 /* shortcuts to current settings row labels/values */

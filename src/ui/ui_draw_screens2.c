@@ -382,7 +382,7 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
     case 3:
         switch (row) {
         case 0:
-            ui_s2_cat(buf, cap, ui_tr(ctx, ui_preset_name_key(st->drone_preset_id)));
+            ui_s2_cat(buf, cap, ui_preset_display_name(ctx, st->drone_preset_id));
             meta->arrows = 1;
             break;
         case 1:

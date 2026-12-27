@@ -679,11 +679,15 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
         break;
     case 3: /* DRONE */
         if (row == 0) {
-            int n = (int)st->drone_preset_id + dir;
-            if (n < 0)
-                n = 2;
-            if (n > 2)
-                n = 0;
+            int slots = (int)ui_preset_slots(ctx);
+            int n;
+            if (slots <= 0)
+                return;
+            n = (int)st->drone_preset_id + dir;
+            while (n < 0)
+                n += slots;
+            while (n >= slots)
+                n -= slots;
             if ((uint32_t)n != st->drone_preset_id) {
                 st->drone_preset_id = (uint32_t)n;
                 st->dirty = 1u;
