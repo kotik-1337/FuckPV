@@ -1428,6 +1428,9 @@ if(MT_BUILD_TESTS)
       "${CMAKE_CURRENT_SOURCE_DIR}/presets/drone_3_cinewhoop.json"
       "${CMAKE_CURRENT_SOURCE_DIR}/presets/drone_5_freestyle.json"
       "${CMAKE_CURRENT_SOURCE_DIR}/presets/drone_7_longrange.json")
+    # T-198: перф-гейт 25 мкс/тик (best of 3, clock()) чувствителен к конкуренции
+    # CPU в `ctest -j`; тест запускается последовательно (порог не меняется).
+    set_tests_properties(ground_support_test PROPERTIES RUN_SERIAL TRUE)
   endif()
 
   # T-023: mock-GL shader runtime test (render_retro already contains rr_shader.c
