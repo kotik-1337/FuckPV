@@ -1918,7 +1918,8 @@ if(EMSCRIPTEN)
   set(MT_WASM_NODE_FLAGS -sENVIRONMENT=node -sEXIT_RUNTIME=1)
   # T-197: test_flight_control_parity читает Racing-пресеты с диска (T-193) —
   # без NODERAWFS WASM/Node-сборка видит только пустую MEMFS.
-  foreach(tgt mt_sim test_replay test_presets test_render_retro_level test_rr_ref
+  foreach(tgt mt_sim test_replay test_presets test_powertrain_current_limit
+          test_render_retro_level test_rr_ref
           test_video_link test_flight_control_parity)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS}
       -sFILESYSTEM=1 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1

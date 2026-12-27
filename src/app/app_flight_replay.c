@@ -21,11 +21,17 @@ typedef struct stat rp_stat_t;
 /* ------------------------------------------------------------- helpers */
 
 static void rp_copy(char *dst, size_t cap, const char *src) {
+    size_t n;
     if (!dst || cap == 0u)
         return;
     if (!src)
         src = "";
-    snprintf(dst, cap, "%s", src);
+    n = strlen(src);
+    if (n >= cap)
+        n = cap - 1u;
+    if (n > 0u)
+        memcpy(dst, src, n);
+    dst[n] = '\0';
 }
 
 static void rp_norm_slashes(char *s) {
