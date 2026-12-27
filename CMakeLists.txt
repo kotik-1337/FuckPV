@@ -650,6 +650,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_loading.c
     src/app/app_fps_window.c
     src/app/app_flight_log.c
+    src/app/app_flight_replay.c
     src/app/app_levels.c
     src/app/app_paths.c
     src/app/app_bf_bridge.c)
@@ -1196,6 +1197,20 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_flight_log PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_flight_log_unit COMMAND test_app_flight_log
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  # T-200: разбор BF flight.csv/meta, timeline RC, SHA-256, resolve preset/level,
+  # replay-маркировка CSV/meta.
+  add_executable(test_app_flight_replay
+    tests/unit/test_app_flight_replay.c
+    src/app/app_flight_replay.c
+    src/app/app_flight_log.c)
+  target_include_directories(test_app_flight_replay PRIVATE src/app)
+  set_target_properties(test_app_flight_replay PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_flight_replay PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_flight_replay_unit COMMAND test_app_flight_replay
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   # T-151: сравнение CSV-лога с Betaflight Blackbox (.bbl), stdlib Python.
   add_test(NAME flight_log_compare_selftest
@@ -1754,6 +1769,15 @@ if(MT_BUILD_TESTS)
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_log_e2e_work"
               --fc-backend "${MT_FC_BACKEND}"
               --compare-script "${CMAKE_SOURCE_DIR}/scripts/compare_flight_log_bb.py")
+    # T-200: replay BF-лога в CR (маркеры, RC по времени, preset/level, repeat).
+    # Цель replay — cleanroom; в BF-сборке RC/ARM-тракт BF смещает таймлайн.
+    if(MT_FC_BACKEND STREQUAL "cleanroom")
+      add_test(NAME flight_replay_e2e
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_replay_e2e.py"
+                --app "$<TARGET_FILE:mt_app>"
+                --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_replay_e2e_work"
+                --fc-backend "${MT_FC_BACKEND}")
+    endif()
   endif()
 
   add_test(NAME check_symbols_selftest

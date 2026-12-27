@@ -35,6 +35,7 @@
 #include "app_loading.h"
 #include "app_fps_window.h"
 #include "app_flight_log.h"
+#include "app_flight_replay.h"
 #include "app_settings.h"
 #include "app_ui_assets.h"
 #include "platform_hid_internal.h"
@@ -241,6 +242,8 @@ typedef struct {
     int blackbox_explicit;
     int blackbox_off;
     const char *blackbox_out;
+    /* T-200: replay RC-лога BF в cleanroom (flight.csv или каталог сессии). */
+    const char *replay_log;
 } app_options;
 
 typedef struct {
@@ -453,6 +456,11 @@ typedef struct {
     uint32_t bb_dumps;
     uint32_t bb_erases;
     int flog_was_menu;
+    /* T-200: replay BF-лога (только RC/тайминг; физика/FC считают сами). */
+    app_flight_replay replay;
+    int replay_active;
+    int replay_done;
+    uint64_t replay_arm_tick;
 } app_ctx;
 
 static void app_hid_safe_rc(mt_rc_frame *rf);
@@ -467,6 +475,8 @@ static void app_flight_log_begin_flight(app_ctx *ctx);
 static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int restart_mode);
 static void app_flight_log_on_tick(app_ctx *ctx);
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
+static void app_flight_log_fill_replay_info(const app_ctx *ctx, app_flight_log_info *info);
+static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out);
 
 /* T-148: «пользователь в меню» — любой экран кроме FLIGHT, а также открытая
  * модалка поверх экрана. В меню полностью отключаются рендер сцены уровня и
@@ -2449,6 +2459,56 @@ static int app_input_tick(app_ctx *ctx) {
     return ok;
 }
 
+/* T-200: RC-таймлайн replay BF-лога. До ARM — нейтраль/дизарм; с тика ARM
+ * (MT_APP_SCEN_ARM_TICKS) подаются записанные AETR той же шкалой t_ms, что и
+ * в исходном логе (1000 Гц -> 8 тиков FC на 1 мс); после последней строки —
+ * AUX1=1000 (DISARM). Гироскоп/моторы источника не подаются. */
+static void app_replay_fill_rc(const app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out) {
+    int i;
+    uint64_t div;
+    if (!out)
+        return;
+    memset(out, 0, sizeof(*out));
+    for (i = 0; i < 16; i++)
+        out->rc_us[i] = 1500u;
+    out->rc_us[2] = 1000u;
+    out->rc_us[4] = 1000u;
+    out->channel_count = 16u;
+    if (!ctx || !ctx->replay_active || ctx->replay.sample_count == 0u)
+        return;
+    if (fc_tick < (uint64_t)MT_APP_SCEN_ARM_TICKS)
+        return;
+    div = (uint64_t)MT_TICK_HZ / 1000u;
+    if (div == 0u)
+        div = 8u;
+    {
+        uint64_t elapsed = fc_tick - (uint64_t)MT_APP_SCEN_ARM_TICKS;
+        uint64_t base = (uint64_t)ctx->replay.samples[0].t_ms;
+        uint64_t span;
+        uint64_t t_rel;
+        const app_flight_replay_sample *smp;
+        if (ctx->replay.duration_ms > base)
+            span = ctx->replay.duration_ms - base;
+        else if (ctx->replay.last_ms > base)
+            span = ctx->replay.last_ms - base;
+        else
+            span = 0u;
+        /* Строка t=span пишется на elapsed=span*div; на следующем тике
+         * AUX1=1000 (DISARM), чтобы длительность CR-лога совпала с duration_ms. */
+        if (elapsed >= span * div + 1u)
+            return;
+        t_rel = elapsed / div;
+        smp = app_flight_replay_at(&ctx->replay, base + t_rel);
+        if (smp) {
+            out->rc_us[0] = smp->rc_a;
+            out->rc_us[1] = smp->rc_e;
+            out->rc_us[2] = smp->rc_t;
+            out->rc_us[3] = smp->rc_r;
+            out->rc_us[4] = smp->armed ? 2000u : 1000u;
+        }
+    }
+}
+
 static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     app_sim *s = &ctx->sim;
     cp_esc_input in;
@@ -2460,7 +2520,9 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         t0 = mt_app_now_ns();
         ta = t0;
     }
-    if (hid_tick_enabled && ctx->hid_ready) {
+    if (ctx->replay_active) {
+        app_replay_fill_rc(ctx, s->fc_tick, &s->rc);
+    } else if (hid_tick_enabled && ctx->hid_ready) {
         if (app_input_tick(ctx)) {
             ctx->hid_ticks++;
             if (ctx->hid_cal_blocked)
@@ -2787,6 +2849,10 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
         err_msg("MT-E-CONFIG", "cannot load preset %s: %s", preset_path, err);
         return 1;
     }
+    /* T-200: seed исходного BF-лога имеет приоритет над seed пресета
+     * (явного --seed в приложении нет). */
+    if (ctx && ctx->replay_active && ctx->replay.seed != 0u)
+        desc.master_seed = ctx->replay.seed;
     mt_preset_video_link_default(&pvl);
     st = mt_preset_load_video_link_file(preset_path, &pvl, perr, sizeof(perr));
     if (st != MT_OK) {
@@ -4980,6 +5046,8 @@ static const char *app_flight_log_source(const app_ctx *ctx) {
     const app_options *o = &ctx->opt;
     if (o->flight_log_off || o->flight_log_set)
         return "cli";
+    if (o->replay_log)
+        return "replay";
     if (o->blackbox_off || o->blackbox_explicit)
         return "cli-blackbox";
     return "setting";
@@ -4992,6 +5060,9 @@ static void app_init_flight_log(app_ctx *ctx) {
     if (!ctx)
         return;
     app_flight_log_compute(ctx, &log_on, &bb_on);
+    /* T-200: replay всегда пишет CR-лог (если не передан --no-flight-log). */
+    if (ctx->opt.replay_log && !ctx->opt.flight_log_off && !ctx->opt.flight_log_set)
+        log_on = 1;
     ctx->opt.flight_log = log_on;
     ctx->opt.blackbox = bb_on;
 #ifndef MT_FC_BACKEND_BETAFLIGHT
@@ -5004,6 +5075,16 @@ static void app_init_flight_log(app_ctx *ctx) {
     lcfg.blackbox_enabled = bb_on ? 1 : 0;
     if (ctx->opt.flight_log_dir) {
         lcfg.root = ctx->opt.flight_log_dir;
+    } else if (ctx->opt.replay_log) {
+        /* T-200: replay по умолчанию — отдельный root, не смешивая с ручными CR-логами. */
+        char base[1000];
+        if (app_paths_resolve(base, sizeof(base), "output/replay_logs"))
+            lcfg.root = app_paths_join(ctx->opt.flight_log_dir_buf,
+                                       sizeof(ctx->opt.flight_log_dir_buf), base, "")
+                            ? ctx->opt.flight_log_dir_buf
+                            : "output/replay_logs";
+        else
+            lcfg.root = "output/replay_logs";
     } else {
         char base[1000];
         char sdir[1000];
@@ -5086,6 +5167,24 @@ static void app_sync_flight_log_from_ui(app_ctx *ctx) {
     }
 }
 
+/* T-200: заполнить replay-маркеры в info для session/meta/CSV. */
+static void app_flight_log_fill_replay_info(const app_ctx *ctx, app_flight_log_info *info) {
+    if (!ctx || !info || !ctx->replay_active)
+        return;
+    info->replay = 1;
+    info->replay_of = ctx->replay.source_dir;
+    info->replay_session = ctx->replay.session_local;
+    info->replay_backend = ctx->replay.backend;
+    info->replay_source_commit = ctx->replay.source_git_commit;
+    info->replay_source_sha256 = ctx->replay.source_sha256;
+    info->replay_source_meta_sha256 = ctx->replay.source_meta_sha256;
+    info->replay_source_preset = ctx->replay.source_preset;
+    info->replay_source_level = ctx->replay.source_level;
+    info->replay_end_reason = ctx->replay.source_end_reason;
+    info->replay_duration_ms = ctx->replay.duration_ms;
+    info->replay_source_autotest = ctx->replay.source_autotest;
+}
+
 #ifdef MT_FC_BACKEND_BETAFLIGHT
 static int app_flight_log_ensure_session(app_ctx *ctx) {
     app_flight_log_info info;
@@ -5100,6 +5199,7 @@ static int app_flight_log_ensure_session(app_ctx *ctx) {
     info.seed = ctx->desc.master_seed;
     info.app_version = MT_APP_VERSION;
     info.git_commit = MT_APP_GIT_COMMIT;
+    app_flight_log_fill_replay_info(ctx, &info);
     return app_flight_log_session_begin(&ctx->flog, &info);
 }
 #endif
@@ -5120,6 +5220,7 @@ static void app_flight_log_begin_flight(app_ctx *ctx) {
     info.seed = ctx->desc.master_seed;
     info.app_version = MT_APP_VERSION;
     info.git_commit = MT_APP_GIT_COMMIT;
+    app_flight_log_fill_replay_info(ctx, &info);
     app_flight_log_fill_row(ctx, 0u, &row);
     ctx->flog_arm_tick = ctx->sim.tick_count;
     if (app_flight_log_flight_begin(&ctx->flog, &info, &row)) {
@@ -5272,9 +5373,31 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
         ctx->crash_count = 0u;
         ctx->respawn_count = 0u;
         app_flight_log_begin_flight(ctx);
+        if (ctx->replay_active && !ctx->replay_done) {
+            ctx->replay_arm_tick = ctx->sim.tick_count;
+            printf("mt_app: REPLAY_START t_ms=0 source_session=%s rows=%llu duration_ms=%llu\n",
+                   ctx->replay.session_local, (unsigned long long)ctx->replay.rows,
+                   (unsigned long long)ctx->replay.duration_ms);
+        }
     } else if (!armed_now && ctx->flog_arm_prev) {
+        const char *reason = "disarm";
         app_flight_log_sample_tick(ctx);
-        (void)app_flight_log_end_active(ctx, "disarm", 0);
+        if (ctx->replay_active && !ctx->replay_done) {
+            if (ctx->replay.has_pause)
+                app_flight_log_event(&ctx->flog, "pause", NULL);
+            if (ctx->replay.source_end_reason[0])
+                reason = ctx->replay.source_end_reason;
+            printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu rows=%llu\n",
+                   reason, ctx->replay.session_local,
+                   (unsigned long long)ctx->replay.duration_ms,
+                   (unsigned long long)ctx->replay.rows);
+            ctx->replay_done = 1;
+        }
+        (void)app_flight_log_end_active(ctx, reason, 0);
+        if (ctx->replay_active && ctx->replay_done) {
+            /* T-200: replay завершён — корректно выйти из цикла приложения. */
+            ctx->quit_requested = 1;
+        }
     }
     if (armed_now)
         app_flight_log_sample_tick(ctx);
@@ -6050,6 +6173,7 @@ static void usage(FILE *out) {
             "              [--bf-bridge-port <0..65535>]\n"
             "              [--flight-log[=<dir>] | --no-flight-log]\n"
             "              [--flight-log-rate <Hz>] [--flight-log-max-rows <N>]\n"
+            "              [--replay-log <flight.csv|session-dir>]\n"
             "              [--blackbox | --no-blackbox] [--blackbox-out <file.bbl>] [--help]\n"
             "  --headless/--smoke: без окна и GL (smoke-проверка сборки кадра)\n"
             "  --scenario: детерминированный сценарий Stage 4 (UI/HID/OSD);\n"
@@ -6083,7 +6207,11 @@ static void usage(FILE *out) {
             "  --flight-log-rate: частота сэмплов, Гц (1..1000, делит 1000 и 8000; 1000 => 1 мс)\n"
             "  --flight-log-max-rows: лимит строк на сегмент (по умолчанию %llu)\n"
             "  --blackbox/--no-blackbox: Blackbox .bbl (Betaflight-сборка; по умолчанию\n"
-            "         включён вместе с CSV-логом); --blackbox-out — явный путь .bbl\n",
+            "         включён вместе с CSV-логом); --blackbox-out — явный путь .bbl\n"
+            "  --replay-log <flight.csv|dir>: T-200 replay ручного BF-лога в CR:\n"
+            "         RC AETR/тайминг из лога, preset/level/seed из meta (если не\n"
+            "         заданы явно), авто-старт и корректное завершение по duration_ms;\n"
+            "         CR-лог помечается replay=true/replay_of/hash и не является autotest\n",
             (unsigned)MT_APP_DEFAULT_THROTTLE_US,
             (unsigned long long)APP_FLIGHT_LOG_DEFAULT_MAX_ROWS);
 }
@@ -6829,6 +6957,18 @@ int main(int argc, char **argv) {
                 return 1;
             }
             o->flight_log_max_rows = (uint64_t)v;
+        } else if (strcmp(a, "--replay-log") == 0 && i + 1 < argc) {
+            if (!argv[i + 1][0]) {
+                err_msg("MT-E-ARG", "--replay-log expects non-empty path");
+                return 1;
+            }
+            o->replay_log = argv[++i];
+        } else if (strncmp(a, "--replay-log=", 13) == 0) {
+            if (!a[13]) {
+                err_msg("MT-E-ARG", "--replay-log=<path> expects non-empty path");
+                return 1;
+            }
+            o->replay_log = a + 13;
         } else if (strcmp(a, "--blackbox") == 0) {
             o->blackbox = 1;
             o->blackbox_explicit = 1;
@@ -6920,6 +7060,73 @@ int main(int argc, char **argv) {
         }
         o->hid_profile_out = o->hid_out_buf;
     }
+    /* T-200: загрузка исходного BF-лога для replay в CR; preset/level/seed
+     * берутся из meta/лога, если не переданы явно (--preset/--level). */
+    if (o->replay_log) {
+        char rerr[256];
+        char rrel[APP_FLIGHT_REPLAY_COL_MAX];
+        char rres[APP_FLIGHT_REPLAY_PATH_MAX];
+        if (app_flight_replay_load(&ctx.replay, o->replay_log, rerr, sizeof(rerr)) != 0) {
+            err_msg("MT-E-REPLAY", "cannot load replay source %s: %s", o->replay_log, rerr);
+            return 3;
+        }
+        ctx.replay_active = 1;
+        printf("mt_app: REPLAY_LOAD path=%s source_session=%s backend=%s rows=%llu "
+               "duration_ms=%llu sample_rate_hz=%d end_reason=%s pause=%d sha256=%s\n",
+               ctx.replay.source_dir, ctx.replay.session_local, ctx.replay.backend,
+               (unsigned long long)ctx.replay.rows,
+               (unsigned long long)ctx.replay.duration_ms, ctx.replay.sample_rate_hz,
+               ctx.replay.source_end_reason, ctx.replay.has_pause,
+               ctx.replay.source_sha256);
+        if (!o->preset_path) {
+            if (!ctx.replay.source_preset[0] ||
+                !app_flight_replay_resolve_asset(ctx.replay.source_preset, "presets", rrel,
+                                                 sizeof(rrel))) {
+                err_msg("MT-E-REPLAY", "replay source has no usable preset (source=%s)",
+                        ctx.replay.source_preset);
+                return 3;
+            }
+            if (!app_paths_resolve_existing(rres, sizeof(rres), rrel) || !file_exists(rres)) {
+                err_msg("MT-E-REPLAY",
+                        "preset from replay source not found in CR data dir: source=%s "
+                        "expected=%s",
+                        ctx.replay.source_preset, rrel);
+                return 3;
+            }
+            snprintf(o->preset_buf, sizeof(o->preset_buf), "%s", rres);
+            o->preset_path = o->preset_buf;
+            printf("mt_app: REPLAY_PRESET source=%s resolved=%s\n",
+                   ctx.replay.source_preset, o->preset_path);
+        } else {
+            printf("mt_app: REPLAY_PRESET override=%s (source=%s)\n", o->preset_path,
+                   ctx.replay.source_preset);
+        }
+        if (!o->level_path) {
+            if (!ctx.replay.source_level[0] ||
+                !app_flight_replay_resolve_asset(ctx.replay.source_level, "levels", rrel,
+                                                 sizeof(rrel))) {
+                err_msg("MT-E-REPLAY", "replay source has no usable level (source=%s)",
+                        ctx.replay.source_level);
+                return 3;
+            }
+            if (!app_paths_resolve_existing(rres, sizeof(rres), rrel) || !file_exists(rres)) {
+                err_msg("MT-E-REPLAY",
+                        "level from replay source not found in CR data dir: source=%s "
+                        "expected=%s",
+                        ctx.replay.source_level, rrel);
+                return 3;
+            }
+            snprintf(o->level_buf, sizeof(o->level_buf), "%s", rres);
+            o->level_path = o->level_buf;
+            printf("mt_app: REPLAY_LEVEL source=%s resolved=%s\n",
+                   ctx.replay.source_level, o->level_path);
+        } else {
+            printf("mt_app: REPLAY_LEVEL override=%s (source=%s)\n", o->level_path,
+                   ctx.replay.source_level);
+        }
+        o->start_flight = 1;
+        o->input_mode = APP_INPUT_SYNTHETIC;
+    }
     if (!o->preset_path) {
         if (!app_paths_resolve(o->preset_buf, sizeof(o->preset_buf), MT_DEFAULT_PRESET)) {
             err_msg("MT-E-ARG", "preset path too long");
@@ -6984,7 +7191,23 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (!o->frames_set) {
-        if (o->scenario != SCEN_NONE)
+        if (o->replay_log) {
+            uint64_t div = (uint64_t)MT_TICK_HZ / 1000u;
+            uint64_t sim_ticks;
+            uint64_t fr;
+            if (div == 0u)
+                div = 8u;
+            sim_ticks = (uint64_t)MT_APP_SCEN_ARM_TICKS +
+                        ctx.replay.duration_ms * div + (uint64_t)MT_TICK_HZ;
+            fr = (sim_ticks * 60u + (uint64_t)MT_TICK_HZ - 1u) / (uint64_t)MT_TICK_HZ;
+            if (fr < 120u)
+                fr = 120u;
+            if (fr > 10000000u)
+                fr = 10000000u;
+            o->frames = (int)fr;
+            printf("mt_app: REPLAY_FRAMES frames=%d duration_ms=%llu\n", o->frames,
+                   (unsigned long long)ctx.replay.duration_ms);
+        } else if (o->scenario != SCEN_NONE)
             o->frames = scenario_default_frames(o->scenario);
         else if (o->headless)
             o->frames = 60;
@@ -7491,5 +7714,6 @@ done:
     if (ctx.level)
         rr_level_free(ctx.level);
     free(ctx.level_bytes);
+    app_flight_replay_free(&ctx.replay);
     return rc;
 }
