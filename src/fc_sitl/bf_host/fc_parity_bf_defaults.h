@@ -31,30 +31,29 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         /* T-189: синхронно с fc_parity.c — BF CLI/PG cap 1998 dps. */
         p.rate_limit[i] = 1998.0f;
     }
-    p.pid_p[0] = 41.0f; /* T-212: 5" anti-bounce tuning (было 45) */
-    p.pid_p[1] = 43.0f; /* T-212: было 47 */
-    p.pid_p[2] = 56.0f; /* T-210: 5" overshoot tuning (было 50) */
-    p.pid_i[0] = 76.0f; /* T-212: было 80 */
-    p.pid_i[1] = 80.0f; /* T-212: было 84 (BF 4.5.1 PID_PITCH_DEFAULT.I) */
-    /* T-146: yaw I 20 вместо BF-дефолта 80 — синхронно с fc_parity.c для
-     * устойчивости при исправленном демпфировании yaw 2 1/с (cb_integrator.c).
-     * T-210: yaw I 18 (синхронно с fc_parity.c; рекомендация 15 скорректирована
-     * по e2e-критерию затухания после release на full-stick yaw). */
-    p.pid_i[2] = 18.0f;
-    p.pid_d[0] = 42.0f; /* T-212: 5" anti-bounce D 40 -> 42 */
-    p.pid_d[1] = 48.0f; /* T-212: 46 -> 48 */
-    p.pid_d[2] = 35.0f; /* T-210: 5" yaw D 12 -> 35 (демпфирование отскока) */
+    /* T-212 round2 final: 5" P 41/43/60, I 76/80/16, D 46/52/48,
+     * D_MIN 32/36/0, TPA 38%, yaw P60/D48/125, yaw rates 70, yaw LPF 160,
+     * iterm_relax_cutoff 16 (паритет post-release). */
+    p.pid_p[0] = 41.0f;
+    p.pid_p[1] = 43.0f;
+    p.pid_p[2] = 60.0f;
+    p.pid_i[0] = 76.0f;
+    p.pid_i[1] = 80.0f;
+    p.pid_i[2] = 16.0f; /* T-212 round2: yaw I 18 -> 16 (settle yaw parity) */
+    p.pid_d[0] = 46.0f;
+    p.pid_d[1] = 52.0f;
+    p.pid_d[2] = 48.0f;
     p.pid_ff[0] = 120.0f;
     p.pid_ff[1] = 125.0f;
-    p.pid_ff[2] = 120.0f;
-    p.d_min[0] = 32.0f; /* T-212: 30 -> 32 */
-    p.d_min[1] = 36.0f; /* T-212: 34 -> 36 */
+    p.pid_ff[2] = 125.0f;
+    p.d_min[0] = 32.0f; /* T-212 round2 iter1: 30 -> 32 */
+    p.d_min[1] = 36.0f; /* T-212 round2 iter1: 34 -> 36 */
     p.d_min[2] = 0.0f;
     p.iterm_relax = 1u; /* RP */
     p.iterm_relax_type = 0u;
-    p.iterm_relax_cutoff_hz = 15.0f;
+    p.iterm_relax_cutoff_hz = 16.0f; /* T-212 round2: 15 -> 16 (паритет post-release) */
     p.tpa_mode = 0u;
-    p.tpa_rate_pct = 45.0f; /* T-212: 65 -> 45 (эффективный D на полном газе выше) */
+    p.tpa_rate_pct = 38.0f; /* T-212 round2: 45 -> 38 */
     p.tpa_breakpoint_us = 1350.0f;
     p.tpa_low_rate_pct = 20.0f;
     p.tpa_low_breakpoint_us = 1050.0f;
@@ -83,9 +82,9 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     p.feedforward_jitter = 7.0f;
     p.feedforward_boost = 15.0f;
     p.feedforward_max_rate_pct = 90.0f;
-    p.yaw_lpf_hz = 140.0f;
+    p.yaw_lpf_hz = 160.0f; /* T-212 round2: 140 -> 160 */
     p.pid_sum_limit = 500.0f;
-    p.pid_sum_limit_yaw = 400.0f;
+    p.pid_sum_limit_yaw = 450.0f; /* T-212 round2: 400 -> 450 */
     p.iterm_limit = 400.0f;
     p.iterm_windup_pct = 85.0f;
     p.throttle_boost = BF_PARITY_FLAG_DEFAULT;
@@ -101,65 +100,68 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     p.rc_center_us = 1500.0f;
     p.rc_deadband_us = 2.0f;
     p.rx_rate_hz = 250u;
-    /* T-191: per-class раскладка, синхронно с fc_parity_default_for_class().
-     * 5" — канонический профиль ADR-040 без изменений. */
+    /* T-191: per-class раскладка, синхронно с fc_parity_default_for_class(). */
+    p.rate[2] = 70.0f; /* T-212 round2: 5" yaw rates 67 -> 70 */
     if (class_id == FC_DRONE_CLASS_3IN) {
-        /* T-210: синхронно с fc_parity.c — 3" rates 60/60/55, PID/FF/D_MIN,
-         * TPA 60/1350, yaw 150, gyro 250/500/500, dterm 75/145/145, FF 35/9/10.
-         * T-212: P 40/42/68, I 78/82/16, D_MIN 32/36/0, TPA 40/1350. */
+        /* T-212 round2 final: 3" P 44/46/70, I 70/74/10, D 56/62/60,
+         * D_MIN 44/48/0, TPA 25%/1350, FF 100/105/110, FF 30/5/5,
+         * rates 60/60/62, yaw LPF 180, dterm 80/150/150, iterm_relax 16 (паритет). */
         p.rate[0] = 60.0f;
         p.rate[1] = 60.0f;
-        p.rate[2] = 55.0f;
-        p.pid_p[0] = 40.0f;
-        p.pid_p[1] = 42.0f;
-        p.pid_p[2] = 68.0f;
-        p.pid_i[0] = 78.0f;
-        p.pid_i[1] = 82.0f;
-        p.pid_i[2] = 16.0f;
-        p.pid_d[0] = 46.0f;
-        p.pid_d[1] = 52.0f;
-        p.pid_d[2] = 45.0f;
+        p.rate[2] = 62.0f;
+        p.pid_p[0] = 44.0f;
+        p.pid_p[1] = 46.0f;
+        p.pid_p[2] = 70.0f; /* T-212 round2: settle yaw parity */
+        p.pid_i[0] = 70.0f;
+        p.pid_i[1] = 74.0f;
+        p.pid_i[2] = 10.0f;
+        p.pid_d[0] = 56.0f;
+        p.pid_d[1] = 62.0f;
+        p.pid_d[2] = 60.0f;
         p.pid_ff[0] = 100.0f;
         p.pid_ff[1] = 105.0f;
-        p.pid_ff[2] = 125.0f;
-        p.d_min[0] = 32.0f;
-        p.d_min[1] = 36.0f;
+        p.pid_ff[2] = 110.0f;
+        p.d_min[0] = 44.0f;
+        p.d_min[1] = 48.0f;
         p.d_min[2] = 0.0f;
-        p.tpa_rate_pct = 40.0f;
+        p.tpa_rate_pct = 25.0f;
         p.tpa_breakpoint_us = 1350.0f;
-        p.yaw_lpf_hz = 150.0f;
+        p.yaw_lpf_hz = 180.0f;
         p.gyro_lpf_min_hz = 250.0f;
         p.gyro_lpf_max_hz = 500.0f;
         p.gyro_lpf2_hz = 500.0f;
-        p.dterm_lpf_min_hz = 75.0f;
-        p.dterm_lpf_max_hz = 145.0f;
-        p.dterm_lpf2_hz = 145.0f;
-        p.feedforward_smooth_pct = 35.0f;
-        p.feedforward_jitter = 9.0f;
-        p.feedforward_boost = 10.0f;
+        p.dterm_lpf_min_hz = 80.0f;
+        p.dterm_lpf_max_hz = 150.0f;
+        p.dterm_lpf2_hz = 150.0f;
+        p.feedforward_smooth_pct = 30.0f;
+        p.feedforward_jitter = 5.0f;
+        p.feedforward_boost = 5.0f;
+        p.iterm_relax_cutoff_hz = 16.0f;
     } else if (class_id == FC_DRONE_CLASS_7IN) {
-        /* T-210: синхронно с fc_parity.c — 7" PID yaw 72/18/45, FF 30/8/12.
-         * T-212: только TPA 60/1350 -> 50/1350. */
-        for (int i = 0; i < 3; i++)
-            p.rate[i] = 55.0f;
+        /* T-212 round2: 7" per-class компромисс 7LR/7R: P yaw 74,
+         * I yaw 12, D 47/52/55, D_MIN 35/40/0, TPA 46%, yaw rates 62,
+         * yaw LPF 170, iterm_relax 20. */
+        p.rate[0] = 55.0f;
+        p.rate[1] = 55.0f;
+        p.rate[2] = 62.0f;
         p.pid_p[0] = 50.0f;
         p.pid_p[1] = 52.0f;
-        p.pid_p[2] = 72.0f;
+        p.pid_p[2] = 74.0f;
         p.pid_i[0] = 90.0f;
         p.pid_i[1] = 95.0f;
-        p.pid_i[2] = 18.0f;
-        p.pid_d[0] = 45.0f;
-        p.pid_d[1] = 50.0f;
-        p.pid_d[2] = 45.0f;
+        p.pid_i[2] = 12.0f;
+        p.pid_d[0] = 47.0f;
+        p.pid_d[1] = 52.0f;
+        p.pid_d[2] = 55.0f;
         p.pid_ff[0] = 130.0f;
         p.pid_ff[1] = 135.0f;
         p.pid_ff[2] = 130.0f;
         p.d_min[0] = 35.0f;
         p.d_min[1] = 40.0f;
         p.d_min[2] = 0.0f;
-        p.tpa_rate_pct = 50.0f;
+        p.tpa_rate_pct = 46.0f;
         p.tpa_breakpoint_us = 1350.0f;
-        p.yaw_lpf_hz = 150.0f;
+        p.yaw_lpf_hz = 170.0f;
         p.gyro_lpf_min_hz = 200.0f;
         p.gyro_lpf_max_hz = 400.0f;
         p.gyro_lpf2_hz = 400.0f;
@@ -169,6 +171,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.feedforward_smooth_pct = 30.0f;
         p.feedforward_jitter = 8.0f;
         p.feedforward_boost = 12.0f;
+        p.iterm_relax_cutoff_hz = 20.0f;
     }
     return p;
 }
