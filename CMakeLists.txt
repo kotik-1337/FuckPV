@@ -951,8 +951,10 @@ if(MT_BUILD_TESTS)
   # возвращает SKIP (77), чтобы default-ctest с одним бэкендом был зелёным.
   add_test(NAME flight_control_parity_fast
     COMMAND test_flight_control_parity --fast)
+  # T-199: 31 fast-сценарий на QEMU ARM64 (~4-5 мин) не укладывался в 120 с;
+  # 600 с — запас без изменения набора проверок (full/slow остаётся 300 с).
   set_tests_properties(flight_control_parity_fast PROPERTIES
-    LABELS "fast;parity" TIMEOUT 120)
+    LABELS "fast;parity" TIMEOUT 600)
   add_test(NAME flight_control_parity
     COMMAND test_flight_control_parity)
   set_tests_properties(flight_control_parity PROPERTIES
