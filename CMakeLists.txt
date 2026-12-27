@@ -712,7 +712,7 @@ add_executable(mt_sim
   src/app/mt_default_desc.c
   src/app/mt_preset.c
   src/app/app_paths.c)
-target_include_directories(mt_sim PRIVATE src/app src/core/math)
+target_include_directories(mt_sim PRIVATE src/app src/core/math src/core/physics)
 target_link_libraries(mt_sim PRIVATE core_math core_physics fc_sitl mt_api)
 target_compile_definitions(mt_sim PRIVATE MT_PRESETS_DIR="presets")
 if(MT_FC_BACKEND STREQUAL "cleanroom")

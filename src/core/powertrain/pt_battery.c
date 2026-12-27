@@ -191,18 +191,21 @@ float pt_battery_r_total(const pt_battery* b, float soc, float temp_c) {
     return r_pack;
 }
 
-static void battery_recompute_rc(pt_battery* b, float dt) {
+/* T-212: к R1/R2 применяется тот же r_ts_factor(T,SoC,деградация), что и к R0;
+ * ZOH-коэффициенты RC-ветвей пересчитываются на тике с учётом эффективных R. */
+static void battery_recompute_rc(pt_battery* b, float dt, float f_ts) {
     const pt_battery_desc* d = &b->desc;
-    float tau1 = d->r1_ohm * d->c1_f;
-    float tau2 = d->r2_ohm * d->c2_f;
+    float f = f_ts > 0.0f ? f_ts : 1.0f;
+    float tau1 = d->r1_ohm * f * d->c1_f;
+    float tau2 = d->r2_ohm * f * d->c2_f;
     if (!(tau1 > 1.0e-6f)) tau1 = 1.0e-6f;
     if (!(tau2 > 1.0e-6f)) tau2 = 1.0e-6f;
     float x1 = dt / tau1;
     float x2 = dt / tau2;
     float np = (float)(d->cells_parallel > 0u ? d->cells_parallel : 1u);
     float ns = (float)(d->cells_series > 0u ? d->cells_series : 1u);
-    float r1p = (ns / np) * d->r1_ohm;
-    float r2p = (ns / np) * d->r2_ohm;
+    float r1p = (ns / np) * d->r1_ohm * f;
+    float r2p = (ns / np) * d->r2_ohm * f;
     b->a1 = mt_exp(-x1);
     b->b1 = r1p * pt_1mexp(x1);
     b->a2 = mt_exp(-x2);
@@ -219,7 +222,8 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
     pt_sanitize_f(&ibat_a);
     pt_sanitize_f(&dt);
     if (!(dt > 0.0f)) dt = PT_DT_S;
-    if (dt != b->dt_cached) battery_recompute_rc(b, dt);
+    float f_ts = r_ts_factor(d, b->soc, b->temp_c, b->r_scale);
+    battery_recompute_rc(b, dt, f_ts);
 
     float ns = (float)(d->cells_series > 0u ? d->cells_series : 1u);
     float np = (float)(d->cells_parallel > 0u ? d->cells_parallel : 1u);
@@ -240,7 +244,6 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
     if (i > i_burst) flags |= PT_BAT_FLAG_OVERCURRENT;
 
     /* R0 сборки с T/SoC/деградацией */
-    float f_ts = r_ts_factor(d, b->soc, b->temp_c, b->r_scale);
     float r0_pack = (ns / np) * d->r0_ohm * f_ts;
     float r_har = d->r_harness_ohm;
 
@@ -332,9 +335,9 @@ void pt_battery_step(pt_battery* b, float ibat_a, float dt, pt_battery_out* out)
     b->charge_drawn_as += (id > 0.0f ? id : -id) * dt;
     b->energy_used_wh += p_term * dt * (1.0f / 3600.0f);
 
-    /* тепло: P_heat = I²R0 + V1²/R1 + V2²/R2 */
-    float r1p = (ns / np) * d->r1_ohm;
-    float r2p = (ns / np) * d->r2_ohm;
+    /* тепло: P_heat = I²R0 + V1²/R1 + V2²/R2 (R1/R2 с r_ts_factor T-212) */
+    float r1p = (ns / np) * d->r1_ohm * f_ts;
+    float r2p = (ns / np) * d->r2_ohm * f_ts;
     float p_heat = id * id * r0_pack;
     if (r1p > 1.0e-9f) p_heat += (b->v_rc1 * b->v_rc1) / r1p;
     if (r2p > 1.0e-9f) p_heat += (b->v_rc2 * b->v_rc2) / r2p;

@@ -69,7 +69,7 @@
  * газе (потеря подъёмной силы cos угла) — старт выше, чтобы за 3 с хвоста не
  * коснуться земли (иначе крэш/overflow маскирует метрики паритета). */
 #define FP_HOVER_Y0_RACING 40.0f
-#define FP_HOVER_BASE_US 1233.0f
+#define FP_HOVER_BASE_US 1234.0f
 /* Газ взлёта с земли (общий для CR/BF; hover-hold в воздухе даёт ~1232-1234). */
 #define FP_TAKEOFF_US 1320u
 
@@ -603,8 +603,8 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
 
     /* T-193: газ висения/база alt-hold по классу (5" Racing 1242 мкс,
      * 7" Racing 1380 мкс — те же значения, что scripts/run_autotest_flights). */
-    const float base_us = (preset == 2)   ? 1380.0f
-                          : (preset == 1) ? 1242.0f
+    const float base_us = (preset == 2)   ? 1190.0f
+                          : (preset == 1) ? 1205.0f
                           : (preset == 3) ? 1300.0f
                                           : FP_HOVER_BASE_US;
     const float hover_y0 = (preset > 0) ? FP_HOVER_Y0_RACING : FP_HOVER_Y0;
@@ -1179,8 +1179,8 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
     memset(&fo, 0, sizeof(fo));
     int have_out = 0;
 
-    const float base_us = (preset == 2)   ? 1380.0f
-                          : (preset == 1) ? 1242.0f
+    const float base_us = (preset == 2)   ? 1190.0f
+                          : (preset == 1) ? 1205.0f
                           : (preset == 3) ? 1300.0f
                                           : FP_HOVER_BASE_US;
     const float hover_y0 = (preset > 0) ? FP_HOVER_Y0_RACING : FP_HOVER_Y0;
@@ -1190,7 +1190,7 @@ static void sim_respawn(const fp_case *c, fp_metric *m) {
 
     enum { RS_CYCLE = 4000, RS_NCYC = 5, RS_TRANS = 480, RS_REARM_LOW = 300, RS_REARM_HOLD = 120 };
     const int t_cycles_end = FP_T_EV + RS_NCYC * RS_CYCLE;
-    const int t_step = t_cycles_end + 1600;
+    const int t_step = t_cycles_end + 12000;
     const int t_step_end = t_step + 8000;
     const int t_total = t_step_end + 4000;
 

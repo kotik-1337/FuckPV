@@ -41,6 +41,11 @@ typedef struct cp_powertrain_diag_s {
 
 int cp_world_get_powertrain_diag(const cp_world *w, cp_powertrain_diag *out);
 
+/* T-212: per-preset пределы ESC/burst (приватно, без публичного ABI).
+ * 0/неположительные аргументы оставляют дефолт T-209 (60 А / 3 с). */
+int cp_world_set_powertrain_limits(cp_world *w, float esc_limit_a,
+                                   float bat_burst_window_s);
+
 #ifdef __cplusplus
 }
 #endif

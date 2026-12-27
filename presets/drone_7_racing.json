@@ -19,6 +19,10 @@
     "range_scale": 0.35,
     "fresnel_samples": 4
   },
+  "powertrain_limits": {
+    "esc_current_limit_a": 55.0,
+    "bat_burst_window_s": 3.0
+  },
   "body": {
     "arm_len_m": 0.165,
     "motor_order": "FR,RL,FL,RR",

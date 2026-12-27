@@ -397,7 +397,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "headless basic: default gfx summary fields wrong")
     if args.fc_backend == "betaflight":
         chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
-                  "45/80/40" in (extract_field(basic_out, "bf_pid") or ""),
+                  "41/76/46" in (extract_field(basic_out, "bf_pid") or ""),
                   f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
                   f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID)")
     else:
@@ -2616,8 +2616,10 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(_num(out, "ui_requests") == 0, "e2e select: ui_requests != 0")
 
     # 1c) явное подтверждение запускает полёт (bando + 7") и он не падает/респавнится.
+    # 7" long-range (1000KV, 7x3.5): для взлёта нужен газ выше 5"-hover (1242 мкс).
     r = run([app, "--headless", "--scenario", "select", "--frames", "300",
-             "--width", "1280", "--height", "720", "--no-save"], work, timeout=180)
+             "--width", "1280", "--height", "720", "--no-save",
+             "--throttle-us", "1300"], work, timeout=180)
     out = r.stdout
     chk.check(r.returncode == 0, f"e2e select-start rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCREEN from=levels to=flight" in out, "e2e select-start: no flight")

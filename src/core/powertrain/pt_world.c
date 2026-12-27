@@ -34,6 +34,11 @@ struct pt_world_s {
     uint32_t esc_limit_ticks;
     float bat_limit_time_s;
     float esc_limit_time_s;
+    /* T-212: per-preset пределы (приватно, без публичного ABI). По умолчанию
+     * совпадают с прежними константами T-209 (60 А / 3 с / 4x). */
+    float esc_limit_a;
+    float bat_burst_window_s;
+    float bat_recover_div;
 };
 
 /* ---------------- helpers ---------------- */
@@ -267,6 +272,10 @@ pt_world* pt_create(const pt_desc* desc, const mt_alloc* alloc) {
     memset(mem, 0, sizeof(pt_world));
     pt_world* w = (pt_world*)mem;
     w->magic = PT_WORLD_MAGIC;
+    /* T-212: дефолты лимитов (совпадают с T-209); пресет может переопределить. */
+    w->esc_limit_a = PT_ESC_CURRENT_LIMIT_A;
+    w->bat_burst_window_s = PT_BAT_BURST_WINDOW_S;
+    w->bat_recover_div = PT_BAT_RECOVER_DIV;
     if (alloc) {
         w->alloc = *alloc;
         w->use_alloc = 1;
@@ -504,12 +513,24 @@ void pt_world_get_diag(const pt_world* w, pt_world_diag* out) {
     out->ibat_req_max_a = w->ibat_req_max_a;
     out->bat_limit_a = w->bat_limit_a;
     out->bat_burst_used_s = w->bat_burst_used_s;
-    out->esc_limit_a = PT_ESC_CURRENT_LIMIT_A;
+    out->esc_limit_a = w->esc_limit_a;
     out->esc_current_max_a = w->esc_current_max_a;
     out->bat_limit_ticks = w->bat_limit_ticks;
     out->esc_limit_ticks = w->esc_limit_ticks;
     out->bat_limit_time_s = w->bat_limit_time_s;
     out->esc_limit_time_s = w->esc_limit_time_s;
+}
+
+void pt_world_set_limits(pt_world* w, float esc_limit_a, float bat_burst_window_s) {
+    if (!w || w->magic != PT_WORLD_MAGIC) return;
+    if (mt_is_finite(esc_limit_a) && esc_limit_a > 1.0e-3f) w->esc_limit_a = esc_limit_a;
+    if (mt_is_finite(bat_burst_window_s) && bat_burst_window_s > 1.0e-3f)
+        w->bat_burst_window_s = bat_burst_window_s;
+}
+
+float pt_world_get_esc_limit(const pt_world* w) {
+    if (!w || w->magic != PT_WORLD_MAGIC) return PT_ESC_CURRENT_LIMIT_A;
+    return w->esc_limit_a > 1.0e-3f ? w->esc_limit_a : PT_ESC_CURRENT_LIMIT_A;
 }
 
 void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]) {
@@ -545,7 +566,11 @@ void pt_gyro_torque(const pt_world* w, const pt_in* in, float out_body_nm[3]) {
     for (uint32_t i = 0; i < n; i++) {
         float s = w->desc.spin_dir[i] >= 0.0f ? 1.0f : -1.0f;
         float om = mt_fabsf(w->motor[i].omega);
-        float hz = -s * w->desc.prop[i].gyro_inertia_kgm2 * om;
+        /* T-212: гиромомент вращающихся масс = пропеллер + ротор мотора. */
+        float jg = w->desc.prop[i].gyro_inertia_kgm2 + w->desc.motor[i].rotor_inertia_kgm2;
+        if (!(jg > 1.0e-12f)) jg = w->desc.prop[i].gyro_inertia_kgm2;
+        if (!(jg > 1.0e-12f)) jg = w->desc.motor[i].rotor_inertia_kgm2;
+        float hz = -s * jg * om;
         mt_vec3 h = { 0.0f, 0.0f, hz };
         mt_vec3 c;
         mt_vec3_cross(&c, omega, h);
@@ -574,7 +599,8 @@ static float w_esc_cap_drive(const pt_world* w, uint32_t i, float v_bus,
                              float duty, float dt) {
     float dc = mt_clampf(duty, -1.0f, 1.0f);
     float ib = w_pred_ibus(w, i, v_bus, dc, dt);
-    if (ib <= PT_ESC_CURRENT_LIMIT_A) return dc;
+    float esc_lim = w->esc_limit_a > 1.0e-3f ? w->esc_limit_a : PT_ESC_CURRENT_LIMIT_A;
+    if (ib <= esc_lim) return dc;
     const pt_motor* m = &w->motor[i];
     const pt_motor_desc* md = &w->desc.motor[i];
     float vc = mt_clampf(v_bus, 0.0f, 200.0f);
@@ -594,17 +620,17 @@ static float w_esc_cap_drive(const pt_world* w, uint32_t i, float v_bus,
     float B = neg ? -c : c;
     float d_lim;
     if (A > 1.0e-12f) {
-        float disc = B * B + 4.0f * A * PT_ESC_CURRENT_LIMIT_A;
+        float disc = B * B + 4.0f * A * esc_lim;
         if (disc < 0.0f) disc = 0.0f;
         d_lim = (-B + mt_sqrt(disc)) / (2.0f * A);
     } else {
-        d_lim = (B > 1.0e-12f) ? (PT_ESC_CURRENT_LIMIT_A / B) : d_orig;
+        d_lim = (B > 1.0e-12f) ? (esc_lim / B) : d_orig;
     }
     if (!(d_lim >= 0.0f) || d_lim > d_orig) d_lim = d_orig;
     /* страховка от округления корня: не превысить предел */
     for (int it = 0; it < 4; it++) {
         float test = neg ? -d_lim : d_lim;
-        if (w_pred_ibus(w, i, v_bus, test, dt) <= PT_ESC_CURRENT_LIMIT_A) break;
+        if (w_pred_ibus(w, i, v_bus, test, dt) <= esc_lim) break;
         d_lim *= 0.9995f;
     }
     return neg ? -d_lim : d_lim;
@@ -615,6 +641,45 @@ static float w_limit_load(const pt_world* w, uint32_t n, const float drive[],
     float sum = 0.0f;
     for (uint32_t i = 0; i < n; i++) {
         float d = w_esc_cap_drive(w, i, v_bus, drive[i] * alpha, dt);
+        if (drive_out) drive_out[i] = d;
+        sum += w_pred_ibus(w, i, v_bus, d, dt);
+    }
+    return sum;
+}
+
+/* T-212: общий предел АКБ снижает общую составляющую скважностей (сдвиг
+ * всех выходов на одну величину), сохраняя дифференциальный момент моторов
+ * до насыщения нижних моторов на нуле — вместо уменьшения всех скважностей
+ * общим множителем alpha, который резал дифференциальный момент (yaw/roll)
+ * на высоком газе. alpha=1 — без снижения, alpha=0 — все на нуле. */
+static float w_limit_load_offset(const pt_world* w, uint32_t n, const float drive[],
+                                 float v_bus, float alpha, float dt, float drive_out[]) {
+    float peak = 0.0f;
+    for (uint32_t i = 0; i < n; i++) {
+        float a = mt_fabsf(drive[i]);
+        if (a > peak) peak = a;
+    }
+    if (!(peak > 0.0f)) {
+        if (drive_out) {
+            for (uint32_t i = 0; i < n; i++) drive_out[i] = 0.0f;
+        }
+        return 0.0f;
+    }
+    float off = (1.0f - alpha) * peak;
+    if (off < 0.0f) off = 0.0f;
+    if (off > peak) off = peak;
+    float sum = 0.0f;
+    for (uint32_t i = 0; i < n; i++) {
+        float d0 = drive[i];
+        float d = d0;
+        if (d0 >= 0.0f) {
+            d = d0 - off;
+            if (d < 0.0f) d = 0.0f;
+        } else {
+            d = d0 + off;
+            if (d > 0.0f) d = 0.0f;
+        }
+        d = w_esc_cap_drive(w, i, v_bus, d, dt);
         if (drive_out) drive_out[i] = d;
         sum += w_pred_ibus(w, i, v_bus, d, dt);
     }
@@ -719,11 +784,11 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
         float ke = w_motor_kt(&d->motor[i]);
         float r_eq = w_motor_r_eq(&d->motor[i], w->motor[i].t_winding_c);
         if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
-        float rds = d->esc[i].rds_on_ohm;
-        float denom = r_eq + D * D * rds;
-        if (!(denom > 1.0e-6f)) denom = 1.0e-6f;
-        G += (D * D) / denom;
-        H += (D * ke * w->motor[i].omega) / denom;
+        /* T-212: Rds ESC учтён в потерях ESC (п. 5), но не в DC-уравнении
+         * мотора (pt_motor_step не имеет дескриптора ESC) — убран из G/H для
+         * согласованности токов шины и мотора (~1.8–6 %). */
+        G += (D * D) / r_eq;
+        H += (D * ke * w->motor[i].omega) / r_eq;
     }
     float i_idle = d->idle_current_a;
     float v_bus;
@@ -754,7 +819,9 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     float i_burst = d->battery.c_rate_burst * q_eff;
     if (!(i_burst > 1.0e-3f)) i_burst = 1.0e-3f;
     if (i_cont > i_burst) i_cont = i_burst;
-    float burst_frac = w->bat_burst_used_s / PT_BAT_BURST_WINDOW_S;
+    float burst_win = w->bat_burst_window_s > 1.0e-3f ? w->bat_burst_window_s
+                                                        : PT_BAT_BURST_WINDOW_S;
+    float burst_frac = w->bat_burst_used_s / burst_win;
     if (!(burst_frac > 0.0f)) burst_frac = 0.0f;
     if (burst_frac > 1.0f) burst_frac = 1.0f;
     float i_bat_limit = i_burst - (i_burst - i_cont) * burst_frac;
@@ -765,10 +832,11 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     if (!bat_cut) {
         float i_req = i_idle;
         int esc_req = 0;
+        float esc_lim = w->esc_limit_a > 1.0e-3f ? w->esc_limit_a : PT_ESC_CURRENT_LIMIT_A;
         for (uint32_t i = 0; i < n; i++) {
             float ib = w_pred_ibus(w, i, v_bus, drive[i], dt);
             i_req += ib;
-            if (ib > PT_ESC_CURRENT_LIMIT_A) esc_req = 1;
+            if (ib > esc_lim) esc_req = 1;
         }
         w->ibat_req_a = i_req;
         if (i_req > w->ibat_req_max_a) w->ibat_req_max_a = i_req;
@@ -798,7 +866,8 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
                 }
             } else {
                 /* Активен предел АКБ: шина по Тевенину для i_bat_limit,
-                 * общая скважность подбирается под ток АКБ. */
+                 * общий сдвиг скважностей подбирается под ток АКБ (T-212:
+                 * дифференциальный момент моторов сохраняется). */
                 bat_limited = 1;
                 float target_motor = i_bat_limit - i_idle;
                 if (target_motor < 0.0f) target_motor = 0.0f;
@@ -808,15 +877,24 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
                 float ahi = 1.0f;
                 for (int it = 0; it < 18; it++) {
                     float mid = 0.5f * (alo + ahi);
-                    float load = w_limit_load(w, n, drive, v_lim, mid, dt, (float*)0);
+                    float load = w_limit_load_offset(w, n, drive, v_lim, mid, dt, (float*)0);
                     if (load <= target_motor) alo = mid; else ahi = mid;
                 }
                 float alpha = alo;
                 v_bus = v_lim;
-                (void)w_limit_load(w, n, drive, v_bus, alpha, dt, drive_eff);
+                (void)w_limit_load_offset(w, n, drive, v_bus, alpha, dt, drive_eff);
+                float peak = 0.0f;
                 for (uint32_t i = 0; i < n; i++) {
-                    float dsc = mt_clampf(drive[i] * alpha, -1.0f, 1.0f);
-                    if (w_esc_cap_drive(w, i, v_bus, dsc, dt) != dsc) esc_limited = 1;
+                    float a = mt_fabsf(drive[i]);
+                    if (a > peak) peak = a;
+                }
+                float off = (1.0f - alpha) * peak;
+                for (uint32_t i = 0; i < n; i++) {
+                    float d0 = drive[i];
+                    float dbase = d0;
+                    if (d0 >= 0.0f) { dbase = d0 - off; if (dbase < 0.0f) dbase = 0.0f; }
+                    else { dbase = d0 + off; if (dbase > 0.0f) dbase = 0.0f; }
+                    if (drive_eff[i] != dbase) esc_limited = 1;
                 }
             }
         }
@@ -918,11 +996,12 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
             float un = (i_cont - i_act) / (i_burst - i_cont);
             if (!(un > 0.0f)) un = 0.0f;
             if (un > 1.0f) un = 1.0f;
-            w->bat_burst_used_s -= dt * un / PT_BAT_RECOVER_DIV;
+            float rec_div = w->bat_recover_div > 1.0e-3f ? w->bat_recover_div
+                                                         : PT_BAT_RECOVER_DIV;
+            w->bat_burst_used_s -= dt * un / rec_div;
         }
         if (w->bat_burst_used_s < 0.0f) w->bat_burst_used_s = 0.0f;
-        if (w->bat_burst_used_s > PT_BAT_BURST_WINDOW_S)
-            w->bat_burst_used_s = PT_BAT_BURST_WINDOW_S;
+        if (w->bat_burst_used_s > burst_win) w->bat_burst_used_s = burst_win;
     }
 
     /* 7. Сборка выхода */
@@ -1024,12 +1103,17 @@ uint64_t pt_hash(const pt_world* w) {
     h_put_f32(buf, &n, w->bat.temp_c);
     h_put_f32(buf, &n, w->bat.r_scale);
     h_put_f32(buf, &n, w->bat.ocv_hyst);
+    /* T-212: в хеш включены флаги АКБ (отсечка/перегрев/перегруз), burst-бюджет
+     * и электрический угол мотора (коггинг) — состояния, влияющие на физику. */
+    h_put_u32(buf, &n, w->bat.flags);
+    h_put_f32(buf, &n, w->bat_burst_used_s);
     for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
         const pt_motor* m = &w->motor[i];
         h_put_f32(buf, &n, m->omega);
         h_put_f32(buf, &n, m->current_a);
         h_put_f32(buf, &n, m->t_winding_c);
         h_put_f32(buf, &n, m->t_bell_c);
+        h_put_f32(buf, &n, m->theta_e);
         const pt_esc* e = &w->esc[i];
         h_put_u8(buf, &n, e->state);
         h_put_u8(buf, &n, e->armed);

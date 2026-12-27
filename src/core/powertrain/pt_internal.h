@@ -97,6 +97,12 @@ void pt_world_get_diag(const pt_world* w, pt_world_diag* out);
  * out_u[0..1] = bat_limit_ticks, esc_limit_ticks. */
 void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]);
 
+/* T-212: per-preset токовые пределы (приватно; публичный pt_desc/ABI не
+ * меняется). Применяются через приватный мост core_physics/приложение.
+ * 0/отрицательные значения оставляют дефолт T-209 (60 А / 3 с / 4x). */
+void pt_world_set_limits(pt_world* w, float esc_limit_a, float bat_burst_window_s);
+float pt_world_get_esc_limit(const pt_world* w);
+
 /* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
  * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
  * вызывается только через приватное расширение core_physics
