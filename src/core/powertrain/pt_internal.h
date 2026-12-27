@@ -56,4 +56,16 @@ static inline float pt_thermal_node(float t, float t_eq, float x) {
 /* R0 сборки с поправкой T/SoC/деградацию (для алгебры шины). */
 float pt_battery_r0_pack(const pt_battery* b, float soc, float temp_c);
 
+/* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
+ * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
+ * вызывается только через приватное расширение core_physics
+ * (cp_world_restore_battery_state). have_vbat/have_ibat — валидны ли первые
+ * значения из лога (vbat и ibat). pre_idle_s — сколько секунд idle-тока
+ * (0.3 А) пройдёт до первой строки лога (ARM): состояние и RC-ветви
+ * предкомпенсируются так, чтобы к ARM совпасть с первой строкой.
+ * Для полного заряда (soc=1.0 без остаточной поляризации) результат совпадает
+ * с pt_reset до 0.65 с idle — прежняя траектория полных сессий сохраняется. */
+void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
+                              int have_vbat, int have_ibat, float pre_idle_s);
+
 #endif /* PT_INTERNAL_H */

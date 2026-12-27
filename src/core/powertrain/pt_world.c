@@ -298,6 +298,80 @@ void pt_reset(pt_world* w, const pt_desc* desc, uint64_t seed) {
     memset(&w->out, 0, sizeof(w->out));
 }
 
+/* T-207: восстановить начальное состояние АКБ из первой строки BF-лога
+ * (SoC, vbat, ibat). Остаточная поляризация RC-ветвей восстанавливается как
+ * разность OCV(SoC) - I*R0 - vbat и делится между ветвями (медленная ветвь
+ * доминирует после ~0.65 с ожидания ARM). Порог 0.02 В отсекает шум
+ * округления vbat в CSV (2 знака); состояние отсечки/гистерезиса сбрасывается,
+ * т.к. первая строка пишется при idle-токе (отсечка не активна). */
+void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
+                              int have_vbat, int have_ibat, float pre_idle_s) {
+    if (!w || w->magic != PT_WORLD_MAGIC) return;
+    if (!mt_is_finite(soc)) return;
+    if (soc < 0.0f) soc = 0.0f;
+    if (soc > 1.0f) soc = 1.0f;
+    if (!mt_is_finite(pre_idle_s) || pre_idle_s < 0.0f) pre_idle_s = 0.0f;
+    if (pre_idle_s > 10.0f) pre_idle_s = 10.0f;
+    pt_battery* b = &w->bat;
+    const pt_battery_desc* d = &b->desc;
+    float soc_pre = soc;
+    if (pre_idle_s > 0.0f) {
+        float q = d->cap_ah_cell * (float)(d->cells_parallel > 0u ? d->cells_parallel : 1u);
+        float qs = 1.0f - 0.0008f * d->deg_cycles;
+        if (qs < 0.1f) qs = 0.1f;
+        q *= qs;
+        float i_idle = w->desc.idle_current_a;
+        if (i_idle > 0.0f && q > 1.0e-6f) {
+            float ratio = i_idle / q;
+            if (ratio < 0.1f) ratio = 0.1f;
+            float k_peuk = mt_pow(ratio, d->peukert_p - 1.0f);
+            if (!(k_peuk >= 0.9f)) k_peuk = 0.9f;
+            float dsoc = i_idle * pre_idle_s / (3600.0f * q) * k_peuk;
+            soc_pre = soc + dsoc;
+            if (soc_pre > 1.0f) soc_pre = 1.0f;
+        }
+    }
+    pt_battery_reset(b, soc_pre, d->temp_init_c);
+    if (have_vbat && mt_is_finite(vbat_v) && vbat_v > 0.0f) {
+        float i_est = (have_ibat && mt_is_finite(ibat_a) && ibat_a > 0.0f) ? ibat_a : 0.0f;
+        if (i_est > 1000.0f) i_est = 1000.0f;
+        float ocv = pt_battery_ocv(b, soc);
+        float r0 = pt_battery_r0_pack(b, soc, d->temp_init_c) + d->r_harness_ohm;
+        float residual = ocv - i_est * r0 - vbat_v;
+        if (residual > 0.02f) {
+            if (residual > 5.0f) residual = 5.0f;
+            /* Предкомпенсация распада RC-ветвей за pre_idle_s до ARM. */
+            float tau1 = d->r1_ohm * d->c1_f;
+            float tau2 = d->r2_ohm * d->c2_f;
+            if (!(tau1 > 1.0e-6f)) tau1 = 1.0e-6f;
+            if (!(tau2 > 1.0e-6f)) tau2 = 1.0e-6f;
+            float pre1 = pre_idle_s > 0.0f ? mt_exp(pre_idle_s / tau1) : 1.0f;
+            float pre2 = pre_idle_s > 0.0f ? mt_exp(pre_idle_s / tau2) : 1.0f;
+            if (pre1 > 50.0f) pre1 = 50.0f;
+            if (pre2 > 50.0f) pre2 = 50.0f;
+            float r1 = residual * 0.25f;
+            float r2 = residual - r1;
+            b->v_rc1 = r1 * pre1;
+            b->v_rc2 = r2 * pre2;
+        }
+    }
+    w->v_bus_v = pt_battery_ocv(b, b->soc) - b->v_rc1 - b->v_rc2;
+    w->ibat_a = 0.0f;
+    /* Согласованный снапшот до первого pt_step (для cp_fill_state). */
+    memset(&w->out, 0, sizeof(w->out));
+    w->out.tick = w->tick;
+    w->out.vbat_v = w->v_bus_v;
+    w->out.ibat_a = 0.0f;
+    w->out.soc = b->soc;
+    {
+        float ns = (float)(b->desc.cells_series > 0u ? b->desc.cells_series : 1u);
+        w->out.cell_v_min = w->v_bus_v / ns;
+    }
+    w->out.cell_temp_c = b->temp_c;
+    w->out.energy_used_wh = b->energy_used_wh;
+    w->out.flags = (uint32_t)PT_BAT_FLAG_NONE;
+}
+
 /* T-202: физический respawn — сбросить переходное состояние моторов/ESC,
  * сохранив АКБ (SoC/RC-ветви/температуру) и тепловое состояние моторов/ESC,
  * а также armed/reverse ESC: после телепорта все моторы стартуют одинаково
