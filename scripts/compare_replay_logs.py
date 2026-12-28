@@ -3,10 +3,11 @@
 
 Считает по каждой паре (BF flight.csv ↔ CR replay flight.csv):
   - crash/respawn: счётчики и времена первого события;
-  - статус FC по контракту T-208: normalize(x)=x&0x81 (ARMED|GYRO_OVERFLOW),
-    overflow определяется битом 0x80 (literal 0x95 у BF эквивалентен 0x81 у CR),
-    capability-биты BLACKBOX(0x04)/FULL(0x08)/MSP(0x10) игнорируются, но
-    реальный overflow не маскируется;
+  - статус FC по контракту T-208/T-212: normalize(x)=x&0x81 (ARMED|GYRO_OVERFLOW),
+    overflow определяется битом 0x80 (новые BF-логи могут иметь 0x00/0x80/0x01/...,
+    disarmed+overflow 0x80/0x90; literal 0x95 не обязателен), capability-биты
+    BLACKBOX(0x04)/FULL(0x08)/MSP(0x10) игнорируются, но реальный overflow
+    не маскируется;
   - overflow-серии в 1-кГц логе: samples/runs и low_peak_runs (серия без пика
     выше 0.98*FSR=1960 dps в своих сэмплах и в предыдущем сэмпле);
   - sat fraction (доля сэмплов с |gyro| >= 0.98*FSR);
@@ -31,6 +32,7 @@ STATUS_NORMALIZED_MASK = FLIGHT_STATUS_ARMED | FLIGHT_STATUS_GYRO_OVERFLOW
 STATUS_CAPABILITY_MASK = (FLIGHT_STATUS_BLACKBOX_ACTIVE |
                           FLIGHT_STATUS_BLACKBOX_FULL |
                           FLIGHT_STATUS_MSP_CONNECTED)
+ALLOWED_NORMALIZED_KEYS = ("0x00", "0x01", "0x80", "0x81")
 FSR_RAD_S = 2000.0 * math.pi / 180.0  # 2000 dps FSR
 OVERFLOW_TRIGGER_RAD_S = 0.98 * FSR_RAD_S
 RAD_TO_DPS = 180.0 / math.pi
@@ -226,7 +228,8 @@ def compare_pair(bf_path: Path, cr_path: Path) -> dict:
     pre = _trajectory(bf_rows, cr_rows, first_idx)
     status_contract_ok = (
         bf["armed_bit_mismatch_rows"] == 0 and cr["armed_bit_mismatch_rows"] == 0 and
-        all(k in ("0x00", "0x01", "0x81") for k in cr["normalized_status_hist"])
+        all(k in ALLOWED_NORMALIZED_KEYS for k in bf["normalized_status_hist"]) and
+        all(k in ALLOWED_NORMALIZED_KEYS for k in cr["normalized_status_hist"])
     )
     return {
         "bf": {k: v for k, v in bf.items() if k != "rows_data"},

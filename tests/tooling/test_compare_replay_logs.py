@@ -82,16 +82,31 @@ def main() -> int:
     chk.check(mod.normalize_status(0x95) == 0x81, "normalize BF 0x95 -> 0x81")
     chk.check(mod.normalize_status(0x81) == 0x81, "normalize CR 0x81 -> 0x81")
     chk.check(mod.normalize_status(0x10) == 0x00, "normalize MSP-only -> 0x00")
+    chk.check(mod.normalize_status(0x00) == 0x00, "normalize 0x00 -> 0x00")
+    chk.check(mod.normalize_status(0x90) == 0x80,
+              "normalize new BF disarmed overflow 0x90 -> 0x80")
+    chk.check(mod.normalize_status(0x80) == 0x80,
+              "normalize new CR disarmed overflow 0x80 -> 0x80")
     chk.check(mod.status_has_overflow(0x95) and mod.status_has_overflow(0x81),
               "overflow bit 0x80 in 0x95/0x81")
+    chk.check(mod.status_has_overflow(0x90) and mod.status_has_overflow(0x80),
+              "overflow bit 0x80 in new 0x90/0x80")
     chk.check(not mod.status_has_overflow(0x15) and not mod.status_has_overflow(0x01),
               "no overflow bit in 0x15/0x01")
+    chk.check(not mod.status_has_overflow(0x10) and not mod.status_has_overflow(0x00),
+              "no overflow bit in 0x10/0x00")
     chk.check(mod.status_equivalent(0x95, 0x81), "0x95 equivalent to 0x81")
     chk.check(mod.status_equivalent(0x15, 0x01), "0x15 equivalent to 0x01")
+    chk.check(mod.status_equivalent(0x90, 0x80), "0x90 equivalent to 0x80")
+    chk.check(mod.status_equivalent(0x10, 0x00), "0x10 equivalent to 0x00")
     chk.check(not mod.status_equivalent(0x95, 0x15),
               "overflow 0x95 not equivalent to 0x15 (masking guard)")
     chk.check(not mod.status_equivalent(0x81, 0x01),
               "overflow 0x81 not equivalent to 0x01 (masking guard)")
+    chk.check(not mod.status_equivalent(0x90, 0x10),
+              "new overflow 0x90 not equivalent to disarmed 0x10 (masking guard)")
+    chk.check(not mod.status_equivalent(0x80, 0x00),
+              "new overflow 0x80 not equivalent to disarmed 0x00 (masking guard)")
     chk.check(mod.status_equivalent(0x04, 0x10),
               "capability bits ignored (0x04 vs 0x10 both normalize to 0)")
 
@@ -185,6 +200,51 @@ def main() -> int:
         # 4) Маскирование overflow не проходит: CR 0x01 при BF 0x95 -> !equivalent.
         chk.check(not mod.status_equivalent(0x95, 0x01),
                   "compare guard: overflow vs base differs")
+
+        # 5) T-212: новая семантика — промежуточный armed=0 и disarmed+overflow
+        # 0x80/0x90 без legacy 0x15/0x95; контракт статуса зелёный.
+        src2 = work / "bf" / "20260101-000002"
+        cr2 = work / "cr" / "20260101-000002" / "ts"
+        src2.mkdir(parents=True)
+        cr2.mkdir(parents=True)
+        bf_rows2 = []
+        cr_rows2 = []
+        for t in range(10):
+            if t == 2:
+                armed, st_bf, st_cr = 0, 0x00, 0x00
+            elif t == 3:
+                armed, st_bf, st_cr = 0, 0x80, 0x80
+            elif t == 4:
+                armed, st_bf, st_cr = 0, 0x10, 0x00
+            elif t == 5:
+                armed, st_bf, st_cr = 0, 0x90, 0x80
+            else:
+                armed, st_bf, st_cr = 1, 0x01, 0x01
+            bf_rows2.append((t, 0.1, 0.2, -0.3, armed, st_bf))
+            cr_rows2.append((t, 0.1, 0.2, -0.3, armed, st_cr))
+        events2 = {2: ["crash count=1"], 4: ["respawn count=1"], 6: ["rearm"]}
+        write_log(src2 / "flight.csv", bf_rows2, events2)
+        write_log(cr2 / "flight.csv", cr_rows2, events2)
+        meta2 = {"session_local": "20260101-000002", "duration_ms": 9, "end_reason": "disarm"}
+        (src2 / "meta.json").write_text(json.dumps(meta2), encoding="utf-8")
+        (cr2 / "meta.json").write_text(json.dumps(meta2), encoding="utf-8")
+        pair2 = mod.compare_pair(src2 / "flight.csv", cr2 / "flight.csv")
+        chk.check(pair2["status_contract_ok"],
+                  "new-semantics pair status contract ok (0x80/0x00 allowed)")
+        chk.check(pair2["bf"]["normalized_status_hist"] == pair2["cr"]["normalized_status_hist"],
+                  f"new-semantics normalized hist "
+                  f"{pair2['bf']['normalized_status_hist']} / "
+                  f"{pair2['cr']['normalized_status_hist']}")
+        chk.check(pair2["bf"]["overflow_samples"] == 2 and
+                  pair2["cr"]["overflow_samples"] == 2,
+                  f"new-semantics overflow by bit 0x80 "
+                  f"{pair2['bf']['overflow_samples']}/{pair2['cr']['overflow_samples']}")
+        chk.check(pair2["bf"]["armed_bit_mismatch_rows"] == 0 and
+                  pair2["cr"]["armed_bit_mismatch_rows"] == 0,
+                  "new-semantics armed bit matches armed column")
+        chk.check(pair2["bf"]["first_crash_ms"] == 2 and
+                  pair2["cr"]["first_crash_ms"] == 2,
+                  "new-semantics crash/respawn events parsed")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
