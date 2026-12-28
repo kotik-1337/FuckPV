@@ -67,10 +67,10 @@ index 68c9f95..e67e4d5 100644
  #endif
      }
  #endif
-+    /* T-212: parity with real firmware init() and cleanroom fc_start_calibration:
++    /* T-212: parity with real firmware init():
 +     * для реалистичного IMU (INTERNAL + не IDEAL) калибровка gyroZero стартует
 +     * при загрузке FC (DISARM), а не только по стикам/arm. IDEAL/EXTERNAL —
-+     * без калибровки (выход равен входу, как в cleanroom). */
++     * без калибровки (выход равен входу). */
 +    if (cfg->imu_mode == 1u && cfg->gyro_model != 0u) {
 +        gyroStartCalibration(false);
 +    }

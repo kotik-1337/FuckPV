@@ -39,9 +39,9 @@ diff --git a/src/main/common/strtol.c b/src/main/common/strtol.c
      return negative ? (unsigned long)(-((long)number)) : number;
  }
  
-+#if defined(_MSC_VER) && defined(_WIN32)
-+/* fc_sitl host-HAL (T-017): отдельные имена на MSVC/clang-cl (см. strtol.h),
-+ * чтобы не конфликтовать с импортом UCRT strtol/strtoul/atoi. */
++#if (defined(_MSC_VER) && defined(_WIN32)) || defined(__EMSCRIPTEN__)
++/* fc_sitl host-HAL (T-017): отдельные имена на MSVC/clang-cl/Emscripten (см. strtol.h),
++ * чтобы не конфликтовать с libc/UCRT strtol/strtoul/atoi. */
 +long bf_host_strtol(const char * str, char ** endptr, int base)
 +{
 +    return _strto_l(str, endptr, base, 1);
@@ -72,10 +72,10 @@ diff --git a/src/main/common/strtol.h b/src/main/common/strtol.h
  
  #pragma once
  
-+#if defined(_MSC_VER) && defined(_WIN32)
-+/* fc_sitl host-HAL (T-017): MSVC/clang-cl CRT импортирует strtol/strtoul/atoi
-+ * из UCRT (import thunk), поэтому внутренние реализации Betaflight получают
-+ * отдельные имена — иначе lld-link даёт duplicate symbol с UCRT. */
++#if (defined(_MSC_VER) && defined(_WIN32)) || defined(__EMSCRIPTEN__)
++/* fc_sitl host-HAL (T-017): MSVC/clang-cl/Emscripten libc экспортирует strtol/strtoul/atoi,
++ * поэтому внутренние реализации Betaflight получают отдельные имена —
++ * иначе линкер даёт duplicate symbol с libc/UCRT. */
 +#define strtol bf_host_strtol
 +#define strtoul bf_host_strtoul
 +#define atoi bf_host_atoi

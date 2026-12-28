@@ -9348,7 +9348,7 @@ int main(void) {
     test_mesh_geometry_budget();
 #ifndef __EMSCRIPTEN__
     /* test_rr_core has no NODERAWFS link flag (CMake is frozen in T-028);
-     * the fixture-backed level tests run on native cleanroom/stub targets. */
+     * the fixture-backed level tests run on native targets. */
     test_level_upload_synthetic();
     test_level_errors();
     test_frame_validation_errors();

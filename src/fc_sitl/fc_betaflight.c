@@ -18,7 +18,7 @@
  * RC-каналы — AETR (0=roll,
  * 1=pitch, 2=throttle, 3=yaw, 4=AUX1 ARM); нативный Betaflight pitch-канал
  * инвертирован (высокий стик = нос вниз), поэтому фасад симметрично
- * инвертирует канал PITCH вокруг 1500 (семантика как ADR-024/cleanroom).
+ * инвертирует канал PITCH вокруг 1500 (семантика ADR-024).
  * Выходы мотора: Betaflight order 0=RR,1=FR,2=RL,3=FL сопоставляется
  * контрактному порядку 0=FR,1=RL,2=FL,3=RR.
  *
@@ -39,7 +39,7 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Разрешённые стандартные/math-символы объявлены явно (как в cleanroom):
+/* Разрешённые стандартные/math-символы объявлены явно:
  * check_deps запрещает <stdlib.h> в fc_sitl, mt_xxh64.h — приватный заголовок. */
 extern void *malloc(size_t size);
 extern void free(void *ptr);
@@ -59,7 +59,7 @@ static size_t g_bf_snap_size[BF_HOST_MAX_DATA_REGIONS];
 static int g_bf_snap_ready;
 
 /* T-133 + PO 2026-12-25: air mode в BF-сборке выключен по умолчанию
- * (как в cleanroom/паритетном профиле). Можно включить через
+ * (паритетный профиль ADR-040). Можно включить через
  * fc_parity_bf_set_airmode(1) до fc_create/fc_reset. */
 static uint8_t g_parity_disable_airmode = 1u;
 
@@ -210,7 +210,7 @@ typedef struct {
     uint64_t total_ticks;
 
     uint8_t armed;
-    uint8_t was_armed; /* armed предыдущего тика (аналог was_armed cleanroom, T-010) */
+    uint8_t was_armed; /* armed предыдущего тика (T-010) */
     uint8_t arm_lock;  /* после ресинхронизации тика: до AUX low */
     uint8_t flight_mode;
     uint32_t status_flags;
@@ -519,7 +519,7 @@ static int bf_boot(fc_ctx *c) {
     hc.msp_rx_ring = c->cfg.msp.rx_ring;
     hc.msp_tx_ring = c->cfg.msp.tx_ring;
     /* T-131/ADR-040 + T-191: bf-бэкенд использует тот же приватный профиль v1,
-     * что и cleanroom, с выбором per-class профиля 3"/5"/7" по каноническому
+     * с выбором per-class профиля 3"/5"/7" по каноническому
      * craft_name и единым применением legacy cfg.tune (fc_parity_tune.h).
      * Публичный fc_config/tune заморожен и не расширяется. */
     {
@@ -560,8 +560,8 @@ static void bf_set_err(char *err, size_t err_cap, const char *msg) {
 }
 
 /* T-062/ADR-031 + T-191: betaflight-бэкенд применяет cfg->tune теми же
- * относительными множителями, что и cleanroom (fc_parity_tune.h), к профилю
- * класса 3"/5"/7". Валидация tune — та же, что в cleanroom (0 => дефолт). */
+ * относительными множителями (fc_parity_tune.h) к профилю
+ * класса 3"/5"/7". Валидация tune — ADR-031 (0 => дефолт). */
 int fc_validate_config(const fc_config *cfg, char *err, size_t err_cap) {
     if (err && err_cap)
         err[0] = '\0';
@@ -1058,7 +1058,7 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
         st->status_flags |= FC_STATUS_OSD_LOS;
     /* T-190: флаг переполнения гироскопа синхронизирован с внутренним
      * gyroOverflowDetected() BF (latch 0.98*FSR trigger / 0.925*FSR 50ms reset,
-     * триггер — IMU-модель/вход > 0.98*FSR, как в CR). */
+     * триггер — IMU-модель/вход > 0.98*FSR). */
     if (bf_host_gyro_overflow_detected())
         st->status_flags |= FC_STATUS_GYRO_OVERFLOW;
     if (bb_on) {
@@ -1281,7 +1281,7 @@ uint64_t fc_state_hash(const fc_ctx *c) {
     b.p = buf;
     b.n = 0u;
 
-    /* Общий канонический префикс с cleanroom-бэкендом (T-010, A-003):
+    /* Канонический префикс состояния (T-010, A-003):
      * tick/total_ticks, armed/was_armed/arm_lock/flight_mode, флаги, vbat/ibat,
      * motor_cmd/dshot, счётчики OSD/BB/NaN. Остаточные поля ниже — RC-каналы и
      * реальное состояние контура Betaflight. */

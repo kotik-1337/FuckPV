@@ -36,7 +36,7 @@ int fc_msp_service(struct fc_ctx *fc);
  * ставит arm_lock=1 до явного AUX low (новый ARM — только по AUX low->high),
  * сбрасывает полное переходное состояние PID/фильтров/RC-smoothing/FF/
  * throttle/AG/TPA и latch GYRO_OVERFLOW; Betaflight дополнительно сбрасывает
- * AHRS/Mahony integral, gyro state и RC-smoothing, cleanroom — свой контур.
+ * AHRS/Mahony integral, gyro state и RC-smoothing.
  * MSP-мост не разрывается. Возвращает 1, если сброс выполнен. */
 int fc_on_respawn(struct fc_ctx *fc);
 
@@ -74,7 +74,7 @@ int fc_nvm_load_osd(uint8_t *out, size_t cap, size_t *out_len);
 int fc_nvm_store_osd(const uint8_t *data, size_t len);
 
 /* T-164: обновить RC-вход FC без полётного тика/физики (MSP_RC в фоне,
- * меню и паузе). Для Betaflight — bf_host_rc_service; cleanroom/stub — 0. */
+ * меню и паузе). Для Betaflight — bf_host_rc_service. */
 int fc_service_rc(struct fc_ctx *fc);
 
 #ifdef __cplusplus

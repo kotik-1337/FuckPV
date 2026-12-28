@@ -395,14 +395,10 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_scanlines") == "0" and
               extract_field(basic_out, "gfx_crt") == "0",
               "headless basic: default gfx summary fields wrong")
-    if args.fc_backend == "betaflight":
-        chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
-                  "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
-                  f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
-                  f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
-    else:
-        chk.check(extract_field(basic_out, "bf_pid_valid") == "0",
-                  "headless basic: cleanroom must not report BF PID")
+    chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
+              "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
+              f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
+              f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
 
     # T-093: профиль главного цикла headless — без периодических фризов.
     rp = run([app, "--headless", "--frames", "600", "--width", "640", "--height", "360",
@@ -1137,9 +1133,6 @@ def _num(out: str, name: str) -> int | None:
 
 def flight_osd_ok(out: str, backend: str) -> bool:
     """Проверка непустого OSD в полёте с обоснованными порогами по бэкендам.
-
-    cleanroom: телеметрия рисует 5 строк в 80% safe area -> 45..52 ячейки
-    (наблюдалось 47..52 в stage4/stage4-bando, кадры 30..140); порог > 20.
 
     betaflight (T-090 / AUDIT-009 A-004): реальный OSD Betaflight 4.5.1 в
     полётных кадрах headless-сценариев stage4/stage4-bando (кадры 60..140,
@@ -2292,28 +2285,6 @@ def run_bf_configurator_persist_e2e(chk: Checker, app: str, work: Path) -> None:
 
 def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
     """T-102 (PP5, Q9): кнопка «Подключить/Отключить» Betaflight Configurator."""
-    backend = args.fc_backend
-    if backend != "betaflight":
-        r = run([app, "--headless", "--scenario", "bf-bridge", "--frames", "60",
-                 "--no-save"], work, timeout=60)
-        out = r.stdout
-        chk.check(r.returncode == 0, f"bf-bridge {backend} rc={r.returncode}: {r.stderr.strip()}")
-        chk.check("SCENARIO name=bf-bridge frames=180" in out or
-                  "SCENARIO name=bf-bridge" in out,
-                  "bf-bridge cleanroom: scenario log missing")
-        chk.check("SCREEN from=main to=settings" in out,
-                  "bf-bridge cleanroom: settings screen not opened")
-        chk.check(extract_field(out, "bf_bridge") == "unavailable",
-                  f"bf-bridge cleanroom: bf_bridge={extract_field(out, 'bf_bridge')} "
-                  "(want unavailable)")
-        chk.check("BF_BRIDGE_START" not in out, "bf-bridge cleanroom: bridge must not start")
-        chk.check(_num(out, "bf_bridge_starts") == 0 and
-                  _num(out, "bf_bridge_errors") == 0,
-                  "bf-bridge cleanroom: unexpected start/error counters")
-        chk.check(extract_field(out, "ui_focus") == "8",
-                  f"bf-bridge cleanroom: focus={extract_field(out, 'ui_focus')} (want row 8)")
-        return
-
     # betaflight: реальный loopback TCP к живому SITL через кнопку UI.
     sp = StreamProc([app, "--headless", "--scenario", "bf-bridge", "--frames", "180",
                      "--width", "640", "--height", "360", "--no-save",
@@ -4550,7 +4521,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     run_t206_e2e(chk, app, args, work)
 
     # 8) T-102 (PP5, Q9): горячее подключение/отключение Betaflight Configurator
-    #    на вкладке «Дрон/VTX» (cleanroom — недоступно; betaflight — реальный TCP/MSP).
+    #    на вкладке «Дрон/VTX» (реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)
 
     if chk.failures:
@@ -4666,8 +4637,7 @@ def main() -> int:
     ap.add_argument("--level-bando", required=True)
     ap.add_argument("--presets-dir", required=True)
     ap.add_argument("--workdir", required=True)
-    ap.add_argument("--fc-backend", choices=("cleanroom", "betaflight", "stub"),
-                    default="cleanroom")
+    ap.add_argument("--fc-backend", choices=("betaflight",), default="betaflight")
     args = ap.parse_args()
     chk = Checker()
     work = Path(args.workdir)

@@ -1,14 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* app_bf_bridge.c — T-102: горячий TCP/MSP-мост Betaflight Configurator
- * (см. app_bf_bridge.h). Реализация только для MT_FC_BACKEND_BETAFLIGHT;
- * в cleanroom/stub — недоступная заглушка без сетевых зависимостей. */
+ * (см. app_bf_bridge.h). Реализация Betaflight (ADR-045). */
 #include "app_bf_bridge.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#ifdef MT_FC_BACKEND_BETAFLIGHT
 
 #include "fc_bridge_io.h"
 #include "fc_bridge_transport.h"
@@ -238,88 +235,6 @@ void app_bf_bridge_get_info(const app_bf_bridge *b, app_bf_bridge_info *out) {
     out->clients = b->clients;
     snprintf(out->detail, sizeof(out->detail), "%s", b->detail);
 }
-
-#else /* !MT_FC_BACKEND_BETAFLIGHT: cleanroom/stub — мост недоступен */
-
-struct app_bf_bridge {
-    uint16_t configured_port;
-    app_bf_bridge_state state;
-    app_bf_bridge_err error;
-    uint32_t errors;
-    char detail[128];
-};
-
-app_bf_bridge *app_bf_bridge_create(uint16_t port) {
-    app_bf_bridge *b = (app_bf_bridge *)malloc(sizeof(*b));
-    if (!b)
-        return NULL;
-    memset(b, 0, sizeof(*b));
-    b->configured_port = port;
-    b->state = APP_BF_BRIDGE_UNAVAILABLE;
-    return b;
-}
-
-void app_bf_bridge_destroy(app_bf_bridge *b) {
-    if (!b)
-        return;
-    free(b);
-}
-
-int app_bf_bridge_available(const app_bf_bridge *b) {
-    (void)b;
-    return 0;
-}
-
-int app_bf_bridge_is_running(const app_bf_bridge *b) {
-    (void)b;
-    return 0;
-}
-
-int app_bf_bridge_start(app_bf_bridge *b, fc_ctx *fc, uint16_t *out_port) {
-    (void)fc;
-    if (out_port)
-        *out_port = 0u;
-    if (!b)
-        return -1;
-    b->state = APP_BF_BRIDGE_UNAVAILABLE;
-    b->error = APP_BF_BRIDGE_ERR_UNAVAILABLE;
-    b->errors++;
-    snprintf(b->detail, sizeof(b->detail), "Betaflight backend is required (cleanroom)");
-    return -1;
-}
-
-int app_bf_bridge_stop(app_bf_bridge *b, fc_ctx *fc) {
-    (void)b;
-    (void)fc;
-    return -1;
-}
-
-int app_bf_bridge_service(app_bf_bridge *b, fc_ctx *fc) {
-    (void)b;
-    (void)fc;
-    return 0;
-}
-
-void app_bf_bridge_on_fc_reset(app_bf_bridge *b, fc_ctx *fc) {
-    (void)b;
-    (void)fc;
-}
-
-void app_bf_bridge_get_info(const app_bf_bridge *b, app_bf_bridge_info *out) {
-    if (!out)
-        return;
-    memset(out, 0, sizeof(*out));
-    if (!b)
-        return;
-    out->state = (uint8_t)APP_BF_BRIDGE_UNAVAILABLE;
-    out->available = 0u;
-    out->error = (uint8_t)b->error;
-    out->configured_port = b->configured_port;
-    out->errors = b->errors;
-    snprintf(out->detail, sizeof(out->detail), "%s", b->detail);
-}
-
-#endif
 
 const char *app_bf_bridge_state_name(app_bf_bridge_state s) {
     switch (s) {

@@ -68,9 +68,9 @@ run_gfx_bench.cmd --plan-file plan.example.json --repeats 2
 ```bat
 python tools\gfx_bench\mt_gfx_bench.py --list
 python tools\gfx_bench\mt_gfx_bench.py --dry-run ^
-  --exe output\last-build\cleanroom\mt_app.exe --data-dir .
+  --exe output\last-build\betaflight\mt_app.exe --data-dir .
 python tools\gfx_bench\mt_gfx_bench.py ^
-  --exe output\last-build\cleanroom\mt_app.exe --data-dir . --out-dir logs
+  --exe output\last-build\betaflight\mt_app.exe --data-dir . --out-dir logs
 ```
 
 ## Состав комплекта
@@ -88,7 +88,7 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 | `bench_core.py` | Ядро: 10 важных настроек, 3 minor-набора, план, парсер `mt_app`, метаданные |
 | `plan.example.json` | Шаблон пользовательского плана |
 | `README.md` | Эта инструкция |
-| `mt_app.exe` | Сборка приложения (обычно `cleanroom` из `output/last-build`) |
+| `mt_app.exe` | Сборка приложения (обычно `betaflight` из `output/last-build`) |
 | `python/` | Портативный Python runtime (`python.exe`, `python3XY.dll`, `python3.dll`, `vcruntime*.dll`, `Lib/`, `LICENSE.txt`) |
 | `data/levels/` | Уровни (`race_ring`, `bando`) |
 | `data/presets/` | Пресеты дронов и профиль входа HID |
@@ -106,9 +106,9 @@ python tools\gfx_bench\mt_gfx_bench.py ^
    `python\python.exe` (stdlib Python 3.11+/3.12, лицензия PSF лежит в
    `python\LICENSE.txt`). При наличии системного Python лаунчеры всё равно
    сначала используют встроенный.
-3. `mt_app.exe` — оконная сборка с SDL3/GL (`MT_ENABLE_SDL=ON`), например
-   `output/last-build/cleanroom/mt_app.exe` или сборка
-   `windows-clangcl-cleanroom`. Headless-сборка без SDL подходит только для
+3. `mt_app.exe` — оконная сборка Betaflight с SDL3/GL (`MT_ENABLE_SDL=ON`), например
+   `output/last-build/betaflight/mt_app.exe` или сборка
+   `windows-clangcl`. Headless-сборка без SDL подходит только для
    проверки CLI/парсинга: реальные FPS в ней не измеряются.
 4. Данные для запуска: `levels/`, `presets/`, `assets/ui/`.
 
@@ -490,7 +490,7 @@ FPS и время кадра берутся из `mt_app: PROFILE` (`mean_ms`, `
 ```bat
 python tools\gfx_bench\package_bundle.py ^
   --dest output\t137-benchmark ^
-  --exe output\last-build\cleanroom\mt_app.exe
+  --exe output\last-build\betaflight\mt_app.exe
 ```
 
 Параметры: `--repo` (корень репозитория с данными), `--data-dir` (каталог с

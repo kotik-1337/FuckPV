@@ -29,7 +29,7 @@ diff --git a/src/main/flight/pid.c b/src/main/flight/pid.c
 + * Коэффициенты PID и конфигурация фильтров сохраняются (pidInitFilters
 + * пересчитывает коэффициенты из текущего профиля с нулевыми состояниями).
 + * RC-smoothing, feedforward и throttle-история не сбрасываются — они
-+ * зависят только от входа RC и должны совпадать с cleanroom. */
++ * зависят только от входа RC. */
 +void pidResetRespawnTransient(void)
 +{
 +    pidResetIterm();

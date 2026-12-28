@@ -1,10 +1,9 @@
-/* test_rc_center_throttle.c — T-128: единый центр RC и карта газ->мотор
- * для обеих сборок fc_sitl (cleanroom и Betaflight host-HAL).
+/* test_rc_center_throttle.c — T-128: центр RC и карта газ->мотор Betaflight.
  *
  * Проверки:
  *  - 1500 мкс и +-2 мкс deadband дают нулевой rc_command/нулевой момент
- *    (в BF — через bf_host_state.rc_command, в CR — по симметрии моторов);
- *  - +-5/+-10 мкс дают команду с ожидаемым знаком в обеих сборках;
+ *    (через bf_host_state.rc_command и симметрию моторов);
+ *  - +-5/+-10 мкс дают команду с ожидаемым знаком;
  *  - таблица газ->motor_cmd совпадает с общим профилем fc_rc_parity.h;
  *  - hover при 1253 мкс и нейтральных стиках не создаёт вращения.
  *
@@ -16,9 +15,7 @@
 #include "fc_rc_parity.h"
 #include "fc_sitl_ext.h" /* T-204: fc_on_respawn */
 
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
 #include "bf_host.h"
-#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -37,13 +34,7 @@ static int checks = 0;
 
 #define NEAR(a, b, tol) (((a) - (b) <= (tol)) && ((b) - (a) <= (tol)))
 
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
 #define BACKEND_NAME "betaflight"
-#elif defined(MT_FC_BACKEND_CLEANROOM)
-#define BACKEND_NAME "cleanroom"
-#else
-#define BACKEND_NAME "unknown"
-#endif
 
 static fc_config make_cfg(void) {
     fc_config c;
@@ -175,15 +166,11 @@ static void test_throttle_table(void) {
         }
         const float got = sum / (4.0f * (float)n);
         const float want = fc_parity_throttle_unit(us_table[i]);
-        /* CR точно следует профилю; BF host-HAL добавляет 1 мкс PWM-квантование,
-         * dyn-idle и sag-компенсацию (Level A допуск PO 2..5%, здесь ≤1.1%). */
+        /* BF host-HAL добавляет 1 мкс PWM-квантование, dyn-idle и
+         * sag-компенсацию (допуск ≤1.2%). */
         printf("TABLE backend=%s us=%u motor_cmd=%.5f profile=%.5f\n", BACKEND_NAME,
                (unsigned)us_table[i], got, want);
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
         const float tol = 0.012f;
-#else
-        const float tol = 0.006f;
-#endif
         CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "throttle table armed");
         CHECK(NEAR(got, want, tol), "throttle table matches common profile");
         for (int j = 1; j < 4; j++) {
@@ -216,7 +203,6 @@ static void test_centers(void) {
              * проверяется только момент от стика. */
             run_rc(c, &t, 1000u, stick[0], stick[1], stick[2], 200u, &out);
             const float mom = motor_moment(&out, axis);
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
             float exact_bf[4];
             bf_host_motor_float_get(exact_bf);
             fc_outputs exact_out;
@@ -227,9 +213,6 @@ static void test_centers(void) {
             exact_out.motor_cmd[2] = exact_bf[3] * 0.001f;
             exact_out.motor_cmd[3] = exact_bf[0] * 0.001f;
             const float mom_exact = motor_moment(&exact_out, axis);
-#else
-            const float mom_exact = mom;
-#endif
             const int inside =
                 off >= -(int)FC_PARITY_RC_DEADBAND_US && off <= (int)FC_PARITY_RC_DEADBAND_US;
             /* T-092: высокий канал pitch (положительное смещение) => нос вниз. */
@@ -247,15 +230,12 @@ static void test_centers(void) {
                 CHECK(want_sign != 0 && ((sign_mom > 0.0005f && want_sign > 0) ||
                                          (sign_mom < -0.0005f && want_sign < 0)),
                       "center offset -> signed moment");
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
                 CHECK(NEAR(mom, mom_exact, 0.0045f),
                       "BF quantized motor moment matches exact float within 1 us/motor");
                 CHECK(mom == 0.0f || ((mom > 0.0f) == (want_sign > 0)) ||
                           (mom < 0.0f) == (want_sign < 0),
                       "BF quantized motor moment sign agrees or quantizes to zero");
-#endif
             }
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
             bf_host_state hs;
             memset(&hs, 0, sizeof(hs));
             bf_host_get_state(&hs);
@@ -270,7 +250,6 @@ static void test_centers(void) {
                           (hs.rc_command[axis] < 0.0f) == (rc_sign < 0),
                       "BF rc_command sign follows stick");
             }
-#endif
             fc_destroy(c);
         }
     }
@@ -294,13 +273,11 @@ static void test_hover_no_rotation(void) {
         CHECK(NEAR(out.motor_cmd[j], out.motor_cmd[0], 0.006f),
               "hover motors symmetric (no rotation)");
     }
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
     bf_host_state hs;
     memset(&hs, 0, sizeof(hs));
     bf_host_get_state(&hs);
     CHECK(hs.rc_command[0] == 0.0f && hs.rc_command[1] == 0.0f && hs.rc_command[2] == 0.0f,
           "hover BF rc_command roll/pitch/yaw exactly zero");
-#endif
     fc_destroy(c);
 }
 

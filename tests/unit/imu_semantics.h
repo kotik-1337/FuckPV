@@ -1,5 +1,5 @@
-/* imu_semantics.h — T-126: единый контракт-тест семантики IMU для обеих сборок
- * fc_sitl (cleanroom и betaflight). Вызывается из тестового файла конкретного
+/* imu_semantics.h — T-126: контракт-тест семантики IMU для Betaflight
+ * fc_sitl. Вызывается из тестового файла конкретного
  * бэкенда; использует только публичный C ABI (include/mt_api/fc_sitl.h).
  *
  * Проверки:
@@ -140,8 +140,7 @@ static void imu_sem_run(const fc_config* base, uint64_t seed, float gyro_z,
 
 /* Тело теста. `label` — имя сборки для диагностики; счётчики проверок/падений
  * увеличиваются на переданные указатели (интеграция в CHECK-систему файла).
- * `check_calib`=1 для cleanroom (здесь реализована новая калибровка и доступен
- * плотный float-выход); 0 для betaflight (выход квантуется в 1 мкс ШИМ и
+ * `check_calib`=1 для плотного float-выхода; 0 для betaflight (выход квантуется в 1 мкс ШИМ и
  * синтетический 30 dps bias блокирует ARM проверкой small_angle). */
 static void imu_semantics_run(const char* label, int* checks, int* fails, int check_calib) {
 #define IMU_SEM_CHECK(cond, msg)                                                 \

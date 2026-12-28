@@ -4,6 +4,11 @@
 Продуктовая рамка — `docs/PRODUCT_DECISIONS.md`; роль и регламент оркестратора — `docs/ORCHESTRATOR.md`;
 исследование (архив) — `research/`.
 
+> **Снятие поддержки cleanroom (ADR-045, с коммита `2fdd3be`):** cleanroom-версия FC
+> удалена и **не поддерживается**. Betaflight 4.5.1 — единственный backend для всех
+> сборок и запусков, включая WASM. Прежние команды/пресеты `cleanroom` не используйте;
+> см. `docs/adr/ADR-045-remove-cleanroom-bf-only.md` и `docs/DEV_SETUP.md`.
+
 ## Статус
 Stage 0 «Фундамент» и Stage 1 «Ядро симуляции» закрыты (`AUDIT-004-stage1` — PASS WITH FINDINGS;
 5 эталонных реплеев, Linux/ARM64/WASM/Windows MSVC CI — `docs/STATUS.md`).

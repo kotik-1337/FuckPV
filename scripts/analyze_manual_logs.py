@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""analyze_manual_logs.py — разбор ручных логов BF/CR в output/fucking_logs."""
+"""analyze_manual_logs.py — разбор ручных логов Betaflight в output/fucking_logs."""
 from __future__ import annotations
 
 import csv
@@ -175,7 +175,7 @@ def analyze_dir(d: Path):
 
 def main():
     results = []
-    for backend in ("betaflight", "cleanroom"):
+    for backend in ("betaflight",):
         d = BASE / backend / "output" / "logs"
         if not d.exists():
             continue

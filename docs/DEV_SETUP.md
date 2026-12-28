@@ -1,5 +1,12 @@
 # DEV_SETUP.md — развёртывание разработки на новой машине
 
+> **Важно (ADR-045, с коммита `2fdd3be`):** cleanroom-версия FC удалена и **не
+> поддерживается**; Betaflight 4.5.1 — единственный backend для всех сборок, включая
+> WASM. Разделы ниже с командами/пресетами `cleanroom` — исторический архив; актуальные
+> пресеты: `windows-clangcl`, `windows-clangcl-cache`, `windows-x86-clangcl`,
+> `windows-headless-nosdl`, `linux-gcc`, `linux-arm64`, `wasm-release`, `wasm-debug`,
+> `headless`, `asan`. `-DMT_FC_BACKEND=cleanroom` теперь даёт `FATAL_ERROR`.
+
 **Назначение:** минимально достаточная инструкция, чтобы начать разработку FuckPV
 на другом компьютере (Windows или Linux) и пройти те же гейты, что и текущая машина.
 Продуктовые и процессные правила — `AGENTS.md`, `docs/ORCHESTRATOR.md` (§15 git-процесс),

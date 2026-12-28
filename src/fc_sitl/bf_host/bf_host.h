@@ -199,8 +199,7 @@ typedef struct {
 
     /* T-133: явно выключить air mode (FEATURE_AIRMODE) при старте host-HAL.
      * 0 = штатный BF (air mode включён по умолчанию, golden hover_bf не
-     * меняется); 1 = паритетный прогон T-133 (ADR-040: cleanroom применяет
-     * airmode-off mix scaling). */
+     * меняется); 1 = паритетный прогон T-133 (ADR-040: airmode-off mix scaling). */
     uint8_t disable_airmode;
     uint8_t reserved5[3];
 } bf_host_init_cfg;

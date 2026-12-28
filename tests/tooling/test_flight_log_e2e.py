@@ -2,7 +2,7 @@
 """test_flight_log_e2e.py — T-151: e2e-проверки CSV-лога полёта mt_app и
 выгрузки/сравнения Betaflight Blackbox .bbl.
 
-Запускается ctest для cleanroom и betaflight сборок. Работает в изолированном
+Запускается ctest для Betaflight-сборки (ADR-045). Работает в изолированном
 --workdir (не засоряет рабочее дерево).
 
 Зависимости: только stdlib Python 3.11+.
@@ -298,8 +298,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True)
     ap.add_argument("--workdir", required=True)
-    ap.add_argument("--fc-backend", choices=("cleanroom", "betaflight", "stub"),
-                    default="cleanroom")
+    ap.add_argument("--fc-backend", choices=("betaflight",), default="betaflight")
     ap.add_argument("--compare-script", required=True)
     args = ap.parse_args()
     app = str(Path(args.app))
@@ -668,8 +667,7 @@ def main() -> int:
     rb = run([app, "--headless", "--frames", "1", "--no-save", "--flight-log="], work, timeout=60)
     chk.check(rb.returncode == 1, f"empty --flight-log= rc={rb.returncode}")
 
-    # 9) Blackbox: BF-сборка пишет .bbl рядом с CSV, сравнение даёт метрики;
-    #    cleanroom — предупреждает BLACKBOX_UNAVAILABLE и .bbl не создаёт.
+    # 9) Blackbox: BF-сборка пишет .bbl рядом с CSV, сравнение даёт метрики.
     logroot = work / "logs_bb"
     r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
              "--width", "320", "--height", "180", "--no-save",
@@ -722,8 +720,7 @@ def main() -> int:
                 # На BF-сборке rcCommand/моторы в Blackbox идут через
                 # actual-rates/rc-smoothing/FEATURE_THRUST_LINEAR (семантика BF
                 # отличается от сырых мкс/команд), поэтому проверяем конечность/
-                # осмысленность; в cleanroom/throttle-эталонном тесте (selftest)
-                # сверка точная. Требуем: гироскоп совпадает с CSV (один поток IMU),
+                # осмысленность. Требуем: гироскоп совпадает с CSV (один поток IMU),
                 # RC roll/pitch/yaw в пределах 1 мкс (центр 1500).
                 rms_t = rep["channels"]["rc_t"]["rms"]
                 chk.check(math.isfinite(rms_t) and rms_t < 300.0,
@@ -776,16 +773,6 @@ def main() -> int:
             meta_bbo = check_meta(chk, sess_bbo / "meta.json", "bb-only", backend)
             chk.check(meta_bbo.get("blackbox_enabled") is True, "bb-only: meta blackbox")
             chk.check(meta_bbo.get("rows_total", 0) == 0, "bb-only: meta rows_total != 0")
-    else:
-        chk.check(not bbl_path.exists(), "bb: cleanroom unexpectedly wrote .bbl")
-        rb = run([app, "--headless", "--scenario", "stage4", "--frames", "40",
-                  "--width", "320", "--height", "180", "--no-save", "--blackbox",
-                  f"--flight-log={work / 'logs_bbu'}"], work, timeout=120)
-        chk.check(rb.returncode == 0 and "BLACKBOX_UNAVAILABLE" in rb.stdout,
-                  f"bb: no BLACKBOX_UNAVAILABLE in cleanroom (rc={rb.returncode})")
-        chk.check(not any((work / "logs_bbu").rglob("*.bbl")),
-                  "bb: cleanroom wrote .bbl")
-
     # 10) T-182: короткий полёт (<3 с симуляционного времени ARM->DISARM) не
     #     сохраняется: папки/meta/0-байтных файлов не остаётся.
     logroot = work / "logs_short"
@@ -832,12 +819,9 @@ def main() -> int:
             chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
             chk.check(len(rows) == meta.get("duration_ms", -1) + 1,
                       f"{tag}: rows vs duration")
-            if backend == "betaflight":
-                bbl = sess / "flight.bbl"
-                chk.check(bbl.exists() and bbl.stat().st_size > 1000,
-                          f"{tag}: flight.bbl missing/small")
-            else:
-                chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
+            bbl = sess / "flight.bbl"
+            chk.check(bbl.exists() and bbl.stat().st_size > 1000,
+                      f"{tag}: flight.bbl missing/small")
 
     # 11b) T-192: два полёта с крэшем/респавном в одном процессе — счётчики
     #      crash_count/respawn_count сбрасываются на новый ARM (снова count=1).
@@ -936,15 +920,12 @@ def main() -> int:
         chk.check(meta.get("end_reason") == "disarm", f"{tag}: end_reason")
         chk.check(len(rows) == meta.get("duration_ms", -1) + 1,
                   f"{tag}: rows={len(rows)} vs duration_ms={meta.get('duration_ms')} + 1")
-        if backend == "betaflight":
-            bbl = sess / "flight.bbl"
-            chk.check(bbl.exists() and bbl.stat().st_size > 1000,
-                      f"{tag}: flight.bbl missing/small")
-        else:
-            chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
+        bbl = sess / "flight.bbl"
+        chk.check(bbl.exists() and bbl.stat().st_size > 1000,
+                  f"{tag}: flight.bbl missing/small")
 
     # 11d) T-212: autotest-axes — после crash/respawn газ удерживается низким
-    #      на окне re-arm, поэтому BF (как и CR) выполняет повторный ARM:
+    #      на окне re-arm, поэтому BF выполняет повторный ARM:
     #      FC_REARM, событие event=rearm и переход armed 0->1 в CSV.
     preset5r = repo_root / "presets" / "drone_5_racing.json"
     level_bando = repo_root / "levels" / "bando" / "bando.mtlvl"

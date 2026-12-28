@@ -2,8 +2,7 @@
 /* test_app_bf_bridge.c — T-102: unit/e2e-тест горячего TCP/MSP-моста
  * Betaflight Configurator к живому fc_ctx приложения.
  *
- * cleanroom/stub-сборка: мост недоступен (available=0, start -> ошибка).
- * betaflight-сборка: реальный loopback TCP + MSP API/VARIANT, частичные
+ * Betaflight (ADR-045): реальный loopback TCP + MSP API/VARIANT, частичные
  * кадры, disconnect/reconnect, сброс VCP (on_fc_reset), stop/start,
  * «порт занят» и повторный запуск после освобождения порта, destroy при
  * активном мосте.
@@ -14,7 +13,6 @@
 
 #include "app_bf_bridge.h"
 
-#ifdef MT_FC_BACKEND_BETAFLIGHT
 #include "mt_api/fc_sitl.h"
 #include "mt_api/core_physics.h"
 #include "fc_sitl_ext.h"
@@ -64,9 +62,6 @@ static int test_sock_init(void) {
     return 0;
 }
 #endif
-#else
-#include <string.h>
-#endif
 
 #include <stdio.h>
 
@@ -81,8 +76,6 @@ static int checks = 0;
             fails++;                                                                               \
         }                                                                                          \
     } while (0)
-
-#ifdef MT_FC_BACKEND_BETAFLIGHT
 
 typedef struct {
     cp_desc desc;
@@ -1178,35 +1171,6 @@ static void test_betaflight_ws(void) {
     env_free(&env);
 }
 
-#else /* cleanroom/stub */
-
-static void test_cleanroom_unavailable(void) {
-    printf("-- app_bf_bridge: cleanroom/stub unavailable --\n");
-    app_bf_bridge *b = app_bf_bridge_create(APP_BF_BRIDGE_DEFAULT_PORT);
-    CHECK(b != NULL, "bridge create (stub)");
-    if (!b)
-        return;
-    app_bf_bridge_info info;
-    app_bf_bridge_get_info(b, &info);
-    CHECK(info.available == 0u && info.running == 0u, "not available in cleanroom");
-    CHECK(info.configured_port == 5761u, "default port 5761 reported");
-    CHECK(!app_bf_bridge_available(b), "available() == 0");
-    uint16_t port = 123u;
-    CHECK(app_bf_bridge_start(b, NULL, &port) == -1, "start -> unavailable error");
-    CHECK(port == 0u, "out_port zeroed");
-    app_bf_bridge_get_info(b, &info);
-    CHECK(info.state == APP_BF_BRIDGE_UNAVAILABLE && info.error == APP_BF_BRIDGE_ERR_UNAVAILABLE &&
-              info.errors == 1u && strstr(info.detail, "cleanroom") != NULL,
-          "unavailable info/detail");
-    CHECK(app_bf_bridge_stop(b, NULL) == -1, "stop -> -1");
-    CHECK(app_bf_bridge_service(b, NULL) == 0, "service -> 0");
-    app_bf_bridge_on_fc_reset(b, NULL);
-    CHECK(!app_bf_bridge_is_running(b), "never running");
-    app_bf_bridge_destroy(b);
-}
-
-#endif
-
 int main(void) {
     CHECK(strcmp(app_bf_bridge_state_name(APP_BF_BRIDGE_RUNNING), "running") == 0,
           "state name running");
@@ -1220,12 +1184,8 @@ int main(void) {
         CHECK(d != NULL, "create default");
         app_bf_bridge_destroy(d);
     }
-#ifdef MT_FC_BACKEND_BETAFLIGHT
     test_betaflight_bridge();
     test_betaflight_ws();
-#else
-    test_cleanroom_unavailable();
-#endif
     if (fails != 0) {
         printf("test_app_bf_bridge: %d failure(s) of %d checks\n", fails, checks);
         return 1;

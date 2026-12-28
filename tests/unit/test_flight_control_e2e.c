@@ -2,7 +2,7 @@
  * полётом (стики -> желаемые/фактические угловые скорости и наклон).
  *
  * Детерминированно (cp_step + fc_step, идеальный IMU без шума) для обеих
- * сборок (cleanroom и betaflight) проверяется:
+ * сборки Betaflight (ADR-045) проверяется:
  *   - знак и масштаб установившейся угловой скорости по roll/pitch/yaw
  *     относительно желаемой по рейтам (T-130/ADR-040: обе сборки используют
  *     кривую ACTUAL rates 70 dps center + 600 dps^2 movement, max 670 dps);
@@ -396,12 +396,7 @@ static int read_applied_profile(const char* craft_name, float tune_kp0, float tu
         printf("FAIL: T-191 fc_create\n");
         return 0;
     }
-    int rc;
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
-    rc = fc_parity_bf_profile_get(out);
-#else
-    rc = fc_parity_cr_profile_get(fc, out);
-#endif
+    int rc = fc_parity_bf_profile_get(out);
     fc_destroy(fc);
     return rc == 0;
 }
@@ -479,13 +474,7 @@ int main(void) {
         { 2, +1, 0.40f }, { 2, -1, 0.40f },
         { 0, +1, 0.20f }, { 1, +1, 0.20f }, { 2, +1, 0.20f },
     };
-    printf("== flight_control_e2e (%s) ==\n",
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
-           "betaflight"
-#else
-           "cleanroom"
-#endif
-    );
+    printf("== flight_control_e2e (betaflight) ==\n");
     /* T-132: согласованность общего предела yaw (рад/с <-> dps). */
     const float yaw_limit_dps = FC_PARITY_YAW_LIMIT_RPS * (180.0f / 3.14159265358979323846f);
     g_checks++;

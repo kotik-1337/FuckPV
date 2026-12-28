@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* fc_parity_tune.h — T-191: единое применение legacy cfg.tune (ADR-031) к
- * профилю ADR-040 в cleanroom и Betaflight-бэкенде.
+ * профилю ADR-040 в Betaflight-бэкенде.
  *
- * До T-191 Betaflight игнорировал cfg->tune, а cleanroom масштабировал PID/FF
- * и фильтры относительно дефолтов 5" (legacy-множители). Теперь обе сборки
- * применяют tune одинаково к выбранному per-class профилю: ненулевое поле —
+ * До T-191 Betaflight игнорировал cfg->tune. Теперь сборка применяет tune
+ * к выбранному per-class профилю: ненулевое поле —
  * относительный множитель v/legacy_default; нулевое поле — без изменений.
  * Для нулевого tune (штатное приложение/сценарии) профиль класса не меняется.
  *
@@ -20,7 +19,7 @@
 extern "C" {
 #endif
 
-/* Валидация tune по тем же границам, что в fc_cleanroom.c (ADR-031).
+/* Валидация tune по границам ADR-031.
  * Возвращает 1, если поля допустимы (0 => дефолт), иначе 0.
  * tune.reserved не проверяется (T-062). */
 static inline int fc_parity_tune_valid(const fc_tune_params *t) {

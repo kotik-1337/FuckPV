@@ -1,7 +1,7 @@
 /* test_flight_control_parity.c — T-133: e2e-набор `flight_control_parity`.
  *
  * Детерминированный прогон cp_step + fc_step на одинаковых RC-последовательностях
- * для обоих бэкендов fc_sitl (cleanroom и Betaflight 4.5.1 host-HAL) при нулевом
+ * для Betaflight 4.5.1 host-HAL при нулевом
  * cfg.tune (ADR-031/ADR-040). Тест НЕ сравнивает сборки сам (для этого есть
  * tests/tooling/compare_flight_parity.py): он гоняет общую матрицу сценариев,
  * считает одинаковым кодом метрики Level A/B (§5.3 research/08) и выдаёт их
@@ -10,7 +10,7 @@
  *
  * Air mode (решение PO для T-133, ADR-040): паритетные проверки выполняются
  * в Acro при ОТКЛЮЧЁННОМ air mode в Betaflight (FEATURE_AIRMODE снят, активный
- * BOXAIRMODE отсутствует); cleanroom всегда работает в airmode-off семантике
+ * BOXAIRMODE отсутствует); профиль ADR-040 работает в airmode-off семантике
  * профиля (fc_parity_profile.airmode_off_mix_scaling). Штатный дефолт BF
  * (air mode включён, golden hover_bf) не меняется: отключение выполняется
  * приватным тестовым хуком fc_parity_bf_set_airmode(0) только в этом тесте.
@@ -97,13 +97,7 @@ static int g_airmode_state = 0;
         }                                                                                          \
     } while (0)
 
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
 #define BACKEND_NAME "betaflight"
-#elif defined(MT_FC_BACKEND_CLEANROOM)
-#define BACKEND_NAME "cleanroom"
-#else
-#define BACKEND_NAME "unknown"
-#endif
 
 typedef enum {
     K_STEP = 0,
@@ -2165,7 +2159,7 @@ static void json_case(FILE *out, const fp_metric *m, int last) {
  * замене класса (7in tuned -> 5in baseline -> 3in tuned): бэкенд применяет
  * профиль T-191 по craft_name из геометрии пресета, legacy tune масштабирует
  * одинаково, а смена класса не оставляет утечек предыдущего профиля.
- * Выполняется одинаково в cleanroom и Betaflight (readback из PG). */
+ * Выполняется в Betaflight (readback из PG). */
 static int read_backend_profile(const char *craft_name, float kp0, float gyro_hz,
                                 float dterm_hz, fc_parity_profile *out) {
     fc_config cfg;
@@ -2189,12 +2183,7 @@ static int read_backend_profile(const char *craft_name, float kp0, float gyro_hz
         printf("FAIL: T-193 fc_create\n");
         return 0;
     }
-    int rc;
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
-    rc = fc_parity_bf_profile_get(out);
-#else
-    rc = fc_parity_cr_profile_get(fc, out);
-#endif
+    int rc = fc_parity_bf_profile_get(out);
     fc_destroy(fc);
     return rc == 0;
 }
@@ -2266,12 +2255,7 @@ static void test_t193_profile_roundtrip(void) {
         fc_ctx *fc = fc_create(&cfg, NULL);
         CHECK(fc != NULL, "T-193 racing preset fc_create");
         if (fc) {
-            int rc;
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
-            rc = fc_parity_bf_profile_get(&got);
-#else
-            rc = fc_parity_cr_profile_get(fc, &got);
-#endif
+            int rc = fc_parity_bf_profile_get(&got);
             CHECK(rc == 0 && profile_core_equal(&got, expect_p),
                   "T-193 racing preset applies common class profile");
             fc_destroy(fc);
@@ -2330,20 +2314,9 @@ int main(int argc, char **argv) {
 
     printf("== flight_control_parity (%s, %s) ==\n", BACKEND_NAME, g_fast ? "fast" : "full");
     test_t193_profile_roundtrip();
-#if defined(MT_FC_BACKEND_BETAFLIGHT)
-    /* T-133/PO: паритетные проверки — при отключённом air mode в BF. */
+    /* T-133/PO: сценарные проверки — при отключённом air mode в BF. */
     fc_parity_bf_set_airmode(0);
     g_airmode_state = fc_parity_bf_airmode_enabled();
-#elif defined(MT_FC_BACKEND_CLEANROOM)
-    {
-        fc_parity_profile p = fc_parity_default();
-        CHECK(p.airmode_off_mix_scaling != FC_PARITY_FLAG_OFF,
-              "cleanroom profile uses airmode-off mix scaling");
-        g_airmode_state = 0;
-    }
-#else
-    g_airmode_state = 0;
-#endif
     /* Согласованность констант общего предела yaw (T-132, обновлён T-133). */
     const float dps = FC_PARITY_YAW_LIMIT_RPS * FP_DEG;
     CHECK(fabsf(dps - FC_PARITY_YAW_LIMIT_DPS) <= 0.01f, "yaw limit RPS/DPS consistent");

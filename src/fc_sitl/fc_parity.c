@@ -1,4 +1,4 @@
-/* fc_parity.c — cleanroom-реализация профиля ADR-040 (Betaflight 4.5.1).
+/* fc_parity.c — чистые функции профиля ADR-040 (Betaflight 4.5.1).
  *
  * Все вычисления float32 и детерминированы. Никаких вызовов time/rand/getenv,
  * malloc и libm. Источники формул: bf451-src fc/rc.c, flight/pid.c,

@@ -1,13 +1,12 @@
 /* fc_parity.h — приватный профиль управления полётом Betaflight 4.5.1 (ADR-040).
  *
  * Заголовок НЕ входит в include/mt_api/: публичный ABI v3 заморожен. Профиль
- * и чистые функции живут в src/fc_sitl/ и используются cleanroom-бэкендом
- * (T-130) и, позже, Betaflight host-HAL (T-131). Только float32, C17,
+ * и чистые функции живут в src/fc_sitl/ и используются Betaflight host-HAL
+ * (T-131) и тестами профиля. Только float32, C17,
  * без malloc/time/rand/getenv/libm в горячем тике.
  *
  * Единицы: угловые скорости в deg/s (как в Betaflight), throttle 0..1,
- * RC-каналы в микросекундах. Оси BF: 0 roll, 1 pitch, 2 yaw. Cleanroom
- * отображает FRD -> BF как {+1,-1,-1} (см. fc_cleanroom.c, ADR-024/039).
+ * RC-каналы в микросекундах. Оси BF: 0 roll, 1 pitch, 2 yaw.
  *
  * // thread: any; // deterministic: yes; // owns: nothing
  */
@@ -23,7 +22,7 @@
 #define FC_PARITY_PROFILE_VERSION 1u
 
 /* T-132/ADR-040; обновлено решением PO 2026-12-21 (T-133): согласованный
- * общий предел yaw для паритета CR<->BF при air mode off.
+ * общий предел yaw профиля ADR-040 при air mode off.
  *
  * ВАЖНО (T-146): это порог требования паритета Level A, а НЕ production-лимит
  * рейтов/угловой скорости — в контуре управления эти константы не используются.
@@ -34,7 +33,7 @@
  * (см. ADR-040), и оба FC отслеживают рейты до ~670 dps.
  *
  * Ниже FC_PARITY_YAW_LIMIT_RPS требуется паритет Level A (знак, установившаяся
- * скорость, перерегулирование). Выше предела (s=0.6/0.8/1.0) паритет CR<->BF
+ * скорость, перерегулирование). Выше предела (s=0.6/0.8/1.0) проверки паритета
  * по-прежнему не требуется (решение PO), но проверяются знак, ограниченность,
  * нормальный диапазон рейтов (~670 dps), устойчивость и затухание.
  *
@@ -43,7 +42,7 @@
 #define FC_PARITY_YAW_LIMIT_RPS 3.6f
 #define FC_PARITY_YAW_LIMIT_DPS 206.26481f /* 3.6 * 180/pi */
 
-/* T-190: единая семантика GYRO_OVERFLOW для CR<->BF (ADR-040).
+/* T-190: семантика GYRO_OVERFLOW профиля ADR-040.
  * Триггер — любая ось > 0.98*FSR (тот же порог, что IMU-модель BF
  * bf_imu_model.c и статус фасада FC_STATUS_GYRO_OVERFLOW); сброс — все оси
  * < 0.925*FSR непрерывно > 50 мс (BF gyro.c GYRO_OVERFLOW_RESET_THRESHOLD/50ms).
@@ -57,7 +56,7 @@
  * BF-модель IMU (AAF 258 Гц Butterworth 2-го порядка, bf_imu_model.c)
  * пропускает такой импульс (пик ~210 dps). Время выхода AAF на 0.98*FSR
  * для входа 40 рад/с — 13 отсчётов 8 кГц = 1625 мкс; тот же порог
- * применяется к сырому входу CR/BF как единая семантика latch. */
+ * применяется к сырому входу как единая семантика latch. */
 #define FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US 1625u
 
 /* Флаги с дефолтом "вкл" кодируются троицей: 0 = принять дефолт,
@@ -217,7 +216,7 @@ float fc_parity_max_rate_dps(int axis, const fc_parity_profile *p);
 /* T-189: коэффициент throttle boost как в BF (pid_init.c: throttleBoost =
  * throttle_boost * 0.1f; mixer.c: throttle += throttleBoost * throttleHpf).
  * Вход — throttle_boost_pct (0..100), результат — безразмерный множитель
- * (5 % -> 0.5). Вынесено для числового/парного теста CR<->BF. */
+ * (5 % -> 0.5). Вынесено для числового теста профиля. */
 float fc_parity_throttle_boost_factor(float throttle_boost_pct);
 
 /* Газ -> нормализованный throttle 0..1 (до boost) по общему профилю T-128. */

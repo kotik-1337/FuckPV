@@ -34,7 +34,7 @@ if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
     set(MT_TEST_WARN_AS_ERROR_FLAGS /W4 /WX)
   else()
-    # MSVC cl: тесты исторически собираются без /W4 /WX (cleanroom CI не менять).
+    # MSVC cl: тесты исторически собираются без /W4 /WX.
     set(MT_TEST_WARN_AS_ERROR_FLAGS "$<$<BOOL:0>:-Wall>")
   endif()
 else()
@@ -43,8 +43,11 @@ else()
 endif()
 option(MT_WERROR "Предупреждения как ошибки" ON)
 option(MT_HEADLESS "Только headless-бинарь mt_sim" ON)
-set(MT_FC_BACKEND "cleanroom" CACHE STRING "betaflight | cleanroom | stub")
-set_property(CACHE MT_FC_BACKEND PROPERTY STRINGS betaflight cleanroom stub)
+# ADR-045: Betaflight — единственный поддерживаемый FC-бэкенд.
+set(MT_FC_BACKEND "betaflight" CACHE STRING "FC backend (betaflight only)")
+if(NOT MT_FC_BACKEND STREQUAL "betaflight")
+  message(FATAL_ERROR "MT_FC_BACKEND=${MT_FC_BACKEND}: поддерживается только betaflight (ADR-045)")
+endif()
 option(BF_PREPARE_FORCE "T-106: принудительная переподготовка bf-src (сброс stamp)" OFF)
 # T-109: опциональный внешний кэш компиляции (sccache/ccache). По умолчанию OFF —
 # без инструмента сборка идёт как раньше; compile_commands.json не меняется.
@@ -276,15 +279,8 @@ mt_add_deterministic_module(render_retro SOURCES
 target_include_directories(render_retro PRIVATE "${MT_SHADER_GEN_DIR}")
 target_link_libraries(render_retro PUBLIC mt_platform)
 
-if(MT_FC_BACKEND STREQUAL "stub")
-  mt_add_deterministic_module(fc_sitl DEPS core_math SOURCES src/stubs/fc_stub.c)
-elseif(MT_FC_BACKEND STREQUAL "cleanroom")
-  # Web clean-room FC (план B2-A, ADR-021) за тем же include/mt_api/fc_sitl.h.
-  mt_add_deterministic_module(fc_sitl DEPS core_math SOURCES
-    src/fc_sitl/fc_cleanroom.c src/fc_sitl/fc_parity.c src/fc_sitl/imu_model.c
-    src/fc_sitl/fonts/fc_osd_font_data.c)
-elseif(MT_FC_BACKEND STREQUAL "betaflight")
-  # Desktop Betaflight 4.5.1 host-HAL (ADR-025, T-005/T-017). Первый срез:
+if(TRUE)
+  # Betaflight 4.5.1 host-HAL (ADR-025, T-005/T-017) — единственный backend (ADR-045).
   # submodule -> bf-src + патч-сет -> fc_sitl_bf (реальные исходники) + фасад.
   # T-017: Linux x86_64 (GCC) и Windows x86_64 (clang-cl; COFF/lld-link).
   # T-178: Windows x86 (Win32/i686, PE 0x014C) с clang-cl + lld-link — тот же
@@ -307,12 +303,13 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
          CMAKE_C_COMPILER_ARCHITECTURE_ID MATCHES "^(X86|x86|i[3-6]86|IA32)$" AND
          CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(MT_BF_PLATFORM "windows-clang-cl-x86")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+    set(MT_BF_PLATFORM "emscripten")
   endif()
   if(MT_BF_PLATFORM STREQUAL "")
     message(FATAL_ERROR
-      "MT_FC_BACKEND=betaflight (ADR-025) поддерживается на Linux x86_64 (GCC) "
-      "и Windows x86_64/x86 с clang-cl (COFF/MSVC-ABI). Используйте Linux/WSL2, "
-      "Windows + clang-cl (x64 или x86) или -DMT_FC_BACKEND=cleanroom.")
+      "MT_FC_BACKEND=betaflight (ADR-025/ADR-045) поддерживается на Linux x86_64 (GCC), "
+      "Windows x86_64/x86 с clang-cl (COFF/MSVC-ABI) и Emscripten WASM.")
   endif()
   if(MT_BF_PLATFORM MATCHES "windows-clang-cl.*" AND
      NOT CMAKE_LINKER MATCHES "lld-link")
@@ -543,7 +540,7 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/coff_rename_sections.py"
         "$<TARGET_FILE:fc_sitl_bf>"
       VERBATIM)
-  else()
+  elseif(NOT MT_BF_PLATFORM STREQUAL "emscripten")
     find_program(MT_OBJCOPY objcopy REQUIRED)
     add_custom_command(TARGET fc_sitl_bf POST_BUILD
       COMMAND "${MT_OBJCOPY}"
@@ -559,8 +556,6 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
     src/fc_sitl/fc_betaflight.c src/fc_sitl/fonts/fc_osd_font_data.c)
   target_include_directories(fc_sitl PRIVATE src/fc_sitl)
   target_link_libraries(fc_sitl PUBLIC fc_sitl_bf)
-else()
-  message(FATAL_ERROR "Неизвестный MT_FC_BACKEND=${MT_FC_BACKEND} (ожидается cleanroom | stub | betaflight)")
 endif()
 
 # T-026: deterministic CPU reference rasteriser (no GL/SDL/window) consuming the
@@ -652,7 +647,6 @@ if(NOT EMSCRIPTEN)
     src/app/app_loading.c
     src/app/app_fps_window.c
     src/app/app_flight_log.c
-    src/app/app_flight_replay.c
     src/app/app_levels.c
     src/app/app_presets.c
     src/app/app_paths.c
@@ -681,21 +675,15 @@ if(NOT EMSCRIPTEN)
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui" "$<TARGET_FILE_DIR:mt_app>/assets/ui"
     COMMENT "Staging runtime data next to mt_app (levels, presets, assets/ui)")
-  if(MT_FC_BACKEND STREQUAL "cleanroom")
-    target_compile_definitions(mt_app PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-  elseif(MT_FC_BACKEND STREQUAL "betaflight")
-    target_compile_definitions(mt_app PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-  endif()
-  if(MT_FC_BACKEND STREQUAL "betaflight")
-    # T-102 (PP5, Q9): горячий TCP/MSP-мост Configurator к живому fc_ctx mt_app.
-    target_sources(mt_app PRIVATE src/app/fc_bridge_io.c src/app/fc_bridge_transport.c)
-    target_compile_definitions(mt_app PRIVATE FC_BRIDGE_IO_NO_LEGACY=1)
-    if(WIN32)
-      target_link_libraries(mt_app PRIVATE ws2_32)
-    else()
-      set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
-        COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
-    endif()
+  target_compile_definitions(mt_app PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
+  # T-102 (PP5, Q9): горячий TCP/MSP-мост Configurator к живому fc_ctx mt_app.
+  target_sources(mt_app PRIVATE src/app/fc_bridge_io.c src/app/fc_bridge_transport.c)
+  target_compile_definitions(mt_app PRIVATE FC_BRIDGE_IO_NO_LEGACY=1)
+  if(WIN32)
+    target_link_libraries(mt_app PRIVATE ws2_32)
+  else()
+    set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
+      COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
   endif()
   if(NOT WIN32)
     target_link_libraries(mt_app PRIVATE m)
@@ -716,20 +704,15 @@ add_executable(mt_sim
   src/app/app_paths.c)
 target_include_directories(mt_sim PRIVATE src/app src/core/math src/core/physics)
 target_link_libraries(mt_sim PRIVATE core_math core_physics fc_sitl mt_api)
-target_compile_definitions(mt_sim PRIVATE MT_PRESETS_DIR="presets")
-if(MT_FC_BACKEND STREQUAL "cleanroom")
-  target_compile_definitions(mt_sim PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-elseif(MT_FC_BACKEND STREQUAL "betaflight")
-  target_compile_definitions(mt_sim PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-endif()
+target_compile_definitions(mt_sim PRIVATE MT_PRESETS_DIR="presets" MT_FC_BACKEND_BETAFLIGHT=1)
 set_target_properties(mt_sim PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MT_WERROR)
   target_compile_options(mt_sim PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
 endif()
 
-if(MT_FC_BACKEND STREQUAL "betaflight")
+if(TRUE)
   # T-019: TCP/serial MSP-мост виртуального VCP Betaflight к Configurator 10.x.
-  # Отдельная цель только в betaflight-сборке; headless mt_sim/хеши не меняются.
+  # Отдельная цель; headless mt_sim/хеши не меняются.
   add_executable(fc_e2e_bridge
     src/app/fc_e2e_bridge.c
     src/app/fc_bridge_io.c
@@ -859,9 +842,6 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_fc_sitl PRIVATE
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
-  if(MT_FC_BACKEND STREQUAL "cleanroom")
-    target_compile_definitions(test_fc_sitl PRIVATE MT_FC_SITL_CLEANROOM=1)
-  endif()
   add_test(NAME fc_sitl_unit COMMAND test_fc_sitl)
 
   # T-130/ADR-040: приватный профиль паритета (чистые функции, без fc_ctx).
@@ -877,9 +857,8 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME fc_parity_unit COMMAND test_fc_parity)
 
-  # T-128: единый RC-центр и карта газ->мотор для cleanroom и Betaflight.
-  # stub не реализует контур управления — тест для него не регистрируется.
-  if(NOT MT_FC_BACKEND STREQUAL "stub")
+  # T-128: единый RC-центр и карта газ->мотор для Betaflight.
+  if(TRUE)
     add_executable(test_rc_center_throttle tests/unit/test_rc_center_throttle.c)
     target_include_directories(test_rc_center_throttle PRIVATE src/fc_sitl/bf_host)
     target_link_libraries(test_rc_center_throttle PRIVATE fc_sitl core_math)
@@ -889,16 +868,12 @@ if(MT_BUILD_TESTS)
       target_compile_options(test_rc_center_throttle PRIVATE
         ${MT_TEST_WARN_AS_ERROR_FLAGS})
     endif()
-    if(MT_FC_BACKEND STREQUAL "cleanroom")
-      target_compile_definitions(test_rc_center_throttle PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-    elseif(MT_FC_BACKEND STREQUAL "betaflight")
-      target_compile_definitions(test_rc_center_throttle PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-    endif()
+    target_compile_definitions(test_rc_center_throttle PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
     add_test(NAME rc_center_throttle COMMAND test_rc_center_throttle)
   endif()
 
-  # T-212: unit-паритет RC-тайминга и IMU-конвейера CR<->BF.
-  if(NOT MT_FC_BACKEND STREQUAL "stub")
+  # T-212: unit-контракт RC-тайминга и IMU-конвейера Betaflight.
+  if(TRUE)
     add_executable(test_t212_parity tests/unit/test_t212_parity.c)
     target_include_directories(test_t212_parity PRIVATE
       src/fc_sitl src/fc_sitl/bf_host src/core/math)
@@ -913,8 +888,8 @@ if(MT_BUILD_TESTS)
   endif()
 
   # T-134: единый профиль ADR-040 и согласованные дефолты приложения
-  # (FC/RC/IMU/газ/висение/таймлайн) для cleanroom и Betaflight (вкл. WASM).
-  if(NOT MT_FC_BACKEND STREQUAL "stub")
+  # (FC/RC/IMU/газ/висение/таймлайн) для Betaflight (вкл. WASM).
+  if(TRUE)
     add_executable(test_app_fc_defaults
       tests/unit/test_app_fc_defaults.c
       src/app/mt_sim_fc.c
@@ -927,11 +902,7 @@ if(MT_BUILD_TESTS)
       target_compile_options(test_app_fc_defaults PRIVATE
         ${MT_TEST_WARN_AS_ERROR_FLAGS})
     endif()
-    if(MT_FC_BACKEND STREQUAL "cleanroom")
-      target_compile_definitions(test_app_fc_defaults PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-    elseif(MT_FC_BACKEND STREQUAL "betaflight")
-      target_compile_definitions(test_app_fc_defaults PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-    endif()
+    target_compile_definitions(test_app_fc_defaults PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
     add_test(NAME app_fc_defaults COMMAND test_app_fc_defaults)
   endif()
 
@@ -952,11 +923,7 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_flight_control_e2e PRIVATE
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
-  if(MT_FC_BACKEND STREQUAL "cleanroom")
-    target_compile_definitions(test_flight_control_e2e PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-  elseif(MT_FC_BACKEND STREQUAL "betaflight")
-    target_compile_definitions(test_flight_control_e2e PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-  endif()
+  target_compile_definitions(test_flight_control_e2e PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
   add_test(NAME flight_control_e2e COMMAND test_flight_control_e2e)
 
   # T-133: e2e-набор `flight_control_parity`. C-тест гоняет общую матрицу
@@ -974,11 +941,8 @@ if(MT_BUILD_TESTS)
     fc_sitl core_physics core_powertrain core_math)
   target_compile_definitions(test_flight_control_parity PRIVATE
     MT_PRESETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/presets")
-  if(MT_FC_BACKEND STREQUAL "betaflight")
-    # T-193: в BF-сборке fc_parity.c не входит в fc_sitl (только cleanroom);
-    # тесту нужны per-class профиль/рейты (fc_parity_default_for_class и др.).
-    target_sources(test_flight_control_parity PRIVATE src/fc_sitl/fc_parity.c)
-  endif()
+  # T-193: тесту нужны per-class профиль/рейты (fc_parity_default_for_class и др.).
+  target_sources(test_flight_control_parity PRIVATE src/fc_sitl/fc_parity.c)
   set_target_properties(test_flight_control_parity PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(NOT MSVC)
@@ -988,11 +952,7 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_flight_control_parity PRIVATE
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
-  if(MT_FC_BACKEND STREQUAL "cleanroom")
-    target_compile_definitions(test_flight_control_parity PRIVATE MT_FC_BACKEND_CLEANROOM=1)
-  elseif(MT_FC_BACKEND STREQUAL "betaflight")
-    target_compile_definitions(test_flight_control_parity PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
-  endif()
+  target_compile_definitions(test_flight_control_parity PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
   # Метки/таймауты по образцу существующих тестов: fast = быстрый срез
   # (~3-5 с/бэкенд) в default `ctest -LE slow`; slow = полная матрица
   # (~12-15 с/бэкенд) в `ctest -L slow`; comparator без peer-бинарника
@@ -1007,33 +967,8 @@ if(MT_BUILD_TESTS)
     COMMAND test_flight_control_parity)
   set_tests_properties(flight_control_parity PROPERTIES
     LABELS "slow;parity" TIMEOUT 300)
-  set(MT_PARITY_PEER_BIN "" CACHE FILEPATH
-    "test_flight_control_parity из сборки с другим MT_FC_BACKEND (CR <-> BF)")
-  add_test(NAME flight_control_parity_compare_fast
-    COMMAND ${Python3_EXECUTABLE}
-      "${CMAKE_SOURCE_DIR}/tests/tooling/compare_flight_parity.py"
-      --fast
-      --a "$<TARGET_FILE:test_flight_control_parity>"
-      --b "${MT_PARITY_PEER_BIN}")
-  set_tests_properties(flight_control_parity_compare_fast PROPERTIES
-    LABELS "fast;parity" SKIP_RETURN_CODE 77 TIMEOUT 180)
-  add_test(NAME flight_control_parity_compare
-    COMMAND ${Python3_EXECUTABLE}
-      "${CMAKE_SOURCE_DIR}/tests/tooling/compare_flight_parity.py"
-      --a "$<TARGET_FILE:test_flight_control_parity>"
-      --b "${MT_PARITY_PEER_BIN}")
-  set_tests_properties(flight_control_parity_compare PROPERTIES
-    LABELS "slow;parity" SKIP_RETURN_CODE 77 TIMEOUT 300)
-  # T-193: self-test логики компаратора CR<->BF (новые сценарии double-step,
-  # low-throttle/airmode-off, overflow 0x95, Racing-метрики) без peer-бинаря.
-  add_test(NAME flight_control_parity_compare_selftest
-    COMMAND ${Python3_EXECUTABLE}
-      "${CMAKE_SOURCE_DIR}/tests/tooling/test_compare_flight_parity.py"
-      --script "${CMAKE_SOURCE_DIR}/tests/tooling/compare_flight_parity.py")
-  set_tests_properties(flight_control_parity_compare_selftest PROPERTIES
-    LABELS "fast;parity" TIMEOUT 60)
 
-  if(MT_FC_BACKEND STREQUAL "betaflight")
+  if(TRUE)
     add_executable(test_fc_sitl_bf_smoke tests/unit/test_fc_sitl_bf_smoke.c)
     target_link_libraries(test_fc_sitl_bf_smoke PRIVATE fc_sitl core_math)
     set_target_properties(test_fc_sitl_bf_smoke PROPERTIES
@@ -1245,25 +1180,6 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME app_flight_log_unit COMMAND test_app_flight_log
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-  # T-200: разбор BF flight.csv/meta, timeline RC, SHA-256, resolve preset/level,
-  # replay-маркировка CSV/meta.
-  add_executable(test_app_flight_replay
-    tests/unit/test_app_flight_replay.c
-    src/app/app_flight_replay.c
-    src/app/app_flight_log.c)
-  target_include_directories(test_app_flight_replay PRIVATE src/app)
-  set_target_properties(test_app_flight_replay PROPERTIES
-    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-  if(MT_WERROR)
-    target_compile_options(test_app_flight_replay PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
-  endif()
-  add_test(NAME app_flight_replay_unit COMMAND test_app_flight_replay
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-  # T-208: self-test сравнения BF<->CR replay-логов и контракта статуса FC.
-  add_test(NAME replay_log_compare_selftest
-    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_compare_replay_logs.py"
-            --script "${CMAKE_SOURCE_DIR}/scripts/compare_replay_logs.py")
-  set_tests_properties(replay_log_compare_selftest PROPERTIES LABELS "fast;parity" TIMEOUT 60)
   # T-151: сравнение CSV-лога с Betaflight Blackbox (.bbl), stdlib Python.
   add_test(NAME flight_log_compare_selftest
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_log_compare.py"
@@ -1298,27 +1214,25 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME app_calibration_unit COMMAND test_app_calibration)
   # T-102: горячий TCP/MSP-мост Betaflight Configurator (app_bf_bridge):
-  # cleanroom/stub — недоступен; betaflight — реальный loopback TCP + MSP.
+  # реальный loopback TCP + MSP.
   add_executable(test_app_bf_bridge
     tests/unit/test_app_bf_bridge.c
     src/app/app_bf_bridge.c)
   target_include_directories(test_app_bf_bridge PRIVATE src/app src/core/math
     src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_app_bf_bridge PRIVATE core_math core_physics fc_sitl mt_api)
-  if(MT_FC_BACKEND STREQUAL "betaflight")
-    target_sources(test_app_bf_bridge PRIVATE
-      src/app/fc_bridge_io.c
-      src/app/fc_bridge_transport.c
-      src/app/mt_sim_fc.c
-      src/app/mt_default_desc.c)
-    target_compile_definitions(test_app_bf_bridge PRIVATE
-      MT_FC_BACKEND_BETAFLIGHT=1 FC_BRIDGE_IO_NO_LEGACY=1)
-    if(WIN32)
-      target_link_libraries(test_app_bf_bridge PRIVATE ws2_32)
-    else()
-      set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
-        COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
-    endif()
+  target_sources(test_app_bf_bridge PRIVATE
+    src/app/fc_bridge_io.c
+    src/app/fc_bridge_transport.c
+    src/app/mt_sim_fc.c
+    src/app/mt_default_desc.c)
+  target_compile_definitions(test_app_bf_bridge PRIVATE
+    MT_FC_BACKEND_BETAFLIGHT=1 FC_BRIDGE_IO_NO_LEGACY=1)
+  if(WIN32)
+    target_link_libraries(test_app_bf_bridge PRIVATE ws2_32)
+  else()
+    set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
+      COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
   endif()
   set_target_properties(test_app_bf_bridge PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -1326,7 +1240,7 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_bf_bridge PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_bf_bridge_test COMMAND test_app_bf_bridge)
-  if(MT_FC_BACKEND STREQUAL "betaflight")
+  if(TRUE)
     # T-183: транспорт MSP-моста — raw TCP + WebSocket (RFC6455), 16/64-бит
     # исходящие фреймы, backpressure.
     add_executable(test_fc_bridge_transport
@@ -1832,15 +1746,6 @@ if(MT_BUILD_TESTS)
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_log_e2e_work"
               --fc-backend "${MT_FC_BACKEND}"
               --compare-script "${CMAKE_SOURCE_DIR}/scripts/compare_flight_log_bb.py")
-    # T-200: replay BF-лога в CR (маркеры, RC по времени, preset/level, repeat).
-    # Цель replay — cleanroom; в BF-сборке RC/ARM-тракт BF смещает таймлайн.
-    if(MT_FC_BACKEND STREQUAL "cleanroom")
-      add_test(NAME flight_replay_e2e
-        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_flight_replay_e2e.py"
-                --app "$<TARGET_FILE:mt_app>"
-                --workdir "${CMAKE_CURRENT_BINARY_DIR}/flight_replay_e2e_work"
-                --fc-backend "${MT_FC_BACKEND}")
-    endif()
   endif()
 
   add_test(NAME check_symbols_selftest
@@ -1890,25 +1795,13 @@ if(MT_BUILD_TESTS)
               --scenario ${scen})
   endforeach()
 
-  if(MT_FC_BACKEND STREQUAL "cleanroom")
-    add_test(NAME det_hover_fc
-      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/run_determinism.py"
-              --sim "$<TARGET_FILE:mt_sim>"
-              --replay "${CMAKE_SOURCE_DIR}/tests/replays/hover_fc.mtreplay"
-              --golden "${CMAKE_SOURCE_DIR}/tests/determinism/golden/hover_fc.hashes"
-              --workdir "${CMAKE_CURRENT_BINARY_DIR}/det_hover_fc"
-              --scenario hover_fc)
-  endif()
-
-  if(MT_FC_BACKEND STREQUAL "betaflight")
-    add_test(NAME det_hover_bf
-      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/run_determinism.py"
-              --sim "$<TARGET_FILE:mt_sim>"
-              --replay "${CMAKE_SOURCE_DIR}/tests/replays/hover_bf.mtreplay"
-              --golden "${CMAKE_SOURCE_DIR}/tests/determinism/golden/hover_bf.hashes"
-              --workdir "${CMAKE_CURRENT_BINARY_DIR}/det_hover_bf"
-              --scenario hover_bf)
-  endif()
+  add_test(NAME det_hover_bf
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/run_determinism.py"
+            --sim "$<TARGET_FILE:mt_sim>"
+            --replay "${CMAKE_SOURCE_DIR}/tests/replays/hover_bf.mtreplay"
+            --golden "${CMAKE_SOURCE_DIR}/tests/determinism/golden/hover_bf.hashes"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/det_hover_bf"
+            --scenario hover_bf)
 
   # T-046: cost hints for parallel `ctest -j` (CTest launches the highest COST
   # tests first, so long level/tooling tests overlap instead of forming a tail;

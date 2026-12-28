@@ -484,7 +484,7 @@ static const ui_tr_entry g_tr[] = {
     {"set.bf_status_off", "ОТКЛЮЧЕНО", "DISCONNECTED"},
     {"set.bf_status_on", "ОЖИДАНИЕ CONFIGURATOR", "WAITING FOR CONFIGURATOR"},
     {"set.bf_status_err", "ОШИБКА", "ERROR"},
-    {"set.bf_status_unavail", "НЕДОСТУПНО (CLEANROOM)", "UNAVAILABLE (CLEANROOM)"},
+    {"set.bf_status_unavail", "НЕДОСТУПНО", "UNAVAILABLE"},
     {"set.bf_err_busy", "ПОРТ ЗАНЯТ", "PORT BUSY"},
     {"set.bf_err_start", "СБОЙ ЗАПУСКА МОСТА", "BRIDGE START FAILED"},
     {"set.bf_err_unavail", "НУЖНА BETAFLIGHT-СБОРКА", "BETAFLIGHT BUILD REQUIRED"},

@@ -1,5 +1,9 @@
 # Handoff: тесты/CI — ускорение level-тестов (T-046)
 
+> **ADR-045 (T-213):** cleanroom-сборки/jobs удалены с коммита `2fdd3be`; CI собирает
+> только Betaflight (Linux/ARM64/WASM/Windows). Прежние cleanroom-метрики ниже —
+> исторический архив.
+
 **Дата:** 2026-12-17. **Задача:** T-046 (P0, CI-001). **Зона:** `tests/tooling/`,
 `tools/mtgen/` (только оптимизация без изменения байтов), `CMakeLists.txt`,
 `.github/workflows/`, документация.

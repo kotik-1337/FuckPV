@@ -6,8 +6,7 @@
  * пробрасывает MSP/CLI-трафик Configurator 10.x (tcp://127.0.0.1:5761)
  * в живой fc_ctx приложения через fc_msp_rx()/fc_msp_poll(). Транспорт и
  * сессионный слой — существующие fc_bridge_transport/fc_bridge_io (T-019).
- * В cleanroom/stub-сборке мост недоступен (available=0), start возвращает
- * ошибку APP_BF_BRIDGE_ERR_UNAVAILABLE.
+ * ADR-045: Betaflight — единственный backend, мост доступен всегда.
  */
 #ifndef APP_BF_BRIDGE_H
 #define APP_BF_BRIDGE_H

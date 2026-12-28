@@ -187,7 +187,7 @@ def analyze(d: Path):
 
 def main():
     res = []
-    for backend in ("betaflight", "cleanroom"):
+    for backend in ("betaflight",):
         d = BASE / backend / "output" / "logs"
         for p in sorted(d.iterdir()):
             if not p.is_dir() or not (p / "meta.json").exists():

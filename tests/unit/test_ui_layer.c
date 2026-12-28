@@ -4269,7 +4269,7 @@ static void test_t102_bf_bridge_ui(void) {
     (void)poll_events(ctx, ev, 64);
     st.pending_request = 0u;
 
-    /* cleanroom/недоступно: строка disabled и явно помечена. */
+    /* недоступно: строка disabled и явно помечена. */
     h0 = ui_state_hash(&st);
     ui_bf_bridge_set_state(ctx, 0u, 0u, UI_BF_ERR_NONE, 5761u, UI_BF_NOTICE_NONE);
     CHECK(ui_state_hash(&st) == h0, "T-102: bridge state is not part of ui_state_hash");
@@ -4282,7 +4282,7 @@ static void test_t102_bf_bridge_ui(void) {
     rr_draw_list_end(&g_dl);
     CHECK(strstr(g_dl.text_buf, "ТОЛЬКО BETAFLIGHT") != NULL,
           "T-102: unavailable row marked BETAFLIGHT ONLY");
-    CHECK(strstr(g_dl.text_buf, "НЕДОСТУПНО (CLEANROOM)") != NULL,
+    CHECK(strstr(g_dl.text_buf, "НЕДОСТУПНО") != NULL,
           "T-102: unavailable status text");
     CHECK(strstr(g_dl.text_buf, "ПОДКЛЮЧИТЬ") == NULL, "T-102: unavailable has no connect action");
     tap_key(ctx, &st, UI_KEY_CONFIRM, t + 1);

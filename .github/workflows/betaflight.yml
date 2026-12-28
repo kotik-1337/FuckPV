@@ -144,31 +144,6 @@ jobs:
       - name: Smoke run (fc_sitl_bf_smoke)
         run: ./build/linux-bf/test_fc_sitl_bf_smoke
 
-      # T-193: реальный парный CR<->BF гейт (одинаковые сценарии/входы,
-      # допуски Level A/B + Racing/low-thr/overflow). Собираем только цель
-      # test_flight_control_parity во втором cleanroom-дереве (без SDL/GL).
-      - name: Configure cleanroom parity peer (T-193 CR<->BF compare)
-        run: |
-          cmake -S . -B build/linux-cr-parity -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=gcc \
-            -DMT_FC_BACKEND=cleanroom \
-            -DMT_ENABLE_SDL=OFF -DMT_ENABLE_VIEWER=OFF -DMT_ENABLE_WASM=OFF \
-            -DMT_COMPILER_CACHE=ON \
-            -DPython3_EXECUTABLE=$(which python3)
-
-      - name: Build cleanroom parity peer (T-193)
-        run: cmake --build build/linux-cr-parity --target test_flight_control_parity
-
-      - name: Parity compare CR vs BF (fast + full, T-193)
-        run: |
-          python3 tests/tooling/compare_flight_parity.py --fast \
-            --a build/linux-bf/test_flight_control_parity \
-            --b build/linux-cr-parity/test_flight_control_parity
-          python3 tests/tooling/compare_flight_parity.py \
-            --a build/linux-bf/test_flight_control_parity \
-            --b build/linux-cr-parity/test_flight_control_parity
-
       - name: Gate check_deps (include graph)
         run: python3 scripts/check_deps.py --root . --modules modules.json
 
@@ -366,38 +341,6 @@ jobs:
       - name: "Tests (ctest: betaflight unit + smoke + bench + determinism, no level)"
         shell: bash
         run: ctest --test-dir build/win-bf --output-on-failure -LE "slow|level" -j 4
-
-      # T-193: реальный парный CR<->BF гейт на Windows (clang-cl + lld-link);
-      # во втором cleanroom-дереве собирается только test_flight_control_parity.
-      - name: Configure cleanroom parity peer (T-193 CR<->BF compare)
-        shell: pwsh
-        run: |
-          $clang = (Get-Command clang-cl.exe).Source
-          $lld = (Get-Command lld-link.exe).Source
-          $py = (Get-Command python).Source
-          cmake -S . -B build/win-cr-parity -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            "-DCMAKE_C_COMPILER=$clang" `
-            "-DCMAKE_LINKER=$lld" `
-            "-DCMAKE_C_FLAGS=/D_CRT_SECURE_NO_WARNINGS" `
-            -DMT_FC_BACKEND=cleanroom `
-            -DMT_ENABLE_SDL=OFF -DMT_ENABLE_VIEWER=OFF -DMT_ENABLE_WASM=OFF `
-            -DMT_COMPILER_CACHE=ON `
-            "-DPython3_EXECUTABLE=$py"
-
-      - name: Build cleanroom parity peer (T-193)
-        shell: bash
-        run: cmake --build build/win-cr-parity --target test_flight_control_parity --parallel 4
-
-      - name: Parity compare CR vs BF (fast + full, T-193)
-        shell: bash
-        run: |
-          python tests/tooling/compare_flight_parity.py --fast \
-            --a build/win-bf/test_flight_control_parity.exe \
-            --b build/win-cr-parity/test_flight_control_parity.exe
-          python tests/tooling/compare_flight_parity.py \
-            --a build/win-bf/test_flight_control_parity.exe \
-            --b build/win-cr-parity/test_flight_control_parity.exe
 
       - name: Gates (deps / flags / symbols)
         shell: bash
