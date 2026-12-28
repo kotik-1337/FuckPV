@@ -1,0 +1,22 @@
+diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+--- a/src/main/osd/osd.c
++++ b/src/main/osd/osd.c
+@@ -1311,12 +1311,18 @@ void osdProcessStats2(timeUs_t currentTimeUs)
+     displayBeginTransaction(osdDisplayPort, DISPLAY_TRANSACTION_OPT_RESET_DRAWING);
+ 
+     if (resumeRefreshAt) {
+         if (cmp32(currentTimeUs, resumeRefreshAt) < 0) {
++#ifndef FC_SITL_VIRTUAL_CLOCK
+             // in timeout period, check sticks for activity or CRASH FLIP switch to resume display.
+             if (!ARMING_FLAG(ARMED) &&
+                 (IS_HI(THROTTLE) || IS_HI(PITCH) || IS_RC_MODE_ACTIVE(BOXFLIPOVERAFTERCRASH))) {
+                 resumeRefreshAt = currentTimeUs;
+             }
++#else
++            // T-216: host-HAL SITL — PO bug: OSD STATS after disarm/crash must stay
++            // visible until the 60 s timeout or next ARM; do not dismiss it on
++            // throttle/pitch stick movement or CRASH FLIP mode. Non-SITL unchanged.
++#endif
+             return;
+         } else {
+             displayClearScreen(osdDisplayPort, DISPLAY_CLEAR_NONE);
