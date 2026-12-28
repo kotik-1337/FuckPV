@@ -76,6 +76,19 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
         }
     }
     int class_id = fc_parity_class_from_prop_diameter_m(prop_diameter_m);
+    /* T-212 round4: приватный per-preset override 5" Racing без изменения
+     * публичного ABI. 5" Racing отличается от 5" Freestyle: 6S, батарея
+     * ~1.3 А·ч, мотор 1980KV (диапазон 1800..2200) и масса ~0.58 кг
+     * (0.365+0.215) против 1750KV и 0.60 кг (0.385+0.215) у 5F; неизвестная
+     * геометрия остаётся baseline 5in (5F). */
+    if (class_id == FC_DRONE_CLASS_5IN && desc && desc->powertrain.motor_count > 0u) {
+        const float cap = desc->powertrain.battery.cap_ah_cell;
+        const float kv = desc->powertrain.motor[0].kv;
+        const float mass = desc->body.dry_mass_kg + desc->body.battery_mass_kg;
+        if (desc->powertrain.battery.cells_series == 6u && cap >= 1.2f && cap <= 1.4f &&
+            kv >= 1800.0f && kv <= 2200.0f && mass >= 0.56f && mass <= 0.595f)
+            class_id = FC_DRONE_CLASS_5IN_RACING;
+    }
     /* T-212 round3: приватный per-preset override 7" Racing без изменения
      * публичного ABI. 7" Racing отличается от 7" Long-Range батареей 2.2 Ач
      * (vs 4.5) и мотором 1500KV (vs 1000); неизвестная геометрия остаётся

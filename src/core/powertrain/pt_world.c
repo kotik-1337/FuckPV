@@ -856,7 +856,13 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
                 v_esc = 0.5f * (lo + hi);
                 i_bat_esc = i_idle + w_limit_load(w, n, drive, v_esc, 1.0f, dt, (float*)0);
             }
-            if (i_bat_esc <= i_bat_limit) {
+            const float esc_total_cap = (float)n * esc_lim;
+            /* T-212 round4: предел ESC — n*esc_lim на сумму моторов; ток АКБ
+             * включает idle, поэтому фактический потолок ibat по ESC равен
+             * n*esc_lim. Ветка ESC активна, если предел АКБ не жёстче потолка
+             * ESC либо активный ESC-кэп укладывается в предел АКБ. */
+            int esc_only = esc_req && (i_bat_limit >= esc_total_cap || i_bat_esc <= i_bat_limit);
+            if (esc_only) {
                 /* Активен только предел ESC. */
                 v_bus = v_esc;
                 (void)w_limit_load(w, n, drive, v_bus, 1.0f, dt, drive_eff);
@@ -864,6 +870,23 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
                     float dsc = mt_clampf(drive[i], -1.0f, 1.0f);
                     if (w_esc_cap_drive(w, i, v_bus, dsc, dt) != dsc) esc_limited = 1;
                 }
+                /* T-212 round4: суммарный ток моторов не выше n*esc_lim - idle
+                 * (ibat ≤ n*esc_lim). Запас 0.05 А покрывает округление
+                 * прогноза/шага; предел на отдельный ESC остаётся esc_lim. */
+                float target_motor = esc_total_cap - i_idle - 0.05f;
+                if (target_motor < 0.0f) target_motor = 0.0f;
+                float alo = 0.0f;
+                float ahi = 1.0f;
+                for (int it = 0; it < 18; it++) {
+                    float mid = 0.5f * (alo + ahi);
+                    float load = w_limit_load_offset(w, n, drive, v_bus, mid, dt, (float*)0);
+                    if (load <= target_motor)
+                        alo = mid;
+                    else
+                        ahi = mid;
+                }
+                (void)w_limit_load_offset(w, n, drive, v_bus, alo, dt, drive_eff);
+                esc_limited = 1;
             } else {
                 /* Активен предел АКБ: шина по Тевенину для i_bat_limit,
                  * общий сдвиг скважностей подбирается под ток АКБ (T-212:

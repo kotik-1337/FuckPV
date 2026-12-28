@@ -30,6 +30,7 @@ extern "C" {
 #define FC_DRONE_CLASS_5IN 5
 #define FC_DRONE_CLASS_7IN 7
 #define FC_DRONE_CLASS_7IN_RACING 8 /* T-212 round3: приватный подкласс 7" Racing */
+#define FC_DRONE_CLASS_5IN_RACING 9 /* T-212 round4: приватный подкласс 5" Racing */
 #define FC_DRONE_CLASS_DEFAULT FC_DRONE_CLASS_5IN
 
 /* Канонические имена craft_name, по которым FC выбирает профиль класса. */
@@ -41,6 +42,8 @@ static inline const char *fc_parity_class_craft_name(int class_id) {
         return "FuckPV 7in";
     case FC_DRONE_CLASS_7IN_RACING:
         return "FuckPV 7inR";
+    case FC_DRONE_CLASS_5IN_RACING:
+        return "FuckPV 5inR";
     case FC_DRONE_CLASS_5IN:
     default:
         return "FuckPV 5in";
@@ -57,6 +60,8 @@ static inline int fc_parity_class_from_craft_name(const char *name) {
         return FC_DRONE_CLASS_3IN;
     if (strcmp(name, "FuckPV 7inR") == 0 || strcmp(name, "FuckPV 7in R") == 0)
         return FC_DRONE_CLASS_7IN_RACING;
+    if (strcmp(name, "FuckPV 5inR") == 0 || strcmp(name, "FuckPV 5in R") == 0)
+        return FC_DRONE_CLASS_5IN_RACING;
     if (strcmp(name, "FuckPV 7in") == 0 || strcmp(name, "7in") == 0 ||
         strncmp(name, "FuckPV 7in ", 11u) == 0)
         return FC_DRONE_CLASS_7IN;

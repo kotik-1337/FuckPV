@@ -442,8 +442,11 @@ def main() -> int:
             chk.check(min_cell_all > 3.30,
                       f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
             max_i7 = max(x["ibat"] for x in rows7)
-            chk.check(max_i7 <= 4.0 * 40.0 + 1.0,
-                      f"7racing: max ibat={max_i7:.2f} A (want <=4x40 A ESC limit, no 495 A)")
+            chk.check(max_i7 <= 160.0,
+                      f"7racing: max ibat={max_i7:.2f} A (want <=160.0 A strict ESC limit)")
+            over160 = [x for x in rows7 if x["ibat"] > 160.0]
+            chk.check(not over160,
+                      f"7racing: rows >160.0 A: {len(over160)} (max={max_i7:.2f} A)")
             check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
 
     # 2c2) T-209: headless-полный газ для 3" cinewhoop, 5 Racing и 7 Longrange:
