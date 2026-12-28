@@ -24,6 +24,7 @@
  */
 #include "mt_api/fc_sitl.h"
 #include "bf_host.h"
+#include "fc_sitl_ext.h" /* T-215: fc_force_disarm/fc_on_respawn */
 
 #include <math.h>
 #include <stdio.h>
@@ -203,6 +204,74 @@ static int arm_sequence(fc_ctx* c, uint64_t* t, fc_outputs* out) {
     rc = make_rc(1600u, 2000u);
     step_ticks(c, t, &rc, 500u, out);
     return out->flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED;
+}
+
+/* T-215: шаги с заданным током батареи (для проверки mAh/max current). */
+static void step_ticks_ibat(fc_ctx* c, uint64_t* t, const fc_rc_input* rc,
+                            uint32_t n, fc_outputs* out, float ibat_a) {
+    if (rc) fc_set_rc(c, rc);
+    for (uint32_t i = 0; i < n; i++) {
+        fc_sensors s = make_sensors(*t);
+        s.ibat_a = ibat_a;
+        fc_step(c, &s, out);
+        (*t)++;
+    }
+}
+
+static int frame_find_label(const fc_osd_frame* f, const char* label) {
+    if (!f) return -1;
+    const int n = (int)strlen(label);
+    for (int y = 0; y < (int)f->rows; y++) {
+        for (int x = 0; x + n <= (int)f->cols; x++) {
+            if (frame_has_string(f, (uint8_t)y, x, label)) return y;
+        }
+    }
+    return -1;
+}
+
+static int frame_stat_int(const fc_osd_frame* f, const char* label, int* out) {
+    const int row = frame_find_label(f, label);
+    if (row < 0) return 0;
+    int x = 0;
+    for (; x < (int)f->cols; x++) {
+        if (f->ch[row][x] == (uint8_t)':') {
+            x++;
+            break;
+        }
+    }
+    while (x < (int)f->cols && (f->ch[row][x] == (uint8_t)' ' || f->ch[row][x] == 0u)) x++;
+    int val = 0;
+    int digits = 0;
+    while (x < (int)f->cols) {
+        const uint8_t ch = f->ch[row][x];
+        if (ch < (uint8_t)'0' || ch > (uint8_t)'9') break;
+        val = val * 10 + (int)(ch - (uint8_t)'0');
+        digits++;
+        x++;
+    }
+    if (digits == 0) return 0;
+    if (out) *out = val;
+    return 1;
+}
+
+static int wait_stats_frame(fc_ctx* c, uint64_t* t, const fc_rc_input* rc,
+                            uint32_t max_ticks, fc_outputs* out, fc_osd_frame* snap) {
+    if (rc) fc_set_rc(c, rc);
+    for (uint32_t i = 0; i < max_ticks; i++) {
+        fc_sensors s = make_sensors(*t);
+        /* Нулевой ток, чтобы короткий хвост armed-состояния до обработки DISARM
+         * не исказил MAX CURRENT / USED MAH в кадре STATS. */
+        s.ibat_a = 0.0f;
+        fc_step(c, &s, out);
+        (*t)++;
+        const fc_osd_frame* f = fc_osd_get(c);
+        if (f && frame_find_label(f, "MAX CURRENT") >= 0 &&
+            frame_find_label(f, "USED MAH") >= 0) {
+            if (snap) *snap = *f;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* --------------------------------------------------------------------- */
@@ -654,6 +723,130 @@ static void test_osd_live_render(void) {
     fc_destroy(c);
 }
 
+/* T-215: прогрев батареи (>1 с для voltageIsStable) на нулевом токе и ARM. */
+static int arm_warmed(fc_ctx* c, uint64_t* t, fc_outputs* out) {
+    fc_rc_input rc = make_rc(1000u, 1000u);
+    step_ticks_ibat(c, t, &rc, 16000u, out, 0.0f);
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, t, &rc, 500u, out, 0.0f);
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, t, &rc, 500u, out, 0.0f);
+    return out->flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED;
+}
+
+static void test_osd_stats_current_mah(void) {
+    printf("-- T-215: OSD STATS USED MAH/MAX CURRENT (MAX7456) --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats mah: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats mah: armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f); /* 2 с на 5 А */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "stats mah: still armed");
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f;
+    memset(&f, 0, sizeof(f));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f),
+          "stats mah: STATS screen after disarm");
+    int max_cur = -1;
+    int used_mah = -1;
+    CHECK(frame_stat_int(&f, "MAX CURRENT", &max_cur), "stats mah: MAX CURRENT value parsed");
+    CHECK(frame_stat_int(&f, "USED MAH", &used_mah), "stats mah: USED MAH value parsed");
+    CHECK(max_cur == 5, "stats mah: MAX CURRENT == 5A");
+    CHECK(used_mah > 0, "stats mah: USED MAH accumulates (>0mAh)");
+    fc_destroy(c);
+}
+
+static void test_osd_stats_force_disarm_preserve(void) {
+    printf("-- T-215: OSD STATS сохраняются после force-disarm/respawn/rearm --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats force: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats force: armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f); /* первый участок до крэша */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "stats force: armed before crash");
+
+    /* crash + respawn (как mt_app): force disarm идемпотентен, затем AUX low -> re-arm */
+    CHECK(fc_force_disarm(c) == 1, "stats force: fc_force_disarm returns 1");
+    CHECK(fc_on_respawn(c) == 1, "stats force: fc_on_respawn returns 1");
+    rc = make_rc(1000u, 1000u);
+    step_ticks_ibat(c, &t, &rc, 2400u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "stats force: disarmed after force disarm");
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 400u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats force: re-armed in the same flight");
+    /* последний короткий armed-интервал на малом токе (<1 А) */
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 4000u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats force: armed after short interval");
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f;
+    memset(&f, 0, sizeof(f));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f),
+          "stats force: STATS screen after final disarm");
+    int max_cur = -1;
+    int used_mah = -1;
+    CHECK(frame_stat_int(&f, "MAX CURRENT", &max_cur), "stats force: MAX CURRENT parsed");
+    CHECK(frame_stat_int(&f, "USED MAH", &used_mah), "stats force: USED MAH parsed");
+    CHECK(max_cur == 5, "stats force: MAX CURRENT preserved across re-arm (5A, not 0)");
+    CHECK(used_mah > 0, "stats force: USED MAH preserved (>0mAh)");
+    fc_destroy(c);
+}
+
+static void test_osd_stats_normal_disarm_resets(void) {
+    printf("-- T-215: OSD STATS сбрасываются при новом ARM после штатного DISARM --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats reset: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats reset: first armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f);
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f1;
+    memset(&f1, 0, sizeof(f1));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f1),
+          "stats reset: first STATS screen");
+    int max1 = -1;
+    CHECK(frame_stat_int(&f1, "MAX CURRENT", &max1) && max1 == 5,
+          "stats reset: first flight MAX CURRENT 5A");
+
+    /* новый ARM после штатного DISARM: максимум должен сброситься и стать 2A */
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 500u, &out, 2.0f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats reset: new armed after normal disarm");
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 2.0f);
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f2;
+    memset(&f2, 0, sizeof(f2));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f2),
+          "stats reset: second STATS screen");
+    int max2 = -1;
+    CHECK(frame_stat_int(&f2, "MAX CURRENT", &max2) && max2 == 2,
+          "stats reset: new flight MAX CURRENT reset to 2A");
+    fc_destroy(c);
+}
+
 /* --------------------------------------------------------------------- */
 /* W25Q128 / Blackbox                                                    */
 /* --------------------------------------------------------------------- */
@@ -1081,6 +1274,9 @@ int main(void) {
     test_osd_flags_ntsc_and_mspdp();
     test_osd_mode_switch();
     test_osd_live_render();
+    test_osd_stats_current_mah();
+    test_osd_stats_force_disarm_preserve();
+    test_osd_stats_normal_disarm_resets();
     test_flash_vspi_registers();
     test_flash_capacity_config();
     test_blackbox_api_and_header();

@@ -23,7 +23,16 @@ diff --git a/src/main/sensors/voltage.c b/src/main/sensors/voltage.c
 diff --git a/src/main/sensors/current.c b/src/main/sensors/current.c
 --- a/src/main/sensors/current.c
 +++ b/src/main/sensors/current.c
-@@ -146,7 +146,15 @@
+@@ -127,7 +127,7 @@
+-#if defined(USE_ADC) || defined(USE_VIRTUAL_CURRENT_METER)
++#if defined(USE_ADC) || defined(USE_VIRTUAL_CURRENT_METER) || defined(FC_SITL_VIRTUAL_CLOCK)
+ static void updateCurrentmAhDrawnState(currentMeterMAhDrawnState_t *state, int32_t amperageLatest, int32_t lastUpdateAt)
+ {
+     state->mAhDrawnF = state->mAhDrawnF + (amperageLatest * lastUpdateAt / (100.0f * 1000 * 3600));
+     state->mAhDrawn = state->mAhDrawnF;
+ }
+ #endif
+@@ -146,7 +146,16 @@ void currentMeterADCInit(void)
  
  void currentMeterADCRefresh(int32_t lastUpdateAt)
  {
@@ -31,10 +40,11 @@ diff --git a/src/main/sensors/current.c b/src/main/sensors/current.c
 +#if defined(FC_SITL_VIRTUAL_CLOCK)
 +    {
 +        extern int32_t fc_host_ibat_ca(void);
-+        UNUSED(lastUpdateAt);
 +        UNUSED(currentMeterADCToCentiamps);
 +        currentMeterADCState.amperageLatest = fc_host_ibat_ca();
 +        currentMeterADCState.amperage = currentMeterADCState.amperageLatest;
++        updateCurrentmAhDrawnState(&currentMeterADCState.mahDrawnState,
++                                    currentMeterADCState.amperageLatest, lastUpdateAt);
 +    }
 +#elif defined(USE_ADC)
      const uint16_t iBatSample = adcGetChannel(ADC_CURRENT);

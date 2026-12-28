@@ -1,0 +1,83 @@
+diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+--- a/src/main/osd/osd.c
++++ b/src/main/osd/osd.c
+@@ -1208,6 +1208,18 @@ static timeDelta_t osdShowArmed(void)
+ static bool osdStatsVisible = false;
+ static bool osdStatsEnabled = false;
+ 
++#ifdef FC_SITL_VIRTUAL_CLOCK
++/* T-215: host-HAL SITL — сохранить статистику полёта на один переход ARM
++ * после внутреннего force disarm (crash/respawn/restart); штатный
++ * DISARM -> новый ARM по-прежнему сбрасывает статистику. */
++static bool osdStatsPreserveOnArm = false;
++
++void osdStatsPreserveForNextArm(void)
++{
++    osdStatsPreserveOnArm = true;
++}
++#endif
++
+ STATIC_UNIT_TESTED bool osdProcessStats1(timeUs_t currentTimeUs)
+ {
+     static timeUs_t lastTimeUs = 0;
+@@ -1221,7 +1233,15 @@ STATIC_UNIT_TESTED bool osdProcessStats1(timeUs_t currentTimeUs)
+         if (ARMING_FLAG(ARMED)) {
+             osdStatsEnabled = false;
+             osdStatsVisible = false;
++#ifdef FC_SITL_VIRTUAL_CLOCK
++            if (osdStatsPreserveOnArm) {
++                osdStatsPreserveOnArm = false;
++            } else {
++                osdResetStats();
++            }
++#else
+             osdResetStats();
++#endif
+             resumeRefreshAt = osdShowArmed() + currentTimeUs;
+         } else if (isSomeStatEnabled()
+                    && !suppressStatsDisplay
+@@ -1237,6 +1257,14 @@ STATIC_UNIT_TESTED bool osdProcessStats1(timeUs_t currentTimeUs)
+         armState = ARMING_FLAG(ARMED);
+     }
+ 
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    if (ARMING_FLAG(ARMED)) {
++        /* Если OSD не успел увидеть промежуточный DISARM, перехода ARM не было
++         * и флаг больше не нужен (статистика и так не сбрасывалась). */
++        osdStatsPreserveOnArm = false;
++    }
++#endif
++
+     if (ARMING_FLAG(ARMED)) {
+         osdUpdateStats();
+         timeUs_t deltaT = currentTimeUs - lastTimeUs;
+diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
+--- a/src/main/osd/osd.h
++++ b/src/main/osd/osd.h
+@@ -400,6 +400,11 @@ void osdUpdate(timeUs_t currentTimeUs);
+ void osdStatSetState(uint8_t statIndex, bool enabled);
+ bool osdStatGetState(uint8_t statIndex);
+ void osdSuppressStats(bool flag);
++#ifdef FC_SITL_VIRTUAL_CLOCK
++/* T-215: не сбрасывать OSD-статистику на следующем переходе ARM (внутренний
++ * force-disarm/re-arm одного полёта); флаг одноразовый. */
++void osdStatsPreserveForNextArm(void);
++#endif
+ void osdAnalyzeActiveElements(void);
+ void changeOsdProfileIndex(uint8_t profileIndex);
+ uint8_t getCurrentOsdProfileIndex(void);
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1737,6 +1737,11 @@ static uint8_t host_force_disarm_rearm;
+ void bf_host_force_disarm(void) {
+     host_force_disarm_rearm = 1u;
+     host_arm_switch_ready = 0u;
++#ifdef USE_OSD
++    /* T-215: внутренний force disarm (crash/respawn/restart) — статистика OSD
++     * должна пережить последующий re-arm в том же полёте. */
++    osdStatsPreserveForNextArm();
++#endif
+     if (ARMING_FLAG(ARMED)) {
+         disarm(DISARM_REASON_SWITCH);
+     }
