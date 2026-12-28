@@ -169,6 +169,9 @@ def main() -> int:
 
         pair = mod.compare_pair(src_dir / "flight.csv", cr_dir / "flight.csv")
         chk.check(pair["status_contract_ok"], "pair status contract ok")
+        chk.check(len(pair.get("segments", [])) == 1 and
+                  pair["segments"][0]["bf"]["rows"] == pair["bf"]["rows"],
+                  "single compare_pair exposes 1 segment with same metrics")
         pre = pair["trajectory"]["before_first_crash"]
         full = pair["trajectory"]["full"]
         chk.check(pre["diff_rms_dps"] is not None and pre["rows"] == 5,
@@ -245,6 +248,116 @@ def main() -> int:
         chk.check(pair2["bf"]["first_crash_ms"] == 2 and
                   pair2["cr"]["first_crash_ms"] == 2,
                   "new-semantics crash/respawn events parsed")
+
+        # 6) T-212: multi-segment (2 сегмента) — per-segment сравнение, t_ms не
+        # смешиваются; метрики статуса/crash/overflow сохранены и агрегированы.
+        src3 = work / "bf" / "20260101-000003"
+        cr3 = work / "cr" / "20260101-000003" / "ts"
+        src3.mkdir(parents=True)
+        cr3.mkdir(parents=True)
+        seg1_bf, seg1_cr, seg2_bf, seg2_cr = [], [], [], []
+        for t in range(10):
+            if 3 <= t <= 4:
+                st_bf, st_cr = 0x95, 0x81
+            else:
+                st_bf, st_cr = 0x15, 0x01
+            gx = 40.0 if 3 <= t <= 4 else 0.5
+            seg1_bf.append((t, gx, 0.2, -0.3, 1, st_bf))
+            seg1_cr.append((t, gx * 1.001, 0.2, -0.3, 1, st_cr))
+        for t in range(6):
+            st_bf = 0x95 if t == 3 else 0x15
+            st_cr = 0x81 if t == 3 else 0x01
+            seg2_bf.append((t, 5.0, 0.2, -0.3, 1, st_bf))
+            seg2_cr.append((t, 5.0 * 1.001, 0.2, -0.3, 1, st_cr))
+        events1 = {2: ["crash count=1"], 5: ["respawn count=1"]}
+        events2 = {1: ["crash count=1"], 2: ["respawn count=1"]}
+        write_log(src3 / "flight.csv", seg1_bf, events1)
+        write_log(cr3 / "flight.csv", seg1_cr, events1)
+        write_log(src3 / "flight_2.csv", seg2_bf, events2)
+        write_log(cr3 / "flight_2.csv", seg2_cr, events2)
+        meta3 = {"session_local": "20260101-000003", "duration_ms": 5,
+                 "end_reason": "disarm", "segments": 2, "rows_total": 16}
+        (src3 / "meta.json").write_text(json.dumps(meta3), encoding="utf-8")
+        (cr3 / "meta.json").write_text(json.dumps(meta3), encoding="utf-8")
+
+        # Несовпадение числа сегментов (старый compare молча сравнивал только
+        # первый сегмент и не замечал потерю второго).
+        src4 = work / "bf" / "20260101-000004"
+        cr4 = work / "cr" / "20260101-000004" / "ts"
+        src4.mkdir(parents=True)
+        cr4.mkdir(parents=True)
+        write_log(src4 / "flight.csv", seg1_bf, events1)
+        write_log(src4 / "flight_2.csv", seg2_bf, events2)
+        write_log(cr4 / "flight.csv", seg1_cr, events1)
+
+        manifest["runs"] += [
+            {"source_session": "20260101-000003",
+             "source_dir": str(work / "bf" / "20260101-000003"),
+             "cr_output_dir": str(cr3.parent)},
+            {"source_session": "20260101-000004",
+             "source_dir": str(work / "bf" / "20260101-000004"),
+             "cr_output_dir": str(cr4.parent)},
+        ]
+        (cr_root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        res3 = mod.compare_dirs(work / "bf", cr_root)
+        p3 = next((p for p in res3["pairs"] if p["session"] == "20260101-000003"), None)
+        chk.check(p3 is not None and "error" not in p3,
+                  f"multi compare_dirs pair found/ok: {p3.get('error') if p3 else None}")
+        if p3 and "error" not in p3:
+            segs = p3.get("segments", [])
+            chk.check(len(segs) == 2, f"multi segments len={len(segs)} want 2")
+            if len(segs) == 2:
+                s1, s2 = segs[0], segs[1]
+                chk.check(s1["segment"] == 1 and s2["segment"] == 2,
+                          "multi segment indices 1/2")
+                chk.check(s1["bf"]["rows"] == 10 and s1["cr"]["rows"] == 10,
+                          f"seg1 rows {s1['bf']['rows']}/{s1['cr']['rows']}")
+                chk.check(s2["bf"]["rows"] == 6 and s2["cr"]["rows"] == 6,
+                          f"seg2 rows {s2['bf']['rows']}/{s2['cr']['rows']}")
+                chk.check(s1["bf"]["crash_count"] == 1 and s2["bf"]["crash_count"] == 1,
+                          "per-segment crash counts")
+                chk.check(s1["trajectory"]["before_first_crash"]["rows"] == 2 and
+                          s2["trajectory"]["before_first_crash"]["rows"] == 1,
+                          f"per-segment pre rows "
+                          f"{s1['trajectory']['before_first_crash']['rows']}/"
+                          f"{s2['trajectory']['before_first_crash']['rows']}")
+                chk.check(s1["trajectory"]["full"]["rows"] == 10 and
+                          s2["trajectory"]["full"]["rows"] == 6,
+                          "per-segment full rows (t_ms not mixed)")
+                chk.check(s1["bf"]["overflow_samples"] == 2 and
+                          s2["bf"]["overflow_samples"] == 1,
+                          "per-segment overflow samples")
+                chk.check(s1["bf"]["overflow_runs"] == 1 and
+                          s2["bf"]["overflow_runs"] == 1,
+                          "per-segment overflow runs")
+                chk.check(s1["bf"]["low_peak_runs"] == 0 and
+                          s2["bf"]["low_peak_runs"] == 1,
+                          "per-segment low_peak runs")
+                chk.check(s1["status_contract_ok"] and s2["status_contract_ok"],
+                          "per-segment status contract ok")
+            chk.check(p3["bf"]["rows"] == 16 and p3["cr"]["rows"] == 16,
+                      f"aggregate rows={p3['bf']['rows']}/{p3['cr']['rows']}")
+            chk.check(p3["bf"]["crash_count"] == 2 and p3["cr"]["crash_count"] == 2,
+                      "aggregate crash count=2")
+            chk.check(p3["bf"]["respawn_count"] == 2 and p3["cr"]["respawn_count"] == 2,
+                      "aggregate respawn count=2")
+            chk.check(p3["bf"]["overflow_samples"] == 3 and
+                      p3["cr"]["overflow_samples"] == 3,
+                      "aggregate overflow samples=3")
+            chk.check(p3["bf"]["overflow_runs"] == 2 and p3["cr"]["overflow_runs"] == 2,
+                      "aggregate overflow runs=2")
+            chk.check(p3["bf"]["low_peak_runs"] == 1 and p3["cr"]["low_peak_runs"] == 1,
+                      "aggregate low_peak runs=1")
+            chk.check(p3["trajectory"]["full"]["rows"] == 16 and
+                      p3["trajectory"]["before_first_crash"]["rows"] == 3,
+                      f"aggregate trajectory rows full="
+                      f"{p3['trajectory']['full']['rows']} pre="
+                      f"{p3['trajectory']['before_first_crash']['rows']}")
+            chk.check(p3["status_contract_ok"], "aggregate status contract ok")
+        p4 = next((p for p in res3["pairs"] if p["session"] == "20260101-000004"), None)
+        chk.check(p4 is not None and "error" in p4 and
+                  "segment count mismatch" in p4.get("error", ""),
+                  f"segment count mismatch detected: {p4}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
