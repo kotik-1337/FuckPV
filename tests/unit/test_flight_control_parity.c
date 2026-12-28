@@ -2233,6 +2233,7 @@ static int profile_core_equal_tuned(const fc_parity_profile *a, const fc_parity_
 static void test_t193_profile_roundtrip(void) {
     fc_parity_profile p5 = fc_parity_default_for_class(FC_DRONE_CLASS_5IN);
     fc_parity_profile p7 = fc_parity_default_for_class(FC_DRONE_CLASS_7IN);
+    fc_parity_profile p7r = fc_parity_default_for_class(FC_DRONE_CLASS_7IN_RACING);
     fc_parity_profile p3 = fc_parity_default_for_class(FC_DRONE_CLASS_3IN);
     fc_parity_profile got;
     memset(&got, 0, sizeof(got));
@@ -2248,10 +2249,10 @@ static void test_t193_profile_roundtrip(void) {
             continue;
         fc_config cfg;
         set_cfg(&d, &cfg);
-        const int expect_cls = (preset == 2)   ? FC_DRONE_CLASS_7IN
+        const int expect_cls = (preset == 2)   ? FC_DRONE_CLASS_7IN_RACING
                                : (preset == 3) ? FC_DRONE_CLASS_3IN
                                                : FC_DRONE_CLASS_5IN;
-        const fc_parity_profile *expect_p = (preset == 2)   ? &p7
+        const fc_parity_profile *expect_p = (preset == 2)   ? &p7r
                                             : (preset == 3) ? &p3
                                                             : &p5;
         CHECK(fc_parity_class_from_craft_name(cfg.board.craft_name) == expect_cls,

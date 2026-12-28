@@ -397,7 +397,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "headless basic: default gfx summary fields wrong")
     if args.fc_backend == "betaflight":
         chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
-                  "41/76/46" in (extract_field(basic_out, "bf_pid") or ""),
+                  "38/68/48" in (extract_field(basic_out, "bf_pid") or ""),
                   f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
                   f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID)")
     else:

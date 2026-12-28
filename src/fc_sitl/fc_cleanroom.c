@@ -1097,6 +1097,12 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
         run_control = 1;
     }
 
+    /* T-212: latch overflow BF-семантики: trigger от модели (сырой >0.98*FSR),
+     * reset по отфильтрованному gyroADCf (<92.5% FSR все оси, >50 мс).
+     * Выполняется до PID-задачи (как gyro-таск BF раньше PID), чтобы при
+     * активном latch PID текущего тика был обнулён в CR и BF одновременно. */
+    fc_update_gyro_overflow(c, st->gyro_adc_dps, cur * 125u);
+
     if (run_control) {
         if (st->armed) {
             fc_control_step(c, s);
@@ -1104,10 +1110,6 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
             fc_disarm_state(c);
         }
     }
-
-    /* T-212: latch overflow BF-семантики: trigger от модели (сырой >0.98*FSR),
-     * reset по отфильтрованному gyroADCf (<92.5% FSR все оси, >50 мс). */
-    fc_update_gyro_overflow(c, st->gyro_adc_dps, cur * 125u);
 
     st->vbat = fc_sanitize(c, s->vbat_v);
     st->ibat = fc_sanitize(c, s->ibat_a);
