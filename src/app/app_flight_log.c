@@ -198,9 +198,14 @@ static void fl_segment_record(app_flight_log *fl, const char *reason, uint64_t d
     seg->rows = fl->rows_segment;
     seg->duration_ms = duration_ms;
     snprintf(seg->end_reason, sizeof(seg->end_reason), "%s", reason ? reason : "end");
-    if (fl->replay_source_segment_sha256[idx - 1][0])
-        snprintf(seg->replay_source_sha256, sizeof(seg->replay_source_sha256), "%s",
-                 fl->replay_source_segment_sha256[idx - 1]);
+    if (fl->replay_source_segment_sha256[idx - 1][0]) {
+        const char *src = fl->replay_source_segment_sha256[idx - 1];
+        size_t n = strlen(src);
+        if (n >= sizeof(seg->replay_source_sha256))
+            n = sizeof(seg->replay_source_sha256) - 1u;
+        memmove(seg->replay_source_sha256, src, n);
+        seg->replay_source_sha256[n] = '\0';
+    }
 }
 
 void app_flight_log_init(app_flight_log *fl, const app_flight_log_cfg *cfg) {

@@ -47,6 +47,7 @@ jobs:
         run: |
           cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DMT_FC_BACKEND=betaflight -DMT_COMPILER_CACHE=ON \
+            -DMT_ENABLE_SDL=OFF \
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/linux
@@ -90,7 +91,7 @@ jobs:
         run: |
           cmake -S . -B build/arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/aarch64-linux.cmake \
-            -DMT_FC_BACKEND=betaflight \
+            -DMT_FC_BACKEND=betaflight -DMT_ENABLE_SDL=OFF \
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/arm64
@@ -192,7 +193,7 @@ jobs:
       - name: Configure (MT_FC_BACKEND=betaflight)
         run: |
           cmake -S . -B build/linux-slow -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=gcc -DMT_FC_BACKEND=betaflight \
+            -DCMAKE_C_COMPILER=gcc -DMT_FC_BACKEND=betaflight -DMT_ENABLE_SDL=OFF \
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/linux-slow
@@ -229,7 +230,7 @@ jobs:
       - name: Configure (MT_FC_BACKEND=betaflight)
         run: |
           cmake -S . -B build/llvmpipe -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=gcc -DMT_FC_BACKEND=betaflight \
+            -DCMAKE_C_COMPILER=gcc -DMT_FC_BACKEND=betaflight -DMT_ENABLE_SDL=OFF \
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build GL smoke + CPU reference
         run: cmake --build build/llvmpipe --target mt_gl_smoke mt_ref_render
