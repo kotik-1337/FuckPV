@@ -304,7 +304,7 @@ def generate_c(regions, out_path):
     lines.append("        return -1;")
     # Составляем списки пар (символ, размер).
     line = "    data[%d].start = (void *)mtbf_sym_%d; data[%d].size = %du;"
-    # Индексы в obщем массиве regions; соберём отдельно.
+    # Индексы в общем массиве regions; соберём отдельно.
     data_items = []
     bss_items = []
     for i, (is_bss, _name, size) in enumerate(regions):
