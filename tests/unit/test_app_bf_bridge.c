@@ -452,6 +452,16 @@ typedef struct {
     size_t plen;
 } ws_frame;
 
+static int count_substr(const char *hay, const char *needle) {
+    const size_t nl = strlen(needle);
+    if (nl == 0u)
+        return 0;
+    int n = 0;
+    for (const char *p = hay; (p = strstr(p, needle)) != NULL; p += nl)
+        n++;
+    return n;
+}
+
 static int ws_app(char *out, size_t cap, int pos, const char *s) {
     const size_t l = strlen(s);
     if (pos < 0 || (size_t)pos + l >= cap)
@@ -624,9 +634,12 @@ static int ws_send_bytes(test_env *e, app_bf_bridge *b, int *events, ws_client *
     return send_all(e, b, events, c->s, data, len);
 }
 
-static int ws_handshake(test_env *e, app_bf_bridge *b, int *events, uint16_t port, ws_client *c,
-                        const char *path, int split) {
+static int ws_handshake_capture(test_env *e, app_bf_bridge *b, int *events, uint16_t port,
+                                ws_client *c, const char *path, int split, const char *extra,
+                                char *resp_out, size_t resp_cap) {
     static const char key[] = "dGhlIHNhbXBsZSBub25jZQ==";
+    if (resp_out && resp_cap > 0u)
+        resp_out[0] = '\0';
     memset(c, 0, sizeof(*c));
     c->s = client_open(port);
     if (c->s == TEST_SOCK_INVALID)
@@ -639,8 +652,8 @@ static int ws_handshake(test_env *e, app_bf_bridge *b, int *events, uint16_t por
     }
     if (events)
         *events |= ev;
-    char req[768];
-    const int rlen = ws_make_request(req, sizeof(req), path, key, 1, 1, "13", NULL);
+    char req[1024];
+    const int rlen = ws_make_request(req, sizeof(req), path, key, 1, 1, "13", extra);
     if (rlen <= 0) {
         test_sock_close(c->s);
         c->s = TEST_SOCK_INVALID;
@@ -664,12 +677,20 @@ static int ws_handshake(test_env *e, app_bf_bridge *b, int *events, uint16_t por
         return 0;
     }
     char resp[512];
-    if (ws_read_http(c, e, b, events, resp, sizeof(resp)) <= 0)
+    const int n = ws_read_http(c, e, b, events, resp, sizeof(resp));
+    if (resp_out && resp_cap > 0u && n > 0)
+        snprintf(resp_out, resp_cap, "%s", resp);
+    if (n <= 0)
         return 0;
     return strstr(resp, "HTTP/1.1 101 Switching Protocols") != NULL &&
            strstr(resp, "Upgrade: websocket") != NULL &&
            strstr(resp, "Connection: Upgrade") != NULL &&
            strstr(resp, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") != NULL;
+}
+
+static int ws_handshake(test_env *e, app_bf_bridge *b, int *events, uint16_t port, ws_client *c,
+                        const char *path, int split) {
+    return ws_handshake_capture(e, b, events, port, c, path, split, NULL, NULL, 0u);
 }
 
 static int ws_expect_eof(ws_client *c, test_env *e, app_bf_bridge *b, int *events) {
@@ -1174,6 +1195,68 @@ static void test_betaflight_ws(void) {
             CHECK(ws_proto_error_case(&env, b, &events, port, frame, (size_t)flen),
                   "ws RSV bit set -> close 1002");
         }
+    }
+
+    /* 16) T-214: браузер app.betaflight.com (Origin + Sec-WebSocket-Protocol: binary). */
+    {
+        ws_client bc;
+        char bresp[512];
+        CHECK(ws_handshake_capture(&env, b, &events, port, &bc, "/", 0,
+                                   "Origin: https://app.betaflight.com\r\n"
+                                   "Sec-WebSocket-Protocol: binary\r\n"
+                                   "Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n",
+                                   bresp, sizeof(bresp)),
+              "browser ws handshake with binary -> 101");
+        CHECK(strstr(bresp, "Sec-WebSocket-Protocol: binary\r\n") != NULL,
+              "browser ws response selects binary");
+        CHECK(count_substr(bresp, "Sec-WebSocket-Protocol:") == 1,
+              "browser ws protocol header exactly once");
+        rlen = msp_v1_request(1u, req);
+        flen = ws_make_frame(frame, sizeof(frame), 1, 0x2u, 1, req, rlen, NULL);
+        CHECK(flen > 0 && ws_conn_send_msp(&env, b, &events, &bc, frame, (size_t)flen),
+              "browser ws send MSP_API_VERSION");
+        CHECK(ws_read_msp_reply(&bc, &env, b, &events, 1u, payload, &plen),
+              "browser ws MSP_API_VERSION reply");
+        CHECK(plen == 3u && payload[0] == 0u && payload[1] == FC_SITL_API_MAJOR &&
+                  payload[2] == FC_SITL_API_MINOR,
+              "browser ws API 1.46 payload");
+        ws_close_client(&bc, &env, b, &events);
+    }
+
+    /* 17) T-214: несколько subprotocol-токенов -> выбираем binary. */
+    {
+        ws_client mc;
+        char mresp[512];
+        CHECK(ws_handshake_capture(&env, b, &events, port, &mc, "/", 0,
+                                   "Sec-WebSocket-Protocol: foo, binary, bar\r\n", mresp,
+                                   sizeof(mresp)),
+              "multi-subprotocol handshake -> 101");
+        CHECK(strstr(mresp, "Sec-WebSocket-Protocol: binary\r\n") != NULL &&
+                  count_substr(mresp, "Sec-WebSocket-Protocol:") == 1,
+              "multi-subprotocol response selects binary once");
+        ws_close_client(&mc, &env, b, &events);
+    }
+
+    /* 18) T-214: без subprotocol ответ не содержит protocol header. */
+    {
+        ws_client pc;
+        char presp[512];
+        CHECK(ws_handshake_capture(&env, b, &events, port, &pc, "/", 0, NULL, presp,
+                                   sizeof(presp)),
+              "no-subprotocol handshake -> 101");
+        CHECK(strstr(presp, "Sec-WebSocket-Protocol") == NULL,
+              "no-subprotocol response has no protocol header");
+        ws_close_client(&pc, &env, b, &events);
+    }
+
+    /* 19) T-214: неизвестный subprotocol отклоняется до 101. */
+    {
+        char reqbuf[1024];
+        const int n = ws_make_request(reqbuf, sizeof(reqbuf), "/", "dGhlIHNhbXBsZSBub25jZQ==",
+                                      1, 1, "13", "Sec-WebSocket-Protocol: foo\r\n");
+        CHECK(n > 0 && ws_http_error_case(&env, b, &events, port, reqbuf, (size_t)n,
+                                          "HTTP/1.1 400 Bad Request"),
+              "unknown subprotocol -> 400");
     }
 
     CHECK(app_bf_bridge_stop(b, env.fc) == 0, "ws bridge stop");

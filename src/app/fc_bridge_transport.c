@@ -334,6 +334,30 @@ static int ws_has_token(const char* v, size_t len, const char* tok) {
     return 0;
 }
 
+/* T-214: браузер (app.betaflight.com) запрашивает подпротокол binary и
+ * отклоняет 101 без эха Sec-WebSocket-Protocol. Выбираем первый
+ * поддерживаемый токен из списка клиента (в порядке предпочтения клиента). */
+static size_t ws_select_subprotocol(const char* v, size_t len, char* out, size_t cap) {
+    size_t i = 0u;
+    while (i < len) {
+        while (i < len && (v[i] == ' ' || v[i] == '\t' || v[i] == ','))
+            i++;
+        const size_t s = i;
+        while (i < len && v[i] != ',')
+            i++;
+        size_t e = i;
+        while (e > s && (v[e - 1] == ' ' || v[e - 1] == '\t'))
+            e--;
+        const size_t tl = e - s;
+        if (tl > 0u && ws_ci_eq(v + s, tl, "binary") && tl < cap) {
+            memcpy(out, v + s, tl);
+            out[tl] = '\0';
+            return tl;
+        }
+    }
+    return 0u;
+}
+
 static void ws_reset(fc_transport* t) {
     t->ws_mode = FC_WS_UNDECIDED;
     t->ws_hs_len = 0u;
@@ -634,6 +658,10 @@ static void ws_handshake(fc_transport* t, size_t hdr_len, size_t total_len) {
     int have_conn = 0;
     int have_key = 0;
     int bad_ver = 0;
+    int proto_requested = 0;
+    int have_proto = 0;
+    char proto[64];
+    proto[0] = '\0';
     char key[200];
     size_t key_len = 0u;
     key[0] = '\0';
@@ -674,6 +702,11 @@ static void ws_handshake(fc_transport* t, size_t hdr_len, size_t total_len) {
         } else if (ws_ci_eq(name, nlen, "sec-websocket-version")) {
             if (!(vlen == 2u && val[0] == '1' && val[1] == '3'))
                 bad_ver = 1;
+        } else if (ws_ci_eq(name, nlen, "sec-websocket-protocol")) {
+            proto_requested = 1;
+            if (!have_proto &&
+                ws_select_subprotocol(val, vlen, proto, sizeof(proto)) > 0u)
+                have_proto = 1;
         }
         p = le + 2;
     }
@@ -685,6 +718,13 @@ static void ws_handshake(fc_transport* t, size_t hdr_len, size_t total_len) {
         ws_http_error(t, "400 Bad Request", NULL);
         return;
     }
+    if (proto_requested && !have_proto) {
+        /* Клиент перечислил подпротоколы, но ни один не поддерживается:
+         * браузер всё равно отклонит 101 без совпадающего эха, поэтому
+         * завершаем handshake по RFC6455 до апгрейда. */
+        ws_http_error(t, "400 Bad Request", NULL);
+        return;
+    }
     ws_sha1_ctx sc;
     ws_sha1_init(&sc);
     ws_sha1_update(&sc, (const uint8_t*)key, key_len);
@@ -693,13 +733,20 @@ static void ws_handshake(fc_transport* t, size_t hdr_len, size_t total_len) {
     ws_sha1_final(&sc, digest);
     char accept[32];
     ws_base64(digest, 20u, accept);
-    char resp[256];
+    char proto_hdr[96];
+    proto_hdr[0] = '\0';
+    if (have_proto) {
+        (void)snprintf(proto_hdr, sizeof(proto_hdr),
+                       "Sec-WebSocket-Protocol: %s\r\n", proto);
+    }
+    char resp[384];
     const int n = snprintf(resp, sizeof(resp),
                            "HTTP/1.1 101 Switching Protocols\r\n"
                            "Upgrade: websocket\r\n"
                            "Connection: Upgrade\r\n"
-                           "Sec-WebSocket-Accept: %s\r\n\r\n",
-                           accept);
+                           "Sec-WebSocket-Accept: %s\r\n"
+                           "%s\r\n",
+                           accept, proto_hdr);
     size_t rlen = 0u;
     if (n > 0) {
         rlen = (size_t)n;

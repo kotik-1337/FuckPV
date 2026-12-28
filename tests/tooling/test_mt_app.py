@@ -1536,13 +1536,20 @@ def ws_wait_msp(sock: socket.socket, reader: WsReader, cmd: int,
     return None
 
 
-def ws_handshake(port: int, path: str = "/", timeout: float = 4.0) -> tuple[socket.socket, str, str]:
+def ws_handshake(port: int, path: str = "/", timeout: float = 4.0,
+                 protocol: str | None = None,
+                 origin: str | None = None) -> tuple[socket.socket, str, str]:
     key = base64.b64encode(os.urandom(16)).decode("ascii")
     sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     sock.settimeout(timeout)
     req = (f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
            "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\n"
-           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n")
+    if origin is not None:
+        req += f"Origin: {origin}\r\n"
+    if protocol is not None:
+        req += f"Sec-WebSocket-Protocol: {protocol}\r\n"
+    req += "\r\n"
     sock.sendall(req.encode("ascii"))
     resp = b""
     deadline = time.time() + timeout
@@ -1654,13 +1661,19 @@ def run_bf_bridge_ws_e2e(chk: Checker, app: str, work: Path) -> None:
         sp.finish(timeout=10.0)
         return
     try:
-        sock, resp, accept = ws_handshake(port)
+        # T-214: app.betaflight.com подключается как браузер: Origin +
+        # Sec-WebSocket-Protocol: binary и требует эхо выбранного subprotocol.
+        sock, resp, accept = ws_handshake(port, protocol="binary",
+                                          origin="https://app.betaflight.com")
         chk.check("HTTP/1.1 101 Switching Protocols" in resp,
                   f"bf-bridge-ws: no 101 ({resp[:80]!r})")
         chk.check("Upgrade: websocket" in resp, "bf-bridge-ws: no Upgrade header")
         chk.check("Connection: Upgrade" in resp, "bf-bridge-ws: no Connection header")
         chk.check(f"Sec-WebSocket-Accept: {accept}" in resp,
                   f"bf-bridge-ws: bad accept ({resp[:160]!r})")
+        chk.check("Sec-WebSocket-Protocol: binary\r\n" in resp and
+                  resp.lower().count("sec-websocket-protocol:") == 1,
+                  f"bf-bridge-ws: binary subprotocol missing/duplicated ({resp[:200]!r})")
         reader = WsReader(sock)
 
         sock.sendall(ws_client_frame(0x2, msp_v1_request(1)))
@@ -1758,9 +1771,39 @@ def run_bf_bridge_ws_e2e(chk: Checker, app: str, work: Path) -> None:
                   f"bf-bridge-ws: missing key not rejected ({bad_resp[:80]!r})")
         bad.close()
 
-        # Переподключение WebSocket после close.
-        sock2, resp2, accept2 = ws_handshake(port)
-        chk.check("HTTP/1.1 101 Switching Protocols" in resp2 and accept2 in resp2,
+        # T-214: неизвестный subprotocol -> 400 до апгрейда.
+        sock_badp, resp_badp, _accept_badp = ws_handshake(port, protocol="foo")
+        chk.check("HTTP/1.1 400 Bad Request" in resp_badp,
+                  f"bf-bridge-ws: unknown subprotocol not rejected ({resp_badp[:120]!r})")
+        sock_badp.close()
+
+        # T-214: несколько токенов -> выбирается binary ровно один раз.
+        sock_multi, resp_multi, accept_multi = ws_handshake(port, protocol="foo, binary, bar")
+        chk.check("HTTP/1.1 101 Switching Protocols" in resp_multi and
+                  accept_multi in resp_multi and
+                  "Sec-WebSocket-Protocol: binary\r\n" in resp_multi and
+                  resp_multi.lower().count("sec-websocket-protocol:") == 1,
+                  f"bf-bridge-ws: multi-subprotocol failed ({resp_multi[:160]!r})")
+        sock_multi.close()
+
+        # T-214: клиент без subprotocol продолжает работать, заголовок не добавляется.
+        sock_plain, resp_plain, accept_plain = ws_handshake(port)
+        chk.check("HTTP/1.1 101 Switching Protocols" in resp_plain and
+                  accept_plain in resp_plain and
+                  "sec-websocket-protocol" not in resp_plain.lower(),
+                  f"bf-bridge-ws: no-subprotocol client failed ({resp_plain[:160]!r})")
+        reader_plain = WsReader(sock_plain)
+        sock_plain.sendall(ws_client_frame(0x2, msp_v1_request(1)))
+        r = ws_wait_msp(sock_plain, reader_plain, 1)
+        chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3,
+                  f"bf-bridge-ws: no-subprotocol MSP failed ({r!r})")
+        sock_plain.close()
+
+        # Переподключение WebSocket после close (снова как браузер).
+        sock2, resp2, accept2 = ws_handshake(port, protocol="binary",
+                                             origin="https://app.betaflight.com")
+        chk.check("HTTP/1.1 101 Switching Protocols" in resp2 and accept2 in resp2 and
+                  "Sec-WebSocket-Protocol: binary\r\n" in resp2,
                   f"bf-bridge-ws: reconnect failed ({resp2[:80]!r})")
         reader2 = WsReader(sock2)
         sock2.sendall(ws_client_frame(0x2, msp_v1_request(1)))
