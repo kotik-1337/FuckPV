@@ -4520,6 +4520,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                                   ctx->opt.throttle_us, rc, &arm);
             }
         }
+        /* T-212: после crash/respawn BF требует низкий газ в момент AUX low->high
+         * (mincheck) — как и в общем HID-пути, держим его на окне re-arm + 100 мс. */
+        if (ctx->force_disarm_active && ctx->sim.fc_tick < ctx->rearm_low_until + 800ull)
+            rc[2] = 1000u;
         a[0] = us_to_raw(rc[0]);
         a[1] = us_to_raw(rc[1]);
         a[2] = us_to_raw(rc[2]);
