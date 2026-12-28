@@ -54,8 +54,17 @@ extern const char *const shortGitRevision;
 #define FC_AUX_ARM_LOW 1300u /* порог снятия arm_lock после resync */
 
 /* Снимок data-регионов BF (soft-reset BF между прогонами в процессе). */
-static unsigned char *g_bf_snap[BF_HOST_MAX_DATA_REGIONS];
-static size_t g_bf_snap_size[BF_HOST_MAX_DATA_REGIONS];
+#if defined(__EMSCRIPTEN__)
+#define BF_MEM_MAX_DATA_REGIONS BF_HOST_WASM_MAX_REGIONS
+#define BF_MEM_MAX_BSS_REGIONS BF_HOST_WASM_MAX_REGIONS
+#else
+#define BF_MEM_MAX_DATA_REGIONS BF_HOST_MAX_DATA_REGIONS
+#define BF_MEM_MAX_BSS_REGIONS 1
+#endif
+static unsigned char *g_bf_snap[BF_MEM_MAX_DATA_REGIONS];
+static size_t g_bf_snap_size[BF_MEM_MAX_DATA_REGIONS];
+static bf_host_mem_region g_bf_data_regions[BF_MEM_MAX_DATA_REGIONS];
+static bf_host_mem_region g_bf_bss_regions[BF_MEM_MAX_BSS_REGIONS];
 static int g_bf_snap_ready;
 
 /* T-133 + PO 2026-12-25: air mode в BF-сборке выключен по умолчанию
@@ -333,15 +342,20 @@ static uint32_t bf_flash_normalize_kb(uint32_t kb) {
 /* Восстановление памяти BF: bf_data из снимка (первый вызов — снятие
  * снимка), bf_bss — в ноль. Эмулирует reboot перед инициализацией ядра. */
 static int bf_mem_reset(void) {
-    bf_host_mem_region data[BF_HOST_MAX_DATA_REGIONS];
-    bf_host_mem_region bss[1];
+    bf_host_mem_region *data = g_bf_data_regions;
+    bf_host_mem_region *bss = g_bf_bss_regions;
     int data_count = 0;
     int bss_count = 0;
-    if (bf_host_get_regions(data, &data_count, bss, &bss_count) != 0) {
+#if defined(__EMSCRIPTEN__)
+    int rc = bf_host_wasm_get_regions(data, &data_count, bss, &bss_count);
+#else
+    int rc = bf_host_get_regions(data, &data_count, bss, &bss_count);
+#endif
+    if (rc != 0) {
         return g_bf_snap_ready ? 0 : 1;
     }
     if (!g_bf_snap_ready) {
-        for (int i = 0; i < data_count; i++) {
+        for (int i = 0; i < data_count && i < BF_MEM_MAX_DATA_REGIONS; i++) {
             g_bf_snap[i] = (unsigned char *)malloc(data[i].size);
             if (!g_bf_snap[i])
                 return -1;
@@ -350,13 +364,13 @@ static int bf_mem_reset(void) {
         }
         g_bf_snap_ready = 1;
     } else {
-        for (int i = 0; i < data_count && i < BF_HOST_MAX_DATA_REGIONS; i++) {
+        for (int i = 0; i < data_count && i < BF_MEM_MAX_DATA_REGIONS; i++) {
             if (g_bf_snap_size[i] == data[i].size) {
                 memcpy(data[i].start, g_bf_snap[i], data[i].size);
             }
         }
     }
-    for (int i = 0; i < bss_count; i++) {
+    for (int i = 0; i < bss_count && i < BF_MEM_MAX_BSS_REGIONS; i++) {
         if (bss[i].start && bss[i].size)
             memset(bss[i].start, 0, bss[i].size);
     }

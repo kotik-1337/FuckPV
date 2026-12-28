@@ -49,6 +49,9 @@ static int test_sock_init(void) {
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 typedef int test_sock_t;
 typedef socklen_t test_socklen_t;
 #define TEST_SOCK_INVALID (-1)
@@ -123,6 +126,12 @@ static void env_free(test_env *e) {
     e->world = NULL;
 }
 
+#ifdef __EMSCRIPTEN__
+#define TEST_YIELD() emscripten_sleep(0)
+#else
+#define TEST_YIELD() ((void)0)
+#endif
+
 static void env_step(test_env *e, uint32_t ticks, app_bf_bridge *b, int *events) {
     for (uint32_t i = 0; i < ticks; i++) {
         fc_set_rc(e->fc, &e->rc);
@@ -142,6 +151,7 @@ static void env_step(test_env *e, uint32_t ticks, app_bf_bridge *b, int *events)
         if (b && events && (e->tick % 16u) == 0u)
             *events |= app_bf_bridge_service(b, e->fc);
     }
+    TEST_YIELD();
 }
 
 static test_sock_t client_open(uint16_t port) {

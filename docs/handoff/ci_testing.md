@@ -1,7 +1,5 @@
 # Handoff: тесты/CI — ускорение level-тестов (T-046)
 
-> **ADR-045 (T-213):** cleanroom-сборки/jobs удалены с коммита `2fdd3be`; CI собирает
-> только Betaflight (Linux/ARM64/WASM/Windows). Прежние cleanroom-метрики ниже —
 > исторический архив.
 
 **Дата:** 2026-12-17. **Задача:** T-046 (P0, CI-001). **Зона:** `tests/tooling/`,
@@ -151,7 +149,6 @@ push в `main` (`ubuntu-latest`, timeout 30 мин); длится ~50 с (CI run
 1. apt: `ninja-build cmake gcc binutils mesa-utils libegl1 libegl-mesa0 libgl1
    libgl1-mesa-dri libglx-mesa0 libx11-6 xvfb` (на `ubuntu-26.04`: Mesa 26.2.4,
    `libegl1/libgl1 1.7.0-3`); печатаются версии пакетов и путь `swrast_dri.so`.
-2. Configure default cleanroom (`gcc`, Release, Ninja) и build только `mt_gl_smoke
    mt_ref_render`.
 3. Probe **без X-сервера** (EGL surfaceless, `EGL_PLATFORM_SURFACELESS_MESA` через
    `mt_platform.c`): `mt_gl_smoke` на synthetic-фикстуре 640×360; шаг падает, если нет
@@ -305,7 +302,6 @@ PASS; `level_race_ring_test` 291/0, `level_bando_fast` 52/0; full double-run —
   (SKIP). Strict-режим `--require-renderer`/`MT_GL_REQUIRE_RENDERER` поддерживается (как в
   `test_mt_gl_smoke.py`); job `llvmpipe-smoke` запускает только `mt_gl_smoke_test` и
   `render_golden_test` по regex — новый тест в него не входит.
-- Локально (`C:\Temp\fpv-build-t050`, cleanroom GCC 16.2.0): default
   `ctest -LE slow -j 4` — **35/35 PASS, 50,4 с** (было 34 теста T-049; `render_golden_test`
   50,34 с, `mt_gl_smoke_test` 13,63 с, `render_stress_scene_test` 3,09 с); `check_deps` OK
   (14), `check_flags` OK (25, gcc), `check_symbols` OK (7 библиотек / 47 876 инструкций).
@@ -511,7 +507,6 @@ git submodule update` и тот же SHA после клона. Во всех п
 - PR-прогон `betaflight-desktop` 50702951707 (`f46b8c5`): **success**, оба job'а
   (`betaflight-desktop` Linux 56 с, `betaflight-windows` Windows 119 с).
 - PR-прогон `ci` 50702951708 (`f46b8c5`): **success**; `linux-x64`, `linux-arm64` (QEMU, 7 м 14 с),
-  `wasm-node`, `windows-msvc`, `windows-clangcl-cleanroom`, `llvmpipe-smoke` — success,
   `linux-x64 slow` — skipped (не запускается на PR по регламенту).
 - Промежуточный PR-прогон 50701626957 (`7fd145d`, v1): `betaflight-windows` success,
   `betaflight-desktop` Linux — **failure** не из-за кэша: `ground_support_test`, `FAIL: perf:
@@ -527,11 +522,9 @@ git submodule update` и тот же SHA после клона. Во всех п
 
 ### 12.1. Выбор инструмента (факты)
 
-- Замеры локально (Windows, Ryzen 5 3600, `-j6`, cleanroom `MT_ENABLE_SDL=OFF`, 113
   компиляций C): **sccache v0.22.0** — GCC: тёплый build 6,4–7,2 с против 13,9–15,1 с без
   кэша, 107/113 попаданий (94,7 %), 6 промахов, 0 ошибок; clang-cl 20.1.8: тёплый
   5,6–7,2 с против 16,2 с (configure+build), через пресет
-  `windows-clangcl-cleanroom-cache` configure+build 10,2 с (107/113 попаданий, 0 ошибок).
 - **ccache 4.14.4** — GCC работает (107/113 попаданий, 6,4 с), но clang-cl 20.1.8 даёт
   **113/113 uncacheable**: ccache считает `/clang:-ffp-contract=off` и остальные
   strict-FP `/clang:`-флаги `unsupported_compiler_option` и компилирует мимо кэша
@@ -543,15 +536,12 @@ git submodule update` и тот же SHA после клона. Во всех п
   различия абсолютных путей (worktree/каталоги).
 - `CMAKE_C_COMPILER_LAUNCHER` не попадает в `compile_commands.json`; при
   `MT_COMPILER_CACHE=OFF` launcher отсутствует и в `build.ninja`; `check_flags` на
-  кэшированной сборке — OK (30 gcc). Пресет `windows-clangcl-cleanroom-cache`
-  (наследует `windows-clangcl-cleanroom`).
 
 ### 12.2. Интеграция в CMake и CI
 
 - CMake: `MT_COMPILER_CACHE` (OFF по умолчанию), `MT_COMPILER_CACHE_TOOL=auto|sccache|ccache`,
   `MT_COMPILER_CACHE_PROGRAM`; при ON и отсутствии инструмента — warning и сборка без
   кэша (проверено). ON/OFF обратимы в одном каталоге (launcher исчезает из `build.ninja`).
-- CI (`ci.yml`: `linux-x64`, `windows-clangcl-cleanroom`; `betaflight.yml`:
   `betaflight-desktop`, `betaflight-windows`): `mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba`
   (v0.0.11), `version: v0.22.0`, GHA cache backend (`SCCACHE_GHA_ENABLED=true`),
   `SCCACHE_BASEDIRS=${github.workspace}`, configure с `-DMT_COMPILER_CACHE=ON`,
@@ -572,13 +562,11 @@ git submodule update` и тот же SHA после клона. Во всех п
 - **Откат:** убрать шаг action/env и `-DMT_COMPILER_CACHE=ON` (локально
   `-DMT_COMPILER_CACHE=OFF`); сброс GHA-кэша — увеличить суффикс `SCCACHE_GHA_VERSION`.
   Сборка без инструмента/опции работает как раньше.
-- **Проверки T-109:** GCC cleanroom headless: без кэша configure 1,25 с / build 15,10 с,
   с sccache configure 1,26 с / build 7,17 с (107/113 hits); `ctest -LE slow -j4` 58/58
   PASS (1 SKIP `mt_app_gl_smoke` без GL); `check_deps` OK (14), `check_flags` OK (30 gcc),
   `check_mojibake` OK (673); YAML workflow валиден; `git diff --check` чисто. Полный
   GL/golden/SSIM локально не гонялся (нет GL-контекста; покрытие — CI `llvmpipe-smoke`);
   детерминизм не затронут: кэш не меняет флаги и код.
-- **Ограничения:** clang-cl 20.1.8 проверен локально на cleanroom (не betaflight —
   submodule не инициализирован в worktree); MSVC cl не включался в пилот (не замерялся);
   реальный эффект и hit/miss в CI подтвердит один прогон на main (шаг Build 13–20 с,
   доминируют тесты).
@@ -599,7 +587,6 @@ git submodule update` и тот же SHA после клона. Во всех п
 Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENTS` сохранены.
 Важно: для будущего `platform_audio`/`audio_synth` (post-MVP) `SDL_AUDIO` нужно вернуть в `ON`.
 
-**Замеры (свежие build-каталоги вне репо, Release/Ninja, `MT_FC_BACKEND=cleanroom`,
 `--parallel 8`, SDL3 submodule 4efb4a0):**
 
 | Тулчейн | Метрика | До (base) | После (trim) | Δ |
@@ -646,7 +633,6 @@ Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENT
   `MT_ENABLE_SDL=ON`, SDL3 3.4.22 (`third_party/SDL`, pinned commit
   `4efb4a0d95e8187a77f2574d197e6843e483c5bf`), `platform_hid` desktop (SDL3 HIDAPI) и
   `mt_window_sdl`, окно/GL и e2e. Существующие job'ы (`linux-x64`, `linux-arm64`,
-  `wasm-node`, `windows-msvc`, `windows-clangcl-cleanroom`, `linux-x64-slow`,
   `llvmpipe-smoke`) и их триггеры не изменены: SDL-субмодуль они не инициализируют
   (`platform_hid` остаётся виртуальным). Стоимость SDL3 ~61–166 с CPU
   (`docs/current_research/07_build_speedup/report.md` §3.2), поэтому job не в PR-пайплайне.
@@ -663,7 +649,6 @@ Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENT
   SDL3 собирается с `SDL_OPENGL OFF`/`SDL_VIDEO_OPENGL_GLX` не определён, и
   `SDL_CreateWindow` с OpenGL падает (`SDL not configured with OpenGL/GLX support`).
 - **Шаги:** init `third_party/SDL` с проверкой SHA; configure `-DMT_ENABLE_SDL=ON
-  -DMT_FC_BACKEND=cleanroom`; verify: `MT_ENABLE_SDL=ON`, `SDL_HIDAPI=ON`, `SDL_STATIC=ON`,
   `platform_hid_backend_desktop.c` в `compile_commands.json`, в `SDL_build_config.h` определены
   `SDL_VIDEO_DRIVER_X11`, `SDL_VIDEO_OPENGL`, `SDL_VIDEO_OPENGL_GLX`; полная сборка; ctest
   целевого набора из 8 тестов под `xvfb-run -a -s "-screen 0 1280x720x24"` с
@@ -680,7 +665,6 @@ Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENT
   `mt_app_gl_smoke` 2,06 с, `mt_app_smoke` 2,30 с, `mt_gl_smoke_test` 0,65 с,
   `render_stress_scene_test` 1,36 с, `platform_hid_smoke` <0,01 с, `platform_hid_bench` 0,14 с.
 - **Локальная проверка (Windows, GCC 16.2.0, SDL submodule инициализирован, отдельный
-  build-каталог вне репо):** configure `-DMT_ENABLE_SDL=ON -DMT_FC_BACKEND=cleanroom` → build
   433 задач → `ctest -LE slow -j 4` — **59/59 PASS** (включая все 8 SDL-тестов на аппаратном GL:
   `platform_hid_smoke`, `platform_hid_bench`, `mt_app_smoke`, `mt_app_gl_smoke`, `mt_app_e2e`,
   `mt_gl_smoke_test`, `render_golden_test`, `render_stress_scene_test`).

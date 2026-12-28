@@ -49,6 +49,9 @@ static int test_sock_init(void) {
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 typedef int test_sock_t;
 typedef socklen_t test_socklen_t;
 #define TEST_SOCK_INVALID (-1)
@@ -380,9 +383,16 @@ static test_sock_t client_open(uint16_t port) {
     return s;
 }
 
+#ifdef __EMSCRIPTEN__
+#define TEST_YIELD() emscripten_sleep(0)
+#else
+#define TEST_YIELD() ((void)0)
+#endif
+
 static void pump_step(fc_msp_bridge* b, fc_bridge_io* io, uint32_t ticks) {
     fc_msp_bridge_step(b, ticks);
     (void)fc_bridge_io_service(io, 0);
+    TEST_YIELD();
 }
 
 static int client_send_all(fc_msp_bridge* b, fc_bridge_io* io, test_sock_t s,
@@ -419,6 +429,7 @@ static int service_until(fc_msp_bridge* b, fc_bridge_io* io, int wanted,
         fc_msp_bridge_step(b, 8u);
         events |= fc_bridge_io_service(io, 1);
         if (events & wanted) return events;
+        TEST_YIELD();
     }
     return events;
 }
@@ -431,6 +442,7 @@ static size_t tcp_collect_text(fc_msp_bridge* b, fc_bridge_io* io,
     for (int i = 0; i < max_iter; i++) {
         fc_msp_bridge_step(b, 60u);
         (void)fc_bridge_io_service(io, 0);
+        TEST_YIELD();
         for (;;) {
             if (kept + 1u >= cap) break;
             const int n = client_read(s, (uint8_t*)text + kept, cap - 1u - kept);
@@ -453,6 +465,7 @@ static size_t tcp_collect_until(fc_msp_bridge* b, fc_bridge_io* io,
     for (int i = 0; i < max_iter; i++) {
         fc_msp_bridge_step(b, 60u);
         const int ev = fc_bridge_io_service(io, 0);
+        TEST_YIELD();
         if (ev & (FC_IO_EV_DISCONNECTED | FC_IO_EV_ERROR)) {
             if (disconnected) *disconnected = 1;
         }

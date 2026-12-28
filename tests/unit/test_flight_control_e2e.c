@@ -65,7 +65,7 @@ static float desired_rate(const case_t* c) {
     float s = (float)c->sign * c->mag;
     /* Betaflight 4.5.1 / ADR-040: ACTUAL, rcRate=7 (70 dps center),
      * rates=67 (670 dps max), expo=0: rate = s*70 + sign(s)*600*s^2 dps.
-     * Cleanroom повторяет ту же кривую с T-130. */
+     * Та же кривая действует с T-130 (ADR-040). */
     float a = fabsf(s);
     float dps = s * 70.0f + ((s > 0.0f) ? 1.0f : -1.0f) * 600.0f * a * a;
     float rate = dps * (3.14159265358979323846f / 180.0f);

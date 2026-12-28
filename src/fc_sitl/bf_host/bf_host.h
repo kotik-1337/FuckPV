@@ -425,6 +425,9 @@ int bf_host_vspi_test_detect(uint8_t chip_model, uint8_t whoami_override);
  * bf_bss) для детерминированного soft-reset между прогонами: data-регионы
  * восстанавливаются из снимка, bss обнуляется. Возвращает 0 при успехе. */
 #define BF_HOST_MAX_DATA_REGIONS 3
+/* Emscripten: в wasm нет именованных секций bf_data/bf_bss; таблицу регионов
+ * генерирует scripts/wasm_bf_reset_gen.py (см. bf_host_wasm_get_regions). */
+#define BF_HOST_WASM_MAX_REGIONS 1024
 typedef struct {
     void *start;
     size_t size;
@@ -432,6 +435,8 @@ typedef struct {
 
 int bf_host_get_regions(bf_host_mem_region data[BF_HOST_MAX_DATA_REGIONS], int *data_count,
                         bf_host_mem_region bss[1], int *bss_count);
+int bf_host_wasm_get_regions(bf_host_mem_region data[BF_HOST_WASM_MAX_REGIONS], int *data_count,
+                             bf_host_mem_region bss[BF_HOST_WASM_MAX_REGIONS], int *bss_count);
 
 /* T-013: MSP/CLI VCP вход/выход (host-мост). */
 size_t bf_host_msp_rx(const uint8_t *in, size_t len);

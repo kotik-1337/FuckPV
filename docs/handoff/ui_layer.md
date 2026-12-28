@@ -266,12 +266,10 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   `IBM Plex Sans — SIL OFL 1.1`, `SDL3 — zlib · own modules — MIT`,
   `OFL-IBM-Plex.txt` (без TTF). Тест проверяет IBM Plex Sans/SDL3/GPL-3.0-or-later и
   отсутствие JetBrains.
-- **Проверки:** cleanroom (`build-t090-clean`, Windows GCC 16.2.0 MinGW, Release/Ninja):
   `ctest -LE slow -j4` **53/53 PASS** (`ui_layer_unit` 542, `mt_app_e2e` 140,
   `mt_app_gl_smoke` 29, `mt_app_smoke` 54); betaflight (`build-hr002-bf`, clang-cl+lld,
   Release): `ctest -LE "slow|level" -j4` **59/59 PASS**; `check_deps` OK (14),
   `check_mojibake` OK (640 файлов, 128 бинарных), `check_flags` OK (30 gcc / 140 clang-cl),
-  `check_symbols --platform windows` OK (cleanroom 9 библиотек/63 228 инструкций; betaflight
   10/139 400), `git diff --check` чисто. A-002 (GFX UI-local) не затрагивался.
 
 ## 9. T-097 — UI-вёрстка и интерактив HR-002 (2026-12-20)
@@ -325,7 +323,6 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   бинарных), `check_flags` OK (30, clang-cl), `check_symbols --platform windows` OK (8
   библиотек, 67 014 инструкций), `clang-format --dry-run --Werror` по изменённым файлам OK,
   `git diff --check` чисто; SDL-ветка `mt_window_sdl.c` проверена синтаксической компиляцией
-  clang-cl с SDL3-заголовками (OK). Полный CI (cleanroom/betaflight) — на PR.
 - **Отклонения:** в headless-сборке курсор/окно не проверяются визуально (логика курсора —
   в `mt_window_sdl.c` за `MT_WINDOW_SDL_HAVE_SDL`, проверена компиляцией; pointer-сигнал
   `hover_id` покрыт unit). Реальный пульт/окно не запускались (вне headless-проверок).
@@ -409,14 +406,12 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 ## 10. T-102 — кнопка Betaflight Configurator на вкладке «Дрон/VTX» (2026-12-20)
 
 - **Строка DRONE (row 8):** `set.bf_bridge` «Betaflight Configurator»; значение
-  «ПОДКЛЮЧИТЬ»/«ОТКЛЮЧИТЬ» (action), в cleanroom — disabled «ТОЛЬКО BETAFLIGHT».
   `ui_settings_row_count(3)`/`focus_count` для DRONE = 9 (строки 0–7 не трогались — зона T-098).
 - **Приватный канал:** `src/ui/ui_ext.h` (`ui_bf_bridge_set_state(ctx, available, running,
   error_code, port, notice)`) + поля в `ui_ctx` (не входят в `ui_state_hash`). Публичный
   `include/mt_api/ui_layer.h` не изменялся; новых `UI_REQ_*` нет.
 - **Статус/уведомление:** под note box вкладки DRONE блок «BETAFLIGHT CONFIGURATOR»:
   «ОТКЛЮЧЕНО/ОЖИДАНИЕ CONFIGURATOR/ОШИБКА: ПОРТ ЗАНЯТ/СБОЙ ЗАПУСКА МОСТА/НЕДОСТУПНО
-  (CLEANROOM)» + `127.0.0.1:<port>`; тост на `UI_TOAST_TICKS` (3 с) при действии/ошибке.
 - **Событие:** CONFIRM/ACTION на строке 8 эмитит `UI_EVT_VALUE_CHANGED` с id `0x1308`
   (`b` = running на момент нажатия); `mt_app` переключает мост (`app_bf_bridge`).
 - **Тесты:** `test_t102_bf_bridge_ui` в `tests/unit/test_ui_layer.c` (disabled/action,
@@ -765,4 +760,3 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   клампы -10/60, событие 0x130B, dirty, сброс SYS → 40/0x1505); обновлена проверка DRONE в
   `test_t159_camera_fov_tilt` (12 строк). `tests/tooling/test_mt_app.py`: сценарии `vtx-snr` и
   `vtx-snr-reset`, save/load `drone.vtx_snr_db`, отсутствие поля → 40, клампы, сброс SYS,
-  приоритет `--snr`/UI; `mt_app_e2e` PASS (cleanroom и Betaflight).

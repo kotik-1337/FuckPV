@@ -1,7 +1,5 @@
 ﻿# handoff: mt_app — Stage 4: сценарий, UI/HID/OSD, настройки (T-076, ADR-037)
 
-> **ADR-045 (T-213):** cleanroom удалён с коммита `2fdd3be`; Betaflight — единственный
-> backend, включая WASM. Упоминания cleanroom ниже — исторические срезы.
 
 > **Актуальное состояние (T-135, 2026-12-22):** разделы ниже — исторические срезы по
 > задачам; итоговые дефолты и поведение приложения: профиль ADR-040 (`tune=0`, единый газ
@@ -58,7 +56,6 @@ MAIN → LEVELS → пресет → уровень → FLIGHT (UI+OSD+стик�
 - `tests/tooling/test_mt_app.py` — режимы `headless|gl|e2e`; `run_e2e()`
   (8 блоков, 140 проверок): stage4, select/select-start, stage4-bando (без
   `--frames` — проверяется дефолт 140), settings (save/reload/corrupt),
-  input, calib/HID-profile, quit; `--fc-backend cleanroom|betaflight|stub`
   передаётся ctest из `${MT_FC_BACKEND}`; GL-режим расширен
   stage4-проверками.
 - `docs/handoff/mt_app.md`, `docs/perf/mt_app.md`.
@@ -125,7 +122,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `ui_emit` в `RR_PASS_UI` (`ui_cmds/quads/texts/text_bytes/hash/dropped/
   overflows` в сводке); текст рисуется страйками шрифта, панели/иконки — из
   `ui_panels.rgba`/`ui_icons.rgba`. OSD-контракт T-078 (`font_rev →
-  rr_osd_set_font`, cleanroom-канва пустая) сохранён; OSD-стики/темпы и
   индикаторы строит `ui_layer`.
 - Настройки: `app_settings_load/save` (`settings_ui.json`), сбой/битый JSON →
   дефолты (`settings_lang=0`, `nan=0`); HID-профиль экспортируется при
@@ -161,7 +157,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 
 1. `UI_REQ_SAVE_RECORDS` не реализуется (`RECORDS_SAVED ok=0 skipped=1`):
    запись рекордов полёта не входит в срез Stage 4.
-2. UI не pixel-perfect (масштаб/раскладка по `ui_layer`); OSD cleanroom-канва
    пустая (как в T-075), UI-текст отображается полностью.
 3. Реальные SDL-события resize/focus/close не автоматизированы в ctest;
    покрыты кодом и ручными GL-прогонами, headless/e2e покрывает сценарий
@@ -239,9 +234,7 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   в сводке `SPAWN ... grounded=1`, `spawn_y`, `pos_*`, `vel_y`, `respawns`, `crashes`.
   Проверено headless 3"/5"/7" + bando и 4-секундный полёт 7" (`pos_y=6.76`,
   `vel_y=3.04`, `respawns=0`, `crashes=0`, `nan=0`), а также GL-кадром.
-- **HR-001-03 (OSD).** Причина заглушки — пустая cleanroom-канва (`0x20`) и
   ранний UI-лейбл (убран в T-085); рендерер/контракт T-078/ADR-034/035 исправны
-  и не менялись. `fc_cleanroom.c` теперь рисует читаемую телеметрию в `fc_osd_frame`
   (30×16) с частотой `osd.framerate_hz`: armed/mode, батарея V/A, газ %, время MM:SS,
   темпы deg/s; весь контент в 80% safe area рендерера (cols 3..26, rows 2..13).
   `osd_seq`/`out->osd_seq` обновляются при изменении/мигании (2 Гц); betaflight-путь
@@ -256,7 +249,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   PASS** (`mt_app_gl_smoke` SKIP 77); `check_deps` OK (14), `check_flags` OK (30, обе
   сборки), `check_symbols --platform windows` OK (9 библиотек, 63 228 инструкций),
   `check_mojibake` OK (639 файлов, 128 бинарных); clang-format LLVM 23.1.3 — добавленные
-  участки `mt_app.c`/`fc_cleanroom.c`/`test_fc_sitl.c` и `test_ui_layer.c` чистые,
   предсуществующие отклонения файлов не трогались. Замеры — `docs/perf/mt_app.md`.
 - **Открытые вопросы/отклонения:** `SPWN` уровней остаётся с высотой `altitude_agl_m`
   (валидаторы/golden), посадка на опору выполняется в `mt_app`; пилотский дом для
@@ -268,7 +260,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 - **T-088:** тайминги betaflight-сценариев приведены к реальному boot FC
   (`MT_SIM_FC_BF_BOOT_TICKS=5200`, `ARM_TICKS=600`, `THROTTLE_TICK=5800`;
   `mt_app.c` использует их в `app_inject_frame_hid`); в ctest для
-  `test_mt_app.py` добавлен `--fc-backend "${MT_FC_BACKEND}"` (cleanroom /
   betaflight / stub) — тест выбирает пороги OSD по бэкенду.
 - **A-005 (T-090):** `scenario_default_frames(SCEN_STAGE4_BANDO)` увеличен
   90 → 140, согласованно с `g_keys_bando` (PAUSE 98–99, модалка/выход
@@ -278,29 +269,22 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 - **A-004 (T-090):** `flight_osd_ok` для betaflight сужен до измеренного
   полётного диапазона `5..32` ячеек (в headless stage4/stage4-bando на кадрах
   60..140 с `fc_armed=1` наблюдалось 5, 9 и 17 ячеек; в финальной сводке
-  кадра 140 — 9; boot-сплэш до взлёта — 101, исключён); cleanroom без
   изменений (`>20`, фактически 50–52). Каждое OSD-проверочное место логирует
   `osd_cells/osd_hash/osd_seq/osd_frames/osd`; в headless-e2e добавлены
   проверки `osd_frames>0`, `osd_seq>0`, `osd=1` и `osd_hash!=0` для stage4 и
   bando, в GL — `osd_seq>0`, `osd=1`.
 - **A-006 (T-090):** актуальные счётчики: `mt_app_e2e` — **140 проверок**
-  (cleanroom и betaflight), `mt_app_gl_smoke` — 29, `mt_app_smoke` — 54,
   `ui_layer_unit` — 542.
-- **Проверки T-090:** cleanroom (`build-t090-clean`, GCC 16.2.0 MinGW,
   Release/Ninja) `ctest -LE slow -j4` — **53/53 PASS**; betaflight
   (`build-hr002-bf`, clang-cl+lld, Release) `ctest -LE "slow|level" -j4` —
   **59/59 PASS** (включая `mt_app_gl_smoke` 29 на GL: betaflight
-  `osd_cells=17` в полёте, cleanroom `osd_cells=50`); гейты `check_deps`,
   `check_mojibake`, `check_flags`, `check_symbols` — OK на обеих сборках;
   `git diff --check` чисто. A-001/A-007 — см. `docs/handoff/ui_layer.md` §8.
 
 ---
 
-## T-092 — управление полётом: дефолты cleanroom, PITCH, e2e PP4 (2026-12-19)
 
-- `fc_cleanroom.c`: `kff` по умолчанию для roll/pitch = 0 (yaw 0.02); `kp/ki/kd` без изменений.
 - PITCH в обеих сборках — как Betaflight/реальный пульт: высокий стик (вперёд) = нос вниз; в
-  `fc_betaflight.c` инверсия PITCH убрана, в `fc_cleanroom.c` `sp[1]` отрицается. `mt_app.c` (HID/клавиатура/
   `rc_frame_to_fc`) не менялся; калибровочные подсказки HID — зона T-099.
 - Betaflight: патч 0019 (yaw PID 20/20) удалён — штатные PID 4.5.1; корневая причина автоколебаний —
   отсутствие роторного демпфирования в `core_body` — исправлена в `cb_integrator.c` (ADR-039).
@@ -317,7 +301,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   tick + 2u * MT_TICK_HZ`) делала синхронный `hid_enumerate()` →
   `SDL_hid_enumerate(0, 0)` + `SDL_GetJoysticks()` в главном потоке. Замер:
   ~210 мс на вызов на стенде без пульта (при реальном пульте/большем числе
-  HID-устройств — до ~0.5 с), т.е. фриз каждые 2 с в cleanroom и betaflight,
   на любом экране; без пульта (keyboard fallback) старый код до вызова не
   доходил, поэтому smoke/headless его не видели.
 - **Фикс:** кеш имени устройства на подключение (`hid_name_resolved`,
@@ -336,17 +319,14 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `event_flags` как реальный API. `tests/tooling/test_mt_app.py` — headless
   `--profile` 600 кадров: `stalls_100ms<=1` (фактически 0), `stalls_250ms=0`.
 - **Счётчики:** `ui_layer_unit` 545 проверок, `mt_app_smoke` 58,
-  `mt_app_gl_smoke` 29, `mt_app_e2e` 140 (cleanroom и betaflight).
 - **Замеры до/после** — `docs/perf/mt_app.md` §6: до фикса 6 спайков >100 мс за
   300 кадров (251 мс на старте + 209–213 мс каждые ~53–55 кадров ≈ 2 с); после
   фикса — только однократный 254 мс на первом кадре (первичное определение имени
   при подключении), периодических спайков 0 (обычный режим стенда —
   `stalls_100ms=0`, max 87.9 мс).
-- **Проверки T-093:** cleanroom (`build-t093-clean`, GCC 16.2.0 MinGW,
   Release/Ninja) `ctest -LE slow -j4` — **53/53 PASS** (`mt_app_smoke` 58,
   `mt_app_gl_smoke` 29, `mt_app_e2e` 140, `ui_layer_unit` 545); betaflight
   (`build-t093-bf`, clang-cl 19.1.7 + lld-link, Release) `ctest -LE
-  "slow|level" -j4` — **59/59 PASS** (те же 58/29/140/545); гейты cleanroom:
   `check_deps` OK (14), `check_mojibake` OK (641 файл, 128 бинарных),
   `check_flags` OK (30, gcc), `check_symbols --platform windows` OK (9
   библиотек, 63 101 инструкция); betaflight: `check_deps` OK, `check_flags` OK
@@ -361,9 +341,7 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 
 ### T-095 (2026-12-20): OSD Betaflight полный 30×16, завершение
 
-- `render_retro` (`src/render/rr_core.c`): `osd_rebuild_vbo()` рисует весь канвас 30×16/53×20 без 80 % safe-area crop — реальный Betaflight OSD (крайние строки/колонки) помещается полностью; cleanroom-раскладка в центре не менялась. Добавлены unit- и real-GL-проверки угловых ячеек (0,0) и (15,29).
 - `camera`/`video_link`: multipath без временной фазы (geom-only), ghost offset ~3.46 px, порог motion blur 0.15 рад/с; `mtgen/meshbase.py`: вертикальные label-квады с v=0 на верхней кромке (BANDO/RING прямо), перегенерированы уровни/ассеты/эталоны.
-- Проверки clang-cl 20.1.8: cleanroom preset `windows-clangcl-cleanroom` `ctest -LE slow -j4` — 55/55 PASS; betaflight preset `windows-clangcl` `ctest -LE "slow|level" -j4` — 61/61 PASS (включая `mt_app_gl_smoke`, `mt_app_e2e`); гейты `check_deps/check_flags/check_symbols/check_mojibake` OK; замеры ускорения — `docs/perf/render_retro.md` §28. `include/mt_api/*` не менялись.
 
 ### T-097 (2026-12-20): UI-ввод, курсор, двойной клик (HR-002-8h, PP2)
 
@@ -623,7 +601,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   MSP_RC_TUNING (111) через `fc_msp_rx`; ответы парсятся из `fc_msp_poll`
   без дополнительных тиков FC (MSP исключён из `fc_state_hash`, хеш не меняется), попадают в
   `ui_drone_info` (read-only строка «PID и рейты») и в лог `BF_PID`/сводку
-  (`bf_pid_valid`, `bf_pid`, `bf_rates`). Cleanroom: `bf_pid_valid=0`, строка
   остаётся post-MVP.
 - **Сценарий и тесты:** добавлен headless-сценарий `settings-gfx` (150
   кадров: FPS/индикаторы → разрешение/окно/качество/VSync/HUD/OSD/режим
@@ -632,9 +609,7 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   VTX 3" (23 dBm) из пресета, OSD/HUD off из файла (`osd_visible=0`),
   реальный эффект Mode 1 (`rc_thr_us` меняется 1256→1500), условная проверка
   BF PID для betaflight-бэкенда. После merge с main (T-099/T-100/T-101):
-  Headless: **107 проверок PASS**, `mt_app_e2e` — **324 проверки PASS** (cleanroom и
   betaflight; `--mode headless`/`--mode e2e`), полный `ctest -LE "slow|level"` —
-  **53/53 PASS** cleanroom и **61/61 PASS** betaflight (`mt_app_gl_smoke` SKIP 77 без SDL);
   BF PID-проверка подтверждена локально (`bf_pid_valid=1`, `45/80/40,47/84/46,45/80/0`).
 - **Ограничения:** реальный GL/окно локально не запускались (SDL-сборка не проверялась);
   betaflight-сборка проверена headless (Windows clang-cl, `MT_ENABLE_SDL=OFF`); скан-линии/CRT
@@ -651,7 +626,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `tests/unit/test_ui_layer.c`; подробно `docs/handoff/ui_layer.md` §10.
 - `tests/tooling/test_mt_app.py`: e2e-блок `bindings` проверяет экраны, сохранение профиля,
   `free_aux` (`aux_channel=3`, `source=axis/index=7`, `threshold_milli [364, 955]`) и перезагрузку
-  `--hid-profile`; после merge с T-101 (hot-plug) `mt_app_e2e` — 226 проверок PASS (cleanroom,
   Windows GCC + SDL3-сборка).
 - Совместимость с T-101: в `mt_app.c` сохранены оба сценария (`bindings` и `hotplug`), общий
   enum/usage/parse и обе ветки `app_apply_scenario_keys`; синтетическая инъекция T-100 работает
@@ -667,7 +641,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   (MSP включается в `scene_rebind`: `fcfg.msp.enabled=1`, `tx_ring=32768`). Транспорт и
   сессионный слой — существующие `fc_bridge_transport`/`fc_bridge_io` (T-019); в
   `fc_bridge_io` добавлен конструктор на колбэках `fc_bridge_io_create_cb` (legacy
-  `fc_bridge_io_create` сохранён для `fc_e2e_bridge`/теста). В cleanroom/stub-сборке мост
   недоступен (`available=0`, `start` → ошибка unavailable), сетевые зависимости не линкуются.
 - **Обработка ошибок/краёв.** Повторный `start` → «уже запущен» (-2, без смены состояния);
   занятый порт → `APP_BF_BRIDGE_ERR_PORT_BUSY` (`BF_BRIDGE_ERROR reason=port_busy`), UI
@@ -679,7 +652,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   (иначе второй сокет занимал занятый порт без ошибки; перезапуск после close проверен).
 - **UI «Дрон/VTX» (приватный канал, `include/mt_api/ui_layer.h` не менялся).** На вкладке
   DRONE добавлена строка 8 «Betaflight Configurator» (action «ПОДКЛЮЧИТЬ»/«ОТКЛЮЧИТЬ»;
-  в cleanroom — disabled «ТОЛЬКО BETAFLIGHT»). Состояние/уведомление передаются через
   `src/ui/ui_ext.h` (`ui_bf_bridge_set_state`): под заметкой вкладки рисуется блок статуса
   (ожидание/отключено/ошибка + `127.0.0.1:<port>`) и тост на `UI_TOAST_TICKS` (3 с)
   «МОСТ ЗАПУЩЕН/ОСТАНОВЛЕН/ОШИБКА: ПОРТ ЗАНЯТ/НЕДОСТУПНО…». Нажатие эмитит
@@ -692,15 +664,11 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 - **Тесты.** `tests/unit/test_app_bf_bridge.c` (`app_bf_bridge_test`: betaflight — реальный
   loopback TCP: MSP_API_VERSION 1.46 / MSP_FC_VARIANT BTFL, частичные кадры,
   disconnect/reconnect, сброс VCP, stop/start, порт занят и повторный запуск, destroy при
-  активном мосте — **51** проверка; cleanroom — unavailable — **15**).
   `tests/unit/test_ui_layer.c` — `test_t102_bf_bridge_ui` (строка/статус/тосты/событие 0x1308,
   `ui_layer_unit` — **689**). `tests/tooling/test_mt_app.py` — e2e-блок `bf-bridge`:
-  cleanroom (`bf_bridge=unavailable`, нет старта) и betaflight (TCP-клиент к живому SITL через
   кнопку UI, остановка закрывает сокет; занятый порт → `port_busy`), CLI-ошибки
-  `--bf-bridge-port`; e2e — **182** (cleanroom) / **194** (betaflight).
 - **Проверки (Windows x64, clang-cl 20.1.8 + lld-link, headless `MT_ENABLE_SDL=OFF`,
   `<my build>` = `C:\Users\Kot\AppData\Local\Temp\gigatool\build-T-102`):**
-  cleanroom `ctest -LE "slow|level" -j4` — **54/54 PASS** (`mt_app_gl_smoke` SKIP; новые тесты
   включены); betaflight `ctest -LE "slow|level" -j4` — **62/62 PASS** (`mt_app_gl_smoke` SKIP);
   `check_deps` OK (14), `check_flags` OK (140, clang-cl), `check_symbols --platform windows` OK
   (10 библиотек, 147 708 инструкций), `check_mojibake` OK (660 файлов, 140 бинарных),
@@ -722,7 +690,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   BF Configurator). Причина падения Linux/BF-desktop CI (`-Werror=unused-but-set-variable`) —
   неиспользуемая переменная `line` в `ui_s2_draw_bf_status` удалена. После merge: betaflight
   `ctest -LE "slow|level" -j4` — **62/62 PASS** (GL smoke SKIP); `ui_layer_unit` — **897**;
-  `mt_app_e2e` — **343**; `app_bf_bridge_test` — **51** (bf) / **15** (cleanroom);
   `check_deps`/`check_flags`/`check_symbols`/`check_mojibake` OK; `git diff --check` чисто.
 
 ### T-128 (2026-12-20): согласование RC-центра и газа между сборками
@@ -730,14 +697,11 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 - `src/app/mt_sim_fc.c/.h` не менялись: замороженный `fc_config` не имеет полей под общий
   профиль, поэтому профиль T-128 живёт в приватном `src/fc_sitl/bf_host/fc_rc_parity.h`
   и применяется внутри обеих сборок FC. Код приложения (CLI/сценарии/UI) не тронут.
-- Практическое следствие для приложения: рабочая точка газа сместилась — старый cleanroom
   `(us−1000)/1000` заменён на BF-карту `0.070 + 0.930*(us−1050)/950` (idle 0.070 вместо 0.05).
   Демо-значение `T_HOVER` в `mt_app` по-прежнему 1256/1242 мкс и остаётся валидным как
   «restart/hover»; точная настройка газа и подсказок — T-134/T-129 (выполнено в T-134:
   единый `MT_SIM_FC_HOVER_THROTTLE_US=1242`; 1234/1235 мкс — результат hover-hold parity
   `test_flight_control_parity`, не дефолт приложения; подсказки/калибровка — T-144).
-- `mt_app_e2e` и `mt_app_smoke` в обеих сборках прошли без изменений (cleanroom 53 теста,
-  betaflight в headless-конфигурации); OSD cleanroom продолжает показывать процент стика
   0..100%, как Betaflight (проверки `THR 0%`/`THR 50%` в `fc_sitl_unit` сохранены).
 - Предупреждение/индикация ненулевого центра в UI перенесены в T-144 (выделено из T-134;
   зона `src/ui`, `src/app/mt_app.c`); в T-128 подготовлен примитив
@@ -813,7 +777,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   обновлены headless/GL ожидания (Performance: 25 %, contrast_presharp 1.5/1.0);
   e2e `settings-gfx`/`gfx-presets`/legacy-миграция/битый `settings_graphics.json`/
   unknown fields/preset mismatch/True/VTX; `mt_app_smoke` — **111** проверок,
-  `mt_app_e2e` — **399** (cleanroom).
 - **Проверки (Windows x64, clang-cl 20.1.8 + lld-link, Release/Ninja, headless
   `MT_ENABLE_SDL=OFF`, `<build>` = `C:\Users\Kot\AppData\Local\Temp\gigatool\build-T-114`):**
   сборка PASS; полный `ctest` — **59/59 PASS** (`mt_app_gl_smoke` SKIP: нет
@@ -841,12 +804,10 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   OBB-полом уровня на той же высоте (покой на `race_ring`/`bando`: 4 контакта OBB, не 8;
   `contact_flags=0xd` BODY|GROUND|OBB, `flags` содержит ON_GROUND/GROUND_EFF).
 - Спавн и высоты прежние: 3" `y≈0.0545`, 5" `0.0845`, 7" `0.1095` (rb − slop 0.0005); e2e
-  headless cleanroom (`build-T-125`, `MT_ENABLE_SDL=OFF`) — `mt_app_smoke` PASS (111 проверок),
   `mt_app_e2e` PASS (331 проверка), `mt_app_gl_smoke` SKIP (нет SDL/GL в локальной сборке);
   `COLLIDERS count=43` (`race_ring`) / `204` (`bando`), `respawns=0`, `crashes=0`, `nan=0`.
   CLI/сценарии/настройки и публичный ABI не менялись; golden `crash` перегенерирован (см.
   `docs/handoff/core_body.md`), остальные `det_*` без изменений.
-
 
 
 ### T-121 (2026-12-21): CPU-профиль кадра bando (`--profile-cpu`)
@@ -860,14 +821,10 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `rr_render_frame`/`swap`; `render_ms`/`swap_ms` печатаются отдельно (в окне `render_ms`
   включает ожидание GL-драйвера/GPU). `usage()` обновлён.
 - **Замеры.** До/после оптимизации `core_body` (OBB broadphase) для `stage4-bando`:
-  headless 600 кадров cleanroom 5,142 → 1,558 мс/кадр (tick 5,053 → 1,463; `cp_step`
   4,969 → 1,375; `fc_step` 0,059 → 0,060), Betaflight 8,863 → 1,593 мс/кадр (tick
   8,741 → 1,500; `cp_step` 8,561 → 1,350; `fc_step` 0,151 → 0,126); полётный 90-кадровый
-  участок 4,884 → 1,767 (cleanroom) и 5,207 → 2,072 (BF); окно 1280×720/1920×1080 vsync 0 —
-  `frame_total_ms` 4,893/4,953 → 2,044/2,109 (cleanroom) и 5,744/5,316 → 2,190/2,229 (BF).
   Цель ≤3–4 мс CPU/кадр выполнена; хеши траектории/FC не изменились. Подробно —
   `docs/perf/mt_app.md` §9, `docs/perf/core_physics.md` (T-121).
-- **Проверки.** Cleanroom `ctest -LE slow -j4` — 59/59 PASS; Betaflight
   `ctest -LE "slow|level" -j4` — 65/65 PASS (`mt_app_smoke`/`gl_smoke`/`e2e`,
   `render_*`, все `det_*`); `check_deps`/`check_flags`/`check_symbols`/`check_mojibake`
   PASS (clean и BF); `git diff --check` чисто; `clang-format --dry-run --Werror`
@@ -877,8 +834,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 
 ### T-134 (2026-12-21): единый профиль паритета ADR-040, дефолты и проверочные сценарии
 
-- **Единые дефолты приложения (desktop cleanroom/betaflight и web/WASM через общий
-  `mt_sim_fc`/cleanroom FC).** `src/app/mt_sim_fc.h/.c`: канонический
   `MT_SIM_FC_HOVER_THROTTLE_US = 1242` (5" пресет, профиль ADR-040; hover-hold
   `test_flight_control_parity` даёт 1234/1235 мкс у CR/BF, |Δ|=1≤3 мкс; 1242 —
   рабочая точка 60-с hover-сценариев с реалистичным IMU/просадкой батареи:
@@ -895,8 +850,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   (1242) без `#ifdef MT_FC_BACKEND_*`; `MT_APP_SCEN_ARM_TICKS`/`_THROTTLE_TICKS`
   = 5200/5800 для обеих сборок; `--throttle-us` по умолчанию 1242; в
   `scene_rebind` `fcfg.tune` явно обнуляется (приложение не обходит parity-профиль
-  ADR-040; для cleanroom — `fc_parity_default`, для BF — `bf_host_parity_default`).
-  `mt_app_smoke`/`mt_app_e2e` для cleanroom и betaflight проходят с одинаковыми
   дефолтами.
 - **Проверочные сценарии и демо-стики.** В `stage4`/`stage4-bando`/`input`
   roll/pitch/yaw по центру (1024 raw) по умолчанию — проверки паритета/приёмки не
@@ -910,7 +863,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   RC-таймлайн/газ 1242.
 - **Тесты.** Новый `tests/unit/test_app_fc_defaults.c` (ctest `app_fc_defaults`,
   32 проверки: hover-константа, FC/RC/IMU-дефолты, `tune=0`, знаки сенсоров,
-  таймлайн, `fc_validate_config`/`fc_create`) — cleanroom, betaflight и WASM.
   `test_flight_control_e2e.c` берёт общий `MT_SIM_FC_HOVER_THROTTLE_US` (215/0 в
   обеих сборках). `tests/tooling/test_mt_app.py`: e2e `stage4`/`stage4-bando`
   проверяют `fc_gyro_model=1`, `fc_imu_mode=1`, `fc_loop_hz=8000`, `fc_tune_zero=1`,
@@ -928,16 +880,12 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   изменения `hover_fc` — единый газ 1242 (было 1256) и общий ARM/газ-таймлайн
   5200/5800 (было 2600/газ сразу).
 - **Проверки T-134 (Windows, clang-cl 23.1.3 + lld-link, headless `MT_ENABLE_SDL=OFF`):**
-  cleanroom `ctest -LE slow -j4` — 64/64 PASS (2 skipped по дизайну: `mt_app_gl_smoke`,
   `flight_control_parity_compare_fast` без peer); betaflight — целевые ctest
   (`app_fc_defaults`, `mt_app_smoke`, `mt_app_e2e`, `flight_control_e2e`,
   `flight_control_parity_fast`, `det_hover_bf`, `determinism_free_fall`, `det_hover`,
   `det_step`, `det_terminal`, `det_crash`) PASS + unit-тесты BF PASS (smoke 205,
   vspi 136, osd_bb 236, imu_noise 109, rc_smoothing 23, bench 28, osd_upload 308,
   fc_sitl 4, fc_parity 128051, rc_center 123); компаратор CR↔BF fast 16/133 0/0,
-  full 58/560 0/0; `check_deps` OK (14), `check_flags` OK (cleanroom 32 / BF 141),
-  `check_symbols` OK (9/77415 cleanroom, 10/145924 BF), `check_mojibake` OK (704),
-  `git diff --check` чисто. WASM (Emscripten 7.0.5, cleanroom по умолчанию, Node
   22.17.0 локально): `mt_sim`, `test_app_fc_defaults`, `test_flight_control_e2e`,
   `test_flight_control_parity` собраны; `app_fc_defaults` 32/0, e2e 215/0,
   parity fast 0 fails, `det_hover_fc` OK (4801 хеш) на новом golden; полный
@@ -1001,7 +949,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   добавлены calib unblock, v1-миграция, calblock fresh/calibrated, исключения
   keyboard/stage4/hotplug (e2e PASS). `platform_hid_unit`, `ui_layer_unit` PASS.
 - **Проверки (Windows x64, clang-cl 20.1.8 + lld-link, headless `MT_ENABLE_SDL=OFF`,
-  `MT_FC_BACKEND=cleanroom`):** полный `ctest -LE "slow|level"` — **63/63 PASS**
   (2 skipped по дизайну: `mt_app_gl_smoke` без SDL и
   `flight_control_parity_compare_fast` без peer); `check_deps` OK (14),
   `check_flags` OK (32, clang-cl), `check_symbols` OK (9 библиотек, 77723 инструкции),
@@ -1053,7 +1000,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   профилю, сохранение обеих записей, исключение клавиатуры) — `app_calibration_unit`
   95 проверок PASS. `mt_app_e2e` PASS (460 проверок).
 - **Проверки T-145 (Windows x64, clang-cl 20.1.8 + lld-link, headless `MT_ENABLE_SDL=OFF`,
-  `MT_FC_BACKEND=cleanroom`):** полный `ctest -LE "slow|level"` — **63/63 PASS**
   (2 skipped по дизайну: `mt_app_gl_smoke` без SDL и
   `flight_control_parity_compare_fast` без peer); `check_deps` OK (14),
   `check_flags` OK (32, clang-cl), `check_symbols` OK (9 библиотек, 77723 инструкции),
@@ -1077,9 +1023,7 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `0x3aa251d1f7b2bc05`, `hover_bf` `0x1de1f2f6b52d129d`, fixture
   `tests/fixtures/bf_configurator_e2e_transcript.hex` (LF SHA-256
   `67073ac319d098adc90445bca75f48507c38881522abe776fa30dc7df5009254`) — без
-  перегенерации; `mt_app_e2e`/`mt_app_smoke` PASS в cleanroom (SDL) и betaflight
   (headless) сборках.
-- Локальные гейты T-135: cleanroom `ctest -LE slow` 66 (65 PASS + 1 SKIP), slow 4
   (3 PASS + 1 SKIP), betaflight `ctest -LE "slow|level"` 72 (70 PASS + 2 SKIP),
   компаратор CR↔BF full 560 PASS (Level A 0 / Level B 0) / fast 133 PASS (0/0),
   `check_deps` (14), `check_flags` (32/141), `check_symbols` (9/77 723 и 10/146 249),
@@ -1123,10 +1067,8 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `test_fc_sitl_bf_msp` (`test_bg_service_no_step`, `test_save_reboot_persist`) — 179/0;
   `test_fc_sitl_bf_bridge` — 119/0; `test_app_bf_bridge` — 53/0 (включая фон без `env_step`).
 - **Локальные гейты T-147 (Windows x64, clang-cl 20.1.8 + lld-link, Release/Ninja).**
-  Cleanroom `ctest -LE "slow|level"` — 63/63 PASS (2 skipped по дизайну: `mt_app_gl_smoke` без SDL
   и `flight_control_parity_compare_fast` без peer); betaflight `ctest` (bf/app/e2e subset) 14/14
   (1 skipped); `det_hover_bf` PASS (golden не изменились); `check_deps` OK (14), `check_flags` OK
-  (cleanroom 32 / BF 141), `check_symbols --platform windows` OK (cleanroom 9/77723, BF 10/146654),
   `check_mojibake` OK (706), `git diff --check` чисто.
 - **Границы:** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не
   менялись. Не проверялись: реальное GUI-окно/сворачивание с SDL и живой BF Configurator (headless
@@ -1177,7 +1119,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   `scene_objects=0`, `ticks=0`, PNG UI) и паузного кадра `input --frames 80` с
   PNG-скриншотом, снижением `draw_calls/triangles` против полётного кадра и UI-пикселями.
 - **Границы/не проверено:** `include/mt_api/*`, `research/`, `docs/STATUS.md`,
-  `docs/ORCHESTRATOR_LOG.md` не менялись; локально cleanroom без SDL (`ctest -LE slow`
   65/66 с предсуществующим/исправленным mojibake-замечанием — после правки
   `encoding_hygiene_test` PASS), `check_deps`, `check_flags`, `check_symbols`,
   `check_mojibake`, `py_compile`, `git diff --check` — OK. Реальный GL/SDL-прогон и
@@ -1217,7 +1158,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
 - **Границы/не проверено:** `include/mt_api/*`, `research/`, `docs/STATUS.md`,
   `docs/ORCHESTRATOR_LOG.md` не менялись; реальный GL-прогон загрузки (`gl_ready=1`,
   `rr_upload_level` на GPU) локально не выполнялся (нет SDL submodule), проверены
-  cleanroom headless и сборка; CI/GL-режим проверит GPU-ветку.
 
 ### T-151 (2026-12-22): диагностический CSV-лог полёта и Blackbox для расследования раскачки roll
 
@@ -1249,7 +1189,6 @@ mt_app [--level <file.mtlvl>] [--preset <file|3|5|7>]
   T-012), `sample_rate_div=8` (1 кГц, как CSV), `high_resolution=1`. При выходе/рестарте
   `.bbl` выгружается в `<session>/flight.bbl` (`flight_2.bbl` при повторных сегментах)
   или в `--blackbox-out`; в лог пишется `mt_app: BLACKBOX_DUMP path=... bytes=...`.
-  В cleanroom/stub с `--blackbox` пишется `mt_app: BLACKBOX_UNAVAILABLE backend=...`,
   `.bbl` не создаётся. `--blackbox` без `--flight-log` создаёт только сессию/meta и `.bbl`.
 
 **Файл `flight.csv`.** Один файл на сегмент полёта (первый — `flight.csv`, после рестарта
@@ -1326,8 +1265,6 @@ t_ms = [float(r["t_ms"]) for r in rows]
 монотонность, ISO/`wall_ms`/`wall_start_utc`, rc ≡ summary, armed после 650 мс, конечность
 roll/pitch/yaw, повторяемость без wall-колонок, `--no-flight-log`, лимит 50 строк,
 частота 500 Гц, сегменты рестарта, ошибки аргументов, v1-plus; для BF — `.bbl` рядом
-с CSV, парсинг и сравнение с метриками, `--blackbox-out`; для cleanroom — `.bbl` не
-создаётся и `BLACKBOX_UNAVAILABLE`). Локально проверено: cleanroom GCC 16.2.0
 `ctest -LE slow -j4` **69/69 PASS** (2 SKIP: GL smoke без SDL, compare без peer);
 betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде отсутствует) + lld-link
 `ctest -LE "slow|level" -j4` **77/77 PASS**; гейты `check_deps` OK (14),
@@ -1383,17 +1320,13 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 
 - **Причина.** `cb_respawn_internal()` ставит `CP_STATE_FLAG_RESPAWNED`, но `sim_step_tick()` только
   считал `ctx->respawn_count`; FC продолжал работать на состоянии упавшего дрона: AHRS Betaflight
-  оставался перевёрнутым в Configurator (`MSP_ATTITUDE`), I-term/фильтры PID сохранялись; в cleanroom
   PID/фильтры также не сбрасывались. Ручной рестарт (`app_reset_flight`/`fc_reset`) сбрасывал, автореспавн — нет.
 - **Изменение.** В `sim_step_tick()` при `CP_STATE_FLAG_RESPAWNED` вызывается внутренний
   `fc_on_respawn(s->fc)` (`src/fc_sitl/bf_host/fc_sitl_ext.h`, публичный API не менялся):
   Betaflight — `imuSetAttitudeQuat(1,0,0,0)` + `pidResetIterm()` (патч `0035-host-hal-respawn-reset.patch`),
-  cleanroom — `fc_parity_ctrl_reset_pid`/`reset_filters`; armed/arm-lock и MSP-мост не рвутся;
   при успехе лог `mt_app: FC_RESPAWN_RESET respawns=N`. Включение `fc_sitl_ext.h` в `mt_app.c` сделано
   безусловным (заголовок бэкенд-нейтральный).
-- **Тесты/проверки.** `fc_sitl_unit` (`test_respawn_reset`, cleanroom), `fc_sitl_bf_msp`
   (`test_respawn_msp_attitude`: ARM -> переворот -> автореспавн -> MSP_ATTITUDE roll/pitch ≈ 0, моторы
-  симметричны, мост отвечает); cleanroom `ctest -LE slow` 69/69, `mt_app_e2e`/smoke PASS; BF
   `ctest -LE slow` 78/78, `mt_app_e2e` PASS; `det_*`/golden не изменились.
 - **Границы:** живой Configurator/окно не проверялись (протокольный MSP harness); диагностика раскачки
   осей вынесена в T-158.
@@ -1425,7 +1358,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   итог 112°/32°, 6 ручных изменений. `test_app_graphics` (дефолты/JSON/клампы/легаси) 196 checks,
   `ui_layer_unit` (строки DRONE, стрелки настроек, плашка FLIGHT RU/EN, FPS скрыт, HUD 125%,
   640×360) 1159 checks, `mt_app_e2e` (сценарий `camera`, сохранение/перезагрузка/клампы/легаси,
-  stage4 `cam_fov=110/cam_tilt=30`), `mt_app_smoke` PASS; cleanroom `ctest -LE slow` 70/70.
   Golden UI обновлён только для FLIGHT (`0x75665428bb6a3955`) из-за новой надписи камеры в плашке.
 - **Границы:** живой ввод PO/реальный пульт не проверялись (синтетические клавиши/сценарий);
   golden симуляции/паритет CR↔BF не затронуты (FOV/tilt — только презентация).
@@ -1449,7 +1381,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   (граница ≤ cutoff), пауза 10 с (оценка не прилипает), немонотонность, джиттер 10/20 мс,
   длинная сессия 5000 кадров (кольцо ограничено), NULL/ноль. `ui_layer_unit` расширен
   `test_t161_header_fps`; `mt_app_e2e`/`mt_app_smoke` без изменений.
-- **Проверки (Windows GCC 16.2.0 MinGW, Release/Ninja, cleanroom headless без SDL,
   `C:\Users\Kot\AppData\Local\Temp\gigatool\build-t161-clean`):** configure/build PASS;
   `ctest -LE slow -j4` **70/70 PASS** (2 ожидаемых SKIP: `mt_app_gl_smoke` без SDL,
   `flight_control_parity_compare_fast` без peer); `mt_app_e2e` PASS, `ui_layer_unit` PASS,
@@ -1485,7 +1416,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   (`app_menu_active`), на экранах калибровки/привязок сырые сэмплы забирает мастер. Добавлены счётчики
   `hid_live_ticks`/`hid_live_changes` и лог `RC_LIVE`; сценарий `rx-always` и проверки
   `run_rx_always_e2e` (меню/пауза/focus_lost/minimized/возврат в полёт).
-- **Проверки:** cleanroom и betaflight clang-cl 20.1.8: `mt_app_e2e` PASS (587 / 670 проверок),
   `mt_app_smoke` PASS (114/114), `fc_sitl_bf_msp`, `fc_sitl_bf_bridge`, `app_bf_bridge_test`,
   `platform_hid_unit`, `ui_layer_unit` PASS; `check_deps`/`check_flags` (32/141)/
   `check_symbols` (8/9 библиотек)/`check_mojibake`/`git diff --check` PASS. Golden не менялись.
@@ -1563,7 +1493,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   | `--no-flight-log` (+setting ON) | нет | нет (если не `--blackbox`) | есть |
   | `--no-blackbox` (+`--flight-log`) | да | нет | есть |
   | `--blackbox` / `--blackbox-out` (`--no-flight-log`) | нет | да / в явный путь | есть |
-  Cleanroom: `--blackbox*` печатает `BLACKBOX_UNAVAILABLE`, `.bbl`/папок BB не создаёт.
 - **T-182 (ARM→DISARM).** Полёт = rising edge `FC_STATUS_ARMED` в `fcout.status_flags` после
   `fc_step` → falling edge. На каждый полёт — отдельная папка `output/logs/YYYYMMDD-hhmmss(-N)`
   (локальное время момента ARM), в ней `flight.csv` + `meta.json` (+ `flight.bbl` в BF при
@@ -1609,7 +1538,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   восстановленным шрифтом. NVM PG-снимок остаётся `betaflight_eeprom.bin` (`MTBF`, 2775 Б,
   путь — каталог `mt_app.exe`). Golden не менялись.
 - **Проверки:** BF clang-cl 23.1.3 (VS2022 Pro): `mt_app_e2e` PASS (705), `mt_app_smoke`,
-  `flight_log_e2e`, `fc_sitl_bf_*`, `app_bf_bridge_test` — 13/13; cleanroom clang-cl 23.1.3
   `mt_app_smoke`/`mt_app_e2e`/`flight_log_e2e` PASS; `check_deps`/`check_flags` (141/32)/
   `check_symbols` (10/9 библиотек)/`check_mojibake`/`git diff --check` PASS.
   Протокольный e2e: `MSP_SET_MODE_RANGE`/`MSP_SET_OSD_CONFIG`/`MSP_OSD_CHAR_WRITE` ->
@@ -1657,7 +1585,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   reason=ui` для окна/разрешения/vsync/HUD/OSD до `SETTINGS_SAVED`; `gfx-presets` —
   отсутствие `WINDOW_APPLY` и сохранение `window_mode=window res=1280x720`. Сценарии
   `settings-gfx`/`gfx-presets`/T-166 обновлены под новые номера строк.
-- **Проверки:** см. корневой отчёт задачи (cleanroom clang-cl 20.1.8, `app_graphics_unit`,
   `ui_layer_unit`, `mt_app_e2e`, полная сборка/тесты). `include/mt_api/*`, `research/`,
   `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись; golden не затронуты.
 
@@ -1684,7 +1611,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - Тесты обновлены под новые пути: `test_ui_layer.c` задаёт тестовую фикстуру уровней;
   `test_mt_app.py`/`test_flight_log_e2e.py` учитывают пути относительно exe/настроек.
 
-Проверки: cleanroom `ctest -LE slow -j4` 76/76 PASS; betaflight clang-cl — см. отчёт T-174.
 
 ## T-175/T-176 (2026-12-24): масштаб HUD в полёте и «HUD в полёте» на вкладке «Интерфейс»
 
@@ -1703,13 +1629,10 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `hud-f3` использует тот же ветвь, что stage4 (детерминированное сравнение кадров). Сценарий
   `settings-gfx` переводит HUD на вкладке «Интерфейс» (строка 6) и проверяет live apply и
   сохранение `gfx_hud=0`; сценарии под новые номера строк обновлены.
-- **Проверки.** Cleanroom (GCC) `ctest -LE slow -j4`: 76/77 PASS, единственный FAIL —
   `render_stress_scene_test` по FPS 39.65 < 60 на GeForce 9600 GT в этой среде (SSIM 0.998937,
   outlier 0.000013; базовая сборка T-174 даёт 27.54 FPS — ограничение среды, не регрессия).
   Betaflight clang-cl 23.1.3: сборка 609/609, `ctest -LE slow -j4`: 85/86 PASS (тот же
   environment FPS FAIL, BF `mt_app_gl_smoke` и `mt_app_e2e` PASS). Гейты:
-  `check_deps.py` OK (14 модулей), `check_flags.py` OK (cleanroom 32 GCC, BF 141 clang-cl),
-  `check_symbols.py` OK (cleanroom 9 библиотек / 69451 инстр., BF 10 / 147029),
   `check_mojibake.py` OK (762 файла), `git diff --check` OK.
 - **Границы.** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
   не менялись; golden не менялись. В `mt_platform.c` на Windows исправлен только размер
@@ -1751,26 +1674,22 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   задаётся `--bf-bridge-port`). В `app.betaflight.com` подключиться к SITL по адресу
   `ws://127.0.0.1:5761`; внешний websockify-прокси (6761→5761) больше не нужен. Десктопный
   Configurator 10.9.0 продолжает подключаться по `tcp://127.0.0.1:5761` без изменений (тот же
-  порт). Cleanroom-сборка по-прежнему без моста (`available=0`).
 - **Тесты.** `tests/unit/test_app_bf_bridge.c` — блок `test_betaflight_ws`: RFC-вектор accept
   (`dGhlIHNhbXBsZSBub25jZQ==` → `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`), частичный handshake, MSP
   API/VARIANT/VERSION через WS, частичные фреймы, склейка фреймов, 2 MSP в одном фрейме,
   фрагментация с ping, pong, текст, длины 7/16/64 (фрейм 65536 с нулями перед запросом), close-эхо
   и закрытие, сырой TCP после WS, другой путь/неверные handshake (400/426/переполнение заголовка),
   нарушения RFC6455 (unmasked, opcode 0x3, continuation без начала, фрагментированный/126 control,
-  RSV) — всего `app_bf_bridge_test` 143 проверки PASS (BF; cleanroom 15 — unavailable).
   `tests/unit/test_fc_bridge_transport.c` — прямой тест транспорта (raw TCP, handshake, входящий
   16-бит masked, исходящие 16/64-битные фреймы без маски, backpressure-поток без потерь/дублей) —
   30 PASS. `tests/tooling/test_mt_app.py` — `run_bf_bridge_ws_e2e`: реальный stdlib
   WebSocket-клиент к запущенному `mt_app.exe` (сценарий `bf-bridge-bg`), 26 проверок PASS.
 - **Проверки (Windows x64, clang-cl 23.1.3, VS2022 Professional, `CXX=clang-cl`).** Сборки
-  betaflight и cleanroom — без ошибок. Betaflight `ctest -LE slow -j4`: 86/87 PASS; cleanroom
   `ctest -LE slow -j4`: 76/77 PASS; единственное падение в обеих сборках — известный env-флейк
   `render_stress_scene_test` (FPS 51.10/51.30 < 60 на GeForce 9600 GT, SSIM 0.998937);
   `flight_control_parity_compare_fast` Skipped (нет peer). `app_bf_bridge_test` 143 (BF) / 15 (CR),
   `fc_bridge_transport_test` 30, `det_*` golden PASS. `check_deps` FAILED (1) — предсуществующее
   нарушение в `src/fc_sitl/bf_host/bf_x86_ceil_compat.h:12` (`math.h`, T-178), не наши файлы;
-  `check_flags` OK (cleanroom 32); `check_symbols` OK (CR 9/77728, BF 10/147080); `check_mojibake`
   OK (766 файлов); `git diff --check` чисто. Новый `test_fc_bridge_transport.c` отформатирован
   clang-format; изменённые исторические файлы сохраняют исходный стиль (как в T-102;
   clang-format-гейта в CI нет).
@@ -1810,8 +1729,6 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   совместимость `--snr 25` (и UI-изменение поверх CLI → 26), существующие `snr`/`stage4`/`camera`
   проверки. `ui_layer_unit` (новый `test_t186_vtx_snr_setting`: дефолт/клампы/строка 11 RU/EN,
   шаг ±1, событие 0x130B, dirty, сброс SYS) PASS.
-- **Проверки (Windows x64, clang-cl 23.1.3, VS2022 Professional).** Cleanroom и Betaflight
-  собраны (cleanroom + `-DCMAKE_CXX_COMPILER=clang-cl` из-за CMake 4.5/SDL3 CXX). Cleanroom
   `ctest -LE slow -j4`: 73/77 PASS при параллельном прогоне; последовательно перепроверены
   `render_golden_test`, `mt_test_frames_test`, `mt_app_gl_smoke` — PASS;
   `render_stress_scene_test` — известный env-флейк FPS 57.75 < 60 (SSIM 0.998937). Betaflight

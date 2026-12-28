@@ -1,11 +1,8 @@
-# handoff: fc_sitl (Stage 2 — clean-room FC для web, план B2-A)
 
-> **ADR-045 (T-213):** cleanroom-версия удалена с коммита `2fdd3be` и не поддерживается;
 > Betaflight 4.5.1 — единственный backend (включая WASM). Ниже — исторические срезы
 > работ, не описание поддерживаемого backend.
 
 **Актуальное состояние (T-135, 2026-12-22 — фиксация паритета):**
-паритет cleanroom ↔ Betaflight 4.5.1 зафиксирован по ADR-040 (Acro, air mode off в BF,
 `cfg.tune=0`, чистый сенсор в тестах, общий предел yaw 3.6 рад/с — только порог Level A,
 не production-лимит). Общий профиль v1: rates ACTUAL 7/67/0 (670 dps на полном стике),
 PID roll 45/80/40/FF120, pitch 47/84/46/FF125, yaw 45/**20**/0/FF120 (yaw I=20 —
@@ -24,7 +21,6 @@ Golden/replays/fixtures в T-135 сверены и актуальны без п�
 `0x827490f4ed74694c`, `crash` `0x5e795a66d27d90e8`; fixture
 `tests/fixtures/bf_configurator_e2e_transcript.hex` (LF SHA-256
 `67073ac319d098adc90445bca75f48507c38881522abe776fa30dc7df5009254`). Гейты T-135:
-cleanroom `ctest -LE slow` 66 тестов (65 PASS + 1 SKIP `compare_fast` без peer), slow 4
 (3 PASS + 1 SKIP), betaflight `ctest -LE "slow|level"` 72 теста (70 PASS + 2 SKIP:
 GL smoke без SDL и compare без peer), `fc_sitl_bf_msp` 158/0 (повторная `--emit`
 эмиссия совпадает с fixture после нормализации CRLF), `flight_control_e2e` 215/0 в CR и
@@ -35,18 +31,12 @@ BF, `flight_control_parity` CR 142/0 и BF 199/0, компаратор CR↔BF f
 `py_compile`, `git diff --check` — PASS. Подробности — раздел «T-135» в конце файла.
 
 > **Исторические разделы ниже (T-003…T-146):** значения в них актуальны на дату своей
-> задачи и не являются текущим состоянием (в т.ч. старые дефолты cleanroom, `T_HOVER=1256`
 > и ARM 2600, прежние редакции golden, предел yaw 2.8 рад/с T-132). Актуальные значения —
 > в этом блоке и разделе T-135.
 
-**Состояние (историческое, T-018):** реализован clean-room FC для web по ADR-021 за замороженным контрактом
-`include/mt_api/fc_sitl.h` (ABI v2) в `src/fc_sitl/fc_cleanroom.c` (задача T-003); канон
 осей/моторов FRD и микшер приведены к ADR-024 (задача T-006). **Бэкенд по умолчанию —
-`cleanroom`** (`CMakeLists.txt`, `MT_FC_BACKEND=cleanroom`); `stub` (`src/stubs/fc_stub.c`,
 `-DMT_FC_BACKEND=stub`) — сохраняемая заглушка для сравнения/сборки без FC; desktop-бэкенд —
 `-DMT_FC_BACKEND=betaflight` (Linux x86_64 GCC и Windows x86_64 clang-cl + lld-link, T-005/T-008/T-017). `fc_version_string()`
-clean-room = `"fc_sitl 2.0 cleanroom (web)"`, `fc_abi_version()` = `FC_SITL_ABI_VERSION` (2).
-Актуальные сборки (T-018): default cleanroom `ctest` **19/19** PASS; stub **18/18** PASS;
 `betaflight-desktop` CI — реальный цикл Betaflight 4.5.1 + vSPI/OSD/BB/MSP/CLI/CRSF/DShot/
 IMU-шум/`hover_bf` (T-008, T-011…T-015), `ctest` **25/25** (включая `fc_sitl_bf_bench`, T-016).
 T-018 закрыл D-14/A-003: реальный MSP DisplayPort, оригинальный OSD-шрифт MIT, capacity W25Q
@@ -67,10 +57,7 @@ T-017 добавил Windows x86_64 clang-cl: `ctest` **25/25** (включая 
   `m[2] FL = thr + r + p - y`, `m[3] RR = thr - r - p - y` (r/p/y = выходы осей
   roll/pitch/yaw; строки эффективности roll `[-1,+1,+1,-1]`, pitch `[+1,-1,+1,-1]`,
   yaw = `spin_dir` `[+1,+1,-1,-1]`); clamp 0..1, dshot/rpm как раньше;
-- сенсоры clean-room: `fc_sensors` уже в FRD (`gyro_rad_s`, оси совпадают с каноном);
-  `sensor_rot_*`/`sensor_sign_*` clean-room не применяет (Betaflight-бэкенд T-005 — по ним).
 
-**Реализовано (cleanroom):**
 - Acro/rate-режим: rate PID (P/I/D + feedforward от стика), D-term на измерении, ограничение
   интегратора (clamp ±0.35), anti-windup (жёсткий clamp iterm);
 - базовые фильтры (float32, детерминированно): biquad LPF гироскопа (200 Гц, Q=0.7071) на ось,
@@ -87,7 +74,6 @@ T-017 добавил Windows x86_64 clang-cl: `ctest` **25/25** (включая 
 - `fc_state_hash` — xxHash64 (`mt_xxh64`, seed 0) по канонической LE-раскладке. С T-010 (A-003)
   общий с betaflight-фасадом префикс: `tick_cur`, `total_ticks`, `armed`, `was_armed`, `arm_lock`,
   `flight_mode`, `status_flags`, `arming_flags`, `vbat`, `ibat`, `motor_cmd[4]`, `dshot[4]`,
-  `nan_count`, `osd_seq`, `bb_bytes_written`; далее остаточное состояние clean-room:
   `loop_count`, фильтры/интеграторы/гиро-фильтр (biquad z1/z2), `motor_rpm[4]`, RNG/bias IMU.
   MSP/CLI-трафик и `osd.font_rev` (путь Configurator `MSP_OSD_CHAR_WRITE`) в хеш не входят;
 - санитизация входов: компоненты `gyro_rad_s`, `vbat_v`, `ibat_a` и RNG/bias-состояние IMU
@@ -123,7 +109,6 @@ T-017 добавил Windows x86_64 clang-cl: `ctest` **25/25** (включая 
   yaw 45/20/0/FF120 (yaw I=20 — T-146), D_MIN 30/34/0, iterm relax RP, TPA D, anti-gravity on,
   LPF gyro/dterm по профилю BF 4.5.1; `cfg.tune` в приложении/сценариях = 0. В замороженном
   `fc_config` по-прежнему нет полей пользовательской настройки профиля (изменение контракта —
-  только через отдельный ADR). Исторически в T-003/T-092 дефолты cleanroom были в своих
   единицах (kp/ki/kd, kff, max rate 8/8/5 рад/с, iterm 0.35, LPF 200/100 Гц) — заменены
   профилем ADR-040;
 - `fc_outputs.loop_rate_hz` (uint8_t) не вмещает 2000/4000/8000, поэтому отдаётся в кГц
@@ -134,7 +119,6 @@ T-017 добавил Windows x86_64 clang-cl: `ctest` **25/25** (включая 
   только `loop_rate_hz` и `bb_bytes`.
 
 **Тесты:** `tests/unit/test_fc_sitl.c` (зарегистрирован как `fc_sitl_unit`): общие ABI/lifecycle
-проверки выполняются и на `stub`, и на `cleanroom`; в `cleanroom` (`MT_FC_SITL_CLEANROOM`)
 дополнительно проверяются `fc_validate_config` (валидные/невалидные), allocator (включая
 `alloc` без `free`), ARM/DISARM и гистерезис, физические знаки моментов roll/pitch/yaw по
 ADR-024 §6, линейная независимость строк микшера (чистые оси, cross-моменты ≈ 0, det ≠ 0,
@@ -143,8 +127,6 @@ rank 3), throttle-отклик, ограничение интегратора, �
 глифа из хеша), профили 2/4/8 кГц, NaN/Inf-входы с восстановлением и детерминизмом, внутренний
 IMU-шум, замер `fc_step` (бюджет ≤60 мкс). `preset_loader` проверяет канон `spin_dir` во всех
 3 пресетах и негативные кейсы (не ±1, вырожденная пара). Гейты (T-010): `ctest` **19/19**
-(default cleanroom, включая `check_symbols_selftest`), `18/18` (stub); `check_deps` OK (14
-модулей); `check_flags` OK (20 файлов cleanroom / 19 stub, включая `src/render`); `check_symbols`
 OK (6 библиотек, включая `render_retro`; дизасм-счётчик и порог для x86/ARM/WASM). Замер:
 `docs/perf/fc_sitl.md` (~0.063 мкс/тик на 8к, бюджет 60).
 
@@ -158,7 +140,6 @@ OK (6 библиотек, включая `render_retro`; дизасм-счётч
 
 **Golden-примечание (T-010, A-003):** расширение `fc_state_hash` (`arm_lock`, `was_armed`,
 общий канонический префикс с betaflight) изменило хеши сценария `hover_fc` начиная с тика 0.
-Перегенерированы через default cleanroom `mt_sim --gen-replay ... --scenario hover_fc
 --ticks 480000 --hash-every 100` и повторный `--replay`: `tests/replays/hover_fc.mtreplay`
 (SHA-256 `9ba31a19517627a13cb8dcd69516b63950fcf8e9d9bc4a183d88ffe0be7ff658`, 38 528 Б) и
 `tests/determinism/golden/hover_fc.hashes` (4801 строка, platform=windows-gcc-local), новый
@@ -166,7 +147,6 @@ OK (6 библиотек, включая `render_retro`; дизасм-счётч
 5 сценариев Stage 1 (`free_fall`/`hover`/`step`/`terminal`/`crash`) не изменились.
 
 **Интеграция с mt_sim (T-004, ADR-023):**
-- `mt_sim` по умолчанию собирается с `MT_FC_BACKEND=cleanroom`; в default-сборке
   зарегистрирован сценарий `hover_fc` (480 000 тиков = 60 с, `fc_step` 8 кГц) и ctest
   `det_hover_fc` (T-010: `19/19`; с T-009 stub-сборка — `18/18` без `hover_fc`).
 - Адаптер `src/app/mt_sim_fc.c/.h`: `fc_config` (High 8k/8k, `FC_GYRO_ICM42688P` +
@@ -178,7 +158,6 @@ OK (6 библиотек, включая `render_retro`; дизасм-счётч
   5800 (`MT_SIM_FC_SCEN_ARM_TICKS`/`_THROTTLE_TICKS`; в T-004 было 2600 и газ сразу).
 - `fc_sensors` из `cp_state`: `tick=0,1,2…` (ровно 1 `fc_step` на тик, счётчик синхронен);
   `gyro_rad_s=st.gyro_body` (FRD, identity по ADR-023); `accel_m_s2=diag(1,1,-1)*st.accel_body`
-  (core_physics FRD в покое `(0,0,-g)` → контракт `(0,0,+9.80665)`; cleanroom accel не
   использует); `vbat_v/ibat_a/valid_mask=GYRO|ACCEL|VBAT|IBAT`, `motor_cmd_applied`,
   `esc_erpm=st.erpm`, `pose`, `temperature_c`, `airspeed_m_s`, `esc_temp_c`.
 - `cp_esc_input`: `dshot[i]=fc_out.dshot[i]` (преимущество ZOH: применяется со следующего
@@ -187,7 +166,6 @@ OK (6 библиотек, включая `render_retro`; дизасм-счётч
   см. `docs/handoff/mt_sim.md`, `docs/perf/mt_sim.md`.
 
 **Дефект маппинга микшера/осей T-003 — исправлен в T-006 (ADR-024, PR #5):**
-- В T-004 при подключении к физике выявлено, что микшер cleanroom (T-003) не соответствовал
   порядку `FR,RL,FL,RR` и знакам FRD, а `spin_dir` давал вырожденную матрицу моментов.
 - В T-006 (merge `9f9f21b` в `main`) микшер приведён к канону ADR-024
   (`FR=thr-r+p+y`, `RL=thr+r-p+y`, `FL=thr+r+p-y`, `RR=thr-r-p-y`), `spin_dir={+1,+1,-1,-1}`
@@ -224,7 +202,6 @@ web и CI-матрица поддерживаются в зелёном сост
 **Состояние:** первый срез desktop-пути (сборка + host-HAL каркас + фасад) реализован в ветке
 `task/T-005-betaflight-host-hal`; собирается только на Linux x86_64 (CI `ubuntu-latest`,
 workflow `.github/workflows/betaflight.yml`, job `betaflight-desktop`). Дефолтная сборка
-(`cleanroom`) и `stub` не изменены; на других платформах `-DMT_FC_BACKEND=betaflight` даёт
 `FATAL_ERROR` с инструкцией (clang-cl/Windows — отдельная задача).
 
 ### Submodule
@@ -278,7 +255,6 @@ workflow `.github/workflows/betaflight.yml`, job `betaflight-desktop`). Дефо
 
 Определены **все** символы контракта. `fc_version_string()` =
 `"fc_sitl 2.0 / Betaflight 4.5.1 (desktop host-HAL)"`, `fc_abi_version()` =
-`FC_SITL_ABI_VERSION` (2). `fc_validate_config` — те же проверки, что cleanroom (NULL,
 `struct_size`, `abi_version`, `profile`, `loop_rate_hz`, `gyro_model`, `imu_mode`, `osd.mode`,
 `osd.framerate_hz`, размеры OSD, `bb.device`, `rx.proto`, `cell_count`, `motor_pole_pairs`).
 `fc_create` ссылается на `targetName`/`shortGitRevision` (доказывает линковку `version.o`
@@ -305,7 +281,6 @@ RC-каналы, vbat/ibat, счётчики NaN/OSD/BB). MSP/CLI/Blackbox — �
   без `-lpthread/-lrt/pg.ld/--cref`; suppression `-w` для upstream.
 - Фасад `fc_sitl` — через `mt_add_deterministic_module(fc_sitl DEPS core_math ...)` с
   `-Wall -Wextra -Werror`; линкует `fc_sitl_bf`. `mt_sim` собирается (сценарии без FC
-  работают); `det_hover_fc` для betaflight не регистрируется (cleanroom-сценарий).
 - Тесты: общий `fc_sitl_unit` (общие ABI/lifecycle проверки) + новый `fc_sitl_bf_smoke`
   (`tests/unit/test_fc_sitl_bf_smoke.c`: validate/create/reset/step 8000+8000 тиков/set_rc/
   destroy дважды → одинаковый `fc_state_hash`, ARM/DISARM, безопасные заглушки, 0 аллокаций в
@@ -327,7 +302,6 @@ RC-каналы, vbat/ibat, счётчики NaN/OSD/BB). MSP/CLI/Blackbox — �
   (`-Wall -Wextra -Werror`); архив `libfc_sitl_bf.a`; smoke `test_fc_sitl_bf_smoke` слинкован
   и пройден: **77 проверок, 0 падений**, запрещённых undefined нет. CMake-экранирование
   `__TARGET__="SITL"` проверено отдельно.
-- Дефолтная cleanroom/stub сборка и гейты не менялись (см. проверки CI/локально).
 
 ### Не сделано на момент T-005 / выполнено далее в T-008
 - **[выполнено в T-008]** Реальный цикл Betaflight в `fc_step`: патч `scheduler.c` (квант без busy-wait, выбор
@@ -347,7 +321,6 @@ RC-каналы, vbat/ibat, счётчики NaN/OSD/BB). MSP/CLI/Blackbox — �
 sensors/gyro/acc → pid/mixer/rx → `tasksInit`), на каждом тике вызывается `scheduler()` BF с
 виртуальным квантом без busy-wait; вызываются реальные `gyroUpdate`/`gyroFiltering`/
 `pidController`/`mixTable`/`writeMotors`. Сборка только Linux x86_64
-(`-DMT_FC_BACKEND=betaflight`, CI `betaflight-desktop`); дефолт `cleanroom`/`stub` не менялся.
 
 ### Патч-сет (`src/fc_sitl/patches/`, применяется к submodule 4.5.1 в bf-src)
 - `0001-sitl-single-thread-virtual-clock.patch` (T-005): single-thread (без
@@ -414,14 +387,11 @@ sensors/gyro/acc → pid/mixer/rx → `tasksInit`), на каждом тике �
   (T-092/1b: инверсия PITCH убрана в обеих сборках, как нативный Betaflight/пульт); yaw-стик вправо → FR+RL
   (`spin_dir {+1,+1,-1,-1}`), gyro-оси — отрицательная обратная связь.
 - **`fc_state_hash`:** xxHash64 по канонической LE-раскладке. С T-010 (A-003) общий с
-  cleanroom префикс: `tick_cur`, `total_ticks`, `armed`, `was_armed` (armed предыдущего тика;
-  аналог cleanroom-флага), `arm_lock`, `flight_mode`, `status_flags`, `arming_flags`, `vbat`,
   `ibat`, `motor_cmd[4]`, `dshot[4]`, `nan_count`, `osd_seq`, `bb_bytes_written`; далее
   остаточное состояние betaflight-фасада: RC-каналы (`channel_count`, `rc_us[16]`,
   `switch_state[16]`) + реальное состояние контура BF (`bf_host_state`: armed,
   armingDisableFlags, flightModeFlags, gyroADCf (deg/s), rcCommand, rcData, motor_pwm BF,
   mixer motor[], PID P/I/D/Sum, mixerThrottle, battery cv/ca, motor protocol flags).
-  Остаточные различия бэкендов намеренные и зафиксированы: cleanroom хеширует внутреннее
   состояние PID/фильтров и RNG/bias IMU, betaflight — RC-входы и состояние реального цикла BF
   (общий префикс совпадает по полям/порядку/LE-кодированию). MSP/CLI черновики и
   `osd.font_rev` в хеш не входят.
@@ -466,7 +436,6 @@ sensors/gyro/acc → pid/mixer/rx → `tasksInit`), на каждом тике �
 регистров виртуальных чипов ICM-42688P или BMI270 на виртуальной SPI-шине; драйверы Betaflight
 `accgyro_spi_icm426xx.c` / `accgyro_spi_bmi270.c` (через `accgyro_mpu.c`, `bus.c`) проходят
 реальный detect/init/read. Сборка и тесты — только `MT_FC_BACKEND=betaflight` (Linux x86_64,
-CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менялись.
 
 ### Патч-сет (`src/fc_sitl/patches/`, дополнение к 0001–0007)
 - `0008-target-spi-imu.patch` — `target/SITL/target.h`: `USE_SPI` + `SPI_IO_CS_CFG/SPI_IO_AF_CFG=0`;
@@ -594,7 +563,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
   статической библиотеки (`defined_symbols`), не считаются внешней libm-зависимостью — это
   учитывает шим `lrintf/fmaxf/fminf` в `fc_sitl_bf`; самотест проверяет `lrintf`/`fmaf`/
   `sqrtf`/double-символы и внутреннее определение.
-- **A-003 (fc_state_hash):** cleanroom-хеш включает `arm_lock`, `was_armed`, приведён к
   общему LE-префиксу с betaflight-фасадом (см. выше); betaflight-хеш включает `arm_lock` и
   `was_armed` (armed предыдущего тика), общий префикс и остаточные поля BF; перегенерированы
   `hover_fc` replay/golden, новый финальный хеш `0x84808355567409fc`.
@@ -628,8 +596,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
 `betaflight-desktop`) включены OSD (MAX7456 через vSPI, реальный `osd.c`/`osd_elements.c`/
 `displayport_max7456.c`/`max7456.c`) и Blackbox (`blackbox.c`/`blackbox_io.c`/`flashfs.c`/
 `flash_m25p16.c`/`flash.c` на виртуальном W25Q128). Патч-сет дополнен `0013…0015`; новый тест
-`fc_sitl_bf_osd_bb` (149 проверок). Дефолтная `cleanroom`/`stub`-сборка не менялась; в
-`mt_sim_fc_default_config` синхронизированы `sensor_sign_*` для betaflight-пути (cleanroom их не
 применяет — `hover_fc` golden не изменился).
 
 ### Патч-сет (`src/fc_sitl/patches/`, дополнение к 0001–0012)
@@ -725,7 +691,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
 - `fc_state_hash`: существующие поля `osd_seq` и `bb_bytes_written` теперь реально меняются
   (OSD/BB), раскладка hash не менялась; `fc_osd_get`/`fc_blackbox_*` вне тика не аллоцируют.
 - `mt_sim_fc_default_config` (T-004): `sensor_sign_gyro={+1,-1,-1}`,
-  `sensor_sign_acc={+1,-1,+1}` (синхронизация T-011), `sensor_rot_*` = identity; cleanroom
   эти поля не применяет → `hover_fc` golden `0x84808355567409FC` не изменился
   (`det_hover_fc` PASS локально).
 
@@ -747,7 +712,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
     `fc_state_hash`, байты `.bbl` и OSD-кадр; 0 аллокаций в тике (OSD+BB).
 - Регрессия: `fc_sitl_bf_smoke` 126/126, `fc_sitl_bf_vspi` 136/136 на локальной Windows
   reference-сборке (bf-src + патчи 0001–0015, MinGW GCC 16.2.0); new test 149/149, 0.4 с.
-- Локально Windows (cleanroom/stub): default `ctest` **19/19** PASS (вкл. `det_hover_fc`),
   stub **18/18** PASS; `check_deps` OK (14 модулей), `check_flags` OK (20 файлов),
   `check_symbols` OK (6 библиотек, 29349 инструкций). Для `libfc_sitl_bf.a` (reference):
   0 запрещённых undefined-символов (только libc mem*/str*/toupper и `_popcountdi2`);
@@ -787,7 +751,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
    `getDshotRpm()` считают механические `motor_rpm[4]` и состояние RPM-фильтра.
 
 Патч-сет дополнен `0016` и `0017`; новый тест `fc_sitl_bf_msp` (120 проверок). Дефолтные
-`cleanroom`/`stub` и `mt_sim_fc_default_config` не менялись (`hover_fc` golden
 `0x84808355567409FC` не затронут).
 
 ### Патч-сет (`src/fc_sitl/patches/`, дополнение к 0001–0015)
@@ -918,9 +881,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
   под кадр CRSF 250 Гц / 32 тика и 4 кадра ARM_SWITCH; счётчики не менялись),
   `fc_sitl_bf_vspi` **136/136**, `fc_sitl_bf_osd_bb` **149/149**, `fc_sitl_bf_msp` 120/120;
   все PASS.
-- Локально Windows cleanroom/stub: default `ctest` **19/19** PASS (включая `det_hover_fc`),
-  stub **18/18** PASS; `check_deps` OK (14 модулей); `check_flags` OK (cleanroom 20 файлов,
-  stub 19; компилятор gcc); `check_symbols` OK (cleanroom 6 библиотек, 29349 инструкций;
   stub 6 библиотек, 27776 инструкций; платформа windows). Для `libfc_sitl_bf.a` reference:
   `check_local_syms.py` — `bad=0`, внешние undefined только libc/системные
   (`memcpy/memmove/memset/str*/_popcountdi2/__chkstk_ms/_imp_GetModuleHandleA`).
@@ -943,7 +903,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
 - `clang-cl`/Windows host-HAL desktop-бэкенда остаётся отдельной задачей (ADR-025): локально
   Windows используется reference-сборка; штатная betaflight-сборка и гейты — Linux CI.
 - `mt_sim_fc_default_config` не менялся: `msp.enabled=0`, CRSF/250, DShot/RPM off;
-  cleanroom `hover_fc` golden `0x84808355567409FC` подтверждён локально (`det_hover_fc`).
 
 ---
 
@@ -953,8 +912,6 @@ CI `betaflight-desktop`); дефолтная `cleanroom`/`stub` не менял�
 полной детерминированной моделью по `research/02_fc_sitl/imu_model.md`: параметры берутся из
 `cfg->imu` (`fc_imu_params`) и `cfg->vib` (`fc_vibration_params`). Модель реализована в
 host-файле `src/fc_sitl/bf_host/bf_imu_model.c` (линкуется в `fc_sitl_bf` с `core_math`) и
-подключена патчем `0018-fc-vspi-imu-noise.patch` к `fc_vspi.c`. Cleanroom
-(`fc_cleanroom.c`), `mt_sim_fc_default_config` и `hover_fc` golden `0x84808355567409FC` не
 менялись; `docs/STATUS.md`, журнал, ADR, `include/mt_api/*`, `research/*` не редактировались.
 
 ### Реализованная модель (`bf_imu_model.c`)
@@ -1029,7 +986,6 @@ host-файле `src/fc_sitl/bf_host/bf_imu_model.c` (линкуется в `fc_
 - Регрессия на локальной Windows reference-сборке (bf-src + патчи 0001–0018, MinGW GCC 16.2.0):
   `fc_sitl_bf_smoke` **126/126**, `fc_sitl_bf_vspi` **136/136**, `fc_sitl_bf_osd_bb` **149/149**,
   `fc_sitl_bf_msp` **120/120**, `fc_sitl_bf_imu_noise` **109/109** — все PASS.
-- Локально Windows cleanroom/stub: default `ctest` **19/19** PASS (вкл. `det_hover_fc`,
   golden `0x84808355567409FC`), stub **18/18** PASS; `check_deps` OK (14 модулей);
   `check_flags` OK (20/20 файлов); `check_symbols` OK (6 библиотек, 29349/27776 инструкций).
   Для `libfc_sitl_bf.a` reference: `bad=0`; внешние undefined — libc/системные + `mt_*` из
@@ -1044,7 +1000,6 @@ host-файле `src/fc_sitl/bf_host/bf_imu_model.c` (линкуется в `fc_
   `fc_sensors.accel_m_s2` в покое `(0,0,+g)` (`include/mt_api/fc_sitl.h`); переход FRD
   `(0,0,−g)` → `(0,0,+g)` выполняется явными `sensor_sign_acc={+1,−1,−1}` (проверено тестом).
 - Изменение `fc_state_hash` для betaflight-сценариев с `FC_IMU_INTERNAL`: добавлено состояние
-  модели; для cleanroom `hover_fc` golden не затронут. Fixed литералов хеша в betaflight-тестах
   нет.
 - Спектральные тесты §8 (`Welch/FFT`, Allan deviation), проверка подавления RPM/dynamic notch,
   anti-alias при ODR<8 кГц и FIFO BMI270 остаются на пост-T-015/пост-MVP (требуют отдельного
@@ -1068,8 +1023,6 @@ ctest --test-dir build/linux-bf -R fc_sitl_bf_imu_noise --output-on-failure
 сценарий `hover_bf` (480 000 тиков, 8k/8k, RC-ZOH, реальный цикл Betaflight 4.5.1, ICM42688P +
 `FC_IMU_INTERNAL`). Артефакты: `tests/replays/hover_bf.mtreplay`,
 `tests/determinism/golden/hover_bf.hashes`, финальный хеш
-`0xe722f95daebc40a8`; ctest `det_hover_bf` (betaflight 24/24). Cleanroom `hover_fc` и его
-golden (`0x84808355567409fc`), а также cleanroom/stub-сборки не менялись (19/19 и 18/18).
 Подробности сценария/метрик — `docs/handoff/mt_sim.md`, `docs/perf/mt_sim.md`.
 
 ### Патч 0019 (`0019-host-hal-sitl-yaw-pid.patch`) — **удалён в T-092**
@@ -1118,7 +1071,6 @@ ctest --test-dir build/linux-bf -R det_hover_bf --output-on-failure
 ## T-016 — carry-over AUDIT-006 (A-001/A-004/A-005): bench-harness, протокольный e2e, доки
 
 **Состояние:** закрыты/документированы MINOR-находки AUDIT-006 без изменения поведения FC и
-golden/хешей. Cleanroom/stub-сборки и golden (`hover_fc` `0x84808355567409fc`, `hover_bf`
 `0xe722f95daebc40a8`, 5 сценариев Stage 1) не менялись.
 
 ### A-005 — воспроизводимый bench-harness betaflight
@@ -1178,7 +1130,6 @@ golden/хешей. Cleanroom/stub-сборки и golden (`hover_fc` `0x84808355
   reference-оценки, добавлены методика и реальные числа CI T-016.
 
 ### Тесты и гейты (T-016)
-- Приёмка: `ctest` default cleanroom 19/19, stub 18/18 (Windows GCC, локально);
   `check_deps`/`check_flags`/`check_symbols` PASS; `run_determinism.py` 6/6 OK (golden без
   изменений); CI `betaflight-desktop` run `49681719641` (PR #18): ctest **25/25** (включая
   `fc_sitl_bf_bench` 0.54 с и `fc_sitl_bf_msp` с фикстурой, checks=158), `det_hover_bf` Passed
@@ -1222,9 +1173,7 @@ submodule 4.5.1 последовательным `patch -p1 --forward --batch`).
 - `attr` формируется по MSP-раскладке: `bit7=0` (VERSION), `bit6` = blink, `bits1:0` = font
   (`DISPLAYPORT_MSP_ATTR_FONT`); `FC_OSD_FLAG_PAL/LOS/INVERT` из хоста, `HD` не выставляется.
 - `bf_osd_update` для `MSP_DP` копирует `vram`/`dp_attr`, `rows` (16/13), `cols=30` в
-  `fc_osd_frame`; `seq` меняется при изменении кадра/флагов и 2-Гц blink. Cleanroom для
   `MSP_DP` (и других ненулевых OSD-режимов) теперь отдаёт консистентную пустую канву `0x20`,
-  `attr=0` (содержимое OSD в web не рендерится — ограничение cleanroom; golden не затронут,
   т.к. `mt_sim` использует `FC_OSD_MODE_NONE`).
 - Тест `test_fc_sitl_bf_osd_bb.c`: живой MSP_DP (arm+полёт): `AIR` в строке 1, буквы/цифры/
   `:`, attr-раскладка, `dp_bad_frames=0`, `dp_frames>10`, смена `seq` на blink; NTSC 30×13;
@@ -1239,12 +1188,10 @@ submodule 4.5.1 последовательным `patch -p1 --forward --batch`).
   плюс оригинальные OSD-символы). Данные — `src/fc_sitl/fonts/fc_osd_font_data.c/.h`.
   Лицензия — MIT (SPDX в файлах), происхождение — создано в проекте, сторонние/проприетарные
   `.mcm` не использовались. Отражено в `LICENSES/README.md` (R-12 закрыт).
-- `fc_osd_font()` в cleanroom и betaflight копирует `fc_osd_font_builtin` при создании
   контекста; размер `FC_OSD_FONT_BYTES=13824` и API не менялись; шрифт не входит в
   `fc_state_hash`/`font_rev` (upload glyph по-прежнему инкрементирует `font_rev`).
 - Тесты: не-нулевой размер 13824, пустой глиф пробела, различимые ненулевые цифры/буквы/
   OSD-символ, 2-битный формат 0/2 (T-077), детерминизм между контекстами (снимок до upload) — и в
-  cleanroom (`test_fc_sitl.c`), и в betaflight (`test_fc_sitl_bf_osd_bb.c`).
 
 ### 3. W25Q capacity по `flash_kb`
 - Патч `0020` (`fc_vspi.c`): `BF_FLASH_MAX_SIZE=16 МиБ`, логический размер `g_flash_size`
@@ -1272,10 +1219,7 @@ submodule 4.5.1 последовательным `patch -p1 --forward --batch`).
 
 ### Тесты, гейты и патчи (T-018)
 - Локально Windows GCC 16.2.0 (ASCII-каталоги):
-  - default cleanroom `ctest` **19/19** PASS; stub **18/18** PASS;
-  - `test_fc_sitl` cleanroom: checks=261 fails=0; `hover_fc` golden совпал;
   - `check_deps.py`: OK (14 модулей, граф ацикличен);
-  - `check_flags.py`: default cleanroom OK (21 детерминированный файл), stub OK (19);
   - `check_symbols.py --platform windows`: OK (default 6 библиотек, 29361 инструкция; stub
     27776 инструкций);
   - `run_determinism.py`: 6/6 OK (free_fall 81, hover 801, step 321, terminal 961, crash 121,
@@ -1293,7 +1237,6 @@ submodule 4.5.1 последовательным `patch -p1 --forward --batch`).
 - Модель W25Q поддерживает только степени двойки 1/2/4/8/16 МиБ; произвольный `flash_kb`
   (например, 12288) округляется вниз до 8192 и одинаково виден в драйвере, flashfs, capacity
   и `BLACKBOX_FULL`. Это осознанная модель (реальные W25Q-геометрии), задокументировано.
-- Cleanroom по-прежнему не рендерит содержимое OSD/телеметрию: для ненулевых режимов кадр
   заполнен пробелами `0x20`, `attr=0`; шрифт при этом валидный MIT. Это ограничение web-сборки
   (ADR-021), не регрессия; `FC_OSD_MODE_NONE` — штатный режим `mt_sim`.
 - `H Firmware date` фиксированная (`Dec 16 2026 00:00:00`), а не реальная дата сборки; это
@@ -1310,7 +1253,6 @@ submodule 4.5.1 последовательным `patch -p1 --forward --batch`).
 собирается и проходит ctest/гейты на Windows x86_64 под clang-cl (MSVC-ABI, COFF, `lld-link`);
 Linux x86_64 (GCC) путь сохранён без изменений. Golden/траектория не менялись: `hover_bf` финальный
 хеш `0xe722f95daebc40a8` совпадает, `det_hover_bf` PASS (локально и CI `betaflight-windows`),
-cleanroom golden не затронуты.
 
 ### Сборка Windows clang-cl (CMakeLists.txt, cmake/)
 - Платформенная проверка: Linux x86_64 (GCC) или Windows x86_64 с clang-cl (Clang + MSVC frontend);
@@ -1378,13 +1320,11 @@ cleanroom golden не затронуты.
   `{'clang-cl': 131}`); `check_symbols.py --platform windows`: OK (7 библиотек, 109338 инструкций,
   `fc_sitl_bf` 70885).
 - `mt_sim hover_bf` 60 с (480000 тиков) локально: 1,58 с wall, финальный хеш `0xe722f95daebc40a8`.
-- Cleanroom/stub GCC 16.2.0 и MSVC `cl` cleanroom локально: `ctest` 19/19 (cleanroom), 18/18 (stub),
   19/19 (MSVC), гейты OK — регрессий нет.
 - CI: job `betaflight-windows` и `betaflight-desktop` подтверждены в PR (номера ранов — в PR/логе).
 
 ### Отклонения / открытые вопросы (T-017)
 - Windows betaflight собирается только clang-cl + lld-link (MSVC cl для betaflight не
-  поддерживается; cleanroom Windows MSVC не менялся).
 - Upstream-патч 0021 меняет `ATOMIC_BARRIER` на no-op при `FC_SITL_VIRTUAL_CLOCK` и переименовывает
   `strtol/strtoul/atoi` только под `_MSC_VER && _WIN32`; Linux-поведение и golden не затронуты
   (подтверждено `det_hover_bf` и Linux CI).
@@ -1396,7 +1336,6 @@ cleanroom golden не затронуты.
 **Состояние:** добавлена отдельная цель `fc_e2e_bridge` (только `MT_FC_BACKEND=betaflight`),
 TCP/serial MSP-мост виртуального VCP Betaflight 4.5.1 к Betaflight Configurator 10.x и
 автотест `fc_sitl_bf_bridge` (betaflight ctest 26/26 на Linux x86_64 и Windows clang-cl).
-Cleanroom/stub-сборки, `mt_sim`, golden-хеши и `include/mt_api/*` не изменялись.
 
 ### Реализация
 - `src/app/fc_msp_bridge.c/.h` — ядро: `core_physics` (дефолтный 5" пресет) + `fc_sitl`
@@ -1418,7 +1357,6 @@ Cleanroom/stub-сборки, `mt_sim`, golden-хеши и `include/mt_api/*` н�
   `fc_state_hash` и `sim_state_hash` к MSP/CLI-трафику; armed `.bbl` + dump.
 
 ### Проверки
-- Локально (Windows GCC 16.2.0, оркестратор/субагент): cleanroom ctest **19/19**, stub **18/18**;
   `check_deps` OK (14), `check_flags` OK (default 21, stub 19), `check_symbols` OK
   (default 6 библиотек/29225 инструкций, stub 6/27714, windows); compile-check новых файлов.
 - CI PR #21: `betaflight-desktop` run 49710776420 — ctest **26/26** (`fc_sitl_bf_bridge`),
@@ -1484,15 +1422,12 @@ Cleanroom/stub-сборки, `mt_sim`, golden-хеши и `include/mt_api/*` н�
 
 ---
 
-## T-062 — потребление ADR-031: `cfg->tune` в cleanroom, валидация, единицы `loop_rate_hz`
 
-**Состояние:** cleanroom читает `fc_config.tune` (`fc_tune_params`): нулевое поле => дефолтная
 константа профиля, ненулевое — переопределяет. `FC_SITL_ABI_VERSION` = 3 (заголовок не менялся,
 T-056/ADR-031). Нулевой `tune` даёт бит-в-бит прежнее поведение: golden `hover_fc`
 (`0x84808355567409fc`) не изменён, `det_hover_fc` PASS.
 
 ### Изменения
-- `src/fc_sitl/fc_cleanroom.c`:
   - разрешение `tune` в `fc_init_state`: `gyro_lpf_hz` (default 200), `gyro_lpf_q` (0.70710678),
     `dterm_lpf_hz` (100, через `d_alpha`), `pid_kp/ki/kd/kff` по осям (default
     kp {0.08,0.08,0.12}, ki {0.20,0.20,0.30}, kd {0.0008,0.0008,0.0005}, kff {0.03,0.03,0.02});
@@ -1521,7 +1456,6 @@ T-056/ADR-031). Нулевой `tune` даёт бит-в-бит прежнее �
   `out->loop_rate_hz` в кГц (2/4/8).
 
 ### Проверки (T-062, локально Windows GCC 16.2.0, worktree `C:\Temp\fpv-t062`)
-- Cleanroom: `cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc`, build OK;
   `ctest --test-dir C:\Temp\build-t062 --output-on-failure -LE slow -j4` — **35/35 PASS**
   (включая `fc_sitl_unit`, `det_hover_fc`); `test_fc_sitl` — 310 проверок, 0 fails;
   `check_deps.py` OK (14 модулей); `check_flags.py` OK (25 файлов, gcc); `check_symbols.py
@@ -1575,7 +1509,6 @@ stdlib-конвертер `.mcm` ↔ компактный шрифт; `include/m
   Configurator; рантайм `fc_sitl`/`render_retro` по-прежнему работает с 13 824 Б).
 
 ### Тесты (T-077)
-- `tests/unit/test_fc_sitl.c` (`fc_sitl_unit`, cleanroom): 311 проверок, 0 fails. Явно
   проверяется, что во всех ненулевых байтах шрифта 2-битные коды только 0/2 (нет 1/3), а
   глифы 'A' и '0' содержат код 2; сохранены проверки размера 13 824 Б, непустых глифов,
   пробела, различимости глифов и исключения загрузки глифа (`font_rev`) из `fc_state_hash`.
@@ -1589,7 +1522,6 @@ stdlib-конвертер `.mcm` ↔ компактный шрифт; `include/m
   отдельным блоком после `shader_gen_test`.
 
 ### Проверки (T-077, локально Windows GCC 16.2.0, `C:\Temp\fpv-build-T-077-default`)
-- Configure+build default (cleanroom): PASS.
 - `ctest --test-dir ... -LE slow -j4`: **42/42 PASS** (было 41/41; добавлен
   `mtool_osd_mcm_test`), `fc_sitl_unit` 311/0, `det_hover_fc` PASS.
 - `ctest -L slow -j2`: **2/2 PASS** (`level_race_ring_test_slow`, `level_bando_test`).
@@ -1718,13 +1650,11 @@ python tools/upload_osd_font.py font.mcm [--host 127.0.0.1] [--port 5761]
   `--logo` (0xA0..0xFF), `--first/--last`, `--compact-out`, `--quiet`, прогресс,
   разбитые TCP-ответы, коды 1/2/3 (формат, отказ соединения, таймаут, обрыв, CRC,
   неожиданная команда, `$M!`), детерминизм потока кадров.
-- Cleanroom `tests/unit/test_fc_sitl.c` расширен (`fc_sitl_unit`, 318 проверок):
   `font_rev` инкрементируется на каждый `fc_osd_upload_glyph`, 256 глифов подряд,
   размер/указатель шрифта не меняются.
 - Рендер: `tests/unit/test_rr_core.c` (mock-GL, 1470 проверок) и
   `tests/unit/test_rr_post_gl.c` (real GL, 116 проверок) — смена шрифта при том же
   `seq` обновляет атлас, перестраивает VBO и меняет пиксели кадра.
-- Локально default cleanroom (Windows GCC 16.2.0, `C:\Temp\fpv-t078-build-default`):
   configure+build PASS; `ctest -LE slow -j4` **43/43 PASS** (было 42/42; добавлен
   `mtool_upload_osd_font_test`); `ctest -L slow -j2` **2/2 PASS**;
   `render_golden_test` **569/0**; `fc_sitl_unit` 318/0; `render_retro_core_unit`
@@ -1783,7 +1713,6 @@ python tools/upload_osd_font.py font.mcm [--host 127.0.0.1] [--port 5761]
   40 283 `1` (прозрачный), 6 215 `2` (белый); у `'A'`/`'0'` есть все коды `0/1/2`; пробел — только `1`.
 
 ### Тесты
-- `tests/unit/test_fc_sitl.c` (`fc_sitl_unit`, 319 проверок, cleanroom) и
   `tests/unit/test_fc_sitl_bf_osd_bb.c` (`fc_sitl_bf_osd_bb`, 236 проверок, betaflight):
   вместо «только 0/2» проверяются разрешённые коды `0/1/2` (код `3` запрещён), наличие в шрифте
   прозрачных пикселей `1`, обводки `0` и белых `2`, у `'A'`/`'0'` — все три кода, пробел —
@@ -1797,7 +1726,6 @@ python tools/upload_osd_font.py font.mcm [--host 127.0.0.1] [--port 5761]
   прозрачный фон убрал тёмные плашки глифов, и пост-эффекты меняют меньше OSD-пикселей; проверка
   различимости и bbox сохранены. `tools/mt_test_frames.c` не менялся.
 
-### Проверки (Windows GCC 16.2.0, default cleanroom, `C:\Temp\fpv-t080-build`)
 - `ctest -LE slow -j4` → **45/45 PASS** (включая `mt_test_frames_test`, `mtool_osd_mcm_test`);
   `render_golden_test` → **569/0**; `render_stress_scene_test` → PASS; `det_hover_fc` PASS (golden не
   изменился); `fc_sitl_unit` 319/0; `mtool_osd_mcm_test` 56/0.
@@ -1811,14 +1739,11 @@ python tools/upload_osd_font.py font.mcm [--host 127.0.0.1] [--port 5761]
 
 ---
 
-## T-086 — читаемый OSD в cleanroom-бэкенде (HR-001-03)
 
-**Состояние:** `src/fc_sitl/fc_cleanroom.c` формирует реальный `fc_osd_frame` (30×16,
 MAX7456 и MSP_DP одинаково) с частотой `cfg.osd.framerate_hz` (по умолчанию 12 Гц;
 blink-фаза 2 Гц сохранена). Строки телеметрии (только printable ASCII, `attr=0`,
 в 80% safe area рендерера: cols 3..26, rows 2..13):
 
-- row 2: `ARMED`/`DISARMED`/`FAILSAFE` + `ACRO` (режим cleanroom rate);
 - row 3: `BAT <V>V <A>A` (при отсутствии `VALID_VBAT/IBAT` — `--.-`);
 - row 4: `THR <0..100>%`;
 - row 5: `TIME MM:SS` (тики 8 кГц, 99:59 cap);
@@ -1844,7 +1769,6 @@ blink-фаза 2 Гц сохранена). Строки телеметрии (т
 
 **Диагностика** (детерминированные прогоны `cp_step + fc_step`, 8 кГц, 5" пресет, seed=1; стик 1700 мкс =
 0.4 хода, удержание 1 с, идеальный IMU без шума):
-- cleanroom (старые дефолты, `kff=0.03`): roll/pitch mean 2.775 при цели 3.2, пик 8.23 рад/с (насыщение),
   post_rms 1.79/1.89; yaw mean 1.92 (цель 2.0), post_rms 0.76. Причина раскачки roll/pitch — `kff=0.03`
   при `kp=0.08`: ступенька стика перегружает моторы, интегратор/насыщение дают колебание; при `kff≈0`
   step_mean 3.22, step_max 3.84, post_rms 0.43.
@@ -1866,16 +1790,11 @@ blink-фаза 2 Гц сохранена). Строки телеметрии (т
   только для `rotors`; `cb_step_wrench` не затронут) — T-092 root cause.
 - `src/fc_sitl/patches/0019-host-hal-sitl-yaw-pid.patch` **удалён** из патч-сета; Betaflight работает на
   штатных PID 4.5.1 (roll 45/80/40/120, pitch 47/84/46/125, yaw 45/80/0/120).
-- `fc_cleanroom.c`: дефолт `kff_def = {0.0, 0.0, 0.02}` (roll/pitch 0, yaw 0.02); `kp/ki/kd` прежние.
 - **1b (PITCH, обе сборки):** принято соглашение Betaflight/реального пульта — высокий канал PITCH
   (стик вперёд) = нос вниз (`-y` FRD). `fc_betaflight.c`: инверсия PITCH убрана (`rc_bf[1] = rc_us[1]`);
-  `fc_cleanroom.c`: `sp[1] = -stick*8`. AETR-контракт не менялся (ADR-039).
 - **PP4 e2e:** `tests/unit/test_flight_control_e2e.c`, цель `test_flight_control_e2e`, тест
-  `flight_control_e2e` (cleanroom и betaflight) — 9 кейсов (roll/pitch/yaw ±0.4 и +0.2), 75 проверок:
-  знак/масштаб установившейся угловой скорости против желаемой по рейтам (cleanroom 8/8/5 рад/с; BF
   default ACTUAL rates `70 dps·s + 600 dps·s²`, max 670 dps), знак pitch, наклон (угол q_start→q_end)
   против интеграла желаемой скорости, перекрёстная связь, rms установившегося окна, покой до стика и
-  затухание после отпускания. Факт: cleanroom roll 3.239/3.2, pitch -3.240/-3.2, yaw 1.830/2.0, rms
   0.022/0.023/0.041; betaflight roll 2.177/2.164, pitch -2.176/-2.164, yaw 2.174/2.164, rms 0.006/0.005/0.050.
 - Тесты под 1b/новые дефолты: `test_fc_sitl.c` (pitch-момент при высоком стике — отрицательный; `explicit
   default tune` с kff 0), `test_fc_sitl_bf_smoke.c` (pitch high → задняя пара выше), `test_fc_sitl_bf_msp.c`
@@ -1889,14 +1808,10 @@ blink-фаза 2 Гц сохранена). Строки телеметрии (т
   `0x84808355567409fc`, `0xe722f95daebc40a8`) относятся к конфигурации до T-092.
 
 **Проверки (Windows, локально):**
-- cleanroom `ctest -LE slow`: **54/54 PASS** (GCC 16.2.0 MinGW, Release/Ninja);
 - betaflight `ctest -LE slow`: **62/62 PASS** (clang-cl 19.1.7 + lld-link, Release/Ninja);
 - `flight_control_e2e`: 75/75 в обеих сборках; `fc_sitl_unit` 346/0; `fc_sitl_bf_smoke` 126/0;
   `fc_sitl_bf_msp` 158/0;
-- `check_deps` OK (14), `check_mojibake` OK (640 файлов), `check_flags` OK (cleanroom 30, gcc; betaflight
-  140, clang-cl), `check_symbols --platform windows` OK (cleanroom 9 библиотек/63143 инстр.; betaflight
   10/144302);
-- bench: cleanroom `fc_step` High 8k/4k/2k ≈ 0.11/0.07/0.05 мкс/тик; BF `bf_armed_pid` 0.690,
   `bf_msp_crsf_rpm` 1.190, `bf_osd_bb` 1.010, `bf_imu_noise` 2.100 мкс/тик (checks=28/28).
 - Открытый вопрос: коэффициент роторного демпфирования 8 1/с — инженерная оценка по `physics_model.md §5.2`
   (масштаб по тяге); стендовая идентификация/параметризация в пресете — пост-MVP.
@@ -2049,7 +1964,6 @@ mtime `bf-src` неизменны, `up to date`), инвалидацию при 
 - `ctest -LE 'slow|level' -j 4`: **63/63 PASS** + 1 SKIP (`mt_app_gl_smoke`), включая
   `det_hover_bf` (перегенерированный golden совпал); `fc_sitl_bf_rc_smoothing`,
   `flight_control_e2e`, `fc_sitl_bf_smoke`, `betaflight_prepare_idempotency_test` PASS.
-- Cleanroom (GCC 16.2.0 MinGW, `build/t127-cr-gcc`): `ctest -LE 'slow|level' -j 4` — 53 PASS
   + 1 SKIP (`mt_app_gl_smoke`) из 54, регрессий нет.
 - Гейты: `check_deps` OK (14 модулей); `check_flags` OK (140 детерминированных файлов,
   `{'clang-cl': 140}`); `check_symbols --platform windows` OK (10 библиотек, 145 104
@@ -2070,7 +1984,6 @@ mtime `bf-src` неизменны, `up to date`), инвалидацию при 
 через ADR-040/T-129. Ветка перебазирована на `origin/hy4-p0-parity` (`e04f8af`, включает T-138
 и T-127 с seed pt3-фильтров и перегенерированным `hover_bf`)
 
-**Файлы:** `src/fc_sitl/bf_host/fc_rc_parity.h` (новый приватный профиль), `fc_cleanroom.c`,
 патч-сет `0017-host-hal-msp-cli-crsf-dshot.patch` (CRSF-кодер host-HAL), новый патч
 `0030-rc-center-crsf.patch` (CRSF-декодер BF), `tests/unit/test_rc_center_throttle.c`,
 `CMakeLists.txt` (регистрация ctest `rc_center_throttle`), перегенерированные эталоны
@@ -2080,7 +1993,6 @@ handoff/perf-документы.
 
 **Общий профиль (`fc_rc_parity.h`):** `midrc=1500`, deadband центра ±2 мкс, стик
 `(us−1500)/500`, газ `motor_cmd = 0.070 + 0.930 * clamp((us−1050)/950, 0, 1)`.
-Cleanroom использует эти функции напрямую (вместо старого `(us−1000)/1000` и idle 0.05);
 OSD показывает процент *стика* 1000..2000 → 0..100% (как BF), а не motor_cmd.
 
 **CRSF-центр (BF):** 11-битный кодер host-HAL (`host_crsf_send_frame`) теперь кодирует
@@ -2092,13 +2004,10 @@ OSD показывает процент *стика* 1000..2000 → 0..100% (к�
 
 **Тест `rc_center_throttle` (обе сборки):** 9 точек газа 1000/1050/1100/1200/1239/1253/
 1500/1800/2000 → `motor_cmd`, центры 1500±0/2/5/10 мкс по roll/pitch/yaw, говор при 1253 мкс.
-Результаты: cleanroom **101 проверка, 0 падений**, betaflight **123 проверки, 0 падений**;
 таблица CR совпадает с профилем точно, BF — в пределах ≤0.0101 (PWM-квант 1 мкс, dyn-idle,
 sag-компенсация; Level A допуск PO 2–5%). `fc_sitl_unit` — 346 проверок, 0 падений в обеих
-сборках. `fc_step` cleanroom 0.113 мкс/тик (бюджет 60 мкс).
 
 **Golden перегенерированы (после одобрения оркестратора, процедура `docs/perf/mt_sim.md`):**
-- cleanroom `hover_fc`: старое первое расхождение на тике 2700 (`0xd86858df035760a5` →
   `0xac76e064e7f0439c`, момент подачи газа — новая карта газа); новый финальный хеш
   **`0x2460f92da3643505`** (было `0x6a8aa9167f7804fd`). Реплей `tests/replays/hover_fc.mtreplay`
   38 528 Б, SHA-256 `9a66c2d4d213a6098a56e4e032c379d147de5ff75061ec35af0caa48ac03a16e`;
@@ -2122,8 +2031,6 @@ sag-компенсация; Level A допуск PO 2–5%). `fc_sitl_unit` — 
   `ctest`.
 
 **Гейты (clang-cl 20.1.8 + lld-link, headless без SDL, отдельные build-каталоги):**
-cleanroom `ctest -LE "slow|level" -j4` **55/55 PASS** (включая `det_hover_fc`), betaflight
-**64/64 PASS** (включая `det_hover_bf`); `check_deps` OK (14), `check_flags` OK (30 cleanroom /
 140 betaflight), `check_symbols --platform windows` OK (9 / 10 библиотек, 73 836 / 144 570
 инстр.), `check_mojibake` OK (673), `git diff --check` чистый, clang-format LLVM 19.1.7
 новые файлы и изменённые участки чистые.
@@ -2143,18 +2050,15 @@ cleanroom `ctest -LE "slow|level" -j4` **55/55 PASS** (включая `det_hover
 
 ## T-126 — единая семантика IMU и калибровка гироскопа при ARM (паритет P0)
 
-**Дата:** 2026-12-20. **Зона:** `src/fc_sitl/fc_cleanroom.c`, `src/app/mt_sim_fc.c`,
 `tests/unit/imu_semantics.h`, `tests/unit/test_fc_sitl.c`, `tests/unit/test_fc_sitl_bf_smoke.c`.
 Контракт `include/mt_api/fc_sitl.h` **не менялся** (ABI v3, `MT_API_VERSION 1.1`) — новые
 поля `fc_config` не потребовались; при необходимости расширения профиля — ADR-040/T-129.
 
 **Решение (по решениям PO 2026-12-20 и RESEARCH-08 §4.2/§10.1 п.2):**
-- `fc_cleanroom` уважает `gyro_model`: модель шума (`bias_const` + OU + ARW + broadband)
   работает **только** при `imu_mode == FC_IMU_INTERNAL && gyro_model != FC_GYRO_IDEAL`.
   При `FC_GYRO_IDEAL` гироскоп отдаёт входной чистый сигнал без шума и смещения — как
   Betaflight (`bf_imu_model.c`: `enabled = imu_mode==1 && gyro_model!=0`). Раньше
   `fc_inject_noise` проверял только `imu_mode`, из-за чего app-конфиг (`IDEAL+INTERNAL`)
-  давал в cleanroom шум, а в Betaflight — нет.
 - Калибровка нуля гироскопа на фронте ARM для реалистичного профиля: усреднение
   зашумлённых показаний за `FC_GYRO_CALIB_S = 0.5f` с (4000 шагов контура при 8 кГц;
   BF `gyroCalibrationDuration=50` = 500 мс), затем вычитание оценённого смещения.
@@ -2167,13 +2071,10 @@ cleanroom `ctest -LE "slow|level" -j4` **55/55 PASS** (включая `det_hover
   не тронут); буфер хеша 256 → 288 Б.
 
 **Тест `imu_semantics`:** общее тело в `tests/unit/imu_semantics.h` вызывается из
-`fc_sitl_unit` (cleanroom) и `fc_sitl_bf_smoke` (betaflight). Проверки:
 IDEAL+INTERNAL на земле и в воздухе (10 с, 80 000 тиков) — конечные выходы,
 отпечаток `dshot[4]` не зависит от `master_seed`, гиро-вход доходит до контура,
 нет внедрённого `bias0=30 dps`; EXTERNAL — чистый сенсор, seed-инвариантен;
-ICM42688P+INTERNAL — шум активен (в cleanroom отпечаток `dshot[4]` зависит от
 seed, в betaflight — `fc_state_hash`, т.к. целочисленный выход квантуется) и в
-cleanroom калибровка на ARM убирает `bias0=30 dps` (размах `motor_cmd[4]`
 < 0.05 за последние 2 с; в betaflight синтетический bias 30 dps упирается в
 проверку small_angle при ARM, поэтому калибровочная проверка только для CR).
 `test_imu_internal_determinism` теперь явно задаёт `gyro_model=FC_GYRO_ICM42688P`
@@ -2191,7 +2092,6 @@ cleanroom калибровка на ARM убирает `bias0=30 dps` (разм�
 
 **Golden перегенерированы (одобрено оркестратором, процедура `docs/perf/mt_sim.md`,
 после rebase на `origin/hy4-p0-parity` a04f9ff с T-138/T-127/T-128):**
-- cleanroom `hover_fc`: tick 0 `0x7fd0b22b934e3bbc` → `0x7db9abfcfc628333` (хеш дополнен
   состоянием калибровки), финальный хеш `0x2460f92da3643505` → **`0x1eef63128801fe52`**.
   Реплей `tests/replays/hover_fc.mtreplay` 38 528 Б, SHA-256
   `f5606671e84e593508c20ba56f4df49104075af963b5fa128d6ea8ebdecc8e0e`; golden
@@ -2211,11 +2111,9 @@ cleanroom калибровка на ARM убирает `bias0=30 dps` (разм�
 
 ---
 
-## T-130 — cleanroom-профиль ADR-040 (2026-12-21)
 
 **Существенное изменение поведения:** добавлен приватный `src/fc_sitl/fc_parity.h/.c`
 (профиль v1 со `struct_size`/`version`, нулевые поля = дефолты BF 4.5.1, валидация
-`MT_ERR_CONFIG`-семантики из `fc_validate_config`) и переведён контур `fc_cleanroom.c`
 на BF-единицы: рейты ACTUAL (670 dps на полном стике), PID/FF/D_MIN с BF-масштабами,
 iterm relax/TPA/anti-gravity, airmode-off mix scaling, PT1/PT2/PT3-фильтры
 (гиро LPF1 dyn 250..500 + LPF2 500, D-term 75..150 + 150, RC smoothing PT3 с seed по
@@ -2240,7 +2138,6 @@ T-127), лимиты `pidSum`/`iterm`, газ `0.070+0.930*...`. Legacy `cfg.tun
 
 **Проверки (Windows clang-cl 23.1.3, headless):** `test_fc_parity` 128 048/0,
 `fc_sitl_unit` 358/0, `flight_control_e2e` 131/0 (включая step 0.2/0.4/0.8/1.0 при
-thr=1253 и 1285), cleanroom `ctest -LE "slow|level" -j4` 58/58 PASS (1 skipped GL).
 `fc_step` ≈0.12 мкс/тик при 8 кГц — запас к бюджету 60 мкс. `check_deps/flags/symbols/
 mojibake` и `git diff --check` PASS. `flight_control_e2e`: roll 0.4 при висении
 mean 2.153 рад/с (цель BF 2.164), rms 0.0045; yaw совпадает с BF до насыщения.
@@ -2365,7 +2262,6 @@ BF при командных 4.50/7.68/11.69 рад/с даёт 2.768/2.311/2.31
 - `CMakeLists.txt`: `src/fc_sitl` в include-dir `test_flight_control_e2e`
   (нужен `fc_parity.h`).
 
-**Результаты cleanroom (GCC 16.2.0, Release, Ninja, SDL off):**
 `test_flight_control_e2e` — **174 проверки, 0 fails**; высокий yaw: mean
 ±4.091 рад/с (плато для 0.6/0.8/1.0), rms 0.0336–0.0337, post 0.101–0.104,
 early 2.27–2.28, cross 0.000. `ctest -LE "slow|level" -j4` — **58/58 PASS**
@@ -2391,7 +2287,6 @@ research/08. Кросс-проверку BF — за CI `betaflight-desktop`.
 **Одна цель:** e2e-набор `flight_control_parity` — C-тест
 `tests/unit/test_flight_control_parity.c` + Python-компаратор
 `tests/tooling/compare_flight_parity.py`; одинаковые RC-последовательности и
-hover-hold, прямое сравнение cleanroom (CR) vs Betaflight 4.5.1 (BF) на допусках
 Level A/B (§5.3 research/08, ADR-040), высокий yaw — только до/выше общего
 предела 3.6 рад/с (T-133/PO; в T-132 было 2.8 рад/с), интеграция в ctest
 fast/slow. Angle/horizon — вне рамок T-133 (T-136).
@@ -2403,7 +2298,6 @@ fast/slow. Angle/horizon — вне рамок T-133 (T-136).
 `DEFAULT_FEATURES | DEFAULT_RX_FEATURE | FEATURE_ANTI_GRAVITY | FEATURE_AIRMODE`,
 то есть в host-HAL BF **air mode по умолчанию включён**; в патче 0031
 `airmode_off_mix_scaling` только фиксировал намерение, но `FEATURE_AIRMODE` не
-снимал. Cleanroom же всегда работает в airmode-off семантике
 (`fc_parity_profile.airmode_off_mix_scaling` по умолчанию on → масштаб микшера
 0.5..1.0 при газе <0.5). Без отключения air mode в BF отклик BF был заметно
 жёстче CR (rise 20 vs 30 мс, overshoot 15 vs 23 %, лаг синуса 2 Гц 8–16 мс).
@@ -2423,7 +2317,6 @@ fast/slow. Angle/horizon — вне рамок T-133 (T-136).
   по умолчанию `g_parity_disable_airmode = 0`.
 - `tests/unit/test_flight_control_parity.c`: в начале вызывает
   `fc_parity_bf_set_airmode(0)` (только BF-сборка), проверяет
-  `bf_airmode_enabled()==0` и пишет `"airmode":0` в JSON. Cleanroom фиксирует
   `airmode_off_mix_scaling != OFF` и `airmode=0`.
 - Штатный дефолт BF (air mode on) не менялся: `det_hover_bf` PASS на прежних
   golden-хешах (финаль `0x3f88c1548340c81e`), `hover_bf` не перегенерировался.
@@ -2461,7 +2354,6 @@ peer → ctest SKIP)/2. `--json-out` пишет сводку.
 
 ### CMake / ctest
 
-`CMakeLists.txt`: `test_flight_control_parity` (cleanroom/betaflight;
 для stub-сборки символы `fc_parity_*` не вызываются), `flight_control_parity_fast`
 (`fast;parity`, TIMEOUT 120), `flight_control_parity` (`slow;parity`, TIMEOUT 300),
 `flight_control_parity_compare_fast` (`fast;parity`, `--fast`, SKIP 77, TIMEOUT 180)
@@ -2486,7 +2378,6 @@ peer-бинарнику — `-DMT_PARITY_PEER_BIN=...`.
    `doublet_yaw` 1.1296/1.1277).
 2. **Feedforward max-rate limit** (`fc_parity.c`, `fc_calc_feedforward`): BF 4.5.1
    хранит `feedforward_max_rate_limit` как целое (90) и умножает
-   `(maxRcRate − |setpoint|) × 90` (`pid_init.c:424`, `rc.c:643`); cleanroom
    умножал на `0.01×90 = 0.9`, обрезая FF шага до ~492 dps/s против ~1.1e4…6e4
    у BF. Исправлено на формулу BF: rise roll/pitch 0.4 40.1–40.4 → 34.8–35.0 мс
    (BF 34.8–35.0), overshoot 10.4 → 5.9 % (BF 5.9), mean roll 0.4 2.148 → 2.172
@@ -2494,7 +2385,6 @@ peer-бинарнику — `-DMT_PARITY_PEER_BIN=...`.
    0.5715/0.5815.
 3. **Deadband/масштаб стика** (`fc_parity.c`): в host-HAL BF deadband ±2 мкс —
    только snap центра при CRSF-кодировании (PG `deadband=0`, делитель 500);
-   cleanroom вычитал 2 мкс из каждого отклонения и делил на 498, занижая рейты
    на ~1 % (`roll 0.4`: mean 2.148 против 2.173; `center +10 мкс`: 0.0222 против
    0.0289). Теперь `|diff| ≤ deadband → 0`, иначе стик без сдвига, делитель 500:
    `center_offset_p5` 0.01314/0.01368, `center_offset_p10` 0.02850/0.02893,
@@ -2594,7 +2484,6 @@ Level A fails=6, Level B fails=0** (до: 113 PASS, 10/0). `--strict-b`
 
 ### Проверки (локально, Windows)
 
-- cleanroom (GCC 16.2.0, Release, Ninja, headless): после перегенерации
   golden `hover_fc` (решение оркестратора, вариант A, см. ниже) `ctest -LE slow
   -j4` — **62/62 PASS** (2 skipped: GL, compare без peer), exit 0; в т.ч.
   `det_hover_fc` PASS (новый финальный хэш `0xd5663d236c58b61a`, 4801 хеш),
@@ -2732,8 +2621,6 @@ overshoot 1.5 %, rise 190 мс; `yaw_high_*` PASS, Level B 0, предуслов
 не скрыты), Level B 0; fast 16 сценариев, 117 PASS, **6 Level A FAIL**, Level B 0;
 `--strict-b` (full) Level B 0. После варианта A — 0/0 (см. раздел ниже).
 
-**5. Проверки после пересборки (cleanroom GCC 16.2.0 / BF clang-cl, Release).**
-- cleanroom: `ctest -LE slow -j4` — 62/62 PASS (2 skipped: GL, compare без
   peer); `det_hover_fc` PASS (4801 хеш, финаль `0xd5663d236c58b61a`);
   `flight_control_parity_fast`/`flight_control_parity` PASS; self full CR
   `cases=58 checks=102 fails=0`, fast `cases=16 checks=29 fails=0`.
@@ -2792,7 +2679,6 @@ BF checks 181). Фактические значения `settle_ms` CR/BF:
   на обеих сборках 4/4 PASS — `flight_control_parity_fast`,
   `flight_control_parity`, `flight_control_parity_compare_fast` (9.7/9.9 с),
   `flight_control_parity_compare` (31.2/31.7 с), без SKIP.
-- `ctest -LE slow` cleanroom (peer задан): **62/62 PASS** (1 skipped:
   `mt_app_gl_smoke`); `ctest -LE "slow|level"` betaflight (peer задан):
   **69/69 PASS** (1 skipped: `mt_app_gl_smoke`); compare_fast в обоих PASS.
 - `test_flight_control_e2e` CR/BF: 209/0 FAIL оба; `det_hover_fc` PASS
@@ -2822,10 +2708,8 @@ BF `+4.091/5.946` (в зависимости от hover); parity-стенд air 
 - Рейты корректны: `fc_parity_default()` — `rates_type=ACTUAL`, `rc_rate=7`,
   `rate=67`, `expo=0`, `rate_limit=2000` (`src/fc_sitl/fc_parity.c:47-53`);
   `fc_parity_rates_actual_dps()` (`fc_parity.c:456-469`) на `s=1.0` даёт
-  670 dps = 11.694 рад/с. В `fc_cleanroom.c`/`fc_betaflight.c` рейты не
   дополнительно занижаются.
 - `FC_PARITY_YAW_LIMIT_RPS/DPS` (`src/fc_sitl/fc_parity.h:51-52`) — **не**
-  production-ограничение: в `src/fc_sitl/fc_parity.c`, `fc_cleanroom.c`,
   `fc_betaflight.c` не используются, только в тестах/компараторе/документации.
 - Ограничитель — физика + микшер: `pidSumLimitYaw=400` (yaw-микш ≤0.4),
   `itermLimit=400`, idle 0.070, airmode-off scaling `0.5+throttle`; в e2e
@@ -2901,14 +2785,11 @@ rms 0.006/0.018/0.065, settle 394/482/825 мс. e2e: CR 215/0, BF 215/0;
 
 ## T-134 — интеграция профиля ADR-040 в приложение и сценарии (2026-12-21)
 
-**Одна цель:** приложение (desktop cleanroom, desktop betaflight, web/WASM через
-общий `mt_sim_fc`/cleanroom FC) использует единый профиль паритета ADR-040 и
 согласованные дефолты; проверочные сценарии не искажаются демо-стиками; golden
 обновлён штатно. Публичный контракт `include/mt_api/*` (ABI v3/`MT_API_VERSION 1.1`)
 не менялся, `research/` не редактировался, новый ADR не потребовался.
 
 **Единый профиль и дефолты:**
-- cleanroom: `fc_build_parity_profile` (`src/fc_sitl/fc_cleanroom.c`) берёт
   `fc_parity_default()` (ADR-040) и накладывает только legacy `cfg.tune`
   (относительные множители; при `tune=0` — канонический профиль);
   betaflight: `hc.parity = bf_host_parity_default()` (`fc_parity_bf_defaults.h`,
@@ -2931,7 +2812,6 @@ rms 0.006/0.018/0.065, settle 394/482/825 мс. e2e: CR 215/0, BF 215/0;
   `mt_sim_main` (hover_fc/hover_bf) и `fc_msp_bridge` используют одну функцию
   `mt_sim_fc_fill_rc_bf` и одну константу газа.
 - `tests/unit/test_app_fc_defaults.c` (ctest `app_fc_defaults`, 32 проверки,
-  cleanroom/betaflight/WASM) фиксирует конфиг, `tune=0`, знаки/rot, валидацию
   `fc_validate_config`/`fc_create` и таймлайн. `test_flight_control_e2e.c`
   использует общий `MT_SIM_FC_HOVER_THROTTLE_US` (215/0 в обеих сборках).
 
@@ -2952,13 +2832,10 @@ rms 0.006/0.018/0.065, settle 394/482/825 мс. e2e: CR 215/0, BF 215/0;
   `det_hover_bf` PASS. `hover`/`step`/`free_fall`/`terminal`/`crash` не менялись.
 
 **Проверки T-134 (локально, Windows clang-cl 23.1.3 + lld-link, headless):**
-cleanroom `ctest -LE slow -j4` — **64/64 PASS** (2 skipped по дизайну);
 betaflight — целевые ctest (app/smoke/e2e/e2e-control/parity_fast/det_*) PASS +
 unit-тесты BF PASS (smoke 205, vspi 136, osd_bb 236, imu_noise 109, rc_smoothing 23,
 bench 28, osd_upload 308, fc_sitl 4, fc_parity 128051, rc_center 123); компаратор
 CR↔BF fast 16/133 0/0, full 58/560 0/0; `check_deps` OK (14), `check_flags` OK
-(cleanroom 32 / BF 141), `check_symbols` OK (9/77415 и 10/145924), `check_mojibake`
-OK (704), `git diff --check` чисто. WASM (Emscripten 7.0.5, cleanroom по
 умолчанию): собраны `mt_sim`/`test_app_fc_defaults`/`test_flight_control_e2e`/
 `test_flight_control_parity`; `app_fc_defaults` 32/0, e2e 215/0, parity fast 0/0,
 `det_hover_fc` OK (4801 хеш); полный WASM-ctest — CI `wasm-node`.
@@ -2978,13 +2855,11 @@ golden/fixtures/документации — T-135. Handoff-ссылки T-128/T
 
 ## T-135 — фиксация паритета, golden/fixtures и документация (2026-12-22)
 
-**Итог:** паритет cleanroom ↔ Betaflight 4.5.1 (Acro, ADR-040) зафиксирован после T-146,
 T-134, T-144 и T-145. Код FC/физики/профиля и публичные заголовки в T-135 не менялись;
 изменены только документация и уточнение исторических/актуальных значений.
 
 **Принятое определение паритета (совпадает с ADR-040 и ADR-039 T-135):**
 - эталон — общий приватный профиль v1 `fc_parity_profile` (дефолты BF 4.5.1), одинаково
-  применяемый cleanroom и BF host-HAL (`pidProfile`/`controlRateProfile`/`mixerConfig`/
   `rcConfig`/`gyroConfig`); публичный `include/mt_api/*` не меняется;
 - **Level A (обязательный, Acro, `cfg.tune=0`, чистый IMU `FC_GYRO_IDEAL` +
   `FC_IMU_EXTERNAL`, в BF air mode off тестовым хуком, anti-taz off в desktop/host
@@ -3028,12 +2903,10 @@ T-134, T-144 и T-145. Код FC/физики/профиля и публичны
   158/0, повторная `--emit`-эмиссия побайтово совпадает после нормализации CRLF
   (`diff all` 1382 Б, транскрипт 2432 Б; обновлена в T-146 под yaw I=20, в T-135
   изменений не потребовалось).
-- `run_determinism.py` для `hover_fc` (cleanroom) и `hover_bf` (betaflight) → OK
   (4801 хеш); `det_hover_fc`/`det_hover_bf` PASS.
 
 **Локальные проверки T-135 (Windows x64, clang-cl 20.1.8 + lld-link, Release/Ninja,
 build-каталоги вне репозитория):**
-- cleanroom (SDL3 ON): сборка PASS; `ctest -LE slow` — 66 тестов: 65 PASS + 1 SKIP
   (`flight_control_parity_compare_fast` без peer); `ctest -L slow` — 4 теста: 3 PASS +
   1 SKIP (`flight_control_parity_compare` без peer; `level_race_ring_test_slow`,
   `level_bando_test`, `flight_control_parity` PASS); `mt_app_gl_smoke` PASS (реальный GL).
@@ -3049,7 +2922,6 @@ build-каталоги вне репозитория):**
 - Гейты: `check_deps` OK (14), `check_flags` OK (32 clang-cl CR / 141 clang-cl BF),
   `check_symbols --platform windows` OK (9 библиотек/77 723 инстр. CR; 10/146 249 BF),
   `check_mojibake` OK (706 файлов, 140 бинарных), `py_compile` OK, `git diff --check`
-  чисто. Замеры `fc_step`: cleanroom 0.275/0.164/0.101 мкс/тик (8k/4k/2k, бюджет ≤60),
   BF bench 0.860/1.420/1.660/3.420 мкс/тик (бюджет ≤60, запас ≥17×).
 - Не проверялось: CI в GitHub (по указанию PO — один прогон после T-144/T-145/T-135);
   WASM/MSVC/Linux-сборки локально (покрываются CI); живой HIDAPI-пульт и hot-plug на
@@ -3094,7 +2966,6 @@ build-каталоги вне репозитория):**
   рестарте/смене сцены/сегмента (`app_reset_flight`, `app_scene_commit`): `seek(0)` +
   потоковое чтение `fc_blackbox_read` в `<session>/flight.bbl` (следующие сегменты —
   `flight_2.bbl`, …) или в `--blackbox-out`. В stdout: `mt_app: BLACKBOX_DUMP
-  path=... bytes=... log_number=...`. В cleanroom/stub `--blackbox` печатает
   `mt_app: BLACKBOX_UNAVAILABLE backend=...` и `.bbl` не пишет. В `meta.json` —
   `blackbox_enabled`, `blackbox_file`.
 - **Формат `.bbl`** — штатный Betaflight 4.5.1 (`H Product:Blackbox...`, `H Data
@@ -3121,7 +2992,6 @@ build-каталоги вне репозитория):**
 - **Тесты.** `tests/tooling/test_flight_log_compare.py` (`flight_log_compare_selftest`,
   33 проверки) и `tests/tooling/test_flight_log_e2e.py` (`flight_log_e2e`: BF — `.bbl`
   создаётся рядом с CSV >1 КБ, заголовок/поля/монотонность времени, парсинг и сравнение;
-  cleanroom — `.bbl` нет, `BLACKBOX_UNAVAILABLE`). BF-сборка локально — clang-cl 19.1.7
   fallback (20.1.8 отсутствует) + lld-link, ctest 77/77 PASS.
 - **Границы/не проверено:** реальный пульт PO и его `.bbl`/CSV не снимались (T-152);
   `include/mt_api/*`, `research/`, патчи BF, `docs/STATUS.md` не менялись.
@@ -3132,24 +3002,19 @@ build-каталоги вне репозитория):**
   ставит `CP_STATE_FLAG_RESPAWNED`, но FC не оповещался: `sim_step_tick()` (`src/app/mt_app.c`) только
   увеличивал `respawn_count`. Betaflight AHRS (`USE_IMU_CALC`) сохранял старую ориентацию (в Configurator
   через `MSP_ATTITUDE` дрон оставался перевёрнутым после респавна), I-term/фильтры PID не сбрасывались;
-  в cleanroom PID/фильтры также не сбрасывались.
 - **Изменения (публичный `include/mt_api/fc_sitl.h` не менялся).**
   - Приватный хук `int fc_on_respawn(struct fc_ctx *fc)` в `src/fc_sitl/bf_host/fc_sitl_ext.h`,
-    реализован в `fc_betaflight.c`, `fc_cleanroom.c` и `src/stubs/fc_stub.c` (0).
   - Betaflight: `bf_host_on_respawn()` (новый патч `src/fc_sitl/patches/0035-host-hal-respawn-reset.patch`,
     `src/main/target/SITL/fc_host.c`) -> `imuSetAttitudeQuat(1,0,0,0)` + `pidResetIterm()`;
     armed/arm-lock и MSP-мост не трогаются, следующее `MSP_ATTITUDE` отдаёт roll/pitch ≈ 0.
-  - cleanroom: `fc_parity_ctrl_reset_pid()` + новый `fc_parity_ctrl_reset_filters()`
     (`src/fc_sitl/fc_parity.c/.h`), обнуление `pid_sum_bf`/`setpoint_bf`/моторов; armed и калибровка IMU
     сохраняются (аналог ручного `fc_reset` для PID/фильтров).
   - `sim_step_tick()` при `CP_STATE_FLAG_RESPAWNED` вызывает `fc_on_respawn(s->fc)` перед `fc_step`;
     при успехе печатает `mt_app: FC_RESPAWN_RESET respawns=N` (MSP-мост/`app_bf_bridge` не разрываются).
-- **Тесты.** `fc_sitl_unit` (`test_fc_sitl.c`, cleanroom): `test_respawn_reset` — ARM + roll-стик
   (накопление момента), `fc_on_respawn`, нейтральные стики/газ висения -> моменты roll/pitch/yaw ≈ 0,
   FC остаётся armed. `fc_sitl_bf_msp` (`test_fc_sitl_bf_msp.c`): `test_respawn_msp_attitude` — ARM +
   gyro-«переворот» -> `MSP_ATTITUDE` ненулевой, моторы асимметричны; `fc_on_respawn` -> MSP-мост отвечает,
   `MSP_ATTITUDE` roll/pitch ≤ 3°, моторы симметричны (разброс < 0.02), armed сохранён.
-- **Проверки.** cleanroom clang-cl 23.1.3 headless: `ctest -LE slow` 69/69 (2 SKIP), `fc_sitl_unit` 366/0,
   `flight_control_e2e` 215/0; BF clang-cl 23.1.3 headless: `ctest -LE slow` 78/78 (2 SKIP),
   `fc_sitl_bf_msp` 192/0; golden/детерминизм (`det_*`) без изменений. Патч `0035` применяется
   `prepare_betaflight.cmake` (SHA входит в stamp). Границы: реальный Configurator/окно не проверялись
@@ -3186,7 +3051,6 @@ build-каталоги вне репозитория):**
   (low mt_xxh64). В `bf_boot` NVM MAX7456 восстанавливается из сохранённого шрифта (иначе
   встроенный), при изменении поколения NVM (`MSP_OSD_CHAR_WRITE` в фоне/полёте) вызывается
   `fc_nvm_store_osd`; `bf_init_state` синхронизирует `osd_font`. `fc_service_rc()` в
-  Betaflight вызывает `bf_host_rc_service` (cleanroom/stub — no-op).
 - `mt_app.c`: второй файл рядом с exe `betaflight_osd_font.bin` (атомарная запись `.tmp` +
   MoveFileEx, логи `BF_OSD_FONT_LOAD/SAVED`), очистка/использование при `--no-save` как у
   `betaflight_eeprom.bin`. Порядок загрузки: `bf_nvm_cold_boot` -> `bf_host_init`
@@ -3194,5 +3058,4 @@ build-каталоги вне репозитория):**
   MAX7456 из блоба (или builtin) -> `bf_init_state`.
 - Тесты: `test_fc_sitl_bf_msp` 212/0 (`test_osd_font_persist`, `test_save_while_armed`,
   `test_rc_service_background`); `fc_sitl_bf_*`, `fc_sitl_bf_bridge` 119/0,
-  `app_bf_bridge` 53/0, `mt_app_smoke`, `mt_app_e2e`, `flight_log_e2e` PASS (BF и cleanroom).
   Evidence: `docs/handoff/evidence/T-164/`.

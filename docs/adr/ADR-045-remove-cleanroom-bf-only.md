@@ -35,7 +35,7 @@
   удалены как проверявшие только cleanroom-реализацию.
 - CI: `betaflight.yml` (Linux/Windows BF) и `ci.yml` (Linux x64/ARM64, WASM, slow,
   llvmpipe, SDL desktop) собирают и тестируют только BF; Windows MSVC/stub job удалён,
-  cleanroom job и parный CR↔BF steps/артефакты удалены.
+  cleanroom job и парный CR↔BF steps/артефакты удалены.
 - Скрипты анализа логов сохранены в BF-only виде; `run_autotest_flights.py` работает
   только с BF-сборкой.
 - Исторические материалы (`research/`, старые `docs/adr/ADR-*`, `docs/audit/`,
@@ -56,6 +56,22 @@
   `headless`, `asan`.
 - Replay BF-лога в CR (`--replay-log`) и сравнение CR↔BF удалены; BF-логи читаются
   штатными BF-инструментами/анализом Blackbox и CSV.
+
+## WASM soft-reset и WASM-тесты (уточнение T-213)
+
+- В wasm-ld нет именованных секций `bf_data/bf_bss`, поэтому soft-reset BF в WASM
+  реализован явной таблицей reset-регионов: `scripts/wasm_bf_reset_gen.py` после
+  сборки `libfc_sitl_bf.a` глобализует data/bss-символы wasm-объектов (локальные
+  `static` получают уникальные имена, не входящие в `.rodata`/`.data.rel.ro`)
+  и генерирует `build/<preset>/generated/bf_wasm_reset_table.c` с адресными
+  relocations (`bf_host_wasm_get_regions`). `bf_mem_reset` вызывает её под
+  `__EMSCRIPTEN__`, desktop-сборки по-прежнему используют секции `bf_data/bf_bss`.
+  Адреса разрешает линкер (relocations), поэтому таблица корректна для каждого
+  executable и после оптимизаций Emscripten/wasm-opt; BF-логика и golden не меняются.
+- WASM-тест `fc_sitl_bf_msp` читает фикстуру с диска через `NODERAWFS`.
+- Сетевые bridge-тесты в WASM используют `-sNODERAWSOCKETS=1` (node:net вместо
+  WebSocket-эмуляции, не требующей npm `ws`) и `-sASYNCIFY=1` + `emscripten_sleep`
+  в циклах ожидания, чтобы отдавать управление event loop Node.
 
 ## Исключения
 

@@ -552,9 +552,30 @@ if(TRUE)
       VERBATIM)
   endif()
 
+  if(MT_BF_PLATFORM STREQUAL "emscripten")
+    # В wasm нет именованных секций bf_data/bf_bss: скрипт генерирует таблицу
+    # reset-регионов BF (глобализует data/bss-символы в архиве и пишет C-таблицу
+    # с адресными relocations) для WASM-safe soft-reset (bf_host_wasm_get_regions).
+    set(MT_BF_WASM_RESET_C "${CMAKE_BINARY_DIR}/generated/bf_wasm_reset_table.c")
+    add_custom_command(
+      OUTPUT "${MT_BF_WASM_RESET_C}"
+      COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/wasm_bf_reset_gen.py"
+        --archive "$<TARGET_FILE:fc_sitl_bf>"
+        --out-c "${MT_BF_WASM_RESET_C}"
+        --ranlib "${CMAKE_RANLIB}"
+      DEPENDS "$<TARGET_FILE:fc_sitl_bf>"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/wasm_bf_reset_gen.py"
+      VERBATIM)
+    set_source_files_properties("${MT_BF_WASM_RESET_C}" PROPERTIES GENERATED TRUE)
+  endif()
+
   mt_add_deterministic_module(fc_sitl DEPS core_math SOURCES
     src/fc_sitl/fc_betaflight.c src/fc_sitl/fonts/fc_osd_font_data.c)
-  target_include_directories(fc_sitl PRIVATE src/fc_sitl)
+  target_include_directories(fc_sitl PRIVATE src/fc_sitl src/fc_sitl/bf_host)
+  if(MT_BF_PLATFORM STREQUAL "emscripten")
+    target_sources(fc_sitl PRIVATE "${MT_BF_WASM_RESET_C}")
+  endif()
   target_link_libraries(fc_sitl PUBLIC fc_sitl_bf)
 endif()
 
@@ -1830,11 +1851,22 @@ if(EMSCRIPTEN)
   # без NODERAWFS WASM/Node-сборка видит только пустую MEMFS.
   foreach(tgt mt_sim test_replay test_presets test_powertrain_current_limit
           test_render_retro_level test_rr_ref
-          test_video_link test_flight_control_parity)
+          test_video_link test_flight_control_parity test_fc_sitl_bf_msp)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS}
       -sFILESYSTEM=1 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1
       -sINITIAL_MEMORY=67108864 -sMAXIMUM_MEMORY=268435456
       -sSTACK_SIZE=1048576 -sMALLOC=emmalloc -sABORTING_MALLOC=0)
+  endforeach()
+  # TCP/MSP-мост в WASM/Node: реальный node:net вместо WebSocket-эмуляции
+  # Emscripten (которая требует npm-пакет ws).
+  foreach(tgt test_fc_sitl_bf_bridge test_app_bf_bridge test_fc_bridge_transport
+          fc_e2e_bridge)
+    target_link_options(${tgt} PRIVATE -sNODERAWSOCKETS=1)
+  endforeach()
+  # Тесты моста используют ожидание событий в цикле: в Node/WASM нужен
+  # Asyncify + emscripten_sleep, чтобы отдавать управление event loop (node:net).
+  foreach(tgt test_fc_sitl_bf_bridge test_app_bf_bridge test_fc_bridge_transport)
+    target_link_options(${tgt} PRIVATE -sASYNCIFY=1)
   endforeach()
   foreach(tgt test_detmath test_core_math_extra test_headers test_api_version
           test_rr_shader test_rr_core test_camera test_camera_profiles

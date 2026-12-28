@@ -213,10 +213,8 @@ box — точный OBB (обратный кватернион, slab); convex �
   (после T-030: 15816 байт, `content_hash=0x7a2a3b5f73850db7`, `source_hash=0xe60c85054bfe1557`).
 
 Проверено локально (Windows GCC 16.2.0, strict-FP; T-009 + актуализация T-010):
-- default cleanroom: сборка OK, `ctest` **19/19 PASS** (`mtlvl_unit`, `mtool_mtlvl`,
   `check_symbols_selftest` + 16 прежних);
 - stub: сборка OK, `ctest` **18/18 PASS**;
-- `check_deps` OK (14 модулей, граф ацикличен); `check_flags` OK (20 файлов cleanroom / 19 stub —
   включая 5 файлов `src/render`); `check_symbols --platform windows` OK (6 библиотек, включая
   `librender_retro.a`: 5 объектов, 4505 инструкций; дизасм-счётчик/порог A-001). С T-010
   (покрытие D-11) `scripts/check_flags.py` матчит `/src/render/`, а `scripts/check_symbols.py`
@@ -278,7 +276,6 @@ BOM/CRLF-нормализация (сравнение хешей CRLF+BOM и LF)
 
 **Проверки локально (Windows GCC 16.2.0, strict-FP):** см. `docs/perf/render_retro.md`
 (генератор 0,35–0,36 с/прогон; 618 068 Б на 50 заголовков; `shader_gen_test` 742/742);
-cleanroom `ctest` 20/20, stub 19/19; `check_deps`/`check_flags`/`check_symbols` OK.
 Компиляция всех 50 сгенерированных заголовков как C17 проверена отдельно GCC
 `-Wall -Wextra -Werror` (50 символов, NUL-терминация). `glslangValidator`/GL/ANGLE на
 машине отсутствуют — валидация GLSL только структурная (честно отражено в тесте/перф-доке).
@@ -505,13 +502,10 @@ floating-point/double и libm; модуль собирается strict-FP-фл�
 live shaders/programs = 0); cleanup при shutdown; детерминизм входов компиляции двойным прогоном.
 
 Проверено локально (Windows GCC 16.2.0 w64devkit, strict-FP; Python 3.15.2 для CMake):
-- cleanroom configure+build: OK, `ctest` **22/22 PASS** (`render_retro_shader_unit` 1624/1624,
   `shader_gen_test` 757/757);
 - stub: OK, `ctest` **21/21 PASS**;
 - WASM (Emscripten 7.0.5, Node 24.19.0, wabt 1.0.42): build OK, `ctest` **22/22 PASS**
   (включая `render_retro_shader_unit` под Node);
-- `check_deps.py` OK (14 модулей); `check_flags.py` OK (22 файла cleanroom / 20 stub / 22 WASM,
-  `--wasm`); `check_symbols.py` OK: Windows 6 библиотек/30515 инструкций (cleanroom) и
   29004 (stub), WASM 6 библиотек/62612 инструкций; нарушений `render_retro` нет;
 - генератор два прогона: 53 файла (50 заголовков + `shader_catalog.h/.c` + манифест) побайтово
   идентичны; `shader_manifest.json` SHA-256 `33a9a6fb…e9ea01`, `shader_catalog.h` SHA-256
@@ -667,11 +661,9 @@ scene/post, сбой `get_error`, атомарность и отсутствие
 таблицу, удаление программ при `rr_shutdown`), детерминированная последовательность 55 вызовов
 двумя прогонами. Проверено локально (Windows GCC 16.2.0 w64devkit, strict-FP; Python 3.15.2):
 
-- cleanroom: build OK, `ctest` **23/23 PASS** (`render_retro_core_unit` 402/402,
   `render_retro_shader_unit` 1624/1624);
 - stub: build OK, `ctest` **22/22 PASS**;
 - WASM (Emscripten 7.0.5, Node 24.19.0, wabt 1.0.42): build OK, `ctest` **23/23 PASS**;
-- `check_deps.py`: OK (14 модулей); `check_flags.py`: OK (cleanroom 23, stub 21, WASM 23
   детерминированных файла); `check_symbols.py`: OK — Windows 6 библиотек / 32064 инструкции
   (`render_retro` 7371, 0 нарушений), WASM 6 библиотек / 66806 инструкций.
 
@@ -813,11 +805,9 @@ stored blocks (0x78 0x01, блоки ≤65535) + CRC32/Adler32, только `IH
 отсутствие инструмента для `auto` сохранены.
 
 **Проверки T-026 (локально, Windows GCC 16.2.0, strict-FP):**
-- cleanroom: `ctest` **25/25 PASS** (`render_retro_ref_unit` 73/73, `mt_ref_render_test` PASS,
   `mtool_preview_test` 166/166); stub: **24/24 PASS**; WASM (Emscripten 7.0.5, Node 26.13.1,
   wabt 1.0.42): build OK, `ctest` **24/24 PASS** (включая `render_retro_ref_unit` под Node;
   `mt_ref_render` на Emscripten не собирается);
-- `check_deps.py` OK (14 модулей); `check_flags.py` OK (cleanroom 24 / WASM 24 файла);
   `check_symbols.py` OK: Windows 7 библиотек / 36 117 инструкций (`rr_ref`: 3 433, double/FMA/
   libm нарушений нет), WASM 7 библиотек / 73 995 инструкций (`rr_ref`: 6 113).
 - synthetic fixture: `test_render_retro_level --check` проходит (`meshes=2, textures=2,
@@ -868,8 +858,6 @@ stored blocks (0x78 0x01, блоки ≤65535) + CRC32/Adler32, только `IH
 - golden grid на момент T-027 не изменился: 11128 Б, SHA-256
   `2906698851fcdd2162cafb1c69e54cc17e5ff0c9a1b370c0cee876eac6ca2962`, `content_hash
   0xe5294f8db7436ff4`, `source_hash 0xe60c85054bfe1557` (в T-030 фикстура обновлена — см. T-030).
-- `mtool_mtlvl` 1063 проверки, `mtlvl_unit` 959 проверок; cleanroom 23/23 и stub 22/22 в ветке
-  T-027; после объединения с T-026 cleanroom 25/25, stub 24/24; `check_deps` OK (14),
   `check_flags` OK (23 gcc в ветке; 24 gcc в combined main), `check_symbols` OK (6 библиотек /
   33 224 инструкции в ветке; combined main — 7 / 36 657).
 
@@ -897,7 +885,6 @@ WORLD/PROP/SPRITE, вершины/индексы в VBO/IBO, проверка и
 `rr__core_resource_stats_get` и `rr__core_mesh_info_get`. В `rr_gl_api` в конец добавлен
 `compressed_tex_image2d` (первые 47 полей сохранены), валидация и mock-таблица обновлены.
 
-**Тесты/гейты:** `render_retro_core_unit` **842 проверки**; cleanroom 25/25, stub 24/24 в ветке
 (combined main — 26/26 и 25/25); WASM собирает `test_rr_core` и проходит выбранные тесты, но
 фикстурные level-тесты под `__EMSCRIPTEN__` пропущены (нет NODERAWFS в CMake);
 `check_deps`/`check_flags`/`check_symbols` PASS (Windows 7 библиотек / 39 697 инструкций в ветке).
@@ -926,7 +913,6 @@ WORLD/PROP/SPRITE, вершины/индексы в VBO/IBO, проверка и
 `sky.kind=gradient`, один чарт на bake-поверхность; `input_hash` без канонического алгоритма
 (проверяется на ненулевость/целостность), `lightmap_key` = xxh64(le64(input_hash ^
 xxh64("mtbake 1.0.0"))); `level_id`/`mesh_uris` — необязательные поля JSON. `mtbake_core_test`
-**131 проверка**, ctest ~0,8–1,3 с; в combined main cleanroom 26/26, stub 25/25.
 
 ## OCTR/GRID/LOD T-030 (Stage 3, срез 12, PR #30)
 
@@ -956,7 +942,6 @@ xxh64("mtbake 1.0.0"))); `level_id`/`mesh_uris` — необязательные
 `content_hash=0x7a2a3b5f73850db7`, `source_hash=0xe60c85054bfe1557`; `synthetic_assets.mtlvl`
 перегенерирована (`152760 Б`, SHA-256 `fd5b72be4056ee930d56d2dfecb9f2115138ad2ab4b4a2797aa842ee7f2e5bab`,
 `content_hash=0x24579457bc416759`, `source_hash=0x2395a5c16b39de7a`). `mtool_mtlvl` **1254
-проверки**, `mtlvl_unit` **1150**, combined cleanroom 26/26 / stub 25/25; `check_deps` OK (14),
 `check_flags` OK (24 gcc), `check_symbols` OK (7 библиотек / 40 721 инструкция). Открытый вопрос:
 `world.grid.pvs_compress` не описан в JSON-схеме (только `world.bsp`), поддерживается через
 API/`compile_level` (D-29).
@@ -982,7 +967,6 @@ matrix3fv/4fv). Ориентация capture — верхняя строка п�
 `NO_POST/OSD/UI/DEBUG/WIREFRAME/VSYNC` — заглушки Stage 4; `lightmap_rect` (кроме полной
 страницы), `tint/uv_scale/uv_offset`, ветер и two-sided cull не применяются; BSP-ветка PVS
 реализована, но фикстурой покрыта только GRID. `render_retro_core_unit` **1132 проверки**;
-в combined `main` cleanroom 27/27, stub 26/26; `check_deps/flags/symbols` PASS.
 
 ## Реальный GL-loader и headless-контекст T-032 (Stage 3, срез 14, PR #35, ADR-028)
 
@@ -1003,7 +987,6 @@ PNG; ctest `mt_gl_smoke_test` (62 проверки) SKIP-ит при коде 77
 `visible_leafs=4`, `objects_culled=0`, `objects_drawn=2`, `overflow_cmds=0`,
 `hash=0x1d820dbba7be50b6`; PNG 640×360 — 691 678 Б. **Не проверено:** Linux EGL/GLX и
 llvmpipe (только синтаксис/сборка), реальный WebGL1-путь и браузерный smoke (Stage 5),
-SSIM против `rr_ref`, FPS/VRAM. Combined cleanroom 27/27, stub 26/26, WASM 24/24.
 
 ## `mtbake` bounce и hero T-033 (Stage 3, срез 15, PR #33)
 
@@ -1016,7 +999,6 @@ hero-люксели top-64/128, `--no-hero`, обновление `patches`/`sta
 **Отклонения (D-30):** hero-люксели выбираются по весу прямой радиации (в `.mtbs` нет флага
 hero-поверхности); `hero_share`/`hero_luxel_limit` в схему `mt_bake_report-1.0` не входят;
 `patches.bounce_patch_pairs` считает фактические лучи. `mtbake_core_test` **171 проверка**,
-ctest ~2,1 с; combined cleanroom 27/27, stub 26/26.
 
 ## Golden-ракурсы и SSIM T-034 (Stage 3, срез 16, PR #36)
 
@@ -1030,7 +1012,6 @@ ctest ~2,1 с; combined cleanroom 27/27, stub 26/26.
 `|ΔY|>8/255`, CLI коды 0/1/2; `test_render_golden.py` проверяет CPU-хеши, детерминизм,
 негативы и на реальном GL сравнивает GPU-кадр с CPU (порог 0.98/0.5 %, без GL — SKIP 77).
 После T-037 `golden_hashes.json` перегенерированы; `render_golden_test` **248/248 PASS** на
-RX 550 (mean SSIM 0.999834, min 0.999696, max outlier 0.0052 %), cleanroom 28/28, stub 27/27,
 WASM 24/24, CI PR #36 6/6 PASS; D-32.
 
 ## Перф-замеры T-035 (Stage 3, срез 17, PR #38)
@@ -1130,9 +1111,7 @@ GL-пайплайн `render_retro` должны давать SSIM ≥0,98 и out
 `corner_left_low 0xb1aa6e72df140bda`, `corner_right_high 0x175ee02685713bd5`,
 `top_down 0x3951f2d429dd1738`, `prop_close 0x6aa4570bcdca7e61`); `render_golden_test` на RX 550
 проходит **248/248 проверок, 0 FAIL** (все 9 камер SSIM ≥0,999696, outlier ≤0,000052);
-cleanroom 28/28, stub 27/27, WASM 24/24, CI PR #36 6/6 PASS.
 
-**Тесты/гейты T-037:** cleanroom `ctest` **27/27 PASS** (`render_retro_shader_unit` — 23 GL-вызова
 на компиляцию и проверки алиасов; `render_retro_core_unit` — атрибут 4 `a_ca` offset 15, `a_uv0`
 offset 20; `render_retro_ref_unit` — 76 проверок: каноническое небо (zenith + sun glow),
 culling изнутри коробки); stub `ctest` **26/26 PASS**; `check_deps` OK (14 модулей);
@@ -1265,7 +1244,6 @@ mismatch, `caps.lightmap`, `material_patch`, `track.elements`), `out_of_bounds`,
 `material_ref.diffuse/detail`, `7inch_longrange`, 150k error/100k warning
 (validate+compile), CLI-обёртки `mtool` (включая совпадение stdout/байтов с
 `mtlvl_build`), регрессия 1.0-фикстуры побайтово. Существующие `mtool_mtlvl`
-(1309 проверок) и `mtool_preview_test` (129) — PASS. `cleanroom ctest`,
 `check_*` — см. отчёт PR.
 
 **Отклонения/открытые вопросы T-038:**
@@ -1617,7 +1595,6 @@ detail_tex, C-загрузчик `--check`, без `--lightmap-dir`), негат
 C-загрузчик, отсутствие `mtbake`), валидатор (V-42 100001/150001, V-29 60001,
 V-26 >8 страниц по чартам), регрессия 1.0-фикстуры. Обновлена проверка
 `test_mtlvl_1_1.py` (ранее ожидала `MATL.diffuse_tex/detail_tex=0xFFFFFFFF`,
-теперь проверяет индексы `TEXI`; 158 проверок). Cleanroom `ctest` — 32/32 PASS.
 
 ## T-042: приёмка рендера реальных уровней `race_ring`/`bando` (Stage 3, PR — см. STATUS)
 
@@ -1700,7 +1677,6 @@ PVS-консерватизм для world-space статики — времен�
 
 1. **CI job `llvmpipe-smoke`** (`ubuntu-latest`, timeout 30 мин, на PR и push): apt-пакеты
    `ninja-build cmake gcc binutils mesa-utils libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
-   libglx-mesa0 libx11-6 xvfb`; configure default cleanroom + build `mt_gl_smoke`
    `mt_ref_render`; probe и bench — **EGL surfaceless без X-сервера**, ctest — под
    `xvfb-run -a`; `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe`,
    `MT_GL_REQUIRE_RENDERER=llvmpipe`. Job падает, если тест SKIP(77), нет рендера
@@ -2125,7 +2101,6 @@ xxHash64 `.mtmesh`/`.mttex`, соответствие AABB/габаритов/LO
 `mtool compile` демо-уровня 1.1 с префабами (`PROP=4`, `SURF=1`, `MATL=5`, `tri_count`
 ground+префабы, `MATL.diffuse_tex` привязаны к `TEXI`, вывод байт-в-байт, `check-source`).
 
-**Гейты T-064:** сборка Cleanroom Release/Ninja/GCC 16.2.0 — PASS; default
 `ctest --test-dir C:\Temp\build-t064 -LE slow -j4` — **36/36 PASS** (50,33 с, в т.ч.
 `props_catalog_test` 10,93 с); прямой прогон теста — `checks=992 fails=0`; `check_deps.py`
 — OK (14 модулей, граф ацикличен); `check_flags.py` — OK (25 файлов, gcc). Уровни
@@ -2838,7 +2813,6 @@ mt_test_frames --out <dir> [--level race_ring|bando|all] [--camera <name|all>]
   отсутствие `*.tmp`. Без GL (exit 2) тест возвращает 77 (SKIP); при
   `MT_GL_REQUIRE_RENDERER`/`--require-renderer` SKIP запрещён и проверяется
   подстрока рендерера.
-- `ctest -LE slow -j4` (default cleanroom): **44/44 PASS** (72,8 с; было 43/43,
   добавлен `mt_test_frames_test`); stub: цель и тест — **259/0**;
   `ctest -L slow -j2`: **2/2 PASS** (45,4 с); `render_golden_test` **569/0**
   (golden/SSIM не менялись); `render_stress_scene_test` **PASS**;
@@ -3135,10 +3109,8 @@ Pragma отключает векторизацию/интерливинг тол
 
 **Статус:** T-095 (2026-12-20), ветка `fix/T-095-osd-render-levels`; main `a848f5a` (T-092/T-093/T-104…T-108) смержен в ветку. `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись.
 
-- **2a OSD (HR-002-2a):** `osd_rebuild_vbo()` (`src/render/rr_core.c`) рисует полную сетку 30×16 (SD) / 53×20 (HD) вместо прежней обрезки по 80 % safe area (`cols 3..26`, `rows 2..13`). Крайние ячейки реального Betaflight OSD (предупреждения/телеметрия/баннеры) больше не теряются; cleanroom-контент, размещённый в центре, не изменился. Тесты: `test_rr_core.c` (крайние ячейки эмитят квады, полный канвас 480 глифов, HD 3 глифа), `test_rr_post_gl.c` (real-GL: ячейки (0,0) и (15,29) рисуются в углах кадра).
 - **2d motion blur / multipath (HR-002-2d):** в `mt_link_eval()` фаза multipath зависит только от геометрии (`phi = 2*pi*delta_d/lambda`; удалён член `+2*sim_time_s`, дававший периодические ghost/fade при неподвижном дроне). В `mt_analog_from_link()` `ghost_offset_px` приведён к каноническим ~3.46 px (`0.25 мкс * 13.85 px/мкс`) вместо до 24 px. В `mt_cam_build_view()` motion blur включается только при `|omega_perp| > 0.15 рад/с` (канон) и масштабируется реальной угловой скоростью. Тесты `test_camera.c`, `test_video_link.c`: независимость ghost/fade от `sim_time_s`, зависимость от изменения геометрии (высоты), порог motion blur, offset 3.46 px.
 - **2f UV вывесок (HR-002-2f):** вертикальные label-квады (`gen_quad` xy/yz, `gen_banner`, banner/plate/arrow в `gen_gate`, `tools/mtgen/meshbase.py`) получили `v=0` на верхней кромке (row 0 текстуры = top). Надписи BANDO/RING отображаются прямо. Перегенерированы `levels/bando/bando.mtlvl` + `golden.json`, `levels/race_ring/race_ring.mtlvl` + `golden.json`, `tests/fixtures/rr_ref/level_render_{cameras,hashes}.json`, `assets/props/{catalog.json,shared/props/banner/{banner.mtmesh,prop.json}}`. Тесты `test_gen_mesh.py`: top v=0/bottom v=1 для quad xy и banner cloth. Визуальная проверка `mt_ref_render`: до/после RING и BANDO; новый кадр = вертикальный флип старого в области вывески (residual 0.13/0.10 против 8.22/10.17), RING после лучше совпадает с исходной текстурой (IoU 0.595 против 0.35).
-- **Тесты/гейты (локально, clang-cl 20.1.8):** cleanroom preset `windows-clangcl-cleanroom` — `ctest -LE slow -j4`: **55/55 PASS** (включая `render_golden_test`, `mt_app_gl_smoke`, `mt_app_e2e`, `render_retro_post_gl_test`, `level_race_ring_test`, `level_bando_fast`, `props_catalog_test`, `camera_unit`, `video_link_unit`, `render_retro_core_unit`); betaflight preset `windows-clangcl` — `ctest -LE "slow|level" -j4`: **61/61 PASS** (включая `fc_sitl_bf_*`, `det_hover_bf`, `mt_app_gl_smoke`, `mt_app_e2e`). Гейты cleanroom: `check_deps` OK (14), `check_flags` OK (30, clang-cl), `check_symbols --platform windows` OK (9 библиотек, 72 314 инструкций, `render_retro` 27 628), `check_mojibake` OK (645 файлов); betaflight: `check_flags` OK (140, clang-cl), `check_symbols` OK (10 библиотек, 143 017 инструкций). Подробные замеры ускорения — `docs/perf/render_retro.md` §28.
 - **Ограничение канона:** 80 % safe-area больше не применяется при композитинге OSD (требование PO HR-002-2a: реальный OSD Betaflight должен помещаться полностью); UI/гаражная зона не затронуты.
 - **Локальная особенность:** CMake 4.5.1 при preset без `CMAKE_CXX_COMPILER` выбирал `clang++` как CXX и падал на mixed frontend; локально preset запускался с `CXX=clang-cl` в окружении (файлы preset/CI не менялись).
 
@@ -3449,7 +3421,6 @@ CPU-селектор `rr__core_post_select_optics_variant_vis(...)` (и обёр
   сравнения baseline vs ветка для default `snr` 25 % (320×240 и 1920×1080) — `max|ΔRGB| = 0`;
   blit vs shader upscale — ≤1 LSB; fused/OSD/visibility bit-exact в `test_rr_post_gl`.
 
-### Проверки (локально, clang-cl 20.1.8 + lld-link, cleanroom, SDL, 9600 GT)
 
 - `shader_gen_test` (ctest, python): PASS (1790 проверок; 14 программ / 62 варианта / 124
   заголовка; `glslangValidator` отсутствует — структурная проверка).
@@ -3612,7 +3583,6 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   аналоговый тракт сохраняются. Пределы 60..150°/0..60°, шаг 1°.
 - Проверка: golden/SSIM-тесты рендера не менялись (rr_ref-камеры задают собственный FOV);
   сводка `mt_app` содержит `cam_fov`/`cam_tilt` из последнего `rr_camera` и `gfx_camera_*` из
-  настроек; cleanroom `ctest -LE slow` 70/70, `mt_app_e2e`/smoke PASS.
 
 ## T-154 (2026-12-23): вендоринг PyYAML 6.0.5 и restricted YAML-загрузчик (ADR-042, часть 1)
 
