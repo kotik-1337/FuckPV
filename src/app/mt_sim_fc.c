@@ -75,8 +75,18 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
             poles = desc->powertrain.motor[0].pole_pairs;
         }
     }
-    strncpy(out->board.craft_name,
-            fc_parity_class_craft_name(fc_parity_class_from_prop_diameter_m(prop_diameter_m)),
+    int class_id = fc_parity_class_from_prop_diameter_m(prop_diameter_m);
+    /* T-212 round3: приватный per-preset override 7" Racing без изменения
+     * публичного ABI. 7" Racing отличается от 7" Long-Range батареей 2.2 Ач
+     * (vs 4.5) и мотором 1500KV (vs 1000); неизвестная геометрия остаётся
+     * baseline 7in (7LR). */
+    if (class_id == FC_DRONE_CLASS_7IN && desc && desc->powertrain.motor_count > 0u) {
+        const float cap = desc->powertrain.battery.cap_ah_cell;
+        const float kv = desc->powertrain.motor[0].kv;
+        if (cap >= 1.8f && cap <= 3.0f && kv >= 1200.0f && kv <= 1700.0f)
+            class_id = FC_DRONE_CLASS_7IN_RACING;
+    }
+    strncpy(out->board.craft_name, fc_parity_class_craft_name(class_id),
             sizeof(out->board.craft_name) - 1u);
     out->board.cell_count = cells;
     out->board.motor_pole_pairs = poles;

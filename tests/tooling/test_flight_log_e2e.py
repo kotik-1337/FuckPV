@@ -442,8 +442,8 @@ def main() -> int:
             chk.check(min_cell_all > 3.30,
                       f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
             max_i7 = max(x["ibat"] for x in rows7)
-            chk.check(max_i7 <= 4.0 * 60.0 + 1.0,
-                      f"7racing: max ibat={max_i7:.2f} A (want <=4x60 A ESC limit, no 495 A)")
+            chk.check(max_i7 <= 4.0 * 40.0 + 1.0,
+                      f"7racing: max ibat={max_i7:.2f} A (want <=4x40 A ESC limit, no 495 A)")
             check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
 
     # 2c2) T-209: headless-полный газ для 3" cinewhoop, 5 Racing и 7 Longrange:
@@ -478,8 +478,9 @@ def main() -> int:
             max_burst, sel_lo, sel_hi, tail_max_cap = 127.5, 10.0, 80.0, 127.5
             tail_lo, tail_hi = 10.0, 80.0
         elif pname == "drone_5_racing":
-            max_burst, sel_lo, sel_hi, tail_max_cap = 195.0, 90.0, 160.0, 195.0
-            tail_lo, tail_hi = 80.0, 160.0
+            # T-212 round3: 6S 1300 70C/100C (burst 2 s) 91/130 А; ESC 45 А.
+            max_burst, sel_lo, sel_hi, tail_max_cap = 130.0, 85.0, 100.0, 130.0
+            tail_lo, tail_hi = 85.0, 100.0
         else:
             max_burst, sel_lo, sel_hi, tail_max_cap = 60.0, 35.0, 45.2, 45.2
             tail_lo, tail_hi = 35.0, 45.2
@@ -529,10 +530,11 @@ def main() -> int:
     #     без «фантомной» просадки ниже cutoff при нулевом токе; SoC не растёт.
     if preset7r.exists():
         logroot_cut = work / "logs_7racing_cutoff"
-        # T-212: force disarm на crash сокращает средний расход; 3000 кадров
-        # дают устойчивую отсечку АКБ (ibat=0 при armed и моторах > 0.5).
+        # T-212 round3: после снижения лимитов 7R (ESC 40 А/мотор, АКБ 70C/100C,
+        # burst 2 с) расход на полном газе ~154 А; 4500 кадров (~74 с) дают
+        # устойчивую отсечку АКБ (ibat=0 при armed и моторах > 0.5).
         r = run([app, "--headless", "--start-flight", "--scenario", "none",
-                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "3000",
+                 "--input", "synthetic", "--throttle-us", "2000", "--frames", "4500",
                  "--width", "320", "--height", "180", "--no-save",
                  "--preset", str(preset7r), f"--flight-log={logroot_cut}"],
                 work, timeout=300)
