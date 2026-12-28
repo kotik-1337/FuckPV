@@ -274,6 +274,50 @@ static int wait_stats_frame(fc_ctx* c, uint64_t* t, const fc_rc_input* rc,
     return 0;
 }
 
+/* T-216: экран OSD STATS сейчас видим (обе строки статистики в кадре). */
+static int stats_visible_now(fc_ctx* c) {
+    const fc_osd_frame* f = fc_osd_get(c);
+    return f != NULL && frame_find_label(f, "MAX CURRENT") >= 0 &&
+           frame_find_label(f, "USED MAH") >= 0;
+}
+
+/* T-216: шаги с движущимися стиками throttle/pitch при AUX low (disarmed).
+ * Один блок = 0.1 с (800 тиков при 8 кГц), фаза меняется каждые 0.1 с:
+ * газ/тангаж поочерёдно 1000/2000 мкс. Возвращает число блоков, в которых
+ * экран STATS оставался виден; считает смены OSD-кадра (out->osd_seq). */
+static uint32_t step_stats_sticks_moving(fc_ctx* c, uint64_t* t, uint32_t blocks,
+                                         fc_outputs* out, uint32_t* seq_changes,
+                                         int* always_visible) {
+    uint32_t visible_blocks = 0u;
+    uint32_t last_seq = out->osd_seq;
+    if (always_visible) *always_visible = 1;
+    if (seq_changes) *seq_changes = 0u;
+    for (uint32_t b = 0; b < blocks; b++) {
+        const uint32_t phase = b % 4u;
+        const uint16_t thr = (phase == 0u || phase == 2u) ? 2000u : 1000u;
+        const uint16_t pitch = (phase == 1u || phase == 2u) ? 2000u : 1000u;
+        fc_rc_input rc = make_rc(thr, 1000u);
+        rc.rc_us[1] = pitch;
+        fc_set_rc(c, &rc);
+        for (uint32_t i = 0; i < 800u; i++) {
+            fc_sensors s = make_sensors(*t);
+            s.ibat_a = 0.0f;
+            fc_step(c, &s, out);
+            (*t)++;
+            if (out->osd_seq != last_seq) {
+                last_seq = out->osd_seq;
+                if (seq_changes) (*seq_changes)++;
+            }
+        }
+        if (stats_visible_now(c)) {
+            visible_blocks++;
+        } else if (always_visible) {
+            *always_visible = 0;
+        }
+    }
+    return visible_blocks;
+}
+
 /* --------------------------------------------------------------------- */
 /* OSD                                                                   */
 /* --------------------------------------------------------------------- */
@@ -847,6 +891,149 @@ static void test_osd_stats_normal_disarm_resets(void) {
     fc_destroy(c);
 }
 
+static void test_osd_stats_sticks_do_not_dismiss(void) {
+    printf("-- T-216: OSD STATS не гаснет от стиков, таймаут 60 с и новый ARM --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats sticks: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats sticks: armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f); /* 2 с на 5 А */
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f;
+    memset(&f, 0, sizeof(f));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f),
+          "stats sticks: STATS screen after disarm");
+    int max_cur = -1;
+    CHECK(frame_stat_int(&f, "MAX CURRENT", &max_cur) && max_cur == 5,
+          "stats sticks: initial MAX CURRENT 5A");
+
+    /* T-216: несколько секунд двигаем throttle/pitch (AUX low -> disarmed). */
+    const uint32_t blocks = 30u; /* 3 с по 0.1 с */
+    uint32_t seq_changes = 0u;
+    int always_visible = 0;
+    uint32_t visible = step_stats_sticks_moving(c, &t, blocks, &out,
+                                                &seq_changes, &always_visible);
+    CHECK(always_visible && visible == blocks,
+          "stats sticks: STATS stays visible 3s while sticks move");
+    CHECK(seq_changes >= 5u,
+          "stats sticks: several OSD frames rendered while sticks move");
+    const fc_osd_frame* now = fc_osd_get(c);
+    int max_after = -1;
+    int mah_after = -1;
+    CHECK(now != NULL && frame_stat_int(now, "MAX CURRENT", &max_after) &&
+          max_after == 5, "stats sticks: MAX CURRENT remains 5A");
+    CHECK(now != NULL && frame_stat_int(now, "USED MAH", &mah_after) &&
+          mah_after > 0, "stats sticks: USED MAH remains >0mAh");
+
+    /* 60-секундный таймаут продолжает закрывать STATS даже при движении стиков. */
+    uint32_t seq2 = 0u;
+    int vis2 = 0;
+    (void)step_stats_sticks_moving(c, &t, 580u, &out, &seq2, &vis2); /* +58 с */
+    rc = make_rc(1000u, 1000u);
+    step_ticks_ibat(c, &t, &rc, 4000u, &out, 0.0f);
+    CHECK(!stats_visible_now(c),
+          "stats sticks: STATS hidden after 60s timeout");
+
+    /* Новый ARM после таймаута работает как раньше: статистика сбрасывается. */
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 500u, &out, 2.0f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats sticks: new ARM after timeout");
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 2.0f);
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f2;
+    memset(&f2, 0, sizeof(f2));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f2),
+          "stats sticks: second STATS screen after new ARM");
+    int max2 = -1;
+    CHECK(frame_stat_int(&f2, "MAX CURRENT", &max2) && max2 == 2,
+          "stats sticks: new ARM resets MAX CURRENT to 2A");
+    fc_destroy(c);
+}
+
+static void test_osd_stats_stick_dismiss_force_disarm(void) {
+    printf("-- T-216: OSD STATS после crash/force-disarm/respawn/rearm/disarm --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats crash: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats crash: armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f); /* первый участок до крэша */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats crash: armed before crash");
+
+    /* crash + respawn (как mt_app): force disarm идемпотентен, затем AUX low -> re-arm */
+    CHECK(fc_force_disarm(c) == 1, "stats crash: fc_force_disarm returns 1");
+    CHECK(fc_on_respawn(c) == 1, "stats crash: fc_on_respawn returns 1");
+    rc = make_rc(1000u, 1000u);
+    step_ticks_ibat(c, &t, &rc, 2400u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
+          "stats crash: disarmed after force disarm");
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 400u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats crash: re-armed in the same flight");
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 4000u, &out, 0.3f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats crash: armed after short interval");
+
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f;
+    memset(&f, 0, sizeof(f));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f),
+          "stats crash: STATS screen after final disarm");
+    int max_cur = -1;
+    CHECK(frame_stat_int(&f, "MAX CURRENT", &max_cur) && max_cur == 5,
+          "stats crash: MAX CURRENT preserved across re-arm (5A)");
+
+    const uint32_t blocks = 30u; /* 3 с движущихся стиков после disarm */
+    uint32_t seq_changes = 0u;
+    int always_visible = 0;
+    uint32_t visible = step_stats_sticks_moving(c, &t, blocks, &out,
+                                                &seq_changes, &always_visible);
+    CHECK(always_visible && visible == blocks,
+          "stats crash: STATS stays visible 3s while sticks move");
+    CHECK(seq_changes >= 5u,
+          "stats crash: several OSD frames rendered while sticks move");
+    const fc_osd_frame* now = fc_osd_get(c);
+    int max_after = -1;
+    int mah_after = -1;
+    CHECK(now != NULL && frame_stat_int(now, "MAX CURRENT", &max_after) &&
+          max_after == 5, "stats crash: MAX CURRENT remains 5A");
+    CHECK(now != NULL && frame_stat_int(now, "USED MAH", &mah_after) &&
+          mah_after > 0, "stats crash: USED MAH remains >0mAh");
+
+    /* Новый ARM после штатного disarm: экран STATS скрывается, статистика сбрасывается. */
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 500u, &out, 2.0f);
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats crash: new ARM after final disarm");
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 2.0f);
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f2;
+    memset(&f2, 0, sizeof(f2));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f2),
+          "stats crash: second STATS screen after new ARM");
+    int max2 = -1;
+    CHECK(frame_stat_int(&f2, "MAX CURRENT", &max2) && max2 == 2,
+          "stats crash: new ARM resets MAX CURRENT to 2A");
+    fc_destroy(c);
+}
+
 /* --------------------------------------------------------------------- */
 /* W25Q128 / Blackbox                                                    */
 /* --------------------------------------------------------------------- */
@@ -1277,6 +1464,8 @@ int main(void) {
     test_osd_stats_current_mah();
     test_osd_stats_force_disarm_preserve();
     test_osd_stats_normal_disarm_resets();
+    test_osd_stats_sticks_do_not_dismiss();
+    test_osd_stats_stick_dismiss_force_disarm();
     test_flash_vspi_registers();
     test_flash_capacity_config();
     test_blackbox_api_and_header();
