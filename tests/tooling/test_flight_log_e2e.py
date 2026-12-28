@@ -940,6 +940,76 @@ def main() -> int:
         else:
             chk.check(not any(sess.glob("*.bbl")), f"{tag}: cleanroom wrote .bbl")
 
+    # 11d) T-212: autotest-axes — после crash/respawn газ удерживается низким
+    #      на окне re-arm, поэтому BF (как и CR) выполняет повторный ARM:
+    #      FC_REARM, событие event=rearm и переход armed 0->1 в CSV.
+    preset5r = repo_root / "presets" / "drone_5_racing.json"
+    level_bando = repo_root / "levels" / "bando" / "bando.mtlvl"
+    chk.check(preset5r.exists(), f"autotest-rearm: preset not found: {preset5r}")
+    chk.check(level_bando.exists(), f"autotest-rearm: level not found: {level_bando}")
+    if preset5r.exists() and level_bando.exists():
+        logroot = work / "logs_autotest_rearm"
+        r = run([app, "--headless", "--start-flight", "--autotest",
+                 "--input", "synthetic", "--no-save", "--scenario", "autotest-axes",
+                 "--frames", "800", "--throttle-us", "1242",
+                 "--preset", str(preset5r), "--level", str(level_bando),
+                 f"--flight-log={logroot}"], work, timeout=240)
+        chk.check(r.returncode == 0,
+                  f"autotest-rearm: rc={r.returncode}: {r.stderr.strip()[:200]}")
+        chk.check("mt_app: CRASH count=1" in r.stdout,
+                  "autotest-rearm: CRASH count=1 missing")
+        chk.check("mt_app: RESPAWN count=1" in r.stdout,
+                  "autotest-rearm: RESPAWN count=1 missing")
+        chk.check("FC_REARM" in r.stdout, "autotest-rearm: FC_REARM missing")
+        chk.check("flog_saved=1" in r.stdout, "autotest-rearm: flog_saved != 1")
+        sessions = find_sessions(logroot)
+        chk.check(len(sessions) == 1, f"autotest-rearm: sessions={len(sessions)} (want 1)")
+        if sessions:
+            sess = sessions[0]
+            csv_path = sess / "flight.csv"
+            chk.check(csv_path.exists(), "autotest-rearm: flight.csv missing")
+            if csv_path.exists():
+                _, header, rows, _, lines = parse_csv(csv_path)
+                chk.check(header == COLS, "autotest-rearm: columns")
+                chk.check(len(rows) > 1000, f"autotest-rearm: rows={len(rows)} (want >1000)")
+                steps = [rows[i + 1]["t_ms"] - rows[i]["t_ms"] for i in range(len(rows) - 1)]
+                chk.check(all(s == 1 for s in steps),
+                          f"autotest-rearm: t_ms step != 1 ({set(steps)})")
+                events = [l.lstrip("# ").strip() for l in lines if l.startswith("# event=")]
+                chk.check("event=crash count=1" in events,
+                          f"autotest-rearm: crash event missing "
+                          f"({[e for e in events if 'crash' in e]})")
+                chk.check("event=respawn count=1" in events,
+                          f"autotest-rearm: respawn event missing "
+                          f"({[e for e in events if 'respawn' in e]})")
+                chk.check("event=rearm" in events,
+                          f"autotest-rearm: rearm event missing "
+                          f"({[e for e in events if 'rearm' in e]})")
+                ev_t = event_times(lines)
+                crash_ev = [t for k, t in ev_t if k == "crash"]
+                respawn_ev = [t for k, t in ev_t if k == "respawn"]
+                chk.check(len(crash_ev) == 1 and len(respawn_ev) == 1,
+                          f"autotest-rearm: event_times crash={crash_ev} respawn={respawn_ev}")
+                transitions = []
+                prev_armed = rows[0]["armed"] >= 0.5 if rows else False
+                for row in rows:
+                    armed_now = row["armed"] >= 0.5
+                    if armed_now != prev_armed:
+                        transitions.append((row["t_ms"], 1 if armed_now else 0))
+                        prev_armed = armed_now
+                disarmed = [(t, a) for t, a in transitions
+                            if a == 0 and crash_ev and t >= crash_ev[0]]
+                rearmed = [(t, a) for t, a in transitions
+                           if a == 1 and respawn_ev and t > respawn_ev[0]]
+                chk.check(bool(disarmed),
+                          f"autotest-rearm: no 1->0 armed transition after crash "
+                          f"(transitions={transitions})")
+                chk.check(bool(rearmed),
+                          f"autotest-rearm: no 0->1 armed transition after respawn "
+                          f"(transitions={transitions})")
+            meta = check_meta(chk, sess / "meta.json", "autotest-rearm", backend, segments=1)
+            chk.check(meta.get("closed") is True, "autotest-rearm: meta not closed")
+
     # 12) T-181: hot toggle настройки «Писать логи полёта» через UI (без перезапуска/CLI).
     # 12a) ON -> OFF в полёте (пауза): текущий полёт сохраняется (setting_off).
     hot = work / "hot_off"
