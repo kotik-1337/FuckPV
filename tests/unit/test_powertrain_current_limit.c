@@ -295,7 +295,7 @@ static void test_presets(void) {
             CHECK(s.esc_viol == 0, "7racing: ESC current <= per-preset 40 A");
             CHECK(s.diag.esc_limit_a == 40.0f, "7racing: per-preset ESC limit 40 A");
             CHECK(s.max_ibat < 1.5f * 220.0f - 0.5f, "7racing: no hidden clamp 330 A");
-            CHECK(s.max_ibat <= 4.0f * 40.0f + 1.0f, "7racing: explicit 4x40=160 A ESC limit");
+            CHECK(s.max_ibat <= 160.0f, "7racing: strict ibat <= 4x40=160.0 A (idle included)");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
             CHECK(tail > 145.0f && tail < 160.0f,
                   "7racing: steady full throttle ~154 A continuous (70C)");

@@ -371,8 +371,10 @@ static int case_preset_id(const fp_case *c) {
 
 static int case_class_id(const fp_case *c) {
     const int p = case_preset_id(c);
+    if (p == 1)
+        return FC_DRONE_CLASS_5IN_RACING;
     if (p == 2)
-        return FC_DRONE_CLASS_7IN;
+        return FC_DRONE_CLASS_7IN_RACING;
     if (p == 3)
         return FC_DRONE_CLASS_3IN;
     return FC_DRONE_CLASS_5IN;
@@ -416,7 +418,8 @@ static int load_racing_preset(int preset, cp_desc *out) {
  * ось pitch -> FRD -y. T-193: рейты берутся из per-class профиля T-191
  * (5" Racing = 7/67/0 670 dps, 7" Racing = 7/55/0 550 dps). */
 static float rate_from_stick_ex(int axis, float s, int preset) {
-    const int cls = (preset == 2)   ? FC_DRONE_CLASS_7IN
+    const int cls = (preset == 1)   ? FC_DRONE_CLASS_5IN_RACING
+                    : (preset == 2) ? FC_DRONE_CLASS_7IN_RACING
                     : (preset == 3) ? FC_DRONE_CLASS_3IN
                                     : FC_DRONE_CLASS_5IN;
     fc_parity_profile p = fc_parity_default_for_class(cls);
@@ -2232,6 +2235,7 @@ static int profile_core_equal_tuned(const fc_parity_profile *a, const fc_parity_
 
 static void test_t193_profile_roundtrip(void) {
     fc_parity_profile p5 = fc_parity_default_for_class(FC_DRONE_CLASS_5IN);
+    fc_parity_profile p5r = fc_parity_default_for_class(FC_DRONE_CLASS_5IN_RACING);
     fc_parity_profile p7 = fc_parity_default_for_class(FC_DRONE_CLASS_7IN);
     fc_parity_profile p7r = fc_parity_default_for_class(FC_DRONE_CLASS_7IN_RACING);
     fc_parity_profile p3 = fc_parity_default_for_class(FC_DRONE_CLASS_3IN);
@@ -2242,17 +2246,19 @@ static void test_t193_profile_roundtrip(void) {
     CHECK(profile_core_equal(&got, &p7), "T-193 backend 7in profile matches class table");
 
     /* Racing-пресеты: класс из геометрии пропеллера -> канонический craft_name,
-     * тот же профиль класса, что и fc_parity_default_for_class(5in/7in). */
+     * тот же профиль класса, что и fc_parity_default_for_class(5inR/7inR/3in). */
     for (int preset = 1; preset <= 3; preset++) {
         cp_desc d;
         if (!init_world_ex(&d, 0, preset))
             continue;
         fc_config cfg;
         set_cfg(&d, &cfg);
-        const int expect_cls = (preset == 2)   ? FC_DRONE_CLASS_7IN_RACING
+        const int expect_cls = (preset == 1)   ? FC_DRONE_CLASS_5IN_RACING
+                               : (preset == 2) ? FC_DRONE_CLASS_7IN_RACING
                                : (preset == 3) ? FC_DRONE_CLASS_3IN
                                                : FC_DRONE_CLASS_5IN;
-        const fc_parity_profile *expect_p = (preset == 2)   ? &p7r
+        const fc_parity_profile *expect_p = (preset == 1)   ? &p5r
+                                            : (preset == 2) ? &p7r
                                             : (preset == 3) ? &p3
                                                             : &p5;
         CHECK(fc_parity_class_from_craft_name(cfg.board.craft_name) == expect_cls,

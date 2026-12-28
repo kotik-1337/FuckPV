@@ -116,9 +116,28 @@ static void test_default_config(void) {
         mt_sim_fc_default_config(&d7, 777u, &c7);
         CHECK(strcmp(c7.board.craft_name, "FuckPV 7in") == 0,
               "T-191 7in preset geometry -> canonical craft_name");
+        /* T-212 round4: 5" Racing (6S, 1.3 А·ч, 1980KV, ~0.58 кг) -> 5inR. */
+        cp_desc d5r = d;
+        d5r.powertrain.prop[0].diameter_m = 0.12954f;
+        d5r.body.prop_radius_m = 0.06477f;
+        d5r.powertrain.battery.cells_series = 6u;
+        d5r.powertrain.battery.cap_ah_cell = 1.3f;
+        d5r.powertrain.motor[0].kv = 1980.0f;
+        d5r.body.dry_mass_kg = 0.365f;
+        d5r.body.battery_mass_kg = 0.215f;
+        fc_config c5r;
+        mt_sim_fc_default_config(&d5r, 777u, &c5r);
+        CHECK(strcmp(c5r.board.craft_name, "FuckPV 5inR") == 0,
+              "T-212 round4 5in Racing geometry -> canonical 5inR craft_name");
+        fc_config c5;
+        mt_sim_fc_default_config(&d, 777u, &c5);
+        CHECK(strcmp(c5.board.craft_name, "FuckPV 5in") == 0 &&
+                  strcmp(c5r.board.craft_name, "FuckPV 5in") != 0,
+              "T-212 round4 5in freestyle remains baseline 5in (5F mass 0.60/kg1750)");
         CHECK(strcmp(c3.board.craft_name, c7.board.craft_name) != 0,
               "T-191 class craft_names differ");
-        CHECK(all_zero(&c3.tune, sizeof(c3.tune)) && all_zero(&c7.tune, sizeof(c7.tune)),
+        CHECK(all_zero(&c3.tune, sizeof(c3.tune)) && all_zero(&c7.tune, sizeof(c7.tune)) &&
+                  all_zero(&c5r.tune, sizeof(c5r.tune)),
               "T-191 default per-class config keeps legacy tune zero");
     }
 }
