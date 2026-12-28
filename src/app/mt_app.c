@@ -470,7 +470,8 @@ typedef struct {
     app_flight_replay replay;
     int replay_active;
     int replay_done;
-    uint8_t replay_source_ended; /* T-212: replay span исчерпан (явное завершение) */
+    int replay_segment; /* T-212: текущий воспроизводимый сегмент (0-based) */
+    uint8_t replay_source_ended; /* T-212: replay span сегмента исчерпан */
     uint64_t replay_arm_tick;
     int replay_battery_applied; /* T-207: начальное состояние АКБ применено */
 } app_ctx;
@@ -486,6 +487,7 @@ static void app_flight_log_fill_row(const app_ctx *ctx, uint64_t t_ms,
 static void app_flight_log_begin_flight(app_ctx *ctx);
 static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int restart_mode);
 static void app_flight_log_on_tick(app_ctx *ctx);
+static void app_reset_flight(app_ctx *ctx);
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
 static void app_flight_log_fill_replay_info(const app_ctx *ctx, app_flight_log_info *info);
 static void app_replay_fill_rc(app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out);
@@ -2526,27 +2528,34 @@ static void app_replay_fill_rc(app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out)
     out->rc_us[2] = 1000u;
     out->rc_us[4] = 1000u;
     out->channel_count = 16u;
-    if (!ctx || !ctx->replay_active || ctx->replay.sample_count == 0u)
-        return;
+    {
+        const app_flight_replay_segment *seg;
+        if (!ctx || !ctx->replay_active)
+            return;
+        seg = app_flight_replay_segment_at(&ctx->replay, ctx->replay_segment);
+        if (!seg || seg->sample_count == 0u) {
+            if (ctx->replay_active)
+                ctx->replay_source_ended = 1u;
+            return;
+        }
+    }
     if (fc_tick < (uint64_t)MT_APP_SCEN_ARM_TICKS)
         return;
     div = (uint64_t)MT_TICK_HZ / 1000u;
     if (div == 0u)
         div = 8u;
     {
+        const app_flight_replay_segment *seg =
+            app_flight_replay_segment_at(&ctx->replay, ctx->replay_segment);
         uint64_t elapsed = fc_tick - (uint64_t)MT_APP_SCEN_ARM_TICKS;
-        uint64_t base = (uint64_t)ctx->replay.samples[0].t_ms;
-        uint64_t span;
+        uint64_t base = (uint64_t)seg->samples[0].t_ms;
+        uint64_t span = seg->last_ms > base ? seg->last_ms - base : 0u;
         uint64_t t_rel;
         const app_flight_replay_sample *smp;
-        if (ctx->replay.duration_ms > base)
-            span = ctx->replay.duration_ms - base;
-        else if (ctx->replay.last_ms > base)
-            span = ctx->replay.last_ms - base;
-        else
-            span = 0u;
         /* Строка t=span пишется на elapsed=span*div; на следующем тике
-         * AUX1=1000 (DISARM), чтобы длительность CR-лога совпала с duration_ms. */
+         * AUX1=1000 (DISARM), чтобы длительность CR-сегмента совпала с source span.
+         * T-212: span берётся по фактическим строкам сегмента (last_ms), а не по
+         * глобальному duration_ms meta — последний RC-сэмпл не замораживается. */
         if (elapsed >= span * div + 1u) {
             /* T-212: если FC был force-disarmed (crash перед концом replay),
              * спада ARMED для завершения нет — помечаем source_ended. */
@@ -2554,7 +2563,7 @@ static void app_replay_fill_rc(app_ctx *ctx, uint64_t fc_tick, fc_rc_input *out)
             return;
         }
         t_rel = elapsed / div;
-        smp = app_flight_replay_at(&ctx->replay, base + t_rel);
+        smp = app_flight_replay_at_segment(&ctx->replay, ctx->replay_segment, base + t_rel);
         if (smp) {
             out->rc_us[0] = smp->rc_a;
             out->rc_us[1] = smp->rc_e;
@@ -2580,25 +2589,47 @@ static void app_replay_apply_battery_state(app_ctx *ctx) {
     if (!ctx || ctx->replay_battery_applied)
         return;
     ctx->replay_battery_applied = 1;
-    if (!ctx->sim.world || !ctx->replay_active || !ctx->replay.has_initial_soc)
+    if (!ctx->sim.world || !ctx->replay_active)
         return;
-    pre_idle_s = (float)MT_APP_SCEN_ARM_TICKS / (float)MT_TICK_HZ;
-    if (cp_world_restore_battery_state(ctx->sim.world, ctx->replay.initial_soc,
-                                       ctx->replay.has_initial_vbat ? ctx->replay.initial_vbat_v
-                                                                    : 0.0f,
-                                       ctx->replay.has_initial_ibat ? ctx->replay.initial_ibat_a
-                                                                    : 0.0f,
-                                       ctx->replay.has_initial_vbat,
-                                       ctx->replay.has_initial_ibat, pre_idle_s) != 0)
-        return;
-    cp_get_state(ctx->sim.world, &ctx->sim.st);
-    printf("mt_app: REPLAY_BATTERY soc=%.3f vbat=%.2f ibat=%.2f cell_v_min=%.3f pre_idle_s=%.3f\n",
-           (double)ctx->replay.initial_soc,
-           (double)(ctx->replay.has_initial_vbat ? ctx->replay.initial_vbat_v : 0.0f),
-           (double)(ctx->replay.has_initial_ibat ? ctx->replay.initial_ibat_a : 0.0f),
-           (double)(ctx->replay.has_initial_cell_v_min ? ctx->replay.initial_cell_v_min_v
-                                                       : 0.0f),
-           (double)pre_idle_s);
+    {
+        const app_flight_replay_segment *seg =
+            app_flight_replay_segment_at(&ctx->replay, ctx->replay_segment);
+        int has_soc, has_vbat, has_ibat, has_cell;
+        float init_soc, init_vbat, init_ibat, init_cell;
+        if (seg) {
+            has_soc = seg->has_initial_soc;
+            has_vbat = seg->has_initial_vbat;
+            has_ibat = seg->has_initial_ibat;
+            has_cell = seg->has_initial_cell_v_min;
+            init_soc = seg->initial_soc;
+            init_vbat = seg->initial_vbat_v;
+            init_ibat = seg->initial_ibat_a;
+            init_cell = seg->initial_cell_v_min_v;
+        } else {
+            has_soc = ctx->replay.has_initial_soc;
+            has_vbat = ctx->replay.has_initial_vbat;
+            has_ibat = ctx->replay.has_initial_ibat;
+            has_cell = ctx->replay.has_initial_cell_v_min;
+            init_soc = ctx->replay.initial_soc;
+            init_vbat = ctx->replay.initial_vbat_v;
+            init_ibat = ctx->replay.initial_ibat_a;
+            init_cell = ctx->replay.initial_cell_v_min_v;
+        }
+        if (!has_soc)
+            return;
+        pre_idle_s = (float)MT_APP_SCEN_ARM_TICKS / (float)MT_TICK_HZ;
+        if (cp_world_restore_battery_state(ctx->sim.world, init_soc,
+                                           has_vbat ? init_vbat : 0.0f,
+                                           has_ibat ? init_ibat : 0.0f, has_vbat, has_ibat,
+                                           pre_idle_s) != 0)
+            return;
+        cp_get_state(ctx->sim.world, &ctx->sim.st);
+        printf("mt_app: REPLAY_BATTERY soc=%.3f vbat=%.2f ibat=%.2f cell_v_min=%.3f "
+               "pre_idle_s=%.3f segment=%d\n",
+               (double)init_soc, (double)(has_vbat ? init_vbat : 0.0f),
+               (double)(has_ibat ? init_ibat : 0.0f), (double)(has_cell ? init_cell : 0.0f),
+               (double)pre_idle_s, ctx->replay_segment + 1);
+    }
 }
 
 static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
@@ -5379,6 +5410,15 @@ static void app_flight_log_fill_replay_info(const app_ctx *ctx, app_flight_log_i
     info->replay_end_reason = ctx->replay.source_end_reason;
     info->replay_duration_ms = ctx->replay.duration_ms;
     info->replay_source_autotest = ctx->replay.source_autotest;
+    info->replay_source_segments = ctx->replay.segment_count;
+    {
+        int si;
+        int n = ctx->replay.segment_count;
+        if (n > APP_FLIGHT_LOG_MAX_SEGMENTS)
+            n = APP_FLIGHT_LOG_MAX_SEGMENTS;
+        for (si = 0; si < n; si++)
+            info->replay_source_segment_sha256[si] = ctx->replay.segments[si].sha256;
+    }
 }
 
 #ifdef MT_FC_BACKEND_BETAFLIGHT
@@ -5597,7 +5637,9 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
             app_flight_log_begin_flight(ctx);
             if (ctx->replay_active && !ctx->replay_done) {
                 ctx->replay_arm_tick = ctx->sim.tick_count;
-                printf("mt_app: REPLAY_START t_ms=0 source_session=%s rows=%llu duration_ms=%llu\n",
+                printf("mt_app: REPLAY_START segment=%d segments=%d t_ms=0 source_session=%s "
+                       "rows=%llu duration_ms=%llu\n",
+                       ctx->replay_segment + 1, ctx->replay.segment_count,
                        ctx->replay.session_local, (unsigned long long)ctx->replay.rows,
                        (unsigned long long)ctx->replay.duration_ms);
             }
@@ -5608,11 +5650,10 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
             /* T-212: системный force disarm (crash/respawn/restart) не
              * завершает сессию полёта; событие respawn остаётся в логе,
              * строки CSV продолжаются (armed=0) без разрыва t_ms. */
-        } else if (ctx->replay_active && !ctx->replay_done && ctx->flog.flight_open &&
-                   !ctx->replay_source_ended) {
+        } else if (ctx->replay_active && !ctx->replay_done && ctx->flog.flight_open) {
             /* T-212: промежуточный armed=0 источника (crash/respawn/rearm в
-             * новых BF-логах) — не завершение replay; полёт остаётся открытым
-             * до исчерпания source-span, строки продолжаются с armed=0. */
+             * новых BF-логах) и конец source-span сегмента не завершают полёт
+             * здесь; завершение/переход сегмента — после сэмплирования ниже. */
         } else {
             app_flight_log_sample_tick(ctx);
             if (ctx->replay_active && !ctx->replay_done) {
@@ -5637,22 +5678,58 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
                       (ctx->force_disarm_active || (ctx->replay_active && !ctx->replay_done))))
         app_flight_log_sample_tick(ctx);
     ctx->flog_arm_prev = armed_now;
-    /* T-212: явное завершение replay по исчерпанию source-span, даже если
-     * FC остался force-disarmed после crash (нет спада ARMED). */
-    if (ctx->replay_active && !ctx->replay_done && ctx->replay_source_ended &&
-        ctx->flog.flight_open) {
-        const char *reason =
-            ctx->replay.source_end_reason[0] ? ctx->replay.source_end_reason : "disarm";
-        if (ctx->replay.has_pause)
-            app_flight_log_event(&ctx->flog, "pause", NULL);
-        printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu rows=%llu\n",
-               reason, ctx->replay.session_local,
-               (unsigned long long)ctx->replay.duration_ms,
-               (unsigned long long)ctx->replay.rows);
-        ctx->replay_done = 1;
-        (void)app_flight_log_end_active(ctx, reason, 0);
-        if (ctx->replay_done)
+    /* T-212: явное завершение replay по исчерпанию source-span сегмента
+     * (в т.ч. если FC остался force-disarmed после crash — нет спада ARMED).
+     * Multi-segment: не последний сегмент закрывается как restart (flight_2.csv,
+     * t_ms=0 после reset/restart), последний — end_reason источника. */
+    if (ctx->replay_active && !ctx->replay_done && ctx->replay_source_ended) {
+        const app_flight_replay_segment *seg =
+            app_flight_replay_segment_at(&ctx->replay, ctx->replay_segment);
+        int is_last = (ctx->replay_segment + 1 >= ctx->replay.segment_count);
+        if (!is_last) {
+            const char *sreason = (seg && seg->end_reason[0]) ? seg->end_reason : "restart";
+            if (ctx->flog.flight_open) {
+                if (seg && seg->has_pause)
+                    app_flight_log_event(&ctx->flog, "pause", NULL);
+                printf("mt_app: REPLAY_SEGMENT_END segment=%d segments=%d reason=%s "
+                       "rows=%llu duration_ms=%llu\n",
+                       ctx->replay_segment + 1, ctx->replay.segment_count, sreason,
+                       (unsigned long long)(seg ? seg->rows : 0),
+                       (unsigned long long)(seg ? seg->duration_ms : 0));
+                (void)app_flight_log_end_active(ctx, sreason, 1);
+            }
+            ctx->replay_segment++;
+            ctx->replay_source_ended = 0u;
+            app_reset_flight(ctx);
+            printf("mt_app: REPLAY_SEGMENT_START segment=%d segments=%d source_session=%s\n",
+                   ctx->replay_segment + 1, ctx->replay.segment_count,
+                   ctx->replay.session_local);
+        } else {
+            const char *reason =
+                (seg && seg->end_reason[0])
+                    ? seg->end_reason
+                    : (ctx->replay.source_end_reason[0] ? ctx->replay.source_end_reason
+                                                        : "disarm");
+            if (ctx->flog.flight_open) {
+                if (seg && seg->has_pause)
+                    app_flight_log_event(&ctx->flog, "pause", NULL);
+                printf("mt_app: REPLAY_SEGMENT_END segment=%d segments=%d reason=%s "
+                       "rows=%llu duration_ms=%llu\n",
+                       ctx->replay_segment + 1, ctx->replay.segment_count, reason,
+                       (unsigned long long)(seg ? seg->rows : 0),
+                       (unsigned long long)(seg ? seg->duration_ms : 0));
+                printf("mt_app: REPLAY_END reason=%s source_session=%s duration_ms=%llu "
+                       "rows=%llu\n",
+                       reason, ctx->replay.session_local,
+                       (unsigned long long)ctx->replay.duration_ms,
+                       (unsigned long long)ctx->replay.rows);
+                ctx->replay_done = 1;
+                (void)app_flight_log_end_active(ctx, reason, 0);
+            } else {
+                ctx->replay_done = 1;
+            }
             ctx->quit_requested = 1;
+        }
     }
 }
 
@@ -5680,7 +5757,8 @@ static void app_reset_flight(app_ctx *ctx) {
     ctx->force_disarm_active = 0u;
     ctx->rearm_low_until = 0u;
     /* T-212: replay-маркеры сбрасываются при restart, состояние АКБ replay
-     * применяется повторно (исходные метаданные сохраняются). */
+     * применяется повторно (исходные метаданные сохраняются). Индекс активного
+     * replay-сегмента задаётся вызывающей стороной (переход между сегментами). */
     ctx->replay_done = 0;
     ctx->replay_source_ended = 0u;
     ctx->replay_arm_tick = 0u;
@@ -7382,10 +7460,13 @@ int main(int argc, char **argv) {
         }
         ctx.replay_active = 1;
         printf("mt_app: REPLAY_LOAD path=%s source_session=%s backend=%s rows=%llu "
-               "duration_ms=%llu sample_rate_hz=%d end_reason=%s pause=%d sha256=%s\n",
+               "duration_ms=%llu duration_ms_total=%llu segments=%d sample_rate_hz=%d "
+               "end_reason=%s pause=%d sha256=%s\n",
                ctx.replay.source_dir, ctx.replay.session_local, ctx.replay.backend,
                (unsigned long long)ctx.replay.rows,
-               (unsigned long long)ctx.replay.duration_ms, ctx.replay.sample_rate_hz,
+               (unsigned long long)ctx.replay.duration_ms,
+               (unsigned long long)ctx.replay.duration_ms_total,
+               ctx.replay.segment_count, ctx.replay.sample_rate_hz,
                ctx.replay.source_end_reason, ctx.replay.has_pause,
                ctx.replay.source_sha256);
         if (!o->preset_path) {
@@ -7531,18 +7612,26 @@ int main(int argc, char **argv) {
             uint64_t div = (uint64_t)MT_TICK_HZ / 1000u;
             uint64_t sim_ticks;
             uint64_t fr;
+            int rsi;
             if (div == 0u)
                 div = 8u;
-            sim_ticks = (uint64_t)MT_APP_SCEN_ARM_TICKS +
-                        ctx.replay.duration_ms * div + (uint64_t)MT_TICK_HZ;
+            sim_ticks = (uint64_t)MT_TICK_HZ;
+            for (rsi = 0; rsi < ctx.replay.segment_count; rsi++) {
+                const app_flight_replay_segment *rseg =
+                    app_flight_replay_segment_at(&ctx.replay, rsi);
+                uint64_t span = rseg ? rseg->duration_ms : 0u;
+                sim_ticks += (uint64_t)MT_APP_SCEN_ARM_TICKS + span * div;
+            }
+            if (sim_ticks < (uint64_t)MT_APP_SCEN_ARM_TICKS)
+                sim_ticks = (uint64_t)MT_APP_SCEN_ARM_TICKS;
             fr = (sim_ticks * 60u + (uint64_t)MT_TICK_HZ - 1u) / (uint64_t)MT_TICK_HZ;
             if (fr < 120u)
                 fr = 120u;
             if (fr > 10000000u)
                 fr = 10000000u;
             o->frames = (int)fr;
-            printf("mt_app: REPLAY_FRAMES frames=%d duration_ms=%llu\n", o->frames,
-                   (unsigned long long)ctx.replay.duration_ms);
+            printf("mt_app: REPLAY_FRAMES frames=%d duration_ms=%llu segments=%d\n", o->frames,
+                   (unsigned long long)ctx.replay.duration_ms, ctx.replay.segment_count);
         } else if (o->scenario != SCEN_NONE)
             o->frames = scenario_default_frames(o->scenario);
         else if (o->headless)

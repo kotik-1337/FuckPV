@@ -20,6 +20,7 @@ extern "C" {
 
 #define APP_FLIGHT_REPLAY_PATH_MAX 1200
 #define APP_FLIGHT_REPLAY_COL_MAX 1024
+#define APP_FLIGHT_REPLAY_MAX_SEGMENTS 64
 
 typedef struct {
     uint32_t t_ms;
@@ -29,6 +30,30 @@ typedef struct {
     uint16_t rc_r;
     uint8_t armed;
 } app_flight_replay_sample;
+
+/* T-212: один сегмент multi-segment сессии (flight.csv, flight_2.csv, ...). */
+typedef struct {
+    char csv_path[APP_FLIGHT_REPLAY_PATH_MAX];
+    char csv_name[32];
+    char sha256[65];
+    uint64_t rows;
+    uint64_t base_ms;     /* t_ms первой строки сегмента */
+    uint64_t last_ms;     /* t_ms последней строки сегмента */
+    uint64_t duration_ms; /* last_ms - base_ms (фактический span данных) */
+    char end_reason[32];  /* reason из event=end сегмента (или meta для последнего) */
+    int has_pause;
+    int has_initial_soc;
+    int has_initial_vbat;
+    int has_initial_ibat;
+    int has_initial_cell_v_min;
+    float initial_soc;
+    float initial_vbat_v;
+    float initial_ibat_a;
+    float initial_cell_v_min_v;
+    app_flight_replay_sample *samples;
+    size_t sample_count;
+    size_t sample_cap;
+} app_flight_replay_segment;
 
 typedef struct {
     char source_dir[APP_FLIGHT_REPLAY_PATH_MAX];
@@ -43,9 +68,10 @@ typedef struct {
     char source_sha256[65];
     char source_meta_sha256[65];
     uint64_t seed;
-    uint64_t duration_ms;   /* из meta (или last_ms, если meta нет) */
-    uint64_t last_ms;       /* последний t_ms строки CSV */
-    uint64_t rows;
+    uint64_t duration_ms;   /* T-212: сумма duration_ms сегментов (совместимо для 1 сегмента) */
+    uint64_t duration_ms_total;
+    uint64_t last_ms;       /* последний t_ms последнего сегмента */
+    uint64_t rows;          /* суммаренное число RC-строк всех сегментов */
     int sample_rate_hz;
     int source_autotest;
     int has_pause;
@@ -61,6 +87,10 @@ typedef struct {
     float initial_vbat_v;       /* В, сборка */
     float initial_ibat_a;       /* А, ток разряда */
     float initial_cell_v_min_v; /* В, ячейка */
+    /* T-212: сегменты в порядке flight.csv, flight_2.csv, ... */
+    int segment_count;
+    app_flight_replay_segment *segments;
+    /* Совместимость single-segment: алиас samples сегмента 0 (не освобождать отдельно). */
     app_flight_replay_sample *samples;
     size_t sample_count;
     size_t sample_cap;
@@ -72,8 +102,16 @@ typedef struct {
 int app_flight_replay_load(app_flight_replay *rp, const char *path, char *err, size_t err_cap);
 void app_flight_replay_free(app_flight_replay *rp);
 
-/* Последняя RC-строка с t_ms <= запрошенного (NULL до первой строки). */
+/* Последняя RC-строка с t_ms <= запрошенного (NULL до первой строки).
+ * Совместимость: для multi-segment это таймлайн первого сегмента; для воспроизведения
+ * сегмента используйте app_flight_replay_at_segment(). */
 const app_flight_replay_sample *app_flight_replay_at(const app_flight_replay *rp, uint64_t t_ms);
+
+/* T-212: доступ к сегментам multi-segment сессии. */
+const app_flight_replay_segment *app_flight_replay_segment_at(const app_flight_replay *rp,
+                                                              int segment_index);
+const app_flight_replay_sample *app_flight_replay_at_segment(const app_flight_replay *rp,
+                                                             int segment_index, uint64_t t_ms);
 
 /* Сопоставить путь ресурса из BF-лога (например
  * ".../betaflight/presets/drone_5_racing.json" или ".../levels/bando/bando.mtlvl")

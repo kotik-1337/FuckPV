@@ -158,6 +158,51 @@ static void fl_json_str(FILE *f, const char *s) {
     fputc('"', f);
 }
 
+/* T-212: имя CSV/BBI сегмента по 1-based индексу. */
+static void fl_segment_csv_name(int index, char *out, size_t cap) {
+    if (!out || cap == 0u)
+        return;
+    if (index <= 1)
+        snprintf(out, cap, "flight.csv");
+    else
+        snprintf(out, cap, "flight_%d.csv", index);
+}
+
+static void fl_segment_bbl_name(const app_flight_log *fl, int index, char *out, size_t cap) {
+    if (!out || cap == 0u)
+        return;
+    out[0] = '\0';
+    if (!fl || !fl->cfg.blackbox_enabled)
+        return;
+    if (index <= 1)
+        snprintf(out, cap, "flight.bbl");
+    else
+        snprintf(out, cap, "flight_%d.bbl", index);
+}
+
+/* T-212: фиксируем факт завершения сегмента (строки/длительность/причина/BBL/SHA). */
+static void fl_segment_record(app_flight_log *fl, const char *reason, uint64_t duration_ms) {
+    app_flight_log_segment_info *seg;
+    int idx;
+    if (!fl || !fl->session_open)
+        return;
+    idx = fl->segment_index;
+    if (idx < 1 || idx > APP_FLIGHT_LOG_MAX_SEGMENTS)
+        return;
+    seg = &fl->segments_detail[idx - 1];
+    memset(seg, 0, sizeof(*seg));
+    seg->valid = 1;
+    seg->index = idx;
+    fl_segment_csv_name(idx, seg->csv_file, sizeof(seg->csv_file));
+    fl_segment_bbl_name(fl, idx, seg->bbl_file, sizeof(seg->bbl_file));
+    seg->rows = fl->rows_segment;
+    seg->duration_ms = duration_ms;
+    snprintf(seg->end_reason, sizeof(seg->end_reason), "%s", reason ? reason : "end");
+    if (fl->replay_source_segment_sha256[idx - 1][0])
+        snprintf(seg->replay_source_sha256, sizeof(seg->replay_source_sha256), "%s",
+                 fl->replay_source_segment_sha256[idx - 1]);
+}
+
 void app_flight_log_init(app_flight_log *fl, const app_flight_log_cfg *cfg) {
     if (!fl)
         return;
@@ -211,6 +256,17 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
                 (unsigned long long)fl->replay_duration_ms);
         fprintf(f, ",\n  \"replay_source_autotest\": %s",
                 fl->replay_source_autotest ? "true" : "false");
+        if (fl->replay_source_segments > 0) {
+            int si;
+            fprintf(f, ",\n  \"replay_source_segments\": %d", fl->replay_source_segments);
+            fprintf(f, ",\n  \"replay_source_sha256_segments\": [");
+            for (si = 0; si < fl->replay_source_segments; si++) {
+                if (si > 0)
+                    fprintf(f, ", ");
+                fl_json_str(f, fl->replay_source_segment_sha256[si]);
+            }
+            fprintf(f, "]");
+        }
         fprintf(f, ",\n");
     }
     fprintf(f, "  \"created_utc\": ");
@@ -276,6 +332,47 @@ static void fl_write_meta(app_flight_log *fl, int closed) {
     fprintf(f, ",\n  \"max_rows\": %llu,\n", (unsigned long long)fl->cfg.max_rows);
     fprintf(f, "  \"segments\": %d,\n", fl->segment_index);
     fprintf(f, "  \"rows_total\": %llu,\n", (unsigned long long)fl->rows_total);
+    {
+        uint64_t dur_total = 0u;
+        int si;
+        int nseg = fl->segment_index;
+        if (nseg > APP_FLIGHT_LOG_MAX_SEGMENTS)
+            nseg = APP_FLIGHT_LOG_MAX_SEGMENTS;
+        for (si = 0; si < nseg; si++) {
+            if (fl->segments_detail[si].valid)
+                dur_total += fl->segments_detail[si].duration_ms;
+        }
+        int first_seg = 1;
+        fprintf(f, "  \"duration_ms_total\": %llu,\n", (unsigned long long)dur_total);
+        fprintf(f, "  \"segments_detail\": [");
+        for (si = 0; si < nseg; si++) {
+            const app_flight_log_segment_info *seg = &fl->segments_detail[si];
+            if (!seg->valid)
+                continue;
+            if (!first_seg)
+                fprintf(f, ", ");
+            first_seg = 0;
+            fprintf(f, "\n    {\"index\": %d, \"csv_file\": ", seg->index);
+            fl_json_str(f, seg->csv_file);
+            fprintf(f, ", \"bbl_file\": ");
+            if (seg->bbl_file[0])
+                fl_json_str(f, seg->bbl_file);
+            else
+                fprintf(f, "null");
+            fprintf(f, ", \"rows\": %llu, \"duration_ms\": %llu, \"end_reason\": ",
+                    (unsigned long long)seg->rows, (unsigned long long)seg->duration_ms);
+            fl_json_str(f, seg->end_reason);
+            fprintf(f, ", \"closed\": true");
+            if (seg->replay_source_sha256[0]) {
+                fprintf(f, ", \"replay_source_sha256\": ");
+                fl_json_str(f, seg->replay_source_sha256);
+            }
+            fprintf(f, "}");
+        }
+        if (!first_seg)
+            fprintf(f, "\n  ");
+        fprintf(f, "],\n");
+    }
     fprintf(f, "  \"limit_reached\": %s,\n", fl->limit_reached ? "true" : "false");
     fprintf(f, "  \"closed\": %s,\n", closed ? "true" : "false");
     fprintf(f, "  \"closed_utc\": ");
@@ -332,6 +429,23 @@ int app_flight_log_session_begin(app_flight_log *fl, const app_flight_log_info *
         fl_copy(fl->replay_end_reason, sizeof(fl->replay_end_reason), info->replay_end_reason);
         fl->replay_duration_ms = info->replay_duration_ms;
         fl->replay_source_autotest = info->replay_source_autotest ? 1 : 0;
+        fl->replay_source_segments = info->replay_source_segments;
+        if (fl->replay_source_segments < 0)
+            fl->replay_source_segments = 0;
+        if (fl->replay_source_segments > APP_FLIGHT_LOG_MAX_SEGMENTS)
+            fl->replay_source_segments = APP_FLIGHT_LOG_MAX_SEGMENTS;
+        {
+            int si;
+            for (si = 0; si < APP_FLIGHT_LOG_MAX_SEGMENTS; si++)
+                fl->replay_source_segment_sha256[si][0] = '\0';
+            for (si = 0; si < fl->replay_source_segments; si++) {
+                if (info->replay_source_segment_sha256[si] &&
+                    info->replay_source_segment_sha256[si][0])
+                    fl_copy(fl->replay_source_segment_sha256[si],
+                            sizeof(fl->replay_source_segment_sha256[si]),
+                            info->replay_source_segment_sha256[si]);
+            }
+        }
     }
     for (attempt = 0; attempt < 100; attempt++) {
         if (attempt == 0)
@@ -354,6 +468,10 @@ int app_flight_log_session_begin(app_flight_log *fl, const app_flight_log_info *
     fl->session_open = 1;
     fl->segment_index = 0;
     fl->rows_total = 0u;
+    fl->rows_segment = 0u;
+    fl->segment_first_t_ms = 0u;
+    fl->segment_last_t_ms = 0u;
+    memset(fl->segments_detail, 0, sizeof(fl->segments_detail));
     fl->limit_reached = 0;
     fl->limit_warned = 0;
     fl_write_meta(fl, 0);
@@ -372,6 +490,8 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
         app_flight_log_segment_end(fl, "reopen");
     fl->segment_index++;
     fl->rows_segment = 0u;
+    fl->segment_first_t_ms = 0u;
+    fl->segment_last_t_ms = 0u;
     fl->limit_reached = 0;
     if (fl->segment_index == 1)
         snprintf(seg_name, sizeof(seg_name), "flight.csv");
@@ -415,6 +535,14 @@ int app_flight_log_segment_begin(app_flight_log *fl, const app_flight_log_row *i
                 (unsigned long long)fl->replay_duration_ms);
         fprintf(fl->fp, "# replay_source_autotest=%d\n",
                 fl->replay_source_autotest ? 1 : 0);
+        if (fl->replay_source_segments > 0)
+            fprintf(fl->fp, "# replay_source_segments=%d\n", fl->replay_source_segments);
+        fprintf(fl->fp, "# replay_segment=%d\n", fl->segment_index);
+        if (fl->segment_index >= 1 &&
+            fl->segment_index <= APP_FLIGHT_LOG_MAX_SEGMENTS &&
+            fl->replay_source_segment_sha256[fl->segment_index - 1][0])
+            fprintf(fl->fp, "# replay_source_segment_sha256=%s\n",
+                    fl->replay_source_segment_sha256[fl->segment_index - 1]);
     }
     fprintf(fl->fp, "# t_ms_origin=ARM\n");
     fprintf(fl->fp, "# backend=%s\n", fl->backend[0] ? fl->backend : "unknown");
@@ -565,6 +693,9 @@ int app_flight_log_sample(app_flight_log *fl, const app_flight_log_row *row) {
     if (fl->min_cell_v <= 0.0f || row->cell_v_min < fl->min_cell_v)
         fl->min_cell_v = row->cell_v_min;
     fl->last_soc = row->soc;
+    if (fl->rows_segment == 0u)
+        fl->segment_first_t_ms = row->t_ms;
+    fl->segment_last_t_ms = row->t_ms;
     fl->rows_segment++;
     fl->rows_total++;
     return 1;
@@ -594,6 +725,9 @@ void app_flight_log_segment_end(app_flight_log *fl, const char *reason) {
                 (unsigned long long)fl->rows_segment);
         fclose(fl->fp);
         fl->fp = NULL;
+        fl_segment_record(fl, reason, fl->segment_last_t_ms >= fl->segment_first_t_ms
+                                          ? fl->segment_last_t_ms - fl->segment_first_t_ms
+                                          : 0u);
     }
     fl->segment_open = 0;
 }
@@ -627,6 +761,16 @@ static int fl_materialize(app_flight_log *fl) {
         info.replay_end_reason = fl->p_replay_end_reason;
         info.replay_duration_ms = fl->p_replay_duration_ms;
         info.replay_source_autotest = fl->p_replay_source_autotest;
+        info.replay_source_segments = fl->p_replay_source_segments;
+        {
+            int si;
+            for (si = 0; si < APP_FLIGHT_LOG_MAX_SEGMENTS; si++) {
+                info.replay_source_segment_sha256[si] =
+                    fl->p_replay_source_segment_sha256[si][0]
+                        ? fl->p_replay_source_segment_sha256[si]
+                        : NULL;
+            }
+        }
         if (!app_flight_log_session_begin(fl, &info))
             return 0;
     }
@@ -718,6 +862,23 @@ int app_flight_log_flight_begin(app_flight_log *fl, const app_flight_log_info *i
                 info->replay_end_reason);
         fl->p_replay_duration_ms = info->replay_duration_ms;
         fl->p_replay_source_autotest = info->replay_source_autotest ? 1 : 0;
+        fl->p_replay_source_segments = info->replay_source_segments;
+        if (fl->p_replay_source_segments < 0)
+            fl->p_replay_source_segments = 0;
+        if (fl->p_replay_source_segments > APP_FLIGHT_LOG_MAX_SEGMENTS)
+            fl->p_replay_source_segments = APP_FLIGHT_LOG_MAX_SEGMENTS;
+        {
+            int si;
+            for (si = 0; si < APP_FLIGHT_LOG_MAX_SEGMENTS; si++)
+                fl->p_replay_source_segment_sha256[si][0] = '\0';
+            for (si = 0; si < fl->p_replay_source_segments; si++) {
+                if (info->replay_source_segment_sha256[si] &&
+                    info->replay_source_segment_sha256[si][0])
+                    fl_copy(fl->p_replay_source_segment_sha256[si],
+                            sizeof(fl->p_replay_source_segment_sha256[si]),
+                            info->replay_source_segment_sha256[si]);
+            }
+        }
     }
     if (fl->restart_pending && fl->session_open) {
         fl->pending_use_session = 1;
@@ -793,6 +954,7 @@ int app_flight_log_flight_end(app_flight_log *fl, uint64_t end_ms, const char *r
         if (fl->cfg.csv_enabled)
             app_flight_log_segment_end(fl, reason ? reason : "disarm");
         if (fl->session_open) {
+            fl_segment_record(fl, fl->end_reason, fl->flight_duration_ms);
             fl_write_meta(fl, 1);
             if (fl->cfg.csv_enabled)
                 printf("mt_app: FLIGHT_LOG path=%s rows=%llu segments=%d limit_reached=%d "
@@ -841,8 +1003,10 @@ int app_flight_log_flight_restart(app_flight_log *fl, uint64_t end_ms) {
             app_flight_log_event(fl, "restart", NULL);
             app_flight_log_segment_end(fl, "restart");
         }
-        if (fl->session_open)
+        if (fl->session_open) {
+            fl_segment_record(fl, "restart", fl->flight_duration_ms);
             fl_write_meta(fl, 0);
+        }
         fl->restart_pending = 1;
         saved = 1;
     } else {
@@ -866,8 +1030,10 @@ void app_flight_log_flight_discard(app_flight_log *fl, const char *reason) {
     if (fl->flight_saved) {
         if (fl->cfg.csv_enabled)
             app_flight_log_segment_end(fl, reason ? reason : "discard");
-        if (fl->session_open)
+        if (fl->session_open) {
+            fl_segment_record(fl, fl->end_reason, fl->flight_duration_ms);
             fl_write_meta(fl, 1);
+        }
     } else {
         fl_pending_free(fl);
         printf("mt_app: FLIGHT_LOG_DISCARD duration_ms=%llu min_ms=%u reason=%s\n",

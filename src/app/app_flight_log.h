@@ -30,6 +30,8 @@ extern "C" {
 #define APP_FLIGHT_LOG_TICK_HZ 8000u
 /* T-182: полёт короче 3 с симуляционного времени (ARM -> DISARM) не сохраняется. */
 #define APP_FLIGHT_LOG_MIN_FLIGHT_MS 3000u
+/* T-212: сегменты multi-segment сессии (flight.csv, flight_2.csv, ...). */
+#define APP_FLIGHT_LOG_MAX_SEGMENTS 64
 #define APP_FLIGHT_LOG_COLUMNS                                                                     \
     "t_ms,wall_time,wall_ms,rc_a,rc_e,rc_t,rc_r,roll,pitch,yaw,armed,status,m0,m1,m2,m3,"          \
     "dshot0,dshot1,dshot2,dshot3,vbat,ibat,cell_v_min,soc"
@@ -65,9 +67,24 @@ typedef struct {
     const char *replay_source_preset;  /* preset источника */
     const char *replay_source_level;   /* level источника */
     const char *replay_end_reason;     /* end_reason источника */
-    uint64_t replay_duration_ms;       /* duration_ms источника */
+    uint64_t replay_duration_ms;       /* duration_ms источника (сумма сегментов) */
     int replay_source_autotest;        /* autotest-флаг источника */
+    /* T-212: multi-segment источник — число сегментов и SHA-256 каждого CSV. */
+    int replay_source_segments;
+    const char *replay_source_segment_sha256[APP_FLIGHT_LOG_MAX_SEGMENTS];
 } app_flight_log_info;
+
+/* T-212: запись о сегменте для meta.json (segments_detail). */
+typedef struct {
+    int valid;
+    int index;                 /* 1-based номер сегмента */
+    char csv_file[32];         /* flight.csv / flight_2.csv ... */
+    char bbl_file[32];         /* flight.bbl / flight_2.bbl ... ("" если нет) */
+    uint64_t rows;             /* строк данных в сегменте */
+    uint64_t duration_ms;      /* длительность сегмента (end - start, мс) */
+    char end_reason[32];
+    char replay_source_sha256[65]; /* SHA-256 source-сегмента при replay */
+} app_flight_log_segment_info;
 
 typedef struct {
     uint64_t t_ms;          /* сим-время с начала полёта, мс */
@@ -107,6 +124,9 @@ typedef struct {
     int open_failed;
     uint64_t rows_total;
     uint64_t rows_segment;
+    uint64_t segment_first_t_ms;
+    uint64_t segment_last_t_ms;
+    app_flight_log_segment_info segments_detail[APP_FLIGHT_LOG_MAX_SEGMENTS];
     int tz_offset_min;
     uint64_t wall_start_ms;
     char created_utc[32];
@@ -167,6 +187,8 @@ typedef struct {
     char replay_end_reason[32];
     uint64_t replay_duration_ms;
     int replay_source_autotest;
+    int replay_source_segments;
+    char replay_source_segment_sha256[APP_FLIGHT_LOG_MAX_SEGMENTS][65];
     int p_replay;
     char p_replay_of[1300];
     char p_replay_session[64];
@@ -179,6 +201,8 @@ typedef struct {
     char p_replay_end_reason[32];
     uint64_t p_replay_duration_ms;
     int p_replay_source_autotest;
+    int p_replay_source_segments;
+    char p_replay_source_segment_sha256[APP_FLIGHT_LOG_MAX_SEGMENTS][65];
 } app_flight_log;
 
 void app_flight_log_cfg_init(app_flight_log_cfg *cfg);

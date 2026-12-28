@@ -572,6 +572,259 @@ int main(void) {
         T_RMDIR(lroot);
     }
 
+    /* 9) T-212: multi-segment сессия: flight.csv + flight_2.csv, meta duration_ms
+     *    последнего сегмента, rows_total/segments; старый загрузчик читал только
+     *    flight.csv и терял второй сегмент/длительность. */
+    {
+        char mdir[320];
+        char m1[400];
+        char m2[400];
+        char mmeta[400];
+        char sha1[65];
+        char sha2[65];
+        const char *M1 =
+            "# format_version=1\n"
+            "# backend=betaflight\n"
+            "# event=start segment=1\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed,status,vbat,ibat,cell_v_min,soc\n"
+            "0,1500,1500,1000,1500,1,0x00000015,25.00,1.0,4.100,1.000\n"
+            "1,1501,1500,1010,1500,1,0x00000015,24.99,1.0,4.099,0.999\n"
+            "2,1502,1500,1020,1500,1,0x00000015,24.98,1.0,4.098,0.998\n"
+            "3,1503,1500,1030,1500,1,0x00000015,24.97,1.0,4.097,0.997\n"
+            "4,1504,1500,1040,1500,1,0x00000015,24.96,1.0,4.096,0.996\n"
+            "# event=pause\n"
+            "# event=end reason=restart rows=5\n";
+        const char *M2 =
+            "# format_version=1\n"
+            "# backend=betaflight\n"
+            "# event=start segment=2\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed,status,vbat,ibat,cell_v_min,soc\n"
+            "0,1600,1500,1200,1500,1,0x00000015,24.50,2.0,4.000,0.950\n"
+            "1,1601,1500,1200,1500,1,0x00000015,24.49,2.0,3.999,0.949\n"
+            "2,1602,1500,1200,1500,1,0x00000015,24.48,2.0,3.998,0.948\n"
+            "# event=end reason=disarm rows=3\n";
+        const char *MMETA =
+            "{\n"
+            "  \"format_version\": 1,\n"
+            "  \"session_local\": \"20261228-120000\",\n"
+            "  \"backend\": \"betaflight\",\n"
+            "  \"preset\": \"C:/bf/presets/drone_7_racing.json\",\n"
+            "  \"level\": \"C:/bf/levels/bando/bando.mtlvl\",\n"
+            "  \"duration_ms\": 2,\n"
+            "  \"end_reason\": \"disarm\",\n"
+            "  \"rows_total\": 8,\n"
+            "  \"segments\": 2,\n"
+            "  \"closed\": true\n"
+            "}\n";
+        const app_flight_replay_segment *sg0;
+        const app_flight_replay_segment *sg1;
+        const app_flight_replay_sample *s;
+        snprintf(mdir, sizeof(mdir), "%s/session_multi", root);
+        T_MKDIR(mdir);
+        snprintf(m1, sizeof(m1), "%s/flight.csv", mdir);
+        snprintf(m2, sizeof(m2), "%s/flight_2.csv", mdir);
+        snprintf(mmeta, sizeof(mmeta), "%s/meta.json", mdir);
+        CHECK(write_text(m1, M1), "multi: write flight.csv");
+        CHECK(write_text(m2, M2), "multi: write flight_2.csv");
+        CHECK(write_text(mmeta, MMETA), "multi: write meta");
+        CHECK(app_flight_replay_sha256_file(m1, sha1) == 0, "multi: sha seg1");
+        CHECK(app_flight_replay_sha256_file(m2, sha2) == 0, "multi: sha seg2");
+        memset(&rp, 0, sizeof(rp));
+        err[0] = '\0';
+        CHECK(app_flight_replay_load(&rp, mdir, err, sizeof(err)) == 0,
+              "multi: load session dir");
+        CHECK(rp.segment_count == 2, "multi: segment_count=2");
+        CHECK(rp.rows == 8u, "multi: rows total=8");
+        CHECK(rp.last_ms == 2u, "multi: last_ms last segment=2");
+        CHECK(rp.duration_ms_total == 6u, "multi: duration total=4+2");
+        CHECK(rp.duration_ms == 6u, "multi: duration_ms total");
+        CHECK(strcmp(rp.source_sha256, sha1) == 0, "multi: top sha first segment");
+        CHECK(strcmp(rp.source_end_reason, "disarm") == 0, "multi: end_reason meta");
+        CHECK(rp.has_pause == 1, "multi: pause any segment");
+        sg0 = app_flight_replay_segment_at(&rp, 0);
+        sg1 = app_flight_replay_segment_at(&rp, 1);
+        CHECK(sg0 && sg1 && app_flight_replay_segment_at(&rp, 2) == NULL,
+              "multi: segment_at range");
+        CHECK(sg0 && strcmp(sg0->csv_name, "flight.csv") == 0 &&
+                  strcmp(sg0->sha256, sha1) == 0,
+              "multi: seg1 name/sha");
+        CHECK(sg0 && sg0->rows == 5u && sg0->base_ms == 0u && sg0->last_ms == 4u &&
+                  sg0->duration_ms == 4u,
+              "multi: seg1 rows/span");
+        CHECK(sg0 && strcmp(sg0->end_reason, "restart") == 0 && sg0->has_pause == 1,
+              "multi: seg1 end_reason/pause");
+        CHECK(sg0 && sg0->has_initial_soc == 1 && sg0->initial_soc > 0.999f &&
+                  sg0->initial_vbat_v > 24.99f,
+              "multi: seg1 initial battery");
+        CHECK(sg1 && strcmp(sg1->csv_name, "flight_2.csv") == 0 &&
+                  strcmp(sg1->sha256, sha2) == 0 && strcmp(sg1->sha256, sha1) != 0,
+              "multi: seg2 name/sha");
+        CHECK(sg1 && sg1->rows == 3u && sg1->base_ms == 0u && sg1->last_ms == 2u &&
+                  sg1->duration_ms == 2u,
+              "multi: seg2 rows/span");
+        CHECK(sg1 && strcmp(sg1->end_reason, "disarm") == 0 && sg1->has_pause == 0,
+              "multi: seg2 end_reason/pause");
+        CHECK(sg1 && sg1->has_initial_soc == 1 && sg1->initial_soc > 0.949f &&
+                  sg1->initial_soc < 0.951f && sg1->initial_vbat_v > 24.49f &&
+                  sg1->initial_vbat_v < 24.51f && sg1->initial_ibat_a > 1.99f &&
+                  sg1->initial_ibat_a < 2.01f,
+              "multi: seg2 initial battery");
+        s = app_flight_replay_at_segment(&rp, 0, 2u);
+        CHECK(s != NULL && s->rc_a == 1502 && s->rc_t == 1020, "multi: seg1 t=2");
+        s = app_flight_replay_at_segment(&rp, 0, 99u);
+        CHECK(s != NULL && s->rc_a == 1504, "multi: seg1 clamp own last");
+        s = app_flight_replay_at_segment(&rp, 1, 0u);
+        CHECK(s != NULL && s->rc_a == 1600 && s->rc_t == 1200, "multi: seg2 t=0");
+        s = app_flight_replay_at_segment(&rp, 1, 99u);
+        CHECK(s != NULL && s->rc_a == 1602, "multi: seg2 clamp own last");
+        s = app_flight_replay_at(&rp, 2u);
+        CHECK(s != NULL && s->rc_a == 1502, "multi: legacy at() uses first segment");
+        s = app_flight_replay_at(&rp, 50u);
+        CHECK(s != NULL && s->rc_a == 1504, "multi: legacy at() no cross-segment mix");
+        app_flight_replay_free(&rp);
+        remove_file(m1);
+        remove_file(m2);
+        remove_file(mmeta);
+        T_RMDIR(mdir);
+    }
+
+    /* 9b) T-212: stale-tail — meta duration_ms больше фактического span CSV
+     *     (как 104346 при чтении только первого сегмента) не замораживает
+     *     последний RC-сэмпл и не растягивает duration. */
+    {
+        char tdir[320];
+        char tcsv[400];
+        char tmeta[400];
+        const char *TCSV =
+            "# backend=betaflight\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed\n"
+            "0,1500,1500,1000,1500,1\n"
+            "1,1501,1500,1010,1500,1\n"
+            "2,1502,1500,1020,1500,1\n"
+            "3,1503,1500,1030,1500,1\n"
+            "# event=end reason=disarm rows=4\n";
+        const char *TMETA =
+            "{\n"
+            "  \"session_local\": \"tail\",\n"
+            "  \"duration_ms\": 10,\n"
+            "  \"rows_total\": 4,\n"
+            "  \"end_reason\": \"disarm\"\n"
+            "}\n";
+        snprintf(tdir, sizeof(tdir), "%s/session_tail", root);
+        T_MKDIR(tdir);
+        snprintf(tcsv, sizeof(tcsv), "%s/flight.csv", tdir);
+        snprintf(tmeta, sizeof(tmeta), "%s/meta.json", tdir);
+        CHECK(write_text(tcsv, TCSV), "tail: write csv");
+        CHECK(write_text(tmeta, TMETA), "tail: write meta");
+        memset(&rp, 0, sizeof(rp));
+        err[0] = '\0';
+        CHECK(app_flight_replay_load(&rp, tdir, err, sizeof(err)) == 0, "tail: load");
+        CHECK(rp.rows == 4u, "tail: rows=4");
+        CHECK(rp.last_ms == 3u, "tail: last_ms=3");
+        CHECK(rp.duration_ms == 3u && rp.duration_ms_total == 3u,
+              "tail: duration limited to actual CSV span (no stale tail)");
+        CHECK(app_flight_replay_at_segment(&rp, 0, 9u) != NULL &&
+                  app_flight_replay_at_segment(&rp, 0, 9u)->rc_a == 1503,
+              "tail: sample at 9 clamps within data");
+        app_flight_replay_free(&rp);
+        remove_file(tcsv);
+        remove_file(tmeta);
+        T_RMDIR(tdir);
+    }
+
+    /* 9c) T-212: multi-segment replay-маркировка CR-лога: replay_source_segments,
+     *     replay_source_sha256_segments, per-segment replay_segment/source SHA. */
+    {
+        char lroot[256];
+        char ldir[1300];
+        char lcsv1[1400];
+        char lcsv2[1400];
+        char lmeta[1400];
+        app_flight_log fl;
+        app_flight_log_cfg cfg;
+        app_flight_log_info info;
+        app_flight_log_row row;
+        int i;
+        const char *SHA1 = "1111111111111111111111111111111111111111111111111111111111111111";
+        const char *SHA2 = "2222222222222222222222222222222222222222222222222222222222222222";
+        snprintf(lroot, sizeof(lroot), "replay_multi_log_%u", (unsigned)rand());
+        memset(&info, 0, sizeof(info));
+        info.backend = "cleanroom";
+        info.preset = "presets/drone_7_racing.json";
+        info.level = "levels/bando/bando.mtlvl";
+        info.seed = 1u;
+        info.app_version = "0.1.0";
+        info.git_commit = "cleanroomcommit";
+        info.replay = 1;
+        info.replay_of = "betaflight/logs/20261228-120000";
+        info.replay_session = "20261228-120000";
+        info.replay_backend = "betaflight";
+        info.replay_source_commit = "abcdef123456";
+        info.replay_source_sha256 = SHA1;
+        info.replay_source_meta_sha256 = "3333333333333333333333333333333333333333333333333333333333333333";
+        info.replay_source_preset = "C:/bf/presets/drone_7_racing.json";
+        info.replay_source_level = "C:/bf/levels/bando/bando.mtlvl";
+        info.replay_end_reason = "disarm";
+        info.replay_duration_ms = 6u;
+        info.replay_source_autotest = 0;
+        info.replay_source_segments = 2;
+        info.replay_source_segment_sha256[0] = SHA1;
+        info.replay_source_segment_sha256[1] = SHA2;
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.root = lroot;
+        app_flight_log_init(&fl, &cfg);
+        memset(&row, 0, sizeof(row));
+        row.rc_a = 1500;
+        row.rc_e = 1500;
+        row.rc_t = 1000;
+        row.rc_r = 1500;
+        row.armed = 1;
+        row.vbat = 25.0f;
+        row.cell_v_min = 4.1f;
+        row.soc = 1.0f;
+        CHECK(app_flight_log_flight_begin(&fl, &info, &row) == 1, "rm: begin1");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = row;
+            r.t_ms = (uint64_t)i;
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_restart(&fl, 3500u) == 1, "rm: restart");
+        row.rc_a = 1600;
+        CHECK(app_flight_log_flight_begin(&fl, &info, &row) == 1, "rm: begin2");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = row;
+            r.t_ms = (uint64_t)i;
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_end(&fl, 4000u, "disarm") == 1, "rm: end2");
+        snprintf(ldir, sizeof(ldir), "%s", fl.session_dir);
+        snprintf(lcsv1, sizeof(lcsv1), "%s/flight.csv", ldir);
+        snprintf(lcsv2, sizeof(lcsv2), "%s/flight_2.csv", ldir);
+        snprintf(lmeta, sizeof(lmeta), "%s/meta.json", ldir);
+        app_flight_log_close(&fl);
+        CHECK(file_contains(lmeta, "\"replay_source_segments\": 2"), "rm: meta source segments");
+        CHECK(file_contains(lmeta, "\"replay_source_sha256_segments\": [\"1111"),
+              "rm: meta source shas");
+        CHECK(file_contains(lmeta, "\"replay_source_sha256\": \"11111111"),
+              "rm: detail seg1 source sha");
+        CHECK(file_contains(lmeta, "\"replay_source_sha256\": \"22222222"),
+              "rm: detail seg2 source sha");
+        CHECK(file_contains(lcsv1, "# replay_segment=1"), "rm: csv1 replay_segment=1");
+        CHECK(file_contains(lcsv1, "# replay_source_segment_sha256=1111111111111111"),
+              "rm: csv1 segment sha");
+        CHECK(file_contains(lcsv2, "# replay_segment=2"), "rm: csv2 replay_segment=2");
+        CHECK(file_contains(lcsv2, "# replay_source_segment_sha256=2222222222222222"),
+              "rm: csv2 segment sha");
+        CHECK(file_contains(lcsv2, "# replay_source_segments=2"), "rm: csv2 source segments");
+        remove_file(lcsv1);
+        remove_file(lcsv2);
+        remove_file(lmeta);
+        T_RMDIR(ldir);
+        T_RMDIR(lroot);
+    }
+
     remove_file(csv);
     remove_file(meta_path);
     T_RMDIR(sess);

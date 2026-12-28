@@ -792,6 +792,70 @@ int main(void) {
         remove_root(root);
     }
 
+    /* 15) T-212: multi-segment restart: per-segment rows/duration/end_reason,
+     *     rows_total, duration_ms_total, segments_detail, BBL-имена. */
+    {
+        char root[400];
+        char dir[1300];
+        char csv1[1400];
+        char csv2[1400];
+        char meta[1400];
+        app_flight_log_info inf;
+        app_flight_log_row first;
+        snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
+        memset(&inf, 0, sizeof(inf));
+        inf.backend = "cleanroom";
+        inf.preset = "p";
+        inf.level = "l";
+        inf.app_version = "0.1.0";
+        inf.git_commit = "abc";
+        app_flight_log_cfg_init(&cfg);
+        cfg.enabled = 1;
+        cfg.csv_enabled = 1;
+        cfg.blackbox_enabled = 1;
+        cfg.root = root;
+        app_flight_log_init(&fl, &cfg);
+        first = make_row(0u);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "ms: begin1");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        CHECK(app_flight_log_flight_restart(&fl, 3500u) == 1, "ms: restart1");
+        snprintf(csv1, sizeof(csv1), "%s/flight.csv", fl.session_dir);
+        snprintf(dir, sizeof(dir), "%s", fl.session_dir);
+        CHECK(app_flight_log_flight_begin(&fl, &inf, &first) == 1, "ms: begin2");
+        for (i = 1; i <= 3000; i++) {
+            app_flight_log_row r = make_row((uint64_t)i);
+            (void)app_flight_log_flight_sample(&fl, &r);
+        }
+        snprintf(csv2, sizeof(csv2), "%s/flight_2.csv", fl.session_dir);
+        snprintf(meta, sizeof(meta), "%s/meta.json", fl.session_dir);
+        CHECK(app_flight_log_flight_end(&fl, 4000u, "disarm") == 1, "ms: end2");
+        CHECK(file_contains(csv1, "# event=end reason=restart rows=3001"), "ms: seg1 end event");
+        CHECK(file_contains(csv2, "# event=start segment=2"), "ms: seg2 start event");
+        CHECK(file_contains(csv2, "# event=end reason=disarm rows=3001"), "ms: seg2 end event");
+        CHECK(count_data_rows(csv1) == 3001, "ms: seg1 data rows");
+        CHECK(count_data_rows(csv2) == 3001, "ms: seg2 data rows");
+        CHECK(file_contains(meta, "\"segments\": 2"), "ms: meta segments=2");
+        CHECK(file_contains(meta, "\"rows_total\": 6002"), "ms: meta rows_total");
+        CHECK(file_contains(meta, "\"duration_ms\": 4000"), "ms: meta last duration");
+        CHECK(file_contains(meta, "\"duration_ms_total\": 7500"), "ms: meta duration total");
+        CHECK(file_contains(meta,
+                            "{\"index\": 1, \"csv_file\": \"flight.csv\", \"bbl_file\": "
+                            "\"flight.bbl\", \"rows\": 3001, \"duration_ms\": 3500, "
+                            "\"end_reason\": \"restart\", \"closed\": true}"),
+              "ms: detail seg1");
+        CHECK(file_contains(meta,
+                            "{\"index\": 2, \"csv_file\": \"flight_2.csv\", \"bbl_file\": "
+                            "\"flight_2.bbl\", \"rows\": 3001, \"duration_ms\": 4000, "
+                            "\"end_reason\": \"disarm\", \"closed\": true}"),
+              "ms: detail seg2");
+        app_flight_log_close(&fl);
+        remove_session_dir(dir);
+        remove_root(root);
+    }
+
     printf("test_app_flight_log: %s (%d проверок, %d падений)\n", fails ? "FAIL" : "PASS",
            checks, fails);
     return fails ? 1 : 0;

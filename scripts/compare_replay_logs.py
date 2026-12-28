@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""compare_replay_logs.py — T-208: сравнение пар BF↔CR replay-логов.
+"""compare_replay_logs.py — T-208/T-212: сравнение пар BF↔CR replay-логов.
 
 Считает по каждой паре (BF flight.csv ↔ CR replay flight.csv):
   - crash/respawn: счётчики и времена первого события;
@@ -11,9 +11,13 @@
   - overflow-серии в 1-кГц логе: samples/runs и low_peak_runs (серия без пика
     выше 0.98*FSR=1960 dps в своих сэмплах и в предыдущем сэмпле);
   - sat fraction (доля сэмплов с |gyro| >= 0.98*FSR);
-  - траектория: diff RMS вектора гироскопа CR−BF (dps) за всю сессию и до
+  - траектория: diff RMS вектора гироскопа CR−BF (dps) за сессию и до
     первого крэша (любого из пары), корреляции осей до первого крэша.
-Только stdlib Python; исходные логи только читаются.
+T-212: multi-segment сессии (flight.csv, flight_2.csv, ...) сравниваются
+по-сегментно (t_ms не смешиваются между сегментами); в compare.json пишется
+`segments` с полными per-segment метриками, верхний уровень — агрегат по
+сегментам (для 1 сегмента совпадает с прежним форматом). Только stdlib Python;
+исходные логи только читаются.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ ALLOWED_NORMALIZED_KEYS = ("0x00", "0x01", "0x80", "0x81")
 FSR_RAD_S = 2000.0 * math.pi / 180.0  # 2000 dps FSR
 OVERFLOW_TRIGGER_RAD_S = 0.98 * FSR_RAD_S
 RAD_TO_DPS = 180.0 / math.pi
+MAX_SEGMENTS = 64
 
 
 def normalize_status(status: int) -> int:
@@ -48,6 +53,23 @@ def status_has_overflow(status: int) -> bool:
 
 def status_equivalent(a: int, b: int) -> bool:
     return normalize_status(a) == normalize_status(b)
+
+
+def list_segment_csvs(session_dir: Path) -> list[Path]:
+    """T-212: последовательные сегменты flight.csv, flight_2.csv, ..."""
+    out: list[Path] = []
+    p = session_dir / "flight.csv"
+    if p.is_file():
+        out.append(p)
+    idx = 2
+    while idx <= MAX_SEGMENTS:
+        q = session_dir / f"flight_{idx}.csv"
+        if q.is_file():
+            out.append(q)
+            idx += 1
+        else:
+            break
+    return out
 
 
 def read_log(path: Path) -> dict:
@@ -185,16 +207,32 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
     return sxy / math.sqrt(sxx * syy)
 
 
-def _trajectory(bf_rows: list[dict], cr_rows: list[dict], limit: int | None) -> dict:
+def _empty_stats() -> dict:
+    return {"n": 0, "se": 0.0, "sq_bf": [0.0, 0.0, 0.0],
+            "sq_cr": [0.0, 0.0, 0.0], "dot": [0.0, 0.0, 0.0]}
+
+
+def _stats_add(acc: dict, st: dict) -> None:
+    acc["n"] += st["n"]
+    acc["se"] += st["se"]
+    for k in range(3):
+        acc["sq_bf"][k] += st["sq_bf"][k]
+        acc["sq_cr"][k] += st["sq_cr"][k]
+        acc["dot"][k] += st["dot"][k]
+
+
+def _traj_stats(bf_rows: list[dict], cr_rows: list[dict], limit: int | None) -> dict:
     n = min(len(bf_rows), len(cr_rows))
     if limit is not None:
         n = min(n, max(0, limit))
+    st = _empty_stats()
+    st["n"] = n
     if n == 0:
-        return {"rows": 0, "diff_rms_dps": None, "corr": [None, None, None]}
+        return st
     se = 0.0
-    sq_bf = [0.0, 0.0, 0.0]
-    sq_cr = [0.0, 0.0, 0.0]
-    dot = [0.0, 0.0, 0.0]
+    sq_bf = st["sq_bf"]
+    sq_cr = st["sq_cr"]
+    dot = st["dot"]
     for i in range(n):
         for k, axis in enumerate(("roll", "pitch", "yaw")):
             a = float(bf_rows[i].get(axis, 0.0))
@@ -204,39 +242,131 @@ def _trajectory(bf_rows: list[dict], cr_rows: list[dict], limit: int | None) -> 
             sq_bf[k] += a * a
             sq_cr[k] += b * b
             dot[k] += a * b
-    diff_rms = math.sqrt(se / (3.0 * n)) * RAD_TO_DPS
+    st["se"] = se
+    return st
+
+
+def _traj_format(st: dict) -> dict:
+    n = st["n"]
+    if n == 0:
+        return {"rows": 0, "diff_rms_dps": None, "corr": [None, None, None]}
+    diff_rms = math.sqrt(st["se"] / (3.0 * n)) * RAD_TO_DPS
     corr = []
     for k in range(3):
-        den = math.sqrt(sq_bf[k] * sq_cr[k])
-        corr.append(dot[k] / den if den > 0.0 else None)
+        den = math.sqrt(st["sq_bf"][k] * st["sq_cr"][k])
+        corr.append(st["dot"][k] / den if den > 0.0 else None)
     return {"rows": n, "diff_rms_dps": diff_rms, "corr": corr}
 
 
-def compare_pair(bf_path: Path, cr_path: Path) -> dict:
+def _trajectory(bf_rows: list[dict], cr_rows: list[dict], limit: int | None) -> dict:
+    return _traj_format(_traj_stats(bf_rows, cr_rows, limit))
+
+
+def _compare_paths(bf_path: Path, cr_path: Path):
     bf = analyze(bf_path)
     cr = analyze(cr_path)
     bf_rows = bf.pop("rows_data")
     cr_rows = cr.pop("rows_data")
-    min_crash_candidates = [t for t in (bf["first_crash_ms"], cr["first_crash_ms"]) if t is not None]
+    min_crash_candidates = [t for t in (bf["first_crash_ms"], cr["first_crash_ms"])
+                            if t is not None]
     first_crash = min(min_crash_candidates) if min_crash_candidates else None
     first_idx = min(len(bf_rows), len(cr_rows))
     if first_crash is not None:
         # t_ms — строка лога с шагом 1 мс (sample_rate_hz=1000); окно строго
         # до строки крэша (строка t=first_crash исключается).
         first_idx = min(first_idx, first_crash)
-    full = _trajectory(bf_rows, cr_rows, None)
-    pre = _trajectory(bf_rows, cr_rows, first_idx)
+    full_stats = _traj_stats(bf_rows, cr_rows, None)
+    pre_stats = _traj_stats(bf_rows, cr_rows, first_idx)
     status_contract_ok = (
         bf["armed_bit_mismatch_rows"] == 0 and cr["armed_bit_mismatch_rows"] == 0 and
         all(k in ALLOWED_NORMALIZED_KEYS for k in bf["normalized_status_hist"]) and
         all(k in ALLOWED_NORMALIZED_KEYS for k in cr["normalized_status_hist"])
     )
-    return {
+    result = {
         "bf": {k: v for k, v in bf.items() if k != "rows_data"},
         "cr": {k: v for k, v in cr.items() if k != "rows_data"},
         "first_crash_any_ms": first_crash,
-        "trajectory": {"full": full, "before_first_crash": pre},
+        "trajectory": {"full": _traj_format(full_stats),
+                       "before_first_crash": _traj_format(pre_stats)},
         "status_contract_ok": status_contract_ok,
+    }
+    return result, full_stats, pre_stats
+
+
+def compare_pair(bf_path: Path, cr_path: Path) -> dict:
+    result, _, _ = _compare_paths(bf_path, cr_path)
+    entry = {"segment": 1, "bf_csv": str(bf_path), "cr_csv": str(cr_path)}
+    entry.update(result)
+    out = dict(result)
+    out["segments"] = [entry]
+    return out
+
+
+def _aggregate_analyze(items: list[dict], seg_indexed: bool = True) -> dict:
+    if not items:
+        return {}
+    out = {
+        "path": items[0].get("path", ""),
+        "rows": sum(it["rows"] for it in items),
+        "events": [],
+        "crash_count": sum(it["crash_count"] for it in items),
+        "respawn_count": sum(it["respawn_count"] for it in items),
+        "first_crash_ms": None,
+        "first_respawn_ms": None,
+        "raw_status_hist": {},
+        "normalized_status_hist": {},
+        "overflow_samples": sum(it["overflow_samples"] for it in items),
+        "overflow_runs": sum(it["overflow_runs"] for it in items),
+        "low_peak_runs": sum(it["low_peak_runs"] for it in items),
+        "sat_samples": sum(it["sat_samples"] for it in items),
+        "sat_fraction": 0.0,
+        "gyro_peak_dps": max(it["gyro_peak_dps"] for it in items),
+        "armed_bit_mismatch_rows": sum(it["armed_bit_mismatch_rows"] for it in items),
+        "capability_bits_present": any(it["capability_bits_present"] for it in items),
+    }
+    crash_ts = [it["first_crash_ms"] for it in items if it["first_crash_ms"] is not None]
+    resp_ts = [it["first_respawn_ms"] for it in items if it["first_respawn_ms"] is not None]
+    out["first_crash_ms"] = min(crash_ts) if crash_ts else None
+    out["first_respawn_ms"] = min(resp_ts) if resp_ts else None
+    for idx, it in enumerate(items, 1):
+        for k, v in it["raw_status_hist"].items():
+            out["raw_status_hist"][k] = out["raw_status_hist"].get(k, 0) + v
+        for k, v in it["normalized_status_hist"].items():
+            out["normalized_status_hist"][k] = out["normalized_status_hist"].get(k, 0) + v
+        for ev in it["events"]:
+            if seg_indexed:
+                out["events"].append({"segment": idx, **ev})
+            else:
+                out["events"].append(ev)
+    out["sat_fraction"] = (out["sat_samples"] / out["rows"]) if out["rows"] else 0.0
+    return out
+
+
+def compare_session_pair(bf_segs: list[Path], cr_segs: list[Path]) -> dict:
+    """T-212: per-segment сравнение сессии; верхний уровень — агрегат."""
+    segment_results: list[dict] = []
+    agg_full = _empty_stats()
+    agg_pre = _empty_stats()
+    first_crashes = []
+    for idx, (bf_path, cr_path) in enumerate(zip(bf_segs, cr_segs), 1):
+        result, full_stats, pre_stats = _compare_paths(bf_path, cr_path)
+        _stats_add(agg_full, full_stats)
+        _stats_add(agg_pre, pre_stats)
+        if result["first_crash_any_ms"] is not None:
+            first_crashes.append(result["first_crash_any_ms"])
+        entry = {"segment": idx, "bf_csv": str(bf_path), "cr_csv": str(cr_path)}
+        entry.update(result)
+        segment_results.append(entry)
+    bf_agg = _aggregate_analyze([s["bf"] for s in segment_results])
+    cr_agg = _aggregate_analyze([s["cr"] for s in segment_results])
+    return {
+        "bf": bf_agg,
+        "cr": cr_agg,
+        "first_crash_any_ms": min(first_crashes) if first_crashes else None,
+        "trajectory": {"full": _traj_format(agg_full),
+                       "before_first_crash": _traj_format(agg_pre)},
+        "status_contract_ok": all(s["status_contract_ok"] for s in segment_results),
+        "segments": segment_results,
     }
 
 
@@ -262,23 +392,41 @@ def compare_dirs(source_dir: Path, cr_dir: Path) -> dict:
         out_dir = run.get("cr_output_dir")
         if key and out_dir:
             sess = Path(out_dir)
-            if (sess / "flight.csv").is_file():
-                by_session[key] = sess / "flight.csv"
+            if sess.is_dir() and list_segment_csvs(sess):
+                by_session[key] = sess
     pairs = []
     for bf_dir in sorted(p for p in source_dir.iterdir() if p.is_dir()):
-        csv = bf_dir / "flight.csv"
-        if not csv.is_file():
+        bf_segs = list_segment_csvs(bf_dir)
+        if not bf_segs:
             continue
-        cr_csv = by_session.get(bf_dir.name)
-        if cr_csv is None:
-            cr_csv = find_cr_session(cr_dir / bf_dir.name)
-        if cr_csv is None:
+        cr_sess = by_session.get(bf_dir.name)
+        if cr_sess is None:
+            cr_sess = find_cr_session(cr_dir / bf_dir.name)
+        if cr_sess is None:
             pairs.append({"session": bf_dir.name, "error": "no CR replay log"})
             continue
-        res = compare_pair(csv, cr_csv)
+        cr_segs = list_segment_csvs(cr_sess)
+        if len(cr_segs) != len(bf_segs):
+            pairs.append({
+                "session": bf_dir.name,
+                "error": f"segment count mismatch: bf={len(bf_segs)} cr={len(cr_segs)}",
+                "bf_segments_count": len(bf_segs),
+                "cr_segments_count": len(cr_segs),
+            })
+            continue
+        if len(bf_segs) == 1:
+            res = compare_pair(bf_segs[0], cr_segs[0])
+        else:
+            res = compare_session_pair(bf_segs, cr_segs)
         res["session"] = bf_dir.name
+        res["source_segments_count"] = len(bf_segs)
+        res["cr_segments_count"] = len(cr_segs)
         pairs.append(res)
     return {"source_dir": str(source_dir), "cr_dir": str(cr_dir), "pairs": pairs}
+
+
+def _fmt_rms(v) -> str:
+    return "n/a" if v is None else f"{v:.2f}dps"
 
 
 def main() -> int:
@@ -295,6 +443,7 @@ def main() -> int:
         bf, cr = p["bf"], p["cr"]
         pre = p["trajectory"]["before_first_crash"]
         full = p["trajectory"]["full"]
+        segs = p.get("segments", [])
         print(f"{p['session']}: crash {bf['crash_count']}->{cr['crash_count']} "
               f"respawn {bf['respawn_count']}->{cr['respawn_count']} "
               f"crash_ms {bf['first_crash_ms']}->{cr['first_crash_ms']} "
@@ -303,7 +452,23 @@ def main() -> int:
               f"low_peak {bf['low_peak_runs']}->{cr['low_peak_runs']} "
               f"peak {bf['gyro_peak_dps']:.1f}->{cr['gyro_peak_dps']:.1f}dps "
               f"status_ok={p['status_contract_ok']} "
-              f"pre_rms={pre['diff_rms_dps']:.2f}dps full_rms={full['diff_rms_dps']:.2f}dps")
+              f"pre_rms={_fmt_rms(pre['diff_rms_dps'])} "
+              f"full_rms={_fmt_rms(full['diff_rms_dps'])} segments={len(segs)}")
+        if len(segs) > 1:
+            for s in segs:
+                sb, sc = s["bf"], s["cr"]
+                spre = s["trajectory"]["before_first_crash"]
+                sfull = s["trajectory"]["full"]
+                print(f"  seg {s['segment']}: rows {sb['rows']}->{sc['rows']} "
+                      f"crash {sb['crash_count']}->{sc['crash_count']} "
+                      f"respawn {sb['respawn_count']}->{sc['respawn_count']} "
+                      f"ovf {sb['overflow_samples']}->{sc['overflow_samples']} "
+                      f"runs {sb['overflow_runs']}->{sc['overflow_runs']} "
+                      f"low_peak {sb['low_peak_runs']}->{sc['low_peak_runs']} "
+                      f"peak {sb['gyro_peak_dps']:.1f}->{sc['gyro_peak_dps']:.1f}dps "
+                      f"status_ok={s['status_contract_ok']} "
+                      f"pre_rms={_fmt_rms(spre['diff_rms_dps'])} "
+                      f"full_rms={_fmt_rms(sfull['diff_rms_dps'])}")
     if args.out:
         Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
                                   encoding="utf-8")
