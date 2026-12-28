@@ -274,7 +274,10 @@ typedef struct {
     float prev_rx_rate_hz;
     float prev_rx_interval_us;
     uint16_t rx_interval_us;
-    uint16_t rx_rate_hz;
+    float rx_rate_hz;
+    uint32_t rx_last_frame_time_us;
+    uint8_t rx_have_frame_time;
+    uint8_t rx_interval_valid;
     uint8_t sm_initialized;
     uint8_t filter_initialized;
     uint8_t smoothing_seeded;
@@ -291,6 +294,15 @@ typedef struct {
     uint32_t last_dyn_update_ms;
     uint8_t first_tick;
 } fc_parity_ctrl;
+
+/* T-212: измеренный RX-интервал (как BF updateRcRefreshRate):
+ * clamp 950..65500 мкс, частота = 1e6/interval; первый кадр только задаёт
+ * опорное время. */
+uint16_t fc_parity_rx_interval_clamp(uint32_t frame_delta_us);
+void fc_parity_ctrl_rx_note_frame(fc_parity_ctrl *c, uint32_t frame_time_us);
+/* Прямая установка измеренного интервала (тест 4000/4200 мкс и внешний
+ * источник кадров); значение клампится тем же диапазоном. */
+void fc_parity_ctrl_set_rx_interval_us(fc_parity_ctrl *c, uint16_t interval_us);
 
 /* Инициализация/сброс состояния. dT = 1/loop_rate_hz. */
 void fc_parity_ctrl_init(fc_parity_ctrl *c, const fc_parity_profile *p, float dT);

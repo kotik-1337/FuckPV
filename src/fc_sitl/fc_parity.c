@@ -592,10 +592,45 @@ float fc_parity_throttle_norm(uint16_t us, const fc_parity_profile *p) {
 
 /* ==================== состояние контура ================================= */
 
+#define FC_RX_INTERVAL_MIN_US 950u
+#define FC_RX_INTERVAL_MAX_US 65500u
+
+uint16_t fc_parity_rx_interval_clamp(uint32_t frame_delta_us) {
+    if (frame_delta_us < FC_RX_INTERVAL_MIN_US)
+        return (uint16_t)FC_RX_INTERVAL_MIN_US;
+    if (frame_delta_us > FC_RX_INTERVAL_MAX_US)
+        return (uint16_t)FC_RX_INTERVAL_MAX_US;
+    return (uint16_t)frame_delta_us;
+}
+
+void fc_parity_ctrl_rx_note_frame(fc_parity_ctrl *c, uint32_t frame_time_us) {
+    if (!c)
+        return;
+    if (c->rx_have_frame_time) {
+        const uint32_t delta = frame_time_us - c->rx_last_frame_time_us;
+        c->rx_interval_valid = (delta >= FC_RX_INTERVAL_MIN_US &&
+                                delta <= FC_RX_INTERVAL_MAX_US) ? 1u : 0u;
+        c->rx_interval_us = fc_parity_rx_interval_clamp(delta);
+        c->rx_rate_hz = 1000000.0f / (float)c->rx_interval_us;
+    }
+    c->rx_last_frame_time_us = frame_time_us;
+    c->rx_have_frame_time = 1u;
+}
+
+void fc_parity_ctrl_set_rx_interval_us(fc_parity_ctrl *c, uint16_t interval_us) {
+    if (!c)
+        return;
+    c->rx_interval_valid = 1u;
+    c->rx_interval_us = fc_parity_rx_interval_clamp((uint32_t)interval_us);
+    c->rx_rate_hz = 1000000.0f / (float)c->rx_interval_us;
+}
+
 void fc_parity_ctrl_init(fc_parity_ctrl *c, const fc_parity_profile *p, float dT) {
     memset(c, 0, sizeof(*c));
-    c->rx_rate_hz = p->rx_rate_hz;
-    c->rx_interval_us = (uint16_t)(1000000.0f / (float)p->rx_rate_hz);
+    c->rx_rate_hz = (float)p->rx_rate_hz;
+    c->rx_interval_us = fc_parity_rx_interval_clamp(
+        (uint32_t)(1000000.0f / (float)p->rx_rate_hz + 0.5f));
+    c->rx_interval_valid = 1u;
     c->prev_rx_interval_us = 0.0f;
     c->gyro_lpf1_cutoff = p->gyro_lpf_min_hz;
     c->dterm_lpf1_cutoff = p->dterm_lpf_min_hz;
@@ -887,8 +922,8 @@ static void fc_process_smoothing(fc_parity_ctrl *c, const fc_parity_profile *p, 
     if (fc_flag_on(p->rc_smoothing_mode, 1) && rx_new && time_ms > 1000u) {
         float cur = (float)c->rx_interval_us;
         float prev = c->prev_rx_interval_us;
-        if (mt_fabsf(cur - prev) < prev - prev * 0.125f) {
-            float rate = c->prev_rx_rate_hz + 0.1f * ((float)c->rx_rate_hz - c->prev_rx_rate_hz);
+        if (c->rx_interval_valid && mt_fabsf(cur - prev) < prev - prev * 0.125f) {
+            float rate = c->prev_rx_rate_hz + 0.1f * (c->rx_rate_hz - c->prev_rx_rate_hz);
             c->prev_rx_rate_hz = rate;
             if (c->sample_count != 0u) {
                 c->sample_count--;
@@ -897,6 +932,8 @@ static void fc_process_smoothing(fc_parity_ctrl *c, const fc_parity_profile *p, 
                 fc_smoothing_cutoffs(c, p, dT);
                 c->sample_count = 3u;
             }
+        } else if (!c->rx_interval_valid) {
+            c->sample_count = 0u;
         }
         c->prev_rx_interval_us = cur;
     }
@@ -1009,7 +1046,7 @@ void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const ui
         rc_bf[3] = rc_us[2];
         fc_update_rc_command(c, p, rc_bf);
         float rx_interval_s = (float)c->rx_interval_us * 1.0e-6f;
-        float rx_rate = (float)c->rx_rate_hz;
+        float rx_rate = c->rx_rate_hz;
         for (int axis = 0; axis < 3; axis++) {
             /* BF: rcCommandDivider = 500 - deadband, но deadband в PG BF
              * остаётся 0 (снап центра делает host-HAL), поэтому делитель 500. */
@@ -1026,6 +1063,7 @@ void fc_parity_ctrl_step(fc_parity_ctrl *c, const fc_parity_profile *p, const ui
     for (int i = 0; i < 3; i++) {
         float g2 = fc_parity_pt1_apply(&c->gyro_lpf2[i], gyro_bf_dps[i]);
         gyro_filtered[i] = fc_parity_pt1_apply(&c->gyro_lpf1[i], g2);
+        c->gyro_out[i] = gyro_filtered[i];
     }
     for (int i = 0; i < 3; i++) {
         float gd = fc_parity_pt1_apply(&c->d_lpf1[i], gyro_filtered[i]);

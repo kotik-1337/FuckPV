@@ -22,6 +22,23 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CR_BIN = ROOT / "build" / "windows-clangcl-cleanroom" / "mt_app.exe"
 DEFAULT_OUT = ROOT / "output" / "replay_cr"
 
+
+def latest_output_cr_bin() -> Path | None:
+    """T-212: проверяемая сборка — свежий output/build/*/windows-x64/cleanroom/mt_app.exe.
+
+    Если в output/build уже есть собранные артефакты, replay по умолчанию берёт
+    именно их, а не отдельный build/... с потенциально другим SHA-256.
+    """
+    base = ROOT / "output" / "build"
+    if not base.is_dir():
+        return None
+    candidates = [p / "windows-x64" / "cleanroom" / "mt_app.exe"
+                  for p in base.iterdir() if p.is_dir()]
+    existing = [p for p in candidates if p.is_file()]
+    if not existing:
+        return None
+    return max(existing, key=lambda p: p.stat().st_mtime_ns)
+
 # T-208: контракт статуса FC для сравнения BF<->CR (include/mt_api/fc_sitl.h).
 FLIGHT_STATUS_ARMED = 0x01
 FLIGHT_STATUS_BLACKBOX_ACTIVE = 0x04
@@ -507,7 +524,8 @@ def main() -> int:
     ap.add_argument("sources", nargs="*", help="BF session dir or flight.csv")
     ap.add_argument("--source-dir", action="append", default=[],
                     help="каталог с сессиями BF (подкаталоги с flight.csv)")
-    ap.add_argument("--cr-bin", default=str(DEFAULT_CR_BIN), help="путь к cleanroom mt_app.exe")
+    ap.add_argument("--cr-bin", default="",
+                    help="путь к cleanroom mt_app.exe (по умолчанию — свежий output/build/.../cleanroom)")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="корневой output-каталог replay")
     ap.add_argument("--preset", default="", help="явный --preset для переопределения")
     ap.add_argument("--level", default="", help="явный --level для переопределения")
@@ -515,10 +533,15 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=300, help="таймаут на один лог, с")
     args = ap.parse_args()
 
-    cr_bin = Path(args.cr_bin).resolve()
+    if args.cr_bin:
+        cr_bin = Path(args.cr_bin).resolve()
+    else:
+        cr_bin = (latest_output_cr_bin() or DEFAULT_CR_BIN).resolve()
     if not cr_bin.is_file():
         print(f"ERROR: CR binary not found: {cr_bin}", file=sys.stderr)
         return 2
+    cr_bin_sha256 = sha256_file(cr_bin)
+    print(f"CR_BIN {cr_bin} sha256={cr_bin_sha256}", flush=True)
     out_root = Path(args.out).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
     sources = discover_sources(list(args.sources), list(args.source_dir))
@@ -537,6 +560,7 @@ def main() -> int:
         "generated_by": "scripts/replay_bf_log_in_cr.py",
         "generated_utc": now_utc(),
         "cr_bin": str(cr_bin),
+        "cr_bin_sha256": cr_bin_sha256,
         "out_root": str(out_root),
         "sources_count": len(sources),
         "all_ok": all(r["ok"] for r in runs),
@@ -545,7 +569,7 @@ def main() -> int:
     }
     mp = out_root / "manifest.json"
     mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"MANIFEST {mp} all_ok={manifest['all_ok']}")
+    print(f"MANIFEST {mp} all_ok={manifest['all_ok']} cr_bin_sha256={manifest['cr_bin_sha256']}")
     return 0 if manifest["all_ok"] else 1
 
 

@@ -801,6 +801,50 @@ static void test_t190_mixer_airmode_off(void) {
           "T-190 airmode-off scaling ~0.5 at zero throttle");
 }
 
+/* T-212: RC timing parity — измеренный интервал 4000/4200 мкс даёт те же
+ * rx_interval/rate, auto-cutoff и масштаб FF, что и BF (формулы rc.c). */
+static void run_rc_timing_case(uint16_t interval_us, float *cutoff_out, float *rate_out,
+                               float *ff_out, float *motor_out) {
+    fc_parity_profile p = fc_parity_default();
+    fc_parity_ctrl c;
+    fc_parity_ctrl_init(&c, &p, 1.0f / 8000.0f);
+    fc_parity_ctrl_set_rx_interval_us(&c, interval_us);
+    uint16_t rc[16];
+    for (int i = 0; i < 16; i++) rc[i] = 1500u;
+    rc[2] = 1253u;
+    float gyro[3] = {0.0f, 0.0f, 0.0f};
+    float cmd[4], sum[3], sp[3];
+    for (uint32_t tk = 0; tk < 20032u; tk++) {
+        if (tk == 20000u) rc[0] = 1600u;
+        uint8_t rx_new = (tk % 32u) == 0u ? 1u : 0u;
+        if (rx_new) fc_parity_ctrl_set_rx_interval_us(&c, interval_us);
+        fc_parity_ctrl_step(&c, &p, rc, rx_new, gyro, tk / 8u, 1.0f / 8000.0f, cmd, sum, sp, 0u);
+        if (tk == 20000u) {
+            *cutoff_out = c.sm_cutoff_sp;
+            *rate_out = c.rx_rate_hz;
+            *ff_out = c.ff_raw[0];
+            *motor_out = (cmd[0] + cmd[1] + cmd[2] + cmd[3]) * 0.25f;
+        }
+    }
+    CHECK(c.smoothed_rx_rate_hz > 0.0f, "T-212 smoothed rx rate measured");
+}
+
+static void test_t212_rc_timing_parity(void) {
+    float cut4000, rate4000, ff4000, mot4000;
+    float cut4200, rate4200, ff4200, mot4200;
+    run_rc_timing_case(4000u, &cut4000, &rate4000, &ff4000, &mot4000);
+    run_rc_timing_case(4200u, &cut4200, &rate4200, &ff4200, &mot4200);
+    CHECK(mt_fabsf(rate4000 - 250.0f) < 0.05f, "T-212 4000us -> 250 Hz");
+    CHECK(mt_fabsf(rate4200 - 238.095f) < 0.1f, "T-212 4200us -> 238.1 Hz");
+    CHECK(cut4000 == 93.0f, "T-212 250Hz auto cutoff 93 Hz (BF rc.c)");
+    CHECK(cut4200 == 89.0f, "T-212 238Hz auto cutoff 89 Hz (BF rc.c)");
+    CHECK(ff4000 > 0.0f && ff4200 > 0.0f, "T-212 feedforward nonzero for both intervals");
+    float ratio = ff4200 / ff4000;
+    CHECK(ratio > 0.90f && ratio < 1.0f, "T-212 FF scales ~4200/4000 (4095 ~ -5%)");
+    CHECK(mt_is_finite(mot4000) && mt_is_finite(mot4200), "T-212 motor fronts finite");
+    CHECK(mt_fabsf(mot4200 - mot4000) < 0.15f, "T-212 motor front within tolerance");
+}
+
 static void test_t190_overflow_pid_zero(void) {
     fc_parity_profile p = fc_parity_default();
     fc_parity_ctrl c;
@@ -837,6 +881,7 @@ int main(void) {
     test_t190_rc_trim_deadband();
     test_t190_manual_rc_cutoffs();
     test_t190_mixer_airmode_off();
+    test_t212_rc_timing_parity();
     test_t190_overflow_pid_zero();
     printf("== fc_parity checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0)
