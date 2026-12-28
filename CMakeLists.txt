@@ -281,7 +281,7 @@ if(MT_FC_BACKEND STREQUAL "stub")
 elseif(MT_FC_BACKEND STREQUAL "cleanroom")
   # Web clean-room FC (план B2-A, ADR-021) за тем же include/mt_api/fc_sitl.h.
   mt_add_deterministic_module(fc_sitl DEPS core_math SOURCES
-    src/fc_sitl/fc_cleanroom.c src/fc_sitl/fc_parity.c
+    src/fc_sitl/fc_cleanroom.c src/fc_sitl/fc_parity.c src/fc_sitl/imu_model.c
     src/fc_sitl/fonts/fc_osd_font_data.c)
 elseif(MT_FC_BACKEND STREQUAL "betaflight")
   # Desktop Betaflight 4.5.1 host-HAL (ADR-025, T-005/T-017). Первый срез:
@@ -484,12 +484,14 @@ elseif(MT_FC_BACKEND STREQUAL "betaflight")
     "${MT_BF_SRC}/src/main/target/SITL/fc_vspi.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_host_clock.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_libm_shim.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_imu_model.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host/bf_imu_model.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/imu_model.c")
   add_library(fc_sitl_bf STATIC ${MT_BF_UPSTREAM_SOURCES} ${MT_BF_HOST_SOURCES})
   target_include_directories(fc_sitl_bf PRIVATE
     "${MT_BF_SRC}/src/main" "${MT_BF_SRC}/src/main/target/SITL"
     "${MT_BF_SRC}/lib/main/BoschSensortec/BMI270-Sensor-API"
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/fc_sitl/bf_host")
   target_compile_definitions(fc_sitl_bf PRIVATE
     SIMULATOR_BUILD SITL TARGET_FLASH_SIZE=2048
@@ -893,6 +895,21 @@ if(MT_BUILD_TESTS)
       target_compile_definitions(test_rc_center_throttle PRIVATE MT_FC_BACKEND_BETAFLIGHT=1)
     endif()
     add_test(NAME rc_center_throttle COMMAND test_rc_center_throttle)
+  endif()
+
+  # T-212: unit-паритет RC-тайминга и IMU-конвейера CR<->BF.
+  if(NOT MT_FC_BACKEND STREQUAL "stub")
+    add_executable(test_t212_parity tests/unit/test_t212_parity.c)
+    target_include_directories(test_t212_parity PRIVATE
+      src/fc_sitl src/fc_sitl/bf_host src/core/math)
+    target_link_libraries(test_t212_parity PRIVATE fc_sitl core_math)
+    set_target_properties(test_t212_parity PROPERTIES
+      C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MT_WERROR)
+      target_compile_options(test_t212_parity PRIVATE
+        ${MT_TEST_WARN_AS_ERROR_FLAGS})
+    endif()
+    add_test(NAME t212_parity COMMAND test_t212_parity)
   endif()
 
   # T-134: единый профиль ADR-040 и согласованные дефолты приложения

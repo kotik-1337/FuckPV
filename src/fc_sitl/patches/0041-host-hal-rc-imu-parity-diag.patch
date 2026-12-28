@@ -1,0 +1,111 @@
+diff --git a/src/main/fc/rc.c b/src/main/fc/rc.c
+index decffd0..ec88956 100644
+--- a/src/main/fc/rc.c
++++ b/src/main/fc/rc.c
+@@ -72,6 +72,7 @@ static float currentRxRateHz; // packet rate in hertz
+ 
+ static bool isRxDataNew = false;
+ static bool isRxIntervalValid = false;
++static timeUs_t rcParityLastRxNewUs = 0;
+ static float rcCommandDivider = 500.0f;
+ static float rcCommandYawDivider = 500.0f;
+ 
+@@ -307,6 +308,21 @@ uint16_t getCurrentRxIntervalUs(void)
+     return currentRxIntervalUs;
+ }
+ 
++bool getRxRateValid(void)
++{
++    return isRxIntervalValid;
++}
++
++float getCurrentRxRateHz(void)
++{
++    return currentRxRateHz;
++}
++
++timeUs_t rcParityLastRxNewTimeUs(void)
++{
++    return rcParityLastRxNewUs;
++}
++
+ #ifdef USE_RC_SMOOTHING_FILTER
+ 
+ // Initialize or update the filters base on either the manually selected cutoff, or
+@@ -707,6 +723,7 @@ void rcSmoothingReset(void)
+     rcSmoothingPreviousRxIntervalUs = 0;
+     rcSmoothingPrevRxRateHz = 0.0f;
+     isRxDataNew = false;
++    rcParityLastRxNewUs = 0;
+ #ifdef FC_SITL_VIRTUAL_CLOCK
+     smoothingSeeded = false;
+ #endif
+@@ -716,6 +733,7 @@ void rcSmoothingReset(void)
+ FAST_CODE void processRcCommand(void)
+ {
+     if (isRxDataNew) {
++        rcParityLastRxNewUs = (timeUs_t)micros();
+         maxRcDeflectionAbs = 0.0f;
+         for (int axis = FD_ROLL; axis <= FD_YAW; axis++) {
+ 
+diff --git a/src/main/fc/rc.h b/src/main/fc/rc.h
+index 984515e..48f0a0b 100644
+--- a/src/main/fc/rc.h
++++ b/src/main/fc/rc.h
+@@ -51,3 +51,6 @@ float getFeedforward(int axis);
+ void updateRcRefreshRate(timeUs_t currentTimeUs);
+ uint16_t getCurrentRxIntervalUs(void);
+ bool getRxRateValid(void);
++float getCurrentRxRateHz(void);
++/* T-212: время последнего потребления isRxDataNew в processRcCommand (мкс). */
++timeUs_t rcParityLastRxNewTimeUs(void);
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+index 68c9f95..e67e4d5 100644
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1710,6 +1710,13 @@ int bf_host_init(const bf_host_init_cfg *cfg) {
+ #endif
+     }
+ #endif
++    /* T-212: parity with real firmware init() and cleanroom fc_start_calibration:
++     * для реалистичного IMU (INTERNAL + не IDEAL) калибровка gyroZero стартует
++     * при загрузке FC (DISARM), а не только по стикам/arm. IDEAL/EXTERNAL —
++     * без калибровки (выход равен входу, как в cleanroom). */
++    if (cfg->imu_mode == 1u && cfg->gyro_model != 0u) {
++        gyroStartCalibration(false);
++    }
+     tasksInit();
+ 
+     return 0;
+@@ -1870,6 +1877,31 @@ void bf_host_on_respawn(void)
+     bf_host_force_disarm();
+ }
+ 
++void bf_host_parity_diag_get(bf_host_parity_diag *out) {
++    if (!out) return;
++    memset(out, 0, sizeof(*out));
++#ifdef USE_RC_SMOOTHING_FILTER
++    const rcSmoothingFilter_t *sd = getRcSmoothingData();
++#endif
++    out->rx_interval_us = getCurrentRxIntervalUs();
++    out->rx_interval_valid = getRxRateValid() ? 1u : 0u;
++    out->rx_rate_hz = getCurrentRxRateHz();
++#ifdef USE_RC_SMOOTHING_FILTER
++    if (sd) {
++        out->smoothed_rx_rate_hz = sd->smoothedRxRateHz;
++        out->cutoff_sp = sd->setpointCutoffFrequency;
++        out->cutoff_thr = sd->throttleCutoffFrequency;
++        out->cutoff_ff = sd->feedforwardCutoffFrequency;
++    }
++#endif
++    out->rx_last_new_us = (uint32_t)rcParityLastRxNewTimeUs();
++    for (int i = 0; i < 3; i++) {
++        out->gyro_unfilt_dps[i] = gyro.gyroADC[i];
++        out->gyro_adc_dps[i] = gyro.gyroADCf[i];
++    }
++    out->gyro_overflow = gyroOverflowDetected() ? 1u : 0u;
++}
++
+ void bf_host_get_state(bf_host_state *st) {
+     memset(st, 0, sizeof(*st));
+     st->armed = ARMING_FLAG(ARMED) ? 1u : 0u;

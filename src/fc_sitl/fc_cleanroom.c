@@ -28,6 +28,7 @@
 #include "fc_parity.h"
 #include "fc_parity_tune.h"
 #include "fc_parity_test_hooks.h"
+#include "imu_model.h"
 
 #include <string.h>
 
@@ -56,10 +57,9 @@ extern uint64_t mt_xxh64(const void *data, size_t len, uint64_t seed);
 /* PID-гейны: [axis] = roll, pitch, yaw; поля kp, ki, kd, kff. */
 #define FC_PID_IT_LIMIT 0.35f
 
-#define FC_IMU_NOISE_STREAM 0x1111u
-
-/* T-126: калибровка нуля гироскопа при арме — ~500 мс, как Betaflight
- * (gyroCalibrationDuration=50). Счёт идёт по шагам контура (4000 при 8 кГц). */
+/* T-126: калибровка нуля гироскопа — ~500 мс, как Betaflight
+ * (gyroCalibrationDuration=50). T-212: как в BF, калибровка идёт с момента
+ * создания FC (включая DISARM) и gyroZero сохраняется через force disarm. */
 #define FC_GYRO_CALIB_S 0.5f
 
 typedef struct {
@@ -89,17 +89,17 @@ typedef struct {
     float pid_sum_bf[3];
     float setpoint_bf[3];
     uint8_t rx_new_pending;
+    uint8_t rx_frame_delay;
+    uint32_t parity_last_rx_new_us;
 
-    mt_rng rng;
-    float bias_g[3];
-    float arw_sigma;
-    float ou_a;
-    float ou_sigma;
-    float bb_sigma;
-    float bias_const;
+    /* T-212: общая с Betaflight модель IMU (imu_model.c) в сенсорной рамке BF. */
+    fc_imu_model imu;
+    float gyro_unfilt_dps[3]; /* BF gyroADC: модель+квантование-калибровка, до LPF */
+    float gyro_adc_dps[3];    /* BF gyroADCf: после gyro LPF2/LPF1 */
     float dt_loop;
 
-    /* T-126: калибровка нуля гироскопа (только реалистичный IMU-профиль). */
+    /* T-126/T-212: калибровка нуля гироскопа (только реалистичный IMU-профиль);
+     * calib_bias хранится в counts (как gyroZero BF). */
     uint32_t calib_samples;
     uint32_t calib_total;
     float calib_sum[3];
@@ -378,15 +378,9 @@ static void fc_disarm_state(fc_ctx *c) {
         st->dshot[i] = 0u;
         st->motor_rpm[i] = 0.0f;
     }
-    /* T-126: DISARM сбрасывает калибровку; следующий ARM калибруется заново. */
-    st->calib_active = 0u;
+    /* T-212: калибровка (gyroZero) сохраняется через DISARM/force disarm,
+     * как в BF (gyro_cal_on_first_arm=0, gyroResetState не трогает gyroZero). */
     st->calib_just_done = 0u;
-    st->calib_samples = 0u;
-    st->calib_total = 0u;
-    for (int i = 0; i < 3; i++) {
-        st->calib_sum[i] = 0.0f;
-        st->calib_bias[i] = 0.0f;
-    }
 }
 
 /* T-212: force disarm (crash/respawn/restart/resync) — немедленно снять ARM,
@@ -405,6 +399,9 @@ static void fc_force_disarm_state(fc_ctx *c) {
     st->gyro_overflow = 0u;
     st->gyro_overflow_time_us = 0u;
     st->rx_new_pending = 0u;
+    st->rx_frame_delay = 0u;
+    for (int i = 0; i < 3; i++)
+        st->gyro_adc_dps[i] = 0.0f;
     fc_parity_ctrl_reset_force_disarm(&st->parity);
     for (int i = 0; i < 3; i++) {
         st->pid_sum_bf[i] = 0.0f;
@@ -438,6 +435,8 @@ static fc_parity_profile fc_build_parity_profile(const fc_config *cfg) {
     return p;
 }
 
+static void fc_start_calibration(fc_ctx *c);
+
 static void fc_init_state(fc_ctx *c) {
     memset(&c->st, 0, sizeof(c->st));
     memset(&c->osd, 0, sizeof(c->osd));
@@ -469,24 +468,12 @@ static void fc_init_state(fc_ctx *c) {
     c->parity_profile = fc_build_parity_profile(&c->cfg);
     fc_parity_ctrl_init(&c->st.parity, &c->parity_profile, c->st.dt_loop);
 
-    mt_rng_seed(&c->st.rng, c->cfg.master_seed, FC_IMU_NOISE_STREAM);
     {
-        float odr = (c->cfg.imu.odr_hz > 0u) ? (float)c->cfg.imu.odr_hz : 8000.0f;
-        float tau_s = c->cfg.imu.gyro_bias_tau_s;
-        if (!(tau_s > 1.0e-3f))
-            tau_s = 1.0e-3f;
-        float a = mt_exp(-c->st.dt_loop / tau_s);
-        float var = 1.0f - a * a;
-        if (!(var > 0.0f))
-            var = 0.0f;
-        c->st.ou_a = a;
-        c->st.ou_sigma = c->cfg.imu.gyro_bias_instability_dps * MT_DEG_TO_RAD * mt_sqrt(var);
-        c->st.arw_sigma = c->cfg.imu.gyro_arw_dps_sqrthz * mt_sqrt(odr * 0.5f) * MT_DEG_TO_RAD;
-        c->st.bb_sigma = c->cfg.vib.broadband_dps * MT_DEG_TO_RAD;
-        c->st.bias_const = (c->cfg.imu.gyro_bias0_dps +
-                            c->cfg.imu.temp_coeff_dps_per_c * (c->cfg.imu.temperature_c - 25.0f)) *
-                           MT_DEG_TO_RAD;
+        fc_imu_model_params ip;
+        fc_imu_model_params_from_fc_config(&ip, &c->cfg);
+        fc_imu_model_configure(&c->st.imu, &ip);
     }
+    fc_start_calibration(c);
 
     /* OSD init */
     c->osd.mode = c->cfg.osd.mode;
@@ -551,61 +538,147 @@ static void fc_start_calibration(fc_ctx *c) {
     }
 }
 
-static void fc_inject_noise(fc_ctx *c, mt_vec3 *gyro) {
-    if (!fc_noise_active(c))
-        return;
-    fc_state *st = &c->st;
-    float out[3];
-    float base[3] = {gyro->x, gyro->y, gyro->z};
-    for (int i = 0; i < 3; i++) {
-        float n_arw = mt_rng_gauss(&st->rng) * st->arw_sigma;
-        float xi = mt_rng_gauss(&st->rng);
-        float nb = st->bias_g[i] * st->ou_a + st->ou_sigma * xi;
-        st->bias_g[i] = fc_sanitize(c, nb);
-        float n_bb = mt_rng_gauss(&st->rng) * st->bb_sigma;
-        float v = fc_sanitize(c, base[i] + st->bias_const + st->bias_g[i] + n_arw + n_bb);
-        if (st->calib_active)
-            st->calib_sum[i] += v;
-        out[i] = fc_sanitize(c, v - st->calib_bias[i]);
-    }
-    if (st->calib_active) {
-        st->calib_samples++;
-        if (st->calib_samples >= st->calib_total) {
-            float inv = 1.0f / (float)st->calib_samples;
-            for (int i = 0; i < 3; i++)
-                st->calib_bias[i] = fc_sanitize(c, st->calib_sum[i] * inv);
-            st->calib_active = 0u;
-            st->calib_just_done = 1u;
-        }
-    }
-    gyro->x = out[0];
-    gyro->y = out[1];
-    gyro->z = out[2];
+/* T-212: FRD -> Betaflight sensor frame, как bf_map_frame в fc_betaflight.c. */
+static int fc_rot_is_zero(const float m[9]) {
+    for (int i = 0; i < 9; i++)
+        if (m[i] != 0.0f)
+            return 0;
+    return 1;
 }
 
-/* T-190: FSR-насыщение гироскопа и latch переполнения. Порог триггера и
- * сброса согласован с BF (IMU-модель 0.98*FSR, gyro.c reset 92.5% / 50 мс). */
-static float fc_gyro_fsr_rad(const fc_ctx *c) {
+static int fc_sign_is_zero(const float s[3]) {
+    return (s[0] == 0.0f && s[1] == 0.0f && s[2] == 0.0f) ? 1 : 0;
+}
+
+static void fc_map_frame(const float in[3], float out[3], const float rot[9],
+                         const float sign[3], const float def_sign[3]) {
+    float s[3];
+    if (fc_sign_is_zero(sign)) {
+        s[0] = def_sign[0];
+        s[1] = def_sign[1];
+        s[2] = def_sign[2];
+    } else {
+        s[0] = sign[0];
+        s[1] = sign[1];
+        s[2] = sign[2];
+    }
+    if (fc_rot_is_zero(rot)) {
+        out[0] = s[0] * in[0];
+        out[1] = s[1] * in[1];
+        out[2] = s[2] * in[2];
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        const float v = rot[i * 3 + 0] * in[0] + rot[i * 3 + 1] * in[1] +
+                        rot[i * 3 + 2] * in[2];
+        out[i] = s[i] * v;
+    }
+}
+
+/* Как bf_round_i16 в fc_vspi.c: квантование модели в 16-битные counts. */
+static int16_t fc_round_i16(float x) {
+    if (!(x == x)) return 0;
+    if (x > 32767.0f) x = 32767.0f;
+    if (x < -32768.0f) x = -32768.0f;
+    float r = x >= 0.0f ? x + 0.5f : x - 0.5f;
+    int32_t v = (int32_t)r;
+    if (v > 32767) v = 32767;
+    if (v < -32768) v = -32768;
+    return (int16_t)v;
+}
+
+/* T-212: общий IMU-конвейер (imu_model.c) + квантование vSPI/калибровка BF.
+ * Вход/выход gyro_sensor_rad_s — сенсорная рамка BF. Возвращает gyroUnfilt
+ * (после модели/квантования/калибровки, до gyro LPF) в rad/s. */
+static void fc_imu_pipeline(fc_ctx *c, const fc_sensors *s, float gyro_sensor_rad_s[3]) {
+    fc_state *st = &c->st;
+
+    float gin[3], ain[3], gs[3], as[3];
+    gin[0] = fc_sanitize(c, s->gyro_rad_s.x);
+    gin[1] = fc_sanitize(c, s->gyro_rad_s.y);
+    gin[2] = fc_sanitize(c, s->gyro_rad_s.z);
+    ain[0] = fc_sanitize(c, s->accel_m_s2.x);
+    ain[1] = fc_sanitize(c, s->accel_m_s2.y);
+    ain[2] = fc_sanitize(c, s->accel_m_s2.z);
+    static const float gyro_def_sign[3] = {1.0f, -1.0f, -1.0f};
+    static const float acc_def_sign[3] = {1.0f, -1.0f, 1.0f};
+    fc_map_frame(gin, gs, c->cfg.board.sensor_rot_gyro, c->cfg.board.sensor_sign_gyro,
+                 gyro_def_sign);
+    fc_map_frame(ain, as, c->cfg.board.sensor_rot_acc, c->cfg.board.sensor_sign_acc,
+                 acc_def_sign);
+
+    {
+        float mcmd[4], erpm_c[4];
+        for (int i = 0; i < 4; i++) {
+            mcmd[i] = mt_is_finite(s->motor_cmd[i]) ? mt_flushf(s->motor_cmd[i]) : 0.0f;
+            erpm_c[i] = mt_is_finite(s->esc_erpm[i]) ? mt_flushf(s->esc_erpm[i]) : 0.0f;
+        }
+        const int temp_valid = ((s->valid_mask & FC_SENSOR_VALID_TEMP) != 0u) &&
+                               mt_is_finite(s->temperature_c);
+        const float temp_c = temp_valid ? s->temperature_c : c->cfg.imu.temperature_c;
+        fc_imu_model_set_drive(&st->imu, mcmd, erpm_c, c->cfg.board.motor_pole_pairs, temp_c,
+                               temp_valid ? 1u : 0u);
+    }
+    fc_imu_model_step(&st->imu, gs, as);
+
+    /* Как vSPI: 16-битные counts при FSR -> gyro.scale BF (dps/lsb). */
     float fsr_dps = c->cfg.imu.gyro_fsr_dps;
     if (!(fsr_dps > 0.0f) || !mt_is_finite(fsr_dps))
         fsr_dps = 2000.0f;
-    return fsr_dps * MT_DEG_TO_RAD;
+    const float gyro_scale_rad = fsr_dps * MT_DEG_TO_RAD / 32768.0f;
+    float counts[3];
+    for (int i = 0; i < 3; i++) {
+        const int16_t raw = fc_round_i16(gs[i] / gyro_scale_rad);
+        counts[i] = (float)raw;
+    }
+
+    if (st->calib_active) {
+        for (int i = 0; i < 3; i++)
+            st->calib_sum[i] += counts[i];
+        st->calib_samples++;
+        if (st->calib_samples >= st->calib_total) {
+            const float inv = 1.0f / (float)st->calib_samples;
+            for (int i = 0; i < 3; i++)
+                st->calib_bias[i] = st->calib_sum[i] * inv;
+            st->calib_active = 0u;
+            st->calib_just_done = 1u;
+        }
+        /* Пока калибровка активна, BF gyroADC не обновляется (остаётся 0). */
+        for (int i = 0; i < 3; i++) {
+            gyro_sensor_rad_s[i] = 0.0f;
+            st->gyro_unfilt_dps[i] = 0.0f;
+        }
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        const float v = (counts[i] - st->calib_bias[i]) * gyro_scale_rad;
+        gyro_sensor_rad_s[i] = fc_sanitize(c, v);
+        st->gyro_unfilt_dps[i] = fc_sanitize(c, v * MT_RAD_TO_DEG);
+    }
+}
+
+/* T-190/T-204: latch overflow как BF gyro.c: триггер — устойчивый статус
+ * модели (сырой вход >0.98*FSR), сброс — отфильтрованный gyroADCf <92.5% FSR
+ * (все оси) дольше 50 мс. */
+static float fc_gyro_fsr_dps(const fc_ctx *c) {
+    float fsr_dps = c->cfg.imu.gyro_fsr_dps;
+    if (!(fsr_dps > 0.0f) || !mt_is_finite(fsr_dps))
+        fsr_dps = 2000.0f;
+    return fsr_dps;
 }
 
 static float fc_abs_finite(float x) {
     return mt_is_finite(x) ? mt_fabsf(x) : 0.0f;
 }
 
-static void fc_update_gyro_overflow(fc_ctx *c, const mt_vec3 *gyro, uint64_t time_us) {
+static void fc_update_gyro_overflow(fc_ctx *c, const float gyro_adc_dps[3], uint64_t time_us) {
     fc_state *st = &c->st;
-    const float lim = fc_gyro_fsr_rad(c);
-    const float trigger = FC_PARITY_GYRO_OVERFLOW_TRIGGER_FSR * lim;
-    const float reset = FC_PARITY_GYRO_OVERFLOW_RESET_FSR * lim;
-    const float a0 = fc_abs_finite(gyro->x);
-    const float a1 = fc_abs_finite(gyro->y);
-    const float a2 = fc_abs_finite(gyro->z);
-    int above_trigger = (a0 > trigger) || (a1 > trigger) || (a2 > trigger);
-    int below_reset = (a0 < reset) && (a1 < reset) && (a2 < reset);
+    const float lim_dps = fc_gyro_fsr_dps(c);
+    const float reset = FC_PARITY_GYRO_OVERFLOW_RESET_FSR * lim_dps;
+    const int trigger = (fc_imu_model_status(&st->imu) & 1u) ? 1 : 0;
+    const int below_reset = (fc_abs_finite(gyro_adc_dps[0]) < reset) &&
+                            (fc_abs_finite(gyro_adc_dps[1]) < reset) &&
+                            (fc_abs_finite(gyro_adc_dps[2]) < reset);
     if (st->gyro_overflow) {
         if (below_reset) {
             if (time_us - st->gyro_overflow_time_us > (uint64_t)FC_PARITY_GYRO_OVERFLOW_RESET_US) {
@@ -615,30 +688,14 @@ static void fc_update_gyro_overflow(fc_ctx *c, const mt_vec3 *gyro, uint64_t tim
         } else {
             st->gyro_overflow_time_us = time_us;
         }
-    } else if (above_trigger) {
-        /* T-204: при неактивном latch поле gyro_overflow_time_us хранит
-         * начало серии превышений (+1, чтобы отличать от «нет серии»). */
-        if (st->gyro_overflow_time_us == 0u) {
-            st->gyro_overflow_time_us = time_us + 1u;
-        } else if ((time_us + 1u) - st->gyro_overflow_time_us >=
-                   (uint64_t)FC_PARITY_GYRO_OVERFLOW_SUSTAIN_US) {
-            st->gyro_overflow = 1u;
-            st->gyro_overflow_time_us = time_us;
-        }
-    } else {
-        st->gyro_overflow_time_us = 0u;
+    } else if (trigger) {
+        st->gyro_overflow = 1u;
+        st->gyro_overflow_time_us = time_us;
     }
 }
 
 static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     fc_state *st = &c->st;
-
-    /* Санитизация входного гироскопа до попадания в фильтры/состояние. */
-    mt_vec3 gyro;
-    gyro.x = fc_sanitize(c, s->gyro_rad_s.x);
-    gyro.y = fc_sanitize(c, s->gyro_rad_s.y);
-    gyro.z = fc_sanitize(c, s->gyro_rad_s.z);
-    fc_inject_noise(c, &gyro);
 
     /* T-126: сброс накопленного I/D после калибровки нуля (как чистый re-arm). */
     if (!st->was_armed || st->calib_just_done) {
@@ -647,26 +704,24 @@ static void fc_control_step(fc_ctx *c, const fc_sensors *s) {
     }
     st->was_armed = 1u;
 
-    /* FRD -> BF sensor frame: {+1,-1,-1}, rad/s -> deg/s. Далее PID/FF/микшер
-     * работают в BF-единицах; знаки осей ADR-024/039 восстанавливаются
-     * строками BF-микшера в контрактном порядке FR,RL,FL,RR. */
-    float gyro_bf[3];
-    gyro_bf[0] = gyro.x * MT_RAD_TO_DEG;
-    gyro_bf[1] = -gyro.y * MT_RAD_TO_DEG;
-    gyro_bf[2] = -gyro.z * MT_RAD_TO_DEG;
+    /* T-212: гироскоп из общего IMU-конвейера уже в сенсорной рамке BF (deg/s). */
+    float gyro_bf[3] = {st->gyro_unfilt_dps[0], st->gyro_unfilt_dps[1],
+                        st->gyro_unfilt_dps[2]};
     uint8_t rx_new = st->rx_new_pending;
     st->rx_new_pending = 0u;
-    uint32_t time_ms = (uint32_t)(s->tick / 8u); /* 8 кГц -> 1 мс на 8 тиков */
+    if (rx_new) st->parity_last_rx_new_us = (uint32_t)(st->tick_cur * 125u);
+    uint32_t time_ms = (uint32_t)(st->tick_cur / 8u); /* 8 кГц -> 1 мс на 8 тиков */
 
     fc_parity_ctrl_step(&st->parity, &c->parity_profile, st->rc.rc_us, rx_new, gyro_bf, time_ms,
                         st->dt_loop, st->motor_cmd, st->pid_sum_bf, st->setpoint_bf,
                         st->gyro_overflow);
+    for (int i = 0; i < 3; i++)
+        st->gyro_adc_dps[i] = st->parity.gyro_out[i];
     for (int i = 0; i < 4; i++) {
         st->motor_cmd[i] = fc_sanitize(c, st->motor_cmd[i]);
         st->dshot[i] = fc_cmd_to_dshot(st->motor_cmd[i]);
         /* T-190: единый контракт с BF — motor_rpm = 0 при выключенной DShot
-         * телеметрии; при включённой — электрический eRPM / pole_pairs
-         * (вход s->esc_erpm в контрактном порядке моторов, как у BF). */
+         * телеметрии; при включённой — eRPM / pole_pairs (контрактный порядок). */
         if (c->cfg.enable_dshot_telemetry) {
             const float pp = (float)(c->cfg.board.motor_pole_pairs ? c->cfg.board.motor_pole_pairs
                                                                    : 1u);
@@ -880,6 +935,28 @@ int fc_parity_cr_profile_get(const fc_ctx *c, fc_parity_profile *out) {
     return 0;
 }
 
+/* T-212: нейтральная диагностика RC-тайминга/IMU cleanroom. */
+int fc_parity_diag_get(const fc_ctx *c, fc_parity_diag *out) {
+    if (!c || !out)
+        return -1;
+    memset(out, 0, sizeof(*out));
+    const fc_parity_ctrl *pc = &c->st.parity;
+    out->rx_interval_us = pc->rx_interval_us;
+    out->rx_interval_valid = pc->rx_interval_valid;
+    out->rx_rate_hz = pc->rx_rate_hz;
+    out->smoothed_rx_rate_hz = pc->smoothed_rx_rate_hz;
+    out->cutoff_sp = (uint16_t)(pc->sm_cutoff_sp + 0.5f);
+    out->cutoff_thr = (uint16_t)(pc->sm_cutoff_thr + 0.5f);
+    out->cutoff_ff = (uint16_t)(pc->sm_cutoff_ff + 0.5f);
+    out->rx_last_new_us = c->st.parity_last_rx_new_us;
+    for (int i = 0; i < 3; i++) {
+        out->gyro_unfilt_dps[i] = c->st.gyro_unfilt_dps[i];
+        out->gyro_adc_dps[i] = c->st.gyro_adc_dps[i];
+    }
+    out->gyro_overflow = c->st.gyro_overflow;
+    return 0;
+}
+
 void fc_reset(fc_ctx *c, const fc_config *cfg) {
     if (!c)
         return;
@@ -955,9 +1032,19 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
     st->next_tick = cur + 1u;
     st->total_ticks++;
 
-    /* T-190: GYRO_OVERFLOW/статус 0x95 — та же сетка/семантика, что BF:
-     * триггер 0.98*FSR, сброс 0.925*FSR >50 мс; latch виден и в DISARM. */
-    fc_update_gyro_overflow(c, &s->gyro_rad_s, cur * 125u);
+    /* T-212: общий IMU-конвейер идёт каждый тик 8 кГц (как vSPI/gyroUpdate BF):
+     * модель, 16-битное квантование, калибровка gyroZero (включая DISARM). */
+    {
+        float gyro_sensor_rad_s[3];
+        fc_imu_pipeline(c, s, gyro_sensor_rad_s);
+        /* T-212: rc_new для PID приходит с фазой BF taskUpdateRxMain:
+         * кадр N -> updateRcCommands N+2 -> PID N+3. */
+        if (st->rx_frame_delay > 0u) {
+            st->rx_frame_delay--;
+            if (st->rx_frame_delay == 0u)
+                st->rx_new_pending = 1u;
+        }
+    }
 
     /* ARM/DISARM по AUX1 с гистерезисом. */
     int prev_armed = st->armed ? 1 : 0;
@@ -985,20 +1072,23 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
             fc_parity_ctrl_reset_force_disarm(&st->parity);
             st->gyro_overflow = 0u;
             st->gyro_overflow_time_us = 0u;
-            /* T-126: калибровка нуля гироскопа начинается на фронте ARM. */
-            fc_start_calibration(c);
+            for (int i = 0; i < 3; i++)
+                st->gyro_adc_dps[i] = 0.0f;
         }
     }
 
-    /* T-013/T-130: виртуальный приёмник выдаёт кадр с частотой rx.rate_hz
-     * (как CRSF в host-HAL BF); кадр накапливается до ближайшего PID-тика. */
+    /* T-013/T-130/T-212: виртуальный приёмник выдаёт кадр с частотой rx.rate_hz
+     * (как CRSF в host-HAL BF). Метка времени кадра — момент выдачи; rx_new
+     * для PID с задержкой 3 тика (фаза BF taskUpdateRxMain). */
     {
         uint32_t rate = c->cfg.rx.rate_hz ? c->cfg.rx.rate_hz : 250u;
         uint32_t period = 8000u / rate;
         if (period == 0u)
             period = 1u;
-        if ((cur % (uint64_t)period) == 0u)
-            st->rx_new_pending = 1u;
+        if ((cur % (uint64_t)period) == 0u) {
+            fc_parity_ctrl_rx_note_frame(&st->parity, (uint32_t)(cur * 125u));
+            st->rx_frame_delay = 3u;
+        }
     }
     st->loop_count++;
     int run_control = 0;
@@ -1014,6 +1104,10 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
             fc_disarm_state(c);
         }
     }
+
+    /* T-212: latch overflow BF-семантики: trigger от модели (сырой >0.98*FSR),
+     * reset по отфильтрованному gyroADCf (<92.5% FSR все оси, >50 мс). */
+    fc_update_gyro_overflow(c, st->gyro_adc_dps, cur * 125u);
 
     st->vbat = fc_sanitize(c, s->vbat_v);
     st->ibat = fc_sanitize(c, s->ibat_a);
@@ -1216,7 +1310,7 @@ static void hb_f32(fc_hbuf *b, float v) {
 uint64_t fc_state_hash(const fc_ctx *c) {
     if (!c)
         return 0u;
-    uint8_t buf[768]; /* T-130: запас под состояние BF-контура (PT1/PT2/PT3) */
+    uint8_t buf[2048]; /* T-130/T-212: BF-контур + сериализованное состояние IMU-модели */
     fc_hbuf b;
     b.p = buf;
     b.n = 0u;
@@ -1304,6 +1398,11 @@ uint64_t fc_state_hash(const fc_ctx *c) {
     hb_f32(&b, pc->smoothed_rx_rate_hz);
     hb_f32(&b, pc->prev_rx_rate_hz);
     hb_f32(&b, pc->prev_rx_interval_us);
+    hb_u16(&b, pc->rx_interval_us);
+    hb_f32(&b, pc->rx_rate_hz);
+    hb_u32(&b, pc->rx_last_frame_time_us);
+    hb_u8(&b, pc->rx_have_frame_time);
+    hb_u8(&b, pc->rx_interval_valid);
     hb_u8(&b, pc->sm_initialized);
     hb_u8(&b, pc->filter_initialized);
     hb_u8(&b, pc->smoothing_seeded);
@@ -1315,6 +1414,7 @@ uint64_t fc_state_hash(const fc_ctx *c) {
     hb_f32(&b, pc->gyro_lpf1_cutoff);
     hb_f32(&b, pc->dterm_lpf1_cutoff);
     hb_u8(&b, c->st.rx_new_pending);
+    hb_u8(&b, c->st.rx_frame_delay);
     for (int i = 0; i < 3; i++)
         hb_f32(&b, c->st.pid_sum_bf[i]);
     for (int i = 0; i < 3; i++)
@@ -1323,10 +1423,17 @@ uint64_t fc_state_hash(const fc_ctx *c) {
         hb_f32(&b, c->st.motor_rpm[i]);
     /* font_rev не хешируется: загрузка глифов идёт путём Configurator
      * (MSP_OSD_CHAR_WRITE), а MSP-трафик исключён из fc_state_hash. */
-    for (int i = 0; i < 3; i++)
-        hb_f32(&b, c->st.bias_g[i]);
-    for (int i = 0; i < 4; i++)
-        hb_u64(&b, c->st.rng.s[i]);
+    /* T-212: состояние общей IMU-модели (RNG-потоки, OU, фазы, фильтры) —
+     * тот же сериализатор, что в Betaflight host-HAL. */
+    {
+        uint8_t ms[512];
+        const size_t mn = fc_imu_model_serialize(&c->st.imu, ms, sizeof(ms));
+        hb_u32(&b, (uint32_t)mn);
+        if (mn > 0u && b.n + mn <= sizeof(buf)) {
+            memcpy(&b.p[b.n], ms, mn);
+            b.n += mn;
+        }
+    }
     /* T-126: состояние калибровки гироскопа (детерминированная часть состояния). */
     for (int i = 0; i < 3; i++)
         hb_f32(&b, c->st.calib_bias[i]);

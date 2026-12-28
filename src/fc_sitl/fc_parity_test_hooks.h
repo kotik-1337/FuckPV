@@ -32,6 +32,24 @@ int fc_parity_bf_airmode_enabled(void);
 int fc_parity_cr_profile_get(const fc_ctx *c, fc_parity_profile *out);
 int fc_parity_bf_profile_get(fc_parity_profile *out);
 
+/* T-212: нейтральная диагностика RC-тайминга/IMU (реализуется обоими
+ * бэкендами; только для unit-тестов, не публичный ABI). */
+typedef struct {
+    uint16_t rx_interval_us;
+    uint8_t rx_interval_valid;
+    float rx_rate_hz;
+    float smoothed_rx_rate_hz;
+    uint16_t cutoff_sp;
+    uint16_t cutoff_thr;
+    uint16_t cutoff_ff;
+    uint32_t rx_last_new_us;
+    float gyro_unfilt_dps[3];
+    float gyro_adc_dps[3];
+    uint8_t gyro_overflow;
+} fc_parity_diag;
+
+int fc_parity_diag_get(const fc_ctx *c, fc_parity_diag *out);
+
 #ifdef __cplusplus
 }
 #endif

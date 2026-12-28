@@ -775,6 +775,30 @@ int fc_parity_bf_profile_get(fc_parity_profile *out) {
     return 0;
 }
 
+/* T-212: нейтральная диагностика RC-тайминга/IMU Betaflight host-HAL. */
+int fc_parity_diag_get(const fc_ctx *c, fc_parity_diag *out) {
+    if (!c || !out)
+        return -1;
+    memset(out, 0, sizeof(*out));
+    bf_host_parity_diag d;
+    memset(&d, 0, sizeof(d));
+    bf_host_parity_diag_get(&d);
+    out->rx_interval_us = d.rx_interval_us;
+    out->rx_interval_valid = d.rx_interval_valid;
+    out->rx_rate_hz = d.rx_rate_hz;
+    out->smoothed_rx_rate_hz = d.smoothed_rx_rate_hz;
+    out->cutoff_sp = d.cutoff_sp;
+    out->cutoff_thr = d.cutoff_thr;
+    out->cutoff_ff = d.cutoff_ff;
+    out->rx_last_new_us = d.rx_last_new_us;
+    for (int i = 0; i < 3; i++) {
+        out->gyro_unfilt_dps[i] = d.gyro_unfilt_dps[i];
+        out->gyro_adc_dps[i] = d.gyro_adc_dps[i];
+    }
+    out->gyro_overflow = d.gyro_overflow;
+    return 0;
+}
+
 static int bf_bb_is_enabled(const fc_ctx *c) {
     return (c->cfg.bb.enabled && c->cfg.bb.device == (uint8_t)FC_BB_DEVICE_FLASH) ? 1 : 0;
 }

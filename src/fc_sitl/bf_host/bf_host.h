@@ -444,10 +444,26 @@ int bf_host_msp_connected(void);
 /* T-147: фоновая обработка VCP MSP/CLI (аналог TASK_SERIAL) без scheduler(). */
 int bf_host_msp_service(void);
 
+/* T-213/T-212: диагностика RC-тайминга и IMU-конвейера для unit parity. */
+typedef struct {
+    uint16_t rx_interval_us;
+    uint8_t rx_interval_valid;
+    float rx_rate_hz;
+    float smoothed_rx_rate_hz;
+    uint16_t cutoff_sp;
+    uint16_t cutoff_thr;
+    uint16_t cutoff_ff;
+    uint32_t rx_last_new_us;
+    float gyro_unfilt_dps[3]; /* gyroADC (calibrated, pre-LPF) */
+    float gyro_adc_dps[3];    /* gyroADCf (post-LPF) */
+    uint8_t gyro_overflow;
+} bf_host_parity_diag;
+
 /* T-013: тестовые хуки (вне тика). */
 int bf_host_uart2_rx_push(const uint8_t *data, size_t len);
 int bf_host_dshot_codec_test(uint16_t value12, uint16_t *decoded_out);
 const char *bf_host_rx_provider_name(void);
+void bf_host_parity_diag_get(bf_host_parity_diag *out);
 
 #ifdef __cplusplus
 }
