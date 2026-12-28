@@ -17,3 +17,4 @@
 - [ADR-043 — Append-only API core_powertrain: `pt_respawn_reset()` (T-202)](ADR-043-powertrain-respawn-reset.md)
 - [ADR-044 — Append-only API core_powertrain: состояние отсечки АКБ (T-203)](ADR-044-battery-cutoff-state.md)
 - [ADR-045 — Удаление cleanroom-версии; Betaflight — единственный backend (T-213)](ADR-045-remove-cleanroom-bf-only.md)
+- [ADR-046 — UI как представление настроек Betaflight; единый источник настроек дрона](ADR-046-ui-betaflight-settings-projection.md)
