@@ -86,14 +86,17 @@ int app_flight_replay_resolve_asset(const char *source_path, const char *asset_d
 int app_flight_replay_sha256_file(const char *path, char out_hex[65]);
 int app_flight_replay_sha256_buf(const void *data, size_t len, char out_hex[65]);
 
-/* T-208: контракт сравнения статуса FC в логах BF<->CR.
+/* T-208/T-212: контракт сравнения статуса FC в логах BF<->CR.
  * В CSV-колонке status пишутся сырые fc_status_flags:
  *   0x01 ARMED, 0x04 BLACKBOX_ACTIVE, 0x08 BLACKBOX_FULL,
  *   0x10 MSP_CONNECTED, 0x80 GYRO_OVERFLOW (см. include/mt_api/fc_sitl.h).
- * BF-бэкенд выставляет capability-биты 0x04/0x10 (база 0x15), cleanroom — нет
- * (база 0x01); поэтому для паритета сравниваются только общие биты
- * ARMED|GYRO_OVERFLOW, а overflow определяется битом 0x80 (literal 0x95 у BF
- * эквивалентен 0x81 у CR и НЕ маскирует реальное переполнение). */
+ * BF-бэкенд может выставлять capability-биты 0x04/0x10 (legacy база 0x15,
+ * overflow 0x95), cleanroom — нет (база 0x01); новые BF-логи после T-212
+ * пишут и 0x00/0x01/0x80/0x81 (disarmed+overflow 0x80/0x90) без legacy
+ * 0x15/0x95. Поэтому для паритета сравниваются только общие биты
+ * ARMED|GYRO_OVERFLOW (normalize = status & 0x81), а overflow определяется
+ * битом 0x80 (literal 0x95 у legacy BF и 0x81/0x80 у CR эквивалентны и НЕ
+ * маскируют реальное переполнение); literal 0x95 не требуется. */
 #define APP_FLIGHT_REPLAY_STATUS_NORMALIZED_MASK 0x81u
 uint32_t app_flight_replay_status_normalize(uint32_t status_flags);
 int app_flight_replay_status_has_overflow(uint32_t status_flags);

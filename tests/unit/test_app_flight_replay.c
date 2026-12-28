@@ -156,22 +156,42 @@ int main(void) {
               "status normalize CR overflow 0x81 -> 0x81");
         CHECK(app_flight_replay_status_normalize(0x00000010u) == 0x00u,
               "status normalize MSP-only -> 0");
+        CHECK(app_flight_replay_status_normalize(0x00000000u) == 0x00u,
+              "status normalize 0x00 -> 0");
+        CHECK(app_flight_replay_status_normalize(0x00000090u) == 0x80u,
+              "status normalize new BF disarmed overflow 0x90 -> 0x80");
+        CHECK(app_flight_replay_status_normalize(0x00000080u) == 0x80u,
+              "status normalize new CR disarmed overflow 0x80 -> 0x80");
         CHECK(app_flight_replay_status_has_overflow(0x95u) == 1,
               "status overflow bit 0x80 in BF 0x95");
         CHECK(app_flight_replay_status_has_overflow(0x81u) == 1,
               "status overflow bit 0x80 in CR 0x81");
+        CHECK(app_flight_replay_status_has_overflow(0x90u) == 1,
+              "status overflow bit 0x80 in new BF 0x90");
+        CHECK(app_flight_replay_status_has_overflow(0x80u) == 1,
+              "status overflow bit 0x80 in new CR 0x80");
         CHECK(app_flight_replay_status_has_overflow(0x15u) == 0,
               "status no overflow in BF 0x15");
         CHECK(app_flight_replay_status_has_overflow(0x01u) == 0,
               "status no overflow in CR 0x01");
+        CHECK(app_flight_replay_status_has_overflow(0x10u) == 0,
+              "status no overflow in new BF 0x10");
+        CHECK(app_flight_replay_status_has_overflow(0x00u) == 0,
+              "status no overflow in 0x00");
         CHECK(app_flight_replay_status_equivalent(0x95u, 0x81u) == 1,
               "BF 0x95 equivalent to CR 0x81");
         CHECK(app_flight_replay_status_equivalent(0x15u, 0x01u) == 1,
               "BF base 0x15 equivalent to CR base 0x01");
+        CHECK(app_flight_replay_status_equivalent(0x90u, 0x80u) == 1,
+              "new BF 0x90 equivalent to CR 0x80");
+        CHECK(app_flight_replay_status_equivalent(0x10u, 0x00u) == 1,
+              "new BF disarmed 0x10 equivalent to CR 0x00");
         CHECK(app_flight_replay_status_equivalent(0x95u, 0x15u) == 0,
               "BF overflow 0x95 NOT equivalent to BF base 0x15 (no masking)");
         CHECK(app_flight_replay_status_equivalent(0x81u, 0x01u) == 0,
               "CR overflow 0x81 NOT equivalent to CR base 0x01 (no masking)");
+        CHECK(app_flight_replay_status_equivalent(0x90u, 0x10u) == 0,
+              "new BF overflow 0x90 NOT equivalent to disarmed 0x10 (no masking)");
         CHECK(app_flight_replay_status_equivalent(0x04u, 0x10u) == 1,
               "capability bits ignored in parity equivalence");
     }
@@ -330,6 +350,55 @@ int main(void) {
         remove_file(low_csv);
         remove_file(low_meta);
         T_RMDIR(low_dir);
+    }
+
+    /* 6c) T-212: новый BF-лог с промежуточным armed=0 (crash/respawn/rearm),
+     * статусами 0x00/0x80/0x01/... без legacy 0x15/0x95. */
+    {
+        char new_dir[320];
+        char new_csv[400];
+        const char *NEW_CSV =
+            "# format_version=1\n"
+            "# backend=betaflight\n"
+            "# columns=t_ms,rc_a,rc_e,rc_t,rc_r,armed,status\n"
+            "# event=start segment=1\n"
+            "t_ms,rc_a,rc_e,rc_t,rc_r,armed,status\n"
+            "0,1500,1500,1000,1500,1,0x00000015\n"
+            "1,1500,1500,1100,1500,1,0x00000015\n"
+            "# event=crash count=1\n"
+            "2,1500,1500,1100,1500,0,0x00000010\n"
+            "3,1500,1500,1000,1500,0,0x00000090\n"
+            "# event=respawn count=1\n"
+            "# event=rearm\n"
+            "4,1500,1500,1000,1500,0,0x00000010\n"
+            "5,1500,1500,1000,1500,1,0x00000015\n"
+            "# event=end reason=exit_flight rows=6\n";
+        const app_flight_replay_sample *s;
+        snprintf(new_dir, sizeof(new_dir), "%s/session_new_sem", root);
+        T_MKDIR(new_dir);
+        snprintf(new_csv, sizeof(new_csv), "%s/flight.csv", new_dir);
+        CHECK(write_text(new_csv, NEW_CSV), "write new-semantics csv");
+        memset(&rp, 0, sizeof(rp));
+        err[0] = '\0';
+        CHECK(app_flight_replay_load(&rp, new_dir, err, sizeof(err)) == 0,
+              "load new-semantics session");
+        CHECK(rp.rows == 6u && rp.last_ms == 5u, "new-semantics rows/last_ms");
+        CHECK(strcmp(rp.source_end_reason, "exit_flight") == 0,
+              "new-semantics end reason");
+        s = app_flight_replay_at(&rp, 0u);
+        CHECK(s != NULL && s->armed == 1, "new-semantics t=0 armed");
+        s = app_flight_replay_at(&rp, 2u);
+        CHECK(s != NULL && s->armed == 0, "new-semantics crash armed=0");
+        s = app_flight_replay_at(&rp, 3u);
+        CHECK(s != NULL && s->armed == 0 && s->rc_t == 1000,
+              "new-semantics respawn armed=0 low throttle");
+        s = app_flight_replay_at(&rp, 4u);
+        CHECK(s != NULL && s->armed == 0, "new-semantics rearm row still low");
+        s = app_flight_replay_at(&rp, 5u);
+        CHECK(s != NULL && s->armed == 1, "new-semantics rearm raises armed");
+        app_flight_replay_free(&rp);
+        remove_file(new_csv);
+        T_RMDIR(new_dir);
     }
 
     /* 7) Ошибки парсинга/отсутствия файла. */

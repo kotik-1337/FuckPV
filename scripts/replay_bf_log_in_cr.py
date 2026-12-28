@@ -35,14 +35,16 @@ STATUS_CAPABILITY_MASK = (FLIGHT_STATUS_BLACKBOX_ACTIVE |
 STATUS_CONTRACT = {
     "normalized_mask": "0x81",
     "normalized_bits": ["ARMED(0x01)", "GYRO_OVERFLOW(0x80)"],
+    "allowed_normalized": ["0x00", "0x01", "0x80", "0x81"],
     "ignored_capability_bits": [
         "BLACKBOX_ACTIVE(0x04)", "BLACKBOX_FULL(0x08)", "MSP_CONNECTED(0x10)"
     ],
     "overflow_bit": "0x80",
-    "bf_overflow_literal": "0x95",
-    "cr_overflow_literal": "0x81",
-    "equivalence": "normalize(x) = x & 0x81; 0x95 == 0x81 after normalize; "
-                   "overflow detected by bit 0x80, not by literal 0x95",
+    "bf_legacy_overflow_literal": "0x95",
+    "cr_overflow_literals": ["0x80", "0x81"],
+    "equivalence": "normalize(x) = x & 0x81; ARMED validated by bit 0x01, "
+                   "overflow by bit 0x80; new BF logs may use 0x00/0x80/0x01/0x81 "
+                   "without legacy 0x15/0x95, literal 0x95 is not required",
 }
 
 
@@ -157,6 +159,7 @@ def summarize_status_rows(path: Path, header: list[str]) -> dict | None:
     in_run = False
     literal_95 = 0
     literal_81 = 0
+    literal_80 = 0
     armed_mismatch = 0
     for row in iter_rows(path, header):
         try:
@@ -178,6 +181,8 @@ def summarize_status_rows(path: Path, header: list[str]) -> dict | None:
             literal_95 += 1
         if st == 0x81:
             literal_81 += 1
+        if st == 0x80:
+            literal_80 += 1
         if have_armed:
             try:
                 ar = 1 if float(row[idx["armed"]]) >= 0.5 else 0
@@ -193,6 +198,7 @@ def summarize_status_rows(path: Path, header: list[str]) -> dict | None:
         "overflow_runs": overflow_runs,
         "literal_0x95_samples": literal_95,
         "literal_0x81_samples": literal_81,
+        "literal_0x80_samples": literal_80,
         "capability_bits_present": any(
             (int(k, 16) & STATUS_CAPABILITY_MASK) != 0 for k in raw_hist),
         "armed_bit_mismatch_rows": armed_mismatch,
@@ -390,27 +396,36 @@ def run_one(cr_bin: Path, out_root: Path, src: Path, args) -> dict:
                 checks.append((cr_status["armed_bit_mismatch_rows"] == 0,
                                "CR status ARMED bit matches armed column "
                                f"(mismatches={cr_status['armed_bit_mismatch_rows']})"))
-                checks.append((all(k in ("0x00", "0x01", "0x81")
+                checks.append((all(k in ("0x00", "0x01", "0x80", "0x81")
                                    for k in cr_status["normalized_hist"]),
                                f"CR normalized status histogram={cr_status['normalized_hist']}"))
                 checks.append((cr_status["literal_0x95_samples"] == 0,
                                "CR does not use BF literal 0x95 (base 0x01 -> 0x81, "
                                f"0x95={cr_status['literal_0x95_samples']})"))
-                checks.append((cr_status["overflow_samples"] == cr_status["literal_0x81_samples"],
-                               "CR overflow samples counted by bit 0x80 "
-                               f"({cr_status['overflow_samples']} vs 0x81 "
-                               f"{cr_status['literal_0x81_samples']})"))
+                checks.append((
+                    cr_status["overflow_samples"] ==
+                    cr_status["literal_0x80_samples"] + cr_status["literal_0x81_samples"],
+                    "CR overflow samples counted by bit 0x80 "
+                    f"({cr_status['overflow_samples']} vs 0x80 "
+                    f"{cr_status['literal_0x80_samples']} + 0x81 "
+                    f"{cr_status['literal_0x81_samples']})"))
         if src_status is not None:
             checks.append((src_status["armed_bit_mismatch_rows"] == 0,
                            "source status ARMED bit matches armed column "
                            f"(mismatches={src_status['armed_bit_mismatch_rows']})"))
-            # BF base 0x15 (ARMED|BLACKBOX|MSP): overflow пишется literal 0x95.
-            has_bf_base = any((int(k, 0) & 0x7F) == 0x15 for k in src_status["raw_hist"])
-            if has_bf_base:
-                checks.append((src_status["literal_0x95_samples"] == src_status["overflow_samples"],
-                               "source BF overflow mapped by bit 0x80 "
-                               f"(ovf={src_status['overflow_samples']}, "
-                               f"0x95={src_status['literal_0x95_samples']})"))
+            # T-212: новые BF-логи используют 0x00/0x80/0x01/... (disarmed+overflow
+            # 0x80/0x90) без legacy 0x15/0x95; валидируем нормализованный контракт
+            # 0x81 (ARMED|GYRO_OVERFLOW), literal 0x95 не обязателен.
+            checks.append((all(k in ("0x00", "0x01", "0x80", "0x81")
+                               for k in src_status["normalized_hist"]),
+                           f"source normalized status histogram="
+                           f"{src_status['normalized_hist']}"))
+            checks.append((src_status["overflow_samples"] ==
+                           sum(v for k, v in src_status["normalized_hist"].items()
+                               if int(k, 0) & FLIGHT_STATUS_GYRO_OVERFLOW),
+                           "source overflow samples counted by bit 0x80 "
+                           f"(ovf={src_status['overflow_samples']}, "
+                           f"norm={src_status['normalized_hist']})"))
         checks.append((cr_meta.get("closed") is True, "meta closed=true"))
         checks.append((cr_meta.get("replay") is True, "meta replay=true"))
         checks.append((cr_meta.get("autotest") is (True if args.autotest else False),

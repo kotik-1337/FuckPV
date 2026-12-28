@@ -80,10 +80,18 @@ def make_bf_session(root: Path, session: str, duration_ms: int = 3200,
                     end_reason: str = "exit_flight", seed: str = "0x000000000000002a",
                     init_soc: float = 1.000, init_vbat: float = 25.19,
                     init_ibat: float = 0.30, init_cell: float = 4.198,
-                    high_throttle: bool = False) -> Path:
+                    high_throttle: bool = False,
+                    interim_disarm: tuple[int, int] | None = None) -> Path:
     d = root / session
     d.mkdir(parents=True, exist_ok=True)
     rows = []
+    events_extra: list[tuple[int, str]] = []
+    if interim_disarm is not None:
+        a, b = interim_disarm
+        respawn_t = a + max(1, (b - a) // 2)
+        events_extra.append((a, "crash count=1"))
+        events_extra.append((respawn_t, "respawn count=1"))
+        events_extra.append((b, "rearm"))
     for t in range(duration_ms + 1):
         if high_throttle:
             thr = 2000 if t >= 100 else 1000
@@ -97,21 +105,34 @@ def make_bf_session(root: Path, session: str, duration_ms: int = 3200,
         roll = 1500 + int(round(120 * math.sin(t / 180.0)))
         pitch = 1500 + int(round(80 * math.cos(t / 230.0)))
         yaw = 1500 + int(round(60 * math.sin(t / 310.0)))
+        armed = 1
+        status = "0x00000015"
+        if interim_disarm is not None and a <= t < b:
+            armed = 0
+            # T-212: новые BF-логи пишут disarmed 0x10 и overflow 0x90 (бит 0x80),
+            # не требуя legacy 0x15/0x95.
+            status = "0x00000090" if t == a + 1 else "0x00000010"
         rows.append(
             f"{t},2026-01-01T00:00:00.000Z,{t},{roll},{pitch},{thr},{yaw},"
-            f"0.00000,0.00000,0.00000,1,0x00000015,"
+            f"0.00000,0.00000,0.00000,{armed},{status},"
             f"0.100,0.100,0.100,0.100,143,143,143,143,"
             f"{init_vbat:.2f},{init_ibat:.2f},{init_cell:.3f},{init_soc:.3f}\n")
     header = ",".join(COLS)
-    text = (
-        "# format_version=1\n# kind=flight_log_csv\n# backend=betaflight\n"
-        f"# preset={preset}\n# level={level}\n# seed={seed}\n"
-        "# sample_rate_hz=1000\n# tick_rate_hz=8000\n"
-        f"# columns={header}\n# event=start segment=1\n"
-        f"{header}\n" + "".join(rows) +
-        "# event=pause\n"
-        f"# event=end reason={end_reason} rows={len(rows)}\n"
-    )
+    lines = [
+        "# format_version=1", "# kind=flight_log_csv", "# backend=betaflight",
+        f"# preset={preset}", f"# level={level}", f"# seed={seed}",
+        "# sample_rate_hz=1000", "# tick_rate_hz=8000",
+        f"# columns={header}", "# event=start segment=1", header,
+    ]
+    ev_by_t: dict[int, list[str]] = {}
+    for et, ev in events_extra:
+        ev_by_t.setdefault(et, []).append(ev)
+    for t, row in enumerate(rows):
+        for ev in ev_by_t.get(t, []):
+            lines.append(f"# event={ev}")
+        lines.append(row.rstrip("\n"))
+    lines += ["# event=pause", f"# event=end reason={end_reason} rows={len(rows)}"]
+    text = "\n".join(lines) + "\n"
     (d / "flight.csv").write_text(text, encoding="utf-8")
     meta = {
         "format_version": 1,
@@ -369,9 +390,10 @@ def main() -> int:
             chk.check(not any(float(r["soc"]) > 0.9 for r in low_rows[1:]),
                       "low_soc: CR soc never jumps to full charge")
 
-    # 5c) T-208: контракт статуса CR-лога: normalized (ARMED|GYRO_OVERFLOW=0x81)
-    # совпадает с BF 0x15->0x01; overflow считается по биту 0x80, literal 0x95 у CR
-    # не используется (0x81), capability-биты BLACKBOX/MSP не маскируют overflow.
+    # 5c) T-208/T-212: контракт статуса CR-лога: normalized (ARMED|GYRO_OVERFLOW=0x81)
+    # совпадает с BF 0x15->0x01; новые BF-логи могут иметь 0x00/0x80/0x01/... без
+    # legacy 0x15/0x95; overflow считается по биту 0x80, literal 0x95 у CR не
+    # используется, capability-биты BLACKBOX/MSP не маскируют overflow.
     if rows1:
         mism = 0
         bad_norm = set()
@@ -407,6 +429,38 @@ def main() -> int:
         chk.check(ovf_bit == ovf_81 + ovf_80,
                   f"status: overflow by bit 0x80={ovf_bit} vs literal 0x81={ovf_81} "
                   f"+ 0x80={ovf_80}")
+
+    # 5d) T-212: промежуточный armed=0/rearm в новом BF-логе (crash/respawn/rearm)
+    # не завершает replay раньше source-span; CR-лог проходит весь диапазон,
+    # закрывается closed=true, длительность/строки как у источника, фиксирует
+    # armed=0 и синтезированный rearm по AUX low->high.
+    interim_src = make_bf_session(src_root, "20260101-010207",
+                                  interim_disarm=(1500, 1800))
+    out_interim = work / "out_interim"
+    ri = run([str(app), "--headless", "--no-save", "--width", "320", "--height", "180",
+              "--replay-log", str(interim_src), f"--flight-log={out_interim}"],
+             app.parent)
+    chk.check(ri.returncode == 0,
+              f"interim: rc={ri.returncode}: {ri.stderr.strip()[:300]}")
+    sess_i = find_sessions(out_interim)
+    chk.check(len(sess_i) == 1, f"interim: sessions={len(sess_i)} want 1")
+    if sess_i:
+        meta_i, _, rows_i = check_replay_log(
+            chk, sess_i[0], interim_src,
+            sha256_bytes((interim_src / "flight.csv").read_bytes()),
+            sha256_bytes((interim_src / "meta.json").read_bytes()), backend)
+        chk.check(meta_i.get("closed") is True, "interim: meta closed=true")
+        chk.check(int(meta_i.get("duration_ms", -1)) == 3200,
+                  f"interim: duration_ms={meta_i.get('duration_ms')} want 3200")
+        if rows_i:
+            chk.check(any(int(float(r["armed"])) == 0 for r in rows_i),
+                      "interim: CR log has armed=0 rows")
+            chk.check(int(float(rows_i[0]["armed"])) == 1 and
+                      int(float(rows_i[-1]["armed"])) == 1,
+                      "interim: CR armed at start/end")
+        _, _, _, events_i = parse_csv(sess_i[0] / "flight.csv")
+        chk.check(any(e == "rearm" or e.startswith("rearm ") for e in events_i),
+                  "interim: CR rearm event after source AUX low->high")
 
     # 6) Исходные BF-логи по-прежнему не изменены.
     chk.check(src_csv.read_bytes() == src_bytes, "final: source flight.csv changed")

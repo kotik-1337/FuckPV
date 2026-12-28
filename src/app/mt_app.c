@@ -5575,9 +5575,11 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
         return;
     armed_now = (ctx->sim.fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0;
     if (armed_now && !ctx->flog_arm_prev) {
-        if (ctx->force_disarm_active && ctx->flog.flight_open) {
-            /* T-212: системный re-arm (AUX low->high) внутри того же полёта:
-             * не начинаем новый полёт и не сбрасываем crash/respawn-счётчики. */
+        if (ctx->flog.flight_open &&
+            (ctx->force_disarm_active || (ctx->replay_active && !ctx->replay_done))) {
+            /* T-212: системный/источниковый re-arm (AUX low->high) внутри того
+             * же полёта (новые BF-логи после force-disarm): не начинаем новый
+             * полёт и не сбрасываем crash/respawn-счётчики. */
             app_flight_log_event(&ctx->flog, "rearm", NULL);
             printf("mt_app: FC_REARM crashes=%u respawns=%u\n",
                    (unsigned)ctx->crash_count, (unsigned)ctx->respawn_count);
@@ -5602,6 +5604,11 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
             /* T-212: системный force disarm (crash/respawn/restart) не
              * завершает сессию полёта; событие respawn остаётся в логе,
              * строки CSV продолжаются (armed=0) без разрыва t_ms. */
+        } else if (ctx->replay_active && !ctx->replay_done && ctx->flog.flight_open &&
+                   !ctx->replay_source_ended) {
+            /* T-212: промежуточный armed=0 источника (crash/respawn/rearm в
+             * новых BF-логах) — не завершение replay; полёт остаётся открытым
+             * до исчерпания source-span, строки продолжаются с armed=0. */
         } else {
             app_flight_log_sample_tick(ctx);
             if (ctx->replay_active && !ctx->replay_done) {
@@ -5622,7 +5629,8 @@ static void app_flight_log_on_tick(app_ctx *ctx) {
             }
         }
     }
-    if (armed_now || (ctx->force_disarm_active && ctx->flog.flight_open))
+    if (armed_now || (ctx->flog.flight_open &&
+                      (ctx->force_disarm_active || (ctx->replay_active && !ctx->replay_done))))
         app_flight_log_sample_tick(ctx);
     ctx->flog_arm_prev = armed_now;
     /* T-212: явное завершение replay по исчерпанию source-span, даже если
