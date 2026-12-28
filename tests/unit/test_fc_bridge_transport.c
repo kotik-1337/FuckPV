@@ -251,6 +251,16 @@ static int cli_read_http(tsock_t s, char *out, size_t cap, fc_transport *t, int 
     return 0;
 }
 
+static int count_substr(const char *hay, const char *needle) {
+    const size_t nl = strlen(needle);
+    if (nl == 0u)
+        return 0;
+    int n = 0;
+    for (const char *p = hay; (p = strstr(p, needle)) != NULL; p += nl)
+        n++;
+    return n;
+}
+
 /* Клиентский masked WS-фрейм (RFC6455). */
 static size_t make_client_frame(uint8_t *out, size_t cap, uint8_t opcode, const uint8_t *payload,
                                 size_t len) {
@@ -332,6 +342,8 @@ static void test_transport_raw_and_ws(void) {
                   strstr(resp, "HTTP/1.1 101 Switching Protocols") != NULL &&
                   strstr(resp, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") != NULL,
               "ws 101 + accept");
+        CHECK(strstr(resp, "Sec-WebSocket-Protocol") == NULL,
+              "ws no subprotocol requested -> no protocol header");
     }
     {
         uint8_t pl[200];
@@ -500,6 +512,96 @@ static void test_transport_raw_and_ws(void) {
     }
     tsock_close(w);
     (void)srv_wait_disconnect(t);
+
+    /* 6) T-214: браузерный handshake app.betaflight.com
+     * (Origin + Sec-WebSocket-Protocol: binary) -> 101 с выбранным binary. */
+    {
+        tsock_t b = cli_open(port);
+        CHECK(b != TSOCK_INVALID, "browser ws connect");
+        CHECK(srv_wait_accept(t), "browser ws accept");
+        if (b != TSOCK_INVALID) {
+            static const char req[] =
+                "GET / HTTP/1.1\r\n"
+                "Host: 127.0.0.1:5761\r\n"
+                "Origin: https://app.betaflight.com\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                "Sec-WebSocket-Protocol: binary\r\n"
+                "Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n\r\n";
+            CHECK(cli_send_all(b, (const uint8_t *)req, sizeof(req) - 1u) == 0,
+                  "browser ws request send");
+            char resp[1024];
+            CHECK(cli_read_http(b, resp, sizeof(resp), t, 2000) > 0 &&
+                      strstr(resp, "HTTP/1.1 101 Switching Protocols") != NULL &&
+                      strstr(resp, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") != NULL,
+                  "browser ws 101 + accept");
+            CHECK(strstr(resp, "Sec-WebSocket-Protocol: binary\r\n") != NULL,
+                  "browser ws selects binary");
+            CHECK(count_substr(resp, "Sec-WebSocket-Protocol:") == 1,
+                  "browser ws protocol header exactly once");
+            uint8_t pl[4] = {'M', 'S', 'P', 1};
+            static uint8_t frame[32];
+            const size_t fl = make_client_frame(frame, sizeof(frame), 0x2u, pl, sizeof(pl));
+            CHECK(fl > 0u && cli_send_all(b, frame, fl) == 0, "browser ws send binary frame");
+            uint8_t got[4];
+            CHECK(srv_read_need(t, got, sizeof(got), 2000) == sizeof(got) &&
+                      memcmp(got, pl, sizeof(pl)) == 0,
+                  "browser ws binary payload exact");
+            tsock_close(b);
+            (void)srv_wait_disconnect(t);
+        }
+    }
+
+    /* 7) T-214: несколько токенов — выбираем binary. */
+    {
+        tsock_t b = cli_open(port);
+        CHECK(b != TSOCK_INVALID, "multi-token ws connect");
+        CHECK(srv_wait_accept(t), "multi-token ws accept");
+        if (b != TSOCK_INVALID) {
+            static const char req[] =
+                "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                "Sec-WebSocket-Protocol: foo, binary, bar\r\n\r\n";
+            CHECK(cli_send_all(b, (const uint8_t *)req, sizeof(req) - 1u) == 0,
+                  "multi-token ws request send");
+            char resp[1024];
+            CHECK(cli_read_http(b, resp, sizeof(resp), t, 2000) > 0 &&
+                      strstr(resp, "HTTP/1.1 101 Switching Protocols") != NULL,
+                  "multi-token ws 101");
+            CHECK(strstr(resp, "Sec-WebSocket-Protocol: binary\r\n") != NULL &&
+                      count_substr(resp, "Sec-WebSocket-Protocol:") == 1,
+                  "multi-token ws selects binary once");
+            tsock_close(b);
+            (void)srv_wait_disconnect(t);
+        }
+    }
+
+    /* 8) T-214: неизвестный subprotocol -> 400 до апгрейда. */
+    {
+        tsock_t b = cli_open(port);
+        CHECK(b != TSOCK_INVALID, "unknown-proto ws connect");
+        CHECK(srv_wait_accept(t), "unknown-proto ws accept");
+        if (b != TSOCK_INVALID) {
+            static const char req[] =
+                "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                "Sec-WebSocket-Protocol: foo\r\n\r\n";
+            CHECK(cli_send_all(b, (const uint8_t *)req, sizeof(req) - 1u) == 0,
+                  "unknown-proto ws request send");
+            char resp[512];
+            CHECK(cli_read_http(b, resp, sizeof(resp), t, 2000) > 0 &&
+                      strstr(resp, "HTTP/1.1 400 Bad Request") != NULL,
+                  "unknown-proto ws -> 400");
+            tsock_close(b);
+            (void)srv_wait_disconnect(t);
+        }
+    }
 
     fc_transport_destroy(t);
 }
