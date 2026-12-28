@@ -451,7 +451,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -485,7 +485,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -538,7 +538,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -580,7 +580,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -632,7 +632,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -696,7 +696,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -740,7 +740,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";
@@ -804,7 +804,7 @@ int main(void) {
         app_flight_log_row first;
         snprintf(root, sizeof(root), "fl_test_root_%u", (unsigned)rand());
         memset(&inf, 0, sizeof(inf));
-        inf.backend = "cleanroom";
+        inf.backend = "betaflight";
         inf.preset = "p";
         inf.level = "l";
         inf.app_version = "0.1.0";

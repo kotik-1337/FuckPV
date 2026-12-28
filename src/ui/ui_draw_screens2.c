@@ -437,7 +437,7 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         case 8:
             /* T-102 (PP5, Q9): кнопка «Подключить/Отключить» Betaflight
-             * Configurator; в cleanroom-сборке строка недоступна и помечена. */
+             * Configurator; недоступное состояние строки помечается. */
             if (!ctx->bf_bridge_available) {
                 ui_s2_cat(buf, cap, ui_tr(ctx, "set.bf_unavailable"));
                 meta->disabled = 1;

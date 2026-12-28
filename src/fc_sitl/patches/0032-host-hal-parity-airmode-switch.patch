@@ -17,7 +17,7 @@ diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
       * получают канонический профиль ADR-040. */
      bf_host_parity_apply(&cfg->parity);
 +    /* T-133: явное отключение air mode для паритетных прогонов (ADR-040:
-+     * cleanroom работает в режиме airmode-off mix scaling). Штатный дефолт BF
++     * профиль ADR-040 работает в режиме airmode-off mix scaling). Штатный дефолт BF
 +     * (FEATURE_AIRMODE включён) не меняется, пока disable_airmode == 0. */
 +    if (cfg->disable_airmode) {
 +        featureDisableImmediate(FEATURE_AIRMODE);

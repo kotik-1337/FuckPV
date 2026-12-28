@@ -34,14 +34,6 @@
         "third_party/betaflight"
       ]
     },
-    "stubs": {
-      "path": "src/stubs",
-      "deps": [
-        "core_math",
-        "core_physics",
-        "fc_sitl"
-      ]
-    },
     "render_retro": {
       "path": "src/render",
       "deps": [

@@ -27,16 +27,15 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
     out->abi_version = FC_SITL_ABI_VERSION;
     out->master_seed = master_seed;
     out->profile = (uint8_t)FC_PROFILE_HIGH;
-    /* T-126/T-134: единый реалистичный IMU-профиль для обеих сборок (CR и BF):
+    /* T-126/T-134: реалистичный IMU-профиль Betaflight (ADR-045):
      * ICM42688P + FC_IMU_INTERNAL => детерминированный шум из master_seed и
-     * калибровка нуля гироскопа на ARM (~500 мс). Приложение и сценарии не
-     * переопределяют этот профиль по бэкенду. Тесты задают чистый сенсор явно
+     * калибровка нуля гироскопа на ARM (~500 мс). Тесты задают чистый сенсор явно
      * (FC_IMU_EXTERNAL / FC_GYRO_IDEAL). */
     out->gyro_model = (uint8_t)FC_GYRO_ICM42688P;
     out->imu_mode = (uint8_t)FC_IMU_INTERNAL;
     out->loop_rate_hz = (uint16_t)FC_LOOP_8K;
 
-    /* Детерминированный шум IMU из master_seed (типовые значения clean-room). */
+    /* Детерминированный шум IMU из master_seed. */
     out->imu.gyro_arw_dps_sqrthz = 0.0028f;
     out->imu.gyro_bias_instability_dps = 0.01f;
     out->imu.gyro_bias_tau_s = 300.0f;
@@ -111,9 +110,8 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
     out->board.amperage_scale = 400.0f;
     fc_set_identity_rot(out->board.sensor_rot_gyro);
     fc_set_identity_rot(out->board.sensor_rot_acc);
-    /* T-012 (синхронизация с T-011): калиброванный FRD -> Betaflight sensor frame
-     * для desktop-пути: gyro {+1,-1,-1}, acc {+1,-1,+1}. Cleanroom эти поля не
-     * применяет (identity FRD), поэтому hover_fc golden не меняется. */
+    /* T-012 (синхронизация с T-011): калиброванный FRD -> Betaflight sensor frame:
+     * gyro {+1,-1,-1}, acc {+1,-1,+1}. */
     out->board.sensor_sign_gyro[0] = 1.0f;
     out->board.sensor_sign_gyro[1] = -1.0f;
     out->board.sensor_sign_gyro[2] = -1.0f;
@@ -143,7 +141,7 @@ void mt_sim_fc_default_config(const cp_desc* desc, uint64_t master_seed, fc_conf
     out->rx.channel_count = 16u;
 
     /* T-062/ADR-031 + T-191: базовый tune нулевой; per-class профиль 3"/5"/7"
-     * выбирается каноническим craft_name выше и одинаково применяется CR/BF.
+     * выбирается каноническим craft_name выше и применяется Betaflight.
      * Явный ненулевой cfg.tune (legacy-множители) теперь тоже одинаково
      * применяется обоими FC. */
     memset(&out->tune, 0, sizeof(out->tune));
@@ -166,10 +164,10 @@ void mt_sim_fc_fill_sensors(const cp_state* st, uint64_t fc_tick, fc_sensors* ou
     memset(out, 0, sizeof(*out));
     if (!st) return;
     out->tick = (mt_tick_t)fc_tick;
-    /* FRD -> сенсорный фрейм cleanroom: гироскоп — identity (FRD). */
+    /* FRD -> сенсорный фрейм Betaflight: гироскоп — identity (FRD). */
     out->gyro_rad_s = st->gyro_body;
     /* Удельная сила: core_physics FRD (в покое z = -g), контракт fc_sitl — +g по z
-     * (в покое ≈ (0,0,+9.80665)); матрица diag(1,1,-1). Cleanroom accel не использует. */
+     * (в покое ≈ (0,0,+9.80665)); матрица diag(1,1,-1). */
     out->accel_m_s2.x = st->accel_body.x;
     out->accel_m_s2.y = st->accel_body.y;
     out->accel_m_s2.z = -st->accel_body.z;

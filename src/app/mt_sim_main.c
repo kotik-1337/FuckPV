@@ -1,6 +1,6 @@
 /* mt_sim_main.c — headless-симулятор Stage 1: реплей .mtreplay v2, hash-лог, генерация
  * эталонных реплеев по детерминированным сценариям (free_fall/hover/step/terminal/crash).
- * Линкуется core_math + core_physics (реальный фасад) + fc_sitl(stub).
+ * Линкуется core_math + core_physics (реальный фасад) + fc_sitl (Betaflight).
  * cp_desc: по умолчанию — захардкоженный пресет 5" freestyle (mt_default_desc);
  * с --preset <file> или --preset-name <3|5|7> — JSON-пресет через mt_preset (T-002).
  *
@@ -39,9 +39,9 @@
 #define SCEN_KI_STEP    0.010f  /* шаг интегратора по -vy */
 #define SCEN_GAS_LO     48.0f
 #define SCEN_GAS_HI     2047.0f
-/* T-134: RC газ висения общий для hover_fc и hover_bf — канонический
+/* T-134: RC газ висения hover_bf — канонический
  * MT_SIM_FC_HOVER_THROTTLE_US (1242 мкс для 5" пресета в профиле ADR-040;
- * hover-hold test_flight_control_parity даёт ~1232–1234 у CR и BF, а 1242
+ * hover-hold test_flight_control_parity даёт ~1232–1234 у BF, а 1242
  * держит 60-с траекторию около стартовой высоты). */
 #define SCEN_HOVER_THROTTLE_US MT_SIM_FC_HOVER_THROTTLE_US
 
@@ -51,7 +51,6 @@ typedef enum {
     SC_STEP,
     SC_TERMINAL,
     SC_CRASH,
-    SC_HOVER_FC,
     SC_HOVER_BF
 } scen_kind;
 
@@ -74,7 +73,6 @@ static uint64_t scen_default_ticks(uint8_t kind) {
         case SC_STEP:     return 32000u;   /* 4 с */
         case SC_TERMINAL: return 96000u;   /* 12 с */
         case SC_CRASH:    return 12000u;   /* 1.5 с */
-        case SC_HOVER_FC: return 480000u;  /* 60 с, hover_60s (determinism_spec §7) */
         case SC_HOVER_BF: return 480000u;  /* 60 с, hover_60s на Betaflight (T-014) */
         case SC_FREE_FALL:
         default:          return 8000u;    /* 1 с (как было) */
@@ -93,12 +91,7 @@ static scen_kind scen_parse(const char* name, scen_cfg* cfg) {
     }
     if (!strcmp(name, "terminal"))  return SC_TERMINAL;
     if (!strcmp(name, "crash"))     return SC_CRASH;
-#ifdef MT_FC_BACKEND_CLEANROOM
-    if (!strcmp(name, "hover_fc"))  return SC_HOVER_FC;
-#endif
-#ifdef MT_FC_BACKEND_BETAFLIGHT
     if (!strcmp(name, "hover_bf"))  return SC_HOVER_BF;
-#endif
     return (scen_kind)0xFFFFu; /* invalid */
 }
 
@@ -108,7 +101,6 @@ static const char* scen_name(uint8_t kind) {
         case SC_STEP:     return "step";
         case SC_TERMINAL: return "terminal";
         case SC_CRASH:    return "crash";
-        case SC_HOVER_FC: return "hover_fc";
         case SC_HOVER_BF: return "hover_bf";
         case SC_FREE_FALL:
         default:          return "free_fall";
@@ -169,13 +161,7 @@ static void print_usage(void) {
            "  mt_sim --headless --gen-replay <file.mtreplay> [--ticks N] [--hash-every K]\n"
            "         [--seed S] [--config-hash H] [--level-hash H] [--scenario NAME]\n"
            "         [--preset <preset.json> | --preset-name <3|5|7>]\n"
-#ifdef MT_FC_BACKEND_CLEANROOM
-           "scenario: free_fall | hover | step | terminal | crash | hover_fc (default free_fall)\n");
-#elif defined(MT_FC_BACKEND_BETAFLIGHT)
            "scenario: free_fall | hover | step | terminal | crash | hover_bf (default free_fall)\n");
-#else
-           "scenario: free_fall | hover | step | terminal | crash (default free_fall)\n");
-#endif
 }
 
 static const char* preset_name_file(const char* name) {
@@ -215,13 +201,12 @@ static int run_sim(uint8_t kind, const mt_replay_t* rep, uint64_t tick_count,
     }
     cp_reset(w, &desc, rep ? rep->master_seed : 1u);
 
-    int use_fc = (kind == SC_HOVER_FC || kind == SC_HOVER_BF);
+    int use_fc = (kind == SC_HOVER_BF);
     fc_ctx* fc = NULL;
     if (use_fc) {
         fc_config fcfg;
-        /* T-134: оба сценария (hover_fc/hover_bf) используют один config:
-         * ICM42688P + FC_IMU_INTERNAL (реалистичный IMU-путь T-015), tune=0,
-         * одинаковые RC/профиль ADR-040. */
+        /* T-134: hover_bf использует config ADR-040:
+         * ICM42688P + FC_IMU_INTERNAL (реалистичный IMU-путь T-015), tune=0. */
         mt_sim_fc_default_config(&desc, desc.master_seed, &fcfg);
         char ferr[128];
         if (fc_validate_config(&fcfg, ferr, sizeof(ferr)) != 0) {

@@ -4,54 +4,60 @@
 Продуктовая рамка — `docs/PRODUCT_DECISIONS.md`; роль и регламент оркестратора — `docs/ORCHESTRATOR.md`;
 исследование (архив) — `research/`.
 
+> **ADR-045 (с коммита `2fdd3be`):** Betaflight 4.5.1 — единственный FC backend для всех
+> сборок и запусков, включая WASM; прежняя альтернативная реализация FC удалена и не
+> поддерживается. Актуальные инструкции — `docs/DEV_SETUP.md`, решение —
+> `docs/adr/ADR-045-remove-cleanroom-bf-only.md`.
+
 ## Статус
 Stage 0 «Фундамент» и Stage 1 «Ядро симуляции» закрыты (`AUDIT-004-stage1` — PASS WITH FINDINGS;
 5 эталонных реплеев, Linux/ARM64/WASM/Windows MSVC CI — `docs/STATUS.md`).
-**Stage 2 «FC SITL» — закрыт (2026-12-16, AUDIT-006 PASS WITH FINDINGS, ADR-026):** web —
-clean-room FC (`hover_fc` 60 с), CI-матрица (`ci.yml`: Linux x64/ARM64, WASM, Windows MSVC);
-desktop — Betaflight 4.5.1 на Linux x86_64 и Windows x86_64 (clang-cl + lld-link): реальный цикл
-FC в `fc_step` 8 кГц, vSPI + ICM42688P/BMI270, OSD MAX7456 и MSP DisplayPort, W25Q128/Blackbox
-`.bbl` (ёмкость по `flash_kb`, детерминированная `H Firmware date`), MSP/CLI (`diff all`),
-CRSF RX, eRPM/DShot-телеметрия, модель IMU-шума/вибраций, оригинальный OSD-шрифт (MIT, R-12),
-детерминированный `hover_bf` 60 с (`betaflight-desktop` + `betaflight-windows` CI). Carry-over
-T-016…T-018 закрыты (PR #18–#20): bench-harness, протокольный e2e Configurator, ADR-027; остаётся
-ручной GUI e2e Configurator/Blackbox Explorer до Stage 4/6.
+**Stage 2 «FC SITL» — закрыт (2026-12-16, AUDIT-006 PASS WITH FINDINGS, ADR-026):** Betaflight
+4.5.1 SITL — единственный FC backend на всех платформах (Linux x86_64/ARM64, Windows x64/x86
+clang-cl + lld-link, WASM/Node): реальный цикл FC в `fc_step` 8 кГц, vSPI + ICM42688P/BMI270,
+OSD MAX7456 и MSP DisplayPort, W25Q128/Blackbox `.bbl` (ёмкость по `flash_kb`, детерминированная
+`H Firmware date`), MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия, модель IMU-шума/
+вибраций, оригинальный OSD-шрифт (MIT, R-12), детерминированный `hover_bf` 60 с
+(`betaflight-desktop` + `betaflight-windows` CI). Carry-over T-016…T-018 закрыты (PR #18–#20):
+bench-harness, протокольный e2e Configurator, ADR-027; остаётся ручной GUI e2e
+Configurator/Blackbox Explorer до Stage 4/6.
 **Stage 3 — срез 1:** формат `.mtlvl` (компилятор `tools/mtlvl_build.py` + CPU-загрузчик в
 `render_retro`, тесты/golden) реализован; GL-рендерер, `rr_ref`, шейдеры и уровни — следующие срезы.
-Ограничения web (без Betaflight Configurator/MSP/CLI/Blackbox/полного OSD) перечислены в
-`docs/adr/ADR-021-web-cleanroom-fc.md` и `docs/handoff/fc_sitl.md`; полный статус — `docs/STATUS.md`.
+Ограничения web (без полного desktop-окружения) перечислены в `docs/handoff/fc_sitl.md`;
+полный статус — `docs/STATUS.md`.
 
-## Быстрый старт (локально, Windows/GCC)
-Полная инструкция по развёртыванию (новая машина, Linux, WASM, git/gh, гейты, окружение) —
-**`docs/DEV_SETUP.md`**. Кратко нужны CMake 3.28+, Ninja, GCC (C17, strict-FP), Python 3.11+;
-на Windows — ASCII-путь к репозиторию и сборке (кириллица ломает binutils).
+## Быстрый старт (локально)
+
+Полная инструкция по развёртыванию (новая машина, Windows/Linux/WASM, git/gh, гейты, окружение) —
+**`docs/DEV_SETUP.md`**. Нужны CMake 3.28+, Ninja, Python 3.11+; на Linux — GCC (C17, strict-FP),
+на Windows — clang-cl + lld-link (LLVM 20.1.8+), для WASM — Emscripten 7.0.5 и Node.
+На Windows — ASCII-путь к репозиторию и сборке (кириллица ломает binutils).
+
 ```powershell
-cmake -S . -B build/local-gcc -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build build/local-gcc
-ctest --test-dir build/local-gcc --output-on-failure
+# Windows x64 (после vcvars64.bat, clang-cl/lld-link/ninja в PATH)
+cmake --preset windows-clangcl
+cmake --build --preset windows-clangcl
+ctest --test-dir build/windows-clangcl --output-on-failure -LE slow -j 4
 python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands build/local-gcc/compile_commands.json
-python scripts/check_symbols.py --build-dir build/local-gcc --platform windows
+python scripts/check_flags.py --compile-commands build/windows-clangcl/compile_commands.json --platform windows
+python scripts/check_symbols.py --build-dir build/windows-clangcl --platform windows
 ```
 
 ## Платформы и 32-разрядная сборка Windows (x86, T-178)
 
 Поддерживаются Windows x64/x86 (clang-cl + lld-link), Linux x86_64/ARM64 (GCC) и Web (WASM32).
 32-разрядная Windows-сборка (PE machine `0x014C`, Win32/x86, запуск на 64-битной Windows через WOW64)
-добавлена в T-178 и проверена для обоих FC-бэкендов (`cleanroom` и `betaflight`):
+добавлена в T-178 и использует Betaflight 4.5.1 SITL:
 
 ```powershell
 # из x86 Native Tools Command Prompt или после vcvars32.bat, LLVM/clang-cl в PATH
-cmake --preset windows-x86-clangcl-cleanroom
-cmake --build --preset windows-x86-clangcl-cleanroom
-ctest --test-dir build/windows-x86-clangcl-cleanroom --output-on-failure -LE slow -j 4
-# Betaflight SITL на x86 — пресет windows-x86-clangcl (тот же патч-сет и COFF-переименование)
+cmake --preset windows-x86-clangcl
+cmake --build --preset windows-x86-clangcl
+ctest --test-dir build/windows-x86-clangcl --output-on-failure -LE slow -j 4
 ```
 
-Подробности (тулчейн, ограничения, статус Betaflight x86, гейты `check_symbols` для i386,
-artefakt `output/cr-2026-12-24-x86/`, замечание о 64-битном встроенном Python бенчмарка) —
-`docs/DEV_SETUP.md` §3.5. Пресеты: `windows-x86-clangcl-cleanroom`, `windows-x86-clangcl`,
-`windows-x86-headless-nosdl`.
+Подробности (тулчейн, ограничения, гейты `check_symbols` для i386) — `docs/DEV_SETUP.md`.
+Пресеты: `windows-x86-clangcl`, `windows-x86-headless-nosdl`.
 
 ## Структура
 - `include/mt_api/` — замороженная публичная поверхность `mt_api v1.0`;

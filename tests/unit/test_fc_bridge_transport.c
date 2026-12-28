@@ -53,6 +53,9 @@ static void tsock_nonblock(tsock_t s) {
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 typedef int tsock_t;
 typedef socklen_t tsocklen_t;
 #define TSOCK_INVALID (-1)
@@ -66,7 +69,12 @@ static int tsock_init(void) {
     return 0;
 }
 static void tsock_sleep(int ms) {
+#ifdef __EMSCRIPTEN__
+    /* WASM/Node: отдать управление event loop (Asyncify + node:net). */
+    emscripten_sleep((double)ms);
+#else
     (void)usleep((useconds_t)ms * 1000u);
+#endif
 }
 static void tsock_nonblock(tsock_t s) {
     const int fl = fcntl(s, F_GETFL, 0);

@@ -681,7 +681,8 @@ static void test_saturation_nan(void) {
         fc_outputs o;
         memset(&o, 0, sizeof(o));
         volatile float z = 0.0f;
-        const float nanv = z / z;
+        const float zz = z;
+        const float nanv = zz / zz;
         int ok = 1;
         for (uint64_t t = 0; t < 100u; t++) {
             fc_sensors s = make_sensors(t);

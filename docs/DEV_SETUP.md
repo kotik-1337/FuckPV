@@ -5,592 +5,132 @@
 Продуктовые и процессные правила — `AGENTS.md`, `docs/ORCHESTRATOR.md` (§15 git-процесс),
 `docs/PRODUCT_DECISIONS.md`, регламент ревью с product-owner — `human-review.md`.
 
-## 1. Что нужно установить
+**Единственный FC backend — Betaflight 4.5.1 SITL (ADR-045, с коммита `2fdd3be`):**
+desktop (Windows x64/x86, Linux x86_64/ARM64) и WASM (Emscripten/Node) собираются и
+тестируются только с Betaflight. `-DMT_FC_BACKEND` принимает только `betaflight`
+(default); любое другое значение даёт `FATAL_ERROR`.
 
-| Инструмент | Версия (проверенная) | Назначение |
-|---|---|---|
-| Git | 2.x | ветки/коммиты/PR; на Windows путь `C:\Program Files\Git\cmd\git.exe` (может отсутствовать в PATH) |
-| GitHub CLI `gh` | 2.x | открытие PR, слияние; на Windows `C:\Program Files\GitHub CLI\gh.exe` (может отсутствовать в PATH) |
-| Компилятор C17 | GCC 13+ (проверено GCC 16.2.0 в w64devkit на Windows; Linux gcc 13) | сборка модулей и тестов; strict-FP флаги задаёт CMake (`cmake/DeterminismFlags.cmake`) |
-| CMake | ≥3.28 (проверено 4.5.1) | конфигурация |
-| Ninja | 1.13.2 | генератор сборки |
-| Python | ≥3.11 (проверено 3.15.2 / 3.13.3) | скрипты гейтов и генерация векторов |
-| Emscripten | 7.0.5 + Node 24.19.0 (`--preset` WASM-цели) | сборка WASM и `ctest` под Node |
-| wabt | 1.0.42 (`wasm-objdump.exe`) | `check_symbols.py --platform wasm` (дизассемблер) |
-| clang-format | LLVM (из комплекта 20.1.8), стиль `.clang-format` (100 колонок) | форматирование; необязательно для сборки |
-| Опционально: Linux x86_64/WSL2 или Windows x86_64 + **LLVM/clang-cl 20.1.8** (`clang-cl`, `lld-link`, `llvm-nm`, `llvm-objdump`) | **20.1.8** — единая закреплённая версия (решение PO 2026-12-20); **19.1.7 — только локальный fallback** | Windows cleanroom-сборка (preset `windows-clangcl-cleanroom`, T-108) и сборка desktop-бэкенда Betaflight (`-DMT_FC_BACKEND=betaflight`); CI `ci.yml` (`windows-clangcl-cleanroom`, `windows-msvc`) и `betaflight.yml` (`betaflight-desktop`, `betaflight-windows`) |
-| Опционально: исходники Betaflight 4.5.1 | тег `4.5.1` | SPIKE-W1 / будущий desktop host-HAL (в репозиторий не входит) |
+## 1. Требования
 
-**Версия LLVM/clang-cl (Windows, T-104):** целевая и CI-версия — **20.1.8** (`clang-cl`,
-`lld-link`, `llvm-nm`, `llvm-objdump` из одного релиза `llvmorg-20.1.8`; официальный источник —
-<https://github.com/llvm/llvm-project/releases/tag/llvmorg-20.1.8>, ассет
-`LLVM-20.1.8-win64.exe`). CI (`betaflight-windows` в `.github/workflows/betaflight.yml`,
-`windows-msvc` и `windows-clangcl-cleanroom` в `.github/workflows/ci.yml`) проверяет версии инструментов (`clang-cl --version`,
-`lld-link --version`, `llvm-nm --version`, `llvm-objdump --version`): предустановленный LLVM
-используется только при точном совпадении версии 20.1.8, при несовпадении workflow скачивает и
-ставит официальный релиз 20.1.8 в `C:\LLVM-20.1.8`; любая ошибка установки/проверки версии
-валит job (без `choco install llvm` без версии и без непроверенного `C:\Program Files\LLVM`).
-Версия **19.1.7** допустима только как локальный fallback (например, если 20.1.8 недоступна);
-в CI она не используется. Версия компилятора (20.1.8) должна входить в ключ любого кэша
-компиляции (`ccache`/`sccache`/`actions/cache`).
+- ОС: Windows 10/11 x64 (также x86/WOW64) или Linux x86_64/ARM64 (Ubuntu 20.04+);
+  для WASM — Linux или Windows с Emscripten/Node.
+- CMake 3.28+, Ninja, Python 3.11+ (stdlib; `pyyaml` не требуется — vendored restricted
+  loader в `tools/level_yaml.py`), Git с submodule `third_party/betaflight` (4.5.1, pinned)
+  и `third_party/SDL` (3.4.22, pinned `4efb4a0…`) при `MT_ENABLE_SDL=ON`.
+- Компиляторы:
+  - Windows: **LLVM/clang-cl + lld-link** (официальный LLVM, проверено 20.1.8 и 23.1.3;
+    CI закрепляет 20.1.8). Запускать из Developer Command Prompt (`vcvars64.bat` для x64,
+    `vcvars32.bat` для x86) с `clang-cl`, `lld-link`, `ninja` в `PATH`. MSVC `link.exe`
+    не поддерживается для BF soft-reset (объединяет секции `bf_data/bf_bss`) — нужен `lld-link`.
+  - Linux: GCC 13+ (C17, strict-FP; x86_64 и кросс `aarch64-linux-gnu-gcc` + QEMU).
+  - WASM: **Emscripten 7.0.5** (`emcc`, `emar`, `emranlib` в `PATH` или активированный
+    `emsdk`), Node.js 22/24.
+- Пути с кириллицей на Windows ломают binutils/сборку — клонируй и собирай в ASCII-каталоге.
+- Git/gh: см. `docs/ORCHESTRATOR.md` §15; remote `origin` (GitHub, CI) и `gitverse`
+  (https://gitverse.ru/kotik1337/FuckPV), push в оба remote.
 
-**Важно (Windows):** пути с кириллицей ломают `objdump`/binutils MinGW/GCC. Клонируй репозиторий
-в **ASCII-путь**, например `C:\dev\FuckPV`, и собирай в ASCII-каталоге (например `C:\dev\build`).
-Junction `C:\Temp\fpv → C:\dev\FuckPV` допустим как обходной путь, но проще сразу ASCII-путь.
-На Linux кириллица проблемы не создаёт.
-
-## 2. Клонирование и настройка git / gh
-
-```powershell
-& "C:\Program Files\Git\cmd\git.exe" clone https://github.com/kotik-1337/FuckPV.git C:\dev\FuckPV
-cd C:\dev\FuckPV
-& "C:\Program Files\Git\cmd\git.exe" config user.name "FuckPV Orchestrator"
-& "C:\Program Files\Git\cmd\git.exe" config user.email "orchestrator@fuckpv.local"
-```
-
-Авторизация `gh`:
-```powershell
-& "C:\Program Files\GitHub CLI\gh.exe" auth login
-& "C:\Program Files\GitHub CLI\gh.exe" auth status
-```
-Нужны scopes `repo` (PR/merge) и `read:org`; для активации `.github/workflows/` нужен scope
-`workflow` (у текущего токена его нет — см. `docs/STATUS.md`, открытый пункт CI).
-
-> `git` и `gh` в локальной среде могут отсутствовать в `PATH` — вызывай по полному пути
-> или добавь их каталоги в `PATH`.
-
-## 3. Сборка и тесты (Windows, GCC)
-
-```powershell
-$env:Path = "C:\Temp\w64devkit\bin;" + $env:Path   # каталог с gcc / cmake / ninja (у тебя путь свой)
-cmake -S . -B C:\dev\build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build C:\dev\build-win
-# T-046: default (fast) набор — без метки `slow`, параллельно (независимые тесты)
-ctest --test-dir C:\dev\build-win --output-on-failure -LE slow -j 4
-# T-046: полный double-run детерминизма level-тестов — отдельно (метка `slow`)
-ctest --test-dir C:\dev\build-win -L slow -j 2
-```
-Ожидается (после T-046/T-049, дефолтный бэкенд `cleanroom`): default-набор **34/34** PASS
-(включая `level_race_ring_test` и `level_bando_fast` в fast-режиме — один прогон пайплайна;
-`det_hover_fc`, `fc_sitl_unit`, `check_symbols_selftest` и др.); метка `slow` —
-`level_race_ring_test_slow` и `level_bando_test` (полный двойной прогон + детерминизм, кэш
-не используется). Сборка `-DMT_FC_BACKEND=stub` — `32/32` fast (без `det_hover_fc`).
-Бюджеты времени (нативная машина, 4 CPU): default `ctest -LE slow -j 4` ≤ 90 с
-(замер T-049: **49,6–52,5 с** на тёплом кэше gen-texture, **~73 с** холодный прогон;
-до T-049 — 96–120 с; см. `docs/handoff/ci_testing.md` §8); полный `ctest -L slow -j 2` —
-отдельный ограниченный запуск (замер T-049: 2/2 PASS за 59,8 с; race_ring full 56,5 с,
-bando full 59,8 с). Тяжёлые level-тесты несут метку `level`
-(плюс `slow` для double-run) и исключаются в QEMU ARM64 (`-LE "slow|level"`) и betaflight-job'ах;
-в PR-джобах `linux-x64`/`windows-msvc` выполняется только быстрый default-набор.
-Опции CMake: `MT_FC_BACKEND=stub|cleanroom|betaflight` (по умолчанию `cleanroom`; `betaflight` —
-Linux x86_64 GCC или Windows x86_64 clang-cl + lld-link, см. §3.1 и `betaflight.yml`),
-`MT_WERROR=ON`, `MT_BUILD_TESTS=ON`.
-
-### 3.1. Desktop Betaflight на Windows (clang-cl + lld-link)
-
-Нужны VS Build Tools/Windows SDK (`vcvars64`), **LLVM/clang-cl 20.1.8** (`clang-cl`, `lld-link`,
-`llvm-nm`, `llvm-objdump`; 19.1.7 — только локальный fallback) в PATH и Python 3.12. MSVC
-`link.exe` не подходит: он сливает секции `bf_data`/`bf_bss` в `.data`/`.bss`, и PE-fallback
-soft-reset BF не находит регионы.
-
-```powershell
-# в окружении vcvars64.bat (ilammy/msvc-dev-cmd в CI)
-# Проверить, что используется закреплённая версия (ожидается 20.1.8):
-clang-cl --version | Select-Object -First 1
-lld-link --version | Select-Object -First 1
-# LLVM 20.1.8: C:\Program Files\LLVM\bin или C:\LLVM-20.1.8\bin (куда CI ставит
-# официальный релиз, если предустановленная версия не совпала)
-$env:Path = "C:\Program Files\LLVM\bin;" + $env:Path
-cmake -S . -B C:\dev\build-win-bf -G Ninja -DCMAKE_BUILD_TYPE=Release `
-  -DCMAKE_C_COMPILER=clang-cl -DCMAKE_LINKER=lld-link `
-  -DMT_FC_BACKEND=betaflight -DPython3_EXECUTABLE=C:\Python312\python.exe
-cmake --build C:\dev\build-win-bf --parallel 4
-ctest --test-dir C:\dev\build-win-bf --output-on-failure
-python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands C:\dev\build-win-bf\compile_commands.json
-python scripts/check_symbols.py --build-dir C:\dev\build-win-bf --platform windows
-```
-
-Ожидается (T-017 — исторический замер на clang-cl 19.1.7 + lld-link 19.1.7; с T-104 закреплена
-единая версия **clang-cl 20.1.8 + lld-link 20.1.8**, подтверждается CI `betaflight-windows`):
-`ctest -LE "slow|level"` — unit/smoke/bench
-(`det_hover_bf`, smoke/vspi/osd_bb/msp/imu_noise/bench; level-тесты в betaflight-сборке
-исключаются по метке `level`, они покрыты в `ci.yml`), `check_flags: OK (131, clang-cl)`,
-`check_symbols: OK (7 библиотек, платформа windows)`, `check_deps: OK (14)`. Патч-сет применяется через
-`scripts/betaflight_patchset.py` (GNU `patch` — основной, `git apply` — фолбэк; нормализация CRLF,
-`stdin=DEVNULL` и таймаут на вызов; для патчей в `build/` `git apply` не поднимается к `.git`
-родителя), COFF-секции `.data/.bss` переименовывает `scripts/coff_rename_sections.py`.
-
-**Флаги оптимизации — только через CMake (T-104 / P0-3):** ручные правки сгенерированного
-`build.ninja` (в частности подмена `/O2` на `/O1` для `src/render/rr_core.c` или других файлов)
-**не допускаются**. `scripts/check_flags.py` проверяет `compile_commands.json`, где при ручной
-правке `build.ninja` остаётся `/O2`, поэтому такая правка маскирует расхождение и нарушает
-политику «эффективный `/O2`». Флаги детерминизма и `/O2` задаёт `cmake/DeterminismFlags.cmake`;
-повторный configure (`cmake -S . -B C:\dev\build-win-bf ...`) перегенерирует `build.ninja` и
-сохраняет `/O2` (как и `compile_commands.json`). Если в `build.ninja` обнаружен `/O1` — повторно
-сконфигурируйте каталог и пересоберите, а не правьте сгенерированный файл. Проблема зависания
-clang-cl 23.1.3 на `rr_core.c` решается закреплением 20.1.8 (T-104) и guarded pragma в коде
-(T-105), а не сменой флагов оптимизации.
-
-### 3.2. Переиспользуемые build-каталоги и быстрые итерации (T-107)
-
-Замеры и обоснование — `docs/current_research/07_build_speedup/report.md` (T-103).
-
-1. **Постоянный build-каталог на ветку/задачу.** Не удаляй и не пересоздавай каталог на каждую
-   задачу: держи один каталог (например, `build/windows-headless-nosdl` в своём worktree) и
-   переиспользуй его. Повторный configure — ~1 с (вместо ~58 с свежего с SDL), SDL3/Betaflight
-   при этом не пересобираются.
-2. **Никогда не делись одним изменяемым build-каталогом между параллельными агентами** (риск
-   загрязнения объектов и тестов, ложные hash mismatch в `det_*` — L-133). Для параллельных задач —
-   отдельные worktree и отдельные build-каталоги; для последовательных задач каталог
-   переиспользуется.
-3. **Быстрая итерация на Windows — headless-пресет без SDL.** В окружении `vcvars64.bat`:
-   ```powershell
-   cmake --preset windows-headless-nosdl    # MT_ENABLE_SDL=OFF, MT_HEADLESS=ON, MT_ENABLE_VIEWER=OFF, MT_FC_BACKEND=cleanroom
-   cmake --build --preset windows-headless-nosdl --target mt_sim
-   cmake --build --preset windows-headless-nosdl --target mt_app
-   ```
-   Configure ~1 с вместо ~58,5 с (SDL3 не подключается, 267 объектов SDL3 отсутствуют; `platform_hid`
-   собирается с виртуальным бэкендом), CPU сборки ~58 с вместо ~227,5 с по T-103. Для итераций
-   собирай конкретную цель (`--target mt_app`/`--target mt_sim`), а при необходимости отключай
-   тесты/инструменты через `-DMT_BUILD_TESTS=OFF`. В этом пресете нет desktop-окна/GL/HID — для их
-   проверки нужна сборка с SDL.
-4. **Релизные и desktop-сборки/артефакты — только с `MT_ENABLE_SDL=ON`.** Пресет
-   `windows-headless-nosdl` предназначен только для локальной headless-разработки; существующие
-   релизные/desktop-пресеты (`windows-clangcl`, `windows-msvc`, `linux-gcc`, `linux-arm64`, `wasm-*`)
-   остаются с `MT_ENABLE_SDL=ON` и не меняются.
-5. **Компилятор и Betaflight.** После T-104 целевой компилятор — **clang-cl 20.1.8** (19.1.7 — только
-   локальный fallback). После T-106 `prepare_betaflight` идемпотентен (stamp по SHA submodule,
-   патчей и скриптов): повторный configure betaflight-каталога не удаляет/не перепатчивает `bf-src`
-   и не пересобирает 106–109 BF-объектов; `-DBF_PREPARE_FORCE=ON` — только для принудительной
-   переподготовки.
-6. **Не запускай тяжёлые сборки параллельно без необходимости.** Полные сборки с SDL3/Betaflight и
-   `ctest` конкурируют за CPU; для параллельных задач используй изолированные build-каталоги и
-   минимальные цели, а полную сборку SDL/Betaflight и полный `ctest` оставляй CI или
-   последовательному прогону.
-7. **Обрезка SDL3 (T-110).** При сборке SDL3 из `third_party/SDL` отключены неиспользуемые проектом
-   подсистемы: `SDL_AUDIO`, `SDL_GPU`, `SDL_RENDER`, `SDL_CAMERA`, `SDL_HAPTIC`, `SDL_DIALOG`,
-   `SDL_POWER`, `SDL_SENSOR`, `SDL_TRAY` = `OFF`; сохранены `SDL_VIDEO`, `SDL_JOYSTICK`, `SDL_HIDAPI`
-   (встроенный HIDAPI), события/таймер/потоки (базовое ядро SDL3). Проверено (GCC 16.2.0 и
-   clang-cl 23.1.3, полный `ctest -LE slow -j 4` — 59/59, включая `platform_hid_smoke` с реальным
-   перечислением HID-устройств, `mt_app_gl_smoke`, `mt_app_e2e`, `render_golden_test`, `det_*`):
-   SDL-сборка дешевле на ~15–41 с CPU (GCC) и ~15–27 с CPU (clang-cl), configure — на ~4 с (GCC),
-   `mt_app.exe` меньше на ~0.9–1.2 МБ. Если в post-MVP понадобится `platform_audio`/`audio_synth`,
-   `SDL_AUDIO` нужно вернуть в `ON` (аналогично для остальных подсистем).
-
-### 3.3. Windows cleanroom на clang-cl 20.1.8 (T-108, рекомендуется)
-
-После валидации T-108 локальная Windows cleanroom-сборка (`MT_FC_BACKEND=cleanroom`, без
-Betaflight) рекомендуется на **clang-cl 20.1.8 + lld-link** — preset
-`windows-clangcl-cleanroom` (SDL3/desktop как у `windows-clangcl`, `/D_CRT_SECURE_NO_WARNINGS`).
-По T-103 clang-cl расходует ~2× меньше CPU, чем MinGW GCC на полной сборке с SDL3
-(98,8 с против 227,5 с CPU); `linux-gcc`/`linux-arm64` (GCC) и MSVC-покрытие (`windows-msvc`)
-сохраняются в CI. Запускать в окружении `vcvars64.bat` с LLVM 20.1.8 в PATH (`clang-cl`,
-`lld-link`; 19.1.7 — только локальный fallback).
-
-```powershell
-clang-cl --version | Select-Object -First 1   # ожидается clang version 20.1.8
-lld-link --version | Select-Object -First 1   # ожидается LLD 20.1.8
-cmake --preset windows-clangcl-cleanroom
-cmake --build --preset windows-clangcl-cleanroom
-ctest --test-dir build/windows-clangcl-cleanroom --output-on-failure -LE slow -j 4
-python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands build/windows-clangcl-cleanroom/compile_commands.json
-python scripts/check_symbols.py --build-dir build/windows-clangcl-cleanroom --platform windows
-```
-
-Валидируется CI job `windows-clangcl-cleanroom` (`.github/workflows/ci.yml`, T-108) на
-закреплённом clang-cl 20.1.8: configure cleanroom через preset → build → `ctest -LE slow -j 4`
-— 54/54 без падений (48 passed, 6 GL-зависимых тестов skipped, как в `windows-msvc`: в CI нет
-GL-контекста; среди пройденных — CPU-golden `mt_ref_render_test`, `level_race_ring_test`,
-`level_bando_fast` и все `det_*`, включая `det_hover_fc`; GL golden/SSIM `render_golden_test`
-проверяется в Linux job `llvmpipe-smoke`) → `check_deps: OK (14)`,
-`check_flags: OK (30, clang-cl)`, `check_symbols: OK (9 библиотек, платформа windows)`.
-Замер CI (два прогона PR): build CPU sum 75,46–89,84 с / 150 задач (шаг Build ~14–17 с,
-весь job 2m09s–2m18s).
-Для быстрой headless-итерации без SDL/окна используй `windows-headless-nosdl` (§3.2), для
-релизной desktop-сборки с Betaflight — `windows-clangcl` (§3.1), для контрольной MSVC-сборки —
-`windows-msvc`/CI job `windows-msvc`.
-
-### 3.4. Внешний кэш компиляции (T-109, опционально)
-
-Инструмент выбран по замерам: **sccache v0.22.0** (GCC и clang-cl 20.1.8).
-`ccache 4.14.4` для GCC работает (107/113 попаданий на тёплом кэше), но для **clang-cl
-исключает все TU** с флагами strict-FP `/clang:-...` как `unsupported_compiler_option`
-(113/113 uncacheable), поэтому для Windows clang-cl не подходит. Внешний инструмент
-**не обязателен**: по умолчанию `MT_COMPILER_CACHE=OFF`, без него сборка идёт как раньше;
-`compile_commands.json` от launcher-а не меняется (флаги/гейты проверяются по-прежнему).
-
-- CMake: `-DMT_COMPILER_CACHE=ON` (поиск `sccache`, затем `ccache` в PATH),
-  `-DMT_COMPILER_CACHE_TOOL=auto|sccache|ccache`, `-DMT_COMPILER_CACHE_PROGRAM=<путь>`.
-  Если инструмент не найден — предупреждение и сборка без кэша. Пресет:
-  `windows-clangcl-cleanroom-cache` (наследует `windows-clangcl-cleanroom`, `MT_COMPILER_CACHE=ON`).
-- Локально (PowerShell, sccache в PATH или через `MT_COMPILER_CACHE_PROGRAM`):
-  ```powershell
-  $env:SCCACHE_DIR = "C:\dev\sccache"                    # каталог кэша (вне репозитория)
-  $env:SCCACHE_BASEDIRS = (Resolve-Path .).Path          # попадания между worktree/каталогами
-  cmake --preset windows-clangcl-cleanroom-cache
-  cmake --build --preset windows-clangcl-cleanroom-cache
-  sccache --show-stats
-  ```
-  Для GCC/headless: `cmake -S . -B build/... -DMT_ENABLE_SDL=OFF -DMT_COMPILER_CACHE=ON ...`.
-  `SCCACHE_BASEDIRS` задавай одинаково на холодном и тёплом прогонах (иначе ключи
-  не совпадут); `SCCACHE_DIR` вне репозитория и не коммитится.
-- Замеры T-109 (Ryzen 5 3600, `-j6`; GCC cleanroom `MT_ENABLE_SDL=OFF`, 113 компиляций;
-  clang-cl 20.1.8 cleanroom `MT_ENABLE_SDL=OFF`, 113 компиляций):
-  - GCC без кэша: configure 1,2 с, build 13,9–15,1 с; sccache холодный 15,4/16,7 с (1–15
-    попаданий на дубли внутри сборки), тёплый 6,4–7,2 с, **107/113 попаданий (94,7 %)**,
-    6 промахов, 0 ошибок кэша;
-  - clang-cl 20.1.8 без кэша: configure+build 16,2 с; ccache холодный/тёплый 12,2/12,1 с,
-    **0 попаданий, 113/113 uncacheable**; sccache холодный 11,1 с, тёплый 5,6 с,
-    **107/113 попаданий (94,7 %)**, 6 промахов, 0 ошибок;
-  - смена флага (`-D...`) или компилятора (GCC → clang-cl в том же `SCCACHE_DIR`) даёт
-    промах, повтор с тем же ключом — попадание; `ctest -LE slow -j4` на кэшированной
-    сборке GCC: 58/58 (1 SKIP `mt_app_gl_smoke` без GL), `check_deps`/`check_flags`/
-    `check_mojibake` — OK.
-- CI: sccache включается в `linux-x64`, `windows-clangcl-cleanroom` (`ci.yml`) и
-  `betaflight-desktop`, `betaflight-windows` (`betaflight.yml`) через
-  `mozilla-actions/sccache-action` (SHA-pin, версия `v0.22.0`) и GHA cache backend
-  (`SCCACHE_GHA_ENABLED=true`). `SCCACHE_GHA_VERSION` включает ОС/архитектуру/компилятор
-  (clang-cl 20.1.8)/флаги strict-FP; в `SCCACHE_BASEDIRS` передаётся `github.workspace`.
-  На `pull_request` из того же репозитория — `SCCACHE_GHA_RW_MODE=READ_ONLY` (только
-  чтение базового кэша, без записи из PR); запись — на
-  `push main`/`schedule`/`workflow_dispatch`. На PR из форков GHA-бэкенд отключён
-  (`SCCACHE_GHA_ENABLED=false`: у форков нет токенов/записи в кэш) — sccache работает с
-  локальным диском. Секреты не нужны (`github.token`/встроенные `ACTIONS_*` от action).
-  Откат: убрать шаг action/env и `-DMT_COMPILER_CACHE=ON` (или локально
-  `-DMT_COMPILER_CACHE=OFF`); для сброса GHA-кэша — увеличить суффикс `SCCACHE_GHA_VERSION`.
-
-### 3.5. Windows x86 (32-разрядная сборка, T-178)
-
-Пресеты (существующие x64-пресеты не меняются):
-`windows-x86-clangcl-cleanroom` (cleanroom, SDL3/desktop, рекомендуется),
-`windows-x86-clangcl` (Betaflight host-HAL),
-`windows-x86-headless-nosdl` (быстрая итерация без SDL/GL).
-
-**Тулчейн.** Нужны x86-окружение MSVC/Windows SDK (`vcvars32.bat` или x86 Native Tools Command
-Prompt; в CI — `ilammy/msvc-dev-cmd` с `arch: x86`), `clang-cl` и `lld-link` из одного LLVM.
-Целевая/CI-версия — **LLVM 20.1.8** (как для x64, T-104; 19.1.7 — локальный fallback); локально
-в T-178 проверено на **clang-cl 23.1.3 + lld-link 23.1.3**. Пресет явно задаёт
-`--target=i686-pc-windows-msvc` для C и CXX и `CMAKE_CXX_COMPILER=clang-cl` (SDL3 вызывает
-`enable_language(CXX)`; смешение clang-cl и GNU-подобного clang++ CMake не допускает).
-`clang-cl` в `vcvars32` по умолчанию собирает x64 (хост), поэтому `--target=i686...` обязателен.
-
-```powershell
-# из x86 Native Tools Command Prompt / после vcvars32.bat, LLVM в PATH
-clang-cl --version | Select-Object -First 1
-lld-link --version | Select-Object -First 1
-cmake --preset windows-x86-clangcl-cleanroom "-DPython3_EXECUTABLE=C:\Python312\python.exe"
-cmake --build --preset windows-x86-clangcl-cleanroom --parallel 6
-ctest --test-dir build/windows-x86-clangcl-cleanroom --output-on-failure -LE slow -j 4
-python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands build/windows-x86-clangcl-cleanroom/compile_commands.json
-python scripts/check_symbols.py --build-dir build/windows-x86-clangcl-cleanroom --platform windows
-python scripts/check_mojibake.py
-```
-
-**Проверено локально (T-178, Windows 10 x64, WOW64, clang-cl 23.1.3):**
-
-- configure/build cleanroom и betaflight — PASS; `mt_app.exe`/`mt_sim.exe` — PE32,
-  machine `0x014C`, optional magic `0x010B`; SDL3/HIDAPI и `mt_platform` WGL собираются x86;
-- `ctest -LE slow -j 4` cleanroom: **77 тестов — 75 passed, 1 failed, 1 skipped**; betaflight
-  (`-LE "slow|level"`): **84 теста — 82 passed, 1 failed, 1 skipped**. Единственный failed в обоих —
-  `render_stress_scene_test`: проходит все проверки, кроме fps-гейта `>= 60` на аппаратном GL
-  (`45.96` under parallel load; standalone `52.71` против `54.16` у x64-сборки на той же
-  GeForce 9600 GT/PCIe/SSE2 — ограничение/нагрузка стенда, не регрессия x86). Skipped —
-  `flight_control_parity_compare_fast` (как и на x64);
-- golden/детерминизм x86 совпадают с x64: `det_hover`, `det_step`, `det_terminal`, `det_crash`,
-  `det_hover_fc` (cleanroom), `det_hover_bf` (betaflight), `mt_ref_render_test`, level-тесты и
-  `portable_dist_test` — PASS (перегенерация golden не требовалась, ADR-040 не затронут);
-- гейты: `check_deps OK (14)`, `check_flags OK` (cleanroom 32, betaflight 141, clang-cl),
-  `check_symbols OK` (cleanroom 9 библиотек/86 080 инструкций; betaflight 10 библиотек/162 766
-  инструкций), `check_mojibake OK`;
-- реальный запуск 32-битного `mt_app.exe` на 64-битной Windows (WOW64): headless `--profile`
-  (60 кадров, stall=0) и реальное окно/GL 640×360 (`GL_VENDOR=NVIDIA Corporation`,
-  `GL_RENDERER=GeForce 9600 GT/PCIe/SSE2`, `GL_VERSION=3.3.0`, PNG-скриншот 691 678 Б) — OK;
-  `mt_app_gl_smoke`/`mt_app_e2e` на x86 PASS; артефакт в `output/cr-2026-12-24-x86/` запускается
-  из другого cwd (ресурсы рядом с exe).
-
-**Особенности x86, внесённые в код (T-178):**
-
-- **Соглашение вызова OpenGL.** На Win32/x86 точки входа OpenGL — `__stdcall` (`APIENTRY`).
-  В `src/render/rr_gl.h` введён `RR_GL_APIENTRY` (`__stdcall` только `_WIN32 && !_WIN64`) для
-  всех полей `rr_gl_api`; те же типы у `g_real_get_string`/`g_real_clear_depth`, адаптеров и
-  `get_fn`/`clear_fn` в `src/platform/mt_platform.c`/`mt_window_sdl.c`; mock-таблицы
-  `test_rr_core.c`/`test_rr_shader.c` аннотированы макросом. Без этого на x86 стек портится
-  при первом вызове GL.
-- **`check_symbols.py` для i386.** Clang/LLVM на i386 (SSE2) понижает `(float)uint32` до
-  `orpd/por` + `subsd 2^52` + `cvtsd2ss`; это точное преобразование, не double-арифметика
-  (на x64 — `cvtsi2ss`). Скрипт распознаёт `file format coff-i386` и допускает только эту
-  последовательность (самотест `tests/tooling/test_check_symbols.py` расширен); прочие
-  `addsd/subsd/...` и `cvtsd2ss` без неё по-прежнему флагируются.
-- **Betaflight x86.** Host-HAL, патч-сет и `coff_rename_sections.py` (COFF `0x014C`) работают
-  без изменений; `CMakeLists.txt` определяет x86-платформу по
-  `CMAKE_C_COMPILER_ARCHITECTURE_ID`/`CMAKE_SIZEOF_VOID_P` (не по `CMAKE_SYSTEM_PROCESSOR`,
-  который остаётся `AMD64` хоста). Два отличия от x64: (1) в `test_fc_sitl_bf_smoke.c`
-  asm-метка шима `lrintf` на x86 — `_lrintf` (COFF x86 добавляет `_`); (2) в UCRT x86 `ceilf`
-  объявлен `__inline` через double `ceil()`, поэтому `rpm_filter.c`/`osd_elements.c` получают
-  `/FI cmake/bf_x86_ceil_compat.h` (перенаправляет `ceilf` на детерминированный
-  float32 `bf_host_ceilf` из `bf_libm_shim.c`); x64 не затронут.
-- **Python и бенчмарк.** Скрипты тестов/гейтов и `tools/` — Python и от разрядности C-сборки не
-  зависят; встроенный `python\` в `output/t137-benchmark` — 64-битный, поэтому для 32-битной
-  сборки бенчмарк/скрипты запускаются системным Python (как в примерах выше) или Python из
-  репозитория, а не 32-битным runtime. C-утилиты (`mt_sim`, `mt_gl_smoke`, `mtbake`) — x86 и
-  запускаются под WOW64.
-
-**Артефакт T-178 (gitignored):** `output/cr-2026-12-24-x86/cleanroom/` и
-`output/cr-2026-12-24-x86/betaflight/` — `mt_app.exe`, `mt_sim.exe`, `levels/`, `presets/`,
-`assets/ui/` (около 14,3 и 15,0 МБ всего). SHA-256 `mt_app.exe`:
-cleanroom `B4D49F70AA505EBB49A8DA0A1B5929A134D240EB12CDB77F150225CD915CCBAD` (2 966 528 Б),
-betaflight `8DB02A98419B89B17C7E07B6C2960487D4EC4D3FAEBF1B1D53AFE6449D3D11A2` (3 322 368 Б).
-
-**CI.** Job `windows-x86` в `.github/workflows/` в T-178 не добавлен (нет возможности проверить
-его в GitHub Actions локально и нет scope `workflow` у токена; решение PO о стоимости —
-обязательный или schedule/manual). Рекомендуемый следующий шаг: job `windows-x86` по образцу
-`windows-clangcl-cleanroom` с `ilammy/msvc-dev-cmd` (`arch: x86`), закреплённым LLVM 20.1.8,
-пресетом `windows-x86-clangcl-cleanroom`, `ctest -LE slow -j 4` и гейтами
-deps/flags/symbols; запускать по `schedule`/`workflow_dispatch` (как `linux-x64-sdl`) до
-решения PO о включении в обязательные PR-проверки.
-
-## 3.4. Переносимая сборка (T-174)
-
-Сборка `mt_app` автоматически выполняет post-build staging: рядом с `mt_app.exe`
-появляются `levels/`, `presets/`, `assets/ui/`. Runtime-пути относительны каталога
-`mt_app` (абсолютных compile-time путей `MT_*_DIR` больше нет; тестовые таргеты могут
-получать пути к исходникам отдельно).
-
-```powershell
-cmake -S . -B C:\dev\build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build C:\dev\build-win --target mt_app
-# папка C:\dev\build-win уже содержит mt_app.exe + levels/ + presets/ + assets/ui/
-# её можно переименовать/перенести и запускать из любого cwd:
-C:\dev\build-win\mt_app.exe --headless --frames 5 --no-save
-```
-
-Проверки T-174: `ctest --test-dir C:\dev\build-win -R "app_levels_unit|portable_dist_test" --output-on-failure`
-(юнит динамического обнаружения уровней и портативный тест: перенос папки в temp,
-другой cwd, новая папка уровня без правок C-кода, битая папка, отсутствие source-путей
-в выводе, проверка staging). Уровни: `level.json`/`level.yaml` в папке уровня, `meta.id`,
-`name`, `description`, `mode`, `difficulty`; `--data-dir` — явный каталог данных.
-
-## 4. Гейты (обязательны перед PR)
-
-```powershell
-python scripts/check_deps.py
-python scripts/check_flags.py --compile-commands C:\dev\build-win\compile_commands.json
-python scripts/check_symbols.py --build-dir C:\dev\build-win --platform windows
-```
-Успех (T-010): `check_deps: OK (14 модулей, граф ацикличен)`, `check_flags: OK` (cleanroom — 20
-детерминированных файлов, включая `src/render`; stub — 19; компилятор распознан как `gcc`),
-`check_symbols: OK (6 библиотек, платформа windows)` (включая `render_retro`; печатается сводка
-дизасма и число инструкций, при 0 инструкций — ошибка). Для WASM: `check_flags.py ... --wasm` и
-`check_symbols.py --build-dir ... --platform wasm` (нужен `llvm-nm` из Emscripten и
-`wasm-objdump` из wabt).
-
-### 4.1. YAML-загрузчик уровней (T-154, ADR-042)
-
-Чистый Python PyYAML 6.0.5 (MIT) вендорен в `tools/_vendor/yaml/` (без C-расширений,
-`tools/_vendor/yaml/LICENSE`); системный `pyyaml`/`pip` не нужны. Restricted-загрузчик —
-`tools/level_yaml.py` (`load_level_document(path)`, `loads_level_document(text)`,
-`LevelYAMLError` с `code = "MT-E-FORMAT"` и 1-based `line`/`col`; лимиты `MAX_DEPTH = 64` и
-`MAX_CANONICAL_BYTES = 1 MiB` развёрнутого `canonical_json`, переопределяются kwargs).
-CLI-интеграция (`mtlvl_schema`/`mtlvl_build`/`mtbs_build`/`mtool`) — T-155 (готово):
-`mtlvl_build validate|compile|check-source`, `mtool validate|compile|check-source|preview`,
-`mtool bake-lightmaps|bake-level` принимают `.json`/`.yaml`/`.yml`, флаг `--format json|yaml`
-и имя уровня/каталог без расширения (приоритет `level.yaml`, затем `level.json`, без тихого
-фолбэка между расширениями). `mtool preview --report` считает `subject.sha256` от
-`canonical_json(doc)` (формато-независимо от JSON/YAML); `check-source` сверяет выбранный
-источник с `.mtlvl` по `source_hash`; ошибки YAML — `MT-E-FORMAT` с `line:col`.
-
-Эмиттер author YAML (T-156) — `tools/level_yaml_dump.py` и `mtool emit-yaml`:
-`dump_level_yaml(doc, anchors=True, min_anchor_bytes=75)` / `convert_level_file(path, fmt=None, ...)`
-(safe_dump `sort_keys=False, allow_unicode=True, default_flow_style=None, width=120`, anchors/aliases
-только для повторяющихся dict/list-поддеревьев канонического JSON ≥75 Б, имена `a0`, `a1`, …;
-`--no-anchors` воспроизводит эталонный `output/bando-level.yaml` 90 120 Б байт-в-байт,
-порог ≥75 Б даёт 18/85 anchors/aliases на `bando` и 8/56 на `race_ring`, round-trip
-`canonical_json`/`source_hash` сохраняется; комментарии `#` разрешены).
-
-```powershell
-python tools/level_yaml_dump.py levels/bando/level.json -o bando.yaml --force
-python tools/mtool.py emit-yaml levels/race_ring/level.json --stats > race_ring.yaml
-python tests/tooling/test_level_yaml.py --tools tools
-python tests/tooling/test_level_yaml_cli.py --tools tools
-python tests/tooling/test_level_yaml_dump.py --tools tools
-python tests/tooling/test_level_yaml_dual_format.py --tools tools
-# или после сборки: ctest --test-dir C:\dev\build-win -R level_yaml --output-on-failure
-```
-
-Dual-format уровней (T-157): `levels/race_ring/level.yaml` (31 068 Б, 8/56 anchors/aliases) и
-`levels/bando/level.yaml` (79 395 Б, 18/85) лежат рядом с `level.json` и сгенерированы
-`tools/level_yaml_dump.py`/`mtool emit-yaml`; JSON не изменяется и остаётся допустимым входом.
-`source_hash` обоих форматов совпадает с коммитнутыми `.mtlvl` (`0xd8405dad2886210c` /
-`0x0b8842e57011ca06`); `mtool check-source levels/<name> levels/<name>/<name>.mtlvl` при имени без
-расширения использует приоритет `level.yaml`; временная компиляция JSON↔YAML побайтово идентична.
-Комментарии `#` разрешены и не влияют на хэши; откат dual-format — удалить `level.yaml` (JSON,
-`.mtlvl`, golden и `source_hash` не затрагиваются).
-T-163: переконвертация обоих уровней через `mtool emit-yaml` совпала с коммитнутыми
-`level.yaml` байт-в-байт; тест `test_level_yaml_dual_format.py` (64 проверки) дополнительно
-проверяет CLI-переконвертацию, LF (без CR/CRLF) и правила `.gitattributes` `eol=lf` для Windows.
-
-Проверка offline/без системного `yaml`: тест запускает subprocess `python -I -S` и убеждается,
-что используется вендоренный пакет (`__with_libyaml__ = False`), а `yaml.load`/`FullLoader`/
-`UnsafeLoader` в загрузчике запрещены AST-проверкой. Допустимы только JSON-совместимые
-core-скаляры/контейнеры; `yes/no/on/off`, даты/время, `010`, `1:30`, `.inf/.nan` — строки,
-`1e5` — float; дубликаты ключей, нестроковые ключи, теги `!!python/*`/`!!timestamp`/
-`!!binary`/`!!set`/`!!omap`/merge `<<`, multi-doc, табуляция и alias-бомбы отклоняются
-`MT-E-FORMAT`.
-
-## 5. Сборка WASM (Emscripten 7.0.5 + Node 24.19.0)
-
-```powershell
-$env:Path = "C:\Temp\w64devkit\bin;C:\Temp\emsdk\upstream\emscripten;C:\Temp\emsdk\upstream\bin;C:\Temp\emsdk\node\24.19.0_64bit;C:\Temp\emsdk\python\3.13.3_64bit;" + $env:Path
-$env:EMSDK = "C:\Temp\emsdk"
-cmake -S . -B C:\dev\build-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release `
-  -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/emscripten.cmake
-cmake --build C:\dev\build-wasm
-ctest --test-dir C:\dev\build-wasm --output-on-failure
-```
-Тесты `.js` запускаются через Node (`cmake/toolchains/emscripten.cmake` ищет `node` в PATH);
-`scripts/run_determinism.py` сам запускает `.js` через `node` (или `MT_RUN_PREFIX`, например QEMU).
-Ожидается `19/19` (default cleanroom, включая `det_hover_fc`; stub — `18/18`), хеши реплеев
-совпадают с golden Windows. WASM-гейт `hover_fc` подтверждён CI job `wasm-node` (Emscripten
-7.0.5/Node 24; локально Emscripten 3.1.40/wabt может отсутствовать).
-
-## 6. Сборка и гейты Linux x86_64 (Ubuntu 20.04+)
+## 2. Клонирование и подготовка Betaflight
 
 ```bash
-sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build git python3
-cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build build/linux
-ctest --test-dir build/linux --output-on-failure
-python3 scripts/check_deps.py
-python3 scripts/check_flags.py --compile-commands build/linux/compile_commands.json
-python3 scripts/check_symbols.py --build-dir build/linux --platform linux
+git clone --recurse-submodules https://github.com/kotik-1337/FuckPV.git
+cd FuckPV
+# либо, если репозиторий уже склонирован:
+git submodule update --init --depth 1 third_party/betaflight
+# SDL нужен только для desktop-сборок с MT_ENABLE_SDL=ON:
+git submodule update --init --depth 1 third_party/SDL
 ```
-Кросс-ARM64 (опционально): `cmake/toolchains/aarch64-linux.cmake`, запуск тестов через
-`qemu-aarch64` и `MT_RUN_PREFIX` (см. `ci/stage0.yml`).
 
-### 6.1. EGL/GLX + Mesa llvmpipe smoke (T-047, Linux)
+CMake при конфигурации сам готовит `build/<preset>/bf-src` из submodule (commit
+`77d01ba…`, Betaflight 4.5.1) и применяет патч-сет `src/fc_sitl/patches/`
+(`prepare_betaflight.cmake` + `scripts/betaflight_patchset.py`; повторный запуск
+идемпотентен по stamp; `-DBF_PREPARE_FORCE=ON` — переподготовка).
 
-```bash
-sudo apt-get update && sudo apt-get install -y ninja-build cmake gcc binutils \
-  mesa-utils libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 libx11-6 xvfb
-cmake -S . -B build/llvmpipe -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc
-cmake --build build/llvmpipe --target mt_gl_smoke mt_ref_render
-# probe/bench — EGL surfaceless без X-сервера (после фикса T-047 в mt_platform.c):
-LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe build/llvmpipe/mt_gl_smoke \
-  --level tests/fixtures/rr_ref/synthetic_assets.mtlvl --width 640 --height 360 \
-  --camera preview --out /tmp/smoke.png
-# тесты GL/golden под Xvfb; strict-режим запрещает SKIP 77 и требует llvmpipe:
-LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MT_GL_REQUIRE_RENDERER=llvmpipe \
-  xvfb-run -a ctest --test-dir build/llvmpipe \
-  -R '^(mt_gl_smoke_test|render_golden_test)$' -V --no-tests=error
-```
-Ожидается `GL_RENDERER=llvmpipe (LLVM …)`, `mt_gl_smoke_test` 98/0, `render_golden_test`
-569/0 (SSIM ≥ 0,98 / outlier ≤ 0,5 % без ослабления). В CI это job `llvmpipe-smoke`
-(`.github/workflows/ci.yml`); результаты T-047 — `docs/perf/render_retro.md` §18.
+## 3. Пресеты сборки (BF-only)
 
-## 7. Полезные команды симулятора
+Все пресеты — `CMakePresets.json`; актуальные:
+
+| Платформа | Configure/build/test |
+|---|---|
+| Windows x64 clang-cl + SDL/Viewer (релизная) | `cmake --preset windows-clangcl` / `cmake --build --preset windows-clangcl` / `ctest --test-dir build/windows-clangcl -LE slow -j 4` |
+| Windows x64 + внешний кэш (sccache/ccache) | `windows-clangcl-cache` |
+| Windows x86 clang-cl + SDL/Viewer | `cmake --preset windows-x86-clangcl` (из x86 Native Tools / после `vcvars32.bat`) |
+| Windows headless (без SDL/GL) | `windows-headless-nosdl` (x64), `windows-x86-headless-nosdl` (x86) |
+| Linux x86_64 GCC + SDL/Viewer | `linux-gcc` |
+| Linux ARM64 кросс + QEMU | `linux-arm64` (toolchain `cmake/toolchains/aarch64-linux.cmake`) |
+| WASM Release/Debug (Emscripten) | `wasm-release`, `wasm-debug` |
+| Linux headless | `headless` |
+| Linux GCC ASan+UBSan | `asan` |
+
+Пример Windows x64 (после `vcvars64.bat`, из ASCII-каталога):
 
 ```powershell
-# реплей сценария и hash-лог
-C:\dev\build-win\mt_sim.exe --headless --replay tests/replays/hover.mtreplay --scenario hover --out hover.hashes --platform windows
-# генерация реплея сценария
-C:\dev\build-win\mt_sim.exe --headless --gen-replay tests/replays/hover.mtreplay --scenario hover --ticks 80000 --hash-every 100
-# выбор пресета дрона (JSON)
-C:\dev\build-win\mt_sim.exe --headless --replay tests/replays/free_fall.mtreplay --preset-name 5
-# FC-сценарий hover_fc 60 с (только сборка MT_FC_BACKEND=cleanroom, по умолчанию)
-C:\dev\build-win\mt_sim.exe --headless --replay tests/replays/hover_fc.mtreplay --scenario hover_fc --out hover_fc.hashes --platform local
+cmake --preset windows-clangcl
+cmake --build --preset windows-clangcl
+ctest --test-dir build/windows-clangcl --output-on-failure -LE slow -j 4
 ```
-Сценарии: `free_fall | hover | step | terminal | crash | hover_fc` (последний — только в
-cleanroom-сборке); пресеты — `presets/drone_*.json` (`--preset <file>` или `--preset-name <3|5|7>`).
-Golden: `tests/determinism/golden/*.hashes`.
 
-## 8. Правила репозитория (кратко)
+Пример Linux x86_64:
 
-- `research/` — архив, **не редактируется**; `include/mt_api/` — замороженный контракт,
-  изменения только через ADR и инкремент `MT_API_VERSION` (только оркестратор).
-- Ветки/коммиты/PR/ревью — `docs/ORCHESTRATOR.md` §15: ветка `<type>/<T-NNN>-<slug>`,
-  коммит Conventional Commits + `Refs: T-NNN`, PR `[T-NNN] <итог>`; субагент не сливает PR и
-  не пушит в `main`.
-- Оркестратор обязан вызывать субагентов для разработки и не пишет код сам (если пользователь
-  явно не потребовал срочно решить задачу).
-- Не коммитить бинарники, `build/`, секреты и временные файлы (`.gitignore` уже покрывает `build/`).
-- Human-Review Session: запуск с чистым контекстом — «прочитай `human-review.md` и следуй роли».
+```bash
+cmake --preset linux-gcc
+cmake --build --preset linux-gcc -j 4
+ctest --test-dir build/linux-gcc --output-on-failure -LE slow -j 4
+```
 
-## 9. Что ещё нужно знать на второй машине
+Пример WASM (Emscripten 7.0.5, Node):
 
-- Локальные каталоги текущей машины (`C:\Temp\emsdk`, `C:\Temp\w64devkit`, `C:\Temp\wabt`,
-  `C:\Temp\bf-4.5.1`) не входят в репозиторий — их нужно установить/склонировать по версиям
-  из §1; пути в скриптах и CMake на них не завязаны.
-- Секреты/токены в репозиторий не пишутся: авторизация `gh`/git — через `gh auth login` и
-  credential storage машины.
-- Desktop-путь Betaflight SITL (`-DMT_FC_BACKEND=betaflight`, T-005/T-008/T-017) собирается на
-  Linux x86_64 (Ubuntu/WSL2) и Windows x86_64 (clang-cl + lld-link **20.1.8**, T-104; 19.1.7 —
-  только локальный fallback) и проверяется CI `betaflight.yml` (`betaflight-desktop`,
-  `betaflight-windows`). MSVC cl для betaflight не поддерживается; cleanroom Windows MSVC не
-  менялся. См. `docs/handoff/fc_sitl.md`.
-- CI-матрица активирована в `.github/workflows/ci.yml` (T-007): `linux-x64`, `linux-arm64`
-  (QEMU), `wasm-node` (Emscripten 7.0.5 + Node 24 + wabt), `windows-msvc`,
-  `windows-clangcl-cleanroom` (T-108, clang-cl 20.1.8), `linux-x64-sdl` (T-112, только
-  schedule/workflow_dispatch); desktop-путь — `.github/workflows/betaflight.yml` (`push` в
-  `main` + `pull_request`, SHA submodule проверяется жёстко); см. §10.
+```bash
+cmake --preset wasm-release
+cmake --build build/wasm-release -j 4
+ctest --test-dir build/wasm-release --output-on-failure -LE slow
+```
 
-## 10. CI (`.github/workflows/ci.yml`)
+WASM-примечания:
+- В wasm нет именованных секций `bf_data/bf_bss`, поэтому soft-reset BF в WASM
+  реализован генерацией таблицы reset-регионов (`scripts/wasm_bf_reset_gen.py`,
+  `bf_host_wasm_get_regions`): скрипт глобализует data/bss-символы в
+  `libfc_sitl_bf.a` и создаёт `build/<preset>/generated/bf_wasm_reset_table.c`
+  с адресными relocations. Desktop (Windows/Linux) по-прежнему использует
+  секции `bf_data/bf_bss`.
+- `test_fc_sitl_bf_msp` читает фикстуру с диска — в WASM включён `NODERAWFS`.
+- Сетевые bridge-тесты в WASM используют `-sNODERAWSOCKETS=1` (реальный `node:net`,
+  без npm-пакета `ws`) и `-sASYNCIFY=1` с `emscripten_sleep` для отдачи управления
+  event loop Node; тесты проходят в `ctest -LE slow`.
+- Для WASM `check_symbols.py` требует `wasm-objdump` (пакет `wabt` / `wasm-objdump`
+  в `PATH`); при отсутствии инструмента проверка символов не выполняется.
 
-Триггеры: `push` в `main`, `pull_request`, `workflow_dispatch`, ночной `schedule` (T-046, для
-полного `slow`-job'а); права `contents: read`; concurrency по `github.ref` (новый push отменяет
-предыдущий прогон). Job `linux-x64-sdl` (T-112) исполняется только на `schedule` и
-`workflow_dispatch` (на PR/push пропускается `if:`, в обязательные PR-проверки не входит).
+## 4. Тесты и гейты
 
-| Джоб | Окружение | Что проверяет |
-|---|---|---|
-| `linux-x64` | ubuntu-latest, GCC, Python 3.12 | configure (Release/Ninja, default `MT_FC_BACKEND=cleanroom`) → build → `ctest -LE slow -j "$(nproc)"` (default/fast набор, ~33 теста, включая `level_race_ring_test` в fast-режиме; бюджет job ≤ 8 мин) → `check_deps`, `check_flags --compile-commands`, `check_symbols --platform linux` |
-| `linux-arm64` | ubuntu-latest, `gcc-aarch64-linux-gnu` + `qemu-user` | cross через `cmake/toolchains/aarch64-linux.cmake` → build → `ctest -LE "slow|level"` под QEMU (`QEMU_LD_PREFIX` и `MT_RUN_PREFIX="qemu-aarch64 -L /usr/aarch64-linux-gnu"`; level-тесты исключены по метке `level` — `mtbake` под QEMU ~6–7×) → `check_deps`, `check_flags`, `check_symbols --platform linux --nm aarch64-linux-gnu-nm --objdump aarch64-linux-gnu-objdump` |
-| `wasm-node` | ubuntu-latest, Emscripten 7.0.5 (`mymindstorm/setup-emsdk` v14, pin SHA), Node 24, wabt (`wasm-objdump`) | toolchain `emscripten.cmake`, default cleanroom → build → `ctest -LE slow` под Node (в WASM-сборке нет `mtbake`/level-тестов: `det_hover_fc`, `fc_sitl_unit`, `check_symbols_selftest` и др.) → `check_deps`, `check_flags --wasm`, `check_symbols --platform wasm --wasm build/wasm/mt_sim.wasm` |
-| `windows-msvc` | windows-latest, MSVC через `ilammy/msvc-dev-cmd` (pin SHA), LLVM tools **20.1.8** (`llvm-nm`/`llvm-objdump`; проверка версии, при несовпадении — официальный релиз `llvmorg-20.1.8`, T-104) | configure `-DCMAKE_C_COMPILER=cl` (default cleanroom), `_CRT_SECURE_NO_WARNINGS` → build → `ctest -LE slow -j 4` (default/fast) → `check_deps`, `check_flags`, `check_symbols --platform windows` |
-| `windows-clangcl-cleanroom` (T-108) | windows-latest, `ilammy/msvc-dev-cmd` (pin SHA), LLVM/clang-cl **20.1.8** + `lld-link` 20.1.8 (`llvm-nm`/`llvm-objdump`; проверка версий, при несовпадении — официальный релиз `llvmorg-20.1.8`, T-104) | configure через preset `windows-clangcl-cleanroom` (cleanroom, без betaflight) → build → `ctest -LE slow -j 4` (54 теста: 48 passed, 6 GL-зависимых skipped как в `windows-msvc`; CPU-golden и `det_*` проходят) → `check_deps`, `check_flags --compile-commands`, `check_symbols --platform windows`; build CPU sum 75,46–89,84 с / 150 задач; ~2× меньше CPU на полной сборке с SDL, чем MinGW GCC (T-103) |
-| `linux-x64-slow` (T-046) | ubuntu-latest, GCC, Python 3.12; `if:` push `main` / `schedule` / `workflow_dispatch` (НЕ на PR) | configure default cleanroom → build → `ctest -L slow -j 2` (полный double-run детерминизма: `level_race_ring_test_slow`, `level_bando_test` после T-041; timeout 30 мин) → артефакт hash-логов |
-| `llvmpipe-smoke` (T-047) | ubuntu-latest, GCC, Python 3.12, Mesa llvmpipe/EGL/GLX/Xvfb (`libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libglx-mesa0 mesa-utils xvfb`) | configure default cleanroom → build `mt_gl_smoke`/`mt_ref_render` → probe EGL surfaceless без X (`GL_RENDERER=.*llvmpipe`) → `xvfb-run -a ctest -R '^(mt_gl_smoke_test\|render_golden_test)$' -V` с `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MT_GL_REQUIRE_RENDERER=llvmpipe` (SKIP 77/не-llvmpipe = fail) → bench synthetic + `race_ring`/`bando` → артефакт `llvmpipe-smoke-logs` |
-| `linux-x64-sdl` (T-112) | ubuntu-latest, GCC, Python 3.12, X11/GLX/udev dev (`libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxss-dev libxtst-dev libudev-dev libgl-dev libglx-dev libopengl-dev`) + Mesa llvmpipe/EGL/GLX/Xvfb; `if:` только `schedule` / `workflow_dispatch` (на PR/push — skipped), timeout 45 мин | init `third_party/SDL` с проверкой SHA `4efb4a0…` → configure `-DMT_ENABLE_SDL=ON -DMT_FC_BACKEND=cleanroom` → verify `platform_hid_backend_desktop.c` и `SDL_VIDEO_OPENGL_GLX`/`SDL_VIDEO_DRIVER_X11` → полная сборка → `xvfb-run -a` ctest 8 целевых тестов (`platform_hid_smoke`, `platform_hid_bench`, `mt_app_smoke`, `mt_app_gl_smoke`, `mt_app_e2e`, `mt_gl_smoke_test`, `render_golden_test`, `render_stress_scene_test`) с `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MT_GL_REQUIRE_RENDERER=llvmpipe MT_APP_REQUIRE_GL=1`, SKIP = fail → артефакт `sdl-desktop-logs`; run `50702552144` success (2м20с, 8/8 PASS) |
+- Default-набор: `ctest --test-dir build/<preset> -LE slow -j 4`;
+  slow-набор (полный double-run детерминизма уровней): `ctest --test-dir build/<preset> -L slow -j 2`.
+- Метки CTest: `slow` — только double-run level-детерминизм; `parity` — BF parity-сценарии;
+  `fast` — быстрый профиль `flight_control_parity_fast`.
+- Гейты (Python 3, из корня репозитория):
 
-Метки CTest (T-046): `level` — все level-тесты (fast и slow; исключаются в QEMU ARM64 и
-betaflight-job'ах), `slow` — только полный double-run (`ctest -L slow`). Default-набор —
-`ctest -LE slow -j <N>`. В `.github/workflows/betaflight.yml` оба job'а запускают
-`ctest -LE "slow|level"` (level-тесты не зависят от FC-бэкенда и покрыты в `ci.yml`, дублирование
-убрано).
-Каждый джоб выгружает hash-логи детерминизма (`build/<dir>/*.hashes`, `build/<dir>/det_*/*.hashes`)
-артефактом `hashes-<job>`. Локальный аналог — команды из §3–§6; для ARM64 дополнительно
-`qemu-aarch64` и `binutils-aarch64-linux-gnu`. Замеры/профилирование T-046 и бюджеты —
-`docs/handoff/ci_testing.md`.
+```bash
+python scripts/check_deps.py --root . --modules modules.json
+python scripts/check_flags.py --compile-commands build/<preset>/compile_commands.json --platform windows   # или --platform linux / --wasm
+python scripts/check_symbols.py --build-dir build/<preset> --platform windows                               # windows / linux / wasm
+python scripts/check_mojibake.py --root .
+git diff --check
+```
 
-Локальный аналог `linux-x64-sdl` (T-112): инициализировать `git submodule update --init --depth 1
-third_party/SDL` (pinned `4efb4a0…`), затем `cmake -S . -B build/linux-sdl -G Ninja
--DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DMT_ENABLE_SDL=ON -DMT_FC_BACKEND=cleanroom
--DPython3_EXECUTABLE="$(which python3)"`, `cmake --build build/linux-sdl` и ctest целевого набора
-под `xvfb-run -a` с `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MT_GL_REQUIRE_RENDERER=llvmpipe
-MT_APP_REQUIRE_GL=1` (подробно — `docs/handoff/ci_testing.md` §11; на Windows с GCC 16.2.0 и SDL
-`ctest -LE slow -j 4` — 59/59 PASS).
+- `check_deps` проверяет DAG модулей (`modules.json`), `check_flags` — strict-FP/детерминизм
+  флаги в `compile_commands.json`, `check_symbols` — отсутствие запрещённых libm/дублей
+  и корректность платформенных объектных файлов, `check_mojibake` — UTF-8/кодировку.
+- CI: `.github/workflows/ci.yml` — Linux x64/ARM64, WASM/Node, slow, llvmpipe, SDL desktop;
+  `.github/workflows/betaflight.yml` — BF на Linux и Windows (clang-cl). Windows в CI:
+  LLVM 20.1.8 (`clang-cl`, `lld-link`, `llvm-nm`, `llvm-objdump`), SHA submodule
+  `77d01ba…` проверяется в обоих workflow; `ci.yml` и `betaflight.yml` пиннят actions
+  по commit SHA.
 
-Примечание (T-007/T-010): `scripts/check_symbols.py` исправлен — парсер `wasm-objdump -d`
-разбирает фактический формат строк (`<addr>: <bytes> | <mnemonic>`), с T-010 (A-001) считает
-распознанные инструкции по модулям/платформе и падает при 0 инструкций/пропавших объектах;
-самотест `tests/tooling/test_check_symbols.py` (ctest `check_symbols_selftest`) проверяет парсер
-WASM/x86/ARM и libm-список (A-002); для ARM64 `fmov` между GPR (`x/w`) и FPR (`d`) — побитовая
-передача, а не double-арифметика, и не считается нарушением. `tests/unit/test_replay.c` проверяет результаты
-`fread`/`fwrite` (нужно для `-Werror=unused-result` в glibc Linux), в `tests/unit/test_presets.c`
-увеличен буфер под длинную строку (нужно для `-Werror=stringop-overflow` в glibc Linux).
-Для ARM64 под QEMU в CI выставлен `MT_EMULATED=1`: тесты по-прежнему проверяют функциональность,
-детерминизм и хеши, но пропускают проверки бюджета времени (`us/tick`) — они не имеют смысла под
-эмуляцией (QEMU даёт ~1.1–1.2× накладных расходов и превышает 25/10 мкс/тик); нативный x64
-(Linux/Windows/WASM) бюджеты проверяет.
-T-010: оба workflow (`ci.yml`, `betaflight.yml`) пиннят actions на commit SHA; `betaflight.yml`
-также запускается на `push` в `main` и проверяет SHA submodule `77d01ba…`.
-Desktop-путь (`.github/workflows/betaflight.yml`): `betaflight-desktop` (ubuntu-latest, GCC,
-`MT_FC_BACKEND=betaflight`, ctest 25/25, check_deps/flags/symbols) и `betaflight-windows`
-(windows-latest, **LLVM/clang-cl 20.1.8** + lld-link 20.1.8: проверка версии `clang-cl`/`lld-link`/
-`llvm-nm`/`llvm-objdump`, при несовпадении — официальный релиз `llvmorg-20.1.8` в `C:\LLVM-20.1.8`,
-без `choco` latest; 19.1.7 — только fallback; `ilammy/msvc-dev-cmd`, ctest 25/25,
-check_deps/flags/symbols `--platform windows`); SHA submodule `77d01ba…` проверяется в обоих
-job'ах. Версия LLVM 20.1.8 закреплена во всех Windows-job'ах (`betaflight-windows` и
-`windows-msvc`, `windows-clangcl-cleanroom` в `ci.yml`) — T-104, T-108.
+## 5. Полезные замечания
+
+- `scripts/check_symbols.py` разбирает и ELF/COFF, и `wasm-objdump -d`; самотест —
+  ctest `check_symbols_selftest`.
+- Для ARM64 под QEMU в CI выставлен `MT_EMULATED=1`: функциональность/детерминизм/хеши
+  проверяются, проверки бюджета времени (`us/tick`) пропускаются.
+- `MT_COMPILER_CACHE=ON` (пресет `windows-clangcl-cache`) использует sccache/ccache,
+  если он есть в `PATH`; без инструмента сборка идёт без кэша.
+- Полные исторические заметки по модулям — `docs/handoff/*.md` (BF-only актуальное
+  состояние; старые записи удалённых backend-ов не являются инструкциями).

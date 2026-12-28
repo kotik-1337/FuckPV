@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""run_autotest_flights.py — автономные полётные прогоны BF/CR без участия пользователя.
+"""run_autotest_flights.py — автономные полётные прогоны Betaflight без участия пользователя.
 
-Запускает НЕ headless (обычное окно/GL) сценарии полёта из `mt_app.exe`,
-одинаковые для сборок `output/fucking_logs/betaflight` и
-`output/fucking_logs/cleanroom`, сохраняет CSV/Blackbox-логи в
+Запускает НЕ headless (обычное окно/GL) сценарии полёта из `mt_app.exe`
+сборки `output/fucking_logs/betaflight`, сохраняет CSV/Blackbox-логи в
 `output/fucking_logs/autotest_logs/<test>/<backend>/` с пометкой `autotest`.
 """
 from __future__ import annotations
@@ -20,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BUILD_ROOT = ROOT / "output" / "fucking_logs"
 DEFAULT_OUT = DEFAULT_BUILD_ROOT / "autotest_logs_long"
 
-# Длинные одинаковые сценарии для BF и CR: все оси, виражи, подъёмы/спуски,
+# Длинные сценарии Betaflight: все оси, виражи, подъёмы/спуски,
 # роллы, флипы (бочки/сальто), развороты и комбинированные манёвры.
 # Реальные окно/GL, не headless.
 TESTS = [
@@ -58,7 +57,7 @@ TESTS = [
     },
 ]
 
-BACKENDS = ["betaflight", "cleanroom"]
+BACKENDS = ["betaflight"]
 
 
 def now_utc() -> str:
@@ -143,10 +142,7 @@ def run_one(build_root: Path, out_root: Path, backend: str, test: dict) -> dict:
         for csv_file in csv_files:
             head = csv_file.read_text(encoding="utf-8", errors="replace")[:2000]
             checks.append(("# autotest=1" in head, f"{csv_file.name}: autotest header"))
-        if backend == "betaflight":
-            checks.append((len(m["bbl"]) > 0, f"{m['dir']}: .bbl exists"))
-        else:
-            checks.append((len(m["bbl"]) == 0, f"{m['dir']}: no .bbl in cleanroom"))
+        checks.append((len(m["bbl"]) > 0, f"{m['dir']}: .bbl exists"))
     expected_sessions = 1
     checks.append((len(metas) == expected_sessions,
                    f"sessions={len(metas)} (want {expected_sessions})"))
@@ -181,14 +177,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--build-root", default=str(DEFAULT_BUILD_ROOT))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
-    ap.add_argument("--backend", choices=BACKENDS + ["both"], default="both")
+    ap.add_argument("--backend", choices=BACKENDS, default="betaflight")
     ap.add_argument("--only", default="", help="фильтр имени теста (подстрока)")
     args = ap.parse_args()
 
     build_root = Path(args.build_root).resolve()
     out_root = Path(args.out).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
-    backends = BACKENDS if args.backend == "both" else [args.backend]
+    backends = [args.backend]
     tests = [t for t in TESTS if not args.only or args.only in t["name"]]
     if not tests:
         print("no tests matched", file=sys.stderr)
@@ -209,9 +205,9 @@ def main() -> int:
         "generated_utc": now_utc(),
         "mode": "windowed GL (not headless), synthetic input, --autotest",
         "airmode_note": (
-            "BF build now runs with FEATURE_AIRMODE disabled by default "
-            "(parity with cleanroom); logs are marked autotest. All logs prior "
-            "to this autotest run are considered invalid."
+            "Betaflight is the only backend (ADR-045), FEATURE_AIRMODE disabled by "
+            "default; logs are marked autotest. All logs prior to this autotest run "
+            "are considered invalid."
         ),
         "invalid_before": "2026-12-25T23:22:00+07:00",
         "build_root": str(build_root),

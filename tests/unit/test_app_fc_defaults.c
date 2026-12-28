@@ -1,5 +1,5 @@
-/* test_app_fc_defaults.c — T-134: единый профиль ADR-040 и согласованные
- * дефолты приложения для cleanroom и Betaflight (desktop и web/WASM).
+/* test_app_fc_defaults.c — T-134: профиль ADR-040 и согласованные
+ * дефолты приложения Betaflight (desktop и web/WASM, ADR-045).
  *
  * Проверяются:
  *  - канонический газ висения 5" (MT_SIM_FC_HOVER_THROTTLE_US) в рабочем
@@ -65,8 +65,8 @@ static void test_default_config(void) {
     CHECK(a.master_seed == 777u, "master_seed passed through");
     CHECK(a.profile == (uint8_t)FC_PROFILE_HIGH, "profile HIGH");
     CHECK(a.loop_rate_hz == (uint16_t)FC_LOOP_8K, "loop 8 kHz");
-    CHECK(a.gyro_model == (uint8_t)FC_GYRO_ICM42688P, "IMU profile: ICM42688P (both backends)");
-    CHECK(a.imu_mode == (uint8_t)FC_IMU_INTERNAL, "IMU mode: realistic INTERNAL (both backends)");
+    CHECK(a.gyro_model == (uint8_t)FC_GYRO_ICM42688P, "IMU profile: ICM42688P");
+    CHECK(a.imu_mode == (uint8_t)FC_IMU_INTERNAL, "IMU mode: realistic INTERNAL");
     CHECK(a.rx.proto == (uint8_t)FC_RX_CRSF && a.rx.rate_hz == 250u && a.rx.baud == 420000u &&
               a.rx.channel_count == 16u,
           "RC profile: CRSF 250 Hz 16ch 420000");

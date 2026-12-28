@@ -249,7 +249,7 @@ typedef struct {
     uint8_t  api_minor;
 } fc_msp_params;
 
-/* Optional control-loop tuning for the clean-room FC backend (ADR-031).
+/* Optional control-loop tuning for the Betaflight FC backend (ADR-031/ADR-045).
  * Zero field => default constant of the profile (current behaviour preserved).
  * The betaflight backend ignores this block: it uses Betaflight's own
  * pidProfile/filter configuration (ADR-026). Axes: 0 roll, 1 pitch, 2 yaw. */

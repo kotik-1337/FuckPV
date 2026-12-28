@@ -2,7 +2,7 @@
 /* fc_parity_bf_defaults.h — дефолты ADR-040 для betaflight-бэкенда (T-131).
  *
  * Приватный заголовок src/fc_sitl/bf_host/: не входит в include/mt_api/.
- * Betaflight-сборка не линкует src/fc_sitl/fc_parity.c (только cleanroom и
+ * Betaflight-сборка не линкует src/fc_sitl/fc_parity.c (его использует
  * отдельный test_fc_parity), поэтому fc_parity_default() здесь недоступен.
  * Значения — в точности дефолты fc_parity_default() / Betaflight 4.5.1;
  * синхронизация с fc_parity.c обязательна при изменении профиля v1.

@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* bf_imu_model.c — адаптер host-HAL Betaflight к общей модели imu_model.c.
  *
- * Реализация модели вынесена в src/fc_sitl/imu_model.c (T-212 parity):
- * тот же код использует cleanroom с собственным экземпляром fc_imu_model,
- * а host-HAL — статический экземпляр ниже. API bf_host_imu_model_*
+ * Реализация модели вынесена в src/fc_sitl/imu_model.c (T-212):
+ * host-HAL использует статический экземпляр ниже. API bf_host_imu_model_*
  * сохранён без изменений.
  */
 #include "bf_host.h"

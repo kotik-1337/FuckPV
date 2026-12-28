@@ -862,7 +862,7 @@ int main(void) {
     }
 
     /* T-191: фасад выбирает профиль класса по board.craft_name и применяет
-     * legacy cfg.tune одинаково с cleanroom. */
+     * legacy cfg.tune (ADR-031). */
     {
         bf_host_parity_cfg got;
         fc_config c3 = cfg;
@@ -894,7 +894,7 @@ int main(void) {
         fc_config cbad = cfg;
         cbad.tune.pid_kp[0] = -1.0f;
         CHECK(fc_validate_config(&cbad, NULL, 0u) != 0,
-              "T-191 BF validate_config rejects invalid tune like cleanroom");
+              "T-191 BF validate_config rejects invalid tune");
     }
 
     /* ---- T-131: ARM/газ и таблица газ -> мотор -------------------------- */
@@ -902,7 +902,7 @@ int main(void) {
         fc_ctx *c = fc_create(&cfg, NULL);
         CHECK(c != NULL, "parity throttle create");
         CHECK(bf_host_airmode_enabled() == 0,
-              "T-188: BF parity init disables air mode (matches CR airmode-off)");
+              "T-188: BF parity init disables air mode (airmode-off profile)");
         if (c) {
             uint64_t t = 0;
             fc_outputs out;
@@ -956,7 +956,7 @@ int main(void) {
         }
     }
 
-    /* T-126: тот же контракт IMU, что и у cleanroom (imu_semantics.h). */
+    /* T-126: контракт IMU (imu_semantics.h). */
     imu_semantics_run("betaflight", &checks, &fails, 0);
 
     printf("== checks=%d fails=%d ==\n", checks, fails);

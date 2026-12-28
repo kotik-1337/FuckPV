@@ -61,11 +61,9 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
   `tests/determinism/golden/crash.hashes` перегенерированы (`mt_sim --gen-replay` ×2 бит-в-бит;
   `run_determinism.py` PASS). `free_fall/hover/step/terminal/hover_fc/hover_bf` не изменились.
   Сериализация/`cb_hash` (452 Б) не менялись.
-- **Производительность (реальные замеры, clang-cl 20.1.8, headless cleanroom `build-T-125`):**
   `cb_step` пустой мир 0.68–0.74 мкс/тик (100k, QPC); контактный `cb_step` 4+4 сфер (5", покой)
   9.49–9.63 мкс/тик (100k, `clock()`); контактный `cp_step` 10.68–11.14 мкс/тик — в бюджете ≤25 мкс/тик;
   подробности — `docs/perf/core_body.md`, `docs/perf/core_physics.md`.
-
 
 
 **T-121 (2026-12-21): broadphase OBB по world-AABB (bando CPU).**
@@ -83,11 +81,9 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
   непересекающиеся OBB.
 - **Детерминизм.** Хеши/сериализация не изменились: `cb_state`/`cb_hash` (452 Б) и
   `cp_state_hash` совпадают до/после; `det_free_fall/hover/step/terminal/crash/hover_fc`
-  (cleanroom) и `det_hover_bf` (Betaflight) PASS без перегенерации golden; `core_body_unit`
   89, `core_physics_unit` 89, `core_physics_refs` 52, `ground_support_test` 187,
   `level_colliders_test` 29 PASS.
 - **Производительность bando (204 OBB, clang-cl 20.1.8).** `cp_step` (сценарий
-  `stage4-bando`, медиана 3 повторов): cleanroom 4,969 → 1,375 мс/кадр (headless 600),
   Betaflight 8,561 → 1,350 мс/кадр; полётный 90-кадровый участок 4,697 → 1,589 и
   4,909 → 1,768 мс/кадр; среднее ~10,4–10,6 мкс/тик (было ~38–66) — в бюджете ≤25 мкс/тик.
   Подробности — `docs/perf/core_physics.md` (T-121), `docs/perf/mt_app.md` §9.

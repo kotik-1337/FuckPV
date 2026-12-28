@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* imu_model.c — общая детерминированная модель шума и вибраций IMU для
- * cleanroom и desktop-бэкенда Betaflight 4.5.1 (T-015, research/02_fc_sitl/imu_model.md;
- * T-212: один экземпляр на контур, общий для CR и BF).
+ * Betaflight 4.5.1 (T-015, research/02_fc_sitl/imu_model.md;
+ * T-212: один экземпляр на контур).
  *
  * Уравнение измерения (imu_model §2/§5.5):
  *   gyro:  M_g*x -> +bias(0,T)+OU -> +ARW -> +v_rot -> +v_frame -> +broadband
@@ -309,7 +309,7 @@ uint32_t fc_imu_model_status(const fc_imu_model *m) {
 
 /* T-204: устойчивый FSR-триггер по сырому входу гироскопа (до AAF/UI/шума):
  * одиночный 8-кГц контактный пик крэша (кламп max_rate_rad_s) не должен
- * поднимать latch; порог 13 отсчётов = 1625 мкс синхронен с CR. */
+ * поднимать latch; порог 13 отсчётов = 1625 мкс. */
 static uint32_t imu_update_gyro_overflow(fc_imu_model *m, const float gyro_rad_s[3]) {
     const float trigger = 0.98f * m->cfg.gyro_fsr_rad;
     int above = 0;

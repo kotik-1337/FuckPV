@@ -21,7 +21,6 @@
 - `tests/unit/test_camera.c` (`camera_unit`, 319 проверок) и
   `tests/unit/test_camera_profiles.c` (`camera_profiles_unit`, 340 проверок).
 - CMake-цель `camera` (`mt_add_deterministic_module(camera DEPS core_math ...)`); тесты в
-  cleanroom/stub/WASM-сборках; `check_flags.py`/`check_symbols.py` расширены путём
   `src/ui/camera` и библиотекой `camera` (libm/double/FMA-аудит).
 
 Ограничения соблюдены: C17, только `float32`, только `mt_*` из `core_math` (без libm), 0

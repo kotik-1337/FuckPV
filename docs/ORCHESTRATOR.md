@@ -1,5 +1,9 @@
 # ORCHESTRATOR.md — инструкция агенту-оркестратору проекта FuckPV
 
+> **ADR-045 (T-213, с коммита `2fdd3be`):** Betaflight 4.5.1 — единственный FC backend
+> для всех сборок и запусков, включая WASM (`MT_FC_BACKEND=betaflight`, default).
+> Актуальные команды и пресеты — `docs/DEV_SETUP.md`.
+
 **Роль:** Оркестратор / Архитектор (владелец `include/mt_api/`, `docs/adr/`, слияний и плана).
 **Цель:** довести проект от Stage 0 до MVP `v0.1` без нарушения контрактов, детерминизма и
 продуктовой рамки, координируя параллельную работу агентов-разработчиков.
@@ -73,8 +77,8 @@
 - FPV-симулятор: 3" cinewhoop (класс Cinelog30, 4S), 5" freestyle (6S 1300), 7" long-range;
 - MVP: 2 уровня (`race_ring`, `bando`), **свободный полёт**, всё доступно сразу, RU/EN;
 - вне MVP: гонка/таймер, гараж и комплектующие, звук, тинивупы 65/75 мм, HD OSD, мультиплеер;
-- десктоп: Betaflight 4.5.1 SITL (OSD, MSP/CLI, Blackbox); web: WebGL1, Chrome/Edge; при провале
-  SPIKE-W1 — clean-room FC при неизменной физике (C10 только desktop);
+- десктоп и web: Betaflight 4.5.1 SITL — единственный FC backend (ADR-045; OSD, MSP/CLI, Blackbox);
+  web: WebGL1, Chrome/Edge; C10 только desktop;
 - стек: C17 + C ABI, SDL3 3.4.22, glad2 (GL 2.1), собственный `render_retro`, CMake 3.28+/Ninja,
   Emscripten 7.0.5; Windows — clang-cl (MSVC — контрольная сборка без FC);
 - лицензия продукта GPL-3.0-or-later (из-за Betaflight), собственные модули MIT; бесплатно;
@@ -131,9 +135,9 @@
 | Этап | Содержание | Выход (гейт) |
 |---|---|---|
 | **0. Фундамент** (4–5 дн) | `include/mt_api/` v1.0; каркас репо; CMakePresets, DeterminismFlags, CheckDeps; стабы; `det_math` + golden-векторы; `.mtreplay` v2; `mt_sim --headless`; CI-скелет | сборка и `ctest` на доступных целях; реплей `free_fall` даёт одинаковый хеш на Windows/Linux/WASM; include-граф без циклов |
-| **Спайки** (параллельно, 1–4 дн) | SPIKE-W1 (Betaflight SITL под Emscripten без pthread + clang-cl); SPIKE-G1 (GPU класса GT 8600, GL 2.1/FBO, замер); SPIKE-W2 (WebHID/аудио в Chrome) | протоколы в `docs/spikes/`; при провале W1 — ADR с планом B2-A (web clean-room FC) |
+| **Спайки** (параллельно, 1–4 дн) | SPIKE-W1 (Betaflight SITL под Emscripten без pthread + clang-cl); SPIKE-G1 (GPU класса GT 8600, GL 2.1/FBO, замер); SPIKE-W2 (WebHID/аудио в Chrome) | протоколы в `docs/spikes/`; Betaflight SITL в WASM подтверждён |
 | **1. Ядро симуляции** (12–16 дн) | `core_math`, `core_powertrain`, `core_body`, `core_physics`; unit/физические эталоны; stub-FC; пресеты 3"/5"/7" + калибровка под класс Cinelog30 | 5 реплеев проходят `determinism_gate`; 0,95–2,27 мкс/тик; NaN-тест; висение ±2 % |
-| **2. FC SITL** (10–14 дн) | Betaflight 4.5.1 submodule + патчи, host-HAL, vSPI + ICM-42688P/BMI270/MAX7456/W25Q128, MSP/CLI, Blackbox, OSD, IMU-шум; при провале W1 — clean-room FC для web | `fc_step` 8 кГц; hover-реплей 60 с детерминирован; Configurator читает `diff all`; `.bbl` открывается |
+| **2. FC SITL** (10–14 дн) | Betaflight 4.5.1 submodule + патчи, host-HAL, vSPI + ICM-42688P/BMI270/MAX7456/W25Q128, MSP/CLI, Blackbox, OSD, IMU-шум (desktop и WASM) | `fc_step` 8 кГц; hover-реплей 60 с детерминирован; Configurator читает `diff all`; `.bbl` открывается |
 | **3. Рендер и уровни** (14–18 дн) | `render_retro` (GL 2.1), генератор шейдеров, `.mtlvl` загрузчик/компилятор, lightmaps, `rr_ref`, уровни `race_ring` и `bando`, замер | ≤250 draw calls, ≤150k tris; 60 FPS на целевом GPU; `rr_ref` SSIM ≥0,98; llvmpipe smoke |
 | **4. Камера, OSD, UI, ввод** (8–12 дн) | 2 прохода постобработки, аналоговый канал/помехи, OSD-композит (2 режима), UI (меню/выбор пресета 3"/5"/7"/выбор уровня/полёт/пауза/настройки), HID + геймпад + клавиатура; **без звука** | сценарий «меню → пресет → уровень → полёт → пауза» на Windows; ввод ≤4 мс (desktop) |
 | **5. WASM и контент** (8–10 дн) | WebGL1-сборка, WebHID/Gamepad, fetch `.mtlvl`, `mtool` (`validate`, `gen-*`, `bake-level`), генераторы, `mtbake`, два уровня | web-сценарий полёта в Chrome; `determinism_gate` на WASM; `mtool validate` 0 ошибок; пакет <100 МиБ |
@@ -275,7 +279,7 @@ python scripts/check_flags.py    # по compile_commands.json (там, где е
 
 | Спайк | Вопрос | Решение по умолчанию | Куда пишем |
 |---|---|---|---|
-| SPIKE-W1 | Собирается ли Betaflight 4.5.1 SITL под Emscripten без pthread и под clang-cl? | Если нет — **план B2-A:** web с clean-room FC, физика та же; C10 только desktop | `docs/spikes/SPIKE-W1.md` + ADR при провале |
+| SPIKE-W1 | Собирается ли Betaflight 4.5.1 SITL под Emscripten без pthread и под clang-cl? | Подтверждено: Betaflight SITL — единственный FC backend для desktop и WASM (ADR-045) | `docs/spikes/SPIKE-W1.md` |
 | SPIKE-G1 | Тянет ли GPU класса GT 8600 (2012+) GL 2.1 + FBO бюджет сцены B? | Бюджет C3 сохраняется; стенд 8600 GT не требуется | `docs/spikes/SPIKE-G1.md` |
 | SPIKE-W2 | Каковы реальные задержки WebHID/Gamepad/аудио в Chrome? | WebHID (Chromium) → Gamepad → клавиатура; C7 только desktop | `docs/spikes/SPIKE-W2.md` |
 

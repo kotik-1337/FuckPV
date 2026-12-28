@@ -29,6 +29,5 @@
 /tools/ @dev-h
 /levels/ @dev-h
 /src/app/ @dev-i
-/src/stubs/ @dev-i
 /tests/e2e/ @qa
 /docs/qa/ @qa

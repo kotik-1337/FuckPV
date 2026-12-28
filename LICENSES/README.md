@@ -20,8 +20,8 @@
   матрицы проекта (ASCII 0x20–0x7E 5×7, масштаб 2×, плюс оригинальные OSD-символы) и
   распространяется под **MIT** (как остальные собственные модули; SPDX-заголовки в файлах
   шрифта и скрипте). Чистота происхождения подтверждена: код и данные созданы в проекте, не
-  скопированы из проприетарных/сторонних BIOS-шрифтов; для cleanroom-сборки шрифт также
-  доступен (без GPL-кода Betaflight).
+  скопированы из проприетарных/сторонних BIOS-шрифтов; шрифт собственный и доступен
+  во всех сборках Betaflight (ADR-045).
 - **Betaflight 4.5.1** — **GPL-3.0-or-later** (upstream `https://github.com/betaflight/betaflight`):
   - путь: `third_party/betaflight` (git submodule, тег `4.5.1`, commit
     `77d01ba3b76a22909d5f09cb0628820141f95eaa`; submodule не редактируется);
@@ -30,7 +30,7 @@
   - host-HAL и фасад desktop-бэкенда: `src/fc_sitl/bf_host/` и `src/fc_sitl/fc_betaflight.c`
     (производная работа с Betaflight, распространяется под GPL-3.0-or-later);
   - сборка `-DMT_FC_BACKEND=betaflight` линкует `fc_sitl_bf` (реальные исходники Betaflight) и
-    фасад; web-сборка (`cleanroom`) GPL-код Betaflight не тянет.
+    фасад; с ADR-045 (T-213) Betaflight — единственный backend, включая WASM.
 - `SOURCE_OFFER.md` заполнен (репозиторий https://github.com/kotik-1337/FuckPV, контакт — GitHub
   Issues; выделенный e-mail не опубликован). До публичного релиза остаётся юридический review
   GPL-3.0; вопрос лицензии шрифта `.mcm` (R-12) закрыт в T-018 — используется оригинальный

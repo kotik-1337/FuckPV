@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     exe = (
         Path(args.exe).resolve()
         if args.exe
-        else repo / "output" / "last-build" / "cleanroom" / "mt_app.exe"
+        else repo / "output" / "last-build" / "betaflight" / "mt_app.exe"
     )
     data_dir = Path(args.data_dir).resolve() if args.data_dir else repo
     try:

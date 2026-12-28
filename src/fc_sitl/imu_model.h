@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* imu_model.h — общая чистая модель шума/вибраций IMU для cleanroom и Betaflight
- * (T-015/ADR, T-212 parity).
+/* imu_model.h — чистая модель шума/вибраций IMU для Betaflight
+ * (T-015/ADR, T-212).
  *
- * Один и тот же код (imu_model.c) используется обоими бэкендами: cleanroom
- * применяет его к физическому гироскопу/акселерометру в сенсорной рамке BF,
- * Betaflight host-HAL — в fc_vspi.c перед квантованием в int16-регистры.
- * Модуль без malloc/time/rand/libm (только core_math), состояние — в экземпляре
- * fc_imu_model (cleanroom хранит его в fc_state, BF — статически в host-HAL).
+ * Код (imu_model.c) используется Betaflight host-HAL в fc_vspi.c перед
+ * квантованием в int16-регистры. Модуль без malloc/time/rand/libm (только
+ * core_math), состояние — статически в host-HAL.
  *
  * // thread: any; // deterministic: yes; // owns: nothing
  */
@@ -152,7 +150,7 @@ typedef struct {
     fc_imu_model_state st;
 } fc_imu_model;
 
-/* Заполняет параметры из публичного fc_config (одинаково для CR и BF). */
+/* Заполняет параметры из публичного fc_config. */
 void fc_imu_model_params_from_fc_config(fc_imu_model_params *out, const void *fc_config_ptr);
 
 void fc_imu_model_configure(fc_imu_model *m, const fc_imu_model_params *p);

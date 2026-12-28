@@ -49,7 +49,7 @@ typedef struct {
 } app_flight_log_cfg;
 
 typedef struct {
-    const char *backend;   /* cleanroom | betaflight | stub */
+    const char *backend;   /* betaflight (ADR-045) */
     const char *preset;    /* путь пресета */
     const char *level;     /* путь уровня */
     uint64_t seed;         /* master_seed */

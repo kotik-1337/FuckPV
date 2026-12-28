@@ -249,7 +249,7 @@ diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
 +        }
 +    }
      /* T-133: явное отключение air mode для паритетных прогонов (ADR-040:
-      * cleanroom работает в режиме airmode-off mix scaling). Штатный дефолт BF
+      * профиль ADR-040 работает в режиме airmode-off mix scaling). Штатный дефолт BF
       * (FEATURE_AIRMODE включён) не меняется, пока disable_airmode == 0. */
 diff --git a/src/main/msp/msp.c b/src/main/msp/msp.c
 --- a/src/main/msp/msp.c

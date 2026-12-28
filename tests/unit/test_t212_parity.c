@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* test_t212_parity.c — T-212: unit-тесты паритета RC-тайминга и IMU-конвейера
- * CR<->BF. Собирается для обоих бэкендов (cleanroom/betaflight); проверяет
- * инварианты, которые обязаны совпадать в обоих трактах:
+/* test_t212_parity.c — T-212: unit-тесты RC-тайминга и IMU-конвейера Betaflight.
+ * Проверяет инварианты тракта:
  *  - измеренный RX-интервал 4000 мкс -> 250 Гц, auto-cutoff 93 Гц, фаза
  *    rx_new = кадр + 3 тика (375 мкс), последний rx_new кратен 375 по модулю
  *    интервала;
@@ -234,7 +233,7 @@ static void test_imu_pipeline_parity(void) {
             }
         }
     }
-    printf("   T-212 IMU unfilt max |CR/BF - ref| = %.6f dps\n", (double)max_diff);
+    printf("   T-212 IMU unfilt max |BF - ref| = %.6f dps\n", (double)max_diff);
     CHECK(max_diff < 0.05f, "gyroUnfilt matches shared imu_model reference");
     fc_parity_diag d;
     memset(&d, 0, sizeof(d));

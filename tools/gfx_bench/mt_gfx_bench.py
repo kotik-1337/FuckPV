@@ -224,7 +224,7 @@ def resolve_exe(arg: str | None) -> Path:
     if local.is_file():
         return local
     repo = SCRIPT_DIR.parents[1]
-    fallback = repo / "output" / "last-build" / "cleanroom" / "mt_app.exe"
+    fallback = repo / "output" / "last-build" / "betaflight" / "mt_app.exe"
     return fallback
 
 

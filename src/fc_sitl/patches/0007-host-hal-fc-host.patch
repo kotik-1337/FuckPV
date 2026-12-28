@@ -1,7 +1,7 @@
 diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
 --- /dev/null
 +++ b/src/main/target/SITL/fc_host.c
-@@ -0,0 +1,483 @@
+@@ -0,0 +1,493 @@
 +/* SPDX-License-Identifier: GPL-3.0-or-later */
 +/* fc_host.c — host-HAL слой Betaflight 4.5.1 для fc_sitl (desktop, T-008).
 + *
@@ -436,6 +436,16 @@ diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
 +        }
 +    }
 +    return (*data_count > 0 && *bss_count > 0) ? 0 : 1;
++}
++#elif defined(__EMSCRIPTEN__)
++int bf_host_get_regions(bf_host_mem_region data[BF_HOST_MAX_DATA_REGIONS],
++                        int *data_count,
++                        bf_host_mem_region bss[1], int *bss_count) {
++    (void)data;
++    (void)bss;
++    *data_count = 0;
++    *bss_count = 0;
++    return 1;
 +}
 +#else
 +extern unsigned char __start_bf_data[];

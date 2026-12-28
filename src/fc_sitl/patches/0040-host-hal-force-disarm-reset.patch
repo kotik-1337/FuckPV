@@ -418,7 +418,7 @@ index c3e6471..68c9f95 100644
 +}
 +
 +/* T-212: host-SITL — детерминированная обработка BOXARM/AUX1 low->high на
-+ * том же тике, что и вход (паритет с cleanroom). Штатный CRSF-кадр приходит
++ * том же тике, что и вход. Штатный CRSF-кадр приходит
 + * раз в host_rx_period_ticks (32 тика при 250 Гц), mode-mask обновляется после
 + * processRcStickPositions, и ARM после force disarm запаздывал на 45 тиков.
 + * На фронте переключателя AUX1 обновляем rcData[4], mode-mask и tryArm
