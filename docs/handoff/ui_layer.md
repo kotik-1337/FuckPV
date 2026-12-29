@@ -793,3 +793,61 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   height=768, gfx_res=1366x768).
 - **Не изменялось:** `include/mt_api/ui_layer.h`, новые зависимости/бинарники,
   `2560x1440` остаётся поддержанным (idx 3).
+
+## 25. T-240 — все настройки постобработки в UI, силы 0..200 %, фиксированный `quality=high` (2026-12-29)
+
+- **Модель настроек (`src/ui/ui_gfx.h/.c`).** `ui_gfx_settings` получил
+  `uint8_t fx_pct[14]` (`UI_GFX_FX_PCT_COUNT`): 0 = ВЫКЛ, 100 = поведение по
+  умолчанию (множитель 1.0 к параметру радиолинка/камеры), максимум 200 %,
+  шаг стрелок 5 %. Индексы: 0 AGC, 1 vignette, 2 saturation, 3 CA, 4 noise,
+  5 snow, 6 chroma, 7 ringing, 8 ghost, 9 sync, 10 dirt, 11 interlace,
+  12 motion blur, 13 rolling shutter. Для эффектов радиолинка сила — множитель
+  (клип к диапазону параметра: noise/snow/chroma/ringing/ghost/dirt/interlace
+  0..1, sync/tear 0..1 и roll_lines_s 0..400, vignette 0..1, CA 0..64 px,
+  AGC `1 + (gain-1)*k` 0.2..4, saturation `1 - (1-sat)*k` 0..1). Старые
+  bool-поля `fx_*` синхронизируются с `fx_*_pct > 0` (биты `UI_GFX_POST_FX_*`
+  сохранены для JSON/совместимости). FREEZE не реализован и в UI не входит.
+- **`quality` — legacy, to remove.** `ui_gfx_clamp()` всегда ставит
+  `quality = 2` (high); пресеты и JSON (включая старые `low`/`medium`) не
+  меняют high. Поле читается/пишется (`"quality": "high"`) только для
+  обратной совместимости; в UI отдельной строки нет, в бенчмарке не является
+  измерением. Приложение использует `MT_POST_HIGH` и `RR_QUALITY_HIGH`.
+  Публичные `rr_quality`/`rr_set_quality` не удалялись (отдельный ADR).
+- **Экран «Графика → Постобработка» (`ui_calib.c`, `ui_draw_screens2.c`,
+  `ui_core.c`, `ui_input.c`, `ui_internal.h`).** `UI_POST_ROW_COUNT = 20`
+  (master + 19 элементов: 3 прохода optics/vtx/grade, bool CRT/dither и
+  14 численных эффектов), окно `UI_POST_VISIBLE_ROWS = 10` со скроллом и
+  скроллбаром (`UI_SCROLL_SETTINGS`, PgUp/PgDn, колесо). Числовые строки
+  показывают «ВЫКЛ» при 0 и «N %» при >0; ←/→ шаг ±5 % (0..200), CONFIRM
+  переключает 0/100 %; bool/проходы — ВКЛ/ВЫКЛ. Общий счётчик `post x/19`:
+  ВЫКЛ (0/19), ВКЛ (19/19), [x/19]. Подписи/подсказки RU/EN в `ui_text.c`
+  (`gfx.fx_noise` … `gfx.fx_rolling_shut`, `gfx.fx_pct_tip`,
+  `gfx.fx_bool_tip`; тексты master/note/tip обновлены на 19).
+- **Применение в рантайме (`src/app/mt_app.c`, `src/app/video_link.h/.c`).**
+  `mt_vl_apply_post_strength()` применяет силы к `mt_analog_params` и
+  motion/roll-коэффициентам `rr_frame_desc`; 0 отключает эффект и снимает
+  флаг `MT_POSTF_*`. **Motion blur / rolling shutter (T-240):**
+  `MT_POSTF_MOTION_BLUR` выставляется только при ненулевом `motion_x/y` и
+  `fx_motion_blur_pct > 0`; `MT_POSTF_ROLLING_SHUT` — только при ненулевых
+  `roll_shear/roll_shift_y` и `fx_rolling_shut_pct > 0`. В покое векторы/коэффициенты
+  нулевые (порог камеры |ω_perp| > 0.15 рад/с в `camera.c` сохранён), флаги
+  снимаются — старый баг «motion blur всегда при стоящей камере» не
+  воспроизводится. `feature_mask` = `mt_post_feature_mask(MT_POST_HIGH)`
+  включает motion blur/rolling shutter.
+- **JSON/пресеты (`src/app/app_graphics.c`).** Схема `settings_graphics:v1`
+  расширена аддитивно полями `fx_*_pct` (0..200, кламп при парсинге); старые
+  JSON без них читаются: bool `fx_*` без `*_pct` дают 0/100 %, `post_effects`
+  биты учитываются, явные `*_pct` имеют приоритет. Писатель всегда пишет
+  `"quality": "high"`. 7 пресетов и Custom сохранены; все `fx_pct` входят в
+  `ui_gfx_preset_fields_equal`/`match_preset` (Performance: 12/19, Competitive
+  15/19, Balanced/Quality 17/19, High 18/19, Ultra/True 19/19).
+- **Тесты.** `test_video_link.c`: `test_post_strength_and_motion_flags` (покой
+  снимает motion/roll флаги даже при 100 %, вращение включает, 0 % = выкл,
+  200 % масштабирует/клипит, раздельное отключение motion/roll);
+  `test_camera.c`: граница порога 0.15 рад/с (0.149 — 0, 0.151 — включён),
+  покой — нулевые motion/roll; `test_ui_layer.c`: 20 строк, скролл, числовые
+  шаги 5 %, 0/100/200, RU/EN; `test_app_graphics.c`: 19 элементов, `fx_pct`,
+  legacy bool↔pct, quality фиксирован high, JSON roundtrip; tools:
+  `test_gfx_benchmark.py` (10 major + 28 minor, 51/240 конфигураций, 154/721
+  запусков), `test_mt_app.py` (сценарий post-screen, saved JSON, quality=2/high).
+  `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не изменялись.

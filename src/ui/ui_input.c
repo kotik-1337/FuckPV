@@ -226,7 +226,9 @@ void ui_scroll_set(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int scro
         return;
     }
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = ui_settings_row_count((int)st->tab);
+        int total = (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
+                        ? (int)UI_POST_ROW_COUNT
+                        : ui_settings_row_count((int)st->tab);
         int vis = (int)st->visible_rows;
         int max_scroll = (total > vis) ? (total - vis) : 0;
         int s = scroll;
@@ -791,7 +793,9 @@ static int ui_scroll_max_for(const ui_ctx *ctx, const ui_state *st, uint8_t scro
     if (scroll_id == UI_SCROLL_BINDINGS_AUX)
         return (int)UI_BIND_AUX_COUNT - (int)UI_BIND_AUX_VISIBLE;
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = ui_settings_row_count((int)st->tab);
+        int total = (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
+                        ? (int)UI_POST_ROW_COUNT
+                        : ui_settings_row_count((int)st->tab);
         int max_scroll = total - (int)st->visible_rows;
         return max_scroll > 0 ? max_scroll : 0;
     }

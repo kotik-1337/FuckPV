@@ -138,6 +138,39 @@ mt_status mt_vl_home_from_cp_desc(const cp_desc* desc, mt_vl_home* out);
 mt_status mt_vl_home_from_mtlvl(const void* mtlvl, size_t size, uint32_t prefer_kind,
                                 mt_vl_home* out);
 
+/* T-240: силы эффектов постобработки (проценты 0..200; 0 = ВЫКЛ, 100 =
+ * множитель 1.0 к значению радиолинка/камеры, >100 усиливает в пределах
+ * допустимого диапазона параметра). Применяется в mt_app к mt_analog_params
+ * и motion/roll-коэффициентам rr_frame_desc; флаги MT_POSTF_* выставляются
+ * только для реально активных эффектов (нулевой motion/roll в покое — флаг
+ * снят). */
+typedef struct {
+    uint8_t noise_pct;
+    uint8_t snow_pct;
+    uint8_t chroma_pct;
+    uint8_t ringing_pct;
+    uint8_t ghost_pct;
+    uint8_t sync_pct;
+    uint8_t dirt_pct;
+    uint8_t interlace_pct;
+    uint8_t agc_pct;
+    uint8_t vignette_pct;
+    uint8_t saturation_pct;
+    uint8_t ca_pct;
+    uint8_t motion_blur_pct;
+    uint8_t rolling_shut_pct;
+} mt_vl_post_strength;
+
+/* Нормализовать силы (0..200) из UI-настроек: 0 = выкл, 100 = дефолт. */
+void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint8_t fx_pct[14]);
+/* Применить силы к аналоговым параметрам и motion/rolling shutter.
+ * NULL strength = 100 % (прежнее поведение); NULL analog допустим (будут
+ * обновлены только motion/roll). Флаги MOTION_BLUR/ROLLING_SHUT ставятся
+ * только при ненулевом векторе/коэффициентах и силе > 0. */
+void mt_vl_apply_post_strength(mt_analog_params* analog, const mt_vl_post_strength* st,
+                               float* motion_x, float* motion_y, float* roll_shear,
+                               float* roll_shift_y);
+
 /* --- расчёт кадра ------------------------------------------------------- */
 
 /* Только оценка радиолинка (без analog): mt_link_eval с окклюзией по level

@@ -378,7 +378,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "vtx_power_dbm") == "27.0",
               f"headless basic: vtx power={extract_field(basic_out, 'vtx_power_dbm')} "
               f"preset={extract_field(basic_out, 'vtx_preset_dbm')} (want 27.0/27.0)")
-    chk.check(extract_field(basic_out, "gfx_quality") == "1" and
+    chk.check(extract_field(basic_out, "gfx_quality") == "2" and
               extract_field(basic_out, "gfx_vsync") == "1" and
               extract_field(basic_out, "gfx_hud") == "1" and
               extract_field(basic_out, "gfx_osd") == "1" and
@@ -2813,7 +2813,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               gj.get("format_version") == 1 and
               gj.get("preset") == "performance" and gj.get("base_preset") == "performance",
               f"e2e settings: graphics header wrong ({gj.get('preset')}/{gj.get('base_preset')})")
-    for key, want in (("internal_scale_pct", 25), ("quality", "medium"),
+    for key, want in (("internal_scale_pct", 25), ("quality", "high"),
                       ("post_enabled", True), ("post_optics", True), ("post_vtx", False),
                       ("post_grade", True), ("fx_agc", False), ("fx_crt", False),
                       ("fx_vignette", False), ("fx_dither", False),
@@ -3058,7 +3058,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
             work, timeout=60)
     chk.check(r.returncode == 0, f"e2e settings corrupt rc={r.returncode}: {r.stderr.strip()}")
     chk.check("settings_lang=0" in r.stdout and "nan=0" in r.stdout and
-              "gfx_quality=1" in r.stdout and "gfx_res=1280x720" in r.stdout and
+              "gfx_quality=2" in r.stdout and "gfx_res=1280x720" in r.stdout and
               "gfx_preset=performance" in r.stdout and "gfx_corrupt=0" in r.stdout,
               "e2e settings: corrupt fallback failed")
     chk.check(not bad_gfx.exists(),
@@ -3093,7 +3093,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               gj.get("$schema") == "urn:fuckpv:schema:settings_graphics:v1" and
               gj.get("preset") == "custom" and gj.get("base_preset") == "competitive",
               f"e2e gfx: preset/base={gj.get('preset')}/{gj.get('base_preset')}")
-    for key, want in (("internal_scale_pct", 35), ("quality", "medium"),
+    for key, want in (("internal_scale_pct", 35), ("quality", "high"),
                       ("post_enabled", True), ("post_optics", True), ("post_vtx", True),
                       ("post_grade", True), ("fx_agc", True), ("fx_crt", False),
                       ("fx_vignette", True), ("fx_dither", False),
@@ -3109,7 +3109,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "gfx_preset=custom" in out and "gfx_base=competitive" in out and
               "gfx_custom=1" in out and "GFX_CUSTOM base=competitive" in out,
               "e2e gfx: custom summary wrong")
-    chk.check("gfx_quality=1" in out and "gfx_vsync=0" in out and "gfx_hud=0" in out and
+    chk.check("gfx_quality=2" in out and "gfx_vsync=0" in out and "gfx_hud=0" in out and
               "gfx_osd=0" in out and "gfx_osd_mode=0" in out and "gfx_fps=1" in out and
               "gfx_window_mode=borderless" in out and "gfx_res=1600x900" in out and
               "gfx_scale=35" in out and "gfx_passes=7" in out and "gfx_effects=5" in out and
@@ -3156,7 +3156,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"e2e gfx load: window_mode={extract_field(out, 'window_mode')} "
               f"scale={extract_field(out, 'internal_scale_pct')}")
     for field, want in (("gfx_preset", "custom"), ("gfx_base", "competitive"),
-                        ("gfx_custom", "1"), ("gfx_quality", "1"), ("gfx_vsync", "0"),
+                        ("gfx_custom", "1"), ("gfx_quality", "2"), ("gfx_vsync", "0"),
                         ("gfx_hud", "0"), ("gfx_osd", "0"), ("gfx_osd_mode", "0"),
                         ("gfx_fps", "1"), ("gfx_scanlines", "0"), ("gfx_crt", "0"),
                         ("gfx_window_mode", "borderless"), ("gfx_res", "1600x900"),
@@ -3279,7 +3279,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r.returncode == 0, f"e2e gfx-presets rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCENARIO name=gfx-presets frames=100" in out, "e2e gfx-presets: scenario/frames")
     chk.check("GFX_APPLIED reason=ui preset=competitive base=competitive custom=0 scale=30 "
-              "quality=medium post=1 passes=7 effects=5 " in out,
+              "quality=high post=1 passes=7 effects=5 " in out,
               "e2e gfx-presets: Competitive preset not applied (30%, passes 7, effects 5)")
     chk.check("GFX_APPLIED reason=ui preset=custom base=competitive custom=1 scale=35 " in out and
               "GFX_CUSTOM base=competitive" in out,
@@ -3289,9 +3289,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                 in ln) >= 2,
               "e2e gfx-presets: reset to preset Competitive missing")
     for needle, desc in (
-        ("preset=balanced base=balanced custom=0 scale=35 quality=medium post=1 passes=7 "
+        ("preset=balanced base=balanced custom=0 scale=35 quality=high post=1 passes=7 "
          "effects=29", "Balanced 35%/effects 29"),
-        ("preset=quality base=quality custom=0 scale=40 quality=medium post=1 passes=7 "
+        ("preset=quality base=quality custom=0 scale=40 quality=high post=1 passes=7 "
          "effects=29", "Quality 40%/effects 29"),
         ("preset=high base=high custom=0 scale=50 quality=high post=1 passes=7 effects=61",
          "High 50%/effects 61/quality high"),

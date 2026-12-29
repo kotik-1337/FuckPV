@@ -363,6 +363,15 @@ static void test_build_view(void) {
           "motion zero below 0.15 rad/s threshold");
     CHECK(v.roll_shear > 0.0f,
           "roll_shear still follows angular rate below blur threshold");
+    /* T-240: граница порога 0.15 рад/с: 0.149 -> motion выключен, 0.151 -> включён. */
+    mt_vec3 wbelow = { 0.0f, 0.0f, 0.149f };
+    mt_vec3 wabove = { 0.0f, 0.0f, 0.151f };
+    mt_cam_build_view(&v, &lens, &rig, &pose, &wbelow, NULL, 60.0f, 1280, 720);
+    CHECK(v.motion_x == 0.0f && v.motion_y == 0.0f,
+          "T-240: motion off just below 0.15 rad/s");
+    mt_cam_build_view(&v, &lens, &rig, &pose, &wabove, NULL, 60.0f, 1280, 720);
+    CHECK(v.motion_x != 0.0f && near_f(v.motion_y, 0.0f, 1e-7f),
+          "T-240: motion on just above 0.15 rad/s");
 
     mt_vec3 wpitch = { 0.0f, 2.0f, 0.0f };
     mt_cam_build_view(&v, &lens, &rig, &pose, &wpitch, NULL, 60.0f, 1280, 720);

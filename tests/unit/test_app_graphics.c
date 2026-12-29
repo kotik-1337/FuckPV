@@ -80,7 +80,7 @@ static int preset_fields_eq(const ui_gfx_settings *a, const ui_gfx_settings *b) 
 static void test_defaults_and_presets(void) {
     ui_gfx_settings d;
     static const uint8_t scales[7] = {25, 30, 35, 40, 50, 100, 125};
-    static const uint8_t quals[7] = {1, 1, 1, 1, 2, 2, 2};
+    static const uint8_t quals[7] = {2, 2, 2, 2, 2, 2, 2}; /* T-240: legacy = high */
     static const uint8_t passes[7] = {5, 7, 7, 7, 7, 7, 7};
     static const uint8_t effects[7] = {0, 5, 29, 29, 61, 63, 63};
     static const uint8_t vis[7] = {3, 3, 3, 3, 3, 0, 0};
@@ -88,9 +88,14 @@ static void test_defaults_and_presets(void) {
 
     ui_gfx_defaults(&d);
     CHECK(d.preset == 0u && d.base_preset == 0u, "defaults preset=performance");
-    CHECK(d.internal_scale_pct == 25u && d.quality == 1u, "defaults scale/quality 25/medium");
+    CHECK(d.internal_scale_pct == 25u && d.quality == 2u, "defaults scale/quality 25/high");
     CHECK(d.post_enabled == 1u && d.post_passes == 5u && d.post_effects == 0u,
           "defaults Performance post: optics|grade, no heavy FPV effects");
+    CHECK(UI_GFX_POST_TOTAL == 19u && ui_gfx_post_count(&d) == 12u,
+          "T-240: Performance default post 12/19 (2 passes + 10 link effects)");
+    CHECK(d.fx_pct[UI_GFX_FX_NOISE_IDX] == 100u && d.fx_pct[UI_GFX_FX_MOTION_BLUR_IDX] == 100u &&
+              d.fx_pct[UI_GFX_FX_AGC_IDX] == 0u,
+          "T-240: link effects default 100%, AGC off in Performance");
     CHECK(d.vis_mode == UI_GFX_VIS_CONTRAST_PRESHARP && floats_eq(d.vis_contrast, 1.5f) &&
               floats_eq(d.vis_presharp, 1.0f),
           "defaults visibility contrast+presharp 1.5/1.0");
@@ -200,9 +205,18 @@ static void test_clamps(void) {
     CHECK(s.internal_scale_pct == 25u, "clamp scale low 25");
     CHECK(floats_eq(s.vis_contrast, 0.0f) && floats_eq(s.vis_presharp, 2.0f),
           "clamp strength 0..2");
-    CHECK(s.quality == 1u, "invalid quality -> medium");
+    CHECK(s.quality == 2u, "T-240: legacy quality invalid/old -> fixed high");
     CHECK(s.post_passes == UI_GFX_POST_PASS_ALL && s.post_effects == UI_GFX_POST_FX_ALL,
           "masks limited");
+    CHECK(s.fx_pct[UI_GFX_FX_AGC_IDX] == 100u && s.fx_pct[UI_GFX_FX_NOISE_IDX] == 100u,
+          "T-240: legacy post_effects bits -> pct 100");
+    {
+        uint8_t k;
+        for (k = 0u; k < UI_GFX_FX_PCT_COUNT; k++)
+            s.fx_pct[k] = 255u;
+        ui_gfx_clamp(&s);
+        CHECK(s.fx_pct[UI_GFX_FX_NOISE_IDX] == 200u, "T-240: fx_pct clamps to 200");
+    }
     CHECK(s.vis_mode == UI_GFX_VIS_OFF, "invalid vis mode -> off");
     CHECK(s.hud_scale_pct == 75u, "hud scale snaps to 75");
     CHECK(s.osd_alpha_pct == 100u, "osd alpha <=100");
@@ -254,6 +268,11 @@ static void test_json_roundtrip_and_parse(void) {
     CHECK(strstr(buf, "\"window_mode\": \"fullscreen\"") != NULL, "json window mode");
     CHECK(strstr(buf, "\"resolution\": \"1920x1080\"") != NULL, "json resolution");
     CHECK(strstr(buf, "\"camera_profile\": 3") != NULL, "json camera");
+    CHECK(strstr(buf, "\"quality\": \"high\"") != NULL, "T-240: json quality always high");
+    CHECK(strstr(buf, "\"fx_noise_pct\": 100") != NULL &&
+              strstr(buf, "\"fx_motion_blur_pct\": 100") != NULL &&
+              strstr(buf, "\"fx_rolling_shut_pct\": 100") != NULL,
+          "T-240: json includes all fx_pct fields");
 
     memset(&out, 0, sizeof(out));
     err[0] = '\0';
@@ -273,8 +292,8 @@ static void test_json_roundtrip_and_parse(void) {
     memset(&ref, 0, sizeof(ref));
     (void)ui_gfx_preset_values(3u, &ref);
     CHECK(out.preset == 3u && out.base_preset == 3u && out.internal_scale_pct == 40u &&
-              out.quality == 1u && out.vis_mode == UI_GFX_VIS_CONTRAST_PRESHARP,
-          "missing fields from preset quality");
+              out.quality == 2u && out.vis_mode == UI_GFX_VIS_CONTRAST_PRESHARP,
+          "missing fields from preset quality (legacy quality -> high)");
     CHECK(out.window_mode == 1u && out.resolution_idx == 0u && out.vsync == 1u,
           "missing independent fields -> defaults");
     CHECK(preset_fields_eq(&out, &ref), "partial equals preset fields");
@@ -316,8 +335,8 @@ static void test_json_roundtrip_and_parse(void) {
               floats_eq(out.vis_presharp, 0.0f),
           "parse clamps scale/strengths");
     CHECK(out.hud_scale_pct == 75u && out.osd_alpha_pct == 100u, "parse clamps hud/alpha");
-    CHECK(out.window_mode == 0u && out.quality == 1u && out.resolution_idx == 0u,
-          "invalid enums keep preset/default");
+    CHECK(out.window_mode == 0u && out.quality == 2u && out.resolution_idx == 0u,
+          "invalid enums keep preset/default (quality fixed high)");
 
     /* T-122: 1366x768 — поддерживаемый индекс 4; парсинг/сериализация/кламп. */
     ui_gfx_defaults(&s);
@@ -648,8 +667,9 @@ static void test_t169_window_params_independent_of_presets(void) {
           "T-169: null settings rejected");
 }
 
-/* T-171: постобработка — 9 элементов (3 прохода + 6 эффектов), согласовано с
- * T-173; канонизация master/masks, roundtrip settings_graphics.json, Custom. */
+/* T-240: постобработка — 19 элементов (3 прохода + 16 эффектов); канонизация
+ * master/masks, численные силы 0..200 %, roundtrip settings_graphics.json,
+ * фиксированный legacy quality=high, совместимость старых bool fx_*. */
 static void test_t171_post_helpers_and_json(void) {
     ui_gfx_settings s, out;
     char buf[8192];
@@ -658,86 +678,141 @@ static void test_t171_post_helpers_and_json(void) {
     uint8_t i;
 
     ui_gfx_defaults(&s);
-    CHECK(UI_GFX_POST_TOTAL == 9u, "T-171: post toggle total N=9");
-    CHECK(ui_gfx_post_count(&s) == 2u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL,
-          "T-171: Performance defaults = [2/9]");
+    CHECK(UI_GFX_POST_TOTAL == 19u, "T-240: post toggle total N=19");
+    CHECK(ui_gfx_post_count(&s) == 12u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL,
+          "T-240: Performance defaults = [12/19]");
     ui_gfx_post_set_all(&s, 1);
-    CHECK(ui_gfx_post_count(&s) == 9u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_ON &&
+    CHECK(ui_gfx_post_count(&s) == 19u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_ON &&
               s.post_enabled == 1u && s.post_passes == UI_GFX_POST_PASS_ALL &&
               s.post_effects == UI_GFX_POST_FX_ALL,
-          "T-171: set_all ON enables all 9");
-    for (i = 0u; i < 9u; i++) {
-        CHECK(ui_gfx_post_item_get(&s, i) == 1, "T-171: all 9 items on");
-        CHECK(ui_gfx_post_item_key(i)[0] != '\0', "T-171: item title key");
+          "T-240: set_all ON enables all 19");
+    for (i = 0u; i < UI_GFX_POST_TOTAL; i++) {
+        CHECK(ui_gfx_post_item_get(&s, i) == 1, "T-240: all 19 items on");
+        CHECK(ui_gfx_post_item_key(i)[0] != '\0', "T-240: item title key");
     }
+    for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
+        CHECK(s.fx_pct[i] == 100u, "T-240: set_all ON sets pct 100");
+    CHECK(ui_gfx_post_item_numeric(3u) && ui_gfx_post_item_pct(&s, 3u) == 100u &&
+              !ui_gfx_post_item_numeric(4u) && !ui_gfx_post_item_numeric(6u),
+          "T-240: numeric/bool item classification");
     ui_gfx_post_set_all(&s, 0);
     ui_gfx_clamp(&s);
     CHECK(ui_gfx_post_count(&s) == 0u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_OFF &&
               s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
-          "T-171: set_all OFF disables all 9 and clears masks");
+          "T-240: set_all OFF disables all 19 and clears masks");
+    for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
+        CHECK(s.fx_pct[i] == 0u, "T-240: set_all OFF clears pct");
 
-    /* Канонизация: post_enabled=false обнуляет биты; enabled=true с пустыми
-     * масками эффективно ВЫКЛ/NO_POST. */
+    /* Канонизация: post_enabled=false обнуляет биты/силы; enabled=true с
+     * нулевыми масками и силами эффективно ВЫКЛ/NO_POST. */
     s.post_enabled = 0u;
     s.post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
     s.post_effects = (uint8_t)UI_GFX_POST_FX_ALL;
+    for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
+        s.fx_pct[i] = 100u;
     ui_gfx_clamp(&s);
     CHECK(s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u &&
-              ui_gfx_post_count(&s) == 0u,
-          "T-171: clamp canonicalizes master OFF -> masks 0");
+              ui_gfx_post_count(&s) == 0u && s.fx_pct[0] == 0u,
+          "T-240: clamp canonicalizes master OFF -> masks/pct 0");
     s.post_enabled = 1u;
     s.post_passes = 0u;
     s.post_effects = 0u;
+    for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
+        s.fx_pct[i] = 0u;
     ui_gfx_clamp(&s);
     CHECK(s.post_enabled == 0u && ui_gfx_post_count(&s) == 0u,
-          "T-171: clamp canonicalizes enabled with 0 items -> OFF");
+          "T-240: clamp canonicalizes enabled with 0 items -> OFF");
 
-    /* Включение любого индивидуального делает общий активным. */
+    /* Включение любого индивидуального (bool и числового) делает общий активным. */
     ui_gfx_post_set_all(&s, 0);
     ui_gfx_clamp(&s);
-    ui_gfx_post_item_toggle(&s, 4u); /* crt */
+    ui_gfx_post_item_toggle(&s, 4u); /* crt (bool) */
     CHECK(s.post_enabled == 1u && ui_gfx_post_count(&s) == 1u &&
-              ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL &&
-              s.quality == 2u,
-          "T-171: individual CRT toggle activates master, [1/9], HIGH quality");
+              ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL && s.quality == 2u,
+          "T-240: individual CRT toggle activates master, [1/19], HIGH quality");
     ui_gfx_normalize(&s);
-    CHECK(s.preset == UI_GFX_PRESET_CUSTOM, "T-171: post edit -> Custom");
+    CHECK(s.preset == UI_GFX_PRESET_CUSTOM, "T-240: post edit -> Custom");
     ui_gfx_post_item_toggle(&s, 4u);
     CHECK(s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
-          "T-171: last individual off -> master OFF/NO_POST");
+          "T-240: last individual off -> master OFF/NO_POST");
+    /* Числовой эффект: toggle -> 100 %, повторный -> ВЫКЛ; pct_set(0) выкл. */
+    ui_gfx_post_item_toggle(&s, 9u); /* noise */
+    CHECK(s.post_enabled == 1u && ui_gfx_post_item_pct(&s, 9u) == 100u &&
+              s.fx_pct[UI_GFX_FX_NOISE_IDX] == 100u && ui_gfx_post_count(&s) == 1u,
+          "T-240: numeric noise toggle -> 100% ON");
+    ui_gfx_post_item_pct_set(&s, 9u, 175u);
+    CHECK(ui_gfx_post_item_pct(&s, 9u) == 175u, "T-240: numeric pct set 175");
+    ui_gfx_post_item_toggle(&s, 9u);
+    CHECK(s.fx_pct[UI_GFX_FX_NOISE_IDX] == 0u && s.post_enabled == 0u,
+          "T-240: numeric noise toggle -> OFF");
 
-    /* JSON roundtrip: частичное [3/9] (passes optics+vtx, effect ca). */
+    /* JSON roundtrip: частичное [3/19] (passes optics+vtx, numeric CA 50 %). */
     ui_gfx_defaults(&s);
     ui_gfx_post_set_all(&s, 0);
     ui_gfx_post_item_toggle(&s, 0u);
     ui_gfx_post_item_toggle(&s, 1u);
-    ui_gfx_post_item_toggle(&s, 8u);
+    ui_gfx_post_item_pct_set(&s, 8u, 50u); /* ca */
     ui_gfx_normalize(&s);
-    CHECK(ui_gfx_post_count(&s) == 3u && s.post_enabled == 1u, "T-171: partial [3/9] setup");
-    CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0, "T-171: build json");
-    CHECK(strstr(buf, "\"post_enabled\": true") != NULL, "T-171: json post_enabled true");
+    CHECK(ui_gfx_post_count(&s) == 3u && s.post_enabled == 1u &&
+              s.fx_pct[UI_GFX_FX_CA_IDX] == 50u,
+          "T-240: partial [3/19] setup");
+    CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0, "T-240: build json");
+    CHECK(strstr(buf, "\"post_enabled\": true") != NULL, "T-240: json post_enabled true");
     CHECK(strstr(buf, "\"post_optics\": true") != NULL &&
               strstr(buf, "\"post_vtx\": true") != NULL &&
               strstr(buf, "\"post_grade\": false") != NULL &&
-              strstr(buf, "\"fx_agc\": false") != NULL && strstr(buf, "\"fx_ca\": true") != NULL,
-          "T-171: json 9 individual fields");
+              strstr(buf, "\"fx_agc\": false") != NULL && strstr(buf, "\"fx_ca\": true") != NULL &&
+              strstr(buf, "\"fx_ca_pct\": 50") != NULL &&
+              strstr(buf, "\"fx_noise_pct\": 0") != NULL &&
+              strstr(buf, "\"quality\": \"high\"") != NULL,
+          "T-240: json individual fields + pcts + high quality");
     memset(&out, 0, sizeof(out));
     err[0] = '\0';
-    CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0, "T-171: parse json");
-    CHECK(out.post_enabled == 1u && out.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
-              out.post_effects == UI_GFX_POST_FX_CA && ui_gfx_post_count(&out) == 3u,
-          "T-171: json roundtrip preserves partial [3/9]");
-    CHECK(preset_fields_eq(&out, &s), "T-171: roundtrip preset fields equal");
+    CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0, "T-240: parse json");
+    CHECK(out.post_enabled == 1u &&
+              out.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
+              out.post_effects == UI_GFX_POST_FX_CA &&
+              out.fx_pct[UI_GFX_FX_CA_IDX] == 50u && ui_gfx_post_count(&out) == 3u &&
+              out.quality == 2u,
+          "T-240: json roundtrip preserves partial [3/19] and fixed high");
+    CHECK(preset_fields_eq(&out, &s), "T-240: roundtrip preset fields equal");
 
-    /* JSON: post_enabled=false с включёнными элементами -> эффективно 0/9. */
+    /* JSON: post_enabled=false с включёнными элементами -> эффективно 0/19. */
     CHECK(app_graphics_parse_json(
               "{\"format_version\":1,\"preset\":\"custom\",\"base_preset\":\"performance\","
               "\"settings\":{\"post_enabled\":false,\"post_optics\":true,\"fx_crt\":true}}",
               &out, err, sizeof(err)) == 0,
-          "T-171: parse master-off json");
+          "T-240: parse master-off json");
     CHECK(out.post_enabled == 0u && out.post_passes == 0u && out.post_effects == 0u &&
-              ui_gfx_post_count(&out) == 0u,
-          "T-171: master-off json canonicalized to 0/9");
+              ui_gfx_post_count(&out) == 0u && out.fx_pct[UI_GFX_FX_NOISE_IDX] == 0u,
+          "T-240: master-off json canonicalized to 0/19");
+
+    /* Совместимость старых JSON: quality low/medium игнорируется (high);
+     * старые bool fx_* без *_pct задают 0/100; новые *_pct имеют приоритет. */
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"competitive\",\"settings\":{"
+              "\"quality\":\"low\",\"fx_agc\":false,\"fx_vignette\":true,"
+              "\"fx_saturation\":false,\"fx_ca\":false,\"fx_noise_pct\":999,"
+              "\"fx_snow_pct\":-5,\"fx_rolling_shut_pct\":150}}",
+              &out, err, sizeof(err)) == 0,
+          "T-240: parse legacy bool + new pct json");
+    CHECK(out.quality == 2u, "T-240: old quality low -> fixed high");
+    CHECK(out.fx_pct[UI_GFX_FX_AGC_IDX] == 0u && out.fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 100u &&
+              out.fx_pct[UI_GFX_FX_SATURATION_IDX] == 0u && out.fx_pct[UI_GFX_FX_CA_IDX] == 0u,
+          "T-240: legacy bool fx_* -> pct 0/100");
+    CHECK(out.fx_pct[UI_GFX_FX_NOISE_IDX] == 200u && out.fx_pct[UI_GFX_FX_SNOW_IDX] == 0u &&
+              out.fx_pct[UI_GFX_FX_ROLLING_SHUT_IDX] == 150u,
+          "T-240: new pct fields parsed/clamped 0..200");
+    CHECK((out.post_effects & UI_GFX_POST_FX_AGC) == 0u &&
+              (out.post_effects & UI_GFX_POST_FX_VIGNETTE) != 0u,
+          "T-240: legacy effect bits mirror pct");
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"performance\",\"settings\":{"
+              "\"fx_agc\":false,\"fx_agc_pct\":75}}",
+              &out, err, sizeof(err)) == 0 &&
+              out.fx_pct[UI_GFX_FX_AGC_IDX] == 75u &&
+              (out.post_effects & UI_GFX_POST_FX_AGC) != 0u,
+          "T-240: explicit *_pct takes priority over legacy bool");
 }
 
 int main(void) {
