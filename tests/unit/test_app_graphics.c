@@ -213,9 +213,9 @@ static void test_clamps(void) {
     {
         uint8_t k;
         for (k = 0u; k < UI_GFX_FX_PCT_COUNT; k++)
-            s.fx_pct[k] = 255u;
+            s.fx_pct[k] = 999u;
         ui_gfx_clamp(&s);
-        CHECK(s.fx_pct[UI_GFX_FX_NOISE_IDX] == 200u, "T-240: fx_pct clamps to 200");
+        CHECK(s.fx_pct[UI_GFX_FX_NOISE_IDX] == 300u, "T-241: fx_pct clamps to 300");
     }
     CHECK(s.vis_mode == UI_GFX_VIS_OFF, "invalid vis mode -> off");
     CHECK(s.hud_scale_pct == 75u, "hud scale snaps to 75");
@@ -241,6 +241,8 @@ static void test_json_roundtrip_and_parse(void) {
     ui_gfx_defaults(&s);
     (void)ui_gfx_select_preset(&s, 4u); /* high */
     s.internal_scale_pct = 45u;
+    s.fx_pct[UI_GFX_FX_NOISE_IDX] = 300u;
+    s.fx_pct[UI_GFX_FX_SNOW_IDX] = 275u;
     s.post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_DITHER);
     s.vis_mode = UI_GFX_VIS_CONTRAST;
     s.vis_contrast = 1.2f;
@@ -269,10 +271,11 @@ static void test_json_roundtrip_and_parse(void) {
     CHECK(strstr(buf, "\"resolution\": \"1920x1080\"") != NULL, "json resolution");
     CHECK(strstr(buf, "\"camera_profile\": 3") != NULL, "json camera");
     CHECK(strstr(buf, "\"quality\": \"high\"") != NULL, "T-240: json quality always high");
-    CHECK(strstr(buf, "\"fx_noise_pct\": 100") != NULL &&
+    CHECK(strstr(buf, "\"fx_noise_pct\": 300") != NULL &&
+              strstr(buf, "\"fx_snow_pct\": 275") != NULL &&
               strstr(buf, "\"fx_motion_blur_pct\": 100") != NULL &&
               strstr(buf, "\"fx_rolling_shut_pct\": 100") != NULL,
-          "T-240: json includes all fx_pct fields");
+          "T-241: json includes all fx_pct fields (300/275)");
 
     memset(&out, 0, sizeof(out));
     err[0] = '\0';
@@ -281,6 +284,8 @@ static void test_json_roundtrip_and_parse(void) {
     CHECK(preset_fields_eq(&out, &s), "roundtrip preset fields");
     CHECK(out.resolution_idx == 2u && out.window_mode == 2u && out.vsync == 0u,
           "roundtrip independent");
+    CHECK(out.fx_pct[UI_GFX_FX_NOISE_IDX] == 300u && out.fx_pct[UI_GFX_FX_SNOW_IDX] == 275u,
+          "T-241: roundtrip fx_pct 300/275");
 
     /* Missing fields get preset values; independent defaults. */
     err[0] = '\0';
@@ -337,6 +342,15 @@ static void test_json_roundtrip_and_parse(void) {
     CHECK(out.hud_scale_pct == 75u && out.osd_alpha_pct == 100u, "parse clamps hud/alpha");
     CHECK(out.window_mode == 0u && out.quality == 2u && out.resolution_idx == 0u,
           "invalid enums keep preset/default (quality fixed high)");
+    /* T-241: JSON fx_pct clamp 0..300 (300 сохраняется, >300 -> 300). */
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"performance\",\"settings\":{"
+              "\"fx_noise_pct\":300,\"fx_snow_pct\":999,\"fx_dirt_pct\":-5}}",
+              &out, err, sizeof(err)) == 0,
+          "T-241: parse fx_pct 300/999/-5 ok");
+    CHECK(out.fx_pct[UI_GFX_FX_NOISE_IDX] == 300u && out.fx_pct[UI_GFX_FX_SNOW_IDX] == 300u &&
+              out.fx_pct[UI_GFX_FX_DIRT_IDX] == 0u,
+          "T-241: parse clamps fx_pct to 300/0");
 
     /* T-122: 1366x768 — поддерживаемый индекс 4; парсинг/сериализация/кламп. */
     ui_gfx_defaults(&s);
@@ -668,7 +682,7 @@ static void test_t169_window_params_independent_of_presets(void) {
 }
 
 /* T-240: постобработка — 19 элементов (3 прохода + 16 эффектов); канонизация
- * master/masks, численные силы 0..200 %, roundtrip settings_graphics.json,
+ * master/masks, численные силы 0..300 %, roundtrip settings_graphics.json,
  * фиксированный legacy quality=high, совместимость старых bool fx_*. */
 static void test_t171_post_helpers_and_json(void) {
     ui_gfx_settings s, out;
@@ -800,9 +814,9 @@ static void test_t171_post_helpers_and_json(void) {
     CHECK(out.fx_pct[UI_GFX_FX_AGC_IDX] == 0u && out.fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 100u &&
               out.fx_pct[UI_GFX_FX_SATURATION_IDX] == 0u && out.fx_pct[UI_GFX_FX_CA_IDX] == 0u,
           "T-240: legacy bool fx_* -> pct 0/100");
-    CHECK(out.fx_pct[UI_GFX_FX_NOISE_IDX] == 200u && out.fx_pct[UI_GFX_FX_SNOW_IDX] == 0u &&
+    CHECK(out.fx_pct[UI_GFX_FX_NOISE_IDX] == 300u && out.fx_pct[UI_GFX_FX_SNOW_IDX] == 0u &&
               out.fx_pct[UI_GFX_FX_ROLLING_SHUT_IDX] == 150u,
-          "T-240: new pct fields parsed/clamped 0..200");
+          "T-241: new pct fields parsed/clamped 0..300");
     CHECK((out.post_effects & UI_GFX_POST_FX_AGC) == 0u &&
               (out.post_effects & UI_GFX_POST_FX_VIGNETTE) != 0u,
           "T-240: legacy effect bits mirror pct");

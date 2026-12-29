@@ -1655,27 +1655,29 @@ static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
                                           {14, MT_APP_KEY_CONFIRM, 1},
                                           {15, MT_APP_KEY_CONFIRM, 0}};
 
-/* T-166/T-169: MAIN -> SETTINGS -> вкладка «Графика/Видео» -> строка 6 «Проход:
- * оптика» (после окна/разрешения/пресета/сброса/масштаба/поста) -> RIGHT
- * (выключить) -> BACK (сохранение) -> MAIN -> LEVELS -> CONFIRM (старт загрузки). */
+/* T-166/T-169/T-241: MAIN -> SETTINGS -> вкладка «Графика/Видео» -> строка 5
+ * «Постобработка» -> экран поста -> строка 1 «Проход: оптика» -> LEFT
+ * (выключить группу optics) -> BACK (сохранение) -> MAIN -> LEVELS -> CONFIRM. */
 static const scen_key g_keys_optics_off_load[] = {
     {5, MT_APP_KEY_DOWN, 1},    {6, MT_APP_KEY_DOWN, 0},    {7, MT_APP_KEY_CONFIRM, 1},
     {8, MT_APP_KEY_CONFIRM, 0}, {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
-    /* T-171: 5 DOWN до row5 «Постобработка» → CONFIRM (открыть экран поста) →
-     * DOWN (row1 «Проход: оптика») → RIGHT (выключить) → BACK (закрыть экран) → BACK (выйти). */
+    /* T-171/T-241: 5 DOWN до row5 «Постобработка» → CONFIRM (открыть экран поста)
+     * → DOWN (row1 «Проход: оптика») → LEFT (выключить) → BACK (закрыть
+     * подсказку фокуса) → BACK (закрыть экран) → BACK (выйти из настроек). */
     {16, MT_APP_KEY_DOWN, 1},   {17, MT_APP_KEY_DOWN, 0},   {19, MT_APP_KEY_DOWN, 1},
     {20, MT_APP_KEY_DOWN, 0},   {22, MT_APP_KEY_DOWN, 1},   {23, MT_APP_KEY_DOWN, 0},
     {25, MT_APP_KEY_DOWN, 1},   {26, MT_APP_KEY_DOWN, 0},   {28, MT_APP_KEY_DOWN, 1},
     {29, MT_APP_KEY_DOWN, 0},   {31, MT_APP_KEY_CONFIRM, 1}, {32, MT_APP_KEY_CONFIRM, 0},
-    {35, MT_APP_KEY_DOWN, 1},   {36, MT_APP_KEY_DOWN, 0},   {39, MT_APP_KEY_RIGHT, 1},
-    {40, MT_APP_KEY_RIGHT, 0},  {43, MT_APP_KEY_BACK, 1},   {44, MT_APP_KEY_BACK, 0},
-    {47, MT_APP_KEY_BACK, 1},   {48, MT_APP_KEY_BACK, 0},   {52, MT_APP_KEY_UP, 1},
-    {53, MT_APP_KEY_UP, 0},     {56, MT_APP_KEY_CONFIRM, 1}, {57, MT_APP_KEY_CONFIRM, 0},
-    {62, MT_APP_KEY_CONFIRM, 1}, {63, MT_APP_KEY_CONFIRM, 0}};
+    {35, MT_APP_KEY_DOWN, 1},   {36, MT_APP_KEY_DOWN, 0},   {39, MT_APP_KEY_LEFT, 1},
+    {40, MT_APP_KEY_LEFT, 0},   {43, MT_APP_KEY_BACK, 1},   {44, MT_APP_KEY_BACK, 0},
+    {47, MT_APP_KEY_BACK, 1},   {48, MT_APP_KEY_BACK, 0},   {51, MT_APP_KEY_BACK, 1},
+    {52, MT_APP_KEY_BACK, 0},   {56, MT_APP_KEY_UP, 1},     {57, MT_APP_KEY_UP, 0},
+    {60, MT_APP_KEY_CONFIRM, 1}, {61, MT_APP_KEY_CONFIRM, 0}, {66, MT_APP_KEY_CONFIRM, 1},
+    {67, MT_APP_KEY_CONFIRM, 0}};
 
-/* T-166/T-169: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» ->
- * строка 6 «Проход: оптика» -> RIGHT (выключить) -> BACK -> PAUSE -> BACK
- * (продолжить). */
+/* T-166/T-169/T-241: загрузка уровня -> PAUSE -> SETTINGS -> «Графика/Видео» ->
+ * экран поста -> строка 1 «Проход: оптика» -> LEFT (выключить) -> BACK -> PAUSE
+ * -> BACK (продолжить). */
 static const scen_key g_keys_optics_off_resume[] = {
     {10, MT_APP_KEY_CONFIRM, 1}, {11, MT_APP_KEY_CONFIRM, 0},
     {14, MT_APP_KEY_CONFIRM, 1}, {15, MT_APP_KEY_CONFIRM, 0},
@@ -1684,8 +1686,9 @@ static const scen_key g_keys_optics_off_resume[] = {
     {44, MT_APP_KEY_DOWN, 1},    {45, MT_APP_KEY_DOWN, 0},
     {48, MT_APP_KEY_CONFIRM, 1}, {49, MT_APP_KEY_CONFIRM, 0},
     {54, MT_APP_KEY_TAB_NEXT, 1}, {55, MT_APP_KEY_TAB_NEXT, 0},
-    /* T-171: 5 DOWN до row5 → CONFIRM (экран поста) → DOWN (оптика) → RIGHT
-     * (выключить) → BACK (закрыть экран) → BACK (выйти в паузу) → BACK (полёт). */
+    /* T-171/T-241: 5 DOWN до row5 → CONFIRM (экран поста) → DOWN (оптика) → LEFT
+     * (выключить) → BACK (закрыть подсказку) → BACK (закрыть экран) → BACK
+     * (выйти в паузу) → BACK (полёт). */
     {58, MT_APP_KEY_DOWN, 1},    {59, MT_APP_KEY_DOWN, 0},
     {61, MT_APP_KEY_DOWN, 1},    {62, MT_APP_KEY_DOWN, 0},
     {64, MT_APP_KEY_DOWN, 1},    {65, MT_APP_KEY_DOWN, 0},
@@ -1693,9 +1696,10 @@ static const scen_key g_keys_optics_off_resume[] = {
     {70, MT_APP_KEY_DOWN, 1},    {71, MT_APP_KEY_DOWN, 0},
     {73, MT_APP_KEY_CONFIRM, 1}, {74, MT_APP_KEY_CONFIRM, 0},
     {77, MT_APP_KEY_DOWN, 1},    {78, MT_APP_KEY_DOWN, 0},
-    {81, MT_APP_KEY_RIGHT, 1},   {82, MT_APP_KEY_RIGHT, 0},
+    {81, MT_APP_KEY_LEFT, 1},    {82, MT_APP_KEY_LEFT, 0},
     {85, MT_APP_KEY_BACK, 1},    {86, MT_APP_KEY_BACK, 0},
     {89, MT_APP_KEY_BACK, 1},    {90, MT_APP_KEY_BACK, 0},
+    {93, MT_APP_KEY_BACK, 1},    {94, MT_APP_KEY_BACK, 0},
     {99, MT_APP_KEY_BACK, 1},    {100, MT_APP_KEY_BACK, 0}};
 
 /* T-166: MAIN -> LEVELS -> DOWN (bando) -> CONFIRM: bando с пресетом 5"

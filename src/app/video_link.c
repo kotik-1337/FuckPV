@@ -578,7 +578,7 @@ mt_status mt_vl_eval_link(mt_video_link* out, const mt_vl_config* cfg,
 
 /* ---------------------------------------------------- T-240: силы пост-эффектов */
 
-void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint8_t fx_pct[14]) {
+void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pct[14]) {
     if (!out)
         return;
     memset(out, 0, sizeof(*out));
@@ -625,7 +625,7 @@ static float vl_fx_clamp(float v, float lo, float hi) {
     return v;
 }
 
-static float vl_fx_scale(float v, uint8_t pct, float max_v) {
+static float vl_fx_scale(float v, uint16_t pct, float max_v) {
     if (pct == 0u || !mt_is_finite(v) || v <= 0.0f)
         return 0.0f;
     return vl_fx_clamp(v * ((float)pct * 0.01f), 0.0f, max_v);
@@ -643,20 +643,20 @@ static void vl_fx_flag(mt_analog_params* a, uint32_t bit, int on) {
 void mt_vl_apply_post_strength(mt_analog_params* a, const mt_vl_post_strength* st,
                                float* motion_x, float* motion_y, float* roll_shear,
                                float* roll_shift_y) {
-    uint8_t p_noise = st ? st->noise_pct : 100u;
-    uint8_t p_snow = st ? st->snow_pct : 100u;
-    uint8_t p_chroma = st ? st->chroma_pct : 100u;
-    uint8_t p_ring = st ? st->ringing_pct : 100u;
-    uint8_t p_ghost = st ? st->ghost_pct : 100u;
-    uint8_t p_sync = st ? st->sync_pct : 100u;
-    uint8_t p_dirt = st ? st->dirt_pct : 100u;
-    uint8_t p_inter = st ? st->interlace_pct : 100u;
-    uint8_t p_agc = st ? st->agc_pct : 100u;
-    uint8_t p_vig = st ? st->vignette_pct : 100u;
-    uint8_t p_sat = st ? st->saturation_pct : 100u;
-    uint8_t p_ca = st ? st->ca_pct : 100u;
-    uint8_t p_mb = st ? st->motion_blur_pct : 100u;
-    uint8_t p_rs = st ? st->rolling_shut_pct : 100u;
+    uint16_t p_noise = st ? st->noise_pct : 100u;
+    uint16_t p_snow = st ? st->snow_pct : 100u;
+    uint16_t p_chroma = st ? st->chroma_pct : 100u;
+    uint16_t p_ring = st ? st->ringing_pct : 100u;
+    uint16_t p_ghost = st ? st->ghost_pct : 100u;
+    uint16_t p_sync = st ? st->sync_pct : 100u;
+    uint16_t p_dirt = st ? st->dirt_pct : 100u;
+    uint16_t p_inter = st ? st->interlace_pct : 100u;
+    uint16_t p_agc = st ? st->agc_pct : 100u;
+    uint16_t p_vig = st ? st->vignette_pct : 100u;
+    uint16_t p_sat = st ? st->saturation_pct : 100u;
+    uint16_t p_ca = st ? st->ca_pct : 100u;
+    uint16_t p_mb = st ? st->motion_blur_pct : 100u;
+    uint16_t p_rs = st ? st->rolling_shut_pct : 100u;
 
     if (a) {
         a->noise = vl_fx_scale(a->noise, p_noise, 1.0f);

@@ -794,19 +794,20 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - **Не изменялось:** `include/mt_api/ui_layer.h`, новые зависимости/бинарники,
   `2560x1440` остаётся поддержанным (idx 3).
 
-## 25. T-240 — все настройки постобработки в UI, силы 0..200 %, фиксированный `quality=high` (2026-12-29)
+## 25. T-240/T-241 — все настройки постобработки в UI, счётчики `[x/N]`, силы 0..300 %, фиксированный `quality=high` (T-240 2026-12-29; T-241 2026-12-30)
 
 - **Модель настроек (`src/ui/ui_gfx.h/.c`).** `ui_gfx_settings` получил
-  `uint8_t fx_pct[14]` (`UI_GFX_FX_PCT_COUNT`): 0 = ВЫКЛ, 100 = поведение по
-  умолчанию (множитель 1.0 к параметру радиолинка/камеры), максимум 200 %,
-  шаг стрелок 5 %. Индексы: 0 AGC, 1 vignette, 2 saturation, 3 CA, 4 noise,
-  5 snow, 6 chroma, 7 ringing, 8 ghost, 9 sync, 10 dirt, 11 interlace,
-  12 motion blur, 13 rolling shutter. Для эффектов радиолинка сила — множитель
-  (клип к диапазону параметра: noise/snow/chroma/ringing/ghost/dirt/interlace
-  0..1, sync/tear 0..1 и roll_lines_s 0..400, vignette 0..1, CA 0..64 px,
-  AGC `1 + (gain-1)*k` 0.2..4, saturation `1 - (1-sat)*k` 0..1). Старые
-  bool-поля `fx_*` синхронизируются с `fx_*_pct > 0` (биты `UI_GFX_POST_FX_*`
-  сохранены для JSON/совместимости). FREEZE не реализован и в UI не входит.
+  `uint16_t fx_pct[14]` (`UI_GFX_FX_PCT_COUNT`; T-241: расширено с `uint8_t`):
+  0 = ВЫКЛ, 100 = поведение по умолчанию (множитель 1.0 к параметру
+  радиолинка/камеры), максимум 300 %, шаг стрелок 25 %. Индексы: 0 AGC,
+  1 vignette, 2 saturation, 3 CA, 4 noise, 5 snow, 6 chroma, 7 ringing,
+  8 ghost, 9 sync, 10 dirt, 11 interlace, 12 motion blur, 13 rolling shutter.
+  Для эффектов радиолинка сила — множитель (клип к диапазону параметра:
+  noise/snow/chroma/ringing/ghost/dirt/interlace 0..1, sync/tear 0..1 и
+  roll_lines_s 0..400, vignette 0..1, CA 0..64 px, AGC `1 + (gain-1)*k`
+  0.2..4, saturation `1 - (1-sat)*k` 0..1). Старые bool-поля `fx_*`
+  синхронизируются с `fx_*_pct > 0` (биты `UI_GFX_POST_FX_*` сохранены для
+  JSON/совместимости). FREEZE не реализован и в UI не входит.
 - **`quality` — legacy, to remove.** `ui_gfx_clamp()` всегда ставит
   `quality = 2` (high); пресеты и JSON (включая старые `low`/`medium`) не
   меняют high. Поле читается/пишется (`"quality": "high"`) только для
@@ -817,12 +818,24 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   `ui_core.c`, `ui_input.c`, `ui_internal.h`).** `UI_POST_ROW_COUNT = 20`
   (master + 19 элементов: 3 прохода optics/vtx/grade, bool CRT/dither и
   14 численных эффектов), окно `UI_POST_VISIBLE_ROWS = 10` со скроллом и
-  скроллбаром (`UI_SCROLL_SETTINGS`, PgUp/PgDn, колесо). Числовые строки
-  показывают «ВЫКЛ» при 0 и «N %» при >0; ←/→ шаг ±5 % (0..200), CONFIRM
-  переключает 0/100 %; bool/проходы — ВКЛ/ВЫКЛ. Общий счётчик `post x/19`:
-  ВЫКЛ (0/19), ВКЛ (19/19), [x/19]. Подписи/подсказки RU/EN в `ui_text.c`
-  (`gfx.fx_noise` … `gfx.fx_rolling_shut`, `gfx.fx_pct_tip`,
-  `gfx.fx_bool_tip`; тексты master/note/tip обновлены на 19).
+  скроллбаром (`UI_SCROLL_SETTINGS`, PgUp/PgDn, колесо). **T-241:** master
+  (строка 0) и проходы (строки 1..3) показывают `[x/N]` без слов ВКЛ/ВЫКЛ:
+  master N=19 (`ui_gfx_post_count`), `ui_post_state_str` в строке 5 вкладки
+  «Графика/Видео» всегда `[x/19]`. Группы проходов: оптика N=3 (CA, motion
+  blur, vignette), VTX N=11 (AGC, vignette, saturation, noise, snow, chroma,
+  ringing, ghost, sync, dirt, interlace), grade N=2 (CRT, dither); виньетка
+  входит в обе группы optics и vtx, rolling shutter вне групп. Помощники
+  `ui_gfx_post_get_pass_total/pass_count/set_pass_all` и
+  `ui_gfx_post_item_tip_key` в `ui_gfx.h/.c`. Проход — групповой переключатель:
+  LEFT выключает все эффекты группы и снимает бит, RIGHT включает все и ставит
+  бит, CONFIRM переключает (все включены → выкл, иначе вкл); master LEFT/RIGHT/
+  CONFIRM — все 19. Отдельный эффект биты проходов не меняет. Числовые строки:
+  «ВЫКЛ» при 0 и «N %» при >0, ←/→ шаг ±25 % (0..300 с клампом; значения не
+  кратные 25 не ломаются), CONFIRM переключает 0/100 %; bool CRT/dither —
+  ВКЛ/ВЫКЛ. Подписи и **уникальные** подсказки RU/EN в `ui_text.c` для каждой
+  из 20 строк (`gfx.post_master_tip`; `gfx.post_optics_tip/vtx_tip/grade_tip`;
+  `gfx.fx_agc_tip` … `gfx.fx_rolling_shut_tip`; общие `fx_pct_tip/fx_bool_tip`
+  удалены); тексты master/note/tip обновлены на `[x/N]`, шаг 25 %, 300 %.
 - **Применение в рантайме (`src/app/mt_app.c`, `src/app/video_link.h/.c`).**
   `mt_vl_apply_post_strength()` применяет силы к `mt_analog_params` и
   motion/roll-коэффициентам `rr_frame_desc`; 0 отключает эффект и снимает
@@ -834,20 +847,29 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   снимаются — старый баг «motion blur всегда при стоящей камере» не
   воспроизводится. `feature_mask` = `mt_post_feature_mask(MT_POST_HIGH)`
   включает motion blur/rolling shutter.
-- **JSON/пресеты (`src/app/app_graphics.c`).** Схема `settings_graphics:v1`
-  расширена аддитивно полями `fx_*_pct` (0..200, кламп при парсинге); старые
-  JSON без них читаются: bool `fx_*` без `*_pct` дают 0/100 %, `post_effects`
-  биты учитываются, явные `*_pct` имеют приоритет. Писатель всегда пишет
+- **JSON/пресеты (`src/app/app_graphics.c`, `src/app/video_link.h/.c`).**
+  Схема `settings_graphics:v1` расширена аддитивно полями `fx_*_pct` (0..300,
+  T-241: кламп при парсинге 0..300, тип `uint16_t`); старые JSON без них
+  читаются: bool `fx_*` без `*_pct` дают 0/100 %, `post_effects` биты
+  учитываются, явные `*_pct` имеют приоритет. Писатель всегда пишет
   `"quality": "high"`. 7 пресетов и Custom сохранены; все `fx_pct` входят в
   `ui_gfx_preset_fields_equal`/`match_preset` (Performance: 12/19, Competitive
-  15/19, Balanced/Quality 17/19, High 18/19, Ultra/True 19/19).
+  15/19, Balanced/Quality 17/19, High 18/19, Ultra/True 19/19). `video_link`
+  (`mt_vl_post_strength`, `mt_vl_post_strength_from_gfx`, `vl_fx_scale`)
+  принимает `uint16_t` силы 0..300 % (множитель до 3.0x с клипом параметра).
 - **Тесты.** `test_video_link.c`: `test_post_strength_and_motion_flags` (покой
   снимает motion/roll флаги даже при 100 %, вращение включает, 0 % = выкл,
-  200 % масштабирует/клипит, раздельное отключение motion/roll);
+  300 % масштабирует/клипит, раздельное отключение motion/roll);
   `test_camera.c`: граница порога 0.15 рад/с (0.149 — 0, 0.151 — включён),
-  покой — нулевые motion/roll; `test_ui_layer.c`: 20 строк, скролл, числовые
-  шаги 5 %, 0/100/200, RU/EN; `test_app_graphics.c`: 19 элементов, `fx_pct`,
+  покой — нулевые motion/roll; `test_ui_layer.c`: 20 строк, скролл, счётчики
+  `[x/19]` и [1/3]/[8/11]/[0/2] (Performance), группы проходов LEFT/RIGHT/
+  CONFIRM, шаг 25 %, 0/100/300 с клампом и немногократными значениями,
+  уникальные tip_key и тексты RU/EN для всех 20 строк, bool ВКЛ/ВЫКЛ;
+  `test_app_graphics.c`: 19 элементов, `fx_pct` uint16_t, кламп/JSON 300,
   legacy bool↔pct, quality фиксирован high, JSON roundtrip; tools:
   `test_gfx_benchmark.py` (10 major + 28 minor, 51/240 конфигураций, 154/721
-  запусков), `test_mt_app.py` (сценарий post-screen, saved JSON, quality=2/high).
-  `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не изменялись.
+  запусков; `tools/gfx_bench` не менялся — в комментариях bench_core остаётся
+  упоминание 200 %, значения/план ему не противоречат), `test_mt_app.py`
+  (сценарий post-screen: группа optics → effects=36, saved JSON fx_pct 300/
+  legacy, quality=2/high). `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не
+  изменялись.

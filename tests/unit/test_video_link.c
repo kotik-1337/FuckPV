@@ -983,21 +983,21 @@ static void test_fixed_snr_variant_c(const char *race_path, const char *bando_pa
     }
 }
 
-/* T-240: силы пост-эффектов, motion blur/rolling shutter флаги:
+/* T-240/T-241: силы пост-эффектов, motion blur/rolling shutter флаги:
  * в покое (нулевые motion/roll) эффекты выключены даже при 100 %;
- * при вращении включаются; сила 0 = выкл, 200 % усиливает/клипит. */
+ * при вращении включаются; сила 0 = выкл, 300 % усиливает/клипит. */
 static void test_post_strength_and_motion_flags(void) {
     mt_analog_params base, a;
     mt_vl_post_strength st;
-    uint8_t pct100[14];
-    uint8_t pct0[14];
-    uint8_t pct200[14];
+    uint16_t pct100[14];
+    uint16_t pct0[14];
+    uint16_t pct300[14];
     float mx, my, rs, ry;
     int i;
     for (i = 0; i < 14; i++) {
         pct100[i] = 100u;
         pct0[i] = 0u;
-        pct200[i] = 200u;
+        pct300[i] = 300u;
     }
     memset(&base, 0, sizeof(base));
     base.noise = 0.5f;
@@ -1084,7 +1084,7 @@ static void test_post_strength_and_motion_flags(void) {
     CHECK(mx == 0.0f && my == 0.0f && rs == 0.0f && ry == 0.0f,
           "T-240: 0% motion/rolling shutter off even while moving");
 
-    /* Motion/rolling shutter: сила 0 выключает по отдельности; 200 %
+    /* Motion/rolling shutter: сила 0 выключает по отдельности; 300 %
      * масштабирует и клипит аналоговые значения. */
     mt_vl_post_strength_from_gfx(&st, pct100);
     st.motion_blur_pct = 0u;
@@ -1109,21 +1109,27 @@ static void test_post_strength_and_motion_flags(void) {
               (a.flags & MT_POSTF_MOTION_BLUR) != 0u,
           "T-240: rolling shutter 0% disables only rolling shutter");
 
-    mt_vl_post_strength_from_gfx(&st, pct200);
+    mt_vl_post_strength_from_gfx(&st, pct300);
     a = base;
     mx = 0.01f;
     my = 0.0f;
     rs = 0.009f;
     ry = 0.0f;
     mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
-    CHECK(near_f(a.noise, 1.0f, 1e-6f) && near_f(a.snow, 0.5f, 1e-6f) &&
-              near_f(a.chroma_bleed, 0.8f, 1e-6f),
-          "T-240: 200% scales and clamps analog effects to 1.0");
-    CHECK(near_f(mx, 0.02f, 1e-6f) && near_f(rs, 0.018f, 1e-6f),
-          "T-240: 200% scales motion/roll coefficients");
+    CHECK(near_f(a.noise, 1.0f, 1e-6f) && near_f(a.snow, 0.75f, 1e-6f) &&
+              near_f(a.chroma_bleed, 1.0f, 1e-6f) && near_f(a.ringing, 0.9f, 1e-6f) &&
+              near_f(a.ghost, 0.6f, 1e-6f) && near_f(a.sync_jitter, 1.0f, 1e-6f) &&
+              near_f(a.roll_lines_s, 300.0f, 1e-6f) && near_f(a.dirt, 0.6f, 1e-6f) &&
+              near_f(a.interlace, 1.0f, 1e-6f) && near_f(a.vignette, 0.9f, 1e-6f) &&
+              near_f(a.chroma_shift_px, 2.4f, 1e-6f),
+          "T-241: 300% scales and clamps analog effects");
+    CHECK(near_f(mx, 0.03f, 1e-6f) && near_f(rs, 0.027f, 1e-6f),
+          "T-241: 300% scales motion/roll coefficients");
     CHECK((a.flags & MT_POSTF_MOTION_BLUR) != 0u &&
               (a.flags & MT_POSTF_ROLLING_SHUT) != 0u,
-          "T-240: 200% keeps motion/roll flags active");
+          "T-241: 300% keeps motion/roll flags active");
+    CHECK(near_f(a.saturation, 0.0f, 1e-6f) && near_f(a.agc_gain, 2.2f, 1e-6f),
+          "T-241: 300% saturation/AGC clamp to valid range");
 }
 
 int main(int argc, char** argv) {
