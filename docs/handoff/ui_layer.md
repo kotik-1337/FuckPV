@@ -794,20 +794,35 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - **Не изменялось:** `include/mt_api/ui_layer.h`, новые зависимости/бинарники,
   `2560x1440` остаётся поддержанным (idx 3).
 
-## 25. T-240/T-241/T-242 — все настройки постобработки в UI, счётчики `[x/N]`, силы 0..300 %, фиксированный `quality=high`, раздельные виньетки и производные проходы (T-240 2026-12-29; T-241 2026-12-30; T-242 2026-12-30)
+## 25. Постобработка в UI — актуальное состояние T-242 (2026-12-30)
 
-- **Модель настроек (`src/ui/ui_gfx.h/.c`).** `ui_gfx_settings` получил
-  `uint16_t fx_pct[14]` (`UI_GFX_FX_PCT_COUNT`; T-241: расширено с `uint8_t`):
-  0 = ВЫКЛ, 100 = поведение по умолчанию (множитель 1.0 к параметру
-  радиолинка/камеры), максимум 300 %, шаг стрелок 25 %. Индексы: 0 AGC,
-  1 vignette, 2 saturation, 3 CA, 4 noise, 5 snow, 6 chroma, 7 ringing,
-  8 ghost, 9 sync, 10 dirt, 11 interlace, 12 motion blur, 13 rolling shutter.
-  Для эффектов радиолинка сила — множитель (клип к диапазону параметра:
-  noise/snow/chroma/ringing/ghost/dirt/interlace 0..1, sync/tear 0..1 и
-  roll_lines_s 0..400, vignette 0..1, CA 0..64 px, AGC `1 + (gain-1)*k`
-  0.2..4, saturation `1 - (1-sat)*k` 0..1). Старые bool-поля `fx_*`
-  синхронизируются с `fx_*_pct > 0` (биты `UI_GFX_POST_FX_*` сохранены для
-  JSON/совместимости). FREEZE не реализован и в UI не входит.
+> **История (не действует).** T-240 (2026-12-29) вынес настройки постобработки
+> в отдельный экран и ввёл численные силы (тогда 0..200 %, шаг 5 %); T-241
+> (2026-12-30) добавил счётчики `[x/N]` и уникальные подсказки, шаг 25 % и
+> максимум 300 %. T-242 разделил виньетку на две настройки, сделал биты
+> проходов производными от эффектов (x > 0), исправил счётчик мастера на
+> `[x/17]` и порядок на 21 строку. Ниже — только актуальная модель.
+
+- **Модель настроек (`src/ui/ui_gfx.h/.c`).** `ui_gfx_settings.fx_pct[15]`
+  (`uint16_t`, `UI_GFX_FX_PCT_COUNT = 15`): 0 = ВЫКЛ, 100 = поведение по
+  умолчанию, максимум 300 %, шаг стрелок 25 %. Индексы (`UI_GFX_FX_*_IDX`):
+  0 AGC, 1 `fx_vignette_pct` — аналоговая виньетка VTX, 2 saturation, 3 CA,
+  4 noise, 5 snow, 6 chroma, 7 ringing, 8 ghost, 9 sync, 10 dirt, 11 interlace,
+  12 motion blur, 13 rolling shutter, 14 `fx_lens_vignette_pct` — линзовая
+  виньетка `post_optics` (LOW 0, MEDIUM 0.20, HIGH 0.30 база × pct/100,
+  clamp 0..1; внутренний масштаб `rr__core_post_lens_vignette_scale_set/get`,
+  default 1.0, сброс в 1.0, NaN/Inf/отрицательные → 0, верх 3.0, выставляется
+  в `app_gfx_apply_render`). Для эффектов радиолинка сила — множитель с клипом
+  к диапазону параметра (noise/snow/chroma/ringing/ghost/dirt/interlace 0..1,
+  sync/tear 0..1 и roll_lines_s 0..400, vignette 0..1, CA 0..64 px, AGC
+  `1 + (gain-1)*k` 0.2..4, saturation `1 - (1-sat)*k` 0..1). Аналоговая
+  виньетка VTX идёт через `mt_vl_post_strength_from_gfx(fx_pct[15])`/
+  `mt_vl_apply_post_strength` и масштабирует `a->vignette`; поле
+  `lens_vignette_pct` в аналоговый канал не применяется. Старые bool-поля
+  `fx_*` синхронизируются с `fx_*_pct > 0`; бит `UI_GFX_POST_FX_VIGNETTE` —
+  с любой из двух виньеток > 0; `ui_gfx_clamp` при legacy-бите VIGNETTE и
+  обеих нулевых виньетках поднимает обе до 100 % (совместимость). FREEZE не
+  реализован и в UI не входит.
 - **`quality` — legacy, to remove.** `ui_gfx_clamp()` всегда ставит
   `quality = 2` (high); пресеты и JSON (включая старые `low`/`medium`) не
   меняют high. Поле читается/пишется (`"quality": "high"`) только для
@@ -815,148 +830,91 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   измерением. Приложение использует `MT_POST_HIGH` и `RR_QUALITY_HIGH`.
   Публичные `rr_quality`/`rr_set_quality` не удалялись (отдельный ADR).
 - **Экран «Графика → Постобработка» (`ui_calib.c`, `ui_draw_screens2.c`,
-  `ui_core.c`, `ui_input.c`, `ui_internal.h`).** `UI_POST_ROW_COUNT = 20`
-  (master + 19 элементов: 3 прохода optics/vtx/grade, bool CRT/dither и
-  14 численных эффектов), окно `UI_POST_VISIBLE_ROWS = 10` со скроллом и
-  скроллбаром (`UI_SCROLL_SETTINGS`, PgUp/PgDn, колесо). **T-241:** master
-  (строка 0) и проходы (строки 1..3) показывают `[x/N]` без слов ВКЛ/ВЫКЛ:
-  master N=19 (`ui_gfx_post_count`), `ui_post_state_str` в строке 5 вкладки
-  «Графика/Видео» всегда `[x/19]`. Группы проходов: оптика N=3 (CA, motion
-  blur, vignette), VTX N=11 (AGC, vignette, saturation, noise, snow, chroma,
-  ringing, ghost, sync, dirt, interlace), grade N=2 (CRT, dither); виньетка
-  входит в обе группы optics и vtx, rolling shutter вне групп. Помощники
-  `ui_gfx_post_get_pass_total/pass_count/set_pass_all` и
-  `ui_gfx_post_item_tip_key` в `ui_gfx.h/.c`. Проход — групповой переключатель:
-  LEFT выключает все эффекты группы и снимает бит, RIGHT включает все и ставит
-  бит, CONFIRM переключает (все включены → выкл, иначе вкл); master LEFT/RIGHT/
-  CONFIRM — все 19. Отдельный эффект биты проходов не меняет. Числовые строки:
-  «ВЫКЛ» при 0 и «N %» при >0, ←/→ шаг ±25 % (0..300 с клампом; значения не
-  кратные 25 не ломаются), CONFIRM переключает 0/100 %; bool CRT/dither —
-  ВКЛ/ВЫКЛ. Подписи и **уникальные** подсказки RU/EN в `ui_text.c` для каждой
-  из 20 строк (`gfx.post_master_tip`; `gfx.post_optics_tip/vtx_tip/grade_tip`;
-  `gfx.fx_agc_tip` … `gfx.fx_rolling_shut_tip`; общие `fx_pct_tip/fx_bool_tip`
-  удалены); тексты master/note/tip обновлены на `[x/N]`, шаг 25 %, 300 %.
-- **Применение в рантайме (`src/app/mt_app.c`, `src/app/video_link.h/.c`).**
-  `mt_vl_apply_post_strength()` применяет силы к `mt_analog_params` и
-  motion/roll-коэффициентам `rr_frame_desc`; 0 отключает эффект и снимает
-  флаг `MT_POSTF_*`. **Motion blur / rolling shutter (T-240):**
-  `MT_POSTF_MOTION_BLUR` выставляется только при ненулевом `motion_x/y` и
-  `fx_motion_blur_pct > 0`; `MT_POSTF_ROLLING_SHUT` — только при ненулевых
-  `roll_shear/roll_shift_y` и `fx_rolling_shut_pct > 0`. В покое векторы/коэффициенты
-  нулевые (порог камеры |ω_perp| > 0.15 рад/с в `camera.c` сохранён), флаги
-  снимаются — старый баг «motion blur всегда при стоящей камере» не
-  воспроизводится. `feature_mask` = `mt_post_feature_mask(MT_POST_HIGH)`
-  включает motion blur/rolling shutter.
-- **JSON/пресеты (`src/app/app_graphics.c`, `src/app/video_link.h/.c`).**
-  Схема `settings_graphics:v1` расширена аддитивно полями `fx_*_pct` (0..300,
-  T-241: кламп при парсинге 0..300, тип `uint16_t`); старые JSON без них
-  читаются: bool `fx_*` без `*_pct` дают 0/100 %, `post_effects` биты
-  учитываются, явные `*_pct` имеют приоритет. Писатель всегда пишет
-  `"quality": "high"`. 7 пресетов и Custom сохранены; все `fx_pct` входят в
-  `ui_gfx_preset_fields_equal`/`match_preset` (Performance: 12/19, Competitive
-  15/19, Balanced/Quality 17/19, High 18/19, Ultra/True 19/19). `video_link`
-  (`mt_vl_post_strength`, `mt_vl_post_strength_from_gfx`, `vl_fx_scale`)
-  принимает `uint16_t` силы 0..300 % (множитель до 3.0x с клипом параметра).
-- **Тесты.** `test_video_link.c`: `test_post_strength_and_motion_flags` (покой
-  снимает motion/roll флаги даже при 100 %, вращение включает, 0 % = выкл,
-  300 % масштабирует/клипит, раздельное отключение motion/roll);
-  `test_camera.c`: граница порога 0.15 рад/с (0.149 — 0, 0.151 — включён),
-  покой — нулевые motion/roll; `test_ui_layer.c`: 20 строк, скролл, счётчики
-  `[x/19]` и [1/3]/[8/11]/[0/2] (Performance), группы проходов LEFT/RIGHT/
-  CONFIRM, шаг 25 %, 0/100/300 с клампом и немногократными значениями,
-  уникальные tip_key и тексты RU/EN для всех 20 строк, bool ВКЛ/ВЫКЛ;
-  `test_app_graphics.c`: 19 элементов, `fx_pct` uint16_t, кламп/JSON 300,
-  legacy bool↔pct, quality фиксирован high, JSON roundtrip; tools:
-  `test_gfx_benchmark.py` (10 major + 28 minor, 51/240 конфигураций, 154/721
-  запусков; `tools/gfx_bench` обновлён в PR (коммит 2607fbb): `FX_PCT_MAX`
-  200→300 в `bench_core.py` и диапазон 0..300 в README, при этом план/значения
-  (0/100/200, `heavy` 200 %) и число прогонов 154/721 не менялись),
-  `test_mt_app.py` (сценарий post-screen сохраняет группу optics:
-  `effects=36`, `fx_ca_pct=100`, `fx_vignette_pct=100`,
-  `fx_motion_blur_pct=100`, `fx_noise_pct=0`, legacy bool синхронизированы:
-  `fx_ca`/`fx_vignette`=true, `fx_crt`/`fx_dither`/`fx_agc`/`fx_saturation`=false;
-  `post_optics=true`, `post_vtx=false`, `post_grade=false`,
-  `preset=custom`/`base_preset=performance`, `quality=high` (всегда);
-  live apply и загрузка восстанавливают `gfx_passes=1`, `gfx_effects=36`).
-  `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не изменялись.
-
-### T-242 (2026-12-30) — две виньетки, производные биты проходов, мастер `[x/17]`, порядок 21 строки
-
-- **Две виньетки.** `fx_pct` расширено до `uint16_t fx_pct[15]`
-  (`UI_GFX_FX_PCT_COUNT = 15`): прежний индекс 1 `UI_GFX_FX_VIGNETTE_IDX`
-  (`fx_vignette_pct`) — аналоговая виньетка VTX (`post_vtx`,
-  `mt_vl_post_strength`/`mt_vl_apply_post_strength`, масштабирует
-  `a->vignette`); новый индекс 14 `UI_GFX_FX_LENS_VIGNETTE_IDX`
-  (`fx_lens_vignette_pct`) — линзовая виньетка `post_optics` (0..300 %, шаг 25 %,
-  0 = ВЫКЛ, 100 = дефолт). В рендерере (`src/render/rr_core.h/.c`) добавлены
-  внутренние `rr__core_post_lens_vignette_scale_set/get` (не в `include/mt_api/`):
-  default 1.0 (бит-в-бит как до T-242), сброс в `rr__core_post_controls_reset()`,
-  NaN/Inf/отрицательные → 0, верх 3.0; эффективная линзовая виньетка =
-  база качества (LOW 0, MEDIUM 0.20, HIGH 0.30) × scale, clamp 0..1.
-  `app_gfx_apply_render` в `mt_app.c` выставляет scale = `fx_lens_vignette_pct`
-  / 100. `mt_vl_post_strength_from_gfx` принимает `const uint16_t[15]`; поле
-  `lens_vignette_pct` в `mt_vl_post_strength` в аналоговый канал не применяется.
-  `post_sync_all` (замена `post_sync_effect_bits`) синхронизирует бит
-  `UI_GFX_POST_FX_VIGNETTE` с любой из двух виньеток > 0; `ui_gfx_clamp`
-  при legacy-бите VIGNETTE и обеих нулевых виньетках поднимает обе до 100 %.
-  JSON: новый писатель пишет оба поля (`fx_vignette_pct`,
-  `fx_lens_vignette_pct`); legacy без нового поля зеркалит `fx_vignette_pct`
-  в линзовую виньетку, старый bool `fx_vignette` без pct даёт обе 100 %.
-  Подписи/подсказки RU/EN: «Виньетка (оптика)» / «Виньетка (VTX)», отдельные
-  `gfx.fx_lens_vignette_tip` / `gfx.fx_vignette_tip`.
-- **Производные биты проходов (x > 0).** `post_passes` больше не хранит
-  независимые биты: бит прохода = в группе есть хотя бы один эффект с силой
-  > 0 (bool-эффект включён); при выключенном мастере всё 0. Синхронизация
-  централизована в `ui_gfx_clamp`/`ui_gfx_normalize` (`post_sync_all`) и
-  вызывается после `ui_gfx_post_item_toggle`, `ui_gfx_post_item_pct_set`,
+  `ui_core.c`, `ui_input.c`, `ui_internal.h`).** `UI_POST_ROW_COUNT = 21`
+  (master + 3 прохода + 17 настроек-эффектов), окно
+  `UI_POST_VISIBLE_ROWS = 10` со скроллом и скроллбаром (`UI_SCROLL_SETTINGS`,
+  PgUp/PgDn, колесо). **Порядок строк:** 0 master `[x/17]`; 1 проход оптика
+  `[x/3]`; 2 виньетка (оптика); 3 хром. аберрация; 4 motion blur; 5 rolling
+  shutter (вне групп); 6 проход VTX `[x/11]`; 7 AGC; 8 виньетка (VTX);
+  9 насыщенность; 10 шум; 11 снег; 12 цветное размытие (chroma bleed);
+  13 звон (ringing); 14 призрак (ghost); 15 синхро-джиттер (sync); 16 грязь на
+  линзе; 17 интерлейс; 18 проход грейд `[x/2]`; 19 CRT/скан-линии (ВКЛ/ВЫКЛ);
+  20 дизеринг (ВКЛ/ВЫКЛ). Помощники `ui_gfx_post_row_kind`/
+  `ui_gfx_post_row_index` (kind 0 master, 1 проход, 2 настройка, -1 вне
+  экрана). **17 настроек-эффектов:** оптика 3 (линзовая виньетка, CA, motion
+  blur), VTX 11 (аналоговая виньетка, AGC, saturation, noise, snow, chroma,
+  ringing, ghost, sync, dirt, interlace), грейд 2 (CRT, dither) и rolling
+  shutter 1 (вне групп, вершинные шейдеры сцены). **Мастер `[x/17]`**
+  (`ui_gfx_post_count`, `ui_gfx_post_master_state`) считает только эти 17
+  настроек (проходы в счётчик мастера не входят; при выключенном мастере 0);
+  `ui_post_state_str` в строке 5 вкладки «Графика/Видео» и мастер всегда
+  показывают `[x/17]` без слов ВКЛ/ВЫКЛ. **Проходы `[x/N]` производные:**
+  `post_passes` = бит группы при наличии хотя бы одного эффекта с x > 0
+  (bool-эффект включён), при выключенном мастере всё 0; синхронизация
+  централизована в `ui_gfx_clamp`/`ui_gfx_normalize` и вызывается после
+  `ui_gfx_post_item_toggle`, `ui_gfx_post_item_pct_set`,
   `ui_gfx_post_set_pass_all`, `ui_gfx_post_set_all`. Включение отдельного
-  эффекта в выключенном проходе включает проход (рантайм применяет его),
-  выключение последнего — снимает. UI-строки проходов остаются групповыми
-  переключателями: LEFT — все эффекты группы выкл, RIGHT — все вкл,
-  CONFIRM — переключить.
-- **Мастер `[x/17]`.** Настроек-эффектов 17 (оптика 3 + VTX 11 + грейд 2 +
-  rolling shutter 1); проходы в счётчик мастера НЕ входят. `UI_GFX_POST_TOTAL
-  = 17`, `ui_gfx_post_count`/`ui_gfx_post_master_state` считают только
-  эффекты-настройки (при выключенном мастере 0), строка 5 вкладки
-  «Графика/Видео» и мастер показывают `[x/17]`. rolling shutter вне групп
-  проходов, но учитывается в мастере.
-- **Порядок экрана — 21 строка (`UI_POST_ROW_COUNT = 21`).** 0 master `[x/17]`;
-  1 проход оптика `[x/3]`; 2 виньетка (оптика); 3 хром. аберрация; 4 motion
-  blur; 5 rolling shutter (вне групп); 6 проход VTX `[x/11]`; 7 AGC; 8 виньетка
-  (VTX); 9 насыщенность; 10 шум; 11 снег; 12 цветное размытие; 13 звон;
-  14 призрак; 15 синхро-джиттер; 16 грязь на линзе; 17 интерлейс; 18 проход
-  грейд `[x/2]`; 19 CRT/скан-линии (ВКЛ/ВЫКЛ); 20 дизеринг (ВКЛ/ВЫКЛ).
-  Помощники `ui_gfx_post_row_kind`/`ui_gfx_post_row_index` (kind 0 master,
-  1 проход, 2 настройка, -1 вне экрана). Группы: оптика N=3 (lens vignette,
-  CA, motion blur), VTX N=11 (analog vignette, AGC, saturation, noise, snow,
-  chroma, ringing, ghost, sync, dirt, interlace), grade N=2 (CRT, dither).
-- **Прессеты и Performance.** Performance обнуляет скрытые VTX-эффекты
-  (профиль без VTX): остаются motion blur и rolling shutter 100 % → `[2/17]`,
-  derived-проход только оптика (`post_passes = OPTICS`); derived grade с 0
-  эффектов выключен (`post_grade=false`). В остальных пресетах обе виньетки
-  получают прежнее значение (vig > 0 → обе vig, vig = 0 → обе 0).
-  Счётчики пресетов: Performance 2/17, Competitive 13/17, остальные — по
-  эффектам (см. тесты).
-- **Tooltips.** У всех 21 строки уникальный tip_key и непустые RU/EN тексты:
-  мастер-tip и note описывают 17 настроек (3+11+2+rolling) и `[x/17]`;
-  pass-tips — состав групп; rolling shutter — вне групп, вершинные шейдеры
-  сцены; виньетки раздельно описывают `post_optics` (база HIGH 0.30) и
-  `post_vtx` (аналоговый канал).
-- **Бенчмарк (`tools/gfx_bench`).** `FX_PCT_FIELDS` дополнен
-  `fx_lens_vignette_pct` (29 minor-настроек, 41 поле снимка); в minor-бандлах
-  `fx_lens_vignette_pct` равен `fx_vignette_pct` (light/medium 0, heavy 200);
-  Performance-база medium: VTX-эффекты 0 %, motion blur/rolling shutter 100 %;
-  план не раздут: счётчики 51/154 (default) и 240/721 (full) сохранены,
-  `post x/17` (база 2/17, light 1/17, heavy 16/17), short-CSV 45 колонок
-  (40 settings + 5 metrics). `tests/tooling/test_gfx_benchmark.py` и
-  `tests/tooling/test_mt_app.py` обновлены согласованно; тест
-  `test_gfx_benchmark.py` — 11585 проверок.
-- **Тесты.** `test_ui_layer.c`: 21 строка/порядок, `[x/17]`, `[x/3]`/`[x/11]`/
-  `[x/2]`, derived-проход при включении эффекта в выключенном проходе,
-  LEFT/RIGHT/CONFIRM групп, шаг 25/макс 300 %, уникальные tooltip всех 21
-  строки, bool ВКЛ/ВЫКЛ, значения Performance; `test_app_graphics.c`: новое
-  поле, JSON roundtrip/legacy-миграция (bool и `fx_vignette_pct`), кламп 300,
-  счётчики/Performance; `test_video_link.c`: 15 полей, lens vignette не
-  влияет на аналоговый канал, 300 % клип; `test_rr_core.c`: setter/default/
-  reset и 0/100/300 %. `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не
-  изменялись.
+  эффекта в выключенном проходе включает проход, выключение последнего —
+  снимает. Строки проходов — групповые переключатели: LEFT выключает все
+  эффекты группы, RIGHT включает все, CONFIRM переключает (все включены →
+  выкл, иначе вкл). Числовые строки: «ВЫКЛ» при 0 и «N %» при >0, ←/→ шаг ±25 %
+  (0..300 с клампом; значения не кратные 25 не ломаются), CONFIRM переключает
+  0/100 %; bool CRT/dither — ВКЛ/ВЫКЛ. Подписи и **уникальные** подсказки RU/EN
+  в `ui_text.c` для всех 21 строки (`gfx.post_master_tip`;
+  `gfx.post_optics_tip/vtx_tip/grade_tip`; `gfx.fx_lens_vignette_tip` и
+  `gfx.fx_vignette_tip`; `gfx.fx_agc_tip` … `gfx.fx_rolling_shut_tip`);
+  мастер-tip/note описывают 17 настроек (3+11+2+rolling) и `[x/17]`.
+- **Применение в рантайме (`src/app/mt_app.c`, `src/app/video_link.h/.c`,
+  `src/render/rr_core.h/.c`).** `mt_vl_apply_post_strength()` применяет силы к
+  `mt_analog_params` и motion/roll-коэффициентам `rr_frame_desc`; 0 отключает
+  эффект и снимает флаг `MT_POSTF_*`. Линзовая виньетка `post_optics`:
+  `app_gfx_apply_render` выставляет `rr__core_post_lens_vignette_scale_set(
+  fx_lens_vignette_pct / 100)`; эффективная виньетка = база качества
+  (LOW 0 / MEDIUM 0.20 / HIGH 0.30) × scale, clamp 0..1. Аналоговая виньетка
+  VTX масштабирует `a->vignette` по `fx_vignette_pct`; `lens_vignette_pct` в
+  аналоговый канал не применяется. `MT_POSTF_MOTION_BLUR` выставляется только
+  при ненулевом `motion_x/y` и `fx_motion_blur_pct > 0`;
+  `MT_POSTF_ROLLING_SHUT` — только при ненулевых `roll_shear/roll_shift_y` и
+  `fx_rolling_shut_pct > 0`. В покое векторы/коэффициенты нулевые (порог
+  камеры |ω_perp| > 0.15 рад/с в `camera.c` сохранён), флаги снимаются —
+  старый баг «motion blur всегда при стоящей камере» не воспроизводится.
+  `feature_mask` = `mt_post_feature_mask(MT_POST_HIGH)` включает motion
+  blur/rolling shutter.
+- **JSON/пресеты (`src/app/app_graphics.c`, `src/app/video_link.h/.c`).**
+  Схема `settings_graphics:v1` содержит 15 полей `fx_*_pct` (0..300, тип
+  `uint16_t`, кламп при парсинге 0..300), включая `fx_lens_vignette_pct`
+  (индекс 14, пишется всегда); новый JSON пишет обе виньетки
+  (`fx_vignette_pct`, `fx_lens_vignette_pct`). Старые JSON без `*_pct`
+  читаются: bool `fx_*` без `*_pct` дают 0/100 %; `fx_vignette_pct` без нового
+  поля зеркалит значение в линзовую виньетку; bool `fx_vignette` без pct даёт
+  обе 100 %; явные `*_pct` имеют приоритет. Писатель всегда пишет
+  `"quality": "high"`. 7 пресетов и Custom сохранены; все `fx_pct` входят в
+  `ui_gfx_preset_fields_equal`/`match_preset`. Актуальные счётчики пресетов:
+  Performance 2/17 (без VTX: motion blur + rolling shutter 100 %, derived
+  optics, `post_grade=false`), Competitive 13/17, Balanced/Quality 15/17,
+  High 16/17, Ultra/True 17/17. В пресетах с виньеткой обе виньетки получают
+  одно и то же значение (vig > 0 → обе vig, vig = 0 → обе 0). `video_link`
+  (`mt_vl_post_strength`, `mt_vl_post_strength_from_gfx(const uint16_t[15])`,
+  `vl_fx_scale`) принимает `uint16_t` силы 0..300 % (множитель до 3.0x с
+  клипом параметра).
+- **Тесты.** `test_video_link.c`: `test_post_strength_and_motion_flags` (15
+  полей, покой снимает motion/roll флаги даже при 100 %, вращение включает,
+  0 % = выкл, 300 % масштабирует/клипит, раздельное отключение motion/roll,
+  lens vignette не влияет на аналоговую виньетку VTX); `test_camera.c`: граница
+  порога 0.15 рад/с (0.149 — 0, 0.151 — включён), покой — нулевые motion/roll;
+  `test_ui_layer.c`: 21 строка и порядок, скролл, счётчики `[x/17]` и
+  `[x/3]`/`[x/11]`/`[x/2]` (Performance `[1/3]`/`[0/11]`/`[0/2]`), derived
+  проходы при включении эффекта в выключенном проходе, группы LEFT/RIGHT/
+  CONFIRM, шаг 25 %, 0/100/300 с клампом и немногократными значениями,
+  уникальные tip_key и тексты RU/EN для всех 21 строки, bool ВКЛ/ВЫКЛ,
+  значения Performance; `test_app_graphics.c`: `fx_pct` uint16_t (15 полей),
+  новое поле, JSON roundtrip и legacy-миграция (bool, `fx_vignette_pct`),
+  кламп 300, счётчики/Performance; `test_rr_core.c`: setter/default/reset
+  масштаба линзовой виньетки и 0/100/300 %. Tools: `test_gfx_benchmark.py`
+  (10 major + 29 minor, 51/240 конфигураций, 154/721 запусков, 41 поле
+  снимка, short-CSV 45 колонок, `post x/17`: база 2/17, light 1/17, heavy
+  16/17; 11585 проверок), `test_mt_app.py` (сценарий post-screen: optics
+  `fx_lens_vignette_pct`=100, `fx_ca_pct`=100, `fx_motion_blur_pct`=100,
+  аналоговая виньетка VTX 0; Performance `post_grade=false`, `gfx_passes=1`;
+  live apply и загрузка согласованы). `docs/STATUS.md` и
+  `docs/ORCHESTRATOR_LOG.md` не изменялись.
