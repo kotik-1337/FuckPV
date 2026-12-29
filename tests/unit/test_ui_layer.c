@@ -2450,6 +2450,18 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(ui_gfx_resolution_get(1, &w, &h) && w == 1600 && h == 900,
           "T-114: resolution get 1600x900");
     CHECK(ui_gfx_resolution_find(1920, 1080, &idx) && idx == 2u, "T-114: resolution find");
+    /* T-122: 1366x768 добавлено как индекс 4; индексы 0..3 сохранены. */
+    CHECK(UI_GFX_RES_COUNT == 5u, "T-122: five resolutions supported");
+    CHECK(ui_gfx_resolution_get(0, &w, &h) && w == 1280 && h == 720,
+          "T-122: legacy idx0 = 1280x720");
+    CHECK(ui_gfx_resolution_get(2, &w, &h) && w == 1920 && h == 1080,
+          "T-122: legacy idx2 = 1920x1080");
+    CHECK(ui_gfx_resolution_get(3, &w, &h) && w == 2560 && h == 1440,
+          "T-122: legacy idx3 = 2560x1440 still supported");
+    CHECK(ui_gfx_resolution_get(4, &w, &h) && w == 1366 && h == 768,
+          "T-122: resolution get 1366x768 (idx 4)");
+    CHECK(ui_gfx_resolution_find(1366, 768, &idx) && idx == 4u,
+          "T-122: resolution find 1366x768");
     CHECK(ui_gfx_quality_scale_pct(0) == 75 && ui_gfx_quality_scale_pct(1) == 100 &&
               ui_gfx_quality_scale_pct(2) == 125,
           "T-114: legacy quality scale 75/100/125");
@@ -2575,6 +2587,21 @@ static void test_t098_gfx_drone_settings(void) {
     ui_gfx_get(ctx, &g);
     CHECK(g.resolution_idx == 1u && g.window_mode == 1u && g.preset == 0u,
           "T-169: resolution applied live, preset untouched");
+    /* T-122: циклический перебор 5 разрешений (0..4, 1366x768 — индекс 4). */
+    tap_key(ctx, &st, UI_KEY_LEFT, 65);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.resolution_idx == 0u, "T-122: left from idx1 -> idx0");
+    tap_key(ctx, &st, UI_KEY_LEFT, 65);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.resolution_idx == 4u, "T-122: left from idx0 wraps to 1366x768 (idx4)");
+    ui_settings_row_get(ctx, &st, 1, 1, val, sizeof(val), &meta);
+    CHECK(strstr(val, "1366×768") != NULL, "T-122: gfx row1 shows 1366×768");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 65);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.resolution_idx == 0u, "T-122: right from idx4 wraps to 1280x720 (idx0)");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 65);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.resolution_idx == 1u, "T-122: resolution back to idx1 for following checks");
 
     tap_key(ctx, &st, UI_KEY_DOWN, 66);
     tap_key(ctx, &st, UI_KEY_RIGHT, 68);

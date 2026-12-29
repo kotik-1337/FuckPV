@@ -338,7 +338,8 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   `Показывать FPS` реально скрывает/показывает `FPS` в полётном HUD; строка
   «Анимации UI» убрана (Q15, не реализуется). `invert_stick_y` удалён из UI
   вкладки «Ввод» (Q11; поле JSON сохранено для совместимости, строки нет).
-- **Вкладка «Графика»:** разрешение (1280×720/1600×900/1920×1080/2560×1440),
+-   **Вкладка «Графика»:** разрешение (1280×720/1600×900/1920×1080/2560×1440;
+  с T-122 добавлено 1366×768 под индексом 4, индексы 0..3 сохранены),
   режим окна (`window/borderless/fullscreen`), качество (low/medium/high,
   масштаб 75/100/125 %), VSync, `HUD в полёте`, `OSD`, `OSD mode`
   (readable/realistic); профиль камеры — только отображение, строка disabled
@@ -760,3 +761,35 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   клампы -10/60, событие 0x130B, dirty, сброс SYS → 40/0x1505); обновлена проверка DRONE в
   `test_t159_camera_fov_tilt` (12 строк). `tests/tooling/test_mt_app.py`: сценарии `vtx-snr` и
   `vtx-snr-reset`, save/load `drone.vtx_snr_db`, отсутствие поля → 40, клампы, сброс SYS,
+
+## 24. T-122 (первый этап) — разрешение 1366x768 и набор PO (2026-12-29)
+
+- **Разрешения `src/ui/ui_gfx.h/.c`.** `UI_GFX_RES_COUNT = 5u`; новые индексы:
+  0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440 (сохранён), 4=1366x768.
+  `ui_gfx_resolution_get(4)` → 1366×768, `ui_gfx_resolution_find(1366,768)` → 4;
+  старые `settings_graphics.json`/`resolution_idx` 0..3 остались совместимыми.
+- **UI (`ui_draw_screens2.c`, `ui_calib.c`).** `ui_gfx_res_str` показывает
+  «1366×768» для индекса 4 (через `% UI_GFX_RES_COUNT`); переключение разрешения
+  в настройках циклическое по `UI_GFX_RES_COUNT` (0→…→4→0 и обратно), без
+  захардкоженного `% 4`.
+- **Приложение (`src/app/app_graphics.c`).** Парсинг `resolution` идёт через
+  `ui_gfx_resolution_find` (принимает 1366x768), `resolution_idx` клампится
+  0..`UI_GFX_RES_COUNT-1` (0..4); билд `settings_graphics.json` пишет
+  `"resolution": "1366x768"` и `"resolution_idx": 4`.
+- **Бенчмарк (`tools/gfx_bench/bench_core.py`).** `RESOLUTIONS` дополнен
+  `"1366x768": 4`; `DIMENSIONS` для `resolution` — порядок PO
+  `["1280x720", "1366x768", "1600x900", "1920x1080"]` (2560x1440 поддерживается
+  приложением, но в матрицу по умолчанию не входит). `settings_graphics.json`
+  и CLI `--width/--height` согласованно дают 1366x768. Число конфигураций:
+  `default` 51 (17×3), `full` 345 ((3×3×4×3 + 7)×3 = (108+7)×3).
+- **Документация.** `tools/gfx_bench/README.md` (таблица настроек, примеры,
+  счётчики планов, T-122) и этот раздел.
+- **Тесты.** `tests/unit/test_ui_layer.c` (индексы 0..4, find 1366x768, показ
+  «1366×768», циклический перебор и возврат на idx1); `tests/unit/test_app_graphics.c`
+  (кламп 9→4, JSON roundtrip 1366x768, parse `resolution`/`resolution_idx`,
+  window params 1366x768); `tests/tooling/test_gfx_benchmark.py` (счётчики
+  51/345, порядок и покрытие 4 разрешений, doc/CLI 1366x768);
+  `tests/tooling/test_mt_app.py` (headless e2e: 1366x768 → width=1366,
+  height=768, gfx_res=1366x768).
+- **Не изменялось:** `include/mt_api/ui_layer.h`, новые зависимости/бинарники,
+  `2560x1440` остаётся поддержанным (idx 3).

@@ -206,8 +206,8 @@ static void test_clamps(void) {
     CHECK(s.vis_mode == UI_GFX_VIS_OFF, "invalid vis mode -> off");
     CHECK(s.hud_scale_pct == 75u, "hud scale snaps to 75");
     CHECK(s.osd_alpha_pct == 100u, "osd alpha <=100");
-    CHECK(s.camera_profile == 4u && s.resolution_idx == 1u && s.window_mode == 1u,
-          "enum modulo clamps");
+    CHECK(s.camera_profile == 4u && s.resolution_idx == 4u && s.window_mode == 1u,
+          "enum modulo clamps (T-122: 9 % 5 = 1366x768 idx4)");
     s.internal_scale_pct = 250u;
     s.hud_scale_pct = 200u;
     s.osd_alpha_pct = 0u;
@@ -318,6 +318,27 @@ static void test_json_roundtrip_and_parse(void) {
     CHECK(out.hud_scale_pct == 75u && out.osd_alpha_pct == 100u, "parse clamps hud/alpha");
     CHECK(out.window_mode == 0u && out.quality == 1u && out.resolution_idx == 0u,
           "invalid enums keep preset/default");
+
+    /* T-122: 1366x768 — поддерживаемый индекс 4; парсинг/сериализация/кламп. */
+    ui_gfx_defaults(&s);
+    s.resolution_idx = 4u;
+    CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0,
+          "T-122: build json 1366x768");
+    CHECK(strstr(buf, "\"resolution\": \"1366x768\"") != NULL, "T-122: json resolution 1366x768");
+    CHECK(strstr(buf, "\"resolution_idx\": 4") != NULL, "T-122: json resolution_idx 4");
+    CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0,
+          "T-122: parse json 1366x768");
+    CHECK(out.resolution_idx == 4u, "T-122: roundtrip 1366x768 idx 4");
+    CHECK(app_graphics_parse_json("{\"format_version\":1,\"preset\":\"performance\",\"settings\":{"
+                                  "\"resolution_idx\":5}}",
+                                  &out, err, sizeof(err)) == 0 &&
+              out.resolution_idx == 4u,
+          "T-122: parse resolution_idx clamps to 4 (1366x768)");
+    CHECK(app_graphics_parse_json("{\"format_version\":1,\"preset\":\"performance\",\"settings\":{"
+                                  "\"resolution\":\"1366x768\"}}",
+                                  &out, err, sizeof(err)) == 0 &&
+              out.resolution_idx == 4u,
+          "T-122: parse resolution string 1366x768 -> idx 4");
 
     /* Broken JSON / version / preset. */
     CHECK(app_graphics_parse_json("{not a settings json", &out, err, sizeof(err)) < 0,
@@ -616,6 +637,13 @@ static void test_t169_window_params_independent_of_presets(void) {
               app_graphics_window_params(&s, &w, &h, &mode) == 0 && w == 1280 && h == 720 &&
                   mode == 0,
           "T-169: window/res edit keeps Custom; params updated");
+    /* T-122: 1366x768 — поддерживаемый индекс 4, окно/настройки его принимают. */
+    s.resolution_idx = 4u;
+    s.window_mode = 0u;
+    ui_gfx_normalize(&s);
+    CHECK(app_graphics_window_params(&s, &w, &h, &mode) == 0 && w == 1366 && h == 768 &&
+              mode == 0,
+          "T-122: window params 1366x768");
     CHECK(app_graphics_window_params(NULL, &w, &h, &mode) != 0,
           "T-169: null settings rejected");
 }

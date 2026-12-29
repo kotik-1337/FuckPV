@@ -45,6 +45,7 @@ RESOLUTIONS = {
     "1600x900": 1,
     "1920x1080": 2,
     "2560x1440": 3,
+    "1366x768": 4,
 }
 WINDOW_MODES = ("window", "borderless", "fullscreen")
 QUALITY_VALUES = ("low", "medium", "high")
@@ -171,7 +172,7 @@ POST_COUNT_FORMULA = (
 DIMENSIONS = (
     {"name": "internal_scale_pct", "values": [25, 50, 125]},
     {"name": "quality", "values": ["low", "medium", "high"]},
-    {"name": "resolution", "values": ["1280x720", "1920x1080", "2560x1440"]},
+    {"name": "resolution", "values": ["1280x720", "1366x768", "1600x900", "1920x1080"]},
     {"name": "window_mode", "values": ["window", "borderless", "fullscreen"]},
     {"name": "post_enabled", "values": [True, False]},
     {"name": "post_optics", "values": [True, False]},
@@ -289,8 +290,8 @@ BUILTIN_PLANS = {
         "plan_id": "default",
         "description": (
             "Компактный план: перебор всех значений 10 важных настроек FPS по одному "
-            "(OAT/sweep от базового профиля: 1 базовый + 15 вариаций = 16 конфигураций) "
-            "для каждого из 3 minor-наборов (light/medium/heavy): 16 x 3 = 48 конфигураций."
+            "(OAT/sweep от базового профиля: 1 базовый + 16 вариаций = 17 конфигураций) "
+            "для каждого из 3 minor-наборов (light/medium/heavy): 17 x 3 = 51 конфигурация."
         ),
         "factorial": [],
         "sweep_rest": True,
@@ -300,9 +301,9 @@ BUILTIN_PLANS = {
         "plan_id": "full",
         "description": (
             "Расширенный, но ограниченный план: полный фактор 4 ключевых измерений "
-            "(internal_scale_pct x quality x window_mode x resolution = 81) + OAT-перебор "
+            "(internal_scale_pct x quality x window_mode x resolution = 108) + OAT-перебор "
             "остальных 6 важных настроек (7 вариаций) для каждого из 3 minor-наборов: "
-            "(81 + 7) x 3 = 264 конфигурации."
+            "(108 + 7) x 3 = 345 конфигураций."
         ),
         "factorial": ["internal_scale_pct", "quality", "window_mode", "resolution"],
         "sweep_rest": True,

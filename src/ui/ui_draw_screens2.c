@@ -130,15 +130,17 @@ static void ui_s2_cat_tenths(char *buf, size_t cap, float v) {
 }
 
 static const char *ui_gfx_res_str(uint8_t idx) {
-    switch (idx % 4u) {
+    switch (idx % UI_GFX_RES_COUNT) {
     case 0u:
         return "1280×720";
     case 1u:
         return "1600×900";
     case 2u:
         return "1920×1080";
-    default:
+    case 3u:
         return "2560×1440";
+    default:
+        return "1366×768";
     }
 }
 

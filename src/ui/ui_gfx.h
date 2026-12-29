@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-#define UI_GFX_RES_COUNT 4u
+#define UI_GFX_RES_COUNT 5u
 #define UI_GFX_WINDOW_COUNT 3u
 #define UI_GFX_QUALITY_COUNT 3u
 #define UI_GFX_VIS_COUNT 4u
@@ -130,7 +130,7 @@ typedef struct {
     /* Независимые от пресета поля (не меняются при смене пресета и не
      * участвуют в сравнении Custom). T-176: hud (настройка вкладки
      * «Интерфейс») также независим от пресетов графики. */
-    uint8_t resolution_idx; /* 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440 */
+    uint8_t resolution_idx; /* 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440, 4=1366x768 */
     uint8_t window_mode;    /* 0=window, 1=borderless, 2=fullscreen */
     uint8_t vsync;          /* 0/1 */
     /* T-159: FOV (горизонтальный) и угол подъёма камеры, градусы; независимы
