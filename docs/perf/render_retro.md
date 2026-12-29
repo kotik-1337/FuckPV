@@ -1,4 +1,4 @@
-﻿# render_retro — производительность и бюджеты
+# render_retro — производительность и бюджеты
 
 **Статус на 2026-12-16:** Stage 3, срезы 1–12 (T-026, T-027, T-028, T-029, T-030). Реализованы CPU-путь `.mtlvl` без GL
 (T-009), офлайн-генератор шейдеров `tools/shader_gen.py` (T-020), детерминированное PNG-превью
@@ -1850,3 +1850,55 @@ PNG до/после на дефолтном пресете `performance` (25 % i
 - `check_deps: OK (14 модулей)`, `check_flags: OK (30, gcc)`,
   `check_symbols: OK (9 библиотек, 64 793 инструкции, windows)`,
   `check_mojibake: OK (673 файла, бинарных 140)`, `git diff --check` чисто.
+
+## 34. T-122 (2026-12-29): полная приёмка рендера/графики на GeForce 9600 GT
+
+**Статус:** T-122, ветка `task/T-122-graphics-acceptance` от `main` `11531e6`;
+изменялись только `docs/perf/**`, `docs/acceptance/T-122-*.md` и выбранные PNG в
+`docs/perf/t122/` (код/шейдеры/тесты/CMake/include/research не менялись).
+**Стенд:** Windows 10 LTSC x64, Ryzen 5 3600, **NVIDIA GeForce 9600 GT** (драйвер
+21.21.13.4201, GL 3.3.0, GLSL 3.30), экран 1920×1080@60; Betaflight 4.5.1 only;
+`mt_app.exe` из `output/t137-benchmark`, SHA-256 `b5dc9830…79f`. Полная методика,
+таблицы по 4 разрешениям/сценариям/режимам и выводы — `docs/perf/mt_app.md` §15,
+приёмка — `docs/acceptance/T-122-graphics-acceptance.md`.
+
+Ключевые факты для рендера (медианы 3 повторов, 140 кадров, VSync 0, чистые сессии
+`t122-*-clean` при свёрнутом фоне хоста; сырые логи — `output/t122-acceptance/logs/`):
+
+- **Performance (25 %, post 2/9, visibility contrast_presharp):**
+  - 1280×720 window: 85,7 / 83,5 / 86,5 FPS (stage4 / style bando / snr), p95
+    14,65 / 14,50 / 14,10 мс — цель 60+ и p95 ≤ 16,7 выполнена;
+  - 1366×768 window: 76,8 / 75,3 / 77,8 FPS, p95 18,23 / 16,59 / 15,95 мс —
+    средний FPS 60+, по p95 не во всех сценариях;
+  - 1600×900 window: 58,4 / 59,2 / 59,3 FPS, p95 21,86 / 21,11 / 18,42 мс — не 60+;
+  - 1920×1080 window: 36,8 / 36,7 / 37,5 FPS, p95 36,61 / 37,50 / 36,61 мс;
+  - 1920×1080 borderless/fullscreen: mean 73,55–76,69 FPS, p95 16,66–16,75 (bando
+    fullscreen 16,75, snr borderless 17,44; snr fullscreen 16,22) — средний 60+,
+    p95 на границе/иногда выше, плюс стартовый спайк >250 мс на кадре 5
+    (`stable=false`) в borderless/fullscreen;
+  - present-налог окна 1080p против borderless — **−13,61…−13,66 мс mean** (≈×2 FPS);
+  - internal_scale 25→50→100 % (window): mean_ms 27,2→31,5→43,2 (stage4),
+    27,3→30,4→39,0 (bando), 26,7→32,8→49,4 (snr);
+  - visibility off экономит ~0,3–0,4 мс mean; `post 0/9` — ~0,8–1,5 мс mean.
+- **Competitive (30 %, post 5/9 = optics+vtx+grade+AGC+vignette):**
+  1280×720 window 82,1–83,9 FPS, p95 14,85–16,66; 1920×1080 window 35,9–36,1 FPS,
+  p95 39,9–42,6; 1920×1080 borderless 69,4–71,0 FPS, p95 20,5–23,1 (60+ по среднему,
+  но p95 > 16,7). Приложение подтверждает `gfx_preset=competitive, custom=0,
+  passes=7, effects=5` (для Performance — `gfx_preset=performance, custom=0,
+  passes=5, effects=0`) — см. §15.1 `mt_app.md`.
+- **Визуал/SSIM:** реальные `mt_app --screenshot` на всех 4 разрешениях
+  (`output/t122-acceptance/screenshots/`, выбранные lossless PNG — `docs/perf/t122/`);
+  HUD/OSD/UI читаемы, обрезки нет; повтор и режимы window/borderless/fullscreen
+  1920×1080 пиксельно идентичны (SSIM 1,000000, outlier 0, SHA-256 совпадает);
+  Performance 25 % vs native 100 % — SSIM 0,978688 (outlier 9,25 %), Performance vs
+  Competitive — SSIM 0,922474 (диагностика, не порог); канонический
+  `render_golden_test` — **569/569 PASS** (synthetic mean 0,999479/min 0,999320;
+  race_ring 0,997256/0,993841; bando 0,994861/0,989795; пороги 0,98/0,005 без
+  ослабления).
+- **Честный вывод:** универсальная цель «60+ FPS и p95 ≤ 16,7 мс» на 9600 GT по всем
+  4 разрешениям PO не достигнута; она выполнена на 1280×720 (Performance; Competitive
+  на границе), частично на 1366×768 (средний FPS) и на 1920×1080 только borderless/
+  fullscreen Performance по среднему FPS с пограничным p95 и стартовым спайком.
+  Относительно исходных 15 FPS (Betaflight) / 19–20 FPS (исторический cleanroom)
+  новые факты: 73,6–76,7 FPS на 1080p Performance 25 % borderless/fullscreen,
+  20,2–25,6 FPS на native 100 % window — это замеры T-122, а не пересчёт истории.
