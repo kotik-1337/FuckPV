@@ -576,6 +576,164 @@ mt_status mt_vl_eval_link(mt_video_link* out, const mt_vl_config* cfg,
     return MT_OK;
 }
 
+/* ---------------------------------------------------- T-240: силы пост-эффектов */
+
+void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint8_t fx_pct[14]) {
+    if (!out)
+        return;
+    memset(out, 0, sizeof(*out));
+    if (!fx_pct) {
+        out->noise_pct = 100u;
+        out->snow_pct = 100u;
+        out->chroma_pct = 100u;
+        out->ringing_pct = 100u;
+        out->ghost_pct = 100u;
+        out->sync_pct = 100u;
+        out->dirt_pct = 100u;
+        out->interlace_pct = 100u;
+        out->agc_pct = 100u;
+        out->vignette_pct = 100u;
+        out->saturation_pct = 100u;
+        out->ca_pct = 100u;
+        out->motion_blur_pct = 100u;
+        out->rolling_shut_pct = 100u;
+        return;
+    }
+    out->agc_pct = fx_pct[0];
+    out->vignette_pct = fx_pct[1];
+    out->saturation_pct = fx_pct[2];
+    out->ca_pct = fx_pct[3];
+    out->noise_pct = fx_pct[4];
+    out->snow_pct = fx_pct[5];
+    out->chroma_pct = fx_pct[6];
+    out->ringing_pct = fx_pct[7];
+    out->ghost_pct = fx_pct[8];
+    out->sync_pct = fx_pct[9];
+    out->dirt_pct = fx_pct[10];
+    out->interlace_pct = fx_pct[11];
+    out->motion_blur_pct = fx_pct[12];
+    out->rolling_shut_pct = fx_pct[13];
+}
+
+static float vl_fx_clamp(float v, float lo, float hi) {
+    if (!mt_is_finite(v))
+        return lo;
+    if (v < lo)
+        return lo;
+    if (v > hi)
+        return hi;
+    return v;
+}
+
+static float vl_fx_scale(float v, uint8_t pct, float max_v) {
+    if (pct == 0u || !mt_is_finite(v) || v <= 0.0f)
+        return 0.0f;
+    return vl_fx_clamp(v * ((float)pct * 0.01f), 0.0f, max_v);
+}
+
+static void vl_fx_flag(mt_analog_params* a, uint32_t bit, int on) {
+    if (!a)
+        return;
+    if (on)
+        a->flags |= bit;
+    else
+        a->flags &= ~bit;
+}
+
+void mt_vl_apply_post_strength(mt_analog_params* a, const mt_vl_post_strength* st,
+                               float* motion_x, float* motion_y, float* roll_shear,
+                               float* roll_shift_y) {
+    uint8_t p_noise = st ? st->noise_pct : 100u;
+    uint8_t p_snow = st ? st->snow_pct : 100u;
+    uint8_t p_chroma = st ? st->chroma_pct : 100u;
+    uint8_t p_ring = st ? st->ringing_pct : 100u;
+    uint8_t p_ghost = st ? st->ghost_pct : 100u;
+    uint8_t p_sync = st ? st->sync_pct : 100u;
+    uint8_t p_dirt = st ? st->dirt_pct : 100u;
+    uint8_t p_inter = st ? st->interlace_pct : 100u;
+    uint8_t p_agc = st ? st->agc_pct : 100u;
+    uint8_t p_vig = st ? st->vignette_pct : 100u;
+    uint8_t p_sat = st ? st->saturation_pct : 100u;
+    uint8_t p_ca = st ? st->ca_pct : 100u;
+    uint8_t p_mb = st ? st->motion_blur_pct : 100u;
+    uint8_t p_rs = st ? st->rolling_shut_pct : 100u;
+
+    if (a) {
+        a->noise = vl_fx_scale(a->noise, p_noise, 1.0f);
+        a->snow = vl_fx_scale(a->snow, p_snow, 1.0f);
+        a->chroma_bleed = vl_fx_scale(a->chroma_bleed, p_chroma, 1.0f);
+        a->ringing = vl_fx_scale(a->ringing, p_ring, 1.0f);
+        a->ghost = vl_fx_scale(a->ghost, p_ghost, 1.0f);
+        {
+            float sf = (p_sync == 0u) ? 0.0f : (float)p_sync * 0.01f;
+            a->sync_jitter = vl_fx_scale(a->sync_jitter, p_sync, 1.0f);
+            a->tear = vl_fx_scale(a->tear, p_sync, 1.0f);
+            a->roll_lines_s = vl_fx_scale(a->roll_lines_s, p_sync, 400.0f);
+            (void)sf;
+        }
+        a->dirt = vl_fx_scale(a->dirt, p_dirt, 1.0f);
+        a->interlace = vl_fx_scale(a->interlace, p_inter, 1.0f);
+        a->vignette = vl_fx_scale(a->vignette, p_vig, 1.0f);
+        a->chroma_shift_px = vl_fx_scale(a->chroma_shift_px, p_ca, 64.0f);
+        if (p_sat == 0u) {
+            a->saturation = 1.0f;
+        } else {
+            float s = (float)p_sat * 0.01f;
+            float sat = 1.0f - (1.0f - vl_fx_clamp(a->saturation, 0.0f, 1.0f)) * s;
+            a->saturation = vl_fx_clamp(sat, 0.0f, 1.0f);
+        }
+        if (p_agc == 0u) {
+            a->agc_gain = 1.0f;
+            vl_fx_flag(a, MT_POSTF_AGC, 0);
+        } else {
+            float g = vl_fx_clamp(a->agc_gain, 0.2f, 4.0f);
+            float sc = (float)p_agc * 0.01f;
+            a->agc_gain = vl_fx_clamp(1.0f + (g - 1.0f) * sc, 0.2f, 4.0f);
+            vl_fx_flag(a, MT_POSTF_AGC, 1);
+        }
+        vl_fx_flag(a, MT_POSTF_NOISE, a->noise > 0.0f);
+        vl_fx_flag(a, MT_POSTF_SNOW, a->snow > 0.0f);
+        vl_fx_flag(a, MT_POSTF_CHROMA, a->chroma_bleed > 0.0f);
+        vl_fx_flag(a, MT_POSTF_RINGING, a->ringing > 0.0f);
+        vl_fx_flag(a, MT_POSTF_GHOST, a->ghost > 0.0f);
+        vl_fx_flag(a, MT_POSTF_SYNC, a->sync_jitter > 0.0f);
+        vl_fx_flag(a, MT_POSTF_DIRT, a->dirt > 0.0f);
+        vl_fx_flag(a, MT_POSTF_INTERLACE, a->interlace > 0.0f);
+        vl_fx_flag(a, MT_POSTF_VIGNETTE, a->vignette > 0.0f);
+        vl_fx_flag(a, MT_POSTF_CA, a->chroma_shift_px > 0.0f);
+    }
+    if (motion_x && motion_y) {
+        float mx = mt_is_finite(*motion_x) ? *motion_x : 0.0f;
+        float my = mt_is_finite(*motion_y) ? *motion_y : 0.0f;
+        if (p_mb == 0u) {
+            mx = 0.0f;
+            my = 0.0f;
+        } else if (mx != 0.0f || my != 0.0f) {
+            float sc = (float)p_mb * 0.01f;
+            mx *= sc;
+            my *= sc;
+        }
+        *motion_x = mx;
+        *motion_y = my;
+        vl_fx_flag(a, MT_POSTF_MOTION_BLUR, p_mb > 0u && (mx != 0.0f || my != 0.0f));
+    }
+    if (roll_shear && roll_shift_y) {
+        float rs = mt_is_finite(*roll_shear) ? *roll_shear : 0.0f;
+        float ry = mt_is_finite(*roll_shift_y) ? *roll_shift_y : 0.0f;
+        if (p_rs == 0u) {
+            rs = 0.0f;
+            ry = 0.0f;
+        } else if (rs != 0.0f || ry != 0.0f) {
+            float sc = (float)p_rs * 0.01f;
+            rs *= sc;
+            ry *= sc;
+        }
+        *roll_shear = rs;
+        *roll_shift_y = ry;
+        vl_fx_flag(a, MT_POSTF_ROLLING_SHUT, p_rs > 0u && (rs != 0.0f || ry != 0.0f));
+    }
+}
+
 mt_status mt_vl_update(mt_vl_state* st, const mt_vl_config* cfg,
                        const mt_vl_home* home, const cp_state* state,
                        const rr_level_gpu* level, float sim_time_s, float dt_s,

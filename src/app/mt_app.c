@@ -1095,9 +1095,10 @@ static void app_apply_camera_controls(app_ctx *ctx, const ui_gfx_settings *g) {
 
 static void app_gfx_apply_render(app_ctx *ctx) {
     const ui_gfx_settings *g = &ctx->applied_gfx;
-    ctx->scene.vl_cfg.feature_mask =
-        mt_post_feature_mask((mt_post_profile)(g->quality % UI_GFX_QUALITY_COUNT));
-    ctx->opt.quality_current = (uint8_t)(g->quality % UI_GFX_QUALITY_COUNT);
+    /* T-240: quality — legacy, to remove; приложение всегда работает с HIGH
+     * (полная маска эффектов, включая motion blur/rolling shutter). */
+    ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_HIGH);
+    ctx->opt.quality_current = 2u;
     if (!ctx->rr_ready || !ctx->gl_ready_now)
         return;
     {
@@ -1135,11 +1136,11 @@ static void app_gfx_apply_render(app_ctx *ctx) {
         ctx->applied_vis_presharp = vc.presharp_strength;
     }
     {
-        rr_status st = rr__core_graphics_apply((rr_quality)(g->quality % UI_GFX_QUALITY_COUNT),
+        rr_status st = rr__core_graphics_apply(RR_QUALITY_HIGH,
                                                (int32_t)ctx->opt.internal_scale_pct);
         if (st != RR_OK)
             err_msg("MT-E-RENDER", "graphics apply rejected: %s", rr_last_error());
-        ctx->applied_quality = (uint8_t)(g->quality % UI_GFX_QUALITY_COUNT);
+        ctx->applied_quality = 2u; /* T-240: legacy quality fixed high */
         ctx->applied_scale_pct = ctx->opt.internal_scale_pct;
     }
 }
@@ -1391,10 +1392,9 @@ static const scen_key g_keys_gfx_presets[] = {
     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(80, MT_APP_KEY_BACK),
     SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
-/* T-171: сценарий «post-screen» — вход с вкладки «Графика/Видео» (строка 5
- * «Постобработка»), экран поста: общий переключатель RIGHT (все 9), затем
- * каждый из 9 индивидуальных переключателей выключается (счётчик 8..0 ->
- * ВЫКЛ), общий RIGHT/CONFIRM (ВКЛ/ВЫКЛ/ВКЛ), затем только «оптика» -> [1/9],
+/* T-240: сценарий «post-screen» — вход с вкладки «Графика/Видео» (строка 5
+ * «Постобработка»), экран поста: master RIGHT (все 19), CONFIRM (ВЫКЛ 0/19),
+ * RIGHT (ВКЛ 19/19), LEFT (ВЫКЛ 0/19), затем только «оптика» -> [1/19],
  * BACK закрывает экран поста, BACK сохраняет настройки. */
 static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
@@ -1402,26 +1402,12 @@ static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(16, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(19, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(22, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(25, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(31, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),    /* master: ВЫКЛ/partial -> ВКЛ (9/9) */
-    SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(39, MT_APP_KEY_RIGHT), /* 1 optics */
-    SCEN_KEY_PAIR(42, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(44, MT_APP_KEY_RIGHT), /* 2 vtx */
-    SCEN_KEY_PAIR(47, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_RIGHT), /* 3 grade */
-    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(54, MT_APP_KEY_RIGHT), /* 4 agc */
-    SCEN_KEY_PAIR(57, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT), /* 5 crt */
-    SCEN_KEY_PAIR(62, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT), /* 6 vignette */
-    SCEN_KEY_PAIR(67, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(69, MT_APP_KEY_RIGHT), /* 7 dither */
-    SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(74, MT_APP_KEY_RIGHT), /* 8 saturation */
-    SCEN_KEY_PAIR(77, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(79, MT_APP_KEY_RIGHT), /* 9 ca -> 0/9 */
-    SCEN_KEY_PAIR(82, MT_APP_KEY_UP),       SCEN_KEY_PAIR(84, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(86, MT_APP_KEY_UP),       SCEN_KEY_PAIR(88, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(90, MT_APP_KEY_UP),       SCEN_KEY_PAIR(92, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(94, MT_APP_KEY_UP),       SCEN_KEY_PAIR(96, MT_APP_KEY_UP),
-    SCEN_KEY_PAIR(98, MT_APP_KEY_UP),       /* master */
-    SCEN_KEY_PAIR(101, MT_APP_KEY_RIGHT),   /* ВКЛ (9/9) */
-    SCEN_KEY_PAIR(104, MT_APP_KEY_CONFIRM), /* ВЫКЛ (0/9) */
-    SCEN_KEY_PAIR(107, MT_APP_KEY_RIGHT),   /* ВКЛ */
-    SCEN_KEY_PAIR(110, MT_APP_KEY_CONFIRM), /* ВЫКЛ */
-    SCEN_KEY_PAIR(113, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(115, MT_APP_KEY_RIGHT), /* optics -> [1/9] */
+    SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),    /* master: ВКЛ (19/19) */
+    SCEN_KEY_PAIR(38, MT_APP_KEY_CONFIRM),  /* master: ВЫКЛ (0/19) */
+    SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT),    /* master: ВКЛ (19/19) */
+    SCEN_KEY_PAIR(46, MT_APP_KEY_LEFT),     /* master: ВЫКЛ (0/19) */
+    SCEN_KEY_PAIR(50, MT_APP_KEY_DOWN),     /* row1 optics */
+    SCEN_KEY_PAIR(53, MT_APP_KEY_RIGHT),    /* optics -> [1/19] */
     SCEN_KEY_PAIR(118, MT_APP_KEY_BACK),    /* закрыть экран поста */
     SCEN_KEY_PAIR(122, MT_APP_KEY_BACK)};   /* выйти из настроек (сохранение) */
 #undef SCEN_KEY_PAIR
@@ -3043,8 +3029,7 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
     cp_get_state(ctx->sim.world, &ctx->sim.st);
     mt_vl_config_default(&ctx->scene.vl_cfg);
     mt_vl_config_apply_preset(&ctx->scene.vl_cfg, &ctx->scene.pvl);
-    ctx->scene.vl_cfg.feature_mask =
-        mt_post_feature_mask((mt_post_profile)(ctx->settings.gfx.quality % 3u));
+    ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_HIGH);
     if (ctx->opt.snr_override_set)
         mt_vl_set_fixed_snr(&ctx->scene.vl_cfg, ctx->opt.snr_override_db);
     /* T-148: в меню кадр сцены не строится — сводка сразу показывает
@@ -3395,6 +3380,16 @@ static int build_frame(app_ctx *ctx, int width, int height, float dt_s, int gl_r
             return 0;
         }
         ctx->last_snr_db = ctx->vl_frame.link.snr_db;
+    }
+    /* T-240: силы эффектов из настроек постобработки применяются к
+     * mt_analog_params и motion/rolling shutter; флаги MOTION_BLUR/
+     * ROLLING_SHUT выставляются только при ненулевом движении и силе > 0
+     * (в покое вектор/коэффициенты нулевые — эффект выключен). */
+    {
+        mt_vl_post_strength ps;
+        mt_vl_post_strength_from_gfx(&ps, ctx->applied_gfx.fx_pct);
+        mt_vl_apply_post_strength(&ctx->vl_frame.analog, &ps, &camv.motion_x, &camv.motion_y,
+                                  &camv.roll_shear, &camv.roll_shift_y);
     }
 
     ofr = osd_sync(ctx, gl_ready, &osd_ok);
@@ -6504,14 +6499,13 @@ static void app_apply_settings_to_options(app_ctx *ctx) {
         o->internal_scale_pct = sc;
     }
     app_gfx_compute_visibility(ctx, g, 1);
-    o->quality_current = (uint8_t)(g->quality % UI_GFX_QUALITY_COUNT);
+    o->quality_current = 2u; /* T-240: legacy quality fixed high */
     ctx->applied_gfx = *g;
     ctx->applied_vtx = ctx->settings.vtx;
     ctx->settings.s.hud_scale_pct = g->hud_scale_pct;
     ctx->settings.s.osd_alpha_pct = g->osd_alpha_pct;
     ctx->osd_palette_state = (uint32_t)g->osd_alpha_pct;
-    ctx->scene.vl_cfg.feature_mask =
-        mt_post_feature_mask((mt_post_profile)(g->quality % UI_GFX_QUALITY_COUNT));
+    ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_HIGH);
     app_apply_camera_profile(ctx, g->camera_profile);
     app_apply_camera_controls(ctx, g);
     app_gfx_log_applied(ctx, "init");
@@ -6792,7 +6786,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "gfx_quality=%u gfx_vsync=%u gfx_hud=%u gfx_osd=%u gfx_osd_mode=%u gfx_scanlines=%u "
         "gfx_crt=%u gfx_fps=%u gfx_window_mode=%s gfx_res=%dx%d osd_visible=%u "
         "gfx_preset=%s gfx_base=%s gfx_custom=%u gfx_scale=%d gfx_post=%u gfx_passes=%u "
-        "gfx_effects=%u gfx_visibility=%s gfx_vis_contrast=%.3f gfx_vis_presharp=%.3f "
+        "gfx_effects=%u gfx_post_count=%u gfx_post_total=%u gfx_visibility=%s "
+        "gfx_vis_contrast=%.3f gfx_vis_presharp=%.3f "
         "gfx_hud_scale=%u gfx_osd_alpha=%u gfx_camera=%u gfx_camera_hfov=%.2f "
         "gfx_camera_fov=%u gfx_camera_tilt=%u cam_fov=%.2f cam_tilt=%.2f cam_manual=%u "
         "gfx_gpu_tier=%s gfx_first_run=%u gfx_loaded=%d gfx_migrated=%d gfx_corrupt=%d "
@@ -6828,7 +6823,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->hid_hotplug_events, (unsigned)ctx->hid_hotplug_switches, ctx->hid_dev.loaded,
         (unsigned)ctx->hid_dev.saves, ctx->hid_dev.prefer_keyboard,
         ctx->hid_device_path[0] ? ctx->hid_device_path : "-",
-        (unsigned)(ctx->settings.gfx.quality % 3u), (unsigned)(ctx->settings.gfx.vsync ? 1u : 0u),
+        2u, (unsigned)(ctx->settings.gfx.vsync ? 1u : 0u),
         (unsigned)(ctx->settings.gfx.hud ? 1u : 0u), (unsigned)(ctx->settings.gfx.osd ? 1u : 0u),
         (unsigned)(ctx->settings.gfx.osd_readable ? 1u : 0u),
         (unsigned)((ctx->settings.gfx.post_effects & UI_GFX_POST_FX_CRT) ? 1u : 0u),
@@ -6841,6 +6836,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (int)ctx->settings.gfx.internal_scale_pct, (unsigned)ctx->settings.gfx.post_enabled,
         (unsigned)(ctx->settings.gfx.post_passes & UI_GFX_POST_PASS_ALL),
         (unsigned)(ctx->settings.gfx.post_effects & UI_GFX_POST_FX_ALL),
+        (unsigned)ui_gfx_post_count(&ctx->settings.gfx), (unsigned)UI_GFX_POST_TOTAL,
         ui_gfx_vis_mode_name(ctx->settings.gfx.vis_mode), (double)ctx->settings.gfx.vis_contrast,
         (double)ctx->settings.gfx.vis_presharp, (unsigned)ctx->settings.gfx.hud_scale_pct,
         (unsigned)ctx->settings.gfx.osd_alpha_pct, (unsigned)ctx->settings.gfx.camera_profile,
@@ -7455,7 +7451,7 @@ int main(int argc, char **argv) {
     cfg.window = NULL;
     cfg.gl = NULL;
     cfg.dialect = RR_SHADER_GLSL120;
-    cfg.quality = (rr_quality)(ctx.settings.gfx.quality % 3u);
+    cfg.quality = RR_QUALITY_HIGH; /* T-240: legacy quality fixed high */
     cfg.flags = 0u;
     cfg.width = o->width;
     cfg.height = o->height;

@@ -983,6 +983,149 @@ static void test_fixed_snr_variant_c(const char *race_path, const char *bando_pa
     }
 }
 
+/* T-240: силы пост-эффектов, motion blur/rolling shutter флаги:
+ * в покое (нулевые motion/roll) эффекты выключены даже при 100 %;
+ * при вращении включаются; сила 0 = выкл, 200 % усиливает/клипит. */
+static void test_post_strength_and_motion_flags(void) {
+    mt_analog_params base, a;
+    mt_vl_post_strength st;
+    uint8_t pct100[14];
+    uint8_t pct0[14];
+    uint8_t pct200[14];
+    float mx, my, rs, ry;
+    int i;
+    for (i = 0; i < 14; i++) {
+        pct100[i] = 100u;
+        pct0[i] = 0u;
+        pct200[i] = 200u;
+    }
+    memset(&base, 0, sizeof(base));
+    base.noise = 0.5f;
+    base.snow = 0.25f;
+    base.chroma_bleed = 0.4f;
+    base.ringing = 0.3f;
+    base.ghost = 0.2f;
+    base.ghost_offset_px = 3.46f;
+    base.sync_jitter = 0.5f;
+    base.tear = 0.1f;
+    base.roll_lines_s = 100.0f;
+    base.dirt = 0.2f;
+    base.interlace = 0.4f;
+    base.vignette = 0.3f;
+    base.chroma_shift_px = 0.8f;
+    base.saturation = 0.5f;
+    base.agc_gain = 1.4f;
+    base.flags = (uint32_t)MT_POSTF_NOISE | (uint32_t)MT_POSTF_SNOW |
+                 (uint32_t)MT_POSTF_CHROMA | (uint32_t)MT_POSTF_RINGING |
+                 (uint32_t)MT_POSTF_GHOST | (uint32_t)MT_POSTF_SYNC |
+                 (uint32_t)MT_POSTF_AGC | (uint32_t)MT_POSTF_VIGNETTE |
+                 (uint32_t)MT_POSTF_CA | (uint32_t)MT_POSTF_DIRT |
+                 (uint32_t)MT_POSTF_INTERLACE;
+
+    /* Дефолт 100 %: значения сохраняются (кроме клипа), motion/roll при
+     * ненулевом движении получают флаги. */
+    mt_vl_post_strength_from_gfx(&st, pct100);
+    a = base;
+    mx = 0.01f;
+    my = -0.02f;
+    rs = 0.009f;
+    ry = 0.004f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(near_f(a.noise, 0.5f, 1e-6f) && near_f(a.snow, 0.25f, 1e-6f) &&
+              near_f(a.chroma_bleed, 0.4f, 1e-6f) && near_f(a.ringing, 0.3f, 1e-6f) &&
+              near_f(a.ghost, 0.2f, 1e-6f) && near_f(a.sync_jitter, 0.5f, 1e-6f) &&
+              near_f(a.dirt, 0.2f, 1e-6f) && near_f(a.interlace, 0.4f, 1e-6f) &&
+              near_f(a.saturation, 0.5f, 1e-6f) && near_f(a.agc_gain, 1.4f, 1e-6f),
+          "T-240: 100% preserves link values");
+    CHECK((a.flags & MT_POSTF_MOTION_BLUR) != 0u && (a.flags & MT_POSTF_ROLLING_SHUT) != 0u,
+          "T-240: rotation sets motion blur + rolling shutter flags");
+    CHECK(near_f(mx, 0.01f, 1e-6f) && near_f(my, -0.02f, 1e-6f) &&
+              near_f(rs, 0.009f, 1e-6f) && near_f(ry, 0.004f, 1e-6f),
+          "T-240: 100% preserves motion/roll coefficients");
+
+    /* Покой: нулевые motion/roll -> флаги сняты (регрессия старого бага
+     * «motion blur работает всегда, когда камера стоит»). */
+    a = base;
+    a.flags |= (uint32_t)MT_POSTF_MOTION_BLUR | (uint32_t)MT_POSTF_ROLLING_SHUT;
+    mx = 0.0f;
+    my = 0.0f;
+    rs = 0.0f;
+    ry = 0.0f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK((a.flags & MT_POSTF_MOTION_BLUR) == 0u &&
+              (a.flags & MT_POSTF_ROLLING_SHUT) == 0u,
+          "T-240: rest clears motion blur + rolling shutter flags");
+    CHECK(mx == 0.0f && my == 0.0f && rs == 0.0f && ry == 0.0f,
+          "T-240: rest keeps zero motion/roll vectors");
+
+    /* Сила 0 % = ВЫКЛ для всех эффектов и motion/roll. */
+    mt_vl_post_strength_from_gfx(&st, pct0);
+    a = base;
+    mx = 0.01f;
+    my = 0.02f;
+    rs = 0.009f;
+    ry = 0.004f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(a.noise == 0.0f && a.snow == 0.0f && a.chroma_bleed == 0.0f && a.ringing == 0.0f &&
+              a.ghost == 0.0f && a.sync_jitter == 0.0f && a.tear == 0.0f &&
+              a.roll_lines_s == 0.0f && a.dirt == 0.0f && a.interlace == 0.0f &&
+              a.vignette == 0.0f && a.chroma_shift_px == 0.0f,
+          "T-240: 0% zeroes analog effects");
+    CHECK(near_f(a.saturation, 1.0f, 1e-6f) && near_f(a.agc_gain, 1.0f, 1e-6f),
+          "T-240: 0% saturation/AGC = identity");
+    CHECK((a.flags & ((uint32_t)MT_POSTF_NOISE | (uint32_t)MT_POSTF_SNOW |
+                      (uint32_t)MT_POSTF_CHROMA | (uint32_t)MT_POSTF_RINGING |
+                      (uint32_t)MT_POSTF_GHOST | (uint32_t)MT_POSTF_SYNC |
+                      (uint32_t)MT_POSTF_AGC | (uint32_t)MT_POSTF_VIGNETTE |
+                      (uint32_t)MT_POSTF_CA | (uint32_t)MT_POSTF_DIRT |
+                      (uint32_t)MT_POSTF_INTERLACE | (uint32_t)MT_POSTF_MOTION_BLUR |
+                      (uint32_t)MT_POSTF_ROLLING_SHUT)) == 0u,
+          "T-240: 0% clears all controlled effect flags");
+    CHECK(mx == 0.0f && my == 0.0f && rs == 0.0f && ry == 0.0f,
+          "T-240: 0% motion/rolling shutter off even while moving");
+
+    /* Motion/rolling shutter: сила 0 выключает по отдельности; 200 %
+     * масштабирует и клипит аналоговые значения. */
+    mt_vl_post_strength_from_gfx(&st, pct100);
+    st.motion_blur_pct = 0u;
+    a = base;
+    mx = 0.01f;
+    my = 0.0f;
+    rs = 0.009f;
+    ry = 0.0f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(mx == 0.0f && (a.flags & MT_POSTF_MOTION_BLUR) == 0u &&
+              (a.flags & MT_POSTF_ROLLING_SHUT) != 0u,
+          "T-240: motion 0% disables only motion blur");
+    mt_vl_post_strength_from_gfx(&st, pct100);
+    st.rolling_shut_pct = 0u;
+    a = base;
+    mx = 0.01f;
+    my = 0.0f;
+    rs = 0.009f;
+    ry = 0.0f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(rs == 0.0f && ry == 0.0f && (a.flags & MT_POSTF_ROLLING_SHUT) == 0u &&
+              (a.flags & MT_POSTF_MOTION_BLUR) != 0u,
+          "T-240: rolling shutter 0% disables only rolling shutter");
+
+    mt_vl_post_strength_from_gfx(&st, pct200);
+    a = base;
+    mx = 0.01f;
+    my = 0.0f;
+    rs = 0.009f;
+    ry = 0.0f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(near_f(a.noise, 1.0f, 1e-6f) && near_f(a.snow, 0.5f, 1e-6f) &&
+              near_f(a.chroma_bleed, 0.8f, 1e-6f),
+          "T-240: 200% scales and clamps analog effects to 1.0");
+    CHECK(near_f(mx, 0.02f, 1e-6f) && near_f(rs, 0.018f, 1e-6f),
+          "T-240: 200% scales motion/roll coefficients");
+    CHECK((a.flags & MT_POSTF_MOTION_BLUR) != 0u &&
+              (a.flags & MT_POSTF_ROLLING_SHUT) != 0u,
+          "T-240: 200% keeps motion/roll flags active");
+}
+
 int main(int argc, char** argv) {
     const char* defs[5] = {
         "presets/drone_3_cinewhoop.json", "presets/drone_5_freestyle.json",
@@ -1003,6 +1146,7 @@ int main(int argc, char** argv) {
     test_agc_freeze();
     test_fixed_snr_variant_c(args[3], args[4]);
     test_determinism_and_physics(args[1]);
+    test_post_strength_and_motion_flags();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");
     return fails ? 1 : 0;

@@ -441,6 +441,42 @@ static void post_apply_change(struct ui_ctx *ctx, ui_state *st, ui_gfx_settings 
     ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1130u + (uint32_t)row, 1u, tick);
 }
 
+/* T-240: шаг/переключение одного элемента поста. Числовой элемент:
+ * 0 = ВЫКЛ, шаг ←/→ = 5 % в диапазоне 0..200 %, CONFIRM переключает 0/100. */
+static void post_step_item(struct ui_ctx *ctx, uint8_t idx, int dir, int confirm) {
+    if (idx >= UI_GFX_POST_TOTAL)
+        return;
+    if (ui_gfx_post_item_numeric((uint8_t)(idx))) {
+        uint8_t cur = ctx->gfx.post_enabled ? ui_gfx_post_item_pct(&ctx->gfx, idx) : 0u;
+        if (confirm) {
+            if (cur == 0u) {
+                if (!ctx->gfx.post_enabled)
+                    ui_gfx_post_set_all(&ctx->gfx, 0);
+                ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)UI_GFX_FX_PCT_DEFAULT);
+            } else {
+                ui_gfx_post_item_pct_set(&ctx->gfx, idx, 0u);
+            }
+            return;
+        }
+        if (cur == 0u) {
+            if (dir < 0)
+                return;
+            if (!ctx->gfx.post_enabled)
+                ui_gfx_post_set_all(&ctx->gfx, 0);
+            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)UI_GFX_FX_PCT_DEFAULT);
+        } else {
+            int nv = (int)cur + dir * (int)UI_GFX_FX_PCT_STEP;
+            if (nv < (int)UI_GFX_FX_PCT_MIN)
+                nv = (int)UI_GFX_FX_PCT_MIN;
+            if (nv > (int)UI_GFX_FX_PCT_MAX)
+                nv = (int)UI_GFX_FX_PCT_MAX;
+            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)nv);
+        }
+    } else {
+        ui_gfx_post_item_toggle(&ctx->gfx, idx);
+    }
+}
+
 void ui_post_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick) {
     ui_gfx_settings before;
     if (!ctx || !st || !ctx->post_screen || dir == 0 || row >= UI_POST_ROW_COUNT)
@@ -456,7 +492,7 @@ void ui_post_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int d
                 ui_gfx_post_set_all(&ctx->gfx, 0);
         }
     } else {
-        ui_gfx_post_item_toggle(&ctx->gfx, (uint8_t)(row - 1u));
+        post_step_item(ctx, (uint8_t)(row - 1u), dir, 0);
     }
     post_apply_change(ctx, st, before, row, tick);
 }
@@ -470,7 +506,7 @@ void ui_post_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, m
         uint8_t x = ui_gfx_post_count(&ctx->gfx);
         ui_gfx_post_set_all(&ctx->gfx, x >= UI_GFX_POST_TOTAL ? 0 : 1);
     } else {
-        ui_gfx_post_item_toggle(&ctx->gfx, (uint8_t)(row - 1u));
+        post_step_item(ctx, (uint8_t)(row - 1u), 1, 1);
     }
     post_apply_change(ctx, st, before, row, tick);
 }

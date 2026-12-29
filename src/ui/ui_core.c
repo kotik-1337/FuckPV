@@ -401,7 +401,7 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         st->tab = (uint8_t)(tc - 1u);
     fc = ui_focus_count_for(ctx, st->screen, st->tab);
     if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen) {
-        /* T-171: отдельный экран постобработки — 10 строк без скролла. */
+        /* T-240: отдельный экран постобработки — 20 строк, окно 10 со скроллом. */
         fc = UI_POST_ROW_COUNT;
     }
     st->focus_count = fc;
@@ -411,7 +411,7 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         st->focus = (uint16_t)(fc - 1u);
     vr = ui_screen_visible_rows(st);
     if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen)
-        vr = UI_POST_ROW_COUNT;
+        vr = UI_POST_VISIBLE_ROWS;
     if (vr < 2u)
         vr = 2u;
     if (vr > UI_MAX_ROWS)

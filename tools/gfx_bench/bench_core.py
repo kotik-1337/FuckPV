@@ -48,15 +48,42 @@ RESOLUTIONS = {
     "1366x768": 4,
 }
 WINDOW_MODES = ("window", "borderless", "fullscreen")
-QUALITY_VALUES = ("low", "medium", "high")
+QUALITY_VALUES = ("high",)  # T-240: legacy quality fixed high, not variable
 VISIBILITY_VALUES = ("off", "contrast", "presharp", "contrast_presharp")
 OSD_MODES = ("readable", "realistic")
+FX_PCT_FIELDS = (
+    "fx_agc_pct",
+    "fx_vignette_pct",
+    "fx_saturation_pct",
+    "fx_ca_pct",
+    "fx_noise_pct",
+    "fx_snow_pct",
+    "fx_chroma_pct",
+    "fx_ringing_pct",
+    "fx_ghost_pct",
+    "fx_sync_pct",
+    "fx_dirt_pct",
+    "fx_interlace_pct",
+    "fx_motion_blur_pct",
+    "fx_rolling_shut_pct",
+)
+FX_PCT_MIN = 0
+FX_PCT_MAX = 200
+FX_LEGACY_PAIRS = (
+    ("fx_agc", "fx_agc_pct"),
+    ("fx_vignette", "fx_vignette_pct"),
+    ("fx_saturation", "fx_saturation_pct"),
+    ("fx_ca", "fx_ca_pct"),
+)
+CAMERA_FOV_MIN, CAMERA_FOV_MAX = 60, 150
+CAMERA_TILT_MIN, CAMERA_TILT_MAX = 0, 60
 
 # Базовая настройка: значения пресета Performance (T-114) на preset-полях,
+# T-240: quality зафиксирован "high"; link-эффекты 100 % (прежнее поведение),
 # независимые поля — 1920x1080 / window / vsync=0 (замеры всегда без VSync).
 BASE_SETTINGS = {
     "internal_scale_pct": 25,
-    "quality": "medium",
+    "quality": "high",
     "post_enabled": True,
     "post_optics": True,
     "post_vtx": False,
@@ -67,6 +94,20 @@ BASE_SETTINGS = {
     "fx_dither": False,
     "fx_saturation": False,
     "fx_ca": False,
+    "fx_agc_pct": 0,
+    "fx_vignette_pct": 0,
+    "fx_saturation_pct": 0,
+    "fx_ca_pct": 0,
+    "fx_noise_pct": 100,
+    "fx_snow_pct": 100,
+    "fx_chroma_pct": 100,
+    "fx_ringing_pct": 100,
+    "fx_ghost_pct": 100,
+    "fx_sync_pct": 100,
+    "fx_dirt_pct": 100,
+    "fx_interlace_pct": 100,
+    "fx_motion_blur_pct": 100,
+    "fx_rolling_shut_pct": 100,
     "visibility_mode": "contrast_presharp",
     "visibility_contrast_strength": 1.5,
     "visibility_presharp_strength": 1.0,
@@ -76,6 +117,8 @@ BASE_SETTINGS = {
     "hud_scale_pct": 100,
     "osd_alpha_pct": 80,
     "camera_profile": 0,
+    "camera_fov_deg": 110,
+    "camera_tilt_deg": 30,
     "resolution": "1920x1080",
     "window_mode": "window",
     "vsync": False,
@@ -94,6 +137,7 @@ SNAPSHOT_FIELDS = (
     "fx_dither",
     "fx_saturation",
     "fx_ca",
+    *FX_PCT_FIELDS,
     "visibility_mode",
     "visibility_contrast_strength",
     "visibility_presharp_strength",
@@ -103,38 +147,16 @@ SNAPSHOT_FIELDS = (
     "hud_scale_pct",
     "osd_alpha_pct",
     "camera_profile",
+    "camera_fov_deg",
+    "camera_tilt_deg",
     "resolution",
     "window_mode",
     "vsync",
 )
 
-# Короткий лог runs_short.csv: только 23 значения настроек + fps + 4 ключевые
-# метрики. Без vsync (всегда 0), команд, id, повторов, timestamp и статусов.
-SHORT_SETTING_FIELDS = (
-    "internal_scale_pct",
-    "quality",
-    "post_enabled",
-    "post_optics",
-    "post_vtx",
-    "post_grade",
-    "fx_agc",
-    "fx_crt",
-    "fx_vignette",
-    "fx_dither",
-    "fx_saturation",
-    "fx_ca",
-    "visibility_mode",
-    "visibility_contrast_strength",
-    "visibility_presharp_strength",
-    "osd",
-    "hud",
-    "osd_mode",
-    "hud_scale_pct",
-    "osd_alpha_pct",
-    "camera_profile",
-    "resolution",
-    "window_mode",
-)
+# Короткий лог runs_short.csv: все настройки снимка без vsync (всегда 0) +
+# fps + 4 ключевые метрики.
+SHORT_SETTING_FIELDS = tuple(k for k in SNAPSHOT_FIELDS if k != "vsync")
 SHORT_METRIC_FIELDS = ("fps", "mean_ms", "p95_ms", "p99_ms", "max_ms")
 SHORT_COLUMNS = SHORT_SETTING_FIELDS + SHORT_METRIC_FIELDS
 
@@ -153,25 +175,46 @@ POST_FX_BITS = (
 )
 POST_PASS_MASK_ALL = sum(bit for _, bit in POST_PASS_BITS)
 POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
-# Переключаемые настройки постобработки для счётчика UI/бенчмарка `post x/N`:
-# 3 прохода (post_optics/post_vtx/post_grade) + 6 эффектов
-# (fx_agc/fx_crt/fx_vignette/fx_dither/fx_saturation/fx_ca) = 9.
-# post_enabled — общий (master) выключатель: при false счётчик равен 0.
-POST_TOGGLE_FIELDS = tuple(key for key, _ in POST_PASS_BITS) + tuple(
-    key for key, _ in POST_FX_BITS
+# T-240: переключаемые настройки постобработки для счётчика `post x/N`
+# (1:1 с UI): 3 прохода + 16 реализованных эффектов (CRT/dither — bool,
+# 14 эффектов — численные 0..200 %, 0 = ВЫКЛ). FREEZE не реализован и не
+# входит в список. post_enabled — master: при false счётчик равен 0.
+POST_TOGGLE_FIELDS = (
+    "post_optics",
+    "post_vtx",
+    "post_grade",
+    "fx_agc_pct",
+    "fx_crt",
+    "fx_vignette_pct",
+    "fx_dither",
+    "fx_saturation_pct",
+    "fx_ca_pct",
+    "fx_noise_pct",
+    "fx_snow_pct",
+    "fx_chroma_pct",
+    "fx_ringing_pct",
+    "fx_ghost_pct",
+    "fx_sync_pct",
+    "fx_dirt_pct",
+    "fx_interlace_pct",
+    "fx_motion_blur_pct",
+    "fx_rolling_shut_pct",
 )
 POST_TOGGLE_TOTAL = len(POST_TOGGLE_FIELDS)
 POST_COUNT_FORMULA = (
     f"post x/{POST_TOGGLE_TOTAL}: post_enabled=false -> x=0; post_enabled=true -> "
-    "x = число true среди 3 проходов (post_optics, post_vtx, post_grade) и "
-    "6 эффектов (fx_agc, fx_crt, fx_vignette, fx_dither, fx_saturation, fx_ca)"
+    "x = число активных среди 3 проходов (post_optics, post_vtx, post_grade), "
+    "2 bool-эффектов (fx_crt, fx_dither) и 14 численных эффектов "
+    "(fx_agc_pct, fx_vignette_pct, fx_saturation_pct, fx_ca_pct, fx_noise_pct, "
+    "fx_snow_pct, fx_chroma_pct, fx_ringing_pct, fx_ghost_pct, fx_sync_pct, "
+    "fx_dirt_pct, fx_interlace_pct, fx_motion_blur_pct, fx_rolling_shut_pct; >0)"
 )
 
-# 10 самых важных настроек FPS (settings_graphics.json): каждая перебирается
-# по значениям (2-3 значения). VSync принудительно 0 и в матрицу не входит.
+# T-240: ровно 10 самых важных настроек FPS (quality больше не variable:
+# legacy fixed high). motion blur strength заменяет quality в major-наборе и
+# переключает вариант post_optics (motion blur sampling). VSync принудительно 0.
 DIMENSIONS = (
     {"name": "internal_scale_pct", "values": [25, 50, 125]},
-    {"name": "quality", "values": ["low", "medium", "high"]},
     {"name": "resolution", "values": ["1280x720", "1366x768", "1600x900", "1920x1080"]},
     {"name": "window_mode", "values": ["window", "borderless", "fullscreen"]},
     {"name": "post_enabled", "values": [True, False]},
@@ -180,33 +223,25 @@ DIMENSIONS = (
     {"name": "post_grade", "values": [True, False]},
     {"name": "visibility_mode", "values": ["off", "contrast", "contrast_presharp"]},
     {"name": "fx_crt", "values": [True, False]},
+    {"name": "fx_motion_blur_pct", "values": [0, 100, 200]},
 )
 DIMENSION_NAMES = tuple(d["name"] for d in DIMENSIONS)
 DEFAULT_DIMENSION_VALUES = {d["name"]: list(d["values"]) for d in DIMENSIONS}
 
-# 13 наименее важных настроек: не перебираются поштучно, а задаются тремя
-# предустановленными наборами (minor bundles) с разным влиянием на FPS.
-MINOR_SETTING_NAMES = (
-    "fx_agc",
-    "fx_vignette",
-    "fx_dither",
-    "fx_saturation",
-    "fx_ca",
-    "visibility_contrast_strength",
-    "visibility_presharp_strength",
-    "osd",
-    "hud",
-    "osd_mode",
-    "hud_scale_pct",
-    "osd_alpha_pct",
-    "camera_profile",
+# T-240: все оставшиеся настройки (кроме 10 major и фиксированных quality/vsync)
+# управляются тремя minor-наборами.
+FIXED_SETTING_NAMES = ("quality", "vsync")
+MINOR_SETTING_NAMES = tuple(
+    key
+    for key in SNAPSHOT_FIELDS
+    if key not in DIMENSION_NAMES and key not in FIXED_SETTING_NAMES
 )
 
 MINOR_BUNDLES = {
     "light": {
         "description": (
-            "Минимальная нагрузка: все минорные эффекты выключены, visibility strength 0, "
-            "OSD/HUD выключены, HUD 75%, alpha 0%, camera P1 (0)."
+            "Минимальная нагрузка: все минорные эффекты выключены (0 %), visibility strength 0, "
+            "OSD/HUD выключены, HUD 75%, alpha 0%, camera P1 (0), FOV 110/tilt 30."
         ),
         "expected_fps_impact": (
             "Наибольший FPS среди наборов (наименьшая стоимость): нет минорных эффектов "
@@ -219,6 +254,19 @@ MINOR_BUNDLES = {
             "fx_dither": False,
             "fx_saturation": False,
             "fx_ca": False,
+            "fx_agc_pct": 0,
+            "fx_vignette_pct": 0,
+            "fx_saturation_pct": 0,
+            "fx_ca_pct": 0,
+            "fx_noise_pct": 0,
+            "fx_snow_pct": 0,
+            "fx_chroma_pct": 0,
+            "fx_ringing_pct": 0,
+            "fx_ghost_pct": 0,
+            "fx_sync_pct": 0,
+            "fx_dirt_pct": 0,
+            "fx_interlace_pct": 0,
+            "fx_rolling_shut_pct": 0,
             "visibility_contrast_strength": 0.0,
             "visibility_presharp_strength": 0.0,
             "osd": False,
@@ -227,12 +275,15 @@ MINOR_BUNDLES = {
             "hud_scale_pct": 75,
             "osd_alpha_pct": 0,
             "camera_profile": 0,
+            "camera_fov_deg": 110,
+            "camera_tilt_deg": 30,
         },
     },
     "medium": {
         "description": (
-            "Базовый профиль Performance (T-114): минорные эффекты выключены, visibility "
-            "contrast 1.5 / presharp 1.0, OSD/HUD включены (100%/80%, readable), camera P1 (0)."
+            "Базовый профиль Performance (T-114/T-240): внешние эффекты выключены, link-"
+            "эффекты 100 %, visibility contrast 1.5 / presharp 1.0, OSD/HUD включены "
+            "(100%/80%, readable), camera P1 (0), FOV 110/tilt 30."
         ),
         "expected_fps_impact": (
             "Среднее/нейтральное влияние, эталон Performance: OSD/HUD дают умеренную "
@@ -245,6 +296,19 @@ MINOR_BUNDLES = {
             "fx_dither": False,
             "fx_saturation": False,
             "fx_ca": False,
+            "fx_agc_pct": 0,
+            "fx_vignette_pct": 0,
+            "fx_saturation_pct": 0,
+            "fx_ca_pct": 0,
+            "fx_noise_pct": 100,
+            "fx_snow_pct": 100,
+            "fx_chroma_pct": 100,
+            "fx_ringing_pct": 100,
+            "fx_ghost_pct": 100,
+            "fx_sync_pct": 100,
+            "fx_dirt_pct": 100,
+            "fx_interlace_pct": 100,
+            "fx_rolling_shut_pct": 100,
             "visibility_contrast_strength": 1.5,
             "visibility_presharp_strength": 1.0,
             "osd": True,
@@ -253,18 +317,21 @@ MINOR_BUNDLES = {
             "hud_scale_pct": 100,
             "osd_alpha_pct": 80,
             "camera_profile": 0,
+            "camera_fov_deg": 110,
+            "camera_tilt_deg": 30,
         },
     },
     "heavy": {
         "description": (
-            "Максимальная нагрузка: включены все минорные эффекты (AGC/vignette/dither/"
-            "saturation/CA), visibility 2.0/2.0, OSD/HUD включены (125%/100%), camera P5 (4)."
+            "Максимальная нагрузка: все минорные эффекты на 200 % (AGC/vignette/saturation/"
+            "CA/dither и link-эффекты), visibility 2.0/2.0, OSD/HUD включены (125%/100%), "
+            "camera P5 (4), FOV 150/tilt 45."
         ),
         "expected_fps_impact": (
             "Наименьший FPS среди наборов (наибольшая стоимость): CA/dither/saturation/AGC/"
-            "vignette добавляют выборки и ALU в post_optics/post_vtx/post_grade, HUD 125% "
-            "и alpha 100% увеличивают fill-rate UI/OSD; на 9600 GT 1080p ожидаемо несколько "
-            "мс потери относительно medium (по T-115/T-116/T-118)."
+            "vignette и link-эффекты добавляют выборки и ALU в post_optics/post_vtx/post_grade, "
+            "HUD 125% и alpha 100% увеличивают fill-rate UI/OSD; на 9600 GT 1080p ожидаемо "
+            "несколько мс потери относительно medium (по T-115/T-116/T-118/T-240)."
         ),
         "values": {
             "fx_agc": True,
@@ -272,6 +339,19 @@ MINOR_BUNDLES = {
             "fx_dither": True,
             "fx_saturation": True,
             "fx_ca": True,
+            "fx_agc_pct": 200,
+            "fx_vignette_pct": 200,
+            "fx_saturation_pct": 200,
+            "fx_ca_pct": 200,
+            "fx_noise_pct": 200,
+            "fx_snow_pct": 200,
+            "fx_chroma_pct": 200,
+            "fx_ringing_pct": 200,
+            "fx_ghost_pct": 200,
+            "fx_sync_pct": 200,
+            "fx_dirt_pct": 200,
+            "fx_interlace_pct": 200,
+            "fx_rolling_shut_pct": 200,
             "visibility_contrast_strength": 2.0,
             "visibility_presharp_strength": 2.0,
             "osd": True,
@@ -280,6 +360,8 @@ MINOR_BUNDLES = {
             "hud_scale_pct": 125,
             "osd_alpha_pct": 100,
             "camera_profile": 4,
+            "camera_fov_deg": 150,
+            "camera_tilt_deg": 45,
         },
     },
 }
@@ -301,11 +383,11 @@ BUILTIN_PLANS = {
         "plan_id": "full",
         "description": (
             "Расширенный, но ограниченный план: полный фактор 4 ключевых измерений "
-            "(internal_scale_pct x quality x window_mode x resolution = 108) + OAT-перебор "
-            "остальных 6 важных настроек (7 вариаций) для каждого из 3 minor-наборов: "
-            "(108 + 7) x 3 = 345 конфигураций."
+            "(internal_scale_pct x resolution x window_mode x post_enabled = 72) + "
+            "OAT-перебор остальных 6 важных настроек (8 вариаций) для каждого из 3 "
+            "minor-наборов: (72 + 8) x 3 = 240 конфигураций."
         ),
-        "factorial": ["internal_scale_pct", "quality", "window_mode", "resolution"],
+        "factorial": ["internal_scale_pct", "resolution", "window_mode", "post_enabled"],
         "sweep_rest": True,
         "bundles": list(DEFAULT_MINOR_BUNDLES),
     },
@@ -363,11 +445,35 @@ def _canonical(obj) -> str:
     return json.dumps(obj, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
 
 
+def _sync_legacy_pairs(values: dict) -> None:
+    """Согласовать старые bool fx_* и новые fx_*_pct только в явно заданных
+    полях: bool -> 100/0 %, pct -> bool(pct > 0)."""
+    for bool_key, pct_key in FX_LEGACY_PAIRS:
+        has_b = bool_key in values
+        has_p = pct_key in values
+        if has_p and not has_b:
+            values[bool_key] = int(values[pct_key]) > 0
+        elif has_b and not has_p:
+            values[pct_key] = 100 if bool(values[bool_key]) else 0
+
+
 def normalize_settings(overrides: dict | None = None) -> dict:
-    """Полный снимок настроек: база + переопределения, vsync=false, порядок полей."""
+    """Полный снимок настроек: база + переопределения, vsync=false, quality=high,
+    согласование legacy bool fx_* с fx_*_pct, порядок полей."""
     merged = dict(BASE_SETTINGS)
-    if overrides:
-        merged.update(overrides)
+    src = dict(overrides or {})
+    merged.update(src)
+    # T-240: legacy quality always fixed high (old overrides ignored).
+    merged["quality"] = "high"
+    # Если задан только один из пары (legacy bool fx_* / новый fx_*_pct),
+    # вывести второй: bool -> 100/0 %, pct -> bool(pct > 0).
+    for bool_key, pct_key in FX_LEGACY_PAIRS:
+        has_b = bool_key in src
+        has_p = pct_key in src
+        if has_p and not has_b:
+            merged[bool_key] = int(merged[pct_key]) > 0
+        elif has_b and not has_p:
+            merged[pct_key] = 100 if bool(merged[bool_key]) else 0
     merged["vsync"] = False
     validate_settings(merged)
     merged["resolution_idx"] = RESOLUTIONS[merged["resolution"]]
@@ -388,7 +494,7 @@ def validate_settings(settings: dict) -> None:
     if isinstance(scale, bool) or not isinstance(scale, int) or not 25 <= scale <= 200:
         raise ValueError("internal_scale_pct must be int 25..200")
     if settings["quality"] not in QUALITY_VALUES:
-        raise ValueError(f"bad quality: {settings['quality']!r}")
+        raise ValueError(f"bad quality: {settings['quality']!r} (fixed 'high')")
     for key in (
         "post_enabled",
         "post_optics",
@@ -406,6 +512,10 @@ def validate_settings(settings: dict) -> None:
     ):
         if not isinstance(settings[key], bool):
             raise ValueError(f"{key} must be bool")
+    for key in FX_PCT_FIELDS:
+        val = settings[key]
+        if isinstance(val, bool) or not isinstance(val, int) or not FX_PCT_MIN <= val <= FX_PCT_MAX:
+            raise ValueError(f"{key} must be int {FX_PCT_MIN}..{FX_PCT_MAX}")
     if settings["visibility_mode"] not in VISIBILITY_VALUES:
         raise ValueError(f"bad visibility_mode: {settings['visibility_mode']!r}")
     for key in ("visibility_contrast_strength", "visibility_presharp_strength"):
@@ -424,6 +534,12 @@ def validate_settings(settings: dict) -> None:
     camera = settings["camera_profile"]
     if isinstance(camera, bool) or not isinstance(camera, int) or not 0 <= camera <= 4:
         raise ValueError("camera_profile must be int 0..4")
+    fov = settings["camera_fov_deg"]
+    if isinstance(fov, bool) or not isinstance(fov, int) or not CAMERA_FOV_MIN <= fov <= CAMERA_FOV_MAX:
+        raise ValueError(f"camera_fov_deg must be int {CAMERA_FOV_MIN}..{CAMERA_FOV_MAX}")
+    tilt = settings["camera_tilt_deg"]
+    if isinstance(tilt, bool) or not isinstance(tilt, int) or not CAMERA_TILT_MIN <= tilt <= CAMERA_TILT_MAX:
+        raise ValueError(f"camera_tilt_deg must be int {CAMERA_TILT_MIN}..{CAMERA_TILT_MAX}")
     if settings["resolution"] not in RESOLUTIONS:
         raise ValueError(f"bad resolution: {settings['resolution']!r}")
     if settings["window_mode"] not in WINDOW_MODES:
@@ -435,11 +551,15 @@ def post_passes_mask(settings: dict) -> int:
 
 
 def post_effects_mask(settings: dict) -> int:
-    return sum(bit for key, bit in POST_FX_BITS if settings[key])
+    """Legacy-маска RR__POST_FX_* (6 бит), согласованная с fx_*_pct в снимке."""
+    mask = sum(bit for key, bit in POST_FX_BITS if settings[key])
+    return mask
 
 
 def post_count_from_masks(post_enabled, passes_mask, effects_mask) -> int:
-    """Счётчик `post x/N` по master-флагу и битовым маскам проходов/эффектов."""
+    """Legacy-счётчик по master и старым 6-битным маскам (fallback для
+    вывода без gfx_post_count). В новом выводе mt_app передаёт готовый
+    gfx_post_count (19 элементов UI), см. parse_mt_app_output."""
     if not post_enabled:
         return 0
     passes = int(passes_mask or 0) & POST_PASS_MASK_ALL
@@ -474,26 +594,26 @@ def post_summary(settings: dict) -> dict:
 
 
 def settings_graphics_document(settings: dict) -> dict:
-    """Полный документ settings_graphics.json схемы T-114 (format_version 1)."""
+    """Полный документ settings_graphics.json схемы T-114/T-240 (format_version 1)."""
     s = normalize_settings(settings)
-    return {
-        "$schema": SETTINGS_SCHEMA,
-        "format_version": 1,
-        "preset": "custom",
-        "base_preset": "performance",
-        "settings": {
-            "internal_scale_pct": int(s["internal_scale_pct"]),
-            "quality": s["quality"],
-            "post_enabled": bool(s["post_enabled"]),
-            "post_optics": bool(s["post_optics"]),
-            "post_vtx": bool(s["post_vtx"]),
-            "post_grade": bool(s["post_grade"]),
-            "fx_agc": bool(s["fx_agc"]),
-            "fx_crt": bool(s["fx_crt"]),
-            "fx_vignette": bool(s["fx_vignette"]),
-            "fx_dither": bool(s["fx_dither"]),
-            "fx_saturation": bool(s["fx_saturation"]),
-            "fx_ca": bool(s["fx_ca"]),
+    doc_settings = {
+        "internal_scale_pct": int(s["internal_scale_pct"]),
+        "quality": "high",
+        "post_enabled": bool(s["post_enabled"]),
+        "post_optics": bool(s["post_optics"]),
+        "post_vtx": bool(s["post_vtx"]),
+        "post_grade": bool(s["post_grade"]),
+        "fx_agc": bool(s["fx_agc"]),
+        "fx_crt": bool(s["fx_crt"]),
+        "fx_vignette": bool(s["fx_vignette"]),
+        "fx_dither": bool(s["fx_dither"]),
+        "fx_saturation": bool(s["fx_saturation"]),
+        "fx_ca": bool(s["fx_ca"]),
+    }
+    for key in FX_PCT_FIELDS:
+        doc_settings[key] = int(s[key])
+    doc_settings.update(
+        {
             "visibility_mode": s["visibility_mode"],
             "visibility_contrast_strength": float(s["visibility_contrast_strength"]),
             "visibility_presharp_strength": float(s["visibility_presharp_strength"]),
@@ -503,11 +623,20 @@ def settings_graphics_document(settings: dict) -> dict:
             "hud_scale_pct": int(s["hud_scale_pct"]),
             "osd_alpha_pct": int(s["osd_alpha_pct"]),
             "camera_profile": int(s["camera_profile"]),
+            "camera_fov_deg": int(s["camera_fov_deg"]),
+            "camera_tilt_deg": int(s["camera_tilt_deg"]),
             "resolution": s["resolution"],
             "resolution_idx": RESOLUTIONS[s["resolution"]],
             "window_mode": s["window_mode"],
             "vsync": False,
-        },
+        }
+    )
+    return {
+        "$schema": SETTINGS_SCHEMA,
+        "format_version": 1,
+        "preset": "custom",
+        "base_preset": "performance",
+        "settings": doc_settings,
     }
 
 
@@ -693,7 +822,9 @@ def _plan_from_spec(spec: dict) -> dict:
             merged = dict(base)
             if bundle_name is not None:
                 merged.update(MINOR_BUNDLES[bundle_name]["values"])
-            merged.update(raw_settings)
+            explicit_settings = dict(raw_settings)
+            _sync_legacy_pairs(explicit_settings)
+            merged.update(explicit_settings)
             snap = normalize_settings(merged)
             if cid in used_ids:
                 raise ValueError(f"duplicate config_id: {cid}")
@@ -1118,7 +1249,14 @@ def parse_mt_app_output(
             "gfx_osd_alpha": _to_int(ok_kv.get("gfx_osd_alpha")),
             "gfx_camera": _to_int(ok_kv.get("gfx_camera")),
         }
-        if (
+        reported_post_count = _to_int(ok_kv.get("gfx_post_count"))
+        reported_post_total = _to_int(ok_kv.get("gfx_post_total"))
+        if reported_post_count is not None:
+            total = reported_post_total if reported_post_total else POST_TOGGLE_TOTAL
+            ok["gfx_post_count"] = reported_post_count
+            ok["gfx_post_total"] = total
+            ok["gfx_post_label"] = f"post {reported_post_count}/{total}"
+        elif (
             ok.get("gfx_post") is not None
             and ok.get("gfx_passes") is not None
             and ok.get("gfx_effects") is not None

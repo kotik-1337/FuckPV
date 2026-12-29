@@ -7,14 +7,20 @@
 
 typedef struct {
     uint8_t internal_scale_pct;
-    uint8_t quality;
     uint8_t post_enabled;
     uint8_t post_passes;
-    uint8_t post_effects;
+    uint8_t post_effects; /* CRT/dither bool-биты; остальные синхронизируются */
+    uint8_t fx_pct[UI_GFX_FX_PCT_COUNT];
     uint8_t vis_mode;
     float vis_contrast;
     float vis_presharp;
 } ui_gfx_preset_values_t;
+
+#define FX_DEFAULT_LINK 100u
+#define PRESET_PCT(agc, vig, sat, ca)                                                              \
+    { (agc), (vig), (sat), (ca), FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK,                \
+      FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK,         \
+      FX_DEFAULT_LINK, FX_DEFAULT_LINK }
 
 /* Общие для всех пресетов пользовательские значения OSD/HUD/камеры. */
 static const uint8_t k_common_osd = 1u;
@@ -31,31 +37,30 @@ static const uint8_t k_common_camera = 0u;
  * (виньетка+AGC), Ultra/True — только вручную, True = SSAA 1.25x. */
 static const ui_gfx_preset_values_t k_presets[7] = {
     /* Performance */
-    {25u, 1u, 1u, (uint8_t)(UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_GRADE), 0u,
-     UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
+    {25u, 1u, (uint8_t)(UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_GRADE), 0u,
+     PRESET_PCT(0u, 0u, 0u, 0u), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
     /* Competitive */
-    {30u, 1u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
-     (uint8_t)(UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_VIGNETTE), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f,
-     1.0f},
+    {30u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, 0u, PRESET_PCT(100u, 100u, 0u, 0u),
+     UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
     /* Balanced */
-    {35u, 1u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
-     (uint8_t)(UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |
-               UI_GFX_POST_FX_SATURATION),
-     UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
+    {35u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, (uint8_t)UI_GFX_POST_FX_DITHER,
+     PRESET_PCT(100u, 100u, 100u, 0u), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
     /* Quality */
-    {40u, 1u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
-     (uint8_t)(UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |
-               UI_GFX_POST_FX_SATURATION),
-     UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
-    /* High: полный FPV-пост без scanlines/CRT (quality HIGH -> CA/dither) */
-    {50u, 2u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
-     (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CRT), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
+    {40u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, (uint8_t)UI_GFX_POST_FX_DITHER,
+     PRESET_PCT(100u, 100u, 100u, 0u), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
+    /* High: полный FPV-пост без scanlines/CRT */
+    {50u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, (uint8_t)UI_GFX_POST_FX_DITHER,
+     PRESET_PCT(100u, 100u, 100u, 100u), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
     /* Ultra: 100 % nominal + полный пост + CRT/scanlines */
-    {100u, 2u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, (uint8_t)UI_GFX_POST_FX_ALL, UI_GFX_VIS_OFF, 1.5f,
-     1.0f},
+    {100u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
+     (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER), PRESET_PCT(100u, 100u, 100u, 100u),
+     UI_GFX_VIS_OFF, 1.5f, 1.0f},
     /* True: SSAA 1.25x (internal_scale_pct=125) + полный пост */
-    {125u, 2u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, (uint8_t)UI_GFX_POST_FX_ALL, UI_GFX_VIS_OFF, 1.5f,
-     1.0f}};
+    {125u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL,
+     (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER), PRESET_PCT(100u, 100u, 100u, 100u),
+     UI_GFX_VIS_OFF, 1.5f, 1.0f}};
+
+static void post_sync_effect_bits(ui_gfx_settings *io);
 
 static int preset_index_valid(uint8_t preset) {
     return preset < 7u;
@@ -82,10 +87,12 @@ int ui_gfx_preset_values(uint8_t preset, ui_gfx_settings *out) {
     out->preset = preset;
     out->base_preset = preset;
     out->internal_scale_pct = p->internal_scale_pct;
-    out->quality = p->quality;
+    out->quality = 2u; /* T-240: legacy, to remove — всегда high */
     out->post_enabled = p->post_enabled;
     out->post_passes = p->post_passes;
     out->post_effects = p->post_effects;
+    memcpy(out->fx_pct, p->fx_pct, sizeof(out->fx_pct));
+    post_sync_effect_bits(out);
     out->vis_mode = p->vis_mode;
     out->vis_contrast = p->vis_contrast;
     out->vis_presharp = p->vis_presharp;
@@ -137,9 +144,10 @@ static int strength_eq(float a, float b) {
 int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *b) {
     if (!a || !b)
         return 0;
-    return a->internal_scale_pct == b->internal_scale_pct && a->quality == b->quality &&
+    return a->internal_scale_pct == b->internal_scale_pct &&
            a->post_enabled == b->post_enabled && a->post_passes == b->post_passes &&
-           a->post_effects == b->post_effects && a->vis_mode == b->vis_mode &&
+           a->post_effects == b->post_effects &&
+           memcmp(a->fx_pct, b->fx_pct, sizeof(a->fx_pct)) == 0 && a->vis_mode == b->vis_mode &&
            strength_eq(a->vis_contrast, b->vis_contrast) &&
            strength_eq(a->vis_presharp, b->vis_presharp) && a->osd == b->osd &&
            /* T-176: HUD в полёте — настройка «Интерфейса», не входит в пресет. */
@@ -171,7 +179,24 @@ static float clamp_strength(float v, float def) {
     return v;
 }
 
+/* T-240: legacy-биты post_effects для AGC/vignette/saturation/CA зеркалят
+ * fx_pct > 0; CRT/dither остаются bool-битами. */
+static void post_sync_effect_bits(ui_gfx_settings *io) {
+    uint8_t e = (uint8_t)(io->post_effects &
+                          (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER));
+    if (io->fx_pct[UI_GFX_FX_AGC_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_AGC;
+    if (io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
+    if (io->fx_pct[UI_GFX_FX_SATURATION_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_SATURATION;
+    if (io->fx_pct[UI_GFX_FX_CA_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_CA;
+    io->post_effects = e;
+}
+
 void ui_gfx_clamp(ui_gfx_settings *io) {
+    uint8_t i;
     if (!io)
         return;
     if (io->preset >= UI_GFX_PRESET_COUNT)
@@ -182,17 +207,33 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
         io->internal_scale_pct = UI_GFX_SCALE_MIN;
     if (io->internal_scale_pct > UI_GFX_SCALE_MAX)
         io->internal_scale_pct = UI_GFX_SCALE_MAX;
-    if (io->quality >= UI_GFX_QUALITY_COUNT)
-        io->quality = 1u;
+    io->quality = 2u; /* T-240: legacy, to remove — фиксировано high */
     io->post_enabled = io->post_enabled ? 1u : 0u;
     io->post_passes &= (uint8_t)UI_GFX_POST_PASS_ALL;
     io->post_effects &= (uint8_t)UI_GFX_POST_FX_ALL;
-    /* T-171: канонизация общего выключателя: ВЫКЛ = все 9 элементов выключены;
-     * включённый общий при 0 элементов эффективно ВЫКЛ (NO_POST). */
+    for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++) {
+        if (io->fx_pct[i] > (uint8_t)UI_GFX_FX_PCT_MAX)
+            io->fx_pct[i] = (uint8_t)UI_GFX_FX_PCT_MAX;
+    }
+    /* Совместимость со старыми bool-битами: бит задан, а сила 0 -> 100 %. */
+    if ((io->post_effects & UI_GFX_POST_FX_AGC) && io->fx_pct[UI_GFX_FX_AGC_IDX] == 0u)
+        io->fx_pct[UI_GFX_FX_AGC_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+    if ((io->post_effects & UI_GFX_POST_FX_VIGNETTE) &&
+        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 0u)
+        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+    if ((io->post_effects & UI_GFX_POST_FX_SATURATION) &&
+        io->fx_pct[UI_GFX_FX_SATURATION_IDX] == 0u)
+        io->fx_pct[UI_GFX_FX_SATURATION_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+    if ((io->post_effects & UI_GFX_POST_FX_CA) && io->fx_pct[UI_GFX_FX_CA_IDX] == 0u)
+        io->fx_pct[UI_GFX_FX_CA_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+    post_sync_effect_bits(io);
+    /* T-240: канонизация общего выключателя: ВЫКЛ = все 19 элементов
+     * выключены (включая силы); включённый общий при 0 элементов -> ВЫКЛ. */
     if (!io->post_enabled) {
         io->post_passes = 0u;
         io->post_effects = 0u;
-    } else if ((uint8_t)(io->post_passes | io->post_effects) == 0u) {
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
+    } else if (ui_gfx_post_count(io) == 0u) {
         io->post_enabled = 0u;
     }
     if (io->vis_mode >= UI_GFX_VIS_COUNT)
@@ -243,15 +284,70 @@ void ui_gfx_normalize(ui_gfx_settings *io) {
 
 static const uint8_t k_post_pass_bits[3] = {UI_GFX_POST_PASS_OPTICS, UI_GFX_POST_PASS_VTX,
                                             UI_GFX_POST_PASS_GRADE};
-static const uint8_t k_post_fx_bits[6] = {UI_GFX_POST_FX_AGC,      UI_GFX_POST_FX_CRT,
-                                          UI_GFX_POST_FX_VIGNETTE, UI_GFX_POST_FX_DITHER,
-                                          UI_GFX_POST_FX_SATURATION, UI_GFX_POST_FX_CA};
-static const char *const k_post_item_keys[9] = {
-    "gfx.post_optics", "gfx.post_vtx",      "gfx.post_grade",    "gfx.fx_agc", "gfx.fx_crt",
-    "gfx.fx_vignette", "gfx.fx_dither",     "gfx.fx_saturation", "gfx.fx_ca"};
+static const uint8_t k_post_bool_bits[UI_GFX_POST_TOTAL] = {
+    0u, 0u, 0u, 0u, UI_GFX_POST_FX_CRT, 0u, UI_GFX_POST_FX_DITHER, 0u, 0u, 0u,
+    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+/* Индекс в fx_pct для числовых элементов; 0xFF — не числовой. */
+static const uint8_t k_post_item_pct[UI_GFX_POST_TOTAL] = {
+    0xFFu,
+    0xFFu,
+    0xFFu,
+    (uint8_t)UI_GFX_FX_AGC_IDX,
+    0xFFu,
+    (uint8_t)UI_GFX_FX_VIGNETTE_IDX,
+    0xFFu,
+    (uint8_t)UI_GFX_FX_SATURATION_IDX,
+    (uint8_t)UI_GFX_FX_CA_IDX,
+    (uint8_t)UI_GFX_FX_NOISE_IDX,
+    (uint8_t)UI_GFX_FX_SNOW_IDX,
+    (uint8_t)UI_GFX_FX_CHROMA_IDX,
+    (uint8_t)UI_GFX_FX_RINGING_IDX,
+    (uint8_t)UI_GFX_FX_GHOST_IDX,
+    (uint8_t)UI_GFX_FX_SYNC_IDX,
+    (uint8_t)UI_GFX_FX_DIRT_IDX,
+    (uint8_t)UI_GFX_FX_INTERLACE_IDX,
+    (uint8_t)UI_GFX_FX_MOTION_BLUR_IDX,
+    (uint8_t)UI_GFX_FX_ROLLING_SHUT_IDX};
+static const char *const k_post_item_keys[UI_GFX_POST_TOTAL] = {
+    "gfx.post_optics",     "gfx.post_vtx",       "gfx.post_grade",
+    "gfx.fx_agc",          "gfx.fx_crt",         "gfx.fx_vignette",
+    "gfx.fx_dither",       "gfx.fx_saturation",  "gfx.fx_ca",
+    "gfx.fx_noise",        "gfx.fx_snow",        "gfx.fx_chroma",
+    "gfx.fx_ringing",      "gfx.fx_ghost",       "gfx.fx_sync",
+    "gfx.fx_dirt",         "gfx.fx_interlace",   "gfx.fx_motion_blur",
+    "gfx.fx_rolling_shut"};
 
 const char *ui_gfx_post_item_key(uint8_t idx) {
     return idx < UI_GFX_POST_TOTAL ? k_post_item_keys[idx] : "";
+}
+
+int ui_gfx_post_item_numeric(uint8_t idx) {
+    return idx < UI_GFX_POST_TOTAL && k_post_item_pct[idx] != 0xFFu;
+}
+
+uint8_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx) {
+    uint8_t pi;
+    if (!s || idx >= UI_GFX_POST_TOTAL)
+        return 0u;
+    pi = k_post_item_pct[idx];
+    if (pi == 0xFFu)
+        return 0u;
+    return s->fx_pct[pi];
+}
+
+void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint8_t pct) {
+    uint8_t pi;
+    if (!io || idx >= UI_GFX_POST_TOTAL)
+        return;
+    pi = k_post_item_pct[idx];
+    if (pi == 0xFFu)
+        return;
+    if (pct > (uint8_t)UI_GFX_FX_PCT_MAX)
+        pct = (uint8_t)UI_GFX_FX_PCT_MAX;
+    io->fx_pct[pi] = pct;
+    if (pct > 0u)
+        io->post_enabled = 1u;
+    post_sync_effect_bits(io);
 }
 
 int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
@@ -259,7 +355,11 @@ int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
         return 0;
     if (idx < 3u)
         return (s->post_passes & k_post_pass_bits[idx]) ? 1 : 0;
-    return (s->post_effects & k_post_fx_bits[idx - 3u]) ? 1 : 0;
+    if (k_post_item_pct[idx] != 0xFFu)
+        return s->fx_pct[k_post_item_pct[idx]] > 0u ? 1 : 0;
+    if (k_post_bool_bits[idx] != 0u)
+        return (s->post_effects & k_post_bool_bits[idx]) ? 1 : 0;
+    return 0;
 }
 
 uint8_t ui_gfx_post_count(const ui_gfx_settings *s) {
@@ -271,9 +371,13 @@ uint8_t ui_gfx_post_count(const ui_gfx_settings *s) {
         if (s->post_passes & k_post_pass_bits[i])
             n++;
     }
-    for (i = 0u; i < 6u; i++) {
-        if (s->post_effects & k_post_fx_bits[i])
+    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+        if (k_post_item_pct[i] != 0xFFu) {
+            if (s->fx_pct[k_post_item_pct[i]] > 0u)
+                n++;
+        } else if (k_post_bool_bits[i] != 0u && (s->post_effects & k_post_bool_bits[i]) != 0u) {
             n++;
+        }
     }
     return n;
 }
@@ -282,7 +386,7 @@ uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s) {
     uint8_t n = ui_gfx_post_count(s);
     if (n == 0u)
         return UI_GFX_POST_MASTER_OFF;
-    if (n >= UI_GFX_POST_TOTAL)
+    if (n >= (uint8_t)UI_GFX_POST_TOTAL)
         return UI_GFX_POST_MASTER_ON;
     return UI_GFX_POST_MASTER_PARTIAL;
 }
@@ -293,11 +397,14 @@ void ui_gfx_post_set_all(ui_gfx_settings *io, int on) {
     if (on) {
         io->post_enabled = 1u;
         io->post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
-        io->post_effects = (uint8_t)UI_GFX_POST_FX_ALL;
+        io->post_effects = (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER);
+        memset(io->fx_pct, (int)UI_GFX_FX_PCT_DEFAULT, sizeof(io->fx_pct));
+        post_sync_effect_bits(io);
     } else {
         io->post_enabled = 0u;
         io->post_passes = 0u;
         io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
     }
 }
 
@@ -305,25 +412,31 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
     uint8_t bit;
     if (!io || idx >= UI_GFX_POST_TOTAL)
         return;
-    /* Неканонический вход (master OFF с битами): считаем все 9 выключенными. */
+    /* Неканонический вход (master OFF с битами): считаем все 19 выключенными. */
     if (!io->post_enabled) {
         io->post_passes = 0u;
         io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
     }
     if (idx < 3u) {
         bit = k_post_pass_bits[idx];
         io->post_passes ^= bit;
-    } else {
-        bit = k_post_fx_bits[idx - 3u];
-        io->post_effects ^= bit;
-        /* CRT/scanlines отображаются только при rr_quality HIGH. */
-        if (idx == 4u && (io->post_effects & bit) && io->quality < 2u)
-            io->quality = 2u;
+    } else if (k_post_item_pct[idx] != 0xFFu) {
+        uint8_t pi = k_post_item_pct[idx];
+        if (io->fx_pct[pi] == 0u)
+            io->fx_pct[pi] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+        else
+            io->fx_pct[pi] = 0u;
+    } else if (k_post_bool_bits[idx] != 0u) {
+        io->post_effects ^= k_post_bool_bits[idx];
     }
-    io->post_enabled = (uint8_t)(((io->post_passes | io->post_effects) != 0u) ? 1u : 0u);
-    if (!io->post_enabled) {
+    post_sync_effect_bits(io);
+    io->post_enabled = 1u;
+    if (ui_gfx_post_count(io) == 0u) {
+        io->post_enabled = 0u;
         io->post_passes = 0u;
         io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
     }
 }
 
@@ -501,7 +614,11 @@ int ui_gfx_window_mode_parse(const char *s, uint8_t *idx) {
     return 0;
 }
 
+/* T-240: quality — legacy, to remove. В рабочем приложении всегда high;
+ * функции имени/парсинга оставлены только для чтения старых файлов. */
 const char *ui_gfx_quality_name(uint8_t quality) {
+    if (quality == 2u)
+        return "high";
     switch (quality % UI_GFX_QUALITY_COUNT) {
     case 0u:
         return "low";

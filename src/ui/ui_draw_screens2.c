@@ -96,7 +96,7 @@ const char *ui_post_row_title_key(uint16_t row) {
     return "";
 }
 
-/* T-171: строка состояния постобработки: ВЫКЛ (0/9), ВКЛ (9/9), [x/9]. */
+/* T-240: строка состояния постобработки: ВЫКЛ (0/19), ВКЛ (19/19), [x/19]. */
 static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
     uint8_t n = ui_gfx_post_count(&ctx->gfx);
     uint8_t ms = ui_gfx_post_master_state(&ctx->gfx);
@@ -106,14 +106,14 @@ static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
         return;
     if (ms == UI_GFX_POST_MASTER_OFF) {
         ui_s2_cat(buf, cap, ui_tr(ctx, "set.off"));
-        ui_s2_cat(buf, cap, " (0/9)");
+        ui_s2_cat(buf, cap, " (0/19)");
     } else if (ms == UI_GFX_POST_MASTER_ON) {
         ui_s2_cat(buf, cap, ui_tr(ctx, "set.on"));
-        ui_s2_cat(buf, cap, " (9/9)");
+        ui_s2_cat(buf, cap, " (19/19)");
     } else {
         ui_s2_cat(buf, cap, "[");
         ui_s2_cat_int(buf, cap, (int32_t)n);
-        ui_s2_cat(buf, cap, "/9]");
+        ui_s2_cat(buf, cap, "/19]");
     }
 }
 
@@ -277,29 +277,29 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         }
         break;
-    case 6: /* T-171: отдельный экран «Постобработка» (10 строк). */
+    case 6: /* T-240: отдельный экран «Постобработка» (20 строк: master + 19). */
         meta->arrows = 1;
-        switch (row) {
-        case 0:
+        if (row == 0u) {
             ui_post_state_str(ctx, buf, cap);
             meta->tip_key = "gfx.post_master_tip";
-            break;
-        case 1:
-        case 2:
-        case 3:
-        case 4:
-        case 5:
-        case 6:
-        case 7:
-        case 8:
-        case 9:
-            ui_s2_cat(buf, cap,
-                      ui_tr(ctx, ui_gfx_post_item_get(&ctx->gfx, (uint8_t)(row - 1u)) ? "set.on"
-                                                                                        : "set.off"));
-            break;
-        default:
+        } else if (row <= UI_GFX_POST_TOTAL) {
+            uint8_t idx = (uint8_t)(row - 1u);
+            if (ui_gfx_post_item_numeric(idx)) {
+                uint8_t pct = ctx->gfx.post_enabled ? ui_gfx_post_item_pct(&ctx->gfx, idx) : 0u;
+                meta->tip_key = "gfx.fx_pct_tip";
+                if (pct == 0u) {
+                    ui_s2_cat(buf, cap, ui_tr(ctx, "set.off"));
+                } else {
+                    ui_s2_cat_int(buf, cap, (int32_t)pct);
+                    ui_s2_cat(buf, cap, " %");
+                }
+            } else {
+                meta->tip_key = (idx == 4u || idx == 6u) ? "gfx.fx_bool_tip" : NULL;
+                ui_s2_cat(buf, cap,
+                          ui_tr(ctx, ui_gfx_post_item_get(&ctx->gfx, idx) ? "set.on" : "set.off"));
+            }
+        } else {
             meta->arrows = 0;
-            break;
         }
         break;
     case 2: {
@@ -1015,11 +1015,14 @@ draw_banner:
 /* T-171: отдельный экран «Постобработка» (внутри UI_SCREEN_SETTINGS, tab 1 →
  * подэкран; публичный enum экранов не меняется). */
 static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
-    static const char *keys[4] = {"↑↓", "←→", "Enter", "Esc"};
-    static const char *labels[4] = {"hint.select", "hint.value", "hint.confirm", "hint.back"};
+    static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
+    static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
+                                    "hint.back"};
     char title[96];
     char state[64];
     int i;
+    float row_y = 146.0f;
+    int visible = (int)st->visible_rows;
     ui_d_header(ctx, st, "gfx.post_title", NULL, "L RU/EN");
     ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
     title[0] = '\0';
@@ -1028,13 +1031,25 @@ static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_fr
     ui_post_state_str(ctx, state, sizeof(state));
     ui_s2_cat(title, sizeof(title), state);
     ui_d_text(ctx, 92.0f, 116.0f, title, 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
-    for (i = 0; i < (int)UI_POST_ROW_COUNT; i++) {
-        ui_draw_setting_row(ctx, st, 6, (uint16_t)i, 92.0f, 146.0f + (float)i * 44.0f, 600.0f,
+    if (visible < 2)
+        visible = 2;
+    if (visible > (int)UI_POST_VISIBLE_ROWS)
+        visible = (int)UI_POST_VISIBLE_ROWS;
+    for (i = 0; i < visible; i++) {
+        int row = (int)st->scroll + i;
+        if (row >= (int)UI_POST_ROW_COUNT)
+            break;
+        ui_draw_setting_row(ctx, st, 6, (uint16_t)row, 92.0f, row_y + (float)i * 44.0f, 600.0f,
                             44.0f);
+    }
+    if ((int)UI_POST_ROW_COUNT > visible) {
+        ui_d_scrollbar(ctx, 700.0f, row_y, 16.0f, (float)visible * 44.0f, st->scroll,
+                       (uint16_t)visible, (uint16_t)UI_POST_ROW_COUNT, 0x3A00u,
+                       UI_SCROLL_SETTINGS);
     }
     (void)ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, "gfx.post_note_title"),
                         ui_tr(ctx, "gfx.post_note"));
-    ui_d_hintbar(ctx, st, in, keys, labels, 4);
+    ui_d_hintbar(ctx, st, in, keys, labels, 5);
 }
 
 void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
