@@ -422,13 +422,17 @@ void ui_post_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1120u, 1u, tick);
 }
 
-/* Общий переключатель (строка 0) — tri-state 0/N, N/N, [x/N].
+/* Общий переключатель (строка 0) — счётчик [x/19].
  * Семантика LEFT/RIGHT/подтверждения:
- *   RIGHT    — включить все 9 (если ещё не все); ВКЛ остаётся ВКЛ;
- *   LEFT     — выключить все 9 (если что-то включено); ВЫКЛ остаётся ВЫКЛ;
- *   CONFIRM  — переключить: ВКЛ -> ВЫКЛ, ВЫКЛ/[x/N] -> ВКЛ.
- * Индивидуальные переключатели (строки 1..9): RIGHT/LEFT/CONFIRM переключают
- * элемент; общий обновляется автоматически (0 -> ВЫКЛ, 9 -> ВКЛ, иначе [x/9]). */
+ *   RIGHT    — включить все 19 (если ещё не все);
+ *   LEFT     — выключить все 19 (если что-то включено);
+ *   CONFIRM  — переключить: все 19 -> выкл, иначе -> все 19 вкл.
+ * Проходы (строки 1..3, optics/vtx/grade) — общие переключатели своих групп
+ * ([x/N]): LEFT — выключить все эффекты группы и снять бит прохода, RIGHT —
+ * включить все эффекты группы и поставить бит, CONFIRM — переключить (если
+ * все включены — выключить, иначе включить).
+ * Индивидуальные переключатели (строки 4..19): RIGHT/LEFT/CONFIRM переключают
+ * элемент; биты проходов автоматически не меняются. */
 static void post_apply_change(struct ui_ctx *ctx, ui_state *st, ui_gfx_settings before,
                               uint16_t row, mt_tick_t tick) {
     ui_gfx_normalize(&ctx->gfx);
@@ -441,18 +445,18 @@ static void post_apply_change(struct ui_ctx *ctx, ui_state *st, ui_gfx_settings 
     ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1130u + (uint32_t)row, 1u, tick);
 }
 
-/* T-240: шаг/переключение одного элемента поста. Числовой элемент:
- * 0 = ВЫКЛ, шаг ←/→ = 5 % в диапазоне 0..200 %, CONFIRM переключает 0/100. */
+/* T-240/T-241: шаг/переключение одного элемента поста. Числовой элемент:
+ * 0 = ВЫКЛ, шаг ←/→ = 25 % в диапазоне 0..300 %, CONFIRM переключает 0/100. */
 static void post_step_item(struct ui_ctx *ctx, uint8_t idx, int dir, int confirm) {
     if (idx >= UI_GFX_POST_TOTAL)
         return;
     if (ui_gfx_post_item_numeric((uint8_t)(idx))) {
-        uint8_t cur = ctx->gfx.post_enabled ? ui_gfx_post_item_pct(&ctx->gfx, idx) : 0u;
+        uint16_t cur = ctx->gfx.post_enabled ? ui_gfx_post_item_pct(&ctx->gfx, idx) : 0u;
         if (confirm) {
             if (cur == 0u) {
                 if (!ctx->gfx.post_enabled)
                     ui_gfx_post_set_all(&ctx->gfx, 0);
-                ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)UI_GFX_FX_PCT_DEFAULT);
+                ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint16_t)UI_GFX_FX_PCT_DEFAULT);
             } else {
                 ui_gfx_post_item_pct_set(&ctx->gfx, idx, 0u);
             }
@@ -463,14 +467,14 @@ static void post_step_item(struct ui_ctx *ctx, uint8_t idx, int dir, int confirm
                 return;
             if (!ctx->gfx.post_enabled)
                 ui_gfx_post_set_all(&ctx->gfx, 0);
-            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)UI_GFX_FX_PCT_DEFAULT);
+            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint16_t)UI_GFX_FX_PCT_DEFAULT);
         } else {
             int nv = (int)cur + dir * (int)UI_GFX_FX_PCT_STEP;
             if (nv < (int)UI_GFX_FX_PCT_MIN)
                 nv = (int)UI_GFX_FX_PCT_MIN;
             if (nv > (int)UI_GFX_FX_PCT_MAX)
                 nv = (int)UI_GFX_FX_PCT_MAX;
-            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint8_t)nv);
+            ui_gfx_post_item_pct_set(&ctx->gfx, idx, (uint16_t)nv);
         }
     } else {
         ui_gfx_post_item_toggle(&ctx->gfx, idx);
@@ -491,6 +495,9 @@ void ui_post_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int d
             if (x > 0u)
                 ui_gfx_post_set_all(&ctx->gfx, 0);
         }
+    } else if (row <= 3u) {
+        /* T-241: строка прохода — групповой переключатель. */
+        ui_gfx_post_set_pass_all(&ctx->gfx, (uint8_t)(row - 1u), dir > 0 ? 1 : 0);
     } else {
         post_step_item(ctx, (uint8_t)(row - 1u), dir, 0);
     }
@@ -505,6 +512,11 @@ void ui_post_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, m
     if (row == 0u) {
         uint8_t x = ui_gfx_post_count(&ctx->gfx);
         ui_gfx_post_set_all(&ctx->gfx, x >= UI_GFX_POST_TOTAL ? 0 : 1);
+    } else if (row <= 3u) {
+        uint8_t pass = (uint8_t)(row - 1u);
+        uint8_t tot = ui_gfx_post_get_pass_total(pass);
+        uint8_t cnt = ui_gfx_post_pass_count(&ctx->gfx, pass);
+        ui_gfx_post_set_pass_all(&ctx->gfx, pass, (tot > 0u && cnt >= tot) ? 0 : 1);
     } else {
         post_step_item(ctx, (uint8_t)(row - 1u), 1, 1);
     }

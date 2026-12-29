@@ -60,15 +60,15 @@ extern "C" {
     (UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |   \
      UI_GFX_POST_FX_SATURATION | UI_GFX_POST_FX_CA)
 
-/* T-240: численные силы эффектов постобработки в процентах (0 = ВЫКЛ,
- * 100 = поведение по умолчанию, максимум 200 %, шаг стрелок 5 %).
+/* T-240/T-241: численные силы эффектов постобработки в процентах (0 = ВЫКЛ,
+ * 100 = поведение по умолчанию, максимум 300 %, шаг стрелок 25 %).
  * Для эффектов, генерируемых радиолинком (noise/snow/chroma/ringing/ghost/
  * sync/dirt/interlace/AGC/vignette/saturation/CA), сила — множитель к
  * значению mt_analog_params (1.0 при 100 %; клип к допустимому диапазону
  * параметра). 0 отключает эффект и сбрасывает его флаг MT_POSTF_*. */
 #define UI_GFX_FX_PCT_MIN 0u
-#define UI_GFX_FX_PCT_MAX 200u
-#define UI_GFX_FX_PCT_STEP 5u
+#define UI_GFX_FX_PCT_MAX 300u
+#define UI_GFX_FX_PCT_STEP 25u
 #define UI_GFX_FX_PCT_DEFAULT 100u
 #define UI_GFX_FX_PCT_COUNT 14u
 
@@ -148,7 +148,7 @@ typedef struct {
     uint8_t post_passes;        /* UI_GFX_POST_PASS_* */
     uint8_t post_effects;       /* UI_GFX_POST_FX_* (legacy-биты синхронизируются
                                  * с fx_pct > 0; CRT/dither — bool-биты) */
-    uint8_t fx_pct[UI_GFX_FX_PCT_COUNT]; /* T-240: силы эффектов 0..200 % */
+    uint16_t fx_pct[UI_GFX_FX_PCT_COUNT]; /* T-241: силы эффектов 0..300 % */
     uint8_t vis_mode;           /* UI_GFX_VIS_* */
     float vis_contrast;         /* 0..2 */
     float vis_presharp;         /* 0..2 */
@@ -191,11 +191,11 @@ void ui_gfx_normalize(ui_gfx_settings *io);
 /* Сравнение preset-полей двух снимков (1 = равны). */
 int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *b);
 
-/* T-240: постобработка — счётчик/общий tri-state и 19 индивидуальных
+/* T-240/T-241: постобработка — счётчик/общий tri-state и 19 индивидуальных
  * элементов (индексы 0..2 проходы optics/vtx/grade; 3 agc, 4 crt, 5 vignette,
  * 6 dither, 7 saturation, 8 ca, 9 noise, 10 snow, 11 chroma, 12 ringing,
  * 13 ghost, 14 sync, 15 dirt, 16 interlace, 17 motion blur, 18 rolling shutter).
- * Для числовых элементов значение — проценты 0..200 (0 = ВЫКЛ), для
+ * Для числовых элементов значение — проценты 0..300 (0 = ВЫКЛ), для
  * bool-элементов (crt/dither) и проходов — 0/1. */
 uint8_t ui_gfx_post_count(const ui_gfx_settings *s);
 uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s);
@@ -203,9 +203,19 @@ void ui_gfx_post_set_all(ui_gfx_settings *io, int on);
 int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx);
 void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx);
 int ui_gfx_post_item_numeric(uint8_t idx);
-uint8_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx);
-void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint8_t pct);
+uint16_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx);
+void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint16_t pct);
 const char *ui_gfx_post_item_key(uint8_t idx);
+/* T-241: уникальная подсказка (RU/EN ключ) для каждого из 19 элементов. */
+const char *ui_gfx_post_item_tip_key(uint8_t idx);
+/* T-241: группы проходов. Проход 0 (оптика, N=3): CA, motion blur, vignette;
+ * проход 1 (VTX, N=11): AGC, vignette, saturation, noise, snow, chroma,
+ * ringing, ghost, sync, dirt, interlace; проход 2 (грейд, N=2): CRT, dither.
+ * Виньетка входит в обе группы optics и vtx; rolling shutter вне групп.
+ * x = число включённых эффектов группы (при выключенном мастере — 0). */
+uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx);
+uint8_t ui_gfx_post_pass_count(const ui_gfx_settings *s, uint8_t pass_idx);
+void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on);
 
 const char *ui_gfx_preset_name(uint8_t preset); /* performance..true/custom */
 int ui_gfx_preset_parse(const char *s, uint8_t *preset);

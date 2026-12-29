@@ -10,7 +10,7 @@ typedef struct {
     uint8_t post_enabled;
     uint8_t post_passes;
     uint8_t post_effects; /* CRT/dither bool-биты; остальные синхронизируются */
-    uint8_t fx_pct[UI_GFX_FX_PCT_COUNT];
+    uint16_t fx_pct[UI_GFX_FX_PCT_COUNT];
     uint8_t vis_mode;
     float vis_contrast;
     float vis_presharp;
@@ -212,8 +212,8 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
     io->post_passes &= (uint8_t)UI_GFX_POST_PASS_ALL;
     io->post_effects &= (uint8_t)UI_GFX_POST_FX_ALL;
     for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++) {
-        if (io->fx_pct[i] > (uint8_t)UI_GFX_FX_PCT_MAX)
-            io->fx_pct[i] = (uint8_t)UI_GFX_FX_PCT_MAX;
+        if (io->fx_pct[i] > (uint16_t)UI_GFX_FX_PCT_MAX)
+            io->fx_pct[i] = (uint16_t)UI_GFX_FX_PCT_MAX;
     }
     /* Совместимость со старыми bool-битами: бит задан, а сила 0 -> 100 %. */
     if ((io->post_effects & UI_GFX_POST_FX_AGC) && io->fx_pct[UI_GFX_FX_AGC_IDX] == 0u)
@@ -316,16 +316,52 @@ static const char *const k_post_item_keys[UI_GFX_POST_TOTAL] = {
     "gfx.fx_ringing",      "gfx.fx_ghost",       "gfx.fx_sync",
     "gfx.fx_dirt",         "gfx.fx_interlace",   "gfx.fx_motion_blur",
     "gfx.fx_rolling_shut"};
+/* T-241: у каждого элемента (и прохода) своя подсказка. */
+static const char *const k_post_item_tip_keys[UI_GFX_POST_TOTAL] = {
+    "gfx.post_optics_tip",   "gfx.post_vtx_tip",       "gfx.post_grade_tip",
+    "gfx.fx_agc_tip",        "gfx.fx_crt_tip",         "gfx.fx_vignette_tip",
+    "gfx.fx_dither_tip",     "gfx.fx_saturation_tip",  "gfx.fx_ca_tip",
+    "gfx.fx_noise_tip",      "gfx.fx_snow_tip",        "gfx.fx_chroma_tip",
+    "gfx.fx_ringing_tip",    "gfx.fx_ghost_tip",       "gfx.fx_sync_tip",
+    "gfx.fx_dirt_tip",       "gfx.fx_interlace_tip",   "gfx.fx_motion_blur_tip",
+    "gfx.fx_rolling_shut_tip"};
+/* T-241: принадлежность элементов (3..18) группам проходов. Виньетка входит
+ * в обе группы optics и vtx; rolling shutter (18) вне групп. */
+static const uint8_t k_post_item_groups[UI_GFX_POST_TOTAL] = {
+    0u,
+    0u,
+    0u,
+    UI_GFX_POST_PASS_VTX,    /* agc */
+    UI_GFX_POST_PASS_GRADE,  /* crt */
+    (uint8_t)(UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX), /* vignette */
+    UI_GFX_POST_PASS_GRADE,  /* dither */
+    UI_GFX_POST_PASS_VTX,    /* saturation */
+    UI_GFX_POST_PASS_OPTICS, /* ca */
+    UI_GFX_POST_PASS_VTX,    /* noise */
+    UI_GFX_POST_PASS_VTX,    /* snow */
+    UI_GFX_POST_PASS_VTX,    /* chroma */
+    UI_GFX_POST_PASS_VTX,    /* ringing */
+    UI_GFX_POST_PASS_VTX,    /* ghost */
+    UI_GFX_POST_PASS_VTX,    /* sync */
+    UI_GFX_POST_PASS_VTX,    /* dirt */
+    UI_GFX_POST_PASS_VTX,    /* interlace */
+    UI_GFX_POST_PASS_OPTICS, /* motion blur */
+    0u                       /* rolling shutter: вне групп */
+};
 
 const char *ui_gfx_post_item_key(uint8_t idx) {
     return idx < UI_GFX_POST_TOTAL ? k_post_item_keys[idx] : "";
+}
+
+const char *ui_gfx_post_item_tip_key(uint8_t idx) {
+    return idx < UI_GFX_POST_TOTAL ? k_post_item_tip_keys[idx] : "";
 }
 
 int ui_gfx_post_item_numeric(uint8_t idx) {
     return idx < UI_GFX_POST_TOTAL && k_post_item_pct[idx] != 0xFFu;
 }
 
-uint8_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx) {
+uint16_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx) {
     uint8_t pi;
     if (!s || idx >= UI_GFX_POST_TOTAL)
         return 0u;
@@ -335,19 +371,81 @@ uint8_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx) {
     return s->fx_pct[pi];
 }
 
-void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint8_t pct) {
+void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint16_t pct) {
     uint8_t pi;
     if (!io || idx >= UI_GFX_POST_TOTAL)
         return;
     pi = k_post_item_pct[idx];
     if (pi == 0xFFu)
         return;
-    if (pct > (uint8_t)UI_GFX_FX_PCT_MAX)
-        pct = (uint8_t)UI_GFX_FX_PCT_MAX;
+    if (pct > (uint16_t)UI_GFX_FX_PCT_MAX)
+        pct = (uint16_t)UI_GFX_FX_PCT_MAX;
     io->fx_pct[pi] = pct;
     if (pct > 0u)
         io->post_enabled = 1u;
     post_sync_effect_bits(io);
+}
+
+uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx) {
+    uint8_t bit, n = 0u, i;
+    if (pass_idx >= 3u)
+        return 0u;
+    bit = k_post_pass_bits[pass_idx];
+    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+        if ((k_post_item_groups[i] & bit) != 0u)
+            n++;
+    }
+    return n;
+}
+
+uint8_t ui_gfx_post_pass_count(const ui_gfx_settings *s, uint8_t pass_idx) {
+    uint8_t bit, n = 0u, i;
+    if (!s || !s->post_enabled || pass_idx >= 3u)
+        return 0u;
+    bit = k_post_pass_bits[pass_idx];
+    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+        if ((k_post_item_groups[i] & bit) != 0u && ui_gfx_post_item_get(s, i))
+            n++;
+    }
+    return n;
+}
+
+void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
+    uint8_t bit, i;
+    if (!io || pass_idx >= 3u)
+        return;
+    bit = k_post_pass_bits[pass_idx];
+    if (on) {
+        io->post_enabled = 1u;
+        io->post_passes |= bit;
+        for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+            if ((k_post_item_groups[i] & bit) == 0u)
+                continue;
+            if (k_post_item_pct[i] != 0xFFu)
+                io->fx_pct[k_post_item_pct[i]] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+            else if (k_post_bool_bits[i] != 0u)
+                io->post_effects |= k_post_bool_bits[i];
+        }
+    } else {
+        io->post_passes &= (uint8_t)~bit;
+        for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+            if ((k_post_item_groups[i] & bit) == 0u)
+                continue;
+            if (k_post_item_pct[i] != 0xFFu)
+                io->fx_pct[k_post_item_pct[i]] = 0u;
+            else if (k_post_bool_bits[i] != 0u)
+                io->post_effects &= (uint8_t)~k_post_bool_bits[i];
+        }
+    }
+    post_sync_effect_bits(io);
+    if (ui_gfx_post_count(io) == 0u) {
+        io->post_enabled = 0u;
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
+    } else {
+        io->post_enabled = 1u;
+    }
 }
 
 int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
@@ -392,13 +490,15 @@ uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s) {
 }
 
 void ui_gfx_post_set_all(ui_gfx_settings *io, int on) {
+    uint8_t i;
     if (!io)
         return;
     if (on) {
         io->post_enabled = 1u;
         io->post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
         io->post_effects = (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER);
-        memset(io->fx_pct, (int)UI_GFX_FX_PCT_DEFAULT, sizeof(io->fx_pct));
+        for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++)
+            io->fx_pct[i] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
         post_sync_effect_bits(io);
     } else {
         io->post_enabled = 0u;
@@ -412,6 +512,7 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
     uint8_t bit;
     if (!io || idx >= UI_GFX_POST_TOTAL)
         return;
+    /* T-241: включение отдельного эффекта не меняет биты проходов. */
     /* Неканонический вход (master OFF с битами): считаем все 19 выключенными. */
     if (!io->post_enabled) {
         io->post_passes = 0u;
@@ -424,7 +525,7 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
     } else if (k_post_item_pct[idx] != 0xFFu) {
         uint8_t pi = k_post_item_pct[idx];
         if (io->fx_pct[pi] == 0u)
-            io->fx_pct[pi] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+            io->fx_pct[pi] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
         else
             io->fx_pct[pi] = 0u;
     } else if (k_post_bool_bits[idx] != 0u) {

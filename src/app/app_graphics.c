@@ -305,7 +305,7 @@ int app_graphics_build_json(const ui_gfx_settings *s, char *buf, size_t cap, siz
     if (ag_append_fmt_s(buf, cap, &pos, "    \"fx_ca\": %s,\n",
                         (c.post_effects & UI_GFX_POST_FX_CA) ? "true" : "false") != 0)
         return -1;
-    /* T-240: численные силы всех эффектов (0..200 %), порядок UI_GFX_FX_*_IDX. */
+    /* T-240/T-241: численные силы всех эффектов (0..300 %), порядок UI_GFX_FX_*_IDX. */
     {
         static const char *const pct_names[UI_GFX_FX_PCT_COUNT] = {
             "fx_agc_pct",        "fx_vignette_pct",  "fx_saturation_pct",
@@ -403,19 +403,19 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         s->post_effects = (uint8_t)(v & (int)UI_GFX_POST_FX_ALL);
         if (!ag_find_key(obj, "fx_agc_pct"))
             s->fx_pct[UI_GFX_FX_AGC_IDX] =
-                (v & (int)UI_GFX_POST_FX_AGC) ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+                (v & (int)UI_GFX_POST_FX_AGC) ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
         if (!ag_find_key(obj, "fx_vignette_pct"))
             s->fx_pct[UI_GFX_FX_VIGNETTE_IDX] =
-                (v & (int)UI_GFX_POST_FX_VIGNETTE) ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+                (v & (int)UI_GFX_POST_FX_VIGNETTE) ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
         if (!ag_find_key(obj, "fx_saturation_pct"))
             s->fx_pct[UI_GFX_FX_SATURATION_IDX] =
-                (v & (int)UI_GFX_POST_FX_SATURATION) ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+                (v & (int)UI_GFX_POST_FX_SATURATION) ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
         if (!ag_find_key(obj, "fx_ca_pct"))
             s->fx_pct[UI_GFX_FX_CA_IDX] =
-                (v & (int)UI_GFX_POST_FX_CA) ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+                (v & (int)UI_GFX_POST_FX_CA) ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
-    /* T-240: численные силы эффектов 0..200 % (новые поля; старое bool-поле
-     * fx_* применяется только если соответствующего *_pct нет в JSON). */
+    /* T-240/T-241: численные силы эффектов 0..300 % (новые поля; старое
+     * bool-поле fx_* применяется только если соответствующего *_pct нет в JSON). */
     {
         static const char *const pct_names[UI_GFX_FX_PCT_COUNT] = {
             "fx_agc_pct",        "fx_vignette_pct",  "fx_saturation_pct",
@@ -430,7 +430,7 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
                     v = (int)UI_GFX_FX_PCT_MIN;
                 if (v > (int)UI_GFX_FX_PCT_MAX)
                     v = (int)UI_GFX_FX_PCT_MAX;
-                s->fx_pct[pi] = (uint8_t)v;
+                s->fx_pct[pi] = (uint16_t)v;
             }
         }
     }
@@ -458,7 +458,7 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         else
             s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_AGC);
         if (!ag_find_key(obj, "fx_agc_pct"))
-            s->fx_pct[UI_GFX_FX_AGC_IDX] = v ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+            s->fx_pct[UI_GFX_FX_AGC_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
     if (ag_get_bool(obj, "fx_crt", &v)) {
         if (v)
@@ -472,7 +472,7 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         else
             s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_VIGNETTE);
         if (!ag_find_key(obj, "fx_vignette_pct"))
-            s->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = v ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+            s->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
     if (ag_get_bool(obj, "fx_dither", &v)) {
         if (v)
@@ -486,7 +486,7 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         else
             s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_SATURATION);
         if (!ag_find_key(obj, "fx_saturation_pct"))
-            s->fx_pct[UI_GFX_FX_SATURATION_IDX] = v ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+            s->fx_pct[UI_GFX_FX_SATURATION_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
     if (ag_get_bool(obj, "fx_ca", &v)) {
         if (v)
@@ -494,7 +494,7 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         else
             s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_CA);
         if (!ag_find_key(obj, "fx_ca_pct"))
-            s->fx_pct[UI_GFX_FX_CA_IDX] = v ? (uint8_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+            s->fx_pct[UI_GFX_FX_CA_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
     if (ag_get_str(obj, "visibility_mode", str, sizeof(str))) {
         uint8_t m = 0u;
