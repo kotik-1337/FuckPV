@@ -222,4 +222,4 @@ FPS (p95 20,8–21,4), T-120 25 % window ~40,9/34 FPS — не пересчит�
 ## Refs
 
 T-122; T-137; T-114; T-116; T-118; T-120; T-121; T-213; ADR-045; PR #247;
-ветка `task/T-122-graphics-acceptance`.
+ветка `task/T-122-graphics-acceptance`; PR #248.
