@@ -868,8 +868,14 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   `test_app_graphics.c`: 19 элементов, `fx_pct` uint16_t, кламп/JSON 300,
   legacy bool↔pct, quality фиксирован high, JSON roundtrip; tools:
   `test_gfx_benchmark.py` (10 major + 28 minor, 51/240 конфигураций, 154/721
-  запусков; `tools/gfx_bench` не менялся — в комментариях bench_core остаётся
-  упоминание 200 %, значения/план ему не противоречат), `test_mt_app.py`
-  (сценарий post-screen: группа optics → effects=36, saved JSON fx_pct 300/
-  legacy, quality=2/high). `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не
-  изменялись.
+  запусков; `tools/gfx_bench` обновлён в PR (коммит 2607fbb): `FX_PCT_MAX`
+  200→300 в `bench_core.py` и диапазон 0..300 в README, при этом план/значения
+  (0/100/200, `heavy` 200 %) и число прогонов 154/721 не менялись),
+  `test_mt_app.py` (сценарий post-screen сохраняет группу optics:
+  `effects=36`, `fx_ca_pct=100`, `fx_vignette_pct=100`,
+  `fx_motion_blur_pct=100`, `fx_noise_pct=0`, legacy bool синхронизированы:
+  `fx_ca`/`fx_vignette`=true, `fx_crt`/`fx_dither`/`fx_agc`/`fx_saturation`=false;
+  `post_optics=true`, `post_vtx=false`, `post_grade=false`,
+  `preset=custom`/`base_preset=performance`, `quality=high` (всегда);
+  live apply и загрузка восстанавливают `gfx_passes=1`, `gfx_effects=36`).
+  `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` не изменялись.
