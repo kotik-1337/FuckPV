@@ -2900,3 +2900,14 @@
 - decisions: A-002…A-012 закрыты docs-правками; A-001/A-013/A-014/A-015 остаются INFO/tracking; Stage 4 не закрыт: HR-003 → T-122 → AUDIT-010; Stage 5 — planned; BF — единственный backend включая web (ADR-045); локальный пресет `linux-arm64` сохранён, в CI не проверяется
 - next: ревью и слияние PR T-238; далее HR-003 → T-122 → AUDIT-010
 - refs: T-238; AUDIT-013-stage4-interim; PR T-238; L-279
+
+## L-281 — 2026-12-29 — Stage 7: запланирован ресёрч вики-документации (T-239)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash)
+- task: по запросу PO сформулировать и зафиксировать в `docs/STATUS.md` план ресёрча вики-документации проекта (Stage 7): подробные описания каждого модуля в энциклопедическом стиле с перекрёстными ссылками для программиста/продвинутого пользователя, листинги кода нужных модулей, оценка целесообразности и содержания медиа; исследовать инструменты/ПО/навыки, актуализацию (включая ИИ-инструменты), достаточность Markdown/другого формата, исключение внутренней документации (`ORCHESTRATOR_LOG.md`, `STATUS.md` и др.)
+- plan: добавлен раздел «Stage 7 — вики-документация проекта (план ресёрча, T-239...)»: T-239 — `planned`, Deep Researcher, docs-only; требования PO, вопросы/рамка, ожидаемые артефакты (`docs/current_research/17_wiki_documentation/report.md`, обновление индекса), ограничения и критерии приёмки; учтено существование установленного навыка `fuckpv-wiki` и отсутствие внешней папки `FuckPV-wiki` на момент планирования
+- files: `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`
+- checks: `python scripts/check_mojibake.py` → PASS; `git diff --check` → PASS; docs-only
+- decisions: T-239 — `planned`, старт по отдельному указанию PO; ресёрч не меняет код/зависимости; выбор инструмента/формата/границ — за PO по итогам отчёта; Stage 4 не закрыт (HR-003 → T-122 → AUDIT-010); Stage 5 — `planned`
+- next: после указания PO запустить Deep Researcher с чистым контекстом по `docs/DEEP_RESEARCHER.md`; результат — отчёт `17_wiki_documentation` и обновление индекса
+- refs: Stage 7; T-239; `docs/DEEP_RESEARCHER.md`; `docs/current_research/README.md`; L-280
