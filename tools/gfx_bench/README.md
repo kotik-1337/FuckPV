@@ -1,7 +1,7 @@
 # Бенчмарк настроек графики FuckPV (T-137, Windows)
 
 Инструмент многократно запускает `mt_app` с компактной матрицей графических
-настроек (10 самых важных настроек FPS + 3 предустановленных набора для 28
+настроек (10 самых важных настроек FPS + 3 предустановленных набора для 29
 остальных; T-240: quality зафиксирован high и не является измерением) и
 сохраняет машиночитаемые логи сессии для приёмки T-122 и исследования T-124.
 
@@ -187,27 +187,28 @@ Performance (T-114) и использует независимые поля `192
 ### Счётчик постобработки `post x/N`
 
 Постобработка в плане, `--list`, `--dry-run`, консоли, полных логах и README
-представляется счётчиком **`post x/N`** (как в UI T-240, например `post 12/19`),
+представляется счётчиком **`post x/N`** (как в UI T-242, например `post 2/17`),
 а не парой on/off:
 
-- **N = 19** — общее число настроек постобработки (1:1 с экраном UI T-240):
-  3 прохода (`post_optics`, `post_vtx`, `post_grade`) + 16 реализованных
-  эффектов: 2 bool (`fx_crt`, `fx_dither`) и 14 численных 0..300 % (0 = ВЫКЛ) —
-  `fx_agc_pct`, `fx_vignette_pct`, `fx_saturation_pct`, `fx_ca_pct`,
+- **N = 17** — общее число настроек-эффектов постобработки (1:1 с экраном UI
+  T-242; проходы в счётчик мастера НЕ входят): оптика 3 (линзовая виньетка
+  `fx_lens_vignette_pct`, `fx_ca_pct`, `fx_motion_blur_pct`), VTX 11
+  (аналоговая виньетка `fx_vignette_pct`, `fx_agc_pct`, `fx_saturation_pct`,
   `fx_noise_pct`, `fx_snow_pct`, `fx_chroma_pct`, `fx_ringing_pct`,
-  `fx_ghost_pct`, `fx_sync_pct`, `fx_dirt_pct`, `fx_interlace_pct`,
-  `fx_motion_blur_pct`, `fx_rolling_shut_pct`. Нереализованный FREEZE в список
-  не входит.
+  `fx_ghost_pct`, `fx_sync_pct`, `fx_dirt_pct`, `fx_interlace_pct`), грейд 2
+  (bool `fx_crt`, `fx_dither`) и rolling shutter 1 (`fx_rolling_shut_pct`).
+  15 численных — 0..300 % (0 = ВЫКЛ). Нереализованный FREEZE в список не
+  входит.
 - `post_enabled` — общий (master) выключатель. Если он `false`, счётчик равен
-  **0/N**; если `true`, `x` — число активных проходов (true), bool-эффектов
-  (true) и численных эффектов (`pct > 0`).
-- Базовый профиль Performance: 2 прохода (`post_optics`, `post_grade`) +
-  10 link-эффектов на 100 % (noise..interlace, motion blur, rolling shutter) →
-  **`post 12/19`**; `post_enabled=false` → **`post 0/19`**; все 19 включены →
-  **`post 19/19`**.
-- В minor-наборах: `light` — **`post 3/19`**, `medium` — **`post 12/19`**,
-  `heavy` (все минорные эффекты на 200 % + dither) — **`post 17/19`**
-  (CRT остаётся major-измерением).
+  **0/17**; если `true`, `x` — число активных эффектов-настроек (`pct > 0` или
+  bool `true`). Проходы (`post_optics`, `post_vtx`, `post_grade`) — групповые
+  переключатели и в `x` не считаются.
+- Базовый профиль Performance (T-242: без VTX-эффектов): motion blur 100 % и
+  rolling shutter 100 % → **`post 2/17`**; `post_enabled=false` →
+  **`post 0/17`**; все 17 включены → **`post 17/17`**.
+- В minor-наборах: `light` — **`post 1/17`** (только major motion blur 100 %),
+  `medium` — **`post 2/17`** (Performance), `heavy` (все минорные эффекты на
+  200 % + dither) — **`post 16/17`** (CRT остаётся major-измерением).
 - Формула также сохранена в `plan.json` (`post_formula`, `post_toggle_fields`,
   `post_toggle_total`, `base_post_label`, `post_label_counts`), а у каждой
   конфигурации/строки прогона есть derived-поля `post_enabled_count`,
@@ -228,7 +229,7 @@ Performance (T-114) и использует независимые поля `192
 | `internal_scale_pct` | 25, 50, 125 | Квадратично меняет число пикселей рендера/пост-проходов (25% — Performance, 125% — SSAA True); главный рычаг FPS по T-117/research 09 |
 | `resolution` | 1280x720, 1366x768, 1600x900, 1920x1080 | Размер выходного кадра и стоимость финального композита/UI/OSD; набор PO для T-122 (1080p — цель). Приложение также поддерживает 2560x1440 (индекс 3), но в матрицу бенчмарка по умолчанию он не входит; 1366x768 — индекс 4 |
 | `window_mode` | window, borderless, fullscreen | Present-налог окна (до ~9–13 мс на 9600 GT по research 09 §4.3) и путь swap |
-| `post_enabled` | `post 12/19` (true), `post 0/19` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/19`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
+| `post_enabled` | `post 2/17` (true), `post 0/17` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/17`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
 | `post_optics` | true, false | Проход `post_optics` (оптика/visibility prep), отдельная стоимость на кадр (T-115/T-116) |
 | `post_vtx` | true, false | Проход `post_vtx` (FPV-эффекты/виньетка/CRT/AGC), крупная доля пост-стоимости (T-115/T-118) |
 | `post_grade` | true, false | Финальный `post_grade`/fused-композит и апскейл (T-115/T-118) |
@@ -242,24 +243,26 @@ Performance (T-114) и использует независимые поля `192
 Каждое значение каждого из 10 пунктов реально попадает в прогоны (покрытие
 считается в `plan.json`, заголовке лога и выводится в `--list`).
 
-### 28 наименее важных настроек: 3 предустановленных набора (minor bundles)
+### 29 наименее важных настроек: 3 предустановленных набора (minor bundles)
 
-Эти 28 полей (5 legacy bool `fx_agc`/`fx_vignette`/`fx_dither`/`fx_saturation`/
-`fx_ca`, 13 численных `fx_*_pct` кроме major `fx_motion_blur_pct`,
+Эти 29 полей (5 legacy bool `fx_agc`/`fx_vignette`/`fx_dither`/`fx_saturation`/
+`fx_ca`, 14 численных `fx_*_pct` кроме major `fx_motion_blur_pct` (включая
+`fx_lens_vignette_pct` T-242),
 `visibility_*_strength`, `osd`/`hud`/`osd_mode`/`hud_scale_pct`/
 `osd_alpha_pct`, `camera_profile`, `camera_fov_deg`, `camera_tilt_deg`) не
 перебираются поштучно. Вместо этого заданы три набора с разным влиянием на
-FPS; значения всех 28 полей явно зафиксированы (legacy bool `fx_*` синхронны с
+FPS; значения всех 29 полей явно зафиксированы (legacy bool `fx_*` синхронны с
 `fx_*_pct > 0`):
 
 | Поле | `light` | `medium` (базовый Performance) | `heavy` |
 |---|---:|---:|---:|
 | `fx_agc` / `fx_agc_pct` | false / 0 | false / 0 | true / 200 |
 | `fx_vignette` / `fx_vignette_pct` | false / 0 | false / 0 | true / 200 |
+| `fx_lens_vignette_pct` (T-242) | 0 | 0 | 200 |
 | `fx_saturation` / `fx_saturation_pct` | false / 0 | false / 0 | true / 200 |
 | `fx_ca` / `fx_ca_pct` | false / 0 | false / 0 | true / 200 |
 | `fx_dither` | false | false | true |
-| `fx_noise_pct` .. `fx_interlace_pct` (8 link-эффектов) | 0 | 100 | 200 |
+| `fx_noise_pct` .. `fx_interlace_pct` (8 link-эффектов) | 0 | 0 | 200 |
 | `fx_rolling_shut_pct` | 0 | 100 | 200 |
 | `visibility_contrast_strength` | 0.0 | 1.5 | 2.0 |
 | `visibility_presharp_strength` | 0.0 | 1.0 | 2.0 |
@@ -292,7 +295,7 @@ FPS; значения всех 28 полей явно зафиксированы
   (T-115/T-116/T-118).
 
 В каждом плане/снимке/строке прогона фиксируются имя набора (`minor_bundle`)
-и полный снимок применённых значений всех 40 настроек (T-240).
+и полный снимок применённых значений всех 41 настройки (T-240/T-242).
 
 ### Планы и число комбинаций
 
@@ -371,7 +374,7 @@ stdout/stderr не сохраняются.
    `visibility_contrast_strength`, `visibility_presharp_strength`, `osd`,
    `hud`, `osd_mode`, `hud_scale_pct`, `osd_alpha_pct`, `camera_profile`,
    `camera_fov_deg`, `camera_tilt_deg`, `resolution`, `window_mode`
-   (`vsync` не включается — он всегда 0). Счётчик `post x/19` выводится в
+   (`vsync` не включается — он всегда 0). Счётчик `post x/17` выводится в
    `--list`, `--dry-run`, консоли и полных логах, а в `runs_short.csv`
    остаются исходные поля `post_enabled`/`post_*`/`fx_*`/`fx_*_pct`; `quality`
    всегда `high` (legacy);
@@ -447,8 +450,8 @@ minor-наборов, комментариев и любого другого т
   `error_tag` (`MT-E-...`), `error`;
 - `settings` — полный снимок применённых настроек (все 40 полей), `cli_overrides`
   — значения, переданные в CLI, `command` — полная команда запуска;
-- derived-поля счётчика постобработки: `post_enabled_count`, `post_total` (19),
-  `post_label` (`post x/19`, например `post 12/19`);
+- derived-поля счётчика постобработки: `post_enabled_count`, `post_total` (17),
+  `post_label` (`post x/17`, например `post 2/17`);
 - `metrics`: `frames`, `profile_frames`, `mean_ms`, `median_ms`, `p95_ms`,
   `p99_ms`, `min_ms`, `max_ms`, `fps_mean`, `fps_median`, `fps_p95`,
   `fps_p99`, `fps_min` (= 1000 / `max_ms`), `fps_max` (= 1000 / `min_ms`),
@@ -535,7 +538,7 @@ python tools\gfx_bench\package_bundle.py ^
 
 - Инструмент только для Windows x64; `mt_app` должен быть оконной сборкой
   SDL3/GL для реальных FPS. Headless-сборка проверяет только CLI/парсинг.
-- 28 минорных настроек не перебираются поштучно: их влияние оценивается тремя
+- 29 минорных настроек не перебираются поштучно: их влияние оценивается тремя
   наборами `light`/`medium`/`heavy`; отдельные значения можно проверить явным
   `--plan-file` с `configs` (в снимке будет `minor_bundle = custom` или
   определённый набор).

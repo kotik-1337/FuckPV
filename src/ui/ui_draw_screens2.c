@@ -89,14 +89,22 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
 }
 
 const char *ui_post_row_title_key(uint16_t row) {
+    int kind;
     if (row == 0u)
         return "gfx.post_master";
-    if (row <= UI_GFX_POST_TOTAL)
-        return ui_gfx_post_item_key((uint8_t)(row - 1u));
+    kind = ui_gfx_post_row_kind(row);
+    if (kind == 1) {
+        static const char *const pass_keys[3] = {"gfx.post_optics", "gfx.post_vtx",
+                                                 "gfx.post_grade"};
+        return pass_keys[ui_gfx_post_row_index(row) % 3u];
+    }
+    if (kind == 2)
+        return ui_gfx_post_item_key(ui_gfx_post_row_index(row));
     return "";
 }
 
-/* T-241: строка состояния постобработки — всегда [x/19] (без ВКЛ/ВЫКЛ). */
+/* T-241/T-242: строка состояния постобработки — всегда [x/17] (17 настроек-
+ * эффектов, без проходов и без слов ВКЛ/ВЫКЛ). */
 static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
     uint8_t n = ui_gfx_post_count(&ctx->gfx);
     if (buf && cap > 0u)
@@ -105,7 +113,7 @@ static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
         return;
     ui_s2_cat(buf, cap, "[");
     ui_s2_cat_int(buf, cap, (int32_t)n);
-    ui_s2_cat(buf, cap, "/19]");
+    ui_s2_cat(buf, cap, "/17]");
 }
 
 static void ui_s2_cat_tenths(char *buf, size_t cap, float v) {
@@ -268,24 +276,31 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         }
         break;
-    case 6: /* T-240/T-241: отдельный экран «Постобработка» (20 строк: master + 19). */
+    case 6: /* T-240/T-241/T-242: отдельный экран «Постобработка» (21 строка:
+             * master + 3 прохода + 17 настроек). */
         meta->arrows = 1;
-        if (row == 0u) {
+        if (row >= (uint16_t)UI_POST_ROW_COUNT) {
+            meta->arrows = 0;
+        } else if (row == 0u) {
             ui_post_state_str(ctx, buf, cap);
             meta->tip_key = "gfx.post_master_tip";
-        } else if (row <= UI_GFX_POST_TOTAL) {
-            uint8_t idx = (uint8_t)(row - 1u);
+        } else if (ui_gfx_post_row_kind(row) == 1) {
+            static const char *const pass_tips[3] = {"gfx.post_optics_tip", "gfx.post_vtx_tip",
+                                                     "gfx.post_grade_tip"};
+            uint8_t pass = ui_gfx_post_row_index(row);
+            uint8_t cnt = ui_gfx_post_pass_count(&ctx->gfx, pass);
+            uint8_t tot = ui_gfx_post_get_pass_total(pass);
+            /* T-241/T-242: проход показывает [x/N] — счётчик эффектов группы. */
+            meta->tip_key = pass_tips[pass % 3u];
+            ui_s2_cat(buf, cap, "[");
+            ui_s2_cat_int(buf, cap, (int32_t)cnt);
+            ui_s2_cat(buf, cap, "/");
+            ui_s2_cat_int(buf, cap, (int32_t)tot);
+            ui_s2_cat(buf, cap, "]");
+        } else if (ui_gfx_post_row_kind(row) == 2) {
+            uint8_t idx = ui_gfx_post_row_index(row);
             meta->tip_key = ui_gfx_post_item_tip_key(idx);
-            if (idx < 3u) {
-                /* T-241: проход показывает [x/N] — счётчик эффектов группы. */
-                uint8_t cnt = ui_gfx_post_pass_count(&ctx->gfx, idx);
-                uint8_t tot = ui_gfx_post_get_pass_total(idx);
-                ui_s2_cat(buf, cap, "[");
-                ui_s2_cat_int(buf, cap, (int32_t)cnt);
-                ui_s2_cat(buf, cap, "/");
-                ui_s2_cat_int(buf, cap, (int32_t)tot);
-                ui_s2_cat(buf, cap, "]");
-            } else if (ui_gfx_post_item_numeric(idx)) {
+            if (ui_gfx_post_item_numeric(idx)) {
                 uint16_t pct = ctx->gfx.post_enabled ? ui_gfx_post_item_pct(&ctx->gfx, idx) : 0u;
                 if (pct == 0u) {
                     ui_s2_cat(buf, cap, ui_tr(ctx, "set.off"));

@@ -578,7 +578,7 @@ mt_status mt_vl_eval_link(mt_video_link* out, const mt_vl_config* cfg,
 
 /* ---------------------------------------------------- T-240: силы пост-эффектов */
 
-void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pct[14]) {
+void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pct[15]) {
     if (!out)
         return;
     memset(out, 0, sizeof(*out));
@@ -597,6 +597,7 @@ void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pc
         out->ca_pct = 100u;
         out->motion_blur_pct = 100u;
         out->rolling_shut_pct = 100u;
+        out->lens_vignette_pct = 100u;
         return;
     }
     out->agc_pct = fx_pct[0];
@@ -613,6 +614,7 @@ void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pc
     out->interlace_pct = fx_pct[11];
     out->motion_blur_pct = fx_pct[12];
     out->rolling_shut_pct = fx_pct[13];
+    out->lens_vignette_pct = fx_pct[14];
 }
 
 static float vl_fx_clamp(float v, float lo, float hi) {

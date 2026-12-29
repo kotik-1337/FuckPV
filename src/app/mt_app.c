@@ -1099,6 +1099,12 @@ static void app_gfx_apply_render(app_ctx *ctx) {
      * (полная маска эффектов, включая motion blur/rolling shutter). */
     ctx->scene.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_HIGH);
     ctx->opt.quality_current = 2u;
+    /* T-242: линзовая виньетка post_optics масштабируется отдельной
+     * настройкой fx_lens_vignette_pct (0..300 % -> 0..3.0; базовая HIGH 0.30
+     * * scale, clamp 0..1); аналоговая виньетка VTX идёт через
+     * mt_vl_post_strength из fx_vignette_pct. */
+    rr__core_post_lens_vignette_scale_set(
+        (float)g->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] * 0.01f);
     if (!ctx->rr_ready || !ctx->gl_ready_now)
         return;
     {
@@ -1392,22 +1398,23 @@ static const scen_key g_keys_gfx_presets[] = {
     SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(80, MT_APP_KEY_BACK),
     SCEN_KEY_PAIR(84, MT_APP_KEY_BACK)};
-/* T-240: сценарий «post-screen» — вход с вкладки «Графика/Видео» (строка 5
- * «Постобработка»), экран поста: master RIGHT (все 19), CONFIRM (ВЫКЛ 0/19),
- * RIGHT (ВКЛ 19/19), LEFT (ВЫКЛ 0/19), затем только «оптика» -> [1/19],
- * BACK закрывает экран поста, BACK сохраняет настройки. */
+/* T-240/T-242: сценарий «post-screen» — вход с вкладки «Графика/Видео»
+ * (строка 5 «Постобработка»), экран поста: master RIGHT (все 17), CONFIRM
+ * (ВЫКЛ 0/17), RIGHT (ВКЛ 17/17), LEFT (ВЫКЛ 0/17), затем только «оптика»
+ * (линзовая виньетка + CA + motion blur) -> [3/3], [3/17]; BACK закрывает
+ * экран поста, BACK сохраняет настройки. */
 static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT),
     SCEN_KEY_PAIR(16, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(19, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(22, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(25, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(28, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(31, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),    /* master: ВКЛ (19/19) */
-    SCEN_KEY_PAIR(38, MT_APP_KEY_CONFIRM),  /* master: ВЫКЛ (0/19) */
-    SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT),    /* master: ВКЛ (19/19) */
-    SCEN_KEY_PAIR(46, MT_APP_KEY_LEFT),     /* master: ВЫКЛ (0/19) */
+    SCEN_KEY_PAIR(34, MT_APP_KEY_RIGHT),    /* master: ВКЛ (17/17) */
+    SCEN_KEY_PAIR(38, MT_APP_KEY_CONFIRM),  /* master: ВЫКЛ (0/17) */
+    SCEN_KEY_PAIR(42, MT_APP_KEY_RIGHT),    /* master: ВКЛ (17/17) */
+    SCEN_KEY_PAIR(46, MT_APP_KEY_LEFT),     /* master: ВЫКЛ (0/17) */
     SCEN_KEY_PAIR(50, MT_APP_KEY_DOWN),     /* row1 optics */
-    SCEN_KEY_PAIR(53, MT_APP_KEY_RIGHT),    /* optics -> [1/19] */
+    SCEN_KEY_PAIR(53, MT_APP_KEY_RIGHT),    /* optics -> [3/3], master [3/17] */
     SCEN_KEY_PAIR(118, MT_APP_KEY_BACK),    /* закрыть экран поста */
     SCEN_KEY_PAIR(122, MT_APP_KEY_BACK)};   /* выйти из настроек (сохранение) */
 #undef SCEN_KEY_PAIR

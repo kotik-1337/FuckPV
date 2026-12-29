@@ -159,10 +159,16 @@ typedef struct {
     uint16_t ca_pct;
     uint16_t motion_blur_pct;
     uint16_t rolling_shut_pct;
+    /* T-242: линзовая виньетка (fx_lens_vignette_pct) — только post_optics,
+     * в аналоговый канал VTX не применяется (a->vignette масштабирует
+     * vignette_pct). Поле хранится для диагностики/полноты 15 полей. */
+    uint16_t lens_vignette_pct;
 } mt_vl_post_strength;
 
-/* Нормализовать силы (0..300) из UI-настроек: 0 = выкл, 100 = дефолт. */
-void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pct[14]);
+/* Нормализовать силы (0..300) из UI-настроек (fx_pct[15], порядок
+ * UI_GFX_FX_*_IDX): 0 = выкл, 100 = дефолт. lens_vignette_pct в аналоговый
+ * канал не применяется (см. mt_vl_apply_post_strength). */
+void mt_vl_post_strength_from_gfx(mt_vl_post_strength* out, const uint16_t fx_pct[15]);
 /* Применить силы к аналоговым параметрам и motion/rolling shutter.
  * NULL strength = 100 % (прежнее поведение); NULL analog допустим (будут
  * обновлены только motion/roll). Флаги MOTION_BLUR/ROLLING_SHUT ставятся

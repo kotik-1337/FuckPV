@@ -66,6 +66,7 @@ FX_PCT_FIELDS = (
     "fx_interlace_pct",
     "fx_motion_blur_pct",
     "fx_rolling_shut_pct",
+    "fx_lens_vignette_pct",
 )
 FX_PCT_MIN = 0
 FX_PCT_MAX = 300
@@ -78,8 +79,9 @@ FX_LEGACY_PAIRS = (
 CAMERA_FOV_MIN, CAMERA_FOV_MAX = 60, 150
 CAMERA_TILT_MIN, CAMERA_TILT_MAX = 0, 60
 
-# Базовая настройка: значения пресета Performance (T-114) на preset-полях,
-# T-240: quality зафиксирован "high"; link-эффекты 100 % (прежнее поведение),
+# Базовая настройка: значения пресета Performance (T-114/T-242) на preset-
+# полях, T-240: quality зафиксирован "high"; T-242: VTX-эффекты обнулены
+# (профиль без VTX), optics = motion blur, rolling shutter вне групп;
 # независимые поля — 1920x1080 / window / vsync=0 (замеры всегда без VSync).
 BASE_SETTINGS = {
     "internal_scale_pct": 25,
@@ -87,7 +89,7 @@ BASE_SETTINGS = {
     "post_enabled": True,
     "post_optics": True,
     "post_vtx": False,
-    "post_grade": True,
+    "post_grade": False,
     "fx_agc": False,
     "fx_crt": False,
     "fx_vignette": False,
@@ -98,16 +100,17 @@ BASE_SETTINGS = {
     "fx_vignette_pct": 0,
     "fx_saturation_pct": 0,
     "fx_ca_pct": 0,
-    "fx_noise_pct": 100,
-    "fx_snow_pct": 100,
-    "fx_chroma_pct": 100,
-    "fx_ringing_pct": 100,
-    "fx_ghost_pct": 100,
-    "fx_sync_pct": 100,
-    "fx_dirt_pct": 100,
-    "fx_interlace_pct": 100,
+    "fx_noise_pct": 0,
+    "fx_snow_pct": 0,
+    "fx_chroma_pct": 0,
+    "fx_ringing_pct": 0,
+    "fx_ghost_pct": 0,
+    "fx_sync_pct": 0,
+    "fx_dirt_pct": 0,
+    "fx_interlace_pct": 0,
     "fx_motion_blur_pct": 100,
     "fx_rolling_shut_pct": 100,
+    "fx_lens_vignette_pct": 0,
     "visibility_mode": "contrast_presharp",
     "visibility_contrast_strength": 1.5,
     "visibility_presharp_strength": 1.0,
@@ -175,20 +178,20 @@ POST_FX_BITS = (
 )
 POST_PASS_MASK_ALL = sum(bit for _, bit in POST_PASS_BITS)
 POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
-# T-240/T-241: переключаемые настройки постобработки для счётчика `post x/N`
-# (1:1 с UI): 3 прохода + 16 реализованных эффектов (CRT/dither — bool,
-# 14 эффектов — численные 0..300 %, 0 = ВЫКЛ; T-241). FREEZE не реализован и
-# не входит в список. post_enabled — master: при false счётчик равен 0.
+# T-240/T-241/T-242: настройки-эффекты постобработки для счётчика `post x/N`
+# (1:1 с UI): 17 эффектов — оптика 3 (lens vignette, CA, motion blur), VTX 11
+# (analog vignette, AGC, saturation, noise, snow, chroma, ringing, ghost, sync,
+# dirt, interlace), грейд 2 (CRT/dither — bool) и rolling shutter 1; проходы в
+# счётчик мастера НЕ входят. 15 численных 0..300 % (0 = ВЫКЛ). FREEZE не
+# реализован и не входит в список. post_enabled — master: при false счётчик 0.
 POST_TOGGLE_FIELDS = (
-    "post_optics",
-    "post_vtx",
-    "post_grade",
-    "fx_agc_pct",
-    "fx_crt",
-    "fx_vignette_pct",
-    "fx_dither",
-    "fx_saturation_pct",
+    "fx_lens_vignette_pct",
     "fx_ca_pct",
+    "fx_motion_blur_pct",
+    "fx_rolling_shut_pct",
+    "fx_agc_pct",
+    "fx_vignette_pct",
+    "fx_saturation_pct",
     "fx_noise_pct",
     "fx_snow_pct",
     "fx_chroma_pct",
@@ -197,17 +200,18 @@ POST_TOGGLE_FIELDS = (
     "fx_sync_pct",
     "fx_dirt_pct",
     "fx_interlace_pct",
-    "fx_motion_blur_pct",
-    "fx_rolling_shut_pct",
+    "fx_crt",
+    "fx_dither",
 )
 POST_TOGGLE_TOTAL = len(POST_TOGGLE_FIELDS)
 POST_COUNT_FORMULA = (
     f"post x/{POST_TOGGLE_TOTAL}: post_enabled=false -> x=0; post_enabled=true -> "
-    "x = число активных среди 3 проходов (post_optics, post_vtx, post_grade), "
-    "2 bool-эффектов (fx_crt, fx_dither) и 14 численных эффектов "
-    "(fx_agc_pct, fx_vignette_pct, fx_saturation_pct, fx_ca_pct, fx_noise_pct, "
-    "fx_snow_pct, fx_chroma_pct, fx_ringing_pct, fx_ghost_pct, fx_sync_pct, "
-    "fx_dirt_pct, fx_interlace_pct, fx_motion_blur_pct, fx_rolling_shut_pct; >0)"
+    "x = число активных среди 17 настроек-эффектов: оптика 3 (fx_lens_vignette_pct, "
+    "fx_ca_pct, fx_motion_blur_pct), VTX 11 (fx_vignette_pct, fx_agc_pct, "
+    "fx_saturation_pct, fx_noise_pct, fx_snow_pct, fx_chroma_pct, fx_ringing_pct, "
+    "fx_ghost_pct, fx_sync_pct, fx_dirt_pct, fx_interlace_pct), грейд 2 (fx_crt, "
+    "fx_dither) и rolling shutter 1 (fx_rolling_shut_pct); >0 / bool true. "
+    "Проходы (post_optics/post_vtx/post_grade) в счётчик мастера не входят."
 )
 
 # T-240: ровно 10 самых важных настроек FPS (quality больше не variable:
@@ -256,6 +260,7 @@ MINOR_BUNDLES = {
             "fx_ca": False,
             "fx_agc_pct": 0,
             "fx_vignette_pct": 0,
+            "fx_lens_vignette_pct": 0,
             "fx_saturation_pct": 0,
             "fx_ca_pct": 0,
             "fx_noise_pct": 0,
@@ -281,9 +286,10 @@ MINOR_BUNDLES = {
     },
     "medium": {
         "description": (
-            "Базовый профиль Performance (T-114/T-240): внешние эффекты выключены, link-"
-            "эффекты 100 %, visibility contrast 1.5 / presharp 1.0, OSD/HUD включены "
-            "(100%/80%, readable), camera P1 (0), FOV 110/tilt 30."
+            "Базовый профиль Performance (T-114/T-240/T-242): VTX-эффекты выключены (0 %), "
+            "оптика только motion blur, rolling shutter 100 %, visibility contrast 1.5 / "
+            "presharp 1.0, OSD/HUD включены (100%/80%, readable), camera P1 (0), FOV 110/"
+            "tilt 30."
         ),
         "expected_fps_impact": (
             "Среднее/нейтральное влияние, эталон Performance: OSD/HUD дают умеренную "
@@ -298,16 +304,17 @@ MINOR_BUNDLES = {
             "fx_ca": False,
             "fx_agc_pct": 0,
             "fx_vignette_pct": 0,
+            "fx_lens_vignette_pct": 0,
             "fx_saturation_pct": 0,
             "fx_ca_pct": 0,
-            "fx_noise_pct": 100,
-            "fx_snow_pct": 100,
-            "fx_chroma_pct": 100,
-            "fx_ringing_pct": 100,
-            "fx_ghost_pct": 100,
-            "fx_sync_pct": 100,
-            "fx_dirt_pct": 100,
-            "fx_interlace_pct": 100,
+            "fx_noise_pct": 0,
+            "fx_snow_pct": 0,
+            "fx_chroma_pct": 0,
+            "fx_ringing_pct": 0,
+            "fx_ghost_pct": 0,
+            "fx_sync_pct": 0,
+            "fx_dirt_pct": 0,
+            "fx_interlace_pct": 0,
             "fx_rolling_shut_pct": 100,
             "visibility_contrast_strength": 1.5,
             "visibility_presharp_strength": 1.0,
@@ -341,6 +348,7 @@ MINOR_BUNDLES = {
             "fx_ca": True,
             "fx_agc_pct": 200,
             "fx_vignette_pct": 200,
+            "fx_lens_vignette_pct": 200,
             "fx_saturation_pct": 200,
             "fx_ca_pct": 200,
             "fx_noise_pct": 200,
@@ -559,7 +567,7 @@ def post_effects_mask(settings: dict) -> int:
 def post_count_from_masks(post_enabled, passes_mask, effects_mask) -> int:
     """Legacy-счётчик по master и старым 6-битным маскам (fallback для
     вывода без gfx_post_count). В новом выводе mt_app передаёт готовый
-    gfx_post_count (19 элементов UI), см. parse_mt_app_output."""
+    gfx_post_count (17 настроек-эффектов UI, T-242), см. parse_mt_app_output."""
     if not post_enabled:
         return 0
     passes = int(passes_mask or 0) & POST_PASS_MASK_ALL

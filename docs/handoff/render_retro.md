@@ -3739,3 +3739,17 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   `render_retro_core_unit`, `render_golden_test` PASS; `render_stress_scene_test` — SSIM PASS,
   FPS FAIL только из-за 9600 GT в среде (базовая T-174 сборка также <60 FPS). Golden не
   менялись, `include/mt_api/*` и `research/` не менялись.
+
+## T-242 (2026-12-30): внутренний масштаб линзовой виньетки (post_optics)
+
+- `src/render/rr_core.h/.c`: внутренние `rr__core_post_lens_vignette_scale_set(float)` /
+  `rr__core_post_lens_vignette_scale_get(void)` (не входят в `include/mt_api/`).
+  Default scale 1.0 (поведение до T-242 бит-в-бит), сброс в 1.0 в
+  `rr__core_post_controls_reset()`; NaN/Inf/отрицательные значения → 0, верхний
+  кламп 3.0 (300 %). Эффективная линзовая виньетка `post_optics` = база качества
+  (LOW 0, MEDIUM 0.20, HIGH 0.30) × scale, clamp 0..1 (`u_lens.y`).
+- `src/app/mt_app.c` (`app_gfx_apply_render`): scale = `fx_lens_vignette_pct` / 100
+  из `ui_gfx_settings.fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX]`. Аналоговая виньетка
+  `post_vtx` по-прежнему задаётся `fx_vignette_pct` через `mt_vl_post_strength`.
+- Тесты: `tests/unit/test_rr_core.c` — default 1.0, reset, 0/100/300 %
+  (MEDIUM база 0.20 → 0/0.20/0.60, кламп сверху до 3.0), отрицательное → 0.
