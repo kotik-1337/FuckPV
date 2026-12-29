@@ -178,16 +178,16 @@ OK (6 библиотек, включая `render_retro`; дизасм-счётч
   `0x9b70b5bed256498a` (историческое значение; актуально `0x3aa251d1f7b2bc05`, см. T-134/T-135;
   `docs/perf/mt_sim.md`, `docs/handoff/mt_sim.md`).
 
-**Статус платформ (актуализировано T-010, A-004):**
+**Статус платформ (актуализировано 2026-12-29):**
 - WASM (Emscripten 7.0.5 + Node 24 + wabt `wasm-objdump`): собирается и проходит CI job
-  `wasm-node` (`ci.yml`), `ctest` 19/19 (T-010; ранее 18/18 с T-009), включая `det_hover_fc`
-  — WASM-гейт `hover_fc` подтверждён CI, не PENDING;
-- Linux x64, Linux ARM64 (кросс + QEMU), Windows MSVC (`cl`): зелёные job'ы `ci.yml`
-  (T-007), включая `det_hover_fc`, `check_deps/flags/symbols`; `windows-clang-cl` — всё ещё
-  опционально/PENDING;
-- desktop Betaflight 4.5.1 (`betaflight-desktop`, Linux x86_64): реальный цикл FC в `fc_step`
-  (T-008), см. раздел ниже; локальный Windows-хост без WSL/Linux betaflight не собирает
-  (`FATAL_ERROR` в CMake — намеренно).
+  `wasm-node` (`ci.yml`), включая BF-тесты; WASM-гейты подтверждены CI, не PENDING;
+- Linux x86_64: зелёные CI job'ы `ci.yml`/`betaflight.yml` (`linux-x64`, `betaflight-desktop`),
+  `check_deps/flags/symbols`; Windows x64/x86 clang-cl: `betaflight-windows` (ADR-027, T-178);
+  Linux ARM64 (кросс + QEMU) — только локальный пресет `linux-arm64`, job удалён из CI в
+  `59f9a14`; Windows MSVC (`cl`) удалён в T-213/ADR-045;
+- desktop Betaflight 4.5.1 (`betaflight-desktop` Linux x86_64, `betaflight-windows` Windows
+  x64/x86 clang-cl): реальный цикл FC в `fc_step` (T-008+), см. раздел ниже; BF — единственный
+  backend для всех сборок включая WASM (ADR-045).
 
 **Следующий шаг:** T-011…T-015 слиты (vSPI/IMU, OSD/MAX7456, W25Q128/Blackbox, MSP/CLI и
 Configurator-протокол, CRSF/DShot, полная модель IMU-шума, `hover_bf` 60 с — см. разделы ниже);

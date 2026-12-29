@@ -6,13 +6,14 @@
 `docs/PRODUCT_DECISIONS.md`, регламент ревью с product-owner — `human-review.md`.
 
 **Единственный FC backend — Betaflight 4.5.1 SITL (ADR-045, с коммита `2fdd3be`):**
-desktop (Windows x64/x86, Linux x86_64/ARM64) и WASM (Emscripten/Node) собираются и
+desktop (Windows x64/x86, Linux x86_64) и WASM (Emscripten/Node) собираются и
 тестируются только с Betaflight. `-DMT_FC_BACKEND` принимает только `betaflight`
-(default); любое другое значение даёт `FATAL_ERROR`.
+(default); любое другое значение даёт `FATAL_ERROR`. Локальный пресет `linux-arm64`
+сохранён, но в CI не проверяется (job `linux-arm64` удалён в `59f9a14`).
 
 ## 1. Требования
 
-- ОС: Windows 10/11 x64 (также x86/WOW64) или Linux x86_64/ARM64 (Ubuntu 20.04+);
+- ОС: Windows 10/11 x64 (также x86/WOW64) или Linux x86_64 (Ubuntu 20.04+);
   для WASM — Linux или Windows с Emscripten/Node.
 - CMake 3.28+, Ninja, Python 3.11+ (stdlib; `pyyaml` не требуется — vendored restricted
   loader в `tools/level_yaml.py`), Git с submodule `third_party/betaflight` (4.5.1, pinned)
@@ -22,7 +23,8 @@ desktop (Windows x64/x86, Linux x86_64/ARM64) и WASM (Emscripten/Node) соби
     CI закрепляет 20.1.8). Запускать из Developer Command Prompt (`vcvars64.bat` для x64,
     `vcvars32.bat` для x86) с `clang-cl`, `lld-link`, `ninja` в `PATH`. MSVC `link.exe`
     не поддерживается для BF soft-reset (объединяет секции `bf_data/bf_bss`) — нужен `lld-link`.
-  - Linux: GCC 13+ (C17, strict-FP; x86_64 и кросс `aarch64-linux-gnu-gcc` + QEMU).
+  - Linux: GCC 13+ (C17, strict-FP; x86_64; локально доступен кросс `aarch64-linux-gnu-gcc` + QEMU
+    для пресета `linux-arm64`, в CI не проверяется).
   - WASM: **Emscripten 7.0.5** (`emcc`, `emar`, `emranlib` в `PATH` или активированный
     `emsdk`), Node.js 22/24.
 - Пути с кириллицей на Windows ломают binutils/сборку — клонируй и собирай в ASCII-каталоге.
@@ -56,7 +58,7 @@ CMake при конфигурации сам готовит `build/<preset>/bf-s
 | Windows x86 clang-cl + SDL/Viewer | `cmake --preset windows-x86-clangcl` (из x86 Native Tools / после `vcvars32.bat`) |
 | Windows headless (без SDL/GL) | `windows-headless-nosdl` (x64), `windows-x86-headless-nosdl` (x86) |
 | Linux x86_64 GCC + SDL/Viewer | `linux-gcc` |
-| Linux ARM64 кросс + QEMU | `linux-arm64` (toolchain `cmake/toolchains/aarch64-linux.cmake`) |
+| Linux ARM64 кросс + QEMU (локальный пресет; не в CI) | `linux-arm64` (toolchain `cmake/toolchains/aarch64-linux.cmake`) |
 | WASM Release/Debug (Emscripten) | `wasm-release`, `wasm-debug` |
 | Linux headless | `headless` |
 | Linux GCC ASan+UBSan | `asan` |
@@ -118,18 +120,21 @@ git diff --check
 - `check_deps` проверяет DAG модулей (`modules.json`), `check_flags` — strict-FP/детерминизм
   флаги в `compile_commands.json`, `check_symbols` — отсутствие запрещённых libm/дублей
   и корректность платформенных объектных файлов, `check_mojibake` — UTF-8/кодировку.
-- CI: `.github/workflows/ci.yml` — Linux x64/ARM64, WASM/Node, slow, llvmpipe, SDL desktop;
-  `.github/workflows/betaflight.yml` — BF на Linux и Windows (clang-cl). Windows в CI:
-  LLVM 20.1.8 (`clang-cl`, `lld-link`, `llvm-nm`, `llvm-objdump`), SHA submodule
-  `77d01ba…` проверяется в обоих workflow; `ci.yml` и `betaflight.yml` пиннят actions
-  по commit SHA.
+- CI: `.github/workflows/ci.yml` — Linux x64 (`linux-x64`), slow (`linux-x64-slow`, schedule/push
+  main/dispatch), WASM/Node (`wasm-node`), llvmpipe (`llvmpipe-smoke`), SDL desktop
+  (`linux-x64-sdl`, schedule/dispatch); `.github/workflows/betaflight.yml` — BF на Linux x86_64 и
+  Windows (clang-cl, x64/x86). Linux ARM64/QEMU job и `windows-msvc` удалены (ARM64 — `59f9a14`,
+  MSVC — T-213/ADR-045). Windows в CI: LLVM 20.1.8 (`clang-cl`, `lld-link`, `llvm-nm`,
+  `llvm-objdump`), SHA submodule `77d01ba…` проверяется в обоих workflow; `ci.yml` и
+  `betaflight.yml` пиннят actions по commit SHA.
 
 ## 5. Полезные замечания
 
 - `scripts/check_symbols.py` разбирает и ELF/COFF, и `wasm-objdump -d`; самотест —
   ctest `check_symbols_selftest`.
-- Для ARM64 под QEMU в CI выставлен `MT_EMULATED=1`: функциональность/детерминизм/хеши
-  проверяются, проверки бюджета времени (`us/tick`) пропускаются.
+- Для локального запуска `linux-arm64` под QEMU выставлен `MT_EMULATED=1`: функциональность/
+  детерминизм/хеши проверяются, проверки бюджета времени (`us/tick`) пропускаются (в CI job
+  `linux-arm64` удалён в `59f9a14`).
 - `MT_COMPILER_CACHE=ON` (пресет `windows-clangcl-cache`) использует sccache/ccache,
   если он есть в `PATH`; без инструмента сборка идёт без кэша.
 - Полные исторические заметки по модулям — `docs/handoff/*.md` (BF-only актуальное
