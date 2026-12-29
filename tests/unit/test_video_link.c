@@ -989,15 +989,17 @@ static void test_fixed_snr_variant_c(const char *race_path, const char *bando_pa
 static void test_post_strength_and_motion_flags(void) {
     mt_analog_params base, a;
     mt_vl_post_strength st;
-    uint16_t pct100[14];
-    uint16_t pct0[14];
-    uint16_t pct300[14];
+    uint16_t pct100[15];
+    uint16_t pct0[15];
+    uint16_t pct300[15];
+    uint16_t pct_lens[15];
     float mx, my, rs, ry;
     int i;
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < 15; i++) {
         pct100[i] = 100u;
         pct0[i] = 0u;
         pct300[i] = 300u;
+        pct_lens[i] = 100u;
     }
     memset(&base, 0, sizeof(base));
     base.noise = 0.5f;
@@ -1130,6 +1132,44 @@ static void test_post_strength_and_motion_flags(void) {
           "T-241: 300% keeps motion/roll flags active");
     CHECK(near_f(a.saturation, 0.0f, 1e-6f) && near_f(a.agc_gain, 2.2f, 1e-6f),
           "T-241: 300% saturation/AGC clamp to valid range");
+
+    /* T-242: fx_lens_vignette_pct (индекс 14) — линзовая виньетка post_optics,
+     * в аналоговый канал VTX не применяется: аналоговая виньетка масштабируется
+     * только fx_vignette_pct (индекс 1). 15 полей нормализуются. */
+    mt_vl_post_strength_from_gfx(&st, pct100);
+    CHECK(st.lens_vignette_pct == 100u && st.vignette_pct == 100u &&
+              st.agc_pct == 100u && st.rolling_shut_pct == 100u,
+          "T-242: from_gfx reads 15 fields (lens vignette idx 14)");
+    st.lens_vignette_pct = 300u;
+    st.vignette_pct = 0u;
+    a = base;
+    mx = 0.0f;
+    my = 0.0f;
+    rs = 0.0f;
+    ry = 0.0f;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(a.vignette == 0.0f && (a.flags & MT_POSTF_VIGNETTE) == 0u,
+          "T-242: lens vignette pct does not touch analog VTX vignette");
+    st.lens_vignette_pct = 0u;
+    st.vignette_pct = 200u;
+    a = base;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(near_f(a.vignette, 0.6f, 1e-6f) && (a.flags & MT_POSTF_VIGNETTE) != 0u,
+          "T-242: analog vignette scaled by fx_vignette_pct regardless of lens pct");
+    pct_lens[14] = 300u; /* только линзовая виньетка */
+    pct_lens[1] = 100u;
+    mt_vl_post_strength_from_gfx(&st, pct_lens);
+    a = base;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(st.lens_vignette_pct == 300u && near_f(a.vignette, 0.3f, 1e-6f) &&
+              (a.flags & MT_POSTF_VIGNETTE) != 0u,
+          "T-242: lens vignette 300% leaves analog vignette at 100% (0.3)");
+    /* 300 % в аналоговом канале всё ещё клипится к 1.0 (0.3 * 3 = 0.9). */
+    mt_vl_post_strength_from_gfx(&st, pct300);
+    a = base;
+    mt_vl_apply_post_strength(&a, &st, &mx, &my, &rs, &ry);
+    CHECK(near_f(a.vignette, 0.9f, 1e-6f) && st.lens_vignette_pct == 300u,
+          "T-242: 300% analog vignette clamps 0.9, lens field carried separately");
 }
 
 int main(int argc, char** argv) {

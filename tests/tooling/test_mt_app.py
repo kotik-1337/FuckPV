@@ -389,7 +389,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_base") == "performance" and
               extract_field(basic_out, "gfx_custom") == "0" and
               extract_field(basic_out, "gfx_scale") == "25" and
-              extract_field(basic_out, "gfx_passes") == "5" and
+              extract_field(basic_out, "gfx_passes") == "1" and
               extract_field(basic_out, "gfx_effects") == "0" and
               extract_field(basic_out, "gfx_visibility") == "contrast_presharp" and
               extract_field(basic_out, "gfx_scanlines") == "0" and
@@ -2815,8 +2815,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"e2e settings: graphics header wrong ({gj.get('preset')}/{gj.get('base_preset')})")
     for key, want in (("internal_scale_pct", 25), ("quality", "high"),
                       ("post_enabled", True), ("post_optics", True), ("post_vtx", False),
-                      ("post_grade", True), ("fx_agc", False), ("fx_crt", False),
+                      ("post_grade", False), ("fx_agc", False), ("fx_crt", False),
                       ("fx_vignette", False), ("fx_dither", False),
+                      ("fx_lens_vignette_pct", 0), ("fx_vignette_pct", 0),
                       ("fx_saturation", False), ("fx_ca", False),
                       ("visibility_mode", "contrast_presharp"),
                       ("visibility_contrast_strength", 1.5),
@@ -3095,8 +3096,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"e2e gfx: preset/base={gj.get('preset')}/{gj.get('base_preset')}")
     for key, want in (("internal_scale_pct", 35), ("quality", "high"),
                       ("post_enabled", True), ("post_optics", True), ("post_vtx", True),
-                      ("post_grade", True), ("fx_agc", True), ("fx_crt", False),
-                      ("fx_vignette", True), ("fx_dither", False),
+                      ("post_grade", False), ("fx_agc", True), ("fx_crt", False),
+                      ("fx_vignette", True), ("fx_lens_vignette_pct", 100),
+                      ("fx_dither", False),
                       ("fx_saturation", False), ("fx_ca", False),
                       ("visibility_mode", "contrast_presharp"),
                       ("osd", False), ("hud", False), ("osd_mode", "realistic"),
@@ -3112,7 +3114,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("gfx_quality=2" in out and "gfx_vsync=0" in out and "gfx_hud=0" in out and
               "gfx_osd=0" in out and "gfx_osd_mode=0" in out and "gfx_fps=1" in out and
               "gfx_window_mode=borderless" in out and "gfx_res=1600x900" in out and
-              "gfx_scale=35" in out and "gfx_passes=7" in out and "gfx_effects=5" in out and
+              "gfx_scale=35" in out and "gfx_passes=3" in out and "gfx_effects=5" in out and
               "gfx_hud_scale=125" in out and "gfx_osd_alpha=85" in out and
               "gfx_scanlines=0" in out and "gfx_crt=0" in out,
               "e2e gfx: live summary gfx fields wrong")
@@ -3160,7 +3162,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                         ("gfx_hud", "0"), ("gfx_osd", "0"), ("gfx_osd_mode", "0"),
                         ("gfx_fps", "1"), ("gfx_scanlines", "0"), ("gfx_crt", "0"),
                         ("gfx_window_mode", "borderless"), ("gfx_res", "1600x900"),
-                        ("gfx_scale", "35"), ("gfx_passes", "7"), ("gfx_effects", "5"),
+                        ("gfx_scale", "35"), ("gfx_passes", "3"), ("gfx_effects", "5"),
                         ("gfx_hud_scale", "125"), ("gfx_osd_alpha", "85"),
                         ("settings_indicators", "0"), ("osd_visible", "0")):
         chk.check(extract_field(out, field) == want,
@@ -3202,8 +3204,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               f"mode={extract_field(out, 'window_mode')} "
               f"scale={extract_field(out, 'internal_scale_pct')}")
 
-    # 3b2) T-171/T-241: отдельный экран настроек постобработки — вход с
-    #      «Графики/Видео» (строка 5), счётчик [x/19] и группы проходов [x/N],
+    # 3b2) T-171/T-241/T-242: отдельный экран настроек постобработки — вход с
+    #      «Графики/Видео» (строка 5), счётчик [x/17] и группы проходов [x/N],
     #      возврат BACK, live apply и сохранение/загрузка.
     postdir = work / "post_screen"
     postdir.mkdir(parents=True, exist_ok=True)
@@ -3236,7 +3238,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                       ("post_grade", False), ("fx_agc", False), ("fx_crt", False),
                       ("fx_vignette", True), ("fx_dither", False),
                       ("fx_saturation", False), ("fx_ca", True),
-                      ("fx_ca_pct", 100), ("fx_vignette_pct", 100),
+                      ("fx_ca_pct", 100), ("fx_lens_vignette_pct", 100),
+                      ("fx_vignette_pct", 0),
                       ("fx_motion_blur_pct", 100), ("fx_noise_pct", 0)):
         chk.check(pgs.get(key) == want,
                   f"T-171/T-241: saved graphics {key}={pgs.get(key)!r} (want {want!r})")
@@ -3281,8 +3284,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r.returncode == 0, f"e2e gfx-presets rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCENARIO name=gfx-presets frames=100" in out, "e2e gfx-presets: scenario/frames")
     chk.check("GFX_APPLIED reason=ui preset=competitive base=competitive custom=0 scale=30 "
-              "quality=high post=1 passes=7 effects=5 " in out,
-              "e2e gfx-presets: Competitive preset not applied (30%, passes 7, effects 5)")
+              "quality=high post=1 passes=3 effects=5 " in out,
+              "e2e gfx-presets: Competitive preset not applied (30%, passes 3, effects 5)")
     chk.check("GFX_APPLIED reason=ui preset=custom base=competitive custom=1 scale=35 " in out and
               "GFX_CUSTOM base=competitive" in out,
               "e2e gfx-presets: edit -> Custom (base Competitive) missing")
@@ -4391,8 +4394,8 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r.returncode == 0, f"T-166 optics-off-load rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCENARIO name=optics-off-load frames=120" in out,
               "T-166 optics-off-load: scenario/frames")
-    chk.check("GFX_APPLIED reason=ui" in out and "passes=4" in out,
-              "T-166 optics-off-load: Оптика did not turn off via UI (passes!=4)")
+    chk.check("GFX_APPLIED reason=ui" in out and "passes=0" in out,
+              "T-242 optics-off-load: Оптика did not turn off via UI (derived passes!=0)")
     chk.check("LOAD_DONE kind=level percent=100" in out and
               (_num(out, "flight_starts") or 0) == 1 and
               (_num(out, "scene_frames") or 0) > 0,
@@ -4406,7 +4409,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     t166_np_settings.write_text('{"format_version": 1}\n', encoding="utf-8")
     (t166_np / "settings_graphics.json").write_text(
         '{"format_version": 1, "preset": "custom", "base_preset": "performance", '
-        '"settings": {"post_enabled": true, "post_optics": false, '
+        '"settings": {"post_enabled": false, "post_optics": false, '
         '"post_vtx": false, "post_grade": false, "internal_scale_pct": 25}}\n',
         encoding="utf-8")
     for p in (t166_np / "settings_hid.json",):
@@ -4441,7 +4444,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         (t170_np / "settings_graphics.json").write_text(
             json.dumps({
                 "format_version": 1, "preset": "custom", "base_preset": "performance",
-                "settings": {"post_enabled": True, "post_optics": False,
+                "settings": {"post_enabled": False, "post_optics": False,
                              "post_vtx": False, "post_grade": False,
                              "internal_scale_pct": scale},
             }) + "\n", encoding="utf-8")
@@ -4486,9 +4489,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         chk.check(f"internal_scale_pct={scale}" in out and
                   f"gfx_scale={scale}" in out,
                   f"{tag}: scale not applied to renderer")
-        chk.check("GFX_APPLIED reason=ui" in out and "passes=4" in out and
-                  "gfx_passes=4" in out,
-                  f"{tag}: Оптика did not turn off via UI (passes!=4)")
+        chk.check("GFX_APPLIED reason=ui" in out and "passes=0" in out and
+                  "gfx_passes=0" in out,
+                  f"{tag}: Оптика did not turn off via UI (derived passes!=0)")
         chk.check("LOAD_DONE kind=level percent=100" in out and
                   (_num(out, "flight_starts") or 0) == 1 and
                   (_num(out, "scene_frames") or 0) > 0,

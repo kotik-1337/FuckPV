@@ -122,6 +122,16 @@ rr_status rr__core_post_controls_set(const rr__post_controls* controls);
 rr_status rr__core_post_controls_get(rr__post_controls* out);
 void      rr__core_post_controls_reset(void);
 
+/* T-242: internal lens vignette strength scale for post_optics (not in
+ * include/mt_api/). The base lens vignette is quality-dependent (LOW 0,
+ * MEDIUM 0.20, HIGH 0.30); the effective value is base * scale clamped to
+ * [0, 1]. Default scale is 1.0 (pre-T-242 behaviour bit-for-bit); a scale
+ * of 0 disables the lens vignette independently of the analog VTX vignette.
+ * Reset to 1.0 by rr__core_post_controls_reset() and rr_shutdown().
+ * Non-finite values are sanitized: NaN/Inf -> 0; negative -> 0. */
+void  rr__core_post_lens_vignette_scale_set(float scale);
+float rr__core_post_lens_vignette_scale_get(void);
+
 /* T-115 CPU variant selectors (pure/deterministic; exposed for unit tests).
  * Return the catalog variant id string for the corresponding post program;
  * the frame path uses the same helpers, so tests cover the real selection. */

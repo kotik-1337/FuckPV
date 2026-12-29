@@ -96,12 +96,37 @@ static rr__post_controls g_post_controls = {
     (uint32_t)RR__POST_FX_ALL
 };
 
+/* T-242: lens vignette scale (post_optics). Default 1.0 keeps the pre-T-242
+ * frame bit-for-bit. */
+static float g_post_lens_vignette_scale = 1.0f;
+
 static void post_controls_set_defaults(rr__post_controls* c) {
     memset(c, 0, sizeof(*c));
     c->struct_size = (uint32_t)sizeof(*c);
     c->enabled = 1u;
     c->passes = (uint32_t)RR__POST_PASS_ALL;
     c->effects = (uint32_t)RR__POST_FX_ALL;
+    g_post_lens_vignette_scale = 1.0f;
+}
+
+void rr__core_post_lens_vignette_scale_set(float scale) {
+    if (!(scale == scale) || scale < -1.0e30f || scale > 1.0e30f) {
+        g_post_lens_vignette_scale = 0.0f;
+        return;
+    }
+    if (scale < 0.0f) {
+        g_post_lens_vignette_scale = 0.0f;
+        return;
+    }
+    if (scale > 3.0f) {
+        g_post_lens_vignette_scale = 3.0f;
+        return;
+    }
+    g_post_lens_vignette_scale = scale;
+}
+
+float rr__core_post_lens_vignette_scale_get(void) {
+    return g_post_lens_vignette_scale;
 }
 
 rr_status rr__core_post_controls_set(const rr__post_controls* in) {
@@ -5674,6 +5699,9 @@ static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
     int vis_active = 0;
 
     if ((effects & RR__POST_FX_VIGNETTE) == 0u) lens_vig = 0.0f;
+    /* T-242: lens vignette scale (0..300 % from UI, default 1.0) applied to
+     * the quality base; result clamped to [0, 1]. */
+    lens_vig = frame_clampf(lens_vig * g_post_lens_vignette_scale, 0.0f, 1.0f);
     if (a && (af & MT_POSTF_CA) && g_quality != RR_QUALITY_LOW &&
         g_rt.width > 0u) {
         ca_px = frame_clampf(a->chroma_shift_px, 0.0f, 64.0f);

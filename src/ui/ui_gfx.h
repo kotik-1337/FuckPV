@@ -60,17 +60,22 @@ extern "C" {
     (UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |   \
      UI_GFX_POST_FX_SATURATION | UI_GFX_POST_FX_CA)
 
-/* T-240/T-241: численные силы эффектов постобработки в процентах (0 = ВЫКЛ,
- * 100 = поведение по умолчанию, максимум 300 %, шаг стрелок 25 %).
+/* T-240/T-241/T-242: численные силы эффектов постобработки в процентах
+ * (0 = ВЫКЛ, 100 = поведение по умолчанию, максимум 300 %, шаг стрелок 25 %).
  * Для эффектов, генерируемых радиолинком (noise/snow/chroma/ringing/ghost/
  * sync/dirt/interlace/AGC/vignette/saturation/CA), сила — множитель к
  * значению mt_analog_params (1.0 при 100 %; клип к допустимому диапазону
- * параметра). 0 отключает эффект и сбрасывает его флаг MT_POSTF_*. */
+ * параметра). 0 отключает эффект и сбрасывает его флаг MT_POSTF_*.
+ * T-242: виньетка разделена на две настройки:
+ *   - UI_GFX_FX_LENS_VIGNETTE_IDX (fx_lens_vignette_pct) — линзовая виньетка
+ *     прохода post_optics (базовая HIGH 0.30 * pct/100, clamp 0..1);
+ *   - UI_GFX_FX_VIGNETTE_IDX (fx_vignette_pct) — аналоговая виньетка VTX
+ *     (post_vtx, mt_vl_post_strength/mt_vl_apply_post_strength). */
 #define UI_GFX_FX_PCT_MIN 0u
 #define UI_GFX_FX_PCT_MAX 300u
 #define UI_GFX_FX_PCT_STEP 25u
 #define UI_GFX_FX_PCT_DEFAULT 100u
-#define UI_GFX_FX_PCT_COUNT 14u
+#define UI_GFX_FX_PCT_COUNT 15u
 
 #define UI_GFX_FX_AGC_IDX 0u
 #define UI_GFX_FX_VIGNETTE_IDX 1u
@@ -86,11 +91,16 @@ extern "C" {
 #define UI_GFX_FX_INTERLACE_IDX 11u
 #define UI_GFX_FX_MOTION_BLUR_IDX 12u
 #define UI_GFX_FX_ROLLING_SHUT_IDX 13u
+#define UI_GFX_FX_LENS_VIGNETTE_IDX 14u
 
-/* T-240: 19 переключаемых элементов постобработки (3 прохода + 16
- * реализованных эффектов; FREEZE реализован не полностью и не выставляется
- * в UI). Согласовано с bench_core.POST_TOGGLE_FIELDS/POST_COUNT_FORMULA. */
-#define UI_GFX_POST_TOTAL 19u
+/* T-242: 17 настроек-эффектов постобработки (оптика 3 + VTX 11 + грейд 2 +
+ * rolling shutter 1); проходы в счётчик мастера НЕ входят. FREEZE не
+ * реализован и в список не входит. Согласовано с
+ * bench_core.POST_TOGGLE_FIELDS/POST_COUNT_FORMULA. Экран «Постобработка»
+ * состоит из 21 строки (master + 3 прохода + 17 настроек), порядок строк —
+ * см. ui_gfx_post_row_kind/ui_gfx_post_row_index и UI_POST_ROW_COUNT. */
+#define UI_GFX_POST_TOTAL 17u
+#define UI_GFX_POST_PASS_COUNT 3u
 /* Состояние общего (master) переключателя: 0 = ВЫКЛ (0/N), 1 = ВКЛ (N/N),
  * 2 = промежуточное [x/N] (1..N-1). */
 #define UI_GFX_POST_MASTER_OFF 0u
@@ -191,12 +201,22 @@ void ui_gfx_normalize(ui_gfx_settings *io);
 /* Сравнение preset-полей двух снимков (1 = равны). */
 int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *b);
 
-/* T-240/T-241: постобработка — счётчик/общий tri-state и 19 индивидуальных
- * элементов (индексы 0..2 проходы optics/vtx/grade; 3 agc, 4 crt, 5 vignette,
- * 6 dither, 7 saturation, 8 ca, 9 noise, 10 snow, 11 chroma, 12 ringing,
- * 13 ghost, 14 sync, 15 dirt, 16 interlace, 17 motion blur, 18 rolling shutter).
+/* T-240/T-241/T-242: постобработка — счётчик/общий tri-state (17 настроек-
+ * эффектов; проходы в счётчик мастера НЕ входят) и 17 индивидуальных
+ * элементов (индексы 0..16):
+ *   0 lens vignette (fx_lens_vignette_pct, оптика),
+ *   1 ca (fx_ca_pct, оптика), 2 motion blur (fx_motion_blur_pct, оптика),
+ *   3 rolling shutter (fx_rolling_shut_pct, вне групп),
+ *   4 agc, 5 analog vignette (fx_vignette_pct), 6 saturation, 7 noise,
+ *   8 snow, 9 chroma, 10 ringing, 11 ghost, 12 sync, 13 dirt, 14 interlace
+ *   (все — VTX),
+ *   15 crt (bool), 16 dither (bool) — грейд.
  * Для числовых элементов значение — проценты 0..300 (0 = ВЫКЛ), для
- * bool-элементов (crt/dither) и проходов — 0/1. */
+ * bool-элементов (crt/dither) — 0/1.
+ * T-242: биты проходов post_passes ПРОИЗВОДНЫЕ от состава групп эффектов
+ * (бит прохода = в группе есть хотя бы один включённый эффект x > 0; при
+ * выключенном мастере всё 0). Синхронизация централизована в
+ * ui_gfx_clamp/ui_gfx_normalize и после каждого изменения поста. */
 uint8_t ui_gfx_post_count(const ui_gfx_settings *s);
 uint8_t ui_gfx_post_master_state(const ui_gfx_settings *s);
 void ui_gfx_post_set_all(ui_gfx_settings *io, int on);
@@ -206,16 +226,26 @@ int ui_gfx_post_item_numeric(uint8_t idx);
 uint16_t ui_gfx_post_item_pct(const ui_gfx_settings *s, uint8_t idx);
 void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint16_t pct);
 const char *ui_gfx_post_item_key(uint8_t idx);
-/* T-241: уникальная подсказка (RU/EN ключ) для каждого из 19 элементов. */
+/* T-241/T-242: уникальная подсказка (RU/EN ключ) для каждой из 17 настроек. */
 const char *ui_gfx_post_item_tip_key(uint8_t idx);
-/* T-241: группы проходов. Проход 0 (оптика, N=3): CA, motion blur, vignette;
- * проход 1 (VTX, N=11): AGC, vignette, saturation, noise, snow, chroma,
- * ringing, ghost, sync, dirt, interlace; проход 2 (грейд, N=2): CRT, dither.
- * Виньетка входит в обе группы optics и vtx; rolling shutter вне групп.
- * x = число включённых эффектов группы (при выключенном мастере — 0). */
+/* T-242: группы проходов. Проход 0 (оптика, N=3): lens vignette, CA, motion
+ * blur; проход 1 (VTX, N=11): analog vignette (fx_vignette_pct), AGC,
+ * saturation, noise, snow, chroma, ringing, ghost, sync, dirt, interlace;
+ * проход 2 (грейд, N=2): CRT, dither. Rolling shutter вне групп (вершинные
+ * шейдеры сцены). x = число включённых эффектов группы (при выключенном
+ * мастере — 0); проход считается включённым при x > 0. */
 uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx);
 uint8_t ui_gfx_post_pass_count(const ui_gfx_settings *s, uint8_t pass_idx);
 void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on);
+/* T-242: разбор строки экрана «Постобработка» (UI_POST_ROW_COUNT = 21):
+ *   kind: 0 = master (row 0), 1 = проход (row 1/6/18), 2 = настройка эффекта,
+ *   -1 = вне экрана. index: для прохода — pass_idx 0..2, для настройки — item
+ *   idx 0..16. Порядок строк: 0 master; 1 pass optics; 2..5 lens vignette,
+ *   CA, motion blur, rolling shutter; 6 pass VTX; 7..17 AGC, analog vignette,
+ *   saturation, noise, snow, chroma, ringing, ghost, sync, dirt, interlace;
+ *   18 pass grade; 19..20 CRT, dither. */
+int ui_gfx_post_row_kind(uint16_t row);
+uint8_t ui_gfx_post_row_index(uint16_t row);
 
 const char *ui_gfx_preset_name(uint8_t preset); /* performance..true/custom */
 int ui_gfx_preset_parse(const char *s, uint8_t *preset);

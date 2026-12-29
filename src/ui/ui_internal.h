@@ -453,10 +453,12 @@ ui_result ui_settings_set_and_apply(struct ui_ctx *ctx, ui_state *st, ui_setting
 void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
 void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
 
-/* T-240: экран «Постобработка» (подэкран настроек графики): 0 = общий
- * переключатель, 1..19 = 3 прохода + 16 реализованных эффектов; окно 10 строк
- * со скроллом. */
-#define UI_POST_ROW_COUNT 20u
+/* T-240/T-242: экран «Постобработка» (подэкран настроек графики) — 21 строка:
+ * 0 master [x/17]; 1 проход оптика [x/3], 2..5 линзовая виньетка/CA/motion
+ * blur/rolling shutter; 6 проход VTX [x/11], 7..17 AGC/аналоговая виньетка/
+ * насыщенность/шум/снег/chroma/ringing/ghost/sync/грязь/interlace; 18 проход
+ * грейд [x/2], 19..20 CRT/дизеринг. Окно 10 строк со скроллом. */
+#define UI_POST_ROW_COUNT 21u
 #define UI_POST_VISIBLE_ROWS 10u
 int ui_post_screen_active(const struct ui_ctx *ctx);
 void ui_post_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);

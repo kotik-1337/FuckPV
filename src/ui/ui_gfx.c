@@ -17,10 +17,20 @@ typedef struct {
 } ui_gfx_preset_values_t;
 
 #define FX_DEFAULT_LINK 100u
+/* T-242: виньетка разделена на две настройки (аналоговая VTX + линзовая
+ * оптика). В пресетах, где виньетка раньше была >0, обе виньетки получают
+ * одно и то же значение (прежний вид); где 0 — обе 0. */
 #define PRESET_PCT(agc, vig, sat, ca)                                                              \
     { (agc), (vig), (sat), (ca), FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK,                \
       FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK, FX_DEFAULT_LINK,         \
-      FX_DEFAULT_LINK, FX_DEFAULT_LINK }
+      FX_DEFAULT_LINK, FX_DEFAULT_LINK, (vig) }
+/* T-242: Performance без VTX. VTX-эффекты (agc/vignette/saturation и
+ * link-эффекты шума/снега/цветного размытия/звона/призрака/синхро/грязи/
+ * интерлейса) обнулены, чтобы производные биты проходов остались без VTX
+ * (optics: motion blur; rolling shutter вне групп; грейд с 0 эффектов ->
+ * проход выключен). */
+#define PERF_PCT                                                                                   \
+    { 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, FX_DEFAULT_LINK, FX_DEFAULT_LINK, 0u }
 
 /* Общие для всех пресетов пользовательские значения OSD/HUD/камеры. */
 static const uint8_t k_common_osd = 1u;
@@ -37,8 +47,8 @@ static const uint8_t k_common_camera = 0u;
  * (виньетка+AGC), Ultra/True — только вручную, True = SSAA 1.25x. */
 static const ui_gfx_preset_values_t k_presets[7] = {
     /* Performance */
-    {25u, 1u, (uint8_t)(UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_GRADE), 0u,
-     PRESET_PCT(0u, 0u, 0u, 0u), UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
+    {25u, 1u, (uint8_t)UI_GFX_POST_PASS_OPTICS, 0u, PERF_PCT, UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f,
+     1.0f},
     /* Competitive */
     {30u, 1u, (uint8_t)UI_GFX_POST_PASS_ALL, 0u, PRESET_PCT(100u, 100u, 0u, 0u),
      UI_GFX_VIS_CONTRAST_PRESHARP, 1.5f, 1.0f},
@@ -60,7 +70,114 @@ static const ui_gfx_preset_values_t k_presets[7] = {
      (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER), PRESET_PCT(100u, 100u, 100u, 100u),
      UI_GFX_VIS_OFF, 1.5f, 1.0f}};
 
-static void post_sync_effect_bits(ui_gfx_settings *io);
+/* T-242: таблицы постобработки вынесены выше, чтобы производная
+ * синхронизация проходов (post_sync_all) использовалась и в пресетах, и в
+ * clamp. Индексы элементов (0..16) — порядок экрана «Постобработка». */
+static const uint8_t k_post_pass_bits[3] = {UI_GFX_POST_PASS_OPTICS, UI_GFX_POST_PASS_VTX,
+                                            UI_GFX_POST_PASS_GRADE};
+static const uint8_t k_post_bool_bits[UI_GFX_POST_TOTAL] = {
+    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, UI_GFX_POST_FX_CRT,
+    UI_GFX_POST_FX_DITHER};
+/* Индекс в fx_pct для числовых элементов; 0xFF — не числовой. */
+static const uint8_t k_post_item_pct[UI_GFX_POST_TOTAL] = {
+    (uint8_t)UI_GFX_FX_LENS_VIGNETTE_IDX, /* 0 lens vignette */
+    (uint8_t)UI_GFX_FX_CA_IDX,            /* 1 ca */
+    (uint8_t)UI_GFX_FX_MOTION_BLUR_IDX,   /* 2 motion blur */
+    (uint8_t)UI_GFX_FX_ROLLING_SHUT_IDX,  /* 3 rolling shutter */
+    (uint8_t)UI_GFX_FX_AGC_IDX,           /* 4 agc */
+    (uint8_t)UI_GFX_FX_VIGNETTE_IDX,      /* 5 analog vignette (VTX) */
+    (uint8_t)UI_GFX_FX_SATURATION_IDX,    /* 6 saturation */
+    (uint8_t)UI_GFX_FX_NOISE_IDX,         /* 7 noise */
+    (uint8_t)UI_GFX_FX_SNOW_IDX,          /* 8 snow */
+    (uint8_t)UI_GFX_FX_CHROMA_IDX,        /* 9 chroma */
+    (uint8_t)UI_GFX_FX_RINGING_IDX,       /* 10 ringing */
+    (uint8_t)UI_GFX_FX_GHOST_IDX,         /* 11 ghost */
+    (uint8_t)UI_GFX_FX_SYNC_IDX,          /* 12 sync */
+    (uint8_t)UI_GFX_FX_DIRT_IDX,          /* 13 dirt */
+    (uint8_t)UI_GFX_FX_INTERLACE_IDX,     /* 14 interlace */
+    0xFFu,                                /* 15 crt */
+    0xFFu                                 /* 16 dither */
+};
+/* T-242: принадлежность элементов (0..16) группам проходов. Rolling shutter
+ * (3) вне групп; виньетка разделена: lens vignette (0) — оптика, analog
+ * vignette (5) — VTX. */
+static const uint8_t k_post_item_groups[UI_GFX_POST_TOTAL] = {
+    UI_GFX_POST_PASS_OPTICS, /* 0 lens vignette */
+    UI_GFX_POST_PASS_OPTICS, /* 1 ca */
+    UI_GFX_POST_PASS_OPTICS, /* 2 motion blur */
+    0u,                      /* 3 rolling shutter: вне групп */
+    UI_GFX_POST_PASS_VTX,    /* 4 agc */
+    UI_GFX_POST_PASS_VTX,    /* 5 analog vignette */
+    UI_GFX_POST_PASS_VTX,    /* 6 saturation */
+    UI_GFX_POST_PASS_VTX,    /* 7 noise */
+    UI_GFX_POST_PASS_VTX,    /* 8 snow */
+    UI_GFX_POST_PASS_VTX,    /* 9 chroma */
+    UI_GFX_POST_PASS_VTX,    /* 10 ringing */
+    UI_GFX_POST_PASS_VTX,    /* 11 ghost */
+    UI_GFX_POST_PASS_VTX,    /* 12 sync */
+    UI_GFX_POST_PASS_VTX,    /* 13 dirt */
+    UI_GFX_POST_PASS_VTX,    /* 14 interlace */
+    UI_GFX_POST_PASS_GRADE,  /* 15 crt */
+    UI_GFX_POST_PASS_GRADE   /* 16 dither */
+};
+static const char *const k_post_item_keys[UI_GFX_POST_TOTAL] = {
+    "gfx.fx_lens_vignette", "gfx.fx_ca",        "gfx.fx_motion_blur", "gfx.fx_rolling_shut",
+    "gfx.fx_agc",           "gfx.fx_vignette",  "gfx.fx_saturation",  "gfx.fx_noise",
+    "gfx.fx_snow",          "gfx.fx_chroma",    "gfx.fx_ringing",     "gfx.fx_ghost",
+    "gfx.fx_sync",          "gfx.fx_dirt",      "gfx.fx_interlace",   "gfx.fx_crt",
+    "gfx.fx_dither"};
+static const char *const k_post_item_tip_keys[UI_GFX_POST_TOTAL] = {
+    "gfx.fx_lens_vignette_tip", "gfx.fx_ca_tip",        "gfx.fx_motion_blur_tip",
+    "gfx.fx_rolling_shut_tip",  "gfx.fx_agc_tip",       "gfx.fx_vignette_tip",
+    "gfx.fx_saturation_tip",    "gfx.fx_noise_tip",     "gfx.fx_snow_tip",
+    "gfx.fx_chroma_tip",        "gfx.fx_ringing_tip",   "gfx.fx_ghost_tip",
+    "gfx.fx_sync_tip",          "gfx.fx_dirt_tip",      "gfx.fx_interlace_tip",
+    "gfx.fx_crt_tip",           "gfx.fx_dither_tip"};
+
+/* T-242: централизованная синхронизация поста: legacy-биты эффектов
+ * (AGC/vignette/saturation/CA) зеркалят fx_pct > 0 (VIGNETTE — любая из двух
+ * виньеток), CRT/dither остаются bool-битами; биты проходов ПРОИЗВОДНЫЕ от
+ * состава групп (бит = есть эффект группы с x > 0); master: при выключенном
+ * всё 0, при 0 включённых эффектов — выключен. */
+static void post_sync_all(ui_gfx_settings *io) {
+    uint8_t e, passes = 0u, pass_i, i;
+    if (!io)
+        return;
+    if (!io->post_enabled) {
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
+        return;
+    }
+    e = (uint8_t)(io->post_effects & (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER));
+    if (io->fx_pct[UI_GFX_FX_AGC_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_AGC;
+    if (io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] > 0u ||
+        io->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
+    if (io->fx_pct[UI_GFX_FX_SATURATION_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_SATURATION;
+    if (io->fx_pct[UI_GFX_FX_CA_IDX] > 0u)
+        e |= (uint8_t)UI_GFX_POST_FX_CA;
+    io->post_effects = e;
+    if (ui_gfx_post_count(io) == 0u) {
+        io->post_enabled = 0u;
+        io->post_passes = 0u;
+        io->post_effects = 0u;
+        memset(io->fx_pct, 0, sizeof(io->fx_pct));
+        return;
+    }
+    for (pass_i = 0u; pass_i < 3u; pass_i++) {
+        uint8_t bit = k_post_pass_bits[pass_i];
+        for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+            if ((k_post_item_groups[i] & bit) != 0u && ui_gfx_post_item_get(io, i)) {
+                passes |= bit;
+                break;
+            }
+        }
+    }
+    io->post_passes = (uint8_t)(passes & UI_GFX_POST_PASS_ALL);
+}
 
 static int preset_index_valid(uint8_t preset) {
     return preset < 7u;
@@ -92,7 +209,7 @@ int ui_gfx_preset_values(uint8_t preset, ui_gfx_settings *out) {
     out->post_passes = p->post_passes;
     out->post_effects = p->post_effects;
     memcpy(out->fx_pct, p->fx_pct, sizeof(out->fx_pct));
-    post_sync_effect_bits(out);
+    post_sync_all(out);
     out->vis_mode = p->vis_mode;
     out->vis_contrast = p->vis_contrast;
     out->vis_presharp = p->vis_presharp;
@@ -179,22 +296,6 @@ static float clamp_strength(float v, float def) {
     return v;
 }
 
-/* T-240: legacy-биты post_effects для AGC/vignette/saturation/CA зеркалят
- * fx_pct > 0; CRT/dither остаются bool-битами. */
-static void post_sync_effect_bits(ui_gfx_settings *io) {
-    uint8_t e = (uint8_t)(io->post_effects &
-                          (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER));
-    if (io->fx_pct[UI_GFX_FX_AGC_IDX] > 0u)
-        e |= (uint8_t)UI_GFX_POST_FX_AGC;
-    if (io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] > 0u)
-        e |= (uint8_t)UI_GFX_POST_FX_VIGNETTE;
-    if (io->fx_pct[UI_GFX_FX_SATURATION_IDX] > 0u)
-        e |= (uint8_t)UI_GFX_POST_FX_SATURATION;
-    if (io->fx_pct[UI_GFX_FX_CA_IDX] > 0u)
-        e |= (uint8_t)UI_GFX_POST_FX_CA;
-    io->post_effects = e;
-}
-
 void ui_gfx_clamp(ui_gfx_settings *io) {
     uint8_t i;
     if (!io)
@@ -215,27 +316,28 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
         if (io->fx_pct[i] > (uint16_t)UI_GFX_FX_PCT_MAX)
             io->fx_pct[i] = (uint16_t)UI_GFX_FX_PCT_MAX;
     }
-    /* Совместимость со старыми bool-битами: бит задан, а сила 0 -> 100 %. */
+    /* Совместимость со старыми bool-битами: бит задан, а сила 0 -> 100 %.
+     * T-242: бит VIGNETTE включает обе виньетки (линзовую и аналоговую). */
     if ((io->post_effects & UI_GFX_POST_FX_AGC) && io->fx_pct[UI_GFX_FX_AGC_IDX] == 0u)
         io->fx_pct[UI_GFX_FX_AGC_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
     if ((io->post_effects & UI_GFX_POST_FX_VIGNETTE) &&
-        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 0u)
-        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 0u &&
+        io->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] == 0u) {
+        /* T-242: legacy-бит VIGNETTE при обеих нулевых виньетках -> обе 100 %.
+         * Если одна из виньеток уже > 0, бит производный (post_sync_all) и
+         * вторую включать нельзя — иначе теряется раздельность настроек. */
+        io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+        io->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+    }
     if ((io->post_effects & UI_GFX_POST_FX_SATURATION) &&
         io->fx_pct[UI_GFX_FX_SATURATION_IDX] == 0u)
-        io->fx_pct[UI_GFX_FX_SATURATION_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
+        io->fx_pct[UI_GFX_FX_SATURATION_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
     if ((io->post_effects & UI_GFX_POST_FX_CA) && io->fx_pct[UI_GFX_FX_CA_IDX] == 0u)
-        io->fx_pct[UI_GFX_FX_CA_IDX] = (uint8_t)UI_GFX_FX_PCT_DEFAULT;
-    post_sync_effect_bits(io);
-    /* T-240: канонизация общего выключателя: ВЫКЛ = все 19 элементов
-     * выключены (включая силы); включённый общий при 0 элементов -> ВЫКЛ. */
-    if (!io->post_enabled) {
-        io->post_passes = 0u;
-        io->post_effects = 0u;
-        memset(io->fx_pct, 0, sizeof(io->fx_pct));
-    } else if (ui_gfx_post_count(io) == 0u) {
-        io->post_enabled = 0u;
-    }
+        io->fx_pct[UI_GFX_FX_CA_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+    /* T-242: централизованная синхронизация — legacy-биты эффектов,
+     * производные биты проходов (x > 0), канонизация мастера (ВЫКЛ = все 17
+     * настроек выключены; включённый мастер при 0 эффектов -> ВЫКЛ). */
+    post_sync_all(io);
     if (io->vis_mode >= UI_GFX_VIS_COUNT)
         io->vis_mode = UI_GFX_VIS_OFF;
     io->vis_contrast = clamp_strength(io->vis_contrast, 1.5f);
@@ -282,73 +384,6 @@ void ui_gfx_normalize(ui_gfx_settings *io) {
 
 /* ------------------------------------------------- T-171: постобработка */
 
-static const uint8_t k_post_pass_bits[3] = {UI_GFX_POST_PASS_OPTICS, UI_GFX_POST_PASS_VTX,
-                                            UI_GFX_POST_PASS_GRADE};
-static const uint8_t k_post_bool_bits[UI_GFX_POST_TOTAL] = {
-    0u, 0u, 0u, 0u, UI_GFX_POST_FX_CRT, 0u, UI_GFX_POST_FX_DITHER, 0u, 0u, 0u,
-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-/* Индекс в fx_pct для числовых элементов; 0xFF — не числовой. */
-static const uint8_t k_post_item_pct[UI_GFX_POST_TOTAL] = {
-    0xFFu,
-    0xFFu,
-    0xFFu,
-    (uint8_t)UI_GFX_FX_AGC_IDX,
-    0xFFu,
-    (uint8_t)UI_GFX_FX_VIGNETTE_IDX,
-    0xFFu,
-    (uint8_t)UI_GFX_FX_SATURATION_IDX,
-    (uint8_t)UI_GFX_FX_CA_IDX,
-    (uint8_t)UI_GFX_FX_NOISE_IDX,
-    (uint8_t)UI_GFX_FX_SNOW_IDX,
-    (uint8_t)UI_GFX_FX_CHROMA_IDX,
-    (uint8_t)UI_GFX_FX_RINGING_IDX,
-    (uint8_t)UI_GFX_FX_GHOST_IDX,
-    (uint8_t)UI_GFX_FX_SYNC_IDX,
-    (uint8_t)UI_GFX_FX_DIRT_IDX,
-    (uint8_t)UI_GFX_FX_INTERLACE_IDX,
-    (uint8_t)UI_GFX_FX_MOTION_BLUR_IDX,
-    (uint8_t)UI_GFX_FX_ROLLING_SHUT_IDX};
-static const char *const k_post_item_keys[UI_GFX_POST_TOTAL] = {
-    "gfx.post_optics",     "gfx.post_vtx",       "gfx.post_grade",
-    "gfx.fx_agc",          "gfx.fx_crt",         "gfx.fx_vignette",
-    "gfx.fx_dither",       "gfx.fx_saturation",  "gfx.fx_ca",
-    "gfx.fx_noise",        "gfx.fx_snow",        "gfx.fx_chroma",
-    "gfx.fx_ringing",      "gfx.fx_ghost",       "gfx.fx_sync",
-    "gfx.fx_dirt",         "gfx.fx_interlace",   "gfx.fx_motion_blur",
-    "gfx.fx_rolling_shut"};
-/* T-241: у каждого элемента (и прохода) своя подсказка. */
-static const char *const k_post_item_tip_keys[UI_GFX_POST_TOTAL] = {
-    "gfx.post_optics_tip",   "gfx.post_vtx_tip",       "gfx.post_grade_tip",
-    "gfx.fx_agc_tip",        "gfx.fx_crt_tip",         "gfx.fx_vignette_tip",
-    "gfx.fx_dither_tip",     "gfx.fx_saturation_tip",  "gfx.fx_ca_tip",
-    "gfx.fx_noise_tip",      "gfx.fx_snow_tip",        "gfx.fx_chroma_tip",
-    "gfx.fx_ringing_tip",    "gfx.fx_ghost_tip",       "gfx.fx_sync_tip",
-    "gfx.fx_dirt_tip",       "gfx.fx_interlace_tip",   "gfx.fx_motion_blur_tip",
-    "gfx.fx_rolling_shut_tip"};
-/* T-241: принадлежность элементов (3..18) группам проходов. Виньетка входит
- * в обе группы optics и vtx; rolling shutter (18) вне групп. */
-static const uint8_t k_post_item_groups[UI_GFX_POST_TOTAL] = {
-    0u,
-    0u,
-    0u,
-    UI_GFX_POST_PASS_VTX,    /* agc */
-    UI_GFX_POST_PASS_GRADE,  /* crt */
-    (uint8_t)(UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX), /* vignette */
-    UI_GFX_POST_PASS_GRADE,  /* dither */
-    UI_GFX_POST_PASS_VTX,    /* saturation */
-    UI_GFX_POST_PASS_OPTICS, /* ca */
-    UI_GFX_POST_PASS_VTX,    /* noise */
-    UI_GFX_POST_PASS_VTX,    /* snow */
-    UI_GFX_POST_PASS_VTX,    /* chroma */
-    UI_GFX_POST_PASS_VTX,    /* ringing */
-    UI_GFX_POST_PASS_VTX,    /* ghost */
-    UI_GFX_POST_PASS_VTX,    /* sync */
-    UI_GFX_POST_PASS_VTX,    /* dirt */
-    UI_GFX_POST_PASS_VTX,    /* interlace */
-    UI_GFX_POST_PASS_OPTICS, /* motion blur */
-    0u                       /* rolling shutter: вне групп */
-};
-
 const char *ui_gfx_post_item_key(uint8_t idx) {
     return idx < UI_GFX_POST_TOTAL ? k_post_item_keys[idx] : "";
 }
@@ -383,7 +418,10 @@ void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint16_t pct) {
     io->fx_pct[pi] = pct;
     if (pct > 0u)
         io->post_enabled = 1u;
-    post_sync_effect_bits(io);
+    /* T-242: после изменения эффекта пересчитываются legacy-биты и
+     * производные биты проходов (x > 0); включение эффекта в выключенном
+     * проходе автоматически включает проход. */
+    post_sync_all(io);
 }
 
 uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx) {
@@ -391,7 +429,7 @@ uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx) {
     if (pass_idx >= 3u)
         return 0u;
     bit = k_post_pass_bits[pass_idx];
-    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+    for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
         if ((k_post_item_groups[i] & bit) != 0u)
             n++;
     }
@@ -403,7 +441,7 @@ uint8_t ui_gfx_post_pass_count(const ui_gfx_settings *s, uint8_t pass_idx) {
     if (!s || !s->post_enabled || pass_idx >= 3u)
         return 0u;
     bit = k_post_pass_bits[pass_idx];
-    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+    for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
         if ((k_post_item_groups[i] & bit) != 0u && ui_gfx_post_item_get(s, i))
             n++;
     }
@@ -418,7 +456,7 @@ void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
     if (on) {
         io->post_enabled = 1u;
         io->post_passes |= bit;
-        for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+        for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
             if ((k_post_item_groups[i] & bit) == 0u)
                 continue;
             if (k_post_item_pct[i] != 0xFFu)
@@ -428,7 +466,7 @@ void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
         }
     } else {
         io->post_passes &= (uint8_t)~bit;
-        for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
+        for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
             if ((k_post_item_groups[i] & bit) == 0u)
                 continue;
             if (k_post_item_pct[i] != 0xFFu)
@@ -437,22 +475,12 @@ void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
                 io->post_effects &= (uint8_t)~k_post_bool_bits[i];
         }
     }
-    post_sync_effect_bits(io);
-    if (ui_gfx_post_count(io) == 0u) {
-        io->post_enabled = 0u;
-        io->post_passes = 0u;
-        io->post_effects = 0u;
-        memset(io->fx_pct, 0, sizeof(io->fx_pct));
-    } else {
-        io->post_enabled = 1u;
-    }
+    post_sync_all(io);
 }
 
 int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
     if (!s || !s->post_enabled || idx >= UI_GFX_POST_TOTAL)
         return 0;
-    if (idx < 3u)
-        return (s->post_passes & k_post_pass_bits[idx]) ? 1 : 0;
     if (k_post_item_pct[idx] != 0xFFu)
         return s->fx_pct[k_post_item_pct[idx]] > 0u ? 1 : 0;
     if (k_post_bool_bits[idx] != 0u)
@@ -465,18 +493,9 @@ uint8_t ui_gfx_post_count(const ui_gfx_settings *s) {
     uint8_t i;
     if (!s || !s->post_enabled)
         return 0u;
-    for (i = 0u; i < 3u; i++) {
-        if (s->post_passes & k_post_pass_bits[i])
+    for (i = 0u; i < (uint8_t)UI_GFX_POST_TOTAL; i++)
+        if (ui_gfx_post_item_get(s, i))
             n++;
-    }
-    for (i = 3u; i < (uint8_t)UI_GFX_POST_TOTAL; i++) {
-        if (k_post_item_pct[i] != 0xFFu) {
-            if (s->fx_pct[k_post_item_pct[i]] > 0u)
-                n++;
-        } else if (k_post_bool_bits[i] != 0u && (s->post_effects & k_post_bool_bits[i]) != 0u) {
-            n++;
-        }
-    }
     return n;
 }
 
@@ -495,34 +514,23 @@ void ui_gfx_post_set_all(ui_gfx_settings *io, int on) {
         return;
     if (on) {
         io->post_enabled = 1u;
-        io->post_passes = (uint8_t)UI_GFX_POST_PASS_ALL;
         io->post_effects = (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER);
         for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++)
             io->fx_pct[i] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
-        post_sync_effect_bits(io);
+        post_sync_all(io);
     } else {
         io->post_enabled = 0u;
-        io->post_passes = 0u;
-        io->post_effects = 0u;
-        memset(io->fx_pct, 0, sizeof(io->fx_pct));
+        post_sync_all(io);
     }
 }
 
 void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
-    uint8_t bit;
     if (!io || idx >= UI_GFX_POST_TOTAL)
         return;
-    /* T-241: включение отдельного эффекта не меняет биты проходов. */
-    /* Неканонический вход (master OFF с битами): считаем все 19 выключенными. */
-    if (!io->post_enabled) {
-        io->post_passes = 0u;
-        io->post_effects = 0u;
-        memset(io->fx_pct, 0, sizeof(io->fx_pct));
-    }
-    if (idx < 3u) {
-        bit = k_post_pass_bits[idx];
-        io->post_passes ^= bit;
-    } else if (k_post_item_pct[idx] != 0xFFu) {
+    /* Неканонический вход (master OFF с битами): считаем все выключенными. */
+    if (!io->post_enabled)
+        post_sync_all(io);
+    if (k_post_item_pct[idx] != 0xFFu) {
         uint8_t pi = k_post_item_pct[idx];
         if (io->fx_pct[pi] == 0u)
             io->fx_pct[pi] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
@@ -530,15 +538,41 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
             io->fx_pct[pi] = 0u;
     } else if (k_post_bool_bits[idx] != 0u) {
         io->post_effects ^= k_post_bool_bits[idx];
+    } else {
+        return;
     }
-    post_sync_effect_bits(io);
     io->post_enabled = 1u;
-    if (ui_gfx_post_count(io) == 0u) {
-        io->post_enabled = 0u;
-        io->post_passes = 0u;
-        io->post_effects = 0u;
-        memset(io->fx_pct, 0, sizeof(io->fx_pct));
-    }
+    post_sync_all(io);
+}
+
+int ui_gfx_post_row_kind(uint16_t row) {
+    if (row == 0u)
+        return 0;
+    if (row == 1u || row == 6u || row == 18u)
+        return 1;
+    if (row >= 2u && row <= 5u)
+        return 2;
+    if (row >= 7u && row <= 17u)
+        return 2;
+    if (row >= 19u && row <= 20u)
+        return 2;
+    return -1;
+}
+
+uint8_t ui_gfx_post_row_index(uint16_t row) {
+    if (row == 1u)
+        return 0u;
+    if (row == 6u)
+        return 1u;
+    if (row == 18u)
+        return 2u;
+    if (row >= 2u && row <= 5u)
+        return (uint8_t)(row - 2u);
+    if (row >= 7u && row <= 17u)
+        return (uint8_t)(row - 3u);
+    if (row >= 19u && row <= 20u)
+        return (uint8_t)(row - 4u);
+    return 0xFFu;
 }
 
 /* ------------------------------------------------------------- имена */

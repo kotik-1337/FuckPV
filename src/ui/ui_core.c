@@ -401,7 +401,7 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         st->tab = (uint8_t)(tc - 1u);
     fc = ui_focus_count_for(ctx, st->screen, st->tab);
     if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen) {
-        /* T-240: отдельный экран постобработки — 20 строк, окно 10 со скроллом. */
+        /* T-240/T-242: отдельный экран постобработки — 21 строка, окно 10 со скроллом. */
         fc = UI_POST_ROW_COUNT;
     }
     st->focus_count = fc;

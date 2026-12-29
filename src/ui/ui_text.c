@@ -264,56 +264,63 @@ static const ui_tr_entry g_tr[] = {
     {"gfx.post_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
     {"gfx.post_master", "Общий переключатель", "Master switch"},
     {"gfx.post_master_tip",
-     "Общий переключатель постобработки (19 элементов: 3 прохода + 16 эффектов). "
-     "Формат [x/19]: x — число включённых элементов; ← выключить все 19, → включить "
-     "все 19, подтверждение — переключить. Сила числовых эффектов 0–300 % (шаг 25 %, "
+     "Общий переключатель постобработки (17 настроек-эффектов: оптика 3 + VTX 11 + "
+     "грейд 2 + rolling shutter 1; проходы в счётчик мастера не входят). "
+     "Формат [x/17]: x — число включённых настроек; ← выключить все 17, → включить "
+     "все 17, подтверждение — переключить. Сила числовых эффектов 0–300 % (шаг 25 %, "
      "0 = ВЫКЛ, 100 % = по умолчанию).",
-     "Master post-processing switch (19 items: 3 passes + 16 effects). "
-     "Format [x/19]: x enabled; left disables all 19, right enables all 19, confirm "
+     "Master post-processing switch (17 effect settings: optics 3 + VTX 11 + grade 2 + "
+     "rolling shutter 1; passes are not counted in the master). "
+     "Format [x/17]: x enabled; left disables all 17, right enables all 17, confirm "
      "toggles. Numeric effect strength 0–300 % (step 25 %, 0 = OFF, 100 % = default)."},
     {"gfx.post_note_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
     {"gfx.post_note",
-     "Все настройки постобработки (3 прохода и 16 эффектов) доступны по отдельности; "
-     "0 % = ВЫКЛ, 1..300 % = сила (стрелки — шаг 25 %, подтверждение — 0/100 %; "
-     "100 % = по умолчанию). Проходы и общий переключатель показывают [x/N] — число "
-     "включённых эффектов группы/всего. FREEZE не реализован и в список не входит. "
-     "Изменения применяются сразу и сохраняются в settings_graphics.json; Esc "
-     "возвращает на экран «Графика/Видео».",
-     "All post-processing settings (3 passes and 16 effects) are individually editable; "
-     "0 % = OFF, 1..300 % = strength (arrows step 25 %, confirm toggles 0/100 %; "
-     "100 % = default). Passes and the master switch show [x/N] — enabled effects of "
-     "the group/total. FREEZE is not implemented and is not listed. Changes apply live "
-     "and are saved to settings_graphics.json; Esc returns to Graphics/Video."},
+     "Все настройки постобработки (17 эффектов: оптика 3, VTX 11, грейд 2 и rolling "
+     "shutter) доступны по отдельности; два прохода виньетки разделены — «Виньетка "
+     "(оптика)» и «Виньетка (VTX)». 0 % = ВЫКЛ, 1..300 % = сила (стрелки — шаг 25 %, "
+     "подтверждение — 0/100 %; 100 % = по умолчанию). Мастер и проходы показывают "
+     "[x/N] — число включённых настроек; проход включён, пока в его группе есть хотя "
+     "бы один эффект. FREEZE не реализован и в список не входит. Изменения "
+     "применяются сразу и сохраняются в settings_graphics.json; Esc возвращает на "
+     "экран «Графика/Видео».",
+     "All post-processing settings (17 effects: optics 3, VTX 11, grade 2 and rolling "
+     "shutter) are individually editable; the vignette is split into \"Vignette "
+     "(optics)\" and \"Vignette (VTX)\". 0 % = OFF, 1..300 % = strength (arrows step "
+     "25 %, confirm toggles 0/100 %; 100 % = default). The master switch and passes "
+     "show [x/N] — enabled settings; a pass is on while its group has at least one "
+     "effect. FREEZE is not implemented and is not listed. Changes apply live and are "
+     "saved to settings_graphics.json; Esc returns to Graphics/Video."},
     {"gfx.post_optics", "Проход: оптика", "Pass: optics"},
     {"gfx.post_optics_tip",
-     "Проход «Оптика»: общий переключатель группы из 3 эффектов — хром. аберрация, "
-     "motion blur, виньетка. Формат [x/3]; ← выключить все эффекты группы и снять "
-     "проход, → включить все и поставить проход, подтверждение — переключить. Сила "
-     "эффектов 0–300 % (шаг 25 %, 0 = ВЫКЛ, 100 % = по умолчанию).",
-     "Pass \"Optics\": master switch for a group of 3 effects — chroma aberration, "
-     "motion blur, vignette. Format [x/3]; left disables all group effects and clears "
-     "the pass, right enables all and sets the pass, confirm toggles. Strength 0–300 % "
-     "(step 25 %, 0 = OFF, 100 % = default)."},
+     "Проход «Оптика»: общий переключатель группы из 3 эффектов — виньетка (оптика), "
+     "хром. аберрация, motion blur. Формат [x/3]; ← выключить все эффекты группы, → "
+     "включить все, подтверждение — переключить. Проход включён, пока в группе есть "
+     "хотя бы один эффект с силой > 0. Сила эффектов 0–300 % (шаг 25 %, 0 = ВЫКЛ, "
+     "100 % = по умолчанию).",
+     "Pass \"Optics\": master switch for a group of 3 effects — lens vignette, chroma "
+     "aberration, motion blur. Format [x/3]; left disables all group effects, right "
+     "enables all, confirm toggles. The pass is on while the group has at least one "
+     "effect with strength > 0. Strength 0–300 % (step 25 %, 0 = OFF, 100 % = default)."},
     {"gfx.post_vtx", "Проход: VTX", "Pass: VTX"},
     {"gfx.post_vtx_tip",
-     "Проход «VTX»: общий переключатель группы из 11 эффектов — AGC, виньетка, "
+     "Проход «VTX»: общий переключатель группы из 11 эффектов — виньетка (VTX), AGC, "
      "насыщенность, шум, снег, цветное размытие, звон, призрак, синхро-джиттер, грязь, "
-     "интерлейс. Формат [x/11]; ← выключить все эффекты группы и снять проход, → "
-     "включить все и поставить проход, подтверждение — переключить. Сила 0–300 % "
-     "(шаг 25 %, 0 = ВЫКЛ, 100 % = по умолчанию).",
-     "Pass \"VTX\": master switch for a group of 11 effects — AGC, vignette, saturation, "
-     "noise, snow, chroma bleed, ringing, ghost, sync jitter, lens dirt, interlace. "
-     "Format [x/11]; left disables all group effects and clears the pass, right enables "
-     "all and sets the pass, confirm toggles. Strength 0–300 % (step 25 %, 0 = OFF, "
-     "100 % = default)."},
+     "интерлейс. Формат [x/11]; ← выключить все эффекты группы, → включить все, "
+     "подтверждение — переключить. Проход включён, пока в группе есть хотя бы один "
+     "эффект с силой > 0. Сила 0–300 % (шаг 25 %, 0 = ВЫКЛ, 100 % = по умолчанию).",
+     "Pass \"VTX\": master switch for a group of 11 effects — analog vignette (VTX), "
+     "AGC, saturation, noise, snow, chroma bleed, ringing, ghost, sync jitter, lens "
+     "dirt, interlace. Format [x/11]; left disables all group effects, right enables "
+     "all, confirm toggles. The pass is on while the group has at least one effect with "
+     "strength > 0. Strength 0–300 % (step 25 %, 0 = OFF, 100 % = default)."},
     {"gfx.post_grade", "Проход: грейд", "Pass: grade"},
     {"gfx.post_grade_tip",
      "Проход «Грейд»: общий переключатель группы из 2 эффектов — CRT/скан-линии и "
-     "дизеринг. Формат [x/2]; ← выключить оба и снять проход, → включить оба и "
-     "поставить проход, подтверждение — переключить.",
+     "дизеринг. Формат [x/2]; ← выключить оба, → включить оба, подтверждение — "
+     "переключить. Проход включён, пока включён хотя бы один эффект группы.",
      "Pass \"Grade\": master switch for a group of 2 effects — CRT/scanlines and dither. "
-     "Format [x/2]; left disables both and clears the pass, right enables both and sets "
-     "the pass, confirm toggles."},
+     "Format [x/2]; left disables both, right enables both, confirm toggles. The pass "
+     "is on while at least one group effect is enabled."},
     {"gfx.fx_agc", "Эффект: AGC", "Effect: AGC"},
     {"gfx.fx_agc_tip",
      "AGC (автоусиление аналогового сигнала) в проходе VTX: компенсирует падение "
@@ -328,13 +335,26 @@ static const ui_tr_entry g_tr[] = {
      "скан-линии). Булев эффект: ВКЛ/ВЫКЛ.",
      "CRT/scanlines in the Grade pass: CRT look (horizontal scanlines). Boolean effect: "
      "ON/OFF."},
-    {"gfx.fx_vignette", "Эффект: виньетка", "Effect: vignette"},
+    {"gfx.fx_lens_vignette", "Виньетка (оптика)", "Vignette (optics)"},
+    {"gfx.fx_lens_vignette_tip",
+     "Линзовая виньетка прохода «Оптика» (post_optics): базовое затемнение краёв "
+     "кадров в профиле HIGH 0.30 × сила, с клампом 0..1. Сила 0–300 % (шаг 25 %): "
+     "0 = ВЫКЛ, 100 % = 0.30 (по умолчанию), 300 % = 0.90. Не влияет на аналоговый "
+     "канал VTX — для него отдельная «Виньетка (VTX)».",
+     "Lens vignette in the Optics pass (post_optics): base frame-edge darkening at HIGH "
+     "0.30 × strength, clamped 0..1. Strength 0–300 % (step 25 %): 0 = OFF, 100 % = "
+     "0.30 (default), 300 % = 0.90. Does not affect the analog VTX channel — use the "
+     "separate \"Vignette (VTX)\" for that."},
+    {"gfx.fx_vignette", "Виньетка (VTX)", "Vignette (VTX)"},
     {"gfx.fx_vignette_tip",
-     "Виньетка (затемнение краёв кадра): входит в проходы «Оптика» и «VTX» и "
-     "учитывается в счётчиках обеих групп. Сила 0–300 % (шаг 25 %): 0 = ВЫКЛ, "
-     "100 % = по умолчанию.",
-     "Vignette (darkened frame edges): belongs to both Optics and VTX passes and counts "
-     "in both group counters. Strength 0–300 % (step 25 %): 0 = OFF, 100 % = default."},
+     "Аналоговая виньетка прохода «VTX» (post_vtx, mt_vl_post_strength): затемнение "
+     "краёв по параметру радиолинка. Сила 0–300 % (шаг 25 %): 0 = ВЫКЛ, 100 % = "
+     "значение по умолчанию, выше — усиливает в пределах диапазона. Не применяется к "
+     "линзовой виньетке оптики — для неё отдельная «Виньетка (оптика)».",
+     "Analog vignette in the VTX pass (post_vtx, mt_vl_post_strength): edge darkening "
+     "from the radio-link parameter. Strength 0–300 % (step 25 %): 0 = OFF, 100 % = "
+     "default, above amplifies within the valid range. Not applied to the optics lens "
+     "vignette — use the separate \"Vignette (optics)\" for that."},
     {"gfx.fx_dither", "Эффект: дизеринг", "Effect: dither"},
     {"gfx.fx_dither_tip",
      "Дизеринг в проходе «Грейд»: рассеивание ступеней градиента. Булев эффект: "
@@ -469,12 +489,14 @@ static const ui_tr_entry g_tr[] = {
      "Применяется сразу.",
      "Internal RT scale 25–200 % (25 % = 480×270 at 1080p; 125 % = 1.25× SSAA). Applies live."},
     {"gfx.post_tip",
-     "Открывает отдельный экран настроек постобработки: общий переключатель [x/19] и "
-     "19 индивидуальных настроек (3 прохода [x/N] и 16 эффектов, сила 0–300 %, шаг "
-     "25 %, 100 % = по умолчанию); [0/19] = NO_POST (максимальный FPS, без эффектов).",
-     "Opens the separate post-processing settings screen: master switch [x/19] and 19 "
-     "individual settings (3 passes [x/N] and 16 effects, strength 0–300 %, step 25 %, "
-     "100 % = default); [0/19] = NO_POST (max FPS, no effects)."},
+     "Открывает отдельный экран настроек постобработки: общий переключатель [x/17] "
+     "(17 настроек-эффектов, проходы не считаются) и 3 прохода [x/N] (оптика 3, VTX "
+     "11, грейд 2; rolling shutter вне групп). Сила эффектов 0–300 %, шаг 25 %, "
+     "100 % = по умолчанию; [0/17] = NO_POST (максимальный FPS, без эффектов).",
+     "Opens the separate post-processing settings screen: master switch [x/17] (17 "
+     "effect settings, passes are not counted) and 3 passes [x/N] (optics 3, VTX 11, "
+     "grade 2; rolling shutter outside the groups). Effect strength 0–300 %, step 25 %, "
+     "100 % = default; [0/17] = NO_POST (max FPS, no effects)."},
     {"gfx.vis_tip",
      "Source-res visibility prep в post_optics (25–99 % RT): contrast и/или presharp; на 100 "
      "%/SSAA "

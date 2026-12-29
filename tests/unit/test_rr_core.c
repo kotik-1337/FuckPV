@@ -7452,6 +7452,41 @@ static void test_post_controls_and_variants(void) {
     CHECK(mock_u4_seen[loc] == 1 && test_near_f(test_mock_u4(loc, 0), 0.0f) &&
               test_near_f(test_mock_u4(loc, 1), 0.20f),
           "pc default lens CA=0, vignette=0.20");
+    /* T-242: internal lens vignette scale setter (0..300 % from UI):
+     * default 1.0; 0 -> 0, 1.0 (100 %) -> quality base 0.20 (MEDIUM),
+     * 3.0 (300 %) -> 0.60 (для HIGH база 0.30 -> 0.90), clamp 0..1;
+     * отрицательное/NaN -> 0; reset controls -> 1.0. */
+    CHECK(test_near_f(rr__core_post_lens_vignette_scale_get(), 1.0f),
+          "T-242: lens vignette scale default 1.0");
+    rr__core_post_lens_vignette_scale_set(0.0f);
+    reset_event_log();
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "T-242: lens scale 0 frame");
+    loc = mock_loc_of("u_lens");
+    CHECK(mock_u4_seen[loc] == 1 && test_mock_u4(loc, 1) == 0.0f,
+          "T-242: scale 0 (0 %) disables lens vignette");
+    rr__core_post_lens_vignette_scale_set(1.0f);
+    reset_event_log();
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "T-242: lens scale 1 frame");
+    loc = mock_loc_of("u_lens");
+    CHECK(mock_u4_seen[loc] == 1 && test_near_f(test_mock_u4(loc, 1), 0.20f),
+          "T-242: scale 1.0 (100 %) -> 0.20 base");
+    rr__core_post_lens_vignette_scale_set(3.0f);
+    reset_event_log();
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "T-242: lens scale 3 frame");
+    loc = mock_loc_of("u_lens");
+    CHECK(mock_u4_seen[loc] == 1 && test_near_f(test_mock_u4(loc, 1), 0.60f),
+          "T-242: scale 3.0 (300 %) -> 0.60");
+    rr__core_post_lens_vignette_scale_set(10.0f);
+    CHECK(test_near_f(rr__core_post_lens_vignette_scale_get(), 3.0f),
+          "T-242: lens scale setter clamps high to 3.0");
+    rr__core_post_lens_vignette_scale_set(-1.0f);
+    CHECK(rr__core_post_lens_vignette_scale_get() == 0.0f,
+          "T-242: negative lens scale -> 0");
+    rr__core_post_lens_vignette_scale_set(1.0f);
+    rr__core_post_lens_vignette_scale_set(0.5f);
+    rr__core_post_controls_reset();
+    CHECK(test_near_f(rr__core_post_lens_vignette_scale_get(), 1.0f),
+          "T-242: post controls reset restores lens scale 1.0");
     loc = mock_loc_of("u_dither_params");
     CHECK(mock_u4_seen[loc] == 1 &&
               test_near_f(test_mock_u4(loc, 0), 1.0f / 255.0f),

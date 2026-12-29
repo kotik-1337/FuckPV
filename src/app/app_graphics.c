@@ -308,11 +308,11 @@ int app_graphics_build_json(const ui_gfx_settings *s, char *buf, size_t cap, siz
     /* T-240/T-241: численные силы всех эффектов (0..300 %), порядок UI_GFX_FX_*_IDX. */
     {
         static const char *const pct_names[UI_GFX_FX_PCT_COUNT] = {
-            "fx_agc_pct",        "fx_vignette_pct",  "fx_saturation_pct",
-            "fx_ca_pct",         "fx_noise_pct",     "fx_snow_pct",
-            "fx_chroma_pct",     "fx_ringing_pct",   "fx_ghost_pct",
-            "fx_sync_pct",       "fx_dirt_pct",      "fx_interlace_pct",
-            "fx_motion_blur_pct", "fx_rolling_shut_pct"};
+            "fx_agc_pct",         "fx_vignette_pct",  "fx_saturation_pct",
+            "fx_ca_pct",          "fx_noise_pct",     "fx_snow_pct",
+            "fx_chroma_pct",      "fx_ringing_pct",   "fx_ghost_pct",
+            "fx_sync_pct",        "fx_dirt_pct",      "fx_interlace_pct",
+            "fx_motion_blur_pct", "fx_rolling_shut_pct", "fx_lens_vignette_pct"};
         size_t pi;
         for (pi = 0u; pi < (size_t)UI_GFX_FX_PCT_COUNT; pi++) {
             AG_APP("    \"");
@@ -414,15 +414,17 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
             s->fx_pct[UI_GFX_FX_CA_IDX] =
                 (v & (int)UI_GFX_POST_FX_CA) ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
-    /* T-240/T-241: численные силы эффектов 0..300 % (новые поля; старое
-     * bool-поле fx_* применяется только если соответствующего *_pct нет в JSON). */
+    /* T-240/T-241/T-242: численные силы эффектов 0..300 % (новые поля;
+     * старое bool-поле fx_* применяется только если соответствующего *_pct нет
+     * в JSON). T-242: fx_lens_vignette_pct (индекс 14) — линзовая виньетка
+     * post_optics. */
     {
         static const char *const pct_names[UI_GFX_FX_PCT_COUNT] = {
-            "fx_agc_pct",        "fx_vignette_pct",  "fx_saturation_pct",
-            "fx_ca_pct",         "fx_noise_pct",     "fx_snow_pct",
-            "fx_chroma_pct",     "fx_ringing_pct",   "fx_ghost_pct",
-            "fx_sync_pct",       "fx_dirt_pct",      "fx_interlace_pct",
-            "fx_motion_blur_pct", "fx_rolling_shut_pct"};
+            "fx_agc_pct",         "fx_vignette_pct",  "fx_saturation_pct",
+            "fx_ca_pct",          "fx_noise_pct",     "fx_snow_pct",
+            "fx_chroma_pct",      "fx_ringing_pct",   "fx_ghost_pct",
+            "fx_sync_pct",        "fx_dirt_pct",      "fx_interlace_pct",
+            "fx_motion_blur_pct", "fx_rolling_shut_pct", "fx_lens_vignette_pct"};
         size_t pi;
         for (pi = 0u; pi < (size_t)UI_GFX_FX_PCT_COUNT; pi++) {
             if (ag_get_int(obj, pct_names[pi], &v)) {
@@ -473,6 +475,9 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
             s->post_effects &= (uint8_t)(UI_GFX_POST_FX_ALL & ~UI_GFX_POST_FX_VIGNETTE);
         if (!ag_find_key(obj, "fx_vignette_pct"))
             s->fx_pct[UI_GFX_FX_VIGNETTE_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
+        if (!ag_find_key(obj, "fx_lens_vignette_pct"))
+            s->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] =
+                v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
     if (ag_get_bool(obj, "fx_dither", &v)) {
         if (v)
@@ -496,6 +501,17 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         if (!ag_find_key(obj, "fx_ca_pct"))
             s->fx_pct[UI_GFX_FX_CA_IDX] = v ? (uint16_t)UI_GFX_FX_PCT_DEFAULT : 0u;
     }
+    /* T-242: legacy JSON без fx_lens_vignette_pct — новая линзовая виньетка
+     * зеркалит старую fx_vignette_pct (или bool fx_vignette без pct -> обе
+     * 100 %/0 %, уже выставлено выше). Новый JSON пишет оба поля явно. */
+    if (ag_find_key(obj, "fx_lens_vignette_pct") == NULL) {
+        if (ag_find_key(obj, "fx_vignette_pct") != NULL ||
+            ag_find_key(obj, "fx_vignette") != NULL)
+            s->fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] = s->fx_pct[UI_GFX_FX_VIGNETTE_IDX];
+    }
+    /* T-242: если задана только новая линзовая виньетка без старой
+     * fx_vignette_pct/bool — бит VIGNETTE синхронизируется с ней через clamp
+     * (post_sync_all), отдельного legacy-поля нет. */
     if (ag_get_str(obj, "visibility_mode", str, sizeof(str))) {
         uint8_t m = 0u;
         if (ui_gfx_vis_mode_parse(str, &m))

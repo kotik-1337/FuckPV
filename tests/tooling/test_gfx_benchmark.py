@@ -99,7 +99,7 @@ SAMPLE_OK = (
     "gfx_quality=2 gfx_vsync=0 gfx_hud=1 gfx_osd=1 gfx_osd_mode=1 gfx_scanlines=0 "
     "gfx_crt=0 gfx_fps=0 gfx_window_mode=borderless gfx_res=1920x1080 "
     "gfx_preset=custom gfx_base=performance gfx_custom=1 gfx_scale=25 gfx_post=1 "
-    "gfx_passes=5 gfx_effects=0 gfx_post_count=12 gfx_post_total=19 "
+    "gfx_passes=5 gfx_effects=0 gfx_post_count=2 gfx_post_total=17 "
     "gfx_visibility=contrast_presharp "
     "gfx_vis_contrast=1.500 gfx_vis_presharp=1.000 gfx_hud_scale=100 gfx_osd_alpha=80 "
     "gfx_camera=0 gfx_camera_hfov=131.00 gfx_gpu_tier=geforce_9600_gt gfx_first_run=0 "
@@ -160,7 +160,8 @@ def main():
         | (32 if s["fx_ca"] else 0)
     )
     pct_fields = (
-        "fx_agc_pct", "fx_vignette_pct", "fx_saturation_pct", "fx_ca_pct",
+        "fx_agc_pct", "fx_vignette_pct", "fx_lens_vignette_pct",
+        "fx_saturation_pct", "fx_ca_pct",
         "fx_noise_pct", "fx_snow_pct", "fx_chroma_pct", "fx_ringing_pct",
         "fx_ghost_pct", "fx_sync_pct", "fx_dirt_pct", "fx_interlace_pct",
         "fx_motion_blur_pct", "fx_rolling_shut_pct",
@@ -168,8 +169,7 @@ def main():
     post_count = 0
     if s["post_enabled"]:
         post_count = (
-            passes.bit_count()
-            + (1 if s["fx_crt"] else 0)
+            (1 if s["fx_crt"] else 0)
             + (1 if s["fx_dither"] else 0)
             + sum(1 for k in pct_fields if int(s[k]) > 0)
         )
@@ -193,7 +193,7 @@ def main():
         f"gfx_window_mode={wm} gfx_res={s['resolution']} gfx_preset=custom "
         f"gfx_base=performance gfx_custom=1 gfx_scale={scale} "
         f"gfx_post={1 if s['post_enabled'] else 0} gfx_passes={passes} "
-        f"gfx_effects={effects} gfx_post_count={post_count} gfx_post_total=19 "
+        f"gfx_effects={effects} gfx_post_count={post_count} gfx_post_total=17 "
         f"gfx_visibility={vis} gfx_vis_contrast={vc:.3f} "
         f"gfx_vis_presharp={vp:.3f} gfx_hud_scale={s['hud_scale_pct']} "
         f"gfx_osd_alpha={s['osd_alpha_pct']} gfx_camera={s['camera_profile']}"
@@ -339,7 +339,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check(not full["missing_minor_bundles"], f"full missing bundles "
               f"{full['missing_minor_bundles']}")
     chk.check(len(core.DIMENSIONS) == 10, f"major dimensions={len(core.DIMENSIONS)}")
-    chk.check(len(core.MINOR_SETTING_NAMES) == 28,
+    chk.check(len(core.MINOR_SETTING_NAMES) == 29,
               f"minor Setting count={len(core.MINOR_SETTING_NAMES)}")
     chk.check(len(core.MINOR_BUNDLES) == 3, f"minor bundles={len(core.MINOR_BUNDLES)}")
     chk.check(core.MINOR_BUNDLE_ORDER == ("light", "medium", "heavy"),
@@ -356,7 +356,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check("quality" not in core.DIMENSION_NAMES, "T-240: quality is not variable")
     expected_minor = {
         "fx_agc", "fx_vignette", "fx_dither", "fx_saturation", "fx_ca",
-        "fx_agc_pct", "fx_vignette_pct", "fx_saturation_pct", "fx_ca_pct",
+        "fx_agc_pct", "fx_vignette_pct", "fx_lens_vignette_pct", "fx_saturation_pct", "fx_ca_pct",
         "fx_noise_pct", "fx_snow_pct", "fx_chroma_pct", "fx_ringing_pct",
         "fx_ghost_pct", "fx_sync_pct", "fx_dirt_pct", "fx_interlace_pct",
         "fx_rolling_shut_pct",
@@ -368,7 +368,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
               f"minor names={set(core.MINOR_SETTING_NAMES)}")
     chk.check(set(core.DIMENSION_NAMES) | set(core.MINOR_SETTING_NAMES)
               | set(core.FIXED_SETTING_NAMES) == set(core.SNAPSHOT_FIELDS),
-              "40 settings partition mismatch")
+              "41 settings partition mismatch")
     chk.check(core.FIXED_SETTING_NAMES == ("quality", "vsync"), "fixed settings quality/vsync")
     chk.check(core.RESOLUTIONS.get("1366x768") == 4,
               f"T-122: 1366x768 idx={core.RESOLUTIONS.get('1366x768')} (want 4)")
@@ -615,7 +615,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
               f"T-122: cli 1366x768={ov1366['width']}x{ov1366['height']}")
     chk.check(cfg1366["settings"]["resolution"] == "1366x768",
               "T-122: plan snapshot 1366x768")
-    chk.check(core.post_passes_mask(base_cfg["settings"]) == 5, "base passes mask 5")
+    chk.check(core.post_passes_mask(base_cfg["settings"]) == 1, "base passes mask 1 (optics only)")
     chk.check(core.post_effects_mask(base_cfg["settings"]) == 0, "base effects mask 0")
     chk.check(doc["settings"]["quality"] == "high" and
               doc["settings"]["fx_noise_pct"] == 0 and
@@ -632,37 +632,38 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
               old_plan["fx_vignette_pct"] == 50,
               "T-240: quality fixed high, legacy bool <-> pct sync")
 
-    # Счётчик постобработки `post x/N` (как в UI T-240): 3 прохода + 16
-    # эффектов = 19; post_enabled — master: false -> 0/19.
+    # Счётчик постобработки `post x/N` (как в UI T-242): 17 настроек-эффектов
+    # (оптика 3 + VTX 11 + грейд 2 + rolling shutter 1; проходы не входят);
+    # post_enabled — master: false -> 0/17.
     expected_post_fields = (
-        "post_optics", "post_vtx", "post_grade",
-        "fx_agc_pct", "fx_crt", "fx_vignette_pct", "fx_dither", "fx_saturation_pct",
-        "fx_ca_pct", "fx_noise_pct", "fx_snow_pct", "fx_chroma_pct", "fx_ringing_pct",
-        "fx_ghost_pct", "fx_sync_pct", "fx_dirt_pct", "fx_interlace_pct",
-        "fx_motion_blur_pct", "fx_rolling_shut_pct",
+        "fx_lens_vignette_pct", "fx_ca_pct", "fx_motion_blur_pct",
+        "fx_rolling_shut_pct", "fx_agc_pct", "fx_vignette_pct",
+        "fx_saturation_pct", "fx_noise_pct", "fx_snow_pct", "fx_chroma_pct",
+        "fx_ringing_pct", "fx_ghost_pct", "fx_sync_pct", "fx_dirt_pct",
+        "fx_interlace_pct", "fx_crt", "fx_dither",
     )
     chk.check(core.POST_TOGGLE_FIELDS == expected_post_fields,
               f"post toggle fields={core.POST_TOGGLE_FIELDS}")
-    chk.check(core.POST_TOGGLE_TOTAL == 19, f"post total={core.POST_TOGGLE_TOTAL}")
-    chk.check(len(core.POST_TOGGLE_FIELDS) == 19, "post toggle count 19")
-    chk.check("post x/19" in core.POST_COUNT_FORMULA, "post formula mentions post x/19")
+    chk.check(core.POST_TOGGLE_TOTAL == 17, f"post total={core.POST_TOGGLE_TOTAL}")
+    chk.check(len(core.POST_TOGGLE_FIELDS) == 17, "post toggle count 17")
+    chk.check("post x/17" in core.POST_COUNT_FORMULA, "post formula mentions post x/17")
     base_norm = core.normalize_settings()
-    chk.check(core.post_enabled_count(base_norm) == 12, "base post count 12")
-    chk.check(core.post_label(base_norm) == "post 12/19",
+    chk.check(core.post_enabled_count(base_norm) == 2, "base post count 2")
+    chk.check(core.post_label(base_norm) == "post 2/17",
               f"base post label={core.post_label(base_norm)}")
     chk.check(core.post_summary(base_norm) == {
-        "post_enabled_count": 12, "post_total": 19, "post_label": "post 12/19",
+        "post_enabled_count": 2, "post_total": 17, "post_label": "post 2/17",
     }, f"base post summary={core.post_summary(base_norm)}")
     all_on = dict(base_norm)
     for key in core.POST_TOGGLE_FIELDS:
         all_on[key] = 200 if key in core.FX_PCT_FIELDS else True
-    chk.check(core.post_label(all_on) == "post 19/19", "all-on post 19/19")
+    chk.check(core.post_label(all_on) == "post 17/17", "all-on post 17/17")
     master_off = dict(all_on)
     master_off["post_enabled"] = False
     chk.check(core.post_enabled_count(master_off) == 0, "master off count 0")
-    chk.check(core.post_label(master_off) == "post 0/19", "master off post 0/19")
-    for bundle, expected_label in (("light", "post 3/19"), ("medium", "post 12/19"),
-                                   ("heavy", "post 17/19")):
+    chk.check(core.post_label(master_off) == "post 0/17", "master off post 0/17")
+    for bundle, expected_label in (("light", "post 1/17"), ("medium", "post 2/17"),
+                                   ("heavy", "post 16/17")):
         applied = core.apply_minor_bundle(base_norm, bundle)
         chk.check(core.post_label(applied) == expected_label,
                   f"bundle {bundle} post label={core.post_label(applied)}")
@@ -671,10 +672,10 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check(core.post_count_from_masks(1, 7, 63) == 9, "legacy post count 9")
 
     for plan_name, plan in (("default", default), ("full", full)):
-        chk.check(plan["post_toggle_total"] == 19, f"{plan_name}: post total 19")
+        chk.check(plan["post_toggle_total"] == 17, f"{plan_name}: post total 17")
         chk.check(list(plan["post_toggle_fields"]) == list(core.POST_TOGGLE_FIELDS),
                   f"{plan_name}: post toggle fields")
-        chk.check(plan["base_post_label"] == "post 12/19",
+        chk.check(plan["base_post_label"] == "post 2/17",
                   f"{plan_name}: base post label {plan['base_post_label']}")
         chk.check(bool(plan.get("post_formula")), f"{plan_name}: post formula present")
         chk.check(sum(plan["post_label_counts"].values()) == plan["config_count"],
@@ -682,16 +683,16 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
         for cfg in plan["configs"]:
             chk.check(cfg["post_enabled_count"] == core.post_enabled_count(cfg["settings"]),
                       f"{plan_name}: {cfg['config_id']} post count mismatch")
-            chk.check(cfg["post_total"] == 19, f"{plan_name}: {cfg['config_id']} post total")
+            chk.check(cfg["post_total"] == 17, f"{plan_name}: {cfg['config_id']} post total")
             chk.check(cfg["post_label"] == core.post_label(cfg["settings"]),
                       f"{plan_name}: {cfg['config_id']} post label mismatch")
-            chk.check(re.match(r"^post [0-9]+/19$", cfg["post_label"]),
+            chk.check(re.match(r"^post [0-9]+/17$", cfg["post_label"]),
                       f"{plan_name}: {cfg['config_id']} bad post label {cfg['post_label']}")
     base_label_cfg = next(
         c for c in default["configs"]
         if c["settings"]["post_enabled"] is False and c["minor_bundle"] == "medium"
     )
-    chk.check(base_label_cfg["post_label"] == "post 0/19", "post_enabled false config post 0/19")
+    chk.check(base_label_cfg["post_label"] == "post 0/17", "post_enabled false config post 0/17")
     limited_post = core.slice_plan(default, 5)
     chk.check(sum(limited_post["post_label_counts"].values()) == 5,
               "limited post label counts sum")
@@ -771,27 +772,27 @@ def test_parser(chk: Checker, core) -> None:
     chk.check(rep["gfx_scale"] == 25 and rep["gfx_visibility"] == "contrast_presharp",
               "reported gfx fields")
     chk.check(rep["gfx_passes"] == 5 and rep["gfx_effects"] == 0, "reported masks")
-    chk.check(rep["gfx_post_count"] == 12 and rep["gfx_post_total"] == 19,
+    chk.check(rep["gfx_post_count"] == 2 and rep["gfx_post_total"] == 17,
               "reported post count/total")
-    chk.check(rep["gfx_post_label"] == "post 12/19",
+    chk.check(rep["gfx_post_label"] == "post 2/17",
               f"reported derived post label={rep.get('gfx_post_label')}")
     chk.check(rep["window_mode"] == "borderless" and rep["vsync"] == 0, "reported window/vsync")
     chk.check(rep["gfx_res"] == "1920x1080", "reported res")
-    all_post = SAMPLE_OK.replace("gfx_post_count=12", "gfx_post_count=19").replace(
+    all_post = SAMPLE_OK.replace("gfx_post_count=2", "gfx_post_count=17").replace(
         "gfx_passes=5", "gfx_passes=7"
     ).replace("gfx_effects=0", "gfx_effects=63")
     parsed_all_post = core.parse_mt_app_output(all_post, "", 0, False)
-    chk.check(parsed_all_post["reported"]["gfx_post_label"] == "post 19/19",
-              "reported all post 19/19")
+    chk.check(parsed_all_post["reported"]["gfx_post_label"] == "post 17/17",
+              "reported all post 17/17")
     no_post = SAMPLE_OK.replace("gfx_post=1", "gfx_post=0").replace(
-        "gfx_post_count=12", "gfx_post_count=0"
+        "gfx_post_count=2", "gfx_post_count=0"
     )
     parsed_no_post = core.parse_mt_app_output(no_post, "", 0, False)
-    chk.check(parsed_no_post["reported"]["gfx_post_label"] == "post 0/19",
-              "reported master off post 0/19")
-    legacy_out = SAMPLE_OK.replace(" gfx_post_count=12 gfx_post_total=19", "")
+    chk.check(parsed_no_post["reported"]["gfx_post_label"] == "post 0/17",
+              "reported master off post 0/17")
+    legacy_out = SAMPLE_OK.replace(" gfx_post_count=2 gfx_post_total=17", "")
     parsed_legacy = core.parse_mt_app_output(legacy_out, "", 0, False)
-    chk.check(parsed_legacy["reported"]["gfx_post_label"] == "post 2/19",
+    chk.check(parsed_legacy["reported"]["gfx_post_label"] == "post 2/17",
               f"legacy fallback label={parsed_legacy['reported']['gfx_post_label']}")
 
     # Старый формат PROFILE без p99_ms/min_ms.
@@ -963,21 +964,21 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     r = run_cmd([sys.executable, str(tool), "--list", "--plan", "default"])
     chk.check(r.returncode == 0, f"--list rc={r.returncode}: {r.stderr}")
     chk.check("configs=51" in r.stdout, "--list default configs=51")
-    chk.check("major_settings=10 minor_settings=28" in r.stdout, "--list 10+28 header")
+    chk.check("major_settings=10 minor_settings=29" in r.stdout, "--list 10+29 header")
     chk.check("dimension internal_scale_pct" in r.stdout, "--list dimension line")
     chk.check("minor_bundle light configs=17" in r.stdout, "--list light bundle line")
     chk.check("minor_bundle medium impact:" in r.stdout, "--list bundle impact line")
-    chk.check("C0001 base@light minor_bundle=light post 3/19" in r.stdout,
+    chk.check("C0001 base@light minor_bundle=light post 1/17" in r.stdout,
               "--list C0001 base@light")
-    chk.check("post_total=19" in r.stdout and "post_fields=post_optics,post_vtx,post_grade,"
-              "fx_agc_pct,fx_crt,fx_vignette_pct,fx_dither,fx_saturation_pct,fx_ca_pct,"
+    chk.check("post_total=17" in r.stdout and
+              "post_fields=fx_lens_vignette_pct,fx_ca_pct,fx_motion_blur_pct,"
+              "fx_rolling_shut_pct,fx_agc_pct,fx_vignette_pct,fx_saturation_pct,"
               "fx_noise_pct,fx_snow_pct,fx_chroma_pct,fx_ringing_pct,fx_ghost_pct,"
-              "fx_sync_pct,fx_dirt_pct,fx_interlace_pct,fx_motion_blur_pct,"
-              "fx_rolling_shut_pct" in r.stdout,
+              "fx_sync_pct,fx_dirt_pct,fx_interlace_pct,fx_crt,fx_dither" in r.stdout,
               "--list post counter header")
-    chk.check("base_post=post 12/19" in r.stdout, "--list base post label")
-    chk.check("dimension post_enabled: post 12/19:" in r.stdout
-              and "/post 0/19:" in r.stdout, "--list post_enabled enum labels")
+    chk.check("base_post=post 2/17" in r.stdout, "--list base post label")
+    chk.check("dimension post_enabled: post 2/17:" in r.stdout
+              and "/post 0/17:" in r.stdout, "--list post_enabled enum labels")
     chk.check("dimension fx_motion_blur_pct: 0:" in r.stdout, "--list motion blur dimension")
     chk.check("post_counts=" in r.stdout, "--list post label counts")
     chk.check(not marker.exists(), "--list must not launch exe")
@@ -999,7 +1000,7 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check("total_runs=154" in r.stdout, "--dry-run total runs 154")
     chk.check("major_settings=10 minor_bundles=light,medium,heavy" in r.stdout,
               "--dry-run major/bundles line")
-    chk.check("base_post=post 12/19" in r.stdout and "post_total=19" in r.stdout,
+    chk.check("base_post=post 2/17" in r.stdout and "post_total=17" in r.stdout,
               "--dry-run base post counter")
     chk.check("post_counts=" in r.stdout, "--dry-run post label counts")
     chk.check('"light":17' in r.stdout or '"light": 17' in r.stdout,
@@ -1076,10 +1077,10 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
               f"header minor bundle counts {header['session']['plan']['minor_bundle_counts']}")
     chk.check(set(header["session"]["plan"]["minor_bundle_order"]) == {"light", "medium", "heavy"},
               "header minor bundle order")
-    chk.check(len(header["session"]["plan"]["minor_setting_names"]) == 28,
+    chk.check(len(header["session"]["plan"]["minor_setting_names"]) == 29,
               "header minor settings")
     chk.check("light" in header["session"]["plan"]["minor_bundles"] and
-              len(header["session"]["plan"]["minor_bundles"]["light"]["values"]) == 28,
+              len(header["session"]["plan"]["minor_bundles"]["light"]["values"]) == 29,
               "header minor bundle definitions")
     chk.check(bool(re.match(iso_ms_regex(), header["timestamp_iso"])), "header ts ms")
     chk.check(isinstance(header["epoch_ms"], int), "header epoch int")
@@ -1104,7 +1105,7 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
         chk.check("minor_bundle" in rec and rec["minor_bundle"] in
                   ("light", "medium", "heavy", "custom"), "run minor_bundle field")
         chk.check(rec["post_enabled_count"] == core.post_enabled_count(rec["settings"])
-                  and rec["post_total"] == 19
+                  and rec["post_total"] == 17
                   and rec["post_label"] == core.post_label(rec["settings"]),
                   f"run derived post fields {rec.get('post_label')}")
         chk.check(rec["settings"]["vsync"] is False, "run settings vsync false")
@@ -1115,11 +1116,11 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
               "run kinds/order")
     chk.check(records[0]["config_id"] == "WARMUP" and records[0]["repeat"] == 0, "warmup row")
     chk.check(records[0]["minor_bundle"] == "medium", "warmup minor bundle medium")
-    chk.check(records[0]["post_label"] == "post 12/19", "warmup post 12/19")
+    chk.check(records[0]["post_label"] == "post 2/17", "warmup post 2/17")
     chk.check([x["minor_bundle"] for x in records] == ["medium", "light", "heavy", "medium"],
               f"run minor bundles {[x['minor_bundle'] for x in records]}")
     chk.check([x["post_label"] for x in records] ==
-              ["post 12/19", "post 3/19", "post 17/19", "post 12/19"],
+              ["post 2/17", "post 1/17", "post 16/17", "post 2/17"],
               f"run post labels {[x['post_label'] for x in records]}")
     chk.check(records[1]["settings"]["osd"] is False and records[1]["settings"]["fx_ca"] is False
               and records[1]["settings"]["fx_ca_pct"] == 0
@@ -1131,7 +1132,8 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
               records[2]["settings"]["hud_scale_pct"] == 125,
               "heavy bundle values in snapshot")
     chk.check(records[3]["settings"]["fx_ca"] is False and
-              records[3]["settings"]["fx_noise_pct"] == 100 and
+              records[3]["settings"]["fx_noise_pct"] == 0 and
+              records[3]["settings"]["fx_motion_blur_pct"] == 100 and
               records[3]["settings"]["visibility_contrast_strength"] == 1.5,
               "medium bundle values in snapshot")
     chk.check([x["status"] for x in records] == ["ok", "ok", "nonzero_exit", "ok"],
@@ -1178,7 +1180,7 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check([c["minor_bundle"] for c in plan_doc["configs"]] == ["light", "heavy", "medium"],
               "plan.json minor_bundle per config")
     chk.check("light" in plan_doc["minor_bundles"] and
-              len(plan_doc["minor_bundles"]["light"]["values"]) == 28,
+              len(plan_doc["minor_bundles"]["light"]["values"]) == 29,
               "plan.json minor bundle definitions")
     chk.check(plan_doc["minor_bundle_counts"].get("light") == 1 and
               plan_doc["minor_bundle_counts"].get("heavy") == 1 and
@@ -1198,10 +1200,10 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
                 "post_enabled_count", "post_total", "post_label"):
         chk.check(col in fieldnames, f"csv missing column {col}")
     chk.check([row["post_label"] for row in rows] ==
-              ["post 12/19", "post 3/19", "post 17/19", "post 12/19"],
+              ["post 2/17", "post 1/17", "post 16/17", "post 2/17"],
               f"csv post labels {[row['post_label'] for row in rows]}")
-    chk.check(all(row["post_total"] == "19" for row in rows), "csv post_total 19")
-    chk.check([row["post_enabled_count"] for row in rows] == ["12", "3", "17", "12"],
+    chk.check(all(row["post_total"] == "17" for row in rows), "csv post_total 17")
+    chk.check([row["post_enabled_count"] for row in rows] == ["2", "1", "16", "2"],
               "csv post_enabled_count")
     for row in rows:
         chk.check(bool(re.match(iso_ms_regex(), row["timestamp_iso"])), "csv ts ms")
@@ -1417,7 +1419,7 @@ def test_run_counter(chk: Checker, tool: Path, work: Path, main_mod) -> None:
         "counter full failure statuses numbered",
     )
     chk.check("total_runs=6" in out, "counter full summary total_runs")
-    chk.check(all("post 12/19" in x[2] for x in numbered),
+    chk.check(all("post 2/17" in x[2] for x in numbered),
               f"counter full post labels: {[x[2] for x in numbered]}")
     recs = [
         json.loads(x)
@@ -1526,9 +1528,9 @@ def test_run_counter(chk: Checker, tool: Path, work: Path, main_mod) -> None:
               f"counter short seqs={[x[0] for x in numbered]}")
     chk.check(all(x[1] == 5 for x in numbered),
               f"counter short N={[x[1] for x in numbered]}")
-    chk.check("warmup" in numbered[0][2] and "post 12/19" in numbered[0][2],
+    chk.check("warmup" in numbered[0][2] and "post 2/17" in numbered[0][2],
               "counter short warmup line")
-    chk.check(all("post 12/19" in x[2] for x in numbered),
+    chk.check(all("post 2/17" in x[2] for x in numbered),
               f"counter short post labels: {[x[2] for x in numbered]}")
     chk.check(
         "status=timeout" in numbered[1][2] and "status=launch_error" in numbered[2][2],
@@ -1681,13 +1683,13 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
         encoding="utf-8",
     )
     expected_header = list(core.SHORT_COLUMNS)
-    chk.check(len(expected_header) == 44, f"short header columns={len(expected_header)}")
+    chk.check(len(expected_header) == 45, f"short header columns={len(expected_header)}")
     chk.check(expected_header == list(core.SHORT_SETTING_FIELDS) + list(core.SHORT_METRIC_FIELDS),
-              "short columns = 39 settings + metrics")
+              "short columns = 40 settings + metrics")
     chk.check(core.SHORT_METRIC_FIELDS == ("fps", "mean_ms", "p95_ms", "p99_ms", "max_ms"),
               f"short metric fields={core.SHORT_METRIC_FIELDS}")
     chk.check("vsync" not in core.SHORT_SETTING_FIELDS, "short must not include vsync")
-    chk.check(len(core.SHORT_SETTING_FIELDS) == 39, "short settings count 39")
+    chk.check(len(core.SHORT_SETTING_FIELDS) == 40, "short settings count 40")
 
     # Первый short-прогон: прогрев + 3 измеренных (один с ошибкой).
     r = run_cmd(
@@ -1714,7 +1716,7 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
     data_rows = all_rows[1:]
     chk.check(len(data_rows) == 3, f"short data rows={len(data_rows)}")
     for row in data_rows:
-        chk.check(len(row) == 44, f"short row width={len(row)}")
+        chk.check(len(row) == 45, f"short row width={len(row)}")
     hdr = all_rows[0]
     row_map = [dict(zip(hdr, row)) for row in data_rows]
     first = row_map[0]
@@ -1744,7 +1746,7 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
     third = row_map[2]
     chk.check(third["window_mode"] == "borderless" and third["osd"] == "true"
               and third["visibility_contrast_strength"] == "1.5"
-              and third["fx_noise_pct"] == "100" and third["fps"] != "",
+              and third["fx_noise_pct"] == "0" and third["fps"] != "",
               "short row2 medium settings/metrics")
     for forbidden in (
         "mt_app:", "--", "#", "config", "timestamp", "epoch", "status", "error",
@@ -1859,7 +1861,7 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
                   and rmap[idx]["max_ms"] == "", f"short failed row {idx} empty metrics")
         chk.check(rmap[idx]["internal_scale_pct"] == "25"
                   and rmap[idx]["quality"] == "high", f"short failed row {idx} settings")
-    chk.check(all(len(row) == 44 for row in rows3), "short timeout row width")
+    chk.check(all(len(row) == 45 for row in rows3), "short timeout row width")
 
 
 def test_package(chk: Checker, package: Path, work: Path) -> None:
@@ -1954,8 +1956,8 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("run_short.cmd" in readme and "run_oneclick_short.cmd" in readme
               and "runs_short.csv" in readme,
               "README documents short launchers and runs_short.csv")
-    chk.check("post x/N" in readme and "post 12/19" in readme and "post 0/19" in readme
-              and "post 19/19" in readme,
+    chk.check("post x/N" in readme and "post 2/17" in readme and "post 0/17" in readme
+              and "post 17/17" in readme,
               "README documents post x/N counter")
     manifest = json.loads((dest / "MANIFEST.json").read_text(encoding="utf-8"))
     chk.check(bool(re.match(iso_ms_regex(), manifest["timestamp_iso"])), "manifest timestamp ms")
