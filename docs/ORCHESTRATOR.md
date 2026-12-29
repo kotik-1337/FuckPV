@@ -78,7 +78,8 @@
 - MVP: 2 уровня (`race_ring`, `bando`), **свободный полёт**, всё доступно сразу, RU/EN;
 - вне MVP: гонка/таймер, гараж и комплектующие, звук, тинивупы 65/75 мм, HD OSD, мультиплеер;
 - десктоп и web: Betaflight 4.5.1 SITL — единственный FC backend (ADR-045; OSD, MSP/CLI, Blackbox);
-  web: WebGL1, Chrome/Edge; C10 только desktop;
+  web: WebGL1, Chrome/Edge; C10 действует для всех сборок через Betaflight 4.5.1 SITL (B2, ADR-045;
+  окончательная приёмка Configurator/Blackbox Explorer — на desktop), C7 (≤4 мс) — только desktop;
 - стек: C17 + C ABI, SDL3 3.4.22, glad2 (GL 2.1), собственный `render_retro`, CMake 3.28+/Ninja,
   Emscripten 7.0.5; Windows — clang-cl (MSVC — контрольная сборка без FC);
 - лицензия продукта GPL-3.0-or-later (из-за Betaflight), собственные модули MIT; бесплатно;

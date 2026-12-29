@@ -10,21 +10,21 @@
 > `docs/adr/ADR-045-remove-cleanroom-bf-only.md`.
 
 ## Статус
-Stage 0 «Фундамент» и Stage 1 «Ядро симуляции» закрыты (`AUDIT-004-stage1` — PASS WITH FINDINGS;
-5 эталонных реплеев, Linux/ARM64/WASM/Windows MSVC CI — `docs/STATUS.md`).
-**Stage 2 «FC SITL» — закрыт (2026-12-16, AUDIT-006 PASS WITH FINDINGS, ADR-026):** Betaflight
-4.5.1 SITL — единственный FC backend на всех платформах (Linux x86_64/ARM64, Windows x64/x86
-clang-cl + lld-link, WASM/Node): реальный цикл FC в `fc_step` 8 кГц, vSPI + ICM42688P/BMI270,
-OSD MAX7456 и MSP DisplayPort, W25Q128/Blackbox `.bbl` (ёмкость по `flash_kb`, детерминированная
-`H Firmware date`), MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия, модель IMU-шума/
-вибраций, оригинальный OSD-шрифт (MIT, R-12), детерминированный `hover_bf` 60 с
-(`betaflight-desktop` + `betaflight-windows` CI). Carry-over T-016…T-018 закрыты (PR #18–#20):
-bench-harness, протокольный e2e Configurator, ADR-027; остаётся ручной GUI e2e
-Configurator/Blackbox Explorer до Stage 4/6.
-**Stage 3 — срез 1:** формат `.mtlvl` (компилятор `tools/mtlvl_build.py` + CPU-загрузчик в
-`render_retro`, тесты/golden) реализован; GL-рендерер, `rr_ref`, шейдеры и уровни — следующие срезы.
-Ограничения web (без полного desktop-окружения) перечислены в `docs/handoff/fc_sitl.md`;
-полный статус — `docs/STATUS.md`.
+
+**На 2026-12-29:** Stage 0–3 закрыты (`AUDIT-002`/`AUDIT-003`, `AUDIT-004-stage1`, `AUDIT-006`
+Stage 2 — 2026-12-16, `AUDIT-008` Stage 3 — 2026-12-17). **Stage 4 «Камера, OSD, UI, ввод»
+реализован, но гейт не закрыт:** обязательны HR-003 (Human-Review экрана калибровки HID), T-122
+(приёмка 9600 GT 1920×1080) и затем `AUDIT-010`; Stage 5 (T-217…T-237) — `planned` (старт после
+`AUDIT-010` PASS или по отдельному указанию PO). Ручной GUI e2e Configurator/Blackbox Explorer
+выполнен 2026-12-17 (T-054, `AUDIT-006` A-001 fixed-verified). **Betaflight 4.5.1 SITL — единственный
+FC backend** для всех сборок, включая WASM (ADR-045, с коммита `2fdd3be`): реальный цикл FC в
+`fc_step` 8 кГц, vSPI + ICM42688P/BMI270, OSD MAX7456 и MSP DisplayPort, W25Q128/Blackbox `.bbl`,
+MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия, модель IMU-шума/вибраций, оригинальный
+OSD-шрифт (MIT, R-12), `hover_bf` 60 с; в Stage 4 реализованы аналоговый видеотракт и постобработка,
+UI (`night-crt-osd`), HID/геймпад/клавиатура, калибровка/привязки, настройки графики (7 пресетов +
+Custom), рендер-оптимизации и исследование 9600 GT. Полный статус, доска задач и планы —
+`docs/STATUS.md`; последний аудит — `docs/audit/AUDIT-013-stage4-interim.md` (PASS WITH FINDINGS,
+BLOCKER/MAJOR нет; Stage 4 не закрыт). Ограничения web перечислены в `docs/handoff/fc_sitl.md`.
 
 ## Быстрый старт (локально)
 
@@ -45,7 +45,10 @@ python scripts/check_symbols.py --build-dir build/windows-clangcl --platform win
 
 ## Платформы и 32-разрядная сборка Windows (x86, T-178)
 
-Поддерживаются Windows x64/x86 (clang-cl + lld-link), Linux x86_64/ARM64 (GCC) и Web (WASM32).
+Поддерживаются Windows x64/x86 (clang-cl + lld-link), Linux x86_64 (GCC) и Web (WASM32).
+BF host-HAL и CI сейчас проверяют Linux x86_64, Windows x64/x86 и Emscripten/WASM; job `linux-arm64`
+(QEMU) удалён из CI как неподдерживаемый (коммит `59f9a14`), локальный пресет `linux-arm64`
+в `CMakePresets.json` сохранён, но в CI не проверяется.
 32-разрядная Windows-сборка (PE machine `0x014C`, Win32/x86, запуск на 64-битной Windows через WOW64)
 добавлена в T-178 и использует Betaflight 4.5.1 SITL:
 

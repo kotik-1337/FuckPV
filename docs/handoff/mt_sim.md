@@ -91,8 +91,10 @@
 - перф: 60-с прогон 1,104–1,106 с wall/CPU (замер T-004/T-006), `cp_step+fc_step`
   2,210 мкс/тик (бюджеты 25+60) — `docs/perf/mt_sim.md`;
 - WASM-гейты `hover_fc` **подтверждены CI** (job `wasm-node`, Emscripten 7.0.5 + Node 24 +
-  wabt; `det_hover_fc` в `ctest` 19/19); Linux x64/ARM64/Windows MSVC — также зелёные CI job'ы
-  `ci.yml` (T-007; T-010 — см. PR).
+  wabt; `det_hover_fc` в `ctest` 19/19); Linux x64 — также зелёный CI job `ci.yml`
+  (T-007; T-010 — см. PR). Историческая запись T-007/T-010: job'ы `linux-arm64` (QEMU) и
+  `windows-msvc` позже удалены из CI (`linux-arm64` — `59f9a14`, MSVC — T-213/ADR-045);
+  актуальный набор CI — `docs/DEV_SETUP.md`, `docs/handoff/ci_testing.md`.
 
 **Ограничения:**
 - ARM-задержка AUX1 = 2600 тиков (325 мс): ESC `arm_time_ms=300` требует 300 мс нулевого

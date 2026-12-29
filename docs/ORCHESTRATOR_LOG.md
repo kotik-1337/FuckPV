@@ -2891,3 +2891,12 @@
 - checks: `python scripts/check_mojibake.py` → OK (836 файлов, 139 бинарных); `git diff --check` → чисто; активные `cleanroom|clean-room|fc_cleanroom` в src/tests/scripts/cmake/.github/tools — 0; `check_deps` по отчёту аудитора OK (13 модулей, 2 WARN о запланированных audio_synth/platform_fs)
 - decisions: findings рекомендуется закрыть docs-правками до AUDIT-010; код/тесты не менялись; новые фикс-задачи не заводились — решение PO; незакоммиченные docs Stage 5 + отчёт аудита оставлены в рабочем дереве
 - refs: AUDIT-013-stage4-interim; HR-003; T-122; AUDIT-010; AUDIT-009; `docs/audit/AUDIT-013-stage4-interim.md`; L-278; L-279
+
+## L-280 — 2026-12-29 — T-238: docs-only фиксы MINOR-находок AUDIT-013 (A-002…A-012)
+- actor: orchestrator (deepseek/deepseek-v4.1-flash)
+- task: закрыть docs-правками MINOR-находки AUDIT-013 без изменений кода/тестов/публичных контрактов: актуализация README/DEV_SETUP/handoff/STATUS, синхронизация ARM64/QEMU с фактом удаления job `linux-arm64` (`59f9a14`), исправление строки T-137 и опечаток (`золеные`, `klaviaturnyy`), закрытие пометки о хеше `hover_bf` (`0x1de1f2f6b52d129d`), индексы audit/ADR/current_research, согласование C10/web с ADR-045
+- files: `README.md`, `docs/DEV_SETUP.md`, `docs/STATUS.md`, `docs/ORCHESTRATOR.md`, `docs/PRODUCT_DECISIONS.md`, `docs/adr/README.md`, `docs/audit/README.md`, `docs/current_research/README.md`, `docs/handoff/ci_testing.md`, `docs/handoff/fc_sitl.md`, `docs/handoff/mt_sim.md`, `docs/ORCHESTRATOR_LOG.md`
+- checks: `python scripts/check_mojibake.py` → PASS; `git diff --check` → PASS; docs-only, код/тесты/CI/CMake не изменялись
+- decisions: A-002…A-012 закрыты docs-правками; A-001/A-013/A-014/A-015 остаются INFO/tracking; Stage 4 не закрыт: HR-003 → T-122 → AUDIT-010; Stage 5 — planned; BF — единственный backend включая web (ADR-045); локальный пресет `linux-arm64` сохранён, в CI не проверяется
+- next: ревью и слияние PR T-238; далее HR-003 → T-122 → AUDIT-010
+- refs: T-238; AUDIT-013-stage4-interim; PR T-238; L-279

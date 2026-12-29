@@ -102,13 +102,19 @@ ctest --test-dir <build> -L slow -j 2
 
 ## 4. CI
 
-- `ci.yml`: `linux-x64` и `windows-msvc` — `ctest -LE slow -j <N>` (быстрый default-набор);
-  `linux-arm64` (QEMU) — `ctest -LE "slow|level"` (исключены все level-тесты: `mtbake` под
-  QEMU ~6–7×, T-045 заменён на меточную схему); `wasm-node` — `ctest -LE slow` (в WASM нет
-  `mtbake`/level-тестов); новый job `linux-x64-slow` (`if:` push в `main` / `schedule` /
-  `workflow_dispatch`, НЕ на PR) — `ctest -L slow -j 2`, timeout 30 мин, ночной `schedule`.
-- `betaflight.yml`: оба job'а — `ctest -LE "slow|level" -j ...` (level-тесты не зависят от
-  FC-бэкенда и покрыты в `ci.yml` — дублирование тяжёлых прогонов убрано).
+- `ci.yml` (актуальный набор на 2026-12-29): `linux-x64` — `ctest -LE slow -j <N>` (быстрый
+  default-набор), `wasm-node` — `ctest -LE slow` (в WASM нет `mtbake`/level-тестов),
+  `linux-x64-slow` (`if:` push в `main` / `schedule` / `workflow_dispatch`, НЕ на PR) —
+  `ctest -L slow -j 2`, timeout 30 мин, ночной `schedule`; `llvmpipe-smoke` — headless GL/SSIM
+  на Mesa llvmpipe; `linux-x64-sdl` (SDL3 desktop) — только `schedule`/`workflow_dispatch`.
+  Job `linux-arm64` (QEMU) удалён как неподдерживаемый в `59f9a14`; job `windows-msvc` удалён
+  в T-213/ADR-045; Windows покрыт `betaflight-windows` (clang-cl, x64/x86).
+- `betaflight.yml`: `betaflight-desktop` (Linux x86_64) и `betaflight-windows` (Windows x64/x86
+  clang-cl) — `ctest -LE "slow|level" -j ...` (level-тесты не зависят от FC-бэкенда и покрыты
+  в `ci.yml` — дублирование тяжёлых прогонов убрано).
+- **Историческое (до `59f9a14`):** `linux-arm64` (QEMU) — `ctest -LE "slow|level"` (исключены
+  все level-тесты: `mtbake` под QEMU ~6–7×, T-045 заменён на меточную схему); `windows-msvc`
+  — быстрый default-набор. Эти job'ы больше не входят в активный CI.
 
 ## 5. Целевые бюджеты времени (T-046)
 
@@ -117,7 +123,7 @@ ctest --test-dir <build> -L slow -j 2
 | Default `ctest -LE slow -j 4` (native, 4 CPU) | ≤ 60–90 с | **79,5 с** (level_race_ring_test 57,8–79,4 с под нагрузкой; остальные 32 теста перекрываются) |
 | PR CI `linux-x64` (configure+build+fast ctest+gates) | ≤ 8 мин | локально сборка ~40 с; CI-прогон ожидается ~2–3 мин (было 5м38с с тяжёлыми тестами на PR #48) |
 | Slow-набор `ctest -L slow` (native) | отдельный ограниченный запуск | race_ring full **109,4 с**; bando full **69,6 с**; job timeout 30 мин, `-j 2` |
-| QEMU ARM64 job | без level-тестов | `-LE "slow|level"`; уровень-тесты не исполняются |
+| QEMU ARM64 job (историческое; job удалён в `59f9a14`) | без level-тестов | `-LE "slow|level"`; уровень-тесты не исполняются |
 
 ## 6. Отклонения / открытые вопросы
 
@@ -129,14 +135,15 @@ ctest --test-dir <build> -L slow -j 2
 - `mtbake` (C, `tools/mtbake/`) — доминирующий этап (~37–40 с race_ring, ~20 с bando); не
   входил в разрешённую зону T-046 и не изменялся (детерминизм/байты важнее); рекомендуется
   отдельная задача Dev-H на профилирование/ускорение без изменения FP-порядка.
-- QEMU ARM64: даже fast-вариант (один bake) на эмулируемом `mtbake` занимает минуты,
-  поэтому в `linux-arm64` исключаются все level-тесты по метке `level` (а не только `slow`).
+- QEMU ARM64 (историческое; job удалён в `59f9a14`): даже fast-вариант (один bake) на
+  эмулируемом `mtbake` занимает минуты, поэтому в `linux-arm64` исключаются все level-тесты по
+  метке `level` (а не только `slow`).
 - Правки workflow T-046 применяются в `.github/workflows/ci.yml` и `betaflight.yml`
   (коммит с scope `workflow`): `-LE slow`/`-LE "slow|level"` в PR/ARM64 job'ах, отдельный
   `linux-x64-slow` job (schedule/push main/workflow_dispatch) для `-L slow`. Имя slow-теста
   `level_race_ring_test_slow` выбрано так, чтобы старый `-E "level_(race_ring|bando)_test"`
-  в `ci.yml` также исключал его в QEMU ARM64. Временный `ci/T-046-workflows.patch` удалён
-  после применения.
+  в `ci.yml` также исключал его в QEMU ARM64 (job `linux-arm64` позже удалён в `59f9a14`).
+  Временный `ci/T-046-workflows.patch` удалён после применения.
 
 ## 7. Job `llvmpipe-smoke` (T-047): Linux EGL/GLX + Mesa llvmpipe
 
@@ -297,8 +304,8 @@ PASS; `level_race_ring_test` 291/0, `level_bando_fast` 52/0; full double-run —
   генерацию фикстуры (повтор для сверки байт-в-байт, ~0,3 с), `mtlvl_build.py info --json`,
   2× `mt_ref_render` (640×360, ~0,3 с), 4× `mt_gl_smoke --bench 1` (640×360 ×2, 1280×720 ×2) и
   `--bench 60` 1280×720 (на аппаратном GL ~0,2–0,3 с; на software рендерере N=3), `mt_ssim.py`.
-- Без GL 2.1 (CI `linux-x64`, `linux-arm64`, `wasm-node` не регистрирует, `windows-msvc` —
-  как у `mt_gl_smoke_test`/`render_golden_test`): после быстрых CPU-проверок возвращает 77
+- Без GL 2.1 (CI `linux-x64`, `wasm-node` не регистрирует; исторические `linux-arm64`, `windows-msvc`
+  — как у `mt_gl_smoke_test`/`render_golden_test`): после быстрых CPU-проверок возвращает 77
   (SKIP). Strict-режим `--require-renderer`/`MT_GL_REQUIRE_RENDERER` поддерживается (как в
   `test_mt_gl_smoke.py`); job `llvmpipe-smoke` запускает только `mt_gl_smoke_test` и
   `render_golden_test` по regex — новый тест в него не входит.
@@ -337,7 +344,8 @@ PASS; `level_race_ring_test` 291/0, `level_bando_fast` 52/0; full double-run —
   образец T-079, CP1251/Latin1 mojibake, BOM в середине, U+FFFD, невалидный UTF-8; чистая
   русская/английская речь и типографика) + полный скан репозитория. Зарегистрирован в
   `CMakeLists.txt` как `encoding_hygiene_test` в default-наборе (без меток slow/level,
-  работает на всех платформах, включая WASM и ARM64).
+  работает на всех платформах, включая WASM; локальный пресет `linux-arm64` сохранён, но в CI
+  не проверяется с `59f9a14`).
 - **Совместимость теста шейдеров:** `tests/tooling/test_shader_gen.py` сравнивает
   `shaders/src/world_lightmap.glsl`/`alpha_test.glsl` с архивом `research/`; архив не
   редактируется и содержит mojibake в комментариях, поэтому обе стороны нормализуются
