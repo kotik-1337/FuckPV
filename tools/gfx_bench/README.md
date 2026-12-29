@@ -192,7 +192,7 @@ Performance (T-114) и использует независимые поля `192
 
 - **N = 19** — общее число настроек постобработки (1:1 с экраном UI T-240):
   3 прохода (`post_optics`, `post_vtx`, `post_grade`) + 16 реализованных
-  эффектов: 2 bool (`fx_crt`, `fx_dither`) и 14 численных 0..200 % (0 = ВЫКЛ) —
+  эффектов: 2 bool (`fx_crt`, `fx_dither`) и 14 численных 0..300 % (0 = ВЫКЛ) —
   `fx_agc_pct`, `fx_vignette_pct`, `fx_saturation_pct`, `fx_ca_pct`,
   `fx_noise_pct`, `fx_snow_pct`, `fx_chroma_pct`, `fx_ringing_pct`,
   `fx_ghost_pct`, `fx_sync_pct`, `fx_dirt_pct`, `fx_interlace_pct`,

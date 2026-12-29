@@ -68,7 +68,7 @@ FX_PCT_FIELDS = (
     "fx_rolling_shut_pct",
 )
 FX_PCT_MIN = 0
-FX_PCT_MAX = 200
+FX_PCT_MAX = 300
 FX_LEGACY_PAIRS = (
     ("fx_agc", "fx_agc_pct"),
     ("fx_vignette", "fx_vignette_pct"),
@@ -175,10 +175,10 @@ POST_FX_BITS = (
 )
 POST_PASS_MASK_ALL = sum(bit for _, bit in POST_PASS_BITS)
 POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
-# T-240: переключаемые настройки постобработки для счётчика `post x/N`
+# T-240/T-241: переключаемые настройки постобработки для счётчика `post x/N`
 # (1:1 с UI): 3 прохода + 16 реализованных эффектов (CRT/dither — bool,
-# 14 эффектов — численные 0..200 %, 0 = ВЫКЛ). FREEZE не реализован и не
-# входит в список. post_enabled — master: при false счётчик равен 0.
+# 14 эффектов — численные 0..300 %, 0 = ВЫКЛ; T-241). FREEZE не реализован и
+# не входит в список. post_enabled — master: при false счётчик равен 0.
 POST_TOGGLE_FIELDS = (
     "post_optics",
     "post_vtx",
