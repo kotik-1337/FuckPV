@@ -437,8 +437,8 @@ int ui_gfx_vis_mode_parse(const char *s, uint8_t *mode) {
 }
 
 int ui_gfx_resolution_get(uint8_t idx, int *w, int *h) {
-    static const int ws[UI_GFX_RES_COUNT] = {1280, 1600, 1920, 2560};
-    static const int hs[UI_GFX_RES_COUNT] = {720, 900, 1080, 1440};
+    static const int ws[UI_GFX_RES_COUNT] = {1280, 1600, 1920, 2560, 1366};
+    static const int hs[UI_GFX_RES_COUNT] = {720, 900, 1080, 1440, 768};
     idx %= (uint8_t)UI_GFX_RES_COUNT;
     if (w)
         *w = ws[idx];

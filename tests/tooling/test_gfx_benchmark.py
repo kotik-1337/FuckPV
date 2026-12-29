@@ -315,8 +315,8 @@ def test_timestamps(chk: Checker, core) -> None:
 def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     default = core.build_plan("default")
     full = core.build_plan("full")
-    chk.check(default["config_count"] == 48, f"default config_count={default['config_count']}")
-    chk.check(full["config_count"] == 264, f"full config_count={full['config_count']}")
+    chk.check(default["config_count"] == 51, f"default config_count={default['config_count']}")
+    chk.check(full["config_count"] == 345, f"full config_count={full['config_count']}")
     chk.check(not default["missing_coverage"], f"default missing {default['missing_coverage']}")
     chk.check(not full["missing_coverage"], f"full missing {full['missing_coverage']}")
     chk.check(not default["missing_minor_bundles"], f"default missing bundles "
@@ -345,6 +345,11 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
               f"minor names={set(core.MINOR_SETTING_NAMES)}")
     chk.check(set(core.DIMENSION_NAMES) | set(core.MINOR_SETTING_NAMES) | {"vsync"}
               == set(core.SNAPSHOT_FIELDS), "23 settings partition mismatch")
+    chk.check(core.RESOLUTIONS.get("1366x768") == 4,
+              f"T-122: 1366x768 idx={core.RESOLUTIONS.get('1366x768')} (want 4)")
+    chk.check(core.DEFAULT_DIMENSION_VALUES["resolution"] ==
+              ["1280x720", "1366x768", "1600x900", "1920x1080"],
+              f"T-122: resolution matrix={core.DEFAULT_DIMENSION_VALUES['resolution']}")
 
     for bundle in core.MINOR_BUNDLE_ORDER:
         info = core.MINOR_BUNDLES[bundle]
@@ -359,6 +364,12 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
 
     chk.check(default["configs"][0]["config_name"] == "base@light", "default base config first")
     chk.check(default["configs"][0]["minor_bundle"] == "light", "default base bundle light")
+    default_res = {c["settings"]["resolution"] for c in default["configs"]}
+    chk.check(default_res == {"1280x720", "1366x768", "1600x900", "1920x1080"},
+              f"T-122: default plan resolutions={sorted(default_res)}")
+    full_res = {c["settings"]["resolution"] for c in full["configs"]}
+    chk.check(full_res == {"1280x720", "1366x768", "1600x900", "1920x1080"},
+              f"T-122: full plan resolutions={sorted(full_res)}")
     chk.check(
         default["configs"][0]["settings"] == core.apply_minor_bundle(core.normalize_settings(), "light"),
         "base snapshot with light bundle",
@@ -366,7 +377,7 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     medium_base = core.apply_minor_bundle(core.normalize_settings(), "medium")
     chk.check(core.match_minor_bundle(medium_base) == "medium", "medium matches Performance base")
 
-    per_bundle_expected = {"default": 16, "full": 88}
+    per_bundle_expected = {"default": 17, "full": 115}
     for plan_name, plan in (("default", default), ("full", full)):
         for cfg in plan["configs"]:
             chk.check(cfg["settings"]["vsync"] is False, f"{plan_name}: vsync must be false")
@@ -397,9 +408,10 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
             for dim in core.DIMENSIONS:
                 name = dim["name"]
                 vals = dim["values"]
+                want_len_ok = len(vals) in (2, 3) or (name == "resolution" and len(vals) == 4)
                 chk.check(
-                    len(vals) in (2, 3),
-                    f"{plan_name}: dimension {name} has {len(vals)} values (want 2 or 3)",
+                    want_len_ok,
+                    f"{plan_name}: dimension {name} has {len(vals)} values (want 2/3, 4 for resolution)",
                 )
                 if all(isinstance(v, bool) for v in vals):
                     chk.check(set(vals) == {True, False}, f"bool dimension {name} values {vals}")
@@ -563,6 +575,21 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check(doc["preset"] == "custom" and doc["base_preset"] == "performance", "settings preset")
     chk.check(doc["settings"]["vsync"] is False, "settings vsync false")
     chk.check(doc["settings"]["resolution_idx"] == 2, "settings resolution_idx")
+    # T-122: 1366x768 согласованно попадает в settings_graphics.json и CLI.
+    doc1366 = core.settings_graphics_document({"resolution": "1366x768"})
+    chk.check(doc1366["settings"]["resolution"] == "1366x768" and
+              doc1366["settings"]["resolution_idx"] == 4,
+              f"T-122: doc 1366x768={doc1366['settings']['resolution']}/"
+              f"{doc1366['settings']['resolution_idx']}")
+    cfg1366 = core._plan_from_spec({
+        "plan_id": "t122-1366",
+        "configs": [{"settings": {"resolution": "1366x768", "window_mode": "window"}}],
+    })["configs"][0]
+    ov1366 = core.cli_overrides(cfg1366, "stage4-bando", 60)
+    chk.check(ov1366["width"] == 1366 and ov1366["height"] == 768,
+              f"T-122: cli 1366x768={ov1366['width']}x{ov1366['height']}")
+    chk.check(cfg1366["settings"]["resolution"] == "1366x768",
+              "T-122: plan snapshot 1366x768")
     chk.check(core.post_passes_mask(base_cfg["settings"]) == 5, "base passes mask 5")
     chk.check(core.post_effects_mask(base_cfg["settings"]) == 0, "base effects mask 0")
 
@@ -886,10 +913,10 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     # --list
     r = run_cmd([sys.executable, str(tool), "--list", "--plan", "default"])
     chk.check(r.returncode == 0, f"--list rc={r.returncode}: {r.stderr}")
-    chk.check("configs=48" in r.stdout, "--list default configs=48")
+    chk.check("configs=51" in r.stdout, "--list default configs=51")
     chk.check("major_settings=10 minor_settings=13" in r.stdout, "--list 10+13 header")
     chk.check("dimension internal_scale_pct" in r.stdout, "--list dimension line")
-    chk.check("minor_bundle light configs=16" in r.stdout, "--list light bundle line")
+    chk.check("minor_bundle light configs=17" in r.stdout, "--list light bundle line")
     chk.check("minor_bundle medium impact:" in r.stdout, "--list bundle impact line")
     chk.check("C0001 base@light minor_bundle=light post 2/9" in r.stdout,
               "--list C0001 base@light")
@@ -902,8 +929,8 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     chk.check("post_counts=" in r.stdout, "--list post label counts")
     chk.check(not marker.exists(), "--list must not launch exe")
     rfull = run_cmd([sys.executable, str(tool), "--list", "--plan", "full"])
-    chk.check(rfull.returncode == 0 and "configs=264" in rfull.stdout, "--list full 264")
-    chk.check("minor_bundle heavy configs=88" in rfull.stdout, "--list full heavy 88")
+    chk.check(rfull.returncode == 0 and "configs=345" in rfull.stdout, "--list full 345")
+    chk.check("minor_bundle heavy configs=115" in rfull.stdout, "--list full heavy 115")
 
     # --dry-run
     r = run_cmd(
@@ -915,14 +942,14 @@ def test_cli_and_logs(chk: Checker, tool: Path, work: Path, core) -> None:
     )
     chk.check(r.returncode == 0, f"--dry-run rc={r.returncode}: {r.stderr}")
     chk.check("dry_run: no process launched" in r.stdout, "--dry-run message")
-    chk.check("plan=default v1 configs=48" in r.stdout, "--dry-run default configs=48")
-    chk.check("total_runs=145" in r.stdout, "--dry-run total runs 145")
+    chk.check("plan=default v1 configs=51" in r.stdout, "--dry-run default configs=51")
+    chk.check("total_runs=154" in r.stdout, "--dry-run total runs 154")
     chk.check("major_settings=10 minor_bundles=light,medium,heavy" in r.stdout,
               "--dry-run major/bundles line")
     chk.check("base_post=post 2/9" in r.stdout and "post_total=9" in r.stdout,
               "--dry-run base post counter")
     chk.check("post_counts=" in r.stdout, "--dry-run post label counts")
-    chk.check('"light":16' in r.stdout or '"light": 16' in r.stdout,
+    chk.check('"light":17' in r.stdout or '"light": 17' in r.stdout,
               "--dry-run minor bundle counts")
     sample_line = next(
         (ln for ln in r.stdout.splitlines() if ln.startswith("sample_command=")), ""
@@ -1695,7 +1722,7 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
     chk.check(len(marker.read_text(encoding="utf-8").splitlines()) == marker_before,
               "short dry-run must not launch exe")
     r4 = run_cmd([sys.executable, str(tool), "--short", "--list", "--plan", "default"])
-    chk.check(r4.returncode == 0 and "configs=48" in r4.stdout, "short list default 48")
+    chk.check(r4.returncode == 0 and "configs=51" in r4.stdout, "short list default 51")
 
     # Ошибки/таймауты в short-режиме: строки пишутся, сессия продолжается.
     case2 = work / "short_timeout"

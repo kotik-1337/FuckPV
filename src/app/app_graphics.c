@@ -498,7 +498,8 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
                 s->resolution_idx = ridx;
         }
     } else if (ag_get_int(obj, "resolution_idx", &v)) {
-        s->resolution_idx = (uint8_t)(v < 0 ? 0 : (v > 3 ? 3 : v));
+        s->resolution_idx =
+            (uint8_t)(v < 0 ? 0 : (v > (int)UI_GFX_RES_COUNT - 1 ? (int)UI_GFX_RES_COUNT - 1 : v));
     }
     if (ag_get_str(obj, "window_mode", str, sizeof(str))) {
         uint8_t wm = 0u;

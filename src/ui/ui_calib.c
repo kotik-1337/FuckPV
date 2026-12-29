@@ -541,7 +541,9 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             break;
         case 1:
             ctx->gfx.resolution_idx =
-                (uint8_t)(((int)ctx->gfx.resolution_idx + (dir > 0 ? 1 : 3)) % 4);
+                (uint8_t)(((int)ctx->gfx.resolution_idx +
+                           (dir > 0 ? 1 : (int)UI_GFX_RES_COUNT - 1)) %
+                          (int)UI_GFX_RES_COUNT);
             ui_gfx_clamp(&ctx->gfx);
             changed = 2;
             break;

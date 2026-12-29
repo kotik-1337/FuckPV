@@ -3166,6 +3166,29 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         chk.check(extract_field(out, field) == want,
                   f"e2e gfx load: {field}={extract_field(out, field)} (want {want})")
 
+    # T-122: 1366x768 (idx 4) — приложение принимает новое разрешение из
+    # settings_graphics.json и сообщает согласованные width/height/gfx_res.
+    d1366 = gfxdir / "res1366"
+    d1366.mkdir(parents=True, exist_ok=True)
+    s1366 = d1366 / "settings_ui.json"
+    g1366 = d1366 / "settings_graphics.json"
+    s1366.write_text(json.dumps({"format_version": 1}), encoding="utf-8")
+    g1366.write_text(json.dumps({
+        "format_version": 1,
+        "preset": "performance",
+        "base_preset": "performance",
+        "settings": {"resolution": "1366x768", "resolution_idx": 4,
+                     "window_mode": "window", "vsync": False},
+    }), encoding="utf-8")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(s1366)],
+            work, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-122: 1366x768 rc={r.returncode}: {r.stderr.strip()}")
+    chk.check(extract_field(out, "width") == "1366" and extract_field(out, "height") == "768" and
+              extract_field(out, "gfx_res") == "1366x768",
+              f"T-122: 1366x768 reported {extract_field(out, 'width')}x"
+              f"{extract_field(out, 'height')} res={extract_field(out, 'gfx_res')}")
+
     # Явные CLI-опции имеют приоритет над settings_graphics.json (T-117 не сломан).
     r = run([app, "--headless", "--frames", "3", "--width", "640", "--height", "360",
              "--window-mode", "full", "--internal-scale", "30", "--settings", str(gsettings)],
