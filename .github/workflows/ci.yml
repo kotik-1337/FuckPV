@@ -107,6 +107,12 @@ jobs:
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/wasm
+      - name: Browser WASM bundle gates (T-229: manifest / memory contract / C6 budgets)
+        run: |
+          python3 scripts/check_web_bundle.py --bundle build/wasm/web-bundle \
+            --require-levels race_ring,bando \
+            --size-report scripts/size_report.py \
+            --json-out build/wasm/web-bundle-report.json
       - name: Test (Node; WASM build has no mtbake/level tests)
         run: ctest --test-dir build/wasm --output-on-failure -LE slow
       - name: Gates (deps / flags / symbols)
@@ -123,6 +129,16 @@ jobs:
           path: |
             build/wasm/*.hashes
             build/wasm/det_*/*.hashes
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload browser WASM bundle manifest/report (T-229)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-bundle-manifest
+          path: |
+            build/wasm/web-bundle/manifest.json
+            build/wasm/web-bundle-report.json
           if-no-files-found: warn
           retention-days: 14
 

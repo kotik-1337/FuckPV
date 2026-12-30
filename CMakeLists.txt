@@ -729,6 +729,100 @@ if(NOT EMSCRIPTEN)
   endif()
 endif()
 
+# T-229: C-точка входа браузерной WASM-версии и загрузка .mtlvl через JS-мост
+# (fetch -> HEAPU8 -> mt_web_level_submit -> rr_level_load). Публичный
+# include/mt_api/* не меняется; сборка/тесты доступны на desktop и Emscripten.
+add_library(mt_web_core STATIC src/app/mt_web.c)
+target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_math mt_api)
+target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
+set_target_properties(mt_web_core PROPERTIES
+  C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MT_WERROR)
+  target_compile_options(mt_web_core PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
+endif()
+
+if(EMSCRIPTEN)
+  # T-229: браузерная WASM-цель (отдельный выходной каталог build/web).
+  # Флаги web-приложения (master §10.3 / ADR-019): ENVIRONMENT=web, FILESYSTEM=0,
+  # без NODERAWFS/NODERAWSOCKETS/ASYNCIFY/pthread/LTO; память 64/256 МиБ,
+  # рост памяти, стек 1 МиБ, emmalloc; WebGL1/2 — задел T-231.
+  add_executable(mt_web src/app/mt_web_main.c)
+  target_link_libraries(mt_web PRIVATE mt_web_core)
+  set_target_properties(mt_web PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+    OUTPUT_NAME "mt_web"
+    SUFFIX ".html"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/web")
+  if(MT_WERROR)
+    target_compile_options(mt_web PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
+  endif()
+  target_link_options(mt_web PRIVATE
+    -sWASM=1
+    -sENVIRONMENT=web
+    -sFILESYSTEM=0
+    -sMALLOC=emmalloc
+    -sSTACK_SIZE=1048576
+    -sINITIAL_MEMORY=67108864
+    -sMAXIMUM_MEMORY=268435456
+    -sALLOW_MEMORY_GROWTH=1
+    -sABORTING_MALLOC=0
+    -sASSERTIONS=0
+    -sMIN_WEBGL_VERSION=1
+    -sMAX_WEBGL_VERSION=2
+    -sFULL_ES2=1
+    -sGL_ENABLE_GET_PROC_ADDRESS=1
+    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_malloc,_free
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8
+    --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html")
+
+  # T-229: детерминированный контракт памяти/загрузки (без путей/времени).
+  file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/mt_web_contract.json" CONTENT
+"{
+  \"format_version\": 1,
+  \"target\": \"mt_web\",
+  \"environment\": \"web\",
+  \"filesystem\": 0,
+  \"initial_memory_bytes\": 67108864,
+  \"maximum_memory_bytes\": 268435456,
+  \"stack_size_bytes\": 1048576,
+  \"allow_memory_growth\": true,
+  \"malloc\": \"emmalloc\",
+  \"pthreads\": false,
+  \"lto\": false,
+  \"asyncify\": false,
+  \"webgl_min_version\": 1,
+  \"webgl_max_version\": 2,
+  \"max_level_bytes\": 67108864,
+  \"abi_version\": 1,
+  \"entry_html\": \"index.html\",
+  \"bridge_js\": \"mt_web_bridge.js\",
+  \"level_submit_symbol\": \"mt_web_level_submit\"
+}
+")
+  set(MT_WEB_BUNDLE_DIR "${CMAKE_BINARY_DIR}/web-bundle")
+  set(MT_WEB_BUNDLE_MANIFEST "${MT_WEB_BUNDLE_DIR}/manifest.json")
+  file(GLOB_RECURSE MT_WEB_LEVEL_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/levels/*.mtlvl")
+  file(GLOB MT_WEB_PRESET_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/presets/*.json")
+  file(GLOB_RECURSE MT_WEB_UI_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui/*")
+  add_custom_command(
+    OUTPUT "${MT_WEB_BUNDLE_MANIFEST}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_web_bundle.py"
+            --source-root "${CMAKE_CURRENT_SOURCE_DIR}"
+            --build-dir "${CMAKE_BINARY_DIR}"
+            --out "${MT_WEB_BUNDLE_DIR}"
+            --contract "${CMAKE_BINARY_DIR}/mt_web_contract.json"
+    DEPENDS mt_web
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_web_bundle.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_bridge.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html"
+            "${CMAKE_BINARY_DIR}/mt_web_contract.json"
+            ${MT_WEB_LEVEL_FILES} ${MT_WEB_PRESET_FILES} ${MT_WEB_UI_FILES}
+    COMMENT "Packaging browser WASM bundle (html/js/wasm + assets + manifest)"
+    VERBATIM)
+  add_custom_target(mt_web_bundle ALL DEPENDS "${MT_WEB_BUNDLE_MANIFEST}")
+endif()
+
 add_executable(mt_sim
   src/app/mt_sim_main.c
   src/app/mt_sim_fc.c
@@ -1733,6 +1827,40 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME app_presets_unit COMMAND test_app_presets)
 
+  # T-229: web-точка входа: загрузка .mtlvl через submit-путь (как из JS-моста),
+  # ошибки формата/размера, реальные уровни race_ring/bando.
+  add_executable(test_web_level tests/unit/test_web_level.c)
+  target_include_directories(test_web_level PRIVATE src/app
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_web_level PRIVATE mt_web_core)
+  set_target_properties(test_web_level PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_web_level PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME web_level_unit COMMAND test_web_level
+    "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
+    "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl")
+
+  # T-229: JS-мост fetch -> HEAPU8 -> _mt_web_level_submit (Node, без npm).
+  add_test(NAME web_bridge_js_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_bridge.py"
+            --bridge "${CMAKE_SOURCE_DIR}/web/mt_web_bridge.js"
+            --test "${CMAKE_SOURCE_DIR}/tests/tooling/web_bridge_test.js")
+  set_tests_properties(web_bridge_js_test PROPERTIES SKIP_RETURN_CODE 77)
+
+  # T-229: детерминированная упаковка/манифест/WASM-контракт/бюджеты.
+  add_test(NAME web_bundle_unit_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_bundle.py"
+            --repo-root "${CMAKE_SOURCE_DIR}")
+  if(TARGET mt_web_bundle)
+    add_test(NAME web_bundle_check_test
+      COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/check_web_bundle.py"
+              --bundle "${MT_WEB_BUNDLE_DIR}"
+              --require-levels race_ring,bando
+              --size-report "${CMAKE_SOURCE_DIR}/scripts/size_report.py")
+  endif()
+
   if(TARGET mt_app)
     # T-174: портативность (перенос папки сборки/другой cwd/новая папка уровня),
     # отсутствие абсолютных compile-time путей в выводе и упаковка.
@@ -1864,7 +1992,8 @@ if(EMSCRIPTEN)
   # без NODERAWFS WASM/Node-сборка видит только пустую MEMFS.
   foreach(tgt mt_sim test_replay test_presets test_powertrain_current_limit
           test_render_retro_level test_rr_ref
-          test_video_link test_flight_control_parity test_fc_sitl_bf_msp)
+          test_video_link test_flight_control_parity test_fc_sitl_bf_msp
+          test_web_level)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS}
       -sFILESYSTEM=1 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1
       -sINITIAL_MEMORY=67108864 -sMAXIMUM_MEMORY=268435456

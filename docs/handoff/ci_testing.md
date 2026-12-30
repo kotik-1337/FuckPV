@@ -692,3 +692,17 @@ Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENT
   - В run `50701545239` job `linux-x64` дал flaky `ground_support_test` (perf-бюджет
     `cp_step contact <= 25 us/tick`: 25,083 мкс/тик под параллельной нагрузкой на runner'е);
     к T-112 не относится, в run `50702552144` `linux-x64` зелёный.
+
+## T-229 (2026-12-30): браузерный WASM-бандл в CI (`wasm-node`)
+
+- CMake-цель `mt_web` (Emscripten, `ENVIRONMENT=web`, `FILESYSTEM=0`) и кастомная
+  цель `mt_web_bundle` (ALL) собирают `build/wasm/web-bundle` (html/js/wasm + уровни/
+  пресеты/UI-ассеты + `manifest.json`).
+- В job `wasm-node` после `Build` добавлен шаг `Browser WASM bundle gates (T-229)`:
+  `python3 scripts/check_web_bundle.py --bundle build/wasm/web-bundle
+  --require-levels race_ring,bando --size-report scripts/size_report.py
+  --json-out build/wasm/web-bundle-report.json` (манифест/SHA-256, wasm Memory
+  64/256 МиБ, экспорты загрузчика, C6-бюджеты через `size_report.py`).
+- В default `ctest -LE slow` добавлены `web_level_unit`, `web_bridge_js_test`
+  (SKIP 77 без Node), `web_bundle_unit_test` и `web_bundle_check_test` (WASM).
+  Артефакт `web-bundle-manifest`: `manifest.json` + `web-bundle-report.json`.
