@@ -264,43 +264,43 @@ static const ui_tr_entry g_tr[] = {
     {"gfx.post_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
     {"gfx.post_master", "Общий переключатель", "Master switch"},
     {"gfx.post_master_tip",
-     "Общий переключатель постобработки (17 настроек-эффектов: оптика 3 + VTX 11 + "
+     "Общий переключатель постобработки (18 настроек-эффектов: оптика 4 + VTX 11 + "
      "грейд 2 + rolling shutter 1; проходы в счётчик мастера не входят). "
-     "Формат [x/17]: x — число включённых настроек; ← выключить все 17, → включить "
-     "все 17, подтверждение — переключить. Сила числовых эффектов 0–300 % (шаг 25 %, "
+     "Формат [x/18]: x — число включённых настроек; ← выключить все 18, → включить "
+     "все 18, подтверждение — переключить. Сила числовых эффектов 0–300 % (шаг 25 %, "
      "0 = ВЫКЛ, 100 % = по умолчанию).",
-     "Master post-processing switch (17 effect settings: optics 3 + VTX 11 + grade 2 + "
+     "Master post-processing switch (18 effect settings: optics 4 + VTX 11 + grade 2 + "
      "rolling shutter 1; passes are not counted in the master). "
-     "Format [x/17]: x enabled; left disables all 17, right enables all 17, confirm "
+     "Format [x/18]: x enabled; left disables all 18, right enables all 18, confirm "
      "toggles. Numeric effect strength 0–300 % (step 25 %, 0 = OFF, 100 % = default)."},
     {"gfx.post_note_title", "ПОСТОБРАБОТКА", "POST-PROCESSING"},
     {"gfx.post_note",
-     "Все настройки постобработки (17 эффектов: оптика 3, VTX 11, грейд 2 и rolling "
+     "Все настройки постобработки (18 эффектов: оптика 4, VTX 11, грейд 2 и rolling "
      "shutter) доступны по отдельности; два прохода виньетки разделены — «Виньетка "
      "(оптика)» и «Виньетка (VTX)». 0 % = ВЫКЛ, 1..300 % = сила (стрелки — шаг 25 %, "
-     "подтверждение — 0/100 %; 100 % = по умолчанию). Мастер и проходы показывают "
-     "[x/N] — число включённых настроек; проход включён, пока в его группе есть хотя "
-     "бы один эффект. FREEZE не реализован и в список не входит. Изменения "
-     "применяются сразу и сохраняются в settings_graphics.json; Esc возвращает на "
-     "экран «Графика/Видео».",
-     "All post-processing settings (17 effects: optics 3, VTX 11, grade 2 and rolling "
+     "подтверждение — 0/100 %; 100 % = по умолчанию). Профиль камеры (дисторсия) и "
+     "CRT/дизеринг — булевы ВКЛ/ВЫКЛ. Мастер и проходы показывают [x/N] — число "
+     "включённых настроек; проход включён, пока в его группе есть хотя бы один "
+     "эффект. FREEZE не реализован и в список не входит. Изменения применяются сразу "
+     "и сохраняются в settings_graphics.json; Esc возвращает на экран «Графика/Видео».",
+     "All post-processing settings (18 effects: optics 4, VTX 11, grade 2 and rolling "
      "shutter) are individually editable; the vignette is split into \"Vignette "
      "(optics)\" and \"Vignette (VTX)\". 0 % = OFF, 1..300 % = strength (arrows step "
-     "25 %, confirm toggles 0/100 %; 100 % = default). The master switch and passes "
-     "show [x/N] — enabled settings; a pass is on while its group has at least one "
-     "effect. FREEZE is not implemented and is not listed. Changes apply live and are "
-     "saved to settings_graphics.json; Esc returns to Graphics/Video."},
+     "25 %, confirm toggles 0/100 %; 100 % = default). Camera profile (distortion) and "
+     "CRT/dither are booleans ON/OFF. The master switch and passes show [x/N] — enabled "
+     "settings; a pass is on while its group has at least one effect. FREEZE is not "
+     "implemented and is not listed. Changes apply live and are saved to "
+     "settings_graphics.json; Esc returns to Graphics/Video."},
     {"gfx.post_optics", "Проход: оптика", "Pass: optics"},
     {"gfx.post_optics_tip",
-     "Проход «Оптика»: общий переключатель группы из 3 эффектов — виньетка (оптика), "
-     "хром. аберрация, motion blur. Формат [x/3]; ← выключить все эффекты группы, → "
-     "включить все, подтверждение — переключить. Проход включён, пока в группе есть "
-     "хотя бы один эффект с силой > 0. Сила эффектов 0–300 % (шаг 25 %, 0 = ВЫКЛ, "
-     "100 % = по умолчанию).",
-     "Pass \"Optics\": master switch for a group of 3 effects — lens vignette, chroma "
-     "aberration, motion blur. Format [x/3]; left disables all group effects, right "
-     "enables all, confirm toggles. The pass is on while the group has at least one "
-     "effect with strength > 0. Strength 0–300 % (step 25 %, 0 = OFF, 100 % = default)."},
+     "Проход «Оптика»: общий переключатель группы из 4 эффектов — профиль камеры "
+     "(дисторсия), виньетка (оптика), хром. аберрация, motion blur. Формат [x/4]; ← "
+     "выключить все эффекты группы, → включить все, подтверждение — переключить. "
+     "Проход включён, пока в группе есть хотя бы один эффект включён.",
+     "Pass \"Optics\": master switch for a group of 4 effects — camera profile "
+     "(distortion), lens vignette, chroma aberration, motion blur. Format [x/4]; left "
+     "disables all group effects, right enables all, confirm toggles. The pass is on "
+     "while the group has at least one effect enabled."},
     {"gfx.post_vtx", "Проход: VTX", "Pass: VTX"},
     {"gfx.post_vtx_tip",
      "Проход «VTX»: общий переключатель группы из 11 эффектов — виньетка (VTX), AGC, "
@@ -335,6 +335,12 @@ static const ui_tr_entry g_tr[] = {
      "скан-линии). Булев эффект: ВКЛ/ВЫКЛ.",
      "CRT/scanlines in the Grade pass: CRT look (horizontal scanlines). Boolean effect: "
      "ON/OFF."},
+    {"gfx.fx_profile_distortion", "Профиль камеры (дисторсия)", "Camera profile (distortion)"},
+    {"gfx.fx_profile_distortion_tip",
+     "Дисторсия объектива из выбранного профиля камеры (P1–P5) и border falloff; не "
+     "влияет на FOV и остальные эффекты.",
+     "Lens distortion from the selected camera profile (P1–P5) and border falloff; does "
+     "not affect FOV or other effects."},
     {"gfx.fx_lens_vignette", "Виньетка (оптика)", "Vignette (optics)"},
     {"gfx.fx_lens_vignette_tip",
      "Линзовая виньетка прохода «Оптика» (post_optics): базовое затемнение краёв "
@@ -489,20 +495,19 @@ static const ui_tr_entry g_tr[] = {
      "Применяется сразу.",
      "Internal RT scale 25–200 % (25 % = 480×270 at 1080p; 125 % = 1.25× SSAA). Applies live."},
     {"gfx.post_tip",
-     "Открывает отдельный экран настроек постобработки: общий переключатель [x/17] "
-     "(17 настроек-эффектов, проходы не считаются) и 3 прохода [x/N] (оптика 3, VTX "
+     "Открывает отдельный экран настроек постобработки: общий переключатель [x/18] "
+     "(18 настроек-эффектов, проходы не считаются) и 3 прохода [x/N] (оптика 4, VTX "
      "11, грейд 2; rolling shutter вне групп). Сила эффектов 0–300 %, шаг 25 %, "
-     "100 % = по умолчанию; [0/17] = NO_POST (максимальный FPS, без эффектов).",
-     "Opens the separate post-processing settings screen: master switch [x/17] (17 "
-     "effect settings, passes are not counted) and 3 passes [x/N] (optics 3, VTX 11, "
+     "100 % = по умолчанию; [0/18] = NO_POST (максимальный FPS, без эффектов).",
+     "Opens the separate post-processing settings screen: master switch [x/18] (18 "
+     "effect settings, passes are not counted) and 3 passes [x/N] (optics 4, VTX 11, "
      "grade 2; rolling shutter outside the groups). Effect strength 0–300 %, step 25 %, "
-     "100 % = default; [0/17] = NO_POST (max FPS, no effects)."},
+     "100 % = default; [0/18] = NO_POST (max FPS, no effects)."},
     {"gfx.vis_tip",
-     "Source-res visibility prep в post_optics (25–99 % RT): contrast и/или presharp; на 100 "
-     "%/SSAA "
-     "— no-op. Силы 0–2.",
-     "Source-res visibility prep in post_optics (25–99 % RT): contrast and/or presharp; no-op at "
-     "100 %/SSAA. Strengths 0–2."},
+     "Visibility prep работает до постобработки, независимо от post_optics (25–99 % RT): "
+     "contrast и/или presharp; на 100 %/SSAA — no-op. Силы 0–2.",
+     "Visibility prep runs before post-processing, independently of post_optics (25–99 % RT): "
+     "contrast and/or presharp; no-op at 100 %/SSAA. Strengths 0–2."},
     {"gfx.window_tip",
      "Режим окна не привязан к пресету и применяется сразу после выбора (без перезапуска). "
      "Window добавляет ~9–13 мс present на слабых GPU.",

@@ -1739,3 +1739,9 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы.** `include/mt_api/*`, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`,
   `.github/workflows/*`, `third_party/*` не менялись; golden/детерминизм симуляции не затронуты
   (изменения — только UI-настройка и прикладной `vl_cfg`, без влияния на физику/FC).
+
+
+## T-243 (2026-12-30)
+
+- Visibility prep теперь работает до постобработки и независимо от `post_optics`: `mt_app` передаёт управление через `rr__core_visibility_controls_set`, pre-pass `pre_visibility` выполняется на internal RT при 25–99 % и включённом мастере; при 100 %/SSAA — no-op.
+- В настройках графики добавлено `fx_profile_distortion` (профиль камеры/дисторсия), по умолчанию ВКЛ во всех пресетах; счётчик поста `[x/18]`.

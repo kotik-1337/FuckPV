@@ -22,13 +22,14 @@
 | 7 | `decal` | WORLD (после opaque) | blob-тень дрона, проецируемая тень ворот; `u_roll` (T-083) | 4 | 3 | 1 | 12 | исходник |
 | 8 | `osd_glyph` | OSD | глифы 12×18 из атласа 256×512 (`GL_ALPHA`/R8), канон MAX7456 (0=bg, 1/3=transparent, 2=fg), палитра/инверсия/bold | 1 | 4 | 1 | 9 | расширен T-071 (parity-правка референса) |
 | 9 | `ui_quad` | UI | меню/гараж: текст и панели через `rr_draw_list` | 1 | 3 | 1 | 6 | исходник |
-| 10 | `post_optics` | POST 1 (оптика) | линза (Brown-Conrady через LUT 256×1), хроматическая аберрация (`RR_NO_CA` для LOW), motion blur 4 тапа (`RR_MOTION`, T-083/ADR-036), visibility prep на внутреннем RT до OSD burn-in (`RR_VIS_CONTRAST`/`RR_VIS_PRESHARP`, T-116), линзовая виньетка и border falloff; сцена → FBO postA | 0 | 4 | 2 | 36 | выделен в T-081 (ADR-035) из `post_distort` (parity с research); motion-варианты в T-083; T-116 visibility |
-| 11 | `post_vtx` | POST 2 (VTX) | аналоговый канал T-070/T-081 (sync/tear/roll, chroma/ringing, шум, ghost, снег, виньетка, грязь, насыщенность, AGC, interlace); вариант `clean` (`RR_POST_VTX_CLEAN`) — нейтральная копия при `analog == NULL`; T-115 compile-time варианты `vignette` (`RR_POST_VTX_VIGNETTE`), `vignette_interlace` (+`RR_POST_VTX_INTERLACE`, medium@40 дБ без тождественного AGC) и `vignette_interlace_agc` (+`RR_POST_VTX_AGC`, gain≠1); `base` — fallback для остальных комбинаций; postA (с вожжённым OSD) → FBO postB | 0 | 8 | 1 | 64 | выделен в T-081 (ADR-035) из `post_distort`; T-115 специализации |
-| 12 | `post_grade` | POST 3 (грейд) | lift/gamma/gain, насыщенность, dither 16 бит, скан-линии (HIGH), композит OSD (зарезервировано); T-115 `RR_GRADE_IDENTITY` (без `pow`/насыщенности при identity-параметрах, OSD/скан-линии/dither сохраняются) и `RR_NO_DITHER`; T-118 `RR_GRADE_NO_OSD` (без runtime-ветки OSD-композита, dither по `v_uv` от viewport, clamp убран — framebuffer RGBA8 клампит сам); `base` — fallback для не-identity; postB/postA/scene → default framebuffer | 1 | 9 | 3 | 34 | исходник; T-115/T-118 специализации |
-| 13 | `post_final` | POST FINAL (T-118) | fused-проход `post_vtx/clean` + identity `post_grade` в 1080p (без postB): `u_scene`, scanlines (`HIGH`, `RR_NO_SCANLINES`), dither по `v_uv` (`RR_NO_DITHER`), без runtime-ветвлений; только для clean VTX (эффекты vignette/interlace/AGC остаются в `post_vtx` на внутреннем RT); при scanlines+dither off заменяется аппаратным `glBlitFramebuffer` | 0 | 6 | 2 | 22 | T-118 |
-| 14 | `debug_line` | DEBUG | линии/боксы коллайдеров и коридоров ворот | 1 | 1 | 0 | 3 | исходник |
+| 10 | `post_optics` | POST 1 (оптика) | линза (Brown-Conrady через LUT 256×1), хроматическая аберрация (`RR_NO_CA` для LOW), motion blur 4 тапа (`RR_MOTION`, T-083/ADR-036), линзовая виньетка и border falloff; `RR_NO_DISTORTION` (T-243) отключает LUT-дисторсию и border falloff (UV без искажения, border=1), оставляя виньетку/CA/motion blur; сцена → FBO postA | 0 | 4 | 2 | 34 | выделен в T-081 (ADR-035) из `post_distort` (parity с research); motion-варианты в T-083; T-243 профиль-дисторсия |
+| 11 | `pre_visibility` | PRE-PASS (visibility) | T-243: независимый source-res pre-pass contrast + 5-tap presharp на внутреннем RT до всех пост-проходов и до реалистичного OSD; `u_scene`, `u_vis`; варианты `contrast`/`presharp`/`contrast_presharp`; при 100 %/SSAA no-op | 0 | 1 | 1 | 18 | T-243 (вынесен из `post_optics` T-116) |
+| 12 | `post_vtx` | POST 2 (VTX) | аналоговый канал T-070/T-081 (sync/tear/roll, chroma/ringing, шум, ghost, снег, виньетка, грязь, насыщенность, AGC, interlace); вариант `clean` (`RR_POST_VTX_CLEAN`) — нейтральная копия при `analog == NULL`; T-115 compile-time варианты `vignette` (`RR_POST_VTX_VIGNETTE`), `vignette_interlace` (+`RR_POST_VTX_INTERLACE`, medium@40 дБ без тождественного AGC) и `vignette_interlace_agc` (+`RR_POST_VTX_AGC`, gain≠1); `base` — fallback для остальных комбинаций; postA (с вожжённым OSD) → FBO postB | 0 | 8 | 1 | 64 | выделен в T-081 (ADR-035) из `post_distort`; T-115 специализации |
+| 13 | `post_grade` | POST 3 (грейд) | lift/gamma/gain, насыщенность, dither 16 бит, скан-линии (HIGH), композит OSD (зарезервировано); T-115 `RR_GRADE_IDENTITY` (без `pow`/насыщенности при identity-параметрах, OSD/скан-линии/dither сохраняются) и `RR_NO_DITHER`; T-118 `RR_GRADE_NO_OSD` (без runtime-ветки OSD-композита, dither по `v_uv` от viewport, clamp убран — framebuffer RGBA8 клампит сам); `base` — fallback для не-identity; postB/postA/scene → default framebuffer | 1 | 9 | 3 | 34 | исходник; T-115/T-118 специализации |
+| 14 | `post_final` | POST FINAL (T-118) | fused-проход `post_vtx/clean` + identity `post_grade` в 1080p (без postB): `u_scene`, scanlines (`HIGH`, `RR_NO_SCANLINES`), dither по `v_uv` (`RR_NO_DITHER`), без runtime-ветвлений; только для clean VTX (эффекты vignette/interlace/AGC остаются в `post_vtx` на внутреннем RT); при scanlines+dither off заменяется аппаратным `glBlitFramebuffer` | 0 | 6 | 2 | 22 | T-118 |
+| 15 | `debug_line` | DEBUG | линии/боксы коллайдеров и коридоров ворот | 1 | 1 | 0 | 3 | исходник |
 
-Всего 62 линкуемых программы (14 базовых × варианты), ×2 диалекта = 124 `char[]`-блоба.
+Всего 57 линкуемых вариантов (15 программ, включая `pre_visibility`), ×2 диалекта = 114 `char[]`-блобов.
 Три референсных исходника (`world_lightmap.glsl`, `alpha_test.glsl`, `osd_glyph.glsl`)
 перенесены из `research/05_graphics_levels/shaders/src/`; `post_distort.glsl` в T-070 был
 расширен аналоговыми правками, а в T-081 (ADR-035) разделён на `post_optics.glsl` (оптика;
@@ -44,18 +45,25 @@ research (см. `tests/tooling/test_shader_gen.py` и `docs/handoff/render_retro
 `u_opts.x` (инверсия `0↔2`) и `u_opts.y` (font 1 bold = 1-texel dilation).
 `variants.json` — копия канона из research; в T-060 у `sky` поднят `fs_uniform_vec4` до 9
 (добавлен `u_horizon` из `INFO.horizon_color`), в T-070 у `post_distort` — до 10; в T-081
-`post_optics` — 4 vec4 + 2 сэмплера (motion/visibility-варианты; base/no_ca — 2 vec4), `post_vtx` — 8 vec4 + 1 сэмплер (оба в пределах 16 vec4
+`post_optics` — до 4 vec4 + 2 сэмплера (motion-варианты; base/no_ca/no_distortion — 2 vec4), `pre_visibility` — 1 vec4 + 1 сэмплер, `post_vtx` — 8 vec4 + 1 сэмплер (оба в пределах 16 vec4
 минимума WebGL1), `post_grade` — 7 vec4 + 3 сэмплера. Число программ/вариантов изменилось
 в T-081: 13/27/54 (было 12/25/50); в T-083 добавлены motion-варианты `post_optics`
 и `u_roll` в VS сцены: 13/29/58; в T-115 добавлены compile-time пост-варианты `post_vtx`
 (+3) и `post_grade` (+6): 13/38/76; в T-116 добавлены visibility-варианты `post_optics`
 (+12): 13/50/100; в T-118 добавлены `post_grade` no-OSD (+8) и программа `post_final`
-(+4): **14/62/124**.
+(+4): 14/62/124; в T-243 visibility вынесен в отдельную программу `pre_visibility`
+(+3 варианта), а в `post_optics` добавлены no-distortion варианты (`RR_NO_DISTORTION`) при
+удалении 12 visibility-вариантов: **15/57/114**.
 
-Матрица T-115/T-116 (компактная): `post_optics` — 4 базовых (`base`/`no_ca`/`motion`/
-`no_ca_motion`) × 4 visibility-режима (`off`/`contrast`/`presharp`/`contrast_presharp`,
-defines `RR_VIS_CONTRAST`/`RR_VIS_PRESHARP`; CA и visibility выбираются на CPU по
-фактической активности: флаг, качество ≠ LOW, ненулевой сдвиг, переключатель CA); `post_vtx` — `base`, `clean`, `vignette`, `vignette_interlace`,
+Матрица T-115/T-243 (компактная): `post_optics` — 2×2×2: {CA, no_ca} × {motion, no_motion} ×
+{profile distortion, `RR_NO_DISTORTION`} (`base`, `no_ca`, `motion`, `no_ca_motion`,
+`no_distortion`, `no_ca_no_distortion`, `motion_no_distortion`,
+`no_ca_motion_no_distortion`); CA и профиль выбираются на CPU по фактической активности:
+флаг, качество ≠ LOW, ненулевой сдвиг, переключатель CA / `RR__POST_FX_PROFILE`.
+Visibility — отдельная программа `pre_visibility`: `contrast` (`RR_VIS_CONTRAST`), `presharp`
+(`RR_VIS_PRESHARP`), `contrast_presharp` (оба define); uniforms `u_scene`, `u_vis`
+(contrast/presharp, texel внутреннего RT); выбирается на CPU по `RR__VIS_FX_*`.
+`post_vtx` — `base`, `clean`, `vignette`, `vignette_interlace`,
 `vignette_interlace_agc` (vignette→AGC→interlace в том же порядке/формулах, что в base;
 identity-AGC при |gain−1|<1e-4 отбрасывается, sat=1 требуется для специализаций);
 `post_grade` — 2×2×2×2: {identity, base} × {scanlines, no_scan} × {dither, no_dither} ×
@@ -91,7 +99,7 @@ T-115 с runtime OSD-веткой; `*_no_osd`/`no_osd`/`no_scan_no_osd`/`no_dith
 `MAX_VARYING_VECTORS = 8`, `MAX_VERTEX_ATTRIBS = 8`, `MAX_TEXTURE_IMAGE_UNITS = 8`.
 Таблица `VS vec4`/`FS vec4` — целевые оценки из `variants.json`; фактические объявления
 в исходниках: FS не выходит за 10 vec4 (`post_vtx` — 8 vec4 + 1 сэмплер, `post_optics` — до 4 vec4 +
-2 сэмплера, `post_grade` — 7 vec4 + 3 сэмплера, `post_final` — 6 vec4 + 2 сэмплера);
+2 сэмплера, `pre_visibility` — 1 vec4 + 1 сэмплер, `post_grade` — 7 vec4 + 3 сэмплера, `post_final` — 6 vec4 + 2 сэмплера);
 `decal` (VS: `u_mvp` + `u_decal` = 5 vec4) и `debug_line` (VS: `u_view_proj` = 4 vec4)
 превышают целевые 3/1 vec4 на 1–3 vec4 (далеко от лимита 128); `sky` — `mat4 u_inv_vp`
 + 5 vec4 (`u_cam_pos`, `u_sun`, `u_sun_color`, `u_zenith`, `u_horizon`) = 9 vec4 (T-060:
@@ -143,7 +151,7 @@ T-115 с runtime OSD-веткой; `*_no_osd`/`no_osd`/`no_scan_no_osd`/`no_dith
 | Нет MRT | один color attachment; OSD и UI — отдельные проходы |
 | `gl_FragDepth` дорог | не пишется нигде; decal — polygon offset |
 | `discard` ломает early-Z | alpha-test идёт после opaque и сортируется front-to-back |
-| `MAX_FRAGMENT_UNIFORM_VECTORS = 16` | максимум 8 vec4 (`post_vtx`, +1 сэмплер = 9/16), `post_optics` до 4 vec4 + 2 сэмплера = 6/16, `post_grade` 7 vec4 + 3 сэмплера = 10/16; остальное — константы и атрибуты |
+| `MAX_FRAGMENT_UNIFORM_VECTORS = 16` | максимум 8 vec4 (`post_vtx`, +1 сэмплер = 9/16), `post_optics` до 4 vec4 + 2 сэмплера = 6/16, `pre_visibility` 1 vec4 + 1 сэмплер = 2/16, `post_grade` 7 vec4 + 3 сэмплера = 10/16; остальное — константы и атрибуты |
 | Нет `precision` в GLSL 1.20 | блок `precision` только в web-ветке префикса (и в референсных web-блоках) |
 | `sin/exp` в шейдере | разрешены (детерминизм кадра не требуется) |
 | Динамические циклы запрещены в ES | циклов нет; в `post_optics` motion-варианта (`RR_MOTION`) — только константный цикл 4 тапа (допустим в GLSL ES 1.00) |
@@ -179,7 +187,8 @@ T-115 с runtime OSD-веткой; `*_no_osd`/`no_osd`/`no_scan_no_osd`/`no_dith
 | `sprite_gate` | `a_pos`, `a_uv0` | `u_mvp`, `u_color`, `u_fade`, `u_roll` | `u_atlas`, `u_tint`, `u_params` | `base`, `RR_ADDITIVE` |
 | `particle` | `a_pos`, `a_uv0`, `a_color` | `u_mvp`, `u_roll` | `u_particle`, `u_tint`, `u_params` | `alpha`, `RR_ADDITIVE` |
 | `decal` | `a_pos`, `a_uv0` | `u_mvp`, `u_decal`, `u_roll` | `u_mask`, `u_color`, `u_params` | `blob`, `RR_CUTOUT` |
-| `post_optics` | `a_pos` (vec2) | — | `u_scene`, `u_lens_lut`, `u_lens`, `u_aspect`, `u_motion` (`RR_MOTION`), `u_vis` (`RR_VIS_*`) | `base`, `RR_NO_CA`, `motion` (`RR_MOTION`), `no_ca_motion`; T-116: +12 вариантов `contrast`/`presharp`/`contrast_presharp` × {CA/no_ca} × {motion/no_motion} |
+| `post_optics` | `a_pos` (vec2) | — | `u_scene`, `u_lens_lut`, `u_lens`, `u_aspect`, `u_motion` (`RR_MOTION`) | `base`, `no_ca` (`RR_NO_CA`), `motion` (`RR_MOTION`), `no_ca_motion`, `no_distortion` (`RR_NO_DISTORTION`), `no_ca_no_distortion`, `motion_no_distortion`, `no_ca_motion_no_distortion` |
+| `pre_visibility` | `a_pos` (vec2) | — | `u_scene`, `u_vis` | `contrast` (`RR_VIS_CONTRAST`), `presharp` (`RR_VIS_PRESHARP`), `contrast_presharp` (оба) |
 | `post_vtx` | `a_pos` (vec2) | — | `u_scene`, `u_sig`, `u_ghost`, `u_look`, `u_disp`, `u_feat`, `u_feat2`, `u_feat3`, `u_anim` | `base`, `RR_POST_VTX_CLEAN`, `vignette` (`RR_POST_VTX_VIGNETTE`), `vignette_interlace` (+`RR_POST_VTX_INTERLACE`), `vignette_interlace_agc` (+`RR_POST_VTX_AGC`) |
 | `post_grade` | `a_pos` (vec2) | — | `u_scene`, `u_osd`, `u_dither`, `u_lift`, `u_gamma`, `u_gain`, `u_scan`, `u_osd_params`, `u_dither_params` | T-115: `base`, `no_scan`, `no_dither` (`RR_NO_DITHER`), `no_scan_no_dither`, `identity` (`RR_GRADE_IDENTITY`), `identity_no_scan`, `identity_no_dither`, `identity_no_scan_no_dither`; T-118: +8 `*_no_osd`/`no_osd` (`RR_GRADE_NO_OSD`) |
 | `post_final` | `a_pos` (vec2) | — | `u_scene`, `u_dither`, `u_dither_params`, `u_osd_params` (dither), `u_scan` (scanlines) | `clean_no_scan_no_dither`, `clean_no_scan_dither`, `clean_scan_no_dither`, `clean_scan_dither` |
@@ -193,7 +202,7 @@ world-формата). В T-070/T-081 `post_vtx` получил `u_sig` (noise/s
 `u_ghost` (ghost/offset_px/sync_jitter/tear), `u_look` (saturation/vignette/ca_px/dirt),
 `u_disp` (roll_lines_s/agc_gain/interlace), `u_feat`/`u_feat2`/`u_feat3` (0/1-флаги `MT_POSTF_*`)
 и `u_anim` (width/height/time_s/noise_seed); `post_optics` — `u_scene`, `u_lens_lut`, `u_lens`,
-`u_aspect`, в T-116 — `u_vis` (contrast/presharp и texel внутреннего RT). В T-071 `osd_glyph` использует `u_atlas` (`.a`, GL_ALPHA), `u_fg`/`u_bg` (палитра с
+`u_aspect`. В T-243 `u_vis` (contrast/presharp и texel внутреннего RT) перенесён в `pre_visibility`. В T-071 `osd_glyph` использует `u_atlas` (`.a`, GL_ALPHA), `u_fg`/`u_bg` (палитра с
 alpha), `u_opts` (`x` инверсия, `y` font) и `u_ortho` (маппинг логического ROI 720×576 на
 viewport).
 
@@ -230,18 +239,18 @@ python tools/shader_gen.py [--shaders shaders] [--out build/gen/shaders]
    (`tools/shader_gen.py 1.1`), `variants[]` → `name`, `program`, `variant`, `defines`,
    `dialects.glsl120|es100` → `{file, hash}`. Файлы и JSON детерминированы (два прогона
    байт-в-байт); сгенерированные заголовки — артефакт сборки, в репозиторий не коммитятся.
-8. `build/gen/shaders/shader_catalog.h` + `shader_catalog.c` (T-023): метаданные 14 программ,
-   62 вариантов × 2 диалекта (124 блоба с длиной, hash/hash64 и NUL-terminated `source`),
+8. `build/gen/shaders/shader_catalog.h` + `shader_catalog.c` (T-023): метаданные 15 программ,
+   57 вариантов × 2 диалекта (114 блобов с длиной, hash/hash64 и NUL-terminated `source`),
    префиксы диалектов (`prefix`, `prefix_length`) и таблица material bindings (18 правил:
    `material_class` 0…7 → вариант по `flags_mask/flags_value`; биты 0…5 — канонические
    `MATL.flags`, биты 8…12 — внутренние селекторы `detail`, `wind`, `no_clouds`, `cutout`,
-   `fog_exp2`). `shader_catalog.c` включает все 124 заголовка; рантайм `src/render/rr_shader.c`
+   `fog_exp2`). `shader_catalog.c` включает все 114 заголовков; рантайм `src/render/rr_shader.c`
    делит блоб по `//#stage fragment` и компилирует стадии через таблицу GL-функций.
    В T-083 добавлен define-бит `RR_MOTION` (`1<<12`), в T-115 — биты `RR_POST_VTX_VIGNETTE`
    (`1<<13`), `RR_POST_VTX_INTERLACE` (`1<<14`), `RR_POST_VTX_AGC` (`1<<15`),
    `RR_GRADE_IDENTITY` (`1<<16`), `RR_NO_DITHER` (`1<<17`), в T-116 — `RR_VIS_CONTRAST`
-   (`1<<18`), `RR_VIS_PRESHARP` (`1<<19`), в T-118 — `RR_GRADE_NO_OSD` (`1<<20`); число
-   блобов — 124 (14 программ/62 варианта).
+   (`1<<18`), `RR_VIS_PRESHARP` (`1<<19`), в T-118 — `RR_GRADE_NO_OSD` (`1<<20`), в T-243 — `RR_NO_DISTORTION` (`1<<21`); число
+   блобов — 114 (15 программ/57 вариантов).
 
 Запрещённые конструкции (проверяются по коду без комментариев, ошибка с файлом/строкой):
 `in`/`out`, `texture(`, `textureLod(`, `texture2DLod(`, `textureCubeLod(`, `layout(`,

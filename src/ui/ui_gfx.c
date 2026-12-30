@@ -76,63 +76,66 @@ static const ui_gfx_preset_values_t k_presets[7] = {
 static const uint8_t k_post_pass_bits[3] = {UI_GFX_POST_PASS_OPTICS, UI_GFX_POST_PASS_VTX,
                                             UI_GFX_POST_PASS_GRADE};
 static const uint8_t k_post_bool_bits[UI_GFX_POST_TOTAL] = {
-    0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, UI_GFX_POST_FX_CRT,
+    UI_GFX_POST_FX_PROFILE, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+    0u,                     0u, 0u, 0u, 0u, 0u, 0u, UI_GFX_POST_FX_CRT,
     UI_GFX_POST_FX_DITHER};
 /* Индекс в fx_pct для числовых элементов; 0xFF — не числовой. */
 static const uint8_t k_post_item_pct[UI_GFX_POST_TOTAL] = {
-    (uint8_t)UI_GFX_FX_LENS_VIGNETTE_IDX, /* 0 lens vignette */
-    (uint8_t)UI_GFX_FX_CA_IDX,            /* 1 ca */
-    (uint8_t)UI_GFX_FX_MOTION_BLUR_IDX,   /* 2 motion blur */
-    (uint8_t)UI_GFX_FX_ROLLING_SHUT_IDX,  /* 3 rolling shutter */
-    (uint8_t)UI_GFX_FX_AGC_IDX,           /* 4 agc */
-    (uint8_t)UI_GFX_FX_VIGNETTE_IDX,      /* 5 analog vignette (VTX) */
-    (uint8_t)UI_GFX_FX_SATURATION_IDX,    /* 6 saturation */
-    (uint8_t)UI_GFX_FX_NOISE_IDX,         /* 7 noise */
-    (uint8_t)UI_GFX_FX_SNOW_IDX,          /* 8 snow */
-    (uint8_t)UI_GFX_FX_CHROMA_IDX,        /* 9 chroma */
-    (uint8_t)UI_GFX_FX_RINGING_IDX,       /* 10 ringing */
-    (uint8_t)UI_GFX_FX_GHOST_IDX,         /* 11 ghost */
-    (uint8_t)UI_GFX_FX_SYNC_IDX,          /* 12 sync */
-    (uint8_t)UI_GFX_FX_DIRT_IDX,          /* 13 dirt */
-    (uint8_t)UI_GFX_FX_INTERLACE_IDX,     /* 14 interlace */
-    0xFFu,                                /* 15 crt */
-    0xFFu                                 /* 16 dither */
+    0xFFu,                                /* 0 profile distortion (bool) */
+    (uint8_t)UI_GFX_FX_LENS_VIGNETTE_IDX, /* 1 lens vignette */
+    (uint8_t)UI_GFX_FX_CA_IDX,            /* 2 ca */
+    (uint8_t)UI_GFX_FX_MOTION_BLUR_IDX,   /* 3 motion blur */
+    (uint8_t)UI_GFX_FX_ROLLING_SHUT_IDX,  /* 4 rolling shutter */
+    (uint8_t)UI_GFX_FX_AGC_IDX,           /* 5 agc */
+    (uint8_t)UI_GFX_FX_VIGNETTE_IDX,      /* 6 analog vignette (VTX) */
+    (uint8_t)UI_GFX_FX_SATURATION_IDX,    /* 7 saturation */
+    (uint8_t)UI_GFX_FX_NOISE_IDX,         /* 8 noise */
+    (uint8_t)UI_GFX_FX_SNOW_IDX,          /* 9 snow */
+    (uint8_t)UI_GFX_FX_CHROMA_IDX,        /* 10 chroma */
+    (uint8_t)UI_GFX_FX_RINGING_IDX,       /* 11 ringing */
+    (uint8_t)UI_GFX_FX_GHOST_IDX,         /* 12 ghost */
+    (uint8_t)UI_GFX_FX_SYNC_IDX,          /* 13 sync */
+    (uint8_t)UI_GFX_FX_DIRT_IDX,          /* 14 dirt */
+    (uint8_t)UI_GFX_FX_INTERLACE_IDX,     /* 15 interlace */
+    0xFFu,                                /* 16 crt */
+    0xFFu                                 /* 17 dither */
 };
-/* T-242: принадлежность элементов (0..16) группам проходов. Rolling shutter
- * (3) вне групп; виньетка разделена: lens vignette (0) — оптика, analog
- * vignette (5) — VTX. */
+/* T-243: принадлежность элементов (0..17) группам проходов. Rolling shutter
+ * (4) вне групп; профиль-дисторсия (0) и lens vignette (1) — оптика; analog
+ * vignette (6) — VTX. */
 static const uint8_t k_post_item_groups[UI_GFX_POST_TOTAL] = {
-    UI_GFX_POST_PASS_OPTICS, /* 0 lens vignette */
-    UI_GFX_POST_PASS_OPTICS, /* 1 ca */
-    UI_GFX_POST_PASS_OPTICS, /* 2 motion blur */
-    0u,                      /* 3 rolling shutter: вне групп */
-    UI_GFX_POST_PASS_VTX,    /* 4 agc */
-    UI_GFX_POST_PASS_VTX,    /* 5 analog vignette */
-    UI_GFX_POST_PASS_VTX,    /* 6 saturation */
-    UI_GFX_POST_PASS_VTX,    /* 7 noise */
-    UI_GFX_POST_PASS_VTX,    /* 8 snow */
-    UI_GFX_POST_PASS_VTX,    /* 9 chroma */
-    UI_GFX_POST_PASS_VTX,    /* 10 ringing */
-    UI_GFX_POST_PASS_VTX,    /* 11 ghost */
-    UI_GFX_POST_PASS_VTX,    /* 12 sync */
-    UI_GFX_POST_PASS_VTX,    /* 13 dirt */
-    UI_GFX_POST_PASS_VTX,    /* 14 interlace */
-    UI_GFX_POST_PASS_GRADE,  /* 15 crt */
-    UI_GFX_POST_PASS_GRADE   /* 16 dither */
+    UI_GFX_POST_PASS_OPTICS, /* 0 profile distortion */
+    UI_GFX_POST_PASS_OPTICS, /* 1 lens vignette */
+    UI_GFX_POST_PASS_OPTICS, /* 2 ca */
+    UI_GFX_POST_PASS_OPTICS, /* 3 motion blur */
+    0u,                      /* 4 rolling shutter: вне групп */
+    UI_GFX_POST_PASS_VTX,    /* 5 agc */
+    UI_GFX_POST_PASS_VTX,    /* 6 analog vignette */
+    UI_GFX_POST_PASS_VTX,    /* 7 saturation */
+    UI_GFX_POST_PASS_VTX,    /* 8 noise */
+    UI_GFX_POST_PASS_VTX,    /* 9 snow */
+    UI_GFX_POST_PASS_VTX,    /* 10 chroma */
+    UI_GFX_POST_PASS_VTX,    /* 11 ringing */
+    UI_GFX_POST_PASS_VTX,    /* 12 ghost */
+    UI_GFX_POST_PASS_VTX,    /* 13 sync */
+    UI_GFX_POST_PASS_VTX,    /* 14 dirt */
+    UI_GFX_POST_PASS_VTX,    /* 15 interlace */
+    UI_GFX_POST_PASS_GRADE,  /* 16 crt */
+    UI_GFX_POST_PASS_GRADE   /* 17 dither */
 };
 static const char *const k_post_item_keys[UI_GFX_POST_TOTAL] = {
-    "gfx.fx_lens_vignette", "gfx.fx_ca",        "gfx.fx_motion_blur", "gfx.fx_rolling_shut",
-    "gfx.fx_agc",           "gfx.fx_vignette",  "gfx.fx_saturation",  "gfx.fx_noise",
-    "gfx.fx_snow",          "gfx.fx_chroma",    "gfx.fx_ringing",     "gfx.fx_ghost",
-    "gfx.fx_sync",          "gfx.fx_dirt",      "gfx.fx_interlace",   "gfx.fx_crt",
-    "gfx.fx_dither"};
+    "gfx.fx_profile_distortion", "gfx.fx_lens_vignette", "gfx.fx_ca",        "gfx.fx_motion_blur",
+    "gfx.fx_rolling_shut",       "gfx.fx_agc",           "gfx.fx_vignette",  "gfx.fx_saturation",
+    "gfx.fx_noise",              "gfx.fx_snow",          "gfx.fx_chroma",    "gfx.fx_ringing",
+    "gfx.fx_ghost",              "gfx.fx_sync",          "gfx.fx_dirt",      "gfx.fx_interlace",
+    "gfx.fx_crt",                "gfx.fx_dither"};
 static const char *const k_post_item_tip_keys[UI_GFX_POST_TOTAL] = {
-    "gfx.fx_lens_vignette_tip", "gfx.fx_ca_tip",        "gfx.fx_motion_blur_tip",
-    "gfx.fx_rolling_shut_tip",  "gfx.fx_agc_tip",       "gfx.fx_vignette_tip",
-    "gfx.fx_saturation_tip",    "gfx.fx_noise_tip",     "gfx.fx_snow_tip",
-    "gfx.fx_chroma_tip",        "gfx.fx_ringing_tip",   "gfx.fx_ghost_tip",
-    "gfx.fx_sync_tip",          "gfx.fx_dirt_tip",      "gfx.fx_interlace_tip",
-    "gfx.fx_crt_tip",           "gfx.fx_dither_tip"};
+    "gfx.fx_profile_distortion_tip", "gfx.fx_lens_vignette_tip", "gfx.fx_ca_tip",
+    "gfx.fx_motion_blur_tip",        "gfx.fx_rolling_shut_tip",  "gfx.fx_agc_tip",
+    "gfx.fx_vignette_tip",           "gfx.fx_saturation_tip",    "gfx.fx_noise_tip",
+    "gfx.fx_snow_tip",               "gfx.fx_chroma_tip",        "gfx.fx_ringing_tip",
+    "gfx.fx_ghost_tip",              "gfx.fx_sync_tip",          "gfx.fx_dirt_tip",
+    "gfx.fx_interlace_tip",          "gfx.fx_crt_tip",           "gfx.fx_dither_tip"};
 
 /* T-242: централизованная синхронизация поста: legacy-биты эффектов
  * (AGC/vignette/saturation/CA) зеркалят fx_pct > 0 (VIGNETTE — любая из двух
@@ -143,13 +146,17 @@ static void post_sync_all(ui_gfx_settings *io) {
     uint8_t e, passes = 0u, pass_i, i;
     if (!io)
         return;
+    io->fx_profile_distortion = io->fx_profile_distortion ? 1u : 0u;
     if (!io->post_enabled) {
         io->post_passes = 0u;
         io->post_effects = 0u;
+        io->fx_profile_distortion = 0u;
         memset(io->fx_pct, 0, sizeof(io->fx_pct));
         return;
     }
     e = (uint8_t)(io->post_effects & (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER));
+    if (io->fx_profile_distortion)
+        e |= (uint8_t)UI_GFX_POST_FX_PROFILE;
     if (io->fx_pct[UI_GFX_FX_AGC_IDX] > 0u)
         e |= (uint8_t)UI_GFX_POST_FX_AGC;
     if (io->fx_pct[UI_GFX_FX_VIGNETTE_IDX] > 0u ||
@@ -164,6 +171,7 @@ static void post_sync_all(ui_gfx_settings *io) {
         io->post_enabled = 0u;
         io->post_passes = 0u;
         io->post_effects = 0u;
+        io->fx_profile_distortion = 0u;
         memset(io->fx_pct, 0, sizeof(io->fx_pct));
         return;
     }
@@ -208,6 +216,7 @@ int ui_gfx_preset_values(uint8_t preset, ui_gfx_settings *out) {
     out->post_enabled = p->post_enabled;
     out->post_passes = p->post_passes;
     out->post_effects = p->post_effects;
+    out->fx_profile_distortion = 1u; /* T-243: во всех пресетах ВКЛ */
     memcpy(out->fx_pct, p->fx_pct, sizeof(out->fx_pct));
     post_sync_all(out);
     out->vis_mode = p->vis_mode;
@@ -264,6 +273,7 @@ int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *
     return a->internal_scale_pct == b->internal_scale_pct &&
            a->post_enabled == b->post_enabled && a->post_passes == b->post_passes &&
            a->post_effects == b->post_effects &&
+           a->fx_profile_distortion == b->fx_profile_distortion &&
            memcmp(a->fx_pct, b->fx_pct, sizeof(a->fx_pct)) == 0 && a->vis_mode == b->vis_mode &&
            strength_eq(a->vis_contrast, b->vis_contrast) &&
            strength_eq(a->vis_presharp, b->vis_presharp) && a->osd == b->osd &&
@@ -334,6 +344,7 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
         io->fx_pct[UI_GFX_FX_SATURATION_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
     if ((io->post_effects & UI_GFX_POST_FX_CA) && io->fx_pct[UI_GFX_FX_CA_IDX] == 0u)
         io->fx_pct[UI_GFX_FX_CA_IDX] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+    io->fx_profile_distortion = io->fx_profile_distortion ? 1u : 0u;
     /* T-242: централизованная синхронизация — legacy-биты эффектов,
      * производные биты проходов (x > 0), канонизация мастера (ВЫКЛ = все 17
      * настроек выключены; включённый мастер при 0 эффектов -> ВЫКЛ). */
@@ -461,6 +472,8 @@ void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
                 continue;
             if (k_post_item_pct[i] != 0xFFu)
                 io->fx_pct[k_post_item_pct[i]] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
+            else if (k_post_bool_bits[i] == UI_GFX_POST_FX_PROFILE)
+                io->fx_profile_distortion = 1u;
             else if (k_post_bool_bits[i] != 0u)
                 io->post_effects |= k_post_bool_bits[i];
         }
@@ -471,6 +484,8 @@ void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on) {
                 continue;
             if (k_post_item_pct[i] != 0xFFu)
                 io->fx_pct[k_post_item_pct[i]] = 0u;
+            else if (k_post_bool_bits[i] == UI_GFX_POST_FX_PROFILE)
+                io->fx_profile_distortion = 0u;
             else if (k_post_bool_bits[i] != 0u)
                 io->post_effects &= (uint8_t)~k_post_bool_bits[i];
         }
@@ -483,6 +498,8 @@ int ui_gfx_post_item_get(const ui_gfx_settings *s, uint8_t idx) {
         return 0;
     if (k_post_item_pct[idx] != 0xFFu)
         return s->fx_pct[k_post_item_pct[idx]] > 0u ? 1 : 0;
+    if (k_post_bool_bits[idx] == UI_GFX_POST_FX_PROFILE)
+        return s->fx_profile_distortion ? 1 : 0;
     if (k_post_bool_bits[idx] != 0u)
         return (s->post_effects & k_post_bool_bits[idx]) ? 1 : 0;
     return 0;
@@ -514,6 +531,7 @@ void ui_gfx_post_set_all(ui_gfx_settings *io, int on) {
         return;
     if (on) {
         io->post_enabled = 1u;
+        io->fx_profile_distortion = 1u;
         io->post_effects = (uint8_t)(UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_DITHER);
         for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++)
             io->fx_pct[i] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
@@ -536,6 +554,8 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
             io->fx_pct[pi] = (uint16_t)UI_GFX_FX_PCT_DEFAULT;
         else
             io->fx_pct[pi] = 0u;
+    } else if (k_post_bool_bits[idx] == UI_GFX_POST_FX_PROFILE) {
+        io->fx_profile_distortion = io->fx_profile_distortion ? 0u : 1u;
     } else if (k_post_bool_bits[idx] != 0u) {
         io->post_effects ^= k_post_bool_bits[idx];
     } else {
@@ -548,13 +568,13 @@ void ui_gfx_post_item_toggle(ui_gfx_settings *io, uint8_t idx) {
 int ui_gfx_post_row_kind(uint16_t row) {
     if (row == 0u)
         return 0;
-    if (row == 1u || row == 6u || row == 18u)
+    if (row == 1u || row == 7u || row == 19u)
         return 1;
-    if (row >= 2u && row <= 5u)
+    if (row >= 2u && row <= 6u)
         return 2;
-    if (row >= 7u && row <= 17u)
+    if (row >= 8u && row <= 18u)
         return 2;
-    if (row >= 19u && row <= 20u)
+    if (row >= 20u && row <= 21u)
         return 2;
     return -1;
 }
@@ -562,15 +582,15 @@ int ui_gfx_post_row_kind(uint16_t row) {
 uint8_t ui_gfx_post_row_index(uint16_t row) {
     if (row == 1u)
         return 0u;
-    if (row == 6u)
+    if (row == 7u)
         return 1u;
-    if (row == 18u)
+    if (row == 19u)
         return 2u;
-    if (row >= 2u && row <= 5u)
+    if (row >= 2u && row <= 6u)
         return (uint8_t)(row - 2u);
-    if (row >= 7u && row <= 17u)
+    if (row >= 8u && row <= 18u)
         return (uint8_t)(row - 3u);
-    if (row >= 19u && row <= 20u)
+    if (row >= 20u && row <= 21u)
         return (uint8_t)(row - 4u);
     return 0xFFu;
 }

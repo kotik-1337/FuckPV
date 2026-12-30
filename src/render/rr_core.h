@@ -103,9 +103,11 @@ rr_status rr__core_mesh_info_get(mt_id_t id, rr__core_mesh_info* out);
 #define RR__POST_FX_DITHER     (1u << 3) /* ordered dither in post_grade */
 #define RR__POST_FX_SATURATION (1u << 4) /* analog saturation in post_vtx */
 #define RR__POST_FX_CA         (1u << 5) /* radial chromatic aberration in optics */
+#define RR__POST_FX_PROFILE    (1u << 6) /* T-243: camera profile distortion + border falloff in optics */
 #define RR__POST_FX_ALL                                                    \
     (RR__POST_FX_AGC | RR__POST_FX_CRT | RR__POST_FX_VIGNETTE |            \
-     RR__POST_FX_DITHER | RR__POST_FX_SATURATION | RR__POST_FX_CA)
+     RR__POST_FX_DITHER | RR__POST_FX_SATURATION | RR__POST_FX_CA |        \
+     RR__POST_FX_PROFILE)
 
 /* Validated internally via struct_size/enabled/reserved/passes/effects:
  * NULL, wrong struct_size, enabled > 1, non-zero reserved, unknown pass or
@@ -139,13 +141,25 @@ const char* rr__core_post_select_optics_variant(int quality_low,
                                                 int ca_flag, float ca_px,
                                                 int motion_active,
                                                 uint32_t effects);
-/* T-116: same selector with visibility prep bits (RR__VIS_FX_*) folded into
- * the compile-time post_optics variant (no runtime branches in the shader). */
+/* T-243: optics selector with explicit camera-profile distortion switch.
+ * profile_active=0 selects a compile-time RR_NO_DISTORTION variant (UV
+ * undistorted, border=1; lens vignette/CA/motion blur remain active). */
+const char* rr__core_post_select_optics_variant_profile(int quality_low,
+                                                        int ca_flag,
+                                                        float ca_px,
+                                                        int motion_active,
+                                                        uint32_t effects,
+                                                        int profile_active);
+/* T-116 compatibility wrapper: visibility prep moved to the independent
+ * pre_visibility pass in T-243; vis_fx is ignored here (kept for old callers). */
 const char* rr__core_post_select_optics_variant_vis(int quality_low,
                                                     int ca_flag, float ca_px,
                                                     int motion_active,
                                                     uint32_t effects,
                                                     uint32_t vis_fx);
+/* T-243: compile-time visibility pre-pass variant selector:
+ * contrast / presharp / contrast_presharp (NULL when vis_fx == 0). */
+const char* rr__core_post_select_visibility_variant(uint32_t vis_fx);
 uint32_t    rr__core_post_effective_vtx_flags(uint32_t analog_flags,
                                               uint32_t effects);
 const char* rr__core_post_select_vtx_variant(uint32_t analog_flags,
@@ -195,17 +209,19 @@ mt_status rr_render_ui_only(const rr_frame_desc* f);
  * subsequent rr_init/config path; on failure the previous values stay. */
 rr_status rr__core_graphics_apply(rr_quality q, int32_t internal_scale_pct);
 
-/* T-116: internal visibility prep controls (not in include/mt_api/).
+/* T-116/T-243: internal visibility prep controls (not in include/mt_api/).
  *
- * Source-resolution contrast + 5-tap unsharp presharpen applied in post_optics
- * at the internal RT resolution, before OSD burn-in and before the bilinear
- * upscale in post_grade. Defaults are disabled and preserve the pre-T-116
- * behaviour bit-for-bit (no new variant, no u_vis uniform call).
+ * Source-resolution contrast + 5-tap unsharp presharpen is an independent
+ * pre-pass on the internal scene RT, executed before all post passes and
+ * before realistic OSD burn-in. Defaults are disabled and preserve the
+ * pre-T-116 behaviour bit-for-bit (no extra allocation, no pass).
  *
  * Only active for downscaled internal targets: 25 <= internal_scale_pct < 100.
  * At native/100% (and SSAA >100%) the prep is a no-op even when enabled so
- * native output stays untouched. If post_optics is disabled there is no
- * source-res pass before OSD burn-in, so the prep is inactive too.
+ * native output stays untouched. It is independent of the post pass mask and
+ * post_optics: with the master switch on and RR_FLAG_NO_POST clear it runs
+ * even when all post pass bits are off (further present uses the normal
+ * blit/final/grade path).
  *
  * Validation: NULL / wrong struct_size / enabled > 1 / non-zero reserved /
  * NaN or Inf strengths -> RR_ERR_INVALID with state unchanged. Finite

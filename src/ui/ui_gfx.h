@@ -56,9 +56,10 @@ extern "C" {
 #define UI_GFX_POST_FX_DITHER (1u << 3)
 #define UI_GFX_POST_FX_SATURATION (1u << 4)
 #define UI_GFX_POST_FX_CA (1u << 5)
+#define UI_GFX_POST_FX_PROFILE (1u << 6)
 #define UI_GFX_POST_FX_ALL                                                                         \
     (UI_GFX_POST_FX_AGC | UI_GFX_POST_FX_CRT | UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_DITHER |   \
-     UI_GFX_POST_FX_SATURATION | UI_GFX_POST_FX_CA)
+     UI_GFX_POST_FX_SATURATION | UI_GFX_POST_FX_CA | UI_GFX_POST_FX_PROFILE)
 
 /* T-240/T-241/T-242: численные силы эффектов постобработки в процентах
  * (0 = ВЫКЛ, 100 = поведение по умолчанию, максимум 300 %, шаг стрелок 25 %).
@@ -93,13 +94,13 @@ extern "C" {
 #define UI_GFX_FX_ROLLING_SHUT_IDX 13u
 #define UI_GFX_FX_LENS_VIGNETTE_IDX 14u
 
-/* T-242: 17 настроек-эффектов постобработки (оптика 3 + VTX 11 + грейд 2 +
+/* T-243: 18 настроек-эффектов постобработки (оптика 4 + VTX 11 + грейд 2 +
  * rolling shutter 1); проходы в счётчик мастера НЕ входят. FREEZE не
  * реализован и в список не входит. Согласовано с
  * bench_core.POST_TOGGLE_FIELDS/POST_COUNT_FORMULA. Экран «Постобработка»
- * состоит из 21 строки (master + 3 прохода + 17 настроек), порядок строк —
+ * состоит из 22 строк (master + 3 прохода + 18 настроек), порядок строк —
  * см. ui_gfx_post_row_kind/ui_gfx_post_row_index и UI_POST_ROW_COUNT. */
-#define UI_GFX_POST_TOTAL 17u
+#define UI_GFX_POST_TOTAL 18u
 #define UI_GFX_POST_PASS_COUNT 3u
 /* Состояние общего (master) переключателя: 0 = ВЫКЛ (0/N), 1 = ВКЛ (N/N),
  * 2 = промежуточное [x/N] (1..N-1). */
@@ -157,7 +158,10 @@ typedef struct {
     uint8_t post_enabled;       /* 0/1: общий выключатель постобработки */
     uint8_t post_passes;        /* UI_GFX_POST_PASS_* */
     uint8_t post_effects;       /* UI_GFX_POST_FX_* (legacy-биты синхронизируются
-                                 * с fx_pct > 0; CRT/dither — bool-биты) */
+                                 * с fx_pct > 0; CRT/dither/profile — bool-биты) */
+    uint8_t fx_profile_distortion; /* T-243: профиль камеры (дисторсия + border
+                                    * falloff post_optics), bool, по умолчанию ВКЛ;
+                                    * зеркалится битом UI_GFX_POST_FX_PROFILE */
     uint16_t fx_pct[UI_GFX_FX_PCT_COUNT]; /* T-241: силы эффектов 0..300 % */
     uint8_t vis_mode;           /* UI_GFX_VIS_* */
     float vis_contrast;         /* 0..2 */
@@ -201,16 +205,17 @@ void ui_gfx_normalize(ui_gfx_settings *io);
 /* Сравнение preset-полей двух снимков (1 = равны). */
 int ui_gfx_preset_fields_equal(const ui_gfx_settings *a, const ui_gfx_settings *b);
 
-/* T-240/T-241/T-242: постобработка — счётчик/общий tri-state (17 настроек-
- * эффектов; проходы в счётчик мастера НЕ входят) и 17 индивидуальных
- * элементов (индексы 0..16):
- *   0 lens vignette (fx_lens_vignette_pct, оптика),
- *   1 ca (fx_ca_pct, оптика), 2 motion blur (fx_motion_blur_pct, оптика),
- *   3 rolling shutter (fx_rolling_shut_pct, вне групп),
- *   4 agc, 5 analog vignette (fx_vignette_pct), 6 saturation, 7 noise,
- *   8 snow, 9 chroma, 10 ringing, 11 ghost, 12 sync, 13 dirt, 14 interlace
+/* T-240/T-241/T-242/T-243: постобработка — счётчик/общий tri-state (18
+ * настроек-эффектов; проходы в счётчик мастера НЕ входят) и 18 индивидуальных
+ * элементов (индексы 0..17):
+ *   0 profile distortion (fx_profile_distortion, bool, оптика),
+ *   1 lens vignette (fx_lens_vignette_pct, оптика),
+ *   2 ca (fx_ca_pct, оптика), 3 motion blur (fx_motion_blur_pct, оптика),
+ *   4 rolling shutter (fx_rolling_shut_pct, вне групп),
+ *   5 agc, 6 analog vignette (fx_vignette_pct), 7 saturation, 8 noise,
+ *   9 snow, 10 chroma, 11 ringing, 12 ghost, 13 sync, 14 dirt, 15 interlace
  *   (все — VTX),
- *   15 crt (bool), 16 dither (bool) — грейд.
+ *   16 crt (bool), 17 dither (bool) — грейд.
  * Для числовых элементов значение — проценты 0..300 (0 = ВЫКЛ), для
  * bool-элементов (crt/dither) — 0/1.
  * T-242: биты проходов post_passes ПРОИЗВОДНЫЕ от состава групп эффектов
@@ -228,8 +233,8 @@ void ui_gfx_post_item_pct_set(ui_gfx_settings *io, uint8_t idx, uint16_t pct);
 const char *ui_gfx_post_item_key(uint8_t idx);
 /* T-241/T-242: уникальная подсказка (RU/EN ключ) для каждой из 17 настроек. */
 const char *ui_gfx_post_item_tip_key(uint8_t idx);
-/* T-242: группы проходов. Проход 0 (оптика, N=3): lens vignette, CA, motion
- * blur; проход 1 (VTX, N=11): analog vignette (fx_vignette_pct), AGC,
+/* T-243: группы проходов. Проход 0 (оптика, N=4): profile distortion, lens
+ * vignette, CA, motion blur; проход 1 (VTX, N=11): analog vignette (fx_vignette_pct), AGC,
  * saturation, noise, snow, chroma, ringing, ghost, sync, dirt, interlace;
  * проход 2 (грейд, N=2): CRT, dither. Rolling shutter вне групп (вершинные
  * шейдеры сцены). x = число включённых эффектов группы (при выключенном
@@ -237,13 +242,13 @@ const char *ui_gfx_post_item_tip_key(uint8_t idx);
 uint8_t ui_gfx_post_get_pass_total(uint8_t pass_idx);
 uint8_t ui_gfx_post_pass_count(const ui_gfx_settings *s, uint8_t pass_idx);
 void ui_gfx_post_set_pass_all(ui_gfx_settings *io, uint8_t pass_idx, int on);
-/* T-242: разбор строки экрана «Постобработка» (UI_POST_ROW_COUNT = 21):
- *   kind: 0 = master (row 0), 1 = проход (row 1/6/18), 2 = настройка эффекта,
+/* T-243: разбор строки экрана «Постобработка» (UI_POST_ROW_COUNT = 22):
+ *   kind: 0 = master (row 0), 1 = проход (row 1/7/19), 2 = настройка эффекта,
  *   -1 = вне экрана. index: для прохода — pass_idx 0..2, для настройки — item
- *   idx 0..16. Порядок строк: 0 master; 1 pass optics; 2..5 lens vignette,
- *   CA, motion blur, rolling shutter; 6 pass VTX; 7..17 AGC, analog vignette,
- *   saturation, noise, snow, chroma, ringing, ghost, sync, dirt, interlace;
- *   18 pass grade; 19..20 CRT, dither. */
+ *   idx 0..17. Порядок строк: 0 master; 1 pass optics; 2 profile distortion;
+ *   3..6 lens vignette, CA, motion blur, rolling shutter; 7 pass VTX;
+ *   8..18 AGC, analog vignette, saturation, noise, snow, chroma, ringing,
+ *   ghost, sync, dirt, interlace; 19 pass grade; 20..21 CRT, dither. */
 int ui_gfx_post_row_kind(uint16_t row);
 uint8_t ui_gfx_post_row_index(uint16_t row);
 

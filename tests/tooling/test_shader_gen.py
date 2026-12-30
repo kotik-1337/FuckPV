@@ -200,7 +200,7 @@ def main() -> int:
         (shaders_dir / "variants.json").read_text(encoding="utf-8-sig")
     )
     programs = variants_doc["programs"]
-    check(len(programs) == 14, f"variants.json has 14 programs (got {len(programs)})")
+    check(len(programs) == 15, f"variants.json has 15 programs (got {len(programs)})")
     expected_variants = {}
     source_names = set()
     for program in programs:
@@ -210,11 +210,11 @@ def main() -> int:
             vname = f"{program['name']}_{variant['id']}"
             expected_variants[vname] = (program["name"], variant["id"],
                                         list(variant.get("defines", [])))
-    check(len(expected_variants) == 62,
-          f"variants.json has 62 variants (got {len(expected_variants)})")
+    check(len(expected_variants) == 57,
+          f"variants.json has 57 variants (got {len(expected_variants)})")
 
     src_files = sorted((shaders_dir / "src").glob("*.glsl"))
-    check(len(src_files) == 14, f"shaders/src has 14 .glsl files (got {len(src_files)})")
+    check(len(src_files) == 15, f"shaders/src has 15 .glsl files (got {len(src_files)})")
     check({p.name for p in src_files} == source_names,
           "shaders/src files match variants.json sources")
     for src in src_files:
@@ -301,10 +301,26 @@ def main() -> int:
         opt_fs = opt_fs_raw
         opt_reverse = [
             (
-                "#if defined(RR_VIS_CONTRAST) || defined(RR_VIS_PRESHARP)\n"
-                "uniform vec4 u_vis;     // x: contrast strength, y: presharp strength, zw: 1/RT size (T-116)\n"
+                "#ifdef RR_NO_DISTORTION\n"
+                "    vec2 uv = v_uv;\n"
+                "#else\n"
+                "    float ru = texture2D(u_lens_lut, vec2(rd, 0.5)).r;\n"
+                "    vec2 dir = n / max(rd, 0.0001);\n"
+                "    vec2 uv = 0.5 + (dir * ru) * rmax / vec2(u_aspect.x, 1.0);\n"
                 "#endif\n",
-                "",
+                "    float ru = texture2D(u_lens_lut, vec2(rd, 0.5)).r;\n"
+                "    vec2 dir = n / max(rd, 0.0001);\n"
+                "    vec2 uv = 0.5 + (dir * ru) * rmax / vec2(u_aspect.x, 1.0);\n",
+            ),
+            (
+                "#ifdef RR_NO_DISTORTION\n"
+                "    float border = 1.0;\n"
+                "#else\n"
+                "    vec2 e = abs(v_uv - 0.5) * 2.0;\n"
+                "    float border = 1.0 - smoothstep(0.985, 1.0, max(e.x, e.y));\n"
+                "#endif\n",
+                "    vec2 e = abs(v_uv - 0.5) * 2.0;\n"
+                "    float border = 1.0 - smoothstep(0.985, 1.0, max(e.x, e.y));\n",
             ),
             (
                 "#ifdef RR_MOTION\n"
@@ -346,28 +362,6 @@ def main() -> int:
                 "    float b = texture2D(u_scene, uv - d).b;\n",
             ),
             (
-                "#if defined(RR_VIS_CONTRAST) || defined(RR_VIS_PRESHARP)\n"
-                "    // T-116 visibility prep at internal RT resolution, before OSD burn-in\n"
-                "    // and before the bilinear upscale in post_grade. 5-tap unsharp uses the\n"
-                "    // center + four source-texel neighbours; contrast is around mid-grey.\n"
-                "#ifdef RR_VIS_PRESHARP\n"
-                "    {\n"
-                "        vec2 tx = u_vis.zw;\n"
-                "        vec3 nb = texture2D(u_scene, uv + vec2(tx.x, 0.0)).rgb\n"
-                "                + texture2D(u_scene, uv - vec2(tx.x, 0.0)).rgb\n"
-                "                + texture2D(u_scene, uv + vec2(0.0, tx.y)).rgb\n"
-                "                + texture2D(u_scene, uv - vec2(0.0, tx.y)).rgb;\n"
-                "        c0 = c0 + (c0 - nb * 0.25) * (0.5 * u_vis.y);\n"
-                "    }\n"
-                "#endif\n"
-                "#ifdef RR_VIS_CONTRAST\n"
-                "    c0 = (c0 - 0.5) * (1.0 + 0.08 * u_vis.x) + 0.5;\n"
-                "#endif\n"
-                "#endif\n"
-                "\n",
-                "",
-            ),
-            (
                 "    gl_FragColor = vec4(clamp(c0, 0.0, 1.0) * v, 1.0);\n",
                 "    gl_FragColor = vec4(vec3(r, g, b) * v, 1.0);\n",
             ),
@@ -392,18 +386,13 @@ def main() -> int:
                     "noise", "ghost", "interlace", "agc"):
             check(bad not in optics_code,
                   f"post_optics.glsl: no analog token {bad!r}")
-        # T-116 visibility prep: source-res contrast + 5-tap presharp in post_optics.
-        for needle in ("uniform vec4 u_vis;",
-                       "#if defined(RR_VIS_CONTRAST) || defined(RR_VIS_PRESHARP)",
-                       "#ifdef RR_VIS_PRESHARP",
-                       "#ifdef RR_VIS_CONTRAST",
-                       "c0 = c0 + (c0 - nb * 0.25) * (0.5 * u_vis.y);",
-                       "c0 = (c0 - 0.5) * (1.0 + 0.08 * u_vis.x) + 0.5;"):
-            check(needle in optics_code,
-                  f"post_optics.glsl: T-116 visibility prep has {needle!r}")
-        check(optics_code.index("c0 = (c0 - 0.5) * (1.0 + 0.08 * u_vis.x)") <
-              optics_code.index("smoothstep(0.985, 1.0"),
-              "post_optics.glsl: visibility prep runs before vignette/falloff")
+        # T-243: visibility prep moved to independent pre_visibility pass.
+        check("u_vis" not in optics_code and "RR_VIS_" not in optics_code,
+              "post_optics.glsl: no visibility prep/u_vis")
+        check("RR_NO_DISTORTION" in optics_code and
+              "vec2 uv = v_uv;" in optics_code and
+              "float border = 1.0;" in optics_code,
+              "post_optics.glsl: T-243 no-distortion variant present")
 
         cur_vtx = _norm_ref(shaders_dir / "src" / "post_vtx.glsl")
         vtx_vs_raw, vtx_fs_raw = cur_vtx.split(STAGE_MARKER, 1)
@@ -685,26 +674,26 @@ def main() -> int:
         # ---- 2. full generation: 54 headers + manifest -------------------
         r = run_tool(tool, ["--shaders", str(shaders_dir), "--out", str(out1)])
         check(r.returncode == 0, f"generator exit 0: {r.stderr}")
-        check("14 programs" in r.stdout and "62 variants" in r.stdout
-              and "124 files" in r.stdout,
-              f"CLI summary mentions 14/62/124: {r.stdout!r}")
+        check("15 programs" in r.stdout and "57 variants" in r.stdout
+              and "114 files" in r.stdout,
+              f"CLI summary mentions 15/57/114: {r.stdout!r}")
         header_re = re.compile(r".+\.(?:glsl120|es100)\.[0-9a-f]{16}\.h")
         headers = sorted(p for p in out1.iterdir() if header_re.fullmatch(p.name))
-        check(len(headers) == 124, f"124 headers generated (got {len(headers)})")
+        check(len(headers) == 114, f"114 headers generated (got {len(headers)})")
         catalog_h = out1 / "shader_catalog.h"
         catalog_c = out1 / "shader_catalog.c"
         check(catalog_h.is_file(), "shader_catalog.h generated")
         check(catalog_c.is_file(), "shader_catalog.c generated")
         if catalog_h.is_file():
             catalog_h_text = catalog_h.read_text(encoding="utf-8")
-            check("RR_SHADER_CATALOG_PROGRAM_COUNT 14u" in catalog_h_text,
+            check("RR_SHADER_CATALOG_PROGRAM_COUNT 15u" in catalog_h_text,
                   "catalog header declares 14 programs")
-            check("RR_SHADER_CATALOG_VARIANT_COUNT 62u" in catalog_h_text,
+            check("RR_SHADER_CATALOG_VARIANT_COUNT 57u" in catalog_h_text,
                   "catalog header declares 62 variants")
             check("RR_SHADER_CATALOG_DIALECT_COUNT 2u" in catalog_h_text,
                   "catalog header declares 2 dialects")
-            check("RR_SHADER_CATALOG_BLOB_COUNT 124u" in catalog_h_text,
-                  "catalog header declares 124 blobs")
+            check("RR_SHADER_CATALOG_BLOB_COUNT 114u" in catalog_h_text,
+                  "catalog header declares 114 blobs")
             check("RR_SHADER_CATALOG_BINDING_COUNT 18u" in catalog_h_text,
                   "catalog header declares 18 material bindings")
             for macro in ("RR_SHADER_MATF_TWO_SIDED", "RR_SHADER_MATF_EMISSIVE",
@@ -732,7 +721,7 @@ def main() -> int:
                     if f"{entry_name}.{dialect}." not in catalog_c_text:
                         missing_includes.append(f"{entry_name}/{dialect}")
             check(not missing_includes,
-                  f"catalog source includes all 124 blobs: {missing_includes[:3]}")
+                  f"catalog source includes all 114 blobs: {missing_includes[:3]}")
         manifest_path = out1 / "shader_manifest.json"
         check(manifest_path.is_file(), "shader_manifest.json written")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -742,7 +731,7 @@ def main() -> int:
               and "shader_gen" in manifest["generator"],
               f"manifest generator present: {manifest.get('generator')}")
         mvariants = manifest.get("variants", [])
-        check(len(mvariants) == 62, f"manifest lists 62 variants (got {len(mvariants)})")
+        check(len(mvariants) == 57, f"manifest lists 57 variants (got {len(mvariants)})")
         check({v.get("name") for v in mvariants} == set(expected_variants),
               "manifest variant names match variants.json")
 
@@ -794,7 +783,7 @@ def main() -> int:
                       f"{filename}: manifest hash matches payload")
                 if dialect == "glsl120":
                     payloads[vname] = text
-        check(len(seen_files) == 124, f"manifest references 124 unique files (got {len(seen_files)})")
+        check(len(seen_files) == 114, f"manifest references 114 unique files (got {len(seen_files)})")
         # T-115 compile-time specialization: preprocessed payloads keep only
         # the selected effects (the base feature branches are preprocessed out).
         vt_vi = payloads.get("post_vtx_vignette_interlace", "")
@@ -913,40 +902,24 @@ def main() -> int:
         check("u_look" not in pf_sd and "u_disp" not in pf_sd and
               "u_anim" not in pf_sd,
               "post_final: no VTX effect uniforms in clean variants")
-        # T-116 compile-time visibility variants: each keeps only its
-        # selected prep (no runtime visibility branches).
+        # T-243 compile-time visibility pre-pass variants and no-distortion optics.
+        pv_c = payloads.get("pre_visibility_contrast", "")
+        pv_p = payloads.get("pre_visibility_presharp", "")
+        pv_cp = payloads.get("pre_visibility_contrast_presharp", "")
+        op_nd = payloads.get("post_optics_no_distortion", "")
         op_nc = payloads.get("post_optics_no_ca", "")
-        op_nc_c = payloads.get("post_optics_no_ca_contrast", "")
-        op_nc_p = payloads.get("post_optics_no_ca_presharp", "")
-        op_nc_cp = payloads.get("post_optics_no_ca_contrast_presharp", "")
-        op_ca_cp = payloads.get("post_optics_contrast_presharp", "")
-        op_m_cp = payloads.get("post_optics_no_ca_motion_contrast_presharp", "")
-        check("u_vis" not in op_nc and "0.08 * u_vis.x" not in op_nc and
-              "0.5 * u_vis.y" not in op_nc,
-              "post_optics_no_ca: no visibility code (default off)")
-        check("0.08 * u_vis.x" in op_nc_c and
-              "0.5 * u_vis.y" not in op_nc_c and
-              "uniform vec4 u_vis;" in op_nc_c and
-              "#ifdef RR_VIS_" not in op_nc_c,
-              "post_optics_no_ca_contrast: contrast only, no preprocessor branches")
-        check("0.5 * u_vis.y" in op_nc_p and
-              "0.08 * u_vis.x" not in op_nc_p and
-              "uniform vec4 u_vis;" in op_nc_p,
-              "post_optics_no_ca_presharp: presharp only")
-        check("0.5 * u_vis.y" in op_nc_cp and
-              "0.08 * u_vis.x" in op_nc_cp and
-              "uniform vec4 u_vis;" in op_nc_cp and
-              "texture2D(u_scene, uv + d)" not in op_nc_cp,
-              "post_optics_no_ca_contrast_presharp: PO combo without CA")
-        check("texture2D(u_scene, uv + d)" in op_ca_cp and
-              "0.5 * u_vis.y" in op_ca_cp and
-              "0.08 * u_vis.x" in op_ca_cp,
-              "post_optics_contrast_presharp: CA + visibility combo")
-        check("u_motion.xy * 0.5" in op_m_cp and
-              "0.5 * u_vis.y" in op_m_cp and
-              "0.08 * u_vis.x" in op_m_cp and
-              "texture2D(u_scene, uv + d)" not in op_m_cp,
-              "post_optics_no_ca_motion_contrast_presharp: motion + no-CA + visibility")
+        check("0.08 * u_vis.x" in pv_c and "0.5 * u_vis.y" not in pv_c and
+              "#ifdef RR_VIS_" not in pv_c,
+              "pre_visibility_contrast: contrast only, no branches")
+        check("0.5 * u_vis.y" in pv_p and "0.08 * u_vis.x" not in pv_p,
+              "pre_visibility_presharp: presharp only")
+        check("0.5 * u_vis.y" in pv_cp and "0.08 * u_vis.x" in pv_cp,
+              "pre_visibility_contrast_presharp: combo")
+        check("texture2D(u_lens_lut" not in op_nd and "vec2 uv = v_uv;" in op_nd and
+              "float border = 1.0;" in op_nd,
+              "post_optics_no_distortion: skips LUT/distortion and border falloff")
+        check("u_vis" not in op_nc and "u_lens_lut" in op_nc,
+              "post_optics_no_ca: profile distortion on, no visibility")
         check({p.name for p in headers} == seen_files,
               "no unreferenced headers in output directory")
 
@@ -1155,8 +1128,8 @@ def main() -> int:
                     check(gr.returncode == 0,
                           f"glslangValidator {entry['name']} {stage}: {gr.stdout}{gr.stderr}")
                 checked += 1
-            check(checked == 62,
-                  f"glslangValidator checked 62 GLSL 120 variants (got {checked})")
+            check(checked == 57,
+                  f"glslangValidator checked 57 GLSL 120 variants (got {checked})")
         else:
             print(
                 "INFO: glslangValidator not found in PATH; GLSL compilation validation "

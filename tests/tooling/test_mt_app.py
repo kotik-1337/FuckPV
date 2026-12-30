@@ -390,7 +390,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_custom") == "0" and
               extract_field(basic_out, "gfx_scale") == "25" and
               extract_field(basic_out, "gfx_passes") == "1" and
-              extract_field(basic_out, "gfx_effects") == "0" and
+              extract_field(basic_out, "gfx_effects") == "64" and
               extract_field(basic_out, "gfx_visibility") == "contrast_presharp" and
               extract_field(basic_out, "gfx_scanlines") == "0" and
               extract_field(basic_out, "gfx_crt") == "0",
@@ -3114,7 +3114,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("gfx_quality=2" in out and "gfx_vsync=0" in out and "gfx_hud=0" in out and
               "gfx_osd=0" in out and "gfx_osd_mode=0" in out and "gfx_fps=1" in out and
               "gfx_window_mode=borderless" in out and "gfx_res=1600x900" in out and
-              "gfx_scale=35" in out and "gfx_passes=3" in out and "gfx_effects=5" in out and
+              "gfx_scale=35" in out and "gfx_passes=3" in out and "gfx_effects=69" in out and
               "gfx_hud_scale=125" in out and "gfx_osd_alpha=85" in out and
               "gfx_scanlines=0" in out and "gfx_crt=0" in out,
               "e2e gfx: live summary gfx fields wrong")
@@ -3162,7 +3162,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                         ("gfx_hud", "0"), ("gfx_osd", "0"), ("gfx_osd_mode", "0"),
                         ("gfx_fps", "1"), ("gfx_scanlines", "0"), ("gfx_crt", "0"),
                         ("gfx_window_mode", "borderless"), ("gfx_res", "1600x900"),
-                        ("gfx_scale", "35"), ("gfx_passes", "3"), ("gfx_effects", "5"),
+                        ("gfx_scale", "35"), ("gfx_passes", "3"), ("gfx_effects", "69"),
                         ("gfx_hud_scale", "125"), ("gfx_osd_alpha", "85"),
                         ("settings_indicators", "0"), ("osd_visible", "0")):
         chk.check(extract_field(out, field) == want,
@@ -3222,11 +3222,11 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("SETTINGS_SAVED" in out and "ok=1" in out and "GFX_SAVED" in out,
               "T-171: settings not saved after leaving post screen")
     post_applied = [ln for ln in out.splitlines() if "GFX_APPLIED reason=ui " in ln]
-    chk.check(any("post=1 passes=7 effects=63" in ln for ln in post_applied),
+    chk.check(any("post=1 passes=7 effects=127" in ln for ln in post_applied),
               "T-171: master ON (9/9, all passes/effects) not applied live")
     chk.check(any("post=0 passes=0 effects=0" in ln for ln in post_applied),
               "T-171: master OFF (0/9, NO_POST) not applied live")
-    chk.check(any("post=1 passes=1 effects=36" in ln for ln in post_applied),
+    chk.check(any("post=1 passes=1 effects=100" in ln for ln in post_applied),
               "T-241: optics group (CA+motion blur+vignette) not applied live")
     try:
         pj = json.loads(post_gfx.read_text(encoding="utf-8")) if post_gfx.exists() else {}
@@ -3250,7 +3250,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
             work, timeout=60)
     out = r.stdout
     chk.check(r.returncode == 0, f"T-171 post load rc={r.returncode}: {r.stderr.strip()}")
-    chk.check("gfx_loaded=1" in out and "gfx_passes=1" in out and "gfx_effects=36" in out,
+    chk.check("gfx_loaded=1" in out and "gfx_passes=1" in out and "gfx_effects=100" in out,
               "T-171/T-241: optics group not restored from settings_graphics.json")
     chk.check(extract_field(out, "gfx_crt") == "0", "T-171: CRT off restored")
 
@@ -3284,7 +3284,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r.returncode == 0, f"e2e gfx-presets rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCENARIO name=gfx-presets frames=100" in out, "e2e gfx-presets: scenario/frames")
     chk.check("GFX_APPLIED reason=ui preset=competitive base=competitive custom=0 scale=30 "
-              "quality=high post=1 passes=3 effects=5 " in out,
+              "quality=high post=1 passes=3 effects=69 " in out,
               "e2e gfx-presets: Competitive preset not applied (30%, passes 3, effects 5)")
     chk.check("GFX_APPLIED reason=ui preset=custom base=competitive custom=1 scale=35 " in out and
               "GFX_CUSTOM base=competitive" in out,
@@ -3295,14 +3295,14 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "e2e gfx-presets: reset to preset Competitive missing")
     for needle, desc in (
         ("preset=balanced base=balanced custom=0 scale=35 quality=high post=1 passes=7 "
-         "effects=29", "Balanced 35%/effects 29"),
+         "effects=93", "Balanced 35%/effects 93"),
         ("preset=quality base=quality custom=0 scale=40 quality=high post=1 passes=7 "
-         "effects=29", "Quality 40%/effects 29"),
-        ("preset=high base=high custom=0 scale=50 quality=high post=1 passes=7 effects=61",
+         "effects=93", "Quality 40%/effects 93"),
+        ("preset=high base=high custom=0 scale=50 quality=high post=1 passes=7 effects=125",
          "High 50%/effects 61/quality high"),
-        ("preset=ultra base=ultra custom=0 scale=100 quality=high post=1 passes=7 effects=63 "
+        ("preset=ultra base=ultra custom=0 scale=100 quality=high post=1 passes=7 effects=127 "
          "visibility=off", "Ultra 100%/effects 63/vis off"),
-        ("preset=custom base=ultra custom=1 scale=105 quality=high post=1 passes=7 effects=63 "
+        ("preset=custom base=ultra custom=1 scale=105 quality=high post=1 passes=7 effects=127 "
          "visibility=off", "Custom base Ultra 105%"),
     ):
         chk.check(needle in out, f"e2e gfx-presets: missing {desc}")
@@ -3322,7 +3322,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check("gfx_preset=custom" in out and "gfx_base=ultra" in out and
               "gfx_custom=1" in out and "gfx_scale=105" in out and
               "gfx_quality=2" in out and "gfx_passes=7" in out and
-              "gfx_effects=63" in out and "gfx_visibility=off" in out and
+              "gfx_effects=127" in out and "gfx_visibility=off" in out and
               "gfx_scanlines=1" in out and "gfx_crt=1" in out and
               "gfx_saves=1" in out,
               "e2e gfx-presets: final summary wrong")
@@ -3355,7 +3355,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(r.returncode == 0 and "gfx_loaded=1" in out and "gfx_corrupt=0" in out and
               "gfx_preset=true" in out and "gfx_custom=0" in out and
               "gfx_scale=125" in out and "gfx_quality=2" in out and
-              "gfx_effects=63" in out and "gfx_visibility=off" in out and
+              "gfx_effects=127" in out and "gfx_visibility=off" in out and
               "GFX_WARNING preset=true gpu=unknown manual=1" in out,
               f"e2e gfx true: preset true not applied/warned "
               f"(preset={extract_field(out, 'gfx_preset')} "
@@ -3372,7 +3372,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     out = r.stdout
     chk.check(r.returncode == 0 and "gfx_loaded=1" in out and "gfx_preset=custom" in out and
               "gfx_base=ultra" in out and "gfx_custom=1" in out and
-              "gfx_scale=40" in out and "gfx_effects=63" in out and
+              "gfx_scale=40" in out and "gfx_effects=127" in out and
               "gfx_visibility=off" in out and "GFX_CUSTOM base=ultra" in out,
               f"e2e gfx mismatch: preset mismatch did not become Custom base Ultra "
               f"(preset={extract_field(out, 'gfx_preset')} "
@@ -3506,7 +3506,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "gfx_preset=custom" in out and "gfx_base=performance" in out and
               "gfx_osd=0" in out and "gfx_hud=0" in out and "gfx_osd_mode=0" in out and
               "gfx_visibility=off" in out and "gfx_passes=7" in out and
-              "gfx_effects=63" in out and "gfx_scale=25" in out and
+              "gfx_effects=127" in out and "gfx_scale=25" in out and
               "gfx_quality=2" in out and "gfx_scanlines=1" in out and
               "gfx_crt=1" in out and "osd_visible=0" in out,
               "e2e gfx legacy: migration from settings_ui.json wrong")

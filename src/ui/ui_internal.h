@@ -458,7 +458,7 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
  * blur/rolling shutter; 6 проход VTX [x/11], 7..17 AGC/аналоговая виньетка/
  * насыщенность/шум/снег/chroma/ringing/ghost/sync/грязь/interlace; 18 проход
  * грейд [x/2], 19..20 CRT/дизеринг. Окно 10 строк со скроллом. */
-#define UI_POST_ROW_COUNT 21u
+#define UI_POST_ROW_COUNT 22u
 #define UI_POST_VISIBLE_ROWS 10u
 int ui_post_screen_active(const struct ui_ctx *ctx);
 void ui_post_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);

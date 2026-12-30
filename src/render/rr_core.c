@@ -86,6 +86,14 @@ static rr_gl_uint g_post_fbo_b = 0u;
 static uint32_t g_post_b_w = 0u;
 static uint32_t g_post_b_h = 0u;
 
+/* T-243: independent visibility pre-pass target (internal RT resolution).
+ * Allocated lazily only when visibility prep is actually active. */
+static int g_vis_ready = 0;
+static rr_gl_uint g_vis_tex = 0u;
+static rr_gl_uint g_vis_fbo = 0u;
+static uint32_t g_vis_w = 0u;
+static uint32_t g_vis_h = 0u;
+
 /* T-115: internal post-processing controls. Defaults keep the pre-T-115
  * pipeline bit-for-bit (enabled, all three passes, all effects). */
 static rr__post_controls g_post_controls = {
@@ -292,36 +300,49 @@ static int post_f32_unity(float v) {
     return v > 0.9999f && v < 1.0001f;
 }
 
+const char* rr__core_post_select_optics_variant_profile(int quality_low,
+                                                        int ca_flag,
+                                                        float ca_px,
+                                                        int motion_active,
+                                                        uint32_t effects,
+                                                        int profile_active) {
+    static const char* const k_optics_variants[2][2][2] = {
+        { /* no CA: no profile / profile */
+          { "no_ca_no_distortion", "no_ca" },
+          { "no_ca_motion_no_distortion", "no_ca_motion" } },
+        { /* CA active: no profile / profile */
+          { "no_distortion", "base" },
+          { "motion_no_distortion", "motion" } }
+    };
+    int ca = (!quality_low) && ca_flag && ((effects & RR__POST_FX_CA) != 0u) &&
+             (ca_px > 0.0f);
+    return k_optics_variants[ca ? 1 : 0][motion_active ? 1 : 0]
+                            [(profile_active ? 1 : 0)];
+}
+
 const char* rr__core_post_select_optics_variant_vis(int quality_low,
                                                     int ca_flag, float ca_px,
                                                     int motion_active,
                                                     uint32_t effects,
                                                     uint32_t vis_fx) {
-    static const char* const k_optics_variants[2][2][4] = {
-        { /* no CA */
-          { "no_ca", "no_ca_contrast", "no_ca_presharp",
-            "no_ca_contrast_presharp" },
-          { "no_ca_motion", "no_ca_motion_contrast",
-            "no_ca_motion_presharp",
-            "no_ca_motion_contrast_presharp" } },
-        { /* CA active */
-          { "base", "contrast", "presharp", "contrast_presharp" },
-          { "motion", "motion_contrast", "motion_presharp",
-            "motion_contrast_presharp" } }
-    };
-    int ca = (!quality_low) && ca_flag && ((effects & RR__POST_FX_CA) != 0u) &&
-             (ca_px > 0.0f);
-    uint32_t vis_mode = 0u;
-    if (vis_fx & (uint32_t)RR__VIS_FX_CONTRAST) vis_mode |= 1u;
-    if (vis_fx & (uint32_t)RR__VIS_FX_PRESHARP) vis_mode |= 2u;
-    return k_optics_variants[ca ? 1 : 0][motion_active ? 1 : 0][vis_mode];
+    (void)vis_fx;
+    return rr__core_post_select_optics_variant_profile(
+        quality_low, ca_flag, ca_px, motion_active, effects, 1);
 }
 
 const char* rr__core_post_select_optics_variant(int quality_low, int ca_flag,
                                                 float ca_px, int motion_active,
                                                 uint32_t effects) {
-    return rr__core_post_select_optics_variant_vis(
-        quality_low, ca_flag, ca_px, motion_active, effects, 0u);
+    return rr__core_post_select_optics_variant_profile(
+        quality_low, ca_flag, ca_px, motion_active, effects, 1);
+}
+
+const char* rr__core_post_select_visibility_variant(uint32_t vis_fx) {
+    uint32_t m = vis_fx & (uint32_t)RR__VIS_FX_ALL;
+    if (m == 0u) return NULL;
+    if (m == (uint32_t)RR__VIS_FX_CONTRAST) return "contrast";
+    if (m == (uint32_t)RR__VIS_FX_PRESHARP) return "presharp";
+    return "contrast_presharp";
 }
 
 uint32_t rr__core_post_effective_vtx_flags(uint32_t analog_flags,
@@ -440,8 +461,27 @@ static void destroy_post_target_b(void) {
     g_post_b_h = 0u;
 }
 
+static void destroy_vis_target(void) {
+    if (g_gl_bound) {
+        if (g_vis_fbo != 0u) {
+            rr_gl_uint id = g_vis_fbo;
+            g_gl.delete_framebuffers(1, &id);
+        }
+        if (g_vis_tex != 0u) {
+            rr_gl_uint id = g_vis_tex;
+            g_gl.delete_textures(1, &id);
+        }
+    }
+    g_vis_ready = 0;
+    g_vis_tex = 0u;
+    g_vis_fbo = 0u;
+    g_vis_w = 0u;
+    g_vis_h = 0u;
+}
+
 static void destroy_post_resources(void) {
     destroy_post_target_b();
+    destroy_vis_target();
     if (g_post_res_ready && g_gl_bound) {
         rr_gl_uint ids[3];
         rr_gl_sizei n = 0;
@@ -3208,6 +3248,7 @@ static rr_status replace_rt(uint32_t bb_w, uint32_t bb_h, uint32_t scale,
     if (st != RR_OK) return st;
     destroy_rt(&g_rt);
     destroy_post_target_b();
+    destroy_vis_target();
     g_rt = new_rt;
     g_bb_w = bb_w;
     g_bb_h = bb_h;
@@ -5573,6 +5614,54 @@ static rr_status post_ensure_target_b(const char* fn) {
     return RR_OK;
 }
 
+/* T-243: lazily create/recreate the visibility pre-pass target. */
+static rr_status post_ensure_vis_target(const char* fn) {
+    rr_gl_uint tex = 0u;
+    rr_gl_uint fbo = 0u;
+    rr_gl_enum status;
+    if (g_vis_ready && g_vis_tex != 0u && g_vis_fbo != 0u &&
+        g_vis_w == g_rt.width && g_vis_h == g_rt.height) {
+        return RR_OK;
+    }
+    destroy_vis_target();
+    if (g_rt.width == 0u || g_rt.height == 0u) {
+        rr__set_error("%s: empty render target for visibility prep", fn);
+        return RR_ERR_STATE;
+    }
+    g_gl.gen_textures(1, &tex);
+    if (tex == 0u) {
+        rr__set_error("%s: visibility target texture allocation failed", fn);
+        return RR_ERR_GL;
+    }
+    setup_color_texture(tex, g_rt.width, g_rt.height);
+    g_gl.bind_texture(RR_GL_TEXTURE_2D, 0u);
+    g_gl.gen_framebuffers(1, &fbo);
+    if (fbo == 0u) {
+        g_gl.delete_textures(1, &tex);
+        rr__set_error("%s: visibility target framebuffer allocation failed", fn);
+        return RR_ERR_GL;
+    }
+    g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, fbo);
+    g_gl.framebuffer_texture2d(RR_GL_FRAMEBUFFER, RR_GL_COLOR_ATTACHMENT0,
+                               RR_GL_TEXTURE_2D, tex, 0);
+    status = g_gl.check_framebuffer_status(RR_GL_FRAMEBUFFER);
+    g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+    if (status != (rr_gl_enum)RR_GL_FRAMEBUFFER_COMPLETE) {
+        rr_gl_uint fid = fbo;
+        g_gl.delete_framebuffers(1, &fid);
+        g_gl.delete_textures(1, &tex);
+        rr__set_error("%s: visibility target framebuffer incomplete (status 0x%04x)",
+                      fn, (unsigned)status);
+        return RR_ERR_GL;
+    }
+    g_vis_tex = tex;
+    g_vis_fbo = fbo;
+    g_vis_w = g_rt.width;
+    g_vis_h = g_rt.height;
+    g_vis_ready = 1;
+    return RR_OK;
+}
+
 /* Newton inverse of r_d = r_u (1 + k1 r_u^2 + k2 r_u^4), 256x1 R8 LUT
  * (r_distorted -> r_undistorted normalized to the screen corner). */
 static rr_status post_update_lut(float k1, float k2) {
@@ -5675,6 +5764,7 @@ static rr_status frame_compute_present_vp(const uint32_t vp[4],
  * default framebuffer at present_vp when optics is the last enabled pass. */
 static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
                                         const rr_frame_desc* f,
+                                        rr_gl_uint src_tex,
                                         int to_default,
                                         const uint32_t present_vp[4]) {
     rr_shader_program* prog = NULL;
@@ -5696,7 +5786,7 @@ static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
     float motion_y = 0.0f;
     rr_status st;
     const char* variant;
-    int vis_active = 0;
+    int profile_active = (effects & RR__POST_FX_PROFILE) != 0u;
 
     if ((effects & RR__POST_FX_VIGNETTE) == 0u) lens_vig = 0.0f;
     /* T-242: lens vignette scale (0..300 % from UI, default 1.0) applied to
@@ -5717,18 +5807,11 @@ static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
         motion_y = frame_clamp_unit(f->motion_y);
         if (motion_x != 0.0f || motion_y != 0.0f) motion_active = 1;
     }
-    /* T-115: CA variants are chosen by whether CA is actually active (flag,
-     * quality, nonzero shift, effect switch), not only by RR_QUALITY_LOW.
-     * T-116: visibility prep (contrast/presharp) is folded into the
-     * compile-time post_optics variant; it runs at internal RT resolution
-     * before OSD burn-in and before the bilinear upscale in post_grade. */
-    {
-        uint32_t vis_fx = rr__core_visibility_effective_fx();
-        variant = rr__core_post_select_optics_variant_vis(
-            (g_quality == RR_QUALITY_LOW) ? 1 : 0, ca_flag, ca_px,
-            motion_active, effects, vis_fx);
-        vis_active = (int)vis_fx;
-    }
+    /* T-115/T-243: CA/profile/motion are compile-time post_optics variants.
+     * Visibility prep is an independent pre-pass (T-243), never in optics. */
+    variant = rr__core_post_select_optics_variant_profile(
+        (g_quality == RR_QUALITY_LOW) ? 1 : 0, ca_flag, ca_px,
+        motion_active, effects, profile_active);
 
     st = rr_shader_use_named("post_optics", variant, &prog);
     if (st != RR_OK) return st;
@@ -5748,7 +5831,7 @@ static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
     g_gl.disable(RR_GL_CULL_FACE);
     g_gl.disable(RR_GL_BLEND);
 
-    frame_bind_tex(ctx, 0u, g_rt.tex.color[0]);
+    frame_bind_tex(ctx, 0u, src_tex);
     frame_bind_tex(ctx, 1u, g_post_lut_tex);
     frame_u1i(prog, RR_UNIFORM_SCENE, 0);
     frame_u1i(prog, RR_UNIFORM_LENS_LUT, 1);
@@ -5757,13 +5840,40 @@ static rr_status frame_emit_post_optics(rr_frame_ctx* ctx,
     if (motion_active) {
         frame_u4f(prog, RR_UNIFORM_MOTION, motion_x, motion_y, 0.0f, 0.0f);
     }
-    if (vis_active) {
-        float inv_w = (g_rt.width > 0u) ? (1.0f / (float)g_rt.width) : 0.0f;
-        float inv_h = (g_rt.height > 0u) ? (1.0f / (float)g_rt.height) : 0.0f;
-        frame_u4f(prog, RR_UNIFORM_VIS, g_visibility_controls.contrast_strength,
-                  g_visibility_controls.presharp_strength, inv_w, inv_h);
-    }
 
+    frame_fullscreen_attribs(ctx, k_frame_sky_quad);
+    g_gl.draw_arrays(RR_GL_TRIANGLES, 0, 6);
+    ctx->draw_calls++;
+    ctx->triangles += 2u;
+    return RR_OK;
+}
+
+/* T-243: independent source-resolution visibility pre-pass. Reads the scene
+ * RT (color[0]) and writes the visibility target; runs before every post pass
+ * and before realistic OSD burn-in. No runtime branches in the shader. */
+static rr_status frame_emit_visibility(rr_frame_ctx* ctx, uint32_t vis_fx) {
+    rr_shader_program* prog = NULL;
+    const char* variant = rr__core_post_select_visibility_variant(vis_fx);
+    rr_status st;
+    float inv_w = (g_rt.width > 0u) ? (1.0f / (float)g_rt.width) : 0.0f;
+    float inv_h = (g_rt.height > 0u) ? (1.0f / (float)g_rt.height) : 0.0f;
+    if (!variant) return RR_ERR_INVALID;
+    st = post_ensure_vis_target("rr_render_frame");
+    if (st != RR_OK) return st;
+    st = rr_shader_use_named("pre_visibility", variant, &prog);
+    if (st != RR_OK) return st;
+    ctx->prog = prog;
+    ctx->batches++;
+    g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, g_vis_fbo);
+    g_gl.viewport(0, 0, (rr_gl_int)g_rt.width, (rr_gl_int)g_rt.height);
+    g_gl.disable(RR_GL_DEPTH_TEST);
+    g_gl.depth_mask(RR_GL_FALSE);
+    g_gl.disable(RR_GL_CULL_FACE);
+    g_gl.disable(RR_GL_BLEND);
+    frame_bind_tex(ctx, 0u, g_rt.tex.color[0]);
+    frame_u1i(prog, RR_UNIFORM_SCENE, 0);
+    frame_u4f(prog, RR_UNIFORM_VIS, g_visibility_controls.contrast_strength,
+              g_visibility_controls.presharp_strength, inv_w, inv_h);
     frame_fullscreen_attribs(ctx, k_frame_sky_quad);
     g_gl.draw_arrays(RR_GL_TRIANGLES, 0, 6);
     ctx->draw_calls++;
@@ -6077,10 +6187,11 @@ static rr_status frame_emit_post_grade(rr_frame_ctx* ctx,
  * rr_capture reads the presented default framebuffer rect. */
 static rr_status frame_present_no_post(rr_frame_ctx* ctx,
                                        const rr_frame_desc* f,
+                                       rr_gl_uint src_fbo,
                                        const uint32_t present_vp[4]) {
     (void)f;
     if (g_gl.blit_framebuffer != NULL) {
-        return frame_emit_post_blit(ctx, g_rt.fbo.scene, present_vp);
+        return frame_emit_post_blit(ctx, src_fbo, present_vp);
     }
     return RR_OK;
 }
@@ -7092,6 +7203,11 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
     int post_grade = 0;
     int post_fused = 0;
     int post_blit = 0;
+    int post_master = 0;
+    uint32_t vis_fx = 0u;
+    int vis_active = 0;
+    rr_gl_uint src_fbo;
+    rr_gl_uint src_tex;
     int present_default = 0;
     int ui_drawn = 0;
 
@@ -7101,12 +7217,20 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
     /* T-115: master switch, per-pass and per-effect controls. A disabled
      * master or empty pass mask is the exact NO_POST fast path; RR_FLAG_NO_POST
      * still overrides per frame. */
-    post_enabled = ((f->flags & RR_FLAG_NO_POST) == 0u &&
-                    g_post_controls.enabled != 0u &&
-                    (g_post_controls.passes &
-                     (uint32_t)RR__POST_PASS_ALL) != 0u)
+    post_master = ((f->flags & RR_FLAG_NO_POST) == 0u &&
+                   g_post_controls.enabled != 0u)
+                      ? 1
+                      : 0;
+    post_enabled = (post_master && (g_post_controls.passes &
+                                    (uint32_t)RR__POST_PASS_ALL) != 0u)
                        ? 1
                        : 0;
+    /* T-243: visibility prep is independent of post_optics/pass mask; it is
+     * allowed whenever the master switch is on and NO_POST is clear. */
+    if (post_master) {
+        vis_fx = rr__core_visibility_effective_fx();
+        vis_active = (vis_fx != 0u) ? 1 : 0;
+    }
     if (post_enabled) {
         post_passes = g_post_controls.passes &
                       (uint32_t)RR__POST_PASS_ALL;
@@ -7149,7 +7273,8 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             st = post_ensure_target_b("rr_render_frame");
             if (st != RR_OK) return (mt_status)st;
         }
-        if (post_optics) {
+        if (post_optics &&
+            (g_post_controls.effects & (uint32_t)RR__POST_FX_PROFILE) != 0u) {
             st = post_update_lut(f->cam.lens_k1, f->cam.lens_k2);
             if (st != RR_OK) return (mt_status)st;
         }
@@ -7163,7 +7288,12 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
      * framebuffer black, so readable OSD/UI and rr_capture must stay on the
      * scene FBO (pre-T-175 behaviour). Post passes always end in the default
      * framebuffer, so they keep the presented-rect capture. */
-    present_default = (post_enabled || g_gl.blit_framebuffer != NULL) ? 1 : 0;
+    present_default = (post_enabled || vis_active ||
+                       g_gl.blit_framebuffer != NULL)
+                          ? 1
+                          : 0;
+    src_fbo = vis_active ? g_vis_fbo : g_rt.fbo.scene;
+    src_tex = vis_active ? g_vis_tex : g_rt.tex.color[0];
 
     memset(&fb, 0, sizeof(fb));
     fb.lv = g_level_owned;
@@ -7285,6 +7415,19 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
     }
 
+    /* T-243: visibility prep runs on the internal scene RT before every post
+     * pass and before realistic OSD burn-in, independently of post_optics. */
+    if (vis_active) {
+        st = frame_emit_visibility(&ctx, vis_fx);
+        if (st != RR_OK) {
+            frame_disable_all_attribs(&ctx);
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+            return (mt_status)st;
+        }
+        src_fbo = g_vis_fbo;
+        src_tex = g_vis_tex;
+    }
+
     /* T-081 / ADR-035 + T-115: three fullscreen post passes, individually
      * switchable:
      *   1) post_optics scene -> FBO postA (color[1]);
@@ -7301,7 +7444,7 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
                           : 0;
         if (post_optics) {
             int to_default = (post_vtx || post_grade) ? 0 : 1;
-            st = frame_emit_post_optics(&ctx, f, to_default, present_vp);
+            st = frame_emit_post_optics(&ctx, f, src_tex, to_default, present_vp);
             if (st != RR_OK) {
                 frame_disable_all_attribs(&ctx);
                 g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7319,7 +7462,7 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
                     st = frame_emit_osd(&ctx, g_rt.fbo.post, 0u, 0u,
                                         g_rt.width, g_rt.height);
                 } else {
-                    st = frame_emit_osd(&ctx, g_rt.fbo.scene, vp[0], vp[1],
+                    st = frame_emit_osd(&ctx, src_fbo, vp[0], vp[1],
                                         vp[2], vp[3]);
                 }
             } else {
@@ -7333,18 +7476,16 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             }
         }
         if (post_blit) {
-            rr_gl_uint src_fbo =
-                post_optics ? g_rt.fbo.post : g_rt.fbo.scene;
-            st = frame_emit_post_blit(&ctx, src_fbo, present_vp);
+            rr_gl_uint blit_fbo = post_optics ? g_rt.fbo.post : src_fbo;
+            st = frame_emit_post_blit(&ctx, blit_fbo, present_vp);
             if (st != RR_OK) {
                 frame_disable_all_attribs(&ctx);
                 g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
                 return (mt_status)st;
             }
         } else if (post_fused) {
-            rr_gl_uint src_tex =
-                post_optics ? g_rt.tex.color[1] : g_rt.tex.color[0];
-            st = frame_emit_post_final(&ctx, f, src_tex, present_vp);
+            rr_gl_uint final_tex = post_optics ? g_rt.tex.color[1] : src_tex;
+            st = frame_emit_post_final(&ctx, f, final_tex, present_vp);
             if (st != RR_OK) {
                 frame_disable_all_attribs(&ctx);
                 g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7352,9 +7493,8 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             }
         } else {
             if (post_vtx) {
-                rr_gl_uint src_tex =
-                    post_optics ? g_rt.tex.color[1] : g_rt.tex.color[0];
-                st = frame_emit_post_vtx(&ctx, f, src_tex, post_grade ? 0 : 1,
+                rr_gl_uint vtx_tex = post_optics ? g_rt.tex.color[1] : src_tex;
+                st = frame_emit_post_vtx(&ctx, f, vtx_tex, post_grade ? 0 : 1,
                                          present_vp);
                 if (st != RR_OK) {
                     frame_disable_all_attribs(&ctx);
@@ -7363,11 +7503,10 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
                 }
             }
             if (post_grade) {
-                rr_gl_uint src_tex =
+                rr_gl_uint grade_tex =
                     post_vtx ? g_post_tex_b
-                             : (post_optics ? g_rt.tex.color[1]
-                                            : g_rt.tex.color[0]);
-                st = frame_emit_post_grade(&ctx, f, src_tex, present_vp);
+                             : (post_optics ? g_rt.tex.color[1] : src_tex);
+                st = frame_emit_post_grade(&ctx, f, grade_tex, present_vp);
                 if (st != RR_OK) {
                     frame_disable_all_attribs(&ctx);
                     g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7384,7 +7523,7 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
     if (!post_enabled) {
         if (frame_osd_visible(f) &&
             (f->flags & RR_FLAG_OSD_READABLE) == 0u) {
-            st = frame_emit_osd(&ctx, g_rt.fbo.scene, vp[0], vp[1], vp[2],
+            st = frame_emit_osd(&ctx, src_fbo, vp[0], vp[1], vp[2],
                                 vp[3]);
             if (st != RR_OK) {
                 frame_disable_all_attribs(&ctx);
@@ -7392,9 +7531,9 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
                 return (mt_status)st;
             }
         }
-        /* T-166: present the NO_POST scene target to the default framebuffer
-         * before readable OSD/UI (T-175). */
-        st = frame_present_no_post(&ctx, f, present_vp);
+        /* T-166/T-243: present the current source target (visibility target
+         * when active, otherwise scene) before readable OSD/UI. */
+        st = frame_present_no_post(&ctx, f, src_fbo, present_vp);
         if (st != RR_OK) {
             frame_disable_all_attribs(&ctx);
             g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
@@ -7407,7 +7546,7 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
             st = frame_emit_osd(&ctx, 0u, present_vp[0], present_vp[1],
                                 present_vp[2], present_vp[3]);
         } else {
-            st = frame_emit_osd(&ctx, g_rt.fbo.scene, vp[0], vp[1], vp[2],
+            st = frame_emit_osd(&ctx, src_fbo, vp[0], vp[1], vp[2],
                                 vp[3]);
         }
         if (st != RR_OK) {

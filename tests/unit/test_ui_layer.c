@@ -2608,7 +2608,7 @@ static void test_t098_gfx_drone_settings(void) {
     n = poll_events(ctx, ev, 256);
     CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1102u), "T-114: preset step event");
     ui_gfx_get(ctx, &g);
-    CHECK(g.preset == 1u && g.internal_scale_pct == 30u && g.post_effects == 5u,
+    CHECK(g.preset == 1u && g.internal_scale_pct == 30u && g.post_effects == 69u,
           "T-114: preset Competitive applied");
     CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
           "T-169: preset switch keeps window/resolution");
@@ -2689,12 +2689,12 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(strcmp(ui_settings_row_title_key(1, 5), "gfx.post") == 0 && meta.action != 0 &&
               meta.arrows == 0 && strstr(val, "ОТКРЫТЬ") != NULL,
           "T-171: gfx row5 = post-processing entry with Open action");
-    CHECK(strstr(val, "[13/17]") != NULL,
-          "T-242: gfx row5 shows post [13/17] state (Competitive)");
+    CHECK(strstr(val, "[14/18]") != NULL,
+          "T-242: gfx row5 shows post [13/18] state (Competitive)");
     ui_settings_step(ctx, &st, 5, 1, 91);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
-              g.post_effects == 5u,
+              g.post_effects == 69u,
           "T-242: step on action row5 does not change post (Competitive derived optics|vtx)");
     /* T-169: смена другого параметра пресета не меняет окно/разрешение. */
     CHECK(g.window_mode == 1u && g.resolution_idx == 1u,
@@ -5948,7 +5948,7 @@ static void test_t161_header_fps(void) {
 }
 
 /* T-240/T-241/T-242: отдельный экран настроек постобработки — вход с вкладки
- * «Графика/Видео», счётчики [x/17] (17 настроек-эффектов, проходы не входят)
+ * «Графика/Видео», счётчики [x/18] (18 настроек-эффектов, проходы не входят)
  * и [x/N] (проходы optics 3 / vtx 11 / grade 2), производные биты проходов
  * (x > 0), группы проходов, шаг 25 % (0..300 %), раздельные виньетки
  * «Виньетка (оптика)»/«Виньетка (VTX)», уникальные tooltip для всех 21 строки,
@@ -5966,30 +5966,30 @@ static void test_t171_post_settings_screen(void) {
     const char *tips[UI_POST_ROW_COUNT];
 
     ui_gfx_defaults(&g);
-    CHECK(ui_gfx_post_count(&g) == 2u && ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_PARTIAL,
-          "T-242: Performance defaults -> [2/17] partial");
-    CHECK(UI_GFX_POST_TOTAL == 17u && UI_GFX_FX_PCT_COUNT == 15u &&
-              ui_gfx_post_item_get(&g, 2u) == 1 && ui_gfx_post_item_get(&g, 3u) == 1 &&
-              ui_gfx_post_item_get(&g, 0u) == 0 && ui_gfx_post_item_get(&g, 1u) == 0 &&
-              ui_gfx_post_item_get(&g, 4u) == 0 && ui_gfx_post_item_get(&g, 5u) == 0 &&
-              ui_gfx_post_item_get(&g, 7u) == 0 && ui_gfx_post_item_get(&g, 15u) == 0 &&
-              ui_gfx_post_item_get(&g, 16u) == 0,
+    CHECK(ui_gfx_post_count(&g) == 3u && ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_PARTIAL,
+          "T-243: Performance defaults -> [3/18] partial");
+    CHECK(UI_GFX_POST_TOTAL == 18u && UI_GFX_FX_PCT_COUNT == 15u &&
+              ui_gfx_post_item_get(&g, 3u) == 1 && ui_gfx_post_item_get(&g, 4u) == 1 &&
+              ui_gfx_post_item_get(&g, 1u) == 0 && ui_gfx_post_item_get(&g, 2u) == 0 &&
+              ui_gfx_post_item_get(&g, 5u) == 0 && ui_gfx_post_item_get(&g, 6u) == 0 &&
+              ui_gfx_post_item_get(&g, 8u) == 0 && ui_gfx_post_item_get(&g, 16u) == 0 &&
+              ui_gfx_post_item_get(&g, 17u) == 0,
           "T-242: defaults motion blur + rolling shutter on, VTX/lens vignette/CA/grade off");
-    CHECK(g.post_passes == UI_GFX_POST_PASS_OPTICS && g.post_effects == 0u,
+    CHECK(g.post_passes == UI_GFX_POST_PASS_OPTICS && g.post_effects == UI_GFX_POST_FX_PROFILE && g.fx_profile_distortion == 1u,
           "T-242: Performance derived passes optics only, no legacy effect bits");
-    CHECK(ui_gfx_post_get_pass_total(0u) == 3u && ui_gfx_post_get_pass_total(1u) == 11u &&
+    CHECK(ui_gfx_post_get_pass_total(0u) == 4u && ui_gfx_post_get_pass_total(1u) == 11u &&
               ui_gfx_post_get_pass_total(2u) == 2u && ui_gfx_post_get_pass_total(3u) == 0u,
           "T-241/T-242: pass group totals optics=3 vtx=11 grade=2");
-    CHECK(ui_gfx_post_pass_count(&g, 0u) == 1u && ui_gfx_post_pass_count(&g, 1u) == 0u &&
+    CHECK(ui_gfx_post_pass_count(&g, 0u) == 2u && ui_gfx_post_pass_count(&g, 1u) == 0u &&
               ui_gfx_post_pass_count(&g, 2u) == 0u,
-          "T-242: Performance pass counters [1/3] [0/11] [0/2]");
+          "T-243: Performance pass counters [2/4] [0/11] [0/2]");
     ui_gfx_post_set_all(&g, 1);
     CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL &&
               ui_gfx_post_master_state(&g) == UI_GFX_POST_MASTER_ON &&
-              ui_gfx_post_pass_count(&g, 0u) == 3u && ui_gfx_post_pass_count(&g, 1u) == 11u &&
+              ui_gfx_post_pass_count(&g, 0u) == 4u && ui_gfx_post_pass_count(&g, 1u) == 11u &&
               ui_gfx_post_pass_count(&g, 2u) == 2u &&
               g.post_passes == UI_GFX_POST_PASS_ALL && g.post_effects == UI_GFX_POST_FX_ALL,
-          "T-242: set_all on -> 17/17 ON, passes 3/11/2");
+          "T-243: set_all on -> 18/18 ON, passes 4/11/2");
     ui_gfx_post_set_all(&g, 0);
     ui_gfx_clamp(&g);
     CHECK(ui_gfx_post_count(&g) == 0u && g.post_enabled == 0u && g.post_passes == 0u &&
@@ -6006,27 +6006,27 @@ static void test_t171_post_settings_screen(void) {
     CHECK(ui_gfx_post_count(&g) == 0u && ui_gfx_post_pass_count(&g, 0u) == 0u &&
               ui_gfx_post_pass_count(&g, 1u) == 0u,
           "T-242: effective count 0 when master OFF");
-    ui_gfx_post_item_toggle(&g, 1u); /* CA (оптика) */
+    ui_gfx_post_item_toggle(&g, 2u); /* CA (оптика) */
     CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 1u &&
-              ui_gfx_post_item_get(&g, 1u) == 1 && ui_gfx_post_item_get(&g, 0u) == 0 &&
+              ui_gfx_post_item_get(&g, 2u) == 1 && ui_gfx_post_item_get(&g, 1u) == 0 &&
               g.post_passes == UI_GFX_POST_PASS_OPTICS &&
               ui_gfx_post_pass_count(&g, 0u) == 1u,
           "T-242: toggle CA from OFF -> ON, derived optics pass on");
     /* Производность проходов: выключение последнего эффекта группы снимает
      * бит прохода; включение в выключенном проходе — ставит. */
-    ui_gfx_post_item_toggle(&g, 1u);
+    ui_gfx_post_item_toggle(&g, 2u);
     CHECK(g.post_enabled == 0u && g.post_passes == 0u && ui_gfx_post_count(&g) == 0u,
           "T-242: last group effect off -> master off, pass bit cleared");
-    ui_gfx_post_item_pct_set(&g, 0u, 100u); /* lens vignette */
+    ui_gfx_post_item_pct_set(&g, 1u, 100u); /* lens vignette */
     CHECK(g.post_enabled == 1u && g.post_passes == UI_GFX_POST_PASS_OPTICS &&
               ui_gfx_post_pass_count(&g, 0u) == 1u && ui_gfx_post_pass_count(&g, 1u) == 0u,
           "T-242: lens vignette enables optics pass only");
-    ui_gfx_post_item_pct_set(&g, 5u, 100u); /* analog vignette (VTX) */
+    ui_gfx_post_item_pct_set(&g, 6u, 100u); /* analog vignette (VTX) */
     CHECK(g.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
               ui_gfx_post_pass_count(&g, 0u) == 1u && ui_gfx_post_pass_count(&g, 1u) == 1u &&
               (g.post_effects & UI_GFX_POST_FX_VIGNETTE) != 0u,
           "T-242: analog vignette enables VTX pass, shared legacy VIGNETTE bit");
-    ui_gfx_post_item_pct_set(&g, 0u, 0u);
+    ui_gfx_post_item_pct_set(&g, 1u, 0u);
     CHECK(g.post_passes == UI_GFX_POST_PASS_VTX && ui_gfx_post_count(&g) == 1u,
           "T-242: last optics effect off clears optics pass, VTX stays");
 
@@ -6040,32 +6040,33 @@ static void test_t171_post_settings_screen(void) {
     CHECK(st.tab == 1u && st.focus == 0u && st.focus_count == 14u,
           "T-176: GFX tab 14 rows (post rows and HUD row removed)");
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(meta.action != 0 && meta.arrows == 0 && strstr(val, "[0/17]") != NULL &&
+    CHECK(meta.action != 0 && meta.arrows == 0 && strstr(val, "[0/18]") != NULL &&
               strstr(val, "ВЫКЛ") == NULL && strstr(val, "ОТКРЫТЬ") != NULL,
-          "T-242: gfx row5 shows [0/17] (no ON/OFF word) and Open action");
+          "T-242: gfx row5 shows [0/18] (no ON/OFF word) and Open action");
     for (i = 0; i < 5; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 204 + (mt_tick_t)i);
     CHECK(st.focus == 5u, "T-240: focus post row");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 210);
     CHECK(ui_post_screen_active(ctx) && st.screen == UI_SCREEN_SETTINGS && st.focus == 0u &&
-              st.focus_count == 21u && st.visible_rows == 10u,
-          "T-242: post screen opened, 21 rows, window 10, focus master");
+              st.focus_count == 22u && st.visible_rows == 10u,
+          "T-243: post screen opened, 22 rows, window 10, focus master");
     CHECK(strcmp(ui_post_row_title_key(0), "gfx.post_master") == 0 &&
               strcmp(ui_post_row_title_key(1), "gfx.post_optics") == 0 &&
-              strcmp(ui_post_row_title_key(2), "gfx.fx_lens_vignette") == 0 &&
-              strcmp(ui_post_row_title_key(3), "gfx.fx_ca") == 0 &&
-              strcmp(ui_post_row_title_key(4), "gfx.fx_motion_blur") == 0 &&
-              strcmp(ui_post_row_title_key(5), "gfx.fx_rolling_shut") == 0 &&
-              strcmp(ui_post_row_title_key(6), "gfx.post_vtx") == 0 &&
-              strcmp(ui_post_row_title_key(7), "gfx.fx_agc") == 0 &&
-              strcmp(ui_post_row_title_key(8), "gfx.fx_vignette") == 0 &&
-              strcmp(ui_post_row_title_key(9), "gfx.fx_saturation") == 0 &&
-              strcmp(ui_post_row_title_key(10), "gfx.fx_noise") == 0 &&
-              strcmp(ui_post_row_title_key(17), "gfx.fx_interlace") == 0 &&
-              strcmp(ui_post_row_title_key(18), "gfx.post_grade") == 0 &&
-              strcmp(ui_post_row_title_key(19), "gfx.fx_crt") == 0 &&
-              strcmp(ui_post_row_title_key(20), "gfx.fx_dither") == 0,
-          "T-242: post row title keys (21 rows in PO order)");
+              strcmp(ui_post_row_title_key(2), "gfx.fx_profile_distortion") == 0 &&
+              strcmp(ui_post_row_title_key(3), "gfx.fx_lens_vignette") == 0 &&
+              strcmp(ui_post_row_title_key(4), "gfx.fx_ca") == 0 &&
+              strcmp(ui_post_row_title_key(5), "gfx.fx_motion_blur") == 0 &&
+              strcmp(ui_post_row_title_key(6), "gfx.fx_rolling_shut") == 0 &&
+              strcmp(ui_post_row_title_key(7), "gfx.post_vtx") == 0 &&
+              strcmp(ui_post_row_title_key(8), "gfx.fx_agc") == 0 &&
+              strcmp(ui_post_row_title_key(9), "gfx.fx_vignette") == 0 &&
+              strcmp(ui_post_row_title_key(10), "gfx.fx_saturation") == 0 &&
+              strcmp(ui_post_row_title_key(11), "gfx.fx_noise") == 0 &&
+              strcmp(ui_post_row_title_key(18), "gfx.fx_interlace") == 0 &&
+              strcmp(ui_post_row_title_key(19), "gfx.post_grade") == 0 &&
+              strcmp(ui_post_row_title_key(20), "gfx.fx_crt") == 0 &&
+              strcmp(ui_post_row_title_key(21), "gfx.fx_dither") == 0,
+          "T-243: post row title keys (22 rows in PO order)");
     make_frame(&fi, 212, 1280, 720);
     CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-240: build post RU");
     (void)rr_draw_list_begin(RR_PASS_UI);
@@ -6076,9 +6077,9 @@ static void test_t171_post_settings_screen(void) {
               strstr(g_dl.text_buf, "Проход: оптика") != NULL &&
               strstr(g_dl.text_buf, "Виньетка (оптика)") != NULL &&
               strstr(g_dl.text_buf, "Виньетка (VTX)") != NULL &&
-              strstr(g_dl.text_buf, "[0/17]") != NULL &&
+              strstr(g_dl.text_buf, "[0/18]") != NULL &&
               strstr(g_dl.text_buf, "ВЫКЛ (0/17)") == NULL,
-          "T-242: post screen RU titles/state rendered as [0/17]");
+          "T-242: post screen RU titles/state rendered as [0/18]");
     for (i = 0; i < (int)UI_POST_ROW_COUNT; i++) {
         CHECK(ui_post_row_title_key((uint16_t)i)[0] != '\0', "T-242: post row title key");
         ui_settings_row_get(ctx, &st, 6, (uint16_t)i, val, sizeof(val), &meta);
@@ -6100,45 +6101,46 @@ static void test_t171_post_settings_screen(void) {
     }
     CHECK(strcmp(tips[0], "gfx.post_master_tip") == 0 &&
               strcmp(tips[1], "gfx.post_optics_tip") == 0 &&
-              strcmp(tips[2], "gfx.fx_lens_vignette_tip") == 0 &&
-              strcmp(tips[3], "gfx.fx_ca_tip") == 0 &&
-              strcmp(tips[4], "gfx.fx_motion_blur_tip") == 0 &&
-              strcmp(tips[5], "gfx.fx_rolling_shut_tip") == 0 &&
-              strcmp(tips[6], "gfx.post_vtx_tip") == 0 &&
-              strcmp(tips[7], "gfx.fx_agc_tip") == 0 &&
-              strcmp(tips[8], "gfx.fx_vignette_tip") == 0 &&
-              strcmp(tips[18], "gfx.post_grade_tip") == 0 &&
-              strcmp(tips[19], "gfx.fx_crt_tip") == 0 &&
-              strcmp(tips[20], "gfx.fx_dither_tip") == 0,
-          "T-242: expected tip_key names for master/passes/split vignettes/effects");
+              strcmp(tips[2], "gfx.fx_profile_distortion_tip") == 0 &&
+              strcmp(tips[3], "gfx.fx_lens_vignette_tip") == 0 &&
+              strcmp(tips[4], "gfx.fx_ca_tip") == 0 &&
+              strcmp(tips[5], "gfx.fx_motion_blur_tip") == 0 &&
+              strcmp(tips[6], "gfx.fx_rolling_shut_tip") == 0 &&
+              strcmp(tips[7], "gfx.post_vtx_tip") == 0 &&
+              strcmp(tips[8], "gfx.fx_agc_tip") == 0 &&
+              strcmp(tips[9], "gfx.fx_vignette_tip") == 0 &&
+              strcmp(tips[19], "gfx.post_grade_tip") == 0 &&
+              strcmp(tips[20], "gfx.fx_crt_tip") == 0 &&
+              strcmp(tips[21], "gfx.fx_dither_tip") == 0,
+          "T-243: expected tip_key names for master/passes/profile/split vignettes/effects");
     for (i = 1; i < (int)UI_POST_ROW_COUNT; i++) {
         ui_settings_row_get(ctx, &st, 6, (uint16_t)i, val, sizeof(val), &meta);
-        if (i == 1 || i == 6 || i == 18)
+        if (i == 1 || i == 7 || i == 19)
             CHECK(strstr(val, "[0/") != NULL && strstr(val, "ВЫКЛ") == NULL,
                   "T-242: pass row starts [0/N] (no ON/OFF word)");
         else
             CHECK(strstr(val, "ВЫКЛ") != NULL, "T-242: individual item starts OFF");
     }
-    /* Тексты RU/EN: счётчики [x/17], шаг 25 %, максимум 300 %, без 200/5 %. */
-    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "[x/17]") != NULL &&
+    /* Тексты RU/EN: счётчики [x/18], шаг 25 %, максимум 300 %, без 200/5 %. */
+    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "[x/18]") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "300 %") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "25 %") != NULL &&
-              strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "17") != NULL &&
-              strstr(ui_tr_static(UI_LANG_EN, "gfx.post_master_tip"), "[x/17]") != NULL &&
+              strstr(ui_tr_static(UI_LANG_RU, "gfx.post_master_tip"), "18") != NULL &&
+              strstr(ui_tr_static(UI_LANG_EN, "gfx.post_master_tip"), "[x/18]") != NULL &&
               strstr(ui_tr_static(UI_LANG_EN, "gfx.post_master_tip"), "300 %") != NULL,
-          "T-242: master tooltip updated ([x/17], 17 settings, 25 %, 300 %)");
+          "T-242: master tooltip updated ([x/18], 17 settings, 25 %, 300 %)");
     CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_note"), "300 %") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_note"), "шаг 25 %") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_note"), "[x/N]") != NULL &&
-              strstr(ui_tr_static(UI_LANG_RU, "gfx.post_note"), "17") != NULL &&
+              strstr(ui_tr_static(UI_LANG_RU, "gfx.post_note"), "18") != NULL &&
               strstr(ui_tr_static(UI_LANG_EN, "gfx.post_note"), "300 %") != NULL &&
               strstr(ui_tr_static(UI_LANG_EN, "gfx.post_note"), "step 25") != NULL,
-          "T-242: post note mentions 17 effects, 300 % and step 25");
-    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_tip"), "[x/17]") != NULL &&
+          "T-242: post note mentions 18 effects, 300 % and step 25");
+    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_tip"), "[x/18]") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_tip"), "300 %") != NULL &&
-              strstr(ui_tr_static(UI_LANG_EN, "gfx.post_tip"), "[x/17]") != NULL &&
+              strstr(ui_tr_static(UI_LANG_EN, "gfx.post_tip"), "[x/18]") != NULL &&
               strstr(ui_tr_static(UI_LANG_EN, "gfx.post_tip"), "300 %") != NULL,
-          "T-242: gfx.post_tip updated ([x/17], 300 %)");
+          "T-242: gfx.post_tip updated ([x/18], 300 %)");
     {
         static const char *const no_stale[] = {
             "gfx.post_master_tip", "gfx.post_note",       "gfx.post_tip",
@@ -6154,7 +6156,7 @@ static void test_t171_post_settings_screen(void) {
                   "T-242: post texts no stale 200/5%");
         }
     }
-    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_optics_tip"), "[x/3]") != NULL &&
+    CHECK(strstr(ui_tr_static(UI_LANG_RU, "gfx.post_optics_tip"), "[x/4]") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_vtx_tip"), "[x/11]") != NULL &&
               strstr(ui_tr_static(UI_LANG_RU, "gfx.post_grade_tip"), "[x/2]") != NULL &&
               strstr(ui_tr_static(UI_LANG_EN, "gfx.post_vtx_tip"), "11 effects") != NULL &&
@@ -6170,21 +6172,21 @@ static void test_t171_post_settings_screen(void) {
           "T-242: split vignette tips describe optics lens (0.30) and VTX analog passes");
 
     /* Проход optics как групповой переключатель: из ВЫКЛ RIGHT включает все
-     * 3 эффекта группы (линзовая виньетка, CA, motion blur) -> [3/3], [3/17]. */
+     * 3 эффекта группы (линзовая виньетка, CA, motion blur) -> [3/3], [3/18]. */
     (void)poll_events(ctx, ev, 128);
     tap_key(ctx, &st, UI_KEY_DOWN, 220); /* row1 optics */
     CHECK(st.focus == 1u, "T-242: focus row1 optics");
     tap_key(ctx, &st, UI_KEY_RIGHT, 222);
     ui_gfx_get(ctx, &g);
-    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 3u &&
-              ui_gfx_post_item_get(&g, 0u) == 1 && ui_gfx_post_item_get(&g, 1u) == 1 &&
-              ui_gfx_post_item_get(&g, 2u) == 1 && ui_gfx_post_item_get(&g, 3u) == 0 &&
+    CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 4u &&
+              ui_gfx_post_item_get(&g, 1u) == 1 && ui_gfx_post_item_get(&g, 2u) == 1 &&
+              ui_gfx_post_item_get(&g, 3u) == 1 && ui_gfx_post_item_get(&g, 4u) == 0 &&
               g.post_passes == UI_GFX_POST_PASS_OPTICS,
           "T-242: optics RIGHT enables lens vignette/CA/motion blur + derived pass");
     ui_settings_row_get(ctx, &st, 6, 1, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[3/3]") != NULL, "T-242: optics row shows [3/3]");
+    CHECK(strstr(val, "[4/4]") != NULL, "T-242: optics row shows [3/3]");
     ui_settings_row_get(ctx, &st, 6, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[3/17]") != NULL, "T-242: master shows [3/17]");
+    CHECK(strstr(val, "[4/18]") != NULL, "T-242: master shows [3/18]");
     n = poll_events(ctx, ev, 128);
     CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1131u),
           "T-240: post row event emitted");
@@ -6195,12 +6197,12 @@ static void test_t171_post_settings_screen(void) {
               ui_gfx_post_pass_count(&g, 0u) == 0u,
           "T-242: optics LEFT disables group and clears pass bit");
     ui_settings_row_get(ctx, &st, 6, 1, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[0/3]") != NULL, "T-242: optics row shows [0/3]");
+    CHECK(strstr(val, "[0/4]") != NULL, "T-242: optics row shows [0/3]");
     /* CONFIRM переключает: 0 -> все 3, полные -> вместе-выкл. */
     tap_key(ctx, &st, UI_KEY_CONFIRM, 224);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_pass_count(&g, 0u) == 3u && g.post_enabled == 1u &&
-              ui_gfx_post_count(&g) == 3u,
+    CHECK(ui_gfx_post_pass_count(&g, 0u) == 4u && g.post_enabled == 1u &&
+              ui_gfx_post_count(&g) == 4u,
           "T-242: optics CONFIRM 0 -> full group");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 225);
     ui_gfx_get(ctx, &g);
@@ -6209,9 +6211,9 @@ static void test_t171_post_settings_screen(void) {
           "T-242: optics CONFIRM full -> off");
 
     /* Проход grade (row18): RIGHT включает CRT+dither -> [2/2], LEFT выключает. */
-    for (i = 0; i < 17; i++)
+    for (i = 0; i < 18; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 230 + (mt_tick_t)i);
-    CHECK(st.focus == 18u, "T-242: focus row18 grade");
+    CHECK(st.focus == 19u, "T-243: focus row19 grade");
     tap_key(ctx, &st, UI_KEY_RIGHT, 250);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 1u && (g.post_effects & UI_GFX_POST_FX_CRT) != 0u &&
@@ -6219,28 +6221,28 @@ static void test_t171_post_settings_screen(void) {
               ui_gfx_post_pass_count(&g, 2u) == 2u && ui_gfx_post_count(&g) == 2u &&
               g.post_passes == UI_GFX_POST_PASS_GRADE,
           "T-242: grade RIGHT enables CRT+dither -> [2/2]");
-    ui_settings_row_get(ctx, &st, 6, 18, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 19, val, sizeof(val), &meta);
     CHECK(strstr(val, "[2/2]") != NULL, "T-242: grade row shows [2/2]");
     tap_key(ctx, &st, UI_KEY_LEFT, 251);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && g.post_effects == 0u && ui_gfx_post_pass_count(&g, 2u) == 0u &&
               (g.post_passes & UI_GFX_POST_PASS_GRADE) == 0u,
           "T-242: grade LEFT disables CRT+dither and clears pass bit");
-    /* Проход VTX (row6): RIGHT включает все 11 -> [11/11], [11/17]. */
+    /* Проход VTX (row6): RIGHT включает все 11 -> [11/11], [11/18]. */
     for (i = 0; i < 12; i++)
         tap_key(ctx, &st, UI_KEY_UP, 260 + (mt_tick_t)i);
-    CHECK(st.focus == 6u, "T-242: focus row6 vtx");
+    CHECK(st.focus == 7u, "T-243: focus row7 vtx");
     tap_key(ctx, &st, UI_KEY_RIGHT, 275);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 1u && ui_gfx_post_pass_count(&g, 1u) == 11u &&
               ui_gfx_post_count(&g) == 11u && (g.post_passes & UI_GFX_POST_PASS_VTX) != 0u &&
-              ui_gfx_post_item_get(&g, 4u) == 1 && ui_gfx_post_item_get(&g, 5u) == 1 &&
-              ui_gfx_post_item_get(&g, 14u) == 1 && ui_gfx_post_item_get(&g, 0u) == 0,
+              ui_gfx_post_item_get(&g, 5u) == 1 && ui_gfx_post_item_get(&g, 6u) == 1 &&
+              ui_gfx_post_item_get(&g, 15u) == 1 && ui_gfx_post_item_get(&g, 1u) == 0,
           "T-242: vtx RIGHT enables all 11 group effects (analog vignette included)");
-    ui_settings_row_get(ctx, &st, 6, 6, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 7, val, sizeof(val), &meta);
     CHECK(strstr(val, "[11/11]") != NULL, "T-242: vtx row shows [11/11]");
     ui_settings_row_get(ctx, &st, 6, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[11/17]") != NULL, "T-242: master shows [11/17]");
+    CHECK(strstr(val, "[11/18]") != NULL, "T-242: master shows [11/18]");
     tap_key(ctx, &st, UI_KEY_LEFT, 276);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u &&
@@ -6248,12 +6250,12 @@ static void test_t171_post_settings_screen(void) {
           "T-242: vtx LEFT disables group");
     /* Виньетка split: lens vignette — оптика, analog vignette — VTX. */
     ui_gfx_post_set_all(&g, 0);
-    ui_gfx_post_item_pct_set(&g, 0u, 100u); /* lens vignette */
+    ui_gfx_post_item_pct_set(&g, 1u, 100u); /* lens vignette */
     ui_gfx_clamp(&g);
     CHECK(ui_gfx_post_pass_count(&g, 0u) == 1u && ui_gfx_post_pass_count(&g, 1u) == 0u &&
               g.post_passes == UI_GFX_POST_PASS_OPTICS,
           "T-242: lens vignette counted only in optics group");
-    ui_gfx_post_item_pct_set(&g, 5u, 100u); /* analog vignette */
+    ui_gfx_post_item_pct_set(&g, 6u, 100u); /* analog vignette */
     ui_gfx_clamp(&g);
     CHECK(ui_gfx_post_pass_count(&g, 0u) == 1u && ui_gfx_post_pass_count(&g, 1u) == 1u &&
               g.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX),
@@ -6261,7 +6263,7 @@ static void test_t171_post_settings_screen(void) {
     /* T-242: включение отдельного эффекта в выключенном проходе включает
      * производный проход. */
     ui_gfx_post_set_all(&g, 0);
-    ui_gfx_post_item_toggle(&g, 4u); /* agc */
+    ui_gfx_post_item_toggle(&g, 5u); /* agc */
     CHECK(g.post_passes == UI_GFX_POST_PASS_VTX && g.post_enabled == 1u &&
               ui_gfx_post_count(&g) == 1u,
           "T-242: individual toggle enables its derived pass");
@@ -6271,11 +6273,11 @@ static void test_t171_post_settings_screen(void) {
     ui_gfx_post_set_all(&g, 0);
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
-    st.focus = 7u;
+    st.focus = 8u;
     st.scroll = 0u;
     ui_state_sync_meta(ctx, &st);
-    CHECK(st.focus == 7u, "T-242: focus row7 agc");
-    ui_settings_row_get(ctx, &st, 6, 7, val, sizeof(val), &meta);
+    CHECK(st.focus == 8u, "T-243: focus row8 agc");
+    ui_settings_row_get(ctx, &st, 6, 8, val, sizeof(val), &meta);
     CHECK(strstr(val, "ВЫКЛ") != NULL && meta.tip_key &&
               strcmp(meta.tip_key, "gfx.fx_agc_tip") == 0,
           "T-242: numeric AGC starts OFF with unique agc tooltip");
@@ -6285,56 +6287,56 @@ static void test_t171_post_settings_screen(void) {
           "T-242: AGC tooltip range 0..300 step 25 and pass VTX");
     tap_key(ctx, &st, UI_KEY_RIGHT, 290);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 100u && ui_gfx_post_count(&g) == 1u &&
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 100u && ui_gfx_post_count(&g) == 1u &&
               g.post_passes == UI_GFX_POST_PASS_VTX,
           "T-242: AGC RIGHT from OFF -> 100 % and enables VTX pass");
-    ui_settings_row_get(ctx, &st, 6, 7, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 8, val, sizeof(val), &meta);
     CHECK(strstr(val, "100 %") != NULL, "T-240: numeric row shows 100 %");
     tap_key(ctx, &st, UI_KEY_RIGHT, 292);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 125u, "T-241: numeric step +25 %");
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 125u, "T-241: numeric step +25 %");
     tap_key(ctx, &st, UI_KEY_LEFT, 294);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 100u, "T-241: numeric step -25 %");
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 100u, "T-241: numeric step -25 %");
     /* Шаг до 300 с клампом. */
     for (i = 0; i < 12; i++)
         tap_key(ctx, &st, UI_KEY_RIGHT, 300 + (mt_tick_t)i);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 300u, "T-241: numeric clamps at 300 %");
-    ui_settings_row_get(ctx, &st, 6, 7, val, sizeof(val), &meta);
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 300u, "T-241: numeric clamps at 300 %");
+    ui_settings_row_get(ctx, &st, 6, 8, val, sizeof(val), &meta);
     CHECK(strstr(val, "300 %") != NULL, "T-241: numeric row shows 300 %");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 315);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 0u && ui_gfx_post_count(&g) == 0u,
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 0u && ui_gfx_post_count(&g) == 0u,
           "T-240: numeric CONFIRM -> 0 (OFF)");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 316);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 100u && ui_gfx_post_count(&g) == 1u,
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 100u && ui_gfx_post_count(&g) == 1u,
           "T-240: numeric CONFIRM -> 100 %");
     /* Значение не кратное 25: следующий шаг ±25 с клампом. */
     g.fx_pct[UI_GFX_FX_AGC_IDX] = 107u;
     ui_gfx_set(ctx, &g);
     tap_key(ctx, &st, UI_KEY_RIGHT, 320);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 132u, "T-241: non-multiple 107 + 25 -> 132");
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 132u, "T-241: non-multiple 107 + 25 -> 132");
     g.fx_pct[UI_GFX_FX_AGC_IDX] = 290u;
     ui_gfx_set(ctx, &g);
     tap_key(ctx, &st, UI_KEY_RIGHT, 322);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_item_pct(&g, 4u) == 300u, "T-241: 290 + 25 clamps to 300");
+    CHECK(ui_gfx_post_item_pct(&g, 5u) == 300u, "T-241: 290 + 25 clamps to 300");
     ui_gfx_post_set_all(&g, 0);
     ui_gfx_clamp(&g);
-    ui_gfx_post_item_pct_set(&g, 4u, 100u); /* agc: partial [1/17] */
+    ui_gfx_post_item_pct_set(&g, 5u, 100u); /* agc: partial [1/18] */
     ui_gfx_clamp(&g);
     CHECK(g.post_passes == UI_GFX_POST_PASS_VTX,
           "T-242: single AGC enables derived VTX pass");
     ui_gfx_set(ctx, &g);
-    st.focus = 7u;
+    st.focus = 8u;
     st.scroll = 0u;
     ui_state_sync_meta(ctx, &st);
 
-    /* Общий: CONFIRM partial -> ON (все 17), скролл до нижних строк. */
-    for (i = 0; i < 7; i++)
+    /* Общий: CONFIRM partial -> ON (все 18), скролл до нижних строк. */
+    for (i = 0; i < 8; i++)
         tap_key(ctx, &st, UI_KEY_UP, 330 + (mt_tick_t)i);
     CHECK(st.focus == 0u, "T-240: focus master");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 340);
@@ -6342,28 +6344,28 @@ static void test_t171_post_settings_screen(void) {
     CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL,
           "T-242: master CONFIRM partial -> ON (17/17)");
     ui_settings_row_get(ctx, &st, 6, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[17/17]") != NULL && strstr(val, "ВКЛ") == NULL,
-          "T-242: master shows [17/17] without ON word");
+    CHECK(strstr(val, "[18/18]") != NULL && strstr(val, "ВКЛ") == NULL,
+          "T-242: master shows [17/18] without ON word");
     ui_settings_row_get(ctx, &st, 6, 1, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[3/3]") != NULL && strstr(val, "ВКЛ") == NULL,
+    CHECK(strstr(val, "[4/4]") != NULL && strstr(val, "ВКЛ") == NULL,
           "T-242: optics shows [3/3] without ON word");
-    ui_settings_row_get(ctx, &st, 6, 6, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 7, val, sizeof(val), &meta);
     CHECK(strstr(val, "[11/11]") != NULL, "T-242: vtx shows [11/11]");
-    ui_settings_row_get(ctx, &st, 6, 18, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[2/2]") != NULL, "T-242: grade shows [2/2]");
     ui_settings_row_get(ctx, &st, 6, 19, val, sizeof(val), &meta);
+    CHECK(strstr(val, "[2/2]") != NULL, "T-242: grade shows [2/2]");
+    ui_settings_row_get(ctx, &st, 6, 20, val, sizeof(val), &meta);
     CHECK(strstr(val, "ВКЛ") != NULL && strstr(val, "ВЫКЛ") == NULL,
           "T-242: bool CRT stays ON/OFF");
-    ui_settings_row_get(ctx, &st, 6, 20, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 21, val, sizeof(val), &meta);
     CHECK(strstr(val, "ВКЛ") != NULL, "T-242: bool dither stays ON/OFF");
     for (i = 0; i < (int)UI_POST_ROW_COUNT - 1; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 350 + (mt_tick_t)i);
-    CHECK(st.focus == 20u && st.scroll > 0u, "T-242: post screen scrolls to row20");
-    ui_settings_row_get(ctx, &st, 6, 4, val, sizeof(val), &meta);
+    CHECK(st.focus == 21u && st.scroll > 0u, "T-242: post screen scrolls to row21");
+    ui_settings_row_get(ctx, &st, 6, 5, val, sizeof(val), &meta);
     CHECK(strstr(val, "100 %") != NULL && meta.tip_key &&
               strcmp(meta.tip_key, "gfx.fx_motion_blur_tip") == 0,
           "T-242: motion blur row 100 % with unique tip");
-    ui_settings_row_get(ctx, &st, 6, 5, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 6, 6, val, sizeof(val), &meta);
     CHECK(strstr(val, "100 %") != NULL && meta.tip_key &&
               strcmp(meta.tip_key, "gfx.fx_rolling_shut_tip") == 0,
           "T-242: rolling shutter row 100 % with unique tip");
@@ -6379,12 +6381,12 @@ static void test_t171_post_settings_screen(void) {
         tap_key(ctx, &st, UI_KEY_UP, 388 + (mt_tick_t)i);
     CHECK(st.focus == 0u, "T-240: focus master after scroll up");
 
-    /* Общий: LEFT из ON -> OFF (все 17 выкл), RIGHT из OFF -> ON. */
+    /* Общий: LEFT из ON -> OFF (все 18 выкл), RIGHT из OFF -> ON. */
     tap_key(ctx, &st, UI_KEY_LEFT, 420);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && g.post_passes == 0u && g.post_effects == 0u &&
               ui_gfx_post_count(&g) == 0u && ui_gfx_post_pass_count(&g, 0u) == 0u,
-          "T-242: master LEFT disables all 17");
+          "T-242: master LEFT disables all 18");
     tap_key(ctx, &st, UI_KEY_LEFT, 422);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u,
@@ -6393,7 +6395,7 @@ static void test_t171_post_settings_screen(void) {
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL &&
               g.post_passes == UI_GFX_POST_PASS_ALL && g.post_effects == UI_GFX_POST_FX_ALL,
-          "T-242: master RIGHT enables all 17 (ON)");
+          "T-242: master RIGHT enables all 18 (ON)");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 426);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u,
@@ -6404,28 +6406,28 @@ static void test_t171_post_settings_screen(void) {
           "T-240: master CONFIRM OFF -> ON");
     CHECK(g.quality == 2u, "T-240: quality stays fixed high");
 
-    /* Частичное [1/17] (один эффект): CONFIRM/RIGHT -> ON, LEFT -> OFF. */
+    /* Частичное [1/18] (один эффект): CONFIRM/RIGHT -> ON, LEFT -> OFF. */
     ui_gfx_post_set_all(&g, 0);
-    ui_gfx_post_item_toggle(&g, 4u); /* agc */
+    ui_gfx_post_item_toggle(&g, 5u); /* agc */
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     ui_settings_row_get(ctx, &st, 6, 0, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[1/17]") != NULL, "T-242: master [1/17] partial");
+    CHECK(strstr(val, "[1/18]") != NULL, "T-242: master [1/18] partial");
     CHECK(g.post_enabled == 1u && ui_gfx_post_count(&g) == 1u &&
               g.post_passes == UI_GFX_POST_PASS_VTX,
-          "T-242: single effect -> [1/17], derived pass VTX");
+          "T-242: single effect -> [1/18], derived pass VTX");
     tap_key(ctx, &st, UI_KEY_CONFIRM, 430);
     ui_gfx_get(ctx, &g);
-    CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL, "T-242: CONFIRM partial -> ON (all 17)");
+    CHECK(ui_gfx_post_count(&g) == UI_GFX_POST_TOTAL, "T-242: CONFIRM partial -> ON (all 18)");
     ui_gfx_post_set_all(&g, 0);
-    ui_gfx_post_item_toggle(&g, 4u);
+    ui_gfx_post_item_toggle(&g, 5u);
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     tap_key(ctx, &st, UI_KEY_LEFT, 432);
     ui_gfx_get(ctx, &g);
     CHECK(g.post_enabled == 0u && ui_gfx_post_count(&g) == 0u,
           "T-240: LEFT from partial -> OFF");
-    ui_gfx_post_item_toggle(&g, 4u);
+    ui_gfx_post_item_toggle(&g, 5u);
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     tap_key(ctx, &st, UI_KEY_RIGHT, 434);
@@ -6434,9 +6436,9 @@ static void test_t171_post_settings_screen(void) {
 
     /* BACK возвращает на экран «Графика/Видео» (строка 5), не выходя из настроек. */
     ui_gfx_post_set_all(&g, 0);
-    ui_gfx_post_item_toggle(&g, 0u); /* lens vignette */
-    ui_gfx_post_item_toggle(&g, 1u); /* ca */
-    ui_gfx_post_item_toggle(&g, 2u); /* motion blur */
+    ui_gfx_post_item_toggle(&g, 1u); /* lens vignette */
+    ui_gfx_post_item_toggle(&g, 2u); /* ca */
+    ui_gfx_post_item_toggle(&g, 3u); /* motion blur */
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     ui_tip_hide(ctx, 0u); /* Esc сначала закрывает видимую подсказку строки master */
@@ -6448,33 +6450,33 @@ static void test_t171_post_settings_screen(void) {
     CHECK((st.pending_request & UI_REQ_SAVE_SETTINGS) != 0u,
           "T-240: leaving post screen requests settings save");
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[3/17]") != NULL && strstr(val, "ОТКРЫТЬ") != NULL &&
+    CHECK(strstr(val, "[3/18]") != NULL && strstr(val, "ОТКРЫТЬ") != NULL &&
               strstr(val, "ВКЛ") == NULL && strstr(val, "ВЫКЛ") == NULL,
-          "T-242: gfx row5 shows [3/17] and Open (no ON/OFF words)");
+          "T-243: gfx row5 shows [3/18] and Open (no ON/OFF words)");
     ui_gfx_defaults(&g);
     ui_gfx_set(ctx, &g);
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[2/17]") != NULL && strstr(val, "ВЫКЛ") == NULL &&
+    CHECK(strstr(val, "[3/18]") != NULL && strstr(val, "ВЫКЛ") == NULL &&
               strstr(val, "ВКЛ") == NULL,
-          "T-242: Performance row5 shows [2/17]");
+          "T-242: Performance row5 shows [2/18]");
     ui_gfx_post_set_all(&g, 1);
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[17/17]") != NULL && strstr(val, "ВКЛ") == NULL,
-          "T-242: gfx row5 shows [17/17]");
+    CHECK(strstr(val, "[18/18]") != NULL && strstr(val, "ВКЛ") == NULL,
+          "T-242: gfx row5 shows [17/18]");
     ui_gfx_post_set_all(&g, 0);
     ui_gfx_clamp(&g);
     ui_gfx_set(ctx, &g);
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[0/17]") != NULL && strstr(val, "ВЫКЛ") == NULL,
-          "T-242: gfx row5 shows [0/17]");
+    CHECK(strstr(val, "[0/18]") != NULL && strstr(val, "ВЫКЛ") == NULL,
+          "T-242: gfx row5 shows [0/18]");
 
     /* RIGHT на action-строке 5 тоже открывает экран; EN-локализация. */
     (void)ui_set_lang(ctx, &st, UI_LANG_EN);
     st.pending_request = 0u;
     tap_key(ctx, &st, UI_KEY_RIGHT, 446);
-    CHECK(ui_post_screen_active(ctx) && st.focus_count == 21u,
+    CHECK(ui_post_screen_active(ctx) && st.focus_count == 22u,
           "T-242: RIGHT on row5 opens post screen");
     make_frame(&fi, 448, 1280, 720);
     CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-240: build post EN");
@@ -6486,15 +6488,15 @@ static void test_t171_post_settings_screen(void) {
               strstr(g_dl.text_buf, "Pass: optics") != NULL &&
               strstr(g_dl.text_buf, "Vignette (optics)") != NULL &&
               strstr(g_dl.text_buf, "Effect: chroma aberration") != NULL &&
-              strstr(g_dl.text_buf, "[0/17]") != NULL &&
+              strstr(g_dl.text_buf, "[0/18]") != NULL &&
               strstr(g_dl.text_buf, "OFF (0/17)") == NULL,
-          "T-242: post screen EN titles/state rendered as [0/17]");
+          "T-242: post screen EN titles/state rendered as [0/18]");
     ui_tip_hide(ctx, 0u);
     tap_key(ctx, &st, UI_KEY_BACK, 452);
     ui_settings_row_get(ctx, &st, 1, 5, val, sizeof(val), &meta);
-    CHECK(strstr(val, "[0/17]") != NULL && strstr(val, "OPEN") != NULL &&
+    CHECK(strstr(val, "[0/18]") != NULL && strstr(val, "OPEN") != NULL &&
               strstr(val, "OFF") == NULL,
-          "T-242: gfx row5 EN shows [0/17] + OPEN");
+          "T-242: gfx row5 EN shows [0/18] + OPEN");
     ui_destroy(ctx);
 }
 
