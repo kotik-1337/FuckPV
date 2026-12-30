@@ -82,18 +82,18 @@ static void test_defaults_and_presets(void) {
     static const uint8_t scales[7] = {25, 30, 35, 40, 50, 100, 125};
     static const uint8_t quals[7] = {2, 2, 2, 2, 2, 2, 2}; /* T-240: legacy = high */
     static const uint8_t passes[7] = {1, 3, 7, 7, 7, 7, 7};
-    static const uint8_t effects[7] = {0, 5, 29, 29, 61, 63, 63};
+    static const uint8_t effects[7] = {64, 69, 93, 93, 125, 127, 127};
     static const uint8_t vis[7] = {3, 3, 3, 3, 3, 0, 0};
     int i;
 
     ui_gfx_defaults(&d);
     CHECK(d.preset == 0u && d.base_preset == 0u, "defaults preset=performance");
     CHECK(d.internal_scale_pct == 25u && d.quality == 2u, "defaults scale/quality 25/high");
-    CHECK(d.post_enabled == 1u && d.post_passes == 1u && d.post_effects == 0u,
+    CHECK(d.post_enabled == 1u && d.post_passes == 1u && d.post_effects == UI_GFX_POST_FX_PROFILE,
           "T-242: defaults Performance post: derived optics only, no legacy bits");
-    CHECK(UI_GFX_POST_TOTAL == 17u && UI_GFX_FX_PCT_COUNT == 15u &&
-              ui_gfx_post_count(&d) == 2u,
-          "T-242: Performance default post 2/17 (motion blur + rolling shutter)");
+    CHECK(UI_GFX_POST_TOTAL == 18u && UI_GFX_FX_PCT_COUNT == 15u &&
+              ui_gfx_post_count(&d) == 3u && d.fx_profile_distortion == 1u,
+          "T-243: Performance default post 3/18 (profile + motion blur + rolling shutter)");
     CHECK(d.fx_pct[UI_GFX_FX_NOISE_IDX] == 0u && d.fx_pct[UI_GFX_FX_MOTION_BLUR_IDX] == 100u &&
               d.fx_pct[UI_GFX_FX_ROLLING_SHUT_IDX] == 100u &&
               d.fx_pct[UI_GFX_FX_AGC_IDX] == 0u &&
@@ -336,7 +336,7 @@ static void test_json_roundtrip_and_parse(void) {
                                   &out, err, sizeof(err)) == 0,
           "parse mismatch ok");
     CHECK(out.preset == UI_GFX_PRESET_CUSTOM && out.base_preset == 2u &&
-              out.internal_scale_pct == 50u && out.post_effects == 29u,
+              out.internal_scale_pct == 50u && out.post_effects == 93u,
           "preset != custom with mismatch -> custom base balanced");
 
     /* Clamps on parse. */
@@ -706,28 +706,28 @@ static void test_t171_post_helpers_and_json(void) {
     uint8_t i;
 
     ui_gfx_defaults(&s);
-    CHECK(UI_GFX_POST_TOTAL == 17u, "T-242: post toggle total N=17");
-    CHECK(ui_gfx_post_count(&s) == 2u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL,
-          "T-242: Performance defaults = [2/17]");
+    CHECK(UI_GFX_POST_TOTAL == 18u, "T-243: post toggle total N=18");
+    CHECK(ui_gfx_post_count(&s) == 3u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL,
+          "T-243: Performance defaults = [3/18]");
     ui_gfx_post_set_all(&s, 1);
-    CHECK(ui_gfx_post_count(&s) == 17u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_ON &&
+    CHECK(ui_gfx_post_count(&s) == 18u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_ON &&
               s.post_enabled == 1u && s.post_passes == UI_GFX_POST_PASS_ALL &&
               s.post_effects == UI_GFX_POST_FX_ALL,
-          "T-242: set_all ON enables all 17 and derives all passes");
+          "T-243: set_all ON enables all 18 and derives all passes");
     for (i = 0u; i < UI_GFX_POST_TOTAL; i++) {
-        CHECK(ui_gfx_post_item_get(&s, i) == 1, "T-242: all 17 items on");
+        CHECK(ui_gfx_post_item_get(&s, i) == 1, "T-243: all 18 items on");
         CHECK(ui_gfx_post_item_key(i)[0] != '\0', "T-242: item title key");
     }
     for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
         CHECK(s.fx_pct[i] == 100u, "T-242: set_all ON sets pct 100");
-    CHECK(ui_gfx_post_item_numeric(7u) && ui_gfx_post_item_pct(&s, 7u) == 100u &&
-              !ui_gfx_post_item_numeric(15u) && !ui_gfx_post_item_numeric(16u),
+    CHECK(ui_gfx_post_item_numeric(8u) && ui_gfx_post_item_pct(&s, 8u) == 100u &&
+              !ui_gfx_post_item_numeric(0u) && !ui_gfx_post_item_numeric(16u) && !ui_gfx_post_item_numeric(17u),
           "T-242: numeric/bool item classification (crt/dither bool)");
     ui_gfx_post_set_all(&s, 0);
     ui_gfx_clamp(&s);
     CHECK(ui_gfx_post_count(&s) == 0u && ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_OFF &&
               s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
-          "T-242: set_all OFF disables all 17 and clears masks");
+          "T-243: set_all OFF disables all 18 and clears masks");
     for (i = 0u; i < UI_GFX_FX_PCT_COUNT; i++)
         CHECK(s.fx_pct[i] == 0u, "T-242: set_all OFF clears pct");
 
@@ -755,25 +755,25 @@ static void test_t171_post_helpers_and_json(void) {
      * активным и включает производный проход своей группы. */
     ui_gfx_post_set_all(&s, 0);
     ui_gfx_clamp(&s);
-    ui_gfx_post_item_toggle(&s, 15u); /* crt (bool, грейд) */
+    ui_gfx_post_item_toggle(&s, 16u); /* crt (bool, грейд) */
     CHECK(s.post_enabled == 1u && ui_gfx_post_count(&s) == 1u &&
               ui_gfx_post_master_state(&s) == UI_GFX_POST_MASTER_PARTIAL && s.quality == 2u &&
               s.post_passes == UI_GFX_POST_PASS_GRADE,
           "T-242: individual CRT toggle activates master, [1/17], derived grade pass");
     ui_gfx_normalize(&s);
     CHECK(s.preset == UI_GFX_PRESET_CUSTOM, "T-242: post edit -> Custom");
-    ui_gfx_post_item_toggle(&s, 15u);
+    ui_gfx_post_item_toggle(&s, 16u);
     CHECK(s.post_enabled == 0u && s.post_passes == 0u && s.post_effects == 0u,
           "T-242: last individual off -> master OFF/NO_POST");
     /* Числовой эффект: toggle -> 100 %, повторный -> ВЫКЛ; pct_set(0) выкл. */
-    ui_gfx_post_item_toggle(&s, 7u); /* noise (VTX) */
-    CHECK(s.post_enabled == 1u && ui_gfx_post_item_pct(&s, 7u) == 100u &&
+    ui_gfx_post_item_toggle(&s, 8u); /* noise (VTX) */
+    CHECK(s.post_enabled == 1u && ui_gfx_post_item_pct(&s, 8u) == 100u &&
               s.fx_pct[UI_GFX_FX_NOISE_IDX] == 100u && ui_gfx_post_count(&s) == 1u &&
               s.post_passes == UI_GFX_POST_PASS_VTX,
           "T-242: numeric noise toggle -> 100% ON, derived VTX pass");
-    ui_gfx_post_item_pct_set(&s, 7u, 175u);
-    CHECK(ui_gfx_post_item_pct(&s, 7u) == 175u, "T-242: numeric pct set 175");
-    ui_gfx_post_item_toggle(&s, 7u);
+    ui_gfx_post_item_pct_set(&s, 8u, 175u);
+    CHECK(ui_gfx_post_item_pct(&s, 8u) == 175u, "T-242: numeric pct set 175");
+    ui_gfx_post_item_toggle(&s, 8u);
     CHECK(s.fx_pct[UI_GFX_FX_NOISE_IDX] == 0u && s.post_enabled == 0u &&
               s.post_passes == 0u,
           "T-242: numeric noise toggle -> OFF, pass cleared");
@@ -787,7 +787,7 @@ static void test_t171_post_helpers_and_json(void) {
               s.fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] == 100u &&
               s.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX),
           "T-242: legacy VIGNETTE bit -> both vignettes 100, both passes derived");
-    ui_gfx_post_item_pct_set(&s, 0u, 0u); /* lens vignette off */
+    ui_gfx_post_item_pct_set(&s, 1u, 0u); /* lens vignette off */
     CHECK(s.fx_pct[UI_GFX_FX_VIGNETTE_IDX] == 100u &&
               s.post_passes == UI_GFX_POST_PASS_VTX &&
               (s.post_effects & UI_GFX_POST_FX_VIGNETTE) != 0u,
@@ -797,30 +797,30 @@ static void test_t171_post_helpers_and_json(void) {
      * шум 50 % — VTX), проходы производные optics+vtx. */
     ui_gfx_defaults(&s);
     ui_gfx_post_set_all(&s, 0);
-    ui_gfx_post_item_toggle(&s, 0u); /* lens vignette */
-    ui_gfx_post_item_toggle(&s, 1u); /* ca */
-    ui_gfx_post_item_pct_set(&s, 7u, 50u); /* noise */
+    ui_gfx_post_item_toggle(&s, 1u); /* lens vignette */
+    ui_gfx_post_item_toggle(&s, 2u); /* ca */
+    ui_gfx_post_item_pct_set(&s, 8u, 50u); /* noise */
     ui_gfx_normalize(&s);
-    CHECK(ui_gfx_post_count(&s) == 3u && s.post_enabled == 1u &&
+    CHECK(ui_gfx_post_count(&s) == 3u && s.post_enabled == 1u && s.fx_profile_distortion == 0u &&
               s.fx_pct[UI_GFX_FX_CA_IDX] == 100u &&
               s.fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] == 100u &&
               s.fx_pct[UI_GFX_FX_NOISE_IDX] == 50u &&
               s.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
               s.post_effects == (UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_CA),
-          "T-242: partial [3/17] setup with derived passes");
+          "T-243: partial [3/18] setup with derived passes");
     CHECK(app_graphics_build_json(&s, buf, sizeof(buf), &len) == 0, "T-242: build json");
     CHECK(strstr(buf, "\"post_enabled\": true") != NULL, "T-242: json post_enabled true");
     CHECK(strstr(buf, "\"post_optics\": true") != NULL &&
               strstr(buf, "\"post_vtx\": true") != NULL &&
               strstr(buf, "\"post_grade\": false") != NULL &&
-              strstr(buf, "\"fx_agc\": false") != NULL && strstr(buf, "\"fx_ca\": true") != NULL &&
+              strstr(buf, "\"fx_agc\": false") != NULL && strstr(buf, "\"fx_profile_distortion\": false") != NULL && strstr(buf, "\"fx_ca\": true") != NULL &&
               strstr(buf, "\"fx_vignette\": true") != NULL &&
               strstr(buf, "\"fx_ca_pct\": 100") != NULL &&
               strstr(buf, "\"fx_lens_vignette_pct\": 100") != NULL &&
               strstr(buf, "\"fx_vignette_pct\": 0") != NULL &&
               strstr(buf, "\"fx_noise_pct\": 50") != NULL &&
               strstr(buf, "\"quality\": \"high\"") != NULL,
-          "T-242: json individual fields + both vignettes pct + high quality");
+          "T-243: json individual fields + profile + both vignettes pct + high quality");
     memset(&out, 0, sizeof(out));
     err[0] = '\0';
     CHECK(app_graphics_parse_json(buf, &out, err, sizeof(err)) == 0, "T-242: parse json");
@@ -828,9 +828,9 @@ static void test_t171_post_helpers_and_json(void) {
               out.post_passes == (UI_GFX_POST_PASS_OPTICS | UI_GFX_POST_PASS_VTX) &&
               out.post_effects == (UI_GFX_POST_FX_VIGNETTE | UI_GFX_POST_FX_CA) &&
               out.fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] == 100u &&
-              out.fx_pct[UI_GFX_FX_NOISE_IDX] == 50u && ui_gfx_post_count(&out) == 3u &&
+              out.fx_pct[UI_GFX_FX_NOISE_IDX] == 50u && ui_gfx_post_count(&out) == 3u && out.fx_profile_distortion == 0u &&
               out.quality == 2u,
-          "T-242: json roundtrip preserves partial [3/17] and fixed high");
+          "T-243: json roundtrip preserves partial [3/18] and fixed high");
     CHECK(preset_fields_eq(&out, &s), "T-242: roundtrip preset fields equal");
 
     /* JSON: post_enabled=false с включёнными элементами -> эффективно 0/17. */
@@ -841,7 +841,7 @@ static void test_t171_post_helpers_and_json(void) {
           "T-242: parse master-off json");
     CHECK(out.post_enabled == 0u && out.post_passes == 0u && out.post_effects == 0u &&
               ui_gfx_post_count(&out) == 0u && out.fx_pct[UI_GFX_FX_NOISE_IDX] == 0u,
-          "T-242: master-off json canonicalized to 0/17");
+          "T-243: master-off json canonicalized to 0/18");
 
     /* Совместимость старых JSON: quality low/medium игнорируется (high);
      * старые bool fx_* без *_pct задают 0/100; новые *_pct имеют приоритет;

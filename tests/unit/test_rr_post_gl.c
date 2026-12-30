@@ -1685,8 +1685,8 @@ int main(int argc, char** argv) {
         memset(&vst, 0, sizeof(vst));
         vst.struct_size = (uint32_t)sizeof(vst);
         rr_get_stats(&vst);
-        CHECK(vst.draw_calls == 5u && vst.batches == 5u,
-              "t116 contrast adds no fullscreen pass");
+        CHECK(vst.draw_calls == 6u && vst.batches == 6u,
+              "t243 visibility contrast adds independent pre-pass");
         post_image_diff(pix_a, pix_b, &changed, &sum);
         CHECK(changed > 1000 && sum > changed * 2,
               "t116 contrast changes a meaningful pixel area");

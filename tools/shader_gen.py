@@ -67,6 +67,8 @@ DEFINE_BITS = {
     "RR_VIS_PRESHARP": 1 << 19,
     # T-118 post_grade without the runtime OSD composite branch.
     "RR_GRADE_NO_OSD": 1 << 20,
+    # T-243 post_optics without lens-profile distortion / border falloff.
+    "RR_NO_DISTORTION": 1 << 21,
 }
 
 # Material flag bits shared with src/render/rr_shader.h / shaders/README.md §5.

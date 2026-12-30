@@ -12,11 +12,11 @@
 //
 // T-083 / ADR-036: variant RR_MOTION adds 4 scene taps along the NDC motion
 // vector (u_motion) before OSD burn-in; base/no_ca stay identical to T-081.
-// T-116 / RESEARCH-09 §13: compile-time visibility prep (RR_VIS_CONTRAST,
-// RR_VIS_PRESHARP) runs on the internal RT before OSD burn-in and the
-// bilinear upscale; no runtime branches in the selected variants.
+// T-243: variant RR_NO_DISTORTION skips the lens LUT/distortion and border
+// falloff (UV unchanged, border=1) while keeping lens vignette, CA and motion
+// blur. Visibility prep lives in the independent pre_visibility pass.
 // Geometry: one quad, 2 triangles, attribute a_pos vec2 in [-1,1].
-// Uniform budget: VS 0 vec4, FS 4 vec4 (motion/visibility) + 2 samplers. Varyings: 1.
+// Uniform budget: VS 0 vec4, FS 4 vec4 (motion) + 2 samplers. Varyings: 1.
 
 attribute vec2 a_pos;
 
@@ -45,9 +45,6 @@ uniform vec4 u_aspect;  // x: aspect (w/h), y: unused, z: border softness, w: un
 #ifdef RR_MOTION
 uniform vec4 u_motion;  // xy: NDC motion vector over one exposure (T-083)
 #endif
-#if defined(RR_VIS_CONTRAST) || defined(RR_VIS_PRESHARP)
-uniform vec4 u_vis;     // x: contrast strength, y: presharp strength, zw: 1/RT size (T-116)
-#endif
 
 varying vec2 v_uv;
 
@@ -58,9 +55,13 @@ void main() {
     vec2 n = p / rmax;
     float rd = length(n);
 
+#ifdef RR_NO_DISTORTION
+    vec2 uv = v_uv;
+#else
     float ru = texture2D(u_lens_lut, vec2(rd, 0.5)).r;
     vec2 dir = n / max(rd, 0.0001);
     vec2 uv = 0.5 + (dir * ru) * rmax / vec2(u_aspect.x, 1.0);
+#endif
 
     // Radial chromatic aberration: R outward, B inward.
 #ifdef RR_NO_CA
@@ -86,28 +87,13 @@ void main() {
     }
 #endif
 
-#if defined(RR_VIS_CONTRAST) || defined(RR_VIS_PRESHARP)
-    // T-116 visibility prep at internal RT resolution, before OSD burn-in
-    // and before the bilinear upscale in post_grade. 5-tap unsharp uses the
-    // center + four source-texel neighbours; contrast is around mid-grey.
-#ifdef RR_VIS_PRESHARP
-    {
-        vec2 tx = u_vis.zw;
-        vec3 nb = texture2D(u_scene, uv + vec2(tx.x, 0.0)).rgb
-                + texture2D(u_scene, uv - vec2(tx.x, 0.0)).rgb
-                + texture2D(u_scene, uv + vec2(0.0, tx.y)).rgb
-                + texture2D(u_scene, uv - vec2(0.0, tx.y)).rgb;
-        c0 = c0 + (c0 - nb * 0.25) * (0.5 * u_vis.y);
-    }
-#endif
-#ifdef RR_VIS_CONTRAST
-    c0 = (c0 - 0.5) * (1.0 + 0.08 * u_vis.x) + 0.5;
-#endif
-#endif
-
     // Vignette + hard border falloff for pixels pushed outside the source.
+#ifdef RR_NO_DISTORTION
+    float border = 1.0;
+#else
     vec2 e = abs(v_uv - 0.5) * 2.0;
     float border = 1.0 - smoothstep(0.985, 1.0, max(e.x, e.y));
+#endif
     float v = (1.0 - u_lens.y * rd * rd) * border;
 
     gl_FragColor = vec4(clamp(c0, 0.0, 1.0) * v, 1.0);

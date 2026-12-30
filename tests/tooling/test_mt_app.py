@@ -390,7 +390,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_custom") == "0" and
               extract_field(basic_out, "gfx_scale") == "25" and
               extract_field(basic_out, "gfx_passes") == "1" and
-              extract_field(basic_out, "gfx_effects") == "0" and
+              extract_field(basic_out, "gfx_effects") == "64" and
               extract_field(basic_out, "gfx_visibility") == "contrast_presharp" and
               extract_field(basic_out, "gfx_scanlines") == "0" and
               extract_field(basic_out, "gfx_crt") == "0",

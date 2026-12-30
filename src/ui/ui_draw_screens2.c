@@ -103,8 +103,8 @@ const char *ui_post_row_title_key(uint16_t row) {
     return "";
 }
 
-/* T-241/T-242: строка состояния постобработки — всегда [x/17] (17 настроек-
- * эффектов, без проходов и без слов ВКЛ/ВЫКЛ). */
+/* T-241/T-242/T-243: строка состояния постобработки — всегда [x/18] (18
+ * настроек-эффектов, без проходов и без слов ВКЛ/ВЫКЛ). */
 static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
     uint8_t n = ui_gfx_post_count(&ctx->gfx);
     if (buf && cap > 0u)
@@ -113,7 +113,7 @@ static void ui_post_state_str(const struct ui_ctx *ctx, char *buf, size_t cap) {
         return;
     ui_s2_cat(buf, cap, "[");
     ui_s2_cat_int(buf, cap, (int32_t)n);
-    ui_s2_cat(buf, cap, "/17]");
+    ui_s2_cat(buf, cap, "/18]");
 }
 
 static void ui_s2_cat_tenths(char *buf, size_t cap, float v) {
@@ -276,8 +276,8 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             break;
         }
         break;
-    case 6: /* T-240/T-241/T-242: отдельный экран «Постобработка» (21 строка:
-             * master + 3 прохода + 17 настроек). */
+    case 6: /* T-240/T-241/T-242/T-243: отдельный экран «Постобработка» (22 строки:
+             * master + 3 прохода + 18 настроек). */
         meta->arrows = 1;
         if (row >= (uint16_t)UI_POST_ROW_COUNT) {
             meta->arrows = 0;

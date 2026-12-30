@@ -918,3 +918,12 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
   аналоговая виньетка VTX 0; Performance `post_grade=false`, `gfx_passes=1`;
   live apply и загрузка согласованы). `docs/STATUS.md` и
   `docs/ORCHESTRATOR_LOG.md` не изменялись.
+
+
+## T-243 (2026-12-30)
+
+- В группе «Оптика» добавлена булева настройка «Профиль камеры (дисторсия)» / "Camera profile (distortion)" (`fx_profile_distortion`, по умолчанию ВКЛ); управляет только дисторсией из профиля P1–P5 и border falloff в `post_optics`, не меняет FOV и остальные эффекты.
+- Счётчики: 18 настроек (оптика 4 + VTX 11 + грейд 2 + rolling shutter 1), мастер `[x/18]`, `UI_POST_ROW_COUNT = 22`.
+- Порядок строк: 0 master; 1 проход оптика; 2 профиль камеры (дисторсия); 3 виньетка (оптика); 4 CA; 5 motion blur; 6 rolling shutter; 7 проход VTX; 8 AGC; 9 виньетка (VTX); 10 насыщенность; 11 шум; 12 снег; 13 chroma bleed; 14 ringing; 15 ghost; 16 sync; 17 грязь; 18 интерлейс; 19 проход грейд; 20 CRT; 21 дизеринг.
+- JSON: поле `fx_profile_distortion` + legacy-бит `UI_GFX_POST_FX_PROFILE` (bit 6) в `post_effects`; старый JSON без поля берёт значение из `post_optics`.
+- Visibility prep вынесен в самостоятельный pre-pass `pre_visibility` до всех пост-проходов и до реалистичного OSD; работает при 25–99 % internal scale и включённом мастере независимо от `post_optics` и маски проходов; при native 100 %/SSAA — no-op.

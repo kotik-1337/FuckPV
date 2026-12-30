@@ -187,10 +187,10 @@ Performance (T-114) и использует независимые поля `192
 ### Счётчик постобработки `post x/N`
 
 Постобработка в плане, `--list`, `--dry-run`, консоли, полных логах и README
-представляется счётчиком **`post x/N`** (как в UI T-242, например `post 2/17`),
+представляется счётчиком **`post x/N`** (как в UI T-242, например `post 3/18`),
 а не парой on/off:
 
-- **N = 17** — общее число настроек-эффектов постобработки (1:1 с экраном UI
+- **N = 18** — общее число настроек-эффектов постобработки (1:1 с экраном UI
   T-242; проходы в счётчик мастера НЕ входят): оптика 3 (линзовая виньетка
   `fx_lens_vignette_pct`, `fx_ca_pct`, `fx_motion_blur_pct`), VTX 11
   (аналоговая виньетка `fx_vignette_pct`, `fx_agc_pct`, `fx_saturation_pct`,
@@ -204,11 +204,11 @@ Performance (T-114) и использует независимые поля `192
   bool `true`). Проходы (`post_optics`, `post_vtx`, `post_grade`) — групповые
   переключатели и в `x` не считаются.
 - Базовый профиль Performance (T-242: без VTX-эффектов): motion blur 100 % и
-  rolling shutter 100 % → **`post 2/17`**; `post_enabled=false` →
-  **`post 0/17`**; все 17 включены → **`post 17/17`**.
-- В minor-наборах: `light` — **`post 1/17`** (только major motion blur 100 %),
-  `medium` — **`post 2/17`** (Performance), `heavy` (все минорные эффекты на
-  200 % + dither) — **`post 16/17`** (CRT остаётся major-измерением).
+  rolling shutter 100 % → **`post 3/18`**; `post_enabled=false` →
+  **`post 0/18`**; все 18 включены → **`post 18/18`**.
+- В minor-наборах: `light` — **`post 1/18`** (только major motion blur 100 %),
+  `medium` — **`post 3/18`** (Performance), `heavy` (все минорные эффекты на
+  200 % + dither) — **`post 17/18`** (CRT остаётся major-измерением).
 - Формула также сохранена в `plan.json` (`post_formula`, `post_toggle_fields`,
   `post_toggle_total`, `base_post_label`, `post_label_counts`), а у каждой
   конфигурации/строки прогона есть derived-поля `post_enabled_count`,
@@ -229,7 +229,7 @@ Performance (T-114) и использует независимые поля `192
 | `internal_scale_pct` | 25, 50, 125 | Квадратично меняет число пикселей рендера/пост-проходов (25% — Performance, 125% — SSAA True); главный рычаг FPS по T-117/research 09 |
 | `resolution` | 1280x720, 1366x768, 1600x900, 1920x1080 | Размер выходного кадра и стоимость финального композита/UI/OSD; набор PO для T-122 (1080p — цель). Приложение также поддерживает 2560x1440 (индекс 3), но в матрицу бенчмарка по умолчанию он не входит; 1366x768 — индекс 4 |
 | `window_mode` | window, borderless, fullscreen | Present-налог окна (до ~9–13 мс на 9600 GT по research 09 §4.3) и путь swap |
-| `post_enabled` | `post 2/17` (true), `post 0/17` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/17`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
+| `post_enabled` | `post 3/18` (true), `post 0/18` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/18`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
 | `post_optics` | true, false | Проход `post_optics` (оптика/visibility prep), отдельная стоимость на кадр (T-115/T-116) |
 | `post_vtx` | true, false | Проход `post_vtx` (FPV-эффекты/виньетка/CRT/AGC), крупная доля пост-стоимости (T-115/T-118) |
 | `post_grade` | true, false | Финальный `post_grade`/fused-композит и апскейл (T-115/T-118) |
@@ -374,7 +374,7 @@ stdout/stderr не сохраняются.
    `visibility_contrast_strength`, `visibility_presharp_strength`, `osd`,
    `hud`, `osd_mode`, `hud_scale_pct`, `osd_alpha_pct`, `camera_profile`,
    `camera_fov_deg`, `camera_tilt_deg`, `resolution`, `window_mode`
-   (`vsync` не включается — он всегда 0). Счётчик `post x/17` выводится в
+   (`vsync` не включается — он всегда 0). Счётчик `post x/18` выводится в
    `--list`, `--dry-run`, консоли и полных логах, а в `runs_short.csv`
    остаются исходные поля `post_enabled`/`post_*`/`fx_*`/`fx_*_pct`; `quality`
    всегда `high` (legacy);
@@ -450,8 +450,8 @@ minor-наборов, комментариев и любого другого т
   `error_tag` (`MT-E-...`), `error`;
 - `settings` — полный снимок применённых настроек (все 40 полей), `cli_overrides`
   — значения, переданные в CLI, `command` — полная команда запуска;
-- derived-поля счётчика постобработки: `post_enabled_count`, `post_total` (17),
-  `post_label` (`post x/17`, например `post 2/17`);
+- derived-поля счётчика постобработки: `post_enabled_count`, `post_total` (18),
+  `post_label` (`post x/18`, например `post 3/18`);
 - `metrics`: `frames`, `profile_frames`, `mean_ms`, `median_ms`, `p95_ms`,
   `p99_ms`, `min_ms`, `max_ms`, `fps_mean`, `fps_median`, `fps_p95`,
   `fps_p99`, `fps_min` (= 1000 / `max_ms`), `fps_max` (= 1000 / `min_ms`),

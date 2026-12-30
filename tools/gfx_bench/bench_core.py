@@ -87,6 +87,7 @@ BASE_SETTINGS = {
     "internal_scale_pct": 25,
     "quality": "high",
     "post_enabled": True,
+    "fx_profile_distortion": True,
     "post_optics": True,
     "post_vtx": False,
     "post_grade": False,
@@ -131,6 +132,7 @@ SNAPSHOT_FIELDS = (
     "internal_scale_pct",
     "quality",
     "post_enabled",
+    "fx_profile_distortion",
     "post_optics",
     "post_vtx",
     "post_grade",
@@ -175,6 +177,7 @@ POST_FX_BITS = (
     ("fx_dither", 8),
     ("fx_saturation", 16),
     ("fx_ca", 32),
+    ("fx_profile_distortion", 64),
 )
 POST_PASS_MASK_ALL = sum(bit for _, bit in POST_PASS_BITS)
 POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
@@ -185,6 +188,7 @@ POST_FX_MASK_ALL = sum(bit for _, bit in POST_FX_BITS)
 # счётчик мастера НЕ входят. 15 численных 0..300 % (0 = ВЫКЛ). FREEZE не
 # реализован и не входит в список. post_enabled — master: при false счётчик 0.
 POST_TOGGLE_FIELDS = (
+    "fx_profile_distortion",
     "fx_lens_vignette_pct",
     "fx_ca_pct",
     "fx_motion_blur_pct",
@@ -206,7 +210,7 @@ POST_TOGGLE_FIELDS = (
 POST_TOGGLE_TOTAL = len(POST_TOGGLE_FIELDS)
 POST_COUNT_FORMULA = (
     f"post x/{POST_TOGGLE_TOTAL}: post_enabled=false -> x=0; post_enabled=true -> "
-    "x = число активных среди 17 настроек-эффектов: оптика 3 (fx_lens_vignette_pct, "
+    "x = число активных среди 18 настроек-эффектов: оптика 4 (fx_profile_distortion, "
     "fx_ca_pct, fx_motion_blur_pct), VTX 11 (fx_vignette_pct, fx_agc_pct, "
     "fx_saturation_pct, fx_noise_pct, fx_snow_pct, fx_chroma_pct, fx_ringing_pct, "
     "fx_ghost_pct, fx_sync_pct, fx_dirt_pct, fx_interlace_pct), грейд 2 (fx_crt, "
@@ -258,6 +262,7 @@ MINOR_BUNDLES = {
             "fx_dither": False,
             "fx_saturation": False,
             "fx_ca": False,
+            "fx_profile_distortion": False,
             "fx_agc_pct": 0,
             "fx_vignette_pct": 0,
             "fx_lens_vignette_pct": 0,
@@ -302,6 +307,7 @@ MINOR_BUNDLES = {
             "fx_dither": False,
             "fx_saturation": False,
             "fx_ca": False,
+            "fx_profile_distortion": True,
             "fx_agc_pct": 0,
             "fx_vignette_pct": 0,
             "fx_lens_vignette_pct": 0,
@@ -346,6 +352,7 @@ MINOR_BUNDLES = {
             "fx_dither": True,
             "fx_saturation": True,
             "fx_ca": True,
+            "fx_profile_distortion": True,
             "fx_agc_pct": 200,
             "fx_vignette_pct": 200,
             "fx_lens_vignette_pct": 200,
@@ -505,6 +512,7 @@ def validate_settings(settings: dict) -> None:
         raise ValueError(f"bad quality: {settings['quality']!r} (fixed 'high')")
     for key in (
         "post_enabled",
+        "fx_profile_distortion",
         "post_optics",
         "post_vtx",
         "post_grade",
@@ -617,6 +625,7 @@ def settings_graphics_document(settings: dict) -> dict:
         "fx_dither": bool(s["fx_dither"]),
         "fx_saturation": bool(s["fx_saturation"]),
         "fx_ca": bool(s["fx_ca"]),
+        "fx_profile_distortion": bool(s["fx_profile_distortion"]),
     }
     for key in FX_PCT_FIELDS:
         doc_settings[key] = int(s[key])

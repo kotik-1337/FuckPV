@@ -3753,3 +3753,10 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
   `post_vtx` по-прежнему задаётся `fx_vignette_pct` через `mt_vl_post_strength`.
 - Тесты: `tests/unit/test_rr_core.c` — default 1.0, reset, 0/100/300 %
   (MEDIUM база 0.20 → 0/0.20/0.60, кламп сверху до 3.0), отрицательное → 0.
+
+
+## T-243 (2026-12-30)
+
+- `post_optics`: внутренний бит `RR__POST_FX_PROFILE` и compile-time вариант `RR_NO_DISTORTION` — при выключенном профиле UV без искажения, border=1, LUT не сэмплируется; линзовая виньетка/CA/motion blur сохраняются. При включённом профиле поведение бит-в-бит прежнее.
+- `pre_visibility`: отдельный независимый pre-pass (варианты `contrast`, `presharp`, `contrast_presharp`) на внутреннем RT до пост-проходов и до реалистичного OSD; активен при 25–99 %, включённом visibility и мастере поста; не зависит от `post_optics`/маски проходов; при выключенном visibility лишних аллокаций и проходов нет, NO_POST bit-exact.
+- Материал `shaders/src/post_optics.glsl` больше не содержит `u_vis`/visibility-вариантов; `shaders/variants.json` — 15 программ / 57 вариантов, включая `pre_visibility` и `RR_NO_DISTORTION`.

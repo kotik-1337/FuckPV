@@ -278,6 +278,9 @@ int app_graphics_build_json(const ui_gfx_settings *s, char *buf, size_t cap, siz
     if (ag_append_fmt_s(buf, cap, &pos, "    \"post_enabled\": %s,\n",
                         c.post_enabled ? "true" : "false") != 0)
         return -1;
+    if (ag_append_fmt_s(buf, cap, &pos, "    \"fx_profile_distortion\": %s,\n",
+                        c.fx_profile_distortion ? "true" : "false") != 0)
+        return -1;
     if (ag_append_fmt_s(buf, cap, &pos, "    \"post_optics\": %s,\n",
                         (c.post_passes & UI_GFX_POST_PASS_OPTICS) ? "true" : "false") != 0)
         return -1;
@@ -441,6 +444,18 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
             s->post_passes |= (uint8_t)UI_GFX_POST_PASS_OPTICS;
         else
             s->post_passes &= (uint8_t)(UI_GFX_POST_PASS_ALL & ~UI_GFX_POST_PASS_OPTICS);
+    }
+    /* T-243: новое bool-поле fx_profile_distortion; для старого JSON без него
+     * значение берётся из старого post_optics (или legacy-бита PROFILE в
+     * post_effects при его наличии). Новый JSON пишет поле явно. */
+    if (ag_get_bool(obj, "fx_profile_distortion", &v)) {
+        s->fx_profile_distortion = v ? 1u : 0u;
+    } else if (ag_find_key(obj, "post_optics") != NULL) {
+        int po = 0;
+        if (ag_get_bool(obj, "post_optics", &po))
+            s->fx_profile_distortion = po ? 1u : 0u;
+    } else if (ag_get_int(obj, "post_effects", &v)) {
+        s->fx_profile_distortion = (v & (int)UI_GFX_POST_FX_PROFILE) ? 1u : 0u;
     }
     if (ag_get_bool(obj, "post_vtx", &v)) {
         if (v)
