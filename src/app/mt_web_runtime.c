@@ -12,6 +12,7 @@
 #include "app_ui_assets.h"
 #include "app_web_storage.h"
 #include "mt_api/camera.h"
+#include "mt_api/core_math.h"
 #include "mt_api/core_physics.h"
 #include "mt_api/fc_sitl.h"
 #include "mt_api/mt_platform.h"
@@ -213,7 +214,7 @@ static void rt_build_rr_camera(rr_camera *cam, const mt_cam_view *v, const mt_le
     float fov = (v->hfov_deg > 1.0f && v->hfov_deg < 179.0f) ? v->hfov_deg
                                                               : MT_CAM_HFOV_DEFAULT_DEG;
     float fovx = fov * (MT_WEB_PI / 180.0f);
-    float fy = 1.0f / tanf(fovx * 0.5f);
+    float fy = 1.0f / mt_tan(fovx * 0.5f);
     mt_vec3 fwd_local;
     mt_vec3 fwd;
     memset(cam, 0, sizeof(*cam));
@@ -316,6 +317,21 @@ static int rt_json_read_string(const char *json, size_t len, size_t *pos,
     return 0;
 }
 
+/* Безопасное копирование строки с гарантированным завершением '\0' и
+ * усечением по ёмкости приёмника (без предупреждений format-truncation). */
+static void rt_copy_str(char *dst, size_t cap, const char *src) {
+    size_t n = 0u;
+    if (!dst || cap == 0u)
+        return;
+    if (src) {
+        while (n + 1u < cap && src[n]) {
+            dst[n] = src[n];
+            n++;
+        }
+    }
+    dst[n] = '\0';
+}
+
 /* Имя и класс пресета из корневых полей JSON (name/class). */
 static void rt_preset_meta_from_json(const char *json, size_t len,
                                      char *name, size_t name_cap,
@@ -344,9 +360,9 @@ static void rt_preset_meta_from_json(const char *json, size_t len,
                     char val[256];
                     if (rt_json_read_string(json, len, &p, val, sizeof(val))) {
                         if (name && name_cap && strcmp(key, "name") == 0)
-                            snprintf(name, name_cap, "%s", val);
+                            rt_copy_str(name, name_cap, val);
                         else if (sub && sub_cap && strcmp(key, "class") == 0)
-                            snprintf(sub, sub_cap, "%s", val);
+                            rt_copy_str(sub, sub_cap, val);
                     }
                 }
             }
