@@ -1,0 +1,518 @@
+{
+  "baseline": {
+    "authority": {
+      "alpha_req_rad_s2": [
+        14433.872914,
+        13857.914261,
+        11030.480873
+      ],
+      "max_ratio": 51.352507,
+      "per_axis_ratio": [
+        14.338165,
+        13.766026,
+        51.352507
+      ]
+    },
+    "holdout": {
+      "available": false
+    },
+    "train": {
+      "available": false
+    },
+    "validation": {
+      "available": false
+    },
+    "validation_summary": {
+      "available": false,
+      "current_peak_a": null,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": true,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.0,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 0.0,
+      "sag_p99_v": null,
+      "settle_ms": 0.0,
+      "step_os_pct": 0.0,
+      "top_sat_frac": 0.0,
+      "top_sat_high_frac": 0.0,
+      "tracking_corr_min": null,
+      "tracking_rms_dps": 0.0
+    }
+  },
+  "constraints": {
+    "conservative_mode": true,
+    "descriptor_conflicts": [],
+    "hard_constraint_profile": {
+      "current_peak_factor": 1.02,
+      "hf_rms_growth_db": 3.0,
+      "iterm_near_limit_max_frac": 0.005,
+      "overflow_new_max": 0,
+      "pid_sum_near_limit_max_frac": 0.001,
+      "sag_factor": 1.1,
+      "top_sat_growth_max": 0.0,
+      "tracking_corr_drop_max": 0.01
+    }
+  },
+  "criteria": {
+    "P0_data": {
+      "conflicts": [],
+      "conservative_mode": true,
+      "descriptor_level": "L2",
+      "passed": false,
+      "reasons": [
+        "valid_sessions<3",
+        "missing_role:train",
+        "missing_role:validation",
+        "missing_role:holdout",
+        "role_metrics_unavailable"
+      ],
+      "roles_present": [],
+      "valid_sessions": 1
+    },
+    "P1_tool_determinism": {
+      "algorithm_version": "pid_algorithm_v2",
+      "detector_version": "pid_detectors_v2.1",
+      "passed": true,
+      "reasons": []
+    },
+    "P2_hard_constraints": {
+      "holdout_fails": [
+        {
+          "candidate": 156.46137,
+          "code": "H4_current_limit",
+          "limit": 117.0
+        }
+      ],
+      "passed": false,
+      "validation_fails": [
+        {
+          "candidate": 156.46137,
+          "code": "H4_current_limit",
+          "limit": 117.0
+        }
+      ]
+    },
+    "P3_improvement": {
+      "delta_required": 0.02,
+      "j_baseline_val": 6.9,
+      "j_candidate_val": 6.9,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "j_improvement_insufficient",
+        "low_sample"
+      ]
+    },
+    "P4_holdout": {
+      "j_baseline_holdout": 6.9,
+      "j_candidate_holdout": 6.9,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "holdout_low_sample"
+      ]
+    },
+    "P5_generalization": {
+      "passed": false,
+      "reasons": [
+        "not_evaluated"
+      ]
+    },
+    "P6_integration": {
+      "note": "fc_parity.c / fc_parity_bf_defaults.h sync is T-224",
+      "passed": null,
+      "status": "pending_T-224"
+    }
+  },
+  "deficits": {},
+  "descriptor": {
+    "completeness": {
+      "auto_flags": [],
+      "level": "L2",
+      "missing_l1": [],
+      "missing_l2": [],
+      "unvalidated_regime": false
+    },
+    "id": "drone_5_freestyle",
+    "label_class": "5in_freestyle_6s",
+    "label_name": "5\" Freestyle (2306 1750KV, 6S 1300 LiPo, 51466)",
+    "sha256": "87ce5a9daea7f59a33850d8bcc5c20d54c7e812c2a25fca7673d8445e7fcbedc",
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_freestyle\\descriptor.json"
+  },
+  "family_order": [
+    "filters",
+    "P_D",
+    "FF",
+    "D_MIN_TPA",
+    "I_relax",
+    "AG_yaw"
+  ],
+  "generalization": {
+    "passed": false,
+    "perturbations": [],
+    "reasons": [
+      "not_evaluated"
+    ]
+  },
+  "meta": {
+    "algorithm_version": "pid_algorithm_v2",
+    "config_digest": "072445e04b8a0938",
+    "conservative_mode": true,
+    "descriptor_version": 1,
+    "detector_version": "pid_detectors_v2.1",
+    "evaluator": "builtin",
+    "evaluator_version": "pid_offline_model_v2.1",
+    "model_log_mismatch": [
+      "no_validation_metrics"
+    ],
+    "plant_model_version": "pid_plant_v2.1",
+    "seed": 20261231
+  },
+  "plant": {
+    "alpha_max_rad_s2": [
+      1006.675012,
+      1006.675012,
+      214.799266
+    ],
+    "arm_len_m": 0.115,
+    "arms": {
+      "lever_sum_pitch_m": 0.1626,
+      "lever_sum_roll_m": 0.1626,
+      "roll": 0.115
+    },
+    "battery": {
+      "c_rate_burst": 90.0,
+      "c_rate_max": 45.0,
+      "cap_ah_cell": 1.3,
+      "cells_parallel": 1,
+      "cells_series": 6,
+      "chemistry": "lipo",
+      "i_burst_battery_a": 117.0,
+      "i_cont_battery_a": 58.5,
+      "r_total_ohm": 0.0102,
+      "r_transient_ohm": 0.0192,
+      "sag_limit_v": 10.2,
+      "v_cutoff_cell_v": 3.0,
+      "v_min_cell_v": 2.5,
+      "v_rest_pack_v": 25.2
+    },
+    "disk_loading_n_m2": 111.612868,
+    "esc_current_limit_a": 55.0,
+    "esc_total_limit_a": 220.0,
+    "estimated_fields": true,
+    "f_loop_hz": 8000.0,
+    "f_nyq_hz": 500.0,
+    "i_full_model_a": 164.341308,
+    "i_limit_burst_a": 117.0,
+    "i_limit_cont_a": 58.5,
+    "inertia_kgm2": [
+      0.0026,
+      0.0026,
+      0.0044
+    ],
+    "mass_total_kg": 0.6,
+    "motor_count": 4,
+    "prop_diameter_m": 0.12954,
+    "prop_radius_m": 0.06477,
+    "provenance": {
+      "arm_pos_m": "descriptor",
+      "inertia_kgm2": "estimate",
+      "kt": "descriptor",
+      "r_total_ohm": "descriptor",
+      "thrust": "derived_model",
+      "v_rest_v": "descriptor.ocv_v"
+    },
+    "sag_at_limit_v": 1.1934,
+    "sample_rate_hz": 1000.0,
+    "thrust_ci_factor": 1.0,
+    "thrust_source": "model_ct_cp",
+    "thrust_total_n": 64.387578,
+    "tick_rate_hz": 8000.0,
+    "twr": 10.942843,
+    "valid": true,
+    "version": "pid_plant_v2.1",
+    "warnings": [],
+    "weight_n": 5.88399
+  },
+  "profile": {
+    "baseline": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 60.0,
+      "anti_gravity_p_gain": 60.0,
+      "d_min": [
+        42.0,
+        46.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 150.0,
+      "dterm_lpf1_min_hz": 75.0,
+      "dterm_lpf2_static_hz": 150.0,
+      "ff_boost_pct": 6.0,
+      "ff_jitter_pct": 8.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 500.0,
+      "gyro_lpf1_min_hz": 250.0,
+      "gyro_lpf2_static_hz": 500.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 16.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        50.0,
+        56.0,
+        54.0
+      ],
+      "pid_ff": [
+        104.0,
+        108.0,
+        120.0
+      ],
+      "pid_i": [
+        66.0,
+        70.0,
+        16.0
+      ],
+      "pid_p": [
+        36.0,
+        38.0,
+        58.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 24.0,
+      "yaw_lpf_hz": 160.0
+    },
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_freestyle\\profile.json"
+  },
+  "provenance": {
+    "descriptor_sha256": "87ce5a9daea7f59a33850d8bcc5c20d54c7e812c2a25fca7673d8445e7fcbedc",
+    "profile_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_freestyle\\profile.json",
+    "session_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_freestyle\\sessions",
+    "sessions_manifest": [
+      {
+        "id": "20261228-123328",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "7c4c8c8a3ebcb33d"
+      }
+    ],
+    "synthetic": false
+  },
+  "report_sha256": "2885f6079cf04ca35657ffc3c03767358708d124fed30bfa7ec35151f2f615b8",
+  "schema_version": "pid_algorithm_v2",
+  "search": {
+    "accepted_steps": [],
+    "budget": 40,
+    "candidate_metrics_holdout": {
+      "available": true,
+      "bottom_sat_frac": 0.0,
+      "current_p99_a": 149.949645,
+      "current_peak_a": 156.46137,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": false,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.564844,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 25.6146,
+      "sag_p99_v": 1.189837,
+      "settle_ms": 442.0,
+      "step_os_pct": 47.8086,
+      "top_sat_frac": 0.063571,
+      "top_sat_high_frac": 0.126534,
+      "tracking_corr_min": 0.9129,
+      "tracking_rms_dps": 27.840305,
+      "vbat_min_v": 23.60409
+    },
+    "candidate_metrics_validation": {
+      "available": true,
+      "bottom_sat_frac": 0.0,
+      "current_p99_a": 149.949645,
+      "current_peak_a": 156.46137,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": false,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.564844,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 25.6146,
+      "sag_p99_v": 1.189837,
+      "settle_ms": 442.0,
+      "step_os_pct": 47.8086,
+      "top_sat_frac": 0.063571,
+      "top_sat_high_frac": 0.126534,
+      "tracking_corr_min": 0.9129,
+      "tracking_rms_dps": 27.840305,
+      "vbat_min_v": 23.60409
+    },
+    "candidate_profile": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 60.0,
+      "anti_gravity_p_gain": 60.0,
+      "d_min": [
+        42.0,
+        46.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 150.0,
+      "dterm_lpf1_min_hz": 75.0,
+      "dterm_lpf2_static_hz": 150.0,
+      "ff_boost_pct": 6.0,
+      "ff_jitter_pct": 8.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 500.0,
+      "gyro_lpf1_min_hz": 250.0,
+      "gyro_lpf2_static_hz": 500.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 16.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        50.0,
+        56.0,
+        54.0
+      ],
+      "pid_ff": [
+        104.0,
+        108.0,
+        120.0
+      ],
+      "pid_i": [
+        66.0,
+        70.0,
+        16.0
+      ],
+      "pid_p": [
+        36.0,
+        38.0,
+        58.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 24.0,
+      "yaw_lpf_hz": 160.0
+    },
+    "delta_parameters": {},
+    "evaluation_source": "offline_model:pid_offline_model_v2.1",
+    "evaluations": 32,
+    "holdout_fails": [
+      {
+        "candidate": 156.46137,
+        "code": "H4_current_limit",
+        "limit": 117.0
+      }
+    ],
+    "j_baseline_val": {
+      "regularization": 0.0,
+      "terms": {
+        "current_peak_ratio": 1.0,
+        "iterm_near_frac": 0.0,
+        "noise_hf_rms_dps": 1.0,
+        "pidsum_near_frac": 0.0,
+        "rebound_ratio_pct": 1.0,
+        "sag_v": 1.0,
+        "settle_ms": 1.0,
+        "step_os_pct": 1.0,
+        "top_sat_high_frac": 1.0,
+        "tracking_rms_dps": 1.0
+      },
+      "value": 6.9
+    },
+    "j_candidate_val": {
+      "regularization": 0.0,
+      "terms": {
+        "current_peak_ratio": 1.0,
+        "iterm_near_frac": 0.0,
+        "noise_hf_rms_dps": 1.0,
+        "pidsum_near_frac": 0.0,
+        "rebound_ratio_pct": 1.0,
+        "sag_v": 1.0,
+        "settle_ms": 1.0,
+        "step_os_pct": 1.0,
+        "top_sat_high_frac": 1.0,
+        "tracking_rms_dps": 1.0
+      },
+      "value": 6.9
+    },
+    "method": "coordinate_descent",
+    "validation_fails": [
+      {
+        "candidate": 156.46137,
+        "code": "H4_current_limit",
+        "limit": 117.0
+      }
+    ]
+  },
+  "sessions": {
+    "count": 1,
+    "items": [
+      {
+        "id": "20261228-123328",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": null,
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      }
+    ],
+    "roles": {
+      "holdout": 0,
+      "train": 0,
+      "validation": 0
+    },
+    "valid": 1,
+    "warnings": []
+  },
+  "verdict": "blocked",
+  "verdict_reasons": [
+    "hard_constraints_failed",
+    "holdout_low_sample",
+    "j_improvement_insufficient",
+    "low_sample",
+    "missing_role:holdout",
+    "missing_role:train",
+    "missing_role:validation",
+    "model_log_mismatch",
+    "not_evaluated",
+    "role_metrics_unavailable",
+    "valid_sessions<3"
+  ]
+}

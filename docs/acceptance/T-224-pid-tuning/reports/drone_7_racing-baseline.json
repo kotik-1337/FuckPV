@@ -1,0 +1,518 @@
+{
+  "baseline": {
+    "authority": {
+      "alpha_req_rad_s2": [
+        4310.963252,
+        4502.94947,
+        1134.464014
+      ],
+      "max_ratio": 5.084079,
+      "per_axis_ratio": [
+        4.867316,
+        5.084079,
+        4.66348
+      ]
+    },
+    "holdout": {
+      "available": false
+    },
+    "train": {
+      "available": false
+    },
+    "validation": {
+      "available": false
+    },
+    "validation_summary": {
+      "available": false,
+      "current_peak_a": null,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": true,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.0,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 0.0,
+      "sag_p99_v": null,
+      "settle_ms": 0.0,
+      "step_os_pct": 0.0,
+      "top_sat_frac": 0.0,
+      "top_sat_high_frac": 0.0,
+      "tracking_corr_min": null,
+      "tracking_rms_dps": 0.0
+    }
+  },
+  "constraints": {
+    "conservative_mode": true,
+    "descriptor_conflicts": [],
+    "hard_constraint_profile": {
+      "current_peak_factor": 1.02,
+      "hf_rms_growth_db": 3.0,
+      "iterm_near_limit_max_frac": 0.005,
+      "overflow_new_max": 0,
+      "pid_sum_near_limit_max_frac": 0.001,
+      "sag_factor": 1.1,
+      "top_sat_growth_max": 0.0,
+      "tracking_corr_drop_max": 0.01
+    }
+  },
+  "criteria": {
+    "P0_data": {
+      "conflicts": [],
+      "conservative_mode": true,
+      "descriptor_level": "L2",
+      "passed": false,
+      "reasons": [
+        "valid_sessions<3",
+        "missing_role:train",
+        "missing_role:validation",
+        "missing_role:holdout",
+        "role_metrics_unavailable"
+      ],
+      "roles_present": [],
+      "valid_sessions": 1
+    },
+    "P1_tool_determinism": {
+      "algorithm_version": "pid_algorithm_v2",
+      "detector_version": "pid_detectors_v2.1",
+      "passed": true,
+      "reasons": []
+    },
+    "P2_hard_constraints": {
+      "holdout_fails": [
+        {
+          "candidate": 351.23605,
+          "code": "H4_current_limit",
+          "limit": 160.0
+        }
+      ],
+      "passed": false,
+      "validation_fails": [
+        {
+          "candidate": 351.23605,
+          "code": "H4_current_limit",
+          "limit": 160.0
+        }
+      ]
+    },
+    "P3_improvement": {
+      "delta_required": 0.02,
+      "j_baseline_val": 7.6,
+      "j_candidate_val": 7.6,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "j_improvement_insufficient",
+        "low_sample"
+      ]
+    },
+    "P4_holdout": {
+      "j_baseline_holdout": 7.6,
+      "j_candidate_holdout": 7.6,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "holdout_low_sample"
+      ]
+    },
+    "P5_generalization": {
+      "passed": false,
+      "reasons": [
+        "not_evaluated"
+      ]
+    },
+    "P6_integration": {
+      "note": "fc_parity.c / fc_parity_bf_defaults.h sync is T-224",
+      "passed": null,
+      "status": "pending_T-224"
+    }
+  },
+  "deficits": {},
+  "descriptor": {
+    "completeness": {
+      "auto_flags": [],
+      "level": "L2",
+      "missing_l1": [],
+      "missing_l2": [],
+      "unvalidated_regime": false
+    },
+    "id": "drone_7_racing",
+    "label_class": "7in_racing_6s",
+    "label_name": "7\" Racing (FGD R 330mm, 2807 1500KV, 6S 2200 LiPo, 7x4x3)",
+    "sha256": "aeefe9e6836c0cdcba78e99f573d73393577d8ad788e74c4a635b9a42ae5065f",
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_7_racing\\descriptor.json"
+  },
+  "family_order": [
+    "filters",
+    "P_D",
+    "FF",
+    "D_MIN_TPA",
+    "I_relax",
+    "AG_yaw"
+  ],
+  "generalization": {
+    "passed": false,
+    "perturbations": [],
+    "reasons": [
+      "not_evaluated"
+    ]
+  },
+  "meta": {
+    "algorithm_version": "pid_algorithm_v2",
+    "config_digest": "82093496441203a0",
+    "conservative_mode": true,
+    "descriptor_version": 1,
+    "detector_version": "pid_detectors_v2.1",
+    "evaluator": "builtin",
+    "evaluator_version": "pid_offline_model_v2.1",
+    "model_log_mismatch": [
+      "no_validation_metrics"
+    ],
+    "plant_model_version": "pid_plant_v2.1",
+    "seed": 20261231
+  },
+  "plant": {
+    "alpha_max_rad_s2": [
+      885.69624,
+      885.69624,
+      243.265536
+    ],
+    "arm_len_m": 0.165,
+    "arms": {
+      "lever_sum_pitch_m": 0.233345,
+      "lever_sum_roll_m": 0.233345,
+      "roll": 0.165
+    },
+    "battery": {
+      "c_rate_burst": 100.0,
+      "c_rate_max": 70.0,
+      "cap_ah_cell": 2.2,
+      "cells_parallel": 1,
+      "cells_series": 6,
+      "chemistry": "lipo",
+      "i_burst_battery_a": 220.0,
+      "i_cont_battery_a": 154.0,
+      "r_total_ohm": 0.0084,
+      "r_transient_ohm": 0.015,
+      "sag_limit_v": 10.2,
+      "v_cutoff_cell_v": 3.0,
+      "v_min_cell_v": 2.5,
+      "v_rest_pack_v": 25.2
+    },
+    "disk_loading_n_m2": 91.337479,
+    "esc_current_limit_a": 40.0,
+    "esc_total_limit_a": 160.0,
+    "estimated_fields": true,
+    "f_loop_hz": 8000.0,
+    "f_nyq_hz": 500.0,
+    "i_full_model_a": 356.102175,
+    "i_limit_burst_a": 160.0,
+    "i_limit_cont_a": 154.0,
+    "inertia_kgm2": [
+      0.0078,
+      0.0078,
+      0.013
+    ],
+    "mass_total_kg": 0.925,
+    "motor_count": 4,
+    "prop_diameter_m": 0.1778,
+    "prop_radius_m": 0.0889,
+    "provenance": {
+      "arm_pos_m": "descriptor",
+      "inertia_kgm2": "estimate",
+      "kt": "descriptor",
+      "r_total_ohm": "descriptor",
+      "thrust": "derived_model",
+      "v_rest_v": "descriptor.ocv_v"
+    },
+    "sag_at_limit_v": 1.344,
+    "sample_rate_hz": 1000.0,
+    "thrust_ci_factor": 1.0,
+    "thrust_source": "model_ct_cp",
+    "thrust_total_n": 118.424198,
+    "tick_rate_hz": 8000.0,
+    "twr": 13.055035,
+    "valid": true,
+    "version": "pid_plant_v2.1",
+    "warnings": [],
+    "weight_n": 9.071151
+  },
+  "profile": {
+    "baseline": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 45.0,
+      "anti_gravity_p_gain": 45.0,
+      "d_min": [
+        42.0,
+        46.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 140.0,
+      "dterm_lpf1_min_hz": 70.0,
+      "dterm_lpf2_static_hz": 140.0,
+      "ff_boost_pct": 4.0,
+      "ff_jitter_pct": 9.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 400.0,
+      "gyro_lpf1_min_hz": 200.0,
+      "gyro_lpf2_static_hz": 400.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 20.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        56.0,
+        60.0,
+        54.0
+      ],
+      "pid_ff": [
+        108.0,
+        112.0,
+        136.0
+      ],
+      "pid_i": [
+        78.0,
+        82.0,
+        18.0
+      ],
+      "pid_p": [
+        47.0,
+        49.0,
+        78.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 20.0,
+      "yaw_lpf_hz": 170.0
+    },
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_7_racing\\profile.json"
+  },
+  "provenance": {
+    "descriptor_sha256": "aeefe9e6836c0cdcba78e99f573d73393577d8ad788e74c4a635b9a42ae5065f",
+    "profile_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_7_racing\\profile.json",
+    "session_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_7_racing\\sessions",
+    "sessions_manifest": [
+      {
+        "id": "20261228-123753",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "90854d9f91b7d96d"
+      }
+    ],
+    "synthetic": false
+  },
+  "report_sha256": "c428b7a20bb3e1acd2713d3803ac7b2af653c8d47ba92990d7062b7035dca5a4",
+  "schema_version": "pid_algorithm_v2",
+  "search": {
+    "accepted_steps": [],
+    "budget": 0,
+    "candidate_metrics_holdout": {
+      "available": true,
+      "bottom_sat_frac": 0.0,
+      "current_p99_a": 334.271026,
+      "current_peak_a": 351.23605,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": false,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.537742,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.001429,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 25.6444,
+      "sag_p99_v": 2.201885,
+      "settle_ms": 442.0,
+      "step_os_pct": 48.5473,
+      "top_sat_frac": 0.091786,
+      "top_sat_high_frac": 0.173313,
+      "tracking_corr_min": 0.928669,
+      "tracking_rms_dps": 28.184738,
+      "vbat_min_v": 22.24962
+    },
+    "candidate_metrics_validation": {
+      "available": true,
+      "bottom_sat_frac": 0.0,
+      "current_p99_a": 334.271026,
+      "current_peak_a": 351.23605,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": false,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.537742,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.001429,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 25.6444,
+      "sag_p99_v": 2.201885,
+      "settle_ms": 442.0,
+      "step_os_pct": 48.5473,
+      "top_sat_frac": 0.091786,
+      "top_sat_high_frac": 0.173313,
+      "tracking_corr_min": 0.928669,
+      "tracking_rms_dps": 28.184738,
+      "vbat_min_v": 22.24962
+    },
+    "candidate_profile": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 45.0,
+      "anti_gravity_p_gain": 45.0,
+      "d_min": [
+        42.0,
+        46.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 140.0,
+      "dterm_lpf1_min_hz": 70.0,
+      "dterm_lpf2_static_hz": 140.0,
+      "ff_boost_pct": 4.0,
+      "ff_jitter_pct": 9.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 400.0,
+      "gyro_lpf1_min_hz": 200.0,
+      "gyro_lpf2_static_hz": 400.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 20.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        56.0,
+        60.0,
+        54.0
+      ],
+      "pid_ff": [
+        108.0,
+        112.0,
+        136.0
+      ],
+      "pid_i": [
+        78.0,
+        82.0,
+        18.0
+      ],
+      "pid_p": [
+        47.0,
+        49.0,
+        78.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 20.0,
+      "yaw_lpf_hz": 170.0
+    },
+    "delta_parameters": {},
+    "evaluation_source": "offline_model:pid_offline_model_v2.1",
+    "evaluations": 0,
+    "holdout_fails": [
+      {
+        "candidate": 351.23605,
+        "code": "H4_current_limit",
+        "limit": 160.0
+      }
+    ],
+    "j_baseline_val": {
+      "regularization": 0.0,
+      "terms": {
+        "current_peak_ratio": 1.0,
+        "iterm_near_frac": 0.0,
+        "noise_hf_rms_dps": 1.0,
+        "pidsum_near_frac": 1.0,
+        "rebound_ratio_pct": 1.0,
+        "sag_v": 1.0,
+        "settle_ms": 1.0,
+        "step_os_pct": 1.0,
+        "top_sat_high_frac": 1.0,
+        "tracking_rms_dps": 1.0
+      },
+      "value": 7.6
+    },
+    "j_candidate_val": {
+      "regularization": 0.0,
+      "terms": {
+        "current_peak_ratio": 1.0,
+        "iterm_near_frac": 0.0,
+        "noise_hf_rms_dps": 1.0,
+        "pidsum_near_frac": 1.0,
+        "rebound_ratio_pct": 1.0,
+        "sag_v": 1.0,
+        "settle_ms": 1.0,
+        "step_os_pct": 1.0,
+        "top_sat_high_frac": 1.0,
+        "tracking_rms_dps": 1.0
+      },
+      "value": 7.6
+    },
+    "method": "coordinate_descent",
+    "validation_fails": [
+      {
+        "candidate": 351.23605,
+        "code": "H4_current_limit",
+        "limit": 160.0
+      }
+    ]
+  },
+  "sessions": {
+    "count": 1,
+    "items": [
+      {
+        "id": "20261228-123753",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": null,
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      }
+    ],
+    "roles": {
+      "holdout": 0,
+      "train": 0,
+      "validation": 0
+    },
+    "valid": 1,
+    "warnings": []
+  },
+  "verdict": "blocked",
+  "verdict_reasons": [
+    "hard_constraints_failed",
+    "holdout_low_sample",
+    "j_improvement_insufficient",
+    "low_sample",
+    "missing_role:holdout",
+    "missing_role:train",
+    "missing_role:validation",
+    "model_log_mismatch",
+    "not_evaluated",
+    "role_metrics_unavailable",
+    "valid_sessions<3"
+  ]
+}

@@ -1,0 +1,1174 @@
+{
+  "algorithm": {
+    "detector_version": "pid_detectors_v2.1",
+    "evaluator_version": "pid_offline_model_v2.1",
+    "plant_model_version": "pid_plant_v2.1",
+    "schema_version": "pid_algorithm_v2",
+    "seed": 20261231
+  },
+  "base_main": "8415f69",
+  "branch": "task/T-224-pid-tune",
+  "date": "2026-12-31",
+  "decision": "no_profile_changes: no class passed P0-P5 / data insufficient; see report",
+  "determinism_check": {
+    "PYTHONHASHSEED": [
+      "1",
+      "987"
+    ],
+    "identical": true,
+    "input": "drone_3_cinewhoop (4 sessions), --max-evals 0",
+    "sha256": "3057d6d3b10d1bd68a13bea409eba69908765eb86dbb779cfdb8c1fbb7c5b75a"
+  },
+  "gates": {
+    "check_deps": "OK (13 modules, acyclic)",
+    "check_flags": "OK (143 deterministic files, clang-cl)",
+    "check_mojibake": "OK (888 files, 149 binary skipped)",
+    "check_symbols": "OK (6 libraries, 110453 instructions, windows)",
+    "ctest_relevant_11": "11/11 PASS (fc_parity_unit, t212_parity, app_fc_defaults, flight_control_e2e, flight_control_parity_fast, flight_control_parity, fc_sitl_bf_msp, powertrain_current_limit_unit, replay_v1_v2, det_hover_bf, pid_tuning_test)",
+    "git_diff_check": "OK",
+    "pid_tuning_test": "PASS (145 checks, 0 fails)"
+  },
+  "logs_source": {
+    "git_commit": "23e171907fda",
+    "note": "11 BF 4.5.1 sessions, closed=true, limit_reached=false, manual (autotest=false); meta has no role/profile_version/build_sha256/manifest; roles assigned by pipeline deterministically",
+    "relative_path": "output/build/261228-192507-main/windows-x64/betaflight/output/logs",
+    "series": "T-212 round5 PO BF sessions (main workspace output, read-only, NOT committed)"
+  },
+  "presets": {
+    "drone_3_cinewhoop": {
+      "baseline_metrics": {
+        "holdout": {
+          "available": true,
+          "current_peak_a": 95.88,
+          "has_peak": true,
+          "iterm_near_frac": 0.01483,
+          "low_sample": false,
+          "max_peak_ratio": 348920.357,
+          "noise_hf_rms_dps": 0.120161,
+          "overflow_rows": 516,
+          "pidsum_near_frac": 0.031022,
+          "rebound_ratio_pct": 8.33295,
+          "sag_p99_v": 2.49,
+          "settle_ms": 611.5,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.967795,
+          "tracking_corr_min": 0.294053,
+          "tracking_rms_dps": 995.953538
+        },
+        "train": {
+          "available": true,
+          "current_peak_a": 117.23,
+          "has_peak": true,
+          "iterm_near_frac": 0.0,
+          "low_sample": false,
+          "max_peak_ratio": 341.9,
+          "noise_hf_rms_dps": 0.810824,
+          "overflow_rows": 58,
+          "pidsum_near_frac": 0.005084,
+          "rebound_ratio_pct": 7.1928,
+          "sag_p99_v": 1.55,
+          "settle_ms": 399.5,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.950882,
+          "tracking_corr_min": 0.019681,
+          "tracking_rms_dps": 795.137917
+        },
+        "validation": {
+          "available": true,
+          "current_peak_a": 92.92,
+          "has_peak": true,
+          "iterm_near_frac": 0.0,
+          "low_sample": false,
+          "max_peak_ratio": 296.63,
+          "noise_hf_rms_dps": 0.184271,
+          "overflow_rows": 0,
+          "pidsum_near_frac": 0.012943,
+          "rebound_ratio_pct": 5.1881,
+          "sag_p99_v": 2.24,
+          "settle_ms": 721.5,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.946578,
+          "tracking_corr_min": 0.552212,
+          "tracking_rms_dps": 1093.566229
+        }
+      },
+      "baseline_profile": {
+        "path": "profiles/drone_3_cinewhoop.json",
+        "profile_version": "t212-round4-fc_parity",
+        "sha256_file": "07d712d6e63f2fcd5c08a0a6665ba5310be956c64b6200e478610b8e07f65bdc"
+      },
+      "criteria": {
+        "P0_data": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P1_tool_determinism": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P2_hard_constraints": {
+          "passed": false,
+          "reasons": [],
+          "status": null
+        },
+        "P3_improvement": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "j_improvement_insufficient"
+          ],
+          "status": null
+        },
+        "P4_holdout": {
+          "passed": false,
+          "reasons": [
+            "hard_fail"
+          ],
+          "status": null
+        },
+        "P5_generalization": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P6_integration": {
+          "passed": null,
+          "reasons": [],
+          "status": "pending_T-224"
+        }
+      },
+      "deficits": {
+        "authority_ratio": 39.087664,
+        "d_current": 0.919451,
+        "d_latency": 1.9975,
+        "d_osc": 2.0,
+        "d_sag": 0.227941,
+        "d_sat": 39.087664,
+        "d_spring": 0.071928,
+        "d_yaw_I": 0.0
+      },
+      "descriptor": {
+        "auto_flags": [
+          "frame_type:cinewhoop"
+        ],
+        "level": "L2",
+        "missing_l1": [],
+        "missing_l2": [],
+        "path": "descriptors/drone_3_cinewhoop.json",
+        "sha256_file": "405d01bfeeb5ed9994012d2f91148b78a84779933805670add2d3e13965a71d7",
+        "sha256_report": "f4d9c6b2fe4eaadc0db3b0f60947a574b4e5f6f4df0907cabb5e56c3f5761312",
+        "unvalidated_regime": true
+      },
+      "descriptor_conflicts": [
+        {
+          "code": "descriptor_conflict_sag",
+          "measured_sag_v": 2.49,
+          "predicted_sag_v": 1.59572,
+          "ratio": 1.560425
+        }
+      ],
+      "family_order": [
+        "D_MIN_TPA",
+        "P_D",
+        "FF",
+        "filters",
+        "I_relax",
+        "AG_yaw"
+      ],
+      "generalization": {
+        "passed": true,
+        "perturbations": [
+          {
+            "hard_fails": [],
+            "j_baseline": 7.6,
+            "j_candidate": 7.6,
+            "non_regression": true,
+            "passed": true,
+            "perturbation": "mass_plus15"
+          },
+          {
+            "hard_fails": [],
+            "j_baseline": 7.6,
+            "j_candidate": 7.6,
+            "non_regression": true,
+            "passed": true,
+            "perturbation": "resistance_plus50_kv_plus5"
+          },
+          {
+            "hard_fails": [],
+            "j_baseline": 7.6,
+            "j_candidate": 7.6,
+            "non_regression": true,
+            "passed": true,
+            "perturbation": "prop_plus5_c_rate_minus10"
+          }
+        ],
+        "reasons": []
+      },
+      "label": "3in",
+      "model_log_mismatch": [],
+      "report": {
+        "markdown_baseline": "reports/drone_3_cinewhoop-baseline.md",
+        "markdown_full": "reports/drone_3_cinewhoop-full.md",
+        "sha256_baseline": "38e22dc31bd46e6985adddfb0efd69805f35c860b01d164ba888ad25b5e4c0de",
+        "sha256_full": "614b7baa7b9fe3e0598ea25c60c6285140349eadda1c291425b7847917b7e238"
+      },
+      "search": {
+        "accepted_steps": [],
+        "delta_parameters": {},
+        "evaluation_source": "offline_model:pid_offline_model_v2.1",
+        "evaluations": 36,
+        "holdout_fails": [
+          {
+            "candidate": 0.135047,
+            "code": "H2_iterm_near_limit",
+            "limit": 0.005
+          },
+          {
+            "candidate": 0.012837,
+            "code": "H3_pidsum_near_limit",
+            "limit": 0.001
+          }
+        ],
+        "validation_fails": [
+          {
+            "candidate": 0.132425,
+            "code": "H2_iterm_near_limit",
+            "limit": 0.005
+          },
+          {
+            "candidate": 0.032671,
+            "code": "H3_pidsum_near_limit",
+            "limit": 0.001
+          }
+        ]
+      },
+      "sessions": {
+        "20261228-123218": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "55ed5daa9d44ffa244cfb188680ab0be7a2d11e11e55ac03cf9421b36c5b0fad",
+          "closed": true,
+          "csv_sha256": "8ab952ac1f098c2a0a416a857dc3abd9d167107ea0056419a3fb705c74ade311",
+          "duration_ms": 13159,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "e6a205e0884af405338efab214fc5864914bcba45d801f4d337cb2db30f8875e",
+          "profile_version": null,
+          "role_assigned": "train",
+          "soc": 0.92
+        },
+        "20261228-123233": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "750e6f31666cd3e9697195f458cb82bb6dcdb87545c811d31876a09a2c0c223e",
+          "closed": true,
+          "csv_sha256": "efd9149642e638ea0810b86d1f9cd470b8fcd08faad5ceee9ff028186637c107",
+          "duration_ms": 49856,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "4174b04c9ac41aa65cc259d6f853d23d338cc6c28cb9c9a81e06d657a54a9422",
+          "profile_version": null,
+          "role_assigned": "validation",
+          "soc": 0.544
+        },
+        "20261228-124746": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "f692bcc8a1df3341d9fafcbaf0b553d1cba93968c2da907654c32a73e0096d81",
+          "closed": true,
+          "csv_sha256": "a10d524f40fd7f78a608f042ea94d7300306f2ad7b2074cd31f9ae801e9cb28c",
+          "duration_ms": 65553,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "9db2a793b2e456bbe974d542cd6eaa3dd7379bdd03af61a2b5d3bd6da332699a",
+          "profile_version": null,
+          "role_assigned": "holdout",
+          "soc": 0.424
+        },
+        "20261228-124857": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "95e8be10df5aa4df2c0e6aef4ca277556f34c304127ea8c264ea15d3281a4c43",
+          "closed": true,
+          "csv_sha256": "4757b74f4b1728dc0459805be7e2e3aa6ea0101095403c794fb39a938673f6c1",
+          "duration_ms": 48626,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "8b77ed06aca6eb60f6115eef234800db1ea21ccf48a8ea10f6935010aa01e0a0",
+          "profile_version": null,
+          "role_assigned": "holdout",
+          "soc": 0.682
+        }
+      },
+      "verdict": "physically_limited",
+      "verdict_baseline": "physically_limited",
+      "verdict_reasons": [
+        "descriptor_conflict_unresolved",
+        "hard_constraints_failed",
+        "j_improvement_insufficient",
+        "physically_limited"
+      ]
+    },
+    "drone_5_freestyle": {
+      "baseline_metrics": {
+        "holdout": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "train": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "validation": {
+          "available": false,
+          "current_peak_a": null,
+          "has_peak": false,
+          "iterm_near_frac": 0.0,
+          "low_sample": true,
+          "max_peak_ratio": 1.0,
+          "noise_hf_rms_dps": 0.0,
+          "overflow_rows": 0,
+          "pidsum_near_frac": 0.0,
+          "rebound_ratio_pct": 0.0,
+          "sag_p99_v": null,
+          "settle_ms": 0.0,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.0,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": 0.0
+        }
+      },
+      "baseline_profile": {
+        "path": "profiles/drone_5_freestyle.json",
+        "profile_version": "t212-round4-fc_parity",
+        "sha256_file": "e1cc102c4201ea441fb2e9c56d07233b18c8e595316ebeded26f55d9d11ebb2b"
+      },
+      "criteria": {
+        "P0_data": {
+          "passed": false,
+          "reasons": [
+            "valid_sessions<3",
+            "missing_role:train",
+            "missing_role:validation",
+            "missing_role:holdout",
+            "role_metrics_unavailable"
+          ],
+          "status": null
+        },
+        "P1_tool_determinism": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P2_hard_constraints": {
+          "passed": false,
+          "reasons": [],
+          "status": null
+        },
+        "P3_improvement": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "j_improvement_insufficient",
+            "low_sample"
+          ],
+          "status": null
+        },
+        "P4_holdout": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "holdout_low_sample"
+          ],
+          "status": null
+        },
+        "P5_generalization": {
+          "passed": false,
+          "reasons": [
+            "not_evaluated"
+          ],
+          "status": null
+        },
+        "P6_integration": {
+          "passed": null,
+          "reasons": [],
+          "status": "pending_T-224"
+        }
+      },
+      "deficits": {},
+      "descriptor": {
+        "auto_flags": [],
+        "level": "L2",
+        "missing_l1": [],
+        "missing_l2": [],
+        "path": "descriptors/drone_5_freestyle.json",
+        "sha256_file": "85a92dd13d5fb3f3c40309e318f5272dbef725ac15bf936c4175024c1e0e1ec2",
+        "sha256_report": "87ce5a9daea7f59a33850d8bcc5c20d54c7e812c2a25fca7673d8445e7fcbedc",
+        "unvalidated_regime": false
+      },
+      "descriptor_conflicts": [],
+      "family_order": [
+        "filters",
+        "P_D",
+        "FF",
+        "D_MIN_TPA",
+        "I_relax",
+        "AG_yaw"
+      ],
+      "generalization": {
+        "passed": false,
+        "perturbations": [],
+        "reasons": [
+          "not_evaluated"
+        ]
+      },
+      "label": "5in_freestyle",
+      "model_log_mismatch": [
+        "no_validation_metrics"
+      ],
+      "report": {
+        "markdown_baseline": "reports/drone_5_freestyle-baseline.md",
+        "markdown_full": "reports/drone_5_freestyle-full.md",
+        "sha256_baseline": "f48a1cd34e6b7c2615a109d5b2dd39beee440ffc4b5b46049969f4d29b31b796",
+        "sha256_full": "2885f6079cf04ca35657ffc3c03767358708d124fed30bfa7ec35151f2f615b8"
+      },
+      "search": {
+        "accepted_steps": [],
+        "delta_parameters": {},
+        "evaluation_source": "offline_model:pid_offline_model_v2.1",
+        "evaluations": 32,
+        "holdout_fails": [
+          {
+            "candidate": 156.46137,
+            "code": "H4_current_limit",
+            "limit": 117.0
+          }
+        ],
+        "validation_fails": [
+          {
+            "candidate": 156.46137,
+            "code": "H4_current_limit",
+            "limit": 117.0
+          }
+        ]
+      },
+      "sessions": {
+        "20261228-123328": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "e4c0c58680c75e4ebc40fbfeff4874aae1fd1354b8a6ec7c73157664139e352c",
+          "closed": true,
+          "csv_sha256": "b4b9b3990a736fb9ffdae3a61f503aebc9c2fb79406f5beb8f6b41638a712dd9",
+          "duration_ms": 79985,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "bc8cec17a13e18381f494a74ccdf93684b0cc6e6f8402d562216a29ee9cc0d43",
+          "profile_version": null,
+          "role_assigned": null,
+          "soc": 0.239
+        }
+      },
+      "verdict": "blocked",
+      "verdict_baseline": "blocked",
+      "verdict_reasons": [
+        "hard_constraints_failed",
+        "holdout_low_sample",
+        "j_improvement_insufficient",
+        "low_sample",
+        "missing_role:holdout",
+        "missing_role:train",
+        "missing_role:validation",
+        "model_log_mismatch",
+        "not_evaluated",
+        "role_metrics_unavailable",
+        "valid_sessions<3"
+      ]
+    },
+    "drone_5_racing": {
+      "baseline_metrics": {
+        "holdout": {
+          "available": true,
+          "current_peak_a": 129.97,
+          "has_peak": true,
+          "iterm_near_frac": 0.0,
+          "low_sample": false,
+          "max_peak_ratio": 5876.651,
+          "noise_hf_rms_dps": 1.033486,
+          "overflow_rows": 1947,
+          "pidsum_near_frac": 0.005254,
+          "rebound_ratio_pct": 1.4915,
+          "sag_p99_v": 4.57,
+          "settle_ms": 737.0,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.750388,
+          "tracking_corr_min": 0.408282,
+          "tracking_rms_dps": 1010.911115
+        },
+        "train": {
+          "available": true,
+          "current_peak_a": 129.97,
+          "has_peak": true,
+          "iterm_near_frac": 0.0,
+          "low_sample": false,
+          "max_peak_ratio": 11831299.414,
+          "noise_hf_rms_dps": 0.000826,
+          "overflow_rows": 348,
+          "pidsum_near_frac": 0.0,
+          "rebound_ratio_pct": 39.5021,
+          "sag_p99_v": 3.5727,
+          "settle_ms": 679.0,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.542716,
+          "tracking_corr_min": -0.100567,
+          "tracking_rms_dps": 1954.507749
+        },
+        "validation": {
+          "available": true,
+          "current_peak_a": 117.37,
+          "has_peak": true,
+          "iterm_near_frac": 0.0,
+          "low_sample": false,
+          "max_peak_ratio": 25367404.319,
+          "noise_hf_rms_dps": 0.001178,
+          "overflow_rows": 82,
+          "pidsum_near_frac": 0.007357,
+          "rebound_ratio_pct": 7.0972,
+          "sag_p99_v": 4.58,
+          "settle_ms": 781.5,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.781734,
+          "tracking_corr_min": 0.646438,
+          "tracking_rms_dps": 1374.059058
+        }
+      },
+      "baseline_profile": {
+        "path": "profiles/drone_5_racing.json",
+        "profile_version": "t212-round4-fc_parity",
+        "sha256_file": "84de372fbf983325476bfc58f47dda6abf976f82dc0e48a8554c77410bf61de7"
+      },
+      "criteria": {
+        "P0_data": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P1_tool_determinism": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P2_hard_constraints": {
+          "passed": false,
+          "reasons": [],
+          "status": null
+        },
+        "P3_improvement": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "j_unavailable"
+          ],
+          "status": null
+        },
+        "P4_holdout": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "holdout_low_sample"
+          ],
+          "status": null
+        },
+        "P5_generalization": {
+          "passed": false,
+          "reasons": [
+            "not_evaluated"
+          ],
+          "status": null
+        },
+        "P6_integration": {
+          "passed": null,
+          "reasons": [],
+          "status": "pending_T-224"
+        }
+      },
+      "deficits": {
+        "authority_ratio": 8.933243,
+        "d_current": 0.999769,
+        "d_latency": 3.395,
+        "d_osc": 2.0,
+        "d_sag": 0.350265,
+        "d_sat": 8.933243,
+        "d_spring": 0.395021,
+        "d_yaw_I": 0.0
+      },
+      "descriptor": {
+        "auto_flags": [],
+        "level": "L2",
+        "missing_l1": [],
+        "missing_l2": [],
+        "path": "descriptors/drone_5_racing.json",
+        "sha256_file": "dee58f6421b2c215b8ae5ac2cb6a3532d14a8b0bb732af207b3f5ba811b4fd16",
+        "sha256_report": "1712786a9e40af887c95b76b4e6a0236380b50e4876131ef11dba961e5e3404c",
+        "unvalidated_regime": false
+      },
+      "descriptor_conflicts": [
+        {
+          "code": "descriptor_conflict_sag",
+          "measured_sag_v": 4.58,
+          "predicted_sag_v": 1.158088,
+          "ratio": 3.954794
+        }
+      ],
+      "family_order": [
+        "D_MIN_TPA",
+        "P_D",
+        "FF",
+        "filters",
+        "I_relax",
+        "AG_yaw"
+      ],
+      "generalization": {
+        "passed": false,
+        "perturbations": [],
+        "reasons": [
+          "not_evaluated"
+        ]
+      },
+      "label": "5in_racing",
+      "model_log_mismatch": [
+        "metrics_unavailable"
+      ],
+      "report": {
+        "markdown_baseline": "reports/drone_5_racing-baseline.md",
+        "markdown_full": "reports/drone_5_racing-full.md",
+        "sha256_baseline": "502fa1c4254744a6ff84019c3ac628333873b143589454e73eca40c9f72ad427",
+        "sha256_full": "91b05160dbc85a006d3e5155bbd7ea6ebcf05d93a2ee61f1137aa68cd83970d4"
+      },
+      "search": {
+        "accepted_steps": [],
+        "delta_parameters": {},
+        "evaluation_source": "offline_model:pid_offline_model_v2.1",
+        "evaluations": 0,
+        "holdout_fails": [
+          {
+            "candidate": 210.03224,
+            "code": "H4_current_limit",
+            "limit": 130.0
+          }
+        ],
+        "validation_fails": [
+          {
+            "code": "H11_candidate_unavailable"
+          }
+        ]
+      },
+      "sessions": {
+        "20261228-123633": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "81714157b6d725a08dfc9c152b731944abfa77c0a909b4f733dd7848adc7c764",
+          "closed": true,
+          "csv_sha256": "88b200fbce480853f7fa097d29c8989422f1feb4705a077b8aa36d7fd84abdb2",
+          "duration_ms": 42220,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "19e15440191caee22727ff4db8561b41ec16bf330fef585390c90bb7888124b3",
+          "profile_version": null,
+          "role_assigned": "train",
+          "soc": 0.507
+        },
+        "20261228-123716": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "933790be61764c0f05a0461136ebc176b9130a7817d3b40b07a6304e1476ce2f",
+          "closed": true,
+          "csv_sha256": "d13b39ee37a600552f524c375ca6a1acfa0930177443c9b1d308853ff043905f",
+          "duration_ms": 31403,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "6b7a02ee170cf430dd88b5f90d16caa50fc81a6a99d58d8a384b23d22ec80775",
+          "profile_version": null,
+          "role_assigned": "validation",
+          "soc": 0.038
+        },
+        "20261228-125202": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "49c3047a0d13a89030d7871e612b17eb57ac33c60730650ca623326c328b7eeb",
+          "closed": true,
+          "csv_sha256": "940b67b214b2332037c70fc0d119c7dbb3c25ea01c1595c442cceba57124a4b3",
+          "duration_ms": 34704,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "e1dbb16f0283850674888779f2148d95a6eb7f11f2b5401fec98abf202441e9c",
+          "profile_version": null,
+          "role_assigned": "holdout",
+          "soc": 0.716
+        },
+        "20261228-125238": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "34e0c31433cb18c44037f6b2501e3d8cd7a6d43693854ed4640e2a224b0a636f",
+          "closed": true,
+          "csv_sha256": "12ffbe0a19fc99e1f8d4812a788f87d84825faec45c5468bd0ce87b536e7779b",
+          "duration_ms": 54746,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "8966453a73a8fb7215067413bb9556d24fab094f796df725b6548bf5c8c7ff99",
+          "profile_version": null,
+          "role_assigned": "holdout",
+          "soc": 0.101
+        }
+      },
+      "verdict": "inconclusive",
+      "verdict_baseline": "inconclusive",
+      "verdict_reasons": [
+        "descriptor_conflict_unresolved",
+        "hard_constraints_failed",
+        "holdout_low_sample",
+        "j_unavailable",
+        "model_log_mismatch",
+        "not_evaluated"
+      ]
+    },
+    "drone_7_longrange": {
+      "baseline_metrics": {
+        "holdout": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "train": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "validation": {
+          "available": false,
+          "current_peak_a": null,
+          "has_peak": false,
+          "iterm_near_frac": 0.0,
+          "low_sample": true,
+          "max_peak_ratio": 1.0,
+          "noise_hf_rms_dps": 0.0,
+          "overflow_rows": 0,
+          "pidsum_near_frac": 0.0,
+          "rebound_ratio_pct": 0.0,
+          "sag_p99_v": null,
+          "settle_ms": 0.0,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.0,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": 0.0
+        }
+      },
+      "baseline_profile": {
+        "path": "profiles/drone_7_longrange.json",
+        "profile_version": "t212-round4-fc_parity",
+        "sha256_file": "bfe2b1017ee8714e5b781422d99f33fe1af50e5bf62c14c216dc6d8984b380d6"
+      },
+      "criteria": {
+        "P0_data": {
+          "passed": false,
+          "reasons": [
+            "valid_sessions<3",
+            "missing_role:train",
+            "missing_role:validation",
+            "missing_role:holdout",
+            "role_metrics_unavailable"
+          ],
+          "status": null
+        },
+        "P1_tool_determinism": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P2_hard_constraints": {
+          "passed": false,
+          "reasons": [],
+          "status": null
+        },
+        "P3_improvement": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "j_improvement_insufficient",
+            "low_sample"
+          ],
+          "status": null
+        },
+        "P4_holdout": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "holdout_low_sample"
+          ],
+          "status": null
+        },
+        "P5_generalization": {
+          "passed": false,
+          "reasons": [
+            "not_evaluated"
+          ],
+          "status": null
+        },
+        "P6_integration": {
+          "passed": null,
+          "reasons": [],
+          "status": "pending_T-224"
+        }
+      },
+      "deficits": {},
+      "descriptor": {
+        "auto_flags": [],
+        "level": "L2",
+        "missing_l1": [],
+        "missing_l2": [],
+        "path": "descriptors/drone_7_longrange.json",
+        "sha256_file": "13d6f2a986cbeea09ae8682c6b961ce4b05e5e517cde5122a7ee0549cffb26fe",
+        "sha256_report": "7eae50b0002906c81a58a9bd92d12eb462cb5fe8f1f4c37cd85ece3d9453c464",
+        "unvalidated_regime": false
+      },
+      "descriptor_conflicts": [],
+      "family_order": [
+        "filters",
+        "P_D",
+        "FF",
+        "D_MIN_TPA",
+        "I_relax",
+        "AG_yaw"
+      ],
+      "generalization": {
+        "passed": false,
+        "perturbations": [],
+        "reasons": [
+          "not_evaluated"
+        ]
+      },
+      "label": "7in_longrange",
+      "model_log_mismatch": [
+        "no_validation_metrics"
+      ],
+      "report": {
+        "markdown_baseline": "reports/drone_7_longrange-baseline.md",
+        "markdown_full": "reports/drone_7_longrange-full.md",
+        "sha256_baseline": "56cd19ba8583eabfc4e49c7b11bbeb9cf7f63b92fe69027f89221c3512770d0d",
+        "sha256_full": "70f2cd2ee8e70cfba54122c971c3dad565894c8952eddef2f24e560efcc484d5"
+      },
+      "search": {
+        "accepted_steps": [],
+        "delta_parameters": {},
+        "evaluation_source": "offline_model:pid_offline_model_v2.1",
+        "evaluations": 32,
+        "holdout_fails": [
+          {
+            "candidate": 111.41864,
+            "code": "H4_current_limit",
+            "limit": 59.85
+          }
+        ],
+        "validation_fails": [
+          {
+            "candidate": 111.41864,
+            "code": "H4_current_limit",
+            "limit": 59.85
+          }
+        ]
+      },
+      "sessions": {
+        "20261228-123456": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "acf27aa9700825a6638be166c58dd98cc000af78b65c8d304df7bb857fe5a12f",
+          "closed": true,
+          "csv_sha256": "017f20922c0c1549ed2aa2b410b46eb063132738eed932d965997e72f9cd8ad4",
+          "duration_ms": 89709,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "c6fb0761dd05171ca7394c897f801a9007ef748eaa97917f51d174fedc0d3167",
+          "profile_version": null,
+          "role_assigned": null,
+          "soc": 0.796
+        }
+      },
+      "verdict": "blocked",
+      "verdict_baseline": "blocked",
+      "verdict_reasons": [
+        "hard_constraints_failed",
+        "holdout_low_sample",
+        "j_improvement_insufficient",
+        "low_sample",
+        "missing_role:holdout",
+        "missing_role:train",
+        "missing_role:validation",
+        "model_log_mismatch",
+        "not_evaluated",
+        "role_metrics_unavailable",
+        "valid_sessions<3"
+      ]
+    },
+    "drone_7_racing": {
+      "baseline_metrics": {
+        "holdout": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "train": {
+          "available": null,
+          "current_peak_a": null,
+          "has_peak": null,
+          "iterm_near_frac": null,
+          "low_sample": null,
+          "max_peak_ratio": null,
+          "noise_hf_rms_dps": null,
+          "overflow_rows": null,
+          "pidsum_near_frac": null,
+          "rebound_ratio_pct": null,
+          "sag_p99_v": null,
+          "settle_ms": null,
+          "step_os_pct": null,
+          "top_sat_high_frac": null,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": null
+        },
+        "validation": {
+          "available": false,
+          "current_peak_a": null,
+          "has_peak": false,
+          "iterm_near_frac": 0.0,
+          "low_sample": true,
+          "max_peak_ratio": 1.0,
+          "noise_hf_rms_dps": 0.0,
+          "overflow_rows": 0,
+          "pidsum_near_frac": 0.0,
+          "rebound_ratio_pct": 0.0,
+          "sag_p99_v": null,
+          "settle_ms": 0.0,
+          "step_os_pct": 0.0,
+          "top_sat_high_frac": 0.0,
+          "tracking_corr_min": null,
+          "tracking_rms_dps": 0.0
+        }
+      },
+      "baseline_profile": {
+        "path": "profiles/drone_7_racing.json",
+        "profile_version": "t212-round4-fc_parity",
+        "sha256_file": "e946d84dfb31d82ce08d969b4933d7e468e259422df3759f5ed56dc49a81cae6"
+      },
+      "criteria": {
+        "P0_data": {
+          "passed": false,
+          "reasons": [
+            "valid_sessions<3",
+            "missing_role:train",
+            "missing_role:validation",
+            "missing_role:holdout",
+            "role_metrics_unavailable"
+          ],
+          "status": null
+        },
+        "P1_tool_determinism": {
+          "passed": true,
+          "reasons": [],
+          "status": null
+        },
+        "P2_hard_constraints": {
+          "passed": false,
+          "reasons": [],
+          "status": null
+        },
+        "P3_improvement": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "j_improvement_insufficient",
+            "low_sample"
+          ],
+          "status": null
+        },
+        "P4_holdout": {
+          "passed": false,
+          "reasons": [
+            "hard_fail",
+            "holdout_low_sample"
+          ],
+          "status": null
+        },
+        "P5_generalization": {
+          "passed": false,
+          "reasons": [
+            "not_evaluated"
+          ],
+          "status": null
+        },
+        "P6_integration": {
+          "passed": null,
+          "reasons": [],
+          "status": "pending_T-224"
+        }
+      },
+      "deficits": {},
+      "descriptor": {
+        "auto_flags": [],
+        "level": "L2",
+        "missing_l1": [],
+        "missing_l2": [],
+        "path": "descriptors/drone_7_racing.json",
+        "sha256_file": "35c52eb17e48b230201a5107d05a62756e5e005385d1b86255f87d9536ef6d89",
+        "sha256_report": "aeefe9e6836c0cdcba78e99f573d73393577d8ad788e74c4a635b9a42ae5065f",
+        "unvalidated_regime": false
+      },
+      "descriptor_conflicts": [],
+      "family_order": [
+        "filters",
+        "P_D",
+        "FF",
+        "D_MIN_TPA",
+        "I_relax",
+        "AG_yaw"
+      ],
+      "generalization": {
+        "passed": false,
+        "perturbations": [],
+        "reasons": [
+          "not_evaluated"
+        ]
+      },
+      "label": "7in_racing",
+      "model_log_mismatch": [
+        "no_validation_metrics"
+      ],
+      "report": {
+        "markdown_baseline": "reports/drone_7_racing-baseline.md",
+        "markdown_full": "reports/drone_7_racing-full.md",
+        "sha256_baseline": "c428b7a20bb3e1acd2713d3803ac7b2af653c8d47ba92990d7062b7035dca5a4",
+        "sha256_full": "309b8f4fb1e3b938236d91a66086a2080893704712ca32881523c32c9b7ce08e"
+      },
+      "search": {
+        "accepted_steps": [],
+        "delta_parameters": {},
+        "evaluation_source": "offline_model:pid_offline_model_v2.1",
+        "evaluations": 32,
+        "holdout_fails": [
+          {
+            "candidate": 351.23605,
+            "code": "H4_current_limit",
+            "limit": 160.0
+          }
+        ],
+        "validation_fails": [
+          {
+            "candidate": 351.23605,
+            "code": "H4_current_limit",
+            "limit": 160.0
+          }
+        ]
+      },
+      "sessions": {
+        "20261228-123753": {
+          "autotest": false,
+          "backend": "betaflight",
+          "bbl_sha256": "f6652fc69d01f94d908f2770df026e6ac0d0b727d247429c446826206e4e0bbc",
+          "closed": true,
+          "csv_sha256": "7342a6c2b32a191161d09a4f651c9accc9b6cc707355dcb89860827602e42c97",
+          "duration_ms": 86572,
+          "git_commit": "23e171907fda",
+          "limit_reached": false,
+          "meta_sha256": "d945867f44a7ae7381004a5ecd9929d38510015d8d9fe1f71d97aade996ebea4",
+          "profile_version": null,
+          "role_assigned": null,
+          "soc": 0.11
+        }
+      },
+      "verdict": "blocked",
+      "verdict_baseline": "blocked",
+      "verdict_reasons": [
+        "hard_constraints_failed",
+        "holdout_low_sample",
+        "j_improvement_insufficient",
+        "low_sample",
+        "missing_role:holdout",
+        "missing_role:train",
+        "missing_role:validation",
+        "model_log_mismatch",
+        "not_evaluated",
+        "role_metrics_unavailable",
+        "valid_sessions<3"
+      ]
+    }
+  },
+  "profiles_baseline": "T-212 round4 fc_parity.c / fc_parity_bf_defaults.h (unchanged in T-224)",
+  "task": "T-224"
+}

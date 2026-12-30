@@ -1,0 +1,238 @@
+{
+  "_warnings": [],
+  "arm_len_m": 0.165,
+  "arm_pos_m": [
+    [
+      0.11667261889578034,
+      0.11667261889578034,
+      0.0
+    ],
+    [
+      -0.11667261889578034,
+      -0.11667261889578034,
+      0.0
+    ],
+    [
+      0.11667261889578034,
+      -0.11667261889578034,
+      0.0
+    ],
+    [
+      -0.11667261889578034,
+      0.11667261889578034,
+      0.0
+    ]
+  ],
+  "battery": {
+    "c_rate_burst": 100.0,
+    "c_rate_max": 70.0,
+    "cap_ah_cell": 2.2,
+    "cells_parallel": 1,
+    "cells_series": 6,
+    "chemistry": "lipo",
+    "mass_kg": 0.365,
+    "ocv_v": [
+      3.0,
+      3.32,
+      3.45,
+      3.55,
+      3.62,
+      3.66,
+      3.7,
+      3.735,
+      3.77,
+      3.8,
+      3.83,
+      3.86,
+      3.89,
+      3.925,
+      3.96,
+      3.995,
+      4.03,
+      4.065,
+      4.1,
+      4.15,
+      4.2
+    ],
+    "r0_ohm": 0.0012,
+    "r1_ohm": 0.00055,
+    "r2_ohm": 0.00055,
+    "r_harness_ohm": 0.0012,
+    "temp_init_c": 25.0,
+    "temp_max_c": 70.0,
+    "v_cutoff_cell": 3.0,
+    "v_min_cell": 2.5
+  },
+  "battery_mass_kg": 0.365,
+  "body_half_len_m": 0.065,
+  "body_radius_m": 0.11,
+  "class": "7in_racing_6s",
+  "descriptor_version": 1,
+  "drag_area_m2": [
+    0.018,
+    0.022,
+    0.034
+  ],
+  "duct": false,
+  "esc": {
+    "pwm_khz": 48,
+    "rds_on_ohm": 0.005,
+    "temp_max_c": 120.0
+  },
+  "esc_current_limit_a": 40.0,
+  "extensions": {
+    "preset_bridge": {
+      "sample_rate_hz_source": "preset_bridge_default_t212_session_fact",
+      "source": "pt_drone_v2",
+      "tick_rate_hz_source": "preset_bridge_default_t212_session_fact"
+    }
+  },
+  "frame_type": "open",
+  "id": "drone_7_racing",
+  "inertia_kgm2": [
+    0.0078,
+    0.0078,
+    0.013
+  ],
+  "inertia_source": "estimate",
+  "mass_dry_kg": 0.56,
+  "max_rate_rad_s": 40.0,
+  "max_speed_m_s": 60.0,
+  "motor_count": 4,
+  "motors": [
+    {
+      "kt": 0.006366,
+      "kv": 1500.0,
+      "l_phase_h": 2e-05,
+      "pole_pairs": 7,
+      "r_phase_ohm": 0.04,
+      "rotor_inertia_kgm2": 4.5e-06,
+      "temp_max_c": 130.0
+    },
+    {
+      "kt": 0.006366,
+      "kv": 1500.0,
+      "l_phase_h": 2e-05,
+      "pole_pairs": 7,
+      "r_phase_ohm": 0.04,
+      "rotor_inertia_kgm2": 4.5e-06,
+      "temp_max_c": 130.0
+    },
+    {
+      "kt": 0.006366,
+      "kv": 1500.0,
+      "l_phase_h": 2e-05,
+      "pole_pairs": 7,
+      "r_phase_ohm": 0.04,
+      "rotor_inertia_kgm2": 4.5e-06,
+      "temp_max_c": 130.0
+    },
+    {
+      "kt": 0.006366,
+      "kv": 1500.0,
+      "l_phase_h": 2e-05,
+      "pole_pairs": 7,
+      "r_phase_ohm": 0.04,
+      "rotor_inertia_kgm2": 4.5e-06,
+      "temp_max_c": 130.0
+    }
+  ],
+  "name": "7\" Racing (FGD R 330mm, 2807 1500KV, 6S 2200 LiPo, 7x4x3)",
+  "notes": "Derived from pt_drone preset; class/name are report labels only.",
+  "prop_radius_m": 0.0889,
+  "props": [
+    {
+      "blades": 3,
+      "cp": [
+        0.115,
+        0.02,
+        -0.23,
+        0.0,
+        0.0
+      ],
+      "ct": [
+        0.17,
+        -0.1,
+        -0.18,
+        0.0,
+        0.0
+      ],
+      "diameter_m": 0.1778,
+      "inertia_kgm2": 2.5e-05,
+      "mass_kg": 0.0065,
+      "pitch_m": 0.1016
+    },
+    {
+      "blades": 3,
+      "cp": [
+        0.115,
+        0.02,
+        -0.23,
+        0.0,
+        0.0
+      ],
+      "ct": [
+        0.17,
+        -0.1,
+        -0.18,
+        0.0,
+        0.0
+      ],
+      "diameter_m": 0.1778,
+      "inertia_kgm2": 2.5e-05,
+      "mass_kg": 0.0065,
+      "pitch_m": 0.1016
+    },
+    {
+      "blades": 3,
+      "cp": [
+        0.115,
+        0.02,
+        -0.23,
+        0.0,
+        0.0
+      ],
+      "ct": [
+        0.17,
+        -0.1,
+        -0.18,
+        0.0,
+        0.0
+      ],
+      "diameter_m": 0.1778,
+      "inertia_kgm2": 2.5e-05,
+      "mass_kg": 0.0065,
+      "pitch_m": 0.1016
+    },
+    {
+      "blades": 3,
+      "cp": [
+        0.115,
+        0.02,
+        -0.23,
+        0.0,
+        0.0
+      ],
+      "ct": [
+        0.17,
+        -0.1,
+        -0.18,
+        0.0,
+        0.0
+      ],
+      "diameter_m": 0.1778,
+      "inertia_kgm2": 2.5e-05,
+      "mass_kg": 0.0065,
+      "pitch_m": 0.1016
+    }
+  ],
+  "sample_rate_hz": 1000.0,
+  "telemetry": {
+    "ibat": true,
+    "rpm": true,
+    "temp": false,
+    "vbat": true
+  },
+  "tick_rate_hz": 8000.0,
+  "unvalidated_regime": false
+}

@@ -165,3 +165,42 @@ garage/unseen конфигураций нужны:
 - T-224: прогнать реальные логи 5 классов через `tools/pid_tune.py analyze`, сверить
   модель↔логи и обновить профили в выбранном хранилище + зеркалах BF по ADR-040.
 - T-225: полётная приёмка PO на свежих BF-логах, отчёт `docs/acceptance/T-225-pid-final.md`.
+
+## T-224 (2026-12-31) — прогон 5 пресетов через универсальный алгоритм
+
+**Ветка:** `task/T-224-pid-tune` (база `main` `8415f69`). **Статус:** выполнено по имеющимся данным;
+**изменения профилей не подтверждены** (вердикты `physically_limited` / `inconclusive` / `blocked`,
+ни один кейс не PASS; `accepted_steps=[]`, `delta_parameters={}`).
+
+- Получены дескрипторы `drone_descriptor_v1` для 5 пресетов через
+  `python tools/pid_tune.py descriptor-from-preset --preset presets/drone_*.json ...`: все **L2**;
+  3" — `auto_flags=["frame_type:cinewhoop"]` (консервативный режим), остальные без флагов.
+  Артефакты: `docs/acceptance/T-224-pid-tuning/descriptors/`, baseline-профили round4 —
+  `docs/acceptance/T-224-pid-tuning/profiles/`.
+- В основном workspace (read-only, не коммитились) найдены 11 BF 4.5.1 сессий T-212 round5
+  (`output/build/261228-192507-main/windows-x64/betaflight/output/logs`, commit `23e171907fda`):
+  3" — 4, 5R — 4, 5F/7LR/7R — по 1. Прогон `analyze` (baseline и полный coordinate descent,
+  seed `20261231`, `pid_algorithm_v2` / `pid_offline_model_v2.1`):
+  - 3" — `physically_limited`: P0/P1/P5 PASS, P2/P3/P4 FAIL (H2/H3 offline-модели, конфликт
+    `descriptor_sag` 1,56×, `top_sat_high_frac` 0,9466, `authority_ratio` 39,09); поиск 36 оценок, 0 принято;
+  - 5R — `inconclusive`: P0 PASS, конфликт `descriptor_sag` 3,95×; offline-оценщик дал
+    `no_clean_segments` (симулированный гироскоп 2937 °/с > порога 800 °/с), `H11_candidate_unavailable`,
+    0 оценок; holdout H4 210,03 А > 130 А;
+  - 5F/7LR/7R — `blocked`: по 1 сессии (`valid_sessions<3`, нет ролей); поиск 32 оценки на
+    синтетическом сценарии, 0 принято (не приёмка).
+- **Профили не менялись:** `fc_parity.c` / `fc_parity_bf_defaults.h`, `presets/drone_*.json`,
+  golden, MSP-фикстура, тесты — без изменений; `include/mt_api/*`, `research/`, `levels/`,
+  `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не затронуты. Причина: нет PASS по P0–P5,
+  нет свежих логов/ SITL на кандидате, нет подтверждённых шагов поиска.
+- **Зависимость:** хранилище T-218/T-219 (ADR-046) не реализовано (`planned`); дескрипторы/профили
+  в acceptance — временное место до T-218/T-219. Интеграционная часть T-219/ADR-040 остаётся зависимостью.
+- **Проверки:** `pid_tuning_test` 145/0; `ctest` headless (`windows-headless-nosdl`, BF 4.5.1):
+  11/11 PASS — `fc_parity_unit`, `t212_parity`, `app_fc_defaults`, `flight_control_e2e`,
+  `flight_control_parity_fast`, `flight_control_parity`, `fc_sitl_bf_msp`, `powertrain_current_limit_unit`,
+  `replay_v1_v2`, `det_hover_bf`, `pid_tuning_test`; `check_deps`/`check_flags`/`check_symbols`/
+  `check_mojibake`/`git diff --check` OK; детерминизм JSON при `PYTHONHASHSEED=1/987` совпал
+  (`3057d6d3…`).
+- **Открыто для T-225/PO:** свежие логи PO по протоколу (≥3 сессии на дрон, train/validation/holdout,
+  свежая батарея, полный provenance, `manifest.json`), прогон `analyze` на кандидате и unseen/garage,
+  `docs/acceptance/T-225-pid-final.md`. Запрос логов — `docs/acceptance/T-224-pid-tuning/t225-log-request.md`.
+  Для 5R нужна доработка/замена offline-оценщика (отдельная задача T-223) или реальный BF SITL/re-fly.
