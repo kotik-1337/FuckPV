@@ -3055,3 +3055,12 @@
 - decisions: ADR-043/044 приняты оркестратором 2026-12-30; `MT_API_VERSION 0x0120`; `PT_API_VERSION 2u` не меняется; P2/противоречий в AUDIT-010 не было, повторный аудит P2 не требовался; P0-5 (скриншоты/SSIM T-122) остаётся INFO, принято PO при закрытии T-122; Stage 4 не закрыт до зелёного CI на финальном `main` и нового повторного аудита по `docs/AUDITOR.md`
 - next: проверить CI на финальном `main`; после зелёного CI — повторный аудит Stage 4 (новый отчёт) перед закрытием гейта; затем Stage 5 по решению PO
 - refs: T-245; T-246; AUDIT-010a; AUDIT-010b; AUDIT-010c; AUDIT-010-stage4-final-triage; PR #257; PR #258; `e12c50e`; `3e3232e`; L-292
+
+## L-294 — 2026-12-30 — CI после фиксов AUDIT-010 зелёный; готовность к повторному аудиту
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash)
+- task: проверить CI на финальном `main` после T-245/T-246 и зафиксировать готовность Stage 4 к повторному аудиту
+- result: на `main` `9593038` оба workflow завершились успешно: `ci` run `52761378859` success, `betaflight-desktop` run `52761378852` success; локальные гейты T-245/T-246 также PASS (полный default fast ctest 90/90, render_retro_shader_unit 3362/0, check_deps/flags/symbols/mojibake/diff)
+- decisions: P0/P1-находки AUDIT-010 закрыты исправлениями T-245/T-246; P0-5 (скриншоты/SSIM T-122) — INFO, принято PO; Stage 4 не закрыт до нового повторного аудита (новый номер отчёта по `docs/AUDITOR.md`)
+- next: по указанию PO — запустить повторный аудит Stage 4 для fixed-verified; после PASS можно ставить вопрос о закрытии гейта Stage 4 и старте Stage 5
+- refs: T-245; T-246; AUDIT-010a; AUDIT-010b; AUDIT-010c; AUDIT-010-stage4-final-triage; `9593038`; `52761378859`; `52761378852`; L-293
