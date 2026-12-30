@@ -2,6 +2,7 @@
 setlocal EnableExtensions
 pushd "%~dp0"
 set "SCRIPT=%~dp0mt_gfx_bench.py"
+echo Using short log (--short), default plan: 51 configs / 154 runs; add --plan full for full plan (240 configs / 721 runs).
 if exist "%~dp0python\python.exe" goto run_embedded
 where python >nul 2>nul
 if %ERRORLEVEL%==0 goto run_python

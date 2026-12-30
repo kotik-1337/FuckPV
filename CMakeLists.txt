@@ -2,7 +2,10 @@ cmake_minimum_required(VERSION 3.28)
 project(mt_fpv VERSION 0.1.0 LANGUAGES C)
 
 # T-151: коммит сборки для метаданных лога полёта (без git => unknown).
+# T-244: полный commit (40 hex) для `mt_app --version` и метаданных бенчмарка;
+# MT_APP_GIT_COMMIT (12 символов) сохраняется для логов полёта.
 set(MT_APP_GIT_COMMIT "unknown")
+set(MT_APP_GIT_COMMIT_FULL "unknown")
 find_package(Git QUIET)
 if(GIT_FOUND)
   execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
@@ -13,6 +16,15 @@ if(GIT_FOUND)
     RESULT_VARIABLE MT_APP_GIT_RESULT)
   if(MT_APP_GIT_RESULT EQUAL 0 AND MT_APP_GIT_COMMIT_OUT)
     set(MT_APP_GIT_COMMIT "${MT_APP_GIT_COMMIT_OUT}")
+  endif()
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE MT_APP_GIT_COMMIT_FULL_OUT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+    RESULT_VARIABLE MT_APP_GIT_FULL_RESULT)
+  if(MT_APP_GIT_FULL_RESULT EQUAL 0 AND MT_APP_GIT_COMMIT_FULL_OUT)
+    set(MT_APP_GIT_COMMIT_FULL "${MT_APP_GIT_COMMIT_FULL_OUT}")
   endif()
 endif()
 
@@ -685,7 +697,8 @@ if(NOT EMSCRIPTEN)
     MT_LEVELS_DIR="levels"
     MT_ASSETS_UI_DIR="assets/ui"
     MT_APP_VERSION="${PROJECT_VERSION}"
-    MT_APP_GIT_COMMIT="${MT_APP_GIT_COMMIT}")
+    MT_APP_GIT_COMMIT="${MT_APP_GIT_COMMIT}"
+    MT_APP_GIT_COMMIT_FULL="${MT_APP_GIT_COMMIT_FULL}")
   # T-174: вся сборка складывается в одну папку рядом с mt_app: levels/,
   # presets/, assets/ui/. Работает при переносе/переименовании папки сборки.
   add_custom_command(TARGET mt_app POST_BUILD

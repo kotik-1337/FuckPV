@@ -104,6 +104,9 @@
 #ifndef MT_APP_GIT_COMMIT
 #define MT_APP_GIT_COMMIT "unknown"
 #endif
+#ifndef MT_APP_GIT_COMMIT_FULL
+#define MT_APP_GIT_COMMIT_FULL MT_APP_GIT_COMMIT
+#endif
 
 static const char *app_backend_name(void) {
     return "betaflight";
@@ -6241,8 +6244,9 @@ static void usage(FILE *out) {
             "              [--bf-bridge-port <0..65535>]\n"
             "              [--flight-log[=<dir>] | --no-flight-log]\n"
             "              [--flight-log-rate <Hz>] [--flight-log-max-rows <N>]\n"
-            "              [--blackbox | --no-blackbox] [--blackbox-out <file.bbl>] [--help]\n"
+            "              [--blackbox | --no-blackbox] [--blackbox-out <file.bbl>] [--help|--version]\n"
             "  --headless/--smoke: без окна и GL (smoke-проверка сборки кадра)\n"
+            "  --version: версия приложения и полный commit сборки (без открытия окна/GL)\n"
             "  --scenario: детерминированный сценарий Stage 4 (UI/HID/OSD);\n"
             "         проверочные сценарии держат стики в центре\n"
             "  --throttle-us: газ сценариев 1000..2000 (по умолчанию %u — висение 5\")\n"
@@ -6259,9 +6263,10 @@ static void usage(FILE *out) {
             "         синонимы: windowed, full; borderless/fullscreen снижают present-налог)\n"
             "  --internal-scale: внутренний масштаб RT в %% (25..200, по умолчанию 100);\n"
             "         не зависит от размера окна и качества; 125 = SSAA 1.25x (для True)\n"
-            "  --visibility: source-res visibility prep в post_optics (по умолчанию off;\n"
-            "         contrast+presharp — комбинация PO; применяется при internal-scale\n"
-            "         25..99, на 100%%/SSAA — no-op; OSD/UI не затрагиваются)\n"
+            "  --visibility: независимый pre_visibility до пост-проходов и реалистичного\n"
+            "         OSD (по умолчанию off; contrast+presharp — комбинация PO), не\n"
+            "         зависит от post_optics; применяется при internal-scale 25..99%%, на\n"
+            "         100%%/SSAA — no-op; OSD/UI не затрагиваются)\n"
             "  --visibility-strength: сила 0..2 для выбранного режима (по умолчанию\n"
             "         contrast 1.5 / presharp 1.0; задаёт обе силы, если не переопределены)\n"
             "  --visibility-contrast-strength/--visibility-presharp-strength: раздельные\n"
@@ -6921,6 +6926,9 @@ int main(int argc, char **argv) {
         const char *a = argv[i];
         if (strcmp(a, "--help") == 0 || strcmp(a, "-h") == 0) {
             usage(stdout);
+            return 0;
+        } else if (strcmp(a, "--version") == 0) {
+            printf("mt_app: VERSION app=%s commit=%s\n", MT_APP_VERSION, MT_APP_GIT_COMMIT_FULL);
             return 0;
         } else if (strcmp(a, "--headless") == 0) {
             o->headless = 1;

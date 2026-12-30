@@ -373,9 +373,13 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     chk.check(core.FIXED_SETTING_NAMES == ("quality", "vsync"), "fixed settings quality/vsync")
     chk.check(core.RESOLUTIONS.get("1366x768") == 4,
               f"T-122: 1366x768 idx={core.RESOLUTIONS.get('1366x768')} (want 4)")
+    chk.check("2560x1440" not in core.RESOLUTIONS,
+              f"T-244: 2560x1440 must be excluded from RESOLUTIONS: {core.RESOLUTIONS}")
     chk.check(core.DEFAULT_DIMENSION_VALUES["resolution"] ==
               ["1280x720", "1366x768", "1600x900", "1920x1080"],
               f"T-122: resolution matrix={core.DEFAULT_DIMENSION_VALUES['resolution']}")
+    chk.check("2560x1440" not in core.DEFAULT_DIMENSION_VALUES["resolution"],
+              "T-244: 2560x1440 must not be in resolution dimension")
 
     for bundle in core.MINOR_BUNDLE_ORDER:
         info = core.MINOR_BUNDLES[bundle]
@@ -393,9 +397,11 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     default_res = {c["settings"]["resolution"] for c in default["configs"]}
     chk.check(default_res == {"1280x720", "1366x768", "1600x900", "1920x1080"},
               f"T-122: default plan resolutions={sorted(default_res)}")
+    chk.check("2560x1440" not in default_res, "T-244: default plan must not contain 2560x1440")
     full_res = {c["settings"]["resolution"] for c in full["configs"]}
     chk.check(full_res == {"1280x720", "1366x768", "1600x900", "1920x1080"},
               f"T-122: full plan resolutions={sorted(full_res)}")
+    chk.check("2560x1440" not in full_res, "T-244: full plan must not contain 2560x1440")
     chk.check(
         default["configs"][0]["settings"] == core.apply_minor_bundle(core.normalize_settings(), "light"),
         "base snapshot with light bundle",
@@ -587,6 +593,35 @@ def test_plan(chk: Checker, core, tools_dir: Path) -> None:
     except ValueError:
         raised = True
     chk.check(raised, "unknown dimension must raise")
+    raised = False
+    try:
+        core.normalize_settings({"resolution": "2560x1440"})
+    except ValueError:
+        raised = True
+    chk.check(raised, "T-244: 2560x1440 rejected by validate_settings")
+    raised = False
+    try:
+        core._plan_from_spec({"plan_id": "bad-qhd", "base": {"resolution": "2560x1440"}})
+    except ValueError:
+        raised = True
+    chk.check(raised, "T-244: 2560x1440 rejected in custom plan base")
+    raised = False
+    try:
+        core._plan_from_spec(
+            {"plan_id": "bad-qhd-dim", "dimensions": {"resolution": ["2560x1440"]}}
+        )
+    except ValueError:
+        raised = True
+    chk.check(raised, "T-244: 2560x1440 rejected in custom plan dimensions")
+    raised = False
+    try:
+        core._plan_from_spec(
+            {"plan_id": "bad-qhd-cfg",
+             "configs": [{"settings": {"resolution": "2560x1440"}}]}
+        )
+    except ValueError:
+        raised = True
+    chk.check(raised, "T-244: 2560x1440 rejected in explicit config")
     raised = False
     try:
         core.build_plan("nope")
@@ -917,6 +952,108 @@ def test_metadata(chk: Checker, core, work: Path) -> None:
     chk.check(header2["gpus"][0]["driver_version"] == "unknown", "unknown driver on failure")
     chk.check(header2["probe"]["available"] is False, "probe unavailable flag")
     chk.check(header2["build"]["git_commit"] == "unknown", "unknown commit on failure")
+
+    # T-244: версия/commit из `mt_app.exe --version` (встроенные данные exe).
+    exe_version_sample = {
+        "version": "0.1.0",
+        "commit": "b" * 40,
+        "short": "b" * 12,
+    }
+    orig_probe = core.probe_windows_system
+    orig_git = core.git_info
+    orig_exe_probe = core.probe_exe_version
+    try:
+        core.probe_windows_system = lambda timeout=15.0, run_cmd=None: core._empty_probe("no wmi")
+        core.git_info = lambda repo_root, timeout=8.0, run_cmd=None: git_sample
+        core.probe_exe_version = lambda exe_path, timeout=5.0, run_cmd=None: exe_version_sample
+        header3 = core.collect_metadata(exe, work, probe=True)
+    finally:
+        core.probe_windows_system = orig_probe
+        core.git_info = orig_git
+        core.probe_exe_version = orig_exe_probe
+    chk.check(header3["build"]["version"] == "0.1.0",
+              f"T-244: version from exe: {header3['build']['version']}")
+    chk.check(header3["build"]["git_commit"] == "b" * 40,
+              f"T-244: commit from exe: {header3['build']['git_commit']}")
+    chk.check(header3["build"]["git_short"] == "b" * 12,
+              f"T-244: short from exe: {header3['build']['git_short']}")
+    chk.check(header3["build"]["git_branch"] is None and header3["build"]["git_dirty"] is None,
+              "T-244: branch/dirty must be null when commit comes from exe")
+
+    # Явные --build-version/--commit имеют приоритет над данными exe.
+    orig_probe = core.probe_windows_system
+    orig_git = core.git_info
+    orig_exe_probe = core.probe_exe_version
+    try:
+        core.probe_windows_system = lambda timeout=15.0, run_cmd=None: core._empty_probe("no wmi")
+        core.git_info = lambda repo_root, timeout=8.0, run_cmd=None: git_sample
+        core.probe_exe_version = lambda exe_path, timeout=5.0, run_cmd=None: exe_version_sample
+        header4 = core.collect_metadata(
+            exe, work, probe=True, build_version="explicit-v", commit="c" * 40
+        )
+    finally:
+        core.probe_windows_system = orig_probe
+        core.git_info = orig_git
+        core.probe_exe_version = orig_exe_probe
+    chk.check(header4["build"]["version"] == "explicit-v", "T-244: explicit version wins over exe")
+    chk.check(header4["build"]["git_commit"] == "c" * 40, "T-244: explicit commit wins over exe")
+    chk.check(header4["build"]["git_short"] == "c" * 12, "T-244: explicit short commit")
+    chk.check(header4["build"]["git_branch"] is None and header4["build"]["git_dirty"] is None,
+              "T-244: branch/dirty null for explicit commit")
+
+    # Fallback на git, если exe не сообщает версию/commit.
+    orig_probe = core.probe_windows_system
+    orig_git = core.git_info
+    orig_exe_probe = core.probe_exe_version
+    try:
+        core.probe_windows_system = lambda timeout=15.0, run_cmd=None: core._empty_probe("no wmi")
+        core.git_info = lambda repo_root, timeout=8.0, run_cmd=None: git_sample
+        core.probe_exe_version = lambda exe_path, timeout=5.0, run_cmd=None: None
+        header5 = core.collect_metadata(exe, work, probe=True)
+    finally:
+        core.probe_windows_system = orig_probe
+        core.git_info = orig_git
+        core.probe_exe_version = orig_exe_probe
+    chk.check(header5["build"]["version"] == "unknown", "T-244: fallback version unknown")
+    chk.check(header5["build"]["git_commit"] == "a" * 40, "T-244: fallback git commit")
+    chk.check(header5["build"]["git_short"] == "a" * 12, "T-244: fallback git short")
+    chk.check(header5["build"]["git_branch"] == "main" and header5["build"]["git_dirty"] is False,
+              "T-244: git branch/dirty used when fallback to git")
+
+    # Сам probe_exe_version: разбор строки, старый exe, ошибка запуска, таймаут.
+    cp_ver = subprocess.CompletedProcess(
+        [str(exe)], 0, "mt_app: VERSION app=0.1.0 commit=" + "d" * 40 + "\n", ""
+    )
+    info = core.probe_exe_version(
+        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_ver
+    )
+    chk.check(info is not None and info["version"] == "0.1.0"
+              and info["commit"] == "d" * 40 and info["short"] == "d" * 12,
+              f"T-244: probe_exe_version parse: {info}")
+    cp_old = subprocess.CompletedProcess([str(exe)], 0, "usage: mt_app ...\n", "")
+    info_old = core.probe_exe_version(
+        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_old
+    )
+    chk.check(info_old is None, "T-244: old exe without --version returns None")
+    cp_fail = subprocess.CompletedProcess([str(exe)], 2, "", "error: MT-E-ARG")
+    info_fail = core.probe_exe_version(
+        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_fail
+    )
+    chk.check(info_fail is None, "T-244: nonzero exe --version returns None")
+
+    def _raise_oserror(cmd, timeout=5.0):
+        raise OSError("not executable")
+
+    info_err = core.probe_exe_version(exe, timeout=5.0, run_cmd=_raise_oserror)
+    chk.check(info_err is None, "T-244: OSError in probe_exe_version returns None")
+
+    def _raise_timeout(cmd, timeout=5.0):
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    info_to = core.probe_exe_version(exe, timeout=0.1, run_cmd=_raise_timeout)
+    chk.check(info_to is None, "T-244: timeout in probe_exe_version returns None")
+    chk.check(core.probe_exe_version(work / "missing_exe.exe") is None,
+              "T-244: missing exe probe returns None")
 
     # Сам probe_windows_system: разбор JSON, ошибка запуска, bad JSON.
     sample_json = json.dumps(
@@ -1869,11 +2006,16 @@ def test_launchers(chk: Checker, tools_dir: Path) -> None:
     cmd_names = (
         "run_gfx_bench.cmd",
         "run_gfx_bench_oneclick.cmd",
-        "run_gfx_bench_full_oneclick.cmd",
         "run_short.cmd",
         "run_oneclick_short.cmd",
-        "run_short_full_oneclick.cmd",
     )
+    cmd_files = sorted(p.name for p in tools_dir.glob("*.cmd"))
+    chk.check(set(cmd_files) == set(cmd_names),
+              f"T-244: tools/gfx_bench must have exactly 4 .cmd files: {cmd_files}")
+    for removed in ("run_gfx_bench_full_oneclick.cmd", "run_short_full_oneclick.cmd"):
+        chk.check(not (tools_dir / removed).exists(),
+                  f"T-244: removed launcher still exists: {removed}")
+    abs_path_re = re.compile(r"(?i)(?:^|[^A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\[A-Za-z0-9_.$-]+)")
     texts = {}
     for name in cmd_names:
         path = tools_dir / name
@@ -1885,38 +2027,36 @@ def test_launchers(chk: Checker, tools_dir: Path) -> None:
             chk.check("python\\python.exe" in text, f"{name} must prefer embedded python")
             chk.check("%*" in text, f"{name} must pass extra args via %*")
             chk.check("exit /b %RC%" in text, f"{name} must return exit code")
+            abs_match = abs_path_re.search(text)
+            chk.check(abs_match is None,
+                      f"T-244: absolute path in {name}: "
+                      f"{abs_match.group(0) if abs_match else ''}")
     for name in (
         "run_gfx_bench_oneclick.cmd",
-        "run_gfx_bench_full_oneclick.cmd",
         "run_oneclick_short.cmd",
-        "run_short_full_oneclick.cmd",
     ):
         text = texts.get(name, "")
         chk.check("pause" in text and "MT_GFX_BENCH_NO_PAUSE" in text,
                   f"{name} must pause and support MT_GFX_BENCH_NO_PAUSE")
         chk.check("--out-dir" in text and "logs" in text, f"{name} must pass --out-dir logs")
+        chk.check("--plan full" in text and "240 configs / 721 runs" in text,
+                  f"T-244: {name} documents --plan full and 240/721")
     oneclick = texts.get("run_gfx_bench_oneclick.cmd", "")
     chk.check("51 configs / 154 runs" in oneclick, "default one-click header 51/154")
-    full_oneclick = texts.get("run_gfx_bench_full_oneclick.cmd", "")
-    chk.check("--plan full" in full_oneclick and "240 configs / 721 runs" in full_oneclick,
-              "full one-click uses --plan full and 240/721 header")
     short_oneclick = texts.get("run_oneclick_short.cmd", "")
     chk.check("--short" in short_oneclick and "51 configs / 154 runs" in short_oneclick
               and "runs_short.csv" in short_oneclick,
               "short one-click uses --short and 51/154 header")
-    short_full = texts.get("run_short_full_oneclick.cmd", "")
-    chk.check("--short" in short_full and "--plan full" in short_full
-              and "240 configs / 721 runs" in short_full and "runs_short.csv" in short_full,
-              "short full one-click uses --short --plan full and 240/721 header")
+    bench_cmd = texts.get("run_gfx_bench.cmd", "")
+    chk.check("--plan full" in bench_cmd and "51 configs / 154 runs" in bench_cmd,
+              "T-244: run_gfx_bench.cmd documents default/full plans")
+    short_cmd = texts.get("run_short.cmd", "")
+    chk.check("--short" in short_cmd and "--plan full" in short_cmd,
+              "T-244: run_short.cmd documents --short and --plan full")
     readme = (tools_dir / "README.md").read_text(encoding="utf-8")
     chk.check("48 configs" not in readme, "README still has outdated 48 configs")
-    for name in (
-        "run_gfx_bench_oneclick.cmd",
-        "run_gfx_bench_full_oneclick.cmd",
-        "run_oneclick_short.cmd",
-        "run_short_full_oneclick.cmd",
-    ):
-        chk.check(name in readme, f"README documents {name}")
+    for removed in ("run_gfx_bench_full_oneclick.cmd", "run_short_full_oneclick.cmd"):
+        chk.check(removed not in readme, f"T-244: README still mentions removed launcher {removed}")
     chk.check("51" in readme and "154" in readme and "240" in readme and "721" in readme,
               "README documents default 51/154 and full 240/721")
     chk.check("--dry-run" in readme, "README documents --dry-run")
@@ -1969,10 +2109,8 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
         "README.md",
         "run_gfx_bench.cmd",
         "run_gfx_bench_oneclick.cmd",
-        "run_gfx_bench_full_oneclick.cmd",
         "run_short.cmd",
         "run_oneclick_short.cmd",
-        "run_short_full_oneclick.cmd",
         "mt_gfx_bench.py",
         "bench_core.py",
         "plan.example.json",
@@ -1990,17 +2128,21 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
         "MANIFEST.json",
     ):
         chk.check((dest / rel).is_file(), f"bundle missing {rel}")
+    for removed in ("run_gfx_bench_full_oneclick.cmd", "run_short_full_oneclick.cmd"):
+        chk.check(not (dest / removed).exists(), f"T-244: bundle has removed launcher {removed}")
     chk.check(not (dest / "python" / "Lib" / "site-packages").exists(),
               "bundle must exclude site-packages")
     chk.check(not (dest / "python" / "Lib" / "test").exists(), "bundle must exclude test")
     chk.check(not (dest / "python" / "Lib" / "__pycache__").exists(),
               "bundle must exclude __pycache__")
+    chk.check(not (dest / "__pycache__").exists(),
+              "T-244: bundle root must not contain __pycache__")
+    chk.check(not list(dest.rglob("*.pyc")) and not list(dest.rglob("*.pyo")),
+              "T-244: bundle must not contain .pyc/.pyo")
     wrapper = (dest / "run_gfx_bench.cmd").read_text(encoding="utf-8")
     oneclick = (dest / "run_gfx_bench_oneclick.cmd").read_text(encoding="utf-8")
-    full_oneclick = (dest / "run_gfx_bench_full_oneclick.cmd").read_text(encoding="utf-8")
     short_wrapper = (dest / "run_short.cmd").read_text(encoding="utf-8")
     short_oneclick = (dest / "run_oneclick_short.cmd").read_text(encoding="utf-8")
-    short_full_oneclick = (dest / "run_short_full_oneclick.cmd").read_text(encoding="utf-8")
     readme = (dest / "README.md").read_text(encoding="utf-8")
     chk.check("python\\python.exe" in wrapper and "python" in wrapper,
               "wrapper must prefer embedded python")
@@ -2010,14 +2152,11 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("logs" in oneclick and "out-dir" in oneclick, "oneclick passes out-dir logs")
     chk.check("51 configs / 154 runs" in oneclick, "oneclick header 51/154")
     chk.check("48 configs" not in oneclick, "oneclick header has no outdated 48 configs")
-    chk.check("--plan full" in full_oneclick and "240 configs / 721 runs" in full_oneclick
-              and "pause" in full_oneclick and "MT_GFX_BENCH_NO_PAUSE" in full_oneclick
-              and "%*" in full_oneclick,
-              "full one-click must use --plan full, 240/721, pause, env and %*")
+    chk.check("--plan full" in oneclick and "240 configs / 721 runs" in oneclick
+              and "%*" in oneclick,
+              "T-244: one-click documents --plan full, 240/721 and passes %*")
     chk.check("run_gfx_bench_oneclick.cmd" in readme and "python\\python.exe" in readme,
               "README documents embedded python and oneclick")
-    chk.check("run_gfx_bench_full_oneclick.cmd" in readme,
-              "README documents full one-click")
     chk.check("python\\python.exe" in short_wrapper and "--short" in short_wrapper,
               "run_short.cmd must prefer embedded python and pass --short")
     chk.check("python\\python.exe" in short_oneclick and "--short" in short_oneclick,
@@ -2025,18 +2164,15 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("runs_short.csv" in short_oneclick and "pause" in short_oneclick
               and "MT_GFX_BENCH_NO_PAUSE" in short_oneclick
               and "51 configs / 154 runs" in short_oneclick
-              and "48 configs" not in short_oneclick,
+              and "48 configs" not in short_oneclick
+              and "--plan full" in short_oneclick,
               "one-click short must show runs_short.csv path, pause and support no-pause env")
-    chk.check("python\\python.exe" in short_full_oneclick and "--short" in short_full_oneclick
-              and "--plan full" in short_full_oneclick
-              and "240 configs / 721 runs" in short_full_oneclick
-              and "runs_short.csv" in short_full_oneclick
-              and "pause" in short_full_oneclick
-              and "MT_GFX_BENCH_NO_PAUSE" in short_full_oneclick,
-              "one-click short full must use --short --plan full, 240/721, runs_short.csv, pause")
     chk.check("run_short.cmd" in readme and "run_oneclick_short.cmd" in readme
-              and "run_short_full_oneclick.cmd" in readme and "runs_short.csv" in readme,
+              and "runs_short.csv" in readme,
               "README documents short launchers and runs_short.csv")
+    for removed in ("run_gfx_bench_full_oneclick.cmd", "run_short_full_oneclick.cmd"):
+        chk.check(removed not in readme,
+                  f"T-244: bundle README still mentions removed launcher {removed}")
     chk.check("48 configs" not in readme, "README has no outdated 48 configs")
     chk.check("51" in readme and "154" in readme and "240" in readme and "721" in readme,
               "README documents default 51/154 and full 240/721")
@@ -2067,9 +2203,14 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("python/python.exe" in paths and "python/LICENSE.txt" in paths,
               "manifest files include python runtime")
     chk.check("run_short.cmd" in paths and "run_oneclick_short.cmd" in paths
-              and "run_short_full_oneclick.cmd" in paths
-              and "run_gfx_bench_full_oneclick.cmd" in paths,
-              "manifest files include all launchers")
+              and "run_gfx_bench.cmd" in paths
+              and "run_gfx_bench_oneclick.cmd" in paths,
+              "manifest files include all 4 launchers")
+    chk.check(not any("__pycache__" in p or p.endswith((".pyc", ".pyo")) for p in paths),
+              "T-244: manifest excludes __pycache__/.pyc/.pyo")
+    chk.check("run_short_full_oneclick.cmd" not in paths
+              and "run_gfx_bench_full_oneclick.cmd" not in paths,
+              "T-244: manifest excludes removed launchers")
     chk.check("python/Lib/site-packages/big.py" not in paths, "manifest excludes site-packages")
     chk.check(manifest.get("bundle_size_bytes", 0) > 0, "manifest bundle size")
     manifest_text = (dest / "MANIFEST.json").read_text(encoding="utf-8")
@@ -2130,8 +2271,32 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
 
     r2 = run_cmd(base_cmd)
     chk.check(r2.returncode == 2, "package existing dest requires --force")
+    # T-244: --force полностью очищает старое содержимое dest (удалённые cmd,
+    # __pycache__/.pyc, устаревшие файлы) — они не остаются в комплекте и MANIFEST.
+    stale_file = dest / "stale_old.cmd"
+    stale_file.write_text("@echo off\n", encoding="utf-8")
+    stale_pycache = dest / "__pycache__"
+    if stale_pycache.exists():
+        shutil.rmtree(stale_pycache)
+    stale_pycache.mkdir()
+    (stale_pycache / "bench_core.cpython-312.pyc").write_bytes(b"pyc")
+    stale_full = dest / "run_gfx_bench_full_oneclick.cmd"
+    stale_full.write_text("@echo off\n", encoding="utf-8")
     r3 = run_cmd(base_cmd + ["--force"])
     chk.check(r3.returncode == 0, "package --force")
+    chk.check(not stale_file.exists() and not stale_pycache.exists()
+              and not stale_full.exists(),
+              "T-244: --force removes old dest files/__pycache__")
+    chk.check(not (dest / "__pycache__").exists() and not list(dest.rglob("*.pyc")),
+              "T-244: clean bundle has no __pycache__/.pyc after --force")
+    manifest_after = json.loads((dest / "MANIFEST.json").read_text(encoding="utf-8"))
+    paths_after = {item["path"] for item in manifest_after["files"]}
+    chk.check(not any("__pycache__" in p or p.endswith((".pyc", ".pyo"))
+                      for p in paths_after),
+              "T-244: manifest after --force excludes __pycache__/.pyc/.pyo")
+    chk.check("stale_old.cmd" not in paths_after
+              and "run_gfx_bench_full_oneclick.cmd" not in paths_after,
+              "T-244: manifest after --force excludes stale/removed files")
     r4 = run_cmd(
         [
             sys.executable, str(package), "--repo", str(mini_repo),

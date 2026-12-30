@@ -8,6 +8,7 @@ echo ============================================================
 echo  FuckPV: graphics settings benchmark (T-137)
 echo  Local only, offline, no AI. Scenario: stage4-bando, VSync 0.
 echo  Default plan: 51 configs / 154 runs (10 major settings x 3 bundles).
+echo  Add --plan full for full plan: 240 configs / 721 runs.
 echo  Logs: %OUTDIR%
 echo  Pass --dry-run to validate the plan without launching mt_app.
 echo ============================================================
