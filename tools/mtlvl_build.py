@@ -1360,7 +1360,7 @@ def _parse_mttex(data: bytes, uri: str) -> dict:
         raise CompileError(f"mttex '{uri}': bad version/header_size ({version}/{header_size})")
     if reserved != 0:
         raise CompileError(f"mttex '{uri}': reserved != 0")
-    if fmt not in (0, 1, 2, 7):
+    if fmt not in (0, 1, 2, 3, 4, 7):
         raise CompileError(f"mttex '{uri}': unsupported format {fmt}")
     if not (64 <= w <= 1024 and 64 <= h <= 1024 and (w & (w - 1)) == 0 and (h & (h - 1)) == 0):
         raise CompileError(f"mttex '{uri}': invalid dimensions {w}x{h}")
