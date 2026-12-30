@@ -4,5 +4,5 @@
 #include "mt_api/mt_api.h"
 
 const char* mt_api_version_string(void) {
-    return "1.1";
+    return "1.2";
 }

@@ -44,7 +44,7 @@ extern "C" {
 /* ---------------------------------------------------------------------
  * 0. Константы модуля
  * ------------------------------------------------------------------- */
-#define PT_API_VERSION          2u
+#define PT_API_VERSION          2u     /* версия формата pt_desc/пресетов (format_version); append-only T-202/T-203 её не меняют (ADR-043/044) */
 #define PT_MAX_MOTORS           4u
 #define PT_MAX_CELLS_SERIES     12u
 #define PT_MAX_CELLS_PARALLEL   6u

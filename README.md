@@ -11,20 +11,28 @@
 
 ## Статус
 
-**На 2026-12-29:** Stage 0–3 закрыты (`AUDIT-002`/`AUDIT-003`, `AUDIT-004-stage1`, `AUDIT-006`
+**На 2026-12-30:** Stage 0–3 закрыты (`AUDIT-002`/`AUDIT-003`, `AUDIT-004-stage1`, `AUDIT-006`
 Stage 2 — 2026-12-16, `AUDIT-008` Stage 3 — 2026-12-17). **Stage 4 «Камера, OSD, UI, ввод»
-реализован, но гейт не закрыт:** обязательны HR-003 (Human-Review экрана калибровки HID), T-122
-(приёмка 9600 GT 1920×1080) и затем `AUDIT-010`; Stage 5 (T-217…T-237) — `planned` (старт после
-`AUDIT-010` PASS или по отдельному указанию PO). Ручной GUI e2e Configurator/Blackbox Explorer
-выполнен 2026-12-17 (T-054, `AUDIT-006` A-001 fixed-verified). **Betaflight 4.5.1 SITL — единственный
-FC backend** для всех сборок, включая WASM (ADR-045, с коммита `2fdd3be`): реальный цикл FC в
-`fc_step` 8 кГц, vSPI + ICM42688P/BMI270, OSD MAX7456 и MSP DisplayPort, W25Q128/Blackbox `.bbl`,
-MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия, модель IMU-шума/вибраций, оригинальный
-OSD-шрифт (MIT, R-12), `hover_bf` 60 с; в Stage 4 реализованы аналоговый видеотракт и постобработка,
-UI (`night-crt-osd`), HID/геймпад/клавиатура, калибровка/привязки, настройки графики (7 пресетов +
-Custom), рендер-оптимизации и исследование 9600 GT. Полный статус, доска задач и планы —
-`docs/STATUS.md`; последний аудит — `docs/audit/AUDIT-013-stage4-interim.md` (PASS WITH FINDINGS,
-BLOCKER/MAJOR нет; Stage 4 не закрыт). Ограничения web перечислены в `docs/handoff/fc_sitl.md`.
+реализован, но гейт не закрыт:** финальный аудит `AUDIT-010a/b/c` завершён с выводом **FAIL** и
+находками P0/P1 (сводка — `docs/audit/AUDIT-010-stage4-final-triage.md`); выполняются исправления
+T-245 (синхронизация `tests/unit/test_rr_shader.c` с каталогом шейдеров T-243, PR #257, коммит
+`42ef6ae`) и T-246 (документация/лицензия/контракты — `SOURCE_OFFER.md`, README, отчёт T-122,
+ADR-043/044 и версии API, чек-лист полного `ctest`). Stage 4 не закрыт до повторного аудита
+(`AUDIT-010` PASS) и зелёного CI. T-122 закрыт решением PO 2026-12-30 (powered-приёмка 9600 GT
+1920×1080: 39/39 точек, 60+ FPS / p95 ≤ 16,7 мс, `docs/acceptance/T-122-graphics-acceptance.md` §7);
+HR-003 (Human-Review экрана калибровки HID) перенесён на Stage 5 решением PO 2026-12-30. Stage 5
+(T-217…T-237) — `planned` (старт после `AUDIT-010` PASS или по отдельному указанию PO). Ручной GUI
+e2e Configurator/Blackbox Explorer выполнен 2026-12-17 (T-054, `AUDIT-006` A-001 fixed-verified).
+**Betaflight 4.5.1 SITL — единственный FC backend** для всех сборок, включая WASM (ADR-045, с
+коммита `2fdd3be`): реальный цикл FC в `fc_step` 8 кГц, vSPI + ICM42688P/BMI270, OSD MAX7456 и
+MSP DisplayPort, W25Q128/Blackbox `.bbl`, MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия,
+модель IMU-шума/вибраций, оригинальный OSD-шрифт (MIT, R-12), `hover_bf` 60 с; в Stage 4
+реализованы аналоговый видеотракт и постобработка, UI (`night-crt-osd`), HID/геймпад/клавиатура,
+калибровка/привязки, настройки графики (7 пресетов + Custom), рендер-оптимизации и исследование
+9600 GT. Полный статус, доска задач и планы — `docs/STATUS.md`; последний аудит —
+`docs/audit/AUDIT-010a-stage4-final.md`, `docs/audit/AUDIT-010b-stage4-final.md`,
+`docs/audit/AUDIT-010c-stage4-final.md` и сводка `docs/audit/AUDIT-010-stage4-final-triage.md`
+(все — FAIL, Stage 4 не закрыт). Ограничения web перечислены в `docs/handoff/fc_sitl.md`.
 
 ## Быстрый старт (локально)
 
@@ -63,8 +71,10 @@ ctest --test-dir build/windows-x86-clangcl --output-on-failure -LE slow -j 4
 Пресеты: `windows-x86-clangcl`, `windows-x86-headless-nosdl`.
 
 ## Структура
-- `include/mt_api/` — замороженная публичная поверхность `mt_api v1.0`;
-- `src/` — модули (`core/math`, `stubs`, `app` и далее по плану);
+- `include/mt_api/` — замороженная публичная поверхность `mt_api v1.2` (`MT_API_VERSION 0x0120`,
+  строка версии `"1.2"`; ADR-030, ADR-043/ADR-044);
+- `src/` — модули (`app`, `core` (`math`/`body`/`physics`/`powertrain`), `fc_sitl`, `platform`,
+  `render`, `ui`);
 - `tests/` — unit, заголовочные тесты, эталонные реплеи и golden-хеши;
 - `tools/` — генераторы, спайк-страницы, зонды; `tools/mtool.py` и `tools/mtlvl_build.py` —
   инструменты уровней (JSON и YAML через restricted-загрузчик `tools/level_yaml.py`, ADR-042);

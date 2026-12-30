@@ -1,6 +1,7 @@
 # ADR-044 — Append-only API core_powertrain: состояние отсечки АКБ (T-203)
 
-**Дата:** 2026-12-27. **Статус:** предложено (T-203, ожидает ревью оркестратора).
+**Дата:** 2026-12-27. **Статус:** принято оркестратором 2026-12-30 (реализация T-203, PR #216;
+решение по версиям API — §«Версии API»).
 
 ## Контекст
 
@@ -51,12 +52,25 @@ float    cutoff_recover_s;   /* накопленное время выше по�
 
 ## Влияние
 
-- Публичный ABI: `pt_battery` увеличивается на 16 байт (append-only);
-  сигнатуры функций и `PT_API_VERSION` не меняются. `pt_world` по-прежнему
-  создаётся через `pt_create()`; `pt_hash`/`pt_respawn_reset`/`pt_reset`
+- Публичный ABI: `pt_battery` увеличивается на 12 байт (append-only:
+  `uint8_t cutoff_active` + 3 байта `_pad_cut` + два `float`), сигнатуры функций не
+  меняются. `pt_world` по-прежнему создаётся через `pt_create()`;
+  `pt_hash`/`pt_respawn_reset`/`pt_reset`
   адаптированы к новому состоянию (состояние отсечки сбрасывается в
   `pt_battery_init`/`pt_battery_reset` и сохраняется на respawn, как и
   остальное состояние АКБ).
+
+## Версии API (решение оркестратора 2026-12-30)
+
+- Append-only изменение `include/mt_api/core_powertrain.h` требует инкремента общего
+  контракта `MT_API_VERSION` (`docs/ORCHESTRATOR.md` §3/§10, `docs/AUDITOR.md` §3.2):
+  `MT_API_VERSION 0x0110 -> 0x0120`, строка `mt_api_version_string()` `"1.1" -> "1.2"`
+  (выполнено в T-246 вместе с ADR-043). `CP_API_VERSION` и `RR_API_VERSION` не меняются.
+- `PT_API_VERSION` остаётся `2u`: это версия формата `pt_desc`/пресетов
+  (`pt_desc.format_version`; `presets/drone_*.json` -> `"format_version": 2`; проверяется
+  в `pt_world.c` и `mt_preset.c`). T-203 расширяет append-only только рабочую структуру
+  состояния `pt_battery` (не `pt_desc`), поэтому формат пресетов не меняется и
+  инкремент `PT_API_VERSION` с обновлением пресетов не требуется.
 - Полёты без срабатывания отсечки (в т.ч. golden-реплеи) не меняются.
 - Единицы измерения и формат `flight.csv` не меняются; исправляется только
   значение `vbat/ibat/cell_v_min/soc`.
