@@ -87,7 +87,7 @@ def _parse_format(v, where):
         raise GenError(1, "MT-E-ARG", "invalid format in %s" % where)
     if key not in FORMAT_IDS:
         raise GenError(1, "MT-E-ARG",
-                       "unsupported format %r in %s (dxt1/rgb565/rgba8/r8)"
+                       "unsupported format %r in %s (dxt1/rgb565/rgba8/etc1/r8)"
                        % (v, where))
     return FORMAT_IDS[key]
 

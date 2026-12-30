@@ -832,6 +832,9 @@ if(EMSCRIPTEN)
             --contract "${CMAKE_BINARY_DIR}/mt_web_contract.json"
     DEPENDS mt_web
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_web_bundle.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/mtlvl_web.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/mtlvl_hash.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/mtgen/etc1.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_bridge.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_input.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_storage.js"
@@ -1629,6 +1632,16 @@ if(MT_BUILD_TESTS)
             --json "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.json"
             --mlvl "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mtlvl/example_level.mtlvl")
 
+  # T-230: web-вариант .mtlvl (RGBA8/RGB565/ETC1, RGBA4444-лайтмапы) и форматы.
+  add_test(NAME mtool_mtlvl_web_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_mtlvl_web.py"
+            --tool "${CMAKE_SOURCE_DIR}/tools/mtlvl_web.py"
+            --builder "${CMAKE_SOURCE_DIR}/tools/mtlvl_build.py"
+            --fixture "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/rr_ref/synthetic_assets.mtlvl"
+            --levels-dir "${CMAKE_SOURCE_DIR}/levels"
+            --c-checker "$<TARGET_FILE:test_render_retro_level>"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/mtool_mtlvl_web_work")
+
   # T-154: restricted YAML loader (vendored pure-Python PyYAML 6.0.5).
   add_test(NAME level_yaml_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml.py"
@@ -2011,6 +2024,7 @@ if(MT_BUILD_TESTS)
       "level_race_ring_test_slow=120" "level_bando_test=120"
       "level_race_ring_test=60" "level_bando_fast=60"
       "mtool_mtlvl=30" "mtool_mtlvl_1_1=20" "mtool_mtlvl_t063=15" "mtool_gen_texture_test=20"
+      "mtool_mtlvl_web_test=40"
       "mtool_lightmap_test=20" "render_golden_test=35" "mt_gl_smoke_test=15"
       "mt_test_frames_test=25"
       "mt_app_smoke=20" "mt_app_gl_smoke=25" "mt_app_e2e=30"

@@ -88,8 +88,11 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
         shutil.copyfile(repo_root / "web" / js, src / "web" / js)
     (src / "levels" / "race_ring").mkdir(parents=True)
     (src / "levels" / "bando").mkdir(parents=True)
-    (src / "levels" / "race_ring" / "race_ring.mtlvl").write_bytes(b"RACELEVEL" * 8)
-    (src / "levels" / "bando" / "bando.mtlvl").write_bytes(b"BANDOLEVEL" * 8)
+    # T-230: валидные .mtlvl (RGBA8 + DXT1, RGB565 lightmap) -> конвертируются
+    # упаковщиком в web-вариант; исходники остаются desktop-вариантами.
+    sample_level = (repo_root / "tests" / "fixtures" / "rr_ref" / "synthetic_assets.mtlvl").read_bytes()
+    (src / "levels" / "race_ring" / "race_ring.mtlvl").write_bytes(sample_level)
+    (src / "levels" / "bando" / "bando.mtlvl").write_bytes(sample_level)
     (src / "levels" / "race_ring" / "level.json").write_text("{}", encoding="utf-8")
     (src / "presets").mkdir(parents=True)
     (src / "presets" / "drone_5_freestyle.json").write_text('{"name":"5"}', encoding="utf-8")
@@ -169,6 +172,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="t229_bundle_") as td:
         root = Path(td)
         src, build = make_fixture(root, repo_root)
+        sample_level = (src / "levels" / "race_ring" / "race_ring.mtlvl").read_bytes()
         contract = build / "mt_web_contract.json"
 
         # 1. Детерминированная упаковка: два прогона -> одинаковые байты.
@@ -207,6 +211,24 @@ def main() -> int:
         for f in manifest["files"]:
             chk.check(f["size"] == len(snap1[f["path"]]), f"размер {f['path']}")
             chk.check(len(f["sha256"]) == 64, f"sha256 {f['path']}")
+        # T-230: уровни в бандле — web-вариант (без DXT1), манифест согласован.
+        wl = manifest.get("web_levels")
+        chk.check(isinstance(wl, dict), "manifest.web_levels присутствует")
+        if isinstance(wl, dict):
+            chk.check(wl.get("profile") == "safe", "web_levels.profile=safe")
+            chk.check(wl.get("levels") == 2, "web_levels.levels=2")
+            chk.check(wl.get("core_webgl1") is True, "web_levels.core_webgl1=true")
+            chk.check(wl.get("requires_extensions") == [], "web_levels без расширений")
+            chk.check(wl.get("texture_formats") == {"rgba8": 4},
+                      f"web_levels.texture_formats: {wl.get('texture_formats')}")
+            chk.check(wl.get("lightmap_formats") == {"rgb565": 2},
+                      f"web_levels.lightmap_formats: {wl.get('lightmap_formats')}")
+            chk.check(wl.get("input_bytes") == 2 * len(sample_level),
+                      "web_levels.input_bytes = сумма исходных уровней")
+            out_level = (out1 / "levels" / "race_ring" / "race_ring.mtlvl").read_bytes()
+            chk.check(out_level != sample_level, "уровень в бандле отличается от desktop-исходника")
+            chk.check(out_level[:8] == b"MTLVL\x00\x00\x00",
+                      "web-уровень имеет заголовок .mtlvl")
 
         # 2. Упаковщик отказывает без артефакта браузерной сборки.
         (build / "web" / "mt_web.wasm").unlink()
@@ -315,6 +337,25 @@ def main() -> int:
         ck_lvl, _ = check_mod.run_check(out1, ["race_ring", "missing_level"], 100.0,
                                         check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_lvl.failures), "отсутствующий требуемый уровень ловится")
+
+        # 10a. T-230: desktop-уровень (DXT1) в бандле отклоняется проверкой.
+        desk_bundle = root / "bundle_desktop_level"
+        shutil.copytree(out2, desk_bundle)
+        desk_lvl = desk_bundle / "levels" / "race_ring" / "race_ring.mtlvl"
+        desk_lvl.write_bytes(sample_level)
+        mf = json.loads((desk_bundle / "manifest.json").read_text(encoding="utf-8"))
+        for f in mf["files"]:
+            if f["path"] == "levels/race_ring/race_ring.mtlvl":
+                f["size"] = len(sample_level)
+                f["sha256"] = check_mod.sha256_file(desk_lvl)
+        mf["web_levels"]["texture_formats"] = {"dxt1": 1, "rgba8": 3}
+        mf["web_levels"]["core_webgl1"] = False
+        (desk_bundle / "manifest.json").write_text(
+            json.dumps(mf, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        ck_desk, rep_desk = check_mod.run_check(desk_bundle, ["race_ring", "bando"], 100.0,
+                                                check_mod.DEFAULT_BUDGETS, size_report, [], None)
+        chk.check(bool(ck_desk.failures), "desktop DXT1-уровень в бандле отклоняется")
+        chk.check(rep_desk.get("level_web_ok") is False, "отчёт фиксирует level_web_ok=false")
 
         # 11. size_report.py сам по себе принимает синтетический бандл.
         import subprocess

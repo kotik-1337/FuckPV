@@ -525,7 +525,7 @@ def main():
         bad_case("size_big", {"type": "concrete_wall", "seed": 1, "w": 2048,
                               "h": 64, "format": "dxt1"})
         bad_case("bad_format", {"type": "concrete_wall", "seed": 1, "w": 64,
-                                "h": 64, "format": "etc1"})
+                                "h": 64, "format": "astc4x4"})
         bad_case("alpha_dxt1", {"type": "banner_start", "seed": 1, "w": 128,
                                 "h": 64, "format": "dxt1"})
         bad_case("unknown_param", {"type": "concrete_wall", "seed": 1, "w": 64,

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 import subprocess
@@ -27,6 +28,16 @@ from pathlib import Path
 
 MIB = 1024 * 1024
 DEFAULT_BUDGETS = "wasm=12,levels=32,assets=40,binaries=40,data=2"
+TOOLS_DIR = Path(__file__).resolve().parent.parent / "tools"
+
+
+def _load_mtlvl_web():
+    spec = importlib.util.spec_from_file_location("mtlvl_web", TOOLS_DIR / "mtlvl_web.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"не загружается {TOOLS_DIR / 'mtlvl_web.py'}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 ABS_PATH_RE = re.compile(r"(^[A-Za-z]:[\\/]|^\\\\|^/[A-Za-z0-9_.-]+/)")
 TIMESTAMP_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
 IGNORED_MANIFEST_FILES = {"manifest.json"}
@@ -243,6 +254,75 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
     chk.check(any(p.startswith("assets/ui/") for p in listed),
               "UI-ассеты assets/ui/* присутствуют")
 
+    # T-230: web-совместимость уровней (TEXI/LMPI форматы, WebGL1).
+    level_files = [p for p in sorted(listed) if p.startswith("levels/") and p.endswith(".mtlvl")]
+    level_infos = []
+    agg_tex = {}
+    agg_lm = {}
+    agg_ext = set()
+    all_web_ok = True
+    all_core = True
+    try:
+        web_mod = _load_mtlvl_web()
+    except ImportError as exc:
+        chk.check(False, f"загрузка tools/mtlvl_web.py: {exc}")
+        web_mod = None
+    if web_mod is not None:
+        for rel in level_files:
+            p = bundle / rel
+            if not p.is_file():
+                continue
+            try:
+                info = web_mod.inspect_level(p.read_bytes())
+            except Exception as exc:  # noqa: BLE001 - report as check failure
+                chk.check(False, f"уровень {rel} разбирается как .mtlvl: {exc}")
+                all_web_ok = False
+                all_core = False
+                continue
+            chk.check(info["web_ok"], f"уровень {rel} без desktop-only форматов: "
+                      f"{info['desktop_only_formats']}")
+            if not info["web_ok"]:
+                all_web_ok = False
+            if not info["core_webgl1"]:
+                all_core = False
+            for k, v in info["texture_formats"].items():
+                agg_tex[k] = agg_tex.get(k, 0) + v
+            for k, v in info["lightmap_formats"].items():
+                agg_lm[k] = agg_lm.get(k, 0) + v
+            agg_ext.update(info["requires_extensions"])
+            level_infos.append({
+                "path": rel,
+                "file_size": info["file_size"],
+                "texture_formats": info["texture_formats"],
+                "lightmap_formats": info["lightmap_formats"],
+                "requires_extensions": info["requires_extensions"],
+                "web_ok": info["web_ok"],
+                "core_webgl1": info["core_webgl1"],
+            })
+        chk.check(len(level_files) > 0, "в бандле есть web-уровни levels/*/*.mtlvl")
+        wl = manifest.get("web_levels")
+        chk.check(isinstance(wl, dict), "manifest.web_levels присутствует (T-230)")
+        if isinstance(wl, dict):
+            chk.check(wl.get("profile") in ("safe", "compact", "etc1"),
+                      f"manifest.web_levels.profile валиден: {wl.get('profile')!r}")
+            chk.check(wl.get("levels") == len(level_files),
+                      "manifest.web_levels.levels совпадает с числом уровней")
+            chk.check(wl.get("texture_formats") == dict(sorted(agg_tex.items())),
+                      f"manifest.web_levels.texture_formats согласован: {wl.get('texture_formats')} "
+                      f"!= {dict(sorted(agg_tex.items()))}")
+            chk.check(wl.get("lightmap_formats") == dict(sorted(agg_lm.items())),
+                      "manifest.web_levels.lightmap_formats согласован")
+            chk.check(wl.get("requires_extensions") == sorted(agg_ext),
+                      "manifest.web_levels.requires_extensions согласован")
+            chk.check(wl.get("core_webgl1") is all_core,
+                      "manifest.web_levels.core_webgl1 согласован")
+            chk.check(wl.get("output_bytes") == sum(i["file_size"] for i in level_infos),
+                      "manifest.web_levels.output_bytes согласован")
+    report["level_web_ok"] = all_web_ok
+    report["level_core_webgl1"] = all_core
+    report["level_requires_extensions"] = sorted(agg_ext)
+    report["levels"] = level_infos
+
     contract = manifest.get("contract") if isinstance(manifest.get("contract"), dict) else {}
     chk.check(contract.get("environment") == "web", "контракт: environment=web")
     chk.check(contract.get("filesystem") == 0, "контракт: filesystem=0")
@@ -404,7 +484,10 @@ def main() -> int:
         return 1
     print(f"check_web_bundle: OK checks={chk.checks} files={report.get('files', 0)} "
           f"bytes={report.get('bytes', 0)} "
-          f"({report.get('bytes', 0) / MIB:.2f} MiB)")
+          f"({report.get('bytes', 0) / MIB:.2f} MiB) "
+          f"levels={len(report.get('levels', []))} "
+          f"core_webgl1={report.get('level_core_webgl1')} "
+          f"ext={report.get('level_requires_extensions')}")
     mem = report.get("wasm_memory")
     if mem:
         print(f"  wasm memory: initial={mem['initial_bytes'] / MIB:.0f} MiB "
