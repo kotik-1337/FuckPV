@@ -1,0 +1,229 @@
+/* test_web_runtime.c — T-231: unit-тесты браузерного storage-адаптера.
+ *
+ * Проверяет без браузера: сериализацию/разбор ui_settings, ui_gfx_settings и
+ * HID-профиля (input_profile v1), roundtrip, повреждённые данные (дефолты
+ * сохраняются, ключ не перезаписывается), ошибки IO/квоты и границы.
+ */
+#include "app_web_storage.h"
+#include "ui_gfx.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int g_checks;
+static int g_fails;
+
+static void check(int cond, const char *msg) {
+    g_checks++;
+    if (!cond) {
+        g_fails++;
+        fprintf(stderr, "FAIL: %s\n", msg);
+    }
+}
+
+typedef struct {
+    char ui[8192];
+    char gfx[8192];
+    char cal[8192];
+    int has_ui, has_gfx, has_cal;
+    int fail_get;
+    int fail_set;
+    int sets;
+} mem_io;
+
+static char *key_slot(mem_io *m, int *has, const char *key) {
+    if (strcmp(key, APP_WEB_STORAGE_KEY_UI) == 0) {
+        if (has) *has = m->has_ui;
+        return m->ui;
+    }
+    if (strcmp(key, APP_WEB_STORAGE_KEY_GFX) == 0) {
+        if (has) *has = m->has_gfx;
+        return m->gfx;
+    }
+    if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) {
+        if (has) *has = m->has_cal;
+        return m->cal;
+    }
+    return NULL;
+}
+
+static int mem_get(void *user, const char *key, char *out, size_t cap) {
+    mem_io *m = (mem_io *)user;
+    int has = 0;
+    char *slot;
+    size_t len;
+    if (m->fail_get)
+        return -1;
+    slot = key_slot(m, &has, key);
+    if (!slot || !has)
+        return 0;
+    len = strlen(slot);
+    if (len >= cap)
+        len = cap - 1u;
+    memcpy(out, slot, len);
+    out[len] = '\0';
+    return (int)len;
+}
+
+static int mem_set(void *user, const char *key, const char *data, size_t len) {
+    mem_io *m = (mem_io *)user;
+    int has = 0;
+    char *slot;
+    if (m->fail_set)
+        return -1;
+    slot = key_slot(m, &has, key);
+    if (!slot)
+        return -1;
+    if (len >= 8192u)
+        return -1;
+    memcpy(slot, data, len);
+    slot[len] = '\0';
+    if (strcmp(key, APP_WEB_STORAGE_KEY_UI) == 0) m->has_ui = 1;
+    else if (strcmp(key, APP_WEB_STORAGE_KEY_GFX) == 0) m->has_gfx = 1;
+    else m->has_cal = 1;
+    m->sets++;
+    return 0;
+}
+
+static void test_defaults(void) {
+    app_web_storage_state st;
+    app_web_storage_init(&st);
+    check(st.have_ui == 0 && st.have_gfx == 0 && st.have_hid == 0,
+          "init: дефолты без загруженных ключей");
+    check(st.ui.struct_size == (uint32_t)sizeof(st.ui), "init: ui_settings валиден");
+    check(st.gfx.quality <= 2u && st.gfx.internal_scale_pct >= 25u &&
+          st.gfx.internal_scale_pct <= 200u, "init: graphics в допустимых диапазонах");
+    check(st.hid.channel_count > 0u && st.hid.channel_count <= HID_MAX_CHANNELS,
+          "init: HID-профиль по умолчанию");
+}
+
+static void test_roundtrip(void) {
+    app_web_storage_state a, b;
+    mem_io io;
+    char err[160];
+    int n;
+    size_t len = 0u;
+    char buf[16384];
+
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    a.ui.lang = UI_LANG_EN;
+    a.ui.units = 1u;
+    a.ui.show_hints = 0u;
+    a.ui.show_fps = 1u;
+    a.ui.stick_mode = 2u;
+    a.ui.deadzone_permille = 120u;
+    a.ui.repeat_delay_ms = 300u;
+    a.ui.repeat_rate_ms = 80u;
+    a.gfx = a.gfx; /* keep */
+    a.gfx.internal_scale_pct = 125u;
+    a.gfx.quality = 2u;
+    a.gfx.vsync = 0u;
+    a.gfx.camera_fov_deg = 120u;
+    a.gfx.osd = 0u;
+    a.gfx.hud_scale_pct = 125u;
+    strcpy(a.hid.name, "web-test");
+    a.hid.channel_count = 8u;
+
+    check(app_web_storage_ui_to_json(&a.ui, buf, sizeof(buf), &len) == 0 && len > 20u,
+          "ui to_json");
+    check(app_web_storage_save(&a, &(app_web_storage_io){ &io, mem_get, mem_set },
+                               err, sizeof(err)) == 0,
+          "save: 0");
+    check(io.sets == 3, "save: три ключа записаны");
+    check(io.has_ui && io.has_gfx && io.has_cal, "save: все ключи присутствуют");
+
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
+                             err, sizeof(err));
+    check(n == 3, "load: три ключа загружены");
+    check(b.have_ui && b.have_gfx && b.have_hid, "load: флаги have_*");
+    check(b.ui.lang == UI_LANG_EN && b.ui.units == 1u && b.ui.show_hints == 0u &&
+          b.ui.show_fps == 1u && b.ui.stick_mode == 2u && b.ui.deadzone_permille == 120u &&
+          b.ui.repeat_delay_ms == 300u && b.ui.repeat_rate_ms == 80u, "load: ui roundtrip");
+    check(b.gfx.internal_scale_pct == 125u && b.gfx.quality == 2u && b.gfx.vsync == 0u &&
+          b.gfx.camera_fov_deg == 120u && b.gfx.osd == 0u && b.gfx.hud_scale_pct == 125u,
+          "load: graphics roundtrip");
+    check(strcmp(b.hid.name, "web-test") == 0 && b.hid.channel_count == 8u,
+          "load: калибровка/HID roundtrip");
+    check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0, "load: без corrupt");
+}
+
+static void test_corrupt(void) {
+    app_web_storage_state a, b;
+    mem_io io;
+    char err[160];
+    int n;
+
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    a.ui.units = 1u;
+    strcpy(io.ui, "{broken json");
+    io.has_ui = 1;
+    strcpy(io.gfx, "{\"format_version\": 999}");
+    io.has_gfx = 1;
+    strcpy(io.cal, "{\"format_version\": 1, \"profile\": 5}");
+    io.has_cal = 1;
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
+                             err, sizeof(err));
+    check(n == 0, "corrupt: ничего не загружено");
+    check(b.corrupt_ui == 1 && b.corrupt_gfx == 1 && b.corrupt_hid == 1,
+          "corrupt: флаги выставлены");
+    check(b.ui.units == 0u, "corrupt: ui остались дефолты");
+    check(strcmp(io.ui, "{broken json") == 0 &&
+          strcmp(io.gfx, "{\"format_version\": 999}") == 0,
+          "corrupt: ключи не перезаписаны при загрузке");
+
+    /* Повреждённый UI: out-of-range поля клампятся, а не ломают разбор. */
+    {
+        ui_settings s;
+        char json[512];
+        snprintf(json, sizeof(json),
+                 "{\"format_version\":1,\"lang\":\"ru\",\"units\":5,"
+                 "\"hud_scale_pct\":200,\"osd_alpha_pct\":250,\"stick_mode\":9,"
+                 "\"repeat_delay_ms\":-5}");
+        check(app_web_storage_ui_from_json(json, strlen(json), &s) == 0,
+              "ui parse: валидный JSON");
+        check(ui_settings_clamp(&s) == UI_OK, "ui parse: clamp");
+        check(s.units == 0u || s.units == 1u, "ui parse: units клампится");
+        check(s.stick_mode <= 3u, "ui parse: stick_mode клампится");
+        check(s.hud_scale_pct == 75u || s.hud_scale_pct == 100u ||
+              s.hud_scale_pct == 125u, "ui parse: hud_scale_pct клампится");
+    }
+}
+
+static void test_io_errors(void) {
+    app_web_storage_state a;
+    mem_io io;
+    char err[160];
+
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    io.fail_get = 1;
+    check(app_web_storage_load(&a, &(app_web_storage_io){ &io, mem_get, mem_set },
+                               err, sizeof(err)) < 0 ||
+          a.errors > 0u, "load: ошибка чтения учитывается");
+    check(a.errors > 0u, "load: счётчик ошибок увеличен");
+
+    memset(&io, 0, sizeof(io));
+    io.fail_set = 1;
+    check(app_web_storage_save(&a, &(app_web_storage_io){ &io, mem_get, mem_set },
+                               err, sizeof(err)) < 0,
+          "save: ошибка записи (квота) -> -1");
+    check(a.saves == 0u && a.errors > 0u, "save: saves не растёт при ошибке");
+    check(err[0] != '\0', "save: текст ошибки заполнен");
+}
+
+int main(void) {
+    test_defaults();
+    test_roundtrip();
+    test_corrupt();
+    test_io_errors();
+    if (g_fails) {
+        printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
+        return 1;
+    }
+    printf("test_web_runtime: PASS checks=%d\n", g_checks);
+    return 0;
+}

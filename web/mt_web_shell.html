@@ -3,66 +3,92 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>FuckPV — web (WASM)</title>
+    <title>FuckPV — web (WebGL1 / WASM)</title>
     <style>
-      html, body { margin: 0; background: #0a0f0c; color: #9df2b0; font-family: Consolas, monospace; }
-      #wrap { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+      html, body { margin: 0; background: #070b08; color: #9df2b0; font-family: Consolas, monospace; }
+      #wrap { max-width: 1320px; margin: 16px auto; padding: 0 16px; }
+      #layout { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+      #stage { flex: 1 1 720px; min-width: 320px; }
       #canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid #1f6b3a; display: block; }
-      #status { margin: 12px 0; white-space: pre-wrap; min-height: 1.4em; }
-      #log { width: 100%; height: 10em; background: #050806; color: #7ee08e; border: 1px solid #1f6b3a; }
+      #side { width: 300px; flex: 0 0 300px; }
+      h1 { font-size: 16px; letter-spacing: 1px; margin: 0 0 10px; color: #c8ffd6; }
+      .panel { border: 1px solid #1f6b3a; background: #050806; padding: 10px; margin-bottom: 10px; }
+      #status { white-space: pre-wrap; min-height: 2.6em; font-size: 12px; color: #9df2b0; }
+      #error { display: none; color: #ff8a7a; border: 1px solid #7a2a1f; background: #1a0805;
+               padding: 10px; margin-bottom: 10px; white-space: pre-wrap; }
+      #log { width: 100%; height: 12em; background: #030504; color: #7ee08e; border: 1px solid #1f6b3a;
+             box-sizing: border-box; resize: vertical; font-size: 11px; }
+      button, a.btn { display: inline-block; margin: 0 6px 6px 0; padding: 6px 10px; background: #103a20;
+                      color: #c8ffd6; border: 1px solid #2f9a55; font-family: inherit; font-size: 12px;
+                      cursor: pointer; text-decoration: none; }
+      button:hover, a.btn:hover { background: #17542e; }
+      .hint { font-size: 11px; color: #6fbf84; line-height: 1.5; }
+      #loading { font-size: 12px; color: #c8ffd6; margin-bottom: 8px; }
     </style>
   </head>
   <body>
     <div id="wrap">
-      <canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-      <div id="status">Loading WASM…</div>
-      <textarea id="log" readonly></textarea>
+      <h1>FuckPV · web (WebGL1 / WASM) · ретро-симулятор FPV</h1>
+      <div id="error" role="alert"></div>
+      <div id="layout">
+        <div id="stage">
+          <canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+          <div class="panel" style="margin-top:10px">
+            <div id="loading">Загрузка WASM…</div>
+            <div id="status">Загрузка WASM…</div>
+          </div>
+        </div>
+        <div id="side">
+          <div class="panel">
+            <div style="margin-bottom:6px">Уровень и управление</div>
+            <a class="btn" href="?level=levels/race_ring/race_ring.mtlvl">Race Ring</a>
+            <a class="btn" href="?level=levels/bando/bando.mtlvl">Bando</a>
+            <button id="btn-hid" type="button">Подключить пульт (WebHID)</button>
+            <button id="btn-save" type="button">Сохранить настройки</button>
+          </div>
+          <div class="panel hint">
+            <div><b>Ввод:</b> WebHID (EdgeTX Classic) → Gamepad → клавиатура.</div>
+            <div><b>Клавиатура:</b> W/S — тангаж, A/D — крен, Q/E — рывок, Shift/Ctrl — газ,
+                1 — ARM (AUX1), 2/3 — свитчи.</div>
+            <div><b>Геймпад:</b> правый стик — крен/тангаж, левый — рывок/газ, A — ARM.</div>
+            <div><b>Хранилище:</b> localStorage (fuckpv.ui.v1 / fuckpv.graphics.v1 / fuckpv.calibration.v1).</div>
+            <div><b>Ограничения:</b> без звука; калибровка HID — один активный профиль (мульти-устройственная T-144/T-218 — открытый вопрос).</div>
+          </div>
+          <div class="panel">
+            <div style="margin-bottom:4px">Журнал</div>
+            <textarea id="log" readonly></textarea>
+          </div>
+        </div>
+      </div>
     </div>
     <script src="mt_web_bridge.js"></script>
+    <script src="mt_web_input.js"></script>
+    <script src="mt_web_storage.js"></script>
+    <script src="mt_web_app.js"></script>
     <script>
-      (function () {
-        var statusEl = document.getElementById('status');
+      window.MTWebLog = function (text) {
         var logEl = document.getElementById('log');
-        function logLine(text) {
-          if (logEl) logEl.value += text + '\n';
-        }
-        function setStatus(text) {
-          if (statusEl) statusEl.textContent = text;
-        }
-        window.MTWebLog = logLine;
-        window.MTWebSetStatus = setStatus;
-        window.MTWebReady = new Promise(function (resolve) {
-          window.MTWebBridgeReady = function (module) {
-            var bridge = window.MTWeb;
-            if (bridge && bridge.initModule) bridge.initModule(module);
-            resolve(module);
-          };
-        });
-        window.MTWebLoadLevel = async function (url) {
-          var module = await window.MTWebReady;
-          var res = await window.MTWeb.loadLevelFromUrl(url, module);
-          if (res.ok) {
-            setStatus('Level loaded: ' + (res.name || url) + ' | tris=' + res.tri_count +
-              ' verts=' + res.vertex_count + ' bytes=' + res.image_bytes);
-          } else {
-            setStatus('Level load failed: ' + res.code + ' — ' + res.error);
-          }
-          logLine(JSON.stringify(res));
-          return res;
-        };
-      })();
+        if (logEl) logEl.value += String(text) + '\n';
+        else console.log(text);
+      };
+      window.MTWebSetStatus = function (text) {
+        var statusEl = document.getElementById('status');
+        if (statusEl) statusEl.textContent = String(text);
+      };
+      window.MTWebBridgeReady = function (module) {
+        if (window.MTWeb && window.MTWeb.initModule) window.MTWeb.initModule(module);
+        var loading = document.getElementById('loading');
+        if (loading) loading.textContent = 'WASM загружен';
+        if (window.MTWebStart) window.MTWebStart(module);
+      };
     </script>
     <script>
       var Module = {
         canvas: document.getElementById('canvas'),
-        print: function (text) { if (window.MTWebLog) window.MTWebLog(String(text)); else console.log(text); },
-        printErr: function (text) { if (window.MTWebLog) window.MTWebLog(String(text)); else console.error(text); },
+        print: function (text) { if (window.MTWebLog) window.MTWebLog(text); else console.log(text); },
+        printErr: function (text) { if (window.MTWebLog) window.MTWebLog(text); else console.error(text); },
         onRuntimeInitialized: function () {
-          if (window.MTWebSetStatus) window.MTWebSetStatus('WASM ready');
           if (window.MTWebBridgeReady) window.MTWebBridgeReady(Module);
-          var params = new URLSearchParams(window.location.search);
-          var levelUrl = params.get('level') || 'levels/race_ring/race_ring.mtlvl';
-          if (window.MTWebLoadLevel) window.MTWebLoadLevel(levelUrl);
         }
       };
     </script>

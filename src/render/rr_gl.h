@@ -138,6 +138,11 @@ typedef float         rr_gl_float;
 #define RR_GL_MAX_VERTEX_UNIFORM_COMPONENTS     0x8B4Au
 #define RR_GL_MAX_FRAGMENT_UNIFORM_COMPONENTS   0x8B49u
 #define RR_GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT    0x84FFu
+/* GLES2 / WebGL1 vector limits (used when the GL 2.1 components enums are
+ * absent; see T-231 fill_caps). */
+#define RR_GL_MAX_VERTEX_UNIFORM_VECTORS        0x8DFBu
+#define RR_GL_MAX_VARYING_VECTORS               0x8DFCu
+#define RR_GL_MAX_FRAGMENT_UNIFORM_VECTORS      0x8DFDu
 
 /* Function-pointer table covering the GL 2.1 shader + core slice-1 minimum.
  * The first 15 shader pointers are unchanged from T-023. All core pointers

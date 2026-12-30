@@ -93,6 +93,14 @@ int hid__validate_profile(const hid_profile *p);
  * задаёт битовую маску клавиш (keys[HID_KB_KEY_COUNT]). Возвращает 0 если поддержано. */
 int hid__virtual_set_keys(const uint8_t keys[HID_KB_KEY_COUNT]);
 
+/* T-231: web-бэкенд (Emscripten) — забрать свежий отчёт WebHID/Gamepad и
+ * запушить сэмпл в SPSC ядра; на desktop возвращает 0. Вызывается web-
+ * рантаймом перед hid_tick_begin(). */
+int hid__web_poll(void);
+int hid__web_keyboard_available(void);
+int hid__web_active_backend(void);
+int hid__web_started(void);
+
 /* ------------------------------------------------------------------------- */
 /* T-101: горячее подключение HID и выбор устройства (внутреннее API)         */
 /* ------------------------------------------------------------------------- */

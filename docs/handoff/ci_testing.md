@@ -706,3 +706,9 @@ Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENT
 - В default `ctest -LE slow` добавлены `web_level_unit`, `web_bridge_js_test`
   (SKIP 77 без Node), `web_bundle_unit_test` и `web_bundle_check_test` (WASM).
   Артефакт `web-bundle-manifest`: `manifest.json` + `web-bundle-report.json`.
+
+---
+## T-231 (2026-12-30): тесты web-рантайма
+- Добавлены web_runtime_unit (	ests/unit/test_web_runtime.c, storage-адаптер) и web_runtime_js_test (	ests/tooling/test_web_runtime.py + web_runtime_test.js, Node без npm; SKIP 77 без Node).
+- web_bundle_unit_test/check_web_bundle.py проверяют 4 JS-файла, HTML-ссылки и новые C ABI экспорты; бандл ~11,44 МиБ.
+- Локально wasm-release: 77/77 PASS; windows-clangcl: 95/95 PASS (конфигурация локально с CXX=clang-cl для SDL).

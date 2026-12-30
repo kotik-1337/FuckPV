@@ -19,7 +19,7 @@
 extern "C" {
 #endif
 
-#define MT_WEB_ABI_VERSION 1u
+#define MT_WEB_ABI_VERSION 2u /* T-231: runtime/render/input/storage ABI */
 /* Лимит размера .mtlvl для fetch-загрузки (защита памяти браузера). */
 #define MT_WEB_MAX_LEVEL_BYTES (64u * 1024u * 1024u)
 
@@ -31,8 +31,28 @@ enum {
     MT_WEB_ERR_FORMAT = -3,
     MT_WEB_ERR_NOMEM = -4,
     MT_WEB_ERR_BUDGET = -5,
-    MT_WEB_ERR_STATE = -6
+    MT_WEB_ERR_STATE = -6,
+    MT_WEB_ERR_GL = -7,
+    MT_WEB_ERR_CONFIG = -8,
+    MT_WEB_ERR_STORAGE = -9
 };
+
+/* T-231: статус web-рантайма для HTML-оболочки (заполняется mt_web_get_status). */
+typedef struct mt_web_status {
+    uint32_t struct_size;
+    int32_t  width, height;
+    uint32_t frames;
+    uint32_t triangles;
+    uint32_t ticks;
+    int32_t  input_source;   /* hid_backend активного источника */
+    int32_t  osd_cells;
+    int32_t  ui_cmds;
+    int32_t  assets_loaded;
+    uint32_t storage_loads, storage_saves;
+    int32_t  flight_active;
+    int32_t  level_ready;
+    float    fps;
+} mt_web_status;
 
 typedef struct mt_web_info {
     uint32_t struct_size;
@@ -82,6 +102,22 @@ uint32_t mt_web_abi_version(void);
 uint32_t mt_web_api_version(void);
 /* Проба FC backend в browser-бандле: ABI fc_sitl (>=1) или 0. */
 int mt_web_fc_abi(void);
+
+/* --- T-231: браузерный рантайм (WebGL1/ES100, сцена, UI/OSD, ввод, storage) --- */
+int mt_web_runtime_init(int width, int height, int quality_low);
+int mt_web_runtime_resize(int width, int height);
+int mt_web_preset_submit(const void *json, size_t len);
+int mt_web_runtime_start(void);
+int mt_web_frame(float dt_s);
+int mt_web_asset_submit(int kind, const void *data, size_t len);
+int mt_web_assets_apply(void);
+int mt_web_request_hid(void);
+int mt_web_settings_load(void);
+int mt_web_settings_save(void);
+int mt_web_get_status(mt_web_status *out);
+int mt_web_last_error(char *out, size_t cap);
+uint32_t mt_web_frame_count(void);
+uint64_t mt_web_tick_count(void);
 
 #ifdef __cplusplus
 }

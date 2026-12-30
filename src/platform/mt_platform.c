@@ -30,6 +30,13 @@
 #elif defined(__linux__) && !defined(__EMSCRIPTEN__)
 #include <dlfcn.h>
 #define MT_PLAT_LINUX 1
+#elif defined(__EMSCRIPTEN__)
+/* T-231: WebGL1 context on the HTML canvas (Chrome/Edge 110+). The GLES2
+ * functions are statically linked by Emscripten (-sFULL_ES2=1); only the two
+ * signature adapters below differ from the GL 2.1 ABI table. */
+#include <emscripten/html5.h>
+#include <GLES2/gl2.h>
+#define MT_PLAT_WEB 1
 #endif
 
 /* Real GL entry points used only behind ABI adapters (glClearDepth takes
@@ -146,6 +153,48 @@ static void parse_version_str(const char* s, int* major, int* minor) {
 }
 #endif
 
+#if defined(MT_PLAT_WEB)
+static const unsigned char* MT_PLATFORM_GL_APIENTRY
+platform_web_get_string(unsigned int name) {
+    return (const unsigned char*)glGetString((GLenum)name);
+}
+
+static void MT_PLATFORM_GL_APIENTRY
+platform_web_clear_depth(double depth) {
+    glClearDepthf((GLfloat)depth);
+}
+
+static int web_version_ok(const char* s) {
+    int major = 0;
+    int minor = 0;
+    int web = 0;
+    const char* p;
+    if (!s) return 0;
+    for (p = s; *p; p++) {
+        if ((p[0] == 'W' && p[1] == 'e' && p[2] == 'b' && p[3] == 'G' && p[4] == 'L') ||
+            (p[0] == 'O' && p[1] == 'p' && p[2] == 'e' && p[3] == 'n' &&
+             p[4] == 'G' && p[5] == 'L' && p[6] == ' ' && p[7] == 'E' && p[8] == 'S')) {
+            web = 1;
+            break;
+        }
+    }
+    while (*s && (*s < '0' || *s > '9')) s++;
+    while (*s >= '0' && *s <= '9') {
+        major = major * 10 + (int)(*s - '0');
+        s++;
+    }
+    if (*s == '.') {
+        s++;
+        while (*s >= '0' && *s <= '9') {
+            minor = minor * 10 + (int)(*s - '0');
+            s++;
+        }
+    }
+    if (web) return major >= 1;
+    return major >= 2 && (major > 2 || minor >= 1);
+}
+#endif
+
 struct mt_window {
     int width;
     int height;
@@ -155,6 +204,8 @@ struct mt_window {
     int pf_set;
 #elif defined(MT_PLAT_LINUX)
     int unused;
+#elif defined(MT_PLAT_WEB)
+    int web_canvas;
 #endif
 };
 
@@ -164,6 +215,8 @@ struct mt_gl_context {
     int minor;
 #if defined(MT_PLAT_WIN32)
     HGLRC rc;
+#elif defined(MT_PLAT_WEB)
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE webgl;
 #elif defined(MT_PLAT_LINUX)
     int backend; /* 1 = EGL, 2 = GLX */
     void* lib_gl;
@@ -752,7 +805,60 @@ mt_status mt_gl_create(mt_window* w, const mt_gl_desc* d, mt_gl_context** out) {
         req_major = 2;
         req_minor = 1;
     }
-#if !defined(MT_PLAT_WIN32) && !defined(MT_PLAT_LINUX)
+#if defined(MT_PLAT_WEB)
+    (void)req_major;
+    (void)req_minor;
+    ctx = (mt_gl_context*)calloc(1u, sizeof(*ctx));
+    if (!ctx) return MT_ERR_NOMEM;
+    ctx->win = w;
+    plat_clear_error();
+    {
+        EmscriptenWebGLContextAttributes attrs;
+        EMSCRIPTEN_WEBGL_CONTEXT_HANDLE h;
+        const char* ver;
+        emscripten_webgl_init_context_attributes(&attrs);
+        attrs.majorVersion = 1;
+        attrs.minorVersion = 0;
+        attrs.alpha = 0;
+        attrs.depth = 1;
+        attrs.stencil = 0;
+        attrs.antialias = 0;
+        attrs.premultipliedAlpha = 0;
+        attrs.preserveDrawingBuffer = 0;
+        attrs.enableExtensionsByDefault = 1;
+        /* Canvas id "canvas" is the shell contract (web/mt_web_shell.html). */
+        h = emscripten_webgl_create_context("#canvas", &attrs);
+        if (h <= 0) {
+            plat_set_error("WebGL1 context creation failed (canvas #canvas)");
+            free(ctx);
+            return MT_ERR_CONFIG;
+        }
+        if (emscripten_webgl_make_context_current(h) != EMSCRIPTEN_RESULT_SUCCESS) {
+            emscripten_webgl_destroy_context(h);
+            plat_set_error("WebGL1 make_current failed");
+            free(ctx);
+            return MT_ERR_CONFIG;
+        }
+        g_real_get_string = platform_web_get_string;
+        g_real_clear_depth = platform_web_clear_depth;
+        ver = (const char*)glGetString(GL_VERSION);
+        if (!web_version_ok(ver)) {
+            plat_set_error("WebGL/GLES context is not WebGL1/GLES2 (%s)",
+                           ver ? ver : "no version");
+            g_real_get_string = NULL;
+            g_real_clear_depth = NULL;
+            emscripten_webgl_destroy_context(h);
+            free(ctx);
+            return MT_ERR_CONFIG;
+        }
+        ctx->webgl = h;
+        ctx->major = 1; /* logical WebGL1; render_retro selects ES100 dialect */
+        ctx->minor = 0;
+    }
+    plat_clear_error();
+    *out = ctx;
+    return MT_OK;
+#elif !defined(MT_PLAT_WIN32) && !defined(MT_PLAT_LINUX)
     (void)w;
     (void)ctx;
     (void)req_major;
@@ -915,6 +1021,14 @@ void mt_gl_destroy(mt_gl_context* gl) {
     }
     g_real_get_string = NULL;
     g_real_clear_depth = NULL;
+#elif defined(MT_PLAT_WEB)
+    if (gl->webgl > 0) {
+        (void)emscripten_webgl_make_context_current(0);
+        emscripten_webgl_destroy_context(gl->webgl);
+        gl->webgl = 0;
+    }
+    g_real_get_string = NULL;
+    g_real_clear_depth = NULL;
 #elif defined(MT_PLAT_LINUX)
     if (g_active_ctx == gl) g_active_ctx = NULL;
     destroy_linux_backend(gl);
@@ -928,6 +1042,10 @@ void mt_gl_swap(mt_gl_context* gl) {
     if (!gl) return;
 #if defined(MT_PLAT_WIN32)
     if (gl->win && gl->win->hdc) SwapBuffers(gl->win->hdc);
+#elif defined(MT_PLAT_WEB)
+    /* WebGL presents the default framebuffer at the end of the task; explicit
+     * swap control is not enabled, commit is a safe no-op/extension hook. */
+    (void)emscripten_webgl_commit_frame();
 #elif defined(MT_PLAT_LINUX)
     if (gl->backend == 1 && gl->egl_swap_buffers && gl->egl_display) {
         (void)gl->egl_swap_buffers(gl->egl_display, gl->egl_surface);
@@ -954,7 +1072,15 @@ void* mt__platform_gl_proc(const char* name) {
     if (strcmp(name, "glClearDepth") == 0) {
         return g_real_clear_depth ? adapterClearDepthPtr() : NULL;
     }
-#if defined(MT_PLAT_WIN32)
+#if defined(MT_PLAT_WEB)
+    /* WebGL1: statically linked GLES2 entry points; the two ABI adapters are
+     * resolved before the generic lookup so rr_gl_api_load gets valid pointers. */
+    {
+        void* fp = emscripten_webgl_get_proc_address(name);
+        if (fp) return fp;
+    }
+    return NULL;
+#elif defined(MT_PLAT_WIN32)
     {
         HMODULE ogl = GetModuleHandleA("opengl32.dll");
         FARPROC p = NULL;

@@ -732,9 +732,23 @@ endif()
 # T-229: C-точка входа браузерной WASM-версии и загрузка .mtlvl через JS-мост
 # (fetch -> HEAPU8 -> mt_web_level_submit -> rr_level_load). Публичный
 # include/mt_api/* не меняется; сборка/тесты доступны на desktop и Emscripten.
-add_library(mt_web_core STATIC src/app/mt_web.c)
+# T-231: браузерный рантайм (WebGL1/ES100, сцена, UI/OSD, platform_hid web,
+# storage-адаптер настроек) входит в mt_web_core.
+add_library(mt_web_core STATIC
+  src/app/mt_web.c
+  src/app/mt_web_runtime.c
+  src/app/app_web_storage.c
+  src/app/app_graphics.c
+  src/app/app_ui_assets.c
+  src/app/app_level_colliders.c
+  src/app/mt_preset.c
+  src/app/mt_default_desc.c
+  src/app/mt_sim_fc.c)
 target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_math mt_api)
+target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
+  src/core/math src/core/physics)
+target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_physics camera video_link
+  ui_layer platform_hid mt_platform core_math mt_api)
 target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(mt_web_core PROPERTIES
   C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -772,8 +786,8 @@ if(EMSCRIPTEN)
     -sMAX_WEBGL_VERSION=2
     -sFULL_ES2=1
     -sGL_ENABLE_GET_PROC_ADDRESS=1
-    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_malloc,_free
-    -sEXPORTED_RUNTIME_METHODS=HEAPU8
+    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_mt_web_runtime_init,_mt_web_runtime_resize,_mt_web_preset_submit,_mt_web_runtime_start,_mt_web_frame,_mt_web_asset_submit,_mt_web_assets_apply,_mt_web_request_hid,_mt_web_settings_load,_mt_web_settings_save,_mt_web_get_status,_mt_web_last_error,_mt_web_frame_count,_mt_web_tick_count,_malloc,_free
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32
     --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html")
 
   # T-229: детерминированный контракт памяти/загрузки (без путей/времени).
@@ -794,10 +808,14 @@ if(EMSCRIPTEN)
   \"webgl_min_version\": 1,
   \"webgl_max_version\": 2,
   \"max_level_bytes\": 67108864,
-  \"abi_version\": 1,
+  \"abi_version\": 2,
   \"entry_html\": \"index.html\",
   \"bridge_js\": \"mt_web_bridge.js\",
-  \"level_submit_symbol\": \"mt_web_level_submit\"
+  \"input_js\": \"mt_web_input.js\",
+  \"storage_js\": \"mt_web_storage.js\",
+  \"app_js\": \"mt_web_app.js\",
+  \"level_submit_symbol\": \"mt_web_level_submit\",
+  \"runtime_symbol\": \"mt_web_runtime_init\"
 }
 ")
   set(MT_WEB_BUNDLE_DIR "${CMAKE_BINARY_DIR}/web-bundle")
@@ -815,6 +833,9 @@ if(EMSCRIPTEN)
     DEPENDS mt_web
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_web_bundle.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_bridge.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_input.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_storage.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_app.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html"
             "${CMAKE_BINARY_DIR}/mt_web_contract.json"
             ${MT_WEB_LEVEL_FILES} ${MT_WEB_PRESET_FILES} ${MT_WEB_UI_FILES}
@@ -1841,6 +1862,24 @@ if(MT_BUILD_TESTS)
   add_test(NAME web_level_unit COMMAND test_web_level
     "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
     "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl")
+
+  # T-231: storage-адаптер браузерных настроек (UI/graphics/HID-профиль).
+  add_executable(test_web_runtime tests/unit/test_web_runtime.c)
+  target_include_directories(test_web_runtime PRIVATE src/app src/ui src/platform/hid
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_web_runtime PRIVATE mt_web_core)
+  set_target_properties(test_web_runtime PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_web_runtime PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME web_runtime_unit COMMAND test_web_runtime)
+
+  # T-231: JS-глю ввода/хранилища/сценария (Node, без npm).
+  add_test(NAME web_runtime_js_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_runtime.py"
+            --repo-root "${CMAKE_SOURCE_DIR}")
+  set_tests_properties(web_runtime_js_test PROPERTIES SKIP_RETURN_CODE 77)
 
   # T-229: JS-мост fetch -> HEAPU8 -> _mt_web_level_submit (Node, без npm).
   add_test(NAME web_bridge_js_test
