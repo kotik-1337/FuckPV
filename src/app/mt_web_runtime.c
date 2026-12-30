@@ -56,6 +56,8 @@ typedef struct {
     rr_level_info level_info;
     int have_level;
     int have_preset;
+    char preset_name[160];
+    char preset_sub[192];
     cp_desc desc;
     mt_preset_video_link pvl;
     mt_vl_home home;
@@ -238,9 +240,125 @@ static void rt_build_rr_camera(rr_camera *cam, const mt_cam_view *v, const mt_le
 
 /* ------------------------------- UI/HID ------------------------------- */
 
-static int rt_setup_ui(int width, int height) {
+/* T-248 / D-6: UI показывает имя реально загруженного уровня и пресета. */
+static void rt_ui_apply_level(void) {
     ui_level_desc lv;
+    const char *nm;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    memset(&lv, 0, sizeof(lv));
+    if (g_rt.have_level && g_rt.level_info.name[0]) {
+        nm = g_rt.level_info.name;
+        snprintf(lv.id, sizeof(lv.id), "%s", "web_level");
+        snprintf(lv.name, sizeof(lv.name), "%s", nm);
+        snprintf(lv.name_ru, sizeof(lv.name_ru), "%s", nm);
+        snprintf(lv.name_en, sizeof(lv.name_en), "%s", nm);
+    } else {
+        snprintf(lv.id, sizeof(lv.id), "%s", "race_ring");
+        snprintf(lv.name, sizeof(lv.name), "%s", "Race Ring");
+        snprintf(lv.name_ru, sizeof(lv.name_ru), "%s", "Рейс-ринг");
+        snprintf(lv.name_en, sizeof(lv.name_en), "%s", "Race Ring");
+    }
+    snprintf(lv.mode, sizeof(lv.mode), "%s", "freestyle");
+    ui_levels_set(g_rt.ui, &lv, 1u);
+    g_rt.uist.level_id = 0u;
+    g_rt.uist.level_cursor = 0u;
+}
+
+static void rt_ui_apply_preset(void) {
     ui_preset_desc pr;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    memset(&pr, 0, sizeof(pr));
+    if (g_rt.preset_name[0]) {
+        snprintf(pr.id, sizeof(pr.id), "%s", "web_preset");
+        snprintf(pr.name, sizeof(pr.name), "%s", g_rt.preset_name);
+        snprintf(pr.subtitle, sizeof(pr.subtitle), "%s", g_rt.preset_sub);
+    } else {
+        snprintf(pr.id, sizeof(pr.id), "%s", "5_freestyle");
+        snprintf(pr.name, sizeof(pr.name), "%s", "5\" freestyle");
+        snprintf(pr.subtitle, sizeof(pr.subtitle), "%s", "6S 1300 · 51466");
+    }
+    ui_presets_set(g_rt.ui, &pr, 1u);
+    g_rt.uist.drone_preset_id = 0u;
+    g_rt.uist.preset_cursor = 0u;
+}
+
+/* Извлечь строковое значение JSON (с минимальным разбором escape). */
+static int rt_json_read_string(const char *json, size_t len, size_t *pos,
+                               char *out, size_t cap) {
+    size_t p = *pos;
+    size_t n = 0u;
+    if (!json || !pos || p >= len || json[p] != '"')
+        return 0;
+    p++;
+    while (p < len) {
+        char c = json[p++];
+        if (c == '"') {
+            if (cap > 0u)
+                out[n < cap ? n : cap - 1u] = '\0';
+            *pos = p;
+            return 1;
+        }
+        if (c == '\\' && p < len) {
+            c = json[p++];
+            if (c == 'n') c = '\n';
+            else if (c == 'r') c = '\r';
+            else if (c == 't') c = '\t';
+            else if (c == 'u' && p + 4u <= len) {
+                p += 4u;
+                c = '?';
+            }
+        }
+        if (cap > 0u && n + 1u < cap)
+            out[n++] = c;
+    }
+    return 0;
+}
+
+/* Имя и класс пресета из корневых полей JSON (name/class). */
+static void rt_preset_meta_from_json(const char *json, size_t len,
+                                     char *name, size_t name_cap,
+                                     char *sub, size_t sub_cap) {
+    size_t p = 0u;
+    int depth = 0;
+    if (name && name_cap) name[0] = '\0';
+    if (sub && sub_cap) sub[0] = '\0';
+    if (!json || len == 0u)
+        return;
+    while (p < len) {
+        char c = json[p];
+        if (c == '"') {
+            char key[64];
+            if (!rt_json_read_string(json, len, &p, key, sizeof(key)))
+                return;
+            while (p < len && (json[p] == ' ' || json[p] == '\n' ||
+                               json[p] == '\r' || json[p] == '\t'))
+                p++;
+            if (p < len && json[p] == ':') {
+                p++;
+                while (p < len && (json[p] == ' ' || json[p] == '\n' ||
+                                   json[p] == '\r' || json[p] == '\t'))
+                    p++;
+                if (depth == 1 && p < len && json[p] == '"') {
+                    char val[256];
+                    if (rt_json_read_string(json, len, &p, val, sizeof(val))) {
+                        if (name && name_cap && strcmp(key, "name") == 0)
+                            snprintf(name, name_cap, "%s", val);
+                        else if (sub && sub_cap && strcmp(key, "class") == 0)
+                            snprintf(sub, sub_cap, "%s", val);
+                    }
+                }
+            }
+            continue;
+        }
+        if (c == '{') depth++;
+        else if (c == '}') depth--;
+        p++;
+    }
+}
+
+static int rt_setup_ui(int width, int height) {
     (void)ui_config_defaults(&g_rt.ucfg);
     g_rt.ucfg.width = (uint32_t)(width > 0 ? width : 1280);
     g_rt.ucfg.height = (uint32_t)(height > 0 ? height : 720);
@@ -253,28 +371,23 @@ static int rt_setup_ui(int width, int height) {
         rt_set_error("ui_create failed");
         return MT_WEB_RT_ERR_STATE;
     }
-    memset(&lv, 0, sizeof(lv));
-    snprintf(lv.id, sizeof(lv.id), "%s", "race_ring");
-    snprintf(lv.name, sizeof(lv.name), "%s", "Race Ring");
-    snprintf(lv.name_ru, sizeof(lv.name_ru), "%s", "Рейс-ринг");
-    snprintf(lv.name_en, sizeof(lv.name_en), "%s", "Race Ring");
-    snprintf(lv.mode, sizeof(lv.mode), "%s", "freestyle");
-    ui_levels_set(g_rt.ui, &lv, 1u);
-    memset(&pr, 0, sizeof(pr));
-    snprintf(pr.id, sizeof(pr.id), "%s", "5_freestyle");
-    snprintf(pr.name, sizeof(pr.name), "%s", "5\" freestyle");
-    snprintf(pr.subtitle, sizeof(pr.subtitle), "%s", "6S 1300 · 51466");
-    ui_presets_set(g_rt.ui, &pr, 1u);
+    g_rt.ui_ready = 1;
     if (ui_state_init(g_rt.ui, &g_rt.uist) != UI_OK) {
+        g_rt.ui_ready = 0;
         rt_set_error("ui_state_init failed");
         return MT_WEB_RT_ERR_STATE;
     }
+    rt_ui_apply_level();
+    rt_ui_apply_preset();
+    g_rt.uist.level_id = 0u;
+    g_rt.uist.level_cursor = 0u;
+    g_rt.uist.drone_preset_id = 0u;
+    g_rt.uist.preset_cursor = 0u;
     if (ui_settings_apply(g_rt.ui, &g_rt.uist, &g_rt.storage.ui) != UI_OK) {
         rt_set_error("ui_settings_apply failed");
         return MT_WEB_RT_ERR_CONFIG;
     }
     ui_gfx_set(g_rt.ui, &g_rt.storage.gfx);
-    g_rt.ui_ready = 1;
     return MT_WEB_RT_OK;
 }
 
@@ -650,6 +763,11 @@ int mt_web_rt_set_preset(const char *json, size_t len) {
     g_rt.desc = desc;
     g_rt.pvl = pvl;
     g_rt.have_preset = 1;
+    g_rt.preset_name[0] = '\0';
+    g_rt.preset_sub[0] = '\0';
+    rt_preset_meta_from_json(json, len, g_rt.preset_name, sizeof(g_rt.preset_name),
+                             g_rt.preset_sub, sizeof(g_rt.preset_sub));
+    rt_ui_apply_preset();
     return MT_WEB_RT_OK;
 }
 
@@ -669,12 +787,17 @@ int mt_web_rt_set_level(rr_level_gpu *lvl, const void *bytes, size_t size, uint3
     g_rt.level_info.struct_size = (uint32_t)sizeof(g_rt.level_info);
     (void)rr_level_info_get(lvl, &g_rt.level_info);
     g_rt.level = lvl;
-    g_rt.level_id = level_id;
+    /* T-248 / D-3: rr_render_frame проверяет level_id против rr_level_id()
+     * (id из content_hash), а не счётчик ABI уровня. */
+    g_rt.level_id = rr_level_id();
+    if (g_rt.level_id == 0u)
+        g_rt.level_id = level_id;
     g_rt.have_level = 1;
     if (bytes && size > 0u) {
         if (mt_vl_home_from_mtlvl(bytes, size, MT_VL_SPAWN_ANY, &g_rt.home) == MT_OK)
             g_rt.have_home = 1;
     }
+    rt_ui_apply_level();
     return MT_WEB_RT_OK;
 }
 

@@ -50,6 +50,12 @@ for (const tok of ['mt_web_bridge.js', 'mt_web_input.js', 'mt_web_storage.js',
                    'MTWebStart', 'WebHID', 'WebGL1']) {
   check(shell.indexOf(tok) >= 0, 'shell содержит ' + tok);
 }
+/* T-248 / D-4, D-5: контракт статуса (struct_size == 60) и пауза/выход. */
+check(/i32\[0\]\s*=\s*60\b/.test(appText), 'app.js: struct_size статуса == 60 (D-4)');
+check(!/i32\[0\]\s*=\s*64\b/.test(appText), 'app.js: нет struct_size == 64 (D-4)');
+for (const tok of ['pause', 'resume', 'exit', 'KeyP', 'Escape', 'isPaused']) {
+  check(appText.indexOf(tok) >= 0, 'app.js содержит ' + tok + ' (D-5)');
+}
 
 async function main() {
   // 1) Нет navigator.hid/getGamepads: requestHid -> -1, deviceCount 0, ошибка записана.
@@ -186,6 +192,97 @@ async function main() {
           'storage: localStorage getItem');
     check(st.removeItem('fuckpv.graphics.v1') === true && st.getItem('fuckpv.graphics.v1') === null,
           'storage: localStorage removeItem');
+  }
+
+  // 8) T-248: app lifecycle (struct_size 60, pause/resume/exit по P/Escape).
+  {
+    require(path.resolve(appPath));
+    const appFactory = globalThis.MTWebApp;
+    check(appFactory && typeof appFactory.create === 'function', 'app: MTWebApp.create');
+    const saved = {
+      MTWeb: globalThis.MTWeb,
+      MTWebInput: globalThis.MTWebInput,
+      MTWebStorage: globalThis.MTWebStorage,
+      fetch: globalThis.fetch,
+      raf: globalThis.requestAnimationFrame,
+      caf: globalThis.cancelAnimationFrame
+    };
+    try {
+      globalThis.MTWeb = {
+        initModule: function () { return true; },
+        loadLevelFromUrl: async function () {
+          return { ok: true, name: 'Test', tri_count: 1, vertex_count: 1, image_bytes: 1 };
+        }
+      };
+      globalThis.MTWebInput = { init: function () {} };
+      globalThis.MTWebStorage = {};
+      globalThis.fetch = async function () { throw new Error('offline'); };
+      let rafCb = null;
+      globalThis.requestAnimationFrame = function (cb) { rafCb = cb; return 1; };
+      globalThis.cancelAnimationFrame = function () { rafCb = null; };
+
+      const heap = new Uint8Array(2048);
+      let nextPtr = 64;
+      let statusStructSize = 0;
+      let statusCalls = 0;
+      let frameCalls = 0;
+      const mod = {
+        HEAPU8: heap,
+        _malloc: function (n) { const p = nextPtr; nextPtr += Math.max(n, 32); return p; },
+        _free: function () {},
+        _mt_web_runtime_init: function () { return 0; },
+        _mt_web_runtime_start: function () { return 0; },
+        _mt_web_frame: function () { frameCalls++; return 0; },
+        _mt_web_get_status: function (ptr) {
+          statusStructSize = new Int32Array(heap.buffer, ptr, 1)[0];
+          statusCalls++;
+          return statusStructSize === 60 ? 0 : -1;
+        },
+        _mt_web_last_error: function () { return 0; },
+        _mt_web_settings_load: function () { return 0; },
+        _mt_web_settings_save: function () { return 0; },
+        _mt_web_preset_submit: function () { return 0; },
+        _mt_web_asset_submit: function () { return 0; },
+        _mt_web_assets_apply: function () { return 0; }
+      };
+      const els = {
+        status: { textContent: '' },
+        log: { value: '' },
+        error: { textContent: '', style: { display: 'none' } },
+        canvas: { width: 1280, height: 720 }
+      };
+      const app = appFactory.create(mod, {
+        statusEl: els.status, logEl: els.log, errorEl: els.error, canvas: els.canvas
+      });
+      const ok = await app.start(mod);
+      check(ok === true, 'app: start с фейковым module');
+      check(statusCalls > 0 && statusStructSize === 60,
+            'app: _mt_web_get_status вызывается со struct_size 60 (D-4)');
+      check(app.isRunning() === true && app.isPaused() === false, 'app: running после старта');
+      check(rafCb !== null, 'app: rAF запланирован');
+      let cb = rafCb;
+      rafCb = null;
+      cb(16);
+      check(frameCalls === 1, 'app: кадр выполнен');
+      const ev = function (code, key) {
+        return { code: code, key: key, target: { tagName: 'BODY' }, preventDefault: function () {} };
+      };
+      app.handleKey(ev('KeyP', 'p'));
+      check(app.isPaused() === true && app.isRunning() === true, 'app: P ставит паузу (D-5)');
+      check(rafCb === null, 'app: rAF остановлен на паузе');
+      app.handleKey(ev('KeyP', 'p'));
+      check(app.isPaused() === false && rafCb !== null, 'app: P снимает паузу (D-5)');
+      app.handleKey(ev('Escape', 'Escape'));
+      check(app.isRunning() === false, 'app: Escape завершает полёт (D-5)');
+      check(els.status.textContent.indexOf('Выход') >= 0, 'app: статус выхода показан');
+    } finally {
+      globalThis.MTWeb = saved.MTWeb;
+      globalThis.MTWebInput = saved.MTWebInput;
+      globalThis.MTWebStorage = saved.MTWebStorage;
+      globalThis.fetch = saved.fetch;
+      globalThis.requestAnimationFrame = saved.raf;
+      globalThis.cancelAnimationFrame = saved.caf;
+    }
   }
 
   console.log('web_runtime_test: PASS checks=' + checks);

@@ -5,6 +5,7 @@
  * сохраняются, ключ не перезаписывается), ошибки IO/квоты и границы.
  */
 #include "app_web_storage.h"
+#include "mt_web.h"
 #include "ui_gfx.h"
 
 #include <stdio.h>
@@ -215,11 +216,33 @@ static void test_io_errors(void) {
     check(err[0] != '\0', "save: текст ошибки заполнен");
 }
 
+/* T-248 / D-4, D-7: контракт mt_web_status (struct_size == 60) и статуса
+ * web-рантайма; регрессия на расхождение JS-оболочки и C ABI. */
+static void test_web_status_contract(void) {
+    mt_web_status s;
+    memset(&s, 0, sizeof(s));
+    check(sizeof(mt_web_status) == 60u, "mt_web_status sizeof == 60");
+    s.struct_size = 64u;
+    check(mt_web_get_status(&s) == MT_WEB_ERR_INVALID,
+          "status: struct_size 64 отвергается");
+    s.struct_size = (uint32_t)sizeof(s);
+    check(mt_web_get_status(&s) == MT_WEB_OK,
+          "status: struct_size == sizeof принимается");
+    check(s.struct_size == (uint32_t)sizeof(s), "status: struct_size заполнен");
+    check(mt_web_get_status(NULL) == MT_WEB_ERR_INVALID,
+          "status: NULL отвергается");
+    check(mt_web_runtime_start() == MT_WEB_ERR_STATE,
+          "runtime_start без уровня -> state");
+    check(mt_web_frame(1.0f / 60.0f) == MT_WEB_ERR_STATE,
+          "frame без инициализации -> state");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
     test_corrupt();
     test_io_errors();
+    test_web_status_contract();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
         return 1;

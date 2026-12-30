@@ -125,6 +125,10 @@ MT_WEB_EXPORT int mt_web_level_submit(const void *data, size_t size) {
          * через mt_web_last_error и повторный mt_web_runtime_start). */
         if (mt_web_rt_set_level(lvl, data, size, g_info.level_id) != MT_WEB_RT_OK) {
             g_info.flags |= 0x80000000u; /* признак ошибки GPU-upload */
+        } else {
+            uint32_t lid = rr_level_id();
+            if (lid != 0u)
+                g_info.level_id = lid; /* T-248 / D-3: id из content_hash */
         }
     }
     return MT_WEB_OK;
@@ -244,6 +248,11 @@ MT_WEB_EXPORT int mt_web_runtime_start(void) {
         /* повторная попытка привязки уровня, если submit был до init runtime */
         if (mt_web_rt_set_level(g_level, NULL, 0u, g_info.level_id) != MT_WEB_RT_OK)
             return map_rt_rc(MT_WEB_RT_ERR_GL);
+    }
+    {
+        uint32_t lid = rr_level_id();
+        if (lid != 0u)
+            g_info.level_id = lid;
     }
     rc = mt_web_rt_start();
     return map_rt_rc(rc);

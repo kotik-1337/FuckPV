@@ -788,10 +788,19 @@ mt_status mt_gl_create(mt_window* w, const mt_gl_desc* d, mt_gl_context** out) {
             plat_set_error("bad mt_gl_desc.struct_size");
             return MT_ERR_INVALID;
         }
+#if !defined(MT_PLAT_WEB)
+        /* Desktop targets have no WebGL context; the web target requires it
+         * (mt_web_runtime sets webgl=1). T-248 / D-1. */
         if (d->webgl != 0u) {
             plat_set_error("WebGL context is not available in desktop build");
             return MT_ERR_CONFIG;
         }
+#else
+        if (d->webgl == 0u) {
+            plat_set_error("web target requires a WebGL context (webgl=1)");
+            return MT_ERR_CONFIG;
+        }
+#endif
         if (d->samples > 0) {
             plat_set_error("multisample GL context is not supported");
             return MT_ERR_CONFIG;
