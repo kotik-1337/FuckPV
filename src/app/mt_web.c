@@ -328,3 +328,54 @@ MT_WEB_EXPORT uint32_t mt_web_frame_count(void) {
 MT_WEB_EXPORT uint64_t mt_web_tick_count(void) {
     return mt_web_rt_ticks();
 }
+
+/* --------------------------- T-250: UI parity -------------------------- */
+
+MT_WEB_EXPORT int mt_web_runtime_menu_start(void) {
+    return map_rt_rc(mt_web_rt_menu_start());
+}
+
+MT_WEB_EXPORT int mt_web_catalog_reset(void) {
+    return map_rt_rc(mt_web_rt_catalog_reset());
+}
+
+MT_WEB_EXPORT int mt_web_level_add(const char *id, const char *name_ru, const char *name_en,
+                                   const char *desc_ru, const char *desc_en, const char *path) {
+    return map_rt_rc(mt_web_rt_level_add(id, name_ru, name_en, desc_ru, desc_en, path));
+}
+
+MT_WEB_EXPORT int mt_web_preset_add(const char *id, const char *name, const char *subtitle,
+                                    const char *meta_ru, const char *meta_en, const char *path) {
+    return map_rt_rc(mt_web_rt_preset_add(id, name, subtitle, meta_ru, meta_en, path));
+}
+
+MT_WEB_EXPORT int mt_web_ui_key(int key, int pressed, int repeat) {
+    return map_rt_rc(mt_web_rt_ui_key(key, pressed, repeat));
+}
+
+MT_WEB_EXPORT int mt_web_ui_pointer(int x, int y, int buttons, int wheel, int connected) {
+    return map_rt_rc(mt_web_rt_ui_pointer(x, y, buttons, wheel, connected));
+}
+
+MT_WEB_EXPORT int mt_web_set_focus(int focused) {
+    return map_rt_rc(mt_web_rt_set_focus(focused));
+}
+
+MT_WEB_EXPORT int mt_web_get_ui_info(mt_web_ui_info *out) {
+    return map_rt_rc(mt_web_rt_ui_info(out));
+}
+
+MT_WEB_EXPORT int mt_web_get_action(mt_web_action *out) {
+    int rc = mt_web_rt_get_action(out);
+    if (rc < 0)
+        return MT_WEB_ERR_INVALID;
+    return rc;
+}
+
+MT_WEB_EXPORT int mt_web_action_finish(int ok, const char *msg) {
+    return map_rt_rc(mt_web_rt_action_finish(ok, msg));
+}
+
+MT_WEB_EXPORT int mt_web_get_hid_info(mt_web_hid_info *out) {
+    return map_rt_rc(mt_web_rt_hid_info(out));
+}

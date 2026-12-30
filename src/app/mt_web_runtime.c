@@ -7,6 +7,7 @@
  * UI/OSD, rr_render_frame, swap. Без звука, файловой системы и Node-only API.
  */
 #include "mt_web_runtime.h"
+#include "mt_web.h"
 
 #include "app_level_colliders.h"
 #include "app_ui_assets.h"
@@ -45,6 +46,34 @@
 #define MT_WEB_PI 3.14159265358979323846f
 #define MT_WEB_TICK_HZ 8000u
 #define MT_WEB_MAX_STEPS 400u
+#define MT_WEB_MAX_LEVELS 16
+#define MT_WEB_MAX_PRESETS 32
+#define MT_WEB_PTR_EVENTS 64
+
+typedef struct {
+    char id[64];
+    char name[160];
+    char name_ru[160];
+    char name_en[160];
+    char desc_ru[512];
+    char desc_en[512];
+    char path[256];
+} mt_web_level_entry;
+
+typedef struct {
+    char id[64];
+    char name[160];
+    char subtitle[192];
+    char meta_ru[160];
+    char meta_en[160];
+    char path[256];
+    uint16_t auw_g;
+    uint8_t tx_power_dbm;
+} mt_web_preset_entry;
+
+typedef struct {
+    int32_t x, y, buttons, wheel, connected;
+} mt_web_ptr_event;
 
 typedef struct {
     int initialized;
@@ -97,11 +126,37 @@ typedef struct {
     /* HID */
     int hid_ready;
     int input_source;
+    int hid_open;
+    int hid_last_backend;
+    int hid_last_count;
+    uint32_t hid_refresh_frame;
+    uint16_t fc_rc_us[4];
+    uint32_t hid_reopen_count;
     /* storage */
     app_web_storage_state storage;
     int storage_bound;
     char error[256];
     uint32_t fps_est;
+    /* T-250: каталог и UI-паритет */
+    mt_web_level_entry levels[MT_WEB_MAX_LEVELS];
+    int level_count;
+    mt_web_preset_entry presets[MT_WEB_MAX_PRESETS];
+    int preset_count;
+    int menu_started;
+    int quit_requested;
+    int window_focus;
+    ui_pointer pointer;
+    mt_web_ptr_event ptr_events[MT_WEB_PTR_EVENTS];
+    int ptr_ev_head, ptr_ev_tail;
+    int loading_active;
+    uint8_t loading_pct, loading_stage;
+    int action_op;
+    int action_level;
+    int action_preset;
+    int action_start;
+    int action_pending;
+    char action_error[200];
+    ui_settings cur_ui;
 } mt_web_rt;
 
 static mt_web_rt g_rt;
@@ -241,48 +296,135 @@ static void rt_build_rr_camera(rr_camera *cam, const mt_cam_view *v, const mt_le
 
 /* ------------------------------- UI/HID ------------------------------- */
 
-/* T-248 / D-6: UI показывает имя реально загруженного уровня и пресета. */
-static void rt_ui_apply_level(void) {
-    ui_level_desc lv;
-    const char *nm;
+static void rt_copy_str(char *dst, size_t cap, const char *src);
+
+/* T-250: списки уровней/пресетов web-бандла → ui_layer (паритет desktop). */
+static void rt_ui_apply_lists(void) {
+    ui_level_desc lv[MT_WEB_MAX_LEVELS];
+    ui_preset_desc pr[MT_WEB_MAX_PRESETS];
+    int i;
     if (!g_rt.ui || !g_rt.ui_ready)
         return;
-    memset(&lv, 0, sizeof(lv));
-    if (g_rt.have_level && g_rt.level_info.name[0]) {
-        nm = g_rt.level_info.name;
-        snprintf(lv.id, sizeof(lv.id), "%s", "web_level");
-        snprintf(lv.name, sizeof(lv.name), "%s", nm);
-        snprintf(lv.name_ru, sizeof(lv.name_ru), "%s", nm);
-        snprintf(lv.name_en, sizeof(lv.name_en), "%s", nm);
-    } else {
-        snprintf(lv.id, sizeof(lv.id), "%s", "race_ring");
-        snprintf(lv.name, sizeof(lv.name), "%s", "Race Ring");
-        snprintf(lv.name_ru, sizeof(lv.name_ru), "%s", "Рейс-ринг");
-        snprintf(lv.name_en, sizeof(lv.name_en), "%s", "Race Ring");
+    memset(lv, 0, sizeof(lv));
+    memset(pr, 0, sizeof(pr));
+    for (i = 0; i < g_rt.level_count && i < MT_WEB_MAX_LEVELS; i++) {
+        const mt_web_level_entry *e = &g_rt.levels[i];
+        rt_copy_str(lv[i].id, sizeof(lv[i].id), e->id);
+        rt_copy_str(lv[i].name, sizeof(lv[i].name), e->name);
+        rt_copy_str(lv[i].name_ru, sizeof(lv[i].name_ru), e->name_ru);
+        rt_copy_str(lv[i].name_en, sizeof(lv[i].name_en), e->name_en);
+        rt_copy_str(lv[i].description, sizeof(lv[i].description), e->desc_ru);
+        rt_copy_str(lv[i].description_ru, sizeof(lv[i].description_ru), e->desc_ru);
+        rt_copy_str(lv[i].description_en, sizeof(lv[i].description_en), e->desc_en);
+        rt_copy_str(lv[i].mode, sizeof(lv[i].mode), "freestyle");
     }
-    snprintf(lv.mode, sizeof(lv.mode), "%s", "freestyle");
-    ui_levels_set(g_rt.ui, &lv, 1u);
-    g_rt.uist.level_id = 0u;
-    g_rt.uist.level_cursor = 0u;
+    if (g_rt.level_count > 0)
+        ui_levels_set(g_rt.ui, lv, (uint32_t)g_rt.level_count);
+    else
+        ui_levels_set(g_rt.ui, NULL, 0u);
+    for (i = 0; i < g_rt.preset_count && i < MT_WEB_MAX_PRESETS; i++) {
+        const mt_web_preset_entry *e = &g_rt.presets[i];
+        rt_copy_str(pr[i].id, sizeof(pr[i].id), e->id);
+        rt_copy_str(pr[i].name, sizeof(pr[i].name), e->name);
+        rt_copy_str(pr[i].subtitle, sizeof(pr[i].subtitle), e->subtitle);
+        rt_copy_str(pr[i].meta_ru, sizeof(pr[i].meta_ru), e->meta_ru);
+        rt_copy_str(pr[i].meta_en, sizeof(pr[i].meta_en), e->meta_en);
+        pr[i].auw_g = e->auw_g;
+        pr[i].tx_power_dbm = e->tx_power_dbm;
+    }
+    if (g_rt.preset_count > 0)
+        ui_presets_set(g_rt.ui, pr, (uint32_t)g_rt.preset_count);
+    else
+        ui_presets_set(g_rt.ui, NULL, 0u);
 }
 
-static void rt_ui_apply_preset(void) {
-    ui_preset_desc pr;
-    if (!g_rt.ui || !g_rt.ui_ready)
+static void rt_catalog_defaults(void) {
+    if (g_rt.level_count > 0)
         return;
-    memset(&pr, 0, sizeof(pr));
-    if (g_rt.preset_name[0]) {
-        snprintf(pr.id, sizeof(pr.id), "%s", "web_preset");
-        snprintf(pr.name, sizeof(pr.name), "%s", g_rt.preset_name);
-        snprintf(pr.subtitle, sizeof(pr.subtitle), "%s", g_rt.preset_sub);
-    } else {
-        snprintf(pr.id, sizeof(pr.id), "%s", "5_freestyle");
-        snprintf(pr.name, sizeof(pr.name), "%s", "5\" freestyle");
-        snprintf(pr.subtitle, sizeof(pr.subtitle), "%s", "6S 1300 · 51466");
+    memset(&g_rt.levels[0], 0, sizeof(g_rt.levels[0]));
+    rt_copy_str(g_rt.levels[0].id, sizeof(g_rt.levels[0].id), "race_ring");
+    rt_copy_str(g_rt.levels[0].name, sizeof(g_rt.levels[0].name), "Race Ring");
+    rt_copy_str(g_rt.levels[0].name_ru, sizeof(g_rt.levels[0].name_ru),
+                "Гоночное кольцо");
+    rt_copy_str(g_rt.levels[0].name_en, sizeof(g_rt.levels[0].name_en), "Race Ring");
+    rt_copy_str(g_rt.levels[0].path, sizeof(g_rt.levels[0].path),
+                "levels/race_ring/race_ring.mtlvl");
+    memset(&g_rt.levels[1], 0, sizeof(g_rt.levels[1]));
+    rt_copy_str(g_rt.levels[1].id, sizeof(g_rt.levels[1].id), "bando");
+    rt_copy_str(g_rt.levels[1].name, sizeof(g_rt.levels[1].name), "Bando");
+    rt_copy_str(g_rt.levels[1].name_ru, sizeof(g_rt.levels[1].name_ru), "Бандо");
+    rt_copy_str(g_rt.levels[1].name_en, sizeof(g_rt.levels[1].name_en), "Bando");
+    rt_copy_str(g_rt.levels[1].path, sizeof(g_rt.levels[1].path),
+                "levels/bando/bando.mtlvl");
+    g_rt.level_count = 2;
+    if (g_rt.preset_count == 0) {
+        static const struct {
+            const char *id, *name, *sub, *path;
+        } dp[3] = {{"drone_3_cinewhoop", "3\" Cinewhoop", "4S · Cinelog30",
+                    "presets/drone_3_cinewhoop.json"},
+                   {"drone_5_freestyle", "5\" Freestyle", "6S 1300 · 51466",
+                    "presets/drone_5_freestyle.json"},
+                   {"drone_7_longrange", "7\" Long-Range", "6S · 7\" LR",
+                    "presets/drone_7_longrange.json"}};
+        int i;
+        for (i = 0; i < 3; i++) {
+            memset(&g_rt.presets[i], 0, sizeof(g_rt.presets[i]));
+            rt_copy_str(g_rt.presets[i].id, sizeof(g_rt.presets[i].id), dp[i].id);
+            rt_copy_str(g_rt.presets[i].name, sizeof(g_rt.presets[i].name), dp[i].name);
+            rt_copy_str(g_rt.presets[i].subtitle, sizeof(g_rt.presets[i].subtitle), dp[i].sub);
+            rt_copy_str(g_rt.presets[i].path, sizeof(g_rt.presets[i].path), dp[i].path);
+            g_rt.presets[i].tx_power_dbm = 27u;
+        }
+        g_rt.preset_count = 3;
     }
-    ui_presets_set(g_rt.ui, &pr, 1u);
-    g_rt.uist.drone_preset_id = 0u;
-    g_rt.uist.preset_cursor = 0u;
+}
+
+int mt_web_rt_catalog_reset(void) {
+    g_rt.level_count = 0;
+    g_rt.preset_count = 0;
+    rt_ui_apply_lists();
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_level_add(const char *id, const char *name_ru, const char *name_en,
+                        const char *desc_ru, const char *desc_en, const char *path) {
+    mt_web_level_entry *e;
+    if (g_rt.level_count >= MT_WEB_MAX_LEVELS || !id || !id[0] || !path || !path[0])
+        return MT_WEB_RT_ERR_INVALID;
+    e = &g_rt.levels[g_rt.level_count++];
+    memset(e, 0, sizeof(*e));
+    rt_copy_str(e->id, sizeof(e->id), id);
+    rt_copy_str(e->path, sizeof(e->path), path);
+    if (name_en && name_en[0])
+        rt_copy_str(e->name, sizeof(e->name), name_en);
+    else if (name_ru && name_ru[0])
+        rt_copy_str(e->name, sizeof(e->name), name_ru);
+    else
+        rt_copy_str(e->name, sizeof(e->name), id);
+    rt_copy_str(e->name_ru, sizeof(e->name_ru), name_ru ? name_ru : e->name);
+    rt_copy_str(e->name_en, sizeof(e->name_en), name_en ? name_en : e->name);
+    rt_copy_str(e->desc_ru, sizeof(e->desc_ru), desc_ru ? desc_ru : "");
+    rt_copy_str(e->desc_en, sizeof(e->desc_en), desc_en ? desc_en : "");
+    rt_ui_apply_lists();
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_preset_add(const char *id, const char *name, const char *subtitle,
+                         const char *meta_ru, const char *meta_en, const char *path) {
+    mt_web_preset_entry *e;
+    if (g_rt.preset_count >= MT_WEB_MAX_PRESETS || !id || !id[0] || !path || !path[0])
+        return MT_WEB_RT_ERR_INVALID;
+    e = &g_rt.presets[g_rt.preset_count++];
+    memset(e, 0, sizeof(*e));
+    rt_copy_str(e->id, sizeof(e->id), id);
+    rt_copy_str(e->path, sizeof(e->path), path);
+    rt_copy_str(e->name, sizeof(e->name), name && name[0] ? name : id);
+    rt_copy_str(e->subtitle, sizeof(e->subtitle), subtitle ? subtitle : "");
+    rt_copy_str(e->meta_ru, sizeof(e->meta_ru), meta_ru ? meta_ru : "");
+    rt_copy_str(e->meta_en, sizeof(e->meta_en), meta_en ? meta_en : "");
+    e->tx_power_dbm = 27u;
+    rt_ui_apply_lists();
+    return MT_WEB_RT_OK;
 }
 
 /* Извлечь строковое значение JSON (с минимальным разбором escape). */
@@ -393,8 +535,7 @@ static int rt_setup_ui(int width, int height) {
         rt_set_error("ui_state_init failed");
         return MT_WEB_RT_ERR_STATE;
     }
-    rt_ui_apply_level();
-    rt_ui_apply_preset();
+    rt_ui_apply_lists();
     g_rt.uist.level_id = 0u;
     g_rt.uist.level_cursor = 0u;
     g_rt.uist.drone_preset_id = 0u;
@@ -404,7 +545,36 @@ static int rt_setup_ui(int width, int height) {
         return MT_WEB_RT_ERR_CONFIG;
     }
     ui_gfx_set(g_rt.ui, &g_rt.storage.gfx);
+    ui_a11y_set(g_rt.ui, g_rt.storage.a11y_flicker_reduce, g_rt.storage.a11y_flashes);
+    ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
+    ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
     return MT_WEB_RT_OK;
+}
+
+static void rt_web_profile_sanitize(hid_profile *prof) {
+    if (!prof)
+        return;
+    /* Web-опрос привязан к requestAnimationFrame (16–50+ мс): 50 мс desktop-
+     * failsafe даёт ложные срабатывания при просадке кадра; 250 мс сохраняет
+     * защиту при реальной потере устройства. */
+    if (prof->failsafe_timeout_ms < 250u)
+        prof->failsafe_timeout_ms = 250u;
+}
+
+static void rt_add_default_arm_switch(hid_profile *prof) {
+    hid_switch_cfg *sw;
+    if (!prof || prof->switch_count != 0u)
+        return;
+    sw = &prof->switches[0];
+    memset(sw, 0, sizeof(*sw));
+    strcpy(sw->name, "arm");
+    sw->source = 1u; /* button */
+    sw->index = 0u;
+    sw->positions = 2u;
+    sw->aux_channel = 0u; /* canonical channel 4 = AUX1 */
+    sw->threshold_milli[0] = 0;
+    sw->threshold_milli[1] = 500;
+    prof->switch_count = 1u;
 }
 
 static int rt_setup_hid(void) {
@@ -423,18 +593,8 @@ static int rt_setup_hid(void) {
         /* Дефолтный/браузерный профиль не содержит свитчей: добавляем ARM на
          * кнопку 0 (кнопка A геймпада / клавиша «1» в клавиатурном fallback)
          * → AUX1 (канонический канал 4), иначе FC не армится во free-flight. */
-        if (prof.switch_count == 0u) {
-            hid_switch_cfg *sw = &prof.switches[0];
-            memset(sw, 0, sizeof(*sw));
-            strcpy(sw->name, "arm");
-            sw->source = 1u; /* button */
-            sw->index = 0u;
-            sw->positions = 2u;
-            sw->aux_channel = 0u; /* canonical channel 4 = AUX1 */
-            sw->threshold_milli[0] = 0;
-            sw->threshold_milli[1] = 500;
-            prof.switch_count = 1u;
-        }
+        rt_add_default_arm_switch(&prof);
+        rt_web_profile_sanitize(&prof);
         (void)hid_set_profile(&prof);
     }
     memset(&cfg, 0, sizeof(cfg));
@@ -450,11 +610,72 @@ static int rt_setup_hid(void) {
         hs.struct_size = (uint32_t)sizeof(hs);
         hid_get_status(&hs);
         g_rt.input_source = (int)hs.backend;
+        g_rt.hid_open = 1;
     } else {
         g_rt.input_source = (int)HID_BACKEND_KEYBOARD;
+        g_rt.hid_open = 0;
     }
     g_rt.hid_ready = 1;
+    g_rt.hid_last_backend = g_rt.input_source;
+    g_rt.hid_last_count = -1;
     return MT_WEB_RT_OK;
+}
+
+/* T-250: реальное переключение источника при появлении/потере WebHID/Gamepad. */
+static void rt_hid_reopen(void) {
+    hid_device_config cfg;
+    hid_status hs;
+    if (!g_rt.hid_ready)
+        return;
+    if (g_rt.hid_open)
+        (void)hid_close();
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.channels = 16u;
+    cfg.poll_hz = 1000u;
+    cfg.backend = HID_BACKEND_AUTO;
+    cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
+    cfg.read_timeout_ms = 1u;
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    if (hid_open(HID_DEVICE_ANY, &cfg) == 0) {
+        hid_get_status(&hs);
+        g_rt.input_source = (int)hs.backend;
+        g_rt.hid_open = 1;
+    } else {
+        g_rt.input_source = (int)HID_BACKEND_KEYBOARD;
+        g_rt.hid_open = 0;
+    }
+    g_rt.hid_last_backend = g_rt.input_source;
+    g_rt.hid_reopen_count++;
+}
+
+static void rt_refresh_hid(int force) {
+    hid_device_info devs[8];
+    int n;
+    int desired = HID_BACKEND_KEYBOARD;
+    int i;
+    if (!g_rt.hid_ready)
+        return;
+    if (!force && g_rt.frame_no < g_rt.hid_refresh_frame + 30u)
+        return;
+    g_rt.hid_refresh_frame = g_rt.frame_no;
+    memset(devs, 0, sizeof(devs));
+    n = hid_enumerate(devs, 8);
+    if (n < 0)
+        n = 0;
+    for (i = 0; i < n; i++) {
+        if (devs[i].backend == (uint8_t)HID_BACKEND_WEBHID) {
+            desired = HID_BACKEND_WEBHID;
+            break;
+        }
+        if (devs[i].backend == (uint8_t)HID_BACKEND_GAMEPAD)
+            desired = HID_BACKEND_GAMEPAD;
+    }
+    if (force || desired != g_rt.hid_last_backend || n != g_rt.hid_last_count) {
+        g_rt.hid_last_count = n;
+        rt_hid_reopen();
+    }
 }
 
 /* --------------------------- assets (memory) -------------------------- */
@@ -622,7 +843,9 @@ int mt_web_rt_init(int width, int height, int quality_low) {
     g_rt.width = w;
     g_rt.height = h;
     g_rt.storage_bound = 1;
+    g_rt.window_focus = 1;
     g_rt.font_rev = 0xFFFFFFFFu;
+    rt_catalog_defaults();
     if (mt_platform_init() != 0) {
         rt_set_error("mt_platform_init failed");
         return MT_WEB_RT_ERR_GL;
@@ -783,7 +1006,6 @@ int mt_web_rt_set_preset(const char *json, size_t len) {
     g_rt.preset_sub[0] = '\0';
     rt_preset_meta_from_json(json, len, g_rt.preset_name, sizeof(g_rt.preset_name),
                              g_rt.preset_sub, sizeof(g_rt.preset_sub));
-    rt_ui_apply_preset();
     return MT_WEB_RT_OK;
 }
 
@@ -813,7 +1035,6 @@ int mt_web_rt_set_level(rr_level_gpu *lvl, const void *bytes, size_t size, uint3
         if (mt_vl_home_from_mtlvl(bytes, size, MT_VL_SPAWN_ANY, &g_rt.home) == MT_OK)
             g_rt.have_home = 1;
     }
-    rt_ui_apply_level();
     return MT_WEB_RT_OK;
 }
 
@@ -929,13 +1150,68 @@ int mt_web_rt_start(void) {
     if (rc != MT_WEB_RT_OK)
         return rc;
     g_rt.flight = 1;
+    g_rt.loading_active = 0;
     if (g_rt.ui_ready) {
         (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_FLIGHT, (mt_tick_t)g_rt.tick);
     }
     return MT_WEB_RT_OK;
 }
 
+/* T-250: запуск без уровня — меню MAIN (паритет desktop). */
+int mt_web_rt_menu_start(void) {
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    g_rt.started = 1;
+    g_rt.menu_started = 1;
+    g_rt.flight = 0;
+    g_rt.loading_active = 0;
+    if (g_rt.ui_ready)
+        (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_MAIN, (mt_tick_t)g_rt.tick);
+    return MT_WEB_RT_OK;
+}
+
+static void rt_reset_flight_state(void) {
+    if (g_rt.world)
+        cp_reset(g_rt.world, &g_rt.desc, g_rt.desc.master_seed);
+    if (g_rt.fc)
+        fc_reset(g_rt.fc, &g_rt.fcfg);
+    g_rt.have_out = 0;
+    g_rt.fc_tick = 0u;
+    g_rt.sim_time_s = 0.0f;
+    g_rt.font_rev = 0xFFFFFFFFu;
+    g_rt.font_loaded = 0;
+    memset(&g_rt.fcout, 0, sizeof(g_rt.fcout));
+    if (g_rt.world)
+        cp_get_state(g_rt.world, &g_rt.st);
+    if (g_rt.fc) {
+        fc_rc_input rc0;
+        rt_neutral_rc(&rc0);
+        fc_set_rc(g_rt.fc, &rc0);
+    }
+    mt_vl_state_init(&g_rt.vl_state);
+    mt_cam_vib_init(&g_rt.vib);
+}
+
 /* ------------------------------- frame -------------------------------- */
+
+static void rt_apply_stick_mode(mt_rc_frame *rf, uint8_t mode) {
+    uint16_t tmp;
+    if (!rf)
+        return;
+    mode &= 3u;
+    if (mode == 1u) {
+        tmp = rf->rc_us[1];
+        rf->rc_us[1] = rf->rc_us[3];
+        rf->rc_us[3] = tmp;
+    } else if (mode == 2u) {
+        tmp = rf->rc_us[0];
+        rf->rc_us[0] = rf->rc_us[2];
+        rf->rc_us[2] = tmp;
+        tmp = rf->rc_us[1];
+        rf->rc_us[1] = rf->rc_us[3];
+        rf->rc_us[3] = tmp;
+    }
+}
 
 static void rt_sim_tick(void) {
     mt_input_tick_sample ts;
@@ -946,12 +1222,14 @@ static void rt_sim_tick(void) {
     int ok = 0;
     if (g_rt.hid_ready) {
 #if defined(__EMSCRIPTEN__)
-        (void)hid__web_poll();
+        if ((g_rt.tick & 7u) == 0u)
+            (void)hid__web_poll();
 #endif
         memset(&ts, 0, sizeof(ts));
         memset(&rf, 0, sizeof(rf));
         if (hid_tick_begin((mt_tick_t)g_rt.tick, &ts) == 0) {
             hid_to_rc(&ts, &rf);
+            rt_apply_stick_mode(&rf, g_rt.cur_ui.stick_mode);
             ok = 1;
         }
         if (!ok) {
@@ -962,6 +1240,10 @@ static void rt_sim_tick(void) {
     } else {
         rt_neutral_rc(&fc_rc);
     }
+    g_rt.fc_rc_us[0] = fc_rc.rc_us[0];
+    g_rt.fc_rc_us[1] = fc_rc.rc_us[1];
+    g_rt.fc_rc_us[2] = fc_rc.rc_us[2];
+    g_rt.fc_rc_us[3] = fc_rc.rc_us[3];
     if (g_rt.fc)
         fc_set_rc(g_rt.fc, &fc_rc);
     memset(&in, 0, sizeof(in));
@@ -1014,30 +1296,363 @@ static void rt_osd_sync(int *osd_cells) {
     }
 }
 
+static void rt_sync_storage_from_runtime(void) {
+    if (g_rt.ui_ready) {
+        ui_settings_get(g_rt.ui, &g_rt.storage.ui);
+        ui_gfx_get(g_rt.ui, &g_rt.storage.gfx);
+        ui_a11y_get(g_rt.ui, &g_rt.storage.a11y_flicker_reduce, &g_rt.storage.a11y_flashes);
+        g_rt.storage.flight_log = ui_flight_log_get(g_rt.ui);
+        ui_vtx_get(g_rt.ui, &g_rt.storage.vtx);
+        g_rt.cur_ui = g_rt.storage.ui;
+    }
+    if (g_rt.hid_ready) {
+        const hid_profile *p = hid_get_profile();
+        if (p && p->struct_size == (uint32_t)sizeof(hid_profile))
+            g_rt.storage.hid = *p;
+    }
+}
+
+static void rt_poll_ui_events(void) {
+    ui_event evs[16];
+    uint32_t n;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    do {
+        n = ui_poll_events(g_rt.ui, evs, 16u);
+    } while (n == 16u);
+}
+
+static void rt_ui_set_loading(int active, uint8_t pct, uint8_t stage) {
+    g_rt.loading_active = active ? 1 : 0;
+    g_rt.loading_pct = pct;
+    g_rt.loading_stage = stage;
+    if (g_rt.ui && g_rt.ui_ready)
+        ui_loading_set(g_rt.ui, (uint8_t)(active ? 1u : 0u), pct, stage);
+}
+
+static void rt_process_ui_requests(void) {
+    uint32_t req;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    req = g_rt.uist.pending_request;
+    if (req == 0u)
+        return;
+    g_rt.uist.pending_request = 0u;
+    if (req & (UI_REQ_CALIBRATION_SAVE | UI_REQ_SAVE_HID_PROFILE)) {
+        rt_sync_storage_from_runtime();
+        (void)mt_web_rt_settings_save();
+    }
+    if (req & UI_REQ_SAVE_SETTINGS) {
+        rt_sync_storage_from_runtime();
+        (void)mt_web_rt_settings_save();
+    }
+    if (req & (UI_REQ_LOAD_LEVEL | UI_REQ_START_FLIGHT)) {
+        int lid = (int)g_rt.uist.level_id;
+        int pid = (int)g_rt.uist.drone_preset_id;
+        if (lid < 0 || lid >= g_rt.level_count)
+            lid = 0;
+        if (pid < 0 || pid >= g_rt.preset_count)
+            pid = 0;
+        g_rt.action_op = 1;
+        g_rt.action_level = lid;
+        g_rt.action_preset = pid;
+        g_rt.action_start = (req & UI_REQ_START_FLIGHT) ? 1 : 0;
+        g_rt.action_pending = 1;
+        g_rt.action_error[0] = '\0';
+        rt_ui_set_loading(1, 10u, UI_LOAD_STAGE_READ);
+    } else if (req & UI_REQ_APPLY_PRESET) {
+        int pid = (int)g_rt.uist.drone_preset_id;
+        if (pid < 0 || pid >= g_rt.preset_count)
+            pid = 0;
+        g_rt.action_op = 2;
+        g_rt.action_level = 0;
+        g_rt.action_preset = pid;
+        g_rt.action_start = 0;
+        g_rt.action_pending = 1;
+        g_rt.action_error[0] = '\0';
+    }
+    if (req & UI_REQ_RESUME_FLIGHT) {
+        /* экран уже переключён ui_layer; тики возобновятся по screen==FLIGHT */
+    }
+    if (req & (UI_REQ_RESTART_FLIGHT | UI_REQ_QUICK_RESTART)) {
+        rt_reset_flight_state();
+        g_rt.flight = 1;
+        rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
+        if (g_rt.ui_ready && g_rt.uist.screen != UI_SCREEN_FLIGHT)
+            (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_FLIGHT, (mt_tick_t)g_rt.tick);
+    }
+    if (req & UI_REQ_EXIT_FLIGHT) {
+        g_rt.flight = 0;
+        rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
+    }
+    if (req & UI_REQ_QUIT_APP)
+        g_rt.quit_requested = 1;
+    if (req & (UI_REQ_SAVE_PRESET | UI_REQ_DELETE_PRESET | UI_REQ_OPEN_REPLAY |
+               UI_REQ_SAVE_RESULT | UI_REQ_SFX_UI | UI_REQ_SAVE_RECORDS | UI_REQ_TOGGLE_PAUSE)) {
+        /* desktop: no-op/лог; на web сохранений записей/пресетов нет (No post-MVP). */
+    }
+}
+
+int mt_web_rt_action_finish(int ok, const char *msg) {
+    int op = g_rt.action_op;
+    int start = g_rt.action_start;
+    if (!g_rt.action_pending && op == 0)
+        return MT_WEB_RT_OK;
+    g_rt.action_pending = 0;
+    g_rt.action_op = 0;
+    if (!ok) {
+        rt_copy_str(g_rt.action_error, sizeof(g_rt.action_error), msg ? msg : "load failed");
+        rt_set_error("action: %s", g_rt.action_error);
+        rt_ui_set_loading(0, 0u, UI_LOAD_STAGE_READ);
+        if (g_rt.ui_ready && g_rt.uist.screen == UI_SCREEN_FLIGHT)
+            (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_LEVELS, (mt_tick_t)g_rt.tick);
+        return MT_WEB_RT_ERR_CONFIG;
+    }
+    if (op == 1 && start) {
+        int rc = rt_build_scene();
+        if (rc != MT_WEB_RT_OK) {
+            rt_ui_set_loading(0, 0u, UI_LOAD_STAGE_READ);
+            if (g_rt.ui_ready && g_rt.uist.screen == UI_SCREEN_FLIGHT)
+                (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_LEVELS, (mt_tick_t)g_rt.tick);
+            return rc;
+        }
+        g_rt.flight = 1;
+        rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
+        if (g_rt.ui_ready)
+            (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_FLIGHT, (mt_tick_t)g_rt.tick);
+    } else {
+        rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
+    }
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_get_action(mt_web_action *out) {
+    if (!out || out->struct_size != (uint32_t)sizeof(*out))
+        return MT_WEB_RT_ERR_INVALID;
+    if (!g_rt.action_pending || g_rt.action_op == 0)
+        return 0;
+    out->op = g_rt.action_op;
+    out->level_index = g_rt.action_level;
+    out->preset_index = g_rt.action_preset;
+    out->start = g_rt.action_start;
+    out->level_path[0] = '\0';
+    out->preset_path[0] = '\0';
+    if (g_rt.action_level >= 0 && g_rt.action_level < g_rt.level_count)
+        rt_copy_str(out->level_path, sizeof(out->level_path),
+                    g_rt.levels[g_rt.action_level].path);
+    if (g_rt.action_preset >= 0 && g_rt.action_preset < g_rt.preset_count)
+        rt_copy_str(out->preset_path, sizeof(out->preset_path),
+                    g_rt.presets[g_rt.action_preset].path);
+    return 1;
+}
+
+int mt_web_rt_ui_key(int key, int pressed, int repeat) {
+    ui_key_event ev;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return MT_WEB_RT_ERR_STATE;
+    if (key <= (int)UI_KEY_NONE || key >= (int)UI_KEY_COUNT)
+        return MT_WEB_RT_ERR_INVALID;
+    memset(&ev, 0, sizeof(ev));
+    ev.struct_size = (uint32_t)sizeof(ev);
+    ev.key = (ui_key)key;
+    ev.pressed = pressed ? 1u : 0u;
+    ev.repeat = repeat ? 1u : 0u;
+    ev.source = (uint8_t)UI_SRC_SYSTEM;
+    ev.tick = (mt_tick_t)g_rt.tick;
+    (void)ui_input_key(g_rt.ui, &g_rt.uist, &ev);
+    rt_poll_ui_events();
+    rt_process_ui_requests();
+    rt_poll_ui_events();
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_ui_pointer(int x, int y, int buttons, int wheel, int connected) {
+    mt_web_ptr_event *e;
+    int next;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return MT_WEB_RT_ERR_STATE;
+    next = (g_rt.ptr_ev_tail + 1) % MT_WEB_PTR_EVENTS;
+    if (next != g_rt.ptr_ev_head) {
+        e = &g_rt.ptr_events[g_rt.ptr_ev_tail];
+        e->x = x;
+        e->y = y;
+        e->buttons = buttons & 7;
+        e->wheel = wheel;
+        e->connected = connected ? 1 : 0;
+        g_rt.ptr_ev_tail = next;
+    }
+    g_rt.pointer.x_px = x;
+    g_rt.pointer.y_px = y;
+    g_rt.pointer.buttons = (uint8_t)(buttons & 7);
+    g_rt.pointer.connected = (uint8_t)(connected ? 1u : 0u);
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_set_focus(int focused) {
+    g_rt.window_focus = focused ? 1 : 0;
+    if (g_rt.window_focus && g_rt.ui && g_rt.ui_ready)
+        ui_input_reset(g_rt.ui);
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_ui_info(struct mt_web_ui_info *out) {
+    if (!out || out->struct_size != (uint32_t)sizeof(*out))
+        return MT_WEB_RT_ERR_INVALID;
+    memset(out, 0, sizeof(*out));
+    out->struct_size = (uint32_t)sizeof(*out);
+    if (g_rt.ui && g_rt.ui_ready) {
+        out->screen = (int32_t)g_rt.uist.screen;
+        out->modal = (int32_t)g_rt.uist.modal;
+        out->focus = (int32_t)g_rt.uist.focus;
+        out->focus_count = (int32_t)g_rt.uist.focus_count;
+        out->tab = (int32_t)g_rt.uist.tab;
+        out->tab_count = (int32_t)g_rt.uist.tab_count;
+        out->level_id = g_rt.uist.level_id;
+        out->drone_preset_id = g_rt.uist.drone_preset_id;
+        out->level_cursor = g_rt.uist.level_cursor;
+        out->preset_cursor = g_rt.uist.preset_cursor;
+        out->dirty = (int32_t)g_rt.uist.dirty;
+        out->flags = (int32_t)g_rt.uist.flags;
+        rt_copy_str(out->screen_id, sizeof(out->screen_id), ui_screen_id(g_rt.uist.screen));
+    }
+    out->loading = g_rt.loading_active;
+    out->window_focus = g_rt.window_focus;
+    out->pointer_connected = g_rt.pointer.connected ? 1 : 0;
+    out->flight_active = g_rt.flight ? 1 : 0;
+    out->quit_requested = g_rt.quit_requested ? 1 : 0;
+    out->level_count = g_rt.level_count;
+    out->preset_count = g_rt.preset_count;
+    out->window_visible = 1;
+    rt_copy_str(out->error, sizeof(out->error),
+                g_rt.action_error[0] ? g_rt.action_error : g_rt.error);
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_hid_info(struct mt_web_hid_info *out) {
+    hid_status hs;
+    mt_input_tick_sample last;
+    if (!out || out->struct_size != (uint32_t)sizeof(*out))
+        return MT_WEB_RT_ERR_INVALID;
+    memset(out, 0, sizeof(*out));
+    out->struct_size = (uint32_t)sizeof(*out);
+    if (!g_rt.hid_ready)
+        return MT_WEB_RT_OK;
+    memset(&hs, 0, sizeof(hs));
+    hs.struct_size = (uint32_t)sizeof(hs);
+    hid_get_status(&hs);
+    out->backend = (int32_t)hs.backend;
+    out->connected = (int32_t)hs.connected;
+    out->device_open = g_rt.hid_open;
+    out->has_sample = (hs.flags & HID_STATUS_HAS_SAMPLE) ? 1 : 0;
+    out->input_source = g_rt.input_source;
+    out->keyboard_fallback = (hs.backend == (uint8_t)HID_BACKEND_KEYBOARD) ? 1 : 0;
+    out->samples_produced = hs.samples_produced;
+    out->samples_consumed = hs.samples_consumed;
+    out->timeouts = hs.timeouts;
+    memset(&last, 0, sizeof(last));
+    if (hid_get_last_sample(&last) == 0) {
+        out->ch[0] = last.ch[0];
+        out->ch[1] = last.ch[1];
+        out->ch[2] = last.ch[2];
+        out->ch[3] = last.ch[3];
+    }
+    out->rc_us[0] = g_rt.fc_rc_us[0];
+    out->rc_us[1] = g_rt.fc_rc_us[1];
+    out->rc_us[2] = g_rt.fc_rc_us[2];
+    out->rc_us[3] = g_rt.fc_rc_us[3];
+    {
+        hid_device_info di;
+        if (hid__device_active_info(&di)) {
+            out->vid = di.vendor_id;
+            out->pid = di.product_id;
+            rt_copy_str(out->product, sizeof(out->product), di.product);
+            rt_copy_str(out->path, sizeof(out->path), di.path);
+        }
+    }
+    return MT_WEB_RT_OK;
+}
+
+static void rt_collect_hid_sample(mt_input_sample *out) {
+    mt_input_tick_sample ts;
+    memset(out, 0, sizeof(*out));
+    if (!g_rt.hid_ready)
+        return;
+    memset(&ts, 0, sizeof(ts));
+    if (hid_get_last_sample(&ts) == 0 && (ts.flags & HID_TICK_VALID) != 0u) {
+        memcpy(out->ch, ts.ch, sizeof(out->ch));
+        out->seq = ts.seq;
+        out->switches = ts.switches;
+        out->connected = ((ts.flags & (HID_TICK_FAILSAFE | HID_TICK_DISCONNECTED)) == 0u) ? 1u : 0u;
+    }
+}
+
 static int rt_build_ui(int width, int height, int *ui_present) {
     ui_frame_in fin;
     ui_input_frame in;
     ui_result r;
+    ui_pointer pin;
+    mt_input_sample hs;
     *ui_present = 0;
     if (!g_rt.ui || !g_rt.ui_ready)
         return 1;
+    if (g_rt.hid_ready) {
+        hid_device_info di;
+        if (hid__device_active_info(&di) && di.product[0])
+            ui_hid_device_name_set(g_rt.ui, di.product);
+    }
+    /* T-250: очередь событий указателя проигрывается до ui_update (клик не теряется). */
+    while (g_rt.ptr_ev_head != g_rt.ptr_ev_tail) {
+        mt_web_ptr_event *e = &g_rt.ptr_events[g_rt.ptr_ev_head];
+        ui_pointer p;
+        memset(&p, 0, sizeof(p));
+        p.tick = (mt_tick_t)g_rt.tick;
+        p.x_px = e->x;
+        p.y_px = e->y;
+        p.buttons = (uint8_t)(e->buttons & 7);
+        p.wheel = (int8_t)(e->wheel > 0 ? 1 : (e->wheel < 0 ? -1 : 0));
+        p.connected = (uint8_t)(e->connected ? 1u : 0u);
+        ui_pointer_input(g_rt.ui, &g_rt.uist, &p, (mt_tick_t)g_rt.tick);
+        g_rt.ptr_ev_head = (g_rt.ptr_ev_head + 1) % MT_WEB_PTR_EVENTS;
+    }
+    memset(&pin, 0, sizeof(pin));
+    pin.tick = (mt_tick_t)g_rt.tick;
+    if (g_rt.pointer.connected) {
+        pin.x_px = g_rt.pointer.x_px;
+        pin.y_px = g_rt.pointer.y_px;
+        pin.buttons = g_rt.pointer.buttons;
+        pin.wheel = 0;
+        pin.connected = 1u;
+    }
+    rt_collect_hid_sample(&hs);
     memset(&in, 0, sizeof(in));
     in.struct_size = (uint32_t)sizeof(in);
     in.tick = (mt_tick_t)g_rt.tick;
-    in.hid = NULL;
-    in.pad_connected = (g_rt.input_source == (int)HID_BACKEND_WEBHID ||
-                        g_rt.input_source == (int)HID_BACKEND_GAMEPAD) ? 1u : 0u;
-    in.window_focus = 1u;
+    in.hid = &hs;
+    in.pointer = pin;
+    in.pad_connected = (hs.connected &&
+                        (g_rt.input_source == (int)HID_BACKEND_WEBHID ||
+                         g_rt.input_source == (int)HID_BACKEND_GAMEPAD)) ? 1u : 0u;
+    in.window_focus = g_rt.window_focus ? 1u : 0u;
     (void)ui_update(g_rt.ui, &g_rt.uist, &in);
+    rt_poll_ui_events();
+    rt_process_ui_requests();
+    rt_poll_ui_events();
+    ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+    if (g_rt.ui_ready) {
+        uint8_t link = in.pad_connected ? (uint8_t)UI_HID_LINK_CONNECTED : (uint8_t)UI_HID_LINK_NONE;
+        ui_hid_link_set(g_rt.ui, link, "");
+    }
     memset(&fin, 0, sizeof(fin));
     fin.struct_size = (uint32_t)sizeof(fin);
     fin.tick = (mt_tick_t)g_rt.tick;
     fin.drone = &g_rt.st;
     fin.osd = g_rt.fc ? fc_osd_get(g_rt.fc) : NULL;
     fin.cells_series = g_rt.desc.powertrain.battery.cells_series;
-    fin.units_aviation = g_rt.storage.ui.units;
-    fin.flags = UI_FRAME_OSD_VISIBLE | UI_FRAME_DRAW_HINTS;
-    if (g_rt.storage.ui.show_hints)
+    fin.units_aviation = g_rt.cur_ui.units;
+    fin.flags = 0u;
+    if (g_rt.storage.gfx.osd && !(g_rt.uist.flags & UI_STATE_FLAG_OSD_HIDDEN))
+        fin.flags |= (uint8_t)UI_FRAME_OSD_VISIBLE;
+    if (g_rt.uist.flags & UI_STATE_FLAG_SHOW_HINTS)
         fin.flags |= (uint8_t)UI_FRAME_DRAW_HINTS;
     fin.perf_fps = g_rt.fps_est ? g_rt.fps_est : 60u;
     fin.width = width;
@@ -1048,12 +1663,12 @@ static int rt_build_ui(int width, int height, int *ui_present) {
         return 0;
     }
     if (g_rt.gl_ready) {
-        ui_build_stats st;
-        memset(&st, 0, sizeof(st));
-        st.struct_size = (uint32_t)sizeof(st);
-        ui_build_stats_get(g_rt.ui, &st);
-        g_rt.ui_cmds = (int)st.cmds;
-        if (st.cmds > 0u) {
+        ui_build_stats stt;
+        memset(&stt, 0, sizeof(stt));
+        stt.struct_size = (uint32_t)sizeof(stt);
+        ui_build_stats_get(g_rt.ui, &stt);
+        g_rt.ui_cmds = (int)stt.cmds;
+        if (stt.cmds > 0u) {
             rr_draw_list *dl = rr_draw_list_begin(RR_PASS_UI);
             if (dl) {
                 (void)ui_emit(g_rt.ui, dl);
@@ -1071,12 +1686,16 @@ int mt_web_rt_frame(float dt_s) {
     int i;
     int ui_present = 0;
     int osd_cells = 0;
+    int in_menu;
+    int screen;
+    int modal;
     rr_frame_desc fd;
     mt_cam_vib_in vin;
     mt_cam_view camv;
     const fc_osd_frame *ofr;
     int osd_visible;
-    if (!g_rt.initialized || !g_rt.started || !g_rt.flight)
+    ui_gfx_settings gfx;
+    if (!g_rt.initialized || !g_rt.started)
         return MT_WEB_RT_ERR_STATE;
     if (!(dt_s > 0.0f) || dt_s > 0.25f)
         dt_s = 1.0f / 60.0f;
@@ -1090,13 +1709,72 @@ int mt_web_rt_frame(float dt_s) {
     } else {
         g_rt.acc = steps_f - (float)steps;
     }
-    for (i = 0; i < steps; i++) {
-        rt_sim_tick();
+    if (g_rt.ui && g_rt.ui_ready)
+        ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+    if (g_rt.ui && g_rt.ui_ready)
+        ui_gfx_get(g_rt.ui, &gfx);
+    else
+        ui_gfx_defaults(&gfx);
+    if (g_rt.storage_bound) {
+        g_rt.storage.gfx = gfx;
     }
-    rt_osd_sync(&osd_cells);
-    g_rt.osd_cells = osd_cells;
+    if (g_rt.hid_ready)
+        rt_refresh_hid(0);
+    screen = g_rt.ui_ready ? (int)g_rt.uist.screen : (int)UI_SCREEN_FLIGHT;
+    modal = g_rt.ui_ready ? (int)g_rt.uist.modal : 0;
+    in_menu = !g_rt.flight || !g_rt.world || !g_rt.fc || screen != (int)UI_SCREEN_FLIGHT ||
+              modal != (int)UI_MODAL_NONE || g_rt.loading_active;
+    if (g_rt.ui_ready && (screen == (int)UI_SCREEN_CALIBRATION ||
+                          screen == (int)UI_SCREEN_BINDINGS)) {
+#if defined(__EMSCRIPTEN__)
+        if (g_rt.hid_ready)
+            (void)hid__web_poll();
+#endif
+        for (i = 0; i < steps; i++)
+            g_rt.tick++;
+    } else if (in_menu || !g_rt.flight) {
+#if defined(__EMSCRIPTEN__)
+        if (g_rt.hid_ready) {
+            mt_input_tick_sample ts;
+            (void)hid__web_poll();
+            memset(&ts, 0, sizeof(ts));
+            (void)hid_tick_begin((mt_tick_t)g_rt.tick, &ts);
+        }
+#endif
+        for (i = 0; i < steps; i++)
+            g_rt.tick++;
+    } else {
+        for (i = 0; i < steps; i++) {
+            rt_sim_tick();
+        }
+    }
+    if (!in_menu && g_rt.flight) {
+        rt_osd_sync(&osd_cells);
+        g_rt.osd_cells = osd_cells;
+    }
     if (!rt_build_ui(g_rt.width, g_rt.height, &ui_present))
         return MT_WEB_RT_ERR_RENDER;
+    if (g_rt.ui && g_rt.ui_ready)
+        ui_gfx_get(g_rt.ui, &gfx);
+    else
+        ui_gfx_defaults(&gfx);
+    screen = g_rt.ui_ready ? (int)g_rt.uist.screen : (int)UI_SCREEN_FLIGHT;
+    modal = g_rt.ui_ready ? (int)g_rt.uist.modal : 0;
+    in_menu = !g_rt.flight || !g_rt.world || !g_rt.fc || screen != (int)UI_SCREEN_FLIGHT ||
+              modal != (int)UI_MODAL_NONE || g_rt.loading_active;
+    if (in_menu) {
+        memset(&fd, 0, sizeof(fd));
+        fd.struct_size = (uint32_t)sizeof(fd);
+        if (ui_present)
+            fd.flags |= RR_FLAG_UI;
+        if (rr_render_ui_only(&fd) != (mt_status)RR_OK) {
+            rt_set_error("rr_render_ui_only: %s", rr_last_error());
+            return MT_WEB_RT_ERR_RENDER;
+        }
+        mt_gl_swap(g_rt.gl);
+        g_rt.frame_no++;
+        return MT_WEB_RT_OK;
+    }
     memset(&vin, 0, sizeof(vin));
     for (i = 0; i < 4; i++) {
         vin.rpm[i] = g_rt.st.rpm[i];
@@ -1105,14 +1783,21 @@ int mt_web_rt_frame(float dt_s) {
     vin.blades = 3;
     vin.contact_flags = g_rt.st.contact_flags;
     vin.armed = (g_rt.fcout.status_flags & FC_STATUS_ARMED) ? 1u : 0u;
+    if (gfx.camera_tilt_deg <= 60u)
+        g_rt.rig.tilt_deg = (float)gfx.camera_tilt_deg;
     mt_cam_vib_step(&g_rt.vib, &vin, dt_s);
     mt_cam_build_view(&camv, &g_rt.lens, &g_rt.rig, &g_rt.st.pose,
                       &g_rt.st.pose.ang_vel, &g_rt.vib, 60.0f, g_rt.width, g_rt.height);
+    if (gfx.camera_fov_deg >= UI_GFX_CAM_FOV_MIN && gfx.camera_fov_deg <= UI_GFX_CAM_FOV_MAX)
+        camv.hfov_deg = (float)gfx.camera_fov_deg;
     memset(&g_rt.vl_frame, 0, sizeof(g_rt.vl_frame));
     (void)mt_vl_update(&g_rt.vl_state, &g_rt.vl_cfg, &g_rt.home, &g_rt.st, g_rt.level,
                        g_rt.sim_time_s, dt_s, &g_rt.vl_frame);
     ofr = g_rt.fc ? fc_osd_get(g_rt.fc) : NULL;
-    osd_visible = (ofr && g_rt.font_loaded && g_rt.storage.gfx.osd) ? 1 : 0;
+    osd_visible = (ofr && g_rt.font_loaded && gfx.osd &&
+                   !(g_rt.uist.flags & UI_STATE_FLAG_OSD_HIDDEN))
+                      ? 1
+                      : 0;
     memset(&fd, 0, sizeof(fd));
     fd.struct_size = (uint32_t)sizeof(fd);
     fd.states = &g_rt.st;
@@ -1127,7 +1812,7 @@ int mt_web_rt_frame(float dt_s) {
     fd.flags = 0u;
     if (fd.osd)
         fd.flags |= RR_FLAG_OSD;
-    if (fd.osd && g_rt.storage.gfx.osd_readable)
+    if (fd.osd && gfx.osd_readable)
         fd.flags |= RR_FLAG_OSD_READABLE;
     if (ui_present)
         fd.flags |= RR_FLAG_UI;
@@ -1159,7 +1844,9 @@ int mt_web_rt_input_report(const void *data, size_t len) {
 int mt_web_rt_request_hid(void) {
     if (!g_rt.hid_ready)
         return MT_WEB_RT_ERR_STATE;
-    return hid_request_device() == 0 ? MT_WEB_RT_OK : MT_WEB_RT_ERR_CONFIG;
+    if (hid_request_device() != 0)
+        return MT_WEB_RT_ERR_CONFIG;
+    return MT_WEB_RT_OK;
 }
 
 int mt_web_rt_settings_load(void) {
@@ -1175,8 +1862,16 @@ int mt_web_rt_settings_load(void) {
             (void)ui_settings_apply(g_rt.ui, &g_rt.uist, &g_rt.storage.ui);
         if (g_rt.storage.have_gfx)
             ui_gfx_set(g_rt.ui, &g_rt.storage.gfx);
-        if (g_rt.storage.have_hid && g_rt.hid_ready)
-            (void)hid_set_profile(&g_rt.storage.hid);
+        ui_a11y_set(g_rt.ui, g_rt.storage.a11y_flicker_reduce, g_rt.storage.a11y_flashes);
+        ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
+        ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
+        ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+    }
+    if (g_rt.storage.have_hid && g_rt.hid_ready) {
+        hid_profile hp = g_rt.storage.hid;
+        rt_add_default_arm_switch(&hp);
+        rt_web_profile_sanitize(&hp);
+        (void)hid_set_profile(&hp);
     }
     return n;
 }
@@ -1185,13 +1880,7 @@ int mt_web_rt_settings_save(void) {
     char err[160];
     if (!g_rt.storage_bound)
         return MT_WEB_RT_ERR_STATE;
-    if (g_rt.ui_ready) {
-        ui_gfx_get(g_rt.ui, &g_rt.storage.gfx);
-        ui_settings s;
-        if (ui_settings_defaults(&s) == UI_OK) {
-            /* ui_state хранит актуальные поля; берём зеркало storage.ui */
-        }
-    }
+    rt_sync_storage_from_runtime();
     if (app_web_storage_save(&g_rt.storage, &g_web_io, err, sizeof(err)) != 0) {
         rt_set_error("storage save: %s", err);
         return MT_WEB_RT_ERR_STORAGE;

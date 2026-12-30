@@ -43,6 +43,10 @@ typedef struct {
     ui_settings ui;
     ui_gfx_settings gfx;
     hid_profile hid;
+    /* T-250: UI-local поля (как в settings_ui.json desktop): доступность, лог
+     * полёта, VTX/SNR. Хранятся в ключе fuckpv.ui.v1 (обратно совместимо). */
+    uint8_t a11y_flicker_reduce, a11y_flashes, flight_log;
+    ui_vtx_settings vtx;
     uint8_t have_ui, have_gfx, have_hid;
     uint8_t corrupt_ui, corrupt_gfx, corrupt_hid;
     char warn[160];

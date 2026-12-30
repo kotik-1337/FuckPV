@@ -973,6 +973,14 @@ static void ui_pointer_process(ui_ctx *ctx, ui_state *st, const ui_pointer *p, m
     ctx->prev_buttons = p->buttons;
 }
 
+/* T-250: wrapper для web-рантайма (тот же путь, что и in.pointer в ui_update). */
+void ui_pointer_input(struct ui_ctx *ctx, void *st, const void *pointer, uint64_t tick) {
+    const ui_pointer *p = (const ui_pointer *)pointer;
+    if (!ctx || !st || !p)
+        return;
+    ui_pointer_process(ctx, (ui_state *)st, p, (mt_tick_t)tick);
+}
+
 /* ------------------------------------------------------------------ sticks */
 
 static float ui_apply_deadzone(float v, float dz) {

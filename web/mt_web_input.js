@@ -1,15 +1,24 @@
-/* mt_web_input.js — T-231: WebHID → Gamepad → клавиатура для platform_hid.
+/* mt_web_input.js — T-231/T-250: WebHID → Gamepad → клавиатура для platform_hid.
  *
  * Без npm-зависимостей; UMD (браузер: window.MTWebInput, Node: module.exports)
  * для tooling-тестов. Контракт с C-бэкендом (platform_hid_backend_web.c):
- *   takeReport(dstU8) -> длина (копирует 19-байтовый EdgeTX Classic отчёт в dst);
+ *   takeReport(dstU8) -> длина нормализованного EdgeTX Classic отчёта (19 Б);
  *   fillKeys(dstU8)   -> 11 байт HID_KB_* (1 = нажата);
- *   deviceCount(), deviceInfo(i) — WebHID (backend 3) и Gamepad (backend 4);
+ *   deviceCount(), deviceInfo(i) — только реально открытые WebHID (backend 3) и Gamepad (backend 4);
  *   requestHid() — navigator.hid.requestDevice из DOM-жеста (кнопка HTML);
  *   keyboardAvailable() — true.
- * Приоритет: свежий WebHID-отчёт > Gamepad (преобразован в тот же отчёт 19 Б) >
- * клавиатура (fallback ядра platform_hid). Ошибки (нет navigator.hid, отказ
- * пользователя, нет secure context) сохраняются в lastError и не бросаются.
+ *
+ * T-250: реальный путь WebHID — разбор collections/inputReports (usage page 1
+ * Generic Desktop 0x30..0x37, page 9 buttons) и нормализация каждого inputreport
+ * в 19-байтовый EdgeTX Classic (24 кнопки + 8 осей uint16 0..2047). Без
+ * дескриптора — raw 19-байтовый отчёт. Устройство считается подключённым только
+ * после успешного open() и свежих отчётов; потеря устройства (disconnect)
+ * снимает устройство и даёт понятную ошибку.
+ *
+ * Захват клавиатуры (T-250): canvas с tabindex=0; клик/фокус canvas включает
+ * захват, keydown/keyup обрабатываются на window только при захвате (или без
+ * canvas — Node-тесты), preventDefault для игровых/UI клавиш, blur/потеря фокуса
+ * очищают нажатия. Pointer Lock не используется.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -23,11 +32,20 @@
   var REPORT_LEN = 19;
   var AXIS_MAX = 2047;
   var GAMEPAD_PERIOD_MS = 8;
-  var HID_FRESH_MS = 1000;
+  var HID_FRESH_MS = 250;
   var KEY_MAP = {
     KeyA: 0, KeyD: 1, KeyW: 2, KeyS: 3, KeyQ: 4, KeyE: 5,
     ShiftLeft: 6, ShiftRight: 6, ControlLeft: 7, ControlRight: 7,
     Digit1: 8, Digit2: 9, Digit3: 10
+  };
+  /* Клавиши, для которых захват canvas подавляет действие браузера. */
+  var PREVENT_CODES = {
+    KeyA: 1, KeyD: 1, KeyW: 1, KeyS: 1, KeyQ: 1, KeyE: 1,
+    ShiftLeft: 1, ShiftRight: 1, ControlLeft: 1, ControlRight: 1,
+    Digit1: 1, Digit2: 1, Digit3: 1, Space: 1,
+    ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1,
+    Enter: 1, Escape: 1, Tab: 1, Backspace: 1, Delete: 1,
+    PageUp: 1, PageDown: 1, KeyP: 1, KeyR: 1, KeyO: 1, KeyL: 1, F3: 1
   };
 
   function nowMs() {
@@ -50,22 +68,208 @@
     return Math.round((n * 0.5 + 0.5) * AXIS_MAX);
   }
 
+  function usageValue(u) {
+    if (typeof u === 'number') return u | 0;
+    if (u && typeof u === 'object') {
+      if (typeof u.usage === 'number') return u.usage | 0;
+      if (typeof u.value === 'number') return u.value | 0;
+    }
+    if (typeof u === 'string') {
+      var m = /0x([0-9a-fA-F]+)/.exec(u);
+      if (m) return parseInt(m[1], 16);
+    }
+    return -1;
+  }
+
+  function parseDescriptor(device) {
+    var reports = {};
+    var found = false;
+    function walk(collections) {
+      if (!collections) return;
+      for (var ci = 0; ci < collections.length; ci++) {
+        var col = collections[ci];
+        if (!col) continue;
+        var inReports = col.inputReports || [];
+        for (var ri = 0; ri < inReports.length; ri++) {
+          var rep = inReports[ri];
+          if (!rep) continue;
+          var reportId = (rep.reportId | 0);
+          var bitOffset = 0;
+          var fields = [];
+          var items = rep.items || [];
+          for (var ii = 0; ii < items.length; ii++) {
+            var item = items[ii];
+            if (!item) continue;
+            var rsize = item.reportSize | 0;
+            var rcount = item.reportCount | 0;
+            if (rsize <= 0 || rcount <= 0) continue;
+            var totalBits = rsize * rcount;
+            if (!item.isConstant) {
+              var up = item.usagePage | 0;
+              var usages = item.usages || [];
+              if (up === 0x09) {
+                var btnList = [];
+                for (var bk = 0; bk < rcount; bk++) {
+                  var bitPos = bitOffset + bk * rsize;
+                  if (rsize === 1 && bitPos < 24) btnList.push(bitPos);
+                }
+                if (btnList.length > 0)
+                  fields.push({ kind: 'buttons', bits: btnList });
+                found = true;
+              } else if (up === 0x01) {
+                for (var ak = 0; ak < rcount; ak++) {
+                  var usage = -1;
+                  if (usages.length > ak) usage = usageValue(usages[ak]);
+                  else if (usages.length === 1) usage = usageValue(usages[0]);
+                  else if (usages.length === 0 && rcount <= 8) usage = 0x30 + ak;
+                  if (usage >= 0x30 && usage <= 0x37) {
+                    var axisIdx = usage - 0x30;
+                    if (axisIdx >= 0 && axisIdx < 8) {
+                      var lmin = item.logicalMinimum !== undefined ? (item.logicalMinimum | 0) : 0;
+                      var lmax = item.logicalMaximum !== undefined ? (item.logicalMaximum | 0) : 0x7fff;
+                      fields.push({
+                        kind: 'axis', axis: axisIdx,
+                        bitOffset: bitOffset + ak * rsize, bitSize: rsize,
+                        lmin: lmin, lmax: lmax,
+                        signed: lmin < 0
+                      });
+                      found = true;
+                    }
+                  }
+                }
+              }
+            }
+            bitOffset += totalBits;
+          }
+          if (fields.length > 0) reports[reportId] = { fields: fields };
+        }
+        if (col.children && col.children.length) walk(col.children);
+      }
+    }
+    try {
+      walk(device && device.collections);
+    } catch (e) {
+      return null;
+    }
+    return found && Object.keys(reports).length > 0 ? reports : null;
+  }
+
+  function readBits(bytes, bitOffset, bitSize) {
+    var byteOff = Math.floor(bitOffset / 8);
+    var shift = bitOffset & 7;
+    var acc = 0;
+    var nbytes = Math.ceil((shift + bitSize) / 8);
+    for (var i = 0; i < nbytes && (byteOff + i) < bytes.length; i++) {
+      acc += bytes[byteOff + i] * Math.pow(2, 8 * i);
+    }
+    acc = Math.floor(acc / Math.pow(2, shift));
+    if (bitSize < 32) {
+      var mask = Math.pow(2, bitSize) - 1;
+      acc = acc - Math.floor(acc / (mask + 1)) * (mask + 1);
+    } else {
+      acc = acc >>> 0;
+    }
+    return acc;
+  }
+
+  function normalizeReport(entry, data, reportId) {
+    var src;
+    if (data instanceof ArrayBuffer) src = new Uint8Array(data);
+    else if (data && data.buffer) src = new Uint8Array(data.buffer, data.byteOffset || 0, data.byteLength);
+    else if (data && data.length !== undefined) src = new Uint8Array(data);
+    else return null;
+    var out = new Uint8Array(REPORT_LEN);
+    var desc = entry && entry.descriptor;
+    var rep = null;
+    if (desc) {
+      if (desc[reportId] !== undefined) rep = desc[reportId];
+      else if (desc[0] !== undefined) rep = desc[0];
+    }
+    if (!rep) {
+      /* Без дескриптора: EdgeTX Classic raw 19 Б (или дополнить нулями). */
+      var n = Math.min(REPORT_LEN, src.length);
+      for (var k = 0; k < n; k++) out[k] = src[k];
+      if (src.length < REPORT_LEN) {
+        /* Недостаточно данных: оси в центр, газ в минимум. */
+        for (var ai = 0; ai < 8; ai++) {
+          var v = (ai === 2) ? 0 : 1024;
+          out[3 + ai * 2] = v & 0xFF;
+          out[4 + ai * 2] = (v >> 8) & 0xFF;
+        }
+      }
+      return out;
+    }
+    /* Нейтраль по умолчанию: кнопки 0, оси 1024 (газ — 0). */
+    for (var di = 0; di < 8; di++) {
+      var dv = (di === 2) ? 0 : 1024;
+      out[3 + di * 2] = dv & 0xFF;
+      out[4 + di * 2] = (dv >> 8) & 0xFF;
+    }
+    for (var fi = 0; fi < rep.fields.length; fi++) {
+      var f = rep.fields[fi];
+      if (f.kind === 'buttons') {
+        for (var bi = 0; bi < f.bits.length; bi++) {
+          var bitPos = f.bits[bi];
+          if (bitPos < 24) {
+            var val = readBits(src, bitPos, 1);
+            if (val) out[bitPos >> 3] |= (1 << (bitPos & 7));
+          }
+        }
+      } else if (f.kind === 'axis') {
+        var raw = readBits(src, f.bitOffset, f.bitSize);
+        var num;
+        if (f.signed && f.bitSize < 32) {
+          var signBit = Math.pow(2, f.bitSize - 1);
+          if (raw >= signBit) num = raw - Math.pow(2, f.bitSize);
+          else num = raw;
+        } else if (f.signed && f.bitSize === 32) {
+          num = raw >= 0x80000000 ? raw - 0x100000000 : raw;
+        } else {
+          num = raw;
+        }
+        var lmin = f.lmin;
+        var lmax = f.lmax;
+        var norm;
+        if (lmax > lmin) {
+          norm = Math.round(((num - lmin) / (lmax - lmin)) * AXIS_MAX);
+        } else {
+          norm = 1024;
+        }
+        norm = clamp(norm, 0, AXIS_MAX);
+        var off = 3 + f.axis * 2;
+        out[off] = norm & 0xFF;
+        out[off + 1] = (norm >> 8) & 0xFF;
+      }
+    }
+    return out;
+  }
+
   function createInput(env) {
     env = env || {};
     var win = env.window || (typeof window !== 'undefined' ? window : null);
     var nav = env.navigator || (typeof navigator !== 'undefined' ? navigator : null);
     var perf = env.performance || (typeof performance !== 'undefined' ? performance : null);
+    var doc = env.document || (typeof document !== 'undefined' ? document : null);
 
     var state = {
       keys: new Uint8Array(11),
-      hidDevices: [],
+      hidDevices: [], /* открытые WebHID-устройства */
+      hidOpening: [],
       hidReport: null,
       hidTime: -1e9,
       hidReportId: 0,
+      hidReports: 0,
       lastError: '',
       hidRequested: false,
       listener: null,
-      hidBound: false
+      hidBound: false,
+      canvas: null,
+      captured: false,
+      windowFocused: true,
+      handlers: null,
+      deviceVersion: 0,
+      lastDevice: null,
+      lastDisconnectAt: 0
     };
     var lastGamepadReport = new Uint8Array(REPORT_LEN);
     var lastGamepadTime = -1e9;
@@ -79,56 +283,192 @@
       state.lastError = String(msg || '');
     }
 
+    function out(s) {
+      if (typeof env.log === 'function') {
+        try { env.log(s); } catch (e) {}
+      }
+    }
+
+    function callHandler(name, args) {
+      var h = state.handlers && state.handlers[name];
+      if (typeof h === 'function') {
+        try { h.apply(null, args || []); } catch (e) { out('handler: ' + e); }
+      }
+    }
+
+    function isCaptured() {
+      if (!state.canvas) return true;
+      if (doc && typeof doc.activeElement !== 'undefined')
+        return doc.activeElement === state.canvas;
+      return state.captured;
+    }
+
+    function clearKeys() {
+      for (var i = 0; i < state.keys.length; i++) state.keys[i] = 0;
+    }
+
+    function onKeyEvent(ev, down) {
+      if (!ev) return;
+      var t = ev.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+                t.isContentEditable))
+        return;
+      var captured = isCaptured();
+      if (!down) {
+        var upIdx = KEY_MAP[ev.code];
+        if (upIdx !== undefined) state.keys[upIdx] = 0;
+        if (captured || state.canvas) {
+          if (ev.code && PREVENT_CODES[ev.code] && typeof ev.preventDefault === 'function')
+            ev.preventDefault();
+        }
+        callHandler('onKey', [ev.code, false, false, ev]);
+        return;
+      }
+      var idx = KEY_MAP[ev.code];
+      if (idx !== undefined && captured) {
+        state.keys[idx] = 1;
+      }
+      if (captured && ev.code && PREVENT_CODES[ev.code]) {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      }
+      if (captured || !state.canvas)
+        callHandler('onKey', [ev.code, true, !!ev.repeat, ev]);
+    }
+
     function attachKeyboard() {
       if (!win || typeof win.addEventListener !== 'function' || state.listener) return;
-      state.listener = function (ev, down) {
-        var t = ev && ev.target;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-        var idx = KEY_MAP[ev.code];
-        if (idx === undefined) return;
-        state.keys[idx] = down ? 1 : 0;
-        if (down && (ev.code === 'Space' || ev.code === 'Tab')) {
-          if (typeof ev.preventDefault === 'function') ev.preventDefault();
-        }
-      };
-      win.addEventListener('keydown', function (ev) { state.listener(ev, true); });
-      win.addEventListener('keyup', function (ev) { state.listener(ev, false); });
-      win.addEventListener('blur', function () { state.keys.fill(0); });
+      state.listener = onKeyEvent;
+      win.addEventListener('keydown', function (ev) { onKeyEvent(ev, true); });
+      win.addEventListener('keyup', function (ev) { onKeyEvent(ev, false); });
+      win.addEventListener('blur', function () {
+        state.windowFocused = false;
+        clearKeys();
+        callHandler('onFocus', [false]);
+      });
+      win.addEventListener('focus', function () {
+        state.windowFocused = true;
+        callHandler('onFocus', [true]);
+      });
+    }
+
+    function setCanvas(canvas) {
+      state.canvas = canvas || null;
+      if (!canvas || typeof canvas.addEventListener !== 'function') return;
+      canvas.addEventListener('blur', function () {
+        state.captured = false;
+        clearKeys();
+      });
+      canvas.addEventListener('focus', function () {
+        state.captured = true;
+      });
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', function () {
+          if (doc.hidden) {
+            state.windowFocused = false;
+            clearKeys();
+            callHandler('onFocus', [false]);
+          } else {
+            state.windowFocused = true;
+            callHandler('onFocus', [true]);
+          }
+        });
+      }
+    }
+
+    function removeDevice(entry, reason) {
+      var i = state.hidDevices.indexOf(entry);
+      if (i >= 0) state.hidDevices.splice(i, 1);
+      var j = state.hidOpening.indexOf(entry);
+      if (j >= 0) state.hidOpening.splice(j, 1);
+      entry.opened = false;
+      state.hidReport = null;
+      state.hidTime = -1e9;
+      state.deviceVersion++;
+      state.lastDisconnectAt = now();
+      var name = (entry.device && entry.device.productName) || 'пульт';
+      setError(reason || ('WebHID: устройство отключено (' + name + ')'));
+      out('WebHID disconnected: ' + name);
     }
 
     function openHidDevice(dev) {
-      if (!dev || state.hidDevices.indexOf(dev) >= 0) return;
-      state.hidDevices.push(dev);
+      if (!dev) return;
+      for (var i = 0; i < state.hidDevices.length; i++)
+        if (state.hidDevices[i].device === dev) return;
+      for (var j = 0; j < state.hidOpening.length; j++)
+        if (state.hidOpening[j].device === dev) return;
+      var entry = {
+        device: dev,
+        opened: false,
+        descriptor: parseDescriptor(dev),
+        reportCount: 0,
+        lastReportAt: -1e9,
+        lastReportId: 0
+      };
+      state.hidOpening.push(entry);
+      function onReport(ev) {
+        try {
+          if (!entry.opened) {
+            entry.pending = ev;
+            return;
+          }
+          var data = ev && ev.data;
+          if (!data) return;
+          var norm = normalizeReport(entry, data, (ev.reportId | 0));
+          if (!norm) return;
+          state.hidReport = norm;
+          state.hidTime = now();
+          state.hidReportId = (ev.reportId | 0);
+          state.hidReports++;
+          entry.reportCount++;
+          entry.lastReportAt = state.hidTime;
+          entry.lastReportId = (ev.reportId | 0);
+        } catch (e) { setError('hid report: ' + e); }
+      }
+      function onDisconnect() { removeDevice(entry, 'WebHID: пульт отключён'); }
       if (typeof dev.addEventListener === 'function') {
-        dev.addEventListener('inputreport', function (ev) {
-          try {
-            var data = ev && ev.data;
-            if (!data) return;
-            var len = data.byteLength !== undefined ? data.byteLength : (data.length || 0);
-            if (len <= 0) return;
-            var src = new Uint8Array(data.buffer || data, data.byteOffset || 0, len);
-            var out = new Uint8Array(REPORT_LEN);
-            out.set(src.subarray(0, Math.min(REPORT_LEN, src.length)));
-            state.hidReport = out;
-            state.hidTime = now();
-            state.hidReportId = (ev.reportId | 0);
-          } catch (e) { setError('hid report: ' + e); }
-        });
-        if (typeof dev.addEventListener === 'function') {
-          dev.addEventListener('disconnect', function () {
-            var i = state.hidDevices.indexOf(dev);
-            if (i >= 0) state.hidDevices.splice(i, 1);
-            state.hidReport = null;
-            state.hidTime = -1e9;
-          });
+        dev.addEventListener('inputreport', onReport);
+        dev.addEventListener('disconnect', onDisconnect);
+      }
+      function finishOpen() {
+        var k = state.hidOpening.indexOf(entry);
+        if (k >= 0) state.hidOpening.splice(k, 1);
+        if (state.hidDevices.indexOf(entry) < 0) state.hidDevices.push(entry);
+        entry.opened = true;
+        state.deviceVersion++;
+        state.lastDevice = {
+          product: dev.productName || 'WebHID Joystick',
+          vid: dev.vendorId | 0, pid: dev.productId | 0
+        };
+        setError('');
+        out('WebHID opened: ' + (dev.productName || 'device'));
+        if (entry.pending) {
+          var ev = entry.pending;
+          entry.pending = null;
+          onReport(ev);
         }
       }
+      if (dev.opened === true) {
+        finishOpen();
+        return;
+      }
       try {
-        var p = dev.open ? dev.open() : null;
-        if (p && typeof p.catch === 'function') {
-          p.catch(function (e) { setError('hid open: ' + e); });
+        var p = (typeof dev.open === 'function') ? dev.open() : null;
+        if (p && typeof p.then === 'function') {
+          p.then(finishOpen).catch(function (e) {
+            var k = state.hidOpening.indexOf(entry);
+            if (k >= 0) state.hidOpening.splice(k, 1);
+            entry.opened = false;
+            setError('WebHID: не удалось открыть устройство: ' + (e && e.message ? e.message : e));
+            out('WebHID open failed: ' + e);
+          });
+        } else {
+          finishOpen();
         }
-      } catch (e) { setError('hid open: ' + e); }
+      } catch (e) {
+        var k2 = state.hidOpening.indexOf(entry);
+        if (k2 >= 0) state.hidOpening.splice(k2, 1);
+        setError('WebHID: не удалось открыть устройство: ' + e);
+      }
     }
 
     function bindHid() {
@@ -138,17 +478,23 @@
         if (typeof nav.hid.getDevices === 'function') {
           nav.hid.getDevices().then(function (devs) {
             (devs || []).forEach(openHidDevice);
-          }).catch(function (e) { setError('hid getDevices: ' + e); });
+          }).catch(function (e) { setError('WebHID: список устройств недоступен: ' + e); });
         }
         if (typeof nav.hid.addEventListener === 'function') {
-          nav.hid.addEventListener('connect', function (ev) { if (ev && ev.device) openHidDevice(ev.device); });
+          nav.hid.addEventListener('connect', function (ev) {
+            if (ev && ev.device) openHidDevice(ev.device);
+          });
           nav.hid.addEventListener('disconnect', function (ev) {
             if (!ev || !ev.device) return;
-            var i = state.hidDevices.indexOf(ev.device);
-            if (i >= 0) state.hidDevices.splice(i, 1);
+            for (var i = 0; i < state.hidDevices.length; i++) {
+              if (state.hidDevices[i].device === ev.device) {
+                removeDevice(state.hidDevices[i], 'WebHID: пульт отключён');
+                return;
+              }
+            }
           });
         }
-      } catch (e) { setError('hid bind: ' + e); }
+      } catch (e) { setError('WebHID: ошибка инициализации: ' + e); }
     }
 
     function requestHid() {
@@ -162,24 +508,25 @@
           { usagePage: 0x01, usage: 0x04 },
           { usagePage: 0x01, usage: 0x05 },
           { usagePage: 0x01, usage: 0x06 },
-          { usagePage: 0x01, usage: 0x02 }
+          { usagePage: 0x01, usage: 0x02 },
+          { usagePage: 0x01 }
         ];
         var p = nav.hid.requestDevice({ filters: filters });
         if (p && typeof p.then === 'function') {
           p.then(function (devs) {
             if (!devs || devs.length === 0) {
-              setError('пульт не выбран');
+              setError('WebHID: пульт не выбран');
               return;
             }
             devs.forEach(openHidDevice);
             setError('');
           }).catch(function (e) {
-            setError('WebHID запрос отклонён: ' + (e && e.message ? e.message : e));
+            setError('WebHID: запрос отклонён: ' + (e && e.message ? e.message : e));
           });
         }
         return 0;
       } catch (e) {
-        setError('WebHID ошибка: ' + e);
+        setError('WebHID: ошибка запроса: ' + e);
         return -2;
       }
     }
@@ -188,47 +535,48 @@
       if (!nav || typeof nav.getGamepads !== 'function') return [];
       try {
         var pads = nav.getGamepads() || [];
-        var out = [];
+        var list = [];
         for (var i = 0; i < pads.length; i++) {
-          if (pads[i] && pads[i].connected !== false) out.push(pads[i]);
+          if (pads[i] && pads[i].connected !== false) list.push(pads[i]);
         }
-        return out;
+        return list;
       } catch (e) { setError('gamepad: ' + e); return []; }
     }
 
     function buildGamepadReport(pad) {
-      var out = new Uint8Array(REPORT_LEN);
+      var outBuf = new Uint8Array(REPORT_LEN);
       var axes = pad.axes || [];
       var buttons = pad.buttons || [];
       /* EdgeTX Classic: 24 кнопки (3 Б) + 8 осей uint16 LE (0..2047).
-       * Дефолтный профиль: ch0 roll=axis0, ch1 pitch=axis1, ch2 thr=axis2,
-       * ch3 yaw=axis3. Mode 2: правый стик — roll/pitch, левый — yaw/gas. */
+       * Дефолтный профиль: ch0 roll, ch1 pitch, ch2 throttle, ch3 yaw. */
       var roll = axisToRaw(axes[2] !== undefined ? axes[2] : 0, false);
       var pitch = axisToRaw(axes[3] !== undefined ? axes[3] : 0, false);
       var yaw = axisToRaw(axes[0] !== undefined ? axes[0] : 0, false);
       var thrNorm = (axes[1] !== undefined ? axes[1] : 1);
-      var thr = axisToRaw(clamp(-thrNorm, -1, 1), false); /* вверх = газ больше */
+      var thr = axisToRaw(clamp(-thrNorm, -1, 1), false);
       var vals = [roll, pitch, thr, yaw, 1024, 1024, 1024, 1024];
       var btn = 0;
-      for (var b = 0; b < 4 && b < buttons.length; b++) {
+      for (var b = 0; b < 8 && b < buttons.length; b++) {
         var pressed = buttons[b] && (buttons[b].pressed || buttons[b].value > 0.5);
         if (pressed) btn |= (1 << b);
       }
-      out[0] = btn & 0xFF;
-      out[1] = (btn >> 8) & 0xFF;
-      out[2] = (btn >> 16) & 0xFF;
+      outBuf[0] = btn & 0xFF;
+      outBuf[1] = (btn >> 8) & 0xFF;
+      outBuf[2] = (btn >> 16) & 0xFF;
       for (var i = 0; i < 8; i++) {
         var v = clamp(vals[i], 0, AXIS_MAX) | 0;
-        out[3 + i * 2] = v & 0xFF;
-        out[4 + i * 2] = (v >> 8) & 0xFF;
+        outBuf[3 + i * 2] = v & 0xFF;
+        outBuf[4 + i * 2] = (v >> 8) & 0xFF;
       }
-      return out;
+      return outBuf;
     }
 
     function connectedDevices() {
       var list = [];
       for (var i = 0; i < state.hidDevices.length; i++) {
-        var d = state.hidDevices[i];
+        var entry = state.hidDevices[i];
+        var d = entry.device;
+        if (!entry.opened) continue;
         list.push({
           vid: (d.vendorId | 0) || 0,
           pid: (d.productId | 0) || 0,
@@ -238,7 +586,10 @@
           report_len: REPORT_LEN,
           product: d.productName || 'WebHID Joystick',
           path: 'webhid://' + ((d.vendorId | 0).toString(16)) + ':' +
-                ((d.productId | 0).toString(16)) + ':' + i
+                ((d.productId | 0).toString(16)) + ':' + i,
+          opened: true,
+          reports: entry.reportCount,
+          last_report_age_ms: entry.reportCount > 0 ? Math.max(0, now() - entry.lastReportAt) : null
         });
       }
       var pads = gamepadList();
@@ -252,7 +603,10 @@
           usage: 5,
           report_len: REPORT_LEN,
           product: p.id || 'Web Gamepad',
-          path: 'gamepad://' + j + ':' + (p.index !== undefined ? p.index : j)
+          path: 'gamepad://' + j + ':' + (p.index !== undefined ? p.index : j),
+          opened: true,
+          reports: 0,
+          last_report_age_ms: null
         });
       }
       return list;
@@ -261,16 +615,13 @@
     function takeReport(dst) {
       if (!dst || dst.length === undefined) return 0;
       var t = now();
-      /* 1. WebHID (приоритет). */
       if (state.hidReport && (t - state.hidTime) <= HID_FRESH_MS) {
         var n = Math.min(REPORT_LEN, dst.length, state.hidReport.length);
         dst.set(state.hidReport.subarray(0, n), 0);
-        var saved = state.hidReport;
         state.hidReport = null;
-        state.hidLast = saved;
         return n;
       }
-      /* 2. Gamepad: преобразование в EdgeTX Classic, троттлинг 8 мс. */
+      if (state.hidReport && (t - state.hidTime) > HID_FRESH_MS) state.hidReport = null;
       var pads = gamepadList();
       if (pads.length > 0) {
         if (!hasGamepadReport || (t - lastGamepadTime) >= GAMEPAD_PERIOD_MS) {
@@ -297,18 +648,55 @@
       return true;
     }
 
+    function hidStatusText() {
+      var devs = connectedDevices();
+      var t = now();
+      var parts = [];
+      for (var i = 0; i < devs.length; i++) {
+        var d = devs[i];
+        if (d.backend === 3) {
+          var age = d.last_report_age_ms;
+          parts.push('WebHID: ' + d.product + (d.reports > 0
+            ? (' · открыт · отчёты ' + d.reports + (age !== null ? (' · ' + Math.round(age) + ' мс') : ''))
+            : ' · открыт · ожидание отчётов'));
+        } else {
+          parts.push('Gamepad: ' + d.product);
+        }
+      }
+      if (parts.length === 0)
+        parts.push(state.hidOpening.length > 0 ? 'WebHID: открытие…' : 'Клавиатура (fallback)');
+      if (state.lastError) parts.push('Ошибка: ' + state.lastError);
+      return parts.join(' | ');
+    }
+
     function status() {
       var devs = connectedDevices();
+      var hidOpen = 0;
+      var hidReports = state.hidReports;
+      for (var i = 0; i < state.hidDevices.length; i++)
+        if (state.hidDevices[i].opened) hidOpen++;
+      var pads = gamepadList();
       return {
         keyboard: true,
         hidSupported: !!(nav && nav.hid && typeof nav.hid.requestDevice === 'function'),
         gamepadSupported: !!(nav && typeof nav.getGamepads === 'function'),
         hidRequested: state.hidRequested,
-        hidDevices: state.hidDevices.length,
+        hidDevices: hidOpen,
+        hidOpening: state.hidOpening.length,
+        hidReports: hidReports,
+        hidLastReportMs: state.hidReports > 0 ? Math.max(0, now() - state.hidTime) : null,
+        gamepads: pads.length,
         devices: devs.length,
-        lastError: state.lastError
+        deviceList: devs,
+        connected: hidOpen > 0 || pads.length > 0,
+        captured: isCaptured(),
+        windowFocused: state.windowFocused,
+        lastError: state.lastError,
+        statusText: hidStatusText()
       };
     }
+
+    function deviceList() { return connectedDevices(); }
 
     init();
 
@@ -321,7 +709,14 @@
       deviceInfo: function (idx) { return connectedDevices()[idx | 0] || null; },
       keyboardAvailable: function () { return true; },
       status: status,
+      hidStatusText: hidStatusText,
+      setCanvas: setCanvas,
+      setHandlers: function (h) { state.handlers = h || null; },
+      isCaptured: isCaptured,
+      clearKeys: clearKeys,
       _buildGamepadReport: buildGamepadReport,
+      _normalizeReport: normalizeReport,
+      _parseDescriptor: parseDescriptor,
       _setError: setError,
       _state: state
     };

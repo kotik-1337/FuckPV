@@ -71,6 +71,40 @@ typedef struct mt_web_info {
     char name[64];
 } mt_web_info;
 
+/* T-250: состояние UI для HTML-оболочки/e2e (паритет desktop-экранов). */
+typedef struct mt_web_ui_info {
+    uint32_t struct_size;
+    int32_t screen, modal, focus, focus_count, tab, tab_count;
+    uint32_t level_id, drone_preset_id, level_cursor, preset_cursor;
+    int32_t dirty, flags, loading, window_focus, pointer_connected;
+    int32_t flight_active, quit_requested;
+    int32_t level_count, preset_count;
+    int32_t window_visible;
+    char screen_id[24];
+    char error[256];
+} mt_web_ui_info;
+
+/* T-250: отложенное действие загрузки (fetch в JS, синхронный C-рантайм). */
+typedef struct mt_web_action {
+    uint32_t struct_size;
+    int32_t op; /* 0 нет, 1 уровень (+пресет, start=0/1), 2 применить пресет */
+    int32_t level_index, preset_index, start;
+    char level_path[256];
+    char preset_path[256];
+} mt_web_action;
+
+/* T-250: диагностика HID (реальный путь WebHID/Gamepad/Keyboard → RC/FC). */
+typedef struct mt_web_hid_info {
+    uint32_t struct_size;
+    int32_t backend, connected, device_open, has_sample, input_source, keyboard_fallback;
+    uint32_t samples_produced, samples_consumed, timeouts;
+    float ch[4];
+    uint16_t rc_us[4];
+    uint16_t vid, pid;
+    char product[128];
+    char path[256];
+} mt_web_hid_info;
+
 /* Сброс состояния/выгрузка уровня; идемпотентно. Возвращает MT_WEB_OK. */
 int mt_web_init(void);
 
@@ -108,6 +142,7 @@ int mt_web_runtime_init(int width, int height, int quality_low);
 int mt_web_runtime_resize(int width, int height);
 int mt_web_preset_submit(const void *json, size_t len);
 int mt_web_runtime_start(void);
+int mt_web_runtime_menu_start(void);
 int mt_web_frame(float dt_s);
 int mt_web_asset_submit(int kind, const void *data, size_t len);
 int mt_web_assets_apply(void);
@@ -118,6 +153,21 @@ int mt_web_get_status(mt_web_status *out);
 int mt_web_last_error(char *out, size_t cap);
 uint32_t mt_web_frame_count(void);
 uint64_t mt_web_tick_count(void);
+
+/* T-250: каталог уровней/пресетов из web-bundle (manifest + i18n). */
+int mt_web_catalog_reset(void);
+int mt_web_level_add(const char *id, const char *name_ru, const char *name_en,
+                     const char *desc_ru, const char *desc_en, const char *path);
+int mt_web_preset_add(const char *id, const char *name, const char *subtitle,
+                      const char *meta_ru, const char *meta_en, const char *path);
+/* Ввод UI (клавиатура/указатель) и фокус окна/канваса. */
+int mt_web_ui_key(int key, int pressed, int repeat);
+int mt_web_ui_pointer(int x, int y, int buttons, int wheel, int connected);
+int mt_web_set_focus(int focused);
+int mt_web_get_ui_info(mt_web_ui_info *out);
+int mt_web_get_action(mt_web_action *out);
+int mt_web_action_finish(int ok, const char *msg);
+int mt_web_get_hid_info(mt_web_hid_info *out);
 
 #ifdef __cplusplus
 }

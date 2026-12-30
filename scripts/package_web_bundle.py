@@ -116,6 +116,10 @@ def collect_assets(source_root: Path) -> list[tuple[str, Path]]:
         for f in sorted(levels_dir.rglob("*.mtlvl"), key=lambda x: x.as_posix()):
             if f.is_file():
                 entries.append((f.relative_to(source_root).as_posix(), f))
+        # T-250: метаданные/локализация уровней для списка LEVELS (без .mtlvl).
+        for f in sorted(levels_dir.rglob("level.i18n.json"), key=lambda x: x.as_posix()):
+            if f.is_file():
+                entries.append((f.relative_to(source_root).as_posix(), f))
     presets_dir = source_root / "presets"
     if presets_dir.is_dir():
         for f in sorted(presets_dir.glob("*.json"), key=lambda x: x.as_posix()):

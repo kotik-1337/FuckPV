@@ -69,6 +69,18 @@ REQUIRED_EXPORTS = (
     "mt_web_request_hid",
     "mt_web_settings_load",
     "mt_web_settings_save",
+    # T-250: паритет UI/ввод/WebHID-диагностика
+    "mt_web_runtime_menu_start",
+    "mt_web_catalog_reset",
+    "mt_web_level_add",
+    "mt_web_preset_add",
+    "mt_web_ui_key",
+    "mt_web_ui_pointer",
+    "mt_web_set_focus",
+    "mt_web_get_ui_info",
+    "mt_web_get_action",
+    "mt_web_action_finish",
+    "mt_web_get_hid_info",
 )
 REQUIRED_WEB_JS = ("mt_web_bridge.js", "mt_web_input.js", "mt_web_storage.js",
                    "mt_web_app.js")
@@ -360,7 +372,8 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
     if input_path.is_file():
         text = input_path.read_text(encoding="utf-8", errors="replace")
         for token in ("requestHid", "takeReport", "fillKeys", "getGamepads",
-                      "requestDevice", "inputreport", "WebHID"):
+                      "requestDevice", "inputreport", "WebHID", "disconnect",
+                      "normalizeReport", "setCanvas", "keydown", "preventDefault"):
             chk.check(token in text, f"mt_web_input.js содержит '{token}'")
     storage_path = bundle / "mt_web_storage.js"
     if storage_path.is_file():
@@ -373,7 +386,10 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
         text = app_path.read_text(encoding="utf-8", errors="replace")
         for token in ("_mt_web_runtime_init", "_mt_web_runtime_start", "_mt_web_frame",
                       "_mt_web_asset_submit", "requestAnimationFrame", "loadLevelFromUrl",
-                      "_mt_web_get_status", "_mt_web_last_error"):
+                      "_mt_web_get_status", "_mt_web_last_error",
+                      "_mt_web_runtime_menu_start", "_mt_web_get_action",
+                      "_mt_web_ui_key", "_mt_web_ui_pointer", "_mt_web_get_ui_info",
+                      "_mt_web_get_hid_info", "_mt_web_set_focus", "manifest.json"):
             chk.check(token in text, f"mt_web_app.js содержит '{token}'")
 
     wasm_path = bundle / "mt_web.wasm"
