@@ -3107,3 +3107,14 @@
 - decisions: T-230, T-231, T-248, T-232 приняты и слиты в `main` (`92de855`); T-232 — PASS WITH FINDINGS; WASM-пул на 2026-12-30 завершён; открытые пункты: T-234/T-235 (уровни), T-237 (финальная упаковка), T-218/T-219/T-226 (вне WASM) и D-5-меню T-227; `include/mt_api/*`, `research/`, `levels/`, `docs/STATUS.md`/журнал до этой записи и пользовательские JSON не менялись
 - next: прогнать/проверить финальный CI на `main` после merge волны; дальнейшие задачи Stage 5 — по указанию PO
 - refs: T-230; T-231; T-232; T-248; PR #262; PR #261; PR #264; PR #263; `08070d1`; `0c37f4f`; `964c2c8`; `92de855`; `docs/acceptance/T-232-browser.md`; `tests/e2e/browser_e2e.js`; L-297
+
+## L-299 — 2026-12-30 — T-249: фикс Linux CI после WASM-пула; финальный CI на main зелёный
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент T-249 (отдельный worktree/контекст)
+- task: устранить красный Linux CI после WASM-пула по логам runs `52801412458`/`52808278572`: GCC `-Werror=format-truncation` в `src/app/mt_web_runtime.c` (`rt_preset_meta_from_json`: `snprintf("%s", val)`) и `undefined reference to tanf` в `test_web_level`/`mt_web_core`
+- fix: PR #265 merged `cd37a33` (ветка `fix/T-249-linux-ci-wasm`, commit `b27e78f`): ограниченное копирование `rt_copy_str()` вместо `snprintf("%s")`; `tanf()` заменён на детерминированный `mt_tan()` из `core_math` (убрана зависимость от libm); другие Snprintf проверены
+- checks: T-249 локально WASM ctest 78/78, desktop ctest 96/96, `check_web_bundle` 363 проверки PASS, `check_deps`/`check_flags` (wasm/desktop)/desktop `check_symbols`/`check_mojibake`/`git diff --check` PASS; MinGW GCC `-Werror=format-truncation -Wformat-truncation=2` PASS
+- ci: финальный CI на `main` `cd37a33`: `ci` run `52812912935` success; `betaflight-desktop` run `52812912913` success; предыдущие красные прогоны исправлены
+- decisions: WASM-пул T-230/T-231/T-248/T-232/T-249 завершён; T-232 — PASS WITH FINDINGS (28/28), T-249 — done; `main` `cd37a33` зелёный; `include/mt_api/*`, `research/`, `levels/`, пользовательские JSON не менялись
+- next: дальнейшие задачи Stage 5 — по указанию PO; открытые пункты: T-234/T-235 (уровни), T-237 (финальная упаковка), T-218/T-219/T-226 (вне WASM), полноценное меню T-227
+- refs: T-249; PR #265; `b27e78f`; `cd37a33`; `52812912935`; `52812912913`; T-230; T-231; T-232; T-248; L-298
