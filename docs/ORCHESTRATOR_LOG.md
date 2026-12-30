@@ -3085,3 +3085,13 @@
 - decisions: T-229 принята и слита squash-merge PR #259 (`b30f1e4`); Stage 5 начат; T-229 — минимальная web-точка входа с загрузкой `.mtlvl` и контрактом бандла, WebGL1-путь/WebHID/Gamepad/полный рантайм остаются T-231; `include/mt_api/*`, `research/`, `docs/STATUS.md`/журнал до этой записи и пользовательские JSON не менялись
 - next: проверить CI на `main` после merge волны; следующая задача Stage 5 — по указанию PO (T-231 зависит от T-230; T-230/T-233 и остальные planned)
 - refs: T-229; PR #259; `9f97779`; `b30f1e4`; ADR-019; ADR-028; ADR-037; ADR-045; L-295
+
+## L-297 — 2026-12-30 — T-247: фикс YAML CI после T-229; CI на main зелёный
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент T-247 (отдельный контекст)
+- task: устранить красный CI после merge T-229: workflow `ci.yml` не парсился из-за неэкранированного двоеточия в `name` шага T-229; заведена fix-задача T-247
+- pr: PR #260 merged `f4e073c` (ветка `fix/T-247-ci-t229-yaml`, commit `6f9a12c`): `name` шага заключён в кавычки, логика шагов не менялась; `ci.yml`/`betaflight.yml` YAML parse OK, `check_mojibake` OK (855 файлов), `git diff --check` PASS
+- ci: на `f4e073c` — `ci` run `52780930853` success; `betaflight-desktop` run `52780931928` success после rerun упавшего `betaflight-windows` (первый прогон: 89/90, `core_powertrain_unit` FAIL `BENCH pt_step: 10.010 us/tick` при пороге `<= 10`; flaky perf-порог, не связан с T-229 — на `8061e27` тот же job прошёл; Linux job success)
+- decisions: T-229 принята; красный CI на `main` устранён, CI на `f4e073c` зелёный; Stage 5 продолжается, следующая задача — по указанию PO
+- next: следующая задача Stage 5 по указанию PO (T-230/T-233/T-231 и остальные planned); при повторе флака `core_powertrain_unit` на Windows — отдельная fix-задача по порогу perf-теста
+- refs: T-247; PR #260; `6f9a12c`; `f4e073c`; T-229; PR #259; `52780930853`; `52780931928`; `8061e27`; L-296
