@@ -599,25 +599,47 @@ async function main() {
     sc.shotKeyboard = await screenshot('input_keyboard-canvas', true);
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Digit1', key: '1', windowsVirtualKeyCode: 49, nativeVirtualKeyCode: 49 });
 
-    // Pause / exit attempts (P, Escape) — web runtime may not implement them
-    const framesBefore = await cdp.eval(`window.Module._mt_web_frame_count()`);
-    await cdp.send('Input.dispatchKeyEvent', keyInfo('KeyP', 'p', 80));
-    await sleep(150);
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyP', key: 'p', windowsVirtualKeyCode: 80, nativeVirtualKeyCode: 80 });
-    await cdp.send('Input.dispatchKeyEvent', keyInfo('Escape', 'Escape', 27));
-    await sleep(400);
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
-    await sleep(600);
-    const framesAfter = await cdp.eval(`window.Module._mt_web_frame_count()`);
-    const snapPause = await cdp.eval(`window.__e2e.snapshot()`);
-    sc.pause = {
-      framesBefore, framesAfter,
-      stillRunning: snapPause.running,
-      flight_active: snapPause.status && snapPause.status.flight_active,
-      appApi: snapPause.appApi
+    // Pause / resume / exit (T-248 / D-5): P — пауза/продолжить, Esc — выход.
+    const upKey = (code, key, vk) => ({ type: 'keyUp', code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    async function tapKey(code, key, vk) {
+      await cdp.send('Input.dispatchKeyEvent', keyInfo(code, key, vk));
+      await sleep(80);
+      await cdp.send('Input.dispatchKeyEvent', upKey(code, key, vk));
+      await sleep(150);
+    }
+    const appSnapshot = `(() => { const s = window.__e2e.snapshot(); s.isPaused = window.MTWebAppInstance.isPaused(); return s; })()`;
+    const frames0 = await cdp.eval(`window.Module._mt_web_frame_count()`);
+    await tapKey('KeyP', 'p', 80);
+    const pausedSnap = await cdp.eval(appSnapshot);
+    const framesPause1 = await cdp.eval(`window.Module._mt_web_frame_count()`);
+    await sleep(700);
+    const framesPause2 = await cdp.eval(`window.Module._mt_web_frame_count()`);
+    sc.pauseState = {
+      frames0, framesPause1, framesPause2,
+      paused: pausedSnap.isPaused, running: pausedSnap.running,
+      statusText: pausedSnap.statusText,
+      logTail: pausedSnap.logText.split('\n').slice(-3),
+      appApi: pausedSnap.appApi
     };
-    sc.shotPause = await screenshot('pause_attempt-canvas', true);
-    check('pause/exit: пауза или выход доступны в web-оболочке', snapPause.running === false || (snapPause.appApi || []).some(k => /pause|resume|exit|menu/i.test(k)), sc.pause);
+    check('pause: P ставит на паузу (кадры останавливаются)', pausedSnap.isPaused === true && framesPause2 === framesPause1, sc.pauseState);
+    sc.shotPause = await screenshot('pause-canvas', true);
+    await tapKey('KeyP', 'p', 80);
+    await sleep(600);
+    const resumedSnap = await cdp.eval(appSnapshot);
+    const framesResume = await cdp.eval(`window.Module._mt_web_frame_count()`);
+    sc.resumeState = {
+      paused: resumedSnap.isPaused, running: resumedSnap.running, frames: framesResume,
+      statusText: resumedSnap.statusText, logTail: resumedSnap.logText.split('\n').slice(-3)
+    };
+    check('pause: повторный P возобновляет полёт', resumedSnap.isPaused === false && framesResume > framesPause2, sc.resumeState);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(300);
+    const exitSnap = await cdp.eval(appSnapshot);
+    sc.exitState = {
+      running: exitSnap.running, paused: exitSnap.isPaused, statusText: exitSnap.statusText,
+      logTail: exitSnap.logText.split('\n').slice(-3), errorText: exitSnap.errorText
+    };
+    check('pause: Esc завершает полёт (выход в меню)', exitSnap.running === false && exitSnap.isPaused === false, sc.exitState);
 
     // Storage save + reload + corrupt key
     await cdp.eval(`document.getElementById('btn-save').click()`);
