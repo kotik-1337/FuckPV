@@ -418,6 +418,7 @@ def _build_header(
         build_version=args.build_version,
         commit=args.commit,
         probe_timeout=args.meta_probe_timeout,
+        version_probe_timeout=min(5.0, float(args.meta_probe_timeout)),
     )
     header["session"] = {
         "session_id": session_id,

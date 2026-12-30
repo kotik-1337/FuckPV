@@ -21,9 +21,9 @@
    (только настройки, FPS и 4 метрики, без команд/метаданных/timestamp). В
    конце печатается путь к файлу и пауза (отключается
    `MT_GFX_BENCH_NO_PAUSE=1`).
-2. **`run_short_full_oneclick.cmd`** — то же самое для полного плана
-   (`--short --plan full`, 240 конфигураций / 721 прогон, 720 строк данных в
-   `runs_short.csv`).
+2. Для полного плана добавьте аргумент `--plan full`:
+   `run_oneclick_short.cmd --plan full` (240 конфигураций / 721 прогон,
+   720 строк данных в `runs_short.csv`).
 3. Для запуска short-режима с параметрами используйте `run_short.cmd`
    (аргументы уходят в `mt_gfx_bench.py --short`), например:
 
@@ -43,8 +43,8 @@ runs_short.csv».
 
 1. Запустите **`run_gfx_bench_oneclick.cmd`** двойным кликом — план `default`
    (51 конфигурация / 154 прогона).
-2. **`run_gfx_bench_full_oneclick.cmd`** — полный план `--plan full` (240
-   конфигураций / 721 прогон).
+2. Для полного плана добавьте аргумент `--plan full`:
+   `run_gfx_bench_oneclick.cmd --plan full` (240 конфигураций / 721 прогон).
 3. Скрипт использует встроенный `python\python.exe`, запускает бенчмарк со
    сценарием `stage4-bando`, 140 кадрами, 3 повторами, 1 прогревом и VSync 0,
    пишет логи в `logs\<session-id>\` рядом с комплектом и в конце показывает
@@ -58,8 +58,8 @@ runs_short.csv».
 уходят в `mt_gfx_bench.py` (например, для быстрой проверки:
 `run_gfx_bench_oneclick.cmd --limit 4 --repeats 1 --frames 60`). Для проверки
 плана, путей и числа прогонов без запуска `mt_app` добавьте `--dry-run`,
-например `run_gfx_bench_full_oneclick.cmd --dry-run` или
-`run_short_full_oneclick.cmd --dry-run`: процесс не запускается и файлы не
+например `run_gfx_bench_oneclick.cmd --plan full --dry-run` или
+`run_oneclick_short.cmd --plan full --dry-run`: процесс не запускается и файлы не
 создаются. Для автоматического запуска без паузы задайте переменную
 окружения `MT_GFX_BENCH_NO_PAUSE=1`.
 
@@ -92,12 +92,10 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 
 | Файл / каталог | Назначение |
 |---|---|
-| `run_oneclick_short.cmd` | One-click short-режим плана `default` (51 конфиг / 154 прогона): `logs\runs_short.csv`, пауза и путь к файлу |
-| `run_short_full_oneclick.cmd` | One-click short-режим плана `full` (`--short --plan full`, 240 конфигов / 721 прогон): `logs\runs_short.csv` |
-| `run_short.cmd` | Short-режим с произвольными аргументами (пишет только `runs_short.csv`) |
-| `run_gfx_bench_oneclick.cmd` | One-click полный лог плана `default` (51 конфиг / 154 прогона), пауза и путь к логам |
-| `run_gfx_bench_full_oneclick.cmd` | One-click полный лог плана `full` (`--plan full`, 240 конфигов / 721 прогон) |
-| `run_gfx_bench.cmd` | Запуск с произвольными аргументами (предпочитает встроенный Python) |
+| `run_oneclick_short.cmd` | One-click short-режим плана `default` (51 конфиг / 154 прогона): `logs\runs_short.csv`, пауза и путь к файлу; `--plan full` — полный план (240 конфигов / 721 прогон) |
+| `run_short.cmd` | Short-режим с произвольными аргументами (пишет только `runs_short.csv`; `--plan full` — полный план) |
+| `run_gfx_bench_oneclick.cmd` | One-click полный лог плана `default` (51 конфиг / 154 прогона), пауза и путь к логам; `--plan full` — полный план (240 конфигов / 721 прогон) |
+| `run_gfx_bench.cmd` | Запуск с произвольными аргументами (предпочитает встроенный Python; `--plan full` — полный план) |
 | `mt_gfx_bench.py` | Основной скрипт: CLI, план, запуск прогонов, логи |
 | `bench_core.py` | Ядро: 10 важных настроек, 3 minor-набора, план, парсер `mt_app`, метаданные |
 | `plan.example.json` | Шаблон пользовательского плана |
@@ -163,8 +161,8 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 | `--timeout SEC` | `180` | Таймаут одного прогона в секундах |
 | `--session-id ID` | UTC `ГГГГММДД-ЧЧММСС-ммм` | Имя каталога сессии |
 | `--extra-arg ARG` | — | Дополнительный аргумент для `mt_app` (для значений с `--` форма `--extra-arg=--headless`) |
-| `--build-version STR` | `unknown` | Версия сборки в заголовке лога |
-| `--commit STR` | из `git` | Коммит в заголовке лога |
+| `--build-version STR` | из exe (`mt_app.exe --version`), иначе `unknown` | Версия сборки в заголовке лога (приоритет над встроенной версией exe) |
+| `--commit STR` | из exe (`mt_app.exe --version`), иначе из `git` | Коммит в заголовке лога (приоритет над встроенным коммитом exe и git) |
 | `--no-meta-probe` | — | Не опрашивать Windows через PowerShell (метаданные частично `unknown`) |
 | `--meta-probe-timeout SEC` | `15` | Таймаут локального опроса метаинформации |
 | `--short` | — | Short-режим: писать только `<out-dir>/runs_short.csv` (настройки + fps + метрики) |
@@ -241,13 +239,13 @@ Performance (T-114) и использует независимые поля `192
 | Пункт (`settings_graphics.json`) | Значения | Почему важен для FPS |
 |---|---|---|
 | `internal_scale_pct` | 25, 50, 125 | Квадратично меняет число пикселей рендера/пост-проходов (25% — Performance, 125% — SSAA True); главный рычаг FPS по T-117/research 09 |
-| `resolution` | 1280x720, 1366x768, 1600x900, 1920x1080 | Размер выходного кадра и стоимость финального композита/UI/OSD; набор PO для T-122 (1080p — цель). Приложение также поддерживает 2560x1440 (индекс 3), но в матрицу бенчмарка по умолчанию он не входит; 1366x768 — индекс 4 |
+| `resolution` | 1280x720, 1366x768, 1600x900, 1920x1080 | Размер выходного кадра и стоимость финального композита/UI/OSD; набор PO для T-122 (1080p — цель). Приложение по-прежнему поддерживает 2560x1440, но бенчмарк его не запускает и не принимает (нет в `RESOLUTIONS`, планах и валидации, включая пользовательские планы); 1366x768 — индекс 4 |
 | `window_mode` | window, borderless, fullscreen | Present-налог окна (до ~9–13 мс на 9600 GT по research 09 §4.3) и путь swap |
 | `post_enabled` | `post 3/18` (true), `post 0/18` (false) | Общий (master) выключатель постобработки: в выводе показывается как `post x/18`; `false` = NO_POST fast-path убирает полноэкранные проходы (T-115) |
-| `post_optics` | true, false | Проход `post_optics` (оптика/visibility prep), отдельная стоимость на кадр (T-115/T-116) |
+| `post_optics` | true, false | Проход `post_optics` (оптика), отдельная стоимость на кадр (T-115/T-116); visibility — отдельный `pre_visibility` до пост-проходов и не зависит от `post_optics` (T-243) |
 | `post_vtx` | true, false | Проход `post_vtx` (FPV-эффекты/виньетка/CRT/AGC), крупная доля пост-стоимости (T-115/T-118) |
 | `post_grade` | true, false | Финальный `post_grade`/fused-композит и апскейл (T-115/T-118) |
-| `visibility_mode` | off, contrast, contrast_presharp | Source-res visibility prep при 25–99%: отключение/включение меняет стоимость `post_optics` и читаемость (T-116) |
+| `visibility_mode` | off, contrast, contrast_presharp | Независимый `pre_visibility` до пост-проходов и реалистичного OSD (T-243): не зависит от `post_optics`, работает при internal-scale 25–99%, на 100%/SSAA — no-op и меняет читаемость (T-116/T-243) |
 | `fx_crt` | true, false | CRT/scanlines-ветка в пост-обработке: заметно меняет шейдерный путь и стоимость на слабых GPU (T-115/T-118) |
 | `fx_motion_blur_pct` | 0, 100, 200 | T-240: сила motion blur 0 = ВЫКЛ, 100 % = дефолт, 200 % = максимум; >0 включает вариант `motion` в `post_optics` (доп. выборки смаза), влияет на стоимость прохода (T-083/T-115) |
 
@@ -368,8 +366,8 @@ performance`) в рабочий каталог сессии `<session>/work/sett
 
 ## Short-режим: один файл runs_short.csv
 
-При запуске с `--short` (или через `run_short.cmd`, `run_oneclick_short.cmd`,
-`run_short_full_oneclick.cmd`)
+При запуске с `--short` (или через `run_short.cmd`, `run_oneclick_short.cmd`;
+полный план — с добавлением `--plan full`)
 в каталоге `--out-dir` (по умолчанию `logs`) создаётся **ровно один файл**:
 `<out-dir>/runs_short.csv`. Никакие `metadata.json`, `plan.json`, `runs.jsonl`,
 `runs.csv`, `raw/`, `configs/`, `work/` и другие файлы/каталоги в `--out-dir`
@@ -449,8 +447,12 @@ minor-наборов, комментариев и любого другого т
 базовые настройки пишутся **только** в заголовок (`metadata.json` и первая
 строка `runs.jsonl`). В строках прогонов этих данных нет — они не дублируются.
 Метаинформация собирается локально: PowerShell `Get-CimInstance` (WMI/CIM),
-`git`, чтение файла exe; при недоступности поля получают `unknown`, а причина
-фиксируется в `probe`. Сетевых запросов нет.
+`git`, чтение файла exe и `mt_app.exe --version` (короткий таймаут, best-effort:
+строка `mt_app: VERSION app=<версия> commit=<полный commit>`). Приоритет
+версии/коммита: явные `--build-version`/`--commit` → встроенные данные exe →
+git-фолбэк; при коммите из exe `git_branch`/`git_dirty` равны `null`. При
+недоступности поля получают `unknown`, а причина фиксируется в `probe`.
+Сетевых запросов нет.
 
 ### Поля строки прогона
 
@@ -537,7 +539,9 @@ python tools\gfx_bench\package_bundle.py ^
 `levels/`, `presets/`, `assets/ui/`), `--exe`, `--dest`, `--python-dir`
 (каталог локальной установки Python 3.11+/3.12; по умолчанию берётся из
 `T137_BUNDLE_PYTHON_DIR`, затем `sys.executable`, затем `C:\Python3*`),
-`--force` (перезапись непустого каталога назначения).
+`--force` (полная очистка непустого каталога назначения перед упаковкой:
+старые/удалённые файлы и `__pycache__`/`.pyc` не остаются и в `MANIFEST.json`
+не попадают).
 
 Во встроенный `python/` попадают `python.exe`, `python3.dll`,
 `pythonXY.dll`, `vcruntime*.dll`, минимальный `Lib/` (без `site-packages`,
@@ -552,7 +556,7 @@ python tools\gfx_bench\package_bundle.py ^
 машине без Python: `run_gfx_bench_oneclick.cmd` или
 `run_gfx_bench.cmd --list` в каталоге комплекта. Для проверки одного из
 one-click лаунчеров без запуска `mt_app` добавьте `--dry-run` (например,
-`run_gfx_bench_full_oneclick.cmd --dry-run`). Бинарники, встроенный Python,
+`run_gfx_bench_oneclick.cmd --plan full --dry-run`). Бинарники, встроенный Python,
 логи и `output/` в репозиторий не коммитятся.
 
 ## Ограничения

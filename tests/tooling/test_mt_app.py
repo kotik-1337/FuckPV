@@ -269,6 +269,20 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         if (work / stale).exists():
             (work / stale).unlink()
 
+    # T-244: --version печатает версию и полный commit сборки без окна/GL/SDL.
+    rv = run([app, "--version"], work, timeout=30)
+    chk.check(rv.returncode == 0, f"T-244: --version rc={rv.returncode}: {rv.stderr.strip()}")
+    ver_line = next((ln for ln in rv.stdout.splitlines()
+                     if ln.startswith("mt_app: VERSION ")), "")
+    chk.check(bool(ver_line), f"T-244: --version output missing VERSION line: {rv.stdout!r}")
+    m_ver = re.match(r"^mt_app: VERSION app=(\S+) commit=(\S+)$", ver_line.strip())
+    chk.check(m_ver is not None, f"T-244: --version format: {ver_line!r}")
+    if m_ver:
+        chk.check(m_ver.group(1) not in ("", "unknown"),
+                  f"T-244: --version app={m_ver.group(1)!r}")
+        chk.check(m_ver.group(2) not in ("", "unknown"),
+                  f"T-244: --version commit={m_ver.group(2)!r}")
+
     # 1) Базовый headless smoke: 5" + race_ring.
     r = run([app, "--headless", "--frames", "60", "--width", "640", "--height", "360",
              "--level", level, "--preset", preset5], work)

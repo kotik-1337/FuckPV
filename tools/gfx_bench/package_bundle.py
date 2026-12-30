@@ -23,10 +23,8 @@ TOOL_FILES = (
     "mt_gfx_bench.py",
     "run_gfx_bench.cmd",
     "run_gfx_bench_oneclick.cmd",
-    "run_gfx_bench_full_oneclick.cmd",
     "run_short.cmd",
     "run_oneclick_short.cmd",
-    "run_short_full_oneclick.cmd",
     "README.md",
     "plan.example.json",
 )
@@ -214,8 +212,16 @@ def build_bundle(
     if not (data_dir / "assets" / "ui").is_dir():
         raise ValueError(f"data dir missing: {data_dir / 'assets' / 'ui'}")
     python_root = find_python_runtime_root(python_dir)
-    if dest.exists() and any(dest.iterdir()) and not force:
-        raise ValueError(f"destination exists and is not empty (use --force): {dest}")
+    if dest.exists() and any(dest.iterdir()):
+        if not force:
+            raise ValueError(f"destination exists and is not empty (use --force): {dest}")
+        # T-244: --force делает упаковку чистой — удаляем всё старое содержимое
+        # dest (удалённые cmd, __pycache__, устаревшие копии скриптов/данных).
+        for child in list(dest.iterdir()):
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
 
     source_hashes = {name: _sha256(script_dir / name) for name in TOOL_FILES}
     dest.mkdir(parents=True, exist_ok=True)
@@ -237,17 +243,23 @@ def build_bundle(
     files = []
     total_bytes = 0
     for path in sorted(dest.rglob("*")):
-        if path.is_file() and path.name != "MANIFEST.json":
-            rel = path.relative_to(dest).as_posix()
-            size = path.stat().st_size
-            total_bytes += size
-            files.append(
-                {
-                    "path": rel,
-                    "size_bytes": size,
-                    "sha256": _sha256(path),
-                }
-            )
+        if not path.is_file():
+            continue
+        rel_path = path.relative_to(dest)
+        if path.name == "MANIFEST.json":
+            continue
+        if "__pycache__" in rel_path.parts or path.suffix in (".pyc", ".pyo"):
+            continue
+        rel = rel_path.as_posix()
+        size = path.stat().st_size
+        total_bytes += size
+        files.append(
+            {
+                "path": rel,
+                "size_bytes": size,
+                "sha256": _sha256(path),
+            }
+        )
     ts, epoch_ms = core.now_timestamp()
     manifest = {
         "schema": "fuckpv.gfx_benchmark.bundle.v1",
@@ -320,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         if name in tool_hashes:
             print(f"{name} sha256={tool_hashes[name]}")
     print(f"one-click: {dest / 'run_gfx_bench_oneclick.cmd'}")
-    print(f"one-click full: {dest / 'run_gfx_bench_full_oneclick.cmd'}")
+    print(f"one-click short: {dest / 'run_oneclick_short.cmd'}")
     print(f"run: {dest / 'run_gfx_bench.cmd'}")
     return 0
 

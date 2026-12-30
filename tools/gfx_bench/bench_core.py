@@ -44,7 +44,6 @@ RESOLUTIONS = {
     "1280x720": 0,
     "1600x900": 1,
     "1920x1080": 2,
-    "2560x1440": 3,
     "1366x768": 4,
 }
 WINDOW_MODES = ("window", "borderless", "fullscreen")
@@ -1510,6 +1509,45 @@ def git_info(repo_root: str | Path, timeout: float = 8.0, run_cmd=None) -> dict:
     return out
 
 
+def probe_exe_version(
+    exe_path: str | Path, timeout: float = 5.0, run_cmd=None
+) -> dict | None:
+    """Best-effort версия/commit сборки из `mt_app.exe --version`.
+
+    Ожидает строку `mt_app: VERSION app=<version> commit=<full-commit>`.
+    При ошибке запуска, таймауте, ненулевом коде или старом exe без
+    `--version` возвращает None (вызывающий код использует git-фолбэк).
+    """
+    exe = Path(exe_path)
+    if not exe.is_file():
+        return None
+    runner = run_cmd or _run_capture
+    try:
+        res = runner([str(exe), "--version"], timeout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if res.returncode != 0:
+        return None
+    for line in (res.stdout or "").splitlines():
+        s = line.strip()
+        if not s.startswith("mt_app: VERSION "):
+            continue
+        kv = parse_kv(s[len("mt_app: VERSION "):])
+        version = kv.get("app") or ""
+        commit = kv.get("commit") or ""
+        if version in ("", "unknown"):
+            version = None
+        if commit in ("", "unknown"):
+            commit = None
+        if version or commit:
+            return {
+                "version": version,
+                "commit": commit,
+                "short": commit[:12] if commit else None,
+            }
+    return None
+
+
 def _num(value):
     if value is None:
         return None
@@ -1531,8 +1569,13 @@ def collect_metadata(
     commit: str | None = None,
     probe_timeout: float = 15.0,
     run_cmd=None,
+    version_probe_timeout: float = 5.0,
 ) -> dict:
-    """Заголовок сессии: метаинформация о ПК/сборке ОДИН раз (best-effort)."""
+    """Заголовок сессии: метаинформация о ПК/сборке ОДИН раз (best-effort).
+
+    Источники версии/коммита по приоритету: явные build_version/commit ->
+    встроенные данные exe (`mt_app.exe --version`) -> git-фолбэк.
+    """
     ts, epoch_ms = now_timestamp()
     probe_data = (
         probe_windows_system(probe_timeout, run_cmd=run_cmd) if probe else _empty_probe("disabled")
@@ -1541,6 +1584,9 @@ def collect_metadata(
     exe = Path(exe_path)
     exe_sha = sha256_file(exe)
     exe_size = exe.stat().st_size if exe.is_file() else None
+    exe_info = probe_exe_version(exe, timeout=version_probe_timeout, run_cmd=run_cmd) or {}
+    exe_version = exe_info.get("version")
+    exe_commit = exe_info.get("commit")
 
     gpus = []
     for g in probe_data.get("gpus", []):
@@ -1620,12 +1666,22 @@ def collect_metadata(
         "monitors": monitors,
     }
 
+    if commit:
+        git_commit = commit
+        git_short = commit[:12]
+    elif exe_commit:
+        git_commit = exe_commit
+        git_short = exe_commit[:12]
+    else:
+        git_commit = git.get("commit", "unknown")
+        git_short = git.get("short", "unknown")
+    pinned_commit = bool(commit or exe_commit)
     build = {
-        "version": build_version or "unknown",
-        "git_commit": commit or git.get("commit", "unknown"),
-        "git_short": (commit[:12] if commit else git.get("short", "unknown")),
-        "git_branch": git.get("branch", "unknown") if not commit else None,
-        "git_dirty": git.get("dirty") if not commit else None,
+        "version": build_version or exe_version or "unknown",
+        "git_commit": git_commit,
+        "git_short": git_short,
+        "git_branch": git.get("branch", "unknown") if not pinned_commit else None,
+        "git_dirty": git.get("dirty") if not pinned_commit else None,
         "exe_path": str(exe),
         "exe_sha256": exe_sha,
         "exe_size_bytes": exe_size,
