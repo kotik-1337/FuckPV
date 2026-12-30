@@ -222,6 +222,17 @@ def make_mini_data(root: Path) -> Path:
     return data
 
 
+def make_minimal_pe(path: Path, machine: int = 0x8664) -> Path:
+    """Минимальный валидный PE-фикстур для проверок is_pe_executable/probe."""
+    dos = bytearray(0x40)
+    dos[0:2] = b"MZ"
+    dos[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    coff = bytearray(20)
+    coff[0:2] = machine.to_bytes(2, "little")
+    path.write_bytes(bytes(dos) + b"PE\0\0" + bytes(coff))
+    return path
+
+
 def make_fake_exe(work: Path, tag: str) -> tuple[Path, Path]:
     fake_py = work / f"fake_mt_app_{tag}.py"
     marker = work / f"marker_{tag}.txt"
@@ -1020,37 +1031,102 @@ def test_metadata(chk: Checker, core, work: Path) -> None:
     chk.check(header5["build"]["git_branch"] == "main" and header5["build"]["git_dirty"] is False,
               "T-244: git branch/dirty used when fallback to git")
 
+    # T-244 (регрессия): PE-проверка до запуска exe.
+    pe_exe = make_minimal_pe(work / "probe_valid_pe.exe")
+    chk.check(core.is_pe_executable(pe_exe), "T-244: minimal x64 PE accepted")
+    chk.check(core.is_pe_executable(make_minimal_pe(work / "probe_x86.exe", 0x014C)),
+              "T-244: minimal x86 PE accepted")
+    dummy_bad = work / "dummy_non_pe.exe"
+    dummy_bad.write_bytes(b"dummy")
+    chk.check(not core.is_pe_executable(dummy_bad), "T-244: b'dummy' is not PE")
+    chk.check(not core.is_pe_executable(work / "missing_pe.exe"), "T-244: missing PE")
+    empty_bad = work / "empty_non_pe.exe"
+    empty_bad.write_bytes(b"")
+    chk.check(not core.is_pe_executable(empty_bad), "T-244: empty file is not PE")
+    short_mz = work / "short_mz.exe"
+    short_mz.write_bytes(b"MZ")
+    chk.check(not core.is_pe_executable(short_mz), "T-244: short MZ file is not PE")
+    bad_sig = bytearray(b"\x00" * 0x58)
+    bad_sig[0:2] = b"ZM"
+    wrong_mz = work / "wrong_mz.exe"
+    wrong_mz.write_bytes(bytes(bad_sig))
+    chk.check(not core.is_pe_executable(wrong_mz), "T-244: bad MZ signature rejected")
+    bad_lfanew = bytearray(0x40)
+    bad_lfanew[0:2] = b"MZ"
+    bad_lfanew[0x3C:0x40] = (0xFFFFFFF0).to_bytes(4, "little")
+    huge_lfanew = work / "huge_lfanew.exe"
+    huge_lfanew.write_bytes(bytes(bad_lfanew))
+    chk.check(not core.is_pe_executable(huge_lfanew),
+              "T-244: huge e_lfanew rejected without error")
+    truncated_pe = bytearray(0x40)
+    truncated_pe[0:2] = b"MZ"
+    truncated_pe[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    trunc_path = work / "truncated_pe.exe"
+    trunc_path.write_bytes(bytes(truncated_pe))
+    chk.check(not core.is_pe_executable(trunc_path),
+              "T-244: truncated PE header rejected")
+    wrong_pe_sig = bytearray(0x58)
+    wrong_pe_sig[0:2] = b"MZ"
+    wrong_pe_sig[0x3C:0x40] = (0x40).to_bytes(4, "little")
+    wrong_pe_sig[0x40:0x44] = b"NE\0\0"
+    wrong_pe_path = work / "wrong_pe_sig.exe"
+    wrong_pe_path.write_bytes(bytes(wrong_pe_sig))
+    chk.check(not core.is_pe_executable(wrong_pe_path),
+              "T-244: bad PE signature rejected")
+    zero_machine = work / "zero_machine.exe"
+    make_minimal_pe(zero_machine, machine=0)
+    chk.check(not core.is_pe_executable(zero_machine),
+              "T-244: zero machine rejected")
+
+    non_pe_calls = []
+
+    def _must_not_run(cmd, timeout=5.0):
+        non_pe_calls.append(list(cmd))
+        raise RuntimeError("runner must not be called for non-PE")
+
+    chk.check(
+        core.probe_exe_version(dummy_bad, timeout=5.0, run_cmd=_must_not_run) is None,
+        "T-244: non-PE probe returns None",
+    )
+    chk.check(not non_pe_calls,
+              f"T-244: non-PE probe must not call runner: {non_pe_calls}")
+    chk.check(
+        core.probe_exe_version(work / "missing_exe.exe", run_cmd=_must_not_run) is None
+        and not non_pe_calls,
+        "T-244: missing exe probe returns None without runner call",
+    )
+
     # Сам probe_exe_version: разбор строки, старый exe, ошибка запуска, таймаут.
     cp_ver = subprocess.CompletedProcess(
-        [str(exe)], 0, "mt_app: VERSION app=0.1.0 commit=" + "d" * 40 + "\n", ""
+        [str(pe_exe)], 0, "mt_app: VERSION app=0.1.0 commit=" + "d" * 40 + "\n", ""
     )
     info = core.probe_exe_version(
-        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_ver
+        pe_exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_ver
     )
     chk.check(info is not None and info["version"] == "0.1.0"
               and info["commit"] == "d" * 40 and info["short"] == "d" * 12,
               f"T-244: probe_exe_version parse: {info}")
-    cp_old = subprocess.CompletedProcess([str(exe)], 0, "usage: mt_app ...\n", "")
+    cp_old = subprocess.CompletedProcess([str(pe_exe)], 0, "usage: mt_app ...\n", "")
     info_old = core.probe_exe_version(
-        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_old
+        pe_exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_old
     )
     chk.check(info_old is None, "T-244: old exe without --version returns None")
-    cp_fail = subprocess.CompletedProcess([str(exe)], 2, "", "error: MT-E-ARG")
+    cp_fail = subprocess.CompletedProcess([str(pe_exe)], 2, "", "error: MT-E-ARG")
     info_fail = core.probe_exe_version(
-        exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_fail
+        pe_exe, timeout=5.0, run_cmd=lambda cmd, timeout=5.0: cp_fail
     )
     chk.check(info_fail is None, "T-244: nonzero exe --version returns None")
 
     def _raise_oserror(cmd, timeout=5.0):
         raise OSError("not executable")
 
-    info_err = core.probe_exe_version(exe, timeout=5.0, run_cmd=_raise_oserror)
+    info_err = core.probe_exe_version(pe_exe, timeout=5.0, run_cmd=_raise_oserror)
     chk.check(info_err is None, "T-244: OSError in probe_exe_version returns None")
 
     def _raise_timeout(cmd, timeout=5.0):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
-    info_to = core.probe_exe_version(exe, timeout=0.1, run_cmd=_raise_timeout)
+    info_to = core.probe_exe_version(pe_exe, timeout=0.1, run_cmd=_raise_timeout)
     chk.check(info_to is None, "T-244: timeout in probe_exe_version returns None")
     chk.check(core.probe_exe_version(work / "missing_exe.exe") is None,
               "T-244: missing exe probe returns None")
