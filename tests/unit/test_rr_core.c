@@ -4173,6 +4173,87 @@ static void test_draw_list_api(void) {
     rr_shutdown();
 }
 
+/* T-230: WebGL1/ES2 unsized internal formats and compressed format caps. */
+static void test_webgl1_unsized_formats(void) {
+    rr_gl_api gl;
+    rr_config cfg;
+    rr_texture_desc d;
+    mt_id_t id = 0u;
+    unsigned char rgba[4 * 4 * 4];
+    unsigned char rgb565[4 * 4 * 2];
+    unsigned char etc1[8 * 4 / 16 * 8];
+    unsigned char dxt1[4 * 4 / 16 * 8];
+    mock_tex* t;
+
+    memset(rgba, 0x11, sizeof(rgba));
+    memset(rgb565, 0x22, sizeof(rgb565));
+    memset(etc1, 0x33, sizeof(etc1));
+    memset(dxt1, 0x44, sizeof(dxt1));
+    ensure_clean();
+    gl = make_mock_gl();
+    CHECK(rr__core_bind_gl(&gl) == RR_OK, "webgl1 formats bind");
+    reset_mock();
+    mock_version = "OpenGL ES 2.0 (WebGL 1.0)";
+    mock_extensions = "GL_OES_compressed_ETC1_RGB8_texture OES_texture_npot";
+    cfg = make_cfg(320, 240, RR_QUALITY_LOW, 100, RR_SHADER_ES100);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "webgl1 formats init");
+
+    CHECK(mock_textures[0].alive &&
+              mock_textures[0].internalformat == (int)RR_GL_RGBA &&
+              mock_textures[0].format == (int)RR_GL_RGBA &&
+              mock_textures[0].type == (int)RR_GL_UNSIGNED_BYTE,
+          "webgl1 RT color0 uses unsized RGBA internal format");
+    CHECK(mock_textures[1].alive &&
+              mock_textures[1].internalformat == (int)RR_GL_RGBA,
+          "webgl1 RT color1 uses unsized RGBA internal format");
+    CHECK(mock_textures[2].alive &&
+              mock_textures[2].internalformat == (int)RR_GL_DEPTH_COMPONENT &&
+              mock_textures[2].format == (int)RR_GL_DEPTH_COMPONENT,
+          "webgl1 RT depth uses unsized DEPTH_COMPONENT internal format");
+
+    make_tex_desc(&d, 4, 4, RR_TEX_RGBA8, rgba, sizeof(rgba), 0u, 1u);
+    CHECK(rr_upload_texture(&d, &id) == (mt_status)RR_OK,
+          "webgl1 RGBA8 upload ok");
+    t = find_tex_l0(4, 4, (int)RR_GL_RGBA);
+    CHECK(t != NULL && t->format == (int)RR_GL_RGBA &&
+              t->type == (int)RR_GL_UNSIGNED_BYTE,
+          "webgl1 RGBA8 uses internal RGBA (not RGBA8)");
+    CHECK(find_tex_l0(4, 4, (int)RR_GL_RGBA8) == NULL,
+          "webgl1 RGBA8 does not use sized RGBA8 internalformat");
+
+    make_tex_desc(&d, 4, 4, RR_TEX_RGB565, rgb565, sizeof(rgb565), 0u, 1u);
+    CHECK(rr_upload_texture(&d, &id) == (mt_status)RR_OK,
+          "webgl1 RGB565 upload ok");
+    t = find_tex_l0(4, 4, (int)RR_GL_RGB);
+    CHECK(t != NULL && t->format == (int)RR_GL_RGB &&
+              t->type == (int)RR_GL_UNSIGNED_SHORT_5_6_5,
+          "webgl1 RGB565 uses internal RGB + 5_6_5");
+    CHECK(find_tex_l0(4, 4, (int)RR_GL_RGB565) == NULL,
+          "webgl1 RGB565 does not use sized RGB565 internalformat");
+
+    make_tex_desc(&d, 8, 4, RR_TEX_ETC1, etc1, sizeof(etc1), 0u, 1u);
+    CHECK(rr_upload_texture(&d, &id) == (mt_status)RR_OK,
+          "webgl1 ETC1 upload ok with extension");
+    t = find_tex_l0(8, 4, (int)RR_GL_ETC1_RGB8_OES);
+    CHECK(t != NULL && t->compressed == 1, "webgl1 ETC1 compressed upload");
+    CHECK(mock_protocol_errors == 0, "webgl1 formats protocol errors");
+    rr_shutdown();
+
+    /* WebGL1 without S3TC/ETC1: compressed formats fail at capability check. */
+    reset_mock();
+    mock_extensions = "OES_texture_npot";
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "webgl1 no-ext init");
+    make_tex_desc(&d, 4, 4, RR_TEX_DXT1, dxt1, sizeof(dxt1), 0u, 1u);
+    CHECK(rr_upload_texture(&d, &id) == (mt_status)RR_ERR_UNSUPPORTED,
+          "webgl1 DXT1 without S3TC -> unsupported");
+    make_tex_desc(&d, 8, 4, RR_TEX_ETC1, etc1, sizeof(etc1), 0u, 1u);
+    CHECK(rr_upload_texture(&d, &id) == (mt_status)RR_ERR_UNSUPPORTED,
+          "webgl1 ETC1 without ETC1 extension -> unsupported");
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "webgl1 formats unbind");
+    CHECK(mock_protocol_errors == 0, "webgl1 formats final protocol errors");
+}
+
 #ifndef __EMSCRIPTEN__
 static void test_level_upload_synthetic(void) {
     rr_gl_api gl;
@@ -5425,6 +5506,107 @@ static int test_find_sec(const unsigned char* b, const char* tag,
         }
     }
     return 0;
+}
+
+/* T-230: WebGL1 level upload with ETC1 texture + RGBA4444 lightmap on ES100. */
+static void test_webgl1_level_upload(void) {
+    rr_gl_api gl;
+    rr_config cfg;
+    unsigned char* data = NULL;
+    size_t size = 0;
+    rr_level_gpu* lvl = NULL;
+    size_t texi_off = 0;
+    size_t lmpi_off = 0;
+    uint32_t texi_cnt = 0;
+    uint32_t lmpi_cnt = 0;
+    uint32_t i;
+    int patched_tex = 0;
+    int patched_lm = 0;
+    int ti_before;
+    int ct_before;
+    mock_tex* t;
+
+    if (!fixture_load("tests/fixtures/rr_ref/synthetic_assets.mtlvl", &data,
+                      &size)) {
+        CHECK(0, "webgl1 level fixture loaded");
+        return;
+    }
+    CHECK(test_find_sec(data, "TEXI", &texi_off, &texi_cnt) && texi_cnt >= 2u,
+          "webgl1 level TEXI found");
+    for (i = 0u; i < texi_cnt; i++) {
+        size_t e = texi_off + 40u * (size_t)i;
+        if (test_rd_u32(data + e + 4) == 2u) {
+            /* DXT1 -> ETC1: same 64x64 block size (2048 bytes), valid web profile. */
+            test_wr_u32(data + e + 4, 4u);
+            patched_tex = 1;
+        }
+    }
+    CHECK(patched_tex == 1, "webgl1 level DXT1 texture patched to ETC1");
+    CHECK(test_find_sec(data, "LMPI", &lmpi_off, &lmpi_cnt) && lmpi_cnt >= 1u,
+          "webgl1 level LMPI found");
+    for (i = 0u; i < lmpi_cnt; i++) {
+        size_t e = lmpi_off + 32u * (size_t)i;
+        if (test_rd_u32(data + e + 12) == 0u) {
+            /* RGB565 -> RGBA4444: same 2 bytes per pixel. */
+            test_wr_u32(data + e + 12, 2u);
+            patched_lm = 1;
+        }
+    }
+    CHECK(patched_lm == 1, "webgl1 level lightmap patched to RGBA4444");
+    test_fix_level_hashes(data, size);
+
+    ensure_clean();
+    gl = make_mock_gl();
+    CHECK(rr__core_bind_gl(&gl) == RR_OK, "webgl1 level bind");
+    reset_mock();
+    mock_version = "OpenGL ES 2.0 (WebGL 1.0)";
+    mock_extensions = "GL_OES_compressed_ETC1_RGB8_texture OES_texture_npot";
+    cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, 100, RR_SHADER_ES100);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "webgl1 level init");
+    CHECK(rr_level_load(data, size, &lvl) == (mt_status)RR_OK,
+          "webgl1 level loads (ETC1 + RGBA4444)");
+    CHECK(lvl != NULL, "webgl1 level handle");
+    if (!lvl) {
+        free(data);
+        return;
+    }
+
+    ti_before = mock_calls[EV_TEX_IMAGE2D];
+    ct_before = mock_calls[EV_COMPRESSED_TEX_IMAGE2D];
+    CHECK(rr_upload_level(lvl) == (mt_status)RR_OK, "webgl1 level upload ok");
+    CHECK(mock_calls[EV_TEX_IMAGE2D] - ti_before == 2,
+          "webgl1 level uploads RGBA8 + RGBA4444 via tex_image2d");
+    CHECK(mock_calls[EV_COMPRESSED_TEX_IMAGE2D] - ct_before == 1,
+          "webgl1 level uploads ETC1 via compressed_tex_image2d");
+    t = find_tex_l0(64, 64, (int)RR_GL_RGBA);
+    CHECK(t != NULL && t->format == (int)RR_GL_RGBA &&
+              t->type == (int)RR_GL_UNSIGNED_BYTE,
+          "webgl1 level RGBA8 texture uses unsized RGBA");
+    t = find_tex_l0(64, 64, (int)RR_GL_ETC1_RGB8_OES);
+    CHECK(t != NULL && t->compressed == 1 && t->level_size[0] == 2048,
+          "webgl1 level ETC1 texture uploaded");
+    CHECK(find_tex_l0(64, 64, (int)RR_GL_COMPRESSED_RGB_S3TC_DXT1_EXT) == NULL,
+          "webgl1 level has no S3TC texture");
+    t = find_tex_l0(256, 256, (int)RR_GL_RGBA);
+    CHECK(t != NULL && t->format == (int)RR_GL_RGBA &&
+              t->type == (int)RR_GL_UNSIGNED_SHORT_4_4_4_4,
+          "webgl1 level RGBA4444 lightmap uses unsized RGBA + 4_4_4_4");
+    CHECK(mock_protocol_errors == 0, "webgl1 level protocol errors");
+    rr_shutdown();
+
+    /* Without ETC1 extension the same level is rejected at preflight. */
+    reset_mock();
+    mock_extensions = "OES_texture_npot";
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "webgl1 level no-ext init");
+    CHECK(rr_upload_level(lvl) == (mt_status)RR_ERR_UNSUPPORTED,
+          "webgl1 level without ETC1 -> unsupported");
+    CHECK(strstr(rr_last_error(), "ETC1") != NULL ||
+              strstr(rr_last_error(), "S3TC") != NULL,
+          "webgl1 level unsupported message names ETC1");
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "webgl1 level unbind");
+    rr_level_free(lvl);
+    free(data);
 }
 
 static void test_frame_cull_lod_pvs(void) {
@@ -9303,6 +9485,7 @@ int main(void) {
     test_texture_upload_happy();
     test_texture_validation_and_atomicity();
     test_texture_caps_and_bind_validation();
+    test_webgl1_unsized_formats();
     test_mesh_upload_happy();
     test_mesh_validation_and_atomicity();
     test_mesh_geometry_budget();
@@ -9310,6 +9493,7 @@ int main(void) {
     /* test_rr_core has no NODERAWFS link flag (CMake is frozen in T-028);
      * the fixture-backed level tests run on native targets. */
     test_level_upload_synthetic();
+    test_webgl1_level_upload();
     test_level_errors();
     test_frame_validation_errors();
     test_frame_synthetic_render();

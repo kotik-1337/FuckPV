@@ -1350,7 +1350,16 @@ uint32_t rr_osd_upload(const fc_osd_frame* frame) {
     return g_osd.last_seq;
 }
 
+static int webgl1_unsized_internal(void) {
+    /* WebGL1 / GLES2 glTexImage2D requires internalformat == format (unsized
+     * GL_RGBA/GL_RGB); sized desktop formats (RGBA8/RGB565/RGBA4) are
+     * GL_INVALID_ENUM there.  Desktop GL 2.1 keeps its sized formats. */
+    return (g_dialect == RR_SHADER_ES100) ||
+           ((g_caps.flags & RR_CAP_WEBGL) != 0u);
+}
+
 static int get_fmt_spec(rr_fmt_kind kind, rr_fmt_spec* s) {
+    int webgl = webgl1_unsized_internal();
     memset(s, 0, sizeof(*s));
     switch (kind) {
         case RR_FMT_R8:
@@ -1365,21 +1374,21 @@ static int get_fmt_spec(rr_fmt_kind kind, rr_fmt_spec* s) {
             return 1;
         case RR_FMT_RGBA8:
             s->name = "RGBA8";
-            s->internal_format = RR_GL_RGBA8;
+            s->internal_format = webgl ? RR_GL_RGBA : RR_GL_RGBA8;
             s->format = RR_GL_RGBA;
             s->type = RR_GL_UNSIGNED_BYTE;
             s->bpp = 4u;
             return 1;
         case RR_FMT_RGB565:
             s->name = "RGB565";
-            s->internal_format = RR_GL_RGB565;
+            s->internal_format = webgl ? RR_GL_RGB : RR_GL_RGB565;
             s->format = RR_GL_RGB;
             s->type = RR_GL_UNSIGNED_SHORT_5_6_5;
             s->bpp = 2u;
             return 1;
         case RR_FMT_RGBA4444:
             s->name = "RGBA4444";
-            s->internal_format = RR_GL_RGBA4;
+            s->internal_format = webgl ? RR_GL_RGBA : RR_GL_RGBA4;
             s->format = RR_GL_RGBA;
             s->type = RR_GL_UNSIGNED_SHORT_4_4_4_4;
             s->bpp = 2u;
@@ -3046,8 +3055,11 @@ static void destroy_rt(const rr_rt* rt) {
 }
 
 static void setup_color_texture(rr_gl_uint id, uint32_t w, uint32_t h) {
+    rr_gl_int internal = (g_dialect == RR_SHADER_ES100)
+                             ? (rr_gl_int)RR_GL_RGBA
+                             : (rr_gl_int)RR_GL_RGBA8;
     g_gl.bind_texture(RR_GL_TEXTURE_2D, id);
-    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0, (rr_gl_int)RR_GL_RGBA8,
+    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0, internal,
                      (rr_gl_sizei)w, (rr_gl_sizei)h, 0,
                      (rr_gl_enum)RR_GL_RGBA, (rr_gl_enum)RR_GL_UNSIGNED_BYTE,
                      NULL);
@@ -3062,8 +3074,11 @@ static void setup_color_texture(rr_gl_uint id, uint32_t w, uint32_t h) {
 }
 
 static void setup_depth_texture(rr_gl_uint id, uint32_t w, uint32_t h) {
+    rr_gl_int internal = (g_dialect == RR_SHADER_ES100)
+                             ? (rr_gl_int)RR_GL_DEPTH_COMPONENT
+                             : (rr_gl_int)RR_GL_DEPTH_COMPONENT16;
     g_gl.bind_texture(RR_GL_TEXTURE_2D, id);
-    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0, (rr_gl_int)RR_GL_DEPTH_COMPONENT16,
+    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0, internal,
                      (rr_gl_sizei)w, (rr_gl_sizei)h, 0,
                      (rr_gl_enum)RR_GL_DEPTH_COMPONENT,
                      (rr_gl_enum)RR_GL_UNSIGNED_SHORT, NULL);
@@ -3303,6 +3318,9 @@ mt_status rr_init(const rr_config* cfg) {
     st = rr_shader_init(&g_gl, cfg->dialect);
     if (st != RR_OK) return (mt_status)st;
 
+    /* T-230: render-target textures must use the WebGL1 unsized internal
+     * formats for ES100 before create_rt() runs. */
+    g_dialect = cfg->dialect;
     g_gl.pixel_storei(RR_GL_UNPACK_ALIGNMENT, 1);
     st = create_rt(rt_w, rt_h, &new_rt);
     if (st != RR_OK) {
@@ -3312,6 +3330,7 @@ mt_status rr_init(const rr_config* cfg) {
         memcpy(msg, rr__get_error(), n);
         msg[n] = '\0';
         rr_shader_shutdown();
+        g_dialect = RR_SHADER_GLSL120;
         if (msg[0] != '\0') {
             rr__set_error("%s", msg);
         } else {
@@ -3321,7 +3340,6 @@ mt_status rr_init(const rr_config* cfg) {
     }
     reset_state(bb_w, bb_h);
 
-    g_dialect = cfg->dialect;
     g_quality = cfg->quality;
     g_flags = cfg->flags;
     g_debug_flags = 0u;
