@@ -1847,6 +1847,100 @@ int main(int argc, char** argv) {
         fd.flags = RR_FLAG_CAPTURE;
     }
 
+    /* 9c. T-243: camera profile distortion toggle (RR__POST_FX_PROFILE) on
+     *     real GL at 25% internal scale. Real pixel checks:
+     *     - profile ON: non-zero lens_k1/k2 changes pixels vs zero lens;
+     *     - profile OFF: frame is bit-exact independent of lens_k1/k2
+     *       (distortion LUT and border falloff are disabled);
+     *     - profile OFF keeps lens vignette active (vignette on vs off differs);
+     *     - ON and OFF with non-zero lens differ from each other; deterministic. */
+    {
+        uint64_t hp_on, hp_on2, hp_on_k, hp_off, hp_off_k, hp_off_vig;
+        uint64_t hp_off_k2, hp_on_k2;
+        uint32_t fx_on = (uint32_t)RR__POST_FX_PROFILE;
+        uint32_t fx_off = 0u;
+        uint32_t fx_off_vig = (uint32_t)RR__POST_FX_VIGNETTE;
+
+        rr_shutdown();
+        cfg.internal_scale_pct = 25;
+        CHECK(rr_init(&cfg) == MT_OK, "t243 profile init 25%");
+        CHECK(rr_upload_level(lvl) == MT_OK, "t243 profile upload 25%");
+        id = rr_level_id();
+        CHECK(id != 0u, "t243 profile level id");
+        rr__core_post_controls_reset();
+        rr__core_visibility_controls_reset();
+
+        make_frame(&fd, &cam, id);
+        fd.osd = NULL;
+        fd.analog = NULL;
+        fd.flags = RR_FLAG_CAPTURE;
+        fd.cam.lens_k1 = 0.0f;
+        fd.cam.lens_k2 = 0.0f;
+
+        CHECK(post_pc_set(1u, (uint32_t)RR__POST_PASS_OPTICS, fx_on),
+              "t243 set optics profile ON");
+        CHECK(render_capture(&fd, pix_a, pix_cap, &hp_on),
+              "t243 profile ON zero lens render");
+        fd.cam.lens_k1 = 0.25f;
+        fd.cam.lens_k2 = 0.08f;
+        CHECK(render_capture(&fd, pix_b, pix_cap, &hp_on_k),
+              "t243 profile ON nonzero lens render");
+        CHECK(hp_on_k != hp_on, "t243 profile ON: lens_k1/k2 changes pixels");
+        CHECK(render_capture(&fd, pix_c, pix_cap, &hp_on_k2),
+              "t243 profile ON nonzero lens repeat");
+        CHECK(hp_on_k2 == hp_on_k && memcmp(pix_b, pix_c, pix_cap) == 0,
+              "t243 profile ON deterministic");
+
+        CHECK(post_pc_set(1u, (uint32_t)RR__POST_PASS_OPTICS, fx_off),
+              "t243 set optics profile OFF");
+        fd.cam.lens_k1 = 0.0f;
+        fd.cam.lens_k2 = 0.0f;
+        CHECK(render_capture(&fd, pix_a, pix_cap, &hp_off),
+              "t243 profile OFF zero lens render");
+        fd.cam.lens_k1 = 0.25f;
+        fd.cam.lens_k2 = 0.08f;
+        CHECK(render_capture(&fd, pix_b, pix_cap, &hp_off_k),
+              "t243 profile OFF nonzero lens render");
+        CHECK(hp_off_k == hp_off && memcmp(pix_a, pix_b, pix_cap) == 0,
+              "t243 profile OFF independent of lens_k1/k2 (bit-exact)");
+        CHECK(render_capture(&fd, pix_c, pix_cap, &hp_off_k2),
+              "t243 profile OFF nonzero lens repeat");
+        CHECK(hp_off_k2 == hp_off_k && memcmp(pix_b, pix_c, pix_cap) == 0,
+              "t243 profile OFF deterministic");
+        CHECK(hp_on_k != hp_off_k,
+              "t243 profile ON vs OFF with nonzero lens differs");
+
+        /* Lens vignette remains active when profile distortion is OFF. */
+        CHECK(post_pc_set(1u, (uint32_t)RR__POST_PASS_OPTICS, fx_off_vig),
+              "t243 set optics profile OFF + lens vignette");
+        fd.cam.lens_k1 = 0.25f;
+        fd.cam.lens_k2 = 0.08f;
+        CHECK(render_capture(&fd, pix_c, pix_cap, &hp_off_vig),
+              "t243 profile OFF lens vignette render");
+        CHECK(hp_off_vig != hp_off_k,
+              "t243 profile OFF: lens vignette still changes pixels");
+
+        /* Restore default controls/state and one default ON repeat check. */
+        CHECK(post_pc_set(1u, (uint32_t)RR__POST_PASS_ALL,
+                          (uint32_t)RR__POST_FX_ALL),
+              "t243 restore default controls");
+        rr__core_visibility_controls_reset();
+        make_frame(&fd, &cam, id);
+        fd.osd = NULL;
+        fd.analog = NULL;
+        fd.flags = RR_FLAG_CAPTURE;
+        fd.cam.lens_k1 = 0.25f;
+        fd.cam.lens_k2 = 0.08f;
+        CHECK(render_capture(&fd, pix_a, pix_cap, &hp_on2),
+              "t243 default ON after restore render");
+        CHECK(render_capture(&fd, pix_b, pix_cap, &hp_on_k),
+              "t243 default ON after restore repeat");
+        CHECK(hp_on2 == hp_on_k && memcmp(pix_a, pix_b, pix_cap) == 0,
+              "t243 default ON after restore deterministic");
+        fd.cam.lens_k1 = 0.0f;
+        fd.cam.lens_k2 = 0.0f;
+    }
+
     /* 10. T-118: final 1080p composite optimizations on real GL at 25%
      *     internal scale (80x60 -> 320x240):
      *     - clean VTX + identity grade fused into post_final (no postB),
