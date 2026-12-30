@@ -15,15 +15,21 @@
 
 ### Короткий лог (рекомендуется)
 
-1. Запустите **`run_oneclick_short.cmd`** двойным кликом — это short-режим:
-   один файл `logs\runs_short.csv` рядом с комплектом (только настройки, FPS и
-   4 метрики, без команд/метаданных/timestamp). В конце — путь к файлу и
-   пауза (отключается `MT_GFX_BENCH_NO_PAUSE=1`).
-2. Для запуска short-режима с параметрами используйте `run_short.cmd`
+1. Запустите **`run_oneclick_short.cmd`** двойным кликом — это short-режим
+   плана `default` (51 конфигурация / 154 прогона, из них 153 строки данных в
+   `runs_short.csv`): один файл `logs\runs_short.csv` рядом с комплектом
+   (только настройки, FPS и 4 метрики, без команд/метаданных/timestamp). В
+   конце печатается путь к файлу и пауза (отключается
+   `MT_GFX_BENCH_NO_PAUSE=1`).
+2. **`run_short_full_oneclick.cmd`** — то же самое для полного плана
+   (`--short --plan full`, 240 конфигураций / 721 прогон, 720 строк данных в
+   `runs_short.csv`).
+3. Для запуска short-режима с параметрами используйте `run_short.cmd`
    (аргументы уходят в `mt_gfx_bench.py --short`), например:
 
 ```bat
 run_short.cmd --limit 4 --repeats 1 --frames 60
+run_short.cmd --plan full --limit 4 --repeats 1 --frames 60
 run_short.cmd --out-dir logs\run2
 run_short.cmd --dry-run
 ```
@@ -35,21 +41,27 @@ runs_short.csv».
 
 В каталоге комплекта:
 
-1. Запустите **`run_gfx_bench_oneclick.cmd`** двойным кликом.
-2. Скрипт использует встроенный `python\python.exe`, запускает бенчмарк с
-   параметрами по умолчанию (план `default`, сценарий `stage4-bando`, 140
-   кадров, 3 повтора, 1 прогрев, VSync 0), пишет логи в
-   `logs\<session-id>\` рядом с комплектом и в конце показывает путь к логам и
-   код возврата (сообщения лаунчера — на латинице, чтобы cmd.exe не зависел от
-   кодовой страницы; подробная инструкция — этот README). Окно остаётся
-   открытым до нажатия клавиши, чтобы результат был виден.
-3. Логи для T-122/T-124 — каталог `logs\<session-id>\` (или архив с ним).
+1. Запустите **`run_gfx_bench_oneclick.cmd`** двойным кликом — план `default`
+   (51 конфигурация / 154 прогона).
+2. **`run_gfx_bench_full_oneclick.cmd`** — полный план `--plan full` (240
+   конфигураций / 721 прогон).
+3. Скрипт использует встроенный `python\python.exe`, запускает бенчмарк со
+   сценарием `stage4-bando`, 140 кадрами, 3 повторами, 1 прогревом и VSync 0,
+   пишет логи в `logs\<session-id>\` рядом с комплектом и в конце показывает
+   путь к логам и код возврата (сообщения лаунчера — на латинице, чтобы
+   cmd.exe не зависел от кодовой страницы; подробная инструкция — этот
+   README). Окно остаётся открытым до нажатия клавиши, чтобы результат был
+   виден.
+4. Логи для T-122/T-124 — каталог `logs\<session-id>\` (или архив с ним).
 
-Дополнительные параметры можно передать в one-click лаунчер, они уходят в
-`mt_gfx_bench.py` (например, для быстрой проверки:
-`run_gfx_bench_oneclick.cmd --limit 4 --repeats 1 --frames 60`). Для
-автоматического запуска без паузы задайте переменную окружения
-`MT_GFX_BENCH_NO_PAUSE=1`.
+Дополнительные параметры можно передать в любой one-click лаунчер, они
+уходят в `mt_gfx_bench.py` (например, для быстрой проверки:
+`run_gfx_bench_oneclick.cmd --limit 4 --repeats 1 --frames 60`). Для проверки
+плана, путей и числа прогонов без запуска `mt_app` добавьте `--dry-run`,
+например `run_gfx_bench_full_oneclick.cmd --dry-run` или
+`run_short_full_oneclick.cmd --dry-run`: процесс не запускается и файлы не
+создаются. Для автоматического запуска без паузы задайте переменную
+окружения `MT_GFX_BENCH_NO_PAUSE=1`.
 
 Для запуска с явными параметрами из командной строки используйте
 `run_gfx_bench.cmd` (также предпочитает встроенный `python\python.exe`, затем
@@ -80,9 +92,11 @@ python tools\gfx_bench\mt_gfx_bench.py ^
 
 | Файл / каталог | Назначение |
 |---|---|
-| `run_oneclick_short.cmd` | One-click short-режим: один файл `logs\runs_short.csv`, пауза и путь к файлу |
+| `run_oneclick_short.cmd` | One-click short-режим плана `default` (51 конфиг / 154 прогона): `logs\runs_short.csv`, пауза и путь к файлу |
+| `run_short_full_oneclick.cmd` | One-click short-режим плана `full` (`--short --plan full`, 240 конфигов / 721 прогон): `logs\runs_short.csv` |
 | `run_short.cmd` | Short-режим с произвольными аргументами (пишет только `runs_short.csv`) |
-| `run_gfx_bench_oneclick.cmd` | Запуск одним кликом с параметрами по умолчанию, паузой и путём к логам (полный лог сессии) |
+| `run_gfx_bench_oneclick.cmd` | One-click полный лог плана `default` (51 конфиг / 154 прогона), пауза и путь к логам |
+| `run_gfx_bench_full_oneclick.cmd` | One-click полный лог плана `full` (`--plan full`, 240 конфигов / 721 прогон) |
 | `run_gfx_bench.cmd` | Запуск с произвольными аргументами (предпочитает встроенный Python) |
 | `mt_gfx_bench.py` | Основной скрипт: CLI, план, запуск прогонов, логи |
 | `bench_core.py` | Ядро: 10 важных настроек, 3 minor-набора, план, парсер `mt_app`, метаданные |
@@ -354,7 +368,8 @@ performance`) в рабочий каталог сессии `<session>/work/sett
 
 ## Short-режим: один файл runs_short.csv
 
-При запуске с `--short` (или через `run_short.cmd` / `run_oneclick_short.cmd`)
+При запуске с `--short` (или через `run_short.cmd`, `run_oneclick_short.cmd`,
+`run_short_full_oneclick.cmd`)
 в каталоге `--out-dir` (по умолчанию `logs`) создаётся **ровно один файл**:
 `<out-dir>/runs_short.csv`. Никакие `metadata.json`, `plan.json`, `runs.jsonl`,
 `runs.csv`, `raw/`, `configs/`, `work/` и другие файлы/каталоги в `--out-dir`
@@ -504,9 +519,13 @@ FPS и время кадра берутся из `mt_app: PROFILE` (`mean_ms`, `
 
 ## Сборка комплекта в output (со встроенным Python)
 
-Скрипт упаковки (stdlib) копирует инструмент, README, шаблон плана, оба
-лаунчера, exe, данные и портативный Python runtime в каталог назначения (по
-умолчанию `output/t137-benchmark`; каталог `output/` в git игнорируется):
+Скрипт упаковки (stdlib) копирует инструмент, README, шаблон плана, все
+лаунчеры (обычные и one-click), exe, данные и портативный Python runtime в
+каталог назначения (по умолчанию `output/t137-benchmark`; каталог `output/` в
+git игнорируется). После копирования SHA-256 каждых скопированных файлов
+инструмента сверяется с исходным, а хеши записываются в `MANIFEST.json` в поле
+`tool_files_sha256` (в отчёт выводятся `bench_core.py` и `mt_gfx_bench.py`),
+чтобы в комплект не попала устаревшая копия:
 
 ```bat
 python tools\gfx_bench\package_bundle.py ^
@@ -531,7 +550,9 @@ python tools\gfx_bench\package_bundle.py ^
 (`source_repo`, `exe_source`, `data_source` — имена каталогов/файлов, без
 абсолютных путей машины сборки). После упаковки проверьте запуск на
 машине без Python: `run_gfx_bench_oneclick.cmd` или
-`run_gfx_bench.cmd --list` в каталоге комплекта. Бинарники, встроенный Python,
+`run_gfx_bench.cmd --list` в каталоге комплекта. Для проверки одного из
+one-click лаунчеров без запуска `mt_app` добавьте `--dry-run` (например,
+`run_gfx_bench_full_oneclick.cmd --dry-run`). Бинарники, встроенный Python,
 логи и `output/` в репозиторий не коммитятся.
 
 ## Ограничения

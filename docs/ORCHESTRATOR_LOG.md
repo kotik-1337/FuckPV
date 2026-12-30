@@ -2999,3 +2999,15 @@
 - decisions: «профиль камеры» в оптике управляет только дисторсией P1–P5 и border falloff, FOV/профиль в настройках дрона не меняются; visibility prep больше не часть `post_optics`, а самостоятельный pre-pass до постобработки; при выключенном visibility (или 100 %/SSAA/NO_POST) лишних проходов/аллокаций нет; публичный `include/mt_api/` не менялся
 - next: закоммитить документацию, запушить ветку в origin+gitverse, слить PR #252, собрать Windows x64 и обновить `output/t137-benchmark`; проверить CI на `main`, если он запущен; T-122 остаётся `in_progress` до решения PO
 - refs: T-243; PR #252; `docs/handoff/ui_layer.md`; `docs/handoff/render_retro.md`; `docs/handoff/mt_app.md`; T-242; L-287
+
+## L-289 — 2026-12-30 — T-244: бенчмарк — устаревший `bench_core.py` в комплекте и one-click `.cmd`
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент (чистый контекст)
+- task: исправить ошибку PO `gfx_bench: error: bad window_mode: 'borderless'` при запуске бенчмарка; пересобрать `output/t137-benchmark`; сделать `.cmd`-файлы для запуска в один клик
+- cause: в `output/t137-benchmark/bench_core.py` лежала устаревшая копия без `borderless` в `WINDOW_MODES` и со старым порядком `RESOLUTIONS`; в `tools/gfx_bench/bench_core.py` значение корректно (`("window", "borderless", "fullscreen")`), а упаковка не проверяла содержимое скопированных инструментов
+- pr: PR #253 (ветка `task/T-244-benchmark-oneclick-launchers`, commit `aefe64f`); merge ожидается после записи L-289, затем чистая пересборка комплекта
+- implementation: `package_bundle.py` включает все `.cmd` в `TOOL_FILES`, сверяет SHA-256 скопированных инструментов и пишет `tool_files_sha256` в `MANIFEST.json`; новые `run_gfx_bench_full_oneclick.cmd` (`--plan full`, 240/721) и `run_short_full_oneclick.cmd` (`--short --plan full`, 240/721), обновлены `run_gfx_bench_oneclick.cmd`/`run_oneclick_short.cmd` (51/154, без «48 configs», `--dry-run` в подсказке); README и `tests/tooling/test_gfx_benchmark.py` обновлены
+- checks: `test_gfx_benchmark.py` → 11946 PASS (субагент и оркестратор), упаковка во временный каталог PASS (560 файлов, 28,37 МБ), все 4 one-click с `--dry-run --no-meta-probe` RC=0 (субагент), `check_mojibake` → OK (841 файл, 146 бинарных), `git diff --check` → clean; пользовательские JSON не тронуты
+- decisions: план бенчмарка сохранён (default 51/154, full 240/721); для запуска в один клик — 4 `.cmd` (default/full × полный/short лог), встроенный Python, пауза и `%*`
+- next: слить PR #253, пересобрать `output/t137-benchmark` из `tools/gfx_bench` и x64-сборки T-243, проверить SHA-256 `mt_app.exe`/`bench_core.py`, `borderless` и все 4 `.cmd`; T-122 остаётся `in_progress` до решения PO
+- refs: T-244; PR #253; T-243; T-137; `output/t137-benchmark`; L-288

@@ -1865,6 +1865,65 @@ def test_short(chk: Checker, tool: Path, work: Path, core, main_mod) -> None:
     chk.check(all(len(row) == 46 for row in rows3), "short timeout row width")
 
 
+def test_launchers(chk: Checker, tools_dir: Path) -> None:
+    cmd_names = (
+        "run_gfx_bench.cmd",
+        "run_gfx_bench_oneclick.cmd",
+        "run_gfx_bench_full_oneclick.cmd",
+        "run_short.cmd",
+        "run_oneclick_short.cmd",
+        "run_short_full_oneclick.cmd",
+    )
+    texts = {}
+    for name in cmd_names:
+        path = tools_dir / name
+        chk.check(path.is_file(), f"repo missing launcher {name}")
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+            texts[name] = text
+            chk.check("48 configs" not in text, f"{name} still has outdated 48 configs")
+            chk.check("python\\python.exe" in text, f"{name} must prefer embedded python")
+            chk.check("%*" in text, f"{name} must pass extra args via %*")
+            chk.check("exit /b %RC%" in text, f"{name} must return exit code")
+    for name in (
+        "run_gfx_bench_oneclick.cmd",
+        "run_gfx_bench_full_oneclick.cmd",
+        "run_oneclick_short.cmd",
+        "run_short_full_oneclick.cmd",
+    ):
+        text = texts.get(name, "")
+        chk.check("pause" in text and "MT_GFX_BENCH_NO_PAUSE" in text,
+                  f"{name} must pause and support MT_GFX_BENCH_NO_PAUSE")
+        chk.check("--out-dir" in text and "logs" in text, f"{name} must pass --out-dir logs")
+    oneclick = texts.get("run_gfx_bench_oneclick.cmd", "")
+    chk.check("51 configs / 154 runs" in oneclick, "default one-click header 51/154")
+    full_oneclick = texts.get("run_gfx_bench_full_oneclick.cmd", "")
+    chk.check("--plan full" in full_oneclick and "240 configs / 721 runs" in full_oneclick,
+              "full one-click uses --plan full and 240/721 header")
+    short_oneclick = texts.get("run_oneclick_short.cmd", "")
+    chk.check("--short" in short_oneclick and "51 configs / 154 runs" in short_oneclick
+              and "runs_short.csv" in short_oneclick,
+              "short one-click uses --short and 51/154 header")
+    short_full = texts.get("run_short_full_oneclick.cmd", "")
+    chk.check("--short" in short_full and "--plan full" in short_full
+              and "240 configs / 721 runs" in short_full and "runs_short.csv" in short_full,
+              "short full one-click uses --short --plan full and 240/721 header")
+    readme = (tools_dir / "README.md").read_text(encoding="utf-8")
+    chk.check("48 configs" not in readme, "README still has outdated 48 configs")
+    for name in (
+        "run_gfx_bench_oneclick.cmd",
+        "run_gfx_bench_full_oneclick.cmd",
+        "run_oneclick_short.cmd",
+        "run_short_full_oneclick.cmd",
+    ):
+        chk.check(name in readme, f"README documents {name}")
+    chk.check("51" in readme and "154" in readme and "240" in readme and "721" in readme,
+              "README documents default 51/154 and full 240/721")
+    chk.check("--dry-run" in readme, "README documents --dry-run")
+    for name in cmd_names:
+        chk.check(name in readme, f"README documents {name}")
+
+
 def test_package(chk: Checker, package: Path, work: Path) -> None:
     mini_repo = work / "mini_repo"
     for rel in (
@@ -1910,8 +1969,10 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
         "README.md",
         "run_gfx_bench.cmd",
         "run_gfx_bench_oneclick.cmd",
+        "run_gfx_bench_full_oneclick.cmd",
         "run_short.cmd",
         "run_oneclick_short.cmd",
+        "run_short_full_oneclick.cmd",
         "mt_gfx_bench.py",
         "bench_core.py",
         "plan.example.json",
@@ -1936,8 +1997,10 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
               "bundle must exclude __pycache__")
     wrapper = (dest / "run_gfx_bench.cmd").read_text(encoding="utf-8")
     oneclick = (dest / "run_gfx_bench_oneclick.cmd").read_text(encoding="utf-8")
+    full_oneclick = (dest / "run_gfx_bench_full_oneclick.cmd").read_text(encoding="utf-8")
     short_wrapper = (dest / "run_short.cmd").read_text(encoding="utf-8")
     short_oneclick = (dest / "run_oneclick_short.cmd").read_text(encoding="utf-8")
+    short_full_oneclick = (dest / "run_short_full_oneclick.cmd").read_text(encoding="utf-8")
     readme = (dest / "README.md").read_text(encoding="utf-8")
     chk.check("python\\python.exe" in wrapper and "python" in wrapper,
               "wrapper must prefer embedded python")
@@ -1945,18 +2008,38 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("pause" in oneclick and "MT_GFX_BENCH_NO_PAUSE" in oneclick,
               "oneclick must pause and support no-pause env")
     chk.check("logs" in oneclick and "out-dir" in oneclick, "oneclick passes out-dir logs")
+    chk.check("51 configs / 154 runs" in oneclick, "oneclick header 51/154")
+    chk.check("48 configs" not in oneclick, "oneclick header has no outdated 48 configs")
+    chk.check("--plan full" in full_oneclick and "240 configs / 721 runs" in full_oneclick
+              and "pause" in full_oneclick and "MT_GFX_BENCH_NO_PAUSE" in full_oneclick
+              and "%*" in full_oneclick,
+              "full one-click must use --plan full, 240/721, pause, env and %*")
     chk.check("run_gfx_bench_oneclick.cmd" in readme and "python\\python.exe" in readme,
               "README documents embedded python and oneclick")
+    chk.check("run_gfx_bench_full_oneclick.cmd" in readme,
+              "README documents full one-click")
     chk.check("python\\python.exe" in short_wrapper and "--short" in short_wrapper,
               "run_short.cmd must prefer embedded python and pass --short")
     chk.check("python\\python.exe" in short_oneclick and "--short" in short_oneclick,
               "run_oneclick_short.cmd must prefer embedded python and pass --short")
     chk.check("runs_short.csv" in short_oneclick and "pause" in short_oneclick
-              and "MT_GFX_BENCH_NO_PAUSE" in short_oneclick,
+              and "MT_GFX_BENCH_NO_PAUSE" in short_oneclick
+              and "51 configs / 154 runs" in short_oneclick
+              and "48 configs" not in short_oneclick,
               "one-click short must show runs_short.csv path, pause and support no-pause env")
+    chk.check("python\\python.exe" in short_full_oneclick and "--short" in short_full_oneclick
+              and "--plan full" in short_full_oneclick
+              and "240 configs / 721 runs" in short_full_oneclick
+              and "runs_short.csv" in short_full_oneclick
+              and "pause" in short_full_oneclick
+              and "MT_GFX_BENCH_NO_PAUSE" in short_full_oneclick,
+              "one-click short full must use --short --plan full, 240/721, runs_short.csv, pause")
     chk.check("run_short.cmd" in readme and "run_oneclick_short.cmd" in readme
-              and "runs_short.csv" in readme,
+              and "run_short_full_oneclick.cmd" in readme and "runs_short.csv" in readme,
               "README documents short launchers and runs_short.csv")
+    chk.check("48 configs" not in readme, "README has no outdated 48 configs")
+    chk.check("51" in readme and "154" in readme and "240" in readme and "721" in readme,
+              "README documents default 51/154 and full 240/721")
     chk.check("post x/N" in readme and "post 3/18" in readme and "post 0/18" in readme
               and "post 18/18" in readme,
               "README documents post x/N counter")
@@ -1966,6 +2049,14 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check("mt_app.exe" in paths, "manifest has exe")
     chk.check(paths["mt_app.exe"]["sha256"] == hashlib.sha256(b"exe-bytes").hexdigest(),
               "manifest exe sha256")
+    tool_hashes = manifest.get("tool_files_sha256", {})
+    for name in ("bench_core.py", "mt_gfx_bench.py"):
+        src_hash = hashlib.sha256((package.parent / name).read_bytes()).hexdigest()
+        dest_hash = hashlib.sha256((dest / name).read_bytes()).hexdigest()
+        chk.check(tool_hashes.get(name) == src_hash == dest_hash,
+                  f"manifest tool hash verified for {name}")
+    chk.check("borderless" in (dest / "bench_core.py").read_text(encoding="utf-8"),
+              "bundled bench_core.py supports borderless")
     py_info = manifest.get("python_runtime", {})
     chk.check(py_info.get("included") is True, "manifest python_runtime included")
     chk.check(py_info.get("exe") == "python/python.exe", "manifest python exe path")
@@ -1975,8 +2066,10 @@ def test_package(chk: Checker, package: Path, work: Path) -> None:
     chk.check(py_info.get("license") == "python/LICENSE.txt", "manifest python license")
     chk.check("python/python.exe" in paths and "python/LICENSE.txt" in paths,
               "manifest files include python runtime")
-    chk.check("run_short.cmd" in paths and "run_oneclick_short.cmd" in paths,
-              "manifest files include short launchers")
+    chk.check("run_short.cmd" in paths and "run_oneclick_short.cmd" in paths
+              and "run_short_full_oneclick.cmd" in paths
+              and "run_gfx_bench_full_oneclick.cmd" in paths,
+              "manifest files include all launchers")
     chk.check("python/Lib/site-packages/big.py" not in paths, "manifest excludes site-packages")
     chk.check(manifest.get("bundle_size_bytes", 0) > 0, "manifest bundle size")
     manifest_text = (dest / "MANIFEST.json").read_text(encoding="utf-8")
@@ -2078,6 +2171,7 @@ def main(argv=None) -> int:
     main_mod = load_module("mt_gfx_bench_under_test", args.tool)
 
     test_ast_imports(chk, args.tool, args.core, args.package)
+    test_launchers(chk, tools_dir)
     test_timestamps(chk, core)
     test_plan(chk, core, tools_dir)
     test_parser(chk, core)
