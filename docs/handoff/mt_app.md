@@ -1745,3 +1745,38 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 
 - Visibility prep теперь работает до постобработки и независимо от `post_optics`: `mt_app` передаёт управление через `rr__core_visibility_controls_set`, pre-pass `pre_visibility` выполняется на internal RT при 25–99 % и включённом мастере; при 100 %/SSAA — no-op.
 - В настройках графики добавлено `fx_profile_distortion` (профиль камеры/дисторсия), по умолчанию ВКЛ во всех пресетах; счётчик поста `[x/18]`.
+
+## T-229 (2026-12-30): браузерный WASM-бандл и fetch-загрузка .mtlvl
+
+- **Точка входа.** `src/app/mt_web.c/.h` — приватный C ABI (не `include/mt_api`):
+  `mt_web_level_submit(ptr, size)` принимает байты `.mtlvl` из HEAPU8, проверяет лимит
+  64 МиБ, вызывает существующий `rr_level_load()` и отдаёт `mt_web_info`
+  (tri/vertex/image_bytes/content_hash/name). Ошибки: `MT_WEB_ERR_INVALID/TOO_LARGE/
+  FORMAT/NOMEM/BUDGET`; `mt_web_fc_abi()` подтверждает связку Betaflight 4.5.1.
+- **JS-мост и HTML.** `web/mt_web_bridge.js` (без npm): `fetch(url)` → проверка HTTP
+  404/другой ошибки/сети/Content-Length → `arrayBuffer()` → `malloc`/`HEAPU8.set`/
+  `_mt_web_level_submit`/`free`; ошибки `not-found/http-error/network/read-error/
+  too-large/empty/corrupt/budget/oom/no-module/no-fetch`. `web/mt_web_shell.html` —
+  HTML-оболочка с canvas и авто-загрузкой `levels/race_ring/race_ring.mtlvl`
+  (`?level=` для выбора).
+- **Сборка/упаковка.** CMake-цель `mt_web` (Emscripten, `build/<preset>/web/mt_web.html|
+  .js|.wasm`): `ENVIRONMENT=web`, `FILESYSTEM=0`, без NODERAWFS/NODERAWSOCKETS/
+  ASYNCIFY/pthread/LTO; `INITIAL_MEMORY=64 МиБ`, `MAXIMUM_MEMORY=256 МиБ`,
+  `STACK_SIZE=1 МиБ`, `ALLOW_MEMORY_GROWTH=1`, `MALLOC=emmalloc`,
+  `MIN_WEBGL_VERSION=1/MAX_WEBGL_VERSION=2`, `FULL_ES2=1`,
+  `GL_ENABLE_GET_PROC_ADDRESS=1`. Кастомная цель `mt_web_bundle` (ALL) вызывает
+  `scripts/package_web_bundle.py` → `build/<preset>/web-bundle/` (`index.html`,
+  `mt_web.js`, `mt_web.wasm`, `mt_web_bridge.js`, `levels/*/*.mtlvl`,
+  `presets/*.json`, `assets/ui/*`, `manifest.json` с SHA-256/размерами/контрактом
+  памяти; без абсолютных путей и временных меток; порядок = сортировка путей).
+- **Проверка/бюджеты.** `scripts/check_web_bundle.py`: манифест/файлы/пути/SHA-256,
+  парсинг wasm Memory/Export (64/256 МиБ, не shared, экспорты `mt_web_*`/malloc/free),
+  контракт загрузки HTML/JS, `scripts/size_report.py` (C6 < 100 МиБ; wasm ≤ 12 МиБ).
+  Тесты: `web_level_unit` (C, реальные `race_ring`/`bando` + ошибки),
+  `web_bridge_js_test` (Node, mock fetch/Module), `web_bundle_unit_test` (детерминизм,
+  подмена/лишние файлы, бюджеты, неверные memory/экспорты), `web_bundle_check_test`
+  (реальный бандл в WASM-сборке). CI: шаг `wasm-node` + артефакт
+  `web-bundle-manifest`.
+- **Границы.** WebGL1-рендерер/WebHID/Gamepad/полный web-рантайм — T-231; интерфейс
+  `mt_web_*` и раскладка бандла сохранены для T-230/T-231. Desktop-загрузка и
+  Node WASM не менялись; `include/mt_api/*`, `research/` не затронуты.

@@ -1,0 +1,199 @@
+/* mt_web.c — T-229: браузерная WASM-точка входа: приём .mtlvl через fetch-мост.
+ *
+ * Совместима с desktop и Emscripten/Node: на хосте функции экспортируются как
+ * обычные символы, под Emscripten дополнительно помечаются Emscripten KEEPALIVE.
+ * Публичный include/mt_api не меняется; загрузчик один — rr_level_load().
+ */
+#include "mt_web.h"
+
+#include "mt_api/fc_sitl.h"
+#include "mt_api/mt_api.h"
+#include "mt_api/render_retro.h"
+
+#include <string.h>
+
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#define MT_WEB_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define MT_WEB_EXPORT
+#endif
+
+static rr_level_gpu *g_level;
+static mt_web_info g_info;
+static int g_loaded;
+
+static void clear_info(void) {
+    memset(&g_info, 0, sizeof(g_info));
+    g_info.struct_size = (uint32_t)sizeof(g_info);
+    g_info.abi_version = MT_WEB_ABI_VERSION;
+}
+
+MT_WEB_EXPORT int mt_web_init(void) {
+    mt_web_level_unload();
+    clear_info();
+    return MT_WEB_OK;
+}
+
+MT_WEB_EXPORT void mt_web_level_unload(void) {
+    if (g_level) {
+        rr_level_free(g_level);
+        g_level = NULL;
+    }
+    g_loaded = 0;
+    if (g_info.struct_size == (uint32_t)sizeof(g_info)) {
+        g_info.loaded = 0u;
+        g_info.level_id = 0u;
+        g_info.tri_count = 0u;
+        g_info.vertex_count = 0u;
+        g_info.image_bytes = 0u;
+        g_info.content_hash = 0u;
+        g_info.source_hash = 0u;
+        g_info.format_version = 0u;
+        g_info.build_tool_version = 0u;
+        g_info.flags = 0u;
+        g_info.draw_calls_est = 0u;
+        g_info.name[0] = '\0';
+    }
+}
+
+MT_WEB_EXPORT void mt_web_shutdown(void) {
+    mt_web_level_unload();
+    clear_info();
+}
+
+MT_WEB_EXPORT int mt_web_level_submit(const void *data, size_t size) {
+    rr_level_gpu *lvl = NULL;
+    rr_level_info info;
+    mt_status st;
+
+    if (!data || size == 0u) {
+        return MT_WEB_ERR_INVALID;
+    }
+    if (size > (size_t)MT_WEB_MAX_LEVEL_BYTES) {
+        return MT_WEB_ERR_TOO_LARGE;
+    }
+
+    /* Предыдущий уровень выгружается до разбора нового (пик памяти). */
+    mt_web_level_unload();
+    if (g_info.struct_size != (uint32_t)sizeof(g_info)) {
+        clear_info();
+    }
+
+    st = rr_level_load(data, size, &lvl);
+    if (st != (mt_status)RR_OK) {
+        switch ((int)st) {
+        case (int)RR_ERR_NOMEM:
+            return MT_WEB_ERR_NOMEM;
+        case (int)RR_ERR_BUDGET:
+            return MT_WEB_ERR_BUDGET;
+        case (int)RR_ERR_FORMAT:
+        case (int)RR_ERR_INVALID:
+        case (int)RR_ERR_UNSUPPORTED:
+        default:
+            return MT_WEB_ERR_FORMAT;
+        }
+    }
+    memset(&info, 0, sizeof(info));
+    info.struct_size = (uint32_t)sizeof(info);
+    if (rr_level_info_get(lvl, &info) != (mt_status)RR_OK) {
+        rr_level_free(lvl);
+        return MT_WEB_ERR_FORMAT;
+    }
+
+    g_level = lvl;
+    g_loaded = 1;
+    clear_info();
+    g_info.loaded = 1u;
+    g_info.level_id = 1u; /* первый загруженный уровень в сессии точки входа */
+    g_info.format_version = info.format_version;
+    g_info.build_tool_version = info.build_tool_version;
+    g_info.flags = info.flags;
+    g_info.tri_count = info.tri_count;
+    g_info.vertex_count = info.vertex_count;
+    g_info.draw_calls_est = info.draw_calls_est;
+    g_info.image_bytes = (uint32_t)(size > 0xFFFFFFFFu ? 0xFFFFFFFFu : size);
+    g_info.content_hash = info.content_hash;
+    g_info.source_hash = info.source_hash;
+    memcpy(g_info.name, info.name, sizeof(g_info.name));
+    g_info.name[sizeof(g_info.name) - 1u] = '\0';
+    return MT_WEB_OK;
+}
+
+MT_WEB_EXPORT int mt_web_level_get_info(mt_web_info *out) {
+    if (!out || out->struct_size != (uint32_t)sizeof(*out)) {
+        return MT_WEB_ERR_INVALID;
+    }
+    if (!g_loaded || !g_level) {
+        return MT_WEB_ERR_STATE;
+    }
+    *out = g_info;
+    out->struct_size = (uint32_t)sizeof(*out);
+    return MT_WEB_OK;
+}
+
+MT_WEB_EXPORT int mt_web_level_loaded(void) {
+    return g_level && g_loaded ? 1 : 0;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_level_id(void) {
+    return g_loaded ? g_info.level_id : 0u;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_level_tri_count(void) {
+    return g_loaded ? g_info.tri_count : 0u;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_level_vertex_count(void) {
+    return g_loaded ? g_info.vertex_count : 0u;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_level_image_bytes(void) {
+    return g_loaded ? g_info.image_bytes : 0u;
+}
+
+MT_WEB_EXPORT uint64_t mt_web_level_content_hash(void) {
+    return g_loaded ? g_info.content_hash : 0u;
+}
+
+MT_WEB_EXPORT int mt_web_level_name(char *out, size_t cap) {
+    size_t n;
+    if (!out || cap == 0u) {
+        return -1;
+    }
+    out[0] = '\0';
+    if (!g_loaded) {
+        return -1;
+    }
+    n = 0u;
+    while (n < sizeof(g_info.name) && g_info.name[n] != '\0') {
+        n++;
+    }
+    if (n >= cap) {
+        n = cap - 1u;
+    }
+    memcpy(out, g_info.name, n);
+    out[n] = '\0';
+    return (int)n;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_max_level_bytes(void) {
+    return MT_WEB_MAX_LEVEL_BYTES;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_abi_version(void) {
+    return MT_WEB_ABI_VERSION;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_api_version(void) {
+    return (uint32_t)MT_API_VERSION;
+}
+
+MT_WEB_EXPORT int mt_web_fc_abi(void) {
+    const char *v = fc_version_string();
+    uint32_t abi = fc_abi_version();
+    if (!v || !v[0] || abi == 0u) {
+        return 0;
+    }
+    return (int)abi;
+}

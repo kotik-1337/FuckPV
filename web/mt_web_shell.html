@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FuckPV — web (WASM)</title>
+    <style>
+      html, body { margin: 0; background: #0a0f0c; color: #9df2b0; font-family: Consolas, monospace; }
+      #wrap { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+      #canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid #1f6b3a; display: block; }
+      #status { margin: 12px 0; white-space: pre-wrap; min-height: 1.4em; }
+      #log { width: 100%; height: 10em; background: #050806; color: #7ee08e; border: 1px solid #1f6b3a; }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+      <div id="status">Loading WASM…</div>
+      <textarea id="log" readonly></textarea>
+    </div>
+    <script src="mt_web_bridge.js"></script>
+    <script>
+      (function () {
+        var statusEl = document.getElementById('status');
+        var logEl = document.getElementById('log');
+        function logLine(text) {
+          if (logEl) logEl.value += text + '\n';
+        }
+        function setStatus(text) {
+          if (statusEl) statusEl.textContent = text;
+        }
+        window.MTWebLog = logLine;
+        window.MTWebSetStatus = setStatus;
+        window.MTWebReady = new Promise(function (resolve) {
+          window.MTWebBridgeReady = function (module) {
+            var bridge = window.MTWeb;
+            if (bridge && bridge.initModule) bridge.initModule(module);
+            resolve(module);
+          };
+        });
+        window.MTWebLoadLevel = async function (url) {
+          var module = await window.MTWebReady;
+          var res = await window.MTWeb.loadLevelFromUrl(url, module);
+          if (res.ok) {
+            setStatus('Level loaded: ' + (res.name || url) + ' | tris=' + res.tri_count +
+              ' verts=' + res.vertex_count + ' bytes=' + res.image_bytes);
+          } else {
+            setStatus('Level load failed: ' + res.code + ' — ' + res.error);
+          }
+          logLine(JSON.stringify(res));
+          return res;
+        };
+      })();
+    </script>
+    <script>
+      var Module = {
+        canvas: document.getElementById('canvas'),
+        print: function (text) { if (window.MTWebLog) window.MTWebLog(String(text)); else console.log(text); },
+        printErr: function (text) { if (window.MTWebLog) window.MTWebLog(String(text)); else console.error(text); },
+        onRuntimeInitialized: function () {
+          if (window.MTWebSetStatus) window.MTWebSetStatus('WASM ready');
+          if (window.MTWebBridgeReady) window.MTWebBridgeReady(Module);
+          var params = new URLSearchParams(window.location.search);
+          var levelUrl = params.get('level') || 'levels/race_ring/race_ring.mtlvl';
+          if (window.MTWebLoadLevel) window.MTWebLoadLevel(levelUrl);
+        }
+      };
+    </script>
+    {{{ SCRIPT }}}
+  </body>
+</html>
