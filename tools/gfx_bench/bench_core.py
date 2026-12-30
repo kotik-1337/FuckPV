@@ -1509,6 +1509,33 @@ def git_info(repo_root: str | Path, timeout: float = 8.0, run_cmd=None) -> dict:
     return out
 
 
+def is_pe_executable(path: str | Path) -> bool:
+    """Безопасная проверка PE-файла: MZ, корректный e_lfanew, PE\\0\\0, machine!=0."""
+    p = Path(path)
+    try:
+        if not p.is_file():
+            return False
+        size = p.stat().st_size
+        # 64-байтный DOS-заголовок + минимум 24 байта PE/COFF-заголовка.
+        if size < 0x40 + 24:
+            return False
+        with open(p, "rb") as fh:
+            dos = fh.read(0x40)
+            if len(dos) < 0x40 or dos[:2] != b"MZ":
+                return False
+            e_lfanew = int.from_bytes(dos[0x3C:0x40], "little")
+            if e_lfanew < 0x40 or e_lfanew + 24 > size:
+                return False
+            fh.seek(e_lfanew)
+            pe = fh.read(24)
+            if len(pe) < 24 or pe[:4] != b"PE\0\0":
+                return False
+            machine = int.from_bytes(pe[4:6], "little")
+            return machine != 0
+    except (OSError, ValueError):
+        return False
+
+
 def probe_exe_version(
     exe_path: str | Path, timeout: float = 5.0, run_cmd=None
 ) -> dict | None:
@@ -1517,9 +1544,10 @@ def probe_exe_version(
     Ожидает строку `mt_app: VERSION app=<version> commit=<full-commit>`.
     При ошибке запуска, таймауте, ненулевом коде или старом exe без
     `--version` возвращает None (вызывающий код использует git-фолбэк).
+    Невалидный/не-PE файл (например, dummy_mt_app.exe) не запускается.
     """
     exe = Path(exe_path)
-    if not exe.is_file():
+    if not exe.is_file() or not is_pe_executable(exe):
         return None
     runner = run_cmd or _run_capture
     try:
