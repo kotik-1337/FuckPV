@@ -3162,7 +3162,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                         ("gfx_hud", "0"), ("gfx_osd", "0"), ("gfx_osd_mode", "0"),
                         ("gfx_fps", "1"), ("gfx_scanlines", "0"), ("gfx_crt", "0"),
                         ("gfx_window_mode", "borderless"), ("gfx_res", "1600x900"),
-                        ("gfx_scale", "35"), ("gfx_passes", "3"), ("gfx_effects", "5"),
+                        ("gfx_scale", "35"), ("gfx_passes", "3"), ("gfx_effects", "69"),
                         ("gfx_hud_scale", "125"), ("gfx_osd_alpha", "85"),
                         ("settings_indicators", "0"), ("osd_visible", "0")):
         chk.check(extract_field(out, field) == want,
