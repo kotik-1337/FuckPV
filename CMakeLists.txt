@@ -1662,6 +1662,13 @@ if(MT_BUILD_TESTS)
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_yaml_dual_format.py"
             --tools "${CMAKE_SOURCE_DIR}/tools")
 
+  # T-223: универсальный offline PID-пайплайн/инструмент (algorithm v2, T-251).
+  add_test(NAME pid_tuning_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_pid_tuning.py"
+            --repo-root "${CMAKE_SOURCE_DIR}"
+            --tool "${CMAKE_SOURCE_DIR}/tools/pid_tune.py"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/pid_tuning_test_work")
+
   add_test(NAME mtool_gen_texture_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_gen_texture.py"
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
