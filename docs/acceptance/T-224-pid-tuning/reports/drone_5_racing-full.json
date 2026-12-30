@@ -1,0 +1,6267 @@
+{
+  "baseline": {
+    "authority": {
+      "alpha_req_rad_s2": [
+        11431.906601,
+        7208.209811,
+        1396.263402
+      ],
+      "max_ratio": 8.933243,
+      "per_axis_ratio": [
+        8.933243,
+        5.632717,
+        4.096906
+      ]
+    },
+    "holdout": {
+      "anomalies": [
+        "anomaly_episode_excluded",
+        "overflow_rate",
+        "overflow_rows"
+      ],
+      "available": true,
+      "battery": {
+        "has_ibat": true,
+        "has_vbat": true,
+        "ibat_p99_a": 127.4017,
+        "ibat_peak_a": 129.97,
+        "sag_p99_v": 4.57,
+        "vbat_min_v": 19.04
+      },
+      "clean_rows": 66288,
+      "duration_s": 66.281,
+      "fs_hz": 1000.0,
+      "iterm": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.0,
+          "roll": 0.0,
+          "yaw": 0.0
+        },
+        "near_frac_max": 0.0
+      },
+      "n_sessions": 2,
+      "overflow": {
+        "available": true,
+        "rate": 0.021816,
+        "rows": 1947
+      },
+      "pidsum": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.000502,
+          "roll": 0.000541,
+          "yaw": 0.005254
+        },
+        "near_frac_max": 0.005254,
+        "near_settle_frac_max": 0.0
+      },
+      "psd": {
+        "axes": {
+          "pitch": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 23.463154,
+              "0.02-0.04nyq": 0.489443,
+              "0.04-0.08nyq": 0.339707,
+              "0.08-0.16nyq": 0.174939,
+              "0.16-0.3nyq": 0.077691,
+              "0.3-0.6nyq": 0.061363,
+              "0.6-1.0001nyq": 0.047352
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.103061,
+            "hf_rms_dps": 0.054807,
+            "noise_floor_dps2_per_hz": 1.8e-05,
+            "noise_rms_dps": 0.177791,
+            "peaks": [
+              {
+                "freq_hz": 44.922,
+                "prominence": 4.632,
+                "psd_ratio": 5876.651
+              },
+              {
+                "freq_hz": 15.625,
+                "prominence": 6.068,
+                "psd_ratio": 1473.4
+              },
+              {
+                "freq_hz": 42.969,
+                "prominence": 3.007,
+                "psd_ratio": 193.35
+              }
+            ]
+          },
+          "roll": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 31.603221,
+              "0.02-0.04nyq": 1.334953,
+              "0.04-0.08nyq": 0.818331,
+              "0.08-0.16nyq": 0.602239,
+              "0.16-0.3nyq": 0.373368,
+              "0.3-0.6nyq": 0.289447,
+              "0.6-1.0001nyq": 0.219149
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.142439,
+            "hf_rms_dps": 0.256716,
+            "noise_floor_dps2_per_hz": 0.000391,
+            "noise_rms_dps": 0.510601,
+            "peaks": [
+              {
+                "freq_hz": 19.531,
+                "prominence": 3.199,
+                "psd_ratio": 2111.062
+              },
+              {
+                "freq_hz": 19.531,
+                "prominence": 3.588,
+                "psd_ratio": 324.416
+              }
+            ]
+          },
+          "yaw": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 84.900408,
+              "0.02-0.04nyq": 4.048301,
+              "0.04-0.08nyq": 2.891053,
+              "0.08-0.16nyq": 2.07759,
+              "0.16-0.3nyq": 1.461132,
+              "0.3-0.6nyq": 1.161049,
+              "0.6-1.0001nyq": 0.88778
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.008817,
+            "hf_rms_dps": 1.033486,
+            "noise_floor_dps2_per_hz": 0.006378,
+            "noise_rms_dps": 1.84096,
+            "peaks": [
+              {
+                "freq_hz": 17.578,
+                "prominence": 7.762,
+                "psd_ratio": 545.009
+              }
+            ]
+          }
+        },
+        "summary": {
+          "available": true,
+          "has_peak": true,
+          "hf_rms_dps": 1.033486,
+          "max_peak_ratio": 5876.651,
+          "noise_rms_dps": 1.84096
+        }
+      },
+      "release": {
+        "events": [
+          {
+            "axis": "pitch",
+            "rebound_dps": 3.0911,
+            "rebound_ratio_pct": 1.0573,
+            "seg": 3,
+            "settle12_ms": 96.0,
+            "stick_before_us": 163.0,
+            "t": 0.678,
+            "vref_dps": 292.3695,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 12.7672,
+            "rebound_ratio_pct": 3.9302,
+            "seg": 2,
+            "settle12_ms": 35.0,
+            "stick_before_us": 160.0,
+            "t": 0.845,
+            "vref_dps": 324.8499,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 3.3925,
+            "rebound_ratio_pct": 1.4294,
+            "seg": 1,
+            "settle12_ms": 28.0,
+            "stick_before_us": 158.0,
+            "t": 1.028,
+            "vref_dps": 237.3357,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 8.45,
+            "rebound_ratio_pct": 2.7569,
+            "seg": 0,
+            "settle12_ms": 46.0,
+            "stick_before_us": 151.0,
+            "t": 1.266,
+            "vref_dps": 306.5066,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.6732,
+            "rebound_ratio_pct": 0.164,
+            "seg": 0,
+            "settle12_ms": 78.0,
+            "stick_before_us": 159.0,
+            "t": 1.385,
+            "vref_dps": 410.3919,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 16.1282,
+            "rebound_ratio_pct": 2.5142,
+            "seg": 2,
+            "settle12_ms": 32.0,
+            "stick_before_us": 181.0,
+            "t": 1.536,
+            "vref_dps": 641.4904,
+            "zero_crossings": 6
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 5.953,
+            "rebound_ratio_pct": 1.8511,
+            "seg": 1,
+            "settle12_ms": 69.0,
+            "stick_before_us": 152.0,
+            "t": 1.972,
+            "vref_dps": 321.6001,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 3,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 2.254,
+            "vref_dps": 80.1728,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 233.0,
+            "stick_before_us": 153.0,
+            "t": 2.315,
+            "vref_dps": 288.0797,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 3,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 2.442,
+            "vref_dps": 79.0957,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 1.0731,
+            "rebound_ratio_pct": 0.8567,
+            "seg": 1,
+            "settle12_ms": 186.0,
+            "stick_before_us": 151.0,
+            "t": 2.573,
+            "vref_dps": 125.2595,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 22.0102,
+            "rebound_ratio_pct": 3.3985,
+            "seg": 2,
+            "settle12_ms": 18.0,
+            "stick_before_us": 155.0,
+            "t": 2.618,
+            "vref_dps": 647.6342,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 4.9641,
+            "rebound_ratio_pct": 6.1948,
+            "seg": 0,
+            "settle12_ms": 131.0,
+            "stick_before_us": 153.0,
+            "t": 3.17,
+            "vref_dps": 80.1339,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 148.0,
+            "stick_before_us": 152.0,
+            "t": 3.812,
+            "vref_dps": 94.3753,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 3,
+            "settle12_ms": 314.0,
+            "stick_before_us": 158.0,
+            "t": 4.086,
+            "vref_dps": 185.9787,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 4.2651,
+            "rebound_ratio_pct": 4.6292,
+            "seg": 2,
+            "settle12_ms": 210.0,
+            "stick_before_us": 154.0,
+            "t": 4.669,
+            "vref_dps": 92.1356,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 542.5211,
+            "rebound_ratio_pct": 112.3775,
+            "seg": 0,
+            "settle12_ms": 32.0,
+            "stick_before_us": 160.0,
+            "t": 4.72,
+            "vref_dps": 482.7668,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 14.5251,
+            "rebound_ratio_pct": 2.3433,
+            "seg": 0,
+            "settle12_ms": 29.0,
+            "stick_before_us": 168.0,
+            "t": 5.353,
+            "vref_dps": 619.8601,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 151.0,
+            "stick_before_us": 155.0,
+            "t": 6.213,
+            "vref_dps": 103.8337,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 7.064,
+            "rebound_ratio_pct": 1.0171,
+            "seg": 0,
+            "settle12_ms": 19.0,
+            "stick_before_us": 172.0,
+            "t": 6.321,
+            "vref_dps": 694.4907,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 49.8187,
+            "rebound_ratio_pct": 33.7247,
+            "seg": 0,
+            "settle12_ms": 189.0,
+            "stick_before_us": 162.0,
+            "t": 7.174,
+            "vref_dps": 147.7217,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 1.8449,
+            "rebound_ratio_pct": 1.6003,
+            "seg": 2,
+            "settle12_ms": 163.0,
+            "stick_before_us": 164.0,
+            "t": 7.371,
+            "vref_dps": 115.2871,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 193.0,
+            "stick_before_us": 151.0,
+            "t": 7.721,
+            "vref_dps": 123.5417,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 2,
+            "settle12_ms": 349.0,
+            "stick_before_us": 161.0,
+            "t": 8.014,
+            "vref_dps": 97.7162,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 21.0,
+            "stick_before_us": 151.0,
+            "t": 9.324,
+            "vref_dps": 526.9258,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 226.0,
+            "stick_before_us": 155.0,
+            "t": 10.307,
+            "vref_dps": 172.2334,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 156.0,
+            "t": 11.493,
+            "vref_dps": 84.4219,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 89.0,
+            "stick_before_us": 177.0,
+            "t": 11.557,
+            "vref_dps": 214.3871,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 9.8302,
+            "rebound_ratio_pct": 11.6484,
+            "seg": 0,
+            "settle12_ms": 162.0,
+            "stick_before_us": 153.0,
+            "t": 11.748,
+            "vref_dps": 84.391,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 2.9244,
+            "rebound_ratio_pct": 0.9884,
+            "seg": 0,
+            "settle12_ms": 126.0,
+            "stick_before_us": 157.0,
+            "t": 12.29,
+            "vref_dps": 295.876,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 291.0,
+            "stick_before_us": 151.0,
+            "t": 13.84,
+            "vref_dps": 94.2928,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 150.0,
+            "t": 15.218,
+            "vref_dps": 101.873,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 218.0,
+            "stick_before_us": 154.0,
+            "t": 15.506,
+            "vref_dps": 118.6813,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 162.0,
+            "t": 16.088,
+            "vref_dps": 157.8522,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 3,
+            "settle12_ms": 349.0,
+            "stick_before_us": 158.0,
+            "t": 2.284,
+            "vref_dps": 125.0211,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 32.5635,
+            "rebound_ratio_pct": 13.762,
+            "seg": 2,
+            "settle12_ms": 62.0,
+            "stick_before_us": 162.0,
+            "t": 2.507,
+            "vref_dps": 236.619,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 8.0392,
+            "rebound_ratio_pct": 1.5536,
+            "seg": 0,
+            "settle12_ms": 27.0,
+            "stick_before_us": 199.0,
+            "t": 2.887,
+            "vref_dps": 517.464,
+            "zero_crossings": 4
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 2.6299,
+            "rebound_ratio_pct": 0.8914,
+            "seg": 0,
+            "settle12_ms": 89.0,
+            "stick_before_us": 153.0,
+            "t": 3.846,
+            "vref_dps": 295.0297,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 12.691,
+            "rebound_ratio_pct": 2.0679,
+            "seg": 0,
+            "settle12_ms": 46.0,
+            "stick_before_us": 182.0,
+            "t": 3.881,
+            "vref_dps": 613.7008,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 7.2153,
+            "rebound_ratio_pct": 4.3208,
+            "seg": 1,
+            "settle12_ms": 97.0,
+            "stick_before_us": 155.0,
+            "t": 4.188,
+            "vref_dps": 166.9874,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 37.4669,
+            "rebound_ratio_pct": 7.8432,
+            "seg": 1,
+            "settle12_ms": 31.0,
+            "stick_before_us": 152.0,
+            "t": 4.356,
+            "vref_dps": 477.699,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 223.6673,
+            "rebound_ratio_pct": 82.3973,
+            "seg": 0,
+            "settle12_ms": 36.0,
+            "stick_before_us": 156.0,
+            "t": 4.521,
+            "vref_dps": 271.4496,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 2,
+            "settle12_ms": 169.0,
+            "stick_before_us": 168.0,
+            "t": 4.822,
+            "vref_dps": 127.6023,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 153.0,
+            "t": 5.017,
+            "vref_dps": 135.2954,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 326.0,
+            "stick_before_us": 155.0,
+            "t": 5.152,
+            "vref_dps": 116.8307,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 272.7663,
+            "rebound_ratio_pct": 64.6928,
+            "seg": 0,
+            "settle12_ms": 49.0,
+            "stick_before_us": 233.0,
+            "t": 5.308,
+            "vref_dps": 421.6333,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 65.2662,
+            "rebound_ratio_pct": 15.4052,
+            "seg": 0,
+            "settle12_ms": 79.0,
+            "stick_before_us": 152.0,
+            "t": 5.967,
+            "vref_dps": 423.6639,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 79.0,
+            "stick_before_us": 159.0,
+            "t": 6.258,
+            "vref_dps": 276.7432,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 5.6104,
+            "rebound_ratio_pct": 2.868,
+            "seg": 2,
+            "settle12_ms": 102.0,
+            "stick_before_us": 157.0,
+            "t": 6.82,
+            "vref_dps": 195.621,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.1341,
+            "rebound_ratio_pct": 0.0269,
+            "seg": 0,
+            "settle12_ms": 33.0,
+            "stick_before_us": 157.0,
+            "t": 7.289,
+            "vref_dps": 498.3638,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 130.5026,
+            "rebound_ratio_pct": 138.1303,
+            "seg": 2,
+            "settle12_ms": 92.0,
+            "stick_before_us": 150.0,
+            "t": 7.831,
+            "vref_dps": 94.4779,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 249.0,
+            "stick_before_us": 155.0,
+            "t": 8.172,
+            "vref_dps": 123.1687,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.6474,
+            "rebound_ratio_pct": 0.8684,
+            "seg": 2,
+            "settle12_ms": 81.0,
+            "stick_before_us": 151.0,
+            "t": 9.116,
+            "vref_dps": 420.0365,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 354.2684,
+            "rebound_ratio_pct": 56.5301,
+            "seg": 0,
+            "settle12_ms": 225.0,
+            "stick_before_us": 185.0,
+            "t": 10.043,
+            "vref_dps": 626.6904,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.7638,
+            "rebound_ratio_pct": 1.0561,
+            "seg": 0,
+            "settle12_ms": 55.0,
+            "stick_before_us": 164.0,
+            "t": 10.284,
+            "vref_dps": 356.3889,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 343.9935,
+            "rebound_ratio_pct": 97.0997,
+            "seg": 0,
+            "settle12_ms": 40.0,
+            "stick_before_us": 166.0,
+            "t": 10.531,
+            "vref_dps": 354.2684,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.2504,
+            "rebound_ratio_pct": 0.48,
+            "seg": 0,
+            "settle12_ms": 52.0,
+            "stick_before_us": 158.0,
+            "t": 11.586,
+            "vref_dps": 677.1175,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 113.1231,
+            "rebound_ratio_pct": 74.6431,
+            "seg": 0,
+            "settle12_ms": 62.0,
+            "stick_before_us": 160.0,
+            "t": 11.843,
+            "vref_dps": 151.5519,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 347.0,
+            "stick_before_us": 151.0,
+            "t": 13.793,
+            "vref_dps": 86.936,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 16.3259,
+            "rebound_ratio_pct": 9.8991,
+            "seg": 0,
+            "settle12_ms": 73.0,
+            "stick_before_us": 158.0,
+            "t": 14.801,
+            "vref_dps": 164.9219,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.3529,
+            "rebound_ratio_pct": 1.7315,
+            "seg": 0,
+            "settle12_ms": 98.0,
+            "stick_before_us": 160.0,
+            "t": 15.519,
+            "vref_dps": 193.6494,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 101.3803,
+            "rebound_ratio_pct": 165.5691,
+            "seg": 1,
+            "settle12_ms": 212.0,
+            "stick_before_us": 170.0,
+            "t": 1.512,
+            "vref_dps": 61.2314,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 78.6293,
+            "rebound_ratio_pct": 115.9845,
+            "seg": 0,
+            "settle12_ms": 191.0,
+            "stick_before_us": 157.0,
+            "t": 2.685,
+            "vref_dps": 67.7929,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 89.9962,
+            "rebound_ratio_pct": 102.4552,
+            "seg": 1,
+            "settle12_ms": 218.0,
+            "stick_before_us": 162.0,
+            "t": 5.802,
+            "vref_dps": 87.8396,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 596.417,
+            "rebound_ratio_pct": 80.8498,
+            "seg": 0,
+            "settle12_ms": 91.0,
+            "stick_before_us": 248.0,
+            "t": 8.519,
+            "vref_dps": 737.6855,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 95.1442,
+            "rebound_ratio_pct": 77.6161,
+            "seg": 0,
+            "settle12_ms": 184.0,
+            "stick_before_us": 157.0,
+            "t": 9.416,
+            "vref_dps": 122.5832,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 144.6163,
+            "rebound_ratio_pct": 86.8633,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 160.0,
+            "t": 10.058,
+            "vref_dps": 166.4872,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 105.4638,
+            "rebound_ratio_pct": 90.5749,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 159.0,
+            "t": 15.264,
+            "vref_dps": 116.4382,
+            "zero_crossings": 0
+          }
+        ],
+        "stats": {
+          "rebound_dps": {
+            "ci95": [
+              27.145866,
+              80.503651
+            ],
+            "low_sample": false,
+            "max": 596.417,
+            "mean": 52.400313,
+            "median": 3.7056,
+            "n": 68,
+            "p90": 134.73671
+          },
+          "rebound_ratio_pct": {
+            "ci95": [
+              12.664076,
+              31.878029
+            ],
+            "low_sample": false,
+            "max": 165.5691,
+            "mean": 21.892093,
+            "median": 1.4915,
+            "n": 68,
+            "p90": 87.97678
+          },
+          "settle12_ms": {
+            "ci95": [
+              127.368015,
+              181.391544
+            ],
+            "low_sample": false,
+            "max": 350.0,
+            "mean": 154.75,
+            "median": 114.0,
+            "n": 68,
+            "p90": 349.0
+          }
+        }
+      },
+      "saturation": {
+        "bottom_sat_frac": 0.0,
+        "top_sat_frac": 0.210808,
+        "top_sat_high_frac": 0.750388
+      },
+      "step": {
+        "events": [
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.2754,
+            "seg": 2,
+            "settle5_ms": 737.0,
+            "settle_ms": 737.0,
+            "sp_dps": 511.5717,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.0911,
+            "seg": 3,
+            "settle5_ms": 1170.0,
+            "settle_ms": 1170.0,
+            "sp_dps": 737.3127,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 4248.0,
+            "os_pct": 0.0,
+            "peak_dps": 146.3197,
+            "seg": 2,
+            "settle5_ms": 7887.0,
+            "settle_ms": 7887.0,
+            "sp_dps": 821.7048,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 22.7149,
+            "seg": 1,
+            "settle5_ms": 6380.0,
+            "settle_ms": 6380.0,
+            "sp_dps": 1189.7012,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 172.0,
+            "os_pct": 0.0,
+            "peak_dps": 306.5066,
+            "seg": 0,
+            "settle5_ms": 712.0,
+            "settle_ms": 712.0,
+            "sp_dps": 1498.9611,
+            "t": 0.728,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 0.0292,
+            "seg": 1,
+            "settle5_ms": 629.0,
+            "settle_ms": 629.0,
+            "sp_dps": 1712.9737,
+            "t": 0.827,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 706.0,
+            "os_pct": 0.0,
+            "peak_dps": 16.1282,
+            "seg": 2,
+            "settle5_ms": 923.0,
+            "settle_ms": 923.0,
+            "sp_dps": 132.6202,
+            "t": 0.913,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 208.0,
+            "os_pct": 0.0,
+            "peak_dps": 410.3919,
+            "seg": 0,
+            "settle5_ms": 361.0,
+            "settle_ms": 361.0,
+            "sp_dps": 3732.8125,
+            "t": 1.125,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 254.0,
+            "os_pct": 0.0,
+            "peak_dps": 80.1728,
+            "seg": 3,
+            "settle5_ms": 1073.0,
+            "settle_ms": 1073.0,
+            "sp_dps": 273.7816,
+            "t": 1.404,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 187.0,
+            "os_pct": 0.0,
+            "peak_dps": 16.5264,
+            "seg": 0,
+            "settle5_ms": 521.0,
+            "settle_ms": 521.0,
+            "sp_dps": 110.8125,
+            "t": 1.492,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 48.0,
+            "os_pct": 0.0,
+            "peak_dps": 321.6001,
+            "seg": 1,
+            "settle5_ms": 650.0,
+            "settle_ms": 650.0,
+            "sp_dps": 475.5112,
+            "t": 1.599,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 110.0,
+            "os_pct": 0.0,
+            "peak_dps": 288.0797,
+            "seg": 0,
+            "settle5_ms": 1158.0,
+            "settle_ms": 1158.0,
+            "sp_dps": 796.7404,
+            "t": 1.929,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 172.0,
+            "os_pct": 0.0,
+            "peak_dps": 44.0736,
+            "seg": 0,
+            "settle5_ms": 317.0,
+            "settle_ms": 317.0,
+            "sp_dps": 69.7794,
+            "t": 2.452,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 896.0,
+            "os_pct": 0.0,
+            "peak_dps": 69.1973,
+            "seg": 1,
+            "settle5_ms": 1313.0,
+            "settle_ms": 1313.0,
+            "sp_dps": 390.9323,
+            "t": 2.502,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 1103.0,
+            "os_pct": 0.0,
+            "peak_dps": 185.9787,
+            "seg": 3,
+            "settle5_ms": 1328.0,
+            "settle_ms": 1328.0,
+            "sp_dps": 897.2651,
+            "t": 2.621,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 269.0,
+            "os_pct": 0.0,
+            "peak_dps": 80.1339,
+            "seg": 0,
+            "settle5_ms": 599.0,
+            "settle_ms": 599.0,
+            "sp_dps": 676.08,
+            "t": 2.77,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -19.6295,
+            "seg": 3,
+            "settle5_ms": 1127.0,
+            "settle_ms": 1127.0,
+            "sp_dps": 362.1424,
+            "t": 3.998,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 226.0,
+            "os_pct": 0.0,
+            "peak_dps": 8.4185,
+            "seg": 0,
+            "settle5_ms": 497.0,
+            "settle_ms": 497.0,
+            "sp_dps": 63.9032,
+            "t": 4.052,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 1356.0,
+            "os_pct": 0.0,
+            "peak_dps": 64.0429,
+            "seg": 1,
+            "settle5_ms": 1756.0,
+            "settle_ms": 1756.0,
+            "sp_dps": 524.4426,
+            "t": 4.083,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 173.0,
+            "os_pct": 0.0,
+            "peak_dps": 482.7668,
+            "seg": 0,
+            "settle5_ms": 800.0,
+            "settle_ms": 800.0,
+            "sp_dps": 2297.029,
+            "t": 4.181,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 628.0,
+            "os_pct": 0.0,
+            "peak_dps": 282.5816,
+            "seg": 0,
+            "settle5_ms": 2847.0,
+            "settle_ms": 2847.0,
+            "sp_dps": 1533.6882,
+            "t": 4.55,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 619.8601,
+            "seg": 0,
+            "settle5_ms": 456.0,
+            "settle_ms": 456.0,
+            "sp_dps": 6594.4589,
+            "t": 4.982,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 11.6998,
+            "seg": 3,
+            "settle5_ms": 511.0,
+            "settle_ms": 511.0,
+            "sp_dps": 112.8601,
+            "t": 5.217,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 202.0,
+            "os_pct": 0.0,
+            "peak_dps": 694.4907,
+            "seg": 0,
+            "settle5_ms": 694.0,
+            "settle_ms": 694.0,
+            "sp_dps": 3659.1888,
+            "t": 5.804,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 927.0,
+            "os_pct": 0.0,
+            "peak_dps": 226.2954,
+            "seg": 1,
+            "settle5_ms": 945.0,
+            "settle_ms": 945.0,
+            "sp_dps": 2036.5968,
+            "t": 5.84,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 307.0,
+            "os_pct": 0.0,
+            "peak_dps": 47.8935,
+            "seg": 0,
+            "settle5_ms": 1200.0,
+            "settle_ms": 1200.0,
+            "sp_dps": 233.4574,
+            "t": 7.324,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 151.0,
+            "os_pct": 0.0,
+            "peak_dps": 123.5417,
+            "seg": 0,
+            "settle5_ms": 694.0,
+            "settle_ms": 694.0,
+            "sp_dps": 635.591,
+            "t": 7.398,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 209.0,
+            "os_pct": 0.0,
+            "peak_dps": 17.2128,
+            "seg": 0,
+            "settle5_ms": 816.0,
+            "settle_ms": 816.0,
+            "sp_dps": 135.8254,
+            "t": 8.098,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 41.1871,
+            "seg": 2,
+            "settle5_ms": 513.0,
+            "settle_ms": 513.0,
+            "sp_dps": 2009.7083,
+            "t": 8.469,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 197.0,
+            "os_pct": 0.0,
+            "peak_dps": 526.9258,
+            "seg": 0,
+            "settle5_ms": 828.0,
+            "settle_ms": 828.0,
+            "sp_dps": 2053.0069,
+            "t": 8.829,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 501.0,
+            "os_pct": 0.0,
+            "peak_dps": 172.2334,
+            "seg": 0,
+            "settle5_ms": 1509.0,
+            "settle_ms": 1509.0,
+            "sp_dps": 753.6802,
+            "t": 9.273,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -13.5321,
+            "seg": 2,
+            "settle5_ms": 427.0,
+            "settle_ms": 427.0,
+            "sp_dps": 312.6383,
+            "t": 9.433,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 10.1746,
+            "seg": 0,
+            "settle5_ms": 417.0,
+            "settle_ms": 417.0,
+            "sp_dps": 128.8214,
+            "t": 9.658,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 109.0,
+            "os_pct": 0.0,
+            "peak_dps": 87.25,
+            "seg": 0,
+            "settle5_ms": 500.0,
+            "settle_ms": 500.0,
+            "sp_dps": 509.3187,
+            "t": 10.25,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 474.0,
+            "os_pct": 0.0,
+            "peak_dps": 84.4219,
+            "seg": 0,
+            "settle5_ms": 1188.0,
+            "settle_ms": 1188.0,
+            "sp_dps": 500.2993,
+            "t": 10.81,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 287.0,
+            "os_pct": 0.0,
+            "peak_dps": 214.3871,
+            "seg": 0,
+            "settle5_ms": 721.0,
+            "settle_ms": 721.0,
+            "sp_dps": 1428.322,
+            "t": 10.988,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 164.0,
+            "os_pct": 0.0,
+            "peak_dps": 295.876,
+            "seg": 0,
+            "settle5_ms": 765.0,
+            "settle_ms": 765.0,
+            "sp_dps": 1499.6027,
+            "t": 11.812,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 138.0,
+            "os_pct": 0.0,
+            "peak_dps": 35.2232,
+            "seg": 0,
+            "settle5_ms": 503.0,
+            "settle_ms": 503.0,
+            "sp_dps": 211.689,
+            "t": 12.004,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 567.0,
+            "os_pct": 0.0,
+            "peak_dps": 94.2928,
+            "seg": 0,
+            "settle5_ms": 1468.0,
+            "settle_ms": 1468.0,
+            "sp_dps": 548.3306,
+            "t": 12.774,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 390.0,
+            "os_pct": 10.9654,
+            "peak_dps": 96.7697,
+            "seg": 0,
+            "settle5_ms": 1567.0,
+            "settle_ms": 1542.0,
+            "sp_dps": 87.2071,
+            "t": 13.433,
+            "t90_ms": 1546.0,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 903.0,
+            "os_pct": 0.0,
+            "peak_dps": 293.6781,
+            "seg": 0,
+            "settle5_ms": 2483.0,
+            "settle_ms": 2483.0,
+            "sp_dps": 505.8397,
+            "t": 14.243,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 292.1053,
+            "seg": 0,
+            "settle5_ms": 3026.0,
+            "settle_ms": 3026.0,
+            "sp_dps": 927.7869,
+            "t": 15.001,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 2613.0,
+            "os_pct": 0.0,
+            "peak_dps": 32.5635,
+            "seg": 2,
+            "settle5_ms": 6660.0,
+            "settle_ms": 6660.0,
+            "sp_dps": 130.1639,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 4726.0,
+            "os_pct": 0.0,
+            "peak_dps": 116.8307,
+            "seg": 1,
+            "settle5_ms": 6380.0,
+            "settle_ms": 6380.0,
+            "sp_dps": 518.0975,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.3757,
+            "seg": 3,
+            "settle5_ms": 1549.0,
+            "settle_ms": 1549.0,
+            "sp_dps": 907.2685,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.4335,
+            "seg": 2,
+            "settle5_ms": 1112.0,
+            "settle_ms": 1112.0,
+            "sp_dps": 2497.9328,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 6.5753,
+            "seg": 2,
+            "settle5_ms": 1015.0,
+            "settle_ms": 1015.0,
+            "sp_dps": 708.1606,
+            "t": 1.113,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 56.0,
+            "os_pct": 0.0,
+            "peak_dps": 125.0211,
+            "seg": 3,
+            "settle5_ms": 1552.0,
+            "settle_ms": 1552.0,
+            "sp_dps": 672.8603,
+            "t": 1.682,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 1385.0,
+            "os_pct": 0.0,
+            "peak_dps": 385.5273,
+            "seg": 0,
+            "settle5_ms": 2350.0,
+            "settle_ms": 2350.0,
+            "sp_dps": 989.1423,
+            "t": 1.767,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 155.0,
+            "os_pct": 151.6154,
+            "peak_dps": 177.0852,
+            "seg": 0,
+            "settle5_ms": 423.0,
+            "settle_ms": 423.0,
+            "sp_dps": 70.3793,
+            "t": 1.886,
+            "t90_ms": 370.0,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 146.0,
+            "os_pct": 0.0,
+            "peak_dps": 517.464,
+            "seg": 0,
+            "settle5_ms": 707.0,
+            "settle_ms": 707.0,
+            "sp_dps": 3941.1856,
+            "t": 2.31,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 940.0,
+            "os_pct": 0.0,
+            "peak_dps": 193.5136,
+            "seg": 1,
+            "settle5_ms": 1189.0,
+            "settle_ms": 1189.0,
+            "sp_dps": 1526.333,
+            "t": 2.459,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 7.9498,
+            "seg": 2,
+            "settle5_ms": 107.0,
+            "settle_ms": 107.0,
+            "sp_dps": 60.537,
+            "t": 2.66,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 160.0,
+            "os_pct": 0.0,
+            "peak_dps": 647.0286,
+            "seg": 0,
+            "settle5_ms": 758.0,
+            "settle_ms": 758.0,
+            "sp_dps": 4957.5235,
+            "t": 3.254,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.8547,
+            "seg": 3,
+            "settle5_ms": 669.0,
+            "settle_ms": 669.0,
+            "sp_dps": 186.1119,
+            "t": 3.329,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 1454.0,
+            "os_pct": 0.0,
+            "peak_dps": 364.7203,
+            "seg": 1,
+            "settle5_ms": 1871.0,
+            "settle_ms": 1871.0,
+            "sp_dps": 1322.3039,
+            "t": 4.061,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 190.0,
+            "os_pct": 0.0,
+            "peak_dps": 271.4496,
+            "seg": 0,
+            "settle5_ms": 537.0,
+            "settle_ms": 537.0,
+            "sp_dps": 1798.5174,
+            "t": 4.113,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 226.0,
+            "os_pct": 0.0,
+            "peak_dps": 108.269,
+            "seg": 0,
+            "settle5_ms": 683.0,
+            "settle_ms": 683.0,
+            "sp_dps": 350.2097,
+            "t": 4.165,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 988.0,
+            "os_pct": 0.0,
+            "peak_dps": 566.3264,
+            "seg": 3,
+            "settle5_ms": 1469.0,
+            "settle_ms": 1469.0,
+            "sp_dps": 2007.4574,
+            "t": 4.181,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 474.0,
+            "os_pct": 0.0,
+            "peak_dps": 421.6333,
+            "seg": 0,
+            "settle5_ms": 767.0,
+            "settle_ms": 767.0,
+            "sp_dps": 3209.9015,
+            "t": 4.651,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 135.2954,
+            "seg": 0,
+            "settle5_ms": 1988.0,
+            "settle_ms": 1988.0,
+            "sp_dps": 201.5233,
+            "t": 4.849,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 156.0,
+            "os_pct": 0.0,
+            "peak_dps": 423.6639,
+            "seg": 0,
+            "settle5_ms": 812.0,
+            "settle_ms": 812.0,
+            "sp_dps": 1873.5098,
+            "t": 5.477,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -564.4436,
+            "seg": 3,
+            "settle5_ms": 75.0,
+            "settle_ms": 75.0,
+            "sp_dps": 211.7763,
+            "t": 5.653,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 0.5346,
+            "seg": 1,
+            "settle5_ms": 847.0,
+            "settle_ms": 847.0,
+            "sp_dps": 255.642,
+            "t": 5.938,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 162.0,
+            "os_pct": 0.0,
+            "peak_dps": 8.1343,
+            "seg": 0,
+            "settle5_ms": 347.0,
+            "settle_ms": 347.0,
+            "sp_dps": 65.0612,
+            "t": 6.625,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 498.3638,
+            "seg": 0,
+            "settle5_ms": 512.0,
+            "settle_ms": 512.0,
+            "sp_dps": 2412.597,
+            "t": 6.973,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 242.0,
+            "os_pct": 0.0,
+            "peak_dps": 13.8192,
+            "seg": 0,
+            "settle5_ms": 569.0,
+            "settle_ms": 569.0,
+            "sp_dps": 98.2938,
+            "t": 7.283,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 212.0,
+            "os_pct": 0.0,
+            "peak_dps": 84.3806,
+            "seg": 0,
+            "settle5_ms": 387.0,
+            "settle_ms": 387.0,
+            "sp_dps": 147.9203,
+            "t": 7.486,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 123.1687,
+            "seg": 0,
+            "settle5_ms": 795.0,
+            "settle_ms": 795.0,
+            "sp_dps": 545.0183,
+            "t": 7.874,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 408.57,
+            "peak_dps": 366.3458,
+            "seg": 2,
+            "settle5_ms": 336.0,
+            "settle_ms": 336.0,
+            "sp_dps": 72.0345,
+            "t": 8.381,
+            "t90_ms": 0.0,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 61.0,
+            "os_pct": 67.8129,
+            "peak_dps": 70.3523,
+            "seg": 0,
+            "settle5_ms": 314.0,
+            "settle_ms": 314.0,
+            "sp_dps": 41.9231,
+            "t": 8.851,
+            "t90_ms": 106.0,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 433.0,
+            "os_pct": 0.0,
+            "peak_dps": 356.3889,
+            "seg": 0,
+            "settle5_ms": 1255.0,
+            "settle_ms": 1255.0,
+            "sp_dps": 1562.2087,
+            "t": 9.318,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 374.0,
+            "os_pct": 0.0,
+            "peak_dps": 626.6904,
+            "seg": 0,
+            "settle5_ms": 677.0,
+            "settle_ms": 677.0,
+            "sp_dps": 6121.0467,
+            "t": 9.449,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 99.0,
+            "os_pct": 0.0,
+            "peak_dps": 354.2684,
+            "seg": 0,
+            "settle5_ms": 484.0,
+            "settle_ms": 484.0,
+            "sp_dps": 1796.3404,
+            "t": 10.201,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 207.0,
+            "os_pct": 53.8781,
+            "peak_dps": 386.4302,
+            "seg": 0,
+            "settle5_ms": 594.0,
+            "settle_ms": 594.0,
+            "sp_dps": 251.1275,
+            "t": 10.574,
+            "t90_ms": 559.0,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 73.0,
+            "os_pct": 0.0,
+            "peak_dps": 681.417,
+            "seg": 0,
+            "settle5_ms": 1288.0,
+            "settle_ms": 1288.0,
+            "sp_dps": 2515.8999,
+            "t": 10.686,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 63.0,
+            "os_pct": 0.0,
+            "peak_dps": 677.1175,
+            "seg": 0,
+            "settle5_ms": 520.0,
+            "settle_ms": 520.0,
+            "sp_dps": 6127.1771,
+            "t": 11.169,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 260.0,
+            "os_pct": 0.0,
+            "peak_dps": 39.1909,
+            "seg": 0,
+            "settle5_ms": 819.0,
+            "settle_ms": 819.0,
+            "sp_dps": 242.9544,
+            "t": 11.69,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 178.0,
+            "os_pct": 0.0,
+            "peak_dps": 146.2899,
+            "seg": 0,
+            "settle5_ms": 2313.0,
+            "settle_ms": 2313.0,
+            "sp_dps": 994.3668,
+            "t": 11.975,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 291.0,
+            "os_pct": 0.0,
+            "peak_dps": 200.2963,
+            "seg": 0,
+            "settle5_ms": 1869.0,
+            "settle_ms": 1869.0,
+            "sp_dps": 1369.687,
+            "t": 13.088,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 144.0,
+            "os_pct": 0.0,
+            "peak_dps": 55.2377,
+            "seg": 0,
+            "settle5_ms": 564.0,
+            "settle_ms": 564.0,
+            "sp_dps": 403.7968,
+            "t": 14.437,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 20.0,
+            "os_pct": 0.0,
+            "peak_dps": 81.0999,
+            "seg": 0,
+            "settle5_ms": 799.0,
+            "settle_ms": 799.0,
+            "sp_dps": 106.9636,
+            "t": 14.958,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 116.0,
+            "os_pct": 0.0,
+            "peak_dps": 206.2035,
+            "seg": 0,
+            "settle5_ms": 833.0,
+            "settle_ms": 833.0,
+            "sp_dps": 950.2329,
+            "t": 15.002,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 250.0,
+            "os_pct": 0.0,
+            "peak_dps": 289.0165,
+            "seg": 0,
+            "settle5_ms": 2269.0,
+            "settle_ms": 2269.0,
+            "sp_dps": 1642.3264,
+            "t": 15.758,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 558.0,
+            "os_pct": 0.0,
+            "peak_dps": 216.4079,
+            "seg": 0,
+            "settle5_ms": 741.0,
+            "settle_ms": 741.0,
+            "sp_dps": 1126.938,
+            "t": 15.993,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 0.1788,
+            "seg": 3,
+            "settle5_ms": 346.0,
+            "settle_ms": 346.0,
+            "sp_dps": 42.268,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 4670.0,
+            "os_pct": 0.0,
+            "peak_dps": 23.0507,
+            "seg": 1,
+            "settle5_ms": 5831.0,
+            "settle_ms": 5831.0,
+            "sp_dps": 153.3927,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 0.6961,
+            "seg": 2,
+            "settle5_ms": 769.0,
+            "settle_ms": 769.0,
+            "sp_dps": 78.2096,
+            "t": 0.04,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.0,
+            "seg": 1,
+            "settle5_ms": 472.0,
+            "settle_ms": 472.0,
+            "sp_dps": 108.2063,
+            "t": 0.18,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.5202,
+            "seg": 3,
+            "settle5_ms": 1263.0,
+            "settle_ms": 1263.0,
+            "sp_dps": 123.4566,
+            "t": 0.347,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 0.0006,
+            "seg": 1,
+            "settle5_ms": 398.0,
+            "settle_ms": 398.0,
+            "sp_dps": 409.6107,
+            "t": 0.653,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 211.0,
+            "os_pct": 0.0,
+            "peak_dps": 23.7886,
+            "seg": 0,
+            "settle5_ms": 1513.0,
+            "settle_ms": 1513.0,
+            "sp_dps": 81.6234,
+            "t": 0.752,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 4.3522,
+            "seg": 2,
+            "settle5_ms": 625.0,
+            "settle_ms": 625.0,
+            "sp_dps": 136.0372,
+            "t": 0.842,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 10.8936,
+            "seg": 2,
+            "settle5_ms": 849.0,
+            "settle_ms": 849.0,
+            "sp_dps": 281.9094,
+            "t": 1.918,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 348.0,
+            "os_pct": 0.0,
+            "peak_dps": 78.6293,
+            "seg": 0,
+            "settle5_ms": 732.0,
+            "settle_ms": 732.0,
+            "sp_dps": 451.9959,
+            "t": 2.105,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 218.0,
+            "os_pct": 0.0,
+            "peak_dps": 4.6117,
+            "seg": 0,
+            "settle5_ms": 688.0,
+            "settle_ms": 688.0,
+            "sp_dps": 43.7995,
+            "t": 2.429,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.5768,
+            "seg": 3,
+            "settle5_ms": 2104.0,
+            "settle_ms": 2104.0,
+            "sp_dps": 104.1385,
+            "t": 2.623,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 18.9798,
+            "seg": 0,
+            "settle5_ms": 622.0,
+            "settle_ms": 622.0,
+            "sp_dps": 100.067,
+            "t": 2.838,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 236.0,
+            "os_pct": 0.0,
+            "peak_dps": 7.5413,
+            "seg": 0,
+            "settle5_ms": 463.0,
+            "settle_ms": 463.0,
+            "sp_dps": 62.1168,
+            "t": 3.445,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 114.0,
+            "os_pct": 0.0,
+            "peak_dps": 18.1782,
+            "seg": 0,
+            "settle5_ms": 665.0,
+            "settle_ms": 665.0,
+            "sp_dps": 163.2398,
+            "t": 3.461,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 280.0,
+            "os_pct": 0.0,
+            "peak_dps": 26.1108,
+            "seg": 0,
+            "settle5_ms": 737.0,
+            "settle_ms": 737.0,
+            "sp_dps": 143.6701,
+            "t": 4.2,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 298.0,
+            "os_pct": 0.0,
+            "peak_dps": 41.9703,
+            "seg": 0,
+            "settle5_ms": 592.0,
+            "settle_ms": 592.0,
+            "sp_dps": 241.9971,
+            "t": 4.693,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 928.0,
+            "os_pct": 0.0,
+            "peak_dps": 60.4402,
+            "seg": 1,
+            "settle5_ms": 977.0,
+            "settle_ms": 977.0,
+            "sp_dps": 410.8201,
+            "t": 4.704,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 191.0,
+            "os_pct": 0.0,
+            "peak_dps": 40.7871,
+            "seg": 0,
+            "settle5_ms": 397.0,
+            "settle_ms": 397.0,
+            "sp_dps": 219.527,
+            "t": 5.765,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.4389,
+            "seg": 0,
+            "settle5_ms": 529.0,
+            "settle_ms": 529.0,
+            "sp_dps": 60.4536,
+            "t": 6.353,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 2.4586,
+            "seg": 0,
+            "settle5_ms": 1008.0,
+            "settle_ms": 1008.0,
+            "sp_dps": 46.2118,
+            "t": 6.96,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 334.0,
+            "os_pct": 0.0,
+            "peak_dps": 12.8847,
+            "seg": 0,
+            "settle5_ms": 528.0,
+            "settle_ms": 528.0,
+            "sp_dps": 73.9068,
+            "t": 7.581,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 113.0,
+            "os_pct": 0.0,
+            "peak_dps": 737.6855,
+            "seg": 0,
+            "settle5_ms": 519.0,
+            "settle_ms": 519.0,
+            "sp_dps": 6678.9185,
+            "t": 8.11,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 323.0,
+            "os_pct": 17.2598,
+            "peak_dps": 100.801,
+            "seg": 0,
+            "settle5_ms": 1273.0,
+            "settle_ms": 1273.0,
+            "sp_dps": 85.9639,
+            "t": 8.547,
+            "t90_ms": 1249.0,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.1408,
+            "seg": 2,
+            "settle5_ms": 461.0,
+            "settle_ms": 461.0,
+            "sp_dps": 65.4528,
+            "t": 8.636,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 245.0,
+            "os_pct": 0.0,
+            "peak_dps": 122.5832,
+            "seg": 0,
+            "settle5_ms": 736.0,
+            "settle_ms": 736.0,
+            "sp_dps": 710.7474,
+            "t": 8.937,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 166.4872,
+            "seg": 0,
+            "settle5_ms": 1708.0,
+            "settle_ms": 1708.0,
+            "sp_dps": 572.7293,
+            "t": 9.821,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 201.0,
+            "os_pct": 0.0,
+            "peak_dps": 74.7366,
+            "seg": 0,
+            "settle5_ms": 571.0,
+            "settle_ms": 571.0,
+            "sp_dps": 469.205,
+            "t": 10.158,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 292.0,
+            "os_pct": 0.0,
+            "peak_dps": 15.3003,
+            "seg": 0,
+            "settle5_ms": 597.0,
+            "settle_ms": 597.0,
+            "sp_dps": 100.1609,
+            "t": 11.444,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 96.0,
+            "os_pct": 0.0,
+            "peak_dps": 19.629,
+            "seg": 0,
+            "settle5_ms": 397.0,
+            "settle_ms": 397.0,
+            "sp_dps": 136.1149,
+            "t": 11.53,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 215.0,
+            "os_pct": 0.0,
+            "peak_dps": 37.1002,
+            "seg": 0,
+            "settle5_ms": 693.0,
+            "settle_ms": 693.0,
+            "sp_dps": 309.0698,
+            "t": 12.117,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 318.0,
+            "os_pct": 0.0,
+            "peak_dps": 18.4968,
+            "seg": 0,
+            "settle5_ms": 544.0,
+            "settle_ms": 544.0,
+            "sp_dps": 123.1932,
+            "t": 13.174,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 239.0,
+            "os_pct": 0.0,
+            "peak_dps": 116.4382,
+            "seg": 0,
+            "settle5_ms": 3527.0,
+            "settle_ms": 3527.0,
+            "sp_dps": 414.784,
+            "t": 14.5,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 70.0,
+            "os_pct": 0.0,
+            "peak_dps": 12.7265,
+            "seg": 0,
+            "settle5_ms": 388.0,
+            "settle_ms": 388.0,
+            "sp_dps": 69.9568,
+            "t": 15.245,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 10.1832,
+            "seg": 0,
+            "settle5_ms": 255.0,
+            "settle_ms": 255.0,
+            "sp_dps": 233.8711,
+            "t": 16.479,
+            "t90_ms": null,
+            "zero_crossings": 0
+          }
+        ],
+        "stats": {
+          "latency_ms": {
+            "ci95": [
+              318.115054,
+              652.56129
+            ],
+            "low_sample": false,
+            "max": 4726.0,
+            "mean": 469.182796,
+            "median": 212.0,
+            "n": 93,
+            "p90": 937.6
+          },
+          "os_pct": {
+            "ci95": [
+              0.656486,
+              13.872346
+            ],
+            "low_sample": false,
+            "max": 408.57,
+            "mean": 5.917513,
+            "median": 0.0,
+            "n": 120,
+            "p90": 0.0
+          },
+          "settle_ms": {
+            "ci95": [
+              965.558125,
+              1416.149375
+            ],
+            "low_sample": false,
+            "max": 7887.0,
+            "mean": 1163.108333,
+            "median": 737.0,
+            "n": 120,
+            "p90": 2120.5
+          },
+          "t90_ms": {
+            "ci95": [
+              207.833333,
+              1118.45
+            ],
+            "low_sample": false,
+            "max": 1546.0,
+            "mean": 638.333333,
+            "median": 464.5,
+            "n": 6,
+            "p90": 1397.5
+          }
+        }
+      },
+      "summary": {
+        "available": true,
+        "bottom_sat_frac": 0.0,
+        "current_p99_a": 127.4017,
+        "current_peak_a": 129.97,
+        "has_peak": true,
+        "iterm_near_frac": 0.0,
+        "low_sample": false,
+        "max_peak_ratio": 5876.651,
+        "noise_hf_rms_dps": 1.033486,
+        "overflow_rate": 0.021816,
+        "overflow_rows": 1947,
+        "pidsum_near_frac": 0.005254,
+        "pidsum_near_settle_frac": 0.0,
+        "rebound_ratio_pct": 1.4915,
+        "sag_p99_v": 4.57,
+        "settle_ms": 737.0,
+        "step_os_pct": 0.0,
+        "top_sat_frac": 0.210808,
+        "top_sat_high_frac": 0.750388,
+        "tracking_corr_min": 0.408282,
+        "tracking_rms_dps": 1010.911115,
+        "vbat_min_v": 19.04
+      },
+      "tracking": {
+        "available": true,
+        "axes": {
+          "pitch": {
+            "corr": 0.408282,
+            "p95_abs_dps": 2245.347573,
+            "rms_dps": 1061.828502
+          },
+          "roll": {
+            "corr": 0.595304,
+            "p95_abs_dps": 3124.157623,
+            "rms_dps": 1307.251525
+          },
+          "yaw": {
+            "corr": 0.622862,
+            "p95_abs_dps": 479.675771,
+            "rms_dps": 445.26248
+          }
+        },
+        "overall_rms_dps": 1010.911115
+      }
+    },
+    "train": {
+      "anomalies": [
+        "anomaly_episode_excluded",
+        "overflow_rate",
+        "overflow_rows"
+      ],
+      "available": true,
+      "battery": {
+        "has_ibat": true,
+        "has_vbat": true,
+        "ibat_p99_a": 121.8227,
+        "ibat_peak_a": 129.97,
+        "sag_p99_v": 3.5727,
+        "vbat_min_v": 21.46
+      },
+      "clean_rows": 39274,
+      "duration_s": 39.272,
+      "fs_hz": 1000.0,
+      "iterm": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.0,
+          "roll": 0.0,
+          "yaw": 0.0
+        },
+        "near_frac_max": 0.0
+      },
+      "n_sessions": 1,
+      "overflow": {
+        "available": true,
+        "rate": 0.008242,
+        "rows": 348
+      },
+      "pidsum": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.0,
+          "roll": 0.0,
+          "yaw": 0.0
+        },
+        "near_frac_max": 0.0,
+        "near_settle_frac_max": 0.0
+      },
+      "psd": {
+        "axes": {
+          "pitch": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 5.685249,
+              "0.02-0.04nyq": 0.153864,
+              "0.04-0.08nyq": 0.03522,
+              "0.08-0.16nyq": 0.017015,
+              "0.16-0.3nyq": 0.003446,
+              "0.3-0.6nyq": 0.000802,
+              "0.6-1.0001nyq": 0.000177
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.119749,
+            "hf_rms_dps": 0.000581,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.017564,
+            "peaks": [
+              {
+                "freq_hz": 21.484,
+                "prominence": 5.13,
+                "psd_ratio": 494700.578
+              },
+              {
+                "freq_hz": 41.016,
+                "prominence": 4.353,
+                "psd_ratio": 96428.906
+              },
+              {
+                "freq_hz": 68.359,
+                "prominence": 4.234,
+                "psd_ratio": 14888.462
+              }
+            ]
+          },
+          "roll": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 11.941542,
+              "0.02-0.04nyq": 0.240586,
+              "0.04-0.08nyq": 0.122989,
+              "0.08-0.16nyq": 0.039712,
+              "0.16-0.3nyq": 0.003992,
+              "0.3-0.6nyq": 0.001151,
+              "0.6-1.0001nyq": 0.000202
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.132533,
+            "hf_rms_dps": 0.000826,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.057828,
+            "peaks": [
+              {
+                "freq_hz": 15.625,
+                "prominence": 13.149,
+                "psd_ratio": 11831299.414
+              },
+              {
+                "freq_hz": 39.063,
+                "prominence": 3.689,
+                "psd_ratio": 554256.63
+              },
+              {
+                "freq_hz": 72.266,
+                "prominence": 19.081,
+                "psd_ratio": 49649.736
+              }
+            ]
+          },
+          "yaw": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 4.197908,
+              "0.02-0.04nyq": 0.028286,
+              "0.04-0.08nyq": 0.008634,
+              "0.08-0.16nyq": 0.002264,
+              "0.16-0.3nyq": 0.000502,
+              "0.3-0.6nyq": 0.000141,
+              "0.6-1.0001nyq": 9.3e-05
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.006002,
+            "hf_rms_dps": 0.000119,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.003999,
+            "peaks": [
+              {
+                "freq_hz": 19.531,
+                "prominence": 11.783,
+                "psd_ratio": 514941.518
+              },
+              {
+                "freq_hz": 125.0,
+                "prominence": 6.023,
+                "psd_ratio": 60.73
+              }
+            ]
+          }
+        },
+        "summary": {
+          "available": true,
+          "has_peak": true,
+          "hf_rms_dps": 0.000826,
+          "max_peak_ratio": 11831299.414,
+          "noise_rms_dps": 0.057828
+        }
+      },
+      "release": {
+        "events": [
+          {
+            "axis": "pitch",
+            "rebound_dps": 133.8544,
+            "rebound_ratio_pct": 27.0842,
+            "seg": 0,
+            "settle12_ms": 46.0,
+            "stick_before_us": 155.0,
+            "t": 0.832,
+            "vref_dps": 494.2156,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 260.4477,
+            "rebound_ratio_pct": 287.0792,
+            "seg": 1,
+            "settle12_ms": 350.0,
+            "stick_before_us": 163.0,
+            "t": 1.025,
+            "vref_dps": 90.7233,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 211.5607,
+            "rebound_ratio_pct": 81.1437,
+            "seg": 1,
+            "settle12_ms": 61.0,
+            "stick_before_us": 153.0,
+            "t": 1.457,
+            "vref_dps": 260.7233,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 74.4937,
+            "rebound_ratio_pct": 56.2098,
+            "seg": 0,
+            "settle12_ms": 161.0,
+            "stick_before_us": 150.0,
+            "t": 1.601,
+            "vref_dps": 132.528,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 294.7891,
+            "rebound_ratio_pct": 73.0661,
+            "seg": 1,
+            "settle12_ms": 69.0,
+            "stick_before_us": 222.0,
+            "t": 2.608,
+            "vref_dps": 403.4551,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 229.4908,
+            "rebound_ratio_pct": 70.6797,
+            "seg": 1,
+            "settle12_ms": 66.0,
+            "stick_before_us": 206.0,
+            "t": 3.367,
+            "vref_dps": 324.6912,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 240.4469,
+            "rebound_ratio_pct": 297.3163,
+            "seg": 1,
+            "settle12_ms": 349.0,
+            "stick_before_us": 151.0,
+            "t": 3.92,
+            "vref_dps": 80.8724,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 194.4934,
+            "rebound_ratio_pct": 140.9398,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 157.0,
+            "t": 4.066,
+            "vref_dps": 137.9975,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 79.0401,
+            "rebound_ratio_pct": 32.8722,
+            "seg": 1,
+            "settle12_ms": 309.0,
+            "stick_before_us": 155.0,
+            "t": 4.465,
+            "vref_dps": 240.4469,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 95.0652,
+            "rebound_ratio_pct": 36.6043,
+            "seg": 0,
+            "settle12_ms": 107.0,
+            "stick_before_us": 151.0,
+            "t": 6.204,
+            "vref_dps": 259.7103,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 121.7346,
+            "rebound_ratio_pct": 31.784,
+            "seg": 0,
+            "settle12_ms": 59.0,
+            "stick_before_us": 166.0,
+            "t": 6.654,
+            "vref_dps": 383.0057,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 78.5875,
+            "rebound_ratio_pct": 136.5928,
+            "seg": 1,
+            "settle12_ms": 110.0,
+            "stick_before_us": 151.0,
+            "t": 6.916,
+            "vref_dps": 57.5341,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 129.5738,
+            "rebound_ratio_pct": 106.5083,
+            "seg": 1,
+            "settle12_ms": 96.0,
+            "stick_before_us": 167.0,
+            "t": 7.351,
+            "vref_dps": 121.6561,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 86.4857,
+            "rebound_ratio_pct": 12.4545,
+            "seg": 0,
+            "settle12_ms": 4.0,
+            "stick_before_us": 154.0,
+            "t": 8.233,
+            "vref_dps": 694.414,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 131.2251,
+            "rebound_ratio_pct": 72.2529,
+            "seg": 1,
+            "settle12_ms": 54.0,
+            "stick_before_us": 166.0,
+            "t": 8.512,
+            "vref_dps": 181.619,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 122.9562,
+            "rebound_ratio_pct": 53.6769,
+            "seg": 1,
+            "settle12_ms": 47.0,
+            "stick_before_us": 157.0,
+            "t": 9.928,
+            "vref_dps": 229.0674,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 176.1708,
+            "rebound_ratio_pct": 102.4271,
+            "seg": 1,
+            "settle12_ms": 87.0,
+            "stick_before_us": 164.0,
+            "t": 11.366,
+            "vref_dps": 171.9962,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 454.8597,
+            "rebound_ratio_pct": 69.4326,
+            "seg": 1,
+            "settle12_ms": 114.0,
+            "stick_before_us": 187.0,
+            "t": 13.69,
+            "vref_dps": 655.1102,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 117.6237,
+            "rebound_ratio_pct": 28.2043,
+            "seg": 1,
+            "settle12_ms": 47.0,
+            "stick_before_us": 153.0,
+            "t": 14.714,
+            "vref_dps": 417.0417,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 539.5945,
+            "rebound_ratio_pct": 82.4192,
+            "seg": 1,
+            "settle12_ms": 61.0,
+            "stick_before_us": 167.0,
+            "t": 15.399,
+            "vref_dps": 654.6954,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 476.0122,
+            "rebound_ratio_pct": 79.2857,
+            "seg": 1,
+            "settle12_ms": 56.0,
+            "stick_before_us": 163.0,
+            "t": 15.822,
+            "vref_dps": 600.3755,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 98.5516,
+            "rebound_ratio_pct": 39.9832,
+            "seg": 1,
+            "settle12_ms": 41.0,
+            "stick_before_us": 154.0,
+            "t": 16.669,
+            "vref_dps": 246.4824,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 89.6054,
+            "rebound_ratio_pct": 48.2312,
+            "seg": 1,
+            "settle12_ms": 92.0,
+            "stick_before_us": 154.0,
+            "t": 17.187,
+            "vref_dps": 185.7833,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 86.4525,
+            "rebound_ratio_pct": 75.7873,
+            "seg": 1,
+            "settle12_ms": 106.0,
+            "stick_before_us": 151.0,
+            "t": 18.204,
+            "vref_dps": 114.0725,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 224.2918,
+            "rebound_ratio_pct": 87.5325,
+            "seg": 1,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 18.922,
+            "vref_dps": 256.2382,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 147.21,
+            "rebound_ratio_pct": 51.2986,
+            "seg": 1,
+            "settle12_ms": 58.0,
+            "stick_before_us": 176.0,
+            "t": 19.547,
+            "vref_dps": 286.9671,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 463.4593,
+            "rebound_ratio_pct": 89.7397,
+            "seg": 1,
+            "settle12_ms": 61.0,
+            "stick_before_us": 185.0,
+            "t": 20.011,
+            "vref_dps": 516.4487,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 91.4635,
+            "rebound_ratio_pct": 28.3752,
+            "seg": 1,
+            "settle12_ms": 67.0,
+            "stick_before_us": 152.0,
+            "t": 20.566,
+            "vref_dps": 322.3357,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 110.6026,
+            "rebound_ratio_pct": 85.6211,
+            "seg": 1,
+            "settle12_ms": 60.0,
+            "stick_before_us": 157.0,
+            "t": 21.109,
+            "vref_dps": 129.1768,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 518.4242,
+            "rebound_ratio_pct": 100.0001,
+            "seg": 1,
+            "settle12_ms": 156.0,
+            "stick_before_us": 261.0,
+            "t": 21.644,
+            "vref_dps": 518.4237,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 342.2609,
+            "rebound_ratio_pct": 52.4015,
+            "seg": 1,
+            "settle12_ms": 56.0,
+            "stick_before_us": 167.0,
+            "t": 22.413,
+            "vref_dps": 653.1507,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 135.2983,
+            "rebound_ratio_pct": 97.6976,
+            "seg": 1,
+            "settle12_ms": 82.0,
+            "stick_before_us": 170.0,
+            "t": 23.095,
+            "vref_dps": 138.4868,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 87.0294,
+            "rebound_ratio_pct": 57.6992,
+            "seg": 1,
+            "settle12_ms": 139.0,
+            "stick_before_us": 150.0,
+            "t": 25.589,
+            "vref_dps": 150.8329,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 75.7462,
+            "rebound_ratio_pct": 43.9528,
+            "seg": 1,
+            "settle12_ms": 86.0,
+            "stick_before_us": 150.0,
+            "t": 28.047,
+            "vref_dps": 172.3354,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 45.5954,
+            "rebound_ratio_pct": 6.5545,
+            "seg": 1,
+            "settle12_ms": 54.0,
+            "stick_before_us": 194.0,
+            "t": 1.502,
+            "vref_dps": 695.6338,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 65.1344,
+            "rebound_ratio_pct": 10.3111,
+            "seg": 1,
+            "settle12_ms": 71.0,
+            "stick_before_us": 233.0,
+            "t": 2.679,
+            "vref_dps": 631.6934,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 59.0,
+            "stick_before_us": 153.0,
+            "t": 2.846,
+            "vref_dps": 294.5805,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 29.1538,
+            "rebound_ratio_pct": 7.4957,
+            "seg": 1,
+            "settle12_ms": 61.0,
+            "stick_before_us": 232.0,
+            "t": 3.351,
+            "vref_dps": 388.9392,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 75.9897,
+            "rebound_ratio_pct": 12.3524,
+            "seg": 1,
+            "settle12_ms": 57.0,
+            "stick_before_us": 238.0,
+            "t": 5.389,
+            "vref_dps": 615.1808,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 94.3644,
+            "rebound_ratio_pct": 14.3608,
+            "seg": 1,
+            "settle12_ms": 30.0,
+            "stick_before_us": 222.0,
+            "t": 6.151,
+            "vref_dps": 657.0966,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 573.8946,
+            "rebound_ratio_pct": 377.6292,
+            "seg": 1,
+            "settle12_ms": 56.0,
+            "stick_before_us": 165.0,
+            "t": 6.645,
+            "vref_dps": 151.973,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 14.289,
+            "rebound_ratio_pct": 2.4898,
+            "seg": 1,
+            "settle12_ms": 65.0,
+            "stick_before_us": 186.0,
+            "t": 6.946,
+            "vref_dps": 573.8946,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 94.271,
+            "rebound_ratio_pct": 12.7434,
+            "seg": 1,
+            "settle12_ms": 102.0,
+            "stick_before_us": 198.0,
+            "t": 7.395,
+            "vref_dps": 739.7659,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 462.1277,
+            "rebound_ratio_pct": 67.21,
+            "seg": 1,
+            "settle12_ms": 86.0,
+            "stick_before_us": 265.0,
+            "t": 7.75,
+            "vref_dps": 687.5877,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 5.4723,
+            "rebound_ratio_pct": 0.8155,
+            "seg": 1,
+            "settle12_ms": 55.0,
+            "stick_before_us": 209.0,
+            "t": 8.526,
+            "vref_dps": 671.0373,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 47.0,
+            "stick_before_us": 151.0,
+            "t": 9.545,
+            "vref_dps": 322.8096,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 350.0,
+            "stick_before_us": 154.0,
+            "t": 10.58,
+            "vref_dps": 114.3647,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 119.4159,
+            "rebound_ratio_pct": 49.5071,
+            "seg": 1,
+            "settle12_ms": 151.0,
+            "stick_before_us": 150.0,
+            "t": 11.154,
+            "vref_dps": 241.2095,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 51.0,
+            "stick_before_us": 220.0,
+            "t": 11.879,
+            "vref_dps": 669.9412,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 207.3162,
+            "rebound_ratio_pct": 39.021,
+            "seg": 1,
+            "settle12_ms": 19.0,
+            "stick_before_us": 153.0,
+            "t": 12.588,
+            "vref_dps": 531.294,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 29.9491,
+            "rebound_ratio_pct": 4.3731,
+            "seg": 1,
+            "settle12_ms": 93.0,
+            "stick_before_us": 157.0,
+            "t": 13.697,
+            "vref_dps": 684.8542,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 14.6918,
+            "rebound_ratio_pct": 4.905,
+            "seg": 1,
+            "settle12_ms": 194.0,
+            "stick_before_us": 150.0,
+            "t": 14.58,
+            "vref_dps": 299.5269,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.3375,
+            "rebound_ratio_pct": 1.8747,
+            "seg": 1,
+            "settle12_ms": 165.0,
+            "stick_before_us": 151.0,
+            "t": 16.611,
+            "vref_dps": 178.0306,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.2194,
+            "rebound_ratio_pct": 1.5461,
+            "seg": 1,
+            "settle12_ms": 70.0,
+            "stick_before_us": 159.0,
+            "t": 17.771,
+            "vref_dps": 208.226,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 191.9569,
+            "rebound_ratio_pct": 45.1527,
+            "seg": 1,
+            "settle12_ms": 24.0,
+            "stick_before_us": 151.0,
+            "t": 18.788,
+            "vref_dps": 425.1284,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 349.0,
+            "stick_before_us": 157.0,
+            "t": 19.079,
+            "vref_dps": 191.9569,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 45.5427,
+            "rebound_ratio_pct": 75.4382,
+            "seg": 1,
+            "settle12_ms": 263.0,
+            "stick_before_us": 153.0,
+            "t": 19.808,
+            "vref_dps": 60.3708,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 349.0,
+            "stick_before_us": 153.0,
+            "t": 20.433,
+            "vref_dps": 199.7686,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 44.2828,
+            "rebound_ratio_pct": 13.2087,
+            "seg": 1,
+            "settle12_ms": 116.0,
+            "stick_before_us": 172.0,
+            "t": 20.858,
+            "vref_dps": 335.2548,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 22.0434,
+            "rebound_ratio_pct": 15.4944,
+            "seg": 1,
+            "settle12_ms": 111.0,
+            "stick_before_us": 165.0,
+            "t": 22.198,
+            "vref_dps": 142.2666,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 581.1901,
+            "rebound_ratio_pct": 85.0093,
+            "seg": 1,
+            "settle12_ms": 38.0,
+            "stick_before_us": 170.0,
+            "t": 23.172,
+            "vref_dps": 683.6785,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.7935,
+            "rebound_ratio_pct": 0.1236,
+            "seg": 1,
+            "settle12_ms": 45.0,
+            "stick_before_us": 154.0,
+            "t": 23.701,
+            "vref_dps": 641.9476,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 50.3882,
+            "rebound_ratio_pct": 51.6267,
+            "seg": 1,
+            "settle12_ms": 64.0,
+            "stick_before_us": 160.0,
+            "t": 24.137,
+            "vref_dps": 97.6011,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 1.8529,
+            "rebound_ratio_pct": 0.5316,
+            "seg": 1,
+            "settle12_ms": 93.0,
+            "stick_before_us": 150.0,
+            "t": 25.623,
+            "vref_dps": 348.5428,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 4.4244,
+            "rebound_ratio_pct": 2.9417,
+            "seg": 1,
+            "settle12_ms": 134.0,
+            "stick_before_us": 151.0,
+            "t": 26.485,
+            "vref_dps": 150.4043,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 10.8071,
+            "rebound_ratio_pct": 5.4159,
+            "seg": 1,
+            "settle12_ms": 78.0,
+            "stick_before_us": 154.0,
+            "t": 28.018,
+            "vref_dps": 199.5457,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 256.6702,
+            "rebound_ratio_pct": 118.3654,
+            "seg": 1,
+            "settle12_ms": 57.0,
+            "stick_before_us": 157.0,
+            "t": 28.606,
+            "vref_dps": 216.8456,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 66.0,
+            "stick_before_us": 151.0,
+            "t": 29.24,
+            "vref_dps": 367.2012,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 7.3339,
+            "rebound_ratio_pct": 1.3191,
+            "seg": 1,
+            "settle12_ms": 199.0,
+            "stick_before_us": 199.0,
+            "t": 11.864,
+            "vref_dps": 555.9902,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 1.5241,
+            "rebound_ratio_pct": 1.5229,
+            "seg": 1,
+            "settle12_ms": 282.0,
+            "stick_before_us": 153.0,
+            "t": 28.68,
+            "vref_dps": 100.074,
+            "zero_crossings": 1
+          }
+        ],
+        "stats": {
+          "rebound_dps": {
+            "ci95": [
+              105.365675,
+              178.325249
+            ],
+            "low_sample": false,
+            "max": 581.1901,
+            "mean": 139.656199,
+            "median": 90.53445,
+            "n": 70,
+            "p90": 455.5865
+          },
+          "rebound_ratio_pct": {
+            "ci95": [
+              38.664898,
+              70.428691
+            ],
+            "low_sample": false,
+            "max": 377.6292,
+            "mean": 53.795617,
+            "median": 39.5021,
+            "n": 70,
+            "p90": 102.83522
+          },
+          "settle12_ms": {
+            "ci95": [
+              93.326786,
+              137.243929
+            ],
+            "low_sample": false,
+            "max": 350.0,
+            "mean": 115.142857,
+            "median": 70.5,
+            "n": 70,
+            "p90": 313.0
+          }
+        }
+      },
+      "saturation": {
+        "bottom_sat_frac": 0.0,
+        "top_sat_frac": 0.107552,
+        "top_sat_high_frac": 0.542716
+      },
+      "step": {
+        "events": [
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 2315.0,
+            "os_pct": 0.0,
+            "peak_dps": 655.1102,
+            "seg": 1,
+            "settle5_ms": 29803.0,
+            "settle_ms": 29803.0,
+            "sp_dps": 3183.9641,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.3065,
+            "seg": 0,
+            "settle5_ms": 528.0,
+            "settle_ms": 528.0,
+            "sp_dps": 2847.8925,
+            "t": 0.493,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.1942,
+            "seg": 0,
+            "settle5_ms": 741.0,
+            "settle_ms": 741.0,
+            "sp_dps": 791.1199,
+            "t": 1.149,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 6.6927,
+            "seg": 0,
+            "settle5_ms": 909.0,
+            "settle_ms": 909.0,
+            "sp_dps": 309.453,
+            "t": 2.008,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 20.6964,
+            "seg": 0,
+            "settle5_ms": 3326.0,
+            "settle_ms": 3326.0,
+            "sp_dps": 1643.9418,
+            "t": 3.052,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -5.1205,
+            "seg": 0,
+            "settle5_ms": 674.0,
+            "settle_ms": 674.0,
+            "sp_dps": 1074.2706,
+            "t": 6.379,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 23.8706,
+            "seg": 0,
+            "settle5_ms": 1348.0,
+            "settle_ms": 1348.0,
+            "sp_dps": 3298.0315,
+            "t": 7.054,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 45.0001,
+            "seg": 1,
+            "settle5_ms": 197.0,
+            "settle_ms": 197.0,
+            "sp_dps": 862.0808,
+            "t": 30.673,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 971.0,
+            "os_pct": 87.0085,
+            "peak_dps": 739.7659,
+            "seg": 1,
+            "settle5_ms": 28408.0,
+            "settle_ms": 28408.0,
+            "sp_dps": 395.5788,
+            "t": 0.0,
+            "t90_ms": 1009.0,
+            "zero_crossings": 16
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 146.0,
+            "os_pct": 0.0,
+            "peak_dps": 7.912,
+            "seg": 0,
+            "settle5_ms": 311.0,
+            "settle_ms": 311.0,
+            "sp_dps": 57.8871,
+            "t": 0.523,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 853.0,
+            "os_pct": 0.0,
+            "peak_dps": 294.5805,
+            "seg": 0,
+            "settle5_ms": 2844.0,
+            "settle_ms": 2844.0,
+            "sp_dps": 728.5863,
+            "t": 1.336,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 625.0,
+            "os_pct": 0.0,
+            "peak_dps": 29.8752,
+            "seg": 0,
+            "settle5_ms": 1653.0,
+            "settle_ms": 1653.0,
+            "sp_dps": 192.0712,
+            "t": 4.873,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 307.0,
+            "os_pct": 0.0,
+            "peak_dps": 36.7444,
+            "seg": 0,
+            "settle5_ms": 1049.0,
+            "settle_ms": 1049.0,
+            "sp_dps": 241.0075,
+            "t": 7.241,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -116.0079,
+            "seg": 1,
+            "settle5_ms": 150.0,
+            "settle_ms": 150.0,
+            "sp_dps": 6528.6424,
+            "t": 30.72,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 1252.0,
+            "os_pct": 0.0,
+            "peak_dps": 30.0081,
+            "seg": 1,
+            "settle5_ms": 24781.0,
+            "settle_ms": 24781.0,
+            "sp_dps": 134.1614,
+            "t": 0.0,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 4.0416,
+            "seg": 0,
+            "settle5_ms": 324.0,
+            "settle_ms": 324.0,
+            "sp_dps": 352.1733,
+            "t": 0.341,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.5317,
+            "seg": 0,
+            "settle5_ms": 1082.0,
+            "settle_ms": 1082.0,
+            "sp_dps": 213.7023,
+            "t": 0.666,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.5157,
+            "seg": 0,
+            "settle5_ms": 480.0,
+            "settle_ms": 480.0,
+            "sp_dps": 132.6797,
+            "t": 2.411,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.2974,
+            "seg": 0,
+            "settle5_ms": 313.0,
+            "settle_ms": 313.0,
+            "sp_dps": 53.4062,
+            "t": 3.512,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 2.3589,
+            "seg": 0,
+            "settle5_ms": 353.0,
+            "settle_ms": 353.0,
+            "sp_dps": 145.581,
+            "t": 3.826,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 6.1478,
+            "seg": 0,
+            "settle5_ms": 866.0,
+            "settle_ms": 866.0,
+            "sp_dps": 88.3177,
+            "t": 4.203,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -0.8697,
+            "seg": 0,
+            "settle5_ms": 442.0,
+            "settle_ms": 442.0,
+            "sp_dps": 68.5026,
+            "t": 5.815,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 1.1402,
+            "seg": 0,
+            "settle5_ms": 812.0,
+            "settle_ms": 812.0,
+            "sp_dps": 98.5844,
+            "t": 6.258,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.1942,
+            "seg": 0,
+            "settle5_ms": 679.0,
+            "settle_ms": 679.0,
+            "sp_dps": 174.9488,
+            "t": 7.21,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.3507,
+            "seg": 0,
+            "settle5_ms": 416.0,
+            "settle_ms": 416.0,
+            "sp_dps": 141.8321,
+            "t": 7.986,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 7.4823,
+            "seg": 1,
+            "settle5_ms": 336.0,
+            "settle_ms": 336.0,
+            "sp_dps": 276.7011,
+            "t": 30.448,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -7.4914,
+            "seg": 1,
+            "settle5_ms": 85.0,
+            "settle_ms": 85.0,
+            "sp_dps": 120.7093,
+            "t": 30.785,
+            "t90_ms": null,
+            "zero_crossings": 0
+          }
+        ],
+        "stats": {
+          "latency_ms": {
+            "ci95": [
+              496.114286,
+              1443.096429
+            ],
+            "low_sample": false,
+            "max": 2315.0,
+            "mean": 924.142857,
+            "median": 853.0,
+            "n": 7,
+            "p90": 1677.2
+          },
+          "os_pct": {
+            "ci95": [
+              0.0,
+              9.667611
+            ],
+            "low_sample": false,
+            "max": 87.0085,
+            "mean": 3.222537,
+            "median": 0.0,
+            "n": 27,
+            "p90": 0.0
+          },
+          "settle_ms": {
+            "ci95": [
+              807.97963,
+              7182.925
+            ],
+            "low_sample": false,
+            "max": 29803.0,
+            "mean": 3811.481481,
+            "median": 679.0,
+            "n": 27,
+            "p90": 11908.0
+          },
+          "t90_ms": {
+            "ci95": [
+              1009.0,
+              1009.0
+            ],
+            "low_sample": true,
+            "max": 1009.0,
+            "mean": 1009.0,
+            "median": 1009.0,
+            "n": 1,
+            "p90": 1009.0
+          }
+        }
+      },
+      "summary": {
+        "available": true,
+        "bottom_sat_frac": 0.0,
+        "current_p99_a": 121.8227,
+        "current_peak_a": 129.97,
+        "has_peak": true,
+        "iterm_near_frac": 0.0,
+        "low_sample": false,
+        "max_peak_ratio": 11831299.414,
+        "noise_hf_rms_dps": 0.000826,
+        "overflow_rate": 0.008242,
+        "overflow_rows": 348,
+        "pidsum_near_frac": 0.0,
+        "pidsum_near_settle_frac": 0.0,
+        "rebound_ratio_pct": 39.5021,
+        "sag_p99_v": 3.5727,
+        "settle_ms": 679.0,
+        "step_os_pct": 0.0,
+        "top_sat_frac": 0.107552,
+        "top_sat_high_frac": 0.542716,
+        "tracking_corr_min": -0.100567,
+        "tracking_rms_dps": 1954.507749,
+        "vbat_min_v": 21.46
+      },
+      "tracking": {
+        "available": true,
+        "axes": {
+          "pitch": {
+            "corr": -0.070279,
+            "p95_abs_dps": 5908.648345,
+            "rms_dps": 3318.036669
+          },
+          "roll": {
+            "corr": 0.019886,
+            "p95_abs_dps": 1055.775109,
+            "rms_dps": 655.640541
+          },
+          "yaw": {
+            "corr": -0.100567,
+            "p95_abs_dps": 233.405505,
+            "rms_dps": 145.154284
+          }
+        },
+        "overall_rms_dps": 1954.507749
+      }
+    },
+    "validation": {
+      "anomalies": [
+        "anomaly_episode_excluded",
+        "overflow_rows"
+      ],
+      "available": true,
+      "battery": {
+        "has_ibat": true,
+        "has_vbat": true,
+        "ibat_p99_a": 113.2413,
+        "ibat_peak_a": 117.37,
+        "sag_p99_v": 4.58,
+        "vbat_min_v": 17.96
+      },
+      "clean_rows": 29088,
+      "duration_s": 29.086,
+      "fs_hz": 1000.0,
+      "iterm": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.0,
+          "roll": 0.0,
+          "yaw": 0.0
+        },
+        "near_frac_max": 0.0
+      },
+      "n_sessions": 1,
+      "overflow": {
+        "available": true,
+        "rate": 0.002611,
+        "rows": 82
+      },
+      "pidsum": {
+        "available": true,
+        "near_frac": {
+          "pitch": 0.007357,
+          "roll": 0.000516,
+          "yaw": 0.0
+        },
+        "near_frac_max": 0.007357,
+        "near_settle_frac_max": 0.0
+      },
+      "psd": {
+        "axes": {
+          "pitch": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 23.422693,
+              "0.02-0.04nyq": 0.913567,
+              "0.04-0.08nyq": 0.338843,
+              "0.08-0.16nyq": 0.078575,
+              "0.16-0.3nyq": 0.010858,
+              "0.3-0.6nyq": 0.001646,
+              "0.6-1.0001nyq": 0.000255
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.092675,
+            "hf_rms_dps": 0.001178,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.155634,
+            "peaks": [
+              {
+                "freq_hz": 23.437,
+                "prominence": 31.269,
+                "psd_ratio": 25367404.319
+              },
+              {
+                "freq_hz": 66.406,
+                "prominence": 17.949,
+                "psd_ratio": 349302.426
+              },
+              {
+                "freq_hz": 183.594,
+                "prominence": 11.002,
+                "psd_ratio": 104.795
+              }
+            ]
+          },
+          "roll": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 0.23216,
+              "0.02-0.04nyq": 0.06913,
+              "0.04-0.08nyq": 0.029912,
+              "0.08-0.16nyq": 0.006288,
+              "0.16-0.3nyq": 0.001737,
+              "0.3-0.6nyq": 0.000814,
+              "0.6-1.0001nyq": 0.000265
+            },
+            "has_peak": true,
+            "hf_d2_rms_dps": 0.090238,
+            "hf_rms_dps": 0.000605,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.013697,
+            "peaks": [
+              {
+                "freq_hz": 70.312,
+                "prominence": 5.272,
+                "psd_ratio": 767.982
+              },
+              {
+                "freq_hz": 121.094,
+                "prominence": 6.468,
+                "psd_ratio": 83.823
+              },
+              {
+                "freq_hz": 171.875,
+                "prominence": 11.906,
+                "psd_ratio": 27.547
+              }
+            ]
+          },
+          "yaw": {
+            "available": true,
+            "bands_rms_dps": {
+              "0.002-0.02nyq": 0.184891,
+              "0.02-0.04nyq": 0.017532,
+              "0.04-0.08nyq": 0.001934,
+              "0.08-0.16nyq": 0.000775,
+              "0.16-0.3nyq": 0.000319,
+              "0.3-0.6nyq": 0.000135,
+              "0.6-1.0001nyq": 8.7e-05
+            },
+            "has_peak": false,
+            "hf_d2_rms_dps": 0.003629,
+            "hf_rms_dps": 0.000114,
+            "noise_floor_dps2_per_hz": 0.0,
+            "noise_rms_dps": 0.000945,
+            "peaks": []
+          }
+        },
+        "summary": {
+          "available": true,
+          "has_peak": true,
+          "hf_rms_dps": 0.001178,
+          "max_peak_ratio": 25367404.319,
+          "noise_rms_dps": 0.155634
+        }
+      },
+      "release": {
+        "events": [
+          {
+            "axis": "pitch",
+            "rebound_dps": 6.9357,
+            "rebound_ratio_pct": 2.5278,
+            "seg": 1,
+            "settle12_ms": 63.0,
+            "stick_before_us": 155.0,
+            "t": 0.876,
+            "vref_dps": 274.37,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 9.9173,
+            "rebound_ratio_pct": 3.2277,
+            "seg": 0,
+            "settle12_ms": 55.0,
+            "stick_before_us": 174.0,
+            "t": 0.997,
+            "vref_dps": 307.2606,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 30.204,
+            "rebound_ratio_pct": 9.4771,
+            "seg": 1,
+            "settle12_ms": 61.0,
+            "stick_before_us": 165.0,
+            "t": 1.815,
+            "vref_dps": 318.7055,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 346.0,
+            "stick_before_us": 156.0,
+            "t": 3.073,
+            "vref_dps": 85.0779,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 16.4147,
+            "rebound_ratio_pct": 73.811,
+            "seg": 1,
+            "settle12_ms": 39.0,
+            "stick_before_us": 153.0,
+            "t": 3.548,
+            "vref_dps": 22.2388,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 2.9989,
+            "rebound_ratio_pct": 2.5665,
+            "seg": 0,
+            "settle12_ms": 166.0,
+            "stick_before_us": 152.0,
+            "t": 4.098,
+            "vref_dps": 116.8473,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 3.0309,
+            "rebound_ratio_pct": 3.8704,
+            "seg": 0,
+            "settle12_ms": 159.0,
+            "stick_before_us": 150.0,
+            "t": 8.485,
+            "vref_dps": 78.3107,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 6.4418,
+            "rebound_ratio_pct": 3.9574,
+            "seg": 0,
+            "settle12_ms": 65.0,
+            "stick_before_us": 150.0,
+            "t": 12.829,
+            "vref_dps": 162.7785,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 26.1143,
+            "rebound_ratio_pct": 6.1804,
+            "seg": 0,
+            "settle12_ms": 37.0,
+            "stick_before_us": 153.0,
+            "t": 14.169,
+            "vref_dps": 422.5363,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 94.1301,
+            "rebound_ratio_pct": 20.8693,
+            "seg": 0,
+            "settle12_ms": 41.0,
+            "stick_before_us": 168.0,
+            "t": 16.145,
+            "vref_dps": 451.045,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 176.5363,
+            "rebound_ratio_pct": 28.1567,
+            "seg": 0,
+            "settle12_ms": 89.0,
+            "stick_before_us": 161.0,
+            "t": 17.394,
+            "vref_dps": 626.9791,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 217.3028,
+            "rebound_ratio_pct": 59.4862,
+            "seg": 0,
+            "settle12_ms": 60.0,
+            "stick_before_us": 181.0,
+            "t": 18.636,
+            "vref_dps": 365.2996,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 131.3013,
+            "rebound_ratio_pct": 32.0208,
+            "seg": 0,
+            "settle12_ms": 61.0,
+            "stick_before_us": 151.0,
+            "t": 19.328,
+            "vref_dps": 410.0504,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 25.8083,
+            "rebound_ratio_pct": 15.5482,
+            "seg": 0,
+            "settle12_ms": 70.0,
+            "stick_before_us": 163.0,
+            "t": 20.011,
+            "vref_dps": 165.9887,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 5.9588,
+            "rebound_ratio_pct": 0.8804,
+            "seg": 0,
+            "settle12_ms": 55.0,
+            "stick_before_us": 202.0,
+            "t": 21.016,
+            "vref_dps": 676.8138,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 563.3722,
+            "rebound_ratio_pct": 269.3507,
+            "seg": 0,
+            "settle12_ms": 53.0,
+            "stick_before_us": 162.0,
+            "t": 22.078,
+            "vref_dps": 209.1594,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 478.5217,
+            "rebound_ratio_pct": 84.9388,
+            "seg": 0,
+            "settle12_ms": 30.0,
+            "stick_before_us": 167.0,
+            "t": 22.603,
+            "vref_dps": 563.3722,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 151.0,
+            "t": 23.4,
+            "vref_dps": 178.9657,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "rebound_dps": 2.6092,
+            "rebound_ratio_pct": 1.2847,
+            "seg": 0,
+            "settle12_ms": 130.0,
+            "stick_before_us": 152.0,
+            "t": 24.331,
+            "vref_dps": 203.1004,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 10.6519,
+            "rebound_ratio_pct": 1.9871,
+            "seg": 1,
+            "settle12_ms": 45.0,
+            "stick_before_us": 171.0,
+            "t": 1.292,
+            "vref_dps": 536.0479,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 2.042,
+            "vref_dps": 192.2674,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 1,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 2.558,
+            "vref_dps": 88.1186,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 153.0,
+            "t": 3.287,
+            "vref_dps": 124.8303,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 151.0,
+            "t": 4.291,
+            "vref_dps": 103.7432,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 192.9412,
+            "rebound_ratio_pct": 43.055,
+            "seg": 0,
+            "settle12_ms": 34.0,
+            "stick_before_us": 154.0,
+            "t": 8.636,
+            "vref_dps": 448.1269,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 151.0,
+            "t": 11.426,
+            "vref_dps": 113.425,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 0.0,
+            "rebound_ratio_pct": 0.0,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 153.0,
+            "t": 13.435,
+            "vref_dps": 315.062,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 25.8335,
+            "rebound_ratio_pct": 7.0972,
+            "seg": 0,
+            "settle12_ms": 25.0,
+            "stick_before_us": 155.0,
+            "t": 13.963,
+            "vref_dps": 363.9955,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 3.7867,
+            "rebound_ratio_pct": 1.3688,
+            "seg": 0,
+            "settle12_ms": 147.0,
+            "stick_before_us": 151.0,
+            "t": 15.065,
+            "vref_dps": 276.6481,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 60.2734,
+            "rebound_ratio_pct": 11.4054,
+            "seg": 0,
+            "settle12_ms": 16.0,
+            "stick_before_us": 152.0,
+            "t": 16.102,
+            "vref_dps": 528.4625,
+            "zero_crossings": 3
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 632.4113,
+            "rebound_ratio_pct": 114.3274,
+            "seg": 0,
+            "settle12_ms": 59.0,
+            "stick_before_us": 198.0,
+            "t": 19.416,
+            "vref_dps": 553.1581,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 70.9156,
+            "rebound_ratio_pct": 8.9293,
+            "seg": 0,
+            "settle12_ms": 65.0,
+            "stick_before_us": 169.0,
+            "t": 20.071,
+            "vref_dps": 794.1917,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 77.4954,
+            "rebound_ratio_pct": 11.9327,
+            "seg": 0,
+            "settle12_ms": 61.0,
+            "stick_before_us": 198.0,
+            "t": 21.299,
+            "vref_dps": 649.4368,
+            "zero_crossings": 2
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 46.3334,
+            "rebound_ratio_pct": 53.4856,
+            "seg": 0,
+            "settle12_ms": 240.0,
+            "stick_before_us": 150.0,
+            "t": 21.944,
+            "vref_dps": 86.6278,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "roll",
+            "rebound_dps": 4.5762,
+            "rebound_ratio_pct": 0.6772,
+            "seg": 0,
+            "settle12_ms": 18.0,
+            "stick_before_us": 154.0,
+            "t": 24.477,
+            "vref_dps": 675.7063,
+            "zero_crossings": 1
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 133.4333,
+            "rebound_ratio_pct": 100.9344,
+            "seg": 0,
+            "settle12_ms": 206.0,
+            "stick_before_us": 153.0,
+            "t": 9.154,
+            "vref_dps": 132.198,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 93.6368,
+            "rebound_ratio_pct": 96.1878,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 150.0,
+            "t": 18.155,
+            "vref_dps": 97.3478,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 78.9622,
+            "rebound_ratio_pct": 99.9456,
+            "seg": 0,
+            "settle12_ms": 350.0,
+            "stick_before_us": 150.0,
+            "t": 18.546,
+            "vref_dps": 79.0052,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "rebound_dps": 103.2779,
+            "rebound_ratio_pct": 105.1356,
+            "seg": 0,
+            "settle12_ms": 349.0,
+            "stick_before_us": 154.0,
+            "t": 19.082,
+            "vref_dps": 98.233,
+            "zero_crossings": 0
+          }
+        ],
+        "stats": {
+          "rebound_dps": {
+            "ci95": [
+              42.05079,
+              133.927898
+            ],
+            "low_sample": false,
+            "max": 632.4113,
+            "mean": 85.439156,
+            "median": 25.8083,
+            "n": 39,
+            "p90": 197.81352
+          },
+          "rebound_ratio_pct": {
+            "ci95": [
+              17.649876,
+              50.586966
+            ],
+            "low_sample": false,
+            "max": 269.3507,
+            "mean": 32.682646,
+            "median": 7.0972,
+            "n": 39,
+            "p90": 100.14336
+          },
+          "settle12_ms": {
+            "ci95": [
+              113.591026,
+              197.538462
+            ],
+            "low_sample": false,
+            "max": 350.0,
+            "mean": 153.589744,
+            "median": 65.0,
+            "n": 39,
+            "p90": 349.2
+          }
+        }
+      },
+      "saturation": {
+        "bottom_sat_frac": 0.0,
+        "top_sat_frac": 0.287507,
+        "top_sat_high_frac": 0.781734
+      },
+      "step": {
+        "events": [
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 224.0,
+            "os_pct": 0.0,
+            "peak_dps": 274.37,
+            "seg": 1,
+            "settle5_ms": 829.0,
+            "settle_ms": 829.0,
+            "sp_dps": 1754.9707,
+            "t": 0.234,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 151.0,
+            "os_pct": 0.0,
+            "peak_dps": 307.2606,
+            "seg": 0,
+            "settle5_ms": 592.0,
+            "settle_ms": 592.0,
+            "sp_dps": 1805.9825,
+            "t": 0.58,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 219.0,
+            "os_pct": 0.0,
+            "peak_dps": 318.7055,
+            "seg": 1,
+            "settle5_ms": 745.0,
+            "settle_ms": 745.0,
+            "sp_dps": 1874.9012,
+            "t": 1.258,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 222.0,
+            "os_pct": 0.0,
+            "peak_dps": 61.4148,
+            "seg": 0,
+            "settle5_ms": 972.0,
+            "settle_ms": 972.0,
+            "sp_dps": 104.1812,
+            "t": 1.616,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 35.4162,
+            "seg": 1,
+            "settle5_ms": 404.0,
+            "settle_ms": 404.0,
+            "sp_dps": 65.0194,
+            "t": 2.004,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 232.0,
+            "os_pct": 0.0,
+            "peak_dps": 85.0779,
+            "seg": 0,
+            "settle5_ms": 1055.0,
+            "settle_ms": 1055.0,
+            "sp_dps": 459.7122,
+            "t": 2.589,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -15.6521,
+            "seg": 1,
+            "settle5_ms": 772.0,
+            "settle_ms": 772.0,
+            "sp_dps": 992.2164,
+            "t": 2.815,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 116.8473,
+            "seg": 0,
+            "settle5_ms": 791.0,
+            "settle_ms": 791.0,
+            "sp_dps": 729.0646,
+            "t": 3.645,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 423.0,
+            "os_pct": 0.0,
+            "peak_dps": 78.3107,
+            "seg": 0,
+            "settle5_ms": 4315.0,
+            "settle_ms": 4315.0,
+            "sp_dps": 321.5912,
+            "t": 4.437,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 150.0,
+            "os_pct": 0.0,
+            "peak_dps": 58.3454,
+            "seg": 0,
+            "settle5_ms": 494.0,
+            "settle_ms": 494.0,
+            "sp_dps": 96.3959,
+            "t": 8.966,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 151.0,
+            "os_pct": 0.0,
+            "peak_dps": 26.2294,
+            "seg": 0,
+            "settle5_ms": 436.0,
+            "settle_ms": 436.0,
+            "sp_dps": 177.5668,
+            "t": 9.461,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 522.0,
+            "os_pct": 0.0,
+            "peak_dps": 174.3001,
+            "seg": 0,
+            "settle5_ms": 3072.0,
+            "settle_ms": 3072.0,
+            "sp_dps": 1191.2108,
+            "t": 9.984,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 707.0,
+            "os_pct": 0.0,
+            "peak_dps": 422.5363,
+            "seg": 0,
+            "settle5_ms": 1412.0,
+            "settle_ms": 1412.0,
+            "sp_dps": 1217.5899,
+            "t": 13.057,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 102.0,
+            "os_pct": 0.0,
+            "peak_dps": 61.1684,
+            "seg": 0,
+            "settle5_ms": 1099.0,
+            "settle_ms": 1099.0,
+            "sp_dps": 413.9565,
+            "t": 14.47,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 321.0,
+            "os_pct": 0.0,
+            "peak_dps": 451.045,
+            "seg": 0,
+            "settle5_ms": 834.0,
+            "settle_ms": 834.0,
+            "sp_dps": 1511.9026,
+            "t": 15.57,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 626.9791,
+            "seg": 0,
+            "settle5_ms": 637.0,
+            "settle_ms": 637.0,
+            "sp_dps": 6284.5696,
+            "t": 16.867,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 194.0,
+            "os_pct": 0.0,
+            "peak_dps": 365.2996,
+            "seg": 0,
+            "settle5_ms": 1060.0,
+            "settle_ms": 1060.0,
+            "sp_dps": 2236.9285,
+            "t": 17.748,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 328.0,
+            "os_pct": 0.0,
+            "peak_dps": 410.0504,
+            "seg": 0,
+            "settle5_ms": 648.0,
+            "settle_ms": 648.0,
+            "sp_dps": 2939.9198,
+            "t": 18.809,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 276.0,
+            "os_pct": 0.0,
+            "peak_dps": 165.9887,
+            "seg": 0,
+            "settle5_ms": 664.0,
+            "settle_ms": 664.0,
+            "sp_dps": 941.5446,
+            "t": 19.493,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 195.0,
+            "os_pct": 0.0,
+            "peak_dps": 676.8138,
+            "seg": 0,
+            "settle5_ms": 889.0,
+            "settle_ms": 889.0,
+            "sp_dps": 4687.8656,
+            "t": 20.24,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 182.0,
+            "os_pct": 0.0,
+            "peak_dps": 602.9751,
+            "seg": 0,
+            "settle5_ms": 908.0,
+            "settle_ms": 908.0,
+            "sp_dps": 2472.9256,
+            "t": 21.328,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": -1,
+            "latency_ms": 56.0,
+            "os_pct": 0.0,
+            "peak_dps": 563.3722,
+            "seg": 0,
+            "settle5_ms": 512.0,
+            "settle_ms": 512.0,
+            "sp_dps": 3359.2738,
+            "t": 22.237,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": 42.0,
+            "os_pct": 0.0,
+            "peak_dps": 486.4211,
+            "seg": 0,
+            "settle5_ms": 1986.0,
+            "settle_ms": 1986.0,
+            "sp_dps": 1289.2735,
+            "t": 22.75,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "pitch",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 3.958,
+            "seg": 0,
+            "settle5_ms": 210.0,
+            "settle_ms": 210.0,
+            "sp_dps": 83.2526,
+            "t": 25.289,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 51.2236,
+            "seg": 1,
+            "settle5_ms": 609.0,
+            "settle_ms": 609.0,
+            "sp_dps": 231.8806,
+            "t": 0.106,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 173.0,
+            "os_pct": 0.0,
+            "peak_dps": 14.5096,
+            "seg": 0,
+            "settle5_ms": 367.0,
+            "settle_ms": 367.0,
+            "sp_dps": 81.7899,
+            "t": 0.596,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 242.0,
+            "os_pct": 0.0,
+            "peak_dps": 536.0479,
+            "seg": 1,
+            "settle5_ms": 707.0,
+            "settle_ms": 707.0,
+            "sp_dps": 3849.0131,
+            "t": 0.716,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 394.0,
+            "os_pct": 0.0,
+            "peak_dps": 154.6568,
+            "seg": 1,
+            "settle5_ms": 1257.0,
+            "settle_ms": 1257.0,
+            "sp_dps": 955.9325,
+            "t": 1.506,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 240.0,
+            "os_pct": 0.0,
+            "peak_dps": 448.1269,
+            "seg": 0,
+            "settle5_ms": 7221.0,
+            "settle_ms": 7221.0,
+            "sp_dps": 1387.8441,
+            "t": 1.588,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": -91.4767,
+            "seg": 1,
+            "settle5_ms": 369.0,
+            "settle_ms": 369.0,
+            "sp_dps": 204.1933,
+            "t": 3.218,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 126.0,
+            "os_pct": 0.0,
+            "peak_dps": 385.3004,
+            "seg": 0,
+            "settle5_ms": 4142.0,
+            "settle_ms": 4142.0,
+            "sp_dps": 1019.5967,
+            "t": 8.81,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 103.0,
+            "os_pct": 0.0,
+            "peak_dps": 363.9955,
+            "seg": 0,
+            "settle5_ms": 1257.0,
+            "settle_ms": 1257.0,
+            "sp_dps": 1740.119,
+            "t": 12.953,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 342.0,
+            "os_pct": 0.0,
+            "peak_dps": 276.6481,
+            "seg": 0,
+            "settle5_ms": 1262.0,
+            "settle_ms": 1262.0,
+            "sp_dps": 1309.2557,
+            "t": 14.211,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 245.0,
+            "os_pct": 0.0,
+            "peak_dps": 528.4625,
+            "seg": 0,
+            "settle5_ms": 803.0,
+            "settle_ms": 803.0,
+            "sp_dps": 3072.9513,
+            "t": 15.474,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 180.0,
+            "os_pct": 0.0,
+            "peak_dps": 29.6036,
+            "seg": 0,
+            "settle5_ms": 553.0,
+            "settle_ms": 553.0,
+            "sp_dps": 148.5789,
+            "t": 16.839,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 1076.0,
+            "os_pct": 0.0,
+            "peak_dps": 637.3514,
+            "seg": 0,
+            "settle5_ms": 1753.0,
+            "settle_ms": 1753.0,
+            "sp_dps": 2582.0539,
+            "t": 17.78,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 228.0,
+            "os_pct": 0.0,
+            "peak_dps": 794.1917,
+            "seg": 0,
+            "settle5_ms": 648.0,
+            "settle_ms": 648.0,
+            "sp_dps": 6278.1454,
+            "t": 19.536,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 224.0,
+            "os_pct": 0.0,
+            "peak_dps": 20.5245,
+            "seg": 0,
+            "settle5_ms": 503.0,
+            "settle_ms": 503.0,
+            "sp_dps": 140.9252,
+            "t": 20.357,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 226.0,
+            "os_pct": 0.0,
+            "peak_dps": 649.4368,
+            "seg": 0,
+            "settle5_ms": 521.0,
+            "settle_ms": 521.0,
+            "sp_dps": 5101.2132,
+            "t": 20.896,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 243.0,
+            "os_pct": 0.0,
+            "peak_dps": 86.6278,
+            "seg": 0,
+            "settle5_ms": 744.0,
+            "settle_ms": 744.0,
+            "sp_dps": 618.7051,
+            "t": 21.52,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 65.5309,
+            "seg": 0,
+            "settle5_ms": 387.0,
+            "settle_ms": 387.0,
+            "sp_dps": 251.1667,
+            "t": 22.265,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": -1,
+            "latency_ms": 1338.0,
+            "os_pct": 0.0,
+            "peak_dps": 675.7063,
+            "seg": 0,
+            "settle5_ms": 2128.0,
+            "settle_ms": 2128.0,
+            "sp_dps": 1350.9143,
+            "t": 22.653,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "roll",
+            "direction": 1,
+            "latency_ms": 436.0,
+            "os_pct": 0.0,
+            "peak_dps": 561.9868,
+            "seg": 0,
+            "settle5_ms": 480.0,
+            "settle_ms": 480.0,
+            "sp_dps": 4730.3035,
+            "t": 25.019,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 9.208,
+            "seg": 0,
+            "settle5_ms": 368.0,
+            "settle_ms": 368.0,
+            "sp_dps": 120.5966,
+            "t": 0.348,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 311.0,
+            "os_pct": 0.0,
+            "peak_dps": 8.4116,
+            "seg": 1,
+            "settle5_ms": 457.0,
+            "settle_ms": 457.0,
+            "sp_dps": 77.2933,
+            "t": 0.637,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 145.0,
+            "os_pct": 0.0,
+            "peak_dps": 17.7651,
+            "seg": 1,
+            "settle5_ms": 498.0,
+            "settle_ms": 498.0,
+            "sp_dps": 120.8273,
+            "t": 1.095,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 223.0,
+            "os_pct": 0.0,
+            "peak_dps": 27.7661,
+            "seg": 0,
+            "settle5_ms": 510.0,
+            "settle_ms": 510.0,
+            "sp_dps": 166.0958,
+            "t": 1.386,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 17.5715,
+            "seg": 1,
+            "settle5_ms": 1294.0,
+            "settle_ms": 1294.0,
+            "sp_dps": 196.5445,
+            "t": 1.605,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 1187.0,
+            "os_pct": 0.0,
+            "peak_dps": 48.0683,
+            "seg": 0,
+            "settle5_ms": 6440.0,
+            "settle_ms": 6440.0,
+            "sp_dps": 303.6929,
+            "t": 2.412,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 0.0,
+            "os_pct": 0.0,
+            "peak_dps": 17.462,
+            "seg": 1,
+            "settle5_ms": 343.0,
+            "settle_ms": 343.0,
+            "sp_dps": 45.9787,
+            "t": 3.032,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 161.0,
+            "os_pct": 0.0,
+            "peak_dps": 133.4333,
+            "seg": 0,
+            "settle5_ms": 1148.0,
+            "settle_ms": 1148.0,
+            "sp_dps": 334.7086,
+            "t": 8.86,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": 2107.0,
+            "os_pct": 0.0,
+            "peak_dps": 31.3729,
+            "seg": 0,
+            "settle5_ms": 3360.0,
+            "settle_ms": 3360.0,
+            "sp_dps": 126.6943,
+            "t": 10.508,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 122.0,
+            "os_pct": 0.0,
+            "peak_dps": 47.6105,
+            "seg": 0,
+            "settle5_ms": 661.0,
+            "settle_ms": 661.0,
+            "sp_dps": 223.9539,
+            "t": 13.869,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 464.0,
+            "os_pct": 0.0,
+            "peak_dps": 35.383,
+            "seg": 0,
+            "settle5_ms": 1006.0,
+            "settle_ms": 1006.0,
+            "sp_dps": 274.8098,
+            "t": 16.066,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": 1,
+            "latency_ms": null,
+            "os_pct": 0.0,
+            "peak_dps": 6.8537,
+            "seg": 0,
+            "settle5_ms": 361.0,
+            "settle_ms": 361.0,
+            "sp_dps": 114.5,
+            "t": 17.073,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 229.0,
+            "os_pct": 0.0,
+            "peak_dps": 103.2779,
+            "seg": 0,
+            "settle5_ms": 3870.0,
+            "settle_ms": 3870.0,
+            "sp_dps": 506.0334,
+            "t": 17.435,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 424.0,
+            "os_pct": 0.0,
+            "peak_dps": 31.6565,
+            "seg": 0,
+            "settle5_ms": 1413.0,
+            "settle_ms": 1413.0,
+            "sp_dps": 245.1306,
+            "t": 21.436,
+            "t90_ms": null,
+            "zero_crossings": 0
+          },
+          {
+            "axis": "yaw",
+            "direction": -1,
+            "latency_ms": 1235.0,
+            "os_pct": 0.0,
+            "peak_dps": 49.5603,
+            "seg": 0,
+            "settle5_ms": 2585.0,
+            "settle_ms": 2585.0,
+            "sp_dps": 157.5017,
+            "t": 22.914,
+            "t90_ms": null,
+            "zero_crossings": 0
+          }
+        ],
+        "stats": {
+          "latency_ms": {
+            "ci95": [
+              241.437745,
+              446.393137
+            ],
+            "low_sample": false,
+            "max": 2107.0,
+            "mean": 335.705882,
+            "median": 224.0,
+            "n": 51,
+            "p90": 707.0
+          },
+          "os_pct": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "low_sample": false,
+            "max": 0.0,
+            "mean": 0.0,
+            "median": 0.0,
+            "n": 58,
+            "p90": 0.0
+          },
+          "settle_ms": {
+            "ci95": [
+              994.733621,
+              1706.994828
+            ],
+            "low_sample": false,
+            "max": 7221.0,
+            "mean": 1299.327586,
+            "median": 781.5,
+            "n": 58,
+            "p90": 3158.4
+          },
+          "t90_ms": {
+            "ci95": null,
+            "low_sample": true,
+            "max": 0.0,
+            "mean": 0.0,
+            "median": 0.0,
+            "n": 0,
+            "p90": 0.0
+          }
+        }
+      },
+      "summary": {
+        "available": true,
+        "bottom_sat_frac": 0.0,
+        "current_p99_a": 113.2413,
+        "current_peak_a": 117.37,
+        "has_peak": true,
+        "iterm_near_frac": 0.0,
+        "low_sample": false,
+        "max_peak_ratio": 25367404.319,
+        "noise_hf_rms_dps": 0.001178,
+        "overflow_rate": 0.002611,
+        "overflow_rows": 82,
+        "pidsum_near_frac": 0.007357,
+        "pidsum_near_settle_frac": 0.0,
+        "rebound_ratio_pct": 7.0972,
+        "sag_p99_v": 4.58,
+        "settle_ms": 781.5,
+        "step_os_pct": 0.0,
+        "top_sat_frac": 0.287507,
+        "top_sat_high_frac": 0.781734,
+        "tracking_corr_min": 0.646438,
+        "tracking_rms_dps": 1374.059058,
+        "vbat_min_v": 17.96
+      },
+      "tracking": {
+        "available": true,
+        "axes": {
+          "pitch": {
+            "corr": 0.646438,
+            "p95_abs_dps": 3381.159381,
+            "rms_dps": 1507.204091
+          },
+          "roll": {
+            "corr": 0.762736,
+            "p95_abs_dps": 4774.979225,
+            "rms_dps": 1822.917967
+          },
+          "yaw": {
+            "corr": 0.730794,
+            "p95_abs_dps": 546.03406,
+            "rms_dps": 263.478266
+          }
+        },
+        "overall_rms_dps": 1374.059058
+      }
+    },
+    "validation_summary": {
+      "available": true,
+      "bottom_sat_frac": 0.0,
+      "current_p99_a": 113.2413,
+      "current_peak_a": 117.37,
+      "has_peak": true,
+      "iterm_near_frac": 0.0,
+      "low_sample": false,
+      "max_peak_ratio": 25367404.319,
+      "noise_hf_rms_dps": 0.001178,
+      "overflow_rate": 0.002611,
+      "overflow_rows": 82,
+      "pidsum_near_frac": 0.007357,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 7.0972,
+      "sag_p99_v": 4.58,
+      "settle_ms": 781.5,
+      "step_os_pct": 0.0,
+      "top_sat_frac": 0.287507,
+      "top_sat_high_frac": 0.781734,
+      "tracking_corr_min": 0.646438,
+      "tracking_rms_dps": 1374.059058,
+      "vbat_min_v": 17.96
+    }
+  },
+  "constraints": {
+    "conservative_mode": true,
+    "descriptor_conflicts": [
+      {
+        "code": "descriptor_conflict_sag",
+        "measured_sag_v": 4.58,
+        "predicted_sag_v": 1.158088,
+        "ratio": 3.954794
+      }
+    ],
+    "hard_constraint_profile": {
+      "current_peak_factor": 1.02,
+      "hf_rms_growth_db": 3.0,
+      "iterm_near_limit_max_frac": 0.005,
+      "overflow_new_max": 0,
+      "pid_sum_near_limit_max_frac": 0.001,
+      "sag_factor": 1.1,
+      "top_sat_growth_max": 0.0,
+      "tracking_corr_drop_max": 0.01
+    }
+  },
+  "criteria": {
+    "P0_data": {
+      "conflicts": [
+        {
+          "code": "descriptor_conflict_sag",
+          "measured_sag_v": 4.58,
+          "predicted_sag_v": 1.158088,
+          "ratio": 3.954794
+        }
+      ],
+      "conservative_mode": true,
+      "descriptor_level": "L2",
+      "passed": true,
+      "reasons": [],
+      "roles_present": [
+        "holdout",
+        "train",
+        "validation"
+      ],
+      "valid_sessions": 4
+    },
+    "P1_tool_determinism": {
+      "algorithm_version": "pid_algorithm_v2",
+      "detector_version": "pid_detectors_v2.1",
+      "passed": true,
+      "reasons": []
+    },
+    "P2_hard_constraints": {
+      "holdout_fails": [
+        {
+          "candidate": 210.03224,
+          "code": "H4_current_limit",
+          "limit": 130.0
+        }
+      ],
+      "passed": false,
+      "validation_fails": [
+        {
+          "code": "H11_candidate_unavailable"
+        }
+      ]
+    },
+    "P3_improvement": {
+      "delta_required": 0.02,
+      "j_baseline_val": 0.0,
+      "j_candidate_val": null,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "j_unavailable"
+      ]
+    },
+    "P4_holdout": {
+      "j_baseline_holdout": 4.4,
+      "j_candidate_holdout": 4.4,
+      "passed": false,
+      "reasons": [
+        "hard_fail",
+        "holdout_low_sample"
+      ]
+    },
+    "P5_generalization": {
+      "passed": false,
+      "reasons": [
+        "not_evaluated"
+      ]
+    },
+    "P6_integration": {
+      "note": "fc_parity.c / fc_parity_bf_defaults.h sync is T-224",
+      "passed": null,
+      "status": "pending_T-224"
+    }
+  },
+  "deficits": {
+    "authority_ratio": 8.933243,
+    "d_current": 0.999769,
+    "d_latency": 3.395,
+    "d_osc": 2.0,
+    "d_sag": 0.350265,
+    "d_sat": 8.933243,
+    "d_spring": 0.395021,
+    "d_yaw_I": 0.0
+  },
+  "descriptor": {
+    "completeness": {
+      "auto_flags": [],
+      "level": "L2",
+      "missing_l1": [],
+      "missing_l2": [],
+      "unvalidated_regime": false
+    },
+    "id": "drone_5_racing",
+    "label_class": "5in_racing_6s",
+    "label_name": "5\" Racing (FGD R 200mm, 2207 1980KV, 6S 1300 LiPo, 51466)",
+    "sha256": "1712786a9e40af887c95b76b4e6a0236380b50e4876131ef11dba961e5e3404c",
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_racing\\descriptor.json"
+  },
+  "family_order": [
+    "D_MIN_TPA",
+    "P_D",
+    "FF",
+    "filters",
+    "I_relax",
+    "AG_yaw"
+  ],
+  "generalization": {
+    "passed": false,
+    "perturbations": [],
+    "reasons": [
+      "not_evaluated"
+    ]
+  },
+  "meta": {
+    "algorithm_version": "pid_algorithm_v2",
+    "config_digest": "072445e04b8a0938",
+    "conservative_mode": true,
+    "descriptor_version": 1,
+    "detector_version": "pid_detectors_v2.1",
+    "evaluator": "builtin",
+    "evaluator_version": "pid_offline_model_v2.1",
+    "model_log_mismatch": [
+      "metrics_unavailable"
+    ],
+    "plant_model_version": "pid_plant_v2.1",
+    "seed": 20261231
+  },
+  "plant": {
+    "alpha_max_rad_s2": [
+      1279.703931,
+      1279.703931,
+      340.80927
+    ],
+    "arm_len_m": 0.105,
+    "arms": {
+      "lever_sum_pitch_m": 0.148492,
+      "lever_sum_roll_m": 0.148492,
+      "roll": 0.105
+    },
+    "battery": {
+      "c_rate_burst": 100.0,
+      "c_rate_max": 70.0,
+      "cap_ah_cell": 1.3,
+      "cells_parallel": 1,
+      "cells_series": 6,
+      "chemistry": "lipo",
+      "i_burst_battery_a": 130.0,
+      "i_cont_battery_a": 91.0,
+      "r_total_ohm": 0.0102,
+      "r_transient_ohm": 0.0192,
+      "sag_limit_v": 10.2,
+      "v_cutoff_cell_v": 3.0,
+      "v_min_cell_v": 2.5,
+      "v_rest_pack_v": 25.2
+    },
+    "disk_loading_n_m2": 107.892439,
+    "esc_current_limit_a": 45.0,
+    "esc_total_limit_a": 180.0,
+    "estimated_fields": true,
+    "f_loop_hz": 8000.0,
+    "f_nyq_hz": 500.0,
+    "i_full_model_a": 209.134161,
+    "i_limit_burst_a": 130.0,
+    "i_limit_cont_a": 91.0,
+    "inertia_kgm2": [
+      0.0021,
+      0.0021,
+      0.00355
+    ],
+    "mass_total_kg": 0.58,
+    "motor_count": 4,
+    "prop_diameter_m": 0.12954,
+    "prop_radius_m": 0.06477,
+    "provenance": {
+      "arm_pos_m": "descriptor",
+      "inertia_kgm2": "estimate",
+      "kt": "descriptor",
+      "r_total_ohm": "descriptor",
+      "thrust": "derived_model",
+      "v_rest_v": "descriptor.ocv_v"
+    },
+    "sag_at_limit_v": 1.326,
+    "sample_rate_hz": 1000.0,
+    "thrust_ci_factor": 1.0,
+    "thrust_source": "model_ct_cp",
+    "thrust_total_n": 72.390986,
+    "tick_rate_hz": 8000.0,
+    "twr": 12.727287,
+    "valid": true,
+    "version": "pid_plant_v2.1",
+    "warnings": [],
+    "weight_n": 5.687857
+  },
+  "profile": {
+    "baseline": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 55.0,
+      "anti_gravity_p_gain": 55.0,
+      "d_min": [
+        48.0,
+        52.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 150.0,
+      "dterm_lpf1_min_hz": 75.0,
+      "dterm_lpf2_static_hz": 150.0,
+      "ff_boost_pct": 4.0,
+      "ff_jitter_pct": 8.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 500.0,
+      "gyro_lpf1_min_hz": 250.0,
+      "gyro_lpf2_static_hz": 500.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 16.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        56.0,
+        62.0,
+        58.0
+      ],
+      "pid_ff": [
+        100.0,
+        104.0,
+        116.0
+      ],
+      "pid_i": [
+        62.0,
+        66.0,
+        14.0
+      ],
+      "pid_p": [
+        34.0,
+        36.0,
+        56.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 22.0,
+      "yaw_lpf_hz": 160.0
+    },
+    "source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_racing\\profile.json"
+  },
+  "provenance": {
+    "descriptor_sha256": "1712786a9e40af887c95b76b4e6a0236380b50e4876131ef11dba961e5e3404c",
+    "profile_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_racing\\profile.json",
+    "session_source": "C:\\Users\\Kot\\AppData\\Local\\Temp\\gigatool\\t224\\work\\drone_5_racing\\sessions",
+    "sessions_manifest": [
+      {
+        "id": "20261228-123633",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "5899aaa74b229be2"
+      },
+      {
+        "id": "20261228-123716",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "8c14495da16f8cf4"
+      },
+      {
+        "id": "20261228-125202",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "f09ec61b5fd0198d"
+      },
+      {
+        "id": "20261228-125238",
+        "manifest_sha256": "44136fa355b3678a",
+        "meta_sha256": "11dba88a0c5f9703"
+      }
+    ],
+    "synthetic": false
+  },
+  "report_sha256": "91b05160dbc85a006d3e5155bbd7ea6ebcf05d93a2ee61f1137aa68cd83970d4",
+  "schema_version": "pid_algorithm_v2",
+  "search": {
+    "accepted_steps": [],
+    "budget": 40,
+    "candidate_metrics_holdout": {
+      "available": true,
+      "bottom_sat_frac": 0.861622,
+      "current_p99_a": 209.193983,
+      "current_peak_a": 210.03224,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": true,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.566276,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "pidsum_near_settle_frac": 0.0,
+      "rebound_ratio_pct": 0.0,
+      "sag_p99_v": 2.133728,
+      "settle_ms": 0.0,
+      "step_os_pct": 0.0,
+      "top_sat_frac": 0.041081,
+      "top_sat_high_frac": 0.622951,
+      "tracking_corr_min": -0.006281,
+      "tracking_rms_dps": 1.004498,
+      "vbat_min_v": 23.05767
+    },
+    "candidate_metrics_validation": {
+      "available": false,
+      "current_peak_a": null,
+      "has_peak": false,
+      "iterm_near_frac": 0.0,
+      "low_sample": true,
+      "max_peak_ratio": 1.0,
+      "noise_hf_rms_dps": 0.0,
+      "overflow_rate": 0.0,
+      "overflow_rows": 0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 0.0,
+      "sag_p99_v": null,
+      "settle_ms": 0.0,
+      "step_os_pct": 0.0,
+      "top_sat_frac": 0.0,
+      "top_sat_high_frac": 0.0,
+      "tracking_corr_min": null,
+      "tracking_rms_dps": 0.0
+    },
+    "candidate_profile": {
+      "anti_gravity_cutoff_hz": 5.0,
+      "anti_gravity_gain": 55.0,
+      "anti_gravity_p_gain": 55.0,
+      "d_min": [
+        48.0,
+        52.0,
+        0.0
+      ],
+      "dterm_lpf1_dyn_expo": 5.0,
+      "dterm_lpf1_max_hz": 150.0,
+      "dterm_lpf1_min_hz": 75.0,
+      "dterm_lpf2_static_hz": 150.0,
+      "ff_boost_pct": 4.0,
+      "ff_jitter_pct": 8.0,
+      "ff_max_rate_limit": 90.0,
+      "ff_smooth_pct": 32.0,
+      "gyro_lpf1_dyn_expo": 5.0,
+      "gyro_lpf1_max_hz": 500.0,
+      "gyro_lpf1_min_hz": 250.0,
+      "gyro_lpf2_static_hz": 500.0,
+      "iterm_limit": 400.0,
+      "iterm_relax": "RP",
+      "iterm_relax_cutoff_hz": 16.0,
+      "iterm_relax_type": "SETPOINT",
+      "iterm_windup_pct": 85.0,
+      "pid_d": [
+        56.0,
+        62.0,
+        58.0
+      ],
+      "pid_ff": [
+        100.0,
+        104.0,
+        116.0
+      ],
+      "pid_i": [
+        62.0,
+        66.0,
+        14.0
+      ],
+      "pid_p": [
+        34.0,
+        36.0,
+        56.0
+      ],
+      "pid_sum_limit": 500.0,
+      "pid_sum_limit_yaw": 450.0,
+      "profile_version": "t212-round4-fc_parity",
+      "rate_limit_dps": 1998.0,
+      "tpa_breakpoint_us": 1350.0,
+      "tpa_low_breakpoint_us": 1050.0,
+      "tpa_low_rate_pct": 20.0,
+      "tpa_mode": "D",
+      "tpa_rate_pct": 22.0,
+      "yaw_lpf_hz": 160.0
+    },
+    "delta_parameters": {},
+    "evaluation_source": "offline_model:pid_offline_model_v2.1",
+    "evaluations": 0,
+    "holdout_fails": [
+      {
+        "candidate": 210.03224,
+        "code": "H4_current_limit",
+        "limit": 130.0
+      }
+    ],
+    "j_baseline_val": {
+      "regularization": 0.0,
+      "terms": {
+        "current_peak_ratio": 0.0,
+        "iterm_near_frac": 0.0,
+        "noise_hf_rms_dps": 0.0,
+        "pidsum_near_frac": 0.0,
+        "rebound_ratio_pct": 0.0,
+        "sag_v": 0.0,
+        "settle_ms": 0.0,
+        "step_os_pct": 0.0,
+        "top_sat_high_frac": 0.0,
+        "tracking_rms_dps": 0.0
+      },
+      "value": 0.0
+    },
+    "j_candidate_val": {
+      "regularization": 0.0,
+      "terms": {},
+      "value": null
+    },
+    "method": "coordinate_descent",
+    "validation_fails": [
+      {
+        "code": "H11_candidate_unavailable"
+      }
+    ]
+  },
+  "sessions": {
+    "count": 4,
+    "items": [
+      {
+        "id": "20261228-123633",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": "train",
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      },
+      {
+        "id": "20261228-123716",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": "validation",
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      },
+      {
+        "id": "20261228-125202",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": "holdout",
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      },
+      {
+        "id": "20261228-125238",
+        "meta": {
+          "backend": "betaflight",
+          "git_commit": "23e171907fda",
+          "profile_version": null,
+          "soc_start": null
+        },
+        "reasons": [],
+        "role": "holdout",
+        "sources": {
+          "bbl": true,
+          "csv": true
+        },
+        "valid": true,
+        "warnings": []
+      }
+    ],
+    "roles": {
+      "holdout": 2,
+      "train": 1,
+      "validation": 1
+    },
+    "valid": 4,
+    "warnings": [
+      "descriptor_conflict_sag",
+      "role_assumed:20261228-123633:train",
+      "role_assumed:20261228-123716:validation",
+      "role_assumed:20261228-125202:holdout",
+      "role_assumed:20261228-125238:holdout"
+    ]
+  },
+  "verdict": "inconclusive",
+  "verdict_reasons": [
+    "descriptor_conflict_unresolved",
+    "hard_constraints_failed",
+    "holdout_low_sample",
+    "j_unavailable",
+    "model_log_mismatch",
+    "not_evaluated"
+  ]
+}
