@@ -107,7 +107,7 @@ jobs:
             -DPython3_EXECUTABLE="$(which python3)"
       - name: Build
         run: cmake --build build/wasm
-      - name: Browser WASM bundle gates (T-229: manifest / memory contract / C6 budgets)
+      - name: "Browser WASM bundle gates (T-229: manifest / memory contract / C6 budgets)"
         run: |
           python3 scripts/check_web_bundle.py --bundle build/wasm/web-bundle \
             --require-levels race_ring,bando \
