@@ -23,8 +23,10 @@ TOOL_FILES = (
     "mt_gfx_bench.py",
     "run_gfx_bench.cmd",
     "run_gfx_bench_oneclick.cmd",
+    "run_gfx_bench_full_oneclick.cmd",
     "run_short.cmd",
     "run_oneclick_short.cmd",
+    "run_short_full_oneclick.cmd",
     "README.md",
     "plan.example.json",
 )
@@ -215,9 +217,16 @@ def build_bundle(
     if dest.exists() and any(dest.iterdir()) and not force:
         raise ValueError(f"destination exists and is not empty (use --force): {dest}")
 
+    source_hashes = {name: _sha256(script_dir / name) for name in TOOL_FILES}
     dest.mkdir(parents=True, exist_ok=True)
     for name in TOOL_FILES:
         shutil.copy2(script_dir / name, dest / name)
+        copied_hash = _sha256(dest / name)
+        if copied_hash != source_hashes[name]:
+            raise ValueError(
+                f"copied tool file hash mismatch: {name} "
+                f"(source {source_hashes[name]}, dest {copied_hash})"
+            )
     shutil.copy2(exe, dest / "mt_app.exe")
     out_data = dest / "data"
     for rel in DATA_DIRS:
@@ -250,6 +259,7 @@ def build_bundle(
         "source_repo": repo.name or "repo",
         "exe_source": exe.name,
         "data_source": data_dir.name or "data",
+        "tool_files_sha256": source_hashes,
         "python_runtime": python_info,
         "bundle_size_bytes": total_bytes,
         "files": files,
@@ -305,7 +315,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if exe_entry:
         print(f"mt_app.exe sha256={exe_entry['sha256']}")
+    tool_hashes = manifest.get("tool_files_sha256", {})
+    for name in ("bench_core.py", "mt_gfx_bench.py"):
+        if name in tool_hashes:
+            print(f"{name} sha256={tool_hashes[name]}")
     print(f"one-click: {dest / 'run_gfx_bench_oneclick.cmd'}")
+    print(f"one-click full: {dest / 'run_gfx_bench_full_oneclick.cmd'}")
     print(f"run: {dest / 'run_gfx_bench.cmd'}")
     return 0
 
