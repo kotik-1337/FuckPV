@@ -1435,6 +1435,10 @@ static void RR_GL_APIENTRY mock_get_integer(rr_gl_enum pname, rr_gl_int* data) {
                 case RR_GL_MAX_VARYING_FLOATS: v = 32; break;
                 case RR_GL_MAX_VERTEX_UNIFORM_COMPONENTS: v = 512; break;
                 case RR_GL_MAX_FRAGMENT_UNIFORM_COMPONENTS: v = 512; break;
+                /* T-248: WebGL1/ES2 *_VECTORS (нет *_COMPONENTS). */
+                case RR_GL_MAX_VARYING_VECTORS: v = 8; break;
+                case RR_GL_MAX_VERTEX_UNIFORM_VECTORS: v = 128; break;
+                case RR_GL_MAX_FRAGMENT_UNIFORM_VECTORS: v = 64; break;
                 case RR_GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT: v = 16; break;
                 default:
                     mock_protocol_errors++;
@@ -2479,6 +2483,30 @@ static void test_caps_extensions_and_webgl(void) {
     CHECK(rr__core_dialect() == RR_SHADER_ES100, "ES100 dialect stored");
     CHECK(mock_calls[EV_GET_INTEGER] == 6,
           "ES100 no aniso query");
+    CHECK(caps.max_varyings_vec4 == 8,
+          "T-248 ES100 WebGL uses VARYING_VECTORS");
+    rr_shutdown();
+
+    /* T-248 / D-2: Emscripten glGetString(GL_VERSION) начинается с
+     * "OpenGL ES 2.0" и содержит "(WebGL 1.0 ...)"; fill_caps обязан
+     * запрашивать *_VECTORS (в реальном WebGL1 нет *_COMPONENTS). */
+    reset_mock();
+    mock_version = "OpenGL ES 2.0 (WebGL 1.0 (OpenGL ES 2.0 Chromium))";
+    mock_extensions = "OES_texture_npot";
+    cfg = make_cfg(320, 240, RR_QUALITY_LOW, 100, RR_SHADER_ES100);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "T-248 emscripten WebGL string init");
+    caps.struct_size = (uint32_t)sizeof(caps);
+    CHECK(rr_get_caps(&caps) == (mt_status)RR_OK, "T-248 emscripten WebGL caps get");
+    CHECK(caps.max_varyings_vec4 == 8,
+          "T-248 emscripten WebGL varyings vectors");
+    CHECK(caps.max_vertex_uniform_vec4 == 128,
+          "T-248 emscripten WebGL vertex uniform vectors");
+    CHECK(caps.max_fragment_uniform_vec4 == 64,
+          "T-248 emscripten WebGL fragment uniform vectors");
+    CHECK(mock_calls[EV_GET_INTEGER] == 6,
+          "T-248 emscripten WebGL integer queries");
+    CHECK(mock_protocol_errors == 0,
+          "T-248 emscripten WebGL no legacy COMPONENTS/FLOATS queries");
     rr_shutdown();
 
     /* GL 3.0 core profile: VAO/NPOT/CUBE/FBO without extensions. */
