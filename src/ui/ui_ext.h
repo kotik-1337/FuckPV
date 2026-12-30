@@ -11,6 +11,7 @@ extern "C" {
 #endif
 
 struct ui_ctx;
+struct ui_state;
 
 /* Коды ошибок моста для строки статуса (ui_ctx.bf_bridge_error). */
 #define UI_BF_ERR_NONE 0u
@@ -123,6 +124,11 @@ void ui_presets_set(struct ui_ctx *ctx, const ui_preset_desc *presets, uint32_t 
 uint32_t ui_presets_count(const struct ui_ctx *ctx);
 const ui_preset_desc *ui_presets_get(const struct ui_ctx *ctx, uint32_t index);
 const char *ui_presets_name(const struct ui_ctx *ctx, uint32_t index);
+
+/* T-250: приватный доступ web-рантайма к текущим UI-настройкам и прямой
+ * инъекции указателя (без изменения публичного include/mt_api/ui_layer.h). */
+void ui_settings_get(const struct ui_ctx *ctx, void *out_ui_settings);
+void ui_pointer_input(struct ui_ctx *ctx, void *st, const void *pointer, uint64_t tick);
 
 #ifdef __cplusplus
 }

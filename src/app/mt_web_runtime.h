@@ -74,6 +74,25 @@ uint64_t mt_web_rt_ticks(void);
 uint32_t mt_web_rt_frame_count(void);
 int mt_web_rt_last_input_source(void);
 
+/* T-250: паритет desktop UI в браузере (меню/экраны/настройки/калибровка),
+ * каталог уровней/пресетов, ввод клавиатуры/указателя и отложенные fetch-действия. */
+struct mt_web_ui_info;
+struct mt_web_action;
+struct mt_web_hid_info;
+int mt_web_rt_menu_start(void);
+int mt_web_rt_catalog_reset(void);
+int mt_web_rt_level_add(const char *id, const char *name_ru, const char *name_en,
+                        const char *desc_ru, const char *desc_en, const char *path);
+int mt_web_rt_preset_add(const char *id, const char *name, const char *subtitle,
+                         const char *meta_ru, const char *meta_en, const char *path);
+int mt_web_rt_ui_key(int key, int pressed, int repeat);
+int mt_web_rt_ui_pointer(int x, int y, int buttons, int wheel, int connected);
+int mt_web_rt_set_focus(int focused);
+int mt_web_rt_ui_info(struct mt_web_ui_info *out);
+int mt_web_rt_get_action(struct mt_web_action *out);
+int mt_web_rt_action_finish(int ok, const char *msg);
+int mt_web_rt_hid_info(struct mt_web_hid_info *out);
+
 #ifdef __cplusplus
 }
 #endif

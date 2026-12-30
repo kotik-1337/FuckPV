@@ -712,6 +712,18 @@ ui_lang ui_get_lang(const ui_ctx *ctx) {
     return ctx ? ctx->lang : UI_LANG_RU;
 }
 
+void ui_settings_get(const struct ui_ctx *ctx, void *out_ui_settings) {
+    ui_settings *out = (ui_settings *)out_ui_settings;
+    if (!out)
+        return;
+    if (!ctx) {
+        (void)ui_settings_defaults(out);
+        return;
+    }
+    *out = ctx->settings;
+    (void)ui_settings_clamp(out);
+}
+
 ui_result ui_settings_apply(ui_ctx *ctx, ui_state *st, const ui_settings *s) {
     ui_settings ns;
     uint8_t old_lang, old_stick, old_ind;

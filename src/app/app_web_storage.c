@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void parse_ui_extras(const char *json, app_web_storage_state *st);
+
 static void set_err(char *err, size_t cap, const char *msg) {
     if (!err || cap == 0u)
         return;
@@ -85,6 +87,10 @@ void app_web_storage_init(app_web_storage_state *st) {
     (void)ui_settings_defaults(&st->ui);
     ui_gfx_defaults(&st->gfx);
     hid__default_profile(&st->hid);
+    st->a11y_flicker_reduce = 1u;
+    st->a11y_flashes = 1u;
+    st->flight_log = 0u;
+    ui_vtx_defaults(&st->vtx);
     st->warn[0] = '\0';
 }
 
@@ -336,6 +342,7 @@ int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io
         ui_settings s;
         if (app_web_storage_ui_from_json(buf, (size_t)n, &s) == 0) {
             st->ui = s;
+            parse_ui_extras(buf, st);
             st->have_ui = 1u;
             ok++;
         } else {
@@ -381,6 +388,68 @@ int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io
     return ok;
 }
 
+/* T-250: сериализация ui_settings + UI-local полей в один JSON-объект.
+ * Базовые поля — через ui_settings_export (тот же формат, что desktop). */
+static int ui_to_json_extended(const app_web_storage_state *st, char *out, size_t cap,
+                               size_t *out_len) {
+    char core[4096];
+    size_t len = 0u;
+    size_t cut;
+    ui_result r;
+    int n;
+    if (!st || !out || cap == 0u)
+        return -1;
+    r = ui_settings_export(&st->ui, core, sizeof(core), &len);
+    if (r != UI_OK)
+        return -1;
+    cut = len;
+    while (cut > 0u && (core[cut - 1u] == '\n' || core[cut - 1u] == '\r' ||
+                        core[cut - 1u] == ' ' || core[cut - 1u] == '\t'))
+        cut--;
+    if (cut == 0u || core[cut - 1u] != '}')
+        return -1;
+    cut--;
+    n = snprintf(out, cap,
+                 "%.*s,\n  \"a11y_flicker_reduce\": %u,\n  \"a11y_flashes\": %u,\n"
+                 "  \"flight_log\": %u,\n  \"vtx_power_override\": %u,\n"
+                 "  \"vtx_power_dbm\": %u,\n  \"vtx_snr_db\": %d\n}\n",
+                 (int)cut, core, (unsigned)(st->a11y_flicker_reduce ? 1u : 0u),
+                 (unsigned)(st->a11y_flashes ? 1u : 0u),
+                 (unsigned)(st->flight_log ? 1u : 0u),
+                 (unsigned)(st->vtx.vtx_power_override ? 1u : 0u),
+                 (unsigned)st->vtx.vtx_power_dbm, (int)st->vtx.vtx_snr_db);
+    if (n < 0 || (size_t)n >= cap)
+        return -1;
+    if (out_len)
+        *out_len = (size_t)n;
+    return 0;
+}
+
+static void parse_ui_extras(const char *json, app_web_storage_state *st) {
+    int v;
+    if (!json || !st)
+        return;
+    if (json_read_int(json, "a11y_flicker_reduce", &v))
+        st->a11y_flicker_reduce = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(json, "a11y_flashes", &v))
+        st->a11y_flashes = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(json, "flight_log", &v))
+        st->flight_log = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(json, "vtx_power_override", &v))
+        st->vtx.vtx_power_override = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(json, "vtx_power_dbm", &v) && v >= 20 && v <= 40)
+        st->vtx.vtx_power_dbm = (uint8_t)v;
+    if (json_read_int(json, "vtx_snr_db", &v)) {
+        if (v < UI_VTX_SNR_MIN)
+            v = UI_VTX_SNR_MIN;
+        if (v > UI_VTX_SNR_MAX)
+            v = UI_VTX_SNR_MAX;
+        st->vtx.vtx_snr_db = (int8_t)v;
+    }
+    if (st->vtx.vtx_power_override != 1u)
+        st->vtx.vtx_power_override = 0u;
+}
+
 int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io,
                          char *err, size_t err_cap) {
     char *buf;
@@ -395,7 +464,10 @@ int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io
         set_err(err, err_cap, "storage: out of memory");
         return -1;
     }
-    if (app_web_storage_ui_to_json(&st->ui, buf, 65536u, &len) != 0) {
+    /* T-250: повреждённый ключ не перезаписывается (дефолты в памяти). */
+    if (st->corrupt_ui) {
+        /* skip: preserve corrupt ui */
+    } else if (ui_to_json_extended(st, buf, 65536u, &len) != 0) {
         set_err(err, err_cap, "storage: ui serialize failed");
         st->errors++;
         rc = -1;
@@ -406,7 +478,9 @@ int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io
         st->errors++;
         rc = -1;
     }
-    if (app_web_storage_gfx_to_json(&st->gfx, buf, 65536u, &len) != 0) {
+    if (st->corrupt_gfx) {
+        /* skip: preserve corrupt graphics */
+    } else if (app_web_storage_gfx_to_json(&st->gfx, buf, 65536u, &len) != 0) {
         set_err(err, err_cap, "storage: graphics serialize failed");
         st->errors++;
         rc = -1;
@@ -417,7 +491,9 @@ int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io
         st->errors++;
         rc = -1;
     }
-    if (app_web_storage_cal_to_json(&st->hid, buf, 65536u, &len) != 0) {
+    if (st->corrupt_hid) {
+        /* skip: preserve corrupt calibration */
+    } else if (app_web_storage_cal_to_json(&st->hid, buf, 65536u, &len) != 0) {
         set_err(err, err_cap, "storage: calibration serialize failed");
         st->errors++;
         rc = -1;

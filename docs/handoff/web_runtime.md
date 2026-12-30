@@ -180,3 +180,59 @@ python -m http.server 8000 --bind 127.0.0.1 --directory build/wasm-release/web-b
 # открыть в Chrome/Edge 110+: http://127.0.0.1:8000/index.html
 # ?level=levels/race_ring/race_ring.mtlvl (по умолчанию) или levels/bando/bando.mtlvl
 ```
+
+## 6. T-250 — доделать WASM до паритета (WebHID/фокус/UI/localStorage)
+
+**Дата:** 2026-12-31. **Ветка:** `task/T-250-web-finish`. **Зона:** Web/Platform/UI.
+
+- **WebHID-путь:** `web/mt_web_input.js` разбирает `device.collections/inputReports`
+  (usage page 1 оси 0x30..0x37 signed/unsigned, page 9 кнопки) и нормализует
+  каждый `inputreport` в EdgeTX Classic 19 Б; `open()` ожидается до приёма отчётов
+  (`opened`/`pending`), устройство попадает в перечисление только после открытия.
+  `hid__web_poll` → `platform_hid` → RC/FC; `mt_web_rt_frame` раз в 0.5 с сверяет
+  перечислимые устройства и переоткрывает backend (WebHID → Gamepad → keyboard),
+  `mt_web_status.input_source`/`mt_web_get_hid_info` отражают реальный open и данные.
+  `disconnect` снимает устройство, даёт `lastError` «WebHID: пульт отключён» и
+  возвращает keyboard fallback; `navigator.hid` нет → понятная ошибка без падения.
+  Без дескриптора — raw 19-байтовый fallback. Калибровка/профиль: мастер
+  `CALIBRATION`/`BINDINGS` открывается из SETTINGS, `hid_poll_raw` получает raw-сэмплы
+  из того же нормализованного отчёта; профиль/калибровка сохраняются в
+  `fuckpv.calibration.v1`, при загрузке `hid_set_profile`.
+- **Фокус canvas/клавиатура/мышь:** `#canvas tabindex="0"`; клик по canvas
+  фокусирует его и включает захват клавиатуры (Pointer Lock не используется),
+  keydown/keyup на `window` только при захвате, `preventDefault` для игровых/UI
+  клавиш; `blur` canvas очищает нажатия, потеря фокуса окна → `window_focus=0`
+  (UI auto-pause в FLIGHT) и сброс клавиш. Указатель/клики/wheel canvas →
+  `_mt_web_ui_pointer` (очередь событий в C, клик не теряется) → hit-test UI.
+- **Паритет UI:** default запуск без `?level=` открывает MAIN (каталог из
+  `manifest.json` + `level.i18n.json` + пресетов); `?level=` сохранён как прямой
+  запуск. JS-действия `_mt_web_get_action/_mt_web_action_finish` загружают
+  выбранные уровень/пресет (fetch) и строят сцену; доступны MAIN/LEVELS/FLIGHT/
+  PAUSE/SETTINGS/CALIBRATION/BINDINGS/RESULTS/модалки, выбор уровня/пресета,
+  настройки, пауза/выход/выход из приложения; рендер меню — `rr_render_ui_only`,
+  в FLIGHT — мир+OSD+UI с применением `ui_gfx_get` (FOV/tilt/OSD/readable).
+  **Ограничение паритета desktop:** `GARAGE` в текущем desktop UI отключён
+  (POST-MVP, строка PAUSE disabled) и `OSD_MENU/CMS` не имеет перехода в
+  `mt_app.c` (CMS всегда 0) — web повторяет текущее поведение desktop, отдельных
+  post-MVP переходов не добавлено; экраны остаются в `ui_layer` и отрисуются при
+  `ui_go`.
+- **localStorage:** ключи `fuckpv.ui.v1`, `fuckpv.graphics.v1`,
+  `fuckpv.calibration.v1` (версии сохранены). UI JSON расширен обратно
+  совместимыми полями `a11y_flicker_reduce/a11y_flashes/flight_log/vtx_*`
+  (`ui_settings_export`-формат не менялся). Сохранение синхронизирует текущие
+  UI/GFX/VTX/a11y и активный `hid_get_profile()`; повреждённый ключ при загрузке
+  даёт дефолты и **не перезаписывается** ни загрузкой, ни сохранением.
+- **Проверки:** wasm build + `ctest --test-dir build/wasm-release -LE slow` —
+  **78/78 PASS**; desktop build + `ctest --test-dir build/windows-clangcl -LE slow
+  -j 4` — **96/96 PASS**; `web_runtime_js_test` PASS; `browser_e2e.js` в реальном
+  headless Chrome — **PASS 56/56** (WebHID-мок с дескриптором/дисконнектом,
+  клавиатура/фокус/preventDefault/blur, клики/UI-навигация, MAIN/LEVELS/SETTINGS/
+  CALIBRATION/BINDINGS/PAUSE/модалки/выход, localStorage reload/повреждённый ключ,
+  рендер). `check_web_bundle` OK, `check_deps` OK, `check_flags` wasm (142)/desktop
+  (143) OK, `check_symbols` desktop OK, wasm PENDING (нет `wasm-objdump`),
+  `check_mojibake` OK, `git diff --check` чисто.
+- **Ручная проверка PO (физического пульта в окружении нет):** подключение реального
+  ELRS/EdgeTX через WebHID (дескриптор конкретного устройства, оси/кнопки/калибровка
+  мастера до сохранения), поведение при отключении кабеля и настройка `fuckpv.*`
+  в реальном Chrome/Edge. Мок покрывает requestDevice → open → inputreport →
+  нормализацию → platform_hid → RC/FC и disconnect.

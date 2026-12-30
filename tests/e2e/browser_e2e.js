@@ -244,7 +244,53 @@ const PAGE_HELPERS = `
       inputDevices: window.MTWebInput && window.MTWebInput.deviceCount ? window.MTWebInput.deviceCount() : null
     };
   }
-  window.__e2e = { status, info, gl, snapshot };
+  function ui() {
+    const m = window.Module;
+    if (!m || typeof m._mt_web_get_ui_info !== 'function') return null;
+    const p = m._malloc(364);
+    if (!p) return null;
+    try {
+      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 364;
+      const rc = m._mt_web_get_ui_info(p);
+      if (rc !== 0) return { rc };
+      const a = new Int32Array(m.HEAPU8.buffer, p, 21);
+      const dec = b => new TextDecoder().decode(b).replace(/\0.*$/, '');
+      return {
+        screen: a[1], modal: a[2], focus: a[3], focusCount: a[4], tab: a[5], tabCount: a[6],
+        levelId: a[7] >>> 0, dronePresetId: a[8] >>> 0, levelCursor: a[9] >>> 0,
+        presetCursor: a[10] >>> 0, dirty: a[11], flags: a[12], loading: a[13],
+        windowFocus: a[14], pointerConnected: a[15], flightActive: a[16],
+        quitRequested: a[17], levelCount: a[18], presetCount: a[19], windowVisible: a[20],
+        screenId: dec(m.HEAPU8.subarray(p + 84, p + 108)),
+        error: dec(m.HEAPU8.subarray(p + 108, p + 364))
+      };
+    } finally { m._free(p); }
+  }
+  function hid() {
+    const m = window.Module;
+    if (!m || typeof m._mt_web_get_hid_info !== 'function') return null;
+    const p = m._malloc(452);
+    if (!p) return null;
+    try {
+      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 452;
+      const rc = m._mt_web_get_hid_info(p);
+      if (rc !== 0) return { rc };
+      const a = new Int32Array(m.HEAPU8.buffer, p, 10);
+      const f = new Float32Array(m.HEAPU8.buffer, p + 40, 4);
+      const u16 = new Uint16Array(m.HEAPU8.buffer, p + 56, 8);
+      const dec = b => new TextDecoder().decode(b).replace(/\0.*$/, '');
+      return {
+        backend: a[1], connected: a[2], deviceOpen: a[3], hasSample: a[4],
+        inputSource: a[5], keyboardFallback: a[6],
+        samplesProduced: a[7] >>> 0, samplesConsumed: a[8] >>> 0, timeouts: a[9] >>> 0,
+        ch: [f[0], f[1], f[2], f[3]], rcUs: [u16[0], u16[1], u16[2], u16[3]],
+        vid: u16[4], pid: u16[5],
+        product: dec(m.HEAPU8.subarray(p + 68, p + 196)),
+        path: dec(m.HEAPU8.subarray(p + 196, p + 452))
+      };
+    } finally { m._free(p); }
+  }
+  window.__e2e = { status, info, gl, snapshot, ui, hid };
 })();
 `;
 
@@ -423,6 +469,104 @@ async function main() {
     }, timeout);
   }
 
+  const keyInfo = (code, key, vk) => ({ type: 'keyDown', code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+  const upKeyInfo = (code, key, vk) => ({ type: 'keyUp', code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+  async function tapKey(code, key, vk, holdMs) {
+    await cdp.send('Input.dispatchKeyEvent', keyInfo(code, key, vk));
+    await sleep(holdMs || 70);
+    await cdp.send('Input.dispatchKeyEvent', upKeyInfo(code, key, vk));
+    await sleep(160);
+  }
+  async function clickCanvasAt(vx, vy) {
+    const pt = await cdp.eval(`(() => {
+      const c = document.getElementById('canvas');
+      const r = c.getBoundingClientRect();
+      return { x: r.left + (${vx} / c.width) * r.width, y: r.top + (${vy} / c.height) * r.height };
+    })()`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    await sleep(220);
+  }
+  async function clickElement(sel) {
+    const rect = await cdp.eval(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
+    await sleep(220);
+  }
+  async function getUi() {
+    return cdp.eval(`window.__e2e.ui()`);
+  }
+  async function getHid() {
+    return cdp.eval(`window.__e2e.hid()`);
+  }
+  async function setMockHidInjection(on) {
+    if (on && !injectedMockHidId) {
+      const source = `(() => {
+        const mock = { requests: 0, opened: 0, timer: 0, devListeners: {}, hidListeners: {} };
+        const dev = {
+          vendorId: 0x1209, productId: 0x4f54, productName: 'Radiomaster Pocket (mock)',
+          opened: false, collections: [{ usagePage: 1, usage: 4, inputReports: [{ reportId: 1, items: [
+            { usagePage: 9, usages: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
+              reportSize: 1, reportCount: 16, logicalMinimum: 0, logicalMaximum: 1, isConstant: false },
+            { usagePage: 1, usages: [0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37],
+              reportSize: 16, reportCount: 8, logicalMinimum: -32768, logicalMaximum: 32767, isConstant: false }
+          ] }] }],
+          addEventListener: function (ev, cb) { mock.devListeners[ev] = cb; },
+          open: function () { this.opened = true; mock.opened++; return Promise.resolve(); }
+        };
+        mock.device = dev;
+        mock.send = function (axes, buttons) {
+          const buf = new ArrayBuffer(18);
+          const dv = new DataView(buf);
+          const btn = buttons || 0;
+          dv.setUint8(0, btn & 0xFF);
+          dv.setUint8(1, (btn >> 8) & 0xFF);
+          const a = axes || [16384, 0, -32768, 0, 0, 0, 0, 0];
+          for (let i = 0; i < 8; i++) dv.setInt16(2 + i * 2, Math.max(-32768, Math.min(32767, a[i] | 0)), true);
+          if (mock.devListeners.inputreport) mock.devListeners.inputreport({ data: buf, reportId: 1 });
+          return Array.from(new Uint8Array(buf));
+        };
+        mock.start = function (axes, buttons) {
+          if (mock.timer) clearInterval(mock.timer);
+          mock.timer = setInterval(function () { mock.send(axes, buttons); }, 12);
+          mock.send(axes, buttons);
+        };
+        mock.disconnect = function () {
+          if (mock.timer) { clearInterval(mock.timer); mock.timer = 0; }
+          if (mock.devListeners.disconnect) mock.devListeners.disconnect({ device: dev });
+          if (mock.hidListeners.disconnect) mock.hidListeners.disconnect({ device: dev });
+        };
+        const hid = {
+          getDevices: function () { return Promise.resolve([]); },
+          requestDevice: function () { mock.requests++; return Promise.resolve([dev]); },
+          addEventListener: function (ev, cb) { mock.hidListeners[ev] = cb; }
+        };
+        try { Object.defineProperty(navigator, 'hid', { configurable: true, value: hid }); }
+        catch (e) { navigator.hid = hid; }
+        window.__mockHid = mock;
+      })();`;
+      const r = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+      injectedMockHidId = r.identifier;
+    } else if (!on && injectedMockHidId) {
+      try { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injectedMockHidId }); } catch (e) {}
+      injectedMockHidId = null;
+    }
+  }
+  let injectedMockHidId = null;
+  async function setNoHidInjection(on) {
+    if (on && !injectedNoHidId) {
+      const r = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `try { Object.defineProperty(navigator, 'hid', { configurable: true, value: undefined }); } catch (e) { navigator.hid = undefined; }`
+      });
+      injectedNoHidId = r.identifier;
+    } else if (!on && injectedNoHidId) {
+      try { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injectedNoHidId }); } catch (e) {}
+      injectedNoHidId = null;
+    }
+  }
+  let injectedNoHidId = null;
+
   async function eventsSummary(mark) {
     const evs = cdp.slice(mark);
     const consoleEvents = [];
@@ -582,15 +726,32 @@ async function main() {
       sc.events = await eventsSummary(mark);
       return;
     }
+    // T-250: canvas focus capture (клик по canvas -> клавиатура для UI/полёта).
+    await clickCanvasAt(640, 360);
+    const focusSnap = await cdp.eval(`({ active: document.activeElement && document.activeElement.id, captured: MTWebInput.status().captured, tabindex: document.getElementById('canvas').tabIndex })`);
+    sc.focusSnap = focusSnap;
+    check('canvas focus: canvas tabindex=0 и захват клавиатуры после клика', focusSnap.tabindex === 0 && focusSnap.active === 'canvas' && focusSnap.captured === true, focusSnap);
+    await cdp.eval(`window.__e2ePrevented = []; window.addEventListener('keydown', function (ev) { window.__e2ePrevented.push({ code: ev.code, prevented: ev.defaultPrevented }); });`);
     // Keyboard: W (index 2), Digit1 (index 8)
-    const keyInfo = (code, key, vk) => ({ type: 'keyDown', code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
     await cdp.send('Input.dispatchKeyEvent', keyInfo('KeyW', 'w', 87));
-    await sleep(120);
+    await sleep(180);
     const keysW = await cdp.eval(`(() => { const a = new Uint8Array(11); MTWebInput.fillKeys(a); return Array.from(a); })()`);
+    const prevented = await cdp.eval(`window.__e2ePrevented`);
+    const hidDuringW = await getHid();
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87, nativeVirtualKeyCode: 87 });
-    await sleep(120);
+    await sleep(150);
     const keysWUp = await cdp.eval(`(() => { const a = new Uint8Array(11); MTWebInput.fillKeys(a); return Array.from(a); })()`);
+    sc.keyboardInput = { keysW, keysWUp, prevented, hidDuringW };
     check('keyboard: KeyW регистрируется в MTWebInput', keysW[2] === 1 && keysWUp[2] === 0, { down: keysW, up: keysWUp });
+    check('keyboard: preventDefault для игровой клавиши (KeyW)', Array.isArray(prevented) && prevented.some(x => x.code === 'KeyW' && x.prevented === true), prevented);
+    check('keyboard: клавиатура доходит до RC (pitch/gas меняются)', hidDuringW && (Math.abs(hidDuringW.ch[1]) > 0.01 || hidDuringW.rcUs[1] > 1500), hidDuringW && { ch: hidDuringW.ch, rcUs: hidDuringW.rcUs, inputSource: hidDuringW.inputSource });
+    // Клик по боковой кнопке забирает фокус у canvas -> захват снят, клавиши сброшены.
+    await cdp.eval(`(() => { const k = new Uint8Array(11); MTWebInput._state.keys[2] = 1; })()`);
+    await clickElement('#btn-save');
+    const blurSnap = await cdp.eval(`({ active: document.activeElement && document.activeElement.tagName, captured: MTWebInput.status().captured, keys: (() => { const a = new Uint8Array(11); MTWebInput.fillKeys(a); return Array.from(a); })() })`);
+    sc.canvasBlur = blurSnap;
+    check('canvas blur: потеря фокуса canvas снимает захват и очищает клавиши', blurSnap.active !== 'CANVAS' && blurSnap.captured === false && blurSnap.keys.every(v => v === 0), blurSnap);
+    await clickCanvasAt(640, 360);
 
     await cdp.send('Input.dispatchKeyEvent', keyInfo('Digit1', '1', 49));
     await sleep(500);
@@ -599,47 +760,55 @@ async function main() {
     sc.shotKeyboard = await screenshot('input_keyboard-canvas', true);
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Digit1', key: '1', windowsVirtualKeyCode: 49, nativeVirtualKeyCode: 49 });
 
-    // Pause / resume / exit (T-248 / D-5): P — пауза/продолжить, Esc — выход.
-    const upKey = (code, key, vk) => ({ type: 'keyUp', code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
-    async function tapKey(code, key, vk) {
-      await cdp.send('Input.dispatchKeyEvent', keyInfo(code, key, vk));
-      await sleep(80);
-      await cdp.send('Input.dispatchKeyEvent', upKey(code, key, vk));
-      await sleep(150);
-    }
-    const appSnapshot = `(() => { const s = window.__e2e.snapshot(); s.isPaused = window.MTWebAppInstance.isPaused(); return s; })()`;
+    // T-250: паритет desktop — P открывает PAUSE-экран UI, Esc/P возвращают в FLIGHT,
+    // выход из полёта через меню PAUSE + подтверждение модалки (кадры UI не останавливаются).
+    const appSnapshot = `(() => { const s = window.__e2e.snapshot(); s.isPaused = window.MTWebAppInstance.isPaused(); s.ui = window.__e2e.ui(); return s; })()`;
     const frames0 = await cdp.eval(`window.Module._mt_web_frame_count()`);
+    const uiFlight = await getUi();
+    check('UI: старт в ?level=... открывает FLIGHT (screen 3)', uiFlight && uiFlight.screen === 3 && uiFlight.screenId === 'flight', uiFlight);
     await tapKey('KeyP', 'p', 80);
+    await sleep(250);
     const pausedSnap = await cdp.eval(appSnapshot);
     const framesPause1 = await cdp.eval(`window.Module._mt_web_frame_count()`);
-    await sleep(700);
+    await sleep(600);
     const framesPause2 = await cdp.eval(`window.Module._mt_web_frame_count()`);
     sc.pauseState = {
       frames0, framesPause1, framesPause2,
-      paused: pausedSnap.isPaused, running: pausedSnap.running,
-      statusText: pausedSnap.statusText,
-      logTail: pausedSnap.logText.split('\n').slice(-3),
-      appApi: pausedSnap.appApi
+      paused: pausedSnap.isPaused, running: pausedSnap.running, ui: pausedSnap.ui,
+      statusText: pausedSnap.statusText
     };
-    check('pause: P ставит на паузу (кадры останавливаются)', pausedSnap.isPaused === true && framesPause2 === framesPause1, sc.pauseState);
+    check('pause: P открывает экран PAUSE (screen 4), кадры UI продолжают рендериться',
+      pausedSnap.isPaused === true && pausedSnap.ui && pausedSnap.ui.screen === 4 && framesPause2 > framesPause1, sc.pauseState);
     sc.shotPause = await screenshot('pause-canvas', true);
     await tapKey('KeyP', 'p', 80);
-    await sleep(600);
+    await sleep(300);
     const resumedSnap = await cdp.eval(appSnapshot);
     const framesResume = await cdp.eval(`window.Module._mt_web_frame_count()`);
     sc.resumeState = {
-      paused: resumedSnap.isPaused, running: resumedSnap.running, frames: framesResume,
-      statusText: resumedSnap.statusText, logTail: resumedSnap.logText.split('\n').slice(-3)
+      paused: resumedSnap.isPaused, running: resumedSnap.running, frames: framesResume, ui: resumedSnap.ui
     };
-    check('pause: повторный P возобновляет полёт', resumedSnap.isPaused === false && framesResume > framesPause2, sc.resumeState);
+    check('pause: повторный P возобновляет FLIGHT (screen 3)', resumedSnap.isPaused === false && resumedSnap.ui && resumedSnap.ui.screen === 3 && framesResume > framesPause2, sc.resumeState);
     await tapKey('Escape', 'Escape', 27);
+    await sleep(250);
+    const escPause = await getUi();
+    check('pause: Esc в полёте открывает PAUSE (desktop-паритет)', escPause && escPause.screen === 4, escPause);
+    // PAUSE: фокус 0 resume, 1 restart, 2 settings, 3 exit -> Down x3 + Enter -> модалка -> Right + Enter -> MAIN.
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    const pauseFocusExit = await getUi();
+    await tapKey('Enter', 'Enter', 13);
+    const modalSnap = await getUi();
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    await tapKey('Enter', 'Enter', 13);
     await sleep(300);
     const exitSnap = await cdp.eval(appSnapshot);
     sc.exitState = {
-      running: exitSnap.running, paused: exitSnap.isPaused, statusText: exitSnap.statusText,
-      logTail: exitSnap.logText.split('\n').slice(-3), errorText: exitSnap.errorText
+      pauseFocusExit, modal: modalSnap, ui: exitSnap.ui, running: exitSnap.running,
+      paused: exitSnap.isPaused, statusText: exitSnap.statusText, errorText: exitSnap.errorText
     };
-    check('pause: Esc завершает полёт (выход в меню)', exitSnap.running === false && exitSnap.isPaused === false, sc.exitState);
+    check('pause: выход из полёта через меню PAUSE + модалка подтверждения -> MAIN (screen 0)',
+      pauseFocusExit.focus === 3 && modalSnap.modal === 2 && exitSnap.ui && exitSnap.ui.screen === 0 && exitSnap.ui.flightActive === 0 && exitSnap.running === true, sc.exitState);
 
     // Storage save + reload + corrupt key
     await cdp.eval(`document.getElementById('btn-save').click()`);
@@ -708,28 +877,270 @@ async function main() {
     }
   })();
 
-  /* Scenario 9: WebHID button (no physical device in headless) */
+  /* Scenario 9: WebHID unavailable (navigator.hid нет) — понятная ошибка, не падение */
   await (async () => {
-    const sc = { name: 'webhid_button', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
+    const sc = { name: 'webhid_unavailable', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
     scenarios.push(sc);
+    const mark = cdp.mark();
+    await setNoHidInjection(true);
+    try {
+      await cdp.send('Page.navigate', { url: sc.url });
+      const w = await waitApp();
+      sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+      sc.snap = w.snap || null;
+      if (w.outcome === 'running') {
+        await clickElement('#btn-hid');
+        await sleep(500);
+        const after = await cdp.eval(`window.__e2e.snapshot()`);
+        sc.hidAfterClick = { logTail: after.logText.split('\n').slice(-4), hid: after.hid, running: after.running,
+                             statusText: after.statusText, input_source: after.status && after.status.input_source };
+        const errText = (after.logText || '') + ' ' + (after.statusText || '');
+        check('WebHID (нет navigator.hid): понятная ошибка без падения', after.running === true &&
+          /WebHID недоступен/i.test(errText), sc.hidAfterClick);
+      } else {
+        check('WebHID (нет navigator.hid): понятная ошибка без падения', false, { skipped: 'runtime not running' });
+      }
+      sc.events = await eventsSummary(mark);
+    } finally {
+      await setNoHidInjection(false);
+    }
+  })();
+
+  /* Scenario 10: меню desktop-паритета → экраны/настройки/калибровка/привязки → localStorage */
+  await (async () => {
+    const sc = { name: 'menu_ui_settings_storage', url: baseUrl };
+    scenarios.push(sc);
+    await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
     const mark = cdp.mark();
     await cdp.send('Page.navigate', { url: sc.url });
     const w = await waitApp();
     sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
     sc.snap = w.snap || null;
-    if (w.outcome === 'running') {
-      const rect = await cdp.eval(`(() => { const b = document.getElementById('btn-hid'); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
-      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
-      await sleep(800);
-      const after = await cdp.eval(`window.__e2e.snapshot()`);
-      sc.hidAfterClick = { logTail: after.logText.split('\\n').slice(-4), hid: after.hid, running: after.running, input_source: after.status && after.status.input_source };
-      check('WebHID: кнопка не роняет приложение (graceful статус)', after.running === true, sc.hidAfterClick);
-      sc.shotCanvas = await screenshot('webhid_click-canvas', true);
-    } else {
-      check('WebHID: кнопка не роняет приложение (graceful статус)', false, { skipped: 'runtime not running' });
+    if (w.outcome !== 'running') {
+      check('меню: главный экран MAIN запущен', false, { error: sc.snap && sc.snap.errorText });
+      sc.events = await eventsSummary(mark);
+      return;
+    }
+    await sleep(400);
+    sc.menuUi = await getUi();
+    sc.shotMenu = await screenshot('menu-main-canvas', true);
+    check('меню: старт без ?level= открывает MAIN и каталог уровней/пресетов',
+      sc.menuUi && sc.menuUi.screen === 0 && sc.menuUi.screenId === 'main' &&
+      sc.menuUi.levelCount >= 2 && sc.menuUi.presetCount >= 3, sc.menuUi);
+    check('меню: MAIN отрисован (не чёрный)', sc.shotMenu.stats && sc.shotMenu.stats.nonBlackPct > 10, sc.shotMenu.stats);
+
+    // Клавиатура: canvas фокус -> Enter (MAIN row0 FLIGHT/LEVELS) -> LEVELS
+    await clickCanvasAt(640, 360);
+    const focusMenu = await cdp.eval(`({ active: document.activeElement && document.activeElement.id, captured: MTWebInput.status().captured })`);
+    check('меню: клик по canvas захватывает клавиатуру', focusMenu.active === 'canvas' && focusMenu.captured === true, focusMenu);
+    await tapKey('Enter', 'Enter', 13);
+    const levelsUi = await getUi();
+    check('меню: Enter на MAIN открывает LEVELS (screen 1)', levelsUi && levelsUi.screen === 1 && levelsUi.screenId === 'levels', levelsUi);
+    const presetBefore = levelsUi ? levelsUi.presetCursor : -1;
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowLeft', 'ArrowLeft', 37);
+    const levelsSel = await getUi();
+    check('меню: выбор уровня/пресета в LEVELS (focus/cursor меняются)',
+      levelsSel && levelsSel.focus === 1 && levelsSel.presetCursor !== presetBefore, { before: presetBefore, after: levelsSel });
+    await tapKey('Escape', 'Escape', 27);
+    const backMain = await getUi();
+    check('меню: Esc из LEVELS возвращает MAIN (screen 0)', backMain && backMain.screen === 0, backMain);
+
+    // Мышь: клик по строке «Настройки» на canvas (MAIN row1: x 92..596, y 202..242 вирт. 1280x720)
+    await clickCanvasAt(300, 222);
+    const settingsUi = await getUi();
+    sc.mouseSettings = settingsUi;
+    check('мышь: клик по строке SETTINGS на canvas открывает SETTINGS (screen 8)', settingsUi && settingsUi.screen === 8 && settingsUi.screenId === 'settings', settingsUi);
+
+    // Настройки: язык (tab0 row0 Right -> EN), FPS (row3 Right), затем вкладки Q/E и калибровка/привязки.
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    const settingsChanged = await getUi();
+    await tapKey('KeyE', 'e', 69);
+    const tab1 = await getUi();
+    await tapKey('KeyE', 'e', 69);
+    const tab2 = await getUi();
+    check('настройки: Q/E переключают вкладки (INPUT tab 2)', tab1 && tab1.tab === 1 && tab2 && tab2.tab === 2, { tab1, tab2 });
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(300);
+    const calUi = await getUi();
+    sc.calShot = await screenshot('menu-calibration-canvas', true);
+    check('калибровка HID: экран CALIBRATION доступен из настроек (screen 9) и отрисован',
+      calUi && calUi.screen === 9 && calUi.screenId === 'calibration' && sc.calShot.stats && sc.calShot.stats.nonBlackPct > 5, { ui: calUi, stats: sc.calShot.stats });
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(200);
+    const calBack = await getUi();
+    check('калибровка HID: Esc отменяет мастер и возвращает SETTINGS (screen 8)', calBack && calBack.screen === 8, calBack);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(200);
+    const bindUi = await getUi();
+    check('привязки: экран BINDINGS доступен (screen 10)', bindUi && bindUi.screen === 10 && bindUi.screenId === 'bindings', bindUi);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(150);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(400);
+    const savedSnap = await cdp.eval(`window.__e2e.snapshot()`);
+    const uiKeyVal = await cdp.eval(`localStorage.getItem('fuckpv.ui.v1')`);
+    const savedUi = await getUi();
+    sc.settingsSaved = { uiKeyHead: uiKeyVal ? uiKeyVal.slice(0, 300) : null, keys: Object.keys(savedSnap.storage || {}),
+                         status: savedSnap.status, ui: savedUi, changed: settingsChanged };
+    check('localStorage: настройки/графика/калибровка сохранены при выходе из SETTINGS',
+      ['fuckpv.ui.v1', 'fuckpv.graphics.v1', 'fuckpv.calibration.v1'].every(k => sc.settingsSaved.keys.includes(k)) &&
+      uiKeyVal && /"lang":\s*"en"/.test(uiKeyVal) && /"show_fps":\s*1/.test(uiKeyVal) &&
+      savedSnap.status && savedSnap.status.storage_saves >= 1 && savedUi && savedUi.screen === 0, sc.settingsSaved);
+
+    // Reload: настройки прочитаны из localStorage, приложение снова в меню.
+    await cdp.send('Page.navigate', { url: sc.url });
+    const w2 = await waitApp();
+    await sleep(300);
+    const reloadUi = await getUi();
+    const reloadSnap = await cdp.eval(`window.__e2e.snapshot()`);
+    sc.reload = { outcome: w2.outcome, ui: reloadUi, status: reloadSnap.status, storage: reloadSnap.storage };
+    check('localStorage: повторное чтение после reload (MAIN, storage_loads >= 1)',
+      w2.outcome === 'running' && reloadUi && reloadUi.screen === 0 && reloadSnap.status && reloadSnap.status.storage_loads >= 1, sc.reload);
+    const uiKeyReload = await cdp.eval(`localStorage.getItem('fuckpv.ui.v1')`);
+    check('localStorage: изменения сохранились после reload', uiKeyReload && /"lang":\s*"en"/.test(uiKeyReload), { head: uiKeyReload && uiKeyReload.slice(0, 200) });
+
+    // Повреждённый ключ: при загрузке — дефолты, ключ не перезаписывается и при
+    // последующем сохранении (страницу перед reload не даём перезаписать onHide).
+    await cdp.eval(`(function () { const a = window.MTWebAppInstance; if (a) a.onHide = function () {}; localStorage.setItem('fuckpv.ui.v1', '{corrupt-save-test'); })();`);
+    await cdp.send('Page.navigate', { url: sc.url });
+    const wCorrupt = await waitApp();
+    await sleep(250);
+    const corruptAfterLoad = await cdp.eval(`localStorage.getItem('fuckpv.ui.v1')`);
+    await clickElement('#btn-save');
+    await sleep(300);
+    const corruptAfterSave = await cdp.eval(`localStorage.getItem('fuckpv.ui.v1')`);
+    check('localStorage: повреждённый ключ не перезаписывается при загрузке и сохранении',
+      wCorrupt.outcome === 'running' && corruptAfterLoad === '{corrupt-save-test' &&
+      corruptAfterSave === '{corrupt-save-test', { outcome: wCorrupt.outcome, load: corruptAfterLoad, save: corruptAfterSave });
+    await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
+
+    // Выход из приложения: MAIN -> SETTINGS -> вкладка SYS (E x5) -> строка quit (Down x6) -> модалка -> подтверждение.
+    await cdp.send('Page.navigate', { url: sc.url });
+    const w3 = await waitApp();
+    if (w3.outcome === 'running') {
+      await clickCanvasAt(640, 360);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('Enter', 'Enter', 13);
+      for (let i = 0; i < 5; i++) await tapKey('KeyE', 'e', 69);
+      for (let i = 0; i < 6; i++) await tapKey('ArrowDown', 'ArrowDown', 40);
+      const quitFocus = await getUi();
+      await tapKey('Enter', 'Enter', 13);
+      await tapKey('ArrowRight', 'ArrowRight', 39);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(400);
+      const quitSnap = await cdp.eval(`window.__e2e.snapshot()`);
+      const quitUi = await getUi();
+      sc.quit = { focus: quitFocus, ui: quitUi, running: quitSnap.running, statusText: quitSnap.statusText };
+      check('выход: SYS → Выход → модалка подтверждения останавливает приложение',
+        quitFocus && quitFocus.tab === 5 && quitFocus.focus === 6 && quitUi && quitUi.quitRequested === 1 &&
+        quitSnap.running === false && /Выход/.test(quitSnap.statusText), sc.quit);
     }
     sc.events = await eventsSummary(mark);
+  })();
+
+  /* Scenario 11: WebHID mock (реальный путь requestDevice → open → inputreport → RC/FC) */
+  await (async () => {
+    const sc = { name: 'webhid_mock', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
+    scenarios.push(sc);
+    await setMockHidInjection(true);
+    try {
+      const mark = cdp.mark();
+      await cdp.send('Page.navigate', { url: sc.url });
+      const w = await waitApp();
+      sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+      sc.snap = w.snap || null;
+      if (w.outcome !== 'running') {
+        check('WebHID(mock): сцена запущена', false, { error: sc.snap && sc.snap.errorText });
+        sc.events = await eventsSummary(mark);
+        return;
+      }
+      await clickElement('#btn-hid');
+      await sleep(400);
+      const reqInfo = await cdp.eval(`({ requests: __mockHid.requests, opened: __mockHid.opened })`);
+      await cdp.eval(`__mockHid.start([16384, 0, -32768, 0, 0, 0, 0, 0], 1)`);
+      await waitFor(async () => {
+        const h = await getHid();
+        const st = await cdp.eval(`MTWebInput.status()`);
+        const s = await cdp.eval(`window.__e2e.status()`);
+        const good = h && h.backend === 3 && h.connected === 1 && h.rcUs[0] > 1600 &&
+                     st.hidReports > 2 && s && s.input_source === 3;
+        return { done: !!good, h, st, s };
+      }, 5000, 200);
+      await sleep(300);
+      const after = await cdp.eval(`window.__e2e.snapshot()`);
+      const hidInfo = await getHid();
+      const inputStatus = await cdp.eval(`MTWebInput.status()`);
+      sc.webhid = { reqInfo, hid: after.hid, hidInfo, inputStatus, status: after.status,
+                    statusText: after.statusText, logTail: after.logText.split('\n').slice(-6),
+                    ui: await getUi() };
+      check('WebHID(mock): requestDevice вызван кнопкой, устройство открыто',
+        reqInfo.requests === 1 && reqInfo.opened === 1 && inputStatus.hidDevices === 1 &&
+        inputStatus.connected === true && inputStatus.hidReports > 0, { reqInfo, inputStatus });
+      check('WebHID(mock): статус показывает открытое устройство и отчёты',
+        /WebHID:.*Radiomaster.*открыт.*отчёты/i.test(inputStatus.statusText || '') &&
+        /WebHID:.*Radiomaster/i.test(after.statusText || ''), { statusText: inputStatus.statusText, pageStatus: after.statusText });
+      check('WebHID(mock): разбор дескриптора/осей/кнопок дошёл до C/RC (backend 3, rcUs)',
+        hidInfo && hidInfo.backend === 3 && hidInfo.connected === 1 && hidInfo.deviceOpen === 1 &&
+        hidInfo.samplesProduced > 0 && hidInfo.rcUs[0] > 1600 && hidInfo.rcUs[0] < 1900 &&
+        hidInfo.rcUs[2] < 1100 && after.status && after.status.input_source === 3,
+        { hidInfo, input_source: after.status && after.status.input_source });
+      sc.shotWebhid = await screenshot('webhid_mock-canvas', true);
+
+      // Калибровка HID с активным WebHID-устройством: PAUSE -> SETTINGS -> INPUT -> CALIBRATION.
+      await clickCanvasAt(640, 360);
+      await tapKey('KeyP', 'p', 80);
+      await sleep(200);
+      const pauseUi = await getUi();
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(200);
+      const setUi = await getUi();
+      await tapKey('KeyE', 'e', 69);
+      await tapKey('KeyE', 'e', 69);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(500);
+      const calUi = await getUi();
+      const hidCal = await getHid();
+      sc.hidCalibration = { pauseUi: pauseUi && pauseUi.screen, setUi: setUi && setUi.screen, calUi, hidCal, inputStatus: await cdp.eval(`MTWebInput.status()`) };
+      check('калибровка HID: мастер открыт при активном WebHID и получает raw-сэмплы',
+        pauseUi && pauseUi.screen === 4 && setUi && setUi.screen === 8 &&
+        calUi && calUi.screen === 9 && hidCal && hidCal.samplesProduced > hidInfo.samplesProduced,
+        sc.hidCalibration);
+      sc.shotCalHid = await screenshot('webhid_calibration-canvas', true);
+      await tapKey('Escape', 'Escape', 27);
+      await sleep(200);
+
+      // Потеря устройства: disconnect -> статус/ошибка, возврат на keyboard fallback без падения.
+      await cdp.eval(`__mockHid.disconnect()`);
+      await sleep(1800);
+      const afterDisc = await cdp.eval(`window.__e2e.snapshot()`);
+      const hidAfterDisc = await getHid();
+      const inputAfterDisc = await cdp.eval(`MTWebInput.status()`);
+      sc.disconnect = { hid: afterDisc.hid, inputStatus: inputAfterDisc, hidInfo: hidAfterDisc,
+                        running: afterDisc.running, status: afterDisc.status, statusText: afterDisc.statusText,
+                        logTail: afterDisc.logText.split('\n').slice(-5) };
+      check('WebHID(mock): потеря устройства → подключение снято, понятная ошибка',
+        inputAfterDisc.hidDevices === 0 && inputAfterDisc.connected === false &&
+        /отключ|WebHID/i.test(inputAfterDisc.lastError || ''), inputAfterDisc);
+      check('WebHID(mock): после потери — keyboard fallback, приложение работает',
+        afterDisc.running === true && hidAfterDisc && hidAfterDisc.connected === 0 &&
+        (hidAfterDisc.inputSource === 5 || hidAfterDisc.inputSource === 4) &&
+        afterDisc.status && afterDisc.status.input_source === hidAfterDisc.inputSource, sc.disconnect);
+      sc.events = await eventsSummary(mark);
+    } finally {
+      await setMockHidInjection(false);
+    }
   })();
 
   cleanup();
