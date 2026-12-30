@@ -2955,10 +2955,11 @@ static rr_status fill_caps(rr_shader_dialect dialect, rr_caps* caps) {
         return RR_ERR_GL;
     }
     if (dialect == RR_SHADER_ES100 &&
-        strncmp(caps->gl_version, "WebGL", 5) == 0) {
-        /* T-231: настоящий браузерный WebGL1 (GL_VERSION "WebGL 1.0 ...")
+        strstr(caps->gl_version, "WebGL") != NULL) {
+        /* T-231/T-248: настоящий браузерный WebGL1 (GL_VERSION может быть
+         * "WebGL 1.0 ..." или "OpenGL ES 2.0 (WebGL 1.0 ...)" у Emscripten)
          * не имеет *_COMPONENTS энумов; запрашиваем *_VECTORS (уже vec4).
-         * Мок-таблицы/OpenGL ES 2.0 с *_COMPONENTS остаются на legacy-ветке. */
+         * Мок-таблицы/OpenGL ES 2.0 без подстроки WebGL остаются на legacy-ветке. */
         if (read_gl_limit(RR_GL_MAX_VARYING_VECTORS, "GL_MAX_VARYING_VECTORS",
                           &tmp) != RR_OK) {
             return RR_ERR_GL;

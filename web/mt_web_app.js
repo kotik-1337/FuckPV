@@ -41,6 +41,7 @@
     var input = root.MTWebInput || null;
     var storage = root.MTWebStorage || null;
     var running = false;
+    var paused = false;
     var rafId = 0;
     var lastTime = 0;
     var statusPtr = 0;
@@ -158,12 +159,12 @@
     function statusUpdate() {
       var fn = cfn('_mt_web_get_status');
       if (!fn || !mod._malloc) return;
-      if (!statusPtr) statusPtr = mod._malloc(64);
+      if (!statusPtr) statusPtr = mod._malloc(60);
       if (!statusPtr) return;
       var heap = mod.HEAPU8;
       var i32 = new Int32Array(heap.buffer, statusPtr, 15);
       var f32 = new Float32Array(heap.buffer, statusPtr, 15);
-      i32[0] = 64; /* struct_size (>= sizeof(mt_web_status) = 60) */
+      i32[0] = 60; /* struct_size == sizeof(mt_web_status) (T-248 / D-4) */
       if (fn(statusPtr) !== 0) return;
       var src = i32[6]; /* input_source: 0 auto,3 webhid,4 gamepad,5 keyboard,6 replay */
       var srcName = src === 3 ? 'WebHID' : src === 4 ? 'Gamepad' : src === 5 ? 'клавиатура' : ('#' + src);
@@ -185,7 +186,7 @@
     }
 
     function frame(ts) {
-      if (!running) return;
+      if (!running || paused) return;
       var dt = lastTime ? (ts - lastTime) / 1000 : 1 / 60;
       lastTime = ts;
       var fn = cfn('_mt_web_frame');
@@ -251,6 +252,7 @@
       }
       statusUpdate();
       running = true;
+      paused = false;
       lastTime = 0;
       setStatus('Сцена запущена · WebGL1 · свободный полёт');
       if (root.requestAnimationFrame) {
@@ -261,7 +263,66 @@
 
     function stop() {
       running = false;
+      paused = false;
       if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
+    }
+
+    /* T-248 / D-5: минимальные пауза/возобновление/выход (P / Escape). */
+    function pause() {
+      if (!running || paused) return false;
+      paused = true;
+      if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
+      rafId = 0;
+      setStatus('Пауза · WebGL1 · P — продолжить, Esc — выход');
+      logLine('пауза: P — продолжить, Esc — выход');
+      return true;
+    }
+
+    function resume() {
+      if (!running || !paused) return false;
+      paused = false;
+      lastTime = 0;
+      statusUpdate();
+      setStatus('Сцена запущена · WebGL1 · свободный полёт');
+      logLine('пауза снята');
+      if (root.requestAnimationFrame) rafId = root.requestAnimationFrame(frame);
+      return true;
+    }
+
+    function exit() {
+      if (!running) return false;
+      running = false;
+      paused = false;
+      if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
+      rafId = 0;
+      setStatus('Выход из полёта · меню (перезагрузите страницу для нового запуска)');
+      logLine('выход из полёта');
+      return true;
+    }
+
+    function togglePause() {
+      if (paused) return resume();
+      return pause();
+    }
+
+    function handleKey(ev) {
+      if (!ev || !running) return false;
+      var t = ev.target;
+      var tag = t && t.tagName ? String(t.tagName).toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+      var code = ev.code || '';
+      var key = ev.key || '';
+      if (code === 'KeyP' || key === 'p' || key === 'P' || key === 'з' || key === 'З') {
+        if (ev.preventDefault) ev.preventDefault();
+        togglePause();
+        return true;
+      }
+      if (code === 'Escape' || key === 'Escape') {
+        if (ev.preventDefault) ev.preventDefault();
+        exit();
+        return true;
+      }
+      return false;
     }
 
     function requestHid() {
@@ -295,12 +356,18 @@
     return {
       start: start,
       stop: stop,
+      pause: pause,
+      resume: resume,
+      exit: exit,
+      togglePause: togglePause,
+      handleKey: handleKey,
       requestHid: requestHid,
       saveSettings: saveSettings,
       onHide: onHide,
       statusUpdate: statusUpdate,
       lastError: lastError,
-      isRunning: function () { return running; }
+      isRunning: function () { return running; },
+      isPaused: function () { return paused; }
     };
   }
 
@@ -320,6 +387,7 @@
       if (btnHid) btnHid.addEventListener('click', function () { app.requestHid(); });
       if (btnSave) btnSave.addEventListener('click', function () { app.saveSettings(); });
       window.addEventListener('beforeunload', function () { app.onHide(); });
+      window.addEventListener('keydown', function (ev) { app.handleKey(ev); });
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) app.onHide();
       });
