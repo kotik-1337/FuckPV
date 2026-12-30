@@ -1,4 +1,4 @@
-﻿# handoff: mt_app — Stage 4: сценарий, UI/HID/OSD, настройки (T-076, ADR-037)
+# handoff: mt_app — Stage 4: сценарий, UI/HID/OSD, настройки (T-076, ADR-037)
 
 
 > **Актуальное состояние (T-135, 2026-12-22):** разделы ниже — исторические срезы по
@@ -1780,3 +1780,9 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Границы.** WebGL1-рендерер/WebHID/Gamepad/полный web-рантайм — T-231; интерфейс
   `mt_web_*` и раскладка бандла сохранены для T-230/T-231. Desktop-загрузка и
   Node WASM не менялись; `include/mt_api/*`, `research/` не затронуты.
+
+---
+## T-231 (2026-12-30): браузерный рантайм и storage-адаптер
+- mt_web_runtime.c переиспользует сцену/камеру/видео/OSD/UI и Betaflight SITL FC для WebGL1 (диалект ES100), без звука и ФС; точка входа расширена C ABI v2 (mt_web.h).
+- pp_web_storage.c — изолированный адаптер JSON-настроек (UI/graphics/input_profile v1) с ключами uckpv.*.v1 в localStorage; desktop-форматы не менялись.
+- Ограничение: T-218/T-217 не завершены — хранится один активный HID-профиль, мульти-устройственная калибровка v2 не переносилась. Подробно — docs/handoff/web_runtime.md.

@@ -1,0 +1,433 @@
+/* app_web_storage.c — T-231: изолированный адаптер браузерных настроек. */
+#include "app_web_storage.h"
+
+#include "app_graphics.h"
+#include "platform_hid_internal.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void set_err(char *err, size_t cap, const char *msg) {
+    if (!err || cap == 0u)
+        return;
+    snprintf(err, cap, "%s", msg ? msg : "");
+}
+
+/* ---------------- minimal JSON key reader (ui_settings flat object) ------- */
+
+static const char *json_find_key(const char *json, const char *key) {
+    char pat[64];
+    const char *p;
+    if (!json || !key)
+        return NULL;
+    if (snprintf(pat, sizeof(pat), "\"%s\"", key) >= (int)sizeof(pat))
+        return NULL;
+    p = strstr(json, pat);
+    if (!p)
+        return NULL;
+    p += strlen(pat);
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+        p++;
+    if (*p != ':')
+        return NULL;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+        p++;
+    return p;
+}
+
+static int json_read_int(const char *json, const char *key, int *out) {
+    const char *p = json_find_key(json, key);
+    char *end = NULL;
+    long v;
+    if (!p || !out)
+        return 0;
+    v = strtol(p, &end, 10);
+    if (end == p)
+        return 0;
+    *out = (int)v;
+    return 1;
+}
+
+static int json_read_lang(const char *json, uint8_t *out) {
+    const char *p = json_find_key(json, "lang");
+    if (!p || !out)
+        return 0;
+    if (*p == '"') {
+        const char *s = p + 1;
+        if (strncmp(s, "en", 2) == 0) {
+            *out = (uint8_t)UI_LANG_EN;
+            return 1;
+        }
+        if (strncmp(s, "ru", 2) == 0) {
+            *out = (uint8_t)UI_LANG_RU;
+            return 1;
+        }
+    } else {
+        char *end = NULL;
+        long v = strtol(p, &end, 10);
+        if (end != p && (v == (long)UI_LANG_RU || v == (long)UI_LANG_EN)) {
+            *out = (uint8_t)v;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* ------------------------------- init ---------------------------------- */
+
+void app_web_storage_init(app_web_storage_state *st) {
+    if (!st)
+        return;
+    memset(st, 0, sizeof(*st));
+    (void)ui_settings_defaults(&st->ui);
+    ui_gfx_defaults(&st->gfx);
+    hid__default_profile(&st->hid);
+    st->warn[0] = '\0';
+}
+
+/* ------------------------------ ui JSON -------------------------------- */
+
+int app_web_storage_ui_to_json(const ui_settings *s, char *out, size_t cap, size_t *out_len) {
+    ui_result r;
+    if (!s || !out || cap == 0u)
+        return -1;
+    r = ui_settings_export(s, out, cap, out_len);
+    return r == UI_OK ? 0 : -1;
+}
+
+int app_web_storage_ui_from_json(const char *json, size_t len, ui_settings *out) {
+    char buf[4096];
+    ui_settings s;
+    int v;
+    if (!json || !out || len == 0u || len >= sizeof(buf))
+        return -1;
+    memcpy(buf, json, len);
+    buf[len] = '\0';
+    if (!json_find_key(buf, "format_version"))
+        return -1;
+    (void)ui_settings_defaults(&s);
+    if (json_read_int(buf, "format_version", &v) && v != 1)
+        return -1;
+    if (json_read_lang(buf, &s.lang)) {
+        /* ok */
+    }
+    if (json_read_int(buf, "units", &v) && (v == 0 || v == 1))
+        s.units = (uint8_t)v;
+    if (json_read_int(buf, "hud_scale_pct", &v))
+        s.hud_scale_pct = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+    if (json_read_int(buf, "osd_alpha_pct", &v))
+        s.osd_alpha_pct = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+    if (json_read_int(buf, "show_hints", &v))
+        s.show_hints = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(buf, "show_fps", &v))
+        s.show_fps = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(buf, "invert_stick_y", &v))
+        s.invert_stick_y = (uint8_t)(v ? 1 : 0);
+    if (json_read_int(buf, "deadzone_permille", &v) && v >= 0 && v <= 255)
+        s.deadzone_permille = (uint8_t)v;
+    if (json_read_int(buf, "repeat_delay_ms", &v))
+        s.repeat_delay_ms = (uint16_t)(v < 0 ? 0 : v);
+    if (json_read_int(buf, "repeat_rate_ms", &v))
+        s.repeat_rate_ms = (uint16_t)(v < 0 ? 0 : v);
+    if (json_read_int(buf, "flags", &v))
+        s.flags = (uint32_t)v;
+    if (json_read_int(buf, "stick_mode", &v) && v >= 0 && v <= 3)
+        s.stick_mode = (uint8_t)v;
+    if (json_read_int(buf, "show_stick_indicators", &v))
+        s.show_stick_indicators = (uint8_t)(v ? 1 : 0);
+    if (ui_settings_clamp(&s) != UI_OK)
+        return -1;
+    *out = s;
+    return 0;
+}
+
+/* ---------------------------- graphics JSON --------------------------- */
+
+int app_web_storage_gfx_to_json(const ui_gfx_settings *s, char *out, size_t cap, size_t *out_len) {
+    if (!s || !out || cap == 0u)
+        return -1;
+    return app_graphics_build_json(s, out, cap, out_len);
+}
+
+int app_web_storage_gfx_from_json(const char *json, size_t len, ui_gfx_settings *out,
+                                   char *err, size_t err_cap) {
+    char *buf;
+    int rc;
+    if (!json || !out || len == 0u) {
+        set_err(err, err_cap, "graphics: empty input");
+        return -1;
+    }
+    buf = (char *)malloc(len + 1u);
+    if (!buf) {
+        set_err(err, err_cap, "graphics: out of memory");
+        return -1;
+    }
+    memcpy(buf, json, len);
+    buf[len] = '\0';
+    rc = app_graphics_parse_json(buf, out, err, err_cap);
+    free(buf);
+    return rc;
+}
+
+/* ------------------------ calibration / HID profile -------------------- */
+
+static int append_str(char *buf, size_t cap, size_t *pos, const char *fmt, ...) {
+    va_list ap;
+    int n;
+    size_t rem;
+    if (*pos >= cap)
+        return -1;
+    rem = cap - *pos;
+    va_start(ap, fmt);
+    n = vsnprintf(buf + *pos, rem, fmt, ap);
+    va_end(ap);
+    if (n < 0 || (size_t)n >= rem)
+        return -1;
+    *pos += (size_t)n;
+    return 0;
+}
+
+int app_web_storage_cal_to_json(const hid_profile *p, char *out, size_t cap, size_t *out_len) {
+    size_t pos = 0u;
+    int i;
+    int written;
+    if (!p || !out || cap == 0u)
+        return -1;
+    if (append_str(out, cap, &pos,
+                   "{\n  \"$schema\": \"urn:fuckpv:schema:input_profile:v1\",\n"
+                   "  \"format_version\": 1,\n  \"profile\": {\n"
+                   "    \"name\": \"%s\",\n    \"backend\": \"auto\",\n"
+                   "    \"match\": {\"vendor_id\": %u, \"product_id\": %u, \"usage_page\": %u, "
+                   "\"usage\": %u, \"report_id\": %u, \"report_size\": %u},\n"
+                   "    \"report\": {\"report_id\": %u, \"report_size\": %u, "
+                   "\"prefer_descriptor\": true},\n",
+                   p->name[0] ? p->name : "web-profile", (unsigned)p->vendor_id,
+                   (unsigned)p->product_id, (unsigned)p->usage_page, (unsigned)p->usage,
+                   (unsigned)p->report_id, (unsigned)p->report_size, (unsigned)p->report_id,
+                   (unsigned)p->report_size) != 0)
+        return -1;
+    if (append_str(out, cap, &pos,
+                   "    \"poll_hz\": %u,\n    \"channel_map\": \"AETR\",\n"
+                   "    \"channel_count\": %u,\n    \"switch_count\": %u,\n"
+                   "    \"failsafe_timeout_ms\": %u,\n"
+                   "    \"failsafe_hold_aux\": %s,\n"
+                   "    \"failsafe_throttle\": %u,\n    \"channels\": [\n",
+                   (unsigned)(p->poll_hz ? p->poll_hz : 1000u),
+                   (unsigned)(p->channel_count ? p->channel_count : 1u),
+                   (unsigned)p->switch_count,
+                   (unsigned)(p->failsafe_timeout_ms ? p->failsafe_timeout_ms : 50u),
+                   p->failsafe_hold_aux ? "true" : "false",
+                   (unsigned)(p->failsafe_throttle ? 1u : 0u)) != 0)
+        return -1;
+    written = 0;
+    for (i = 0; i < (int)p->channel_count && i < (int)HID_MAX_CHANNELS; i++) {
+        int src = p->src_axis[i];
+        const char *role = (i == 0) ? "roll" : (i == 1) ? "pitch" : (i == 2) ? "throttle"
+                                            : (i == 3) ? "yaw" : "aux";
+        int32_t lmin = 0, lmax = 2047;
+        int raw_min, raw_center, raw_max;
+        if (src == 0xFF)
+            continue;
+        if (src >= 0 && src < (int)p->layout.axis_count) {
+            lmin = p->layout.axis[src].logical_min;
+            lmax = p->layout.axis[src].logical_max;
+        }
+        if (lmax <= lmin) {
+            lmin = 0;
+            lmax = 2047;
+        }
+        raw_min = (int)((p->min[i] * 0.5f + 0.5f) * (float)(lmax - lmin) + (float)lmin);
+        raw_center = (int)((p->center[i] * 0.5f + 0.5f) * (float)(lmax - lmin) + (float)lmin);
+        raw_max = (int)((p->max[i] * 0.5f + 0.5f) * (float)(lmax - lmin) + (float)lmin);
+        if (p->min[i] == 0.0f && p->max[i] == 0.0f) {
+            raw_min = (int)lmin;
+            raw_max = (int)lmax;
+        }
+        if (append_str(out, cap, &pos,
+                       "%s      {\"channel\": %d, \"role\": \"%s\", \"src_axis\": %d, "
+                       "\"min\": %d, \"center\": %d, \"max\": %d, \"invert\": %s, "
+                       "\"deadband\": %.4f, \"expo\": %.4f, \"rate\": %.4f, \"trim\": %.4f}",
+                       written ? ",\n" : "", i, role, src, raw_min, raw_center, raw_max,
+                       p->invert[i] ? "true" : "false", (double)p->deadband[i],
+                       (double)p->expo[i], (double)(p->rate[i] > 0.0f ? p->rate[i] : 1.0f),
+                       (double)p->trim[i]) != 0)
+            return -1;
+        written++;
+    }
+    if (append_str(out, cap, &pos, "\n    ],\n    \"switches\": [\n") != 0)
+        return -1;
+    written = 0;
+    for (i = 0; i < (int)p->switch_count && i < (int)HID_MAX_SWITCHES; i++) {
+        const hid_switch_cfg *sw = &p->switches[i];
+        if (append_str(out, cap, &pos,
+                       "%s      {\"name\": \"%s\", \"source\": \"%s\", \"index\": %u, "
+                       "\"positions\": %u, \"threshold_milli\": [%d, %d], \"aux_channel\": %d, "
+                       "\"flags\": %u}",
+                       written ? ",\n" : "", sw->name[0] ? sw->name : "sw",
+                       sw->source == 1u ? "button" : "axis", (unsigned)sw->index,
+                       (unsigned)sw->positions, (int)sw->threshold_milli[0],
+                       (int)sw->threshold_milli[1],
+                       (int)(sw->aux_channel == 0xFFu ? -1 : (int)sw->aux_channel),
+                       (unsigned)sw->flags) != 0)
+            return -1;
+        written++;
+    }
+    if (append_str(out, cap, &pos, "\n    ]\n  }\n}\n") != 0)
+        return -1;
+    if (out_len)
+        *out_len = pos;
+    return 0;
+}
+
+int app_web_storage_cal_from_json(const char *json, size_t len, hid_profile *out,
+                                  char *err, size_t err_cap) {
+    if (!json || !out || len == 0u) {
+        set_err(err, err_cap, "calibration: empty input");
+        return -1;
+    }
+    return hid_profile_from_json(json, len, out, err, err_cap) == 0 ? 0 : -1;
+}
+
+/* ------------------------------ load/save ------------------------------ */
+
+static int load_one(const app_web_storage_io *io, const char *key, char *buf, size_t cap,
+                    char *err, size_t err_cap) {
+    int n;
+    if (!io || !io->get)
+        return 0;
+    if (!buf || cap < 2u) {
+        set_err(err, err_cap, "storage: buffer too small");
+        return -1;
+    }
+    n = io->get(io->user, key, buf, cap - 1u);
+    if (n < 0) {
+        set_err(err, err_cap, "storage: read failed");
+        return -1;
+    }
+    if (n == 0)
+        return 0;
+    if ((size_t)n >= cap)
+        n = (int)(cap - 1u);
+    buf[n] = '\0';
+    return n;
+}
+
+int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io,
+                         char *err, size_t err_cap) {
+    char *buf;
+    int n;
+    int ok = 0;
+    if (!st || !io || !io->get) {
+        set_err(err, err_cap, "storage: bad io");
+        return -1;
+    }
+    buf = (char *)malloc(32768u);
+    if (!buf) {
+        set_err(err, err_cap, "storage: out of memory");
+        return -1;
+    }
+    n = load_one(io, APP_WEB_STORAGE_KEY_UI, buf, 32768u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+    } else if (n > 0) {
+        ui_settings s;
+        if (app_web_storage_ui_from_json(buf, (size_t)n, &s) == 0) {
+            st->ui = s;
+            st->have_ui = 1u;
+            ok++;
+        } else {
+            st->corrupt_ui = 1u;
+            st->errors++;
+        }
+    }
+    n = load_one(io, APP_WEB_STORAGE_KEY_GFX, buf, 32768u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+    } else if (n > 0) {
+        ui_gfx_settings g;
+        char gerr[128];
+        ui_gfx_defaults(&g);
+        if (app_web_storage_gfx_from_json(buf, (size_t)n, &g, gerr, sizeof(gerr)) == 0) {
+            st->gfx = g;
+            st->have_gfx = 1u;
+            ok++;
+        } else {
+            st->corrupt_gfx = 1u;
+            st->errors++;
+            if (st->warn[0] == '\0')
+                snprintf(st->warn, sizeof(st->warn), "%s", gerr);
+        }
+    }
+    n = load_one(io, APP_WEB_STORAGE_KEY_CAL, buf, 32768u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+    } else if (n > 0) {
+        hid_profile hp;
+        char herr[128];
+        if (app_web_storage_cal_from_json(buf, (size_t)n, &hp, herr, sizeof(herr)) == 0) {
+            st->hid = hp;
+            st->have_hid = 1u;
+            ok++;
+        } else {
+            st->corrupt_hid = 1u;
+            st->errors++;
+        }
+    }
+    free(buf);
+    st->loads++;
+    return ok;
+}
+
+int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io,
+                         char *err, size_t err_cap) {
+    char *buf;
+    size_t len = 0u;
+    int rc = 0;
+    if (!st || !io || !io->set) {
+        set_err(err, err_cap, "storage: bad io");
+        return -1;
+    }
+    buf = (char *)malloc(65536u);
+    if (!buf) {
+        set_err(err, err_cap, "storage: out of memory");
+        return -1;
+    }
+    if (app_web_storage_ui_to_json(&st->ui, buf, 65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: ui serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_UI, buf, len) == 0) {
+        st->saves++;
+    } else {
+        set_err(err, err_cap, "storage: ui write failed");
+        st->errors++;
+        rc = -1;
+    }
+    if (app_web_storage_gfx_to_json(&st->gfx, buf, 65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: graphics serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_GFX, buf, len) == 0) {
+        st->saves++;
+    } else {
+        set_err(err, err_cap, "storage: graphics write failed");
+        st->errors++;
+        rc = -1;
+    }
+    if (app_web_storage_cal_to_json(&st->hid, buf, 65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: calibration serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_CAL, buf, len) == 0) {
+        st->saves++;
+    } else {
+        set_err(err, err_cap, "storage: calibration write failed");
+        st->errors++;
+        rc = -1;
+    }
+    free(buf);
+    return rc;
+}

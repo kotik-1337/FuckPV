@@ -1587,6 +1587,14 @@ static rr_gl_int tex_wrap(uint32_t flags) {
     return (rr_gl_int)RR_GL_REPEAT;
 }
 
+/* T-231: WebGL1/GLES2 requires internalformat == format (no sized RGBA8). */
+static rr_gl_enum gl_internal_format(rr_gl_enum fmt) {
+    if (fmt == (rr_gl_enum)RR_GL_RGBA8 && g_dialect == RR_SHADER_ES100) {
+        return (rr_gl_enum)RR_GL_RGBA;
+    }
+    return fmt;
+}
+
 static rr_status gl_upload_texture(const char* fn, const rr_fmt_spec* spec,
                                    uint32_t w, uint32_t h, uint32_t mips,
                                    uint32_t flags, const uint8_t* data,
@@ -1679,7 +1687,7 @@ static rr_status gl_upload_texture(const char* fn, const rr_fmt_spec* spec,
                 (rr_gl_sizei)ww, (rr_gl_sizei)hh, 0, (rr_gl_sizei)mb, ptr);
         } else {
             g_gl.tex_image2d(RR_GL_TEXTURE_2D, (rr_gl_int)m,
-                             (rr_gl_int)spec->internal_format,
+                             (rr_gl_int)gl_internal_format(spec->internal_format),
                              (rr_gl_sizei)ww, (rr_gl_sizei)hh, 0,
                              spec->format, spec->type, ptr);
         }
@@ -2946,36 +2954,71 @@ static rr_status fill_caps(rr_shader_dialect dialect, rr_caps* caps) {
                       &caps->max_vertex_attribs) != RR_OK) {
         return RR_ERR_GL;
     }
-    if (read_gl_limit(RR_GL_MAX_VARYING_FLOATS, "GL_MAX_VARYING_FLOATS",
-                      &tmp) != RR_OK) {
-        return RR_ERR_GL;
+    if (dialect == RR_SHADER_ES100 &&
+        strncmp(caps->gl_version, "WebGL", 5) == 0) {
+        /* T-231: настоящий браузерный WebGL1 (GL_VERSION "WebGL 1.0 ...")
+         * не имеет *_COMPONENTS энумов; запрашиваем *_VECTORS (уже vec4).
+         * Мок-таблицы/OpenGL ES 2.0 с *_COMPONENTS остаются на legacy-ветке. */
+        if (read_gl_limit(RR_GL_MAX_VARYING_VECTORS, "GL_MAX_VARYING_VECTORS",
+                          &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error("rr_init: GL_MAX_VARYING_VECTORS too small (%d)", (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_varyings_vec4 = tmp;
+        if (read_gl_limit(RR_GL_MAX_VERTEX_UNIFORM_VECTORS,
+                          "GL_MAX_VERTEX_UNIFORM_VECTORS", &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error("rr_init: GL_MAX_VERTEX_UNIFORM_VECTORS too small (%d)",
+                          (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_vertex_uniform_vec4 = tmp;
+        if (read_gl_limit(RR_GL_MAX_FRAGMENT_UNIFORM_VECTORS,
+                          "GL_MAX_FRAGMENT_UNIFORM_VECTORS", &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error("rr_init: GL_MAX_FRAGMENT_UNIFORM_VECTORS too small (%d)",
+                          (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_fragment_uniform_vec4 = tmp;
+    } else {
+        if (read_gl_limit(RR_GL_MAX_VARYING_FLOATS, "GL_MAX_VARYING_FLOATS",
+                          &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error("rr_init: GL_MAX_VARYING_FLOATS too small (%d)", (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_varyings_vec4 = tmp / 4;
+        if (read_gl_limit(RR_GL_MAX_VERTEX_UNIFORM_COMPONENTS,
+                          "GL_MAX_VERTEX_UNIFORM_COMPONENTS", &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error("rr_init: GL_MAX_VERTEX_UNIFORM_COMPONENTS too small (%d)",
+                          (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_vertex_uniform_vec4 = tmp / 4;
+        if (read_gl_limit(RR_GL_MAX_FRAGMENT_UNIFORM_COMPONENTS,
+                          "GL_MAX_FRAGMENT_UNIFORM_COMPONENTS", &tmp) != RR_OK) {
+            return RR_ERR_GL;
+        }
+        if (tmp < 4) {
+            rr__set_error(
+                "rr_init: GL_MAX_FRAGMENT_UNIFORM_COMPONENTS too small (%d)", (int)tmp);
+            return RR_ERR_GL;
+        }
+        caps->max_fragment_uniform_vec4 = tmp / 4;
     }
-    if (tmp < 4) {
-        rr__set_error("rr_init: GL_MAX_VARYING_FLOATS too small (%d)", (int)tmp);
-        return RR_ERR_GL;
-    }
-    caps->max_varyings_vec4 = tmp / 4;
-    if (read_gl_limit(RR_GL_MAX_VERTEX_UNIFORM_COMPONENTS,
-                      "GL_MAX_VERTEX_UNIFORM_COMPONENTS", &tmp) != RR_OK) {
-        return RR_ERR_GL;
-    }
-    if (tmp < 4) {
-        rr__set_error("rr_init: GL_MAX_VERTEX_UNIFORM_COMPONENTS too small (%d)",
-                      (int)tmp);
-        return RR_ERR_GL;
-    }
-    caps->max_vertex_uniform_vec4 = tmp / 4;
-    if (read_gl_limit(RR_GL_MAX_FRAGMENT_UNIFORM_COMPONENTS,
-                      "GL_MAX_FRAGMENT_UNIFORM_COMPONENTS", &tmp) != RR_OK) {
-        return RR_ERR_GL;
-    }
-    if (tmp < 4) {
-        rr__set_error(
-            "rr_init: GL_MAX_FRAGMENT_UNIFORM_COMPONENTS too small (%d)",
-            (int)tmp);
-        return RR_ERR_GL;
-    }
-    caps->max_fragment_uniform_vec4 = tmp / 4;
 
     ext = g_gl.get_string(RR_GL_EXTENSIONS);
     if (!ext) ext = "";
@@ -3318,8 +3361,8 @@ mt_status rr_init(const rr_config* cfg) {
     st = rr_shader_init(&g_gl, cfg->dialect);
     if (st != RR_OK) return (mt_status)st;
 
-    /* T-230: render-target textures must use the WebGL1 unsized internal
-     * formats for ES100 before create_rt() runs. */
+    /* T-230/T-231: render-target and texture uploads must know the dialect
+     * (WebGL1 unsized internal formats for ES100) before create_rt() runs. */
     g_dialect = cfg->dialect;
     g_gl.pixel_storei(RR_GL_UNPACK_ALIGNMENT, 1);
     st = create_rt(rt_w, rt_h, &new_rt);
@@ -5561,9 +5604,10 @@ static rr_status post_ensure_resources(const char* fn) {
                         (rr_gl_int)RR_GL_REPEAT);
 
     g_gl.bind_texture(RR_GL_TEXTURE_2D, ids[2]);
-    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0, (rr_gl_int)RR_GL_RGBA8, 1, 1, 0,
-                     (rr_gl_enum)RR_GL_RGBA, (rr_gl_enum)RR_GL_UNSIGNED_BYTE,
-                     white);
+    g_gl.tex_image2d(RR_GL_TEXTURE_2D, 0,
+                     (rr_gl_int)gl_internal_format((rr_gl_enum)RR_GL_RGBA8), 1,
+                     1, 0, (rr_gl_enum)RR_GL_RGBA,
+                     (rr_gl_enum)RR_GL_UNSIGNED_BYTE, white);
     g_gl.tex_parameteri(RR_GL_TEXTURE_2D, RR_GL_TEXTURE_MIN_FILTER,
                         (rr_gl_int)RR_GL_NEAREST);
     g_gl.tex_parameteri(RR_GL_TEXTURE_2D, RR_GL_TEXTURE_MAG_FILTER,

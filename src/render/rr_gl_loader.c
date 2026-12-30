@@ -172,10 +172,23 @@ rr_status rr_gl_api_load(rr_gl_api* out) {
         return RR_ERR_UNSUPPORTED;
     }
     parse_gl_version(ver, &major, &minor);
-    if (major < 2 || (major == 2 && minor < 1)) {
-        rr__set_error("rr_gl_api_load: OpenGL %d.%d is below required 2.1",
-                      major, minor);
-        return RR_ERR_UNSUPPORTED;
+    {
+        /* T-231: WebGL1 / OpenGL ES 2.0 reports "WebGL 1.0 (OpenGL ES 2.0 …)"
+         * or "OpenGL ES 2.0"; the numeric prefix is below the desktop 2.1
+         * floor, so accept the ES/WebGL dialect explicitly. */
+        int is_web = (strstr(ver, "WebGL") != NULL) ||
+                     (strstr(ver, "OpenGL ES") != NULL);
+        if (is_web) {
+            if (major < 1) {
+                rr__set_error("rr_gl_api_load: WebGL/ES version below 1.0 (%s)",
+                              ver);
+                return RR_ERR_UNSUPPORTED;
+            }
+        } else if (major < 2 || (major == 2 && minor < 1)) {
+            rr__set_error("rr_gl_api_load: OpenGL %d.%d is below required 2.1",
+                          major, minor);
+            return RR_ERR_UNSUPPORTED;
+        }
     }
     *out = api;
     rr__clear_error();

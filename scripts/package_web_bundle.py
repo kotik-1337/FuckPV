@@ -57,11 +57,22 @@ DEFAULT_CONTRACT = {
     "webgl_min_version": 1,
     "webgl_max_version": 2,
     "max_level_bytes": 67108864,
-    "abi_version": 1,
+    "abi_version": 2,
     "entry_html": "index.html",
     "bridge_js": "mt_web_bridge.js",
+    "input_js": "mt_web_input.js",
+    "storage_js": "mt_web_storage.js",
+    "app_js": "mt_web_app.js",
     "level_submit_symbol": "mt_web_level_submit",
+    "runtime_symbol": "mt_web_runtime_init",
 }
+
+WEB_JS_FILES = (
+    "mt_web_bridge.js",
+    "mt_web_input.js",
+    "mt_web_storage.js",
+    "mt_web_app.js",
+)
 
 
 def _utf8_stdio() -> None:
@@ -146,9 +157,12 @@ def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
     for src_name in required:
         if not (web_dir / src_name).is_file():
             raise FileNotFoundError(f"нет артефакта браузерной сборки: {web_dir / src_name}")
-    bridge_src = source_root / "web" / "mt_web_bridge.js"
-    if not bridge_src.is_file():
-        raise FileNotFoundError(f"нет JS-моста: {bridge_src}")
+    web_js: list[tuple[str, Path]] = []
+    for js_name in WEB_JS_FILES:
+        js_src = source_root / "web" / js_name
+        if not js_src.is_file():
+            raise FileNotFoundError(f"нет JS-файла браузерного бандла: {js_src}")
+        web_js.append((js_name, js_src))
 
     web_mod = _load_mtlvl_web() if level_profile else None
     if level_profile and level_profile not in web_mod.PROFILES:
@@ -162,7 +176,7 @@ def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
     plan: list[tuple[str, Path]] = []
     for src_name, dest_name in required.items():
         plan.append((dest_name, web_dir / src_name))
-    plan.append(("mt_web_bridge.js", bridge_src))
+    plan.extend(web_js)
     if with_assets:
         plan.extend(collect_assets(source_root))
     plan.sort(key=lambda pair: pair[0])

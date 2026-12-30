@@ -1,0 +1,182 @@
+# handoff: web_runtime — Stage 5, T-231 (WebGL1-рантайм, ввод, storage)
+
+**Дата:** 2026-12-30. **Задача:** T-231 (ветка `task/T-231-web-runtime`, база `main` `1ff9dea`).
+**Статус:** реализовано; wasm- и desktop-сборки и default-тесты зелёные; реальный
+браузерный smoke — см. §7 (ограничение окружения).
+
+## 1. Что реализовано
+
+### 1.1. WebGL1-рендер (`render_retro` под Emscripten)
+- `src/platform/mt_platform.c` (ветка `MT_PLAT_WEB`): создание WebGL1-контекста
+  `emscripten_webgl_create_context("#canvas", major=1, minor=0)` + `make_current`;
+  адаптеры `glGetString` и `glClearDepth` → `glClearDepthf`; `mt__platform_gl_proc`
+  через `emscripten_webgl_get_proc_address` (статические GLES2-функции Emscripten,
+  `FULL_ES2=1`, `GL_ENABLE_GET_PROC_ADDRESS=1`); `mt_gl_swap` →
+  `emscripten_webgl_commit_frame()`. Ошибка создания контекста/версии возвращает
+  `MT_ERR_CONFIG` с текстом в `mt__platform_gl_error()`.
+- `src/render/rr_gl_loader.c`: принимает строки версии `WebGL …` / `OpenGL ES …`
+  (WebGL1/ES2.0), сохраняя проверку `≥2.1` для desktop GL.
+- `src/render/rr_core.c`:
+  - `fill_caps`: для реального WebGL1 (`GL_VERSION` начинается с `WebGL`) читает
+    `GL_MAX_VARYING_VECTORS` / `GL_MAX_VERTEX_UNIFORM_VECTORS` /
+    `GL_MAX_FRAGMENT_UNIFORM_VECTORS` вместо отсутствующих `*_COMPONENTS`;
+    для мок-таблиц/desktop остаётся прежняя ветка (тесты `render_retro_core_unit`
+    не изменились);
+  - `gl_internal_format`: в диалекте ES100 `RR_GL_RGBA8` заменяется на `RGBA`
+    (WebGL1/GLES2 требует `internalformat == format`) для RT, пост-текстур и
+    загрузки текстур; `g_dialect` выставляется до `create_rt`.
+- `rr_init` в web-рантайме получает `RR_SHADER_ES100`, `RR_QUALITY_MEDIUM`
+  (или LOW) и `internal_scale_pct = 75`; шейдерный каталог уже содержит ES100-
+  диалект. Постобработка/OSD/UI-пассы — существующий `rr_render_frame`, без
+  `glBlitFramebuffer` (WebGL1 → штатная двухпассовая цепочка).
+
+### 1.2. Web-рантайм (`src/app/mt_web_runtime.c/.h`)
+- Инициализация: `mt_platform` → GL/WebGL1 → `rr_gl_api_load` →
+  `rr__core_bind_gl` → `rr_init` → `localStorage`-настройки → `ui_layer`
+  (`ui_create`/`ui_state_init`, тема/настройки), `platform_hid` (профиль +
+  `hid_open(AUTO, KEYBOARD_FALLBACK)`), камера (`mt_lens_default/solve`, tilt 30°),
+  `video_link` (SNR fixed 40 дБ по умолчанию), OSD-шрифт FC.
+- Уровень: `mt_web_level_submit` (T-229 fetch-мост) после `rr_level_load` передаёт
+  уровень в рантайм: `rr_upload_level`, `rr_level_info_get`, спавн из `SPWN`
+  (`mt_vl_home_from_mtlvl`) с посадкой на COLL через `rr_level_raycast`.
+- Сцена: `mt_default_desc` или JSON-пресет (`mt_preset_load_text`,
+  `mt_preset_load_video_link_text`) → `cp_create` + `app_level_colliders_apply`
+  + `cp_reset` → `mt_sim_fc_default_config` + `fc_create` (Betaflight 4.5.1 SITL,
+  OSD MAX7456 30×16, PAL, 12 Гц) → экран `UI_SCREEN_FLIGHT`.
+- Кадр (`mt_web_frame(dt)`): аккумулятор 8 кГц тиков (шаг 125 мкс, максимум 400
+  тиков/кадр), `hid_tick_begin`/`hid_to_rc`/`rt_rc_to_fc` → `fc_set_rc` →
+  `cp_step` → `mt_sim_fc_fill_sensors` → `fc_step`; OSD (`fc_osd_get`,
+  `fc_osd_font` → `rr_osd_set_font`, `rr_osd_upload`), UI (`ui_update`/`ui_build`/
+  `ui_emit` в `RR_PASS_UI`), `mt_vl_update`, `mt_cam_build_view`/`mt_cam_vib_step`,
+  `rr_build_rr_camera` (копия логики `mt_app`), `rr_render_frame` с
+  флагами `OSD|OSD_READABLE|UI`, `mt_gl_swap`. Без звука, без ФС, без Node API.
+- UI-ассеты: JS-оболочка скачивает `assets/ui/*.r8` (9 страйков), `ui_panels.rgba`,
+  `ui_icons.rgba` и передаёт в `_mt_web_asset_submit(kind, ptr, len)`; рантайм
+  конвертирует R8→RGBA8 (белый RGB + alpha), RGBA4444→RGBA8, загружает через
+  `rr_upload_texture`, регистрирует метрики `rr__ui_font_register` и тему
+  `app_ui_assets_apply_theme`. Неполный набор — UI работает без текста (статус
+  в `#status`/`#log`), ошибка не роняет сцену.
+- Расширенный C ABI точки входа (`mt_web.h`, `MT_WEB_ABI_VERSION=2`):
+  `mt_web_runtime_init/resize`, `mt_web_preset_submit`, `mt_web_runtime_start`,
+  `mt_web_frame`, `mt_web_asset_submit/assets_apply`, `mt_web_request_hid`,
+  `mt_web_settings_load/save`, `mt_web_get_status`, `mt_web_last_error`,
+  `mt_web_frame_count`, `mt_web_tick_count`; новые коды ошибок
+  `MT_WEB_ERR_GL=-7`, `MT_WEB_ERR_CONFIG=-8`, `MT_WEB_ERR_STORAGE=-9`
+  (проброшены в `mt_web_bridge.js` как `render`/`config`/`storage`).
+
+### 1.3. Ввод: WebHID → Gamepad → клавиатура
+- `src/platform/hid/platform_hid_backend_web.c`: бэкенд Emscripten через
+  `EM_JS`-мост к `globalThis.MTWebInput` (`web/mt_web_input.js`, без npm):
+  `hid__be_enumerate` возвращает WebHID-устройства (backend 3) и геймпады
+  (backend 4); `hid__be_supported` — AUTO/WEBHID/GAMEPAD/KEYBOARD/REPLAY;
+  `hid__be_request_device` вызывает `navigator.hid.requestDevice` из
+  DOM-жеста (ошибка `-MT_ERR_CONFIG`, если WebHID/secure context недоступны);
+  `hid__web_poll()` (вызывается рантаймом перед `hid_tick_begin`) забирает
+  свежий 19-байтовый отчёт EdgeTX Classic и пушит через
+  `hid__extract_report_sample` + `hid__backend_push`; `hid__be_keyboard_state`
+  читает DOM-клавиатуру, а без `MTWebInput` (Node-тесты) — виртуальные ключи
+  `hid__virtual_set_keys`.
+- `web/mt_web_input.js`: WebHID (`requestDevice` с фильтрами usage 0x01/0x04,
+  0x05, 0x06, 0x02; `inputreport` → последние 19 Б; приоритет свежему WebHID);
+  Gamepad (`getGamepads`, Mode 2: правый стик — roll/pitch, левый — yaw/газ,
+  кнопка A → бит 0 ARM, троттлинг отчёта 8 мс); клавиатура (W/S/A/D, Q/E,
+  Shift/Ctrl, 1/2/3) с игнорированием полей ввода и сбросом по blur.
+- Рантайм добавляет в профиль ARM-свитч (кнопка 0 → AUX1), если профиль без
+  свитчей — иначе free-flight не армится. Публичный `include/mt_api/platform_hid.h`
+  не менялся; новые web-hooks объявлены в `platform_hid_internal.h`.
+
+### 1.4. Браузерное хранилище настроек
+- `src/app/app_web_storage.c/.h`: изолированный адаптер с колбэками IO
+  (`get`/`set`) и ключами `fuckpv.ui.v1`, `fuckpv.graphics.v1`,
+  `fuckpv.calibration.v1`; сериализация/разбор:
+  - UI — `ui_settings_export` + разбор плоских ключей и `ui_settings_clamp`;
+  - графика — существующие `app_graphics_build_json` / `app_graphics_parse_json`;
+  - калибровка — `input_profile v1` (`hid_profile_from_json`) и сериализация
+    активного `hid_profile` (совместима с `app_settings_save_hid_profile`).
+  Повреждённый ключ → дефолты в памяти, флаг `corrupt_*`, ключ не перезаписывается;
+  ошибки чтения/записи/квоты учитываются в `errors`, `save` возвращает `-1`;
+  desktop-файлы и формат настроек не менялись. В браузере IO привязан к
+  `web/mt_web_storage.js` (`localStorage`, `readCString`/`writeCString`,
+  in-memory fallback, лимит 64 КиБ, перехват `QuotaExceededError`).
+- **Ограничение/открытый вопрос:** финальная модель настроек дронов (T-218) и
+  мульти-устройственная калибровка settings_calibration v2 (T-144) ещё не
+  приняты для web; адаптер хранит один активный `hid_profile` и не заменяет
+  T-218/T-217/T-144.
+
+### 1.5. HTML-оболочка, бандл, CI
+- `web/mt_web_shell.html`: canvas 1280×720, статус, `#error`, журнал, кнопки
+  подключения WebHID (`#btn-hid`), сохранения настроек (`#btn-save`), ссылки
+  уровней (`?level=…`), подсказки ввода; подключает `mt_web_bridge.js`,
+  `mt_web_input.js`, `mt_web_storage.js`, `mt_web_app.js` и `{{{ SCRIPT }}}`.
+- `web/mt_web_app.js`: сценарий запуска (runtime_init → UI-ассеты → пресет →
+  уровень через `MTWeb.loadLevelFromUrl` → runtime_start → rAF-цикл
+  `_mt_web_frame(dt)`), обновление статуса через `_mt_web_get_status` (буфер
+  64 Б), показ ошибок через `_mt_web_last_error`, сохранение настроек по
+  `visibilitychange`/`beforeunload`.
+- `scripts/package_web_bundle.py`: копирует 4 JS-файла, контракт `abi_version=2`
+  + `input_js/storage_js/app_js/runtime_symbol`; детерминизм и бюджеты сохранены.
+- `scripts/check_web_bundle.py`: обязательные 4 JS, HTML-ссылки, токены новых JS,
+  новые экспорты C ABI; бюджет бандла ~11,44 МиБ (лимит 100 МиБ), wasm ~1,29 МиБ
+  (лимит 12 МиБ).
+
+## 2. Файлы T-231
+- Новые: `src/app/mt_web_runtime.h/.c`, `src/app/app_web_storage.h/.c`,
+  `web/mt_web_input.js`, `web/mt_web_storage.js`, `web/mt_web_app.js`,
+  `tests/unit/test_web_runtime.c`, `tests/tooling/web_runtime_test.js`,
+  `tests/tooling/test_web_runtime.py`, `docs/handoff/web_runtime.md`.
+- Изменённые: `src/app/mt_web.h/.c`, `src/platform/mt_platform.c`,
+  `src/platform/hid/platform_hid_backend_web.c`, `src/platform/hid/platform_hid_internal.h`,
+  `src/render/rr_gl_loader.c`, `src/render/rr_gl.h`, `src/render/rr_core.c`,
+  `web/mt_web_bridge.js`, `web/mt_web_shell.html`, `CMakeLists.txt`,
+  `scripts/package_web_bundle.py`, `scripts/check_web_bundle.py`,
+  `tests/tooling/test_web_bundle.py`, `docs/handoff/{mt_app,platform_hid,render_retro,ci_testing}.md`.
+- Не менялись: `include/mt_api/*`, `research/`, `docs/STATUS.md`,
+  `docs/ORCHESTRATOR_LOG.md`, desktop-форматы настроек, дефолты T-229.
+
+## 3. Проверки (фактические)
+- `cmake --preset wasm-release` + `cmake --build build/wasm-release -j 4` — OK;
+  `ctest --test-dir build/wasm-release --output-on-failure -LE slow` — 77/77 PASS.
+- `scripts/check_web_bundle.py --bundle build/wasm-release/web-bundle
+  --require-levels race_ring,bando --size-report scripts/size_report.py` — OK
+  (checks=352, 40 файлов, 11.44 МиБ, память 64/256 MiB).
+- Desktop: конфигурация `windows-clangcl` локально потребовала `CXX=clang-cl`
+  (иначе CMake берёт clang++ для SDL и падает на mixed frontend); сборка
+  `cmake --build --preset windows-clangcl` — OK; полный default
+  `ctest --test-dir build/windows-clangcl --output-on-failure -LE slow -j 4` —
+  95/95 PASS.
+- Гейты: `check_deps` OK; `check_flags` wasm (142 файла, emcc) и desktop
+  (143 файла, clang-cl) OK; `check_symbols` desktop OK; `check_symbols` wasm —
+  PENDING (нет `wasm-objdump` в окружении); `check_mojibake` OK; `git diff --check` — чисто
+  (только предупреждения LF→CRLF).
+- JS-тесты: `web_runtime_js_test` — PASS (71 проверка, Node без npm).
+
+## 4. Ограничения и открытые вопросы
+1. **Реальный браузерный smoke:** локальный headless Chrome в этом окружении
+   завершается ошибкой `Multiple targets are not supported in headless mode`
+   (exit 13), поэтому визуальная сцена в Chrome/Edge 110+ не проверялась
+   запуском; проверены wasm-сборка, статика/бандл-гейты и JS-тесты. Нужен
+   ручной/автоматизированный прогон на машине с видимым Chrome/Edge (WebGL1,
+   `requestAnimationFrame` в видимом окне, WebHID с физическим пультом и
+   Gamepad API).
+2. **T-230 (форматы текстур):** рантайм использует существующий `rr_upload_level`
+   и форматы `.mtlvl` v1 (RGB565/RGBA4444/R8); конвертеры T-230 не дублировались.
+   Если T-230 изменит форматы/загрузчик — интеграционный стык один:
+   `mt_web_rt_set_level` / `rr_upload_level`.
+3. **T-218/T-217:** адаптер настроек изолирован и хранит один `hid_profile`;
+   финальная модель дронов и мульти-устройственная калибровка — открытый вопрос.
+4. **Звук:** в MVP отсутствует (B: звук после MVP), web-рантайм его не подключает.
+5. **Память/ошибки:** лимит `.mtlvl` 64 МиБ (fetch-мост), память 64/256 МиБ,
+   рост памяти разрешён; ошибки WebGL/конфигурации/сети/формата отображаются в
+   `#error`, без падения страницы.
+6. **WebHID:** запрос устройства требует DOM-жеста (кнопка «Подключить пульт») и
+   secure context (HTTPS/localhost); при отсутствии — fallback Gamepad →
+   клавиатура; калибровка не блокирует keyboard fallback.
+
+## 5. Сборка/запуск локально
+```bash
+cmake --preset wasm-release && cmake --build build/wasm-release -j 4
+# статический сервер над бандлом:
+python -m http.server 8000 --bind 127.0.0.1 --directory build/wasm-release/web-bundle
+# открыть в Chrome/Edge 110+: http://127.0.0.1:8000/index.html
+# ?level=levels/race_ring/race_ring.mtlvl (по умолчанию) или levels/bando/bando.mtlvl
+```

@@ -30,6 +30,9 @@
   var C_NOMEM = -4;
   var C_BUDGET = -5;
   var C_STATE = -6;
+  var C_GL = -7;
+  var C_CONFIG = -8;
+  var C_STORAGE = -9;
 
   function codeFromC(rc) {
     switch (rc) {
@@ -40,6 +43,9 @@
       case C_NOMEM: return 'oom';
       case C_BUDGET: return 'budget';
       case C_STATE: return 'state';
+      case C_GL: return 'render';
+      case C_CONFIG: return 'config';
+      case C_STORAGE: return 'storage';
       default: return 'error';
     }
   }
@@ -58,6 +64,9 @@
       case 'budget': return 'level exceeds budget';
       case 'oom': return 'out of memory';
       case 'state': return 'invalid state';
+      case 'render': return 'WebGL render error';
+      case 'config': return 'configuration error';
+      case 'storage': return 'browser storage error';
       case 'no-module': return 'WASM module API is not ready';
       case 'no-fetch': return 'fetch is not available';
       default: return 'load failed' + (detail ? ': ' + detail : '');

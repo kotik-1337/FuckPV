@@ -275,3 +275,9 @@
   detach пульта → keyboard fallback (или close/failsafe без флага), reconnect на
   другом порту по `serial:00000000001B`, сохранение `calibration_required=1`.
   `platform_hid_unit` PASS (5655 проверок в headless/virtual-only сборке).
+
+---
+## T-231 (2026-12-30): web-бэкенд WebHID → Gamepad → клавиатура
+- platform_hid_backend_web.c: EM_JS-мост к MTWebInput (web/mt_web_input.js): enumerate WebHID/Gamepad, requestDevice из DOM-жеста, hid__web_poll() (19-Б EdgeTX Classic → hid__extract_report_sample → hid__backend_push), клавиатурное состояние из DOM с fallback на hid__virtual_set_keys в Node-тестах.
+- Публичный include/mt_api/platform_hid.h не менялся; web-hooks объявлены в platform_hid_internal.h; рантайм добавляет ARM-свитч (кнопка 0 → AUX1) при пустом профиле.
+- Подробно — docs/handoff/web_runtime.md.

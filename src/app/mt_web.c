@@ -6,6 +6,7 @@
  */
 #include "mt_web.h"
 
+#include "mt_web_runtime.h"
 #include "mt_api/fc_sitl.h"
 #include "mt_api/mt_api.h"
 #include "mt_api/render_retro.h"
@@ -59,6 +60,7 @@ MT_WEB_EXPORT void mt_web_level_unload(void) {
 
 MT_WEB_EXPORT void mt_web_shutdown(void) {
     mt_web_level_unload();
+    mt_web_rt_shutdown();
     clear_info();
 }
 
@@ -117,6 +119,14 @@ MT_WEB_EXPORT int mt_web_level_submit(const void *data, size_t size) {
     g_info.source_hash = info.source_hash;
     memcpy(g_info.name, info.name, sizeof(g_info.name));
     g_info.name[sizeof(g_info.name) - 1u] = '\0';
+    if (mt_web_rt_active()) {
+        /* T-231: runtime инициализирован — GPU-upload уровня и спавн.
+         * Ошибка не отменяет CPU-валидный уровень (код доступен в JS-оболочке
+         * через mt_web_last_error и повторный mt_web_runtime_start). */
+        if (mt_web_rt_set_level(lvl, data, size, g_info.level_id) != MT_WEB_RT_OK) {
+            g_info.flags |= 0x80000000u; /* признак ошибки GPU-upload */
+        }
+    }
     return MT_WEB_OK;
 }
 
@@ -196,4 +206,116 @@ MT_WEB_EXPORT int mt_web_fc_abi(void) {
         return 0;
     }
     return (int)abi;
+}
+
+/* --------------------------- T-231: runtime ABI --------------------------- */
+
+static int map_rt_rc(int rc) {
+    switch (rc) {
+    case MT_WEB_RT_OK: return MT_WEB_OK;
+    case MT_WEB_RT_ERR_INVALID: return MT_WEB_ERR_INVALID;
+    case MT_WEB_RT_ERR_STATE: return MT_WEB_ERR_STATE;
+    case MT_WEB_RT_ERR_GL: return MT_WEB_ERR_GL;
+    case MT_WEB_RT_ERR_CONFIG: return MT_WEB_ERR_CONFIG;
+    case MT_WEB_RT_ERR_NOMEM: return MT_WEB_ERR_NOMEM;
+    case MT_WEB_RT_ERR_RENDER: return MT_WEB_ERR_GL;
+    case MT_WEB_RT_ERR_STORAGE: return MT_WEB_ERR_STORAGE;
+    default: return MT_WEB_ERR_STATE;
+    }
+}
+
+MT_WEB_EXPORT int mt_web_runtime_init(int width, int height, int quality_low) {
+    return map_rt_rc(mt_web_rt_init(width, height, quality_low));
+}
+
+MT_WEB_EXPORT int mt_web_runtime_resize(int width, int height) {
+    return map_rt_rc(mt_web_rt_resize(width, height));
+}
+
+MT_WEB_EXPORT int mt_web_preset_submit(const void *json, size_t len) {
+    return map_rt_rc(mt_web_rt_set_preset((const char *)json, len));
+}
+
+MT_WEB_EXPORT int mt_web_runtime_start(void) {
+    int rc;
+    if (!g_level || !g_loaded)
+        return MT_WEB_ERR_STATE;
+    if (mt_web_rt_level_ready() == 0) {
+        /* повторная попытка привязки уровня, если submit был до init runtime */
+        if (mt_web_rt_set_level(g_level, NULL, 0u, g_info.level_id) != MT_WEB_RT_OK)
+            return map_rt_rc(MT_WEB_RT_ERR_GL);
+    }
+    rc = mt_web_rt_start();
+    return map_rt_rc(rc);
+}
+
+MT_WEB_EXPORT int mt_web_frame(float dt_s) {
+    return map_rt_rc(mt_web_rt_frame(dt_s));
+}
+
+MT_WEB_EXPORT int mt_web_asset_submit(int kind, const void *data, size_t len) {
+    int rc = mt_web_rt_asset_submit(kind, data, len);
+    if (rc == MT_WEB_RT_OK && mt_web_rt_ready() != 0) {
+        /* попытка применить ассеты, если все 11 частей уже получены */
+        (void)mt_web_rt_assets_apply();
+    }
+    return map_rt_rc(rc);
+}
+
+MT_WEB_EXPORT int mt_web_assets_apply(void) {
+    return map_rt_rc(mt_web_rt_assets_apply());
+}
+
+MT_WEB_EXPORT int mt_web_request_hid(void) {
+    return map_rt_rc(mt_web_rt_request_hid());
+}
+
+MT_WEB_EXPORT int mt_web_settings_load(void) {
+    return map_rt_rc(mt_web_rt_settings_load());
+}
+
+MT_WEB_EXPORT int mt_web_settings_save(void) {
+    return map_rt_rc(mt_web_rt_settings_save());
+}
+
+MT_WEB_EXPORT int mt_web_get_status(mt_web_status *out) {
+    mt_web_status s;
+    if (!out || out->struct_size != (uint32_t)sizeof(*out)) {
+        return MT_WEB_ERR_INVALID;
+    }
+    memset(&s, 0, sizeof(s));
+    s.struct_size = (uint32_t)sizeof(s);
+    (void)mt_web_rt_info(&s.width, &s.height, &s.frames, &s.triangles, &s.fps,
+                         &s.input_source, &s.osd_cells, &s.ui_cmds, &s.assets_loaded,
+                         &s.storage_loads, &s.storage_saves);
+    s.ticks = (uint32_t)mt_web_rt_ticks();
+    s.flight_active = mt_web_rt_flight_active();
+    s.level_ready = mt_web_rt_level_ready();
+    *out = s;
+    out->struct_size = (uint32_t)sizeof(*out);
+    return MT_WEB_OK;
+}
+
+MT_WEB_EXPORT int mt_web_last_error(char *out, size_t cap) {
+    const char *e = mt_web_rt_last_error();
+    size_t n;
+    if (!out || cap == 0u)
+        return -1;
+    out[0] = '\0';
+    if (!e || !e[0])
+        return 0;
+    n = strlen(e);
+    if (n >= cap)
+        n = cap - 1u;
+    memcpy(out, e, n);
+    out[n] = '\0';
+    return (int)n;
+}
+
+MT_WEB_EXPORT uint32_t mt_web_frame_count(void) {
+    return mt_web_rt_frame_count();
+}
+
+MT_WEB_EXPORT uint64_t mt_web_tick_count(void) {
+    return mt_web_rt_ticks();
 }

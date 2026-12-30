@@ -57,7 +57,21 @@ REQUIRED_EXPORTS = (
     "mt_web_level_vertex_count",
     "mt_web_level_content_hash",
     "mt_web_fc_abi",
+    # T-231: браузерный рантайм (WebGL1/сцена/UI/ввод/storage)
+    "mt_web_runtime_init",
+    "mt_web_preset_submit",
+    "mt_web_runtime_start",
+    "mt_web_frame",
+    "mt_web_asset_submit",
+    "mt_web_assets_apply",
+    "mt_web_get_status",
+    "mt_web_last_error",
+    "mt_web_request_hid",
+    "mt_web_settings_load",
+    "mt_web_settings_save",
 )
+REQUIRED_WEB_JS = ("mt_web_bridge.js", "mt_web_input.js", "mt_web_storage.js",
+                   "mt_web_app.js")
 NODE_ONLY_TOKENS = ("ENVIRONMENT_IS_NODE", "require('fs')", 'require("fs")',
                     "require('node:", 'require("node:', "process.versions.node")
 
@@ -229,7 +243,7 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
         chk.check(meta.get("category") in ("wasm", "levels", "assets", "data", "other"),
                   f"категория {rel} валидна")
 
-    required = ["index.html", "mt_web.js", "mt_web.wasm", "mt_web_bridge.js"]
+    required = ["index.html", "mt_web.js", "mt_web.wasm", *REQUIRED_WEB_JS]
     for rel in required:
         chk.check(rel in listed and (bundle / rel).is_file(), f"обязательный файл {rel}")
     for lvl in require_levels:
@@ -332,14 +346,35 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
         html = html_path.read_text(encoding="utf-8", errors="replace")
         chk.check("mt_web.js" in html, "index.html подключает mt_web.js")
         chk.check("mt_web_bridge.js" in html, "index.html подключает mt_web_bridge.js")
+        for js in REQUIRED_WEB_JS:
+            chk.check(js in html, f"index.html подключает {js}")
         chk.check("{{{" not in html, "index.html не содержит необработанных {{{...}}}")
-        chk.check("canvas" in html, "index.html содержит canvas (задел T-231)")
+        chk.check("canvas" in html, "index.html содержит canvas")
     bridge_path = bundle / "mt_web_bridge.js"
     if bridge_path.is_file():
         bridge = bridge_path.read_text(encoding="utf-8", errors="replace")
         for token in ("loadLevelFromUrl", "loadLevelFromBytes", "_mt_web_level_submit",
                       "arrayBuffer", "not-found", "too-large", "network", "corrupt"):
             chk.check(token in bridge, f"mt_web_bridge.js содержит '{token}'")
+    input_path = bundle / "mt_web_input.js"
+    if input_path.is_file():
+        text = input_path.read_text(encoding="utf-8", errors="replace")
+        for token in ("requestHid", "takeReport", "fillKeys", "getGamepads",
+                      "requestDevice", "inputreport", "WebHID"):
+            chk.check(token in text, f"mt_web_input.js содержит '{token}'")
+    storage_path = bundle / "mt_web_storage.js"
+    if storage_path.is_file():
+        text = storage_path.read_text(encoding="utf-8", errors="replace")
+        for token in ("localStorage", "getItem", "setItem", "readCString",
+                      "writeCString", "memoryFallback"):
+            chk.check(token in text, f"mt_web_storage.js содержит '{token}'")
+    app_path = bundle / "mt_web_app.js"
+    if app_path.is_file():
+        text = app_path.read_text(encoding="utf-8", errors="replace")
+        for token in ("_mt_web_runtime_init", "_mt_web_runtime_start", "_mt_web_frame",
+                      "_mt_web_asset_submit", "requestAnimationFrame", "loadLevelFromUrl",
+                      "_mt_web_get_status", "_mt_web_last_error"):
+            chk.check(token in text, f"mt_web_app.js содержит '{token}'")
 
     wasm_path = bundle / "mt_web.wasm"
     js_path = bundle / "mt_web.js"

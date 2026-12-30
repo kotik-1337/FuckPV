@@ -3761,7 +3761,15 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - `pre_visibility`: отдельный независимый pre-pass (варианты `contrast`, `presharp`, `contrast_presharp`) на внутреннем RT до пост-проходов и до реалистичного OSD; активен при 25–99 %, включённом visibility и мастере поста; не зависит от `post_optics`/маски проходов; при выключенном visibility лишних аллокаций и проходов нет, NO_POST bit-exact.
 - Материал `shaders/src/post_optics.glsl` больше не содержит `u_vis`/visibility-вариантов; `shaders/variants.json` — 15 программ / 57 вариантов, включая `pre_visibility` и `RR_NO_DISTORTION`.
 
+---
 ## T-230 (2026-12-30): web-совместимость текстур и уровней
 
 - Web-вариант `.mtlvl` (RGBA8/RGB565/ETC1-текстуры, RGB565/RGBA4444-лайтмапы) — `tools/mtlvl_web.py`; упаковка бандла конвертирует уровни (`scripts/package_web_bundle.py`), проверка форматов — `scripts/check_web_bundle.py`. Подробно — `docs/handoff/web_textures_levels.md`.
 - `rr_core.c`: для WebGL1/ES100 unsized internalformat (`GL_RGBA`/`GL_RGB`/`GL_DEPTH_COMPONENT`), включая RT (создаются после установки `g_dialect`); desktop GL 2.1 без изменений. Тесты — `test_webgl1_unsized_formats`/`test_webgl1_level_upload` в `tests/unit/test_rr_core.c`.
+
+---
+## T-231 (2026-12-30): WebGL1-путь под Emscripten
+- `rr_gl_loader.c`: принимает GL_VERSION `WebGL …`/`OpenGL ES …` (WebGL1/ES2.0) наряду с desktop GL ≥2.1.
+- `rr_core.c`: для реального WebGL1 (`GL_VERSION` начинается с `WebGL`) `fill_caps` читает `*_VECTORS` вместо `*_COMPONENTS`; в диалекте ES100 `RR_GL_RGBA8` заменяется на `RGBA` (WebGL1 требует `internalformat == format`); `g_dialect` выставляется до `create_rt`. Мок-таблицы/desktop-ветка не изменились.
+- Платформенный WebGL1-контекст и адаптеры `glGetString`/`glClearDepthf` — `src/platform/mt_platform.c` (MT_PLAT_WEB).
+- Подробно — `docs/handoff/web_runtime.md`.
