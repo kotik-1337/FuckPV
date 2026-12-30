@@ -1,0 +1,995 @@
+{
+  "final": {
+    "date": "2026-12-30T18:03:26.791Z",
+    "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "manifest": {
+      "files": 40,
+      "web_levels": {
+        "core_webgl1": true,
+        "input_bytes": 7204128,
+        "levels": 2,
+        "lightmap_formats": {
+          "rgb565": 2
+        },
+        "output_bytes": 25553928,
+        "profile": "safe",
+        "requires_extensions": [],
+        "texture_formats": {
+          "r8": 2,
+          "rgba8": 31
+        }
+      }
+    },
+    "summary": {
+      "total": 28,
+      "passed": 28,
+      "failed": 0,
+      "failedNames": [],
+      "verdict": "PASS"
+    },
+    "checks": [
+      {
+        "name": "race_ring: сцена запущена (running)",
+        "pass": true,
+        "detail": {
+          "error": "",
+          "status": "Сцена запущена · WebGL1 · свободный полёт"
+        }
+      },
+      {
+        "name": "race_ring: уровень загружен",
+        "pass": true,
+        "detail": {
+          "loaded": true,
+          "level_id": 951754787,
+          "tri_count": 5776,
+          "vertex_count": 4877,
+          "image_bytes": 12707548,
+          "content_hash": "-4889427858878897305",
+          "name": "Race Ring",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        }
+      },
+      {
+        "name": "race_ring: canvas WebGL1 отрисован (не чёрный)",
+        "pass": true,
+        "detail": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 68.6,
+          "nonBlackPct": 98.65,
+          "uniqueColors": 451
+        }
+      },
+      {
+        "name": "race_ring: память в лимите 256 МиБ",
+        "pass": true,
+        "detail": {
+          "heap_bytes": 80543744
+        }
+      },
+      {
+        "name": "race_ring: статус-панель оболочки обновляется (кадры/FPS)",
+        "pass": true,
+        "detail": {
+          "statusText": "WebGL1 · 1280×720 | кадров: 60 | FPS: 20 | тиков: 21854 | ввод: клавиатура | OSD: 101 | UI: 74 | UI-ассеты: да | storage: 2/0"
+        }
+      },
+      {
+        "name": "bando: сцена запущена (running)",
+        "pass": true,
+        "detail": {
+          "error": "",
+          "status": "Сцена запущена · WebGL1 · свободный полёт"
+        }
+      },
+      {
+        "name": "bando: уровень загружен",
+        "pass": true,
+        "detail": {
+          "loaded": true,
+          "level_id": -795419479,
+          "tri_count": 11842,
+          "vertex_count": 23856,
+          "image_bytes": 12846380,
+          "content_hash": "1412009014804261406",
+          "name": "Bando: Cekh 9 (Abandoned Yard 9)",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        }
+      },
+      {
+        "name": "bando: canvas WebGL1 отрисован (не чёрный)",
+        "pass": true,
+        "detail": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 56.92,
+          "nonBlackPct": 99.33,
+          "uniqueColors": 471
+        }
+      },
+      {
+        "name": "preset: пресет 7\" long-range принят",
+        "pass": true,
+        "detail": {
+          "outcome": "running",
+          "log": "ui assets: 11/11 applied\npreset loaded: presets/drone_7_longrange.json\nlevel loaded: levels/bando/bando.mtlvl tris=11842 verts=23856 bytes=12846380\n"
+        }
+      },
+      {
+        "name": "level_404: понятная ошибка без падения",
+        "pass": true,
+        "detail": {
+          "outcome": "error",
+          "error": "Ошибка загрузки уровня: not-found — level not found (HTTP 404) (HTTP 404)",
+          "log": "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\n{\"ok\":false,\"code\":\"not-found\",\"error\":\"level not found (HTTP 404)\",\"detail\":\"HTTP 404\",\"url\":\"levels/missing/nope.mtlvl\"}\n"
+        }
+      },
+      {
+        "name": "level_corrupt: понятная ошибка без падения",
+        "pass": true,
+        "detail": {
+          "outcome": "error",
+          "error": "Ошибка загрузки уровня: corrupt — corrupt or unsupported .mtlvl (rc=-3)",
+          "log": "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\n{\"ok\":false,\"code\":\"corrupt\",\"error\":\"corrupt or unsupported .mtlvl\",\"detail\":\"rc=-3\",\"url\":\"__e2e__/corrupt.mtlvl\",\"rc\":-3}\n"
+        }
+      },
+      {
+        "name": "level_truncated: понятная ошибка без падения",
+        "pass": true,
+        "detail": {
+          "outcome": "error",
+          "error": "Ошибка загрузки уровня: corrupt — corrupt or unsupported .mtlvl (rc=-3)",
+          "log": "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\n{\"ok\":false,\"code\":\"corrupt\",\"error\":\"corrupt or unsupported .mtlvl\",\"detail\":\"rc=-3\",\"url\":\"__e2e__/truncated.mtlvl\",\"rc\":-3}\n"
+        }
+      },
+      {
+        "name": "level_empty: понятная ошибка без падения",
+        "pass": true,
+        "detail": {
+          "outcome": "error",
+          "error": "Ошибка загрузки уровня: empty — level file is empty",
+          "log": "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\n{\"ok\":false,\"code\":\"empty\",\"error\":\"level file is empty\",\"url\":\"__e2e__/empty.mtlvl\"}\n"
+        }
+      },
+      {
+        "name": "keyboard: KeyW регистрируется в MTWebInput",
+        "pass": true,
+        "detail": {
+          "down": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "name": "keyboard: источник ввода = клавиатура (5)",
+        "pass": true,
+        "detail": {
+          "input_source": 5
+        }
+      },
+      {
+        "name": "pause: P ставит на паузу (кадры останавливаются)",
+        "pass": true,
+        "detail": {
+          "frames0": 33,
+          "framesPause1": 34,
+          "framesPause2": 34,
+          "paused": true,
+          "running": true,
+          "statusText": "Пауза · WebGL1 · P — продолжить, Esc — выход",
+          "logTail": [
+            "level loaded: levels/race_ring/race_ring.mtlvl tris=5776 verts=4877 bytes=12707548",
+            "пауза: P — продолжить, Esc — выход",
+            ""
+          ],
+          "appApi": [
+            "start",
+            "stop",
+            "pause",
+            "resume",
+            "exit",
+            "togglePause",
+            "handleKey",
+            "requestHid",
+            "saveSettings",
+            "onHide",
+            "statusUpdate",
+            "lastError",
+            "isRunning",
+            "isPaused"
+          ]
+        }
+      },
+      {
+        "name": "pause: повторный P возобновляет полёт",
+        "pass": true,
+        "detail": {
+          "paused": false,
+          "running": true,
+          "frames": 58,
+          "statusText": "WebGL1 · 1280×720 | кадров: 45 | FPS: 20 | тиков: 14795 | ввод: клавиатура | OSD: 101 | UI: 74 | UI-ассеты: да | storage: 2/0",
+          "logTail": [
+            "пауза: P — продолжить, Esc — выход",
+            "пауза снята",
+            ""
+          ]
+        }
+      },
+      {
+        "name": "pause: Esc завершает полёт (выход в меню)",
+        "pass": true,
+        "detail": {
+          "running": false,
+          "paused": false,
+          "statusText": "Выход из полёта · меню (перезагрузите страницу для нового запуска)",
+          "logTail": [
+            "пауза снята",
+            "выход из полёта",
+            ""
+          ],
+          "errorText": ""
+        }
+      },
+      {
+        "name": "storage: сохранены ключи fuckpv.ui/graphics/calibration.v1",
+        "pass": true,
+        "detail": {
+          "keys": [
+            "fuckpv.ui.v1",
+            "fuckpv.calibration.v1",
+            "fuckpv.graphics.v1"
+          ],
+          "lengths": {
+            "fuckpv.ui.v1": {
+              "len": 275,
+              "head": "{\n\"format_version\": 1,\n\"lang\": \"ru\",\n\"units\": 0,\n\"hud_scale_pct\": 100,\n\"osd_alpha_pct\": 80,\n\"show_hints\": 1,\n\"show_fps\": 0,\n\"invert_stick_y\": 0,\n\"deadzone_permi"
+            },
+            "fuckpv.calibration.v1": {
+              "len": 1278,
+              "head": "{\n  \"$schema\": \"urn:fuckpv:schema:input_profile:v1\",\n  \"format_version\": 1,\n  \"profile\": {\n    \"name\": \"default\",\n    \"backend\": \"auto\",\n    \"match\": {\"vendor_i"
+            },
+            "fuckpv.graphics.v1": {
+              "len": 1289,
+              "head": "{\n  \"$schema\": \"urn:fuckpv:schema:settings_graphics:v1\",\n  \"format_version\": 1,\n  \"preset\": \"performance\",\n  \"base_preset\": \"performance\",\n  \"settings\": {\n    \""
+            }
+          }
+        }
+      },
+      {
+        "name": "storage: счётчик сохранений увеличился",
+        "pass": true,
+        "detail": {
+          "loads": 2,
+          "saves": 3
+        }
+      },
+      {
+        "name": "storage: повторное чтение после reload",
+        "pass": true,
+        "detail": {
+          "loads": 2,
+          "saves": 0
+        }
+      },
+      {
+        "name": "storage: ключи сохранены после reload",
+        "pass": true,
+        "detail": [
+          "fuckpv.ui.v1",
+          "fuckpv.calibration.v1",
+          "fuckpv.graphics.v1"
+        ]
+      },
+      {
+        "name": "storage: повреждённый ключ не роняет приложение",
+        "pass": true,
+        "detail": {
+          "outcome": "running",
+          "error": ""
+        }
+      },
+      {
+        "name": "storage: повреждённый ключ не перезаписан при загрузке",
+        "pass": true,
+        "detail": {
+          "value": "{corrupt-json"
+        }
+      },
+      {
+        "name": "gamepad(симуляция): сцена запущена",
+        "pass": true,
+        "detail": {
+          "error": ""
+        }
+      },
+      {
+        "name": "gamepad(симуляция): backend=input_source 4 (Gamepad)",
+        "pass": true,
+        "detail": {
+          "input_source": 4
+        }
+      },
+      {
+        "name": "gamepad(симуляция): отчёт 19 Б с кнопкой A и осями",
+        "pass": true,
+        "detail": {
+          "deviceCount": 1,
+          "devices": [
+            {
+              "vid": 0,
+              "pid": 0,
+              "backend": 4,
+              "usage_page": 1,
+              "usage": 5,
+              "report_len": 19,
+              "product": "E2E Virtual Gamepad (STANDARD GAMEPAD)",
+              "path": "gamepad://0:0"
+            }
+          ],
+          "reportLen": 19,
+          "report": [
+            1,
+            0,
+            0,
+            255,
+            5,
+            0,
+            2,
+            255,
+            6,
+            255,
+            4,
+            0,
+            4,
+            0,
+            4,
+            0,
+            4,
+            0,
+            4
+          ],
+          "btn0": 1,
+          "roll": 1535,
+          "pitch": 512,
+          "thr": 1791,
+          "yaw": 1279
+        }
+      },
+      {
+        "name": "WebHID: кнопка не роняет приложение (graceful статус)",
+        "pass": true,
+        "detail": {
+          "logTail": [
+            "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\nlevel loaded: levels/race_ring/race_ring.mtlvl tris=5776 verts=4877 bytes=12707548\nWebHID: запрос устройства отправлен (выберите пульт в диалоге)\n"
+          ],
+          "hid": {
+            "keyboard": true,
+            "hidSupported": true,
+            "gamepadSupported": true,
+            "hidRequested": true,
+            "hidDevices": 0,
+            "devices": 0,
+            "lastError": ""
+          },
+          "running": true,
+          "input_source": 5
+        }
+      }
+    ],
+    "scenarios": [
+      {
+        "name": "race_ring",
+        "url": "http://127.0.0.1:51946/?level=levels/race_ring/race_ring.mtlvl",
+        "outcome": "running",
+        "loadMs": 544,
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": 951754787,
+          "tri_count": 5776,
+          "vertex_count": 4877,
+          "image_bytes": 12707548,
+          "content_hash": "-4889427858878897305",
+          "name": "Race Ring",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "statusAfter": {
+          "rc": 0,
+          "width": 1280,
+          "height": 720,
+          "frames": 68,
+          "triangles": 5776,
+          "ticks": 25054,
+          "input_source": 5,
+          "osd_cells": 101,
+          "ui_cmds": 74,
+          "assets_loaded": 1,
+          "storage_loads": 2,
+          "storage_saves": 0,
+          "flight_active": 1,
+          "level_ready": 1,
+          "fps": 20
+        },
+        "statusTextAfter": "WebGL1 · 1280×720 | кадров: 60 | FPS: 20 | тиков: 21854 | ввод: клавиатура | OSD: 101 | UI: 74 | UI-ассеты: да | storage: 2/0",
+        "framesMeasured": {
+          "frames": 65,
+          "ms": 3114,
+          "fps": 20.9
+        },
+        "shotCanvasStats": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 68.6,
+          "nonBlackPct": 98.65,
+          "uniqueColors": 451
+        },
+        "non200": [
+          {
+            "status": 404,
+            "url": "http://127.0.0.1:51946/favicon.ico"
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "name": "bando",
+        "url": "http://127.0.0.1:51946/?level=levels/bando/bando.mtlvl",
+        "outcome": "running",
+        "loadMs": 564,
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": -795419479,
+          "tri_count": 11842,
+          "vertex_count": 23856,
+          "image_bytes": 12846380,
+          "content_hash": "1412009014804261406",
+          "name": "Bando: Cekh 9 (Abandoned Yard 9)",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "statusAfter": {
+          "rc": 0,
+          "width": 1280,
+          "height": 720,
+          "frames": 43,
+          "triangles": 11842,
+          "ticks": 16261,
+          "input_source": 5,
+          "osd_cells": 101,
+          "ui_cmds": 74,
+          "assets_loaded": 1,
+          "storage_loads": 2,
+          "storage_saves": 0,
+          "flight_active": 1,
+          "level_ready": 1,
+          "fps": 20
+        },
+        "statusTextAfter": "WebGL1 · 1280×720 | кадров: 30 | FPS: 20 | тиков: 11328 | ввод: клавиатура | OSD: 101 | UI: 74 | UI-ассеты: да | storage: 2/0",
+        "shotCanvasStats": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 56.92,
+          "nonBlackPct": 99.33,
+          "uniqueColors": 471
+        },
+        "non200": [],
+        "exceptions": []
+      },
+      {
+        "name": "preset_longrange",
+        "url": "http://127.0.0.1:51946/?preset=presets/drone_7_longrange.json&level=levels/bando/bando.mtlvl",
+        "outcome": "running",
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": -795419479,
+          "tri_count": 11842,
+          "vertex_count": 23856,
+          "image_bytes": 12846380,
+          "content_hash": "1412009014804261406",
+          "name": "Bando: Cekh 9 (Abandoned Yard 9)",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "shotCanvasStats": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 56.83,
+          "nonBlackPct": 99.33,
+          "uniqueColors": 477
+        },
+        "non200": [],
+        "exceptions": []
+      },
+      {
+        "name": "level_404",
+        "url": "http://127.0.0.1:51946/?level=levels/missing/nope.mtlvl",
+        "outcome": "error",
+        "statusText": "Загрузка уровня levels/missing/nope.mtlvl…",
+        "errorText": "Ошибка загрузки уровня: not-found — level not found (HTTP 404) (HTTP 404)",
+        "info": {
+          "loaded": false,
+          "level_id": 0,
+          "tri_count": 0,
+          "vertex_count": 0,
+          "image_bytes": 0,
+          "content_hash": "0",
+          "name": "",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 0,
+          "tick_count": "0",
+          "heap_bytes": 67108864
+        },
+        "gl": null,
+        "non200": [
+          {
+            "status": 404,
+            "url": "http://127.0.0.1:51946/levels/missing/nope.mtlvl"
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "name": "level_corrupt",
+        "url": "http://127.0.0.1:51946/?level=__e2e__/corrupt.mtlvl",
+        "outcome": "error",
+        "statusText": "Загрузка уровня __e2e__/corrupt.mtlvl…",
+        "errorText": "Ошибка загрузки уровня: corrupt — corrupt or unsupported .mtlvl (rc=-3)",
+        "info": {
+          "loaded": false,
+          "level_id": 0,
+          "tri_count": 0,
+          "vertex_count": 0,
+          "image_bytes": 0,
+          "content_hash": "0",
+          "name": "",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 0,
+          "tick_count": "0",
+          "heap_bytes": 67108864
+        },
+        "gl": null,
+        "non200": [],
+        "exceptions": []
+      },
+      {
+        "name": "level_truncated",
+        "url": "http://127.0.0.1:51946/?level=__e2e__/truncated.mtlvl",
+        "outcome": "error",
+        "statusText": "Загрузка уровня __e2e__/truncated.mtlvl…",
+        "errorText": "Ошибка загрузки уровня: corrupt — corrupt or unsupported .mtlvl (rc=-3)",
+        "info": {
+          "loaded": false,
+          "level_id": 0,
+          "tri_count": 0,
+          "vertex_count": 0,
+          "image_bytes": 0,
+          "content_hash": "0",
+          "name": "",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 0,
+          "tick_count": "0",
+          "heap_bytes": 67108864
+        },
+        "gl": null,
+        "non200": [],
+        "exceptions": []
+      },
+      {
+        "name": "level_empty",
+        "url": "http://127.0.0.1:51946/?level=__e2e__/empty.mtlvl",
+        "outcome": "error",
+        "statusText": "Загрузка уровня __e2e__/empty.mtlvl…",
+        "errorText": "Ошибка загрузки уровня: empty — level file is empty",
+        "info": {
+          "loaded": false,
+          "level_id": 0,
+          "tri_count": 0,
+          "vertex_count": 0,
+          "image_bytes": 0,
+          "content_hash": "0",
+          "name": "",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 0,
+          "tick_count": "0",
+          "heap_bytes": 67108864
+        },
+        "gl": null,
+        "non200": [],
+        "exceptions": []
+      },
+      {
+        "name": "input_storage_pause",
+        "url": "http://127.0.0.1:51946/?level=levels/race_ring/race_ring.mtlvl",
+        "outcome": "running",
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": 951754787,
+          "tri_count": 5776,
+          "vertex_count": 4877,
+          "image_bytes": 12707548,
+          "content_hash": "-4889427858878897305",
+          "name": "Race Ring",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "non200": [],
+        "exceptions": [],
+        "pauseState": {
+          "frames0": 33,
+          "framesPause1": 34,
+          "framesPause2": 34,
+          "paused": true,
+          "running": true,
+          "statusText": "Пауза · WebGL1 · P — продолжить, Esc — выход",
+          "logTail": [
+            "level loaded: levels/race_ring/race_ring.mtlvl tris=5776 verts=4877 bytes=12707548",
+            "пауза: P — продолжить, Esc — выход",
+            ""
+          ],
+          "appApi": [
+            "start",
+            "stop",
+            "pause",
+            "resume",
+            "exit",
+            "togglePause",
+            "handleKey",
+            "requestHid",
+            "saveSettings",
+            "onHide",
+            "statusUpdate",
+            "lastError",
+            "isRunning",
+            "isPaused"
+          ]
+        },
+        "resumeState": {
+          "paused": false,
+          "running": true,
+          "frames": 58,
+          "statusText": "WebGL1 · 1280×720 | кадров: 45 | FPS: 20 | тиков: 14795 | ввод: клавиатура | OSD: 101 | UI: 74 | UI-ассеты: да | storage: 2/0",
+          "logTail": [
+            "пауза: P — продолжить, Esc — выход",
+            "пауза снята",
+            ""
+          ]
+        },
+        "exitState": {
+          "running": false,
+          "paused": false,
+          "statusText": "Выход из полёта · меню (перезагрузите страницу для нового запуска)",
+          "logTail": [
+            "пауза снята",
+            "выход из полёта",
+            ""
+          ],
+          "errorText": ""
+        },
+        "storage": {
+          "fuckpv.ui.v1": {
+            "len": 275,
+            "head": "{\n\"format_version\": 1,\n\"lang\": \"ru\",\n\"units\": 0,\n\"hud_scale_pct\": 100,\n\"osd_alpha_pct\": 80,\n\"show_hints\": 1,\n\"show_fps\": 0,\n\"invert_stick_y\": 0,\n\"deadzone_permi"
+          },
+          "fuckpv.calibration.v1": {
+            "len": 1278,
+            "head": "{\n  \"$schema\": \"urn:fuckpv:schema:input_profile:v1\",\n  \"format_version\": 1,\n  \"profile\": {\n    \"name\": \"default\",\n    \"backend\": \"auto\",\n    \"match\": {\"vendor_i"
+          },
+          "fuckpv.graphics.v1": {
+            "len": 1289,
+            "head": "{\n  \"$schema\": \"urn:fuckpv:schema:settings_graphics:v1\",\n  \"format_version\": 1,\n  \"preset\": \"performance\",\n  \"base_preset\": \"performance\",\n  \"settings\": {\n    \""
+          }
+        },
+        "corruptKeyAfterLoad": "{corrupt-json"
+      },
+      {
+        "name": "gamepad_sim",
+        "url": "http://127.0.0.1:51946/?level=levels/race_ring/race_ring.mtlvl",
+        "outcome": "running",
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": 951754787,
+          "tri_count": 5776,
+          "vertex_count": 4877,
+          "image_bytes": 12707548,
+          "content_hash": "-4889427858878897305",
+          "name": "Race Ring",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "statusAfter": {
+          "rc": 0,
+          "width": 1280,
+          "height": 720,
+          "frames": 3,
+          "triangles": 5776,
+          "ticks": 933,
+          "input_source": 4,
+          "osd_cells": 101,
+          "ui_cmds": 74,
+          "assets_loaded": 1,
+          "storage_loads": 2,
+          "storage_saves": 0,
+          "flight_active": 1,
+          "level_ready": 1,
+          "fps": 20
+        },
+        "statusTextAfter": "Сцена запущена · WebGL1 · свободный полёт",
+        "shotCanvasStats": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 68.59,
+          "nonBlackPct": 98.65,
+          "uniqueColors": 456
+        },
+        "non200": [],
+        "exceptions": [],
+        "gamepad": {
+          "deviceCount": 1,
+          "devices": [
+            {
+              "vid": 0,
+              "pid": 0,
+              "backend": 4,
+              "usage_page": 1,
+              "usage": 5,
+              "report_len": 19,
+              "product": "E2E Virtual Gamepad (STANDARD GAMEPAD)",
+              "path": "gamepad://0:0"
+            }
+          ],
+          "reportLen": 19,
+          "report": [
+            1,
+            0,
+            0,
+            255,
+            5,
+            0,
+            2,
+            255,
+            6,
+            255,
+            4,
+            0,
+            4,
+            0,
+            4,
+            0,
+            4,
+            0,
+            4
+          ],
+          "btn0": 1,
+          "roll": 1535,
+          "pitch": 512,
+          "thr": 1791,
+          "yaw": 1279
+        }
+      },
+      {
+        "name": "webhid_button",
+        "url": "http://127.0.0.1:51946/?level=levels/race_ring/race_ring.mtlvl",
+        "outcome": "running",
+        "statusText": "Сцена запущена · WebGL1 · свободный полёт",
+        "errorText": "",
+        "info": {
+          "loaded": true,
+          "level_id": 951754787,
+          "tri_count": 5776,
+          "vertex_count": 4877,
+          "image_bytes": 12707548,
+          "content_hash": "-4889427858878897305",
+          "name": "Race Ring",
+          "abi_version": 2,
+          "api_version": 288,
+          "fc_abi": 3,
+          "max_level_bytes": 67108864,
+          "frame_count": 1,
+          "tick_count": "133",
+          "heap_bytes": 80543744
+        },
+        "gl": {
+          "canvas": true,
+          "webgl": true,
+          "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+          "renderer": "WebKit WebGL",
+          "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "unmaskedVendor": "Google Inc. (Google)",
+          "drawingBufferWidth": 1280,
+          "drawingBufferHeight": 720,
+          "contextLost": false,
+          "extensions": 35
+        },
+        "shotCanvasStats": {
+          "width": 1006,
+          "height": 566,
+          "meanLuma": 68.55,
+          "nonBlackPct": 98.65,
+          "uniqueColors": 455
+        },
+        "non200": [],
+        "exceptions": [],
+        "hidAfterClick": {
+          "logTail": [
+            "ui assets: 11/11 applied\npreset loaded: presets/drone_5_freestyle.json\nlevel loaded: levels/race_ring/race_ring.mtlvl tris=5776 verts=4877 bytes=12707548\nWebHID: запрос устройства отправлен (выберите пульт в диалоге)\n"
+          ],
+          "hid": {
+            "keyboard": true,
+            "hidSupported": true,
+            "gamepadSupported": true,
+            "hidRequested": true,
+            "hidDevices": 0,
+            "devices": 0,
+            "lastError": ""
+          },
+          "running": true,
+          "input_source": 5
+        }
+      }
+    ]
+  },
+  "flakeObservation": {
+    "note": "Первый прогон после холодного старта headless Chrome: race_ring упал с CONTEXT_LOST_WEBGL (SwiftShader), повторный прогон PASS; не воспроизвелось",
+    "date": "2026-12-30T18:02:32.912Z",
+    "race_ring_outcome": "error",
+    "race_ring_error": "Ошибка рендера (-7): rr_render_frame: rr_render_frame: post target B framebuffer incomplete (status 0x8cdd)",
+    "race_ring_log": "ui assets apply failed: upload strike 0 failed\npreset loaded: presets/drone_5_freestyle.json\nlevel loaded: levels/race_ring/race_ring.mtlvl tris=5776 verts=4877 bytes=12707548\n",
+    "console": [
+      {
+        "source": "network",
+        "level": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:51697/favicon.ico"
+      },
+      {
+        "source": "rendering",
+        "level": "warning",
+        "text": "WebGL: CONTEXT_LOST_WEBGL: loseContext: context lost",
+        "url": "http://127.0.0.1:51697/?level=levels/race_ring/race_ring.mtlvl"
+      }
+    ]
+  }
+}
