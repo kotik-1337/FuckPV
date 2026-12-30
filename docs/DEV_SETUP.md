@@ -105,8 +105,16 @@ WASM-примечания:
 
 - Default-набор: `ctest --test-dir build/<preset> -LE slow -j 4`;
   slow-набор (полный double-run детерминизма уровней): `ctest --test-dir build/<preset> -L slow -j 2`.
-- Метки CTest: `slow` — только double-run level-детерминизм; `parity` — BF parity-сценарии;
-  `fast` — быстрый профиль `flight_control_parity_fast`.
+- **Перед закрытием задачи/PR обязателен полный default-прогон**
+  `ctest --test-dir build/<preset> --output-on-failure -LE slow -j 4` (для WASM —
+  `ctest --test-dir build/wasm-release --output-on-failure -LE slow`). Выборочный прогон
+  `ctest -R "<фильтр>"` допустим только как дополнение и **не заменяет** полный default-набор:
+  в отчёте/журнале фиксируется результат полного прогона (и отдельно — выборочного, если он был).
+  Если задача затрагивает slow-тесты/детерминизм, дополнительно запускается соответствующий `-L slow`.
+- Полный default-набор можно запустить и без фильтра `-LE slow` (`ctest --test-dir build/<preset> -j 4`),
+  но он включает slow-тесты и идёт дольше; фильтр `-R` не является заменой полному прогону.
+- Метки CTest: `slow` — double-run level-детерминизм и полный `flight_control_parity`;
+  `parity` — BF parity-сценарии; `fast` — быстрый профиль `flight_control_parity_fast`.
 - Гейты (Python 3, из корня репозитория):
 
 ```bash

@@ -2,6 +2,11 @@
 
 > исторический архив.
 
+> **Актуальное требование (T-246, 2026-12-30):** перед закрытием задачи/PR обязателен полный
+> default-прогон `ctest --test-dir <build> --output-on-failure -LE slow -j 4` (для WASM —
+> `ctest --test-dir <build> --output-on-failure -LE slow`); выборочный `ctest -R "..."` допустим
+> только как дополнение и не заменяет полный default-набор. Подробно — `docs/DEV_SETUP.md` §4.
+
 **Дата:** 2026-12-17. **Задача:** T-046 (P0, CI-001). **Зона:** `tests/tooling/`,
 `tools/mtgen/` (только оптимизация без изменения байтов), `CMakeLists.txt`,
 `.github/workflows/`, документация.
