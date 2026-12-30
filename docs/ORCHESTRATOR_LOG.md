@@ -3064,3 +3064,14 @@
 - decisions: P0/P1-находки AUDIT-010 закрыты исправлениями T-245/T-246; P0-5 (скриншоты/SSIM T-122) — INFO, принято PO; Stage 4 не закрыт до нового повторного аудита (новый номер отчёта по `docs/AUDITOR.md`)
 - next: по указанию PO — запустить повторный аудит Stage 4 для fixed-verified; после PASS можно ставить вопрос о закрытии гейта Stage 4 и старте Stage 5
 - refs: T-245; T-246; AUDIT-010a; AUDIT-010b; AUDIT-010c; AUDIT-010-stage4-final-triage; `9593038`; `52761378859`; `52761378852`; L-293
+
+## L-295 — 2026-12-30 — AUDIT-014 повторный аудит Stage 4: PASS WITH FINDINGS; Stage 4 закрыт
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + независимый read-only аудитор T3 (отдельный субагент)
+- task: по указанию PO запустить повторный аудит Stage 4 после исправлений P0/P1 AUDIT-010 (новый номер отчёта) и зафиксировать результат до закрытия гейта
+- audit: HEAD `d7dcc5b1bf10cad90a96ff103a092dfcebdb0460`; отчёт `docs/audit/AUDIT-014-stage4-reaudit.md`; вывод **PASS WITH FINDINGS** — BLOCKER/MAJOR нет, Stage 4 готов к закрытию гейта. Все P0/P1 AUDIT-010a/b/c подтверждены fixed-verified: A-001 (a/b/c, красный CI/`render_retro_shader_unit`) — T-245 `42ef6ae` (каталог 15/57/114, `pre_visibility`); CI на `d7dcc5b`: `ci` 52762697308 success (linux-x64 89/89, wasm-node 71/71, slow 3/3, llvmpipe 2/2, гейты OK), `betaflight-desktop` 52762697398 success (Linux/Windows по 87/87); A-001/A-002/A-003/A-004/A-005/A-006/A-007/A-008/A-009 — fixed-verified; A-010 (P0-5 screenshots/SSIM) — INFO, принято PO. Новые находки: A-011 MINOR (устаревшие «выполняются»/«в работе» в README и `docs/audit/README.md`), A-012 MINOR (`docs/handoff/mt_sim.md` T-066 всё ещё указывает `"1.1"`/`0x0110`), A-013/A-014 INFO (ран-номера HEAD не записаны в STATUS/журнале; исторические счётчики 14/62/124 в `render_retro.md`), A-015 INFO verified (check_deps 13, check_mojibake 843, diff-check, check_flags 143/142, check_symbols 10 библиотек/152760 инструкций; cleanroom/секреты отсутствуют, `research/` не изменялся)
+- docs: добавлен отчёт `docs/audit/AUDIT-014-stage4-reaudit.md`; обновлены `docs/audit/README.md`, `README.md`, `docs/STATUS.md`, `docs/handoff/mt_sim.md` (пометка T-066 исторической + актуальные `0x0120`/`"1.2"`), запись L-295; A-011/A-012 закрыты этим docs-коммитом
+- decisions: Stage 4 «Камера, OSD, UI, ввод» **закрыт** (AUDIT-014 PASS WITH FINDINGS; BLOCKER/MAJOR нет, P0/P1 fixed-verified); MINOR A-011/A-012 закрыты L-295; INFO A-013/A-014 не блокируют; P0-5 остаётся INFO, принято PO; Stage 5 (T-217…T-237) — `planned`, старт по отдельному указанию PO
+- checks: `python scripts\check_mojibake.py --root .` → OK (843 файла), `git diff --check` → PASS
+- next: Stage 5 — по отдельному указанию PO; при старте учитывать INFO A-013/A-014 (ран-номера/исторические счётчики)
+- refs: AUDIT-014; AUDIT-010a; AUDIT-010b; AUDIT-010c; AUDIT-010-stage4-final-triage; T-245; T-246; T-122; HR-003; `d7dcc5b`; `52762697308`; `52762697398`; L-294

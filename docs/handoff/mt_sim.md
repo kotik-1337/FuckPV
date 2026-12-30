@@ -168,6 +168,10 @@ rate-режима без position hold (как у `hover_fc`). Реальный 
 
 ## T-066 — реализация `mt_api_version_string()` (ADR-030 §6)
 
+> **Историческая запись (T-066):** ниже описано состояние на момент T-066 (`"1.1"`/`0x0110`).
+> Актуально на 2026-12-30 (T-246): `MT_API_VERSION 0x0120`, `mt_api_version_string()` — `"1.2"`
+> (см. `include/mt_api/mt_types.h`, `tests/unit/test_api_version.c`, ADR-043/044).
+
 Добавлен `src/app/mt_api_version.c` — определение `const char* mt_api_version_string(void)`
 возвращает строку `"1.1"` (соответствует `MT_API_VERSION 0x0110`), без зависимостей, аллокаций
 и времени, C17/WASM-совместимо. В `CMakeLists.txt` добавлена статическая библиотека `mt_api`
