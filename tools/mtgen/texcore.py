@@ -10,6 +10,7 @@ import struct
 import zlib
 
 from mtlvl_hash import xxh64
+from .etc1 import encode_etc1, decode_etc1
 from .font5x7 import glyph, text_width
 
 MASK64 = (1 << 64) - 1
@@ -20,10 +21,11 @@ COLOR_RGBA = 6
 FORMAT_RGBA8 = 0
 FORMAT_RGB565 = 1
 FORMAT_DXT1 = 2
+FORMAT_ETC1 = 4
 FORMAT_R8 = 7
-FORMAT_IDS = {"rgba8": 0, "rgb565": 1, "dxt1": 2, "r8": 7,
-              "0": 0, "1": 1, "2": 2, "7": 7}
-FORMAT_NAMES = {0: "rgba8", 1: "rgb565", 2: "dxt1", 7: "r8"}
+FORMAT_IDS = {"rgba8": 0, "rgb565": 1, "dxt1": 2, "etc1": 4, "r8": 7,
+              "0": 0, "1": 1, "2": 2, "4": 4, "7": 7}
+FORMAT_NAMES = {0: "rgba8", 1: "rgb565", 2: "dxt1", 4: "etc1", 7: "r8"}
 
 
 # --------------------------------------------------------------- PNG encoder
@@ -996,7 +998,7 @@ def tex_mip_bytes(w: int, h: int, mips: int, fmt: int) -> int:
     for m in range(mips):
         ww = max(1, w >> m)
         hh = max(1, h >> m)
-        if fmt == FORMAT_DXT1:
+        if fmt == FORMAT_DXT1 or fmt == FORMAT_ETC1:
             total += max(1, ww // 4) * max(1, hh // 4) * 8
         elif fmt == FORMAT_RGB565:
             total += ww * hh * 2
@@ -1013,9 +1015,10 @@ def tex_mip_bytes(w: int, h: int, mips: int, fmt: int) -> int:
 
 def encode_mttex(img: TexImage, fmt: int):
     """Encode TexImage to .mttex v1 bytes; returns (bytes, info)."""
-    if fmt not in (0, 1, 2, 7):
+    if fmt not in (0, 1, 2, 4, 7):
         raise ValueError("unsupported .mttex format %r" % (fmt,))
-    if img.channels == 4 and fmt in (FORMAT_DXT1, FORMAT_RGB565, FORMAT_R8):
+    if img.channels == 4 and fmt in (FORMAT_DXT1, FORMAT_ETC1, FORMAT_RGB565,
+                                     FORMAT_R8):
         if img.has_alpha:
             raise ValueError(
                 "format %s cannot store alpha (use rgba8)" % FORMAT_NAMES[fmt])
@@ -1037,6 +1040,32 @@ def encode_mttex(img: TexImage, fmt: int):
             enc = encode_dxt1(mw, mh, src_rgb, ch)
             data += enc
             dec = decode_dxt1(enc, mw, mh)
+            # PSNR over RGB
+            for i in range(mw * mh):
+                if ch == 1:
+                    r = g = b = mpix[i]
+                else:
+                    j = i * ch
+                    r, g, b = mpix[j], mpix[j + 1], mpix[j + 2]
+                k = i * 3
+                dr = r - dec[k]
+                dg = g - dec[k + 1]
+                db = b - dec[k + 2]
+                mse_sum += dr * dr + dg * dg + db * db
+                sample_count += 3
+        elif fmt == FORMAT_ETC1:
+            if img.channels == 3:
+                src_rgb = mpix
+                ch = 3
+            elif img.channels == 4:
+                ch = 4
+                src_rgb = mpix
+            else:
+                ch = 1
+                src_rgb = mpix
+            enc = encode_etc1(mw, mh, src_rgb, ch)
+            data += enc
+            dec = decode_etc1(enc, mw, mh)
             # PSNR over RGB
             for i in range(mw * mh):
                 if ch == 1:
@@ -1130,7 +1159,9 @@ def encode_mttex(img: TexImage, fmt: int):
         "file_hash": "0x%016x" % file_hash,
         "content_hash": "0x%016x" % xxh64(blob, 0),
         "mse": round(mse, 6),
-        "psnr_db": psnr_from_mse(mse) if fmt in (FORMAT_DXT1, FORMAT_RGB565) else None,
+        "psnr_db": psnr_from_mse(mse)
+        if fmt in (FORMAT_DXT1, FORMAT_ETC1, FORMAT_RGB565)
+        else None,
         "lossless": fmt in (FORMAT_RGBA8, FORMAT_R8),
     }
     return out, info

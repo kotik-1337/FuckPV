@@ -5,10 +5,11 @@
   index.html            — HTML-оболочка Emscripten (mt_web.html)
   mt_web.js / mt_web.wasm — браузерная WASM-цель (ENVIRONMENT=web, FILESYSTEM=0)
   mt_web_bridge.js      — JS-мост fetch -> HEAPU8 -> _mt_web_level_submit
-  levels/*/*.mtlvl      — уровни (только .mtlvl)
+  levels/*/*.mtlvl      — уровни (web-вариант через tools/mtlvl_web.py, T-230)
   presets/*.json        — пресеты
   assets/ui/*           — UI-ассеты
-  manifest.json         — манифест: пути/размеры/SHA-256, контракт памяти/загрузки
+  manifest.json         — манифест: пути/размеры/SHA-256, контракт памяти/загрузки,
+                          web_levels (профиль/форматы/расширения)
 
 Детерминизм: входы фиксированы, порядок копирования = сортировка по POSIX-пути,
 никаких абсолютных путей/временных меток в манифесте, одинаковые входы дают
@@ -18,10 +19,27 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import shutil
 import sys
 from pathlib import Path
+
+TOOLS_DIR = Path(__file__).resolve().parent.parent / "tools"
+
+
+def _load_mtlvl_web():
+    spec = importlib.util.spec_from_file_location("mtlvl_web", TOOLS_DIR / "mtlvl_web.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"не загружается {TOOLS_DIR / 'mtlvl_web.py'}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def is_level_path(rel: str) -> bool:
+    p = rel.replace("\\", "/")
+    return p.startswith("levels/") and p.lower().endswith(".mtlvl")
 
 DEFAULT_CONTRACT = {
     "format_version": 1,
@@ -112,7 +130,8 @@ def load_contract(path: Path | None) -> dict:
 
 
 def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
-                   contract_path: Path | None = None, with_assets: bool = True) -> dict:
+                   contract_path: Path | None = None, with_assets: bool = True,
+                   level_profile: str = "safe") -> dict:
     source_root = source_root.resolve()
     build_dir = build_dir.resolve()
     out_dir = out_dir.resolve()
@@ -130,6 +149,10 @@ def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
     bridge_src = source_root / "web" / "mt_web_bridge.js"
     if not bridge_src.is_file():
         raise FileNotFoundError(f"нет JS-моста: {bridge_src}")
+
+    web_mod = _load_mtlvl_web() if level_profile else None
+    if level_profile and level_profile not in web_mod.PROFILES:
+        raise ValueError(f"неизвестный web-профиль уровней: {level_profile}")
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -151,10 +174,38 @@ def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
 
     files_meta: list[dict] = []
     cat_totals: dict[str, dict[str, int]] = {}
+    level_stats = {
+        "profile": level_profile,
+        "levels": 0,
+        "input_bytes": 0,
+        "output_bytes": 0,
+        "texture_formats": {},
+        "lightmap_formats": {},
+        "requires_extensions": set(),
+        "core_webgl1": True,
+    }
     for dest_rel, src in plan:
         dst = out_dir / dest_rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
+        if level_profile and is_level_path(dest_rel):
+            raw = src.read_bytes()
+            try:
+                converted, rep = web_mod.convert_bytes(raw, level_profile)
+            except ValueError as exc:
+                raise ValueError(f"web-конвертация уровня {dest_rel}: {exc}") from exc
+            dst.write_bytes(converted)
+            level_stats["levels"] += 1
+            level_stats["input_bytes"] += len(raw)
+            level_stats["output_bytes"] += len(converted)
+            for k, v in rep["output"]["texture_formats"].items():
+                level_stats["texture_formats"][k] = level_stats["texture_formats"].get(k, 0) + v
+            for k, v in rep["output"]["lightmap_formats"].items():
+                level_stats["lightmap_formats"][k] = level_stats["lightmap_formats"].get(k, 0) + v
+            level_stats["requires_extensions"].update(rep["output"]["requires_extensions"])
+            if not rep["output"]["core_webgl1"]:
+                level_stats["core_webgl1"] = False
+        else:
+            shutil.copyfile(src, dst)
         size = dst.stat().st_size
         digest = sha256_file(dst)
         cat = category_of(dest_rel)
@@ -174,6 +225,16 @@ def package_bundle(source_root: Path, build_dir: Path, out_dir: Path,
         "categories": {k: cat_totals[k] for k in sorted(cat_totals)},
         "totals": {"files": total_files, "bytes": total_bytes},
         "contract": contract,
+        "web_levels": {
+            "profile": level_profile,
+            "levels": level_stats["levels"],
+            "input_bytes": level_stats["input_bytes"],
+            "output_bytes": level_stats["output_bytes"],
+            "texture_formats": dict(sorted(level_stats["texture_formats"].items())),
+            "lightmap_formats": dict(sorted(level_stats["lightmap_formats"].items())),
+            "requires_extensions": sorted(level_stats["requires_extensions"]),
+            "core_webgl1": level_stats["core_webgl1"],
+        },
     }
     manifest_path = out_dir / "manifest.json"
     manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
@@ -188,17 +249,22 @@ def main() -> int:
     ap.add_argument("--build-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--contract", type=Path, default=None)
+    ap.add_argument("--web-profile", default="safe",
+                    help="профиль web-конвертации уровней: safe|compact|etc1")
     ap.add_argument("--no-assets", action="store_true")
     args = ap.parse_args()
     out_dir = args.out or (args.build_dir / "web-bundle")
     try:
         manifest = package_bundle(args.source_root, args.build_dir, out_dir,
-                                  args.contract, not args.no_assets)
+                                  args.contract, not args.no_assets,
+                                  args.web_profile)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"ERROR: package_web_bundle: {exc}", file=sys.stderr)
         return 2
     print(f"package_web_bundle: OK out={out_dir} files={manifest['totals']['files']} "
-          f"bytes={manifest['totals']['bytes']} entry={manifest['entry']}")
+          f"bytes={manifest['totals']['bytes']} entry={manifest['entry']} "
+          f"levels={manifest['web_levels']['levels']} "
+          f"levels_profile={manifest['web_levels']['profile']}")
     for cat in sorted(manifest["categories"]):
         c = manifest["categories"][cat]
         print(f"  {cat:8s} files={c['files']:3d} bytes={c['bytes']}")

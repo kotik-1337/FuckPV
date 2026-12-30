@@ -3760,3 +3760,8 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - `post_optics`: внутренний бит `RR__POST_FX_PROFILE` и compile-time вариант `RR_NO_DISTORTION` — при выключенном профиле UV без искажения, border=1, LUT не сэмплируется; линзовая виньетка/CA/motion blur сохраняются. При включённом профиле поведение бит-в-бит прежнее.
 - `pre_visibility`: отдельный независимый pre-pass (варианты `contrast`, `presharp`, `contrast_presharp`) на внутреннем RT до пост-проходов и до реалистичного OSD; активен при 25–99 %, включённом visibility и мастере поста; не зависит от `post_optics`/маски проходов; при выключенном visibility лишних аллокаций и проходов нет, NO_POST bit-exact.
 - Материал `shaders/src/post_optics.glsl` больше не содержит `u_vis`/visibility-вариантов; `shaders/variants.json` — 15 программ / 57 вариантов, включая `pre_visibility` и `RR_NO_DISTORTION`.
+
+## T-230 (2026-12-30): web-совместимость текстур и уровней
+
+- Web-вариант `.mtlvl` (RGBA8/RGB565/ETC1-текстуры, RGB565/RGBA4444-лайтмапы) — `tools/mtlvl_web.py`; упаковка бандла конвертирует уровни (`scripts/package_web_bundle.py`), проверка форматов — `scripts/check_web_bundle.py`. Подробно — `docs/handoff/web_textures_levels.md`.
+- `rr_core.c`: для WebGL1/ES100 unsized internalformat (`GL_RGBA`/`GL_RGB`/`GL_DEPTH_COMPONENT`), включая RT (создаются после установки `g_dialect`); desktop GL 2.1 без изменений. Тесты — `test_webgl1_unsized_formats`/`test_webgl1_level_upload` в `tests/unit/test_rr_core.c`.
