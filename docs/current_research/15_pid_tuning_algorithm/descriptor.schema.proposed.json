@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fuckpv.local/schemas/drone_descriptor_v1.proposed.json",
+  "title": "drone_descriptor_v1 (proposed, T-251)",
+  "description": "Предложение Deep Researcher: описание платформы дрона/сборки для универсального offline-алгоритма PID-тюнинга. Не подключено к проекту; class/name — только метки.",
+  "type": "object",
+  "required": [
+    "descriptor_version",
+    "id",
+    "mass_dry_kg",
+    "battery_mass_kg",
+    "motor_count",
+    "motors",
+    "props",
+    "battery",
+    "esc_current_limit_a",
+    "sample_rate_hz",
+    "tick_rate_hz"
+  ],
+  "properties": {
+    "descriptor_version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string" },
+    "class": { "type": "string", "description": "Метка для отчётов/UI; не используется в вычислениях алгоритма." },
+    "frame_type": { "enum": ["open", "ducted", "cinewhoop", "other"] },
+    "unvalidated_regime": { "type": "boolean", "default": false },
+    "notes": { "type": "string" },
+    "mass_dry_kg": { "type": "number", "exclusiveMinimum": 0 },
+    "battery_mass_kg": { "type": "number", "exclusiveMinimum": 0 },
+    "inertia_kgm2": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "type": "number", "exclusiveMinimum": 0 },
+      "description": "L2; при отсутствии оценивается по массе/геометрии с широким CI."
+    },
+    "inertia_source": { "enum": ["measured", "estimate", "derived"] },
+    "arm_len_m": { "type": "number", "exclusiveMinimum": 0 },
+    "arm_pos_m": {
+      "type": "array",
+      "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } }
+    },
+    "prop_radius_m": { "type": "number", "exclusiveMinimum": 0 },
+    "body_radius_m": { "type": "number", "exclusiveMinimum": 0 },
+    "body_half_len_m": { "type": "number", "exclusiveMinimum": 0 },
+    "drag_area_m2": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "duct": { "type": "boolean", "default": false },
+    "max_speed_m_s": { "type": "number" },
+    "max_rate_rad_s": { "type": "number" },
+    "motor_count": { "type": "integer", "minimum": 3 },
+    "motors": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["kv", "r_phase_ohm", "pole_pairs"],
+        "properties": {
+          "kv": { "type": "number", "exclusiveMinimum": 0 },
+          "r_phase_ohm": { "type": "number", "exclusiveMinimum": 0 },
+          "l_phase_h": { "type": "number", "minimum": 0 },
+          "pole_pairs": { "type": "integer", "minimum": 1 },
+          "kt": { "type": "number" },
+          "rotor_inertia_kgm2": { "type": "number", "minimum": 0 },
+          "temp_max_c": { "type": "number" },
+          "thermal": { "type": "object" }
+        }
+      }
+    },
+    "props": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["diameter_m", "pitch_m", "blades"],
+        "properties": {
+          "diameter_m": { "type": "number", "exclusiveMinimum": 0 },
+          "pitch_m": { "type": "number", "minimum": 0 },
+          "blades": { "type": "integer", "minimum": 1 },
+          "mass_kg": { "type": "number", "minimum": 0 },
+          "inertia_kgm2": { "type": "number", "minimum": 0 },
+          "ct": { "type": "array", "items": { "type": "number" } },
+          "cp": { "type": "array", "items": { "type": "number" } }
+        }
+      }
+    },
+    "battery": {
+      "type": "object",
+      "required": ["chemistry", "cells_series", "cells_parallel", "cap_ah_cell", "c_rate_max", "r0_ohm"],
+      "properties": {
+        "chemistry": { "type": "string" },
+        "cells_series": { "type": "integer", "minimum": 1 },
+        "cells_parallel": { "type": "integer", "minimum": 1 },
+        "cap_ah_cell": { "type": "number", "exclusiveMinimum": 0 },
+        "c_rate_max": { "type": "number", "exclusiveMinimum": 0 },
+        "c_rate_burst": { "type": "number", "exclusiveMinimum": 0 },
+        "r0_ohm": { "type": "number", "exclusiveMinimum": 0 },
+        "r1_ohm": { "type": "number", "minimum": 0 },
+        "r2_ohm": { "type": "number", "minimum": 0 },
+        "r_harness_ohm": { "type": "number", "minimum": 0 },
+        "ocv_v": { "type": "array", "items": { "type": "number" } },
+        "temp_max_c": { "type": "number" },
+        "v_min_cell": { "type": "number" },
+        "v_cutoff_cell": { "type": "number" }
+      }
+    },
+    "esc_current_limit_a": { "type": "number", "exclusiveMinimum": 0 },
+    "esc": {
+      "type": "object",
+      "properties": {
+        "pwm_khz": { "type": "number" },
+        "temp_max_c": { "type": "number" },
+        "rds_on_ohm": { "type": "number" }
+      }
+    },
+    "thrust_measured_n": {
+      "type": "array", "items": { "type": "number" },
+      "description": "Опционально: тяга на мотор по точкам газа/об/мин (L2)."
+    },
+    "thrust_curve": { "type": "object" },
+    "current_limit_override_a": { "type": "number", "description": "Явный консервативный лимит." },
+    "target_style": { "enum": ["freestyle", "racing", "longrange", "educational"] },
+    "sample_rate_hz": { "type": "number", "exclusiveMinimum": 0 },
+    "tick_rate_hz": { "type": "number", "exclusiveMinimum": 0 },
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "vbat": { "type": "boolean" },
+        "ibat": { "type": "boolean" },
+        "rpm": { "type": "boolean" },
+        "temp": { "type": "boolean" }
+      }
+    },
+    "extensions": { "type": "object" }
+  }
+}
