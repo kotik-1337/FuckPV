@@ -598,6 +598,22 @@ mt_add_deterministic_module(rr_ref DEPS core_math core_physics fc_sitl render_re
   SOURCES src/render/ref/rr_ref.c)
 target_include_directories(rr_ref PRIVATE src/render)
 
+# T-219: встроенные поставляемые control-профили из presets/control/*.json
+# (единый источник для desktop и WASM/web без файловой системы).
+set(MT_DRONE_CONTROL_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
+set(MT_DRONE_CONTROL_GEN_C "${MT_DRONE_CONTROL_GEN_DIR}/drone_control_shipped_data.c")
+set(MT_DRONE_CONTROL_GEN_H "${MT_DRONE_CONTROL_GEN_DIR}/drone_control_shipped_data.h")
+file(GLOB MT_DRONE_CONTROL_SHIPPED CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/presets/control/*.json")
+add_custom_command(
+  OUTPUT "${MT_DRONE_CONTROL_GEN_C}" "${MT_DRONE_CONTROL_GEN_H}"
+  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_drone_control_embed.py"
+          --src "${CMAKE_CURRENT_SOURCE_DIR}/presets/control"
+          --out-c "${MT_DRONE_CONTROL_GEN_C}" --out-h "${MT_DRONE_CONTROL_GEN_H}"
+  DEPENDS ${MT_DRONE_CONTROL_SHIPPED}
+          "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_drone_control_embed.py"
+  VERBATIM)
+
 if(NOT EMSCRIPTEN)
   # T-026: CLI wrapper (writes deterministic PNG via own stdlib encoder).
   add_executable(mt_ref_render tools/mt_ref_render.c)
@@ -666,28 +682,13 @@ if(NOT EMSCRIPTEN)
     target_compile_options(mt_test_frames PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
   endif()
 
-  # T-219: встроенные поставляемые control-профили из presets/control/*.json
-  # (единый источник для desktop и WASM/web без файловой системы).
-  set(MT_DRONE_CONTROL_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
-  set(MT_DRONE_CONTROL_GEN_C "${MT_DRONE_CONTROL_GEN_DIR}/drone_control_shipped_data.c")
-  set(MT_DRONE_CONTROL_GEN_H "${MT_DRONE_CONTROL_GEN_DIR}/drone_control_shipped_data.h")
-  file(GLOB MT_DRONE_CONTROL_SHIPPED CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/presets/control/*.json")
-  add_custom_command(
-    OUTPUT "${MT_DRONE_CONTROL_GEN_C}" "${MT_DRONE_CONTROL_GEN_H}"
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_drone_control_embed.py"
-            --src "${CMAKE_CURRENT_SOURCE_DIR}/presets/control"
-            --out-c "${MT_DRONE_CONTROL_GEN_C}" --out-h "${MT_DRONE_CONTROL_GEN_H}"
-    DEPENDS ${MT_DRONE_CONTROL_SHIPPED}
-            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen_drone_control_embed.py"
-    VERBATIM)
-
   # T-075: mt_app — первая картинка в видимом окне SDL3 (ADR-037): пресет +
   # уровень .mtlvl, cp_world + fc_ctx 8 кГц, камера, video_link (T-082), OSD
   # (font_rev -> rr_osd_set_font), rr_render_frame + present; --headless smoke.
   add_executable(mt_app
     src/app/mt_app.c
     "${MT_DRONE_CONTROL_GEN_C}"
+    "${MT_DRONE_CONTROL_GEN_H}"
     src/app/mt_preset.c
     src/app/mt_sim_fc.c
     src/app/app_graphics.c
@@ -764,7 +765,8 @@ add_library(mt_web_core STATIC
   src/app/mt_default_desc.c
   src/app/mt_sim_fc.c
   src/app/app_drone_control.c
-  "${MT_DRONE_CONTROL_GEN_C}")
+  "${MT_DRONE_CONTROL_GEN_C}"
+  "${MT_DRONE_CONTROL_GEN_H}")
 target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
   src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
@@ -1189,7 +1191,8 @@ if(MT_BUILD_TESTS)
     # T-218: per-drone профиль управления (ADR-047) — live apply/readback/откат, общие PG,
     # ARM-блокировка, дефолтные профили presets/control, миграция, web-карта.
     add_executable(test_app_drone_control tests/unit/test_app_drone_control.c
-      src/app/app_drone_control.c src/fc_sitl/fc_parity.c "${MT_DRONE_CONTROL_GEN_C}")
+      src/app/app_drone_control.c src/fc_sitl/fc_parity.c "${MT_DRONE_CONTROL_GEN_C}"
+      "${MT_DRONE_CONTROL_GEN_H}")
     target_include_directories(test_app_drone_control PRIVATE src/app src/fc_sitl
       src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include" "${MT_DRONE_CONTROL_GEN_DIR}")
     target_link_libraries(test_app_drone_control PRIVATE fc_sitl core_math)

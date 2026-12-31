@@ -550,7 +550,9 @@
       /* EdgeTX Classic: 24 кнопки (3 Б) + 8 осей uint16 LE (0..2047).
        * Дефолтный профиль: ch0 roll, ch1 pitch, ch2 throttle, ch3 yaw. */
       var roll = axisToRaw(axes[2] !== undefined ? axes[2] : 0, false);
-      var pitch = axisToRaw(axes[3] !== undefined ? axes[3] : 0, false);
+      /* Standard gamepad: стик вверх = axes[3] < 0; в HID/RC вперёд = рост
+       * канала (как клавиатура W/desktop), поэтому инвертируем ось. */
+      var pitch = axisToRaw(axes[3] !== undefined ? axes[3] : 0, true);
       var yaw = axisToRaw(axes[0] !== undefined ? axes[0] : 0, false);
       var thrNorm = (axes[1] !== undefined ? axes[1] : 1);
       var thr = axisToRaw(clamp(-thrNorm, -1, 1), false);

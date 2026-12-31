@@ -247,10 +247,10 @@ const PAGE_HELPERS = `
   function ui() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_ui_info !== 'function') return null;
-    const p = m._malloc(364);
+    const p = m._malloc(368);
     if (!p) return null;
     try {
-      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 364;
+      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 368;
       const rc = m._mt_web_get_ui_info(p);
       if (rc !== 0) return { rc };
       const a = new Int32Array(m.HEAPU8.buffer, p, 21);
@@ -261,6 +261,7 @@ const PAGE_HELPERS = `
         presetCursor: a[10] >>> 0, dirty: a[11], flags: a[12], loading: a[13],
         windowFocus: a[14], pointerConnected: a[15], flightActive: a[16],
         quitRequested: a[17], levelCount: a[18], presetCount: a[19], windowVisible: a[20],
+        armed: new Int32Array(m.HEAPU8.buffer, p + 364, 1)[0],
         screenId: dec(m.HEAPU8.subarray(p + 84, p + 108)),
         error: dec(m.HEAPU8.subarray(p + 108, p + 364))
       };
@@ -486,6 +487,16 @@ async function main() {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
     await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    await sleep(220);
+  }
+  async function wheelCanvasAt(vx, vy, deltaY) {
+    const pt = await cdp.eval(`(() => {
+      const c = document.getElementById('canvas');
+      const r = c.getBoundingClientRect();
+      return { x: r.left + (${vx} / c.width) * r.width, y: r.top + (${vy} / c.height) * r.height };
+    })()`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: pt.x, y: pt.y, deltaX: 0, deltaY });
     await sleep(220);
   }
   async function clickElement(sel) {
@@ -869,6 +880,8 @@ async function main() {
         sc.snapAfter = await cdp.eval(`window.__e2e.snapshot()`);
         check('gamepad(симуляция): backend=input_source 4 (Gamepad)', sc.snapAfter.status && sc.snapAfter.status.input_source === 4, sc.snapAfter.status && { input_source: sc.snapAfter.status.input_source });
         check('gamepad(симуляция): отчёт 19 Б с кнопкой A и осями', padInfo.reportLen === 19 && (padInfo.btn0 & 1) === 1 && padInfo.roll > 1000 && padInfo.roll < 2047, padInfo);
+        check('gamepad(симуляция): стик вверх (axes[3]<0) даёт pitch > центра (desktop-конвенция)',
+          padInfo.pitch > 1024 && padInfo.pitch <= 2047, { pitch: padInfo.pitch });
         sc.shotCanvas = await screenshot('gamepad_sim-canvas', true);
       }
       sc.events = await eventsSummary(mark);
@@ -1137,6 +1150,252 @@ async function main() {
         afterDisc.running === true && hidAfterDisc && hidAfterDisc.connected === 0 &&
         (hidAfterDisc.inputSource === 5 || hidAfterDisc.inputSource === 4) &&
         afterDisc.status && afterDisc.status.input_source === hidAfterDisc.inputSource, sc.disconnect);
+      sc.events = await eventsSummary(mark);
+    } finally {
+      await setMockHidInjection(false);
+    }
+  })();
+
+  /* Scenario 12: T-250 паритет меню — загрузка обоих уровней из меню и колесо */
+  await (async () => {
+    const sc = { name: 'menu_level_load_wheel', url: baseUrl };
+    scenarios.push(sc);
+    await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
+    const mark = cdp.mark();
+    await cdp.send('Page.navigate', { url: sc.url });
+    const w = await waitApp();
+    sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+    sc.snap = w.snap || null;
+    if (w.outcome !== 'running') {
+      check('меню-загрузка: MAIN запущен', false, { error: sc.snap && sc.snap.errorText });
+      sc.events = await eventsSummary(mark);
+      return;
+    }
+    await sleep(300);
+    await clickCanvasAt(640, 360);
+    const beforeWheel = await getUi();
+    await wheelCanvasAt(800, 300, 120); /* колесо вниз */
+    const afterWheelDown = await getUi();
+    await wheelCanvasAt(800, 300, -120); /* колесо вверх */
+    const afterWheelUp = await getUi();
+    sc.wheelMain = { beforeWheel, afterWheelDown, afterWheelUp };
+    check('колесо (MAIN): вниз увеличивает фокус, вверх возвращает (web=desktop)',
+      beforeWheel && afterWheelDown && afterWheelUp &&
+      afterWheelDown.focus === beforeWheel.focus + 1 && afterWheelUp.focus === beforeWheel.focus,
+      sc.wheelMain);
+
+    await tapKey('Enter', 'Enter', 13);
+    const levelsUi = await getUi();
+    check('меню-загрузка: Enter на MAIN открывает LEVELS', levelsUi && levelsUi.screen === 1 && levelsUi.screenId === 'levels', levelsUi);
+    const lvlWheel0 = await getUi();
+    await wheelCanvasAt(800, 300, 120);
+    const lvlWheel1 = await getUi();
+    await wheelCanvasAt(800, 300, -120);
+    const lvlWheel2 = await getUi();
+    sc.wheelLevels = { lvlWheel0, lvlWheel1, lvlWheel2 };
+    check('колесо (LEVELS): вниз увеличивает фокус, вверх возвращает',
+      lvlWheel0 && lvlWheel1 && lvlWheel2 &&
+      lvlWheel1.focus === lvlWheel0.focus + 1 && lvlWheel2.focus === lvlWheel0.focus,
+      sc.wheelLevels);
+
+    await tapKey('Enter', 'Enter', 13);
+    const raceWaitRes = await waitFor(async () => {
+      const ui = await getUi();
+      const snap = await cdp.eval(`window.__e2e.snapshot()`);
+      const info = snap && snap.info;
+      /* каталог сортируется по пути: bando (0), race_ring (1) */
+      const ok = ui && ui.screen === 3 && ui.flightActive === 1 && info && info.loaded &&
+                 /Bando/i.test(info.name || '');
+      return { done: !!ok, ui, info, log: snap && snap.logText, statusText: snap && snap.statusText };
+    }, 20000, 250);
+    const raceWait = raceWaitRes.last || raceWaitRes;
+    sc.race = { ui: raceWait.ui, info: raceWait.info, statusText: raceWait.statusText,
+                logTail: (raceWait.log || '').split('\n').slice(-12) };
+    check('меню-загрузка: выбор первого уровня (bando) из LEVELS запускает полёт',
+      raceWait.ui && raceWait.ui.screen === 3 && raceWait.ui.flightActive === 1 &&
+      raceWait.info && raceWait.info.loaded && /Bando/i.test(raceWait.info.name || ''),
+      sc.race);
+    check('меню-загрузка: bando загружен (preset+level в журнале)',
+      /preset loaded:/.test(raceWait.log || '') && /level loaded:/.test(raceWait.log || ''),
+      { logTail: sc.race.logTail });
+
+    /* Второй уровень из меню: reload -> LEVELS -> вниз -> Enter */
+    await cdp.send('Page.navigate', { url: sc.url });
+    const w2 = await waitApp();
+    await sleep(300);
+    await clickCanvasAt(640, 360);
+    await tapKey('Enter', 'Enter', 13);
+    await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('Enter', 'Enter', 13);
+    const bandoWaitRes = await waitFor(async () => {
+      const ui = await getUi();
+      const snap = await cdp.eval(`window.__e2e.snapshot()`);
+      const info = snap && snap.info;
+      const ok = ui && ui.screen === 3 && ui.flightActive === 1 && info && info.loaded &&
+                 /Race Ring/i.test(info.name || '');
+      return { done: !!ok, ui, info, log: snap && snap.logText, statusText: snap && snap.statusText };
+    }, 20000, 250);
+    const bandoWait = bandoWaitRes.last || bandoWaitRes;
+    sc.bando = { ui: bandoWait.ui, info: bandoWait.info, statusText: bandoWait.statusText,
+                 logTail: (bandoWait.log || '').split('\n').slice(-12) };
+    check('меню-загрузка: выбор второго уровня (race_ring) из LEVELS запускает полёт',
+      bandoWait.ui && bandoWait.ui.screen === 3 && bandoWait.ui.flightActive === 1 &&
+      bandoWait.info && bandoWait.info.loaded && /Race Ring/i.test(bandoWait.info.name || ''),
+      sc.bando);
+    check('меню-загрузка: race_ring загружен (preset+level в журнале)',
+      /preset loaded:/.test(bandoWait.log || '') && /level loaded:/.test(bandoWait.log || ''),
+      { logTail: sc.bando.logTail });
+    sc.events = await eventsSummary(mark);
+  })();
+
+  /* Scenario 13: T-250 калибровка (полный мастер), сохранение и arm (WebHID mock) */
+  await (async () => {
+    const sc = { name: 'calibration_save_arm', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
+    scenarios.push(sc);
+    await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
+    await setMockHidInjection(true);
+    try {
+      const mark = cdp.mark();
+      await cdp.send('Page.navigate', { url: sc.url });
+      const w = await waitApp();
+      sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+      sc.snap = w.snap || null;
+      if (w.outcome !== 'running') {
+        check('калибровка: сцена запущена', false, { error: sc.snap && sc.snap.errorText });
+        sc.events = await eventsSummary(mark);
+        return;
+      }
+      await clickElement('#btn-hid');
+      await sleep(300);
+      await cdp.eval(`window.__calAxes = [0, 0, 0, 0, 1024, 1024, 1024, 1024];
+        window.__calBtn = 0;
+        window.__mockHid.start(window.__calAxes, window.__calBtn);`);
+      await cdp.eval(`window.__mockHid.timer && clearInterval(window.__mockHid.timer);
+        window.__calTimer = setInterval(function () { window.__mockHid.send(window.__calAxes, window.__calBtn); }, 16);`);
+      await sleep(300);
+      const hidBefore = await getHid();
+
+      /* Вход: клик по canvas, P -> PAUSE, Down x3 -> SETTINGS (row 2), E x2 -> INPUT, Down x2, Enter */
+      await clickCanvasAt(640, 360);
+      await tapKey('KeyP', 'p', 80);
+      await sleep(200);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(200);
+      await tapKey('KeyE', 'e', 69);
+      await tapKey('KeyE', 'e', 69);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('ArrowDown', 'ArrowDown', 40);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(300);
+      let ui = await getUi();
+      check('калибровка: мастер открыт', ui && ui.screen === 9, ui);
+
+      /* Шаг 0 -> 1: Enter (next) */
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(250);
+      /* центрированные оси (в т.ч. газ: центр калибруется в 0) */
+      await cdp.eval(`window.__calAxes = [0, 0, 0, 0, 1024, 1024, 1024, 1024];`);
+      await sleep(250);
+      /* Шаг 1 -> 2: Enter (capture center) */
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(250);
+      /* Шаг 2: прогнать оси по краям */
+      await cdp.eval(`window.__calAxes = [0, 0, 0, 0, 1024, 1024, 1024, 1024];`);
+      await sleep(150);
+      await cdp.eval(`window.__calAxes = [32767, 32767, 32767, 32767, 1024, 1024, 1024, 1024];`);
+      await sleep(150);
+      await cdp.eval(`window.__calAxes = [-32768, -32768, -32768, -32768, 1024, 1024, 1024, 1024];`);
+      await sleep(150);
+      await cdp.eval(`window.__calAxes = [0, 0, 0, 0, 1024, 1024, 1024, 1024];`);
+      await sleep(200);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(250);
+      /* Шаг 3: 4 направления — подаём 4 разных оси по очереди с удержанием */
+      const feedHold = async (axes) => {
+        await cdp.eval(`window.__calAxes = ${JSON.stringify(axes)};`);
+        await sleep(500);
+        await cdp.eval(`window.__calAxes = [0, 0, 0, 0, 1024, 1024, 1024, 1024];`);
+        await sleep(200);
+      };
+      await feedHold([32767, 0, 0, 0, 1024, 1024, 1024, 1024]);
+      await feedHold([0, 32767, 0, 0, 1024, 1024, 1024, 1024]);
+      await feedHold([0, 0, 32767, 0, 1024, 1024, 1024, 1024]);
+      await feedHold([0, 0, 0, 32767, 1024, 1024, 1024, 1024]);
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(250);
+      /* Шаг 4: Enter */
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(250);
+      /* Шаг 5: Enter -> finish/save */
+      await tapKey('Enter', 'Enter', 13);
+      await sleep(600);
+      ui = await getUi();
+      const snap = await cdp.eval(`window.__e2e.snapshot()`);
+      const calKey = await cdp.eval(`localStorage.getItem('fuckpv.calibration.v1')`);
+      sc.cal = { ui, status: snap && snap.status, storage: snap && snap.storage,
+                 calHead: calKey ? calKey.slice(0, 300) : null,
+                 logTail: (snap && snap.logText ? snap.logText : '').split('\n').slice(-10) };
+      let calJson = null;
+      try { calJson = JSON.parse(calKey || 'null'); } catch (e) { calJson = null; }
+      sc.calParsed = calJson ? {
+        axisCount: calJson.profile && calJson.profile.report &&
+          calJson.profile.report.layout_override && (calJson.profile.report.layout_override.axes || []).length,
+        switches: calJson.profile && (calJson.profile.switches || []).map(s => ({ name: s.name, source: s.source, index: s.index, aux: s.aux_channel })),
+        channels: calJson.profile && (calJson.profile.channels || []).map(c => ({ ch: c.channel, src: c.src_axis, min: c.min, max: c.max, center: c.center }))
+      } : null;
+      check('калибровка: JSON содержит layout_override (8 осей) и ARM-свитч',
+        sc.calParsed && sc.calParsed.axisCount === 8 && sc.calParsed.switches &&
+        sc.calParsed.switches.length >= 1 && sc.calParsed.switches[0].aux === 0,
+        sc.calParsed);
+      check('калибровка: маппинг 4 каналов (roll/pitch/throttle/yaw) и полный диапазон min/max',
+        sc.calParsed && sc.calParsed.channels &&
+        sc.calParsed.channels.length === 4 &&
+        sc.calParsed.channels.every(c => c.min === 0 && c.max === 2047 && c.center === 1024) &&
+        sc.calParsed.channels.map(c => c.src).join(',') === '0,1,2,3',
+        sc.calParsed && sc.calParsed.channels);
+      check('калибровка: мастер завершён и вернулся в SETTINGS (save при завершении)',
+        ui && ui.screen === 8 && calKey && /"layout_override"/.test(calKey) &&
+        /"switches"/.test(calKey) && snap && snap.status && snap.status.storage_saves >= 1,
+        sc.cal);
+      check('калибровка: профиль сохранил калиброванные min/max/center',
+        calKey && /"min":\s*0/.test(calKey) && /"max":\s*2047/.test(calKey),
+        { calHead: sc.cal.calHead });
+
+      /* Arm через кнопку 0 (кнопка A / SW1 / WebHID button0) после калибровки */
+      await tapKey('Escape', 'Escape', 27); /* settings back? */
+      await sleep(200);
+      await tapKey('Escape', 'Escape', 27);
+      await sleep(200);
+      /* возвращаемся в полёт: reload direct level, профиль калибровки из localStorage */
+      await cdp.send('Page.navigate', { url: sc.url });
+      const w2 = await waitApp();
+      await sleep(250);
+      await clickElement('#btn-hid');
+      await sleep(300);
+      await cdp.eval(`window.__calButtonHold = 1;`);
+      await cdp.eval(`window.__mockHid.start([0, 0, -32768, 0, 1024, 1024, 1024, 1024], 1);`);
+      await cdp.eval(`window.__mockHid.timer && clearInterval(window.__mockHid.timer);
+        window.__calTimer = setInterval(function () { window.__mockHid.send([0, 0, -32768, 0, 1024, 1024, 1024, 1024], 1); }, 16);`);
+      await sleep(1800);
+      const uiArm = await getUi();
+      const hidArm = await getHid();
+      const snapArm = await cdp.eval(`window.__e2e.snapshot()`);
+      sc.arm = { outcome: w2.outcome, ui: uiArm, hid: hidArm,
+                 statusText: snapArm && snapArm.statusText,
+                 logTail: (snapArm && snapArm.logText || '').split('\n').slice(-12) };
+      check('arm: удержание кнопки/свитча AUX1 вооружает FC (armed=1)',
+        w2.outcome === 'running' && uiArm && uiArm.armed === 1, sc.arm);
+      await cdp.eval(`if (window.__calTimer) clearInterval(window.__calTimer);`);
+      await cdp.eval(`window.__mockHid.start([0, 0, -32768, 0, 1024, 1024, 1024, 1024], 0);`);
+      await cdp.eval(`window.__mockHid.timer && clearInterval(window.__mockHid.timer);
+        window.__calTimer = setInterval(function () { window.__mockHid.send([0, 0, -32768, 0, 1024, 1024, 1024, 1024], 0); }, 16);`);
+      await sleep(800);
+      const uiDisarm = await getUi();
+      sc.disarm = { ui: uiDisarm };
+      check('arm: снятие кнопки/свитча AUX1 снимает ARM (armed=0)',
+        uiDisarm && uiDisarm.armed === 0, sc.disarm);
       sc.events = await eventsSummary(mark);
     } finally {
       await setMockHidInjection(false);

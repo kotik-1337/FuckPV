@@ -2479,8 +2479,11 @@ static int app_input_tick(app_ctx *ctx) {
     if (!ctx || !ctx->hid_ready)
         return 0;
     if (ctx->uist.screen == UI_SCREEN_CALIBRATION ||
-        ctx->uist.screen == UI_SCREEN_BINDINGS)
+        ctx->uist.screen == UI_SCREEN_BINDINGS) {
+        /* T-250: клавиатурный fallback тоже даёт сырые сэмплы мастеру калибровки. */
+        hid__keyboard_poll_raw((mt_tick_t)ctx->app_tick);
         return 0;
+    }
     memset(&ts, 0, sizeof(ts));
     memset(&rf, 0, sizeof(rf));
     prev = ctx->sim.rc;

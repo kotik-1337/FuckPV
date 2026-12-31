@@ -6,6 +6,7 @@
  */
 #include "app_web_storage.h"
 #include "mt_web.h"
+#include "platform_hid_internal.h"
 #include "ui_gfx.h"
 
 #include <stdio.h>
@@ -154,6 +155,40 @@ static void test_roundtrip(void) {
     check(strcmp(b.hid.name, "web-test") == 0 && b.hid.channel_count == 8u,
           "load: калибровка/HID roundtrip");
     check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0, "load: без corrupt");
+
+    /* T-250: layout_override и ARM-свитч сохраняются/читаются через localStorage-формат. */
+    {
+        app_web_storage_state c, d;
+        mem_io io2;
+        hid_report_layout lay;
+        memset(&io2, 0, sizeof(io2));
+        app_web_storage_init(&c);
+        hid__default_layout(&lay);
+        c.hid.layout = lay;
+        c.hid.switch_count = 1;
+        strcpy(c.hid.switches[0].name, "arm");
+        c.hid.switches[0].source = 1u;
+        c.hid.switches[0].index = 0u;
+        c.hid.switches[0].positions = 2u;
+        c.hid.switches[0].aux_channel = 0u;
+        c.hid.switches[0].threshold_milli[0] = 0;
+        c.hid.switches[0].threshold_milli[1] = 500;
+        c.hid.failsafe_timeout_ms = 250u;
+        check(app_web_storage_save(&c, &(app_web_storage_io){&io2, mem_get, mem_set}, err,
+                                   sizeof(err)) == 0,
+              "layout/switch save");
+        check(strstr(io2.cal, "\"layout_override\"") != NULL &&
+                  strstr(io2.cal, "\"switches\"") != NULL &&
+                  strstr(io2.cal, "\"aux_channel\": 0") != NULL,
+              "layout/switch JSON contains layout_override и ARM");
+        app_web_storage_init(&d);
+        check(app_web_storage_load(&d, &(app_web_storage_io){&io2, mem_get, mem_set}, err,
+                                   sizeof(err)) == 3 &&
+                  d.have_hid && d.corrupt_hid == 0 && d.hid.layout.axis_count == 8u &&
+                  d.hid.switch_count == 1u && d.hid.switches[0].source == 1u &&
+                  d.hid.switches[0].aux_channel == 0u,
+              "layout/switch roundtrip (web-калибровка сохраняется)");
+    }
 }
 
 static void test_corrupt(void) {

@@ -82,6 +82,7 @@ typedef struct mt_web_ui_info {
     int32_t window_visible;
     char screen_id[24];
     char error[256];
+    int32_t armed;
 } mt_web_ui_info;
 
 /* T-250: отложенное действие загрузки (fetch в JS, синхронный C-рантайм). */

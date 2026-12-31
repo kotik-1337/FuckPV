@@ -605,6 +605,11 @@ static int rt_setup_hid(void) {
         } else {
             hid__default_profile(&prof);
         }
+        /* T-250: web-профиль без layout_override использует EdgeTX Classic
+         * layout по умолчанию; без него калибровка (hid_calibration_finish)
+         * не завершается и настройки калибровки не сохраняются. */
+        if (prof.layout.axis_count == 0u)
+            hid__default_layout(&prof.layout);
         /* Дефолтный/браузерный профиль не содержит свитчей: добавляем ARM на
          * кнопку 0 (кнопка A геймпада / клавиша «1» в клавиатурном fallback)
          * → AUX1 (канонический канал 4), иначе FC не армится во free-flight. */
@@ -1818,6 +1823,7 @@ int mt_web_rt_ui_info(struct mt_web_ui_info *out) {
         out->preset_cursor = g_rt.uist.preset_cursor;
         out->dirty = (int32_t)g_rt.uist.dirty;
         out->flags = (int32_t)g_rt.uist.flags;
+        out->armed = g_rt.fc ? fc_control_is_armed(g_rt.fc) : 0;
         rt_copy_str(out->screen_id, sizeof(out->screen_id), ui_screen_id(g_rt.uist.screen));
     }
     out->loading = g_rt.loading_active;
@@ -2035,8 +2041,11 @@ int mt_web_rt_frame(float dt_s) {
         if (g_rt.hid_ready)
             (void)hid__web_poll();
 #endif
-        for (i = 0; i < steps; i++)
+        for (i = 0; i < steps; i++) {
             g_rt.tick++;
+            if (g_rt.hid_ready)
+                hid__keyboard_poll_raw((mt_tick_t)g_rt.tick);
+        }
     } else if (in_menu || !g_rt.flight) {
 #if defined(__EMSCRIPTEN__)
         if (g_rt.hid_ready) {
@@ -2181,6 +2190,8 @@ int mt_web_rt_settings_load(void) {
     }
     if (g_rt.storage.have_hid && g_rt.hid_ready) {
         hid_profile hp = g_rt.storage.hid;
+        if (hp.layout.axis_count == 0u)
+            hid__default_layout(&hp.layout);
         rt_add_default_arm_switch(&hp);
         rt_web_profile_sanitize(&hp);
         (void)hid_set_profile(&hp);

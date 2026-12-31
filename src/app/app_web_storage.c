@@ -225,11 +225,34 @@ int app_web_storage_cal_to_json(const hid_profile *p, char *out, size_t cap, siz
                    "    \"match\": {\"vendor_id\": %u, \"product_id\": %u, \"usage_page\": %u, "
                    "\"usage\": %u, \"report_id\": %u, \"report_size\": %u},\n"
                    "    \"report\": {\"report_id\": %u, \"report_size\": %u, "
-                   "\"prefer_descriptor\": true},\n",
+                   "\"prefer_descriptor\": true",
                    p->name[0] ? p->name : "web-profile", (unsigned)p->vendor_id,
                    (unsigned)p->product_id, (unsigned)p->usage_page, (unsigned)p->usage,
                    (unsigned)p->report_id, (unsigned)p->report_size, (unsigned)p->report_id,
                    (unsigned)p->report_size) != 0)
+        return -1;
+    if (p->layout.axis_count > 0u) {
+        if (append_str(out, cap, &pos,
+                       ",\n      \"layout_override\": {\n        \"button_offset\": %u,\n"
+                       "        \"button_count\": %u,\n        \"axes\": [\n",
+                       (unsigned)p->layout.button_offset,
+                       (unsigned)p->layout.button_count) != 0)
+            return -1;
+        for (i = 0; i < (int)p->layout.axis_count; i++) {
+            const hid_axis_field *a = &p->layout.axis[i];
+            if (append_str(out, cap, &pos,
+                           "          {\"usage\": %u, \"bit_offset\": %u, \"bit_size\": %u, "
+                           "\"logical_min\": %d, \"logical_max\": %d, \"flags\": %u}%s\n",
+                           (unsigned)a->usage, (unsigned)a->bit_offset,
+                           (unsigned)a->bit_size, (int)a->logical_min, (int)a->logical_max,
+                           (unsigned)a->flags,
+                           (i + 1 < (int)p->layout.axis_count) ? "," : "") != 0)
+                return -1;
+        }
+        if (append_str(out, cap, &pos, "        ]\n      }") != 0)
+            return -1;
+    }
+    if (append_str(out, cap, &pos, "},\n") != 0)
         return -1;
     if (append_str(out, cap, &pos,
                    "    \"poll_hz\": %u,\n    \"channel_map\": \"AETR\",\n"
