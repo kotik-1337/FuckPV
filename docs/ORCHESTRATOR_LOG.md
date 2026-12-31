@@ -3137,3 +3137,14 @@
 - decisions: T-222/T-251 приняты и слиты; T-223 должна реализовать универсальный пайплайн по T-251 v2 (классовые пороги запрещены как алгоритмические константы); T-224 прогоняет существующие 5 классов через этот алгоритм, T-225 проверяет обобщение на unseen/гаражных дескрипторах; T-250 (WASM) продолжает выполняться отдельно в worktree
 - next: запустить T-223 после обновления worktree на актуальный `main`; дождаться T-250 и принять; дальнейшие задачи по указанию PO
 - refs: T-222; PR #266; `c6c910b`; `ba26590`; T-251; PR #267; `1c7b346`; `274989a`; T-223; T-224; T-225; L-300
+
+## L-302 — 2026-12-31 — T-250: паритет настроек графики WASM с desktop
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент Dev-I/Dev-D/Dev-E (worktree `C:\Temp\fpv-wt-web-gfx`, ветка `fix/T-250-web-graphics-parity`)
+- task: по требованию PO сделать в WASM рабочими все настройки графики (как в desktop), включая оконный и полноэкранный режим; паритет desktop↔WASM не ломать
+- fix: PR #282 merge `cbbc13e` (commit `ba0e37a`): живое применение `ui_gfx_settings` в web-рантайме (пресеты, internal scale, порт `HIGH`, пост-проходы/эффекты/силы, visibility, камера P1–P5/FOV/tilt, OSD/HUD, палитра OSD), canvas-разрешение, режимы window/borderless/fullscreen через Fullscreen API из жеста, VSync rAF↔setTimeout, `mt_web_gfx_info` для диагностики, WebGL1-путь без `glBlitFramebuffer`, parity-render clean-state + restore; новый модуль `src/app/app_web_gfx.c/.h`, тест `tests/e2e/web_graphics_e2e.js`
+- checks: `level_parity` 24/24 PASS; `browser_e2e` 97/97 PASS; `web_graphics_e2e` 125/125 PASS (реальные пресеты/пост/visibility/камера/разрешение/fullscreen/vsync/persistence); host ctest 9/9 PASS; `check_web_bundle` 428 PASS; `check_mojibake`/`check_flags --wasm`/`git diff --check` PASS; CI на main `cbbc13e`: `ci` и `betaflight-desktop` success
+- builds: Windows x64 `mt_app.exe` SHA-256 `D6099F97…1A9B89`, Windows x86 `mt_app.exe` SHA-256 `DFC99199…515A841`; WASM-бандл 47 файлов/30 520 765 Б; комплект `output/build/261231-200658-main` (376 файлов)
+- deploy: GitHub Pages `C:\Users\Kot\Documents\kotik-1337.github.io` commit `79cae7d`; `https://kotik-1337.github.io/fuckpv/index.html`, `manifest.json`, `mt_web_app.js` — HTTP 200
+- decisions: PR #282 принят и слит в `main`, запушен в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; T-250 закрыта в части графики WASM
+- refs: T-250; PR #282; `cbbc13e`; `ba0e37a`; `79cae7d`; `output/build/261231-200658-main`; L-301
