@@ -891,7 +891,7 @@ static void test_settings_navigation(void) {
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 285);
     tap_key(ctx, &st, UI_KEY_TAB_PREV, 286);
     CHECK(st.tab == 0u, "back to UI tab");
-    CHECK(st.focus_count == 7u, "T-176: UI tab 7 rows (flight HUD added)");
+    CHECK(st.focus_count == 8u, "T-252: UI tab 8 rows (flight HUD + crosshair)");
     {
         int i;
         for (i = 0; i < 4; i++)
@@ -2507,11 +2507,11 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(vx.vtx_power_dbm == 27u && vx.vtx_power_override == 0u,
           "T-114: vtx override reset -> preset");
 
-    /* UI tab: 7 rows (lang/units/hints/fps/indicators/flight log/flight HUD, T-176). */
+    /* UI tab: 8 rows (lang/units/hints/fps/indicators/flight log/flight HUD/crosshair). */
     tap_key(ctx, &st, UI_KEY_DOWN, 5);
     tap_key(ctx, &st, UI_KEY_CONFIRM, 6);
     CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 0u, "T-114: open settings UI tab");
-    CHECK(st.focus_count == 7u, "T-176: UI tab 7 rows");
+    CHECK(st.focus_count == 8u, "T-252: UI tab 8 rows");
     for (i = 0; i < 4; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 10 + (mt_tick_t)i * 3);
     CHECK(st.focus == 4u, "T-114: interface focus row 4");
@@ -6630,8 +6630,8 @@ static void test_t176_hud_setting_location(void) {
         return;
     ui_state_init(ctx, &st);
     (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 10);
-    CHECK(st.tab == 0u && st.focus == 0u && st.focus_count == 7u,
-          "T-176: settings opens UI tab with 7 rows");
+    CHECK(st.tab == 0u && st.focus == 0u && st.focus_count == 8u,
+          "T-252: settings opens UI tab with 8 rows");
     CHECK(strcmp(ui_settings_row_title_key(0, 6), "set.flight_hud") == 0 &&
               strcmp(ui_settings_row_title_key(0, 5), "set.flight_log") == 0,
           "T-176: row 6 is flight HUD, row 5 flight log");
@@ -6648,7 +6648,7 @@ static void test_t176_hud_setting_location(void) {
     /* Navigation to row 6, default ON, live toggle and event. */
     for (i = 0; i < 6; i++)
         tap_key(ctx, &st, UI_KEY_DOWN, 11 + (mt_tick_t)i);
-    CHECK(st.focus == 6u && st.focus_count == 7u, "T-176: navigation reaches row 6");
+    CHECK(st.focus == 6u && st.focus_count == 8u, "T-176: navigation reaches row 6");
     ui_settings_row_get(ctx, &st, 0, 6, val, sizeof(val), &meta);
     CHECK(strcmp(val, "ВКЛ") == 0 && meta.arrows != 0 &&
               meta.tip_key && strcmp(meta.tip_key, "set.flight_hud_tip") == 0,
@@ -7253,6 +7253,84 @@ static void test_t250_pid_screen_and_menu_hits(void) {
     ui_destroy(ctx);
 }
 
+/* T-252: «Прицел» — строка 7 вкладки «Интерфейс»: ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ,
+ * RU/EN, событие 0x1007, независимость от пресетов графики. */
+static void test_t252_crosshair_setting(void) {
+    ui_ctx *ctx;
+    ui_state st;
+    ui_config cfg;
+    ui_gfx_settings g;
+    ui_event ev[32];
+    char val[64];
+    ui_row_meta meta;
+    int i;
+    int n;
+
+    (void)ui_config_defaults(&cfg);
+    ctx = ui_create(&cfg, NULL);
+    CHECK(ctx != NULL, "T-252: ctx create");
+    if (!ctx)
+        return;
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 10);
+    CHECK(st.tab == 0u && st.focus_count == 8u, "T-252: UI tab has 8 rows");
+    CHECK(ui_settings_row_count(0) == 8, "T-252: UI settings row count agrees with focus count");
+    CHECK(strcmp(ui_settings_row_title_key(0, 7), "set.crosshair") == 0,
+          "T-252: row 7 is crosshair");
+    CHECK(strcmp(ui_settings_row_title_key(0, 6), "set.flight_hud") == 0,
+          "T-252: row 6 stays flight HUD");
+    CHECK(strcmp(ui_tr_static(UI_LANG_RU, "set.crosshair"), "Прицел") == 0 &&
+              strcmp(ui_tr_static(UI_LANG_EN, "set.crosshair"), "Crosshair") == 0,
+          "T-252: RU/EN crosshair title");
+    CHECK(strcmp(ui_tr_static(UI_LANG_RU, "set.crosshair_ui"), "ЦВЕТ UI") == 0 &&
+              strcmp(ui_tr_static(UI_LANG_RU, "set.crosshair_invert"), "ИНВЕРСИЯ") == 0 &&
+              strstr(ui_tr_static(UI_LANG_RU, "set.crosshair_tip"), "инверс") != NULL,
+          "T-252: RU crosshair values/tooltip");
+    for (i = 0; i < 7; i++)
+        tap_key(ctx, &st, UI_KEY_DOWN, 11 + (mt_tick_t)i);
+    CHECK(st.focus == 7u, "T-252: navigation reaches crosshair row 7");
+    ui_gfx_get(ctx, &g);
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_OFF, "T-252: crosshair default OFF");
+    ui_settings_row_get(ctx, &st, 0, 7, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ВЫКЛ") == 0 && meta.arrows != 0 && meta.tip_key &&
+              strcmp(meta.tip_key, "set.crosshair_tip") == 0,
+          "T-252: row 7 OFF + tooltip");
+    (void)poll_events(ctx, ev, 32);
+    tap_key(ctx, &st, UI_KEY_RIGHT, 30);
+    n = poll_events(ctx, ev, 32);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_UI, "T-252: RIGHT -> UI color");
+    CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-252: crosshair toggle marks dirty");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1007u),
+          "T-252: crosshair event 0x1007");
+    ui_settings_row_get(ctx, &st, 0, 7, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ЦВЕТ UI") == 0, "T-252: row shows UI color");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 31);
+    ui_settings_row_get(ctx, &st, 0, 7, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ИНВЕРСИЯ") == 0, "T-252: RIGHT -> inverted");
+    tap_key(ctx, &st, UI_KEY_RIGHT, 32);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_OFF, "T-252: cycle back to OFF");
+    tap_key(ctx, &st, UI_KEY_LEFT, 33);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_INVERT, "T-252: LEFT wraps invert");
+    /* Preset switch preserves crosshair and does not turn preset into Custom. */
+    CHECK(ui_gfx_select_preset(&g, 1u) != 0, "T-252: select competitive");
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_INVERT && g.preset == 1u &&
+              ui_gfx_match_preset(&g) == 1u,
+          "T-252: preset preserves crosshair (not Custom)");
+    { ui_gfx_settings norm = g;
+      ui_gfx_normalize(&norm);
+      CHECK(norm.preset == 1u && norm.base_preset == 1u,
+            "T-252: normalize ignores crosshair for preset match"); }
+    ui_gfx_set(ctx, &g);
+    tap_key(ctx, &st, UI_KEY_LEFT, 34);
+    ui_gfx_get(ctx, &g);
+    CHECK(g.crosshair_mode == UI_GFX_CROSSHAIR_UI && g.preset == 1u,
+          "T-252: toggle keeps selected preset");
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -7290,6 +7368,7 @@ int main(void) {
     test_t161_header_fps();
     test_t175_t176_hud();
     test_t176_hud_setting_location();
+    test_t252_crosshair_setting();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();

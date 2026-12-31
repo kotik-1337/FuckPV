@@ -904,6 +904,57 @@ static void test_t171_post_helpers_and_json(void) {
           "T-242: explicit *_pct takes priority over legacy bool");
 }
 
+/* T-252: прицел-крестик — независимое поле settings_graphics.json. */
+static void test_t252_crosshair_json(void) {
+    ui_gfx_settings s, out, norm;
+    char json[8192];
+    char err[160];
+    size_t jl = 0u;
+
+    ui_gfx_defaults(&s);
+    CHECK(s.crosshair_mode == UI_GFX_CROSSHAIR_OFF, "T-252: crosshair default OFF");
+    s.crosshair_mode = UI_GFX_CROSSHAIR_INVERT;
+    CHECK(app_graphics_build_json(&s, json, sizeof(json), &jl) == 0 &&
+              strstr(json, "\"crosshair\": \"invert\"") != NULL,
+          "T-252: JSON writes crosshair invert");
+    memset(&out, 0, sizeof(out));
+    CHECK(app_graphics_parse_json(json, &out, err, sizeof(err)) == 0 &&
+              out.crosshair_mode == UI_GFX_CROSSHAIR_INVERT,
+          "T-252: JSON roundtrip invert");
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"performance\",\"settings\":{\"crosshair\":\"ui\"}}",
+              &out, err, sizeof(err)) == 0 &&
+              out.crosshair_mode == UI_GFX_CROSSHAIR_UI,
+          "T-252: parse crosshair ui string");
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"performance\",\"settings\":{\"crosshair_mode\":2}}",
+              &out, err, sizeof(err)) == 0 &&
+              out.crosshair_mode == UI_GFX_CROSSHAIR_INVERT,
+          "T-252: parse crosshair_mode int");
+    CHECK(app_graphics_parse_json(
+              "{\"format_version\":1,\"preset\":\"performance\",\"settings\":{\"crosshair\":\"invert\"}}",
+              &out, err, sizeof(err)) == 0 &&
+              out.crosshair_mode == UI_GFX_CROSSHAIR_INVERT,
+          "T-252: parse settings.crosshair");
+    /* Отсутствие поля в старом JSON -> OFF; значение не входит в пресет. */
+    CHECK(app_graphics_parse_json("{\"format_version\":1,\"preset\":\"high\"}",
+                                  &out, err, sizeof(err)) == 0 &&
+              out.crosshair_mode == UI_GFX_CROSSHAIR_OFF && out.preset == 4u,
+          "T-252: old JSON without crosshair -> OFF");
+    s.crosshair_mode = UI_GFX_CROSSHAIR_UI;
+    CHECK(ui_gfx_select_preset(&s, 2u) && s.crosshair_mode == UI_GFX_CROSSHAIR_UI &&
+              s.preset == 2u,
+          "T-252: preset selection preserves crosshair");
+    norm = s;
+    ui_gfx_normalize(&norm);
+    CHECK(norm.preset == 2u && norm.base_preset == 2u,
+          "T-252: crosshair does not make preset Custom");
+    s.crosshair_mode = 7u;
+    ui_gfx_clamp(&s);
+    CHECK(s.crosshair_mode == (uint8_t)(7u % UI_GFX_CROSSHAIR_COUNT),
+          "T-252: crosshair clamp modulo count");
+}
+
 int main(void) {
     test_t171_post_helpers_and_json();
     test_defaults_and_presets();
@@ -915,6 +966,7 @@ int main(void) {
     test_files_and_migration();
     test_gpu_detect();
     test_note_keys();
+    test_t252_crosshair_json();
     if (fails == 0) {
         printf("test_app_graphics: PASS (%d checks)\n", checks);
         return 0;

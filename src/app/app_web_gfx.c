@@ -83,6 +83,8 @@ void app_web_gfx_build_plan(const ui_gfx_settings *in, app_web_gfx_plan *out) {
     out->osd_palette[2] = app_web_gfx_scale_alpha(APP_WEB_GFX_OSD_COLOR2, mode);
     out->hud = g.hud ? 1u : 0u;
     out->hud_scale_pct = g.hud_scale_pct;
+    out->crosshair_mode = (uint8_t)(g.crosshair_mode % UI_GFX_CROSSHAIR_COUNT);
+    out->crosshair_color = UI_GFX_CROSSHAIR_UI_RGBA;
 
     out->resolution_idx = (uint8_t)(g.resolution_idx % UI_GFX_RES_COUNT);
     out->res_w = 1280;

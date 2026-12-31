@@ -49,8 +49,9 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
     if (tab == 7)
         return ui_control_row_title_key(row);
     /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» (строка 6). */
-    static const char *t_ui[7] = {"set.lang",   "set.units",   "set.hints",   "set.show_fps",
-                                  "set.stick_indicators", "set.flight_log", "set.flight_hud"};
+    static const char *t_ui[8] = {"set.lang",   "set.units",   "set.hints",   "set.show_fps",
+                                  "set.stick_indicators", "set.flight_log", "set.flight_hud",
+                                  "set.crosshair"};
     /* T-169/T-171/T-176: окно/разрешение сверху; постобработка — одна
      * строка-вход на отдельный экран (строка 5), далее видимость/VSync/OSD. */
     static const char *t_gfx[14] = {"set.window_mode",    "set.resolution", "gfx.preset",
@@ -72,7 +73,7 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
                                    "set.licenses", "set.reset",  "set.quit"};
     switch (tab) {
     case 0:
-        return row < 7u ? t_ui[row] : "";
+        return row < 8u ? t_ui[row] : "";
     case 1:
         return row < 14u ? t_gfx[row] : "";
     case 2:
@@ -204,6 +205,13 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             ui_s2_cat(buf, cap, ui_tr(ctx, ctx->gfx.hud ? "set.on" : "set.off"));
             meta->tip_key = "set.flight_hud_tip";
             break;
+        case 7: { /* T-252: прицел-крестик (ВЫКЛ / цвет UI / инверсия). */
+            static const char *ck[3] = {"set.off", "set.crosshair_ui", "set.crosshair_invert"};
+            ui_s2_cat(buf, cap,
+                      ui_tr(ctx, ck[ctx->gfx.crosshair_mode % UI_GFX_CROSSHAIR_COUNT]));
+            meta->tip_key = "set.crosshair_tip";
+            break;
+        }
         default:
             meta->arrows = 0;
             break;

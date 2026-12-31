@@ -134,7 +134,7 @@ typedef struct mt_web_gfx_info {
     int32_t fx_pct[15];
     float vis_contrast, vis_presharp;
     float lens_vignette_scale;
-    int32_t reserved;
+    int32_t crosshair_mode; /* T-252: UI_GFX_CROSSHAIR_* (0/1/2) */
     char last_error[192];
 } mt_web_gfx_info;
 

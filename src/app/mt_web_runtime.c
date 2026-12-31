@@ -218,7 +218,8 @@ static int rt_gfx_equal(const ui_gfx_settings *a, const ui_gfx_settings *b) {
         a->post_effects != b->post_effects ||
         a->fx_profile_distortion != b->fx_profile_distortion || a->vis_mode != b->vis_mode ||
         a->vis_contrast != b->vis_contrast || a->vis_presharp != b->vis_presharp ||
-        a->osd != b->osd || a->hud != b->hud || a->osd_readable != b->osd_readable ||
+        a->osd != b->osd || a->hud != b->hud ||
+        a->crosshair_mode != b->crosshair_mode || a->osd_readable != b->osd_readable ||
         a->hud_scale_pct != b->hud_scale_pct || a->osd_alpha_pct != b->osd_alpha_pct ||
         a->camera_profile != b->camera_profile || a->resolution_idx != b->resolution_idx ||
         a->window_mode != b->window_mode || a->vsync != b->vsync ||
@@ -301,6 +302,18 @@ static int rt_apply_gfx_plan(const app_web_gfx_plan *plan, int force) {
     if (force || g_rt.gfx_osd_palette_state != (int)plan->osd_alpha_pct) {
         rr_osd_set_palette(plan->osd_palette[0], plan->osd_palette[1], plan->osd_palette[2]);
         g_rt.gfx_osd_palette_state = (int)plan->osd_alpha_pct;
+    }
+    {
+        rr__crosshair_controls cc;
+        memset(&cc, 0, sizeof(cc));
+        cc.struct_size = (uint32_t)sizeof(cc);
+        cc.mode = plan->crosshair_mode;
+        cc.color = plan->crosshair_color;
+        rst = rr__core_crosshair_set(&cc);
+        if (rst != RR_OK) {
+            rt_gfx_fail("crosshair", rr_last_error());
+            return 0;
+        }
     }
     return 1;
 }
@@ -2019,6 +2032,7 @@ int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
     rr__core_post_controls_reset();
     rr__core_visibility_controls_reset();
     rr__core_post_lens_vignette_scale_set(1.0f);
+    rr__core_crosshair_reset();
     {
         rr_status rst = rr__core_graphics_apply(RR_QUALITY_MEDIUM, 100);
         if (rst != RR_OK) {
@@ -2700,6 +2714,7 @@ int mt_web_rt_gfx_info(struct mt_web_gfx_info *out) {
     out->osd_alpha_pct = (int32_t)plan.osd_alpha_pct;
     out->hud = plan.hud ? 1 : 0;
     out->hud_scale_pct = (int32_t)plan.hud_scale_pct;
+    out->crosshair_mode = (int32_t)plan.crosshair_mode;
     out->resolution_idx = (int32_t)plan.resolution_idx;
     out->window_mode = (int32_t)plan.window_mode;
     out->vsync = (int32_t)plan.vsync;

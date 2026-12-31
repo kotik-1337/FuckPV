@@ -51,6 +51,8 @@ typedef struct {
     uint32_t osd_palette[3];
     uint8_t hud;
     uint8_t hud_scale_pct;
+    uint8_t crosshair_mode; /* UI_GFX_CROSSHAIR_* (T-252) */
+    uint32_t crosshair_color;
     /* Окно/дисплей. */
     uint8_t resolution_idx;
     int32_t res_w, res_h;
