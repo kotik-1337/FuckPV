@@ -108,6 +108,55 @@ async function main() {
     check(requested === 1, 'input: requestDevice вызван один раз');
   }
 
+  // 2a) T-250: sticky WebHID — при открытом WebHID Gamepad не подменяет
+  //     источник между отчётами (частая полётная выборка 1 кГц), после
+  //     disconnect — Gamepad fallback.
+  {
+    const lsH = {};
+    const devH = {
+      vendorId: 0x1209, productId: 0x4f54, productName: 'Radiomaster Pocket (sticky)',
+      addEventListener: function (ev, cb) { lsH[ev] = cb; },
+      open: function () { return Promise.resolve(); }
+    };
+    const pad = {
+      index: 0, id: 'Conflicting Pad', connected: true,
+      axes: [0.9, -0.9, 0.9, -0.9, 0, 0, 0, 0],
+      buttons: [{ pressed: false, value: 0 }, { pressed: false, value: 0 }]
+    };
+    const navMix = {
+      hid: {
+        getDevices: function () { return Promise.resolve([]); },
+        addEventListener: function () {},
+        requestDevice: function () { return Promise.resolve([devH]); }
+      },
+      getGamepads: function () { return [pad]; }
+    };
+    const inp = inputMod.create({ navigator: navMix, window: null });
+    inp.requestHid();
+    await Promise.resolve();
+    await Promise.resolve();
+    check(inp.deviceCount() === 2, 'priority: WebHID и Gamepad перечислены');
+    const hidRaw = new Uint8Array(19);
+    for (let i = 0; i < 19; i++) hidRaw[i] = 0xA0 + i;
+    lsH.inputreport({ data: hidRaw.buffer, reportId: 0 });
+    const d1 = new Uint8Array(19);
+    check(inp.takeReport(d1) === 19 && d1[0] === 0xA0 && d1[18] === 0xB2,
+          'priority: свежий WebHID отчёт отдан');
+    const d2 = new Uint8Array(19);
+    check(inp.takeReport(d2) === 0,
+          'priority: между отчётами WebHID не подменяется Gamepad');
+    lsH.inputreport({ data: hidRaw.buffer, reportId: 0 });
+    const d3 = new Uint8Array(19);
+    check(inp.takeReport(d3) === 19 && d3[0] === 0xA0,
+          'priority: следующий WebHID отчёт отдан');
+    lsH.disconnect({ device: devH });
+    const d4 = new Uint8Array(19);
+    check(inp.takeReport(d4) === 19,
+          'priority: после disconnect WebHID — Gamepad fallback');
+    const btn = d4[0] | (d4[1] << 8) | (d4[2] << 16);
+    check(btn === 0, 'priority: Gamepad-отчёт имеет свою кнопочную маску');
+  }
+
   // 2b) T-250: реальный дескриптор Radiomaster Pocket (WebHID combined usages,
   //     reportId=0, 24 кнопки + 8 осей 16 бит) → 19-байтовый EdgeTX Classic.
   {

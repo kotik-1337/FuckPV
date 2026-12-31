@@ -92,6 +92,9 @@ int mt_web_rt_select_level_path(const char *path);
  * medium-качество, 100 % RT, clean-аналог, без OSD/UI; для парити-тестов. */
 int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
                                 float pitch_deg, float fov_deg);
+/* T-250: синхронизация выбранного уровня/пресета UI при прямом запуске по URL
+ * (?level=...&preset=...) — паритет HUD/паузы с desktop. -1 — не менять. */
+int mt_web_rt_ui_select(int level_idx, int preset_idx);
 int mt_web_rt_ui_key(int key, int pressed, int repeat);
 int mt_web_rt_ui_pointer(int x, int y, int buttons, int wheel, int connected);
 int mt_web_rt_set_focus(int focused);

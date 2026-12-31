@@ -250,7 +250,7 @@ async function main() {
   const child = spawn(chromePath, [
     '--headless=new', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist', '--window-size=1440,1000', '--disable-background-timer-throttling',
+    '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--window-size=1440,1000', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', 'about:blank'
   ], { stdio: 'ignore' });
   const cleanup = () => {

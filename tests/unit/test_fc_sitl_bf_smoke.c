@@ -401,6 +401,15 @@ int main(void) {
             run_ticks(c, &t, &rc, 0.0f, 0.0f, 0.0f, 100u, &outj);
             CHECK(outj.flight_mode == (uint8_t)FC_FLIGHT_MODE_DISARMED,
                   "arm_lock blocks rearm while AUX high");
+            /* T-250: свежий старт/новый полёт — fc_reset инициализирует
+             * arm_lock=0 (как fc_create/web rt_build_scene), поэтому ARM по
+             * AUX1 high на старте работает без ручного low->high. */
+            fc_reset(c, &cfg);
+            t = 0;
+            rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+            run_ticks(c, &t, &rc, 0.0f, 0.0f, 0.0f, 6000u, &outj);
+            CHECK(outj.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+                  "fresh flight: AUX1 high at start arms after fc_reset");
             fc_destroy(c);
         }
     }

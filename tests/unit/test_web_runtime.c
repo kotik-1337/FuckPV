@@ -5,6 +5,7 @@
  * сохраняются, ключ не перезаписывается), ошибки IO/квоты и границы.
  */
 #include "app_web_storage.h"
+#include "app_rc_map.h"
 #include "mt_web.h"
 #include "platform_hid_internal.h"
 #include "ui_gfx.h"
@@ -532,6 +533,52 @@ static void test_t250_auto_aux_migration_and_priority(void) {
     check(hid__web_pick_device(devs, 0) == -1, "priority: нет устройств -> -1");
 }
 
+/* T-250: полётный путь HID → RC → FC (общий для desktop/web): AETR-порядок
+ * RC/FC, направления осей, все stick_mode (включая Mode 4 / ветку mode 3). */
+static void test_t250_flight_rc_map_modes(void) {
+    mt_input_tick_sample ts;
+    fc_rc_input fc;
+    memset(&ts, 0, sizeof(ts));
+    ts.channel_count = 16u;
+    ts.ch[0] = 0.5f;  /* Roll 1750 */
+    ts.ch[1] = -0.25f; /* Pitch 1375 */
+    ts.ch[2] = 0.25f; /* Throttle 1625 */
+    ts.ch[3] = -0.5f; /* Yaw 1250 */
+    ts.ch[4] = 1.0f;  /* AUX1 2000 */
+    ts.ch[5] = -1.0f; /* AUX2 1000 */
+
+    app_rc_hid_to_fc(&ts, 0u, &fc);
+    check(fc.rc_us[0] == 1750u && fc.rc_us[1] == 1375u && fc.rc_us[2] == 1625u &&
+              fc.rc_us[3] == 1250u && fc.rc_us[4] == 2000u && fc.rc_us[5] == 1000u &&
+              fc.channel_count == 16u,
+          "rc_map Mode2: AETR roll/pitch/throttle/yaw + AUX1/AUX2 -> FC");
+
+    /* Mode 1: hid_to_rc [r,p,y,t] -> swap p<->t -> [r,t,y,p] -> FC [r,t,p,y] */
+    app_rc_hid_to_fc(&ts, 1u, &fc);
+    check(fc.rc_us[0] == 1750u && fc.rc_us[1] == 1625u && fc.rc_us[2] == 1375u &&
+              fc.rc_us[3] == 1250u && fc.rc_us[4] == 2000u,
+          "rc_map Mode1: перестановка pitch/throttle паритетна desktop");
+
+    /* Mode 3 (mode=2): swap r<->y и p<->t -> [y,t,r,p] -> FC [y,t,p,r] */
+    app_rc_hid_to_fc(&ts, 2u, &fc);
+    check(fc.rc_us[0] == 1250u && fc.rc_us[1] == 1625u && fc.rc_us[2] == 1375u &&
+              fc.rc_us[3] == 1750u,
+          "rc_map Mode3: перестановка roll/yaw и pitch/throttle");
+
+    /* Mode 4 (mode=3): swap r<->y -> [y,p,r,t] -> FC [y,p,t,r] (web-паритет) */
+    app_rc_hid_to_fc(&ts, 3u, &fc);
+    check(fc.rc_us[0] == 1250u && fc.rc_us[1] == 1375u && fc.rc_us[2] == 1625u &&
+              fc.rc_us[3] == 1750u,
+          "rc_map Mode4 (mode 3): roll/yaw swap, ветка присутствует в web");
+
+    /* clamp/защита от NaN и неизвестный режим не ломают кадр */
+    ts.ch[0] = 9.0f;
+    ts.ch[1] = -9.0f;
+    app_rc_hid_to_fc(&ts, 4u, &fc);
+    check(fc.rc_us[0] == 2000u && fc.rc_us[1] == 1000u && fc.channel_count == 16u,
+          "rc_map: clamp и mode&3");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
@@ -542,6 +589,7 @@ int main(void) {
     test_level_selection_sync();
     test_web_status_contract();
     test_t250_auto_aux_migration_and_priority();
+    test_t250_flight_rc_map_modes();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
         return 1;
