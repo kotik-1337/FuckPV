@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fuckpv:schema:drone_control:v1",
+  "title": "FuckPV per-drone control profile v1",
+  "description": "Allowlist управления контуром Betaflight 4.5.1 (PID, PID advanced, rates, filters, motor endpoints). Общие привязки/AUX/RC-маппинг/OSD/Blackbox/serial/features и RC-настройки (rc_smoothing, midrc/rc_center, mincheck, deadband/trim, craft_name) остаются в общем EEPROM и в профиль не входят.",
+  "type": "object",
+  "required": ["format_version", "drone_id"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": { "const": "urn:fuckpv:schema:drone_control:v1" },
+    "format_version": { "const": 1 },
+    "drone_id": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[A-Za-z0-9_.-]+$" },
+    "name": { "type": "string", "maxLength": 127 },
+    "class": { "type": "string", "maxLength": 47 },
+    "source": { "type": "string", "maxLength": 23 },
+    "profile_version": { "type": "integer", "minimum": 1 },
+    "notes": { "type": "string", "maxLength": 255 },
+    "rates": {
+      "type": "object",
+      "properties": {
+        "rates_type": { "const": "ACTUAL" },
+        "rc_rate": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 1, "maximum": 100 } },
+        "rate": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 200 } },
+        "expo": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 100 } },
+        "rate_limit": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 200, "maximum": 1998 } }
+      }
+    },
+    "pid": {
+      "type": "object",
+      "properties": {
+        "p": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
+        "i": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
+        "d": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 255 } },
+        "f": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 2000 } },
+        "d_min": { "$ref": "#/$defs/int3", "items": { "type": "integer", "minimum": 0, "maximum": 255 } }
+      }
+    },
+    "pid_advanced": {
+      "type": "object",
+      "properties": {
+        "d_min_gain": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "d_min_advance": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "iterm_relax": { "enum": ["OFF", "RP", "RP_INC", "RPY", "RPY_INC"] },
+        "iterm_relax_type": { "enum": ["SETPOINT", "GYRO"] },
+        "iterm_relax_cutoff_hz": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "tpa_mode": { "enum": ["D", "PD"] },
+        "tpa_rate_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "tpa_breakpoint_us": { "type": "integer", "minimum": 1000, "maximum": 2000 },
+        "tpa_low_rate_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "tpa_low_breakpoint_us": { "type": "integer", "minimum": 1000, "maximum": 2000 },
+        "tpa_low_always": { "type": "boolean" },
+        "anti_gravity": { "type": "boolean" },
+        "anti_gravity_gain": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "anti_gravity_cutoff_hz": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "anti_gravity_p_gain": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "feedforward_smooth_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "feedforward_jitter": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "feedforward_boost": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "feedforward_max_rate_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "throttle_boost": { "type": "boolean" },
+        "throttle_boost_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "throttle_boost_cutoff_hz": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "pid_sum_limit": { "type": "integer", "minimum": 1, "maximum": 2000 },
+        "pid_sum_limit_yaw": { "type": "integer", "minimum": 1, "maximum": 2000 },
+        "iterm_limit": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "iterm_windup_pct": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "yaw_lpf_hz": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "vbat_sag_compensation": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "dyn_lpf": { "type": "boolean" },
+        "gyro_lpf_min_hz": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "gyro_lpf_max_hz": { "type": "integer", "minimum": 0, "maximum": 3000 },
+        "gyro_lpf_expo": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "gyro_lpf2_hz": { "type": "integer", "minimum": 0, "maximum": 3000 },
+        "dterm_lpf_min_hz": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "dterm_lpf_max_hz": { "type": "integer", "minimum": 0, "maximum": 3000 },
+        "dterm_lpf_expo": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "dterm_lpf2_hz": { "type": "integer", "minimum": 0, "maximum": 3000 },
+        "use_d_min": { "type": "boolean" }
+      }
+    },
+    "motor": {
+      "type": "object",
+      "properties": {
+        "minthrottle_us": { "type": "integer", "minimum": 1000, "maximum": 2000 },
+        "maxthrottle_us": { "type": "integer", "minimum": 1000, "maximum": 2000 },
+        "mincommand_us": { "type": "integer", "minimum": 900, "maximum": 2000 }
+      }
+    }
+  },
+  "$defs": {
+    "int3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "integer" }
+    }
+  }
+}

@@ -683,6 +683,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_levels.c
     src/app/app_presets.c
     src/app/app_paths.c
+    src/app/app_drone_control.c
     src/app/app_bf_bridge.c)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
     src/platform/hid src/core/physics src/fc_sitl/bf_host)
@@ -743,10 +744,11 @@ add_library(mt_web_core STATIC
   src/app/app_level_colliders.c
   src/app/mt_preset.c
   src/app/mt_default_desc.c
-  src/app/mt_sim_fc.c)
+  src/app/mt_sim_fc.c
+  src/app/app_drone_control.c)
 target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
-  src/core/math src/core/physics)
+  src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host)
 target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_physics camera video_link
   ui_layer platform_hid mt_platform core_math mt_api)
 target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -1164,6 +1166,22 @@ if(MT_BUILD_TESTS)
     endif()
     add_test(NAME fc_sitl_bf_msp COMMAND test_fc_sitl_bf_msp
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/bf_configurator_e2e_transcript.hex")
+
+    # T-218: per-drone профиль управления (ADR-047) — live apply/readback/откат, общие PG,
+    # ARM-блокировка, дефолтные профили presets/control, миграция, web-карта.
+    add_executable(test_app_drone_control tests/unit/test_app_drone_control.c
+      src/app/app_drone_control.c src/fc_sitl/fc_parity.c)
+    target_include_directories(test_app_drone_control PRIVATE src/app src/fc_sitl
+      src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_app_drone_control PRIVATE fc_sitl core_math)
+    set_target_properties(test_app_drone_control PROPERTIES
+      C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MT_WERROR)
+      target_compile_options(test_app_drone_control PRIVATE
+        ${MT_TEST_WARN_AS_ERROR_FLAGS})
+    endif()
+    add_test(NAME app_drone_control_unit COMMAND test_app_drone_control
+      "${CMAKE_CURRENT_SOURCE_DIR}/presets")
 
     add_executable(test_fc_sitl_bf_imu_noise tests/unit/test_fc_sitl_bf_imu_noise.c)
     target_include_directories(test_fc_sitl_bf_imu_noise PRIVATE src/fc_sitl/bf_host)
@@ -1893,6 +1911,7 @@ if(MT_BUILD_TESTS)
   if(MT_WERROR)
     target_compile_options(test_web_runtime PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
+  target_include_directories(test_web_runtime PRIVATE src/fc_sitl/bf_host)
   add_test(NAME web_runtime_unit COMMAND test_web_runtime)
 
   # T-231: JS-глю ввода/хранилища/сценария (Node, без npm).

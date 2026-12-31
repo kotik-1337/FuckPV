@@ -6,6 +6,7 @@
 #include "mt_api/platform_hid.h"
 #include "platform_hid_internal.h"
 
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -382,6 +383,22 @@ static int js_parse_string(const char **pp, char *out, size_t cap) {
     if (out && cap > 0u)
         out[n] = '\0';
     *pp = p + 1;
+    return 1;
+}
+
+static int json_get_str_top(const char *json, const char *key, char *out, size_t cap) {
+    const char *p = json_value(json, key);
+    if (!p || !out || cap == 0u)
+        return 0;
+    if (*p != '"')
+        return 0;
+    if (!js_parse_string(&p, out, cap))
+        return 0;
+    for (const char *q = out; *q; q++) {
+        unsigned char c = (unsigned char)*q;
+        if (!(((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) || c == '_' || c == '-' || c == '.'))
+            return 0;
+    }
     return 1;
 }
 
@@ -1154,6 +1171,7 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
     ss->a11y_flicker_reduce = 1u;
     ss->a11y_flashes = 1u;
     ss->flight_log = 0u; /* T-165: отсутствие поля = ВЫКЛ (миграция старых файлов) */
+    ss->active_drone_id[0] = '\0';
     buf = ss->path[0] ? read_file(ss->path, &len) : NULL;
     if (buf) {
         if (json_get_int((const char *)buf, "units", &v) && (v == 0 || v == 1))
@@ -1183,6 +1201,12 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
         /* T-165: bool/int, валидация/клампинг; отсутствие/мусор => ВЫКЛ. */
         if (json_get_bool((const char *)buf, "flight_log", &v))
             ss->flight_log = (uint8_t)(v ? 1 : 0);
+        if (json_get_str_top((const char *)buf, "active_drone_id", ss->active_drone_id,
+                             sizeof(ss->active_drone_id))) {
+            /* ок: аддитивное поле активного дрона */
+        } else {
+            ss->active_drone_id[0] = '\0';
+        }
         (void)json_get_lang((const char *)buf, &s.lang);
         /* T-098: мощность VTX остаётся в settings_ui.json (объект "drone"). */
         if (json_get_int((const char *)buf, "vtx_power_override", &v))
@@ -1329,6 +1353,7 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
                  "  \"a11y_flicker_reduce\": %u,\n"
                  "  \"a11y_flashes\": %u,\n"
                  "  \"flight_log\": %u,\n"
+                 "  \"active_drone_id\": \"%s\",\n"
                  "  \"drone\": {\n"
                  "    \"vtx_power_dbm\": %u,\n"
                  "    \"vtx_power_override\": %u,\n"
@@ -1338,6 +1363,7 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
                  (int)cut, filtered, (unsigned)(ss->a11y_flicker_reduce ? 1u : 0u),
                  (unsigned)(ss->a11y_flashes ? 1u : 0u),
                  (unsigned)(ss->flight_log ? 1u : 0u),
+                 ss->active_drone_id,
                  (unsigned)(ss->vtx.vtx_power_override ? ss->vtx.vtx_power_dbm : 27u),
                  (unsigned)(ss->vtx.vtx_power_override ? 1u : 0u),
                  (int)ss->vtx.vtx_snr_db);

@@ -211,6 +211,14 @@ int bf_host_init(const bf_host_init_cfg *cfg);
 void bf_host_parity_apply(const bf_host_parity_cfg *p);
 /* Прочитать фактические значения PG обратно в профиль (тесты/интроспекция). */
 void bf_host_parity_readback(bf_host_parity_cfg *out);
+/* T-218/ADR-047: живое применение per-drone allowlist (PID/advanced/rates/filters/motor)
+ * в реальные PG без reboot (общие PG не меняются) и readback allowlist.
+ * bf_host_control_apply: 0 ok, -1 invalid, -2 ARM/flight. */
+int bf_host_control_apply(const bf_host_parity_cfg *p);
+int bf_host_control_readback(bf_host_parity_cfg *out);
+int bf_host_is_armed(void);
+/* T-218: явное сохранение PG в общий NVM без reboot; 0 ok, <0 ошибка. */
+int bf_host_nvm_save_now(void);
 /* T-189: фактические simplified_gyro_filter / simplified_dterm_filter PG
  * (1 = включён, 0 = выключен); после bf_host_parity_apply оба обязаны быть 0. */
 void bf_host_parity_simplified_get(uint8_t *gyro_filter, uint8_t *dterm_filter);

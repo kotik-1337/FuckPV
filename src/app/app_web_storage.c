@@ -450,6 +450,115 @@ static void parse_ui_extras(const char *json, app_web_storage_state *st) {
         st->vtx.vtx_power_override = 0u;
 }
 
+/* T-218: fuckpv.drone_control.v1 — карта профилей управления + активный id.
+ * Существующие ключи fuckpv.ui/graphics/calibration.v1 не затрагиваются. */
+static void drone_control_defaults(app_web_storage_state *st) {
+    if (!st)
+        return;
+    app_drone_control_default_for_drone_id("drone_5_freestyle", &st->drones[0]);
+    st->drone_count = 1;
+    snprintf(st->active_drone_id, sizeof(st->active_drone_id), "%s", "drone_5_freestyle");
+    st->have_drone_control = 0u;
+}
+
+int app_web_storage_load_drone_control(app_web_storage_state *st,
+                                       const app_web_storage_io *io, char *err, size_t err_cap) {
+    char *buf;
+    int n;
+    int loaded = 0;
+    if (!st || !io || !io->get) {
+        set_err(err, err_cap, "storage: bad io");
+        return -1;
+    }
+    st->corrupt_drone_control = 0u;
+    st->have_drone_control = 0u;
+    st->drone_warn[0] = '\0';
+    st->drone_count = 0;
+    st->active_drone_id[0] = '\0';
+    buf = (char *)malloc(65536u);
+    if (!buf) {
+        set_err(err, err_cap, "storage: out of memory");
+        return -1;
+    }
+    n = load_one(io, APP_WEB_STORAGE_KEY_DRONE_CONTROL, buf, 65536u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+        st->drone_warn[0] = '\0';
+        snprintf(st->drone_warn, sizeof(st->drone_warn), "drone_control read failed");
+    } else if (n > 0) {
+        char derr[128];
+        int count = 0;
+        char active[APP_DRONE_CONTROL_ID_MAX];
+        active[0] = '\0';
+        if (app_drone_control_store_from_json(buf, (size_t)n, st->drones,
+                                              APP_DRONE_CONTROL_STORE_MAX, &count, active,
+                                              sizeof(active), derr, sizeof(derr)) == 0) {
+            st->drone_count = count;
+            snprintf(st->active_drone_id, sizeof(st->active_drone_id), "%s",
+                     active[0] ? active : st->drones[0].drone_id);
+            st->have_drone_control = 1u;
+            loaded = 1;
+        } else {
+            st->corrupt_drone_control = 1u;
+            st->errors++;
+            snprintf(st->drone_warn, sizeof(st->drone_warn),
+                     "drone_control corrupt (%s): defaults used", derr);
+        }
+    }
+    free(buf);
+    if (!loaded) {
+        drone_control_defaults(st);
+        if (n == 0) {
+            st->drone_warn[0] = '\0';
+            /* отсутствие ключа — штатный дефолт без предупреждения */
+        } else if (st->drone_warn[0] == '\0') {
+            snprintf(st->drone_warn, sizeof(st->drone_warn),
+                     "drone_control unavailable: defaults used");
+        }
+        if (st->warn[0] == '\0' && st->drone_warn[0] != '\0')
+            snprintf(st->warn, sizeof(st->warn), "%s", st->drone_warn);
+    }
+    return loaded;
+}
+
+int app_web_storage_save_drone_control(app_web_storage_state *st,
+                                       const app_web_storage_io *io, char *err, size_t err_cap) {
+    char *buf;
+    size_t len = 0u;
+    int rc = 0;
+    if (!st || !io || !io->set) {
+        set_err(err, err_cap, "storage: bad io");
+        return -1;
+    }
+    if (st->drone_count <= 0) {
+        if (st->corrupt_drone_control)
+            return 0; /* повреждённый ключ не перезаписывается */
+        drone_control_defaults(st);
+    }
+    if (st->corrupt_drone_control)
+        return 0;
+    buf = (char *)malloc(65536u);
+    if (!buf) {
+        set_err(err, err_cap, "storage: out of memory");
+        return -1;
+    }
+    if (app_drone_control_store_to_json(st->drones, st->drone_count, st->active_drone_id, buf,
+                                        65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: drone_control serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_DRONE_CONTROL, buf, len) == 0) {
+        st->saves++;
+        st->have_drone_control = 1u;
+    } else {
+        set_err(err, err_cap, "storage: drone_control write failed (quota?)");
+        st->errors++;
+        rc = -1;
+    }
+    free(buf);
+    return rc;
+}
+
 int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io,
                          char *err, size_t err_cap) {
     char *buf;

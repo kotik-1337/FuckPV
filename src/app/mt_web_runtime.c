@@ -135,6 +135,8 @@ typedef struct {
     /* storage */
     app_web_storage_state storage;
     int storage_bound;
+    int drone_control_applies;
+    char drone_control_warn[192];
     char error[256];
     uint32_t fps_est;
     /* T-250: каталог и UI-паритет */
@@ -1038,6 +1040,45 @@ int mt_web_rt_set_level(rr_level_gpu *lvl, const void *bytes, size_t size, uint3
     return MT_WEB_RT_OK;
 }
 
+/* T-218: применить активный per-drone профиль управления из fuckpv.drone_control.v1
+ * в in-memory BF (старт/смена дрона). В web нет файлового NVM — профиль живёт в
+ * localStorage; при отсутствии/повреждении ключа используется дефолт класса. */
+static void rt_apply_stored_drone_control(void) {
+    const app_drone_control_profile *prof = NULL;
+    char err[160];
+    int rolled = 0;
+    int rc;
+    if (!g_rt.fc)
+        return;
+    if (g_rt.storage.drone_count > 0) {
+        prof = &g_rt.storage.drones[0];
+        for (int i = 0; i < g_rt.storage.drone_count; i++) {
+            if (strcmp(g_rt.storage.drones[i].drone_id, g_rt.storage.active_drone_id) == 0) {
+                prof = &g_rt.storage.drones[i];
+                break;
+            }
+        }
+    }
+    if (!prof) {
+        app_drone_control_default_for_drone_id(
+            g_rt.storage.active_drone_id[0] ? g_rt.storage.active_drone_id : "drone_5_freestyle",
+            &g_rt.storage.drones[0]);
+        g_rt.storage.drone_count = 1;
+        if (!g_rt.storage.active_drone_id[0])
+            snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
+                     g_rt.storage.drones[0].drone_id);
+        prof = &g_rt.storage.drones[0];
+    }
+    rc = app_drone_control_apply_to_fc(g_rt.fc, prof, 0, &rolled, err, sizeof(err));
+    if (rc == 0) {
+        g_rt.drone_control_applies++;
+        g_rt.drone_control_warn[0] = '\0';
+    } else {
+        snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s", err);
+        snprintf(g_rt.storage.drone_warn, sizeof(g_rt.storage.drone_warn), "%s", err);
+    }
+}
+
 static int rt_build_scene(void) {
     cp_desc desc;
     cp_desc desc_sp;
@@ -1121,6 +1162,8 @@ static int rt_build_scene(void) {
         fc_reset(g_rt.fc, &fcfg);
     }
     g_rt.fcfg = fcfg;
+    /* T-218: профиль активного дрона из localStorage применяется к in-memory BF. */
+    rt_apply_stored_drone_control();
     g_rt.have_out = 0;
     g_rt.fc_tick = 0u;
     g_rt.tick = 0u;
@@ -1857,6 +1900,13 @@ int mt_web_rt_settings_load(void) {
     n = app_web_storage_load(&g_rt.storage, &g_web_io, err, sizeof(err));
     if (n < 0)
         return MT_WEB_RT_ERR_STORAGE;
+    /* T-218: карта профилей управления + активный id (отсутствие/повреждение -> дефолт). */
+    (void)app_web_storage_load_drone_control(&g_rt.storage, &g_web_io, err, sizeof(err));
+    if (g_rt.storage.drone_warn[0])
+        snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s",
+                 g_rt.storage.drone_warn);
+    if (g_rt.fc)
+        rt_apply_stored_drone_control();
     if (g_rt.ui_ready) {
         if (g_rt.storage.have_ui)
             (void)ui_settings_apply(g_rt.ui, &g_rt.uist, &g_rt.storage.ui);
@@ -1882,6 +1932,10 @@ int mt_web_rt_settings_save(void) {
         return MT_WEB_RT_ERR_STATE;
     rt_sync_storage_from_runtime();
     if (app_web_storage_save(&g_rt.storage, &g_web_io, err, sizeof(err)) != 0) {
+        rt_set_error("storage save: %s", err);
+        return MT_WEB_RT_ERR_STORAGE;
+    }
+    if (app_web_storage_save_drone_control(&g_rt.storage, &g_web_io, err, sizeof(err)) != 0) {
         rt_set_error("storage save: %s", err);
         return MT_WEB_RT_ERR_STORAGE;
     }

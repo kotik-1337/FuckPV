@@ -1,0 +1,71 @@
+{
+  "$schema": "urn:fuckpv:schema:drone_control:v1",
+  "format_version": 1,
+  "drone_id": "drone_3_cinewhoop",
+  "name": "3\" Cinewhoop",
+  "class": "3in_cinewhoop",
+  "source": "preset",
+  "profile_version": 1,
+  "rates": {
+    "rates_type": "ACTUAL",
+    "rc_rate": [7, 7, 7],
+    "rate": [60, 60, 62],
+    "expo": [0, 0, 0],
+    "rate_limit": [1998, 1998, 1998]
+  },
+  "pid": {
+    "p": [45, 48, 74],
+    "i": [60, 64, 14],
+    "d": [64, 70, 60],
+    "f": [82, 86, 108],
+    "d_min": [54, 58, 0]
+  },
+  "pid_advanced": {
+    "d_min_gain": 37,
+    "d_min_advance": 20,
+    "iterm_relax": "RP",
+    "iterm_relax_type": "SETPOINT",
+    "iterm_relax_cutoff_hz": 16,
+    "tpa_mode": "D",
+    "tpa_rate_pct": 28,
+    "tpa_breakpoint_us": 1350,
+    "tpa_low_rate_pct": 20,
+    "tpa_low_breakpoint_us": 1050,
+    "tpa_low_always": false,
+    "anti_gravity": true,
+    "anti_gravity_gain": 36,
+    "anti_gravity_cutoff_hz": 5,
+    "anti_gravity_p_gain": 36,
+    "feedforward_smooth_pct": 42,
+    "feedforward_jitter": 6,
+    "feedforward_boost": 1,
+    "feedforward_max_rate_pct": 90,
+    "throttle_boost": true,
+    "throttle_boost_pct": 1,
+    "throttle_boost_cutoff_hz": 15,
+    "pid_sum_limit": 500,
+    "pid_sum_limit_yaw": 450,
+    "iterm_limit": 400,
+    "iterm_windup_pct": 85,
+    "yaw_lpf_hz": 180,
+    "vbat_sag_compensation": 0
+  },
+  "filters": {
+    "dyn_lpf": true,
+    "gyro_lpf_min_hz": 250,
+    "gyro_lpf_max_hz": 500,
+    "gyro_lpf_expo": 5,
+    "gyro_lpf2_hz": 500,
+    "dterm_lpf_min_hz": 80,
+    "dterm_lpf_max_hz": 150,
+    "dterm_lpf_expo": 5,
+    "dterm_lpf2_hz": 150,
+    "use_d_min": true
+  },
+  "motor": {
+    "minthrottle_us": 1070,
+    "maxthrottle_us": 2000,
+    "mincommand_us": 1000
+  },
+  "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+}

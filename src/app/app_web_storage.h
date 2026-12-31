@@ -22,6 +22,7 @@
 #include "mt_api/platform_hid.h"
 #include "mt_api/ui_layer.h"
 #include "ui_gfx.h"
+#include "app_drone_control.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,6 +50,12 @@ typedef struct {
     ui_vtx_settings vtx;
     uint8_t have_ui, have_gfx, have_hid;
     uint8_t corrupt_ui, corrupt_gfx, corrupt_hid;
+    /* T-218: карта per-drone профилей управления (fuckpv.drone_control.v1) + активный id. */
+    app_drone_control_profile drones[APP_DRONE_CONTROL_STORE_MAX];
+    int drone_count;
+    char active_drone_id[APP_DRONE_CONTROL_ID_MAX];
+    uint8_t have_drone_control, corrupt_drone_control;
+    char drone_warn[192];
     char warn[160];
     uint32_t loads, saves, errors;
 } app_web_storage_state;
@@ -73,6 +80,15 @@ int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io
  * попытки выполнены; счётчик saves отражает фактические записи). */
 int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io,
                          char *err, size_t err_cap);
+
+/* T-218: ключ fuckpv.drone_control.v1 (карта профилей + активный id).
+ * load: отсутствие/повреждение -> дефолтный профиль 5" + предупреждение, повреждённый
+ * ключ не перезаписывается (corrupt_drone_control=1). Возвращает 1 если ключ загружен. */
+int app_web_storage_load_drone_control(app_web_storage_state *st,
+                                       const app_web_storage_io *io, char *err, size_t err_cap);
+/* save: 0 — запись успешна, <0 — ошибка/квота (ошибка в err, счётчики обновлены). */
+int app_web_storage_save_drone_control(app_web_storage_state *st,
+                                       const app_web_storage_io *io, char *err, size_t err_cap);
 
 #ifdef __cplusplus
 }

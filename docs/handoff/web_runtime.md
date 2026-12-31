@@ -236,3 +236,12 @@ python -m http.server 8000 --bind 127.0.0.1 --directory build/wasm-release/web-b
   мастера до сохранения), поведение при отключении кабеля и настройка `fuckpv.*`
   в реальном Chrome/Edge. Мок покрывает requestDevice → open → inputreport →
   нормализацию → platform_hid → RC/FC и disconnect.
+
+---
+
+## T-218 (2026-12-31): per-drone профиль управления в web-хранилище (ADR-047)
+
+- **Ключ:** `fuckpv.drone_control.v1` (`APP_WEB_STORAGE_KEY_DRONE_CONTROL`) — карта всех профилей управления + активный `drone_id` (`{"format_version":1,"$schema":"urn:fuckpv:schema:drone_control_store:v1","active_drone_id":"…","profiles":{…}}`), функции `app_web_storage_load_drone_control/save_drone_control` в `app_web_storage.c` через общий IO-механизм и `web/mt_web_storage.js`. Существующие ключи `fuckpv.ui/graphics/calibration.v1` не менялись.
+- **Применение:** `mt_web_runtime.c` при загрузке настроек читает ключ; в `rt_build_scene` после `fc_create/fc_reset` применяет активный профиль к in-memory BF (`app_drone_control_apply_to_fc`, без reboot/файлового NVM) при старте/смене дрона. Нет файлового NVM: профиль живёт в `localStorage`.
+- **Обработка ошибок:** отсутствие ключа → дефолтный профиль 5" без предупреждения; повреждённый ключ/неизвестная версия → дефолт + `corrupt_drone_control=1`, `drone_warn`/`warn`, ключ **не перезаписывается**; ошибка записи/квота → `-1`, `errors++`, `saves` не растёт.
+- **Тесты:** `web_runtime_unit` (save/load/active/профиль, corrupt+warning+no overwrite, отсутствие ключа, квота, неизменность ui/gfx/cal ключей); `check_mojibake` OK.

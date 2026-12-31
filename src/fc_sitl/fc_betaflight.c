@@ -763,6 +763,42 @@ int fc_service_rc(fc_ctx *c) {
     return bf_host_rc_service(rc_bf, c->st.rc.channel_count);
 }
 
+/* T-218/ADR-047: приватные хуки per-drone профиля управления (allowlist). */
+int fc_control_read(fc_ctx *c, bf_host_parity_cfg *out) {
+    if (!c || !out)
+        return -1;
+    memset(out, 0, sizeof(*out));
+    return bf_host_control_readback(out) == 0 ? 0 : -1;
+}
+
+static int g_ctrl_test_fail_apply;
+
+void fc_control_test_fail_apply(int enable) {
+    g_ctrl_test_fail_apply = enable ? 1 : 0;
+}
+
+int fc_control_apply(fc_ctx *c, const bf_host_parity_cfg *p) {
+    if (!c || !p)
+        return -1;
+    if (g_ctrl_test_fail_apply) {
+        g_ctrl_test_fail_apply = 0;
+        return 0;
+    }
+    return bf_host_control_apply(p);
+}
+
+int fc_control_save_nvm(fc_ctx *c) {
+    if (!c)
+        return -1;
+    return bf_host_nvm_save_now();
+}
+
+int fc_control_is_armed(fc_ctx *c) {
+    if (!c)
+        return 0;
+    return (bf_host_is_armed() || c->st.armed) ? 1 : 0;
+}
+
 /* T-133: приватные тестовые хуки паритетного набора (fc_parity_test_hooks.h). */
 void fc_parity_bf_set_airmode(int enabled) {
     g_parity_disable_airmode = enabled ? 0u : 1u;
