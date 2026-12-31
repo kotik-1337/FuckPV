@@ -31,3 +31,8 @@
 - [ADR-045 — Удаление cleanroom-версии; Betaflight — единственный backend (T-213)](ADR-045-remove-cleanroom-bf-only.md)
 - [ADR-046 — UI как представление настроек Betaflight; единый источник настроек дрона](ADR-046-ui-betaflight-settings-projection.md)
 - [ADR-047 — Хранение настроек дронов: общий EEPROM Betaflight + версионируемые per-drone профили управления (предложено, T-217)](ADR-047-drone-settings-storage.md)
+
+### Ветка `nemotron-new-levels` (локальные ADR, при слиянии получают глобальные номера)
+
+- [ADR-001-nemotron-new-levels — Внешний импорт 3D-ассетов (OBJ/PNG) и Blender-пайплайн; политика исходников; parity desktop/wasm](ADR-001-nemotron-new-levels-asset-import.md)
+- ADR-002-nemotron-new-levels — светящиеся объекты/glow, закатный свет, высотные границы/OOB и регистрация `bando_v2` (черновик)
