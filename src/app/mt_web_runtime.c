@@ -10,6 +10,7 @@
 #include "mt_web.h"
 
 #include "app_level_colliders.h"
+#include "app_rc_map.h"
 #include "app_ui_assets.h"
 #include "app_web_storage.h"
 #include "fc_sitl_ext.h"
@@ -131,8 +132,9 @@ typedef struct {
     int hid_last_backend;
     int hid_last_count;
     uint32_t hid_refresh_frame;
-    uint16_t fc_rc_us[4];
+    uint16_t fc_rc_us[16];
     uint32_t hid_reopen_count;
+    uint8_t was_crashed;
     /* storage */
     app_web_storage_state storage;
     int storage_bound;
@@ -241,19 +243,7 @@ static app_web_storage_io g_web_io = { NULL, web_io_get, web_io_set };
 /* ------------------------------- helpers ------------------------------- */
 
 static void rt_rc_to_fc(const mt_rc_frame *in, fc_rc_input *out) {
-    int i;
-    if (!in || !out)
-        return;
-    memset(out, 0, sizeof(*out));
-    out->rc_us[0] = in->rc_us[0];
-    out->rc_us[1] = in->rc_us[1];
-    out->rc_us[2] = in->rc_us[3];
-    out->rc_us[3] = in->rc_us[2];
-    for (i = 4; i < 16; i++)
-        out->rc_us[i] = in->rc_us[i];
-    for (i = 0; i < 16; i++)
-        out->switch_state[i] = in->switch_state[i];
-    out->channel_count = in->channel_count ? in->channel_count : 16u;
+    app_rc_frame_to_fc(in, out);
 }
 
 static void rt_neutral_rc(fc_rc_input *out) {
@@ -429,6 +419,18 @@ int mt_web_rt_preset_add(const char *id, const char *name, const char *subtitle,
     rt_copy_str(e->meta_en, sizeof(e->meta_en), meta_en ? meta_en : "");
     e->tx_power_dbm = 27u;
     rt_ui_apply_lists();
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_ui_select(int level_idx, int preset_idx) {
+    if (level_idx >= 0 && level_idx < g_rt.level_count) {
+        g_rt.uist.level_id = (uint32_t)level_idx;
+        g_rt.uist.level_cursor = (uint32_t)level_idx;
+    }
+    if (preset_idx >= 0 && preset_idx < g_rt.preset_count) {
+        g_rt.uist.drone_preset_id = (uint32_t)preset_idx;
+        g_rt.uist.preset_cursor = (uint32_t)preset_idx;
+    }
     return MT_WEB_RT_OK;
 }
 
@@ -1276,6 +1278,7 @@ static int rt_build_scene(void) {
     g_rt.have_out = 0;
     g_rt.fc_tick = 0u;
     g_rt.tick = 0u;
+    g_rt.was_crashed = 0u;
     g_rt.acc = 0.0f;
     g_rt.sim_time_s = 0.0f;
     g_rt.font_rev = 0xFFFFFFFFu;
@@ -1325,8 +1328,13 @@ int mt_web_rt_menu_start(void) {
 static void rt_reset_flight_state(void) {
     if (g_rt.world)
         cp_reset(g_rt.world, &g_rt.desc, g_rt.desc.master_seed);
-    if (g_rt.fc)
+    if (g_rt.fc) {
         fc_reset(g_rt.fc, &g_rt.fcfg);
+        /* T-250: quick restart — как desktop app_reset_flight: arm_lock до
+         * явного AUX low->high (защита от удержанного ARM-тумблера). */
+        (void)fc_force_disarm(g_rt.fc);
+    }
+    g_rt.was_crashed = 0u;
     g_rt.have_out = 0;
     g_rt.fc_tick = 0u;
     g_rt.sim_time_s = 0.0f;
@@ -1347,22 +1355,7 @@ static void rt_reset_flight_state(void) {
 /* ------------------------------- frame -------------------------------- */
 
 static void rt_apply_stick_mode(mt_rc_frame *rf, uint8_t mode) {
-    uint16_t tmp;
-    if (!rf)
-        return;
-    mode &= 3u;
-    if (mode == 1u) {
-        tmp = rf->rc_us[1];
-        rf->rc_us[1] = rf->rc_us[3];
-        rf->rc_us[3] = tmp;
-    } else if (mode == 2u) {
-        tmp = rf->rc_us[0];
-        rf->rc_us[0] = rf->rc_us[2];
-        rf->rc_us[2] = tmp;
-        tmp = rf->rc_us[1];
-        rf->rc_us[1] = rf->rc_us[3];
-        rf->rc_us[3] = tmp;
-    }
+    app_rc_apply_stick_mode(rf, mode);
 }
 
 static void rt_sim_tick(void) {
@@ -1392,10 +1385,11 @@ static void rt_sim_tick(void) {
     } else {
         rt_neutral_rc(&fc_rc);
     }
-    g_rt.fc_rc_us[0] = fc_rc.rc_us[0];
-    g_rt.fc_rc_us[1] = fc_rc.rc_us[1];
-    g_rt.fc_rc_us[2] = fc_rc.rc_us[2];
-    g_rt.fc_rc_us[3] = fc_rc.rc_us[3];
+    {
+        int k;
+        for (k = 0; k < 16; k++)
+            g_rt.fc_rc_us[k] = fc_rc.rc_us[k];
+    }
     if (g_rt.fc)
         fc_set_rc(g_rt.fc, &fc_rc);
     memset(&in, 0, sizeof(in));
@@ -1406,7 +1400,18 @@ static void rt_sim_tick(void) {
         in.dshot_valid = 0x0Fu;
     }
     cp_step(g_rt.world, &in, &g_rt.st);
+    /* T-250: защита после crash/respawn паритетна desktop T-212 — force disarm
+     * (arm_lock до явного AUX low->high) и сброс контура FC при respawn. */
     if (g_rt.fc) {
+        if ((g_rt.st.flags & CP_STATE_FLAG_CRASHED) != 0u) {
+            if (!g_rt.was_crashed)
+                (void)fc_force_disarm(g_rt.fc);
+            g_rt.was_crashed = 1u;
+        } else {
+            g_rt.was_crashed = 0u;
+        }
+        if ((g_rt.st.flags & CP_STATE_FLAG_RESPAWNED) != 0u)
+            (void)fc_on_respawn(g_rt.fc);
         mt_sim_fc_fill_sensors(&g_rt.st, g_rt.fc_tick, &fs);
         fc_step(g_rt.fc, &fs, &g_rt.fcout);
         g_rt.have_out = 1;
@@ -1923,6 +1928,7 @@ int mt_web_rt_hid_info(struct mt_web_hid_info *out) {
     out->rc_us[1] = g_rt.fc_rc_us[1];
     out->rc_us[2] = g_rt.fc_rc_us[2];
     out->rc_us[3] = g_rt.fc_rc_us[3];
+    memcpy(out->fc_rc_us, g_rt.fc_rc_us, sizeof(out->fc_rc_us));
     {
         hid_device_info di;
         if (hid__device_active_info(&di)) {

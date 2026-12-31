@@ -699,16 +699,38 @@
       return list;
     }
 
+    function openedHidCount() {
+      var count = 0;
+      for (var i = 0; i < state.hidDevices.length; i++) {
+        if (state.hidDevices[i] && state.hidDevices[i].opened) count++;
+      }
+      return count;
+    }
+
     function takeReport(dst) {
       if (!dst || dst.length === undefined) return 0;
       var t = now();
-      if (state.hidReport && (t - state.hidTime) <= HID_FRESH_MS) {
-        var n = Math.min(REPORT_LEN, dst.length, state.hidReport.length);
-        dst.set(state.hidReport.subarray(0, n), 0);
-        state.hidReport = null;
-        return n;
+      /* T-250: активный источник не подменяется между вызовами. Пока открыт
+       * WebHID, между его отчётами возвращается 0 (ядро держит последний сэмпл
+       * через ZOH/failsafe), а Gamepad не перебивает WebHID на частых опросах
+       * полёта. Gamepad — только когда WebHID не открыт. */
+      if (openedHidCount() > 0) {
+        if (state.hidReport && (t - state.hidTime) <= HID_FRESH_MS) {
+          var n = Math.min(REPORT_LEN, dst.length, state.hidReport.length);
+          dst.set(state.hidReport.subarray(0, n), 0);
+          state.hidReport = null;
+          return n;
+        }
+        if (state.hidReport && (t - state.hidTime) > HID_FRESH_MS) state.hidReport = null;
+        return 0;
       }
-      if (state.hidReport && (t - state.hidTime) > HID_FRESH_MS) state.hidReport = null;
+      if (state.hidReport && (t - state.hidTime) <= HID_FRESH_MS) {
+        var hn = Math.min(REPORT_LEN, dst.length, state.hidReport.length);
+        dst.set(state.hidReport.subarray(0, hn), 0);
+        state.hidReport = null;
+        return hn;
+      }
+      if (state.hidReport) state.hidReport = null;
       var pads = gamepadList();
       if (pads.length > 0) {
         if (!hasGamepadReport || (t - lastGamepadTime) >= GAMEPAD_PERIOD_MS) {
