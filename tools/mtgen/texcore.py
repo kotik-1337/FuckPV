@@ -1013,8 +1013,14 @@ def tex_mip_bytes(w: int, h: int, mips: int, fmt: int) -> int:
 
 # ----------------------------------------------------------- .mttex encoder
 
-def encode_mttex(img: TexImage, fmt: int):
-    """Encode TexImage to .mttex v1 bytes; returns (bytes, info)."""
+def encode_mttex(img: TexImage, fmt: int, max_mips: int | None = None):
+    """Encode TexImage to .mttex v1 bytes; returns (bytes, info).
+
+    ``max_mips`` (T-001 asset import) optionally truncates the deterministic
+    mip chain to the first N levels; ``None`` keeps the full chain (the
+    historical behaviour used by gen-texture).  The header mip count and
+    data_size are derived from the levels actually emitted.
+    """
     if fmt not in (0, 1, 2, 4, 7):
         raise ValueError("unsupported .mttex format %r" % (fmt,))
     if img.channels == 4 and fmt in (FORMAT_DXT1, FORMAT_ETC1, FORMAT_RGB565,
@@ -1023,6 +1029,16 @@ def encode_mttex(img: TexImage, fmt: int):
             raise ValueError(
                 "format %s cannot store alpha (use rgba8)" % FORMAT_NAMES[fmt])
     mips = build_mip_chain(img)
+    if max_mips is not None:
+        try:
+            max_mips = int(max_mips)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("max_mips must be an integer 1..%d"
+                             % len(mips)) from exc
+        if not (1 <= max_mips <= len(mips)):
+            raise ValueError("max_mips must be 1..%d, got %d"
+                             % (len(mips), max_mips))
+        mips = mips[:max_mips]
     data = bytearray()
     mse_sum = 0.0
     sample_count = 0
