@@ -35,6 +35,28 @@ static void set_err(char *err, size_t cap, const char *msg) {
     snprintf(err, cap, "%s", msg ? msg : "");
 }
 
+/* Безопасно копирует prefix + detail с обрезкой по размеру dst (без
+ * -Wformat-truncation при известном размере detail). */
+static void copy_err_prefix(char *dst, size_t cap, const char *prefix, const char *detail) {
+    size_t pn;
+    size_t dn;
+    if (!dst || cap == 0u)
+        return;
+    if (!prefix)
+        prefix = "";
+    if (!detail)
+        detail = "";
+    pn = strlen(prefix);
+    if (pn >= cap)
+        pn = cap - 1u;
+    memcpy(dst, prefix, pn);
+    dn = strlen(detail);
+    if (dn > cap - 1u - pn)
+        dn = cap - 1u - pn;
+    memcpy(dst + pn, detail, dn);
+    dst[pn + dn] = '\0';
+}
+
 static int appendf(char *buf, size_t cap, size_t *pos, const char *fmt, ...) {
     va_list ap;
     int n;
@@ -1486,8 +1508,8 @@ int app_drone_control_load_for_drone(const char *data_dir, const char *presets_d
                 snprintf(out->drone_id, sizeof(out->drone_id), "%s", drone_id);
             return 1;
         }
-        snprintf(lerr, sizeof(lerr), "user profile corrupt: %s",
-                 (err && err[0]) ? err : "parse error");
+        copy_err_prefix(lerr, sizeof(lerr), "user profile corrupt: ",
+                        (err && err[0]) ? err : "parse error");
         set_err(err, err_cap, lerr);
         app_drone_control_default_for_drone_id(drone_id, out);
         return -1;
@@ -1500,8 +1522,8 @@ int app_drone_control_load_for_drone(const char *data_dir, const char *presets_d
                 snprintf(out->drone_id, sizeof(out->drone_id), "%s", drone_id);
             return 2;
         }
-        snprintf(lerr, sizeof(lerr), "shipped profile corrupt: %s",
-                 (err && err[0]) ? err : "parse error");
+        copy_err_prefix(lerr, sizeof(lerr), "shipped profile corrupt: ",
+                        (err && err[0]) ? err : "parse error");
         set_err(err, err_cap, lerr);
         app_drone_control_default_for_drone_id(drone_id, out);
         return -1;
@@ -1520,8 +1542,8 @@ int app_drone_control_load_for_drone(const char *data_dir, const char *presets_d
                     snprintf(out->drone_id, sizeof(out->drone_id), "%s", drone_id);
                 return 2;
             }
-            snprintf(lerr, sizeof(lerr), "embedded shipped profile corrupt: %s",
-                     eerr[0] ? eerr : "parse error");
+            copy_err_prefix(lerr, sizeof(lerr), "embedded shipped profile corrupt: ",
+                            eerr[0] ? eerr : "parse error");
             set_err(err, err_cap, lerr);
             app_drone_control_default_for_drone_id(drone_id, out);
             return -1;
