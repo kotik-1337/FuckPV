@@ -108,6 +108,201 @@ async function main() {
     check(requested === 1, 'input: requestDevice вызван один раз');
   }
 
+  // 2b) T-250: реальный дескриптор Radiomaster Pocket (WebHID combined usages,
+  //     reportId=0, 24 кнопки + 8 осей 16 бит) → 19-байтовый EdgeTX Classic.
+  {
+    const pocketItems = [
+      { usageMinimum: 589825, usageMaximum: 589848, reportSize: 1, reportCount: 24,
+        logicalMinimum: 0, logicalMaximum: 1, isConstant: false }
+    ];
+    for (let i = 0; i < 8; i++) {
+      pocketItems.push({
+        usages: [65584 + i], reportSize: 16, reportCount: 1,
+        logicalMinimum: 0, logicalMaximum: 2047, isConstant: false
+      });
+    }
+    const pocketDev = {
+      vendorId: 0x1209, productId: 0x4f54, productName: 'Radiomaster Pocket',
+      collections: [{
+        usagePage: 1, usage: 5,
+        inputReports: [{ reportId: 0, items: pocketItems }]
+      }]
+    };
+    const desc = inputMod._parseDescriptor(pocketDev);
+    check(desc && desc[0] && desc[0].fields.length >= 9, 'descriptor: Pocket распознан');
+    const raw = new Uint8Array([
+      0x00, 0x00, 0x00, 0xff, 0x03, 0x00, 0x04, 0x57, 0x00, 0xfe,
+      0x03, 0xff, 0x07, 0x00, 0x00, 0x00, 0x00, 0xff, 0x07
+    ]);
+    const norm = inputMod._normalizeReport({ descriptor: desc }, raw, 0);
+    check(norm && norm.length === 19, 'descriptor: normalizeReport 19 Б');
+    for (let i = 0; i < 19; i++) {
+      check(norm[i] === raw[i], 'descriptor: байт ' + i + ' совпадает с raw');
+    }
+    const raw2 = new Uint8Array([
+      0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00,
+      0x04, 0x00, 0x00, 0xff, 0x07, 0xff, 0x07, 0x00, 0x00
+    ]);
+    const norm2 = inputMod._normalizeReport({ descriptor: desc }, raw2, 0);
+    for (let i = 0; i < 19; i++) {
+      check(norm2[i] === raw2[i], 'descriptor: переключатели байт ' + i);
+    }
+    // Интеграция: inputreport → takeReport через открытый fake WebHID.
+    const ls = {};
+    const dev = Object.assign({}, pocketDev, {
+      addEventListener: function (ev, cb) { ls[ev] = cb; },
+      open: function () { return Promise.resolve(); }
+    });
+    const navP = {
+      hid: {
+        getDevices: function () { return Promise.resolve([]); },
+        addEventListener: function () {},
+        requestDevice: function () { return Promise.resolve([dev]); }
+      },
+      getGamepads: function () { return []; }
+    };
+    const inpP = inputMod.create({ navigator: navP, window: null });
+    inpP.requestHid();
+    await Promise.resolve();
+    await Promise.resolve();
+    ls.inputreport({ data: raw.buffer, reportId: 0 });
+    const dstP = new Uint8Array(19);
+    check(inpP.takeReport(dstP) === 19, 'descriptor: Pocket takeReport 19');
+    for (let i = 0; i < 19; i++) check(dstP[i] === raw[i], 'descriptor: Pocket takeReport байт ' + i);
+  }
+
+  // 2c) Синтетические универсальные раскладки WebHID.
+  {
+    const mkNav = function (dev) {
+      return {
+        hid: {
+          getDevices: function () { return Promise.resolve([]); },
+          addEventListener: function () {},
+          requestDevice: function () { return Promise.resolve([dev]); }
+        },
+        getGamepads: function () { return []; }
+      };
+    };
+
+    // (a) reportId=1, 16 кнопок (page 9 plain usages), 8 signed 16-bit осей.
+    {
+      const dev = {
+        collections: [{
+          usagePage: 1, usage: 4,
+          inputReports: [{
+            reportId: 1,
+            items: [
+              { usagePage: 9, usages: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
+                reportSize: 1, reportCount: 16, logicalMinimum: 0, logicalMaximum: 1 },
+              { usagePage: 1, usages: [0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37],
+                reportSize: 16, reportCount: 8, logicalMinimum: -32768, logicalMaximum: 32767 }
+            ]
+          }]
+        }]
+      };
+      const d = inputMod._parseDescriptor(dev);
+      check(d && d[1] && d[1].fields.length === 9, 'synthetic: reportId=1 16 btn + 8 axes');
+      const buf = new ArrayBuffer(18);
+      const dv = new DataView(buf);
+      dv.setUint8(0, 0x01);
+      dv.setUint8(1, 0x80); /* кнопки 0 и 15 */
+      const axes = [-32768, 32767, 0, 16384, -16384, 32767, -32768, 0];
+      for (let i = 0; i < 8; i++) dv.setInt16(2 + i * 2, axes[i], true);
+      const out = inputMod._normalizeReport({ descriptor: d }, new Uint8Array(buf), 1);
+      check(out[0] === 0x01 && out[1] === 0x80 && out[2] === 0x00, 'synthetic: кнопки 0/15');
+      const ax = function (i) { return out[3 + i * 2] | (out[4 + i * 2] << 8); };
+      check(ax(0) === 0 && ax(1) === 2047, 'synthetic: signed min/max -> 0/2047');
+      check(ax(2) === 1024, 'synthetic: signed center -> 1024');
+      check(ax(3) > 1530 && ax(3) < 1540, 'synthetic: signed 16384 ~ 1536');
+      check(ax(4) > 508 && ax(4) < 516, 'synthetic: signed -16384 ~ 512');
+    }
+
+    // (b) 4 оси 8-бит, 8 кнопок, constant-паддинг 8 бит, reportId=5.
+    {
+      const dev = {
+        collections: [{
+          usagePage: 1, usage: 5,
+          inputReports: [{
+            reportId: 5,
+            items: [
+              { reportSize: 8, reportCount: 1, isConstant: true },
+              { usageMinimum: 589825, usageMaximum: 589832, reportSize: 1, reportCount: 8,
+                logicalMinimum: 0, logicalMaximum: 1 },
+              { usages: [65584, 65585, 65586, 65587], reportSize: 8, reportCount: 4,
+                logicalMinimum: 0, logicalMaximum: 255 }
+            ]
+          }]
+        }]
+      };
+      const d = inputMod._parseDescriptor(dev);
+      check(d && d[5] && d[5].fields.length === 5, 'synthetic: reportId=5 4 оси 8-бит');
+      const bytes = new Uint8Array(6);
+      bytes[0] = 0xaa; /* constant */
+      bytes[1] = 0x05; /* кнопки 0 и 2 */
+      bytes[2] = 0xff; bytes[3] = 0x00; bytes[4] = 0x01; bytes[5] = 0x80;
+      const out = inputMod._normalizeReport({ descriptor: d }, bytes, 5);
+      check(out[0] === 0x05 && out[1] === 0 && out[2] === 0, 'synthetic: кнопки 8');
+      const ax = function (i) { return out[3 + i * 2] | (out[4 + i * 2] << 8); };
+      check(ax(0) === 2047 && ax(1) === 0, 'synthetic: 8-bit 255/0 -> 2047/0');
+      check(ax(2) === Math.round((1 / 255) * 2047), 'synthetic: 8-bit 1');
+      check(ax(3) === Math.round((128 / 255) * 2047), 'synthetic: 8-bit 128');
+      check(ax(4) === 1024 && ax(7) === 1024, 'synthetic: отсутствующие оси нейтраль');
+    }
+
+    // (c) Вложенные коллекции: page наследуется (9 -> кнопки, 1 -> оси), plain usages.
+    {
+      const dev = {
+        collections: [{
+          usagePage: 1, usage: 5,
+          inputReports: [{ reportId: 0, items: [] }],
+          children: [
+            {
+              usagePage: 9, usage: 1,
+              inputReports: [{
+                reportId: 0,
+                items: [{ usages: [1,2,3,4,5,6,7,8], reportSize: 1, reportCount: 8,
+                          logicalMinimum: 0, logicalMaximum: 1 }]
+              }]
+            },
+            {
+              usagePage: 1, usage: 1,
+              inputReports: [{
+                reportId: 0,
+                items: [{ usages: [0x30,0x31], reportSize: 16, reportCount: 2,
+                          logicalMinimum: 0, logicalMaximum: 2047,
+                          usagePage: 1 }]
+              }]
+            }
+          ]
+        }]
+      };
+      const d = inputMod._parseDescriptor(dev);
+      check(d && d[0] && d[0].fields.length === 3, 'synthetic: вложенные коллекции');
+      const bytes = new Uint8Array(5);
+      bytes[0] = 0x0a; /* кнопки 1 и 3 */
+      bytes[1] = 0x00; bytes[2] = 0x04; /* ось0 = 1024 */
+      bytes[3] = 0xff; bytes[4] = 0x07; /* ось1 = 2047 */
+      const out = inputMod._normalizeReport({ descriptor: d }, bytes, 0);
+      check(out[0] === 0x0a, 'synthetic: nested кнопки на битах 0..7');
+      const ax = function (i) { return out[3 + i * 2] | (out[4 + i * 2] << 8); };
+      check(ax(0) === 1024 && ax(1) === 2047, 'synthetic: nested оси после кнопок (offset 8)');
+    }
+
+    // (d) Нераспознанный/нестандартный дескриптор → raw fallback 19 Б.
+    {
+      const descBad = inputMod._parseDescriptor({
+        collections: [{ usagePage: 0xff00, usage: 1, inputReports: [{
+          reportId: 0, items: [{ usages: [0x30], reportSize: 16, reportCount: 1 }]
+        }] }]
+      });
+      check(descBad === null, 'synthetic: нестандартный дескриптор -> null');
+      const raw = new Uint8Array(19);
+      for (let i = 0; i < 19; i++) raw[i] = i + 1;
+      const out = inputMod._normalizeReport({ descriptor: null }, raw, 0);
+      for (let i = 0; i < 19; i++) check(out[i] === raw[i], 'synthetic: raw fallback байт ' + i);
+    }
+  }
+
   // 3) Gamepad: преобразование в EdgeTX Classic (19 Б, оси uint16 LE 0..2047).
   {
     const pad = {

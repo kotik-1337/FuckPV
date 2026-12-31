@@ -107,6 +107,9 @@ int hid__web_poll(void);
 int hid__web_keyboard_available(void);
 int hid__web_active_backend(void);
 int hid__web_started(void);
+/* T-250: приоритет источников web-ввода (WebHID > Gamepad > клавиатура).
+ * Возвращает индекс лучшего устройства-контроллера или -1. Чистая функция. */
+int hid__web_pick_device(const hid_device_info *devs, int count);
 
 /* ------------------------------------------------------------------------- */
 /* T-101: горячее подключение HID и выбор устройства (внутреннее API)         */
