@@ -85,6 +85,13 @@ int mt_web_rt_level_add(const char *id, const char *name_ru, const char *name_en
                         const char *desc_ru, const char *desc_en, const char *path);
 int mt_web_rt_preset_add(const char *id, const char *name, const char *subtitle,
                          const char *meta_ru, const char *meta_en, const char *path);
+/* T-250: выбрать уровень каталога по пути (direct ?level=) — синхронизирует
+ * uist.level_id/level_cursor, чтобы HUD/меню показывали загруженный уровень. */
+int mt_web_rt_select_level_path(const char *path);
+/* T-250: тестовый детерминированный рендер вида (камера как mt_test_frames):
+ * medium-качество, 100 % RT, clean-аналог, без OSD/UI; для парити-тестов. */
+int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
+                                float pitch_deg, float fov_deg);
 /* T-250: синхронизация выбранного уровня/пресета UI при прямом запуске по URL
  * (?level=...&preset=...) — паритет HUD/паузы с desktop. -1 — не менять. */
 int mt_web_rt_ui_select(int level_idx, int preset_idx);

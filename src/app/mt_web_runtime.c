@@ -1804,6 +1804,172 @@ int mt_web_rt_get_action(mt_web_action *out) {
     return 1;
 }
 
+int mt_web_rt_select_level_path(const char *path) {
+    int i;
+    const char *p = path;
+    if (!path || !path[0])
+        return MT_WEB_RT_ERR_INVALID;
+    while (*p == '/')
+        p++;
+    for (i = 0; i < g_rt.level_count; i++) {
+        const char *lp = g_rt.levels[i].path;
+        while (*lp == '/')
+            lp++;
+        if (strcmp(lp, p) == 0) {
+            g_rt.uist.level_id = (uint32_t)i;
+            g_rt.uist.level_cursor = (uint32_t)i;
+            return MT_WEB_RT_OK;
+        }
+    }
+    return MT_WEB_RT_ERR_INVALID;
+}
+
+/* T-250: тестовый рендер вида камерой из спецификации mt_test_frames
+ * ("x,y,z,yaw,pitch,fov": метры/градусы, yaw 0 -> -Z, +yaw -> +X,
+ * +pitch вверх, fov горизонтальный). Повторяет build_rr_camera стенда
+ * mt_test_frames: medium-качество, 100 % внутренний RT, clean-аналог,
+ * 3 post-прохода, без OSD/UI — для сравнения desktop↔web. */
+int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
+                                float pitch_deg, float fov_deg) {
+    rr_camera cam;
+    rr_frame_desc fd;
+    mt_analog_params analog;
+    mt_status st;
+    float pos[3];
+    float f[3];
+    float up[3] = {0.0f, 1.0f, 0.0f};
+    float s[3];
+    float u[3];
+    float slen2;
+    float aspect;
+    float fovx;
+    float fy;
+    float yaw;
+    float pitch;
+    float sy, cy, sp, cp;
+    const float near_m = 0.05f;
+    const float far_m = 400.0f;
+    if (!g_rt.initialized || !g_rt.gl_ready || !g_rt.have_level || !g_rt.level)
+        return MT_WEB_RT_ERR_STATE;
+    if (!mt_is_finite(x) || !mt_is_finite(y) || !mt_is_finite(z) ||
+        !mt_is_finite(yaw_deg) || !mt_is_finite(pitch_deg) ||
+        !mt_is_finite(fov_deg) || !(fov_deg > 1.0f && fov_deg < 179.0f))
+        return MT_WEB_RT_ERR_INVALID;
+    /* mt_test_frames рендерит MEDIUM/100 % с полным постом по умолчанию. */
+    {
+        rr_status rst = rr__core_graphics_apply(RR_QUALITY_MEDIUM, 100);
+        if (rst != RR_OK) {
+            rt_set_error("parity graphics_apply: %s", rr_last_error());
+            return MT_WEB_RT_ERR_GL;
+        }
+    }
+    yaw = yaw_deg * (MT_WEB_PI / 180.0f);
+    pitch = pitch_deg * (MT_WEB_PI / 180.0f);
+    sy = mt_sincos(yaw, &cy);
+    sp = mt_sincos(pitch, &cp);
+    pos[0] = x;
+    pos[1] = y;
+    pos[2] = z;
+    f[0] = sy * cp;
+    f[1] = sp;
+    f[2] = -cy * cp;
+    {
+        float len2 = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+        if (!(len2 > 1.0e-12f))
+            return MT_WEB_RT_ERR_INVALID;
+        {
+            float inv = 1.0f / mt_sqrt(len2);
+            f[0] *= inv;
+            f[1] *= inv;
+            f[2] *= inv;
+        }
+    }
+    s[0] = f[1] * up[2] - f[2] * up[1];
+    s[1] = f[2] * up[0] - f[0] * up[2];
+    s[2] = f[0] * up[1] - f[1] * up[0];
+    slen2 = s[0] * s[0] + s[1] * s[1] + s[2] * s[2];
+    if (slen2 < 1.0e-12f) {
+        up[0] = 0.0f;
+        up[1] = 0.0f;
+        up[2] = 1.0f;
+        s[0] = f[1] * up[2] - f[2] * up[1];
+        s[1] = f[2] * up[0] - f[0] * up[2];
+        s[2] = f[0] * up[1] - f[1] * up[0];
+        slen2 = s[0] * s[0] + s[1] * s[1] + s[2] * s[2];
+    }
+    if (!(slen2 > 1.0e-12f))
+        return MT_WEB_RT_ERR_INVALID;
+    {
+        float inv = 1.0f / mt_sqrt(slen2);
+        s[0] *= inv;
+        s[1] *= inv;
+        s[2] *= inv;
+    }
+    u[0] = s[1] * f[2] - s[2] * f[1];
+    u[1] = s[2] * f[0] - s[0] * f[2];
+    u[2] = s[0] * f[1] - s[1] * f[0];
+    memset(&cam, 0, sizeof(cam));
+    cam.view[0] = s[0];
+    cam.view[4] = s[1];
+    cam.view[8] = s[2];
+    cam.view[12] = -(s[0] * pos[0] + s[1] * pos[1] + s[2] * pos[2]);
+    cam.view[1] = u[0];
+    cam.view[5] = u[1];
+    cam.view[9] = u[2];
+    cam.view[13] = -(u[0] * pos[0] + u[1] * pos[1] + u[2] * pos[2]);
+    cam.view[2] = -f[0];
+    cam.view[6] = -f[1];
+    cam.view[10] = -f[2];
+    cam.view[14] = f[0] * pos[0] + f[1] * pos[1] + f[2] * pos[2];
+    cam.view[15] = 1.0f;
+    aspect = (g_rt.height > 0) ? (float)g_rt.width / (float)g_rt.height : 1.0f;
+    fovx = fov_deg * (MT_WEB_PI / 180.0f);
+    fy = 1.0f / mt_tan(fovx * 0.5f);
+    cam.proj[0] = fy / aspect;
+    cam.proj[5] = fy;
+    cam.proj[10] = -(far_m + near_m) / (far_m - near_m);
+    cam.proj[11] = -1.0f;
+    cam.proj[14] = -2.0f * far_m * near_m / (far_m - near_m);
+    cam.fov_deg = fov_deg;
+    cam.cam_tilt_deg = 0.0f;
+    cam.lens_k1 = 0.0f;
+    cam.lens_k2 = 0.0f;
+    cam.pos.x = pos[0];
+    cam.pos.y = pos[1];
+    cam.pos.z = pos[2];
+    cam.forward.x = f[0];
+    cam.forward.y = f[1];
+    cam.forward.z = f[2];
+    cam.near_m = near_m;
+    cam.far_m = far_m;
+    cam.aspect = aspect;
+    memset(&analog, 0, sizeof(analog));
+    mt_analog_clean(&analog);
+    memset(&fd, 0, sizeof(fd));
+    fd.struct_size = (uint32_t)sizeof(fd);
+    fd.states = NULL;
+    fd.states_prev = NULL;
+    fd.state_count = 0;
+    fd.alpha = 0.0f;
+    fd.osd = NULL;
+    fd.cam = cam;
+    fd.level_id = g_rt.level_id;
+    fd.time_of_day = 12.0f;
+    fd.time_s = 1.0f;
+    fd.analog = &analog;
+    fd.motion_x = 0.0f;
+    fd.motion_y = 0.0f;
+    fd.roll_shear = 0.0f;
+    fd.roll_shift_y = 0.0f;
+    fd.flags = RR_FLAG_CAPTURE;
+    st = rr_render_frame(&fd);
+    if (st != MT_OK) {
+        rt_set_error("parity rr_render_frame: %s", rr_last_error());
+        return MT_WEB_RT_ERR_RENDER;
+    }
+    return MT_WEB_RT_OK;
+}
+
 int mt_web_rt_ui_key(int key, int pressed, int repeat) {
     ui_key_event ev;
     if (!g_rt.ui || !g_rt.ui_ready)
@@ -1858,6 +2024,12 @@ int mt_web_rt_ui_info(struct mt_web_ui_info *out) {
         return MT_WEB_RT_ERR_INVALID;
     memset(out, 0, sizeof(*out));
     out->struct_size = (uint32_t)sizeof(*out);
+    /* T-250: выбранный курсор/уровень каталога доступны и без UI-контекста
+     * (юнит-тест синхронизации direct ?level=). */
+    out->level_id = g_rt.uist.level_id;
+    out->drone_preset_id = g_rt.uist.drone_preset_id;
+    out->level_cursor = g_rt.uist.level_cursor;
+    out->preset_cursor = g_rt.uist.preset_cursor;
     if (g_rt.ui && g_rt.ui_ready) {
         out->screen = (int32_t)g_rt.uist.screen;
         out->modal = (int32_t)g_rt.uist.modal;
@@ -1865,10 +2037,6 @@ int mt_web_rt_ui_info(struct mt_web_ui_info *out) {
         out->focus_count = (int32_t)g_rt.uist.focus_count;
         out->tab = (int32_t)g_rt.uist.tab;
         out->tab_count = (int32_t)g_rt.uist.tab_count;
-        out->level_id = g_rt.uist.level_id;
-        out->drone_preset_id = g_rt.uist.drone_preset_id;
-        out->level_cursor = g_rt.uist.level_cursor;
-        out->preset_cursor = g_rt.uist.preset_cursor;
         out->dirty = (int32_t)g_rt.uist.dirty;
         out->flags = (int32_t)g_rt.uist.flags;
         out->armed = g_rt.fc ? fc_control_is_armed(g_rt.fc) : 0;

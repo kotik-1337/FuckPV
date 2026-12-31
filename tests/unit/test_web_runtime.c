@@ -279,6 +279,44 @@ static void test_web_status_contract(void) {
           "frame без инициализации -> state");
 }
 
+/* T-250: direct ?level= должен синхронизировать выбранный уровень каталога
+ * (uist.level_id/level_cursor), иначе HUD показывает первый уровень «Бандо»
+ * для race_ring — регрессия приёмки PO (визуальный паритет уровней). */
+static void test_level_selection_sync(void) {
+    mt_web_ui_info ui;
+    memset(&ui, 0, sizeof(ui));
+    check(mt_web_catalog_reset() == MT_WEB_OK, "select: catalog reset");
+    check(mt_web_level_add("bando", "Бандо", "Bando", "", "", "levels/bando/bando.mtlvl") ==
+              MT_WEB_OK,
+          "select: add bando");
+    check(mt_web_level_add("race_ring", "Гоночное кольцо", "Race Ring", "", "",
+                           "levels/race_ring/race_ring.mtlvl") == MT_WEB_OK,
+          "select: add race_ring");
+    ui.struct_size = (uint32_t)sizeof(ui);
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_count == 2 && ui.level_id == 0u &&
+              ui.level_cursor == 0u,
+          "select: старт с индекса 0 (bando)");
+    check(mt_web_select_level_path("levels/race_ring/race_ring.mtlvl") == MT_WEB_OK,
+          "select: race_ring найден по пути");
+    ui.struct_size = (uint32_t)sizeof(ui);
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_id == 1u && ui.level_cursor == 1u,
+          "select: race_ring -> level_id=1, cursor=1 (HUD не «Бандо»)");
+    check(mt_web_select_level_path("/levels/bando/bando.mtlvl") == MT_WEB_OK,
+          "select: ведущий слэш допускается");
+    ui.struct_size = (uint32_t)sizeof(ui);
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_id == 0u && ui.level_cursor == 0u,
+          "select: bando -> level_id=0, cursor=0");
+    check(mt_web_select_level_path("levels/missing/nope.mtlvl") != MT_WEB_OK,
+          "select: неизвестный путь отклонён");
+    ui.struct_size = (uint32_t)sizeof(ui);
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_id == 0u,
+          "select: неизвестный путь не меняет выбор");
+    check(mt_web_select_level_path(NULL) != MT_WEB_OK &&
+              mt_web_select_level_path("") != MT_WEB_OK,
+          "select: NULL/пустой путь отклонены");
+    check(mt_web_catalog_reset() == MT_WEB_OK, "select: cleanup catalog");
+}
+
 static void test_drone_control_key(void) {
     app_web_storage_state a, b;
     mem_io io;
@@ -548,6 +586,7 @@ int main(void) {
     test_io_errors();
     test_drone_control_key();
     test_drone_control_switch();
+    test_level_selection_sync();
     test_web_status_contract();
     test_t250_auto_aux_migration_and_priority();
     test_t250_flight_rc_map_modes();
