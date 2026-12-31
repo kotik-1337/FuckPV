@@ -54,10 +54,12 @@ void app_web_gfx_build_plan(const ui_gfx_settings *in, app_web_gfx_plan *out) {
     /* T-159: как app_camera_fov_eff/app_camera_tilt_eff — при выходе за
      * диапазон возвращается дефолт (clamp выше уже приводит к границе). */
     out->camera_fov_deg = g.camera_fov_deg;
-    if (out->camera_fov_deg < UI_GFX_CAM_FOV_MIN || out->camera_fov_deg > UI_GFX_CAM_FOV_MAX)
+    if (out->camera_fov_deg < (uint8_t)UI_GFX_CAM_FOV_MIN ||
+        out->camera_fov_deg > (uint8_t)UI_GFX_CAM_FOV_MAX)
         out->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
     out->camera_tilt_deg = g.camera_tilt_deg;
-    if (out->camera_tilt_deg < UI_GFX_CAM_TILT_MIN || out->camera_tilt_deg > UI_GFX_CAM_TILT_MAX)
+    /* UI_GFX_CAM_TILT_MIN == 0: нижняя граница для uint8_t недостижима. */
+    if (out->camera_tilt_deg > (uint8_t)UI_GFX_CAM_TILT_MAX)
         out->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;
 
     out->internal_scale_pct = g.internal_scale_pct;
