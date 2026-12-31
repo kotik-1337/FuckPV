@@ -32,6 +32,8 @@ typedef struct {
     uint8_t a11y_flashes;
     /* T-165: «писать логи полёта» (settings_ui.json; по умолчанию ВЫКЛ). */
     uint8_t flight_log;
+    /* T-218/ADR-047: активный дрон (аддитивно в settings_ui.json, format_version 1). */
+    char active_drone_id[64];
     char path[1024];
     char graphics_path[1024];
     char hid_out[1024];

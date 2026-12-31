@@ -1,0 +1,142 @@
+﻿From: FuckPV T-218
+Subject: [PATCH 0044/0044] host-hal: live control profile apply/readback and NVM save
+
+T-218/ADR-047: bf_host_control_apply/bf_host_control_readback/bf_host_is_armed/
+bf_host_nvm_save_now для живого применения per-drone allowlist (PID/advanced/rates/
+filters/motor) в реальные PG без reboot, readback и сохранения в общий NVM.
+
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+index 7ad5d7b..4596afd 100644
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -942,6 +942,114 @@ void bf_host_parity_readback(bf_host_parity_cfg *out) {
+     out->motor_range = (float)(motorConfig()->maxthrottle - motorConfig()->minthrottle) / 1000.0f;
+ }
+ 
++/* T-218/ADR-047: живое применение per-drone allowlist (PID, PID advanced, rates,
++ * фильтры, моторные концы) в реальные PG без reboot. Общие PG (rxConfig, mixerConfig,
++ * OSD, serial, features, привязки) не затрагиваются. Возвращает 0 при успехе,
++ * -1 — невалидный профиль, -2 — ARM/полёт. */
++int bf_host_is_armed(void) {
++    return ARMING_FLAG(ARMED) ? 1 : 0;
++}
++
++int bf_host_control_apply(const bf_host_parity_cfg *p) {
++    if (!p || p->struct_size != sizeof(bf_host_parity_cfg) ||
++        p->version != BF_HOST_PARITY_VERSION || p->rates_type != 0u)
++        return -1;
++    if (ARMING_FLAG(ARMED))
++        return -2;
++    controlRateConfig_t *cr = currentControlRateProfile;
++    cr->rates_type = RATES_TYPE_ACTUAL;
++    cr->thrMid8 = 50;
++    cr->thrExpo8 = 0;
++    cr->throttle_limit_type = THROTTLE_LIMIT_TYPE_OFF;
++    cr->throttle_limit_percent = 100;
++    for (int i = 0; i < 3; i++) {
++        cr->rcRates[i] = host_clamp_u8(p->rc_rate[i], 1u, 100u);
++        cr->rcExpo[i] = host_clamp_u8(p->expo[i], 0u, 100u);
++        cr->rates[i] = host_clamp_u8(p->rate[i], 0u, 200u);
++        cr->rate_limit[i] = host_clamp_u16(p->rate_limit[i], 200u, 1998u);
++    }
++    pidProfile_t *pid = currentPidProfile;
++    pid->simplified_dterm_filter = false;
++    pid->simplified_pids_mode = 0u;
++    gyroConfigMutable()->simplified_gyro_filter = false;
++    for (int i = 0; i < 3; i++) {
++        pid->pid[i].P = host_clamp_u8(p->pid_p[i], 0u, 255u);
++        pid->pid[i].I = host_clamp_u8(p->pid_i[i], 0u, 255u);
++        pid->pid[i].D = host_clamp_u8(p->pid_d[i], 0u, 255u);
++        pid->pid[i].F = host_clamp_u16(p->pid_ff[i], 0u, 2000u);
++        pid->d_min[i] = (p->use_d_min == BF_PARITY_FLAG_OFF)
++                            ? 0u : host_clamp_u8(p->d_min[i], 0u, 255u);
++    }
++    static const uint8_t relax_map[5] = {0u, 1u, 3u, 2u, 4u};
++    uint8_t relax = p->iterm_relax < 5u ? p->iterm_relax : 0u;
++    pid->iterm_relax = relax_map[relax];
++    pid->iterm_relax_type = (p->iterm_relax_type == 0u) ? 1u : 0u;
++    pid->iterm_relax_cutoff = host_clamp_u8(p->iterm_relax_cutoff_hz, 1u, 200u);
++    pid->tpa_mode = (p->tpa_mode == 0u) ? 1u : 0u;
++    pid->tpa_rate = host_clamp_u8(p->tpa_rate_pct, 0u, 100u);
++    pid->tpa_breakpoint = host_clamp_u16(p->tpa_breakpoint_us, 1000u, 2000u);
++    pid->tpa_low_rate = host_clamp_u8(p->tpa_low_rate_pct, 0u, 100u);
++    pid->tpa_low_breakpoint = host_clamp_u16(p->tpa_low_breakpoint_us, 1000u, 2000u);
++    pid->tpa_low_always = p->tpa_low_always ? 1u : 0u;
++    pid->anti_gravity_gain = (p->anti_gravity == BF_PARITY_FLAG_OFF)
++                                 ? 0u : host_clamp_u8(p->anti_gravity_gain, 0u, 255u);
++    pid->anti_gravity_cutoff_hz = host_clamp_u8(p->anti_gravity_cutoff_hz, 1u, 200u);
++    pid->anti_gravity_p_gain = host_clamp_u8(p->anti_gravity_p_gain, 0u, 255u);
++    pid->itermWindupPointPercent = host_clamp_u8(p->iterm_windup_pct, 0u, 99u);
++    pid->itermLimit = host_clamp_u16(p->iterm_limit, 0u, 2000u);
++    pid->pidSumLimit = host_clamp_u16(p->pid_sum_limit, 1u, 2000u);
++    pid->pidSumLimitYaw = host_clamp_u16(p->pid_sum_limit_yaw, 1u, 2000u);
++    pid->yaw_lowpass_hz = host_clamp_u16(p->yaw_lpf_hz, 0u, 1000u);
++    pid->dterm_lpf1_dyn_min_hz = host_clamp_u16(p->dterm_lpf_min_hz, 0u, 2000u);
++    pid->dterm_lpf1_dyn_max_hz = host_clamp_u16(p->dterm_lpf_max_hz, 0u, 3000u);
++    pid->dterm_lpf1_dyn_expo = host_clamp_u8(p->dterm_lpf_expo, 0u, 100u);
++    pid->dterm_lpf2_static_hz = host_clamp_u16(p->dterm_lpf2_hz, 0u, 3000u);
++    pid->d_min_gain = host_clamp_u8(p->d_min_gain, 0u, 255u);
++    pid->d_min_advance = host_clamp_u8(p->d_min_advance, 0u, 200u);
++    pid->vbat_sag_compensation = host_clamp_u8(p->sag_compensation, 0u, 100u);
++    pid->feedforward_smooth_factor = host_clamp_u8(p->feedforward_smooth_pct, 0u, 100u);
++    pid->feedforward_jitter_factor = host_clamp_u8(p->feedforward_jitter, 0u, 100u);
++    pid->feedforward_boost = host_clamp_u8(p->feedforward_boost, 0u, 100u);
++    pid->feedforward_max_rate_limit = host_clamp_u8(p->feedforward_max_rate_pct, 0u, 100u);
++    pid->throttle_boost = (p->throttle_boost == BF_PARITY_FLAG_OFF)
++                              ? 0u : host_clamp_u8(p->throttle_boost_pct, 0u, 100u);
++    pid->throttle_boost_cutoff = host_clamp_u8(p->throttle_boost_cutoff_hz, 1u, 200u);
++    gyroConfigMutable()->gyro_lpf1_dyn_min_hz = (p->dyn_lpf == BF_PARITY_FLAG_OFF)
++        ? 0u : host_clamp_u16(p->gyro_lpf_min_hz, 0u, 2000u);
++    gyroConfigMutable()->gyro_lpf1_dyn_max_hz = host_clamp_u16(p->gyro_lpf_max_hz, 0u, 3000u);
++    gyroConfigMutable()->gyro_lpf1_dyn_expo = host_clamp_u8(p->gyro_lpf_expo, 0u, 100u);
++    gyroConfigMutable()->gyro_lpf2_static_hz = host_clamp_u16(p->gyro_lpf2_hz, 0u, 3000u);
++    if (p->dyn_lpf == BF_PARITY_FLAG_OFF) {
++        gyroConfigMutable()->gyro_lpf1_static_hz = host_clamp_u16(p->gyro_lpf_min_hz, 0u, 2000u);
++        pid->dterm_lpf1_dyn_min_hz = 0u;
++        pid->dterm_lpf1_static_hz = host_clamp_u16(p->dterm_lpf_min_hz, 0u, 2000u);
++    }
++    motorConfigMutable()->minthrottle = host_clamp_u16(p->minthrottle_us, 1000u, 2000u);
++    motorConfigMutable()->maxthrottle = host_clamp_u16(p->maxthrottle_us, motorConfig()->minthrottle, 2000u);
++    motorConfigMutable()->mincommand = host_clamp_u16(p->mincommand_us, 900u, motorConfig()->minthrottle);
++    validateAndFixGyroConfig();
++    gyroInitFilters();
++    pidInitFilters(currentPidProfile);
++    pidInitConfig(currentPidProfile);
++    initRcProcessing();
++    initEscEndpoints();
++    mixerInitProfile();
++    return 0;
++}
++
++/* Readback allowlist-полей профиля управления из реальных PG (для проверки и отката). */
++int bf_host_control_readback(bf_host_parity_cfg *out) {
++    if (!out)
++        return -1;
++    bf_host_parity_readback(out);
++    const pidProfile_t *pid = currentPidProfile;
++    if (gyroConfig()->gyro_lpf1_dyn_min_hz == 0u)
++        out->gyro_lpf_min_hz = (float)gyroConfig()->gyro_lpf1_static_hz;
++    if (pid->dterm_lpf1_dyn_min_hz == 0u)
++        out->dterm_lpf_min_hz = (float)pid->dterm_lpf1_static_hz;
++    return 0;
++}
++
+ /* T-189: фактическое состояние simplified tuning в PG (readback для тестов):
+  * после parity apply оба флага обязаны быть 0, иначе фильтры профиля могут
+  * быть перезаписаны BF-командой simplified_tuning apply / MSP. */
+@@ -1233,6 +1341,15 @@ void writeConfigToEEPROM(void) {
+         host_nvm_valid = 1u;
+ }
+ 
++/* T-218/ADR-047: явное сохранение PG в общий EEPROM/NVM без reboot (после живого
++ * применения per-drone профиля управления). 0 — успех, <0 — ошибка записи. */
++int bf_host_nvm_save_now(void) {
++    bf_host_nvm_user_save = 1;
++    writeEEPROM();
++    bf_host_nvm_user_save = 0;
++    return host_nvm_valid ? 0 : -1;
++}
++
+ uint16_t getEEPROMConfigSize(void) {
+     return host_nvm_config_size;
+ }

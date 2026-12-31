@@ -19,6 +19,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "bf_host.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -76,6 +78,20 @@ int fc_nvm_store_osd(const uint8_t *data, size_t len);
 /* T-164: обновить RC-вход FC без полётного тика/физики (MSP_RC в фоне,
  * меню и паузе). Для Betaflight — bf_host_rc_service. */
 int fc_service_rc(struct fc_ctx *fc);
+
+/* T-218/ADR-047: приватные хуки per-drone профиля управления (allowlist ADR-047).
+ * fc_control_read: снять allowlist-поля из реальных PG; 0 ok.
+ * fc_control_apply: записать allowlist в PG + переинициализация без reboot;
+ *   0 ok, -1 invalid, -2 ARM/полёт.
+ * fc_control_save_nvm: сохранить PG в общий EEPROM/NVM без reboot; 0 ok, <0 ошибка.
+ * fc_control_is_armed: 1 если FC в ARM/полёте. */
+int fc_control_read(struct fc_ctx *fc, bf_host_parity_cfg *out);
+int fc_control_apply(struct fc_ctx *fc, const bf_host_parity_cfg *p);
+int fc_control_save_nvm(struct fc_ctx *fc);
+int fc_control_is_armed(struct fc_ctx *fc);
+/* T-218 тестовый хук: следующая fc_control_apply вернёт 0 без записи (для проверки
+ * readback-отката); автоматически сбрасывается. */
+void fc_control_test_fail_apply(int enable);
 
 #ifdef __cplusplus
 }

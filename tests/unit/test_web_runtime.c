@@ -26,7 +26,8 @@ typedef struct {
     char ui[8192];
     char gfx[8192];
     char cal[8192];
-    int has_ui, has_gfx, has_cal;
+    char drone[24576];
+    int has_ui, has_gfx, has_cal, has_drone;
     int fail_get;
     int fail_set;
     int sets;
@@ -44,6 +45,10 @@ static char *key_slot(mem_io *m, int *has, const char *key) {
     if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) {
         if (has) *has = m->has_cal;
         return m->cal;
+    }
+    if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) {
+        if (has) *has = m->has_drone;
+        return m->drone;
     }
     return NULL;
 }
@@ -75,13 +80,14 @@ static int mem_set(void *user, const char *key, const char *data, size_t len) {
     slot = key_slot(m, &has, key);
     if (!slot)
         return -1;
-    if (len >= 8192u)
+    if (len >= 24576u)
         return -1;
     memcpy(slot, data, len);
     slot[len] = '\0';
     if (strcmp(key, APP_WEB_STORAGE_KEY_UI) == 0) m->has_ui = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_GFX) == 0) m->has_gfx = 1;
-    else m->has_cal = 1;
+    else if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) m->has_cal = 1;
+    else if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) m->has_drone = 1;
     m->sets++;
     return 0;
 }
@@ -237,11 +243,90 @@ static void test_web_status_contract(void) {
           "frame без инициализации -> state");
 }
 
+static void test_drone_control_key(void) {
+    app_web_storage_state a, b;
+    mem_io io;
+    char err[160];
+    char ui_before[8192];
+    char gfx_before[8192];
+    char cal_before[8192];
+
+    memset(&io, 0, sizeof(io));
+    strcpy(io.ui, "{\"format_version\":1}");
+    strcpy(io.gfx, "{\"format_version\":1}");
+    strcpy(io.cal, "{\"format_version\":1}");
+    strcpy(ui_before, io.ui);
+    strcpy(gfx_before, io.gfx);
+    strcpy(cal_before, io.cal);
+    app_web_storage_init(&a);
+    app_drone_control_default_for_drone_id("drone_5_freestyle", &a.drones[0]);
+    a.drones[0].p[0] = 77;
+    a.drone_count = 1;
+    snprintf(a.active_drone_id, sizeof(a.active_drone_id), "%s", "drone_5_freestyle");
+    check(app_web_storage_save_drone_control(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 0,
+        "drone key: save ok");
+    check(io.has_drone && strstr(io.drone, "drone_5_freestyle") != NULL &&
+            strstr(io.drone, "\"profiles\"") != NULL &&
+            strstr(io.drone, "\"active_drone_id\"") != NULL,
+        "drone key: версионированный ключ с картой профилей");
+    check(strcmp(io.ui, ui_before) == 0 && strcmp(io.gfx, gfx_before) == 0 &&
+            strcmp(io.cal, cal_before) == 0,
+        "drone key: существующие ключи не затронуты");
+
+    app_web_storage_init(&b);
+    check(app_web_storage_load_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 1,
+        "drone key: load ok");
+    check(b.have_drone_control == 1u && b.corrupt_drone_control == 0u && b.drone_count == 1,
+        "drone key: флаги/счётчик");
+    check(strcmp(b.active_drone_id, "drone_5_freestyle") == 0 && b.drones[0].p[0] == 77,
+        "drone key: активный id и профиль восстановлены");
+
+    /* Повреждённый ключ -> дефолт + предупреждение, ключ не перезаписывается. */
+    memset(&io, 0, sizeof(io));
+    strcpy(io.drone, "{broken drone control");
+    io.has_drone = 1;
+    app_web_storage_init(&b);
+    check(app_web_storage_load_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 0,
+        "drone key corrupt: load -> 0");
+    check(b.corrupt_drone_control == 1u && b.have_drone_control == 0u && b.drone_count == 1,
+        "drone key corrupt: дефолт + флаг corrupt");
+    check(b.drone_warn[0] != '\0', "drone key corrupt: предупреждение");
+    check(app_web_storage_save_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 0,
+        "drone key corrupt: save skip ok");
+    check(strcmp(io.drone, "{broken drone control") == 0,
+        "drone key corrupt: повреждённый ключ не перезаписан");
+
+    /* Отсутствующий ключ -> дефолт без предупреждения; сохранение создаёт ключ. */
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&b);
+    check(app_web_storage_load_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 0 &&
+            b.corrupt_drone_control == 0u && b.drone_count == 1,
+        "drone key missing: дефолт 5in");
+    check(app_web_storage_save_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) == 0 &&
+            io.has_drone == 1,
+        "drone key missing: save создаёт ключ");
+
+    /* Квота/ошибка записи. */
+    memset(&io, 0, sizeof(io));
+    io.fail_set = 1;
+    check(app_web_storage_save_drone_control(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                           sizeof(err)) < 0 &&
+            err[0] != '\0',
+        "drone key quota: ошибка записи -> -1");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
     test_corrupt();
     test_io_errors();
+    test_drone_control_key();
     test_web_status_contract();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
