@@ -279,21 +279,23 @@ const PAGE_HELPERS = `
   function hid() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_hid_info !== 'function') return null;
-    const p = m._malloc(452);
+    const p = m._malloc(484);
     if (!p) return null;
     try {
-      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 452;
+      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 484;
       const rc = m._mt_web_get_hid_info(p);
       if (rc !== 0) return { rc };
       const a = new Int32Array(m.HEAPU8.buffer, p, 10);
       const f = new Float32Array(m.HEAPU8.buffer, p + 40, 4);
       const u16 = new Uint16Array(m.HEAPU8.buffer, p + 56, 8);
+      const fc = new Uint16Array(m.HEAPU8.buffer, p + 452, 16);
       const dec = b => new TextDecoder().decode(b).replace(/\0.*$/, '');
       return {
         backend: a[1], connected: a[2], deviceOpen: a[3], hasSample: a[4],
         inputSource: a[5], keyboardFallback: a[6],
         samplesProduced: a[7] >>> 0, samplesConsumed: a[8] >>> 0, timeouts: a[9] >>> 0,
         ch: [f[0], f[1], f[2], f[3]], rcUs: [u16[0], u16[1], u16[2], u16[3]],
+        fcRcUs: Array.from(fc),
         vid: u16[4], pid: u16[5],
         product: dec(m.HEAPU8.subarray(p + 68, p + 196)),
         path: dec(m.HEAPU8.subarray(p + 196, p + 452))
@@ -411,7 +413,7 @@ async function main() {
   const chromeArgs = [
     '--headless=new', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist', '--window-size=1440,1000', '--disable-background-timer-throttling',
+    '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--window-size=1440,1000', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', 'about:blank'
   ];
   const child = spawn(chromePath, chromeArgs, { stdio: 'ignore' });
@@ -517,6 +519,26 @@ async function main() {
   async function getUi() {
     return cdp.eval(`window.__e2e.ui()`);
   }
+  async function navigateWithStorage(url, items) {
+    const sets = Object.keys(items || {}).map(k =>
+      `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(items[k])});`).join(' ');
+    const source = `(() => { try { localStorage.clear(); ${sets} } catch (e) {} })();`;
+    const r = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+    try {
+      /* Маркер старого документа: waitFor ниже ждёт именно новый документ,
+       * иначе waitApp может увидеть ещё работающий старый (гонка навигации). */
+      try { await cdp.eval(`window.__e2eNavOld = 1`); } catch (e) {}
+      await cdp.send('Page.navigate', { url });
+      await waitFor(async () => {
+        try {
+          const fresh = await cdp.eval(`!!(window.__e2e && !window.__e2eNavOld && document.readyState !== 'loading')`);
+          return { done: !!fresh };
+        } catch (e) { return { done: false }; }
+      }, 15000, 100);
+    } finally {
+      try { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: r.identifier }); } catch (e) {}
+    }
+  }
   async function getHid() {
     return cdp.eval(`window.__e2e.hid()`);
   }
@@ -574,6 +596,80 @@ async function main() {
     }
   }
   let injectedMockHidId = null;
+  let injectedPocketHidId = null;
+  async function setPocketMockInjection(on) {
+    if (on && !injectedPocketHidId) {
+      const source = `(() => {
+        const mock = { requests: 0, opened: 0, timer: 0, devListeners: {}, hidListeners: {} };
+        const items = [{ usageMinimum: 589825, usageMaximum: 589848, reportSize: 1,
+          reportCount: 24, logicalMinimum: 0, logicalMaximum: 1, isConstant: false }];
+        for (let i = 0; i < 8; i++) {
+          items.push({ usages: [65584 + i], reportSize: 16, reportCount: 1,
+            logicalMinimum: 0, logicalMaximum: 2047, isConstant: false });
+        }
+        const dev = {
+          vendorId: 0x1209, productId: 0x4f54, productName: 'Radiomaster Pocket (real-mock)',
+          opened: false,
+          collections: [{ usagePage: 1, usage: 5,
+            inputReports: [{ reportId: 0, items: items }] }],
+          addEventListener: function (ev, cb) { mock.devListeners[ev] = cb; },
+          open: function () { this.opened = true; mock.opened++; return Promise.resolve(); }
+        };
+        mock.device = dev;
+        mock.send = function (axes, buttons) {
+          const buf = new ArrayBuffer(19);
+          const dv = new DataView(buf);
+          const btn = buttons || 0;
+          dv.setUint8(0, btn & 0xFF);
+          dv.setUint8(1, (btn >> 8) & 0xFF);
+          dv.setUint8(2, (btn >> 16) & 0xFF);
+          const a = axes || [1024, 1024, 0, 1024, 0, 0, 0, 0];
+          for (let i = 0; i < 8; i++) {
+            dv.setUint16(3 + i * 2, Math.max(0, Math.min(2047, a[i] | 0)), true);
+          }
+          if (mock.devListeners.inputreport) mock.devListeners.inputreport({ data: buf, reportId: 0 });
+          return Array.from(new Uint8Array(buf));
+        };
+        mock.start = function (axes, buttons) {
+          if (mock.timer) clearInterval(mock.timer);
+          mock.timer = setInterval(function () { mock.send(axes, buttons); }, 12);
+          mock.send(axes, buttons);
+        };
+        mock.disconnect = function () {
+          if (mock.timer) { clearInterval(mock.timer); mock.timer = 0; }
+          if (mock.devListeners.disconnect) mock.devListeners.disconnect({ device: dev });
+          if (mock.hidListeners.disconnect) mock.hidListeners.disconnect({ device: dev });
+        };
+        const hid = {
+          getDevices: function () { return Promise.resolve([]); },
+          requestDevice: function () { mock.requests++; return Promise.resolve([dev]); },
+          addEventListener: function (ev, cb) { mock.hidListeners[ev] = cb; }
+        };
+        try { Object.defineProperty(navigator, 'hid', { configurable: true, value: hid }); }
+        catch (e) { navigator.hid = hid; }
+        /* Конфликтующий Gamepad (как Gamepad API, видящий тот же пульт/джойстик):
+         * включается сценарием через window.__conflictGamepadOn. */
+        try {
+          const pad = {
+            index: 0, id: 'Conflicting Gamepad (mock)', connected: true,
+            axes: [0.9, -0.9, 0.9, -0.9, 0.8, -0.8, 0.8, -0.8],
+            buttons: [{ pressed: false, value: 0 }, { pressed: false, value: 0 }]
+          };
+          window.__conflictGamepadOn = false;
+          Object.defineProperty(navigator, 'getGamepads', {
+            configurable: true,
+            value: function () { return window.__conflictGamepadOn ? [pad] : []; }
+          });
+        } catch (e) {}
+        window.__pocketHid = mock;
+      })();`;
+      const r = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+      injectedPocketHidId = r.identifier;
+    } else if (!on && injectedPocketHidId) {
+      try { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: injectedPocketHidId }); } catch (e) {}
+      injectedPocketHidId = null;
+    }
+  }
   async function setNoHidInjection(on) {
     if (on && !injectedNoHidId) {
       const r = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -652,6 +748,9 @@ async function main() {
       const f2 = await cdp.eval(`window.Module._mt_web_frame_count()`);
       const t2 = Date.now();
       sc.framesMeasured = { frames: f2 - f1, ms: t2 - t1, fps: +(((f2 - f1) / ((t2 - t1) / 1000)).toFixed(1)) };
+      sc.ui = await getUi();
+      check('race_ring: UI синхронизирован с загруженным уровнем (каталог: bando=0, race_ring=1)',
+        sc.ui && sc.ui.levelId === 1 && sc.ui.levelCursor === 1, sc.ui);
       sc.snapAfter = await cdp.eval(`window.__e2e.snapshot()`);
       sc.shotPage = await screenshot('race_ring-full', false);
       sc.shotCanvas = await screenshot('race_ring-canvas', true);
@@ -681,6 +780,9 @@ async function main() {
     check('bando: уровень загружен', !!(w.snap && w.snap.info && w.snap.info.loaded), w.snap && w.snap.info);
     if (w.outcome === 'running') {
       await sleep(2000);
+      sc.ui = await getUi();
+      check('bando: UI синхронизирован с загруженным уровнем (каталог: bando=0)',
+        sc.ui && sc.ui.levelId === 0 && sc.ui.levelCursor === 0, sc.ui);
       sc.snapAfter = await cdp.eval(`window.__e2e.snapshot()`);
       sc.shotPage = await screenshot('bando-full', false);
       sc.shotCanvas = await screenshot('bando-canvas', true);
@@ -704,6 +806,9 @@ async function main() {
     check('preset: пресет 7" long-range принят', w.outcome === 'running' && /preset loaded: presets\/drone_7_longrange\.json/.test(log), { outcome: sc.outcome, log });
     if (w.outcome === 'running') {
       await sleep(1000);
+      sc.ui = await getUi();
+      check('preset: UI синхронизирован с загруженным пресетом 7" long-range (каталог: 3"=0, 5_freestyle=1, 5_racing=2, 7_lr=3, 7_racing=4)',
+        sc.ui && sc.ui.dronePresetId === 3 && sc.ui.presetCursor === 3, sc.ui);
       sc.shotCanvas = await screenshot('preset_longrange-canvas', true);
     }
     sc.events = await eventsSummary(mark);
@@ -1415,6 +1520,171 @@ async function main() {
       await setMockHidInjection(false);
     }
   })();
+
+  /* Scenario 15: T-250 полётный паритет WebHID (Pocket 19 Б, reportId=0,
+   * 24 кнопки + 8 осей 0..2047) при конфликтующем Gamepad API: стики и
+   * направления AETR, AUX1..4 на FC, ARM на старте, stick_mode Mode 4. */
+  const near = (v, w, tol) => typeof v === 'number' && Math.abs(v - w) <= tol;
+  await setPocketMockInjection(true);
+  let flightParityOk = false;
+  try {
+    {
+      const sc = { name: 'flight_parity_pocket', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
+      scenarios.push(sc);
+      await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
+      const mark = cdp.mark();
+      await cdp.send('Page.navigate', { url: sc.url });
+      const w = await waitApp();
+      sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+      if (w.outcome === 'running') {
+        await cdp.eval(`window.__conflictGamepadOn = true;`);
+        await clickElement('#btn-hid');
+        await sleep(350);
+        /* ARM (AUX1 = ось 4) высокий с первого отчёта: свежий полёт должен
+         * вооружиться, а конфликтующий Gamepad не перебивает WebHID. */
+        await cdp.eval(`window.__pocketHid.start([1024,1024,0,1024,2047,0,0,0], 0)`);
+        await sleep(1800);
+        const armStart = { ui: await getUi(), hid: await getHid() };
+        sc.armStart = armStart;
+        check('полёт Pocket: WebHID backend 3, ARM/AUX1 high на старте вооружает FC',
+          armStart.hid && armStart.hid.inputSource === 3 && armStart.hid.backend === 3 &&
+          armStart.ui && armStart.ui.armed === 1 && armStart.hid.fcRcUs &&
+          armStart.hid.fcRcUs[4] > 1900, armStart);
+
+        const sendAxes = async (axes, btn, waitMs) => {
+          await cdp.eval(`window.__pocketHid.start(${JSON.stringify(axes)}, ${btn || 0});`);
+          await sleep(waitMs || 260);
+          return await getHid();
+        };
+        const neutral = [1024, 1024, 0, 1024, 0, 0, 0, 0];
+        let h = await sendAxes(neutral, 0, 500);
+        sc.neutral = h;
+        check('полёт Pocket (Gamepad конфликтует): нейтраль идёт с WebHID, не с Gamepad',
+          h && h.inputSource === 3 && h.fcRcUs &&
+          near(h.fcRcUs[0], 1500, 25) && near(h.fcRcUs[1], 1500, 25) &&
+          near(h.fcRcUs[2], 1000, 25) && near(h.fcRcUs[3], 1500, 25) &&
+          near(h.ch[0], 0, 0.05) && near(h.ch[1], 0, 0.05), h);
+
+        h = await sendAxes([2047, 1024, 0, 1024, 0, 0, 0, 0], 0);
+        check('полёт Pocket: roll (ось 0 вправо) -> FC roll высокий, остальные нейтральны',
+          near(h.fcRcUs[0], 2000, 30) && near(h.fcRcUs[1], 1500, 30) &&
+          near(h.fcRcUs[2], 1000, 30) && near(h.fcRcUs[3], 1500, 30), h.fcRcUs);
+        h = await sendAxes([1024, 2047, 0, 1024, 0, 0, 0, 0], 0);
+        check('полёт Pocket: pitch (ось 1 вверх) -> FC pitch высокий',
+          near(h.fcRcUs[0], 1500, 30) && near(h.fcRcUs[1], 2000, 30) &&
+          near(h.fcRcUs[2], 1000, 30) && near(h.fcRcUs[3], 1500, 30), h.fcRcUs);
+        h = await sendAxes([1024, 1024, 2047, 1024, 0, 0, 0, 0], 0);
+        check('полёт Pocket: throttle (ось 2 вверх) -> FC throttle высокий',
+          near(h.fcRcUs[0], 1500, 30) && near(h.fcRcUs[1], 1500, 30) &&
+          near(h.fcRcUs[2], 2000, 30) && near(h.fcRcUs[3], 1500, 30), h.fcRcUs);
+        h = await sendAxes([1024, 1024, 0, 2047, 0, 0, 0, 0], 0);
+        check('полёт Pocket: yaw (ось 3 вправо) -> FC yaw высокий',
+          near(h.fcRcUs[0], 1500, 30) && near(h.fcRcUs[1], 1500, 30) &&
+          near(h.fcRcUs[2], 1000, 30) && near(h.fcRcUs[3], 2000, 30), h.fcRcUs);
+
+        h = await sendAxes([1024, 1024, 0, 1024, 0, 2047, 0, 0], 0);
+        check('полёт Pocket: AUX2 (ось 5) доходит до FC, AUX1/AUX3/AUX4 low',
+          h.fcRcUs && near(h.fcRcUs[5], 2000, 30) && near(h.fcRcUs[4], 1000, 30) &&
+          near(h.fcRcUs[6], 1000, 30) && near(h.fcRcUs[7], 1000, 30), h.fcRcUs);
+        h = await sendAxes([1024, 1024, 0, 1024, 0, 0, 2047, 2047], 0);
+        check('полёт Pocket: AUX3/AUX4 (оси 6/7) доходят до FC',
+          h.fcRcUs && near(h.fcRcUs[6], 2000, 30) && near(h.fcRcUs[7], 2000, 30), h.fcRcUs);
+
+        /* Stick mode 4 (mode=3): roll уходит в FC yaw-позицию — ветка была
+         * только в desktop; web должен паритетно переставлять rc_us[0]<->[2]. */
+        await navigateWithStorage(sc.url, {
+          'fuckpv.ui.v1': JSON.stringify({ format_version: 1, stick_mode: 3 })
+        });
+        await waitApp();
+        await clickElement('#btn-hid');
+        await sleep(350);
+        await cdp.eval(`window.__pocketHid.start([2047,1024,0,1024,0,0,0,0], 0)`);
+        await sleep(500);
+        const mode4 = { ui: await getUi(), hid: await getHid() };
+        sc.mode4 = mode4;
+        check('полёт Pocket: stick_mode Mode 4 (mode=3) переставляет roll/yaw паритетно desktop',
+          mode4.hid && mode4.hid.fcRcUs &&
+          near(mode4.hid.fcRcUs[0], 1500, 30) && near(mode4.hid.fcRcUs[1], 1500, 30) &&
+          near(mode4.hid.fcRcUs[2], 1000, 30) && near(mode4.hid.fcRcUs[3], 2000, 30), mode4.hid.fcRcUs);
+        sc.events = await eventsSummary(mark);
+        flightParityOk = true;
+      } else {
+        check('полёт Pocket: сцена запущена', false, { error: w.snap && w.snap.errorText });
+        check('полёт Pocket: WebHID backend 3, ARM/AUX1 high на старте вооружает FC', false);
+        check('полёт Pocket (Gamepad конфликтует): нейтраль идёт с WebHID, не с Gamepad', false);
+        check('полёт Pocket: roll (ось 0 вправо) -> FC roll высокий, остальные нейтральны', false);
+        check('полёт Pocket: pitch (ось 1 вверх) -> FC pitch высокий', false);
+        check('полёт Pocket: throttle (ось 2 вверх) -> FC throttle высокий', false);
+        check('полёт Pocket: yaw (ось 3 вправо) -> FC yaw высокий', false);
+        check('полёт Pocket: AUX2 (ось 5) доходит до FC, AUX1/AUX3/AUX4 low', false);
+        check('полёт Pocket: AUX3/AUX4 (оси 6/7) доходят до FC', false);
+        check('полёт Pocket: stick_mode Mode 4 (mode=3) переставляет roll/yaw паритетно desktop', false);
+      }
+    }
+
+    /* Scenario 16: T-250 старый fuckpv.calibration.v1 без layout_override
+     * (switch_count=1, ARM на button0), калибровка+инверсия применяются в
+     * полёте, оси 4..7 аддитивно дают AUX1..4. */
+    {
+      const sc = { name: 'legacy_profile_flight', url: baseUrl + '?level=levels/race_ring/race_ring.mtlvl' };
+      scenarios.push(sc);
+      const legacy = {
+        $schema: 'urn:fuckpv:schema:input_profile:v1',
+        format_version: 1,
+        profile: {
+          name: 'legacy-pocket', backend: 'auto',
+          match: { vendor_id: 0, product_id: 0, usage_page: 0, usage: 0, report_id: 0, report_size: 0 },
+          report: { report_id: 0, report_size: 0, prefer_descriptor: true },
+          poll_hz: 1000, channel_map: 'AETR', channel_count: 16, switch_count: 1,
+          failsafe_timeout_ms: 250, failsafe_hold_aux: false, failsafe_throttle: 0,
+          channels: [
+            { channel: 0, role: 'roll', src_axis: 0, min: 0, center: 1024, max: 2047,
+              invert: false, deadband: 0, expo: 0, rate: 1, trim: 0 },
+            { channel: 1, role: 'pitch', src_axis: 1, min: 0, center: 1024, max: 2047,
+              invert: true, deadband: 0, expo: 0, rate: 1, trim: 0 },
+            { channel: 2, role: 'throttle', src_axis: 2, min: 0, center: 1024, max: 2047,
+              invert: false, deadband: 0, expo: 0, rate: 1, trim: 0 },
+            { channel: 3, role: 'yaw', src_axis: 3, min: 0, center: 1024, max: 2047,
+              invert: false, deadband: 0, expo: 0, rate: 1, trim: 0 }
+          ],
+          switches: [{ name: 'arm', source: 'button', index: 0, positions: 2,
+            threshold_milli: [0, 500], aux_channel: 0, flags: 0 }]
+        }
+      };
+      const mark = cdp.mark();
+      await navigateWithStorage(sc.url, {
+        'fuckpv.calibration.v1': JSON.stringify(legacy)
+      });
+      const w = await waitApp();
+      sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+      if (w.outcome === 'running') {
+        await clickElement('#btn-hid');
+        await sleep(350);
+        /* Центр roll/yaw (1024 -> 1500), pitch вверх (2047 -> invert -> 1000),
+         * AUX1..4 (оси 4..7) high: проверяем калибровку, инверсию и auto-AUX.
+         * Без предельного roll/pitch на низком газе, чтобы не спровоцировать
+         * крэш и штатное снятие ARM (arm_lock после crash/respawn). */
+        await cdp.eval(`window.__pocketHid.start([1024,2047,0,1024,2047,2047,2047,2047], 0)`);
+        await sleep(1800);
+        const h = await getHid();
+        const ui = await getUi();
+        sc.legacy = { hid: h, ui, calKey: await cdp.eval(`localStorage.getItem('fuckpv.calibration.v1')`) };
+        check('старый профиль: загрузка без layout_override, калибровка/invert и auto-AUX в полёте',
+          h && h.inputSource === 3 && h.fcRcUs &&
+          near(h.fcRcUs[0], 1500, 30) && near(h.fcRcUs[1], 1000, 30) &&
+          near(h.fcRcUs[2], 1000, 30) && near(h.fcRcUs[3], 1500, 30) &&
+          near(h.fcRcUs[4], 2000, 30) && near(h.fcRcUs[5], 2000, 30) &&
+          near(h.fcRcUs[6], 2000, 30) && near(h.fcRcUs[7], 2000, 30) &&
+          ui && ui.armed === 1, sc.legacy);
+        sc.events = await eventsSummary(mark);
+      } else {
+        check('старый профиль: загрузка без layout_override, калибровка/invert и auto-AUX в полёте', false,
+          { error: w.snap && w.snap.errorText });
+      }
+    }
+  } finally {
+    await setPocketMockInjection(false);
+  }
 
   /* Scenario 14: T-250 экран PID/рейтов (desktop-паритет в web), клик по верхней
    * вкладке не меняет настройки, dirty/apply/discard/reset/refresh/confirm. */
