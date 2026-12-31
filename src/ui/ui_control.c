@@ -106,9 +106,11 @@ static const char *field_title_key(int field) {
  * 18 полей; остальные allowlist-параметры (d_min, TPA, AG, FF, фильтры,
  * моторные концы) читаются/применяются сервисом T-218 и редактируются вне
  * минимального UI-потока; общие/скрытые параметры ADR-046 §5 не входят. */
-/* T-250: порядок строк — по осям (ROLL P/I/D/F, PITCH ..., YAW ..., затем
- * ROLL RC RATE/RATE, PITCH ..., YAW ...), чтобы имена читались понятно. */
-static const int g_ctrl_fields[] = {0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 15, 18, 16, 19, 17, 20};
+/* T-250: понятные имена строк сохраняем, но порядок полей оставляем как в
+ * T-219: сценарий drone-control и привычная навигация завязаны на field=1
+ * (P pitch) в строке 5 и field=0 в строке 4. Группировка по параметрам
+ * (P roll/pitch/yaw, I ..., D ..., F ..., затем рейты) остаётся читаемой. */
+static const int g_ctrl_fields[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20};
 #define UI_CTRL_FIELD_ROWS ((int)(sizeof(g_ctrl_fields) / sizeof(g_ctrl_fields[0])))
 
 static int ctrl_field_for_row(uint16_t row) {

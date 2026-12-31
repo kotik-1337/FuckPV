@@ -1511,10 +1511,17 @@ async function main() {
       refreshed && refreshed.controlDirty === 0 && refreshed.controlField0 === savedF0,
       refreshed);
 
-    /* Dirty + BACK: подтверждение выхода, отмена остаётся на экране PID. */
+    /* T-219: dirty + BACK в подэкране возвращает на DRONE/VTX, сохраняя dirty;
+     * BACK из настроек открывает подтверждение выхода kind=2, отмена остаётся. */
     await tapKey('ArrowDown', 'ArrowDown', 40); /* row3 -> row4 */
     await tapKey('ArrowRight', 'ArrowRight', 39);
     await sleep(100);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(150);
+    const pidBackUi = await getUi();
+    check('PID: BACK при dirty возвращает SETTINGS DRONE/VTX, сохраняя dirty',
+      pidBackUi && pidBackUi.screen === 8 && pidBackUi.tab === 3 &&
+      pidBackUi.controlScreen === 0 && pidBackUi.controlDirty === 1, pidBackUi);
     await tapKey('Escape', 'Escape', 27);
     await sleep(150);
     const confirmUi = await getUi();
@@ -1522,12 +1529,15 @@ async function main() {
     await sleep(150);
     const cancelUi = await getUi();
     sc.confirm = { confirmUi, cancelUi };
-    check('PID: BACK при dirty открывает подтверждение, отмена остаётся на экране PID',
-      confirmUi && confirmUi.controlScreen === 1 && confirmUi.controlDirty === 1 &&
-      cancelUi && cancelUi.controlScreen === 1, sc.confirm);
+    check('PID: выход из настроек при dirty открывает подтверждение, отмена не выходит',
+      confirmUi && confirmUi.screen === 8 && confirmUi.tab === 3 &&
+      cancelUi && cancelUi.screen === 8 && cancelUi.tab === 3 &&
+      cancelUi.controlScreen === 0, sc.confirm);
 
-    /* DISCARD (row1) и выход из экрана PID -> SETTINGS DRONE/VTX. */
-    for (let i = 0; i < 3; i++) await tapKey('ArrowUp', 'ArrowUp', 40); /* row4 -> row1 */
+    /* Открыть PID (фокус на row6), DISCARD (row1) и выход из экрана PID. */
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(150);
+    await tapKey('ArrowDown', 'ArrowDown', 40); /* row0 -> row1 */
     await tapKey('Enter', 'Enter', 13); /* row1 discard */
     await sleep(150);
     await tapKey('Escape', 'Escape', 27);
@@ -1536,7 +1546,7 @@ async function main() {
     sc.backSettings = backSettings;
     check('PID: выход из экрана PID возвращает SETTINGS DRONE/VTX',
       backSettings && backSettings.screen === 8 && backSettings.tab === 3 &&
-      backSettings.controlScreen === 0, backSettings);
+      backSettings.controlScreen === 0 && backSettings.controlDirty === 0, backSettings);
 
     /* Клик по верхней вкладке SETTINGS: переключает только вкладку, экран/настройки не меняет. */
     await clickCanvasAt(285, 58);
