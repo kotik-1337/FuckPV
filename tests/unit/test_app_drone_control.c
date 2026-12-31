@@ -1,4 +1,4 @@
-﻿/* test_app_drone_control.c вЂ” T-218/ADR-047: per-drone РїСЂРѕС„РёР»СЊ СѓРїСЂР°РІР»РµРЅРёСЏ BF 4.5.1. */
+/* test_app_drone_control.c — T-218/ADR-047: per-drone профиль управления BF 4.5.1. */
 #include "app_drone_control.h"
 
 #include "fc_parity.h"
@@ -134,7 +134,7 @@ static void test_default_profiles(const char *presets_dir) {
         chk(strcmp(loaded.drone_id, cases[i].id) == 0, "shipped profile drone_id");
         chk(strcmp(loaded.source, "preset") == 0, "shipped profile source=preset");
         chk(warn[0] == '\0', "shipped profile no unknown keys");
-        /* РЎРёРЅС…СЂРѕРЅРЅРѕСЃС‚СЊ СЃ fc_parity_default_for_class (С„Р°РєС‚РёС‡РµСЃРєРёРµ Р·РЅР°С‡РµРЅРёСЏ). */
+        /* Синхронность с fc_parity_default_for_class (фактические значения). */
         fp = fc_parity_default_for_class(cases[i].cls);
         memset(&bc, 0, sizeof(bc));
         memcpy(&bc, &fp, sizeof(bc) < sizeof(fp) ? sizeof(bc) : sizeof(fp));
@@ -221,7 +221,7 @@ static void test_roundtrip_allowlist(void) {
     chk(app_drone_control_to_json(&q, json2, sizeof(json2), &len2, 1) == 0 &&
             len == len2 && memcmp(json, json2, len) == 0,
         "canonical JSON stable");
-    /* Р“СЂР°РЅРёС†С‹: РјРёРЅРёРјР°Р»СЊРЅС‹Рµ/РјР°РєСЃРёРјР°Р»СЊРЅС‹Рµ Р·РЅР°С‡РµРЅРёСЏ РїСЂРѕС…РѕРґСЏС‚ РІР°Р»РёРґР°С†РёСЋ. */
+    /* Границы: минимальные/максимальные значения проходят валидацию. */
     p.rate_limit[0] = 200;
     p.rate_limit[1] = 1998;
     p.d[0] = 255;
@@ -273,7 +273,7 @@ static void test_storage(const char *root, const char *presets_dir) {
     }
     chk(read_text(path, copy, sizeof(copy)) > 0 && strstr(copy, "\"p\": [55, 38, 58]") != NULL,
         "new file has updated value");
-    /* РџРѕРІСЂРµР¶РґС‘РЅРЅС‹Р№/РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‰РёР№ С„Р°Р№Р». */
+    /* Повреждённый/отсутствующий файл. */
     write_text(path, "{broken");
     app_drone_control_default_for_drone_id("user_drone", &def);
     q = def;
@@ -285,7 +285,7 @@ static void test_storage(const char *root, const char *presets_dir) {
         "missing file rejected");
     chk(app_drone_control_user_path(root, "../evil", path, sizeof(path)) != 0,
         "unsafe drone_id path rejected");
-    /* load_for_drone: РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєРёР№ -> РїРѕСЃС‚Р°РІР»СЏРµРјС‹Р№ -> РґРµС„РѕР»С‚ РєР»Р°СЃСЃР°. */
+    /* load_for_drone: пользовательский -> поставляемый -> дефолт класса. */
     {
         char userpath[1200];
         app_drone_control_profile up, sp, dp;
@@ -456,7 +456,7 @@ static void test_bf_apply(void) {
     chk(fc != NULL, "fc_create ok");
     if (!fc)
         return;
-    /* readback СЃРѕРІРїР°РґР°РµС‚ СЃ РїРѕСЃС‚Р°РІР»СЏРµРјС‹Рј РґРµС„РѕР»С‚РѕРј 5" */
+    /* readback совпадает с поставляемым дефолтом 5" */
     chk(app_drone_control_read_from_fc(fc, &def, err, sizeof(err)) == 0, "read_from_fc ok");
     snprintf(def.drone_id, sizeof(def.drone_id), "%s", "drone_5_freestyle");
     snprintf(def.name, sizeof(def.name), "%s", "5\" Freestyle");
@@ -471,7 +471,7 @@ static void test_bf_apply(void) {
     fill_profile_diff(&mod);
     snprintf(mod.drone_id, sizeof(mod.drone_id), "drone_5_freestyle");
     chk(fc_control_read(fc, &old_cfg) == 0, "read old cfg");
-    /* 1) live-apply + readback + СЃРѕС…СЂР°РЅРµРЅРёРµ NVM. */
+    /* 1) live-apply + readback + сохранение NVM. */
     rc = app_drone_control_apply_to_fc(fc, &mod, 1, &rolled, err, sizeof(err));
     chk(rc == 0 && rolled == 0, "live apply ok");
     chk(app_drone_control_read_from_fc(fc, &readback, err, sizeof(err)) == 0, "readback after apply");
@@ -480,7 +480,7 @@ static void test_bf_apply(void) {
     chk(cur_cfg.rc_rate[0] > 8.5f && cur_cfg.pid_p[0] > 43.5f && cur_cfg.pid_p[0] < 44.5f &&
             cur_cfg.tpa_rate_pct > 30.5f && cur_cfg.tpa_rate_pct < 31.5f,
         "PG contains applied allowlist values");
-    /* РћР±С‰РёРµ PG РЅРµ РјРµРЅСЏСЋС‚СЃСЏ (RC-РЅР°СЃС‚СЂРѕР№РєРё/С†РµРЅС‚СЂ/mincheck/smoothing). */
+    /* Общие PG не меняются (RC-настройки/центр/mincheck/smoothing). */
     chk(old_cfg.rc_center_us == cur_cfg.rc_center_us &&
             old_cfg.mincheck_us == cur_cfg.mincheck_us &&
             old_cfg.rc_smoothing_mode == cur_cfg.rc_smoothing_mode &&
@@ -492,10 +492,10 @@ static void test_bf_apply(void) {
             old_cfg.rc_deadband_us == cur_cfg.rc_deadband_us &&
             old_cfg.rc_trim_us[0] == cur_cfg.rc_trim_us[0],
         "shared RC PG unchanged after apply");
-    /* 2) РџРѕРІС‚РѕСЂРЅРѕРµ РїСЂРёРјРµРЅРµРЅРёРµ РёРґРµРјРїРѕС‚РµРЅС‚РЅРѕ (no-op). */
+    /* 2) Повторное применение идемпотентно (no-op). */
     chk(app_drone_control_apply_to_fc(fc, &mod, 0, &rolled, err, sizeof(err)) == 0,
         "idempotent apply");
-    /* 3) РћС‚РєР°С‚ РїСЂРё readback mismatch (С‚РµСЃС‚РѕРІС‹Р№ С…СѓРє). */
+    /* 3) Откат при readback mismatch (тестовый хук). */
     {
         app_drone_control_profile mod2;
         bf_host_parity_cfg before;
@@ -510,7 +510,7 @@ static void test_bf_apply(void) {
             "rollback restores previous profile");
         (void)before;
     }
-    /* 4) ARM/РїРѕР»С‘С‚: РёР·РјРµРЅРµРЅРёРµ Р·Р°РїСЂРµС‰РµРЅРѕ СЃ РїРѕРЅСЏС‚РЅРѕР№ РѕС€РёР±РєРѕР№, PG РЅРµ РјРµРЅСЏРµС‚СЃСЏ. */
+    /* 4) ARM/полёт: изменение запрещено с понятной ошибкой, PG не меняется. */
     {
         app_drone_control_profile mod3;
         int r3;
@@ -525,7 +525,7 @@ static void test_bf_apply(void) {
         chk(fc_control_read(fc, &cur_cfg) == 0 && app_drone_control_cfg_matches(&mod, &cur_cfg),
             "PG unchanged after denied ARM apply");
     }
-    /* 5) РЎРѕСЃС‚РѕСЏРЅРёРµ dirty/commit СЃРµСЂРІРёСЃР° (API T-219). */
+    /* 5) Состояние dirty/commit сервиса (API T-219). */
     {
         app_drone_control_state st;
         app_drone_control_profile draft;
@@ -539,12 +539,12 @@ static void test_bf_apply(void) {
         app_drone_control_discard_dirty(&st);
         chk(st.dirty == 0 && st.draft.p[0] == mod.p[0], "discard dirty");
         app_drone_control_mark_dirty(&st, &draft);
-        /* ARM -> commit РѕС‚РєР»РѕРЅС‘РЅ, dirty СЃРѕС…СЂР°РЅСЏРµС‚СЃСЏ */
+        /* ARM -> commit отклонён, dirty сохраняется */
         chk(app_drone_control_commit_fc(&st, fc, 0, err, sizeof(err)) == -2 && st.dirty == 1,
             "commit denied in ARM keeps dirty");
     }
     fc_destroy(fc);
-    /* РћС‚РґРµР»СЊРЅС‹Р№ FC РґР»СЏ СѓСЃРїРµС€РЅРѕРіРѕ commit (disarm). */
+    /* Отдельный FC для успешного commit (disarm). */
     {
         fc_config cfg2 = make_cfg();
         fc_ctx *fc2 = fc_create(&cfg2, NULL);

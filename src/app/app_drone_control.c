@@ -1,4 +1,4 @@
-﻿/* app_drone_control.c вЂ” T-218/ADR-047: per-drone РїСЂРѕС„РёР»СЊ СѓРїСЂР°РІР»РµРЅРёСЏ BF 4.5.1. */
+/* app_drone_control.c — T-218/ADR-047: per-drone профиль управления BF 4.5.1. */
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -243,7 +243,7 @@ static int jobj_begin(const char *obj, const char *end, jobj_it *it) {
     return 0;
 }
 
-/* 1 вЂ” member, 0 вЂ” РєРѕРЅРµС† РѕР±СЉРµРєС‚Р°, -1 вЂ” РѕС€РёР±РєР°. */
+/* 1 — member, 0 — конец объекта, -1 — ошибка. */
 static int jobj_next(jobj_it *it, char *key, size_t keycap, const char **vs, const char **ve) {
     const char *p = js_skip_ws(it->p, it->end);
     if (p >= it->end)
@@ -1011,7 +1011,7 @@ int app_drone_control_parse_json(const char *json, size_t len, app_drone_control
         set_err(err, err_cap, "profile JSON: syntax error");
         return -1;
     }
-    /* format_version РѕР±СЏР·Р°С‚РµР»РµРЅ Рё РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ 1 (РЅРµРёР·РІРµСЃС‚РЅР°СЏ РјР°Р¶РѕСЂРЅР°СЏ -> РѕС‚РєР°Р·). */
+    /* format_version обязателен и должен быть 1 (неизвестная мажорная -> отказ). */
     if (!find_member_in(top, top_end, "format_version", &vs, &ve) ||
         !span_int(vs, ve, &fv)) {
         set_err(err, err_cap, "profile JSON: format_version required");
@@ -1023,7 +1023,7 @@ int app_drone_control_parse_json(const char *json, size_t len, app_drone_control
         return -1;
     }
     (void)have_fv;
-    /* РњРµС‚Р°РґР°РЅРЅС‹Рµ + РєР»Р°СЃСЃ РґР»СЏ РґРµС„РѕР»С‚РѕРІ РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‰РёС… РїРѕР»РµР№. */
+    /* Метаданные + класс для дефолтов отсутствующих полей. */
     memset(&p, 0, sizeof(p));
     {
         char did[APP_DRONE_CONTROL_ID_MAX] = "";
@@ -1039,7 +1039,7 @@ int app_drone_control_parse_json(const char *json, size_t len, app_drone_control
             app_drone_control_class_for_drone_id(did, cls), did[0] ? did : NULL, nm[0] ? nm : NULL,
             &p);
         if (!did[0]) {
-            /* РґРѕРїСѓСЃРєР°РµРј РѕС‚СЃСѓС‚СЃС‚РІРёРµ drone_id С‚РѕР»СЊРєРѕ РµСЃР»Рё РѕРЅ Р·Р°РґР°РЅ РјРµС‚Р°РґР°РЅРЅС‹РјРё РІС‹С€Рµ */
+            /* допускаем отсутствие drone_id только если он задан метаданными выше */
         }
     }
     if (find_member_in(top, top_end, "drone_id", &vs, &ve)) {
@@ -1082,7 +1082,7 @@ int app_drone_control_parse_json(const char *json, size_t len, app_drone_control
     if (find_member_in(top, top_end, "motor", &vs, &ve) &&
         parse_motor(vs, ve, &p, warn, warn_cap, err, err_cap) != 0)
         return -1;
-    /* РќРµРёР·РІРµСЃС‚РЅС‹Рµ РєР»СЋС‡Рё РІРµСЂС…РЅРµРіРѕ СѓСЂРѕРІРЅСЏ -> РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ. */
+    /* Неизвестные ключи верхнего уровня -> предупреждение. */
     {
         static const char *known[] = {"$schema", "format_version", "drone_id", "name",
                                       "class", "source", "profile_version", "notes",
@@ -1604,7 +1604,7 @@ int app_drone_control_apply_to_fc(struct fc_ctx *fc, const app_drone_control_pro
     if (app_drone_control_validate(p, err, err_cap) != 0)
         return -1;
     if (fc_control_is_armed(fc)) {
-        set_err(err, err_cap, "ARM/flight: РёР·РјРµРЅРµРЅРёРµ PID/СЂРµР№С‚РѕРІ/С„РёР»СЊС‚СЂРѕРІ Р·Р°РїСЂРµС‰РµРЅРѕ");
+        set_err(err, err_cap, "ARM/flight: изменение PID/рейтов/фильтров запрещено");
         return -2;
     }
     if (fc_control_read(fc, &old_cfg) != 0 || app_drone_control_to_cfg(p, &new_cfg) != 0) {
@@ -1615,7 +1615,7 @@ int app_drone_control_apply_to_fc(struct fc_ctx *fc, const app_drone_control_pro
         return 0;
     rc = fc_control_apply(fc, &new_cfg);
     if (rc == -2) {
-        set_err(err, err_cap, "ARM/flight: РёР·РјРµРЅРµРЅРёРµ PID/СЂРµР№С‚РѕРІ/С„РёР»СЊС‚СЂРѕРІ Р·Р°РїСЂРµС‰РµРЅРѕ");
+        set_err(err, err_cap, "ARM/flight: изменение PID/рейтов/фильтров запрещено");
         return -2;
     }
     if (rc != 0) {
