@@ -467,6 +467,65 @@ static hid_raw_sample make_raw(int32_t a0, int32_t a1, int32_t a2, int32_t a3) {
     return r;
 }
 
+/* T-250: переключение источника web (keyboard fallback -> WebHID) не должно
+ * отдавать ложный failsafe-сэмпл с AUX1=0 при переоткрытии, иначе Betaflight
+ * снимает ARM/ставит arm_latch. Hold сохраняется только по явному запросу. */
+static void test_t250_reopen_preserves_hold(void) {
+    hid_profile p;
+    hid_report_layout layout;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    int i;
+
+    hid__default_profile(&p);
+    hid__default_layout(&layout);
+    p.layout = layout;
+    p.failsafe_timeout_ms = 50u;
+    p.failsafe_hold_aux = 0u;
+
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047; /* AUX1/ARM high */
+    r.tick_hint = 50000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(50000u, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    /* Без preserve обычное переоткрытие даёт failsafe с AUX=0 (как раньше). */
+    CHECK(open_replay() == 0);
+    CHECK(hid_tick_begin(50001u, &s) == 0);
+    CHECK((s.flags & HID_TICK_FAILSAFE) != 0u);
+    CHECK(feq(s.ch[4], 0.0f, 1e-6f));
+
+    /* С preserve_hold следующий успешный open удерживает последний сэмпл. */
+    CHECK(hid_close() == 0);
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047;
+    r.tick_hint = 60000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(60000u, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    CHECK(hid_close() == 0);
+    hid__preserve_hold_next_open(1);
+    CHECK(open_replay() == 0);
+    CHECK(hid_tick_begin(60001u, &s) == 0);
+    CHECK(s.flags == (uint8_t)(HID_TICK_VALID | HID_TICK_HOLD));
+    CHECK(s.ch[4] > 0.9f);
+    /* По истечении 400 тиков hold снова штатный failsafe. */
+    for (i = 2; i <= 402; i++) {
+        CHECK(hid_tick_begin((mt_tick_t)(60000u + i), &s) == 0);
+        if ((s.flags & HID_TICK_FAILSAFE) != 0u)
+            break;
+    }
+    CHECK((s.flags & HID_TICK_FAILSAFE) != 0u);
+    CHECK(hid_close() == 0);
+    hid_shutdown();
+}
+
 /* T-250: универсальный auto-маппинг AUX/ARM для разных mock-раскладок. */
 static void test_auto_aux_layouts(void) {
     hid_profile p;
@@ -2261,6 +2320,7 @@ int main(void) {
     test_auto_aux_layouts();
     test_auto_aux_additive();
     test_tick_policy();
+    test_t250_reopen_preserves_hold();
     test_calibration();
     test_calibration_all_axes();
     test_t099_calibration_edges_and_mapping();
