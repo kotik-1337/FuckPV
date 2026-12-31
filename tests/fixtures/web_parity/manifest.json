@@ -1,0 +1,94 @@
+{
+  "format_version": 1,
+  "description": "Desktop reference frames for WASM/WebGL1 level parity (449e): rendered by tools/mt_test_frames.c with --camera-profile none --profile clean --no-osd --width 640 --height 360, then downscaled 2x to 320x180 RGB PNG. Compared against web renders via _mt_web_parity_render_cam at 640x360.",
+  "thresholds": {
+    "max_mean_abs_diff": 3.0,
+    "max_outlier16_pct": 2.0
+  },
+  "levels": [
+    {
+      "id": "race_ring",
+      "path": "levels/race_ring/race_ring.mtlvl",
+      "name_contains": "Race Ring",
+      "cameras": [
+        {
+          "name": "start_spawn",
+          "spec": "10.331,1.2,54.105,59.420,0.000,120",
+          "file": "race_ring__start_spawn.png"
+        },
+        {
+          "name": "start_gate",
+          "spec": "0,4.0,62,0.000,-4.000,110",
+          "file": "race_ring__start_gate.png"
+        },
+        {
+          "name": "arena_overview",
+          "spec": "0,28,20,0.000,-55.000,110",
+          "file": "race_ring__arena_overview.png"
+        },
+        {
+          "name": "gate_01_west",
+          "spec": "-22,4,30,-70.000,-4.400,110",
+          "file": "race_ring__gate_01_west.png"
+        },
+        {
+          "name": "warehouse_corner",
+          "spec": "14,6,16,-41.200,-8.000,100",
+          "file": "race_ring__warehouse_corner.png"
+        },
+        {
+          "name": "tower_gate_03",
+          "spec": "20,10,-18,-47.000,-7.900,110",
+          "file": "race_ring__tower_gate_03.png"
+        },
+        {
+          "name": "east_ring",
+          "spec": "60,30,0,-90.000,-35.000,110",
+          "file": "race_ring__east_ring.png"
+        }
+      ]
+    },
+    {
+      "id": "bando",
+      "path": "levels/bando/bando.mtlvl",
+      "name_contains": "Bando",
+      "cameras": [
+        {
+          "name": "start_spawn",
+          "spec": "14,1.6,34,0.000,0.000,120",
+          "file": "bando__start_spawn.png"
+        },
+        {
+          "name": "site_overview",
+          "spec": "20,20,30,30.000,-30.000,110",
+          "file": "bando__site_overview.png"
+        },
+        {
+          "name": "hangar_a",
+          "spec": "0,8,-5,-64.600,-3.900,110",
+          "file": "bando__hangar_a.png"
+        },
+        {
+          "name": "container_maze",
+          "spec": "-10,5,26,-25.500,-4.900,110",
+          "file": "bando__container_maze.png"
+        },
+        {
+          "name": "silo_pipe",
+          "spec": "5,8,0,-14.000,5.000,110",
+          "file": "bando__silo_pipe.png"
+        },
+        {
+          "name": "frame_crane",
+          "spec": "20,12,30,68.200,-8.800,110",
+          "file": "bando__frame_crane.png"
+        },
+        {
+          "name": "arch_view",
+          "spec": "-25,4,18,77.000,-2.000,100",
+          "file": "bando__arch_view.png"
+        }
+      ]
+    }
+  ]
+}
