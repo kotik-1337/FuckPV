@@ -565,6 +565,113 @@ static void test_bf_apply(void) {
     }
 }
 
+static void test_field_step(void) {
+    app_drone_control_profile p, q;
+    int v = 0;
+    app_drone_control_default_for_drone_id("drone_5_freestyle", &p);
+    chk(app_drone_control_field_get(&p, APP_DC_F_PID_P, &v) && v == p.p[0], "field_get pid_p");
+    chk(app_drone_control_field_get(&p, 99, &v) == 0, "field_get invalid");
+    q = p;
+    chk(app_drone_control_field_step(&q, APP_DC_F_PID_P, 1) == 1 && q.p[0] == p.p[0] + 1,
+        "field_step pid_p +1");
+    chk(app_drone_control_field_step(&q, APP_DC_F_PID_P, -1) == 1 && q.p[0] == p.p[0],
+        "field_step pid_p -1");
+    q = p;
+    chk(app_drone_control_field_step(&q, APP_DC_F_RC_RATE, 1) == 1 &&
+            q.rc_rate[0] == p.rc_rate[0] + 1,
+        "field_step rc_rate +1");
+    q = p;
+    (void)app_drone_control_field_step(&q, APP_DC_F_D_MIN, 1);
+    chk(q.d_min[0] <= q.d[0] && app_drone_control_validate(&q, NULL, 0u) == 0,
+        "field_step d_min <= D valid");
+    q = p;
+    q.gyro_lpf_min_hz = 10;
+    chk(app_drone_control_field_step(&q, APP_DC_F_GYRO_LPF_MIN, -1) == 0,
+        "field_step clamps lpf min");
+}
+
+/* T-219: внешнее изменение BF/Configurator (BF wins) + автоснимок из BF. */
+static void test_reconcile_external(const char *root) {
+    fc_config cfg = make_cfg();
+    fc_ctx *fc = fc_create(&cfg, NULL);
+    app_drone_control_profile saved, mod, out, reload;
+    bf_host_parity_cfg cur_cfg;
+    char err[160];
+    char path[1200];
+    int rolled = 0;
+    int external = -1;
+    chk(fc != NULL, "reconcile: fc ok");
+    if (!fc)
+        return;
+    err[0] = '\0';
+    chk(app_drone_control_load_for_drone(NULL, NULL, "drone_5_freestyle", &saved, err,
+                                         sizeof(err), NULL, 0u) == 2,
+        "embedded shipped profile loads (no FS)");
+    chk(strcmp(saved.source, "preset") == 0 && strcmp(saved.drone_id, "drone_5_freestyle") == 0,
+        "embedded shipped profile metadata");
+    chk(app_drone_control_apply_to_fc(fc, &saved, 0, &rolled, err, sizeof(err)) == 0,
+        "reconcile: apply saved ok");
+    chk(app_drone_control_reconcile_fc(fc, &saved, &out, &external, err, sizeof(err)) == 0 &&
+            external == 0,
+        "reconcile: BF == saved");
+    mod = saved;
+    mod.p[1] += 10;
+    chk(app_drone_control_apply_to_fc(fc, &mod, 0, &rolled, err, sizeof(err)) == 0,
+        "reconcile: external PG change");
+    chk(app_drone_control_reconcile_fc(fc, &saved, &out, &external, err, sizeof(err)) == 0 &&
+            external == 1,
+        "reconcile: external BF change detected");
+    chk(out.p[1] == mod.p[1] && strcmp(out.drone_id, "drone_5_freestyle") == 0,
+        "reconcile: BF wins, metadata preserved");
+    snprintf(path, sizeof(path), "%s/reconcile_snap.json", root);
+    remove(path);
+    chk(app_drone_control_save_file(path, &out, 0, err, sizeof(err)) == 0,
+        "reconcile: BF snapshot saved");
+    chk(fc_control_read(fc, &cur_cfg) == 0 &&
+            app_drone_control_load_file(path, &reload, err, sizeof(err), NULL, 0u) == 0 &&
+            app_drone_control_cfg_matches(&reload, &cur_cfg),
+        "reconcile: snapshot updated from BF");
+    chk(app_drone_control_reconcile_fc(fc, &reload, &out, &external, err, sizeof(err)) == 0 &&
+            external == 0,
+        "reconcile: updated snapshot == BF");
+    remove(path);
+    fc_destroy(fc);
+}
+
+/* T-219: переключение всех 5 поставляемых пресетов + неизменность общих PG. */
+static void test_all_presets_switch(void) {
+    static const char *ids[5] = {"drone_3_cinewhoop", "drone_5_freestyle", "drone_5_racing",
+                                 "drone_7_longrange", "drone_7_racing"};
+    fc_config cfg = make_cfg();
+    fc_ctx *fc = fc_create(&cfg, NULL);
+    bf_host_parity_cfg base, cur;
+    char err[160];
+    int rolled = 0;
+    int i;
+    chk(fc != NULL, "presets: fc ok");
+    if (!fc)
+        return;
+    chk(fc_control_read(fc, &base) == 0, "presets: read base shared PG");
+    for (i = 0; i < 5; i++) {
+        app_drone_control_profile p;
+        err[0] = '\0';
+        chk(app_drone_control_load_for_drone(NULL, NULL, ids[i], &p, err, sizeof(err), NULL,
+                                             0u) == 2,
+            "presets: load shipped profile");
+        chk(app_drone_control_apply_to_fc(fc, &p, 1, &rolled, err, sizeof(err)) == 0,
+            "presets: switch live apply");
+        chk(fc_control_read(fc, &cur) == 0 && app_drone_control_cfg_matches(&p, &cur),
+            "presets: readback matches target");
+        chk(cur.rc_center_us == base.rc_center_us && cur.mincheck_us == base.mincheck_us &&
+                cur.rc_smoothing_mode == base.rc_smoothing_mode &&
+                cur.rc_smoothing_auto_factor == base.rc_smoothing_auto_factor &&
+                cur.rc_deadband_us == base.rc_deadband_us &&
+                cur.rc_trim_us[0] == base.rc_trim_us[0],
+            "presets: shared PG unchanged on switch");
+    }
+    fc_destroy(fc);
+}
+
 int main(int argc, char **argv) {
     const char *presets_dir = argc > 1 ? argv[1] : "presets";
     const char *root = "app_drone_control_test_tmp";
@@ -575,7 +682,10 @@ int main(int argc, char **argv) {
     test_storage(root, presets_dir);
     test_migration(root);
     test_web_store();
+    test_field_step();
     test_bf_apply();
+    test_reconcile_external(root);
+    test_all_presets_switch();
     /* cleanup */
     {
         char p[1200];

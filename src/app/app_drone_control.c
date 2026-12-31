@@ -7,6 +7,7 @@
 
 #include "fc_sitl_ext.h"
 #include "fc_parity_bf_defaults.h"
+#include "drone_control_shipped_data.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -1504,6 +1505,27 @@ int app_drone_control_load_for_drone(const char *data_dir, const char *presets_d
         set_err(err, err_cap, lerr);
         app_drone_control_default_for_drone_id(drone_id, out);
         return -1;
+    }
+    /* T-219: встроенные поставляемые профили (WASM/web без файловой системы,
+     * единый источник с presets/control/<id>.json). */
+    {
+        const unsigned char *blob = NULL;
+        size_t blen = 0u;
+        if (app_drone_control_shipped_embedded(drone_id, &blob, &blen) == 0 && blob &&
+            blen > 0u && blen <= 65536u) {
+            char eerr[160];
+            if (app_drone_control_parse_json((const char *)blob, blen, out, eerr, sizeof(eerr),
+                                             warn, warn_cap) == 0) {
+                if (!out->drone_id[0])
+                    snprintf(out->drone_id, sizeof(out->drone_id), "%s", drone_id);
+                return 2;
+            }
+            snprintf(lerr, sizeof(lerr), "embedded shipped profile corrupt: %s",
+                     eerr[0] ? eerr : "parse error");
+            set_err(err, err_cap, lerr);
+            app_drone_control_default_for_drone_id(drone_id, out);
+            return -1;
+        }
     }
     app_drone_control_default_for_drone_id(drone_id, out);
     return 0;

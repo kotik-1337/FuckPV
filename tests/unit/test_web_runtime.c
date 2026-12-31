@@ -321,12 +321,53 @@ static void test_drone_control_key(void) {
         "drone key quota: ошибка записи -> -1");
 }
 
+/* T-219: смена активного дрона/профиля в карте web-хранилища (старт/перезагрузка)
+ * + поставляемый профиль из встроенного источника без файловой системы. */
+static void test_drone_control_switch(void) {
+    app_web_storage_state a, b, c;
+    mem_io io;
+    char err[160];
+    app_drone_control_profile emb;
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    a.drone_count = 2;
+    app_drone_control_default_for_drone_id("drone_5_freestyle", &a.drones[0]);
+    app_drone_control_default_for_drone_id("drone_3_cinewhoop", &a.drones[1]);
+    a.drones[1].p[0] = 55;
+    snprintf(a.active_drone_id, sizeof(a.active_drone_id), "%s", "drone_3_cinewhoop");
+    check(app_web_storage_save_drone_control(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                            sizeof(err)) == 0,
+        "switch: save active 3in");
+    app_web_storage_init(&b);
+    check(app_web_storage_load_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set},
+                                            err, sizeof(err)) == 1,
+        "switch: load key");
+    check(strcmp(b.active_drone_id, "drone_3_cinewhoop") == 0 && b.drone_count == 2 &&
+            b.drones[1].p[0] == 55,
+        "switch: active 3in profile restored after reload");
+    snprintf(b.active_drone_id, sizeof(b.active_drone_id), "%s", "drone_5_freestyle");
+    check(app_web_storage_save_drone_control(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                                            sizeof(err)) == 0,
+        "switch: save active 5in");
+    app_web_storage_init(&c);
+    check(app_web_storage_load_drone_control(&c, &(app_web_storage_io){&io, mem_get, mem_set},
+                                            err, sizeof(err)) == 1 &&
+            strcmp(c.active_drone_id, "drone_5_freestyle") == 0 && c.drone_count == 2,
+        "switch: active 5in restored after second reload");
+    check(app_drone_control_load_for_drone(NULL, NULL, "drone_5_freestyle", &emb, err,
+                                         sizeof(err), NULL, 0u) == 2 &&
+            strcmp(emb.source, "preset") == 0 && app_drone_control_cfg_matches(
+                &emb, &(bf_host_parity_cfg){0}) == 0,
+        "switch: embedded shipped profile loads without FS");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
     test_corrupt();
     test_io_errors();
     test_drone_control_key();
+    test_drone_control_switch();
     test_web_status_contract();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);

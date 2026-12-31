@@ -298,6 +298,7 @@ typedef struct {
     app_drone_control_state drone_control; /* T-218: сервис профилей/применения/dirty */
     int drone_control_started;  /* T-219: первый scene commit прошёл */
     int drone_control_external; /* T-219: BF изменён извне (Configurator/CLI) */
+    int drone_control_nvm_corrupt; /* T-219: NVM-файл повреждён при старте */
     app_levels_list levels; /* T-174: уровни, найденные в levels/ рядом с mt_app */
     app_presets_list presets; /* T-206: пресеты дрона, найденные в presets/ */
     app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
@@ -1440,9 +1441,11 @@ static const scen_key g_keys_drone_control[] = {
     SCEN_KEY_PAIR(148, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(151, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(154, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(157, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(160, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(164, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(169, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(172, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(176, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(180, MT_APP_KEY_BACK),
-    SCEN_KEY_PAIR(185, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(189, MT_APP_KEY_CONFIRM)};
+    SCEN_KEY_PAIR(169, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(172, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(175, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(178, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(182, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(186, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(190, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(195, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(199, MT_APP_KEY_CONFIRM)};
 
 static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
@@ -2246,7 +2249,7 @@ static int scenario_default_frames(app_scenario s) {
     case SCEN_POST_SCREEN:
         return 135;
     case SCEN_DRONE_CONTROL:
-        return 205;
+        return 210;
     case SCEN_HUD_F3:
         return 90;
     case SCEN_VTX_SNR:
@@ -3267,7 +3270,12 @@ static void app_drone_control_save_active_setting(app_ctx *ctx, const char *dron
         return;
     snprintf(ctx->settings.active_drone_id, sizeof(ctx->settings.active_drone_id), "%s",
              drone_id);
-    if (!ctx->settings.disabled && ctx->settings.path[0] && ctx->settings.loaded) {
+    /* T-219: при повреждённых settings_graphics/control NVM не создаём и не
+     * перезаписываем файлы настроек на старте/сбросе. */
+    if (ctx->settings.disabled || ctx->settings.graphics_corrupt ||
+        ctx->drone_control_nvm_corrupt)
+        return;
+    if (ctx->settings.path[0] && ctx->settings.loaded) {
         char serr[160];
         (void)app_settings_save(&ctx->settings, &ctx->uist, serr, sizeof(serr));
     }
@@ -3317,8 +3325,9 @@ static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_pat
                                               sizeof(shipped_path)) == 0 ? shipped_path : "-";
     nvm_valid = (g_bf_nvm_enabled && app_bf_nvm_file_valid(g_bf_nvm_path)) ? 1 : 0;
     if (!ctx->drone_control_started) {
+        int nvm_present = (g_bf_nvm_enabled && g_bf_nvm_path[0] && file_exists(g_bf_nvm_path)) ? 1 : 0;
         ctx->drone_control_started = 1;
-        if (nvm_valid) {
+        if (nvm_valid || nvm_present) {
             bf_host_parity_cfg cfg;
             if (fc_control_read(ctx->sim.fc, &cfg) == 0) {
                 app_drone_control_profile bf;
@@ -3334,10 +3343,15 @@ static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_pat
                 ctx->drone_control.last_error[0] = '\0';
                 ctx->drone_control.last_error_code = 0;
                 ctx->drone_control_external = 0;
+                if (!nvm_valid) {
+                    /* NVM повреждён: актуальные дефолты BF не перетираем сохранённым
+                     * control-профилем/active_drone до штатного восстановления. */
+                    ctx->drone_control_nvm_corrupt = 1;
+                }
                 app_drone_control_update_display(ctx, &bf);
                 app_drone_control_push_ui(ctx);
-                printf("mt_app: DRONE_CONTROL_ADOPT_BF reason=%s drone=%s source=%d path=%s\n",
-                       reason ? reason : "scene", drone_id, source, path);
+                printf("mt_app: DRONE_CONTROL_ADOPT_BF reason=%s drone=%s source=%d corrupt=%d path=%s\n",
+                       reason ? reason : "scene", drone_id, source, !nvm_valid, path);
                 return;
             }
         }
@@ -7244,7 +7258,7 @@ static void app_drone_control_after_ui(app_ctx *ctx) {
     /* T-219: восстановить активный дрон по active_drone_id (если возможно). */
     app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
     if (!ctx->settings.disabled && !ctx->opt.preset_explicit &&
-        ctx->settings.active_drone_id[0] &&
+        !ctx->drone_control_nvm_corrupt && ctx->settings.active_drone_id[0] &&
         strcmp(ctx->settings.active_drone_id, drone_id) != 0) {
         int idx = app_presets_find_id(&ctx->presets, ctx->settings.active_drone_id);
         if (idx >= 0 && ctx->level) {
@@ -7264,8 +7278,16 @@ static void app_drone_control_after_ui(app_ctx *ctx) {
     app_drone_control_refresh(ctx, "startup", ctx->settings.disabled ? 0 : 1);
     app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
     if (ctx->drone_control.active_drone_id[0] &&
-        strcmp(ctx->settings.active_drone_id, ctx->drone_control.active_drone_id) != 0)
-        app_drone_control_save_active_setting(ctx, ctx->drone_control.active_drone_id);
+        strcmp(ctx->settings.active_drone_id, ctx->drone_control.active_drone_id) != 0) {
+        if (!ctx->settings.active_drone_id[0]) {
+            /* Не создаём и не перезаписываем settings_ui.json на старте (в т.ч.
+             * при повреждённом settings_ui/graphics): только память. */
+            snprintf(ctx->settings.active_drone_id, sizeof(ctx->settings.active_drone_id), "%s",
+                     ctx->drone_control.active_drone_id);
+        } else if (!ctx->drone_control_nvm_corrupt && !ctx->settings.graphics_corrupt) {
+            app_drone_control_save_active_setting(ctx, ctx->drone_control.active_drone_id);
+        }
+    }
     app_drone_control_push_ui(ctx);
 }
 #endif

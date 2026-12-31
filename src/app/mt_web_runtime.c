@@ -1077,7 +1077,13 @@ static int rt_ensure_drone_idx(const char *id) {
         return 0;
     idx = g_rt.storage.drone_count;
     memset(&g_rt.storage.drones[idx], 0, sizeof(g_rt.storage.drones[idx]));
-    app_drone_control_default_for_drone_id(use, &g_rt.storage.drones[idx]);
+    {
+        char err[160];
+        err[0] = '\0';
+        if (app_drone_control_load_for_drone(NULL, NULL, use, &g_rt.storage.drones[idx], err,
+                                             sizeof(err), NULL, 0u) < 0)
+            app_drone_control_default_for_drone_id(use, &g_rt.storage.drones[idx]);
+    }
     g_rt.storage.drone_count++;
     return idx;
 }

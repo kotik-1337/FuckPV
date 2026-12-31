@@ -122,7 +122,8 @@ def collect_assets(source_root: Path) -> list[tuple[str, Path]]:
                 entries.append((f.relative_to(source_root).as_posix(), f))
     presets_dir = source_root / "presets"
     if presets_dir.is_dir():
-        for f in sorted(presets_dir.glob("*.json"), key=lambda x: x.as_posix()):
+        # T-219: пресеты дрона + поставляемые control-профили (presets/control/*.json).
+        for f in sorted(presets_dir.rglob("*.json"), key=lambda x: x.as_posix()):
             if f.is_file():
                 entries.append((f.relative_to(source_root).as_posix(), f))
     ui_dir = source_root / "assets" / "ui"
