@@ -368,46 +368,81 @@ void hid__default_profile(hid_profile *p) {
     }
 }
 
-/* T-250: универсальная раскладка AUX для профиля без явных свитчей.
- * Дополнительные оси (4..axis_count-1) -> AUX1..; кнопки -> AUX (кнопка k
- * занимает AUX (k % 4)+1 и объединяется по OR с осью того же AUX). ARM
- * работает и на пульте с ARM-свитчем на оси 4 (CH5), и на геймпаде/моке с
- * ARM на кнопке 0, без привязки к конкретной модели пульта. */
+static int hid_profile_has_source(const hid_profile *p, uint8_t source, uint8_t index) {
+    int i;
+    int count;
+    if (!p)
+        return 0;
+    count = (int)p->switch_count;
+    if (count < 0)
+        count = 0;
+    if (count > (int)HID_MAX_SWITCHES)
+        count = (int)HID_MAX_SWITCHES;
+    for (i = 0; i < count; i++) {
+        if (p->switches[i].source == source && p->switches[i].index == index)
+            return 1;
+    }
+    return 0;
+}
+
+static void hid_auto_add_switch(hid_profile *out, int *n, uint8_t source, uint8_t index,
+                                uint8_t aux_channel, const char *name) {
+    hid_switch_cfg *sw;
+    if (*n >= (int)HID_MAX_SWITCHES)
+        return;
+    if (hid_profile_has_source(out, source, index))
+        return;
+    sw = &out->switches[*n];
+    memset(sw, 0, sizeof(*sw));
+    snprintf(sw->name, sizeof(sw->name), "%s", name);
+    sw->source = source;
+    sw->index = index;
+    sw->positions = 2u;
+    sw->aux_channel = aux_channel;
+    sw->threshold_milli[0] = 300;
+    sw->threshold_milli[1] = 500;
+    (*n)++;
+    out->switch_count = (uint8_t)(*n);
+}
+
+/* T-250: универсальная аддитивная раскладка AUX для любого профиля.
+ * Явные пользовательские свитчи сохраняются; дополнительные оси
+ * (4..axis_count-1) -> AUX1.. и кнопки -> AUX добавляются без дублей
+ * source/index и в пределах HID_MAX_SWITCHES. Если слоты заняты явными
+ * привязками, последние источники остаются на fallback-маппинге
+ * hid_sample_from_raw/hid_apply_profile. Привязки к модели пульта нет. */
 void hid__fill_auto_switches(const hid_profile *base, const hid_report_layout *layout,
                              hid_profile *out) {
     int axes = layout ? (int)layout->axis_count : 0;
     int buttons = layout ? (int)layout->button_count : 0;
-    int n = 0;
+    int n;
     int i;
     int pair_base;
-    *out = *base;
-    out->switch_count = 0u;
+    if (!base || !out)
+        return;
+    if (out != base)
+        *out = *base;
+    n = (int)out->switch_count;
+    if (n < 0)
+        n = 0;
+    if (n > (int)HID_MAX_SWITCHES)
+        n = (int)HID_MAX_SWITCHES;
+    out->switch_count = (uint8_t)n;
     if (axes > (int)HID_MAX_AXES)
         axes = (int)HID_MAX_AXES;
     if (buttons > 32)
         buttons = 32;
-    for (i = 4; i < axes && n < (int)HID_MAX_SWITCHES; i++, n++) {
-        hid_switch_cfg *sw = &out->switches[n];
-        memset(sw, 0, sizeof(*sw));
-        snprintf(sw->name, sizeof(sw->name), "aux%d", i - 3);
-        sw->source = 0u;
-        sw->index = (uint8_t)i;
-        sw->positions = 2u;
-        sw->aux_channel = (uint8_t)(i - 4);
-        sw->threshold_milli[0] = 300;
-        sw->threshold_milli[1] = 500;
+    for (i = 4; i < axes && n < (int)HID_MAX_SWITCHES; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "aux%d", i - 3);
+        hid_auto_add_switch(out, &n, 0u, (uint8_t)i, (uint8_t)(i - 4), name);
     }
     pair_base = (axes > 4) ? 1 : 0;
-    for (i = 0; i < buttons && n < (int)HID_MAX_SWITCHES; i++, n++) {
-        hid_switch_cfg *sw = &out->switches[n];
-        memset(sw, 0, sizeof(*sw));
-        snprintf(sw->name, sizeof(sw->name), "btn%d", i + 1);
-        sw->source = 1u;
-        sw->index = (uint8_t)i;
-        sw->positions = 2u;
-        sw->aux_channel = (uint8_t)(pair_base ? (i % 4) : i);
-        sw->threshold_milli[0] = 300;
-        sw->threshold_milli[1] = 500;
+    for (i = 0; i < buttons && n < (int)HID_MAX_SWITCHES; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "btn%d", i + 1);
+        hid_auto_add_switch(out, &n, 1u, (uint8_t)i, (uint8_t)(pair_base ? (i % 4) : i),
+                            name);
     }
     out->switch_count = (uint8_t)n;
     if (out->channel_count < HID_MAX_CHANNELS)
@@ -526,10 +561,54 @@ static float hid_apply_channel(const hid_profile *p, int c, float x0) {
     return x6;
 }
 
-void hid_apply_profile(const hid_profile *p, const mt_input_sample *raw, float out_ch[16]) {
-    int c;
+static void hid_eval_switch_aux(const hid_profile *p, uint32_t switches,
+                                float sw_val[HID_MAX_CHANNELS - 4],
+                                uint8_t sw_seen[HID_MAX_CHANNELS - 4]) {
     int i;
     int sw_count;
+    int k;
+    for (k = 0; k < (int)(HID_MAX_CHANNELS - 4); k++) {
+        sw_val[k] = 0.0f;
+        sw_seen[k] = 0u;
+    }
+    if (!p)
+        return;
+    sw_count = (int)p->switch_count;
+    if (sw_count < 0)
+        sw_count = 0;
+    if (sw_count > (int)HID_MAX_SWITCHES)
+        sw_count = (int)HID_MAX_SWITCHES;
+    for (i = 0; i < sw_count; i++) {
+        const hid_switch_cfg *s = &p->switches[i];
+        uint32_t pos;
+        int aux;
+        float val;
+        if (s->aux_channel == 0xFFu)
+            continue;
+        aux = 4 + (int)s->aux_channel;
+        if (aux >= (int)HID_MAX_CHANNELS)
+            continue;
+        pos = (switches >> (2u * (uint32_t)i)) & 3u;
+        if (s->positions == 3u) {
+            if (pos > 2u)
+                pos = 2u;
+            val = (pos == 0u) ? -1.0f : ((pos == 1u) ? 0.0f : 1.0f);
+        } else {
+            if (pos > 1u)
+                pos = 1u;
+            val = (pos == 0u) ? -1.0f : 1.0f;
+        }
+        /* Несколько auto-свитчей на один AUX (ось+кнопка): OR/max. */
+        if (!sw_seen[aux - 4] || val > sw_val[aux - 4]) {
+            sw_val[aux - 4] = val;
+            sw_seen[aux - 4] = 1u;
+        }
+    }
+}
+
+void hid_apply_profile(const hid_profile *p, const mt_input_sample *raw, float out_ch[16]) {
+    int c;
+    int k;
 
     if (!out_ch) {
         return;
@@ -545,47 +624,10 @@ void hid_apply_profile(const hid_profile *p, const mt_input_sample *raw, float o
             out_ch[c] = hid_apply_channel(p, c, raw->ch[c]);
         }
     }
-    sw_count = (int)p->switch_count;
-    if (sw_count < 0) {
-        sw_count = 0;
-    }
-    if (sw_count > (int)HID_MAX_SWITCHES) {
-        sw_count = (int)HID_MAX_SWITCHES;
-    }
     {
         float sw_val[HID_MAX_CHANNELS - 4];
         uint8_t sw_seen[HID_MAX_CHANNELS - 4];
-        int k;
-        for (k = 0; k < (int)(HID_MAX_CHANNELS - 4); k++) {
-            sw_val[k] = 0.0f;
-            sw_seen[k] = 0u;
-        }
-        for (i = 0; i < sw_count; i++) {
-            const hid_switch_cfg *s = &p->switches[i];
-            uint32_t pos;
-            int aux;
-            float val;
-            if (s->aux_channel == 0xFFu)
-                continue;
-            aux = 4 + (int)s->aux_channel;
-            if (aux >= (int)HID_MAX_CHANNELS)
-                continue;
-            pos = (raw->switches >> (2u * (uint32_t)i)) & 3u;
-            if (s->positions == 3u) {
-                if (pos > 2u)
-                    pos = 2u;
-                val = (pos == 0u) ? -1.0f : ((pos == 1u) ? 0.0f : 1.0f);
-            } else {
-                if (pos > 1u)
-                    pos = 1u;
-                val = (pos == 0u) ? -1.0f : 1.0f;
-            }
-            /* Несколько auto-свитчей на один AUX (ось+кнопка): OR/max. */
-            if (!sw_seen[aux - 4] || val > sw_val[aux - 4]) {
-                sw_val[aux - 4] = val;
-                sw_seen[aux - 4] = 1u;
-            }
-        }
+        hid_eval_switch_aux(p, raw->switches, sw_val, sw_seen);
         for (k = 0; k < (int)(HID_MAX_CHANNELS - 4); k++) {
             if (sw_seen[k])
                 out_ch[4 + k] = sw_val[k];
@@ -795,6 +837,51 @@ static void hid_build_axes_norm(const hid_report_layout *layout, const hid_raw_s
     }
 }
 
+/* T-250: fallback-маппинг auto-AUX для источников, не уместившихся в 8
+ * свитчей профиля (или не добавленных из-за дубля source/index): оси 4..7 ->
+ * AUX1..4, кнопки -> AUX (i%4 при наличии осей, иначе i). Объединяется по max
+ * с явными/добавленными свитчами (как hid_apply_profile). */
+static void hid_merge_auto_aux(const hid_profile *use, const hid_report_layout *layout,
+                               const float axes_norm[HID_MAX_AXES], uint32_t buttons,
+                               float sw_val[HID_MAX_CHANNELS - 4],
+                               uint8_t sw_seen[HID_MAX_CHANNELS - 4]) {
+    int axes = layout ? (int)layout->axis_count : 0;
+    int btn_count = layout ? (int)layout->button_count : 0;
+    int pair_base;
+    int i;
+    if (axes > (int)HID_MAX_AXES)
+        axes = (int)HID_MAX_AXES;
+    if (btn_count > 32)
+        btn_count = 32;
+    for (i = 4; i < axes; i++) {
+        int aux = i - 4;
+        float val;
+        if (aux >= (int)(HID_MAX_CHANNELS - 4))
+            break;
+        if (hid_profile_has_source(use, 0u, (uint8_t)i))
+            continue;
+        val = (axes_norm[i] >= 0.3f) ? 1.0f : -1.0f;
+        if (!sw_seen[aux] || val > sw_val[aux]) {
+            sw_val[aux] = val;
+            sw_seen[aux] = 1u;
+        }
+    }
+    pair_base = (axes > 4) ? 1 : 0;
+    for (i = 0; i < btn_count; i++) {
+        int aux = pair_base ? (i % 4) : i;
+        float val;
+        if (aux >= (int)(HID_MAX_CHANNELS - 4))
+            continue;
+        if (hid_profile_has_source(use, 1u, (uint8_t)i))
+            continue;
+        val = ((buttons >> (uint32_t)i) & 1u) ? 1.0f : -1.0f;
+        if (!sw_seen[aux] || val > sw_val[aux]) {
+            sw_val[aux] = val;
+            sw_seen[aux] = 1u;
+        }
+    }
+}
+
 static void hid_sample_from_raw(const hid_profile *p, const hid_report_layout *layout,
                                 const hid_raw_sample *r, float out_ch[16], uint32_t *out_switches,
                                 uint8_t *out_connected) {
@@ -805,7 +892,9 @@ static void hid_sample_from_raw(const hid_profile *p, const hid_report_layout *l
     int c;
 
     hid_build_axes_norm(layout, r, axes_norm);
-    if (use && use->switch_count == 0u) {
+    if (use) {
+        /* T-250: аддитивно — явные свитчи сохраняются, оси 4..7/кнопки
+         * добавляются даже при switch_count != 0 (старый профиль с ARM). */
         hid__fill_auto_switches(use, layout, &auto_prof);
         use = &auto_prof;
     }
@@ -823,6 +912,17 @@ static void hid_sample_from_raw(const hid_profile *p, const hid_report_layout *l
     raw_stage.switches = hid_eval_switches(use, axes_norm, r->buttons);
     raw_stage.connected = (r->flags & HID_RAW_FLAG_DISCONNECT) ? 0u : 1u;
     hid_apply_profile(use, &raw_stage, out_ch);
+    if (out_ch && use) {
+        float sw_val[HID_MAX_CHANNELS - 4];
+        uint8_t sw_seen[HID_MAX_CHANNELS - 4];
+        int k;
+        hid_eval_switch_aux(use, raw_stage.switches, sw_val, sw_seen);
+        hid_merge_auto_aux(use, layout, axes_norm, r->buttons, sw_val, sw_seen);
+        for (k = 0; k < (int)(HID_MAX_CHANNELS - 4); k++) {
+            if (sw_seen[k])
+                out_ch[4 + k] = sw_val[k];
+        }
+    }
     if (out_switches) {
         *out_switches = raw_stage.switches;
     }
@@ -1554,6 +1654,32 @@ static int hid_filter_controllers(const hid_device_info *in, int n, hid_device_i
         k++;
     }
     return k;
+}
+
+/* T-250: активный web-источник: WebHID важнее Gamepad, остальное fallback.
+ * Не зависит от сохранённого hp_pref_path и порядка перечисления. */
+int hid__web_pick_device(const hid_device_info *devs, int count) {
+    int i;
+    int gamepad = -1;
+    if (!devs || count <= 0) {
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        hid_backend b = (hid_backend)devs[i].backend;
+        if (b != HID_BACKEND_WEBHID && b != HID_BACKEND_GAMEPAD) {
+            continue;
+        }
+        if (!hid_dev_is_controller(&devs[i])) {
+            continue;
+        }
+        if (b == HID_BACKEND_WEBHID) {
+            return i;
+        }
+        if (gamepad < 0) {
+            gamepad = i;
+        }
+    }
+    return gamepad;
 }
 
 static void hid_active_first_reorder(void) {

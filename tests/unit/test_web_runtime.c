@@ -396,6 +396,104 @@ static void test_drone_control_switch(void) {
         "switch: embedded shipped profile loads without FS");
 }
 
+/* T-250: миграция старого fuckpv.calibration.v1 (switch_count=1, ARM на
+ * button0) в runtime: настройки не теряются, additive auto-AUX добавляет оси
+ * 4..7; приоритет web-источников WebHID > Gamepad. */
+static void test_t250_auto_aux_migration_and_priority(void) {
+    app_web_storage_state st;
+    mem_io io;
+    char err[160];
+    hid_profile oldp;
+    hid_profile mig;
+    hid_profile before;
+    hid_device_info devs[3];
+    int i;
+    int j;
+    int found_axes = 0;
+
+    memset(&io, 0, sizeof(io));
+    hid__default_profile(&oldp);
+    hid__default_layout(&oldp.layout);
+    strcpy(oldp.name, "old-pocket");
+    oldp.switch_count = 1u;
+    memset(oldp.switches, 0, sizeof(oldp.switches));
+    strcpy(oldp.switches[0].name, "arm");
+    oldp.switches[0].source = 1u;
+    oldp.switches[0].index = 0u;
+    oldp.switches[0].positions = 2u;
+    oldp.switches[0].threshold_milli[0] = 0;
+    oldp.switches[0].threshold_milli[1] = 500;
+    oldp.switches[0].aux_channel = 0u;
+    oldp.min[0] = -0.75f;
+    oldp.max[0] = 0.85f;
+    oldp.center[0] = 0.02f;
+    oldp.failsafe_timeout_ms = 120u;
+    check(app_web_storage_cal_to_json(&oldp, io.cal, sizeof(io.cal), NULL) == 0,
+          "migrate: old calibration JSON serialized");
+    io.has_cal = 1;
+    app_web_storage_init(&st);
+    check(app_web_storage_load(&st, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 1 && st.have_hid && st.corrupt_hid == 0,
+          "migrate: old calibration loaded");
+    check(st.hid.switch_count == 1u && st.hid.switches[0].source == 1u &&
+              st.hid.switches[0].index == 0u && strcmp(st.hid.name, "old-pocket") == 0,
+          "migrate: old profile fields loaded");
+
+    /* То же преобразование, что делает runtime при setup/settings_load. */
+    before = st.hid;
+    mig = st.hid;
+    if (mig.layout.axis_count == 0u)
+        hid__default_layout(&mig.layout);
+    hid__fill_auto_switches(&mig, &mig.layout, &mig);
+    check(mig.switch_count > 1u && mig.switch_count <= (uint8_t)HID_MAX_SWITCHES,
+          "migrate: additive auto switches added");
+    check(mig.switches[0].source == 1u && mig.switches[0].index == 0u &&
+              mig.switches[0].aux_channel == 0u && strcmp(mig.switches[0].name, "arm") == 0,
+          "migrate: explicit ARM binding preserved");
+    check(mig.min[0] == before.min[0] && mig.max[0] == before.max[0] &&
+              mig.center[0] == before.center[0] &&
+              mig.min[0] < -0.7f && mig.max[0] > 0.8f &&
+              strcmp(mig.name, "old-pocket") == 0 &&
+              mig.failsafe_timeout_ms == before.failsafe_timeout_ms,
+          "migrate: user calibration settings preserved");
+    for (i = 4; i < 8; i++) {
+        int present = 0;
+        for (j = 0; j < (int)mig.switch_count; j++) {
+            if (mig.switches[j].source == 0u && mig.switches[j].index == (uint8_t)i) {
+                present = 1;
+                check(mig.switches[j].aux_channel == (uint8_t)(i - 4),
+                      "migrate: axis maps to AUX1..4");
+            }
+        }
+        if (present)
+            found_axes++;
+    }
+    check(found_axes == 4, "migrate: все оси 4..7 добавлены");
+    for (i = 0; i < (int)mig.switch_count; i++) {
+        for (j = i + 1; j < (int)mig.switch_count; j++) {
+            check(!(mig.switches[i].source == mig.switches[j].source &&
+                    mig.switches[i].index == mig.switches[j].index),
+                  "migrate: нет дублей source/index");
+        }
+    }
+
+    /* Приоритет WebHID над Gamepad независимо от порядка перечисления. */
+    memset(devs, 0, sizeof(devs));
+    devs[0].backend = (uint8_t)HID_BACKEND_GAMEPAD;
+    devs[0].usage_page = 1u;
+    devs[0].usage = 5u;
+    devs[0].is_gamepad = 1u;
+    strcpy(devs[0].path, "gamepad://0:0");
+    devs[1].backend = (uint8_t)HID_BACKEND_WEBHID;
+    devs[1].usage_page = 1u;
+    devs[1].usage = 5u;
+    devs[1].is_gamepad = 1u;
+    strcpy(devs[1].path, "webhid://1209:4f54:0");
+    check(hid__web_pick_device(devs, 2) == 1, "priority: WebHID выигрывает у Gamepad");
+    check(hid__web_pick_device(devs, 1) == 0, "priority: Gamepad — fallback");
+    check(hid__web_pick_device(devs, 0) == -1, "priority: нет устройств -> -1");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
@@ -404,6 +502,7 @@ int main(void) {
     test_drone_control_key();
     test_drone_control_switch();
     test_web_status_contract();
+    test_t250_auto_aux_migration_and_priority();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
         return 1;

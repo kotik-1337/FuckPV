@@ -570,6 +570,201 @@ static void test_auto_aux_layouts(void) {
     hid_shutdown();
 }
 
+/* T-250: аддитивный auto-AUX для сохранённых профилей с явными свитчами
+ * (старый ARM на button0 не блокирует оси 4..7), без дублей source/index и
+ * с fallback при нехватке слотов; приоритет WebHID над Gamepad. */
+static void test_auto_aux_additive(void) {
+    hid_profile p;
+    hid_profile out;
+    hid_profile prev;
+    hid_report_layout layout;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    hid_device_info devs[3];
+    int i;
+    int j;
+
+    hid__default_profile(&p);
+    hid__default_layout(&layout);
+    p.layout = layout;
+    p.switch_count = 1u;
+    memset(p.switches, 0, sizeof(p.switches));
+    strcpy(p.switches[0].name, "arm");
+    p.switches[0].source = 1u;
+    p.switches[0].index = 0u;
+    p.switches[0].positions = 2u;
+    p.switches[0].threshold_milli[0] = 0;
+    p.switches[0].threshold_milli[1] = 500;
+    p.switches[0].aux_channel = 0u;
+    prev = p;
+
+    memset(&out, 0, sizeof(out));
+    hid__fill_auto_switches(&p, &layout, &out);
+    CHECK(out.switch_count <= (uint8_t)HID_MAX_SWITCHES);
+    CHECK(out.switch_count > 1u);
+    /* явная привязка сохранена */
+    CHECK(out.switches[0].source == 1u && out.switches[0].index == 0u);
+    CHECK(out.switches[0].aux_channel == 0u);
+    CHECK(strcmp(out.switches[0].name, "arm") == 0);
+    CHECK(out.switches[0].threshold_milli[1] == 500);
+    /* оси 4..7 добавлены -> AUX1..4 */
+    for (i = 4; i < 8; i++) {
+        int found = 0;
+        for (j = 0; j < (int)out.switch_count; j++) {
+            if (out.switches[j].source == 0u && out.switches[j].index == (uint8_t)i) {
+                CHECK(out.switches[j].aux_channel == (uint8_t)(i - 4));
+                found = 1;
+                break;
+            }
+        }
+        CHECK(found);
+    }
+    /* нет дублей source/index */
+    for (i = 0; i < (int)out.switch_count; i++) {
+        for (j = i + 1; j < (int)out.switch_count; j++) {
+            CHECK(!(out.switches[i].source == out.switches[j].source &&
+                    out.switches[i].index == out.switches[j].index));
+        }
+    }
+    /* входной профиль не изменён (out != base) */
+    CHECK(p.switch_count == 1u && memcmp(&p, &prev, sizeof(p)) == 0);
+
+    /* Runtime: старый профиль ARM button0 + 8 осей; AUX1..4 берутся с осей. */
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047;
+    r.axis_raw[5] = 2047;
+    r.axis_raw[6] = 0;
+    r.axis_raw[7] = 2047;
+    r.buttons = 0u;
+    r.tick_hint = 6000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6000, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);   /* AUX1: ось 4 high */
+    CHECK(s.ch[5] > 0.9f);   /* AUX2: ось 5 high */
+    CHECK(s.ch[6] < -0.9f);  /* AUX3: ось 6 low */
+    CHECK(s.ch[7] > 0.9f);   /* AUX4: ось 7 high */
+    /* явный ARM на button0 по-прежнему работает */
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 0;
+    r.axis_raw[5] = 0;
+    r.axis_raw[6] = 0;
+    r.axis_raw[7] = 0;
+    r.buttons = 1u << 0;
+    r.tick_hint = 6001u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6001, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    CHECK(s.ch[5] < -0.9f);
+    /* ARM снимается явным low */
+    r.buttons = 0u;
+    r.tick_hint = 6002u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6002, &s) == 0);
+    CHECK(s.ch[4] < -0.9f);
+    CHECK(hid_close() == 0);
+
+    /* Слоты заняты 8 явными свитчами: оси 4..7 всё равно работают fallback. */
+    hid__default_profile(&p);
+    p.layout = layout;
+    p.switch_count = (uint8_t)HID_MAX_SWITCHES;
+    memset(p.switches, 0, sizeof(p.switches));
+    for (i = 0; i < 8; i++) {
+        snprintf(p.switches[i].name, sizeof(p.switches[i].name), "b%d", i + 8);
+        p.switches[i].source = 1u;
+        p.switches[i].index = (uint8_t)(i + 8);
+        p.switches[i].positions = 2u;
+        p.switches[i].threshold_milli[0] = 300;
+        p.switches[i].threshold_milli[1] = 500;
+        p.switches[i].aux_channel = (uint8_t)i;
+    }
+    hid__fill_auto_switches(&p, &layout, &out);
+    CHECK(out.switch_count == (uint8_t)HID_MAX_SWITCHES);
+    CHECK(out.switches[0].source == 1u && out.switches[0].index == 8u);
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047;
+    r.axis_raw[5] = 2047;
+    r.axis_raw[6] = 2047;
+    r.axis_raw[7] = 2047;
+    r.buttons = 0u;
+    r.tick_hint = 6100u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6100, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    CHECK(s.ch[5] > 0.9f);
+    CHECK(s.ch[6] > 0.9f);
+    CHECK(s.ch[7] > 0.9f);
+    CHECK(hid_close() == 0);
+
+    /* Явная привязка оси 4 к другому AUX не дублируется auto-маппингом. */
+    hid__default_profile(&p);
+    p.layout = layout;
+    p.switch_count = (uint8_t)HID_MAX_SWITCHES;
+    memset(p.switches, 0, sizeof(p.switches));
+    strcpy(p.switches[0].name, "user_ax4");
+    p.switches[0].source = 0u;
+    p.switches[0].index = 4u;
+    p.switches[0].positions = 2u;
+    p.switches[0].threshold_milli[0] = 300;
+    p.switches[0].threshold_milli[1] = 500;
+    p.switches[0].aux_channel = 5u; /* AUX6 */
+    for (i = 1; i < 8; i++) {
+        p.switches[i].source = 1u;
+        p.switches[i].index = (uint8_t)(i + 8);
+        p.switches[i].positions = 2u;
+        p.switches[i].aux_channel = 0xFFu;
+    }
+    hid__fill_auto_switches(&p, &layout, &out);
+    CHECK(out.switches[0].source == 0u && out.switches[0].index == 4u &&
+          out.switches[0].aux_channel == 5u);
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047;
+    r.axis_raw[5] = 2047;
+    r.tick_hint = 6200u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6200, &s) == 0);
+    CHECK(s.ch[9] > 0.9f);   /* явный AUX6 (4+5) от оси 4 */
+    CHECK(s.ch[4] < -0.9f);  /* AUX1 не дублирует ось 4 */
+    CHECK(s.ch[5] > 0.9f);   /* AUX2 = ось 5 по fallback */
+    CHECK(hid_close() == 0);
+    hid_shutdown();
+
+    /* Приоритет web-источников: WebHID > Gamepad, порядок не важен. */
+    memset(devs, 0, sizeof(devs));
+    devs[0].backend = (uint8_t)HID_BACKEND_GAMEPAD;
+    devs[0].usage_page = 1u;
+    devs[0].usage = 5u;
+    devs[0].is_gamepad = 1u;
+    strcpy(devs[0].path, "gamepad://0:0");
+    devs[1].backend = (uint8_t)HID_BACKEND_WEBHID;
+    devs[1].usage_page = 1u;
+    devs[1].usage = 5u;
+    devs[1].is_gamepad = 1u;
+    strcpy(devs[1].path, "webhid://1209:4f54:0");
+    CHECK(hid__web_pick_device(devs, 2) == 1);
+    devs[2] = devs[0];
+    CHECK(hid__web_pick_device(devs, 1) == 0);
+    CHECK(hid__web_pick_device(devs, 0) == -1);
+    CHECK(hid__web_pick_device(NULL, 1) == -1);
+    {
+        hid_device_info only_gp;
+        memset(&only_gp, 0, sizeof(only_gp));
+        only_gp.backend = (uint8_t)HID_BACKEND_GAMEPAD;
+        only_gp.usage_page = 1u;
+        only_gp.usage = 5u;
+        only_gp.is_gamepad = 1u;
+        CHECK(hid__web_pick_device(&only_gp, 1) == 0);
+    }
+}
+
 static void test_tick_policy(void) {
     hid_profile p;
     char err[128];
@@ -2003,6 +2198,7 @@ int main(void) {
     test_pure_math();
     test_descriptor_parse();
     test_auto_aux_layouts();
+    test_auto_aux_additive();
     test_tick_policy();
     test_calibration();
     test_calibration_all_axes();

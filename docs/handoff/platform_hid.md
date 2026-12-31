@@ -281,3 +281,8 @@
 - platform_hid_backend_web.c: EM_JS-мост к MTWebInput (web/mt_web_input.js): enumerate WebHID/Gamepad, requestDevice из DOM-жеста, hid__web_poll() (19-Б EdgeTX Classic → hid__extract_report_sample → hid__backend_push), клавиатурное состояние из DOM с fallback на hid__virtual_set_keys в Node-тестах.
 - Публичный include/mt_api/platform_hid.h не менялся; web-hooks объявлены в platform_hid_internal.h; рантайм добавляет ARM-свитч (кнопка 0 → AUX1) при пустом профиле.
 - Подробно — docs/handoff/web_runtime.md.
+
+## T-250 (2026-12-31): аддитивный auto-AUX и приоритет WebHID (fix/T-250-universal-aux-webhid)
+- `hid__fill_auto_switches` стал аддитивным: копирует явные свитчи профиля, добавляет оси 4..7 → AUX1..4 и кнопки (без дублей `source/index`, в пределах `HID_MAX_SWITCHES=8`) и вызывается даже при `switch_count != 0`; старый сохранённый профиль с ARM на button0 больше не блокирует оси 4..7. При нехватке слотов `hid_sample_from_raw` применяет эквивалентный fallback-маппинг (объединение по max с явными/auto-свитчами).
+- `hid__web_pick_device` (внутренний, `platform_hid_internal.h`): чистый выбор устройства web-ввода WebHID → Gamepad → -1; `mt_web_runtime.c` открывает выбранный индекс и сбрасывает устаревший `hp_pref_path`, поэтому статус/`input_source` показывают WebHID, а Gamepad/клавиатура остаются fallback.
+- Тесты: `test_auto_aux_additive` и проверки `hid__web_pick_device` в `tests/unit/test_platform_hid.c`; миграция `fuckpv.calibration.v1` — в `tests/unit/test_web_runtime.c`.

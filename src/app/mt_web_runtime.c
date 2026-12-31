@@ -579,8 +579,35 @@ static void rt_web_profile_sanitize(hid_profile *prof) {
         prof->failsafe_timeout_ms = 250u;
 }
 
-static int rt_setup_hid(void) {
+/* T-250: приоритет источников web-ввода — WebHID, затем Gamepad, затем
+ * клавиатурный fallback. Сохранённый hp_pref_path (например, старый Gamepad)
+ * не должен перекрывать доступный WebHID. */
+static int rt_hid_open_priority(void) {
     hid_device_config cfg;
+    hid_device_info devs[16];
+    int n;
+    int pick;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.channels = 16u;
+    cfg.poll_hz = 1000u;
+    cfg.backend = HID_BACKEND_AUTO;
+    cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
+    cfg.read_timeout_ms = 1u;
+    memset(devs, 0, sizeof(devs));
+    n = hid_enumerate(devs, 16);
+    if (n < 0)
+        n = 0;
+    pick = hid__web_pick_device(devs, n);
+    /* Сбрасываем устаревшее предпочтение, чтобы hid_open(AUTO) не выбрал
+     * Gamepad по старому пути; выбранный путь запомнится после open. */
+    hid__hotplug_set_preference(pick >= 0 ? devs[pick].path : NULL, 0);
+    if (pick >= 0 && hid_open((mt_id_t)pick, &cfg) == 0)
+        return 1;
+    return hid_open(HID_DEVICE_ANY, &cfg) == 0 ? 1 : 0;
+}
+
+static int rt_setup_hid(void) {
     if (hid_init() != 0) {
         rt_set_error("hid_init failed");
         return MT_WEB_RT_ERR_STATE;
@@ -597,20 +624,13 @@ static int rt_setup_hid(void) {
          * не завершается и настройки калибровки не сохраняются. */
         if (prof.layout.axis_count == 0u)
             hid__default_layout(&prof.layout);
-        /* T-250: универсальный auto-mapping AUX/ARM для любого пульта. */
-        if (prof.switch_count == 0u)
-            hid__fill_auto_switches(&prof, &prof.layout, &prof);
+        /* T-250: универсальный аддитивный auto-mapping AUX/ARM для любого
+         * пульта/сохранённого профиля (явные свитчи сохраняются). */
+        hid__fill_auto_switches(&prof, &prof.layout, &prof);
         rt_web_profile_sanitize(&prof);
         (void)hid_set_profile(&prof);
     }
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.struct_size = (uint32_t)sizeof(cfg);
-    cfg.channels = 16u;
-    cfg.poll_hz = 1000u;
-    cfg.backend = HID_BACKEND_AUTO;
-    cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
-    cfg.read_timeout_ms = 1u;
-    if (hid_open(HID_DEVICE_ANY, &cfg) == 0) {
+    if (rt_hid_open_priority()) {
         hid_status hs;
         memset(&hs, 0, sizeof(hs));
         hs.struct_size = (uint32_t)sizeof(hs);
@@ -629,22 +649,14 @@ static int rt_setup_hid(void) {
 
 /* T-250: реальное переключение источника при появлении/потере WebHID/Gamepad. */
 static void rt_hid_reopen(void) {
-    hid_device_config cfg;
     hid_status hs;
     if (!g_rt.hid_ready)
         return;
     if (g_rt.hid_open)
         (void)hid_close();
-    memset(&cfg, 0, sizeof(cfg));
-    cfg.struct_size = (uint32_t)sizeof(cfg);
-    cfg.channels = 16u;
-    cfg.poll_hz = 1000u;
-    cfg.backend = HID_BACKEND_AUTO;
-    cfg.flags = HID_OPEN_KEYBOARD_FALLBACK | HID_OPEN_AUTO_RECONNECT;
-    cfg.read_timeout_ms = 1u;
     memset(&hs, 0, sizeof(hs));
     hs.struct_size = (uint32_t)sizeof(hs);
-    if (hid_open(HID_DEVICE_ANY, &cfg) == 0) {
+    if (rt_hid_open_priority()) {
         hid_get_status(&hs);
         g_rt.input_source = (int)hs.backend;
         g_rt.hid_open = 1;
@@ -657,28 +669,23 @@ static void rt_hid_reopen(void) {
 }
 
 static void rt_refresh_hid(int force) {
-    hid_device_info devs[8];
+    hid_device_info devs[16];
     int n;
-    int desired = HID_BACKEND_KEYBOARD;
-    int i;
+    int desired = (int)HID_BACKEND_KEYBOARD;
+    int pick;
     if (!g_rt.hid_ready)
         return;
     if (!force && g_rt.frame_no < g_rt.hid_refresh_frame + 30u)
         return;
     g_rt.hid_refresh_frame = g_rt.frame_no;
     memset(devs, 0, sizeof(devs));
-    n = hid_enumerate(devs, 8);
+    n = hid_enumerate(devs, 16);
     if (n < 0)
         n = 0;
-    for (i = 0; i < n; i++) {
-        if (devs[i].backend == (uint8_t)HID_BACKEND_WEBHID) {
-            desired = HID_BACKEND_WEBHID;
-            break;
-        }
-        if (devs[i].backend == (uint8_t)HID_BACKEND_GAMEPAD)
-            desired = HID_BACKEND_GAMEPAD;
-    }
-    if (force || desired != g_rt.hid_last_backend || n != g_rt.hid_last_count) {
+    pick = hid__web_pick_device(devs, n);
+    if (pick >= 0)
+        desired = (int)devs[pick].backend;
+    if (force || !g_rt.hid_open || desired != g_rt.input_source) {
         g_rt.hid_last_count = n;
         rt_hid_reopen();
     }
@@ -2238,9 +2245,9 @@ int mt_web_rt_settings_load(void) {
         hid_profile hp = g_rt.storage.hid;
         if (hp.layout.axis_count == 0u)
             hid__default_layout(&hp.layout);
-        /* T-250: универсальный auto-mapping AUX/ARM для любого пульта. */
-        if (hp.switch_count == 0u)
-            hid__fill_auto_switches(&hp, &hp.layout, &hp);
+        /* T-250: универсальный аддитивный auto-mapping AUX/ARM для любого
+         * пульта/сохранённого профиля (явные свитчи сохраняются). */
+        hid__fill_auto_switches(&hp, &hp.layout, &hp);
         rt_web_profile_sanitize(&hp);
         (void)hid_set_profile(&hp);
     }
