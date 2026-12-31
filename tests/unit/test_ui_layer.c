@@ -7153,21 +7153,20 @@ static void test_t250_pid_screen_and_menu_hits(void) {
 
     /* Понятные имена строк (ROLL/PITCH/YAW) RU/EN. */
     CHECK(strcmp(ui_control_row_title_key(4), "set.ctrl.roll_p") == 0 &&
-              strcmp(ui_control_row_title_key(5), "set.ctrl.roll_i") == 0 &&
-              strcmp(ui_control_row_title_key(6), "set.ctrl.roll_d") == 0 &&
-              strcmp(ui_control_row_title_key(7), "set.ctrl.roll_f") == 0 &&
-              strcmp(ui_control_row_title_key(8), "set.ctrl.pitch_p") == 0 &&
-              strcmp(ui_control_row_title_key(12), "set.ctrl.yaw_p") == 0 &&
-              strcmp(ui_control_row_title_key(13), "set.ctrl.yaw_i") == 0 &&
-              strcmp(ui_control_row_title_key(14), "set.ctrl.yaw_d") == 0 &&
+              strcmp(ui_control_row_title_key(5), "set.ctrl.pitch_p") == 0 &&
+              strcmp(ui_control_row_title_key(6), "set.ctrl.yaw_p") == 0 &&
+              strcmp(ui_control_row_title_key(7), "set.ctrl.roll_i") == 0 &&
+              strcmp(ui_control_row_title_key(8), "set.ctrl.pitch_i") == 0 &&
+              strcmp(ui_control_row_title_key(12), "set.ctrl.yaw_d") == 0 &&
+              strcmp(ui_control_row_title_key(13), "set.ctrl.roll_f") == 0 &&
               strcmp(ui_control_row_title_key(15), "set.ctrl.yaw_f") == 0 &&
               strcmp(ui_control_row_title_key(16), "set.ctrl.roll_rc_rate") == 0 &&
-              strcmp(ui_control_row_title_key(17), "set.ctrl.roll_rate") == 0 &&
-              strcmp(ui_control_row_title_key(18), "set.ctrl.pitch_rc_rate") == 0 &&
-              strcmp(ui_control_row_title_key(19), "set.ctrl.pitch_rate") == 0 &&
-              strcmp(ui_control_row_title_key(20), "set.ctrl.yaw_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(17), "set.ctrl.pitch_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(18), "set.ctrl.yaw_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(19), "set.ctrl.roll_rate") == 0 &&
+              strcmp(ui_control_row_title_key(20), "set.ctrl.pitch_rate") == 0 &&
               strcmp(ui_control_row_title_key(21), "set.ctrl.yaw_rate") == 0,
-          "T-250: PID row keys explicit axis names");
+          "T-250: PID row keys explicit axis names (T-219 order)");
     CHECK(strcmp(ui_settings_row_title_key(7, 4), "set.ctrl.roll_p") == 0,
           "T-250: tab 7 routes to PID row titles");
     ui_control_row_title(ctx, 4, title, sizeof(title));
@@ -7175,7 +7174,7 @@ static void test_t250_pid_screen_and_menu_hits(void) {
     (void)ui_set_lang(ctx, &st, UI_LANG_EN);
     ui_control_row_title(ctx, 4, title, sizeof(title));
     CHECK(strcmp(title, "ROLL P") == 0, "T-250: EN PID title ROLL P");
-    ui_control_row_title(ctx, 12, title, sizeof(title));
+    ui_control_row_title(ctx, 6, title, sizeof(title));
     CHECK(strcmp(title, "YAW P") == 0, "T-250: EN PID title YAW P");
     (void)ui_set_lang(ctx, &st, UI_LANG_RU);
 
@@ -7214,15 +7213,20 @@ static void test_t250_pid_screen_and_menu_hits(void) {
     CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_CTRL_EVT_APPLY),
           "T-250: PID apply click emits APPLY");
 
-    /* BACK при dirty открывает подтверждение, а не теряет правки. */
+    /* T-219: BACK в подэкране возвращает на «Дрон/VTX», сохраняя dirty;
+     * подтверждение выхода kind=2 открывается при BACK из настроек. */
     tap_key(ctx, &st, UI_KEY_BACK, 320);
-    CHECK(ui_control_confirm_active(ctx), "T-250: PID dirty BACK opens confirmation");
+    CHECK(!ctx->control_screen && st.tab == 3u && ctx->control.dirty,
+          "T-250: PID BACK returns to DRONE/VTX keeping dirty");
     tap_key(ctx, &st, UI_KEY_BACK, 322);
-    CHECK(!ui_control_confirm_active(ctx) && ctx->control_screen,
-          "T-250: confirm cancel keeps PID screen");
-    ctx->control.dirty = 0;
+    CHECK(ui_control_confirm_active(ctx), "T-219: dirty exit opens confirmation");
     tap_key(ctx, &st, UI_KEY_BACK, 324);
-    CHECK(!ctx->control_screen && st.tab == 3u, "T-250: PID BACK returns to DRONE/VTX");
+    CHECK(!ui_control_confirm_active(ctx) && st.tab == 3u && !ctx->control_screen,
+          "T-250: exit confirm cancel keeps DRONE/VTX");
+    ctx->control.dirty = 0;
+    tap_key(ctx, &st, UI_KEY_BACK, 326);
+    CHECK(st.screen != UI_SCREEN_SETTINGS, "T-250: clean BACK exits settings");
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 328);
 
     /* Клик по верхней вкладке (в т.ч. при масштабе окна) переключает только вкладку
        и не меняет настройки. */
