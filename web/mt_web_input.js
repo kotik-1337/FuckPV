@@ -69,32 +69,75 @@
   }
 
   function usageValue(u) {
-    if (typeof u === 'number') return u | 0;
+    if (typeof u === 'number') return (u >>> 0);
     if (u && typeof u === 'object') {
-      if (typeof u.usage === 'number') return u.usage | 0;
-      if (typeof u.value === 'number') return u.value | 0;
+      if (typeof u.usage === 'number') return (u.usage >>> 0);
+      if (typeof u.value === 'number') return (u.value >>> 0);
+      if (typeof u.usagePage === 'number' && typeof u.id === 'number') {
+        return ((((u.usagePage | 0) & 0xFFFF) << 16) | ((u.id | 0) & 0xFFFF)) >>> 0;
+      }
     }
     if (typeof u === 'string') {
       var m = /0x([0-9a-fA-F]+)/.exec(u);
-      if (m) return parseInt(m[1], 16);
+      if (m) return parseInt(m[1], 16) >>> 0;
     }
     return -1;
   }
 
+  function usagePageOf(v) {
+    if (typeof v === 'number') return v & 0xFFFF;
+    if (typeof v === 'string') {
+      var m = /0x([0-9a-fA-F]+)/.exec(v);
+      if (m) return parseInt(m[1], 16) & 0xFFFF;
+    }
+    if (v && typeof v === 'object') {
+      if (typeof v.usagePage === 'number') return v.usagePage & 0xFFFF;
+      if (typeof v.value === 'number') return v.value & 0xFFFF;
+    }
+    return 0;
+  }
+
+  /* WebHID отдаёт usage как 32-битное (page<<16)|usage; plain usage наследует
+   * usage page элемента/коллекции. */
+  function splitUsage(raw, inheritedPage) {
+    var v = usageValue(raw);
+    if (v < 0) return { page: inheritedPage | 0, usage: -1, combined: false };
+    v = v >>> 0;
+    if (v > 0xFFFF) {
+      return { page: (v >>> 16) & 0xFFFF, usage: v & 0xFFFF, combined: true };
+    }
+    return { page: inheritedPage | 0, usage: v & 0xFFFF, combined: false };
+  }
+
   function parseDescriptor(device) {
     var reports = {};
+    var reportOffsets = {};
     var found = false;
-    function walk(collections) {
+    function itemPage(item, inheritedPage) {
+      if (item && item.usagePage !== undefined && item.usagePage !== null) {
+        var p = usagePageOf(item.usagePage);
+        if (p) return p;
+      }
+      return inheritedPage | 0;
+    }
+    function walk(collections, inheritedPage) {
       if (!collections) return;
       for (var ci = 0; ci < collections.length; ci++) {
         var col = collections[ci];
         if (!col) continue;
+        var colPage = usagePageOf(col.usagePage);
+        if (!colPage) {
+          var cu = splitUsage(col.usage, 0);
+          if (cu.combined) colPage = cu.page;
+          else colPage = inheritedPage | 0;
+        }
         var inReports = col.inputReports || [];
         for (var ri = 0; ri < inReports.length; ri++) {
           var rep = inReports[ri];
           if (!rep) continue;
           var reportId = (rep.reportId | 0);
-          var bitOffset = 0;
+          if (reportOffsets[reportId] === undefined) reportOffsets[reportId] = 0;
+          var bitOffset = reportOffsets[reportId];
           var fields = [];
           var items = rep.items || [];
           for (var ii = 0; ii < items.length; ii++) {
@@ -105,56 +148,84 @@
             if (rsize <= 0 || rcount <= 0) continue;
             var totalBits = rsize * rcount;
             if (!item.isConstant) {
-              var up = item.usagePage !== undefined ? (item.usagePage | 0) : (col.usagePage | 0);
+              var page = itemPage(item, colPage);
               var usages = item.usages || [];
-              var umin = item.usageMinimum !== undefined ? usageValue(item.usageMinimum) : -1;
-              var umax = item.usageMaximum !== undefined ? usageValue(item.usageMaximum) : -1;
-              if (up === 0x09) {
-                var btnList = [];
-                for (var bk = 0; bk < rcount; bk++) {
-                  var bitPos = bitOffset + bk * rsize;
-                  if (rsize === 1) btnList.push(bitPos);
+              var umin = (item.usageMinimum !== undefined && item.usageMinimum !== null)
+                ? splitUsage(item.usageMinimum, page) : null;
+              var umax = (item.usageMaximum !== undefined && item.usageMaximum !== null)
+                ? splitUsage(item.usageMaximum, page) : null;
+              if (umin && umin.combined && umin.page) page = umin.page;
+              else if (umax && umax.combined && umax.page) page = umax.page;
+              var lmin = item.logicalMinimum !== undefined ? (item.logicalMinimum | 0) : 0;
+              var lmax;
+              if (item.logicalMaximum !== undefined) {
+                lmax = item.logicalMaximum | 0;
+              } else if (rsize > 0 && rsize < 32) {
+                lmax = Math.pow(2, rsize) - 1;
+              } else {
+                lmax = 0x7fffffff;
+              }
+              var btnBits = [];
+              var axes = [];
+              for (var k = 0; k < rcount; k++) {
+                var su = null;
+                if (usages.length > k) {
+                  su = splitUsage(usages[k], page);
+                } else if (usages.length === 1) {
+                  su = splitUsage(usages[0], page);
+                } else if (umin && umax && umin.usage >= 0 && umax.usage >= umin.usage) {
+                  var ru = umin.usage + k;
+                  if (!(k > 0 && ru > umax.usage)) {
+                    var rp = umin.combined ? umin.page : (umax.combined ? umax.page : page);
+                    if (!rp) rp = page;
+                    su = { page: rp, usage: ru, combined: true };
+                  }
+                } else if (usages.length === 0 && page === 0x09) {
+                  su = { page: 0x09, usage: k + 1, combined: false };
+                } else if (usages.length === 0 && rcount <= 8 && (page === 0 || page === 0x01)) {
+                  su = { page: 0x01, usage: 0x30 + k, combined: false };
                 }
-                if (btnList.length > 0)
-                  fields.push({ kind: 'buttons', bits: btnList });
-                found = true;
-              } else if (up === 0x01) {
-                for (var ak = 0; ak < rcount; ak++) {
-                  var usage = -1;
-                  if (usages.length > ak) usage = usageValue(usages[ak]);
-                  else if (usages.length === 1) usage = usageValue(usages[0]);
-                  else if (umin >= 0 && umax >= umin) usage = umin + ak;
-                  else if (usages.length === 0 && rcount <= 8) usage = 0x30 + ak;
-                  if (usage >= 0x30 && usage <= 0x37) {
-                    var axisIdx = usage - 0x30;
-                    if (axisIdx >= 0 && axisIdx < 8) {
-                      var lmin = item.logicalMinimum !== undefined ? (item.logicalMinimum | 0) : 0;
-                      var lmax = item.logicalMaximum !== undefined ? (item.logicalMaximum | 0) : 0x7fff;
-                      fields.push({
-                        kind: 'axis', axis: axisIdx,
-                        bitOffset: bitOffset + ak * rsize, bitSize: rsize,
-                        lmin: lmin, lmax: lmax,
-                        signed: lmin < 0
-                      });
-                      found = true;
-                    }
+                if (!su || su.usage < 0) continue;
+                var effPage = su.page || page;
+                var fieldBit = bitOffset + k * rsize;
+                if (effPage === 0x09) {
+                  if (rsize === 1) btnBits.push(fieldBit);
+                } else if ((effPage === 0x01 || effPage === 0x02) &&
+                           su.usage >= 0x30 && su.usage <= 0x37) {
+                  var axisIdx = su.usage - 0x30;
+                  if (axisIdx >= 0 && axisIdx < 8) {
+                    axes.push({
+                      kind: 'axis', axis: axisIdx,
+                      bitOffset: fieldBit, bitSize: rsize,
+                      lmin: lmin, lmax: lmax,
+                      signed: lmin < 0
+                    });
                   }
                 }
+              }
+              if (btnBits.length > 0) {
+                fields.push({ kind: 'buttons', bits: btnBits });
+                found = true;
+              }
+              for (var ai = 0; ai < axes.length; ai++) {
+                fields.push(axes[ai]);
+                found = true;
               }
             }
             bitOffset += totalBits;
           }
+          reportOffsets[reportId] = bitOffset;
           if (fields.length > 0) {
             var prevRep = reports[reportId];
             if (!prevRep) reports[reportId] = { fields: fields };
             else prevRep.fields = prevRep.fields.concat(fields);
           }
         }
-        if (col.children && col.children.length) walk(col.children);
+        if (col.children && col.children.length) walk(col.children, colPage);
       }
     }
     try {
-      walk(device && device.collections);
+      walk(device && device.collections, 0);
     } catch (e) {
       return null;
     }
@@ -239,12 +310,18 @@
         var lmax = f.lmax;
         var norm;
         if (lmax > lmin) {
-          norm = Math.round(((num - lmin) / (lmax - lmin)) * AXIS_MAX);
+          if (lmin === 0 && lmax === AXIS_MAX) {
+            norm = num;
+          } else {
+            norm = Math.round(((num - lmin) / (lmax - lmin)) * AXIS_MAX);
+          }
         } else {
           norm = 1024;
         }
         norm = clamp(norm, 0, AXIS_MAX);
-        var off = 3 + f.axis * 2;
+        var axisIdx = f.axis | 0;
+        if (axisIdx < 0 || axisIdx > 7) continue;
+        var off = 3 + axisIdx * 2;
         out[off] = norm & 0xFF;
         out[off + 1] = (norm >> 8) & 0xFF;
       }
