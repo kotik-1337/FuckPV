@@ -102,6 +102,12 @@ int mt_web_rt_ui_info(struct mt_web_ui_info *out);
 int mt_web_rt_get_action(struct mt_web_action *out);
 int mt_web_rt_action_finish(int ok, const char *msg);
 int mt_web_rt_hid_info(struct mt_web_hid_info *out);
+/* T-250: диагностика графики/дисплея и синхронизация fullscreen/цикла кадров. */
+struct mt_web_gfx_info;
+int mt_web_rt_gfx_info(struct mt_web_gfx_info *out);
+int mt_web_rt_display_sync(int fullscreen_actual);
+int mt_web_rt_set_loop_mode(int mode);
+int mt_web_rt_ui_flush_pointer(void);
 
 #ifdef __cplusplus
 }

@@ -9,8 +9,19 @@
       #wrap { max-width: 1320px; margin: 16px auto; padding: 0 16px; }
       #layout { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
       #stage { flex: 1 1 720px; min-width: 320px; }
+      #canvasWrap { width: 100%; }
       #canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid #1f6b3a; display: block; outline: none; }
       #canvas:focus { border-color: #63e18b; box-shadow: 0 0 0 1px #2f9a55; }
+      /* T-250: borderless = canvas на весь viewport страницы (без Fullscreen API);
+       * fullscreen = нативный Fullscreen API на #canvasWrap (canvas вписан 16:9). */
+      #canvasWrap.borderless { position: fixed; inset: 0; z-index: 9999; width: 100vw; height: 100vh;
+                               max-width: none; background: #000; display: flex; align-items: center;
+                               justify-content: center; }
+      #canvasWrap.borderless #canvas,
+      #canvasWrap:fullscreen #canvas { border: 0; box-shadow: none; flex: 0 0 auto; }
+      #canvasWrap:fullscreen { width: 100vw; height: 100vh; background: #000; display: flex;
+                               align-items: center; justify-content: center; }
+      #canvasWrap::backdrop { background: #000; }
       #side { width: 300px; flex: 0 0 300px; }
       h1 { font-size: 16px; letter-spacing: 1px; margin: 0 0 10px; color: #c8ffd6; }
       .panel { border: 1px solid #1f6b3a; background: #050806; padding: 10px; margin-bottom: 10px; }
@@ -33,7 +44,9 @@
       <div id="error" role="alert"></div>
       <div id="layout">
         <div id="stage">
-          <canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
+          <div id="canvasWrap">
+            <canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
+          </div>
           <div class="panel" style="margin-top:10px">
             <div id="loading">Загрузка WASM…</div>
             <div id="status">Загрузка WASM…</div>
@@ -59,6 +72,9 @@
             <div><b>Пульт:</b> нажмите «Подключить пульт (WebHID)» и выберите устройство;
                 статус показывает открытое устройство и приём отчётов, отключение — ошибку
                 и возврат на клавиатуру/геймпад.</div>
+            <div><b>Графика:</b> Настройки → Графика: окно / без рамки / полный экран (Fullscreen API
+                входит по жесту клавиши/клика, Esc — выход), разрешение, пресеты, постобработка,
+                visibility, OSD/HUD, камера (FOV/tilt/профиль), VSync (rAF / setTimeout).</div>
             <div><b>Хранилище:</b> localStorage (fuckpv.ui.v1 / fuckpv.graphics.v1 / fuckpv.calibration.v1).</div>
             <div><b>Ограничения:</b> без звука; калибровка HID — один активный профиль (мульти-устройственная T-144/T-218 — открытый вопрос).</div>
           </div>
