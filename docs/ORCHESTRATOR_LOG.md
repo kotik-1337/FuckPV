@@ -3169,3 +3169,13 @@
 - wave: **T-001** (`import-mesh`/`pack-texture` + тесты, worktree `C:\Temp\fpv-nl-wt-T001`, ветка `task/T-001-nemotron-new-levels-asset-import`) и **T-004** (emissive/glow, worktree `C:\Temp\fpv-nl-wt-T004`, ветка `task/T-004-nemotron-new-levels-glow-emissive`) запущены на crux-alpha-free#max; T-003 research в `C:\Temp\fpv-nl-wt-T003`.
 - next: приёмка T-001 (ревью + полные гейты в parent-worktree), затем T-002 Blender-мост/скилл; приёмка T-004; по T-003 — каталог моделей и дизайн bando_v2; волны T-005 (ассеты) → T-006 (уровень) → T-007 (web/тесты) → T-008 (QA) → T-009 (output-сборки/CI).
 - refs: ADR-001-nemotron-new-levels; ADR-002-nemotron-new-levels; commits `a94fd52`,`efc0071`; T-001/T-003/T-004-nemotron-new-levels; `levels/bando/level.json:3434-3578,7665-7735`
+
+## L-004-nemotron-new-levels — Политика моделей PO, перезапуск зависших агентов, синхронизация remote
+
+- actor: orchestrator crux-new-levels (Crux-Alpha Free #max)
+- task: по указанию PO сменить модели субагентов, перезапустить не завершивших/прерванных агентов и восстановить синхронизацию remote после сетевого сбоя.
+- decisions (прямое указание PO 2026-12-31): **написание кода** — `opencode/hy4-flash-free#high` (Hy4.1 flash Free, reasoning=high; variants `none|high`, доступен точно); **визуальная приёмка** — `opencode/nemotron-3.5-super-vl-free#xhigh` (Nemotron 3.5 Super VL Free; варианта `max` в среде НЕТ, максимальный доступный `xhigh` — замена зафиксирована по §13). Причина смены: пакет субагентов на `crux-alpha-free#max` давал «inference service overloaded» и «WARP is not ready». `crux-alpha-free#max` остаётся моделью оркестратора.
+- actions: T-004 (`ses_d33609688ffeEGRQ3FHq9J5840`) перезапущен на `hy4-flash-free#high` после overload; T-001 и T-003 проверены по worktree — оба не были завершены (T-001: `tools/asset_import.py` 45 КБ + правки `mtool.py`/`texcore.py`, без тестов/коммита; T-003: 4 файла отчёта ~180 КБ staged/AM, без коммита), перезапущены в тех же сессиях на `hy4-flash-free#high` с сохранением прогресса; статусы/проверки следует сверять с реальными файлами, а не с прошлыми сессиями.
+- checks: `git ls-remote origin/gitverse refs/heads/nemotron-new-levels` выявил рассинхрон: `origin=efc0071`, локальный+gitverse=`c5aa450` (при фоновом пуше `Could not resolve host: github.com` из-за WARP); повторный `git push origin nemotron-new-levels` → PASS, оба remote = `c5aa450`. Правило: после каждого пуша субагента проверять ОБА remote явно.
+- next: принять T-001 (ревью + гейты), T-003 (отчёт/дизайн), T-004 (рендер); затем T-002 (Blender-мост + скилл) и контентные волны; визуальную приёмку bando_v2 поручать `nemotron-3.5-super-vl-free#xhigh`.
+- refs: L-003; commit `c5aa450`; T-001/T-003/T-004-nemotron-new-levels; AGENTS.md p.8; ORCHESTRATOR §13
