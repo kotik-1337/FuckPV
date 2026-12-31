@@ -1031,6 +1031,8 @@ void ui_drone_info_set(ui_ctx *ctx, const ui_drone_info *in) {
         ctx->vtx_power_dbm = ctx->vtx_preset_dbm;
 }
 
+/* T-219: ui_control_info_set/get определены в ui_control.c. */
+
 void ui_drone_info_get(const ui_ctx *ctx, ui_drone_info *out) {
     if (!out)
         return;

@@ -4609,11 +4609,79 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     #    на вкладке «Дрон/VTX» (реальный TCP/MSP).
     run_bf_bridge_e2e(chk, app, args, work)
 
+    # T-219: профиль управления UI<->BF<->EEPROM, dirty-подтверждения смены
+    # дрона/выхода, снимок/active_drone_id, восстановление активного дрона.
+    run_t219_e2e(chk, app, args, work)
+
     if chk.failures:
         print(f"mt_app_test: FAIL (e2e, {len(chk.failures)}/{chk.checks})", file=sys.stderr)
         return 1
     print(f"mt_app_test: PASS (e2e, {chk.checks} проверок)")
     return 0
+
+
+def run_t219_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-219: drone-control сценарий (read/apply/dirty confirm/exit confirm),
+    снимок/active_drone_id и восстановление активного дрона при рестарте."""
+    d = work / "t219"
+    d.mkdir(parents=True, exist_ok=True)
+    settings = d / "settings_ui.json"
+    if settings.exists():
+        settings.unlink()
+    appdir = Path(app).resolve().parent
+    nvm = appdir / "betaflight_eeprom.bin"
+    nvm_bak = nvm.read_bytes() if nvm.exists() else None
+    preset5 = str(Path(args.presets_dir) / "drone_5_freestyle.json")
+    try:
+        r = run([app, "--headless", "--scenario", "drone-control", "--frames", "210",
+                 "--width", "640", "--height", "360", "--level", args.level,
+                 "--preset", preset5, "--settings", str(settings)], work, timeout=120)
+        out = r.stdout
+        chk.check(r.returncode == 0, f"T-219 drone-control rc={r.returncode}: {r.stderr.strip()}")
+        chk.check("SCENARIO name=drone-control" in out, "T-219: scenario log missing")
+        chk.check("DRONE_CONTROL_READ reason=screen_open" in out and
+                  "DRONE_CONTROL_EDIT field=1" in out, "T-219: UI edit/open logs missing")
+        chk.check("DRONE_CONTROL_COMMIT rc=0" in out and
+                  "DRONE_CONTROL_SNAPSHOT tag=commit" in out,
+                  "T-219: commit/snapshot log missing")
+        chk.check("DRONE_CONTROL_RESET_DRAFT" in out, "T-219: reset draft log missing")
+        chk.check("DRONE_CONTROL_CONFIRM_OPEN kind=1" in out and
+                  "DRONE_CONTROL_DISCARD reason=confirm" in out,
+                  "T-219: dirty drone-switch confirm missing")
+        chk.check(any("DRONE_CONTROL_APPLY reason=scene drone=drone_3_cinewhoop" in ln and
+                      "rc=0" in ln for ln in out.splitlines()),
+                  "T-219: switch to drone_3_cinewhoop failed")
+        chk.check("DRONE_CONTROL_EDIT field=0" in out and
+                  "DRONE_CONTROL_CONFIRM_OPEN kind=2" in out and
+                  "DRONE_CONTROL_DISCARD reason=confirm" in out,
+                  "T-219: dirty exit confirm missing")
+        sjson = settings.read_text(encoding="utf-8") if settings.is_file() else ""
+        chk.check('"active_drone_id": "drone_3_cinewhoop"' in sjson,
+                  "T-219: active_drone_id not saved")
+        chk.check(nvm.is_file() and nvm.read_bytes()[:4] == b"MTBF",
+                  "T-219: EEPROM not written")
+        chk.check((appdir / "control" / "drone_5_freestyle.json").is_file(),
+                  "T-219: control snapshot not written")
+
+        # Рестарт: восстановление активного дрона по active_drone_id (без --preset).
+        r2 = run([app, "--headless", "--frames", "5", "--level", args.level,
+                  "--settings", str(settings)], work, timeout=60)
+        out2 = r2.stdout
+        chk.check(r2.returncode == 0, f"T-219 restart rc={r2.returncode}: {r2.stderr.strip()}")
+        chk.check("DRONE_CONTROL_RESTORE active=drone_3_cinewhoop preset=0 rc=0" in out2,
+                  "T-219: active drone not restored at startup")
+    finally:
+        for p in (nvm, Path(str(nvm) + ".tmp")):
+            try:
+                if p.exists():
+                    p.unlink()
+            except OSError:
+                pass
+        if nvm_bak is not None:
+            try:
+                nvm.write_bytes(nvm_bak)
+            except OSError:
+                pass
 
 
 def run_t206_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:

@@ -17,6 +17,22 @@ static void set_err(char *err, size_t cap, const char *msg) {
     snprintf(err, cap, "%s", msg ? msg : "");
 }
 
+/* Безопасное копирование строки с обрезкой (без -Wformat-truncation). */
+static void copy_str_trunc(char *dst, size_t cap, const char *src) {
+    size_t n;
+    if (!dst || cap == 0u)
+        return;
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+    n = strlen(src);
+    if (n >= cap)
+        n = cap - 1u;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 /* ---------------- minimal JSON key reader (ui_settings flat object) ------- */
 
 static const char *json_find_key(const char *json, const char *key) {
@@ -453,9 +469,14 @@ static void parse_ui_extras(const char *json, app_web_storage_state *st) {
 /* T-218: fuckpv.drone_control.v1 — карта профилей управления + активный id.
  * Существующие ключи fuckpv.ui/graphics/calibration.v1 не затрагиваются. */
 static void drone_control_defaults(app_web_storage_state *st) {
+    char err[160];
     if (!st)
         return;
-    app_drone_control_default_for_drone_id("drone_5_freestyle", &st->drones[0]);
+    err[0] = '\0';
+    /* T-219: поставляемый профиль из встроенного источника (без ФС). */
+    if (app_drone_control_load_for_drone(NULL, NULL, "drone_5_freestyle", &st->drones[0],
+                                         err, sizeof(err), NULL, 0u) < 0)
+        app_drone_control_default_for_drone_id("drone_5_freestyle", &st->drones[0]);
     st->drone_count = 1;
     snprintf(st->active_drone_id, sizeof(st->active_drone_id), "%s", "drone_5_freestyle");
     st->have_drone_control = 0u;
@@ -494,8 +515,8 @@ int app_web_storage_load_drone_control(app_web_storage_state *st,
                                               APP_DRONE_CONTROL_STORE_MAX, &count, active,
                                               sizeof(active), derr, sizeof(derr)) == 0) {
             st->drone_count = count;
-            snprintf(st->active_drone_id, sizeof(st->active_drone_id), "%s",
-                     active[0] ? active : st->drones[0].drone_id);
+            copy_str_trunc(st->active_drone_id, sizeof(st->active_drone_id),
+                           active[0] ? active : st->drones[0].drone_id);
             st->have_drone_control = 1u;
             loaded = 1;
         } else {
@@ -516,7 +537,7 @@ int app_web_storage_load_drone_control(app_web_storage_state *st,
                      "drone_control unavailable: defaults used");
         }
         if (st->warn[0] == '\0' && st->drone_warn[0] != '\0')
-            snprintf(st->warn, sizeof(st->warn), "%s", st->drone_warn);
+            copy_str_trunc(st->warn, sizeof(st->warn), st->drone_warn);
     }
     return loaded;
 }

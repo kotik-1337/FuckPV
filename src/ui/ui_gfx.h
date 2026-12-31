@@ -293,6 +293,43 @@ uint8_t ui_vtx_power_effective(const ui_ctx *ctx, const ui_state *st);
 void ui_drone_info_set(ui_ctx *ctx, const ui_drone_info *in);
 void ui_drone_info_get(const ui_ctx *ctx, ui_drone_info *out);
 
+/* T-219: per-drone профиль контура (ADR-047) — приватный канал app->UI.
+ * UI только отображает и редактирует черновик через события 0x1400..,
+ * запись в BF/EEPROM/JSON выполняет приложение (BF — источник истины). */
+#define UI_CONTROL_FIELDS 35
+typedef struct {
+    char drone_id[64];
+    char name[128];
+    char source[24];
+    int has_profile;
+    int dirty;
+    int armed;
+    int external_change; /* BF изменён извне (Configurator/CLI), снимок обновлён */
+    char warning[192];
+    char error[160];
+    int field[UI_CONTROL_FIELDS];
+} ui_control_info;
+void ui_control_info_set(ui_ctx *ctx, const ui_control_info *in);
+void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
+
+/* T-219: события экрана «Профиль управления» (UI_EVT_VALUE_CHANGED a=...).
+ * 0x1400+field — шаг поля черновика (b = signed delta); 0x1430 применить
+ * (live-apply/readback/rollback + EEPROM + JSON-снимок); 0x1431 сбросить
+ * черновик; 0x1432 сброс к дефолту класса; 0x1433 обновить из BF; 0x1434
+ * отменить dirty (подтверждено); 0x1435 открыть экран/прочитать BF;
+ * 0x1437/0x1439 подтверждение открыто/отменено. */
+#define UI_CTRL_EVT_FIELD_BASE 0x1400u
+#define UI_CTRL_EVT_APPLY 0x1430u
+#define UI_CTRL_EVT_DISCARD 0x1431u
+#define UI_CTRL_EVT_RESET 0x1432u
+#define UI_CTRL_EVT_REFRESH 0x1433u
+#define UI_CTRL_EVT_DISCARD_CONFIRMED 0x1434u
+#define UI_CTRL_EVT_OPEN 0x1435u
+#define UI_CTRL_EVT_CONFIRM_OPEN 0x1437u
+#define UI_CTRL_EVT_CONFIRM_CANCEL 0x1439u
+#define UI_CTRL_ROW_COUNT 22u /* 4 действия + 18 редактируемых allowlist-полей */
+#define UI_CTRL_VISIBLE_ROWS 10u
+
 /* T-165: пользовательская настройка «писать логи полёта» (settings_ui.json,
  * по умолчанию ВЫКЛ). Хранится в ui_ctx (UI-local, не входит в ui_state_hash). */
 uint8_t ui_flight_log_get(const ui_ctx *ctx);

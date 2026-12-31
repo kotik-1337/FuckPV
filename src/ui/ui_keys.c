@@ -349,6 +349,10 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
             return UI_OK;
         }
     }
+    if (ctx->ctrl_confirm) {
+        (void)ui_control_confirm_key(ctx, st, key, tick);
+        return UI_OK;
+    }
     if (st->cms_active) {
         return UI_OK;
     }
@@ -472,6 +476,29 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         }
         break;
     case UI_SCREEN_SETTINGS:
+        if (ctx->control_screen) {
+            /* T-219: подэкран «Профиль управления» (BACK возвращает на «Дрон/VTX»). */
+            if (key == UI_KEY_UP)
+                ui_focus_move(ctx, st, -1, tick);
+            else if (key == UI_KEY_DOWN)
+                ui_focus_move(ctx, st, 1, tick);
+            else if (key == UI_KEY_LEFT)
+                ui_control_step(ctx, st, st->focus, -1, tick);
+            else if (key == UI_KEY_RIGHT) {
+                if (st->focus < 4u)
+                    ui_control_activate(ctx, st, st->focus, tick);
+                else
+                    ui_control_step(ctx, st, st->focus, 1, tick);
+            } else if (key == UI_KEY_CONFIRM)
+                ui_control_activate(ctx, st, st->focus, tick);
+            else if (key == UI_KEY_PAGE_UP)
+                ui_focus_page(ctx, st, -1, tick);
+            else if (key == UI_KEY_PAGE_DOWN)
+                ui_focus_page(ctx, st, 1, tick);
+            else if (key == UI_KEY_BACK)
+                ui_control_screen_close(ctx, st, tick);
+            break;
+        }
         if (ctx->post_screen) {
             /* T-171: отдельный экран «Постобработка» (BACK возвращает на «Графику»). */
             if (key == UI_KEY_UP)
@@ -514,12 +541,17 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         else if (key == UI_KEY_CONFIRM)
             ui_settings_activate(ctx, st, st->focus, tick);
         else if (key == UI_KEY_BACK) {
+            if (ctx->control.dirty && ctx->control.has_profile) {
+                ui_control_confirm_begin(ctx, st, 2u, 0u, st->prev_screen, tick);
+                break;
+            }
             if (!(ctx->cfg.flags & UI_CFG_NO_SAVE)) {
                 ui_request(ctx, st, UI_REQ_SAVE_SETTINGS, tick);
                 if (ctx->cal_profile_dirty)
                     ui_request(ctx, st, UI_REQ_SAVE_HID_PROFILE, tick);
             }
             ctx->cal_profile_dirty = 0u;
+            ctx->control_screen = 0u;
             st->dirty = 0u;
             st->flags &= ~UI_STATE_FLAG_DIRTY;
             st->state_rev++;
