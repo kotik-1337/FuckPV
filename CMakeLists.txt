@@ -1719,6 +1719,12 @@ if(MT_BUILD_TESTS)
             --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
             --workdir "${CMAKE_CURRENT_BINARY_DIR}/mtool_gen_mesh")
 
+  # T-001-nemotron-new-levels (ADR-001): offline OBJ/PNG -> .mtmesh/.mttex import
+  add_test(NAME asset_import_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_asset_import.py"
+            --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/asset_import_test")
+
   add_test(NAME props_catalog_test COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_props_catalog.py" --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py" --props-dir "${CMAKE_SOURCE_DIR}/assets/props" --builder "${CMAKE_SOURCE_DIR}/tools/props_catalog_build.py")
 
   add_test(NAME shader_gen_test
@@ -2077,7 +2083,7 @@ if(MT_BUILD_TESTS)
       "mt_test_frames_test=25"
       "mt_app_smoke=20" "mt_app_gl_smoke=25" "mt_app_e2e=30"
       "mtool_preview_test=12" "mtool_gen_mesh_test=10"
-      "render_stress_scene_test=6")
+      "asset_import_test=10" "render_stress_scene_test=6")
     string(REPLACE "=" ";" _kv "${_cost}")
     list(GET _kv 0 _tn)
     list(GET _kv 1 _tc)
