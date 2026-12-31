@@ -656,6 +656,9 @@ static void rt_hid_reopen(void) {
         return;
     if (g_rt.hid_open)
         (void)hid_close();
+    /* T-250: не отдавать failsafe-сэмпл с AUX1 low на время переключения
+     * keyboard fallback -> WebHID: держим последний валидный сэмпл (ZOH). */
+    hid__preserve_hold_next_open(1);
     memset(&hs, 0, sizeof(hs));
     hs.struct_size = (uint32_t)sizeof(hs);
     if (rt_hid_open_priority()) {
@@ -663,6 +666,7 @@ static void rt_hid_reopen(void) {
         g_rt.input_source = (int)hs.backend;
         g_rt.hid_open = 1;
     } else {
+        hid__preserve_hold_next_open(0);
         g_rt.input_source = (int)HID_BACKEND_KEYBOARD;
         g_rt.hid_open = 0;
     }

@@ -217,6 +217,7 @@ typedef struct {
     uint64_t hp_prev_ids[HID_INTERNAL_MAX_DEVICES];
     int hp_prev_count;
     hid_device_config hp_cfg;
+    int preserve_hold_next;
 
     /* T-144: descriptor hash активного устройства и кэш по path. */
     uint64_t open_desc_hash;
@@ -1869,9 +1870,17 @@ static int hid_open_impl(mt_id_t device_id, const hid_device_config *cfg, int in
     int desc_hash_valid = 0;
     int rc;
     int i;
+    int save_hold = 0;
+    mt_input_tick_sample saved_hold;
+    mt_tick_t saved_last_new_tick = 0;
 
     if (!g_hid.initialized) {
         return -(int)MT_ERR_INVALID;
+    }
+    if (g_hid.preserve_hold_next && g_hid.have_sample) {
+        save_hold = 1;
+        saved_hold = g_hid.hold;
+        saved_last_new_tick = g_hid.last_new_tick;
     }
     p = hid_get_profile();
     hid_apply_open_cfg(p, cfg, &eff);
@@ -2138,6 +2147,15 @@ static int hid_open_impl(mt_id_t device_id, const hid_device_config *cfg, int in
     memset(g_hid.kb_ch, 0, sizeof(g_hid.kb_ch));
     memset(g_hid.kb_axes, 0, sizeof(g_hid.kb_axes));
     g_hid.kb_prev_buttons = 0u;
+    if (save_hold) {
+        /* T-250: при переоткрытии web-источника держим последний валидный
+         * сэмпл до таймаута (ZOH), не отдавая ложный failsafe с AUX1 low. */
+        g_hid.hold = saved_hold;
+        g_hid.have_sample = 1;
+        g_hid.last_new_tick = saved_last_new_tick;
+        g_hid.in_failsafe = 0;
+    }
+    g_hid.preserve_hold_next = 0;
     if (!internal && (eff.flags & HID_OPEN_AUTO_RECONNECT) != 0u) {
         /* T-101: конфиг для автопереоткрытия/переключения при hot-plug. */
         g_hid.hp_cfg = eff;
@@ -2155,6 +2173,10 @@ static int hid_open_impl(mt_id_t device_id, const hid_device_config *cfg, int in
 
 int hid_open(mt_id_t device_id, const hid_device_config *cfg) {
     return hid_open_impl(device_id, cfg, 0);
+}
+
+void hid__preserve_hold_next_open(int preserve) {
+    g_hid.preserve_hold_next = preserve ? 1 : 0;
 }
 
 int hid_close(void) {
