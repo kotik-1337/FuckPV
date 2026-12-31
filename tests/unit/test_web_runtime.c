@@ -4,12 +4,15 @@
  * HID-профиля (input_profile v1), roundtrip, повреждённые данные (дефолты
  * сохраняются, ключ не перезаписывается), ошибки IO/квоты и границы.
  */
+#include "app_web_gfx.h"
 #include "app_web_storage.h"
 #include "app_rc_map.h"
+#include "camera/camera_profiles.h"
 #include "mt_web.h"
 #include "platform_hid_internal.h"
 #include "ui_gfx.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -579,6 +582,199 @@ static void test_t250_flight_rc_map_modes(void) {
           "rc_map: clamp и mode&3");
 }
 
+/* T-250: маппинг настроек графики web-рантайма (паритет desktop): пресеты,
+ * visibility, пост, камера/профили, OSD-палитра, разрешение/окно/vsync. */
+static void test_t250_web_gfx_plan(void) {
+    ui_gfx_settings s;
+    app_web_gfx_plan p;
+    uint32_t c0, c1, c2;
+    int i;
+
+    ui_gfx_defaults(&s);
+    app_web_gfx_build_plan(&s, &p);
+    check(p.internal_scale_pct == 25u, "gfx plan: Performance scale 25%");
+    check(p.post_enabled == 1 && (p.post_passes & UI_GFX_POST_PASS_OPTICS) != 0 &&
+              (p.post_passes & (UI_GFX_POST_PASS_VTX | UI_GFX_POST_PASS_GRADE)) == 0,
+          "gfx plan: Performance — только проход optics");
+    check(p.vis_enabled == 1 && p.vis_contrast == 1.5f && p.vis_presharp == 1.0f,
+          "gfx plan: Performance visibility contrast 1.5 + presharp 1.0");
+    check(p.camera_profile == 0u &&
+              p.camera_profile_id == (int32_t)MT_CAM_PROFILE_P1_RATEL2,
+          "gfx plan: camera profile P1 -> MT_CAM_PROFILE_P1_RATEL2");
+    check(p.camera_fov_deg == UI_GFX_CAM_FOV_DEFAULT &&
+              p.camera_tilt_deg == UI_GFX_CAM_TILT_DEFAULT,
+          "gfx plan: FOV 110 / tilt 30 по умолчанию");
+    check(p.resolution_idx == 0u && p.res_w == 1280 && p.res_h == 720 &&
+              p.window_mode == 0u && p.vsync == 1u,
+          "gfx plan: окно 1280x720 + vsync");
+    check(p.osd == 1u && p.osd_readable == 1u && p.hud == 1u &&
+              p.hud_scale_pct == UI_GFX_HUD_SCALE_DEFAULT && p.osd_alpha_pct == 80u,
+          "gfx plan: OSD/HUD дефолты");
+    check(p.osd_palette[0] == APP_WEB_GFX_OSD_COLOR0 &&
+              p.osd_palette[1] == APP_WEB_GFX_OSD_COLOR1 &&
+              p.osd_palette[2] == APP_WEB_GFX_OSD_COLOR2,
+          "gfx plan: палитра OSD при alpha=80 совпадает с базовой");
+
+    /* Пресет High: 50%, полный пост, все эффекты, visibility contrast+presharp. */
+    (void)ui_gfx_select_preset(&s, 4u);
+    app_web_gfx_build_plan(&s, &p);
+    check(p.internal_scale_pct == 50u && p.post_enabled == 1 &&
+              p.post_passes == (int32_t)UI_GFX_POST_PASS_ALL &&
+              p.post_effects ==
+                  (int32_t)(UI_GFX_POST_FX_ALL & ~(uint8_t)UI_GFX_POST_FX_CRT),
+          "gfx plan: High 50% + полный пост/эффекты (без CRT)");
+    check(p.vis_enabled == 1 && p.vis_contrast == 1.5f && p.vis_presharp == 1.0f,
+          "gfx plan: High visibility contrast+presharp");
+    check(p.lens_vignette_pct == 100u && p.lens_vignette_scale == 1.0f,
+          "gfx plan: High lens vignette 100% -> scale 1.0");
+
+    /* Ultra: 100%, visibility off; True: scale 125%. */
+    (void)ui_gfx_select_preset(&s, 5u);
+    app_web_gfx_build_plan(&s, &p);
+    check(p.internal_scale_pct == 100u && p.vis_enabled == 0u &&
+              p.vis_contrast == 0.0f && p.vis_presharp == 0.0f,
+          "gfx plan: Ultra 100% + visibility off (силы обнуляются)");
+    (void)ui_gfx_select_preset(&s, 6u);
+    app_web_gfx_build_plan(&s, &p);
+    check(p.internal_scale_pct == 125u && p.post_enabled == 1,
+          "gfx plan: True SSAA 125%");
+
+    /* Все 5 профилей камеры -> те же id, что desktop; FOV/tilt клампятся. */
+    for (i = 0; i < (int)APP_WEB_GFX_CAM_PROFILES; i++) {
+        ui_gfx_defaults(&s);
+        s.camera_profile = (uint8_t)i;
+        app_web_gfx_build_plan(&s, &p);
+        check(p.camera_profile == (uint8_t)i, "gfx plan: camera profile index сохранён");
+    }
+    {
+        static const int32_t ids[5] = {
+            (int32_t)MT_CAM_PROFILE_P1_RATEL2, (int32_t)MT_CAM_PROFILE_P2_PREDATOR5_M8,
+            (int32_t)MT_CAM_PROFILE_P3_PHOENIX2_SP_V3_43,
+            (int32_t)MT_CAM_PROFILE_P4_TOOTHLESS2_43, (int32_t)MT_CAM_PROFILE_P5_ANT};
+        for (i = 0; i < 5; i++) {
+            ui_gfx_defaults(&s);
+            s.camera_profile = (uint8_t)i;
+            app_web_gfx_build_plan(&s, &p);
+            check(p.camera_profile_id == ids[i], "gfx plan: camera profile id == desktop ids[i]");
+        }
+        ui_gfx_defaults(&s);
+        s.camera_profile = 7u; /* вне диапазона -> modulo 5 */
+        app_web_gfx_build_plan(&s, &p);
+        check(p.camera_profile == 2u, "gfx plan: camera_profile modulo 5");
+        ui_gfx_defaults(&s);
+        s.camera_fov_deg = 10u; /* ниже MIN -> clamp к 60 */
+        s.camera_tilt_deg = 250u; /* выше MAX -> clamp к 60 */
+        app_web_gfx_build_plan(&s, &p);
+        check(p.camera_fov_deg == UI_GFX_CAM_FOV_MIN && p.camera_tilt_deg == UI_GFX_CAM_TILT_MAX,
+              "gfx plan: FOV/tilt клампятся к границам");
+        s.camera_fov_deg = 200u; /* > MAX -> clamp к 150 */
+        s.camera_tilt_deg = 0u;
+        app_web_gfx_build_plan(&s, &p);
+        check(p.camera_fov_deg == UI_GFX_CAM_FOV_MAX && p.camera_tilt_deg == 0u,
+              "gfx plan: FOV выше MAX -> 150");
+    }
+
+    /* Visibility: каждый режим включает только свои силы. */
+    ui_gfx_defaults(&s);
+    s.vis_mode = UI_GFX_VIS_CONTRAST;
+    s.vis_contrast = 0.7f;
+    s.vis_presharp = 1.3f;
+    app_web_gfx_build_plan(&s, &p);
+    check(p.vis_enabled == 1 && p.vis_contrast == 0.7f && p.vis_presharp == 0.0f,
+          "gfx plan: vis contrast — только контраст");
+    s.vis_mode = UI_GFX_VIS_PRESHARP;
+    app_web_gfx_build_plan(&s, &p);
+    check(p.vis_enabled == 1 && p.vis_contrast == 0.0f && p.vis_presharp == 1.3f,
+          "gfx plan: vis presharp — только прешарп");
+    check(app_web_gfx_vis_has_contrast(UI_GFX_VIS_CONTRAST_PRESHARP) &&
+              app_web_gfx_vis_has_presharp(UI_GFX_VIS_CONTRAST_PRESHARP) &&
+              !app_web_gfx_vis_has_contrast(UI_GFX_VIS_OFF) &&
+              !app_web_gfx_vis_has_presharp(UI_GFX_VIS_CONTRAST),
+          "gfx plan: app_vis_has_contrast/presharp паритет");
+
+    /* OSD alpha: масштаб альфы pct/80 с клампом 255. */
+    check(app_web_gfx_scale_alpha(0xFFFAF5F2u, 80u) == 0xFFFAF5F2u,
+          "gfx plan: alpha 80 — базовая альфа");
+    check(app_web_gfx_scale_alpha(0xFFFAF5F2u, 40u) == 0x7FFAF5F2u,
+          "gfx plan: alpha 40 — половина альфы (127)");
+    check(app_web_gfx_scale_alpha(0xFFFAF5F2u, 0u) == 0x00FAF5F2u,
+          "gfx plan: alpha 0 — прозрачная палитра");
+    check(app_web_gfx_scale_alpha(0xFFFAF5F2u, 100u) == 0xFFFAF5F2u,
+          "gfx plan: alpha 100 — clamp 255");
+    ui_gfx_defaults(&s);
+    s.osd_alpha_pct = 40u;
+    app_web_gfx_build_plan(&s, &p);
+    c0 = p.osd_palette[0];
+    c1 = p.osd_palette[1];
+    c2 = p.osd_palette[2];
+    check(c0 == 0x7FFAF5F2u && c1 == 0x73140E0Bu && c2 == 0x59BDA79Au,
+          "gfx plan: палитра OSD масштабирована от osd_alpha_pct=40");
+
+    /* Пост: master off -> passes/effects 0; lens vignette scale 50% -> 0.5. */
+    ui_gfx_defaults(&s);
+    s.post_enabled = 0u;
+    app_web_gfx_build_plan(&s, &p);
+    check(p.post_enabled == 0 && p.post_passes == 0 && p.post_effects == 0,
+          "gfx plan: post master off -> passes/effects 0");
+    ui_gfx_defaults(&s);
+    s.fx_pct[UI_GFX_FX_LENS_VIGNETTE_IDX] = 50u;
+    s.post_enabled = 1u;
+    app_web_gfx_build_plan(&s, &p);
+    check(p.lens_vignette_pct == 50u && p.lens_vignette_scale == 0.5f,
+          "gfx plan: lens vignette 50% -> scale 0.5");
+
+    /* Разрешения 0..4 и режимы окна (включая wrap по модулю). */
+    {
+        static const int32_t rw[5] = {1280, 1600, 1920, 2560, 1366};
+        static const int32_t rh[5] = {720, 900, 1080, 1440, 768};
+        for (i = 0; i < 5; i++) {
+            ui_gfx_defaults(&s);
+            s.resolution_idx = (uint8_t)i;
+            app_web_gfx_build_plan(&s, &p);
+            check(p.res_w == rw[i] && p.res_h == rh[i], "gfx plan: resolution_idx -> размер");
+        }
+        ui_gfx_defaults(&s);
+        s.resolution_idx = 4u;
+        s.window_mode = 2u;
+        s.vsync = 0u;
+        app_web_gfx_build_plan(&s, &p);
+        check(p.res_w == 1366 && p.res_h == 768 && p.window_mode == 2u && p.vsync == 0u,
+              "gfx plan: 1366x768 + fullscreen + vsync off");
+        check(strcmp(app_web_gfx_window_mode_name(0), "window") == 0 &&
+                  strcmp(app_web_gfx_window_mode_name(1), "borderless") == 0 &&
+                  strcmp(app_web_gfx_window_mode_name(2), "fullscreen") == 0,
+              "gfx plan: имена режимов окна");
+    }
+    /* NULL -> дефолты (устойчивость к отсутствию снимка UI). */
+    app_web_gfx_build_plan(NULL, &p);
+    check(p.internal_scale_pct == 25u && p.window_mode == 0u && p.vsync == 1u,
+          "gfx plan: NULL -> дефолтный Performance");
+}
+
+static void test_t250_web_gfx_info_contract(void) {
+    mt_web_gfx_info gi;
+    memset(&gi, 0, sizeof(gi));
+    check(sizeof(mt_web_gfx_info) == 372u, "gfx info: sizeof == 372");
+    check(offsetof(mt_web_gfx_info, fx_pct) == 104 &&
+              offsetof(mt_web_gfx_info, vis_contrast) == 164 &&
+              offsetof(mt_web_gfx_info, last_error) == 180,
+          "gfx info: смещения fx_pct/vis/last_error (контракт JS)");
+    check(gi.struct_size == 0u && mt_web_get_gfx_info(NULL) == MT_WEB_ERR_INVALID,
+          "gfx info: NULL отвергается");
+    gi.struct_size = 300u;
+    check(mt_web_get_gfx_info(&gi) == MT_WEB_ERR_INVALID,
+          "gfx info: неверный struct_size отвергается");
+    gi.struct_size = (uint32_t)sizeof(gi);
+    check(mt_web_get_gfx_info(&gi) == MT_WEB_ERR_STATE,
+          "gfx info: до runtime_init -> state");
+    check(mt_web_display_sync(0) == MT_WEB_ERR_STATE,
+          "display_sync: до runtime_init -> state");
+    check(mt_web_set_loop_mode(1) == MT_WEB_OK &&
+              mt_web_set_loop_mode(3) == MT_WEB_ERR_INVALID,
+          "loop_mode: 0..2 принимаются, прочее отвергается");
+    check(mt_web_set_loop_mode(0) == MT_WEB_OK, "loop_mode: сброс в rAF");
+}
+
 int main(void) {
     test_defaults();
     test_roundtrip();
@@ -590,6 +786,8 @@ int main(void) {
     test_web_status_contract();
     test_t250_auto_aux_migration_and_priority();
     test_t250_flight_rc_map_modes();
+    test_t250_web_gfx_plan();
+    test_t250_web_gfx_info_contract();
     if (g_fails) {
         printf("test_web_runtime: FAILED checks=%d fails=%d\n", g_checks, g_fails);
         return 1;

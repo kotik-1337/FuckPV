@@ -21,6 +21,19 @@
     OSD_TOGGLE: 15, DEBUG: 16
   };
   var UI_SCREEN_PAUSE = 4;
+  /* T-250: разрешения из ui_gfx.c (resolution_idx 0..4). */
+  var RESOLUTIONS = [
+    [1280, 720], [1600, 900], [1920, 1080], [2560, 1440], [1366, 768]
+  ];
+  var GFX_PRESET_NAMES = [
+    'Performance', 'Competitive', 'Balanced', 'Quality', 'High', 'Ultra', 'True', 'Custom'
+  ];
+
+  function nowMs() {
+    if (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+      return performance.now();
+    return Date.now();
+  }
 
   function enc(str) {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
@@ -77,6 +90,7 @@
     var errPtr = 0;
     var uiInfoPtr = 0;
     var hidInfoPtr = 0;
+    var gfxInfoPtr = 0;
     var actionPtr = 0;
     var statusFrames = 0;
     var savedOnHide = false;
@@ -84,6 +98,26 @@
     var directFlight = false;
     var catalog = { levels: [], presets: [] };
     var quitDone = false;
+    /* T-250: состояние дисплея/графики/планировщика кадров. */
+    var display = {
+      info: null,
+      resIdx: -1,
+      windowMode: -1,
+      vsync: -1,
+      fullscreen: false,
+      loopMode: -1,
+      displayError: ''
+    };
+    var scheduler = { rafId: 0, timeoutId: 0 };
+    var layoutDirty = false;
+    var fsRequestInFlight = false;
+    var lastGestureTs = 0;
+    var inGesture = false;
+    var visibilityBound = false;
+    var canvasWrap = null;
+    if (typeof document !== 'undefined' && document.getElementById) {
+      canvasWrap = document.getElementById('canvasWrap');
+    }
 
     function logLine(text) {
       if (logEl) logEl.value += text + '\n';
@@ -445,6 +479,227 @@
       };
     }
 
+    function readGfxInfo() {
+      var fn = cfn('_mt_web_get_gfx_info');
+      if (!fn || !mod._malloc) return null;
+      if (!gfxInfoPtr) gfxInfoPtr = mod._malloc(372);
+      if (!gfxInfoPtr) return null;
+      var heap = mod.HEAPU8;
+      new Int32Array(heap.buffer, gfxInfoPtr, 1)[0] = 372;
+      if (fn(gfxInfoPtr) !== 0) return null;
+      var a = new Int32Array(heap.buffer, gfxInfoPtr, 45);
+      var f = new Float32Array(heap.buffer, gfxInfoPtr + 164, 3);
+      return {
+        preset: a[1], basePreset: a[2], internalScalePct: a[3], quality: a[4],
+        postEnabled: a[5], postPasses: a[6], postEffects: a[7], visMode: a[8],
+        cameraProfile: a[9], cameraFovDeg: a[10], cameraTiltDeg: a[11],
+        osd: a[12], osdReadable: a[13], osdAlphaPct: a[14], hud: a[15], hudScalePct: a[16],
+        resolutionIdx: a[17], windowMode: a[18], vsync: a[19],
+        runtimeW: a[20], runtimeH: a[21], fullscreenActual: a[22], renderLoop: a[23],
+        applyRev: a[24], applyError: a[25],
+        fxPct: Array.prototype.slice.call(a, 26, 41),
+        visContrast: f[0], visPresharp: f[1], lensVignetteScale: f[2],
+        lastError: dec(heap.subarray(gfxInfoPtr + 180, gfxInfoPtr + 372)).replace(/\0.*$/, '')
+      };
+    }
+
+    function setLoopDiag(mode) {
+      if (display.loopMode === mode) return;
+      display.loopMode = mode;
+      var fn = cfn('_mt_web_set_loop_mode');
+      if (fn) { try { fn(mode); } catch (e) {} }
+    }
+
+    function actualFullscreen() {
+      if (typeof document === 'undefined') return false;
+      var el = document.fullscreenElement || document.webkitFullscreenElement ||
+               document.mozFullScreenElement || document.msFullscreenElement;
+      return !!(el && (el === canvasWrap || el === canvas));
+    }
+
+    function fitCanvasToScreen() {
+      if (!canvas) return;
+      var vw = (root.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1280);
+      var vh = (root.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 720);
+      var aspect = (canvas.width > 0 && canvas.height > 0) ? (canvas.width / canvas.height) : (16 / 9);
+      var w = vw, h = vw / aspect;
+      if (h > vh) { h = vh; w = vh * aspect; }
+      canvas.style.width = Math.max(1, Math.floor(w)) + 'px';
+      canvas.style.height = Math.max(1, Math.floor(h)) + 'px';
+      canvas.style.maxWidth = '100vw';
+      canvas.style.maxHeight = '100vh';
+    }
+
+    function clearCanvasInlineSize() {
+      if (!canvas || !canvas.style) return;
+      canvas.style.width = '';
+      canvas.style.height = '';
+      canvas.style.maxWidth = '';
+      canvas.style.maxHeight = '';
+    }
+
+    function applyLayout() {
+      layoutDirty = false;
+      var fsNow = actualFullscreen();
+      var borderless = !fsNow && display.windowMode === 1;
+      if (canvasWrap && canvasWrap.classList) {
+        if (borderless) canvasWrap.classList.add('borderless');
+        else canvasWrap.classList.remove('borderless');
+      }
+      if (canvas) {
+        if (fsNow || borderless) fitCanvasToScreen();
+        else clearCanvasInlineSize();
+      }
+    }
+
+    function failFullscreen(msg) {
+      var text = String(msg || 'Fullscreen API отклонён');
+      display.displayError = text;
+      logLine('fullscreen: ' + text + ' (возврат в оконный режим)');
+      var fn = cfn('_mt_web_display_sync');
+      if (fn) { try { fn(0); } catch (e) {} display.fullscreen = false; layoutDirty = true; }
+      statusUpdate();
+    }
+
+    function enterFullscreen() {
+      if (!canvasWrap || typeof document === 'undefined') return;
+      if (actualFullscreen() || fsRequestInFlight) return;
+      var req = canvasWrap.requestFullscreen || canvasWrap.webkitRequestFullscreen ||
+                canvasWrap.mozRequestFullScreen || canvasWrap.msRequestFullscreen;
+      if (typeof req !== 'function') {
+        /* Fallback без Fullscreen API: borderless-раскладка на весь viewport. */
+        failFullscreen('Fullscreen API недоступен');
+        return;
+      }
+      fsRequestInFlight = true;
+      try {
+        var p = req.call(canvasWrap);
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            fsRequestInFlight = false;
+            display.displayError = '';
+            var fn = cfn('_mt_web_display_sync');
+            if (fn) { try { fn(1); } catch (e) {} }
+            display.fullscreen = actualFullscreen();
+            layoutDirty = true;
+            syncDisplay(true);
+            statusUpdate();
+          }, function (err) {
+            fsRequestInFlight = false;
+            display.fullscreen = actualFullscreen();
+            failFullscreen(err && err.message ? err.message : String(err));
+          });
+        } else {
+          fsRequestInFlight = false;
+        }
+      } catch (e) {
+        fsRequestInFlight = false;
+        failFullscreen(e && e.message ? e.message : String(e));
+      }
+    }
+
+    function exitFullscreenIfNeeded() {
+      if (typeof document === 'undefined') return;
+      var el = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!el) return;
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exit !== 'function') return;
+      try {
+        var p = exit.call(document);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) {}
+    }
+
+    function syncDisplay(force) {
+      if (!mod) return;
+      var info = readGfxInfo();
+      if (!info) return;
+      var prev = display.info;
+      display.info = info;
+      var changed = !!(force || !prev || prev.resolutionIdx !== info.resolutionIdx ||
+                       prev.windowMode !== info.windowMode || prev.vsync !== info.vsync ||
+                       prev.fullscreenActual !== info.fullscreenActual ||
+                       prev.applyRev !== info.applyRev);
+      /* Разрешение: backing canvas + rr_resize (паритет desktop T-169). */
+      if (display.resIdx !== info.resolutionIdx) {
+        display.resIdx = info.resolutionIdx;
+        var res = RESOLUTIONS[info.resolutionIdx % RESOLUTIONS.length] || RESOLUTIONS[0];
+        if (canvas) {
+          if (canvas.width !== res[0]) canvas.width = res[0];
+          if (canvas.height !== res[1]) canvas.height = res[1];
+        }
+        var rf = cfn('_mt_web_runtime_resize');
+        if (rf) {
+          try {
+            var rrc = rf(res[0], res[1]);
+            if (rrc !== 0)
+              logLine('display: resize ' + res[0] + 'x' + res[1] + ' rc=' + rrc + ' ' + lastError());
+          } catch (e) { logLine('display: resize error ' + e); }
+        }
+        layoutDirty = true;
+        logLine('display: resolution ' + res[0] + '×' + res[1] + ' (idx ' + info.resolutionIdx + ')');
+      }
+      var fsNow = actualFullscreen();
+      if (running && info.windowMode === 2) {
+        if (!fsNow && !fsRequestInFlight) {
+          /* Fullscreen API требует user activation: пробуем только в окне
+           * жеста (сразу из обработчика или в пределах transient activation). */
+          var age = lastGestureTs > 0 ? (nowMs() - lastGestureTs) : 1e9;
+          if (inGesture || age < 4000) enterFullscreen();
+        }
+      } else if (info.windowMode !== 2 && fsNow && !fsRequestInFlight) {
+        exitFullscreenIfNeeded();
+      }
+      if (fsNow !== display.fullscreen) {
+        display.fullscreen = fsNow;
+        layoutDirty = true;
+      }
+      if (display.windowMode !== info.windowMode) {
+        display.windowMode = info.windowMode;
+        layoutDirty = true;
+        if (info.windowMode === 1 && canvasWrap && canvasWrap.classList)
+          logLine('display: borderless (canvas на весь viewport страницы)');
+      }
+      /* VSync: rAF при vsync=1; setTimeout(0) при vsync=0 (браузер может сам
+       * ограничивать презентацию — это ограничение среды, отражено в статусе). */
+      if (display.vsync !== info.vsync) {
+        display.vsync = info.vsync;
+        if (running && !paused && !(typeof document !== 'undefined' && document.hidden)) {
+          cancelScheduled();
+          scheduleNext();
+        }
+        statusUpdate();
+      }
+      if (changed || layoutDirty) applyLayout();
+    }
+
+    function flushPointerSync() {
+      var fn = cfn('_mt_web_ui_flush_pointer');
+      inGesture = true;
+      try {
+        if (fn) { try { fn(); } catch (e) {} }
+        syncDisplay(true);
+      } finally {
+        inGesture = false;
+      }
+    }
+
+    function onFullscreenChange() {
+      var fsNow = actualFullscreen();
+      display.fullscreen = fsNow;
+      layoutDirty = true;
+      var fn = cfn('_mt_web_display_sync');
+      if (fn) { try { fn(fsNow ? 1 : 0); } catch (e) {} }
+      if (!fsNow) logLine('fullscreen: выход из полноэкранного режима');
+      syncDisplay(true);
+      applyLayout();
+      statusUpdate();
+    }
+
+    function onWindowResize() {
+      if (actualFullscreen() || display.windowMode === 1) applyLayout();
+    }
+
     function statusUpdate() {
       var fn = cfn('_mt_web_get_status');
       if (!fn || !mod._malloc) return;
@@ -480,13 +735,60 @@
       setStatus(parts.join(' | '));
     }
     function gfxInfo() {
-      return 'WebGL1 · ' + (canvas ? canvas.width + '×' + canvas.height : '1280×720');
+      var base = 'WebGL1 · ' + (canvas ? canvas.width + '×' + canvas.height : '1280×720');
+      var info = display.info;
+      if (!info) return base;
+      var pname = GFX_PRESET_NAMES[info.preset] || ('#' + info.preset);
+      var wm = info.windowMode === 2 ? 'полноэкранный' :
+               (info.windowMode === 1 ? 'без рамки' : 'окно');
+      var loop = info.vsync ? 'vsync rAF' : 'vsync выкл (setTimeout)';
+      var out = base + ' · ' + pname + ' ' + info.internalScalePct + '% · ' + wm + ' · ' + loop;
+      if (info.windowMode === 2)
+        out += display.fullscreen ? ' · fullscreen' : ' · fullscreen ожидает жест';
+      if (display.displayError) out += ' · ошибка fullscreen: ' + display.displayError;
+      if (info.lastError) out += ' · gfx ошибка: ' + info.lastError;
+      return out;
+    }
+
+    function cancelScheduled() {
+      if (scheduler.rafId && root.cancelAnimationFrame)
+        root.cancelAnimationFrame(scheduler.rafId);
+      scheduler.rafId = 0;
+      if (scheduler.timeoutId) {
+        clearTimeout(scheduler.timeoutId);
+        scheduler.timeoutId = 0;
+      }
+    }
+
+    function scheduleNext() {
+      if (!running || paused) return;
+      cancelScheduled();
+      if (typeof document !== 'undefined' && document.hidden) {
+        setLoopDiag(2);
+        return;
+      }
+      var vsync = display.info ? display.info.vsync : 1;
+      if (vsync && root.requestAnimationFrame) {
+        setLoopDiag(0);
+        scheduler.rafId = root.requestAnimationFrame(frame);
+      } else {
+        /* vsync=0: не привязанный к rAF цикл (setTimeout 0); браузер может
+         * сам ограничивать презентацию — ограничение среды, не no-op. */
+        setLoopDiag(1);
+        scheduler.timeoutId = setTimeout(function () {
+          scheduler.timeoutId = 0;
+          if (running && !paused) frame(nowMs());
+        }, 0);
+      }
     }
 
     function frame(ts) {
       if (!running || paused) return;
-      var dt = lastTime ? (ts - lastTime) / 1000 : 1 / 60;
-      lastTime = ts;
+      scheduler.rafId = 0;
+      scheduler.timeoutId = 0;
+      var now = nowMs();
+      var dt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+      lastTime = now;
       var fn = cfn('_mt_web_frame');
       if (!fn) return;
       var rc = fn(dt);
@@ -495,6 +797,7 @@
         showError('Ошибка рендера (' + rc + '): ' + (lastError() || 'см. консоль'));
         return;
       }
+      syncDisplay(false);
       processAction();
       var ui = readUiInfo();
       if (ui && ui.quitRequested && !quitDone) {
@@ -507,7 +810,17 @@
       }
       statusFrames++;
       if (statusFrames % 15 === 0) statusUpdate();
-      rafId = root.requestAnimationFrame(frame);
+      scheduleNext();
+    }
+
+    function onVisibilityChange(hidden) {
+      if (hidden) {
+        cancelScheduled();
+        setLoopDiag(2);
+      } else if (running && !paused) {
+        lastTime = 0;
+        scheduleNext();
+      }
     }
 
     function attachCanvasHandlers() {
@@ -517,12 +830,24 @@
         input.setHandlers({
           onKey: function (code, down, repeat, ev) {
             if (!running) return;
+            if (down) lastGestureTs = nowMs();
             var uiKey = uiKeyFromCode(code, ev);
             if (!uiKey) return;
             var fn = cfn('_mt_web_ui_key');
             if (fn) {
-              try { fn(uiKey, down ? 1 : 0, repeat ? 1 : 0); } catch (e) {}
-              if (down) statusUpdate();
+              inGesture = !!down;
+              try {
+                fn(uiKey, down ? 1 : 0, repeat ? 1 : 0);
+              } catch (e) {
+              } finally {
+                inGesture = false;
+              }
+              /* Fullscreen API вызывается из обработчика пользовательского
+               * ввода (keydown), если UI переключил window_mode=2. */
+              if (down) {
+                syncDisplay(true);
+                statusUpdate();
+              }
             } else if (down) {
               handleKey(ev || { code: code, preventDefault: function () {} });
             }
@@ -554,13 +879,19 @@
       var moveEv = hasPointer ? 'pointermove' : 'mousemove';
       var leaveEv = hasPointer ? 'pointerleave' : 'mouseleave';
       canvas.addEventListener(downEv, function (ev) {
+        lastGestureTs = nowMs();
         if (canvas.focus) { try { canvas.focus(); } catch (e) {} }
         sendPtr(ev, true, 0);
-        if (ev.preventDefault && ev.button !== 2) {
-          /* не блокируем фокус: фокус выставлен выше */
-        }
+        /* T-250: клик обрабатывается синхронно в пределах жеста, чтобы
+         * переключение window_mode=2 сразу вызвало Fullscreen API. */
+        flushPointerSync();
       });
-      canvas.addEventListener(upEv, function (ev) { sendPtr(ev, true, 0); });
+      canvas.addEventListener(upEv, function (ev) {
+        lastGestureTs = nowMs();
+        sendPtr(ev, true, 0);
+        flushPointerSync();
+        statusUpdate();
+      });
       canvas.addEventListener(moveEv, function (ev) { sendPtr(ev, true, 0); });
       canvas.addEventListener(leaveEv, function (ev) { sendPtr(ev, false, 0); });
       canvas.addEventListener('wheel', function (ev) {
@@ -582,6 +913,17 @@
           var fn = cfn('_mt_web_set_focus');
           if (fn) { try { fn(1); } catch (e) {} }
         });
+        window.addEventListener('resize', onWindowResize);
+      }
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+        if (!visibilityBound) {
+          visibilityBound = true;
+          document.addEventListener('visibilitychange', function () {
+            onVisibilityChange(!!document.hidden);
+          });
+        }
       }
     }
 
@@ -606,6 +948,9 @@
         var ls = cfn('_mt_web_settings_load');
         if (ls) { try { ls(); } catch (e) {} }
       }
+      /* T-250: применить сохранённые разрешение/окно/vsync к canvas/DOM. */
+      display.resIdx = -1;
+      syncDisplay(true);
       statusUpdate();
       setStatus('Загрузка UI-ассетов и каталога…');
       await loadUiAssets(mod);
@@ -660,24 +1005,23 @@
         }
         directFlight = false;
       }
-      statusUpdate();
       running = true;
       paused = false;
       lastTime = 0;
+      syncDisplay(true);
+      statusUpdate();
       if (canvas && canvas.focus) { try { canvas.focus(); } catch (e) {} }
       setStatus(directFlight ? 'Сцена запущена · WebGL1 · свободный полёт' :
                               'Меню · WebGL1 · стрелки/Enter или мышь');
-      if (root.requestAnimationFrame) {
-        rafId = root.requestAnimationFrame(frame);
-      }
+      scheduleNext();
       return true;
     }
 
     function stop() {
       running = false;
       paused = false;
-      if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
-      rafId = 0;
+      cancelScheduled();
+      setLoopDiag(2);
     }
 
     /* T-248 / D-5: fallback-управление паузой/выходом (без C UI API);
@@ -685,8 +1029,8 @@
     function pause() {
       if (!running || paused) return false;
       paused = true;
-      if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
-      rafId = 0;
+      cancelScheduled();
+      setLoopDiag(2);
       setStatus('Пауза · WebGL1 · P — продолжить, Esc — выход');
       logLine('пауза: P — продолжить, Esc — выход');
       return true;
@@ -699,7 +1043,7 @@
       statusUpdate();
       setStatus('Сцена запущена · WebGL1 · свободный полёт');
       logLine('пауза снята');
-      if (root.requestAnimationFrame) rafId = root.requestAnimationFrame(frame);
+      scheduleNext();
       return true;
     }
 
@@ -707,8 +1051,8 @@
       if (!running) return false;
       running = false;
       paused = false;
-      if (rafId && root.cancelAnimationFrame) root.cancelAnimationFrame(rafId);
-      rafId = 0;
+      cancelScheduled();
+      setLoopDiag(2);
       setStatus('Выход из полёта · меню (перезагрузите страницу для нового запуска)');
       logLine('выход из полёта');
       return true;
@@ -730,7 +1074,11 @@
       var uiFn = cfn('_mt_web_ui_key');
       if (uiFn && uiKey) {
         if (ev.preventDefault) ev.preventDefault();
-        uiFn(uiKey, 1, ev.repeat ? 1 : 0);
+        lastGestureTs = nowMs();
+        inGesture = true;
+        try { uiFn(uiKey, 1, ev.repeat ? 1 : 0); } finally { inGesture = false; }
+        syncDisplay(true);
+        statusUpdate();
         return true;
       }
       if (code === 'KeyP' || key === 'p' || key === 'P' || key === 'з' || key === 'З') {
@@ -799,6 +1147,25 @@
       lastError: lastError,
       getUiInfo: readUiInfo,
       getHidInfo: readHidInfo,
+      getGfxInfo: readGfxInfo,
+      getDisplayState: function () {
+        return {
+          resIdx: display.resIdx,
+          windowMode: display.windowMode,
+          vsync: display.vsync,
+          fullscreen: actualFullscreen(),
+          loopMode: display.loopMode,
+          displayError: display.displayError,
+          canvasWidth: canvas ? canvas.width : 0,
+          canvasHeight: canvas ? canvas.height : 0,
+          clientWidth: canvas ? canvas.clientWidth : 0,
+          clientHeight: canvas ? canvas.clientHeight : 0,
+          fullscreenElement: (typeof document !== 'undefined' && document.fullscreenElement)
+            ? (document.fullscreenElement.id || document.fullscreenElement.tagName) : null,
+          borderless: !!(canvasWrap && canvasWrap.classList && canvasWrap.classList.contains('borderless'))
+        };
+      },
+      syncDisplay: function () { syncDisplay(true); },
       loadCatalog: loadCatalog,
       isRunning: function () { return running; },
       isPaused: isPaused,
