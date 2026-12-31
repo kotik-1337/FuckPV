@@ -166,6 +166,10 @@ int mt_web_level_add(const char *id, const char *name_ru, const char *name_en,
                      const char *desc_ru, const char *desc_en, const char *path);
 int mt_web_preset_add(const char *id, const char *name, const char *subtitle,
                       const char *meta_ru, const char *meta_en, const char *path);
+/* T-250: синхронизация выбранного уровня каталога и тестовый рендер вида. */
+int mt_web_select_level_path(const char *path);
+int mt_web_parity_render_cam(float x, float y, float z, float yaw_deg,
+                             float pitch_deg, float fov_deg);
 /* Ввод UI (клавиатура/указатель) и фокус окна/канваса. */
 int mt_web_ui_key(int key, int pressed, int repeat);
 int mt_web_ui_pointer(int x, int y, int buttons, int wheel, int connected);

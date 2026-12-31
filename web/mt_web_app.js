@@ -313,6 +313,10 @@
         throw new Error('уровень: ' + code + ' — ' + (res ? res.error : 'нет ответа') +
                         (res && res.detail ? ' (' + res.detail + ')' : ''));
       }
+      /* T-250: синхронизировать выбранный уровень UI с реально загруженным
+       * (direct ?level= раньше оставлял uist.level_id=0 → HUD показывал
+       * «Бандо» для race_ring). */
+      callCString('_mt_web_select_level_path', path);
       logLine('level loaded: ' + (res.name || path) + ' tris=' + res.tri_count +
               ' verts=' + res.vertex_count + ' bytes=' + res.image_bytes);
       return res;
