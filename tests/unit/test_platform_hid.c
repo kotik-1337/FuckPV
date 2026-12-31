@@ -1013,6 +1013,34 @@ static void test_keyboard_and_status(void) {
             CHECK(hid_tick_begin((mt_tick_t)(2000 + i), &s) == 0);
         }
         CHECK(feq(s.ch[1], 0.0f, 0.01f));
+        /* T-250: мастер калибровки на экране без hid_tick_begin получает сырые
+         * сэмплы клавиатурного fallback через hid__keyboard_poll_raw. */
+        keys[HID_KB_PITCH_FWD] = 1u;
+        CHECK(hid__virtual_set_keys(keys) == 0);
+        {
+            hid_raw_sample raws[8];
+            int n = 0;
+            int last_n = 0;
+            hid_raw_sample dummy[8];
+            while (hid_poll_raw(dummy, 8) > 0) {}
+            for (i = 0; i < 30; i++) {
+                hid__keyboard_poll_raw((mt_tick_t)(6000 + i));
+                last_n = hid_poll_raw(raws, 8);
+                if (last_n > 0)
+                    n = last_n;
+            }
+            CHECK(n >= 1 && raws[n - 1].axis_count >= 4u);
+            CHECK(raws[n - 1].axis_raw[1] > 1024);
+            /* удержание: даже без изменений поток сэмплов продолжается */
+            last_n = 0;
+            for (i = 0; i < 90; i++) {
+                hid__keyboard_poll_raw((mt_tick_t)(7000 + i));
+                last_n = hid_poll_raw(raws, 8);
+            }
+            CHECK(last_n >= 1 && raws[last_n - 1].axis_raw[1] > 1024);
+        }
+        keys[HID_KB_PITCH_FWD] = 0u;
+        CHECK(hid__virtual_set_keys(keys) == 0);
         CHECK(hid_close() == 0);
     }
 

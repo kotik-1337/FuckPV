@@ -93,6 +93,10 @@ int hid__validate_profile(const hid_profile *p);
  * задаёт битовую маску клавиш (keys[HID_KB_KEY_COUNT]). Возвращает 0 если поддержано. */
 int hid__virtual_set_keys(const uint8_t keys[HID_KB_KEY_COUNT]);
 
+/* T-250: клавиатурный fallback — сгенерировать сырой сэмпл для мастера
+ * калибровки/привязок (экраны, где hid_tick_begin не вызывается). */
+void hid__keyboard_poll_raw(mt_tick_t tick);
+
 /* T-231: web-бэкенд (Emscripten) — забрать свежий отчёт WebHID/Gamepad и
  * запушить сэмпл в SPSC ядра; на desktop возвращает 0. Вызывается web-
  * рантаймом перед hid_tick_begin(). */

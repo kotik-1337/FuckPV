@@ -194,6 +194,7 @@ typedef struct {
     float kb_axes[8];
     uint32_t kb_prev_buttons;
     int kb_have;
+    mt_tick_t kb_stream_next;
 
     /* T-101: hot-plug и выбор устройства (внутреннее состояние, не публичный ABI). */
     uint32_t hp_generation;
@@ -843,7 +844,7 @@ static int32_t hid_kb_norm_to_raw(float x, int32_t lmin, int32_t lmax) {
     return r;
 }
 
-static void hid_keyboard_tick(mt_tick_t tick) {
+static void hid_keyboard_tick(mt_tick_t tick, int stream) {
     uint8_t keys[HID_KB_KEY_COUNT];
     float target[4];
     float delta;
@@ -903,7 +904,11 @@ static void hid_keyboard_tick(mt_tick_t tick) {
         changed = 1;
     }
     if (!changed) {
-        return;
+        if (!stream || tick < g_hid.kb_stream_next)
+            return;
+        g_hid.kb_stream_next = tick + 40u; /* ~200 Гц в режиме мастера */
+    } else {
+        g_hid.kb_stream_next = tick + 40u;
     }
     memset(&r, 0, sizeof(r));
     r.axis_count = layout->axis_count > 0u ? layout->axis_count : (uint8_t)HID_MAX_AXES;
@@ -1097,7 +1102,7 @@ int hid_tick_begin(mt_tick_t tick, mt_input_tick_sample *out) {
     }
 
     if (g_hid.device_open && g_hid.active_backend == (uint32_t)HID_BACKEND_KEYBOARD) {
-        hid_keyboard_tick(tick);
+        hid_keyboard_tick(tick, 0);
     }
 
     tail = hid_atomic_load_u32(&g_hid.q.tail);
@@ -2952,6 +2957,13 @@ const char *hid__device_key_kind_name(uint8_t kind) {
 /* ------------------------------------------------------------------------- */
 /* Экспорт для бэкенда                                                        */
 /* ------------------------------------------------------------------------- */
+
+void hid__keyboard_poll_raw(mt_tick_t tick) {
+    if (!g_hid.initialized || !g_hid.device_open ||
+        g_hid.active_backend != (uint32_t)HID_BACKEND_KEYBOARD)
+        return;
+    hid_keyboard_tick(tick, 1);
+}
 
 void hid__backend_event(uint32_t flags) {
     hid_atomic_or_u32(&g_hid.events, flags);

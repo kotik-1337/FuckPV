@@ -394,10 +394,10 @@
     function readUiInfo() {
       var fn = cfn('_mt_web_get_ui_info');
       if (!fn || !mod._malloc) return null;
-      if (!uiInfoPtr) uiInfoPtr = mod._malloc(364);
+      if (!uiInfoPtr) uiInfoPtr = mod._malloc(368);
       if (!uiInfoPtr) return null;
       var i32 = new Int32Array(mod.HEAPU8.buffer, uiInfoPtr, 1);
-      i32[0] = 364;
+      i32[0] = 368;
       if (fn(uiInfoPtr) !== 0) return null;
       var a = new Int32Array(mod.HEAPU8.buffer, uiInfoPtr, 21);
       var heap = mod.HEAPU8;
@@ -408,6 +408,7 @@
         dirty: a[11], flags: a[12], loading: a[13], windowFocus: a[14], pointerConnected: a[15],
         flightActive: a[16], quitRequested: a[17],
         levelCount: a[18], presetCount: a[19], windowVisible: a[20],
+        armed: new Int32Array(heap.buffer, uiInfoPtr + 364, 1)[0],
         screenId: dec(heap.subarray(uiInfoPtr + 84, uiInfoPtr + 108)).replace(/\0.*$/, ''),
         error: dec(heap.subarray(uiInfoPtr + 108, uiInfoPtr + 364)).replace(/\0.*$/, '')
       };
@@ -557,7 +558,8 @@
       canvas.addEventListener(leaveEv, function (ev) { sendPtr(ev, false, 0); });
       canvas.addEventListener('wheel', function (ev) {
         if (ev.preventDefault) ev.preventDefault();
-        var w = ev.deltaY > 0 ? 1 : (ev.deltaY < 0 ? -1 : 0);
+        /* SDL/desktop: wheel вверх (+1) -> фокус вверх; DOM deltaY>0 — вниз. */
+        var w = ev.deltaY > 0 ? -1 : (ev.deltaY < 0 ? 1 : 0);
         sendPtr(ev, true, w);
       }, { passive: false });
       canvas.addEventListener('contextmenu', function (ev) {
