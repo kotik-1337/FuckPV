@@ -49,9 +49,13 @@ extern uint64_t mt_xxh64(const void *data, size_t len, uint64_t seed);
  * гарантирует линковку upstream-ядра в исполняемый файл. */
 extern const char *const targetName;
 extern const char *const shortGitRevision;
+/* BF 4.5.1 runtime_config.c (приватная линковка fc_sitl_bf): снять защёлку
+ * ARM_SWITCH, поставленную на boot/RXLOSS, для свежего старта с AUX1 high. */
+extern void unsetArmingDisabled(int flag);
 
 #define FC_AUX_ARM_CH 4u     /* канал 5 (AUX1), 0-based            */
 #define FC_AUX_ARM_LOW 1300u /* порог снятия arm_lock после resync */
+#define FC_ARMING_DISABLED_ARM_SWITCH (1u << 25) /* runtime_config.h BF 4.5.1 */
 
 /* Снимок data-регионов BF (soft-reset BF между прогонами в процессе). */
 #if defined(__EMSCRIPTEN__)
@@ -221,6 +225,11 @@ typedef struct {
     uint8_t armed;
     uint8_t was_armed; /* armed предыдущего тика (T-010) */
     uint8_t arm_lock;  /* после ресинхронизации тика: до AUX low */
+    /* T-250: свежий полёт — AUX1 high на старте; не даём BF защёлкнуть
+     * ARM_SWITCH на boot/RXLOSS, после готовности подаём синтетический
+     * low->high. Для force disarm/respawn arm_lock имеет приоритет. */
+    uint8_t fresh_arm_pending;
+    uint8_t fresh_arm_booted;
     uint8_t flight_mode;
     uint32_t status_flags;
     uint32_t arming_flags;
@@ -429,6 +438,8 @@ static void bf_init_state(fc_ctx *c) {
     c->st.armed = 0u;
     c->st.was_armed = 0u;
     c->st.arm_lock = 0u;
+    c->st.fresh_arm_pending = 1u;
+    c->st.fresh_arm_booted = 0u;
     c->st.flight_mode = (uint8_t)FC_FLIGHT_MODE_DISARMED;
     c->st.status_flags = 0u;
     c->st.arming_flags = 1u;
@@ -1020,6 +1031,28 @@ void fc_step(fc_ctx *c, const fc_sensors *s, fc_outputs *out) {
             if (aux <= FC_AUX_ARM_LOW)
                 st->arm_lock = 0u;
             rc_bf[FC_AUX_ARM_CH] = 1000u;
+        } else if (st->fresh_arm_pending) {
+            if (!st->fresh_arm_booted) {
+                /* первый тик: BF ещё не отдал arming_flags — держим AUX1 low,
+                 * чтобы boot/RXLOSS не защёлкнул ARM_SWITCH. */
+                st->fresh_arm_booted = 1u;
+                rc_bf[FC_AUX_ARM_CH] = 1000u;
+            } else if (aux > FC_AUX_ARM_LOW) {
+                uint32_t other =
+                    c->hs.arming_flags & ~(uint32_t)FC_ARMING_DISABLED_ARM_SWITCH;
+                if (st->armed) {
+                    st->fresh_arm_pending = 0u;
+                } else if (other == 0u) {
+                    /* BF готов к ARM: снимаем boot/RXLOSS-защёлку ARM_SWITCH
+                     * (держим снятой до фактического ARM) и отпускаем высокий
+                     * уровень (синтетический low->high). */
+                    unsetArmingDisabled((int)FC_ARMING_DISABLED_ARM_SWITCH);
+                } else {
+                    rc_bf[FC_AUX_ARM_CH] = 1000u;
+                }
+            } else {
+                st->fresh_arm_pending = 0u;
+            }
         }
     }
 

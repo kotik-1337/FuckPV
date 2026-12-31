@@ -109,6 +109,9 @@ typedef struct mt_web_hid_info {
     uint16_t vid, pid;
     char product[128];
     char path[256];
+    /* T-250: все 16 RC-каналов на входе FC (AETR + Aux1..12) после
+     * stick_mode/профиля — для проверки AUX/ARM в полёте. */
+    uint16_t fc_rc_us[16];
 } mt_web_hid_info;
 
 /* Сброс состояния/выгрузка уровня; идемпотентно. Возвращает MT_WEB_OK. */
@@ -166,6 +169,8 @@ int mt_web_level_add(const char *id, const char *name_ru, const char *name_en,
                      const char *desc_ru, const char *desc_en, const char *path);
 int mt_web_preset_add(const char *id, const char *name, const char *subtitle,
                       const char *meta_ru, const char *meta_en, const char *path);
+/* T-250: выбор уровня/пресета в UI при прямом запуске по URL (-1 — не менять). */
+int mt_web_ui_select(int level_idx, int preset_idx);
 /* Ввод UI (клавиатура/указатель) и фокус окна/канваса. */
 int mt_web_ui_key(int key, int pressed, int repeat);
 int mt_web_ui_pointer(int x, int y, int buttons, int wheel, int connected);

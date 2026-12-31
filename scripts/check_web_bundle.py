@@ -74,6 +74,7 @@ REQUIRED_EXPORTS = (
     "mt_web_catalog_reset",
     "mt_web_level_add",
     "mt_web_preset_add",
+    "mt_web_ui_select",
     "mt_web_ui_key",
     "mt_web_ui_pointer",
     "mt_web_set_focus",

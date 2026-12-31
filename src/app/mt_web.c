@@ -349,6 +349,10 @@ MT_WEB_EXPORT int mt_web_preset_add(const char *id, const char *name, const char
     return map_rt_rc(mt_web_rt_preset_add(id, name, subtitle, meta_ru, meta_en, path));
 }
 
+MT_WEB_EXPORT int mt_web_ui_select(int level_idx, int preset_idx) {
+    return map_rt_rc(mt_web_rt_ui_select(level_idx, preset_idx));
+}
+
 MT_WEB_EXPORT int mt_web_ui_key(int key, int pressed, int repeat) {
     return map_rt_rc(mt_web_rt_ui_key(key, pressed, repeat));
 }

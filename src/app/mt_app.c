@@ -31,6 +31,7 @@
 #include "app_levels.h"
 #include "app_presets.h"
 #include "app_paths.h"
+#include "app_rc_map.h"
 #include "app_drone_control.h"
 #include "app_graphics.h"
 #include "app_level_colliders.h"
@@ -2412,42 +2413,14 @@ static int write_png_rgb(const char *path, int width, int height, const uint8_t 
 /* ----------------------------------------------------------- sim/scene */
 
 static void rc_frame_to_fc(const mt_rc_frame *in, fc_rc_input *out) {
-    int i;
-    if (!in || !out)
-        return;
-    memset(out, 0, sizeof(*out));
-    out->rc_us[0] = in->rc_us[0]; /* Roll */
-    out->rc_us[1] = in->rc_us[1]; /* Pitch */
-    out->rc_us[2] = in->rc_us[3]; /* Throttle (Betaflight/AETR: index 2) */
-    out->rc_us[3] = in->rc_us[2]; /* Yaw      (index 3) */
-    for (i = 4; i < 16; i++)
-        out->rc_us[i] = in->rc_us[i];
-    for (i = 0; i < 16; i++)
-        out->switch_state[i] = in->switch_state[i];
-    out->channel_count = in->channel_count ? in->channel_count : 16u;
+    app_rc_frame_to_fc(in, out);
 }
 
-/* T-098 (Q12): режим стиков реально меняет назначение осей полёта.
- * hid_to_rc: rc_us[0]=roll, [1]=pitch, [2]=yaw, [3]=throttle (Mode 2 по умолчанию). */
+/* T-098/T-250 (Q12): режим стиков реально меняет назначение осей полёта
+ * (общий паритетный helper с web: app_rc_map.h). hid_to_rc:
+ * rc_us[0]=roll, [1]=pitch, [2]=yaw, [3]=throttle (Mode 2 по умолчанию). */
 static void app_apply_stick_mode(const app_ctx *ctx, mt_rc_frame *rf) {
-    uint8_t mode = ctx->settings.s.stick_mode & 3u;
-    uint16_t tmp;
-    if (mode == 1u) { /* Mode 1: left pitch/yaw, right throttle/roll */
-        tmp = rf->rc_us[1];
-        rf->rc_us[1] = rf->rc_us[3];
-        rf->rc_us[3] = tmp;
-    } else if (mode == 2u) { /* Mode 3: left roll/pitch, right throttle/yaw */
-        tmp = rf->rc_us[0];
-        rf->rc_us[0] = rf->rc_us[2];
-        rf->rc_us[2] = tmp;
-        tmp = rf->rc_us[1];
-        rf->rc_us[1] = rf->rc_us[3];
-        rf->rc_us[3] = tmp;
-    } else if (mode == 3u) { /* Mode 4: left throttle/roll, right pitch/yaw */
-        tmp = rf->rc_us[0];
-        rf->rc_us[0] = rf->rc_us[2];
-        rf->rc_us[2] = tmp;
-    }
+    app_rc_apply_stick_mode(rf, ctx->settings.s.stick_mode);
 }
 
 /* T-164: передать обновлённый RC-вход (ctx->sim.rc) в FC без полётного
@@ -3577,11 +3550,11 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
         }
     } else {
         fc_reset(ctx->sim.fc, fcfg);
-        /* T-212: restart/rebind — после fc_reset принудительно не armed и
-         * arm_lock до явного AUX low->high. Первичный fc_create стартует
-         * штатно (disarmed, без lock), чтобы --start-flight ARM по AUX high
-         * работал как раньше. */
-        (void)fc_force_disarm(ctx->sim.fc);
+        /* T-250: свежий старт полёта/сцены — fc_reset штатно инициализирует
+         * disarmed с arm_lock=0 (как fc_create и как web rt_build_scene), поэтому
+         * ARM по AUX1 high на старте работает без ручного low->high. Защита
+         * arm_lock после crash/respawn/quick restart остаётся в sim_step_tick
+         * (fc_force_disarm/fc_on_respawn) и app_reset_flight (fc_force_disarm). */
     }
     if (ctx->sim.world)
         cp_destroy(ctx->sim.world);

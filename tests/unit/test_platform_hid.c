@@ -1158,6 +1158,67 @@ static void test_t099_calibration_edges_and_mapping(void) {
     CHECK(out[2] > 0.98f);
 }
 
+/* T-250: откалиброванный профиль (min/center/max, invert, deadband, trim) →
+ * полётный тик → hid_to_rc: правильные оси/направления и AUX1..4 с осей 4..7. */
+static void test_t250_calibration_to_flight_rc(void) {
+    hid_profile p;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    mt_rc_frame rc;
+
+    CHECK(hid_init() == 0);
+    hid__default_profile(&p);
+    hid__default_layout(&p.layout);
+    p.min[0] = -0.8f;
+    p.center[0] = 0.0f;
+    p.max[0] = 0.9f;
+    p.invert[1] = 1u;
+    p.min[2] = -1.0f;
+    p.center[2] = 0.0f;
+    p.max[2] = 1.0f;
+    p.deadband[2] = 0.1f;
+    p.trim[3] = 0.05f;
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+
+    r = make_raw(2047, 2047, 2047, 0);
+    r.axis_raw[4] = 2047;
+    r.axis_raw[5] = 0;
+    r.axis_raw[6] = 2047;
+    r.axis_raw[7] = 0;
+    r.tick_hint = 8100u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(8100, &s) == 0);
+    CHECK(s.ch[0] > 0.99f);       /* roll max */
+    CHECK(s.ch[1] < -0.99f);      /* pitch invert */
+    CHECK(s.ch[2] > 0.99f);       /* throttle после deadband */
+    CHECK(s.ch[3] < -0.9f && s.ch[3] > -0.99f); /* yaw -1 + trim +0.05 */
+    CHECK(s.ch[4] > 0.9f && s.ch[5] < -0.9f && s.ch[6] > 0.9f && s.ch[7] < -0.9f);
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[0] == 2000u); /* Roll (ch0) */
+    CHECK(rc.rc_us[1] == 1000u); /* Pitch (ch1) */
+    CHECK(rc.rc_us[2] < 1060u);  /* Yaw (ch3 -0.95) */
+    CHECK(rc.rc_us[3] == 2000u); /* Throttle (ch2) */
+    CHECK(rc.rc_us[4] > 1900u && rc.rc_us[5] < 1100u); /* AUX1/AUX2 */
+    CHECK(rc.rc_us[6] > 1900u && rc.rc_us[7] < 1100u); /* AUX3/AUX4 */
+    CHECK(rc.switch_state[0] == 2u && rc.switch_state[1] == 0u);
+
+    /* центр throttle внутри deadband -> ровно центр 1500 мкс */
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 0;
+    r.axis_raw[5] = 0;
+    r.axis_raw[6] = 0;
+    r.axis_raw[7] = 0;
+    r.tick_hint = 8101u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(8101, &s) == 0);
+    CHECK(s.ch[2] == 0.0f);
+    CHECK(s.ch[0] > 0.0f && s.ch[0] < 0.02f); /* центр roll ~0 */
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[3] == 1500u);
+    CHECK(hid_close() == 0);
+}
+
 static void test_layout_override_non_hidapi(void) {
     hid_profile p;
     hid_report_layout layout;
@@ -2203,6 +2264,7 @@ int main(void) {
     test_calibration();
     test_calibration_all_axes();
     test_t099_calibration_edges_and_mapping();
+    test_t250_calibration_to_flight_rc();
     test_layout_override_non_hidapi();
     test_replay();
     test_keyboard_and_status();

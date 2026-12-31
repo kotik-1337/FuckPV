@@ -85,6 +85,9 @@ int mt_web_rt_level_add(const char *id, const char *name_ru, const char *name_en
                         const char *desc_ru, const char *desc_en, const char *path);
 int mt_web_rt_preset_add(const char *id, const char *name, const char *subtitle,
                          const char *meta_ru, const char *meta_en, const char *path);
+/* T-250: синхронизация выбранного уровня/пресета UI при прямом запуске по URL
+ * (?level=...&preset=...) — паритет HUD/паузы с desktop. -1 — не менять. */
+int mt_web_rt_ui_select(int level_idx, int preset_idx);
 int mt_web_rt_ui_key(int key, int pressed, int repeat);
 int mt_web_rt_ui_pointer(int x, int y, int buttons, int wheel, int connected);
 int mt_web_rt_set_focus(int focused);

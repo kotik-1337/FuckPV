@@ -72,9 +72,9 @@ def make_wasm(initial_pages: int = 1024, max_pages: int = 4096,
                    "mt_web_get_status", "mt_web_last_error", "mt_web_request_hid",
                    "mt_web_settings_load", "mt_web_settings_save",
                    "mt_web_runtime_menu_start", "mt_web_catalog_reset", "mt_web_level_add",
-                   "mt_web_preset_add", "mt_web_ui_key", "mt_web_ui_pointer",
-                   "mt_web_set_focus", "mt_web_get_ui_info", "mt_web_get_action",
-                   "mt_web_action_finish", "mt_web_get_hid_info"]
+                   "mt_web_preset_add", "mt_web_ui_select", "mt_web_ui_key",
+                   "mt_web_ui_pointer", "mt_web_set_focus", "mt_web_get_ui_info",
+                   "mt_web_get_action", "mt_web_action_finish", "mt_web_get_hid_info"]
     flags = 1 | (2 if shared else 0)
     mem = uleb(1) + uleb(flags) + uleb(initial_pages) + uleb(max_pages)
     exp = bytearray(uleb(len(exports)))
@@ -126,7 +126,7 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
             "mt_web_get_status", "mt_web_last_error", "mt_web_request_hid",
             "mt_web_settings_load", "mt_web_settings_save",
             "mt_web_runtime_menu_start", "mt_web_catalog_reset", "mt_web_level_add",
-            "mt_web_preset_add", "mt_web_ui_key", "mt_web_ui_pointer",
+            "mt_web_preset_add", "mt_web_ui_select", "mt_web_ui_key", "mt_web_ui_pointer",
             "mt_web_set_focus", "mt_web_get_ui_info", "mt_web_get_action",
             "mt_web_action_finish", "mt_web_get_hid_info"]))
     (web / "mt_web.js").write_text(

@@ -419,10 +419,10 @@
     function readHidInfo() {
       var fn = cfn('_mt_web_get_hid_info');
       if (!fn || !mod._malloc) return null;
-      if (!hidInfoPtr) hidInfoPtr = mod._malloc(452);
+      if (!hidInfoPtr) hidInfoPtr = mod._malloc(484);
       if (!hidInfoPtr) return null;
       var i32 = new Int32Array(mod.HEAPU8.buffer, hidInfoPtr, 1);
-      i32[0] = 452;
+      i32[0] = 484;
       if (fn(hidInfoPtr) !== 0) return null;
       var a = new Int32Array(mod.HEAPU8.buffer, hidInfoPtr, 10);
       var f = new Float32Array(mod.HEAPU8.buffer, hidInfoPtr + 40, 4);
@@ -436,7 +436,8 @@
         rcUs: [u16[0], u16[1], u16[2], u16[3]],
         vid: u16[4], pid: u16[5],
         product: dec(heap.subarray(hidInfoPtr + 68, hidInfoPtr + 196)).replace(/\0.*$/, ''),
-        path: dec(heap.subarray(hidInfoPtr + 196, hidInfoPtr + 452)).replace(/\0.*$/, '')
+        path: dec(heap.subarray(hidInfoPtr + 196, hidInfoPtr + 452)).replace(/\0.*$/, ''),
+        fcRcUs: Array.from(new Uint16Array(heap.buffer, hidInfoPtr + 452, 16))
       };
     }
 
@@ -625,6 +626,19 @@
         } catch (e) {
           showError('Ошибка загрузки уровня: ' + (e && e.message ? e.message : e));
           return false;
+        }
+        /* T-250: синхронизировать выбор UI с реально загруженными уровнем/пресетом
+         * (паритет HUD/паузы с desktop при прямом запуске по URL). */
+        var selectFn = cfn('_mt_web_ui_select');
+        if (selectFn) {
+          var lvIdx = -1, prIdx = -1;
+          for (var li = 0; li < catalog.levels.length; li++) {
+            if (catalog.levels[li].path === levelUrl) { lvIdx = li; break; }
+          }
+          for (var pi2 = 0; pi2 < catalog.presets.length; pi2++) {
+            if (catalog.presets[pi2].path === presetParam) { prIdx = pi2; break; }
+          }
+          if (lvIdx >= 0 || prIdx >= 0) selectFn(lvIdx, prIdx);
         }
         var startFn = cfn('_mt_web_runtime_start');
         rc = startFn ? startFn() : -2;
