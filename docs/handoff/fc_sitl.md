@@ -3059,3 +3059,10 @@ build-каталоги вне репозитория):**
 - Тесты: `test_fc_sitl_bf_msp` 212/0 (`test_osd_font_persist`, `test_save_while_armed`,
   `test_rc_service_background`); `fc_sitl_bf_*`, `fc_sitl_bf_bridge` 119/0,
   Evidence: `docs/handoff/evidence/T-164/`.
+
+### T-218 (2026-12-31): живое применение per-drone профиля управления (ADR-047)
+
+- Новый патч `0044-host-hal-control-live-apply.patch` (`src/main/target/SITL/fc_host.c`):
+  `bf_host_control_apply()` — запись только allowlist-полей профиля (PID, PID advanced/TPA/AG/FF/iterm/лимиты, rates, gyro/dterm LPF/dyn LPF, motor endpoints) в реальные PG + переинициализация `validateAndFixGyroConfig/gyroInitFilters/pidInitFilters/pidInitConfig/initRcProcessing/initEscEndpoints/mixerInitProfile` без reboot; при `ARMING_FLAG(ARMED)` возвращает `-2`; `bf_host_control_readback()` (readback allowlist, статический LPF при dyn_lpf=off); `bf_host_is_armed()`; `bf_host_nvm_save_now()` — явное сохранение PG в общий NVM (`bf_host_nvm_user_save`+`writeEEPROM`) без reboot. Общие PG (`rxConfig`, `mixerMode`, OSD/serial/features) не меняются.
+- Приватные хуки `fc_sitl_ext.h`/`fc_betaflight.c`: `fc_control_read/apply/save_nvm/is_armed` (+ тестовый `fc_control_test_fail_apply` для отката). Публичный `include/mt_api/*` не менялся; `src/fc_sitl/bf_host/bf_host.h` дополнен объявлениями.
+- Тест `test_app_drone_control.c` (ctest `app_drone_control_unit`): дефолтные профили vs `fc_parity`, live-apply/readback, неизменность общих RC PG, откат при readback mismatch, ARM-блокировка с ошибкой, dirty/commit. `fc_parity_unit`, `fc_sitl_bf_msp`, `fc_sitl_bf_bridge` — PASS. Golden/детерминизм не затронуты.
