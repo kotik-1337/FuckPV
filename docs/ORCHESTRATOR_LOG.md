@@ -3148,3 +3148,14 @@
 - deploy: GitHub Pages `C:\Users\Kot\Documents\kotik-1337.github.io` commit `79cae7d`; `https://kotik-1337.github.io/fuckpv/index.html`, `manifest.json`, `mt_web_app.js` — HTTP 200
 - decisions: PR #282 принят и слит в `main`, запушен в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; T-250 закрыта в части графики WASM
 - refs: T-250; PR #282; `cbbc13e`; `ba0e37a`; `79cae7d`; `output/build/261231-200658-main`; L-301
+
+## L-303 — 2026-12-31 — T-252: прицел-крестик по центру экрана (ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), продолжение после обрыва субагента (worktree `C:\Temp\fpv-wt-crosshair`, ветка `task/T-252-crosshair`)
+- task: по запросу PO добавить отключаемый тонкий прицел-крестик по центру экрана в полёте с двумя вариантами — цветом UI и попиксельной инверсией; настройка на экране ИНТЕРФЕЙС, не мешать полёту
+- fix: PR #283 merge `37b7aee` (commit `f61d0e5`): строка 7 «Прицел» на вкладке ИНТЕРФЕЙС (ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ, RU/EN, подсказка, событие `0x1007`), сохранение `"crosshair": "off|ui|invert"` в `settings_graphics.json`/web localStorage, независимость от пресетов и HUD; рендер в `rr_core` после OSD/UI (4 тонких штриха + точка, толщина 1 px до 1440p / 2 px на 4K, цвет UI `#d8f4ec`, инверсия `1 - dst` через `ONE_MINUS_DST_COLOR/ZERO`), в меню/паузе и parity/golden-рендерах ВЫКЛ; web-план/`mt_web_gfx_info`/runtime и desktop `mt_app.c`; попутно исправлена вторая таблица `ui_settings_row_count(0)` (7→8), из-за которой строка «Прицел» не отрисовывалась
+- checks: `test_ui_layer` 2848 PASS; `test_rr_core` 4410/0; `test_app_graphics` 352 PASS; `test_web_runtime` 169 PASS; `web_graphics_e2e` 146/146 PASS; `browser_e2e` 97/97 PASS; `level_parity` 24/24 PASS; `check_web_bundle` 428 PASS; `check_mojibake`/`check_flags --wasm`/`check_deps`/`git diff --check` PASS; CI на main `37b7aee`: `ci` 52982064545 success, `betaflight-desktop` 52982064601 success
+- builds: Windows x64 `mt_app.exe` SHA-256 `AAE19F46…53BB20F`, Windows x86 `mt_app.exe` SHA-256 `3CB868BA…E9A99AE6` (оба `--version` commit `37b7aee`); WASM-бандл 47 файлов/30 524 623 Б; комплект `output/build/261231-213700-main` (376 файлов)
+- deploy: GitHub Pages `C:\Users\Kot\Documents\kotik-1337.github.io` commit `0e21379`; `https://kotik-1337.github.io/fuckpv/index.html`, `manifest.json`, `mt_web.wasm` — HTTP 200
+- decisions: PR #283 принят и слит в `main`; `main` запушен в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; пиксельная проверка прицела выполнена в реальном Chrome/WASM (UI-цвет, инверсия, HUD off, reload), desktop-сборки проверены сборкой и `--version`
+- refs: T-252; PR #283; `37b7aee`; `f61d0e5`; `0e21379`; `output/build/261231-213700-main`; L-302
