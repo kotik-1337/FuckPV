@@ -46,6 +46,8 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 }
 
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
+    if (tab == 7)
+        return ui_control_row_title_key(row);
     /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» (строка 6). */
     static const char *t_ui[7] = {"set.lang",   "set.units",   "set.hints",   "set.show_fps",
                                   "set.stick_indicators", "set.flight_log", "set.flight_hud"};
@@ -171,6 +173,10 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
     meta->tip_key = NULL;
     if (!buf || cap == 0u)
         return;
+    if (tab == 7) {
+        ui_control_row_get(ctx, st, row, buf, cap, meta);
+        return;
+    }
     switch (tab) {
     case 0:
         meta->arrows = 1;
@@ -441,23 +447,11 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             meta->disabled = 1;
             break;
         case 6:
-            /* T-219: «Профиль управления» — подэкран выбора/применения/сброса
-             * per-drone профиля контура (PID/рейты/фильтры/моторные концы). */
-            if (ctx->control.has_profile) {
-                if (ctx->drone_pid_valid && ctx->drone_pid_rates[0] != '\0')
-                    ui_s2_cat(buf, cap, ctx->drone_pid_rates);
-                else
-                    ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
-                if (ctx->control.dirty)
-                    ui_s2_cat(buf, cap, " *");
-                meta->action = 1;
-            } else if (ctx->drone_pid_valid && ctx->drone_pid_rates[0] != '\0') {
-                ui_s2_cat(buf, cap, ctx->drone_pid_rates);
-                meta->disabled = 1;
-            } else {
-                ui_s2_cat(buf, cap, ui_tr(ctx, "set.postmvp"));
-                meta->disabled = 1;
-            }
+            /* T-250: строка «PID/рейты» всегда кнопка ОТКРЫТЬ/OPEN -> экран PID. */
+            ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
+            if (ctx->control.dirty)
+                ui_s2_cat(buf, cap, " *");
+            meta->action = 1;
             break;
         case 7:
             ui_s2_cat(buf, cap, ui_tr(ctx, "set.postmvp"));
@@ -562,10 +556,12 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
 }
 
 int ui_settings_row_is_action(const struct ui_ctx *ctx, const ui_state *st, int tab, uint16_t row) {
-    char b[8];
     ui_row_meta meta;
-    ui_settings_row_get(ctx, st, tab, row, b, sizeof(b), &meta);
-    return meta.action && !meta.disabled;
+    char buf[96];
+    (void)ctx;
+    (void)st;
+    ui_settings_row_get(ctx, st, tab, row, buf, sizeof(buf), &meta);
+    return meta.action ? 1 : 0;
 }
 
 static void ui_draw_setting_row(struct ui_ctx *ctx, const ui_state *st, int tab, uint16_t row,
@@ -1079,8 +1075,8 @@ static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_fr
 }
 
 static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
-    static const char *keys[5] = {"↑↓", "←→", "Q/E", "Enter", "Esc"};
-    static const char *labels[5] = {"hint.row", "hint.value", "hint.tab", "hint.confirm",
+    static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
+    static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
                                     "hint.back_save"};
     int visible = (int)st->visible_rows;
     int i;
@@ -1095,7 +1091,7 @@ static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui
         visible = 2;
     if (visible > (int)UI_CTRL_VISIBLE_ROWS)
         visible = (int)UI_CTRL_VISIBLE_ROWS;
-    ui_d_header(ctx, st, "set.ctrl.title", NULL, "Q/E · L RU/EN");
+    ui_d_header(ctx, st, "set.ctrl.title", NULL, "L RU/EN");
     ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
     title[0] = '\0';
     ui_s2_cat(title, sizeof(title), ui_tr(ctx, "set.ctrl.title"));
@@ -1109,34 +1105,15 @@ static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui
     ui_d_text(ctx, 92.0f, 116.0f, title, 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
     for (i = 0; i < visible; i++) {
         int row = (int)st->scroll + i;
-        float y = row_y + (float)i * 44.0f;
-        int focused;
         if (row >= (int)UI_CTRL_ROW_COUNT)
             break;
-        focused = (st->focus == (uint16_t)row);
-        ui_control_row_get(ctx, st, (uint16_t)row, val, sizeof(val), &meta);
-        ui_control_row_title(ctx, (uint16_t)row, tbuf, sizeof(tbuf));
-        if (focused)
-            ui_d_quad(ctx, 92.0f, y, 600.0f, 44.0f, UI_COL_AMBER, UI_LAYER_CONTENT);
-        else
-            ui_d_dotted_hline(ctx, 92.0f, y + 43.0f, 600.0f, UI_COL_LINE, UI_LAYER_CONTENT);
-        ui_d_text_clip(ctx, 102.0f, y + 11.0f, 260.0f, tbuf, 0,
-                       focused ? UI_COL_BG : (meta.disabled ? UI_COL_DIM : UI_COL_HI),
-                       UI_LAYER_CONTENT + 1u, 0, focused ? UI_COL_BG : UI_COL_DIM, NULL);
-        ui_d_text_clip(ctx, 382.0f, y + 11.0f, 250.0f, val, 0,
-                       focused ? UI_COL_BG : (meta.disabled ? UI_COL_DIM : UI_COL_HI),
-                       UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
-        if (meta.arrows && !meta.disabled) {
-            ui_d_text_clip(ctx, 360.0f, y + 13.0f, 20.0f, "←", 1,
-                           focused ? UI_COL_BG : UI_COL_DIM, UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
-            ui_d_text_clip(ctx, 650.0f, y + 13.0f, 20.0f, "→", 1,
-                           focused ? UI_COL_BG : UI_COL_DIM, UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
-        }
-        if (meta.action && !meta.disabled)
-            ui_d_text_clip(ctx, 644.0f, y + 11.0f, 36.0f, "›", 0,
-                           focused ? UI_COL_BG : UI_COL_AMBER, UI_LAYER_CONTENT + 1u, 0, 0u,
-                           NULL);
+        /* T-250: единый вид строк/подсветки/стрелок/хит-зон с остальными меню. */
+        ui_draw_setting_row(ctx, st, 7, (uint16_t)row, 92.0f, row_y + (float)i * 44.0f, 600.0f,
+                            44.0f);
     }
+    (void)tbuf;
+    (void)val;
+    (void)meta;
     if ((int)UI_CTRL_ROW_COUNT > visible) {
         ui_d_scrollbar(ctx, 700.0f, row_y, 16.0f, (float)visible * 44.0f, st->scroll,
                        (uint16_t)visible, (uint16_t)UI_CTRL_ROW_COUNT, 0x3A00u,

@@ -26,6 +26,10 @@ int ui_control_screen_active(const struct ui_ctx *ctx) {
     return ctx && ctx->control_screen ? 1 : 0;
 }
 
+int ui_control_screen_get(const struct ui_ctx *ctx) {
+    return ui_control_screen_active(ctx);
+}
+
 int ui_control_confirm_active(const struct ui_ctx *ctx) {
     return ctx && ctx->ctrl_confirm ? 1 : 0;
 }
@@ -34,6 +38,7 @@ void ui_control_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     if (!ctx || !st)
         return;
     ctx->control_screen = 1u;
+    ctx->hit_count = 0u;
     st->focus = 0u;
     st->scroll = 0u;
     ui_state_sync_meta(ctx, st);
@@ -47,26 +52,39 @@ void ui_control_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
     (void)tick;
     ctx->control_screen = 0u;
     st->focus = 6u;
+    ctx->hit_count = 0u;
     ui_state_sync_meta(ctx, st);
     st->state_rev++;
 }
 
 static const char *field_title_key(int field) {
-    if (field < 15) {
-        switch (field / 3) {
-        case 0: return "set.ctrl.pid_p";
-        case 1: return "set.ctrl.pid_i";
-        case 2: return "set.ctrl.pid_d";
-        case 3: return "set.ctrl.pid_f";
-        default: return "set.ctrl.d_min";
-        }
+    /* T-250: понятные имена с осью (ROLL/PITCH/YAW), без сокращений R/P/Y. */
+    static const char *pid_keys[5] = {
+        "set.ctrl.roll_p", "set.ctrl.roll_i", "set.ctrl.roll_d", "set.ctrl.roll_f",
+        "set.ctrl.roll_d_min"};
+    static const char *pid_pitch[5] = {
+        "set.ctrl.pitch_p", "set.ctrl.pitch_i", "set.ctrl.pitch_d", "set.ctrl.pitch_f",
+        "set.ctrl.pitch_d_min"};
+    static const char *pid_yaw[5] = {
+        "set.ctrl.yaw_p", "set.ctrl.yaw_i", "set.ctrl.yaw_d", "set.ctrl.yaw_f",
+        "set.ctrl.yaw_d_min"};
+    static const char *rate_keys[3][3] = {
+        {"set.ctrl.roll_rc_rate", "set.ctrl.pitch_rc_rate", "set.ctrl.yaw_rc_rate"},
+        {"set.ctrl.roll_rate", "set.ctrl.pitch_rate", "set.ctrl.yaw_rate"},
+        {"set.ctrl.roll_expo", "set.ctrl.pitch_expo", "set.ctrl.yaw_expo"}};
+    if (field >= 0 && field < 15) {
+        int g = field / 3;
+        int ax = field % 3;
+        if (ax == 0)
+            return pid_keys[g];
+        if (ax == 1)
+            return pid_pitch[g];
+        return pid_yaw[g];
     }
-    if (field < 24) {
-        switch ((field - 15) / 3) {
-        case 0: return "set.ctrl.rc_rate";
-        case 1: return "set.ctrl.rate";
-        default: return "set.ctrl.expo";
-        }
+    if (field >= 15 && field < 24) {
+        int g = (field - 15) / 3;
+        int ax = field % 3;
+        return rate_keys[g][ax];
     }
     switch (field) {
     case 24: return "set.ctrl.tpa_rate";
@@ -88,8 +106,9 @@ static const char *field_title_key(int field) {
  * 18 полей; остальные allowlist-параметры (d_min, TPA, AG, FF, фильтры,
  * моторные концы) читаются/применяются сервисом T-218 и редактируются вне
  * минимального UI-потока; общие/скрытые параметры ADR-046 §5 не входят. */
-static const int g_ctrl_fields[] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,
-                                    10, 11, 15, 16, 17, 18, 19, 20};
+/* T-250: порядок строк — по осям (ROLL P/I/D/F, PITCH ..., YAW ..., затем
+ * ROLL RC RATE/RATE, PITCH ..., YAW ...), чтобы имена читались понятно. */
+static const int g_ctrl_fields[] = {0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11, 15, 18, 16, 19, 17, 20};
 #define UI_CTRL_FIELD_ROWS ((int)(sizeof(g_ctrl_fields) / sizeof(g_ctrl_fields[0])))
 
 static int ctrl_field_for_row(uint16_t row) {
@@ -123,17 +142,8 @@ void ui_control_row_title(const struct ui_ctx *ctx, uint16_t row, char *buf, siz
     base = ui_control_row_title_key(row);
     if (!base || !base[0])
         return;
+    (void)field;
     snprintf(buf, cap, "%s", ui_tr(ctx, base));
-    field = ctrl_field_for_row(row);
-    if (field >= 0) {
-        static const char *ax[3] = {"R", "P", "Y"};
-        size_t n = strlen(buf);
-        if (n + 3u < cap) {
-            buf[n++] = ' ';
-            buf[n++] = ax[field % 3][0];
-            buf[n] = '\0';
-        }
-    }
 }
 
 void ui_control_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row, char *buf,

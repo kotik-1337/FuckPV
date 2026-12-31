@@ -160,6 +160,7 @@ struct ui_ctx {
     uint32_t raw_switch_mask;
     uint8_t prev_confirm;
     uint8_t prev_back;
+    uint8_t switch_mask_ready;
     uint32_t switch_mask_full;
     uint8_t nav_held[4]; /* up, down, left, right */
     mt_tick_t nav_next_tick[4];

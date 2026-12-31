@@ -2733,8 +2733,8 @@ static void test_t098_gfx_drone_settings(void) {
     CHECK(strstr(val, "600 g") != NULL && strstr(val, "9.3") != NULL && meta.disabled != 0,
           "T-114: mass/T-W read-only");
     ui_settings_row_get(ctx, &st, 3, 6, val, sizeof(val), &meta);
-    CHECK(strstr(val, "45/80/40") != NULL && strstr(val, "67/67/67") != NULL && meta.disabled != 0,
-          "T-114: Betaflight PID/rates read-only text");
+    CHECK(strcmp(val, "ОТКРЫТЬ") == 0 && meta.action != 0 && meta.disabled == 0,
+          "T-250: DRONE row6 = ОТКРЫТЬ (action -> PID screen), no PID digits/POST-MVP");
     ui_settings_row_get(ctx, &st, 3, 7, val, sizeof(val), &meta);
     CHECK(meta.disabled != 0 && strstr(val, "POST-MVP") != NULL, "T-114: garage post-MVP");
 
@@ -7097,6 +7097,158 @@ static void test_t206_ui_fixes(void) {
     ui_destroy(ctx);
 }
 
+static void test_t250_pid_screen_and_menu_hits(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_control_info ci;
+    ui_row_meta meta;
+    char val[160];
+    char title[128];
+    ui_frame_in fi;
+    ui_event ev[256];
+    uint32_t n;
+    int i;
+    int found;
+    const ui_hit *h;
+    ui_settings saved_settings;
+
+    memset(&ci, 0, sizeof(ci));
+    ci.has_profile = 1;
+    ci.dirty = 0;
+    snprintf(ci.drone_id, sizeof(ci.drone_id), "%s", "drone_5_freestyle");
+    snprintf(ci.name, sizeof(ci.name), "%s", "5 Freestyle");
+    ci.field[0] = 45;
+    ci.field[1] = 80;
+    ci.field[2] = 40;
+    ci.field[3] = 47;
+    ci.field[6] = 30;
+    ci.field[9] = 25;
+    ci.field[15] = 100;
+    ci.field[18] = 70;
+    ci.field[21] = 20;
+    ui_control_info_set(ctx, &ci);
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, 102);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, 104);
+    tap_key(ctx, &st, UI_KEY_TAB_NEXT, 106);
+    CHECK(st.tab == 3u, "T-250: DRONE/VTX tab");
+
+    ui_settings_row_get(ctx, &st, 3, 6, val, sizeof(val), &meta);
+    CHECK(meta.action != 0 && meta.disabled == 0 && strcmp(val, "ОТКРЫТЬ") == 0,
+          "T-250: DRONE/PID row is ОТКРЫТЬ action");
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    ui_settings_row_get(ctx, &st, 3, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "OPEN") == 0, "T-250: DRONE/PID row EN = OPEN");
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+
+    /* Клавиатурное открытие экрана PID: событие OPEN. */
+    (void)poll_events(ctx, ev, 256);
+    ui_settings_activate(ctx, &st, 6, 200);
+    CHECK(ctx->control_screen && ui_control_screen_active(ctx), "T-250: PID screen opens");
+    n = poll_events(ctx, ev, 256);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_CTRL_EVT_OPEN),
+          "T-250: PID open emits UI_CTRL_EVT_OPEN");
+    CHECK(st.focus == 0u && st.focus_count == UI_CTRL_ROW_COUNT, "T-250: PID screen 22 rows");
+
+    /* Понятные имена строк (ROLL/PITCH/YAW) RU/EN. */
+    CHECK(strcmp(ui_control_row_title_key(4), "set.ctrl.roll_p") == 0 &&
+              strcmp(ui_control_row_title_key(5), "set.ctrl.roll_i") == 0 &&
+              strcmp(ui_control_row_title_key(6), "set.ctrl.roll_d") == 0 &&
+              strcmp(ui_control_row_title_key(7), "set.ctrl.roll_f") == 0 &&
+              strcmp(ui_control_row_title_key(8), "set.ctrl.pitch_p") == 0 &&
+              strcmp(ui_control_row_title_key(12), "set.ctrl.yaw_p") == 0 &&
+              strcmp(ui_control_row_title_key(13), "set.ctrl.yaw_i") == 0 &&
+              strcmp(ui_control_row_title_key(14), "set.ctrl.yaw_d") == 0 &&
+              strcmp(ui_control_row_title_key(15), "set.ctrl.yaw_f") == 0 &&
+              strcmp(ui_control_row_title_key(16), "set.ctrl.roll_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(17), "set.ctrl.roll_rate") == 0 &&
+              strcmp(ui_control_row_title_key(18), "set.ctrl.pitch_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(19), "set.ctrl.pitch_rate") == 0 &&
+              strcmp(ui_control_row_title_key(20), "set.ctrl.yaw_rc_rate") == 0 &&
+              strcmp(ui_control_row_title_key(21), "set.ctrl.yaw_rate") == 0,
+          "T-250: PID row keys explicit axis names");
+    CHECK(strcmp(ui_settings_row_title_key(7, 4), "set.ctrl.roll_p") == 0,
+          "T-250: tab 7 routes to PID row titles");
+    ui_control_row_title(ctx, 4, title, sizeof(title));
+    CHECK(strcmp(title, "КРЕН P") == 0, "T-250: RU PID title КРЕН P");
+    (void)ui_set_lang(ctx, &st, UI_LANG_EN);
+    ui_control_row_title(ctx, 4, title, sizeof(title));
+    CHECK(strcmp(title, "ROLL P") == 0, "T-250: EN PID title ROLL P");
+    ui_control_row_title(ctx, 12, title, sizeof(title));
+    CHECK(strcmp(title, "YAW P") == 0, "T-250: EN PID title YAW P");
+    (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+
+    /* Мышь: стрелка строки PID меняет поле (событие FIELD_BASE+0), а не настройки. */
+    make_frame(&fi, 300, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-250: PID screen build");
+    (void)poll_events(ctx, ev, 256);
+    h = find_hit(ctx, 0x110000u + 7u * 0x1000u + 4u * 2u + 1u);
+    CHECK(h != NULL, "T-250: PID right-arrow hit exists");
+    if (h) {
+        int cx = (int)(h->x + h->w * 0.5f);
+        int cy = (int)(h->y + h->h * 0.5f);
+        click_virtual(ctx, &st, cx, cy, 302);
+    }
+    n = poll_events(ctx, ev, 256);
+    found = 0;
+    for (i = 0; i < (int)n; i++)
+        if (ev[i].type == UI_EVT_VALUE_CHANGED && ev[i].a == UI_CTRL_EVT_FIELD_BASE &&
+            ev[i].b == 1u)
+            found = 1;
+    CHECK(found, "T-250: PID arrow click emits FIELD_BASE+0 delta=+1");
+
+    /* Мышь: action-кнопка APPLY (dirty=1) эмитит UI_CTRL_EVT_APPLY. */
+    ctx->control.dirty = 1;
+    make_frame(&fi, 310, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-250: PID screen build dirty");
+    (void)poll_events(ctx, ev, 256);
+    h = find_hit(ctx, 0x120000u + 7u * 0x1000u + 0u);
+    CHECK(h != NULL, "T-250: PID apply action hit exists");
+    if (h) {
+        int cx = (int)(h->x + h->w * 0.5f);
+        int cy = (int)(h->y + h->h * 0.5f);
+        click_virtual(ctx, &st, cx, cy, 312);
+    }
+    n = poll_events(ctx, ev, 256);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_CTRL_EVT_APPLY),
+          "T-250: PID apply click emits APPLY");
+
+    /* BACK при dirty открывает подтверждение, а не теряет правки. */
+    tap_key(ctx, &st, UI_KEY_BACK, 320);
+    CHECK(ui_control_confirm_active(ctx), "T-250: PID dirty BACK opens confirmation");
+    tap_key(ctx, &st, UI_KEY_BACK, 322);
+    CHECK(!ui_control_confirm_active(ctx) && ctx->control_screen,
+          "T-250: confirm cancel keeps PID screen");
+    ctx->control.dirty = 0;
+    tap_key(ctx, &st, UI_KEY_BACK, 324);
+    CHECK(!ctx->control_screen && st.tab == 3u, "T-250: PID BACK returns to DRONE/VTX");
+
+    /* Клик по верхней вкладке (в т.ч. при масштабе окна) переключает только вкладку
+       и не меняет настройки. */
+    for (i = 0; i < 2; i++) {
+        int fw = i == 0 ? 1280 : 1600;
+        int fh = i == 0 ? 720 : 900;
+        float scale = (float)fw / 1280.0f;
+        const ui_hit *tab_hit;
+        saved_settings = ctx->settings;
+        ui_tab_set(ctx, &st, 1u, 400);
+        make_frame(&fi, 402, fw, fh);
+        CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-250: SETTINGS build for tab click");
+        tab_hit = find_hit(ctx, 0x3300u + 3u);
+        CHECK(tab_hit != NULL, "T-250: SETTINGS tab 3 hit exists");
+        if (tab_hit) {
+            int raw_x = (int)((tab_hit->x + tab_hit->w * 0.5f) * scale);
+            int raw_y = (int)((tab_hit->y + tab_hit->h * 0.5f) * scale);
+            click_virtual(ctx, &st, raw_x, raw_y, 404);
+        }
+        CHECK(st.tab == 3u, "T-250: top tab click switches tab only (scale 1/1.25)");
+        CHECK(memcmp(&saved_settings, &ctx->settings, sizeof(saved_settings)) == 0,
+              "T-250: top tab click does not change settings values");
+    }
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -7130,6 +7282,7 @@ int main(void) {
     test_t159_camera_fov_tilt();
     test_t186_vtx_snr_setting();
     test_t171_post_settings_screen();
+    test_t250_pid_screen_and_menu_hits();
     test_t161_header_fps();
     test_t175_t176_hud();
     test_t176_hud_setting_location();

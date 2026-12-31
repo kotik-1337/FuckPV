@@ -129,6 +129,7 @@ const char *ui_presets_name(const struct ui_ctx *ctx, uint32_t index);
  * инъекции указателя (без изменения публичного include/mt_api/ui_layer.h). */
 void ui_settings_get(const struct ui_ctx *ctx, void *out_ui_settings);
 void ui_pointer_input(struct ui_ctx *ctx, void *st, const void *pointer, uint64_t tick);
+int ui_control_screen_get(const struct ui_ctx *ctx);
 
 #ifdef __cplusplus
 }
