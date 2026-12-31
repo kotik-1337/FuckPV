@@ -35,4 +35,4 @@
 ### Ветка `nemotron-new-levels` (локальные ADR, при слиянии получают глобальные номера)
 
 - [ADR-001-nemotron-new-levels — Внешний импорт 3D-ассетов (OBJ/PNG) и Blender-пайплайн; политика исходников; parity desktop/wasm](ADR-001-nemotron-new-levels-asset-import.md)
-- ADR-002-nemotron-new-levels — светящиеся объекты/glow, закатный свет, высотные границы/OOB и регистрация `bando_v2` (черновик)
+- [ADR-002-nemotron-new-levels — Светящиеся объекты (emissive+halo), закатный свет, высотные границы/OOB и регистрация `bando_v2`](ADR-002-nemotron-new-levels-glow-sunset-bounds.md)
