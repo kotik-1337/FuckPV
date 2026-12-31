@@ -240,6 +240,7 @@ const PAGE_HELPERS = `
           applyRev: a[24], applyError: a[25],
           fxPct: Array.prototype.slice.call(a, 26, 41),
           visContrast: f[0], visPresharp: f[1], lensVignetteScale: f[2],
+          crosshairMode: a[44],
           lastError: dec(m.HEAPU8.subarray(p + 180, p + 372))
         };
       } finally { m._free(p); }
@@ -463,6 +464,102 @@ async function main() {
   function checkNonBlack(name, s, minPct) {
     check(name, !!(s && s.ok && s.stats && !s.stats.error && s.stats.nonBlackPct >= (minPct || 15) && s.stats.uniqueColors > 16),
       s && s.stats);
+  }
+  /* T-252: геометрия прицела в точности повторяет rr_core (4 штриха + центр
+   * пиксель; толщина 1 px до 1440p, длина/зазор масштабируются от высоты). */
+  function crosshairGeom(w, h) {
+    const t = h >= 1800 ? 2 : 1;
+    let arm = Math.round((h * 9.0) / 720.0);
+    arm = Math.max(4, Math.min(24, arm));
+    let gap = Math.round((h * 4.0) / 720.0);
+    gap = Math.max(2, Math.min(10, gap));
+    const cx0 = Math.floor((w - t) / 2);
+    const cy0 = Math.floor((h - t) / 2);
+    const rects = [
+      [cx0 - gap - arm, cy0, cx0 - gap, cy0 + t],
+      [cx0 + t + gap, cy0, cx0 + t + gap + arm, cy0 + t],
+      [cx0, cy0 - gap - arm, cx0 + t, cy0 - gap],
+      [cx0, cy0 + t + gap, cx0 + t, cy0 + t + gap + arm],
+      [cx0, cy0, cx0 + t, cy0 + t]
+    ];
+    let count = 0;
+    for (const r of rects) count += Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+    return { t, arm, gap, cx0, cy0, rects, count };
+  }
+  function inRects(geom, x, y) {
+    for (const r of geom.rects) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return true;
+    return false;
+  }
+  function pixelAt(img, x, y) {
+    const i = (y * img.width + x) * img.bpp;
+    return [img.data[i], img.data[i + 1], img.data[i + 2]];
+  }
+  function countRgbInRect(img, x0, y0, w, h, rgb, tol) {
+    if (!img) return -1;
+    let n = 0;
+    const x1 = Math.min(img.width, x0 + w), y1 = Math.min(img.height, y0 + h);
+    for (let y = Math.max(0, y0); y < y1; y++) {
+      for (let x = Math.max(0, x0); x < x1; x++) {
+        const p = pixelAt(img, x, y);
+        if (Math.abs(p[0] - rgb[0]) <= tol && Math.abs(p[1] - rgb[1]) <= tol &&
+            Math.abs(p[2] - rgb[2]) <= tol) n++;
+      }
+    }
+    return n;
+  }
+  function crosshairUiColorCount(img, geom) {
+    if (!img) return -1;
+    const expected = [0xd8, 0xf4, 0xec];
+    let n = 0;
+    for (const r of geom.rects) {
+      for (let y = r[1]; y < r[3]; y++) {
+        for (let x = r[0]; x < r[2]; x++) {
+          if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+          const p = pixelAt(img, x, y);
+          if (Math.abs(p[0] - expected[0]) <= 3 && Math.abs(p[1] - expected[1]) <= 3 &&
+              Math.abs(p[2] - expected[2]) <= 3) n++;
+        }
+      }
+    }
+    return n;
+  }
+  function analyzeCrosshair(base, shot, geom) {
+    if (!base || !shot || !base.img || !shot.img) return { error: 'missing image' };
+    const a = base.img, b = shot.img;
+    if (a.width !== b.width || a.height !== b.height) return { error: 'size mismatch' };
+    let changed = 0, inside = 0, outside = 0, complement = 0;
+    let iMinX = 1e9, iMinY = 1e9, iMaxX = -1, iMaxY = -1;
+    const samples = [];
+    for (let y = 0; y < a.height; y++) {
+      for (let x = 0; x < a.width; x++) {
+        const pa = pixelAt(a, x, y), pb = pixelAt(b, x, y);
+        const dr = Math.abs(pa[0] - pb[0]), dg = Math.abs(pa[1] - pb[1]), db = Math.abs(pa[2] - pb[2]);
+        if (Math.max(dr, dg, db) > 8) {
+          changed++;
+          const inGeo = inRects(geom, x, y);
+          if (inGeo) {
+            inside++;
+            if (x < iMinX) iMinX = x; if (y < iMinY) iMinY = y;
+            if (x > iMaxX) iMaxX = x; if (y > iMaxY) iMaxY = y;
+          } else {
+            outside++;
+          }
+          const invOk = Math.abs(pa[0] + pb[0] - 255) <= 3 &&
+                        Math.abs(pa[1] + pb[1] - 255) <= 3 &&
+                        Math.abs(pa[2] + pb[2] - 255) <= 3;
+          if (invOk) complement++;
+          if (samples.length < 6) samples.push({ x, y, base: pa, now: pb, invOk });
+        }
+      }
+    }
+    return {
+      changed, inside, outside, complement, uiColor: crosshairUiColorCount(b, geom),
+      expectedCount: geom.count,
+      insideBbox: iMaxX >= 0
+          ? { x: iMinX, y: iMinY, w: iMaxX - iMinX + 1, h: iMaxY - iMinY + 1 }
+          : null,
+      samples
+    };
   }
 
   /* ---------------- UI navigation helpers (settings/menus) --------------- */
@@ -1101,6 +1198,110 @@ async function main() {
       gLoop0 && gLoop0.vsync === 1 && gLoop0.renderLoop === 0 &&
       vf5 > vf4 && /vsync rAF/i.test(statusLoop0), sc1.vsyncOn);
     await cdp.eval(`window.MTWebAppInstance.pause()`);
+    await sleep(80);
+
+    /* --- T-252: прицел-крестик (ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ) --- */
+    await gotoSettingsTab(0);
+    let uCross = await getUi();
+    check('crosshair: вкладка ИНТЕРФЕЙС открыта (8 строк)',
+      uCross && uCross.screen === 8 && uCross.tab === 0 && uCross.focusCount === 8, uCross);
+    await moveRow(0, 7);
+    uCross = await getUi();
+    check('crosshair: фокус на строке «Прицел» (tab 0 row 7)',
+      uCross && uCross.focus === 7, uCross);
+    const shotCrossSetting = await capture('crosshair_setting_off');
+    const amberCrossRow = countRgbInRect(shotCrossSetting && shotCrossSetting.img,
+                                         92, 410, 600, 44, [0xff, 0xc2, 0x4d], 8);
+    check('crosshair: строка «Прицел» видна в списке (фокус-подсветка 7-й строки)',
+      amberCrossRow > 2000, { amberPixels: amberCrossRow });
+    let dCross = await getDisplay();
+    let gCross0 = await getGfx();
+    check('crosshair: по умолчанию ВЫКЛ (crosshair_mode=0)',
+      gCross0 && gCross0.crosshairMode === 0 && gCross0.applyError === 0, gCross0);
+    const crossW = (dCross && dCross.canvasAttrW) || 1280;
+    const crossH = (dCross && dCross.canvasAttrH) || 720;
+    const cg = crosshairGeom(crossW, crossH);
+    const shotCrossOff = await flightShot('crosshair_off');
+    checkNonBlack('crosshair: кадр с выключенным прицелом не чёрный', shotCrossOff, 20);
+
+    /* Режим 1: цвет UI. */
+    await gotoSettingsTab(0);
+    await moveRow(0, 7);
+    await press(K.right);
+    let gCrossUi = await getGfx();
+    check('crosshair: включён режим «ЦВЕТ UI» (crosshair_mode=1)',
+      gCrossUi && gCrossUi.crosshairMode === 1 && gCrossUi.applyError === 0, gCrossUi);
+    const shotCrossUi = await flightShot('crosshair_ui');
+    checkNonBlack('crosshair: кадр с прицелом цветом UI не чёрный', shotCrossUi, 20);
+    const crossUi = analyzeCrosshair(shotCrossOff, shotCrossUi, cg);
+    check('crosshair: UI-прицел — тонкая геометрия в центре (4 штриха + точка), цвет палитры UI',
+      !crossUi.error && crossUi.inside === cg.count &&
+      crossUi.uiColor >= cg.count - 1 &&
+      crossUi.insideBbox && crossUi.insideBbox.x + crossUi.insideBbox.w / 2 >= crossW / 2 - 2 &&
+      crossUi.insideBbox.x + crossUi.insideBbox.w / 2 <= crossW / 2 + 2 &&
+      crossUi.insideBbox.y + crossUi.insideBbox.h / 2 >= crossH / 2 - 2 &&
+      crossUi.insideBbox.y + crossUi.insideBbox.h / 2 <= crossH / 2 + 2,
+      crossUi);
+
+    /* HUD off: прицел остаётся виден и не зависит от HUD. */
+    await gotoSettingsTab(0);
+    await moveRow(0, 6);
+    await press(K.right);
+    let gHudOffCross = await getGfx();
+    check('crosshair: HUD выключен для проверки независимости прицела',
+      gHudOffCross && gHudOffCross.hud === 0 && gHudOffCross.crosshairMode === 1, gHudOffCross);
+    const shotCrossUiHudOff = await flightShot('crosshair_ui_hud_off');
+    checkNonBlack('crosshair: кадр UI-прицела с HUD off не чёрный', shotCrossUiHudOff, 20);
+    check('crosshair: при HUD off пиксели UI-прицела на месте',
+      crosshairUiColorCount(shotCrossUiHudOff.img, cg) >= cg.count - 1,
+      { uiColor: crosshairUiColorCount(shotCrossUiHudOff.img, cg), expected: cg.count });
+
+    /* Режим 2: инверсия. */
+    await gotoSettingsTab(0);
+    await moveRow(0, 7);
+    await press(K.right);
+    let gCrossInv = await getGfx();
+    check('crosshair: включён режим «ИНВЕРСИЯ» (crosshair_mode=2)',
+      gCrossInv && gCrossInv.crosshairMode === 2 && gCrossInv.applyError === 0, gCrossInv);
+    const shotCrossInvert = await flightShot('crosshair_invert');
+    checkNonBlack('crosshair: кадр с инверсным прицелом не чёрный', shotCrossInvert, 20);
+
+    /* Режим 0: циклическое возвращение ВЫКЛ. */
+    await gotoSettingsTab(0);
+    await moveRow(0, 7);
+    await press(K.right);
+    let gCrossOff2 = await getGfx();
+    check('crosshair: цикл ВЫКЛ -> ЦВЕТ UI -> ИНВЕРСИЯ -> ВЫКЛ',
+      gCrossOff2 && gCrossOff2.crosshairMode === 0 && gCrossOff2.applyError === 0, gCrossOff2);
+    const shotCrossOffHudOff = await flightShot('crosshair_off_hud_off');
+    checkNonBlack('crosshair: кадр с выключенным прицелом и HUD off не чёрный', shotCrossOffHudOff, 20);
+    const crossInv = analyzeCrosshair(shotCrossOffHudOff, shotCrossInvert, cg);
+    check('crosshair: инверсия — попиксельная (1 - dst) только в геометрии прицела',
+      !crossInv.error && crossInv.inside >= cg.count - 1 &&
+      crossInv.complement >= cg.count - 1 && crossInv.uiColor === 0 &&
+      crossInv.insideBbox && crossInv.insideBbox.x + crossInv.insideBbox.w / 2 >= crossW / 2 - 2 &&
+      crossInv.insideBbox.x + crossInv.insideBbox.w / 2 <= crossW / 2 + 2 &&
+      crossInv.insideBbox.y + crossInv.insideBbox.h / 2 >= crossH / 2 - 2 &&
+      crossInv.insideBbox.y + crossInv.insideBbox.h / 2 <= crossH / 2 + 2,
+      crossInv);
+    const crossUiHudOff = analyzeCrosshair(shotCrossOffHudOff, shotCrossUiHudOff, cg);
+    check('crosshair: UI-режим с HUD off — только геометрия прицела, цвет UI',
+      !crossUiHudOff.error && crossUiHudOff.inside >= cg.count - 1 &&
+      crossUiHudOff.uiColor === cg.count &&
+      crossUiHudOff.insideBbox && crossUiHudOff.insideBbox.x + crossUiHudOff.insideBbox.w / 2 >= crossW / 2 - 2 &&
+      crossUiHudOff.insideBbox.x + crossUiHudOff.insideBbox.w / 2 <= crossW / 2 + 2 &&
+      crossUiHudOff.insideBbox.y + crossUiHudOff.insideBbox.h / 2 >= crossH / 2 - 2 &&
+      crossUiHudOff.insideBbox.y + crossUiHudOff.insideBbox.h / 2 <= crossH / 2 + 2,
+      crossUiHudOff);
+    check('crosshair: при ВЫКЛ пикселей прицела в центре нет',
+      crosshairUiColorCount(shotCrossOffHudOff.img, cg) <= 1,
+      { uiColor: crosshairUiColorCount(shotCrossOffHudOff.img, cg) });
+    await gotoSettingsTab(0);
+    await moveRow(0, 6);
+    await press(K.right);
+    let gHudRestored = await getGfx();
+    check('crosshair: HUD включён обратно, прицел остаётся ВЫКЛ',
+      gHudRestored && gHudRestored.hud === 1 && gHudRestored.crosshairMode === 0, gHudRestored);
 
     /* --- Persistence: сохранить набор настроек и reload --- */
     const sc2 = { name: 'gfx_persistence', url: levelUrl };
@@ -1144,13 +1345,17 @@ async function main() {
     /* window borderless */
     await pressN(K.keyQ, 2);
     await moveRow(1, 0); await press(K.right);
+    /* T-252: прицел-крестик (цвет UI) сохраняется в том же наборе. */
+    await gotoSettingsTab(0);
+    await moveRow(0, 7);
+    await press(K.right);
     let gSaved = await getGfx();
     let dSaved = await getDisplay();
     sc2.beforeSave = { gfx: gSaved, display: dSaved };
-    check('persist: набор настроек собран через UI (Custom/High, 1920x1080, borderless, P3, 100/20, post, vis, OSD, vsync off)',
+    check('persist: набор настроек собран через UI (Custom/High, 1920x1080, borderless, P3, 100/20, post, vis, OSD, vsync off, crosshair UI)',
       gSaved && gSaved.preset === 7 && gSaved.basePreset === 4 && gSaved.internalScalePct === 50 &&
       gSaved.resolutionIdx === 2 && gSaved.runtimeW === 1920 && gSaved.runtimeH === 1080 &&
-      gSaved.windowMode === 1 && gSaved.vsync === 0 &&
+      gSaved.windowMode === 1 && gSaved.vsync === 0 && gSaved.crosshairMode === 1 &&
       gSaved.fxPct[14] === 50 && gSaved.lensVignetteScale === 0.5 &&
       gSaved.visMode === 1 && gSaved.visContrast === 1.5 && gSaved.visPresharp === 0 &&
       gSaved.osd === 0 && gSaved.osdReadable === 0 && gSaved.osdAlphaPct === 60 &&
@@ -1175,7 +1380,8 @@ async function main() {
       gfxJson2.settings.camera_profile === 2 && gfxJson2.settings.camera_fov_deg === 100 &&
       gfxJson2.settings.camera_tilt_deg === 20 &&
       gfxJson2.settings.resolution_idx === 2 && gfxJson2.settings.window_mode === 'borderless' &&
-      gfxJson2.settings.vsync === false, gfxJson2 && gfxJson2.settings);
+      gfxJson2.settings.vsync === false && gfxJson2.settings.crosshair === 'ui',
+      gfxJson2 && gfxJson2.settings);
     /* Reload */
     await cdp.send('Page.navigate', { url: levelUrl });
     wr = await waitRunning();
@@ -1201,10 +1407,20 @@ async function main() {
         dReload.glW === 1920 && dReload.glH === 1080 &&
         dReload.borderless === true && String(dReload.wrapClass).indexOf('borderless') >= 0 &&
         dReload.loopMode === 1 && dReload.fullscreen === false, sc2.afterReload);
+      check('persist: после reload применён прицел «ЦВЕТ UI» (crosshair_mode=1)',
+        gReload && gReload.crosshairMode === 1 && gReload.applyError === 0, sc2.afterReload);
       await clickCanvasCenter();
       await cdp.eval(`window.MTWebAppInstance.pause()`);
       const shotReload = await capture('reloaded');
       checkNonBlack('persist: кадр после reload не чёрный', shotReload, 15);
+      const reloadGeom = crosshairGeom((dReload && dReload.canvasAttrW) || 1920,
+                                       (dReload && dReload.canvasAttrH) || 1080);
+      const reloadUiCount = (shotReload && shotReload.img)
+                                ? crosshairUiColorCount(shotReload.img, reloadGeom)
+                                : -1;
+      check('persist: после reload прицел отрисован в центре кадра (цвет UI)',
+        reloadUiCount >= reloadGeom.count - 1,
+        { uiColor: reloadUiCount, expected: reloadGeom.count });
       let uReload = await getUi();
       check('persist: после reload полёт активен (FLIGHT, level loaded)',
         uReload && uReload.screen === 3 && uReload.flightActive === 1, uReload);

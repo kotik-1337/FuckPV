@@ -242,8 +242,10 @@ int ui_gfx_select_preset(ui_gfx_settings *io, uint8_t preset) {
     tmp.window_mode = io->window_mode;
     tmp.vsync = io->vsync;
     /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» и не зависит
-     * от пресетов графики (как окно/разрешение/VSync). */
+     * от пресетов графики (как окно/разрешение/VSync). T-252: прицел — тоже
+     * независимая настройка вкладки «Интерфейс». */
     tmp.hud = io->hud;
+    tmp.crosshair_mode = io->crosshair_mode;
     tmp.camera_fov_deg = io->camera_fov_deg;
     tmp.camera_tilt_deg = io->camera_tilt_deg;
     *io = tmp;
@@ -355,6 +357,7 @@ void ui_gfx_clamp(ui_gfx_settings *io) {
     io->vis_presharp = clamp_strength(io->vis_presharp, 1.0f);
     io->osd = io->osd ? 1u : 0u;
     io->hud = io->hud ? 1u : 0u;
+    io->crosshair_mode = (uint8_t)(io->crosshair_mode % UI_GFX_CROSSHAIR_COUNT);
     io->osd_readable = io->osd_readable ? 1u : 0u;
     if (io->hud_scale_pct == 0u || io->hud_scale_pct > 125u)
         io->hud_scale_pct = 100u;

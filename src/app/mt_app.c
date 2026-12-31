@@ -1043,6 +1043,25 @@ static void app_gfx_compute_visibility(app_ctx *ctx, const ui_gfx_settings *g, i
     o->visibility_presharp_strength = presharp;
 }
 
+/* T-252: прицел-крестик (настройка вкладки «Интерфейс», независима от HUD).
+ * Рисуется только в полёте; в меню/паузе режим OFF, чтобы состояние рендера
+ * не влияло на UI-only и тестовые кадры. */
+static void app_apply_crosshair(app_ctx *ctx, int in_menu) {
+    rr__crosshair_controls cc;
+    uint8_t mode;
+    if (!ctx || !ctx->rr_ready || !ctx->gl_ready_now)
+        return;
+    mode = ctx->applied_gfx.crosshair_mode;
+    if (mode >= UI_GFX_CROSSHAIR_COUNT || in_menu)
+        mode = (uint8_t)UI_GFX_CROSSHAIR_OFF;
+    memset(&cc, 0, sizeof(cc));
+    cc.struct_size = (uint32_t)sizeof(cc);
+    cc.mode = mode;
+    cc.color = UI_GFX_CROSSHAIR_UI_RGBA;
+    if (rr__core_crosshair_set(&cc) != RR_OK)
+        err_msg("MT-E-RENDER", "crosshair controls rejected: %s", rr_last_error());
+}
+
 static void app_apply_camera_profile(app_ctx *ctx, uint8_t profile) {
     static const mt_cam_profile_id ids[5] = {
         MT_CAM_PROFILE_P1_RATEL2, MT_CAM_PROFILE_P2_PREDATOR5_M8,
@@ -6755,6 +6774,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
         pq = pt;
     }
     ctx->last_frame_menu = in_menu ? 1 : 0;
+    app_apply_crosshair(ctx, in_menu);
     if (in_menu) {
         ctx->menu_frames++;
         build_menu_frame(ctx, gl_ready, capture, ui_present, fd);

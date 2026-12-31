@@ -757,8 +757,9 @@ static void test_t250_web_gfx_info_contract(void) {
     check(sizeof(mt_web_gfx_info) == 372u, "gfx info: sizeof == 372");
     check(offsetof(mt_web_gfx_info, fx_pct) == 104 &&
               offsetof(mt_web_gfx_info, vis_contrast) == 164 &&
+              offsetof(mt_web_gfx_info, crosshair_mode) == 176 &&
               offsetof(mt_web_gfx_info, last_error) == 180,
-          "gfx info: смещения fx_pct/vis/last_error (контракт JS)");
+          "gfx info: смещения fx_pct/vis/crosshair/last_error (контракт JS)");
     check(gi.struct_size == 0u && mt_web_get_gfx_info(NULL) == MT_WEB_ERR_INVALID,
           "gfx info: NULL отвергается");
     gi.struct_size = 300u;

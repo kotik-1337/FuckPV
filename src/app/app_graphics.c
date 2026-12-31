@@ -339,6 +339,11 @@ int app_graphics_build_json(const ui_gfx_settings *s, char *buf, size_t cap, siz
         return -1;
     if (ag_append_fmt_s(buf, cap, &pos, "    \"hud\": %s,\n", c.hud ? "true" : "false") != 0)
         return -1;
+    AG_APP("    \"crosshair\": \"");
+    AG_APP(c.crosshair_mode == UI_GFX_CROSSHAIR_UI
+               ? "ui"
+               : (c.crosshair_mode == UI_GFX_CROSSHAIR_INVERT ? "invert" : "off"));
+    AG_APP("\",\n");
     AG_APP("    \"osd_mode\": \"");
     AG_APP(c.osd_readable ? "readable" : "realistic");
     AG_APP("\",\n");
@@ -540,6 +545,20 @@ static void ag_apply_settings_fields(const char *obj, ui_gfx_settings *s) {
         s->osd = v ? 1u : 0u;
     if (ag_get_bool(obj, "hud", &v))
         s->hud = v ? 1u : 0u;
+    /* T-252: прицел-крестик (независимая настройка вкладки «Интерфейс»).
+     * Канонический JSON — строка off/ui/invert; принимаем также int 0..2. */
+    if (ag_get_str(obj, "crosshair", str, sizeof(str))) {
+        if (strcmp(str, "ui") == 0 || strcmp(str, "color") == 0)
+            s->crosshair_mode = (uint8_t)UI_GFX_CROSSHAIR_UI;
+        else if (strcmp(str, "invert") == 0 || strcmp(str, "inverted") == 0)
+            s->crosshair_mode = (uint8_t)UI_GFX_CROSSHAIR_INVERT;
+        else if (strcmp(str, "off") == 0 || strcmp(str, "disabled") == 0)
+            s->crosshair_mode = (uint8_t)UI_GFX_CROSSHAIR_OFF;
+    } else if (ag_get_int(obj, "crosshair_mode", &v) ||
+               ag_get_int(obj, "crosshair", &v)) {
+        if (v >= 0 && v < (int)UI_GFX_CROSSHAIR_COUNT)
+            s->crosshair_mode = (uint8_t)v;
+    }
     if (ag_get_str(obj, "osd_mode", str, sizeof(str))) {
         if (strcmp(str, "readable") == 0)
             s->osd_readable = 1u;

@@ -250,6 +250,28 @@ void      rr__core_visibility_controls_reset(void);
 /* Effective RR__VIS_FX_* bits for the current controls and internal scale. */
 uint32_t  rr__core_visibility_effective_fx(void);
 
+/* T-252: центр-экранный прицел-крестик. Рисуется в rr_render_frame после
+ * OSD/UI (в меню/паузе rr_render_ui_only его не рисует). Режимы:
+ *   OFF — выключен; UI — тонкие штрихи цветом color; INVERT — попиксельная
+ *   инверсия уже нарисованного кадра через blend ONE_MINUS_DST_COLOR/ZERO
+ *   (максимальный контраст на любом фоне; усреднение квадрата отклонено).
+ * color — RGBA8 в порядке render_retro: R | G<<8 | B<<16 | A<<24. */
+#define RR__CROSSHAIR_OFF 0u
+#define RR__CROSSHAIR_UI 1u
+#define RR__CROSSHAIR_INVERT 2u
+#define RR__CROSSHAIR_COUNT 3u
+
+typedef struct {
+    uint32_t struct_size;
+    uint8_t  mode;        /* RR__CROSSHAIR_* */
+    uint8_t  reserved[3]; /* must be zero */
+    uint32_t color;       /* RGBA8 (UI color for RR__CROSSHAIR_UI) */
+} rr__crosshair_controls;
+
+rr_status rr__core_crosshair_set(const rr__crosshair_controls* in);
+rr_status rr__core_crosshair_get(rr__crosshair_controls* out);
+void      rr__core_crosshair_reset(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -9500,6 +9500,47 @@ static void test_no_post_no_blit_capture_t175fix(void) {
 
 #endif /* !__EMSCRIPTEN__ */
 
+static void test_t252_crosshair_controls(void) {
+    rr__crosshair_controls c, got;
+    memset(&c, 0, sizeof(c));
+    memset(&got, 0, sizeof(got));
+    c.struct_size = (uint32_t)sizeof(c);
+    c.mode = (uint8_t)RR__CROSSHAIR_OFF;
+    got.struct_size = (uint32_t)sizeof(got);
+    CHECK(rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_OFF,
+          "T-252: crosshair default OFF");
+    c.mode = (uint8_t)RR__CROSSHAIR_UI;
+    c.color = 0xFFECF4D8u;
+    CHECK(rr__core_crosshair_set(&c) == RR_OK &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_UI && got.color == 0xFFECF4D8u,
+          "T-252: crosshair UI set/get");
+    c.mode = (uint8_t)RR__CROSSHAIR_INVERT;
+    CHECK(rr__core_crosshair_set(&c) == RR_OK &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_INVERT,
+          "T-252: crosshair invert set/get");
+    CHECK(rr__core_crosshair_set(NULL) == RR_ERR_INVALID, "T-252: crosshair NULL rejected");
+    c.mode = 9u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_INVERT,
+          "T-252: invalid mode rejected, state kept");
+    c.mode = (uint8_t)RR__CROSSHAIR_UI;
+    c.struct_size = 4u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID,
+          "T-252: bad struct_size rejected");
+    c.struct_size = (uint32_t)sizeof(c);
+    c.reserved[1] = 1u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID,
+          "T-252: reserved bytes rejected");
+    rr__core_crosshair_reset();
+    CHECK(rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_OFF,
+          "T-252: reset -> OFF");
+}
+
 int main(void) {
     test_draw_list_api();
     test_bind_and_init_success();
@@ -9582,6 +9623,7 @@ int main(void) {
      * test; keep them used under Emscripten -Wunused-but-set-global. */
     (void)mock_cap_array_size;
     (void)mock_cap_index_size;
+    test_t252_crosshair_controls();
     printf("checks=%d fails=%d\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

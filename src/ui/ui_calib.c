@@ -581,6 +581,16 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             st->flags |= UI_STATE_FLAG_DIRTY;
             changed = 2;
             break;
+        case 7: /* T-252: прицел-крестик (ВЫКЛ / цвет UI / инверсия);
+                 * хранится в ctx->gfx / settings_graphics.json. */
+            ctx->gfx.crosshair_mode = (uint8_t)(((int)ctx->gfx.crosshair_mode +
+                                                  (dir > 0 ? 1 : (int)UI_GFX_CROSSHAIR_COUNT - 1)) %
+                                                 (int)UI_GFX_CROSSHAIR_COUNT);
+            ui_gfx_normalize(&ctx->gfx);
+            st->dirty = 1u;
+            st->flags |= UI_STATE_FLAG_DIRTY;
+            changed = 2;
+            break;
         default:
             break;
         }
