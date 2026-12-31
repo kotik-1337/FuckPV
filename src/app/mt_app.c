@@ -3193,7 +3193,7 @@ static void app_drone_control_refresh(app_ctx *ctx, const char *reason, int sync
     int external = 0;
     int source = 0;
     int json_updated = 0;
-    if (!ctx || !ctx->sim.fc)
+    if (!ctx)
         return;
     if (ctx->drone_control.active_drone_id[0])
         snprintf(drone_id, sizeof(drone_id), "%s", ctx->drone_control.active_drone_id);
@@ -3210,6 +3210,30 @@ static void app_drone_control_refresh(app_ctx *ctx, const char *reason, int sync
     rc = app_drone_control_load_for_drone(data_dir, presets_dir, drone_id, &saved, err,
                                           sizeof(err), NULL, 0u);
     source = rc;
+    if (!ctx->sim.fc) {
+        /* T-250: до старта полёта FC ещё не создан — работаем с сохранённым
+         * профилем/дефолтом класса (PID-экран доступен из меню Windows). */
+        if (rc < 0)
+            app_drone_control_default_for_drone_id(drone_id, &saved);
+        if (!saved.drone_id[0])
+            snprintf(saved.drone_id, sizeof(saved.drone_id), "%s", drone_id);
+        snprintf(ctx->drone_control.active_drone_id, sizeof(ctx->drone_control.active_drone_id),
+                 "%s", drone_id);
+        ctx->drone_control.committed = saved;
+        if (!ctx->drone_control.dirty)
+            ctx->drone_control.draft = saved;
+        ctx->drone_control_external = 0;
+        ctx->drone_control.warn[0] = '\0';
+        if (!ctx->drone_control.dirty)
+            ctx->drone_control.last_error[0] = '\0';
+        app_drone_control_update_display(ctx, &saved);
+        app_drone_control_push_ui(ctx);
+        printf("mt_app: DRONE_CONTROL_READ reason=%s drone=%s source=%d dirty=%d external=0 "
+               "json_updated=0 p=%d/%d/%d rates=%d/%d/%d\n",
+               reason ? reason : "-", drone_id, source, ctx->drone_control.dirty, saved.p[0],
+               saved.p[1], saved.p[2], saved.rc_rate[0], saved.rc_rate[1], saved.rc_rate[2]);
+        return;
+    }
     if (rc >= 0 && !saved.drone_id[0])
         snprintf(saved.drone_id, sizeof(saved.drone_id), "%s", drone_id);
     if (app_drone_control_reconcile_fc(ctx->sim.fc, rc >= 0 ? &saved : NULL, &bf, &external, err,
@@ -3431,12 +3455,31 @@ static void app_drone_control_ui_event(app_ctx *ctx, const ui_event *ev) {
     case UI_CTRL_EVT_APPLY: {
         char err[160];
         int rc;
-        if (!ctx->sim.fc)
-            return;
         if (!ctx->drone_control.dirty) {
             printf("mt_app: DRONE_CONTROL_COMMIT rc=0 drone=%s dirty=0 noop=1\n",
                    ctx->drone_control.active_drone_id);
             return;
+        }
+        if (!ctx->sim.fc) {
+            /* T-250: до старта полёта применяем черновик в снимок профиля. */
+            ctx->drone_control.committed = ctx->drone_control.draft;
+            ctx->drone_control.committed.source[0] = '\0';
+            snprintf(ctx->drone_control.committed.source,
+                     sizeof(ctx->drone_control.committed.source), "%s", "snapshot");
+            ctx->drone_control.draft = ctx->drone_control.committed;
+            ctx->drone_control.dirty = 0;
+            ctx->drone_control.last_error[0] = '\0';
+            ctx->drone_control_external = 0;
+            ctx->drone_control.warn[0] = '\0';
+            app_drone_control_save_snapshot(ctx, &ctx->drone_control.committed, 1, "commit");
+            app_drone_control_save_active_setting(ctx, ctx->drone_control.active_drone_id);
+            app_drone_control_update_display(ctx, &ctx->drone_control.committed);
+            app_drone_control_push_ui(ctx);
+            printf("mt_app: DRONE_CONTROL_COMMIT rc=0 drone=%s p=%d/%d/%d dirty=0 snapshot=1 "
+                   "preflight=1\n",
+                   ctx->drone_control.active_drone_id, ctx->drone_control.draft.p[0],
+                   ctx->drone_control.draft.p[1], ctx->drone_control.draft.p[2]);
+            break;
         }
         err[0] = '\0';
         rc = app_drone_control_commit_fc(&ctx->drone_control, ctx->sim.fc,
@@ -6698,11 +6741,9 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     app_ui_hid_sample(ctx, frame_no, &hs);
     pin.tick = (mt_tick_t)ctx->app_tick;
     if (ctx->ptr_connected && ctx->ui) {
-        float vx = 0.0f;
-        float vy = 0.0f;
-        ui_map_to_virtual(ctx->ui, ctx->ptr_x, ctx->ptr_y, &vx, &vy);
-        pin.x_px = (int32_t)vx;
-        pin.y_px = (int32_t)vy;
+        /* T-250: raw window px; ui_pointer_process maps to virtual 1280x720. */
+        pin.x_px = ctx->ptr_x;
+        pin.y_px = ctx->ptr_y;
         pin.buttons = ctx->ptr_buttons;
         pin.wheel = ctx->ptr_wheel;
         pin.connected = 1u;

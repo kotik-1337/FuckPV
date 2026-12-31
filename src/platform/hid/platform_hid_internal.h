@@ -85,6 +85,9 @@ void hid__extract_report_sample(const hid_report_layout *layout, const uint8_t *
 /* Профиль/раскладка по умолчанию (EdgeTX Classic, 19 Б). */
 void hid__default_profile(hid_profile *p);
 void hid__default_layout(hid_report_layout *l);
+/* T-250: универсальные auto-свитчи (доп. оси -> AUX, кнопки -> AUX/пары с осями). */
+void hid__fill_auto_switches(const hid_profile *base, const hid_report_layout *layout,
+                            hid_profile *out);
 
 /* Валидация диапазонов профиля: 0 = валиден, <0 = ошибка. */
 int hid__validate_profile(const hid_profile *p);

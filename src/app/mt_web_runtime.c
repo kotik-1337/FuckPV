@@ -521,6 +521,8 @@ static void rt_preset_meta_from_json(const char *json, size_t len,
     }
 }
 
+static void rt_control_push_ui(void);
+
 static int rt_setup_ui(int width, int height) {
     (void)ui_config_defaults(&g_rt.ucfg);
     g_rt.ucfg.width = (uint32_t)(width > 0 ? width : 1280);
@@ -563,6 +565,7 @@ static int rt_setup_ui(int width, int height) {
     ui_a11y_set(g_rt.ui, g_rt.storage.a11y_flicker_reduce, g_rt.storage.a11y_flashes);
     ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
     ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
+    rt_control_push_ui();
     return MT_WEB_RT_OK;
 }
 
@@ -574,22 +577,6 @@ static void rt_web_profile_sanitize(hid_profile *prof) {
      * защиту при реальной потере устройства. */
     if (prof->failsafe_timeout_ms < 250u)
         prof->failsafe_timeout_ms = 250u;
-}
-
-static void rt_add_default_arm_switch(hid_profile *prof) {
-    hid_switch_cfg *sw;
-    if (!prof || prof->switch_count != 0u)
-        return;
-    sw = &prof->switches[0];
-    memset(sw, 0, sizeof(*sw));
-    strcpy(sw->name, "arm");
-    sw->source = 1u; /* button */
-    sw->index = 0u;
-    sw->positions = 2u;
-    sw->aux_channel = 0u; /* canonical channel 4 = AUX1 */
-    sw->threshold_milli[0] = 0;
-    sw->threshold_milli[1] = 500;
-    prof->switch_count = 1u;
 }
 
 static int rt_setup_hid(void) {
@@ -610,10 +597,9 @@ static int rt_setup_hid(void) {
          * не завершается и настройки калибровки не сохраняются. */
         if (prof.layout.axis_count == 0u)
             hid__default_layout(&prof.layout);
-        /* Дефолтный/браузерный профиль не содержит свитчей: добавляем ARM на
-         * кнопку 0 (кнопка A геймпада / клавиша «1» в клавиатурном fallback)
-         * → AUX1 (канонический канал 4), иначе FC не армится во free-flight. */
-        rt_add_default_arm_switch(&prof);
+        /* T-250: универсальный auto-mapping AUX/ARM для любого пульта. */
+        if (prof.switch_count == 0u)
+            hid__fill_auto_switches(&prof, &prof.layout, &prof);
         rt_web_profile_sanitize(&prof);
         (void)hid_set_profile(&prof);
     }
@@ -1101,7 +1087,12 @@ static void rt_control_push_ui(void) {
     if (!g_rt.ui || !g_rt.ui_ready)
         return;
     memset(&info, 0, sizeof(info));
-    idx = rt_find_drone_idx(g_rt.storage.active_drone_id);
+    /* T-250: профиль активного дрона создаётся/публикуется и до старта полёта
+     * (меню SETTINGS > ДРОН/VTX > PID/рейты > ОТКРЫТЬ), а не только в полёте. */
+    if (!g_rt.storage.active_drone_id[0])
+        snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
+                 "drone_5_freestyle");
+    idx = rt_ensure_drone_idx(g_rt.storage.active_drone_id);
     if (idx < 0 && g_rt.storage.drone_count > 0)
         idx = 0;
     p = (g_rt.drone_ctl.active_drone_id[0] || g_rt.drone_ctl.dirty)
@@ -1481,11 +1472,18 @@ static void rt_control_ui_event(const ui_event *ev) {
         int delta = (int)(int32_t)ev->b;
         if (!g_rt.drone_ctl.active_drone_id[0]) {
             int idx = rt_find_drone_idx(g_rt.storage.active_drone_id);
-            if (idx >= 0) {
-                app_drone_control_state_init(&g_rt.drone_ctl);
-                app_drone_control_set_active(&g_rt.drone_ctl, &g_rt.storage.drones[idx], err,
-                                             sizeof(err));
+            if (idx < 0) {
+                const char *id = g_rt.storage.active_drone_id[0]
+                                     ? g_rt.storage.active_drone_id
+                                     : "drone_5_freestyle";
+                idx = rt_ensure_drone_idx(id);
+                if (!g_rt.storage.active_drone_id[0])
+                    snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id),
+                             "%s", id);
             }
+            app_drone_control_state_init(&g_rt.drone_ctl);
+            app_drone_control_set_active(&g_rt.drone_ctl, &g_rt.storage.drones[idx], err,
+                                         sizeof(err));
         }
         if (app_drone_control_field_step(&g_rt.drone_ctl.draft, field, delta)) {
             app_drone_control_mark_dirty(&g_rt.drone_ctl, &g_rt.drone_ctl.draft);
@@ -1498,8 +1496,32 @@ static void rt_control_ui_event(const ui_event *ev) {
         int rolled = 0;
         int rc;
         int idx;
-        if (!g_rt.fc || !g_rt.drone_ctl.dirty)
+        if (!g_rt.drone_ctl.dirty)
             break;
+        if (!g_rt.fc) {
+            /* T-250: до старта полёта применяем черновик в storage (карта профилей). */
+            idx = rt_ensure_drone_idx(g_rt.drone_ctl.active_drone_id[0]
+                                          ? g_rt.drone_ctl.active_drone_id
+                                          : g_rt.storage.active_drone_id);
+            if (!g_rt.drone_ctl.active_drone_id[0])
+                snprintf(g_rt.drone_ctl.active_drone_id, sizeof(g_rt.drone_ctl.active_drone_id),
+                         "%s", g_rt.storage.drones[idx].drone_id);
+            g_rt.storage.drones[idx] = g_rt.drone_ctl.draft;
+            g_rt.storage.drones[idx].source[0] = '\0';
+            snprintf(g_rt.storage.drones[idx].source, sizeof(g_rt.storage.drones[idx].source),
+                     "%s", "snapshot");
+            g_rt.drone_ctl.committed = g_rt.storage.drones[idx];
+            g_rt.drone_ctl.draft = g_rt.storage.drones[idx];
+            g_rt.drone_ctl.dirty = 0;
+            g_rt.drone_ctl.applies++;
+            g_rt.drone_ctl.last_error[0] = '\0';
+            g_rt.drone_control_applies++;
+            snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
+                     g_rt.storage.drones[idx].drone_id);
+            rt_control_save_key();
+            rt_control_push_ui();
+            break;
+        }
         err[0] = '\0';
         rc = app_drone_control_apply_to_fc(g_rt.fc, &g_rt.drone_ctl.draft, 0, &rolled, err,
                                            sizeof(err));
@@ -1560,8 +1582,22 @@ static void rt_control_ui_event(const ui_event *ev) {
     case UI_CTRL_EVT_REFRESH:
     case UI_CTRL_EVT_OPEN: {
         int idx;
-        if (!g_rt.fc)
+        if (!g_rt.fc) {
+            /* T-250: до старта полёта BF ещё не создан — профиль из storage/дефолта. */
+            idx = rt_ensure_drone_idx(g_rt.storage.active_drone_id[0]
+                                          ? g_rt.storage.active_drone_id
+                                          : "drone_5_freestyle");
+            if (!g_rt.storage.active_drone_id[0])
+                snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id),
+                         "%s", "drone_5_freestyle");
+            g_rt.drone_ctl.dirty = 0;
+            g_rt.drone_ctl.committed = g_rt.storage.drones[idx];
+            g_rt.drone_ctl.draft = g_rt.storage.drones[idx];
+            snprintf(g_rt.drone_ctl.active_drone_id, sizeof(g_rt.drone_ctl.active_drone_id),
+                     "%s", g_rt.storage.drones[idx].drone_id);
+            rt_control_push_ui();
             break;
+        }
         {
             bf_host_parity_cfg cfg;
             app_drone_control_profile bf;
@@ -1824,6 +1860,15 @@ int mt_web_rt_ui_info(struct mt_web_ui_info *out) {
         out->dirty = (int32_t)g_rt.uist.dirty;
         out->flags = (int32_t)g_rt.uist.flags;
         out->armed = g_rt.fc ? fc_control_is_armed(g_rt.fc) : 0;
+        {
+            ui_control_info ci;
+            memset(&ci, 0, sizeof(ci));
+            ui_control_info_get(g_rt.ui, &ci);
+            out->control_screen = ui_control_screen_get(g_rt.ui);
+            out->control_dirty = ci.dirty ? 1 : 0;
+            out->control_has_profile = ci.has_profile ? 1 : 0;
+            out->control_field0 = ci.field[0];
+        }
         rt_copy_str(out->screen_id, sizeof(out->screen_id), ui_screen_id(g_rt.uist.screen));
     }
     out->loading = g_rt.loading_active;
@@ -1917,6 +1962,7 @@ static int rt_build_ui(int width, int height, int *ui_present) {
         ui_pointer p;
         memset(&p, 0, sizeof(p));
         p.tick = (mt_tick_t)g_rt.tick;
+        /* T-250: raw canvas px; ui_pointer_process maps to virtual 1280x720. */
         p.x_px = e->x;
         p.y_px = e->y;
         p.buttons = (uint8_t)(e->buttons & 7);
@@ -2192,7 +2238,9 @@ int mt_web_rt_settings_load(void) {
         hid_profile hp = g_rt.storage.hid;
         if (hp.layout.axis_count == 0u)
             hid__default_layout(&hp.layout);
-        rt_add_default_arm_switch(&hp);
+        /* T-250: универсальный auto-mapping AUX/ARM для любого пульта. */
+        if (hp.switch_count == 0u)
+            hid__fill_auto_switches(&hp, &hp.layout, &hp);
         rt_web_profile_sanitize(&hp);
         (void)hid_set_profile(&hp);
     }

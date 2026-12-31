@@ -260,8 +260,73 @@ def test_fixture_part(chk: Checker, mw, builder, fixture: Path, c_checker: Path 
     chk.check(proc7.returncode == 1, "CLI: повреждённый файл отклонён")
 
 
+def _check_texture_pixel_parity(chk: Checker, mw, texcore, lid: str, sec_in: dict,
+                                sec_out: dict) -> int:
+    """Полная побайтовая/пиксельная сверка TEXI/TEXD после safe-конвертации."""
+    texi_a = sec_in["TEXI"]["payload"]
+    texd_a = sec_in["TEXD"]["payload"]
+    texi_b = sec_out["TEXI"]["payload"]
+    texd_b = sec_out["TEXD"]["payload"]
+    chk.check(texi_a[:0] == texi_a[:0] and len(texi_a) == len(texi_b),
+              f"{lid}: TEXI размер и число записей сохранены")
+    count = len(texi_a) // 40
+    checked_mips = 0
+    for i in range(count):
+        ba = i * 40
+        bb = i * 40
+        id_a, fmt_a, w_a, h_a, mips_a, flags_a = struct.unpack_from("<IIIIII", texi_a, ba)
+        id_b, fmt_b, w_b, h_b, mips_b, flags_b = struct.unpack_from("<IIIIII", texi_b, bb)
+        off_a, sz_a, res_a = struct.unpack_from("<QII", texi_a, ba + 24)
+        off_b, sz_b, res_b = struct.unpack_from("<QII", texi_b, bb + 24)
+        chk.check((id_a, w_a, h_a, mips_a, flags_a, res_a) ==
+                  (id_b, w_b, h_b, mips_b, flags_b, res_b),
+                  f"{lid}: texture {i}: метаданные (id/w/h/mips/flags) совпадают")
+        expected_fmt = {0: 0, 1: 1, 2: 0, 3: 0, 4: 0, 7: 7}[fmt_a]
+        chk.check(fmt_b == expected_fmt,
+                  f"{lid}: texture {i}: safe формат {fmt_b} == {expected_fmt}")
+        chk.check(mw.tex_mip_bytes(w_a, h_a, mips_a, fmt_a) == sz_a and
+                  mw.tex_mip_bytes(w_b, h_b, mips_b, fmt_b) == sz_b,
+                  f"{lid}: texture {i}: размеры mip-цепочек")
+        src = texd_a[off_a:off_a + sz_a]
+        dst = texd_b[off_b:off_b + sz_b]
+        src_off = 0
+        dst_off = 0
+        for m in range(mips_a):
+            ww = max(1, w_a >> m) if m < 31 else 1
+            hh = max(1, h_a >> m) if m < 31 else 1
+            msz_src = mw._single_mip_bytes(ww, hh, fmt_a)
+            msz_dst = mw._single_mip_bytes(ww, hh, fmt_b)
+            sm = src[src_off:src_off + msz_src]
+            dm = dst[dst_off:dst_off + msz_dst]
+            src_off += msz_src
+            dst_off += msz_dst
+            if fmt_a == 0 and fmt_b == 0:
+                chk.check(sm == dm, f"{lid}: texture {i} mip {m}: RGBA8 байты идентичны")
+            elif fmt_a == 1 and fmt_b == 1:
+                chk.check(sm == dm, f"{lid}: texture {i} mip {m}: RGB565 байты идентичны")
+            elif fmt_a == 7 and fmt_b == 7:
+                chk.check(sm == dm, f"{lid}: texture {i} mip {m}: R8 байты идентичны")
+            elif fmt_a == 2 and fmt_b == 0:
+                ref = texcore.decode_dxt1(sm, ww, hh)
+                got = dm
+                rgb = bytearray(len(ref))
+                for p in range(ww * hh):
+                    rgb[p * 3:p * 3 + 3] = got[p * 4:p * 4 + 3]
+                chk.check(len(got) == ww * hh * 4 and
+                          all(got[p * 4 + 3] == 255 for p in range(ww * hh)),
+                          f"{lid}: texture {i} mip {m}: RGBA8 alpha=255")
+                chk.check(bytes(rgb) == bytes(ref),
+                          f"{lid}: texture {i} mip {m}: декодированные пиксели == desktop DXT1")
+            else:
+                chk.check(False, f"{lid}: texture {i} mip {m}: неожиданный формат {fmt_a}->{fmt_b}")
+            checked_mips += 1
+    return checked_mips
+
+
 def test_real_levels(chk: Checker, mw, c_checker: Path | None, levels_dir: Path,
                      workdir: Path) -> None:
+    from mtgen import texcore  # noqa: E402
+
     total = 0
     for lid in ("race_ring", "bando"):
         path = levels_dir / lid / f"{lid}.mtlvl"
@@ -283,6 +348,29 @@ def test_real_levels(chk: Checker, mw, c_checker: Path | None, levels_dir: Path,
                   f"{lid}: лайтмапы сохранены (RGB565)")
         chk.check(info["texture_count"] == before["texture_count"],
                   f"{lid}: число текстур сохранено")
+
+        # T-250: полное семантическое совпадение содержимого уровня с desktop.
+        hdr_a, secs_a = mw.parse_sections(data)
+        hdr_b, secs_b = mw.parse_sections(out)
+        sa = {s["tag"]: s for s in secs_a}
+        sb = {s["tag"]: s for s in secs_b}
+        for tag in ("INFO", "STRT", "MATL", "MESI", "MESD", "SURF", "GRID", "PROP",
+                    "OCTR", "SPWN", "COLL", "CBVH", "LEAF", "BSPL", "PVSD", "GATE",
+                    "CKPT", "TRIG", "AUDI", "NAVG"):
+            if tag in sa or tag in sb:
+                chk.check(tag in sa and tag in sb and
+                          sa[tag]["payload"] == sb[tag]["payload"],
+                          f"{lid}: секция {tag} побайтово совпадает с desktop")
+        chk.check(sa["LMPI"]["payload"] == sb["LMPI"]["payload"] and
+                  sa["LMPD"]["payload"] == sb["LMPD"]["payload"],
+                  f"{lid}: лайтмапы LMPI/LMPD побайтово совпадают с desktop")
+        chk.check(data[40:120] == out[40:120],
+                  f"{lid}: source_hash/uuid/level_id/bounds/build-поля сохранены")
+        chk.check(struct.unpack_from("<I", data, 80)[0] == struct.unpack_from("<I", out, 80)[0],
+                  f"{lid}: level_id header сохранён")
+        mips_checked = _check_texture_pixel_parity(chk, mw, texcore, lid, sa, sb)
+        chk.check(mips_checked > 0, f"{lid}: проверены все mip-уровни текстур ({mips_checked})")
+
         total += len(out)
         if c_checker is not None:
             p = workdir / f"{lid}_web_safe.mtlvl"

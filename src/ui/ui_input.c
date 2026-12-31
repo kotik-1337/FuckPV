@@ -114,6 +114,7 @@ void ui_tab_set(struct ui_ctx *ctx, ui_state *st, uint8_t new_tab, mt_tick_t tic
     st->tab = new_tab;
     st->focus = 0u;
     st->scroll = 0u;
+    ctx->hit_count = 0u; /* T-250: stale hits of old tab must not activate rows */
     st->state_rev++;
     st->last_input_tick = tick;
     ui_state_sync_meta(ctx, st);
@@ -226,9 +227,11 @@ void ui_scroll_set(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int scro
         return;
     }
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
-                        ? (int)UI_POST_ROW_COUNT
-                        : ui_settings_row_count((int)st->tab);
+        int total = (ctx->control_screen && st->screen == UI_SCREEN_SETTINGS)
+                        ? (int)UI_CTRL_ROW_COUNT
+                        : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
+                              ? (int)UI_POST_ROW_COUNT
+                              : ui_settings_row_count((int)st->tab);
         int vis = (int)st->visible_rows;
         int max_scroll = (total > vis) ? (total - vis) : 0;
         int s = scroll;
@@ -705,7 +708,12 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
         if (st->screen == UI_SCREEN_SETTINGS) {
             if (hit->focus_row < st->focus_count)
                 ui_focus_set(ctx, st, hit->focus_row, tick);
-            ui_settings_step(ctx, st, hit->row, hit->aux, tick);
+            if (ctx->control_screen)
+                ui_control_step(ctx, st, hit->row, hit->aux, tick);
+            else if (ctx->post_screen)
+                ui_post_settings_step(ctx, st, hit->row, hit->aux, tick);
+            else
+                ui_settings_step(ctx, st, hit->row, hit->aux, tick);
         } else if (st->screen == UI_SCREEN_CALIBRATION) {
             ctx->cal_edit_row = (uint8_t)(hit->row & 0xFFu);
             ui_cal_edit_adjust(ctx, st, (int)hit->row, hit->aux, tick);
@@ -729,7 +737,12 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
         if (st->screen == UI_SCREEN_SETTINGS) {
             if (hit->focus_row < st->focus_count)
                 ui_focus_set(ctx, st, hit->focus_row, tick);
-            ui_settings_activate(ctx, st, hit->row, tick);
+            if (ctx->control_screen)
+                ui_control_activate(ctx, st, hit->row, tick);
+            else if (ctx->post_screen)
+                ui_post_settings_activate(ctx, st, hit->row, tick);
+            else
+                ui_settings_activate(ctx, st, hit->row, tick);
             return;
         }
         if (st->screen == UI_SCREEN_BINDINGS) {
@@ -793,9 +806,11 @@ static int ui_scroll_max_for(const ui_ctx *ctx, const ui_state *st, uint8_t scro
     if (scroll_id == UI_SCROLL_BINDINGS_AUX)
         return (int)UI_BIND_AUX_COUNT - (int)UI_BIND_AUX_VISIBLE;
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
-                        ? (int)UI_POST_ROW_COUNT
-                        : ui_settings_row_count((int)st->tab);
+        int total = (ctx->control_screen && st->screen == UI_SCREEN_SETTINGS)
+                        ? (int)UI_CTRL_ROW_COUNT
+                        : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
+                              ? (int)UI_POST_ROW_COUNT
+                              : ui_settings_row_count((int)st->tab);
         int max_scroll = total - (int)st->visible_rows;
         return max_scroll > 0 ? max_scroll : 0;
     }
@@ -871,7 +886,7 @@ static void ui_sb_drag_start(ui_ctx *ctx, ui_state *st, const ui_hit *hit, const
     if (hit->aux == 2) {
         int cur = ui_scroll_current_for(ctx, st, id);
         pos = (float)cur / (float)max_scroll;
-        ctx->sb_drag_grab = (float)p->y_px - (top + (track - thumb) * pos);
+        ctx->sb_drag_grab = (float)ctx->tip_mouse_y - (top + (track - thumb) * pos);
         if (ctx->sb_drag_grab < 0.0f)
             ctx->sb_drag_grab = 0.0f;
         if (ctx->sb_drag_grab > thumb)
@@ -880,7 +895,8 @@ static void ui_sb_drag_start(ui_ctx *ctx, ui_state *st, const ui_hit *hit, const
         /* track click: centre the thumb under the pointer */
         ctx->sb_drag_grab = thumb * 0.5f;
     }
-    ui_sb_drag_apply(ctx, st, (float)p->y_px, tick);
+    (void)p;
+    ui_sb_drag_apply(ctx, st, (float)ctx->tip_mouse_y, tick);
 }
 
 static void ui_pointer_process(ui_ctx *ctx, ui_state *st, const ui_pointer *p, mt_tick_t tick) {
@@ -901,9 +917,13 @@ static void ui_pointer_process(ui_ctx *ctx, ui_state *st, const ui_pointer *p, m
         return;
     }
     ctx->pointer_connected = 1u;
-    ctx->tip_mouse_x = p->x_px;
-    ctx->tip_mouse_y = p->y_px;
-    hit = ui_hit_at(ctx, (float)p->x_px, (float)p->y_px);
+    {
+        float vx = 0.0f, vy = 0.0f;
+        ui_map_to_virtual(ctx, p->x_px, p->y_px, &vx, &vy);
+        ctx->tip_mouse_x = (int32_t)(vx + (vx >= 0.0f ? 0.5f : -0.5f));
+        ctx->tip_mouse_y = (int32_t)(vy + (vy >= 0.0f ? 0.5f : -0.5f));
+    }
+    hit = ui_hit_at(ctx, (float)ctx->tip_mouse_x, (float)ctx->tip_mouse_y);
     if (hit && st->modal != (uint8_t)UI_MODAL_NONE && st->modal != (uint8_t)UI_MODAL_ERROR_BANNER &&
         hit->kind != UI_HIT_BUTTON)
         hit = NULL; /* blocking modal: only its buttons are interactive */
@@ -965,7 +985,7 @@ static void ui_pointer_process(ui_ctx *ctx, ui_state *st, const ui_pointer *p, m
         ctx->ptr_click_valid = 0u;
     }
     if (!left_rise && ctx->sb_drag_active && (p->buttons & 1u))
-        ui_sb_drag_apply(ctx, st, (float)p->y_px, tick);
+        ui_sb_drag_apply(ctx, st, (float)ctx->tip_mouse_y, tick);
     if (right_rise)
         (void)ui_handle_key_press(ctx, st, UI_KEY_BACK, 0u, UI_SRC_POINTER, tick);
     if (p->wheel != 0)
@@ -1148,11 +1168,18 @@ static void ui_sticks_process(ui_ctx *ctx, ui_state *st, const ui_input_frame *i
             uint8_t bh = (uint8_t)(bpos >= 1u ? 1u : 0u);
             ctx->stick.confirm_held = ch;
             ctx->stick.back_held = bh;
-            if (ch && !ctx->prev_confirm) {
-                (void)ui_handle_key_press(ctx, st, UI_KEY_CONFIRM, 0u, UI_SRC_STICK, tick);
-            }
-            if (bh && !ctx->prev_back) {
-                (void)ui_handle_key_press(ctx, st, UI_KEY_BACK, 0u, UI_SRC_STICK, tick);
+            if (!ctx->switch_mask_ready) {
+                /* T-250: первый стабильный уровень свитчей (например, пульт с
+                 * включённым ARM/переключателем на старте) — базовая линия,
+                 * а не нажатие Enter/Back. Реакция только на новый фронт. */
+                ctx->switch_mask_ready = 1u;
+            } else {
+                if (ch && !ctx->prev_confirm) {
+                    (void)ui_handle_key_press(ctx, st, UI_KEY_CONFIRM, 0u, UI_SRC_STICK, tick);
+                }
+                if (bh && !ctx->prev_back) {
+                    (void)ui_handle_key_press(ctx, st, UI_KEY_BACK, 0u, UI_SRC_STICK, tick);
+                }
             }
             ctx->prev_confirm = ch;
             ctx->prev_back = bh;

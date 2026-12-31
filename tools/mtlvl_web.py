@@ -226,12 +226,12 @@ def decode_dxt1(data: bytes, w: int, h: int) -> bytearray:
             r0, g0, b0 = unpack_rgb565(c0)
             r1, g1, b1 = unpack_rgb565(c1)
             if c0 > c1:
-                r2 = (2 * r0 + r1) // 3
-                g2 = (2 * g0 + g1) // 3
-                b2 = (2 * b0 + b1) // 3
-                r3 = (r0 + 2 * r1) // 3
-                g3 = (g0 + 2 * g1) // 3
-                b3 = (b0 + 2 * b1) // 3
+                r2 = (2 * r0 + r1 + 1) // 3
+                g2 = (2 * g0 + g1 + 1) // 3
+                b2 = (2 * b0 + b1 + 1) // 3
+                r3 = (r0 + 2 * r1 + 1) // 3
+                g3 = (g0 + 2 * g1 + 1) // 3
+                b3 = (b0 + 2 * b1 + 1) // 3
                 pal = ((r0, g0, b0), (r1, g1, b1), (r2, g2, b2), (r3, g3, b3))
             else:
                 r2 = (r0 + r1) // 2
@@ -287,12 +287,12 @@ def decode_dxt5(data: bytes, w: int, h: int) -> bytearray:
             r0, g0, b0 = unpack_rgb565(c0)
             r1, g1, b1 = unpack_rgb565(c1)
             if c0 > c1:
-                r2 = (2 * r0 + r1) // 3
-                g2 = (2 * g0 + g1) // 3
-                b2 = (2 * b0 + b1) // 3
-                r3 = (r0 + 2 * r1) // 3
-                g3 = (g0 + 2 * g1) // 3
-                b3 = (b0 + 2 * b1) // 3
+                r2 = (2 * r0 + r1 + 1) // 3
+                g2 = (2 * g0 + g1 + 1) // 3
+                b2 = (2 * b0 + b1 + 1) // 3
+                r3 = (r0 + 2 * r1 + 1) // 3
+                g3 = (g0 + 2 * g1 + 1) // 3
+                b3 = (b0 + 2 * b1 + 1) // 3
                 pal = ((r0, g0, b0), (r1, g1, b1), (r2, g2, b2), (r3, g3, b3))
             else:
                 r2 = (r0 + r1) // 2

@@ -467,6 +467,109 @@ static hid_raw_sample make_raw(int32_t a0, int32_t a1, int32_t a2, int32_t a3) {
     return r;
 }
 
+/* T-250: универсальный auto-маппинг AUX/ARM для разных mock-раскладок. */
+static void test_auto_aux_layouts(void) {
+    hid_profile p;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    mt_rc_frame rc;
+    int i;
+
+    CHECK(hid_init() == 0);
+    /* Раскладка A: 8 осей + 24 кнопки (EdgeTX-класс): оси 4..7 -> AUX1..4,
+     * кнопки 0..3 -> AUX5..8. */
+    hid__default_profile(&p);
+    p.layout.axis_count = 8u;
+    p.layout.button_count = 24u;
+    p.layout.button_offset = 0u;
+    for (i = 0; i < 8; i++) {
+        p.layout.axis[i].bit_size = 16u;
+        p.layout.axis[i].logical_min = 0;
+        p.layout.axis[i].logical_max = 2047;
+    }
+    CHECK(hid_set_profile(&p) == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 2047; /* ARM high на 5-м канале */
+    r.axis_raw[5] = 0;
+    r.axis_raw[6] = 1024;
+    r.axis_raw[7] = 1024;
+    r.buttons = 1u << 0;
+    r.tick_hint = 3000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(3000, &s) == 0);
+    CHECK(s.channel_count == 16u);
+    CHECK(s.ch[4] > 0.9f);  /* AUX1 = ось 4 (ARM) */
+    CHECK(s.ch[5] < -0.9f); /* AUX2 = ось 5 low */
+    CHECK(s.ch[6] < -0.9f); /* AUX3 = ось 6 центр -> low */
+    CHECK(s.ch[7] < -0.9f); /* AUX4 = ось 7 центр -> low */
+    hid_to_rc(&s, &rc);
+    CHECK(rc.channel_count == 16u);
+    CHECK(rc.rc_us[4] > 1900u); /* ARM canal range */
+    CHECK(rc.switch_state[0] == 2u);
+
+    /* Та же раскладка A, но ARM приходит кнопкой 0 (геймпад/mock WebHID). */
+    r = make_raw(1024, 1024, 1024, 1024);
+    for (i = 4; i < 8; i++)
+        r.axis_raw[i] = 1024;
+    r.buttons = 1u << 0;
+    r.tick_hint = 3500u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(3500, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);  /* AUX1 = button0 OR ось 4 */
+    CHECK(s.ch[5] < -0.9f); /* AUX2 = button1 + ось 5 low */
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[4] > 1900u);
+
+    /* Раскладка B: 4 оси + 8 кнопок (gamepad/компактный пульт):
+     * кнопки 0..7 -> AUX1..8, ARM на кнопке 0 работает. */
+    hid__default_profile(&p);
+    p.layout.axis_count = 4u;
+    p.layout.button_count = 8u;
+    p.layout.button_offset = 0u;
+    for (i = 0; i < 4; i++) {
+        p.layout.axis[i].bit_size = 16u;
+        p.layout.axis[i].logical_min = 0;
+        p.layout.axis[i].logical_max = 2047;
+    }
+    CHECK(hid_set_profile(&p) == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_count = 4u;
+    r.button_count = 8u;
+    r.buttons = 1u << 0;
+    r.tick_hint = 4000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(4000, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    CHECK(s.ch[5] < -0.9f);
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[4] > 1900u);
+
+    /* Раскладка C: 6 осей + 3 кнопки: оси 4..5 -> AUX1..2, кнопки -> AUX3..5. */
+    hid__default_profile(&p);
+    p.layout.axis_count = 6u;
+    p.layout.button_count = 3u;
+    p.layout.button_offset = 0u;
+    for (i = 0; i < 6; i++) {
+        p.layout.axis[i].bit_size = 16u;
+        p.layout.axis[i].logical_min = 0;
+        p.layout.axis[i].logical_max = 2047;
+    }
+    CHECK(hid_set_profile(&p) == 0);
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_count = 6u;
+    r.button_count = 3u;
+    r.axis_raw[4] = 0;
+    r.axis_raw[5] = 2047;
+    r.buttons = 1u << 0;
+    r.tick_hint = 5000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(5000, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);  /* AUX1 = ось 4 low OR button0 pressed */
+    CHECK(s.ch[5] > 0.9f);  /* AUX2 = ось 5 high */
+    CHECK(s.ch[6] < -0.9f); /* AUX3 = button2 released */
+    hid_shutdown();
+}
+
 static void test_tick_policy(void) {
     hid_profile p;
     char err[128];
@@ -1899,6 +2002,7 @@ int main(void) {
     test_profile_json();
     test_pure_math();
     test_descriptor_parse();
+    test_auto_aux_layouts();
     test_tick_policy();
     test_calibration();
     test_calibration_all_axes();

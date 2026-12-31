@@ -83,6 +83,11 @@ typedef struct mt_web_ui_info {
     char screen_id[24];
     char error[256];
     int32_t armed;
+    /* T-250: состояние экрана PID/рейтов (подэкран SETTINGS tab 3). */
+    int32_t control_screen;
+    int32_t control_dirty;
+    int32_t control_has_profile;
+    int32_t control_field0;
 } mt_web_ui_info;
 
 /* T-250: отложенное действие загрузки (fetch в JS, синхронный C-рантайм). */

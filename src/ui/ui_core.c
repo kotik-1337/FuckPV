@@ -1006,6 +1006,7 @@ void ui_input_reset(ui_ctx *ctx) {
     ctx->raw_switch_mask = 0u;
     ctx->prev_confirm = 0u;
     ctx->prev_back = 0u;
+    ctx->switch_mask_ready = 0u;
     ctx->prev_buttons = 0u;
     ctx->pointer_connected = 0u;
     ctx->hover_id = 0u;

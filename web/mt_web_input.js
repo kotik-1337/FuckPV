@@ -105,13 +105,15 @@
             if (rsize <= 0 || rcount <= 0) continue;
             var totalBits = rsize * rcount;
             if (!item.isConstant) {
-              var up = item.usagePage | 0;
+              var up = item.usagePage !== undefined ? (item.usagePage | 0) : (col.usagePage | 0);
               var usages = item.usages || [];
+              var umin = item.usageMinimum !== undefined ? usageValue(item.usageMinimum) : -1;
+              var umax = item.usageMaximum !== undefined ? usageValue(item.usageMaximum) : -1;
               if (up === 0x09) {
                 var btnList = [];
                 for (var bk = 0; bk < rcount; bk++) {
                   var bitPos = bitOffset + bk * rsize;
-                  if (rsize === 1 && bitPos < 24) btnList.push(bitPos);
+                  if (rsize === 1) btnList.push(bitPos);
                 }
                 if (btnList.length > 0)
                   fields.push({ kind: 'buttons', bits: btnList });
@@ -121,6 +123,7 @@
                   var usage = -1;
                   if (usages.length > ak) usage = usageValue(usages[ak]);
                   else if (usages.length === 1) usage = usageValue(usages[0]);
+                  else if (umin >= 0 && umax >= umin) usage = umin + ak;
                   else if (usages.length === 0 && rcount <= 8) usage = 0x30 + ak;
                   if (usage >= 0x30 && usage <= 0x37) {
                     var axisIdx = usage - 0x30;
@@ -141,7 +144,11 @@
             }
             bitOffset += totalBits;
           }
-          if (fields.length > 0) reports[reportId] = { fields: fields };
+          if (fields.length > 0) {
+            var prevRep = reports[reportId];
+            if (!prevRep) reports[reportId] = { fields: fields };
+            else prevRep.fields = prevRep.fields.concat(fields);
+          }
         }
         if (col.children && col.children.length) walk(col.children);
       }
@@ -205,14 +212,15 @@
       out[3 + di * 2] = dv & 0xFF;
       out[4 + di * 2] = (dv >> 8) & 0xFF;
     }
+    var outBtn = 0;
     for (var fi = 0; fi < rep.fields.length; fi++) {
       var f = rep.fields[fi];
       if (f.kind === 'buttons') {
         for (var bi = 0; bi < f.bits.length; bi++) {
-          var bitPos = f.bits[bi];
-          if (bitPos < 24) {
-            var val = readBits(src, bitPos, 1);
-            if (val) out[bitPos >> 3] |= (1 << (bitPos & 7));
+          var val = readBits(src, f.bits[bi], 1);
+          if (outBtn < 24) {
+            if (val) out[outBtn >> 3] |= (1 << (outBtn & 7));
+            outBtn++;
           }
         }
       } else if (f.kind === 'axis') {
@@ -558,7 +566,7 @@
       var thr = axisToRaw(clamp(-thrNorm, -1, 1), false);
       var vals = [roll, pitch, thr, yaw, 1024, 1024, 1024, 1024];
       var btn = 0;
-      for (var b = 0; b < 8 && b < buttons.length; b++) {
+      for (var b = 0; b < 24 && b < buttons.length; b++) {
         var pressed = buttons[b] && (buttons[b].pressed || buttons[b].value > 0.5);
         if (pressed) btn |= (1 << b);
       }

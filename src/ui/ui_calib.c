@@ -944,7 +944,8 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
             (void)ui_open_modal(ctx, st, UI_MODAL_CONFIRM_QUIT_APP, tick);
             return;
         }
-        if (st->tab == 3 && row == 6 && ctx->control.has_profile) {
+        if (st->tab == 3 && row == 6) {
+            /* T-250: кнопка ОТКРЫТЬ всегда открывает экран PID/рейтов. */
             ui_control_screen_open(ctx, st, tick);
             return;
         }

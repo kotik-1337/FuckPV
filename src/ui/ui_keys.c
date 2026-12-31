@@ -495,8 +495,12 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
                 ui_focus_page(ctx, st, -1, tick);
             else if (key == UI_KEY_PAGE_DOWN)
                 ui_focus_page(ctx, st, 1, tick);
-            else if (key == UI_KEY_BACK)
-                ui_control_screen_close(ctx, st, tick);
+            else if (key == UI_KEY_BACK) {
+                if (ctx->control.dirty)
+                    ui_control_confirm_begin(ctx, st, 2u, 0u, st->prev_screen, tick);
+                else
+                    ui_control_screen_close(ctx, st, tick);
+            }
             break;
         }
         if (ctx->post_screen) {

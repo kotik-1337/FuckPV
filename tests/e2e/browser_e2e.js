@@ -157,6 +157,13 @@ async function waitFor(fn, timeoutMs, stepMs = 250) {
 /* ------------------------- in-page helpers ---------------------------- */
 const PAGE_HELPERS = `
 (() => {
+  /* Изоляция e2e от физического пульта хоста: сценарии, которым нужен
+   * Gamepad, сами подменяют navigator.getGamepads после этого скрипта. */
+  try {
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true, value: function () { return []; }
+    });
+  } catch (e) {}
   function status() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_status !== 'function') return null;
@@ -247,13 +254,14 @@ const PAGE_HELPERS = `
   function ui() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_ui_info !== 'function') return null;
-    const p = m._malloc(368);
+    const p = m._malloc(384);
     if (!p) return null;
     try {
-      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 368;
+      new Int32Array(m.HEAPU8.buffer, p, 1)[0] = 384;
       const rc = m._mt_web_get_ui_info(p);
       if (rc !== 0) return { rc };
       const a = new Int32Array(m.HEAPU8.buffer, p, 21);
+      const extra = new Int32Array(m.HEAPU8.buffer, p + 364, 5);
       const dec = b => new TextDecoder().decode(b).replace(/\0.*$/, '');
       return {
         screen: a[1], modal: a[2], focus: a[3], focusCount: a[4], tab: a[5], tabCount: a[6],
@@ -261,7 +269,8 @@ const PAGE_HELPERS = `
         presetCursor: a[10] >>> 0, dirty: a[11], flags: a[12], loading: a[13],
         windowFocus: a[14], pointerConnected: a[15], flightActive: a[16],
         quitRequested: a[17], levelCount: a[18], presetCount: a[19], windowVisible: a[20],
-        armed: new Int32Array(m.HEAPU8.buffer, p + 364, 1)[0],
+        armed: extra[0], controlScreen: extra[1], controlDirty: extra[2],
+        controlHasProfile: extra[3], controlField0: extra[4],
         screenId: dec(m.HEAPU8.subarray(p + 84, p + 108)),
         error: dec(m.HEAPU8.subarray(p + 108, p + 364))
       };
@@ -1107,6 +1116,11 @@ async function main() {
         { hidInfo, input_source: after.status && after.status.input_source });
       sc.shotWebhid = await screenshot('webhid_mock-canvas', true);
 
+      // Нейтрализуем стики/кнопки пульта перед UI-навигацией (иначе отклонённый
+      // стик в PAUSE сразу активирует Resume/пункт меню).
+      await cdp.eval(`__mockHid.start([0, 0, -32768, 0, 0, 0, 0, 0], 0)`);
+      await sleep(250);
+
       // Калибровка HID с активным WebHID-устройством: PAUSE -> SETTINGS -> INPUT -> CALIBRATION.
       await clickCanvasAt(640, 360);
       await tapKey('KeyP', 'p', 80);
@@ -1400,6 +1414,142 @@ async function main() {
     } finally {
       await setMockHidInjection(false);
     }
+  })();
+
+  /* Scenario 14: T-250 экран PID/рейтов (desktop-паритет в web), клик по верхней
+   * вкладке не меняет настройки, dirty/apply/discard/reset/refresh/confirm. */
+  await (async () => {
+    const sc = { name: 'pid_control_screen', url: baseUrl };
+    scenarios.push(sc);
+    await cdp.eval(`try { localStorage.clear(); } catch (e) {}`);
+    const mark = cdp.mark();
+    await cdp.send('Page.navigate', { url: sc.url });
+    const w = await waitApp();
+    sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
+    sc.snap = w.snap || null;
+    if (w.outcome !== 'running') {
+      check('PID: меню запущено', false, { error: sc.snap && sc.snap.errorText });
+      sc.events = await eventsSummary(mark);
+      return;
+    }
+    await sleep(350);
+    await clickCanvasAt(640, 360);
+    await clickCanvasAt(300, 222); /* MAIN -> SETTINGS */
+    await sleep(150);
+    for (let i = 0; i < 3; i++) await tapKey('KeyE', 'e', 69); /* -> DRONE/VTX tab 3 */
+    const droneUi = await getUi();
+    sc.droneUi = droneUi;
+    check('PID: вкладка DRONE/VTX и профиль управления доступны до старта полёта',
+      droneUi && droneUi.screen === 8 && droneUi.tab === 3 && droneUi.controlHasProfile === 1,
+      droneUi);
+
+    /* Строка 6 (PID/рейты) — action ОТКРЫТЬ: клик по правой зоне action открывает экран PID. */
+    await clickCanvasAt(560, 146 + 6 * 44 + 22);
+    await sleep(200);
+    const pidUi = await getUi();
+    sc.pidUi = pidUi;
+    check('PID: клик по строке PID/рейты (ОТКРЫТЬ) открывает экран PID в web',
+      pidUi && pidUi.screen === 8 && pidUi.controlScreen === 1 && pidUi.controlHasProfile === 1,
+      pidUi);
+    sc.shotPid = await screenshot('pid-screen-canvas', true);
+    check('PID: экран PID отрисован (не пустой)', sc.shotPid.stats && sc.shotPid.stats.nonBlackPct > 5,
+      sc.shotPid.stats);
+
+    /* Навигация к ROLL P (row4) и правка поля стрелкой вправо. */
+    const f0Before = pidUi.controlField0;
+    for (let i = 0; i < 4; i++) await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    await sleep(150);
+    const edited = await getUi();
+    sc.edited = edited;
+    check('PID: редактирование ROLL P меняет поле и dirty=1',
+      edited && edited.controlScreen === 1 && edited.controlDirty === 1 &&
+      edited.controlField0 === f0Before + 1, { before: f0Before, edited });
+
+    /* APPLY (row0): подтверждение/применение черновика, dirty=0, значение сохраняется. */
+    for (let i = 0; i < 4; i++) await tapKey('ArrowUp', 'ArrowUp', 40);
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(250);
+    const applied = await getUi();
+    const ctlKey = await cdp.eval(`localStorage.getItem('fuckpv.drone_control.v1')`);
+    sc.applied = { ui: applied, keyHead: ctlKey ? ctlKey.slice(0, 300) : null };
+    check('PID: Применить (APPLY) сбрасывает dirty и сохраняет профиль в fuckpv.drone_control.v1',
+      applied && applied.controlDirty === 0 && applied.controlField0 === f0Before + 1 &&
+      ctlKey && ctlKey.indexOf('"format_version"') >= 0 && ctlKey.indexOf('"profiles"') >= 0,
+      sc.applied);
+    const savedF0 = applied ? applied.controlField0 : -1;
+
+    /* Изменить и DISCARD (row1): возврат к применённому значению. */
+    for (let i = 0; i < 4; i++) await tapKey('ArrowDown', 'ArrowDown', 40);
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    await sleep(100);
+    for (let i = 0; i < 3; i++) await tapKey('ArrowUp', 'ArrowUp', 40); /* row4 -> row1 */
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(200);
+    const discarded = await getUi();
+    sc.discarded = discarded;
+    check('PID: Отменить правки (DISCARD) возвращает применённое значение',
+      discarded && discarded.controlDirty === 0 && discarded.controlField0 === savedF0,
+      { savedF0, discarded });
+
+    /* RESET (row2): сброс к дефолту класса -> dirty=1. */
+    await tapKey('ArrowDown', 'ArrowDown', 40); /* row1 -> row2 reset */
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(200);
+    const resetUi = await getUi();
+    sc.reset = resetUi;
+    check('PID: Сбросить к дефолту класса (RESET) -> dirty=1',
+      resetUi && resetUi.controlDirty === 1, resetUi);
+
+    /* REFRESH (row3): обновить из BF/storage -> dirty=0. */
+    await tapKey('ArrowDown', 'ArrowDown', 40); /* row2 -> row3 refresh */
+    await tapKey('Enter', 'Enter', 13);
+    await sleep(200);
+    const refreshed = await getUi();
+    sc.refreshed = refreshed;
+    check('PID: Обновить (REFRESH) снимает dirty и возвращает сохранённое значение',
+      refreshed && refreshed.controlDirty === 0 && refreshed.controlField0 === savedF0,
+      refreshed);
+
+    /* Dirty + BACK: подтверждение выхода, отмена остаётся на экране PID. */
+    await tapKey('ArrowDown', 'ArrowDown', 40); /* row3 -> row4 */
+    await tapKey('ArrowRight', 'ArrowRight', 39);
+    await sleep(100);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(150);
+    const confirmUi = await getUi();
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(150);
+    const cancelUi = await getUi();
+    sc.confirm = { confirmUi, cancelUi };
+    check('PID: BACK при dirty открывает подтверждение, отмена остаётся на экране PID',
+      confirmUi && confirmUi.controlScreen === 1 && confirmUi.controlDirty === 1 &&
+      cancelUi && cancelUi.controlScreen === 1, sc.confirm);
+
+    /* DISCARD (row1) и выход из экрана PID -> SETTINGS DRONE/VTX. */
+    for (let i = 0; i < 3; i++) await tapKey('ArrowUp', 'ArrowUp', 40); /* row4 -> row1 */
+    await tapKey('Enter', 'Enter', 13); /* row1 discard */
+    await sleep(150);
+    await tapKey('Escape', 'Escape', 27);
+    await sleep(200);
+    const backSettings = await getUi();
+    sc.backSettings = backSettings;
+    check('PID: выход из экрана PID возвращает SETTINGS DRONE/VTX',
+      backSettings && backSettings.screen === 8 && backSettings.tab === 3 &&
+      backSettings.controlScreen === 0, backSettings);
+
+    /* Клик по верхней вкладке SETTINGS: переключает только вкладку, экран/настройки не меняет. */
+    await clickCanvasAt(285, 58);
+    await sleep(200);
+    const afterTabClick = await getUi();
+    sc.afterTabClick = afterTabClick;
+    check('UI: клик по верхней вкладке переключает вкладку и не уходит с SETTINGS/не открывает строки',
+      afterTabClick && afterTabClick.screen === 8 && afterTabClick.tab !== 3 &&
+      afterTabClick.controlScreen === 0 && afterTabClick.modal === 0, afterTabClick);
+    sc.shotAfterTab = await screenshot('settings-tab-click-canvas', true);
+    check('UI: после клика по вкладке кадр не пустой', sc.shotAfterTab.stats &&
+      sc.shotAfterTab.stats.nonBlackPct > 5, sc.shotAfterTab.stats);
+    sc.events = await eventsSummary(mark);
   })();
 
   cleanup();
