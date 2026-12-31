@@ -369,6 +369,14 @@ struct ui_ctx {
     uint8_t preset_loaded;
     uint16_t preset_scroll;
 
+    /* T-219: per-drone профиль управления (приватный канал app->UI). */
+    ui_control_info control;
+    uint8_t control_screen;      /* подэкран «Профиль управления» в SETTINGS tab 3 */
+    uint8_t ctrl_confirm;        /* 0 нет, 1 смена дрона, 2 выход, 3 выход из приложения */
+    uint8_t ctrl_confirm_choice; /* 0 отмена, 1 подтвердить */
+    uint32_t ctrl_confirm_preset;
+    ui_screen ctrl_confirm_return;
+
     /* baseline facade */
     mt_tick_t facade_tick;
     uint8_t facade_cms;
@@ -446,6 +454,23 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
 /* drawing (ui_draw.c) */
 void ui_draw_frame(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in);
 void ui_draw_boot(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in);
+
+/* T-219: экран «Профиль управления» (подэкран SETTINGS tab 3) и подтверждение
+ * несохранённых правок контура; константы событий — в ui_gfx.h. */
+int ui_control_screen_active(const struct ui_ctx *ctx);
+void ui_control_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+void ui_control_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+const char *ui_control_row_title_key(uint16_t row);
+void ui_control_row_title(const struct ui_ctx *ctx, uint16_t row, char *buf, size_t cap);
+void ui_control_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row, char *buf,
+                        size_t cap, ui_row_meta *meta);
+void ui_control_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
+void ui_control_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
+int ui_control_confirm_active(const struct ui_ctx *ctx);
+void ui_control_confirm_begin(struct ui_ctx *ctx, ui_state *st, uint8_t kind, uint32_t preset,
+                              ui_screen ret, mt_tick_t tick);
+int ui_control_confirm_key(struct ui_ctx *ctx, ui_state *st, ui_key key, mt_tick_t tick);
+void ui_control_settings_exit(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
 
 /* settings helpers */
 ui_result ui_settings_set_and_apply(struct ui_ctx *ctx, ui_state *st, ui_settings *s,

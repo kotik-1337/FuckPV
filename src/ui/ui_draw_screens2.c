@@ -441,11 +441,23 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
             meta->disabled = 1;
             break;
         case 6:
-            if (ctx->drone_pid_valid && ctx->drone_pid_rates[0] != '\0')
+            /* T-219: «Профиль управления» — подэкран выбора/применения/сброса
+             * per-drone профиля контура (PID/рейты/фильтры/моторные концы). */
+            if (ctx->control.has_profile) {
+                if (ctx->drone_pid_valid && ctx->drone_pid_rates[0] != '\0')
+                    ui_s2_cat(buf, cap, ctx->drone_pid_rates);
+                else
+                    ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
+                if (ctx->control.dirty)
+                    ui_s2_cat(buf, cap, " *");
+                meta->action = 1;
+            } else if (ctx->drone_pid_valid && ctx->drone_pid_rates[0] != '\0') {
                 ui_s2_cat(buf, cap, ctx->drone_pid_rates);
-            else
+                meta->disabled = 1;
+            } else {
                 ui_s2_cat(buf, cap, ui_tr(ctx, "set.postmvp"));
-            meta->disabled = 1;
+                meta->disabled = 1;
+            }
             break;
         case 7:
             ui_s2_cat(buf, cap, ui_tr(ctx, "set.postmvp"));
@@ -1066,7 +1078,122 @@ static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_fr
     ui_d_hintbar(ctx, st, in, keys, labels, 5);
 }
 
+static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    static const char *keys[5] = {"↑↓", "←→", "Q/E", "Enter", "Esc"};
+    static const char *labels[5] = {"hint.row", "hint.value", "hint.tab", "hint.confirm",
+                                    "hint.back_save"};
+    int visible = (int)st->visible_rows;
+    int i;
+    float row_y = 146.0f;
+    char title[160];
+    char tbuf[96];
+    char val[128];
+    char note[384];
+    const char *body_key = "set.ctrl.note";
+    ui_row_meta meta;
+    if (visible < 2)
+        visible = 2;
+    if (visible > (int)UI_CTRL_VISIBLE_ROWS)
+        visible = (int)UI_CTRL_VISIBLE_ROWS;
+    ui_d_header(ctx, st, "set.ctrl.title", NULL, "Q/E · L RU/EN");
+    ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
+    title[0] = '\0';
+    ui_s2_cat(title, sizeof(title), ui_tr(ctx, "set.ctrl.title"));
+    if (ctx->control.name[0] || ctx->control.drone_id[0]) {
+        ui_s2_cat(title, sizeof(title), " · ");
+        ui_s2_cat(title, sizeof(title),
+                  ctx->control.name[0] ? ctx->control.name : ctx->control.drone_id);
+    }
+    if (ctx->control.dirty)
+        ui_s2_cat(title, sizeof(title), " *");
+    ui_d_text(ctx, 92.0f, 116.0f, title, 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
+    for (i = 0; i < visible; i++) {
+        int row = (int)st->scroll + i;
+        float y = row_y + (float)i * 44.0f;
+        int focused;
+        if (row >= (int)UI_CTRL_ROW_COUNT)
+            break;
+        focused = (st->focus == (uint16_t)row);
+        ui_control_row_get(ctx, st, (uint16_t)row, val, sizeof(val), &meta);
+        ui_control_row_title(ctx, (uint16_t)row, tbuf, sizeof(tbuf));
+        if (focused)
+            ui_d_quad(ctx, 92.0f, y, 600.0f, 44.0f, UI_COL_AMBER, UI_LAYER_CONTENT);
+        else
+            ui_d_dotted_hline(ctx, 92.0f, y + 43.0f, 600.0f, UI_COL_LINE, UI_LAYER_CONTENT);
+        ui_d_text_clip(ctx, 102.0f, y + 11.0f, 260.0f, tbuf, 0,
+                       focused ? UI_COL_BG : (meta.disabled ? UI_COL_DIM : UI_COL_HI),
+                       UI_LAYER_CONTENT + 1u, 0, focused ? UI_COL_BG : UI_COL_DIM, NULL);
+        ui_d_text_clip(ctx, 382.0f, y + 11.0f, 250.0f, val, 0,
+                       focused ? UI_COL_BG : (meta.disabled ? UI_COL_DIM : UI_COL_HI),
+                       UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
+        if (meta.arrows && !meta.disabled) {
+            ui_d_text_clip(ctx, 360.0f, y + 13.0f, 20.0f, "←", 1,
+                           focused ? UI_COL_BG : UI_COL_DIM, UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
+            ui_d_text_clip(ctx, 650.0f, y + 13.0f, 20.0f, "→", 1,
+                           focused ? UI_COL_BG : UI_COL_DIM, UI_LAYER_CONTENT + 1u, 0, 0u, NULL);
+        }
+        if (meta.action && !meta.disabled)
+            ui_d_text_clip(ctx, 644.0f, y + 11.0f, 36.0f, "›", 0,
+                           focused ? UI_COL_BG : UI_COL_AMBER, UI_LAYER_CONTENT + 1u, 0, 0u,
+                           NULL);
+    }
+    if ((int)UI_CTRL_ROW_COUNT > visible) {
+        ui_d_scrollbar(ctx, 700.0f, row_y, 16.0f, (float)visible * 44.0f, st->scroll,
+                       (uint16_t)visible, (uint16_t)UI_CTRL_ROW_COUNT, 0x3A00u,
+                       UI_SCROLL_SETTINGS);
+    }
+    note[0] = '\0';
+    if (ctx->control.error[0]) {
+        ui_s2_cat(note, sizeof(note), ctx->control.error);
+        ui_s2_cat(note, sizeof(note), "\n");
+    }
+    if (ctx->control.external_change) {
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "set.ctrl.warn_external"));
+        ui_s2_cat(note, sizeof(note), "\n");
+    } else if (ctx->control.warning[0]) {
+        ui_s2_cat(note, sizeof(note), ctx->control.warning);
+        ui_s2_cat(note, sizeof(note), "\n");
+    }
+    if (ctx->control.armed)
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "set.ctrl.armed_block"));
+    if (note[0] == '\0')
+        body_key = "set.ctrl.note";
+    (void)ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, "set.ctrl.note_title"),
+                        note[0] ? note : ui_tr(ctx, body_key));
+    ui_d_hintbar(ctx, st, in, keys, labels, 5);
+}
+
+static void ui_d_control_confirm(struct ui_ctx *ctx, const ui_state *st) {
+    float w = 620.0f, h = 230.0f;
+    (void)st;
+    float x = (1280.0f - w) * 0.5f;
+    float y = (720.0f - h) * 0.5f;
+    float bw = (w - 36.0f - 12.0f) * 0.5f;
+    float by = y + h - 16.0f - 42.0f;
+    const char *body_key = "set.ctrl.confirm_exit";
+    if (ctx->ctrl_confirm == 1u)
+        body_key = "set.ctrl.confirm_preset";
+    else if (ctx->ctrl_confirm == 3u)
+        body_key = "set.ctrl.confirm_quit";
+    ui_d_quad(ctx, 0.0f, 0.0f, 1280.0f, 720.0f, UI_COL_VEIL, 40u);
+    ui_d_quad(ctx, x, y, w, h, UI_COL_PANEL, 50u);
+    ui_d_outline(ctx, x, y, w, h, 1.0f, UI_COL_AMBER, 51u);
+    ui_d_text_clip(ctx, x + 18.0f, y + 14.0f, w - 36.0f, ui_tr(ctx, "set.ctrl.confirm_title"), 0,
+                   UI_COL_AMBER, 52u, 1, 0u, NULL);
+    ui_d_text_wrap(ctx, x + 18.0f, y + 52.0f, w - 36.0f, ui_tr(ctx, body_key), 0, UI_COL_HI, 52u, 0);
+    ui_d_button_layer(ctx, x + 18.0f, by, bw, 42.0f, ui_tr(ctx, "modal.no"),
+                      ctx->ctrl_confirm_choice == 0u, 0, 52u);
+    ui_d_button_layer(ctx, x + 18.0f + bw + 12.0f, by, bw, 42.0f, ui_tr(ctx, "modal.yes"),
+                      ctx->ctrl_confirm_choice == 1u, 0, 52u);
+}
+
 void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    if (ctx->control_screen) {
+        ui_d_screen_control(ctx, st, in);
+        if (ctx->ctrl_confirm)
+            ui_d_control_confirm(ctx, st);
+        return;
+    }
     if (ctx->post_screen) {
         ui_d_screen_post(ctx, st, in);
         return;
@@ -1189,6 +1316,8 @@ void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame
     ui_d_text_wrap(ctx, 92.0f, 572.0f, 1096.0f, ui_tr(ctx, foot_keys[tab]), 1, UI_COL_DIM,
                    UI_LAYER_CONTENT, 0);
     ui_d_hintbar(ctx, st, in, keys, labels, 5);
+    if (ctx->ctrl_confirm)
+        ui_d_control_confirm(ctx, st);
 }
 
 /* ------------------------------------------------------------------ CALIBRATION */

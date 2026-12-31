@@ -12,6 +12,7 @@
 #include "app_level_colliders.h"
 #include "app_ui_assets.h"
 #include "app_web_storage.h"
+#include "fc_sitl_ext.h"
 #include "mt_api/camera.h"
 #include "mt_api/core_math.h"
 #include "mt_api/core_physics.h"
@@ -135,7 +136,9 @@ typedef struct {
     /* storage */
     app_web_storage_state storage;
     int storage_bound;
+    app_drone_control_state drone_ctl;
     int drone_control_applies;
+    int drone_control_external;
     char drone_control_warn[192];
     char error[256];
     uint32_t fps_est;
@@ -542,6 +545,16 @@ static int rt_setup_ui(int width, int height) {
     g_rt.uist.level_cursor = 0u;
     g_rt.uist.drone_preset_id = 0u;
     g_rt.uist.preset_cursor = 0u;
+    if (g_rt.storage.active_drone_id[0]) {
+        int pi;
+        for (pi = 0; pi < g_rt.preset_count; pi++) {
+            if (strcmp(g_rt.presets[pi].id, g_rt.storage.active_drone_id) == 0) {
+                g_rt.uist.drone_preset_id = (uint32_t)pi;
+                g_rt.uist.preset_cursor = (uint32_t)pi;
+                break;
+            }
+        }
+    }
     if (ui_settings_apply(g_rt.ui, &g_rt.uist, &g_rt.storage.ui) != UI_OK) {
         rt_set_error("ui_settings_apply failed");
         return MT_WEB_RT_ERR_CONFIG;
@@ -1040,43 +1053,130 @@ int mt_web_rt_set_level(rr_level_gpu *lvl, const void *bytes, size_t size, uint3
     return MT_WEB_RT_OK;
 }
 
-/* T-218: применить активный per-drone профиль управления из fuckpv.drone_control.v1
- * в in-memory BF (старт/смена дрона). В web нет файлового NVM — профиль живёт в
- * localStorage; при отсутствии/повреждении ключа используется дефолт класса. */
+/* T-219: карта профилей localStorage (fuckpv.drone_control.v1): поиск/создание
+ * профиля активного дрона, применение в in-memory BF, сохранение ключа и
+ * публикация состояния в UI-экран «Профиль управления». */
+static int rt_find_drone_idx(const char *id) {
+    int i;
+    if (!id || !id[0])
+        return -1;
+    for (i = 0; i < g_rt.storage.drone_count; i++) {
+        if (strcmp(g_rt.storage.drones[i].drone_id, id) == 0)
+            return i;
+    }
+    return -1;
+}
+
+static int rt_ensure_drone_idx(const char *id) {
+    int idx;
+    const char *use = (id && id[0]) ? id : "drone_5_freestyle";
+    idx = rt_find_drone_idx(use);
+    if (idx >= 0)
+        return idx;
+    if (g_rt.storage.drone_count >= APP_DRONE_CONTROL_STORE_MAX)
+        return 0;
+    idx = g_rt.storage.drone_count;
+    memset(&g_rt.storage.drones[idx], 0, sizeof(g_rt.storage.drones[idx]));
+    app_drone_control_default_for_drone_id(use, &g_rt.storage.drones[idx]);
+    g_rt.storage.drone_count++;
+    return idx;
+}
+
+static void rt_control_push_ui(void) {
+    ui_control_info info;
+    int i;
+    const app_drone_control_profile *p;
+    int idx;
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    memset(&info, 0, sizeof(info));
+    idx = rt_find_drone_idx(g_rt.storage.active_drone_id);
+    if (idx < 0 && g_rt.storage.drone_count > 0)
+        idx = 0;
+    p = (g_rt.drone_ctl.active_drone_id[0] || g_rt.drone_ctl.dirty)
+            ? &g_rt.drone_ctl.draft
+            : (idx >= 0 ? &g_rt.storage.drones[idx] : NULL);
+    if (p) {
+        snprintf(info.drone_id, sizeof(info.drone_id), "%s", p->drone_id);
+        snprintf(info.name, sizeof(info.name), "%s", p->name);
+        snprintf(info.source, sizeof(info.source), "%s", p->source);
+        info.has_profile = 1;
+        for (i = 0; i < UI_CONTROL_FIELDS; i++) {
+            int v = 0;
+            if (app_drone_control_field_get(p, i, &v))
+                info.field[i] = v;
+        }
+    }
+    info.dirty = g_rt.drone_ctl.dirty ? 1 : 0;
+    info.armed = g_rt.fc ? fc_control_is_armed(g_rt.fc) : 0;
+    info.external_change = g_rt.drone_control_external ? 1 : 0;
+    snprintf(info.warning, sizeof(info.warning), "%s", g_rt.drone_control_warn);
+    snprintf(info.error, sizeof(info.error), "%s", g_rt.drone_ctl.last_error);
+    ui_control_info_set(g_rt.ui, &info);
+}
+
+static void rt_control_save_key(void) {
+    char err[160];
+    if (!g_rt.storage_bound)
+        return;
+    if (app_web_storage_save_drone_control(&g_rt.storage, &g_web_io, err, sizeof(err)) != 0) {
+        snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s",
+                 err[0] ? err : "drone_control save failed");
+        rt_set_error("drone_control save: %s", err[0] ? err : "failed");
+    }
+}
+
+/* Сделать дрон активным в карте профилей (старт/смена дрона): профиль из карты
+ * или дефолт класса, active_drone_id сохраняется в fuckpv.drone_control.v1. */
+static void rt_set_active_drone(const char *id) {
+    int idx;
+    char err[160];
+    if (!id || !id[0])
+        return;
+    idx = rt_ensure_drone_idx(id);
+    snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s", id);
+    if (g_rt.storage.corrupt_drone_control)
+        return;
+    snprintf(g_rt.drone_ctl.active_drone_id, sizeof(g_rt.drone_ctl.active_drone_id), "%s", id);
+    g_rt.drone_ctl.dirty = 0;
+    g_rt.drone_ctl.committed = g_rt.storage.drones[idx];
+    g_rt.drone_ctl.draft = g_rt.storage.drones[idx];
+    rt_control_save_key();
+    (void)err;
+}
+
+/* T-218/T-219: применить активный per-drone профиль управления из
+ * fuckpv.drone_control.v1 в in-memory BF (старт/смена дрона). В web нет файлового
+ * NVM — профиль живёт в localStorage; при отсутствии/повреждении ключа
+ * используется дефолт класса. */
 static void rt_apply_stored_drone_control(void) {
     const app_drone_control_profile *prof = NULL;
     char err[160];
     int rolled = 0;
     int rc;
+    int idx;
     if (!g_rt.fc)
         return;
-    if (g_rt.storage.drone_count > 0) {
-        prof = &g_rt.storage.drones[0];
-        for (int i = 0; i < g_rt.storage.drone_count; i++) {
-            if (strcmp(g_rt.storage.drones[i].drone_id, g_rt.storage.active_drone_id) == 0) {
-                prof = &g_rt.storage.drones[i];
-                break;
-            }
-        }
-    }
-    if (!prof) {
-        app_drone_control_default_for_drone_id(
-            g_rt.storage.active_drone_id[0] ? g_rt.storage.active_drone_id : "drone_5_freestyle",
-            &g_rt.storage.drones[0]);
-        g_rt.storage.drone_count = 1;
-        if (!g_rt.storage.active_drone_id[0])
-            snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
-                     g_rt.storage.drones[0].drone_id);
-        prof = &g_rt.storage.drones[0];
-    }
+    if (!g_rt.storage.active_drone_id[0])
+        snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
+                 "drone_5_freestyle");
+    idx = rt_ensure_drone_idx(g_rt.storage.active_drone_id);
+    if (g_rt.storage.drone_count <= 0)
+        idx = 0;
+    prof = &g_rt.storage.drones[idx];
+    app_drone_control_state_init(&g_rt.drone_ctl);
+    if (app_drone_control_set_active(&g_rt.drone_ctl, prof, err, sizeof(err)) != 0)
+        snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s", err);
     rc = app_drone_control_apply_to_fc(g_rt.fc, prof, 0, &rolled, err, sizeof(err));
     if (rc == 0) {
         g_rt.drone_control_applies++;
+        g_rt.drone_control_external = 0;
         g_rt.drone_control_warn[0] = '\0';
     } else {
         snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s", err);
         snprintf(g_rt.storage.drone_warn, sizeof(g_rt.storage.drone_warn), "%s", err);
     }
+    rt_control_push_ui();
 }
 
 static int rt_build_scene(void) {
@@ -1355,14 +1455,163 @@ static void rt_sync_storage_from_runtime(void) {
     }
 }
 
+/* T-219: события экрана «Профиль управления» в web (draft -> apply в
+ * in-memory BF -> карта профилей + fuckpv.drone_control.v1, BF wins при
+ * обновлении/открытии). */
+static void rt_control_ui_event(const ui_event *ev) {
+    uint32_t a;
+    char err[160];
+    if (!ev || ev->type != UI_EVT_VALUE_CHANGED)
+        return;
+    a = ev->a;
+    if (a >= UI_CTRL_EVT_FIELD_BASE &&
+        a < UI_CTRL_EVT_FIELD_BASE + (uint32_t)APP_DRONE_CONTROL_FIELD_COUNT) {
+        int field = (int)(a - UI_CTRL_EVT_FIELD_BASE);
+        int delta = (int)(int32_t)ev->b;
+        if (!g_rt.drone_ctl.active_drone_id[0]) {
+            int idx = rt_find_drone_idx(g_rt.storage.active_drone_id);
+            if (idx >= 0) {
+                app_drone_control_state_init(&g_rt.drone_ctl);
+                app_drone_control_set_active(&g_rt.drone_ctl, &g_rt.storage.drones[idx], err,
+                                             sizeof(err));
+            }
+        }
+        if (app_drone_control_field_step(&g_rt.drone_ctl.draft, field, delta)) {
+            app_drone_control_mark_dirty(&g_rt.drone_ctl, &g_rt.drone_ctl.draft);
+            rt_control_push_ui();
+        }
+        return;
+    }
+    switch (a) {
+    case UI_CTRL_EVT_APPLY: {
+        int rolled = 0;
+        int rc;
+        int idx;
+        if (!g_rt.fc || !g_rt.drone_ctl.dirty)
+            break;
+        err[0] = '\0';
+        rc = app_drone_control_apply_to_fc(g_rt.fc, &g_rt.drone_ctl.draft, 0, &rolled, err,
+                                           sizeof(err));
+        if (rc == 0) {
+            bf_host_parity_cfg cfg;
+            app_drone_control_profile rb;
+            if (fc_control_read(g_rt.fc, &cfg) == 0) {
+                memset(&rb, 0, sizeof(rb));
+                app_drone_control_from_cfg(&cfg, &rb);
+                snprintf(rb.drone_id, sizeof(rb.drone_id), "%s", g_rt.drone_ctl.draft.drone_id);
+                snprintf(rb.name, sizeof(rb.name), "%s", g_rt.drone_ctl.draft.name);
+                snprintf(rb.class_name, sizeof(rb.class_name), "%s",
+                         g_rt.drone_ctl.draft.class_name);
+                if (rb.profile_version <= 0)
+                    rb.profile_version = 1;
+                rb.source[0] = '\0';
+                snprintf(rb.source, sizeof(rb.source), "%s", "snapshot");
+                g_rt.drone_ctl.committed = rb;
+                g_rt.drone_ctl.draft = rb;
+            } else {
+                g_rt.drone_ctl.committed = g_rt.drone_ctl.draft;
+            }
+            g_rt.drone_ctl.dirty = 0;
+            g_rt.drone_ctl.applies++;
+            g_rt.drone_ctl.last_error[0] = '\0';
+            g_rt.drone_control_applies++;
+            g_rt.drone_control_external = 0;
+            g_rt.drone_control_warn[0] = '\0';
+            idx = rt_ensure_drone_idx(g_rt.drone_ctl.active_drone_id);
+            g_rt.storage.drones[idx] = g_rt.drone_ctl.committed;
+            snprintf(g_rt.storage.active_drone_id, sizeof(g_rt.storage.active_drone_id), "%s",
+                     g_rt.drone_ctl.active_drone_id);
+            rt_control_save_key();
+        } else {
+            snprintf(g_rt.drone_ctl.last_error, sizeof(g_rt.drone_ctl.last_error), "%s",
+                     err[0] ? err : "apply failed");
+            snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s",
+                     err[0] ? err : "apply failed");
+            g_rt.drone_ctl.last_error_code = rc;
+        }
+        rt_control_push_ui();
+        break;
+    }
+    case UI_CTRL_EVT_DISCARD:
+    case UI_CTRL_EVT_DISCARD_CONFIRMED:
+        app_drone_control_discard_dirty(&g_rt.drone_ctl);
+        rt_control_push_ui();
+        break;
+    case UI_CTRL_EVT_RESET: {
+        app_drone_control_profile def;
+        const char *id = g_rt.drone_ctl.active_drone_id[0] ? g_rt.drone_ctl.active_drone_id
+                                                            : g_rt.storage.active_drone_id;
+        app_drone_control_default_for_drone_id(id[0] ? id : "drone_5_freestyle", &def);
+        app_drone_control_mark_dirty(&g_rt.drone_ctl, &def);
+        rt_control_push_ui();
+        break;
+    }
+    case UI_CTRL_EVT_REFRESH:
+    case UI_CTRL_EVT_OPEN: {
+        int idx;
+        if (!g_rt.fc)
+            break;
+        {
+            bf_host_parity_cfg cfg;
+            app_drone_control_profile bf;
+            app_drone_control_profile old;
+            int external = 0;
+            if (fc_control_read(g_rt.fc, &cfg) != 0)
+                break;
+            memset(&bf, 0, sizeof(bf));
+            app_drone_control_from_cfg(&cfg, &bf);
+            idx = rt_ensure_drone_idx(g_rt.storage.active_drone_id);
+            old = g_rt.storage.drones[idx];
+            external = app_drone_control_cfg_matches(&old, &cfg) ? 0 : 1;
+            snprintf(bf.drone_id, sizeof(bf.drone_id), "%s", old.drone_id);
+            snprintf(bf.name, sizeof(bf.name), "%s", old.name);
+            snprintf(bf.class_name, sizeof(bf.class_name), "%s", old.class_name);
+            snprintf(bf.source, sizeof(bf.source), "%s", "snapshot");
+            if (bf.profile_version <= 0)
+                bf.profile_version = old.profile_version > 0 ? old.profile_version : 1;
+            if (g_rt.drone_ctl.dirty) {
+                g_rt.drone_ctl.committed = bf;
+            } else {
+                g_rt.drone_ctl.committed = bf;
+                g_rt.drone_ctl.draft = bf;
+            }
+            g_rt.storage.drones[idx] = bf;
+            g_rt.drone_control_external = external;
+            if (external)
+                snprintf(g_rt.drone_control_warn, sizeof(g_rt.drone_control_warn), "%s",
+                         "BF changed externally: snapshot updated from BF");
+            rt_control_save_key();
+            rt_control_push_ui();
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 static void rt_poll_ui_events(void) {
     ui_event evs[16];
     uint32_t n;
+    uint32_t i;
     if (!g_rt.ui || !g_rt.ui_ready)
         return;
-    do {
+    for (;;) {
         n = ui_poll_events(g_rt.ui, evs, 16u);
-    } while (n == 16u);
+        if (n == 0u)
+            break;
+        for (i = 0u; i < n; i++) {
+            rt_control_ui_event(&evs[i]);
+            if (evs[i].type == UI_EVT_SCREEN_CHANGED &&
+                evs[i].b == (uint32_t)UI_SCREEN_SETTINGS) {
+                ui_event ev;
+                memset(&ev, 0, sizeof(ev));
+                ev.type = UI_EVT_VALUE_CHANGED;
+                ev.a = UI_CTRL_EVT_REFRESH;
+                rt_control_ui_event(&ev);
+            }
+        }
+    }
 }
 
 static void rt_ui_set_loading(int active, uint8_t pct, uint8_t stage) {
@@ -1396,6 +1645,8 @@ static void rt_process_ui_requests(void) {
             lid = 0;
         if (pid < 0 || pid >= g_rt.preset_count)
             pid = 0;
+        if (pid < g_rt.preset_count && g_rt.presets[pid].id[0])
+            rt_set_active_drone(g_rt.presets[pid].id);
         g_rt.action_op = 1;
         g_rt.action_level = lid;
         g_rt.action_preset = pid;
@@ -1407,6 +1658,11 @@ static void rt_process_ui_requests(void) {
         int pid = (int)g_rt.uist.drone_preset_id;
         if (pid < 0 || pid >= g_rt.preset_count)
             pid = 0;
+        if (pid < g_rt.preset_count && g_rt.presets[pid].id[0]) {
+            rt_set_active_drone(g_rt.presets[pid].id);
+            if (g_rt.fc)
+                rt_apply_stored_drone_control();
+        }
         g_rt.action_op = 2;
         g_rt.action_level = 0;
         g_rt.action_preset = pid;

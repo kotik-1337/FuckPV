@@ -164,7 +164,8 @@ typedef enum {
     SCEN_T206_PRESETS,      /* T-206: выбор 4-го динамического пресета из presets/ */
     SCEN_T206_LEVELS,       /* T-206: выбор 3-го уровня из списка со скроллом */
     SCEN_AUTOTEST_AXES,     /* длинный автотест: все оси, виражи, подъёмы/спуски */
-    SCEN_AUTOTEST_ACRO      /* длинный автотест: роллы, флипы, развороты, комбинации */
+    SCEN_AUTOTEST_ACRO,     /* длинный автотест: роллы, флипы, развороты, комбинации */
+    SCEN_DRONE_CONTROL      /* T-219: профиль управления — чтение/правка/apply/смена дрона */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -179,6 +180,7 @@ typedef enum {
 typedef struct {
     const char *level_path;
     const char *preset_path;
+    int preset_explicit; /* T-219: --preset задан явно (CLI приоритетнее active_drone_id) */
     char preset_buf[4096];
     char level_buf[4096];
     const char *screenshot_path;
@@ -294,6 +296,8 @@ typedef struct {
     app_ui_assets assets;
     app_settings_state settings;
     app_drone_control_state drone_control; /* T-218: сервис профилей/применения/dirty */
+    int drone_control_started;  /* T-219: первый scene commit прошёл */
+    int drone_control_external; /* T-219: BF изменён извне (Configurator/CLI) */
     app_levels_list levels; /* T-174: уровни, найденные в levels/ рядом с mt_app */
     app_presets_list presets; /* T-206: пресеты дрона, найденные в presets/ */
     app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
@@ -1408,6 +1412,38 @@ static const scen_key g_keys_gfx_presets[] = {
  * (ВЫКЛ 0/17), RIGHT (ВКЛ 17/17), LEFT (ВЫКЛ 0/17), затем только «оптика»
  * (линзовая виньетка + CA + motion blur) -> [3/3], [3/17]; BACK закрывает
  * экран поста, BACK сохраняет настройки. */
+/* T-219: настройки -> «Дрон/VTX» (tab 3) -> строка 6 «PID и рейты» ->
+ * подэкран «Профиль управления»: правка P roll +1 -> «Применить» (commit),
+ * «Сбросить к дефолту класса» (dirty) -> BACK -> смена пресета (подтверждение
+ * discard+switch) -> новый подэкран -> BACK -> выход с сохранением. */
+#define SCEN_KEY_PAIR(f, c) {(f), (c), 1}, {(f) + 1, (c), 0}
+static const scen_key g_keys_drone_control[] = {
+    SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(16, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(20, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(24, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(27, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(30, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(33, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(36, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(39, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(48, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(51, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(54, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(57, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(68, MT_APP_KEY_UP),       SCEN_KEY_PAIR(71, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(74, MT_APP_KEY_UP),       SCEN_KEY_PAIR(77, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(80, MT_APP_KEY_UP),       SCEN_KEY_PAIR(84, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(90, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(93, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(97, MT_APP_KEY_CONFIRM),  SCEN_KEY_PAIR(103, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(108, MT_APP_KEY_UP),      SCEN_KEY_PAIR(111, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(114, MT_APP_KEY_UP),      SCEN_KEY_PAIR(117, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(120, MT_APP_KEY_UP),      SCEN_KEY_PAIR(123, MT_APP_KEY_UP),
+    SCEN_KEY_PAIR(127, MT_APP_KEY_LEFT),    SCEN_KEY_PAIR(132, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(136, MT_APP_KEY_CONFIRM), SCEN_KEY_PAIR(145, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(148, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(151, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(154, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(157, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(160, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(164, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(169, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(172, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(176, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(180, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(185, MT_APP_KEY_RIGHT),   SCEN_KEY_PAIR(189, MT_APP_KEY_CONFIRM)};
+
 static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT),
@@ -2111,6 +2147,8 @@ static const char *scenario_name(app_scenario s) {
         return "bando5-off";
     case SCEN_POST_SCREEN:
         return "post-screen";
+    case SCEN_DRONE_CONTROL:
+        return "drone-control";
     case SCEN_HUD_F3:
         return "hud-f3";
     case SCEN_VTX_SNR:
@@ -2207,6 +2245,8 @@ static int scenario_default_frames(app_scenario s) {
         return 150;
     case SCEN_POST_SCREEN:
         return 135;
+    case SCEN_DRONE_CONTROL:
+        return 205;
     case SCEN_HUD_F3:
         return 90;
     case SCEN_VTX_SNR:
@@ -3031,9 +3071,212 @@ static void app_drone_id_for_path(app_ctx *ctx, const char *preset_path, char *o
         snprintf(out, cap, "%s", "drone_5_freestyle");
 }
 
-/* T-218: загрузить профиль активного дрона (пользовательский -> поставляемый ->
+/* T-219: NVM-файл существует и имеет мировой заголовок MTBF. */
+static int app_bf_nvm_file_valid(const char *path) {
+    FILE *f;
+    char hdr[4];
+    if (!path || !path[0])
+        return 0;
+    f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    if (fread(hdr, 1u, 4u, f) != 4u || memcmp(hdr, "MTBF", 4) != 0) {
+        fclose(f);
+        return 0;
+    }
+    fclose(f);
+    return 1;
+}
+
+static void app_drone_control_save_snapshot(app_ctx *ctx, const app_drone_control_profile *prof,
+                                            int backup, const char *tag) {
+    char data_dir[1000];
+    char path[1300];
+    char err[160];
+    if (!ctx || !prof || !ctx->ui_ready || ctx->settings.disabled || !prof->drone_id[0])
+        return;
+    data_dir[0] = '\0';
+    (void)app_paths_data_dir(data_dir, sizeof(data_dir));
+    if (app_drone_control_user_path(data_dir, prof->drone_id, path, sizeof(path)) != 0)
+        return;
+    if (app_drone_control_save_file(path, prof, backup, err, sizeof(err)) == 0) {
+        printf("mt_app: DRONE_CONTROL_SNAPSHOT tag=%s drone=%s path=%s\n", tag ? tag : "-",
+               prof->drone_id, path);
+    } else {
+        printf("mt_app: DRONE_CONTROL_SNAPSHOT_ERR tag=%s drone=%s err=%s\n", tag ? tag : "-",
+               prof->drone_id, err);
+    }
+}
+
+/* T-219: фактический readback BF -> отображаемые PID/рейты (без устаревшего кэша). */
+static void app_drone_control_update_display(app_ctx *ctx, const app_drone_control_profile *p) {
+    int i;
+    if (!ctx || !p)
+        return;
+    ctx->bf_pid_raw[0] = (uint8_t)p->p[0];
+    ctx->bf_pid_raw[1] = (uint8_t)p->i[0];
+    ctx->bf_pid_raw[2] = (uint8_t)p->d[0];
+    ctx->bf_pid_raw[3] = (uint8_t)p->p[1];
+    ctx->bf_pid_raw[4] = (uint8_t)p->i[1];
+    ctx->bf_pid_raw[5] = (uint8_t)p->d[1];
+    ctx->bf_pid_raw[6] = (uint8_t)p->p[2];
+    ctx->bf_pid_raw[7] = (uint8_t)p->i[2];
+    ctx->bf_pid_raw[8] = (uint8_t)p->d[2];
+    for (i = 0; i < 3; i++) {
+        ctx->bf_rc_rates[i] = (uint8_t)(p->rc_rate[i] < 0 ? 0 : (p->rc_rate[i] > 255 ? 255 : p->rc_rate[i]));
+        ctx->bf_srates[i] = (uint8_t)(p->rate[i] < 0 ? 0 : (p->rate[i] > 255 ? 255 : p->rate[i]));
+    }
+    ctx->bf_have_pid = 1u;
+    ctx->bf_have_rates = 1u;
+    snprintf(ctx->bf_pid_str, sizeof(ctx->bf_pid_str), "%u/%u/%u,%u/%u/%u,%u/%u/%u",
+             (unsigned)ctx->bf_pid_raw[0], (unsigned)ctx->bf_pid_raw[1],
+             (unsigned)ctx->bf_pid_raw[2], (unsigned)ctx->bf_pid_raw[3],
+             (unsigned)ctx->bf_pid_raw[4], (unsigned)ctx->bf_pid_raw[5],
+             (unsigned)ctx->bf_pid_raw[6], (unsigned)ctx->bf_pid_raw[7],
+             (unsigned)ctx->bf_pid_raw[8]);
+    snprintf(ctx->bf_rates_str, sizeof(ctx->bf_rates_str), "%u/%u/%u,%u/%u/%u",
+             (unsigned)ctx->bf_rc_rates[0], (unsigned)ctx->bf_rc_rates[1],
+             (unsigned)ctx->bf_rc_rates[2], (unsigned)ctx->bf_srates[0],
+             (unsigned)ctx->bf_srates[1], (unsigned)ctx->bf_srates[2]);
+    app_update_drone_info(ctx);
+}
+
+/* T-219: отправить текущее состояние профиля в UI (значения, dirty, ошибки). */
+static void app_drone_control_push_ui(app_ctx *ctx) {
+    ui_control_info info;
+    const app_drone_control_profile *p;
+    int i;
+    if (!ctx || !ctx->ui || !ctx->ui_ready)
+        return;
+    memset(&info, 0, sizeof(info));
+    p = &ctx->drone_control.draft;
+    if (!p->drone_id[0] && !ctx->drone_control.active_drone_id[0] &&
+        !ctx->drone_control.committed.drone_id[0]) {
+        ui_control_info_set(ctx->ui, &info);
+        return;
+    }
+    snprintf(info.drone_id, sizeof(info.drone_id), "%s",
+             p->drone_id[0] ? p->drone_id : ctx->drone_control.active_drone_id);
+    snprintf(info.name, sizeof(info.name), "%s", p->name);
+    snprintf(info.source, sizeof(info.source), "%s", p->source);
+    info.has_profile = 1;
+    info.dirty = ctx->drone_control.dirty ? 1 : 0;
+    info.armed = ctx->sim.fc ? fc_control_is_armed(ctx->sim.fc) : 0;
+    info.external_change = ctx->drone_control_external ? 1 : 0;
+    snprintf(info.warning, sizeof(info.warning), "%s", ctx->drone_control.warn);
+    snprintf(info.error, sizeof(info.error), "%s", ctx->drone_control.last_error);
+    for (i = 0; i < UI_CONTROL_FIELDS; i++) {
+        int v = 0;
+        if (app_drone_control_field_get(p, i, &v))
+            info.field[i] = v;
+    }
+    ui_control_info_set(ctx->ui, &info);
+}
+
+/* T-219: прочитать актуальные PG BF, сверить с JSON-снимком (BF wins): при
+ * внешнем изменении Configurator/CLI снимок автоматически обновляется из BF,
+ * UI/лог получают предупреждение; устаревший JSON не перетирает BF. */
+static void app_drone_control_refresh(app_ctx *ctx, const char *reason, int sync_snapshot) {
+    char drone_id[APP_DRONE_CONTROL_ID_MAX];
+    char data_dir[1000];
+    char presets_dir[1000];
+    char err[160];
+    app_drone_control_profile saved;
+    app_drone_control_profile bf;
+    int rc;
+    int external = 0;
+    int source = 0;
+    int json_updated = 0;
+    if (!ctx || !ctx->sim.fc)
+        return;
+    if (ctx->drone_control.active_drone_id[0])
+        snprintf(drone_id, sizeof(drone_id), "%s", ctx->drone_control.active_drone_id);
+    else
+        app_drone_id_for_path(ctx, ctx->preset_path_storage[0] ? ctx->preset_path_storage
+                                                               : ctx->opt.preset_path,
+                              drone_id, sizeof(drone_id));
+    data_dir[0] = '\0';
+    presets_dir[0] = '\0';
+    (void)app_paths_data_dir(data_dir, sizeof(data_dir));
+    (void)app_paths_resolve(presets_dir, sizeof(presets_dir), MT_PRESETS_DIR);
+    memset(&saved, 0, sizeof(saved));
+    err[0] = '\0';
+    rc = app_drone_control_load_for_drone(data_dir, presets_dir, drone_id, &saved, err,
+                                          sizeof(err), NULL, 0u);
+    source = rc;
+    if (rc >= 0 && !saved.drone_id[0])
+        snprintf(saved.drone_id, sizeof(saved.drone_id), "%s", drone_id);
+    if (app_drone_control_reconcile_fc(ctx->sim.fc, rc >= 0 ? &saved : NULL, &bf, &external, err,
+                                       sizeof(err)) != 0) {
+        printf("mt_app: DRONE_CONTROL_READ reason=%s drone=%s rc=-1 err=%s\n",
+               reason ? reason : "-", drone_id, err);
+        return;
+    }
+    if (rc < 0)
+        external = 0;
+    snprintf(ctx->drone_control.active_drone_id, sizeof(ctx->drone_control.active_drone_id), "%s",
+             drone_id);
+    if (ctx->drone_control.dirty) {
+        ctx->drone_control.committed = bf;
+    } else {
+        ctx->drone_control.committed = bf;
+        ctx->drone_control.draft = bf;
+    }
+    ctx->drone_control_external = external ? 1 : 0;
+    if (external && sync_snapshot && !ctx->settings.disabled) {
+        app_drone_control_profile snap = bf;
+        snprintf(snap.source, sizeof(snap.source), "%s", "snapshot");
+        if (snap.profile_version <= 0)
+            snap.profile_version = 1;
+        app_drone_control_save_snapshot(ctx, &snap, 1, "external");
+        json_updated = 1;
+        snprintf(ctx->drone_control.warn, sizeof(ctx->drone_control.warn), "%s",
+                 "BF changed externally: snapshot updated from BF");
+    } else if (external) {
+        snprintf(ctx->drone_control.warn, sizeof(ctx->drone_control.warn), "%s",
+                 "BF changed externally");
+    } else {
+        ctx->drone_control.warn[0] = '\0';
+    }
+    if (!ctx->drone_control.dirty)
+        ctx->drone_control.last_error[0] = '\0';
+    app_drone_control_update_display(ctx, &bf);
+    app_drone_control_push_ui(ctx);
+    printf("mt_app: DRONE_CONTROL_READ reason=%s drone=%s source=%d dirty=%d external=%d "
+           "json_updated=%d p=%d/%d/%d rates=%d/%d/%d\n",
+           reason ? reason : "-", drone_id, source, ctx->drone_control.dirty, external,
+           json_updated, bf.p[0], bf.p[1], bf.p[2], bf.rc_rate[0], bf.rc_rate[1], bf.rc_rate[2]);
+}
+
+/* T-219: заменяет метаданные профиля readback BF данными цели (id/name/class/version). */
+static void app_drone_control_merge_meta(app_drone_control_profile *dst,
+                                         const app_drone_control_profile *meta) {
+    snprintf(dst->drone_id, sizeof(dst->drone_id), "%s", meta->drone_id);
+    snprintf(dst->name, sizeof(dst->name), "%s", meta->name);
+    snprintf(dst->class_name, sizeof(dst->class_name), "%s", meta->class_name);
+    snprintf(dst->source, sizeof(dst->source), "%s", meta->source);
+    snprintf(dst->notes, sizeof(dst->notes), "%s", meta->notes);
+    if (meta->profile_version > 0)
+        dst->profile_version = meta->profile_version;
+}
+
+static void app_drone_control_save_active_setting(app_ctx *ctx, const char *drone_id) {
+    if (!ctx || !drone_id || !drone_id[0])
+        return;
+    if (strcmp(ctx->settings.active_drone_id, drone_id) == 0)
+        return;
+    snprintf(ctx->settings.active_drone_id, sizeof(ctx->settings.active_drone_id), "%s",
+             drone_id);
+    if (!ctx->settings.disabled && ctx->settings.path[0] && ctx->settings.loaded) {
+        char serr[160];
+        (void)app_settings_save(&ctx->settings, &ctx->uist, serr, sizeof(serr));
+    }
+}
+
+/* T-218/T-219: загрузить профиль дрона (пользовательский -> поставляемый ->
  * дефолт класса), применить к PG BF без reboot (readback/откат внутри сервиса)
- * и запомнить active_drone_id. UI-часть (диалоги dirty/подтверждение) — T-219. */
+ * и запомнить active_drone_id. При первом старте с валидным NVM BF имеет
+ * приоритет (BF wins): профиль читается из BF, а не перетирается JSON. */
 static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_path,
                                             int save_nvm, const char *reason) {
     char drone_id[APP_DRONE_CONTROL_ID_MAX];
@@ -3047,6 +3290,7 @@ static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_pat
     int rc;
     int rolled = 0;
     int source = 0;
+    int nvm_valid = 0;
     const char *path = "-";
     if (!ctx || !ctx->sim.fc)
         return;
@@ -3071,6 +3315,40 @@ static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_pat
     else if (rc == 2)
         path = app_drone_control_shipped_path(presets_dir, drone_id, shipped_path,
                                               sizeof(shipped_path)) == 0 ? shipped_path : "-";
+    nvm_valid = (g_bf_nvm_enabled && app_bf_nvm_file_valid(g_bf_nvm_path)) ? 1 : 0;
+    if (!ctx->drone_control_started) {
+        ctx->drone_control_started = 1;
+        if (nvm_valid) {
+            bf_host_parity_cfg cfg;
+            if (fc_control_read(ctx->sim.fc, &cfg) == 0) {
+                app_drone_control_profile bf;
+                char serr[160];
+                memset(&bf, 0, sizeof(bf));
+                app_drone_control_from_cfg(&cfg, &bf);
+                app_drone_control_merge_meta(&bf, &prof);
+                if (bf.profile_version <= 0)
+                    bf.profile_version = 1;
+                if (app_drone_control_set_active(&ctx->drone_control, &bf, serr, sizeof(serr)) !=
+                    0)
+                    printf("mt_app: DRONE_CONTROL_WARN drone=%s state_err=%s\n", drone_id, serr);
+                ctx->drone_control.last_error[0] = '\0';
+                ctx->drone_control.last_error_code = 0;
+                ctx->drone_control_external = 0;
+                app_drone_control_update_display(ctx, &bf);
+                app_drone_control_push_ui(ctx);
+                printf("mt_app: DRONE_CONTROL_ADOPT_BF reason=%s drone=%s source=%d path=%s\n",
+                       reason ? reason : "scene", drone_id, source, path);
+                return;
+            }
+        }
+    } else if (strcmp(ctx->drone_control.active_drone_id, drone_id) == 0) {
+        if (nvm_valid) {
+            /* Тот же дрон (level rebind/restore): BF wins, JSON не перетирает BF. */
+            app_drone_control_refresh(ctx, reason ? reason : "scene", 1);
+            return;
+        }
+        /* Без файлового NVM (--no-save): повторно применяем профиль как раньше. */
+    }
     if (app_drone_control_set_active(&ctx->drone_control, &prof, err, sizeof(err)) != 0)
         printf("mt_app: DRONE_CONTROL_WARN drone=%s state_err=%s\n", drone_id, err);
     rc = app_drone_control_apply_to_fc(ctx->sim.fc, &prof,
@@ -3083,13 +3361,138 @@ static void app_drone_control_apply_current(app_ctx *ctx, const char *preset_pat
            "save_nvm=%d path=%s err=%s\n",
            reason ? reason : "scene", drone_id, source, rc, rolled,
            (save_nvm && g_bf_nvm_enabled) ? 1 : 0, path, rc == 0 ? "-" : err);
-    if (strcmp(ctx->settings.active_drone_id, drone_id) != 0) {
-        snprintf(ctx->settings.active_drone_id, sizeof(ctx->settings.active_drone_id), "%s",
-                 drone_id);
-        if (!ctx->settings.disabled && ctx->settings.path[0] && ctx->settings.loaded) {
-            char serr[160];
-            (void)app_settings_save(&ctx->settings, &ctx->uist, serr, sizeof(serr));
+    if (rc == 0) {
+        bf_host_parity_cfg cfg;
+        app_drone_control_profile rb;
+        ctx->drone_control_external = 0;
+        ctx->drone_control.warn[0] = '\0';
+        if (fc_control_read(ctx->sim.fc, &cfg) == 0) {
+            memset(&rb, 0, sizeof(rb));
+            app_drone_control_from_cfg(&cfg, &rb);
+            app_drone_control_merge_meta(&rb, &prof);
+            if (rb.profile_version <= 0)
+                rb.profile_version = 1;
+            ctx->drone_control.committed = rb;
+            ctx->drone_control.draft = rb;
+            app_drone_control_update_display(ctx, &rb);
+            if (strcmp(prof.source, "snapshot") != 0) {
+                app_drone_control_profile snap = rb;
+                snprintf(snap.source, sizeof(snap.source), "%s", "snapshot");
+                app_drone_control_save_snapshot(ctx, &snap, 1, "apply");
+            }
+        } else {
+            app_drone_control_update_display(ctx, &prof);
         }
+    } else {
+        app_drone_control_update_display(ctx, &prof);
+    }
+    app_drone_control_push_ui(ctx);
+    app_drone_control_save_active_setting(ctx, drone_id);
+}
+
+/* T-219: обработка событий экрана «Профиль управления» (UI_EVT_VALUE_CHANGED
+ * 0x1400..0x1435): правка черновика -> dirty, «Применить» -> live-apply/readback/
+ * rollback + EEPROM + JSON-снимок, сброс/откат/обновление из BF. */
+static void app_drone_control_ui_event(app_ctx *ctx, const ui_event *ev) {
+    uint32_t a;
+    if (!ctx || !ev || ev->type != UI_EVT_VALUE_CHANGED)
+        return;
+    a = ev->a;
+    if (a >= UI_CTRL_EVT_FIELD_BASE &&
+        a < UI_CTRL_EVT_FIELD_BASE + (uint32_t)APP_DRONE_CONTROL_FIELD_COUNT) {
+        int field = (int)(a - UI_CTRL_EVT_FIELD_BASE);
+        int delta = (int)(int32_t)ev->b;
+        if (app_drone_control_field_step(&ctx->drone_control.draft, field, delta)) {
+            app_drone_control_mark_dirty(&ctx->drone_control, &ctx->drone_control.draft);
+            printf("mt_app: DRONE_CONTROL_EDIT field=%d delta=%d dirty=1 drone=%s\n", field, delta,
+                   ctx->drone_control.active_drone_id);
+            app_drone_control_push_ui(ctx);
+        }
+        return;
+    }
+    switch (a) {
+    case UI_CTRL_EVT_APPLY: {
+        char err[160];
+        int rc;
+        if (!ctx->sim.fc)
+            return;
+        if (!ctx->drone_control.dirty) {
+            printf("mt_app: DRONE_CONTROL_COMMIT rc=0 drone=%s dirty=0 noop=1\n",
+                   ctx->drone_control.active_drone_id);
+            return;
+        }
+        err[0] = '\0';
+        rc = app_drone_control_commit_fc(&ctx->drone_control, ctx->sim.fc,
+                                         g_bf_nvm_enabled ? 1 : 0, err, sizeof(err));
+        if (rc == 0) {
+            bf_host_parity_cfg cfg;
+            app_drone_control_profile rb;
+            ctx->drone_control_external = 0;
+            ctx->drone_control.warn[0] = '\0';
+            if (fc_control_read(ctx->sim.fc, &cfg) == 0) {
+                memset(&rb, 0, sizeof(rb));
+                app_drone_control_from_cfg(&cfg, &rb);
+                app_drone_control_merge_meta(&rb, &ctx->drone_control.committed);
+                if (rb.profile_version <= 0)
+                    rb.profile_version = 1;
+                ctx->drone_control.committed = rb;
+                ctx->drone_control.draft = rb;
+                app_drone_control_update_display(ctx, &rb);
+                rb.source[0] = '\0';
+                snprintf(rb.source, sizeof(rb.source), "%s", "snapshot");
+                app_drone_control_save_snapshot(ctx, &rb, 1, "commit");
+            } else {
+                app_drone_control_update_display(ctx, &ctx->drone_control.committed);
+                app_drone_control_save_snapshot(ctx, &ctx->drone_control.committed, 1, "commit");
+            }
+            app_drone_control_save_active_setting(ctx, ctx->drone_control.active_drone_id);
+            printf("mt_app: DRONE_CONTROL_COMMIT rc=0 drone=%s p=%d/%d/%d dirty=0 snapshot=1\n",
+                   ctx->drone_control.active_drone_id, ctx->drone_control.draft.p[0],
+                   ctx->drone_control.draft.p[1], ctx->drone_control.draft.p[2]);
+        } else {
+            if (err[0])
+                snprintf(ctx->drone_control.last_error,
+                         sizeof(ctx->drone_control.last_error), "%s", err);
+            printf("mt_app: DRONE_CONTROL_COMMIT rc=%d drone=%s dirty=%d err=%s\n", rc,
+                   ctx->drone_control.active_drone_id, ctx->drone_control.dirty,
+                   err[0] ? err : "apply failed");
+            app_drone_control_update_display(ctx, &ctx->drone_control.committed);
+        }
+        app_drone_control_push_ui(ctx);
+        break;
+    }
+    case UI_CTRL_EVT_DISCARD:
+    case UI_CTRL_EVT_DISCARD_CONFIRMED:
+        app_drone_control_discard_dirty(&ctx->drone_control);
+        printf("mt_app: DRONE_CONTROL_DISCARD reason=%s drone=%s dirty=0\n",
+               a == UI_CTRL_EVT_DISCARD_CONFIRMED ? "confirm" : "button",
+               ctx->drone_control.active_drone_id);
+        app_drone_control_update_display(ctx, &ctx->drone_control.committed);
+        app_drone_control_push_ui(ctx);
+        break;
+    case UI_CTRL_EVT_RESET: {
+        app_drone_control_profile def;
+        const char *id = ctx->drone_control.active_drone_id[0]
+                             ? ctx->drone_control.active_drone_id
+                             : "drone_5_freestyle";
+        app_drone_control_default_for_drone_id(id, &def);
+        app_drone_control_mark_dirty(&ctx->drone_control, &def);
+        printf("mt_app: DRONE_CONTROL_RESET_DRAFT drone=%s dirty=1\n", id);
+        app_drone_control_push_ui(ctx);
+        break;
+    }
+    case UI_CTRL_EVT_REFRESH:
+    case UI_CTRL_EVT_OPEN:
+        app_drone_control_refresh(ctx, a == UI_CTRL_EVT_OPEN ? "open" : "refresh", 1);
+        break;
+    case UI_CTRL_EVT_CONFIRM_OPEN:
+        printf("mt_app: DRONE_CONTROL_CONFIRM_OPEN kind=%u\n", (unsigned)ev->b);
+        break;
+    case UI_CTRL_EVT_CONFIRM_CANCEL:
+        printf("mt_app: DRONE_CONTROL_CONFIRM_CANCEL kind=%u\n", (unsigned)ev->b);
+        break;
+    default:
+        break;
     }
 }
 #endif
@@ -3160,12 +3563,12 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
     ctx->opt.preset_path = ctx->preset_path_storage;
     app_update_drone_info(ctx);
     app_apply_vtx_power(ctx);
-    app_bf_request_info(ctx);
 #ifdef MT_FC_BACKEND_BETAFLIGHT
-    /* T-218: применить профиль управления активного дрона к PG BF (без reboot;
-     * readback/откат внутри сервиса; общие PG не меняются). */
+    /* T-218/T-219: применить профиль управления активного дрона к PG BF (без
+     * reboot; readback/откат внутри сервиса; общие PG не меняются). */
     app_drone_control_apply_current(ctx, preset_path, 1, "scene");
 #endif
+    app_bf_request_info(ctx);
     return 0;
 }
 
@@ -5155,8 +5558,19 @@ static void app_poll_ui_events(app_ctx *ctx) {
         for (i = 0u; i < n; i++) {
             (void)app_settings_on_event(&ctx->settings, &evs[i]);
             /* T-102: кнопка «Подключить/Отключить» на вкладке «Дрон/VTX». */
-            if (evs[i].type == UI_EVT_VALUE_CHANGED && evs[i].a == 0x1308u)
+            if (evs[i].type == UI_EVT_VALUE_CHANGED && evs[i].a == 0x1308u) {
                 app_bf_bridge_toggle(ctx);
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+                app_drone_control_refresh(ctx, "bridge", 1);
+#endif
+            }
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+            /* T-219: экран «Профиль управления» и чтение BF при открытии настроек. */
+            app_drone_control_ui_event(ctx, &evs[i]);
+            if (evs[i].type == UI_EVT_SCREEN_CHANGED &&
+                evs[i].b == (uint32_t)UI_SCREEN_SETTINGS)
+                app_drone_control_refresh(ctx, "screen_open", 1);
+#endif
             app_log_ui_event(ctx, &evs[i]);
             if (evs[i].type == UI_EVT_CALIBRATION_COMPLETED && evs[i].a != 0u &&
                 ctx->cal_auto_active) {
@@ -6072,6 +6486,10 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_post_screen;
         n = sizeof(g_keys_post_screen) / sizeof(g_keys_post_screen[0]);
         break;
+    case SCEN_DRONE_CONTROL:
+        keys = g_keys_drone_control;
+        n = sizeof(g_keys_drone_control) / sizeof(g_keys_drone_control[0]);
+        break;
     case SCEN_HUD_F3:
         keys = g_keys_hud_f3;
         n = sizeof(g_keys_hud_f3) / sizeof(g_keys_hud_f3[0]);
@@ -6533,6 +6951,8 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_BANDO5_OFF;
     else if (strcmp(s, "post-screen") == 0 || strcmp(s, "post_screen") == 0)
         *out = SCEN_POST_SCREEN;
+    else if (strcmp(s, "drone-control") == 0 || strcmp(s, "drone_control") == 0)
+        *out = SCEN_DRONE_CONTROL;
     else if (strcmp(s, "hud-f3") == 0 || strcmp(s, "hud_f3") == 0)
         *out = SCEN_HUD_F3;
     else if (strcmp(s, "vtx-snr") == 0 || strcmp(s, "vtx_snr") == 0)
@@ -6781,47 +7201,72 @@ static void app_drone_control_after_ui(app_ctx *ctx) {
     char err[160];
     int created = 0;
     app_drone_control_profile prof;
-    if (!ctx || ctx->settings.disabled)
+    if (!ctx)
         return;
     data_dir[0] = '\0';
     (void)app_paths_data_dir(data_dir, sizeof(data_dir));
-    if (g_bf_nvm_path[0]) {
-        if (app_drone_control_migrate_nvm(g_bf_nvm_path, &created, err, sizeof(err)) != 0)
-            printf("mt_app: DRONE_CONTROL_MIGRATE backup=0 err=%s\n", err);
-        else if (created)
-            printf("mt_app: DRONE_CONTROL_MIGRATE backup=1 src=%s dst=%s.bak\n", g_bf_nvm_path,
-                   g_bf_nvm_path);
-        else
-            printf("mt_app: DRONE_CONTROL_MIGRATE backup=0 idempotent=1\n");
-    }
-    if (!app_drone_control_migration_done(data_dir) && ctx->sim.fc) {
-        err[0] = '\0';
-        app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
-        if (app_drone_control_read_from_fc(ctx->sim.fc, &prof, err, sizeof(err)) == 0) {
-            int saved = 0;
-            snprintf(prof.drone_id, sizeof(prof.drone_id), "%s", drone_id);
-            if (!prof.name[0])
-                snprintf(prof.name, sizeof(prof.name), "%s", drone_id);
-            snprintf(prof.source, sizeof(prof.source), "%s", "snapshot");
-            if (prof.profile_version <= 0)
-                prof.profile_version = 1;
-            if (app_drone_control_user_path(data_dir, drone_id, path, sizeof(path)) == 0 &&
-                !file_exists(path)) {
-                if (app_drone_control_save_file(path, &prof, 0, err, sizeof(err)) == 0)
-                    saved = 1;
-            }
-            if (app_drone_control_mark_migrated(data_dir, &prof, err, sizeof(err)) == 0) {
-                printf("mt_app: DRONE_CONTROL_MIGRATE snapshot=%d path=%s marker=1\n", saved,
-                       path);
-            } else {
-                printf("mt_app: DRONE_CONTROL_MIGRATE snapshot=%d marker=0 err=%s\n", saved, err);
+    if (!ctx->settings.disabled) {
+        if (g_bf_nvm_path[0]) {
+            if (app_drone_control_migrate_nvm(g_bf_nvm_path, &created, err, sizeof(err)) != 0)
+                printf("mt_app: DRONE_CONTROL_MIGRATE backup=0 err=%s\n", err);
+            else if (created)
+                printf("mt_app: DRONE_CONTROL_MIGRATE backup=1 src=%s dst=%s.bak\n", g_bf_nvm_path,
+                       g_bf_nvm_path);
+            else
+                printf("mt_app: DRONE_CONTROL_MIGRATE backup=0 idempotent=1\n");
+        }
+        if (!app_drone_control_migration_done(data_dir) && ctx->sim.fc) {
+            err[0] = '\0';
+            app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
+            if (app_drone_control_read_from_fc(ctx->sim.fc, &prof, err, sizeof(err)) == 0) {
+                int saved = 0;
+                snprintf(prof.drone_id, sizeof(prof.drone_id), "%s", drone_id);
+                if (!prof.name[0])
+                    snprintf(prof.name, sizeof(prof.name), "%s", drone_id);
+                snprintf(prof.source, sizeof(prof.source), "%s", "snapshot");
+                if (prof.profile_version <= 0)
+                    prof.profile_version = 1;
+                if (app_drone_control_user_path(data_dir, drone_id, path, sizeof(path)) == 0 &&
+                    !file_exists(path)) {
+                    if (app_drone_control_save_file(path, &prof, 0, err, sizeof(err)) == 0)
+                        saved = 1;
+                }
+                if (app_drone_control_mark_migrated(data_dir, &prof, err, sizeof(err)) == 0) {
+                    printf("mt_app: DRONE_CONTROL_MIGRATE snapshot=%d path=%s marker=1\n", saved,
+                           path);
+                } else {
+                    printf("mt_app: DRONE_CONTROL_MIGRATE snapshot=%d marker=0 err=%s\n", saved,
+                           err);
+                }
             }
         }
     }
+    /* T-219: восстановить активный дрон по active_drone_id (если возможно). */
     app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
-    if (strcmp(ctx->settings.active_drone_id, drone_id) != 0)
-        snprintf(ctx->settings.active_drone_id, sizeof(ctx->settings.active_drone_id), "%s",
-                 drone_id);
+    if (!ctx->settings.disabled && !ctx->opt.preset_explicit &&
+        ctx->settings.active_drone_id[0] &&
+        strcmp(ctx->settings.active_drone_id, drone_id) != 0) {
+        int idx = app_presets_find_id(&ctx->presets, ctx->settings.active_drone_id);
+        if (idx >= 0 && ctx->level) {
+            int rc;
+            ctx->uist.drone_preset_id = (uint32_t)idx;
+            ctx->uist.preset_cursor = (uint32_t)idx;
+            err[0] = '\0';
+            rc = scene_rebind(ctx, ctx->presets.items[idx].path, err, sizeof(err));
+            printf("mt_app: DRONE_CONTROL_RESTORE active=%s preset=%d rc=%d err=%s\n",
+                   ctx->settings.active_drone_id, idx, rc, rc == 0 ? "-" : err);
+        } else {
+            printf("mt_app: DRONE_CONTROL_RESTORE active=%s preset=-1 skipped=1\n",
+                   ctx->settings.active_drone_id);
+        }
+    }
+    /* BF wins: актуальные PG/снимок; при внешнем изменении снимок обновляется. */
+    app_drone_control_refresh(ctx, "startup", ctx->settings.disabled ? 0 : 1);
+    app_drone_id_for_path(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
+    if (ctx->drone_control.active_drone_id[0] &&
+        strcmp(ctx->settings.active_drone_id, ctx->drone_control.active_drone_id) != 0)
+        app_drone_control_save_active_setting(ctx, ctx->drone_control.active_drone_id);
+    app_drone_control_push_ui(ctx);
 }
 #endif
 
@@ -7103,6 +7548,7 @@ int main(int argc, char **argv) {
             o->level_path = argv[++i];
         } else if (strcmp(a, "--preset") == 0 && i + 1 < argc) {
             o->preset_path = argv[++i];
+            o->preset_explicit = 1;
         } else if (strcmp(a, "--width") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 1, APP_MAX_DIM, &o->width)) {
                 err_msg("MT-E-ARG", "--width expects 1..%d", APP_MAX_DIM);

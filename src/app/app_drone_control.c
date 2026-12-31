@@ -1641,6 +1641,167 @@ int app_drone_control_apply_to_fc(struct fc_ctx *fc, const app_drone_control_pro
     return 0;
 }
 
+/* ============================== T-219 field edit ========================== */
+
+static int field_clamp(int v, int lo, int hi) {
+    if (v < lo)
+        return lo;
+    if (v > hi)
+        return hi;
+    return v;
+}
+
+int app_drone_control_field_get(const app_drone_control_profile *p, int field, int *out) {
+    if (!p || !out || field < 0 || field >= APP_DRONE_CONTROL_FIELD_COUNT)
+        return 0;
+    if (field < 15) {
+        int axis = field % 3;
+        switch (field / 3) {
+        case 0: *out = p->p[axis]; break;
+        case 1: *out = p->i[axis]; break;
+        case 2: *out = p->d[axis]; break;
+        case 3: *out = p->f[axis]; break;
+        default: *out = p->d_min[axis]; break;
+        }
+        return 1;
+    }
+    if (field < 24) {
+        int axis = (field - 15) % 3;
+        switch ((field - 15) / 3) {
+        case 0: *out = p->rc_rate[axis]; break;
+        case 1: *out = p->rate[axis]; break;
+        default: *out = p->expo[axis]; break;
+        }
+        return 1;
+    }
+    switch (field) {
+    case APP_DC_F_TPA_RATE: *out = p->tpa_rate_pct; break;
+    case APP_DC_F_TPA_BP: *out = p->tpa_breakpoint_us; break;
+    case APP_DC_F_AG_GAIN: *out = p->anti_gravity_gain; break;
+    case APP_DC_F_FF_BOOST: *out = p->feedforward_boost; break;
+    case APP_DC_F_GYRO_LPF_MIN: *out = p->gyro_lpf_min_hz; break;
+    case APP_DC_F_GYRO_LPF_MAX: *out = p->gyro_lpf_max_hz; break;
+    case APP_DC_F_DTERM_LPF_MIN: *out = p->dterm_lpf_min_hz; break;
+    case APP_DC_F_DTERM_LPF_MAX: *out = p->dterm_lpf_max_hz; break;
+    case APP_DC_F_MINTHROTTLE: *out = p->minthrottle_us; break;
+    case APP_DC_F_MAXTHROTTLE: *out = p->maxthrottle_us; break;
+    case APP_DC_F_MINCOMMAND: *out = p->mincommand_us; break;
+    default: return 0;
+    }
+    return 1;
+}
+
+int app_drone_control_field_step(app_drone_control_profile *p, int field, int delta) {
+    app_drone_control_profile old;
+    int v = 0;
+    int step = 1;
+    if (!p || delta == 0 || !app_drone_control_field_get(p, field, &v))
+        return 0;
+    old = *p;
+    if (field >= APP_DC_F_GYRO_LPF_MIN && field <= APP_DC_F_DTERM_LPF_MAX)
+        step = 10;
+    else if (field >= APP_DC_F_TPA_BP && field <= APP_DC_F_TPA_BP)
+        step = 25;
+    else if (field >= APP_DC_F_MINTHROTTLE)
+        step = 5;
+    v += delta > 0 ? step : -step;
+    if (field < 15) {
+        int axis = field % 3;
+        int lo = 0, hi = 255;
+        switch (field / 3) {
+        case 3: hi = 2000; break; /* F */
+        case 4: hi = p->d[axis] < 255 ? p->d[axis] : 255; break;
+        default: break;
+        }
+        v = field_clamp(v, lo, hi);
+        switch (field / 3) {
+        case 0: p->p[axis] = v; break;
+        case 1: p->i[axis] = v; break;
+        case 2: p->d[axis] = v; break;
+        case 3: p->f[axis] = v; break;
+        default: p->d_min[axis] = v; break;
+        }
+    } else if (field < 24) {
+        int axis = (field - 15) % 3;
+        switch ((field - 15) / 3) {
+        case 0: p->rc_rate[axis] = field_clamp(v, 1, 100); break;
+        case 1: p->rate[axis] = field_clamp(v, 0, 200); break;
+        default: p->expo[axis] = field_clamp(v, 0, 100); break;
+        }
+    } else {
+        switch (field) {
+        case APP_DC_F_TPA_RATE: p->tpa_rate_pct = field_clamp(v, 0, 100); break;
+        case APP_DC_F_TPA_BP: p->tpa_breakpoint_us = field_clamp(v, 1000, 2000); break;
+        case APP_DC_F_AG_GAIN: p->anti_gravity_gain = field_clamp(v, 0, 255); break;
+        case APP_DC_F_FF_BOOST: p->feedforward_boost = field_clamp(v, 0, 100); break;
+        case APP_DC_F_GYRO_LPF_MIN: p->gyro_lpf_min_hz = field_clamp(v, p->dyn_lpf ? 10 : 0, 2000); break;
+        case APP_DC_F_GYRO_LPF_MAX:
+            p->gyro_lpf_max_hz = field_clamp(v, p->gyro_lpf_min_hz, 3000);
+            break;
+        case APP_DC_F_DTERM_LPF_MIN:
+            p->dterm_lpf_min_hz = field_clamp(v, p->dyn_lpf ? 10 : 0, 2000);
+            break;
+        case APP_DC_F_DTERM_LPF_MAX:
+            p->dterm_lpf_max_hz = field_clamp(v, p->dterm_lpf_min_hz, 3000);
+            break;
+        case APP_DC_F_MINTHROTTLE:
+            p->minthrottle_us = field_clamp(v, 1000, 2000);
+            if (p->maxthrottle_us < p->minthrottle_us)
+                p->maxthrottle_us = p->minthrottle_us;
+            if (p->mincommand_us > p->minthrottle_us)
+                p->mincommand_us = p->minthrottle_us;
+            break;
+        case APP_DC_F_MAXTHROTTLE:
+            p->maxthrottle_us = field_clamp(v, p->minthrottle_us, 2000);
+            break;
+        case APP_DC_F_MINCOMMAND:
+            p->mincommand_us = field_clamp(v, 900, p->minthrottle_us);
+            break;
+        default: break;
+        }
+    }
+    if (app_drone_control_validate(p, NULL, 0u) != 0) {
+        *p = old;
+        return 0;
+    }
+    return memcmp(&old, p, sizeof(old)) != 0 ? 1 : 0;
+}
+
+/* ============================== T-219 reconcile =========================== */
+
+int app_drone_control_reconcile_fc(struct fc_ctx *fc, const app_drone_control_profile *saved,
+                                   app_drone_control_profile *out, int *external_changed,
+                                   char *err, size_t err_cap) {
+    bf_host_parity_cfg cfg;
+    app_drone_control_profile bf;
+    if (external_changed)
+        *external_changed = 0;
+    if (!fc || !out) {
+        set_err(err, err_cap, "reconcile: NULL fc/out");
+        return -1;
+    }
+    if (fc_control_read(fc, &cfg) != 0) {
+        set_err(err, err_cap, "reconcile: FC read failed");
+        return -1;
+    }
+    memset(&bf, 0, sizeof(bf));
+    app_drone_control_from_cfg(&cfg, &bf);
+    bf.profile_version = APP_DRONE_CONTROL_FORMAT_VERSION;
+    if (saved) {
+        snprintf(bf.drone_id, sizeof(bf.drone_id), "%s", saved->drone_id);
+        snprintf(bf.name, sizeof(bf.name), "%s", saved->name);
+        snprintf(bf.class_name, sizeof(bf.class_name), "%s", saved->class_name);
+        snprintf(bf.source, sizeof(bf.source), "%s", saved->source);
+        snprintf(bf.notes, sizeof(bf.notes), "%s", saved->notes);
+        if (saved->profile_version > 0)
+            bf.profile_version = saved->profile_version;
+        if (external_changed)
+            *external_changed = app_drone_control_cfg_matches(saved, &cfg) ? 0 : 1;
+    }
+    *out = bf;
+    return 0;
+}
+
 /* ============================== service state ============================ */
 
 void app_drone_control_state_init(app_drone_control_state *st) {

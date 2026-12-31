@@ -404,6 +404,10 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         /* T-240/T-242: отдельный экран постобработки — 21 строка, окно 10 со скроллом. */
         fc = UI_POST_ROW_COUNT;
     }
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->control_screen) {
+        /* T-219: подэкран «Профиль управления» — 40 строк, окно 10 со скроллом. */
+        fc = UI_CTRL_ROW_COUNT;
+    }
     st->focus_count = fc;
     if (fc == 0u)
         st->focus = 0u;
@@ -412,6 +416,8 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
     vr = ui_screen_visible_rows(st);
     if (st->screen == UI_SCREEN_SETTINGS && ctx->post_screen)
         vr = UI_POST_VISIBLE_ROWS;
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->control_screen)
+        vr = UI_CTRL_VISIBLE_ROWS;
     if (vr < 2u)
         vr = 2u;
     if (vr > UI_MAX_ROWS)

@@ -745,6 +745,11 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             while (n >= slots)
                 n -= slots;
             if ((uint32_t)n != st->drone_preset_id) {
+                if (ctx->control.dirty && ctx->control.has_profile) {
+                    /* T-219: несохранённые правки контура — подтверждение смены дрона. */
+                    ui_control_confirm_begin(ctx, st, 1u, (uint32_t)n, st->screen, tick);
+                    return;
+                }
                 st->drone_preset_id = (uint32_t)n;
                 st->dirty = 1u;
                 st->flags |= UI_STATE_FLAG_DIRTY;
@@ -932,7 +937,15 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
             return;
         }
         if (st->tab == 5 && row == 6) {
+            if (ctx->control.dirty && ctx->control.has_profile) {
+                ui_control_confirm_begin(ctx, st, 3u, 0u, st->screen, tick);
+                return;
+            }
             (void)ui_open_modal(ctx, st, UI_MODAL_CONFIRM_QUIT_APP, tick);
+            return;
+        }
+        if (st->tab == 3 && row == 6 && ctx->control.has_profile) {
+            ui_control_screen_open(ctx, st, tick);
             return;
         }
         if (st->tab == 3 && row == 8) {

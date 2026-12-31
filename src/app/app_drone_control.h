@@ -177,6 +177,39 @@ int app_drone_control_migration_done(const char *data_dir);
 int app_drone_control_mark_migrated(const char *data_dir, const app_drone_control_profile *p,
                                     char *err, size_t err_cap);
 
+/* T-219: редактируемые поля профиля контура (порядок строк UI-экрана
+ * «Профиль управления»: PID P/I/D/F/d_min по roll/pitch/yaw, рейты
+ * rc_rate/rate/expo, TPA, AG gain, FF boost, gyro/dterm LPF min/max, моторные
+ * концы). Только allowlist ADR-047; скрытые/общие параметры ADR-046 §5 не
+ * входят. */
+#define APP_DRONE_CONTROL_FIELD_COUNT 35
+enum {
+    APP_DC_F_PID_P = 0,
+    APP_DC_F_PID_I = 3,
+    APP_DC_F_PID_D = 6,
+    APP_DC_F_PID_F = 9,
+    APP_DC_F_D_MIN = 12,
+    APP_DC_F_RC_RATE = 15,
+    APP_DC_F_RATE = 18,
+    APP_DC_F_EXPO = 21,
+    APP_DC_F_TPA_RATE = 24,
+    APP_DC_F_TPA_BP = 25,
+    APP_DC_F_AG_GAIN = 26,
+    APP_DC_F_FF_BOOST = 27,
+    APP_DC_F_GYRO_LPF_MIN = 28,
+    APP_DC_F_GYRO_LPF_MAX = 29,
+    APP_DC_F_DTERM_LPF_MIN = 30,
+    APP_DC_F_DTERM_LPF_MAX = 31,
+    APP_DC_F_MINTHROTTLE = 32,
+    APP_DC_F_MAXTHROTTLE = 33,
+    APP_DC_F_MINCOMMAND = 34
+};
+/* Значение поля (0..COUNT-1) или 0 при ошибке. */
+int app_drone_control_field_get(const app_drone_control_profile *p, int field, int *out);
+/* Шаг поля на delta (клампится диапазонами BF/валидатором). Возвращает 1,
+ * если значение изменено и профиль остаётся валидным, иначе 0. */
+int app_drone_control_field_step(app_drone_control_profile *p, int field, int delta);
+
 /* ---------------- apply / readback / rollback (BF) ---------------- */
 
 struct fc_ctx;
@@ -192,6 +225,15 @@ int app_drone_control_read_from_fc(struct fc_ctx *fc, app_drone_control_profile 
  * -4 rollback failed; -5 NVM save failed (откат выполнен). */
 int app_drone_control_apply_to_fc(struct fc_ctx *fc, const app_drone_control_profile *p,
                                   int save_nvm, int *rolled_back, char *err, size_t err_cap);
+
+/* T-219: BF wins — прочитать фактический allowlist из BF и сверить со снимком
+ * JSON. out = фактические значения BF с метаданными saved (если есть);
+ * external_changed=1, если BF отличается от saved (внешнее изменение
+ * Configurator/CLI): вызывающий обновляет JSON-снимок из BF. Устаревший JSON
+ * не перетирает BF. 0 ok, <0 ошибка. */
+int app_drone_control_reconcile_fc(struct fc_ctx *fc, const app_drone_control_profile *saved,
+                                   app_drone_control_profile *out, int *external_changed,
+                                   char *err, size_t err_cap);
 
 /* ---------------- service state (dirty, активный дрон) ---------------- */
 

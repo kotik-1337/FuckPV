@@ -267,6 +267,7 @@ mt_add_deterministic_module(ui_layer DEPS core_math render_retro core_physics fc
   src/ui/ui_input.c
   src/ui/ui_keys.c
   src/ui/ui_bf_bridge.c
+  src/ui/ui_control.c
   src/ui/ui_draw_core.c
   src/ui/ui_draw_screens.c
   src/ui/ui_draw_screens2.c
