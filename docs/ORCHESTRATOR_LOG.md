@@ -3287,3 +3287,15 @@
 - decisions: T-007 принят как промежуточный (алгоритм/отчёт); T-008 — продолжение той же сессии субагента, без новых субагентов для той же работы; T-002-pid-fix остаётся planned до подтверждённых SITL-кандидатов; `main` не меняется.
 - next: собрать результат T-008, проверить SITL-метрики/кандидатов/тесты/PR; при подтверждении — принять PR, запустить T-002-pid-fix (профили, golden/MSP, порог 5R yaw 560 мс) и финальные гейты.
 - refs: PR #303; `944a25e`; `c520b4d`; T-007-pid-fix; T-008-pid-fix; T-002-pid-fix; L-312
+
+## L-314 — 2027-01-02 — T-008 принят (PR #304); запущен T-002-pid-fix (интеграция профилей и порог 5R yaw)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагент T-008 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`)
+- accepted:
+  - **T-008-pid-fix** (PR #304, squash `e8c706c`): добавлен `tools/pid_tuning/sitl_eval.py` (`pid_sitl_eval_v1.0`: конвертация offline→control v1 с integer-округлением и `d_min<=D`, изолированный temp `--data-dir`, BBL-сверка профиля, `evaluate_candidate` с J/`check_constraints`/`_fails_acceptable`); тесты `tests/tooling/test_pid_tuning.py` 195/0 PASS; отчёт `docs/acceptance/T-008-pid-fix.md` + артефакты. SITL-поиск pass 4–6 на `race_ring` (`autotest-axes`/`autotest-acro`, газы 3"=1300, 5F=1240, 5R=1160, 7LR=1200; 7R clean 1020 + holdout axes 1160) с BBL-сверкой: best acceptable — 3" `tpa_up2_dterm_down7p5` (axes +0.23 %, acro +7.37 %), 5F `i_down15_tpa_up1` (axes +0.0045 %, acro +16.87 %), 5R `tpa_up2_dterm_down10` (axes +1.28 %, acro +2.55 %), 7LR `i_down1` (axes +4.55 %, acro +13.08 %); 7R допустимого кандидата нет (84 конфигурации/226 прогонов; блокеры H1/H2/H3/H8/H9). Полного PASS с нулём hard-fail нет: унаследованные baseline `H2_iterm_near_limit`/`H3_pidsum_near_limit`, пороги не ослаблялись; сырые SITL-логи/build не коммитились.
+- launched:
+  - **T-002-pid-fix** — `task/T-002-pid-fix-profiles`, worktree `C:\Temp\fpv-wt-pid-T002` (база `pid-fix` = `e8c706c`): внедрить кандидаты T-008 для 3"/5F/5R/7LR в `fc_parity.c`/`fc_parity_bf_defaults.h`/`presets/control/*.json`, 7R оставить baseline; обновить golden/MSP-фикстуры по ADR-040; вернуть порог `r5_step_yaw_0.4` 560 мс (A-001) и обеспечить его выполнение на 5R yaw; полные гейты/parity/ctest/check-скрипты, отчёт `docs/acceptance/T-002-pid-fix.md`, PR в `pid-fix`.
+- checks: PR #304 merged в `pid-fix`; `git fetch/pull` до `e8c706c`; `git push gitverse pid-fix`; worktree T-002 создан от `e8c706c`.
+- decisions: T-008 принят как промежуточный (SITL-оценщик + допустимые кандидаты); T-002 — интеграция с обязательным parity/5R yaw; 7R остаётся baseline до появления допустимого кандидата; `main` не меняется.
+- next: дождаться/ревью T-002, принять PR, финальные сборки/гейты/CI и обновление статуса/журнала; оценить остаточные находки A-003/A-004.
+- refs: PR #304; `e8c706c`; T-008-pid-fix; T-002-pid-fix; T-007-pid-fix; L-313
