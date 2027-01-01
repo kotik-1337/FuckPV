@@ -1,0 +1,560 @@
+{
+ "source_logs": "C:\\Users\\Kot\\Documents\\MultiTool\\FuckPV\\output\\build\\270101-112224-main\\windows-x64\\output\\logs",
+ "descriptors_profiles": {
+  "drone_3_cinewhoop": {
+   "descriptor_sha256": "405d01bfeeb5ed9994012d2f91148b78a84779933805670add2d3e13965a71d7",
+   "profile_sha256": "07d712d6e63f2fcd5c08a0a6665ba5310be956c64b6200e478610b8e07f65bdc",
+   "roles": {
+    "20270101-101310": "train",
+    "20270101-101414": "validation",
+    "20270101-101140": "holdout"
+   },
+   "sessions_loaded": [
+    {
+     "id": "20270101-101140",
+     "role": "holdout",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-101310",
+     "role": "train",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-101414",
+     "role": "validation",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    }
+   ],
+   "files": [
+    {
+     "folder": "20270101-101140",
+     "file": "flight.bbl",
+     "bytes": 1903431,
+     "sha256": "b1077c086a53163da755af8aea957ad782197b8841fcbcd4aa60560f7c3575fd",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101140",
+     "file": "flight.csv",
+     "bytes": 10687247,
+     "sha256": "d7cb1dfedae7027f9c9fe6e96eeba138094b6a8b96a22973c5c92ccb27ddb5c3",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101140",
+     "file": "meta.json",
+     "bytes": 1758,
+     "sha256": "417c2bff2a832f5d30621036205cd9e89b2f6f591e4f892856aca5e52e8af22a",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101310",
+     "file": "flight.bbl",
+     "bytes": 1824105,
+     "sha256": "8cb154500f16157ed959ce9aaba188f8cb9c937506fa3ad9ddf286cf6a68641b",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101310",
+     "file": "flight.csv",
+     "bytes": 10145052,
+     "sha256": "953d5c4c023b8ad093d859a79bfd5c5e19c18e682b3a1bbd59a3c9f6474c145e",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101310",
+     "file": "meta.json",
+     "bytes": 1758,
+     "sha256": "cd9233c56304503211994fea165e3a1c82fe922cefb5f39ada5423d07d32ccf9",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101414",
+     "file": "flight.bbl",
+     "bytes": 2503865,
+     "sha256": "1ec70765eac9159008f3659256824c621a9c1273544810eccb392c034a1d5535",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101414",
+     "file": "flight.csv",
+     "bytes": 14066577,
+     "sha256": "26ce42952de286c5756da70ce1c68d3cccbfa1f6fb5e58c30c99d2a9dda5f2c0",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101414",
+     "file": "meta.json",
+     "bytes": 1758,
+     "sha256": "e2b19d74b6f26cd91b5ad61a7151a5a986de37dae8234ad6057dba6d1c65889e",
+     "link": "hardlink"
+    }
+   ]
+  },
+  "drone_5_freestyle": {
+   "descriptor_sha256": "85a92dd13d5fb3f3c40309e318f5272dbef725ac15bf936c4175024c1e0e1ec2",
+   "profile_sha256": "e1cc102c4201ea441fb2e9c56d07233b18c8e595316ebeded26f55d9d11ebb2b",
+   "roles": {
+    "20270101-102706-s1": "train",
+    "20270101-102706-s2": "validation",
+    "20270101-101545": "holdout"
+   },
+   "sessions_loaded": [
+    {
+     "id": "20270101-101545",
+     "role": "holdout",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "exit_flight",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-102706-s1",
+     "role": "train",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "restart",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-102706-s2",
+     "role": "validation",
+     "role_source": "roles.json",
+     "segment": 2,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    }
+   ],
+   "files": [
+    {
+     "folder": "20270101-101545",
+     "file": "flight.bbl",
+     "bytes": 2243846,
+     "sha256": "3de733e5fc5af852aaa69e081ad11438bc164a46a927f5cf6666b393d919c63c",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101545",
+     "file": "flight.csv",
+     "bytes": 13457628,
+     "sha256": "f920de73caa7d9a42a454344c5f3916aaea939322c482b65a407e8a894709f4a",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-101545",
+     "file": "meta.json",
+     "bytes": 1767,
+     "sha256": "2514ebc4faa0aeab171b6ceb491f1f4230d41a06b5b27a4e7e103e0efacfb98a",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-102706",
+     "file": "flight.bbl",
+     "bytes": 1683430,
+     "sha256": "90ab14c77cabd16aaca36dd72783632d735d3c510f79fdcb608cc792e8c950f9",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-102706",
+     "file": "flight.csv",
+     "bytes": 10561777,
+     "sha256": "ad0b2e93f1bcf67dae5881d0c65b424153b1477a8c92c63640399f4a6d4b5059",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-102706",
+     "file": "flight_2.bbl",
+     "bytes": 2833183,
+     "sha256": "860701cbd82e902e7d176a12e43c24688f541648a8d8e28a0134c0ac50b98e52",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-102706",
+     "file": "flight_2.csv",
+     "bytes": 15704058,
+     "sha256": "07adafdaef597467b47d63fc8d6c0ebdde0423bf7f8e06f8755d8f7b67c9a243",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-102706",
+     "file": "meta.json",
+     "bytes": 1913,
+     "sha256": "36f80cab455b1910effec119fef5eef0badd735c5fefeb0b59e94cbd81ad740e",
+     "link": "hardlink"
+    }
+   ]
+  },
+  "drone_7_longrange": {
+   "descriptor_sha256": "13d6f2a986cbeea09ae8682c6b961ce4b05e5e517cde5122a7ee0549cffb26fe",
+   "profile_sha256": "bfe2b1017ee8714e5b781422d99f33fe1af50e5bf62c14c216dc6d8984b380d6",
+   "roles": {
+    "20270101-103456-s1": "train",
+    "20270101-103248": "validation",
+    "20270101-103456-s2": "holdout"
+   },
+   "sessions_loaded": [
+    {
+     "id": "20270101-103248",
+     "role": "validation",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-103456-s1",
+     "role": "train",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "restart",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-103456-s2",
+     "role": "holdout",
+     "role_source": "roles.json",
+     "segment": 2,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    }
+   ],
+   "files": [
+    {
+     "folder": "20270101-103248",
+     "file": "flight.bbl",
+     "bytes": 3387680,
+     "sha256": "a83512c4e5bb15e09d701910aa86d83d36f471c741d8c414b3996ca5c6922141",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103248",
+     "file": "flight.csv",
+     "bytes": 19926140,
+     "sha256": "512e0a24a2966a5026422bb74b6c936cbc85dd63458009629d69282a385b5bcf",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103248",
+     "file": "meta.json",
+     "bytes": 1763,
+     "sha256": "4097fd4dad1892a9d3fd81b027ce693a55781e4ff1824e6ab9431f6894884a4f",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103456",
+     "file": "flight.bbl",
+     "bytes": 366628,
+     "sha256": "287ff9f011fbfbcbf2fabf9ea4ee1df50ebebf9e6e5dfcf60e410c52dc6e0a30",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103456",
+     "file": "flight.csv",
+     "bytes": 2419251,
+     "sha256": "ad87116800895eee33ba93f6076872a85d6cb386d845575358796d48ad0e07d8",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103456",
+     "file": "flight_2.bbl",
+     "bytes": 1845705,
+     "sha256": "8d1a7de865a5ca8957110d7216dd88fd4b8ca7df82856a47527e6028397b2eb5",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103456",
+     "file": "flight_2.csv",
+     "bytes": 10560776,
+     "sha256": "4162a4100536b515815e6cacccd8fa13d72b17a8e7fb0b3f019db401de785c7e",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103456",
+     "file": "meta.json",
+     "bytes": 1910,
+     "sha256": "f9c71f41913a373f2436fcf873b6267a311db02caa02e7f3e6bc432f10ba8ea0",
+     "link": "hardlink"
+    }
+   ]
+  },
+  "drone_5_racing": {
+   "descriptor_sha256": "dee58f6421b2c215b8ae5ac2cb6a3532d14a8b0bb732af207b3f5ba811b4fd16",
+   "profile_sha256": "84de372fbf983325476bfc58f47dda6abf976f82dc0e48a8554c77410bf61de7",
+   "roles": {
+    "20270101-103957-s2": "train",
+    "20270101-103957-s1": "validation",
+    "20270101-103702": "holdout"
+   },
+   "sessions_loaded": [
+    {
+     "id": "20270101-103702",
+     "role": "holdout",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-103957-s1",
+     "role": "validation",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "restart",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-103957-s2",
+     "role": "train",
+     "role_source": "roles.json",
+     "segment": 2,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    }
+   ],
+   "files": [
+    {
+     "folder": "20270101-103702",
+     "file": "flight.bbl",
+     "bytes": 2524128,
+     "sha256": "0e995ff9ca4f8a9ccfdef64592ca82f7f5d9b8b660658d6bc1bf3e41d711e9ee",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103702",
+     "file": "flight.csv",
+     "bytes": 14069824,
+     "sha256": "ca21bee09540b41d61dc60540cd81c855e89b58b2363400cc477e91d26cd6bab",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103702",
+     "file": "meta.json",
+     "bytes": 1755,
+     "sha256": "e5d878abb40dd3a8901ef01a7b2ade918a62686d2e23dae012ee7f4c17eded24",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103957",
+     "file": "flight.bbl",
+     "bytes": 2638384,
+     "sha256": "95bc7360a87e7ba5069c861d64a4d0cdfc11bf49491a9dba47b40f54dbfc6983",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103957",
+     "file": "flight.csv",
+     "bytes": 15026148,
+     "sha256": "bb17a47980f853a29d33348bc10d5258946e7b14b759ae548959b0554cfa63c9",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103957",
+     "file": "flight_2.bbl",
+     "bytes": 1927125,
+     "sha256": "fff4a56ea726ee818bc8212d0e885aabfc2fe21f9bd6582e00d79dd8ab4123ba",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103957",
+     "file": "flight_2.csv",
+     "bytes": 10981733,
+     "sha256": "3c495f917babc9aa6327503147fbe7c68d67ff7f3b91ffed0ef9a296faf329b1",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-103957",
+     "file": "meta.json",
+     "bytes": 1909,
+     "sha256": "1196b389df2d8b046fe35c9c189ace2a27e5a8573caaa2d6b9d98ca9a1f33eaf",
+     "link": "hardlink"
+    }
+   ]
+  },
+  "drone_7_racing": {
+   "descriptor_sha256": "35c52eb17e48b230201a5107d05a62756e5e005385d1b86255f87d9536ef6d89",
+   "profile_sha256": "e946d84dfb31d82ce08d969b4933d7e468e259422df3759f5ed56dc49a81cae6",
+   "roles": {
+    "20270101-104542-s1": "train",
+    "20270101-104355": "validation",
+    "20270101-104542-s2": "holdout"
+   },
+   "sessions_loaded": [
+    {
+     "id": "20270101-104355",
+     "role": "validation",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-104542-s1",
+     "role": "train",
+     "role_source": "roles.json",
+     "segment": 1,
+     "end_reason": "restart",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    },
+    {
+     "id": "20270101-104542-s2",
+     "role": "holdout",
+     "role_source": "roles.json",
+     "segment": 2,
+     "end_reason": "disarm",
+     "sources": {
+      "bbl": true,
+      "csv": true
+     }
+    }
+   ],
+   "files": [
+    {
+     "folder": "20270101-104355",
+     "file": "flight.bbl",
+     "bytes": 2911602,
+     "sha256": "446402938058074c041bb763c8f638b18dee83e0c2dcedfffabeb417bcde0028",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104355",
+     "file": "flight.csv",
+     "bytes": 16218802,
+     "sha256": "8bc61926bbf6a2e3c03ef6544b0270c0ddbf89327c4e3a59e27d84b300b55e1b",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104355",
+     "file": "meta.json",
+     "bytes": 1764,
+     "sha256": "2f192a9efa5d7f369854d604a93fd435ce170933bcb5120b493dc8303c604e50",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104542",
+     "file": "flight.bbl",
+     "bytes": 562659,
+     "sha256": "39a2d0c957c5e6f0c5011f8b5ce08192b102f565e6a4bbe618344d2d08a4bf5d",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104542",
+     "file": "flight.csv",
+     "bytes": 3627238,
+     "sha256": "e2520b93bcb08cce865ae4731c50d6de3a573b552eb585f8a906c40db8f75765",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104542",
+     "file": "flight_2.bbl",
+     "bytes": 2162252,
+     "sha256": "d18365b943466a439f35806b052cf6c5a74441ceffc8278aeda77cd49b1d623a",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104542",
+     "file": "flight_2.csv",
+     "bytes": 12032436,
+     "sha256": "483a6d8f258205c00d928483b0b58e0d6765ce2e035c46a1fea66085e7b61378",
+     "link": "hardlink"
+    },
+    {
+     "folder": "20270101-104542",
+     "file": "meta.json",
+     "bytes": 1917,
+     "sha256": "b6c692cb0dfb5f71967ab7b777e36a07a4af7d3b7f748cdcbe7837410bb139ca",
+     "link": "hardlink"
+    }
+   ]
+  }
+ },
+ "protocol_roles": {
+  "drone_3_cinewhoop": {
+   "20270101-101310": "train",
+   "20270101-101414": "validation",
+   "20270101-101140": "holdout"
+  },
+  "drone_5_freestyle": {
+   "20270101-102706-s1": "train",
+   "20270101-102706-s2": "validation",
+   "20270101-101545": "holdout"
+  },
+  "drone_7_longrange": {
+   "20270101-103456-s1": "train",
+   "20270101-103248": "validation",
+   "20270101-103456-s2": "holdout"
+  },
+  "drone_5_racing": {
+   "20270101-103957-s2": "train",
+   "20270101-103957-s1": "validation",
+   "20270101-103702": "holdout"
+  },
+  "drone_7_racing": {
+   "20270101-104542-s1": "train",
+   "20270101-104355": "validation",
+   "20270101-104542-s2": "holdout"
+  }
+ },
+ "current_facts": {
+  "sessions_total": 29,
+  "segments_total": 38,
+  "rows_with_zero_current_armed": 0,
+  "rows_with_zero_current_any": 0,
+  "sessions_max_current_zero": 0,
+  "sessions_after_disarm_current_nonzero": 22,
+  "sessions_end_without_disarm_row": 15,
+  "sessions_with_armed_zero_rows": 0,
+  "notes": []
+ }
+}
