@@ -13,6 +13,7 @@
 
 #include "mt_api/ui_layer.h"
 #include "ui_gfx.h"
+#include "app_audio.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +37,9 @@ typedef struct {
     char active_drone_id[64];
     char path[1024];
     char graphics_path[1024];
+    /* T-255: отдельный settings_audio.json рядом с settings_ui.json/графикой. */
+    char audio_path[1024];
+    app_audio_state audio;
     char hid_out[1024];
     char calibration_path[1024];
     char graphics_warn[256]; /* предупреждение загрузки settings_graphics.json */

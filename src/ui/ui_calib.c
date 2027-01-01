@@ -536,6 +536,10 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
     int changed = 0;
     if (!ctx || !st || dir == 0)
         return;
+    if (ctx->audio_screen) {
+        ui_audio_step(ctx, st, row, dir, tick);
+        return;
+    }
     if (ctx->post_screen) {
         ui_post_settings_step(ctx, st, row, dir, tick);
         return;
@@ -880,6 +884,10 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
     char tmp[8];
     if (!ctx || !st)
         return;
+    if (ctx->audio_screen) {
+        ui_audio_activate(ctx, st, row, tick);
+        return;
+    }
     if (ctx->post_screen) {
         ui_post_settings_activate(ctx, st, row, tick);
         return;
@@ -915,6 +923,11 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
         }
         if (st->tab == 2 && row == 16) {
             ui_cal_profile_reset(ctx, st, tick);
+            return;
+        }
+        if (st->tab == 5 && row == 3) {
+            /* T-255/ADR-048 §5: «Звук» → отдельный подэкран «Звук» (без 7-й вкладки). */
+            ui_audio_screen_open(ctx, st, tick);
             return;
         }
         if (st->tab == 5 && row == 4) {

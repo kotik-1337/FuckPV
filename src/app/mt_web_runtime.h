@@ -109,6 +109,13 @@ int mt_web_rt_display_sync(int fullscreen_actual);
 int mt_web_rt_set_loop_mode(int mode);
 int mt_web_rt_ui_flush_pointer(void);
 
+/* T-259: web-аудио (as_render 48 кГц stereo, настройки/события/телеметрия). */
+struct mt_web_audio_info;
+int mt_web_rt_audio_info(struct mt_web_audio_info *out);
+int mt_web_rt_audio_set_page_state(int visible, int paused);
+int mt_web_rt_audio_sync(void);
+const float *mt_web_rt_audio_render(uint32_t frames);
+
 #ifdef __cplusplus
 }
 #endif

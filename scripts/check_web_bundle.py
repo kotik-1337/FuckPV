@@ -86,9 +86,15 @@ REQUIRED_EXPORTS = (
     "mt_web_get_action",
     "mt_web_action_finish",
     "mt_web_get_hid_info",
+    # T-259: web-аудио (as_render 48 кГц stereo, диагностика/управление)
+    "mt_web_get_audio_info",
+    "mt_web_audio_set_page_state",
+    "mt_web_audio_sync",
+    "mt_web_audio_render",
 )
 REQUIRED_WEB_JS = ("mt_web_bridge.js", "mt_web_input.js", "mt_web_storage.js",
-                   "mt_web_app.js")
+                   "mt_web_audio.js", "mt_web_app.js")
+REQUIRED_WORKLET_JS = "mt_web_audio_worklet.js"
 NODE_ONLY_TOKENS = ("ENVIRONMENT_IS_NODE", "require('fs')", 'require("fs")',
                     "require('node:", 'require("node:', "process.versions.node")
 
@@ -260,7 +266,8 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
         chk.check(meta.get("category") in ("wasm", "levels", "assets", "data", "other"),
                   f"категория {rel} валидна")
 
-    required = ["index.html", "mt_web.js", "mt_web.wasm", *REQUIRED_WEB_JS]
+    required = ["index.html", "mt_web.js", "mt_web.wasm", *REQUIRED_WEB_JS,
+                REQUIRED_WORKLET_JS]
     for rel in required:
         chk.check(rel in listed and (bundle / rel).is_file(), f"обязательный файл {rel}")
     for lvl in require_levels:
@@ -391,6 +398,20 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
         for token in ("localStorage", "getItem", "setItem", "readCString",
                       "writeCString", "memoryFallback"):
             chk.check(token in text, f"mt_web_storage.js содержит '{token}'")
+    audio_path = bundle / "mt_web_audio.js"
+    if audio_path.is_file():
+        text = audio_path.read_text(encoding="utf-8", errors="replace")
+        for token in ("AudioContext", "AudioWorkletNode", "createScriptProcessor",
+                      "audioWorklet", "mt_web_audio_worklet.js", "_mt_web_audio_render",
+                      "_mt_web_get_audio_info", "ScriptProcessor",
+                      "linearRampToValueAtTime"):
+            chk.check(token in text, f"mt_web_audio.js содержит '{token}'")
+    worklet_path = bundle / REQUIRED_WORKLET_JS
+    if worklet_path.is_file():
+        text = worklet_path.read_text(encoding="utf-8", errors="replace")
+        for token in ("AudioWorkletProcessor", "registerProcessor", "mt-web-audio",
+                      "process(", "underruns", "postMessage"):
+            chk.check(token in text, f"{REQUIRED_WORKLET_JS} содержит '{token}'")
     app_path = bundle / "mt_web_app.js"
     if app_path.is_file():
         text = app_path.read_text(encoding="utf-8", errors="replace")
@@ -399,7 +420,9 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
                       "_mt_web_get_status", "_mt_web_last_error",
                       "_mt_web_runtime_menu_start", "_mt_web_get_action",
                       "_mt_web_ui_key", "_mt_web_ui_pointer", "_mt_web_get_ui_info",
-                      "_mt_web_get_hid_info", "_mt_web_set_focus", "manifest.json"):
+                      "_mt_web_get_hid_info", "_mt_web_set_focus", "manifest.json",
+                      "MTWebAudio", "_mt_web_audio_set_page_state", "getAudioStatus",
+                      "shutdownAudio", "mt_web_audio_worklet.js"):
             chk.check(token in text, f"mt_web_app.js содержит '{token}'")
 
     wasm_path = bundle / "mt_web.wasm"

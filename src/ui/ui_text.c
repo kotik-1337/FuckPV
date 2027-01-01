@@ -25,8 +25,8 @@ static const ui_tr_entry g_tr[] = {
     {"menu.fly_hint", "ПРЕСЕТ И УРОВЕНЬ", "PRESET & LEVEL"},
     {"menu.settings_hint", "ИНТЕРФЕЙС · ГРАФИКА · ВВОД", "INTERFACE · GRAPHICS · INPUT"},
     {"menu.quit_hint", "ЗАКРЫТЬ ТРЕНАЖЁР", "CLOSE SIMULATOR"},
-    {"menu.post_mvp_note", "Гараж, гонка, рекорды, звук — post-MVP.",
-     "Garage, race, records, audio — post-MVP."},
+    {"menu.post_mvp_note", "Гараж, гонка, рекорды — post-MVP.",
+     "Garage, race, records — post-MVP."},
     {"menu.note", "Enter — открыть · Esc — выход из приложения · L — язык",
      "Enter — open · Esc — quit app · L — language"},
     {"preset.active", "ТЕКУЩИЙ ПРЕСЕТ", "ACTIVE PRESET"},
@@ -252,6 +252,66 @@ static const ui_tr_entry g_tr[] = {
     {"set.anim", "Анимации UI", "UI animations"},
     {"set.audio", "Звук", "Audio"},
     {"set.audio_off", "ВЫКЛ · POST-MVP", "OFF · POST-MVP"},
+    {"set.audio_tip",
+     "Процедурный звук: моторы и аэродинамика, ветер, стартовые писки и бипер, общая громкость. "
+     "Открывается в отдельном подэкране; хранится в settings_audio.json независимо от пресетов "
+     "графики.",
+     "Procedural sound: motors and aero, wind, start-up beeps and buzzer, master volume. Opens in "
+     "a separate sub-screen; stored in settings_audio.json independently of graphics presets."},
+    {"set.audio_note_title", "ЗВУК", "AUDIO"},
+    {"set.audio_note",
+     "Процедурный звук без сэмплов. Изменения применяются сразу и сохраняются в settings_audio.json "
+     "(web: fuckpv.audio.v1). При выключенном звуке остальные строки неактивны, значения "
+     "сохраняются. Настройки звука не сбрасываются пресетами графики.",
+     "Procedural sound without samples. Changes apply immediately and are saved to "
+     "settings_audio.json (web: fuckpv.audio.v1). When sound is off the other rows are inactive "
+     "and keep their values. Audio settings are not reset by graphics presets."},
+    {"audio.enabled", "Звук", "Sound"},
+    {"audio.enabled_tip",
+     "Общий выключатель звука. При выключении остальные строки неактивны, но их значения "
+     "сохраняются.",
+     "Master sound switch. When off, the other rows are inactive but keep their values."},
+    {"audio.master", "Общая громкость", "Master volume"},
+    {"audio.master_tip",
+     "Общая громкость 0–100 % (шаг 5 %); 100 % — номинальный уровень.",
+     "Master volume 0–100 % (step 5 %); 100 % is nominal level."},
+    {"audio.rotors", "Двигатели и аэро", "Motors & aero"},
+    {"audio.rotors_tip",
+     "Громкость шины моторов и аэродинамики (аэро, BLDC/ESC, алиас ШИМ); не влияет на ветер и "
+     "события.",
+     "Motor and aero bus gain (aero, BLDC/ESC, PWM alias); does not affect wind or events."},
+    {"audio.wind", "Ветер", "Wind"},
+    {"audio.wind_tip", "Громкость ветрового голоса; 0 — выключить ветер.",
+     "Wind voice gain; 0 disables wind."},
+    {"audio.beeps", "Писки и бипер", "Start-up beeps & buzzer"},
+    {"audio.beeps_tip",
+     "Громкость стартовых писков, arm/disarm, beacon и FC-бипера; 0 — выключить события "
+     "(не путать с общим выключателем звука).",
+     "Start-up beeps, arm/disarm, beacon and FC buzzer gain; 0 disables events (not the master "
+     "sound switch)."},
+    {"audio.beep_profile", "Профиль писков", "Start-up beep profile"},
+    {"audio.beep_profile_tip",
+     "Профиль стартовых писков: Bluejay melody (дефолт), BLHeli_S classic или Выкл "
+     "(стартовые/arm-писки молчат, FC-бипер отдельно).",
+     "Start-up beep profile: Bluejay melody (default), BLHeli_S classic or Off "
+     "(start-up/arm beeps are silent, FC buzzer is separate)."},
+    {"audio.quality", "Качество звука", "Audio quality"},
+    {"audio.quality_tip",
+     "Качество синтеза: Авто (Medium на desktop, Low в web/WASM), Low/Medium/High задают число "
+     "гармоник, мод и состав постобработки.",
+     "Synthesis quality: Auto (Medium on desktop, Low in web/WASM); Low/Medium/High set harmonics, "
+     "modes and post-processing."},
+    {"audio.mute_unfocused", "Глушить без фокуса", "Mute when unfocused"},
+    {"audio.mute_unfocused_tip",
+     "Плавно глушить звук при потере фокуса окна; при возврате — плавный fade-in.",
+     "Smoothly mute sound when the window loses focus; fade back in on return."},
+    {"audio.profile_bluejay", "Bluejay melody", "Bluejay melody"},
+    {"audio.profile_blheli_s", "BLHeli_S classic", "BLHeli_S classic"},
+    {"audio.profile_off", "Выкл", "Off"},
+    {"audio.quality_auto", "Авто", "Auto"},
+    {"audio.quality_low", "Low", "Low"},
+    {"audio.quality_medium", "Medium", "Medium"},
+    {"audio.quality_high", "High", "High"},
     {"set.resolution", "Разрешение", "Resolution"},
     {"set.window_mode", "Режим окна", "Window mode"},
     {"set.quality", "Качество", "Quality"},
@@ -811,9 +871,9 @@ static const ui_tr_entry g_tr[] = {
      "Full license texts live in LICENSES/ and SOURCE_OFFER.md; TTF files are not shipped."},
     {"set.foot_ui",
      "Изменения применяются сразу и сохраняются на выходе (Esc). HUD в полёте — здесь; OSD — на "
-     "вкладке «Графика»; звук в MVP отсутствует.",
+     "вкладке «Графика»; звук — на вкладке «Система».",
      "Changes apply immediately and are saved on exit (Esc). Flight HUD lives here; OSD is on "
-     "Graphics; MVP has no audio."},
+     "Graphics; audio is on System."},
     {"set.foot_gfx",
      "Пресет/окно/разрешение/масштаб/пост/visibility/VSync/OSD/камера применяются сразу. "
      "Хранится в settings_graphics.json; любое изменение → Custom.",

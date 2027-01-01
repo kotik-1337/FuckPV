@@ -272,3 +272,33 @@ python -m http.server 8000 --bind 127.0.0.1 --directory build/wasm-release/web-b
 - **Тесты:** `test_t250_flight_rc_map_modes` (`web_runtime_unit`), `test_t250_calibration_to_flight_rc` (`platform_hid_unit`: инверсия/центр/мёртвая зона/trim → FC, AUX1..4), `test_fc_sitl_bf_smoke` (свежий ARM при AUX1 high), `web_runtime_test.js` (sticky WebHID против конфликтующего Gamepad), `browser_e2e.js`: сценарии `flight_parity_pocket` (Pocket-мок 19 Б + конфликтующий Gamepad, ARM/AUX1..4, Mode 4) и `legacy_profile_flight` (старый `fuckpv.calibration.v1` без `layout_override`), итог 97/97 PASS; e2e Chrome запускается с `--use-angle=swiftshader` для стабильного headless WebGL1. Скриншоты desktop и WASM сверены для одинаковых состояний (меню/настройки/калибровка/привязки/полёт/пауза, в пределах платформенных различий).
 - **Выбор уровня в direct `?level=` и визуальный паритет (T-250, `fix/T-250-level-parity-visual`):** после перехода каталога обоих уровней (`ui_levels_set` с двумя записями, порядок manifest: bando, race_ring) прямой запуск `?level=…` (кнопки оболочки Race Ring/Bando) не синхронизировал `uist.level_id/level_cursor` — HUD показывал «Бандо: Цех 9» для race_ring, из-за чего принимался за кривой рендер bando (плоская земля, белый куб-склад, редкие ворота). Добавлен экспорт `_mt_web_select_level_path(path)` (вызывается из `loadLevelPath` в `web/mt_web_app.js`: ищет путь в каталоге, ставит `uist.level_id` и `level_cursor`; ведущий `/` допускается). Покрыто `web_runtime_unit` (`test_level_selection_sync`) и `tests/e2e/level_parity.js`.
 - **Паритет рендера desktop↔web:** добавлен тестовый экспорт `_mt_web_parity_render_cam(x,y,z,yaw,pitch,fov)` (камера как `mt_test_frames`, MEDIUM/100 % RT, clean-аналог, post по умолчанию без OSD/UI). `tests/e2e/level_parity.js` проверяет direct-запуск обоих уровней (UI-идентичность) и сравнивает web-кадры всех 7+7 камер с desktop-эталонами `tests/fixtures/web_parity/*.png` (320×180 RGB, `mt_test_frames --camera-profile none --profile clean --no-osd`, пороги mean abs diff ≤3.0 и |Δ|>16 ≤2 %); фактические расхождения ≤0.75/0.44 %. Desktop-уровни `levels/` не менялись; web-вариант `mtlvl_web.py` на desktop-рендере пиксельно совпадает с исходным.
+
+## T-255 (2027-01-01): настройки звука в web-хранилище (`fuckpv.audio.v1`)
+
+- `app_web_storage.c/.h`: новый ключ `fuckpv.audio.v1` (рядом с `fuckpv.ui.v1`/
+  `fuckpv.graphics.v1`/`fuckpv.calibration.v1`) с тем же JSON/валидацией
+  `app_audio_build_json/parse_json`, что и desktop `settings_audio.json`; отсутствие → дефолты,
+  битый ключ → дефолты в памяти и `corrupt_audio=1` без перезаписи (при загрузке и при
+  сохранении остальных ключей). Формат `fuckpv.ui/graphics/calibration.v1` не менялся.
+- `mt_web_runtime.c`: применение `ui_audio_set` в `rt_setup_ui`/`mt_web_rt_settings_load`,
+  синхронизация `ui_audio_get` в `rt_sync_storage_from_runtime`, сохранение ключей при событиях
+  звука (`rt_audio_ui_sync`: `0x1600+field`/`0x1621`); UI-подэкран и клавиши общие с desktop.
+- Проверки: `web_runtime_unit` (`test_t255_audio_key`: roundtrip/валидация/независимость
+  ключей/битый ключ/отсутствие — PASS, 185 checks); `mt_app_smoke`/`mt_app_e2e` PASS;
+  `check_mojibake`/`check_deps`/`check_flags`/`git diff --check` PASS. WASM-сборка
+  (`cmake --preset wasm-release`, цели `mt_web`, `test_ui_layer`, `test_app_audio`,
+  `test_web_runtime`) — PASS; WASM ctest `ui_layer_unit`/`app_audio_unit`/`web_runtime_unit`
+  — 3/3 PASS. Браузерный e2e (`browser_e2e.js`) не пересобирался/не запускался в этой
+  задаче — PENDING (нужен WASM-бандл и Chrome; ключ `fuckpv.audio.v1` покрыт unit-тестом).
+
+## T-259 (2027-01-01): WebAudio-вывод as_render и интеграция звука в web-рантайм
+
+- Подробности, выбор AudioWorklet (MessagePort без SAB/COOP) / fallback ScriptProcessor,
+  маппинг `fuckpv.audio.v1` → `as_config`/`as_drone_desc`, телеметрия/события/удары,
+  фокус/видимость/пауза, упаковка и проверки — `docs/handoff/audio_web.md`.
+- `mt_web_core` линкует `audio_synth`; новые экспорты `_mt_web_get_audio_info`,
+  `_mt_web_audio_set_page_state`, `_mt_web_audio_sync`, `_mt_web_audio_render`; в
+  `web-bundle`/`manifest.json` добавлены `mt_web_audio.js` и `mt_web_audio_worklet.js`.
+- WASM unit: `test_web_audio` PASS (64 checks), `test_web_runtime` PASS (185 checks); e2e
+  `tests/e2e/web_audio_e2e.js` — PASS 23/23 (Chrome headless; акустический вывод не
+  проверяется, см. ограничения в `audio_web.md`).

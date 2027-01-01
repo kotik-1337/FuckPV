@@ -940,3 +940,29 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - `src/ui/ui_text.c` (`set.crosshair_tip`, RU/EN): описание режима «ИНВЕРСИЯ» обновлено — инверсия
   среднего цвета квадрата под прицелом, весь крестик строго одного цвета; ключи и значения
   (`set.crosshair*`) не менялись, UI-тесты (`test_ui_layer`) проходят без изменений.
+
+## T-255 (2027-01-01): подэкран «Звук» и модель настроек звука (ADR-048 §5)
+
+- Приватный модуль `src/ui/ui_audio.c` + модель `ui_audio_settings` в `ui_gfx.h`; публичный
+  `include/mt_api/ui_layer.h` не менялся. Вкладка «Система» (tab 5) строка 3 `set.audio` стала
+  action-строкой (`ВКЛ · 70 % · ОТКРЫТЬ` / `ВЫКЛ · ОТКРЫТЬ`, tooltip `set.audio_tip`) и открывает
+  подэкран `audio_screen` (без 7-й вкладки: 6 вкладок и 7 строк «Системы» сохранены; внутренний
+  tab id 8 для отрисовки строк).
+- 8 строк в порядке ADR-048 §5/§9.2: `audio.enabled` (BOOL, ON), `audio.master` (70 %),
+  `audio.rotors` (100 %), `audio.wind` (60 %), `audio.beeps` (80 %), `audio.beep_profile`
+  (ENUM: Bluejay melody / BLHeli_S classic / Выкл), `audio.quality` (ENUM: Авто / Low / Medium /
+  High), `audio.mute_unfocused` (BOOL, ON); слайдеры 0..100 % шаг 5; у каждой строки свой
+  `*_tip`, RU/EN-ключи и примечание `set.audio_note_title`/`set.audio_note`. При `enabled=off`
+  строки 1..7 помечаются `disabled` и не редактируются (значения сохраняются), строка 0 активна.
+- Клавиши/указатель: ↑↓ фокус, ←→ шаг/переключение, Enter/клик по стрелкам, PgUp/PgDn,
+  BACK/Esc — закрытие подэкрана и возврат фокуса на строку 3 «Системы» с `UI_REQ_SAVE_SETTINGS`
+  (кроме `UI_CFG_NO_SAVE`); hit-зоны общие `ui_draw_setting_row` (id по схеме tab 8). События
+  `UI_EVT_VALUE_CHANGED`: `0x1600+field` (b = signed dir), `0x1620` open, `0x1621` close.
+  `ui_state_sync_meta`: 8 строк/8 видимых.
+- Тексты: `menu.post_mvp_note` и `set.foot_ui` больше не утверждают, что звука нет в MVP.
+  Из-за изменения текста меню обновлены golden-хеши `test_ui_layer`: MAIN
+  `0x87cac5440b7c4529`, MODAL `0xb19c61faa648b8a3`, MAIN 640 `0x4b2a076f9c8ce156` (остальные
+  golden не изменились).
+- Проверки: `ui_layer_unit` (`test_ui_layer`: OK, 2966 checks), новый `test_t255_audio_settings`
+  (открытие с tab 5, 8 строк/порядок/типы/шаги/дефолты, disabled при off, BACK/RU-EN/tooltip/
+  сборка/emit, NO_SAVE); `cmake --build build/windows-clangcl` и `ctest` — PASS.

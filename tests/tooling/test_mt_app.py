@@ -266,7 +266,8 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     preset3 = str(presets / "drone_3_cinewhoop.json")
     preset7 = str(presets / "drone_7_longrange.json")
     work.mkdir(parents=True, exist_ok=True)
-    for stale in ("settings_ui.json", "settings_graphics.json", "settings_hid.json"):
+    for stale in ("settings_ui.json", "settings_graphics.json", "settings_audio.json",
+                  "settings_hid.json"):
         if (work / stale).exists():
             (work / stale).unlink()
 
@@ -423,6 +424,29 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
               f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
               f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
+    # T-258: headless-звук — синтезатор инициализирован, вывод null-sink (без SDL
+    # устройства), в меню приглушён, без событий/рендера и без ошибок.
+    chk.check("AUDIO_INIT ok=1" in basic_out and
+              "AUDIO_DEVICE state=null headless=1" in basic_out and
+              "AUDIO_INIT ok=0" not in basic_out,
+              "T-258 headless: AUDIO_INIT/AUDIO_DEVICE null missing")
+    chk.check(extract_field(basic_out, "audio_device") == "null" and
+              extract_field(basic_out, "audio_synth") == "1" and
+              extract_field(basic_out, "audio_blocks") == "0" and
+              extract_field(basic_out, "audio_muted") == "1" and
+              extract_field(basic_out, "audio_startups") == "0",
+              f"T-258 headless: audio summary wrong "
+              f"(device={extract_field(basic_out, 'audio_device')} "
+              f"synth={extract_field(basic_out, 'audio_synth')} "
+              f"blocks={extract_field(basic_out, 'audio_blocks')} "
+              f"muted={extract_field(basic_out, 'audio_muted')})")
+    chk.check("AUDIO_DESC prop_dia=0.12954 prop_pitch=0.11684 blades=3 pole_pairs=7 pwm_khz=24 "
+              "beep_fw=2" in basic_out,
+              "T-258 headless: 5\" AUDIO_DESC (prop/pitch/pwm/beep) missing")
+    chk.check("AUDIO_MUTE muted=1 reason=menu" in basic_out and
+              "AUDIO_EVENT" not in basic_out,
+              "T-258 headless: menu must be muted without events")
+    chk.check("AUDIO_SHUTDOWN" in basic_out, "T-258 headless: AUDIO_SHUTDOWN missing")
 
     # T-093: профиль главного цикла headless — без периодических фризов.
     rp = run([app, "--headless", "--frames", "600", "--width", "640", "--height", "360",
@@ -2516,7 +2540,8 @@ def run_bf_bridge_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Pa
 def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     app = str(Path(args.app))
     work.mkdir(parents=True, exist_ok=True)
-    for stale in ("settings_ui.json", "settings_graphics.json", "settings_hid.json"):
+    for stale in ("settings_ui.json", "settings_graphics.json", "settings_audio.json",
+                  "settings_hid.json"):
         if (work / stale).exists():
             (work / stale).unlink()
 
@@ -4678,6 +4703,15 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # Обе сборки покрывают синхронизацию HUD: settings-gfx выше переключает
     # HUD на вкладке «Интерфейс» и сохраняет/загружает gfx_hud=0.
 
+    # T-255: меню → Система → Звук → правка 8 строк → settings_audio.json →
+    # перезапуск/чтение, disabled при enabled=off, независимость от пресетов
+    # графики, битый файл (дефолты без перезаписи), --no-save.
+    run_t255_audio_e2e(chk, app, args, work)
+
+    # T-258: desktop-интеграция звука — стартовые писки/ARM/телеметрия/пресеты
+    # 3"/5"/7", применение настроек, --no-audio, headless null-sink.
+    run_t258_audio_e2e(chk, app, args, work)
+
     # T-206: динамические пресеты, локализованные уровни, список >2 уровней.
     run_t206_e2e(chk, app, args, work)
 
@@ -4694,6 +4728,212 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         return 1
     print(f"mt_app_test: PASS (e2e, {chk.checks} проверок)")
     return 0
+
+
+def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-255: подэкран «Звук» (Система → Звук), settings_audio.json, перезапуск."""
+    d = work / "t255_audio"
+    if d.exists():
+        shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True, exist_ok=True)
+    settings = d / "settings_ui.json"
+    gfx_file = d / "settings_graphics.json"
+    audio_file = d / "settings_audio.json"
+
+    r = run([app, "--headless", "--scenario", "audio-settings", "--frames", "135",
+             "--width", "640", "--height", "360", "--settings", str(settings)],
+            d, timeout=90)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-255 audio scenario rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=audio-settings frames=135" in out,
+              "T-255: audio-settings scenario log missing")
+    chk.check("AUDIO_OPEN screen=audio" in out, "T-255: audio screen open log missing")
+    chk.check("AUDIO_EDIT field=0" in out, "T-255: enabled toggle edit missing")
+    chk.check(out.count("AUDIO_EDIT field=1 dir=1") == 1,
+              "T-255: disabled master RIGHT must be ignored (only enabled edit logged)")
+    chk.check("AUDIO_CLOSE saved=" in out, "T-255: audio close/save log missing")
+    chk.check("SETTINGS_SAVED" in out and "ok=1" in out, "T-255: settings save not ok")
+    chk.check(audio_file.exists(), "T-255: settings_audio.json not created")
+    aj = {}
+    if audio_file.exists():
+        try:
+            aj = json.loads(audio_file.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            chk.check(False, f"T-255: settings_audio.json invalid: {exc}")
+    aobj = aj.get("audio", {}) if isinstance(aj, dict) else {}
+    chk.check(aj.get("$schema") == "urn:fuckpv:schema:settings_audio:v1" and
+              aj.get("format_version") == 1,
+              f"T-255: audio header wrong ({aj.get('format_version')})")
+    for key, want in (("enabled", True), ("master", 75), ("rotors", 95), ("wind", 65),
+                      ("beeps", 75), ("beep_profile", "blheli_s"), ("quality", "low"),
+                      ("mute_unfocused", False)):
+        chk.check(aobj.get(key) == want,
+                  f"T-255: audio {key}={aobj.get(key)!r} (want {want!r})")
+    ui_content = settings.read_text(encoding="utf-8") if settings.exists() else ""
+    chk.check('"audio"' not in ui_content and '"master"' not in ui_content,
+              "T-255: audio fields leaked into settings_ui.json")
+    chk.check(gfx_file.exists(), "T-255: settings_graphics.json missing after audio save")
+    chk.check("audio_saved" not in out and "AUDIO_SAVE_ERR" not in out,
+              "T-255: audio save error reported")
+
+    # Перезапуск с теми же файлами: settings_audio.json читается и применяется.
+    r = run([app, "--headless", "--frames", "5", "--settings", str(settings)],
+            d, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-255 audio reload rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("AUDIO_LOAD path=" in out and "loaded=1 corrupt=0" in out,
+              "T-255: audio not loaded on restart")
+    chk.check("audio_loaded=1" in out and "audio_corrupt=0" in out and
+              "audio_enabled=1" in out and "audio_master=75" in out and
+              "audio_rotors=95" in out and "audio_wind=65" in out and
+              "audio_beeps=75" in out and "audio_profile=2" in out and
+              "audio_quality=1" in out and "audio_mute=0" in out,
+              f"T-255: loaded audio summary wrong: {out.splitlines()[-1] if out else ''}")
+
+    # Настройки звука не сбрасываются пресетом/сохранением графики.
+    before_audio = audio_file.read_text(encoding="utf-8") if audio_file.exists() else ""
+    r = run([app, "--headless", "--scenario", "gfx-presets", "--frames", "100",
+             "--width", "640", "--height", "360", "--settings", str(settings)],
+            d, timeout=90)
+    chk.check(r.returncode == 0 and "SETTINGS_SAVED" in r.stdout,
+              f"T-255 gfx preset run rc={r.returncode}: {r.stderr.strip()}")
+    after_audio = audio_file.read_text(encoding="utf-8") if audio_file.exists() else ""
+    chk.check(before_audio != "" and after_audio == before_audio,
+              "T-255: graphics preset reset/changed settings_audio.json")
+
+    # Битый settings_audio.json: дефолты в памяти, файл не перезаписывается.
+    cd = work / "t255_audio_corrupt"
+    if cd.exists():
+        shutil.rmtree(cd, ignore_errors=True)
+    cd.mkdir(parents=True, exist_ok=True)
+    csettings = cd / "settings_ui.json"
+    csettings.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+    caudio = cd / "settings_audio.json"
+    broken = '{"format_version": 1, "audio": {"master": '
+    caudio.write_text(broken, encoding="utf-8")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(csettings)],
+            cd, timeout=60)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-255 corrupt audio rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("AUDIO_LOAD path=" in out and "corrupt=1" in out and
+              "AUDIO_WARN_LOAD text=" in out,
+              "T-255: corrupt audio warning missing")
+    chk.check("audio_loaded=0" in out and "audio_corrupt=1" in out and
+              "audio_master=70" in out,
+              "T-255: corrupt audio did not fall back to defaults")
+    chk.check(caudio.read_text(encoding="utf-8") == broken,
+              "T-255: corrupt settings_audio.json was overwritten")
+
+    # --no-save: звук работает в памяти, settings_audio.json не создаётся.
+    nd = work / "t255_audio_nosave"
+    if nd.exists():
+        shutil.rmtree(nd, ignore_errors=True)
+    nd.mkdir(parents=True, exist_ok=True)
+    nsettings = nd / "settings_ui.json"
+    r = run([app, "--headless", "--scenario", "audio-settings", "--frames", "135",
+             "--width", "640", "--height", "360", "--no-save", "--settings", str(nsettings)],
+            nd, timeout=90)
+    chk.check(r.returncode == 0, f"T-255 no-save audio rc={r.returncode}: {r.stderr.strip()}")
+    chk.check(not (nd / "settings_audio.json").exists() and not nsettings.exists(),
+              "T-255: --no-save wrote audio/settings files")
+
+
+def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-258: звук desktop-интеграции в headless (null-sink): стартовые писки,
+    ARM/телеметрия, дескриптор пресетов 3"/5"/7", применение настроек, --no-audio."""
+    d = work / "t258_audio"
+    if d.exists():
+        shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True, exist_ok=True)
+    preset3 = str(Path(args.presets_dir) / "drone_3_cinewhoop.json")
+    preset5 = str(Path(args.presets_dir) / "drone_5_freestyle.json")
+    preset7 = str(Path(args.presets_dir) / "drone_7_longrange.json")
+
+    # 1) Старт полёта 5": STARTUP (АКБ) -> ARM, телеметрия/блоки, без потерь.
+    r = run([app, "--headless", "--start-flight", "--frames", "130",
+             "--width", "640", "--height", "360", "--no-save",
+             "--level", str(args.level), "--preset", preset5], d, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-258 start-flight 5\" rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("AUDIO_INIT ok=1 profile=255 block_frames=256 master_gain=0.70" in out,
+              "T-258: AUDIO_INIT defaults (Auto->256/master 0.70) missing")
+    chk.check("AUDIO_DEVICE state=null headless=1" in out,
+              "T-258: headless AUDIO_DEVICE null missing")
+    chk.check("AUDIO_DESC prop_dia=0.12954 prop_pitch=0.11684 blades=3 pole_pairs=7 "
+              "pwm_khz=24 beep_fw=2 beep_strength=40 startup=1 beacon=1 "
+              "motor_gain=1.0000 wind_coeff=0.00066667" in out,
+              "T-258: 5\" AUDIO_DESC mapping wrong")
+    chk.check("AUDIO_MUTE muted=1 reason=menu" in out and
+              "AUDIO_MUTE muted=0 reason=active" in out,
+              "T-258: menu->flight mute transitions missing")
+    chk.check("AUDIO_EVENT type=startup" in out and "AUDIO_EVENT type=arm" in out,
+              "T-258: startup/arm audio events missing")
+    startup_pos = out.find("AUDIO_EVENT type=startup")
+    arm_pos = out.find("AUDIO_EVENT type=arm")
+    chk.check(0 <= startup_pos < arm_pos, "T-258: startup event must precede ARM")
+    chk.check(extract_field(out, "audio_device") == "null" and
+              extract_field(out, "audio_synth") == "1" and
+              (_num(out, "audio_startups") or 0) == 1 and
+              (_num(out, "audio_events") or 0) >= 2 and
+              (_num(out, "audio_blocks") or 0) > 0 and
+              (_num(out, "audio_telemetry") or 0) > 0 and
+              _num(out, "audio_dropped_events") == 0 and
+              (extract_float(out, "audio_peak") or 0.0) > 0.0,
+              f"T-258: audio summary wrong: device={extract_field(out, 'audio_device')} "
+              f"blocks={extract_field(out, 'audio_blocks')} "
+              f"events={extract_field(out, 'audio_events')} "
+              f"telemetry={extract_field(out, 'audio_telemetry')} "
+              f"peak={extract_field(out, 'audio_peak')}")
+    chk.check("AUDIO_SHUTDOWN" in out, "T-258: AUDIO_SHUTDOWN missing")
+
+    # 2) Пресеты 3"/7": дескриптор prop_dia/prop_pitch и стартовые писки.
+    r3 = run([app, "--headless", "--start-flight", "--frames", "100",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset3], d, timeout=120)
+    chk.check(r3.returncode == 0, f"T-258 3\" rc={r3.returncode}: {r3.stderr.strip()}")
+    chk.check("AUDIO_DESC prop_dia=0.07620 prop_pitch=0.06350 blades=3 pole_pairs=7" in r3.stdout,
+              "T-258: 3\" cinewhoop AUDIO_DESC wrong")
+    chk.check("AUDIO_EVENT type=startup" in r3.stdout,
+              "T-258: 3\" startup event missing")
+    r7 = run([app, "--headless", "--start-flight", "--frames", "100",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset7], d, timeout=120)
+    chk.check(r7.returncode == 0, f"T-258 7\" rc={r7.returncode}: {r7.stderr.strip()}")
+    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.08890 blades=3 pole_pairs=7" in r7.stdout,
+              "T-258: 7\" longrange AUDIO_DESC wrong (preset pitch 0.0889)")
+    chk.check("AUDIO_EVENT type=startup" in r7.stdout,
+              "T-258: 7\" startup event missing")
+
+    # 3) Изменения настроек из UI (T-255 scenario): AUDIO_APPLY/новый AUDIO_DESC.
+    ad = d / "settings"
+    ad.mkdir(parents=True, exist_ok=True)
+    sfile = ad / "settings_ui.json"
+    rs = run([app, "--headless", "--scenario", "audio-settings", "--frames", "135",
+              "--width", "640", "--height", "360", "--no-save",
+              "--settings", str(sfile)], ad, timeout=120)
+    chk.check(rs.returncode == 0, f"T-258 audio-settings rc={rs.returncode}: {rs.stderr.strip()}")
+    chk.check("AUDIO_APPLY enabled=" in rs.stdout and
+              "quality=1" in rs.stdout and "profile=0" in rs.stdout,
+              "T-258: AUDIO_APPLY quality Low -> profile 0 missing")
+    chk.check("AUDIO_DESC" in rs.stdout and "beep_fw=1" in rs.stdout and
+              "motor_gain=0.9500" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout,
+              "T-258: UI settings (BLHeli_S 95%/65%) did not rebuild desc")
+    chk.check(not (ad / "settings_audio.json").exists(),
+              "T-258: --no-save created settings_audio.json")
+
+    # 4) --no-audio: звук полностью отключён, сценарий не ломается.
+    rn = run([app, "--headless", "--start-flight", "--frames", "80", "--no-audio",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset5], d, timeout=120)
+    outn = rn.stdout
+    chk.check(rn.returncode == 0, f"T-258 --no-audio rc={rn.returncode}: {rn.stderr.strip()}")
+    chk.check("AUDIO_INIT ok=0 reason=no-audio" in outn and
+              extract_field(outn, "audio_device") == "off" and
+              extract_field(outn, "audio_synth") == "0",
+              "T-258: --no-audio not reflected in init/summary")
+    chk.check("AUDIO_EVENT" not in outn and "AUDIO_IMPACT" not in outn and
+              "AUDIO_DESC" not in outn,
+              "T-258: --no-audio emitted audio events/desc")
 
 
 def run_t219_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:

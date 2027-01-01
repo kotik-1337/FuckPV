@@ -1,6 +1,7 @@
 /* ui_draw_screens2.c — SETTINGS, CALIBRATION, BINDINGS and frame dispatcher. */
 #include "ui_draw_priv.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define UI_LAYER_BG 0u
@@ -46,6 +47,8 @@ static const char *ui_s2_device_label(const struct ui_ctx *ctx, const ui_state *
 }
 
 const char *ui_settings_row_title_key(int tab, uint16_t row) {
+    if (tab == 8)
+        return ui_audio_row_title_key(row);
     if (tab == 7)
         return ui_control_row_title_key(row);
     /* T-176: «HUD в полёте» перенесён на вкладку «Интерфейс» (строка 6). */
@@ -174,6 +177,10 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
     meta->tip_key = NULL;
     if (!buf || cap == 0u)
         return;
+    if (tab == 8) {
+        ui_audio_row_get(ctx, st, row, buf, cap, meta);
+        return;
+    }
     if (tab == 7) {
         ui_control_row_get(ctx, st, row, buf, cap, meta);
         return;
@@ -533,10 +540,22 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
         case 2:
             ui_s2_cat(buf, cap, "Betaflight 4.5.1 SITL");
             break;
-        case 3:
-            ui_s2_cat(buf, cap, ui_tr(ctx, "set.audio_off"));
-            meta->disabled = 1;
+        case 3: { /* T-255/ADR-048 §5: «Звук» — action-строка → подэкран «Звук». */
+            char val[24];
+            if (ctx->audio.enabled) {
+                snprintf(val, sizeof(val), "%u %%", (unsigned)ctx->audio.master);
+                ui_s2_cat(buf, cap, ui_tr(ctx, "set.on"));
+                ui_s2_cat(buf, cap, " · ");
+                ui_s2_cat(buf, cap, val);
+            } else {
+                ui_s2_cat(buf, cap, ui_tr(ctx, "set.off"));
+            }
+            ui_s2_cat(buf, cap, " · ");
+            ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
+            meta->action = 1;
+            meta->tip_key = "set.audio_tip";
             break;
+        }
         case 4:
             ui_s2_cat(buf, cap, ui_tr(ctx, "set.open"));
             meta->action = 1;
@@ -1082,6 +1101,39 @@ static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_fr
     ui_d_hintbar(ctx, st, in, keys, labels, 5);
 }
 
+/* T-255/ADR-048 §5: подэкран «Звук» (SETTINGS tab 5 → строка set.audio).
+ * 8 строк (BOOL/SLIDER/ENUM), при enabled=off строки 1..7 неактивны. */
+static void ui_d_screen_audio(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
+    static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
+                                    "hint.back"};
+    int visible = (int)st->visible_rows;
+    int i;
+    float row_y = 146.0f;
+    ui_d_header(ctx, st, "set.tab.audio", NULL, "L RU/EN");
+    ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
+    ui_d_text(ctx, 92.0f, 116.0f, ui_tr(ctx, "set.tab.audio"), 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
+    if (visible < 2)
+        visible = 2;
+    if (visible > (int)UI_AUDIO_VISIBLE_ROWS)
+        visible = (int)UI_AUDIO_VISIBLE_ROWS;
+    for (i = 0; i < visible; i++) {
+        int row = (int)st->scroll + i;
+        if (row >= (int)UI_AUDIO_ROW_COUNT)
+            break;
+        ui_draw_setting_row(ctx, st, 8, (uint16_t)row, 92.0f, row_y + (float)i * 44.0f, 600.0f,
+                            44.0f);
+    }
+    if ((int)UI_AUDIO_ROW_COUNT > visible) {
+        ui_d_scrollbar(ctx, 700.0f, row_y, 16.0f, (float)visible * 44.0f, st->scroll,
+                       (uint16_t)visible, (uint16_t)UI_AUDIO_ROW_COUNT, 0x3A00u,
+                       UI_SCROLL_SETTINGS);
+    }
+    (void)ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, "set.audio_note_title"),
+                        ui_tr(ctx, "set.audio_note"));
+    ui_d_hintbar(ctx, st, in, keys, labels, 5);
+}
+
 static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
     static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
@@ -1173,6 +1225,10 @@ static void ui_d_control_confirm(struct ui_ctx *ctx, const ui_state *st) {
 }
 
 void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    if (ctx->audio_screen) {
+        ui_d_screen_audio(ctx, st, in);
+        return;
+    }
     if (ctx->control_screen) {
         ui_d_screen_control(ctx, st, in);
         if (ctx->ctrl_confirm)

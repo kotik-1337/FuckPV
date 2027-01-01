@@ -339,6 +339,71 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 #define UI_CTRL_ROW_COUNT 22u /* 4 действия + 18 редактируемых allowlist-полей */
 #define UI_CTRL_VISIBLE_ROWS 10u
 
+/* T-255/ADR-048 §5: настройки звука (RESEARCH-16 §9.2). Приватная модель
+ * ui_layer и приложения (app_audio): 8 строк подэкрана «Звук», отдельный
+ * settings_audio.json (format_version 1), web — fuckpv.audio.v1. Не входит в
+ * пресеты графики и не хранится в settings_graphics.json/settings_ui.json. */
+#define UI_AUDIO_ROW_COUNT 8u
+#define UI_AUDIO_VISIBLE_ROWS 8u
+#define UI_AUDIO_FIELD_COUNT 8u
+#define UI_AUDIO_FIELD_ENABLED 0u
+#define UI_AUDIO_FIELD_MASTER 1u
+#define UI_AUDIO_FIELD_ROTORS 2u
+#define UI_AUDIO_FIELD_WIND 3u
+#define UI_AUDIO_FIELD_BEEPS 4u
+#define UI_AUDIO_FIELD_BEEP_PROFILE 5u
+#define UI_AUDIO_FIELD_QUALITY 6u
+#define UI_AUDIO_FIELD_MUTE_UNFOCUSED 7u
+#define UI_AUDIO_PCT_MIN 0u
+#define UI_AUDIO_PCT_MAX 100u
+#define UI_AUDIO_PCT_STEP 5u
+#define UI_AUDIO_MASTER_DEFAULT 70u
+#define UI_AUDIO_ROTORS_DEFAULT 100u
+#define UI_AUDIO_WIND_DEFAULT 60u
+#define UI_AUDIO_BEEPS_DEFAULT 80u
+#define UI_AUDIO_BEEP_PROFILE_COUNT 3u
+#define UI_AUDIO_BEEP_PROFILE_OFF 0u
+#define UI_AUDIO_BEEP_PROFILE_BLUEJAY 1u
+#define UI_AUDIO_BEEP_PROFILE_BLHELI_S 2u
+#define UI_AUDIO_BEEP_PROFILE_DEFAULT UI_AUDIO_BEEP_PROFILE_BLUEJAY
+#define UI_AUDIO_QUALITY_COUNT 4u
+#define UI_AUDIO_QUALITY_AUTO 0u
+#define UI_AUDIO_QUALITY_LOW 1u
+#define UI_AUDIO_QUALITY_MEDIUM 2u
+#define UI_AUDIO_QUALITY_HIGH 3u
+#define UI_AUDIO_QUALITY_DEFAULT UI_AUDIO_QUALITY_AUTO
+
+typedef struct {
+    uint8_t enabled;        /* 0/1, по умолчанию 1 */
+    uint8_t master;         /* 0..100 %, шаг 5, дефолт 70 */
+    uint8_t rotors;         /* 0..100 %, шаг 5, дефолт 100 */
+    uint8_t wind;           /* 0..100 %, шаг 5, дефолт 60 */
+    uint8_t beeps;          /* 0..100 %, шаг 5, дефолт 80 */
+    uint8_t beep_profile;   /* UI_AUDIO_BEEP_PROFILE_*: 0 off, 1 bluejay, 2 blheli_s */
+    uint8_t quality;        /* UI_AUDIO_QUALITY_*: 0 auto, 1 low, 2 medium, 3 high */
+    uint8_t mute_unfocused; /* 0/1, по умолчанию 1 */
+} ui_audio_settings;
+
+void ui_audio_defaults(ui_audio_settings *out);
+/* Валидация/клампы: bool -> 0/1, проценты 0..100 с округлением к шагу 5,
+ * enum-поля вне диапазона -> дефолт. */
+void ui_audio_clamp(ui_audio_settings *io);
+/* Шаг одного поля (0..7) на dir (-1/+1): BOOL переключается, ENUM циклически,
+ * SLIDER — ±5 % с клампом 0..100. Возвращает 1, если значение изменилось. */
+int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir);
+const char *ui_audio_beep_profile_key(uint8_t profile);
+const char *ui_audio_quality_key(uint8_t quality);
+/* Доступ к состоянию в ui_ctx (зеркало app_audio; см. app_audio.c). */
+void ui_audio_get(const ui_ctx *ctx, ui_audio_settings *out);
+void ui_audio_set(ui_ctx *ctx, const ui_audio_settings *in);
+
+/* T-255: события экрана «Звук» (UI_EVT_VALUE_CHANGED):
+ * 0x1600+field — поле изменено (b = signed dir); 0x1620 — экран открыт;
+ * 0x1621 — экран закрыт (BACK; приложение сохраняет settings_audio.json). */
+#define UI_AUDIO_EVT_FIELD_BASE 0x1600u
+#define UI_AUDIO_EVT_OPEN 0x1620u
+#define UI_AUDIO_EVT_CLOSE 0x1621u
+
 /* T-165: пользовательская настройка «писать логи полёта» (settings_ui.json,
  * по умолчанию ВЫКЛ). Хранится в ui_ctx (UI-local, не входит в ui_state_hash). */
 uint8_t ui_flight_log_get(const ui_ctx *ctx);

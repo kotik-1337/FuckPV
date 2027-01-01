@@ -1,0 +1,309 @@
+# handoff: audio_synth (T-254 каркас/API v1.1 + T-256 слои и событийный голос)
+
+**Дата:** 2027-01-01. **Задачи:**
+- **T-254** — append-only API v1.1 `include/mt_api/audio_synth.h` (ADR-048 п. 6, RESEARCH-16 §7.3)
+  и каркас/инфраструктура модуля `audio_synth` (`src/audio/`); ветка `task/T-254-audio-synth-api`.
+- **T-256** — полная процедурная модель слоёв (роторы/BLDC/ESC/шум/ветер/моды/удар/касание) и
+  событийный голос (BLHeli_S/Bluejay/мелодия/arm/disarm/beacon/FC buzzer); ветка
+  `task/T-256-audio-synth-core` (worktree `C:\Temp\fpv-wt-T-256-audio-core`, база `main` `bc55483`).
+
+**Зона T-256:** `src/audio/as_voice.c`, `src/audio/as_events.c`, `src/audio/audio_internal.h`,
+`tests/unit/test_audio_layers.c` (новый), `CMakeLists.txt` (только новый тест), `docs/handoff/audio.md`,
+минимально `tests/unit/test_audio_synth.c` (тайминги стартовой мелодии, см. §6.1).
+**Не менялись:** `include/mt_api/audio_synth.h` (API v1.1), `src/audio/as_post.c` (зона T-257),
+`src/audio/as_core.c`, UI/app/platform/web, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`.
+
+## 1. Что реализовано
+
+### 1.1 T-254 (каркас, сохранён)
+
+- **API v1.1 (append-only, `AS_API_VERSION 0x0110`)** — см. §2.
+- **Модуль `src/audio/`** (статическая библиотека `audio_synth`, CMake
+  `mt_add_deterministic_module(audio_synth DEPS core_math)`):
+  - `audio_internal.h` — приватное состояние синглтона, атомарные примитивы (без публичного
+    `<stdatomic.h>`), общие хелперы (таблица синусов, фазовый инкремент, xorshift32), состояние
+    слоёв/событий T-256;
+  - `as_core.c` — `as_init`/`as_shutdown`, валидация `as_config` и `as_drone_desc` (legacy 208/full
+    348), `as_set_drone_desc` (двойной буфер), `as_set_profile`, `as_set_master_gain`/
+    `as_get_master_gain`, `as_set_muted`, `as_reset`, seqlock-снапшот (`as_push_telemetry`,
+    `as_peek_telemetry`), `as_get_stats` (struct_size 0/72/56), `as_render` (блок-цикл 256..512,
+    нарезка любых `frames`), `as_mic_*`, кольцо микрофона; **в T-256 не менялся**;
+  - `as_events.c` — SPSC-очереди `as_push_impact` (16) и `as_push_event` (16), счётчики
+    `dropped_impacts`/`dropped_events`/`events_processed`, почтовый ящик `as_trigger_beeper`
+    (последняя команда перекрывает), drain до 4 записей за блок; в T-256 события передаются в
+    событийный голос `as__voice_trigger_event`, удары — с `pos_frd` для возбуждения мод;
+  - `as_post.c` — DC-block (0.998), мягкий лимитер (Паде-tanh, ceiling `limiter_ceiling`, по
+    умолчанию 0.89), master/mute gain, финальный clamp, `peak_abs`/`limiter_blocks`; **T-256 не
+    трогал** (полная постобработка — T-257);
+  - `as_voice.c` — базовая генерация T-254, в T-256 заменена полной моделью слоёв и событийным
+    голосом (см. §1.2).
+
+### 1.2 T-256 — слои синтеза и событийный голос
+
+Все входы телеметрии/дескриптора клампятся; при нулевых новых полях (`thrust_n`, `v_ax_m_s`)
+используется детерминированный fallback.
+
+**Роторы (4, equal-power панорама по `rotor_pos_frd.y`, ±0.6):**
+- **BPF-гармоники:** `f_m = |rpm|/60`, `f_bp = B·f_m`, `B = blades` (`0 → 3`), до 6 гармоник.
+  Веса `w_k(B)`: B=2 `{1, .34, .16, .08, .04, .02}`, B=3 `{1, .45, .24, .13, .07, .04}`,
+  B=4 `{1, .55, .31, .18, .10, .06}`, B>4 — дополнительное затухание `(4/B)^(k−1)` (разумный
+  спад, проверено B=6). Наклон гармоник зависит от `prop_pitch_m/prop_dia_m` и tip Mach
+  (`bright`), амплитуда — от `cmd`, `rpm/rpm_max`, нагрузки (см. ниже), `motor_gain`.
+  Партиалы `≥ 0.45·Fs` пропускаются.
+- **Широкополосный аэро-шум:** отдельный xorshift32-сид на ротор (`0x9E3779B9`, `0x85EBCA6B`,
+  `0xC2B2AE35`, `0x27D4EB2F`), полоса 0.15–3.2 кГц (1-полюсный HP 150 Гц + 4-полюсный LP
+  3.2 кГц; High добавляет SVF-«горб» `f_hump = clamp(900·(pitch/D)/0.9, 700, 1800)` Гц, Q≈0.9).
+  Амплитуда `0.30·bb_weight(B)·cmd^1.1·(0.3+0.7·min(rpm/rpm_max,1))·(0.6+0.4·clamp(Ma/0.55,0,1.5))
+  ·(1+0.15·ibat_n+0.05·load)·J_mod·boost_mod`, `bb_weight = {B≤2:0.8, B=3:1.0, B=4:1.2, B>4:
+  clamp(1.2+0.08·(B−4),1.2,1.6)}`, `Ma = v_tip/343`, `v_tip = π·D·f_m`. Турбулентное AM
+  `1+0.15·LP30(white)` (Medium/High). Boost по `Δcmd/Δt > 0.5/с`: +10 % на 80 мс (сглаженно на
+  блоке).
+- **Ветер/порывы:** `g_w = wind_gain·min(v²·wind_gain_coeff, 1)` (`v=airspeed_m_s`, default
+  coeff 1/900), `fc = clamp(wind_lp_hz_min + wind_lp_hz_per_ms·v, min, 2500)`, 2-полюсный LP.
+  Medium/High — стерео (2 независимых PRNG) + порывы (2 LFO 0.11/0.23 Гц + LF-шум 2 Гц, ±25 %);
+  Low — моно без порывов. `ambient` добавляет низкоуровневый шум.
+- **Свист (Medium/High):** `w = clamp((v_tip−90)/160, 0, 1)`, `fc = clamp(whistle_hz_ratio·
+  mean(f_bp), 1200, 8000)`, `Q = whistle_q` (default 18), SVF BPF от белого шума, gain
+  `whistle_gain·w²·(0.5+0.5·cmd_mean)`. На Low выключен.
+- **Prop-wash (Medium/High):** белый шум → HP 300 Гц + 4-полюсный LP 2.5 кГц, gain
+  `0.05·Σ cmd_i^2.5`.
+- **Моды рамы:** `frame_mode_count` (Low — 3, Medium/High — 6) BPF-биквады RBJ (constant peak
+  gain) с коэффициентами на блоке из `frame_modes_hz/q/gain`; вход
+  `bus + 0.25·LP4k(bus²) + gyro_term`, где `bus` — сухой суммированный сигнал роторов до
+  панорамы; `gyro_body` даёт AM `1+0.10·clamp(|gyro|/20,0,1)` и слабое возбуждение модов.
+  Импульс удара задаётся целевой амплитудой отклика и нормируется на `b0` биквада на блоке
+  (`AS_MODE_IMP_SCALE=0.5`, микс `AS_MODE_MIX=0.6`).
+- **Касание/скрейп:** при `contact > 0`: белый шум → HP 400 + LP 1600, AM «треск» LP 60 Гц,
+  gain `contact·(0.15+0.25·min(v/15,1))`.
+- **Удары (`as_push_impact`):** тон с падением частоты (70–115 Гц) + шумовой импульс (τ 20 мс),
+  общий декей τ 80 мс; `surface` 0 — земля (моды), 1 — препятствие (×1.15, моды ×1.2),
+  2 — пропеллер/трава (×0.6, только короткий шум, без мод). Направление по `pos_frd.x+y`.
+- **Респавн:** сброс фаз/фильтров/PRNG и fade-in 100 мс.
+- **Нагрузка/поток (fallback):** `load = thrust_n/15` если `thrust_n > 0`, иначе
+  `clamp(0.65·cmd + 0.35·clamp(ibat_a/60,0,2), 0, 2)`; `v_ax` если ненулевой, иначе
+  `airspeed_m_s`; `J = v_ax/(f_m·D)` клампится `[-2,3]`.
+
+**BLDC/ESC (на ротор):**
+- Партиалы: `f_e = p·f_m`, `2·f_e`, `3·f_e` (только High), `6·f_e`, `84·f_m`, `f_m` (High),
+  `f_esc`. Амплитуды: `0.075·cmd^0.75·load` для `f_e`, `×0.35` для `2f_e`, `×0.18` для `3f_e`,
+  `0.045·cmd^0.75·load` для `6f_e`, `0.010·√cmd` для `84f_m`, `0.15·base` для `f_m`;
+  `load = 1+0.15·clamp(load_est,0,2)`. `p` из `pole_pairs` (0→7).
+- ШИМ-алиас: `f_pwm = pwm_khz·1000`, `N = max(1, round(f_pwm/max(f_e,200)))`,
+  `f_esc = |N·f_e − f_pwm|`; веса 24/48/96 кГц = `1.0/0.6/0.3`; амплитуда
+  `esc_gain·w_pwm·cmd²·load` (см. §6.2), тон пропускается при `f_esc < 60 Гц` и `≥0.45·Fs`.
+- Профили: Low — `f_e`, `f_esc`, любые партиалы `≥10 кГц` отключены; Medium — `f_e`, `2f_e`,
+  `6f_e`, `84f_m`, `f_esc`; High — все + `3f_e`, `f_m`. Все партиалы `≥0.45·Fs` пропускаются.
+- Синтез аддитивный (таблица синусов, целочисленные фазы) — без алиасинга.
+
+**Событийный голос (ESC + FC buzzer):**
+- **BLHeli_S (firmware=1):** f1/f2/f3/f4 = 835.6/972.0/1107.5/1220.9 Гц, длительности
+  143.6/144.0/162.5/163.8 мс; последовательность §5.4: 200 мс pre → f1 → 30 мс → f2 → 30 мс →
+  f3 → 30 мс → 350 мс → 3×f1 → 200 мс → 3×f4 → 150 мс (итого ≈2.3623 с).
+- **Bluejay (2) / CUSTOM (4):** 100 мс pre → мелодия → 150 мс post. Мелодия — data-driven из
+  `as_drone_desc.melody[128]` (4 байта метаданных + до 62 пар Temp4/Temp3): `Temp3=0` — пауза
+  `Temp4` мс, иначе `period = 24.72·Temp3 + 399.3 мкс`, `f = 1e6/period`,
+  `dur = Temp4·period`; при нулевом/некорректном блобе — встроенная мелодия
+  `B4/E5/B4/F#5/E5/B5/B5` = 492.4/661.5/492.4/733.5/661.5/983.0/983.0 Гц с паузами 13/13/13/211 мс
+  (байты `2,58,4,32, 52,66, 13,0, 69,45, 13,0, 52,66, 13,0, 78,39, 211,0, 69,45, 208,25, 52,25, 0`).
+- **4 ESC:** детюн `{1.0, 0.994, 1.005, 0.996}` (±0.4–0.6 %), задержки старта `+0/+4/+8/+12 мс`,
+  гейны `{1.0, 0.90, 0.95, 0.88}`; High — лёгкая панорама ESC, Low/Medium — центр.
+- **ARM/DISARM/BEACON:** Bluejay/CUSTOM: ARM = f2_short 661.5 Гц/66.3 мс, DISARM = f1_short
+  492.4 Гц/60.9 мс, BEACON = f4 983.0 Гц/211.6 мс; BLHeli_S: ARM f4 1220.9/163.8, DISARM f1
+  835.6/143.6, BEACON f4 1220.9/163.8; AM32 (3) — placeholder 700/600/1000 Гц.
+- **Флаги/поля дескриптора:** `beep_firmware` (0 — события молчат; FC buzzer отдельно),
+  `beep_strength` (громкость `clamp(strength/40,0,2)`), `startup_beep_enable`,
+  `beacon_enable`; `beacon_delay_s` — авто-маяк: после DISARM отсчёт по сэмплам (не wall-clock),
+  затем тон f4 и повтор каждые 3 с, пока не придёт ARM; `AS_FLAG_DISABLE_BEEP` глушит всё;
+  `AS_EVENT_RESPAWN` — сброс + fade-in. Cell-count не синтезируется.
+- **Гармоники события/бипера:** до 8 гармоник `{1,.5,.33,.25,.2,.16,.12,.10}`, фазы `0.17k`,
+  нормировка 1/2.66; профиль задаёт число гармоник 4/6/8; партиалы `≥0.45·Fs` пропускаются.
+  События не сглаживаются как параметры, а гейтируются линейными attack 4 мс / release 8 мс
+  (для коротких нот — масштабируются `dur/2`), огибающие не создают кликов.
+- **FC buzzer (`as_trigger_beeper`):** почтовый ящик T-254, тот же гармонический тон и
+  attack/release; поля `beep_active`/`beep_*` сохранены для контрактных тестов T-254.
+
+**Профили Low/Medium/High/Auto (переключение `as_set_profile` на границе блока):**
+
+| Подсистема | Low | Medium | High |
+|---|---|---|---|
+| BPF-гармоники | 2 | 4 | 6 |
+| Аэро-шум | 1 общий моно (HP+LP) | 4 ротора (HP + 4-LP + турбулентность) | 4 ротора + «горб» 0.7–1.8 кГц |
+| BLDC-партиалы | `f_e`, `f_esc`, >10 кГц off | `f_e`, `2f_e`, `6f_e`, `84f_m`, `f_esc` | все + `3f_e`, `f_m` |
+| Моды рамы | 3 | 6 | 6 |
+| Свист / prop-wash | выкл / выкл | вкл / вкл | вкл / вкл |
+| Ветер | моно, без порывов | стерео + порывы | стерео + порывы |
+| События: гармоники / ESC | 4 / 4 | 6 / 4 | 8 / 4 + ширина |
+| `block_frames` (as_init) | 512 | 256 | 256 |
+
+`AS_PROFILE_AUTO` — Medium на desktop, Low в WASM (`__EMSCRIPTEN__`). `active_voices` считается
+как 4 ротора + событийный голос + FC-бипер + удар и клампится `max_voices` (шумовые/модовые слои
+входят в голос ротора и отдельно не считаются — сохранена совместимость с T-254 тестом
+`active_voices == 4`).
+
+**Детерминизм и бюджеты:** фиксированные PRNG-сиды xorshift32, целочисленные фазовые
+аккумуляторы, коэффициенты фильтров/амплитуды пересчитываются на границе блока через
+`mt_sin/mt_cos/mt_exp/mt_sqrt`; в `as_render` — только float32, таблица синусов и арифметика;
+0 malloc/libm/wall-clock/random. Память синглтона выросла примерно на 2–3 КБ (сегменты событий
+64×8 Б, голоса ESC 4×~56 Б, состояния роторов/фильтров) при прежнем кольце микрофона 512 КБ.
+Профильный bench (Windows x64 clang-cl Release, 600×256 stereo): Low ≈13–15 мкс/блок,
+Medium ≈30–35 мкс/блок (0.6 % бюджета 5.33 мс), High ≈40–43 мкс/блок (0.8 %).
+
+## 2. API v1.1 (append-only, без изменений в T-256)
+
+Все существующие имена/поля/порядок сохранены; новые поля только в конец структур.
+Глобальный `MT_API_VERSION` (`mt_types.h`) остался `0x0120`; версия заголовка —
+`AS_API_VERSION 0x0110`.
+
+| Структура | v1 размер | v1.1 размер | Добавлено в конец | Смещения |
+|---|---|---|---|---|
+| `as_telemetry` | 96 | 128 | `thrust_n[4]`, `v_ax_m_s[4]` | 96, 112 |
+| `as_drone_desc` | 208 | 348 | `prop_pitch_m` (208), `beep_firmware` (212), `beep_strength` (213), `startup_beep_enable` (214), `beacon_enable` (215), `beacon_delay_s` (216), `melody[128]` (220) | см. static_assert в тесте |
+| `as_stats` | 56 | 72 | `dropped_events` (56), `events_processed` (64) | 56, 64 |
+| `as_event` | — | 32 (новый) | `tick`, `type`, `flags`, `strength`, `_reserved[2]`, `_pad` | type 8, strength 16 |
+| `as_config` | 40 | 40 | новых полей нет; новые биты `flags` | — |
+| `as_mic_config` | 12 | 12 | не менялась | — |
+
+- **Константы:** `AS_API_VERSION 0x0110`, `AS_EVENT_QUEUE_CAP 16`, `AS_BEEP_QUEUE_CAP 8`,
+  `AS_BEEP_MELODY_BYTES 128`; `AS_BEEP_FIRMWARE_NONE=0`, `BLHELI_S=1`, `BLUEJAY=2`,
+  `AM32=3`, `CUSTOM=4`; `AS_EVENT_STARTUP=1`, `ARM=2`, `DISARM=3`, `BEACON=4`, `RESPAWN=5`;
+  `AS_PROFILE_AUTO=0xFF`; `AS_FLAG_DISABLE_BEEP=0x0080`, `AS_FLAG_DISABLE_POSTFX=0x0100`.
+- **`struct_size` и legacy-префикс** — см. T-254 handoff (без изменений): `as_config` 40,
+  `as_drone_desc` 348/full или 208/legacy (дефолты новых полей), `as_stats` 0/72/56.
+- **Функции** — без изменений: `as_init`, `as_shutdown`, `as_set_drone_desc`, `as_set_profile`,
+  `as_set_master_gain`, `as_get_master_gain`, `as_set_muted`, `as_reset`, `as_push_telemetry`,
+  `as_peek_telemetry`, `as_push_impact`, `as_push_event`, `as_trigger_beeper`, `as_get_stats`,
+  `as_render`, `as_mic_enable/disable/read`.
+
+## 3. Архитектура и состояние
+
+- Один статический синглтон `as__g` (BSS, без кучи): ~0.53 МБ (кольцо микрофона 512 КБ,
+  таблица синусов 4.1 КБ, дескрипторы 3×348 Б, кольца impact/event, состояния T-256).
+  `as_init` заполняет состояние `memset`, таблицу синусов `mt_sin(2πk/1024)`, фиксированные
+  PRNG-сиды; повторный `as_init` детерминированно переинициализирует.
+- **Порядок блока `as_render`:** применить `as_reset`/profile/desc на границе блока →
+  seqlock-телеметрия → сглаживание (alpha 0.35; `NO_SMOOTHING` => 1; первый блок синхронно;
+  таймаут 500 мс => `underruns++`, alpha 0.1) → master/mute gain (τ 12 мс) → drain impact/event
+  (до 4) и beep mailbox → `as__voice_update_block` (частоты/амплитуды/коэффициенты/авто-маяк) →
+  пофреймовый рендер слоёв и событий → DC-block/мягкий лимитер/master/clamp (`as_post.c`) →
+  выход + mic ring → статистика. `frames` дробится на блоки `block_frames`.
+- **Слои/файлы под задачи:** T-257 дописывает постобработку в `as_post.c` (HPF 25 Гц, полки/
+  пиковый EQ, tanh-сатурация, linked-компрессор, отдельная шина событий/ударов, sidechain,
+  метрики THD/спектра). T-256 `as_post.c` не менял: сейчас в тракте только DC-block 0.998 +
+  мягкий лимитер + master/mute. События и удары в T-256 микшируются в общий float32-микс до
+  лимитера (отдельная шина — T-257).
+
+## 4. Thread model и атомарность
+
+Без изменений с T-254:
+- **sim-поток:** `as_push_telemetry` (seqlock), `as_push_impact`/`as_push_event` (SPSC),
+  `as_trigger_beeper` (seqlock-почтовый ящик).
+- **audio-поток:** `as_render` — seqlock-чтение, drain очередей, генерация, post, mic push;
+  без аллокаций/блокировок/libm/wall-clock.
+- **any-поток:** `as_set_profile`, `as_set_master_gain`, `as_set_muted`, `as_reset`,
+  `as_get_stats`, `as_peek_telemetry`, `as_mic_read`; `as_set_drone_desc` — двойной буфер.
+
+## 5. Тесты
+
+- `tests/unit/test_audio_synth.c` (`audio_synth_unit`, **290 checks**) — контракт/инфраструктура
+  T-254; обновлены только ожидания таймингов стартовой мелодии Bluejay (§6.1).
+- `tests/unit/test_audio_layers.c` (`audio_layers_unit`, **285 checks**):
+  - FFT-пики BPF для B=2/3/4/6 при 30 000 об/мин (1000/1500/2000/3000 Гц, ±1 %; измерено
+    999.76/1500.00/2000.24/3000.00 Гц), отношения 2-й гармоники (B2 0.117, B3 0.205, B4 0.306,
+    B6 0.136 — спад >4);
+  - BLDC/ESC: `f_e/2f_e/6f_e/84f_m/f_esc` при 12 000 об/мин (1400/2800/8400/16800/400 Гц, ±1 %);
+    отсутствие компонент >0.45·Fs (энергия выше 21.6 кГц / max bin ≈ 2.5e-12); Low отключает
+    6f_e=14 кГц (Medium/Low отношение >100);
+  - широкополосный шум: разностный сигнал `noise_on − noise_off` — 96.0 % энергии в 150–3200 Гц,
+    0.9 % выше 4 кГц; RMS шумового слоя ≈0.0109 при тональном 0.0437 (≈25 %);
+  - влияния B (B4 шумнее B2), `prop_pitch_m`, `prop_dia_m`, нагрузки `ibat_a` (fallback),
+    профилей (гармоники 1500/2500 Гц и хеши Low/Medium/High различаются), `as_set_profile` на
+    границе блока;
+  - события: Bluejay старт (100 мс pre, 7 нот ±1.5 %, пауза 211 мс, хвост, конец цикла),
+    BLHeli_S старт (f1/f2/f3, 3×f1, 3×f4 ±1.5 %, пауза 350/200 мс, хвост), data-driven
+    `melody[128]` (нота ≈720.4 Гц), ARM/DISARM/BEACON, авто-маяк по `beacon_delay_s=0.2`,
+    `beacon_enable=0`/`startup_beep_enable=0`, `beep_strength` ×2, strength события 0.4/1.0,
+    FC buzzer 2000 Гц/100 мс, `AS_FLAG_DISABLE_BEEP`;
+  - удар: затухание, пик моды 118 Гц (m² modes_on=2.9e3 vs modes_off=121), surface 2 без мод
+    (m²=13.5); касание: RMS растёт со скоростью (v15=0.0624 vs v0=0.0242), contact=0 затухает,
+    свежий простой — точная тишина; респавн fade-in (первый сэмпл −0.0013, max delta 0.036);
+  - детерминизм: скрипт 50 блоков stereo (телеметрия, удары, beeper, ARM/STARTUP/DISARM/BEACON/
+    RESPAWN, смена профиля/громкости) — одинаковый FNV-хеш и побайтовое равенство после
+    `as_reset` и после повторного `as_init`;
+  - плавность: FC buzzer и ARM — max delta 0.081/0.033 (порог 0.25); смена master_gain
+    (0.8→0.1) max delta 0.053 vs 0.090; переключение профиля max delta 0.090; master 0.25/0.5
+    peak ratio 2.000; mute → точный 0; `max_voices=2` ограничивает active_voices; 4 ротора
+    активны при default;
+  - профильный bench: Low ≈13.3 мкс/блок (0.25 %), Medium ≈35.0 мкс/блок (0.66 %), High
+    ≈43.3 мкс/блок (0.81 %) бюджета 5.33 мс (600×256 stereo).
+
+## 6. Отклонения / решения / открытые вопросы
+
+1. **Тайминги в `test_audio_synth.c`:** T-254 ожидал placeholder-старт (один тон ≤155 мс);
+   T-256 по требованию играет полную мелодию Bluejay (100 мс pre + 1.041 с + 150 мс post ≈
+   1.291 с), поэтому в тесте минимально обновлены 4 строки (20/240 блоков вместо 28, проверка
+   активного голоса в первой ноте). Это единственное изменение вне заявленной зоны T-256
+   (тест-файл), необходимое для зелёного `audio_synth_unit` без изменения контракта.
+2. **`esc_gain`:** в заголовке `esc_gain` описан как амплитуда тона PWM-алиасинга (default
+   0.05); в отчёте формула записана как `0.05·esc_gain·...`. В реализации используется
+   `esc_gain·w_pwm·cmd²` (то есть 0.05 = амплитуда), иначе тон был бы −26 дБ и плохо
+   наблюдался в спектре. При калибровке T-260 можно уточнить коэффициент.
+3. **Амплитуда широкополосного шума:** множитель `AS_BB_COEFF=0.30` (в отчёте 0.13 при
+   неопределённом `tone_gain`); выбрано по соотношению шум/тон (~25 % RMS на висении) и
+   проверено спектральным тестом. Подлежит калибровке прослушиванием/записями T-260.
+4. **Моды рамы:** импульс удара нормируется на `b0` биквада на блоке (целевая начальная
+   амплитуда отклика), иначе при Q=12–18 и 118 Гц импульс был бы неслышим; микс мод 0.6.
+5. **Масштаб предфильтра:** для выполнения полосы 0.15–3.2 кГц LP аэро-шума и prop-wash —
+   4-полюсные (1-полюсный давал ~30 % энергии выше 4 кГц).
+6. **Авто-маяк:** `beacon_delay_s` реализован как счётчик сэмплов после DISARM (детерминированно,
+   без wall-clock), повтор каждые 3 с до ARM; явный `AS_EVENT_BEACON` срабатывает сразу.
+7. **Low-профиль:** 1 общий моно-шум, 2 BPF-гармоники, `f_e`/`f_esc` (всё >10 кГц off), 3 моды,
+   без свиста/prop-wash/порывов; 4 ESC в событиях сохранены (требование T-256), но гармоник 4.
+8. **AM32:** детальные последовательности AM32 не исследованы — placeholder (startup 700 Гц/
+   100 мс, ARM 700/80, DISARM 600/80, beacon 1000/150). Bluejay-мелодия по умолчанию —
+   встроенный блоб; пользовательские мелодии — data-driven из `melody[128]`.
+9. **`as_core.c`:** не менялся (интеграция T-256 не потребовала правок: профиль/дескриптор
+   применяются на границе блока до drain событий и `voice_update_block`).
+10. **Check-скрипты:** `check_flags.py`/`check_symbols.py` по-прежнему не включают `src/audio`
+    в списки аудируемых путей (T-254); сборка идёт через `mt_add_deterministic_module`
+    (strict-FP), отсутствие libm/malloc подтверждается ручным `llvm-nm` (см. §7).
+11. **Звук Bluejay/мелодия:** юридическая проверка мелодии по умолчанию/производных GPL-
+    констант остаётся риском T-260 (RTTTL-строка из esc-configurator; в коде — собственный
+    синтез по таблице частот/длительностей).
+
+## 7. Проверки T-256 (фактические)
+
+- **Сборка `windows-clangcl`** (clang-cl 23.1.3, Release, clang-cl и C, и C++): полная сборка
+  660 шагов PASS; `test_audio_synth` — **290 checks OK**, `test_audio_layers` — **285 checks OK**.
+- **CTest Windows выборочно** (`-R "audio_synth_unit|audio_layers_unit|headers_compile|
+  api_version"`): **4/4 PASS** (0.37 с; `audio_synth_unit` 0.10 с, `audio_layers_unit` 0.25 с).
+- **Полный быстрый CTest Windows** (`ctest --test-dir build/windows-clangcl -LE slow -j 4`):
+  **101/101 PASS** (176.35 с).
+- **WASM (Emscripten 7.0.5)**: `test_audio_layers.js`, `test_audio_synth.js`, `test_headers.js`,
+  `test_api_version.js` собраны; ctest `-R "audio_synth_unit|audio_layers_unit|headers_compile|
+  api_version"` — **4/4 PASS** (0.62 с; `audio_synth_unit` 0.14 с, `audio_layers_unit` 0.37 с).
+- **`check_deps.py --root . --modules modules.json`**: OK (13 модулей, граф ацикличен;
+  предупреждение о `platform_fs` — путь отсутствует, как и в T-254).
+- **`check_flags.py`**: desktop `build/windows-clangcl/compile_commands.json` — OK (144
+  детерминированных файла, clang-cl); WASM `build/wasm-release/compile_commands.json --wasm` —
+  OK (143 файла, emcc).
+- **`check_symbols.py --build-dir build/windows-clangcl --platform windows`**: OK (10 библиотек,
+  154370 инструкций); `src/audio` пока не входит в `DET_MODULES` скрипта (как в T-254).
+- **Ручной `llvm-nm -u audio_synth.lib`**: внешние символы только `mt_cos`, `mt_sin`, `mt_exp`,
+  `mt_sqrt`, `memset`, `memcpy`, CRT (`_fltused`, `__security_cookie`,
+  `__security_check_cookie`, `__chkstk`) и внутренние `as__*`/`as__g` — без malloc/libm(maple)/
+  времени/random/потоков.
+- **`check_mojibake.py --root .`**: OK (981 файл, бинарных пропущено 175).
+- **`git diff --check`**: чисто (только штатные LF→CRLF-предупреждения git).
+- **`BENCH`**: `test_audio_layers` — Low 13.33 мкс/блок (0.25 %), Medium 35.00 мкс/блок (0.66 %),
+  High 43.33 мкс/блок (0.81 %) бюджета 5.33 мс (600×256 stereo); `test_audio_synth` —
+  29.50 мкс/блок (0.55 %). Полный бюджетный замер (`cpu_load`/`max_block_us`) — после T-257/258.
+
+## 8. Следующий шаг
+
+1. Ревью и приёмка T-256 оркестратором; CI на `main` после слияния волны.
+2. T-257 — постобработка в `as_post.c` (HPF 25 Гц, EQ, tanh-сатурация, linked-компрессор,
+   отдельная шина событий/ударов, sidechain Medium/High, профильные варианты, THD/peak/CPU).
+3. T-258/T-259 — интеграция desktop (SDL3 Audio) и web (WebAudio/AudioWorklet), проводка
+   телеметрии/событий/пресетных `prop_pitch_m`/`beep_firmware`/`melody`, стартовые писки.
+4. T-260 — калибровка по записям реального ESC/стенда, A/B-баланс, приёмка; при остаточном
+   питч-сдвиге — явный коэффициент (не молча).

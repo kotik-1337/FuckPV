@@ -231,7 +231,9 @@ void ui_scroll_set(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int scro
                         ? (int)UI_CTRL_ROW_COUNT
                         : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
                               ? (int)UI_POST_ROW_COUNT
-                              : ui_settings_row_count((int)st->tab);
+                              : (ctx->audio_screen && st->screen == UI_SCREEN_SETTINGS)
+                                    ? (int)UI_AUDIO_ROW_COUNT
+                                    : ui_settings_row_count((int)st->tab);
         int vis = (int)st->visible_rows;
         int max_scroll = (total > vis) ? (total - vis) : 0;
         int s = scroll;
@@ -316,8 +318,8 @@ void ui_wheel_step(struct ui_ctx *ctx, ui_state *st, int dir, mt_tick_t tick) {
         if (ctx->pointer_connected) {
             float mx = (float)ctx->tip_mouse_x;
             float my = (float)ctx->tip_mouse_y;
-            if (!ctx->post_screen && st->tab == 5 && mx >= 740.0f && mx <= 1192.0f &&
-                my >= 146.0f && my <= 446.0f) {
+            if (!ctx->post_screen && !ctx->audio_screen && st->tab == 5 && mx >= 740.0f &&
+                mx <= 1192.0f && my >= 146.0f && my <= 446.0f) {
                 ui_licenses_scroll_step(ctx, st, dir, tick);
                 return;
             }
@@ -712,6 +714,8 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
                 ui_control_step(ctx, st, hit->row, hit->aux, tick);
             else if (ctx->post_screen)
                 ui_post_settings_step(ctx, st, hit->row, hit->aux, tick);
+            else if (ctx->audio_screen)
+                ui_audio_step(ctx, st, hit->row, hit->aux, tick);
             else
                 ui_settings_step(ctx, st, hit->row, hit->aux, tick);
         } else if (st->screen == UI_SCREEN_CALIBRATION) {
@@ -741,6 +745,8 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
                 ui_control_activate(ctx, st, hit->row, tick);
             else if (ctx->post_screen)
                 ui_post_settings_activate(ctx, st, hit->row, tick);
+            else if (ctx->audio_screen)
+                ui_audio_activate(ctx, st, hit->row, tick);
             else
                 ui_settings_activate(ctx, st, hit->row, tick);
             return;
@@ -810,7 +816,9 @@ static int ui_scroll_max_for(const ui_ctx *ctx, const ui_state *st, uint8_t scro
                         ? (int)UI_CTRL_ROW_COUNT
                         : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
                               ? (int)UI_POST_ROW_COUNT
-                              : ui_settings_row_count((int)st->tab);
+                              : (ctx->audio_screen && st->screen == UI_SCREEN_SETTINGS)
+                                    ? (int)UI_AUDIO_ROW_COUNT
+                                    : ui_settings_row_count((int)st->tab);
         int max_scroll = total - (int)st->visible_rows;
         return max_scroll > 0 ? max_scroll : 0;
     }

@@ -74,7 +74,9 @@ def make_wasm(initial_pages: int = 1024, max_pages: int = 4096,
                    "mt_web_runtime_menu_start", "mt_web_catalog_reset", "mt_web_level_add",
                    "mt_web_preset_add", "mt_web_ui_select", "mt_web_ui_key",
                    "mt_web_ui_pointer", "mt_web_set_focus", "mt_web_get_ui_info",
-                   "mt_web_get_action", "mt_web_action_finish", "mt_web_get_hid_info"]
+                   "mt_web_get_action", "mt_web_action_finish", "mt_web_get_hid_info",
+                   "mt_web_get_audio_info", "mt_web_audio_set_page_state",
+                   "mt_web_audio_sync", "mt_web_audio_render"]
     flags = 1 | (2 if shared else 0)
     mem = uleb(1) + uleb(flags) + uleb(initial_pages) + uleb(max_pages)
     exp = bytearray(uleb(len(exports)))
@@ -88,7 +90,8 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
     src = root / "src"
     build = root / "build"
     (src / "web").mkdir(parents=True)
-    for js in ("mt_web_bridge.js", "mt_web_input.js", "mt_web_storage.js", "mt_web_app.js"):
+    for js in ("mt_web_bridge.js", "mt_web_input.js", "mt_web_storage.js",
+               "mt_web_audio.js", "mt_web_audio_worklet.js", "mt_web_app.js"):
         shutil.copyfile(repo_root / "web" / js, src / "web" / js)
     (src / "levels" / "race_ring").mkdir(parents=True)
     (src / "levels" / "bando").mkdir(parents=True)
@@ -114,6 +117,7 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
         '<script src="mt_web_bridge.js"></script>'
         '<script src="mt_web_input.js"></script>'
         '<script src="mt_web_storage.js"></script>'
+        '<script src="mt_web_audio.js"></script>'
         '<script src="mt_web_app.js"></script>'
         '<script src="mt_web.js"></script></body></html>', encoding="utf-8")
     js_map = "".join(
@@ -130,7 +134,9 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
             "mt_web_runtime_menu_start", "mt_web_catalog_reset", "mt_web_level_add",
             "mt_web_preset_add", "mt_web_ui_select", "mt_web_ui_key", "mt_web_ui_pointer",
             "mt_web_set_focus", "mt_web_get_ui_info", "mt_web_get_action",
-            "mt_web_action_finish", "mt_web_get_hid_info"]))
+            "mt_web_action_finish", "mt_web_get_hid_info",
+            "mt_web_get_audio_info", "mt_web_audio_set_page_state",
+            "mt_web_audio_sync", "mt_web_audio_render"]))
     (web / "mt_web.js").write_text(
         'var Module = {};var HEAPU8;Module["HEAPU8"]=HEAPU8;'
         'function assignWasmExports(wasmExports){'
@@ -149,6 +155,7 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
         "max_level_bytes": 64 * 1024 * 1024, "abi_version": 2,
         "entry_html": "index.html", "bridge_js": "mt_web_bridge.js",
         "input_js": "mt_web_input.js", "storage_js": "mt_web_storage.js",
+        "audio_js": "mt_web_audio.js", "audio_worklet_js": "mt_web_audio_worklet.js",
         "app_js": "mt_web_app.js",
         "level_submit_symbol": "mt_web_level_submit",
         "runtime_symbol": "mt_web_runtime_init",
@@ -202,7 +209,8 @@ def main() -> int:
         chk.check("index.html" in paths and "mt_web.js" in paths and "mt_web.wasm" in paths,
                   "html/js/wasm в бандле")
         chk.check("mt_web_bridge.js" in paths, "JS-мост в бандле")
-        for js in ("mt_web_input.js", "mt_web_storage.js", "mt_web_app.js"):
+        for js in ("mt_web_input.js", "mt_web_storage.js", "mt_web_audio.js",
+                   "mt_web_audio_worklet.js", "mt_web_app.js"):
             chk.check(js in paths, f"{js} в бандле")
         chk.check("levels/race_ring/race_ring.mtlvl" in paths and
                   "levels/bando/bando.mtlvl" in paths and

@@ -476,6 +476,26 @@ ui_result ui_handle_key_press(struct ui_ctx *ctx, ui_state *st, ui_key key, uint
         }
         break;
     case UI_SCREEN_SETTINGS:
+        if (ctx->audio_screen) {
+            /* T-255: подэкран «Звук» (BACK возвращает на вкладку «Система»). */
+            if (key == UI_KEY_UP)
+                ui_focus_move(ctx, st, -1, tick);
+            else if (key == UI_KEY_DOWN)
+                ui_focus_move(ctx, st, 1, tick);
+            else if (key == UI_KEY_LEFT)
+                ui_audio_step(ctx, st, st->focus, -1, tick);
+            else if (key == UI_KEY_RIGHT)
+                ui_audio_step(ctx, st, st->focus, 1, tick);
+            else if (key == UI_KEY_CONFIRM)
+                ui_audio_activate(ctx, st, st->focus, tick);
+            else if (key == UI_KEY_PAGE_UP)
+                ui_focus_page(ctx, st, -1, tick);
+            else if (key == UI_KEY_PAGE_DOWN)
+                ui_focus_page(ctx, st, 1, tick);
+            else if (key == UI_KEY_BACK)
+                ui_audio_screen_close(ctx, st, tick);
+            break;
+        }
         if (ctx->control_screen) {
             /* T-219: подэкран «Профиль управления» (BACK возвращает на «Дрон/VTX»). */
             if (key == UI_KEY_UP)
