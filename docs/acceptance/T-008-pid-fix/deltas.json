@@ -1,0 +1,1264 @@
+{
+  "note": "baseline = T-224 offline profile / presets/control v1; candidate = SITL-verified offline profile (full flat format). 7R candidate file is unchanged baseline marked unconfirmed/no acceptable.",
+  "drones": {
+    "drone_3_cinewhoop": {
+      "changed": {
+        "dterm_lpf1_max_hz": {
+          "baseline": 150.0,
+          "candidate": 139.0,
+          "delta": -11.0
+        },
+        "tpa_rate_pct": {
+          "baseline": 28.0,
+          "candidate": 30.0,
+          "delta": 2.0
+        }
+      },
+      "all_key_params": {
+        "anti_gravity_cutoff_hz": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "anti_gravity_gain": {
+          "baseline": 36.0,
+          "candidate": 36.0,
+          "delta": 0.0
+        },
+        "anti_gravity_p_gain": {
+          "baseline": 36.0,
+          "candidate": 36.0,
+          "delta": 0.0
+        },
+        "d_min": {
+          "baseline": [
+            54.0,
+            58.0,
+            0.0
+          ],
+          "candidate": [
+            54.0,
+            58.0,
+            0.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "dterm_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_max_hz": {
+          "baseline": 150.0,
+          "candidate": 139.0,
+          "delta": -11.0
+        },
+        "dterm_lpf1_min_hz": {
+          "baseline": 80.0,
+          "candidate": 80.0,
+          "delta": 0.0
+        },
+        "dterm_lpf2_static_hz": {
+          "baseline": 150.0,
+          "candidate": 150.0,
+          "delta": 0.0
+        },
+        "ff_boost_pct": {
+          "baseline": 1.0,
+          "candidate": 1.0,
+          "delta": 0.0
+        },
+        "ff_jitter_pct": {
+          "baseline": 6.0,
+          "candidate": 6.0,
+          "delta": 0.0
+        },
+        "ff_max_rate_limit": {
+          "baseline": 90.0,
+          "candidate": 90.0,
+          "delta": 0.0
+        },
+        "ff_smooth_pct": {
+          "baseline": 42.0,
+          "candidate": 42.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_max_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_min_hz": {
+          "baseline": 250.0,
+          "candidate": 250.0,
+          "delta": 0.0
+        },
+        "gyro_lpf2_static_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "iterm_limit": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_relax": {
+          "baseline": "RP",
+          "candidate": "RP",
+          "delta": null
+        },
+        "iterm_relax_cutoff_hz": {
+          "baseline": 16.0,
+          "candidate": 16.0,
+          "delta": 0.0
+        },
+        "iterm_relax_type": {
+          "baseline": "SETPOINT",
+          "candidate": "SETPOINT",
+          "delta": null
+        },
+        "iterm_windup_pct": {
+          "baseline": 85.0,
+          "candidate": 85.0,
+          "delta": 0.0
+        },
+        "pid_d": {
+          "baseline": [
+            64.0,
+            70.0,
+            60.0
+          ],
+          "candidate": [
+            64.0,
+            70.0,
+            60.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_ff": {
+          "baseline": [
+            82.0,
+            86.0,
+            108.0
+          ],
+          "candidate": [
+            82.0,
+            86.0,
+            108.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_i": {
+          "baseline": [
+            60.0,
+            64.0,
+            14.0
+          ],
+          "candidate": [
+            60.0,
+            64.0,
+            14.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_p": {
+          "baseline": [
+            45.0,
+            48.0,
+            74.0
+          ],
+          "candidate": [
+            45.0,
+            48.0,
+            74.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_sum_limit": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "pid_sum_limit_yaw": {
+          "baseline": 450.0,
+          "candidate": 450.0,
+          "delta": 0.0
+        },
+        "profile_version": {
+          "baseline": "t212-round4-fc_parity",
+          "candidate": "t212-round4-fc_parity",
+          "delta": null
+        },
+        "rate_limit_dps": {
+          "baseline": 1998.0,
+          "candidate": 1998.0,
+          "delta": 0.0
+        },
+        "tpa_breakpoint_us": {
+          "baseline": 1350.0,
+          "candidate": 1350.0,
+          "delta": 0.0
+        },
+        "tpa_low_breakpoint_us": {
+          "baseline": 1050.0,
+          "candidate": 1050.0,
+          "delta": 0.0
+        },
+        "tpa_low_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "tpa_mode": {
+          "baseline": "D",
+          "candidate": "D",
+          "delta": null
+        },
+        "tpa_rate_pct": {
+          "baseline": 28.0,
+          "candidate": 30.0,
+          "delta": 2.0
+        },
+        "yaw_lpf_hz": {
+          "baseline": 180.0,
+          "candidate": 180.0,
+          "delta": 0.0
+        }
+      }
+    },
+    "drone_5_freestyle": {
+      "changed": {
+        "pid_i[0]": {
+          "baseline": 66.0,
+          "candidate": 56.0,
+          "delta": -10.0
+        },
+        "pid_i[1]": {
+          "baseline": 70.0,
+          "candidate": 60.0,
+          "delta": -10.0
+        },
+        "pid_i[2]": {
+          "baseline": 16.0,
+          "candidate": 14.0,
+          "delta": -2.0
+        },
+        "tpa_rate_pct": {
+          "baseline": 24.0,
+          "candidate": 25.0,
+          "delta": 1.0
+        }
+      },
+      "all_key_params": {
+        "anti_gravity_cutoff_hz": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "anti_gravity_gain": {
+          "baseline": 60.0,
+          "candidate": 60.0,
+          "delta": 0.0
+        },
+        "anti_gravity_p_gain": {
+          "baseline": 60.0,
+          "candidate": 60.0,
+          "delta": 0.0
+        },
+        "d_min": {
+          "baseline": [
+            42.0,
+            46.0,
+            0.0
+          ],
+          "candidate": [
+            42.0,
+            46.0,
+            0.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "dterm_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_max_hz": {
+          "baseline": 150.0,
+          "candidate": 150.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_min_hz": {
+          "baseline": 75.0,
+          "candidate": 75.0,
+          "delta": 0.0
+        },
+        "dterm_lpf2_static_hz": {
+          "baseline": 150.0,
+          "candidate": 150.0,
+          "delta": 0.0
+        },
+        "ff_boost_pct": {
+          "baseline": 6.0,
+          "candidate": 6.0,
+          "delta": 0.0
+        },
+        "ff_jitter_pct": {
+          "baseline": 8.0,
+          "candidate": 8.0,
+          "delta": 0.0
+        },
+        "ff_max_rate_limit": {
+          "baseline": 90.0,
+          "candidate": 90.0,
+          "delta": 0.0
+        },
+        "ff_smooth_pct": {
+          "baseline": 32.0,
+          "candidate": 32.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_max_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_min_hz": {
+          "baseline": 250.0,
+          "candidate": 250.0,
+          "delta": 0.0
+        },
+        "gyro_lpf2_static_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "iterm_limit": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_relax": {
+          "baseline": "RP",
+          "candidate": "RP",
+          "delta": null
+        },
+        "iterm_relax_cutoff_hz": {
+          "baseline": 16.0,
+          "candidate": 16.0,
+          "delta": 0.0
+        },
+        "iterm_relax_type": {
+          "baseline": "SETPOINT",
+          "candidate": "SETPOINT",
+          "delta": null
+        },
+        "iterm_windup_pct": {
+          "baseline": 85.0,
+          "candidate": 85.0,
+          "delta": 0.0
+        },
+        "pid_d": {
+          "baseline": [
+            50.0,
+            56.0,
+            54.0
+          ],
+          "candidate": [
+            50.0,
+            56.0,
+            54.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_ff": {
+          "baseline": [
+            104.0,
+            108.0,
+            120.0
+          ],
+          "candidate": [
+            104.0,
+            108.0,
+            120.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_i": {
+          "baseline": [
+            66.0,
+            70.0,
+            16.0
+          ],
+          "candidate": [
+            56.0,
+            60.0,
+            14.0
+          ],
+          "delta": [
+            -10.0,
+            -10.0,
+            -2.0
+          ]
+        },
+        "pid_p": {
+          "baseline": [
+            36.0,
+            38.0,
+            58.0
+          ],
+          "candidate": [
+            36.0,
+            38.0,
+            58.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_sum_limit": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "pid_sum_limit_yaw": {
+          "baseline": 450.0,
+          "candidate": 450.0,
+          "delta": 0.0
+        },
+        "profile_version": {
+          "baseline": "t212-round4-fc_parity",
+          "candidate": "t212-round4-fc_parity",
+          "delta": null
+        },
+        "rate_limit_dps": {
+          "baseline": 1998.0,
+          "candidate": 1998.0,
+          "delta": 0.0
+        },
+        "tpa_breakpoint_us": {
+          "baseline": 1350.0,
+          "candidate": 1350.0,
+          "delta": 0.0
+        },
+        "tpa_low_breakpoint_us": {
+          "baseline": 1050.0,
+          "candidate": 1050.0,
+          "delta": 0.0
+        },
+        "tpa_low_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "tpa_mode": {
+          "baseline": "D",
+          "candidate": "D",
+          "delta": null
+        },
+        "tpa_rate_pct": {
+          "baseline": 24.0,
+          "candidate": 25.0,
+          "delta": 1.0
+        },
+        "yaw_lpf_hz": {
+          "baseline": 160.0,
+          "candidate": 160.0,
+          "delta": 0.0
+        }
+      }
+    },
+    "drone_5_racing": {
+      "changed": {
+        "dterm_lpf1_max_hz": {
+          "baseline": 150.0,
+          "candidate": 135.0,
+          "delta": -15.0
+        },
+        "tpa_rate_pct": {
+          "baseline": 22.0,
+          "candidate": 24.0,
+          "delta": 2.0
+        }
+      },
+      "all_key_params": {
+        "anti_gravity_cutoff_hz": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "anti_gravity_gain": {
+          "baseline": 55.0,
+          "candidate": 55.0,
+          "delta": 0.0
+        },
+        "anti_gravity_p_gain": {
+          "baseline": 55.0,
+          "candidate": 55.0,
+          "delta": 0.0
+        },
+        "d_min": {
+          "baseline": [
+            48.0,
+            52.0,
+            0.0
+          ],
+          "candidate": [
+            48.0,
+            52.0,
+            0.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "dterm_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_max_hz": {
+          "baseline": 150.0,
+          "candidate": 135.0,
+          "delta": -15.0
+        },
+        "dterm_lpf1_min_hz": {
+          "baseline": 75.0,
+          "candidate": 75.0,
+          "delta": 0.0
+        },
+        "dterm_lpf2_static_hz": {
+          "baseline": 150.0,
+          "candidate": 150.0,
+          "delta": 0.0
+        },
+        "ff_boost_pct": {
+          "baseline": 4.0,
+          "candidate": 4.0,
+          "delta": 0.0
+        },
+        "ff_jitter_pct": {
+          "baseline": 8.0,
+          "candidate": 8.0,
+          "delta": 0.0
+        },
+        "ff_max_rate_limit": {
+          "baseline": 90.0,
+          "candidate": 90.0,
+          "delta": 0.0
+        },
+        "ff_smooth_pct": {
+          "baseline": 32.0,
+          "candidate": 32.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_max_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_min_hz": {
+          "baseline": 250.0,
+          "candidate": 250.0,
+          "delta": 0.0
+        },
+        "gyro_lpf2_static_hz": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "iterm_limit": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_relax": {
+          "baseline": "RP",
+          "candidate": "RP",
+          "delta": null
+        },
+        "iterm_relax_cutoff_hz": {
+          "baseline": 16.0,
+          "candidate": 16.0,
+          "delta": 0.0
+        },
+        "iterm_relax_type": {
+          "baseline": "SETPOINT",
+          "candidate": "SETPOINT",
+          "delta": null
+        },
+        "iterm_windup_pct": {
+          "baseline": 85.0,
+          "candidate": 85.0,
+          "delta": 0.0
+        },
+        "pid_d": {
+          "baseline": [
+            56.0,
+            62.0,
+            58.0
+          ],
+          "candidate": [
+            56.0,
+            62.0,
+            58.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_ff": {
+          "baseline": [
+            100.0,
+            104.0,
+            116.0
+          ],
+          "candidate": [
+            100.0,
+            104.0,
+            116.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_i": {
+          "baseline": [
+            62.0,
+            66.0,
+            14.0
+          ],
+          "candidate": [
+            62.0,
+            66.0,
+            14.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_p": {
+          "baseline": [
+            34.0,
+            36.0,
+            56.0
+          ],
+          "candidate": [
+            34.0,
+            36.0,
+            56.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_sum_limit": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "pid_sum_limit_yaw": {
+          "baseline": 450.0,
+          "candidate": 450.0,
+          "delta": 0.0
+        },
+        "profile_version": {
+          "baseline": "t212-round4-fc_parity",
+          "candidate": "t212-round4-fc_parity",
+          "delta": null
+        },
+        "rate_limit_dps": {
+          "baseline": 1998.0,
+          "candidate": 1998.0,
+          "delta": 0.0
+        },
+        "tpa_breakpoint_us": {
+          "baseline": 1350.0,
+          "candidate": 1350.0,
+          "delta": 0.0
+        },
+        "tpa_low_breakpoint_us": {
+          "baseline": 1050.0,
+          "candidate": 1050.0,
+          "delta": 0.0
+        },
+        "tpa_low_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "tpa_mode": {
+          "baseline": "D",
+          "candidate": "D",
+          "delta": null
+        },
+        "tpa_rate_pct": {
+          "baseline": 22.0,
+          "candidate": 24.0,
+          "delta": 2.0
+        },
+        "yaw_lpf_hz": {
+          "baseline": 160.0,
+          "candidate": 160.0,
+          "delta": 0.0
+        }
+      }
+    },
+    "drone_7_longrange": {
+      "changed": {
+        "pid_i[0]": {
+          "baseline": 90.0,
+          "candidate": 89.0,
+          "delta": -1.0
+        },
+        "pid_i[1]": {
+          "baseline": 95.0,
+          "candidate": 94.0,
+          "delta": -1.0
+        },
+        "pid_i[2]": {
+          "baseline": 18.0,
+          "candidate": 17.0,
+          "delta": -1.0
+        }
+      },
+      "all_key_params": {
+        "anti_gravity_cutoff_hz": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "anti_gravity_gain": {
+          "baseline": 65.0,
+          "candidate": 65.0,
+          "delta": 0.0
+        },
+        "anti_gravity_p_gain": {
+          "baseline": 65.0,
+          "candidate": 65.0,
+          "delta": 0.0
+        },
+        "d_min": {
+          "baseline": [
+            37.0,
+            42.0,
+            0.0
+          ],
+          "candidate": [
+            37.0,
+            42.0,
+            0.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "dterm_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_max_hz": {
+          "baseline": 140.0,
+          "candidate": 140.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_min_hz": {
+          "baseline": 70.0,
+          "candidate": 70.0,
+          "delta": 0.0
+        },
+        "dterm_lpf2_static_hz": {
+          "baseline": 140.0,
+          "candidate": 140.0,
+          "delta": 0.0
+        },
+        "ff_boost_pct": {
+          "baseline": 10.0,
+          "candidate": 10.0,
+          "delta": 0.0
+        },
+        "ff_jitter_pct": {
+          "baseline": 8.0,
+          "candidate": 8.0,
+          "delta": 0.0
+        },
+        "ff_max_rate_limit": {
+          "baseline": 90.0,
+          "candidate": 90.0,
+          "delta": 0.0
+        },
+        "ff_smooth_pct": {
+          "baseline": 30.0,
+          "candidate": 30.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_max_hz": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_min_hz": {
+          "baseline": 200.0,
+          "candidate": 200.0,
+          "delta": 0.0
+        },
+        "gyro_lpf2_static_hz": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_limit": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_relax": {
+          "baseline": "RP",
+          "candidate": "RP",
+          "delta": null
+        },
+        "iterm_relax_cutoff_hz": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "iterm_relax_type": {
+          "baseline": "SETPOINT",
+          "candidate": "SETPOINT",
+          "delta": null
+        },
+        "iterm_windup_pct": {
+          "baseline": 85.0,
+          "candidate": 85.0,
+          "delta": 0.0
+        },
+        "pid_d": {
+          "baseline": [
+            48.0,
+            52.0,
+            54.0
+          ],
+          "candidate": [
+            48.0,
+            52.0,
+            54.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_ff": {
+          "baseline": [
+            130.0,
+            135.0,
+            136.0
+          ],
+          "candidate": [
+            130.0,
+            135.0,
+            136.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_i": {
+          "baseline": [
+            90.0,
+            95.0,
+            18.0
+          ],
+          "candidate": [
+            89.0,
+            94.0,
+            17.0
+          ],
+          "delta": [
+            -1.0,
+            -1.0,
+            -1.0
+          ]
+        },
+        "pid_p": {
+          "baseline": [
+            50.0,
+            52.0,
+            78.0
+          ],
+          "candidate": [
+            50.0,
+            52.0,
+            78.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_sum_limit": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "pid_sum_limit_yaw": {
+          "baseline": 450.0,
+          "candidate": 450.0,
+          "delta": 0.0
+        },
+        "profile_version": {
+          "baseline": "t212-round4-fc_parity",
+          "candidate": "t212-round4-fc_parity",
+          "delta": null
+        },
+        "rate_limit_dps": {
+          "baseline": 1998.0,
+          "candidate": 1998.0,
+          "delta": 0.0
+        },
+        "tpa_breakpoint_us": {
+          "baseline": 1350.0,
+          "candidate": 1350.0,
+          "delta": 0.0
+        },
+        "tpa_low_breakpoint_us": {
+          "baseline": 1050.0,
+          "candidate": 1050.0,
+          "delta": 0.0
+        },
+        "tpa_low_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "tpa_mode": {
+          "baseline": "D",
+          "candidate": "D",
+          "delta": null
+        },
+        "tpa_rate_pct": {
+          "baseline": 32.0,
+          "candidate": 32.0,
+          "delta": 0.0
+        },
+        "yaw_lpf_hz": {
+          "baseline": 170.0,
+          "candidate": 170.0,
+          "delta": 0.0
+        }
+      }
+    },
+    "drone_7_racing": {
+      "changed": {},
+      "all_key_params": {
+        "anti_gravity_cutoff_hz": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "anti_gravity_gain": {
+          "baseline": 45.0,
+          "candidate": 45.0,
+          "delta": 0.0
+        },
+        "anti_gravity_p_gain": {
+          "baseline": 45.0,
+          "candidate": 45.0,
+          "delta": 0.0
+        },
+        "d_min": {
+          "baseline": [
+            42.0,
+            46.0,
+            0.0
+          ],
+          "candidate": [
+            42.0,
+            46.0,
+            0.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "dterm_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_max_hz": {
+          "baseline": 140.0,
+          "candidate": 140.0,
+          "delta": 0.0
+        },
+        "dterm_lpf1_min_hz": {
+          "baseline": 70.0,
+          "candidate": 70.0,
+          "delta": 0.0
+        },
+        "dterm_lpf2_static_hz": {
+          "baseline": 140.0,
+          "candidate": 140.0,
+          "delta": 0.0
+        },
+        "ff_boost_pct": {
+          "baseline": 4.0,
+          "candidate": 4.0,
+          "delta": 0.0
+        },
+        "ff_jitter_pct": {
+          "baseline": 9.0,
+          "candidate": 9.0,
+          "delta": 0.0
+        },
+        "ff_max_rate_limit": {
+          "baseline": 90.0,
+          "candidate": 90.0,
+          "delta": 0.0
+        },
+        "ff_smooth_pct": {
+          "baseline": 32.0,
+          "candidate": 32.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_dyn_expo": {
+          "baseline": 5.0,
+          "candidate": 5.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_max_hz": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "gyro_lpf1_min_hz": {
+          "baseline": 200.0,
+          "candidate": 200.0,
+          "delta": 0.0
+        },
+        "gyro_lpf2_static_hz": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_limit": {
+          "baseline": 400.0,
+          "candidate": 400.0,
+          "delta": 0.0
+        },
+        "iterm_relax": {
+          "baseline": "RP",
+          "candidate": "RP",
+          "delta": null
+        },
+        "iterm_relax_cutoff_hz": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "iterm_relax_type": {
+          "baseline": "SETPOINT",
+          "candidate": "SETPOINT",
+          "delta": null
+        },
+        "iterm_windup_pct": {
+          "baseline": 85.0,
+          "candidate": 85.0,
+          "delta": 0.0
+        },
+        "pid_d": {
+          "baseline": [
+            56.0,
+            60.0,
+            54.0
+          ],
+          "candidate": [
+            56.0,
+            60.0,
+            54.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_ff": {
+          "baseline": [
+            108.0,
+            112.0,
+            136.0
+          ],
+          "candidate": [
+            108.0,
+            112.0,
+            136.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_i": {
+          "baseline": [
+            78.0,
+            82.0,
+            18.0
+          ],
+          "candidate": [
+            78.0,
+            82.0,
+            18.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_p": {
+          "baseline": [
+            47.0,
+            49.0,
+            78.0
+          ],
+          "candidate": [
+            47.0,
+            49.0,
+            78.0
+          ],
+          "delta": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "pid_sum_limit": {
+          "baseline": 500.0,
+          "candidate": 500.0,
+          "delta": 0.0
+        },
+        "pid_sum_limit_yaw": {
+          "baseline": 450.0,
+          "candidate": 450.0,
+          "delta": 0.0
+        },
+        "profile_version": {
+          "baseline": "t212-round4-fc_parity",
+          "candidate": "t212-round4-fc_parity",
+          "delta": null
+        },
+        "rate_limit_dps": {
+          "baseline": 1998.0,
+          "candidate": 1998.0,
+          "delta": 0.0
+        },
+        "tpa_breakpoint_us": {
+          "baseline": 1350.0,
+          "candidate": 1350.0,
+          "delta": 0.0
+        },
+        "tpa_low_breakpoint_us": {
+          "baseline": 1050.0,
+          "candidate": 1050.0,
+          "delta": 0.0
+        },
+        "tpa_low_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "tpa_mode": {
+          "baseline": "D",
+          "candidate": "D",
+          "delta": null
+        },
+        "tpa_rate_pct": {
+          "baseline": 20.0,
+          "candidate": 20.0,
+          "delta": 0.0
+        },
+        "yaw_lpf_hz": {
+          "baseline": 170.0,
+          "candidate": 170.0,
+          "delta": 0.0
+        }
+      }
+    }
+  }
+}
