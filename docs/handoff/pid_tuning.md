@@ -260,3 +260,46 @@ worktree `C:\Temp\fpv-wt-pid-T225`. **Зона:** `tools/pid_tuning/*`, `tools/p
   offline-модели/мульти-оконная validation для устранения `holdout_j_worse` и hard-fail; полный
   провенанс meta (`role`, `profile_version`, `build_sha256`, `manifest.json`); T-003-pid-fix по
   телеметрии после дизарма.
+
+## T-005-pid-fix (pass 2, 2027-01-01) — модель v2.3, multi-window, калибровка по train
+
+**Ветка:** `task/T-005-pid-fix-tuning-pass2` (worktree `C:\Temp\fpv-wt-pid-T005`, база `pid-fix`
+`21e7b51`). **Отчёт:** `docs/acceptance/T-005-pid-fix.md`; артефакты:
+`docs/acceptance/T-005-pid-fix/{summary.json,deltas.json,deltas.md,candidates/,reports/}`,
+кандидаты также в `docs/acceptance/T-225-pid-fix/candidates_pass2/`.
+
+- **Модель/оценщик v2.3** (`pid_detectors_v2.3`, `pid_plant_v2.3`, `pid_offline_model_v2.3`,
+  `pid_logio_v2.2`):
+  - `evaluator.py`: калиброванные дефолты (`plant_alpha_scale=0.55`, `rate_damping_s=0.90`,
+    `noise_dps=0.07`, `dterm_gain=0.00040`, `feedforward_gain=0.049`); динамические gyro/dterm
+    LPF1 + вторые ступени LPF2; BF-формула dynamic cutoff; D_MIN после LPF2; `iterm_relax`
+    (RP/RPY/R/P/Y, cutoff, SETPOINT/GYRO); FF-сглаживание по `ff_smooth_pct`; калибруемый
+    `current_i_full_a`; `evaluate_profile_multi()` для списка окон с агрегацией `combine_metrics`.
+  - `pipeline.py`: детерминированный выбор до 3 непересекающихся активных окон
+    (`_pick_scenario_windows`, `scenario_windows=3`), multi-window для поиска, holdout,
+    обобщения и A/B (`_eval_profile`); `_calibrate_evaluator` по **train-only** логам
+    (current proxy p90 `ibat/mean_motor²`; регрессии `pid_d`/`pid_f`, fallback при недостатке
+    возбуждения); `calibration` и `validation_windows` в отчёте; `physically_limited` только без
+    hard-fail/mismatch/конфликтов; cfg deepcopy.
+  - `config.py`: `scenario_windows=3`, `current_i_full_a=0` (калибруется), `iterm_relax_rate_dps=150`,
+    `ff_smooth_tau_s=0.004`.
+- **Результаты 5 дронов (pass 2):** все **inconclusive** (P0/P1/P5 PASS, `model_log_mismatch=[]`,
+  `profile_header_check.matched=true`): 3" `j_improvement_insufficient` (J 7.60→7.489, −1.46 %,
+  holdout J 7.54, val/hold fails нет); 5F `hard_constraints_failed` (holdout `H8_peak_growth`
+  43.44→46.79) + `j_improvement_insufficient` (6.90→6.848); 7LR `hard_constraints_failed`
+  (holdout `H2_iterm_near_limit` 0.213; offline baseline holdout 0.228) + `j_improvement_insufficient`
+  (7.411→7.319); 5R `hard_constraints_failed` (holdout `H8_peak_growth` 229.68→243.90),
+  `holdout_j_worse` (7.60→7.92), `j_improvement_insufficient` (6.90→6.763, −1.98 %); 7R
+  `hard_constraints_failed` (holdout `H8_peak_growth` 241.97→248.72), `holdout_j_worse`
+  (6.90→14.01, артефакт нормировки pidsum), `j_improvement_insufficient` (7.60→7.507).
+  Пороги PASS не менялись, holdout в поиске/калибровке не использовался.
+- **5R A-001:** `yaw_lpf_hz` baseline/кандидат 160.0 (не меняется); кандидат меняет yaw
+  P2 56→64.4, D2 58→49.3, FF2 116→133.4, I2 14→12.6. Порог `r5_step_yaw_0.4` settle вернуть к
+  **560 мс** и проверить parity/re-fly в T-002-pid-fix; offline-совместимость не подтверждена.
+- **Проверки:** `tests/tooling/test_pid_tuning.py` → **178 checks, 0 fails** (добавлены v2.3
+  multi-window/калибровка/iterm_relax тесты; CLI JSON детерминизм при `PYTHONHASHSEED=1/987`
+  входит в набор); `scripts/check_mojibake.py --root .` OK; `git diff --check` OK. Сырые логи не
+  коммитились; C-код/`fc_parity`/пресеты не менялись.
+- **Открыто:** для PASS нужны устранение артефактов offline-модели (ложные PSD-пики/`iterm_near`
+  на holdout), робастная оптимизация по окнам/train и/или реальный BF SITL/re-fly; бюджет 40
+  оценок исчерпан; 3"/5R близки к порогу 2 %; интеграция кандидатов и A-001 — T-002-pid-fix.
