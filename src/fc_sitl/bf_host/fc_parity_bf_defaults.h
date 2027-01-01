@@ -31,14 +31,17 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         /* T-189: синхронно с fc_parity.c — BF CLI/PG cap 1998 dps. */
         p.rate_limit[i] = 1998.0f;
     }
-    /* T-212 round4 (5" 5F baseline): P 36/38/58, I 66/70/16, D 50/56/54,
-     * D_MIN 42/46/0, TPA 24%, FF 104/108/120, smooth 32 / jitter 8 / boost 6,
+    /* T-212 round4 + T-008-pid-fix (5" 5F baseline): P 36/38/58,
+     * I 56/60/16 (i_down15 roll/pitch 66/70→56/60; yaw I оставлен 16 — при 14
+     * e2e high-yaw post-release 0.3006 > 0.25, при 16 — 0.2357),
+     * D 50/56/54, D_MIN 42/46/0, TPA 25% (tpa_up1: 24→25),
+     * FF 104/108/120, smooth 32 / jitter 8 / boost 6,
      * AG 60/60, throttle_boost 2%. */
     p.pid_p[0] = 36.0f;
     p.pid_p[1] = 38.0f;
     p.pid_p[2] = 58.0f;
-    p.pid_i[0] = 66.0f;
-    p.pid_i[1] = 70.0f;
+    p.pid_i[0] = 56.0f;
+    p.pid_i[1] = 60.0f;
     p.pid_i[2] = 16.0f;
     p.pid_d[0] = 50.0f;
     p.pid_d[1] = 56.0f;
@@ -53,7 +56,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     p.iterm_relax_type = 0u;
     p.iterm_relax_cutoff_hz = 16.0f;
     p.tpa_mode = 0u;
-    p.tpa_rate_pct = 24.0f;
+    p.tpa_rate_pct = 25.0f; /* T-008-pid-fix: 5F TPA 24 -> 25 */
     p.tpa_breakpoint_us = 1350.0f;
     p.tpa_low_rate_pct = 20.0f;
     p.tpa_low_breakpoint_us = 1050.0f;
@@ -103,10 +106,10 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     /* T-191: per-class раскладка, синхронно с fc_parity_default_for_class(). */
     p.rate[2] = 70.0f; /* T-212 phys: 5" yaw rate 70 */
     if (class_id == FC_DRONE_CLASS_3IN) {
-        /* T-212 round4 3": P 45/48/74, I 60/64/14, D 64/70/60,
-         * D_MIN 54/58/0, FF 82/86/108, smooth 42/jitter 6/boost 1,
-         * TPA 28%, AG 36/36, yaw LPF 180, dterm 80/150/150, relax 16,
-         * throttle_boost 1%. */
+        /* T-212 round4 + T-008-pid-fix 3": P 45/48/74, I 60/64/14,
+         * D 64/70/60, D_MIN 54/58/0, FF 82/86/108, smooth 42/jitter 6/boost 1,
+         * TPA 30% (tpa_up2_dterm_down7p5: 28→30; dterm 150→139), AG 36/36,
+         * yaw LPF 180, dterm 80/139/150, relax 16, throttle_boost 1%. */
         p.rate[0] = 60.0f;
         p.rate[1] = 60.0f;
         p.rate[2] = 62.0f;
@@ -125,7 +128,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.d_min[0] = 54.0f;
         p.d_min[1] = 58.0f;
         p.d_min[2] = 0.0f;
-        p.tpa_rate_pct = 28.0f;
+        p.tpa_rate_pct = 30.0f;
         p.tpa_breakpoint_us = 1350.0f;
         p.anti_gravity_gain = 36.0f;
         p.anti_gravity_p_gain = 36.0f;
@@ -134,7 +137,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.gyro_lpf_max_hz = 500.0f;
         p.gyro_lpf2_hz = 500.0f;
         p.dterm_lpf_min_hz = 80.0f;
-        p.dterm_lpf_max_hz = 150.0f;
+        p.dterm_lpf_max_hz = 139.0f;
         p.dterm_lpf2_hz = 150.0f;
         p.feedforward_smooth_pct = 42.0f;
         p.feedforward_jitter = 6.0f;
@@ -142,15 +145,20 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.iterm_relax_cutoff_hz = 16.0f;
         p.throttle_boost_pct = 1.0f;
     } else if (class_id == FC_DRONE_CLASS_5IN_RACING) {
-        /* T-212 round4 private 5" Racing override: P 34/36/56, I 62/66/14,
-         * D 56/62/58, D_MIN 48/52/0, FF 100/104/116, smooth 32/jitter 8/boost 4,
-         * TPA 22%, AG 55/55, throttle_boost 1%; rates/LPF/relax как у 5". */
+        /* T-212 round4 + T-008-pid-fix private 5" Racing override:
+         * P 34/36/60 (yaw P 56→60), I 62/66/16 (yaw I 14→16 — A-001:
+         * r5_step_yaw_0.4 settle 592.5→544.1 мс при пороге 560 мс,
+         * overshoot 18.5→20.7%, rms 0.0361→0.0234, r5_yaw_high_1.0 settle
+         * 734.3→685.8 мс), D 56/62/58, D_MIN 48/52/0,
+         * FF 100/104/116, smooth 32/jitter 8/boost 4, TPA 24%,
+         * dterm LPF max 135 (tpa_up2_dterm_down10: 22→24, 150→135),
+         * AG 55/55, throttle_boost 1%; rates/relax как у 5". */
         p.pid_p[0] = 34.0f;
         p.pid_p[1] = 36.0f;
-        p.pid_p[2] = 56.0f;
+        p.pid_p[2] = 60.0f;
         p.pid_i[0] = 62.0f;
         p.pid_i[1] = 66.0f;
-        p.pid_i[2] = 14.0f;
+        p.pid_i[2] = 16.0f;
         p.pid_d[0] = 56.0f;
         p.pid_d[1] = 62.0f;
         p.pid_d[2] = 58.0f;
@@ -160,23 +168,25 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.d_min[0] = 48.0f;
         p.d_min[1] = 52.0f;
         p.d_min[2] = 0.0f;
-        p.tpa_rate_pct = 22.0f;
+        p.tpa_rate_pct = 24.0f;
+        p.dterm_lpf_max_hz = 135.0f;
         p.anti_gravity_gain = 55.0f;
         p.anti_gravity_p_gain = 55.0f;
         p.feedforward_boost = 4.0f;
         p.throttle_boost_pct = 1.0f;
     } else if (class_id == FC_DRONE_CLASS_7IN || class_id == FC_DRONE_CLASS_7IN_RACING) {
-        /* T-212 round4 baseline 7" (7LR): TPA 32%, AG 65/65, D_MIN 37/42/0,
-         * FF boost 10; roll/pitch/rates/фильтры без изменений, yaw 78/18/54/136. */
+        /* T-212 round4 + T-008-pid-fix baseline 7" (7LR): I 89/94/17 (i_down1:
+         * 90/95/18→89/94/17); TPA 32%, AG 65/65, D_MIN 37/42/0, FF boost 10;
+         * roll/pitch/rates/фильтры без изменений, yaw 78/17/54/136. */
         p.rate[0] = 55.0f;
         p.rate[1] = 55.0f;
         p.rate[2] = 65.0f;
         p.pid_p[0] = 50.0f;
         p.pid_p[1] = 52.0f;
         p.pid_p[2] = 78.0f;
-        p.pid_i[0] = 90.0f;
-        p.pid_i[1] = 95.0f;
-        p.pid_i[2] = 18.0f;
+        p.pid_i[0] = 89.0f;
+        p.pid_i[1] = 94.0f;
+        p.pid_i[2] = 17.0f;
         p.pid_d[0] = 48.0f;
         p.pid_d[1] = 52.0f;
         p.pid_d[2] = 54.0f;
@@ -202,15 +212,17 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.feedforward_boost = 10.0f;
         p.iterm_relax_cutoff_hz = 20.0f;
         if (class_id == FC_DRONE_CLASS_7IN_RACING) {
-            /* T-212 round4 per-preset override 7" Racing (итог): P 47/49
-             * и D_MIN 42/46 (компромисс по Level A full comparator r7_sine,
-             * цель P 45/47 и D_MIN 48/52 отклонена), I 78/82, D 56/60,
-             * FF 108/112, smooth 32/jitter 9/boost 4, TPA 20%, AG 45/45;
-             * yaw/rates/LPF без изменений. */
+            /* T-212 round4 per-preset override 7" Racing (итог; T-008-pid-fix
+             * baseline без изменений): P 47/49 и D_MIN 42/46 (компромисс по
+             * Level A full comparator r7_sine, цель P 45/47 и D_MIN 48/52
+             * отклонена), I 78/82/18 (yaw I 18 — baseline 7R, не наследует
+             * 7LR i_down1), D 56/60, FF 108/112, smooth 32/jitter 9/boost 4,
+             * TPA 20%, AG 45/45; yaw/rates/LPF без изменений. */
             p.pid_p[0] = 47.0f;
             p.pid_p[1] = 49.0f;
             p.pid_i[0] = 78.0f;
             p.pid_i[1] = 82.0f;
+            p.pid_i[2] = 18.0f;
             p.pid_d[0] = 56.0f;
             p.pid_d[1] = 60.0f;
             p.pid_ff[0] = 108.0f;
