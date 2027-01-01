@@ -1,0 +1,412 @@
+{
+  "all_pass": true,
+  "file_count": 12,
+  "files": [
+    {
+      "file": "01_flight_5in_freestyle_hover.wav",
+      "duration_s": 3.0,
+      "frames": 144000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -13.97,
+      "sha256": "4d75094f4c9e7defe2ceae389762125ac61df39130681ecc987996984eb3edf1",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "02_flight_5in_freestyle_throttle_sweep.wav",
+      "duration_s": 4.0,
+      "frames": 192000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -18.9,
+      "sha256": "ffd3b0d91a22d90803a2bffea1e8fa7f3f8766df08cbc0763cc644876476a8ba",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "03_flight_3in_cinewhoop_hover.wav",
+      "duration_s": 3.0,
+      "frames": 144000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -14.67,
+      "sha256": "687ed930bed4ee2461d12092a872909945fb9320020faa6bcd47bc20128437d1",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "04_flight_7in_longrange_hover.wav",
+      "duration_s": 3.0,
+      "frames": 144000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -15.26,
+      "sha256": "4f73a6f4609f0d73dd47ac48f517dddfa0936d86d44ec736ddcae1fe1e5f6bfe",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "05_blades_2_30000rpm.wav",
+      "duration_s": 2.0,
+      "frames": 96000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -11.32,
+      "sha256": "3e9e99bb75b6efd7379719a701f90c38204406fd5283e64d238ae9457d4ef8aa",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "06_blades_3_30000rpm.wav",
+      "duration_s": 2.0,
+      "frames": 96000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -12.77,
+      "sha256": "6e9ca886b87f3e1cc910ad19413f05410831b5393c8964b183470d255dc53b5c",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "07_blades_4_30000rpm.wav",
+      "duration_s": 2.0,
+      "frames": 96000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -13.33,
+      "sha256": "09028cbc97ecaaa71ed291bf7e4448d583cb992558e8c7cdea1106ee6a475f16",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "duration_s": 2.4,
+      "frames": 115200,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -14.64,
+      "sha256": "663e9b39332627ad27c6162e4df8ebb8fad27ef87b0bfbd373d220be465bbbf0",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "duration_s": 2.0,
+      "frames": 96000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -15.37,
+      "sha256": "164514fdd4990a74ca3af9d706b382ced2e61eed5308c0be03f6478a82124409",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "10_layers_aero_vs_bldc_5in_hover.wav",
+      "duration_s": 3.97,
+      "frames": 190560,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -16.44,
+      "sha256": "910865f73cf7dbc596e8fcd215fa65e7f67929cedcb07091730b8acca7d71a2e",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "11_postfx_demo_before.wav",
+      "duration_s": 3.0,
+      "frames": 144000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -24.98,
+      "sha256": "92acbc83c5784a3667d1d61a49dab084f669e4ae2a2f72eecac52dcd28991a8d",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    },
+    {
+      "file": "12_postfx_demo_after.wav",
+      "duration_s": 3.0,
+      "frames": 144000,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -23.67,
+      "sha256": "8bdf5be0fb1a5ce9f712a5666a66e1a488dcac373766d852c37e991e399dd32e",
+      "checks": {
+        "exists": true,
+        "sr_48000": true,
+        "bits_16": true,
+        "mono": true,
+        "duration_2_6": true,
+        "peak_le_minus1": true,
+        "frames_match": true,
+        "sha_match": true,
+        "peak_match": true
+      },
+      "ok": true
+    }
+  ],
+  "tone_checks": [
+    {
+      "file": "01_flight_5in_freestyle_hover.wav",
+      "label": "BPF",
+      "expected_hz": 536.75,
+      "measured_hz": 537.23,
+      "error_pct": 0.09,
+      "ok": true
+    },
+    {
+      "file": "03_flight_3in_cinewhoop_hover.wav",
+      "label": "BPF",
+      "expected_hz": 1134.65,
+      "measured_hz": 1139.28,
+      "error_pct": 0.408,
+      "ok": true
+    },
+    {
+      "file": "04_flight_7in_longrange_hover.wav",
+      "label": "BPF",
+      "expected_hz": 365.25,
+      "measured_hz": 365.11,
+      "error_pct": 0.038,
+      "ok": true
+    },
+    {
+      "file": "05_blades_2_30000rpm.wav",
+      "label": "BPF",
+      "expected_hz": 1000.0,
+      "measured_hz": 1000.12,
+      "error_pct": 0.012,
+      "ok": true
+    },
+    {
+      "file": "06_blades_3_30000rpm.wav",
+      "label": "BPF",
+      "expected_hz": 1500.0,
+      "measured_hz": 1500.0,
+      "error_pct": 0.0,
+      "ok": true
+    },
+    {
+      "file": "07_blades_4_30000rpm.wav",
+      "label": "BPF",
+      "expected_hz": 2000.0,
+      "measured_hz": 1999.88,
+      "error_pct": 0.006,
+      "ok": true
+    },
+    {
+      "file": "10_layers_aero_vs_bldc_5in_hover.wav",
+      "label": "BPF",
+      "expected_hz": 536.75,
+      "measured_hz": 538.33,
+      "error_pct": 0.294,
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "label": "f1",
+      "t_s": 0.2,
+      "expected_hz": 835.6,
+      "measured_hz": 837.89,
+      "error_pct": 0.274,
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "label": "f2",
+      "t_s": 0.3736,
+      "expected_hz": 972.0,
+      "measured_hz": 972.66,
+      "error_pct": 0.068,
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "label": "f3",
+      "t_s": 0.5476,
+      "expected_hz": 1107.5,
+      "measured_hz": 1107.42,
+      "error_pct": 0.007,
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "label": "f1_sig",
+      "t_s": 1.0902,
+      "expected_hz": 835.6,
+      "measured_hz": 837.89,
+      "error_pct": 0.274,
+      "ok": true
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "label": "f4_arm",
+      "t_s": 1.721,
+      "expected_hz": 1220.9,
+      "measured_hz": 1218.75,
+      "error_pct": 0.176,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.1,
+      "expected_hz": 492.4,
+      "measured_hz": 492.19,
+      "error_pct": 0.043,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.2186,
+      "expected_hz": 661.5,
+      "measured_hz": 662.11,
+      "error_pct": 0.092,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.3359,
+      "expected_hz": 492.4,
+      "measured_hz": 492.19,
+      "error_pct": 0.043,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.4545,
+      "expected_hz": 733.5,
+      "measured_hz": 732.42,
+      "error_pct": 0.147,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.7719,
+      "expected_hz": 661.5,
+      "measured_hz": 662.11,
+      "error_pct": 0.092,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 0.8762,
+      "expected_hz": 983.0,
+      "measured_hz": 981.45,
+      "error_pct": 0.158,
+      "ok": true
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "label": "melody",
+      "t_s": 1.0878,
+      "expected_hz": 983.0,
+      "measured_hz": 984.38,
+      "error_pct": 0.14,
+      "ok": true
+    }
+  ]
+}

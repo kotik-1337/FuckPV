@@ -168,19 +168,36 @@ def mix_quad(rpm_list, blades=3, D=0.12954, pole_pairs=7, pwm_khz=48,
 
 
 # --------------------------------------------------------------------------
-# Startup beeps
+# Startup beeps (pitch-calibrated 2027-01-01; see report §5.4)
 # --------------------------------------------------------------------------
-def blheli_s_tone(temp3, temp4, clock_hz=24.5e6, beep_strength=40):
-    """Estimate beep tone from BLHeli_S.asm beep_f1..f4 (see report §5.4).
+# Root cause of the earlier pitch error: the first prototype assumed 2 SYSCLK
+# per DJNZ loop iteration. On EFM8 (CIP-51) the actual loop timing is ~4 SYSCLK
+# per DJNZ ACC/self-loop iteration and the startup/arming beeps run at 24.5 MHz
+# (HFOSC0).  For Bluejay the ecosystem parser (bird-sanctuary/bluejay-rtttl-parse)
+# provides the calibrated formula
+#     f = 1e6 / (24.72 * Temp3 + 399.3)  [Hz]
+# which matches the default RTTTL melody notes B4/E5/F#5/B5 (~492.4/661.5/
+# 733.5/983.0 Hz) and RTTTL note/pause durations (burst = 399.3 us).
+BLUEJAY_TONE_SLOPE_US = 24.72
+BLUEJAY_TONE_INTERCEPT_US = 399.3
+BLHELI_BURST_US = 399.3
 
-    Assumptions: CIP-51 djnz Rn,$ = 2 SYSCLK; fixed overhead ~16 clocks;
-    clock 24.5 MHz (BLHeli_S.asm header: exact clock 24.5/49.0 MHz).
+
+def blheli_s_tone(temp3, temp4, clock_hz=24.5e6, beep_strength=40):
+    """BLHeli_S beep_f1..f4 frequency/duration from BLHeli_S.asm.
+
+    Burst (beep_onoff, 2 phases, four 256-iteration ACC loops, Beep_Strength
+    and 150 loops) is the same code as Bluejay: ~399.3 us at 24.5 MHz
+    (calibrated via the Bluejay RTTTL formula).  BLHeli_S beep_off loops on
+    ACC: Temp3 iterations in the first pass and 256 iterations in each of the
+    following Temp3-1 passes (DJNZ ACC ~= 4 SYSCLK per iteration).  This is an
+    estimate: uncertainty ~2-3 % (oscillator tolerance) + instruction timing,
+    hardware recording still pending.
     """
-    burst = 2 * (4 * 512 + beep_strength * 2 + 150 * 2 + 20)
-    off = temp3 * 2 + max(temp3 - 1, 0) * 512
-    period = burst + off
-    freq = clock_hz / period
-    dur = temp4 * period / clock_hz
+    acc_iter = temp3 + max(temp3 - 1, 0) * 256
+    period_us = BLHELI_BURST_US + acc_iter * (4.0 * 1e6 / clock_hz)
+    freq = 1e6 / period_us
+    dur = temp4 * period_us / 1e6
     return freq, dur
 
 
@@ -189,13 +206,14 @@ BLHELI_F = {
 }
 
 
-def bluejay_tone(temp3, pulses, clock_hz=24.0e6, beep_strength=40):
-    """Estimate Bluejay tone from Fx.asm beep (beep_off: 200*2 clocks/iter)."""
-    burst = 2 * (4 * 512 + beep_strength * 2 + 150 * 2 + 20)
-    off = temp3 * (200 * 2 + 2)
-    period = burst + off
-    freq = clock_hz / period
-    dur = pulses * period / clock_hz
+def bluejay_tone(temp3, pulses, clock_hz=24.5e6, beep_strength=40):
+    """Bluejay tone from calibrated Bluejay ecosystem formula (24.5 MHz).
+
+    f = 1e6 / (24.72*Temp3 + 399.3) Hz; the period already includes the burst.
+    """
+    period_us = BLUEJAY_TONE_SLOPE_US * temp3 + BLUEJAY_TONE_INTERCEPT_US
+    freq = 1e6 / period_us
+    dur = pulses * period_us / 1e6
     return freq, dur
 
 

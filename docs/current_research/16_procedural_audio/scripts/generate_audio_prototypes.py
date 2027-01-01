@@ -207,7 +207,108 @@ WARNING = ("Сгенерированные аудио-прототипы — и�
            "железу. Во время реализации НЕЛЬЗЯ брать их за единственный источник истины: "
            "источник истины — физическая модель/телеметрия RPM/нагрузки, реальные записи/измерения, "
            "пресеты и тесты/калибровка. Прототипы нужны для прослушивания и качественной сверки "
-           "направления звука и не являются эталонными записями.")
+           "направления звука и не являются эталонными записями. Реальной записи стартовых писков "
+           "ESC всё ещё нет: питч Bluejay откалиброван по формуле bird-sanctuary/bluejay-rtttl-parse, "
+           "питч BLHeli_S — расчёт по таймингам CIP-51 (нужна запись на железе).")
+
+
+# --------------------------------------------------------------------------
+# Lightweight deterministic post-processing chain (research illustration)
+# --------------------------------------------------------------------------
+def _rbj_params(kind, f0, gain_db=0.0, q=0.7071, sr=SR):
+    w0 = 2.0 * math.pi * f0 / sr
+    cw = math.cos(w0)
+    sw = math.sin(w0)
+    alpha = sw / (2.0 * q)
+    A = 10.0 ** (gain_db / 40.0)
+    if kind == 'hpf':
+        b0 = (1.0 + cw) / 2.0
+        b1 = -(1.0 + cw)
+        b2 = (1.0 + cw) / 2.0
+        a0 = 1.0 + alpha
+        a1 = -2.0 * cw
+        a2 = 1.0 - alpha
+    elif kind == 'low_shelf':
+        s = 0.7071
+        alpha = sw / 2.0 * math.sqrt((A + 1.0 / A) * (1.0 / s - 1.0) + 2.0)
+        sq = math.sqrt(A)
+        b0 = A * ((A + 1.0) - (A - 1.0) * cw + 2.0 * sq * alpha)
+        b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * cw)
+        b2 = A * ((A + 1.0) - (A - 1.0) * cw - 2.0 * sq * alpha)
+        a0 = (A + 1.0) + (A - 1.0) * cw + 2.0 * sq * alpha
+        a1 = -2.0 * ((A - 1.0) + (A + 1.0) * cw)
+        a2 = (A + 1.0) + (A - 1.0) * cw - 2.0 * sq * alpha
+    elif kind == 'high_shelf':
+        s = 0.7071
+        alpha = sw / 2.0 * math.sqrt((A + 1.0 / A) * (1.0 / s - 1.0) + 2.0)
+        sq = math.sqrt(A)
+        b0 = A * ((A + 1.0) + (A - 1.0) * cw + 2.0 * sq * alpha)
+        b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cw)
+        b2 = A * ((A + 1.0) + (A - 1.0) * cw - 2.0 * sq * alpha)
+        a0 = (A + 1.0) - (A - 1.0) * cw + 2.0 * sq * alpha
+        a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cw)
+        a2 = (A + 1.0) - (A - 1.0) * cw - 2.0 * sq * alpha
+    else:  # peaking
+        b0 = 1.0 + alpha * A
+        b1 = -2.0 * cw
+        b2 = 1.0 - alpha * A
+        a0 = 1.0 + alpha / A
+        a1 = -2.0 * cw
+        a2 = 1.0 - alpha / A
+    return (b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
+
+
+def _biquad(x, coeffs):
+    b0, b1, b2, a1, a2 = coeffs
+    y = np.empty_like(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i in range(len(x)):
+        xi = float(x[i])
+        yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2 = x1
+        x1 = xi
+        y2 = y1
+        y1 = yi
+        y[i] = yi
+    return y
+
+
+def _compressor(x, threshold_db=-18.0, ratio=2.0, attack_ms=5.0, release_ms=80.0, makeup_db=0.0):
+    thr = 10.0 ** (threshold_db / 20.0)
+    att = math.exp(-1.0 / (attack_ms * 1e-3 * SR))
+    rel = math.exp(-1.0 / (release_ms * 1e-3 * SR))
+    makeup = 10.0 ** (makeup_db / 20.0)
+    env = 0.0
+    y = np.empty_like(x)
+    for i in range(len(x)):
+        xi = float(x[i])
+        a = abs(xi)
+        env = (att * env + (1.0 - att) * a) if a > env else (rel * env + (1.0 - rel) * a)
+        if env > thr:
+            target = (thr + (env - thr) / ratio) / env
+        else:
+            target = 1.0
+        y[i] = xi * target * makeup
+    return y
+
+
+def postfx_chain(x):
+    """Illustrative deterministic post-processing chain (research prototype).
+
+    HPF 25 Hz -> low shelf +2 dB @120 Hz -> peak +1.5 dB @1.2 kHz Q=0.9 ->
+    high shelf -3 dB @6 kHz -> gentle tanh saturation (drive 1.15) ->
+    compressor -18 dBFS 2:1 (attack 5 ms, release 80 ms) ->
+    soft limiter ceiling -1.0 dBFS (tanh).  Not a calibrated mastering chain.
+    """
+    y = _biquad(np.asarray(x, dtype=np.float64), _rbj_params('hpf', 25.0))
+    y = _biquad(y, _rbj_params('low_shelf', 120.0, gain_db=2.0))
+    y = _biquad(y, _rbj_params('peaking', 1200.0, gain_db=1.5, q=0.9))
+    y = _biquad(y, _rbj_params('high_shelf', 6000.0, gain_db=-3.0))
+    y = np.tanh(1.15 * y) / 1.15
+    y = _compressor(y, threshold_db=-18.0, ratio=2.0, attack_ms=5.0, release_ms=80.0)
+    ceiling = 10.0 ** (-1.0 / 20.0)
+    y = ceiling * np.tanh(y / ceiling)
+    return y
 
 
 def main():
@@ -321,35 +422,36 @@ def main():
             ['aero_tonal', 'aero_broadband', 'bldc', 'esc_alias'],
             notes='BPF ≈ %.0f Гц (f_bp = B·f_m); 1 ротор для чистого сравнения тембра и гармоник.' % (500.0 * blades))
 
-    # 08: BLHeli_S startup sequence (calculated from asm)
+    # 08: BLHeli_S startup sequence (source-derived timing, pitch-calibrated)
     plan, total = ps.beep_plan_blheli_s()
     y = ps.synth_beep_sequence(plan, total)
-    target_len = int(round(2.0 * SR))
-    if len(y) < target_len:
-        y = np.concatenate([y, np.zeros(target_len - len(y))])
+    target_len_08 = int(round(max(2.0, math.ceil(total * 10.0) / 10.0) * SR))
+    if len(y) < target_len_08:
+        y = np.concatenate([y, np.zeros(target_len_08 - len(y))])
     else:
-        y = y[:target_len]
+        y = y[:target_len_08]
     add('08_esc_blheli_s_startup.wav',
         'Стартовые писки BLHeli_S при подключении аккумулятора: f1→f2→f3, 3×f1 (сигнал), 3×f4 (arm), 4 ESC',
-        y, 'BLHeli_S rev16.7-класс (расчёт по asm)', 'ротор не вращается', '0 (armed)', 0,
+        y, 'BLHeli_S rev16.7-класс (расчёт по asm, 24.5 МГц)', 'ротор не вращается', '0 (armed)', 0,
         ['esc_startup_beeps'],
-        notes='Частоты/длительности — расчёт по BLHeli_S.asm (1670.8/1943.2/2214.0/2440.7 Гц), не запись реального ESC; 4 ESC с расстройкой ±0.3–0.7 %.',
+        notes='Питч исправлен 2027-01-01: f1/f2/f3/f4 = 835.6/972.0/1107.4/1220.9 Гц (было 1670.8/1943.2/2214.0/2440.7); длительности 143.6/144.0/162.5/163.8 мс; расчёт по BLHeli_S.asm + таймингам CIP-51 (24.5 МГц), не запись реального ESC; 4 ESC с расстройкой ±0.3–0.7 %.',
         extra={'beep_plan_segments': [
             {'t_s': round(t, 4), 'freq_hz': round(f, 1), 'dur_ms': round(d * 1000.0, 1), 'tag': tag}
             for (t, f, d, tag) in plan]})
 
-    # 09: Bluejay default startup melody (calculated from asm)
+    # 09: Bluejay default startup melody (calibrated Bluejay RTTTL formula)
     plan2, total2 = ps.beep_plan_bluejay()
     y2 = ps.synth_beep_sequence(plan2, total2)
+    target_len = int(round(2.0 * SR))
     if len(y2) < target_len:
         y2 = np.concatenate([y2, np.zeros(target_len - len(y2))])
     else:
         y2 = y2[:target_len]
     add('09_esc_bluejay_startup.wav',
         'Стартовая мелодия Bluejay (по умолчанию) при подключении аккумулятора, 4 ESC с расстройкой',
-        y2, 'Bluejay 0.21.x-класс (расчёт по asm)', 'ротор не вращается', '0 (armed)', 0,
+        y2, 'Bluejay 0.21.x-класс (расчёт по asm, 24.5 МГц)', 'ротор не вращается', '0 (armed)', 0,
         ['esc_startup_melody'],
-        notes='Мелодия из 6 нот (764/1044/764/1167/1044/1606 Гц, ≈0.82 с) — расчёт по Eep_Pgm_Beep_Melody/Fx.asm, не запись реального ESC.',
+        notes='Питч исправлен 2027-01-01 по формуле bluejay-rtttl-parse: B4/E5/B4/F#5/E5/B5/B5 = 492.4/661.5/492.4/733.5/661.5/983.0/983.0 Гц (было 763.7/1044.1/1166.5/1605.8); длительности ≈105.6/104.3/105.6/106.3/104.3/211.6/52.9 мс (паузы 13/211 мс), мелодия ≈1.04 с; не запись реального ESC.',
         extra={'beep_plan_segments': [
             {'t_s': round(t, 4), 'freq_hz': round(f, 1), 'dur_ms': round(d * 1000.0, 1), 'tag': tag}
             for (t, f, d, tag) in plan2]})
@@ -374,6 +476,43 @@ def main():
         '0.5', 3,
         ['aero_tonal', 'aero_broadband'] + ['bldc', 'esc_alias'],
         notes='Кроссфейд 30 мс в середине; демонстрирует раздельно аэродинамический и электрический вклады; уровни не калиброваны.')
+
+    # 11/12: illustrative post-processing before/after demo (3.0 s, 5" hover + beep + impact)
+    demo_dur = 3.0
+    base = mix_quad_var(demo_dur, constant(10735.0), constant(0.38), blades=3, D=0.12954,
+                        pole_pairs=7, pwm_khz=48, airspeed_fn=constant(2.0), seed0=1631,
+                        include_aero=True, include_bldc=True, include_broadband=True,
+                        include_wind=True)
+    # short Bluejay f1 beep (4 ESC) at 0.7 s
+    f_short, d_short = ps.bluejay_tone(66, 30)
+    beep_seg = ps.tone_wave(f_short, d_short, amp=0.22)
+    for k, (det, st) in enumerate(zip((0.996, 1.000, 1.005, 0.998), (0.0, 0.003, 0.006, 0.009))):
+        seg = ps.tone_wave(f_short * det, d_short, amp=0.20)
+        ps.place(base, seg, 0.70 + st)
+    # synthetic impact thump at 1.7 s (illustrative only, not a calibrated crash model)
+    n_imp = int(0.18 * SR)
+    t_imp = np.arange(n_imp) / SR
+    rng_noise = ps.shaped_noise(n_imp, 777, lambda f: 1.0 / (1.0 + (f / 900.0) ** 2))
+    imp = (0.55 * np.exp(-t_imp / 0.035) * np.sin(2.0 * math.pi * 92.0 * t_imp)
+           + 0.25 * np.exp(-t_imp / 0.025) * rng_noise)
+    ps.place(base, imp, 1.70)
+    fade_edges(base, 15.0)
+    # scale for processing (peak -3 dBFS), run chain, then files are normalized to -1.5 dBFS
+    scale = 10.0 ** (-3.0 / 20.0) / max(float(np.max(np.abs(base))), 1e-9)
+    before = base * scale
+    after = postfx_chain(before)
+    add('11_postfx_demo_before.wav',
+        'Демо постобработки «до»: 5" висение + короткий Bluejay-бип (0.7 с) + синтетический удар (1.7 с), без постобработки',
+        before, '5" freestyle (D=0.12954 м, 14P, Bluejay 48 кГц)',
+        '10 735 об/мин (фиксировано)', '0.38', 3,
+        ['aero_tonal', 'aero_broadband', 'bldc', 'esc_alias', 'wind', 'startup_beep', 'impact_synthetic'],
+        notes='Иллюстрация постобработки: вход масштабирован к peak −3 dBFS; файл нормализован к peak −1.5 dBFS; удар — синтетический thump, не модель краша.')
+    add('12_postfx_demo_after.wav',
+        'Демо постобработки «после»: та же смесь через HPF 25 Гц, low shelf +2 дБ @120 Гц, peak +1.5 дБ @1.2 кГц, high shelf −3 дБ @6 кГц, tanh 1.15, компрессор −18 дБ 2:1 (5/80 мс), soft limiter −1.0 dBFS',
+        after, '5" freestyle (D=0.12954 м, 14P, Bluejay 48 кГц)',
+        '10 735 об/мин (фиксировано)', '0.38', 3,
+        ['aero_tonal', 'aero_broadband', 'bldc', 'esc_alias', 'wind', 'startup_beep', 'impact_synthetic', 'postfx_chain'],
+        notes='Иллюстрация цепочки постобработки; уровни нормализованы к peak −1.5 dBFS для A/B-прослушивания; параметры не откалиброваны по железу.')
 
     manifest = dict(
         format_version=1,
