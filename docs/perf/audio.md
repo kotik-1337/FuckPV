@@ -127,3 +127,38 @@ ctest --test-dir build/windows-clangcl -R audio_post_unit --output-on-failure
 (полный `as_render` ~0.55–0.72 %) и ~1.2 % на WASM/Node; цель Medium ≤4.5 % CPU desktop и
 Low WASM ≤6 % имеет большой запас, однако окончательные CPU-проценты в реальном
 аудио-колбэке и на целевом железе — после T-258/T-259.
+
+---
+
+## Постобработка после merge T-256/T-258/T-259 и интеграции шин (T-257, фактические)
+
+После merge `origin/main` `84a6632` (T-256 слои синтеза, T-258 desktop-вывод, T-259 web-вывод)
+и разделения `as__voice_render_buses` на шины rotor/event/impact (sidechain/приоритет
+работают в реальном `as_render`) перезамерены:
+
+| Сценарий | Замер | Бюджет блока 5.33 мс | Статус |
+|---|---|---|---|
+| Windows `audio_post` direct Low / Medium / High, 2000×256 stereo | **9.5–13.5 / 23.0–27.5 / 23.0–26.5 мкс/блок** (0.18–0.26 / 0.43–0.52 / 0.43–0.50 %) | — | PASS |
+| Windows полный `as_render` Medium (T-256+T-257), 2000×256 stereo | **60.00 мкс/блок** (0.2344 мкс/фрейм, 1.12 %) | — | PASS |
+| Windows `audio_layers` профили Low / Medium / High, 600×256 stereo | **28.33 / 63.33 / 86.67 мкс/блок** (0.53 / 1.19 / 1.63 %) | — | PASS |
+| WASM `audio_post` direct Low / Medium / High, 2000×256 stereo | **11.65 / 25.76 / 22.27 мкс/блок** (0.22 / 0.48 / 0.42 %) | — | PASS |
+| WASM полный `as_render` Medium | **35.12 мкс/блок** (0.1372 мкс/фрейм, 0.66 %) | — | PASS |
+| WASM `audio_layers` Low / Medium / High, 600×256 stereo | **27.43 / 65.72 / 89.19 мкс/блок** (0.51 / 1.23 / 1.67 %) | — | PASS |
+
+**Интеграционный тест шин в реальном `as_render` (`test_render_bus_integration`,
+total 249 checks test_audio_post):** ARM-событие (Bluejay 661.5 Гц) — rotor 500 Гц
+**−3.91 дБ**, event 0.0815 (ref 0.0475); FC-бузер 2700 Гц — rotor **−3.00 дБ**, buzzer
+0.1054; `as_push_impact` — rotor **−2.56 дБ**, impact peak 0.4283; восстановление после
+hold/релиза — PASS. Всего `test_audio_post`: 249 checks PASS (Windows и WASM),
+`test_audio_synth`: 290 checks PASS, `test_audio_layers`: 285 checks PASS.
+WASM ctest-фильтр `audio_synth|audio_layers|audio_post|headers_compile|api_version|
+web_runtime_unit|web_audio` — **8/8 PASS** (1.32 с). Windows ctest-фильтр с `app_audio` и
+`mt_app_smoke` — **7/8 PASS**: единственный отказ `mt_app_smoke` на проверке `bf_pid`
+(`bf_pid_valid=1`, факт `45/60/64,48/64/70,74/14/60`, ожидается `36/66/50`) вне audio-зоны
+(звук в меню не рендерится, `audio_blocks=0`); требует проверки на `main`/оркестратором.
+
+**`cpu_load`/`max_block_us`** по-прежнему `0.0` в `as_stats` (wall-clock в рендере
+запрещён; замеры — harness `clock()`); `check_symbols` Windows OK (10 библиотек, 154370
+инструкций), WASM `check_symbols` — PENDING (нет `wasm-objdump`); `check_flags` Windows OK
+(144 файла) / WASM OK (143), `check_deps` OK (13 модулей), `check_mojibake` OK (1005 файлов),
+`git diff --check` чисто.

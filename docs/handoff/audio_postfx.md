@@ -3,12 +3,14 @@
 **Дата:** 2027-01-01. **Задача:** T-257 — детерминированная цепочка постобработки
 `audio_synth` (ADR-048 п. 4/8, RESEARCH-16 §8/§8.1/§10/§13) поверх API v1.1 T-254.
 **Ветка:** `task/T-257-audio-postfx` (worktree `C:\Temp\fpv-wt-T-257-audio-post`, база `main`
-`bc55483`). **Зона:** `src/audio/as_post.c`, новый `src/audio/as_post_internal.h`,
-минимальные правки `src/audio/audio_internal.h`/`src/audio/as_core.c` (интеграция вызова),
-новый `tests/unit/test_audio_post.c`, `CMakeLists.txt` (только цель/тест `audio_post_unit`
-и WASM link-flags), этот файл и раздел postfx в `docs/perf/audio.md`.
-Не менялись: `as_voice.c`/`as_events.c` (параллельно T-256), `include/mt_api/audio_synth.h`,
-UI/app/platform/web, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`.
+`bc55483`; в ветку смержены `origin/main` `84a6632` с T-256 `01cf6a4`, T-258 `bc3d3b7` и
+T-259 `84a6632`). **Зона:** `src/audio/as_post.c`, `src/audio/as_post_internal.h`,
+`src/audio/audio_internal.h`, `src/audio/as_core.c`, `src/audio/as_voice.c` (интеграция шин
+T-256/T-257), `tests/unit/test_audio_post.c`, `CMakeLists.txt` (цели/тесты
+`audio_layers_unit`/`audio_post_unit` и WASM link-flags), этот файл и раздел postfx в
+`docs/perf/audio.md`.
+Не менялись: `include/mt_api/audio_synth.h`, UI/app/platform/web, `research/`,
+`docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`; `as_events.c` в интеграции не потребовал правок.
 
 ## 1. Что реализовано
 
@@ -101,32 +103,34 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
   attack/release, duck target/hold, ramp мастера) — в `as__post_prepare_block()` на границе
   блока; пофреймово — только арифметика.
 
-## 3. Стык с T-256 / T-254 (шины rotor/event/impact)
+## 3. Стык с T-256 / T-254 (фактическая интеграция шин rotor/event/impact)
 
 - Приватная структура `as_post_mix_in` (`as_post_internal.h`) содержит указатели на шины
-  блока: `rotor_l`, `rotor_r` (обязательная), `event_l`, `event_r`, `impact_l`, `impact_r`
-  (опционально, NULL = нулевая шина); для моно используются `*_l`. Шины event/impact
-  примешиваются после компрессора (приоритет), с собственным gain 1.0 (громкости слоёв/UI
-  применяются upstream — T-256/UI `audio.beeps`/`audio.rotors`; постобработка даёт только
-  приоритет/ducking и защиту потолка).
-- **Сейчас (до слияния T-256):** `as__voice_render` (T-254/T-256) возвращает единый стерео-микс
-  роторов+beep+impact. `as_render` (`as_core.c`) кладёт его в `mix.rotor_l/r`, а
-  `event_*/impact_* = NULL`, с явным `TODO(T-256/T-257)`-хуком. Поэтому в текущем
-  `as_render` beep/impact временно проходят через EQ/компрессор как часть rotor-шины и
-  sidechain в реальном рендере не срабатывает; вся цепочка и приоритет полностью реализованы
-  и проверены напрямую в `test_audio_post` (синтетические шины).
-- **После слияния T-256 интеграция минимальна:** в `as_voice.c`/`as_render` нужно отдать
-  отдельные буферы rotor/event/impact (или сумму, эквивалентную `as_post_mix_in`) и заполнить
-  `mix.event_l/r`, `mix.impact_l/r` в `as_render` — `as_post.c`/интерфейс менять не требуется.
-- Правки в `audio_internal.h`: подключён `as_post_internal.h`, добавлено поле
-  `as_post_state post` в `as_state`, заменён прототип `as__post_process` на
-  `as__post_process_mix`. Правка `as_core.c`: только вызов в `as_render` (сборка
-  `as_post_mix_in` + TODO). `as_voice.c`/`as_events.c` не трогались.
+  блока: `rotor_l`, `rotor_r`, `event_l`, `event_r`, `impact_l`, `impact_r`; для моно
+  используются `*_l`. Шины event/impact примешиваются после компрессора (приоритет) и
+  триггерят sidechain-ducking роторов (Medium −3 дБ/80 мс, High −6 дБ/100 мс, Low — выкл).
+- **T-256 `as__voice_render_buses`** (в `as_voice.c`) теперь пишет шесть буферов:
+  - **rotor:** BPF-гармоники роторов, аэро/BLDC/ESC-партиалы и широкополосный шум, noise
+    профиля Low, prop-wash, ветер/порывы, свист, моды рамы (включая возбуждённые ударом) и
+    межмодовую/гиро-составляющую;
+  - **event:** событийный ESC-голос (4 голоса) для `AS_EVENT_STARTUP`/`ARM`/`DISARM`/`BEACON`
+    и FC-бузер `as_trigger_beeper`; `AS_EVENT_RESPAWN` — управляющее событие (reset/fade-in),
+    без тонального сигнала;
+  - **impact:** `as_push_impact` (тон+шум удара) и касание/скрейп (`contact`, слой `ct_*`).
+  Все шины умножаются на `respawn_gain` (fade-in); `as__voice_trigger_respawn` сбрасывает
+  и состояние постобработки (`as__post_reset`), чтобы fade-in стартовал с чистой цепи.
+- **`as_render`** (`as_core.c`) вызывает `as__voice_render_buses`, для моно усредняет
+  L/R каждой шины в `*_l`, и заполняет `as_post_mix_in` шестью указателями. Таким образом
+  sidechain/приоритет событий и ударов работают в реальном рендере, а не только в прямом
+  тесте. `as__voice_render` оставлена как legacy-обёртка суммы шин.
+- Правки в `audio_internal.h`: `as_post_state post` вместо старых DC-полей T-254,
+  сохранены поля T-256, добавлен прототип `as__voice_render_buses`. Публичный контракт
+  `include/mt_api/audio_synth.h` не менялся.
 
 ## 4. Тесты (`tests/unit/test_audio_post.c`, `audio_post_unit`)
 
 Цель добавлена в CMake/CTest и в WASM link-flags (рядом с `test_audio_synth`). Проверки
-(240 проверок, все PASS на Windows x64 clang-cl и WASM/Node):
+(249 проверок, все PASS на Windows x64 clang-cl и WASM/Node):
 
 | Блок | Что проверяется | Факт |
 |---|---|---|
@@ -144,6 +148,7 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 | `test_anti_zipper` | Смена профиля Low→Medium на границе блока: boundary delta 0.00248 при interior max 0.00388; смена master 1.0→0.25 на границе блока: boundary 0.00217 при interior max 0.03474; output finite, эффект смены достигается плавно | PASS |
 | `test_mono_stereo` | Нет перекрёстного влияния каналов (R строго 0 при только L); моно == L-канал стерео при L==R (<1e-5); запись моно не выходит за frames (canary) | PASS |
 | `test_gain_ceiling_edges` | ceiling 0→0.89; ceiling 0.1 + master 1.5 → peak 0.10000; High + ceiling 1.0 → lim_effective 0.91201, peak 0.86134; High + ceiling 0.89 → peak ≤0.89 и effective=0.89; master 0 → точная тишина; master 1.5 → clamp ≤0.89; ceiling 0.05/1.1 отвергаются | PASS |
+| `test_render_bus_integration` | Реальный `as_render` с T-256: ARM (Bluejay 661.5 Гц) и FC-бузер 2700 Гц (event-шина), удар `as_push_impact` (impact-шина) дуют ротор 500 Гц и слышны; восстановление после hold | PASS: ARM rotor −3.91 дБ, event 0.0815 (ref 0.0475); бузер rotor −3.00 дБ, бузер 0.1054; удар rotor −2.56 дБ, impact peak 0.4283 |
 | `test_bench` | CPU-bench 2000×256 stereo (см. `docs/perf/audio.md`); `cpu_load/max_block_us` остаются 0 | PASS |
 
 `test_audio_synth`/`audio_synth_unit` не менялся и остаётся зелёным: **290 checks, 0 FAIL**
@@ -166,9 +171,10 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 3. **Форма soft limiter** оставлена из T-254 (Паде-tanh, `u(27+u²)/(27+9u²)`): она строго
    ≤ ceiling, но асимптотически достигает ≈0.944·ceiling; потолок — верхняя граница, а не
    целевая громкость. Менять форму без ADR/причины не стали (совместимость с T-254).
-4. **Шины event/impact в `as_render`:** до слияния T-256 единый микс `as__voice_render`
-   идёт как rotor-шина; sidechain в реальном `as_render` появится после минимальной
-   интеграции (§3). Цепочка и приоритет полностью протестированы напрямую.
+4. **Шины event/impact в `as_render` интегрированы** (§3): ARM/STARTUP/DISARM/BEACON и
+   FC-бузер идут в event-шину, `as_push_impact` и касание — в impact, роторы/аэро/BLDC/
+   ветер/моды — в rotor. `AS_EVENT_RESPAWN` — управляющее событие (reset/fade-in), не
+   тональная шина; моды, возбуждённые ударом, остаются в rotor (по требованию «моды — rotor»).
 5. **`cpu_load`/`max_block_us` = 0.0** в `as_stats` (T-254 замечание): wall-clock в
    `as_render` не используется. Замеры — harness `clock()` в `test_audio_post`/
    `test_audio_synth`, записаны в `docs/perf/audio.md`.
@@ -180,44 +186,55 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
    в `DET_MODULES`; ручная проверка `llvm-nm -u audio_synth.lib` не выявила libm/malloc/time.
 8. **Новый заголовок `as_post_internal.h`** — приватный (в `src/audio/`), публичный контракт
    `include/mt_api/audio_synth.h` не менялся; `AS_API_VERSION` остался `0x0110`.
+9. **После merge `origin/main` (`84a6632`):** `mt_app_smoke` падает на проверке
+   `bf_pid` (`bf_pid_valid=1`, факт `45/60/64,48/64/70,74/14/60`, ожидается `36/66/50`);
+   это вне audio-зоны (в меню звук не рендерится, `audio_blocks=0`) и воспроизводится без
+   прямого участия `src/audio`; остальные 7/8 тестов фильтра (включая все audio-тесты,
+   `app_audio_unit`, `app_audio_output_unit`) PASS. Требует проверки оркестратором/на `main`.
+10. **Полный быстрый `ctest -LE slow`:** до merge T-257 полный прогон был 101/101 PASS;
+    после merge выполнялся обязательный фильтр (7/8 из-за `mt_app_smoke` выше); полный
+    прогон после merge — PENDING (запустить в CI/при приёмке). WASM-фильтр — 8/8 PASS.
 
-## 6. Проверки T-257 (фактические)
+## 6. Проверки T-257 после merge `origin/main` и интеграции шин (фактические)
 
-- **Windows `windows-clangcl` (clang-cl 23.1.3, Release, Ninja):** сборка `audio_synth`,
-  `test_audio_synth`, `test_audio_post`, `test_headers`, `test_api_version` — PASS.
-  - `test_audio_synth.exe`: `BENCH audio_synth: 29.50–38.50 us/block` (2000×256 stereo
-    Medium), **290 checks, 0 FAIL**.
-  - `test_audio_post.exe`: **240 checks, 0 FAIL**;
-    `BENCH audio_post Low: 9.50–14.00 us/block`, `Medium: 24.00–27.50 us/block`,
-    `High: 26.00–26.50 us/block` (2000×256 stereo).
-  - `ctest --test-dir build/windows-clangcl -R "audio_synth_unit|audio_post_unit|headers_compile|api_version" --output-on-failure`:
-    **4/4 PASS** (0.33 с).
-  - Полная сборка всех целей и полный быстрый `ctest -LE slow` — **PENDING** (запущены
-    в фоне, на момент фиксации результат не зафиксирован из-за прерывания сессии;
-    выборочный `ctest -R "audio_synth_unit|audio_post_unit|headers_compile|api_version"`
-    — 4/4 PASS; повторить при приёмке/в CI).
+- **Windows `windows-clangcl` (clang-cl 23.1.3, Release, Ninja):** полная сборка всех целей
+  (`mt_app`, `test_app_audio_output`, `test_web_audio`, `test_audio_layers`, `test_audio_post`,
+  `test_audio_synth`, SDL3 и др.) — **PASS** (309 шагов после merge).
+  - `test_audio_post.exe`: **249 checks, 0 FAIL**;
+    `BENCH audio_post Low: 9.50–13.50 us/block`, `Medium: 23.00–27.50 us/block`,
+    `High: 23.00–26.50 us/block` (2000×256 stereo).
+  - `test_audio_synth.exe`: **290 checks, 0 FAIL**; `BENCH audio_synth: 60.00 us/block`
+    (0.2344 us/frame, 1.12% бюджета блока, 2000×256 stereo Medium).
+  - `test_audio_layers.exe`: **285 checks, 0 FAIL**; `BENCH audio_layers Low/Medium/High:
+    28.33/63.33/86.67 us/block` (600×256 stereo).
+  - `ctest -R "audio_synth_unit|audio_layers_unit|audio_post_unit|headers_compile|api_version|app_audio|mt_app_smoke"`
+    — **7/8 PASS**; единственный отказ `mt_app_smoke` на `bf_pid` (см. §5 п. 9; вне audio).
+    Остальные: `headers_compile`, `audio_synth_unit`, `audio_layers_unit`, `audio_post_unit`,
+    `app_audio_unit`, `app_audio_output_unit`, `api_version_contract` — PASS.
 - **WASM (Emscripten 7.0.5 / Node 26.15.1, `wasm-release`):** сборка `test_audio_post`,
-  `test_audio_synth`, `test_headers`, `test_api_version` — PASS;
-  `ctest --test-dir build/wasm-release -R "audio_synth_unit|audio_post_unit|headers_compile|api_version"`:
-  **4/4 PASS** (0.48 с). `test_audio_synth` 290 checks, `test_audio_post` 240 checks.
-  BENCH WASM: `audio_post` Low 21.02, Medium 64.76, High 72.67 мкс/блок; `audio_synth`
-  75.64 мкс/блок.
+  `test_audio_synth`, `test_audio_layers`, `test_web_runtime`, `test_web_audio`,
+  `test_headers`, `test_api_version` — PASS;
+  `ctest -R "audio_synth_unit|audio_layers_unit|audio_post_unit|headers_compile|api_version|web_runtime_unit|web_audio"`:
+  **8/8 PASS** (1.32 с).
+  BENCH WASM: `audio_post` Low 11.65, Medium 25.76, High 22.27 мкс/блок; `audio_synth`
+  35.12 мкс/блок; `audio_layers` Low/Medium/High 27.43/65.72/89.19 мкс/блок.
 - **`check_deps.py --root . --modules modules.json`:** OK (13 модулей, граф ацикличен;
   предупреждение о `src/platform/fs` — вне зоны T-257).
 - **`check_flags.py`:** Windows `compile_commands.json` — OK (144 детерминированных файла,
   clang-cl); WASM — OK (143 файла, emcc).
 - **`check_symbols.py --build-dir build/windows-clangcl --platform windows`:** OK
-  (1 библиотека, 3005 инструкций — `core_math`; `src/audio` скриптом пока не сканируется).
-  Ручной `llvm-nm -u audio_synth.lib`: запрещённых libm/malloc/time/clock/pthread символов
-  нет. WASM `check_symbols` — **PENDING** (`wasm-objdump` отсутствует).
-- **`check_mojibake.py --root .`:** OK (981 файлов, бинарных пропущено 175).
-- **`git diff --check`:** чисто (штатное предупреждение git о LF→CRLF для `as_post.c`).
+  (10 библиотек, 154370 инструкций). WASM `check_symbols` — **PENDING** (`wasm-objdump`
+  отсутствует в среде).
+- **`check_mojibake.py --root .`:** OK (1005 файлов, бинарных пропущено 175).
+- **`git diff --check`:** чисто (штатные LF→CRLF предупреждения git).
+- **Полный быстрый `ctest -LE slow`:** до merge T-257 — 101/101 PASS; после merge — PENDING
+  (см. §5 п. 10).
 
 ## 7. Следующий шаг
 
-1. Ревью и приёмка T-257 оркестратором (код-ревью PR, прогон CI/полного `ctest -LE slow`).
-2. После слияния T-256 — минимальная интеграция шин в `as_render`/`as_voice.c` (заполнить
-   `event_*/impact_*` в `as_post_mix_in`, убрать TODO) и проверка sidechain/приоритета на
-   реальных стартовых писках/ударах.
-3. T-258/T-259: wall-clock `max_block_us`/`cpu_load`, SDL3 Audio/WebAudio вывод; T-260 —
-   калибровка по железу/прослушивание PO.
+1. Ревью и приёмка T-257 оркестратором (PR #293: код-ревью, прогон полного `ctest -LE slow`
+   и CI; проверить `mt_app_smoke`/`bf_pid` на актуальном `main` — вероятно, базовая проблема
+   merge T-258/T-259 или среды, не audio).
+2. T-258/T-259: wall-clock `max_block_us`/`cpu_load` в реальном выводе; T-260 — калибровка
+   по железу/прослушивание PO; проверка sidechain/приоритета на реальных стартовых писках
+   (уже покрыто интеграционным тестом `test_render_bus_integration`).

@@ -14,10 +14,11 @@
  * float32-арифметика/деление/битовые операции, без libm/аллокаций/блокировок.
  * AS_FLAG_DISABLE_POSTFX обходит цепочку, оставляя только финальный clamp ceiling.
  *
- * Стык с T-256: as_post_mix_in принимает отдельные шины rotor/event/impact; сейчас
- * as__voice_render (T-254/T-256) отдаёт единый микс, который передаётся как rotor-шина
- * (event/impact = NULL). После разделения шин в as_voice.c достаточно заполнить
- * указатели event_* и impact_* в as_render — сама цепочка и приоритет уже реализованы.
+ * Интеграция с T-256: as__voice_render_buses отдаёт раздельные шины rotor (роторы,
+ * аэро/BLDC, ветер, свист, моды), event (ESC-события/FC-бузер) и impact (удары/касание);
+ * as_render заполняет ими as_post_mix_in, поэтому sidechain/приоритет событий и ударов
+ * работают в реальном рендере. AS_EVENT_RESPAWN — управляющее событие (reset/fade-in),
+ * не аудио-шина.
  */
 #ifndef MT_AUDIO_POST_INTERNAL_H
 #define MT_AUDIO_POST_INTERNAL_H
