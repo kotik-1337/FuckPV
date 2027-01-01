@@ -1,9 +1,10 @@
 // shaders/src/prop_vertexlit.glsl
 // rr_prop_vertexlit - static and dynamic props: baked vertex light plus one directional sun.
 //
-// Variants: RR_EMISSIVE (unlit overbright), RR_FOG_EXP2 (exponential squared fog).
+// Variants: RR_EMISSIVE (unlit overbright), RR_GLOW (additive halo),
+//           RR_FOG_EXP2 (exponential squared fog).
 // Attributes: a_pos(0) a_nrm(1) a_uv0(2) a_color(4) -- 32-byte RR_VF_PROP stride.
-// Uniform budget: VS 10 vec4, FS 5 vec4 + sampler. Varyings: 4.
+// Uniform budget: VS 10 vec4, FS 9 vec4 + sampler (<=16 vec4 WebGL1). Varyings: 4.
 
 attribute vec3 a_pos;
 attribute vec3 a_nrm;
@@ -54,9 +55,7 @@ uniform sampler2D u_albedo;
 uniform vec4 u_sun;       // xyz: direction to sun, w: intensity
 uniform vec4 u_sun_color; // rgb: sun colour
 uniform vec4 u_ambient;   // rgb: ambient colour, a: ambient intensity
-#ifdef RR_EMISSIVE
-uniform vec4 u_emissive;  // rgb: emissive tint, a: overbright scale
-#endif
+uniform vec4 u_emissive;  // rgb: emissive tint, a: emission scale (0 = off)
 uniform vec4 u_fog_color; // rgb: fog colour
 uniform vec4 u_tint;      // rgb: material tint
 uniform vec4 u_static;    // x: 1 = static world vertexlit (ca in a_color.x), 0 = prop
@@ -69,6 +68,13 @@ varying float v_fog;
 void main() {
     vec4 t = texture2D(u_albedo, v_uv);
 
+#ifdef RR_GLOW
+    /* Halo quad: radial RGBA diffuse * tint * emissive, alpha fades with fog.
+     * Blend SRC_ALPHA/ONE (or SRC_ALPHA/ONE_MINUS_SRC_ALPHA) is set by rr_core;
+     * depth test stays on, depth write off. */
+    vec3 c = t.rgb * u_tint.rgb * u_emissive.rgb * u_emissive.a;
+    float a = clamp(t.a * u_tint.a * (1.0 - v_fog), 0.0, 1.0);
+#else
 #ifdef RR_EMISSIVE
     vec3 c = t.rgb * u_tint.rgb * u_emissive.rgb * u_emissive.a;
 #else
@@ -82,9 +88,12 @@ void main() {
         lit = v_color.rgb + u_sun_color.rgb * ndl * 0.5
               + u_ambient.rgb * u_ambient.a * v_color.a;
     }
-    vec3 c = t.rgb * u_tint.rgb * lit;
+    vec3 lit_em = lit + u_emissive.rgb * u_emissive.a;
+    vec3 c = t.rgb * u_tint.rgb * lit_em;
+#endif
+    c = mix(c, u_fog_color.rgb, v_fog);
+    float a = 1.0;
 #endif
 
-    c = mix(c, u_fog_color.rgb, v_fog);
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c, a);
 }

@@ -279,7 +279,7 @@ static int build_rr_camera(const cam_spec* cs, int width, int height,
     float fovx;
     float fy;
     const float near_m = 0.05f;
-    const float far_m = 400.0f;
+    const float far_m = 2000.0f;
     vec3_norm(f);
     if (f[0] == 0.0f && f[1] == 0.0f && f[2] == 0.0f) return 0;
     s[0] = f[1] * up[2] - f[2] * up[1];

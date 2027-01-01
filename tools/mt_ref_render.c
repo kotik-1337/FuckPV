@@ -219,7 +219,7 @@ static int build_rr_camera(const cam_spec* cs, int width, int height, rr_camera*
     float aspect = (height > 0) ? (float)width / (float)height : 1.0f;
     float fovx = cs->fov_deg * (MT_REF_PI / 180.0f);
     float fy = 1.0f / tanf(fovx * 0.5f);
-    float near_m = 0.05f, far_m = 400.0f;
+    float near_m = 0.05f, far_m = 2000.0f;
     cam->proj[0] = fy / aspect;
     cam->proj[5] = fy;
     cam->proj[10] = -(far_m + near_m) / (far_m - near_m);

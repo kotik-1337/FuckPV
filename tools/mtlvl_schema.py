@@ -971,10 +971,11 @@ _CHECKPOINT_KIND_NAMES = {v: k for k, v in _CHECKPOINT_KIND_MAP.items()}
 _SPAWN_KIND_MAP = {"race": 0, "freestyle": 1, "respawn": 2}
 _SPAWN_KIND_NAMES = {v: k for k, v in _SPAWN_KIND_MAP.items()}
 _MAT_CLASS = {"": 0, "lightmap": 0, "world": 0, "vertexlit": 1, "prop": 1,
-              "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
+              "glow": 1, "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
               "sprite": 5, "particle": 6, "decal": 7}
 _MAT_FLAGS = {"twosided": 1, "two_sided": 1, "unlit": 2, "emissive": 4,
-              "masked": 8, "alpha_test": 8, "additive": 16, "decal": 32}
+              "masked": 8, "alpha_test": 8, "additive": 16, "glow": 16,
+              "decal": 32}
 
 
 def _vec_n(v, n, default):
