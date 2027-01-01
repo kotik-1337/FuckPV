@@ -121,6 +121,9 @@ def build():
                          Z1, Z1 + 0.95)
             m.box_bounds(rails, bx - 1.0, bx + 1.0, yb + 0.5, yb + 0.56,
                          Z1 + 0.9, Z1 + 0.96)
+            # T-016: balcony collider matching slab + rail (was fly-through)
+            m.collider((bx, yb + 0.42, Z1 + 0.47), (1.05, 0.54, 0.48),
+                       "balcony")
 
     # entrances: door 1.2x2.1, canopy, steps, sign "ПОДЪЕЗД N"
     for pi, sc in enumerate(sections, start=1):
@@ -131,6 +134,8 @@ def build():
         m.box_bounds(canopies, sc - 1.2, sc + 1.2, 2.35, 2.55, Z1, Z1 + 1.25)
         m.box_bounds(canopies, sc - 1.0, sc + 1.0, 0.0, 0.18, Z1, Z1 + 1.1)
         m.collider((sc, 1.2, Z1 + 0.4), (1.1, 1.2, 0.5), "entrance porch")
+        m.collider((sc, 2.45, Z1 + 0.625), (1.2, 0.1, 0.625),
+                   "entrance canopy")
         m.sign(signs_dark, signs_white, "ПОДЪЕЗД %d" % pi,
                (sc, 2.18, Z1 + 1.28), 1.0, 0.3, yaw=0)
 

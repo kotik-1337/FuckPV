@@ -60,6 +60,7 @@ def build():
         m.cylinder(tank_dark, (0, by, 0), (0, by + 0.16, 0), 1.64, 1.64,
                    seg=16, caps=False)
     m.collider((0.0, 18.0, 0.0), (1.65, 2.55, 1.65), "tank")
+    m.collider((0.0, 21.0, 0.0), (0.45, 0.3, 0.45), "tank roof")
     # conical roof y 20.5..21.5 + finial
     m.cylinder(roof, (0, 20.5, 0), (0, 21.5, 0), 1.78, 0.14, seg=16,
                caps=True, tile=3.0)
@@ -100,6 +101,7 @@ def build():
                  bz1 + 0.2)
     m.box_bounds(glass, 6.9, 7.8, 1.2, 2.0, bz1 - 0.05, bz1 + 0.02)
     m.colliders_box(bx0, bx1, 0.0, 2.8, bz0, bz1, "water booth")
+    m.collider((6.5, 2.7, 0.0), (2.2, 0.1, 1.7), "booth roof")
     m.collider((6.0, 1.05, bz1), (0.6, 1.05, 0.15), "booth door")
 
     # signs

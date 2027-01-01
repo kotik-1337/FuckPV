@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 3984,
+    "input_triangles": 4200,
     "mode": "none",
-    "output_triangles": 3984,
+    "output_triangles": 4200,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -294,14 +294,14 @@
     {
       "aabb": {
         "max": [
-          17.0,
+          17.25,
           0.0,
-          9.0
+          9.25
         ],
         "min": [
-          -17.0,
+          -17.25,
           -0.3,
-          -9.0
+          -9.25
         ]
       },
       "group": "floor",
@@ -312,7 +312,7 @@
       ],
       "mesh_ref": "mesh://floor__mat_concrete_dark.mtmesh",
       "obj": "floor__mat_concrete_dark.obj",
-      "sha256": "fbb6b9758b3404b7386552a55590d61b53125930e958de233490f9b262b90ac2",
+      "sha256": "a94bc6dc75e1b5605f68ef9de47b0d1303bfad60f4ffaeed1e5696079123f1a2",
       "triangles": 12,
       "vertex_count": 24
     },
@@ -662,21 +662,21 @@
       ],
       "mesh_ref": "mesh://walls__mat_brick.mtmesh",
       "obj": "walls__mat_brick.obj",
-      "sha256": "95f94cb8c1a6f43d77b9a61513c5c2ef46e757ae33671668fdec49b376caacbd",
-      "triangles": 96,
-      "vertex_count": 176
+      "sha256": "ac2f05f6438002a9724fb00d8da5a01a5e4af45f07bc87d40b9fdd101a10f1f5",
+      "triangles": 312,
+      "vertex_count": 512
     },
     {
       "aabb": {
         "max": [
           11.5,
           8.2,
-          9.34
+          9.05
         ],
         "min": [
           -11.5,
           3.2,
-          -9.34
+          -9.05
         ]
       },
       "group": "windows",
@@ -687,7 +687,7 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "999161e7d51010d3696e1fa3cf21dad1de3bcd2e14003d0e96583a6a00a712fe",
+      "sha256": "5caa9576f7706c28f597c08c8ab16ba77b28c82b2d09a1a9b7e5ad8f93445c20",
       "triangles": 72,
       "vertex_count": 144
     }
@@ -696,7 +696,7 @@
   "source": {
     "file": "bv3_boiler.blend",
     "format": ".blend",
-    "sha256": "bb3c79f378ff77d31c2275f39a49632118fe8f536f9b6093cf5393842652b0c2"
+    "sha256": "5143642dc06c38ca06982f807ddce0b2ee31531c23adca63a2b78547df226a43"
   },
   "split_materials": true,
   "textures": [],

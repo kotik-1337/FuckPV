@@ -329,6 +329,19 @@
     },
     {
       "center": [
+        0.0,
+        21.0,
+        0.0
+      ],
+      "half_extents": [
+        0.45,
+        0.3,
+        0.45
+      ],
+      "note": "tank roof"
+    },
+    {
+      "center": [
         3.4,
         0.8,
         0.9
@@ -352,6 +365,19 @@
         1.5
       ],
       "note": "water booth"
+    },
+    {
+      "center": [
+        6.5,
+        2.7,
+        0.0
+      ],
+      "half_extents": [
+        2.2,
+        0.1,
+        1.7
+      ],
+      "note": "booth roof"
     },
     {
       "center": [

@@ -602,7 +602,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                   f"(ticks={extract_field(rr.stdout, 'ticks')} "
                   f"scene_frames={extract_field(rr.stdout, 'scene_frames')})")
 
-    # 3b) T-013: полёт на bando_v3 (25 МБ .mtlvl, 556 коллайдеров): прямой старт
+    # 3b) T-013: полёт на bando_v3 (25 МБ .mtlvl, 710 коллайдеров): прямой старт
     #     --start-flight, спавн на земле, FC armed, без NaN/respawn/crash.
     rfv = run([app, "--headless", "--start-flight", "--frames", "60",
                "--width", "320", "--height", "180", "--level", level_bando_v3,
@@ -620,8 +620,8 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(extract_field(rfv.stdout, "respawns") == "0" and
               extract_field(rfv.stdout, "crashes") == "0",
               "T-013 bando_v3 flight: respawn/crash on ground")
-    chk.check("COLLIDERS count=556" in rfv.stdout,
-              "T-013 bando_v3 flight: 556 colliders not in physics")
+    chk.check("COLLIDERS count=710" in rfv.stdout,
+              "T-013 bando_v3 flight: 710 colliders not in physics")
 
     # 4) Ошибки аргументов/ввода/IO.
     bad_level = work / "bad_level.mtlvl"
@@ -908,8 +908,8 @@ def run_gl(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "gl bando_v3: UI navigation failed")
     chk.check("FLIGHT_START level=" in rbv3.stdout and "bando_v3.mtlvl" in rbv3.stdout,
               "gl bando_v3: FLIGHT_START bando_v3 missing")
-    chk.check("COLLIDERS count=556" in rbv3.stdout,
-              "gl bando_v3: 556 colliders not in physics")
+    chk.check("COLLIDERS count=710" in rbv3.stdout,
+              "gl bando_v3: 710 colliders not in physics")
     chk.check("ui_screen=flight" in rbv3.stdout and
               extract_field(rbv3.stdout, "frame_scene") == "1" and
               (_num(rbv3.stdout, "scene_frames") or 0) > 0,

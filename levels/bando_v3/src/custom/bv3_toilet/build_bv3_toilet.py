@@ -38,7 +38,7 @@ def build():
     # door (closed)
     m.box_bounds(door, -0.05, 0.85, 0.05, 2.05, hz - 0.04, hz + 0.04)
     m.box_bounds(metal, 0.04, 0.76, 1.0, 1.1, hz + 0.04, hz + 0.08)
-    m.collider((0.0, 1.3, 0.0), (1.0, 1.3, 1.0), "toilet booth")
+    m.collider((0.0, 1.275, 0.0), (1.2, 1.275, 1.2), "toilet booth")
     m.sign(signs_dark, signs_white, "ТУАЛЕТ", (0.0, 2.75, -0.5), 0.9, 0.32,
            yaw=0, thickness=0.04, text_offset=0.02)
 

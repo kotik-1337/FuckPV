@@ -415,7 +415,7 @@
   "source": {
     "file": "bv3_unloading.blend",
     "format": ".blend",
-    "sha256": "3fd2427deb4e82de637b3bef0eb1f0d22fa1c301a4816b121c228aeacc9e63cc"
+    "sha256": "c03cc255166c791fe9388718c717ab517f96e03af747c82a9c99407c7d7be206"
   },
   "split_materials": true,
   "textures": [],

@@ -290,6 +290,8 @@ def build_z11(sc: Scene):
                 surface="concrete", prio=3)
     sc.collider("z11_wall_b", -22.0, 0.95, 100.0, 3.0, 0.95, 0.2,
                 surface="concrete", prio=3)
+    sc.collider("z11_wall_c", -29.8, 0.5, 100.0, 0.6, 0.5, 0.2,
+                surface="concrete", prio=3)
     sign_at(sc, 23, -38.0, 1.25, 100.22, 2.2, 1.1, "+z")
     sign_at(sc, 11, -22.0, 1.25, 100.22, 1.6, 0.8, "+z")          # ШТРАФ
     # heat main L-shape
@@ -363,6 +365,10 @@ def build_z11(sc: Scene):
           sides=10, caps=True)
     g.box("z11", "mat_brick", 44.0, 0.7, 68.0, 4.0, 1.4, 0.4)
     g.box("z11", "mat_brick", -52.0, 0.55, 132.0, 3.2, 1.1, 0.4)
+    sc.collider("z11_wall_d", 44.0, 0.7, 68.0, 2.0, 0.7, 0.2,
+                surface="concrete", prio=3)
+    sc.collider("z11_wall_e", -52.0, 0.55, 132.0, 1.6, 0.55, 0.2,
+                surface="concrete", prio=3)
     g.box("z11", "mat_concrete", 70.0, 0.22, 82.0, 1.6, 0.44, 0.9)
     g.box("z11", "mat_concrete", 70.1, 0.66, 82.1, 1.2, 0.44, 0.7)
     for (px, pz, pw, pd) in ((46.0, 70.0, 4.0, 2.6),
@@ -396,12 +402,10 @@ def build_z12(sc: Scene):
         sc.custom_prop("tower_%d" % i, "bv3_watchtower", (tx, 0.0, tz),
                        yaw=yw, skip_groups=tower_skip,
                        surface="metal", prio=2)
-        # beacon (red) + searchlight (warm) halos
+        # searchlight (warm) halo only; red beacons are dead (PO T-016)
         from bv3_art_base import rot_canonical
-        bx, bz = rot_canonical(0.0, 0.0, yw)
-        g.halo("mat_glow_red", tx + bx, 18.98, tz + bz, 1.5, 1.5)
         sx, sz = rot_canonical(1.55, 1.55, yw)
-        g.halo("mat_glow_warm", tx + sx, 16.62, tz + sz, 1.8, 1.8)
+        g.halo("mat_glow_warm", tx + sx, 16.62, tz + sz, 1.5, 1.5)
     # steppe clutter: dry bushes / weeds on the hills from the fence out to
     # +120 m beyond bounds (terrain continues to +580 m / fog horizon)
     for i in range(90):
@@ -536,11 +540,37 @@ def build_z13(sc: Scene):
     g.box("z13", "mat_concrete", 66.0, 0.22, -116.0, 1.6, 0.44, 1.0)
     g.box("z13", "mat_concrete", 66.1, 0.66, -116.1, 1.2, 0.44, 0.8)
     g.box("z13", "mat_brick", 6.0, 0.55, -50.0, 3.4, 1.1, 0.4)
+    sc.collider("z13_wall_b", 6.0, 0.55, -50.0, 1.7, 0.55, 0.2,
+                surface="concrete", prio=3)
     scatter_weeds(sc, [(-68.0, -146.0, 122.0, -34.0)], 66, 1301,
                   exclude=[(-22.0, -34.0, 102.0, 42.0),
                            (34.0, -112.0, 46.0, -32.0),
                            (-122.0, -128.0, -82.0, -96.0),
                            (-100.0, -146.0, 100.0, -108.0)])
+
+
+def build_hills(sc: Scene):
+    """Small grass humps in a few open fields (PO T-016 item 4: not everywhere).
+
+    Low-poly rounded mounds with a flat crown; two nested collider boxes
+    stay just under the visible surface so the drone neither hovers above
+    nor clips through the core of a hill.
+    """
+    g = sc.g
+    hills = (
+        ("hill_w1", -190.0, 10.0, 7.0, 0.9, 12.0),
+        ("hill_e1", 195.0, 95.0, 8.0, 1.1, 33.0),
+        ("hill_n1", -60.0, -155.0, 7.0, 0.8, 55.0),
+        ("hill_ne1", 150.0, -155.0, 8.0, 1.0, 12.0),
+        ("hill_s1", 60.0, 62.0, 8.0, 0.9, 200.0),
+    )
+    for (hid, hx, hz, r, h, yaw) in hills:
+        g.hill("z_hills", "mat_grass_dry", hx, hz, r, h, sides=10,
+               yaw=yaw)
+        sc.collider(hid + "_a", hx, h * 0.485, hz, r * 0.16, h * 0.485,
+                    r * 0.16, surface="grass", prio=4)
+        sc.collider(hid + "_b", hx, h * 0.36, hz, r * 0.30, h * 0.36,
+                    r * 0.30, surface="grass", prio=4)
 
 
 def build_all(sc: Scene):
@@ -560,3 +590,4 @@ def build_all(sc: Scene):
     build_z11(sc)
     build_z12(sc)
     build_z13(sc)
+    build_hills(sc)

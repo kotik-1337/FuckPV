@@ -283,6 +283,110 @@
     },
     {
       "center": [
+        2.2,
+        3.92,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        6.62,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        9.32,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        12.02,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        14.72,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        17.42,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        20.12,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        22.82,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
         0.0,
         1.2,
         6.4
@@ -293,6 +397,19 @@
         0.5
       ],
       "note": "entrance porch"
+    },
+    {
+      "center": [
+        0.0,
+        2.45,
+        6.625
+      ],
+      "half_extents": [
+        1.2,
+        0.1,
+        0.625
+      ],
+      "note": "entrance canopy"
     }
   ],
   "placement": {

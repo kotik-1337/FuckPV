@@ -104,7 +104,11 @@ def build():
     sign_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # ------------------------------------------------------------------ floor
-    m.box_bounds(floor, X0, X1, -0.30, 0.0, Z0, Z1, tile=4.0)
+    # Extends to the outer wall faces (X0-0.25..X1+0.25) so it fully covers
+    # the hole cut in the level ground partition under the building and the
+    # interior floor never z-fights with the terrain (PO T-016 item 2).
+    m.box_bounds(floor, X0 - 0.25, X1 + 0.25, -0.30, 0.0,
+                 Z0 - 0.25, Z1 + 0.25, tile=6.0)
 
     # ------------------------------------------------------------------ walls
     west_holes = [(-4.0, 4.0, 0.0, 6.0),      # west gate 8x6 (global z=4)
@@ -113,12 +117,26 @@ def build():
                   (22.9, 25.1, 0.0, 2.1)]     # east side door
     south_holes = [(-3.0, 3.0, 0.0, 5.0)]     # south gate 6x5 (global x=40)
     north_holes = [(-3.0, 3.0, 0.0, 5.0)]     # north gate 6x5
-    m.wall_x(walls, X0, Z0, Z1, 0.0, WALL_H, WT, holes=west_holes)
-    m.wall_x(walls, X1, Z0, Z1, 0.0, WALL_H, WT, holes=east_holes)
-    m.wall_z(walls, Z1, X0, X1, 0.0, WALL_H, WT, holes=south_holes)
-    m.wall_z(walls, Z0, X0, X1, 0.0, WALL_H, WT, holes=north_holes)
-    # brick plinth strip (outside, 1.1 m) segmented around gates/doors
-    for x, holes in ((X0 - 0.03, west_holes), (X1 + 0.03, east_holes)):
+    # T-016: ribbon window band y 8.2..10.8 is a REAL opening in the visual
+    # wall; the glazing sits recessed at the wall centreline.  The old glass
+    # box pasted 1 cm in front of the outer face z-fought with the wall in
+    # the 16-bit depth reference render (vertical dash moire on all four
+    # facades).  Colliders below still use only the gate/door holes so the
+    # wall stays solid for flight.
+    bw0, bw1 = 8.2, 10.8
+    west_vis = west_holes + [(Z0 + 2.0, Z1 - 2.0, bw0, bw1)]
+    east_vis = east_holes + [(Z0 + 2.0, Z1 - 2.0, bw0, bw1)]
+    south_vis = south_holes + [(X0 + 2.0, X1 - 2.0, bw0, bw1)]
+    north_vis = north_holes + [(X0 + 2.0, X1 - 2.0, bw0, bw1)]
+    m.wall_x(walls, X0, Z0, Z1, 0.0, WALL_H, WT, holes=west_vis)
+    m.wall_x(walls, X1, Z0, Z1, 0.0, WALL_H, WT, holes=east_vis)
+    m.wall_z(walls, Z1, X0, X1, 0.0, WALL_H, WT, holes=south_vis)
+    m.wall_z(walls, Z0, X0, X1, 0.0, WALL_H, WT, holes=north_vis)
+    # brick plinth strip (outside, 1.1 m) segmented around gates/doors.
+    # T-016: it used to sit INSIDE the 0.5 m wall thickness (outer face
+    # +-0.09 vs wall +-0.25), hidden and z-fighting through the wall in
+    # the 16-bit depth buffer; now it is 12 cm proud of the outer face.
+    for x, holes in ((X0 - 0.31, west_holes), (X1 + 0.31, east_holes)):
         zs = sorted({Z0, Z1} | {h[0] for h in holes} | {h[1] for h in holes})
         for i in range(len(zs) - 1):
             a, b = zs[i], zs[i + 1]
@@ -127,7 +145,7 @@ def build():
                           for h in holes)
             if not blocked:
                 m.box_bounds(plinth, x - 0.06, x + 0.06, 0.0, 1.1, a, b)
-    for z, holes in ((Z1 + 0.03, south_holes), (Z0 - 0.03, north_holes)):
+    for z, holes in ((Z1 + 0.31, south_holes), (Z0 - 0.31, north_holes)):
         xs = sorted({X0, X1} | {h[0] for h in holes} | {h[1] for h in holes})
         for i in range(len(xs) - 1):
             a, b = xs[i], xs[i + 1]
@@ -143,27 +161,22 @@ def build():
     m.colliders_wall_z(Z1, X0, X1, 0.0, WALL_H, WT, south_holes)
     m.colliders_wall_z(Z0, X0, X1, 0.0, WALL_H, WT, north_holes)
 
-    # window bands y=8.2..10.8 (dark broken glass + mullions), exterior side
-    # (wall outer faces are at +-0.25 beyond the wall centrelines)
-    for x, sign in ((X0, -1.0), (X1, 1.0)):
-        gx = x + sign * 0.30
-        m.box_bounds(windows, gx - 0.04, gx + 0.04, 8.2, 10.8,
+    # window bands y=8.2..10.8 (dark broken glass + mullions) recessed into
+    # the real wall openings cut above (T-016: no coplanar paste-on glazing)
+    for x in (X0, X1):
+        m.box_bounds(windows, x - 0.05, x + 0.05, bw0, bw1,
                      Z0 + 2.0, Z1 - 2.0, tile=4.0)
         for i in range(11):
             z = Z0 + 4.0 + i * 4.2
-            if -4.4 < z - 4.0 < 4.4:
-                continue
-            m.box_bounds(mullions, gx + sign * 0.04 - 0.03,
-                         gx + sign * 0.04 + 0.03, 8.1, 10.9,
+            m.box_bounds(mullions, x - 0.09, x + 0.09, bw0, bw1,
                          z - 0.08, z + 0.08)
-    for z, sign in ((Z0, -1.0), (Z1, 1.0)):
-        gz = z + sign * 0.30
-        m.box_bounds(windows, X0 + 2.0, X1 - 2.0, 8.2, 10.8,
-                     gz - 0.04, gz + 0.04, tile=4.0)
+    for z in (Z0, Z1):
+        m.box_bounds(windows, X0 + 2.0, X1 - 2.0, bw0, bw1,
+                     z - 0.05, z + 0.05, tile=4.0)
         for i in range(12):
             x = X0 + 3.0 + i * 4.9
-            m.box_bounds(mullions, x - 0.08, x + 0.08, 8.1, 10.9,
-                         gz + sign * 0.04 - 0.03, gz + sign * 0.04 + 0.03)
+            m.box_bounds(mullions, x - 0.08, x + 0.08, bw0, bw1,
+                         z - 0.09, z + 0.09)
 
     # ---------------------------------------------------------------- columns
     for cx in COL_X:
@@ -188,11 +201,10 @@ def build():
             mid = (xa + xb) * 0.5
             is_hole = bay_i == 1 and any(
                 abs(mid - hc) < hole_half for hc in hole_centers)
-            # roof halves from eaves to monitor edge (or open ridge strip)
-            roof_slab(m, roof, xa, xb, z_a, zc - MON_W * 0.5, EAVE_Y, RIDGE_Y)
-            roof_slab(m, roof, xa, xb, z_b, zc + MON_W * 0.5, EAVE_Y, RIDGE_Y)
             if is_hole:
-                # collapsed skylight edges: bent beams + jagged rim
+                # Real collapsed roof opening (T-016 fix: roof slabs were
+                # previously emitted here too, so the 12x4 openings existed
+                # only in the collider while the roof mesh still covered them).
                 for xx in (xa + 0.4, xb - 0.4):
                     m.beam(roof_debris, (xx, RIDGE_Y + 0.1, zc - MON_W * 0.5),
                            (xx + 0.8, RIDGE_Y - 1.1, zc - MON_W * 0.2), 0.18)
@@ -203,6 +215,9 @@ def build():
                 m.beam(roof_debris, (xa, RIDGE_Y - 0.2, zc + MON_W * 0.5 - 0.1),
                        (xb, RIDGE_Y - 0.5, zc + MON_W * 0.5 - 0.1), 0.14)
                 continue
+            # roof halves from eaves to monitor edge
+            roof_slab(m, roof, xa, xb, z_a, zc - MON_W * 0.5, EAVE_Y, RIDGE_Y)
+            roof_slab(m, roof, xa, xb, z_b, zc + MON_W * 0.5, EAVE_Y, RIDGE_Y)
             # ridge monitor (aeration skylight): glazed sides + cap
             m.box_bounds(roof_glass, xa, xb, RIDGE_Y, MON_TOP - 0.35,
                          zc - MON_W * 0.5 + 0.05, zc - MON_W * 0.5 + 0.17)

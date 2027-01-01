@@ -22,13 +22,23 @@ from bv3_layout import (Scene, h01, street_lamp, heat_main_x, heat_main_z,
 # depth buffer of the reference renderer at distance (>~11 m for a 4 cm gap).
 # base_* entries define the four background quadrants; later entries win
 # where they overlap (the list is kept overlap-free below).
+# Building footprints cut out of the ground partition (world-space
+# x0, z0, x1, z1).  Their own model floors (enlarged to the outer wall
+# faces) cover the hole, so the interior floor and the flat terrain never
+# overlap coplanar (PO T-016 item 2: permanent texture flicker in CEX No.1).
+GROUND_HOLES = [
+    (-20.25, -32.25, 100.25, 40.25),     # CEX No.1
+    (-119.25, -126.25, -84.75, -107.75),  # boiler house
+]
+
 # (name, material_key, cx, cz, w, d, y)
 GROUND_SLABS = [
-    # base coat: 2x2 chunks 210 x 170 m (one planar LM chart per page)
+    # One uniform overgrown field base across the whole fence interior (the
+    # former 2x2 quadrant material checkerboard was visible from the air).
     ("base_nw", "ground_dirt_grass", -105.0, -85.0, 210.0, 170.0, 0.0),
-    ("base_ne", "ground_dirt", 105.0, -85.0, 210.0, 170.0, 0.0),
+    ("base_ne", "ground_dirt_grass", 105.0, -85.0, 210.0, 170.0, 0.0),
     ("base_sw", "ground_dirt_grass", -105.0, 85.0, 210.0, 170.0, 0.0),
-    ("base_se", "ground_grass_dry", 105.0, 85.0, 210.0, 170.0, 0.0),
+    ("base_se", "ground_dirt_grass", 105.0, 85.0, 210.0, 170.0, 0.0),
     # roads
     ("road_alley", "ground_asphalt_old", 0.0, 114.0, 16.0, 108.0, 0.04),
     ("road_bend", "ground_asphalt", 16.0, 56.0, 48.0, 8.0, 0.04),
@@ -48,44 +58,7 @@ GROUND_SLABS = [
     ("pad_boiler", "ground_concrete", -102.0, -103.0, 36.0, 10.0, 0.04),
     ("pad_tower", "ground_concrete", -165.0, -45.0, 22.0, 18.0, 0.04),
     ("pad_coal", "ground_gravel", -10.0, -124.0, 80.0, 24.0, 0.04),
-    ("pad_se", "ground_asphalt_old", 60.0, 118.0, 60.0, 28.0, 0.04),
-    ("pad_z11w", "ground_gravel", -60.0, 70.0, 44.0, 28.0, 0.04),
-    # T-012 iteration-1 additions: fill empty yards / connect zones
-    ("pad_boiler_dirt", "ground_dirt", -102.0, -90.0, 36.0, 16.0, 0.04),
-    ("pad_z11_dirt", "ground_dirt", -62.0, 26.0, 76.0, 40.0, 0.04),
-    ("track_east", "ground_dirt", 69.0, 94.0, 122.0, 8.0, 0.04),
-    ("pad_garages_n", "ground_dirt", -151.0, 93.0, 38.0, 8.0, 0.04),
-    ("pad_garages_s", "ground_dirt", -151.0, 66.0, 38.0, 8.0, 0.04),
     ("pad_z13_gravel", "ground_gravel", 19.0, -86.0, 30.0, 48.0, 0.04),
-    # T-012 PO-feedback additions: fill empty fields/lots (material combos
-    # reuse 6 new (key,size) ids to stay inside the V-25 draw-call budget)
-    ("dirt_nw", "ground_dirt", -116.0, -40.0, 60.0, 40.0, 0.04),
-    ("dirt_garage_w", "ground_dirt", -30.0, -60.0, 60.0, 40.0, 0.04),
-    ("dirt_ne", "ground_dirt", 120.0, -146.0, 60.0, 40.0, 0.04),
-    ("dirt_far_w", "ground_dirt", -176.0, -78.0, 60.0, 40.0, 0.04),
-    ("dirt_se", "ground_dirt", 150.0, 136.0, 60.0, 40.0, 0.04),
-    ("dirt_north", "ground_dirt", 86.0, -104.0, 60.0, 40.0, 0.04),
-    ("dirt_center", "ground_dirt", -50.0, 106.0, 60.0, 40.0, 0.04),
-    ("dirt_east", "ground_dirt", 80.0, 64.0, 60.0, 40.0, 0.04),
-    ("dirt_farn", "ground_dirt", 60.0, -145.0, 60.0, 40.0, 0.04),
-    ("gr_nw", "ground_gravel", -160.0, -114.0, 50.0, 30.0, 0.04),
-    ("gr_west", "ground_gravel", -170.0, 20.0, 50.0, 30.0, 0.04),
-    ("gr_cexn", "ground_gravel", 100.0, -50.0, 50.0, 30.0, 0.04),
-    ("gr_fuelw", "ground_gravel", 134.0, -18.0, 50.0, 30.0, 0.04),
-    ("gr_towerw", "ground_gravel", -182.0, -20.0, 50.0, 30.0, 0.04),
-    ("gr_north", "ground_gravel", 0.0, -152.0, 50.0, 30.0, 0.04),
-    ("gr_nww", "ground_gravel", -80.0, -150.0, 50.0, 30.0, 0.04),
-    ("ap_sw", "ground_asphalt_patch", -22.0, 144.0, 28.0, 16.0, 0.04),
-    ("ap_se2", "ground_asphalt_patch", 24.0, 140.0, 28.0, 16.0, 0.04),
-    ("ap_sw2", "ground_asphalt_patch", -102.0, 158.0, 28.0, 16.0, 0.04),
-    ("ap_north", "ground_asphalt_patch", 20.0, -52.0, 28.0, 16.0, 0.04),
-    ("ap_fuel", "ground_asphalt_patch", 146.0, -100.0, 28.0, 16.0, 0.04),
-    ("ap_east", "ground_asphalt_patch", 106.0, 124.0, 28.0, 16.0, 0.04),
-    ("grd_se", "ground_grass_dry", 74.0, 152.0, 70.0, 30.0, 0.04),
-    ("cn_z10s", "ground_concrete", 170.0, 62.0, 30.0, 14.0, 0.04),
-    ("cn_boilern", "ground_concrete", -68.0, -88.0, 30.0, 14.0, 0.04),
-    ("aold_z11n", "ground_asphalt_old", 30.0, 76.0, 40.0, 12.0, 0.04),
-    ("aold_east", "ground_asphalt_old", 130.0, 72.0, 40.0, 12.0, 0.04),
 ]
 
 
@@ -158,12 +131,9 @@ def _fence_segment(sc: Scene, orient, fixed, a, b, tags, idx0):
         s0 = a + i * sec
         s1 = s0 + sec
         h = 5.55 + 0.35 * h01(k, 71)
-        if k % 7 == 6:
-            mat = "mat_wood_grey"
-        elif k % 2 == 0:
-            mat = "mat_wood_fence"
-        else:
-            mat = "mat_wood_fence_b"
+        # one fence material everywhere: alternating wood_fence/wood_fence_b
+        # every 4 m section made a checkerboard along the perimeter (T-016).
+        mat = "mat_wood_fence"
         if orient == "x":
             _fence_quad_x(g, mat, s0, s1, fixed, h, u0)
         else:
@@ -179,8 +149,8 @@ def _fence_segment(sc: Scene, orient, fixed, a, b, tags, idx0):
     px, pz = (b, fixed) if orient == "x" else (fixed, b)
     g.box("z12", "mat_wood_dark", px, 3.1, pz, 0.25, 6.2, 0.25,
           faces="+x,-x,+z,-z")
-    # collider: split into <= 40 m boxes
-    m = max(1, int(math.ceil(length / 40.0)))
+    # collider: split into <= 80 m boxes
+    m = max(1, int(math.ceil(length / 80.0)))
     seg = length / m
     for j in range(m):
         c0 = a + j * seg
@@ -324,22 +294,66 @@ def build_z03(sc: Scene):
     sc.merge_model("z03", "bv3_cex1", (40.0, 0.0, 4.0), yaw=0.0,
                    skip_groups=("signs_yellow",),
                    surface="concrete", prefix="cex")
-    # roof colliders with two 12x4 openings at world (20,4) and (70,4)
-    # (local (-20,0) and (30,0) -> world x 20 / 70, z 4)
-    rx0, rx1 = -20.3, 100.3
-    rz0, rz1 = -32.3, 40.3
-    roof_boxes = [
-        ("roof_n", (rx0 + rx1) * 0.5, (rz0 + 2.0) * 0.5, rx1 - rx0,
-         2.0 - rz0),
-        ("roof_s", (rx0 + rx1) * 0.5, (6.0 + rz1) * 0.5, rx1 - rx0,
-         rz1 - 6.0),
-        ("roof_w", (rx0 + 14.0) * 0.5, 4.0, 14.0 - rx0, 4.0),
-        ("roof_m", (26.0 + 64.0) * 0.5, 4.0, 64.0 - 26.0, 4.0),
-        ("roof_e", (76.0 + rx1) * 0.5, 4.0, rx1 - 76.0, 4.0),
-    ]
-    for (bid, cx, cz, w, d) in roof_boxes:
-        sc.collider("cex_" + bid, cx, 21.9, cz, w * 0.5, 0.55, d * 0.5,
-                    surface="concrete", prio=2)
+    # Roof colliders follow the real 3-bay gabled roof (eaves y=14 at
+    # z=+-36 local, ridge y=21 at z=+-2, ridge monitors up to y=23.7) instead
+    # of one flat slab at 21.9 that left the drone hovering up to 8 m above
+    # the eaves (PO T-016 item 3).  Middle bay has two real 12x4 roof
+    # openings at local x [-26,-14] and [24,36], local z [-2,2].
+    cxa, cza = 40.0, 4.0            # CEX1 world placement
+    bays = (-24.0, 0.0, 24.0)       # local bay ridge z
+    hole_centers = (-20.0, 30.0)    # local x (world 20 / 70)
+    hole_half = 6.0
+    for bi, zc in enumerate(bays):
+        zw = cza + zc
+        if bi == 1:
+            segs = [(-60.0, -26.0), (-14.0, 24.0), (36.0, 60.0)]
+        else:
+            segs = [(-60.0, 60.0)]
+        for si, (la, lb) in enumerate(segs):
+            xa, xb = cxa + la, cxa + lb
+            cx = (xa + xb) * 0.5
+            hx = (xb - xa) * 0.5
+            # two roof halves: 4 steps of 2.5 m in z from ridge edge (|dz|=2,
+            # y=21) down to the eave (|dz|=12, y=14); slab ry=0.16 -> collider
+            # box matches the slope within +-0.22 m.
+            for side in (-1.0, 1.0):
+                for k in range(4):
+                    d0 = 2.0 + k * 2.5
+                    d1 = d0 + 2.5
+                    z0 = zw + side * d0
+                    z1 = zw + side * d1
+                    y0 = 21.0 - (d0 - 2.0) * 0.7
+                    y1 = 21.0 - (d1 - 2.0) * 0.7
+                    sc.collider("cex_roof_%d_%d_%s_%d" % (
+                        bi, si, "s" if side > 0 else "n", k),
+                        cx, (y0 + y1) * 0.5, (z0 + z1) * 0.5,
+                        hx, abs(y1 - y0) * 0.5 + 0.22,
+                        abs(z1 - z0) * 0.5, surface="concrete", prio=2)
+            # ridge monitor cap (glazed sides are thin and kept visual)
+            sc.collider("cex_mon_cap_%d_%d" % (bi, si),
+                        cx, 23.59, zw, hx + 0.1, 0.11, 2.25,
+                        surface="metal", prio=2)
+        # stepped gable-end infill above y=14 at local x = -60 / +60
+        for xg in (-20.0, 100.0):
+            for k, (dz, top) in enumerate(((-9.0, 16.8), (0.0, 21.3),
+                                           (9.0, 16.8))):
+                sc.collider("cex_gable_%d_%d_%d" % (
+                    bi, 0 if xg < 40.0 else 1, k),
+                    xg, (14.0 + top) * 0.5, zw + dz, 0.3,
+                    (top - 14.0) * 0.5, 1.8, surface="concrete", prio=2)
+    # crane trolleys + hook blocks and mezzanine/gallery railings (visible
+    # obstacles inside the hall that had no collision; T-016 world audit)
+    for ci, (lbx, ltz, hook_y) in enumerate(((-28.0, 3.0, 6.4),
+                                             (24.0, -4.0, 7.0))):
+        bx, tz = cxa + lbx, cza + ltz
+        sc.collider("cex_crane_trolley_%d" % ci, bx, 11.25, tz,
+                    0.95, 0.42, 1.25, surface="metal", prio=3)
+        sc.collider("cex_crane_hook_%d" % ci, bx, hook_y + 0.4, tz,
+                    0.48, 0.42, 0.38, surface="metal", prio=3)
+    sc.collider("cex_mezz_rail", cxa, 7.65, cza - 28.0,
+                59.4, 0.52, 0.12, surface="metal", prio=3)
+    sc.collider("cex_gallery_rail", cxa, 4.5, cza + 33.2,
+                59.4, 0.52, 0.12, surface="metal", prio=3)
     # exterior facade signs (atlas; model's own signs are kept elsewhere)
     sign_at(sc, 0, 40.0, 12.0, 40.42, 8.0, 4.0, "+z")            # ЦЕХ №1
     sign_at(sc, 24, 16.0, 3.6, 40.42, 2.4, 1.2, "+z")            # ОПАСНАЯ ЗОНА
@@ -403,17 +417,24 @@ def build_z04(sc: Scene):
     sc.merge_model("z04", "bv3_chimney", (-120.0, 0.0, -134.0), yaw=0.0,
                    surface="brick", prefix="chimney")
     # roof colliders around the 8x6 breach at local x[-4,4] z[-3,3]
+    # (boiler centre (-102,0,-117): X0/X1 = +-17, Z0/Z1 = +-9; roof slabs
+    # overhang by 0.3 m -> exact mesh extents so no corner sticks out)
     rboxes = [
-        (-102.0, -123.0, 17.0, 6.0),   # z[-9,-3]
-        (-102.0, -111.0, 17.0, 6.0),   # z[3,9]
-        (-112.5, -117.0, 5.0, 6.0),    # x[-17,-4] z[-3,3]
-        (-91.5, -117.0, 5.0, 6.0),     # x[4,17] z[-3,3]
+        (-102.0, -123.15, 34.6, 6.3),   # z[-9.3,-3]
+        (-102.0, -110.85, 34.6, 6.3),   # z[3,9.3]
+        (-112.65, -117.0, 13.3, 6.0),   # x[-17.3,-4] z[-3,3]
+        (-91.35, -117.0, 13.3, 6.0),    # x[4,17.3] z[-3,3]
     ]
     for i, (cx, cz, w, d) in enumerate(rboxes):
-        sc.collider("boiler_roof_%d" % i, cx, 11.05, cz, w * 0.5, 0.25,
+        sc.collider("boiler_roof_%d" % i, cx, 11.1, cz, w * 0.5, 0.24,
                     d * 0.5, surface="concrete", prio=2)
-    # chimney red beacon halo
-    g.halo("mat_glow_red", -120.0, 47.55, -134.0, 1.7, 1.7)
+    # external steel stair on the east wall (local x 13.4..14.6,
+    # z 3..-7, y 0..4.5) as three stepped boxes (T-016: was fly-through)
+    for i, (zc, h) in enumerate(((-115.67, 1.5), (-119.0, 3.0),
+                                 (-122.33, 4.5))):
+        sc.collider("boiler_stair_%d" % i, -88.0, h * 0.5, zc,
+                    0.65, h * 0.5, 1.7, surface="metal", prio=2)
+    # (chimney beacon is unlit: no red halo; overcast dusk, PO T-016)
     # coal heaps and rubble
     for i, (mx, mz, r, h) in enumerate(((-88.0, -128.0, 5.0, 1.6),
                                         (-82.0, -122.0, 3.4, 1.1),

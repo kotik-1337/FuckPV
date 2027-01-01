@@ -155,6 +155,8 @@ def build():
         m.box_bounds(seams, a, b, 14.95, 15.55, c, d)
     m.box_bounds(roof_booth, 10.0, 12.8, 14.95, 17.1, -4.5, -1.8)
     m.box_bounds(roof_booth, 9.7, 13.1, 17.1, 17.3, -4.8, -1.5)
+    m.collider((11.4, 16.03, -3.15), (1.4, 1.08, 1.35), "roof booth")
+    m.collider((11.4, 17.2, -3.15), (1.7, 0.1, 1.65), "roof booth cap")
     m.box_bounds(frames, -10.0, -8.6, 14.95, 16.0, 2.0, 3.4)
 
     # ---- canteen annex 16x10x5 at x 18..34, z 1.5..11.5
@@ -172,6 +174,7 @@ def build():
     m.wall_x(annex_wall, ax0, az0, az1, 0.0, ah, aw)
     m.box_bounds(annex_roof, ax0, ax1 + 0.2, ah, ah + 0.25, az0 - 0.2,
                  az1 + 0.2)
+    m.collider((26.1, 5.125, 6.5), (8.1, 0.125, 5.2), "annex roof")
     # annex windows on outer faces (annex wall thickness 0.4 => +-0.2)
     for wx in (26.5, 29.0, 31.5):
         m.box_bounds(windows, wx - 0.9, wx + 0.9, 1.6, 3.0, az1 + 0.19,

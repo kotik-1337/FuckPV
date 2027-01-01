@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=-60..60, z=-36..36; local -Z = north (bays z -36..-12, -12..12, 12..36)"
   },
-  "tris": 19568,
+  "tris": 19856,
   "part_count": 35,
   "parts": [
     "walls",
@@ -58,7 +58,7 @@
       "part_id": "walls__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 408,
+      "triangles": 696,
       "collider_hint": false
     },
     {
@@ -90,7 +90,7 @@
       "part_id": "roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 168,
+      "triangles": 120,
       "collider_hint": false
     },
     {
@@ -242,7 +242,7 @@
       "part_id": "window_mullions__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 504,
+      "triangles": 552,
       "collider_hint": false
     },
     {

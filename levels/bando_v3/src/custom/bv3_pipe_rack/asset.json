@@ -225,157 +225,469 @@
       "center": [
         -45.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -45.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -45.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         -36.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -36.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -36.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         -27.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -27.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -27.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         -18.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -18.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -18.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         -9.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -9.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        -9.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         0.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        0.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        0.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         9.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        9.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        9.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         18.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        18.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        18.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         27.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        27.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        27.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         36.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        36.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        36.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         45.0,
         2.75,
+        -1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        45.0,
+        2.75,
+        1.75
+      ],
+      "half_extents": [
+        0.22,
+        2.75,
+        0.22
+      ],
+      "note": "pipe rack portal leg"
+    },
+    {
+      "center": [
+        45.0,
+        5.46,
         0.0
       ],
       "half_extents": [
-        0.2,
-        2.75,
+        0.16,
+        0.16,
         1.9
       ],
-      "note": "pipe rack portal"
+      "note": "pipe rack cross beam"
     },
     {
       "center": [
         0.0,
-        6.15,
+        6.2,
+        -1.15
+      ],
+      "half_extents": [
+        45.0,
+        0.62,
+        0.62
+      ],
+      "note": "pipe D1.2"
+    },
+    {
+      "center": [
+        0.0,
+        5.9,
         0.0
       ],
       "half_extents": [
         45.0,
-        0.65,
-        1.75
+        0.42,
+        0.42
       ],
-      "note": "pipe bundle"
+      "note": "pipe D0.8"
+    },
+    {
+      "center": [
+        0.0,
+        5.8,
+        1.15
+      ],
+      "half_extents": [
+        45.0,
+        0.32,
+        0.32
+      ],
+      "note": "pipe D0.6"
     }
   ],
   "placement": {
@@ -412,5 +724,5 @@
     ],
     "collider_portal_pitch_m": 9
   },
-  "notes": "11 portal colliders + one pipe-run box; ladder/valves/railings visual. 90 m total; scale/rotate along route Z11->Z04."
+  "notes": "Per-portal leg + cross-beam colliders and tight per-pipe boxes (T-016); ladder/valves/railings visual. 90 m total; scale/rotate along route Z11->Z04."
 }

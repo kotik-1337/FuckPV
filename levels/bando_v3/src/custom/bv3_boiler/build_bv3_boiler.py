@@ -49,27 +49,34 @@ def build():
     signs_red = m.part("signs_red", "mat_sign_red")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
 
-    m.box_bounds(floor, X0, X1, -0.3, 0.0, Z0, Z1)
+    # floor reaches the outer wall faces to cover the ground-partition hole
+    m.box_bounds(floor, X0 - 0.25, X1 + 0.25, -0.3, 0.0,
+                 Z0 - 0.25, Z1 + 0.25, tile=6.0)
 
-    # walls with 2 doors (2.2x2.1) on south facade and 8x6 roof breach in roof
+    # walls with 2 doors (2.2x2.1) on south facade and 8x6 roof breach in roof.
+    # T-016: tall windows are real openings in the visual walls with the dark
+    # glazing recessed at the wall centreline (the old glass box sat 1 cm in
+    # front of the outer face and z-fought with it in 16-bit depth).
     south_holes = [(-12.0, -9.8, 0.0, 2.1), (9.8, 12.0, 0.0, 2.1)]
+    win_s = [-5.8, 5.8]
+    win_n = [-10.5, -3.5, 3.5, 10.5]
+    south_vis = south_holes + [(wx - 1.0, wx + 1.0, 3.2, 8.2)
+                               for wx in win_s]
+    north_vis = [(wx - 1.0, wx + 1.0, 3.2, 8.2) for wx in win_n]
     m.wall_x(walls, X0, Z0, Z1, 0.0, H, WT)
     m.wall_x(walls, X1, Z0, Z1, 0.0, H, WT)
-    m.wall_z(walls, Z1, X0, X1, 0.0, H, WT, holes=south_holes)
-    m.wall_z(walls, Z0, X0, X1, 0.0, H, WT)
+    m.wall_z(walls, Z1, X0, X1, 0.0, H, WT, holes=south_vis)
+    m.wall_z(walls, Z0, X0, X1, 0.0, H, WT, holes=north_vis)
     m.colliders_wall_x(X0, Z0, Z1, 0.0, H, WT)
     m.colliders_wall_x(X1, Z0, Z1, 0.0, H, WT)
     m.colliders_wall_z(Z1, X0, X1, 0.0, H, WT, south_holes)
     m.colliders_wall_z(Z0, X0, X1, 0.0, H, WT)
 
-    # tall arched-ish windows on the outer wall faces (outer face +-0.25):
-    # 2 on south between doors, 4 on north
-    for zi, sgn in ((Z1, 1.0), (Z0, -1.0)):
-        wxs = (-5.8, 5.8) if zi == Z1 else (-10.5, -3.5, 3.5, 10.5)
+    # tall arched-ish windows: 2 on south between doors, 4 on north
+    for zi, sgn, wxs in ((Z1, 1.0, win_s), (Z0, -1.0, win_n)):
         for wx in wxs:
-            gz = zi + sgn * 0.30
             m.box_bounds(glass, wx - 1.0, wx + 1.0, 3.2, 8.2,
-                         gz - 0.04, gz + 0.04)
+                         zi - 0.05, zi + 0.05)
             m.box_bounds(soot, wx - 1.2, wx + 1.2, 8.1, 8.5,
                          zi + sgn * 0.25, zi + sgn * 0.37)
             m.box_bounds(soot, wx - 1.2, wx + 1.2, 2.8, 3.2,
@@ -127,7 +134,10 @@ def build():
               height=0.95, spacing=2.5)
     m.stairs(stairs, 14.0, 1.2, 3.0, -7.0, 0.0, 4.5, steps=14)
     m.collider((0.0, 4.42, Z0 + 1.3), (16.7, 0.2, 1.0), "service gallery")
-    m.collider((X0 + 4.0, 0.5, Z0 + 6.5), (3.5, 0.5, 2.0), "brick rubble")
+    # T-016: rubble pile is box x -4.5..4.5, y 0..1.2, z -2..3.2 under the
+    # roof breach; the old collider sat at x -13..-6 where nothing is visible
+    # (invisible box) while the real rubble had no collider.
+    m.collider((0.0, 0.6, 0.6), (4.6, 0.6, 2.7), "brick rubble")
 
     # brick rubble inside (under breach)
     m.box_bounds(rubble, -6.0, -2.0, 0.0, 0.9, 2.0, 5.5)

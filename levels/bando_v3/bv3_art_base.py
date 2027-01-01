@@ -32,71 +32,74 @@ def lin(hex_color: str):
 MAT_SPECS = {
     # ---- baked ground / terrain (lightmap class 0) ----------------------
     "ground_dirt": dict(variant="lightmap", tex="bv3_dirt",
-                        tint=[1.08, 1.0, 0.88, 1.0], tile=4.0,
+                        tint=[1.04, 0.99, 0.91, 1.0], tile=9.0,
                         uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_asphalt": dict(variant="lightmap", tex="bv3_asphalt_cracked",
-                           tint=[1.25, 1.25, 1.22, 1.0], tile=5.0,
+                           tint=[1.20, 1.20, 1.17, 1.0], tile=9.0,
                            uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_asphalt_old": dict(variant="lightmap", tex="bv3_asphalt_old",
-                               tint=[1.25, 1.25, 1.22, 1.0], tile=5.0,
+                               tint=[1.20, 1.20, 1.17, 1.0], tile=9.0,
                                uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_asphalt_patch": dict(variant="lightmap", tex="bv3_asphalt_patch",
-                                 tint=[1.18, 1.18, 1.15, 1.0], tile=5.0,
+                                 tint=[1.14, 1.14, 1.12, 1.0], tile=9.0,
                                  uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_concrete": dict(variant="lightmap", tex="bv3_concrete_floor",
-                            tint=[1.05, 1.05, 1.02, 1.0], tile=4.0,
+                            tint=[1.05, 1.05, 1.02, 1.0], tile=8.0,
                             uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_gravel": dict(variant="lightmap", tex="bv3_gravel",
-                          tint=[1.15, 1.12, 1.04, 1.0], tile=3.3,
+                          tint=[1.10, 1.08, 1.02, 1.0], tile=7.0,
                           uv_scale=[64.0, 48.0], detail=True, bake=True),
     "ground_dirt_grass": dict(variant="lightmap", tex="bv3_dirt_grass",
-                              tint=[1.08, 0.97, 0.80, 1.0], tile=5.0,
+                              tint=[1.02, 0.97, 0.86, 1.0], tile=10.0,
                               uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_grass_dry": dict(variant="lightmap", tex="bv3_grass_dry",
-                             tint=[1.05, 0.98, 0.80, 1.0], tile=4.0,
+                             tint=[1.02, 0.97, 0.85, 1.0], tile=9.0,
                              uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_rail": dict(variant="lightmap", tex="bv3_rail",
                         tint=[1.0, 1.0, 1.0, 1.0], tile=3.0,
                         uv_scale=[8.0, 4.0], detail=True, bake=True),
     # steppe hills are non-planar -> vertexlit (no single planar LM chart);
-    # uv0 of the T-011 steppe mesh is already world/12 tiled.
+    # uv0 of the T-011 steppe mesh is already world/22 tiled.
     "steppe": dict(tex="bv3_steppe",
-                   tint=[1.05, 0.98, 0.80, 1.0], tile=12.0, detail=True),
+                   tint=[1.02, 0.98, 0.86, 1.0], tile=22.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
-    "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=4.0),
-    "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=4.0),
-    "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.82, 0.81, 0.78, 1.0], tile=4.0),
-    "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.80, 0.80, 0.77, 1.0], tile=4.0),
-    "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.80, 0.80, 0.77, 1.0], tile=2.0),
-    "mat_brick": dict(tex="bv3_brick_old", tint=[1.0, 0.98, 0.96, 1.0], tile=3.0),
-    "mat_brick_light": dict(tex="bv3_brick_old_b", tint=[1.0, 0.98, 0.96, 1.0], tile=3.0),
-    "mat_brick_soot": dict(tex="bv3_brick_soot", tint=[0.96, 0.94, 0.92, 1.0], tile=3.0),
-    "mat_asphalt": dict(tex="bv3_asphalt_old", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_dirt": dict(tex="bv3_dirt", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_grass_dry": dict(tex="bv3_grass_dry", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_wood_grey": dict(tex="bv3_wood_old", tint=[0.98, 0.96, 0.92, 1.0], tile=2.0),
-    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.62, 0.58, 0.52, 1.0], tile=2.0),
-    "mat_metal": dict(tex="bv3_metal_plate", tint=[0.86, 0.90, 0.94, 1.0], tile=2.0),
-    "mat_metal_light": dict(tex="bv3_metal_plate", tint=[1.05, 1.05, 1.05, 1.0], tile=2.0),
-    "mat_metal_dark": dict(tex="bv3_metal_plate", tint=[0.58, 0.62, 0.66, 1.0], tile=2.0),
-    "mat_roof_rust": dict(tex="bv3_roof_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_roof_metal": dict(tex="bv3_roof_rust", tint=[0.86, 0.90, 0.94, 1.0], tile=4.0),
-    "mat_rust": dict(tex="bv3_rust", tint=[0.78, 0.76, 0.72, 1.0], tile=2.0),
-    "mat_rust_light": dict(tex="bv3_rust", tint=[0.86, 0.81, 0.73, 1.0], tile=2.0),
-    "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
-    "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
-    "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
-    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8f3d32"), tile=2.0),
-    "mat_paint_white": dict(tex="bv3_detail_noise", tint=lin("#c4c1b2"), tile=2.0),
-    "mat_corr_rust": dict(tex="bv3_corr_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_corr_teal_faded": dict(tex="bv3_corr_teal_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_corr_green_faded": dict(tex="bv3_corr_green_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_slate": dict(tex="bv3_slate", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_glass_dark": dict(tex="bv3_glass_broken", tint=[0.62, 0.66, 0.70, 1.0], tile=2.0),
-    "mat_roof_bitumen": dict(tex="bv3_roof_bitumen", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_car_rust": dict(tex="bv3_rust", tint=[0.60, 0.58, 0.55, 1.0], tile=2.0),
+    "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=6.0),
+    "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=6.0),
+    "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.82, 0.81, 0.78, 1.0], tile=6.0),
+    "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.80, 0.80, 0.77, 1.0], tile=7.0),
+    "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.80, 0.80, 0.77, 1.0], tile=2.5),
+    "mat_brick": dict(tex="bv3_brick_old", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
+    "mat_brick_light": dict(tex="bv3_brick_old_b", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
+    "mat_brick_soot": dict(tex="bv3_brick_soot", tint=[0.96, 0.94, 0.92, 1.0], tile=4.5),
+    "mat_asphalt": dict(tex="bv3_asphalt_old", tint=[1.0, 1.0, 1.0, 1.0], tile=7.0),
+    "mat_dirt": dict(tex="bv3_dirt", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
+    "mat_grass_dry": dict(tex="bv3_grass_dry", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
+    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
+    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
+    "mat_wood_grey": dict(tex="bv3_wood_old", tint=[0.98, 0.96, 0.92, 1.0], tile=3.0),
+    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.62, 0.58, 0.52, 1.0], tile=3.0),
+    "mat_metal": dict(tex="bv3_metal_plate", tint=[0.86, 0.90, 0.94, 1.0], tile=3.0),
+    "mat_metal_light": dict(tex="bv3_metal_plate", tint=[1.05, 1.05, 1.05, 1.0], tile=3.0),
+    "mat_metal_dark": dict(tex="bv3_metal_plate", tint=[0.58, 0.62, 0.66, 1.0], tile=3.0),
+    "mat_roof_rust": dict(tex="bv3_roof_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
+    "mat_roof_metal": dict(tex="bv3_roof_rust", tint=[0.86, 0.90, 0.94, 1.0], tile=6.0),
+    "mat_rust": dict(tex="bv3_rust", tint=[0.78, 0.76, 0.72, 1.0], tile=3.0),
+    "mat_rust_light": dict(tex="bv3_rust", tint=[0.86, 0.81, 0.73, 1.0], tile=3.0),
+    "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
+    "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
+    "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
+    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8f3d32"), tile=2.5),
+    "mat_paint_white": dict(tex="bv3_detail_noise", tint=lin("#c4c1b2"), tile=2.5),
+    "mat_corr_rust": dict(tex="bv3_corr_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
+    "mat_corr_teal_faded": dict(tex="bv3_corr_teal_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
+    "mat_corr_green_faded": dict(tex="bv3_corr_green_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
+    "mat_slate": dict(tex="bv3_slate", tint=[1.0, 1.0, 1.0, 1.0], tile=4.5),
+    "mat_glass_dark": dict(tex="bv3_glass_broken", tint=[0.62, 0.66, 0.70, 1.0], tile=2.5),
+    "mat_roof_bitumen": dict(tex="bv3_roof_bitumen", tint=[1.0, 1.0, 1.0, 1.0], tile=5.0),
+    "mat_car_rust": dict(tex="bv3_rust", tint=[0.60, 0.58, 0.55, 1.0], tile=3.0),
+    # CC0 Grab3D "rusty car": its own baked colour atlas (body paint, glass,
+    # tyres, chrome) rather than tiling the generic bv3 rust texture.
+    "mat_car_paint": dict(tex="bv3_car_paint", tint=[1.0, 1.0, 1.0, 1.0], tile=1.0),
     "mat_rubber": dict(tex="bv3_detail_noise", tint=lin("#1c1d1e"), tile=1.5),
     "mat_puddle": dict(tex="bv3_detail_noise", tint=lin("#2f3a3d"), tile=2.0),
     "mat_plain_dark": dict(tex="bv3_detail_noise", tint=lin("#1e2224"), tile=1.5),
@@ -104,44 +107,46 @@ MAT_SPECS = {
     "mat_coal": dict(tex="bv3_detail_noise", tint=lin("#262628"), tile=2.0),
     "mat_canvas": dict(tex="bv3_detail_noise", tint=lin("#6f7f76"), tile=2.0),
     "mat_water_tank": dict(tex="bv3_corr_rust", tint=[0.95, 0.93, 0.90, 1.0], tile=3.0),
-    # ---- signs (readable enamel; emissive 0.35..0.6, lightboxes 0.8..1.3)
+    # ---- signs (muted enamel; lit by the sky, no self-glow: PO T-016) ----
     "mat_sign_white": dict(tex="bv3_detail_noise", tint=lin("#d8d4c4"),
-                           emissive=0.45, tile=1.0),
+                           tile=1.0),
     "mat_sign_yellow": dict(tex="bv3_detail_noise", tint=lin("#c9a646"),
-                            emissive=0.45, tile=1.0),
-    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#b23a2e"),
-                         emissive=0.45, tile=1.0),
+                            tile=1.0),
+    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#9c372c"),
+                         tile=1.0),
     "mat_sign_dark": dict(tex="bv3_detail_noise", tint=lin("#1f2426"), tile=1.0),
-    "mat_sign_white_lit": dict(variant="emissive", tex="bv3_detail_noise",
-                               tint=lin("#e6e0cd"), emissive=0.95, tile=1.0),
-    "mat_sign_yellow_lit": dict(variant="emissive", tex="bv3_detail_noise",
-                                tint=lin("#d8b955"), emissive=0.95, tile=1.0),
-    # ---- emissive lamps / beacons / glow --------------------------------
+    "mat_sign_white_lit": dict(tex="bv3_detail_noise",
+                               tint=lin("#d6d1bf"), tile=1.0),
+    "mat_sign_yellow_lit": dict(tex="bv3_detail_noise",
+                                tint=lin("#c4b170"), tile=1.0),
+    # ---- lamps / beacons / glow -----------------------------------------
     "mat_sodium_lamp": dict(variant="emissive", tex="bv3_detail_noise",
-                            tint=lin("#ffb45a"), emissive=2.0, tile=1.0),
+                            tint=lin("#ffb45a"), emissive=1.4, tile=1.0),
     "mat_cold_lamp": dict(variant="emissive", tex="bv3_detail_noise",
-                          tint=lin("#cfe0ea"), emissive=1.7, tile=1.0),
-    "mat_beacon_red": dict(variant="emissive", tex="bv3_detail_noise",
-                           tint=lin("#ff5a4a"), emissive=2.8, tile=1.0),
+                          tint=lin("#cfe0ea"), emissive=1.1, tile=1.0),
+    # unlit dark red lens: the level is an overcast dusk scene, beacons are
+    # dead (no red glow / flashing; PO T-016).
+    "mat_beacon_red": dict(tex="bv3_detail_noise", tint=lin("#5c2a24"),
+                           tile=1.0),
     "mat_glow_warm": dict(variant="glow", tex="bv3_glow_radial",
-                          tint=lin("#ffb45a"), emissive=1.8, tile=1.0),
+                          tint=lin("#ffb45a"), emissive=1.1, tile=1.0),
     "mat_glow_cold": dict(variant="glow", tex="bv3_glow_radial",
-                          tint=lin("#cfe0ea"), emissive=1.6, tile=1.0),
-    "mat_glow_red": dict(variant="glow", tex="bv3_glow_flare",
-                         tint=lin("#ff5a4a"), emissive=2.4, tile=1.0),
+                          tint=lin("#cfe0ea"), emissive=0.9, tile=1.0),
+    "mat_glow_red": dict(variant="glow", tex="bv3_glow_radial",
+                         tint=lin("#ff5a4a"), emissive=0.0, tile=1.0),
     # ---- alpha-tested cards / decals -------------------------------------
     "mat_weed_card": dict(variant="masked", tex="bv3_weed_atlas",
                           tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
-                          emissive=0.2, tile=1.0, two_sided=True),
+                          tile=1.0, two_sided=True),
     "mat_weed_card_b": dict(variant="masked", tex="bv3_weed_atlas",
                             tint=[0.94, 0.96, 0.88, 1.0], alpha_ref=0.4,
-                            emissive=0.2, tile=1.0, two_sided=True),
+                            tile=1.0, two_sided=True),
     "decal_signs": dict(variant="masked", tex="bv3_soviet_signs_atlas",
                         tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
-                        emissive=0.45, tile=1.0),
+                        tile=1.0),
     "decal_posters": dict(variant="masked", tex="bv3_posters_atlas",
                           tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
-                          emissive=0.35, tile=1.0),
+                          tile=1.0),
     "decal_puddle": dict(variant="masked", tex="bv3_puddle",
                          tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.25,
                          tile=1.0),
@@ -506,6 +511,48 @@ class GeoBuilder:
             p1 = ring[(i + 1) % sides]
             uv = lambda p: (p[0] / t, p[2] / t)
             self.tri(mesh, mat, apex, p1, p0, uv(apex), uv(p1), uv(p0))
+
+    def hill(self, mesh: str, mat: str, cx: float, cz: float, radius: float,
+             height: float, sides: int = 14, tile=None, yaw: float = 0.0,
+             skirt: float = 0.06):
+        """Gentle rounded hill with a small plateau (low-poly terrain bump).
+
+        Three rings: base skirt just above the flat ground (to avoid
+        z-fighting with the y=0 ground pieces), mid slope, flat crown.
+        Deterministic and low triangle count (3 * sides * 2).
+        """
+        t = tile if tile is not None else tile_of(mat)
+        rings = (
+            (radius, skirt),
+            (radius * 0.66, height * 0.42),
+            (radius * 0.38, height * 0.86),
+            (radius * 0.24, height),
+        )
+        yy = yaw * math.pi / 180.0
+        def pt(r, y, i):
+            a = 2.0 * math.pi * i / sides + yy
+            return (cx + r * math.cos(a), y, cz + r * math.sin(a))
+        def uv(p):
+            return (p[0] / t, p[2] / t)
+        for k in range(len(rings) - 1):
+            r0, h0 = rings[k]
+            r1, h1 = rings[k + 1]
+            for i in range(sides):
+                j = (i + 1) % sides
+                p0 = pt(r0, h0, i)
+                p1 = pt(r0, h0, j)
+                p2 = pt(r1, h1, j)
+                p3 = pt(r1, h1, i)
+                self.tri(mesh, mat, p0, p1, p2, uv(p0), uv(p1), uv(p2))
+                self.tri(mesh, mat, p0, p2, p3, uv(p0), uv(p2), uv(p3))
+        # flat crown
+        top = rings[-1]
+        c = (cx, height, cz)
+        for i in range(sides):
+            j = (i + 1) % sides
+            p0 = pt(top[0], top[1], i)
+            p1 = pt(top[0], top[1], j)
+            self.tri(mesh, mat, c, p1, p0, uv(c), uv(p1), uv(p0))
 
     def add_tri_records(self, mesh: str, mat: str, tris):
         if mat not in MAT_SPECS:

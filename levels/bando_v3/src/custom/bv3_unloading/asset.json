@@ -280,6 +280,19 @@
         0.12
       ],
       "note": "canopy post"
+    },
+    {
+      "center": [
+        0.0,
+        3.08,
+        -2.45
+      ],
+      "half_extents": [
+        4.2,
+        0.2,
+        3.6
+      ],
+      "note": "canopy roof"
     }
   ],
   "placement": {

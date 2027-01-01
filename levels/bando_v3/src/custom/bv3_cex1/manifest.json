@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 19568,
+    "input_triangles": 19856,
     "mode": "none",
-    "output_triangles": 19568,
+    "output_triangles": 19856,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -439,14 +439,14 @@
     {
       "aabb": {
         "max": [
-          60.0,
+          60.25,
           0.0,
-          36.0
+          36.25
         ],
         "min": [
-          -60.0,
+          -60.25,
           -0.3,
-          -36.0
+          -36.25
         ]
       },
       "group": "floor",
@@ -457,7 +457,7 @@
       ],
       "mesh_ref": "mesh://floor__mat_concrete_dark.mtmesh",
       "obj": "floor__mat_concrete_dark.obj",
-      "sha256": "d4d5decf18f94a7884ec807550605949283b6658a1e874603f06802367b8567f",
+      "sha256": "b1bfa31468503d429e648a95c6391ca174b0781603f5e2d9c5f869572ff30a47",
       "triangles": 12,
       "vertex_count": 24
     },
@@ -789,14 +789,14 @@
     {
       "aabb": {
         "max": [
-          60.09,
+          60.369999,
           1.1,
-          36.09
+          36.369999
         ],
         "min": [
-          -60.09,
+          -60.369999,
           0.0,
-          -36.09
+          -36.369999
         ]
       },
       "group": "plinth",
@@ -807,7 +807,7 @@
       ],
       "mesh_ref": "mesh://plinth__mat_brick_soot.mtmesh",
       "obj": "plinth__mat_brick_soot.obj",
-      "sha256": "d7cf040f0a3cb1edcd6daf88e6722d9abd2b94cff9494ee45e7baa9e79466591",
+      "sha256": "8c655bebbf84b47f0c77423702c158a327bb63d5815356113016598205f5f41b",
       "triangles": 120,
       "vertex_count": 240
     },
@@ -832,9 +832,9 @@
       ],
       "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
       "obj": "roof__mat_roof_rust.obj",
-      "sha256": "396036ecdbf8dca480015e6d7f2508df16b97e16fd361b32f2de54b2d5981b9c",
-      "triangles": 168,
-      "vertex_count": 286
+      "sha256": "1b4a8d95dccb4b84e99ef6cfaff645a3e24802eb8bf255cefbcb10528baa97be",
+      "triangles": 120,
+      "vertex_count": 244
     },
     {
       "aabb": {
@@ -1132,21 +1132,21 @@
       ],
       "mesh_ref": "mesh://walls__mat_concrete.mtmesh",
       "obj": "walls__mat_concrete.obj",
-      "sha256": "b37595cbd9283f33ca3e5456084d0d40f043f3b2283670496acf5c1170e27a73",
-      "triangles": 408,
-      "vertex_count": 768
+      "sha256": "0bf8c87568b42bd73293b84865d6638959f29afaac492527f000b3ce610acf0a",
+      "triangles": 696,
+      "vertex_count": 1184
     },
     {
       "aabb": {
         "max": [
-          60.369999,
-          10.9,
-          36.369999
+          60.09,
+          10.8,
+          36.09
         ],
         "min": [
-          -60.369999,
-          8.1,
-          -36.369999
+          -60.09,
+          8.2,
+          -36.09
         ]
       },
       "group": "window_mullions",
@@ -1157,21 +1157,21 @@
       ],
       "mesh_ref": "mesh://window_mullions__mat_metal.mtmesh",
       "obj": "window_mullions__mat_metal.obj",
-      "sha256": "1ce8353e5b20a1b7c588bf0b926b0481d1bb012df370c0db84c3f18e9dd48f4f",
-      "triangles": 504,
-      "vertex_count": 1008
+      "sha256": "45258fb5d16ff464946fba93b3e21acbbac55a24b6919d0a0a0fab1da38ea485",
+      "triangles": 552,
+      "vertex_count": 1104
     },
     {
       "aabb": {
         "max": [
-          60.34,
+          60.049999,
           10.8,
-          36.34
+          36.049999
         ],
         "min": [
-          -60.34,
+          -60.049999,
           8.2,
-          -36.34
+          -36.049999
         ]
       },
       "group": "windows",
@@ -1182,7 +1182,7 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "c85503eb1fdc70482317aa75e4ac675b8e2ac2a672ddd51b616a600b1230eb9c",
+      "sha256": "449c50d8a9892adab477df11808533317944c45136404d2d72726aa2ee2f45af",
       "triangles": 48,
       "vertex_count": 96
     }
@@ -1191,7 +1191,7 @@
   "source": {
     "file": "bv3_cex1.blend",
     "format": ".blend",
-    "sha256": "74903369dd964476497b67ba7093868d6ce694ee9937179cef9f9f33a674fbbd"
+    "sha256": "2e2d015eb64c11aaf7d86e122c42a69a60d7d7168a9c5ed4e468fee55e261d74"
   },
   "split_materials": true,
   "textures": [],

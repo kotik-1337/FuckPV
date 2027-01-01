@@ -95,7 +95,7 @@ def build():
                  bz - 0.6, bz + 0.6)
     m.box_bounds(glass, bx1 - 0.02, bx1 + 0.03, H + 1.55, H + 2.15,
                  bz - 0.6, bz + 0.6)
-    m.collider((0.0, H + 1.26, bz), (1.25, 1.1, 1.25), "booth")
+    m.collider((0.0, H + 1.34, bz), (1.35, 1.18, 1.35), "booth")
     # ladder on -Z side up to platform (two rails + rungs)
     lz = -2.12
     for sx in (-0.28, 0.28):

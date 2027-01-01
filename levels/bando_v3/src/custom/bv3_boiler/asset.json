@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z; front doors on south (+Z)"
   },
-  "tris": 3984,
+  "tris": 4200,
   "part_count": 18,
   "parts": [
     "walls",
@@ -41,7 +41,7 @@
       "part_id": "walls__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 96,
+      "triangles": 312,
       "collider_hint": false
     },
     {
@@ -489,14 +489,14 @@
     },
     {
       "center": [
-        -13.0,
-        0.5,
-        -2.5
+        0.0,
+        0.6,
+        0.6
       ],
       "half_extents": [
-        3.5,
-        0.5,
-        2.0
+        4.6,
+        0.6,
+        2.7
       ],
       "note": "brick rubble"
     }

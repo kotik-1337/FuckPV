@@ -8,9 +8,9 @@
   "tex_uri_prefix": "tex://levels/bando_v3",
   "build_command": "python levels/bando_v3/build_textures.py --asset-dir <asset-dir>",
   "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
-  "slot_count": 50,
-  "texture_count": 50,
-  "png_total_bytes": 3945752,
+  "slot_count": 51,
+  "texture_count": 51,
+  "png_total_bytes": 4596925,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -31,8 +31,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Grey concrete wall panels, rust streaks, efflorescence.",
-      "png_bytes": 108904,
-      "sha256": "f55cbd2af3111ce82587141471399bf6cd9d056e783951ea1e4d11f809d7a74e"
+      "png_bytes": 97368,
+      "sha256": "811540ac8be6f260f4a36f18b8681f36e5abf248f707d0e397a5037fe8b982a3"
     },
     {
       "id": "bv3_concrete_wall_b",
@@ -57,8 +57,8 @@
         "light": "#b0aea6"
       },
       "notes": "Lighter concrete variant for admin / boiler upper walls.",
-      "png_bytes": 94173,
-      "sha256": "c45f20f1751ac96023c6192a6a04df00fc1e7c539dfba1871d32d1fd97e01b3a"
+      "png_bytes": 86136,
+      "sha256": "8179006e38e8243e3660212fee728e80e32d59fd9c3ab52a05614b29e3b819d2"
     },
     {
       "id": "bv3_concrete_wall_c",
@@ -84,8 +84,8 @@
         "streak": 164
       },
       "notes": "Soot/dark concrete variant (boiler, chimney base).",
-      "png_bytes": 137486,
-      "sha256": "d14034acdd3eeb8aa283753bf5d556764cbd496d6d99cd229fc487579ad1df1a"
+      "png_bytes": 116792,
+      "sha256": "e523e5c7831f7ce7718974cf20fd9f3218be77dc6bc6895dac777192aef39763"
     },
     {
       "id": "bv3_concrete_floor",
@@ -106,8 +106,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Concrete floor with joints, oil, dust.",
-      "png_bytes": 103711,
-      "sha256": "a7dac7210c9d99dd28f5839968ebd313df7bb750ac62d3dbbc4caed3942efd99"
+      "png_bytes": 99337,
+      "sha256": "c2047571ab5e4a4c7f4c507b0194cc7f785b29a91e910d9f27cbbafae00ecb3f"
     },
     {
       "id": "bv3_concrete_floor_b",
@@ -132,8 +132,8 @@
         "oil": "#262623"
       },
       "notes": "Darker oily floor variant.",
-      "png_bytes": 115729,
-      "sha256": "a3ceab3cd5524bed779c82b2058cfb2f4d1b11bac86a34f79234b3f0f97eb2cc"
+      "png_bytes": 112199,
+      "sha256": "0f0068ccdd7adcca48fd5e63a39309cce1a4ad9d95a978340069549c0806af2a"
     },
     {
       "id": "bv3_concrete_block",
@@ -180,8 +180,8 @@
         "wheel": true
       },
       "notes": "Broken asphalt with cracks, patches and worn tracks.",
-      "png_bytes": 200386,
-      "sha256": "ee5ad82284b6fd0b19df420e5247d8833233f1040013e5bed49aa3813e227113"
+      "png_bytes": 195792,
+      "sha256": "89759a34134af3ce9e877d13048d048a6abf9728b43fd5693d3b93f8e3f6d7a3"
     },
     {
       "id": "bv3_asphalt_old",
@@ -207,8 +207,8 @@
         "ruts": true
       },
       "notes": "Old worn asphalt with ruts/wet spots.",
-      "png_bytes": 194630,
-      "sha256": "6d83ab262fc89794d98e6b3b5cc5480d6998533ce699b16ddcad1c646e1e55b4"
+      "png_bytes": 193738,
+      "sha256": "31e5dc58adebbe45219a9447e3b5d3eaf79cf609f2500797b50a2e1087a4b887"
     },
     {
       "id": "bv3_asphalt_patch",
@@ -233,8 +233,8 @@
         "base": "#484a4c"
       },
       "notes": "Patched asphalt variant.",
-      "png_bytes": 218710,
-      "sha256": "ba23af09b9dd230d24392d6a4f900455c0ae91b22678e1f5e693c84974a44de9"
+      "png_bytes": 214639,
+      "sha256": "52a5f1c3e3d6cb36f4662263a82b688893ddb85c40b1c483ee6e7dfc40d9d68e"
     },
     {
       "id": "bv3_gravel",
@@ -277,8 +277,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Packed dirt / yard ground.",
-      "png_bytes": 145288,
-      "sha256": "6515aa3da209684a96df3d3aceca52ba75419305dff7a1e973d3776f8a990a3e"
+      "png_bytes": 208433,
+      "sha256": "9157cb3d0505c942d84d0313eb06cf49e1c590b43fada4157ce8e6a154220643"
     },
     {
       "id": "bv3_dirt_dry",
@@ -302,8 +302,8 @@
         "base": "#665845"
       },
       "notes": "Dry dirt / road shoulder.",
-      "png_bytes": 54293,
-      "sha256": "1ea8048dbcc953e657ee158f6230fab49967e82d37f5af96dc8b7c4b43a12d08"
+      "png_bytes": 69604,
+      "sha256": "d65ce04cff66da0ea13812bc8aab08c360365be8822e1b2943540b7fc6661d34"
     },
     {
       "id": "bv3_dirt_wet",
@@ -327,8 +327,8 @@
         "base": "#4c4136"
       },
       "notes": "Wet dirt / wheel ruts.",
-      "png_bytes": 43980,
-      "sha256": "2733f0a78aad168d28f27335f2926d1dc92aa8d4b5879b701c6cf9e1bda8d12b"
+      "png_bytes": 61763,
+      "sha256": "e95964e39314bdb123636cafc48b4f4e9eab4d8ad0756685ccd8a4ba8346633e"
     },
     {
       "id": "bv3_dirt_grass",
@@ -352,8 +352,8 @@
         "base": "#5f5442"
       },
       "notes": "Dirt overgrown with dry grass.",
-      "png_bytes": 150286,
-      "sha256": "97c120c55aef47021fda21b78dd5295005b162a86c73129329b6cd4741238639"
+      "png_bytes": 218590,
+      "sha256": "1944a1d9add57eb67655d1f6de3d1b7017377cb2ae46dbaea04ce712f67bbcfa"
     },
     {
       "id": "bv3_grass_dry",
@@ -374,8 +374,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Dry autumn grass.",
-      "png_bytes": 137562,
-      "sha256": "60eda6b0b167581a4c7a45b09a90ac5f9fcb15dc9c2ef23c9d6b25c9b78b937c"
+      "png_bytes": 203448,
+      "sha256": "3ff606b58a8add2f9ef3f47f553cc628c48fdb10abbff1637b3ed6b67c76a6c1"
     },
     {
       "id": "bv3_steppe",
@@ -400,8 +400,8 @@
         "soil": "#6b5d48"
       },
       "notes": "Steppe grass with soil patches.",
-      "png_bytes": 141310,
-      "sha256": "c6a48208e28a41990f9de77049a058dd94c9137d44e55cd1db99b54becd8c99d"
+      "png_bytes": 212037,
+      "sha256": "22444f220fba41285fa1bea5d9f3a7e4128fb54609b40ed44b9aecaad3f600e9"
     },
     {
       "id": "bv3_steppe_b",
@@ -426,8 +426,8 @@
         "soil_amt": 60
       },
       "notes": "Steppe grass variant (greener/dusty).",
-      "png_bytes": 121218,
-      "sha256": "b10fe5d71c4ea51a600ba481ec43e3e91cacbc67f7f90d737924e0da684bbcc7"
+      "png_bytes": 178023,
+      "sha256": "4e8712ba3b085f07ec8086656a0959ea96558ca29ce8c62fe768543fb4bd27ba"
     },
     {
       "id": "bv3_corr_rust",
@@ -816,8 +816,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Rusty standing-seam roof iron.",
-      "png_bytes": 78125,
-      "sha256": "fe8a1efd7d1a9e90e35f9dfd8897e171b974ecb67a7a9d43b800fd7adc858d4b"
+      "png_bytes": 79361,
+      "sha256": "d0a31ec5b36374ee5badfafa78e69bcb4dc06cd369021f44c9607b317c34fb56"
     },
     {
       "id": "bv3_slate",
@@ -1047,6 +1047,30 @@
       "notes": "Neutral detail noise (R8) for flat tints.",
       "png_bytes": 74300,
       "sha256": "abecef124a68e20ac407442ed528e6c61951f4de525669159d9f90c64d390e7f"
+    },
+    {
+      "id": "bv3_car_paint",
+      "file": "bv3_car_paint.png",
+      "generator": "car_paint",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31425,
+      "tileable": false,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "src": "levels/bando_v3/src/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.png"
+      },
+      "notes": "Grab3D rusty-car baked colour atlas (CC0) for mat_car_paint.",
+      "png_bytes": 349704,
+      "sha256": "cafca9620fc65bb3ede06e9cd635d172f681b69ad5fd191157cf47f64059c310"
     },
     {
       "id": "bv3_glow_radial",

@@ -77,6 +77,9 @@ def _wave(x: int, period: int) -> int:
 
 # ------------------------------------------------------------ concrete wall
 def concrete_wall(w: int, h: int, seed: int, p: dict):
+    """Smooth weathered cast concrete (T-016: no 128 px seam/tie grid that
+    read as tiling/checkerboard on 120 m walls; only irregular stains,
+    rust drips and hairline cracks)."""
     base = tc.hexrgb(p.get("base", C["concrete"]))
     mid = tc.hexrgb(p.get("mid", C["concrete_dark"]))
     light = tc.hexrgb(p.get("light", C["concrete_light"]))
@@ -88,32 +91,24 @@ def concrete_wall(w: int, h: int, seed: int, p: dict):
         for x in range(w):
             n = tc.fbm(x, y, w, h, 4, 4, seed, 1101)
             col = tc.mix(mid, base, _clamp((n - 90) * 2))
-            # form panel seams every 128 px
-            px, py = x % 128, y % 128
-            if px in (0, 1) or py in (0, 1):
-                col = tc.scale(col, 152)
-            elif px == 2 or py == 2:
-                col = tc.scale(col, 214)
-            # tie holes on a 128 grid
-            dx = (x % 128) - 64
-            dy = (y % 128) - 64
-            if abs(dx) < 4 and abs(dy) < 4:
-                d2 = dx * dx + dy * dy
-                if d2 < 9:
-                    col = tc.scale(col, 130 if d2 < 5 else 186)
-            # vertical rain/rust streaks
-            st = tc.fbm_aniso(x, y, w, h, 48, 2, 3, seed, 1102)
+            # large soft discolouration clouds (no periodic grid)
+            ef = tc.fbm(x, y, w, h, 2, 2, seed, 1103)
+            if ef > 176:
+                col = tc.mix(col, light, _clamp((ef - 176) * 2))
+            elif ef < 70:
+                col = tc.mix(col, dark, _clamp((70 - ef) * 2))
+            # irregular vertical rain/rust drips (domain-warped anisotropy)
+            st = tc.fbm_aniso((x + (n >> 4)) % w, y, w, h, 32, 2, 3,
+                              seed, 1102)
             if st > streak:
-                col = tc.mix(col, rust, _clamp((st - streak) * 3))
-            # efflorescence / light patches
-            ef = tc.fbm(x, y, w, h, 3, 2, seed, 1103)
-            if ef > 186:
-                col = tc.mix(col, light, _clamp((ef - 186) * 3))
-            elif ef < 60:
-                col = tc.mix(col, dark, _clamp((60 - ef) * 3))
+                col = tc.mix(col, rust, _clamp((st - streak) * 2))
+            # sparse hairline cracks from warped anisotropic noise
+            cr = tc.fbm_aniso(x, y, w, h, 20, 5, 2, seed, 1105)
+            if cr > 232:
+                col = tc.scale(col, 176)
             s = tc.speckle(seed, 1104, x, y)
-            if s > 244:
-                col = tc.scale(col, 206)
+            if s > 246:
+                col = tc.scale(col, 214)
             i = (y * w + x) * 3
             buf[i], buf[i + 1], buf[i + 2] = col
     return COLOR_RGB, bytes(buf)
@@ -130,11 +125,7 @@ def concrete_floor(w: int, h: int, seed: int, p: dict):
         for x in range(w):
             n = tc.fbm(x, y, w, h, 5, 4, seed, 1201)
             col = tc.mix(dark, base, _clamp((n - 80) * 2))
-            # expansion joints on a 256 grid
-            if x % 256 in (0, 1) or y % 256 in (0, 1):
-                col = tc.scale(col, 142)
-            elif x % 256 == 2 or y % 256 == 2:
-                col = tc.scale(col, 214)
+            # (T-016: periodic 256 px expansion-joint grid removed)
             # oil stains
             ol = tc.fbm(x, y, w, h, 6, 3, seed, 1202)
             if ol > 184:
@@ -204,16 +195,6 @@ def asphalt(w: int, h: int, seed: int, p: dict):
     patches = bool(p.get("patches", False))
     wheel = bool(p.get("wheel", False))
     ruts = bool(p.get("ruts", False))
-    # deterministic patch rectangles
-    rects = []
-    if patches:
-        rng = tc.Rand(seed ^ 0x51A7)
-        for _ in range(3):
-            rw = 70 + rng.rng(110)
-            rh = 40 + rng.rng(80)
-            rx = rng.rng(max(1, w - rw))
-            ry = rng.rng(max(1, h - rh))
-            rects.append((rx, ry, rx + rw, ry + rh))
     buf = bytearray(w * h * 3)
     for y in range(h):
         for x in range(w):
@@ -225,32 +206,23 @@ def asphalt(w: int, h: int, seed: int, p: dict):
                 col = tc.mix(col, stone, _clamp((s - 224) * 2))
             elif s < 32:
                 col = tc.scale(col, 170)
-            # worn patches
+            # worn patches (noise blobs only; no rectangular tile patches)
             wp = tc.fbm(x, y, w, h, 3, 3, seed, 1403)
             if wp > 172:
                 col = tc.mix(col, worn, _clamp((wp - 172) * 2))
-            # wheel tracks (horizontal worn bands)
+            # wide worn track (single soft band, not repeating per tile)
             if wheel:
-                band = abs(((y % (h // 2)) - h // 4)) / (h / 4.0)
-                if band < 0.35 and wp > 130:
-                    col = tc.mix(col, worn, _clamp((0.35 - band) * 400))
-            # patch rectangles
-            for (rx0, ry0, rx1, ry1) in rects:
-                if rx0 <= x < rx1 and ry0 <= y < ry1:
-                    col = tc.mix(col, patch, 150)
-                    if x in (rx0, rx1 - 1) or y in (ry0, ry1 - 1):
-                        col = tc.scale(col, 132)
-            # cracks: deterministic pseudo-random walk per cell
+                band = abs(y / float(h) - 0.5) * 2.0
+                if band < 0.55 and wp > 120:
+                    col = tc.mix(col, worn, _clamp((0.55 - band) * 120))
+            # cracks: organic warped anisotropic network (non-periodic)
             if cracked:
-                cx, cy = x % 128, y % 128
-                # diagonal-ish cracks repeating every 128 px with tile shift
-                if (cx + cy * 2) % 127 == (seed + (x // 128) * 37) % 127:
-                    col = tc.scale(col, 125)
-                if (x - y * 3 + 512) % 251 == (seed % 251):
-                    col = tc.scale(col, 140)
-                if tc.cell_hash(seed, 1405, x >> 5, y >> 5) % 11 == 0:
-                    if ((x & 31) + (y & 31) * 2) % 29 == 3:
-                        col = tc.scale(col, 130)
+                cr = tc.fbm_aniso(x, y, w, h, 26, 7, 2, seed, 1405)
+                if cr > 224:
+                    col = tc.scale(col, _clamp(150 + (cr - 224) * 2))
+                cr2 = tc.fbm_aniso(x, y, w, h, 9, 21, 2, seed, 1407)
+                if cr2 > 238:
+                    col = tc.scale(col, 164)
             # ruts / potholes dark wet spots
             if ruts:
                 rt = tc.fbm(x, y, w, h, 4, 3, seed, 1406)
@@ -297,7 +269,19 @@ def ground_dirt(w: int, h: int, seed: int, p: dict):
     for y in range(h):
         for x in range(w):
             n = tc.fbm(x, y, w, h, 5, 4, seed, 1601)
-            col = tc.mix(base, tc.scale(base, 150), _clamp((n - 80) * 2))
+            col = tc.mix(base, tc.scale(base, 158), _clamp((n - 80) * 2))
+            # T-016: mid/fine isotropic grain so the ground is not a blurry
+            # low-frequency cloud when mip-mapped (reads as packed dirt).
+            f2 = tc.fbm(x, y, w, h, 20, 3, seed, 1606)
+            f3 = tc.fbm(x, y, w, h, 44, 2, seed, 1607)
+            if f2 > 150:
+                col = tc.mix(col, tc.scale(base, 228), _clamp((f2 - 150) * 2) // 2)
+            elif f2 < 108:
+                col = tc.mix(col, tc.scale(col, 196), _clamp((108 - f2) * 2) // 2)
+            if f3 > 164:
+                col = tc.mix(col, tc.scale(col, 232), (f3 - 164) // 2)
+            elif f3 < 92:
+                col = tc.scale(col, 224)
             if wet_mode:
                 wt = tc.fbm(x, y, w, h, 4, 3, seed, 1602)
                 if wt < 112:
@@ -331,21 +315,38 @@ def grass_dry(w: int, h: int, seed: int, p: dict):
     buf = bytearray(w * h * 3)
     for y in range(h):
         for x in range(w):
-            n = tc.fbm(x, y, w, h, 6, 3, seed, 1701)
-            # blade streaks stretched horizontally (top-down grass)
-            b = tc.fbm_aniso(x, y, w, h, 48, 2, 3, seed, 1702)
-            col = tc.mix(base, dusty, _clamp((n - 80) * 2))
-            if b > 150:
-                col = tc.mix(col, light, _clamp((b - 150) * 2))
-            elif b < 72:
-                col = tc.scale(col, 174)
+            # T-016: purely isotropic multi-scale mottling.  The old
+            # vertical fbm_aniso streaks stretched into long stripes on the
+            # steppe and read as tiling; now three isotropic octave sets
+            # give grass clumps + fine grain with no preferred direction.
+            n1 = tc.fbm(x, y, w, h, 6, 4, seed, 1701)
+            n2 = tc.fbm(x, y, w, h, 14, 3, seed, 1705)
+            n3 = tc.fbm(x, y, w, h, 3, 2, seed, 1702)
+            col = tc.mix(base, dusty, _clamp((n1 - 80) * 2))
+            if n3 > 150:
+                col = tc.mix(col, light, _clamp((n3 - 150) * 2) // 2)
+            elif n3 < 96:
+                col = tc.scale(col, 212)
+            if n2 > 160:
+                col = tc.mix(col, light, _clamp((n2 - 160) * 2) // 2)
+            elif n2 < 96:
+                col = tc.scale(col, 214)
+            # T-016: fine isotropic tufts (mid-frequency grain that survives
+            # mip-mapping and removes the blurry-cloud look of the steppe)
+            n4 = tc.fbm(x, y, w, h, 34, 2, seed, 1706)
+            if n4 > 162:
+                col = tc.mix(col, light, (n4 - 162) // 2)
+            elif n4 < 94:
+                col = tc.scale(col, 220)
             # soil showing through
             sv = tc.fbm(x, y, w, h, 4, 2, seed, 1703)
             if sv < soil_amt:
                 col = tc.mix(col, soil, _clamp((soil_amt - sv) * 3))
             s = tc.speckle(seed, 1704, x, y)
-            if s > 240:
+            if s > 238:
                 col = tc.mix(col, light, 140)
+            elif s < 22:
+                col = tc.scale(col, 182)
             i = (y * w + x) * 3
             buf[i], buf[i + 1], buf[i + 2] = col
     return COLOR_RGB, bytes(buf)
@@ -705,14 +706,14 @@ def roof_rust(w: int, h: int, seed: int, p: dict):
         for x in range(w):
             n = tc.fbm(x, y, w, h, 4, 3, seed, 2701)
             col = tc.mix(alt, base, _clamp((n - 90) * 2))
-            # standing seam ribs every 128 px
-            if x % 128 < 4:
-                col = tc.scale(col, 170)
-            elif x % 128 == 4:
-                col = tc.mix(col, hi, 120)
-            # horizontal sheet overlaps
-            if (y % 128) in (62, 63):
-                col = tc.scale(col, 150)
+            # T-016: periodic standing-seam / sheet-overlap grid removed
+            # (it produced an obvious checker/tiling pattern on the roof).
+            # Subtle warped panel bands remain via noise instead.
+            seam = tc.fbm_aniso(x, y, w, h, 28, 2, 2, seed, 2705)
+            if seam > 196:
+                col = tc.scale(col, 196)
+            elif seam < 60:
+                col = tc.mix(col, hi, 90)
             # rust clusters and streaks
             rc = tc.fbm(x, y, w, h, 6, 3, seed, 2702)
             if rc > 172:
@@ -921,6 +922,30 @@ def detail_noise(w: int, h: int, seed: int, p: dict):
     return COLOR_RGB, bytes(buf)
 
 
+def car_paint(w: int, h: int, seed: int, p: dict):
+    """Baked colour atlas of the CC0 Grab3D rusty-car model.
+
+    T-016 item 5: the car was rendered in the generic tiling bv3_rust
+    texture (mat_car_rust); this re-packs the model's own colour atlas
+    (blue-grey body paint, glass, tyres, trim) as a level texture source.
+    """
+    import asset_import as ai
+    src = Path(p.get("src", ""))
+    if not src.is_file():
+        # resolve relative to repo root
+        src = REPO_ROOT / str(p.get("src", ""))
+    raw = src.read_bytes()
+    sw, sh, rgba, _alpha = ai.decode_png_rgba(raw)
+    if (sw, sh) != (w, h):
+        raise SystemExit("car_paint: unexpected source size %dx%d" % (sw, sh))
+    out = bytearray(w * h * 3)
+    for i in range(w * h):
+        out[i * 3] = rgba[i * 4]
+        out[i * 3 + 1] = rgba[i * 4 + 1]
+        out[i * 3 + 2] = rgba[i * 4 + 2]
+    return COLOR_RGB, bytes(out)
+
+
 def glow_radial(w: int, h: int, seed: int, p: dict):
     flare = bool(p.get("flare", False))
     buf = bytearray(w * h * 4)
@@ -976,6 +1001,7 @@ GEN = {
     "hazard": hazard,
     "rail": rail,
     "detail_noise": detail_noise,
+    "car_paint": car_paint,
     "glow_radial": glow_radial,
     "puddle": BA.puddle,
     "crack_decal": BA.crack_decal,
@@ -1123,6 +1149,11 @@ SLOTS = [
           notes="Top-down rail track with sleepers and ballast."),
     _slot("bv3_detail_noise", "detail_noise", 256, 256, 31421,
           fmt="r8", notes="Neutral detail noise (R8) for flat tints."),
+    _slot("bv3_car_paint", "car_paint", 512, 512, 31425, fmt="dxt1",
+          tileable=False,
+          params={"src": "levels/bando_v3/src/cc0/g3d_rusty_car/"
+                         "g3d_rusty_car__rusty-car-overgrown_body_pbr.png"},
+          notes="Grab3D rusty-car baked colour atlas (CC0) for mat_car_paint."),
     _slot("bv3_glow_radial", "glow_radial", 128, 128, 31431,
           fmt="rgba8", tileable=False, has_alpha=True,
           notes="Radial halo card texture (tinted per material)."),

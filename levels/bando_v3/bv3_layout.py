@@ -23,7 +23,7 @@ CC0_PARTS = {
     "g3d_container_20ft": [
         ("shipping-container_body_pbr_001", "container_rust")],
     "g3d_dumpster": [("dumpster_body_pbr", "mat_paint_green")],
-    "g3d_rusty_car": [("rusty-car-overgrown_body_pbr", "mat_car_rust")],
+    "g3d_rusty_car": [("rusty-car-overgrown_body_pbr", "mat_car_paint")],
     "g3d_concrete_pipes": [("concrete-pipe_body_pbr", "mat_concrete")],
     "g3d_beam_stack": [("steel-beam-stack_body_pbr", "mat_metal_dark")],
     "g3d_barrel_stack": [("barrel-stack_body_pbr", "mat_rust")],
@@ -262,7 +262,13 @@ def heat_main_x(sc: Scene, x0, x1, z, prefix, y=1.55):
         g.box("z_proc", "mat_metal_dark", sx, 0.75, z, 0.22, 1.5, 0.22)
         g.box("z_proc", "mat_metal_dark", sx, 1.24, z, 0.18, 0.14, 1.5)
         g.box("z_proc", "mat_concrete", sx, 0.14, z, 0.55, 0.28, 0.55)
-    sc.collider("%s_box" % prefix, cx, 0.95, z, length * 0.5, 0.95, 0.95,
+        # colliders match the visible posts (incl. their concrete pads) only;
+        # the old single 1.9x1.9 m full-length box was an invisible wall
+        # between supports (PO T-016 item 3).
+        sc.collider("%s_post_%d" % (prefix, i), sx, 0.75, z,
+                    0.28, 0.75, 0.28, surface="metal", prio=3)
+    # two pipe cylinders + their narrow bounding volume (y 1.25..1.85)
+    sc.collider("%s_pipes" % prefix, cx, y, z, length * 0.5, 0.32, 0.78,
                 surface="metal", prio=2)
 
 
@@ -279,7 +285,9 @@ def heat_main_z(sc: Scene, z0, z1, x, prefix, y=1.55):
         g.box("z_proc", "mat_metal_dark", x, 0.75, sz, 0.22, 1.5, 0.22)
         g.box("z_proc", "mat_metal_dark", x, 1.24, sz, 1.5, 0.14, 0.18)
         g.box("z_proc", "mat_concrete", x, 0.14, sz, 0.55, 0.28, 0.55)
-    sc.collider("%s_box" % prefix, x, 0.95, cz, 0.95, 0.95, length * 0.5,
+        sc.collider("%s_post_%d" % (prefix, i), x, 0.75, sz,
+                    0.28, 0.75, 0.28, surface="metal", prio=3)
+    sc.collider("%s_pipes" % prefix, x, y, cz, 0.78, 0.32, length * 0.5,
                 surface="metal", prio=2)
 
 

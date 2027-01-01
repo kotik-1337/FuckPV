@@ -86,8 +86,10 @@ def ground_pieces():
     """Non-overlapping planar partition of the fence interior (all y=0).
 
     The four base_* quadrants form the background; overlay slabs replace the
-    background where they cover it (later entries win).  Output is a tuple of
-    (name, material_key, x0, z0, x1, z1), deterministic and exact-covering.
+    background where they cover it (later entries win).  Building footprints
+    in ``bv3_zones.GROUND_HOLES`` are left empty (their own model floors
+    cover the opening).  Output is a tuple of (name, material_key, x0, z0,
+    x1, z1), deterministic and exact-covering.
     """
     base, overlays = _ground_layers()
     x0 = min(r[2][0] for r in base)
@@ -99,12 +101,20 @@ def ground_pieces():
                 rz0 < z0 - 1e-6 or rz1 > z1 + 1e-6):
             raise ValueError("ground slab %s lies outside fence interior"
                              % name)
+    holes = []
+    for (hx0, hz0, hx1, hz1) in getattr(bv3_zones, "GROUND_HOLES", ()):
+        if (hx0 < x0 - 1e-6 or hx1 > x1 + 1e-6 or
+                hz0 < z0 - 1e-6 or hz1 > z1 + 1e-6):
+            raise ValueError("ground hole lies outside fence interior")
+        holes.append((hx0, hz0, hx1, hz1))
     xs = {x0, x1}
     zs = {z0, z1}
     for _name, _key, (rx0, rz0, rx1, rz1) in base:
         xs.add(rx0); xs.add(rx1); zs.add(rz0); zs.add(rz1)
     for _name, _key, (rx0, rz0, rx1, rz1) in overlays:
         xs.add(rx0); xs.add(rx1); zs.add(rz0); zs.add(rz1)
+    for (hx0, hz0, hx1, hz1) in holes:
+        xs.add(hx0); xs.add(hx1); zs.add(hz0); zs.add(hz1)
     xs = sorted(xs)
     zs = sorted(zs)
     nx, nz = len(xs) - 1, len(zs) - 1
@@ -114,6 +124,10 @@ def ground_pieces():
         zc = (zs[j] + zs[j + 1]) * 0.5
         for i in range(nx):
             xc = (xs[i] + xs[i + 1]) * 0.5
+            if any(hx0 < xc < hx1 and hz0 < zc < hz1
+                   for (hx0, hz0, hx1, hz1) in holes):
+                cell[j][i] = None
+                continue
             key = None
             for _name, okey, (rx0, rz0, rx1, rz1) in rev:
                 if rx0 < xc < rx1 and rz0 < zc < rz1:
@@ -140,7 +154,8 @@ def ground_pieces():
             i2 = i
             while i2 + 1 < nx and row[i2 + 1] == key:
                 i2 += 1
-            runs.append((xs[i], xs[i2 + 1], zs[j], zs[j + 1], key))
+            if key is not None:
+                runs.append((xs[i], xs[i2 + 1], zs[j], zs[j + 1], key))
             i = i2 + 1
         new_active = {}
         for (ax, bx, az, bz, key) in runs:
@@ -154,8 +169,25 @@ def ground_pieces():
                 new_active[k] = rect
                 rects.append(rect)
         active = new_active
+    # T-016: split any piece larger than 200 m so its 2 luxel/m planar
+    # lightmap chart fits one 512x512 page (+padding).
+    split = []
+    for r in rects:
+        ax0, bx0, az0, bz0, key = r
+        nx = max(1, int(math.ceil((bx0 - ax0) / 200.0 - 1e-9)))
+        nz = max(1, int(math.ceil((bz0 - az0) / 200.0 - 1e-9)))
+        for ix in range(nx):
+            xa = ax0 + (bx0 - ax0) * ix / nx
+            xb = ax0 + (bx0 - ax0) * (ix + 1) / nx
+            for iz in range(nz):
+                za = az0 + (bz0 - az0) * iz / nz
+                zb = az0 + (bz0 - az0) * (iz + 1) / nz
+                split.append([xa, xb, za, zb, key])
+    rects = split
     area = sum((r[1] - r[0]) * (r[3] - r[2]) for r in rects)
-    expected = (x1 - x0) * (z1 - z0)
+    hole_area = sum((hx1 - hx0) * (hz1 - hz0)
+                    for (hx0, hz0, hx1, hz1) in holes)
+    expected = (x1 - x0) * (z1 - z0) - hole_area
     if abs(area - expected) > 1e-3:
         raise ValueError("ground partition covers %.3f of %.3f m2"
                          % (area, expected))

@@ -415,7 +415,7 @@
   "source": {
     "file": "bv3_watchtower.blend",
     "format": ".blend",
-    "sha256": "7240da94f7b2439f2214006742e1d034a32a11b191e21053368ada14682be775"
+    "sha256": "bef2e34752039a2db7e09daef45a557ade66de39f4e6e46a102a3c7cd3d9ce7d"
   },
   "split_materials": true,
   "textures": [],

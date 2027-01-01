@@ -558,6 +558,45 @@
     },
     {
       "center": [
+        11.4,
+        16.03,
+        -3.15
+      ],
+      "half_extents": [
+        1.4,
+        1.08,
+        1.35
+      ],
+      "note": "roof booth"
+    },
+    {
+      "center": [
+        11.4,
+        17.2,
+        -3.15
+      ],
+      "half_extents": [
+        1.7,
+        0.1,
+        1.65
+      ],
+      "note": "roof booth cap"
+    },
+    {
+      "center": [
+        26.1,
+        5.125,
+        6.5
+      ],
+      "half_extents": [
+        8.1,
+        0.125,
+        5.2
+      ],
+      "note": "annex roof"
+    },
+    {
+      "center": [
         20.3,
         2.5,
         11.5

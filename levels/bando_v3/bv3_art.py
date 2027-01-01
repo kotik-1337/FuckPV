@@ -43,24 +43,37 @@ _SCENE = None
 
 
 def steppe_height(x: float, z: float) -> float:
-    """Deterministic steppe hill height 0..8 m; 0 on the fence rectangle."""
+    """Deterministic steppe relief 0..24 m; 0 on the fence rectangle.
+
+    T-016 PO feedback: outside the fence the steppe must read as rolling
+    humps and ridges, not a flat plate.  Low humps (2-7 m) start 30 m past
+    the fence and grow into 10-22 m backs/ridges at 120-300 m, so from
+    ground level their crests rise above the horizon in every direction.
+    """
     dx = max(0.0, abs(x) - FENCE_RECT["x"][1])
     dz = max(0.0, abs(z) - FENCE_RECT["z"][1])
     if dx <= 0.0 and dz <= 0.0:
         return 0.0
-    d = max(dx, dz) / 28.0
-    env = max(0.0, min(1.0, d))
-    base = (math.sin(x * 0.043 + 1.7) + math.cos(z * 0.048 - 0.6) +
-            0.5 * math.sin((x + z) * 0.031))
-    base = base / 2.5
-    h = env * (2.8 + 3.2 * base + 2.0 * env)
-    return round(max(0.0, min(8.0, h)), 4)
+    d = math.hypot(dx, dz)
+    env = max(0.0, min(1.0, d / 30.0))       # ramp from the fence line
+    far = max(0.0, min(1.0, d / 260.0))      # ridges grow with distance
+    # multi-directional non-commensurate waves + a ridged component
+    a = math.sin(x * 0.029 + 0.7) * math.cos(z * 0.023 - 0.4)
+    b = math.sin(x * 0.013 + z * 0.017 + 1.9)
+    c = math.sin((x - z) * 0.051 + 0.3)
+    ridge = abs(math.sin(x * 0.0165 + z * 0.0118 + 0.5))
+    base = (a + 0.75 * b + 0.45 * c) / 2.2
+    near = 2.4 + 3.0 * base + 2.0 * (1.0 - ridge)     # ~1..8 m humps
+    wave = 0.5 + 0.5 * math.sin(x * 0.0123 - z * 0.0151 + 2.1)
+    back = 8.0 + 13.0 * wave + 6.0 * ridge            # ~8..27 m backs
+    h = env * near + env * far * back
+    return round(max(0.0, min(34.0, h)), 4)
 
 
 # Graded rectangular rings from the fence outwards: 0..30 m to bounds,
 # then far out (+580 m) so the terrain reaches the fog horizon in every
-# direction and never shows a platform edge (T-012 PO feedback).
-TERRAIN_RINGS = (0.0, 14.0, 30.0, 60.0, 110.0, 190.0, 320.0, 580.0)
+# direction and never shows a platform edge (T-012/T-016 PO feedback).
+TERRAIN_RINGS = (0.0, 14.0, 36.0, 75.0, 140.0, 280.0, 580.0)
 TERRAIN_NX = 36
 TERRAIN_NZ = 28
 

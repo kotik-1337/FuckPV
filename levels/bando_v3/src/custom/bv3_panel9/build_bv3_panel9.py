@@ -108,6 +108,8 @@ def build():
                          Z1, Z1 + 0.9)
             m.box_bounds(rails, bx + 0.94, bx + 1.0, yb + 0.05, yb + 0.95,
                          Z1, Z1 + 0.9)
+            m.collider((bx, yb + 0.42, Z1 + 0.45), (1.0, 0.54, 0.46),
+                       "balcony")
 
     # entrance
     m.box_bounds(doors, -0.6, 0.6, 0.05, 2.15, Z1 - 0.06, Z1 + 0.12)
@@ -115,6 +117,8 @@ def build():
     m.box_bounds(canopy, -1.2, 1.2, 2.35, 2.55, Z1, Z1 + 1.25)
     m.box_bounds(canopy, -1.0, 1.0, 0.0, 0.18, Z1, Z1 + 1.1)
     m.collider((0.0, 1.2, Z1 + 0.4), (1.1, 1.2, 0.5), "entrance porch")
+    m.collider((0.0, 2.45, Z1 + 0.625), (1.2, 0.1, 0.625),
+               "entrance canopy")
 
     m.sign(signs_dark, signs_white, "ПОДЪЕЗД 1", (0.0, 2.18, Z1 + 1.28),
            1.0, 0.3, yaw=0)

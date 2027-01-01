@@ -72,9 +72,21 @@ def build():
             m.box_bounds(flanges, px - 0.12, px + 0.12,
                          5.55, 5.62 + (y_mid - rr) - 5.5 if False else 5.62,
                          zz - 0.18, zz + 0.18)
-        m.collider((px, 2.75, 0.0), (0.2, 2.75, 1.9), "pipe rack portal")
-    # pipe run collider (one long box)
-    m.collider((0.0, 6.15, 0.0), (HALF, 0.65, 1.75), "pipe bundle")
+        # T-016: colliders follow the real steel frame (two legs + the cross
+        # beam) instead of one solid 3.8 m wide slab per portal; the old
+        # portal/pipe-run boxes formed invisible walls in the open air.
+        for pz in (-1.75, 1.75):
+            m.collider((px, 2.75, pz), (0.22, 2.75, 0.22),
+                       "pipe rack portal leg")
+        m.collider((px, 5.46, 0.0), (0.16, 0.16, 1.9),
+                   "pipe rack cross beam")
+    # pipe-run colliders: one tight box per cylinder (no solid bundle slab)
+    m.collider((0.0, y_big, z_big), (HALF, r_big + 0.02, r_big + 0.02),
+               "pipe D1.2")
+    m.collider((0.0, y_mid, z_mid), (HALF, r_mid + 0.02, r_mid + 0.02),
+               "pipe D0.8")
+    m.collider((0.0, y_sml, z_sml), (HALF, r_sml + 0.02, r_sml + 0.02),
+               "pipe D0.6")
     # platform at x=9 y=5.62 on top of the crossbeam + railing + ladder
     m.box_bounds(platform, 7.6, 10.4, 5.62, 5.72, 0.45, 1.75)
     m.deck if False else None
@@ -100,8 +112,9 @@ def build():
                        {"d": 0.8, "y": y_mid, "z": z_mid},
                        {"d": 0.6, "y": y_sml, "z": z_sml}],
                    "collider_portal_pitch_m": 9}
-    m.notes = ("11 portal colliders + one pipe-run box; ladder/valves/railings "
-               "visual. 90 m total; scale/rotate along route Z11->Z04.")
+    m.notes = ("Per-portal leg + cross-beam colliders and tight per-pipe "
+               "boxes (T-016); ladder/valves/railings visual. 90 m total; "
+               "scale/rotate along route Z11->Z04.")
     return m
 
 

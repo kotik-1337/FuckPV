@@ -56,6 +56,7 @@ def build():
         m.box_bounds(metal, -4.1, 4.1, 2.86, 3.02, pz - 0.08, pz + 0.08)
     ez2 = C.vnorm((0.0, 0.28, 6.9))
     ey2 = C.vcross(ez2, ex)
+    m.collider((0.0, 3.08, -2.45), (4.2, 0.2, 3.6), "canopy roof")
     m.box_oriented(roof, (0.0, 3.08, -2.45), (8.4, 0.14, 7.2), ex, ey2, ez2,
                    tile=4.0)
     # low corrugated back/side upstand 0.6 m on platform edge
