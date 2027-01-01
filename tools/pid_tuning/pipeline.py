@@ -307,10 +307,20 @@ def _j_terms(summary: dict, base_summary: dict, plant: dict, cfg: dict) -> dict:
     }
     terms = {}
     j = 0.0
+    # For a zero baseline, scale small near-limit fractions by the hard limit
+    # instead of the tiny x_min (prevents a 0 -> 0.001 change producing a 10x
+    # J explosion while the hard constraint itself is unchanged).
+    limit_floor = {
+        "iterm_near_frac": float(cfg["constraints"].get("iterm_near_limit_max_frac", 0.0) or 0.0),
+        "pidsum_near_frac": float(cfg["constraints"].get("pid_sum_near_limit_max_frac", 0.0) or 0.0),
+    }
     for key, xmin_key in keys.items():
         val = float(summary.get(key, 0.0) or 0.0)
         base = float(base_summary.get(key, 0.0) or 0.0)
-        denom = max(base, float(xmin.get(xmin_key, 1e-6)))
+        floor = float(xmin.get(xmin_key, 1e-6))
+        if base <= 0.0:
+            floor = max(floor, limit_floor.get(key, 0.0))
+        denom = max(base, floor)
         norm = val / denom if denom > 0 else 0.0
         w = float(weights.get(_weight_name(key), 0.0))
         terms[key] = _r(norm)
@@ -797,9 +807,10 @@ def _calibrate_evaluator(train_sessions: list[dict], profile: dict, plant: dict,
     else:
         sources["current_proxy"] = {"method": "default_insufficient_samples",
                                     "samples": len(ratios)}
-    # --- D / FF gains from PID term regressions ---
+    # --- D / FF / I gains from PID term regressions ---
     d_slopes = []
     ff_slopes = []
+    i_slopes = []
     for s in train_sessions:
         if not s.get("has_pid_terms"):
             continue
@@ -808,12 +819,14 @@ def _calibrate_evaluator(train_sessions: list[dict], profile: dict, plant: dict,
         gy = s.get("gyro_dps") or []
         pd = s.get("pid_d") or []
         pf = s.get("pid_f") or []
+        pi = s.get("pid_i") or []
         armed = s.get("armed") or [1] * len(t)
         n = len(t)
         if n < 20 or len(sp) != n or len(gy) != n:
             continue
         pid_d_gains = list(profile.get("pid_d") or [0.0, 0.0, 0.0])
         pid_ff_gains = list(profile.get("pid_ff") or [0.0, 0.0, 0.0])
+        pid_i_gains = list(profile.get("pid_i") or [0.0, 0.0, 0.0])
         for a in range(3):
             # D regression: y = pid_d, x = -dgyro/dt; slope = gain * profile D
             xs, ys = [], []
@@ -861,6 +874,31 @@ def _calibrate_evaluator(train_sessions: list[dict], profile: dict, plant: dict,
                     gain = abs(slope) / float(pid_ff_gains[a])
                     if 0.015 <= gain <= 0.15:
                         ff_slopes.append(gain)
+            # I regression: y = d(pid_i)/dt [1/s], x = pid_i * err * yaw_scale
+            if len(pi) == n and pid_i_gains[a]:
+                xs3, ys3 = [], []
+                for k in range(1, n):
+                    if k < len(armed) and (not armed[k] or not armed[k - 1]):
+                        continue
+                    dt = t[k] - t[k - 1]
+                    if dt <= 0.0 or dt > 0.005:
+                        continue
+                    e0, e1 = sp[k - 1][a], sp[k][a]
+                    y0, y1 = gy[k - 1][a], gy[k][a]
+                    i0, i1 = pi[k - 1][a], pi[k][a]
+                    if any(v is None or v != v for v in (e0, e1, y0, y1, i0, i1)):
+                        continue
+                    err = 0.5 * (float(e0) + float(e1) - float(y0) - float(y1))
+                    xs3.append(float(pid_i_gains[a]) * err * (2.5 if a == 2 else 1.0))
+                    ys3.append((float(i1) - float(i0)) / dt)
+                if len(xs3) >= 2000:
+                    mx = sum(xs3) / len(xs3)
+                    my = sum(ys3) / len(ys3)
+                    sxx = sum((x - mx) ** 2 for x in xs3)
+                    if sxx > 1e-9:
+                        slope = abs(sum((x - mx) * (y - my) for x, y in zip(xs3, ys3)) / sxx)
+                        if 0.02 <= slope <= 0.15:
+                            i_slopes.append(slope)
     if d_slopes:
         g = _median(d_slopes)
         if g is not None and 0.00015 <= g <= 0.0015:
@@ -879,7 +917,16 @@ def _calibrate_evaluator(train_sessions: list[dict], profile: dict, plant: dict,
                                            "samples": len(ff_slopes)}
     if not ff_slopes:
         sources["feedforward_gain"] = {"method": "default_insufficient_excitation", "samples": 0}
-    return {"method": "train_logs_v2.3", "applied": applied, "sources": sources}
+    if i_slopes:
+        g = _median(i_slopes)
+        if g is not None and 0.02 <= g <= 0.15:
+            ev["iterm_scale"] = round(g, 6)
+            applied["iterm_scale"] = ev["iterm_scale"]
+            sources["iterm_scale"] = {"method": "train_pid_i_derivative_regression",
+                                      "samples": len(i_slopes)}
+    if not i_slopes:
+        sources["iterm_scale"] = {"method": "default_insufficient_excitation", "samples": 0}
+    return {"method": "train_logs_v2.4", "applied": applied, "sources": sources}
 
 
 def _perturb_descriptor(descriptor: dict, perturbation: dict) -> dict:
