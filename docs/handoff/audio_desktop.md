@@ -152,7 +152,8 @@ double-buffer (`desc_requested` 0/1) на seqlock с монотонной 64-б�
 master/profile/desc. Desktop-путь `app_audio_output_apply_settings` (master/profile/desc,
 mute/пауза через `update_state`) проверен тестом `test_live_settings_paused_menu`
 (`app_audio_output_unit`: OK 223 checks, включая `as_reset`/`mark_flight_start` и
-`set_preset`). TODO T-263 (planned) — см. `docs/handoff/audio.md` §9.
+`set_preset`). T-263 (bass HPF 120/140/160 + per-rotor RPM-гейт) выполнен в ядре
+и автоматически действует в desktop-выводе; см. `docs/handoff/audio.md` §10.
 
 ### Телеметрия (`cp_state` → `as_telemetry`, каждый тик 8 кГц)
 - `rpm[i]` ← `motor_cmd_applied`? нет: `st.rpm[i]` (кламп ±40000, NaN→0); `cmd[i]` ←

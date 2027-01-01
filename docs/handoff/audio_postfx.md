@@ -19,7 +19,8 @@ T-256/T-257), `tests/unit/test_audio_post.c`, `CMakeLists.txt` (цели/тес�
 (профили Low/Medium/High, см. §2):
 
 ```
-rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
+rotor_l/r -> HPF профильный 120/140/160 Гц (T-263; RBJ biquad Q=0.7071)
+          -> low shelf 0 дБ (T-263; ранее +2 дБ @120 Гц в Medium/High)
           -> peaking +1.5 дБ @1.2 кГц (Q0.9) -> high shelf -3 дБ @6 кГц (Q~0.707)
           -> tanh(drive*x)/drive (drive 1.15 Medium / 1.2 High)
           -> linked-компрессор -18 dBFS (2:1 Medium / 2.5:1 High; attack 5/4 мс,
@@ -33,13 +34,14 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
           -> финальный clamp к as_config.limiter_ceiling
 ```
 
-- **Low:** HPF 25 Гц + high shelf −2 дБ @6 кГц + soft limiter; low shelf/peak = 0 дБ
+- **Low:** HPF 120 Гц (T-263) + high shelf −2 дБ @6 кГц + soft limiter; low shelf/peak = 0 дБ
   (identity-биквады), сатурация выключена (`sat_amount=0`), компрессор 1:1, sidechain
   выключен.
-- **Medium:** полная цепочка §8.1 (low shelf +2 дБ, peak +1.5 дБ, high shelf −3 дБ,
-  сатурация drive 1.15, компрессор −18 dBFS 2:1 5/80 мс, duck −3 дБ/80 мс, ceiling −1.0 dBFS).
-- **High:** те же 4 полосы EQ, сатурация drive 1.2, компрессор 2.5:1 4/100 мс, duck −6 дБ/100 мс,
-  ceiling профиля −0.8 dBFS.
+- **Medium:** полная цепочка §8.1 (T-263: HPF 140 Гц, low shelf 0 дБ, peak +1.5 дБ,
+  high shelf −3 дБ, сатурация drive 1.15, компрессор −18 dBFS 2:1 5/80 мс, duck −3 дБ/80 мс,
+  ceiling −1.0 dBFS).
+- **High:** те же 4 полосы EQ (T-263: HPF 160 Гц, low shelf 0 дБ, peak +1.5 дБ, high shelf −3 дБ),
+  сатурация drive 1.2, компрессор 2.5:1 4/100 мс, duck −6 дБ/100 мс, ceiling профиля −0.8 dBFS.
 - **`AS_FLAG_DISABLE_POSTFX`** обходит всю цепочку: сумма шин rotor+event+impact без
   EQ/сатуры/компрессора/sidechain/DC-block/лимитера, остаются мастер-громкость и финальный
   clamp к `as_config.limiter_ceiling`; `limiter_blocks` не инкрементится (совместимо с T-254).
@@ -58,15 +60,15 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 ## 2. Алгоритмы, коэффициенты, детерминизм
 
 - **RBJ-биквады** (нормировка `a0=1`, форма Direct Form II Transposed, состояние на канал):
-  - HPF 25 Гц, Q = 1/√2: `alpha = sin(w0)/(2Q)`, `b0=(1+c)/2, b1=-(1+c), b2=(1+c)/2,
-    a0=1+alpha, a1=-2c, a2=1-alpha`.
+  - HPF профильный 120/140/160 Гц (T-263), Q = 1/√2: `alpha = sin(w0)/(2Q)`,
+    `b0=(1+c)/2, b1=-(1+c), b2=(1+c)/2, a0=1+alpha, a1=-2c, a2=1-alpha`.
   - Low shelf 120 Гц, high shelf 6 кГц, Q≈0.707 (alpha = sin(w0)/(2Q); для Q=1/√2 это
     совпадает с RBJ shelf S=1), `A=10^(dB/40)`, `sqrtA=sqrt(A)`: формулы RBJ low/high shelf.
     При 0 дБ полка вырождается в тождественный биквад.
   - Peaking 1.2 кГц, Q=0.9, `A=10^(dB/40)`, `alpha=sin(w0)/(2Q)`: формулы RBJ peaking.
   - Расчёт коэффициентов — на границе блока (`mt_sincos`, `mt_exp`, `mt_sqrt` из `core_math`);
-    в пофреймовом цикле только float32-арифметика. Коэффициенты пересчитываются только при
-    изменении dB-параметров (кэш `c_low_db/c_peak_db/c_high_db`).
+  в пофреймовом цикле только float32-арифметика. Коэффициенты пересчитываются только при
+  изменении `hpf_hz`/dB-параметров (кэш `c_hpf_hz/c_low_db/c_peak_db/c_high_db`).
 - **Сатурация:** `tanh_fast(x)` — Padé [7/6] (`x·(135135 + 17325x² + 378x⁴ + x⁶) /
   (135135 + 62370x² + 3150x⁴ + 28x⁶)`), аргумент клампится к ±4 (|tanh(4)|≈0.99933),
   результат ограничен ±1; только арифметика/деление. Выход `tanh(drive·x)/drive`
@@ -273,3 +275,34 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
   1.45 % бюджета 5.33 мс); полный `as_render` Medium — 186–210 мкс/блок (3.5–3.9 %,
   ≤4.5 %); WASM Low `audio_layers` — 135 мкс/блок (2.53 %, ≤6 %). Подробная таблица —
   `docs/perf/audio.md`.
+
+---
+
+# T-263: профильный HPF 120/140/160 Гц и снятие low shelf (мини-ресерч §15)
+
+**Дата:** 2027-01-02. **Ветка:** `task/T-263-bass-hpf-rpm` (worktree
+`C:\Temp\fpv-wt-T-263-bass-hpf-rpm`, база `main` `1f26e16`). **Зона:** `src/audio/as_post.c`,
+`src/audio/as_post_internal.h`, `src/audio/audio_internal.h`, `src/audio/as_voice.c`,
+`tests/unit/test_audio_{layers,post,synth}.c`, этот файл, `docs/handoff/audio.md`,
+`docs/perf/audio.md`. `include/mt_api/audio_synth.h` не менялся.
+
+- В `as_post_profile_params` добавлен `hpf_hz`: **Low 120, Medium 140, High 160 Гц**;
+  в `as_post_state` — сглаженный `hpf_hz`, кэш `c_hpf_hz` и пересчёт коэффициентов на
+  границе блока при изменении частоты/полок (`coef_transition` уже даёт anti-zipper).
+  HPF — RBJ high-pass 2-го порядка Q=0.7071 (12 дБ/окт) на `fs_post` (96 кГц).
+- `low_shelf_db` Medium/High снят: **+2 → 0 дБ** (identity-полка); Low остаётся 0 дБ.
+  Peak +1.5 дБ @1.2 кГц и high shelf −3 дБ @6 кГц (Low −2 дБ) сохранены. Фильтры
+  применяются только к шине роторов до сатурации/компрессора; event/impact добавляются
+  после них и HPF/EQ не проходят; bypass/DC-block/лимитер/профили не затронуты.
+- Фактические метрики против `main` до T-263: 5"/Medium висение 20–150 Гц **−6.20 дБ**,
+  20–120 Гц **−9.44 дБ**; 7"/High висение 20–150 Гц **−6.61 дБ**, 20–120 Гц **−9.88 дБ**;
+  250–1000 Гц ±1.5 дБ, 1–4 кГц ±1 дБ, BPF ±0.5 %/±0.5 дБ, high-RPM RMS ±0.5 дБ.
+  Отклонение от целей §15 (High 20–150 ≥10 дБ; Medium/High 20–120 ≥12 дБ) зафиксировано
+  явно: полоса 20–120 Гц на висении доминируется компонентом ~118 Гц, где HPF140/160
+  даёт −4.6/−6.2 дБ; параметры не подгонялись молча (подробнее — `audio.md` §10).
+- Тесты: `test_filter_design_response` обновлён на HPF 120/140/160 и identity полки 0 дБ;
+  `test_profiles_low_medium_high` — hpfs 120/140/160, low_shelf 0, Medium vs Low на
+  120 Гц −1.52 дБ; `test_t263_bass_hpf` в `test_audio_layers.c` — band/BPF/high-RPM/
+  event-impact без фильтра. `test_audio_post` OK (282 checks), `test_audio_layers` OK
+  (496 checks). CPU postfx: Windows 47.00/81.00/77.00 мкс/блок (0.88/1.52/1.44 %);
+  WASM 65.77/86.58/86.43 мкс (1.23/1.62/1.62 %) — см. `docs/perf/audio.md`.

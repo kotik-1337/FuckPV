@@ -1385,12 +1385,14 @@ static void test_bounds_and_timeout(void) {
     as_get_stats(&st);
     CHECK(st.underruns == 0u, "no underrun right after telemetry");
     float first_peak = max_abs(out, 256u * 2u);
-    for (uint32_t b = 0; b < 100u; ++b) as_render(out, 256u, 2u);
+    /* T-263: гейт громкости отпускает с τ=120 мс, поэтому «старт затухания»
+     * проверяется после 120 блоков (26 stale-блоков ≈139 мс после таймаута). */
+    for (uint32_t b = 0; b < 120u; ++b) as_render(out, 256u, 2u);
     as_get_stats(&st);
-    CHECK(st.underruns == 7u, "100 silent blocks => 7 underruns (94-block timeout)");
+    CHECK(st.underruns == 27u, "120 silent blocks => 27 underruns (94-block timeout)");
     float late_peak = max_abs(out, 256u * 2u);
     CHECK(late_peak < first_peak * 0.8f, "timeout starts fading output");
-    for (uint32_t b = 0; b < 80u; ++b) as_render(out, 256u, 2u);
+    for (uint32_t b = 0; b < 60u; ++b) as_render(out, 256u, 2u);
     as_get_stats(&st);
     CHECK(st.underruns == 87u, "180 silent blocks => 87 underruns");
     float faded_peak = max_abs(out, 256u * 2u);

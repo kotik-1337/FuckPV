@@ -211,3 +211,38 @@ Windows/WASM тесты: `test_audio_synth` 352 checks, `test_audio_layers` 383 
 (143), `check_mojibake` OK (1002 файла), `git diff --check` чисто; ручной
 `llvm-nm -u audio_synth.lib`: только `mt_*`, `memcpy/memmove/memset`, CRT/security/
 `__chkstk` и внутренние `as__*` — без libm/malloc/time/random/потоков.
+
+---
+
+## T-263: профильный HPF и RPM-гейт — bench/латентность/память
+
+**Дата:** 2027-01-02. **Ветка:** `task/T-263-bass-hpf-rpm`, worktree
+`C:\Temp\fpv-wt-T-263-bass-hpf-rpm`, база `main` `1f26e16`. **Окружение** то же:
+Windows x64 clang-cl 23.1.3 Release strict-FP; WASM Emscripten / Node 26.15.1.
+Замеры harness (`clock()`): `audio_synth` 2000×256 stereo, `audio_layers` 600×256
+stereo, `audio_post` 2000×256 stereo.
+
+| Сценарий (T-263) | Windows | WASM | Бюджет/статус |
+|---|---|---|---|
+| `audio_synth` Medium, 2000×256 | **183.00 мкс/блок** (3.43 %) | **126.08 мкс/блок** (2.36 %) | ≤4.5 % desktop PASS |
+| `audio_layers` Low/Medium/High, 600×256 | **91.67 / 178.33 / 298.33 мкс/блок** (1.72 / 3.34 / 5.59 %) | **127.92 / 224.40 / 377.61 мкс/блок** (2.40 / 4.21 / 7.08 %) | Low ≤6 % WASM PASS; High x8 зафиксировано |
+| `audio_post` Low/Medium/High, 2000×256 | **47.00 / 81.00 / 77.00 мкс/блок** (0.88 / 1.52 / 1.44 %) | **65.77 / 86.58 / 86.43 мкс/блок** (1.23 / 1.62 / 1.62 %) | PASS |
+
+- **Стоимость T-263:** HPF-профиль пересчитывает коэффициенты только на границе блока
+  при смене профиля/сглаживании `hpf_hz` (15 мс, далее кэш); RPM-гейт — один
+  smoothstep и одна экспонента на мотор на границе блока (4 мотора, не на фрейм),
+  per-rotor multiply в существующих циклах. Пофреймовых libm/делений/аллокаций не
+  добавлено; `llvm-nm -u audio_synth.lib` — только `mt_*`/mem/CRT/`__chkstk`/`as__*`,
+  без libm/malloc/time/random/потоков. Память: +1 float на ротор (`rpm_gate`) и
+  `hpf_hz`/`c_hpf_hz` в post state (несколько байт). Задержка/OS/латентность не
+  изменились: полифазный FIR postfx 48 taps @96 кГц (~0.49 мс) + per-layer дециматоры
+  (~0.05–0.1 мс), суммарно ~0.5–0.6 мс; block_frames Low/Medium/High без изменений.
+- **Тесты:** Windows `ctest -R "audio|headers_compile|api_version"` 9/9 PASS
+  (`test_audio_synth` 499 checks, `test_audio_layers` 496, `test_audio_post` 282);
+  WASM тот же фильтр 9/9 PASS (Node: 499/496/282); `check_flags` Windows 144 / WASM
+  143 OK; `check_mojibake` OK (1002/175); `git diff --check` чисто.
+- **Фактические метрики HPF (5in Medium / 7in High висение):** 20–150 Гц −6.20 /
+  −6.61 дБ; 20–120 Гц −9.44 / −9.88 дБ; 250–1000 Гц ±1.5 дБ, 1–4 кГц ±0.08 дБ;
+  BPF ±0.12 дБ / ±0.06 %; high-RPM RMS ±0.14 дБ. Отклонение от целевых ≥10/≥12 дБ
+  §15 зафиксировано в `docs/handoff/audio.md` §10 (полоса 20–120 дБ доминируется
+  ~118 Гц; параметры 120/140/160 не подгонялись).

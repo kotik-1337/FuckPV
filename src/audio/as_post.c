@@ -1,10 +1,11 @@
 /* as_post.c — постобработка audio_synth (T-257, ADR-048 §4, RESEARCH-16 §8.1).
  *
  * Лёгкая детерминированная цепочка для шины роторов:
- *   HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц -> peaking +1.5 дБ @1.2 кГц
- *   -> high shelf -3 дБ @6 кГц -> tanh-сатурация drive 1.15 -> linked-компрессор
- *   (-18 dBFS, 2:1, 5/80 мс) -> sidechain ducking роторов (Medium/High)
- *   -> примешивание шин событий/ударов (после компрессора, с приоритетом)
+ *   HPF профильный (T-263: Low 120 / Medium 140 / High 160 Гц, RBJ biquad Q=0.7071)
+ *   -> low shelf 0 дБ (T-263; ранее +2 дБ @120 Гц в Medium/High) ->
+ *   peaking +1.5 дБ @1.2 кГц -> high shelf -3 дБ @6 кГц -> tanh-сатурация drive 1.15
+ *   -> linked-компрессор (-18 dBFS, 2:1, 5/80 мс) -> sidechain ducking роторов
+ *   (Medium/High) -> примешивание шин событий/ударов (после компрессора, с приоритетом)
  *   -> DC-block -> soft limiter (tanh, ceiling профиля) -> мастер-громкость
  *   (сглаживание) -> финальный clamp к as_config.limiter_ceiling.
  * DC-block выполнен до soft limiter: однополюсный HPF после лимитера даёт до ~2x
@@ -41,8 +42,9 @@ void as_post_profile_params_get(uint8_t profile, as_post_profile_params* out) {
     memset(&p, 0, sizeof(p));
     switch (profile) {
     case (uint8_t)AS_PROFILE_LOW:
-        /* Low (WASM/слабый CPU): HPF + high shelf -2 дБ @6 кГц + tanh limiter;
+        /* Low (WASM/слабый CPU): HPF 120 Гц + high shelf -2 дБ @6 кГц + tanh limiter;
          * без компрессора/сатурации/sidechain. */
+        p.hpf_hz = 120.0f;
         p.low_shelf_db = 0.0f;
         p.peak_db = 0.0f;
         p.high_shelf_db = -2.0f;
@@ -56,9 +58,10 @@ void as_post_profile_params_get(uint8_t profile, as_post_profile_params* out) {
         p.ceiling = AS_POST_CEILING_MINUS_1DB;
         break;
     case (uint8_t)AS_PROFILE_HIGH:
-        /* High: расширенные параметры — 2.5:1, 4/100 мс, -0.8 dBFS, sidechain -6 дБ/100 мс,
-         * сатурация drive 1.2. */
-        p.low_shelf_db = 2.0f;
+        /* High: HPF 160 Гц, low shelf 0 дБ (T-263), 2.5:1, 4/100 мс, -0.8 dBFS,
+         * sidechain -6 дБ/100 мс, сатурация drive 1.2. */
+        p.hpf_hz = 160.0f;
+        p.low_shelf_db = 0.0f;
         p.peak_db = 1.5f;
         p.high_shelf_db = -3.0f;
         p.sat_drive = 1.2f;
@@ -72,8 +75,9 @@ void as_post_profile_params_get(uint8_t profile, as_post_profile_params* out) {
         break;
     case (uint8_t)AS_PROFILE_MEDIUM:
     default:
-        /* Medium (desktop default): полная цепочка §8.1. */
-        p.low_shelf_db = 2.0f;
+        /* Medium (desktop default): HPF 140 Гц, low shelf 0 дБ (T-263), полная цепочка. */
+        p.hpf_hz = 140.0f;
+        p.low_shelf_db = 0.0f;
         p.peak_db = 1.5f;
         p.high_shelf_db = -3.0f;
         p.sat_drive = 1.15f;
@@ -382,6 +386,7 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
         float block_s = (float)n * (1.0f / (float)AS_FS);
         alpha = 1.0f - mt_exp(-block_s / 0.015f);
     }
+    p->hpf_hz = as__smooth_param(p->hpf_hz, tgt.hpf_hz, alpha);
     p->low_shelf_db = as__smooth_param(p->low_shelf_db, tgt.low_shelf_db, alpha);
     p->peak_db = as__smooth_param(p->peak_db, tgt.peak_db, alpha);
     p->high_shelf_db = as__smooth_param(p->high_shelf_db, tgt.high_shelf_db, alpha);
@@ -395,13 +400,13 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
     p->profile_ceiling = as__smooth_param(p->profile_ceiling, tgt.ceiling, alpha);
     p->params_ready = 1;
 
-    /* Коэффициенты биквадов пересчитываются только при изменении полочных/пиковых dB. */
-    if (!p->hpf_ready || p->c_low_db != p->low_shelf_db || p->c_peak_db != p->peak_db ||
-        p->c_high_db != p->high_shelf_db) {
+    /* Коэффициенты биквадов пересчитываются при изменении hpf_hz/полочных/пиковых dB. */
+    if (!p->hpf_ready || p->c_hpf_hz != p->hpf_hz || p->c_low_db != p->low_shelf_db ||
+        p->c_peak_db != p->peak_db || p->c_high_db != p->high_shelf_db) {
         as_post_bq_coef old_coef[AS_POST_BANDS];
         int had_coef = p->hpf_ready;
         if (had_coef) memcpy(old_coef, p->coef, sizeof(old_coef));
-        as_post_design_hpf(&p->coef[AS_POST_HPF], AS_POST_HPF_HZ, AS_POST_Q_BUTTER, fs_post);
+        as_post_design_hpf(&p->coef[AS_POST_HPF], p->hpf_hz, AS_POST_Q_BUTTER, fs_post);
         as_post_design_lowshelf(&p->coef[AS_POST_LOWSHELF], AS_POST_LOW_SHELF_HZ,
                                 p->low_shelf_db, AS_POST_Q_BUTTER, fs_post);
         as_post_design_peak(&p->coef[AS_POST_PEAK], AS_POST_PEAK_HZ, p->peak_db,
@@ -415,6 +420,7 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
             memcpy(p->coef_prev, p->coef, sizeof(old_coef));
             p->coef_transition = 0;
         }
+        p->c_hpf_hz = p->hpf_hz;
         p->c_low_db = p->low_shelf_db;
         p->c_peak_db = p->peak_db;
         p->c_high_db = p->high_shelf_db;

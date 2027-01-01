@@ -191,6 +191,7 @@ typedef struct {
     float pan_l, pan_r;
     float cmd_prev;
     float boost;
+    float rpm_gate;      /* T-263: per-rotor громкость от оборотов (0..1, smoothstep 3000..6500) */
     int active;          /* активен prop- или motor-слой (для active_voices) */
     int motor_active;    /* T-261: motor-слой активен */
     int prop_active;     /* T-261: prop-слой активен */

@@ -21,6 +21,9 @@
  * писки/beacon и FC buzzer независимы. Статическое касание (airspeed=0, gyro=0) не
  * шумит; ambient гейтится движением. При beep_source=FIRMWARE встроенные ESC-события не
  * синтезируются (состояние disarm/auto-beacon обновляется), PCM идёт в event-шину.
+ * T-263: per-rotor RPM-гейт (smoothstep 3000..6500 об/мин, attack/release 40/120 мс)
+ * масштабирует motor+prop слои (БПФ/суперпила/BLDC/аэро-шум/свист/prop-wash); ветер,
+ * события/писки, касание/удары и gyro-моды RPM-гейтом не затрагиваются.
  *
  * Детерминизм: фиксированные PRNG-сиды xorshift32, целочисленные фазы, только float32
  * + таблица синусов/saw; коэффициенты на границе блока (mt_sin/mt_cos/mt_exp/mt_sqrt).
@@ -38,6 +41,11 @@
 #define AS_ESC_START_STEP 192u  /* 4 мс */
 #define AS_ARM_TAU_S      0.050f
 #define AS_SAW_MIX        0.80f /* уровень supersaw-банка относительно BPF tone */
+/* T-263: RPM-гейт громкости motor/prop слоёв (абсолютные об/мин, smoothstep). */
+#define AS_RPM_GATE_LO     3000.0f
+#define AS_RPM_GATE_HI     6500.0f
+#define AS_RPM_GATE_TAU_ATT 0.040f
+#define AS_RPM_GATE_TAU_REL 0.120f
 
 /* V1.2: более яркий спектр писков (более пологий спад 1/k^0.7, до 12 гармоник,
  * сумма весов 4.3334; нормировка сохраняет суммарный пик ~1 как у прежней таблицы). */
@@ -759,16 +767,9 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     /* Prop-wash / касание: коэффициенты на fs_os; контакт гейтится движением. */
     float pg = mt_clampf(d->prop_gain, 0.0f, 10.0f);
     float mg = mt_clampf(d->motor_gain, 0.0f, 10.0f);
-    float prop_gate = pg * g_arm;
-    float motor_gate = mg * g_arm;
+    float prop_gate_base = pg * g_arm;
+    float motor_gate_base = mg * g_arm;
     {
-        float pw_sum = 0.0f;
-        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
-            float c = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
-            pw_sum += c * c * mt_sqrt(c);
-        }
-        float pwg = prop_on ? (0.05f * pw_sum * prop_gate) : 0.0f;
-        s->pw_gain = mt_is_finite(pwg) ? pwg : 0.0f;
         s->pw_hp_a = 1.0f / (1.0f + MT_TWO_PI * 300.0f / (float)AS_FS);
         s->pw_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 2500.0f / (float)AS_FS));
 
@@ -816,6 +817,8 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     float vtip_sum = 0.0f;
     float cmd_sum = 0.0f;
     float low_amp_sum = 0.0f;
+    float gate_sum = 0.0f;
+    float pw_sum = 0.0f;
     float ibat = mt_clampf(s->sm.ibat_a, 0.0f, 200.0f);
     float ibat_n = ibat / 60.0f;
 
@@ -824,10 +827,31 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         float arpm = s->sm.rpm[i];
         if (!mt_is_finite(arpm)) arpm = 0.0f;
         arpm = mt_clampf(mt_fabsf(arpm), 0.0f, 100000.0f);
+        /* T-263: per-rotor RPM-гейт: smoothstep 3000..6500 об/мин; stale/0 => 0. */
+        float gt = mt_clampf((arpm - AS_RPM_GATE_LO) / (AS_RPM_GATE_HI - AS_RPM_GATE_LO),
+                             0.0f, 1.0f);
+        float gate_target = gt * gt * (3.0f - 2.0f * gt);
+        float gate_cur = r->rpm_gate;
+        if ((s->flags & AS_FLAG_NO_SMOOTHING) != 0u) {
+            gate_cur = gate_target;
+        } else if (gate_target != gate_cur) {
+            float tau = (gate_target > gate_cur) ? AS_RPM_GATE_TAU_ATT : AS_RPM_GATE_TAU_REL;
+            float ga = 1.0f - mt_exp(-block_dur / tau);
+            if (!(ga > 0.0f) || ga > 1.0f) ga = 1.0f;
+            gate_cur += (gate_target - gate_cur) * ga;
+            if (mt_fabsf(gate_cur - gate_target) < 1.0e-4f) gate_cur = gate_target;
+        }
+        if (!mt_is_finite(gate_cur)) gate_cur = gate_target;
+        gate_cur = mt_clampf(gate_cur, 0.0f, 1.0f);
+        r->rpm_gate = gate_cur;
+        float g_rpm = gate_cur;
+        float prop_gate_i = prop_gate_base * g_rpm;
+        float motor_gate_i = motor_gate_base * g_rpm;
         float rpm_max = d->rpm_max[i];
         if (!(rpm_max > 0.0f)) rpm_max = 40000.0f;
         float norm = mt_clampf(arpm / rpm_max, 0.0f, 1.0f);
         float cmd = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
+        pw_sum += cmd * cmd * mt_sqrt(cmd) * g_rpm;
         int base_active = (arpm > 500.0f || cmd > 0.01f) ? 1 : 0;
         float fm = arpm / 60.0f;
         float s_cmd = mt_sqrt(cmd);
@@ -868,7 +892,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             base = 0.28f * cmd * (0.3f + 0.7f * norm) + 0.02f * cmd;
             if (arpm > 500.0f) base += 0.02f;
         }
-        float amp_prop = prop_gate * base * load_mod * boost_mod;
+        float amp_prop = prop_gate_i * base * load_mod * boost_mod;
         if (!mt_is_finite(amp_prop) || amp_prop < 0.0f) amp_prop = 0.0f;
         r->tone_amp = amp_prop;
         r->saw_amp = amp_prop * AS_SAW_MIX;
@@ -920,12 +944,12 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             r->e_amp[p] = 0.0f;
         }
         int motor_active = 0;
-        if (base_active && motor_gate > 0.0f) {
+        if (base_active && motor_gate_i > 0.0f) {
             float c075 = s_cmd * mt_sqrt(s_cmd);
             float load_bldc = 1.0f + 0.15f * mt_clampf(load_est, 0.0f, 2.0f);
-            float base_e = motor_gate * 0.075f * c075 * load_bldc;
+            float base_e = motor_gate_i * 0.075f * c075 * load_bldc;
             float fe = (float)d->pole_pairs[i] * fm;
-            float gm = motor_gate;
+            float gm = motor_gate_i;
             /* T-261 оптимизация: моторный слой — аддитивные синусы < 0.45*Fs;
              * алиасинга не создаёт, поэтому генерируется на базовой 48 кГц. */
             as_set_partial(r, 0u, fe, base_e, is_low, 1u);
@@ -957,7 +981,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
 
         /* Широкополосный аэро-шум (prop-слой). */
         float bb = 0.0f;
-        if (base_active && noise_on && prop_gate > 0.0f) {
+        if (base_active && noise_on && prop_gate_i > 0.0f) {
             float bb_weight;
             if (blades <= 2u) bb_weight = 0.80f;
             else if (blades == 3u) bb_weight = 1.00f;
@@ -967,7 +991,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             float mach_mod = 0.6f + 0.4f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
             float load_noise = 1.0f + 0.18f * mt_clampf(ibat_n, 0.0f, 2.0f) + 0.05f * load_est;
             bb = AS_BB_COEFF * bb_weight * cmd_noise * (0.3f + 0.7f * norm) * mach_mod *
-                 load_noise * jmod * boost_mod * prop_gate;
+                 load_noise * jmod * boost_mod * prop_gate_i;
             if (!mt_is_finite(bb) || bb < 0.0f) bb = 0.0f;
         }
         r->noise_amp = bb;
@@ -986,10 +1010,17 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
 
         if (base_active) {
             n_active++;
+            gate_sum += g_rpm;
             fbp_sum += fbp;
             vtip_sum += v_tip;
             cmd_sum += cmd;
         }
+    }
+
+    /* T-263: prop-wash (BPF-шум) использует cmd-взвешенный RPM-гейт. */
+    {
+        float pwg = prop_on ? (0.05f * pw_sum * prop_gate_base) : 0.0f;
+        s->pw_gain = mt_is_finite(pwg) ? pwg : 0.0f;
     }
 
     if (is_low && noise_on) {
@@ -1000,8 +1031,9 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     }
 
     /* Свист (Medium/High, prop-слой, линейный шум — базовая 48 кГц). */
-    if (whistle_on && n_active > 0u && prop_gate > 0.0f) {
+    if (whistle_on && n_active > 0u && prop_gate_base > 0.0f && gate_sum > 0.0f) {
         float inv_n = 1.0f / (float)n_active;
+        float gate_mean = gate_sum * inv_n;
         float fbp_mean = fbp_sum * inv_n;
         float vtip_mean = vtip_sum * inv_n;
         float cmd_mean = cmd_sum * inv_n;
@@ -1016,7 +1048,8 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         if (g > 2.0f) g = 2.0f;
         float k = 1.0f / q;
         float a1 = 1.0f / (1.0f + g * (g + k));
-        float gain = prop_gate * d->whistle_gain * w * w * (0.5f + 0.5f * cmd_mean);
+        float gain =
+            prop_gate_base * gate_mean * d->whistle_gain * w * w * (0.5f + 0.5f * cmd_mean);
         if (fc >= fmax || !mt_is_finite(gain) || gain < 0.0f) gain = 0.0f;
         s->wh_a1 = a1;
         s->wh_a2 = g * a1;
