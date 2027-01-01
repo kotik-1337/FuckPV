@@ -276,9 +276,8 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices) {
     s->profile_cur = (uint8_t)prof_cur;
 
     as__default_desc(&s->desc_cur);
-    s->desc_buf[0] = s->desc_cur;
-    s->desc_buf[1] = s->desc_cur;
-    s->desc_requested = 0u;
+    s->desc_buf = s->desc_cur;
+    s->desc_seq = 0u;
     s->desc_applied = 0u;
 
     for (uint32_t k = 0; k < AS_SINE_SIZE; ++k) {
@@ -382,10 +381,14 @@ int as_set_drone_desc(const as_drone_desc* d) {
     as_drone_desc norm;
     int rc = as__normalize_desc(d, &norm);
     if (rc != MT_OK) return rc;
-    uint32_t req = as_atomic_load_u32(&s->desc_requested);
-    uint32_t w = 1u - (req & 1u);
-    s->desc_buf[w] = norm;
-    as_atomic_store_u32(&s->desc_requested, w);
+    /* T-263: seqlock-публикация с монотонной генерацией (без ABA parity).
+     * Серия обновлений без рендера всегда оставляет в desc_buf последний desc. */
+    uint64_t seq = as_atomic_load_u64(&s->desc_seq);
+    as_atomic_store_u64(&s->desc_seq, seq + 1ull);
+    as_atomic_fence_release();
+    s->desc_buf = norm;
+    as_atomic_fence_release();
+    as_atomic_store_u64(&s->desc_seq, seq + 2ull);
     return MT_OK;
 }
 
@@ -530,10 +533,20 @@ static void as__update_controls(as_state* s, uint32_t n) {
     uint32_t pt = as_atomic_load_u32(&s->profile_target);
     uint32_t resolved = as__resolve_profile(pt);
     if (resolved != (uint32_t)s->profile_cur) s->profile_cur = (uint8_t)resolved;
-    uint32_t req = as_atomic_load_u32(&s->desc_requested);
-    if (req != s->desc_applied) {
-        memcpy(&s->desc_cur, &s->desc_buf[req & 1u], sizeof(as_drone_desc));
-        s->desc_applied = req;
+    /* T-263: читаем консистентный снимок desc по seqlock (ретраи без блокировок);
+     * применяем на границе блока, если генерация отличается от применённой. */
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        uint64_t seq0 = as_atomic_load_u64(&s->desc_seq);
+        if ((seq0 & 1ull) != 0ull) continue;
+        if (seq0 == s->desc_applied) break;
+        as_drone_desc next;
+        memcpy(&next, &s->desc_buf, sizeof(next));
+        as_atomic_fence_acquire();
+        if (as_atomic_load_u64(&s->desc_seq) == seq0) {
+            s->desc_cur = next;
+            s->desc_applied = seq0;
+            break;
+        }
     }
 
     /* T-261: факторы per-layer OS по профилю (тестовый override 1/2/4/8). */

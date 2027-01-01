@@ -229,11 +229,13 @@ typedef struct {
     uint32_t reset_pending;
     uint8_t profile_cur;
 
-    /* Двойной буфер дескриптора дрона (main пишет, audio применяет на границе блока). */
-    as_drone_desc desc_buf[2];
+    /* T-263: дескриптор дрона — seqlock main→audio с монотонной 64-битной
+     * генерацией. desc_seq нечётный во время записи desc_buf и чётный после
+     * публикации; desc_applied — последний применённый чётный seq. */
+    as_drone_desc desc_buf;
     as_drone_desc desc_cur;
-    uint32_t desc_requested;
-    uint32_t desc_applied;
+    uint64_t desc_seq;
+    uint64_t desc_applied;
 
     /* Seqlock-снапшот телеметрии и последнее прочитанное состояние. */
     as_snap snap;

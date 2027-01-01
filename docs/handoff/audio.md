@@ -578,3 +578,61 @@ API v1.2 и `test_web_audio`/`test_audio_synth` уже проверяют при
   выявленных багов ядра при проводке нет. Новые ключи `motors`/`props` и миграция
   `rotors` работают в desktop `settings_audio.json` и web `fuckpv.audio.v1`
   (`format_version 1`).
+
+## 8. T-263: применение настроек звука на лету (fix ABA parity desc)
+
+**Причина (подтверждена репро-тестом до фикса):** в `src/audio/as_core.c`
+`as_set_drone_desc()` писал дескриптор в `desc_buf[1-(req&1)]` и переключал
+`desc_requested` 0/1 (parity), а `as_render`/`as__update_controls` применял его только
+при `req != desc_applied`. При остановленном/приглушённом в меню выводе несколько
+изменений настроек подряд (несколько шагов слайдера/полей, несколько вызовов
+`aao_rebuild_desc`/`as_set_drone_desc`) давали чётное число переключений — `desc_requested`
+снова совпадал с `desc_applied`, последний desc терялся; при новом полёте/`set_preset`
+очередной вызов desc-сета применял накопленное. В web-пути дополнительно
+`mt_web_rt_audio_sync()` вызывал `rt_audio_sync_from_settings(1)` (который уже применяет
+desc) и затем второй `rt_audio_apply_desc()` — двойной desc-сет при старом parity
+обнулял применение.
+
+**Исправление:**
+- `src/audio/audio_internal.h`, `src/audio/as_core.c`: вместо двойного буфера с parity —
+  seqlock-публикация дескриптора с 64-битной монотонной генерацией `desc_seq` (нечётный
+  во время записи `desc_buf`, чётный после публикации); `desc_applied` хранит последний
+  применённый чётный seq. `as__update_controls` читает консистентный снимок с ретраями
+  (до 4 попыток) без блокировок/аллокаций и применяет его на границе блока при
+  `seq != desc_applied`; любые серии обновлений без рендера сохраняют последний desc.
+  `include/mt_api/audio_synth.h` не менялся.
+- `src/app/mt_web_runtime.c`: удалён дублирующий `rt_audio_apply_desc()` в
+  `mt_web_rt_audio_sync()`.
+- Desktop-путь (`app_audio_output_apply_settings`: master/profile/desc; mute/пауза через
+  `update_state`) и web-путь (`rt_audio_sync_from_settings`: master/profile/desc,
+  переинициализация при смене quality) проверены для всех 9 настроек
+  (`enabled`, `master`, `motors`, `props`, `wind`, `beeps`, `beep_profile`, `quality`,
+  `mute_unfocused`); `as_reset`/`set_preset` не теряют отложенный desc.
+
+**Тесты:**
+- `tests/unit/test_audio_synth.c`, `test_desc_latest_update`: одиночный apply, серии
+  2/4/16/101 обновлений (включая чётные), A→B→A, повторный рендер стабилен. До фикса —
+  **6 FAIL / 499 checks**, после — **OK (499 checks)**.
+- `tests/unit/test_app_audio_output.c`, `test_live_settings_paused_menu`: 3 изменения
+  подряд при menu/muted без рендера (меняются все 9 полей), затем `mark_flight_start`
+  (`as_reset`) + resume → первый рендер применяет последние master/profile/desc/beep;
+  отдельно `set_preset` в паузе + серия настроек; `mute_unfocused` live. **OK (223 checks)**.
+- `tests/unit/test_web_audio.c`, `test_live_settings_core`: 3 обновления при
+  `as_set_muted(1)` без рендера → unmute/render применяет последние desc/master/profile;
+  quality HIGH через переинициализацию. **PASS checks=108**.
+
+**Фактические проверки T-263:**
+- Windows `windows-clangcl`: полная сборка PASS; целевые ctest **8/8 PASS**:
+  `headers_compile`, `audio_synth_unit`, `audio_layers_unit`, `audio_post_unit`,
+  `app_audio_unit`, `app_audio_output_unit`, `web_runtime_unit`, `web_audio_unit`.
+- WASM `wasm-release`: сборка затронутых целей PASS; бандл 49 файлов, 30 627 950 Б;
+  целевые ctest **8/8 PASS**; `test_web_audio.js` PASS checks=108,
+  `test_app_audio_output.js` OK (223 checks).
+- `check_mojibake.py --root .` OK (1002 файла, 175 бинарных); `git diff --check` чисто;
+  `check_flags` windows OK (144 файла), wasm OK (143 файла).
+
+## 9. TODO (T-263, planned)
+
+- **TODO (T-263, planned):** Моторы и пропеллеры слишком басят: добавить HPF (ослабить/срезать
+  низы) или изменение громкости в зависимости от оборотов — при низких оборотах должно быть
+  совсем тихо; проверить в калибровке/прослушивании T-260.

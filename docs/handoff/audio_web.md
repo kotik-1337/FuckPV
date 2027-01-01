@@ -1,4 +1,4 @@
-# handoff: web audio (T-259, T-262)
+# handoff: web audio (T-259, T-262, T-263)
 
 **Дата:** 2027-01-01. **Задачи:**
 - **T-259** — WebAudio-вывод `as_render` (WASM, 48 кГц stereo) и интеграция звука в
@@ -135,6 +135,15 @@
   (Low/WASM Auto 512, Medium/High 256), иначе вызывает `as_set_profile`; фактический
   `profile_cur`/`os_factor_cur` (Low x2, Medium x4, High x8) проверяются unit-тестом и
   e2e через `os_factor`.
+
+**T-263 (live settings fix):** в `mt_web_rt_audio_sync()` удалён дублирующий
+`rt_audio_apply_desc()` (force-sync уже применяет desc; при старом parity двойной
+desc-сет обнулял применение). Ядро публикует desc через seqlock с монотонной
+64-битной генерацией, поэтому серия изменений настроек при закрытом gate
+(`as_set_muted(1)`) без рендера применяется на первом же рендер-блоке после открытия
+gate; проверено `test_live_settings_core` в `web_audio_unit` (PASS checks=108, включая
+3 изменения подряд и quality HIGH reinit). TODO T-263 (planned) — см.
+`docs/handoff/audio.md` §9.
 
 ## 3. Упаковка и проверки
 

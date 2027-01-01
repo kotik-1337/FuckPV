@@ -1,4 +1,4 @@
-# handoff: desktop-вывод звука и интеграция `mt_app` (T-258, T-262)
+# handoff: desktop-вывод звука и интеграция `mt_app` (T-258, T-262, T-263)
 
 **Дата:** 2027-01-01. **Задачи:**
 - **T-258** (ADR-048, RESEARCH-16 §7.1/§10/§13) — реальный вывод звука на desktop (SDL3
@@ -144,6 +144,15 @@ profile/OSF), пересобирает `as_drone_desc` (`motors`/`props`/`wind`/
 меняет `profile_cur` и пересчитывает дециметоры слоёв (`Low x2 / Medium x4 / High x8`,
 `Auto` → Medium x4 на desktop), что подтверждено unit-тестом
 `test_app_audio_output` (доходит до `as__g.profile_cur`/`as__g.os_factor_cur`).
+
+**T-263 (live settings fix):** обмен `as_drone_desc` в ядре переведён с parity
+double-buffer (`desc_requested` 0/1) на seqlock с монотонной 64-битной генерацией
+(`desc_seq`/`desc_applied`), поэтому серия изменений настроек в меню/паузе больше не
+теряет последний desc; первый же рендер-блок после возобновления применяет последние
+master/profile/desc. Desktop-путь `app_audio_output_apply_settings` (master/profile/desc,
+mute/пауза через `update_state`) проверен тестом `test_live_settings_paused_menu`
+(`app_audio_output_unit`: OK 223 checks, включая `as_reset`/`mark_flight_start` и
+`set_preset`). TODO T-263 (planned) — см. `docs/handoff/audio.md` §9.
 
 ### Телеметрия (`cp_state` → `as_telemetry`, каждый тик 8 кГц)
 - `rpm[i]` ← `motor_cmd_applied`? нет: `st.rpm[i]` (кламп ±40000, NaN→0); `cmd[i]` ←

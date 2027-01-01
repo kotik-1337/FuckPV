@@ -148,6 +148,203 @@ static void test_quality_profile_osf(void) {
     as_shutdown();
 }
 
+static int web_near(float a, float b, float tol) {
+    float d = a - b;
+    if (d < 0.0f) d = -d;
+    return d <= tol;
+}
+
+static void make_web_drone(cp_desc *drone) {
+    int i;
+    memset(drone, 0, sizeof(*drone));
+    for (i = 0; i < 4; i++) {
+        drone->powertrain.motor[i].kv = 4600.0f;
+        drone->powertrain.motor[i].pole_pairs = 7u;
+        drone->powertrain.prop[i].diameter_m = 0.0762f;
+        drone->powertrain.prop[i].pitch_m = 0.0635f;
+        drone->powertrain.prop[i].blades = 3u;
+        drone->powertrain.esc[i].pwm_khz = 48u;
+        drone->body.spin_dir[i] = (i < 2) ? 1.0f : -1.0f;
+        drone->body.arm_pos_m[i][0] = (i == 0 || i == 2) ? 0.0495f : -0.0495f;
+        drone->body.arm_pos_m[i][1] = (i == 0 || i == 3) ? 0.0495f : -0.0495f;
+    }
+    drone->powertrain.battery.cells_series = 4u;
+}
+
+/* T-263: имитация не-reinit ветки rt_audio_sync_from_settings + rt_audio_apply_desc
+ * (master/profile/desc без сброса фаз). */
+static int web_apply_live(const cp_desc *drone, const ui_audio_settings *s) {
+    app_web_audio_mix m;
+    app_web_audio_desc_diag diag;
+    as_drone_desc d;
+    if (app_web_audio_build_mix(s, &m) != 1) return 0;
+    as_set_master_gain(m.master_gain);
+    as_set_profile((as_profile)m.profile);
+    if (app_web_audio_build_desc(drone, s, &d, &diag) != 1) return 0;
+    return as_set_drone_desc(&d) == MT_OK ? 1 : 0;
+}
+
+static void test_live_settings_core(void) {
+    cp_desc drone;
+    ui_audio_settings base, s1, s2, final, sh;
+    app_web_audio_mix mix, mix_h;
+    app_web_audio_desc_diag diag;
+    as_config cfg;
+    as_drone_desc d;
+    as_stats stats;
+    float buf[512u * 2u];
+    uint32_t expected_osf;
+    int i;
+
+    make_web_drone(&drone);
+    ui_audio_defaults(&base);
+    check(app_web_audio_build_mix(&base, &mix) == 1, "live web: initial mix");
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.sample_rate = 48000u;
+    cfg.master_gain = mix.master_gain;
+    cfg.profile = (uint8_t)mix.profile;
+    cfg.channels = 2u;
+    cfg.block_frames = (uint16_t)mix.api_block_frames;
+    check(as_init(&cfg, 48000u, 0u) == MT_OK, "live web: core init");
+    as_set_master_gain(mix.master_gain);
+    as_set_muted(1u); /* gate закрыт: меню/blur/скрытая вкладка */
+    check(app_web_audio_build_desc(&drone, &base, &d, &diag) == 1 &&
+              as_set_drone_desc(&d) == MT_OK,
+          "live web: initial desc queued");
+    memset(&stats, 0, sizeof(stats));
+    stats.struct_size = (uint32_t)sizeof(stats);
+    as_get_stats(&stats);
+    check(stats.blocks_rendered == 0u, "live web: no render while gate closed");
+
+    /* 3 изменения подряд без рендера (нечётное число desc-сетов после старта:
+     * при старом parity последний desc терялся). */
+    s1 = base;
+    s1.master = 20u;
+    s1.motors = 20u;
+    s1.props = 20u;
+    s1.wind = 20u;
+    s1.beeps = 20u;
+    s1.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF;
+    s1.mute_unfocused = 0u;
+    check(web_apply_live(&drone, &s1) == 1, "live web: update #1 queued");
+    s2 = s1;
+    s2.master = 35u;
+    s2.motors = 40u;
+    s2.props = 30u;
+    s2.wind = 40u;
+    s2.beeps = 100u;
+    s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
+    s2.mute_unfocused = 1u;
+    check(web_apply_live(&drone, &s2) == 1, "live web: update #2 queued");
+    final = s2;
+    final.master = 65u;
+    final.motors = 50u;
+    final.props = 40u;
+    final.wind = 30u;
+    final.beeps = 60u;
+    final.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    final.mute_unfocused = 0u;
+    check(web_apply_live(&drone, &final) == 1, "live web: update #3 queued");
+    check(web_near(as_get_master_gain(), 0.65f, 1e-6f) &&
+              as_atomic_load_u32(&as__g.muted) == 1u,
+          "live web: master updated atomically, output still muted");
+    as_get_stats(&stats);
+    check(stats.blocks_rendered == 0u, "live web: still no render before gate opens");
+    check(app_web_audio_output_wanted(&final, 1, 1, 1, 0, 0, 1, 0) == 1,
+          "live web: final mute_unfocused=0 allows audio on focus loss");
+    check(app_web_audio_output_wanted(&final, 1, 1, 1, 0, 1, 1, 0) == 1,
+          "live web: final enabled=1 gate open");
+    {
+        ui_audio_settings off = final;
+        off.enabled = 0u;
+        check(app_web_audio_output_wanted(&off, 1, 1, 1, 0, 1, 1, 0) == 0,
+              "live web: enabled=0 closes gate");
+    }
+
+    /* Открываем gate и рендерим: первый же блок применяет последние настройки. */
+    as_set_muted(0u);
+    as_render(buf, 256u, 2u);
+    check(app_web_audio_build_mix(&final, &mix) == 1 &&
+              app_web_audio_build_desc(&drone, &final, &d, &diag) == 1,
+          "live web: expected final mapping");
+    expected_osf = (mix.profile_resolved == (uint32_t)AS_PROFILE_LOW) ? 2u : 4u;
+    as_get_stats(&stats);
+    check(stats.blocks_rendered >= 1u, "live web: render processed after gate opens");
+    check(web_near(as_get_master_gain(), mix.master_gain, 1e-6f) &&
+              web_near(as__g.out_gain_cur, mix.master_gain, 1e-4f),
+          "live web: master 65% applied on first resumed block");
+    check(as__g.profile_cur == (uint8_t)mix.profile_resolved &&
+              as__g.os_factor_cur == expected_osf,
+          "live web: AUTO profile resolved/os factor applied");
+    check(as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc) &&
+              web_near(as__g.desc_cur.motor_gain, 0.50f, 1e-6f) &&
+              web_near(as__g.desc_cur.prop_gain, 0.40f, 1e-6f) &&
+              web_near(as__g.desc_cur.wind_gain_coeff, 0.30f / 900.0f, 1e-8f),
+          "live web: final desc motor/prop/wind applied after 3 updates");
+    check(as__g.desc_cur.beep_firmware == d.beep_firmware &&
+              as__g.desc_cur.beep_strength == d.beep_strength &&
+              as__g.desc_cur.startup_beep_enable == d.startup_beep_enable &&
+              as__g.desc_cur.beacon_enable == d.beacon_enable &&
+              as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH,
+          "live web: final beep profile/strength/events/source applied");
+    check(as_atomic_load_u32(&as__g.muted) == 0u, "live web: core unmuted");
+    {
+        as_drone_desc saved = as__g.desc_cur;
+        as_render(buf, 256u, 2u);
+        check(memcmp(&as__g.desc_cur, &saved, sizeof(saved)) == 0,
+              "live web: repeated render keeps final desc stable");
+        for (i = 0; i < 256 * 2; i++) {
+            if (!(buf[i] > -1.0e6f && buf[i] < 1.0e6f)) break;
+        }
+        check(i == 256 * 2, "live web: repeated render finite");
+    }
+
+    /* quality HIGH: как rt_audio_sync_from_settings при смене resolved-профиля
+     * переинициализирует синтезатор и сразу применяет master/desc; без нового полёта. */
+    sh = final;
+    sh.master = 45u;
+    sh.motors = 65u;
+    sh.props = 75u;
+    sh.wind = 55u;
+    sh.beeps = 90u;
+    sh.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
+    sh.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    sh.mute_unfocused = 1u;
+    check(app_web_audio_build_mix(&sh, &mix_h) == 1 &&
+              mix_h.profile == (uint32_t)AS_PROFILE_HIGH && mix_h.block_frames == 256u,
+          "live web: HIGH mix profile/block 256");
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.sample_rate = 48000u;
+    cfg.master_gain = mix_h.master_gain;
+    cfg.profile = (uint8_t)mix_h.profile;
+    cfg.channels = 2u;
+    cfg.block_frames = (uint16_t)mix_h.api_block_frames;
+    check(as_init(&cfg, 48000u, 0u) == MT_OK, "live web: HIGH reinit ok");
+    as_set_master_gain(mix_h.master_gain);
+    as_set_muted(1u);
+    check(app_web_audio_build_desc(&drone, &sh, &d, &diag) == 1 &&
+              as_set_drone_desc(&d) == MT_OK,
+          "live web: HIGH desc queued");
+    check(app_web_audio_output_wanted(&sh, 1, 1, 1, 0, 0, 1, 0) == 0,
+          "live web: mute_unfocused=1 closes gate on focus loss");
+    as_set_muted(0u);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "live web: quality HIGH applied profile HIGH / x8");
+    check(web_near(as_get_master_gain(), 0.45f, 1e-6f) &&
+              web_near(as__g.out_gain_cur, 0.45f, 1e-4f),
+          "live web: master 45% applied after quality change");
+    check(web_near(as__g.desc_cur.motor_gain, 0.65f, 1e-6f) &&
+              web_near(as__g.desc_cur.prop_gain, 0.75f, 1e-6f) &&
+              web_near(as__g.desc_cur.wind_gain_coeff, 0.55f / 900.0f, 1e-8f) &&
+              as__g.desc_cur.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY &&
+              as__g.desc_cur.beep_strength == 45u,
+          "live web: latest desc + beep applied with quality change");
+    as_shutdown();
+}
+
 static void test_desc_and_validate(void) {
     cp_desc drone;
     ui_audio_settings ua;
@@ -317,6 +514,7 @@ int main(void) {
     test_info_contract();
     test_mix_mapping();
     test_quality_profile_osf();
+    test_live_settings_core();
     test_desc_and_validate();
     test_gate_telemetry_impact();
     if (g_fails) {

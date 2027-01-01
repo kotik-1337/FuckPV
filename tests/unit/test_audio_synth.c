@@ -472,6 +472,132 @@ static void test_desc_validation(void) {
     CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "unknown beep_source rejected");
 }
 
+/* T-263: серия as_set_drone_desc без промежуточного as_render не должна терять
+ * последний дескриптор (ABA parity в desc_requested/desc_applied). */
+static as_drone_desc make_desc_variant(float motor_gain, float prop_gain,
+                                       uint8_t beep_firmware, uint8_t beep_source) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    d.motor_gain = motor_gain;
+    d.prop_gain = prop_gain;
+    d.beep_firmware = beep_firmware;
+    d.beep_source = beep_source;
+    return d;
+}
+
+static int desc_fields_match(const as_drone_desc* d, float motor_gain, float prop_gain,
+                             uint8_t beep_firmware, uint8_t beep_source) {
+    return nearf(d->motor_gain, motor_gain, 1e-6f) && nearf(d->prop_gain, prop_gain, 1e-6f) &&
+           d->beep_firmware == beep_firmware && d->beep_source == beep_source;
+}
+
+static void test_desc_latest_update(void) {
+    float out[256 * 2];
+    const as_drone_desc def = make_desc_variant(1.0f, 1.0f, AS_BEEP_FIRMWARE_BLUEJAY,
+                                                AS_BEEP_SOURCE_SYNTH);
+    const as_drone_desc A = make_desc_variant(0.25f, 0.5f, AS_BEEP_FIRMWARE_BLUEJAY,
+                                              AS_BEEP_SOURCE_SYNTH);
+    const as_drone_desc B = make_desc_variant(2.0f, 2.5f, AS_BEEP_FIRMWARE_BLHELI_S,
+                                              AS_BEEP_SOURCE_FIRMWARE);
+    const as_drone_desc C = make_desc_variant(4.0f, 5.0f, AS_BEEP_FIRMWARE_NONE,
+                                              AS_BEEP_SOURCE_SYNTH);
+
+    /* Начальный apply одиночного desc без регрессии. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest single");
+    CHECK(desc_fields_match(&as__g.desc_cur, def.motor_gain, def.prop_gain, def.beep_firmware,
+                            def.beep_source),
+          "initial default desc");
+    CHECK(as_set_drone_desc(&A) == MT_OK, "single desc accepted");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, A.motor_gain, A.prop_gain, A.beep_firmware,
+                            A.beep_source),
+          "initial single desc applied on first render");
+
+    /* Чётное число обновлений (2) без рендера: применяется последний desc. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest even2");
+    CHECK(as_set_drone_desc(&B) == MT_OK, "even2 update 1");
+    CHECK(as_set_drone_desc(&C) == MT_OK, "even2 update 2");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, C.motor_gain, C.prop_gain, C.beep_firmware,
+                            C.beep_source),
+          "2 updates before render apply last desc C");
+    as_drone_desc saved = as__g.desc_cur;
+    as_render(out, 256u, 2u);
+    CHECK(memcmp(&as__g.desc_cur, &saved, sizeof(saved)) == 0 &&
+              desc_fields_match(&as__g.desc_cur, C.motor_gain, C.prop_gain, C.beep_firmware,
+                                C.beep_source),
+          "repeated render keeps last desc stable");
+    CHECK(all_finite(out, 256u * 2u), "render after even desc updates finite");
+
+    /* A -> B -> A (два обновления после старта, финальный A отличен от default). */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest A-B-A");
+    CHECK(as_set_drone_desc(&B) == MT_OK, "A-B-A update B");
+    CHECK(as_set_drone_desc(&A) == MT_OK, "A-B-A update A");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, A.motor_gain, A.prop_gain, A.beep_firmware,
+                            A.beep_source),
+          "A->B->A applies final desc A");
+
+    /* Нечётное число (3) и чётное (4) без рендера. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest odd3");
+    CHECK(as_set_drone_desc(&A) == MT_OK && as_set_drone_desc(&B) == MT_OK &&
+              as_set_drone_desc(&C) == MT_OK,
+          "odd3 updates accepted");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, C.motor_gain, C.prop_gain, C.beep_firmware,
+                            C.beep_source),
+          "3 updates before render apply last desc C");
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest even4");
+    CHECK(as_set_drone_desc(&A) == MT_OK && as_set_drone_desc(&B) == MT_OK &&
+              as_set_drone_desc(&C) == MT_OK && as_set_drone_desc(&A) == MT_OK,
+          "even4 updates accepted");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, A.motor_gain, A.prop_gain, A.beep_firmware,
+                            A.beep_source),
+          "4 updates before render apply final desc A");
+
+    /* Быстрые обновления (16 и 101) без рендера. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest rapid16");
+    for (uint32_t i = 0u; i < 16u; ++i) {
+        as_drone_desc d = make_desc_variant(0.1f + 0.05f * (float)i, 0.2f + 0.07f * (float)i,
+                                            (i & 1u) ? AS_BEEP_FIRMWARE_BLHELI_S
+                                                     : AS_BEEP_FIRMWARE_BLUEJAY,
+                                            AS_BEEP_SOURCE_SYNTH);
+        CHECK(as_set_drone_desc(&d) == MT_OK, "rapid16 update accepted");
+    }
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, 0.1f + 0.05f * 15.0f, 0.2f + 0.07f * 15.0f,
+                            AS_BEEP_FIRMWARE_BLHELI_S, AS_BEEP_SOURCE_SYNTH),
+          "16 rapid updates before render apply last desc");
+
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest rapid101");
+    for (uint32_t i = 0u; i < 101u; ++i) {
+        as_drone_desc d = make_desc_variant(0.2f + 0.03f * (float)i, 0.3f + 0.04f * (float)i,
+                                            AS_BEEP_FIRMWARE_BLUEJAY, AS_BEEP_SOURCE_SYNTH);
+        CHECK(as_set_drone_desc(&d) == MT_OK, "rapid101 update accepted");
+    }
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, 0.2f + 0.03f * 100.0f, 0.3f + 0.04f * 100.0f,
+                            AS_BEEP_FIRMWARE_BLUEJAY, AS_BEEP_SOURCE_SYNTH),
+          "101 rapid updates before render apply last desc");
+
+    /* Серия после уже применённого desc (applied parity != 0) и финальный A. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init desc latest applied-then-even");
+    CHECK(as_set_drone_desc(&A) == MT_OK, "baseline A set");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, A.motor_gain, A.prop_gain, A.beep_firmware,
+                            A.beep_source),
+          "baseline A applied");
+    CHECK(as_set_drone_desc(&B) == MT_OK && as_set_drone_desc(&C) == MT_OK &&
+              as_set_drone_desc(&A) == MT_OK && as_set_drone_desc(&C) == MT_OK,
+          "4 updates after applied A accepted");
+    as_render(out, 256u, 2u);
+    CHECK(desc_fields_match(&as__g.desc_cur, C.motor_gain, C.prop_gain, C.beep_firmware,
+                            C.beep_source),
+          "even updates after applied desc apply final C");
+}
+
 /* -------------------------------------------------------------- seqlock */
 
 static void test_seqlock_peek(void) {
@@ -1348,6 +1474,7 @@ int main(void) {
     test_init_shutdown_reinit();
     test_init_validation();
     test_desc_validation();
+    test_desc_latest_update();
     test_seqlock_peek();
     test_impact_event_queues();
     test_beep_pcm_firmware();

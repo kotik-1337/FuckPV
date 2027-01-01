@@ -1086,8 +1086,9 @@ int mt_web_rt_audio_set_page_state(int visible, int paused) {
 int mt_web_rt_audio_sync(void) {
     if (!g_rt.initialized)
         return MT_WEB_RT_ERR_STATE;
+    /* T-263: rt_audio_sync_from_settings(1) уже применяет desc; второй вызов
+     * не нужен (двойной desc-сет при старом parity обнулял применение). */
     rt_audio_sync_from_settings(1);
-    rt_audio_apply_desc();
     return MT_WEB_RT_OK;
 }
 

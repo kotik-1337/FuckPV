@@ -723,6 +723,169 @@ static void test_stateful(void) {
     app_audio_output_shutdown(&ao);
 }
 
+/* T-263: серия изменений настроек при остановленном/приглушённом в меню выводе
+ * должна примениться на первом же рендер-блоке после возобновления полёта
+ * (включая as_reset на старте полёта и set_preset). */
+static void test_live_settings_paused_menu(void) {
+    app_audio_output ao;
+    ui_audio_settings base = make_defaults();
+    ui_audio_settings s1, s2, final;
+    cp_desc preset5, preset3;
+    app_audio_mapping m;
+    as_stats stats;
+    uint32_t desc_before;
+
+    make_preset5(&preset5);
+    app_audio_output_init(&ao);
+    CHECK(app_audio_output_start(&ao, &base, &preset5, 0, 0, 1) == 0,
+          "live: start headless ok");
+    app_audio_output_update_state(&ao, 1, 0, 0, 0); /* меню: muted/pause, рендера нет */
+    CHECK(ao.last_muted == 1 && ao.last_active == 0, "live: menu muted/paused");
+    memset(&stats, 0, sizeof(stats));
+    stats.struct_size = (uint32_t)sizeof(stats);
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live: no render blocks while paused in menu");
+
+    /* 3 изменения подряд без рендера: нечётное число desc-обновлений после
+     * старта (при старом parity последний desc терялся). Меняем все 9 полей. */
+    s1 = base;
+    s1.enabled = 0u;
+    s1.master = 20u;
+    s1.motors = 20u;
+    s1.props = 20u;
+    s1.wind = 20u;
+    s1.beeps = 20u;
+    s1.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF;
+    s1.quality = (uint8_t)UI_AUDIO_QUALITY_LOW;
+    s1.mute_unfocused = 0u;
+    desc_before = ao.stat_desc_updates;
+    app_audio_output_apply_settings(&ao, &s1);
+    CHECK(ao.stat_settings_applied == 1u && ao.stat_desc_updates == desc_before + 1u &&
+              ao.last_block_frames == 512u,
+          "live: settings #1 applied while menu paused");
+
+    s2 = s1;
+    s2.enabled = 1u;
+    s2.master = 35u;
+    s2.motors = 40u;
+    s2.props = 30u;
+    s2.wind = 40u;
+    s2.beeps = 100u;
+    s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
+    s2.quality = (uint8_t)UI_AUDIO_QUALITY_MEDIUM;
+    s2.mute_unfocused = 1u;
+    app_audio_output_apply_settings(&ao, &s2);
+    CHECK(ao.stat_settings_applied == 2u && ao.stat_desc_updates == desc_before + 2u &&
+              ao.last_block_frames == 256u,
+          "live: settings #2 applied while menu paused");
+
+    final = s2;
+    final.enabled = 1u;
+    final.master = 65u;
+    final.motors = 50u;
+    final.props = 40u;
+    final.wind = 30u;
+    final.beeps = 60u;
+    final.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    final.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    final.mute_unfocused = 0u;
+    app_audio_output_apply_settings(&ao, &final);
+    CHECK(ao.stat_settings_applied == 3u && ao.stat_desc_updates == desc_before + 3u &&
+              ao.last_block_frames == 256u && ao.last_muted == 1,
+          "live: settings #3 applied while menu paused (no unmute/no render)");
+    CHECK(ao.stat_pumps == 0u, "live: no pump while menu paused");
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live: still no render before resume");
+
+    /* Старт полёта: as_reset + снятие mute/pause; первый же рендер-блок должен
+     * применить последние master/profile/desc (а не потерять из-за parity). */
+    app_audio_output_mark_flight_start(&ao); /* as_reset(), pending STARTUP */
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    CHECK(ao.last_muted == 0 && ao.last_active == 1, "live: flight resume unmuted");
+    app_audio_output_frame(&ao);
+    CHECK(ao.stat_pumps == 1u && ao.stat_blocks_pumped == 3u, "live: resumed frame pumped");
+    app_audio_mapping_from_settings(&final, &m);
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered >= 3u, "live: render blocks processed after resume");
+    CHECK(fabsf(as_get_master_gain() - m.master_gain) < 1e-6f &&
+              fabsf(as__g.out_gain_cur - m.master_gain) < 1e-4f,
+          "live: master gain applied on first resumed block (65%)");
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "live: quality HIGH applied on resume (x8)");
+    CHECK(as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc) &&
+              fabsf(as__g.desc_cur.motor_gain - 0.50f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_gain - 0.40f) < 1e-6f &&
+              fabsf(as__g.desc_cur.wind_gain_coeff - (0.30f / 900.0f)) < 1e-8f,
+          "live: final desc motor/prop/wind applied on resume (0.50/0.40/0.30)");
+    CHECK(as__g.desc_cur.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S &&
+              as__g.desc_cur.beep_strength == m.beep_strength &&
+              as__g.desc_cur.startup_beep_enable == m.startup_beep_enable &&
+              as__g.desc_cur.beacon_enable == m.beacon_enable &&
+              as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH,
+          "live: final desc beep profile/strength/events/source applied");
+    CHECK(as_atomic_load_u32(&as__g.muted) == 0u, "live: core unmuted after resume");
+    CHECK(ao.stat_events[AS_EVENT_STARTUP] == 1u && ao.pending_startup == 0,
+          "live: pending STARTUP flushed after resume");
+
+    /* mute_unfocused (0 в финале): потеря фокуса не глушит; переключение в 1
+     * приоритетно на следующем update_state. */
+    app_audio_output_update_state(&ao, 0, 1, 0, 1);
+    CHECK(ao.last_muted == 0 && as_atomic_load_u32(&as__g.muted) == 0u,
+          "live: mute_unfocused=0 keeps sound on focus loss");
+    final.mute_unfocused = 1u;
+    app_audio_output_apply_settings(&ao, &final);
+    app_audio_output_update_state(&ao, 0, 1, 0, 1);
+    CHECK(ao.last_muted == 1 && as_atomic_load_u32(&as__g.muted) == 1u,
+          "live: mute_unfocused=1 mutes on focus loss next update");
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    CHECK(ao.last_muted == 0, "live: focus regain unmutes");
+    app_audio_output_shutdown(&ao);
+
+    /* set_preset в паузе меню + несколько изменений настроек подряд (3 desc-сета
+     * без рендера): после возобновления применяются финальные настройки и пресет. */
+    base = make_defaults();
+    app_audio_output_init(&ao);
+    CHECK(app_audio_output_start(&ao, &base, &preset5, 0, 0, 1) == 0,
+          "live preset: start headless ok");
+    app_audio_output_update_state(&ao, 1, 0, 0, 0);
+    s1 = base;
+    s1.master = 40u;
+    s1.motors = 60u;
+    s1.props = 70u;
+    s1.beeps = 50u;
+    s1.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    app_audio_output_apply_settings(&ao, &s1);
+    s2 = s1;
+    s2.master = 75u;
+    s2.motors = 35u;
+    s2.props = 55u;
+    s2.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    app_audio_output_apply_settings(&ao, &s2);
+    make_preset5(&preset3);
+    for (uint32_t i = 0u; i < 4u; i++) {
+        preset3.powertrain.prop[i].diameter_m = 0.0762f;
+        preset3.powertrain.prop[i].pitch_m = 0.0635f;
+    }
+    desc_before = ao.stat_desc_updates;
+    app_audio_output_set_preset(&ao, &preset3);
+    CHECK(ao.stat_desc_updates == desc_before + 1u && ao.last_muted == 1,
+          "live preset: set_preset rebuilds desc while paused");
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live preset: still no render while paused");
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    app_audio_output_frame(&ao);
+    CHECK(fabsf(as_get_master_gain() - 0.75f) < 1e-6f &&
+              as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "live preset: master 75%/HIGH applied on resume");
+    CHECK(fabsf(as__g.desc_cur.prop_dia_m - 0.0762f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_pitch_m - 0.0635f) < 1e-6f &&
+              fabsf(as__g.desc_cur.motor_gain - 0.35f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_gain - 0.55f) < 1e-6f &&
+              as__g.desc_cur.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S,
+          "live preset: final 3\" preset + latest settings applied on resume");
+    app_audio_output_shutdown(&ao);
+}
+
 int main(void) {
     test_mapping();
     test_config();
@@ -730,6 +893,7 @@ int main(void) {
     test_telemetry();
     test_event_builders();
     test_stateful();
+    test_live_settings_paused_menu();
     if (fails != 0) {
         printf("test_app_audio_output: %d failure(s) of %d checks\n", fails, checks);
         return 1;
