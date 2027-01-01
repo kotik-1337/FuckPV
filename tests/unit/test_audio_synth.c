@@ -581,11 +581,13 @@ static void test_beep_and_events(void) {
     ev.type = AS_EVENT_STARTUP;
     ev.strength = 1.0f;
     as_push_event(&ev);
-    as_render(out, 256u, 2u);
+    /* T-256: Bluejay startup = 100 мс pre + мелодия ≈1.04 с + 150 мс хвост;
+     * 20 блоков (106.7 мс) — первая нота, 260 блоков (1.387 с) — конец цикла. */
+    for (uint32_t b = 0; b < 20u; ++b) as_render(out, 256u, 2u);
     CHECK(max_abs(out, 256u * 2u) > 1.0e-4f, "startup beep produces nonzero");
     as_get_stats(&st);
     CHECK(st.active_voices == 1u, "startup beep voice active");
-    for (uint32_t b = 0; b < 28u; ++b) as_render(out, 256u, 2u);
+    for (uint32_t b = 0; b < 240u; ++b) as_render(out, 256u, 2u);
     as_get_stats(&st);
     CHECK(st.active_voices == 0u, "startup beep finished");
     for (uint32_t b = 0; b < 60u; ++b) as_render(out, 256u, 2u);

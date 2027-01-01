@@ -1,0 +1,1098 @@
+/* test_audio_layers.c — тесты полной модели слоёв и событийного голоса audio_synth (T-256).
+ *
+ * Покрывают: FFT-пики BPF для B=2/3/4/6 (±1 %), гармоники/широкополосный спектр,
+ * BLDC/ESC-партиалы f_e/2f_e/6f_e/84f_m/f_esc (±1 %), отсутствие компонент >0.45*Fs,
+ * отключение >10 кГц на Low, различия профилей Low/Medium/High, влияния числа лопастей/
+ * шага/диаметра/нагрузки/громкости/mute, стартовые последовательности BLHeli_S/Bluejay
+ * (FFT ±1.5 %, порядок/длительности/паузы, 4 ESC), data-driven melody[128], arm/disarm/
+ * beacon/авто-маяк/FC buzzer, удары/касание/респавн, детерминизм (хеш+байты),
+ * отсутствие кликов на событиях/переходах, лимит active_voices, профильный CPU bench.
+ *
+ * FFT/анализ — только в тесте (double, офлайн); синтезатор остаётся float32. */
+#include "audio_internal.h"
+#include "mt_api/audio_synth.h"
+#include "mt_api/core_math.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static int checks = 0;
+static int fails = 0;
+
+#define CHECK(cond, msg)                                                              \
+    do {                                                                              \
+        checks++;                                                                     \
+        if (!(cond)) {                                                                \
+            printf("FAIL: %s (%s:%d)\n", msg, __FILE__, __LINE__);                    \
+            fails++;                                                                  \
+        }                                                                             \
+    } while (0)
+
+#define TEST_FS 48000.0
+#define TEST_FFT_N 65536
+#define TEST_HALF_N (TEST_FFT_N / 2)
+
+static double dfabs(double x) { return x < 0.0 ? -x : x; }
+
+/* ------------------------------------------------------------------------- */
+/* FFT (double, Hann, zero-padding до 65536)                                  */
+/* ------------------------------------------------------------------------- */
+
+static double fft_re[TEST_FFT_N];
+static double fft_im[TEST_FFT_N];
+static double fft_m2[TEST_HALF_N + 1];
+static double tw_re[TEST_HALF_N];
+static double tw_im[TEST_HALF_N];
+static int tw_ready = 0;
+
+static void tw_init(void) {
+    if (tw_ready) return;
+    for (int k = 0; k < TEST_HALF_N; ++k) {
+        float ang = MT_TWO_PI * (float)k / (float)TEST_FFT_N;
+        tw_re[k] = (double)mt_cos(ang);
+        tw_im[k] = (double)mt_sin(ang);
+    }
+    tw_ready = 1;
+}
+
+static void fft_run(int n) {
+    for (int i = 1, j = 0; i < n; ++i) {
+        int bit = n >> 1;
+        while ((j & bit) != 0) {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j ^= bit;
+        if (i < j) {
+            double tr = fft_re[i];
+            double ti = fft_im[i];
+            fft_re[i] = fft_re[j];
+            fft_im[i] = fft_im[j];
+            fft_re[j] = tr;
+            fft_im[j] = ti;
+        }
+    }
+    for (int len = 2; len <= n; len <<= 1) {
+        int half = len >> 1;
+        int step = TEST_FFT_N / len;
+        for (int base = 0; base < n; base += len) {
+            for (int j = 0; j < half; ++j) {
+                double wr = tw_re[j * step];
+                double wi = tw_im[j * step];
+                int a = base + j;
+                int b = a + half;
+                double xr = fft_re[b] * wr + fft_im[b] * wi;
+                double xi = fft_im[b] * wr - fft_re[b] * wi;
+                double ur = fft_re[a];
+                double ui = fft_im[a];
+                fft_re[a] = ur + xr;
+                fft_im[a] = ui + xi;
+                fft_re[b] = ur - xr;
+                fft_im[b] = ui - xi;
+            }
+        }
+    }
+}
+
+/* Анализ окна x[start..start+nwin) с окном Ханна и zero-padding до TEST_FFT_N. */
+static int fft_analyze(const float* x, size_t len, size_t start, size_t nwin) {
+    if (x == NULL || nwin == 0 || start > len || nwin > len - start) return 0;
+    if (nwin > (size_t)TEST_FFT_N) nwin = (size_t)TEST_FFT_N;
+    tw_init();
+    for (int i = 0; i < TEST_FFT_N; ++i) {
+        fft_re[i] = 0.0;
+        fft_im[i] = 0.0;
+    }
+    double denom = (nwin > 1) ? (double)(nwin - 1) : 1.0;
+    for (size_t i = 0; i < nwin; ++i) {
+        double w = 0.5 - 0.5 * (double)mt_cos(MT_TWO_PI * (float)((double)i / denom));
+        fft_re[i] = (double)x[start + i] * w;
+    }
+    fft_run(TEST_FFT_N);
+    for (int k = 0; k <= TEST_HALF_N; ++k) {
+        fft_m2[k] = fft_re[k] * fft_re[k] + fft_im[k] * fft_im[k];
+    }
+    return 1;
+}
+
+static double peak_hz_in(double lo_hz, double hi_hz, double* out_m2) {
+    double bin_hz = TEST_FS / (double)TEST_FFT_N;
+    int k0 = (int)(lo_hz / bin_hz);
+    int k1 = (int)(hi_hz / bin_hz) + 1;
+    if (k0 < 0) k0 = 0;
+    if (k1 > TEST_HALF_N) k1 = TEST_HALF_N;
+    double best = -1.0;
+    int best_k = -1;
+    for (int k = k0; k <= k1; ++k) {
+        if (fft_m2[k] > best) {
+            best = fft_m2[k];
+            best_k = k;
+        }
+    }
+    if (out_m2 != NULL) *out_m2 = (best < 0.0) ? 0.0 : best;
+    if (best_k < 0) return 0.0;
+    return (double)best_k * bin_hz;
+}
+
+static double band_energy(double lo_hz, double hi_hz) {
+    double bin_hz = TEST_FS / (double)TEST_FFT_N;
+    int k0 = (int)(lo_hz / bin_hz);
+    int k1 = (int)(hi_hz / bin_hz) + 1;
+    if (k0 < 0) k0 = 0;
+    if (k1 > TEST_HALF_N) k1 = TEST_HALF_N;
+    double e = 0.0;
+    for (int k = k0; k <= k1; ++k) e += fft_m2[k];
+    return e;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Общие хелперы теста                                                       */
+/* ------------------------------------------------------------------------- */
+
+static float audio_buf[131072];
+static float aux_buf[65536];
+
+static as_config base_cfg(uint8_t profile, uint32_t flags) {
+    as_config c;
+    memset(&c, 0, sizeof(c));
+    c.struct_size = (uint32_t)sizeof(c);
+    c.sample_rate = 48000u;
+    c.max_voices = 64u;
+    c.master_gain = 0.8f;
+    c.profile = profile;
+    c.channels = 1u;
+    c.block_frames = 256u;
+    c.flags = flags;
+    c.limiter_ceiling = 0.89f;
+    return c;
+}
+
+static void init_audio(uint8_t profile, uint32_t flags) {
+    as_config c = base_cfg(profile, flags);
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "as_init");
+}
+
+static as_telemetry zero_tele(void) {
+    as_telemetry t;
+    memset(&t, 0, sizeof(t));
+    return t;
+}
+
+static as_stats get_stats(void) {
+    as_stats st;
+    memset(&st, 0, sizeof(st));
+    st.struct_size = (uint32_t)sizeof(st);
+    as_get_stats(&st);
+    return st;
+}
+
+static double rms_window(const float* x, size_t start, size_t n) {
+    if (n == 0 || start + n > (size_t)131072) return 0.0;
+    double s = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        double v = (double)x[start + i];
+        s += v * v;
+    }
+    return (double)mt_sqrt((float)(s / (double)n));
+}
+
+static float max_abs_buf(const float* x, size_t n) {
+    float m = 0.0f;
+    for (size_t i = 0; i < n; ++i) {
+        float a = mt_fabsf(x[i]);
+        if (a > m) m = a;
+    }
+    return m;
+}
+
+static int all_zero_buf(const float* x, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (x[i] != 0.0f) return 0;
+    }
+    return 1;
+}
+
+static int all_finite_buf(const float* x, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (!mt_is_finite(x[i])) return 0;
+    }
+    return 1;
+}
+
+static float max_delta_buf(const float* x, size_t n, size_t* out_idx) {
+    float m = 0.0f;
+    size_t idx = 0;
+    for (size_t i = 1; i < n; ++i) {
+        float d = mt_fabsf(x[i] - x[i - 1]);
+        if (d > m) {
+            m = d;
+            idx = i;
+        }
+    }
+    if (out_idx != NULL) *out_idx = idx;
+    return m;
+}
+
+static uint64_t fnv_bytes(uint64_t h, const void* data, size_t len) {
+    const unsigned char* p = (const unsigned char*)data;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= (uint64_t)p[i];
+        h *= 1099511628211ull;
+    }
+    return h;
+}
+
+/* Рендер total_frames (кратно 256) с публикацией телеметрии перед каждым блоком. */
+static void render_tele(float* out, uint32_t total_frames, const as_telemetry* t) {
+    uint32_t done = 0;
+    while (done < total_frames) {
+        uint32_t n = total_frames - done;
+        if (n > 256u) n = 256u;
+        as_push_telemetry(t);
+        as_render(out + done, n, 1u);
+        done += n;
+    }
+}
+
+/* Рендер blocks*256 без телеметрии (события/удар/тишина). */
+static void render_silent(float* out, uint32_t blocks) {
+    for (uint32_t b = 0; b < blocks; ++b) as_render(out + (size_t)b * 256u, 256u, 1u);
+}
+
+/* Базовый дескриптор для спектральных тестов (полная v1.1-структура). */
+static void apply_basic_desc(uint8_t blades, uint8_t pole_pairs, uint8_t pwm_khz,
+                             float dia, float pitch) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        d.blades[i] = blades;
+        d.pole_pairs[i] = pole_pairs;
+        d.pwm_khz[i] = pwm_khz;
+        d.rpm_max[i] = 40000.0f;
+    }
+    d.prop_dia_m = dia;
+    d.prop_pitch_m = pitch;
+    d.motor_gain = 1.0f;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "set basic drone desc");
+}
+
+/* Дескриптор с явными настройками событий (роторные скаляры — дефолты ядра). */
+static void apply_event_desc(uint8_t firmware, uint8_t strength, uint8_t startup,
+                             uint8_t beacon, float delay, const uint8_t* melody) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    d.beep_firmware = firmware;
+    d.beep_strength = strength;
+    d.startup_beep_enable = startup;
+    d.beacon_enable = beacon;
+    d.beacon_delay_s = delay;
+    if (melody != NULL) memcpy(d.melody, melody, AS_BEEP_MELODY_BYTES);
+    CHECK(as_set_drone_desc(&d) == MT_OK, "set event drone desc");
+}
+
+static void push_event_simple(uint32_t type, float strength) {
+    as_event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = type;
+    ev.strength = strength;
+    ev.tick = 1u;
+    as_push_event(&ev);
+}
+
+static void push_impact_simple(float strength, uint8_t surface, float x, float y) {
+    as_impact ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.strength = strength;
+    ev.surface = surface;
+    ev.pos_frd[0] = x;
+    ev.pos_frd[1] = y;
+    ev.tick = 1u;
+    as_push_impact(&ev);
+}
+
+static void expect_peak(const char* label, size_t start, size_t nwin, double expected_hz,
+                        double tol_frac, double search_frac, double min_m2) {
+    CHECK(fft_analyze(audio_buf, (size_t)131072, start, nwin) == 1, "fft analyze ok");
+    double m2 = 0.0;
+    double f = peak_hz_in(expected_hz * (1.0 - search_frac), expected_hz * (1.0 + search_frac),
+                          &m2);
+    double err = dfabs(f - expected_hz) / expected_hz;
+    char msg[160];
+    snprintf(msg, sizeof(msg), "%s: peak %.2f Hz vs %.2f Hz (err %.3f%%, m2 %.3g)", label, f,
+             expected_hz, err * 100.0, m2);
+    CHECK(err <= tol_frac, msg);
+    char msg2[128];
+    snprintf(msg2, sizeof(msg2), "%s: magnitude above floor (m2 %.3g)", label, m2);
+    CHECK(m2 >= min_m2, msg2);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 1. BPF: число лопастей 2/3/4/6, гармоники, ±1 %                           */
+/* ------------------------------------------------------------------------- */
+
+static void test_bpf_blades(void) {
+    const uint32_t blades_list[4] = {2u, 3u, 4u, 6u};
+    double ratio2[4] = {0.0, 0.0, 0.0, 0.0};
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    for (uint32_t bidx = 0; bidx < 4u; ++bidx) {
+        uint32_t B = blades_list[bidx];
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+        apply_basic_desc((uint8_t)B, 7u, 24u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        t.rpm[0] = 30000.0f;
+        t.cmd[0] = 0.8f;
+        render_tele(audio_buf, 65536u, &t);
+        CHECK(all_finite_buf(audio_buf, 65536u), "bpf render finite");
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "bpf fft ok");
+        double expected = (double)B * 30000.0 / 60.0;
+        double m2_fund = 0.0;
+        double f_fund = peak_hz_in(expected * 0.95, expected * 1.05, &m2_fund);
+        double err = dfabs(f_fund - expected) / expected;
+        char msg[128];
+        snprintf(msg, sizeof(msg), "BPF B=%u: %.2f vs %.2f (err %.3f%%)", B, f_fund, expected,
+                 err * 100.0);
+        CHECK(err <= 0.01, msg);
+        CHECK(m2_fund > 1.0e3, "BPF fundamental magnitude");
+
+        double m2_h2 = 0.0;
+        double f_h2 = peak_hz_in(expected * 2.0 * 0.97, expected * 2.0 * 1.03, &m2_h2);
+        double err_h2 = dfabs(f_h2 - expected * 2.0) / (expected * 2.0);
+        snprintf(msg, sizeof(msg), "BPF B=%u 2nd harmonic: %.2f vs %.2f", B, f_h2,
+                 expected * 2.0);
+        CHECK(err_h2 <= 0.01, msg);
+        ratio2[bidx] = (m2_fund > 0.0) ? (m2_h2 / m2_fund) : 0.0;
+        printf("BPF B=%u: f=%.2f Hz, h2=%.2f Hz, h2/fund ratio=%.3f\n", B, f_fund, f_h2,
+               ratio2[bidx]);
+    }
+    CHECK(ratio2[2] > ratio2[0] * 1.2, "B=4 second harmonic stronger than B=2");
+    CHECK(ratio2[3] < ratio2[2], "B=6 rolloff reasonable vs B=4");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 2. BLDC/ESC-партиалы, ШИМ-алиас, >0.45*Fs, Low >10 кГц                   */
+/* ------------------------------------------------------------------------- */
+
+static void test_bldc_partials(void) {
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+    as_telemetry t = zero_tele();
+    t.rpm[0] = 12000.0f; /* fm=200, fe=1400 */
+    t.cmd[0] = 0.8f;
+    t.ibat_a = 30.0f;
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(all_finite_buf(audio_buf, 65536u), "bldc render finite");
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "bldc fft ok");
+    /* f_esc: N=round(48000/1400)=34 => |34*1400-48000|=400 Гц */
+    const double freqs[5] = {1400.0, 2800.0, 8400.0, 16800.0, 400.0};
+    const char* names[5] = {"f_e", "2f_e", "6f_e", "84f_m", "f_esc"};
+    double max_m2 = 0.0;
+    for (int k = 0; k <= TEST_HALF_N; ++k) {
+        if (fft_m2[k] > max_m2) max_m2 = fft_m2[k];
+    }
+    for (int i = 0; i < 5; ++i) {
+        double m2 = 0.0;
+        double f = peak_hz_in(freqs[i] * 0.97, freqs[i] * 1.03, &m2);
+        double err = dfabs(f - freqs[i]) / freqs[i];
+        char msg[160];
+        snprintf(msg, sizeof(msg), "BLDC %s: %.2f vs %.2f Hz (err %.3f%%)", names[i], f,
+                 freqs[i], err * 100.0);
+        CHECK(err <= 0.01, msg);
+        char msg2[96];
+        snprintf(msg2, sizeof(msg2), "BLDC %s magnitude", names[i]);
+        CHECK(m2 > max_m2 * 1.0e-4, msg2);
+    }
+
+    /* Low отключает компоненты >10 кГц: 6*f_e при 20000 об/мин = 14000 Гц. */
+    init_audio((uint8_t)AS_PROFILE_LOW, flags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    t = zero_tele();
+    t.rpm[0] = 20000.0f; /* fm=333.33, fe=2333.3, 6fe=14000 */
+    t.cmd[0] = 0.8f;
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "low fft ok");
+    double low_m2_14k = 0.0;
+    double low_f_14k = peak_hz_in(14000.0 * 0.97, 14000.0 * 1.03, &low_m2_14k);
+    double low_m2_fund = 0.0;
+    (void)peak_hz_in(1000.0 * 0.95, 1000.0 * 1.05, &low_m2_fund);
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Low 14 kHz disabled (m2=%.3g, f=%.1f)", low_m2_14k, low_f_14k);
+    CHECK(low_m2_fund > 1.0e3, "Low BPF fundamental present");
+    CHECK(low_m2_14k < low_m2_fund * 1.0e-3, msg);
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "med 14k fft ok");
+    double med_m2_14k = 0.0;
+    double med_f_14k = peak_hz_in(14000.0 * 0.97, 14000.0 * 1.03, &med_m2_14k);
+    snprintf(msg, sizeof(msg), "Medium 14 kHz present (f=%.1f, m2=%.3g vs low %.3g)", med_f_14k,
+             med_m2_14k, low_m2_14k);
+    CHECK(dfabs(med_f_14k - 14000.0) / 14000.0 <= 0.01, "Medium 6f_e at 14 kHz");
+    CHECK(med_m2_14k > low_m2_14k * 100.0, msg);
+
+    /* Отсутствие компонент >0.45*Fs (21600 Гц) на высоких оборотах. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+    t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 40000.0f;
+        t.cmd[i] = 1.0f;
+    }
+    t.ibat_a = 40.0f;
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(all_finite_buf(audio_buf, 65536u), "high rpm finite");
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "high rpm fft ok");
+    double max_all = 0.0;
+    for (int k = 0; k <= TEST_HALF_N; ++k) {
+        if (fft_m2[k] > max_all) max_all = fft_m2[k];
+    }
+    double above = band_energy(21600.0, TEST_FS * 0.5);
+    double ratio_hi = (max_all > 0.0) ? (above / max_all) : 0.0;
+    printf("Aliasing check: energy >0.45Fs / max bin = %.3e\n", ratio_hi);
+    CHECK(ratio_hi < 0.01, "no components above 0.45*Fs");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 3. Широкополосный шум, профили, диаметр/шаг/нагрузка                      */
+/* ------------------------------------------------------------------------- */
+
+static void test_broadband_and_profiles(void) {
+    const uint32_t base_flags = AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+                                AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    /* Форма полосы аэро-шума: низкие обороты, чтобы тона были <150 Гц. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 600.0f;
+        t.cmd[i] = 0.6f;
+    }
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(all_finite_buf(audio_buf, 65536u), "noise render finite");
+    double rms_with_noise = rms_window(audio_buf, 0u, 65536u);
+    memcpy(aux_buf, audio_buf, 65536u * sizeof(float));
+
+    /* Сравнение с DISABLE_NOISE: разность — чистый широкополосный шум (тоны/фазы
+     * детерминированно совпадают). */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags | AS_FLAG_DISABLE_NOISE);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 65536u, &t);
+    double rms_no_noise = rms_window(audio_buf, 0u, 65536u);
+    for (uint32_t i = 0; i < 65536u; ++i) audio_buf[i] = aux_buf[i] - audio_buf[i];
+    double rms_diff = rms_window(audio_buf, 0u, 65536u);
+    CHECK(all_finite_buf(audio_buf, 65536u), "noise difference finite");
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "noise fft ok");
+    double e_band = band_energy(150.0, 3200.0);
+    double e_total = band_energy(20.0, 21600.0);
+    double e_hi = band_energy(4000.0, 21600.0);
+    double ratio_band = (e_total > 0.0) ? (e_band / e_total) : 0.0;
+    double ratio_hi = (e_total > 0.0) ? (e_hi / e_total) : 0.0;
+    printf("Broadband noise diff: 150-3200/total=%.3f, >4k/total=%.3f\n", ratio_band,
+           ratio_hi);
+    CHECK(ratio_band > 0.5, "broadband energy concentrated in 0.15-3.2 kHz");
+    CHECK(ratio_hi < 0.2, "broadband rolls off above 4 kHz");
+    double ratio_rms = (rms_no_noise > 0.0) ? (rms_with_noise / rms_no_noise) : 0.0;
+    printf("Noise RMS: with=%.4f without=%.4f diff=%.4f ratio=%.3f\n", rms_with_noise,
+           rms_no_noise, rms_diff, ratio_rms);
+    CHECK(rms_diff > rms_no_noise * 0.15, "broadband noise layer RMS is significant");
+    CHECK(rms_with_noise > rms_no_noise * 1.01, "broadband noise increases total RMS");
+
+    /* B=4 шумнее B=2 при тех же RPM/cmd (bb_weight 1.2 vs 0.8). */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+    apply_basic_desc(2u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 16384u, &t);
+    double rms_b2 = rms_window(audio_buf, 0u, 16384u);
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+    apply_basic_desc(4u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 16384u, &t);
+    double rms_b4 = rms_window(audio_buf, 0u, 16384u);
+    printf("Blade noise RMS: B2=%.4f B4=%.4f\n", rms_b2, rms_b4);
+    CHECK(rms_b4 > rms_b2 * 1.05, "B=4 broadband noise stronger than B=2");
+
+    /* Шаг/диаметр/нагрузка меняют выход (хеши/амплитуда). */
+    uint64_t hashes[4];
+    float pitches[2] = {0.0889f, 0.15f};
+    for (int k = 0; k < 2; ++k) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+        apply_basic_desc(3u, 7u, 24u, 0.127f, pitches[k]);
+        render_tele(audio_buf, 4096u, &t);
+        hashes[k] = fnv_bytes(1469598103934665603ull, audio_buf, 4096u * sizeof(float));
+    }
+    CHECK(hashes[0] != hashes[1], "prop_pitch_m changes output");
+    float dias[2] = {0.0762f, 0.1778f};
+    for (int k = 0; k < 2; ++k) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+        apply_basic_desc(3u, 7u, 24u, dias[k], 0.11684f);
+        render_tele(audio_buf, 4096u, &t);
+        hashes[k] = fnv_bytes(1469598103934665603ull, audio_buf, 4096u * sizeof(float));
+    }
+    CHECK(hashes[0] != hashes[1], "prop_dia_m changes output");
+
+    /* Нагрузка (ibat_a) при нулевых thrust/v_ax — fallback, амплитуда растёт. */
+    as_telemetry t_lo = t;
+    as_telemetry t_hi = t;
+    t_lo.ibat_a = 0.0f;
+    t_hi.ibat_a = 90.0f;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 16384u, &t_lo);
+    double rms_lo = rms_window(audio_buf, 0u, 16384u);
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 16384u, &t_hi);
+    double rms_hi = rms_window(audio_buf, 0u, 16384u);
+    printf("Load fallback RMS: ibat0=%.4f ibat90=%.4f\n", rms_lo, rms_hi);
+    CHECK(rms_hi > rms_lo * 1.04, "load (ibat fallback) increases RMS");
+
+    /* Профили Low/Medium/High: различия гармоник BPF (1500/2500 Гц). */
+    const uint32_t pflags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                            AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    const uint8_t profs[3] = {(uint8_t)AS_PROFILE_LOW, (uint8_t)AS_PROFILE_MEDIUM,
+                              (uint8_t)AS_PROFILE_HIGH};
+    double h_1500[3] = {0.0, 0.0, 0.0};
+    double h_2500[3] = {0.0, 0.0, 0.0};
+    double h_500[3] = {0.0, 0.0, 0.0};
+    uint64_t phash[3] = {0u, 0u, 0u};
+    for (int pi = 0; pi < 3; ++pi) {
+        init_audio(profs[pi], pflags);
+        apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+        as_telemetry tp = zero_tele();
+        tp.rpm[0] = 10000.0f; /* fm=166.67, fbp=500, fe=1166.7, fesc=500 */
+        tp.cmd[0] = 0.8f;
+        render_tele(audio_buf, 65536u, &tp);
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "profile fft ok");
+        (void)peak_hz_in(495.0, 505.0, &h_500[pi]);
+        double m = 0.0;
+        (void)peak_hz_in(1500.0 * 0.97, 1500.0 * 1.03, &m);
+        h_1500[pi] = m;
+        m = 0.0;
+        (void)peak_hz_in(2500.0 * 0.97, 2500.0 * 1.03, &m);
+        h_2500[pi] = m;
+        phash[pi] = fnv_bytes(1469598103934665603ull, audio_buf, 16384u * sizeof(float));
+    }
+    printf("Profiles BPF h500/h1500/h2500: Low=%.3g/%.3g/%.3g Med=%.3g/%.3g/%.3g High=%.3g/%.3g/%.3g\n",
+           h_500[0], h_1500[0], h_2500[0], h_500[1], h_1500[1], h_2500[1], h_500[2],
+           h_1500[2], h_2500[2]);
+    CHECK(h_500[0] > 1.0e3, "profile BPF fundamental present");
+    CHECK(h_1500[0] < h_500[0] * 1.0e-3, "Low has 2 BPF harmonics (no 1500 Hz)");
+    CHECK(h_1500[1] > h_500[1] * 1.0e-2, "Medium has 3rd BPF harmonic (1500 Hz)");
+    CHECK(h_2500[1] < h_500[1] * 1.0e-3, "Medium has no 5th harmonic (2500 Hz)");
+    CHECK(h_2500[2] > h_500[2] * 1.0e-3, "High has 5th BPF harmonic (2500 Hz)");
+    CHECK(phash[0] != phash[1] && phash[1] != phash[2] && phash[0] != phash[2],
+          "profiles differ (hashes)");
+
+    /* Профиль переключается на границе блока через as_set_profile. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    CHECK(as_set_profile(AS_PROFILE_HIGH) == MT_OK, "set_profile high");
+    as_telemetry t2 = zero_tele();
+    t2.rpm[0] = 12000.0f;
+    t2.cmd[0] = 0.5f;
+    as_push_telemetry(&t2);
+    as_render(audio_buf, 256u, 1u);
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH, "profile applied at block boundary");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 4. События: BLHeli_S/Bluejay старт, мелодия, длительности/порядок          */
+/* ------------------------------------------------------------------------- */
+
+static void test_event_bluejay_startup(void) {
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init bluejay default");
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 300u); /* 76800 сэмплов = 1.60 с */
+    CHECK(all_finite_buf(audio_buf, 76800u), "bluejay startup finite");
+    CHECK(max_abs_buf(audio_buf, 76800u) > 1.0e-3f, "bluejay startup audible");
+    /* pre 100 мс -> тишина */
+    double rms_pre = rms_window(audio_buf, 100u, 2000u);
+    CHECK(rms_pre < 1.0e-5, "bluejay startup pre-delay silence");
+
+    /* Окна в центрах нот (4 ESC с задержками до 12 мс). */
+    /* note1 B4 492.4: 0.1000..0.2056 c, центр 0.1528 c = 7334 */
+    expect_peak("Bluejay B4 #1", 7334u - 1536u, 3072u, 492.4, 0.015, 0.05, 1.0);
+    /* note2 E5 661.5: 0.2186..0.3229 c, центр 0.27075 c = 12996 */
+    expect_peak("Bluejay E5", 12996u - 1536u, 3072u, 661.5, 0.015, 0.05, 1.0);
+    /* note3 B4 492.4: 0.3359..0.4415 c, центр 0.3887 c = 18658 */
+    expect_peak("Bluejay B4 #2", 18658u - 1536u, 3072u, 492.4, 0.015, 0.05, 1.0);
+    /* note4 F#5 733.5: 0.4545..0.5608 c, центр 0.50765 c = 24367 */
+    expect_peak("Bluejay F#5", 24367u - 1536u, 3072u, 733.5, 0.015, 0.05, 1.0);
+    /* note5 E5 661.5: 0.7718..0.8761 c, центр 0.82395 c = 39550 */
+    expect_peak("Bluejay E5 #2", 39550u - 1536u, 3072u, 661.5, 0.015, 0.05, 1.0);
+    /* note6 B5 983.0: 0.8761..1.0877 c, центр 0.9819 c = 47131 */
+    expect_peak("Bluejay B5 #1", 47131u - 1536u, 3072u, 983.0, 0.015, 0.05, 1.0);
+    /* note7 B5 983.0: 1.0877..1.1406 c, центр 1.114 c = 53479; окно 1200 внутри ноты */
+    expect_peak("Bluejay B5 #2", 52944u, 1200u, 983.0, 0.015, 0.05, 1.0);
+
+    /* Пауза 211 мс (0.5608..0.7718 c): тишина. */
+    double rms_pause = rms_window(audio_buf, 30000u, 2048u);
+    CHECK(rms_pause < 1.0e-4, "bluejay melody long pause silence");
+    /* Хвост после 1.2906 с + DC: тишина. */
+    double rms_tail = rms_window(audio_buf, 74000u, 2000u);
+    CHECK(rms_tail < 1.0e-4, "bluejay startup tail silence");
+    as_stats st = get_stats();
+    CHECK(st.active_voices == 0u, "bluejay startup finished");
+    CHECK(st.events_processed == 1u, "bluejay startup event processed");
+}
+
+static void test_event_blheli_s_startup(void) {
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLHELI_S, 40u, 1u, 1u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 460u); /* 117760 сэмплов = 2.453 с */
+    CHECK(all_finite_buf(audio_buf, 117760u), "blheli_s startup finite");
+    CHECK(max_abs_buf(audio_buf, 117760u) > 1.0e-3f, "blheli_s startup audible");
+    CHECK(rms_window(audio_buf, 100u, 2000u) < 1.0e-5, "blheli_s pre-delay silence");
+
+    /* f1 835.6: 0.2000..0.3436 c, центр 0.2718 c = 13046 */
+    expect_peak("BLHeli_S f1", 13046u - 1536u, 3072u, 835.6, 0.015, 0.05, 1.0);
+    /* f2 972.0: 0.3736..0.5176 c, центр 0.4456 c = 21389 */
+    expect_peak("BLHeli_S f2", 21389u - 1536u, 3072u, 972.0, 0.015, 0.05, 1.0);
+    /* f3 1107.5: 0.5476..0.7101 c, центр 0.62885 c = 30185 */
+    expect_peak("BLHeli_S f3", 30185u - 1536u, 3072u, 1107.5, 0.015, 0.05, 1.0);
+    /* пауза 350 мс: 0.7401..1.0901 c, центр 0.915 c = 43920 */
+    CHECK(rms_window(audio_buf, 43000u, 2048u) < 1.0e-4, "blheli_s long pause silence");
+    /* 3x f1: 1.0901..1.5209 c; первая f1 1.0901..1.2337, центр 1.1619 c = 55771 */
+    expect_peak("BLHeli_S 3xf1", 55771u - 1536u, 3072u, 835.6, 0.015, 0.05, 1.0);
+    /* пауза 200 мс: 1.5209..1.7209 c, центр 1.6209 c = 77803 */
+    CHECK(rms_window(audio_buf, 77000u, 1536u) < 1.0e-4, "blheli_s signal pause silence");
+    /* 3x f4: 1.7209..2.2123 c; первая f4 1.7209..1.8847, центр 1.8028 c = 86534 */
+    expect_peak("BLHeli_S 3xf4", 86534u - 1536u, 3072u, 1220.9, 0.015, 0.05, 1.0);
+    /* Хвост после 2.3623 c. */
+    as_stats st = get_stats();
+    CHECK(st.active_voices == 0u, "blheli_s startup finished");
+    CHECK(rms_window(audio_buf, 114500u, 2000u) < 1.0e-4, "blheli_s tail silence");
+}
+
+static void test_event_melody_and_short(void) {
+    /* Data-driven melody[128]: одна нота Temp4=50, Temp3=40 -> ~720.4 Гц, 69.4 мс. */
+    uint8_t melody[AS_BEEP_MELODY_BYTES];
+    memset(melody, 0, sizeof(melody));
+    melody[0] = 2u;
+    melody[1] = 58u;
+    melody[2] = 4u;
+    melody[3] = 32u;
+    melody[4] = 50u;
+    melody[5] = 40u;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 1u, 1u, 600.0f, melody);
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 80u); /* 20480 сэмплов = 0.427 с */
+    double period_us = 24.72 * 40.0 + 399.3;
+    double f_exp = 1000000.0 / period_us;
+    /* pre 100 мс = 4800, длительность 50*period_us/1000 = 69.4 мс; центр 0.1347 c = 6466 */
+    expect_peak("Custom melody note", 6466u - 768u, 1536u, f_exp, 0.015, 0.05, 1.0);
+    CHECK(rms_window(audio_buf, 3000u, 1000u) < 1.0e-5, "custom melody pre-delay silence");
+
+    /* ARM/DISARM/beacon Bluejay. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init bluejay events");
+    push_event_simple(AS_EVENT_ARM, 1.0f);
+    render_silent(audio_buf, 40u); /* 10240 сэмплов */
+    /* 4 ESC задержки 0..12 мс; окно 1000..2200 внутри 661.5 Гц 66.3 мс */
+    expect_peak("Bluejay ARM f2_short", 1000u, 1200u, 661.5, 0.015, 0.05, 1.0);
+
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init bluejay disarm");
+    push_event_simple(AS_EVENT_DISARM, 1.0f);
+    render_silent(audio_buf, 40u);
+    expect_peak("Bluejay DISARM f1_short", 1000u, 1000u, 492.4, 0.015, 0.05, 1.0);
+
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init bluejay beacon");
+    push_event_simple(AS_EVENT_BEACON, 1.0f);
+    render_silent(audio_buf, 80u);
+    expect_peak("Bluejay BEACON f4", 2000u, 3072u, 983.0, 0.015, 0.05, 1.0);
+
+    /* beacon_enable=0 — тишина. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 0u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_BEACON, 1.0f);
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 20u);
+    CHECK(all_zero_buf(audio_buf, 5120u), "beacon/startup disabled => silence");
+
+    /* startup_beep_enable=0 — тишина, даже если firmware Bluejay. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 20u);
+    CHECK(all_zero_buf(audio_buf, 5120u), "startup disabled => silence");
+
+    /* Авто-маяк после disarm: beacon_delay_s=0.2, затем тон f4 983 Гц. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 0.2f, NULL);
+    push_event_simple(AS_EVENT_DISARM, 1.0f);
+    render_silent(audio_buf, 100u); /* 25600 сэмплов = 0.533 с */
+    /* DISARM тон 492.4 (0..61 мс), затем тишина до ~0.203 с, затем beacon 983 Гц. */
+    double rms_gap = rms_window(audio_buf, 6500u, 1500u); /* ~0.135..0.167 c */
+    CHECK(rms_gap < 1.0e-4, "auto beacon gap before delay");
+    /* beacon старт ~9728 сэмплов; окно 11200..12800 внутри тона 983 Гц (211.6 мс) */
+    expect_peak("Auto-beacon f4 after delay", 11200u, 1536u, 983.0, 0.015, 0.05, 1.0);
+
+    /* FC buzzer: 2000 Гц / 100 мс, гаснет; DISABLE_BEEP глушит всё. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init buzzer");
+    as_trigger_beeper(2000u, 100u);
+    render_silent(audio_buf, 25u); /* 6400 сэмплов = 133 мс */
+    expect_peak("FC buzzer 2000 Hz", 1200u, 2048u, 2000.0, 0.015, 0.05, 1.0);
+    as_stats st = get_stats();
+    CHECK(st.active_voices == 0u, "FC buzzer finished after duration");
+    CHECK(rms_window(audio_buf, 5600u, 600u) < 1.0e-4, "FC buzzer tail silence");
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, AS_FLAG_DISABLE_BEEP);
+    push_event_simple(AS_EVENT_ARM, 1.0f);
+    as_trigger_beeper(2000u, 100u);
+    render_silent(audio_buf, 40u);
+    CHECK(all_zero_buf(audio_buf, 10240u), "DISABLE_BEEP suppresses events/buzzer");
+    st = get_stats();
+    CHECK(st.active_voices == 0u, "DISABLE_BEEP no active voices");
+    CHECK(st.events_processed == 1u, "DISABLE_BEEP event counted processed");
+
+    /* beep_strength 40 vs 80 (×2 амплитуды) и strength события. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_BEACON, 1.0f);
+    render_silent(audio_buf, 30u);
+    double rms40 = rms_window(audio_buf, 2000u, 4000u);
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 80u, 0u, 1u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_BEACON, 1.0f);
+    render_silent(audio_buf, 30u);
+    double rms80 = rms_window(audio_buf, 2000u, 4000u);
+    printf("Beep strength RMS: 40=%.4f 80=%.4f\n", rms40, rms80);
+    CHECK(rms40 > 1.0e-4 && rms80 > rms40 * 1.6, "beep_strength scales amplitude");
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 600.0f, NULL);
+    push_event_simple(AS_EVENT_BEACON, 0.4f);
+    render_silent(audio_buf, 30u);
+    double rms04 = rms_window(audio_buf, 2000u, 4000u);
+    printf("Event strength RMS: 0.4=%.4f 1.0=%.4f\n", rms04, rms40);
+    CHECK(rms04 > 0.0 && rms04 < rms40 * 0.7, "event strength scales amplitude");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 5. Удары, касание, респавн                                                */
+/* ------------------------------------------------------------------------- */
+
+static void test_impact_contact_respawn(void) {
+    /* Удар: звук, затухание, моды (спектральный пик 118 Гц), поверхности. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    push_impact_simple(0.8f, 0u, 0.1f, 0.1f);
+    render_silent(audio_buf, 80u); /* 20480 сэмплов ≈0.427 c */
+    CHECK(all_finite_buf(audio_buf, 20480u), "impact render finite");
+    double rms_early = rms_window(audio_buf, 0u, 2048u);
+    double rms_late = rms_window(audio_buf, 16000u, 4096u);
+    CHECK(rms_early > 1.0e-3, "impact audible");
+    CHECK(rms_late < rms_early * 0.05, "impact decays");
+    CHECK(fft_analyze(audio_buf, 20480u, 0u, 8192u) == 1, "impact modes fft ok");
+    double mode_m2_on = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &mode_m2_on);
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, AS_FLAG_DISABLE_MODAL);
+    push_impact_simple(0.8f, 0u, 0.1f, 0.1f);
+    render_silent(audio_buf, 80u);
+    CHECK(fft_analyze(audio_buf, 20480u, 0u, 8192u) == 1, "impact no-modes fft ok");
+    double mode_m2_off = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &mode_m2_off);
+    printf("Impact 118 Hz m2: modes_on=%.3g modes_off=%.3g\n", mode_m2_on, mode_m2_off);
+    CHECK(mode_m2_on > mode_m2_off * 3.0, "impact excites frame modes (118 Hz)");
+
+    /* surface 2 (пропеллер/трава): без мод, короткий шумовой щелчок. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    push_impact_simple(0.8f, 2u, 0.0f, 0.0f);
+    render_silent(audio_buf, 80u);
+    CHECK(fft_analyze(audio_buf, 20480u, 0u, 8192u) == 1, "surface2 impact fft ok");
+    double mode_m2_s2 = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &mode_m2_s2);
+    printf("Impact prop-surface 118 Hz m2: %.3g\n", mode_m2_s2);
+    CHECK(mode_m2_s2 < mode_m2_on * 0.3, "prop surface impact has no modes");
+
+    /* Касание/скрейп: contact>0 даёт шум, contact=0 — тишина; скорость влияет. */
+    const uint32_t cflags = AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+                            AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, cflags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    as_telemetry t = zero_tele();
+    t.contact = 0.8f;
+    t.airspeed_m_s = 15.0f;
+    render_tele(audio_buf, 16384u, &t);
+    double rms_ct15 = rms_window(audio_buf, 2048u, 8192u);
+    CHECK(all_finite_buf(audio_buf, 16384u), "contact render finite");
+    CHECK(rms_ct15 > 5.0e-4, "contact scrape audible");
+    t.airspeed_m_s = 0.0f;
+    render_tele(audio_buf, 16384u, &t);
+    double rms_ct0v = rms_window(audio_buf, 2048u, 8192u);
+    printf("Contact RMS: v15=%.5f v0=%.5f\n", rms_ct15, rms_ct0v);
+    CHECK(rms_ct15 > rms_ct0v * 1.4, "scrape gain grows with airspeed");
+    t.contact = 0.0f;
+    render_tele(audio_buf, 8192u, &t);
+    CHECK(max_abs_buf(audio_buf, 8192u) < 1.0e-4f, "contact=0 decays to silence");
+    /* Свежий синтез с contact=0 и простоем — точная тишина. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, cflags);
+    apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+    render_tele(audio_buf, 4096u, &t);
+    CHECK(all_zero_buf(audio_buf, 4096u), "fresh idle contact=0 => exact silence");
+
+    /* Респавн: fade-in без клика. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 15000.0f;
+        t.cmd[i] = 0.5f;
+    }
+    render_tele(audio_buf, 4096u, &t);
+    as_push_telemetry(&t);
+    render_tele(audio_buf, 256u, &t);
+    push_event_simple(AS_EVENT_RESPAWN, 1.0f);
+    render_tele(audio_buf, 4096u, &t);
+    printf("Respawn first sample=%.6f\n", (double)audio_buf[0]);
+    CHECK(mt_fabsf(audio_buf[0]) < 5.0e-3f, "respawn starts near zero");
+    double rms_start = rms_window(audio_buf, 0u, 512u);
+    double rms_resp_late = rms_window(audio_buf, 2048u, 2048u);
+    CHECK(rms_resp_late > rms_start * 1.5, "respawn fade-in grows over ~100 ms");
+    float md = max_delta_buf(audio_buf, 4096u, NULL);
+    printf("Respawn max delta=%.4f\n", md);
+    CHECK(md < 0.3f, "respawn no click");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 6. Детерминизм слоёв (хеш и байты)                                        */
+/* ------------------------------------------------------------------------- */
+
+static as_telemetry make_det_tele(uint32_t k) {
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 9000.0f + 1500.0f * (float)i + 120.0f * (float)(k % 11u);
+        t.cmd[i] = 0.35f + 0.05f * (float)((k + i) % 7u);
+        t.thrust_n[i] = 2.5f + 0.2f * (float)i;
+        t.v_ax_m_s[i] = 4.0f + 0.3f * (float)(k % 5u);
+    }
+    t.airspeed_m_s = 10.0f + 0.5f * (float)(k % 9u);
+    t.vbat_v = 23.5f;
+    t.ibat_a = 22.0f + 0.4f * (float)(k % 13u);
+    t.wind_gain = 0.7f;
+    t.contact = (k % 17u == 5u) ? 0.4f : 0.02f;
+    t.ambient = 0.05f;
+    t.gyro_body[0] = 0.2f;
+    t.gyro_body[1] = -0.1f;
+    t.gyro_body[2] = 0.05f;
+    t.tick = (mt_tick_t)k;
+    return t;
+}
+
+static void run_det_script(float* buf, uint32_t blocks, uint64_t* out_hash) {
+    uint64_t h = 1469598103934665603ull;
+    /* as_reset не сбрасывает master_gain/profile_target (control-атомики), поэтому
+     * скрипт явно задаёт одинаковое начальное состояние. */
+    as_set_master_gain(0.8f);
+    CHECK(as_set_profile(AS_PROFILE_MEDIUM) == MT_OK, "det initial profile");
+    for (uint32_t k = 0; k < blocks; ++k) {
+        as_telemetry t = make_det_tele(k);
+        as_push_telemetry(&t);
+        if (k == 3u) push_impact_simple(0.7f, 0u, 0.12f, -0.08f);
+        if (k == 5u) as_trigger_beeper(1800u, 60u);
+        if (k == 8u) push_event_simple(AS_EVENT_ARM, 0.9f);
+        if (k == 12u) push_event_simple(AS_EVENT_STARTUP, 1.0f);
+        if (k == 18u) {
+            CHECK(as_set_profile(AS_PROFILE_HIGH) == MT_OK, "det set profile HIGH");
+        }
+        if (k == 24u) {
+            CHECK(as_set_profile(AS_PROFILE_MEDIUM) == MT_OK, "det set profile MEDIUM");
+        }
+        if (k == 28u) push_event_simple(AS_EVENT_DISARM, 1.0f);
+        if (k == 33u) push_event_simple(AS_EVENT_BEACON, 0.8f);
+        if (k == 37u) as_set_master_gain(0.55f);
+        if (k == 41u) push_event_simple(AS_EVENT_RESPAWN, 1.0f);
+        as_render(buf + (size_t)k * 256u * 2u, 256u, 2u);
+        h = fnv_bytes(h, buf + (size_t)k * 256u * 2u, 256u * 2u * sizeof(float));
+    }
+    *out_hash = h;
+}
+
+static float det_a[50u * 256u * 2u];
+static float det_b[50u * 256u * 2u];
+
+static void test_determinism_layers(void) {
+    as_config c = base_cfg((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    c.channels = 2u;
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "init determinism layers");
+    uint64_t h1 = 0u;
+    run_det_script(det_a, 50u, &h1);
+    CHECK(h1 != 0u, "layers determinism hash nonzero");
+    CHECK(all_finite_buf(det_a, 50u * 256u * 2u), "layers det run finite");
+
+    as_reset();
+    uint64_t h2 = 0u;
+    run_det_script(det_b, 50u, &h2);
+    CHECK(h1 == h2, "as_reset + same input => same hash");
+    CHECK(memcmp(det_a, det_b, sizeof(det_a)) == 0, "as_reset + same input => identical bytes");
+
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "reinit determinism layers");
+    uint64_t h3 = 0u;
+    run_det_script(det_b, 50u, &h3);
+    CHECK(h1 == h3, "fresh init same hash");
+    CHECK(memcmp(det_a, det_b, sizeof(det_a)) == 0, "fresh init identical bytes");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 7. Плавность: события/переходы без кликов; mute/gain/лимит голосов         */
+/* ------------------------------------------------------------------------- */
+
+static void test_clicks_and_controls(void) {
+    /* FC buzzer: старт/конец без клика, внутри нет ступенек. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init click buzzer");
+    as_trigger_beeper(1000u, 100u);
+    render_silent(audio_buf, 25u); /* 6400 сэмплов */
+    CHECK(mt_fabsf(audio_buf[0]) < 0.01f, "buzzer first sample near zero");
+    float md = max_delta_buf(audio_buf, 6400u, NULL);
+    printf("Buzzer max delta=%.4f (peak=%.4f)\n", md, max_abs_buf(audio_buf, 6400u));
+    CHECK(md < 0.25f, "buzzer no click (max sample delta)");
+    CHECK(mt_fabsf(audio_buf[4799]) < 0.03f, "buzzer release near zero");
+
+    /* ARM-событие (4 ESC): старт без клика. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init click arm");
+    push_event_simple(AS_EVENT_ARM, 1.0f);
+    render_silent(audio_buf, 15u);
+    CHECK(mt_fabsf(audio_buf[0]) < 0.01f, "ARM first sample near zero");
+    md = max_delta_buf(audio_buf, 15u * 256u, NULL);
+    printf("ARM max delta=%.4f\n", md);
+    CHECK(md < 0.25f, "ARM event no click");
+
+    /* Смена master_gain на лету — плавно (τ≈12 мс). */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    as_telemetry t = make_det_tele(0u);
+    render_tele(audio_buf, 4096u, &t); /* прогрев/сглаживание */
+    float md_before = max_delta_buf(audio_buf, 4096u, NULL);
+    as_set_master_gain(0.1f);
+    render_tele(audio_buf, 4096u, &t);
+    float md_after = max_delta_buf(audio_buf, 4096u, NULL);
+    printf("Master gain change delta: before=%.4f after=%.4f\n", md_before, md_after);
+    CHECK(md_after < md_before * 2.0f + 0.05f, "master gain change smoothed");
+
+    /* Переключение профиля на границе блока — без клика. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    render_tele(audio_buf, 16u * 256u, &t);
+    CHECK(as_set_profile(AS_PROFILE_HIGH) == MT_OK, "click profile high");
+    render_tele(audio_buf + 16u * 256u, 4u * 256u, &t);
+    md = max_delta_buf(audio_buf, 20u * 256u, NULL);
+    printf("Profile switch max delta=%.4f\n", md);
+    CHECK(md < 0.3f, "profile switch no click");
+    CHECK(all_finite_buf(audio_buf, 20u * 256u), "profile switch finite");
+
+    /* Громкость/мьют/лимит active_voices. */
+    const uint32_t nflags = AS_FLAG_NO_SMOOTHING;
+    as_config c = base_cfg((uint8_t)AS_PROFILE_MEDIUM, nflags);
+    c.master_gain = 0.25f;
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "init gain 0.25 layers");
+    t = make_det_tele(0u);
+    render_tele(audio_buf, 256u, &t);
+    float peak25 = max_abs_buf(audio_buf, 256u);
+    c.master_gain = 0.5f;
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "init gain 0.5 layers");
+    render_tele(audio_buf, 256u, &t);
+    float peak50 = max_abs_buf(audio_buf, 256u);
+    printf("Master gain peaks: 0.25=%.4f 0.5=%.4f ratio=%.3f\n", peak25, peak50,
+           (peak25 > 0.0f) ? (peak50 / peak25) : 0.0f);
+    CHECK(peak25 > 1.0e-4f && peak50 > peak25, "master gain increases peak");
+    CHECK(mt_fabsf(peak50 / peak25 - 2.0f) < 0.15f, "master gain ratio ~2");
+
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init mute layers");
+    t = make_det_tele(0u);
+    render_tele(audio_buf, 1024u, &t);
+    CHECK(max_abs_buf(audio_buf, 1024u) > 1.0e-4f, "audible before mute layers");
+    as_set_muted(1u);
+    for (uint32_t b = 0; b < 60u; ++b) as_render(audio_buf, 256u, 1u);
+    CHECK(all_zero_buf(audio_buf, 256u), "muted output exactly zero");
+    as_set_muted(0u);
+    render_tele(audio_buf, 1024u, &t);
+    CHECK(max_abs_buf(audio_buf, 1024u) > 1.0e-4f, "unmute restores output");
+
+    /* max_voices=2 ограничивает active_voices. */
+    as_config vc = base_cfg((uint8_t)AS_PROFILE_MEDIUM, nflags);
+    vc.max_voices = 2u;
+    CHECK(as_init(&vc, 0u, 0u) == MT_OK, "init max_voices 2");
+    render_tele(audio_buf, 256u, &t);
+    as_stats st = get_stats();
+    CHECK(st.active_voices <= 2u, "active_voices clamped by max_voices");
+    as_stats st64;
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init max_voices default");
+    render_tele(audio_buf, 256u, &t);
+    st64 = get_stats();
+    CHECK(st64.active_voices == AS_MOTORS, "4 rotor voices active (layers)");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 8. Профильный CPU bench                                                    */
+/* ------------------------------------------------------------------------- */
+
+static void test_bench_profiles(void) {
+    const uint8_t profs[3] = {(uint8_t)AS_PROFILE_LOW, (uint8_t)AS_PROFILE_MEDIUM,
+                              (uint8_t)AS_PROFILE_HIGH};
+    const char* names[3] = {"Low", "Medium", "High"};
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 14000.0f + 300.0f * (float)i;
+        t.cmd[i] = 0.55f;
+        t.thrust_n[i] = 4.0f;
+        t.v_ax_m_s[i] = 5.0f;
+    }
+    t.airspeed_m_s = 16.0f;
+    t.vbat_v = 23.5f;
+    t.ibat_a = 32.0f;
+    t.wind_gain = 0.8f;
+    t.contact = 0.08f;
+    t.ambient = 0.05f;
+    t.gyro_body[0] = 0.4f;
+    t.gyro_body[1] = 0.2f;
+    t.gyro_body[2] = 0.1f;
+    const uint32_t blocks = 600u;
+    double us_per_block[3] = {0.0, 0.0, 0.0};
+    for (int p = 0; p < 3; ++p) {
+        as_config c = base_cfg(profs[p], 0u);
+        c.channels = 2u;
+        CHECK(as_init(&c, 0u, 0u) == MT_OK, "init bench profile");
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 2u); /* прогрев */
+        clock_t t0 = clock();
+        for (uint32_t b = 0; b < blocks; ++b) {
+            as_push_telemetry(&t);
+            as_render(audio_buf, 256u, 2u);
+        }
+        clock_t t1 = clock();
+        double sec = (double)(t1 - t0) / (double)CLOCKS_PER_SEC;
+        double us = (sec * 1.0e6) / (double)blocks;
+        us_per_block[p] = us;
+        double budget = (256.0 / 48.0) * 1000.0; /* 5333 мкс */
+        printf("BENCH audio_layers %s: %.2f us/block (%.2f%% of 5.33 ms budget, 600x256 stereo)\n",
+               names[p], us, 100.0 * us / budget);
+        CHECK(us >= 0.0 && us < 4000.0, "profile bench within relaxed block budget");
+        CHECK(all_finite_buf(audio_buf, 256u * 2u), "bench output finite");
+    }
+    as_stats st = get_stats();
+    CHECK(st.blocks_rendered >= blocks, "bench blocks counted");
+    (void)us_per_block;
+}
+
+int main(void) {
+    test_bpf_blades();
+    test_bldc_partials();
+    test_broadband_and_profiles();
+    test_event_bluejay_startup();
+    test_event_blheli_s_startup();
+    test_event_melody_and_short();
+    test_impact_contact_respawn();
+    test_determinism_layers();
+    test_clicks_and_controls();
+    test_bench_profiles();
+    as_shutdown();
+    if (fails != 0) {
+        printf("test_audio_layers: %d FAIL, %d checks\n", fails, checks);
+        return 1;
+    }
+    printf("test_audio_layers: OK (%d checks)\n", checks);
+    return 0;
+}
