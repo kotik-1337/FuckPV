@@ -425,6 +425,9 @@ void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface,
 void as__voice_trigger_respawn(as_state* s) {
     if (s == NULL) return;
     as__voice_reset(s);
+    /* T-257: сброс состояния постобработки (фильтры/компрессор/DC), чтобы
+     * respawn fade-in стартовал с чистой цепи без остаточного хвоста. */
+    as__post_reset(s);
     s->respawn_gain = 0.0f;
     s->respawn_left = (uint32_t)(0.100f * (float)AS_FS + 0.5f);
     if (s->respawn_left == 0u) s->respawn_left = 1u;
@@ -913,8 +916,11 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
 /* Пофреймовый рендер                                                         */
 /* ------------------------------------------------------------------------- */
 
-void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
-    if (s == NULL || out_l == NULL || out_r == NULL) return;
+void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* event_l,
+                            float* event_r, float* impact_l, float* impact_r, uint32_t n) {
+    if (s == NULL || rotor_l == NULL || rotor_r == NULL || event_l == NULL || event_r == NULL ||
+        impact_l == NULL || impact_r == NULL)
+        return;
     const float* tbl = s->sine;
     int prof = (int)s->profile_cur;
     int is_low = (prof == (int)AS_PROFILE_LOW);
@@ -933,8 +939,12 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
     int low_noise_active = (s->low_noise_amp > 0.0f);
 
     for (uint32_t j = 0; j < n; ++j) {
-        float l = 0.0f;
+        float l = 0.0f; /* rotor bus */
         float r = 0.0f;
+        float evl = 0.0f; /* event bus */
+        float evr = 0.0f;
+        float iml = 0.0f; /* impact bus */
+        float imr = 0.0f;
         float bus = 0.0f;
 
         /* --- 4 ротора: BPF + BLDC/ESC + аэро-шум + панорама --- */
@@ -1022,8 +1032,8 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
             s->ct_am += (white - s->ct_am) * s->ct_am_a;
             float am = 1.0f + 0.6f * s->ct_am;
             float v = s->ct_lp * am * s->ct_gain * 1.5f;
-            l += v;
-            r += v;
+            iml += v;
+            imr += v;
         }
 
         /* --- ветер/порывы/фон --- */
@@ -1106,8 +1116,8 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
                 s->impact_noise_env *= s->impact_noise_decay;
                 if (s->impact_noise_env < 1.0e-4f) s->impact_noise_env = 0.0f;
             }
-            l += iv;
-            r += iv;
+            iml += iv;
+            imr += iv;
         }
 
         /* --- событийный голос ESC (4 голоса, гейт attack/release) --- */
@@ -1157,8 +1167,8 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
                 }
                 s->ev_voice[v].seg_pos++;
             }
-            l += ev_l;
-            r += ev_r;
+            evl += ev_l;
+            evr += ev_r;
         }
 
         /* --- FC buzzer (as_trigger_beeper): гармонический тон + огибающая --- */
@@ -1175,8 +1185,8 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
             float tone = as_harm_tone(tbl, s->beep_phase, s->beep_freq_hz, ev_harm,
                                       s->ev_harm_off);
             float v = tone * s->beep_amp * env;
-            l += v;
-            r += v;
+            evl += v;
+            evr += v;
             s->beep_phase += s->beep_inc;
             s->beep_pos++;
             if (s->beep_pos >= s->beep_total) s->beep_active = 0;
@@ -1190,8 +1200,12 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
         }
         float fade = s->respawn_gain;
         if (!mt_is_finite(fade)) fade = 1.0f;
-        out_l[j] = l * fade;
-        out_r[j] = r * fade;
+        rotor_l[j] = l * fade;
+        rotor_r[j] = r * fade;
+        event_l[j] = evl * fade;
+        event_r[j] = evr * fade;
+        impact_l[j] = iml * fade;
+        impact_r[j] = imr * fade;
     }
 
     /* Завершение событийной последовательности. */
@@ -1215,5 +1229,19 @@ void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
             }
         }
         if (all_done != 0) s->ev_active = 0;
+    }
+}
+
+/* Legacy-обёртка суммы шин (для внутренних вызовов/совместимости). */
+void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n) {
+    if (s == NULL || out_l == NULL || out_r == NULL || n == 0u) return;
+    if (n > AS_MAX_BLOCK_FRAMES) n = AS_MAX_BLOCK_FRAMES;
+    float rl[AS_MAX_BLOCK_FRAMES], rr[AS_MAX_BLOCK_FRAMES];
+    float el[AS_MAX_BLOCK_FRAMES], er[AS_MAX_BLOCK_FRAMES];
+    float il[AS_MAX_BLOCK_FRAMES], ir[AS_MAX_BLOCK_FRAMES];
+    as__voice_render_buses(s, rl, rr, el, er, il, ir, n);
+    for (uint32_t j = 0; j < n; ++j) {
+        out_l[j] = rl[j] + el[j] + il[j];
+        out_r[j] = rr[j] + er[j] + ir[j];
     }
 }

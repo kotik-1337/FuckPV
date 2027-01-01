@@ -8,8 +8,9 @@
  *   as_events.c — SPSC-очереди impact/event, beep mailbox, drain на границе блока;
  *   as_voice.c  — базовая детерминированная генерация (4 ротора, шум, beep, impact,
  *                 respawn fade-in); сюда дописываются слои T-256;
- *   as_post.c   — DC-block, мягкий лимитер (Паде-tanh), master/mute, выход; сюда
- *                 дописывается постобработка T-257.
+ *   as_post.c   — постобработка T-257 (HPF/EQ/сатурация/компрессор/шины событий/
+ *                 sidechain/лимитер/мастер/DC-block); приватный интерфейс —
+ *                 as_post_internal.h.
  *
  * Атомарные операции инкапсулированы здесь (публичный заголовок не тянет <stdatomic.h>).
  * Все операции — lock-free для 32/64-битных целых; на WASM без потоков вырождаются
@@ -20,6 +21,7 @@
 
 #include "mt_api/audio_synth.h"
 #include "mt_api/core_math.h"
+#include "as_post_internal.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -335,9 +337,8 @@ typedef struct {
     uint32_t beacon_timer_left;
     uint32_t ev_harm_off[AS_MAX_EV_HARM];
 
-    /* Постобработка (T-254: DC-block + мягкий лимитер; T-257 расширит). */
-    float dc_xprev[AS_MAX_CHANNELS];
-    float dc_yprev[AS_MAX_CHANNELS];
+    /* Постобработка (T-257): EQ/сатурация/компрессор/sidechain/лимитер/мастер/DC-block. */
+    as_post_state post;
     float out_gain_cur;
     float peak_abs_local;
     uint32_t block_active_voices;
@@ -376,6 +377,11 @@ void as__events_begin_block(as_state* s);
 /* as_voice.c */
 void as__voice_reset(as_state* s);
 void as__voice_update_block(as_state* s, uint32_t frames);
+/* Раздельный рендер шин (T-257): rotor (роторы/аэро/BLDC/ветер/моды), event
+ * (ESC-события/FC-бузер), impact (удары/касание). as__voice_render — legacy-обёртка
+ * суммы шин. */
+void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* event_l,
+                            float* event_r, float* impact_l, float* impact_r, uint32_t n);
 void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n);
 void as__voice_start_beep(as_state* s, float freq_hz, float duration_ms, float amp_scale);
 void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface,
@@ -385,8 +391,8 @@ void as__voice_trigger_respawn(as_state* s);
 
 /* as_post.c */
 void as__post_reset(as_state* s);
-void as__post_process(as_state* s, const float* mix_l, const float* mix_r, uint32_t n,
-                      uint32_t channels, float* interleaved_out);
+void as__post_process_mix(as_state* s, const as_post_mix_in* mix, uint32_t n,
+                          uint32_t channels, float* interleaved_out);
 
 /* Мелкие детерминированные хелперы (общие для as_voice/as_post/as_core). */
 static inline float as_sine_lookup(const float* tbl, uint32_t phase) {
