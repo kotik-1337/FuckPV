@@ -2,7 +2,7 @@
  * RESEARCH-16 §8.1).
  *
  * Цепочка (профили Low/Medium/High):
- *   шина роторов: HPF профильный 120/140/160 Гц (T-263, RBJ biquad Q=0.7071) ->
+ *   шина роторов: HPF профильный 120/180/210 Гц (T-263, RBJ biquad Q=0.7071) ->
  *   low shelf (T-263: 0 дБ, снят в Medium/High)/peaking/high shelf ->
  *   tanh-сатурация -> linked-компрессор -> sidechain ducking (Medium/High) ->
  *   + шина событий/ударов (после компрессора, с приоритетом) -> DC-block ->
@@ -66,7 +66,7 @@ typedef struct {
 
 /* Целевые параметры профиля постобработки. */
 typedef struct {
-    float hpf_hz;         /* T-263: HPF роторной шины (Low 120 / Medium 140 / High 160 Гц) */
+    float hpf_hz;         /* T-263: HPF роторной шины (Low 120 / Medium 180 / High 210 Гц) */
     float low_shelf_db;   /* low shelf @120 Гц (0 => выкл) */
     float peak_db;        /* peaking @1.2 кГц Q0.9 (0 => выкл) */
     float high_shelf_db;  /* high shelf @6 кГц */

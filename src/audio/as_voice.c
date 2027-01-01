@@ -283,6 +283,8 @@ void as__voice_reset(as_state* s) {
         s->mode_z1[m] = 0.0f;
         s->mode_z2[m] = 0.0f;
         s->mode_imp[m] = 0.0f;
+        s->mode_imp_z1[m] = 0.0f;
+        s->mode_imp_z2[m] = 0.0f;
         s->mode_gain[m] = 0.0f;
     }
     s->mode_active_count = 0;
@@ -724,6 +726,8 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             s->mode_z1[m] = 0.0f;
             s->mode_z2[m] = 0.0f;
             s->mode_imp[m] = 0.0f;
+            s->mode_imp_z1[m] = 0.0f;
+            s->mode_imp_z2[m] = 0.0f;
         }
     }
     s->mode_active_count = mode_count;
@@ -1289,20 +1293,30 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
                 p_r += pv * ro->pan_r;
             }
 
-            /* --- моды рамы: вход = prop-слой (bus) + нелинейность + gyro + удар --- */
+            /* --- моды рамы: роторное возбуждение (prop bus + nonlinear + gyro)
+             * идёт в rotor-шину; impact-возбуждение mode_imp — в отдельный банк
+             * и impact-шину (T-263: без rotor HPF/EQ). --- */
             s->bus_sq_lp += (p_bus * p_bus - s->bus_sq_lp) * s->lp4k_a;
             float m_in = p_bus + 0.25f * s->bus_sq_lp + s->gyro_term;
             if (mode_count > 0) {
                 float mout = 0.0f;
+                float mimp = 0.0f;
+                const int imp_now = (j == 0u && os == 0u);
                 for (int m = 0; m < mode_count; ++m) {
                     float x = m_in;
-                    if (j == 0u && os == 0u) x += mode_imp_local[m];
                     float y = s->mode_b0[m] * x + s->mode_z1[m];
                     s->mode_z1[m] = -s->mode_a1[m] * y + s->mode_z2[m];
                     s->mode_z2[m] = -s->mode_b0[m] * x - s->mode_a2[m] * y;
                     mout += y * s->mode_gain[m];
+
+                    float xi = imp_now ? mode_imp_local[m] : 0.0f;
+                    float yi = s->mode_b0[m] * xi + s->mode_imp_z1[m];
+                    s->mode_imp_z1[m] = -s->mode_a1[m] * yi + s->mode_imp_z2[m];
+                    s->mode_imp_z2[m] = -s->mode_b0[m] * xi - s->mode_a2[m] * yi;
+                    mimp += yi * s->mode_gain[m];
                 }
                 mod = mout * AS_MODE_MIX;
+                if (mimp != 0.0f) im += mimp * AS_MODE_MIX;
             }
 
             /* --- касание/скрейп (impact-шина, гейт по движению/arm) --- */

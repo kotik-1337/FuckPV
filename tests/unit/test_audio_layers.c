@@ -1464,20 +1464,20 @@ static void test_t263_bass_hpf(void) {
     CHECK(t263_nearf(pp.hpf_hz, 120.0f, 1e-6f) && t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f),
           "T-263 Low HPF 120 Hz / low shelf 0 dB");
     as_post_profile_params_get((uint8_t)AS_PROFILE_MEDIUM, &pp);
-    CHECK(t263_nearf(pp.hpf_hz, 140.0f, 1e-6f) &&
+    CHECK(t263_nearf(pp.hpf_hz, 180.0f, 1e-6f) &&
               t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f) &&
               t263_nearf(pp.peak_db, 1.5f, 1e-6f) &&
               t263_nearf(pp.high_shelf_db, -3.0f, 1e-6f),
-          "T-263 Medium HPF 140 Hz / low shelf 0 dB (peak/high shelf kept)");
+          "T-263 Medium HPF 180 Hz / low shelf 0 dB (peak/high shelf kept)");
     as_post_profile_params_get((uint8_t)AS_PROFILE_HIGH, &pp);
-    CHECK(t263_nearf(pp.hpf_hz, 160.0f, 1e-6f) && t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f),
-          "T-263 High HPF 160 Hz / low shelf 0 dB");
-    as_post_design_hpf(&hpf, 140.0f, AS_POST_Q_BUTTER, 48000.0f);
+    CHECK(t263_nearf(pp.hpf_hz, 210.0f, 1e-6f) && t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f),
+          "T-263 High HPF 210 Hz / low shelf 0 dB");
+    as_post_design_hpf(&hpf, 180.0f, AS_POST_Q_BUTTER, 48000.0f);
     {
-        double g = t263_db20((double)as_post_biquad_mag(&hpf, 140.0f, 48000.0f));
-        CHECK(dfabs(g + 3.01) < 0.2, "T-263 RBJ HPF 140 Q=0.7071 -3 dB at fc");
+        double g = t263_db20((double)as_post_biquad_mag(&hpf, 180.0f, 48000.0f));
+        CHECK(dfabs(g + 3.01) < 0.2, "T-263 RBJ HPF 180 Q=0.7071 -3 dB at fc");
         g = t263_db20((double)as_post_biquad_mag(&hpf, 1000.0f, 48000.0f));
-        CHECK(dfabs(g) < 0.1, "T-263 RBJ HPF 140 ~0 dB at 1 kHz");
+        CHECK(dfabs(g) < 0.1, "T-263 RBJ HPF 180 ~0 dB at 1 kHz");
     }
 
     /* Базовые метрики `main` до T-263 (замер 2027-01-02, тот же harness/FFT). */
@@ -1509,15 +1509,12 @@ static void test_t263_bass_hpf(void) {
     printf("T263 HPF reduction: 5in Medium 20-150=%.2f dB 20-120=%.2f dB; "
            "7in High 20-150=%.2f dB 20-120=%.2f dB\n",
            d150_5, d120_5, d150_7, d120_7);
-    /* Фактические значения ниже целей §15 (Medium 20-120 >=12 дБ, High 20-150 >=10 дБ,
-     * High 20-120 >=12 дБ): реальный спад 6.2/9.4 дБ и 6.6/9.9 дБ, т.к. полоса
-     * 20-120 Гц на висении доминируется тоном/модой ~118 Гц, где HPF140/160 даёт
-     * лишь -4.6/-6.2 дБ (полка +2 дБ снята). Пороги фиксируют фактический эффект;
-     * отклонение от §15 отражено в handoff/отчёте. */
+    /* Критерии §15.4/§15.5: Medium 20-150 >=6 дБ, High 20-150 >=10 дБ,
+     * Medium/High 20-120 >=12 дБ. Реальный спад см. в логе T263 HPF reduction. */
     CHECK(d150_5 <= -6.0, "T-263 5in hover 20-150 Hz reduced >=6 dB");
-    CHECK(d120_5 <= -8.0, "T-263 5in hover 20-120 Hz reduced (actual ~-9.4 dB vs §15 -12)");
-    CHECK(d150_7 <= -6.0, "T-263 7in hover 20-150 Hz reduced >=6 dB (actual ~-6.6 vs §15 -10)");
-    CHECK(d120_7 <= -8.0, "T-263 7in hover 20-120 Hz reduced (actual ~-9.9 dB vs §15 -12)");
+    CHECK(d120_5 <= -12.0, "T-263 5in hover 20-120 Hz reduced >=12 dB");
+    CHECK(d150_7 <= -10.0, "T-263 7in hover 20-150 Hz reduced >=10 dB");
+    CHECK(d120_7 <= -12.0, "T-263 7in hover 20-120 Hz reduced >=12 dB");
     CHECK(dfabs(t263_db10(m5h.e250_1000 / base_5h_emid)) <= 1.5 &&
               dfabs(t263_db10(m7h.e250_1000 / base_7h_emid)) <= 1.5,
           "T-263 hover 250-1000 Hz within +/-1.5 dB");

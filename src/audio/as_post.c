@@ -1,7 +1,7 @@
 /* as_post.c — постобработка audio_synth (T-257, ADR-048 §4, RESEARCH-16 §8.1).
  *
  * Лёгкая детерминированная цепочка для шины роторов:
- *   HPF профильный (T-263: Low 120 / Medium 140 / High 160 Гц, RBJ biquad Q=0.7071)
+ *   HPF профильный (T-263: Low 120 / Medium 180 / High 210 Гц, RBJ biquad Q=0.7071)
  *   -> low shelf 0 дБ (T-263; ранее +2 дБ @120 Гц в Medium/High) ->
  *   peaking +1.5 дБ @1.2 кГц -> high shelf -3 дБ @6 кГц -> tanh-сатурация drive 1.15
  *   -> linked-компрессор (-18 dBFS, 2:1, 5/80 мс) -> sidechain ducking роторов
@@ -58,9 +58,9 @@ void as_post_profile_params_get(uint8_t profile, as_post_profile_params* out) {
         p.ceiling = AS_POST_CEILING_MINUS_1DB;
         break;
     case (uint8_t)AS_PROFILE_HIGH:
-        /* High: HPF 160 Гц, low shelf 0 дБ (T-263), 2.5:1, 4/100 мс, -0.8 dBFS,
+        /* High: HPF 210 Гц, low shelf 0 дБ (T-263), 2.5:1, 4/100 мс, -0.8 dBFS,
          * sidechain -6 дБ/100 мс, сатурация drive 1.2. */
-        p.hpf_hz = 160.0f;
+        p.hpf_hz = 210.0f;
         p.low_shelf_db = 0.0f;
         p.peak_db = 1.5f;
         p.high_shelf_db = -3.0f;
@@ -75,8 +75,8 @@ void as_post_profile_params_get(uint8_t profile, as_post_profile_params* out) {
         break;
     case (uint8_t)AS_PROFILE_MEDIUM:
     default:
-        /* Medium (desktop default): HPF 140 Гц, low shelf 0 дБ (T-263), полная цепочка. */
-        p.hpf_hz = 140.0f;
+        /* Medium (desktop default): HPF 180 Гц, low shelf 0 дБ (T-263), полная цепочка. */
+        p.hpf_hz = 180.0f;
         p.low_shelf_db = 0.0f;
         p.peak_db = 1.5f;
         p.high_shelf_db = -3.0f;

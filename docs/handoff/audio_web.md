@@ -142,7 +142,7 @@ desc-сет обнулял применение). Ядро публикует de
 64-битной генерацией, поэтому серия изменений настроек при закрытом gate
 (`as_set_muted(1)`) без рендера применяется на первом же рендер-блоке после открытия
 gate; проверено `test_live_settings_core` в `web_audio_unit` (PASS checks=108, включая
-3 изменения подряд и quality HIGH reinit). T-263 (bass HPF 120/140/160 + per-rotor
+3 изменения подряд и quality HIGH reinit). T-263 (bass HPF 120/180/210 + per-rotor
 RPM-гейт) выполнен в ядре и действует в web-выводе; см. `docs/handoff/audio.md` §10.
 
 ## 3. Упаковка и проверки

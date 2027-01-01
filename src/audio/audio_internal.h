@@ -322,6 +322,10 @@ typedef struct {
     float mode_z1[AS_FRAME_MODES_MAX];
     float mode_z2[AS_FRAME_MODES_MAX];
     float mode_imp[AS_FRAME_MODES_MAX];
+    /* T-263: отдельный банк мод для impact-возбуждения (идёт в impact-шину,
+     * не проходит rotor HPF/EQ); роторное возбуждение — в mode_z1/z2. */
+    float mode_imp_z1[AS_FRAME_MODES_MAX];
+    float mode_imp_z2[AS_FRAME_MODES_MAX];
     float mode_gain[AS_FRAME_MODES_MAX];
     int mode_active_count;
     float gyro_mod;

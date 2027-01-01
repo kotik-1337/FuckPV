@@ -164,11 +164,11 @@ static void post_buses(const float* rl, const float* rr, const float* el, const 
 
 /* ------------------------------------------------------------------ filters */
 static void test_filter_design_response(void) {
-    as_post_bq_coef hpf120, hpf140, hpf160, low, peak, high, high_low, zero, identity;
+    as_post_bq_coef hpf120, hpf180, hpf210, low, peak, high, high_low, zero, identity;
     const float fs = (float)TEST_FS;
     as_post_design_hpf(&hpf120, 120.0f, 0.70710678f, fs);
-    as_post_design_hpf(&hpf140, 140.0f, 0.70710678f, fs);
-    as_post_design_hpf(&hpf160, 160.0f, 0.70710678f, fs);
+    as_post_design_hpf(&hpf180, 180.0f, 0.70710678f, fs);
+    as_post_design_hpf(&hpf210, 210.0f, 0.70710678f, fs);
     as_post_design_lowshelf(&low, 120.0f, 2.0f, 0.70710678f, fs);
     as_post_design_peak(&peak, 1200.0f, 1.5f, 0.9f, fs);
     as_post_design_highshelf(&high, 6000.0f, -3.0f, 0.70710678f, fs);
@@ -176,7 +176,7 @@ static void test_filter_design_response(void) {
     as_post_design_lowshelf(&zero, 120.0f, 0.0f, 0.70710678f, fs);
     as_post_design_peak(&identity, 1200.0f, 0.0f, 0.9f, fs);
 
-    /* T-263: профильный HPF 120/140/160 Гц, 2-й порядок Баттерворта. */
+    /* T-263: профильный HPF Low/Medium/High = 120/180/210 Гц, 2-й порядок Баттерворта. */
     double g = db_ratio((double)as_post_biquad_mag(&hpf120, 120.0f, fs));
     CHECK(fabs(g + 3.01) < 0.2, "HPF 120 -3 dB at 120 Hz");
     g = db_ratio((double)as_post_biquad_mag(&hpf120, 80.0f, fs));
@@ -186,29 +186,29 @@ static void test_filter_design_response(void) {
     g = db_ratio((double)as_post_biquad_mag(&hpf120, 2.5f, fs));
     CHECK(g < -60.0, "HPF 120 deep attenuation at 2.5 Hz");
 
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 140.0f, fs));
-    CHECK(fabs(g + 3.01) < 0.2, "HPF 140 -3 dB at 140 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 80.0f, fs));
-    CHECK(fabs(g + 10.2) < 0.5, "HPF 140 -10.2 dB at 80 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 120.0f, fs));
-    CHECK(fabs(g + 4.6) < 0.4, "HPF 140 -4.6 dB at 120 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 200.0f, fs));
-    CHECK(fabs(g + 0.9) < 0.3, "HPF 140 -0.9 dB at 200 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 537.0f, fs));
-    CHECK(fabs(g) < 0.15, "HPF 140 ~0 dB at 537 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 1000.0f, fs));
-    CHECK(fabs(g) < 0.1, "HPF 140 0 dB at 1 kHz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf140, 20.0f, fs));
-    CHECK(g <= -30.0, "HPF 140 <= -30 dB at 20 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 180.0f, fs));
+    CHECK(fabs(g + 3.01) < 0.2, "HPF 180 -3 dB at 180 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 120.0f, fs));
+    CHECK(fabs(g + 7.8) < 0.4, "HPF 180 -7.8 dB at 120 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 250.0f, fs));
+    CHECK(fabs(g + 1.0) < 0.4, "HPF 180 -1.0 dB at 250 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 537.0f, fs));
+    CHECK(fabs(g + 0.05) < 0.15, "HPF 180 ~0 dB at 537 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 1000.0f, fs));
+    CHECK(fabs(g) < 0.1, "HPF 180 0 dB at 1 kHz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf180, 20.0f, fs));
+    CHECK(g <= -30.0, "HPF 180 <= -30 dB at 20 Hz");
 
-    g = db_ratio((double)as_post_biquad_mag(&hpf160, 160.0f, fs));
-    CHECK(fabs(g + 3.01) < 0.2, "HPF 160 -3 dB at 160 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf160, 80.0f, fs));
-    CHECK(fabs(g + 12.3) < 0.5, "HPF 160 -12.3 dB at 80 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf160, 120.0f, fs));
-    CHECK(fabs(g + 6.2) < 0.5, "HPF 160 -6.2 dB at 120 Hz");
-    g = db_ratio((double)as_post_biquad_mag(&hpf160, 20.0f, fs));
-    CHECK(g <= -30.0, "HPF 160 <= -30 dB at 20 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf210, 210.0f, fs));
+    CHECK(fabs(g + 3.01) < 0.2, "HPF 210 -3 dB at 210 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf210, 121.75f, fs));
+    CHECK(g <= -9.5, "HPF 210 <= -9.5 dB at 121.75 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf210, 365.25f, fs));
+    CHECK(fabs(g + 0.45) < 0.15, "HPF 210 ~-0.45 dB at 365 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf210, 700.0f, fs));
+    CHECK(fabs(g) < 0.1, "HPF 210 ~0 dB at 700 Hz");
+    g = db_ratio((double)as_post_biquad_mag(&hpf210, 20.0f, fs));
+    CHECK(g <= -30.0, "HPF 210 <= -30 dB at 20 Hz");
 
     g = db_ratio((double)as_post_biquad_mag(&low, 10.0f, fs));
     CHECK(fabs(g - 2.0) < 0.2, "low shelf +2 dB at 10 Hz");
@@ -527,12 +527,12 @@ static void test_profiles_low_medium_high(void) {
               nearf(lp.duck_db, 0.0f, 1e-6f),
           "Low profile no sat/comp/sidechain");
     CHECK(nearf(lp.ceiling, 0.89125094f, 1e-5f), "Low profile ceiling -1 dBFS");
-    CHECK(nearf(mp.hpf_hz, 140.0f, 1e-6f) && nearf(mp.low_shelf_db, 0.0f, 1e-6f) &&
+    CHECK(nearf(mp.hpf_hz, 180.0f, 1e-6f) && nearf(mp.low_shelf_db, 0.0f, 1e-6f) &&
               nearf(mp.peak_db, 1.5f, 1e-6f) && nearf(mp.high_shelf_db, -3.0f, 1e-6f),
-          "Medium profile EQ params (HPF 140, low shelf 0)");
-    CHECK(nearf(hp.hpf_hz, 160.0f, 1e-6f) && nearf(hp.low_shelf_db, 0.0f, 1e-6f) &&
+          "Medium profile EQ params (HPF 180, low shelf 0)");
+    CHECK(nearf(hp.hpf_hz, 210.0f, 1e-6f) && nearf(hp.low_shelf_db, 0.0f, 1e-6f) &&
               nearf(hp.peak_db, 1.5f, 1e-6f) && nearf(hp.high_shelf_db, -3.0f, 1e-6f),
-          "High profile EQ params (HPF 160, low shelf 0)");
+          "High profile EQ params (HPF 210, low shelf 0)");
     CHECK(nearf(mp.sat_drive, 1.15f, 1e-6f) && nearf(mp.sat_amount, 1.0f, 1e-6f),
           "Medium profile saturation drive 1.15");
     CHECK(nearf(mp.comp_ratio, 2.0f, 1e-6f) && nearf(mp.comp_attack_ms, 5.0f, 1e-6f) &&
@@ -568,12 +568,12 @@ static void test_profiles_low_medium_high(void) {
     double d_high = db_ratio(amp[1][2] / amp[0][2]);
     printf("INFO profile response Low->Medium: 120Hz %+.2f dB, 1.2kHz %+.2f dB, 10kHz %+.2f dB\n",
            d_low, d_peak, d_high);
-    /* T-263: Medium (HPF 140, shelf 0) vs Low (HPF 120, shelf 0): на 120 Гц
-     * разница только от HPF ~ -1.6 дБ (было +1 дБ от low shelf). */
-    CHECK(fabs(d_low + 1.6) < 0.6, "Medium vs Low ~-1.6 dB at 120 Hz (HPF 140 vs 120)");
+    /* T-263: Medium (HPF 180, shelf 0) vs Low (HPF 120, shelf 0): на 120 Гц
+     * разница от HPF ~ -5.5 дБ (полка +2 дБ снята). */
+    CHECK(fabs(d_low + 4.8) < 0.8, "Medium vs Low ~-4.8 dB at 120 Hz (HPF 180 vs 120)");
     CHECK(fabs(d_peak - 1.5) < 0.6, "Medium peak ~+1.5 dB vs Low at 1.2 kHz");
     CHECK(fabs(d_high + 1.0) < 0.7, "Medium high shelf ~1 dB lower than Low at 10 kHz");
-    CHECK(amp[0][0] > 0.004 && amp[1][0] > 0.004 && amp[2][0] > 0.004,
+    CHECK(amp[0][0] > 0.002 && amp[1][0] > 0.002 && amp[2][0] > 0.002,
           "profile response measurable");
 
     /* Разные профили дают разные байты выхода на одном и том же сигнале. */
