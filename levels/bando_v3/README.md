@@ -12,14 +12,18 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 - **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`, 626 390 Б),
   `level.yaml` (dual-format, 274 208 Б), `level.i18n.json`, `golden.json`, `bando_v3.mtlvl`
-  (25 708 968 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`, `bv3_zones_b.py`,
+  (26 239 784 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`, `bv3_zones_b.py`,
   `update_golden.py`, `gen/ground_*.mesh.gen.json` (81 terrain-спека `g000..g080`).
 - **Мир:** bounds `[-240,-8,-200]..[240,292,200]`, `geometry_mode=grid` (ячейка 24 м,
   heightfield-PVS); пасмурные сумерки: zenith `[0.1559,0.1845,0.2159]`, horizon
   `[0.3231,0.3515,0.3663]`, ground `[0.0931,0.0976,0.0782]`, солнце dir `[0.280,0.429,0.859]`
   color `[0.6445,0.6654,0.6867]` intensity 1.25, облачность 0.85; туман linear 85/540 м
-  `[0.2582,0.2747,0.2789]`; ambient `[0.1470,0.1714,0.1981]` ×1.35; lightmap 512² rgb565,
+  `[0.2049,0.2334,0.2599]`; ambient `[0.1470,0.1714,0.1981]` ×1.35; lightmap 512² rgb565,
   max 8 страниц, overbright 1.7, bounce 1 (ground slabs — 2.0 luxels/m, остальные — 4.0).
+  T-016 (F-002): для `bando_v3` `world.sky.sun.disc=false` — INFO `race_flags` бит 3
+  (`0x8`), шейдер `sky.glsl`/референс `rr_ref.c` не рисуют диск и гало, `u_horizon.w`
+  включает непрерывную пасмурную дымку у горизонта (для остальных уровней бит 0 — поведение
+  и golden прежние).
 - **Земля (грунт):** плоская **непересекающаяся** партиция прямоугольника забора
   x±210/z±170 на **81 прямоугольник `terrain`** (`amp_m=0`, `cells 1×1`,
   `vertex_format=world`), с вырезами под полы ЦЕХ №1 и котельной (T-016, PO п. 2);
@@ -27,12 +31,16 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
   один общий LM-материал на ключ `mat://bv3/gw_<key>` (8 ключей:
   `dirt`, `dirt_grass`, `grass_dry`, `asphalt`, `asphalt_old`, `asphalt_patch`, `concrete`,
   `gravel`). Перекрытие слоёв убрано (z-fighting в 16-битном depth референс-рендере).
-- **Степь за забором:** кольца от забора `±210/±170` до **+580 м за bounds**
-  (`TERRAIN_RINGS = 0,14,36,75,140,280,580`), высота **0–34 м** (0 на линии забора;
-  T-016: пологие горбы 1–8 м у забора, гряды 8–27 м дальше — PO п. 4), сетка
-  `TERRAIN_NX=36 / TERRAIN_NZ=28` (1 536 tris), 4 bucket-меша `steppe_n/s/e/w`
-  (`vertexlit`, материал `steppe` с изотропной текстурой без полос) — горизонт уходит
-  в туман без края платформы; в полях 5 отдельных мелких горок (`z_hills`).
+- **Степь за забором (T-016, визуальное ревью):** кольца от забора `±210/±170` до
+  **+580 м за bounds** (`TERRAIN_RINGS = 0,12,28,52,86,134,210,330,580`), высота
+  0–44 м (clamp; фактический максимум ~26 м), плавный рамп от забора 64 м; 29 пологих
+  бугров 8–14.5 м (радиусы 36–72 м) и дальние гряды 9.5–23 м со всех сторон (восток/юг/
+  запад/север + углы), гладкие нормали `vn` из градиента высот, per-vertex `ca`-модуляция
+  0.76–1.0 (низкочастотные пятна 150–480 м); сетка `TERRAIN_NX=28 / TERRAIN_NZ=22`
+  (1 600 tris), 4 bucket-меша `steppe_n/s/e/w` (`vertexlit`, материал `steppe`):
+  тайл 56 м, 1024² dxt1-текстура со стационарным мелким зерном (без крупных пятен),
+  искажённые UV (≤8% локальный стрейч) — «обоев» и видимого тайлинга нет; горизонт
+  уходит в туман без края платформы; в полях 5 отдельных мелких горок (`z_hills`).
 - **ЦЕХ №1** (`bv3_cex1`) в (40,0,4) — доминанта с полётом внутри (3 пролёта, антресоль,
   галерея, краны, 4 ворот, 2 проёма кровли). Остальные зоны Z01–Z13: вход/КПП/арка/стела,
   заводоуправление, котельная+труба 45 м, башня Рожновского, ГСК/автопарк, посёлок
@@ -58,20 +66,20 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 | Метрика | Факт |
 |---|---:|
-| `tri_count` | **99 911** (арт 80 462 + земля 162 + пропы 19 287) |
+| `tri_count` | **99 975** (арт 80 526 + земля 162 + пропы 19 287) |
 | static_geometry | **314** (233 арт-бакета + 81 ground-кусок) |
 | props | **157** (36 уникальных мешей) |
 | colliders | **710** (box) |
-| mesh_count / texture_count | **350** / **35** (13 238 936 Б) |
-| geometry_bytes | **10 187 068** Б |
-| lightmap | **4** страницы 512² rgb565 (2 097 152 Б), `pages_hash=0xc0ae436dd46a0a10` |
-| `.mtlvl` | **25 708 968** Б, SHA-256 `081ece237cea756b51bdbdfd30fa238c7b20bca73ecd99a787325141765a0e60` |
-| hashes | `content_hash=0x262b369955e6e16b`, `source_hash=0xccd74e61be48908a` |
+| mesh_count / texture_count | **350** / **35** (13 763 224 Б) |
+| geometry_bytes | **10 193 596** Б |
+| lightmap | **4** страницы 512² rgb565 (2 097 152 Б), `pages_hash=0x87c2270d360a8dda` |
+| `.mtlvl` | **26 239 784** Б, SHA-256 `22ebca0d8e0d11273060620136354327d499dbd382d38242fe31ddf92d392026` |
+| hashes | `content_hash=0x25a128ee20977d0b`, `source_hash=0x4d0b9e5ba5f17b4d` |
 
 `validate --asset-dir`: **0 ошибок**, 1 предупреждение `V-37` (mesh-коллайдеры
 пропускаются — все 710 коллайдеров box). `info --json`: все `checks.* = true`.
 `bake-level` детерминирован (два прогона — одинаковый SHA-256). `check-source` по JSON и
-YAML даёт один `source_hash`. `test_level_fast`: **39/0**. `check_mojibake`: OK (1489 файлов);
+YAML даёт один `source_hash`. `test_level_fast`: **39/0**. `check_mojibake`: OK (1581 файл);
 `encoding_hygiene`: 71/0; `git diff --check`: чисто. Headless `mt_app` на `bando_v3.mtlvl`:
 `mt_app: OK`, `spawn_y=0.085`, `pos_z=158.0000`, `nan=0`, `crashes=0`, `respawns=0`.
 

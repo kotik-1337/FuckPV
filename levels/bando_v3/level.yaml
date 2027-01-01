@@ -43,7 +43,7 @@ world:
     mode: linear
     start_m: 85.0
     end_m: 540.0
-    color: [0.2582, 0.2747, 0.2789]
+    color: [0.2049, 0.2334, 0.2599]
     density: 0.0028
     height_falloff: 0.12
     ground_z: 0.0
