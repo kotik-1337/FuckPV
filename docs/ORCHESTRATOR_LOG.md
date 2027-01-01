@@ -3232,3 +3232,19 @@
 - decisions: рабочая ветка `pid-fix` не трогает `main`; локальные ID с суффиксом `-pid-fix`; волна 1 (T-225-pid-fix, T-003-pid-fix, T-004-pid-fix) запущена параллельно в изолированных worktree; T-002-pid-fix (внедрение профилей/golden) — после приёмки T-225-pid-fix; `max current: 0A` и аудит физики поручены отдельным субагентам
 - next: дождаться отчётов T-225-pid-fix / T-003-pid-fix / T-004-pid-fix, провести ревью диффов и гейты, принять/вернуть на доработку, затем запустить T-002-pid-fix и повторные проверки
 - refs: T-225-pid-fix; T-002-pid-fix; T-003-pid-fix; T-004-pid-fix; L-308; `bc55483`; `docs/acceptance/T-224-pid-tuning.md`; `docs/current_research/15_pid_tuning_algorithm/report.md`
+
+## L-310 — 2027-01-01 — T-225/T-004 приняты; запущены T-005 (тюнинг pass 2) и T-006 (HID auto-AUX)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагенты T-225 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`), T-003 (`ses_e5d2f17920fffe5QcbAXI2Fj6veo`, перезапуск «продолжай»), T-004 (`ses_e5d2f175e74ffe6nZbBve0dTklbb`), T-005 (продолжение T-225), T-006 (`ses_e5d2eb83751ffeJVkIqGZcxjRUdY`)
+- task: принять результаты волны 1, проверить гейты, влить в `pid-fix` и запустить следующие задачи по указанию PO (не останавливаться до выполнения 3 пунктов)
+- accepted:
+  - **T-225-pid-fix** (PR #297, squash `58ae45f`): проверено — `tests/tooling/test_pid_tuning.py` 163/0 PASS, `check_mojibake` OK (1012 файлов), `git diff --check` OK; `delta_improve`/`holdout_j_factor` не изменены; 5 дронов прогнаны, получены кандидаты, все вердикты `inconclusive` (причины holdout/improvement/hard-fail); профили полёта не менялись; исправлены дефекты logio/metrics/plant/evaluator/pipeline (v2.2).
+  - **T-004-pid-fix** (PR #295, squash `21e7b51`): PASS WITH FINDINGS; регрессия кода `src/core/*`/профиля T-212 не подтверждена; MAJOR A-001 (порог `r5_step_yaw_0.4` settle 560→650 мс в PR #247, фактический settle 592.6 мс), MAJOR A-002 (HID auto-AUX кнопок 0..3 → AUX1..4/ARM с OR/max), MINOR A-003 (устаревший `ibat` в строке дизарма — учесть в T-003), MINOR A-004 (остаточный pitch-кик/насыщение 7R при лимите 160 А).
+- launched (параллельно, изолированные worktree):
+  - **T-005-pid-fix** — `task/T-005-pid-fix-tuning-pass2`, worktree `C:\Temp\fpv-wt-pid-T005`: довести единый алгоритм до PASS (калибровка offline-модели по train-логам, multi-window validation, устранение holdout/hard-fail/improvement без ослабления порогов; кандидаты pass 2, 5R yaw совместим с порогом 560 мс).
+  - **T-006-pid-fix** — `fix/T-006-pid-fix-hid-auto-aux`, worktree `C:\Temp\fpv-wt-pid-T006`: исправить A-002 (приоритет явных переключателей/HID auto-AUX, unit-тесты, паритет).
+  - **T-003-pid-fix** — перезапущен после сбоя шлюза («продолжай»), worktree `C:\Temp\fpv-wt-pid-T003`, ветка `fix/T-003-pid-fix-max-current-zero`: в работе патч 0045 `host-hal-battery-presence` и правки `fc_betaflight.c`/`bf_host.h`/тестов.
+- checks: `git status`/`git log`, `test_pid_tuning` 163/0 PASS, `check_mojibake` OK, `git diff --check` OK, PR #297/#295 merged, `pid-fix` синхронизирован в origin и gitverse (`21e7b51`).
+- decisions: `pid-fix` — рабочая ветка; `main` не меняется; T-225/T-004 приняты; T-002-pid-fix остаётся planned до получения подтверждённых кандидатов T-005-pid-fix (включая восстановление порога 560 мс по A-001); T-006-pid-fix запущен параллельно.
+- next: собрать отчёты T-003/T-005/T-006, проверить диффы и гейты, принять/вернуть на доработку; затем T-002-pid-fix (интеграция профилей + golden + восстановление 560 мс), полные сборки/тесты/приёмка, обновление `docs/STATUS.md`/журнала.
+- refs: PR #297; PR #295; `58ae45f`; `21e7b51`; T-225-pid-fix; T-005-pid-fix; T-006-pid-fix; T-004-pid-fix; T-003-pid-fix; T-002-pid-fix; L-309
