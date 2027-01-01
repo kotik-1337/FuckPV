@@ -323,9 +323,11 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "PRESET_META index=3 id=drone_5_racing" in basic_out and
               "PRESET_META index=4 id=drone_7_racing" in basic_out,
               "T-206 headless: dynamic preset metadata/order missing")
+    # T-206: валидны race_ring и bando (индексы 0/1 не меняются); skipped=1 —
+    # WIP-каталог levels/bando_v2 без .mtlvl (T-006 добавит уровень -> count=3 skipped=0).
     chk.check("mt_app: LEVELS dir=" in basic_out and
-              "count=2 skipped=0" in basic_out,
-              "T-206 headless: levels scan count changed")
+              "count=2 skipped=1" in basic_out,
+              "T-206 headless: levels scan count changed (2 valid + 1 WIP skipped)")
     chk.check("LEVEL_I18N index=0 id=race_ring" in basic_out and
               "name_ru=Гоночное кольцо" in basic_out and
               "name_en=Race Ring" in basic_out and
