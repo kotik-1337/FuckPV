@@ -287,3 +287,27 @@
 - `hid__web_pick_device` (внутренний, `platform_hid_internal.h`): чистый выбор устройства web-ввода WebHID → Gamepad → -1; `mt_web_runtime.c` открывает выбранный индекс и сбрасывает устаревший `hp_pref_path`, поэтому статус/`input_source` показывают WebHID, а Gamepad/клавиатура остаются fallback.
 - Тесты: `test_auto_aux_additive` и проверки `hid__web_pick_device` в `tests/unit/test_platform_hid.c`; миграция `fuckpv.calibration.v1` — в `tests/unit/test_web_runtime.c`.
 - Полётный/калибровочный паритет (T-250, `fix/T-250-flight-calib-parity`): общий RC-маппинг `src/app/app_rc_map.h` (`hid_to_rc` → `stick_mode` → `rc_frame_to_fc`) используется desktop, web runtime и unit-тестами; sticky WebHID в `web/mt_web_input.js` не даёт Gamepad перебить открытый WebHID между отчётами; `mt_web_hid_info.fc_rc_us[16]` отдаёт 16 каналов на входе FC. Тесты: `test_t250_calibration_to_flight_rc` (`platform_hid_unit`: калибровка→полёт, инверсия/центр/мёртвая зона/trim, AUX1..4), `test_t250_flight_rc_map_modes` (`web_runtime_unit`); старый `fuckpv.calibration.v1` без `layout_override` проверен в `browser_e2e.js` (`legacy_profile_flight`).
+
+## T-006-pid-fix (2027-01-01): приоритет явных свитчей над auto-AUX (AUDIT A-002)
+
+- **Исправление A-002:** `hid__fill_auto_switches` и fallback `hid_merge_auto_aux`
+  (`src/platform/hid/platform_hid.c`) больше не маппят и не объединяют auto-оси/auto-кнопки
+  в AUX-каналы, занятые явными свитчами профиля. В профиле с явными свитчами
+  (`switch_count > 0`) auto-добавления заполняют только свободные AUX-каналы (учитываются
+  и ранее добавленные auto-оси); явный свитч имеет безусловный приоритет — нажатие
+  кнопок 0..3 не поднимает ARM/MODE/BEEPER в обход явного переключателя. Для профиля
+  без явных свитчей (`switch_count == 0`) прежний универсальный fallback (оси 4..7 →
+  AUX1..4, кнопки → AUX, OR/max для пар) сохранён для gamepad/WebHID/клавиатуры.
+- **ELRS-профиль (`presets/input_profile_elrs.json`):** ARM=axis4→AUX1, MODE=axis5→AUX2,
+  BEEPER=axis6→AUX3 резервируют AUX1..3; auto-ось 7 → AUX4; auto-кнопки не добавляются.
+- **Fallback при нехватке слотов:** `hid_merge_auto_aux` применяет то же резервирование,
+  поэтому при 8 явных свитчах auto-оси/кнопки не перекрывают их каналы; старый профиль
+  с ARM на button0 сохраняет ARM на AUX1, оси 5..7 → AUX2..4. Desktop и web используют
+  общий `hid__fill_auto_switches`/`hid_sample_from_raw` (паритет сохранён).
+- **Тесты:** новый `test_t250_explicit_priority_over_auto_buttons` (`platform_hid_unit`,
+  профиль ELRS: кнопки 0..23 pressed + ARM/MODE/BEEPER low ⇒ AUX1..3 low; явные high ⇒
+  AUX1..3 high; ARM low + button0 ⇒ AUX1 low); обновлены `test_auto_aux_additive` и
+  `test_t250_auto_aux_migration_and_priority` (`web_runtime_unit`) под резервирование
+  явных каналов. Проверки: `test_platform_hid` 6255 checks/0 failures,
+  `test_web_runtime` 166 PASS; полный default `ctest` headless BF-сборки — 99/99 PASS
+  (`mt_app_gl_smoke` skipped — headless без GL), golden/фикстуры не менялись.
