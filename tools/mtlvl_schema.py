@@ -1068,6 +1068,41 @@ def _collect_tex_refs_src(doc):
     return sorted(found)
 
 
+SPAWN_MAIN_START_ID = "sp_free_start"
+
+
+def order_spawns(spawns):
+    """T-008a: deterministic SPWN order.
+
+    The runtime home selection (`mt_vl_home_from_mtlvl`, web runtime) takes
+    the first freestyle spawn of SPWN, so the authored main start
+    `sp_free_start` goes first; the rest keep the canonical id order. Levels
+    without `sp_free_start` (race_ring, bando, fixtures) are unchanged.
+    """
+    items = [sp for sp in (spawns or []) if isinstance(sp, dict)]
+    return sorted(items, key=lambda sp: (
+        0 if str(sp.get("id", "")) == SPAWN_MAIN_START_ID else 1,
+        str(sp.get("id", ""))))
+
+
+def spawn_freestyle_index(spawns):
+    """T-008a: default freestyle spawn index.
+
+    Prefer the authored main start `sp_free_start` when it is a freestyle
+    spawn, otherwise fall back to the first freestyle spawn (sorted order).
+    """
+    preferred = next(
+        (i for i, sp in enumerate(spawns)
+         if sp.get("kind") == "freestyle"
+         and str(sp.get("id", "")) == SPAWN_MAIN_START_ID),
+        None)
+    if preferred is not None:
+        return preferred
+    return next(
+        (i for i, sp in enumerate(spawns) if sp.get("kind") == "freestyle"),
+        0xFFFFFFFF)
+
+
 def _source_view(doc, full_inmemory: bool = True):
     meta = doc.get("meta") if isinstance(doc.get("meta"), dict) else {}
     world = doc.get("world") if isinstance(doc.get("world"), dict) else {}
@@ -1086,7 +1121,7 @@ def _source_view(doc, full_inmemory: bool = True):
     static_geo = by_id(doc.get("static_geometry"))
     props = by_id(doc.get("props"))
     gates = by_id(doc.get("gates"))
-    spawns = by_id(doc.get("spawn_points"))
+    spawns = order_spawns(doc.get("spawn_points"))
     triggers = by_id(doc.get("triggers"))
     colliders = by_id(doc.get("colliders"))
     audios = by_id(doc.get("audio_emitters"))
@@ -1153,9 +1188,7 @@ def _source_view(doc, full_inmemory: bool = True):
             "spawn_default": next(
                 (i for i, sp in enumerate(spawns) if sp.get("kind") == "race"),
                 0xFFFFFFFF),
-            "spawn_freestyle": next(
-                (i for i, sp in enumerate(spawns) if sp.get("kind") == "freestyle"),
-                0xFFFFFFFF),
+            "spawn_freestyle": spawn_freestyle_index(spawns),
             "gate_count": len(gates),
             "checkpoint_count": len(checkpoints),
             "trigger_count": len(triggers),

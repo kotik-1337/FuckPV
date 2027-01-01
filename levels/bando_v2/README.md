@@ -109,7 +109,9 @@ PVS heightfield). Дизайн — `docs/current_research/16_levels_stage5-nemot
 
 ## Спавны, камеры, коллайдеры
 
-- 5 спавнов `SPWN` (ID/порядок сохранены): `sp_free_start` (0, 1.6, 96) yaw 0,
+- 5 спавнов `SPWN` (ID сохранены; порядок секции с T-008a: главный `sp_free_start`
+  первым, далее по `id` — `sp_east_silos`, `sp_north_avenue`, `sp_respawn`,
+  `sp_west_yard`; `INFO.spawn_freestyle = 0` → `sp_free_start`): `sp_free_start` (0, 1.6, 96) yaw 0,
   `sp_respawn` (0, 1.8, 88) yaw 0, `sp_west_yard` (-120, 1.8, 96) yaw -20,
   `sp_east_silos` (120, 1.8, 100) yaw 25, `sp_north_avenue` (6, 1.8, -86) yaw 0.
 - 16 камер приёмки (`editor_hints.camera_bookmarks`), `meta.preview_camera` —
@@ -134,9 +136,10 @@ PVS heightfield). Дизайн — `docs/current_research/16_levels_stage5-nemot
 | Коллайдеры | **286** | ≤420 |
 | Меши / `.mtlvl` | **149** / 18 120 760 Б | — |
 
-`bando_v2.mtlvl`: `content_hash=0x1971526807e29fc2`, `source_hash=0x6b80489a7ef8a815`,
-`lightmap_pages_hash=0xf231f0008a7aa717`, SHA-256
-`64bc103f4a21c7396d66f1c9d69eec264103f27a08b09fa6ef5ca68207d4a1e8`.
+`bando_v2.mtlvl`: `content_hash=0x7690011d3a9aa148`, `source_hash=0x6b80489a7ef8a815`,
+`lightmap_pages_hash=0xf231f0008a7aa717`, `file_hash=0x1c0332fdfe96d5c1`,
+`header_hash=0x7372a80cabe7e3d6`, SHA-256
+`ff2aab0963a87d6e5afb35df4735e4b8952c6a113563cb18aad06ff124b186ee`.
 `validate --asset-dir`: 0 ошибок, 1 предупреждение `V-37` (mesh-коллайдеры
 пропускаются: все 286 коллайдеров — box). `info --json`: все `checks.* = true`.
 
