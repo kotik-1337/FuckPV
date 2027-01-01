@@ -1,0 +1,259 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 168,
+    "mode": "none",
+    "output_triangles": 168,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_brick_pile.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick",
+      "source_name": "mat_brick",
+      "tint": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick_light",
+      "source_name": "mat_brick_light",
+      "tint": [
+        0.254152,
+        0.102242,
+        0.059511
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick_soot",
+      "source_name": "mat_brick_soot",
+      "tint": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete_dark",
+      "source_name": "mat_concrete_dark",
+      "tint": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_brick_pile",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          3.5,
+          0.18,
+          2.5
+        ],
+        "min": [
+          -3.5,
+          -0.05,
+          -2.5
+        ]
+      },
+      "group": "base_rubble",
+      "id": "base_rubble__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "materials": [
+        "mat_concrete_dark"
+      ],
+      "mesh_ref": "mesh://base_rubble__mat_concrete_dark.mtmesh",
+      "obj": "base_rubble__mat_concrete_dark.obj",
+      "sha256": "d1c16369ffea782920024bde0bbee90d4d5671157974f9e6369f1f58cc1d839a",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          3.1,
+          2.2,
+          2.15
+        ],
+        "min": [
+          -3.1,
+          0.55,
+          -2.15
+        ]
+      },
+      "group": "heap_brick",
+      "id": "heap_brick__mat_brick",
+      "material": "mat_brick",
+      "materials": [
+        "mat_brick"
+      ],
+      "mesh_ref": "mesh://heap_brick__mat_brick.mtmesh",
+      "obj": "heap_brick__mat_brick.obj",
+      "sha256": "a076911c0a98f6aadabc22f84399ee4b7cf33229b14eb3ca5a61a5ad2fd02d8b",
+      "triangles": 36,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          1.7,
+          1.9,
+          1.1
+        ],
+        "min": [
+          -1.7,
+          1.5,
+          -1.1
+        ]
+      },
+      "group": "heap_light",
+      "id": "heap_light__mat_brick_light",
+      "material": "mat_brick_light",
+      "materials": [
+        "mat_brick_light"
+      ],
+      "mesh_ref": "mesh://heap_light__mat_brick_light.mtmesh",
+      "obj": "heap_light__mat_brick_light.obj",
+      "sha256": "a42fa4e2902736aa926c054c91839341791a3aed7eee63ac3bd536b130bf6378",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          3.5,
+          0.55,
+          2.5
+        ],
+        "min": [
+          -3.5,
+          0.0,
+          -2.5
+        ]
+      },
+      "group": "heap_soot",
+      "id": "heap_soot__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "materials": [
+        "mat_brick_soot"
+      ],
+      "mesh_ref": "mesh://heap_soot__mat_brick_soot.mtmesh",
+      "obj": "heap_soot__mat_brick_soot.obj",
+      "sha256": "85cb604d79ac16d66e68c619a5fde1766f1c5a5eb993c9849b159c7e093c1866",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          3.399134,
+          0.34,
+          2.93352
+        ],
+        "min": [
+          -3.529754,
+          0.06,
+          -2.984678
+        ]
+      },
+      "group": "loose_bricks",
+      "id": "loose_bricks__mat_brick",
+      "material": "mat_brick",
+      "materials": [
+        "mat_brick"
+      ],
+      "mesh_ref": "mesh://loose_bricks__mat_brick.mtmesh",
+      "obj": "loose_bricks__mat_brick.obj",
+      "sha256": "3e8afaa94b025d0d7c582d7300eb7b88d745052b2f0c2e950b024ba42a863777",
+      "triangles": 96,
+      "vertex_count": 228
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_brick_pile.blend",
+    "format": ".blend",
+    "sha256": "309d32fec2f819a44305a66f7b3eec31f12e931c7479255283a6295ac4a1c90d"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

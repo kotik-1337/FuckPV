@@ -1,0 +1,151 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_heat_pipe",
+  "title": "Heat main module 30 m: 2 insulated pipes D0.5 on supports h=1.2",
+  "display_name": "Heat main module 30 m: 2 insulated pipes D0.5 on supports h=1.2",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "x -15..15 along X, z -0.95..0.95; repeat every 30 m"
+  },
+  "tris": 1344,
+  "part_count": 5,
+  "parts": [
+    "pipes_insulated",
+    "insulation_bands",
+    "supports",
+    "footings",
+    "valves"
+  ],
+  "part_info": [
+    {
+      "group": "pipes_insulated",
+      "part_id": "pipes_insulated__mat_metal_light",
+      "material": "mat_metal_light",
+      "material_key": "mat_metal_light",
+      "triangles": 64,
+      "collider_hint": false
+    },
+    {
+      "group": "insulation_bands",
+      "part_id": "insulation_bands__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 576,
+      "collider_hint": false
+    },
+    {
+      "group": "supports",
+      "part_id": "supports__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 528,
+      "collider_hint": false
+    },
+    {
+      "group": "footings",
+      "part_id": "footings__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 132,
+      "collider_hint": false
+    },
+    {
+      "group": "valves",
+      "part_id": "valves__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 44,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_light": {
+      "hex": "#8b9296",
+      "rgb": [
+        0.258183,
+        0.287441,
+        0.304987
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -15.25,
+    0.0,
+    -0.95
+  ],
+  "aabb_max": [
+    15.43,
+    2.2,
+    0.95
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.75,
+        0.0
+      ],
+      "half_extents": [
+        15.0,
+        0.75,
+        0.85
+      ],
+      "note": "heat main (approx)"
+    }
+  ],
+  "placement": {
+    "module_length_m": 30.0,
+    "repeat_for_120m": 4,
+    "height_m": 1.45,
+    "pipe_d_m": 0.5
+  },
+  "notes": "One long box collider; repeat 4x to get 120 m."
+}

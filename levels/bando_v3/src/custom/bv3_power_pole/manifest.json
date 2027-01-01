@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 280,
+    "mode": "none",
+    "output_triangles": 280,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_power_pole.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_light",
+      "source_name": "mat_metal_light",
+      "tint": [
+        0.258183,
+        0.287441,
+        0.304987
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_power_pole",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.16,
+          17.299999,
+          3.1
+        ],
+        "min": [
+          -0.16,
+          14.0,
+          -3.1
+        ]
+      },
+      "group": "crossarms",
+      "id": "crossarms__mat_metal_light",
+      "material": "mat_metal_light",
+      "materials": [
+        "mat_metal_light"
+      ],
+      "mesh_ref": "mesh://crossarms__mat_metal_light.mtmesh",
+      "obj": "crossarms__mat_metal_light.obj",
+      "sha256": "4ad80062275191f12e9250d335b0bd6fbc7873ebb7dfb0b3ed58bc329b702e65",
+      "triangles": 96,
+      "vertex_count": 196
+    },
+    {
+      "aabb": {
+        "max": [
+          0.9,
+          0.8,
+          0.9
+        ],
+        "min": [
+          -0.9,
+          0.0,
+          -0.9
+        ]
+      },
+      "group": "foundation",
+      "id": "foundation__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://foundation__mat_concrete.mtmesh",
+      "obj": "foundation__mat_concrete.obj",
+      "sha256": "ee2a7f9237c0da1a3306058c07f27c1e6ba76615c7c9f75e21965af9b42bf901",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          0.103923,
+          16.780001,
+          2.92
+        ],
+        "min": [
+          -0.103923,
+          13.65,
+          -2.92
+        ]
+      },
+      "group": "insulators",
+      "id": "insulators__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://insulators__mat_metal_dark.mtmesh",
+      "obj": "insulators__mat_metal_dark.obj",
+      "sha256": "a6dd0e1f711660a74461241ebd2f93b62dfe0a330482b937ee163bed091ddc2f",
+      "triangles": 120,
+      "vertex_count": 314
+    },
+    {
+      "aabb": {
+        "max": [
+          0.34,
+          19.5,
+          0.34
+        ],
+        "min": [
+          -0.34,
+          0.8,
+          -0.34
+        ]
+      },
+      "group": "pole",
+      "id": "pole__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://pole__mat_metal.mtmesh",
+      "obj": "pole__mat_metal.obj",
+      "sha256": "42507700a557524dabfe203784a0f1e97cfe12fe4d7df066edf3918d3cba6349",
+      "triangles": 52,
+      "vertex_count": 120
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_power_pole.blend",
+    "format": ".blend",
+    "sha256": "d0d7406c5efca50621ff90313201d545c0b20af75b09d2e227f7aacf01701dd2"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

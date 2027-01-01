@@ -1,0 +1,429 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 2514,
+    "mode": "none",
+    "output_triangles": 2514,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_watchtower.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 2.8,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_beacon_red",
+      "source_name": "mat_beacon_red",
+      "tint": [
+        1.0,
+        0.102242,
+        0.068478
+      ],
+      "variant_hint": "emissive"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_glass_dark",
+      "source_name": "mat_glass_dark",
+      "tint": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_green",
+      "source_name": "mat_paint_green",
+      "tint": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_sign_dark",
+      "source_name": "mat_sign_dark",
+      "tint": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_red",
+      "source_name": "mat_sign_red",
+      "tint": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 2.0,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sodium_lamp",
+      "source_name": "mat_sodium_lamp",
+      "tint": [
+        1.0,
+        0.456411,
+        0.102242
+      ],
+      "variant_hint": "emissive"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_grey",
+      "source_name": "mat_wood_grey",
+      "tint": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_watchtower",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.17,
+          19.15,
+          0.52
+        ],
+        "min": [
+          -0.17,
+          18.809999,
+          0.18
+        ]
+      },
+      "group": "beacon",
+      "id": "beacon__mat_beacon_red",
+      "material": "mat_beacon_red",
+      "materials": [
+        "mat_beacon_red"
+      ],
+      "mesh_ref": "mesh://beacon__mat_beacon_red.mtmesh",
+      "obj": "beacon__mat_beacon_red.obj",
+      "sha256": "5f247ed6b42c5cdbf19137edb5606d4682ab12ac07b2d8f5dcefd182afbd77a6",
+      "triangles": 48,
+      "vertex_count": 144
+    },
+    {
+      "aabb": {
+        "max": [
+          1.45,
+          18.52,
+          1.8
+        ],
+        "min": [
+          -1.45,
+          16.16,
+          -1.1
+        ]
+      },
+      "group": "booth",
+      "id": "booth__mat_paint_green",
+      "material": "mat_paint_green",
+      "materials": [
+        "mat_paint_green"
+      ],
+      "mesh_ref": "mesh://booth__mat_paint_green.mtmesh",
+      "obj": "booth__mat_paint_green.obj",
+      "sha256": "b9cddacd94ce77e700077d3f768573b78c4c7f2776b5987d0d2d25cebf290df7",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          1.28,
+          18.15,
+          0.95
+        ],
+        "min": [
+          -1.28,
+          17.549999,
+          -0.93
+        ]
+      },
+      "group": "booth_glass",
+      "id": "booth_glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "materials": [
+        "mat_glass_dark"
+      ],
+      "mesh_ref": "mesh://booth_glass__mat_glass_dark.mtmesh",
+      "obj": "booth_glass__mat_glass_dark.obj",
+      "sha256": "2fd8b4c48bc9d062d232f5eb158da7dd9c64a2765dbaf276086eacb3095d9f88",
+      "triangles": 36,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          2.12,
+          0.5,
+          2.12
+        ],
+        "min": [
+          -2.12,
+          0.0,
+          -2.12
+        ]
+      },
+      "group": "leg_bases",
+      "id": "leg_bases__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://leg_bases__mat_concrete.mtmesh",
+      "obj": "leg_bases__mat_concrete.obj",
+      "sha256": "2fce617397622b9106aa185d689fa3a07c5194259a1bbc3559f61321470597da",
+      "triangles": 48,
+      "vertex_count": 96
+    },
+    {
+      "aabb": {
+        "max": [
+          1.94112,
+          16.7885,
+          1.856015
+        ],
+        "min": [
+          1.515727,
+          16.259352,
+          1.600832
+        ]
+      },
+      "group": "search_lens",
+      "id": "search_lens__mat_sodium_lamp",
+      "material": "mat_sodium_lamp",
+      "materials": [
+        "mat_sodium_lamp"
+      ],
+      "mesh_ref": "mesh://search_lens__mat_sodium_lamp.mtmesh",
+      "obj": "search_lens__mat_sodium_lamp.obj",
+      "sha256": "9a9a0fbdbb192f33c72b82750b008ae5ccd0a76dbe725d85790bedbd8559b0d9",
+      "triangles": 2,
+      "vertex_count": 6
+    },
+    {
+      "aabb": {
+        "max": [
+          1.0,
+          2.61,
+          -1.94
+        ],
+        "min": [
+          -1.0,
+          2.19,
+          -2.0
+        ]
+      },
+      "group": "sign_panels",
+      "id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "materials": [
+        "mat_sign_dark"
+      ],
+      "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
+      "obj": "sign_panels__mat_sign_dark.obj",
+      "sha256": "9250957165e3ede67c1509607672c07a342290d0f0a905814739379d0c2f1d9c",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          0.86,
+          2.477046,
+          -2.027248
+        ],
+        "min": [
+          -0.86,
+          2.322954,
+          -2.032752
+        ]
+      },
+      "group": "signs_red",
+      "id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "materials": [
+        "mat_sign_red"
+      ],
+      "mesh_ref": "mesh://signs_red__mat_sign_red.mtmesh",
+      "obj": "signs_red__mat_sign_red.obj",
+      "sha256": "61deb36526aa631183983e7455f4fb36f1e6a13f38df0358ea5492c9cb0de9a1",
+      "triangles": 848,
+      "vertex_count": 1722
+    },
+    {
+      "aabb": {
+        "max": [
+          2.1,
+          16.16,
+          2.1
+        ],
+        "min": [
+          -2.1,
+          16.0,
+          -2.1
+        ]
+      },
+      "group": "tower_deck",
+      "id": "tower_deck__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "materials": [
+        "mat_wood_grey"
+      ],
+      "mesh_ref": "mesh://tower_deck__mat_wood_grey.mtmesh",
+      "obj": "tower_deck__mat_wood_grey.obj",
+      "sha256": "1e60c22041db333e014c7c9c06b7451d2e98db811a3422e910ed850e38d5970a",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          2.08,
+          18.85,
+          2.08
+        ],
+        "min": [
+          -2.08,
+          0.4,
+          -2.155
+        ]
+      },
+      "group": "tower_structure",
+      "id": "tower_structure__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://tower_structure__mat_metal.mtmesh",
+      "obj": "tower_structure__mat_metal.obj",
+      "sha256": "430ed9770437ac480c03b961e00a72390add589b3053c96371cfb741d1df2eca",
+      "triangles": 1484,
+      "vertex_count": 3212
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_watchtower.blend",
+    "format": ".blend",
+    "sha256": "7240da94f7b2439f2214006742e1d034a32a11b191e21053368ada14682be775"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

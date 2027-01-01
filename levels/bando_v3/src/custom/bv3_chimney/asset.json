@@ -1,0 +1,213 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_chimney",
+  "title": "Brick chimney 45 m (D3.2->2.0), bands, platform, beacon",
+  "display_name": "Brick chimney 45 m (D3.2->2.0), bands, platform, beacon",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x=z=0"
+  },
+  "tris": 1748,
+  "part_count": 7,
+  "parts": [
+    "shaft_brick",
+    "shaft_soot",
+    "shaft_bands",
+    "base",
+    "metal",
+    "rust",
+    "beacon"
+  ],
+  "part_info": [
+    {
+      "group": "shaft_brick",
+      "part_id": "shaft_brick__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 468,
+      "collider_hint": false
+    },
+    {
+      "group": "shaft_soot",
+      "part_id": "shaft_soot__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "material_key": "mat_brick_soot",
+      "triangles": 100,
+      "collider_hint": false
+    },
+    {
+      "group": "shaft_bands",
+      "part_id": "shaft_bands__mat_plain_white",
+      "material": "mat_plain_white",
+      "material_key": "mat_plain_white",
+      "triangles": 180,
+      "collider_hint": false
+    },
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 928,
+      "collider_hint": false
+    },
+    {
+      "group": "rust",
+      "part_id": "rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "beacon",
+      "part_id": "beacon__mat_beacon_red",
+      "material": "mat_beacon_red",
+      "material_key": "mat_beacon_red",
+      "triangles": 48,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_beacon_red": {
+      "hex": "#ff5a4a",
+      "rgb": [
+        1.0,
+        0.102242,
+        0.068478
+      ],
+      "variant": "emissive",
+      "emissive": 2.8
+    },
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_soot": {
+      "hex": "#6e4334",
+      "rgb": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_plain_white": {
+      "hex": "#c9c6b8",
+      "rgb": [
+        0.584078,
+        0.564712,
+        0.47932
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    }
+  },
+  "aabb_min": [
+    -2.75,
+    0.0,
+    -2.75
+  ],
+  "aabb_max": [
+    2.75,
+    47.77,
+    2.75
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        23.0,
+        0.0
+      ],
+      "half_extents": [
+        1.7,
+        23.0,
+        1.7
+      ],
+      "note": "chimney shaft (box approx)"
+    },
+    {
+      "center": [
+        0.0,
+        0.6,
+        0.0
+      ],
+      "half_extents": [
+        2.75,
+        0.6,
+        2.75
+      ],
+      "note": "chimney base"
+    }
+  ],
+  "placement": {
+    "height_m": 45.0,
+    "diameter_base_m": 3.2,
+    "diameter_top_m": 2.0,
+    "platform_y": 30.0,
+    "beacon_y": 47.55
+  },
+  "notes": "Single collider box approximates the shaft for power loop R>=6 m."
+}

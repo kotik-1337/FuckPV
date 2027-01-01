@@ -1,0 +1,84 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_beam_stack",
+  "title": "Steel Beam Stack",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/props/steel-beam-stack/",
+  "source_files_api": "https://grab3d.com/api/v1/models/steel-beam-stack.json",
+  "download_url": "https://grab3d.com/dl/steel-beam-stack/steel-beam-stack.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "steel-beam-stack",
+  "source_sha256": "ed6bcfe968c9178db50048817495faff70f66f72abc23d3eb68af69e1c4c342b",
+  "source_md5": "d936721e62ab3a2bb4503dbdf18746c3",
+  "raw_triangles": 11268,
+  "raw_dimensions_m": [
+    4.043,
+    1.2,
+    0.94
+  ],
+  "target_triangles": 1400,
+  "final_triangles": 1400,
+  "vertex_count": 4200,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1400,
+    "before": 11268,
+    "after": 1400,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1400 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z05",
+    "Z13"
+  ],
+  "usage": "Stack of steel I-beams.",
+  "parts": [
+    {
+      "part": "steel-beam-stack_body_pbr",
+      "material": "steel-beam-stack_body_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_beam_stack/g3d_beam_stack.obj",
+      "file": "levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh",
+      "triangles": 1400,
+      "vertices": 4200,
+      "aabb_min": [
+        -2.021566,
+        0.0,
+        -0.596775
+      ],
+      "aabb_max": [
+        2.021566,
+        0.93462,
+        0.596775
+      ]
+    }
+  ],
+  "material_textures": {
+    "steel-beam-stack_body_pbr": "g3d_beam_stack__steel-beam-stack_body_pbr.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_beam_stack__steel-beam-stack_body_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "steel-beam-stack_body_pbr"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_beam_stack/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

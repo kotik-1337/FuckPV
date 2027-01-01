@@ -1,0 +1,326 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_guard_booth",
+  "title": "Guard booth 3x3x2.8 with window, door, signs",
+  "display_name": "Guard booth 3x3x2.8 with window, door, signs",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x=z=0; door/window on +Z"
+  },
+  "tris": 764,
+  "part_count": 9,
+  "parts": [
+    "walls",
+    "plinth",
+    "roof",
+    "windows",
+    "door",
+    "metal",
+    "sign_panels",
+    "signs_white",
+    "signs_red"
+  ],
+  "part_info": [
+    {
+      "group": "walls",
+      "part_id": "walls__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "plinth",
+      "part_id": "plinth__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "windows",
+      "part_id": "windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "door",
+      "part_id": "door__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 136,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 412,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.7,
+    -0.05,
+    -1.7
+  ],
+  "aabb_max": [
+    1.7,
+    3.45,
+    2.55
+  ],
+  "colliders": [
+    {
+      "center": [
+        -1.425,
+        1.3,
+        1.5
+      ],
+      "half_extents": [
+        0.075,
+        1.3,
+        0.09
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -0.85,
+        2.325,
+        1.5
+      ],
+      "half_extents": [
+        0.5,
+        0.275,
+        0.09
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.575,
+        1.3,
+        1.5
+      ],
+      "half_extents": [
+        0.925,
+        1.3,
+        0.09
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        1.3,
+        -1.5
+      ],
+      "half_extents": [
+        1.5,
+        1.3,
+        0.09
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -1.5,
+        1.3,
+        0.0
+      ],
+      "half_extents": [
+        0.09,
+        1.3,
+        1.5
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        1.5,
+        1.3,
+        0.0
+      ],
+      "half_extents": [
+        0.09,
+        1.3,
+        1.5
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        2.7,
+        0.0
+      ],
+      "half_extents": [
+        1.7,
+        0.1,
+        1.7
+      ],
+      "note": "booth roof"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      3.0,
+      2.8,
+      3.0
+    ],
+    "door": [
+      -0.85,
+      0.0,
+      1.5
+    ],
+    "window": [
+      0.68,
+      1.6,
+      1.5
+    ]
+  },
+  "notes": "Hollow shell with flyable door 1.0x2.05; walls/roof colliders."
+}

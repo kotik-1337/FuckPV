@@ -1,0 +1,114 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_hanging_lamp",
+  "title": "Hanging Industrial Lamp",
+  "author": "Kuutti Siitonen",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/hanging_industrial_lamp",
+  "source_files_api": "https://api.polyhaven.com/files/hanging_industrial_lamp",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "hanging_industrial_lamp",
+  "source_sha256": "97e31aac7c350bc40294e78f39f66d5aa998ac2703be1d09b5dab9ae7027876f",
+  "source_md5": "59baa7ef17a7696ac26bc5bd70fbb3df",
+  "raw_triangles": 9530,
+  "raw_dimensions_m": [
+    0.5496,
+    0.5496,
+    1.3554
+  ],
+  "target_triangles": 800,
+  "final_triangles": 800,
+  "vertex_count": 2400,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 800,
+    "before": 9530,
+    "after": 800,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~800 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z03",
+    "Z02"
+  ],
+  "usage": "Hanging industrial lamp L08.",
+  "parts": [
+    {
+      "part": "hanging_industrial_lamp",
+      "material": "hanging_industrial_lamp",
+      "obj": "levels/bando_v2/src/cc0/ph_hanging_lamp/ph_hanging_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh",
+      "triangles": 595,
+      "vertices": 1785,
+      "aabb_min": [
+        -0.281614,
+        0.007772,
+        -0.291185
+      ],
+      "aabb_max": [
+        0.281614,
+        1.351124,
+        0.291185
+      ]
+    },
+    {
+      "part": "hanging_industrial_lamp_glass",
+      "material": "hanging_industrial_lamp_glass",
+      "obj": "levels/bando_v2/src/cc0/ph_hanging_lamp/ph_hanging_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh",
+      "triangles": 205,
+      "vertices": 615,
+      "aabb_min": [
+        -0.260569,
+        0.0,
+        -0.264514
+      ],
+      "aabb_max": [
+        0.260569,
+        0.313955,
+        0.254163
+      ]
+    }
+  ],
+  "material_textures": {
+    "hanging_industrial_lamp": "ph_hanging_lamp__hanging_industrial_lamp.png",
+    "hanging_industrial_lamp_glass": "ph_hanging_lamp__hanging_industrial_lamp_glass.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_hanging_lamp__hanging_industrial_lamp.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "hanging_industrial_lamp"
+      ]
+    },
+    {
+      "file": "ph_hanging_lamp__hanging_industrial_lamp_glass.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "hanging_industrial_lamp_glass"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_hanging_lamp/convert.py --download",
+  "origin_note": null
+}

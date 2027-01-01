@@ -1,0 +1,329 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_fence_gate",
+  "title": "Service gate 7 m in wooden fence with brick pillars and signs",
+  "display_name": "Service gate 7 m in wooden fence with brick pillars and signs",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "gate opening centred x -3.5..3.5, z=0; pillars at x=+-3.8"
+  },
+  "tris": 3352,
+  "part_count": 11,
+  "parts": [
+    "pillars",
+    "pillar_caps",
+    "gate_wood",
+    "gate_wood_grey",
+    "gate_frame",
+    "gate_rust",
+    "top_rail",
+    "sign_panels",
+    "signs_white",
+    "signs_yellow",
+    "signs_red"
+  ],
+  "part_info": [
+    {
+      "group": "pillars",
+      "part_id": "pillars__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "pillar_caps",
+      "part_id": "pillar_caps__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_wood",
+      "part_id": "gate_wood__mat_wood_fence",
+      "material": "mat_wood_fence",
+      "material_key": "mat_wood_fence",
+      "triangles": 192,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_wood_grey",
+      "part_id": "gate_wood_grey__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 192,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_frame",
+      "part_id": "gate_frame__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_rust",
+      "part_id": "gate_rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "top_rail",
+      "part_id": "top_rail__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 280,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 784,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 1676,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_soot": {
+      "hex": "#6e4334",
+      "rgb": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_fence": {
+      "hex": "#6b5a45",
+      "rgb": [
+        0.147027,
+        0.102242,
+        0.059511
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -4.18,
+    0.0,
+    -3.4
+  ],
+  "aabb_max": [
+    4.25,
+    6.5,
+    0.38
+  ],
+  "colliders": [
+    {
+      "center": [
+        -3.8,
+        3.25,
+        0.0
+      ],
+      "half_extents": [
+        0.3,
+        3.25,
+        0.3
+      ],
+      "note": "fence gate pillar"
+    },
+    {
+      "center": [
+        3.8,
+        3.25,
+        0.0
+      ],
+      "half_extents": [
+        0.3,
+        3.25,
+        0.3
+      ],
+      "note": "fence gate pillar"
+    },
+    {
+      "center": [
+        -1.78,
+        1.9,
+        0.0
+      ],
+      "half_extents": [
+        1.72,
+        1.9,
+        0.1
+      ],
+      "note": "closed gate leaf"
+    },
+    {
+      "center": [
+        3.45,
+        1.9,
+        -1.72
+      ],
+      "half_extents": [
+        0.1,
+        1.9,
+        1.7
+      ],
+      "note": "open gate leaf"
+    }
+  ],
+  "placement": {
+    "opening_m": 7.0,
+    "gate_height_m": 3.6,
+    "pillar_height_m": 6.5,
+    "closed_leaf": {
+      "x": [
+        -3.5,
+        -0.05
+      ]
+    },
+    "open_leaf": {
+      "x": [
+        3.4,
+        3.5
+      ],
+      "z": [
+        -3.4,
+        -0.05
+      ]
+    }
+  },
+  "notes": "Left leaf closed; right leaf open inward (-Z), leaving a 3.5 m passable half. Colliders per pillar and leaf."
+}

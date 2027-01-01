@@ -1,0 +1,84 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_barrel",
+  "title": "Barrel_01",
+  "author": "Jorge Camacho",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/Barrel_01",
+  "source_files_api": "https://api.polyhaven.com/files/Barrel_01",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/Barrel_01/Barrel_01_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "Barrel_01",
+  "source_sha256": "e084945dedd6a3379c6f3e97842cac89df7169797707e123a5e5b42c135d6888",
+  "source_md5": "45c109401126ea3e5df2fe2c6b6f6d39",
+  "raw_triangles": 2682,
+  "raw_dimensions_m": [
+    0.563,
+    0.563,
+    0.88
+  ],
+  "target_triangles": 700,
+  "final_triangles": 699,
+  "vertex_count": 2097,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 700,
+    "before": 2682,
+    "after": 699,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~700 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01",
+    "Z07"
+  ],
+  "usage": "Rusty red barrel.",
+  "parts": [
+    {
+      "part": "barrel_01",
+      "material": "barrel_01",
+      "obj": "levels/bando_v2/src/cc0/ph_barrel/ph_barrel.obj",
+      "file": "levels/bando_v2/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh",
+      "triangles": 699,
+      "vertices": 2097,
+      "aabb_min": [
+        -0.282268,
+        0.0,
+        -0.281896
+      ],
+      "aabb_max": [
+        0.282148,
+        0.881868,
+        0.281896
+      ]
+    }
+  ],
+  "material_textures": {
+    "barrel_01": "ph_barrel__barrel_01.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_barrel__barrel_01.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_barrel/ph_barrel__barrel_01.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "barrel_01"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_barrel/convert.py --download",
+  "origin_note": null
+}

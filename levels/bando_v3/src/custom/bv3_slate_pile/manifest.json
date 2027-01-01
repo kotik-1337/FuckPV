@@ -1,0 +1,156 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 144,
+    "mode": "none",
+    "output_triangles": 144,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_slate_pile.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_slate",
+      "source_name": "mat_slate",
+      "tint": [
+        0.14996,
+        0.171441,
+        0.177888
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_slate_pile",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          2.05,
+          1.073189,
+          1.224649
+        ],
+        "min": [
+          -1.833834,
+          0.026811,
+          -0.958467
+        ]
+      },
+      "group": "sheet_edges",
+      "id": "sheet_edges__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://sheet_edges__mat_roof_rust.mtmesh",
+      "obj": "sheet_edges__mat_roof_rust.obj",
+      "sha256": "211ff46e34aa6c1f870b678a38843697d4c10dc3f5ca616d7c9344b2b84fd42f",
+      "triangles": 36,
+      "vertex_count": 86
+    },
+    {
+      "aabb": {
+        "max": [
+          1.834619,
+          0.8,
+          1.516854
+        ],
+        "min": [
+          -1.900535,
+          0.02,
+          -1.32411
+        ]
+      },
+      "group": "slate_sheets",
+      "id": "slate_sheets__mat_slate",
+      "material": "mat_slate",
+      "materials": [
+        "mat_slate"
+      ],
+      "mesh_ref": "mesh://slate_sheets__mat_slate.mtmesh",
+      "obj": "slate_sheets__mat_slate.obj",
+      "sha256": "3c1f2badd5b1bda0ed78530b63738e5d27078676ad30ab6c2c95327fd9e75c80",
+      "triangles": 108,
+      "vertex_count": 236
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_slate_pile.blend",
+    "format": ".blend",
+    "sha256": "843a587a1d90943609aa41507d4337a79b53ed0b6d6a901fcd3dfcd6683d429c"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

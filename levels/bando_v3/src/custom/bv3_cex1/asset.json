@@ -1,0 +1,1731 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_cex1",
+  "title": "Main production hall CEX No.1 120x72x24 with interior",
+  "display_name": "Main production hall CEX No.1 120x72x24 with interior",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x=-60..60, z=-36..36; local -Z = north (bays z -36..-12, -12..12, 12..36)"
+  },
+  "tris": 19568,
+  "part_count": 35,
+  "parts": [
+    "walls",
+    "plinth",
+    "floor",
+    "columns",
+    "roof",
+    "roof_cap",
+    "roof_frames",
+    "roof_glass",
+    "roof_debris",
+    "trusses",
+    "crane_beams",
+    "cranes",
+    "crane_metal",
+    "mezzanine",
+    "mezzanine_wall",
+    "mezzanine_railing",
+    "gallery",
+    "gallery_railing",
+    "stairs",
+    "gate_frames",
+    "gate_leaves",
+    "doors",
+    "windows",
+    "window_mullions",
+    "machines",
+    "machines_paint",
+    "furniture",
+    "lamps_metal",
+    "lamps_lens",
+    "gate_lamps",
+    "sign_panels",
+    "signs_white",
+    "signs_yellow",
+    "signs_red",
+    "signs_lit"
+  ],
+  "part_info": [
+    {
+      "group": "walls",
+      "part_id": "walls__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 408,
+      "collider_hint": false
+    },
+    {
+      "group": "plinth",
+      "part_id": "plinth__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "material_key": "mat_brick_soot",
+      "triangles": 120,
+      "collider_hint": false
+    },
+    {
+      "group": "floor",
+      "part_id": "floor__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "columns",
+      "part_id": "columns__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 528,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 168,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_cap",
+      "part_id": "roof_cap__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_frames",
+      "part_id": "roof_frames__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 1704,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_glass",
+      "part_id": "roof_glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 120,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_debris",
+      "part_id": "roof_debris__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 144,
+      "collider_hint": false
+    },
+    {
+      "group": "trusses",
+      "part_id": "trusses__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 1584,
+      "collider_hint": false
+    },
+    {
+      "group": "crane_beams",
+      "part_id": "crane_beams__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "cranes",
+      "part_id": "cranes__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "material_key": "mat_paint_yellow",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "crane_metal",
+      "part_id": "crane_metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 160,
+      "collider_hint": false
+    },
+    {
+      "group": "mezzanine",
+      "part_id": "mezzanine__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "mezzanine_wall",
+      "part_id": "mezzanine_wall__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 108,
+      "collider_hint": false
+    },
+    {
+      "group": "mezzanine_railing",
+      "part_id": "mezzanine_railing__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 636,
+      "collider_hint": false
+    },
+    {
+      "group": "gallery",
+      "part_id": "gallery__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "gallery_railing",
+      "part_id": "gallery_railing__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 636,
+      "collider_hint": false
+    },
+    {
+      "group": "stairs",
+      "part_id": "stairs__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 576,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_frames",
+      "part_id": "gate_frames__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 144,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_leaves",
+      "part_id": "gate_leaves__mat_corr_rust",
+      "material": "mat_corr_rust",
+      "material_key": "mat_corr_rust",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "doors",
+      "part_id": "doors__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "windows",
+      "part_id": "windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "window_mullions",
+      "part_id": "window_mullions__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 504,
+      "collider_hint": false
+    },
+    {
+      "group": "machines",
+      "part_id": "machines__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "machines_paint",
+      "part_id": "machines_paint__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "furniture",
+      "part_id": "furniture__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "lamps_metal",
+      "part_id": "lamps_metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 568,
+      "collider_hint": false
+    },
+    {
+      "group": "lamps_lens",
+      "part_id": "lamps_lens__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "material_key": "mat_cold_lamp",
+      "triangles": 156,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_lamps",
+      "part_id": "gate_lamps__mat_sodium_lamp",
+      "material": "mat_sodium_lamp",
+      "material_key": "mat_sodium_lamp",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 204,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 2780,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 3276,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 3936,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_lit",
+      "part_id": "signs_lit__mat_sign_white_lit",
+      "material": "mat_sign_white_lit",
+      "material_key": "mat_sign_white_lit",
+      "triangles": 568,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick_soot": {
+      "hex": "#6e4334",
+      "rgb": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_cold_lamp": {
+      "hex": "#cfe0ea",
+      "rgb": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant": "emissive",
+      "emissive": 1.7
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_light": {
+      "hex": "#a09f97",
+      "rgb": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_corr_rust": {
+      "hex": "#6c4b37",
+      "rgb": [
+        0.14996,
+        0.07036,
+        0.038204
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_light": {
+      "hex": "#8b9296",
+      "rgb": [
+        0.258183,
+        0.287441,
+        0.304987
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_yellow": {
+      "hex": "#b9a45a",
+      "rgb": [
+        0.48515,
+        0.371238,
+        0.102242
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white_lit": {
+      "hex": "#e6e0cd",
+      "rgb": [
+        0.791298,
+        0.745404,
+        0.610496
+      ],
+      "variant": "emissive",
+      "emissive": 0.95
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sodium_lamp": {
+      "hex": "#ffb45a",
+      "rgb": [
+        1.0,
+        0.456411,
+        0.102242
+      ],
+      "variant": "emissive",
+      "emissive": 2.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -64.1,
+    -0.3,
+    -38.9
+  ],
+  "aabb_max": [
+    64.1,
+    23.7,
+    39.3
+  ],
+  "colliders": [
+    {
+      "center": [
+        -60.0,
+        7.0,
+        -30.55
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        5.45
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -60.0,
+        8.05,
+        -24.0
+      ],
+      "half_extents": [
+        0.25,
+        5.95,
+        1.1
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        -13.45
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        9.45
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -60.0,
+        10.0,
+        0.0
+      ],
+      "half_extents": [
+        0.25,
+        4.0,
+        4.0
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        20.0
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        16.0
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        -20.0
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        16.0
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        60.0,
+        10.0,
+        0.0
+      ],
+      "half_extents": [
+        0.25,
+        4.0,
+        4.0
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        13.45
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        9.45
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        60.0,
+        8.05,
+        24.0
+      ],
+      "half_extents": [
+        0.25,
+        5.95,
+        1.1
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        30.55
+      ],
+      "half_extents": [
+        0.25,
+        7.0,
+        5.45
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -31.5,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        28.5,
+        7.0,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        9.5,
+        36.0
+      ],
+      "half_extents": [
+        3.0,
+        4.5,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        31.5,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        28.5,
+        7.0,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -31.5,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        28.5,
+        7.0,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        9.5,
+        -36.0
+      ],
+      "half_extents": [
+        3.0,
+        4.5,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        31.5,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        28.5,
+        7.0,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -60.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -48.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -48.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -48.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -48.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -36.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -36.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -36.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -36.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -24.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -24.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -24.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -24.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -12.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -12.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -12.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -12.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        0.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        0.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        0.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        0.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        12.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        12.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        12.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        12.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        24.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        24.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        24.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        24.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        36.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        36.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        36.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        36.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        48.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        48.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        48.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        48.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        -36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        -12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        12.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        60.0,
+        7.0,
+        36.0
+      ],
+      "half_extents": [
+        0.3,
+        7.0,
+        0.3
+      ],
+      "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        0.0,
+        9.5,
+        -12.0
+      ],
+      "half_extents": [
+        60.0,
+        0.35,
+        0.3
+      ],
+      "note": "crane runway"
+    },
+    {
+      "center": [
+        0.0,
+        9.5,
+        12.0
+      ],
+      "half_extents": [
+        60.0,
+        0.35,
+        0.3
+      ],
+      "note": "crane runway"
+    },
+    {
+      "center": [
+        -28.0,
+        10.4,
+        0.0
+      ],
+      "half_extents": [
+        0.55,
+        0.5,
+        12.0
+      ],
+      "note": "crane bridge 1"
+    },
+    {
+      "center": [
+        24.0,
+        10.4,
+        0.0
+      ],
+      "half_extents": [
+        0.55,
+        0.5,
+        12.0
+      ],
+      "note": "crane bridge 2"
+    },
+    {
+      "center": [
+        0.0,
+        6.925,
+        -31.875
+      ],
+      "half_extents": [
+        59.75,
+        0.2,
+        3.875
+      ],
+      "note": "mezzanine slab"
+    },
+    {
+      "center": [
+        -51.175,
+        3.4,
+        -28.0
+      ],
+      "half_extents": [
+        8.575,
+        3.4,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -42.0,
+        4.45,
+        -28.0
+      ],
+      "half_extents": [
+        0.6,
+        2.35,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -21.0,
+        3.4,
+        -28.0
+      ],
+      "half_extents": [
+        20.4,
+        3.4,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        4.45,
+        -28.0
+      ],
+      "half_extents": [
+        0.6,
+        2.35,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        21.0,
+        3.4,
+        -28.0
+      ],
+      "half_extents": [
+        20.4,
+        3.4,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        42.0,
+        4.45,
+        -28.0
+      ],
+      "half_extents": [
+        0.6,
+        2.35,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        51.175,
+        3.4,
+        -28.0
+      ],
+      "half_extents": [
+        8.575,
+        3.4,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -24.0,
+        3.4,
+        -31.875
+      ],
+      "half_extents": [
+        0.11,
+        3.4,
+        3.875
+      ],
+      "note": "room partition"
+    },
+    {
+      "center": [
+        24.0,
+        3.4,
+        -31.875
+      ],
+      "half_extents": [
+        0.11,
+        3.4,
+        3.875
+      ],
+      "note": "room partition"
+    },
+    {
+      "center": [
+        -36.0,
+        3.5,
+        -23.0
+      ],
+      "half_extents": [
+        0.8,
+        3.5,
+        5.0
+      ],
+      "note": "mezzanine stair 1 (approx)"
+    },
+    {
+      "center": [
+        24.0,
+        3.5,
+        -23.0
+      ],
+      "half_extents": [
+        0.8,
+        3.5,
+        5.0
+      ],
+      "note": "mezzanine stair 2 (approx)"
+    },
+    {
+      "center": [
+        0.0,
+        3.925,
+        34.5
+      ],
+      "half_extents": [
+        59.75,
+        0.2,
+        1.25
+      ],
+      "note": "south gallery slab"
+    },
+    {
+      "center": [
+        48.0,
+        2.0,
+        28.6
+      ],
+      "half_extents": [
+        0.8,
+        2.0,
+        4.7
+      ],
+      "note": "gallery stair (approx)"
+    },
+    {
+      "center": [
+        -30.0,
+        1.15,
+        -20.0
+      ],
+      "half_extents": [
+        2.0,
+        1.15,
+        0.75
+      ],
+      "note": "machine base"
+    },
+    {
+      "center": [
+        0.0,
+        1.15,
+        -20.0
+      ],
+      "half_extents": [
+        2.0,
+        1.15,
+        0.75
+      ],
+      "note": "machine base"
+    },
+    {
+      "center": [
+        30.0,
+        1.15,
+        -20.0
+      ],
+      "half_extents": [
+        2.0,
+        1.15,
+        0.75
+      ],
+      "note": "machine base"
+    },
+    {
+      "center": [
+        30.0,
+        1.15,
+        20.0
+      ],
+      "half_extents": [
+        2.0,
+        1.15,
+        0.75
+      ],
+      "note": "machine base"
+    }
+  ],
+  "placement": {
+    "level_position": [
+      40.0,
+      0.0,
+      4.0
+    ],
+    "global_footprint_x": [
+      -20.0,
+      100.0
+    ],
+    "global_footprint_z": [
+      -32.0,
+      40.0
+    ],
+    "gates": {
+      "west_8x6": {
+        "local_x": -60.0,
+        "local_z": 0.0,
+        "y": 0.0
+      },
+      "east_8x6": {
+        "local_x": 60.0,
+        "local_z": 0.0,
+        "y": 0.0
+      },
+      "south_6x5": {
+        "local_x": 0.0,
+        "local_z": 36.0,
+        "y": 0.0
+      },
+      "north_6x5": {
+        "local_x": 0.0,
+        "local_z": -36.0,
+        "y": 0.0
+      },
+      "west_door_2.2x2.1": {
+        "local_x": -60.0,
+        "local_z": -24.0
+      },
+      "east_door_2.2x2.1": {
+        "local_x": 60.0,
+        "local_z": 24.0
+      }
+    },
+    "roof_openings_12x4": [
+      {
+        "local_x": -20.0,
+        "local_z": 0.0,
+        "y": 21.0
+      },
+      {
+        "local_x": 30.0,
+        "local_z": 0.0,
+        "y": 21.0
+      }
+    ],
+    "mezzanine": {
+      "y": 7.0,
+      "z": [
+        -36.0,
+        -28.0
+      ],
+      "x": [
+        -60.0,
+        60.0
+      ]
+    },
+    "south_gallery": {
+      "y": 4.0,
+      "z": [
+        33.25,
+        36.0
+      ],
+      "x": [
+        -60.0,
+        60.0
+      ]
+    },
+    "columns_grid": {
+      "x": [
+        -60.0,
+        -48.0,
+        -36.0,
+        -24.0,
+        -12.0,
+        0.0,
+        12.0,
+        24.0,
+        36.0,
+        48.0,
+        60.0
+      ],
+      "z": [
+        -36.0,
+        -12.0,
+        12.0,
+        36.0
+      ],
+      "size": 0.6,
+      "height": 14.0
+    },
+    "crane_bridges_y": 10.4
+  },
+  "notes": "Interior is free-flight: 120 m through-bay (bay 2 z -12..12), mezzanine y=7 (rooms under), south gallery y=4, two 12x4 roof openings at local (-20,0) and (30,0); colliders exclude gates, doors and roof openings. Stair colliders are approximate boxes; use visual stairs or split as needed. Signs are mesh text (Cyrillic, DejaVu Sans Mono via Blender)."
+}
