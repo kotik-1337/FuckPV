@@ -1,0 +1,220 @@
+{
+  "id": "bv_tower_crane_112",
+  "title": "original procedural",
+  "display_name": "Procedural 112 m-class lattice tower crane (Z04 hero)",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_tower_crane_112.obj",
+  "mtl": "bv_tower_crane_112.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "base cross at z=0; mast centred x=y=0; main jib along Blender -X",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 4794,
+  "part_count": 6,
+  "parts": [
+    "crane_structure",
+    "crane_steel",
+    "concrete_weights",
+    "cab_glass",
+    "cable_hook",
+    "beacons"
+  ],
+  "part_info": [
+    {
+      "name": "crane_structure",
+      "material": "mat_crane_yellow",
+      "triangles": 3948,
+      "intended_variant": "vertexlit",
+      "collider": "see collider_zones",
+      "note": "base/mast/platform/cab/apex/jibs/ties merged"
+    },
+    {
+      "name": "crane_steel",
+      "material": "mat_steel_dark",
+      "triangles": 264,
+      "intended_variant": "vertexlit",
+      "collider": "see collider_zones",
+      "note": "slew ring, machinery, trolley, wheels"
+    },
+    {
+      "name": "concrete_weights",
+      "material": "mat_concrete",
+      "triangles": 132,
+      "intended_variant": "vertexlit",
+      "collider": "box",
+      "note": "4 base weights + 4 pads + 3 counter-jib plates"
+    },
+    {
+      "name": "cab_glass",
+      "material": "mat_cab_glass",
+      "triangles": 36,
+      "intended_variant": "vertexlit",
+      "collider": "none"
+    },
+    {
+      "name": "cable_hook",
+      "material": "mat_cable_hook",
+      "triangles": 198,
+      "intended_variant": "vertexlit",
+      "collider": "none",
+      "note": "thin cable + hook; explicitly no collider (false hits)"
+    },
+    {
+      "name": "beacons",
+      "material": "mat_red_beacon",
+      "triangles": 216,
+      "intended_variant": "emissive",
+      "emissive": 4.0,
+      "tint": [
+        1.0,
+        0.05,
+        0.05
+      ],
+      "collider": "none",
+      "blink_hz": 1,
+      "halo_hint": "bv_glow_cross_unit scaled ~1.6 m at each beacon"
+    }
+  ],
+  "materials": {
+    "mat_crane_yellow": [
+      0.93,
+      0.58,
+      0.1
+    ],
+    "mat_steel_dark": [
+      0.21,
+      0.23,
+      0.26
+    ],
+    "mat_concrete": [
+      0.52,
+      0.51,
+      0.47
+    ],
+    "mat_cab_glass": [
+      0.07,
+      0.15,
+      0.21
+    ],
+    "mat_red_beacon": [
+      1.0,
+      0.05,
+      0.04
+    ],
+    "mat_cable_hook": [
+      0.1,
+      0.1,
+      0.11
+    ]
+  },
+  "placement": {
+    "height_m": 112.6,
+    "main_jib_m": 66.0,
+    "counter_jib_m": 18.0,
+    "mast_section_m": 3.4,
+    "hook_base_height_m": 30.0,
+    "axis_orientation": "Blender -X main jib -> canonical +X after --axes blender; apply placement yaw pi to aim west (-X world) at Z04.",
+    "collider_zones": [
+      {
+        "id": "mast",
+        "shape": "box",
+        "center": [
+          0,
+          52,
+          0
+        ],
+        "half_extents": [
+          1.8,
+          52,
+          1.8
+        ],
+        "note": "or 4 thin chord boxes + belt boxes per design"
+      },
+      {
+        "id": "base",
+        "shape": "box",
+        "center": [
+          0,
+          0.6,
+          0
+        ],
+        "half_extents": [
+          4.6,
+          0.7,
+          4.6
+        ]
+      },
+      {
+        "id": "slew_cab",
+        "shape": "box",
+        "center": [
+          -0.4,
+          106.2,
+          -0.6
+        ],
+        "half_extents": [
+          2.6,
+          2.4,
+          2.6
+        ]
+      },
+      {
+        "id": "jib",
+        "shape": "box_chain",
+        "note": "8-12 segment boxes along the -X_b jib, y~106.7"
+      },
+      {
+        "id": "counterjib",
+        "shape": "box",
+        "center": [
+          9,
+          106.6,
+          0
+        ],
+        "half_extents": [
+          9.2,
+          1.6,
+          1.4
+        ]
+      },
+      {
+        "id": "counterweights",
+        "shape": "box",
+        "center": [
+          16.2,
+          104.6,
+          0
+        ],
+        "half_extents": [
+          1.1,
+          1.6,
+          1.3
+        ]
+      },
+      {
+        "id": "trolley",
+        "shape": "box",
+        "center": [
+          -24,
+          105.3,
+          0
+        ],
+        "half_extents": [
+          0.9,
+          0.5,
+          0.9
+        ]
+      }
+    ],
+    "no_collider_parts": [
+      "cable_hook",
+      "beacons"
+    ]
+  }
+}

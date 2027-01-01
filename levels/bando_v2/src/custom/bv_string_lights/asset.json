@@ -1,0 +1,114 @@
+{
+  "id": "bv_string_lights",
+  "title": "original procedural",
+  "display_name": "Yard festoon: 2 poles, 8 cables, 120 bulbs, merged halo cards",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_string_lights.obj",
+  "mtl": "bv_string_lights.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "poles at x=+/-9, base z=0; X/Y centred on 0; cables along X",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 4368,
+  "part_count": 5,
+  "parts": [
+    "poles",
+    "pole_footings",
+    "cables",
+    "bulbs",
+    "halo_quads"
+  ],
+  "part_info": [
+    {
+      "name": "poles",
+      "material": "mat_steel_dark",
+      "triangles": 216,
+      "intended_variant": "vertexlit",
+      "collider": "box",
+      "collider_hint": "two thin boxes around x=+/-9 poles",
+      "note": "poles, flanges, crossarms and braces"
+    },
+    {
+      "name": "pole_footings",
+      "material": "mat_concrete",
+      "triangles": 24,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "cables",
+      "material": "mat_cable_dark",
+      "triangles": 768,
+      "intended_variant": "vertexlit",
+      "collider": "none",
+      "note": "thin sagging tubes; never collide"
+    },
+    {
+      "name": "bulbs",
+      "material": "mat_warm_bulb",
+      "triangles": 2880,
+      "intended_variant": "emissive",
+      "emissive": 2.5,
+      "tint": [
+        1.0,
+        0.62,
+        0.32
+      ],
+      "collider": "none",
+      "note": "120 spheres merged; one draw call"
+    },
+    {
+      "name": "halo_quads",
+      "material": "mat_halo_warm",
+      "triangles": 480,
+      "intended_variant": "glow",
+      "tint": [
+        1.0,
+        0.62,
+        0.32
+      ],
+      "collider": "none",
+      "twosided": true,
+      "note": "120 crossed cards, UV 0..1, radial T19 texture"
+    }
+  ],
+  "materials": {
+    "mat_steel_dark": [
+      0.2,
+      0.22,
+      0.25
+    ],
+    "mat_concrete": [
+      0.5,
+      0.49,
+      0.45
+    ],
+    "mat_cable_dark": [
+      0.07,
+      0.07,
+      0.08
+    ],
+    "mat_warm_bulb": [
+      1.0,
+      0.66,
+      0.34
+    ],
+    "mat_halo_warm": [
+      1.0,
+      0.74,
+      0.42
+    ]
+  },
+  "placement": {
+    "placement": "single prop set centred between the two poles",
+    "clearance_m": 5.78,
+    "bulb_count": 120,
+    "halo_count": 120
+  }
+}
