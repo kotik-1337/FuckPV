@@ -1,0 +1,46 @@
+{
+  "id": "bv_glow_cross_unit",
+  "title": "original procedural",
+  "display_name": "Reusable crossed glow/halo card unit (1 m)",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_glow_cross_unit.obj",
+  "mtl": "bv_glow_cross_unit.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "centred on origin (cards span -0.5..+0.5 m)",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 4,
+  "part_count": 1,
+  "parts": [
+    "glow_cross"
+  ],
+  "part_info": [
+    {
+      "name": "glow_cross",
+      "material": "mat_glow_card",
+      "triangles": 4,
+      "intended_variant": "glow",
+      "collider": "none",
+      "twosided": true,
+      "note": "Two crossed quads; scale via prop scale; tint per light color."
+    }
+  ],
+  "materials": {
+    "mat_glow_card": [
+      1.0,
+      0.92,
+      0.78
+    ]
+  },
+  "placement": {
+    "usage": "Instance per light source; scale uniformly to halo diameter.",
+    "twosided_required": true,
+    "uv": "each quad maps the full radial texture over 0..1"
+  }
+}

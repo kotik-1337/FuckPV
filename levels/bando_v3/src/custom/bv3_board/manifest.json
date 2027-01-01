@@ -1,0 +1,351 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 1224,
+    "mode": "none",
+    "output_triangles": 1224,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_board.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_green",
+      "source_name": "mat_paint_green",
+      "tint": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_plain_white",
+      "source_name": "mat_plain_white",
+      "tint": [
+        0.584078,
+        0.564712,
+        0.47932
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_white",
+      "source_name": "mat_sign_white",
+      "tint": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_yellow",
+      "source_name": "mat_sign_yellow",
+      "tint": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_grey",
+      "source_name": "mat_wood_grey",
+      "tint": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_board",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.75,
+          2.0,
+          0.03
+        ],
+        "min": [
+          -0.75,
+          1.0,
+          -0.03
+        ]
+      },
+      "group": "board",
+      "id": "board__mat_paint_green",
+      "material": "mat_paint_green",
+      "materials": [
+        "mat_paint_green"
+      ],
+      "mesh_ref": "mesh://board__mat_paint_green.mtmesh",
+      "obj": "board__mat_paint_green.obj",
+      "sha256": "5bc17b5376e332200e1031cf2e51e8cc66dfb923660b71ea2c94a5a62c9d9d49",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          0.79,
+          2.07,
+          0.05
+        ],
+        "min": [
+          -0.79,
+          0.93,
+          -0.05
+        ]
+      },
+      "group": "frame",
+      "id": "frame__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "materials": [
+        "mat_wood_grey"
+      ],
+      "mesh_ref": "mesh://frame__mat_wood_grey.mtmesh",
+      "obj": "frame__mat_wood_grey.obj",
+      "sha256": "55f9b3e40e12671e05f4d2792c9e29540c93ec5567161df8cc72ef1d2e0057b7",
+      "triangles": 48,
+      "vertex_count": 80
+    },
+    {
+      "aabb": {
+        "max": [
+          0.7,
+          1.96,
+          0.04
+        ],
+        "min": [
+          -0.62,
+          1.12,
+          0.031
+        ]
+      },
+      "group": "papers",
+      "id": "papers__mat_plain_white",
+      "material": "mat_plain_white",
+      "materials": [
+        "mat_plain_white"
+      ],
+      "mesh_ref": "mesh://papers__mat_plain_white.mtmesh",
+      "obj": "papers__mat_plain_white.obj",
+      "sha256": "c29fdfd45bbb90bdf3c28328a423d1abf723f38288773981ebbba81e9ce40c2e",
+      "triangles": 72,
+      "vertex_count": 144
+    },
+    {
+      "aabb": {
+        "max": [
+          0.67,
+          2.2,
+          0.05
+        ],
+        "min": [
+          -0.67,
+          0.0,
+          -0.05
+        ]
+      },
+      "group": "posts",
+      "id": "posts__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://posts__mat_wood_dark.mtmesh",
+      "obj": "posts__mat_wood_dark.obj",
+      "sha256": "3daf68d46052e6b3873e2e81c8df285cc18b2aee371fd0707fc3170879a6af0a",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          0.875,
+          2.300952,
+          0.247226
+        ],
+        "min": [
+          -0.875,
+          2.099048,
+          -0.147226
+        ]
+      },
+      "group": "roof",
+      "id": "roof__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://roof__mat_metal.mtmesh",
+      "obj": "roof__mat_metal.obj",
+      "sha256": "6f8a25a9993587d57b65805f95c9c96ec706c0e912adb523906852588e608847",
+      "triangles": 12,
+      "vertex_count": 28
+    },
+    {
+      "aabb": {
+        "max": [
+          0.475,
+          1.352487,
+          0.060982
+        ],
+        "min": [
+          -0.075,
+          1.247513,
+          0.059018
+        ]
+      },
+      "group": "signs_white",
+      "id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "materials": [
+        "mat_sign_white"
+      ],
+      "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
+      "obj": "signs_white__mat_sign_white.obj",
+      "sha256": "4e15b325d554f0bdc516137446d2057afa1effdb2e6edef38dd85d3a2c193ac5",
+      "triangles": 448,
+      "vertex_count": 839
+    },
+    {
+      "aabb": {
+        "max": [
+          0.338514,
+          1.9834,
+          0.066931
+        ],
+        "min": [
+          -0.338514,
+          1.8966,
+          0.063069
+        ]
+      },
+      "group": "signs_yellow",
+      "id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "materials": [
+        "mat_sign_yellow"
+      ],
+      "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
+      "obj": "signs_yellow__mat_sign_yellow.obj",
+      "sha256": "84178108562f893ce9a5b8054ea1fba30a9d68cdf4066c3c0a47bfb4d8925771",
+      "triangles": 608,
+      "vertex_count": 1184
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_board.blend",
+    "format": ".blend",
+    "sha256": "a362cdb5ba836380d1e4015fdd129435e8a55327d1d7ce6ef0e0a7542e7f2cd2"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

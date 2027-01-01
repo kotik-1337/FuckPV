@@ -1,0 +1,298 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 116,
+    "mode": "none",
+    "output_triangles": 116,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_street_lamp.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rust",
+      "source_name": "mat_rust",
+      "tint": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 2.0,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sodium_lamp",
+      "source_name": "mat_sodium_lamp",
+      "tint": [
+        1.0,
+        0.456411,
+        0.102242
+      ],
+      "variant_hint": "emissive"
+    }
+  ],
+  "name": "bv3_street_lamp",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.25,
+          0.7,
+          0.25
+        ],
+        "min": [
+          -0.25,
+          0.0,
+          -0.25
+        ]
+      },
+      "group": "base",
+      "id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://base__mat_concrete.mtmesh",
+      "obj": "base__mat_concrete.obj",
+      "sha256": "f129b7f392ab2f2ed5ec7752d05ab8d4a0992a78cd35a48e417ac27fe79d9d10",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.511494,
+          8.938313,
+          0.04
+        ],
+        "min": [
+          -0.015186,
+          7.980141,
+          -0.04
+        ]
+      },
+      "group": "console",
+      "id": "console__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://console__mat_metal.mtmesh",
+      "obj": "console__mat_metal.obj",
+      "sha256": "db04f787310452cd5598b78d70c426a409cc203b31552b4d469d09ca9fc9f7dd",
+      "triangles": 24,
+      "vertex_count": 58
+    },
+    {
+      "aabb": {
+        "max": [
+          2.05,
+          9.0,
+          0.18
+        ],
+        "min": [
+          1.25,
+          8.66,
+          -0.18
+        ]
+      },
+      "group": "head",
+      "id": "head__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://head__mat_metal_dark.mtmesh",
+      "obj": "head__mat_metal_dark.obj",
+      "sha256": "47d399294b0c478c1ea1910798781b0ed0f6ebc70f30447a9b992b1b35ab563b",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          1.95,
+          8.79,
+          0.12
+        ],
+        "min": [
+          1.48,
+          8.74,
+          -0.12
+        ]
+      },
+      "group": "lens",
+      "id": "lens__mat_sodium_lamp",
+      "material": "mat_sodium_lamp",
+      "materials": [
+        "mat_sodium_lamp"
+      ],
+      "mesh_ref": "mesh://lens__mat_sodium_lamp.mtmesh",
+      "obj": "lens__mat_sodium_lamp.obj",
+      "sha256": "d0f1b28ad0a0af545d99084c4c81a32b8d52c4ea67abeaed7004fca33c589514",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          0.12,
+          8.8,
+          0.12
+        ],
+        "min": [
+          -0.12,
+          0.95,
+          -0.12
+        ]
+      },
+      "group": "pole",
+      "id": "pole__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://pole__mat_metal.mtmesh",
+      "obj": "pole__mat_metal.obj",
+      "sha256": "5a48a9a2615e74cbfa58de3e916049772e051ebc7a4aeb0fcc002a7dc73e3188",
+      "triangles": 32,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          0.2,
+          0.95,
+          0.2
+        ],
+        "min": [
+          -0.2,
+          0.7,
+          -0.2
+        ]
+      },
+      "group": "rust",
+      "id": "rust__mat_rust",
+      "material": "mat_rust",
+      "materials": [
+        "mat_rust"
+      ],
+      "mesh_ref": "mesh://rust__mat_rust.mtmesh",
+      "obj": "rust__mat_rust.obj",
+      "sha256": "43c71bba7bb96260411af8f0e31440b27cc6b73f4ceb997872640d2fad9d8f2d",
+      "triangles": 12,
+      "vertex_count": 24
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_street_lamp.blend",
+    "format": ".blend",
+    "sha256": "a16377d5557f8275e50cc5fc6bd7808296f3db4a4e973169f91ad09741c88ed9"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

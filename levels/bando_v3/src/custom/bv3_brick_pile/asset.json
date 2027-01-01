@@ -1,0 +1,152 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_brick_pile",
+  "title": "Heap of broken brick and rubble 7x5x2.2",
+  "display_name": "Heap of broken brick and rubble 7x5x2.2",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x/z"
+  },
+  "tris": 168,
+  "part_count": 5,
+  "parts": [
+    "heap_brick",
+    "heap_soot",
+    "heap_light",
+    "base_rubble",
+    "loose_bricks"
+  ],
+  "part_info": [
+    {
+      "group": "heap_brick",
+      "part_id": "heap_brick__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "heap_soot",
+      "part_id": "heap_soot__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "material_key": "mat_brick_soot",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "heap_light",
+      "part_id": "heap_light__mat_brick_light",
+      "material": "mat_brick_light",
+      "material_key": "mat_brick_light",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "base_rubble",
+      "part_id": "base_rubble__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "loose_bricks",
+      "part_id": "loose_bricks__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 96,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_light": {
+      "hex": "#8a5a45",
+      "rgb": [
+        0.254152,
+        0.102242,
+        0.059511
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_soot": {
+      "hex": "#6e4334",
+      "rgb": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_dirt": {
+      "hex": "#5c4f3e",
+      "rgb": [
+        0.107023,
+        0.078187,
+        0.048172
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -3.5298,
+    -0.05,
+    -2.9847
+  ],
+  "aabb_max": [
+    3.5,
+    2.2,
+    2.9335
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.9,
+        0.0
+      ],
+      "half_extents": [
+        3.4,
+        0.9,
+        2.4
+      ],
+      "note": "brick heap"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      7.0,
+      2.2,
+      5.0
+    ]
+  },
+  "notes": "Stepped low-poly rubble pyramid; one box collider."
+}

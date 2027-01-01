@@ -1,0 +1,327 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_gate_arch",
+  "title": "Entrance arch \u0417\u0410\u0412\u041e\u0414 \u0412\u041e\u0421\u0425\u041e\u0414 (span 12 m, h 6.5) with gate leaves",
+  "display_name": "Entrance arch \u0417\u0410\u0412\u041e\u0414 \u0412\u041e\u0421\u0425\u041e\u0414 (span 12 m, h 6.5) with gate leaves",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "opening x -6..6 (12 m), z=0; gate hinges on pillars; open leaf along -Z at x~6"
+  },
+  "tris": 2908,
+  "part_count": 11,
+  "parts": [
+    "pillars",
+    "pillar_trim",
+    "beam",
+    "beam_trim",
+    "gate_leaf_closed",
+    "gate_leaf_open",
+    "gate_frames",
+    "rust",
+    "sign_panels",
+    "signs_lit",
+    "signs_yellow"
+  ],
+  "part_info": [
+    {
+      "group": "pillars",
+      "part_id": "pillars__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "pillar_trim",
+      "part_id": "pillar_trim__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "beam",
+      "part_id": "beam__mat_brick_light",
+      "material": "mat_brick_light",
+      "material_key": "mat_brick_light",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "beam_trim",
+      "part_id": "beam_trim__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_leaf_closed",
+      "part_id": "gate_leaf_closed__mat_corr_rust",
+      "material": "mat_corr_rust",
+      "material_key": "mat_corr_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_leaf_open",
+      "part_id": "gate_leaf_open__mat_corr_rust",
+      "material": "mat_corr_rust",
+      "material_key": "mat_corr_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "gate_frames",
+      "part_id": "gate_frames__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 108,
+      "collider_hint": false
+    },
+    {
+      "group": "rust",
+      "part_id": "rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_lit",
+      "part_id": "signs_lit__mat_sign_white_lit",
+      "material": "mat_sign_white_lit",
+      "material_key": "mat_sign_white_lit",
+      "triangles": 1848,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 784,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_light": {
+      "hex": "#8a5a45",
+      "rgb": [
+        0.254152,
+        0.102242,
+        0.059511
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_corr_rust": {
+      "hex": "#6c4b37",
+      "rgb": [
+        0.14996,
+        0.07036,
+        0.038204
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_white_lit": {
+      "hex": "#e6e0cd",
+      "rgb": [
+        0.791298,
+        0.745404,
+        0.610496
+      ],
+      "variant": "emissive",
+      "emissive": 0.95
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    }
+  },
+  "aabb_min": [
+    -7.1,
+    0.0,
+    -5.8
+  ],
+  "aabb_max": [
+    7.0,
+    6.725,
+    0.5131
+  ],
+  "colliders": [
+    {
+      "center": [
+        -6.35,
+        2.9,
+        0.0
+      ],
+      "half_extents": [
+        0.35,
+        2.9,
+        0.35
+      ],
+      "note": "arch pillar"
+    },
+    {
+      "center": [
+        6.35,
+        2.9,
+        0.0
+      ],
+      "half_extents": [
+        0.35,
+        2.9,
+        0.35
+      ],
+      "note": "arch pillar"
+    },
+    {
+      "center": [
+        0.0,
+        6.15,
+        0.0
+      ],
+      "half_extents": [
+        6.9,
+        0.35,
+        0.4
+      ],
+      "note": "arch beam"
+    },
+    {
+      "center": [
+        -3.05,
+        1.33,
+        0.0
+      ],
+      "half_extents": [
+        2.95,
+        1.33,
+        0.1
+      ],
+      "note": "gate leaf closed"
+    },
+    {
+      "center": [
+        5.99,
+        1.33,
+        -2.9
+      ],
+      "half_extents": [
+        0.1,
+        1.33,
+        2.9
+      ],
+      "note": "gate leaf open"
+    }
+  ],
+  "placement": {
+    "span_m": 12.0,
+    "height_m": 6.5,
+    "pillars_x": [
+      -6.35,
+      6.35
+    ],
+    "clearance_under_beam_m": 5.8,
+    "closed_leaf": {
+      "x": [
+        -6.0,
+        -0.1
+      ],
+      "height": 2.54
+    },
+    "open_leaf": {
+      "x": [
+        5.94,
+        6.04
+      ],
+      "z": [
+        -5.8,
+        0.0
+      ]
+    }
+  },
+  "notes": "Right leaf open inward (-Z), left closed -> free half from x -0.1 to 5.9. Sign text is lit enamel (emissive 0.95, no halo)."
+}

@@ -1,0 +1,95 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_bush",
+  "title": "Dry bush 1.8 m: crossed cards (atlas row 1) + woody stems",
+  "display_name": "Dry bush 1.8 m: crossed cards (atlas row 1) + woody stems",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, ~1.8 m diameter, height 1.85 m"
+  },
+  "tris": 52,
+  "part_count": 2,
+  "parts": [
+    "bush_cards",
+    "stems"
+  ],
+  "part_info": [
+    {
+      "group": "bush_cards",
+      "part_id": "bush_cards__mat_weed_card",
+      "material": "mat_weed_card",
+      "material_key": "mat_weed_card",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "stems",
+      "part_id": "stems__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 40,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_weed_card": {
+      "hex": "#8a7f52",
+      "rgb": [
+        0.254152,
+        0.212231,
+        0.084376
+      ],
+      "variant": "masked",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.9726,
+    -0.0103,
+    -0.8726
+  ],
+  "aabb_max": [
+    0.9876,
+    1.85,
+    0.9376
+  ],
+  "colliders": [],
+  "placement": {
+    "atlas": "bv3_weed_atlas",
+    "cells": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        1
+      ]
+    ],
+    "height_m": 1.85,
+    "colliders": 0,
+    "material_variant": "masked",
+    "two_sided": true
+  },
+  "notes": "No collider; cards alpha-tested with bv3_weed_atlas."
+}

@@ -1,0 +1,171 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_mine_cart",
+  "title": "Mine cart VG-4.5 3.35x1.35x1.55 m",
+  "display_name": "Mine cart VG-4.5 3.35x1.35x1.55 m",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x=z=0; length along X (3.35 m with couplings)"
+  },
+  "tris": 364,
+  "part_count": 4,
+  "parts": [
+    "tub",
+    "frame",
+    "wheels",
+    "couplings"
+  ],
+  "part_info": [
+    {
+      "group": "tub",
+      "part_id": "tub__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 84,
+      "collider_hint": false
+    },
+    {
+      "group": "frame",
+      "part_id": "frame__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "wheels",
+      "part_id": "wheels__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 160,
+      "collider_hint": false
+    },
+    {
+      "group": "couplings",
+      "part_id": "couplings__mat_rust_light",
+      "material": "mat_rust_light",
+      "material_key": "mat_rust_light",
+      "triangles": 24,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust_light": {
+      "hex": "#a05a2c",
+      "rgb": [
+        0.351533,
+        0.102242,
+        0.025187
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.675,
+    0.0,
+    -0.6959
+  ],
+  "aabb_max": [
+    1.675,
+    1.56,
+    0.6959
+  ],
+  "colliders": [
+    {
+      "center": [
+        -1.54,
+        0.69,
+        0.0
+      ],
+      "half_extents": [
+        0.14,
+        0.09,
+        0.12
+      ],
+      "note": "coupling"
+    },
+    {
+      "center": [
+        1.54,
+        0.69,
+        0.0
+      ],
+      "half_extents": [
+        0.14,
+        0.09,
+        0.12
+      ],
+      "note": "coupling"
+    },
+    {
+      "center": [
+        0.0,
+        0.8,
+        0.0
+      ],
+      "half_extents": [
+        1.4,
+        0.78,
+        0.68
+      ],
+      "note": "mine cart body"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      3.35,
+      1.55,
+      1.35
+    ],
+    "gauge_m": 0.6,
+    "wheel_r_m": 0.28
+  },
+  "notes": "One main box collider + couplings; wheels visual."
+}

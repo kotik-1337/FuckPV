@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""build_art_assets.py - T-011 base merged world-space art mesh builder for bando_v3.
+
+Reads the base layout from ``bv3_art.py`` (perimeter steppe terrain ring with
+material ``steppe``; T-012 extends), writes one deterministic world-space OBJ
+per ``(zone_mesh, material)`` bucket and imports it with
+``mtool import-mesh --vertex-format world --axes canonical`` into
+``<asset-dir>/levels/bando_v3/art/<bucket>__art.mtmesh``.
+
+Run after build_cc0_assets.py / build_custom_assets.py / build_textures.py
+into the same asset root.
+
+Usage:
+    python levels/bando_v3/build_art_assets.py --asset-dir <DIR> [--json-out P]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+MTOOL = REPO_ROOT / "tools" / "mtool.py"
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import bv3_art_base as B          # noqa: E402
+import bv3_art                    # noqa: E402
+
+MAX_TRIS_PER_PART = 20000
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--asset-dir", required=True)
+    ap.add_argument("--json-out", default=None)
+    args = ap.parse_args(argv)
+    asset_dir = Path(args.asset_dir).resolve()
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    src_dir = asset_dir / "_art_src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    for old in src_dir.glob("*.obj"):
+        old.unlink()
+
+    g = bv3_art.build_geo()
+    buckets = sorted(k for k, v in g.buckets.items() if v)
+    errors = []
+    mesh_files = []
+    total_tris = 0
+    for mesh, mat_key in buckets:
+        tris = g.buckets[(mesh, mat_key)]
+        name_tok = B.bucket_name(mesh, mat_key)
+        if len(tris) > MAX_TRIS_PER_PART:
+            errors.append("%s: %d tris > %d (split the bucket)" %
+                          (name_tok, len(tris), MAX_TRIS_PER_PART))
+            continue
+        total_tris += len(tris)
+        obj_path = src_dir / (name_tok + ".obj")
+        obj_path.write_text(B.obj_bytes(g, mesh, mat_key), encoding="utf-8",
+                            newline="\n")
+        name = "levels/bando_v3/art/" + name_tok
+        cmd = [sys.executable, str(MTOOL), "import-mesh", str(obj_path),
+               "--asset-dir", str(asset_dir), "--name", name,
+               "--axes", "canonical", "--vertex-format", "world", "--force"]
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+        if proc.returncode != 0:
+            sys.stderr.write(proc.stdout or "")
+            sys.stderr.write(proc.stderr or "")
+            errors.append("%s: import-mesh rc=%d" % (name_tok, proc.returncode))
+            continue
+        mf_path = asset_dir / ("levels/bando_v3/art/" + name_tok +
+                               ".import.json")
+        if not mf_path.is_file():
+            errors.append("%s: missing import manifest" % name_tok)
+            continue
+        mf = json.loads(mf_path.read_text(encoding="utf-8"))
+        ref = mf["parts"][0]["ref"]
+        mesh_files.append({
+            "bucket": name_tok, "material": mat_key, "ref": ref,
+            "file": mf["parts"][0]["file"],
+            "triangles": int(mf["total_triangles"]),
+            "vertices": int(mf["total_vertices"]),
+            "parts": len(mf["parts"]),
+        })
+        if len(mf["parts"]) != 1:
+            errors.append("%s: expected 1 part, got %d" %
+                          (name_tok, len(mf["parts"])))
+        print("[art] %-34s tris=%6d verts=%7d" %
+              (name_tok, int(mf["total_triangles"]),
+               int(mf["total_vertices"])))
+
+    summary = {
+        "schema": "bv3_art_build-1.0",
+        "asset_dir": str(asset_dir),
+        "bucket_count": len(buckets),
+        "total_triangles": total_tris,
+        "buckets": mesh_files,
+        "errors": errors,
+    }
+    if args.json_out:
+        out = Path(args.json_out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n",
+                       encoding="utf-8", newline="\n")
+    digest = hashlib.sha256()
+    for mf in mesh_files:
+        p = asset_dir / mf["file"]
+        digest.update(mf["file"].encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(p.read_bytes())
+        digest.update(b"\0")
+    print("[art] buckets=%d tris=%d mtmesh=%d tree_sha256=%s" %
+          (len(buckets), total_tris, len(mesh_files), digest.hexdigest()))
+    if errors:
+        for e in errors:
+            print("[art] ERROR: " + e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

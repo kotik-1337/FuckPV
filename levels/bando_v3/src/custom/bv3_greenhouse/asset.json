@@ -1,0 +1,144 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_greenhouse",
+  "title": "Greenhouse 6x3x2.2 with metal frame and torn film",
+  "display_name": "Greenhouse 6x3x2.2 with metal frame and torn film",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, x -3..3, z -1.5..1.5"
+  },
+  "tris": 540,
+  "part_count": 4,
+  "parts": [
+    "frame",
+    "film_remnants",
+    "garden_beds",
+    "soil"
+  ],
+  "part_info": [
+    {
+      "group": "frame",
+      "part_id": "frame__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 384,
+      "collider_hint": false
+    },
+    {
+      "group": "film_remnants",
+      "part_id": "film_remnants__mat_canvas",
+      "material": "mat_canvas",
+      "material_key": "mat_canvas",
+      "triangles": 108,
+      "collider_hint": false
+    },
+    {
+      "group": "garden_beds",
+      "part_id": "garden_beds__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "soil",
+      "part_id": "soil__mat_dirt",
+      "material": "mat_dirt",
+      "material_key": "mat_dirt",
+      "triangles": 24,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_canvas": {
+      "hex": "#6f7f76",
+      "rgb": [
+        0.158961,
+        0.212231,
+        0.181164
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_dirt": {
+      "hex": "#5c4f3e",
+      "rgb": [
+        0.107023,
+        0.078187,
+        0.048172
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.84,
+    0.0,
+    -1.5
+  ],
+  "aabb_max": [
+    2.84,
+    2.2044,
+    1.5
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.1,
+        0.0
+      ],
+      "half_extents": [
+        2.85,
+        1.1,
+        1.45
+      ],
+      "note": "greenhouse frame"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      6.0,
+      2.2,
+      3.0
+    ],
+    "torn_film": true
+  },
+  "notes": "Frame/torn film visual; beds inside; one box collider."
+}

@@ -1,0 +1,596 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 3884,
+    "mode": "none",
+    "output_triangles": 3884,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_watertower.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_glass_dark",
+      "source_name": "mat_glass_dark",
+      "tint": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rust",
+      "source_name": "mat_rust",
+      "tint": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_sign_dark",
+      "source_name": "mat_sign_dark",
+      "tint": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_red",
+      "source_name": "mat_sign_red",
+      "tint": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_white",
+      "source_name": "mat_sign_white",
+      "tint": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_yellow",
+      "source_name": "mat_sign_yellow",
+      "tint": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_water_tank",
+      "source_name": "mat_water_tank",
+      "tint": [
+        0.158961,
+        0.201556,
+        0.205079
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_watertower",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          2.0,
+          1.0,
+          2.0
+        ],
+        "min": [
+          -2.0,
+          0.0,
+          -2.0
+        ]
+      },
+      "group": "base",
+      "id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://base__mat_concrete.mtmesh",
+      "obj": "base__mat_concrete.obj",
+      "sha256": "151f509a89adc50d665e2038f27f995ac50ca2ffc289dfe1cc2a966a6ce01650",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          8.7,
+          2.8,
+          1.7
+        ],
+        "min": [
+          4.3,
+          2.6,
+          -1.7
+        ]
+      },
+      "group": "booth_roof",
+      "id": "booth_roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://booth_roof__mat_roof_rust.mtmesh",
+      "obj": "booth_roof__mat_roof_rust.obj",
+      "sha256": "a4d229ec9789955e1ae7c6dfde3f635ff9f26b9e460abf92e9a7328f76457d47",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          8.61,
+          2.6,
+          1.61
+        ],
+        "min": [
+          4.39,
+          0.0,
+          -1.61
+        ]
+      },
+      "group": "booth_walls",
+      "id": "booth_walls__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://booth_walls__mat_wood_dark.mtmesh",
+      "obj": "booth_walls__mat_wood_dark.obj",
+      "sha256": "1d82425b8eede4fe35169faf5f6c06c0f721b819d3599e61d3e41d7d4540d813",
+      "triangles": 72,
+      "vertex_count": 136
+    },
+    {
+      "aabb": {
+        "max": [
+          7.8,
+          2.0,
+          1.52
+        ],
+        "min": [
+          6.9,
+          1.2,
+          1.45
+        ]
+      },
+      "group": "booth_windows",
+      "id": "booth_windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "materials": [
+        "mat_glass_dark"
+      ],
+      "mesh_ref": "mesh://booth_windows__mat_glass_dark.mtmesh",
+      "obj": "booth_windows__mat_glass_dark.obj",
+      "sha256": "7fd8b47e1cac4a2ffcbb51a4e4cfe9a4f5221e0ddd2d150e00802de69fe565df",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.11,
+          21.75,
+          1.15
+        ],
+        "min": [
+          -1.91,
+          1.2,
+          -1.15
+        ]
+      },
+      "group": "metal",
+      "id": "metal__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://metal__mat_metal.mtmesh",
+      "obj": "metal__mat_metal.obj",
+      "sha256": "a80bd59e2373189755352e3c80ee868bcc50b9379ce8d742f9e457c77dc1c526",
+      "triangles": 744,
+      "vertex_count": 1594
+    },
+    {
+      "aabb": {
+        "max": [
+          6.4,
+          1.16,
+          1.06
+        ],
+        "min": [
+          0.24,
+          0.2,
+          0.74
+        ]
+      },
+      "group": "pipes",
+      "id": "pipes__mat_rust",
+      "material": "mat_rust",
+      "materials": [
+        "mat_rust"
+      ],
+      "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
+      "obj": "pipes__mat_rust.obj",
+      "sha256": "a8b6dc0506650fc21922096454b5464eaffdaee76c2417f31386178a287179bb",
+      "triangles": 64,
+      "vertex_count": 152
+    },
+    {
+      "aabb": {
+        "max": [
+          1.78,
+          21.5,
+          1.78
+        ],
+        "min": [
+          -1.78,
+          20.5,
+          -1.78
+        ]
+      },
+      "group": "roof",
+      "id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
+      "obj": "roof__mat_roof_rust.obj",
+      "sha256": "e9b60769d69e0cff381c4fe7dfd1eeca50157b1d139f5959d48812f1e687a978",
+      "triangles": 64,
+      "vertex_count": 170
+    },
+    {
+      "aabb": {
+        "max": [
+          0.7,
+          15.5,
+          0.7
+        ],
+        "min": [
+          -0.7,
+          1.0,
+          -0.7
+        ]
+      },
+      "group": "shaft",
+      "id": "shaft__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://shaft__mat_metal.mtmesh",
+      "obj": "shaft__mat_metal.obj",
+      "sha256": "465a3aceca57efe7a624d40244f5e3e0feafa211874647421d6215a1f6efa3cc",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          6.5,
+          17.950001,
+          1.54
+        ],
+        "min": [
+          -1.64,
+          1.75,
+          -0.2
+        ]
+      },
+      "group": "sign_panels",
+      "id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "materials": [
+        "mat_sign_dark"
+      ],
+      "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
+      "obj": "sign_panels__mat_sign_dark.obj",
+      "sha256": "d0065f9538766116290ae24fc0755161f81fba21da83970b672e53b54a1b71eb",
+      "triangles": 48,
+      "vertex_count": 96
+    },
+    {
+      "aabb": {
+        "max": [
+          6.254678,
+          2.4492,
+          1.573712
+        ],
+        "min": [
+          -1.032,
+          1.907545,
+          0.766698
+        ]
+      },
+      "group": "signs_red",
+      "id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "materials": [
+        "mat_sign_red"
+      ],
+      "mesh_ref": "mesh://signs_red__mat_sign_red.mtmesh",
+      "obj": "signs_red__mat_sign_red.obj",
+      "sha256": "ed026052e2c280e47872ba2b52e7355c69d7233139b52c25bc443370e8ef677c",
+      "triangles": 1148,
+      "vertex_count": 2358
+    },
+    {
+      "aabb": {
+        "max": [
+          -1.66188,
+          17.816999,
+          1.157108
+        ],
+        "min": [
+          -1.67812,
+          17.382999,
+          0.042892
+        ]
+      },
+      "group": "signs_white",
+      "id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "materials": [
+        "mat_sign_white"
+      ],
+      "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
+      "obj": "signs_white__mat_sign_white.obj",
+      "sha256": "da35126ed35f51670574830289c5a9126412d07ece641c7ba0d1db4c94bf1f6f",
+      "triangles": 300,
+      "vertex_count": 625
+    },
+    {
+      "aabb": {
+        "max": [
+          1.376,
+          12.715587,
+          0.774325
+        ],
+        "min": [
+          -1.376,
+          12.484413,
+          0.765675
+        ]
+      },
+      "group": "signs_yellow",
+      "id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "materials": [
+        "mat_sign_yellow"
+      ],
+      "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
+      "obj": "signs_yellow__mat_sign_yellow.obj",
+      "sha256": "d2f8a11fc88cd962d724f2476c754651b27bcd6330bb302bf2f3655ef4e9a490",
+      "triangles": 1008,
+      "vertex_count": 2077
+    },
+    {
+      "aabb": {
+        "max": [
+          1.6,
+          20.5,
+          1.6
+        ],
+        "min": [
+          -1.6,
+          15.5,
+          -1.6
+        ]
+      },
+      "group": "tank",
+      "id": "tank__mat_water_tank",
+      "material": "mat_water_tank",
+      "materials": [
+        "mat_water_tank"
+      ],
+      "mesh_ref": "mesh://tank__mat_water_tank.mtmesh",
+      "obj": "tank__mat_water_tank.obj",
+      "sha256": "97a068ca6c58d9f3b4fb54de9772c7a8060d4c6a9af6e044d2e5cffb105e4df2",
+      "triangles": 64,
+      "vertex_count": 136
+    },
+    {
+      "aabb": {
+        "max": [
+          1.64,
+          20.65,
+          1.64
+        ],
+        "min": [
+          -1.64,
+          4.0,
+          -1.64
+        ]
+      },
+      "group": "tank_bands",
+      "id": "tank_bands__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://tank_bands__mat_metal_dark.mtmesh",
+      "obj": "tank_bands__mat_metal_dark.obj",
+      "sha256": "62b6c2980e08b94eb2a0a9dba385d7a3bf545aa992cebe7002dd5dc2820de14c",
+      "triangles": 300,
+      "vertex_count": 730
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_watertower.blend",
+    "format": ".blend",
+    "sha256": "3326991412dd52c4fba72b03f52ca63c9f32154f6a373f29f42745ec88cd7a51"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

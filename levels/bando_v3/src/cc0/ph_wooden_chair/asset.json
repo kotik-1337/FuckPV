@@ -1,0 +1,83 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_wooden_chair",
+  "title": "Painted Wooden Chair 01",
+  "author": "Kuutti Siitonen",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/painted_wooden_chair_01",
+  "source_files_api": "https://api.polyhaven.com/files/painted_wooden_chair_01",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "painted_wooden_chair_01",
+  "source_sha256": "34f55ebe1851b89c045dc62d4461c848de3b93c0668e752a2b5f6cbed2d91a5e",
+  "source_md5": "28e739db9799cdadf820ead2b486d463",
+  "raw_triangles": 724,
+  "raw_dimensions_m": [
+    0.4318,
+    0.5398,
+    0.9565
+  ],
+  "target_triangles": 724,
+  "final_triangles": 724,
+  "vertex_count": 2172,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 724,
+    "before": 724,
+    "after": 724,
+    "passes": 0,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~724 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01"
+  ],
+  "usage": "Painted wooden chair.",
+  "parts": [
+    {
+      "part": "painted_wooden_chair_01",
+      "material": "painted_wooden_chair_01",
+      "obj": "levels/bando_v2/src/cc0/ph_wooden_chair/ph_wooden_chair.obj",
+      "file": "levels/bando_v2/cc0/ph_wooden_chair/ph_wooden_chair__painted_wooden_chair_01.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_wooden_chair/ph_wooden_chair__painted_wooden_chair_01.mtmesh",
+      "triangles": 724,
+      "vertices": 2172,
+      "aabb_min": [
+        -0.215876,
+        0.0,
+        -0.269912
+      ],
+      "aabb_max": [
+        0.215876,
+        0.956482,
+        0.269912
+      ]
+    }
+  ],
+  "material_textures": {
+    "painted_wooden_chair_01": "ph_wooden_chair__painted_wooden_chair_01.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_wooden_chair__painted_wooden_chair_01.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_wooden_chair/ph_wooden_chair__painted_wooden_chair_01.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "painted_wooden_chair_01"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_wooden_chair/convert.py --download",
+  "origin_note": null
+}

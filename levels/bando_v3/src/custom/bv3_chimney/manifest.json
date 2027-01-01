@@ -1,0 +1,351 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 1748,
+    "mode": "none",
+    "output_triangles": 1748,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_chimney.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 2.8,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_beacon_red",
+      "source_name": "mat_beacon_red",
+      "tint": [
+        1.0,
+        0.102242,
+        0.068478
+      ],
+      "variant_hint": "emissive"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick",
+      "source_name": "mat_brick",
+      "tint": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick_soot",
+      "source_name": "mat_brick_soot",
+      "tint": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_plain_white",
+      "source_name": "mat_plain_white",
+      "tint": [
+        0.584078,
+        0.564712,
+        0.47932
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rust",
+      "source_name": "mat_rust",
+      "tint": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_chimney",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          2.75,
+          1.2,
+          2.75
+        ],
+        "min": [
+          -2.75,
+          0.0,
+          -2.75
+        ]
+      },
+      "group": "base",
+      "id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://base__mat_concrete.mtmesh",
+      "obj": "base__mat_concrete.obj",
+      "sha256": "b64b36841cdca66fc43661a54ea8a375d372adc439a8ecd357ac207b5643b0e5",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          0.22,
+          47.77,
+          0.22
+        ],
+        "min": [
+          -0.22,
+          47.330002,
+          -0.22
+        ]
+      },
+      "group": "beacon",
+      "id": "beacon__mat_beacon_red",
+      "material": "mat_beacon_red",
+      "materials": [
+        "mat_beacon_red"
+      ],
+      "mesh_ref": "mesh://beacon__mat_beacon_red.mtmesh",
+      "obj": "beacon__mat_beacon_red.obj",
+      "sha256": "dd1e81bc5408878f1556e6137101715f325d171b08854a5634a3b847458135c3",
+      "triangles": 48,
+      "vertex_count": 144
+    },
+    {
+      "aabb": {
+        "max": [
+          2.529286,
+          47.400002,
+          2.564286
+        ],
+        "min": [
+          -2.529286,
+          1.2,
+          -2.564286
+        ]
+      },
+      "group": "metal",
+      "id": "metal__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://metal__mat_metal.mtmesh",
+      "obj": "metal__mat_metal.obj",
+      "sha256": "6585dcc3106eeffba06b09763ac5573b45022d293d1d73c65ce0a1af8fe55c12",
+      "triangles": 928,
+      "vertex_count": 2040
+    },
+    {
+      "aabb": {
+        "max": [
+          1.2,
+          44.599998,
+          0.05
+        ],
+        "min": [
+          1.1,
+          30.200001,
+          -0.05
+        ]
+      },
+      "group": "rust",
+      "id": "rust__mat_rust",
+      "material": "mat_rust",
+      "materials": [
+        "mat_rust"
+      ],
+      "mesh_ref": "mesh://rust__mat_rust.mtmesh",
+      "obj": "rust__mat_rust.obj",
+      "sha256": "0998b8aa41de8e9e39d34ef6ad6a16de858d9c423b8523c38ce179c16ead32fa",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.119867,
+          44.299999,
+          1.137143
+        ],
+        "min": [
+          -1.119867,
+          37.5,
+          -1.137143
+        ]
+      },
+      "group": "shaft_bands",
+      "id": "shaft_bands__mat_plain_white",
+      "material": "mat_plain_white",
+      "materials": [
+        "mat_plain_white"
+      ],
+      "mesh_ref": "mesh://shaft_bands__mat_plain_white.mtmesh",
+      "obj": "shaft_bands__mat_plain_white.obj",
+      "sha256": "12bb2f8a6fc6273d5fd3d1df6628701d861434275d821d351092dba497c1b5a2",
+      "triangles": 180,
+      "vertex_count": 496
+    },
+    {
+      "aabb": {
+        "max": [
+          1.533486,
+          45.900002,
+          1.557143
+        ],
+        "min": [
+          -1.533486,
+          6.0,
+          -1.557143
+        ]
+      },
+      "group": "shaft_brick",
+      "id": "shaft_brick__mat_brick",
+      "material": "mat_brick",
+      "materials": [
+        "mat_brick"
+      ],
+      "mesh_ref": "mesh://shaft_brick__mat_brick.mtmesh",
+      "obj": "shaft_brick__mat_brick.obj",
+      "sha256": "908d594bd8357877b702d2c1ad58c25b77f86a0f90952facb450eafbc69b5ccd",
+      "triangles": 468,
+      "vertex_count": 1140
+    },
+    {
+      "aabb": {
+        "max": [
+          2.05,
+          6.0,
+          2.05
+        ],
+        "min": [
+          -2.05,
+          1.2,
+          -2.05
+        ]
+      },
+      "group": "shaft_soot",
+      "id": "shaft_soot__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "materials": [
+        "mat_brick_soot"
+      ],
+      "mesh_ref": "mesh://shaft_soot__mat_brick_soot.mtmesh",
+      "obj": "shaft_soot__mat_brick_soot.obj",
+      "sha256": "edaaccb343d850012c042cbae363feb0686a7af08c6b1640ade6a015b144cab1",
+      "triangles": 100,
+      "vertex_count": 214
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_chimney.blend",
+    "format": ".blend",
+    "sha256": "31d2c94c02c7410b871de28da2c90025064a12c8c5302dc52b29de3b35587a39"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

@@ -1,0 +1,1284 @@
+{
+  "schema": "bv3_texture_manifest-1.0",
+  "level": "bando_v3",
+  "generated_by": "levels/bando_v3/src/textures/gen_bv3_textures.py",
+  "atlas_module": "levels/bando_v3/src/textures/bv3_atlases.py",
+  "license": "Generated texture pixels: CC0-1.0; generator code: MIT.",
+  "mttex_asset_prefix": "levels/bando_v3",
+  "tex_uri_prefix": "tex://levels/bando_v3",
+  "build_command": "python levels/bando_v3/build_textures.py --asset-dir <asset-dir>",
+  "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
+  "slot_count": 50,
+  "texture_count": 50,
+  "png_total_bytes": 3945752,
+  "slots": [
+    {
+      "id": "bv3_concrete_wall",
+      "file": "bv3_concrete_wall.png",
+      "generator": "concrete_wall",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31001,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Grey concrete wall panels, rust streaks, efflorescence.",
+      "png_bytes": 108904,
+      "sha256": "f55cbd2af3111ce82587141471399bf6cd9d056e783951ea1e4d11f809d7a74e"
+    },
+    {
+      "id": "bv3_concrete_wall_b",
+      "file": "bv3_concrete_wall_b.png",
+      "generator": "concrete_wall",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31011,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#989894",
+        "mid": "#7c7c78",
+        "light": "#b0aea6"
+      },
+      "notes": "Lighter concrete variant for admin / boiler upper walls.",
+      "png_bytes": 94173,
+      "sha256": "c45f20f1751ac96023c6192a6a04df00fc1e7c539dfba1871d32d1fd97e01b3a"
+    },
+    {
+      "id": "bv3_concrete_wall_c",
+      "file": "bv3_concrete_wall_c.png",
+      "generator": "concrete_wall",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31021,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#7c7c76",
+        "mid": "#5f5f5b",
+        "dark": "#4e4e4a",
+        "streak": 164
+      },
+      "notes": "Soot/dark concrete variant (boiler, chimney base).",
+      "png_bytes": 137486,
+      "sha256": "d14034acdd3eeb8aa283753bf5d556764cbd496d6d99cd229fc487579ad1df1a"
+    },
+    {
+      "id": "bv3_concrete_floor",
+      "file": "bv3_concrete_floor.png",
+      "generator": "concrete_floor",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31031,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Concrete floor with joints, oil, dust.",
+      "png_bytes": 103711,
+      "sha256": "a7dac7210c9d99dd28f5839968ebd313df7bb750ac62d3dbbc4caed3942efd99"
+    },
+    {
+      "id": "bv3_concrete_floor_b",
+      "file": "bv3_concrete_floor_b.png",
+      "generator": "concrete_floor",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31041,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#6b6a64",
+        "dark": "#51504b",
+        "oil": "#262623"
+      },
+      "notes": "Darker oily floor variant.",
+      "png_bytes": 115729,
+      "sha256": "a3ceab3cd5524bed779c82b2058cfb2f4d1b11bac86a34f79234b3f0f97eb2cc"
+    },
+    {
+      "id": "bv3_concrete_block",
+      "file": "bv3_concrete_block.png",
+      "generator": "concrete_block",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31051,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "CMU block wall / columns.",
+      "png_bytes": 29410,
+      "sha256": "7f8caebc124910f76a35e680e936ae6429d78b85da043dbbefd7639c65126578"
+    },
+    {
+      "id": "bv3_asphalt_cracked",
+      "file": "bv3_asphalt_cracked.png",
+      "generator": "asphalt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31061,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "cracked": true,
+        "patches": true,
+        "wheel": true
+      },
+      "notes": "Broken asphalt with cracks, patches and worn tracks.",
+      "png_bytes": 200386,
+      "sha256": "ee5ad82284b6fd0b19df420e5247d8833233f1040013e5bed49aa3813e227113"
+    },
+    {
+      "id": "bv3_asphalt_old",
+      "file": "bv3_asphalt_old.png",
+      "generator": "asphalt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31071,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "cracked": false,
+        "patches": false,
+        "wheel": true,
+        "ruts": true
+      },
+      "notes": "Old worn asphalt with ruts/wet spots.",
+      "png_bytes": 194630,
+      "sha256": "6d83ab262fc89794d98e6b3b5cc5480d6998533ce699b16ddcad1c646e1e55b4"
+    },
+    {
+      "id": "bv3_asphalt_patch",
+      "file": "bv3_asphalt_patch.png",
+      "generator": "asphalt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31081,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "cracked": true,
+        "patches": true,
+        "base": "#484a4c"
+      },
+      "notes": "Patched asphalt variant.",
+      "png_bytes": 218710,
+      "sha256": "ba23af09b9dd230d24392d6a4f900455c0ae91b22678e1f5e693c84974a44de9"
+    },
+    {
+      "id": "bv3_gravel",
+      "file": "bv3_gravel.png",
+      "generator": "gravel",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31091,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Gravel / crushed stone.",
+      "png_bytes": 57924,
+      "sha256": "8a00774e03dffd039ba4618372a54181fdd3aee9f30dfdaacf371ccfefcb9e86"
+    },
+    {
+      "id": "bv3_dirt",
+      "file": "bv3_dirt.png",
+      "generator": "ground_dirt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31101,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Packed dirt / yard ground.",
+      "png_bytes": 145288,
+      "sha256": "6515aa3da209684a96df3d3aceca52ba75419305dff7a1e973d3776f8a990a3e"
+    },
+    {
+      "id": "bv3_dirt_dry",
+      "file": "bv3_dirt_dry.png",
+      "generator": "ground_dirt",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31111,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "dry_mode": true,
+        "base": "#665845"
+      },
+      "notes": "Dry dirt / road shoulder.",
+      "png_bytes": 54293,
+      "sha256": "1ea8048dbcc953e657ee158f6230fab49967e82d37f5af96dc8b7c4b43a12d08"
+    },
+    {
+      "id": "bv3_dirt_wet",
+      "file": "bv3_dirt_wet.png",
+      "generator": "ground_dirt",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31121,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "wet_mode": true,
+        "base": "#4c4136"
+      },
+      "notes": "Wet dirt / wheel ruts.",
+      "png_bytes": 43980,
+      "sha256": "2733f0a78aad168d28f27335f2926d1dc92aa8d4b5879b701c6cf9e1bda8d12b"
+    },
+    {
+      "id": "bv3_dirt_grass",
+      "file": "bv3_dirt_grass.png",
+      "generator": "ground_dirt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31131,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "grass_amt": 96,
+        "base": "#5f5442"
+      },
+      "notes": "Dirt overgrown with dry grass.",
+      "png_bytes": 150286,
+      "sha256": "97c120c55aef47021fda21b78dd5295005b162a86c73129329b6cd4741238639"
+    },
+    {
+      "id": "bv3_grass_dry",
+      "file": "bv3_grass_dry.png",
+      "generator": "grass_dry",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31141,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Dry autumn grass.",
+      "png_bytes": 137562,
+      "sha256": "60eda6b0b167581a4c7a45b09a90ac5f9fcb15dc9c2ef23c9d6b25c9b78b937c"
+    },
+    {
+      "id": "bv3_steppe",
+      "file": "bv3_steppe.png",
+      "generator": "grass_dry",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31151,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#8a7f52",
+        "soil_amt": 90,
+        "soil": "#6b5d48"
+      },
+      "notes": "Steppe grass with soil patches.",
+      "png_bytes": 141310,
+      "sha256": "c6a48208e28a41990f9de77049a058dd94c9137d44e55cd1db99b54becd8c99d"
+    },
+    {
+      "id": "bv3_steppe_b",
+      "file": "bv3_steppe_b.png",
+      "generator": "grass_dry",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31161,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#7e7a52",
+        "light": "#97905f",
+        "soil_amt": 60
+      },
+      "notes": "Steppe grass variant (greener/dusty).",
+      "png_bytes": 121218,
+      "sha256": "b10fe5d71c4ea51a600ba481ec43e3e91cacbc67f7f90d737924e0da684bbcc7"
+    },
+    {
+      "id": "bv3_corr_rust",
+      "file": "bv3_corr_rust.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31171,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#6a645c",
+        "alt": "#524d47",
+        "paint": "#6f5a4c",
+        "rust": 164
+      },
+      "notes": "Rusty corrugated roof/wall sheets.",
+      "png_bytes": 140297,
+      "sha256": "8675527c1cccc676a03990327efedd6485472bb41bfeca19e09c70dab2ecc3c4"
+    },
+    {
+      "id": "bv3_corr_rust_b",
+      "file": "bv3_corr_rust_b.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31181,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#6e6a62",
+        "alt": "#57534c",
+        "paint": "#5f7a63",
+        "rust": 178
+      },
+      "notes": "Peeling green-painted corrugated sheets.",
+      "png_bytes": 119202,
+      "sha256": "9f499245b39a19515838ad871a6dc27d4abd1c8372f3d31303b3e638af606335"
+    },
+    {
+      "id": "bv3_corr_teal_faded",
+      "file": "bv3_corr_teal_faded.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31191,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#6f8a8c",
+        "alt": "#5d7577",
+        "paint": "#6f8a8c",
+        "rust": 182
+      },
+      "notes": "Faded teal corrugated sheets (garages).",
+      "png_bytes": 114008,
+      "sha256": "c8f6876fca6f71c8da90ccaf4cbf1114704088f432e2969f025eb2cb5be34013"
+    },
+    {
+      "id": "bv3_corr_green_faded",
+      "file": "bv3_corr_green_faded.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31201,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#677a66",
+        "alt": "#586957",
+        "paint": "#677a66",
+        "rust": 178
+      },
+      "notes": "Faded green corrugated sheets.",
+      "png_bytes": 101138,
+      "sha256": "253a35f092fdcd0a8074392017c83779ba6bdf7bee77232406c174e400fb9824"
+    },
+    {
+      "id": "bv3_container",
+      "file": "bv3_container.png",
+      "generator": "container_side",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31211,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#5f7468",
+        "alt": "#4c5e55"
+      },
+      "notes": "Neutral container side for muted tint families.",
+      "png_bytes": 129677,
+      "sha256": "dfdb531ddf2df11742ea5960f9dfcae045ad7806293c0d6e239768f40eb3f072"
+    },
+    {
+      "id": "bv3_metal_plate",
+      "file": "bv3_metal_plate.png",
+      "generator": "metal_plate",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31221,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Riveted metal plate.",
+      "png_bytes": 13161,
+      "sha256": "27ffebfa1bd7b79aabcc0f94c98ee12c9ac0eb9e5c401929804a155a6bad72c1"
+    },
+    {
+      "id": "bv3_metal_grate",
+      "file": "bv3_metal_grate.png",
+      "generator": "metal_grate",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31231,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Steel grating walkway.",
+      "png_bytes": 7917,
+      "sha256": "9f56d086f52f4ba501a77d610f5b8271146460fddadb1d2d2e0f55dad3af747a"
+    },
+    {
+      "id": "bv3_shutter",
+      "file": "bv3_shutter.png",
+      "generator": "shutter",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31241,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Roller shutter / gate slats.",
+      "png_bytes": 31867,
+      "sha256": "87ed5e311d8e708f03b27cda6d78d1f2d6962e89119d643a70cc60f04336b7e2"
+    },
+    {
+      "id": "bv3_brick_old",
+      "file": "bv3_brick_old.png",
+      "generator": "brick_old",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31251,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Old red-brown brick.",
+      "png_bytes": 140613,
+      "sha256": "1ae970cb0d9fc22e15c8cc0b87e30acf80f8111319a15407dae166023505fdae"
+    },
+    {
+      "id": "bv3_brick_old_b",
+      "file": "bv3_brick_old_b.png",
+      "generator": "brick_old",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31261,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "brick_a": "#8a5a45",
+        "brick_b": "#7f4c3a",
+        "soot_amt": 182
+      },
+      "notes": "Lighter brick variant (admin, boiler).",
+      "png_bytes": 137591,
+      "sha256": "197afb51ab58b94120b6838dd6730378aadd60d22d3da9ebe22c8f0789d7ee98"
+    },
+    {
+      "id": "bv3_brick_soot",
+      "file": "bv3_brick_soot.png",
+      "generator": "brick_old",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31271,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "brick_a": "#6e4334",
+        "brick_b": "#7a4a39",
+        "soot_amt": 140,
+        "brick_b_b": null
+      },
+      "notes": "Sooted brick (chimney, ruins).",
+      "png_bytes": 145760,
+      "sha256": "d5ef80fdf3c6dc3d13b2e75227d870504f1e51b87594f134bb6b3dc73920df60"
+    },
+    {
+      "id": "bv3_wood_old",
+      "file": "bv3_wood_old.png",
+      "generator": "wood_old",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31281,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Old boards / pallets.",
+      "png_bytes": 24453,
+      "sha256": "53d255e748eba3fd3038add8f65e9fc813438b2d4f0531230289ff1c78c33377"
+    },
+    {
+      "id": "bv3_fence_wood",
+      "file": "bv3_fence_wood.png",
+      "generator": "fence_wood",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31291,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "paint": "#5f7a63",
+        "paint_amt": 186
+      },
+      "notes": "High wooden fence boards, peeling green paint.",
+      "png_bytes": 52913,
+      "sha256": "5968d24f7db7b5fe1e90ad4e6b69424ded56aa47f4b1d4b358eedf26cff0fa50"
+    },
+    {
+      "id": "bv3_fence_wood_b",
+      "file": "bv3_fence_wood_b.png",
+      "generator": "fence_wood",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31301,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "paint": "#6f7a70",
+        "paint_amt": 202
+      },
+      "notes": "High wooden fence boards, weathered grey.",
+      "png_bytes": 42884,
+      "sha256": "334f58e4e35dac17a0dbfcae5138185aebb38d984d29d30fdc30630b627841d3"
+    },
+    {
+      "id": "bv3_roof_bitumen",
+      "file": "bv3_roof_bitumen.png",
+      "generator": "roof_bitumen",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31311,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Bitumen roll roof.",
+      "png_bytes": 55928,
+      "sha256": "b46761bfd3260a991ffb08a4a66e0e51ddc9040b62eb294379212d8098a95177"
+    },
+    {
+      "id": "bv3_roof_rust",
+      "file": "bv3_roof_rust.png",
+      "generator": "roof_rust",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31321,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Rusty standing-seam roof iron.",
+      "png_bytes": 78125,
+      "sha256": "fe8a1efd7d1a9e90e35f9dfd8897e171b974ecb67a7a9d43b800fd7adc858d4b"
+    },
+    {
+      "id": "bv3_slate",
+      "file": "bv3_slate.png",
+      "generator": "slate",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31331,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Asbestos-cement slate roof.",
+      "png_bytes": 87343,
+      "sha256": "cb51b642b8b6ba75d3793c5fd16aadd9a68e679c60bff01a3c34cb792a9f7472"
+    },
+    {
+      "id": "bv3_peeled_paint_green",
+      "file": "bv3_peeled_paint_green.png",
+      "generator": "peeled_paint",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31341,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "paint": "#5f7a63",
+        "paint_light": "#6a8270"
+      },
+      "notes": "Peeling Soviet green paint.",
+      "png_bytes": 25878,
+      "sha256": "4697402078689064a9718127a4b91e9e7f2b966dfe5a78b4fd56b41e02286cff"
+    },
+    {
+      "id": "bv3_peeled_paint_blue",
+      "file": "bv3_peeled_paint_blue.png",
+      "generator": "peeled_paint",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31351,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "paint": "#5b7d8c",
+        "paint_light": "#6b8b98"
+      },
+      "notes": "Peeling Soviet blue paint.",
+      "png_bytes": 25700,
+      "sha256": "1dc6a55b45b83f52a9fc185c65fc661d6ac33c23ca762b52f28d8c64f213883c"
+    },
+    {
+      "id": "bv3_peeled_paint_yellow",
+      "file": "bv3_peeled_paint_yellow.png",
+      "generator": "peeled_paint",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31361,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "paint": "#b9a45a",
+        "paint_light": "#c8b46a"
+      },
+      "notes": "Peeling Soviet yellow paint.",
+      "png_bytes": 33333,
+      "sha256": "008e1cf8e2ad7cfc43781d05eb01171a6fe8230eccda1ff4180a26c719e4009a"
+    },
+    {
+      "id": "bv3_rust_streaks",
+      "file": "bv3_rust_streaks.png",
+      "generator": "rust_streaks",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31371,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Rust streaks on dark metal.",
+      "png_bytes": 39105,
+      "sha256": "a8e5c2098a9bd080d8f1f27a7367973d3ea88cde361e701ab8519ffc3517bfb2"
+    },
+    {
+      "id": "bv3_rust",
+      "file": "bv3_rust.png",
+      "generator": "rust",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31381,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Mottled rust.",
+      "png_bytes": 48482,
+      "sha256": "11ba36889b1e6c0708c0877b9cad7d02614a432f4b4b9435815a4817b770253b"
+    },
+    {
+      "id": "bv3_glass_broken",
+      "file": "bv3_glass_broken.png",
+      "generator": "glass_broken",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31391,
+      "tileable": false,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Dark broken window panes (2x2).",
+      "png_bytes": 29615,
+      "sha256": "156f2884dd1e3e4a4fe4c5bcbd98c94260686b9790c8d439757e9839283db200"
+    },
+    {
+      "id": "bv3_hazard",
+      "file": "bv3_hazard.png",
+      "generator": "hazard",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31401,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Yellow/dark hazard stripes.",
+      "png_bytes": 9872,
+      "sha256": "6677982281128622902ceaf50281361c5dea85206b29db9f83d73dee016cefcc"
+    },
+    {
+      "id": "bv3_rail",
+      "file": "bv3_rail.png",
+      "generator": "rail",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31411,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Top-down rail track with sleepers and ballast.",
+      "png_bytes": 40579,
+      "sha256": "a0c74ccd2d2cd823a47ef91b2d75cd58f9b65b3147ec44ff80a0b0d8da73a331"
+    },
+    {
+      "id": "bv3_detail_noise",
+      "file": "bv3_detail_noise.png",
+      "generator": "detail_noise",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31421,
+      "tileable": true,
+      "format": "r8",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Neutral detail noise (R8) for flat tints.",
+      "png_bytes": 74300,
+      "sha256": "abecef124a68e20ac407442ed528e6c61951f4de525669159d9f90c64d390e7f"
+    },
+    {
+      "id": "bv3_glow_radial",
+      "file": "bv3_glow_radial.png",
+      "generator": "glow_radial",
+      "w": 128,
+      "h": 128,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 31431,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Radial halo card texture (tinted per material).",
+      "png_bytes": 11698,
+      "sha256": "3d18de30b101b4bd191db30f1d812bab1640f1bc22681f084f93c78331f1f910"
+    },
+    {
+      "id": "bv3_glow_flare",
+      "file": "bv3_glow_flare.png",
+      "generator": "glow_radial",
+      "w": 128,
+      "h": 128,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 31441,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "flare": true
+      },
+      "notes": "Star-flare halo variant.",
+      "png_bytes": 12047,
+      "sha256": "d73ebd5a648694d5b48983b887c7a104faeaeb024f9095831737ddda6f0d1e13"
+    },
+    {
+      "id": "bv3_puddle",
+      "file": "bv3_puddle.png",
+      "generator": "puddle",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31451,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Flat puddle decal.",
+      "png_bytes": 15168,
+      "sha256": "26904818a1242e9d8326e0d1d8d92ed6b010d215419a8ab5b9ba58e6ad8994aa"
+    },
+    {
+      "id": "bv3_crack_decal",
+      "file": "bv3_crack_decal.png",
+      "generator": "crack_decal",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31461,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Asphalt crack decal.",
+      "png_bytes": 1619,
+      "sha256": "9180c50fd00e72aa53c0c63e7b8f427f6ea0ab941cb1665d1affb78a50de79fb"
+    },
+    {
+      "id": "bv3_weed_atlas",
+      "file": "bv3_weed_atlas.png",
+      "generator": "weed_atlas",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31471,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 4,
+        "rows": 4,
+        "cell_w": 128,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "row0: tall dry weeds A-D",
+          "row1: bushes/twigs A-D",
+          "row2: low grass tufts A-D",
+          "row3: thistle/tumbleweed"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "16 weed/bush/twig cards (alpha).",
+      "png_bytes": 12311,
+      "sha256": "c4bc280f7df1022d905a781a1804a4e3cc7ea77e81615624a5a438509c2b06d7"
+    },
+    {
+      "id": "bv3_soviet_signs_atlas",
+      "file": "bv3_soviet_signs_atlas.png",
+      "generator": "soviet_signs_atlas",
+      "w": 1024,
+      "h": 1024,
+      "size": [
+        1024,
+        1024
+      ],
+      "seed": 31481,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 4,
+        "rows": 8,
+        "cell_w": 256,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "00 \u0426\u0415\u0425 \u21161",
+          "01 \u041f\u0420\u041e\u0425\u041e\u0414\u041d\u0410\u042f",
+          "02 \u0417\u0410\u0412\u041e\u0414\u041e\u0423\u041f\u0420\u0410\u0412\u041b\u0415\u041d\u0418\u0415",
+          "03 \u041a\u041e\u0422\u0415\u041b\u042c\u041d\u0410\u042f",
+          "04 \u0421\u0422\u041e\u041b\u041e\u0412\u0410\u042f",
+          "05 \u0413\u0410\u0420\u0410\u0416\u0418",
+          "06 \u0413\u0421\u041c/\u041e\u0413\u041d\u0415\u041e\u041f\u0410\u0421\u041d\u041e",
+          "07 \u041f\u041e\u0421\u0422\u041e\u0420\u041e\u041d\u041d\u0418\u041c/\u0412\u0425\u041e\u0414 \u0412\u041e\u0421\u041f\u0420\u0415\u0429\u0401\u041d",
+          "08 \u041d\u0415 \u0412\u041b\u0415\u0417\u0410\u0419/\u0423\u0411\u042c\u0401\u0422!",
+          "09 \u041e\u041f\u0410\u0421\u041d\u041e/\u0414\u041b\u042f \u0416\u0418\u0417\u041d\u0418",
+          "10 \u0412\u042b\u0421\u041e\u041a\u041e\u0415/\u041d\u0410\u041f\u0420\u042f\u0416\u0415\u041d\u0418\u0415",
+          "11 \u0428\u0422\u0420\u0410\u0424",
+          "12 \u0420\u0415\u0416\u0418\u041c\u041d\u042b\u0419 \u041e\u0411\u042a\u0415\u041a\u0422",
+          "13 \u0412\u041e\u0414\u041e\u041d\u0410\u041f\u041e\u0420\u041d\u0410\u042f/\u0411\u0410\u0428\u041d\u042f",
+          "14 \u0421\u041a\u041b\u0410\u0414/\u0413\u041e\u0420\u042e\u0427\u0415\u0413\u041e",
+          "15 \u0411\u0415\u0422\u041e\u041d\u041d\u042b\u0415/\u0418\u0417\u0414\u0415\u041b\u0418\u042f",
+          "16 \u0417\u0410\u0412\u041e\u0414/\u00ab\u0412\u041e\u0421\u0425\u041e\u0414\u00bb",
+          "17 \u041e\u0421\u0422\u0410\u041d\u041e\u0412\u041a\u0410/\u00ab\u0417\u0410\u0412\u041e\u0414\u0421\u041a\u0410\u042f\u00bb",
+          "18 \u0422\u041f \u21164",
+          "19 \u0410\u0412\u0422\u041e\u041f\u0410\u0420\u041a",
+          "20 \u041f\u041e\u0414\u042a\u0415\u0417\u0414 1",
+          "21 \u0414\u041e\u041c 1",
+          "22 \u0423\u041b. \u0417\u0410\u0412\u041e\u0414\u0421\u041a\u0410\u042f",
+          "23 \u041f\u0420\u041e\u0425\u041e\u0414 \u0417\u0410\u041f\u0420\u0415\u0429\u0401\u041d",
+          "24 \u041e\u041f\u0410\u0421\u041d\u0410\u042f \u0417\u041e\u041d\u0410",
+          "25 \u041e\u0413\u041d\u0415\u041e\u041f\u0410\u0421\u041d\u041e",
+          "26 \u041d\u0415 \u041a\u0423\u0420\u0418\u0422\u042c!",
+          "27 \u041f\u0410\u0420 \u2014 \u041e\u041f\u0410\u0421\u041d\u041e",
+          "28 \u0412\u041e\u0414\u0410",
+          "29 \u0421\u041a\u041b\u0410\u0414 \u21162",
+          "30 \u041f\u041e\u0413\u0420\u0423\u0417\u041a\u0410/\u0420\u0410\u0417\u0413\u0420\u0423\u0417\u041a\u0410",
+          "31 \u0411\u041e\u041a\u0421 \u21161"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "32 Russian sign plates (\u0426\u0415\u0425 \u21161, \u041f\u0420\u041e\u0425\u041e\u0414\u041d\u0410\u042f...).",
+      "png_bytes": 69430,
+      "sha256": "9ca27e52e17ba0fe4996256f1dfd98b32cb87b25d84184dc2b57960a301f0afd"
+    },
+    {
+      "id": "bv3_posters_atlas",
+      "file": "bv3_posters_atlas.png",
+      "generator": "posters_atlas",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 31491,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 4,
+        "rows": 4,
+        "cell_w": 128,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "00 \u041e\u0411\u042a\u042f\u0412\u041b\u0415\u041d\u0418\u0415",
+          "01 \u0412\u041e\u0414\u042b/\u041d\u0415\u0422",
+          "02 \u0414\u041e\u0421\u041a\u0410/\u041f\u041e\u0427\u0401\u0422\u0410",
+          "03 \u0420\u0410\u0421\u041f\u0418\u0421\u0410\u041d\u0418\u0415/\u0420\u0410\u0411\u041e\u0422\u042b",
+          "04 \u041f\u0420\u041e\u0424\u041a\u041e\u041c",
+          "05 \u0414\u0418\u0420\u0415\u041a\u0426\u0418\u042f",
+          "06 \u0421\u0423\u0411\u0411\u041e\u0422\u041d\u0418\u041a",
+          "07 \u041e\u0421\u0422\u041e\u0420\u041e\u0416\u041d\u041e",
+          "08 \u041a\u0423\u0420\u0418\u0422\u042c/\u0417\u0410\u041f\u0420\u0415\u0429\u0415\u041d\u041e",
+          "09 \u041d\u0415 \u0428\u0423\u041c\u0415\u0422\u042c",
+          "10 \u041f\u0420\u0418\u0401\u041c/\u0413\u0420\u0410\u0416\u0414\u0410\u041d",
+          "11 \u0422\u0415\u041b\u0415\u0424\u041e\u041d/\u041d\u0415 \u0420\u0410\u0411\u041e\u0422\u0410\u0415\u0422",
+          "12 \u0412\u042b\u0425\u041e\u0414",
+          "13 \u0412\u0425\u041e\u0414",
+          "14 \u041f\u041b\u0410\u041d/\u042d\u0412\u0410\u041a\u0423\u0410\u0426\u0418\u0418",
+          "15 \u041e\u041f\u041b\u0410\u0427\u0415\u041d\u041e"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "16 paper notices / plaques (Russian).",
+      "png_bytes": 18738,
+      "sha256": "bf03b6464c0c4f5d63f72aca9cbd7c578bd234627da9bbc38da4767c5d9e270b"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_wall_lamp",
+  "title": "Industrial Wall Lamp",
+  "author": "Kuutti Siitonen",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/industrial_wall_lamp",
+  "source_files_api": "https://api.polyhaven.com/files/industrial_wall_lamp",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_wall_lamp/industrial_wall_lamp_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "industrial_wall_lamp",
+  "source_sha256": "5a2c0d8bdb52fe168727f4200818ac0c2adbded32f0b9dc09cfe224249f9e266",
+  "source_md5": "3e6245e63698d5b7aef862280ec77d74",
+  "raw_triangles": 4446,
+  "raw_dimensions_m": [
+    0.2735,
+    0.1404,
+    0.4299
+  ],
+  "target_triangles": 600,
+  "final_triangles": 599,
+  "vertex_count": 1797,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 600,
+    "before": 4446,
+    "after": 599,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~600 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z03",
+    "Z02"
+  ],
+  "usage": "Industrial wall lamp L08.",
+  "parts": [
+    {
+      "part": "industrial_wall_lamp",
+      "material": "industrial_wall_lamp",
+      "obj": "levels/bando_v2/src/cc0/ph_wall_lamp/ph_wall_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp.mtmesh",
+      "triangles": 524,
+      "vertices": 1572,
+      "aabb_min": [
+        -0.13673,
+        0.0,
+        -0.071541
+      ],
+      "aabb_max": [
+        0.13673,
+        0.431988,
+        0.071541
+      ]
+    },
+    {
+      "part": "industrial_wall_lamp_glass",
+      "material": "industrial_wall_lamp_glass",
+      "obj": "levels/bando_v2/src/cc0/ph_wall_lamp/ph_wall_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp_glass.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp_glass.mtmesh",
+      "triangles": 75,
+      "vertices": 225,
+      "aabb_min": [
+        -0.098596,
+        0.045929,
+        -0.059905
+      ],
+      "aabb_max": [
+        0.096017,
+        0.387832,
+        0.04413
+      ]
+    }
+  ],
+  "material_textures": {
+    "industrial_wall_lamp": "ph_wall_lamp__industrial_wall_lamp.png",
+    "industrial_wall_lamp_glass": "ph_wall_lamp__industrial_wall_lamp_glass.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_wall_lamp__industrial_wall_lamp.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "industrial_wall_lamp"
+      ]
+    },
+    {
+      "file": "ph_wall_lamp__industrial_wall_lamp_glass.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp_glass.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "industrial_wall_lamp_glass"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_wall_lamp/convert.py --download",
+  "origin_note": null
+}

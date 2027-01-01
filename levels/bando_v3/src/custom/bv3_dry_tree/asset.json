@@ -1,0 +1,122 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_dry_tree",
+  "title": "Leafless dry tree ~4 m with branches and twig cards",
+  "display_name": "Leafless dry tree ~4 m with branches and twig cards",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x/z; height ~4.1 m"
+  },
+  "tris": 204,
+  "part_count": 3,
+  "parts": [
+    "trunk_branches",
+    "branches_light",
+    "twig_cards"
+  ],
+  "part_info": [
+    {
+      "group": "trunk_branches",
+      "part_id": "trunk_branches__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 28,
+      "collider_hint": false
+    },
+    {
+      "group": "branches_light",
+      "part_id": "branches_light__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 160,
+      "collider_hint": false
+    },
+    {
+      "group": "twig_cards",
+      "part_id": "twig_cards__mat_weed_card",
+      "material": "mat_weed_card",
+      "material_key": "mat_weed_card",
+      "triangles": 16,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_weed_card": {
+      "hex": "#8a7f52",
+      "rgb": [
+        0.254152,
+        0.212231,
+        0.084376
+      ],
+      "variant": "masked",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.6535,
+    -0.0083,
+    -1.2608
+  ],
+  "aabb_max": [
+    1.9568,
+    5.1,
+    1.3064
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.05,
+        1.5,
+        0.02
+      ],
+      "half_extents": [
+        0.25,
+        1.5,
+        0.25
+      ],
+      "note": "tree trunk"
+    }
+  ],
+  "placement": {
+    "height_m": 4.1,
+    "atlas": "bv3_weed_atlas",
+    "twig_cells": [
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        1
+      ]
+    ],
+    "collider": "trunk only"
+  },
+  "notes": "Trunk box collider; branches/twigs visual."
+}

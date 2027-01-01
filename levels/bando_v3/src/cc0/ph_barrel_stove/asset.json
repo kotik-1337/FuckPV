@@ -1,0 +1,83 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_barrel_stove",
+  "title": "Barrel Stove",
+  "author": "MP",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/barrel_stove",
+  "source_files_api": "https://api.polyhaven.com/files/barrel_stove",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/barrel_stove/barrel_stove_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "barrel_stove",
+  "source_sha256": "33006d0166cda06b377b749553571220c9dcbb6f89d42d123d74d0308cf4df32",
+  "source_md5": "a8d7092ddb16690f467e282e5615645f",
+  "raw_triangles": 11404,
+  "raw_dimensions_m": [
+    0.5993,
+    0.5981,
+    0.8556
+  ],
+  "target_triangles": 1500,
+  "final_triangles": 1499,
+  "vertex_count": 4497,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1500,
+    "before": 9216,
+    "after": 1499,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1500 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01"
+  ],
+  "usage": "Barrel stove / fire barrel L15.",
+  "parts": [
+    {
+      "part": "barrel_stove",
+      "material": "barrel_stove",
+      "obj": "levels/bando_v2/src/cc0/ph_barrel_stove/ph_barrel_stove.obj",
+      "file": "levels/bando_v2/cc0/ph_barrel_stove/ph_barrel_stove__barrel_stove.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_barrel_stove/ph_barrel_stove__barrel_stove.mtmesh",
+      "triangles": 1499,
+      "vertices": 4497,
+      "aabb_min": [
+        -0.296768,
+        0.0,
+        -0.296254
+      ],
+      "aabb_max": [
+        0.296768,
+        0.857582,
+        0.296254
+      ]
+    }
+  ],
+  "material_textures": {
+    "barrel_stove": "ph_barrel_stove__barrel_stove.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_barrel_stove__barrel_stove.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_barrel_stove/ph_barrel_stove__barrel_stove.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "barrel_stove"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_barrel_stove/convert.py --download",
+  "origin_note": null
+}

@@ -1,0 +1,273 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 1344,
+    "mode": "none",
+    "output_triangles": 1344,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_heat_pipe.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_light",
+      "source_name": "mat_metal_light",
+      "tint": [
+        0.258183,
+        0.287441,
+        0.304987
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rust",
+      "source_name": "mat_rust",
+      "tint": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_heat_pipe",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          15.25,
+          0.25,
+          0.95
+        ],
+        "min": [
+          -15.25,
+          0.0,
+          -0.95
+        ]
+      },
+      "group": "footings",
+      "id": "footings__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://footings__mat_concrete.mtmesh",
+      "obj": "footings__mat_concrete.obj",
+      "sha256": "5f7679bc4b644d7367c3a327369adb2eecc444f14d035d09a5554429c7a23eee",
+      "triangles": 132,
+      "vertex_count": 264
+    },
+    {
+      "aabb": {
+        "max": [
+          12.08,
+          1.47,
+          0.82
+        ],
+        "min": [
+          -12.08,
+          0.93,
+          -0.82
+        ]
+      },
+      "group": "insulation_bands",
+      "id": "insulation_bands__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://insulation_bands__mat_roof_rust.mtmesh",
+      "obj": "insulation_bands__mat_roof_rust.obj",
+      "sha256": "dad0272a506a1dd5af2f728c4db5c6c5c3daeb0a79fda83175dcc9a484ad0347",
+      "triangles": 576,
+      "vertex_count": 1300
+    },
+    {
+      "aabb": {
+        "max": [
+          15.0,
+          1.45,
+          0.8
+        ],
+        "min": [
+          -15.0,
+          0.95,
+          -0.8
+        ]
+      },
+      "group": "pipes_insulated",
+      "id": "pipes_insulated__mat_metal_light",
+      "material": "mat_metal_light",
+      "materials": [
+        "mat_metal_light"
+      ],
+      "mesh_ref": "mesh://pipes_insulated__mat_metal_light.mtmesh",
+      "obj": "pipes_insulated__mat_metal_light.obj",
+      "sha256": "69c43c43ef971912e2e81fc7921f85bcd3dcc5d21b20a1bd284c710fc4b2e15d",
+      "triangles": 64,
+      "vertex_count": 148
+    },
+    {
+      "aabb": {
+        "max": [
+          15.43,
+          1.34,
+          0.85
+        ],
+        "min": [
+          -15.09,
+          0.25,
+          -0.85
+        ]
+      },
+      "group": "supports",
+      "id": "supports__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://supports__mat_metal.mtmesh",
+      "obj": "supports__mat_metal.obj",
+      "sha256": "2ecd9ab3cd6ad9a6e7c89dcbf6b17baa71ccfaf2580b16c434fee3ed20b4831a",
+      "triangles": 528,
+      "vertex_count": 1056
+    },
+    {
+      "aabb": {
+        "max": [
+          0.5,
+          2.2,
+          0.95
+        ],
+        "min": [
+          -0.5,
+          0.9,
+          -0.95
+        ]
+      },
+      "group": "valves",
+      "id": "valves__mat_rust",
+      "material": "mat_rust",
+      "materials": [
+        "mat_rust"
+      ],
+      "mesh_ref": "mesh://valves__mat_rust.mtmesh",
+      "obj": "valves__mat_rust.obj",
+      "sha256": "cb6be64d83b8bf28202fb4f3786f37abbc5c6a5aabd76116255792ce51bf8250",
+      "triangles": 44,
+      "vertex_count": 110
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_heat_pipe.blend",
+    "format": ".blend",
+    "sha256": "1c9048b46a31c0b9f0972b315c7aa111d4af2b76fcb246f3fa9a4b79d1d8484b"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

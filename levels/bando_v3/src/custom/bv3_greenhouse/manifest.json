@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 540,
+    "mode": "none",
+    "output_triangles": 540,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_greenhouse.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_canvas",
+      "source_name": "mat_canvas",
+      "tint": [
+        0.158961,
+        0.212231,
+        0.181164
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_dirt",
+      "source_name": "mat_dirt",
+      "tint": [
+        0.107023,
+        0.078187,
+        0.048172
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_greenhouse",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          2.8,
+          2.20397,
+          1.444235
+        ],
+        "min": [
+          -2.82,
+          0.5,
+          -1.444235
+        ]
+      },
+      "group": "film_remnants",
+      "id": "film_remnants__mat_canvas",
+      "material": "mat_canvas",
+      "materials": [
+        "mat_canvas"
+      ],
+      "mesh_ref": "mesh://film_remnants__mat_canvas.mtmesh",
+      "obj": "film_remnants__mat_canvas.obj",
+      "sha256": "654428901c8e3abad11b3a02c0d64170e5533733af23c0dceed7a217fbb5d91c",
+      "triangles": 108,
+      "vertex_count": 222
+    },
+    {
+      "aabb": {
+        "max": [
+          2.84,
+          2.204371,
+          1.5
+        ],
+        "min": [
+          -2.84,
+          0.0,
+          -1.5
+        ]
+      },
+      "group": "frame",
+      "id": "frame__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://frame__mat_metal.mtmesh",
+      "obj": "frame__mat_metal.obj",
+      "sha256": "ed43c98262a068be557a0f990dcefbc43fcef21469500434c28ef0af7a7e3197",
+      "triangles": 384,
+      "vertex_count": 796
+    },
+    {
+      "aabb": {
+        "max": [
+          2.4,
+          0.22,
+          0.9
+        ],
+        "min": [
+          -2.4,
+          0.0,
+          -1.1
+        ]
+      },
+      "group": "garden_beds",
+      "id": "garden_beds__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://garden_beds__mat_wood_dark.mtmesh",
+      "obj": "garden_beds__mat_wood_dark.obj",
+      "sha256": "df6ff674b37586a7f807a5b010932c95bb796694c3ee36bc9955ca3ea1465460",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          2.3,
+          0.27,
+          0.82
+        ],
+        "min": [
+          -2.3,
+          0.22,
+          -1.02
+        ]
+      },
+      "group": "soil",
+      "id": "soil__mat_dirt",
+      "material": "mat_dirt",
+      "materials": [
+        "mat_dirt"
+      ],
+      "mesh_ref": "mesh://soil__mat_dirt.mtmesh",
+      "obj": "soil__mat_dirt.obj",
+      "sha256": "de935c53f55e6227d87fe4a877b9168516769c2cdfb989cbf0db8c0a13ac33c8",
+      "triangles": 24,
+      "vertex_count": 48
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_greenhouse.blend",
+    "format": ".blend",
+    "sha256": "41f162dc58bde2eb19a86c957e08be8a35886c3559a81e8fc9a240d50aef4980"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}
