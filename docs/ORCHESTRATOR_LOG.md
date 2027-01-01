@@ -3275,3 +3275,15 @@
 - decisions: T-006 закрыт; T-002-pid-fix остаётся planned до завершения T-007; никаких новых субагентов для уже идущей работы не запущать; `main` не меняется.
 - next: дождаться итогового отчёта T-007, проверить дифф/тесты/PR, принять в `pid-fix`; затем T-002-pid-fix (интеграция профилей, golden/MSP, порог 5R yaw 560 мс) и финальные гейты.
 - refs: PR #299; `ff973d0`; `69f587a`; `c520b4d`; T-006-pid-fix; T-007-pid-fix; T-002-pid-fix; L-311
+
+## L-313 — 2027-01-01 — T-007 принят (PR #303); запущен T-008 pass 4 с реальным BF SITL-оценщиком
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагент T-007/T-008 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`)
+- accepted:
+  - **T-007-pid-fix** (PR #303, squash `944a25e`): model v2.4 — train-калибровка `iterm_scale` (7LR 0.04859, holdout `iterm_near_frac` 0.2278→0.0), J-нормировка при нулевом baseline для iterm/pidsum по hard-limit; тесты `182/0` PASS; отчёт `docs/acceptance/T-007-pid-fix.md` + SITL-результаты. Offline-кандидаты pass 3 остались `inconclusive`/`physically_limited`, пороги не ослаблялись. Реальный BF SITL re-fly (временная копия сборки `01802dea1bbe`, `--data-dir`, `autotest-axes`/`autotest-acro`, baseline vs кандидаты T-005 и v2.4) подтвердил, что кандидаты не проходят hard-fail/улучшение; 3" профиль отклонялся валидацией `d_min > D` после округления; offline-модель имеет автоколебания/ложные PSD-пики.
+- launched (продолжение того же субагента, без нового агента):
+  - **T-008-pid-fix** — `task/T-008-pid-fix-tuning-pass4`, worktree `C:\Temp\fpv-wt-pid-T008` (база `pid-fix` = `944a25e`): pass 4 — версионируемый SITL-оценщик в едином алгоритме (конвертация `control` v1 с корректным округлением, чистый `--data-dir`, сверка BBL-заголовка с профилем, метрики из реальных SITL-логов), детерминированный поиск по реальному SITL (axes/acro, hard constraints H1–H12 и J без ослабления порогов), подтверждённые кандидаты для всех 5 дронов (включая 5R yaw ≤560 мс), отчёт `docs/acceptance/T-008-pid-fix/`; `fc_parity`/пресеты/golden — только через T-002-pid-fix.
+- checks: `git fetch`/`pull pid-fix` до `944a25e`; PR #303 merged; `git worktree add` T-008 от `944a25e`; `pid-fix` синхронизирован с origin/gitverse.
+- decisions: T-007 принят как промежуточный (алгоритм/отчёт); T-008 — продолжение той же сессии субагента, без новых субагентов для той же работы; T-002-pid-fix остаётся planned до подтверждённых SITL-кандидатов; `main` не меняется.
+- next: собрать результат T-008, проверить SITL-метрики/кандидатов/тесты/PR; при подтверждении — принять PR, запустить T-002-pid-fix (профили, golden/MSP, порог 5R yaw 560 мс) и финальные гейты.
+- refs: PR #303; `944a25e`; `c520b4d`; T-007-pid-fix; T-008-pid-fix; T-002-pid-fix; L-312
