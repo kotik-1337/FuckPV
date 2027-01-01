@@ -303,3 +303,10 @@ worktree `C:\Temp\fpv-wt-pid-T225`. **Зона:** `tools/pid_tuning/*`, `tools/p
 - **Открыто:** для PASS нужны устранение артефактов offline-модели (ложные PSD-пики/`iterm_near`
   на holdout), робастная оптимизация по окнам/train и/или реальный BF SITL/re-fly; бюджет 40
   оценок исчерпан; 3"/5R близки к порогу 2 %; интеграция кандидатов и A-001 — T-002-pid-fix.
+
+## T-007-pid-fix (pass 3, 2027-01-01) — model v2.4, SITL re-fly
+
+- **Ветка:** `task/T-007-pid-fix-tuning-pass3` (worktree `C:\Temp\fpv-wt-pid-T007`), база `f542a56` (T-005 merged); коммит `c520b4d` — `pid_offline_model_v2.4`, train-калибровка `iterm_scale` (3" 0.080475, 5F 0.095471, 7LR 0.04859, 5R 0.059688, 7R 0.076121), нормировка J при нулевом baseline для `iterm_near_frac`/`pidsum_near_frac` по hard-limit; тесты 182/0.
+- **Offline pass 3:** все `inconclusive`/`physically_limited`: 3" J 7.6→7.418 (+2.39 %, P3 PASS) но holdout `H9_tracking_corr` 0.90934→0.892626; 5F J 6.9→6.847 (+0.77 %), holdout `H8_peak_growth` 41.225→41.852, holdout J 6.900→6.914; 7LR J 7.375→7.313 (+0.84 %), constraints/holdout pass, holdout J 7.600→7.198, `physically_limited`; 5R J 6.9→6.886 (+0.20 %), holdout J 7.600→7.665, P5 fail `prop_plus5_c_rate_minus10`; 7R J 7.6→7.571 (+0.38 %), holdout H9 corr/rebound + J 6.900→7.040. Отчёт `docs/acceptance/T-007-pid-fix.md`; артефакты `docs/acceptance/T-007-pid-fix/{summary.json,deltas.json,deltas.md,candidates/,reports/,sitl_results*.json}`.
+- **SITL re-fly:** временная копия сборки `01802dea1bbe`, control v1 с integer PID, `mt_app --autotest` axes/acro для baseline/candidate 5 дронов. Кандидаты v2.4 и T-005 **не подтверждены**: 3" профиль отклонён (`d_min > D`); 5F acro J −90 %, 7LR acro J −25.7 %, 5R acro H9 rebound, 7R acro H1/H9 и др. Сырые логи/сборка не в git.
+- **Открыто:** не устранены автоколебания offline-модели (ложные PSD-пики, не шум); нужны доработка модели привода/фильтров, робастный поиск, исправление округления control-профиля и повторный SITL до PASS; A-001 (5R 560 мс) — parity в T-002.

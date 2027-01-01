@@ -603,7 +603,7 @@ def main() -> int:
     #    I-term relax, scenario window list
     # ------------------------------------------------------------------
     from pid_tuning import EVALUATOR_VERSION, PLANT_MODEL_VERSION
-    check(EVALUATOR_VERSION == "pid_offline_model_v2.3", f"evaluator version {EVALUATOR_VERSION}")
+    check(EVALUATOR_VERSION == "pid_offline_model_v2.4", f"evaluator version {EVALUATOR_VERSION}")
     check(PLANT_MODEL_VERSION == "pid_plant_v2.3", f"plant version {PLANT_MODEL_VERSION}")
     check(int(cfgmod.DEFAULT_CONFIG["evaluator"].get("scenario_windows", 0)) >= 3,
           "default scenario_windows < 3")
@@ -662,7 +662,7 @@ def main() -> int:
     }
     cfg_cal = cfgmod.default_config()
     cal_res = pipeline._calibrate_evaluator([fake_tr], profile_good, plant_t, cfg_cal)
-    check(cal_res.get("method") == "train_logs_v2.3", f"calibration method {cal_res}")
+    check(cal_res.get("method") == "train_logs_v2.4", f"calibration method {cal_res}")
     check("current_i_full_a" in cal_res.get("applied", {}),
           f"current calibration not applied {cal_res}")
     check(abs(cfg_cal["evaluator"].get("current_i_full_a", 0.0) - 100.0) < 1e-6,
@@ -685,6 +685,50 @@ def main() -> int:
     sum_i_off = sum(abs(row[a]) for row in tr_off["pid_i"] for a in range(2))
     check(sum_i_on < sum_i_off * 0.95,
           f"iterm_relax did not reduce I accumulation: {sum_i_on} vs {sum_i_off}")
+
+    # T-007: train-only I-term scale calibration and zero-baseline J floor
+    n_i = 2100
+    sp_i = []
+    pi_i = []
+    ival = 0.0
+    for k in range(n_i):
+        err_i = 1.0 + 0.0002 * k
+        sp_i.append([err_i, 0.0, 0.0])
+        pi_i.append([ival, 0.0, 0.0])
+        ival += 60.0 * 0.05 * err_i * 0.001
+    fake_i = {
+        "id": "fake_i_train",
+        "t": [k * 0.001 for k in range(n_i)],
+        "setpoint_dps": sp_i,
+        "gyro_dps": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_i": pi_i,
+        "pid_p": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_d": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_f": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "armed": [1] * n_i,
+        "has_pid_terms": True,
+        "has_ibat": False,
+    }
+    prof_i = copy.deepcopy(profile_good)
+    prof_i["pid_i"] = [60.0, 60.0, 60.0]
+    cfg_cal_i = cfgmod.default_config()
+    cal_i = pipeline._calibrate_evaluator([fake_i], prof_i, plant_t, cfg_cal_i)
+    got_i = cal_i.get("applied", {}).get("iterm_scale")
+    check(got_i is not None and abs(got_i - 0.05) < 0.002,
+          f"iterm_scale calibration {got_i} ({cal_i.get('sources', {}).get('iterm_scale')})")
+    j_i = pipeline._j_terms({"iterm_near_frac": 0.001}, {"iterm_near_frac": 0.0},
+                            {"i_limit_burst_a": 100.0}, cfgmod.default_config())
+    j_p = pipeline._j_terms({"pidsum_near_frac": 0.001}, {"pidsum_near_frac": 0.0},
+                            {"i_limit_burst_a": 100.0}, cfgmod.default_config())
+    check(abs(j_i["terms"]["iterm_near_frac"] - 0.2) < 1e-6,
+          f"zero-baseline iterm J norm {j_i['terms']['iterm_near_frac']}")
+    check(abs(j_p["terms"]["pidsum_near_frac"] - 1.0) < 1e-6,
+          f"zero-baseline pidsum J norm {j_p['terms']['pidsum_near_frac']}")
+    check(cfgmod.default_config()["constraints"]["iterm_near_limit_max_frac"] == 0.005
+          and cfgmod.default_config()["constraints"]["pid_sum_near_limit_max_frac"] == 0.001
+          and cfgmod.default_config()["pass"]["delta_improve"] == 0.02
+          and cfgmod.default_config()["pass"]["holdout_j_factor"] == 1.0,
+          "thresholds changed")
 
     print(f"PID_TUNING_TEST checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
