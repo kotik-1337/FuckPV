@@ -370,6 +370,11 @@ struct ui_ctx {
     uint8_t preset_loaded;
     uint16_t preset_scroll;
 
+    /* T-255: настройки звука (подэкран SETTINGS tab 5, ADR-048 §5). */
+    ui_audio_settings audio;
+    uint8_t audio_screen;
+    uint16_t audio_return_focus;
+
     /* T-219: per-drone профиль управления (приватный канал app->UI). */
     ui_control_info control;
     uint8_t control_screen;      /* подэкран «Профиль управления» в SETTINGS tab 3 */
@@ -478,6 +483,18 @@ ui_result ui_settings_set_and_apply(struct ui_ctx *ctx, ui_state *st, ui_setting
                                     mt_tick_t tick);
 void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
 void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
+
+/* T-255: подэкран «Звук» (SETTINGS tab 5, строка set.audio). 8 строк:
+ * enabled, master, rotors, wind, beeps, beep_profile, quality,
+ * mute_unfocused; при enabled=off строки 1..7 неактивны. */
+int ui_audio_screen_active(const struct ui_ctx *ctx);
+void ui_audio_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+void ui_audio_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+const char *ui_audio_row_title_key(uint16_t row);
+void ui_audio_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row, char *buf,
+                      size_t cap, ui_row_meta *meta);
+void ui_audio_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
+void ui_audio_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
 
 /* T-240/T-242: экран «Постобработка» (подэкран настроек графики) — 21 строка:
  * 0 master [x/17]; 1 проход оптика [x/3], 2..5 линзовая виньетка/CA/motion

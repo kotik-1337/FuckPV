@@ -268,6 +268,7 @@ mt_add_deterministic_module(ui_layer DEPS core_math render_retro core_physics fc
   src/ui/ui_keys.c
   src/ui/ui_bf_bridge.c
   src/ui/ui_control.c
+  src/ui/ui_audio.c
   src/ui/ui_draw_core.c
   src/ui/ui_draw_screens.c
   src/ui/ui_draw_screens2.c
@@ -692,6 +693,7 @@ if(NOT EMSCRIPTEN)
     src/app/mt_preset.c
     src/app/mt_sim_fc.c
     src/app/app_graphics.c
+    src/app/app_audio.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c
@@ -760,6 +762,7 @@ add_library(mt_web_core STATIC
   src/app/app_web_gfx.c
   src/app/app_web_storage.c
   src/app/app_graphics.c
+  src/app/app_audio.c
   src/app/app_ui_assets.c
   src/app/app_level_colliders.c
   src/app/mt_preset.c
@@ -1392,11 +1395,26 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_graphics PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_graphics_unit COMMAND test_app_graphics)
+  # T-255: settings_audio.json — модель/клампы/валидация/сериализация/загрузка/
+  # сохранение/битый файл/no-save/события изменения/независимость от графики.
+  add_executable(test_app_audio
+    tests/unit/test_app_audio.c
+    src/app/app_audio.c)
+  target_include_directories(test_app_audio PRIVATE src/app src/ui
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_audio PRIVATE ui_layer core_math)
+  set_target_properties(test_app_audio PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_audio_unit COMMAND test_app_audio)
   # T-144: settings_calibration.json v2 по устройствам, миграция v1, ключи и политика.
   add_executable(test_app_calibration
     tests/unit/test_app_calibration.c
     src/app/app_settings.c
-    src/app/app_graphics.c)
+    src/app/app_graphics.c
+    src/app/app_audio.c)
   target_include_directories(test_app_calibration PRIVATE src/app src/ui src/platform/hid
     src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_app_calibration PRIVATE ui_layer core_math platform_hid)

@@ -1,6 +1,7 @@
 /* app_web_storage.c — T-231: изолированный адаптер браузерных настроек. */
 #include "app_web_storage.h"
 
+#include "app_audio.h"
 #include "app_graphics.h"
 #include "platform_hid_internal.h"
 
@@ -102,6 +103,7 @@ void app_web_storage_init(app_web_storage_state *st) {
     memset(st, 0, sizeof(*st));
     (void)ui_settings_defaults(&st->ui);
     ui_gfx_defaults(&st->gfx);
+    ui_audio_defaults(&st->audio);
     hid__default_profile(&st->hid);
     st->a11y_flicker_reduce = 1u;
     st->a11y_flashes = 1u;
@@ -190,6 +192,35 @@ int app_web_storage_gfx_from_json(const char *json, size_t len, ui_gfx_settings 
     memcpy(buf, json, len);
     buf[len] = '\0';
     rc = app_graphics_parse_json(buf, out, err, err_cap);
+    free(buf);
+    return rc;
+}
+
+/* ------------------------------ audio JSON (T-255) --------------------- */
+
+int app_web_storage_audio_to_json(const ui_audio_settings *s, char *out, size_t cap,
+                                  size_t *out_len) {
+    if (!s || !out || cap == 0u)
+        return -1;
+    return app_audio_build_json(s, out, cap, out_len);
+}
+
+int app_web_storage_audio_from_json(const char *json, size_t len, ui_audio_settings *out,
+                                    char *err, size_t err_cap) {
+    char *buf;
+    int rc;
+    if (!json || !out || len == 0u) {
+        set_err(err, err_cap, "audio: empty input");
+        return -1;
+    }
+    buf = (char *)malloc(len + 1u);
+    if (!buf) {
+        set_err(err, err_cap, "audio: out of memory");
+        return -1;
+    }
+    memcpy(buf, json, len);
+    buf[len] = '\0';
+    rc = app_audio_parse_json(buf, out, err, err_cap);
     free(buf);
     return rc;
 }
@@ -420,6 +451,25 @@ int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io
         } else {
             st->corrupt_hid = 1u;
             st->errors++;
+        }
+    }
+    /* T-255: fuckpv.audio.v1 — тот же JSON/валидация, что settings_audio.json. */
+    n = load_one(io, APP_WEB_STORAGE_KEY_AUDIO, buf, 32768u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+    } else if (n > 0) {
+        ui_audio_settings au;
+        char aerr[128];
+        ui_audio_defaults(&au);
+        if (app_web_storage_audio_from_json(buf, (size_t)n, &au, aerr, sizeof(aerr)) == 0) {
+            st->audio = au;
+            st->have_audio = 1u;
+            ok++;
+        } else {
+            st->corrupt_audio = 1u;
+            st->errors++;
+            if (st->warn[0] == '\0')
+                snprintf(st->warn, sizeof(st->warn), "%s", aerr);
         }
     }
     free(buf);
@@ -654,6 +704,21 @@ int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io
         st->saves++;
     } else {
         set_err(err, err_cap, "storage: calibration write failed");
+        st->errors++;
+        rc = -1;
+    }
+    /* T-255: fuckpv.audio.v1 — повреждённый ключ не перезаписывается. */
+    if (st->corrupt_audio) {
+        /* skip: preserve corrupt audio */
+    } else if (app_web_storage_audio_to_json(&st->audio, buf, 65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: audio serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_AUDIO, buf, len) == 0) {
+        st->saves++;
+        st->have_audio = 1u;
+    } else {
+        set_err(err, err_cap, "storage: audio write failed");
         st->errors++;
         rc = -1;
     }

@@ -2151,10 +2151,11 @@ static void test_build_all_screens_and_golden(void) {
     }
     /* golden hashes (record mode if 0) */
     {
-        static const uint64_t g_main = 0xae53aeae368ab21aULL, g_set_input = 0xfc0244bcc31365a6ULL,
+        static const uint64_t g_main = 0x87cac5440b7c4529ULL,
+                              g_set_input = 0xfc0244bcc31365a6ULL,
                               g_flight = 0x75665428bb6a3955ULL, g_cal = 0x12a23ee2393df1a1ULL,
-                              g_bind = 0xec6720fa4ad8f336ULL, g_modal = 0xd5ad499059fa2296ULL,
-                              g_640 = 0x66ebbbced466c6a9ULL;
+                              g_bind = 0xec6720fa4ad8f336ULL, g_modal = 0xb19c61faa648b8a3ULL,
+                              g_640 = 0x4b2a076f9c8ce156ULL;
         ui_state_init(ctx, &st);
         make_frame(&fi, 1000, 1280, 720);
         (void)ui_build(ctx, &st, &fi);
@@ -7331,6 +7332,253 @@ static void test_t252_crosshair_setting(void) {
     ui_destroy(ctx);
 }
 
+/* T-255/ADR-048 §5: подэкран «Звук» (SETTINGS tab 5, 8 строк, settings_audio.json). */
+static void test_t255_audio_settings(void) {
+    ui_state st;
+    ui_ctx *ctx = new_ctx_with_defaults(&st);
+    ui_frame_in fi;
+    ui_build_stats stats;
+    ui_row_meta meta;
+    char val[128];
+    char tip1[UI_TIP_TEXT_CAP];
+    char tip2[UI_TIP_TEXT_CAP];
+    static const char *want_titles[8] = {
+        "audio.enabled",       "audio.master",       "audio.rotors", "audio.wind",
+        "audio.beeps",         "audio.beep_profile", "audio.quality", "audio.mute_unfocused"};
+    static const char *want_defaults_ru[8] = {"ВКЛ", "70 %", "100 %", "60 %",
+                                              "80 %",  "Bluejay melody", "Авто", "ВКЛ"};
+    int i;
+    mt_tick_t t = 5000;
+
+    /* настройки звука по умолчанию в контексте */
+    {
+        ui_audio_settings a;
+        ui_audio_defaults(&a);
+        ui_audio_get(ctx, &a);
+        CHECK(a.enabled == 1u && a.master == 70u && a.rotors == 100u && a.wind == 60u &&
+                  a.beeps == 80u && a.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
+                  a.quality == UI_AUDIO_QUALITY_AUTO && a.mute_unfocused == 1u,
+              "T-255: audio defaults in ui_ctx");
+    }
+
+    /* вкладка «Система» (tab 5) строка 3 — action «Звук», 6 вкладок сохранены */
+    ui_state_init(ctx, &st);
+    (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, t);
+    for (i = 0; i < 5; i++)
+        tap_key(ctx, &st, UI_KEY_TAB_NEXT, t += 10);
+    CHECK(st.tab == 5u && st.tab_count == 6u, "T-255: tab 5 System, 6 tabs (no 7th tab)");
+    CHECK(ui_settings_row_count(5) == 7, "T-255: System tab still 7 rows");
+    CHECK(strcmp(ui_settings_row_title_key(5, 3), "set.audio") == 0,
+          "T-255: row 3 title key set.audio");
+    ui_settings_row_get(ctx, &st, 5, 3, val, sizeof(val), &meta);
+    CHECK(meta.action == 1 && meta.disabled == 0 && meta.arrows == 0,
+          "T-255: set.audio is enabled action row (not disabled)");
+    CHECK(strstr(val, ui_tr(ctx, "set.open")) != NULL && strstr(val, "70 %") != NULL &&
+              strstr(val, ui_tr(ctx, "set.on")) != NULL,
+          "T-255: set.audio value shows state/master/open");
+    CHECK(meta.tip_key != NULL && strcmp(meta.tip_key, "set.audio_tip") == 0,
+          "T-255: set.audio tip key");
+
+    /* CONFIRM на строке 3 открывает подэкран «Звук» */
+    st.focus = 3u;
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t += 10);
+    CHECK(ui_audio_screen_active(ctx) && ctx->audio_screen && st.screen == UI_SCREEN_SETTINGS &&
+              st.tab == 5u,
+          "T-255: audio screen opened from System row 3");
+    CHECK(st.focus == 0u && st.scroll == 0u && st.focus_count == 8u && st.visible_rows == 8u,
+          "T-255: audio screen focus 0, 8 rows visible");
+    CHECK(st.tab_count == 6u, "T-255: audio sub-screen keeps 6 tabs");
+
+    /* 8 строк: порядок, ключи заголовков, типы/стрелки, подсказки, дефолты */
+    {
+        const char *tips[8];
+        for (i = 0; i < 8; i++) {
+            ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
+            CHECK(strcmp(ui_settings_row_title_key(8, (uint16_t)i), want_titles[i]) == 0,
+                  "T-255: audio row title key order");
+            CHECK(meta.arrows == 1 && meta.action == 0 && meta.disabled == 0,
+                  "T-255: audio row editable arrows");
+            CHECK(strcmp(val, want_defaults_ru[i]) == 0, "T-255: audio row default value RU");
+            CHECK(meta.tip_key != NULL && strncmp(meta.tip_key, "audio.", 6) == 0,
+                  "T-255: audio row tip key");
+            tips[i] = meta.tip_key;
+        }
+        for (i = 0; i < 8; i++) {
+            int j;
+            for (j = i + 1; j < 8; j++)
+                CHECK(strcmp(tips[i], tips[j]) != 0, "T-255: audio tip keys unique");
+        }
+        ui_settings_row_get(ctx, &st, 8, 9, val, sizeof(val), &meta);
+        CHECK(meta.arrows == 0 && val[0] == '\0', "T-255: audio row 8 out of range");
+    }
+
+    /* RU/EN-ключи и подсказки: переключение языка */
+    {
+        const char *ru_enabled = ui_tr_static(UI_LANG_RU, "audio.enabled_tip");
+        const char *en_enabled = ui_tr_static(UI_LANG_EN, "audio.enabled_tip");
+        CHECK(ru_enabled && en_enabled && strcmp(ru_enabled, "audio.enabled_tip") != 0 &&
+                  strcmp(en_enabled, "audio.enabled_tip") != 0 &&
+                  strcmp(ru_enabled, en_enabled) != 0,
+              "T-255: RU/EN tooltip audio.enabled_tip exists and differs");
+        for (i = 0; i < 8; i++) {
+            const char *rk = ui_audio_row_title_key((uint16_t)i);
+            const char *ru = ui_tr_static(UI_LANG_RU, rk);
+            const char *en = ui_tr_static(UI_LANG_EN, rk);
+            CHECK(ru && en && strcmp(ru, rk) != 0 && strcmp(en, rk) != 0,
+                  "T-255: audio title RU/EN present");
+        }
+        CHECK(ui_set_lang(ctx, &st, UI_LANG_EN) == UI_OK, "T-255: set EN");
+        ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "ON") == 0, "T-255: audio enabled EN");
+        ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile EN");
+        ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "Auto") == 0, "T-255: quality EN");
+        ui_settings_row_get(ctx, &st, 8, 7, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "ON") == 0, "T-255: mute EN");
+        (void)ui_set_lang(ctx, &st, UI_LANG_RU);
+    }
+    /* tooltip-тексты строк не пустые */
+    ui_settings_row_get(ctx, &st, 8, 2, val, sizeof(val), &meta);
+    if (meta.tip_key) {
+        snprintf(tip1, sizeof(tip1), "%s", ui_tr(ctx, meta.tip_key));
+        snprintf(tip2, sizeof(tip2), "%s", ui_tr_static(UI_LANG_EN, meta.tip_key));
+        CHECK(tip1[0] != '\0' && tip2[0] != '\0' && strcmp(tip1, tip2) != 0,
+              "T-255: audio tooltip text RU/EN non-empty");
+    }
+
+    /* LEFT/RIGHT меняет значения: шаг 5 %, enum-цикл, bool-toggle */
+    st.focus = 1u; /* master 70 */
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "75 %") == 0, "T-255: master RIGHT +5");
+    tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "70 %") == 0, "T-255: master LEFT -5");
+    st.focus = 5u; /* beep_profile Bluejay -> BLHeli_S */
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "BLHeli_S classic") == 0, "T-255: beep profile RIGHT -> BLHeli_S");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Выкл") == 0, "T-255: beep profile RIGHT wraps -> Off");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile wraps -> Bluejay");
+    st.focus = 6u; /* quality Auto -> Low */
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Low") == 0, "T-255: quality RIGHT -> Low");
+    st.focus = 4u; /* beeps 80 -> confirm +5 */
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 4, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "85 %") == 0, "T-255: CONFIRM steps slider +5");
+    {
+        ui_audio_settings a;
+        ui_audio_get(ctx, &a);
+        a.master = 97u;
+        ui_audio_set(ctx, &a);
+    }
+    ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "95 %") == 0, "T-255: ui_audio_set clamp rounds 97 -> 95");
+    st.focus = 1u;
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "100 %") == 0, "T-255: master clamps at 100 %");
+
+    /* enabled=off: строки 1..7 неактивны/не редактируются, значения сохраняются */
+    st.focus = 0u;
+    tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ВЫКЛ") == 0, "T-255: enabled off via LEFT");
+    for (i = 1; i < 8; i++) {
+        ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
+        CHECK(meta.disabled == 1, "T-255: rows 1..7 disabled when enabled off");
+    }
+    {
+        char before[128];
+        ui_settings_row_get(ctx, &st, 8, 1, before, sizeof(before), &meta);
+        st.focus = 1u;
+        tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+        tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
+        tap_key(ctx, &st, UI_KEY_CONFIRM, t += 10);
+        ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+        CHECK(strcmp(val, before) == 0 && strcmp(val, "100 %") == 0,
+              "T-255: disabled row values unchanged by keys");
+        st.focus = 5u;
+        tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+        ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: disabled enum unchanged");
+    }
+    st.focus = 0u;
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "ВКЛ") == 0, "T-255: enabled back on");
+    ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
+    CHECK(meta.disabled == 0 && strcmp(val, "100 %") == 0,
+          "T-255: values preserved after off/on");
+
+    /* отрисовка подэкрана: 8 строк, без overflow */
+    make_frame(&fi, t += 10, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-255: build audio screen ok");
+    ui_build_stats_get(ctx, &stats);
+    CHECK(stats.cmds > 0u && stats.dropped == 0u && stats.screen == (uint32_t)UI_SCREEN_SETTINGS,
+          "T-255: audio screen build within budget");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-255: emit audio screen ok");
+    CHECK(strstr(g_dl.text_buf, ui_tr(ctx, "audio.master")) != NULL &&
+              strstr(g_dl.text_buf, "Процедурный") != NULL,
+          "T-255: audio screen draws rows and note");
+
+    /* BACK/ESC закрывает подэкран, возвращает фокус на строку set.audio и просит сохранение */
+    st.focus = 2u;
+    st.pending_request = 0u;
+    st.dirty = 1u;
+    tap_key(ctx, &st, UI_KEY_BACK, t += 10);
+    CHECK(!ui_audio_screen_active(ctx) && !ctx->audio_screen, "T-255: BACK closes audio screen");
+    CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 5u && st.focus == 3u &&
+              st.focus_count == 7u && st.tab_count == 6u,
+          "T-255: back restores System tab/focus row 3");
+    CHECK((st.pending_request & UI_REQ_SAVE_SETTINGS) != 0u,
+          "T-255: audio screen close requests save");
+
+    /* NO_SAVE: закрытие не просит сохранение */
+    {
+        ui_config cfg;
+        ui_ctx *c2;
+        ui_state st2;
+        (void)ui_config_defaults(&cfg);
+        cfg.flags = UI_CFG_NO_SAVE;
+        c2 = ui_create(&cfg, NULL);
+        CHECK(c2 != NULL, "T-255: create NO_SAVE ctx");
+        if (c2) {
+            ui_state_init(c2, &st2);
+            (void)ui_go(c2, &st2, UI_SCREEN_SETTINGS, 10);
+            st2.tab = 5u;
+            st2.focus = 3u;
+            ui_state_sync_meta(c2, &st2);
+            ui_audio_screen_open(c2, &st2, 20);
+            CHECK(ui_audio_screen_active(c2), "T-255: NO_SAVE open");
+            st2.pending_request = 0u;
+            ui_audio_screen_close(c2, &st2, 30);
+            CHECK(!ui_audio_screen_active(c2) &&
+                      (st2.pending_request & UI_REQ_SAVE_SETTINGS) == 0u,
+                  "T-255: NO_SAVE close does not request save");
+            ui_destroy(c2);
+        }
+    }
+    /* подэкран открывается только с вкладки «Система» */
+    {
+        ui_state st3;
+        ui_state_init(ctx, &st3);
+        (void)ui_go(ctx, &st3, UI_SCREEN_SETTINGS, 100);
+        st3.tab = 1u;
+        ui_audio_screen_open(ctx, &st3, 110);
+        CHECK(!ui_audio_screen_active(ctx), "T-255: audio screen opens only from tab 5");
+    }
+    ui_destroy(ctx);
+}
+
 int main(void) {
     reset_stubs();
     test_header_contract();
@@ -7369,6 +7617,7 @@ int main(void) {
     test_t175_t176_hud();
     test_t176_hud_setting_location();
     test_t252_crosshair_setting();
+    test_t255_audio_settings();
     test_tips_and_pointer();
     test_sticks_and_switches();
     test_build_all_screens_and_golden();

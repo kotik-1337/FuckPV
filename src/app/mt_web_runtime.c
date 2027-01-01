@@ -729,6 +729,7 @@ static int rt_setup_ui(int width, int height) {
     ui_a11y_set(g_rt.ui, g_rt.storage.a11y_flicker_reduce, g_rt.storage.a11y_flashes);
     ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
     ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
+    ui_audio_set(g_rt.ui, &g_rt.storage.audio); /* T-255: fuckpv.audio.v1 */
     rt_control_push_ui();
     return MT_WEB_RT_OK;
 }
@@ -1631,6 +1632,7 @@ static void rt_sync_storage_from_runtime(void) {
         ui_a11y_get(g_rt.ui, &g_rt.storage.a11y_flicker_reduce, &g_rt.storage.a11y_flashes);
         g_rt.storage.flight_log = ui_flight_log_get(g_rt.ui);
         ui_vtx_get(g_rt.ui, &g_rt.storage.vtx);
+        ui_audio_get(g_rt.ui, &g_rt.storage.audio); /* T-255 */
         g_rt.cur_ui = g_rt.storage.ui;
     }
     if (g_rt.hid_ready) {
@@ -1820,6 +1822,16 @@ static void rt_control_ui_event(const ui_event *ev) {
     }
 }
 
+/* T-255: зеркало UI -> storage.audio + сохранение fuckpv.audio.v1 (и остальных
+ * ключей тем же mt_web_rt_settings_save, как на desktop). */
+static void rt_audio_ui_sync(void) {
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return;
+    ui_audio_get(g_rt.ui, &g_rt.storage.audio);
+    if (g_rt.storage_bound)
+        (void)mt_web_rt_settings_save();
+}
+
 static void rt_poll_ui_events(void) {
     ui_event evs[16];
     uint32_t n;
@@ -1832,6 +1844,13 @@ static void rt_poll_ui_events(void) {
             break;
         for (i = 0u; i < n; i++) {
             rt_control_ui_event(&evs[i]);
+            if (evs[i].type == UI_EVT_VALUE_CHANGED) {
+                uint32_t ea = evs[i].a;
+                if ((ea >= UI_AUDIO_EVT_FIELD_BASE &&
+                     ea < UI_AUDIO_EVT_FIELD_BASE + (uint32_t)UI_AUDIO_FIELD_COUNT) ||
+                    ea == UI_AUDIO_EVT_CLOSE)
+                    rt_audio_ui_sync();
+            }
             if (evs[i].type == UI_EVT_SCREEN_CHANGED &&
                 evs[i].b == (uint32_t)UI_SCREEN_SETTINGS) {
                 ui_event ev;
@@ -2646,6 +2665,7 @@ int mt_web_rt_settings_load(void) {
         ui_a11y_set(g_rt.ui, g_rt.storage.a11y_flicker_reduce, g_rt.storage.a11y_flashes);
         ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
         ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
+        ui_audio_set(g_rt.ui, &g_rt.storage.audio); /* T-255 */
         ui_settings_get(g_rt.ui, &g_rt.cur_ui);
         /* T-250: повторный вызов загрузки настроек из JS — применить gfx сразу. */
         rt_sync_gfx_from_ui();
