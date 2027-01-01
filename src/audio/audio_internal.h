@@ -33,6 +33,13 @@
 #define AS_MAX_BLOCK_FRAMES 512u
 #define AS_MAX_CHANNELS     2u
 
+/* T-256: границы слоёв/событийного голоса. */
+#define AS_MAX_BPF_HARM     6u  /* гармоник BPF: Low 2 / Medium 4 / High 6 */
+#define AS_MAX_BLDC_PART    7u  /* f_e, 2f_e, 3f_e, 6f_e, 84f_m, f_m, f_esc */
+#define AS_MAX_EV_HARM      8u  /* гармоник событийного тона (1..8) */
+#define AS_EV_MAX_SEG       64u /* сегментов в очереди (62 пары мелодии + pre/post) */
+#define AS_EV_VOICES        4u  /* 4 ESC с расстройкой/задержкой старта */
+
 /* Legacy-размеры публичных структур (v1 до T-254) для явной валидации struct_size. */
 #define AS_LEGACY_DRONE_DESC_SIZE 208u
 #define AS_LEGACY_STATS_SIZE      56u
@@ -124,6 +131,39 @@ typedef struct {
     as_telemetry t;
 } as_snap;
 
+/* Сегмент событийной последовательности ESC (T-256). freq_hz == 0 — пауза. */
+typedef struct {
+    float freq_hz;
+    uint32_t dur; /* сэмплов */
+} as_ev_seg;
+
+/* Состояние одного ротора (T-256): BPF-гармоники, BLDC/ESC, широкополосный шум. */
+typedef struct {
+    uint32_t bp_phase[AS_MAX_BPF_HARM];
+    uint32_t bp_inc[AS_MAX_BPF_HARM];
+    float bp_weight[AS_MAX_BPF_HARM];
+    int bp_count;
+
+    uint32_t e_phase[AS_MAX_BLDC_PART];
+    uint32_t e_inc[AS_MAX_BLDC_PART];
+    float e_amp[AS_MAX_BLDC_PART];
+
+    uint32_t rng;
+    float n_hp_x, n_hp_y;
+    float n_lp1, n_lp2, n_lp3, n_lp4;
+    float n_hump_ic1, n_hump_ic2;
+    float n_turb;
+    float noise_amp;
+    float lfo_phase[2];
+    uint32_t lfo_inc[2];
+
+    float tone_amp;
+    float pan_l, pan_r;
+    float cmd_prev;
+    float boost;
+    int active;
+} as_rotor;
+
 typedef struct {
     float rpm[AS_MOTORS];
     float cmd[AS_MOTORS];
@@ -198,32 +238,104 @@ typedef struct {
     float beep_amp;
     float beep_freq_hz;
 
-    /* Голоса роторов (базовый каркас T-254). */
-    uint32_t phase_bp[AS_MOTORS][3];
-    uint32_t inc_bp[AS_MOTORS][3];
-    float harm_w[AS_MOTORS][3];
-    uint32_t phase_e[AS_MOTORS];
-    uint32_t inc_e[AS_MOTORS];
-    int rotor_harm_count[AS_MOTORS];
-    float rotor_amp[AS_MOTORS];
-    float pan_l[AS_MOTORS];
-    float pan_r[AS_MOTORS];
-    uint32_t rng_rotor[AS_MOTORS];
-    float noise_lp[AS_MOTORS];
+    /* Голоса роторов (T-256: полная модель слоёв). */
+    as_rotor rotor[AS_MOTORS];
 
-    /* Impact-огухание (базовый каркас T-254). */
+    /* Общий широкополосный шум профиля LOW. */
+    uint32_t low_rng;
+    float low_hp_x, low_hp_y, low_lp;
+    float low_noise_amp;
+
+    /* Коэффициенты фильтров шума/модов (пересчёт на границе блока). */
+    float noise_hp_a;
+    float noise_lp_a;
+    float noise_turb_a;
+    float hump_a1, hump_a2, hump_a3;
+    int hump_on;
+    float lp4k_a;
+    float bus_sq_lp;
+
+    /* Моды рамы (биквады BPF). */
+    float mode_b0[AS_FRAME_MODES_MAX];
+    float mode_a1[AS_FRAME_MODES_MAX];
+    float mode_a2[AS_FRAME_MODES_MAX];
+    float mode_z1[AS_FRAME_MODES_MAX];
+    float mode_z2[AS_FRAME_MODES_MAX];
+    float mode_imp[AS_FRAME_MODES_MAX];
+    float mode_gain[AS_FRAME_MODES_MAX];
+    int mode_active_count;
+    float gyro_mod;
+    float gyro_term;
+
+    /* Ветер/порывы/фоновый шум. */
+    uint32_t wind_rng[2];
+    float wind_z1[2];
+    float wind_z2[2];
+    float wind_lp_a;
+    float wind_gain_cur;
+    float wind_ambient_cur;
+    uint32_t gust_phase[2];
+    uint32_t gust_inc[2];
+    float gust_lp[2];
+    float gust_lp_a;
+
+    /* Свист (SVF BPF). */
+    uint32_t wh_rng;
+    float wh_ic1, wh_ic2;
+    float wh_a1, wh_a2, wh_a3;
+    float wh_gain;
+
+    /* Prop-wash (BPF-шум: HP 300 + 4-полюсный LP 2500). */
+    uint32_t pw_rng;
+    float pw_hp_x, pw_hp_y, pw_lp, pw_lp2, pw_lp3, pw_lp4;
+    float pw_gain;
+    float pw_hp_a, pw_lp_a;
+
+    /* Касание/скрейп. */
+    uint32_t ct_rng;
+    float ct_hp_x, ct_hp_y, ct_lp, ct_am;
+    float ct_gain;
+    float ct_hp_a, ct_lp_a, ct_am_a;
+
+    /* Impact: тон + шумовой импульс + моды. */
     float impact_env;
+    float impact_noise_env;
     float impact_decay;
+    float impact_noise_decay;
     uint32_t impact_phase;
     uint32_t impact_inc;
     uint32_t impact_rng;
     float impact_lp;
-    float impact_extra_strength; /* накопление силы в пределах блока */
+    float impact_lp_a;
+    float impact_extra_strength;
+    int impact_surface;
 
     /* Respawn fade-in. */
     float respawn_gain;
     float respawn_step;
     uint32_t respawn_left;
+
+    /* Событийный голос ESC (T-256): последовательность + 4 ESC голоса. */
+    as_ev_seg ev_seg[AS_EV_MAX_SEG];
+    int ev_seg_count;
+    struct {
+        uint32_t seg_idx;
+        uint32_t seg_pos;
+        uint32_t delay_left;
+        uint32_t phase;
+        uint32_t inc;
+        int32_t cur_seg;
+        float freq_hz;
+        float detune;
+        float gain;
+        float pan_l, pan_r;
+    } ev_voice[AS_EV_VOICES];
+    int ev_active;
+    int ev_is_beacon;
+    float ev_amp;
+    int disarmed;
+    uint32_t beacon_timer_left;
+    uint32_t ev_harm_off[AS_MAX_EV_HARM];
 
     /* Постобработка (T-257): EQ/сатурация/компрессор/sidechain/лимитер/мастер/DC-block. */
     as_post_state post;
@@ -265,9 +377,16 @@ void as__events_begin_block(as_state* s);
 /* as_voice.c */
 void as__voice_reset(as_state* s);
 void as__voice_update_block(as_state* s, uint32_t frames);
+/* Раздельный рендер шин (T-257): rotor (роторы/аэро/BLDC/ветер/моды), event
+ * (ESC-события/FC-бузер), impact (удары/касание). as__voice_render — legacy-обёртка
+ * суммы шин. */
+void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* event_l,
+                            float* event_r, float* impact_l, float* impact_r, uint32_t n);
 void as__voice_render(as_state* s, float* out_l, float* out_r, uint32_t n);
 void as__voice_start_beep(as_state* s, float freq_hz, float duration_ms, float amp_scale);
-void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface);
+void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface,
+                              const float pos_frd[3]);
+void as__voice_trigger_event(as_state* s, uint32_t type, float strength);
 void as__voice_trigger_respawn(as_state* s);
 
 /* as_post.c */

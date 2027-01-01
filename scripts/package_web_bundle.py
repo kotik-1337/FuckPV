@@ -62,6 +62,8 @@ DEFAULT_CONTRACT = {
     "bridge_js": "mt_web_bridge.js",
     "input_js": "mt_web_input.js",
     "storage_js": "mt_web_storage.js",
+    "audio_js": "mt_web_audio.js",
+    "audio_worklet_js": "mt_web_audio_worklet.js",
     "app_js": "mt_web_app.js",
     "level_submit_symbol": "mt_web_level_submit",
     "runtime_symbol": "mt_web_runtime_init",
@@ -71,6 +73,8 @@ WEB_JS_FILES = (
     "mt_web_bridge.js",
     "mt_web_input.js",
     "mt_web_storage.js",
+    "mt_web_audio.js",
+    "mt_web_audio_worklet.js",
     "mt_web_app.js",
 )
 

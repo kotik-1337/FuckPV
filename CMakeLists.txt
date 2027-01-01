@@ -194,10 +194,11 @@ elseif(MT_ENABLE_SDL AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL/CMa
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
   set(SDL_HIDAPI ON CACHE BOOL "" FORCE)
   set(SDL_HIDAPI_LIBUSB OFF CACHE BOOL "" FORCE)
-  # T-110: проект использует только video/events/joystick/hidapi/thread/timer
-  # (ADR-037); остальные подсистемы SDL3 не вызываются и отключаются для
-  # ускорения configure/сборки.
-  set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+  # T-110/T-258: desktop-сборка использует video/events/joystick/hidapi/thread/timer
+  # и SDL3 Audio (ADR-048, вывод звука 48 кГц); остальные подсистемы SDL3 не
+  # вызываются и отключаются для ускорения configure/сборки. Для Emscripten
+  # (web-рантайм, T-259) SDL3 не собирается и SDL_AUDIO не включается.
+  set(SDL_AUDIO ON CACHE BOOL "" FORCE)
   set(SDL_GPU OFF CACHE BOOL "" FORCE)
   set(SDL_RENDER OFF CACHE BOOL "" FORCE)
   set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
@@ -260,6 +261,31 @@ if(NOT EMSCRIPTEN)
   else()
     target_compile_definitions(mt_window_sdl PRIVATE MT_WINDOW_SDL_HAVE_SDL=0)
   endif()
+endif()
+
+# T-258 (ADR-048): приватный адаптер вывода звука desktop — SDL3 AudioStream
+# 48 кГц float32 stereo (SDL_AUDIO=ON только в desktop-сборке с SDL3), в
+# headless/без SDL/Emscripten — заглушка MT_AUDIO_SDL=0 (без ссылок на SDL).
+add_library(mt_audio_device STATIC src/platform/mt_audio_device.c)
+target_include_directories(mt_audio_device PUBLIC src/platform)
+target_link_libraries(mt_audio_device PUBLIC mt_platform)
+target_compile_definitions(mt_audio_device PRIVATE _CRT_SECURE_NO_WARNINGS)
+set_target_properties(mt_audio_device PROPERTIES
+  C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MT_WERROR)
+  target_compile_options(mt_audio_device PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
+endif()
+if(NOT EMSCRIPTEN AND MT_HID_BACKEND STREQUAL "desktop")
+  target_compile_definitions(mt_audio_device PRIVATE MT_AUDIO_SDL=1 SDL_MAIN_HANDLED=1)
+  if(TARGET SDL3::SDL3-static)
+    target_link_libraries(mt_audio_device PUBLIC SDL3::SDL3-static)
+  elseif(TARGET SDL3-static)
+    target_link_libraries(mt_audio_device PUBLIC SDL3-static)
+  else()
+    message(FATAL_ERROR "mt_audio_device: не найдена статическая цель SDL3-static (T-258)")
+  endif()
+else()
+  target_compile_definitions(mt_audio_device PRIVATE MT_AUDIO_SDL=0)
 endif()
 
 # T-074: UI layer (ui_layer.h v2, ADR-038) — night-crt-osd / Phosphor screens,
@@ -702,6 +728,7 @@ if(NOT EMSCRIPTEN)
     src/app/mt_sim_fc.c
     src/app/app_graphics.c
     src/app/app_audio.c
+    src/app/app_audio_output.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c
@@ -717,7 +744,8 @@ if(NOT EMSCRIPTEN)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
     src/platform/hid src/core/physics src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
   target_link_libraries(mt_app PRIVATE render_retro video_link camera
-    core_physics fc_sitl core_math mt_api mt_window_sdl ui_layer platform_hid)
+    core_physics fc_sitl core_math mt_api mt_window_sdl ui_layer platform_hid
+    audio_synth mt_audio_device)
   # T-174: runtime-ресурсы разрешаются относительно каталога mt_app;
   # compile-time абсолютные пути сюда НЕ передаются.
   target_compile_definitions(mt_app PRIVATE
@@ -767,6 +795,7 @@ endif()
 add_library(mt_web_core STATIC
   src/app/mt_web.c
   src/app/mt_web_runtime.c
+  src/app/app_web_audio.c
   src/app/app_web_gfx.c
   src/app/app_web_storage.c
   src/app/app_graphics.c
@@ -783,7 +812,7 @@ target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DI
 target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
   src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
 target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_physics camera video_link
-  ui_layer platform_hid mt_platform core_math mt_api)
+  ui_layer platform_hid mt_platform core_math mt_api audio_synth)
 target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(mt_web_core PROPERTIES
   C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -821,7 +850,7 @@ if(EMSCRIPTEN)
     -sMAX_WEBGL_VERSION=2
     -sFULL_ES2=1
     -sGL_ENABLE_GET_PROC_ADDRESS=1
-    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_mt_web_runtime_init,_mt_web_runtime_resize,_mt_web_preset_submit,_mt_web_runtime_start,_mt_web_runtime_menu_start,_mt_web_frame,_mt_web_asset_submit,_mt_web_assets_apply,_mt_web_request_hid,_mt_web_settings_load,_mt_web_settings_save,_mt_web_get_status,_mt_web_last_error,_mt_web_frame_count,_mt_web_tick_count,_mt_web_catalog_reset,_mt_web_level_add,_mt_web_preset_add,_mt_web_ui_select,_mt_web_ui_key,_mt_web_ui_pointer,_mt_web_set_focus,_mt_web_get_ui_info,_mt_web_get_action,_mt_web_action_finish,_mt_web_get_hid_info,_mt_web_get_gfx_info,_mt_web_display_sync,_mt_web_set_loop_mode,_mt_web_ui_flush_pointer,_mt_web_select_level_path,_mt_web_parity_render_cam,_malloc,_free
+    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_mt_web_runtime_init,_mt_web_runtime_resize,_mt_web_preset_submit,_mt_web_runtime_start,_mt_web_runtime_menu_start,_mt_web_frame,_mt_web_asset_submit,_mt_web_assets_apply,_mt_web_request_hid,_mt_web_settings_load,_mt_web_settings_save,_mt_web_get_status,_mt_web_last_error,_mt_web_frame_count,_mt_web_tick_count,_mt_web_catalog_reset,_mt_web_level_add,_mt_web_preset_add,_mt_web_ui_select,_mt_web_ui_key,_mt_web_ui_pointer,_mt_web_set_focus,_mt_web_get_ui_info,_mt_web_get_action,_mt_web_action_finish,_mt_web_get_hid_info,_mt_web_get_gfx_info,_mt_web_display_sync,_mt_web_set_loop_mode,_mt_web_ui_flush_pointer,_mt_web_select_level_path,_mt_web_parity_render_cam,_mt_web_get_audio_info,_mt_web_audio_set_page_state,_mt_web_audio_sync,_mt_web_audio_render,_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32
     --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html")
 
@@ -848,6 +877,8 @@ if(EMSCRIPTEN)
   \"bridge_js\": \"mt_web_bridge.js\",
   \"input_js\": \"mt_web_input.js\",
   \"storage_js\": \"mt_web_storage.js\",
+  \"audio_js\": \"mt_web_audio.js\",
+  \"audio_worklet_js\": \"mt_web_audio_worklet.js\",
   \"app_js\": \"mt_web_app.js\",
   \"level_submit_symbol\": \"mt_web_level_submit\",
   \"runtime_symbol\": \"mt_web_runtime_init\"
@@ -873,6 +904,8 @@ if(EMSCRIPTEN)
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_bridge.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_input.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_storage.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_audio.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_audio_worklet.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_app.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html"
             "${CMAKE_BINARY_DIR}/mt_web_contract.json"
@@ -1341,6 +1374,19 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME audio_synth_unit COMMAND test_audio_synth)
 
+  # T-256: слои синтеза и событийный голос (BPF/B=2..6, BLDC/ESC, шум, профили,
+  # стартовые последовательности BLHeli_S/Bluejay, удары/касание, детерминизм, клики).
+  add_executable(test_audio_layers tests/unit/test_audio_layers.c)
+  target_include_directories(test_audio_layers PRIVATE src/audio)
+  target_link_libraries(test_audio_layers PRIVATE audio_synth core_math)
+  set_target_properties(test_audio_layers PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_audio_layers PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME audio_layers_unit COMMAND test_audio_layers)
+
   # T-257 (ADR-048 §4, RESEARCH-16 §8.1): постобработка audio_synth — фильтры/сатурация,
   # компрессор (статика/attack/release/linked), шины событий/ударов и sidechain-приоритет,
   # профили Low/Medium/High, bypass, peak ceiling, THD, детерминизм, anti-zipper, CPU-bench.
@@ -1445,6 +1491,25 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_audio_unit COMMAND test_app_audio)
+  # T-258: маппинг настроек/телеметрии/событий app_audio_output (без устройства;
+  # mt_audio_device собирается в stub-режиме MT_AUDIO_SDL=0).
+  add_executable(test_app_audio_output
+    tests/unit/test_app_audio_output.c
+    src/app/app_audio_output.c
+    src/platform/mt_audio_device.c)
+  target_include_directories(test_app_audio_output PRIVATE src/app src/platform src/ui
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_audio_output PRIVATE audio_synth core_math)
+  target_compile_definitions(test_app_audio_output PRIVATE MT_AUDIO_SDL=0)
+  if(NOT WIN32)
+    target_link_libraries(test_app_audio_output PRIVATE m)
+  endif()
+  set_target_properties(test_app_audio_output PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_audio_output PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_audio_output_unit COMMAND test_app_audio_output)
   # T-144: settings_calibration.json v2 по устройствам, миграция v1, ключи и политика.
   add_executable(test_app_calibration
     tests/unit/test_app_calibration.c
@@ -1991,11 +2056,30 @@ if(MT_BUILD_TESTS)
   target_include_directories(test_web_runtime PRIVATE src/fc_sitl/bf_host)
   add_test(NAME web_runtime_unit COMMAND test_web_runtime)
 
+  # T-259: web-аудио — маппинг настроек/дескриптора/телеметрии/событий
+  # (чистые функции app_web_audio + контракт mt_web_audio_info).
+  add_executable(test_web_audio tests/unit/test_web_audio.c)
+  target_include_directories(test_web_audio PRIVATE src/app src/ui
+    src/core/math src/core/physics "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_web_audio PRIVATE mt_web_core)
+  set_target_properties(test_web_audio PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_web_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME web_audio_unit COMMAND test_web_audio)
+
   # T-231: JS-глю ввода/хранилища/сценария (Node, без npm).
   add_test(NAME web_runtime_js_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_runtime.py"
             --repo-root "${CMAKE_SOURCE_DIR}")
   set_tests_properties(web_runtime_js_test PROPERTIES SKIP_RETURN_CODE 77)
+
+  # T-259: Node-тест WebAudio-моста (AudioWorklet/ScriptProcessor/autoplay/ошибки).
+  add_test(NAME web_audio_js_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_audio_js.py"
+            --repo-root "${CMAKE_SOURCE_DIR}")
+  set_tests_properties(web_audio_js_test PROPERTIES SKIP_RETURN_CODE 77)
 
   # T-229: JS-мост fetch -> HEAPU8 -> _mt_web_level_submit (Node, без npm).
   add_test(NAME web_bridge_js_test
@@ -2168,7 +2252,7 @@ if(EMSCRIPTEN)
   endforeach()
   foreach(tgt test_detmath test_core_math_extra test_headers test_api_version
           test_rr_shader test_rr_core test_camera test_camera_profiles
-          test_audio_synth test_audio_post test_platform_hid)
+          test_audio_synth test_audio_layers test_audio_post test_platform_hid)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS})
   endforeach()
   foreach(tgt test_core_body test_core_powertrain test_core_physics test_core_physics_refs)

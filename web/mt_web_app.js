@@ -82,6 +82,7 @@
     var bridge = root.MTWeb || null;
     var input = root.MTWebInput || null;
     var storage = root.MTWebStorage || null;
+    var audio = null;
     var running = false;
     var paused = false;
     var rafId = 0;
@@ -140,6 +141,44 @@
     }
     function cfn(name) {
       return mod && typeof mod[name] === 'function' ? mod[name] : null;
+    }
+    function ensureAudioBridge() {
+      if (!root.MTWebAudio || typeof root.MTWebAudio.create !== 'function') return null;
+      if (audio) return audio;
+      try {
+        audio = root.MTWebAudio.create({
+          module: mod, root: root, workletUrl: 'mt_web_audio_worklet.js'
+        });
+        /* Инициализация WebAudio/AudioWorklet (без ожидания: autoplay policy
+         * поднимет context по первому жесту; ошибки не ломают игру). */
+        if (audio && typeof audio.ensure === 'function') {
+          var p = audio.ensure();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        }
+      } catch (e) {
+        audio = null;
+      }
+      return audio;
+    }
+    function audioPageState(visible, isPaused) {
+      var fn = cfn('_mt_web_audio_set_page_state');
+      if (fn) { try { fn(visible ? 1 : 0, isPaused ? 1 : 0); } catch (e) {} }
+      if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e2) {} }
+    }
+    function audioStatusText() {
+      if (!audio || typeof audio.status !== 'function') return 'звук: н/д';
+      var st = audio.status();
+      if (!st) return 'звук: н/д';
+      if (st.mode === 'unavailable' || st.mode === 'none' && st.state === 'closed')
+        return 'звук: недоступен' + (st.error ? ' (' + st.error + ')' : '');
+      var mode = st.mode === 'worklet' ? 'AudioWorklet' : (st.mode === 'script' ? 'ScriptProcessor' : st.mode);
+      var inf = st.info || {};
+      var parts = [mode, (st.sampleRate || 0) + ' Гц',
+        (inf.output_active ? 'вывод вкл' : 'вывод выкл'),
+        'громкость ' + (inf.master_pct !== undefined ? inf.master_pct : '—') + '%',
+        'профиль ' + (inf.profile !== undefined ? inf.profile : '—')];
+      if (st.error) parts.push('ошибка: ' + st.error);
+      return 'звук: ' + parts.join(' · ');
     }
     function lastError() {
       var fn = cfn('_mt_web_last_error');
@@ -732,6 +771,7 @@
                    ' · ' + ((hid && hid.captured) ? 'canvas' : 'нет захвата'));
       }
       if (hid) parts.push('HID: ' + hid.statusText);
+      parts.push(audioStatusText());
       setStatus(parts.join(' | '));
     }
     function gfxInfo() {
@@ -817,9 +857,13 @@
       if (hidden) {
         cancelScheduled();
         setLoopDiag(2);
-      } else if (running && !paused) {
-        lastTime = 0;
-        scheduleNext();
+        audioPageState(false, paused);
+      } else {
+        audioPageState(true, paused);
+        if (running && !paused) {
+          lastTime = 0;
+          scheduleNext();
+        }
       }
     }
 
@@ -844,6 +888,7 @@
               }
               /* Fullscreen API вызывается из обработчика пользовательского
                * ввода (keydown), если UI переключил window_mode=2. */
+              if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e) {} }
               if (down) {
                 syncDisplay(true);
                 statusUpdate();
@@ -855,6 +900,7 @@
           onFocus: function (focused) {
             var fn = cfn('_mt_web_set_focus');
             if (fn) { try { fn(focused ? 1 : 0); } catch (e) {} }
+            if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e2) {} }
           }
         });
       }
@@ -885,11 +931,13 @@
         /* T-250: клик обрабатывается синхронно в пределах жеста, чтобы
          * переключение window_mode=2 сразу вызвало Fullscreen API. */
         flushPointerSync();
+        if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e) {} }
       });
       canvas.addEventListener(upEv, function (ev) {
         lastGestureTs = nowMs();
         sendPtr(ev, true, 0);
         flushPointerSync();
+        if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e) {} }
         statusUpdate();
       });
       canvas.addEventListener(moveEv, function (ev) { sendPtr(ev, true, 0); });
@@ -908,10 +956,12 @@
           if (input && typeof input.clearKeys === 'function') input.clearKeys();
           var fn = cfn('_mt_web_set_focus');
           if (fn) { try { fn(0); } catch (e) {} }
+          if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e2) {} }
         });
         window.addEventListener('focus', function () {
           var fn = cfn('_mt_web_set_focus');
           if (fn) { try { fn(1); } catch (e) {} }
+          if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e2) {} }
         });
         window.addEventListener('resize', onWindowResize);
       }
@@ -948,6 +998,10 @@
         var ls = cfn('_mt_web_settings_load');
         if (ls) { try { ls(); } catch (e) {} }
       }
+      /* T-259: WebAudio/AudioWorklet мост к as_render (ensure() без ожидания
+       * жеста; context запустится по первому пользовательскому вводу). */
+      ensureAudioBridge();
+      audioPageState(typeof document !== 'undefined' ? !document.hidden : true, false);
       /* T-250: применить сохранённые разрешение/окно/vsync к canvas/DOM. */
       display.resIdx = -1;
       syncDisplay(true);
@@ -1017,11 +1071,18 @@
       return true;
     }
 
+    function shutdownAudio() {
+      if (audio && typeof audio.shutdown === 'function') {
+        try { audio.shutdown(); } catch (e) {}
+      }
+    }
+
     function stop() {
       running = false;
       paused = false;
       cancelScheduled();
       setLoopDiag(2);
+      shutdownAudio();
     }
 
     /* T-248 / D-5: fallback-управление паузой/выходом (без C UI API);
@@ -1031,6 +1092,8 @@
       paused = true;
       cancelScheduled();
       setLoopDiag(2);
+      audioPageState(typeof document !== 'undefined' ? !document.hidden : true, true);
+      if (audio && typeof audio.unlock === 'function') { try { audio.unlock(); } catch (e) {} }
       setStatus('Пауза · WebGL1 · P — продолжить, Esc — выход');
       logLine('пауза: P — продолжить, Esc — выход');
       return true;
@@ -1040,6 +1103,8 @@
       if (!running || !paused) return false;
       paused = false;
       lastTime = 0;
+      audioPageState(typeof document !== 'undefined' ? !document.hidden : true, false);
+      if (audio && typeof audio.unlock === 'function') { try { audio.unlock(); } catch (e) {} }
       statusUpdate();
       setStatus('Сцена запущена · WebGL1 · свободный полёт');
       logLine('пауза снята');
@@ -1053,6 +1118,7 @@
       paused = false;
       cancelScheduled();
       setLoopDiag(2);
+      audioPageState(typeof document !== 'undefined' ? !document.hidden : true, true);
       setStatus('Выход из полёта · меню (перезагрузите страницу для нового запуска)');
       logLine('выход из полёта');
       return true;
@@ -1077,6 +1143,7 @@
         lastGestureTs = nowMs();
         inGesture = true;
         try { uiFn(uiKey, 1, ev.repeat ? 1 : 0); } finally { inGesture = false; }
+        if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e) {} }
         syncDisplay(true);
         statusUpdate();
         return true;
@@ -1169,7 +1236,17 @@
       loadCatalog: loadCatalog,
       isRunning: function () { return running; },
       isPaused: isPaused,
-      isDirectFlight: function () { return directFlight; }
+      isDirectFlight: function () { return directFlight; },
+      getAudioStatus: function () {
+        return audio && typeof audio.status === 'function' ? audio.status() : null;
+      },
+      syncAudio: function () {
+        if (audio && typeof audio.sync === 'function') { try { audio.sync(); } catch (e) {} }
+      },
+      unlockAudio: function () {
+        if (audio && typeof audio.unlock === 'function') { try { audio.unlock(); } catch (e) {} }
+      },
+      shutdownAudio: shutdownAudio
     };
   }
 
@@ -1188,7 +1265,10 @@
       var btnSave = document.getElementById('btn-save');
       if (btnHid) btnHid.addEventListener('click', function () { app.requestHid(); });
       if (btnSave) btnSave.addEventListener('click', function () { app.saveSettings(); });
-      window.addEventListener('beforeunload', function () { app.onHide(); });
+      window.addEventListener('beforeunload', function () {
+        app.onHide();
+        if (app.shutdownAudio) app.shutdownAudio();
+      });
       if (!root.MTWebInput) {
         window.addEventListener('keydown', function (ev) { app.handleKey(ev); });
       }

@@ -290,3 +290,15 @@ python -m http.server 8000 --bind 127.0.0.1 --directory build/wasm-release/web-b
   `test_web_runtime`) — PASS; WASM ctest `ui_layer_unit`/`app_audio_unit`/`web_runtime_unit`
   — 3/3 PASS. Браузерный e2e (`browser_e2e.js`) не пересобирался/не запускался в этой
   задаче — PENDING (нужен WASM-бандл и Chrome; ключ `fuckpv.audio.v1` покрыт unit-тестом).
+
+## T-259 (2027-01-01): WebAudio-вывод as_render и интеграция звука в web-рантайм
+
+- Подробности, выбор AudioWorklet (MessagePort без SAB/COOP) / fallback ScriptProcessor,
+  маппинг `fuckpv.audio.v1` → `as_config`/`as_drone_desc`, телеметрия/события/удары,
+  фокус/видимость/пауза, упаковка и проверки — `docs/handoff/audio_web.md`.
+- `mt_web_core` линкует `audio_synth`; новые экспорты `_mt_web_get_audio_info`,
+  `_mt_web_audio_set_page_state`, `_mt_web_audio_sync`, `_mt_web_audio_render`; в
+  `web-bundle`/`manifest.json` добавлены `mt_web_audio.js` и `mt_web_audio_worklet.js`.
+- WASM unit: `test_web_audio` PASS (64 checks), `test_web_runtime` PASS (185 checks); e2e
+  `tests/e2e/web_audio_e2e.js` — PASS 23/23 (Chrome headless; акустический вывод не
+  проверяется, см. ограничения в `audio_web.md`).
