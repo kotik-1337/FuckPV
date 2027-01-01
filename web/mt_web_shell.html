@@ -75,8 +75,14 @@
             <div><b>Графика:</b> Настройки → Графика: окно / без рамки / полный экран (Fullscreen API
                 входит по жесту клавиши/клика, Esc — выход), разрешение, пресеты, постобработка,
                 visibility, OSD/HUD, камера (FOV/tilt/профиль), VSync (rAF / setTimeout).</div>
-            <div><b>Хранилище:</b> localStorage (fuckpv.ui.v1 / fuckpv.graphics.v1 / fuckpv.calibration.v1).</div>
-            <div><b>Ограничения:</b> без звука; калибровка HID — один активный профиль (мульти-устройственная T-144/T-218 — открытый вопрос).</div>
+            <div><b>Звук:</b> процедурный <code>audio_synth</code> (WASM <code>as_render</code>, 48 кГц stereo):
+                AudioWorklet (очередь блоков через MessagePort, без SAB/COOP), fallback ScriptProcessorNode;
+                громкость/профиль/писки — в «Настройки → Звук» (<code>fuckpv.audio.v1</code>). Context
+                запускается по первому жесту/вводу (autoplay policy); без аудиоустройства игра работает без звука.</div>
+            <div><b>Хранилище:</b> localStorage (fuckpv.ui.v1 / fuckpv.graphics.v1 / fuckpv.calibration.v1 /
+                fuckpv.audio.v1).</div>
+            <div><b>Ограничения:</b> калибровка HID — один активный профиль (мульти-устройственная T-144/T-218 — открытый вопрос);
+                фактический вывод в headless/без устройства недоступен (проверяются состояние/буферы/ошибки).</div>
           </div>
           <div class="panel">
             <div style="margin-bottom:4px">Журнал</div>
@@ -88,6 +94,7 @@
     <script src="mt_web_bridge.js"></script>
     <script src="mt_web_input.js"></script>
     <script src="mt_web_storage.js"></script>
+    <script src="mt_web_audio.js"></script>
     <script src="mt_web_app.js"></script>
     <script>
       window.MTWebLog = function (text) {

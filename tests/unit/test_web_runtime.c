@@ -111,11 +111,11 @@ static void test_defaults(void) {
     check(st.ui.struct_size == (uint32_t)sizeof(st.ui), "init: ui_settings валиден");
     check(st.gfx.quality <= 2u && st.gfx.internal_scale_pct >= 25u &&
           st.gfx.internal_scale_pct <= 200u, "init: graphics в допустимых диапазонах");
-    check(st.audio.enabled == 1u && st.audio.master == 70u && st.audio.rotors == 100u &&
-          st.audio.wind == 60u && st.audio.beeps == 80u &&
+    check(st.audio.enabled == 1u && st.audio.master == 70u && st.audio.motors == 70u &&
+          st.audio.props == 100u && st.audio.wind == 60u && st.audio.beeps == 80u &&
           st.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
           st.audio.quality == UI_AUDIO_QUALITY_AUTO && st.audio.mute_unfocused == 1u,
-          "init: audio defaults");
+          "init: audio defaults (T-262: 9 fields motors 70/props 100)");
     check(st.hid.channel_count > 0u && st.hid.channel_count <= HID_MAX_CHANNELS,
           "init: HID-профиль по умолчанию");
 }
@@ -147,7 +147,8 @@ static void test_roundtrip(void) {
     a.gfx.hud_scale_pct = 125u;
     a.audio.enabled = 0u;
     a.audio.master = 45u;
-    a.audio.rotors = 85u;
+    a.audio.motors = 85u;
+    a.audio.props = 65u;
     a.audio.wind = 35u;
     a.audio.beeps = 75u;
     a.audio.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
@@ -166,19 +167,22 @@ static void test_roundtrip(void) {
           "save: все ключи присутствуют");
     check(strstr(io.audio, "\"format_version\": 1") != NULL &&
               strstr(io.audio, "\"master\": 45") != NULL &&
+              strstr(io.audio, "\"motors\": 85") != NULL &&
+              strstr(io.audio, "\"props\": 65") != NULL &&
+              strstr(io.audio, "\"rotors\"") == NULL &&
               strstr(io.audio, "\"beep_profile\": \"blheli_s\"") != NULL,
-          "save: fuckpv.audio.v1 JSON/валидация");
+          "save: fuckpv.audio.v1 JSON/валидация (motors/props, no rotors)");
 
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
                              err, sizeof(err));
     check(n == 4, "load: четыре ключа загружены");
     check(b.have_ui && b.have_gfx && b.have_hid && b.have_audio, "load: флаги have_*");
-    check(b.audio.enabled == 0u && b.audio.master == 45u && b.audio.rotors == 85u &&
-              b.audio.wind == 35u && b.audio.beeps == 75u &&
+    check(b.audio.enabled == 0u && b.audio.master == 45u && b.audio.motors == 85u &&
+              b.audio.props == 65u && b.audio.wind == 35u && b.audio.beeps == 75u &&
               b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLHELI_S &&
               b.audio.quality == UI_AUDIO_QUALITY_HIGH && b.audio.mute_unfocused == 0u,
-          "load: audio roundtrip");
+          "load: audio roundtrip (motors/props separate)");
     check(b.ui.lang == UI_LANG_EN && b.ui.units == 1u && b.ui.show_hints == 0u &&
           b.ui.show_fps == 1u && b.ui.stick_mode == 2u && b.ui.deadzone_permille == 120u &&
           b.ui.repeat_delay_ms == 300u && b.ui.repeat_rate_ms == 80u, "load: ui roundtrip");
@@ -338,8 +342,27 @@ static void test_t255_audio_key(void) {
     check(b.audio.master == 55u && b.audio.wind == 25u &&
               b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_OFF &&
               b.audio.quality == UI_AUDIO_QUALITY_MEDIUM && b.audio.mute_unfocused == 0u &&
-              b.audio.enabled == 1u && b.audio.rotors == 100u && b.audio.beeps == 80u,
+              b.audio.enabled == 1u && b.audio.motors == 70u && b.audio.props == 100u &&
+              b.audio.beeps == 80u,
           "audio key: roundtrip values");
+    /* T-262: миграция старого fuckpv.audio.v1 с ключом rotors -> motors+props. */
+    {
+        app_web_storage_state m;
+        mem_io mi;
+        char merr[160];
+        memset(&mi, 0, sizeof(mi));
+        strcpy(mi.audio,
+               "{\"format_version\":1,\"audio\":{\"master\":60,\"rotors\":80,"
+               "\"quality\":\"low\"}}");
+        mi.has_audio = 1;
+        app_web_storage_init(&m);
+        check(app_web_storage_load(&m, &(app_web_storage_io){&mi, mem_get, mem_set}, merr,
+                                   sizeof(merr)) == 1 &&
+                  m.have_audio && m.corrupt_audio == 0 && m.audio.motors == 80u &&
+                  m.audio.props == 80u && m.audio.master == 60u &&
+                  m.audio.quality == UI_AUDIO_QUALITY_LOW,
+              "audio key: legacy rotors migrated to motors+props");
+    }
     check(strcmp(io.ui, ui_before) == 0 && strcmp(io.gfx, gfx_before) == 0 &&
               strcmp(io.cal, cal_before) == 0,
           "audio key: saving audio does not alter other keys");
@@ -353,7 +376,9 @@ static void test_t255_audio_key(void) {
                              sizeof(err));
     check(n == 3 && b.corrupt_audio == 1 && b.have_audio == 0,
           "audio key: corrupt detected (others loaded)");
-    check(b.audio.enabled == 1u && b.audio.master == 70u, "audio key: corrupt -> defaults");
+    check(b.audio.enabled == 1u && b.audio.master == 70u && b.audio.motors == 70u &&
+              b.audio.props == 100u,
+          "audio key: corrupt -> defaults");
     check(strcmp(io.audio, bad_audio) == 0, "audio key: corrupt kept after load");
     check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
                                sizeof(err)) == 0,

@@ -81,77 +81,41 @@ void as__events_reset(as_state* s) {
     as_atomic_store_u32(&s->impact_tail, 0u);
     as_atomic_store_u32(&s->event_head, 0u);
     as_atomic_store_u32(&s->event_tail, 0u);
+    as_atomic_store_u32(&s->pcm_head, 0u);
+    as_atomic_store_u32(&s->pcm_tail, 0u);
     s->beep_applied_seq = as_atomic_load_u32(&s->beep_seq);
 }
 
+uint32_t as_push_beep_pcm(const float* samples, uint32_t frames) {
+    as_state* s = &as__g;
+    if (!s->initialized || samples == NULL || frames == 0u) return 0u;
+    uint32_t head = as_atomic_load_relaxed_u32(&s->pcm_head);
+    uint32_t tail = as_atomic_load_u32(&s->pcm_tail);
+    uint32_t used = head - tail;
+    uint32_t space = (used < AS_BEEP_PCM_RING_FRAMES) ? (AS_BEEP_PCM_RING_FRAMES - used) : 0u;
+    if (space == 0u) return 0u;
+    uint32_t take = (frames < space) ? frames : space;
+    const uint32_t mask = AS_BEEP_PCM_RING_FRAMES - 1u;
+    for (uint32_t i = 0; i < take; ++i) {
+        float v = samples[i];
+        if (!mt_is_finite(v)) v = 0.0f;
+        v = mt_clampf(v, -1.0f, 1.0f);
+        s->pcm_buf[(head + i) & mask] = v;
+    }
+    as_atomic_store_u32(&s->pcm_head, head + take);
+    return take;
+}
+
 static void as__handle_event(as_state* s, uint32_t type, float strength) {
-    uint8_t fw = s->desc_cur.beep_firmware;
     if (strength <= 0.0f) strength = 1.0f;
     strength = mt_clampf(strength, 0.0f, 1.0f);
-    float amp = 0.35f * strength;
-    switch (type) {
-    case AS_EVENT_STARTUP:
-        if (s->desc_cur.startup_beep_enable != 0u && fw != AS_BEEP_FIRMWARE_NONE) {
-            float f = 835.6f;
-            float d = 143.6f;
-            if (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM) {
-                f = 492.4f;
-                d = 105.6f;
-            } else if (fw == AS_BEEP_FIRMWARE_AM32) {
-                f = 700.0f;
-                d = 100.0f;
-            }
-            as__voice_start_beep(s, f, d, amp);
-        }
-        break;
-    case AS_EVENT_ARM:
-        if (fw != AS_BEEP_FIRMWARE_NONE) {
-            float f = 1220.9f;
-            float d = 163.8f;
-            if (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM) {
-                f = 661.5f;
-                d = 66.3f;
-            } else if (fw == AS_BEEP_FIRMWARE_AM32) {
-                f = 700.0f;
-                d = 80.0f;
-            }
-            as__voice_start_beep(s, f, d, amp);
-        }
-        break;
-    case AS_EVENT_DISARM:
-        if (fw != AS_BEEP_FIRMWARE_NONE) {
-            float f = 835.6f;
-            float d = 143.6f;
-            if (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM) {
-                f = 492.4f;
-                d = 60.9f;
-            } else if (fw == AS_BEEP_FIRMWARE_AM32) {
-                f = 600.0f;
-                d = 80.0f;
-            }
-            as__voice_start_beep(s, f, d, amp);
-        }
-        break;
-    case AS_EVENT_BEACON:
-        if (s->desc_cur.beacon_enable != 0u && fw != AS_BEEP_FIRMWARE_NONE) {
-            float f = 1220.9f;
-            float d = 163.8f;
-            if (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM) {
-                f = 983.0f;
-                d = 211.6f;
-            } else if (fw == AS_BEEP_FIRMWARE_AM32) {
-                f = 1000.0f;
-                d = 150.0f;
-            }
-            as__voice_start_beep(s, f, d, amp);
-        }
-        break;
-    case AS_EVENT_RESPAWN:
+    if (type == AS_EVENT_RESPAWN) {
         as__voice_trigger_respawn(s);
-        break;
-    default:
-        break;
+        return;
     }
+    /* T-261: состояние disarm/auto-beacon обновляется даже при DISABLE_BEEP или
+     * beep_source=FIRMWARE; подавление встроенного синтеза — в as_voice.c. */
+    as__voice_trigger_event(s, type, strength);
 }
 
 void as__events_begin_block(as_state* s) {
@@ -165,7 +129,7 @@ void as__events_begin_block(as_state* s) {
         taken++;
         float st = mt_is_finite(ev.strength) ? mt_clampf(ev.strength, 0.0f, 1.0f) : 0.0f;
         uint8_t surf = ev.surface <= 2u ? ev.surface : 0u;
-        if (st > 0.0f) as__voice_trigger_impact(s, st, surf);
+        if (st > 0.0f) as__voice_trigger_impact(s, st, surf, ev.pos_frd);
     }
     if (taken > 0u) as_atomic_store_u32(&s->impact_tail, tail);
 

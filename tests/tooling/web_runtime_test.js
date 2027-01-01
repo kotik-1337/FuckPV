@@ -41,7 +41,7 @@ const appText = fs.readFileSync(appPath, 'utf8');
 for (const tok of ['_mt_web_runtime_init', '_mt_web_runtime_start', '_mt_web_frame',
                    '_mt_web_asset_submit', '_mt_web_get_status', '_mt_web_last_error',
                    '_mt_web_request_hid', '_mt_web_settings_save', 'loadLevelFromUrl',
-                   'requestAnimationFrame']) {
+                   'requestAnimationFrame', 'motors_pct', 'props_pct', 'os_factor']) {
   check(appText.indexOf(tok) >= 0, 'app.js содержит ' + tok);
 }
 const shell = fs.readFileSync(shellPath, 'utf8');

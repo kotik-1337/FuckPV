@@ -37,9 +37,11 @@ typedef struct {
 } app_audio_state;
 
 /* Чистые функции (без IO): JSON format_version 1, объект "audio".
- * build: 0 ok, -1 ошибка/переполнение. parse: 0 ok, -1 битый JSON/версия
- * (out не изменяется); отсутствующие поля получают дефолты, лишние/старые
- * поля игнорируются, числа клампятся. */
+ * build: 0 ok, -1 ошибка/переполнение; пишутся ключи motors и props (T-262).
+ * parse: 0 ok, -1 битый JSON/версия (out не изменяется); отсутствующие поля
+ * получают дефолты, старый ключ rotors используется как fallback для motors и
+ * props, если новых ключей нет (или отсутствует один из них); лишние поля
+ * игнорируются, числа клампятся. */
 int app_audio_build_json(const ui_audio_settings *s, char *buf, size_t cap, size_t *out_len);
 int app_audio_parse_json(const char *json, ui_audio_settings *out, char *err, size_t cap);
 /* Атомарная запись (tmp+rename). 0 ok, -1 ошибка. */
@@ -55,7 +57,7 @@ const ui_audio_settings *app_audio_get(const app_audio_state *as);
 /* Установить/заклампить настройки; возвращает 1 при изменении (rev++,
  * dirty=1, вызов on_change). */
 int app_audio_set(app_audio_state *as, const ui_audio_settings *in);
-/* Шаг поля 0..7 (BOOL/ENUM/SLIDER); возвращает 1 при изменении. */
+/* Шаг поля 0..8 (BOOL/ENUM/SLIDER); возвращает 1 при изменении. */
 int app_audio_step_field(app_audio_state *as, uint8_t field, int dir);
 /* Загрузка из settings_audio.json в состояние: 1/0/-1 как app_audio_load_file;
  * disabled -> дефолты без чтения; битый -> дефолты + corrupt=1 (файл цел). */

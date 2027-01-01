@@ -484,9 +484,9 @@ ui_result ui_settings_set_and_apply(struct ui_ctx *ctx, ui_state *st, ui_setting
 void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
 void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
 
-/* T-255: подэкран «Звук» (SETTINGS tab 5, строка set.audio). 8 строк:
- * enabled, master, rotors, wind, beeps, beep_profile, quality,
- * mute_unfocused; при enabled=off строки 1..7 неактивны. */
+/* T-255/T-262: подэкран «Звук» (SETTINGS tab 5, строка set.audio). 9 строк:
+ * enabled, master, motors, props, wind, beeps, beep_profile, quality,
+ * mute_unfocused; при enabled=off строки 1..8 неактивны. */
 int ui_audio_screen_active(const struct ui_ctx *ctx);
 void ui_audio_screen_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
 void ui_audio_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
