@@ -2220,6 +2220,73 @@ def main() -> int:
               f"T-036 V-41 error path/measured > 96 MiB "
               f"(got {[(i.get('path'), i.get('measured')) for i in v41_hits]})")
 
+        # T-008a: default freestyle spawn prefers the authored main start
+        # `sp_free_start` even when its sorted index is not the first freestyle.
+        sd = copy.deepcopy(doc)
+        base_free = next(s for s in sd["spawn_points"]
+                         if s.get("kind") == "freestyle")
+        free_a = copy.deepcopy(base_free)
+        free_a["id"] = "sp_a_other"
+        free_a["transform"]["position"] = [4.0, 1.2, 26.0]
+        free_start = copy.deepcopy(base_free)
+        free_start["id"] = "sp_free_start"
+        free_start["transform"]["position"] = [0.0, 1.2, 24.0]
+        sd["spawn_points"] = [s for s in sd["spawn_points"]
+                              if s.get("kind") != "freestyle"]
+        sd["spawn_points"] += [free_start, free_a]
+        p_sd = tmp / "t008a_spawns.json"
+        p_sd.write_text(json.dumps(sd, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+        c_sd = tmp / "t008a_spawns.mtlvl"
+        r = run_tool(tool, ["compile", str(p_sd), "-o", str(c_sd), "--force"])
+        check(r.returncode == 0,
+              f"T-008a compile spawns exit 0 (got {r.returncode}): {r.stderr[:200]}")
+        if c_sd.exists():
+            data = c_sd.read_bytes()
+            secs = parse_mtlvl_sections(data)
+            sd_def, sd_free = struct.unpack_from("<2I", data,
+                                                  secs["INFO"]["offset"] + 36)
+            sorted_ids = sorted(str(s.get("id", ""))
+                                for s in sd["spawn_points"])
+            check(sd_free == 0,
+                  f"T-008a spawn_freestyle main start index 0 (got {sd_free})")
+            spwn0 = struct.unpack_from("<2I3f", data,
+                                       secs["SPWN"]["offset"])
+            check(spwn0[1] == 1 and abs(spwn0[2]) < 1e-6
+                  and abs(spwn0[4] - 24.0) < 1e-6,
+                  "T-008a SPWN[0] is sp_free_start freestyle at z=24 "
+                  f"(got {spwn0})")
+            check(sd_def == sorted_ids.index("sp_race_a"),
+                  f"T-008a spawn_default unchanged (got {sd_def})")
+            r = run_tool(tool, ["check-source", str(p_sd), str(c_sd)])
+            check(r.returncode == 0,
+                  "T-008a check-source mirrored "
+                  f"(got {r.returncode}): {r.stdout[:120]}{r.stderr[:120]}")
+        # fallback: without sp_free_start the first sorted freestyle wins
+        sd2 = copy.deepcopy(doc)
+        sd2["spawn_points"] = [s for s in sd2["spawn_points"]
+                               if s.get("kind") != "freestyle"]
+        other = copy.deepcopy(free_a)
+        other["id"] = "sp_z_other"
+        sd2["spawn_points"].append(other)
+        p_sd2 = tmp / "t008a_spawns_fallback.json"
+        p_sd2.write_text(json.dumps(sd2, ensure_ascii=False, indent=2) + "\n",
+                         encoding="utf-8")
+        c_sd2 = tmp / "t008a_spawns_fallback.mtlvl"
+        r = run_tool(tool, ["compile", str(p_sd2), "-o", str(c_sd2), "--force"])
+        check(r.returncode == 0,
+              f"T-008a compile fallback exit 0 (got {r.returncode}): {r.stderr[:200]}")
+        if c_sd2.exists():
+            data2 = c_sd2.read_bytes()
+            secs2 = parse_mtlvl_sections(data2)
+            _, sd_free2 = struct.unpack_from("<2I", data2,
+                                             secs2["INFO"]["offset"] + 36)
+            sorted_ids2 = sorted(str(s.get("id", ""))
+                                 for s in sd2["spawn_points"])
+            check(sd_free2 == sorted_ids2.index("sp_z_other"),
+                  "T-008a fallback first freestyle "
+                  f"(got {sd_free2}, want {sorted_ids2.index('sp_z_other')})")
+
     print(f"checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
 

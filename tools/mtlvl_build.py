@@ -1438,7 +1438,7 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
     gates = _by_id(doc.get("gates") or [])
     checkpoints = sorted(doc.get("checkpoints") or [],
                          key=lambda c: (int(c.get("index", 0)), str(c.get("gate_id", ""))))
-    spawns = _by_id(doc.get("spawn_points") or [])
+    spawns = schema_mod.order_spawns(doc.get("spawn_points") or [])
     triggers = _by_id(doc.get("triggers") or [])
     colliders = _by_id(doc.get("colliders") or [])
     audios = _by_id(doc.get("audio_emitters") or [])
@@ -1601,13 +1601,13 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
     difficulty = int(meta.get("difficulty", 1))
     laps = int(race.get("laps", 3))
     spawn_default = 0xFFFFFFFF
-    spawn_freestyle = 0xFFFFFFFF
     for i, sp in enumerate(spawns):
         k = sp.get("kind")
         if k == "race" and spawn_default == 0xFFFFFFFF:
             spawn_default = i
-        if k == "freestyle" and spawn_freestyle == 0xFFFFFFFF:
-            spawn_freestyle = i
+    # T-008a: `sp_free_start` is the authored main start (design §5), placed
+    # first in SPWN; otherwise the first freestyle spawn.
+    spawn_freestyle = schema_mod.spawn_freestyle_index(spawns)
     fog = world.get("fog") if isinstance(world.get("fog"), dict) else {}
     sun = sky.get("sun") if isinstance(sky.get("sun"), dict) else {}
     sun_dir = _norm3(sun.get("direction"), (0.0, 1.0, 0.0))
