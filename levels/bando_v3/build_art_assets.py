@@ -61,8 +61,13 @@ def main(argv=None) -> int:
             continue
         total_tris += len(tris)
         obj_path = src_dir / (name_tok + ".obj")
-        obj_path.write_text(B.obj_bytes(g, mesh, mat_key), encoding="utf-8",
-                            newline="\n")
+        ca_fn = ((lambda pos: bv3_art.steppe_ca(pos[0], pos[2]))
+                 if mat_key == "steppe" else None)
+        nrm_fn = ((lambda pos: bv3_art.steppe_normal(pos[0], pos[2]))
+                  if mat_key == "steppe" else None)
+        obj_path.write_text(B.obj_bytes(g, mesh, mat_key, ca_fn=ca_fn,
+                                        nrm_fn=nrm_fn),
+                            encoding="utf-8", newline="\n")
         name = "levels/bando_v3/art/" + name_tok
         cmd = [sys.executable, str(MTOOL), "import-mesh", str(obj_path),
                "--asset-dir", str(asset_dir), "--name", name,

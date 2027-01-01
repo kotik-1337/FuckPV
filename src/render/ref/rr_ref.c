@@ -105,6 +105,7 @@ struct rr_ref {
     float sun_dir[3];
     float sun_color[3];
     float sun_intensity;
+    int sun_disc;
     float fog_start, fog_end, fog_density;
     float fog_color[3];
     float sky_zenith[3];
@@ -1143,6 +1144,8 @@ mt_status rr_ref_create(const rr_level_gpu* lvl, rr_ref** out) {
     rr_read_vec3(ip + 84, r->sun_dir);
     rr_read_vec3(ip + 96, r->sun_color);
     r->sun_intensity = rr__rd_f32(ip + 108);
+    /* T-016 (F-002): race_flags bit 3 disables the sky sun disc/halo. */
+    r->sun_disc = (rr__rd_u32(ip + 124) & 8u) ? 0 : 1;
     rr_read_vec3(ip + 132, r->sky_zenith);
     rr_read_vec3(ip + 144, r->sky_horizon);
     *out = r;
@@ -1206,9 +1209,20 @@ static void rr_sky_color(const rr_ref* r, int has_sky, const float cam_pos[3],
         }
         if (dy < 0.0f) {
             float t = rr_clampf(-dy * 2.5f, 0.0f, 1.0f);
-            for (int k = 0; k < 3; k++) {
-                col[k] = horizon[k] * (1.0f - t) +
-                         (horizon[k] * 0.55f) * t;
+            if (!r->sun_disc) {
+                /* T-016 (F-002): seamless overcast horizon — fade from the
+                 * horizon-line blend (col at dy = 0) to horizon * 0.55
+                 * instead of resetting to the raw horizon colour, which
+                 * showed as a bright strip above the far terrain. */
+                for (int k = 0; k < 3; k++) {
+                    col[k] = col[k] * (1.0f - t) +
+                             (horizon[k] * 0.55f) * t;
+                }
+            } else {
+                for (int k = 0; k < 3; k++) {
+                    col[k] = horizon[k] * (1.0f - t) +
+                             (horizon[k] * 0.55f) * t;
+                }
             }
         }
         float sd = dx * r->sun_dir[0] + dy * r->sun_dir[1] +
@@ -1216,7 +1230,8 @@ static void rr_sky_color(const rr_ref* r, int has_sky, const float cam_pos[3],
         if (sd < 0.0f) sd = 0.0f;
         float s256 = rr_pow_n(sd, 256);
         float s8 = rr_pow_n(sd, 8);
-        float sun_k = (s256 * 1.5f + s8 * 0.18f) * r->sun_intensity;
+        float sun_k = (s256 * 1.5f + s8 * 0.18f) * r->sun_intensity *
+                      (r->sun_disc ? 1.0f : 0.0f);
         for (int k = 0; k < 3; k++) {
             col[k] = rr_clampf(col[k] + r->sun_color[k] * sun_k, 0.0f, 1.0f);
         }

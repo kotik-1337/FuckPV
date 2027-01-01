@@ -10,7 +10,7 @@
   "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
   "slot_count": 51,
   "texture_count": 51,
-  "png_total_bytes": 4596925,
+  "png_total_bytes": 4650708,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -381,11 +381,11 @@
       "id": "bv3_steppe",
       "file": "bv3_steppe.png",
       "generator": "grass_dry",
-      "w": 512,
-      "h": 512,
+      "w": 1024,
+      "h": 1024,
       "size": [
-        512,
-        512
+        1024,
+        1024
       ],
       "seed": 31151,
       "tileable": true,
@@ -396,12 +396,13 @@
       "license": "CC0-1.0",
       "params": {
         "base": "#8a7f52",
-        "soil_amt": 90,
-        "soil": "#6b5d48"
+        "soil_amt": 44,
+        "soil": "#6b5d48",
+        "gentle": true
       },
-      "notes": "Steppe grass with soil patches.",
-      "png_bytes": 212037,
-      "sha256": "22444f220fba41285fa1bea5d9f3a7e4128fb54609b40ed44b9aecaad3f600e9"
+      "notes": "Steppe grass, near-stationary grain, 1024 px / 56 m tile (T-016).",
+      "png_bytes": 265820,
+      "sha256": "456887dc7801e26f26d98fa531d15178f3403b124906985e8253ba6b3e2778ee"
     },
     {
       "id": "bv3_steppe_b",

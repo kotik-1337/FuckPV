@@ -1172,6 +1172,9 @@ def _source_view(doc, full_inmemory: bool = True):
                     "color": _vec_n(sun.get("color"), 3, [1.0, 1.0, 1.0]),
                     "intensity": _num_f(
                         sun.get("intensity"), 1.0 if sun else 0.0),
+                    # T-016: sun disc/halo visibility (INFO race_flags bit 3);
+                    # default True matches levels that never set the flag.
+                    "disc": sun.get("disc", True) is not False,
                 },
             },
         },

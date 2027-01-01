@@ -37,45 +37,143 @@ ZONES = {
 }
 
 STEP = 8.0
-TILE = 12.0
+# T-016 review: 12 m was a wallpaper tile on the 580 m field.  The outer
+# steppe now maps one 1024 px texture per 56 m with warped UVs plus a
+# per-vertex ca macro modulation (see steppe_ca / _steppe_uv).
+TILE = 56.0
 
 _SCENE = None
 
 
-def steppe_height(x: float, z: float) -> float:
-    """Deterministic steppe relief 0..24 m; 0 on the fence rectangle.
+def _smoothstep(e0: float, e1: float, x: float) -> float:
+    if e1 <= e0:
+        return 0.0 if x < e1 else 1.0
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
 
-    T-016 PO feedback: outside the fence the steppe must read as rolling
-    humps and ridges, not a flat plate.  Low humps (2-7 m) start 30 m past
-    the fence and grow into 10-22 m backs/ridges at 120-300 m, so from
-    ground level their crests rise above the horizon in every direction.
+
+# Gentle low humps / ridges placed 40..90 m behind the fence on every side
+# (T-016 review: E/S/W/N must read as rolling terrain in the extra frames,
+# not a flat plain).  (cx, cz, radius_m, height_m).
+_STEPPE_HUMPS = (
+    # south (+Z)
+    (-150.0, 225.0, 44.0, 8.5),
+    (-90.0, 246.0, 52.0, 12.5),
+    (-10.0, 224.0, 40.0, 9.0),
+    (72.0, 238.0, 50.0, 11.0),
+    (150.0, 226.0, 42.0, 9.0),
+    (240.0, 300.0, 72.0, 14.5),
+    # north (-Z)
+    (-190.0, -228.0, 44.0, 9.0),
+    (-112.0, -248.0, 56.0, 12.5),
+    (-34.0, -216.0, 36.0, 8.0),
+    (44.0, -240.0, 50.0, 11.0),
+    (128.0, -224.0, 42.0, 10.0),
+    (214.0, -252.0, 58.0, 13.0),
+    # east (+X)
+    (252.0, -146.0, 40.0, 9.0),
+    (278.0, -104.0, 48.0, 12.5),
+    (286.0, -56.0, 54.0, 13.0),
+    (248.0, 8.0, 36.0, 8.0),
+    (296.0, 84.0, 60.0, 14.5),
+    (258.0, 162.0, 42.0, 10.0),
+    # west (-X)
+    (-252.0, -150.0, 40.0, 9.0),
+    (-280.0, -108.0, 48.0, 12.5),
+    (-286.0, -56.0, 54.0, 13.0),
+    (-248.0, 20.0, 36.0, 8.0),
+    (-284.0, 62.0, 50.0, 13.0),
+    (-300.0, 112.0, 60.0, 14.5),
+    (-258.0, 174.0, 44.0, 10.0),
+    # corners
+    (-280.0, -236.0, 58.0, 13.0),
+    (282.0, -240.0, 60.0, 14.0),
+    (-284.0, 242.0, 58.0, 13.0),
+    (286.0, 246.0, 62.0, 14.0),
+)
+
+
+def steppe_height(x: float, z: float) -> float:
+    """Deterministic steppe relief 0..30 m; 0 on the fence rectangle.
+
+    T-016 review: low humps/ridges (3.5-8.5 m, radius 36-60 m) sit on every
+    side just behind the fence, a far rolling back (5-15 m) carries the
+    terrain to the fog horizon, and the whole thing ramps smoothly from
+    y=0 on the fence line.
     """
     dx = max(0.0, abs(x) - FENCE_RECT["x"][1])
     dz = max(0.0, abs(z) - FENCE_RECT["z"][1])
     if dx <= 0.0 and dz <= 0.0:
         return 0.0
     d = math.hypot(dx, dz)
-    env = max(0.0, min(1.0, d / 30.0))       # ramp from the fence line
-    far = max(0.0, min(1.0, d / 260.0))      # ridges grow with distance
+    env = _smoothstep(0.0, 64.0, d)          # gentle ramp from the fence
     # multi-directional non-commensurate waves + a ridged component
     a = math.sin(x * 0.029 + 0.7) * math.cos(z * 0.023 - 0.4)
-    b = math.sin(x * 0.013 + z * 0.017 + 1.9)
-    c = math.sin((x - z) * 0.051 + 0.3)
-    ridge = abs(math.sin(x * 0.0165 + z * 0.0118 + 0.5))
-    base = (a + 0.75 * b + 0.45 * c) / 2.2
-    near = 2.4 + 3.0 * base + 2.0 * (1.0 - ridge)     # ~1..8 m humps
-    wave = 0.5 + 0.5 * math.sin(x * 0.0123 - z * 0.0151 + 2.1)
-    back = 8.0 + 13.0 * wave + 6.0 * ridge            # ~8..27 m backs
-    h = env * near + env * far * back
-    return round(max(0.0, min(34.0, h)), 4)
+    b = math.sin(x * 0.017 - z * 0.019 + 1.9)
+    c = math.sin((x + z) * 0.041 + 0.3)
+    ridge = abs(math.sin(x * 0.0155 + z * 0.0113 + 0.5))
+    roll = (a + 0.75 * b + 0.45 * c) / 2.2
+    near = 1.6 + 1.8 * roll + 1.6 * (1.0 - ridge)     # ~0..5 m rolling
+    far_w = _smoothstep(120.0, 380.0, d)
+    wave = 0.5 + 0.5 * math.sin(x * 0.0113 - z * 0.0131 + 2.1)
+    back = 9.5 + 7.5 * wave + 6.0 * ridge             # ~9.5..23 m backs
+    humps = 0.0
+    for (cx, cz, r, hh) in _STEPPE_HUMPS:
+        ddx = x - cx
+        ddz = z - cz
+        r2 = ddx * ddx + ddz * ddz
+        cut = 3.0 * r
+        if r2 < cut * cut:
+            humps += hh * math.exp(-r2 / (r * r))
+    h = env * (near + far_w * back + humps)
+    return round(max(0.0, min(44.0, h)), 4)
 
 
-# Graded rectangular rings from the fence outwards: 0..30 m to bounds,
-# then far out (+580 m) so the terrain reaches the fog horizon in every
-# direction and never shows a platform edge (T-012/T-016 PO feedback).
-TERRAIN_RINGS = (0.0, 14.0, 36.0, 75.0, 140.0, 280.0, 580.0)
-TERRAIN_NX = 36
-TERRAIN_NZ = 28
+def steppe_ca(x: float, z: float) -> float:
+    """Large-scale luminance modulation for the steppe vertex ``ca`` byte.
+
+    Smooth 150..480 m patches (0.76..1.0) break any residual tile regularity
+    in prop_vertexlit's static ``ca`` term; independent of the texture UV.
+    Kept low-frequency so bilinear interpolation across the ~15-140 m terrain
+    rings never shows triangular facets.
+    """
+    n = (0.52 * math.sin(x * 0.0131 + 0.7) * math.cos(z * 0.0167 - 0.4)
+         + 0.30 * math.sin(x * 0.0274 - z * 0.0213 + 1.9)
+         + 0.18 * math.sin((x - z) * 0.0330 + 0.3))
+    return max(0.76, min(1.0, 0.88 + 0.13 * n))
+
+
+def steppe_normal(x: float, z: float):
+    """Smooth upward normal from the height-field gradient (T-016).
+
+    Flat per-triangle normals on the coarse steppe rings read as diagonal
+    facets under the low sun; the OBJ carries these smooth ``vn`` instead.
+    """
+    e = 1.5
+    gx = (steppe_height(x + e, z) - steppe_height(x - e, z)) / (2.0 * e)
+    gz = (steppe_height(x, z + e) - steppe_height(x, z - e)) / (2.0 * e)
+    inv = 1.0 / math.sqrt(gx * gx + 1.0 + gz * gz)
+    return (-gx * inv, inv, -gz * inv)
+
+
+def _steppe_uv(x: float, z: float):
+    """Warped world-space steppe UVs: the 56 m tile lattice is never a
+    regular grid (<=8% local stretch, smooth 60..100 m warp)."""
+    u = (x / TILE + 0.050 * math.sin(z * 0.0211 + 0.6)
+         + 0.028 * math.sin((x - z) * 0.0153 + 1.1))
+    v = (z / TILE + 0.050 * math.sin(x * 0.0179 - 0.3)
+         + 0.028 * math.sin((x + z) * 0.0137 + 2.4))
+    return (round(u, 5), round(v, 5))
+
+
+# Graded rectangular rings from the fence outwards: dense near the fence
+# (12-52 m) so the low humps keep a soft silhouette, coarser far out to the
+# fog horizon (+580 m) so the terrain reaches the horizon in every direction.
+# T-016: NX/NZ trimmed 36x28 -> 28x22 so the finer ring set stays inside the
+# 100 000 tri target (steppe ring: 8 bands x 2 x 100 = 1 600 tris).
+TERRAIN_RINGS = (0.0, 12.0, 28.0, 52.0, 86.0, 134.0, 210.0, 330.0, 580.0)
+TERRAIN_NX = 28
+TERRAIN_NZ = 22
 
 
 def _ring_points(d: float):
@@ -121,10 +219,10 @@ def _build_steppe(g: GeoBuilder):
             pb = (p0[j][0], h0[j], p0[j][1])
             pc = (p1[j][0], h1[j], p1[j][1])
             pd = (p1[i][0], h1[i], p1[i][1])
-            qa = (p0[i][0] / TILE, p0[i][1] / TILE)
-            qb = (p0[j][0] / TILE, p0[j][1] / TILE)
-            qc = (p1[j][0] / TILE, p1[j][1] / TILE)
-            qd = (p1[i][0] / TILE, p1[i][1] / TILE)
+            qa = _steppe_uv(p0[i][0], p0[i][1])
+            qb = _steppe_uv(p0[j][0], p0[j][1])
+            qc = _steppe_uv(p1[j][0], p1[j][1])
+            qd = _steppe_uv(p1[i][0], p1[i][1])
             g.quad(mesh, "steppe", [pa, pb, pc, pd], [qa, qb, qc, qd])
 
 

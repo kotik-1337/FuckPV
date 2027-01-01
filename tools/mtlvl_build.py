@@ -1621,6 +1621,11 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
         race_flags |= 2
     if mode != 0:
         race_flags |= 4
+    # T-016 (F-002): bit 3 = sky sun disc/halo disabled (world.sky.sun.disc
+    # false, overcast levels).  Cleared by default so levels that do not set
+    # it keep bit-identical INFO bytes and their golden hashes.
+    if sun.get("disc", True) is False:
+        race_flags |= 8
     sky_kind = 1 if str(sky.get("kind", "gradient")) == "cubemap" else 0
     clouds = sky.get("clouds") if isinstance(sky.get("clouds"), dict) else {}
 

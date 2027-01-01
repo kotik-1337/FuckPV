@@ -225,6 +225,9 @@ class ObjData:
         self.normals = []
         self.faces = []
         self.material_libraries = []
+        # Optional per-vertex luminance from the 6-component OBJ colour
+        # extension ``v x y z r g b`` (None when the vertex has no colour).
+        self.colors = []
 
 
 def _obj_index(token: str, count: int, lineno: int, kind: str) -> int:
@@ -282,6 +285,21 @@ def parse_obj(text: str) -> ObjData:
                           f"OBJ line {lineno}: 'v' needs 3 coordinates")
                 data.positions.append(
                     (float(parts[1]), float(parts[2]), float(parts[3])))
+                # T-016: optional 6-component vertex colour extension
+                # (``v x y z r g b``, 0..1) — reduced to luminance and stored
+                # as the world-format ``ca`` byte by import-mesh.
+                if len(parts) >= 7:
+                    r = float(parts[4])
+                    g = float(parts[5])
+                    b = float(parts[6])
+                    for c in (r, g, b):
+                        if not math.isfinite(c):
+                            _fail(2, "MT-E-FORMAT",
+                                  f"OBJ line {lineno}: non-finite vertex colour")
+                    luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    data.colors.append(max(0.0, min(1.0, luma)))
+                else:
+                    data.colors.append(None)
             elif keyword == "vt":
                 if len(parts) < 2:
                     _fail(2, "MT-E-FORMAT",
@@ -421,12 +439,13 @@ def _face_corner_data(face: ObjFace, obj: ObjData, scale: float, axes: str,
             nrm = vnorm(_xform_normal(obj.normals[ni], axes))
         else:
             nrm = None
-        corners.append((pos, (float(uv[0]), float(uv[1])), nrm))
+        luma = obj.colors[vi] if 0 <= vi < len(obj.colors) else None
+        corners.append((pos, (float(uv[0]), float(uv[1])), nrm, luma))
     if any(c[2] is None for c in corners):
         p0, p1, p2 = corners[0][0], corners[1][0], corners[2][0]
         flat = vnorm(vcross(vsub(p1, p0), vsub(p2, p0)))
-        corners = [(p, uv, n if n is not None else flat)
-                   for (p, uv, n) in corners]
+        corners = [(p, uv, n if n is not None else flat, luma)
+                   for (p, uv, n, luma) in corners]
     return corners
 
 
@@ -434,9 +453,10 @@ def _build_chunk_mesh(triangles, vertex_format: int):
     builder = MeshBuilder(vertex_format=vertex_format)
     for tri in triangles:
         indices = []
-        for pos, uv, nrm in tri:
+        for pos, uv, nrm, luma in tri:
             if vertex_format == 0:
-                idx = builder.add_vertex(pos, nrm, uv, (0.0, 0.0))
+                ca = None if luma is None else int(round(luma * 255.0))
+                idx = builder.add_vertex(pos, nrm, uv, (0.0, 0.0), ca=ca)
             else:
                 idx = builder.add_vertex(
                     pos, nrm, uv, rgba=(255, 255, 255, 255))

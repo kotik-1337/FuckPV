@@ -3694,6 +3694,7 @@ typedef struct {
     float zenith[3];
     float horizon[3];
     float cloud_cover;
+    int sun_disc; /* 0 when INFO.race_flags bit 3 disables sky disc/halo */
 } rr_frame_env;
 
 typedef struct {
@@ -3944,6 +3945,8 @@ static void frame_read_env(const rr_level_gpu* lv, rr_frame_env* env) {
     env->horizon[1] = rr__rd_f32(p + 148);
     env->horizon[2] = rr__rd_f32(p + 152);
     env->cloud_cover = rr__rd_f32(p + 156);
+    /* T-016 (F-002): race_flags bit 3 disables the sky sun disc/halo. */
+    env->sun_disc = (rr__rd_u32(p + 124) & 8u) ? 0 : 1;
 }
 
 static int frame_read_mat(const rr_level_gpu* lv, uint32_t id,
@@ -5633,14 +5636,20 @@ static rr_status frame_emit_sky(rr_frame_ctx* ctx, const rr_frame_desc* f,
     g_gl.depth_mask(RR_GL_FALSE);
     frame_u4f(prog, RR_UNIFORM_CAM_POS, f->cam.pos.x, f->cam.pos.y,
               f->cam.pos.z, f->time_s);
+    /* T-016 (F-002): an overcast level (INFO.race_flags bit 3) passes a zero
+     * disc/halo intensity to the sky shader; the directional sun used by the
+     * lit passes stays untouched. */
     frame_u4f(prog, RR_UNIFORM_SUN, env->sun_dir[0], env->sun_dir[1],
-              env->sun_dir[2], env->sun_intensity);
+              env->sun_dir[2],
+              env->sun_disc ? env->sun_intensity : 0.0f);
     frame_u4f(prog, RR_UNIFORM_SUN_COLOR, env->sun_color[0], env->sun_color[1],
               env->sun_color[2], env->cloud_cover);
     frame_u4f(prog, RR_UNIFORM_ZENITH, env->zenith[0], env->zenith[1],
               env->zenith[2], 0.0f);
+    /* u_horizon.w: 1 = seamless overcast horizon branch (T-016 F-002); 0
+     * keeps the legacy below-horizon formula for all other levels. */
     frame_u4f(prog, RR_UNIFORM_HORIZON, env->horizon[0], env->horizon[1],
-              env->horizon[2], 0.0f);
+              env->horizon[2], env->sun_disc ? 0.0f : 1.0f);
     frame_mat4(ctx, prog, RR_UNIFORM_INV_VP, inv_vp);
     g_gl.draw_arrays(RR_GL_TRIANGLES, 0, 6);
     ctx->draw_calls++;

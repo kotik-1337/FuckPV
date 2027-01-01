@@ -312,6 +312,7 @@ def grass_dry(w: int, h: int, seed: int, p: dict):
     dusty = tc.hexrgb(p.get("dusty", C["grass_dusty"]))
     soil = tc.hexrgb(p.get("soil", C["dirt"]))
     soil_amt = int(p.get("soil_amt", 60))
+    gentle = bool(p.get("gentle", False))
     buf = bytearray(w * h * 3)
     for y in range(h):
         for x in range(w):
@@ -321,6 +322,27 @@ def grass_dry(w: int, h: int, seed: int, p: dict):
             # give grass clumps + fine grain with no preferred direction.
             n1 = tc.fbm(x, y, w, h, 6, 4, seed, 1701)
             n2 = tc.fbm(x, y, w, h, 14, 3, seed, 1705)
+            if gentle:
+                # T-016 steppe (56 m tile): purely fine stationary grain.
+                # Thresholded masks/patch branches form localized blobs that
+                # repeat like wallpaper on the 580 m field, so n2 (14 c/tile
+                # ~4 m) and n4 (34 c/tile ~1.6 m) are mixed continuously at
+                # +-4-5% amplitude; the unique large-scale variation comes
+                # from the per-vertex ca term in the level mesh.
+                n4 = tc.fbm(x, y, w, h, 34, 2, seed, 1706)
+                d = ((n2 - 128) * 26 + (n4 - 128) * 46) // 100
+                if d >= 0:
+                    col = tc.mix(base, light, _clamp(d))
+                else:
+                    col = tc.mix(base, tc.scale(base, 226), _clamp(-d))
+                s = tc.speckle(seed, 1704, x, y)
+                if s > 245:
+                    col = tc.mix(col, light, 60)
+                elif s < 10:
+                    col = tc.scale(col, 224)
+                i = (y * w + x) * 3
+                buf[i], buf[i + 1], buf[i + 2] = col
+                continue
             n3 = tc.fbm(x, y, w, h, 3, 2, seed, 1702)
             col = tc.mix(base, dusty, _clamp((n1 - 80) * 2))
             if n3 > 150:
@@ -1073,9 +1095,10 @@ SLOTS = [
           notes="Dirt overgrown with dry grass."),
     _slot("bv3_grass_dry", "grass_dry", 512, 512, 31141,
           notes="Dry autumn grass."),
-    _slot("bv3_steppe", "grass_dry", 512, 512, 31151,
-          params={"base": "#8a7f52", "soil_amt": 90, "soil": "#6b5d48"},
-          notes="Steppe grass with soil patches."),
+    _slot("bv3_steppe", "grass_dry", 1024, 1024, 31151,
+          params={"base": "#8a7f52", "soil_amt": 44, "soil": "#6b5d48",
+                  "gentle": True},
+          notes="Steppe grass, near-stationary grain, 1024 px / 56 m tile (T-016)."),
     _slot("bv3_steppe_b", "grass_dry", 512, 512, 31161,
           params={"base": "#7e7a52", "light": "#97905f", "soil_amt": 60},
           notes="Steppe grass variant (greener/dusty)."),

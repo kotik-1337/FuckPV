@@ -59,9 +59,11 @@ MAT_SPECS = {
                         tint=[1.0, 1.0, 1.0, 1.0], tile=3.0,
                         uv_scale=[8.0, 4.0], detail=True, bake=True),
     # steppe hills are non-planar -> vertexlit (no single planar LM chart);
-    # uv0 of the T-011 steppe mesh is already world/22 tiled.
+    # T-016 review: the outer steppe uses a 56 m tile with warped UVs, a
+    # 1024 px source and per-vertex ca macro variation (see bv3_art.py) so
+    # the 580 m field shows no repeating wallpaper pattern.
     "steppe": dict(tex="bv3_steppe",
-                   tint=[1.02, 0.98, 0.86, 1.0], tile=22.0, detail=True),
+                   tint=[1.02, 0.98, 0.86, 1.0], tile=56.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
     "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=6.0),
     "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=6.0),
@@ -568,22 +570,46 @@ def mesh_ref(mesh: str, mat: str) -> str:
     return "mesh://levels/bando_v3/art/%s__art.mtmesh" % bucket_name(mesh, mat)
 
 
-def obj_bytes(g: GeoBuilder, mesh: str, mat: str) -> str:
+def obj_bytes(g: GeoBuilder, mesh: str, mat: str, ca_fn=None,
+              nrm_fn=None) -> str:
+    """Serialise one bucket as world-space OBJ.
+
+    When ``ca_fn`` is given, every vertex is written with the optional
+    6-component OBJ colour ``v x y z r g b`` (grey level from ca_fn(pos),
+    0..1) which ``import-mesh --vertex-format world`` stores in the per-vertex
+    ``ca`` byte (T-016 steppe macro variation).  ``nrm_fn(pos)`` (optional)
+    emits smooth ``vn`` normals instead of the importer's flat face normals.
+    """
     tris = g.buckets[(mesh, mat)]
     lines = ["# bando_v3 T-011 merged art", "o art", "g art",
              "usemtl %s" % mat]
     verts = []
     uvs = []
+    nrms = []
     faces = []
     for tri in tris:
         fi = []
         for pos, uv in tri:
-            verts.append("v %.4f %.4f %.4f" % pos)
+            if ca_fn is not None:
+                val = max(0.0, min(1.0, float(ca_fn(pos))))
+                grey = int(round(val * 255.0)) / 255.0
+                verts.append("v %.4f %.4f %.4f %.6f %.6f %.6f" % (
+                    pos[0], pos[1], pos[2], grey, grey, grey))
+            else:
+                verts.append("v %.4f %.4f %.4f" % pos)
             uvs.append("vt %.5f %.5f" % uv)
+            if nrm_fn is not None:
+                n = nrm_fn(pos)
+                nrms.append("vn %.5f %.5f %.5f" % (n[0], n[1], n[2]))
             fi.append(len(verts))
-        faces.append("f %d/%d %d/%d %d/%d" % (
-            fi[0], fi[0], fi[1], fi[1], fi[2], fi[2]))
-    return "\n".join(lines + verts + uvs + faces) + "\n"
+        if nrm_fn is not None:
+            faces.append("f %d/%d/%d %d/%d/%d %d/%d/%d" % (
+                fi[0], fi[0], fi[0], fi[1], fi[1], fi[1],
+                fi[2], fi[2], fi[2]))
+        else:
+            faces.append("f %d/%d %d/%d %d/%d" % (
+                fi[0], fi[0], fi[1], fi[1], fi[2], fi[2]))
+    return "\n".join(lines + verts + uvs + nrms + faces) + "\n"
 
 
 # --------------------------------------------------------------------------- #

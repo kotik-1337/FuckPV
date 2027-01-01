@@ -416,11 +416,15 @@ CAMERAS = [
 ]
 
 # Four extra render-only frames (schema camera_bookmarks maxItems = 32).
+# T-016 review: the three terrain frames are eye-level shots ~4 m above
+# the local ground just outside the fence (y = steppe_height + 4.0), so
+# the low humps/ridges on every side read as a rolling silhouette against
+# the overcast sky instead of flattening into a plain from 15+ m up.
 EXTRA_SHOTS = [
-    ("bv3_33_horizon_south", [-100.0, 20.0, 168.0], 180.0, -1.0, 100.0),
-    ("bv3_34_terrain_nw", [-225.0, 35.0, -185.0], -45.0, -4.0, 100.0),
-    ("bv3_35_terrain_west", [-235.0, 30.0, 60.0], -90.0, -4.0, 100.0),
-    ("bv3_36_terrain_east", [235.0, 30.0, -100.0], 90.0, -4.0, 100.0),
+    ("bv3_33_horizon_south", [-100.0, 7.0, 168.0], 180.0, -1.0, 100.0),
+    ("bv3_34_terrain_nw", [-226.0, 6.9, -186.0], -45.0, -1.0, 100.0),
+    ("bv3_35_terrain_west", [-236.0, 8.2, 60.0], -90.0, -1.0, 100.0),
+    ("bv3_36_terrain_east", [232.0, 7.3, -100.0], 90.0, -1.0, 100.0),
 ]
 
 I18N = {
@@ -468,8 +472,13 @@ def build_world():
             "stars": False,
         },
         "fog": {
+            # T-016 review (horizon slit): the fog colour matches what
+            # shaders/src/sky.glsl shows just above the horizon
+            # (mix(horizon, zenith, sqrt(0.5)) = horizon*0.2929 +
+            # zenith*0.7071) so the fully fogged far terrain dissolves into
+            # the sky instead of cutting a light horizontal band.
             "mode": "linear", "start_m": 85.0, "end_m": 540.0,
-            "color": [0.2582, 0.2747, 0.2789], "density": 0.0028,
+            "color": [0.2049, 0.2334, 0.2599], "density": 0.0028,
             "height_falloff": 0.12, "ground_z": 0.0,
         },
         "ambient": {"color": [0.1470, 0.1714, 0.1981], "intensity": 1.35},
