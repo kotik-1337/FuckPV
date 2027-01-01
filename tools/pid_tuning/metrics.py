@@ -327,9 +327,13 @@ def _make_clean_segments(session: dict, ex_intervals: list[tuple[float, float]],
     pid_i = session.get("pid_i") or [[math.nan] * 3 for _ in range(n)]
     pid_d = session.get("pid_d") or [[math.nan] * 3 for _ in range(n)]
     pid_f = session.get("pid_f") or [[math.nan] * 3 for _ in range(n)]
+    soc = session.get("soc") or [math.nan] * n
+    cell_v_min = session.get("cell_v_min_v") or [math.nan] * n
+    check_sp = bool(session.get("has_setpoint", False))
     overflow_bit = det["overflow_status_bit"]
     overflow_rows = 0
     anomaly_rows = 0
+    nan_setpoint_rows = 0
     clean_mask = [True] * n
     for i in range(n):
         if armed is not None and not armed[i]:
@@ -342,6 +346,12 @@ def _make_clean_segments(session: dict, ex_intervals: list[tuple[float, float]],
             overflow_rows += 1
             clean_mask[i] = False
             continue
+        if check_sp:
+            spv = sp[i]
+            if spv is None or any(v is None or v != v for v in spv):
+                nan_setpoint_rows += 1
+                clean_mask[i] = False
+                continue
         g = gyro[i]
         if max(abs(g[0]), abs(g[1]), abs(g[2])) >= gyro_limit_dps:
             anomaly_rows += 1
@@ -383,12 +393,15 @@ def _make_clean_segments(session: dict, ex_intervals: list[tuple[float, float]],
                 "pid_i": [pid_i[k] for k in range(ts, te + 1)],
                 "pid_d": [pid_d[k] for k in range(ts, te + 1)],
                 "pid_f": [pid_f[k] for k in range(ts, te + 1)],
+                "soc": [soc[k] for k in range(ts, te + 1)],
+                "cell_v_min": [cell_v_min[k] for k in range(ts, te + 1)],
             }
             segments.append(seg)
         i = j + 1
     info = {
         "overflow_rows": overflow_rows,
         "anomaly_gyro_rows": anomaly_rows,
+        "nan_setpoint_rows": nan_setpoint_rows,
         "excluded_rows": sum(1 for v in clean_mask if not v),
     }
     return segments, info
@@ -730,8 +743,14 @@ def _pid_sum_metrics(segments: list[dict], profile: dict, det: dict,
             pid_p = seg["pid_p"][k]
             pid_d = seg["pid_d"][k]
             pid_f = seg["pid_f"][k]
-            if all(v is None or math.isnan(v) for v in pid_i):
+            if any(v is None or math.isnan(v) for v in pid_i):
                 continue
+            if any(v is None or math.isnan(v) for v in pid_p):
+                pid_p = [0.0, 0.0, 0.0]
+            if any(v is None or math.isnan(v) for v in pid_d):
+                pid_d = [0.0, 0.0, 0.0]
+            if any(v is None or math.isnan(v) for v in pid_f):
+                pid_f = [0.0, 0.0, 0.0]
             tk = seg["t"][k]
             in_event = any(a <= tk <= b for a, b in si_intervals)
             settled = (not in_event) and all(
@@ -771,16 +790,61 @@ def _pid_sum_metrics(segments: list[dict], profile: dict, det: dict,
     }
 
 
+def _ocv_cell_at_soc(battery: dict, soc: float) -> float | None:
+    """Interpolate the descriptor OCV curve (if present) at the given SoC."""
+    if not isinstance(battery, dict):
+        return None
+    ocv = battery.get("ocv_v")
+    if not isinstance(ocv, list):
+        return None
+    vals = []
+    for x in ocv:
+        try:
+            f = float(x)
+        except (TypeError, ValueError):
+            continue
+        if f > 0 and f == f:
+            vals.append(f)
+    if len(vals) < 2 or soc is None or soc != soc:
+        return None
+    s = max(0.0, min(1.0, float(soc)))
+    pos = s * (len(vals) - 1)
+    lo = int(math.floor(pos))
+    hi = min(len(vals) - 1, lo + 1)
+    a = pos - lo
+    return vals[lo] * (1.0 - a) + vals[hi] * a
+
+
 def _battery_metrics(segments: list[dict], descriptor: dict, det: dict) -> dict:
-    ibats, vbats, socs, cvmins = [], [], [], []
+    ibats, vbats = [], []
+    ocv_residuals = []
+    ocv_pairs = []
+    soc_vals = []
+    bat_desc = descriptor.get("battery") if isinstance(descriptor.get("battery"), dict) else {}
+    cells = None
+    try:
+        cells = int(bat_desc.get("cells_series"))
+    except (TypeError, ValueError):
+        cells = None
     for seg in segments:
-        for v in seg["ibat"]:
+        seg_soc = seg.get("soc") or []
+        for i, v in enumerate(seg["ibat"]):
             if v is not None and not math.isnan(v):
                 ibats.append(v)
-        for v in seg["vbat"]:
-            if v is not None and not math.isnan(v):
-                vbats.append(v)
-    # soc/cell_v_min are not kept in segments (trimmed); recompute from session later if needed
+        for i, v in enumerate(seg["vbat"]):
+            if v is None or math.isnan(v):
+                continue
+            vbats.append(v)
+            s = seg_soc[i] if i < len(seg_soc) else None
+            if s is not None and s == s:
+                soc_vals.append(float(s))
+                ocv_cell = _ocv_cell_at_soc(bat_desc, float(s))
+                if ocv_cell is not None and cells:
+                    res_v = ocv_cell * cells - float(v)
+                    ocv_residuals.append(res_v)
+                    cur = seg["ibat"][i] if i < len(seg["ibat"]) else None
+                    if cur is not None and cur == cur:
+                        ocv_pairs.append((res_v, float(cur)))
     out = {
         "has_ibat": bool(ibats),
         "has_vbat": bool(vbats),
@@ -796,20 +860,43 @@ def _battery_metrics(segments: list[dict], descriptor: dict, det: dict) -> dict:
     if vbats:
         out["vbat_min_v"] = round(min(vbats), 6)
         out["vbat_max_v"] = round(max(vbats), 6)
-        cells = None
-        try:
-            cells = int((descriptor.get("battery") or {}).get("cells_series"))
-        except (TypeError, ValueError):
-            cells = None
         out["cell_v_min_v"] = round(min(vbats) / cells, 6) if cells else None
-        # measured sag: drop from session max voltage (log-derived reference)
+        out["soc_min"] = round(min(soc_vals), 6) if soc_vals else None
+        out["soc_max"] = round(max(soc_vals), 6) if soc_vals else None
+        # Sag reference: OCV(SoC) is physically correct (does not mix IR sag
+        # with SoC depletion); fall back to the session max voltage when the
+        # fields are inconsistent/absent (e.g. synthetic fixtures with fixed
+        # SoC or BBL-only sessions without SoC).
+        use_ocv = False
+        if ocv_residuals and len(ocv_residuals) >= max(10, len(vbats) // 4):
+            q99 = quantile(ocv_residuals, 0.99)
+            med = median(ocv_residuals)
+            low_ok = True
+            if ocv_pairs:
+                cur_vals = sorted(p[1] for p in ocv_pairs)
+                q25 = cur_vals[int(0.25 * (len(cur_vals) - 1))]
+                low_res = [p[0] for p in ocv_pairs if p[1] <= q25]
+                if low_res:
+                    low_ok = abs(median(low_res)) <= 0.25
+            if q99 > 0.0 and med > -0.25 and low_ok:
+                use_ocv = True
+        if use_ocv:
+            out["sag_reference"] = "ocv_soc"
+            out["sag_p99_v"] = round(quantile([max(0.0, r) for r in ocv_residuals], 0.99), 6)
+        else:
+            out["sag_reference"] = "session_max"
+            vref = max(vbats)
+            out["sag_p99_v"] = round(quantile([vref - v for v in vbats], 0.99), 6)
         vref = max(vbats)
-        out["sag_p99_v"] = round(quantile([vref - v for v in vbats], 0.99), 6)
+        out["sag_p99_sessionmax_v"] = round(quantile([vref - v for v in vbats], 0.99), 6)
     else:
         out["vbat_min_v"] = None
         out["vbat_max_v"] = None
         out["cell_v_min_v"] = None
         out["sag_p99_v"] = None
+        out["sag_reference"] = None
+        out["soc_min"] = None
+        out["soc_max"] = None
     return out
 
 
@@ -844,7 +931,7 @@ def _psd_metrics(segments: list[dict], det: dict) -> dict:
                 calm = True
                 for ax_i in range(3):
                     spv = seg["sp"][k][ax_i]
-                    if spv is not None and not math.isnan(spv) and abs(spv) >= det["step_min_dps"]:
+                    if spv is None or spv != spv or abs(spv) >= det["step_min_dps"]:
                         calm = False
                         break
                 if calm:
@@ -1159,6 +1246,8 @@ def combine_metrics(metrics_list: list[dict], cfg: dict) -> dict:
     ibat_p99s = [m["battery"].get("ibat_p99_a") for m in valid if m["battery"].get("ibat_p99_a") is not None]
     vb_min = [m["battery"].get("vbat_min_v") for m in valid if m["battery"].get("vbat_min_v") is not None]
     sag_p99 = [m["battery"].get("sag_p99_v") for m in valid if m["battery"].get("sag_p99_v") is not None]
+    sag_refs = [m["battery"].get("sag_reference") for m in valid
+                if m["battery"].get("sag_reference") is not None]
     battery = {
         "has_ibat": bool(ibat_peaks),
         "has_vbat": bool(vb_min),
@@ -1166,6 +1255,8 @@ def combine_metrics(metrics_list: list[dict], cfg: dict) -> dict:
         "ibat_p99_a": round(max(ibat_p99s), 6) if ibat_p99s else None,
         "vbat_min_v": round(min(vb_min), 6) if vb_min else None,
         "sag_p99_v": round(max(sag_p99), 6) if sag_p99 else None,
+        "sag_reference": ("ocv_soc" if "ocv_soc" in sag_refs else
+                          (sag_refs[0] if sag_refs else None)),
     }
     psd_axes = {}
     max_hf = 0.0

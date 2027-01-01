@@ -35,7 +35,7 @@ def _svb(v: int) -> bytes:
 
 
 def write_bbl(path: Path, trace: dict, *, minthrottle: int = 1000,
-              maxthrottle: int = 2000) -> None:
+              maxthrottle: int = 2000, high_resolution: bool = False) -> None:
     names = [
         "loopIteration", "time",
         "axisP[0]", "axisP[1]", "axisP[2]",
@@ -84,7 +84,9 @@ def write_bbl(path: Path, trace: dict, *, minthrottle: int = 1000,
     out += f"H motorOutput:{minthrottle},{maxthrottle}\n".encode()
     out += b"H gyro_scale:0x3f800000\n"
     out += b"H vbatref:5000\nH looptime:125\n"
-    out += b"H blackbox_high_resolution:0\n"
+    out += f"H blackbox_high_resolution:{1 if high_resolution else 0}\n".encode()
+    scale_h = 10 if high_resolution else 1
+    gyro_sign = (1.0, -1.0, -1.0)
     out += b"H rates:67,67,67\n"
     n = len(trace["t"])
     prev_time_us = -1
@@ -103,25 +105,33 @@ def write_bbl(path: Path, trace: dict, *, minthrottle: int = 1000,
         for a in range(3):
             out += _svb(int(round(trace["pid_f"][i][a])))
         rc = trace["rc"][i]
-        out += _svb(int(round(rc[0] - 1500.0)))
-        out += _svb(int(round(rc[1] - 1500.0)))
-        out += _svb(int(round(rc[3] - 1500.0)))
-        out += _uvb(int(round(rc[2])))
+        out += _svb(int(round((rc[0] - 1500.0) * scale_h)))
+        out += _svb(int(round((rc[1] - 1500.0) * scale_h)))
+        out += _svb(int(round((rc[3] - 1500.0) * scale_h)))
+        out += _uvb(int(round(rc[2] * scale_h)))
+        # BF BBL setpoint/gyro are in the sensor frame (R, -P, -Y vs FRD)
         for a in range(3):
-            out += _svb(int(round(trace["setpoint_dps"][i][a])))
-        out += _svb(int(round(trace["setpoint_dps"][i][0])))
+            out += _svb(int(round(trace["setpoint_dps"][i][a] * gyro_sign[a] * scale_h)))
+        out += _svb(int(round(trace["setpoint_dps"][i][0] * gyro_sign[0] * scale_h)))
         vbat_raw = int(round(trace["vbat_v"][i] * 100.0))
         out += _uvb((5000 - vbat_raw) & 0x3FFF)
         out += _svb(int(round(trace["ibat_a"][i] * 100.0)))
         for a in range(3):
-            out += _svb(int(round(trace["gyro_dps"][i][a])))
+            out += _svb(int(round(trace["gyro_dps"][i][a] * gyro_sign[a] * scale_h)))
         mot = trace["motors"][i]
-        # parser order BF: motor[0]=RR, motor[1]=FR, motor[2]=RL, motor[3]=FL
+        # parser order BF: motor[0]=RR, motor[1]=FR, motor[2]=RL, motor[3]=FL.
+        # Contract motor_cmd 0..1 maps to PWM 1000..2000 (idle 1070 -> 0.07),
+        # matching the real BBL/CSV normalization in logio.
         bf = [mot[3], mot[0], mot[1], mot[2]]
-        m0 = int(round(minthrottle + (maxthrottle - minthrottle) * bf[0]))
+        raw_base = 1000.0
+
+        def _pwm(v):
+            return int(round(raw_base + 1000.0 * max(0.0, min(1.0, float(v)))))
+
+        m0 = _pwm(bf[0])
         out += _uvb(max(0, m0 - minthrottle))
         for k in range(1, 4):
-            mk = int(round(minthrottle + (maxthrottle - minthrottle) * bf[k]))
+            mk = _pwm(bf[k])
             out += _svb(mk - m0)
     path.write_bytes(bytes(out))
 
