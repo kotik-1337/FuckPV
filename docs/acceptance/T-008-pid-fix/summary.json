@@ -1,0 +1,873 @@
+{
+  "task": "T-008-pid-fix",
+  "title": "pass 4: deterministic SITL search on race_ring",
+  "date": "2027-01-02",
+  "branch": "task/T-008-pid-fix-tuning-pass4",
+  "base_commit": "aed3a00",
+  "sitl_eval_version": "pid_sitl_eval_v1.0",
+  "build_commit": "01802dea1bbe",
+  "level": "levels/race_ring/race_ring.mtlvl",
+  "scenarios": {
+    "autotest-axes": {
+      "frames": 1900
+    },
+    "autotest-acro": {
+      "frames": 3000
+    }
+  },
+  "thresholds_unchanged": true,
+  "full_pass": false,
+  "full_pass_reason": "no drone has zero hard-fail PASS: inherited baseline H2_iterm_near_limit (3\"/5F/5R/7LR; 5F acro H2 also baseline; 7R clean acro H2) and H3_pidsum_near_limit on 7R clean 1060 remain; thresholds were not weakened; acceptable=True uses _fails_acceptable (no new/worsened hard-fail)",
+  "candidate_basis_for": "T-002-pid-fix (mandatory comparison/parity before integration)",
+  "drones": {
+    "drone_3_cinewhoop": {
+      "status": "acceptable_with_inherited_baseline_hard_fail",
+      "selected_candidate": "tpa_up2_dterm_down7p5",
+      "candidate_profile": "candidates/drone_3_cinewhoop.json",
+      "throttle_us": 1300,
+      "acceptable": true,
+      "bbl_matched": true,
+      "source": "temp:search\\results5\\drone_3_cinewhoop__tpa_up2_dterm_down7p5.json",
+      "j": {
+        "axes": {
+          "baseline": 4.4,
+          "candidate": 4.390026,
+          "improvement_pct": 0.2267
+        },
+        "acro": {
+          "baseline": 6.013004,
+          "candidate": 5.570033,
+          "improvement_pct": 7.3669
+        }
+      },
+      "metrics": {
+        "axes": {
+          "tracking_rms_dps": {
+            "base": 31.621744,
+            "cand": 31.611937
+          },
+          "rebound_ratio_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "settle_ms": {
+            "base": 1615.0,
+            "cand": 1615.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.512031,
+            "cand": 0.510694
+          },
+          "pidsum_near_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 20.52,
+            "cand": 20.5
+          },
+          "sag_p99_v": {
+            "base": 0.432,
+            "cand": 0.432
+          },
+          "vbat_min_v": {
+            "base": 16.0,
+            "cand": 16.0
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.442302,
+            "cand": 0.438487
+          },
+          "max_peak_ratio": {
+            "base": 1.0,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.076209,
+            "cand": 0.076194
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        },
+        "acro": {
+          "tracking_rms_dps": {
+            "base": 294.906837,
+            "cand": 294.895667
+          },
+          "rebound_ratio_pct": {
+            "base": 62.10925,
+            "cand": 57.2363
+          },
+          "settle_ms": {
+            "base": 1999.0,
+            "cand": 1999.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.001824,
+            "cand": 0.001128
+          },
+          "pidsum_near_frac": {
+            "base": 0.308279,
+            "cand": 0.308152
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 47.14,
+            "cand": 47.0
+          },
+          "sag_p99_v": {
+            "base": 0.8176,
+            "cand": 0.8176
+          },
+          "vbat_min_v": {
+            "base": 15.2,
+            "cand": 15.2
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.175144,
+            "cand": 0.181126
+          },
+          "max_peak_ratio": {
+            "base": 1.0,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.291409,
+            "cand": 0.291426
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        }
+      },
+      "hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.510694,
+            "limit": 0.005
+          }
+        ],
+        "acro": []
+      },
+      "baseline_hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.512031,
+            "limit": 0.005
+          }
+        ],
+        "acro": []
+      },
+      "notes": "BBL matched; thresholds unchanged; inherited baseline H2 remains, no new/worsened hard-fail.",
+      "also_acceptable": {
+        "selected_candidate": "tpa_up2_dterm_down7p5 (chosen by mean J improvement +3.7968%)",
+        "alternative": "tpa_up2_dterm_down10",
+        "alternative_j": {
+          "axes": {
+            "baseline": 4.4,
+            "candidate": 4.386754,
+            "improvement_pct": 0.301
+          },
+          "acro": {
+            "baseline": 6.013004,
+            "candidate": 5.989809,
+            "improvement_pct": 0.3857
+          }
+        },
+        "alternative_acceptable": true,
+        "alternative_notes": "higher axes (+0.3010%) but much lower acro (+0.3857%); candidate file stores chosen tpa_up2_dterm_down7p5"
+      }
+    },
+    "drone_5_freestyle": {
+      "status": "acceptable_nonnegative_axes_with_inherited_axes_h2",
+      "selected_candidate": "i_down15_tpa_up1",
+      "candidate_profile": "candidates/drone_5_freestyle.json",
+      "throttle_us": 1240,
+      "acceptable": true,
+      "bbl_matched": true,
+      "source": "temp:search\\results6\\drone_5_freestyle__i_down15_tpa_up1.json",
+      "j": {
+        "axes": {
+          "baseline": 4.4,
+          "candidate": 4.3998,
+          "improvement_pct": 0.0045
+        },
+        "acro": {
+          "baseline": 6.1,
+          "candidate": 5.070879,
+          "improvement_pct": 16.8708
+        }
+      },
+      "metrics": {
+        "axes": {
+          "tracking_rms_dps": {
+            "base": 34.23699,
+            "cand": 34.230008
+          },
+          "rebound_ratio_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "settle_ms": {
+            "base": 1664.5,
+            "cand": 1664.5
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.355099,
+            "cand": 0.351469
+          },
+          "pidsum_near_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 58.49,
+            "cand": 58.48
+          },
+          "sag_p99_v": {
+            "base": 0.848,
+            "cand": 0.85
+          },
+          "vbat_min_v": {
+            "base": 23.75,
+            "cand": 23.75
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.582019,
+            "cand": 0.589627
+          },
+          "max_peak_ratio": {
+            "base": 1.0,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.071724,
+            "cand": 0.069483
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        },
+        "acro": {
+          "tracking_rms_dps": {
+            "base": 326.274198,
+            "cand": 327.371996
+          },
+          "rebound_ratio_pct": {
+            "base": 54.3102,
+            "cand": 52.05815
+          },
+          "settle_ms": {
+            "base": 1999.0,
+            "cand": 1999.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.184055,
+            "cand": 0.003553
+          },
+          "pidsum_near_frac": {
+            "base": 0.285844,
+            "cand": 0.285017
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 94.7,
+            "cand": 95.43
+          },
+          "sag_p99_v": {
+            "base": 1.2308,
+            "cand": 1.230368
+          },
+          "vbat_min_v": {
+            "base": 22.4,
+            "cand": 22.4
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.202639,
+            "cand": 0.198097
+          },
+          "max_peak_ratio": {
+            "base": 10.877,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.100062,
+            "cand": 0.101298
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        }
+      },
+      "hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.351469,
+            "limit": 0.005
+          }
+        ],
+        "acro": []
+      },
+      "baseline_hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.355099,
+            "limit": 0.005
+          }
+        ],
+        "acro": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.184055,
+            "limit": 0.005
+          }
+        ]
+      },
+      "notes": "axes H2 remains inherited (0.351469 vs 0.355099, improved); acro clean (no hard-fail; iterm 0.184055 -> 0.003553)."
+    },
+    "drone_5_racing": {
+      "status": "acceptable_with_inherited_baseline_hard_fail",
+      "selected_candidate": "tpa_up2_dterm_down10",
+      "candidate_profile": "candidates/drone_5_racing.json",
+      "throttle_us": 1160,
+      "acceptable": true,
+      "bbl_matched": true,
+      "source": "temp:search\\results6\\drone_5_racing__tpa_up2_dterm_down10.json",
+      "j": {
+        "axes": {
+          "baseline": 4.4,
+          "candidate": 4.34362,
+          "improvement_pct": 1.2814
+        },
+        "acro": {
+          "baseline": 6.1,
+          "candidate": 5.944458,
+          "improvement_pct": 2.5499
+        }
+      },
+      "metrics": {
+        "axes": {
+          "tracking_rms_dps": {
+            "base": 34.524833,
+            "cand": 34.507243
+          },
+          "rebound_ratio_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "settle_ms": {
+            "base": 1664.0,
+            "cand": 1664.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.390614,
+            "cand": 0.357308
+          },
+          "pidsum_near_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 53.92,
+            "cand": 53.78
+          },
+          "sag_p99_v": {
+            "base": 0.792,
+            "cand": 0.79
+          },
+          "vbat_min_v": {
+            "base": 23.85,
+            "cand": 23.84
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.625822,
+            "cand": 0.655789
+          },
+          "max_peak_ratio": {
+            "base": 13.486,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        },
+        "acro": {
+          "tracking_rms_dps": {
+            "base": 328.414027,
+            "cand": 328.411453
+          },
+          "rebound_ratio_pct": {
+            "base": 58.1001,
+            "cand": 49.67925
+          },
+          "settle_ms": {
+            "base": 1999.0,
+            "cand": 1999.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.187264,
+            "cand": 0.187259
+          },
+          "pidsum_near_frac": {
+            "base": 0.288359,
+            "cand": 0.2884
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 95.43,
+            "cand": 95.27
+          },
+          "sag_p99_v": {
+            "base": 1.253,
+            "cand": 1.253
+          },
+          "vbat_min_v": {
+            "base": 22.35,
+            "cand": 22.35
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.211881,
+            "cand": 0.209259
+          },
+          "max_peak_ratio": {
+            "base": 20.181,
+            "cand": 20.409
+          },
+          "top_sat_frac": {
+            "base": 0.060652,
+            "cand": 0.060675
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        }
+      },
+      "hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.357308,
+            "limit": 0.005
+          }
+        ],
+        "acro": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.187259,
+            "limit": 0.005
+          }
+        ]
+      },
+      "baseline_hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.390614,
+            "limit": 0.005
+          }
+        ],
+        "acro": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.187264,
+            "limit": 0.005
+          }
+        ]
+      },
+      "notes": "BBL matched; thresholds unchanged; inherited baseline H2 remains, no new/worsened hard-fail."
+    },
+    "drone_7_longrange": {
+      "status": "acceptable_with_inherited_baseline_h2",
+      "selected_candidate": "i_down1",
+      "candidate_profile": "candidates/drone_7_longrange.json",
+      "throttle_us": 1200,
+      "acceptable": true,
+      "bbl_matched": true,
+      "source": "temp:search\\results6\\drone_7_longrange__i_down1.json",
+      "j": {
+        "axes": {
+          "baseline": 5.1,
+          "candidate": 4.868066,
+          "improvement_pct": 4.5477
+        },
+        "acro": {
+          "baseline": 5.91898,
+          "candidate": 5.144577,
+          "improvement_pct": 13.0834
+        }
+      },
+      "metrics": {
+        "axes": {
+          "tracking_rms_dps": {
+            "base": 31.073909,
+            "cand": 31.056036
+          },
+          "rebound_ratio_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "settle_ms": {
+            "base": 1590.0,
+            "cand": 1590.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.353334,
+            "cand": 0.353068
+          },
+          "pidsum_near_frac": {
+            "base": 0.001555,
+            "cand": 0.001479
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 52.02,
+            "cand": 44.52
+          },
+          "sag_p99_v": {
+            "base": 3.17,
+            "cand": 3.13
+          },
+          "vbat_min_v": {
+            "base": 22.0,
+            "cand": 22.03
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.371059,
+            "cand": 0.361856
+          },
+          "max_peak_ratio": {
+            "base": 11.479,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        },
+        "acro": {
+          "tracking_rms_dps": {
+            "base": 284.57907,
+            "cand": 284.570279
+          },
+          "rebound_ratio_pct": {
+            "base": 60.31165,
+            "cand": 56.4523
+          },
+          "settle_ms": {
+            "base": 1999.0,
+            "cand": 1999.0
+          },
+          "step_os_pct": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "iterm_near_frac": {
+            "base": 0.189563,
+            "cand": 0.050552
+          },
+          "pidsum_near_frac": {
+            "base": 0.305125,
+            "cand": 0.304993
+          },
+          "overflow_rows": {
+            "base": 0,
+            "cand": 0
+          },
+          "overflow_rate": {
+            "base": 0.0,
+            "cand": 0.0
+          },
+          "current_peak_a": {
+            "base": 59.83,
+            "cand": 59.84
+          },
+          "sag_p99_v": {
+            "base": 4.17,
+            "cand": 4.16
+          },
+          "vbat_min_v": {
+            "base": 21.01,
+            "cand": 21.01
+          },
+          "noise_hf_rms_dps": {
+            "base": 0.14828,
+            "cand": 0.155202
+          },
+          "max_peak_ratio": {
+            "base": 1.0,
+            "cand": 1.0
+          },
+          "top_sat_frac": {
+            "base": 0.096931,
+            "cand": 0.096904
+          },
+          "top_sat_high_frac": {
+            "base": 0.0,
+            "cand": 0.0
+          }
+        }
+      },
+      "hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.353068,
+            "limit": 0.005
+          }
+        ],
+        "acro": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.050552,
+            "limit": 0.005
+          }
+        ]
+      },
+      "baseline_hard_fails": {
+        "axes": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.353334,
+            "limit": 0.005
+          }
+        ],
+        "acro": [
+          {
+            "code": "H2_iterm_near_limit",
+            "candidate": 0.189563,
+            "limit": 0.005
+          }
+        ]
+      },
+      "notes": "BBL matched; thresholds unchanged; inherited baseline H2 remains, no new/worsened hard-fail."
+    },
+    "drone_7_racing": {
+      "status": "unconfirmed/no acceptable",
+      "selected_candidate": null,
+      "candidate_profile": "candidates/drone_7_racing.json",
+      "candidate_profile_note": "baseline unchanged, marked unconfirmed/no acceptable",
+      "search_counts": {
+        "pass4_clean_1160": 26,
+        "pass5_clean_1060": 28,
+        "pass5_holdout_1160": 28,
+        "pass6_clean_1020": 30,
+        "pass6_holdout_1160": 30,
+        "total_candidate_configs": 84,
+        "total_scenario_runs": 226
+      },
+      "evidence": [
+        {
+          "label": "pass5 clean 1060: H3 worsened (0.001845->0.001919; limit 0.001)",
+          "candidate": "ff_down2_i_down2",
+          "acceptable": false,
+          "bbl_matched": true,
+          "axes_improvement_pct": -0.2835,
+          "acro_improvement_pct": 16.2835,
+          "axes_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.40205,
+              "limit": 0.005
+            },
+            {
+              "code": "H3_pidsum_near_limit",
+              "candidate": 0.001919,
+              "limit": 0.001
+            }
+          ],
+          "acro_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.049412,
+              "limit": 0.005
+            }
+          ]
+        },
+        {
+          "label": "pass5 holdout axes 1160: acceptable here, but clean pair rejected",
+          "candidate": "ff_down3_i_down1",
+          "acceptable": true,
+          "bbl_matched": true,
+          "axes_improvement_pct": 1.0424,
+          "acro_improvement_pct": null,
+          "axes_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.35774,
+              "limit": 0.005
+            }
+          ],
+          "acro_hard_fails": []
+        },
+        {
+          "label": "pass6 clean 1020: acro overflow 0->50 (H1/H1_rate), H2+H8_peak_growth",
+          "candidate": "i_down2",
+          "acceptable": false,
+          "bbl_matched": true,
+          "axes_improvement_pct": 1.3981,
+          "acro_improvement_pct": -0.3802,
+          "axes_hard_fails": [],
+          "acro_hard_fails": [
+            {
+              "code": "H1_overflow",
+              "candidate": 50,
+              "baseline": 0
+            },
+            {
+              "code": "H1_overflow_rate",
+              "candidate": 0.001147,
+              "baseline": 0.0
+            },
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.066416,
+              "limit": 0.005
+            },
+            {
+              "code": "H8_peak_growth",
+              "candidate": 1323.703,
+              "baseline": 1255.46
+            }
+          ]
+        },
+        {
+          "label": "pass6 holdout axes 1160: inherited H2 worsened 0.357822->0.360732",
+          "candidate": "i_down2",
+          "acceptable": false,
+          "bbl_matched": true,
+          "axes_improvement_pct": 1.3939,
+          "acro_improvement_pct": null,
+          "axes_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.360732,
+              "limit": 0.005
+            }
+          ],
+          "acro_hard_fails": []
+        },
+        {
+          "label": "pass6 holdout axes 1160: raw +2.1979% but H2 worsened + H9_tracking_corr",
+          "candidate": "i_down1_d_down1",
+          "acceptable": false,
+          "bbl_matched": true,
+          "axes_improvement_pct": 2.1979,
+          "acro_improvement_pct": null,
+          "axes_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.362081,
+              "limit": 0.005
+            },
+            {
+              "code": "H9_tracking_corr",
+              "candidate": 0.026529,
+              "baseline": 0.06243
+            }
+          ],
+          "acro_hard_fails": []
+        }
+      ],
+      "notes": "No acceptable candidate on clean pair (axes+acro) or clean+holdout. Candidates tested in pass 4-6 include small I/tpa/FF/D/AG/dterm and combinations; blockers: H1_overflow/H1_overflow_rate, H2_iterm_near_limit worsening, H3_pidsum_near_limit worsening, H8_peak_growth, H9_tracking_corr."
+    }
+  }
+}

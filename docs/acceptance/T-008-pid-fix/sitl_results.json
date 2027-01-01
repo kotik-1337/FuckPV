@@ -1,0 +1,2570 @@
+{
+  "mode": "real BF SITL autotest-axes/acro on race_ring (levels/race_ring/race_ring.mtlvl), build 01802dea1bbe, SITL evaluator pid_sitl_eval_v1.0",
+  "sitl_eval_version": "pid_sitl_eval_v1.0",
+  "level": "levels/race_ring/race_ring.mtlvl",
+  "build_commit": "01802dea1bbe",
+  "thresholds_note": "thresholds and J/H1-H12 definitions unchanged; acceptable uses pipeline._fails_acceptable (no new/worsened hard-fail vs baseline)",
+  "drones": {
+    "drone_3_cinewhoop": {
+      "selected_candidate": "tpa_up2_dterm_down7p5",
+      "candidate_profile": "candidates/drone_3_cinewhoop.json",
+      "throttle_us": 1300,
+      "baseline_ctrl_pid": {
+        "p": [
+          45,
+          48,
+          74
+        ],
+        "i": [
+          60,
+          64,
+          14
+        ],
+        "d": [
+          64,
+          70,
+          60
+        ],
+        "f": [
+          82,
+          86,
+          108
+        ],
+        "d_min": [
+          54,
+          58,
+          0
+        ]
+      },
+      "candidate_ctrl_pid": {
+        "p": [
+          45,
+          48,
+          74
+        ],
+        "i": [
+          60,
+          64,
+          14
+        ],
+        "d": [
+          64,
+          70,
+          60
+        ],
+        "f": [
+          82,
+          86,
+          108
+        ],
+        "d_min": [
+          54,
+          58,
+          0
+        ]
+      },
+      "baseline_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_3_cinewhoop",
+        "name": "3\" Cinewhoop",
+        "class": "3in_cinewhoop",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            60,
+            60,
+            62
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            45,
+            48,
+            74
+          ],
+          "i": [
+            60,
+            64,
+            14
+          ],
+          "d": [
+            64,
+            70,
+            60
+          ],
+          "f": [
+            82,
+            86,
+            108
+          ],
+          "d_min": [
+            54,
+            58,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 28,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 36,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 36,
+          "feedforward_smooth_pct": 42,
+          "feedforward_jitter": 6,
+          "feedforward_boost": 1,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 1,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 180,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 80,
+          "dterm_lpf_max_hz": 150,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "candidate_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_3_cinewhoop",
+        "name": "3\" Cinewhoop",
+        "class": "3in_cinewhoop",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            60,
+            60,
+            62
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            45,
+            48,
+            74
+          ],
+          "i": [
+            60,
+            64,
+            14
+          ],
+          "d": [
+            64,
+            70,
+            60
+          ],
+          "f": [
+            82,
+            86,
+            108
+          ],
+          "d_min": [
+            54,
+            58,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 30,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 36,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 36,
+          "feedforward_smooth_pct": 42,
+          "feedforward_jitter": 6,
+          "feedforward_boost": 1,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 1,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 180,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 80,
+          "dterm_lpf_max_hz": 139,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "scenarios": {
+        "autotest-axes": {
+          "frames": 1900,
+          "throttle_us": 1300,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=45/60/64,48/64/70,74/14/60",
+          "candidate_applied_bf_pid": "bf_pid=45/60/64,48/64/70,74/14/60",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 31.621744,
+              "cand": 31.611937
+            },
+            "rebound_ratio_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "settle_ms": {
+              "base": 1615.0,
+              "cand": 1615.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.512031,
+              "cand": 0.510694
+            },
+            "pidsum_near_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 20.52,
+              "cand": 20.5
+            },
+            "sag_p99_v": {
+              "base": 0.432,
+              "cand": 0.432
+            },
+            "vbat_min_v": {
+              "base": 16.0,
+              "cand": 16.0
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.442302,
+              "cand": 0.438487
+            },
+            "max_peak_ratio": {
+              "base": 1.0,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.076209,
+              "cand": 0.076194
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 4.4,
+            "candidate": 4.390026,
+            "improvement_pct": 0.2267
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.512031,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.510694,
+              "limit": 0.005
+            }
+          ]
+        },
+        "autotest-acro": {
+          "frames": 3000,
+          "throttle_us": 1300,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=45/60/64,48/64/70,74/14/60",
+          "candidate_applied_bf_pid": "bf_pid=45/60/64,48/64/70,74/14/60",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 294.906837,
+              "cand": 294.895667
+            },
+            "rebound_ratio_pct": {
+              "base": 62.10925,
+              "cand": 57.2363
+            },
+            "settle_ms": {
+              "base": 1999.0,
+              "cand": 1999.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.001824,
+              "cand": 0.001128
+            },
+            "pidsum_near_frac": {
+              "base": 0.308279,
+              "cand": 0.308152
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 47.14,
+              "cand": 47.0
+            },
+            "sag_p99_v": {
+              "base": 0.8176,
+              "cand": 0.8176
+            },
+            "vbat_min_v": {
+              "base": 15.2,
+              "cand": 15.2
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.175144,
+              "cand": 0.181126
+            },
+            "max_peak_ratio": {
+              "base": 1.0,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.291409,
+              "cand": 0.291426
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 6.013004,
+            "candidate": 5.570033,
+            "improvement_pct": 7.3669
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [],
+          "candidate_hard_fails": []
+        }
+      },
+      "all_acceptable": true,
+      "all_bbl_matched": true,
+      "provenance": "temp:search\\results5\\drone_3_cinewhoop__tpa_up2_dterm_down7p5.json"
+    },
+    "drone_5_freestyle": {
+      "selected_candidate": "i_down15_tpa_up1",
+      "candidate_profile": "candidates/drone_5_freestyle.json",
+      "throttle_us": 1240,
+      "baseline_ctrl_pid": {
+        "p": [
+          36,
+          38,
+          58
+        ],
+        "i": [
+          66,
+          70,
+          16
+        ],
+        "d": [
+          50,
+          56,
+          54
+        ],
+        "f": [
+          104,
+          108,
+          120
+        ],
+        "d_min": [
+          42,
+          46,
+          0
+        ]
+      },
+      "candidate_ctrl_pid": {
+        "p": [
+          36,
+          38,
+          58
+        ],
+        "i": [
+          56,
+          60,
+          14
+        ],
+        "d": [
+          50,
+          56,
+          54
+        ],
+        "f": [
+          104,
+          108,
+          120
+        ],
+        "d_min": [
+          42,
+          46,
+          0
+        ]
+      },
+      "baseline_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_5_freestyle",
+        "name": "5\" Freestyle",
+        "class": "5in_freestyle",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            67,
+            67,
+            70
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            36,
+            38,
+            58
+          ],
+          "i": [
+            66,
+            70,
+            16
+          ],
+          "d": [
+            50,
+            56,
+            54
+          ],
+          "f": [
+            104,
+            108,
+            120
+          ],
+          "d_min": [
+            42,
+            46,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 24,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 60,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 60,
+          "feedforward_smooth_pct": 32,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 6,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 2,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 160,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 75,
+          "dterm_lpf_max_hz": 150,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "candidate_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_5_freestyle",
+        "name": "5\" Freestyle",
+        "class": "5in_freestyle",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            67,
+            67,
+            70
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            36,
+            38,
+            58
+          ],
+          "i": [
+            56,
+            60,
+            14
+          ],
+          "d": [
+            50,
+            56,
+            54
+          ],
+          "f": [
+            104,
+            108,
+            120
+          ],
+          "d_min": [
+            42,
+            46,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 25,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 60,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 60,
+          "feedforward_smooth_pct": 32,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 6,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 2,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 160,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 75,
+          "dterm_lpf_max_hz": 150,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "scenarios": {
+        "autotest-axes": {
+          "frames": 1900,
+          "throttle_us": 1240,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=36/66/50,38/70/56,58/16/54",
+          "candidate_applied_bf_pid": "bf_pid=36/56/50,38/60/56,58/14/54",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 34.23699,
+              "cand": 34.230008
+            },
+            "rebound_ratio_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "settle_ms": {
+              "base": 1664.5,
+              "cand": 1664.5
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.355099,
+              "cand": 0.351469
+            },
+            "pidsum_near_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 58.49,
+              "cand": 58.48
+            },
+            "sag_p99_v": {
+              "base": 0.848,
+              "cand": 0.85
+            },
+            "vbat_min_v": {
+              "base": 23.75,
+              "cand": 23.75
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.582019,
+              "cand": 0.589627
+            },
+            "max_peak_ratio": {
+              "base": 1.0,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.071724,
+              "cand": 0.069483
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 4.4,
+            "candidate": 4.3998,
+            "improvement_pct": 0.0045
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.355099,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.351469,
+              "limit": 0.005
+            }
+          ]
+        },
+        "autotest-acro": {
+          "frames": 3000,
+          "throttle_us": 1240,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=36/66/50,38/70/56,58/16/54",
+          "candidate_applied_bf_pid": "bf_pid=36/56/50,38/60/56,58/14/54",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 326.274198,
+              "cand": 327.371996
+            },
+            "rebound_ratio_pct": {
+              "base": 54.3102,
+              "cand": 52.05815
+            },
+            "settle_ms": {
+              "base": 1999.0,
+              "cand": 1999.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.184055,
+              "cand": 0.003553
+            },
+            "pidsum_near_frac": {
+              "base": 0.285844,
+              "cand": 0.285017
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 94.7,
+              "cand": 95.43
+            },
+            "sag_p99_v": {
+              "base": 1.2308,
+              "cand": 1.230368
+            },
+            "vbat_min_v": {
+              "base": 22.4,
+              "cand": 22.4
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.202639,
+              "cand": 0.198097
+            },
+            "max_peak_ratio": {
+              "base": 10.877,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.100062,
+              "cand": 0.101298
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 6.1,
+            "candidate": 5.070879,
+            "improvement_pct": 16.8708
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.184055,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": []
+        }
+      },
+      "all_acceptable": true,
+      "all_bbl_matched": true,
+      "provenance": "temp:search\\results6\\drone_5_freestyle__i_down15_tpa_up1.json"
+    },
+    "drone_5_racing": {
+      "selected_candidate": "tpa_up2_dterm_down10",
+      "candidate_profile": "candidates/drone_5_racing.json",
+      "throttle_us": 1160,
+      "baseline_ctrl_pid": {
+        "p": [
+          34,
+          36,
+          56
+        ],
+        "i": [
+          62,
+          66,
+          14
+        ],
+        "d": [
+          56,
+          62,
+          58
+        ],
+        "f": [
+          100,
+          104,
+          116
+        ],
+        "d_min": [
+          48,
+          52,
+          0
+        ]
+      },
+      "candidate_ctrl_pid": {
+        "p": [
+          34,
+          36,
+          56
+        ],
+        "i": [
+          62,
+          66,
+          14
+        ],
+        "d": [
+          56,
+          62,
+          58
+        ],
+        "f": [
+          100,
+          104,
+          116
+        ],
+        "d_min": [
+          48,
+          52,
+          0
+        ]
+      },
+      "baseline_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_5_racing",
+        "name": "5\" Racing",
+        "class": "5in_racing",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            67,
+            67,
+            70
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            34,
+            36,
+            56
+          ],
+          "i": [
+            62,
+            66,
+            14
+          ],
+          "d": [
+            56,
+            62,
+            58
+          ],
+          "f": [
+            100,
+            104,
+            116
+          ],
+          "d_min": [
+            48,
+            52,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 22,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 55,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 55,
+          "feedforward_smooth_pct": 32,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 4,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 1,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 160,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 75,
+          "dterm_lpf_max_hz": 150,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "candidate_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_5_racing",
+        "name": "5\" Racing",
+        "class": "5in_racing",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            67,
+            67,
+            70
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            34,
+            36,
+            56
+          ],
+          "i": [
+            62,
+            66,
+            14
+          ],
+          "d": [
+            56,
+            62,
+            58
+          ],
+          "f": [
+            100,
+            104,
+            116
+          ],
+          "d_min": [
+            48,
+            52,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 16,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 24,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 55,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 55,
+          "feedforward_smooth_pct": 32,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 4,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 1,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 160,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 250,
+          "gyro_lpf_max_hz": 500,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 500,
+          "dterm_lpf_min_hz": 75,
+          "dterm_lpf_max_hz": 135,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 150,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "scenarios": {
+        "autotest-axes": {
+          "frames": 1900,
+          "throttle_us": 1160,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=34/62/56,36/66/62,56/14/58",
+          "candidate_applied_bf_pid": "bf_pid=34/62/56,36/66/62,56/14/58",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 34.524833,
+              "cand": 34.507243
+            },
+            "rebound_ratio_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "settle_ms": {
+              "base": 1664.0,
+              "cand": 1664.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.390614,
+              "cand": 0.357308
+            },
+            "pidsum_near_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 53.92,
+              "cand": 53.78
+            },
+            "sag_p99_v": {
+              "base": 0.792,
+              "cand": 0.79
+            },
+            "vbat_min_v": {
+              "base": 23.85,
+              "cand": 23.84
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.625822,
+              "cand": 0.655789
+            },
+            "max_peak_ratio": {
+              "base": 13.486,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 4.4,
+            "candidate": 4.34362,
+            "improvement_pct": 1.2814
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.390614,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.357308,
+              "limit": 0.005
+            }
+          ]
+        },
+        "autotest-acro": {
+          "frames": 3000,
+          "throttle_us": 1160,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=34/62/56,36/66/62,56/14/58",
+          "candidate_applied_bf_pid": "bf_pid=34/62/56,36/66/62,56/14/58",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 328.414027,
+              "cand": 328.411453
+            },
+            "rebound_ratio_pct": {
+              "base": 58.1001,
+              "cand": 49.67925
+            },
+            "settle_ms": {
+              "base": 1999.0,
+              "cand": 1999.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.187264,
+              "cand": 0.187259
+            },
+            "pidsum_near_frac": {
+              "base": 0.288359,
+              "cand": 0.2884
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 95.43,
+              "cand": 95.27
+            },
+            "sag_p99_v": {
+              "base": 1.253,
+              "cand": 1.253
+            },
+            "vbat_min_v": {
+              "base": 22.35,
+              "cand": 22.35
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.211881,
+              "cand": 0.209259
+            },
+            "max_peak_ratio": {
+              "base": 20.181,
+              "cand": 20.409
+            },
+            "top_sat_frac": {
+              "base": 0.060652,
+              "cand": 0.060675
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 6.1,
+            "candidate": 5.944458,
+            "improvement_pct": 2.5499
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.187264,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.187259,
+              "limit": 0.005
+            }
+          ]
+        }
+      },
+      "all_acceptable": true,
+      "all_bbl_matched": true,
+      "provenance": "temp:search\\results6\\drone_5_racing__tpa_up2_dterm_down10.json"
+    },
+    "drone_7_longrange": {
+      "selected_candidate": "i_down1",
+      "candidate_profile": "candidates/drone_7_longrange.json",
+      "throttle_us": 1200,
+      "baseline_ctrl_pid": {
+        "p": [
+          50,
+          52,
+          78
+        ],
+        "i": [
+          90,
+          95,
+          18
+        ],
+        "d": [
+          48,
+          52,
+          54
+        ],
+        "f": [
+          130,
+          135,
+          136
+        ],
+        "d_min": [
+          37,
+          42,
+          0
+        ]
+      },
+      "candidate_ctrl_pid": {
+        "p": [
+          50,
+          52,
+          78
+        ],
+        "i": [
+          89,
+          94,
+          17
+        ],
+        "d": [
+          48,
+          52,
+          54
+        ],
+        "f": [
+          130,
+          135,
+          136
+        ],
+        "d_min": [
+          37,
+          42,
+          0
+        ]
+      },
+      "baseline_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_7_longrange",
+        "name": "7\" Long-Range",
+        "class": "7in_longrange",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            55,
+            55,
+            65
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            50,
+            52,
+            78
+          ],
+          "i": [
+            90,
+            95,
+            18
+          ],
+          "d": [
+            48,
+            52,
+            54
+          ],
+          "f": [
+            130,
+            135,
+            136
+          ],
+          "d_min": [
+            37,
+            42,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 20,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 32,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 65,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 65,
+          "feedforward_smooth_pct": 30,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 10,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 2,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 170,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 200,
+          "gyro_lpf_max_hz": 400,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 400,
+          "dterm_lpf_min_hz": 70,
+          "dterm_lpf_max_hz": 140,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 140,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "candidate_control": {
+        "$schema": "urn:fuckpv:schema:drone_control:v1",
+        "format_version": 1,
+        "drone_id": "drone_7_longrange",
+        "name": "7\" Long-Range",
+        "class": "7in_longrange",
+        "source": "preset",
+        "profile_version": 1,
+        "rates": {
+          "rates_type": "ACTUAL",
+          "rc_rate": [
+            7,
+            7,
+            7
+          ],
+          "rate": [
+            55,
+            55,
+            65
+          ],
+          "expo": [
+            0,
+            0,
+            0
+          ],
+          "rate_limit": [
+            1998,
+            1998,
+            1998
+          ]
+        },
+        "pid": {
+          "p": [
+            50,
+            52,
+            78
+          ],
+          "i": [
+            89,
+            94,
+            17
+          ],
+          "d": [
+            48,
+            52,
+            54
+          ],
+          "f": [
+            130,
+            135,
+            136
+          ],
+          "d_min": [
+            37,
+            42,
+            0
+          ]
+        },
+        "pid_advanced": {
+          "d_min_gain": 37,
+          "d_min_advance": 20,
+          "iterm_relax": "RP",
+          "iterm_relax_type": "SETPOINT",
+          "iterm_relax_cutoff_hz": 20,
+          "tpa_mode": "D",
+          "tpa_rate_pct": 32,
+          "tpa_breakpoint_us": 1350,
+          "tpa_low_rate_pct": 20,
+          "tpa_low_breakpoint_us": 1050,
+          "tpa_low_always": false,
+          "anti_gravity": true,
+          "anti_gravity_gain": 65,
+          "anti_gravity_cutoff_hz": 5,
+          "anti_gravity_p_gain": 65,
+          "feedforward_smooth_pct": 30,
+          "feedforward_jitter": 8,
+          "feedforward_boost": 10,
+          "feedforward_max_rate_pct": 90,
+          "throttle_boost": true,
+          "throttle_boost_pct": 2,
+          "throttle_boost_cutoff_hz": 15,
+          "pid_sum_limit": 500,
+          "pid_sum_limit_yaw": 450,
+          "iterm_limit": 400,
+          "iterm_windup_pct": 85,
+          "yaw_lpf_hz": 170,
+          "vbat_sag_compensation": 0
+        },
+        "filters": {
+          "dyn_lpf": true,
+          "gyro_lpf_min_hz": 200,
+          "gyro_lpf_max_hz": 400,
+          "gyro_lpf_expo": 5,
+          "gyro_lpf2_hz": 400,
+          "dterm_lpf_min_hz": 70,
+          "dterm_lpf_max_hz": 140,
+          "dterm_lpf_expo": 5,
+          "dterm_lpf2_hz": 140,
+          "use_d_min": true
+        },
+        "motor": {
+          "minthrottle_us": 1070,
+          "maxthrottle_us": 2000,
+          "mincommand_us": 1000
+        },
+        "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+      },
+      "scenarios": {
+        "autotest-axes": {
+          "frames": 1900,
+          "throttle_us": 1200,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=50/90/48,52/95/52,78/18/54",
+          "candidate_applied_bf_pid": "bf_pid=50/89/48,52/94/52,78/17/54",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 31.073909,
+              "cand": 31.056036
+            },
+            "rebound_ratio_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "settle_ms": {
+              "base": 1590.0,
+              "cand": 1590.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.353334,
+              "cand": 0.353068
+            },
+            "pidsum_near_frac": {
+              "base": 0.001555,
+              "cand": 0.001479
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 52.02,
+              "cand": 44.52
+            },
+            "sag_p99_v": {
+              "base": 3.17,
+              "cand": 3.13
+            },
+            "vbat_min_v": {
+              "base": 22.0,
+              "cand": 22.03
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.371059,
+              "cand": 0.361856
+            },
+            "max_peak_ratio": {
+              "base": 11.479,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 5.1,
+            "candidate": 4.868066,
+            "improvement_pct": 4.5477
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.353334,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.353068,
+              "limit": 0.005
+            }
+          ]
+        },
+        "autotest-acro": {
+          "frames": 3000,
+          "throttle_us": 1200,
+          "baseline_rc": 0,
+          "candidate_rc": 0,
+          "baseline_bbl_matched": true,
+          "candidate_bbl_matched": true,
+          "baseline_applied_bf_pid": "bf_pid=50/90/48,52/95/52,78/18/54",
+          "candidate_applied_bf_pid": "bf_pid=50/89/48,52/94/52,78/17/54",
+          "compare": {
+            "tracking_rms_dps": {
+              "base": 284.57907,
+              "cand": 284.570279
+            },
+            "rebound_ratio_pct": {
+              "base": 60.31165,
+              "cand": 56.4523
+            },
+            "settle_ms": {
+              "base": 1999.0,
+              "cand": 1999.0
+            },
+            "step_os_pct": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "iterm_near_frac": {
+              "base": 0.189563,
+              "cand": 0.050552
+            },
+            "pidsum_near_frac": {
+              "base": 0.305125,
+              "cand": 0.304993
+            },
+            "overflow_rows": {
+              "base": 0,
+              "cand": 0
+            },
+            "overflow_rate": {
+              "base": 0.0,
+              "cand": 0.0
+            },
+            "current_peak_a": {
+              "base": 59.83,
+              "cand": 59.84
+            },
+            "sag_p99_v": {
+              "base": 4.17,
+              "cand": 4.16
+            },
+            "vbat_min_v": {
+              "base": 21.01,
+              "cand": 21.01
+            },
+            "noise_hf_rms_dps": {
+              "base": 0.14828,
+              "cand": 0.155202
+            },
+            "max_peak_ratio": {
+              "base": 1.0,
+              "cand": 1.0
+            },
+            "top_sat_frac": {
+              "base": 0.096931,
+              "cand": 0.096904
+            },
+            "top_sat_high_frac": {
+              "base": 0.0,
+              "cand": 0.0
+            }
+          },
+          "j": {
+            "baseline": 5.91898,
+            "candidate": 5.144577,
+            "improvement_pct": 13.0834
+          },
+          "acceptable": true,
+          "bbl_matched": true,
+          "baseline_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.189563,
+              "limit": 0.005
+            }
+          ],
+          "candidate_hard_fails": [
+            {
+              "code": "H2_iterm_near_limit",
+              "candidate": 0.050552,
+              "limit": 0.005
+            }
+          ]
+        }
+      },
+      "all_acceptable": true,
+      "all_bbl_matched": true,
+      "provenance": "temp:search\\results6\\drone_7_longrange__i_down1.json"
+    },
+    "drone_7_racing": {
+      "selected_candidate": null,
+      "status": "unconfirmed/no acceptable",
+      "candidate_profile": "candidates/drone_7_racing.json",
+      "clean_throttle_us": 1020,
+      "holdout_scenario": "autotest-axes@1160",
+      "search_counts": {
+        "pass4_clean_1160": 26,
+        "pass5_clean_1060": 28,
+        "pass5_holdout_1160": 28,
+        "pass6_clean_1020": 30,
+        "pass6_holdout_1160": 30,
+        "total_candidate_configs": 84,
+        "total_scenario_runs": 226
+      },
+      "evidence": [
+        {
+          "candidate": "ff_down2_i_down2",
+          "all_acceptable": false,
+          "all_bbl_matched": true,
+          "scenarios": {
+            "autotest-axes": {
+              "frames": 1900,
+              "throttle_us": 1060,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/76/56,49/80/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 31.167523,
+                  "cand": 31.170641
+                },
+                "rebound_ratio_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "settle_ms": {
+                  "base": 1589.0,
+                  "cand": 1590.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.402466,
+                  "cand": 0.40205
+                },
+                "pidsum_near_frac": {
+                  "base": 0.000946,
+                  "cand": 0.000983
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 69.85,
+                  "cand": 69.28
+                },
+                "sag_p99_v": {
+                  "base": 0.798,
+                  "cand": 0.79
+                },
+                "vbat_min_v": {
+                  "base": 23.98,
+                  "cand": 23.99
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.379663,
+                  "cand": 0.381048
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 5.1,
+                "candidate": 5.114458,
+                "improvement_pct": -0.2835
+              },
+              "acceptable": false,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.402466,
+                  "limit": 0.005
+                },
+                {
+                  "code": "H3_pidsum_near_limit",
+                  "candidate": 0.001845,
+                  "limit": 0.001
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.40205,
+                  "limit": 0.005
+                },
+                {
+                  "code": "H3_pidsum_near_limit",
+                  "candidate": 0.001919,
+                  "limit": 0.001
+                }
+              ]
+            },
+            "autotest-acro": {
+              "frames": 3000,
+              "throttle_us": 1060,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/76/56,49/80/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 285.181534,
+                  "cand": 285.199905
+                },
+                "rebound_ratio_pct": {
+                  "base": 64.96775,
+                  "cand": 51.32035
+                },
+                "settle_ms": {
+                  "base": 1999.0,
+                  "cand": 1999.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.186075,
+                  "cand": 0.049412
+                },
+                "pidsum_near_frac": {
+                  "base": 0.32088,
+                  "cand": 0.321513
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 116.92,
+                  "cand": 116.92
+                },
+                "sag_p99_v": {
+                  "base": 1.3384,
+                  "cand": 1.3384
+                },
+                "vbat_min_v": {
+                  "base": 22.61,
+                  "cand": 22.61
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.139418,
+                  "cand": 0.134942
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 5.887963,
+                "candidate": 4.929195,
+                "improvement_pct": 16.2835
+              },
+              "acceptable": true,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.186075,
+                  "limit": 0.005
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.049412,
+                  "limit": 0.005
+                }
+              ]
+            }
+          }
+        },
+        {
+          "candidate": "ff_down3_i_down1",
+          "all_acceptable": true,
+          "all_bbl_matched": true,
+          "scenarios": {
+            "autotest-axes": {
+              "frames": 1900,
+              "throttle_us": 1160,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/77/56,49/81/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 31.013513,
+                  "cand": 31.039359
+                },
+                "rebound_ratio_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "settle_ms": {
+                  "base": 1590.0,
+                  "cand": 1590.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.357822,
+                  "cand": 0.35774
+                },
+                "pidsum_near_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 79.68,
+                  "cand": 77.03
+                },
+                "sag_p99_v": {
+                  "base": 0.886,
+                  "cand": 0.872
+                },
+                "vbat_min_v": {
+                  "base": 23.74,
+                  "cand": 23.76
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.470401,
+                  "cand": 0.471581
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 4.4,
+                "candidate": 4.354133,
+                "improvement_pct": 1.0424
+              },
+              "acceptable": true,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.357822,
+                  "limit": 0.005
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.35774,
+                  "limit": 0.005
+                }
+              ]
+            }
+          }
+        },
+        {
+          "candidate": "i_down2",
+          "all_acceptable": false,
+          "all_bbl_matched": true,
+          "scenarios": {
+            "autotest-axes": {
+              "frames": 1900,
+              "throttle_us": 1020,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/76/56,49/80/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 25.757964,
+                  "cand": 25.76348
+                },
+                "rebound_ratio_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "settle_ms": {
+                  "base": 849.5,
+                  "cand": 849.5
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "pidsum_near_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 51.93,
+                  "cand": 50.17
+                },
+                "sag_p99_v": {
+                  "base": 0.48,
+                  "cand": 0.474
+                },
+                "vbat_min_v": {
+                  "base": 24.59,
+                  "cand": 24.6
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.152912,
+                  "cand": 0.153364
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 3.235192,
+                "candidate": 3.189961,
+                "improvement_pct": 1.3981
+              },
+              "acceptable": true,
+              "bbl_matched": true,
+              "baseline_hard_fails": [],
+              "candidate_hard_fails": []
+            },
+            "autotest-acro": {
+              "frames": 3000,
+              "throttle_us": 1020,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/76/56,49/80/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 288.408986,
+                  "cand": 288.412907
+                },
+                "rebound_ratio_pct": {
+                  "base": 53.5425,
+                  "cand": 55.11085
+                },
+                "settle_ms": {
+                  "base": 1999.0,
+                  "cand": 1999.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.06675,
+                  "cand": 0.066416
+                },
+                "pidsum_near_frac": {
+                  "base": 0.378974,
+                  "cand": 0.378433
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 50
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.001147
+                },
+                "current_peak_a": {
+                  "base": 107.61,
+                  "cand": 107.37
+                },
+                "sag_p99_v": {
+                  "base": 1.2104,
+                  "cand": 1.2104
+                },
+                "vbat_min_v": {
+                  "base": 22.77,
+                  "cand": 22.77
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.001359,
+                  "cand": 0.001339
+                },
+                "max_peak_ratio": {
+                  "base": 1255.46,
+                  "cand": 1323.703
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 5.404757,
+                "candidate": 5.425306,
+                "improvement_pct": -0.3802
+              },
+              "acceptable": false,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.06675,
+                  "limit": 0.005
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H1_overflow",
+                  "candidate": 50,
+                  "baseline": 0
+                },
+                {
+                  "code": "H1_overflow_rate",
+                  "candidate": 0.001147,
+                  "baseline": 0.0
+                },
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.066416,
+                  "limit": 0.005
+                },
+                {
+                  "code": "H8_peak_growth",
+                  "candidate": 1323.703,
+                  "baseline": 1255.46
+                }
+              ]
+            }
+          }
+        },
+        {
+          "candidate": "i_down2",
+          "all_acceptable": false,
+          "all_bbl_matched": true,
+          "scenarios": {
+            "autotest-axes": {
+              "frames": 1900,
+              "throttle_us": 1160,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/76/56,49/80/60,78/17/54",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 31.013513,
+                  "cand": 31.024122
+                },
+                "rebound_ratio_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "settle_ms": {
+                  "base": 1590.0,
+                  "cand": 1590.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.357822,
+                  "cand": 0.360732
+                },
+                "pidsum_near_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 79.68,
+                  "cand": 76.74
+                },
+                "sag_p99_v": {
+                  "base": 0.886,
+                  "cand": 0.87
+                },
+                "vbat_min_v": {
+                  "base": 23.74,
+                  "cand": 23.77
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.470401,
+                  "cand": 0.459428
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 4.4,
+                "candidate": 4.338668,
+                "improvement_pct": 1.3939
+              },
+              "acceptable": false,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.357822,
+                  "limit": 0.005
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.360732,
+                  "limit": 0.005
+                }
+              ]
+            }
+          }
+        },
+        {
+          "candidate": "i_down1_d_down1",
+          "all_acceptable": false,
+          "all_bbl_matched": true,
+          "scenarios": {
+            "autotest-axes": {
+              "frames": 1900,
+              "throttle_us": 1160,
+              "baseline_rc": 0,
+              "candidate_rc": 0,
+              "baseline_bbl_matched": true,
+              "candidate_bbl_matched": true,
+              "baseline_applied_bf_pid": "bf_pid=47/78/56,49/82/60,78/18/54",
+              "candidate_applied_bf_pid": "bf_pid=47/77/55,49/81/59,78/17/53",
+              "compare": {
+                "tracking_rms_dps": {
+                  "base": 31.013513,
+                  "cand": 31.071998
+                },
+                "rebound_ratio_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "settle_ms": {
+                  "base": 1590.0,
+                  "cand": 1590.0
+                },
+                "step_os_pct": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "iterm_near_frac": {
+                  "base": 0.357822,
+                  "cand": 0.362081
+                },
+                "pidsum_near_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "overflow_rows": {
+                  "base": 0,
+                  "cand": 0
+                },
+                "overflow_rate": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "current_peak_a": {
+                  "base": 79.68,
+                  "cand": 75.86
+                },
+                "sag_p99_v": {
+                  "base": 0.886,
+                  "cand": 0.866
+                },
+                "vbat_min_v": {
+                  "base": 23.74,
+                  "cand": 23.76
+                },
+                "noise_hf_rms_dps": {
+                  "base": 0.470401,
+                  "cand": 0.443025
+                },
+                "max_peak_ratio": {
+                  "base": 1.0,
+                  "cand": 1.0
+                },
+                "top_sat_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                },
+                "top_sat_high_frac": {
+                  "base": 0.0,
+                  "cand": 0.0
+                }
+              },
+              "j": {
+                "baseline": 4.4,
+                "candidate": 4.303291,
+                "improvement_pct": 2.1979
+              },
+              "acceptable": false,
+              "bbl_matched": true,
+              "baseline_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.357822,
+                  "limit": 0.005
+                }
+              ],
+              "candidate_hard_fails": [
+                {
+                  "code": "H2_iterm_near_limit",
+                  "candidate": 0.362081,
+                  "limit": 0.005
+                },
+                {
+                  "code": "H9_tracking_corr",
+                  "candidate": 0.026529,
+                  "baseline": 0.06243
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "notes": "No acceptable candidate on clean pair (axes+acro) or clean+holdout. Candidates tested in pass 4-6 include small I/tpa/FF/D/AG/dterm and combinations; blockers: H1_overflow/H1_overflow_rate, H2_iterm_near_limit worsening, H3_pidsum_near_limit worsening, H8_peak_growth, H9_tracking_corr."
+    }
+  }
+}
