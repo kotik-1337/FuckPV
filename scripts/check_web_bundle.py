@@ -11,8 +11,8 @@
   * контракт загрузки: HTML ссылается на mt_web.js и mt_web_bridge.js, нет
     необработанных {{{...}}}, JS-мост содержит fetch-обработку ошибок;
   * бюджеты C6: общий размер <= --max-mib (100 МиБ) и подбюджеты через
-    scripts/size_report.py (wasm <= 12 МиБ, levels <= 64 МиБ и др.; T-007:
-    levels поднят 32 -> 64 МиБ по ADR-002 D5 для третьего уровня bando_v2).
+    scripts/size_report.py (wasm <= 12 МиБ, levels <= 96 МиБ и др.; T-013:
+    levels поднят 64 -> 96 МиБ по ADR-002 D5 для третьего уровня bando_v3).
 
 Коды: 0 — OK; 1 — нарушение; 2 — ошибка входа/окружения.
 """
@@ -28,10 +28,10 @@ import sys
 from pathlib import Path
 
 MIB = 1024 * 1024
-# T-007/ADR-002 D5: три уровня в профиле safe дают 62 024 532 Б (59.15 МиБ):
-# race_ring 12 707 548 + bando 12 846 380 + bando_v2 36 470 604 Б; бюджет
-# levels поднят 32 -> 64 МиБ при сохранении общего потолка бандла 100 МиБ.
-DEFAULT_BUDGETS = "wasm=12,levels=64,assets=40,binaries=40,data=2"
+# T-013/ADR-002 D5: три уровня в профиле safe дают 79 132 964 Б (75.47 МиБ):
+# race_ring 12 707 548 + bando 12 846 380 + bando_v3 53 579 036 Б; бюджет
+# levels поднят 64 -> 96 МиБ при сохранении общего потолка бандла 100 МиБ.
+DEFAULT_BUDGETS = "wasm=12,levels=96,assets=40,binaries=40,data=2"
 TOOLS_DIR = Path(__file__).resolve().parent.parent / "tools"
 
 
@@ -507,7 +507,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Проверка браузерного WASM-бандла (T-229)")
     ap.add_argument("--bundle", type=Path, required=True)
     ap.add_argument("--require-levels", default="",
-                    help="список id уровней через запятую (например race_ring,bando,bando_v2)")
+                    help="список id уровней через запятую (например race_ring,bando,bando_v3)")
     ap.add_argument("--max-mib", type=float, default=100.0)
     ap.add_argument("--budget", default=DEFAULT_BUDGETS)
     ap.add_argument("--size-report", type=Path, default=None)
