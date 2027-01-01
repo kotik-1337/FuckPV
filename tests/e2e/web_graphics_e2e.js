@@ -484,7 +484,9 @@ async function main() {
     ];
     let count = 0;
     for (const r of rects) count += Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
-    return { t, arm, gap, cx0, cy0, rects, count };
+    /* T-253: ограничивающий квадрат прицела (2*arm + 2*gap + t). */
+    const square = { x0: cx0 - gap - arm, y0: cy0 - gap - arm, side: 2 * arm + 2 * gap + t };
+    return { t, arm, gap, cx0, cy0, rects, count, square };
   }
   function inRects(geom, x, y) {
     for (const r of geom.rects) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return true;
@@ -522,6 +524,92 @@ async function main() {
       }
     }
     return n;
+  }
+  /* T-253: среднее RGB ограничивающего квадрата прицела из базового кадра
+   * без прицела. Та же детерминированная формула half-up, что в rr_core:
+   * avg = floor((2*sum + n) / (2*n)); цвет инверсии — 255 - avg. */
+  function crosshairSquareAvg(img, geom) {
+    if (!img || !geom || !geom.square) return null;
+    const sq = geom.square;
+    const x0 = Math.max(0, sq.x0), y0 = Math.max(0, sq.y0);
+    const x1 = Math.min(img.width, sq.x0 + sq.side);
+    const y1 = Math.min(img.height, sq.y0 + sq.side);
+    let sr = 0, sg = 0, sb = 0, n = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const p = pixelAt(img, x, y);
+        sr += p[0]; sg += p[1]; sb += p[2]; n++;
+      }
+    }
+    if (n === 0) return null;
+    const avg = [Math.floor((2 * sr + n) / (2 * n)),
+                 Math.floor((2 * sg + n) / (2 * n)),
+                 Math.floor((2 * sb + n) / (2 * n))];
+    return {
+      avg, inv: [255 - avg[0], 255 - avg[1], 255 - avg[2]], count: n,
+      rect: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    };
+  }
+  /* T-253: инверсия рисует все элементы прицела одним непрозрачным цветом,
+   * равным 255 - среднее квадрата; вне геометрии прицела изменений нет. */
+  function analyzeCrosshairInvertSquare(base, shot, geom) {
+    if (!base || !shot || !base.img || !shot.img) return { error: 'missing image' };
+    const a = base.img, b = shot.img;
+    if (a.width !== b.width || a.height !== b.height) return { error: 'size mismatch' };
+    const sq = crosshairSquareAvg(a, geom);
+    if (!sq) return { error: 'empty square' };
+    const exp = sq.inv;
+    let geoCount = 0, match = 0, changedInside = 0, outside = 0, changed = 0;
+    let iMinX = 1e9, iMinY = 1e9, iMaxX = -1, iMaxY = -1;
+    const minC = [255, 255, 255], maxC = [0, 0, 0];
+    const samples = [];
+    for (const r of geom.rects) {
+      for (let y = r[1]; y < r[3]; y++) {
+        for (let x = r[0]; x < r[2]; x++) {
+          if (x < 0 || y < 0 || x >= b.width || y >= b.height) continue;
+          geoCount++;
+          const pa = pixelAt(a, x, y), pb = pixelAt(b, x, y);
+          for (let c = 0; c < 3; c++) {
+            if (pb[c] < minC[c]) minC[c] = pb[c];
+            if (pb[c] > maxC[c]) maxC[c] = pb[c];
+          }
+          if (Math.abs(pb[0] - exp[0]) <= 2 && Math.abs(pb[1] - exp[1]) <= 2 &&
+              Math.abs(pb[2] - exp[2]) <= 2) match++;
+          if (Math.max(Math.abs(pa[0] - pb[0]), Math.abs(pa[1] - pb[1]),
+                       Math.abs(pa[2] - pb[2])) > 8) {
+            changedInside++;
+            if (x < iMinX) iMinX = x;
+            if (y < iMinY) iMinY = y;
+            if (x > iMaxX) iMaxX = x;
+            if (y > iMaxY) iMaxY = y;
+          }
+          if (samples.length < 6) samples.push({ x, y, base: pa, now: pb });
+        }
+      }
+    }
+    for (let y = 0; y < a.height; y++) {
+      for (let x = 0; x < a.width; x++) {
+        if (inRects(geom, x, y)) continue;
+        const pa = pixelAt(a, x, y), pb = pixelAt(b, x, y);
+        if (Math.max(Math.abs(pa[0] - pb[0]), Math.abs(pa[1] - pb[1]),
+                     Math.abs(pa[2] - pb[2])) > 8) {
+          outside++;
+          changed++;
+        }
+      }
+    }
+    const spread = Math.max(maxC[0] - minC[0], maxC[1] - minC[1], maxC[2] - minC[2]);
+    return {
+      changed, outside, changedInside, geoCount, match, spread,
+      minColor: minC, maxColor: maxC, expected: exp, baseAvg: sq.avg,
+      square: sq.rect, squareCount: sq.count,
+      uiColor: crosshairUiColorCount(b, geom),
+      expectedCount: geom.count,
+      insideBbox: iMaxX >= 0
+          ? { x: iMinX, y: iMinY, w: iMaxX - iMinX + 1, h: iMaxY - iMinY + 1 }
+          : null,
+      samples
+    };
   }
   function analyzeCrosshair(base, shot, geom) {
     if (!base || !shot || !base.img || !shot.img) return { error: 'missing image' };
@@ -1275,10 +1363,11 @@ async function main() {
       gCrossOff2 && gCrossOff2.crosshairMode === 0 && gCrossOff2.applyError === 0, gCrossOff2);
     const shotCrossOffHudOff = await flightShot('crosshair_off_hud_off');
     checkNonBlack('crosshair: кадр с выключенным прицелом и HUD off не чёрный', shotCrossOffHudOff, 20);
-    const crossInv = analyzeCrosshair(shotCrossOffHudOff, shotCrossInvert, cg);
-    check('crosshair: инверсия — попиксельная (1 - dst) только в геометрии прицела',
-      !crossInv.error && crossInv.inside >= cg.count - 1 &&
-      crossInv.complement >= cg.count - 1 && crossInv.uiColor === 0 &&
+    const crossInv = analyzeCrosshairInvertSquare(shotCrossOffHudOff, shotCrossInvert, cg);
+    check('crosshair: инверсия — один цвет всех элементов = 255 - среднее квадрата прицела',
+      !crossInv.error && crossInv.geoCount === cg.count &&
+      crossInv.match >= cg.count - 1 && crossInv.spread <= 2 &&
+      crossInv.changedInside >= cg.count - 1 && crossInv.uiColor === 0 &&
       crossInv.insideBbox && crossInv.insideBbox.x + crossInv.insideBbox.w / 2 >= crossW / 2 - 2 &&
       crossInv.insideBbox.x + crossInv.insideBbox.w / 2 <= crossW / 2 + 2 &&
       crossInv.insideBbox.y + crossInv.insideBbox.h / 2 >= crossH / 2 - 2 &&

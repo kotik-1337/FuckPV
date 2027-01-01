@@ -3773,3 +3773,29 @@ T-120 не менял пост-шейдеры/`rr_core.c` (изменения `p
 - `rr_core.c`: для реального WebGL1 (`GL_VERSION` начинается с `WebGL`) `fill_caps` читает `*_VECTORS` вместо `*_COMPONENTS`; в диалекте ES100 `RR_GL_RGBA8` заменяется на `RGBA` (WebGL1 требует `internalformat == format`); `g_dialect` выставляется до `create_rt`. Мок-таблицы/desktop-ветка не изменились.
 - Платформенный WebGL1-контекст и адаптеры `glGetString`/`glClearDepthf` — `src/platform/mt_platform.c` (MT_PLAT_WEB).
 - Подробно — `docs/handoff/web_runtime.md`.
+
+---
+
+## T-253 (2027-01-01): прицел-крестик — инверсия среднего цвета ограничивающего квадрата
+
+- `src/render/rr_core.c` (`frame_emit_crosshair`): в режиме `RR__CROSSHAIR_INVERT` перед
+  отрисовкой читается ограничивающий квадрат прицела (сторона `2*arm + 2*gap + t`, от
+  `cx0 - gap - arm` до `cx0 + t + gap + arm` по X и Y, центр экрана) из текущего целевого
+  framebuffer через `g_gl.read_pixels` (RGBA/UNSIGNED_BYTE; `PACK_ALIGNMENT` сохраняется через
+  `get_integer`, ставится 1 и восстанавливается). Учёт origin снизу-слева:
+  `gl_y = vp_y + (vp_h - (y0 + side))`, в координаты входит origin viewport; область клампится
+  по viewport, пустая выборка — ранний выход. Считается один средний RGB по всем пикселям
+  квадрата (детерминированное округление half-up `(2*sum + n) / (2*n)`), цвет = `255 - avg`
+  (альфа непрозрачная). Все 4 штриха и точка рисуются одним цветом через `blend_func(ONE, ZERO)`
+  и `color_mask(TRUE×4)`; `ONE_MINUS_DST_COLOR` и попиксельная инверсия удалены. Режимы
+  OFF/UI и геометрия не менялись; после функции состояние GL восстанавливается
+  (`blend_func(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)`).
+- `src/ui/ui_text.c`: tooltip `set.crosshair_tip` RU/EN — инверсия среднего цвета квадрата под
+  прицелом, весь крестик строго одного цвета; ключи не менялись.
+- Тесты: `tests/unit/test_rr_core.c` (`test_t253_crosshair_invert_square`, mock-GL) — точные
+  координаты/размер квадрата чтения для present/default и внутреннего RT (включая sub-viewport и
+  clamp), `PACK_ALIGNMENT 1 → restore`, одинаковый цвет всех 20 вершин = `255 - avg` по mock-
+  пикселям, отсутствие `ONE_MINUS_DST_COLOR`, blend `ONE/ZERO` и восстановление, OFF/UI не читают
+  crosshair-квадрат; `tests/e2e/web_graphics_e2e.js` — вместо попиксельной инверсии проверяется
+  один цвет геометрии (spread ≤ 2) = `255 - avg` квадрата из кадра без прицела; UI/HUD off/
+  цикл/persistence сохранены.

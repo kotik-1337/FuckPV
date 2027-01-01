@@ -934,3 +934,9 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - События `UI_EVT_VALUE_CHANGED`: `0x1400+field` шаг поля (b = signed delta), `0x1430` apply, `0x1431` discard draft, `0x1432` reset draft, `0x1433` refresh BF, `0x1434` discard confirmed, `0x1435` open/refresh, `0x1437/0x1439` подтверждение открыто/отменено. Приложение (`mt_app.c`) применяет их к сервису T-218 и возвращает состояние через `ui_control_info_set` (значения, dirty, armed, external, warning/error).
 - Dirty-подтверждение (`ui_control_confirm_begin/key`): смена пресета на tab 3 row 0 при `dirty`, выход из SETTINGS по BACK и выход из приложения (tab 5 row 6) при `dirty` открывают приватный оверлей (kind 1/2/3, выбор Отмена/подтвердить; LEFT/RIGHT/UP/DOWN/TAB переключают, CONFIRM подтверждает, BACK отменяет). Подтверждение вызывает discard (событие `0x1434`) и продолжает действие (смена дрона / выход с `UI_REQ_SAVE_SETTINGS` / модалка выхода). Закрытие подэкрана dirty не сбрасывает.
 - Предупреждение о внешнем изменении BF показывается в note-области подэкрана (`external_change`/`warning`/`error`/`armed`). Golden-экраны не затронуты (при `control.has_profile == 0` поведение прежнее); `test_ui_layer` PASS (2798 checks).
+
+## T-253 (2027-01-01): tooltip прицела (инверсия среднего цвета квадрата)
+
+- `src/ui/ui_text.c` (`set.crosshair_tip`, RU/EN): описание режима «ИНВЕРСИЯ» обновлено — инверсия
+  среднего цвета квадрата под прицелом, весь крестик строго одного цвета; ключи и значения
+  (`set.crosshair*`) не менялись, UI-тесты (`test_ui_layer`) проходят без изменений.

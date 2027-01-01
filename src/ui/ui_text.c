@@ -576,11 +576,11 @@ static const ui_tr_entry g_tr[] = {
     {"set.crosshair", "Прицел", "Crosshair"},
     {"set.crosshair_tip",
      "Крестик-прицел по центру экрана в полёте: ВЫКЛ, цветом UI (тонкий чёткий крестик) или "
-     "инверсией цвета каждого пикселя под ним (контрастен на любом фоне). Не зависит от HUD. "
-     "Хранится в settings_graphics.json.",
-     "Center-screen crosshair in flight: OFF, UI color (thin crisp crosshair), or per-pixel color "
-     "inversion underneath it (visible on any background). Independent of the HUD. Stored in "
-     "settings_graphics.json."},
+     "инверсией среднего цвета квадрата под прицелом (весь крестик строго одного цвета). Не "
+     "зависит от HUD. Хранится в settings_graphics.json.",
+     "Center-screen crosshair in flight: OFF, UI color (thin crisp crosshair), or inverted average "
+     "color of the square under the crosshair (the whole crosshair is strictly one color). "
+     "Independent of the HUD. Stored in settings_graphics.json."},
     {"set.crosshair_ui", "ЦВЕТ UI", "UI COLOR"},
     {"set.crosshair_invert", "ИНВЕРСИЯ", "INVERTED"},
     {"set.osd", "OSD", "OSD"},
