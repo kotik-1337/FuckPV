@@ -1,14 +1,14 @@
 {
   "format_version": 1,
   "title": "Аудио-прототипы исследования 16 (процедурная генерация звука FPV-дрона)",
-  "warning": "Сгенерированные аудио-прототипы — иллюстративные исследовательские артефакты упрощённой Python-модели с оценочными коэффициентами, не откалиброваны по реальному железу. Во время реализации НЕЛЬЗЯ брать их за единственный источник истины: источник истины — физическая модель/телеметрия RPM/нагрузки, реальные записи/измерения, пресеты и тесты/калибровка. Прототипы нужны для прослушивания и качественной сверки направления звука и не являются эталонными записями.",
+  "warning": "Сгенерированные аудио-прототипы — иллюстративные исследовательские артефакты упрощённой Python-модели с оценочными коэффициентами, не откалиброваны по реальному железу. Во время реализации НЕЛЬЗЯ брать их за единственный источник истины: источник истины — физическая модель/телеметрия RPM/нагрузки, реальные записи/измерения, пресеты и тесты/калибровка. Прототипы нужны для прослушивания и качественной сверки направления звука и не являются эталонными записями. Реальной записи стартовых писков ESC всё ещё нет: питч Bluejay откалиброван по формуле bird-sanctuary/bluejay-rtttl-parse, питч BLHeli_S — расчёт по таймингам CIP-51 (нужна запись на железе).",
   "generated_by": "docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
   "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
   "sample_rate": 48000,
   "bits": 16,
   "channels": 1,
-  "file_count": 10,
-  "total_bytes": 2589560,
+  "file_count": 12,
+  "total_bytes": 3204048,
   "files": [
     {
       "file": "01_flight_5in_freestyle_hover.wav",
@@ -192,7 +192,7 @@
     {
       "file": "08_esc_blheli_s_startup.wav",
       "description": "Стартовые писки BLHeli_S при подключении аккумулятора: f1→f2→f3, 3×f1 (сигнал), 3×f4 (arm), 4 ESC",
-      "preset": "BLHeli_S rev16.7-класс (расчёт по asm)",
+      "preset": "BLHeli_S rev16.7-класс (расчёт по asm, 24.5 МГц)",
       "rpm": "ротор не вращается",
       "throttle": "0 (armed)",
       "blades": 0,
@@ -202,67 +202,67 @@
       "sample_rate": 48000,
       "bits": 16,
       "channels": 1,
-      "frames": 96000,
-      "duration_s": 2.0,
+      "frames": 115200,
+      "duration_s": 2.4,
       "peak_dbfs": -1.5,
-      "rms_dbfs": -18.01,
-      "sha256": "79676af24d6df7cb28819f1a4e3c695fede8807ea0a21ceb16874773d71f615f",
+      "rms_dbfs": -14.64,
+      "sha256": "663e9b39332627ad27c6162e4df8ebb8fad27ef87b0bfbd373d220be465bbbf0",
       "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
       "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
-      "notes": "Частоты/длительности — расчёт по BLHeli_S.asm (1670.8/1943.2/2214.0/2440.7 Гц), не запись реального ESC; 4 ESC с расстройкой ±0.3–0.7 %.",
+      "notes": "Питч исправлен 2027-01-01: f1/f2/f3/f4 = 835.6/972.0/1107.4/1220.9 Гц (было 1670.8/1943.2/2214.0/2440.7); длительности 143.6/144.0/162.5/163.8 мс; расчёт по BLHeli_S.asm + таймингам CIP-51 (24.5 МГц), не запись реального ESC; 4 ESC с расстройкой ±0.3–0.7 %.",
       "beep_plan_segments": [
         {
           "t_s": 0.2,
-          "freq_hz": 1670.8,
-          "dur_ms": 71.8,
+          "freq_hz": 835.6,
+          "dur_ms": 143.6,
           "tag": "f1"
         },
         {
-          "t_s": 0.3018,
-          "freq_hz": 1943.2,
-          "dur_ms": 72.0,
+          "t_s": 0.3736,
+          "freq_hz": 972.0,
+          "dur_ms": 144.0,
           "tag": "f2"
         },
         {
-          "t_s": 0.4039,
-          "freq_hz": 2214.0,
-          "dur_ms": 81.3,
+          "t_s": 0.5476,
+          "freq_hz": 1107.5,
+          "dur_ms": 162.5,
           "tag": "f3"
         },
         {
-          "t_s": 0.8652,
-          "freq_hz": 1670.8,
-          "dur_ms": 71.8,
+          "t_s": 1.0902,
+          "freq_hz": 835.6,
+          "dur_ms": 143.6,
           "tag": "f1_sig"
         },
         {
-          "t_s": 0.937,
-          "freq_hz": 1670.8,
-          "dur_ms": 71.8,
+          "t_s": 1.2338,
+          "freq_hz": 835.6,
+          "dur_ms": 143.6,
           "tag": "f1_sig"
         },
         {
-          "t_s": 1.0088,
-          "freq_hz": 1670.8,
-          "dur_ms": 71.8,
+          "t_s": 1.3774,
+          "freq_hz": 835.6,
+          "dur_ms": 143.6,
           "tag": "f1_sig"
         },
         {
-          "t_s": 1.2806,
-          "freq_hz": 2440.7,
-          "dur_ms": 81.9,
+          "t_s": 1.721,
+          "freq_hz": 1220.9,
+          "dur_ms": 163.8,
           "tag": "f4_arm"
         },
         {
-          "t_s": 1.3626,
-          "freq_hz": 2440.7,
-          "dur_ms": 81.9,
+          "t_s": 1.8848,
+          "freq_hz": 1220.9,
+          "dur_ms": 163.8,
           "tag": "f4_arm"
         },
         {
-          "t_s": 1.4445,
-          "freq_hz": 2440.7,
-          "dur_ms": 81.9,
+          "t_s": 2.0486,
+          "freq_hz": 1220.9,
+          "dur_ms": 163.8,
           "tag": "f4_arm"
         }
       ]
@@ -270,7 +270,7 @@
     {
       "file": "09_esc_bluejay_startup.wav",
       "description": "Стартовая мелодия Bluejay (по умолчанию) при подключении аккумулятора, 4 ESC с расстройкой",
-      "preset": "Bluejay 0.21.x-класс (расчёт по asm)",
+      "preset": "Bluejay 0.21.x-класс (расчёт по asm, 24.5 МГц)",
       "rpm": "ротор не вращается",
       "throttle": "0 (armed)",
       "blades": 0,
@@ -283,52 +283,52 @@
       "frames": 96000,
       "duration_s": 2.0,
       "peak_dbfs": -1.5,
-      "rms_dbfs": -17.78,
-      "sha256": "619ae0630357bf0dcdc4b1e5d71b60c18f3074335b866f66a7bf20b3a9ed3563",
+      "rms_dbfs": -15.37,
+      "sha256": "164514fdd4990a74ca3af9d706b382ced2e61eed5308c0be03f6478a82124409",
       "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
       "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
-      "notes": "Мелодия из 6 нот (764/1044/764/1167/1044/1606 Гц, ≈0.82 с) — расчёт по Eep_Pgm_Beep_Melody/Fx.asm, не запись реального ESC.",
+      "notes": "Питч исправлен 2027-01-01 по формуле bluejay-rtttl-parse: B4/E5/B4/F#5/E5/B5/B5 = 492.4/661.5/492.4/733.5/661.5/983.0/983.0 Гц (было 763.7/1044.1/1166.5/1605.8); длительности ≈105.6/104.3/105.6/106.3/104.3/211.6/52.9 мс (паузы 13/211 мс), мелодия ≈1.04 с; не запись реального ESC.",
       "beep_plan_segments": [
         {
           "t_s": 0.1,
-          "freq_hz": 763.7,
-          "dur_ms": 68.1,
+          "freq_hz": 492.4,
+          "dur_ms": 105.6,
           "tag": "melody"
         },
         {
-          "t_s": 0.1811,
-          "freq_hz": 1044.1,
-          "dur_ms": 66.1,
+          "t_s": 0.2186,
+          "freq_hz": 661.5,
+          "dur_ms": 104.3,
           "tag": "melody"
         },
         {
-          "t_s": 0.2602,
-          "freq_hz": 763.7,
-          "dur_ms": 68.1,
+          "t_s": 0.3359,
+          "freq_hz": 492.4,
+          "dur_ms": 105.6,
           "tag": "melody"
         },
         {
-          "t_s": 0.3413,
-          "freq_hz": 1166.5,
-          "dur_ms": 66.9,
+          "t_s": 0.4545,
+          "freq_hz": 733.5,
+          "dur_ms": 106.3,
           "tag": "melody"
         },
         {
-          "t_s": 0.6191,
-          "freq_hz": 1044.1,
-          "dur_ms": 66.1,
+          "t_s": 0.7719,
+          "freq_hz": 661.5,
+          "dur_ms": 104.3,
           "tag": "melody"
         },
         {
-          "t_s": 0.6852,
-          "freq_hz": 1605.8,
-          "dur_ms": 129.5,
+          "t_s": 0.8762,
+          "freq_hz": 983.0,
+          "dur_ms": 211.6,
           "tag": "melody"
         },
         {
-          "t_s": 0.8148,
-          "freq_hz": 1605.8,
-          "dur_ms": 32.4,
+          "t_s": 1.0878,
+          "freq_hz": 983.0,
+          "dur_ms": 52.9,
           "tag": "melody"
         }
       ]
@@ -357,6 +357,63 @@
       "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
       "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
       "notes": "Кроссфейд 30 мс в середине; демонстрирует раздельно аэродинамический и электрический вклады; уровни не калиброваны."
+    },
+    {
+      "file": "11_postfx_demo_before.wav",
+      "description": "Демо постобработки «до»: 5\" висение + короткий Bluejay-бип (0.7 с) + синтетический удар (1.7 с), без постобработки",
+      "preset": "5\" freestyle (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "10 735 об/мин (фиксировано)",
+      "throttle": "0.38",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind",
+        "startup_beep",
+        "impact_synthetic"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 144000,
+      "duration_s": 3.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -24.98,
+      "sha256": "92acbc83c5784a3667d1d61a49dab084f669e4ae2a2f72eecac52dcd28991a8d",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Иллюстрация постобработки: вход масштабирован к peak −3 dBFS; файл нормализован к peak −1.5 dBFS; удар — синтетический thump, не модель краша."
+    },
+    {
+      "file": "12_postfx_demo_after.wav",
+      "description": "Демо постобработки «после»: та же смесь через HPF 25 Гц, low shelf +2 дБ @120 Гц, peak +1.5 дБ @1.2 кГц, high shelf −3 дБ @6 кГц, tanh 1.15, компрессор −18 дБ 2:1 (5/80 мс), soft limiter −1.0 dBFS",
+      "preset": "5\" freestyle (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "10 735 об/мин (фиксировано)",
+      "throttle": "0.38",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind",
+        "startup_beep",
+        "impact_synthetic",
+        "postfx_chain"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 144000,
+      "duration_s": 3.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -23.67,
+      "sha256": "8bdf5be0fb1a5ce9f712a5666a66e1a488dcac373766d852c37e991e399dd32e",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Иллюстрация цепочки постобработки; уровни нормализованы к peak −1.5 dBFS для A/B-прослушивания; параметры не откалиброваны по железу."
     }
   ]
 }
