@@ -25,6 +25,7 @@ DETECTOR_VERSION = "pid_detectors_v2.3"
 PLANT_MODEL_VERSION = "pid_plant_v2.3"
 EVALUATOR_VERSION = "pid_offline_model_v2.4"
 LOGIO_VERSION = "pid_logio_v2.2"
+SITL_EVAL_VERSION = "pid_sitl_eval_v1.0"
 
 __all__ = [
     "ALGORITHM_VERSION",

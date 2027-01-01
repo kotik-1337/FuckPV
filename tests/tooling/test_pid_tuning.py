@@ -730,6 +730,89 @@ def main() -> int:
           and cfgmod.default_config()["pass"]["holdout_j_factor"] == 1.0,
           "thresholds changed")
 
+    # ------------------------------------------------------------------
+    # 8. T-008: SITL evaluator conversion / validation / BBL / mocked run
+    # ------------------------------------------------------------------
+    from pid_tuning import sitl_eval
+    base_ctrl = json.loads((repo / "presets" / "control" / "drone_5_racing.json").read_text(encoding="utf-8"))
+    flat_3 = {
+        "pid_p": [45.4, 55.2, 62.9], "pid_i": [60.0, 64.0, 12.6],
+        "pid_d": [54.4, 59.5, 69.0], "pid_ff": [82.0, 86.0, 108.0],
+        "d_min": [54.0, 60.9, 0.0],
+        "tpa_rate_pct": 28.4, "anti_gravity_gain": 36.0,
+        "gyro_lpf1_max_hz": 500.0, "dterm_lpf1_max_hz": 149.6,
+        "ff_smooth_pct": 42.0, "motor_idle": 0.07, "motor_range": 0.93,
+    }
+    c3 = sitl_eval.profile_to_control(flat_3, "drone_3_cinewhoop",
+                                      json.loads((repo / "presets" / "control" /
+                                                  "drone_3_cinewhoop.json").read_text(encoding="utf-8")))
+    sitl_eval.validate_control(c3)
+    check(c3["pid"]["p"] == [45, 55, 63] and c3["pid"]["d"] == [54, 60, 69],
+          f"flat PID integer conversion {c3['pid']}")
+    check(c3["pid"]["d_min"] == [54, 60, 0],
+          f"d_min>D rounding not clamped: {c3['pid']['d_min']} vs {c3['pid']['d']}")
+    check(c3["pid_advanced"]["tpa_rate_pct"] == 28 and c3["filters"]["dterm_lpf_max_hz"] == 150,
+          "flat scalar/filter mapping")
+    check(c3["format_version"] == 1 and c3["drone_id"] == "drone_3_cinewhoop",
+          "control v1 header")
+    bad_ctrl = copy.deepcopy(c3)
+    bad_ctrl["pid"]["d_min"][0] = bad_ctrl["pid"]["d"][0] + 1
+    try:
+        sitl_eval.validate_control(bad_ctrl)
+        bad_rejected = False
+    except ValueError:
+        bad_rejected = True
+    check(bad_rejected, "validate_control accepted d_min > D")
+
+    c5 = sitl_eval.profile_to_control(base_ctrl, "drone_5_racing", base_ctrl)
+    sitl_eval.validate_control(c5)
+    check(c5["pid"] == base_ctrl["pid"] and
+          c5["pid_advanced"]["pid_sum_limit"] == base_ctrl["pid_advanced"]["pid_sum_limit"] and
+          c5["filters"]["dterm_lpf_max_hz"] == base_ctrl["filters"]["dterm_lpf_max_hz"],
+          "control-format roundtrip lost nested fields")
+    exp_bbl = sitl_eval.expected_bbl_profile(c5)
+    ok_bbl, mm_bbl = sitl_eval.bbl_profile_matches({"bbl_profile": dict(exp_bbl, _source="bbl_header")}, c5)
+    check(ok_bbl and not mm_bbl, f"BBL match false negative: {mm_bbl}")
+    bad_bbl = dict(exp_bbl)
+    bad_bbl["pid_p"] = list(bad_bbl["pid_p"])
+    bad_bbl["pid_p"][0] += 1
+    ok_bad, mm_bad = sitl_eval.bbl_profile_matches({"bbl_profile": bad_bbl}, c5)
+    check(not ok_bad and any("pid_p" in x for x in mm_bad), "BBL mismatch not detected")
+
+    sitl_seen = []
+
+    def fake_runner(ctrl, drone_id, scenario, frames, throttle_us, build_dir, log_root,
+                    data_work_dir, descriptor, cfg):
+        sitl_seen.append((drone_id, scenario, frames, throttle_us))
+        is_cand = ctrl["pid"]["p"][0] != base_ctrl["pid"]["p"][0]
+        summary = {
+            "available": True, "step_os_pct": 10.0, "rebound_ratio_pct": 5.0,
+            "settle_ms": 100.0, "tracking_rms_dps": 18.0 if is_cand else 20.0,
+            "noise_hf_rms_dps": 0.1, "top_sat_high_frac": 0.5, "iterm_near_frac": 0.0,
+            "pidsum_near_frac": 0.0, "pidsum_near_settle_frac": 0.0,
+            "current_peak_a": 50.0, "sag_p99_v": 1.0, "overflow_rows": 0,
+            "overflow_rate": 0.0, "bottom_sat_frac": 0.0, "tracking_corr_min": 0.9,
+            "max_peak_ratio": 1.0, "has_peak": False,
+        }
+        return {"available": True, "bbl_matched": True, "mismatches": [],
+                "summary": summary, "rc": 0, "applied_bf_pid": "bf_pid=fake"}
+    cand_flat = copy.deepcopy(flat_3)
+    cand_flat["pid_p"][0] = 50.0
+    ev = sitl_eval.evaluate_candidate(cand_flat, "drone_5_racing", base_ctrl,
+                                      [{"name": "autotest-axes", "frames": 1900}],
+                                      cfg_fast, build_dir=Path("fake_build"),
+                                      work_dir=work, descriptor=d2, throttle_us=1242,
+                                      runner=fake_runner)
+    sc = ev["scenarios"]["autotest-axes"]
+    check(ev["all_bbl_matched"] and ev["all_acceptable"] and sc["j_improvement_pct"] > 0,
+          f"mocked SITL evaluate_candidate: {sc}")
+    check(len(sitl_seen) == 2 and sitl_seen[0][1] == "autotest-axes", "fake runner calls")
+    check(sitl_seen[0][3] == 1242 and sitl_seen[1][2] == 1900, "scenario framing")
+    check(cfgmod.default_config()["constraints"]["iterm_near_limit_max_frac"] == 0.005
+          and cfgmod.default_config()["pass"]["delta_improve"] == 0.02,
+          "SITL evaluator threshold drift")
+    check(sitl_eval.SITL_EVAL_VERSION == "pid_sitl_eval_v1.0", "SITL evaluator version")
+
     print(f"PID_TUNING_TEST checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
 
