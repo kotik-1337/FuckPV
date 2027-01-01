@@ -295,8 +295,11 @@ static void test_level_selection_sync(void) {
     check(mt_web_level_add("race_ring", "Гоночное кольцо", "Race Ring", "", "",
                            "levels/race_ring/race_ring.mtlvl") == MT_WEB_OK,
           "select: add race_ring");
+    check(mt_web_level_add("bando_v2", "Бандо v2: Северный узел", "Bando V2: North Node", "", "",
+                           "levels/bando_v2/bando_v2.mtlvl") == MT_WEB_OK,
+          "select: add bando_v2");
     ui.struct_size = (uint32_t)sizeof(ui);
-    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_count == 2 && ui.level_id == 0u &&
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_count == 3 && ui.level_id == 0u &&
               ui.level_cursor == 0u,
           "select: старт с индекса 0 (bando)");
     check(mt_web_select_level_path("levels/race_ring/race_ring.mtlvl") == MT_WEB_OK,
@@ -304,6 +307,11 @@ static void test_level_selection_sync(void) {
     ui.struct_size = (uint32_t)sizeof(ui);
     check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_id == 1u && ui.level_cursor == 1u,
           "select: race_ring -> level_id=1, cursor=1 (HUD не «Бандо»)");
+    check(mt_web_select_level_path("levels/bando_v2/bando_v2.mtlvl") == MT_WEB_OK,
+          "select: bando_v2 найден по пути");
+    ui.struct_size = (uint32_t)sizeof(ui);
+    check(mt_web_get_ui_info(&ui) == MT_WEB_OK && ui.level_id == 2u && ui.level_cursor == 2u,
+          "select: bando_v2 -> level_id=2, cursor=2");
     check(mt_web_select_level_path("/levels/bando/bando.mtlvl") == MT_WEB_OK,
           "select: ведущий слэш допускается");
     ui.struct_size = (uint32_t)sizeof(ui);
