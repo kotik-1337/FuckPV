@@ -1,12 +1,109 @@
-# Уровень `bando_v3` — «Завод „Восход“» (ассеты и текстуры, T-011)
+# Уровень `bando_v3` — «Завод „Восход“» (ассеты T-011, уровень T-012)
 
-**Задача:** `T-011-nemotron-new-levels` (Module Owner контента/ассетов). **Статус:** ассеты и текстуры
-готовы; сборка уровня/зон/света/камер — `T-012`.
+**Задачи:** `T-011-nemotron-new-levels` (ассеты и текстуры) и `T-012-nemotron-new-levels`
+(сборка уровня, зоны, свет, камеры). **Статус:** уровень собран, проверен и закоммичен (T-012).
 
 Постсоветский заброшенный завод: пасмурная осень, приглушённая палитра
 (`docs/current_research/17_bando_v3_soviet/palette.md`), все надписи по-русски (кириллица),
 без латиницы/неона/vice-city. Технический контракт — `.opencode/skills/blender-level-assets/SKILL.md`,
 ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
+
+## Уровень `bando_v3` (T-012)
+
+- **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`),
+  `level.yaml` (dual-format, 260 983 Б), `level.i18n.json`, `golden.json`, `bando_v3.mtlvl`
+  (25 748 392 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`, `bv3_zones_b.py`,
+  `update_golden.py`, `gen/ground_*.mesh.gen.json` (175 terrain-спек `g000..g174`).
+- **Мир:** bounds `[-240,-8,-200]..[240,292,200]`, `geometry_mode=grid` (ячейка 24 м,
+  heightfield-PVS); пасмурные сумерки: zenith `[0.1559,0.1845,0.2159]`, horizon
+  `[0.3231,0.3515,0.3663]`, ground `[0.0931,0.0976,0.0782]`, солнце dir `[0.280,0.429,0.859]`
+  color `[0.6445,0.6654,0.6867]` intensity 1.25, облачность 0.85; туман linear 85/540 м
+  `[0.2582,0.2747,0.2789]`; ambient `[0.1470,0.1714,0.1981]` ×1.35; lightmap 512² rgb565,
+  max 8 страниц, overbright 1.7, bounce 1 (ground slabs — 2.0 luxels/m, остальные — 4.0).
+- **Земля (грунт):** плоская **непересекающаяся** партиция прямоугольника забора
+  x±210/z±170 на **175 прямоугольников `terrain`** (`amp_m=0`, `cells 1×1`,
+  `vertex_format=world`): UV0 — мировой тайлинг по ключу (`tile_m`), UV1 — локальный
+  [0,1] чарт для лайтмапа; один общий LM-материал на ключ `mat://bv3/gw_<key>` (8 ключей:
+  `dirt`, `dirt_grass`, `grass_dry`, `asphalt`, `asphalt_old`, `asphalt_patch`, `concrete`,
+  `gravel`). Перекрытие слоёв убрано (z-fighting в 16-битном depth референс-рендере).
+- **Степь за забором:** кольца от забора `±210/±170` до **+580 м за bounds**
+  (`TERRAIN_RINGS = 0,14,30,60,110,190,320,580`), высота **0–8 м** (0 на линии забора),
+  сетка `TERRAIN_NX=36 / TERRAIN_NZ=28` (1 792 tris), 4 bucket-меша `steppe_n/s/e/w`
+  (`vertexlit`, материал `steppe`) — горизонт уходит в туман без края платформы.
+- **ЦЕХ №1** (`bv3_cex1`) в (40,0,4) — доминанта с полётом внутри (3 пролёта, антресоль,
+  галерея, краны, 4 ворот, 2 проёма кровли). Остальные зоны Z01–Z13: вход/КПП/арка/стела,
+  заводоуправление, котельная+труба 45 м, башня Рожновского, ГСК/автопарк, посёлок
+  (5 и 9 эт.), руины/завалы, склад ГСМ + ж/д тупик, складская площадка, пустырь/теплотрасса/ЛЭП,
+  периметр (забор 5.5–6.2 м, 4 вышки, ворота), северный двор.
+- **Таблички:** у КПП восстановлены родные вывески модели («КПП», «ПРОХОДНАЯ»,
+  «БЮРО ПРОПУСКОВ», «ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН», «РЕЖИМ РАБОТЫ: 7:00–19:00», «ВХОД»)
+  без наложений атласных декалей; у арки убран дублирующий синий щит (его обратная сторона
+  зеркалилась со стороны спавна) — по обе стороны арки стоят родные вывески «ЗАВОД „ВОСХОД“».
+- **Спавны (5):** `sp_free_start` (0, 1.7, 158) yaw 0, `sp_respawn` (0, 1.8, 150) yaw 0,
+  `sp_town` (-105, 1.8, 155) yaw -25, `sp_fuel` (160, 1.8, -5) yaw 0,
+  `sp_boiler` (-50, 1.8, -115) yaw -90.
+- **Коллайдеры:** 556 box-коллайдеров (60 перекрытий разведено/отброшено при сборке);
+  self-check: `overlap_pairs=0`, спавны свободны, id уникальны.
+- **Камеры/снимки:** 32 `editor_hints.camera_bookmarks` (`bv3_01..bv3_32`, лимит схемы 32)
+  + 4 render-only кадра `EXTRA_SHOTS` (`bv3_33..bv3_36`) = **36 снимков приёмки** (960×540,
+  `mt_ref_render`).
+
+### Бюджеты (факт)
+
+| Метрика | Факт |
+|---|---:|
+| `tri_count` | **99 521** (арт 79 884 + земля 350 + пропы 19 287) |
+| static_geometry | **409** (234 арт-бакета + 175 ground-кусков) |
+| props | **157** (36 уникальных мешей) |
+| colliders | **556** (box) |
+| mesh_count / texture_count | **445** / **36** (13 326 328 Б) |
+| geometry_bytes | **10 141 644** Б |
+| lightmap | **4** страницы 512² rgb565 (2 097 152 Б), `pages_hash=0xb45c69898032fb60` |
+| `.mtlvl` | **25 748 392** Б, SHA-256 `279d0f3e780d7c0455a6066249a4d38b2afde066f9119c182078e299355cdbc9` |
+| hashes | `content_hash=0xa47c5622249b7fea`, `source_hash=0xe24c1e443dfaf2bd` |
+
+`validate --asset-dir`: **0 ошибок**, 1 предупреждение `V-37` (mesh-коллайдеры
+пропускаются — все 556 коллайдеров box). `info --json`: все `checks.* = true`.
+`bake-level` детерминирован (два прогона — одинаковый SHA-256). `check-source` по JSON и
+YAML даёт один `source_hash`. `test_level_fast`: **39/0**. `check_mojibake`: OK (1489 файлов);
+`encoding_hygiene`: 71/0; `git diff --check`: чисто. Headless `mt_app` на `bando_v3.mtlvl`:
+`mt_app: OK`, `spawn_y=0.085`, `pos_z=158.0000`, `nan=0`, `crashes=0`, `respawns=0`.
+
+### Сборка уровня (T-012)
+
+```powershell
+# ассеты T-011 (если ещё не собраны): build_cc0_assets / build_custom_assets /
+# build_textures / build_art_assets --asset-dir build/bv3_assets
+python levels\bando_v3\build_level.py --check
+python tools\mtool.py gen-mesh levels\bando_v3\gen\*.mesh.gen.json --asset-dir build\bv3_assets --force
+python levels\bando_v3\build_art_assets.py --asset-dir build\bv3_assets
+python tools\mtool.py validate levels\bando_v3\level.json --asset-dir build\bv3_assets --json
+python tools\mtool.py bake-level --level levels\bando_v3\level.json --asset-dir build\bv3_assets `
+       --out build\bv3_bake --mtbake <build>\mtbake.exe --force
+python tools\mtool.py info build\bv3_bake\bando_v3.mtlvl --json > build\bv3_info.json
+python levels\bando_v3\update_golden.py --mtlvl build\bv3_bake\bando_v3.mtlvl `
+       --info-json build\bv3_info.json --bake-report build\bv3_bake\bake_report.json
+Copy-Item build\bv3_bake\bando_v3.mtlvl levels\bando_v3\bando_v3.mtlvl -Force
+python tools\mtool.py emit-yaml levels\bando_v3\level.json -o levels\bando_v3\level.yaml --force
+```
+
+### 36 снимков приёмки (960×540, `mt_ref_render`)
+
+`bv3_01_overview` — общий вид с высоты; `bv3_02_gate_spawn` — вид со спавна через арку;
+`bv3_03_shop_ext` — фасад ЦЕХ №1; `bv3_04_shop_nave` — неф ЦЕХ №1; `bv3_05_shop_mezzanine` —
+антресоль; `bv3_06_shop_roof` — кровля ЦЕХ №1; `bv3_07_boiler_chimney` — котельная и труба;
+`bv3_08_water_tower` — башня Рожновского; `bv3_09_panel_quarter` — посёлок;
+`bv3_10_garages` — ГСК/автопарк; `bv3_11_ruins` — руины; `bv3_12_fuel_rail` — ГСМ и ж/д тупик;
+`bv3_13_fence_steppe` — забор и степь; `bv3_14_wasteland` — пустырь у ЦЕХ №1;
+`bv3_15_gate_back` — вид изнутри на ворота; `bv3_16_top_axial` — вид сверху (ось);
+`bv3_17_top_north`, `bv3_18_top_nw`, `bv3_19_top_west`, `bv3_20_top_east` — верхние ракурсы;
+`bv3_21_edge_south`, `bv3_22_edge_north`, `bv3_23_edge_east`, `bv3_24_edge_west` — края/периметр;
+`bv3_25_skyline_se` — скайлайн с юго-востока; `bv3_26_shop_east_int`, `bv3_27_shop_crane`,
+`bv3_28_shop_gate_north` — интерьер ЦЕХ №1; `bv3_29_boiler_roof` — кровля котельной;
+`bv3_30_settlement_yard` — двор посёлка; `bv3_31_signs_detail` — таблички КПП;
+`bv3_32_lamp_detail` — фонарь и детали; `bv3_33_horizon_south` — горизонт/степь на юге;
+`bv3_34_terrain_nw`, `bv3_35_terrain_west`, `bv3_36_terrain_east` — степь и холмы у границ.
+Снимки в git не коммитятся (генерируются `mt_ref_render` в `build/bv3_shots`).
 
 ## Состав (самодостаточно; `levels/bando_v2/**` не изменялся)
 

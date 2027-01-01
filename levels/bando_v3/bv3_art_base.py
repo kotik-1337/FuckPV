@@ -32,41 +32,42 @@ def lin(hex_color: str):
 MAT_SPECS = {
     # ---- baked ground / terrain (lightmap class 0) ----------------------
     "ground_dirt": dict(variant="lightmap", tex="bv3_dirt",
-                        tint=[1.0, 1.0, 1.0, 1.0], tile=4.0,
+                        tint=[1.08, 1.0, 0.88, 1.0], tile=4.0,
                         uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_asphalt": dict(variant="lightmap", tex="bv3_asphalt_cracked",
-                           tint=[1.0, 1.0, 1.0, 1.0], tile=5.0,
+                           tint=[1.25, 1.25, 1.22, 1.0], tile=5.0,
                            uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_asphalt_old": dict(variant="lightmap", tex="bv3_asphalt_old",
-                               tint=[1.0, 1.0, 1.0, 1.0], tile=5.0,
+                               tint=[1.25, 1.25, 1.22, 1.0], tile=5.0,
                                uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_asphalt_patch": dict(variant="lightmap", tex="bv3_asphalt_patch",
-                                 tint=[1.0, 1.0, 1.0, 1.0], tile=5.0,
+                                 tint=[1.18, 1.18, 1.15, 1.0], tile=5.0,
                                  uv_scale=[42.0, 32.0], detail=True, bake=True),
     "ground_concrete": dict(variant="lightmap", tex="bv3_concrete_floor",
-                            tint=[1.0, 1.0, 1.0, 1.0], tile=4.0,
+                            tint=[1.05, 1.05, 1.02, 1.0], tile=4.0,
                             uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_gravel": dict(variant="lightmap", tex="bv3_gravel",
-                          tint=[1.0, 1.0, 1.0, 1.0], tile=3.3,
+                          tint=[1.15, 1.12, 1.04, 1.0], tile=3.3,
                           uv_scale=[64.0, 48.0], detail=True, bake=True),
     "ground_dirt_grass": dict(variant="lightmap", tex="bv3_dirt_grass",
-                              tint=[1.0, 1.0, 1.0, 1.0], tile=5.0,
+                              tint=[1.08, 0.97, 0.80, 1.0], tile=5.0,
                               uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_grass_dry": dict(variant="lightmap", tex="bv3_grass_dry",
-                             tint=[1.0, 1.0, 1.0, 1.0], tile=4.0,
+                             tint=[1.05, 0.98, 0.80, 1.0], tile=4.0,
                              uv_scale=[52.5, 40.0], detail=True, bake=True),
     "ground_rail": dict(variant="lightmap", tex="bv3_rail",
                         tint=[1.0, 1.0, 1.0, 1.0], tile=3.0,
                         uv_scale=[8.0, 4.0], detail=True, bake=True),
-    "steppe": dict(variant="lightmap", tex="bv3_steppe",
-                   tint=[1.0, 1.0, 1.0, 1.0], tile=12.0,
-                   uv_scale=[40.0, 34.0], detail=True, bake=True),
+    # steppe hills are non-planar -> vertexlit (no single planar LM chart);
+    # uv0 of the T-011 steppe mesh is already world/12 tiled.
+    "steppe": dict(tex="bv3_steppe",
+                   tint=[1.05, 0.98, 0.80, 1.0], tile=12.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
-    "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.98, 0.98, 0.96, 1.0], tile=4.0),
-    "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.98, 0.98, 0.96, 1.0], tile=4.0),
-    "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.96, 0.96, 0.94, 1.0], tile=4.0),
-    "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.98, 0.98, 0.96, 1.0], tile=4.0),
-    "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.98, 0.98, 0.96, 1.0], tile=2.0),
+    "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=4.0),
+    "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=4.0),
+    "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.82, 0.81, 0.78, 1.0], tile=4.0),
+    "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.80, 0.80, 0.77, 1.0], tile=4.0),
+    "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.80, 0.80, 0.77, 1.0], tile=2.0),
     "mat_brick": dict(tex="bv3_brick_old", tint=[1.0, 0.98, 0.96, 1.0], tile=3.0),
     "mat_brick_light": dict(tex="bv3_brick_old_b", tint=[1.0, 0.98, 0.96, 1.0], tile=3.0),
     "mat_brick_soot": dict(tex="bv3_brick_soot", tint=[0.96, 0.94, 0.92, 1.0], tile=3.0),
@@ -74,6 +75,7 @@ MAT_SPECS = {
     "mat_dirt": dict(tex="bv3_dirt", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
     "mat_grass_dry": dict(tex="bv3_grass_dry", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
     "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
+    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_wood_grey": dict(tex="bv3_wood_old", tint=[0.98, 0.96, 0.92, 1.0], tile=2.0),
     "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.62, 0.58, 0.52, 1.0], tile=2.0),
     "mat_metal": dict(tex="bv3_metal_plate", tint=[0.86, 0.90, 0.94, 1.0], tile=2.0),
@@ -81,8 +83,8 @@ MAT_SPECS = {
     "mat_metal_dark": dict(tex="bv3_metal_plate", tint=[0.58, 0.62, 0.66, 1.0], tile=2.0),
     "mat_roof_rust": dict(tex="bv3_roof_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
     "mat_roof_metal": dict(tex="bv3_roof_rust", tint=[0.86, 0.90, 0.94, 1.0], tile=4.0),
-    "mat_rust": dict(tex="bv3_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
-    "mat_rust_light": dict(tex="bv3_rust", tint=[1.05, 1.02, 0.96, 1.0], tile=2.0),
+    "mat_rust": dict(tex="bv3_rust", tint=[0.78, 0.76, 0.72, 1.0], tile=2.0),
+    "mat_rust_light": dict(tex="bv3_rust", tint=[0.86, 0.81, 0.73, 1.0], tile=2.0),
     "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
     "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
     "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=2.0),
@@ -92,16 +94,16 @@ MAT_SPECS = {
     "mat_corr_teal_faded": dict(tex="bv3_corr_teal_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
     "mat_corr_green_faded": dict(tex="bv3_corr_green_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
     "mat_slate": dict(tex="bv3_slate", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_glass_dark": dict(tex="bv3_glass_broken", tint=[0.96, 0.98, 1.0, 1.0], tile=2.0),
+    "mat_glass_dark": dict(tex="bv3_glass_broken", tint=[0.62, 0.66, 0.70, 1.0], tile=2.0),
     "mat_roof_bitumen": dict(tex="bv3_roof_bitumen", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_car_rust": dict(tex="bv3_rust", tint=[0.82, 0.76, 0.70, 1.0], tile=2.0),
+    "mat_car_rust": dict(tex="bv3_rust", tint=[0.60, 0.58, 0.55, 1.0], tile=2.0),
     "mat_rubber": dict(tex="bv3_detail_noise", tint=lin("#1c1d1e"), tile=1.5),
     "mat_puddle": dict(tex="bv3_detail_noise", tint=lin("#2f3a3d"), tile=2.0),
     "mat_plain_dark": dict(tex="bv3_detail_noise", tint=lin("#1e2224"), tile=1.5),
     "mat_plain_white": dict(tex="bv3_detail_noise", tint=lin("#c9c6b8"), tile=1.5),
     "mat_coal": dict(tex="bv3_detail_noise", tint=lin("#262628"), tile=2.0),
     "mat_canvas": dict(tex="bv3_detail_noise", tint=lin("#6f7f76"), tile=2.0),
-    "mat_water_tank": dict(tex="bv3_detail_noise", tint=lin("#6f7c7d"), tile=2.0),
+    "mat_water_tank": dict(tex="bv3_corr_rust", tint=[0.95, 0.93, 0.90, 1.0], tile=3.0),
     # ---- signs (readable enamel; emissive 0.35..0.6, lightboxes 0.8..1.3)
     "mat_sign_white": dict(tex="bv3_detail_noise", tint=lin("#d8d4c4"),
                            emissive=0.45, tile=1.0),
@@ -177,7 +179,9 @@ MODEL_MAT_ALIASES = {
     "mat_warm_lamp": "mat_sodium_lamp", "mat_red_beacon": "mat_beacon_red",
     "mat_warm_bulb": "mat_sodium_lamp", "mat_neon_magenta": "flat_red",
     "mat_neon_cyan": "flat_steel_light", "mat_neon_warm": "flat_yellow",
-    "mat_tower_steel": "flat_steel",
+    "mat_tower_steel": "flat_steel", "mat_steel_dark": "mat_metal_dark",
+    "mat_crane_yellow": "flat_crane", "mat_cable_hook": "flat_cable",
+    "mat_glow_card": "mat_glow_warm",
 }
 
 USED_TEXTURES = sorted(
@@ -194,8 +198,8 @@ def material(key: str) -> dict:
     m["tint"] = [float(x) for x in sp.get("tint", [1, 1, 1, 1])]
     if sp.get("emissive") is not None:
         m["emissive"] = float(sp["emissive"])
-    if sp.get("two_sided"):
-        m["two_sided"] = True
+    # schema material_ref has no 'two_sided' field; two-sidedness is produced
+    # by emitting back faces in geometry (see GeoBuilder.card/halo).
     if "uv_scale" in sp:
         m["uv_scale"] = [float(x) for x in sp["uv_scale"]]
     if "alpha_ref" in sp:
@@ -214,11 +218,30 @@ def yaw_quat(yaw_deg: float):
 
 
 def rot_canonical(x: float, z: float, yaw_deg: float):
-    """Rotate canonical local (x,z) by yaw (0 = -Z forward, +90 = +X?)."""
-    # Level yaw convention: quaternion above rotates +Z -> +X at yaw=+90.
+    """Rotate canonical local (x,z) by level yaw (same as yaw_quat / bando_v2).
+
+    yaw=0 keeps -Z forward; yaw=+90 maps -Z forward to +X (east).
+    """
     a = math.radians(float(yaw_deg))
     c, s = math.cos(a), math.sin(a)
-    return (x * c + z * s, -x * s + z * c)
+    return (x * c - z * s, x * s + z * c)
+
+
+def rot_collider(center, he, yaw_deg):
+    """World-space collider box transform for a yaw-rotated model."""
+    rx, rz = rot_canonical(center[0], center[2], yaw_deg)
+    return ([round(rx, 4), round(center[1], 4), round(rz, 4)],
+            [round(he[0], 4), round(he[1], 4), round(he[2], 4)],
+            yaw_quat(yaw_deg))
+
+
+def _box_uv(p, n, tile):
+    ax, ay, az = abs(n[0]), abs(n[1]), abs(n[2])
+    if az >= ax and az >= ay:
+        return (p[0] / tile, p[1] / tile)
+    if ax >= ay:
+        return (p[2] / tile, p[1] / tile)
+    return (p[0] / tile, p[2] / tile)
 
 
 class GeoBuilder:
@@ -226,6 +249,7 @@ class GeoBuilder:
 
     def __init__(self):
         self.buckets = {}
+        self.model_tris = {}      # asset_id -> triangles merged (budget report)
 
     def tri(self, mesh: str, mat: str, p0, p1, p2,
             uv0=(0.0, 0.0), uv1=(1.0, 0.0), uv2=(1.0, 1.0)):
@@ -235,20 +259,253 @@ class GeoBuilder:
             ((tuple(p0), tuple(uv0)), (tuple(p1), tuple(uv1)),
              (tuple(p2), tuple(uv2))))
 
-    def quad_face(self, mesh: str, mat: str, p0, p1, p2, p3, tile: float,
-                  uv_rect=None):
-        """Quad facing p0->p1->p2->p3 CCW; UV from world coords or cell."""
-        if uv_rect is None:
-            u0, v0, u1, v1 = uv_rect or (None, None, None, None)
-        if uv_rect is None:
-            def uvp(p):
-                return (p[0] / tile, p[2] / tile)
-            uv0, uv1, uv2, uv3 = uvp(p0), uvp(p1), uvp(p2), uvp(p3)
+    def tri_count(self):
+        return sum(len(v) for v in self.buckets.values())
+
+    def quad(self, mesh: str, mat: str, pts, uvs):
+        p0, p1, p2, p3 = pts
+        u0, u1, u2, u3 = uvs
+        self.tri(mesh, mat, p0, p1, p2, u0, u1, u2)
+        self.tri(mesh, mat, p0, p2, p3, u0, u2, u3)
+
+    def quad_face(self, mesh: str, mat: str, cx, cy, cz, w, h, facing,
+                  cell=None, cols=1, rows=1, tile=None, uv_rect=None):
+        """Axis-aligned planar quad with tiling or an atlas cell."""
+        if cell is not None:
+            col, row = cell
+            u0, u1 = col / cols, (col + 1) / cols
+            v0, v1 = row / rows, (row + 1) / rows
+        elif uv_rect is not None:
+            u0, v0, u1, v1 = uv_rect
         else:
-            ua, va, ub, vb = uv_rect
-            uv0, uv1, uv2, uv3 = (ua, vb), (ub, vb), (ub, va), (ua, va)
-        self.tri(mesh, mat, p0, p1, p2, uv0, uv1, uv2)
-        self.tri(mesh, mat, p0, p2, p3, uv0, uv2, uv3)
+            u0, u1, v0, v1 = 0.0, 1.0, 0.0, 1.0
+        t = tile if tile is not None else tile_of(mat)
+        hw, hh = w * 0.5, h * 0.5
+        if facing == "+z":
+            pts = [(cx - hw, cy - hh, cz), (cx + hw, cy - hh, cz),
+                   (cx + hw, cy + hh, cz), (cx - hw, cy + hh, cz)]
+        elif facing == "-z":
+            pts = [(cx + hw, cy - hh, cz), (cx - hw, cy - hh, cz),
+                   (cx - hw, cy + hh, cz), (cx + hw, cy + hh, cz)]
+        elif facing == "+x":
+            pts = [(cx, cy - hh, cz + hw), (cx, cy - hh, cz - hw),
+                   (cx, cy + hh, cz - hw), (cx, cy + hh, cz + hw)]
+        elif facing == "-x":
+            pts = [(cx, cy - hh, cz - hw), (cx, cy - hh, cz + hw),
+                   (cx, cy + hh, cz + hw), (cx, cy + hh, cz - hw)]
+        elif facing == "+y":
+            pts = [(cx - hw, cy, cz + hh), (cx + hw, cy, cz + hh),
+                   (cx + hw, cy, cz - hh), (cx - hw, cy, cz - hh)]
+        elif facing == "-y":
+            pts = [(cx - hw, cy, cz - hh), (cx + hw, cy, cz - hh),
+                   (cx + hw, cy, cz + hh), (cx - hw, cy, cz + hh)]
+        else:
+            raise ValueError("bad facing %r" % facing)
+        if cell is not None or uv_rect is not None:
+            uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
+        elif facing in ("+y", "-y"):
+            uvs = [(p[0] / t, p[2] / t) for p in pts]
+        elif facing in ("+z", "-z"):
+            uvs = [(p[0] / t, p[1] / t) for p in pts]
+        else:
+            uvs = [(p[2] / t, p[1] / t) for p in pts]
+        self.quad(mesh, mat, pts, uvs)
+
+    def box(self, mesh: str, mat: str, cx, cy, cz, sx, sy, sz, tile=None,
+            faces="all"):
+        t = tile if tile is not None else tile_of(mat)
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        x0, x1 = cx - hx, cx + hx
+        y0, y1 = cy - hy, cy + hy
+        z0, z1 = cz - hz, cz + hz
+        defs = []
+        if "all" in faces or "+z" in faces:
+            defs.append(([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1),
+                          (x0, y1, z1)], (0, 0, 1)))
+        if "all" in faces or "-z" in faces:
+            defs.append(([(x1, y0, z0), (x0, y0, z0), (x0, y1, z0),
+                          (x1, y1, z0)], (0, 0, -1)))
+        if "all" in faces or "+x" in faces:
+            defs.append(([(x1, y0, z1), (x1, y0, z0), (x1, y1, z0),
+                          (x1, y1, z1)], (1, 0, 0)))
+        if "all" in faces or "-x" in faces:
+            defs.append(([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1),
+                          (x0, y1, z0)], (-1, 0, 0)))
+        if "all" in faces or "+y" in faces:
+            defs.append(([(x0, y1, z1), (x1, y1, z1), (x1, y1, z0),
+                          (x0, y1, z0)], (0, 1, 0)))
+        if "all" in faces or "-y" in faces:
+            defs.append(([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1),
+                          (x0, y0, z1)], (0, -1, 0)))
+        for pts, n in defs:
+            uvs = [_box_uv(p, n, t) for p in pts]
+            self.quad(mesh, mat, pts, uvs)
+
+    def decal(self, mat: str, cx, cy, cz, w, h, facing, cell, cols, rows,
+              mesh="fx_decal"):
+        idx = int(cell)
+        col, row = idx % cols, idx // cols
+        self.quad_face(mesh, mat, cx, cy, cz, w, h, facing,
+                       cell=(col, row), cols=cols, rows=rows)
+
+    def halo(self, color_mat: str, cx, cy, cz, w, h, yaw=0.0,
+             mesh="fx_glow"):
+        """Crossed additive cards with full 0..1 UVs (both windings)."""
+        hw, hh = w * 0.5, h * 0.5
+        for extra in (0.0, 90.0):
+            pts = []
+            for lx, ly in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)):
+                rx, rz = rot_canonical(lx, 0.0, yaw + extra)
+                pts.append((cx + rx, cy + ly, cz + rz))
+            uvs = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+            self.quad(mesh, color_mat, pts, uvs)
+
+    def card(self, mat: str, cx, base_y, cz, w, h, cell, cols, rows,
+             yaw=0.0, mesh="fx_weeds"):
+        """Upright alpha card (weed/bush) with back-face duplicate."""
+        col, row = int(cell) % cols, int(cell) // cols
+        u0, u1 = col / cols, (col + 1) / cols
+        v0, v1 = row / rows, (row + 1) / rows
+        hw = w * 0.5
+        for extra in (0.0, 90.0):
+            a = yaw + extra
+            bl = rot_canonical(-hw, 0.0, a)
+            br = rot_canonical(hw, 0.0, a)
+            p0 = (cx + bl[0], base_y, cz + bl[1])
+            p1 = (cx + br[0], base_y, cz + br[1])
+            p2 = (cx + br[0], base_y + h, cz + br[1])
+            p3 = (cx + bl[0], base_y + h, cz + bl[1])
+            self.tri(mesh, mat, p0, p1, p2, (u0, v1), (u1, v1), (u1, v0))
+            self.tri(mesh, mat, p0, p2, p3, (u0, v1), (u1, v0), (u0, v0))
+            self.tri(mesh, mat, p1, p0, p3, (u1, v1), (u0, v1), (u0, v0))
+            self.tri(mesh, mat, p1, p3, p2, (u1, v1), (u0, v0), (u1, v0))
+
+    def cyl(self, mesh: str, mat: str, cx, cz, y0, y1, r0, r1, sides=12,
+            caps=True, cap_bottom=False, tile=None):
+        t = tile if tile is not None else tile_of(mat)
+        urep = max(1.0, round(2.0 * math.pi * max(r0, r1) / t))
+        for i in range(sides):
+            a0 = 2.0 * math.pi * i / sides
+            a1 = 2.0 * math.pi * (i + 1) / sides
+            c0, s0 = math.cos(a0), math.sin(a0)
+            c1, s1 = math.cos(a1), math.sin(a1)
+            u0, u1 = (i / sides) * urep, ((i + 1) / sides) * urep
+            p00 = (cx + r0 * c0, y0, cz + r0 * s0)
+            p01 = (cx + r0 * c1, y0, cz + r0 * s1)
+            p11 = (cx + r1 * c1, y1, cz + r1 * s1)
+            p10 = (cx + r1 * c0, y1, cz + r1 * s0)
+            self.quad(mesh, mat, [p00, p10, p11, p01],
+                      [(u0, y0 / t), (u0, y1 / t), (u1, y1 / t),
+                       (u1, y0 / t)])
+        if caps and r1 > 1e-6:
+            top_c = (cx, y1, cz)
+            for i in range(sides):
+                a0 = 2.0 * math.pi * i / sides
+                a1 = 2.0 * math.pi * (i + 1) / sides
+                p0 = (cx + r1 * math.cos(a0), y1, cz + r1 * math.sin(a0))
+                p1 = (cx + r1 * math.cos(a1), y1, cz + r1 * math.sin(a1))
+                uv = lambda p: (p[0] / t, p[2] / t)
+                self.tri(mesh, mat, top_c, p1, p0,
+                         uv(top_c), uv(p1), uv(p0))
+        if cap_bottom and r0 > 1e-6:
+            bot_c = (cx, y0, cz)
+            for i in range(sides):
+                a0 = 2.0 * math.pi * i / sides
+                a1 = 2.0 * math.pi * (i + 1) / sides
+                p0 = (cx + r0 * math.cos(a0), y0, cz + r0 * math.sin(a0))
+                p1 = (cx + r0 * math.cos(a1), y0, cz + r0 * math.sin(a1))
+                uv = lambda p: (p[0] / t, p[2] / t)
+                self.tri(mesh, mat, bot_c, p0, p1,
+                         uv(bot_c), uv(p0), uv(p1))
+
+    def cyl_x(self, mesh: str, mat: str, cx, cy, cz, length, radius,
+              sides=10, caps=True, tile=None):
+        t = tile if tile is not None else tile_of(mat)
+        x0, x1 = cx - length * 0.5, cx + length * 0.5
+        urep = max(1.0, round(2.0 * math.pi * radius / t))
+        for i in range(sides):
+            a0 = 2.0 * math.pi * i / sides
+            a1 = 2.0 * math.pi * (i + 1) / sides
+            c0, s0 = math.cos(a0), math.sin(a0)
+            c1, s1 = math.cos(a1), math.sin(a1)
+            u0, u1 = (i / sides) * urep, ((i + 1) / sides) * urep
+            a0p = (x0, cy + radius * c0, cz + radius * s0)
+            a1p = (x0, cy + radius * c1, cz + radius * s1)
+            b1p = (x1, cy + radius * c1, cz + radius * s1)
+            b0p = (x1, cy + radius * c0, cz + radius * s0)
+            self.quad(mesh, mat, [a0p, a1p, b1p, b0p],
+                      [(u0, 0.0), (u1, 0.0), (u1, length / t),
+                       (u0, length / t)])
+        if caps:
+            for xx, sign in ((x1, 1.0), (x0, -1.0)):
+                cc = (xx, cy, cz)
+                for i in range(sides):
+                    a0 = 2.0 * math.pi * i / sides
+                    a1 = 2.0 * math.pi * (i + 1) / sides
+                    p0 = (xx, cy + radius * math.cos(a0),
+                          cz + radius * math.sin(a0))
+                    p1 = (xx, cy + radius * math.cos(a1),
+                          cz + radius * math.sin(a1))
+                    uv = lambda p: (p[1] / t, p[2] / t)
+                    if sign > 0:
+                        self.tri(mesh, mat, cc, p0, p1,
+                                 uv(cc), uv(p0), uv(p1))
+                    else:
+                        self.tri(mesh, mat, cc, p1, p0,
+                                 uv(cc), uv(p1), uv(p0))
+
+    def cyl_z(self, mesh: str, mat: str, cx, cy, cz, length, radius,
+              sides=10, caps=True, tile=None):
+        t = tile if tile is not None else tile_of(mat)
+        z0, z1 = cz - length * 0.5, cz + length * 0.5
+        urep = max(1.0, round(2.0 * math.pi * radius / t))
+        for i in range(sides):
+            a0 = 2.0 * math.pi * i / sides
+            a1 = 2.0 * math.pi * (i + 1) / sides
+            c0, s0 = math.cos(a0), math.sin(a0)
+            c1, s1 = math.cos(a1), math.sin(a1)
+            u0, u1 = (i / sides) * urep, ((i + 1) / sides) * urep
+            a0p = (cx + radius * c0, cy + radius * s0, z0)
+            a1p = (cx + radius * c1, cy + radius * s1, z0)
+            b1p = (cx + radius * c1, cy + radius * s1, z1)
+            b0p = (cx + radius * c0, cy + radius * s0, z1)
+            self.quad(mesh, mat, [a0p, a1p, b1p, b0p],
+                      [(u0, 0.0), (u1, 0.0), (u1, length / t),
+                       (u0, length / t)])
+        if caps:
+            for zz, sign in ((z1, 1.0), (z0, -1.0)):
+                cc = (cx, cy, zz)
+                for i in range(sides):
+                    a0 = 2.0 * math.pi * i / sides
+                    a1 = 2.0 * math.pi * (i + 1) / sides
+                    p0 = (cx + radius * math.cos(a0),
+                          cy + radius * math.sin(a0), zz)
+                    p1 = (cx + radius * math.cos(a1),
+                          cy + radius * math.sin(a1), zz)
+                    uv = lambda p: (p[0] / t, p[1] / t)
+                    if sign > 0:
+                        self.tri(mesh, mat, cc, p0, p1,
+                                 uv(cc), uv(p0), uv(p1))
+                    else:
+                        self.tri(mesh, mat, cc, p1, p0,
+                                 uv(cc), uv(p1), uv(p0))
+
+    def mound(self, mesh: str, mat: str, cx, cz, radius, height, sides=8,
+              tile=None, yaw=0.0):
+        """Low cone/pile for coal/slag/sand heaps (closed fan)."""
+        t = tile if tile is not None else tile_of(mat)
+        apex = (cx, height, cz)
+        ring = []
+        for i in range(sides):
+            a = 2.0 * math.pi * i / sides + math.radians(yaw)
+            px = cx + radius * math.cos(a)
+            pz = cz + radius * math.sin(a)
+            ring.append((px, 0.0, pz))
+        for i in range(sides):
+            p0 = ring[i]
+            p1 = ring[(i + 1) % sides]
+            uv = lambda p: (p[0] / t, p[2] / t)
+            self.tri(mesh, mat, apex, p1, p0, uv(apex), uv(p1), uv(p0))
 
     def add_tri_records(self, mesh: str, mat: str, tris):
         if mat not in MAT_SPECS:
@@ -337,20 +594,43 @@ def parse_obj_file(path: Path, axes: str = "canonical"):
     return out
 
 
-def asset_obj_files(kind: str, asset_id: str):
-    """Return [(obj_path, axes, src_kind)] for custom/cc0 neutral sources."""
+_MANIFEST_CACHE: dict = {}
+
+
+def custom_manifest(asset_id: str):
+    import json
+    if asset_id not in _MANIFEST_CACHE:
+        folder = SRC_CUSTOM / asset_id
+        path = folder / "manifest.json"
+        if path.is_file():
+            _MANIFEST_CACHE[asset_id] = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            _MANIFEST_CACHE[asset_id] = None
+    return _MANIFEST_CACHE[asset_id]
+
+
+def asset_obj_files(kind: str, asset_id: str, skip_groups=(), skip_materials=(),
+                    only_groups=None):
+    """Return [(obj_path, axes, group, material)] for neutral sources."""
+    out = []
     if kind == "custom":
         folder = SRC_CUSTOM / asset_id
-        manifest = folder / "manifest.json"
-        if manifest.is_file():
-            import json
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            return [(folder / p["obj"], "canonical", "custom")
-                    for p in sorted(data["parts"], key=lambda x: x["obj"])]
-        return [(folder / (asset_id + ".obj"), "blender", "custom")]
+        data = custom_manifest(asset_id)
+        if data is not None:
+            only = set(only_groups) if only_groups is not None else None
+            for p in sorted(data["parts"], key=lambda x: x["obj"]):
+                grp = p.get("group") or ""
+                mat = p.get("material") or ""
+                if only is not None and grp not in only:
+                    continue
+                if grp in set(skip_groups) or mat in set(skip_materials):
+                    continue
+                out.append((folder / p["obj"], "canonical", grp, mat))
+            return out
+        return [(folder / (asset_id + ".obj"), "blender", "", "")]
     if kind == "cc0":
         folder = SRC_CC0 / asset_id
-        return [(folder / (asset_id + ".obj"), "blender", "cc0")]
+        return [(folder / (asset_id + ".obj"), "blender", "", "")]
     raise KeyError(kind)
 
 
@@ -366,13 +646,22 @@ def resolve_mat_key(material: str, mat_map: dict | None = None) -> str:
 
 def merge_asset(g: GeoBuilder, mesh: str, kind: str, asset_id: str,
                 pos=(0.0, 0.0, 0.0), yaw_deg: float = 0.0, scale: float = 1.0,
-                mat_map: dict | None = None, material_override: str | None = None):
+                mat_map: dict | None = None, material_override: str | None = None,
+                skip_groups=(), skip_materials=(), only_groups=None):
     """Merge a neutral custom/CC0 OBJ (or skill parts) into world buckets."""
     px, py, pz = pos
-    for path, axes, _src in asset_obj_files(kind, asset_id):
+    added = 0
+    for path, axes, _grp, part_mat in asset_obj_files(
+            kind, asset_id, skip_groups=skip_groups,
+            skip_materials=skip_materials, only_groups=only_groups):
         parsed = parse_obj_file(path, axes=axes)
         for mat_name, tris in sorted(parsed.items(), key=lambda kv: kv[0] or ""):
-            key = material_override or resolve_mat_key(mat_name or "", mat_map)
+            if material_override:
+                key = material_override
+            elif part_mat and kind == "custom":
+                key = resolve_mat_key(part_mat, mat_map)
+            else:
+                key = resolve_mat_key(mat_name or "", mat_map)
             recs = []
             for tri in tris:
                 new = []
@@ -382,4 +671,30 @@ def merge_asset(g: GeoBuilder, mesh: str, kind: str, asset_id: str,
                     new.append(((rx + px, y + py, rz + pz), uv))
                 recs.append(tuple(new))
             g.add_tri_records(mesh, key, recs)
+            added += len(recs)
+    if added:
+        g.model_tris[asset_id] = g.model_tris.get(asset_id, 0) + added
     return g
+
+
+def custom_parts(asset_id: str, skip_groups=(), skip_materials=()):
+    """Return [(token, group, material, mesh_ref)] for a bv3 skill model.
+
+    Part tokens follow tools/asset_import.py assign_part_tokens(): one
+    material per group (verified for all bv3_* manifests) -> token = group.
+    """
+    data = custom_manifest(asset_id)
+    if data is None:
+        return []
+    out = []
+    skip_g = set(skip_groups)
+    skip_m = set(skip_materials)
+    for p in sorted(data["parts"], key=lambda x: x["obj"]):
+        grp = p.get("group") or ""
+        mat = p.get("material") or ""
+        if grp in skip_g or mat in skip_m:
+            continue
+        token = grp
+        ref = "mesh://levels/bando_v3/custom/%s__%s.mtmesh" % (asset_id, token)
+        out.append((token, grp, mat, ref))
+    return out

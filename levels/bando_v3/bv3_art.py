@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""bv3_art.py - bando_v3 base world art builder (T-011, T-012 extends).
+"""bv3_art.py - bando_v3 world art aggregator (T-011 base + T-012 zones).
 
-Base scope: deterministic perimeter steppe terrain ring between the fence
-rectangle x +-210 / z +-170 and world bounds x +-240 / z +-200 (hills 0..8 m,
-flat 0 at the fence line), split into 4 side buckets with material ``steppe``
-(texture bv3_steppe).  T-012 adds zones Z01..Z13, roads, fence instances,
-props, signs/decals, glow cards using the helpers in bv3_art_base.py.
+Deterministic perimeter steppe terrain ring between the fence rectangle
+x +-210 / z +-170 and world bounds x +-240 / z +-200 (hills 0..8 m, flat 0
+at the fence line), split into 4 side buckets with material ``steppe``
+(texture bv3_steppe), plus all zone geometry/props/colliders built by
+``bv3_zones.build_all`` through ``bv3_layout.Scene``.
 
 Canonical world frame: Y up, -Z north, +X east, metres; origin at level centre.
 """
@@ -14,9 +14,10 @@ from __future__ import annotations
 import math
 
 import bv3_art_base as B
-from bv3_art_base import GeoBuilder, MAT_SPECS, material, mesh_ref, tile_of, yaw_quat
+from bv3_art_base import (GeoBuilder, MAT_SPECS, material, mesh_ref, tile_of,
+                          yaw_quat)
 
-# Zone AABB / anchor reference from bando_v3_design.md (for T-012)
+# Zone AABB / anchor reference from bando_v3_design.md
 BOUNDS = {"min": [-240.0, -8.0, -200.0], "max": [240.0, 292.0, 200.0]}
 FENCE_RECT = {"x": [-210.0, 210.0], "z": [-170.0, 170.0]}
 ZONES = {
@@ -38,6 +39,8 @@ ZONES = {
 STEP = 8.0
 TILE = 12.0
 
+_SCENE = None
+
 
 def steppe_height(x: float, z: float) -> float:
     """Deterministic steppe hill height 0..8 m; 0 on the fence rectangle."""
@@ -54,52 +57,88 @@ def steppe_height(x: float, z: float) -> float:
     return round(max(0.0, min(8.0, h)), 4)
 
 
-def _side_of(cx: float, cz: float) -> str:
-    if cz < FENCE_RECT["z"][0]:
-        return "n"
-    if cz > FENCE_RECT["z"][1]:
-        return "s"
-    return "w" if cx < 0 else "e"
+# Graded rectangular rings from the fence outwards: 0..30 m to bounds,
+# then far out (+580 m) so the terrain reaches the fog horizon in every
+# direction and never shows a platform edge (T-012 PO feedback).
+TERRAIN_RINGS = (0.0, 14.0, 30.0, 60.0, 110.0, 190.0, 320.0, 580.0)
+TERRAIN_NX = 36
+TERRAIN_NZ = 28
+
+
+def _ring_points(d: float):
+    x0 = FENCE_RECT["x"][0] - d
+    x1 = FENCE_RECT["x"][1] + d
+    z0 = FENCE_RECT["z"][0] - d
+    z1 = FENCE_RECT["z"][1] + d
+    pts = []
+    for i in range(TERRAIN_NX):
+        pts.append((x0 + (x1 - x0) * i / TERRAIN_NX, z0))
+    for i in range(TERRAIN_NZ):
+        pts.append((x1, z0 + (z1 - z0) * i / TERRAIN_NZ))
+    for i in range(TERRAIN_NX):
+        pts.append((x1 - (x1 - x0) * i / TERRAIN_NX, z1))
+    for i in range(TERRAIN_NZ):
+        pts.append((x0, z1 - (z1 - z0) * i / TERRAIN_NZ))
+    return pts
+
+
+def _ring_mesh_name(i: int) -> str:
+    if i < TERRAIN_NX:
+        return "steppe_n"
+    if i < TERRAIN_NX + TERRAIN_NZ:
+        return "steppe_e"
+    if i < 2 * TERRAIN_NX + TERRAIN_NZ:
+        return "steppe_s"
+    return "steppe_w"
+
+
+def _build_steppe(g: GeoBuilder):
+    rings = []
+    for d in TERRAIN_RINGS:
+        pts = _ring_points(d)
+        hs = [steppe_height(x, z) for (x, z) in pts]
+        rings.append((pts, hs))
+    n = len(rings[0][0])
+    for k in range(len(TERRAIN_RINGS) - 1):
+        (p0, h0), (p1, h1) = rings[k], rings[k + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            mesh = _ring_mesh_name(i)
+            pa = (p0[i][0], h0[i], p0[i][1])
+            pb = (p0[j][0], h0[j], p0[j][1])
+            pc = (p1[j][0], h1[j], p1[j][1])
+            pd = (p1[i][0], h1[i], p1[i][1])
+            qa = (p0[i][0] / TILE, p0[i][1] / TILE)
+            qb = (p0[j][0] / TILE, p0[j][1] / TILE)
+            qc = (p1[j][0] / TILE, p1[j][1] / TILE)
+            qd = (p1[i][0] / TILE, p1[i][1] / TILE)
+            g.quad(mesh, "steppe", [pa, pb, pc, pd], [qa, qb, qc, qd])
+
+
+def scene():
+    """Build (once) the shared Scene: geometry, props, colliders."""
+    global _SCENE
+    if _SCENE is None:
+        from bv3_layout import Scene
+        from bv3_zones_b import build_all
+        sc = Scene()
+        _build_steppe(sc.g)
+        build_all(sc)
+        _SCENE = sc
+    return _SCENE
 
 
 def build_geo() -> GeoBuilder:
-    g = GeoBuilder()
-    x0b, x1b = BOUNDS["min"][0], BOUNDS["max"][0]
-    z0b, z1b = BOUNDS["min"][2], BOUNDS["max"][2]
-    nx = int(round((x1b - x0b) / STEP))
-    nz = int(round((z1b - z0b) / STEP))
-    for iz in range(nz):
-        z0 = z0b + iz * STEP
-        z1 = z0 + STEP
-        for ix in range(nx):
-            x0 = x0b + ix * STEP
-            x1 = x0 + STEP
-            cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
-            inside = (FENCE_RECT["x"][0] <= cx <= FENCE_RECT["x"][1] and
-                      FENCE_RECT["z"][0] <= cz <= FENCE_RECT["z"][1])
-            if inside:
-                continue
-            mesh = "steppe_" + _side_of(cx, cz)
-            h00 = steppe_height(x0, z0)
-            h10 = steppe_height(x1, z0)
-            h11 = steppe_height(x1, z1)
-            h01 = steppe_height(x0, z1)
-            p0 = (x0, h01, z1)
-            p1 = (x1, h11, z1)
-            p2 = (x1, h10, z0)
-            p3 = (x0, h00, z0)
-            uv0 = (x0 / TILE, z1 / TILE)
-            uv1 = (x1 / TILE, z1 / TILE)
-            uv2 = (x1 / TILE, z0 / TILE)
-            uv3 = (x0 / TILE, z0 / TILE)
-            g.tri(mesh, "steppe", p0, p1, p2, uv0, uv1, uv2)
-            g.tri(mesh, "steppe", p0, p2, p3, uv0, uv2, uv3)
-    return g
+    return scene().g
 
 
 def build_props():
-    """Base PROP list (T-012 appends hero props; steppe terrain is geo)."""
-    return []
+    """PROP entries (references to built .mtmesh parts) for the level."""
+    return scene().props
+
+
+def build_colliders():
+    return scene().colliders
 
 
 def world_entries(g=None):
