@@ -1910,3 +1910,30 @@ gh авторизован как `kotik-1337`, scopes: `gist`, `read:org`, `repo
 источник `C:\Temp\fpv` → `C:\Users\Kot\Documents\MultiTool\FuckPV` (создать при необходимости:
 `New-Item -ItemType Junction -Path C:\Temp\fpv -Target <repo>`); сборки — `C:\Temp\fpv-build-*`
 (baseline main: `C:\Temp\fpv-build-main`). Слитые ветки T-001..T-003 удалены.
+
+## PID fix — ветка `pid-fix` (оркестратор pid-fix)
+
+**Рабочая ветка:** `pid-fix` (от `main` `bc55483`, синхронизирована в `origin` и `gitverse`).
+**Модель:** DeepSeek v4.1 Flash (нет подсказки `giga`/`hy4` в имени ветки).
+**Локальный суффикс ID:** `-pid-fix` (по §0.4 ORCHESTRATOR.md; задача T-225 сохранена с явным указанием PO).
+**Входные данные (2027-01-01):** новые логи `output/build/270101-112224-main/windows-x64/output/logs`
+(11 протокольных сессий: 3" — 3 папки; 5F/5R/7LR/7R — по 2 папки, по 3 полёта с учётом 2-го сегмента;
+`not_in_protocol/` — 18 агрессивных сессий; `git_commit=01802dea1bbe`). Отзыв PO: стало хуже, чем
+сразу после T-212, кроме cinewhoop (так же плохо); на остальных дронах — отскоки, осцилляции и дёргания
+при резком наборе газа; для всех дронов иногда «max current: 0A» после дизарма/краша.
+
+### Задачи pid-fix
+
+| ID | Пояснение | Зона | Зависимости | Статус |
+|---|---|---|---|---|
+| **T-225-pid-fix** | Тщательно изучить новые логи (протокол + `not_in_protocol`), прогнать через единый алгоритм PID-тюнинга v2, исправить найденные ошибки алгоритма/оценщика и повторять тюнинг до корректного результата; подготовить оттюненные кандидаты профилей PID/FF/TPA/D_MIN/I/AG/фильтров для всех 5 дронов и отчёт `docs/acceptance/T-225-pid-fix/` | Dev-H / Dev-C / QA (`tools/pid_tuning/`, `tools/pid_tune.py`, `tests/tooling/test_pid_tuning.py`, `docs/acceptance/`) | — | in-progress (ветка `task/T-225-pid-fix-log-tuning`) |
+| **T-002-pid-fix** | Внедрить принятые оттюненные профили в `src/fc_sitl/fc_parity.c` и зеркало `fc_parity_bf_defaults.h`, обновить golden/MSP-фикстуры и тесты по ADR-040, прогнать полные гейты | Dev-C / QA (`src/fc_sitl/`, `tests/`) | T-225-pid-fix | planned |
+| **T-003-pid-fix** | Найти и исправить ошибку «max current: 0A» после дизарма/краша для всех дронов; регрессионный тест | Dev-C / Dev-I / QA (`src/app/`, `src/ui/`, `src/fc_sitl/`, `src/core/powertrain/`, `tests/`) | — | in-progress (ветка `fix/T-003-pid-fix-max-current-zero`) |
+| **T-004-pid-fix** | Независимый read-only аудит регрессий физического движка, powertrain и FC SITL/паритета после правок T-212; отчёт с находками/доказательствами | Аудитор / QA (`docs/acceptance/`) | — | in-progress (ветка `task/T-004-pid-fix-physics-audit`) |
+
+### DoD pid-fix (по PO)
+
+1. Логи изучены; единый алгоритм PID-тюнинга исправлен (при наличии ошибок) и повторно прогнан; все 5 дронов оттюнены по единому алгоритму без классовых подгонок.
+2. Ошибка «max current: 0A» после дизарма/краша воспроизведена, первопричина исправлена, тест добавлен.
+3. Физический движок и powertrain перепроверены на регрессии T-212; найденные регрессии исправлены и подтверждены тестами.
+4. Полные проверки/гейты (ctest, determinism, parity, check-скрипты), изменения влиты в `pid-fix`, запись в журнал.
