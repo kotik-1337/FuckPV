@@ -3248,3 +3248,30 @@
 - decisions: `pid-fix` — рабочая ветка; `main` не меняется; T-225/T-004 приняты; T-002-pid-fix остаётся planned до получения подтверждённых кандидатов T-005-pid-fix (включая восстановление порога 560 мс по A-001); T-006-pid-fix запущен параллельно.
 - next: собрать отчёты T-003/T-005/T-006, проверить диффы и гейты, принять/вернуть на доработку; затем T-002-pid-fix (интеграция профилей + golden + восстановление 560 мс), полные сборки/тесты/приёмка, обновление `docs/STATUS.md`/журнала.
 - refs: PR #297; PR #295; `58ae45f`; `21e7b51`; T-225-pid-fix; T-005-pid-fix; T-006-pid-fix; T-004-pid-fix; T-003-pid-fix; T-002-pid-fix; L-309
+
+## L-311 — 2027-01-01 — T-003 и T-005 приняты; T-006 возвращён по красному CI; запущен T-007 (pass 3)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагенты T-003 (`ses_e5d2f17920fffe5QcbAXI2Fj6veo`), T-005/T-007 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`), T-006 (`ses_e5d2eb83751ffeJVkIqGZcxjRUdY`)
+- accepted:
+  - **T-003-pid-fix** (PR #298, squash `7a80d2e`): root cause «max current: 0A» — после `fc_reset`/quick restart быстрый ARM/re-arm до детекта батареи оставлял `batteryCellCount=0`, `amperageLatest=0` на весь полёт (доказательство: `104542/flight_2.bbl` — 0 А при до 159.95 А в CSV); патч `0045-host-hal-battery-presence.patch` (`voltageIsStable` при host-инъекции, `batteryUpdatePresence` и при ARMED, `forceBatteryCellCount` из `cell_count`), регрессия `test_osd_stats_fast_arm_after_reset`; CI всех платформ зелёный; golden/replay/фикстура обновлены обоснованно; локально подтверждено subagent ctest 99/99.
+  - **T-005-pid-fix** (PR #301, squash `f542a56`): offline-модель v2.3 (train-калибровка, multi-window validation 3 окна, iterm_relax/dyn LPF), тесты 178/0 PASS; все 5 дронов снова `inconclusive`: `j_improvement_insufficient` (0.75–1.98 % < 2 %), holdout hard-fail H8/H2 у 5F/7LR/5R/7R, holdout J хуже 5R/7R, артефакты модели (ложные PSD-пики, iterm_near baseline 7LR holdout 0.228, нормировка pidsum при baseline 0) — пороги PASS не ослаблялись.
+- rework:
+  - **T-006-pid-fix** (PR #299): CI linux-x64 FAIL `flight_log_e2e`: `csv repeat: deterministic columns differ (excluding wall_*)`; возвращён субагенту для исправления в той же ветке/PR.
+- launched:
+  - **T-007-pid-fix** — `task/T-007-pid-fix-tuning-pass3`, worktree `C:\Temp\fpv-wt-pid-T007` (база `pid-fix` = `f542a56`): pass 3 — устранить артефакты offline-модели/метрик, робастный multi-window поиск, реальный BF SITL re-fly кандидатов (автополёты/`control/drone_*.json` во временной сборке), честный PASS P0–P5 для 5 дронов или доказательное `physically_limited`; учесть A-001 (5R yaw ≤560 мс).
+- checks: `git status`/`git log`; PR #298/#301 merged; `pid-fix` синхронизирован в origin/gitverse (`f542a56`); worktree T-007 обновлён до `f542a56`; субагенты T-006/T-007 перезапущены «продолжай» после прерывания.
+- decisions: T-003/T-005 приняты; T-002-pid-fix (интеграция профилей + golden + восстановление порога 560 мс) — после T-007-pid-fix; T-006 — доработка CI; `main` не меняется.
+- next: дождаться отчётов T-006 (CI fix) и T-007 (pass 3), проверить диффы/гейты; при подтверждённом PASS — запустить T-002-pid-fix, затем полные сборки/тесты/приёмка.
+- refs: PR #298; PR #301; PR #299; `7a80d2e`; `f542a56`; T-003-pid-fix; T-005-pid-fix; T-006-pid-fix; T-007-pid-fix; T-002-pid-fix; L-310
+
+## L-312 — 2027-01-01 — T-006 принят (PR #299); T-007 pass 3: model v2.4 и отрицательный SITL re-fly T-005-кандидатов, работа продолжена
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагенты T-006 (`ses_e5d2eb83751ffeJVkIqGZcxjRUdY`) и T-007 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`)
+- accepted:
+  - **T-006-pid-fix** (PR #299, squash/merge `ff973d0`): исправлен A-002 — `platform_hid.c` резервирует AUX-каналы явных свитчей профиля (auto-оси/кнопки их не перекрывают и не объединяются по max; fallback для профилей без явных свитчей сохранён); регрессия `test_t250_explicit_priority_over_auto_buttons`; попутно исправлена изоляция `--data-dir` в `flight_log_e2e` (`69f587a`), лечившая падение linux-x64 CI; CI всех платформ зелёный (`linux-x64`, `betaflight-desktop`, `betaflight-windows`, `wasm-node`, `llvmpipe-smoke`); golden/фикстуры/include не менялись.
+- ongoing:
+  - **T-007-pid-fix** (ветка `task/T-007-pid-fix-tuning-pass3`, worktree `C:\Temp\fpv-wt-pid-T007`, коммит `c520b4d`): model v2.4 — train-калибровка `iterm_scale` (7LR 0.04859, holdout `iterm_near_frac` 0.2278→0.0), нормировка J при нулевом baseline для `iterm_near_frac`/`pidsum_near_frac` по hard-limit, тесты `182 checks, 0 fails`. Реальный BF SITL re-fly (временная копия сборки `01802de`, `--data-dir`, `--autotest --input synthetic`, `autotest-axes`/`autotest-acro`, baseline vs кандидаты T-005 с integer PID) показал: кандидаты T-005 не подтверждены — hard-fail H2/H9/H8/H1, overflow/rebound/tracking хуже на части сценариев. Не завершено: поиск кандидатов pass 3, устранение автоколебаний offline-модели (ложные PSD-пики), отчёт `docs/acceptance/T-007-pid-fix.md`, артефакты, PR. Субагент перезапущен «продолжай» (фоновая задача).
+- checks: `gh pr view 299` — MERGED в `pid-fix` (`ff973d0`); `git fetch origin pid-fix` — синхронизировано; worktree T-007 чистый на `c520b4d`; `docs/STATUS.md` строка T-006 обновлена на done; `git diff --check` OK.
+- decisions: T-006 закрыт; T-002-pid-fix остаётся planned до завершения T-007; никаких новых субагентов для уже идущей работы не запущать; `main` не меняется.
+- next: дождаться итогового отчёта T-007, проверить дифф/тесты/PR, принять в `pid-fix`; затем T-002-pid-fix (интеграция профилей, golden/MSP, порог 5R yaw 560 мс) и финальные гейты.
+- refs: PR #299; `ff973d0`; `69f587a`; `c520b4d`; T-006-pid-fix; T-007-pid-fix; T-002-pid-fix; L-311
