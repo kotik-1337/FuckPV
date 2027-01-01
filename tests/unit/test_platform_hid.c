@@ -660,14 +660,15 @@ static void test_auto_aux_additive(void) {
     memset(&out, 0, sizeof(out));
     hid__fill_auto_switches(&p, &layout, &out);
     CHECK(out.switch_count <= (uint8_t)HID_MAX_SWITCHES);
-    CHECK(out.switch_count > 1u);
+    CHECK(out.switch_count == 4u);
     /* явная привязка сохранена */
     CHECK(out.switches[0].source == 1u && out.switches[0].index == 0u);
     CHECK(out.switches[0].aux_channel == 0u);
     CHECK(strcmp(out.switches[0].name, "arm") == 0);
     CHECK(out.switches[0].threshold_milli[1] == 500);
-    /* оси 4..7 добавлены -> AUX1..4 */
-    for (i = 4; i < 8; i++) {
+    /* AUX1 занят явным ARM (button0): ось 4 не добавляется; свободные оси
+     * 5..7 добавлены -> AUX2..4; автокнопки не перекрывают занятые каналы. */
+    for (i = 5; i < 8; i++) {
         int found = 0;
         for (j = 0; j < (int)out.switch_count; j++) {
             if (out.switches[j].source == 0u && out.switches[j].index == (uint8_t)i) {
@@ -677,6 +678,11 @@ static void test_auto_aux_additive(void) {
             }
         }
         CHECK(found);
+    }
+    for (j = 0; j < (int)out.switch_count; j++) {
+        CHECK(!(out.switches[j].source == 0u && out.switches[j].index == 4u));
+        if (out.switches[j].source == 1u)
+            CHECK(out.switches[j].index == 0u); /* только явный ARM */
     }
     /* нет дублей source/index */
     for (i = 0; i < (int)out.switch_count; i++) {
@@ -688,7 +694,8 @@ static void test_auto_aux_additive(void) {
     /* входной профиль не изменён (out != base) */
     CHECK(p.switch_count == 1u && memcmp(&p, &prev, sizeof(p)) == 0);
 
-    /* Runtime: старый профиль ARM button0 + 8 осей; AUX1..4 берутся с осей. */
+    /* Runtime: старый профиль ARM button0 + 8 осей; AUX1 принадлежит явному
+     * ARM (ось 4 его не поднимает), оси 5..7 -> AUX2..4. */
     CHECK(hid_init() == 0);
     CHECK(hid_set_profile(&p) == 0);
     CHECK(open_replay() == 0);
@@ -701,10 +708,10 @@ static void test_auto_aux_additive(void) {
     r.tick_hint = 6000u;
     CHECK(hid_inject_sample(&r) == 0);
     CHECK(hid_tick_begin(6000, &s) == 0);
-    CHECK(s.ch[4] > 0.9f);   /* AUX1: ось 4 high */
-    CHECK(s.ch[5] > 0.9f);   /* AUX2: ось 5 high */
-    CHECK(s.ch[6] < -0.9f);  /* AUX3: ось 6 low */
-    CHECK(s.ch[7] > 0.9f);   /* AUX4: ось 7 high */
+    CHECK(s.ch[4] < -0.9f); /* AUX1: явный ARM low, ось 4 не перекрывает */
+    CHECK(s.ch[5] > 0.9f);  /* AUX2: ось 5 high */
+    CHECK(s.ch[6] < -0.9f); /* AUX3: ось 6 low */
+    CHECK(s.ch[7] > 0.9f);  /* AUX4: ось 7 high */
     /* явный ARM на button0 по-прежнему работает */
     r = make_raw(1024, 1024, 1024, 1024);
     r.axis_raw[4] = 0;
@@ -725,7 +732,8 @@ static void test_auto_aux_additive(void) {
     CHECK(s.ch[4] < -0.9f);
     CHECK(hid_close() == 0);
 
-    /* Слоты заняты 8 явными свитчами: оси 4..7 всё равно работают fallback. */
+    /* Слоты заняты 8 явными свитчами: явные привязки приоритетны, fallback
+     * auto-осей/кнопок не перекрывает занятые AUX1..8. */
     hid__default_profile(&p);
     p.layout = layout;
     p.switch_count = (uint8_t)HID_MAX_SWITCHES;
@@ -754,10 +762,22 @@ static void test_auto_aux_additive(void) {
     r.tick_hint = 6100u;
     CHECK(hid_inject_sample(&r) == 0);
     CHECK(hid_tick_begin(6100, &s) == 0);
+    CHECK(s.ch[4] < -0.9f);
+    CHECK(s.ch[5] < -0.9f);
+    CHECK(s.ch[6] < -0.9f);
+    CHECK(s.ch[7] < -0.9f);
+    /* кнопка 0 (не явная) не перекрывает явный low на AUX1 */
+    r.buttons = 1u << 0;
+    r.tick_hint = 6101u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6101, &s) == 0);
+    CHECK(s.ch[4] < -0.9f);
+    /* явный свитч b8 (button8 -> AUX1) работает */
+    r.buttons = 1u << 8;
+    r.tick_hint = 6102u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(6102, &s) == 0);
     CHECK(s.ch[4] > 0.9f);
-    CHECK(s.ch[5] > 0.9f);
-    CHECK(s.ch[6] > 0.9f);
-    CHECK(s.ch[7] > 0.9f);
     CHECK(hid_close() == 0);
 
     /* Явная привязка оси 4 к другому AUX не дублируется auto-маппингом. */
@@ -790,9 +810,9 @@ static void test_auto_aux_additive(void) {
     r.tick_hint = 6200u;
     CHECK(hid_inject_sample(&r) == 0);
     CHECK(hid_tick_begin(6200, &s) == 0);
-    CHECK(s.ch[9] > 0.9f);   /* явный AUX6 (4+5) от оси 4 */
-    CHECK(s.ch[4] < -0.9f);  /* AUX1 не дублирует ось 4 */
-    CHECK(s.ch[5] > 0.9f);   /* AUX2 = ось 5 по fallback */
+    CHECK(s.ch[9] > 0.9f);  /* явный AUX6 (4+5) от оси 4 */
+    CHECK(s.ch[4] < -0.9f); /* AUX1 не дублирует ось 4 */
+    CHECK(s.ch[5] > 0.9f);  /* AUX2 = ось 5 по fallback */
     CHECK(hid_close() == 0);
     hid_shutdown();
 
@@ -822,6 +842,103 @@ static void test_auto_aux_additive(void) {
         only_gp.is_gamepad = 1u;
         CHECK(hid__web_pick_device(&only_gp, 1) == 0);
     }
+}
+
+/* T-006 (AUDIT A-002): явный профиль ELRS (ARM=axis4->AUX1, MODE=axis5->AUX2,
+ * BEEPER=axis6->AUX3) имеет приоритет над автокнопками: нажатие кнопок 0..3
+ * (и всех остальных) не поднимает ARM/режимы помимо явного свитча. */
+static void test_t250_explicit_priority_over_auto_buttons(void) {
+    hid_profile p;
+    hid_profile out;
+    hid_raw_sample r;
+    mt_input_tick_sample s;
+    mt_rc_frame rc;
+    char err[128];
+    int i;
+
+    CHECK(hid_profile_from_json(k_profile_json, strlen(k_profile_json), &p, err, sizeof(err)) == 0);
+    CHECK(p.switch_count == 3u);
+    CHECK(p.switches[0].source == 0u && p.switches[0].index == 4u &&
+          p.switches[0].aux_channel == 0u);
+    CHECK(p.switches[1].source == 0u && p.switches[1].index == 5u &&
+          p.switches[1].aux_channel == 1u);
+    CHECK(p.switches[2].source == 0u && p.switches[2].index == 6u &&
+          p.switches[2].aux_channel == 2u);
+
+    memset(&out, 0, sizeof(out));
+    hid__fill_auto_switches(&p, &p.layout, &out);
+    CHECK(out.switch_count <= (uint8_t)HID_MAX_SWITCHES);
+    CHECK(out.switch_count == 4u); /* 3 явных + auto-ось 7 -> AUX4 */
+    CHECK(out.switches[0].source == 0u && out.switches[0].index == 4u &&
+          out.switches[0].aux_channel == 0u && strcmp(out.switches[0].name, "arm") == 0);
+    CHECK(out.switches[1].source == 0u && out.switches[1].index == 5u &&
+          out.switches[1].aux_channel == 1u && strcmp(out.switches[1].name, "mode") == 0);
+    CHECK(out.switches[2].source == 0u && out.switches[2].index == 6u &&
+          out.switches[2].aux_channel == 2u && strcmp(out.switches[2].name, "beeper") == 0);
+    /* ни одна auto-кнопка не добавлена: AUX1..4 заняты явными/auto-осями */
+    for (i = 0; i < (int)out.switch_count; i++) {
+        CHECK(out.switches[i].source != 1u);
+        CHECK(out.switches[i].aux_channel <= 3u);
+    }
+    CHECK(out.switches[3].source == 0u && out.switches[3].index == 7u &&
+          out.switches[3].aux_channel == 3u);
+
+    CHECK(hid_init() == 0);
+    CHECK(hid_set_profile(&p) == 0);
+    CHECK(open_replay() == 0);
+
+    /* ARM/MODE/BEEPER low, нажаты ВСЕ 24 кнопки -> AUX1..3 низкие. */
+    r = make_raw(1024, 1024, 1024, 1024);
+    r.axis_raw[4] = 0;
+    r.axis_raw[5] = 0;
+    r.axis_raw[6] = 0;
+    r.axis_raw[7] = 1024;
+    r.buttons = 0x00FFFFFFu;
+    r.tick_hint = 7000u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(7000, &s) == 0);
+    CHECK(s.ch[4] < -0.9f); /* AUX1=ARM low */
+    CHECK(s.ch[5] < -0.9f); /* AUX2=MODE pos0 */
+    CHECK(s.ch[6] < -0.9f); /* AUX3=BEEPER low */
+    hid_to_rc(&s, &rc);
+    CHECK(rc.rc_us[4] <= 1100u);
+    CHECK(rc.switch_state[0] == 0u);
+
+    /* Явные свитчи high: ARM/MODE/BEEPER поднимаются независимо от кнопок. */
+    r.axis_raw[4] = 2047;
+    r.axis_raw[5] = 2047;
+    r.axis_raw[6] = 2047;
+    r.buttons = 0u;
+    r.tick_hint = 7001u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(7001, &s) == 0);
+    CHECK(s.ch[4] > 0.9f);
+    CHECK(s.ch[5] > 0.9f);
+    CHECK(s.ch[6] > 0.9f);
+
+    /* ARM low + кнопка 0: AUX1 остаётся низким (регресс A-002). */
+    r.axis_raw[4] = 0;
+    r.axis_raw[5] = 1024; /* MODE середина */
+    r.axis_raw[6] = 0;
+    r.buttons = 1u << 0;
+    r.tick_hint = 7002u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(7002, &s) == 0);
+    CHECK(s.ch[4] < -0.9f);
+    CHECK(feq(s.ch[5], 0.0f, 1e-3f)); /* MODE mid не перекрыт кнопкой 1 */
+    CHECK(s.ch[6] < -0.9f);
+
+    /* Кнопки 1/2 при low-свитчах не поднимают AUX2/AUX3. */
+    r.axis_raw[5] = 0;
+    r.buttons = (1u << 1) | (1u << 2) | (1u << 3);
+    r.tick_hint = 7003u;
+    CHECK(hid_inject_sample(&r) == 0);
+    CHECK(hid_tick_begin(7003, &s) == 0);
+    CHECK(s.ch[4] < -0.9f);
+    CHECK(s.ch[5] < -0.9f);
+    CHECK(s.ch[6] < -0.9f);
+    CHECK(hid_close() == 0);
+    hid_shutdown();
 }
 
 static void test_tick_policy(void) {
@@ -2319,6 +2436,7 @@ int main(void) {
     test_descriptor_parse();
     test_auto_aux_layouts();
     test_auto_aux_additive();
+    test_t250_explicit_priority_over_auto_buttons();
     test_tick_policy();
     test_t250_reopen_preserves_hold();
     test_calibration();

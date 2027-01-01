@@ -40,7 +40,16 @@ class Checker:
             print(f"FAIL: {msg}", file=sys.stderr)
 
 
+_APP_PATH = ""
+_DATA_DIR: Path | None = None
+
+
 def run(cmd: list[str], cwd: Path, timeout: int = 180) -> subprocess.CompletedProcess:
+    # T-006: изолируем data-dir от общего каталога сборки. Иначе параллельные
+    # ctest-тесты (mt_app_e2e/drone-control) пишут build/control/*.json, а
+    # flight_log_e2e читает их между двумя прогонами snr -> csv repeat flake.
+    if _DATA_DIR is not None and cmd and cmd[0] == _APP_PATH and "--data-dir" not in cmd:
+        cmd = [cmd[0], "--data-dir", str(_DATA_DIR)] + cmd[1:]
     try:
         return subprocess.run(cmd, cwd=str(cwd), stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -301,11 +310,23 @@ def main() -> int:
     ap.add_argument("--fc-backend", choices=("betaflight",), default="betaflight")
     ap.add_argument("--compare-script", required=True)
     args = ap.parse_args()
+    global _APP_PATH, _DATA_DIR
     app = str(Path(args.app))
     work = Path(args.workdir)
     if work.exists():
         shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True, exist_ok=True)
+    # T-006: ресурсы приложения (presets/levels/assets) копируются в приватный
+    # data-dir теста; control/ там отсутствует и не разделяется с другими тестами.
+    app_dir = Path(app).resolve().parent
+    data_dir = work / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    for res in ("presets", "levels", "assets"):
+        src = app_dir / res
+        if src.is_dir():
+            shutil.copytree(src, data_dir / res)
+    _APP_PATH = app
+    _DATA_DIR = data_dir
     chk = Checker()
     backend = args.fc_backend
 
@@ -355,11 +376,17 @@ def main() -> int:
         sess2 = find_session(logroot2)
         _, _, rows2, raw2, _ = parse_csv(sess2 / "flight.csv")
         chk.check(len(rows) == len(rows2), f"csv repeat rows {len(rows)} vs {len(rows2)}")
-        same = all(
-            [raw[i][c] for c in COLS if c not in ("wall_time", "wall_ms")] ==
-            [raw2[i][c] for c in COLS if c not in ("wall_time", "wall_ms")]
-            for i in range(min(len(raw), len(raw2))))
-        chk.check(same, "csv repeat: deterministic columns differ (excluding wall_*)")
+        det_cols = [c for c in COLS if c not in ("wall_time", "wall_ms")]
+        diff_txt = ""
+        for i in range(min(len(raw), len(raw2))):
+            a = [raw[i][c] for c in det_cols]
+            b = [raw2[i][c] for c in det_cols]
+            if a != b:
+                diffs = [f"{c}:{x}!={y}" for c, x, y in zip(det_cols, a, b) if x != y]
+                diff_txt = f": row={i} {';'.join(diffs[:4])}"
+                break
+        chk.check(diff_txt == "",
+                  f"csv repeat: deterministic columns differ (excluding wall_*){diff_txt}")
 
     # 2b) T-158: полный газ (2000 мкс), нейтральные стики — устойчивость всех осей.
     #     До фикса demag-метрики ESC (V_bus - |E|) demag_cut давал пилу duty ~150 Гц,
@@ -579,8 +606,9 @@ def main() -> int:
     out_dir = app_dir / "output" / "logs"
     if out_dir.is_dir():
         shutil.rmtree(out_dir)
-    r = run([app, "--headless", "--scenario", "snr", "--frames", "320",
-             "--width", "320", "--height", "180", "--no-save", "--flight-log"],
+    r = run([app, "--data-dir", str(app_dir), "--headless", "--scenario", "snr",
+             "--frames", "320", "--width", "320", "--height", "180", "--no-save",
+             "--flight-log"],
             d, timeout=120)
     chk.check(r.returncode == 0, f"default path rc={r.returncode}")
     chk.check(out_dir.is_dir(), "default path: output/logs not created next to mt_app")
