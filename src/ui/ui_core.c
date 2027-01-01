@@ -316,8 +316,9 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
         return 2u;
     case UI_SCREEN_SETTINGS: {
         /* T-176: UI 7 строк (HUD в полёте), GFX 14 строк (HUD перенесён).
-         * T-186: DRONE/VTX 12 строк (добавлена «VTX SNR (дБ)», строка 11). */
-        static const uint8_t rows[UI_MAX_TABS] = {7u, 14u, 19u, 12u, 2u, 7u};
+         * T-186: DRONE/VTX 12 строк (добавлена «VTX SNR (дБ)», строка 11).
+         * T-252: UI 8 строк (добавлен «Прицел», строка 7). */
+        static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 12u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -330,7 +331,7 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
 }
 
 int ui_settings_row_count(int tab) {
-    static const uint8_t rows[UI_MAX_TABS] = {7u, 14u, 19u, 12u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 12u, 2u, 7u};
     if (tab < 0 || tab >= (int)UI_MAX_TABS)
         return rows[0];
     return rows[tab];

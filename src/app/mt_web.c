@@ -392,3 +392,19 @@ MT_WEB_EXPORT int mt_web_action_finish(int ok, const char *msg) {
 MT_WEB_EXPORT int mt_web_get_hid_info(mt_web_hid_info *out) {
     return map_rt_rc(mt_web_rt_hid_info(out));
 }
+
+MT_WEB_EXPORT int mt_web_get_gfx_info(mt_web_gfx_info *out) {
+    return map_rt_rc(mt_web_rt_gfx_info(out));
+}
+
+MT_WEB_EXPORT int mt_web_display_sync(int fullscreen_actual) {
+    return map_rt_rc(mt_web_rt_display_sync(fullscreen_actual));
+}
+
+MT_WEB_EXPORT int mt_web_set_loop_mode(int mode) {
+    return map_rt_rc(mt_web_rt_set_loop_mode(mode));
+}
+
+MT_WEB_EXPORT int mt_web_ui_flush_pointer(void) {
+    return map_rt_rc(mt_web_rt_ui_flush_pointer());
+}

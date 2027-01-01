@@ -108,6 +108,71 @@ static rr__post_controls g_post_controls = {
  * frame bit-for-bit. */
 static float g_post_lens_vignette_scale = 1.0f;
 
+/* T-252: прицел-крестик (по умолчанию ВЫКЛ; цвет — UI_COL_HI #d8f4ec). */
+static rr__crosshair_controls g_crosshair = {
+    (uint32_t)sizeof(rr__crosshair_controls),
+    (uint8_t)RR__CROSSHAIR_OFF,
+    { 0u, 0u, 0u },
+    0xFFECF4D8u
+};
+/* T-253: ограничивающий квадрат прицела имеет сторону
+ * 2*arm + 2*gap + t <= 2*24 + 2*10 + 2 = 70 px; статический буфер чтения
+ * пикселей без аллокаций в кадре (инвариант I4). */
+#define RR_CROSSHAIR_SQUARE_MAX 70u
+static uint8_t g_crosshair_read_px[RR_CROSSHAIR_SQUARE_MAX *
+                                   RR_CROSSHAIR_SQUARE_MAX * 4u];
+
+static void crosshair_set_defaults(rr__crosshair_controls* c) {
+    if (!c) return;
+    memset(c, 0, sizeof(*c));
+    c->struct_size = (uint32_t)sizeof(*c);
+    c->mode = (uint8_t)RR__CROSSHAIR_OFF;
+    c->color = 0xFFECF4D8u;
+}
+
+rr_status rr__core_crosshair_set(const rr__crosshair_controls* in) {
+    if (!in) {
+        rr__set_error("rr__core_crosshair_set: NULL controls");
+        return RR_ERR_INVALID;
+    }
+    if (in->struct_size != (uint32_t)sizeof(rr__crosshair_controls)) {
+        rr__set_error("rr__core_crosshair_set: bad struct_size %u (want %u)",
+                      (unsigned)in->struct_size,
+                      (unsigned)sizeof(rr__crosshair_controls));
+        return RR_ERR_INVALID;
+    }
+    if (in->mode >= (uint8_t)RR__CROSSHAIR_COUNT) {
+        rr__set_error("rr__core_crosshair_set: invalid mode %u", (unsigned)in->mode);
+        return RR_ERR_INVALID;
+    }
+    if (in->reserved[0] != 0u || in->reserved[1] != 0u || in->reserved[2] != 0u) {
+        rr__set_error("rr__core_crosshair_set: reserved bytes non-zero");
+        return RR_ERR_INVALID;
+    }
+    g_crosshair = *in;
+    g_crosshair.reserved[0] = 0u;
+    g_crosshair.reserved[1] = 0u;
+    g_crosshair.reserved[2] = 0u;
+    rr__clear_error();
+    return RR_OK;
+}
+
+rr_status rr__core_crosshair_get(rr__crosshair_controls* out) {
+    if (!out || out->struct_size != (uint32_t)sizeof(rr__crosshair_controls)) {
+        rr__set_error("rr__core_crosshair_get: invalid out/struct_size");
+        return RR_ERR_INVALID;
+    }
+    *out = g_crosshair;
+    out->struct_size = (uint32_t)sizeof(rr__crosshair_controls);
+    rr__clear_error();
+    return RR_OK;
+}
+
+void rr__core_crosshair_reset(void) {
+    crosshair_set_defaults(&g_crosshair);
+    rr__clear_error();
+}
+
 static void post_controls_set_defaults(rr__post_controls* c) {
     memset(c, 0, sizeof(*c));
     c->struct_size = (uint32_t)sizeof(*c);
@@ -3209,6 +3274,7 @@ static rr_status create_rt(uint32_t w, uint32_t h, rr_rt* out) {
 
 static void reset_state(uint32_t w, uint32_t h) {
     memset(g_roll_cache, 0, sizeof(g_roll_cache));
+    crosshair_set_defaults(&g_crosshair);
     g_gl.viewport(0, 0, (rr_gl_int)w, (rr_gl_int)h);
     g_gl.enable(RR_GL_DEPTH_TEST);
     g_gl.depth_func(RR_GL_LEQUAL);
@@ -3420,6 +3486,7 @@ void rr_shutdown(void) {
         osd_reset_state();
         post_controls_set_defaults(&g_post_controls);
         visibility_controls_set_defaults(&g_visibility_controls);
+        crosshair_set_defaults(&g_crosshair);
         g_post_legacy_final = 0;
         rr__clear_error();
         return;
@@ -3456,6 +3523,7 @@ void rr_shutdown(void) {
     g_dialect = RR_SHADER_GLSL120;
     post_controls_set_defaults(&g_post_controls);
     visibility_controls_set_defaults(&g_visibility_controls);
+    crosshair_set_defaults(&g_crosshair);
     g_post_legacy_final = 0;
     g_capture_valid = 0;
     g_capture_source_post = 0;
@@ -7150,6 +7218,156 @@ static rr_status frame_emit_ui(rr_frame_ctx* ctx, uint32_t vp_w,
     return RR_OK;
 }
 
+/* T-252/T-253: тонкий центр-экранный прицел-крестик. Рисуется после OSD/UI в
+ * целевом framebuffer (present_vp или внутренний RT), поэтому виден поверх
+ * HUD и не зависит от hud_scale/внутреннего масштаба. Геометрия — 4 тонких
+ * штриха с центральным зазором и 1 центр-пиксель (t=1 px до 1440p, 2 px на
+ * 4K), длина/зазор масштабируются от высоты кадра.
+ *
+ * T-253: режим ИНВЕРСИЯ больше не инвертирует каждый пиксель отдельно.
+ * Перед отрисовкой читается ограничивающий квадрат прицела (от cx0-gap-arm
+ * до cx0+t+gap+arm по обеим осям) из текущего целевого framebuffer, считается
+ * ОДИН средний RGB (детерминированное целочисленное округление half-up),
+ * инвертируется (255 - avg) и ВСЕ элементы прицела рисуются строго одним
+ * непрозрачным цветом (blend ONE/ZERO, alpha 1.0) — без попиксельной
+ * инверсии и вариаций цвета. glReadPixels имеет origin снизу-слева, а
+ * геометрия UI — сверху-слева: квадрат симметричен относительно центра, но
+ * при нечётной стороне GL-строка отличается на 1 px, поэтому координата
+ * читается как vp_y + (vp_h - (y0 + side)); область клампится по viewport,
+ * пустая выборка — безопасный ранний выход. */
+static rr_status frame_emit_crosshair(rr_frame_ctx* ctx, int32_t vp_x,
+                                      int32_t vp_y, uint32_t vp_w,
+                                      uint32_t vp_h) {
+    rr_ui_emit_state s;
+    rr_ui_stream b;
+    float col[4];
+    float rects[5][4];
+    uint32_t color = g_crosshair.color;
+    int t, arm, gap, cx0, cy0, nr, i;
+    rr_status st;
+    if (g_crosshair.mode == (uint8_t)RR__CROSSHAIR_OFF || vp_w == 0u || vp_h == 0u)
+        return RR_OK;
+    t = (vp_h >= 1800u) ? 2 : 1;
+    arm = (int)(((float)vp_h * 9.0f) / 720.0f + 0.5f);
+    if (arm < 4) arm = 4;
+    if (arm > 24) arm = 24;
+    gap = (int)(((float)vp_h * 4.0f) / 720.0f + 0.5f);
+    if (gap < 2) gap = 2;
+    if (gap > 10) gap = 10;
+    cx0 = ((int)vp_w - t) / 2;
+    if (cx0 < 0) cx0 = 0;
+    cy0 = ((int)vp_h - t) / 2;
+    if (cy0 < 0) cy0 = 0;
+    if (g_crosshair.mode == (uint8_t)RR__CROSSHAIR_INVERT) {
+        int x0 = cx0 - gap - arm;
+        int y0 = cy0 - gap - arm;
+        int side = 2 * arm + 2 * gap + t;
+        int lx0 = x0 < 0 ? 0 : x0;
+        int ly0 = y0 < 0 ? 0 : y0;
+        int lx1 = (x0 + side > (int)vp_w) ? (int)vp_w : x0 + side;
+        int ly1 = (y0 + side > (int)vp_h) ? (int)vp_h : y0 + side;
+        int gw, gh;
+        rr_gl_int gl_x, gl_y;
+        rr_gl_int prev_pack = 4;
+        uint64_t sum_r = 0u, sum_g = 0u, sum_b = 0u, n, avg_r, avg_g, avg_b;
+        uint32_t k;
+        uint8_t* px = g_crosshair_read_px;
+        if (side <= 0 || lx1 <= lx0 || ly1 <= ly0)
+            return RR_OK;
+        gw = lx1 - lx0;
+        gh = ly1 - ly0;
+        if ((uint32_t)gw > RR_CROSSHAIR_SQUARE_MAX ||
+            (uint32_t)gh > RR_CROSSHAIR_SQUARE_MAX)
+            return RR_OK;
+        gl_x = (rr_gl_int)vp_x + (rr_gl_int)lx0;
+        gl_y = (rr_gl_int)vp_y + (rr_gl_int)((int)vp_h - ly1);
+        if (g_gl.get_integer)
+            g_gl.get_integer(RR_GL_PACK_ALIGNMENT, &prev_pack);
+        g_gl.pixel_storei(RR_GL_PACK_ALIGNMENT, 1);
+        g_gl.read_pixels(gl_x, gl_y, (rr_gl_int)gw, (rr_gl_int)gh,
+                         RR_GL_RGBA, RR_GL_UNSIGNED_BYTE, px);
+        g_gl.pixel_storei(RR_GL_PACK_ALIGNMENT,
+                          prev_pack > 0 ? prev_pack : 4);
+        n = (uint64_t)gw * (uint64_t)gh;
+        for (k = 0u; k < (uint32_t)n; k++) {
+            sum_r += px[k * 4u + 0u];
+            sum_g += px[k * 4u + 1u];
+            sum_b += px[k * 4u + 2u];
+        }
+        /* Детерминированное округление half-up: (2*sum + n) / (2*n). */
+        avg_r = (2u * sum_r + n) / (2u * n);
+        avg_g = (2u * sum_g + n) / (2u * n);
+        avg_b = (2u * sum_b + n) / (2u * n);
+        if (avg_r > 255u) avg_r = 255u;
+        if (avg_g > 255u) avg_g = 255u;
+        if (avg_b > 255u) avg_b = 255u;
+        color = 0xFF000000u | ((uint32_t)(255u - avg_b) << 16) |
+                ((uint32_t)(255u - avg_g) << 8) | (uint32_t)(255u - avg_r);
+    }
+    memset(&s, 0, sizeof(s));
+    memset(&b, 0, sizeof(b));
+    s.ctx = ctx;
+    s.cur_variant = -1;
+    s.attr_mode = -1;
+    s.vw = (float)vp_w;
+    s.vh = (float)vp_h;
+    g_gl.enable(RR_GL_BLEND);
+    g_gl.disable(RR_GL_DEPTH_TEST);
+    g_gl.depth_mask(RR_GL_FALSE);
+    g_gl.disable(RR_GL_CULL_FACE);
+    ui_rgba(color, col);
+    if (g_crosshair.mode == (uint8_t)RR__CROSSHAIR_INVERT) {
+        /* T-253: непрозрачная заливка без смешивания с dst (alpha 1.0). */
+        g_gl.blend_func(RR_GL_ONE, RR_GL_ZERO);
+        g_gl.color_mask(RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE);
+    } else {
+        g_gl.blend_func(RR_GL_SRC_ALPHA, RR_GL_ONE_MINUS_SRC_ALPHA);
+    }
+    nr = 0;
+    /* left/right/top/bottom arms around the center gap. */
+    rects[nr][0] = (float)(cx0 - gap - arm);
+    rects[nr][1] = (float)cy0;
+    rects[nr][2] = (float)(cx0 - gap);
+    rects[nr][3] = (float)(cy0 + t);
+    nr++;
+    rects[nr][0] = (float)(cx0 + t + gap);
+    rects[nr][1] = (float)cy0;
+    rects[nr][2] = (float)(cx0 + t + gap + arm);
+    rects[nr][3] = (float)(cy0 + t);
+    nr++;
+    rects[nr][0] = (float)cx0;
+    rects[nr][1] = (float)(cy0 - gap - arm);
+    rects[nr][2] = (float)(cx0 + t);
+    rects[nr][3] = (float)(cy0 - gap);
+    nr++;
+    rects[nr][0] = (float)cx0;
+    rects[nr][1] = (float)(cy0 + t + gap);
+    rects[nr][2] = (float)(cx0 + t);
+    rects[nr][3] = (float)(cy0 + t + gap + arm);
+    nr++;
+    /* Center dot: 1 px makes aiming precise without blocking the view. */
+    rects[nr][0] = (float)cx0;
+    rects[nr][1] = (float)cy0;
+    rects[nr][2] = (float)(cx0 + t);
+    rects[nr][3] = (float)(cy0 + t);
+    nr++;
+    for (i = 0; i < nr; i++) {
+        st = ui_batch_quad(&s, &b, 0, 0u, rects[i][0], rects[i][1], rects[i][2],
+                           rects[i][3], 0.0f, 0.0f, 1.0f, 1.0f, col);
+        if (st != RR_OK) {
+            if (g_crosshair.mode == (uint8_t)RR__CROSSHAIR_INVERT)
+                g_gl.color_mask(RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE);
+            g_gl.blend_func(RR_GL_SRC_ALPHA, RR_GL_ONE_MINUS_SRC_ALPHA);
+            return st;
+        }
+    }
+    st = ui_batch_flush(&s, &b);
+    if (g_crosshair.mode == (uint8_t)RR__CROSSHAIR_INVERT)
+        g_gl.color_mask(RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE, RR_GL_TRUE);
+    g_gl.blend_func(RR_GL_SRC_ALPHA, RR_GL_ONE_MINUS_SRC_ALPHA);
+    return st;
+}
+
 static int frame_all_finite(const float* v, uint32_t count) {
     uint32_t i;
     for (i = 0u; i < count; i++) {
@@ -7690,6 +7908,29 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         }
         ui_drawn = 1;
         (void)ui_drawn;
+    }
+
+    /* T-252: прицел рисуется последним — поверх OSD и UI/HUD. */
+    if (g_crosshair.mode != (uint8_t)RR__CROSSHAIR_OFF) {
+        if (present_default) {
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+            g_gl.viewport((rr_gl_int)present_vp[0], (rr_gl_int)present_vp[1],
+                          (rr_gl_int)present_vp[2], (rr_gl_int)present_vp[3]);
+            st = frame_emit_crosshair(&ctx, (int32_t)present_vp[0],
+                                      (int32_t)present_vp[1], present_vp[2],
+                                      present_vp[3]);
+        } else {
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, g_rt.fbo.scene);
+            g_gl.viewport((rr_gl_int)vp[0], (rr_gl_int)vp[1],
+                          (rr_gl_int)vp[2], (rr_gl_int)vp[3]);
+            st = frame_emit_crosshair(&ctx, (int32_t)vp[0], (int32_t)vp[1],
+                                      vp[2], vp[3]);
+        }
+        if (st != RR_OK) {
+            frame_disable_all_attribs(&ctx);
+            g_gl.bind_framebuffer(RR_GL_FRAMEBUFFER, 0u);
+            return (mt_status)st;
+        }
     }
 
     if (post_enabled) {

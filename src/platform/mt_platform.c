@@ -1082,6 +1082,14 @@ void* mt__platform_gl_proc(const char* name) {
         return g_real_clear_depth ? adapterClearDepthPtr() : NULL;
     }
 #if defined(MT_PLAT_WEB)
+    /* T-250: WebGL1 не предоставляет glBlitFramebuffer (это WebGL2 /
+     * EXT_framebuffer_blit); Emscripten возвращает обёртку даже для WebGL1-
+     * контекста, вызов которой падает (GLctx.blitFramebuffer is not a function).
+     * Возвращаем NULL, чтобы rr_core выбирал штатный shader-путь без blit. */
+    if (strcmp(name, "glBlitFramebuffer") == 0 ||
+        strcmp(name, "glBlitFramebufferEXT") == 0) {
+        return NULL;
+    }
     /* WebGL1: statically linked GLES2 entry points; the two ABI adapters are
      * resolved before the generic lookup so rr_gl_api_load gets valid pointers. */
     {

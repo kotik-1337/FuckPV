@@ -1445,6 +1445,7 @@ static void RR_GL_APIENTRY mock_get_integer(rr_gl_enum pname, rr_gl_int* data) {
                 case RR_GL_MAX_VERTEX_UNIFORM_VECTORS: v = 128; break;
                 case RR_GL_MAX_FRAGMENT_UNIFORM_VECTORS: v = 64; break;
                 case RR_GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT: v = 16; break;
+                case RR_GL_PACK_ALIGNMENT: v = 4; break;
                 default:
                     mock_protocol_errors++;
                     v = 0;
@@ -9596,7 +9597,378 @@ static void test_no_post_no_blit_capture_t175fix(void) {
     rr__core_post_controls_reset();
 }
 
+/* T-253: inversion of the crosshair uses ONE color — the inverted average
+ * RGB of the crosshair bounding square read from the current target
+ * framebuffer (present/default or internal RT). No per-pixel inversion, no
+ * ONE_MINUS_DST_COLOR; OFF/UI never read pixels for the crosshair. */
+static void t253_expected_geom(int w, int h, int* out_t, int* out_arm,
+                               int* out_gap, int* out_cx0, int* out_cy0,
+                               int* out_x0, int* out_y0, int* out_side) {
+    int t = (h >= 1800) ? 2 : 1;
+    int arm = (int)(((float)h * 9.0f) / 720.0f + 0.5f);
+    int gap = (int)(((float)h * 4.0f) / 720.0f + 0.5f);
+    int cx0, cy0;
+    if (arm < 4) arm = 4;
+    if (arm > 24) arm = 24;
+    if (gap < 2) gap = 2;
+    if (gap > 10) gap = 10;
+    cx0 = (w - t) / 2;
+    if (cx0 < 0) cx0 = 0;
+    cy0 = (h - t) / 2;
+    if (cy0 < 0) cy0 = 0;
+    *out_t = t;
+    *out_arm = arm;
+    *out_gap = gap;
+    *out_cx0 = cx0;
+    *out_cy0 = cy0;
+    *out_x0 = cx0 - gap - arm;
+    *out_y0 = cy0 - gap - arm;
+    *out_side = 2 * arm + 2 * gap + t;
+}
+
+static void t253_pattern_pixel(int gx, int gy, unsigned char out[3]) {
+    out[0] = (unsigned char)((gx + 11) & 0xFF);
+    out[1] = (unsigned char)((gy + 29) & 0xFF);
+    out[2] = (unsigned char)((gx * 3 + gy * 5 + 7) & 0xFF);
+}
+
+static int t253_count_events(int kind, int a_match) {
+    int i;
+    int n = 0;
+    for (i = 0; i < mock_event_count; i++) {
+        if (mock_events[i].kind == kind && mock_events[i].a == a_match) n++;
+    }
+    return n;
+}
+
+static int t253_has_blend_pair(int sf, int df) {
+    int i;
+    for (i = 0; i < mock_event_count; i++) {
+        if (mock_events[i].kind == EV_BLEND_FUNC && mock_events[i].a == sf &&
+            mock_events[i].b == df)
+            return 1;
+    }
+    return 0;
+}
+
+static int t253_saw_one_minus_dst(void) {
+    int i;
+    for (i = 0; i < mock_event_count; i++) {
+        if (mock_events[i].kind == EV_BLEND_FUNC &&
+            (mock_events[i].a == (int)RR_GL_ONE_MINUS_DST_COLOR ||
+             mock_events[i].b == (int)RR_GL_ONE_MINUS_DST_COLOR))
+            return 1;
+    }
+    return 0;
+}
+
+static void t253_check_vertex_colors(const unsigned char exp[3],
+                                     const char* tag) {
+    char msg[192];
+    int v;
+    int uniform = 1;
+    int equal = 1;
+    float first[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    snprintf(msg, sizeof(msg), "%s: crosshair VBO has 20 vertices", tag);
+    CHECK(mock_cap_array_size == 20 * 9 * (int)sizeof(float), msg);
+    if (mock_cap_array_size != 20 * 9 * (int)sizeof(float)) return;
+    for (v = 0; v < 20; v++) {
+        size_t base = (size_t)v * 9u + 5u;
+        float r = ui_cap_f32(base + 0u);
+        float g = ui_cap_f32(base + 1u);
+        float b = ui_cap_f32(base + 2u);
+        float a = ui_cap_f32(base + 3u);
+        if (v == 0) {
+            first[0] = r;
+            first[1] = g;
+            first[2] = b;
+            first[3] = a;
+        } else if (!test_near_f(r, first[0]) || !test_near_f(g, first[1]) ||
+                   !test_near_f(b, first[2]) || !test_near_f(a, first[3])) {
+            uniform = 0;
+        }
+        if (!test_near_f(r, (float)exp[0] / 255.0f) ||
+            !test_near_f(g, (float)exp[1] / 255.0f) ||
+            !test_near_f(b, (float)exp[2] / 255.0f) ||
+            !test_near_f(a, 1.0f))
+            equal = 0;
+    }
+    snprintf(msg, sizeof(msg), "%s: all crosshair quads one identical color",
+             tag);
+    CHECK(uniform == 1, msg);
+    snprintf(msg, sizeof(msg),
+             "%s: crosshair color is inverted average RGB (%u,%u,%u)", tag,
+             (unsigned)exp[0], (unsigned)exp[1], (unsigned)exp[2]);
+    CHECK(equal == 1, msg);
+}
+
+static void t253_setup_case(int present, rr_level_gpu** out_lvl,
+                            uint32_t* out_id) {
+    rr_gl_api gl;
+    rr_config cfg;
+    ensure_clean();
+    rr__core_crosshair_reset();
+    rr__core_post_controls_reset();
+    rr__core_visibility_controls_reset();
+    rr__core_post_legacy_final_set(0);
+    gl = make_mock_gl();
+    if (present) gl.blit_framebuffer = mock_blit_framebuffer;
+    CHECK(rr__core_bind_gl(&gl) == RR_OK, "t253 bind");
+    reset_mock();
+    cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, 100, RR_SHADER_GLSL120);
+    CHECK(rr_init(&cfg) == (mt_status)RR_OK, "t253 init");
+    *out_lvl = test_load_level("tests/fixtures/rr_ref/synthetic_assets.mtlvl");
+    CHECK(*out_lvl != NULL, "t253 synthetic loaded");
+    *out_id = 0u;
+    if (!*out_lvl) return;
+    CHECK(rr_upload_level(*out_lvl) == (mt_status)RR_OK, "t253 upload");
+    *out_id = rr_level_id();
+}
+
+static void t253_teardown_case(rr_level_gpu* lvl) {
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "t253 unbind");
+    if (lvl) rr_level_free(lvl);
+    rr__core_crosshair_reset();
+    rr__core_post_controls_reset();
+}
+
+static void t253_run_invert_case(int idx, int present, const int vp[4]) {
+    rr_level_gpu* lvl = NULL;
+    uint32_t id = 0u;
+    rr_frame_desc fd;
+    rr__crosshair_controls cc;
+    int t, arm, gap, cx0, cy0, x0, y0, side;
+    int lx0, ly0, lx1, ly1, gw, gh;
+    int gl_x, gl_y;
+    int pack_params[8], pack_count = 0, ei;
+    uint64_t sr = 0u, sg = 0u, sb = 0u, n, ar, ag, ab;
+    unsigned char exp[3];
+    char tag[96];
+    int scene_fbo;
+    int r, c;
+
+    t253_setup_case(present, &lvl, &id);
+    if (!lvl) {
+        t253_teardown_case(NULL);
+        return;
+    }
+    memset(&cc, 0, sizeof(cc));
+    cc.struct_size = (uint32_t)sizeof(cc);
+    cc.mode = (uint8_t)RR__CROSSHAIR_INVERT;
+    cc.color = 0xFFECF4D8u;
+    snprintf(tag, sizeof(tag), "t253 case %d: set invert", idx);
+    CHECK(rr__core_crosshair_set(&cc) == RR_OK, tag);
+    test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_NO_POST);
+    if (vp[0] != 0 || vp[1] != 0 || vp[2] != 320 || vp[3] != 240) {
+        fd.viewport[0] = (uint32_t)vp[0];
+        fd.viewport[1] = (uint32_t)vp[1];
+        fd.viewport[2] = (uint32_t)vp[2];
+        fd.viewport[3] = (uint32_t)vp[3];
+    }
+    reset_event_log();
+    snprintf(tag, sizeof(tag), "t253 case %d: invert frame ok", idx);
+    CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, tag);
+    t253_expected_geom(vp[2], vp[3], &t, &arm, &gap, &cx0, &cy0, &x0, &y0,
+                       &side);
+    (void)t;
+    (void)arm;
+    (void)gap;
+    (void)cx0;
+    (void)cy0;
+    lx0 = x0 < 0 ? 0 : x0;
+    ly0 = y0 < 0 ? 0 : y0;
+    lx1 = (x0 + side > vp[2]) ? vp[2] : x0 + side;
+    ly1 = (y0 + side > vp[3]) ? vp[3] : y0 + side;
+    gw = lx1 - lx0;
+    gh = ly1 - ly0;
+    gl_x = vp[0] + lx0;
+    gl_y = vp[1] + (vp[3] - ly1);
+    snprintf(tag, sizeof(tag),
+             "t253 case %d: read_pixels once from exact bounding square", idx);
+    CHECK(mock_read_pixels_calls == 1 && mock_read_pixels_last_x == gl_x &&
+              mock_read_pixels_last_y == gl_y &&
+              mock_read_pixels_last_w == gw &&
+              mock_read_pixels_last_h == gh,
+          tag);
+    scene_fbo = (mock_draw_count > 0) ? mock_draws[0].fbo : -1;
+    if (present) {
+        snprintf(tag, sizeof(tag),
+                 "t253 case %d: present path reads/draws default FBO 0", idx);
+        CHECK(mock_read_pixels_fbo == 0 && mock_draw_count > 0 &&
+                  mock_draws[mock_draw_count - 1].fbo == 0,
+              tag);
+    } else {
+        snprintf(tag, sizeof(tag),
+                 "t253 case %d: RT path reads/draws internal scene FBO", idx);
+        CHECK(scene_fbo > 0 && mock_read_pixels_fbo == scene_fbo &&
+                  mock_draw_count > 0 &&
+                  mock_draws[mock_draw_count - 1].fbo == scene_fbo,
+              tag);
+    }
+    n = (uint64_t)gw * (uint64_t)gh;
+    for (r = 0; r < gh; r++) {
+        for (c = 0; c < gw; c++) {
+            unsigned char px[3];
+            t253_pattern_pixel(gl_x + c, gl_y + r, px);
+            sr += px[0];
+            sg += px[1];
+            sb += px[2];
+        }
+    }
+    ar = (2u * sr + n) / (2u * n);
+    ag = (2u * sg + n) / (2u * n);
+    ab = (2u * sb + n) / (2u * n);
+    exp[0] = (unsigned char)(255u - ar);
+    exp[1] = (unsigned char)(255u - ag);
+    exp[2] = (unsigned char)(255u - ab);
+    snprintf(tag, sizeof(tag), "t253 case %d invert", idx);
+    t253_check_vertex_colors(exp, tag);
+    CHECK(!t253_saw_one_minus_dst(),
+          "t253: invert never uses ONE_MINUS_DST_COLOR");
+    CHECK(t253_has_blend_pair((int)RR_GL_ONE, (int)RR_GL_ZERO),
+          "t253: invert draws opaque with blend ONE/ZERO");
+    CHECK(mock_blend_sf == (int)RR_GL_SRC_ALPHA &&
+              mock_blend_df == (int)RR_GL_ONE_MINUS_SRC_ALPHA,
+          "t253: blend func restored after invert");
+    CHECK(mock_cmask[0] == 1 && mock_cmask[1] == 1 &&
+              mock_cmask[2] == 1 && mock_cmask[3] == 1,
+          "t253: final color mask all channels true");
+    pack_count = 0;
+    for (ei = 0; ei < mock_event_count; ei++) {
+        if (mock_events[ei].kind == EV_PIXEL_STOREI &&
+            mock_events[ei].a == (int)RR_GL_PACK_ALIGNMENT && pack_count < 8)
+            pack_params[pack_count++] = mock_events[ei].b;
+    }
+    snprintf(tag, sizeof(tag),
+             "t253 case %d: PACK_ALIGNMENT=1 before read and restored", idx);
+    CHECK(pack_count == 2 && pack_params[0] == 1 && pack_params[1] == 4,
+          tag);
+    CHECK(t253_count_events(EV_GET_INTEGER, (int)RR_GL_PACK_ALIGNMENT) == 1,
+          "t253: previous PACK_ALIGNMENT queried once");
+    CHECK(mock_protocol_errors == 0, "t253: protocol errors clear");
+    t253_teardown_case(lvl);
+}
+
+static void test_t253_crosshair_invert_square(void) {
+    /* 0: present/default full, 1: internal RT full, 2: present sub-viewport,
+     * 3: internal RT tiny viewport (clamped square). */
+    static const int case_present[4] = {1, 0, 1, 0};
+    static const int case_vp[4][4] = {
+        {0, 0, 320, 240},
+        {0, 0, 320, 240},
+        {40, 20, 200, 160},
+        {0, 0, 8, 8}
+    };
+    int ci;
+    rr_level_gpu* lvl = NULL;
+    uint32_t id = 0u;
+
+    for (ci = 0; ci < 4; ci++)
+        t253_run_invert_case(ci, case_present[ci], case_vp[ci]);
+
+    t253_setup_case(0, &lvl, &id);
+    if (!lvl) {
+        t253_teardown_case(NULL);
+        return;
+    }
+
+    /* UI mode: no read_pixels, UI palette color, standard alpha blend. */
+    {
+        rr__crosshair_controls cc;
+        rr_frame_desc fd;
+        rr_stats st_ui;
+        unsigned char ui_exp[3] = { 0xD8u, 0xF4u, 0xECu };
+        memset(&cc, 0, sizeof(cc));
+        cc.struct_size = (uint32_t)sizeof(cc);
+        cc.mode = (uint8_t)RR__CROSSHAIR_UI;
+        cc.color = 0xFFECF4D8u;
+        CHECK(rr__core_crosshair_set(&cc) == RR_OK, "t253 UI set");
+        test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_NO_POST);
+        reset_event_log();
+        CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t253 UI frame");
+        fetch_stats(&st_ui);
+        CHECK(mock_read_pixels_calls == 0,
+              "t253: UI mode does not call read_pixels");
+        t253_check_vertex_colors(ui_exp, "t253 UI");
+        CHECK(!t253_saw_one_minus_dst(),
+              "t253: UI mode never uses ONE_MINUS_DST_COLOR");
+        CHECK(t253_count_events(EV_PIXEL_STOREI,
+                                (int)RR_GL_PACK_ALIGNMENT) == 0,
+              "t253: UI mode does not touch PACK_ALIGNMENT");
+        CHECK(mock_blend_sf == (int)RR_GL_SRC_ALPHA &&
+                  mock_blend_df == (int)RR_GL_ONE_MINUS_SRC_ALPHA,
+              "t253: UI mode blend func restored");
+        (void)st_ui;
+    }
+
+    /* OFF mode: no crosshair draw, no read_pixels, no PACK_ALIGNMENT. */
+    {
+        rr_frame_desc fd;
+        rr_stats st_off;
+        rr__core_crosshair_reset();
+        test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, RR_FLAG_NO_POST);
+        reset_event_log();
+        CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, "t253 OFF frame");
+        fetch_stats(&st_off);
+        CHECK(mock_read_pixels_calls == 0,
+              "t253: OFF mode does not call read_pixels");
+        CHECK(t253_count_events(EV_PIXEL_STOREI,
+                                (int)RR_GL_PACK_ALIGNMENT) == 0,
+              "t253: OFF mode does not touch PACK_ALIGNMENT");
+        CHECK(mock_cap_array_size == 0 && st_off.draw_calls == 3u,
+              "t253: OFF mode draws no crosshair");
+    }
+
+    rr_shutdown();
+    CHECK(rr__core_unbind_gl() == RR_OK, "t253 unbind");
+    if (lvl) rr_level_free(lvl);
+    rr__core_crosshair_reset();
+    rr__core_post_controls_reset();
+}
+
 #endif /* !__EMSCRIPTEN__ */
+
+static void test_t252_crosshair_controls(void) {
+    rr__crosshair_controls c, got;
+    memset(&c, 0, sizeof(c));
+    memset(&got, 0, sizeof(got));
+    c.struct_size = (uint32_t)sizeof(c);
+    c.mode = (uint8_t)RR__CROSSHAIR_OFF;
+    got.struct_size = (uint32_t)sizeof(got);
+    CHECK(rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_OFF,
+          "T-252: crosshair default OFF");
+    c.mode = (uint8_t)RR__CROSSHAIR_UI;
+    c.color = 0xFFECF4D8u;
+    CHECK(rr__core_crosshair_set(&c) == RR_OK &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_UI && got.color == 0xFFECF4D8u,
+          "T-252: crosshair UI set/get");
+    c.mode = (uint8_t)RR__CROSSHAIR_INVERT;
+    CHECK(rr__core_crosshair_set(&c) == RR_OK &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_INVERT,
+          "T-252: crosshair invert set/get");
+    CHECK(rr__core_crosshair_set(NULL) == RR_ERR_INVALID, "T-252: crosshair NULL rejected");
+    c.mode = 9u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID &&
+              rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_INVERT,
+          "T-252: invalid mode rejected, state kept");
+    c.mode = (uint8_t)RR__CROSSHAIR_UI;
+    c.struct_size = 4u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID,
+          "T-252: bad struct_size rejected");
+    c.struct_size = (uint32_t)sizeof(c);
+    c.reserved[1] = 1u;
+    CHECK(rr__core_crosshair_set(&c) == RR_ERR_INVALID,
+          "T-252: reserved bytes rejected");
+    rr__core_crosshair_reset();
+    CHECK(rr__core_crosshair_get(&got) == RR_OK &&
+              got.mode == (uint8_t)RR__CROSSHAIR_OFF,
+          "T-252: reset -> OFF");
+}
 
 int main(void) {
     test_draw_list_api();
@@ -9640,6 +10012,7 @@ int main(void) {
     test_no_post_present_t166();
     test_no_post_ui_scale_t170();
     test_no_post_no_blit_capture_t175fix();
+    test_t253_crosshair_invert_square();
 #else
     printf("level fixture tests skipped under Emscripten (no raw FS)\n");
 #endif
@@ -9682,6 +10055,7 @@ int main(void) {
      * test; keep them used under Emscripten -Wunused-but-set-global. */
     (void)mock_cap_array_size;
     (void)mock_cap_index_size;
+    test_t252_crosshair_controls();
     printf("checks=%d fails=%d\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

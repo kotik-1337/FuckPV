@@ -12,7 +12,9 @@
 #include "app_level_colliders.h"
 #include "app_rc_map.h"
 #include "app_ui_assets.h"
+#include "app_web_gfx.h"
 #include "app_web_storage.h"
+#include "camera/camera_profiles.h"
 #include "fc_sitl_ext.h"
 #include "mt_api/camera.h"
 #include "mt_api/core_math.h"
@@ -164,6 +166,18 @@ typedef struct {
     int action_pending;
     char action_error[200];
     ui_settings cur_ui;
+    /* T-250: настройки графики (паритет desktop app_sync_gfx_from_ui). */
+    ui_gfx_settings applied_gfx;
+    ui_gfx_settings attempted_gfx;
+    int gfx_have_applied;
+    int gfx_have_attempted;
+    app_web_gfx_plan gfx_plan;
+    int gfx_apply_rev;
+    int gfx_apply_error;
+    char gfx_last_error[192];
+    int gfx_osd_palette_state; /* -1 = не применено */
+    int fullscreen_actual;
+    int render_loop; /* 0=rAF(vsync), 1=timeout(vsync off), 2=hidden/paused */
 } mt_web_rt;
 
 static mt_web_rt g_rt;
@@ -182,6 +196,154 @@ static void rt_set_error(const char *fmt, ...) {
 
 const char *mt_web_rt_last_error(void) {
     return g_rt.error;
+}
+
+/* ----------------------- T-250: графика (паритет desktop) ----------------------- */
+
+static void rt_gfx_fail(const char *what, const char *detail) {
+    snprintf(g_rt.gfx_last_error, sizeof(g_rt.gfx_last_error), "%s: %s",
+             what ? what : "apply", (detail && detail[0]) ? detail : "failed");
+    g_rt.gfx_last_error[sizeof(g_rt.gfx_last_error) - 1u] = '\0';
+    g_rt.gfx_apply_error = 1;
+    rt_set_error("gfx %s", g_rt.gfx_last_error);
+}
+
+static int rt_gfx_equal(const ui_gfx_settings *a, const ui_gfx_settings *b) {
+    uint8_t i;
+    if (!a || !b)
+        return 0;
+    if (a->preset != b->preset || a->base_preset != b->base_preset ||
+        a->internal_scale_pct != b->internal_scale_pct || a->quality != b->quality ||
+        a->post_enabled != b->post_enabled || a->post_passes != b->post_passes ||
+        a->post_effects != b->post_effects ||
+        a->fx_profile_distortion != b->fx_profile_distortion || a->vis_mode != b->vis_mode ||
+        a->vis_contrast != b->vis_contrast || a->vis_presharp != b->vis_presharp ||
+        a->osd != b->osd || a->hud != b->hud ||
+        a->crosshair_mode != b->crosshair_mode || a->osd_readable != b->osd_readable ||
+        a->hud_scale_pct != b->hud_scale_pct || a->osd_alpha_pct != b->osd_alpha_pct ||
+        a->camera_profile != b->camera_profile || a->resolution_idx != b->resolution_idx ||
+        a->window_mode != b->window_mode || a->vsync != b->vsync ||
+        a->camera_fov_deg != b->camera_fov_deg || a->camera_tilt_deg != b->camera_tilt_deg)
+        return 0;
+    for (i = 0u; i < (uint8_t)UI_GFX_FX_PCT_COUNT; i++) {
+        if (a->fx_pct[i] != b->fx_pct[i])
+            return 0;
+    }
+    return 1;
+}
+
+/* Применить план к render_retro/камере/OSD. Возвращает 1 при успехе; при
+ * отказе graphics_apply (например, RT выше лимита GPU) состояние рендера не
+ * меняется (rr_core сохраняет предыдущие валидные значения), ошибка — в
+ * gfx_last_error/mt_web_rt_last_error. */
+static int rt_apply_gfx_plan(const app_web_gfx_plan *plan, int force) {
+    rr__post_controls pc;
+    rr__visibility_controls vc;
+    mt_lens_desc lens_tmp;
+    char lerr[128];
+    rr_status rst;
+    if (!plan || !g_rt.gl_ready)
+        return 0;
+    /* Камера: профиль 0..4 (те же id, что desktop) + mt_lens_solve (fill уже
+     * вызывает solve; повторный вызов проверяет валидность линзы). */
+    memset(&lens_tmp, 0, sizeof(lens_tmp));
+    lerr[0] = '\0';
+    if (mt_cam_profile_fill((mt_cam_profile_id)plan->camera_profile_id, &lens_tmp) != MT_OK ||
+        mt_lens_solve(&lens_tmp, lerr, sizeof(lerr)) != MT_OK) {
+        rt_gfx_fail("camera_profile", lerr[0] ? lerr : "mt_cam_profile_fill failed");
+        return 0;
+    }
+    memset(&pc, 0, sizeof(pc));
+    pc.struct_size = (uint32_t)sizeof(pc);
+    memset(&vc, 0, sizeof(vc));
+    vc.struct_size = (uint32_t)sizeof(vc);
+    if (plan->post_enabled && (plan->post_passes & (int32_t)RR__POST_PASS_ALL) != 0) {
+        pc.enabled = 1u;
+        pc.passes = (uint32_t)plan->post_passes;
+        pc.effects = (uint32_t)plan->post_effects;
+        vc.enabled = plan->vis_enabled ? 1u : 0u;
+        vc.contrast_strength = plan->vis_contrast;
+        vc.presharp_strength = plan->vis_presharp;
+    } else {
+        /* T-250 WebGL1: NO_POST без glBlitFramebuffer не выводит сцену в
+         * default framebuffer (frame_present_no_post возвращает OK без draw).
+         * Для паритета с desktop («пост выкл» = без эффектов, сцена видна)
+         * выводим сцену identity-проходом grade без эффектов; visibility при
+         * выключенном мастере поста отключён (как в rr_core desktop). */
+        pc.enabled = 1u;
+        pc.passes = (uint32_t)RR__POST_PASS_GRADE;
+        pc.effects = 0u;
+        vc.enabled = 0u;
+        vc.contrast_strength = 0.0f;
+        vc.presharp_strength = 0.0f;
+    }
+    /* Сначала quality/scale: при ошибке (нет памяти/RT слишком велик) не
+     * трогаем остальные параметры и оставляем предыдущее валидное состояние. */
+    rst = rr__core_graphics_apply(RR_QUALITY_HIGH, (int32_t)plan->internal_scale_pct);
+    if (rst != RR_OK) {
+        rt_gfx_fail("graphics_apply", rr_last_error());
+        return 0;
+    }
+    g_rt.lens = lens_tmp;
+    g_rt.rig.tilt_deg = (float)plan->camera_tilt_deg;
+    g_rt.vl_cfg.feature_mask = mt_post_feature_mask(MT_POST_HIGH);
+    rr__core_post_lens_vignette_scale_set(plan->lens_vignette_scale);
+    rst = rr__core_post_controls_set(&pc);
+    if (rst != RR_OK) {
+        rt_gfx_fail("post_controls", rr_last_error());
+        return 0;
+    }
+    rst = rr__core_visibility_controls_set(&vc);
+    if (rst != RR_OK) {
+        rt_gfx_fail("visibility_controls", rr_last_error());
+        return 0;
+    }
+    rr_osd_set_enabled(plan->osd ? 1u : 0u);
+    if (force || g_rt.gfx_osd_palette_state != (int)plan->osd_alpha_pct) {
+        rr_osd_set_palette(plan->osd_palette[0], plan->osd_palette[1], plan->osd_palette[2]);
+        g_rt.gfx_osd_palette_state = (int)plan->osd_alpha_pct;
+    }
+    {
+        rr__crosshair_controls cc;
+        memset(&cc, 0, sizeof(cc));
+        cc.struct_size = (uint32_t)sizeof(cc);
+        cc.mode = plan->crosshair_mode;
+        cc.color = plan->crosshair_color;
+        rst = rr__core_crosshair_set(&cc);
+        if (rst != RR_OK) {
+            rt_gfx_fail("crosshair", rr_last_error());
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Живое применение ui_gfx_settings по образцу desktop app_sync_gfx_from_ui:
+ * сравнение снимка UI с применённым, применение только при изменении. */
+static void rt_sync_gfx_from_ui(void) {
+    ui_gfx_settings g;
+    app_web_gfx_plan plan;
+    if (!g_rt.ui || !g_rt.ui_ready || !g_rt.gl_ready)
+        return;
+    ui_gfx_get(g_rt.ui, &g);
+    if (g_rt.gfx_have_applied && rt_gfx_equal(&g, &g_rt.applied_gfx))
+        return;
+    if (g_rt.gfx_apply_error && g_rt.gfx_have_attempted &&
+        rt_gfx_equal(&g, &g_rt.attempted_gfx))
+        return; /* не повторять отклонённую попытку каждый кадр */
+    g_rt.attempted_gfx = g;
+    g_rt.gfx_have_attempted = 1;
+    app_web_gfx_build_plan(&g, &plan);
+    if (!rt_apply_gfx_plan(&plan, !g_rt.gfx_have_applied)) {
+        g_rt.gfx_apply_rev++;
+        return;
+    }
+    g_rt.applied_gfx = g;
+    g_rt.gfx_plan = plan;
+    g_rt.gfx_have_applied = 1;
+    g_rt.gfx_apply_error = 0;
+    g_rt.gfx_last_error[0] = '\0';
+    g_rt.gfx_apply_rev++;
 }
 
 /* ------------------------------ JS bridge ------------------------------ */
@@ -864,6 +1026,7 @@ int mt_web_rt_init(int width, int height, int quality_low) {
     g_rt.storage_bound = 1;
     g_rt.window_focus = 1;
     g_rt.font_rev = 0xFFFFFFFFu;
+    g_rt.gfx_osd_palette_state = -1;
     rt_catalog_defaults();
     if (mt_platform_init() != 0) {
         rt_set_error("mt_platform_init failed");
@@ -907,15 +1070,16 @@ int mt_web_rt_init(int width, int height, int quality_low) {
     rc.struct_size = (uint32_t)sizeof(rc);
     rc.window = g_rt.win;
     rc.gl = g_rt.gl;
+    (void)quality_low;
 #if defined(__EMSCRIPTEN__)
     rc.dialect = RR_SHADER_ES100;
-    rc.quality = quality_low ? RR_QUALITY_LOW : RR_QUALITY_MEDIUM;
-    rc.internal_scale_pct = 75;
 #else
     rc.dialect = RR_SHADER_GLSL120;
-    rc.quality = RR_QUALITY_MEDIUM;
-    rc.internal_scale_pct = 100;
 #endif
+    /* T-250: стартовые значения до применения сохранённых/дефолтных настроек
+     * из UI (desktop всегда работает с HIGH; scale задаёт пресет). */
+    rc.quality = RR_QUALITY_HIGH;
+    rc.internal_scale_pct = 100;
     rc.flags = 0u;
     rc.width = w;
     rc.height = h;
@@ -947,6 +1111,9 @@ int mt_web_rt_init(int width, int height, int quality_low) {
     mt_vl_state_init(&g_rt.vl_state);
     mt_vl_home_default(&g_rt.home);
     mt_default_desc(&g_rt.desc);
+    /* T-250: применить сохранённые/дефолтные настройки графики сразу после
+     * загрузки storage и создания UI (quality/scale/пост/visibility/камера/OSD). */
+    rt_sync_gfx_from_ui();
     g_rt.initialized = 1;
     return MT_WEB_RT_OK;
 }
@@ -1859,11 +2026,19 @@ int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
         !mt_is_finite(yaw_deg) || !mt_is_finite(pitch_deg) ||
         !mt_is_finite(fov_deg) || !(fov_deg > 1.0f && fov_deg < 179.0f))
         return MT_WEB_RT_ERR_INVALID;
-    /* mt_test_frames рендерит MEDIUM/100 % с полным постом по умолчанию. */
+    /* T-250: clean-состояние mt_test_frames (MEDIUM/100 %, полный пост,
+     * visibility off, lens vignette 1.0) независимо от живых настроек UI;
+     * живые настройки восстанавливаются после рендера. */
+    rr__core_post_controls_reset();
+    rr__core_visibility_controls_reset();
+    rr__core_post_lens_vignette_scale_set(1.0f);
+    rr__core_crosshair_reset();
     {
         rr_status rst = rr__core_graphics_apply(RR_QUALITY_MEDIUM, 100);
         if (rst != RR_OK) {
             rt_set_error("parity graphics_apply: %s", rr_last_error());
+            if (g_rt.gfx_have_applied)
+                (void)rt_apply_gfx_plan(&g_rt.gfx_plan, 1);
             return MT_WEB_RT_ERR_GL;
         }
     }
@@ -1967,6 +2142,9 @@ int mt_web_rt_parity_render_cam(float x, float y, float z, float yaw_deg,
     fd.roll_shift_y = 0.0f;
     fd.flags = RR_FLAG_CAPTURE;
     st = rr_render_frame(&fd);
+    /* Восстановить живые настройки графики (паритет с UI/полётом). */
+    if (g_rt.gfx_have_applied)
+        (void)rt_apply_gfx_plan(&g_rt.gfx_plan, 1);
     if (st != MT_OK) {
         rt_set_error("parity rr_render_frame: %s", rr_last_error());
         return MT_WEB_RT_ERR_RENDER;
@@ -1991,6 +2169,8 @@ int mt_web_rt_ui_key(int key, int pressed, int repeat) {
     rt_poll_ui_events();
     rt_process_ui_requests();
     rt_poll_ui_events();
+    /* T-250: live-применение изменений графики из UI (в т.ч. до следующего кадра). */
+    rt_sync_gfx_from_ui();
     return MT_WEB_RT_OK;
 }
 
@@ -2127,6 +2307,37 @@ static void rt_collect_hid_sample(mt_input_sample *out) {
     }
 }
 
+static void rt_drain_ptr_events(void) {
+    while (g_rt.ptr_ev_head != g_rt.ptr_ev_tail) {
+        mt_web_ptr_event *e = &g_rt.ptr_events[g_rt.ptr_ev_head];
+        ui_pointer p;
+        memset(&p, 0, sizeof(p));
+        p.tick = (mt_tick_t)g_rt.tick;
+        /* T-250: raw canvas px; ui_pointer_process maps to virtual 1280x720. */
+        p.x_px = e->x;
+        p.y_px = e->y;
+        p.buttons = (uint8_t)(e->buttons & 7);
+        p.wheel = (int8_t)(e->wheel > 0 ? 1 : (e->wheel < 0 ? -1 : 0));
+        p.connected = (uint8_t)(e->connected ? 1u : 0u);
+        ui_pointer_input(g_rt.ui, &g_rt.uist, &p, (mt_tick_t)g_rt.tick);
+        g_rt.ptr_ev_head = (g_rt.ptr_ev_head + 1) % MT_WEB_PTR_EVENTS;
+    }
+}
+
+/* T-250: немедленная обработка очереди указателя из JS-обработчика жеста
+ * (pointerdown/pointerup): UI меняет window_mode, а Fullscreen API вызывается
+ * синхронно в пределах user activation. */
+int mt_web_rt_ui_flush_pointer(void) {
+    if (!g_rt.ui || !g_rt.ui_ready)
+        return MT_WEB_RT_ERR_STATE;
+    rt_drain_ptr_events();
+    rt_poll_ui_events();
+    rt_process_ui_requests();
+    rt_poll_ui_events();
+    rt_sync_gfx_from_ui();
+    return MT_WEB_RT_OK;
+}
+
 static int rt_build_ui(int width, int height, int *ui_present) {
     ui_frame_in fin;
     ui_input_frame in;
@@ -2142,20 +2353,7 @@ static int rt_build_ui(int width, int height, int *ui_present) {
             ui_hid_device_name_set(g_rt.ui, di.product);
     }
     /* T-250: очередь событий указателя проигрывается до ui_update (клик не теряется). */
-    while (g_rt.ptr_ev_head != g_rt.ptr_ev_tail) {
-        mt_web_ptr_event *e = &g_rt.ptr_events[g_rt.ptr_ev_head];
-        ui_pointer p;
-        memset(&p, 0, sizeof(p));
-        p.tick = (mt_tick_t)g_rt.tick;
-        /* T-250: raw canvas px; ui_pointer_process maps to virtual 1280x720. */
-        p.x_px = e->x;
-        p.y_px = e->y;
-        p.buttons = (uint8_t)(e->buttons & 7);
-        p.wheel = (int8_t)(e->wheel > 0 ? 1 : (e->wheel < 0 ? -1 : 0));
-        p.connected = (uint8_t)(e->connected ? 1u : 0u);
-        ui_pointer_input(g_rt.ui, &g_rt.uist, &p, (mt_tick_t)g_rt.tick);
-        g_rt.ptr_ev_head = (g_rt.ptr_ev_head + 1) % MT_WEB_PTR_EVENTS;
-    }
+    rt_drain_ptr_events();
     memset(&pin, 0, sizeof(pin));
     pin.tick = (mt_tick_t)g_rt.tick;
     if (g_rt.pointer.connected) {
@@ -2192,8 +2390,12 @@ static int rt_build_ui(int width, int height, int *ui_present) {
     fin.cells_series = g_rt.desc.powertrain.battery.cells_series;
     fin.units_aviation = g_rt.cur_ui.units;
     fin.flags = 0u;
-    if (g_rt.storage.gfx.osd && !(g_rt.uist.flags & UI_STATE_FLAG_OSD_HIDDEN))
-        fin.flags |= (uint8_t)UI_FRAME_OSD_VISIBLE;
+    {
+        ui_gfx_settings live_gfx;
+        ui_gfx_get(g_rt.ui, &live_gfx);
+        if (live_gfx.osd && !(g_rt.uist.flags & UI_STATE_FLAG_OSD_HIDDEN))
+            fin.flags |= (uint8_t)UI_FRAME_OSD_VISIBLE;
+    }
     if (g_rt.uist.flags & UI_STATE_FLAG_SHOW_HINTS)
         fin.flags |= (uint8_t)UI_FRAME_DRAW_HINTS;
     fin.perf_fps = g_rt.fps_est ? g_rt.fps_est : 60u;
@@ -2237,6 +2439,7 @@ int mt_web_rt_frame(float dt_s) {
     const fc_osd_frame *ofr;
     int osd_visible;
     ui_gfx_settings gfx;
+    ui_gfx_settings live_gfx;
     if (!g_rt.initialized || !g_rt.started)
         return MT_WEB_RT_ERR_STATE;
     if (!(dt_s > 0.0f) || dt_s > 0.25f)
@@ -2254,11 +2457,11 @@ int mt_web_rt_frame(float dt_s) {
     if (g_rt.ui && g_rt.ui_ready)
         ui_settings_get(g_rt.ui, &g_rt.cur_ui);
     if (g_rt.ui && g_rt.ui_ready)
-        ui_gfx_get(g_rt.ui, &gfx);
+        ui_gfx_get(g_rt.ui, &live_gfx);
     else
-        ui_gfx_defaults(&gfx);
+        ui_gfx_defaults(&live_gfx);
     if (g_rt.storage_bound) {
-        g_rt.storage.gfx = gfx;
+        g_rt.storage.gfx = live_gfx;
     }
     if (g_rt.hid_ready)
         rt_refresh_hid(0);
@@ -2299,7 +2502,12 @@ int mt_web_rt_frame(float dt_s) {
     }
     if (!rt_build_ui(g_rt.width, g_rt.height, &ui_present))
         return MT_WEB_RT_ERR_RENDER;
-    if (g_rt.ui && g_rt.ui_ready)
+    /* T-250: после ui_update применить изменения графики (клики/события) и
+     * использовать применённый снимок для рендера кадра. */
+    rt_sync_gfx_from_ui();
+    if (g_rt.gfx_have_applied)
+        gfx = g_rt.applied_gfx;
+    else if (g_rt.ui && g_rt.ui_ready)
         ui_gfx_get(g_rt.ui, &gfx);
     else
         ui_gfx_defaults(&gfx);
@@ -2310,6 +2518,8 @@ int mt_web_rt_frame(float dt_s) {
     if (in_menu) {
         memset(&fd, 0, sizeof(fd));
         fd.struct_size = (uint32_t)sizeof(fd);
+        if (g_rt.gfx_have_applied ? g_rt.gfx_plan.vsync : gfx.vsync)
+            fd.flags |= RR_FLAG_VSYNC;
         if (ui_present)
             fd.flags |= RR_FLAG_UI;
         if (rr_render_ui_only(&fd) != (mt_status)RR_OK) {
@@ -2328,16 +2538,33 @@ int mt_web_rt_frame(float dt_s) {
     vin.blades = 3;
     vin.contact_flags = g_rt.st.contact_flags;
     vin.armed = (g_rt.fcout.status_flags & FC_STATUS_ARMED) ? 1u : 0u;
-    if (gfx.camera_tilt_deg <= 60u)
+    if (g_rt.gfx_have_applied) {
+        g_rt.rig.tilt_deg = (float)g_rt.gfx_plan.camera_tilt_deg;
+    } else if (gfx.camera_tilt_deg <= 60u) {
         g_rt.rig.tilt_deg = (float)gfx.camera_tilt_deg;
+    }
     mt_cam_vib_step(&g_rt.vib, &vin, dt_s);
     mt_cam_build_view(&camv, &g_rt.lens, &g_rt.rig, &g_rt.st.pose,
                       &g_rt.st.pose.ang_vel, &g_rt.vib, 60.0f, g_rt.width, g_rt.height);
-    if (gfx.camera_fov_deg >= UI_GFX_CAM_FOV_MIN && gfx.camera_fov_deg <= UI_GFX_CAM_FOV_MAX)
+    if (g_rt.gfx_have_applied) {
+        camv.hfov_deg = (float)g_rt.gfx_plan.camera_fov_deg;
+    } else if (gfx.camera_fov_deg >= UI_GFX_CAM_FOV_MIN &&
+               gfx.camera_fov_deg <= UI_GFX_CAM_FOV_MAX) {
         camv.hfov_deg = (float)gfx.camera_fov_deg;
+    }
     memset(&g_rt.vl_frame, 0, sizeof(g_rt.vl_frame));
     (void)mt_vl_update(&g_rt.vl_state, &g_rt.vl_cfg, &g_rt.home, &g_rt.st, g_rt.level,
                        g_rt.sim_time_s, dt_s, &g_rt.vl_frame);
+    /* T-250: силы пост-эффектов из gfx.fx_pct (motion blur / rolling shutter /
+     * шум / виньетка и т.д.) применяются к аналогу и motion-векторам так же,
+     * как desktop mt_app (T-240). */
+    {
+        const uint16_t *fx_pct = g_rt.gfx_have_applied ? g_rt.applied_gfx.fx_pct : gfx.fx_pct;
+        mt_vl_post_strength ps;
+        mt_vl_post_strength_from_gfx(&ps, fx_pct);
+        mt_vl_apply_post_strength(&g_rt.vl_frame.analog, &ps, &camv.motion_x, &camv.motion_y,
+                                  &camv.roll_shear, &camv.roll_shift_y);
+    }
     ofr = g_rt.fc ? fc_osd_get(g_rt.fc) : NULL;
     osd_visible = (ofr && g_rt.font_loaded && gfx.osd &&
                    !(g_rt.uist.flags & UI_STATE_FLAG_OSD_HIDDEN))
@@ -2359,6 +2586,8 @@ int mt_web_rt_frame(float dt_s) {
         fd.flags |= RR_FLAG_OSD;
     if (fd.osd && gfx.osd_readable)
         fd.flags |= RR_FLAG_OSD_READABLE;
+    if (g_rt.gfx_have_applied ? g_rt.gfx_plan.vsync : gfx.vsync)
+        fd.flags |= RR_FLAG_VSYNC;
     if (ui_present)
         fd.flags |= RR_FLAG_UI;
     fd.analog = &g_rt.vl_frame.analog;
@@ -2418,6 +2647,8 @@ int mt_web_rt_settings_load(void) {
         ui_flight_log_set(g_rt.ui, g_rt.storage.flight_log);
         ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
         ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+        /* T-250: повторный вызов загрузки настроек из JS — применить gfx сразу. */
+        rt_sync_gfx_from_ui();
     }
     if (g_rt.storage.have_hid && g_rt.hid_ready) {
         hid_profile hp = g_rt.storage.hid;
@@ -2445,6 +2676,95 @@ int mt_web_rt_settings_save(void) {
         rt_set_error("storage save: %s", err);
         return MT_WEB_RT_ERR_STORAGE;
     }
+    return MT_WEB_RT_OK;
+}
+
+/* T-250: диагностика применённого графического состояния для JS/e2e. */
+int mt_web_rt_gfx_info(struct mt_web_gfx_info *out) {
+    ui_gfx_settings defaults_g;
+    app_web_gfx_plan plan;
+    const ui_gfx_settings *src;
+    if (!out || out->struct_size != (uint32_t)sizeof(*out))
+        return MT_WEB_RT_ERR_INVALID;
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    memset(out, 0, sizeof(*out));
+    out->struct_size = (uint32_t)sizeof(*out);
+    if (!g_rt.gfx_have_applied) {
+        ui_gfx_defaults(&defaults_g);
+        app_web_gfx_build_plan(&defaults_g, &plan);
+        src = &defaults_g;
+    } else {
+        src = &g_rt.applied_gfx;
+        plan = g_rt.gfx_plan;
+    }
+    out->preset = (int32_t)src->preset;
+    out->base_preset = (int32_t)src->base_preset;
+    out->internal_scale_pct = (int32_t)plan.internal_scale_pct;
+    out->quality = 2; /* legacy quality всегда HIGH */
+    out->post_enabled = plan.post_enabled;
+    out->post_passes = plan.post_passes;
+    out->post_effects = plan.post_effects;
+    out->vis_mode = (int32_t)plan.vis_mode;
+    out->camera_profile = (int32_t)plan.camera_profile;
+    out->camera_fov_deg = (int32_t)plan.camera_fov_deg;
+    out->camera_tilt_deg = (int32_t)plan.camera_tilt_deg;
+    out->osd = plan.osd ? 1 : 0;
+    out->osd_readable = plan.osd_readable ? 1 : 0;
+    out->osd_alpha_pct = (int32_t)plan.osd_alpha_pct;
+    out->hud = plan.hud ? 1 : 0;
+    out->hud_scale_pct = (int32_t)plan.hud_scale_pct;
+    out->crosshair_mode = (int32_t)plan.crosshair_mode;
+    out->resolution_idx = (int32_t)plan.resolution_idx;
+    out->window_mode = (int32_t)plan.window_mode;
+    out->vsync = (int32_t)plan.vsync;
+    out->runtime_w = g_rt.width;
+    out->runtime_h = g_rt.height;
+    out->fullscreen_actual = g_rt.fullscreen_actual;
+    out->render_loop = g_rt.render_loop;
+    out->apply_rev = g_rt.gfx_apply_rev;
+    out->apply_error = g_rt.gfx_apply_error;
+    {
+        int i;
+        for (i = 0; i < (int)UI_GFX_FX_PCT_COUNT; i++)
+            out->fx_pct[i] = (int32_t)src->fx_pct[i];
+    }
+    out->vis_contrast = plan.vis_contrast;
+    out->vis_presharp = plan.vis_presharp;
+    out->lens_vignette_scale = plan.lens_vignette_scale;
+    rt_copy_str(out->last_error, sizeof(out->last_error),
+                g_rt.gfx_last_error[0] ? g_rt.gfx_last_error : g_rt.error);
+    return MT_WEB_RT_OK;
+}
+
+/* T-250: синхронизация фактического состояния Fullscreen API с настройками UI.
+ * Выход из полноэкранного режима (Esc/exitFullscreen) при window_mode=2
+ * возвращает window_mode=0 в UI и сохраняет настройки (desktop-паритет). */
+int mt_web_rt_display_sync(int fullscreen_actual) {
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    g_rt.fullscreen_actual = fullscreen_actual ? 1 : 0;
+    if (!g_rt.fullscreen_actual && g_rt.ui && g_rt.ui_ready) {
+        ui_gfx_settings g;
+        ui_gfx_get(g_rt.ui, &g);
+        if (g.window_mode == 2u) {
+            g.window_mode = 0u;
+            ui_gfx_set(g_rt.ui, &g);
+            if (g_rt.storage_bound)
+                g_rt.storage.gfx = g;
+            (void)mt_web_rt_settings_save();
+            rt_sync_gfx_from_ui();
+        }
+    }
+    return MT_WEB_RT_OK;
+}
+
+/* T-250: JS сообщает фактический цикл кадров (0=rAF/vsync, 1=timeout/vsync off,
+ * 2=hidden/paused) для статуса/диагностики. */
+int mt_web_rt_set_loop_mode(int mode) {
+    if (mode < 0 || mode > 2)
+        return MT_WEB_RT_ERR_INVALID;
+    g_rt.render_loop = mode;
     return MT_WEB_RT_OK;
 }
 

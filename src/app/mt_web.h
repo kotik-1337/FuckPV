@@ -114,6 +114,30 @@ typedef struct mt_web_hid_info {
     uint16_t fc_rc_us[16];
 } mt_web_hid_info;
 
+/* T-250: диагностика применённых настроек графики/дисплея (паритет desktop). */
+typedef struct mt_web_gfx_info {
+    uint32_t struct_size;
+    int32_t preset, base_preset;
+    int32_t internal_scale_pct, quality;
+    int32_t post_enabled, post_passes, post_effects;
+    int32_t vis_mode;
+    int32_t camera_profile, camera_fov_deg, camera_tilt_deg;
+    int32_t osd, osd_readable, osd_alpha_pct, hud, hud_scale_pct;
+    int32_t resolution_idx, window_mode, vsync;
+    int32_t runtime_w, runtime_h;
+    int32_t fullscreen_actual;
+    int32_t render_loop; /* 0=rAF (vsync), 1=timeout (vsync off), 2=hidden/paused */
+    int32_t apply_rev;
+    int32_t apply_error;
+    /* T-250: силы эффектов 0..300 % (UI_GFX_FX_*_IDX), включая motion blur и
+     * rolling shutter — для проверки, что web-путь их не теряет. */
+    int32_t fx_pct[15];
+    float vis_contrast, vis_presharp;
+    float lens_vignette_scale;
+    int32_t crosshair_mode; /* T-252: UI_GFX_CROSSHAIR_* (0/1/2) */
+    char last_error[192];
+} mt_web_gfx_info;
+
 /* Сброс состояния/выгрузка уровня; идемпотентно. Возвращает MT_WEB_OK. */
 int mt_web_init(void);
 
@@ -183,6 +207,11 @@ int mt_web_get_ui_info(mt_web_ui_info *out);
 int mt_web_get_action(mt_web_action *out);
 int mt_web_action_finish(int ok, const char *msg);
 int mt_web_get_hid_info(mt_web_hid_info *out);
+/* T-250: графика/дисплей — диагностика и синхронизация fullscreen/цикла. */
+int mt_web_get_gfx_info(mt_web_gfx_info *out);
+int mt_web_display_sync(int fullscreen_actual);
+int mt_web_set_loop_mode(int mode);
+int mt_web_ui_flush_pointer(void);
 
 #ifdef __cplusplus
 }

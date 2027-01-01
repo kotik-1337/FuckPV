@@ -3138,6 +3138,39 @@
 - next: запустить T-223 после обновления worktree на актуальный `main`; дождаться T-250 и принять; дальнейшие задачи по указанию PO
 - refs: T-222; PR #266; `c6c910b`; `ba26590`; T-251; PR #267; `1c7b346`; `274989a`; T-223; T-224; T-225; L-300
 
+## L-302 — 2026-12-31 — T-250: паритет настроек графики WASM с desktop
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент Dev-I/Dev-D/Dev-E (worktree `C:\Temp\fpv-wt-web-gfx`, ветка `fix/T-250-web-graphics-parity`)
+- task: по требованию PO сделать в WASM рабочими все настройки графики (как в desktop), включая оконный и полноэкранный режим; паритет desktop↔WASM не ломать
+- fix: PR #282 merge `cbbc13e` (commit `ba0e37a`): живое применение `ui_gfx_settings` в web-рантайме (пресеты, internal scale, порт `HIGH`, пост-проходы/эффекты/силы, visibility, камера P1–P5/FOV/tilt, OSD/HUD, палитра OSD), canvas-разрешение, режимы window/borderless/fullscreen через Fullscreen API из жеста, VSync rAF↔setTimeout, `mt_web_gfx_info` для диагностики, WebGL1-путь без `glBlitFramebuffer`, parity-render clean-state + restore; новый модуль `src/app/app_web_gfx.c/.h`, тест `tests/e2e/web_graphics_e2e.js`
+- checks: `level_parity` 24/24 PASS; `browser_e2e` 97/97 PASS; `web_graphics_e2e` 125/125 PASS (реальные пресеты/пост/visibility/камера/разрешение/fullscreen/vsync/persistence); host ctest 9/9 PASS; `check_web_bundle` 428 PASS; `check_mojibake`/`check_flags --wasm`/`git diff --check` PASS; CI на main `cbbc13e`: `ci` и `betaflight-desktop` success
+- builds: Windows x64 `mt_app.exe` SHA-256 `D6099F97…1A9B89`, Windows x86 `mt_app.exe` SHA-256 `DFC99199…515A841`; WASM-бандл 47 файлов/30 520 765 Б; комплект `output/build/261231-200658-main` (376 файлов)
+- deploy: GitHub Pages `C:\Users\Kot\Documents\kotik-1337.github.io` commit `79cae7d`; `https://kotik-1337.github.io/fuckpv/index.html`, `manifest.json`, `mt_web_app.js` — HTTP 200
+- decisions: PR #282 принят и слит в `main`, запушен в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; T-250 закрыта в части графики WASM
+- refs: T-250; PR #282; `cbbc13e`; `ba0e37a`; `79cae7d`; `output/build/261231-200658-main`; L-301
+
+## L-303 — 2026-12-31 — T-252: прицел-крестик по центру экрана (ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ)
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), продолжение после обрыва субагента (worktree `C:\Temp\fpv-wt-crosshair`, ветка `task/T-252-crosshair`)
+- task: по запросу PO добавить отключаемый тонкий прицел-крестик по центру экрана в полёте с двумя вариантами — цветом UI и попиксельной инверсией; настройка на экране ИНТЕРФЕЙС, не мешать полёту
+- fix: PR #283 merge `37b7aee` (commit `f61d0e5`): строка 7 «Прицел» на вкладке ИНТЕРФЕЙС (ВЫКЛ / ЦВЕТ UI / ИНВЕРСИЯ, RU/EN, подсказка, событие `0x1007`), сохранение `"crosshair": "off|ui|invert"` в `settings_graphics.json`/web localStorage, независимость от пресетов и HUD; рендер в `rr_core` после OSD/UI (4 тонких штриха + точка, толщина 1 px до 1440p / 2 px на 4K, цвет UI `#d8f4ec`, инверсия `1 - dst` через `ONE_MINUS_DST_COLOR/ZERO`), в меню/паузе и parity/golden-рендерах ВЫКЛ; web-план/`mt_web_gfx_info`/runtime и desktop `mt_app.c`; попутно исправлена вторая таблица `ui_settings_row_count(0)` (7→8), из-за которой строка «Прицел» не отрисовывалась
+- checks: `test_ui_layer` 2848 PASS; `test_rr_core` 4410/0; `test_app_graphics` 352 PASS; `test_web_runtime` 169 PASS; `web_graphics_e2e` 146/146 PASS; `browser_e2e` 97/97 PASS; `level_parity` 24/24 PASS; `check_web_bundle` 428 PASS; `check_mojibake`/`check_flags --wasm`/`check_deps`/`git diff --check` PASS; CI на main `37b7aee`: `ci` 52982064545 success, `betaflight-desktop` 52982064601 success
+- builds: Windows x64 `mt_app.exe` SHA-256 `AAE19F46…53BB20F`, Windows x86 `mt_app.exe` SHA-256 `3CB868BA…E9A99AE6` (оба `--version` commit `37b7aee`); WASM-бандл 47 файлов/30 524 623 Б; комплект `output/build/261231-213700-main` (376 файлов)
+- deploy: GitHub Pages `C:\Users\Kot\Documents\kotik-1337.github.io` commit `0e21379`; `https://kotik-1337.github.io/fuckpv/index.html`, `manifest.json`, `mt_web.wasm` — HTTP 200
+- decisions: PR #283 принят и слит в `main`; `main` запушен в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; пиксельная проверка прицела выполнена в реальном Chrome/WASM (UI-цвет, инверсия, HUD off, reload), desktop-сборки проверены сборкой и `--version`
+- refs: T-252; PR #283; `37b7aee`; `f61d0e5`; `0e21379`; `output/build/261231-213700-main`; L-302
+
+## L-304 — 2027-01-01 — T-253: инверсия прицела берёт цвет ограничивающего квадрата
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash) + субагент T-253 (сессия `ses_e5d30e06007ffeNtpZnUbuTVcOTu`, частично; оркестратор довёл проверки/PR/merge после обрывов шлюза)
+- task: по запросу PO исправить режим ИНВЕРСИЯ прицела-крестика: крестик должен брать инвертированный цвет ограничивающего квадрата, который его описывает, и быть строго одного цвета
+- fix: PR #284 merge `84d9eea7e8f1fe5fd5f4d51861392b4ac1b75ea2` (ветка `fix/T-253-crosshair-invert-square`, commit `81bff13`): в `frame_emit_crosshair` (`src/render/rr_core.c`) режим `RR__CROSSHAIR_INVERT` читает ограничивающий квадрат прицела (`2*arm + 2*gap + t`, центр экрана) из текущего целевого framebuffer через `read_pixels` RGBA/UNSIGNED_BYTE с учётом `vp_x/vp_y`, origin bottom-left и clamp по viewport; `PACK_ALIGNMENT` сохраняется/восстанавливается; считается один средний RGB детерминированным half-up округлением и инвертируется (`255 - avg`), все 4 штриха и точка рисуются одним непрозрачным цветом через `blend_func(ONE, ZERO)`/`color_mask(TRUE×4)`; попиксельная инверсия и `ONE_MINUS_DST_COLOR` удалены; OFF/UI и геометрия не менялись. Обновлены tooltip `set.crosshair_tip` RU/EN (`src/ui/ui_text.c`) и handoff-документы.
+- tests: `tests/unit/test_rr_core.c` — новый `test_t253_crosshair_invert_square` (mock-GL): present/default и внутренний RT, sub-viewport и clamp, точный квадрат чтения, одинаковый цвет всех 20 вершин = `255 - avg`, отсутствие `ONE_MINUS_DST_COLOR`, OFF/UI без чтения crosshair-квадрата; `tests/e2e/web_graphics_e2e.js` — проверка одного цвета геометрии (spread ≤ 2) = `255 - среднее квадрата` из кадра без прицела, UI/ВЫКЛ/цикл/persistence сохранены. Первый прогон web e2e дал 145/146 из-за лишнего строгого условия `outside === 0` (в кадре меняются посторонние пиксели); условие убрано, повтор — PASS.
+- checks: сборка `windows-clangcl` PASS; `ctest` `render_retro_core_unit` + `ui_layer_unit` 2/2 PASS, `mt_app_smoke` PASS, `mt_app_e2e` PASS (184 с); WASM `mt_web_bundle` PASS (47 файлов, 30 525 231 Б); `web_graphics_e2e.js` **PASS 146/146**; `check_mojibake` OK (942 файла), `check_deps` OK (13 модулей), `check_flags` desktop 144/144 и wasm 143/143 OK, `check_symbols` windows OK (10 библиотек, 154370 инструкций), `git diff --check` PASS
+- decisions: T-253 принята и слита в `main` squash-merge PR #284; ветка запушена в `origin` и `gitverse`; `docs/STATUS.md` не изменялся из-за незакоммиченных изменений другого оркестратора в рабочем дереве; замечание: субагентская сессия не завершила коммит/PR из-за ошибок шлюза, работа доведена оркестратором в её worktree `C:\Temp\fpv-wt-T-253`
+- next: проверить CI на `main` после merge; дальнейшие задачи Stage 5 по указанию PO
+- refs: T-253; PR #284; `84d9eea`; `81bff13`; `docs/handoff/render_retro.md`; `docs/handoff/ui_layer.md`; L-303
+
 ## L-001-nemotron-new-levels — 2026-12-31 — Старт ветки: 3D-импорт в mtlvl, скоуп T-233, bando_v2
 
 - actor: orchestrator crux-new-levels (Crux-Alpha Free #max); субагенты — `opencode/crux-alpha-free#max` по прямому указанию PO

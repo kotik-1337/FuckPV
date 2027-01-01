@@ -32,6 +32,14 @@ extern "C" {
 #define UI_GFX_STRENGTH_MAX 2.0f
 #define UI_GFX_HUD_SCALE_DEFAULT 100u
 #define UI_GFX_OSD_ALPHA_DEFAULT 80u
+/* T-252: прицел-крестик по центру экрана в полёте (вкладка «Интерфейс»,
+ * независим от пресетов графики и HUD). */
+#define UI_GFX_CROSSHAIR_COUNT 3u
+#define UI_GFX_CROSSHAIR_OFF 0u
+#define UI_GFX_CROSSHAIR_UI 1u
+#define UI_GFX_CROSSHAIR_INVERT 2u
+/* Основной цвет UI (UI_COL_HI #d8f4ec) в упаковке render_retro RGBA8. */
+#define UI_GFX_CROSSHAIR_UI_RGBA 0xFFECF4D8u
 /* T-159: пользовательские FOV и угол подъёма камеры (градусы). */
 #define UI_GFX_CAM_FOV_DEFAULT 110u
 #define UI_GFX_CAM_FOV_MIN 60u
@@ -168,6 +176,7 @@ typedef struct {
     float vis_presharp;         /* 0..2 */
     uint8_t osd;                /* 0/1: OSD-проход FC */
     uint8_t hud;                /* 0/1: HUD в полёте */
+    uint8_t crosshair_mode;     /* T-252: UI_GFX_CROSSHAIR_* (ВЫКЛ/цвет UI/инверсия) */
     uint8_t osd_readable;       /* 1=читаемый, 0=реалистичный (burn-in) */
     uint8_t hud_scale_pct;      /* 75/100/125 */
     uint8_t osd_alpha_pct;      /* 0..100 */
