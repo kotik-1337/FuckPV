@@ -1393,6 +1393,11 @@ if(MT_BUILD_TESTS)
   add_executable(test_audio_post tests/unit/test_audio_post.c)
   target_include_directories(test_audio_post PRIVATE src/audio)
   target_link_libraries(test_audio_post PRIVATE audio_synth core_math)
+  # T-257: тест использует sin/cos/pow/log10 из math.h — на Unix/Linux нужна libm
+  # (как у test_app_audio_output/mt_app); Windows CRT и Emscripten libm не требуют -lm.
+  if(NOT WIN32)
+    target_link_libraries(test_audio_post PRIVATE m)
+  endif()
   set_target_properties(test_audio_post PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(MT_WERROR)
