@@ -3299,3 +3299,22 @@
 - decisions: T-008 принят как промежуточный (SITL-оценщик + допустимые кандидаты); T-002 — интеграция с обязательным parity/5R yaw; 7R остаётся baseline до появления допустимого кандидата; `main` не меняется.
 - next: дождаться/ревью T-002, принять PR, финальные сборки/гейты/CI и обновление статуса/журнала; оценить остаточные находки A-003/A-004.
 - refs: PR #304; `e8c706c`; T-008-pid-fix; T-002-pid-fix; T-007-pid-fix; L-313
+
+## L-315 — 2027-01-02 — T-002-pid-fix принят (PR #308): профили T-008 применены, порог 5R yaw 560 мс возвращён
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагент T-002 (`ses_e5d2db95a0cffeOsL0utPpx5vKdv`)
+- accepted:
+  - **T-002-pid-fix** (PR #308, squash `5b2744c`): применены T-008-дельты в `src/fc_sitl/fc_parity.c`, `src/fc_sitl/bf_host/fc_parity_bf_defaults.h`, `presets/control/drone_*.json`:
+    - 3" `tpa_rate_pct` 28→30, `dterm_lpf1_max_hz` 150→139;
+    - 5F `pid_i` [66,70,16]→[56,60,16] (yaw I оставлен 16 вместо 14 из-за `flight_control_e2e`: при I=14 `post_max=0.3006 > 0.25`; при 16 — 0.2357), `tpa_rate_pct` 24→25;
+    - 5R `tpa_rate_pct` 22→24, `dterm_lpf1_max_hz` 150→135, yaw P 56→60 / I 14→16 (A-001);
+    - 7LR `pid_i` [90,95,18]→[89,94,17];
+    - 7R baseline без изменений (T-008: допустимого SITL-кандидата нет; явно закреплён `pid_i[2]=18`).
+  - A-001: порог `r5_step_yaw_0.4` возвращён 650→560 мс в `tests/unit/test_flight_control_parity.c`; `r5_step_yaw_0.4` settle 592.6→544.1 мс (ov 20.7 %, rms 0.0234); все `r5_*` 9/70 0 fail; полный `test_flight_control_parity` 105 кейсов/492 проверки 0 fail, `--fast` 37/189 0 fail.
+  - Обновлены ожидания unit/e2e и golden/артефакты по ADR-040: `hover_bf.mtreplay` (две генерации байт-в-байт, 3 replay), `hover_bf.hashes` (4801 хеш, финал `0xa5c2d82a9f9f8518`), `bf_configurator_e2e_transcript.hex` (изменены только `i_pitch=60`, `i_roll=56`, `tpa_rate=25`), unit-тесты профилей.
+  - Проверки субагента (Windows headless clang-cl, сборка 407 целей): `ctest -LE slow` 99/99 PASS (+1 SKIP `mt_app_gl_smoke`), `ctest -L slow` 3/3 PASS; `test_fc_parity` 128504/0, `test_fc_sitl_bf_smoke` 236/0, `test_fc_sitl_bf_msp` 234/0, `test_fc_sitl_bf_osd_bb` 305/0, `test_flight_control_e2e` 226/0, `test_app_fc_defaults` 39/0, `test_app_drone_control` 149; `check_deps`/`check_flags`/`check_symbols`/`check_mojibake`/`git diff --check` OK.
+  - Отчёт `docs/acceptance/T-002-pid-fix.md`, обновлены `docs/handoff/fc_sitl.md`, `docs/perf/fc_sitl.md`.
+- checks: PR #308 merged в `pid-fix` (`5b2744c`); `git fetch/pull` + `git push origin pid-fix`; `git push gitverse pid-fix`; `docs/STATUS.md`/журнал обновлены этим коммитом.
+- decisions: T-002 принят; ограничения зафиксированы — полного PASS с нулём hard-fail по T-008 нет (унаследованные baseline `H2_iterm_near_limit`/`H3_pidsum_near_limit`), 7R оставлен baseline; `main` не менялся. Волна pid-fix завершена по трём пунктам PO: (1) логи изучены, единый алгоритм исправлен (v2.2→v2.4 + SITL-evaluator v1.0), тюнинг применён для 4 дронов (7R — доказательно без допустимого кандидата); (2) «max current: 0A» исправлен (T-003, патч 0045); (3) аудит физики/powertrain/FC выполнен (T-004), HID auto-AUX A-002 исправлен (T-006), A-001 порог 5R yaw исправлен (T-002).
+- next: при необходимости — отдельные задачи по остаточным находкам (7R-тюн, A-003 устаревший `ibat` в строке дизарма, A-004 остаточная динамика 7R) и финальный CI-прогон на `pid-fix`/слияние в `main` оркестратором main.
+- refs: PR #308; `5b2744c`; PR #304; `e8c706c`; T-002-pid-fix; T-008-pid-fix; T-003-pid-fix; T-004-pid-fix; T-006-pid-fix; L-314
