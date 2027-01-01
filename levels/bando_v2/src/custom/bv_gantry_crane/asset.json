@@ -1,0 +1,142 @@
+{
+  "id": "bv_gantry_crane",
+  "title": "original procedural",
+  "display_name": "Procedural 44 m gantry crane (Z05)",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_gantry_crane.obj",
+  "mtl": "bv_gantry_crane.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "rail bogies at z=0; bridge along Blender X; rail travel along Blender Y",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 2054,
+  "part_count": 4,
+  "parts": [
+    "gantry_structure",
+    "gantry_steel",
+    "gantry_cab_glass",
+    "hoist_cable"
+  ],
+  "part_info": [
+    {
+      "name": "gantry_structure",
+      "material": "mat_crane_yellow",
+      "triangles": 1092,
+      "intended_variant": "vertexlit",
+      "collider": "see collider_zones"
+    },
+    {
+      "name": "gantry_steel",
+      "material": "mat_steel_dark",
+      "triangles": 740,
+      "intended_variant": "vertexlit",
+      "collider": "box",
+      "note": "bogies/wheels/trolley/drum"
+    },
+    {
+      "name": "gantry_cab_glass",
+      "material": "mat_cab_glass",
+      "triangles": 24,
+      "intended_variant": "vertexlit",
+      "collider": "none"
+    },
+    {
+      "name": "hoist_cable",
+      "material": "mat_cable_hook",
+      "triangles": 198,
+      "intended_variant": "vertexlit",
+      "collider": "none",
+      "note": "cable + hook; no collider"
+    }
+  ],
+  "materials": {
+    "mat_crane_yellow": [
+      0.95,
+      0.62,
+      0.12
+    ],
+    "mat_steel_dark": [
+      0.2,
+      0.22,
+      0.25
+    ],
+    "mat_cab_glass": [
+      0.07,
+      0.15,
+      0.21
+    ],
+    "mat_cable_hook": [
+      0.09,
+      0.09,
+      0.1
+    ]
+  },
+  "placement": {
+    "span_m": 44.0,
+    "girder_height_m": 22.0,
+    "leg_spacing_x_m": 40.0,
+    "rail_direction": "Blender Y -> canonical Z",
+    "collider_zones": [
+      {
+        "id": "girder",
+        "shape": "box",
+        "center": [
+          0,
+          22,
+          0
+        ],
+        "half_extents": [
+          22.2,
+          1.2,
+          1.4
+        ]
+      },
+      {
+        "id": "legs",
+        "shape": "4 boxes at x=+/-20, y=+/-4",
+        "half_extents": [
+          0.7,
+          10.2,
+          0.7
+        ]
+      },
+      {
+        "id": "end_beams",
+        "shape": "2 boxes",
+        "center": [
+          0,
+          20.9,
+          0
+        ],
+        "half_extents": [
+          20.6,
+          0.7,
+          4.6
+        ]
+      },
+      {
+        "id": "trolley",
+        "shape": "box",
+        "center": [
+          -4,
+          23.3,
+          0
+        ],
+        "half_extents": [
+          1.4,
+          0.6,
+          1.2
+        ]
+      }
+    ],
+    "no_collider_parts": [
+      "hoist_cable"
+    ]
+  }
+}

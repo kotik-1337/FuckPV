@@ -1,0 +1,221 @@
+{
+  "id": "bv_club_props",
+  "title": "original procedural",
+  "display_name": "Z01 club-yard props: stove, bench+toolbox, flag, antenna, bench, table",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_club_props.obj",
+  "mtl": "bv_club_props.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "each prop group set has its own base origin; the six props overlap at the OBJ origin by design and are split into independent meshes",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 784,
+  "part_count": 11,
+  "parts": [
+    "barrel_stove",
+    "barrel_fire",
+    "workbench",
+    "workbench_frame",
+    "toolbox",
+    "flagpole",
+    "flag",
+    "antenna_mast",
+    "antenna_beacon",
+    "bench",
+    "table"
+  ],
+  "part_info": [
+    {
+      "name": "barrel_stove",
+      "material": "mat_rust",
+      "triangles": 184,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "barrel_fire",
+      "material": "mat_fire_orange",
+      "triangles": 24,
+      "intended_variant": "emissive",
+      "emissive": 2.5,
+      "tint": [
+        1.0,
+        0.4,
+        0.1
+      ],
+      "collider": "none",
+      "halo_hint": "glow unit ~1.4 m (L15)"
+    },
+    {
+      "name": "workbench",
+      "material": "mat_wood_old",
+      "triangles": 24,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "workbench_frame",
+      "material": "mat_steel_dark",
+      "triangles": 48,
+      "intended_variant": "vertexlit",
+      "collider": "none"
+    },
+    {
+      "name": "toolbox",
+      "material": "mat_toolbox_red",
+      "triangles": 36,
+      "intended_variant": "vertexlit",
+      "collider": "none"
+    },
+    {
+      "name": "flagpole",
+      "material": "mat_steel_dark",
+      "triangles": 112,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "flag",
+      "material": "mat_flag_red",
+      "triangles": 36,
+      "intended_variant": "vertexlit",
+      "collider": "none",
+      "twosided": true
+    },
+    {
+      "name": "antenna_mast",
+      "material": "mat_steel_dark",
+      "triangles": 92,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "antenna_beacon",
+      "material": "mat_red_beacon",
+      "triangles": 72,
+      "intended_variant": "emissive",
+      "emissive": 4.0,
+      "tint": [
+        1.0,
+        0.05,
+        0.05
+      ],
+      "blink_hz": 1,
+      "collider": "none"
+    },
+    {
+      "name": "bench",
+      "material": "mat_wood_old",
+      "triangles": 96,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "table",
+      "material": "mat_wood_old",
+      "triangles": 60,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    }
+  ],
+  "materials": {
+    "mat_rust": [
+      0.52,
+      0.22,
+      0.09
+    ],
+    "mat_fire_orange": [
+      1.0,
+      0.38,
+      0.08
+    ],
+    "mat_wood_old": [
+      0.43,
+      0.28,
+      0.15
+    ],
+    "mat_steel_dark": [
+      0.2,
+      0.22,
+      0.25
+    ],
+    "mat_toolbox_red": [
+      0.72,
+      0.1,
+      0.08
+    ],
+    "mat_flag_red": [
+      0.78,
+      0.12,
+      0.1
+    ],
+    "mat_red_beacon": [
+      1.0,
+      0.05,
+      0.04
+    ]
+  },
+  "placement": {
+    "props": [
+      {
+        "id": "barrel_stove",
+        "groups": [
+          "barrel_stove",
+          "barrel_fire"
+        ],
+        "collider": "cylinder/box ~0.4 x 1.0",
+        "zone": "Z01"
+      },
+      {
+        "id": "workbench",
+        "groups": [
+          "workbench",
+          "workbench_frame",
+          "toolbox"
+        ],
+        "collider": "one box over tabletop",
+        "zone": "Z01"
+      },
+      {
+        "id": "flagpole",
+        "groups": [
+          "flagpole",
+          "flag"
+        ],
+        "collider": "thin box/cylinder",
+        "zone": "Z01"
+      },
+      {
+        "id": "antenna",
+        "groups": [
+          "antenna_mast",
+          "antenna_beacon"
+        ],
+        "collider": "thin box; place on club container roof",
+        "zone": "Z01"
+      },
+      {
+        "id": "bench",
+        "groups": [
+          "bench"
+        ],
+        "collider": "one box",
+        "zone": "Z01"
+      },
+      {
+        "id": "table",
+        "groups": [
+          "table"
+        ],
+        "collider": "one box",
+        "zone": "Z01"
+      }
+    ]
+  }
+}

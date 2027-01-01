@@ -1,0 +1,3 @@
+# Python bytecode from local/headless helper imports (T-005b)
+__pycache__/
+*.pyc

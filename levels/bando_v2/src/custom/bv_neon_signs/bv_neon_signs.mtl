@@ -1,0 +1,23 @@
+# FuckPV bando_v2 custom materials (T-005b), CC0-1.0
+# MTL is documentation/preview only; mtool reads material names
+# but not this file. T-006 assigns variant/emissive/tint in level.
+newmtl mat_sign_housing
+Kd 0.0550 0.0650 0.1000
+Ka 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+newmtl mat_neon_magenta
+Kd 1.0000 0.1200 0.5500
+Ka 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+newmtl mat_neon_cyan
+Kd 0.2000 0.9000 1.0000
+Ka 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+newmtl mat_neon_warm
+Kd 1.0000 0.7400 0.3200
+Ka 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
