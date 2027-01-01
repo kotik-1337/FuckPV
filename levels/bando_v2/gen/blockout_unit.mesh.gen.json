@@ -1,0 +1,12 @@
+{
+  "schema": "mt_meshgen-1.0",
+  "id": "levels/bando_v2/blockout_unit",
+  "type": "box",
+  "seed": 6001,
+  "lod": 1,
+  "params": {
+    "size_m": [1.0, 1.0, 1.0],
+    "anchor": "center",
+    "tile_m": 1.0
+  }
+}

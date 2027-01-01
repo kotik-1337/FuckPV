@@ -323,16 +323,18 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "PRESET_META index=3 id=drone_5_racing" in basic_out and
               "PRESET_META index=4 id=drone_7_racing" in basic_out,
               "T-206 headless: dynamic preset metadata/order missing")
-    # T-206: валидны race_ring и bando (индексы 0/1 не меняются); skipped=1 —
-    # WIP-каталог levels/bando_v2 без .mtlvl (T-006 добавит уровень -> count=3 skipped=0).
+    # T-206/T-006a: валидны race_ring, bando и bando_v2 (индексы 0/1 не меняются).
     chk.check("mt_app: LEVELS dir=" in basic_out and
-              "count=2 skipped=1" in basic_out,
-              "T-206 headless: levels scan count changed (2 valid + 1 WIP skipped)")
+              "count=3 skipped=0" in basic_out,
+              "T-206 headless: levels scan count changed (3 valid)")
     chk.check("LEVEL_I18N index=0 id=race_ring" in basic_out and
               "name_ru=Гоночное кольцо" in basic_out and
               "name_en=Race Ring" in basic_out and
               "LEVEL_I18N index=1 id=bando" in basic_out and
-              "name_ru=Бандо: Цех 9" in basic_out,
+              "name_ru=Бандо: Цех 9" in basic_out and
+              "LEVEL_I18N index=2 id=bando_v2" in basic_out and
+              "name_ru=Бандо v2: Северный узел" in basic_out and
+              "name_en=Bando V2: North Node" in basic_out,
               "T-206 headless: RU/EN level metadata not loaded")
     # T-086: спавн на земле (не в воздухе), без падений/респавнов; OSD реальный.
     chk.check(extract_field(basic_out, "respawns") == "0",
