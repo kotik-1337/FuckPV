@@ -186,6 +186,7 @@ typedef struct {
     float pos[AS_MOTORS][3];
     float prop_dia;
     float prop_pitch;
+    float rpm_max[AS_MOTORS];
 } aao_preset;
 
 static float aao_pitch_fallback(float dia) {
@@ -217,6 +218,7 @@ static void aao_preset_defaults(aao_preset *p) {
     }
     p->prop_dia = 0.127f;
     p->prop_pitch = aao_pitch_fallback(p->prop_dia);
+    for (i = 0u; i < AS_MOTORS; i++) p->rpm_max[i] = 40000.0f;
 }
 
 static void aao_extract_preset(const cp_desc *preset, aao_preset *p) {
@@ -226,6 +228,15 @@ static void aao_extract_preset(const cp_desc *preset, aao_preset *p) {
     if (!preset)
         return;
     for (i = 0u; i < AS_MOTORS; i++) {
+        float kv = preset->powertrain.motor[i].kv;
+        uint32_t cells = preset->powertrain.battery.cells_series;
+        float rpm_max;
+        if (!(kv > 0.0f) || !aao_f32_ok(kv)) kv = 1750.0f;
+        if (cells < 1u || cells > 12u) cells = 6u;
+        rpm_max = kv * (float)cells * 4.2f * 0.70f;
+        if (!aao_f32_ok(rpm_max) || rpm_max < 5000.0f) rpm_max = 5000.0f;
+        if (rpm_max > 80000.0f) rpm_max = 80000.0f;
+        p->rpm_max[i] = rpm_max;
         uint8_t pp = preset->powertrain.motor[i].pole_pairs;
         uint8_t bl = preset->powertrain.prop[i].blades;
         float sd = preset->body.spin_dir[i];
@@ -267,7 +278,7 @@ static void aao_fill_desc(const aao_preset *p, const ui_audio_settings *s, as_dr
         out->rotor_pos_frd[i][0] = p->pos[i][0];
         out->rotor_pos_frd[i][1] = p->pos[i][1];
         out->rotor_pos_frd[i][2] = p->pos[i][2];
-        out->rpm_max[i] = 0.0f; /* 0 => 40000 по контракту */
+        out->rpm_max[i] = p->rpm_max[i];
     }
     out->prop_dia_m = p->prop_dia;
     out->prop_pitch_m = p->prop_pitch;

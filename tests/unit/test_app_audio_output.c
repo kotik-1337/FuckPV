@@ -200,7 +200,8 @@ static void test_desc(void) {
         CHECK(d.pole_pairs[i] == 7u, "desc pole_pairs 7");
         CHECK(d.blades[i] == 3u, "desc blades 3 from preset");
         CHECK(d.pwm_khz[i] == 24u, "desc pwm 24 kHz (Bluejay)");
-        CHECK(d.rpm_max[i] == 0.0f, "desc rpm_max default 0 => 40000");
+        CHECK(fabsf(d.rpm_max[i] - 30870.0f) < 0.05f,
+              "desc rpm_max from fallback KV 1750 * 6S * 4.2 * 0.70");
     }
     CHECK(d.spin_dir[0] == 0u && d.spin_dir[1] == 0u && d.spin_dir[2] == 1u &&
               d.spin_dir[3] == 1u,

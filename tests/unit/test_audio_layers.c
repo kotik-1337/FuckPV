@@ -1781,6 +1781,137 @@ static void test_t263_low_rpm_gate(void) {
     }
 }
 
+/* T-264: armed idle на всех 5 пресетах: громкость в пределах ±3 дБ от cinewhoop,
+ * 0/дизарм и низкие обороты до idle тихи, T-263 на висении/высоких оборотах сохранён.
+ * RPM/cmd сняты с BF SITL (main 9c50922, throttle 1000, AUX1 ARM, 8 кГц, 2 с idle). */
+typedef struct {
+    const char* name;
+    float dia;
+    float pitch;
+    float rpm;
+    float cmd;
+    float vbat;
+    float ibat;
+    float rpm_max;
+} t264_preset;
+
+static const t264_preset t264_presets[5] = {
+    {"3in_cinewhoop", 0.0762f, 0.0635f, 3736.0f, 0.05284f, 16.79f, 0.35f, 54096.0f},
+    {"5in_freestyle", 0.12954f, 0.11684f, 2222.0f, 0.05284f, 25.20f, 0.36f, 30870.0f},
+    {"5in_racing", 0.12954f, 0.11684f, 2499.0f, 0.05284f, 25.20f, 0.39f, 34927.2f},
+    {"7in_longrange", 0.1778f, 0.0889f, 1295.0f, 0.05284f, 25.18f, 0.35f, 17640.0f},
+    {"7in_racing", 0.1778f, 0.1016f, 1889.0f, 0.05284f, 25.20f, 0.45f, 26460.0f},
+};
+
+static void t264_desc(const t264_preset* p) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        d.blades[i] = 3u;
+        d.pole_pairs[i] = 7u;
+        d.pwm_khz[i] = 48u;
+        d.spin_dir[i] = (i < 2u) ? 0u : 1u;
+        d.rpm_max[i] = p->rpm_max;
+    }
+    d.prop_dia_m = p->dia;
+    d.prop_pitch_m = p->pitch;
+    d.motor_gain = 1.0f;
+    d.prop_gain = 1.0f;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "T-264 set drone desc");
+}
+
+static void test_t264_armed_idle(void) {
+    double ref_rms = 0.0;
+    for (uint32_t k = 0; k < 5u; ++k) {
+        const t264_preset* p = &t264_presets[k];
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        t264_desc(p);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = p->rpm;
+            t.cmd[i] = p->cmd;
+        }
+        t.vbat_v = p->vbat;
+        t.ibat_a = p->ibat;
+        t.wind_gain = 0.0f;
+        render_tele(audio_buf, 65536u, &t);
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "T-264 idle fft");
+        double rms = rms_window(audio_buf, 32768u, 32768u);
+        double e_low = band_energy(20.0, 120.0);
+        double e_aud = band_energy(150.0, 4000.0);
+        printf("T264 idle %s: rpm=%.0f gate=%.4f rms=%.7f (%.2f dB) E20_120=%.3f E150_4k=%.3f\n",
+               p->name, (double)p->rpm, (double)as__g.rotor[0].rpm_gate, rms,
+               t263_db20(rms), e_low, e_aud);
+        char msg[160];
+        snprintf(msg, sizeof(msg), "T-264 armed idle audible (%s)", p->name);
+        CHECK(rms > 5.0e-4, msg);
+        snprintf(msg, sizeof(msg), "T-264 idle gate active (%s)", p->name);
+        CHECK(as__g.rotor[0].rpm_gate > 0.05f, msg);
+        snprintf(msg, sizeof(msg), "T-264 idle not bass/rumble dominated (%s)", p->name);
+        CHECK(e_aud > e_low * 4.0, msg);
+        if (k == 0u) {
+            ref_rms = rms;
+        } else {
+            snprintf(msg, sizeof(msg), "T-264 idle level within +/-3 dB of cinewhoop (%s, %.2f dB)",
+                     p->name, t263_db20(rms / ref_rms));
+            CHECK(dfabs(t263_db20(rms / ref_rms)) <= 3.0, msg);
+        }
+    }
+
+    /* 0 оборотов и дизарм (cmd=0 или cmd=idle при rpm=0) — тишина. */
+    for (uint32_t k = 0; k < 5u; ++k) {
+        const t264_preset* p = &t264_presets[k];
+        for (int mode = 0; mode < 2; ++mode) {
+            init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+            t264_desc(p);
+            as_telemetry t = zero_tele();
+            for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+                t.rpm[i] = 0.0f;
+                t.cmd[i] = (mode == 0) ? 0.0f : p->cmd;
+            }
+            render_tele(audio_buf, 8192u, &t);
+            CHECK(max_abs_buf(audio_buf, 8192u) < 1.0e-5f,
+                  "T-264 zero-rpm/disarmed silence");
+        }
+    }
+
+    /* Низкие обороты ниже idle (0.7*idle, cmd idle) не гудят. */
+    for (uint32_t k = 0; k < 5u; ++k) {
+        const t264_preset* p = &t264_presets[k];
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        t264_desc(p);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = p->rpm * 0.7f;
+            t.cmd[i] = p->cmd;
+        }
+        render_tele(audio_buf, 8192u, &t);
+        CHECK(max_abs_buf(audio_buf, 8192u) < 1.0e-5f,
+              "T-264 below-idle rpm quiet");
+    }
+
+    /* Детерминизм idle-ветки: два одинаковых прогона бит-в-бит. */
+    {
+        const t264_preset* p = &t264_presets[3];
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        t264_desc(p);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = p->rpm;
+            t.cmd[i] = p->cmd;
+        }
+        t.vbat_v = p->vbat;
+        t.ibat_a = p->ibat;
+        render_tele(audio_buf, 32768u, &t);
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        t264_desc(p);
+        render_tele(aux_buf, 32768u, &t);
+        CHECK(memcmp(audio_buf, aux_buf, 32768u * sizeof(float)) == 0,
+              "T-264 idle deterministic bit-exact");
+    }
+}
+
 int main(void) {
     test_bpf_blades();
     test_bldc_partials();
@@ -1797,6 +1928,7 @@ int main(void) {
     test_beep_hf_and_alias();
     test_t263_bass_hpf();
     test_t263_low_rpm_gate();
+    test_t264_armed_idle();
     test_bench_profiles();
     as_shutdown();
     if (fails != 0) {
