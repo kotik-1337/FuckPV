@@ -617,23 +617,25 @@ def _scenario_authority(session: dict, plant: dict, cfg: dict | None = None) -> 
             "per_axis_ratio": [_r(x) for x in p_ratios]}
 
 
-def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
-    """Pick a deterministic stimulus-rich contiguous window from a session.
+def _pick_scenario_windows(session: dict, cfg: dict) -> list[dict]:
+    """Pick deterministic stimulus-rich, non-overlapping windows from a session.
 
     Uses only armed rows with valid setpoint; windows never span time gaps or
-    disarmed/crash regions.  The window maximizes sum of |d(setpoint)| and
-    throttle activity, so step/release/throttle-punch stimuli are represented
-    instead of an arbitrary first-seconds slice.
+    disarmed/crash regions.  Windows are selected greedily by the sum of
+    |d(setpoint)| and throttle activity, so several distinct manoeuvre sections
+    are represented (validation multi-window aggregation) instead of a single
+    arbitrary slice.
     """
     t = session.get("t") or []
     sp = session.get("setpoint_dps") or []
     rc = session.get("rc") or []
     n = len(t)
     if n < 20 or len(sp) != n or not session.get("has_setpoint", False):
-        return None
+        return []
     armed = session.get("armed") or [1] * n
     thr_list = session.get("throttle_us") or [r[2] for r in rc]
     max_s = float(cfg["evaluator"].get("scenario_max_s", 6.0))
+    k_windows = max(1, int(cfg["evaluator"].get("scenario_windows", 1) or 1))
     valid = [False] * n
     for i in range(n):
         if armed is not None and i < len(armed) and not armed[i]:
@@ -642,7 +644,6 @@ def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
         if spv is None or any(v is None or v != v for v in spv):
             continue
         valid[i] = True
-    # split into contiguous runs (time gap <= max(0.05, 5*median dt))
     runs: list[list[int]] = []
     cur: list[int] = []
     gap_lim = 0.05
@@ -659,8 +660,7 @@ def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
     if cur:
         runs.append(cur)
     if not runs:
-        return None
-    # activity per row (setpoint change + throttle change)
+        return []
     act = [0.0] * n
     for i in range(1, n):
         if not (valid[i] and valid[i - 1]):
@@ -671,50 +671,215 @@ def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
         dsp = sum(abs(sp[i][a] - sp[i - 1][a]) for a in range(3))
         dthr = abs(float(thr_list[i]) - float(thr_list[i - 1]))
         act[i] = dsp + 0.5 * dthr
-    best = None  # (score, start_i, end_i)
-    for run in runs:
-        if len(run) < 5:
-            continue
-        # two-pointer window within run with duration <= max_s
-        lo = 0
-        prefix = [0.0]
-        for idx in run:
-            prefix.append(prefix[-1] + act[idx])
-        for hi in range(len(run)):
-            while lo <= hi and t[run[hi]] - t[run[lo]] > max_s:
-                lo += 1
-            score = prefix[hi + 1] - prefix[lo]
-            if best is None or score > best[0] + 1e-12 or (
-                    abs(score - best[0]) <= 1e-12 and run[lo] < best[1]):
-                best = (score, run[lo], run[hi])
-    if best is None:
-        return None
-    _, i0, i1 = best
-    if t[i1] - t[i0] < 0.25:
-        return None
-    idxs = list(range(i0, i1 + 1))
-    raw = {
-        "t": [t[k] for k in idxs],
-        "sp": [sp[k] for k in idxs],
-        "rc": [rc[k] for k in idxs],
-        "throttle_us": [thr_list[k] for k in idxs],
-    }
-    scen = evmod.build_scenario_from_trace(raw, cfg)
-    scen["window_start_s"] = _r(t[i0])
-    scen["window_end_s"] = _r(t[i1])
-    return scen
+    selected_t: list[tuple[float, float]] = []
+    windows: list[dict] = []
+    for _ in range(k_windows):
+        best = None  # (score, start_i, end_i)
+        for run in runs:
+            if len(run) < 5:
+                continue
+            lo = 0
+            prefix = [0.0]
+            for idx in run:
+                prefix.append(prefix[-1] + act[idx])
+            for hi in range(len(run)):
+                while lo <= hi and t[run[hi]] - t[run[lo]] > max_s:
+                    lo += 1
+                i0, i1 = run[lo], run[hi]
+                a0, a1 = t[i0], t[i1]
+                if any(not (a1 <= s0 or a0 >= s1) for s0, s1 in selected_t):
+                    continue
+                score = prefix[hi + 1] - prefix[lo]
+                if best is None or score > best[0] + 1e-12 or (
+                        abs(score - best[0]) <= 1e-12 and i0 < best[1]):
+                    best = (score, i0, i1)
+        if best is None:
+            break
+        _, i0, i1 = best
+        if t[i1] - t[i0] < 0.25:
+            break
+        selected_t.append((t[i0], t[i1]))
+        idxs = list(range(i0, i1 + 1))
+        raw = {
+            "t": [t[k] for k in idxs],
+            "sp": [sp[k] for k in idxs],
+            "rc": [rc[k] for k in idxs],
+            "throttle_us": [thr_list[k] for k in idxs],
+        }
+        scen = evmod.build_scenario_from_trace(raw, cfg)
+        scen["window_start_s"] = _r(t[i0])
+        scen["window_end_s"] = _r(t[i1])
+        windows.append(scen)
+    return windows
 
 
-def _make_scenario(sessions: list[dict], roles: list[str | None], valid: list[dict],
-                   role: str, cfg: dict) -> dict:
+def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
+    """Single best deterministic active window (backwards-compatible helper)."""
+    wins = _pick_scenario_windows(session, cfg)
+    return wins[0] if wins else None
+
+
+def _make_scenarios(sessions: list[dict], roles: list[str | None], valid: list[dict],
+                    role: str, cfg: dict) -> list[dict]:
     for s, r, v in zip(sessions, roles, valid):
         if r == role and v["valid"]:
             if not s.get("has_setpoint"):
                 continue
-            scen = _pick_scenario_window(s, cfg)
-            if scen is not None:
-                return scen
-    return evmod.synthetic_protocol(3.0, 1000.0)
+            scens = _pick_scenario_windows(s, cfg)
+            if scens:
+                return scens
+    return [evmod.synthetic_protocol(3.0, 1000.0)]
+
+
+def _make_scenario(sessions: list[dict], roles: list[str | None], valid: list[dict],
+                   role: str, cfg: dict) -> dict:
+    return _make_scenarios(sessions, roles, valid, role, cfg)[0]
+
+
+def _eval_profile(profile: dict, descriptor: dict, plant: dict, scenarios,
+                  cfg: dict) -> dict:
+    """Evaluator dispatch supporting single- or multi-window scenarios."""
+    if isinstance(scenarios, dict):
+        scenarios = [scenarios]
+    return evmod.evaluate_profile_multi(profile, descriptor, plant, scenarios, cfg)
+
+
+def _median(vals: list[float]) -> float | None:
+    if not vals:
+        return None
+    s = sorted(float(x) for x in vals)
+    n = len(s)
+    return s[n // 2] if n % 2 else 0.5 * (s[n // 2 - 1] + s[n // 2])
+
+
+def _calibrate_evaluator(train_sessions: list[dict], profile: dict, plant: dict,
+                         cfg: dict) -> dict:
+    """Deterministically calibrate offline-model gains from baseline train logs.
+
+    Only ``train`` role sessions are used (never validation/holdout), and no
+    descriptor class/name labels are consulted.  Calibrated quantities are:
+      * effective full-throttle current proxy (p90 of ibat / mean_motor^2);
+      * D-term gain from logged pid_d vs -pid_d*dgyro/dt regression;
+      * FF gain from logged pid_f vs pid_ff*setpoint_rate regression.
+    If a train log has insufficient excitation for a parameter, the universal
+    v2.3 default is kept and the fallback is recorded.
+    """
+    ev = cfg["evaluator"]
+    applied = {}
+    sources = {}
+    # --- current proxy ---
+    ratios = []
+    i_limit = float(plant.get("i_limit_burst_a") or 0.0)
+    for s in train_sessions:
+        t = s.get("t") or []
+        motors = s.get("motors") or []
+        ibat = s.get("ibat_a") or []
+        armed = s.get("armed") or [1] * len(t)
+        if len(motors) != len(t) or len(ibat) != len(t):
+            continue
+        for i in range(len(t)):
+            if i < len(armed) and not armed[i]:
+                continue
+            ib = ibat[i]
+            mot = motors[i]
+            if ib is None or ib != ib or not mot or any(v is None or v != v for v in mot):
+                continue
+            mean_m = sum(float(v) for v in mot) / max(1, len(mot))
+            if mean_m <= 0.25 or float(ib) < max(1.0, 0.10 * i_limit):
+                continue
+            ratios.append(float(ib) / (mean_m * mean_m))
+    if len(ratios) >= 50:
+        p90 = sorted(ratios)[min(len(ratios) - 1, int(0.90 * (len(ratios) - 1)))]
+        ev["current_i_full_a"] = round(max(0.05, p90), 6)
+        applied["current_i_full_a"] = ev["current_i_full_a"]
+        sources["current_proxy"] = {"method": "p90_ibat_over_mean_motor2",
+                                    "samples": len(ratios)}
+    else:
+        sources["current_proxy"] = {"method": "default_insufficient_samples",
+                                    "samples": len(ratios)}
+    # --- D / FF gains from PID term regressions ---
+    d_slopes = []
+    ff_slopes = []
+    for s in train_sessions:
+        if not s.get("has_pid_terms"):
+            continue
+        t = s.get("t") or []
+        sp = s.get("setpoint_dps") or []
+        gy = s.get("gyro_dps") or []
+        pd = s.get("pid_d") or []
+        pf = s.get("pid_f") or []
+        armed = s.get("armed") or [1] * len(t)
+        n = len(t)
+        if n < 20 or len(sp) != n or len(gy) != n:
+            continue
+        pid_d_gains = list(profile.get("pid_d") or [0.0, 0.0, 0.0])
+        pid_ff_gains = list(profile.get("pid_ff") or [0.0, 0.0, 0.0])
+        for a in range(3):
+            # D regression: y = pid_d, x = -dgyro/dt; slope = gain * profile D
+            xs, ys = [], []
+            for k in range(1, n - 1):
+                if k < len(armed) and (not armed[k - 1] or not armed[k + 1]):
+                    continue
+                dt = t[k + 1] - t[k - 1]
+                if dt <= 0.0 or dt > 0.005:
+                    continue
+                g0, g1 = gy[k - 1][a], gy[k + 1][a]
+                y = pd[k][a]
+                if g0 is None or g1 is None or g0 != g0 or g1 != g1 or y is None or y != y:
+                    continue
+                xs.append(-(float(g1) - float(g0)) / dt)
+                ys.append(float(y))
+            if len(xs) >= 2000 and pid_d_gains[a]:
+                mx = sum(xs) / len(xs)
+                my = sum(ys) / len(ys)
+                sxx = sum((x - mx) ** 2 for x in xs)
+                if sxx > 1e-9:
+                    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
+                    gain = abs(slope) / float(pid_d_gains[a])
+                    if 0.00015 <= gain <= 0.0015:
+                        d_slopes.append(gain)
+            # FF regression: y = pid_f, x = setpoint rate [dps/ms]
+            xs2, ys2 = [], []
+            for k in range(1, n):
+                if k < len(armed) and not armed[k]:
+                    continue
+                dt = t[k] - t[k - 1]
+                if dt <= 0.0 or dt > 0.005:
+                    continue
+                a0, a1 = sp[k - 1][a], sp[k][a]
+                y = pf[k][a]
+                if a0 is None or a1 is None or a0 != a0 or a1 != a1 or y is None or y != y:
+                    continue
+                xs2.append((float(a1) - float(a0)) / (dt * 1000.0))
+                ys2.append(float(y))
+            if len(xs2) >= 2000 and pid_ff_gains[a]:
+                mx = sum(xs2) / len(xs2)
+                my = sum(ys2) / len(ys2)
+                sxx = sum((x - mx) ** 2 for x in xs2)
+                if sxx > 1e-9:
+                    slope = sum((x - mx) * (y - my) for x, y in zip(xs2, ys2)) / sxx
+                    gain = abs(slope) / float(pid_ff_gains[a])
+                    if 0.015 <= gain <= 0.15:
+                        ff_slopes.append(gain)
+    if d_slopes:
+        g = _median(d_slopes)
+        if g is not None and 0.00015 <= g <= 0.0015:
+            ev["dterm_gain"] = round(g, 6)
+            applied["dterm_gain"] = ev["dterm_gain"]
+            sources["dterm_gain"] = {"method": "train_pid_d_gyro_regression",
+                                      "samples": len(d_slopes)}
+    if not d_slopes:
+        sources["dterm_gain"] = {"method": "default_insufficient_excitation", "samples": 0}
+    if ff_slopes:
+        g = _median(ff_slopes)
+        if g is not None and 0.015 <= g <= 0.15:
+            ev["feedforward_gain"] = round(g, 6)
+            applied["feedforward_gain"] = ev["feedforward_gain"]
+            sources["feedforward_gain"] = {"method": "train_pid_f_setpoint_regression",
+                                           "samples": len(ff_slopes)}
+    if not ff_slopes:
+        sources["feedforward_gain"] = {"method": "default_insufficient_excitation", "samples": 0}
+    return {"method": "train_logs_v2.3", "applied": applied, "sources": sources}
 
 
 def _perturb_descriptor(descriptor: dict, perturbation: dict) -> dict:
@@ -769,8 +934,8 @@ def _generalization(descriptor: dict, profile_base: dict, profile_cand: dict,
             results.append({"perturbation": pert["name"], "skipped": True,
                             "reason": "invalid_plant"})
             continue
-        rb = evmod.evaluate_profile(profile_base, pdesc, pplant, scenario_val, cfg)
-        rc = evmod.evaluate_profile(profile_cand, pdesc, pplant, scenario_val, cfg)
+        rb = _eval_profile(profile_base, pdesc, pplant, scenario_val, cfg)
+        rc = _eval_profile(profile_cand, pdesc, pplant, scenario_val, cfg)
         if not rb["available"] or not rc["available"]:
             results.append({"perturbation": pert["name"], "skipped": True,
                             "reason": "no_metrics"})
@@ -800,7 +965,7 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
                  descriptor_source: str | None = None,
                  session_source: str | None = None,
                  profile_source: str | None = None) -> dict:
-    cfg = cfg or cfgmod.default_config()
+    cfg = copy.deepcopy(cfg) if cfg else cfgmod.default_config()
     comp = descm.completeness(descriptor)
     desc_for_sha = {k: v for k, v in (descriptor or {}).items() if not k.startswith("_")}
     desc_sha = descm.descriptor_sha256(desc_for_sha) if descriptor else None
@@ -909,8 +1074,11 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
         data_warnings.extend(c["code"] for c in cross["conflicts"])
 
     # scenarios for deterministic evaluation
-    scenario_val = _make_scenario(sessions, roles, valid_info, "validation", cfg)
-    scenario_hold = _make_scenario(sessions, roles, valid_info, "holdout", cfg)
+    scenario_val = _make_scenarios(sessions, roles, valid_info, "validation", cfg)
+    scenario_hold = _make_scenarios(sessions, roles, valid_info, "holdout", cfg)
+    train_raw = [s for s, r, v in zip(sessions, roles, valid_info)
+                 if v["valid"] and r == "train"]
+    calibration = _calibrate_evaluator(train_raw, profile_base, plant, cfg)
     authority = _scenario_authority(
         next((s for s, r, v in zip(sessions, roles, valid_info)
               if r == "validation" and v["valid"]), sessions[0] if sessions else {}), plant, cfg)
@@ -922,8 +1090,8 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
     family_order = _order_families(deficits, cfg)
 
     # Evaluator baseline (theta0) on validation and holdout scenarios
-    eval_base_val = evmod.evaluate_profile(profile_base, descriptor, plant, scenario_val, cfg)
-    eval_base_hold = evmod.evaluate_profile(profile_base, descriptor, plant, scenario_hold, cfg)
+    eval_base_val = _eval_profile(profile_base, descriptor, plant, scenario_val, cfg)
+    eval_base_hold = _eval_profile(profile_base, descriptor, plant, scenario_hold, cfg)
     sim_base_val_sum = eval_base_val["summary"]
     sim_base_hold_sum = eval_base_hold["summary"]
 
@@ -955,7 +1123,7 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
     val_fails = check_constraints(best_summary, sim_base_val_sum, plant, cfg) if best_val and best_val.get("available") else [{"code": "H11_candidate_unavailable"}]
 
     # Holdout evaluation of best candidate
-    hold_eval = evmod.evaluate_profile(best_profile, descriptor, plant, scenario_hold, cfg)
+    hold_eval = _eval_profile(best_profile, descriptor, plant, scenario_hold, cfg)
     hold_cand_summary = hold_eval["summary"]
     j_base_hold = _j_total(sim_base_hold_sum, sim_base_hold_sum, profile_base, profile_base,
                            plant, cfg)
@@ -1044,7 +1212,8 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
         blocked_reasons.append("descriptor_level_L0")
     physically_limited = False
     physical_evidence = {}
-    if not blocked_reasons:
+    if not blocked_reasons and not model_log_mismatch and not val_fails and not hold_fails \
+            and not cross["conflicts"]:
         top_sat = float(val_summary.get("top_sat_high_frac", 0.0) or 0.0)
         auth_ratio = float(authority.get("max_ratio", 0.0) or 0.0)
         if top_sat >= 0.80 and auth_ratio >= 1.0 and "j_improvement_insufficient" in p3_reasons:
@@ -1109,6 +1278,12 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
             "validation_summary": val_summary,
             "authority": authority,
         },
+        "calibration": calibration,
+        "validation_windows": [
+            {"start_s": w.get("window_start_s"), "end_s": w.get("window_end_s")}
+            for w in (scenario_val if isinstance(scenario_val, list) else [scenario_val])
+            if isinstance(w, dict) and "window_start_s" in w
+        ],
         "deficits": deficits,
         "family_order": family_order,
         "constraints": {
@@ -1270,7 +1445,7 @@ def run_search(profile_base: dict, descriptor: dict, plant: dict, scenario: dict
         if abs(target - old_val) < 1e-9:
             return False, None
         cand_profile = _set_param(current_profile, spec["name"], target)
-        cand_eval = evmod.evaluate_profile(cand_profile, descriptor, plant, scenario, cfg)
+        cand_eval = _eval_profile(cand_profile, descriptor, plant, scenario, cfg)
         evals += 1
         if not cand_eval.get("available"):
             return False, None
@@ -1453,12 +1628,12 @@ def run_ab(descriptor: dict, sessions: list[dict], profile_a: dict, profile_b: d
     plant = plantmod.derive_plant(descriptor, cfg=cfg)
     valid_info = [_validate_session(s, cfg) for s in sessions]
     roles, _ = _assign_roles(sessions, valid_info)
-    scenario_val = _make_scenario(sessions, roles, valid_info, "validation", cfg)
-    scenario_hold = _make_scenario(sessions, roles, valid_info, "holdout", cfg)
-    ev_a_val = evmod.evaluate_profile(profile_a, descriptor, plant, scenario_val, cfg)
-    ev_b_val = evmod.evaluate_profile(profile_b, descriptor, plant, scenario_val, cfg)
-    ev_a_hold = evmod.evaluate_profile(profile_a, descriptor, plant, scenario_hold, cfg)
-    ev_b_hold = evmod.evaluate_profile(profile_b, descriptor, plant, scenario_hold, cfg)
+    scenario_val = _make_scenarios(sessions, roles, valid_info, "validation", cfg)
+    scenario_hold = _make_scenarios(sessions, roles, valid_info, "holdout", cfg)
+    ev_a_val = _eval_profile(profile_a, descriptor, plant, scenario_val, cfg)
+    ev_b_val = _eval_profile(profile_b, descriptor, plant, scenario_val, cfg)
+    ev_a_hold = _eval_profile(profile_a, descriptor, plant, scenario_hold, cfg)
+    ev_b_hold = _eval_profile(profile_b, descriptor, plant, scenario_hold, cfg)
     if not (ev_a_val.get("available") and ev_b_val.get("available")):
         return _round_obj({
             "schema_version": "pid_ab_v2",

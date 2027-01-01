@@ -21,9 +21,9 @@ Public modules:
 
 ALGORITHM_VERSION = "pid_algorithm_v2"
 DESCRIPTOR_VERSION = 1
-DETECTOR_VERSION = "pid_detectors_v2.2"
-PLANT_MODEL_VERSION = "pid_plant_v2.2"
-EVALUATOR_VERSION = "pid_offline_model_v2.2"
+DETECTOR_VERSION = "pid_detectors_v2.3"
+PLANT_MODEL_VERSION = "pid_plant_v2.3"
+EVALUATOR_VERSION = "pid_offline_model_v2.3"
 LOGIO_VERSION = "pid_logio_v2.2"
 
 __all__ = [

@@ -598,6 +598,94 @@ def main() -> int:
     ph_bad = pipeline._profile_header_check(prof_mm, [sess_ph], [{"valid": True}])
     check(not ph_bad["matched"] and ph_bad["mismatches"], "profile header mismatch not detected")
 
+    # ------------------------------------------------------------------
+    # 7. T-005 pass 2: v2.3 multi-window validation, train-only calibration,
+    #    I-term relax, scenario window list
+    # ------------------------------------------------------------------
+    from pid_tuning import EVALUATOR_VERSION, PLANT_MODEL_VERSION
+    check(EVALUATOR_VERSION == "pid_offline_model_v2.3", f"evaluator version {EVALUATOR_VERSION}")
+    check(PLANT_MODEL_VERSION == "pid_plant_v2.3", f"plant version {PLANT_MODEL_VERSION}")
+    check(int(cfgmod.DEFAULT_CONFIG["evaluator"].get("scenario_windows", 0)) >= 3,
+          "default scenario_windows < 3")
+    check("calibration" in rep_pass and "validation_windows" in rep_pass,
+          "report missing calibration/validation_windows")
+
+    # multi-window deterministic non-overlapping selection
+    n_mw = 6000
+    t_mw = [i * 0.001 for i in range(n_mw)]
+    sp_mw = [[0.0, 0.0, 0.0] for _ in range(n_mw)]
+    for i in range(n_mw):
+        if 600 <= i < 1100:
+            sp_mw[i] = [220.0 if i < 750 else 0.0, 0.0, 0.0]
+        elif 3600 <= i < 4100:
+            sp_mw[i] = [0.0, -180.0 if i < 3750 else 0.0, 0.0]
+    rc_mw = [[1500.0, 1500.0, 1500.0, 1500.0] for _ in range(n_mw)]
+    sess_mw = {"t": t_mw, "setpoint_dps": sp_mw, "rc": rc_mw,
+               "throttle_us": [1500.0] * n_mw, "has_setpoint": True, "armed": [1] * n_mw}
+    cfg_mw = cfgmod.default_config({"evaluator": {"scenario_max_s": 0.8,
+                                                  "scenario_windows": 2}})
+    wins_mw = pipeline._pick_scenario_windows(sess_mw, cfg_mw)
+    check(len(wins_mw) == 2, f"multi-window count {len(wins_mw)}")
+    if len(wins_mw) == 2:
+        a0, a1 = wins_mw[0]["window_start_s"], wins_mw[0]["window_end_s"]
+        b0, b1 = wins_mw[1]["window_start_s"], wins_mw[1]["window_end_s"]
+        check(a1 <= b0 + 1e-9 or b1 <= a0 + 1e-9, "multi-window overlap")
+        win0, win1 = (a0, a1), (b0, b1)
+        check((win0[0] <= 0.6 <= win0[1] or win0[0] <= 3.6 <= win0[1])
+              and (win1[0] <= 0.6 <= win1[1] or win1[0] <= 3.6 <= win1[1])
+              and (win0[1] <= win1[0] + 1e-9 or win1[1] <= win0[0] + 1e-9),
+              f"multi-window did not cover active regions: {win0} {win1}")
+
+    # multi-window evaluation aggregates windows and is deterministic
+    plant_t = plantmod.derive_plant(d2, cfg=cfg_fast)
+    scen_list = [evmod.synthetic_protocol(0.8, 1000.0),
+                 evmod.synthetic_protocol(0.8, 1000.0)]
+    ev_multi = evmod.evaluate_profile_multi(profile_good, d2, plant_t, scen_list, cfg_fast)
+    ev_single = evmod.evaluate_profile(profile_good, d2, plant_t, scen_list[0], cfg_fast)
+    check(ev_multi.get("available") and len(ev_multi.get("windows", [])) == 2,
+          f"multi eval unavailable/windows {ev_multi.get('windows')}")
+    check(ev_single.get("available"), "single eval unavailable")
+    check(ev_multi["summary"].get("tracking_rms_dps") is not None,
+          "multi eval summary missing tracking")
+
+    # calibration uses train-provided logs only and applies current proxy
+    fake_tr = {
+        "id": "fake_train",
+        "t": [i * 0.001 for i in range(100)],
+        "motors": [[0.5, 0.5, 0.5, 0.5] for _ in range(100)],
+        "ibat_a": [25.0] * 100,
+        "armed": [1] * 100,
+        "has_ibat": True,
+        "has_pid_terms": False,
+        "setpoint_dps": [[0.0, 0.0, 0.0] for _ in range(100)],
+        "gyro_dps": [[0.0, 0.0, 0.0] for _ in range(100)],
+    }
+    cfg_cal = cfgmod.default_config()
+    cal_res = pipeline._calibrate_evaluator([fake_tr], profile_good, plant_t, cfg_cal)
+    check(cal_res.get("method") == "train_logs_v2.3", f"calibration method {cal_res}")
+    check("current_i_full_a" in cal_res.get("applied", {}),
+          f"current calibration not applied {cal_res}")
+    check(abs(cfg_cal["evaluator"].get("current_i_full_a", 0.0) - 100.0) < 1e-6,
+          f"current calibration value {cfg_cal['evaluator'].get('current_i_full_a')}")
+    check("_d_slopes_raw" not in fake_tr and "t" in fake_tr,
+          "calibration mutated train session")
+
+    # iterm_relax reduces I-term accumulation during setpoint steps
+    prof_on = copy.deepcopy(profile_good)
+    prof_on["iterm_relax"] = "RP"
+    prof_on["iterm_relax_type"] = "SETPOINT"
+    prof_on["iterm_relax_cutoff_hz"] = 20.0
+    prof_off = copy.deepcopy(prof_on)
+    prof_off["iterm_relax"] = ""
+    scen_r = evmod.synthetic_protocol(1.2, 1000.0)
+    cfg_r = cfgmod.default_config()
+    tr_on = evmod.simulate_trace(prof_on, d2, plant_t, scen_r, cfg_r)
+    tr_off = evmod.simulate_trace(prof_off, d2, plant_t, scen_r, cfg_r)
+    sum_i_on = sum(abs(row[a]) for row in tr_on["pid_i"] for a in range(2))
+    sum_i_off = sum(abs(row[a]) for row in tr_off["pid_i"] for a in range(2))
+    check(sum_i_on < sum_i_off * 0.95,
+          f"iterm_relax did not reduce I accumulation: {sum_i_on} vs {sum_i_off}")
+
     print(f"PID_TUNING_TEST checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
 
