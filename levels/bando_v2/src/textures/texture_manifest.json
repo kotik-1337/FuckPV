@@ -1,0 +1,1080 @@
+{
+  "schema": "bv_texture_manifest-1.0",
+  "level": "bando_v2",
+  "generated_by": "levels/bando_v2/src/textures/gen_bv_textures.py",
+  "atlas_module": "levels/bando_v2/src/textures/bv_atlases.py",
+  "license": "Generated texture pixels: CC0-1.0; generator code: MIT.",
+  "mttex_asset_prefix": "levels/bando_v2",
+  "tex_uri_prefix": "tex://levels/bando_v2",
+  "build_command": "python levels/bando_v2/build_textures.py --asset-dir <asset-dir>",
+  "slot_count": 24,
+  "texture_count": 38,
+  "png_total_bytes": 3805572,
+  "slots": [
+    {
+      "slot": "T01",
+      "id": "bv_concrete_wall",
+      "file": "bv_concrete_wall.png",
+      "generator": "concrete_wall",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18101,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Hangar/ruin concrete wall; form panels, rust streaks, efflorescence.",
+      "variants": [
+        {
+          "generator": "concrete_wall",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_concrete_wall_b",
+          "file": "bv_concrete_wall_b.png",
+          "seed": 18111,
+          "role": "tone-warm",
+          "tone": "warm sunset-stained",
+          "params": {
+            "base": "#94877a",
+            "mid": "#7d7166",
+            "dark": "#655a50",
+            "light": "#b3a78f"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 160033,
+          "sha256": "9f926cd81fc36de1ccdce92d9f693545396c9e6c82fdcfee6e5091659a70d0cd"
+        },
+        {
+          "generator": "concrete_wall",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_concrete_wall_c",
+          "file": "bv_concrete_wall_c.png",
+          "seed": 18121,
+          "role": "tone-cool",
+          "tone": "cool shaded blue-grey",
+          "params": {
+            "base": "#828a8e",
+            "mid": "#6d757a",
+            "dark": "#585f64",
+            "light": "#a7b1b6",
+            "rust": "#7c4a30"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 156027,
+          "sha256": "02ab550e39d55a35ba57b502e4deb48507f5af529f5bcda569ad8ac3761ea53f"
+        }
+      ],
+      "png_bytes": 153905,
+      "sha256": "9e848355c00516a316f1509f857f07ebdb46fdf9f10b8731f2daf4dbddca9989"
+    },
+    {
+      "slot": "T02",
+      "id": "bv_concrete_floor",
+      "file": "bv_concrete_floor.png",
+      "generator": "concrete_floor",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18201,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Hangar/yard floor; expansion joints, oil, tyre tracks, cracks.",
+      "variants": [
+        {
+          "generator": "concrete_floor",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_concrete_floor_b",
+          "file": "bv_concrete_floor_b.png",
+          "seed": 18211,
+          "role": "tone-oily",
+          "tone": "dark oil-worn",
+          "params": {
+            "base": "#6f6d64",
+            "dark": "#56544c",
+            "oil": "#38362e",
+            "dust": "#837d6c"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 130683,
+          "sha256": "a46f2f2b8f8b1358c307d77e9f52b0417ad2e35fe88848fc39561a67b15e1440"
+        },
+        {
+          "generator": "concrete_floor",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_concrete_floor_c",
+          "file": "bv_concrete_floor_c.png",
+          "seed": 18221,
+          "role": "tone-dusty",
+          "tone": "light dusty",
+          "params": {
+            "base": "#8b877a",
+            "dark": "#716d62",
+            "dust": "#a8a18c"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 136646,
+          "sha256": "693e148599f3f17297ea8b89ec063cd4dd835121538d60fcca0103c7b2c6a525"
+        }
+      ],
+      "png_bytes": 125413,
+      "sha256": "70cef3897714e856ac012932aa464a31acc7e14390ab8133d8ea161c3b0fef23"
+    },
+    {
+      "slot": "T03",
+      "id": "bv_concrete_block",
+      "file": "bv_concrete_block.png",
+      "generator": "concrete_block",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 18301,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "CMU block wall / columns / barriers, running bond.",
+      "variants": [],
+      "png_bytes": 40698,
+      "sha256": "9b222927b205c1f354137eec3f76b744a7b7f8e90cd5374c4e5b345f2e769c22"
+    },
+    {
+      "slot": "T04",
+      "id": "bv_asphalt",
+      "file": "bv_asphalt.png",
+      "generator": "asphalt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18401,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Road / runway / parking; cracked aggregate, oil, faded markings.",
+      "variants": [
+        {
+          "generator": "asphalt",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_asphalt_b",
+          "file": "bv_asphalt_b.png",
+          "seed": 18411,
+          "role": "tone-faded",
+          "tone": "faded repaired",
+          "params": {
+            "base": "#4a4c4e",
+            "alt": "#5d5f61",
+            "cracks": 9
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 197335,
+          "sha256": "1b28a4effcfcd609511bbc9fd2a0cb89722ba7f3c9c5c5f68e06b4e979223a08"
+        },
+        {
+          "generator": "asphalt",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_asphalt_c",
+          "file": "bv_asphalt_c.png",
+          "seed": 18421,
+          "role": "tone-fresh",
+          "tone": "darker fine aggregate",
+          "params": {
+            "base": "#333537",
+            "alt": "#424547",
+            "cracks": 5
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 190941,
+          "sha256": "617e22fe73b4ce9c27aa81148e5cbd7dd328f70e8a7736a470bac93f7179b71a"
+        }
+      ],
+      "png_bytes": 188595,
+      "sha256": "bd7e4b554e64f64bec27e0a4142f584746353fab1b01d55356af9dd822e37ab1"
+    },
+    {
+      "slot": "T05",
+      "id": "bv_gravel",
+      "file": "bv_gravel.png",
+      "generator": "gravel",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 18501,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Shoulders / Z13 yard; small pebbles.",
+      "variants": [],
+      "png_bytes": 43595,
+      "sha256": "d46991c3105d9a4d8f85ec8c787e78223f61438e28e6bc59238d7c1cf1e207ab"
+    },
+    {
+      "slot": "T06",
+      "id": "bv_ground_dirt",
+      "file": "bv_ground_dirt.png",
+      "generator": "ground_dirt",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18601,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Vacant ground / dry soil with ruts and stones.",
+      "variants": [],
+      "png_bytes": 143039,
+      "sha256": "2b28c520850dcbf7807e0e62cce8f91c4fb5f6fc075e91261a3f99deadb3487b"
+    },
+    {
+      "slot": "T07",
+      "id": "bv_corr_rust",
+      "file": "bv_corr_rust.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18701,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "period": 16,
+        "rust": 168
+      },
+      "notes": "Dark bare corrugated steel with rust; roofs / fences / sheds.",
+      "variants": [
+        {
+          "generator": "corrugated",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_corr_rust_b",
+          "file": "bv_corr_rust_b.png",
+          "seed": 18711,
+          "role": "rust-heavy",
+          "tone": "heavy orange rust",
+          "params": {
+            "period": 16,
+            "rust": 148,
+            "rust_a": "#b05a26",
+            "rust_b": "#8a2f1e"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 202426,
+          "sha256": "798220b6c0ce440cf52432bc4cf1b0daf6a60f32e969d8fd53bb8579a10d4c3d"
+        },
+        {
+          "generator": "corrugated",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_corr_rust_c",
+          "file": "bv_corr_rust_c.png",
+          "seed": 18721,
+          "role": "tone-graphite",
+          "tone": "dark graphite",
+          "params": {
+            "period": 16,
+            "rust": 178,
+            "base": "#566064",
+            "alt": "#454e52",
+            "wave": 80
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 117498,
+          "sha256": "f4af658d16dd95c9f79c0d53129ca56352c695698c4440a74edbbc2c6e185158"
+        }
+      ],
+      "png_bytes": 161593,
+      "sha256": "dd3fd7c05d6b391ff9428fb40923c9398ff8b390fd1309e304a0339e85d38a7c"
+    },
+    {
+      "slot": "T08",
+      "id": "bv_corr_teal",
+      "file": "bv_corr_teal.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18801,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#407e87",
+        "alt": "#33666e",
+        "primer": "#6d5a4f",
+        "painted": true,
+        "rust": 172
+      },
+      "notes": "Faded teal painted corrugated steel, chipped to rust.",
+      "variants": [
+        {
+          "generator": "corrugated",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_corr_teal_b",
+          "file": "bv_corr_teal_b.png",
+          "seed": 18811,
+          "role": "rust-heavy",
+          "tone": "more rust chips",
+          "params": {
+            "base": "#407e87",
+            "alt": "#33666e",
+            "primer": "#6d5a4f",
+            "painted": true,
+            "rust": 150
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 233718,
+          "sha256": "f7b96e1cec2b71fcc0c43215b20e16b87fa828851846c653a099eb690eb94cfe"
+        }
+      ],
+      "png_bytes": 183748,
+      "sha256": "ef684393196acc6b623d321d9d5e462e3c5131eeec1babebfb846c86bab42a27"
+    },
+    {
+      "slot": "T09",
+      "id": "bv_corr_green",
+      "file": "bv_corr_green.png",
+      "generator": "corrugated",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 18901,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "base": "#5d7450",
+        "alt": "#495d40",
+        "primer": "#6b5a48",
+        "painted": true,
+        "rust": 172
+      },
+      "notes": "Faded industrial green corrugated steel with rust.",
+      "variants": [
+        {
+          "generator": "corrugated",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_corr_green_b",
+          "file": "bv_corr_green_b.png",
+          "seed": 18911,
+          "role": "rust-heavy",
+          "tone": "more rust chips",
+          "params": {
+            "base": "#5d7450",
+            "alt": "#495d40",
+            "primer": "#6b5a48",
+            "painted": true,
+            "rust": 150
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 213429,
+          "sha256": "ec899486ebc11cded65c234ade7bb9d00edda91dd076cc013079f7f080c9de00"
+        }
+      ],
+      "png_bytes": 159017,
+      "sha256": "da550a63a08ad49ebf10bbf908e526045088a23394710f288539ad09d7c3ebc7"
+    },
+    {
+      "slot": "T10",
+      "id": "bv_container",
+      "file": "bv_container.png",
+      "generator": "container_side",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 19001,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Neutral faded container corrugation; vertex/material tint drives the five container colour families.",
+      "variants": [],
+      "png_bytes": 139321,
+      "sha256": "6b43b44939a2a7737322a15052508f68d40b2232c7338fb274576cda66c620fc"
+    },
+    {
+      "slot": "T11",
+      "id": "bv_metal_plate",
+      "file": "bv_metal_plate.png",
+      "generator": "metal_plate",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19101,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Riveted steel plate for gates / beams / shields.",
+      "variants": [],
+      "png_bytes": 22119,
+      "sha256": "ce185bf1c491a03cd996c729896e3143d9beac4bfaf80ddf72685927126e5a93"
+    },
+    {
+      "slot": "T12",
+      "id": "bv_metal_grate",
+      "file": "bv_metal_grate.png",
+      "generator": "metal_grate",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19201,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Walkway grating (opaque painted holes); bridge decks.",
+      "variants": [],
+      "png_bytes": 6736,
+      "sha256": "7428f47c847f9aa4fc5af8348cae3fe45dc054e2f1bb5d563f44199829cf031e"
+    },
+    {
+      "slot": "T13",
+      "id": "bv_shutter",
+      "file": "bv_shutter.png",
+      "generator": "shutter",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19301,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Roller-shutter horizontal slats for hangar / bunker doors.",
+      "variants": [],
+      "png_bytes": 41077,
+      "sha256": "2ed0a480815c856b996f2e9486a51814a3253ee7f4bc93965f0dcaa858203f4b"
+    },
+    {
+      "slot": "T14",
+      "id": "bv_brick_old",
+      "file": "bv_brick_old.png",
+      "generator": "brick_old",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 19401,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Old soot-stained brick for chimney Z14 and ruins.",
+      "variants": [
+        {
+          "generator": "brick_old",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_brick_old_b",
+          "file": "bv_brick_old_b.png",
+          "seed": 19411,
+          "role": "tone-bordeaux",
+          "tone": "dark bordeaux",
+          "params": {
+            "brick_a": "#6e3340",
+            "brick_b": "#57282f",
+            "mortar": "#7d786c",
+            "soot": "#2e2226"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 120329,
+          "sha256": "1bd6bb05365d55248d88d953e6dd3e60e917540a783041fb719a2c27a0ae2d59"
+        },
+        {
+          "generator": "brick_old",
+          "w": 512,
+          "h": 512,
+          "tileable": true,
+          "format": "dxt1",
+          "has_alpha": false,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_brick_old_c",
+          "file": "bv_brick_old_c.png",
+          "seed": 19421,
+          "role": "tone-weathered",
+          "tone": "pale weathered",
+          "params": {
+            "brick_a": "#8f5a44",
+            "brick_b": "#74463a",
+            "mortar": "#9a9587",
+            "hi": "#b07a5e"
+          },
+          "size": [
+            512,
+            512
+          ],
+          "png_bytes": 131873,
+          "sha256": "310b597cd64ca4fde3066916cac590c3bc884646694d4f20662206f37d2d385e"
+        }
+      ],
+      "png_bytes": 129293,
+      "sha256": "6e321686ab74e5c489c37fd4680ce4c248c9baa4f46224d9af66b351fb5c3114"
+    },
+    {
+      "slot": "T15",
+      "id": "bv_wood_old",
+      "file": "bv_wood_old.png",
+      "generator": "wood_old",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19501,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Weathered vertical planks for decks / crates / furniture.",
+      "variants": [],
+      "png_bytes": 37091,
+      "sha256": "ab5b711fff0609056b322c39ccb8c00bc4af9b3854f76ca15ab42c0b1e565049"
+    },
+    {
+      "slot": "T16",
+      "id": "bv_roof_bitumen",
+      "file": "bv_roof_bitumen.png",
+      "generator": "roof_bitumen",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19601,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Dark bitumen roll roofing with fine gravel and seams.",
+      "variants": [],
+      "png_bytes": 58354,
+      "sha256": "4391101f4303bb77ce322b6a486c8e8b17226064bb23ca547a1ae8299b83f66d"
+    },
+    {
+      "slot": "T17",
+      "id": "bv_hazard",
+      "file": "bv_hazard.png",
+      "generator": "hazard",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19701,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Yellow/black 45-degree hazard stripes, worn.",
+      "variants": [],
+      "png_bytes": 9926,
+      "sha256": "f0c8561205c0edd7b0d65683e5e5bdfa8731e39a4f326f79b7afecdd6d487b9d"
+    },
+    {
+      "slot": "T18",
+      "id": "bv_detail_noise",
+      "file": "bv_detail_noise.png",
+      "generator": "detail_noise",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 19801,
+      "tileable": true,
+      "format": "r8",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Fine neutral detail noise; packed as R8 (shader reads .rgb which the GL backend replicates from luminance).",
+      "variants": [],
+      "png_bytes": 74479,
+      "sha256": "95bfb6acd6806e10846957e3516a9726ed6dcdb2b9fc40e946b3fa55793cacb9"
+    },
+    {
+      "slot": "T19",
+      "id": "bv_glow_radial",
+      "file": "bv_glow_radial.png",
+      "generator": "glow_radial",
+      "w": 128,
+      "h": 128,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 19901,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Soft radial halo, white core to transparent, dithered alpha.",
+      "variants": [
+        {
+          "generator": "glow_radial",
+          "w": 128,
+          "h": 128,
+          "tileable": false,
+          "format": "rgba8",
+          "has_alpha": true,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_glow_flare",
+          "file": "bv_glow_flare.png",
+          "seed": 19911,
+          "role": "flare",
+          "tone": "radial plus 4-point star streak",
+          "params": {
+            "flare": true
+          },
+          "size": [
+            128,
+            128
+          ],
+          "png_bytes": 12712,
+          "sha256": "1949979b0995b6e2853bb39a4621a44178d425adfe21503650d6fc25e7d56c17"
+        }
+      ],
+      "png_bytes": 11832,
+      "sha256": "af79e4f60804c20c10836ce87cb69ae6816182c4d118d4e937d3ea45709a2255"
+    },
+    {
+      "slot": "T20",
+      "id": "bv_neon_sign_atlas",
+      "file": "bv_neon_sign_atlas.png",
+      "generator": "neon_sign_atlas",
+      "w": 512,
+      "h": 256,
+      "size": [
+        512,
+        256
+      ],
+      "seed": 20001,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 2,
+        "rows": 2,
+        "cell_w": 256,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "NODE-9 magenta/cyan + NORTH NODE",
+          "SHOP-03 cold + EAST HALL",
+          "OPEN warm amber + 24 H",
+          "cyan neon arrow + magenta accent"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Emissive neon sign atlas with blurred glow + hot core.",
+      "variants": [],
+      "png_bytes": 24856,
+      "sha256": "0fb427ab89487fb81b73f25580d9c7567521287c1aae1aade2a2e9facffca82a"
+    },
+    {
+      "slot": "T21",
+      "id": "bv_graffiti_atlas",
+      "file": "bv_graffiti_atlas.png",
+      "generator": "graffiti_atlas",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 20101,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 2,
+        "rows": 4,
+        "cell_w": 256,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "big 9 + cyan/magenta swoosh",
+          "NO NODE tag + underline",
+          "geometric skull",
+          "gear/cog with 9",
+          "RUST drip tag",
+          "abstract chevrons + stars",
+          "X marker + ring",
+          "crown + 9 tag"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Transparent graffiti tags / decals for walls and containers.",
+      "variants": [],
+      "png_bytes": 7478,
+      "sha256": "711797262d90dc5e0c274439259e66a6a49532c6d28892b4dfcd63f8c262ac25"
+    },
+    {
+      "slot": "T22",
+      "id": "bv_zone_sign_atlas",
+      "file": "bv_zone_sign_atlas.png",
+      "generator": "zone_sign_atlas",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 20201,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": {
+        "cols": 4,
+        "rows": 4,
+        "cell_w": 128,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "Z01 CLUB",
+          "Z02 HGR A",
+          "Z03 HGR B",
+          "Z04 CRANE",
+          "Z05 GANTRY",
+          "Z06 MAZE",
+          "Z07 SILO",
+          "Z08 SCAF",
+          "Z09 WAY",
+          "Z10 FENCE",
+          "Z11 BUNK",
+          "Z12 GATES",
+          "Z13 JUNK",
+          "Z14 STACK",
+          "HAZARD !",
+          "EXIT arrow"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "Zone number plates Z01..Z14 plus hazard and exit cells.",
+      "variants": [],
+      "png_bytes": 19730,
+      "sha256": "a7df8495d8cc6d225cb17bc262d2a68a37ddf4a201d90fdf99cb3a5ec29ba8c9"
+    },
+    {
+      "slot": "T23",
+      "id": "bv_arrow_decal",
+      "file": "bv_arrow_decal.png",
+      "generator": "arrow_decal",
+      "w": 128,
+      "h": 128,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 20301,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "color": "cyan"
+      },
+      "notes": "Route arrow decal pointing up (+V), outlined and worn.",
+      "variants": [
+        {
+          "generator": "arrow_decal",
+          "w": 128,
+          "h": 128,
+          "tileable": false,
+          "format": "rgba8",
+          "has_alpha": true,
+          "atlas": null,
+          "source": "procedural",
+          "license": "CC0-1.0",
+          "id": "bv_arrow_decal_magenta",
+          "file": "bv_arrow_decal_magenta.png",
+          "seed": 20311,
+          "role": "color-magenta",
+          "tone": "magenta route arrow",
+          "params": {
+            "color": "magenta"
+          },
+          "size": [
+            128,
+            128
+          ],
+          "png_bytes": 1327,
+          "sha256": "6e921a126e455b7af0a98bdbe298a21467f036cadab7cac06619b34ba78750a9"
+        }
+      ],
+      "png_bytes": 1310,
+      "sha256": "6ad3268179868e7a5910c4b0598f5c62cfaf6e91a6274b174798fd8566c60e97"
+    },
+    {
+      "slot": "T24",
+      "id": "bv_prop_atlas",
+      "file": "bv_prop_atlas.png",
+      "generator": "prop_atlas",
+      "w": 512,
+      "h": 512,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 20401,
+      "tileable": false,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": {
+        "cols": 4,
+        "rows": 4,
+        "cell_w": 128,
+        "cell_h": 128,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "barrel",
+          "crate",
+          "pallet",
+          "tire",
+          "cone",
+          "jerrycan",
+          "toolbox",
+          "wrench",
+          "lamp",
+          "reel",
+          "pipe",
+          "barrier",
+          "bag",
+          "extinguisher",
+          "bin",
+          "spray"
+        ]
+      },
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "16 retro prop icons on opaque dark cells for cards/boxes.",
+      "variants": [],
+      "png_bytes": 17390,
+      "sha256": "ae9f79a45663b6b58c0d759dd053fb5607f7e5fe595c04de809999725b931fdc"
+    }
+  ]
+}
