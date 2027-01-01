@@ -500,7 +500,7 @@
 <rect x="1076" y="499" width="10" height="1" fill="rgb(0,0,6)"/>
 <rect x="1076" y="500" width="10" height="1" fill="rgb(0,0,5)"/>
 <rect x="1076" y="501" width="10" height="1" fill="rgb(0,0,4)"/>
-<text x="1090" y="50" font-size="9">-11 дБFS</text>
+<text x="1090" y="50" font-size="9">-11 dBFS</text>
 <text x="1090" y="502" font-size="9">-100</text>
 <text x="70" y="550" font-size="9" fill="#555">STFT n_fft=2048, hop=256, окно hann, fs=16000 Гц, канал=моно (среднее)</text>
 </svg>

@@ -173,7 +173,7 @@ def spectrogram_svg(x, sr, out_svg, title, fmin=0.0, fmax=None, n_fft=2048, hop=
         v = 1.0 - y / max(IH - 1, 1)
         c = colormap(np.array([v]))[0]
         parts.append(f'<rect x="{cbx}" y="{mt+y}" width="{cbw}" height="1" fill="rgb({c[0]},{c[1]},{c[2]})"/>')
-    parts.append(f'<text x="{cbx+cbw+4}" y="{mt+8}" font-size="9">{db_ceil:.0f} дБFS</text>')
+    parts.append(f'<text x="{cbx+cbw+4}" y="{mt+8}" font-size="9">{db_ceil:.0f} dBFS</text>')
     parts.append(f'<text x="{cbx+cbw+4}" y="{mt+IH}" font-size="9">{db_floor:.0f}</text>')
     parts.append(f'<text x="{ml}" y="{SH-2}" font-size="9" fill="#555">STFT n_fft={n_fft}, hop={hop}, окно {window}, fs={sr} Гц, канал=моно (среднее)</text>')
     parts.append('</svg>')
