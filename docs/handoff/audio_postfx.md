@@ -192,8 +192,10 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
     `High: 26.00–26.50 us/block` (2000×256 stereo).
   - `ctest --test-dir build/windows-clangcl -R "audio_synth_unit|audio_post_unit|headers_compile|api_version" --output-on-failure`:
     **4/4 PASS** (0.33 с).
-  - Полная сборка всех целей и полный быстрый `ctest -LE slow` — см. §7 (статус на момент
-    фиксации).
+  - Полная сборка всех целей и полный быстрый `ctest -LE slow` — **PENDING** (запущены
+    в фоне, на момент фиксации результат не зафиксирован из-за прерывания сессии;
+    выборочный `ctest -R "audio_synth_unit|audio_post_unit|headers_compile|api_version"`
+    — 4/4 PASS; повторить при приёмке/в CI).
 - **WASM (Emscripten 7.0.5 / Node 26.15.1, `wasm-release`):** сборка `test_audio_post`,
   `test_audio_synth`, `test_headers`, `test_api_version` — PASS;
   `ctest --test-dir build/wasm-release -R "audio_synth_unit|audio_post_unit|headers_compile|api_version"`:
