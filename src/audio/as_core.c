@@ -558,7 +558,18 @@ void as_render(float* interleaved_out, uint32_t frames, uint32_t channels) {
             for (uint32_t i = 0; i < n; ++i) mix_l[i] = 0.5f * (mix_l[i] + mix_r[i]);
         }
         float* dst = interleaved_out + (size_t)done * (size_t)nch;
-        as__post_process(s, mix_l, mix_r, n, nch, dst);
+        as_post_mix_in mix;
+        mix.rotor_l = mix_l;
+        mix.rotor_r = mix_r;
+        /* TODO(T-256/T-257): после разделения шин в as_voice.c на rotor/event/impact
+         * заполнить event_* и impact_* здесь; сейчас as__voice_render отдаёт единый микс,
+         * который передаётся как rotor-шина (постобработка и приоритет событий уже готовы
+         * и тестируются напрямую через as__post_process_mix). */
+        mix.event_l = NULL;
+        mix.event_r = NULL;
+        mix.impact_l = NULL;
+        mix.impact_r = NULL;
+        as__post_process_mix(s, &mix, n, nch, dst);
         as__mic_push_block(s, dst, n, nch);
         as_atomic_fetch_add_u64(&s->blocks_rendered, 1u);
         done += n;
