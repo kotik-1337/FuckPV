@@ -411,7 +411,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_crt") == "0",
               "headless basic: default gfx summary fields wrong")
     chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
-              "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
+              "36/56/50" in (extract_field(basic_out, "bf_pid") or ""),
               f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
               f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
 

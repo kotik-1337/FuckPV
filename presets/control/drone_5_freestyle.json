@@ -15,7 +15,7 @@
   },
   "pid": {
     "p": [36, 38, 58],
-    "i": [66, 70, 16],
+    "i": [56, 60, 16],
     "d": [50, 56, 54],
     "f": [104, 108, 120],
     "d_min": [42, 46, 0]
@@ -27,7 +27,7 @@
     "iterm_relax_type": "SETPOINT",
     "iterm_relax_cutoff_hz": 16,
     "tpa_mode": "D",
-    "tpa_rate_pct": 24,
+    "tpa_rate_pct": 25,
     "tpa_breakpoint_us": 1350,
     "tpa_low_rate_pct": 20,
     "tpa_low_breakpoint_us": 1050,

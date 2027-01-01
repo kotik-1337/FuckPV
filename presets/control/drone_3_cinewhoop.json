@@ -27,7 +27,7 @@
     "iterm_relax_type": "SETPOINT",
     "iterm_relax_cutoff_hz": 16,
     "tpa_mode": "D",
-    "tpa_rate_pct": 28,
+    "tpa_rate_pct": 30,
     "tpa_breakpoint_us": 1350,
     "tpa_low_rate_pct": 20,
     "tpa_low_breakpoint_us": 1050,
@@ -57,7 +57,7 @@
     "gyro_lpf_expo": 5,
     "gyro_lpf2_hz": 500,
     "dterm_lpf_min_hz": 80,
-    "dterm_lpf_max_hz": 150,
+    "dterm_lpf_max_hz": 139,
     "dterm_lpf_expo": 5,
     "dterm_lpf2_hz": 150,
     "use_d_min": true

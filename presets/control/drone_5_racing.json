@@ -14,8 +14,8 @@
     "rate_limit": [1998, 1998, 1998]
   },
   "pid": {
-    "p": [34, 36, 56],
-    "i": [62, 66, 14],
+    "p": [34, 36, 60],
+    "i": [62, 66, 16],
     "d": [56, 62, 58],
     "f": [100, 104, 116],
     "d_min": [48, 52, 0]
@@ -27,7 +27,7 @@
     "iterm_relax_type": "SETPOINT",
     "iterm_relax_cutoff_hz": 16,
     "tpa_mode": "D",
-    "tpa_rate_pct": 22,
+    "tpa_rate_pct": 24,
     "tpa_breakpoint_us": 1350,
     "tpa_low_rate_pct": 20,
     "tpa_low_breakpoint_us": 1050,
@@ -57,7 +57,7 @@
     "gyro_lpf_expo": 5,
     "gyro_lpf2_hz": 500,
     "dterm_lpf_min_hz": 75,
-    "dterm_lpf_max_hz": 150,
+    "dterm_lpf_max_hz": 135,
     "dterm_lpf_expo": 5,
     "dterm_lpf2_hz": 150,
     "use_d_min": true
