@@ -1816,3 +1816,31 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
 - **Dirty/BACK (T-219):** BACK в PID-подэкране возвращает на «Дрон/VTX», сохраняя dirty; подтверждение выхода kind=2 открывается при BACK из настроек, смена дрона — kind=1; после смены/выхода dirty-подтверждение сбрасывает правки. Сценарий `mt_app_e2e` (включая T-219) и web-e2e обновлены под это поведение без ослабления проверок.
 - **Меню/мышь:** клик по верхней вкладке SETTINGS меняет только вкладку и не меняет значения/не открывает строки; hit-testing и колесо выровнены desktop/web.
 - **Полёт и ARM (T-250, `fix/T-250-flight-calib-parity`):** `rc_frame_to_fc` и `app_apply_stick_mode` вынесены в общий `src/app/app_rc_map.h` (его же использует web runtime: Mode 1..4 и AETR/16 каналов паритетны). `app_scene_commit` после `fc_reset` больше не вызывает `fc_force_disarm` для свежего старта — ARM по AUX1 high на старте работает как в web; `arm_lock` сохранён для crash/respawn и quick restart (`app_reset_flight`). Скриншоты desktop сверены с WASM для одинаковых состояний (меню/настройки/калибровка/привязки/полёт/пауза).
+
+## T-255 (2027-01-01): хранение и UI-настройки звука (ADR-048 §5)
+
+- Новый приватный слой `src/app/app_audio.c/.h`: дефолты/клампы/валидация (BOOL, проценты
+  0..100 с округлением к шагу 5, enum Bluejay/BLHeli_S/Off и Auto/Low/Medium/High), JSON
+  `settings_audio.json` (`format_version: 1`, `$schema: urn:fuckpv:schema:settings_audio:v1`,
+  объект `audio`), атомарная запись `.tmp`, загрузка с дефолтами при отсутствии и сохранением
+  битого файла (дефолты в памяти, `corrupt=1`, без перезаписи до явного изменения),
+  `--no-save`/disabled не читает/не пишет. Зеркало `app_audio_state` с геттером
+  `app_audio_get()` (точка входа для T-254/T-258/T-259), `app_audio_set()`,
+  `app_audio_step_field()` и колбэком изменения.
+- `app_settings.c/.h`: путь `settings_audio.json` рядом с `settings_ui.json` (из каталога
+  `--settings`), независим от `settings_graphics.json`/`settings_ui.json`/
+  `settings_calibration.json`; `app_settings_save()` сохраняет и звук (кроме corrupt без dirty и
+  disabled). В `mt_app.c`: загрузка до старта UI (`AUDIO_LOAD`/`AUDIO_WARN_LOAD`), обработка
+  событий подэкрана (`AUDIO_EDIT`/`AUDIO_OPEN`/`AUDIO_CLOSE`, автосохранение при изменении/
+  закрытии/остановке при dirty), `app_audio_ui_sync`, поля `audio_*` в итоговом summary,
+  сценарий `audio-settings` (`g_keys_audio_settings`, 135 кадров).
+- Пресеты графики не сбрасывают звук (отдельный файл/состояние); SYS-сброс по-прежнему
+  сбрасывает только `settings_ui.json`/графику/VTX (звук как калибровка — отдельно; при
+  необходимости решение PO).
+- Проверки: `app_audio_unit` (`test_app_audio`: OK, 53 checks), `ui_layer_unit` (2966 checks),
+  `web_runtime_unit` (185 checks), `app_calibration_unit` (95), `app_graphics_unit` (352),
+  `mt_app_smoke`, `mt_app_e2e` (включая `run_t255_audio_e2e`: сценарий `audio-settings` →
+  `settings_audio.json`, игнор disabled-правки, перезапуск/чтение, независимость от
+  `gfx-presets`, битый файл, `--no-save`) — PASS. `check_deps` OK (13 модулей),
+  `check_flags` OK (144 файла, clang-cl), `check_mojibake` OK (969 файлов, 175 бинарных),
+  `git diff --check` чисто. WASM-сборка — см. отчёт оркестратору/`web_runtime.md`.

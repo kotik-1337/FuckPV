@@ -31,8 +31,9 @@ typedef struct {
     char ui[8192];
     char gfx[8192];
     char cal[8192];
+    char audio[8192];
     char drone[24576];
-    int has_ui, has_gfx, has_cal, has_drone;
+    int has_ui, has_gfx, has_cal, has_audio, has_drone;
     int fail_get;
     int fail_set;
     int sets;
@@ -50,6 +51,10 @@ static char *key_slot(mem_io *m, int *has, const char *key) {
     if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) {
         if (has) *has = m->has_cal;
         return m->cal;
+    }
+    if (strcmp(key, APP_WEB_STORAGE_KEY_AUDIO) == 0) {
+        if (has) *has = m->has_audio;
+        return m->audio;
     }
     if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) {
         if (has) *has = m->has_drone;
@@ -92,6 +97,7 @@ static int mem_set(void *user, const char *key, const char *data, size_t len) {
     if (strcmp(key, APP_WEB_STORAGE_KEY_UI) == 0) m->has_ui = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_GFX) == 0) m->has_gfx = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) m->has_cal = 1;
+    else if (strcmp(key, APP_WEB_STORAGE_KEY_AUDIO) == 0) m->has_audio = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) m->has_drone = 1;
     m->sets++;
     return 0;
@@ -100,11 +106,16 @@ static int mem_set(void *user, const char *key, const char *data, size_t len) {
 static void test_defaults(void) {
     app_web_storage_state st;
     app_web_storage_init(&st);
-    check(st.have_ui == 0 && st.have_gfx == 0 && st.have_hid == 0,
+    check(st.have_ui == 0 && st.have_gfx == 0 && st.have_hid == 0 && st.have_audio == 0,
           "init: дефолты без загруженных ключей");
     check(st.ui.struct_size == (uint32_t)sizeof(st.ui), "init: ui_settings валиден");
     check(st.gfx.quality <= 2u && st.gfx.internal_scale_pct >= 25u &&
           st.gfx.internal_scale_pct <= 200u, "init: graphics в допустимых диапазонах");
+    check(st.audio.enabled == 1u && st.audio.master == 70u && st.audio.rotors == 100u &&
+          st.audio.wind == 60u && st.audio.beeps == 80u &&
+          st.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
+          st.audio.quality == UI_AUDIO_QUALITY_AUTO && st.audio.mute_unfocused == 1u,
+          "init: audio defaults");
     check(st.hid.channel_count > 0u && st.hid.channel_count <= HID_MAX_CHANNELS,
           "init: HID-профиль по умолчанию");
 }
@@ -134,6 +145,14 @@ static void test_roundtrip(void) {
     a.gfx.camera_fov_deg = 120u;
     a.gfx.osd = 0u;
     a.gfx.hud_scale_pct = 125u;
+    a.audio.enabled = 0u;
+    a.audio.master = 45u;
+    a.audio.rotors = 85u;
+    a.audio.wind = 35u;
+    a.audio.beeps = 75u;
+    a.audio.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    a.audio.quality = UI_AUDIO_QUALITY_HIGH;
+    a.audio.mute_unfocused = 0u;
     strcpy(a.hid.name, "web-test");
     a.hid.channel_count = 8u;
 
@@ -142,14 +161,24 @@ static void test_roundtrip(void) {
     check(app_web_storage_save(&a, &(app_web_storage_io){ &io, mem_get, mem_set },
                                err, sizeof(err)) == 0,
           "save: 0");
-    check(io.sets == 3, "save: три ключа записаны");
-    check(io.has_ui && io.has_gfx && io.has_cal, "save: все ключи присутствуют");
+    check(io.sets == 4, "save: четыре ключа записаны");
+    check(io.has_ui && io.has_gfx && io.has_cal && io.has_audio,
+          "save: все ключи присутствуют");
+    check(strstr(io.audio, "\"format_version\": 1") != NULL &&
+              strstr(io.audio, "\"master\": 45") != NULL &&
+              strstr(io.audio, "\"beep_profile\": \"blheli_s\"") != NULL,
+          "save: fuckpv.audio.v1 JSON/валидация");
 
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
                              err, sizeof(err));
-    check(n == 3, "load: три ключа загружены");
-    check(b.have_ui && b.have_gfx && b.have_hid, "load: флаги have_*");
+    check(n == 4, "load: четыре ключа загружены");
+    check(b.have_ui && b.have_gfx && b.have_hid && b.have_audio, "load: флаги have_*");
+    check(b.audio.enabled == 0u && b.audio.master == 45u && b.audio.rotors == 85u &&
+              b.audio.wind == 35u && b.audio.beeps == 75u &&
+              b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLHELI_S &&
+              b.audio.quality == UI_AUDIO_QUALITY_HIGH && b.audio.mute_unfocused == 0u,
+          "load: audio roundtrip");
     check(b.ui.lang == UI_LANG_EN && b.ui.units == 1u && b.ui.show_hints == 0u &&
           b.ui.show_fps == 1u && b.ui.stick_mode == 2u && b.ui.deadzone_permille == 120u &&
           b.ui.repeat_delay_ms == 300u && b.ui.repeat_rate_ms == 80u, "load: ui roundtrip");
@@ -158,7 +187,8 @@ static void test_roundtrip(void) {
           "load: graphics roundtrip");
     check(strcmp(b.hid.name, "web-test") == 0 && b.hid.channel_count == 8u,
           "load: калибровка/HID roundtrip");
-    check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0, "load: без corrupt");
+    check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0 && b.corrupt_audio == 0,
+          "load: без corrupt");
 
     /* T-250: layout_override и ARM-свитч сохраняются/читаются через localStorage-формат. */
     {
@@ -187,7 +217,7 @@ static void test_roundtrip(void) {
               "layout/switch JSON contains layout_override и ARM");
         app_web_storage_init(&d);
         check(app_web_storage_load(&d, &(app_web_storage_io){&io2, mem_get, mem_set}, err,
-                                   sizeof(err)) == 3 &&
+                                   sizeof(err)) == 4 &&
                   d.have_hid && d.corrupt_hid == 0 && d.hid.layout.axis_count == 8u &&
                   d.hid.switch_count == 1u && d.hid.switches[0].source == 1u &&
                   d.hid.switches[0].aux_channel == 0u,
@@ -210,12 +240,17 @@ static void test_corrupt(void) {
     io.has_gfx = 1;
     strcpy(io.cal, "{\"format_version\": 1, \"profile\": 5}");
     io.has_cal = 1;
+    strcpy(io.audio, "{\"format_version\": 1, \"audio\": {");
+    io.has_audio = 1;
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
                              err, sizeof(err));
     check(n == 0, "corrupt: ничего не загружено");
-    check(b.corrupt_ui == 1 && b.corrupt_gfx == 1 && b.corrupt_hid == 1,
+    check(b.corrupt_ui == 1 && b.corrupt_gfx == 1 && b.corrupt_hid == 1 &&
+              b.corrupt_audio == 1,
           "corrupt: флаги выставлены");
+    check(b.audio.enabled == 1u && b.audio.master == 70u && b.have_audio == 0u,
+          "corrupt: audio остались дефолты");
     check(b.ui.units == 0u, "corrupt: ui остались дефолты");
     check(strcmp(io.ui, "{broken json") == 0 &&
           strcmp(io.gfx, "{\"format_version\": 999}") == 0,
@@ -259,6 +294,84 @@ static void test_io_errors(void) {
           "save: ошибка записи (квота) -> -1");
     check(a.saves == 0u && a.errors > 0u, "save: saves не растёт при ошибке");
     check(err[0] != '\0', "save: текст ошибки заполнен");
+}
+
+/* T-255: ключ fuckpv.audio.v1 — формат/валидация settings_audio.json,
+ * независимость от fuckpv.ui/graphics/calibration.v1, битый ключ не
+ * перезаписывается, отсутствие ключа -> дефолты. */
+static void test_t255_audio_key(void) {
+    app_web_storage_state a, b;
+    mem_io io;
+    char err[160];
+    char ui_before[8192];
+    char gfx_before[8192];
+    char cal_before[8192];
+    char bad_audio[256] = "{\"format_version\":1,\"audio\":{\"master\":999";
+    int n;
+
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    a.ui.lang = UI_LANG_EN;
+    a.gfx.vsync = 0u;
+    strcpy(a.hid.name, "audio-test");
+    a.audio.master = 55u;
+    a.audio.wind = 25u;
+    a.audio.beep_profile = UI_AUDIO_BEEP_PROFILE_OFF;
+    a.audio.quality = UI_AUDIO_QUALITY_MEDIUM;
+    a.audio.mute_unfocused = 0u;
+    check(app_web_storage_save(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0,
+          "audio key: save ok");
+    check(strstr(io.audio, "\"format_version\": 1") != NULL &&
+              strstr(io.audio, "\"master\": 55") != NULL &&
+              strstr(io.audio, "\"beep_profile\": \"off\"") != NULL &&
+              strstr(io.audio, "\"quality\": \"medium\"") != NULL,
+          "audio key: JSON format");
+    strcpy(ui_before, io.ui);
+    strcpy(gfx_before, io.gfx);
+    strcpy(cal_before, io.cal);
+
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 4 && b.have_audio && b.corrupt_audio == 0, "audio key: loaded (4 keys)");
+    check(b.audio.master == 55u && b.audio.wind == 25u &&
+              b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_OFF &&
+              b.audio.quality == UI_AUDIO_QUALITY_MEDIUM && b.audio.mute_unfocused == 0u &&
+              b.audio.enabled == 1u && b.audio.rotors == 100u && b.audio.beeps == 80u,
+          "audio key: roundtrip values");
+    check(strcmp(io.ui, ui_before) == 0 && strcmp(io.gfx, gfx_before) == 0 &&
+              strcmp(io.cal, cal_before) == 0,
+          "audio key: saving audio does not alter other keys");
+
+    /* битый ключ audio: дефолты в памяти, ключ не перезаписывается */
+    memset(&io.audio, 0, sizeof(io.audio));
+    strcpy(io.audio, bad_audio);
+    io.has_audio = 1;
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 3 && b.corrupt_audio == 1 && b.have_audio == 0,
+          "audio key: corrupt detected (others loaded)");
+    check(b.audio.enabled == 1u && b.audio.master == 70u, "audio key: corrupt -> defaults");
+    check(strcmp(io.audio, bad_audio) == 0, "audio key: corrupt kept after load");
+    check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0,
+          "audio key: save others with corrupt audio");
+    check(strcmp(io.audio, bad_audio) == 0, "audio key: corrupt not overwritten by save");
+    b.corrupt_audio = 0u;
+    check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0 &&
+              strstr(io.audio, "\"format_version\": 1") != NULL &&
+              strstr(io.audio, "\"master\": 70") != NULL,
+          "audio key: written after explicit repair");
+    /* отсутствие ключа -> дефолты без предупреждения/corrupt */
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 0 && b.corrupt_audio == 0 && b.audio.master == 70u,
+          "audio key: absent -> defaults");
 }
 
 /* T-248 / D-4, D-7: контракт mt_web_status (struct_size == 60) и статуса
@@ -781,6 +894,7 @@ int main(void) {
     test_roundtrip();
     test_corrupt();
     test_io_errors();
+    test_t255_audio_key();
     test_drone_control_key();
     test_drone_control_switch();
     test_level_selection_sync();

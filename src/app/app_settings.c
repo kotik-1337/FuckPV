@@ -1130,6 +1130,10 @@ void app_settings_init(app_settings_state *ss, const char *path, const char *hid
     if (!sibling_calibration_path(ss->path, APP_GRAPHICS_FILE, ss->graphics_path,
                                   sizeof(ss->graphics_path)))
         snprintf(ss->graphics_path, sizeof(ss->graphics_path), "%s", APP_GRAPHICS_FILE);
+    if (!sibling_calibration_path(ss->path, APP_AUDIO_FILE, ss->audio_path,
+                                  sizeof(ss->audio_path)))
+        snprintf(ss->audio_path, sizeof(ss->audio_path), "%s", APP_AUDIO_FILE);
+    app_audio_init(&ss->audio, ss->audio_path, disabled ? 1 : 0);
     ss->disabled = disabled ? 1 : 0;
     ss->source = ss->disabled ? 2 : 0;
 }
@@ -1159,6 +1163,8 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
         ui_a11y_set(ui, 1u, 1u);
         ss->flight_log = 0u;
         ui_flight_log_set(ui, 0u);
+        app_audio_init(&ss->audio, ss->audio_path, 1);
+        ui_audio_set(ui, app_audio_get(&ss->audio));
         ss->graphics_loaded = 0;
         ss->graphics_migrated = 0;
         ss->graphics_corrupt = 0;
@@ -1247,6 +1253,12 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
             ss->graphics_corrupt = 0;
         }
     }
+    /* T-255: отдельный settings_audio.json (независим от settings_ui/графики). */
+    {
+        int arc = app_audio_load(&ss->audio, NULL, 0u);
+        if (arc > 0)
+            any = 1;
+    }
     /* Публичные ui_settings.hud_scale_pct/osd_alpha_pct остаются зеркалом
      * графических настроек для ui_state.osd_alpha, но в settings_ui.json не
      * пишутся (T-114). */
@@ -1261,6 +1273,7 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
     ui_a11y_set(ui, ss->a11y_flicker_reduce, ss->a11y_flashes);
     ui_flight_log_set(ui, ss->flight_log);
     ui_vtx_set(ui, &vx);
+    ui_audio_set(ui, app_audio_get(&ss->audio));
     ss->s = s;
     ss->gfx = g;
     ss->vtx = vx;
@@ -1383,6 +1396,13 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
             return -1;
         }
         ss->graphics_saves++;
+    }
+    if (ss->audio_path[0]) {
+        char aerr[160];
+        if (app_audio_save(&ss->audio, aerr, sizeof(aerr)) != 0) {
+            set_err(err, cap, aerr);
+            return -1;
+        }
     }
     if (st) {
         st->dirty = 0u;

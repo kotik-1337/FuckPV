@@ -31,6 +31,7 @@ extern "C" {
 #define APP_WEB_STORAGE_KEY_UI "fuckpv.ui.v1"
 #define APP_WEB_STORAGE_KEY_GFX "fuckpv.graphics.v1"
 #define APP_WEB_STORAGE_KEY_CAL "fuckpv.calibration.v1"
+#define APP_WEB_STORAGE_KEY_AUDIO "fuckpv.audio.v1"
 
 typedef struct {
     void *user;
@@ -43,6 +44,7 @@ typedef struct {
 typedef struct {
     ui_settings ui;
     ui_gfx_settings gfx;
+    ui_audio_settings audio; /* T-255: fuckpv.audio.v1 (независим от graphics/ui) */
     hid_profile hid;
     /* T-250: UI-local поля (как в settings_ui.json desktop): доступность, лог
      * полёта, VTX/SNR. Хранятся в ключе fuckpv.ui.v1 (обратно совместимо). */
@@ -50,6 +52,7 @@ typedef struct {
     ui_vtx_settings vtx;
     uint8_t have_ui, have_gfx, have_hid;
     uint8_t corrupt_ui, corrupt_gfx, corrupt_hid;
+    uint8_t have_audio, corrupt_audio;
     /* T-218: карта per-drone профилей управления (fuckpv.drone_control.v1) + активный id. */
     app_drone_control_profile drones[APP_DRONE_CONTROL_STORE_MAX];
     int drone_count;
@@ -71,6 +74,11 @@ int app_web_storage_gfx_from_json(const char *json, size_t len, ui_gfx_settings 
 int app_web_storage_cal_to_json(const hid_profile *p, char *out, size_t cap, size_t *out_len);
 int app_web_storage_cal_from_json(const char *json, size_t len, hid_profile *out,
                                   char *err, size_t err_cap);
+/* T-255: ключ fuckpv.audio.v1 — тот же JSON/валидация, что settings_audio.json. */
+int app_web_storage_audio_to_json(const ui_audio_settings *s, char *out, size_t cap,
+                                  size_t *out_len);
+int app_web_storage_audio_from_json(const char *json, size_t len, ui_audio_settings *out,
+                                    char *err, size_t err_cap);
 
 /* Загрузка всех ключей: отсутствующие/битые оставляют дефолты (битый ключ не
  * перезаписывается). Возвращает число успешно загруженных ключей (>=0). */
