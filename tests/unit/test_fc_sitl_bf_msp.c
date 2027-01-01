@@ -1313,6 +1313,148 @@ static void test_respawn_msp_attitude(void) {
 }
 
 
+/* --- T-265: OSD вкладка/feature в Betaflight App: build option USE_OSD_SD,
+ * аналоговый MAX7456, видео PAL/NTSC (не HD/DisplayPort). --- */
+static uint32_t osd_u32_le(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static int osd_build_opt_has(const uint8_t* payload, size_t len, uint16_t opt) {
+    /* MSP_BUILD_INFO (API 1.46): date[11] + time[8] + revision[7] = 26, далее u16 build options. */
+    if (len < 26u || ((len - 26u) & 1u) != 0u) return 0;
+    for (size_t i = 26u; i + 1u < len; i += 2u) {
+        const uint16_t v = (uint16_t)((uint16_t)payload[i] | ((uint16_t)payload[i + 1] << 8));
+        if (v == opt) return 1;
+    }
+    return 0;
+}
+
+static void test_osd_analog_config(void) {
+    printf("-- T-265: OSD feature/buildOptions/analog MAX7456 (MSP/CLI) --\n");
+    fc_config cfg = make_cfg();
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "osd-tab: fc_create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 400u, &out);
+
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 5u /* MSP_BUILD_INFO */, NULL, 0u, &rep), "osd-tab: MSP_BUILD_INFO reply");
+    CHECK(rep.len >= 28u && ((rep.len - 26u) & 1u) == 0u,
+          "osd-tab: MSP_BUILD_INFO contains build options list");
+    CHECK(osd_build_opt_has(rep.payload, rep.len, 16416u /* USE_OSD_SD */),
+          "osd-tab: MSP_BUILD_INFO reports USE_OSD_SD (16416) for Betaflight App OSD tab");
+    CHECK(!osd_build_opt_has(rep.payload, rep.len, 16417u /* USE_OSD_HD */),
+          "osd-tab: MSP_BUILD_INFO does not report USE_OSD_HD (analog only)");
+    CHECK(osd_build_opt_has(rep.payload, rep.len, 4097u /* SERIALRX_CRSF */),
+          "osd-tab: MSP_BUILD_INFO keeps other build options");
+
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 36u /* MSP_FEATURE_CONFIG */, NULL, 0u, &rep),
+          "osd-tab: MSP_FEATURE_CONFIG reply");
+    CHECK(rep.len == 4u, "osd-tab: MSP_FEATURE_CONFIG len 4");
+    if (rep.len == 4u) {
+        const uint32_t mask = osd_u32_le(rep.payload);
+        CHECK((mask & (1u << 18)) != 0u, "osd-tab: FEATURE_OSD bit set in MSP_FEATURE_CONFIG");
+        CHECK((mask & (1u << 3)) != 0u, "osd-tab: FEATURE_RX_SERIAL bit preserved");
+    }
+
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 84u /* MSP_OSD_CONFIG */, NULL, 0u, &rep),
+          "osd-tab: MSP_OSD_CONFIG reply");
+    CHECK(rep.len > 4u, "osd-tab: MSP_OSD_CONFIG payload");
+    if (rep.len > 4u) {
+        const uint8_t flags = rep.payload[0];
+        CHECK((flags & 0x01u) != 0u, "osd-tab: OSD_CONFIG flags OSD_FEATURE");
+        CHECK((flags & 0x10u) != 0u, "osd-tab: OSD_CONFIG hardware MAX7456");
+        CHECK((flags & 0x20u) != 0u, "osd-tab: OSD_CONFIG MAX7456 detected");
+        CHECK((flags & 0x08u) == 0u, "osd-tab: OSD_CONFIG not FrSkyOSD/HD");
+        CHECK((flags & 0x40u) == 0u, "osd-tab: OSD_CONFIG not MSP DisplayPort");
+        CHECK(rep.payload[1] == 1u, "osd-tab: OSD_CONFIG video system PAL (not HD=3)");
+    }
+
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 189u /* MSP_OSD_CANVAS */, NULL, 0u, &rep),
+          "osd-tab: MSP_OSD_CANVAS reply");
+    CHECK(rep.len == 2u && rep.payload[0] == 30u && rep.payload[1] == 16u,
+          "osd-tab: OSD_CANVAS 30x16");
+
+    /* CLI: feature OSD включён, status — MAX7456, diff all — feature OSD. */
+    uint8_t text[8192];
+    const uint8_t hash = '#';
+    CHECK(fc_msp_rx(c, &hash, 1u) == 1u, "osd-tab: CLI '#' accepted");
+    size_t n = cli_collect(c, &t, text, sizeof(text), 100, 12);
+    CHECK(n > 0u && contains((char*)text, "Entering CLI Mode"), "osd-tab: CLI entered");
+    const char* feat_cmd = "feature\r\n";
+    CHECK(fc_msp_rx(c, (const uint8_t*)feat_cmd, strlen(feat_cmd)) == strlen(feat_cmd),
+          "osd-tab: CLI feature rx");
+    n = cli_collect(c, &t, text, sizeof(text), 100, 4);
+    CHECK(contains((char*)text, "Enabled:") && contains((char*)text, "OSD"),
+          "osd-tab: CLI feature shows OSD enabled");
+    const char* st_cmd = "status\r\n";
+    CHECK(fc_msp_rx(c, (const uint8_t*)st_cmd, strlen(st_cmd)) == strlen(st_cmd),
+          "osd-tab: CLI status rx");
+    n = cli_collect(c, &t, text, sizeof(text), 100, 4);
+    CHECK(contains((char*)text, "OSD: MAX7456 (30 x 16)"),
+          "osd-tab: CLI status OSD MAX7456 (30 x 16)");
+    const char* diff_cmd = "diff all\r\n";
+    CHECK(fc_msp_rx(c, (const uint8_t*)diff_cmd, strlen(diff_cmd)) == strlen(diff_cmd),
+          "osd-tab: CLI diff all rx");
+    n = cli_collect(c, &t, text, sizeof(text), 100, 8);
+    for (int k = 0; k < 8 && n + 600 < sizeof(text); k++) {
+        size_t add = cli_collect(c, &t, text + n, sizeof(text) - n, 80, 2);
+        n += add;
+        if (fc_msp_tx_pending(c) == 0u) break;
+    }
+    CHECK(contains((char*)text, "feature OSD"), "osd-tab: CLI diff all has feature OSD");
+    fc_msp_disconnect(c);
+
+    /* MSP_SET_OSD_CONFIG: HD не переключает аналоговый MAX7456 в HD/DisplayPort. */
+    uint8_t set_payload[21];
+    memset(set_payload, 0, sizeof(set_payload));
+    set_payload[0] = 0xFFu; /* addr=-1: general settings */
+    set_payload[1] = 3u;    /* VIDEO_SYSTEM_HD — должен быть проигнорирован */
+    set_payload[2] = 1u;    /* units */
+    set_payload[3] = 45u;   /* rssi_alarm */
+    set_payload[4] = 0x4Cu; set_payload[5] = 0x04u; /* cap_alarm=1100 */
+    set_payload[8] = 0x64u;                          /* alt_alarm=100 */
+    set_payload[10] = 0xFFu; set_payload[11] = 0xFFu; /* warnings u16 */
+    set_payload[12] = 0xFFu; set_payload[13] = 0xFFu;
+    set_payload[14] = 0xFFu; set_payload[15] = 0xFFu; /* warnings u32 */
+    set_payload[16] = 1u;                            /* selected profile */
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 85u /* MSP_SET_OSD_CONFIG */, set_payload, sizeof(set_payload), &rep),
+          "osd-tab: MSP_SET_OSD_CONFIG (HD attempt) ack");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 84u, NULL, 0u, &rep) && rep.len > 4u,
+          "osd-tab: OSD_CONFIG after HD attempt");
+    if (rep.len > 4u) {
+        CHECK(rep.payload[1] == 1u, "osd-tab: video system stays PAL after HD attempt");
+        CHECK((rep.payload[0] & 0x10u) != 0u && (rep.payload[0] & 0x40u) == 0u,
+              "osd-tab: MAX7456 stays analog (not MSP DP) after HD attempt");
+    }
+    /* Штатное переключение PAL -> NTSC и изменение тревоги. */
+    set_payload[1] = 2u; /* VIDEO_SYSTEM_NTSC */
+    set_payload[3] = 33u;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 85u, set_payload, sizeof(set_payload), &rep),
+          "osd-tab: MSP_SET_OSD_CONFIG (NTSC) ack");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 84u, NULL, 0u, &rep) && rep.len > 4u,
+          "osd-tab: OSD_CONFIG after NTSC");
+    if (rep.len > 4u) {
+        CHECK(rep.payload[1] == 2u, "osd-tab: NTSC accepted for MAX7456");
+        CHECK(rep.payload[3] == 33u, "osd-tab: rssi_alarm updated");
+        CHECK((rep.payload[0] & 0x10u) != 0u, "osd-tab: MAX7456 hardware intact");
+    }
+    fc_destroy(c);
+}
+
 /* T-164: шрифт OSD (NVM MAX7456) сохраняется при загрузке через Configurator
  * (MSP_OSD_CHAR_WRITE без MSP_EEPROM_WRITE) и восстанавливается после reboot/restart. */
 static void test_osd_font_persist(void) {
@@ -1515,6 +1657,7 @@ int main(int argc, char** argv) {
     const char* fixture = emit ? (argc > 2 ? argv[2] : NULL) : arg;
     printf("== fc_sitl_bf MSP/CLI/CRSF/DShot test (T-013, T-016) ==\n");
     test_msp_cli();
+    test_osd_analog_config();
     test_msp_ring_and_stats();
     test_crsf_rx();
     test_dshot_telemetry();

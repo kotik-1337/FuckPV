@@ -1,0 +1,16 @@
+diff --git a/src/main/target/SITL/target.h b/src/main/target/SITL/target.h
+--- a/src/main/target/SITL/target.h
++++ b/src/main/target/SITL/target.h
+@@ -112,7 +112,12 @@
+ #undef USE_ADC
+ #undef USE_VCP
+ /* T-012: OSD (MAX7456 через vSPI), flashfs/Blackbox (W25Q128 через vSPI). */
+ #define USE_OSD
++/* T-265: аналоговый MAX7456 (SD PAL/NTSC). USE_OSD_SD нужен, чтобы
++ * MSP_BUILD_INFO отдавал build option USE_OSD_SD (16416) — Betaflight App
++ * по нему показывает feature/вкладку OSD, — а MSP_OSD_CONFIG отдавал
++ * PAL/NTSC вместо VIDEO_SYSTEM_HD. USE_OSD_HD намеренно не включаем. */
++#define USE_OSD_SD
+ #define USE_MAX7456
+ #undef USE_RX_PPM
+ #undef USE_RX_PWM
