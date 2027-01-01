@@ -95,10 +95,11 @@ GATE_KIND = {"race": 0, "freestyle": 1, "start_finish": 2}
 CHECKPOINT_KIND = {"gate": 0, "waypoint": 1}
 SPAWN_KIND = {"race": 0, "freestyle": 1, "respawn": 2}
 MAT_CLASS = {"": 0, "lightmap": 0, "world": 0, "vertexlit": 1, "prop": 1,
-             "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
+             "glow": 1, "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
              "sprite": 5, "particle": 6, "decal": 7}
 MAT_FLAGS = {"twosided": 1, "two_sided": 1, "unlit": 2, "emissive": 4,
-             "masked": 8, "alpha_test": 8, "additive": 16, "decal": 32}
+             "masked": 8, "alpha_test": 8, "additive": 16, "glow": 16,
+             "decal": 32}
 
 
 class CompileError(Exception):

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """test_shader_gen.py - ctest driver for tools/shader_gen.py (T-020).
 
-Checks: 14 programs / 62 variants x 2 dialects = 124 headers (post_distort split into post_optics + post_vtx in T-081; motion variants in T-083; T-115 compile-time post specializations), determinism of two runs,
+Checks: 15 programs / 58 variants x 2 dialects = 116 headers (post_distort split into post_optics + post_vtx in T-081; motion variants in T-083; T-115 compile-time post specializations; T-004 glow variant), determinism of two runs,
 manifest consistency and hashes, preprocessor (#if/defined/#include/#pragma once),
 include path confinement, BOM/CRLF normalization, forbidden construct rejection,
 checked-in source sanity and optional glslangValidator compilation of GLSL 120.
@@ -210,8 +210,8 @@ def main() -> int:
             vname = f"{program['name']}_{variant['id']}"
             expected_variants[vname] = (program["name"], variant["id"],
                                         list(variant.get("defines", [])))
-    check(len(expected_variants) == 57,
-          f"variants.json has 57 variants (got {len(expected_variants)})")
+    check(len(expected_variants) == 58,
+          f"variants.json has 58 variants (got {len(expected_variants)})")
 
     src_files = sorted((shaders_dir / "src").glob("*.glsl"))
     check(len(src_files) == 15, f"shaders/src has 15 .glsl files (got {len(src_files)})")
@@ -674,12 +674,12 @@ def main() -> int:
         # ---- 2. full generation: 54 headers + manifest -------------------
         r = run_tool(tool, ["--shaders", str(shaders_dir), "--out", str(out1)])
         check(r.returncode == 0, f"generator exit 0: {r.stderr}")
-        check("15 programs" in r.stdout and "57 variants" in r.stdout
-              and "114 files" in r.stdout,
-              f"CLI summary mentions 15/57/114: {r.stdout!r}")
+        check("15 programs" in r.stdout and "58 variants" in r.stdout
+              and "116 files" in r.stdout,
+              f"CLI summary mentions 15/58/116: {r.stdout!r}")
         header_re = re.compile(r".+\.(?:glsl120|es100)\.[0-9a-f]{16}\.h")
         headers = sorted(p for p in out1.iterdir() if header_re.fullmatch(p.name))
-        check(len(headers) == 114, f"114 headers generated (got {len(headers)})")
+        check(len(headers) == 116, f"116 headers generated (got {len(headers)})")
         catalog_h = out1 / "shader_catalog.h"
         catalog_c = out1 / "shader_catalog.c"
         check(catalog_h.is_file(), "shader_catalog.h generated")
@@ -688,15 +688,16 @@ def main() -> int:
             catalog_h_text = catalog_h.read_text(encoding="utf-8")
             check("RR_SHADER_CATALOG_PROGRAM_COUNT 15u" in catalog_h_text,
                   "catalog header declares 14 programs")
-            check("RR_SHADER_CATALOG_VARIANT_COUNT 57u" in catalog_h_text,
-                  "catalog header declares 62 variants")
+            check("RR_SHADER_CATALOG_VARIANT_COUNT 58u" in catalog_h_text,
+                  "catalog header declares 58 variants")
             check("RR_SHADER_CATALOG_DIALECT_COUNT 2u" in catalog_h_text,
                   "catalog header declares 2 dialects")
-            check("RR_SHADER_CATALOG_BLOB_COUNT 114u" in catalog_h_text,
-                  "catalog header declares 114 blobs")
-            check("RR_SHADER_CATALOG_BINDING_COUNT 18u" in catalog_h_text,
-                  "catalog header declares 18 material bindings")
+            check("RR_SHADER_CATALOG_BLOB_COUNT 116u" in catalog_h_text,
+                  "catalog header declares 116 blobs")
+            check("RR_SHADER_CATALOG_BINDING_COUNT 19u" in catalog_h_text,
+                  "catalog header declares 19 material bindings")
             for macro in ("RR_SHADER_MATF_TWO_SIDED", "RR_SHADER_MATF_EMISSIVE",
+                          "RR_SHADER_MATF_GLOW", "RR_SHADER_DEF_GLOW",
                           "RR_SHADER_MATF_DETAIL", "RR_SHADER_MATF_WIND",
                           "RR_SHADER_MATF_NO_CLOUDS", "RR_SHADER_MATF_CUTOUT",
                           "RR_SHADER_DEF_VIS_CONTRAST",
@@ -708,6 +709,9 @@ def main() -> int:
                   "catalog header has T-116 visibility define bits 18/19")
             check("0x00100000u" in catalog_h_text,
                   "catalog header has T-118 RR_GRADE_NO_OSD define bit 20")
+            check("0x00400000u" in catalog_h_text and
+                  "0x00002000u" in catalog_h_text,
+                  "catalog header has T-004 RR_GLOW define bit 22 and GLOW matf bit 13")
         if catalog_c.is_file():
             catalog_c_text = catalog_c.read_text(encoding="utf-8")
             check("rr_shader_catalog_programs" in catalog_c_text and
@@ -721,7 +725,7 @@ def main() -> int:
                     if f"{entry_name}.{dialect}." not in catalog_c_text:
                         missing_includes.append(f"{entry_name}/{dialect}")
             check(not missing_includes,
-                  f"catalog source includes all 114 blobs: {missing_includes[:3]}")
+                  f"catalog source includes all 116 blobs: {missing_includes[:3]}")
         manifest_path = out1 / "shader_manifest.json"
         check(manifest_path.is_file(), "shader_manifest.json written")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -731,7 +735,7 @@ def main() -> int:
               and "shader_gen" in manifest["generator"],
               f"manifest generator present: {manifest.get('generator')}")
         mvariants = manifest.get("variants", [])
-        check(len(mvariants) == 57, f"manifest lists 57 variants (got {len(mvariants)})")
+        check(len(mvariants) == 58, f"manifest lists 58 variants (got {len(mvariants)})")
         check({v.get("name") for v in mvariants} == set(expected_variants),
               "manifest variant names match variants.json")
 
@@ -783,7 +787,7 @@ def main() -> int:
                       f"{filename}: manifest hash matches payload")
                 if dialect == "glsl120":
                     payloads[vname] = text
-        check(len(seen_files) == 114, f"manifest references 114 unique files (got {len(seen_files)})")
+        check(len(seen_files) == 116, f"manifest references 116 unique files (got {len(seen_files)})")
         # T-115 compile-time specialization: preprocessed payloads keep only
         # the selected effects (the base feature branches are preprocessed out).
         vt_vi = payloads.get("post_vtx_vignette_interlace", "")
@@ -1128,8 +1132,8 @@ def main() -> int:
                     check(gr.returncode == 0,
                           f"glslangValidator {entry['name']} {stage}: {gr.stdout}{gr.stderr}")
                 checked += 1
-            check(checked == 57,
-                  f"glslangValidator checked 57 GLSL 120 variants (got {checked})")
+            check(checked == 58,
+                  f"glslangValidator checked 58 GLSL 120 variants (got {checked})")
         else:
             print(
                 "INFO: glslangValidator not found in PATH; GLSL compilation validation "

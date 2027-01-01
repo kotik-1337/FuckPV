@@ -3708,6 +3708,7 @@ typedef struct {
     uint32_t triangles;
     uint32_t batches;
     uint32_t emit_stamp;
+    uint8_t additive_blend;
     rr_frame_mat_cache mat_cache[RR_MERGE_PROG_CACHE];
 } rr_frame_ctx;
 
@@ -4256,6 +4257,23 @@ static int frame_pass_for_class(uint32_t cls) {
     }
 }
 
+/* T-004: glow props (class 1 + canonical MATF_ADDITIVE, promoted to the
+ * internal MATF_GLOW selector on frame items) go through the transparent
+ * pass with depth test on / depth write off and back-to-front ordering. */
+static int frame_pass_for_material(uint32_t cls, uint32_t flags) {
+    if (cls == 1u && (flags & RR_SHADER_MATF_GLOW) != 0u) {
+        return RR_PASS_TRANSPARENT;
+    }
+    return frame_pass_for_class(cls);
+}
+
+static uint32_t frame_mat_flags_for(uint32_t cls, uint32_t flags) {
+    if (cls == 1u && (flags & RR_SHADER_MATF_ADDITIVE) != 0u) {
+        return flags | RR_SHADER_MATF_GLOW;
+    }
+    return flags;
+}
+
 /* ------------------------------------------------- T-059 static merge build */
 
 static int merge_key_equal(const rr_merge_key* a, const rr_merge_key* b) {
@@ -4379,14 +4397,14 @@ static int merge_surf_key_collision(const rr_level_gpu* lv,
         int p;
         if (!rr__level_surf_get(lv, s, &sv)) continue;
         if (!frame_read_mat(lv, sv.material_id, &mi)) continue;
-        p = frame_pass_for_class(mi.mat_class);
+        sk.mat_flags = frame_mat_flags_for(mi.mat_class, mi.flags);
+        p = frame_pass_for_material(mi.mat_class, sk.mat_flags);
         if (p < 0) continue;
         sk.pass = (uint32_t)p;
         sk.material_class = mi.mat_class;
         sk.material_id = sv.material_id;
         sk.lightmap_page = sv.lightmap_page;
         sk.batch_group = sv.batch_group;
-        sk.mat_flags = mi.flags;
         if (mi.mat_class == 0u && mi.detail_tex < g_level_texture_count) {
             sk.mat_flags |= RR_SHADER_MATF_DETAIL;
         }
@@ -4419,14 +4437,14 @@ static int merge_eligible(const rr_level_gpu* lv, uint32_t prop_index,
     }
     if (!mv->vertices || !mv->indices) return 0;
     if (!frame_read_mat(lv, pv->material_id, mi)) return 0;
-    p = frame_pass_for_class(mi->mat_class);
+    key->mat_flags = frame_mat_flags_for(mi->mat_class, mi->flags);
+    p = frame_pass_for_material(mi->mat_class, key->mat_flags);
     if (p != (int)RR_PASS_PROPS && p != (int)RR_PASS_ALPHA_TEST) return 0;
     key->pass = (uint32_t)p;
     key->material_class = mi->mat_class;
     key->material_id = pv->material_id;
     key->lightmap_page = 0xFFFFu;
     key->batch_group = pv->batch_group;
-    key->mat_flags = mi->flags;
     if (merge_surf_key_collision(lv, key)) return 0;
     return 1;
 }
@@ -4642,6 +4660,7 @@ static void frame_build_items(rr_frame_build* fb) {
         float c[3];
         float e[3];
         uint32_t pass;
+        uint32_t mflags;
         uint32_t lod_idx;
         uint32_t first;
         uint32_t count;
@@ -4660,7 +4679,9 @@ static void frame_build_items(rr_frame_build* fb) {
             continue;
         }
         {
-            int p = frame_pass_for_class(mi.mat_class);
+            int p;
+            mflags = frame_mat_flags_for(mi.mat_class, mi.flags);
+            p = frame_pass_for_material(mi.mat_class, mflags);
             if (p < 0) {
                 fb->objects_culled++;
                 continue;
@@ -4724,7 +4745,7 @@ static void frame_build_items(rr_frame_build* fb) {
         it.mesh_index = lod_idx;
         it.first_index = first;
         it.index_count = count;
-        it.mat_flags = mi.flags;
+        it.mat_flags = mflags;
         /* T-060: the detail variant is selected when the world material has a
          * valid detail_tex (real levels carry it on world materials) and/or
          * SURF.flags bit 0 (detail); the flag without a detail texture cannot
@@ -4763,6 +4784,7 @@ static void frame_build_items(rr_frame_build* fb) {
         float c[3];
         float e[3];
         uint32_t pass;
+        uint32_t mflags;
         uint32_t lod_idx;
         uint32_t count;
         float dist2;
@@ -4776,7 +4798,9 @@ static void frame_build_items(rr_frame_build* fb) {
             continue;
         }
         {
-            int p = frame_pass_for_class(mi.mat_class);
+            int p;
+            mflags = frame_mat_flags_for(mi.mat_class, mi.flags);
+            p = frame_pass_for_material(mi.mat_class, mflags);
             if (p < 0) {
                 fb->objects_culled++;
                 continue;
@@ -4829,7 +4853,7 @@ static void frame_build_items(rr_frame_build* fb) {
             it.mesh_index = lod_idx;
             it.first_index = 0u;
             it.index_count = count;
-            it.mat_flags = mi.flags;
+            it.mat_flags = mflags;
             if (mi.mat_class == 0u &&
                 mi.detail_tex < g_level_texture_count &&
                 mi.detail_tex != 0xFFFFFFFFu) {
@@ -5188,9 +5212,10 @@ static void frame_set_batch_uniforms(rr_shader_program* prog,
         frame_u4f(prog, RR_UNIFORM_FOG_COLOR, env->fog_color[0],
                   env->fog_color[1], env->fog_color[2], 1.0f);
     } else if (cls == 1u || cls == 3u) {
+        int glow = (first->mat_flags & RR_SHADER_MATF_GLOW) != 0u;
         frame_u1i(prog, RR_UNIFORM_ALBEDO, 0);
         frame_u4f(prog, RR_UNIFORM_TINT, first->tint[0], first->tint[1],
-                  first->tint[2], 1.0f);
+                  first->tint[2], glow ? first->tint[3] : 1.0f);
         frame_u4f(prog, RR_UNIFORM_STATIC,
                   (first->kind == 0u) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f);
         frame_u4f(prog, RR_UNIFORM_FOG, env->fog_start, env->fog_end,
@@ -5204,10 +5229,15 @@ static void frame_set_batch_uniforms(rr_shader_program* prog,
                   env->ambient_intensity);
         frame_u4f(prog, RR_UNIFORM_FOG_COLOR, env->fog_color[0],
                   env->fog_color[1], env->fog_color[2], 1.0f);
-        if (cls == 3u ||
-            (first->mat_flags & RR_SHADER_MATF_EMISSIVE) != 0u) {
+        /* T-004: class 1 always gets u_emissive = (1,1,1,material.emissive);
+         * 0 means no emission and keeps legacy materials unchanged. Class 3
+         * (fullbright) and glow halos default to 1 when emissive is unset. */
+        if (cls == 3u || glow) {
             float em = (first->emissive > 0.0f) ? first->emissive : 1.0f;
             frame_u4f(prog, RR_UNIFORM_EMISSIVE, 1.0f, 1.0f, 1.0f, em);
+        } else {
+            frame_u4f(prog, RR_UNIFORM_EMISSIVE, 1.0f, 1.0f, 1.0f,
+                      first->emissive);
         }
     } else if (cls == 2u) {
         frame_u1i(prog, RR_UNIFORM_ALBEDO, 0);
@@ -5357,6 +5387,19 @@ static rr_status frame_emit_batch(rr_frame_ctx* ctx, const rr_frame_build* fb,
     if (st != RR_OK) return st;
     ctx->prog = prog;
     ctx->batches++;
+
+    /* T-004: additive halo batches switch blend to SRC_ALPHA/ONE inside the
+     * TRANSPARENT pass; the next non-glow batch (or pass epilogue) restores
+     * standard alpha blend. Depth test stays on, depth write off. */
+    if (first->pass == (uint8_t)RR_PASS_TRANSPARENT) {
+        int want_add = (first->mat_flags & RR_SHADER_MATF_GLOW) != 0u;
+        if (want_add != (int)ctx->additive_blend) {
+            g_gl.blend_func(RR_GL_SRC_ALPHA,
+                            want_add ? RR_GL_ONE
+                                     : RR_GL_ONE_MINUS_SRC_ALPHA);
+            ctx->additive_blend = (uint8_t)want_add;
+        }
+    }
 
     if (frame_read_mat(fb->lv, first->material_id, &mi)) {
         if (mi.diffuse_tex < g_level_texture_count) {
@@ -7467,6 +7510,10 @@ mt_status rr_render_frame(const rr_frame_desc* f) {
         g_gl.depth_mask(RR_GL_FALSE);
         st = frame_emit_pass(&ctx, &fb, f, env, (uint32_t)RR_PASS_TRANSPARENT,
                              &pos);
+        if (ctx.additive_blend) {
+            g_gl.blend_func(RR_GL_SRC_ALPHA, RR_GL_ONE_MINUS_SRC_ALPHA);
+            ctx.additive_blend = 0u;
+        }
         g_gl.disable(RR_GL_BLEND);
         g_gl.depth_mask(RR_GL_TRUE);
         g_gl.enable(RR_GL_CULL_FACE);
