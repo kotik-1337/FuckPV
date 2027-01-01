@@ -8,8 +8,8 @@
     source_hash/level_id/остальных секций, детерминизм двух прогонов;
   * RGBA4444/RGB565 лайтмапы и ETC1-текстуры валидируются C-загрузчиком
     render_retro (--check), если передан --c-checker;
-  * реалистичные уровни race_ring/bando/bando_v2: web-вариант safe без DXT1,
-    укладывается в бюджет levels 64 МиБ (T-007/ADR-002 D5) и грузится C-загрузчиком;
+  * реалистичные уровни race_ring/bando/bando_v3: web-вариант safe без DXT1,
+    укладывается в бюджет levels 96 МиБ (T-013/ADR-002 D5) и грузится C-загрузчиком;
   * .mttex-парсер компилятора принимает ETC1 (4) и отклоняет 5/6.
 Коды: 0 PASS; 1 FAIL; 2 ошибка входа.
 """
@@ -328,7 +328,7 @@ def test_real_levels(chk: Checker, mw, c_checker: Path | None, levels_dir: Path,
     from mtgen import texcore  # noqa: E402
 
     total = 0
-    for lid in ("race_ring", "bando", "bando_v2"):
+    for lid in ("race_ring", "bando", "bando_v3"):
         path = levels_dir / lid / f"{lid}.mtlvl"
         if not path.is_file():
             continue
@@ -379,9 +379,10 @@ def test_real_levels(chk: Checker, mw, c_checker: Path | None, levels_dir: Path,
             chk.check(proc.returncode == 0,
                       f"{lid}: C-загрузчик web-варианта (rc={proc.returncode} {proc.stderr.strip()})")
     if total:
-        # T-007/ADR-002 D5: levels=64 МиБ (три уровня safe = 62 024 532 Б).
-        chk.check(total <= 64 * 1024 * 1024,
-                  f"web-уровни safe укладываются в бюджет levels 64 МиБ ({total} Б)")
+        # T-013/ADR-002 D5: levels=96 МиБ (три уровня safe: race_ring 12 707 548 +
+        # bando 12 846 380 + bando_v3 53 579 036 = 79 132 964 Б).
+        chk.check(total <= 96 * 1024 * 1024,
+                  f"web-уровни safe укладываются в бюджет levels 96 МиБ ({total} Б)")
 
 
 def main() -> int:

@@ -4,7 +4,7 @@
  * Zero-npm harness (Node 22: global fetch/WebSocket, built-in zlib/child_process):
  *   1. поднимает локальный HTTP-сервер над web-bundle (не file://);
  *   2. запускает установленный Chrome/Edge в headless-режиме с CDP;
- *   3. проходит сценарии: загрузка race_ring/bando/bando_v2, пресет, 404/пустой/битый
+ *   3. проходит сценарии: загрузка race_ring/bando/bando_v3, пресет, 404/пустой/битый
  *      .mtlvl, клавиатура, смоделированный Gamepad, WebHID-кнопка, сохранение
  *      и повторное чтение localStorage, повреждённый ключ настроек, пауза/выход,
  *      память/время загрузки/кадры; снимает скриншоты и считает статистику
@@ -749,7 +749,7 @@ async function main() {
       const t2 = Date.now();
       sc.framesMeasured = { frames: f2 - f1, ms: t2 - t1, fps: +(((f2 - f1) / ((t2 - t1) / 1000)).toFixed(1)) };
       sc.ui = await getUi();
-      check('race_ring: UI синхронизирован с загруженным уровнем (каталог: bando=0, bando_v2=1, race_ring=2)',
+      check('race_ring: UI синхронизирован с загруженным уровнем (каталог: bando=0, bando_v3=1, race_ring=2)',
         sc.ui && sc.ui.levelId === 2 && sc.ui.levelCursor === 2, sc.ui);
       sc.snapAfter = await cdp.eval(`window.__e2e.snapshot()`);
       sc.shotPage = await screenshot('race_ring-full', false);
@@ -793,9 +793,9 @@ async function main() {
     sc.events = await eventsSummary(mark);
   })();
 
-  /* Scenario 2b: T-007 bando_v2 (третий уровень, safe-вариант 36 МБ) */
+  /* Scenario 2b: T-013 bando_v3 «Завод „Восход“» (третий уровень, safe-вариант 51 МБ) */
   await (async () => {
-    const sc = { name: 'bando_v2', url: baseUrl + '?level=levels/bando_v2/bando_v2.mtlvl' };
+    const sc = { name: 'bando_v3', url: baseUrl + '?level=levels/bando_v3/bando_v3.mtlvl' };
     scenarios.push(sc);
     const mark = cdp.mark();
     const t0 = Date.now();
@@ -804,20 +804,20 @@ async function main() {
     sc.loadMs = Date.now() - t0;
     sc.outcome = w.outcome || (w.timeout ? 'timeout' : 'unknown');
     sc.snap = w.snap || null;
-    check('bando_v2: сцена запущена (running)', w.outcome === 'running', sc.snap ? { error: sc.snap.errorText, status: sc.snap.statusText } : null);
-    check('bando_v2: уровень загружен', !!(w.snap && w.snap.info && w.snap.info.loaded), w.snap && w.snap.info);
+    check('bando_v3: сцена запущена (running)', w.outcome === 'running', sc.snap ? { error: sc.snap.errorText, status: sc.snap.statusText } : null);
+    check('bando_v3: уровень загружен', !!(w.snap && w.snap.info && w.snap.info.loaded), w.snap && w.snap.info);
     if (w.outcome === 'running') {
       await sleep(2000);
       sc.ui = await getUi();
-      check('bando_v2: UI синхронизирован с загруженным уровнем (каталог: bando=0, bando_v2=1)',
+      check('bando_v3: UI синхронизирован с загруженным уровнем (каталог: bando=0, bando_v3=1)',
         sc.ui && sc.ui.levelId === 1 && sc.ui.levelCursor === 1, sc.ui);
       sc.snapAfter = await cdp.eval(`window.__e2e.snapshot()`);
-      sc.shotPage = await screenshot('bando_v2-full', false);
-      sc.shotCanvas = await screenshot('bando_v2-canvas', true);
-      check('bando_v2: canvas WebGL1 отрисован (не чёрный)', sc.shotCanvas.stats && sc.shotCanvas.stats.nonBlackPct > 20 && sc.shotCanvas.stats.uniqueColors > 16, sc.shotCanvas.stats);
-      check('bando_v2: память в лимите 256 МиБ', sc.snapAfter.info && sc.snapAfter.info.heap_bytes <= 256 * 1024 * 1024, sc.snapAfter.info && { heap_bytes: sc.snapAfter.info.heap_bytes });
+      sc.shotPage = await screenshot('bando_v3-full', false);
+      sc.shotCanvas = await screenshot('bando_v3-canvas', true);
+      check('bando_v3: canvas WebGL1 отрисован (не чёрный)', sc.shotCanvas.stats && sc.shotCanvas.stats.nonBlackPct > 20 && sc.shotCanvas.stats.uniqueColors > 16, sc.shotCanvas.stats);
+      check('bando_v3: память в лимите 256 МиБ', sc.snapAfter.info && sc.snapAfter.info.heap_bytes <= 256 * 1024 * 1024, sc.snapAfter.info && { heap_bytes: sc.snapAfter.info.heap_bytes });
     } else {
-      sc.shotPage = await screenshot('bando_v2-failed', false);
+      sc.shotPage = await screenshot('bando_v3-failed', false);
     }
     sc.events = await eventsSummary(mark);
   })();
@@ -1082,7 +1082,7 @@ async function main() {
     sc.shotMenu = await screenshot('menu-main-canvas', true);
     check('меню: старт без ?level= открывает MAIN и каталог уровней/пресетов',
       sc.menuUi && sc.menuUi.screen === 0 && sc.menuUi.screenId === 'main' &&
-      sc.menuUi.levelCount >= 2 && sc.menuUi.presetCount >= 3, sc.menuUi);
+      sc.menuUi.levelCount >= 3 && sc.menuUi.presetCount >= 3, sc.menuUi);
     check('меню: MAIN отрисован (не чёрный)', sc.shotMenu.stats && sc.shotMenu.stats.nonBlackPct > 10, sc.shotMenu.stats);
 
     // Клавиатура: canvas фокус -> Enter (MAIN row0 FLIGHT/LEVELS) -> LEVELS
@@ -1351,7 +1351,7 @@ async function main() {
       const ui = await getUi();
       const snap = await cdp.eval(`window.__e2e.snapshot()`);
       const info = snap && snap.info;
-      /* каталог сортируется по пути: bando (0), bando_v2 (1), race_ring (2) */
+      /* каталог сортируется по пути: bando (0), bando_v3 (1), race_ring (2) */
       const ok = ui && ui.screen === 3 && ui.flightActive === 1 && info && info.loaded &&
                  /Bando/i.test(info.name || '');
       return { done: !!ok, ui, info, log: snap && snap.logText, statusText: snap && snap.statusText };
@@ -1367,7 +1367,7 @@ async function main() {
       /preset loaded:/.test(raceWait.log || '') && /level loaded:/.test(raceWait.log || ''),
       { logTail: sc.race.logTail });
 
-    /* Второй уровень из меню: reload -> LEVELS -> вниз -> Enter (bando_v2, T-007) */
+    /* Второй уровень из меню: reload -> LEVELS -> вниз -> Enter (bando_v3, T-013) */
     await cdp.send('Page.navigate', { url: sc.url });
     const w2 = await waitApp();
     await sleep(300);
@@ -1380,17 +1380,17 @@ async function main() {
       const snap = await cdp.eval(`window.__e2e.snapshot()`);
       const info = snap && snap.info;
       const ok = ui && ui.screen === 3 && ui.flightActive === 1 && info && info.loaded &&
-                 /Bando V2/i.test(info.name || '');
+                 /Bando V3/i.test(info.name || '');
       return { done: !!ok, ui, info, log: snap && snap.logText, statusText: snap && snap.statusText };
-    }, 40000, 250);
+    }, 60000, 250);
     const bandoWait = bandoWaitRes.last || bandoWaitRes;
     sc.bando = { ui: bandoWait.ui, info: bandoWait.info, statusText: bandoWait.statusText,
                  logTail: (bandoWait.log || '').split('\n').slice(-12) };
-    check('меню-загрузка: выбор второго уровня (bando_v2) из LEVELS запускает полёт',
+    check('меню-загрузка: выбор второго уровня (bando_v3) из LEVELS запускает полёт',
       bandoWait.ui && bandoWait.ui.screen === 3 && bandoWait.ui.flightActive === 1 &&
-      bandoWait.info && bandoWait.info.loaded && /Bando V2/i.test(bandoWait.info.name || ''),
+      bandoWait.info && bandoWait.info.loaded && /Bando V3/i.test(bandoWait.info.name || ''),
       sc.bando);
-    check('меню-загрузка: bando_v2 загружен (preset+level в журнале)',
+    check('меню-загрузка: bando_v3 загружен (preset+level в журнале)',
       /preset loaded:/.test(bandoWait.log || '') && /level loaded:/.test(bandoWait.log || ''),
       { logTail: sc.bando.logTail });
     sc.events = await eventsSummary(mark);

@@ -2015,16 +2015,17 @@ if(MT_BUILD_TESTS)
                 --workdir "${CMAKE_CURRENT_BINARY_DIR}/level_bando_fast")
       set_tests_properties(level_bando_fast PROPERTIES LABELS "level")
     endif()
-    # T-007: fast-гейт третьего уровня bando_v2 (level-local builders + golden).
-    if(EXISTS "${CMAKE_SOURCE_DIR}/levels/bando_v2/level.json")
-      add_test(NAME level_bando_v2_fast
+    # T-013: fast-гейт третьего уровня bando_v3 (level-local builders + golden;
+    # bando_v2 перенесён в archive/levels/bando_v2 и не сканируется).
+    if(EXISTS "${CMAKE_SOURCE_DIR}/levels/bando_v3/level.json")
+      add_test(NAME level_bando_v3_fast
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_level_fast.py"
                 --mtool "${CMAKE_SOURCE_DIR}/tools/mtool.py"
                 --mtbake "$<TARGET_FILE:mtbake>"
                 --c-checker "$<TARGET_FILE:test_render_retro_level>"
-                --level-dir "${CMAKE_SOURCE_DIR}/levels/bando_v2"
-                --workdir "${CMAKE_CURRENT_BINARY_DIR}/level_bando_v2_fast")
-      set_tests_properties(level_bando_v2_fast PROPERTIES LABELS "level")
+                --level-dir "${CMAKE_SOURCE_DIR}/levels/bando_v3"
+                --workdir "${CMAKE_CURRENT_BINARY_DIR}/level_bando_v3_fast")
+      set_tests_properties(level_bando_v3_fast PROPERTIES LABELS "level")
     endif()
     if(TEST level_bando_test)
       set_tests_properties(level_bando_test PROPERTIES LABELS "slow;level")
@@ -2054,7 +2055,7 @@ if(MT_BUILD_TESTS)
   add_test(NAME app_presets_unit COMMAND test_app_presets)
 
   # T-229: web-точка входа: загрузка .mtlvl через submit-путь (как из JS-моста),
-  # ошибки формата/размера, реальные уровни race_ring/bando.
+  # ошибки формата/размера, реальные уровни race_ring/bando/bando_v3.
   add_executable(test_web_level tests/unit/test_web_level.c)
   target_include_directories(test_web_level PRIVATE src/app
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -2067,7 +2068,7 @@ if(MT_BUILD_TESTS)
   add_test(NAME web_level_unit COMMAND test_web_level
     "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
     "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl"
-    "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v2/bando_v2.mtlvl")
+    "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v3/bando_v3.mtlvl")
 
   # T-231: storage-адаптер браузерных настроек (UI/graphics/HID-профиль).
   add_executable(test_web_runtime tests/unit/test_web_runtime.c)
@@ -2122,7 +2123,7 @@ if(MT_BUILD_TESTS)
     add_test(NAME web_bundle_check_test
       COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/check_web_bundle.py"
               --bundle "${MT_WEB_BUNDLE_DIR}"
-              --require-levels race_ring,bando,bando_v2
+              --require-levels race_ring,bando,bando_v3
               --size-report "${CMAKE_SOURCE_DIR}/scripts/size_report.py")
   endif()
 
@@ -2143,7 +2144,7 @@ if(MT_BUILD_TESTS)
               --app "$<TARGET_FILE:mt_app>"
               --level "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
               --level-bando "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl"
-              --level-bando-v2 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v2/bando_v2.mtlvl"
+              --level-bando-v3 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v3/bando_v3.mtlvl"
               --presets-dir "${CMAKE_CURRENT_SOURCE_DIR}/presets"
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_app_smoke_work"
               --fc-backend "${MT_FC_BACKEND}")
@@ -2153,7 +2154,7 @@ if(MT_BUILD_TESTS)
               --app "$<TARGET_FILE:mt_app>"
               --level "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
               --level-bando "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl"
-              --level-bando-v2 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v2/bando_v2.mtlvl"
+              --level-bando-v3 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v3/bando_v3.mtlvl"
               --presets-dir "${CMAKE_CURRENT_SOURCE_DIR}/presets"
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_app_gl_smoke_work"
               --fc-backend "${MT_FC_BACKEND}")
@@ -2165,7 +2166,7 @@ if(MT_BUILD_TESTS)
               --app "$<TARGET_FILE:mt_app>"
               --level "${CMAKE_CURRENT_SOURCE_DIR}/levels/race_ring/race_ring.mtlvl"
               --level-bando "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando/bando.mtlvl"
-              --level-bando-v2 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v2/bando_v2.mtlvl"
+              --level-bando-v3 "${CMAKE_CURRENT_SOURCE_DIR}/levels/bando_v3/bando_v3.mtlvl"
               --presets-dir "${CMAKE_CURRENT_SOURCE_DIR}/presets"
               --workdir "${CMAKE_CURRENT_BINARY_DIR}/mt_app_e2e_work"
               --fc-backend "${MT_FC_BACKEND}")
@@ -2238,7 +2239,7 @@ if(MT_BUILD_TESTS)
   # estimated seconds per test, measured on the dev machine).
   foreach(_cost IN ITEMS
       "level_race_ring_test_slow=120" "level_bando_test=120"
-      "level_race_ring_test=60" "level_bando_fast=60" "level_bando_v2_fast=120"
+      "level_race_ring_test=60" "level_bando_fast=60" "level_bando_v3_fast=120"
       "mtool_mtlvl=30" "mtool_mtlvl_1_1=20" "mtool_mtlvl_t063=15" "mtool_gen_texture_test=20"
       "mtool_mtlvl_web_test=120"
       "mtool_lightmap_test=20" "render_golden_test=35" "mt_gl_smoke_test=15"

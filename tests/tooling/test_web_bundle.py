@@ -95,13 +95,13 @@ def make_fixture(root: Path, repo_root: Path) -> tuple[Path, Path]:
         shutil.copyfile(repo_root / "web" / js, src / "web" / js)
     (src / "levels" / "race_ring").mkdir(parents=True)
     (src / "levels" / "bando").mkdir(parents=True)
-    (src / "levels" / "bando_v2").mkdir(parents=True)
-    # T-230/T-007: валидные .mtlvl (RGBA8 + DXT1, RGB565 lightmap) -> конвертируются
+    (src / "levels" / "bando_v3").mkdir(parents=True)
+    # T-230/T-013: валидные .mtlvl (RGBA8 + DXT1, RGB565 lightmap) -> конвертируются
     # упаковщиком в web-вариант; исходники остаются desktop-вариантами.
     sample_level = (repo_root / "tests" / "fixtures" / "rr_ref" / "synthetic_assets.mtlvl").read_bytes()
     (src / "levels" / "race_ring" / "race_ring.mtlvl").write_bytes(sample_level)
     (src / "levels" / "bando" / "bando.mtlvl").write_bytes(sample_level)
-    (src / "levels" / "bando_v2" / "bando_v2.mtlvl").write_bytes(sample_level)
+    (src / "levels" / "bando_v3" / "bando_v3.mtlvl").write_bytes(sample_level)
     (src / "levels" / "race_ring" / "level.json").write_text("{}", encoding="utf-8")
     (src / "presets").mkdir(parents=True)
     (src / "presets" / "drone_5_freestyle.json").write_text('{"name":"5"}', encoding="utf-8")
@@ -177,7 +177,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent.parent)
     ap.add_argument("--bundle", type=Path, default=None, help="реальный бандл для проверки")
-    ap.add_argument("--require-levels", default="race_ring,bando,bando_v2")
+    ap.add_argument("--require-levels", default="race_ring,bando,bando_v3")
     args = ap.parse_args()
     repo_root = args.repo_root.resolve()
     scripts = repo_root / "scripts"
@@ -214,7 +214,7 @@ def main() -> int:
             chk.check(js in paths, f"{js} в бандле")
         chk.check("levels/race_ring/race_ring.mtlvl" in paths and
                   "levels/bando/bando.mtlvl" in paths and
-                  "levels/bando_v2/bando_v2.mtlvl" in paths, "все три .mtlvl в бандле")
+                  "levels/bando_v3/bando_v3.mtlvl" in paths, "все три .mtlvl в бандле")
         chk.check("levels/race_ring/level.json" not in paths, "не-.mtlvl файлы уровней не копируются")
         chk.check("presets/drone_5_freestyle.json" in paths, "пресеты .json в бандле")
         chk.check("presets/notes.txt" not in paths, "не-.json файлы пресетов не копируются")
@@ -260,7 +260,7 @@ def main() -> int:
         (build / "web" / "mt_web.wasm").write_bytes(make_wasm())
 
         # 3. Проверка корректного бандла (с size_report и без).
-        ck, rep = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck, rep = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 100.0,
                                       check_mod.DEFAULT_BUDGETS, size_report,
                                       [str(root), str(src)], None)
         chk.check(not ck.failures, f"корректный бандл проходит проверку: {ck.failures[:3]}")
@@ -273,29 +273,29 @@ def main() -> int:
 
         # 4. Изменённый файл -> проверка падает (SHA-256).
         (out1 / "mt_web.js").write_text("tampered", encoding="utf-8")
-        ck_bad, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_bad, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 100.0,
                                         check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_bad.failures), "подмена файла обнаруживается по SHA-256")
         (out1 / "mt_web.js").write_bytes(snap1["mt_web.js"])
 
         # 5. Лишний файл и удалённый файл.
         (out1 / "extra.txt").write_text("x", encoding="utf-8")
-        ck_extra, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_extra, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 100.0,
                                           check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_extra.failures), "лишний файл обнаруживается")
         (out1 / "extra.txt").unlink()
         backup = (out1 / "presets" / "drone_5_freestyle.json").read_bytes()
         (out1 / "presets" / "drone_5_freestyle.json").unlink()
-        ck_missing, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_missing, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 100.0,
                                             check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_missing.failures), "недостающий файл обнаруживается")
         (out1 / "presets" / "drone_5_freestyle.json").write_bytes(backup)
 
         # 6. Бюджеты: общий гейт и подбюджет wasm.
-        ck_total, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 0.0001,
+        ck_total, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 0.0001,
                                           check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_total.failures), "превышение общего бюджета ловится")
-        ck_wasm, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_wasm, _ = check_mod.run_check(out1, ["race_ring", "bando", "bando_v3"], 100.0,
                                          "wasm=0.0001,levels=32,assets=40,data=2",
                                          size_report, [], None)
         chk.check(bool(ck_wasm.failures), "превышение подбюджета wasm ловится")
@@ -318,7 +318,7 @@ def main() -> int:
             (b / "manifest.json").write_text(
                 json.dumps(mf, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8")
-            ck_w, _ = check_mod.run_check(b, ["race_ring", "bando", "bando_v2"], 100.0,
+            ck_w, _ = check_mod.run_check(b, ["race_ring", "bando", "bando_v3"], 100.0,
                                           check_mod.DEFAULT_BUDGETS, size_report, [], None)
             chk.check(bool(ck_w.failures), f"был составной тест: {desc}")
 
@@ -340,7 +340,7 @@ def main() -> int:
         mf = json.loads((bad_bundle / "manifest.json").read_text(encoding="utf-8"))
         mf["note"] = "C:\\Users\\x\\file"
         (bad_bundle / "manifest.json").write_text(json.dumps(mf), encoding="utf-8")
-        ck_abs, _ = check_mod.run_check(bad_bundle, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_abs, _ = check_mod.run_check(bad_bundle, ["race_ring", "bando", "bando_v3"], 100.0,
                                         check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_abs.failures), "абсолютный путь в манифесте ловится")
         bad_bundle2 = root / "bundle_ts"
@@ -348,7 +348,7 @@ def main() -> int:
         mf = json.loads((bad_bundle2 / "manifest.json").read_text(encoding="utf-8"))
         mf["built"] = "2026-12-30T10:00:00Z"
         (bad_bundle2 / "manifest.json").write_text(json.dumps(mf), encoding="utf-8")
-        ck_ts, _ = check_mod.run_check(bad_bundle2, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_ts, _ = check_mod.run_check(bad_bundle2, ["race_ring", "bando", "bando_v3"], 100.0,
                                        check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_ts.failures), "временная метка в манифесте ловится")
 
@@ -371,7 +371,7 @@ def main() -> int:
         mf["web_levels"]["core_webgl1"] = False
         (desk_bundle / "manifest.json").write_text(
             json.dumps(mf, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        ck_desk, rep_desk = check_mod.run_check(desk_bundle, ["race_ring", "bando", "bando_v2"], 100.0,
+        ck_desk, rep_desk = check_mod.run_check(desk_bundle, ["race_ring", "bando", "bando_v3"], 100.0,
                                                 check_mod.DEFAULT_BUDGETS, size_report, [], None)
         chk.check(bool(ck_desk.failures), "desktop DXT1-уровень в бандле отклоняется")
         chk.check(rep_desk.get("level_web_ok") is False, "отчёт фиксирует level_web_ok=false")
