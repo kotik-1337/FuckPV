@@ -1,0 +1,1073 @@
+[
+  {
+    "id": "g3d_tower_crane_ref",
+    "title": "Construction Crane",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "construction-crane",
+    "source_url": "https://grab3d.com/models/buildings/construction-crane/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 15254,
+    "triangles": 2200,
+    "vertices": 6600,
+    "parts": 8,
+    "embedded_textures": 2,
+    "zones": [
+      "Z04",
+      "reference"
+    ],
+    "usage": "Tower crane proportions reference and optional small decor crane; hero 112m crane is custom (parallel agent).",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_frame_charcoal_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_steel_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_trim_white_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_upper_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warn_orange_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warning_light_glow_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_window_glass_x.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_body_pbr.mttex",
+      "tex://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_upper_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_scaffolding",
+    "title": "Scaffolding",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "scaffolding",
+    "source_url": "https://grab3d.com/models/buildings/scaffolding/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 13592,
+    "triangles": 3000,
+    "vertices": 9000,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z08",
+      "Z02"
+    ],
+    "usage": "Two-bay two-lift scaffolding modules.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_scaffolding/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_scaffolding/g3d_scaffolding.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_scaffolding/g3d_scaffolding__scaffolding_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_scaffolding/g3d_scaffolding__scaffolding_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_cable_reel",
+    "title": "Cable Reel",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "cable-reel",
+    "source_url": "https://grab3d.com/models/tools/cable-reel/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 13568,
+    "triangles": 1300,
+    "vertices": 3900,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z04",
+      "Z01"
+    ],
+    "usage": "Wooden cable drum.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_cable_reel/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_cable_reel/g3d_cable_reel.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_cable_reel/g3d_cable_reel__cable-reel_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_cable_reel/g3d_cable_reel__cable-reel_spool_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_cable_reel/g3d_cable_reel__cable-reel_body_pbr.mttex",
+      "tex://levels/bando_v2/cc0/g3d_cable_reel/g3d_cable_reel__cable-reel_spool_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_site_office",
+    "title": "Site Office",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "site-office",
+    "source_url": "https://grab3d.com/models/buildings/site-office/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 14052,
+    "triangles": 2600,
+    "vertices": 7800,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z04",
+      "Z10"
+    ],
+    "usage": "Site office container cabin with stair.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_site_office/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_site_office/g3d_site_office.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_site_office/g3d_site_office__site-office_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_site_office/g3d_site_office__site-office_door_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_site_office/g3d_site_office__site-office_body_pbr.mttex",
+      "tex://levels/bando_v2/cc0/g3d_site_office/g3d_site_office__site-office_door_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_trailer",
+    "title": "Truck Trailer",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "truck-trailer",
+    "source_url": "https://grab3d.com/models/vehicles/truck-trailer/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 28804,
+    "triangles": 3200,
+    "vertices": 9600,
+    "parts": 19,
+    "embedded_textures": 1,
+    "zones": [
+      "Z13"
+    ],
+    "usage": "Curtainsider semi trailer wreck/storage.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_trailer/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_001.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_002.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_003.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_004.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_005.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_001.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_002.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_003.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_004.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_005.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_001.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_002.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_003.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_004.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_005.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_dumpster",
+    "title": "Dumpster",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "dumpster",
+    "source_url": "https://grab3d.com/models/city/dumpster/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 15508,
+    "triangles": 1300,
+    "vertices": 3900,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z13",
+      "Z01"
+    ],
+    "usage": "Urban waste dumpster.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_dumpster/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_dumpster/g3d_dumpster.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_dumpster/g3d_dumpster__dumpster_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_dumpster/g3d_dumpster__dumpster_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_container_20ft",
+    "title": "Shipping Container",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "shipping-container-proz",
+    "source_url": "https://grab3d.com/models/city/shipping-container-proz/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 4208,
+    "triangles": 1500,
+    "vertices": 4500,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z06",
+      "Z01",
+      "Z13"
+    ],
+    "usage": "20ft shipping container 6.13x2.44x2.59m, instanced for container maze.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_container_20ft/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_container_20ft/g3d_container_20ft.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mttex"
+    ]
+  },
+  {
+    "id": "g3d_pallet",
+    "title": "Wooden Pallet",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "wooden-pallet",
+    "source_url": "https://grab3d.com/models/city/wooden-pallet/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 3916,
+    "triangles": 450,
+    "vertices": 1350,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z02",
+      "Z06"
+    ],
+    "usage": "Wooden pallet.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_pallet/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_pallet/g3d_pallet.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_traffic_cone",
+    "title": "Traffic Cone",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "traffic-cone",
+    "source_url": "https://grab3d.com/models/city/traffic-cone/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 5968,
+    "triangles": 400,
+    "vertices": 1200,
+    "parts": 4,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z10",
+      "Z12"
+    ],
+    "usage": "Traffic cone.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_traffic_cone/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_traffic_cone/g3d_traffic_cone.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_inside.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_orange.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__reflective_band.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__rubber_base.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__reflective_band.mttex"
+    ]
+  },
+  {
+    "id": "g3d_chain_fence",
+    "title": "Chain Link Fence",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "chain-link-fence",
+    "source_url": "https://grab3d.com/models/city/chain-link-fence/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 43004,
+    "triangles": 1600,
+    "vertices": 4800,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z10"
+    ],
+    "usage": "Chain link fence panel module (heavy decimation; level may replace with alpha card).",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_chain_fence/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_chain_fence/g3d_chain_fence.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_chain_fence/g3d_chain_fence__chain-link-fence_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_chain_fence/g3d_chain_fence__chain-link-fence_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_watchtower",
+    "title": "Guard Tower",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "guard-tower",
+    "source_url": "https://grab3d.com/models/buildings/guard-tower/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 38232,
+    "triangles": 3000,
+    "vertices": 9000,
+    "parts": 15,
+    "embedded_textures": 1,
+    "zones": [
+      "Z10"
+    ],
+    "usage": "Perimeter guard/watch tower ~14.4m.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_watchtower/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_boards_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_door_wood_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_dressed_stone_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_gold_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_interior_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_iron_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_lamp_glow_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_pennant_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_shutters_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stair_wood_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_a_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_b_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_c_x.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_timber_x.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_concrete_barrier",
+    "title": "Concrete Barrier",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "concrete-barrier",
+    "source_url": "https://grab3d.com/models/city/concrete-barrier/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 2112,
+    "triangles": 1100,
+    "vertices": 3300,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z10"
+    ],
+    "usage": "New Jersey concrete barrier.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_concrete_barrier/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_concrete_barrier/g3d_concrete_barrier.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_beam_stack",
+    "title": "Steel Beam Stack",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "steel-beam-stack",
+    "source_url": "https://grab3d.com/models/props/steel-beam-stack/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 11268,
+    "triangles": 1400,
+    "vertices": 4200,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z05",
+      "Z13"
+    ],
+    "usage": "Stack of steel I-beams.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_beam_stack/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_beam_stack/g3d_beam_stack.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_concrete_pipes",
+    "title": "Concrete Pipes",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "concrete-pipe",
+    "source_url": "https://grab3d.com/models/props/concrete-pipe/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 5912,
+    "triangles": 1100,
+    "vertices": 3300,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z05",
+      "Z13",
+      "Z07"
+    ],
+    "usage": "Three large concrete pipes on bearers.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_concrete_pipes/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_concrete_pipes/g3d_concrete_pipes.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_barrel_stack",
+    "title": "Barrel Stack",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "barrel-stack",
+    "source_url": "https://grab3d.com/models/props/barrel-stack/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 19508,
+    "triangles": 1300,
+    "vertices": 3900,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z07",
+      "Z13"
+    ],
+    "usage": "Stack of industrial barrels.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_barrel_stack/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_barrel_stack/g3d_barrel_stack.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_barrel_stack/g3d_barrel_stack__barrel-stack_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_barrel_stack/g3d_barrel_stack__barrel-stack_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_fire_escape",
+    "title": "Metal Fire Escape",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "fire-escape",
+    "source_url": "https://grab3d.com/models/city/fire-escape/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 3300,
+    "triangles": 1200,
+    "vertices": 3600,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z02",
+      "Z14"
+    ],
+    "usage": "Metal fire escape / catwalk stair.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_fire_escape/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_fire_escape/g3d_fire_escape.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_rusty_car",
+    "title": "Overgrown Rusty Car",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "rusty-car-overgrown",
+    "source_url": "https://grab3d.com/models/vehicles/rusty-car-overgrown/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 30369,
+    "triangles": 2000,
+    "vertices": 6000,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z13"
+    ],
+    "usage": "Rusty wrecked car for graveyard.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_rusty_car/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_rusty_car/g3d_rusty_car.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mttex"
+    ]
+  },
+  {
+    "id": "g3d_metal_crate",
+    "title": "Metal Crate",
+    "author": "Grab3D",
+    "license": "CC0-1.0",
+    "source": "grab3d",
+    "source_id": "metal-crate",
+    "source_url": "https://grab3d.com/models/props/metal-crate/",
+    "downloaded": "2027-01-01",
+    "original_format": "glb",
+    "raw_triangles": 10440,
+    "triangles": 800,
+    "vertices": 2400,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z02",
+      "Z03"
+    ],
+    "usage": "Industrial metal crate.",
+    "asset_json": "levels/bando_v2/src/cc0/g3d_metal_crate/asset.json",
+    "obj": "levels/bando_v2/src/cc0/g3d_metal_crate/g3d_metal_crate.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/g3d_metal_crate/g3d_metal_crate__metal-crate_body_pbr.mtmesh",
+      "mesh://levels/bando_v2/cc0/g3d_metal_crate/g3d_metal_crate__metal-crate_lid_pbr.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/g3d_metal_crate/g3d_metal_crate__metal-crate_body_pbr.mttex",
+      "tex://levels/bando_v2/cc0/g3d_metal_crate/g3d_metal_crate__metal-crate_lid_pbr.mttex"
+    ]
+  },
+  {
+    "id": "ph_overhead_crane",
+    "title": "Overhead Crane",
+    "author": "Timothy3D",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "overhead_crane",
+    "source_url": "https://polyhaven.com/a/overhead_crane",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 89964,
+    "triangles": 4500,
+    "vertices": 13500,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z02"
+    ],
+    "usage": "Overhead bridge crane beam + hoist for Hangar A.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_overhead_crane/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_overhead_crane/ph_overhead_crane.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane_trim.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane.mttex",
+      "tex://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane_trim.mttex"
+    ]
+  },
+  {
+    "id": "ph_flood_lights",
+    "title": "Flood Lights",
+    "author": "James Ray Cock",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "flood_lights",
+    "source_url": "https://polyhaven.com/a/flood_lights",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 76868,
+    "triangles": 1799,
+    "vertices": 5397,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z10",
+      "Z01"
+    ],
+    "usage": "Flood light heads on masts.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_flood_lights/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_flood_lights/ph_flood_lights.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights_glass.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights.mttex",
+      "tex://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights_glass.mttex"
+    ]
+  },
+  {
+    "id": "ph_industrial_pipes",
+    "title": "Modular Industrial Pipes 01",
+    "author": "Jorge Camacho",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "modular_industrial_pipes_01",
+    "source_url": "https://polyhaven.com/a/modular_industrial_pipes_01",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 12340,
+    "triangles": 1400,
+    "vertices": 4200,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z07"
+    ],
+    "usage": "Modular industrial pipe sections.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_industrial_pipes/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_industrial_pipes/ph_industrial_pipes.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group01.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group02.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group01.mttex",
+      "tex://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group02.mttex"
+    ]
+  },
+  {
+    "id": "ph_rollershutter_door",
+    "title": "Rollershutter Door",
+    "author": "MP",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "rollershutter_door",
+    "source_url": "https://polyhaven.com/a/rollershutter_door",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 1104,
+    "triangles": 1104,
+    "vertices": 3312,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z11",
+      "Z02"
+    ],
+    "usage": "Roller shutter door (already low poly).",
+    "asset_json": "levels/bando_v2/src/cc0/ph_rollershutter_door/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_rollershutter_door/ph_rollershutter_door.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door_graffiti.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door.mttex",
+      "tex://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door_graffiti.mttex"
+    ]
+  },
+  {
+    "id": "ph_chinese_sofa",
+    "title": "Chinese Sofa",
+    "author": "Kirill Sannikov",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "chinese_sofa",
+    "source_url": "https://polyhaven.com/a/chinese_sofa",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 704,
+    "triangles": 704,
+    "vertices": 2112,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "Club yard sofa.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_chinese_sofa/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_chinese_sofa/ph_chinese_sofa.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_chinese_sofa/ph_chinese_sofa__chinese_sofa.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_chinese_sofa/ph_chinese_sofa__chinese_sofa.mttex"
+    ]
+  },
+  {
+    "id": "ph_wooden_table",
+    "title": "Wooden Table 02",
+    "author": "Serhii Khromov",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "wooden_table_02",
+    "source_url": "https://polyhaven.com/a/wooden_table_02",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 196,
+    "triangles": 196,
+    "vertices": 588,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "Club yard table (very low poly).",
+    "asset_json": "levels/bando_v2/src/cc0/ph_wooden_table/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_wooden_table/ph_wooden_table.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_wooden_table/ph_wooden_table__wooden_table_02.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_wooden_table/ph_wooden_table__wooden_table_02.mttex"
+    ]
+  },
+  {
+    "id": "ph_wooden_chair",
+    "title": "Painted Wooden Chair 01",
+    "author": "Kuutti Siitonen",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "painted_wooden_chair_01",
+    "source_url": "https://polyhaven.com/a/painted_wooden_chair_01",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 724,
+    "triangles": 724,
+    "vertices": 2172,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "Painted wooden chair.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_wooden_chair/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_wooden_chair/ph_wooden_chair.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_wooden_chair/ph_wooden_chair__painted_wooden_chair_01.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_wooden_chair/ph_wooden_chair__painted_wooden_chair_01.mttex"
+    ]
+  },
+  {
+    "id": "ph_television",
+    "title": "Television 01",
+    "author": "Gabriel Radić",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "Television_01",
+    "source_url": "https://polyhaven.com/a/Television_01",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 1918,
+    "triangles": 1500,
+    "vertices": 4500,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "CRT television (emissive screen candidate L03).",
+    "asset_json": "levels/bando_v2/src/cc0/ph_television/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_television/ph_television.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_television/ph_television__television_01.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_television/ph_television__television_01.mttex"
+    ]
+  },
+  {
+    "id": "ph_toolbox",
+    "title": "Metal Toolbox",
+    "author": "Mateusz Sadek",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "metal_toolbox",
+    "source_url": "https://polyhaven.com/a/metal_toolbox",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 14228,
+    "triangles": 1200,
+    "vertices": 3600,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z03"
+    ],
+    "usage": "Metal toolbox.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_toolbox/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_toolbox/ph_toolbox.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_toolbox/ph_toolbox__metal_toolbox.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_toolbox/ph_toolbox__metal_toolbox.mttex"
+    ]
+  },
+  {
+    "id": "ph_barrel_stove",
+    "title": "Barrel Stove",
+    "author": "MP",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "barrel_stove",
+    "source_url": "https://polyhaven.com/a/barrel_stove",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 11404,
+    "triangles": 1499,
+    "vertices": 4497,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "Barrel stove / fire barrel L15.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_barrel_stove/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_barrel_stove/ph_barrel_stove.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_barrel_stove/ph_barrel_stove__barrel_stove.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_barrel_stove/ph_barrel_stove__barrel_stove.mttex"
+    ]
+  },
+  {
+    "id": "ph_boombox",
+    "title": "Boombox",
+    "author": "Thomas Paul Mouilleron",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "boombox",
+    "source_url": "https://polyhaven.com/a/boombox",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 10168,
+    "triangles": 1200,
+    "vertices": 3600,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z01"
+    ],
+    "usage": "Club boombox.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_boombox/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_boombox/ph_boombox.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox_speakers.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox.mttex",
+      "tex://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox_speakers.mttex"
+    ]
+  },
+  {
+    "id": "ph_hanging_lamp",
+    "title": "Hanging Industrial Lamp",
+    "author": "Kuutti Siitonen",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "hanging_industrial_lamp",
+    "source_url": "https://polyhaven.com/a/hanging_industrial_lamp",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 9530,
+    "triangles": 800,
+    "vertices": 2400,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z03",
+      "Z02"
+    ],
+    "usage": "Hanging industrial lamp L08.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_hanging_lamp/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_hanging_lamp/ph_hanging_lamp.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mttex",
+      "tex://levels/bando_v2/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mttex"
+    ]
+  },
+  {
+    "id": "ph_wall_lamp",
+    "title": "Industrial Wall Lamp",
+    "author": "Kuutti Siitonen",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "industrial_wall_lamp",
+    "source_url": "https://polyhaven.com/a/industrial_wall_lamp",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 4446,
+    "triangles": 599,
+    "vertices": 1797,
+    "parts": 2,
+    "embedded_textures": 2,
+    "zones": [
+      "Z03",
+      "Z02"
+    ],
+    "usage": "Industrial wall lamp L08.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_wall_lamp/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_wall_lamp/ph_wall_lamp.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp_glass.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp.mttex",
+      "tex://levels/bando_v2/cc0/ph_wall_lamp/ph_wall_lamp__industrial_wall_lamp_glass.mttex"
+    ]
+  },
+  {
+    "id": "ph_fluorescent_lamp",
+    "title": "Mounted Fluorescent Lights",
+    "author": "Ulan Cabanilla",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "mounted_fluorescent_lights",
+    "source_url": "https://polyhaven.com/a/mounted_fluorescent_lights",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 17820,
+    "triangles": 1100,
+    "vertices": 3300,
+    "parts": 2,
+    "embedded_textures": 1,
+    "zones": [
+      "Z11",
+      "Z02"
+    ],
+    "usage": "Mounted fluorescent panel lights L11.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_fluorescent_lamp/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights.mtmesh",
+      "mesh://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights_glass.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights.mttex"
+    ]
+  },
+  {
+    "id": "ph_barrel",
+    "title": "Barrel_01",
+    "author": "Jorge Camacho",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "Barrel_01",
+    "source_url": "https://polyhaven.com/a/Barrel_01",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 2682,
+    "triangles": 699,
+    "vertices": 2097,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z07"
+    ],
+    "usage": "Rusty red barrel.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_barrel/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_barrel/ph_barrel.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_barrel/ph_barrel__barrel_01.mttex"
+    ]
+  },
+  {
+    "id": "ph_wooden_crate",
+    "title": "Wooden Crate 01",
+    "author": "James Ray Cock",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "wooden_crate_01",
+    "source_url": "https://polyhaven.com/a/wooden_crate_01",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 6576,
+    "triangles": 899,
+    "vertices": 2697,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z01",
+      "Z02"
+    ],
+    "usage": "Wooden crate.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_wooden_crate/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_wooden_crate/ph_wooden_crate.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mttex"
+    ]
+  },
+  {
+    "id": "ph_old_tyre",
+    "title": "Old Tyre",
+    "author": "MP",
+    "license": "CC0-1.0",
+    "source": "polyhaven",
+    "source_id": "old_tyre",
+    "source_url": "https://polyhaven.com/a/old_tyre",
+    "downloaded": "2027-01-01",
+    "original_format": "gltf+bin+jpg",
+    "raw_triangles": 2880,
+    "triangles": 549,
+    "vertices": 1647,
+    "parts": 1,
+    "embedded_textures": 1,
+    "zones": [
+      "Z13",
+      "Z01"
+    ],
+    "usage": "Old tyre: fire circle, bumpers, stack yard.",
+    "asset_json": "levels/bando_v2/src/cc0/ph_old_tyre/asset.json",
+    "obj": "levels/bando_v2/src/cc0/ph_old_tyre/ph_old_tyre.obj",
+    "mesh_refs": [
+      "mesh://levels/bando_v2/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh"
+    ],
+    "tex_refs": [
+      "tex://levels/bando_v2/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mttex"
+    ]
+  }
+]

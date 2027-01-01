@@ -1,0 +1,349 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_watchtower",
+  "title": "Guard Tower",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/buildings/guard-tower/",
+  "source_files_api": "https://grab3d.com/api/v1/models/guard-tower.json",
+  "download_url": "https://grab3d.com/dl/guard-tower/guard-tower.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "guard-tower",
+  "source_sha256": "d4b5e42d070fa6612cfc42488593f321c0322def8533c607b8e9c71d103fefe1",
+  "source_md5": "d782ab313f97a8abccb18288d1102963",
+  "raw_triangles": 38232,
+  "raw_dimensions_m": [
+    6.509,
+    6.458,
+    14.412
+  ],
+  "target_triangles": 3000,
+  "final_triangles": 3000,
+  "vertex_count": 9000,
+  "part_count": 15,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 3000,
+    "before": 38232,
+    "after": 3000,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~3000 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z10"
+  ],
+  "usage": "Perimeter guard/watch tower ~14.4m.",
+  "parts": [
+    {
+      "part": "guard-tower_boards_x",
+      "material": "guard-tower_boards_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_boards_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_boards_x.mtmesh",
+      "triangles": 240,
+      "vertices": 720,
+      "aabb_min": [
+        -2.681821,
+        6.226,
+        -2.730001
+      ],
+      "aabb_max": [
+        2.778179,
+        8.294001,
+        2.729999
+      ]
+    },
+    {
+      "part": "guard-tower_body_pbr",
+      "material": "guard-tower_body_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_body_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_body_pbr.mtmesh",
+      "triangles": 92,
+      "vertices": 276,
+      "aabb_min": [
+        -3.135462,
+        0.0,
+        -3.183642
+      ],
+      "aabb_max": [
+        3.231821,
+        12.833636,
+        3.183642
+      ]
+    },
+    {
+      "part": "guard-tower_door_wood_x",
+      "material": "guard-tower_door_wood_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_door_wood_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_door_wood_x.mtmesh",
+      "triangles": 24,
+      "vertices": 72,
+      "aabb_min": [
+        -2.206821,
+        3.011725,
+        0.795112
+      ],
+      "aabb_max": [
+        -2.156821,
+        5.037085,
+        1.704887
+      ]
+    },
+    {
+      "part": "guard-tower_dressed_stone_x",
+      "material": "guard-tower_dressed_stone_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_dressed_stone_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_dressed_stone_x.mtmesh",
+      "triangles": 788,
+      "vertices": 2364,
+      "aabb_min": [
+        -2.271821,
+        0.021,
+        -2.320001
+      ],
+      "aabb_max": [
+        2.368179,
+        5.98,
+        2.319999
+      ]
+    },
+    {
+      "part": "guard-tower_gold_x",
+      "material": "guard-tower_gold_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_gold_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_gold_x.mtmesh",
+      "triangles": 11,
+      "vertices": 33,
+      "aabb_min": [
+        -0.046304,
+        12.739798,
+        -0.08447
+      ],
+      "aabb_max": [
+        0.138375,
+        12.951007,
+        0.080366
+      ]
+    },
+    {
+      "part": "guard-tower_interior_x",
+      "material": "guard-tower_interior_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_interior_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_interior_x.mtmesh",
+      "triangles": 80,
+      "vertices": 240,
+      "aabb_min": [
+        -2.655821,
+        1.251725,
+        -2.704001
+      ],
+      "aabb_max": [
+        2.752179,
+        7.994,
+        2.703999
+      ]
+    },
+    {
+      "part": "guard-tower_iron_x",
+      "material": "guard-tower_iron_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_iron_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_iron_x.mtmesh",
+      "triangles": 26,
+      "vertices": 78,
+      "aabb_min": [
+        -2.564659,
+        3.901046,
+        -0.002268
+      ],
+      "aabb_max": [
+        0.061216,
+        14.320622,
+        1.573259
+      ]
+    },
+    {
+      "part": "guard-tower_lamp_glow_x",
+      "material": "guard-tower_lamp_glow_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_lamp_glow_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_lamp_glow_x.mtmesh",
+      "triangles": 12,
+      "vertices": 36,
+      "aabb_min": [
+        -2.526821,
+        4.65,
+        0.149999
+      ],
+      "aabb_max": [
+        -2.376821,
+        4.87,
+        0.299999
+      ]
+    },
+    {
+      "part": "guard-tower_pennant_x",
+      "material": "guard-tower_pennant_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_pennant_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_pennant_x.mtmesh",
+      "triangles": 26,
+      "vertices": 78,
+      "aabb_min": [
+        -0.769384,
+        13.781821,
+        -0.925539
+      ],
+      "aabb_max": [
+        0.028463,
+        14.286217,
+        0.003544
+      ]
+    },
+    {
+      "part": "guard-tower_shutters_x",
+      "material": "guard-tower_shutters_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_shutters_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_shutters_x.mtmesh",
+      "triangles": 140,
+      "vertices": 420,
+      "aabb_min": [
+        -2.747708,
+        6.951725,
+        -2.798276
+      ],
+      "aabb_max": [
+        2.844067,
+        7.998275,
+        2.798275
+      ]
+    },
+    {
+      "part": "guard-tower_stair_wood_x",
+      "material": "guard-tower_stair_wood_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stair_wood_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stair_wood_x.mtmesh",
+      "triangles": 99,
+      "vertices": 297,
+      "aabb_min": [
+        -3.195821,
+        0.2,
+        -2.574001
+      ],
+      "aabb_max": [
+        -2.157821,
+        3.898275,
+        2.093999
+      ]
+    },
+    {
+      "part": "guard-tower_stone_a_x",
+      "material": "guard-tower_stone_a_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_a_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_a_x.mtmesh",
+      "triangles": 395,
+      "vertices": 1185,
+      "aabb_min": [
+        -2.215627,
+        0.017162,
+        -2.262295
+      ],
+      "aabb_max": [
+        2.310821,
+        5.964841,
+        2.264878
+      ]
+    },
+    {
+      "part": "guard-tower_stone_b_x",
+      "material": "guard-tower_stone_b_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_b_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_b_x.mtmesh",
+      "triangles": 440,
+      "vertices": 1320,
+      "aabb_min": [
+        -2.214216,
+        0.007963,
+        -2.264016
+      ],
+      "aabb_max": [
+        2.312612,
+        5.969887,
+        2.264333
+      ]
+    },
+    {
+      "part": "guard-tower_stone_c_x",
+      "material": "guard-tower_stone_c_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_c_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_stone_c_x.mtmesh",
+      "triangles": 44,
+      "vertices": 132,
+      "aabb_min": [
+        -2.215498,
+        0.015604,
+        -2.26081
+      ],
+      "aabb_max": [
+        2.306076,
+        5.951542,
+        2.258797
+      ]
+    },
+    {
+      "part": "guard-tower_timber_x",
+      "material": "guard-tower_timber_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_watchtower/g3d_watchtower.obj",
+      "file": "levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_timber_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_timber_x.mtmesh",
+      "triangles": 583,
+      "vertices": 1749,
+      "aabb_min": [
+        -3.211821,
+        0.0,
+        -2.854001
+      ],
+      "aabb_max": [
+        2.902179,
+        8.5,
+        2.853999
+      ]
+    }
+  ],
+  "material_textures": {
+    "guard-tower_body_pbr": "g3d_watchtower__guard-tower_body_pbr.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_watchtower__guard-tower_body_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_watchtower/g3d_watchtower__guard-tower_body_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "guard-tower_body_pbr"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_watchtower/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

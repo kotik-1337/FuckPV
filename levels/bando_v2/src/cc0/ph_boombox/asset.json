@@ -1,0 +1,113 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_boombox",
+  "title": "Boombox",
+  "author": "Thomas Paul Mouilleron",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/boombox",
+  "source_files_api": "https://api.polyhaven.com/files/boombox",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boombox/boombox_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "boombox",
+  "source_sha256": "8f5851b81d0d0b16fadf9ca89133b59ee48718ed8d9f8244b87e4d293755d2d3",
+  "source_md5": "5ee2b292c7bce0849e3a4ee7cc971460",
+  "raw_triangles": 10168,
+  "raw_dimensions_m": [
+    0.7238,
+    0.1865,
+    0.4701
+  ],
+  "target_triangles": 1200,
+  "final_triangles": 1200,
+  "vertex_count": 3600,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1200,
+    "before": 10168,
+    "after": 1200,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01"
+  ],
+  "usage": "Club boombox.",
+  "parts": [
+    {
+      "part": "boombox",
+      "material": "boombox",
+      "obj": "levels/bando_v2/src/cc0/ph_boombox/ph_boombox.obj",
+      "file": "levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox.mtmesh",
+      "triangles": 1044,
+      "vertices": 3132,
+      "aabb_min": [
+        -0.361599,
+        0.0,
+        -0.093232
+      ],
+      "aabb_max": [
+        0.361599,
+        0.406124,
+        0.093232
+      ]
+    },
+    {
+      "part": "boombox_speakers",
+      "material": "boombox_speakers",
+      "obj": "levels/bando_v2/src/cc0/ph_boombox/ph_boombox.obj",
+      "file": "levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox_speakers.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox_speakers.mtmesh",
+      "triangles": 156,
+      "vertices": 468,
+      "aabb_min": [
+        -0.350875,
+        0.015351,
+        -0.092528
+      ],
+      "aabb_max": [
+        0.349286,
+        0.247954,
+        -0.063713
+      ]
+    }
+  ],
+  "material_textures": {
+    "boombox": "ph_boombox__boombox.png",
+    "boombox_speakers": "ph_boombox__boombox_speakers.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_boombox__boombox.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "boombox"
+      ]
+    },
+    {
+      "file": "ph_boombox__boombox_speakers.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_boombox/ph_boombox__boombox_speakers.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "boombox_speakers"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_boombox/convert.py --download",
+  "origin_note": null
+}
