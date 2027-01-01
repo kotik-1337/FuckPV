@@ -12,8 +12,10 @@
 #include "app_level_colliders.h"
 #include "app_rc_map.h"
 #include "app_ui_assets.h"
+#include "app_web_audio.h"
 #include "app_web_gfx.h"
 #include "app_web_storage.h"
+#include "mt_api/audio_synth.h"
 #include "camera/camera_profiles.h"
 #include "fc_sitl_ext.h"
 #include "mt_api/camera.h"
@@ -178,6 +180,45 @@ typedef struct {
     int gfx_osd_palette_state; /* -1 = не применено */
     int fullscreen_actual;
     int render_loop; /* 0=rAF(vsync), 1=timeout(vsync off), 2=hidden/paused */
+    /* T-259: web-аудио (as_render 48 кГц stereo) и интеграция рантайма. */
+    int audio_inited;
+    int audio_page_visible;
+    int audio_page_paused;
+    int audio_output_active;
+    int audio_muted;
+    int audio_last_error_code;
+    int audio_desc_sets;
+    int audio_profile_target;
+    int audio_profile_resolved;
+    int audio_block_frames;
+    uint32_t audio_config_rev;
+    ui_audio_settings audio_settings;
+    ui_audio_settings audio_applied_settings;
+    int audio_have_applied_settings;
+    app_web_audio_mix audio_mix;
+    app_web_audio_desc_diag audio_diag;
+    int audio_armed_prev;
+    int audio_prev_crashed;
+    uint32_t audio_prev_contact;
+    int audio_prev_respawned;
+    int audio_prev_failsafe;
+    int audio_startup_sent;
+    int audio_last_event_type;
+    int audio_last_impact_milli;
+    uint64_t audio_disarmed_ticks;
+    uint64_t audio_next_beacon_tick;
+    uint32_t audio_render_calls;
+    uint64_t audio_render_frames;
+    uint64_t audio_telemetry_pushes;
+    uint64_t audio_event_pushes;
+    uint64_t audio_impact_pushes;
+    uint64_t audio_beeper_triggers;
+    uint64_t audio_events_startup;
+    uint64_t audio_events_arm;
+    uint64_t audio_events_disarm;
+    uint64_t audio_events_respawn;
+    uint64_t audio_events_beacon;
+    float audio_out[APP_WEB_AUDIO_MAX_FRAMES * APP_WEB_AUDIO_CHANNELS];
 } mt_web_rt;
 
 static mt_web_rt g_rt;
@@ -685,6 +726,374 @@ static void rt_preset_meta_from_json(const char *json, size_t len,
     }
 }
 
+/* --------------------------- T-259: web audio --------------------------- */
+
+static void rt_audio_refresh_gate(void) {
+    int want = 0;
+    int flight_ok;
+    int screen_flight;
+    int modal_none;
+    if (!g_rt.audio_inited) {
+        g_rt.audio_output_active = 0;
+        return;
+    }
+    flight_ok = (g_rt.flight && g_rt.world && g_rt.fc) ? 1 : 0;
+    if (g_rt.ui && g_rt.ui_ready) {
+        screen_flight = (g_rt.uist.screen == UI_SCREEN_FLIGHT) ? 1 : 0;
+        modal_none = (g_rt.uist.modal == UI_MODAL_NONE) ? 1 : 0;
+    } else {
+        screen_flight = g_rt.flight ? 1 : 0;
+        modal_none = 1;
+    }
+    want = app_web_audio_output_wanted(&g_rt.audio_settings, flight_ok, screen_flight,
+                                       modal_none, g_rt.loading_active, g_rt.window_focus,
+                                       g_rt.audio_page_visible, g_rt.audio_page_paused);
+    if (want != g_rt.audio_output_active) {
+        g_rt.audio_output_active = want;
+        g_rt.audio_muted = want ? 0 : 1;
+        as_set_muted((uint8_t)g_rt.audio_muted);
+        g_rt.audio_config_rev++;
+    }
+}
+
+static void rt_audio_apply_desc(void) {
+    as_drone_desc d;
+    app_web_audio_desc_diag diag;
+    int rc;
+    if (!g_rt.audio_inited)
+        return;
+    if (!app_web_audio_build_desc(&g_rt.desc, &g_rt.audio_settings, &d, &diag))
+        return;
+    rc = as_set_drone_desc(&d);
+    if (rc == MT_OK) {
+        g_rt.audio_diag = diag;
+        g_rt.audio_desc_sets++;
+        g_rt.audio_config_rev++;
+    } else {
+        g_rt.audio_last_error_code = rc;
+        rt_set_error("audio desc: %d", rc);
+    }
+}
+
+/* Перечитать ui_audio_settings -> as_config/as_drone_desc. Смена качества
+ * переинициализирует синтезатор (block_frames по профилю); остальные поля
+ * применяются без сброса фаз. */
+static void rt_audio_sync_from_settings(int force) {
+    ui_audio_settings s;
+    app_web_audio_mix mix;
+    int need_reinit;
+    if (g_rt.ui && g_rt.ui_ready)
+        ui_audio_get(g_rt.ui, &s);
+    else
+        s = g_rt.storage.audio;
+    ui_audio_clamp(&s);
+    if (!force && g_rt.audio_have_applied_settings &&
+        memcmp(&s, &g_rt.audio_applied_settings, sizeof(s)) == 0) {
+        rt_audio_refresh_gate();
+        return;
+    }
+    app_web_audio_build_mix(&s, &mix);
+    need_reinit = !g_rt.audio_inited ||
+                  g_rt.audio_profile_resolved != (int)mix.profile_resolved ||
+                  g_rt.audio_block_frames != (int)mix.block_frames;
+    g_rt.audio_settings = s;
+    g_rt.audio_mix = mix;
+    g_rt.audio_profile_target = (int)mix.profile;
+    g_rt.audio_profile_resolved = (int)mix.profile_resolved;
+    g_rt.audio_block_frames = (int)mix.block_frames;
+    if (need_reinit) {
+        as_config cfg;
+        int rc;
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.struct_size = (uint32_t)sizeof(cfg);
+        cfg.sample_rate = APP_WEB_AUDIO_SAMPLE_RATE;
+        cfg.max_voices = 0u; /* 0 => 64 по умолчанию */
+        cfg.master_gain = mix.master_gain;
+        cfg.profile = (uint8_t)mix.profile;
+        cfg.channels = (uint8_t)APP_WEB_AUDIO_CHANNELS;
+        cfg.block_frames = (uint16_t)mix.api_block_frames;
+        cfg.flags = 0u;
+        cfg.limiter_ceiling = 0.0f; /* 0 => 0.89 */
+        rc = as_init(&cfg, APP_WEB_AUDIO_SAMPLE_RATE, 0u);
+        if (rc != MT_OK) {
+            g_rt.audio_inited = 0;
+            g_rt.audio_last_error_code = rc;
+            g_rt.audio_output_active = 0;
+            rt_set_error("audio as_init: %d", rc);
+            g_rt.audio_applied_settings = s;
+            g_rt.audio_have_applied_settings = 1;
+            return;
+        }
+        g_rt.audio_inited = 1;
+        g_rt.audio_muted = 1;
+        g_rt.audio_output_active = 0;
+        as_set_master_gain(mix.master_gain);
+        as_set_muted(1u);
+        g_rt.audio_last_error_code = 0;
+        g_rt.audio_config_rev++;
+    } else {
+        as_set_master_gain(mix.master_gain);
+        (void)as_set_profile((as_profile)mix.profile);
+        g_rt.audio_config_rev++;
+    }
+    g_rt.audio_applied_settings = s;
+    g_rt.audio_have_applied_settings = 1;
+    rt_audio_apply_desc();
+    rt_audio_refresh_gate();
+}
+
+static void rt_audio_shutdown(void) {
+    if (g_rt.audio_inited) {
+        as_set_muted(1u);
+        as_shutdown();
+    }
+    g_rt.audio_inited = 0;
+    g_rt.audio_output_active = 0;
+    g_rt.audio_muted = 1;
+}
+
+static void rt_audio_push_event(uint32_t type, float strength) {
+    as_event ev;
+    if (!g_rt.audio_inited)
+        return;
+    memset(&ev, 0, sizeof(ev));
+    ev.tick = (mt_tick_t)g_rt.tick;
+    ev.type = type;
+    ev.strength = strength;
+    as_push_event(&ev);
+    g_rt.audio_event_pushes++;
+    g_rt.audio_last_event_type = (int)type;
+    switch (type) {
+    case AS_EVENT_STARTUP: g_rt.audio_events_startup++; break;
+    case AS_EVENT_ARM: g_rt.audio_events_arm++; break;
+    case AS_EVENT_DISARM: g_rt.audio_events_disarm++; break;
+    case AS_EVENT_BEACON: g_rt.audio_events_beacon++; break;
+    case AS_EVENT_RESPAWN: g_rt.audio_events_respawn++; break;
+    default: break;
+    }
+}
+
+static void rt_audio_trigger_beeper(uint16_t freq_hz, uint16_t duration_ms) {
+    if (!g_rt.audio_inited)
+        return;
+    as_trigger_beeper(freq_hz, duration_ms);
+    g_rt.audio_beeper_triggers++;
+}
+
+/* Старт сцены/уровня (или quick restart): сброс фаз синтезатора и событие
+ * STARTUP («подключение аккумулятора»). */
+static void rt_audio_scene_start(void) {
+    rt_audio_sync_from_settings(0);
+    rt_audio_apply_desc();
+    g_rt.audio_armed_prev = 0;
+    g_rt.audio_prev_crashed = 0;
+    g_rt.audio_prev_contact = 0u;
+    g_rt.audio_prev_respawned = 0;
+    g_rt.audio_prev_failsafe = 0;
+    g_rt.audio_startup_sent = 0;
+    g_rt.audio_disarmed_ticks = 0u;
+    g_rt.audio_next_beacon_tick = 0u;
+    if (!g_rt.audio_inited)
+        return;
+    as_reset();
+    rt_audio_push_event(AS_EVENT_STARTUP, 1.0f);
+    g_rt.audio_startup_sent = 1;
+}
+
+/* События/телеметрия на каждом 8 кГц тике симуляции. */
+static void rt_audio_sim_tick(void) {
+    as_telemetry t;
+    as_impact imp;
+    int crashed_now;
+    int armed_now;
+    int failsafe_now;
+    uint32_t flags;
+    int event_pushed = 0;
+    if (!g_rt.audio_inited || !g_rt.fc)
+        return;
+    flags = g_rt.st.flags;
+    crashed_now = (flags & CP_STATE_FLAG_CRASHED) != 0u ? 1 : 0;
+    if (app_web_audio_impact_event(&g_rt.st, g_rt.audio_prev_contact, g_rt.audio_prev_crashed,
+                                   &imp)) {
+        as_push_impact(&imp);
+        g_rt.audio_impact_pushes++;
+        g_rt.audio_last_impact_milli = (int)(imp.strength * 1000.0f + 0.5f);
+        g_rt.audio_last_event_type = 0;
+        event_pushed = 1;
+    }
+    g_rt.audio_prev_contact = g_rt.st.contact_flags;
+    g_rt.audio_prev_crashed = crashed_now;
+    if ((flags & CP_STATE_FLAG_RESPAWNED) != 0u && !g_rt.audio_prev_respawned) {
+        rt_audio_push_event(AS_EVENT_RESPAWN, 1.0f);
+        event_pushed = 1;
+    }
+    g_rt.audio_prev_respawned = (flags & CP_STATE_FLAG_RESPAWNED) != 0u ? 1 : 0;
+    armed_now = (g_rt.fcout.status_flags & FC_STATUS_ARMED) != 0u ? 1 : 0;
+    if (armed_now != g_rt.audio_armed_prev) {
+        if (armed_now) {
+            rt_audio_push_event(AS_EVENT_ARM, 1.0f);
+            g_rt.audio_disarmed_ticks = 0u;
+            g_rt.audio_next_beacon_tick = 0u;
+        } else {
+            rt_audio_push_event(AS_EVENT_DISARM, 1.0f);
+            g_rt.audio_disarmed_ticks = 0u;
+            g_rt.audio_next_beacon_tick = 0u;
+        }
+        g_rt.audio_armed_prev = armed_now;
+        event_pushed = 1;
+    }
+    failsafe_now = (g_rt.fcout.status_flags & FC_STATUS_FAILSAFE) != 0u ? 1 : 0;
+    if (failsafe_now && !g_rt.audio_prev_failsafe) {
+        /* FC buzzer (Betaflight-подобный тон) на фронт failsafe. */
+        rt_audio_trigger_beeper(2700u, 200u);
+        event_pushed = 1;
+    }
+    g_rt.audio_prev_failsafe = failsafe_now;
+    /* Маяк: 10 мин (600 с) симуляции в disarm, затем каждые 2 с (по тикам,
+     * не по wall clock — RESEARCH-16 §5.4). */
+    if (!armed_now) {
+        uint64_t delay = (uint64_t)MT_WEB_TICK_HZ * 600u;
+        g_rt.audio_disarmed_ticks++;
+        if (g_rt.audio_disarmed_ticks >= delay + g_rt.audio_next_beacon_tick) {
+            rt_audio_push_event(AS_EVENT_BEACON, 1.0f);
+            g_rt.audio_next_beacon_tick += (uint64_t)MT_WEB_TICK_HZ * 2u;
+            event_pushed = 1;
+        }
+    } else {
+        g_rt.audio_disarmed_ticks = 0u;
+        g_rt.audio_next_beacon_tick = 0u;
+    }
+    (void)event_pushed;
+    app_web_audio_fill_telemetry(&g_rt.st, &t);
+    as_push_telemetry(&t);
+    g_rt.audio_telemetry_pushes++;
+}
+
+int mt_web_rt_audio_info(struct mt_web_audio_info *out) {
+    as_stats st;
+    if (!out || out->struct_size != (uint32_t)sizeof(*out))
+        return MT_WEB_RT_ERR_INVALID;
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    rt_audio_refresh_gate();
+    memset(out, 0, sizeof(*out));
+    out->struct_size = (uint32_t)sizeof(*out);
+    out->initialized = g_rt.audio_inited ? 1 : 0;
+    out->enabled = g_rt.audio_settings.enabled ? 1 : 0;
+    out->output_active = g_rt.audio_output_active ? 1 : 0;
+    out->muted = g_rt.audio_muted ? 1 : 0;
+    out->paused = g_rt.audio_page_paused ? 1 : 0;
+    out->visible = g_rt.audio_page_visible ? 1 : 0;
+    out->window_focus = g_rt.window_focus ? 1 : 0;
+    out->mute_unfocused = g_rt.audio_settings.mute_unfocused ? 1 : 0;
+    out->flight_active = g_rt.flight ? 1 : 0;
+    out->profile = g_rt.audio_profile_resolved;
+    out->profile_target = g_rt.audio_profile_target;
+    out->quality_ui = (int32_t)g_rt.audio_settings.quality;
+    out->channels = (int32_t)APP_WEB_AUDIO_CHANNELS;
+    out->block_frames = g_rt.audio_block_frames;
+    out->sample_rate = (int32_t)APP_WEB_AUDIO_SAMPLE_RATE;
+    out->master_pct = (int32_t)g_rt.audio_settings.master;
+    out->rotors_pct = (int32_t)g_rt.audio_settings.rotors;
+    out->wind_pct = (int32_t)g_rt.audio_settings.wind;
+    out->beeps_pct = (int32_t)g_rt.audio_settings.beeps;
+    out->beep_profile_ui = (int32_t)g_rt.audio_settings.beep_profile;
+    out->beep_firmware = (int32_t)g_rt.audio_diag.beep_firmware;
+    out->beep_strength = (int32_t)g_rt.audio_diag.beep_strength;
+    out->desc_blades0 = (int32_t)g_rt.audio_diag.blades0;
+    out->desc_pole_pairs0 = (int32_t)g_rt.audio_diag.pole_pairs0;
+    out->desc_pwm_khz0 = (int32_t)g_rt.audio_diag.pwm_khz0;
+    out->desc_spin_dir0 = (int32_t)g_rt.audio_diag.spin_dir0;
+    out->desc_startup_enable = (int32_t)g_rt.audio_diag.startup_beep_enable;
+    out->desc_beacon_enable = (int32_t)g_rt.audio_diag.beacon_enable;
+    out->desc_sets = g_rt.audio_desc_sets;
+    out->config_rev = (int32_t)g_rt.audio_config_rev;
+    out->last_error_code = g_rt.audio_last_error_code;
+    out->render_calls = g_rt.audio_render_calls;
+    out->render_frames = (uint32_t)(g_rt.audio_render_frames > 0xFFFFFFFFu
+                                        ? 0xFFFFFFFFu
+                                        : g_rt.audio_render_frames);
+    out->telemetry_pushes = (uint32_t)(g_rt.audio_telemetry_pushes > 0xFFFFFFFFu
+                                           ? 0xFFFFFFFFu
+                                           : g_rt.audio_telemetry_pushes);
+    out->event_pushes = (uint32_t)(g_rt.audio_event_pushes > 0xFFFFFFFFu
+                                       ? 0xFFFFFFFFu
+                                       : g_rt.audio_event_pushes);
+    out->impact_pushes = (uint32_t)(g_rt.audio_impact_pushes > 0xFFFFFFFFu
+                                        ? 0xFFFFFFFFu
+                                        : g_rt.audio_impact_pushes);
+    out->beeper_triggers = (uint32_t)(g_rt.audio_beeper_triggers > 0xFFFFFFFFu
+                                          ? 0xFFFFFFFFu
+                                          : g_rt.audio_beeper_triggers);
+    out->events_startup = (uint32_t)g_rt.audio_events_startup;
+    out->events_arm = (uint32_t)g_rt.audio_events_arm;
+    out->events_disarm = (uint32_t)g_rt.audio_events_disarm;
+    out->events_respawn = (uint32_t)g_rt.audio_events_respawn;
+    out->events_beacon = (uint32_t)g_rt.audio_events_beacon;
+    out->armed = (g_rt.fc && (g_rt.fcout.status_flags & FC_STATUS_ARMED) != 0u) ? 1 : 0;
+    out->startup_sent = g_rt.audio_startup_sent;
+    out->last_event_type = g_rt.audio_last_event_type;
+    out->last_impact_milli = g_rt.audio_last_impact_milli;
+    out->desc_prop_dia_mm = (int32_t)g_rt.audio_diag.prop_dia_mm;
+    out->desc_prop_pitch_mm = (int32_t)g_rt.audio_diag.prop_pitch_mm;
+    out->desc_rpm_max0 = (int32_t)g_rt.audio_diag.rpm_max0;
+    out->desc_motor_gain_permille = (int32_t)g_rt.audio_diag.motor_gain_permille;
+    out->desc_wind_gain_coeff_micro = (int32_t)g_rt.audio_diag.wind_gain_coeff_micro;
+    out->master_gain_permille = (int32_t)(g_rt.audio_mix.master_gain * 1000.0f + 0.5f);
+    memset(&st, 0, sizeof(st));
+    st.struct_size = (uint32_t)sizeof(st);
+    if (g_rt.audio_inited) {
+        as_get_stats(&st);
+        out->as_blocks_rendered = (uint32_t)(st.blocks_rendered > 0xFFFFFFFFu
+                                                 ? 0xFFFFFFFFu
+                                                 : st.blocks_rendered);
+        out->as_events_processed = (uint32_t)(st.events_processed > 0xFFFFFFFFu
+                                                  ? 0xFFFFFFFFu
+                                                  : st.events_processed);
+        out->as_dropped_events = (uint32_t)(st.dropped_events > 0xFFFFFFFFu
+                                                ? 0xFFFFFFFFu
+                                                : st.dropped_events);
+        out->as_dropped_impacts = (uint32_t)(st.dropped_impacts > 0xFFFFFFFFu
+                                                 ? 0xFFFFFFFFu
+                                                 : st.dropped_impacts);
+        out->as_underruns = st.underruns;
+        out->as_active_voices = st.active_voices;
+        out->as_limiter_blocks = st.limiter_blocks;
+    }
+    rt_copy_str(out->last_error, sizeof(out->last_error),
+                g_rt.error[0] ? g_rt.error : "");
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_audio_set_page_state(int visible, int paused) {
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    g_rt.audio_page_visible = visible ? 1 : 0;
+    g_rt.audio_page_paused = paused ? 1 : 0;
+    rt_audio_refresh_gate();
+    return MT_WEB_RT_OK;
+}
+
+int mt_web_rt_audio_sync(void) {
+    if (!g_rt.initialized)
+        return MT_WEB_RT_ERR_STATE;
+    rt_audio_sync_from_settings(1);
+    rt_audio_apply_desc();
+    return MT_WEB_RT_OK;
+}
+
+const float *mt_web_rt_audio_render(uint32_t frames) {
+    if (!g_rt.initialized || !g_rt.audio_inited)
+        return NULL;
+    if (frames == 0u || frames > (uint32_t)APP_WEB_AUDIO_MAX_FRAMES)
+        return NULL;
+    rt_audio_refresh_gate();
+    as_render(g_rt.audio_out, frames, APP_WEB_AUDIO_CHANNELS);
+    g_rt.audio_render_calls++;
+    g_rt.audio_render_frames += frames;
+    return g_rt.audio_out;
+}
+
 static void rt_control_push_ui(void);
 
 static int rt_setup_ui(int width, int height) {
@@ -1112,6 +1521,13 @@ int mt_web_rt_init(int width, int height, int quality_low) {
     mt_vl_state_init(&g_rt.vl_state);
     mt_vl_home_default(&g_rt.home);
     mt_default_desc(&g_rt.desc);
+    /* T-259: инициализация синтезатора по fuckpv.audio.v1 (дефолты/профиль/
+     * block_frames/дескриптор пресета); ошибка аудио не ломает игру. */
+    g_rt.audio_page_visible = 1;
+    g_rt.audio_page_paused = 0;
+    g_rt.audio_have_applied_settings = 0;
+    g_rt.audio_inited = 0;
+    rt_audio_sync_from_settings(1);
     /* T-250: применить сохранённые/дефолтные настройки графики сразу после
      * загрузки storage и создания UI (quality/scale/пост/visibility/камера/OSD). */
     rt_sync_gfx_from_ui();
@@ -1124,6 +1540,7 @@ void mt_web_rt_shutdown(void) {
     if (g_rt.started) {
         (void)mt_web_rt_settings_save();
     }
+    rt_audio_shutdown();
     if (g_rt.fc)
         fc_destroy(g_rt.fc);
     if (g_rt.world)
@@ -1193,6 +1610,7 @@ int mt_web_rt_set_preset(const char *json, size_t len) {
     g_rt.preset_sub[0] = '\0';
     rt_preset_meta_from_json(json, len, g_rt.preset_name, sizeof(g_rt.preset_name),
                              g_rt.preset_sub, sizeof(g_rt.preset_sub));
+    rt_audio_apply_desc();
     return MT_WEB_RT_OK;
 }
 
@@ -1466,6 +1884,7 @@ static int rt_build_scene(void) {
     mt_cam_vib_init(&g_rt.vib);
     (void)desc_sp;
     g_rt.started = 1;
+    rt_audio_scene_start();
     return MT_WEB_RT_OK;
 }
 
@@ -1481,6 +1900,7 @@ int mt_web_rt_start(void) {
     if (g_rt.ui_ready) {
         (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_FLIGHT, (mt_tick_t)g_rt.tick);
     }
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -1494,6 +1914,7 @@ int mt_web_rt_menu_start(void) {
     g_rt.loading_active = 0;
     if (g_rt.ui_ready)
         (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_MAIN, (mt_tick_t)g_rt.tick);
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -1522,6 +1943,7 @@ static void rt_reset_flight_state(void) {
     }
     mt_vl_state_init(&g_rt.vl_state);
     mt_cam_vib_init(&g_rt.vib);
+    rt_audio_scene_start();
 }
 
 /* ------------------------------- frame -------------------------------- */
@@ -1589,6 +2011,7 @@ static void rt_sim_tick(void) {
         g_rt.have_out = 1;
         g_rt.fc_tick++;
     }
+    rt_audio_sim_tick();
     g_rt.tick++;
     if (g_rt.tick % 8000u == 0u)
         g_rt.sim_time_s += 1.0f;
@@ -1828,6 +2251,7 @@ static void rt_audio_ui_sync(void) {
     if (!g_rt.ui || !g_rt.ui_ready)
         return;
     ui_audio_get(g_rt.ui, &g_rt.storage.audio);
+    rt_audio_sync_from_settings(0);
     if (g_rt.storage_bound)
         (void)mt_web_rt_settings_save();
 }
@@ -1921,6 +2345,7 @@ static void rt_process_ui_requests(void) {
     }
     if (req & UI_REQ_RESUME_FLIGHT) {
         /* экран уже переключён ui_layer; тики возобновятся по screen==FLIGHT */
+        rt_audio_refresh_gate();
     }
     if (req & (UI_REQ_RESTART_FLIGHT | UI_REQ_QUICK_RESTART)) {
         rt_reset_flight_state();
@@ -1928,10 +2353,12 @@ static void rt_process_ui_requests(void) {
         rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
         if (g_rt.ui_ready && g_rt.uist.screen != UI_SCREEN_FLIGHT)
             (void)ui_go(g_rt.ui, &g_rt.uist, UI_SCREEN_FLIGHT, (mt_tick_t)g_rt.tick);
+        rt_audio_refresh_gate();
     }
     if (req & UI_REQ_EXIT_FLIGHT) {
         g_rt.flight = 0;
         rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
+        rt_audio_refresh_gate();
     }
     if (req & UI_REQ_QUIT_APP)
         g_rt.quit_requested = 1;
@@ -1971,6 +2398,7 @@ int mt_web_rt_action_finish(int ok, const char *msg) {
     } else {
         rt_ui_set_loading(0, 100u, UI_LOAD_STAGE_READY);
     }
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -2190,6 +2618,7 @@ int mt_web_rt_ui_key(int key, int pressed, int repeat) {
     rt_poll_ui_events();
     /* T-250: live-применение изменений графики из UI (в т.ч. до следующего кадра). */
     rt_sync_gfx_from_ui();
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -2219,6 +2648,7 @@ int mt_web_rt_set_focus(int focused) {
     g_rt.window_focus = focused ? 1 : 0;
     if (g_rt.window_focus && g_rt.ui && g_rt.ui_ready)
         ui_input_reset(g_rt.ui);
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -2354,6 +2784,7 @@ int mt_web_rt_ui_flush_pointer(void) {
     rt_process_ui_requests();
     rt_poll_ui_events();
     rt_sync_gfx_from_ui();
+    rt_audio_refresh_gate();
     return MT_WEB_RT_OK;
 }
 
@@ -2475,6 +2906,7 @@ int mt_web_rt_frame(float dt_s) {
     }
     if (g_rt.ui && g_rt.ui_ready)
         ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+    rt_audio_refresh_gate();
     if (g_rt.ui && g_rt.ui_ready)
         ui_gfx_get(g_rt.ui, &live_gfx);
     else
@@ -2534,6 +2966,7 @@ int mt_web_rt_frame(float dt_s) {
     modal = g_rt.ui_ready ? (int)g_rt.uist.modal : 0;
     in_menu = !g_rt.flight || !g_rt.world || !g_rt.fc || screen != (int)UI_SCREEN_FLIGHT ||
               modal != (int)UI_MODAL_NONE || g_rt.loading_active;
+    rt_audio_refresh_gate();
     if (in_menu) {
         memset(&fd, 0, sizeof(fd));
         fd.struct_size = (uint32_t)sizeof(fd);
@@ -2667,6 +3100,7 @@ int mt_web_rt_settings_load(void) {
         ui_vtx_set(g_rt.ui, &g_rt.storage.vtx);
         ui_audio_set(g_rt.ui, &g_rt.storage.audio); /* T-255 */
         ui_settings_get(g_rt.ui, &g_rt.cur_ui);
+        rt_audio_sync_from_settings(0); /* T-259: fuckpv.audio.v1 -> as_config */
         /* T-250: повторный вызов загрузки настроек из JS — применить gfx сразу. */
         rt_sync_gfx_from_ui();
     }

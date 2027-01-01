@@ -408,3 +408,21 @@ MT_WEB_EXPORT int mt_web_set_loop_mode(int mode) {
 MT_WEB_EXPORT int mt_web_ui_flush_pointer(void) {
     return map_rt_rc(mt_web_rt_ui_flush_pointer());
 }
+
+/* --------------------------- T-259: web audio -------------------------- */
+
+MT_WEB_EXPORT int mt_web_get_audio_info(mt_web_audio_info *out) {
+    return map_rt_rc(mt_web_rt_audio_info(out));
+}
+
+MT_WEB_EXPORT int mt_web_audio_set_page_state(int visible, int paused) {
+    return map_rt_rc(mt_web_rt_audio_set_page_state(visible, paused));
+}
+
+MT_WEB_EXPORT int mt_web_audio_sync(void) {
+    return map_rt_rc(mt_web_rt_audio_sync());
+}
+
+MT_WEB_EXPORT const float *mt_web_audio_render(uint32_t frames) {
+    return mt_web_rt_audio_render(frames);
+}

@@ -795,6 +795,7 @@ endif()
 add_library(mt_web_core STATIC
   src/app/mt_web.c
   src/app/mt_web_runtime.c
+  src/app/app_web_audio.c
   src/app/app_web_gfx.c
   src/app/app_web_storage.c
   src/app/app_graphics.c
@@ -811,7 +812,7 @@ target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DI
 target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
   src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
 target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_physics camera video_link
-  ui_layer platform_hid mt_platform core_math mt_api)
+  ui_layer platform_hid mt_platform core_math mt_api audio_synth)
 target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(mt_web_core PROPERTIES
   C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -849,7 +850,7 @@ if(EMSCRIPTEN)
     -sMAX_WEBGL_VERSION=2
     -sFULL_ES2=1
     -sGL_ENABLE_GET_PROC_ADDRESS=1
-    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_mt_web_runtime_init,_mt_web_runtime_resize,_mt_web_preset_submit,_mt_web_runtime_start,_mt_web_runtime_menu_start,_mt_web_frame,_mt_web_asset_submit,_mt_web_assets_apply,_mt_web_request_hid,_mt_web_settings_load,_mt_web_settings_save,_mt_web_get_status,_mt_web_last_error,_mt_web_frame_count,_mt_web_tick_count,_mt_web_catalog_reset,_mt_web_level_add,_mt_web_preset_add,_mt_web_ui_select,_mt_web_ui_key,_mt_web_ui_pointer,_mt_web_set_focus,_mt_web_get_ui_info,_mt_web_get_action,_mt_web_action_finish,_mt_web_get_hid_info,_mt_web_get_gfx_info,_mt_web_display_sync,_mt_web_set_loop_mode,_mt_web_ui_flush_pointer,_mt_web_select_level_path,_mt_web_parity_render_cam,_malloc,_free
+    -sEXPORTED_FUNCTIONS=_mt_web_init,_mt_web_shutdown,_mt_web_level_submit,_mt_web_level_unload,_mt_web_level_get_info,_mt_web_level_loaded,_mt_web_level_id,_mt_web_level_tri_count,_mt_web_level_vertex_count,_mt_web_level_image_bytes,_mt_web_level_content_hash,_mt_web_level_name,_mt_web_max_level_bytes,_mt_web_abi_version,_mt_web_api_version,_mt_web_fc_abi,_mt_web_runtime_init,_mt_web_runtime_resize,_mt_web_preset_submit,_mt_web_runtime_start,_mt_web_runtime_menu_start,_mt_web_frame,_mt_web_asset_submit,_mt_web_assets_apply,_mt_web_request_hid,_mt_web_settings_load,_mt_web_settings_save,_mt_web_get_status,_mt_web_last_error,_mt_web_frame_count,_mt_web_tick_count,_mt_web_catalog_reset,_mt_web_level_add,_mt_web_preset_add,_mt_web_ui_select,_mt_web_ui_key,_mt_web_ui_pointer,_mt_web_set_focus,_mt_web_get_ui_info,_mt_web_get_action,_mt_web_action_finish,_mt_web_get_hid_info,_mt_web_get_gfx_info,_mt_web_display_sync,_mt_web_set_loop_mode,_mt_web_ui_flush_pointer,_mt_web_select_level_path,_mt_web_parity_render_cam,_mt_web_get_audio_info,_mt_web_audio_set_page_state,_mt_web_audio_sync,_mt_web_audio_render,_malloc,_free
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32
     --shell-file "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html")
 
@@ -876,6 +877,8 @@ if(EMSCRIPTEN)
   \"bridge_js\": \"mt_web_bridge.js\",
   \"input_js\": \"mt_web_input.js\",
   \"storage_js\": \"mt_web_storage.js\",
+  \"audio_js\": \"mt_web_audio.js\",
+  \"audio_worklet_js\": \"mt_web_audio_worklet.js\",
   \"app_js\": \"mt_web_app.js\",
   \"level_submit_symbol\": \"mt_web_level_submit\",
   \"runtime_symbol\": \"mt_web_runtime_init\"
@@ -901,6 +904,8 @@ if(EMSCRIPTEN)
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_bridge.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_input.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_storage.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_audio.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_audio_worklet.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_app.js"
             "${CMAKE_CURRENT_SOURCE_DIR}/web/mt_web_shell.html"
             "${CMAKE_BINARY_DIR}/mt_web_contract.json"
@@ -2037,11 +2042,30 @@ if(MT_BUILD_TESTS)
   target_include_directories(test_web_runtime PRIVATE src/fc_sitl/bf_host)
   add_test(NAME web_runtime_unit COMMAND test_web_runtime)
 
+  # T-259: web-аудио — маппинг настроек/дескриптора/телеметрии/событий
+  # (чистые функции app_web_audio + контракт mt_web_audio_info).
+  add_executable(test_web_audio tests/unit/test_web_audio.c)
+  target_include_directories(test_web_audio PRIVATE src/app src/ui
+    src/core/math src/core/physics "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_web_audio PRIVATE mt_web_core)
+  set_target_properties(test_web_audio PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_web_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME web_audio_unit COMMAND test_web_audio)
+
   # T-231: JS-глю ввода/хранилища/сценария (Node, без npm).
   add_test(NAME web_runtime_js_test
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_runtime.py"
             --repo-root "${CMAKE_SOURCE_DIR}")
   set_tests_properties(web_runtime_js_test PROPERTIES SKIP_RETURN_CODE 77)
+
+  # T-259: Node-тест WebAudio-моста (AudioWorklet/ScriptProcessor/autoplay/ошибки).
+  add_test(NAME web_audio_js_test
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/tooling/test_web_audio_js.py"
+            --repo-root "${CMAKE_SOURCE_DIR}")
+  set_tests_properties(web_audio_js_test PROPERTIES SKIP_RETURN_CODE 77)
 
   # T-229: JS-мост fetch -> HEAPU8 -> _mt_web_level_submit (Node, без npm).
   add_test(NAME web_bridge_js_test
