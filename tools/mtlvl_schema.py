@@ -1077,7 +1077,8 @@ def order_spawns(spawns):
     The runtime home selection (`mt_vl_home_from_mtlvl`, web runtime) takes
     the first freestyle spawn of SPWN, so the authored main start
     `sp_free_start` goes first; the rest keep the canonical id order. Levels
-    without `sp_free_start` (race_ring, bando, fixtures) are unchanged.
+    whose `sp_free_start` is already first (race_ring, bando) and fixtures
+    without it are unchanged.
     """
     items = [sp for sp in (spawns or []) if isinstance(sp, dict)]
     return sorted(items, key=lambda sp: (
