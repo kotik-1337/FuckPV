@@ -1941,3 +1941,8 @@ gh авторизован как `kotik-1337`, scopes: `gist`, `read:org`, `repo
 2. Ошибка «max current: 0A» после дизарма/краша воспроизведена, первопричина исправлена, тест добавлен.
 3. Физический движок и powertrain перепроверены на регрессии T-212; найденные регрессии исправлены и подтверждены тестами.
 4. Полные проверки/гейты (ctest, determinism, parity, check-скрипты), изменения влиты в `pid-fix`, запись в журнал.
+
+### Сборка pid-fix (windows-x64)
+
+- `C:\Users\Kot\Documents\MultiTool\FuckPV\output\build\270102-010703-pid-fix\windows-x64` — release `windows-clangcl` (SDL/Viewer + Betaflight SITL) от `pid-fix` HEAD `08e1b0c8be8d0782a9de85fdbbbb4c2157d0bfd3` (профили T-002 `5b2744c`), `BUILD_INFO.txt` рядом.
+- `mt_app.exe` SHA-256 `FAE8964228A37B8B0AD844722D685110DAC4E633F8565F4EAEA7C33BAE2F2FD4`; `--version` → `app=0.1.0 commit=08e1b0c...`, `--help` exit 0; целевые ctest 3/3 PASS; упакованные `presets/control` проверены (T-002 значения). Собрана только x64; полный ctest-набор не запускался.
