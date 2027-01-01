@@ -1108,10 +1108,9 @@ static void sim_dynamic(const fp_case *c, fp_metric *m) {
         if (strcmp(c->id, "step_yaw_p_0.2") == 0)
             CHECK(m->settle_ms <= 560.0f, "T-210 yaw 0.2 settle <= 560 ms");
         else if (strcmp(c->id, "r5_step_yaw_0.4") == 0)
-            /* T-212 round4 изменил 5R yaw (P56/I14/D58/FF116, yaw_lpf 160):
-             * прежняя граница T-210 560 мс относилась к профилю до round4;
-             * новая граница согласована с общим пределом yaw <=650 мс. */
-            CHECK(m->settle_ms <= 650.0f, "T-212 round4 r5 yaw settle <= 650 ms");
+            /* T-002-pid-fix (A-001): порог возвращён к 560 мс; 5R yaw-тюн
+             * скорректирован так, чтобы settle укладывался в границу. */
+            CHECK(m->settle_ms <= 560.0f, "T-002 r5 yaw settle <= 560 ms");
         else if (strcmp(c->id, "r7_step_yaw_0.4") == 0)
             CHECK(m->settle_ms <= 700.0f, "T-210 r7 yaw settle <= 700 ms");
         else

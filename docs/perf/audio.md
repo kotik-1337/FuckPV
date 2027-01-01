@@ -247,3 +247,22 @@ stereo, `audio_post` 2000×256 stereo.
   +0.07/−0.08 дБ; 1–4 кГц ±0.15 дБ; BPF +0.07/−0.39 дБ (freq ±0.06 %); high-RPM RMS
   −0.13/−0.05 дБ — критерии §15.4/§15.5 выполнены. Impact-моды вынесены в impact-шину
   (`mode_imp_z1/z2`), роторный HPF/EQ их не фильтрует; подробности — `audio.md` §10.
+
+### T-264: armed idle всех 5 пресетов (2027-01-02)
+
+- **Причина:** T-263 RPM-гейт 3000–6500 даёт 0 для 5F/5R/7LR/7R (idle RPM 2222/2499/1295/1889);
+  Medium-HPF 180 Гц дополнительно режет BPF на 111/125/65/94 Гц на −8.97/−7.25/−17.84/−11.52 дБ;
+  3" cinewhoop (3736 об/мин, BPF 186.8 Гц, HPF −2.70 дБ, gate 0.114) слышен.
+- **Фикс:** idle floor (`cmd≤0.12`, `rpm≈7.15% rpm_max`, smoothstep 0.85→1.0 idle; `0.114 ·
+  (ref/mag)^1/4`, max с T-263 gate) + desktop передаёт реальный `rpm_max` пресета. HPF/слои/
+  события/ветер не менялись; hover/high RPM — без изменений.
+- **Idle-таблица (Medium, RMS):** 3" −52.05 дБ (было −51.97*), 5F −51.43 (было −∞),
+  5R −52.55 (−∞), 7LR −53.29 (−∞), 7R −53.70 (−∞); все в −1.65…+0.62 дБ от 3".
+  (\* baseline с legacy rpm_max=40000; см. `docs/handoff/audio.md` §11.)
+- **Bench (Windows, последний прогон):** `audio_layers` Low/Medium/High 95.00/226.67/328.33 мкс/блок
+  (1.78/4.25/6.16 %); `audio_synth` 284.50 мкс (5.33 %); `audio_post` 56.00/137.50/145.50 мкс
+  (1.05/1.58/2.73 %) — в пределах бюджета; WASM audio-тесты (включая app/web) PASS.
+- **Тесты:** `test_audio_layers` OK 580 checks (добавлен `test_t264_armed_idle`: 5 пресетов, ±3 дБ,
+  silence 0/disarm/below-idle, детерминизм); `test_app_audio_output` OK 223 checks (rpm_max 30870
+  fallback). Windows audio/header/api ctest 9/9 PASS; `check_flags` windows 144/wasm 143 OK;
+  `check_mojibake` OK (1092/175); `llvm-nm -u audio_synth.lib` без libm/malloc/time/random/потоков.

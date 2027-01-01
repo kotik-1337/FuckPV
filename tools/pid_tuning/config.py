@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 
-from . import DETECTOR_VERSION, PLANT_MODEL_VERSION
+from . import DETECTOR_VERSION, EVALUATOR_VERSION, PLANT_MODEL_VERSION
 
 # Generic Betaflight 4.5.1 PG defaults used only when profile.json is absent.
 # These are BF defaults, not class tables; profile_source records their origin.
@@ -46,11 +46,15 @@ BF_451_DEFAULT_PROFILE = {
     "dterm_lpf1_dyn_expo": 5.0,
     "dterm_lpf2_static_hz": 150.0,
     "yaw_lpf_hz": 100.0,
+    "d_min_gain": 37.0,
+    "d_min_advance": 20.0,
     "iterm_limit": 400.0,
     "iterm_windup_pct": 85.0,
     "pid_sum_limit": 500.0,
     "pid_sum_limit_yaw": 400.0,
     "rate_limit_dps": 1998.0,
+    "motor_idle": 0.070,
+    "motor_range": 0.930,
 }
 
 # Search families.  Order is only a deterministic tie-break fallback; the
@@ -223,26 +227,37 @@ DEFAULT_CONFIG = {
         "max_evals": 40,
         "step_scale_conservative": 0.5,
         "max_step_scale": 1.0,
+        "coarse_at_bound": True,
         "enabled_families": list(FAMILY_ORDER),
         "allow_limit_changes": False,
     },
     "evaluator": {
-        "version": "pid_offline_model_v2.1" if PLANT_MODEL_VERSION else "pid_offline_model_v2.1",
+        "version": EVALUATOR_VERSION,
         "scenario_max_s": 6.0,
         "actuator_tau_s": 0.020,
-        "rate_damping_s": 0.30,
+        "rate_damping_s": 0.90,
+        "plant_alpha_scale": 0.55,
         "motor_lag_s": 0.0,
-        "noise_dps": 1.0,
+        "noise_dps": 0.07,
+        "current_i_full_a": 0.0,
+        "iterm_relax_rate_dps": 150.0,
+        "ff_smooth_tau_s": 0.004,
+        "scenario_windows": 3,
         "noise_seed": 20261231,
         # BF 4.5.1 term scales (not class constants) + versioned model gains
         # for the offline rate-loop surrogate (see docs/handoff/pid_tuning.md).
         "pterm_scale": 0.032029,
         "iterm_scale": 0.244381,
-        "dterm_gain": 0.00008,
-        "feedforward_gain": 0.067,
+        "dterm_gain": 0.00040,
+        "feedforward_gain": 0.049,
+        "use_dyn_lpf": True,
+        "use_lpf2": True,
         "gyro_lpf2_hz": 500.0,
         "dterm_lpf2_hz": 150.0,
         "sim_dt_max_hz": 2000.0,
+        "use_tick_rate_substeps": True,
+        "max_substeps": 8,
+        "current_limit_clamp": True,
         "windup_frac": 0.85,
     },
 }

@@ -406,12 +406,48 @@ static void hid_auto_add_switch(hid_profile *out, int *n, uint8_t source, uint8_
     out->switch_count = (uint8_t)(*n);
 }
 
-/* T-250: универсальная аддитивная раскладка AUX для любого профиля.
- * Явные пользовательские свитчи сохраняются; дополнительные оси
- * (4..axis_count-1) -> AUX1.. и кнопки -> AUX добавляются без дублей
- * source/index и в пределах HID_MAX_SWITCHES. Если слоты заняты явными
- * привязками, последние источники остаются на fallback-маппинге
- * hid_sample_from_raw/hid_apply_profile. Привязки к модели пульта нет. */
+/* T-006: AUX-каналы (0..11), занятые явными свитчами профиля. Явный
+ * свитч имеет приоритет: auto-оси/auto-кнопки не должны ни добавляться в
+ * занятый канал, ни объединяться с ним по max (иначе нажатие кнопки 0
+ * поднимает AUX1=ARM при низком ARM-свитче). */
+static uint32_t hid_explicit_aux_mask(const hid_profile *p, int *out_count) {
+    uint32_t mask = 0u;
+    int count;
+    int i;
+    if (!p) {
+        if (out_count)
+            *out_count = 0;
+        return 0u;
+    }
+    count = (int)p->switch_count;
+    if (count < 0)
+        count = 0;
+    if (count > (int)HID_MAX_SWITCHES)
+        count = (int)HID_MAX_SWITCHES;
+    if (out_count)
+        *out_count = count;
+    for (i = 0; i < count; i++) {
+        uint8_t aux = p->switches[i].aux_channel;
+        if (aux < 12u)
+            mask |= 1u << aux;
+    }
+    return mask;
+}
+
+static int hid_aux_mask_has(uint32_t mask, int aux) {
+    return aux >= 0 && aux < 12 && (mask & (1u << (uint32_t)aux)) != 0u;
+}
+
+/* T-250/T-006: универсальная аддитивная раскладка AUX для любого профиля.
+ * Явные пользовательские свитчи сохраняются и резервируют свои AUX-каналы;
+ * дополнительные оси (4..axis_count-1) -> AUX1.. и кнопки -> AUX добавляются
+ * без дублей source/index и в пределах HID_MAX_SWITCHES. Если в профиле
+ * есть явные свитчи, авто-добавления заполняют только незанятые AUX-каналы
+ * (не перекрывают явные привязки и уже добавленные auto-оси). Профиль без
+ * явных свитчей сохраняет прежний универсальный fallback (оси и пары
+ * кнопок объединяются по max). При нехватке слотов последние источники
+ * остаются на fallback-маппинге hid_sample_from_raw. Привязки к модели
+ * пульта нет. */
 void hid__fill_auto_switches(const hid_profile *base, const hid_report_layout *layout,
                              hid_profile *out) {
     int axes = layout ? (int)layout->axis_count : 0;
@@ -419,31 +455,45 @@ void hid__fill_auto_switches(const hid_profile *base, const hid_report_layout *l
     int n;
     int i;
     int pair_base;
+    int explicit_count = 0;
+    int conservative;
+    uint32_t reserved;
     if (!base || !out)
         return;
     if (out != base)
         *out = *base;
-    n = (int)out->switch_count;
-    if (n < 0)
-        n = 0;
-    if (n > (int)HID_MAX_SWITCHES)
-        n = (int)HID_MAX_SWITCHES;
+    reserved = hid_explicit_aux_mask(out, &explicit_count);
+    conservative = explicit_count > 0;
+    n = explicit_count;
     out->switch_count = (uint8_t)n;
     if (axes > (int)HID_MAX_AXES)
         axes = (int)HID_MAX_AXES;
     if (buttons > 32)
         buttons = 32;
     for (i = 4; i < axes && n < (int)HID_MAX_SWITCHES; i++) {
+        int aux = i - 4;
         char name[16];
+        if (hid_profile_has_source(out, 0u, (uint8_t)i))
+            continue;
+        if (conservative && hid_aux_mask_has(reserved, aux))
+            continue;
         snprintf(name, sizeof(name), "aux%d", i - 3);
-        hid_auto_add_switch(out, &n, 0u, (uint8_t)i, (uint8_t)(i - 4), name);
+        hid_auto_add_switch(out, &n, 0u, (uint8_t)i, (uint8_t)aux, name);
+        if (conservative)
+            reserved |= 1u << (uint32_t)aux;
     }
     pair_base = (axes > 4) ? 1 : 0;
     for (i = 0; i < buttons && n < (int)HID_MAX_SWITCHES; i++) {
+        int aux = pair_base ? (i % 4) : i;
         char name[16];
+        if (hid_profile_has_source(out, 1u, (uint8_t)i))
+            continue;
+        if (conservative && hid_aux_mask_has(reserved, aux))
+            continue;
         snprintf(name, sizeof(name), "btn%d", i + 1);
-        hid_auto_add_switch(out, &n, 1u, (uint8_t)i, (uint8_t)(pair_base ? (i % 4) : i),
-                            name);
+        hid_auto_add_switch(out, &n, 1u, (uint8_t)i, (uint8_t)aux, name);
+        if (conservative)
+            reserved |= 1u << (uint32_t)aux;
     }
     out->switch_count = (uint8_t)n;
     if (out->channel_count < HID_MAX_CHANNELS)
@@ -838,18 +888,25 @@ static void hid_build_axes_norm(const hid_report_layout *layout, const hid_raw_s
     }
 }
 
-/* T-250: fallback-маппинг auto-AUX для источников, не уместившихся в 8
+/* T-250/T-006: fallback-маппинг auto-AUX для источников, не уместившихся в 8
  * свитчей профиля (или не добавленных из-за дубля source/index): оси 4..7 ->
  * AUX1..4, кнопки -> AUX (i%4 при наличии осей, иначе i). Объединяется по max
- * с явными/добавленными свитчами (как hid_apply_profile). */
-static void hid_merge_auto_aux(const hid_profile *use, const hid_report_layout *layout,
-                               const float axes_norm[HID_MAX_AXES], uint32_t buttons,
-                               float sw_val[HID_MAX_CHANNELS - 4],
+ * с явными/добавленными свитчами (как hid_apply_profile). Если в явном
+ * профиле (base) есть свитчи, занятые ими AUX-каналы не перекрываются
+ * auto-маппингом (как в hid__fill_auto_switches). */
+static void hid_merge_auto_aux(const hid_profile *use, const hid_profile *base,
+                               const hid_report_layout *layout, const float axes_norm[HID_MAX_AXES],
+                               uint32_t buttons, float sw_val[HID_MAX_CHANNELS - 4],
                                uint8_t sw_seen[HID_MAX_CHANNELS - 4]) {
     int axes = layout ? (int)layout->axis_count : 0;
     int btn_count = layout ? (int)layout->button_count : 0;
     int pair_base;
     int i;
+    int explicit_count = 0;
+    int conservative;
+    uint32_t reserved;
+    reserved = hid_explicit_aux_mask(base, &explicit_count);
+    conservative = explicit_count > 0;
     if (axes > (int)HID_MAX_AXES)
         axes = (int)HID_MAX_AXES;
     if (btn_count > 32)
@@ -861,11 +918,15 @@ static void hid_merge_auto_aux(const hid_profile *use, const hid_report_layout *
             break;
         if (hid_profile_has_source(use, 0u, (uint8_t)i))
             continue;
+        if (conservative && (hid_aux_mask_has(reserved, aux) || sw_seen[aux]))
+            continue;
         val = (axes_norm[i] >= 0.3f) ? 1.0f : -1.0f;
         if (!sw_seen[aux] || val > sw_val[aux]) {
             sw_val[aux] = val;
             sw_seen[aux] = 1u;
         }
+        if (conservative)
+            reserved |= 1u << (uint32_t)aux;
     }
     pair_base = (axes > 4) ? 1 : 0;
     for (i = 0; i < btn_count; i++) {
@@ -875,11 +936,15 @@ static void hid_merge_auto_aux(const hid_profile *use, const hid_report_layout *
             continue;
         if (hid_profile_has_source(use, 1u, (uint8_t)i))
             continue;
+        if (conservative && (hid_aux_mask_has(reserved, aux) || sw_seen[aux]))
+            continue;
         val = ((buttons >> (uint32_t)i) & 1u) ? 1.0f : -1.0f;
         if (!sw_seen[aux] || val > sw_val[aux]) {
             sw_val[aux] = val;
             sw_seen[aux] = 1u;
         }
+        if (conservative)
+            reserved |= 1u << (uint32_t)aux;
     }
 }
 
@@ -918,7 +983,7 @@ static void hid_sample_from_raw(const hid_profile *p, const hid_report_layout *l
         uint8_t sw_seen[HID_MAX_CHANNELS - 4];
         int k;
         hid_eval_switch_aux(use, raw_stage.switches, sw_val, sw_seen);
-        hid_merge_auto_aux(use, layout, axes_norm, r->buttons, sw_val, sw_seen);
+        hid_merge_auto_aux(use, p, layout, axes_norm, r->buttons, sw_val, sw_seen);
         for (k = 0; k < (int)(HID_MAX_CHANNELS - 4); k++) {
             if (sw_seen[k])
                 out_ch[4 + k] = sw_val[k];

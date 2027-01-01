@@ -3070,3 +3070,82 @@ build-каталоги вне репозитория):**
 ### T-250 (2026-12-31): свежий ARM при высоком AUX1 (`fix/T-250-flight-calib-parity`)
 
 - `fc_betaflight.c`: при `arm_lock=0` (свежий полёт/старт) первый тик держит AUX1 low, затем при AUX1 > 1300 и чистом наборе прочих `arming_flags` снимает boot/RXLOSS-защёлку `ARM_SWITCH` через `unsetArmingDisabled` и удерживает снятие до фактического ARM — ARM на старте с AUX1 high работает без ручного low→high. При `arm_lock` (force disarm после crash/respawn/quick restart) защёлка и прежний путь low→high сохранены. Тест: `test_fc_sitl_bf_smoke` (свежий ARM после `fc_reset` с AUX1 high; защита после `arm_lock`).
+
+### T-003-pid-fix (2027-01-01): MAX CURRENT 0A после дизарма/краша (`fix/T-003-pid-fix-max-current-zero`)
+
+- **Причина.** После `fc_reset` (restart/quick restart после краша) `bf_mem_reset()`/`batteryInit()` сбрасывают
+  `batteryCellCount=0` и `voltageState=BATTERY_INIT`. `batteryUpdatePresence()` вызывается только при
+  `!ARMING_FLAG(ARMED)` (`tasks.c`) и требует `voltageIsStable()` ~1 с (10 бит × 100 мс). T-250 разрешает
+  свежий ARM по AUX1 high уже через ~0.65 с; при быстром ARM/re-arm до детекта батареи `batteryCellCount`
+  остаётся 0 весь полёт, `batteryUpdateCurrentMeter()` делает early-return `currentMeterReset(&currentMeter)`,
+  `getAmperage()==0`, `osdUpdateStats()` не накапливает `stats.max_current` → OSD STATS `MAX CURRENT 0A`
+  (и `USED MAH 0mAh`). Доказательство: `output/build/270101-112224-main/windows-x64/output/logs/20270101-104542/flight_2.bbl`
+  (сегмент после crash→restart): `amperageLatest=0` все 71 447 кадров при физическом `ibat` до 159.95 А в CSV;
+  в остальных сессиях `amperageLatest>0`.
+- **Исправление.** Новый патч `src/fc_sitl/patches/0045-host-hal-battery-presence.patch` (`FC_SITL_VIRTUAL_CLOCK`):
+  `src/main/sensors/voltage.c` — `voltageIsStable()` для host-инъекции считает напряжение стабильным сразу при
+  ненулевом `displayFiltered`; `src/main/fc/tasks.c` — `batteryUpdatePresence()` вызывается и на ARMED;
+  `src/main/target/SITL/fc_host.c` — `batteryConfig()->forceBatteryCellCount` из `bf_host_init_cfg.cell_count`.
+  Приватные `src/fc_sitl/bf_host/bf_host.h` и `src/fc_sitl/fc_betaflight.c`: поле `cell_count` =
+  `cfg.board.cell_count` (число банок пресета 1..6). Публичный `include/mt_api/*` не менялся.
+- **Тесты/артефакты.** `tests/unit/test_fc_sitl_bf_osd_bb.c`:
+  `test_osd_stats_fast_arm_after_reset` — `fc_reset` + `fc_force_disarm` → быстрый re-arm (AUX low 2 тика →
+  high) → 7 А → OSD STATS `MAX CURRENT == 7A`, `USED MAH > 0` (до фикса 0A/0mAh). Обновлены ожидаемые
+  артефакты поведения SITL: `tests/fixtures/bf_configurator_e2e_transcript.hex` (`6S battery - OK`,
+  `set force_battery_cell_count = 6`), `tests/replays/hover_bf.mtreplay` (манифест/CRC32) и
+  `tests/determinism/golden/hover_bf.hashes` (ранний детект батареи меняет состояние FC с тика 1800).
+  Проверки: headless Windows clang-cl `ctest -LE slow` 99/99 PASS (`mt_app_gl_smoke` SKIP);
+  WASM/Node `fc_sitl_bf_osd_bb` и `fc_sitl_bf_msp` PASS; `fc_sitl_bf_osd_bb` 305/0.
+
+### T-002-pid-fix (2027-01-02): профили T-008 + порог 5R yaw 560 мс (A-001)
+
+- **Профили.** В `src/fc_sitl/fc_parity.c`, `src/fc_sitl/bf_host/fc_parity_bf_defaults.h` и `presets/control/drone_*.json` внесены принятые кандидаты T-008: 3" `tpa_rate_pct` 28→30 и `dterm_lpf_max_hz` 150→139; 5F `pid_i` [66,70,16]→[56,60,16] (roll/pitch −15% по T-008; yaw I сохранён 16 — при 14 `flight_control_e2e` даёт yaw ±1.00 post_max 0.3006 > 0.25, при 16 — 0.2357), `tpa_rate_pct` 24→25; 5R `tpa_rate_pct` 22→24, `dterm_lpf_max_hz` 150→135, плюс A-001 yaw P 56→60, I 14→16; 7LR `pid_i` [90,95,18]→[89,94,17]; 7R baseline без изменений (в 7R override явно `pid_i[2]=18`, чтобы не наследовать 7LR `i_down1`). `presets/drone_*.json` (дескрипторы) не менялись.
+- **A-001.** В `tests/unit/test_flight_control_parity.c` порог `r5_step_yaw_0.4` возвращён 650→560 мс. После T-008-дельт 5R settle был 592.5 мс; с 5R yaw P60/I16: `r5_step_yaw_0.4` settle 544.1 мс, overshoot 20.7%, rms 0.0234, post 0.6695; `r5_yaw_high_1.0` settle 685.8 мс (было 734.3), mean 12.5497/rms 0.4488. Полный `flight_control_parity` 105 кейсов/492 проверки, 0 fail; `r5_*` 9/70, 0 fail. Обновлены ожидания `test_fc_parity`, `test_fc_sitl_bf_smoke`, `test_flight_control_e2e`, `test_mt_app.py` (`bf_pid` 36/56/50).
+- **Golden/fixture.** `hover_bf` перегенерирован (5in-профиль изменился; первое расхождение — тик 4100): replay 38 528 Б SHA-256 `E027B676C4AE7F25B71329A398C64D1F258F7AEFD51BCB16F35A0A24BA99195D` (2 генерации байт-в-байт), golden 4801 хеш SHA-256 `4E6C7EFB7EE226681882F6B8CFC08C881CA627C0D08B413CBDE88364C0834F41` (3 replay бит-в-бит), финал `0xc7e1ac953d75071a`→`0xa5c2d82a9f9f8518`, `replay_crc32=0xe7b28a59`; `det_hover_bf` PASS, `run_determinism` → OK (4801 hashes). MSP-фикстура перегенерирована `--emit`: `diff all` 2073 Б, транскрипт 3121 Б (LF 6651 Б, SHA-256 `4C81F8F730482E52B97434A4AC60F5A6310C51E897978E888A10745C9B1EEFAE`), отличия только `set i_pitch = 60`, `set i_roll = 56`, `set tpa_rate = 25`; `fc_sitl_bf_msp` 234/0.
+- **Проверки.** headless Windows clang-cl 23.1.3/lld-link: `ctest -LE slow -j4` 99/99 PASS (`mt_app_gl_smoke` SKIP); `ctest -L slow -j2` 3/3 PASS; `fc_parity_unit` 128504/0, `fc_sitl_bf_smoke` 236/0, `fc_sitl_bf_osd_bb` 305/0, `flight_control_e2e` 226/0, `app_fc_defaults` 39/0, `app_drone_control_unit` 149/0, `flight_control_parity_fast` 37/189/0; `check_deps` OK, `check_flags` OK (144 clang-cl), `check_symbols` OK (10/154365), `check_mojibake` OK (1070), `git diff --check` OK. Отчёт: `docs/acceptance/T-002-pid-fix.md`.
+
+### T-265 (2027-01-02): вкладка OSD в app.betaflight.com — build option `USE_OSD_SD` и аналоговый MAX7456 (`fix/T-265-osd-tab`)
+
+- **Баг.** В Betaflight Configurator (app.betaflight.com) не видна вкладка OSD; в UI feature OSD отсутствует/выглядит выключенной.
+  На стороне FC `FEATURE_OSD` (бит 18) включён: CLI `feature` → `Enabled: RX_SERIAL OSD ANTI_GRAVITY`,
+  `MSP_FEATURE_CONFIG` = `0x10040008`, `osd.mode` = MAX7456, `MSP_OSD_CONFIG` flags = `0x31`
+  (OSD_FEATURE | MAX7456 | detected), `MSP_OSD_CANVAS` = 30×16, CLI `status` → `OSD: MAX7456 (30 x 16)`.
+- **Первопричина.** SITL `target.h` (патч 0013) определял `USE_OSD`/`USE_MAX7456`, но не `USE_OSD_SD`:
+  `platform.h` включает `target/common_pre.h` до `target.h`, а OSD-дефолты `common_pre.h` пропускаются для
+  `SITL` (`#if !defined(CLOUD_BUILD) && !defined(SITL)`), поэтому `USE_OSD_SD`/`USE_OSD_HD` не определялись.
+  Следствия: 1) `msp_build_info.c` не отдавал `BUILD_OPTION_OSD_SD` (16416) в `MSP_BUILD_INFO`
+  (только SERIALRX_CRSF/DSHOT/PWM_OUTPUT), а betaflight-app фильтрует features (`supportedByBuild`:
+  OSD `dependsOn: "OSD"`) и `allowedTabs` (`allowedTabsForBuildOptions`: опция с подстрокой `osd`) по
+  build options из `MSP_BUILD_INFO` → feature OSD выпадал из списка, вкладка OSD скрывалась, хотя бит
+  `FEATURE_OSD` в маске был установлен; 2) `msp.c` в `MSP_OSD_CONFIG` при `#ifndef USE_OSD_SD` отдавал
+  `VIDEO_SYSTEM_HD` (3) вместо `vcdProfile()->video_system` (PAL=1) — аналоговый MAX7456 выглядел HD.
+- **Исправление.** Новый патч `src/fc_sitl/patches/0046-target-sitl-osd-sd.patch`: в `SITL/target.h`
+  добавлен `#define USE_OSD_SD` (аналоговый SD PAL/NTSC); `USE_OSD_HD` намеренно не определяется.
+  После фикса `MSP_BUILD_INFO` отдаёт `USE_OSD_SD` (16416), не отдаёт `USE_OSD_HD` (16417);
+  `MSP_OSD_CONFIG`: flags `0x31`, video_system PAL/NTSC (1/2), не 3; `MSP_SET_OSD_CONFIG` с HD
+  игнорирует переключение в HD/DisplayPort (остаются MAX7456/PAL, canvas 30×16); `FEATURE_OSD` (бит 18)
+  включён; виртуальный MAX7456 (VRAM/шрифт/NVM 13824 Б) не изменён. Публичный `include/mt_api/*`,
+  NVM и golden/транскрипт не менялись (транскрипт 3121 Б совпадает).
+- **Реальная проверка app.betaflight.com (2026.12.2, 9ed9a74).** Встроенный браузер открыл
+  `https://app.betaflight.com/`, ручное подключение `ws://127.0.0.1:5761` к desktop-мосту
+  `mt_app.exe` (headless, сценарий `bf-bridge-save`, `--no-save`): в логе моста
+  `BF_BRIDGE_CLIENT connected=1 port=5761`; в боковой панели появилась вкладка **OSD** (доступна и
+  открывается, показывает элементы OSD и «Формат видео: PAL»); во вкладке «Конфигурация» переключатель
+  feature **OSD** имеет `aria-checked="true"`; изменение элемента OSD («Прицел» false→true) через
+  «Сохранить» сохраняется и читается обратно после переключения вкладок (OSD применяется в FC).
+  Персистентность NVM проверена отдельно `run_bf_configurator_persist_e2e` (MSP_SET_OSD_CONFIG с PAL +
+  MSP_EEPROM_WRITE → перезапуск: OSD PAL/MAX7456, бит `FEATURE_OSD`, `USE_OSD_SD` без `USE_OSD_HD`).
+- **Тесты.** `tests/unit/test_fc_sitl_bf_msp.c::test_osd_analog_config` — `MSP_BUILD_INFO`
+  (USE_OSD_SD, нет USE_OSD_HD), `MSP_FEATURE_CONFIG` (бит 18), `MSP_OSD_CONFIG` (flags MAX7456, PAL,
+  не HD/MSP), `MSP_OSD_CANVAS` 30×16, CLI `feature`/`status`/`diff all`, `MSP_SET_OSD_CONFIG` HD/NTSC;
+  `tests/tooling/test_mt_app.py`: WS-мост (`run_bf_bridge_ws_e2e`) — build options/feature/OSD-config и
+  эмуляция gating betaflight-app; `run_bf_configurator_persist_e2e` — сохранение PAL-настроек OSD,
+  после рестарта feature OSD/аналоговый PAL/USE_OSD_SD сохраняются.
+- **Проверки.** Windows clang-cl 23.1.3/lld-link: сборка `windows-clangcl` PASS; полный
+  `ctest -LE slow -j4` 105/105 PASS (включая `fc_sitl_bf_msp` 271/0, `fc_sitl_bf_osd_bb`,
+  `fc_sitl_bf_osd_upload`, `fc_sitl_bf_bridge`, `app_bf_bridge_test`, `mt_app_smoke`, `mt_app_e2e`,
+  `mt_app_gl_smoke`); WASM `wasm-release` сборка PASS, BF/OSD/MSP/bridge ctest 11/11 PASS;
+  `check_deps` OK, `check_flags` OK (144 clang-cl; WASM 143 emcc), `check_symbols --platform windows`
+  OK (10 библиотек, 154376 инструкций; WASM — `wasm-objdump` отсутствует), `check_mojibake` OK,
+  `git diff --check` OK, prepare BF host идемпотентен (повторный configure: stamp совпадает,
+  подготовка пропущена).

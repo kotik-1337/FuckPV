@@ -46,6 +46,14 @@
 #define AS_RPM_GATE_HI     6500.0f
 #define AS_RPM_GATE_TAU_ATT 0.040f
 #define AS_RPM_GATE_TAU_REL 0.120f
+/* T-264: armed-idle floor (громкость холостого хода как у 3" cinewhoop).
+ * Порог определяется RPM-профилем rpm_max (idle ~7.15% rpm_max), cmd около idle;
+ * усиление компенсирует профильный HPF на BPF (RBJ Q=0.7071). */
+#define AS_IDLE_CMD_MAX     0.12f
+#define AS_IDLE_RPM_FRAC    0.0715f
+#define AS_IDLE_RAMP_LO     0.85f
+#define AS_IDLE_FLOOR       0.114f
+#define AS_IDLE_REF_BPF_HZ  186.8f
 
 /* V1.2: более яркий спектр писков (более пологий спад 1/k^0.7, до 12 гармоник,
  * сумма весов 4.3334; нормировка сохраняет суммарный пик ~1 как у прежней таблицы). */
@@ -835,6 +843,35 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         float gt = mt_clampf((arpm - AS_RPM_GATE_LO) / (AS_RPM_GATE_HI - AS_RPM_GATE_LO),
                              0.0f, 1.0f);
         float gate_target = gt * gt * (3.0f - 2.0f * gt);
+        float cmd_i = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
+        float rpm_max_i = d->rpm_max[i];
+        if (!(rpm_max_i > 0.0f)) rpm_max_i = 40000.0f;
+        float norm_i = mt_clampf(arpm / rpm_max_i, 0.0f, 1.0f);
+        /* T-264: armed idle: cmd в околозайдловой зоне и обороты около 7.15% rpm_max.
+         * Ниже 0.85*idle floor=0 (низкие обороты до idle не гудят); 0/дизарм => 0. */
+        if (cmd_i > 0.01f && cmd_i <= AS_IDLE_CMD_MAX && arpm > 0.0f) {
+            float idle_lo = AS_IDLE_RPM_FRAC * AS_IDLE_RAMP_LO;
+            float idle_rpm = AS_IDLE_RPM_FRAC;
+            float it = mt_clampf((norm_i - idle_lo) / (idle_rpm - idle_lo), 0.0f, 1.0f);
+            it = it * it * (3.0f - 2.0f * it);
+            uint32_t bl_idle = (uint32_t)d->blades[i];
+            if (bl_idle == 0u) bl_idle = 3u;
+            float fbp_idle = (float)bl_idle * arpm / 60.0f;
+            float hpf_idle = is_low ? 120.0f : (is_high ? 210.0f : 180.0f);
+            float rr = (fbp_idle > 0.0f) ? (fbp_idle / hpf_idle) : 1.0f;
+            rr *= rr;
+            float mag = rr / mt_sqrt(1.0f + rr * rr);
+            float ref = (AS_IDLE_REF_BPF_HZ / hpf_idle);
+            ref *= ref;
+            ref = ref / mt_sqrt(1.0f + ref * ref);
+            /* Полная компенсация HPF на фундаментали переусилила бы гармоники/шум:
+             * корень 4-й степени даёт равную слышимую громкость по 5 пресетам (±2 дБ). */
+            float comp = (mag > 1.0e-4f && ref > 0.0f) ? (ref / mag) : 1.0f;
+            comp = mt_sqrt(mt_sqrt(comp));
+            float idle_gate = AS_IDLE_FLOOR * comp * it;
+            if (idle_gate > 1.0f) idle_gate = 1.0f;
+            if (idle_gate > gate_target) gate_target = idle_gate;
+        }
         float gate_cur = r->rpm_gate;
         if ((s->flags & AS_FLAG_NO_SMOOTHING) != 0u) {
             gate_cur = gate_target;

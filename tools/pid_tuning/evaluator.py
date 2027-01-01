@@ -156,9 +156,35 @@ def _pt1_alpha(cutoff_hz: float, dt: float) -> float:
     return 1.0 - math.exp(-2.0 * math.pi * cutoff_hz * dt)
 
 
+def sim_substeps(descriptor: dict, scenario: dict, cfg: dict) -> int:
+    ev = cfg["evaluator"]
+    dt = float(scenario.get("dt") or 0.001)
+    if dt <= 0:
+        return 1
+    if not ev.get("use_tick_rate_substeps", True):
+        return 1
+    tick_hz = descriptor.get("tick_rate_hz") or 8000.0
+    try:
+        tick_hz = float(tick_hz)
+    except (TypeError, ValueError):
+        tick_hz = 8000.0
+    if tick_hz <= 0:
+        return 1
+    sub = int(round(tick_hz * dt))
+    return max(1, min(int(ev.get("max_substeps", 8)), sub))
+
+
 def simulate_trace(profile: dict, descriptor: dict, plant: dict, scenario: dict,
                    cfg: dict) -> dict:
-    """Simulate a BF-4.5.1-like session trace for profile theta on scenario."""
+    """Simulate a BF-4.5.1-like session trace for profile theta on scenario.
+
+    Output is sampled on the scenario grid (typically 1 kHz, like the real
+    logs), while the rate loop and filters are integrated with substeps at the
+    descriptor tick_rate_hz (8 kHz for BF 4.5.1) — a 1 kHz discrete loop is
+    numerically unstable for the physical alpha_max of these quads and does not
+    match the real 8 kHz FC loop.  Battery current is clamped by the physical
+    burst current limit derived from the descriptor (the app current limiter).
+    """
     ev = cfg["evaluator"]
     n = int(scenario["n"])
     dt = float(scenario["dt"])
@@ -170,8 +196,13 @@ def simulate_trace(profile: dict, descriptor: dict, plant: dict, scenario: dict,
             "has_setpoint": True, "has_vbat": True, "has_ibat": True,
             "has_status": True, "has_pid_terms": True,
         }
-    alpha_max = plant.get("alpha_max_rad_s2") or [500.0, 500.0, 200.0]
-    i_full = float(plant.get("i_full_model_a") or plant.get("i_limit_burst_a") or 50.0)
+    sub = sim_substeps(descriptor, scenario, cfg)
+    dt_s = dt / float(sub)
+    alpha_scale = float(ev.get("plant_alpha_scale", 1.0) or 1.0)
+    alpha_max = list(plant.get("alpha_max_rad_s2") or [500.0, 500.0, 200.0])
+    alpha_max = [float(x) * alpha_scale for x in alpha_max[:3]]
+    i_full = float(ev.get("current_i_full_a") or plant.get("i_full_model_a") or plant.get("i_limit_burst_a") or 50.0)
+    i_limit_burst = float(plant.get("i_limit_burst_a") or 0.0)
     r_total = float((plant.get("battery") or {}).get("r_total_ohm") or 0.0)
     v_rest = float((plant.get("battery") or {}).get("v_rest_pack_v") or 0.0)
     p_scale = float(ev["pterm_scale"])
@@ -180,7 +211,7 @@ def simulate_trace(profile: dict, descriptor: dict, plant: dict, scenario: dict,
     ff_gain = float(ev["feedforward_gain"])
     tau = max(1e-4, float(ev["actuator_tau_s"]))
     damping = float(ev["rate_damping_s"])
-    noise_amp = float(ev["noise_dps"])
+    noise_amp = float(ev["noise_dps"]) * math.sqrt(float(sub))
     seed = int(ev["noise_seed"]) + int(cfg["seed"])
     rngs = [DeterministicRng(seed + 1000 * (a + 1)) for a in range(3)]
     pid_p = list(profile["pid_p"])
@@ -191,22 +222,89 @@ def simulate_trace(profile: dict, descriptor: dict, plant: dict, scenario: dict,
     sum_lim = [float(profile.get("pid_sum_limit", 500.0) or 500.0),
                float(profile.get("pid_sum_limit", 500.0) or 500.0),
                float(profile.get("pid_sum_limit_yaw", 400.0) or 400.0)]
-    tpa_rate = float(profile.get("tpa_rate_pct", 0.0) or 0.0) / 100.0
+    tpa_rate = float(profile.get("tpa_rate_pct", 0.0) or 0.0) * 0.01
     tpa_bp = float(profile.get("tpa_breakpoint_us", 1350.0) or 1350.0)
-    gyro_cut = float(profile.get("gyro_lpf1_max_hz", 500.0) or 500.0)
-    dterm_cut = float(profile.get("dterm_lpf1_max_hz", 150.0) or 150.0)
-    gyro_cut = min(gyro_cut, 0.49 / dt)
-    dterm_cut = min(dterm_cut, 0.49 / dt)
-    gyro_g = _pt1_alpha(gyro_cut, dt)
-    dterm_g = _pt1_alpha(dterm_cut, dt)
+    tpa_low_rate = float(profile.get("tpa_low_rate_pct", 0.0) or 0.0)
+    tpa_low_bp = float(profile.get("tpa_low_breakpoint_us", 1050.0) or 1050.0)
+    tb = max(0.0, min(0.99, (tpa_bp - 1000.0) / 1000.0))
+    tpa_mult = (tpa_rate / max(1e-6, 1.0 - tb)) if tpa_rate > 0.0 else 0.0
+    tlb = max(0.01, min(1.0, (tpa_low_bp - 1000.0) / 1000.0))
+    tlb = min(tlb, tb) if tb > 0 else tlb
+    tpa_low_mult = tpa_low_rate / (100.0 * tlb) if tlb > 0 else 0.0
+    ag_gain = float(profile.get("anti_gravity_gain", profile.get("anti_gravity", 0.0)) or 0.0)
+    ag_p_gain_pct = float(profile.get("anti_gravity_p_gain", ag_gain) or 0.0)
+    ag_cut = float(profile.get("anti_gravity_cutoff_hz", 5.0) or 0.0)
+    ag_alpha = _pt1_alpha(ag_cut, dt)
+    ag_p_gain = ag_p_gain_pct * 0.01 * 0.0034
+    motor_idle = float(profile.get("motor_idle", 0.070) or 0.070)
+    motor_range = float(profile.get("motor_range", 0.930) or 0.930)
+    d_min_cfg = list(profile.get("d_min", [0.0, 0.0, 0.0]) or [0.0, 0.0, 0.0])
+    d_min_pct = [1.0, 1.0, 1.0]
+    for a in range(3):
+        try:
+            dv = float(d_min_cfg[a])
+            pdv = float(pid_d[a])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if 0.0 < dv < pdv:
+            d_min_pct[a] = max(0.0, min(1.0, dv / pdv))
+    windup_pct = float(profile.get("iterm_windup_pct", 85.0) or 0.0)
+    windup_inv = 1.0 / (1.0 - 0.01 * windup_pct) if windup_pct > 0.0 else 0.0
+    relax_raw = str(profile.get("iterm_relax", "") or "").upper()
+    relax_axes = [False, False, False]
+    if "RPY" in relax_raw:
+        relax_axes = [True, True, True]
+    else:
+        if "R" in relax_raw:
+            relax_axes[0] = True
+        if "P" in relax_raw:
+            relax_axes[1] = True
+        if "Y" in relax_raw:
+            relax_axes[2] = True
+    relax_type = str(profile.get("iterm_relax_type", "SETPOINT") or "SETPOINT").upper()
+    relax_cut = float(profile.get("iterm_relax_cutoff_hz", 15.0) or 0.0)
+    relax_alpha = _pt1_alpha(relax_cut, dt) if relax_cut > 0.0 else 0.0
+    relax_rate = float(ev.get("iterm_relax_rate_dps", 150.0) or 150.0)
+    ff_smooth_pct = float(profile.get("ff_smooth_pct", 0.0) or 0.0)
+    ff_tau = 0.0
+    if ff_smooth_pct > 0.0:
+        ff_tau = float(ev.get("ff_smooth_tau_s", 0.004)) * min(2.0, ff_smooth_pct / 30.0)
+    ff_alpha = (1.0 - math.exp(-dt / ff_tau)) if ff_tau > 0.0 else 1.0
+    use_dyn_lpf = bool(ev.get("use_dyn_lpf", True))
+    use_lpf2 = bool(ev.get("use_lpf2", True))
+    gyro_min = float(profile.get("gyro_lpf1_min_hz", profile.get("gyro_lpf1_max_hz", 500.0)) or 500.0)
+    gyro_max = float(profile.get("gyro_lpf1_max_hz", 500.0) or 500.0)
+    gyro_expo = float(profile.get("gyro_lpf1_dyn_expo", 5.0) or 0.0)
+    gyro_lpf2 = float(profile.get("gyro_lpf2_static_hz", 500.0) or 500.0)
+    dterm_min = float(profile.get("dterm_lpf1_min_hz", profile.get("dterm_lpf1_max_hz", 150.0)) or 150.0)
+    dterm_max = float(profile.get("dterm_lpf1_max_hz", 150.0) or 150.0)
+    dterm_expo = float(profile.get("dterm_lpf1_dyn_expo", 5.0) or 0.0)
+    dterm_lpf2 = float(profile.get("dterm_lpf2_static_hz", 150.0) or 150.0)
+    if gyro_max <= 0:
+        gyro_max = gyro_min
+    if dterm_max <= 0:
+        dterm_max = dterm_min
+    cap_hz = 0.49 / dt_s
+    gyro_lpf2_g = _pt1_alpha(min(gyro_lpf2, cap_hz), dt_s) if use_lpf2 else 1.0
+    dterm_lpf2_g = _pt1_alpha(min(dterm_lpf2, cap_hz), dt_s) if use_lpf2 else 1.0
+    clamp_current = bool(ev.get("current_limit_clamp", True)) and i_limit_burst > 0.0
     state = {
         "gyro": [0.0, 0.0, 0.0],       # true rate dps
-        "gyro_f": [0.0, 0.0, 0.0],     # filtered measured rate dps
+        "gyro_f": [0.0, 0.0, 0.0],     # LPF1 filtered measured rate dps
+        "gyro_f2": [0.0, 0.0, 0.0],    # LPF2 filtered measured rate dps
         "gyro_prev_f": [0.0, 0.0, 0.0],
         "i_term": [0.0, 0.0, 0.0],
         "d_f": [0.0, 0.0, 0.0],
+        "d_f2": [0.0, 0.0, 0.0],
         "u_act": [0.0, 0.0, 0.0],
         "sp_prev": [scenario["sp"][a][0] for a in range(3)],
+        "prev_thr_n": max(0.0, min(1.0, (float(scenario["throttle_us"][0]) - 1000.0) / 1000.0)),
+        "ag_lpf": 0.0,
+        "iterm_acc": 0.0,
+        "mix_range": 0.0,
+        "relax_lpf": [0.0, 0.0, 0.0],
+        "gyro_prev_outer": [0.0, 0.0, 0.0],
+        "ff_f": [0.0, 0.0, 0.0],
     }
     out_t = list(scenario["t"])
     out_sp = [[], [], []]
@@ -220,65 +318,168 @@ def simulate_trace(profile: dict, descriptor: dict, plant: dict, scenario: dict,
     out_pd = [[], [], []]
     out_pf = [[], [], []]
     thr_list = scenario["throttle_us"]
+    sp_src = scenario["sp"]
+    twopi = 2.0 * math.pi
     for i in range(n):
         thr_us = float(thr_list[i])
         thr_n = max(0.0, min(1.0, (thr_us - 1000.0) / 1000.0))
-        headroom = max(0.0, 2.0 * min(thr_n, 1.0 - thr_n))
-        tpa_factor = 1.0
-        if tpa_rate > 0.0 and thr_us > tpa_bp:
-            tpa_factor = max(0.0, 1.0 - tpa_rate * min(1.0, (thr_us - tpa_bp) / max(1.0, 2000.0 - tpa_bp)))
+        if use_dyn_lpf:
+            t_dyn = max(0.0, min(1.0, thr_n))
+            curve = t_dyn * (1.0 - t_dyn) * (gyro_expo * 0.1) + t_dyn
+            gyro_cut = min(cap_hz, gyro_min + (gyro_max - gyro_min) * curve)
+            dterm_cut = min(cap_hz, dterm_min + (dterm_max - dterm_min) * curve)
+        else:
+            gyro_cut = min(cap_hz, gyro_max)
+            dterm_cut = min(cap_hz, dterm_max)
+        gyro_g = _pt1_alpha(gyro_cut, dt_s)
+        dterm_g = _pt1_alpha(dterm_cut, dt_s)
+        # TPA (BF 4.5.1 fc_update_tpa semantics, D only)
+        if tpa_mult > 0.0:
+            if thr_n >= tlb or tpa_low_rate <= 0.0:
+                rate = tpa_mult * max(thr_n - tb, 0.0)
+            else:
+                rate = tpa_low_mult * (tlb - thr_n)
+            tpa_factor = max(0.0, 1.0 - rate)
+        else:
+            tpa_factor = 1.0
+        # Anti-gravity: throttle derivative filtered by cutoff; P boost and I accelerator
+        deriv = abs(thr_n - state["prev_thr_n"]) / dt
+        inv = 1.0 - thr_n
+        deriv *= inv * inv
+        if thr_n > state["prev_thr_n"]:
+            deriv *= inv * 0.5
+        state["prev_thr_n"] = thr_n
+        state["ag_lpf"] += ag_alpha * (deriv - state["ag_lpf"])
+        ag_throttle_d = state["ag_lpf"] * ag_gain
+        state["iterm_acc"] = ag_throttle_d * 0.34
+        # windup protection from previous tick's motor mix range (fc_parity semantics)
+        dyn_ci = 1.0
+        if windup_inv > 0.0:
+            dyn_ci = max(0.0, min(1.0, (1.0 - state["mix_range"]) * windup_inv))
+        sp_current = [float(sp_src[a][i]) for a in range(3)]
+        # I-term relax (BF 4.5.1 semantics): attenuate I accumulation when the
+        # filtered setpoint (or gyro) change rate is high.  Profile-driven mask
+        # (RP / RPY / R / P / Y) and cutoff.
+        relax_factors = [1.0, 1.0, 1.0]
+        for a in range(3):
+            if not relax_axes[a]:
+                continue
+            if relax_type == "GYRO":
+                rate = (state["gyro_f2"][a] - state["gyro_prev_outer"][a]) / dt
+            else:
+                rate = (sp_current[a] - state["sp_prev"][a]) / dt
+            if relax_alpha > 0.0:
+                state["relax_lpf"][a] += relax_alpha * (rate - state["relax_lpf"][a])
+                rv = state["relax_lpf"][a]
+            else:
+                rv = rate
+            relax_factors[a] = 1.0 / (1.0 + (abs(rv) / max(1.0, relax_rate)) ** 2)
+        # FF uses the per-millisecond setpoint change of the logged trace and
+        # is held constant across substeps (avoids a 1/substep spike).
+        f_terms = []
+        for a in range(3):
+            dsp = sp_current[a] - state["sp_prev"][a]
+            f_raw = pid_ff[a] * ff_gain * (dsp / (dt * 1000.0))
+            if ff_alpha < 1.0:
+                state["ff_f"][a] += ff_alpha * (f_raw - state["ff_f"][a])
+                f_raw = state["ff_f"][a]
+            f_terms.append(f_raw)
+        terms = [[0.0, 0.0, 0.0, 0.0] for _ in range(3)]
         u_vec = [0.0, 0.0, 0.0]
-        terms = []
+        motor_norm = [thr_n] * 4
+        for _k in range(sub):
+            # Windup range from the previous tick's un-clipped mixer demand
+            mix_raw = [
+                (u_vec[0] * sum_lim[0] / 1000.0) * ROLL_MIX[k]
+                + (u_vec[1] * sum_lim[1] / 1000.0) * PITCH_MIX[k]
+                + (u_vec[2] * sum_lim[2] / 1000.0) * YAW_MIX[k]
+                for k in range(4)
+            ]
+            state["mix_range"] = max(mix_raw) - min(mix_raw) if mix_raw else 0.0
+            for a in range(3):
+                sp = sp_current[a]
+                noise = (rngs[a].random() * 2.0 - 1.0) * noise_amp * math.sqrt(3.0)
+                meas = state["gyro"][a] + noise
+                state["gyro_f"][a] += gyro_g * (meas - state["gyro_f"][a])
+                state["gyro_f2"][a] += gyro_lpf2_g * (state["gyro_f"][a] - state["gyro_f2"][a])
+                g = state["gyro_f2"][a]
+                err = sp - g
+                p_term = pid_p[a] * p_scale * err
+                if a < 2 and ag_p_gain > 0.0:
+                    attenuator = max(abs(sp) / 50.0, 1.0)
+                    p_term *= 1.0 + (ag_throttle_d / attenuator) * ag_p_gain
+                ki_scale = i_scale * (2.5 if a == 2 else 1.0)
+                acc = 0.0 if a == 2 else state["iterm_acc"]
+                i_raw = (pid_i[a] * ki_scale + acc) * dyn_ci * relax_factors[a] * err * dt_s
+                state["i_term"][a] = max(-iterm_limit, min(iterm_limit, state["i_term"][a] + i_raw))
+                i_term = state["i_term"][a]
+                dgyro_per_s = (g - state["gyro_prev_f"][a]) / dt_s
+                d_raw = -pid_d[a] * d_gain * dgyro_per_s
+                state["d_f"][a] += dterm_g * (d_raw - state["d_f"][a])
+                state["d_f2"][a] += dterm_lpf2_g * (state["d_f"][a] - state["d_f2"][a])
+                if d_min_pct[a] < 1.0:
+                    # D_MIN: reduced D near zero derivative, full D during
+                    # fast transients (first-order analog of BF d_min_gain)
+                    d_act = min(1.0, abs(state["d_f2"][a]) / 25.0)
+                    d_factor = d_min_pct[a] + (1.0 - d_min_pct[a]) * d_act
+                else:
+                    d_factor = 1.0
+                d_term = state["d_f2"][a] * tpa_factor * d_factor
+                f_term = f_terms[a]
+                total = p_term + i_term + d_term + f_term
+                total = max(-sum_lim[a], min(sum_lim[a], total))
+                u_vec[a] = total / max(1.0, sum_lim[a])
+                terms[a] = [p_term, i_term, d_term, f_term]
+                state["gyro_prev_f"][a] = g
+            # BF 4.5.1 mixer (fc_parity.c): scaled PID sums, airmode-off scaling,
+            # range normalization, throttle shift and motor clamp.  Axis authority
+            # is the projection of the actual motor commands onto the mixer basis
+            # (correctly keeps control authority at 0/100% throttle via shifting).
+            scaled = [u_vec[0] * sum_lim[0] / 1000.0,
+                      u_vec[1] * sum_lim[1] / 1000.0,
+                      u_vec[2] * sum_lim[2] / 1000.0]
+            mix = [scaled[0] * ROLL_MIX[k] + scaled[1] * PITCH_MIX[k]
+                   + scaled[2] * YAW_MIX[k] for k in range(4)]
+            mn = min(mix)
+            mx = max(mix)
+            rng_m = mx - mn
+            factor = 1.0
+            if thr_n < 0.5:
+                factor = 0.5 + thr_n
+            if rng_m > 1.0:
+                factor /= rng_m
+            mix_s = [v * factor for v in mix]
+            nmin = mn * factor
+            nmax = mx * factor
+            thr_eff = max(-nmin, min(1.0 - nmax, thr_n))
+            motor_norm = [max(0.0, min(1.0, thr_eff + mix_s[k])) for k in range(4)]
+            # projection of actual motor outputs back to axis commands
+            proj = [sum(motor_norm[k] * ROLL_MIX[k] for k in range(4)) * 0.25,
+                    sum(motor_norm[k] * PITCH_MIX[k] for k in range(4)) * 0.25,
+                    sum(motor_norm[k] * YAW_MIX[k] for k in range(4)) * 0.25]
+            for a in range(3):
+                u_eff = proj[a] * 1000.0 / max(1.0, sum_lim[a])
+                state["u_act"][a] += (u_eff - state["u_act"][a]) * min(1.0, dt_s / tau)
+                alpha_dps_s2 = state["u_act"][a] * alpha_max[a] * 180.0 / math.pi
+                state["gyro"][a] += (alpha_dps_s2 - damping * state["gyro"][a]) * dt_s
         for a in range(3):
-            sp = float(scenario["sp"][a][i])
-            out_sp[a].append(sp)
-            noise = (rngs[a].random() * 2.0 - 1.0) * noise_amp * math.sqrt(3.0)
-            meas = state["gyro"][a] + noise
-            state["gyro_f"][a] += gyro_g * (meas - state["gyro_f"][a])
-            g = state["gyro_f"][a]
-            err = sp - g
-            p_term = pid_p[a] * p_scale * err
-            # I term with windup fraction
-            i_raw = pid_i[a] * i_scale * err * dt
-            i_lim = iterm_limit * max(0.0, 1.0 - 0.0)
-            state["i_term"][a] = max(-iterm_limit, min(iterm_limit, state["i_term"][a] + i_raw))
-            i_term = state["i_term"][a]
-            dgyro_per_s = (g - state["gyro_prev_f"][a]) / dt
-            # documented versioned model gains (see config.evaluator)
-            d_raw = -pid_d[a] * d_gain * dgyro_per_s
-            state["d_f"][a] += dterm_g * (d_raw - state["d_f"][a])
-            d_term = state["d_f"][a] * tpa_factor
-            dsp = (sp - state["sp_prev"][a])
-            dsp_per_ms = dsp / (dt * 1000.0)
-            f_term = pid_ff[a] * ff_gain * dsp_per_ms
-            total = p_term + i_term + d_term + f_term
-            total = max(-sum_lim[a], min(sum_lim[a], total))
-            u_vec[a] = total / max(1.0, sum_lim[a])
-            terms.append((p_term, i_term, d_term, f_term))
-            state["sp_prev"][a] = sp
-        # mix to motors for saturation + current
-        mix_vals = []
-        for k in range(4):
-            raw = thr_n + 0.5 * (u_vec[0] * ROLL_MIX[k] + u_vec[1] * PITCH_MIX[k]
-                                 + 0.5 * u_vec[2] * YAW_MIX[k])
-            mix_vals.append(max(0.0, min(1.0, raw)))
-        # per-axis effective command limited by available differential authority
-        for a in range(3):
-            u_req = max(-1.0, min(1.0, u_vec[a]))
-            u_eff = max(-headroom, min(headroom, u_req))
-            state["u_act"][a] += (u_eff - state["u_act"][a]) * min(1.0, dt / tau)
-            alpha_dps_s2 = state["u_act"][a] * alpha_max[a] * 180.0 / math.pi
-            state["gyro"][a] += (alpha_dps_s2 - damping * state["gyro"][a]) * dt
-            state["gyro_prev_f"][a] = state["gyro_f"][a]
+            state["sp_prev"][a] = sp_current[a]
+            state["gyro_prev_outer"][a] = state["gyro_f2"][a]
+            out_sp[a].append(sp_current[a])
             out_pp[a].append(round(terms[a][0], 4))
             out_pi[a].append(round(terms[a][1], 4))
             out_pd[a].append(round(terms[a][2], 4))
             out_pf[a].append(round(terms[a][3], 4))
-        out_gyro.append([round(state["gyro_f"][a], 5) for a in range(3)])
+        motor_cmds = [max(motor_idle, min(motor_idle + motor_range,
+                                           motor_idle + motor_range * v)) for v in motor_norm]
+        out_gyro.append([round(state["gyro_f2"][a], 5) for a in range(3)])
         out_rc.append(list(scenario["rc"][i]))
-        out_motors.append(mix_vals)
+        out_motors.append(motor_cmds)
         amp = abs(u_vec[0]) + abs(u_vec[1]) + abs(u_vec[2])
-        ibat = max(0.0, i_full * (thr_n ** 2) * (1.0 + 0.2 * amp))
+        mean_motor = sum(motor_norm) * 0.25
+        ibat = max(0.0, i_full * (mean_motor ** 2) * (1.0 + 0.2 * amp))
+        if clamp_current:
+            ibat = min(ibat, i_limit_burst)
         out_ibat.append(round(ibat, 5))
         out_vbat.append(round(max(0.0, v_rest - ibat * r_total), 5))
     n_rows = n
@@ -339,6 +540,64 @@ def evaluate_profile(profile: dict, descriptor: dict, plant: dict, scenario: dic
     }
 
 
+def evaluate_profile_multi(profile: dict, descriptor: dict, plant: dict,
+                           scenarios, cfg: dict) -> dict:
+    """Evaluate a profile across one or more deterministic scenario windows.
+
+    Metrics are combined over all simulated windows (weighted by clean rows)
+    exactly like multi-session log aggregation, so J and hard constraints are
+    aggregated across windows.  Accepts a single scenario dict for backwards
+    compatibility.
+    """
+    if isinstance(scenarios, dict):
+        scenarios = [scenarios]
+    scenarios = [s for s in (scenarios or []) if s]
+    raw_metrics = []
+    window_info = []
+    for scen in scenarios:
+        trace = simulate_trace(profile, descriptor, plant, scen, cfg)
+        if not trace["t"]:
+            continue
+        session = {
+            "id": "eval_sim",
+            "meta": {"backend": "betaflight"},
+            "path": "sim",
+            "manifest": {},
+            "sources": {"bbl": False, "csv": False},
+            **{k: trace[k] for k in (
+                "t", "gyro_dps", "setpoint_dps", "rc", "motors", "vbat_v", "ibat_a",
+                "cell_v_min_v", "soc", "status", "armed", "pid_p", "pid_i", "pid_d",
+                "pid_f", "throttle_us", "has_setpoint", "has_vbat", "has_ibat",
+                "has_status", "has_pid_terms", "events", "warnings") if k in trace},
+        }
+        session.setdefault("cell_v_min_v", [math.nan] * len(trace["t"]))
+        session.setdefault("soc", [math.nan] * len(trace["t"]))
+        session.setdefault("throttle_us", [r[2] for r in trace["rc"]])
+        session.setdefault("has_soc", False)
+        session.setdefault("warnings", [])
+        m = analyze_session(session, descriptor, profile, cfg)
+        if m.get("available"):
+            raw_metrics.append(m)
+        window_info.append({
+            "window_start_s": scen.get("window_start_s"),
+            "window_end_s": scen.get("window_end_s"),
+            "available": bool(m.get("available")),
+        })
+    if not raw_metrics:
+        return {"available": False, "metrics": None, "summary": metric_summary({}),
+                "evaluation_source": "offline_model:" + EVALUATOR_VERSION,
+                "windows": window_info}
+    comb = combine_metrics(raw_metrics, cfg)
+    return {
+        "available": bool(comb.get("available")),
+        "metrics": comb,
+        "summary": metric_summary(comb),
+        "evaluation_source": "offline_model:" + EVALUATOR_VERSION,
+        "windows": window_info,
+    }
+
+
 EVALUATORS = {
     "builtin": evaluate_profile,
+    "builtin_multi": evaluate_profile_multi,
 }

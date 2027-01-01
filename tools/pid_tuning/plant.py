@@ -174,6 +174,10 @@ def derive_plant(descriptor: dict, *, cfg: dict | None = None) -> dict:
     pack_factor = float(S) / float(P)
     r_total = max(1e-6, pack_factor * r0 + r_harness)
     r_transient = max(1e-6, pack_factor * (r0 + r1 + r2) + r_harness)
+    # Effective pack resistance for 0.2-1 s sag pulses: midway between DC r0
+    # and the fast transient r0+r1+r2 (first-order RC branch midpoint). Used
+    # for the descriptor-vs-log sag cross-check.
+    r_dynamic = max(1e-6, r_total + 0.5 * (r_transient - r_total))
     i_cont_batt = c_max * cap * P
     i_burst_batt = c_burst * cap * P
     esc_limit = _num(desc.get("esc_current_limit_a"))
@@ -201,6 +205,7 @@ def derive_plant(descriptor: dict, *, cfg: dict | None = None) -> dict:
         sag_limit_v = max(0.0, (v_rest_cell - v_min_cell) * S)
     provenance["v_rest_v"] = v_rest_src
     provenance["r_total_ohm"] = "descriptor" if (r0 is not None) else "estimated"
+    provenance["r_dynamic_ohm"] = "derived_first_order_rc_midpoint"
 
     # --- motor / prop model for T_max ---
     ct_list = p0.get("ct") if isinstance(p0.get("ct"), list) else None
@@ -341,6 +346,7 @@ def derive_plant(descriptor: dict, *, cfg: dict | None = None) -> dict:
             "c_rate_burst": c_burst,
             "r_total_ohm": round(r_total, 9),
             "r_transient_ohm": round(r_transient, 9),
+            "r_dynamic_ohm": round(r_dynamic, 9),
             "i_cont_battery_a": round(i_cont_batt, 6),
             "i_burst_battery_a": round(i_burst_batt, 6),
             "v_rest_pack_v": round(v_rest_pack, 6),
@@ -385,14 +391,24 @@ def cross_check_plant(plant: dict, metrics: dict, cfg: dict) -> dict:
                 "plant_limit": plant["i_limit_burst_a"],
             })
     sag = bat.get("sag_p99_v")
-    if sag is not None and peak is not None and plant.get("battery", {}).get("r_total_ohm"):
-        # measured sag is referenced to the session's maximum pack voltage, i.e.
-        # the rest point at approximately hover current; subtract that baseline.
+    i_ref = bat.get("ibat_p99_a")
+    if i_ref is None:
+        i_ref = peak
+    if sag is not None and i_ref is not None and plant.get("battery", {}).get("r_dynamic_ohm"):
+        # compare the 99th-percentile measured OCV-referenced sag with the
+        # predicted dynamic IR drop at the 99th-percentile current, excluding
+        # the hover current baseline.
         twr = float(plant.get("twr") or 1.0)
         hover_i = float(plant.get("i_full_model_a") or 0.0) / max(1.0, twr)
-        pred = max(0.0, (float(peak) - hover_i) * plant["battery"]["r_total_ohm"])
+        if bat.get("sag_reference") == "ocv_soc":
+            r_eff = float(plant["battery"]["r_dynamic_ohm"])
+        else:
+            # session-max referenced sag is a pure IR drop in synthetic/fallback
+            # sessions (no OCV/SoC reference available): compare with DC r_total.
+            r_eff = float(plant["battery"]["r_total_ohm"])
+        pred = max(0.0, (float(i_ref) - hover_i) * r_eff)
         if pred <= 1e-9:
-            pred = float(peak) * plant["battery"]["r_total_ohm"]
+            pred = float(i_ref) * r_eff
         if pred > 1e-6 and sag > 0:
             ratio = sag / pred
             if ratio > c["conflict_sag_factor"] or ratio < 1.0 / c["conflict_sag_factor"]:
@@ -401,6 +417,7 @@ def cross_check_plant(plant: dict, metrics: dict, cfg: dict) -> dict:
                     "measured_sag_v": sag,
                     "predicted_sag_v": round(pred, 6),
                     "ratio": round(ratio, 6),
+                    "reference": bat.get("sag_reference"),
                 })
     conservative = bool(conflicts) or bool(plant.get("estimated_fields"))
     return {"conflicts": conflicts, "conservative": conservative}

@@ -422,7 +422,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "gfx_crt") == "0",
               "headless basic: default gfx summary fields wrong")
     chk.check(extract_field(basic_out, "bf_pid_valid") == "1" and
-              "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
+              "36/56/50" in (extract_field(basic_out, "bf_pid") or ""),
               f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
               f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
     # T-258: headless-звук — синтезатор инициализирован, вывод null-sink (без SDL
@@ -1466,6 +1466,36 @@ def msp_wait_reply(sock: socket.socket, cmd: int, timeout: float = 4.0) -> tuple
     return None
 
 
+# T-265: build option id из betaflight-app FIRMWARE_BUILD_OPTIONS (нужны для gating OSD-вкладки).
+BF_BUILD_OPTION_NAMES = {
+    4097: "USE_SERIALRX_CRSF",
+    4103: "USE_SERIALRX_SBUS",
+    8231: "USE_DSHOT",
+    8235: "USE_PWM_OUTPUT",
+    16416: "USE_OSD_SD",
+    16417: "USE_OSD_HD",
+}
+
+
+def msp_build_option_ids(payload: bytes) -> list[int] | None:
+    """MSP_BUILD_INFO (API 1.46): date[11]+time[8]+revision[7], далее u16 id опций."""
+    if len(payload) < 28 or ((len(payload) - 26) & 1) != 0:
+        return None
+    return [int.from_bytes(payload[i:i + 2], "little") for i in range(26, len(payload) - 1, 2)]
+
+
+def bf_build_option_names(ids: list[int]) -> list[str]:
+    return [BF_BUILD_OPTION_NAMES.get(i, f"OPT_{i}") for i in ids]
+
+
+def app_osd_tab_gating(build_names: list[str], feature_mask: int) -> tuple[bool, bool, bool]:
+    """Логика betaflight-app: Features.supportedByBuild + allowedTabsForBuildOptions."""
+    feature_osd_supported = any("OSD" in n for n in build_names)
+    tab_allowed = any("osd" in n.lower() for n in build_names)
+    feature_bit = bool(feature_mask & (1 << 18))
+    return feature_osd_supported, tab_allowed, feature_bit
+
+
 def msp_collect_burst(sock: socket.socket, cmds: list[int], timeout: float = 5.0) -> dict[int, tuple[int, bytes]]:
     """Отправляет пакет MSP-запросов (как вкладка Configurator) и собирает ответы."""
     sock.sendall(b"".join(msp_v1_request(c) for c in cmds))
@@ -1804,6 +1834,35 @@ def run_bf_bridge_ws_e2e(chk: Checker, app: str, work: Path) -> None:
         chk.check(r is not None and r[0] == 0x3E and len(r[1]) == 3,
                   f"bf-bridge-ws: MSP_FC_VERSION failed ({r!r})")
         chk.check(not reader.last_masked, "bf-bridge-ws: server frame masked")
+
+        # T-265: app.betaflight.com фильтрует feature/вкладки по buildOptions из MSP_BUILD_INFO,
+        # а OSD-вкладка требует feature OSD (бит 18) и build option с "OSD" (USE_OSD_SD).
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(5)))
+        r = ws_wait_msp(sock, reader, 5)
+        opt_ids = msp_build_option_ids(r[1]) if r is not None and r[0] == 0x3E else None
+        chk.check(opt_ids is not None and 16416 in opt_ids,
+                  f"bf-bridge-ws: MSP_BUILD_INFO missing USE_OSD_SD ({r!r})")
+        chk.check(opt_ids is not None and 16417 not in opt_ids,
+                  f"bf-bridge-ws: MSP_BUILD_INFO must not report USE_OSD_HD ({opt_ids})")
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(36)))
+        r = ws_wait_msp(sock, reader, 36)
+        feature_mask = int.from_bytes(r[1], "little") if r is not None and len(r[1]) == 4 else 0
+        chk.check(r is not None and r[0] == 0x3E and (feature_mask & (1 << 18)) != 0,
+                  f"bf-bridge-ws: FEATURE_OSD bit missing in MSP_FEATURE_CONFIG ({r!r})")
+        sock.sendall(ws_client_frame(0x2, msp_v1_request(84)))
+        r = ws_wait_msp(sock, reader, 84)
+        osd_flags = r[1][0] if r is not None and len(r[1]) > 4 else 0
+        osd_video = r[1][1] if r is not None and len(r[1]) > 4 else 0xFF
+        chk.check((osd_flags & 0x31) == 0x31 and (osd_flags & 0x48) == 0,
+                  f"bf-bridge-ws: OSD_CONFIG not analog MAX7456 ({osd_flags:#x})")
+        chk.check(osd_video in (1, 2),
+                  f"bf-bridge-ws: OSD video system is not PAL/NTSC ({osd_video})")
+        if opt_ids is not None:
+            names = bf_build_option_names(opt_ids)
+            ok_feat, ok_tab, ok_bit = app_osd_tab_gating(names, feature_mask)
+            chk.check(ok_feat and ok_tab and ok_bit,
+                      f"bf-bridge-ws: betaflight-app OSD tab gating failed "
+                      f"(feature={ok_feat} tab={ok_tab} bit={ok_bit} opts={names})")
 
         # Ping -> pong с тем же payload.
         sock.sendall(ws_client_frame(0x9, b"ping42"))
@@ -2342,7 +2401,8 @@ def run_bf_configurator_persist_e2e(chk: Checker, app: str, work: Path) -> None:
         if p.exists():
             p.unlink()
     glyph = bytes(0xC0 + (i & 0x3F) for i in range(54))
-    osd_payload = (bytes([0xFF, 0, 1, 45]) + struct.pack("<HHH", 1100, 0, 100) +
+    # video_system=1 (PAL), units=1, rssi_alarm=45 — как Configurator для аналогового MAX7456.
+    osd_payload = (bytes([0xFF, 1, 1, 45]) + struct.pack("<HHH", 1100, 0, 100) +
                    struct.pack("<H", 0xFFFF) + struct.pack("<I", 0xFFFF) +
                    bytes([1, 0, 0, 0, 0]))
     try:
@@ -2374,6 +2434,9 @@ def run_bf_configurator_persist_e2e(chk: Checker, app: str, work: Path) -> None:
                 chk.check(orp is not None and orp[0] == 0x3E and
                           orp[1][2] == 1 and orp[1][3] == 45,
                           f"cfg-persist: OSD config RAM ({orp!r})")
+                chk.check(orp is not None and orp[0] == 0x3E and orp[1][1] == 1 and
+                          (orp[1][0] & 0x31) == 0x31 and (orp[1][0] & 0x48) == 0,
+                          f"cfg-persist: OSD config not analog PAL MAX7456 ({orp!r})")
                 r = msp_wait_reply(sock, 250)
                 chk.check(r is not None and r[0] == 0x3E, f"cfg-persist: EEPROM_WRITE ({r!r})")
                 chk.check(sp.wait_for("BF_NVM_SAVED", 6.0),
@@ -2423,6 +2486,17 @@ def run_bf_configurator_persist_e2e(chk: Checker, app: str, work: Path) -> None:
                 chk.check(orp is not None and orp[0] == 0x3E and
                           orp[1][2] == 1 and orp[1][3] == 45,
                           f"cfg-persist restart: OSD config not loaded ({orp!r})")
+                chk.check(orp is not None and orp[0] == 0x3E and orp[1][1] == 1 and
+                          (orp[1][0] & 0x31) == 0x31 and (orp[1][0] & 0x48) == 0,
+                          f"cfg-persist restart: OSD analog PAL not persisted ({orp!r})")
+                fr = msp_wait_reply(sock2, 36)
+                fmask = int.from_bytes(fr[1], "little") if fr is not None and len(fr[1]) == 4 else 0
+                chk.check(fr is not None and fr[0] == 0x3E and (fmask & (1 << 18)) != 0,
+                          f"cfg-persist restart: FEATURE_OSD bit missing ({fr!r})")
+                bi = msp_wait_reply(sock2, 5)
+                bids = msp_build_option_ids(bi[1]) if bi is not None and bi[0] == 0x3E else None
+                chk.check(bids is not None and 16416 in bids and 16417 not in bids,
+                          f"cfg-persist restart: build options OSD_SD missing/HD present ({bids})")
                 sock2.close()
             except OSError as exc:
                 chk.check(False, f"cfg-persist restart: TCP failed: {exc}")

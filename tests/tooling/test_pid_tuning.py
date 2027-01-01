@@ -483,6 +483,336 @@ def main() -> int:
         check(rep_p["verdict"] in ("PASS", "inconclusive", "blocked", "physically_limited"),
               f"{pf} verdict {rep_p.get('verdict')}")
 
+    # ------------------------------------------------------------------
+    # 6. T-225 regression tests: BBL high-res units/signs, motors, multi-segment,
+    #    roles.json, OCV sag, scenario window selection, constraint feasibility
+    # ------------------------------------------------------------------
+    tr_hi = synth.write_session(work / "hi_src", d2, profile_good, session_id="s",
+                                role="validation", duration_s=1.6)
+    hi_bbl = work / "hi.bbl"
+    synth.write_bbl(hi_bbl, tr_hi, minthrottle=1070, maxthrottle=2000,
+                    high_resolution=True)
+    bbl_hi = logio.read_bbl_trace(hi_bbl)
+    max_g_err = max(abs(bbl_hi["gyro_dps"][k][a] - tr_hi["gyro_dps"][k][a])
+                    for k in range(0, len(tr_hi["t"]), 97) for a in range(3))
+    max_sp_err = max(abs(bbl_hi["setpoint_dps"][k][a] - tr_hi["setpoint_dps"][k][a])
+                     for k in range(0, len(tr_hi["t"]), 97) for a in range(3))
+    max_m_err = max(abs(bbl_hi["motors"][k][a] - tr_hi["motors"][k][a])
+                    for k in range(0, len(tr_hi["t"]), 97) for a in range(4))
+    check(max_g_err < 0.06, f"high-res gyro roundtrip err {max_g_err}")
+    check(max_sp_err < 0.06, f"high-res setpoint roundtrip err {max_sp_err}")
+    check(max_m_err < 0.003, f"motor normalization roundtrip err {max_m_err}")
+    check(abs(bbl_hi["rc"][10][2] - tr_hi["rc"][10][2]) < 0.06, "high-res rc throttle")
+    # merged synthetic BBL/CSV alignment offset is ~0
+    check(abs(float(sess_good.get("bbl_csv_offset_s") or 0.0)) < 0.01,
+          f"bbl/csv offset nonzero: {sess_good.get('bbl_csv_offset_s')}")
+
+    # multi-segment session + roles.json
+    seed2 = work / "seg2_seed"
+    synth.write_session(seed2, d2, profile_good, session_id="s2", role="train",
+                        duration_s=1.2)
+    mdir = work / "sessions_multi" / "multi"
+    mdir.mkdir(parents=True, exist_ok=True)
+    for fn in ("flight.bbl", "flight.csv"):
+        (mdir / fn).write_bytes((sdir_good / "s1" / fn).read_bytes())
+    for fn in ("flight.bbl", "flight.csv"):
+        (mdir / fn.replace(".", "_2.", 1)).write_bytes((seed2 / "s2" / fn).read_bytes())
+    meta_m = json.loads((sdir_good / "s1" / "meta.json").read_text(encoding="utf-8"))
+    meta_m.pop("role", None)
+    meta_m["segments"] = 2
+    meta_m["segments_detail"] = [
+        {"index": 1, "csv_file": "flight.csv", "bbl_file": "flight.bbl",
+         "end_reason": "restart", "closed": True},
+        {"index": 2, "csv_file": "flight_2.csv", "bbl_file": "flight_2.bbl",
+         "end_reason": "disarm", "closed": True},
+    ]
+    (mdir / "meta.json").write_text(json.dumps(meta_m, sort_keys=True), encoding="utf-8")
+    (work / "sessions_multi" / "roles.json").write_text(json.dumps(
+        {"multi-s1": "train", "multi-s2": "validation"}, sort_keys=True), encoding="utf-8")
+    sm = logio.load_sessions_dir(work / "sessions_multi")
+    check([s["id"] for s in sm] == ["multi-s1", "multi-s2"], f"multi ids {[s['id'] for s in sm]}")
+    check([s["role"] for s in sm] == ["train", "validation"], f"multi roles {[s['role'] for s in sm]}")
+    check(all(s["role_source"] == "roles.json" for s in sm), "roles.json source")
+    check(sm[0]["segment_end_reason"] == "restart" and sm[1]["segment_end_reason"] == "disarm",
+          "segment end reasons")
+
+    # OCV-referenced sag (real-log path) vs session-max fallback
+    sess_ocv = copy.deepcopy(sess_good)
+    n_ocv = len(sess_ocv["t"])
+    bat_desc = d2["battery"]
+    cells_s = float(bat_desc["cells_series"])
+    ibat_ocv = []
+    vbat_ocv = []
+    soc_ocv = []
+    r_test = 0.005
+    for i in range(n_ocv):
+        s_i = 1.0 - 0.2 * i / max(1, n_ocv - 1)
+        cur_i = 2.0 + (70.0 if (i % 500) < 80 else 0.0)
+        ocv = met._ocv_cell_at_soc(bat_desc, s_i) * cells_s
+        soc_ocv.append(s_i)
+        ibat_ocv.append(cur_i)
+        vbat_ocv.append(ocv - cur_i * r_test)
+    sess_ocv["soc"] = soc_ocv
+    sess_ocv["ibat_a"] = ibat_ocv
+    sess_ocv["vbat_v"] = vbat_ocv
+    m_ocv = met.analyze_session(sess_ocv, d2, profile_good, cfg)
+    check(m_ocv["battery"].get("sag_reference") == "ocv_soc",
+          f"OCV sag reference {m_ocv['battery'].get('sag_reference')}")
+    exp_sag = met.quantile(ibat_ocv, 0.99) * r_test
+    check(abs(m_ocv["battery"]["sag_p99_v"] - exp_sag) < 0.02,
+          f"OCV sag {m_ocv['battery']['sag_p99_v']} vs {exp_sag}")
+    check(m_good["battery"].get("sag_reference") == "session_max", "fallback sag reference")
+
+    # scenario window picks the active region, not the first seconds
+    n_sw = 4000
+    t_sw = [i * 0.001 for i in range(n_sw)]
+    sp_sw = [[0.0, 0.0, 0.0] for _ in range(n_sw)]
+    for i in range(n_sw):
+        if 2500 <= i < 2950:
+            sp_sw[i] = [220.0 if i < 2600 else 0.0, 0.0, 0.0]
+    rc_sw = [[1500.0, 1500.0, 1500.0, 1500.0] for _ in range(n_sw)]
+    sess_sw = {"t": t_sw, "setpoint_dps": sp_sw, "rc": rc_sw,
+               "throttle_us": [1500.0] * n_sw, "has_setpoint": True, "armed": [1] * n_sw}
+    cfg_sw = cfgmod.default_config({"evaluator": {"scenario_max_s": 0.8}})
+    scen_sw = pipeline._pick_scenario_window(sess_sw, cfg_sw)
+    check(scen_sw is not None and scen_sw.get("window_end_s", 0.0) >= 2.5
+          and scen_sw.get("window_start_s", 0.0) >= 1.0,
+          f"scenario window not active region: {scen_sw and (scen_sw.get('window_start_s'), scen_sw.get('window_end_s'))}")
+
+    # constraint feasibility relative to an infeasible baseline
+    bf = [{"code": "H2_iterm_baseline", "candidate": 0.01, "limit": 0.005}]
+    check(pipeline._fails_acceptable([{"code": "H2_iterm_baseline", "candidate": 0.008, "limit": 0.005}], bf),
+          "constraint improvement rejected")
+    check(not pipeline._fails_acceptable([{"code": "H2_iterm_baseline", "candidate": 0.012, "limit": 0.005}], bf),
+          "constraint worsening accepted")
+    check(not pipeline._fails_acceptable([{"code": "H1_new_fail", "candidate": 1, "limit": 0}], bf),
+          "new constraint fail accepted")
+
+    # profile provenance check against BBL header snapshot
+    sess_ph = {"id": "ph", "bbl_profile": {"pid_p": [36.0, 38.0, 58.0],
+                                           "pid_i": [66.0, 70.0, 16.0]}}
+    ph_ok = pipeline._profile_header_check(profile_good, [sess_ph], [{"valid": True}])
+    check(ph_ok["matched"] and ph_ok["checked_sessions"] == 1, "profile header matched")
+    prof_mm = copy.deepcopy(profile_good)
+    prof_mm["pid_p"][0] = 40.0
+    ph_bad = pipeline._profile_header_check(prof_mm, [sess_ph], [{"valid": True}])
+    check(not ph_bad["matched"] and ph_bad["mismatches"], "profile header mismatch not detected")
+
+    # ------------------------------------------------------------------
+    # 7. T-005 pass 2: v2.3 multi-window validation, train-only calibration,
+    #    I-term relax, scenario window list
+    # ------------------------------------------------------------------
+    from pid_tuning import EVALUATOR_VERSION, PLANT_MODEL_VERSION
+    check(EVALUATOR_VERSION == "pid_offline_model_v2.4", f"evaluator version {EVALUATOR_VERSION}")
+    check(PLANT_MODEL_VERSION == "pid_plant_v2.3", f"plant version {PLANT_MODEL_VERSION}")
+    check(int(cfgmod.DEFAULT_CONFIG["evaluator"].get("scenario_windows", 0)) >= 3,
+          "default scenario_windows < 3")
+    check("calibration" in rep_pass and "validation_windows" in rep_pass,
+          "report missing calibration/validation_windows")
+
+    # multi-window deterministic non-overlapping selection
+    n_mw = 6000
+    t_mw = [i * 0.001 for i in range(n_mw)]
+    sp_mw = [[0.0, 0.0, 0.0] for _ in range(n_mw)]
+    for i in range(n_mw):
+        if 600 <= i < 1100:
+            sp_mw[i] = [220.0 if i < 750 else 0.0, 0.0, 0.0]
+        elif 3600 <= i < 4100:
+            sp_mw[i] = [0.0, -180.0 if i < 3750 else 0.0, 0.0]
+    rc_mw = [[1500.0, 1500.0, 1500.0, 1500.0] for _ in range(n_mw)]
+    sess_mw = {"t": t_mw, "setpoint_dps": sp_mw, "rc": rc_mw,
+               "throttle_us": [1500.0] * n_mw, "has_setpoint": True, "armed": [1] * n_mw}
+    cfg_mw = cfgmod.default_config({"evaluator": {"scenario_max_s": 0.8,
+                                                  "scenario_windows": 2}})
+    wins_mw = pipeline._pick_scenario_windows(sess_mw, cfg_mw)
+    check(len(wins_mw) == 2, f"multi-window count {len(wins_mw)}")
+    if len(wins_mw) == 2:
+        a0, a1 = wins_mw[0]["window_start_s"], wins_mw[0]["window_end_s"]
+        b0, b1 = wins_mw[1]["window_start_s"], wins_mw[1]["window_end_s"]
+        check(a1 <= b0 + 1e-9 or b1 <= a0 + 1e-9, "multi-window overlap")
+        win0, win1 = (a0, a1), (b0, b1)
+        check((win0[0] <= 0.6 <= win0[1] or win0[0] <= 3.6 <= win0[1])
+              and (win1[0] <= 0.6 <= win1[1] or win1[0] <= 3.6 <= win1[1])
+              and (win0[1] <= win1[0] + 1e-9 or win1[1] <= win0[0] + 1e-9),
+              f"multi-window did not cover active regions: {win0} {win1}")
+
+    # multi-window evaluation aggregates windows and is deterministic
+    plant_t = plantmod.derive_plant(d2, cfg=cfg_fast)
+    scen_list = [evmod.synthetic_protocol(0.8, 1000.0),
+                 evmod.synthetic_protocol(0.8, 1000.0)]
+    ev_multi = evmod.evaluate_profile_multi(profile_good, d2, plant_t, scen_list, cfg_fast)
+    ev_single = evmod.evaluate_profile(profile_good, d2, plant_t, scen_list[0], cfg_fast)
+    check(ev_multi.get("available") and len(ev_multi.get("windows", [])) == 2,
+          f"multi eval unavailable/windows {ev_multi.get('windows')}")
+    check(ev_single.get("available"), "single eval unavailable")
+    check(ev_multi["summary"].get("tracking_rms_dps") is not None,
+          "multi eval summary missing tracking")
+
+    # calibration uses train-provided logs only and applies current proxy
+    fake_tr = {
+        "id": "fake_train",
+        "t": [i * 0.001 for i in range(100)],
+        "motors": [[0.5, 0.5, 0.5, 0.5] for _ in range(100)],
+        "ibat_a": [25.0] * 100,
+        "armed": [1] * 100,
+        "has_ibat": True,
+        "has_pid_terms": False,
+        "setpoint_dps": [[0.0, 0.0, 0.0] for _ in range(100)],
+        "gyro_dps": [[0.0, 0.0, 0.0] for _ in range(100)],
+    }
+    cfg_cal = cfgmod.default_config()
+    cal_res = pipeline._calibrate_evaluator([fake_tr], profile_good, plant_t, cfg_cal)
+    check(cal_res.get("method") == "train_logs_v2.4", f"calibration method {cal_res}")
+    check("current_i_full_a" in cal_res.get("applied", {}),
+          f"current calibration not applied {cal_res}")
+    check(abs(cfg_cal["evaluator"].get("current_i_full_a", 0.0) - 100.0) < 1e-6,
+          f"current calibration value {cfg_cal['evaluator'].get('current_i_full_a')}")
+    check("_d_slopes_raw" not in fake_tr and "t" in fake_tr,
+          "calibration mutated train session")
+
+    # iterm_relax reduces I-term accumulation during setpoint steps
+    prof_on = copy.deepcopy(profile_good)
+    prof_on["iterm_relax"] = "RP"
+    prof_on["iterm_relax_type"] = "SETPOINT"
+    prof_on["iterm_relax_cutoff_hz"] = 20.0
+    prof_off = copy.deepcopy(prof_on)
+    prof_off["iterm_relax"] = ""
+    scen_r = evmod.synthetic_protocol(1.2, 1000.0)
+    cfg_r = cfgmod.default_config()
+    tr_on = evmod.simulate_trace(prof_on, d2, plant_t, scen_r, cfg_r)
+    tr_off = evmod.simulate_trace(prof_off, d2, plant_t, scen_r, cfg_r)
+    sum_i_on = sum(abs(row[a]) for row in tr_on["pid_i"] for a in range(2))
+    sum_i_off = sum(abs(row[a]) for row in tr_off["pid_i"] for a in range(2))
+    check(sum_i_on < sum_i_off * 0.95,
+          f"iterm_relax did not reduce I accumulation: {sum_i_on} vs {sum_i_off}")
+
+    # T-007: train-only I-term scale calibration and zero-baseline J floor
+    n_i = 2100
+    sp_i = []
+    pi_i = []
+    ival = 0.0
+    for k in range(n_i):
+        err_i = 1.0 + 0.0002 * k
+        sp_i.append([err_i, 0.0, 0.0])
+        pi_i.append([ival, 0.0, 0.0])
+        ival += 60.0 * 0.05 * err_i * 0.001
+    fake_i = {
+        "id": "fake_i_train",
+        "t": [k * 0.001 for k in range(n_i)],
+        "setpoint_dps": sp_i,
+        "gyro_dps": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_i": pi_i,
+        "pid_p": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_d": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "pid_f": [[0.0, 0.0, 0.0] for _ in range(n_i)],
+        "armed": [1] * n_i,
+        "has_pid_terms": True,
+        "has_ibat": False,
+    }
+    prof_i = copy.deepcopy(profile_good)
+    prof_i["pid_i"] = [60.0, 60.0, 60.0]
+    cfg_cal_i = cfgmod.default_config()
+    cal_i = pipeline._calibrate_evaluator([fake_i], prof_i, plant_t, cfg_cal_i)
+    got_i = cal_i.get("applied", {}).get("iterm_scale")
+    check(got_i is not None and abs(got_i - 0.05) < 0.002,
+          f"iterm_scale calibration {got_i} ({cal_i.get('sources', {}).get('iterm_scale')})")
+    j_i = pipeline._j_terms({"iterm_near_frac": 0.001}, {"iterm_near_frac": 0.0},
+                            {"i_limit_burst_a": 100.0}, cfgmod.default_config())
+    j_p = pipeline._j_terms({"pidsum_near_frac": 0.001}, {"pidsum_near_frac": 0.0},
+                            {"i_limit_burst_a": 100.0}, cfgmod.default_config())
+    check(abs(j_i["terms"]["iterm_near_frac"] - 0.2) < 1e-6,
+          f"zero-baseline iterm J norm {j_i['terms']['iterm_near_frac']}")
+    check(abs(j_p["terms"]["pidsum_near_frac"] - 1.0) < 1e-6,
+          f"zero-baseline pidsum J norm {j_p['terms']['pidsum_near_frac']}")
+    check(cfgmod.default_config()["constraints"]["iterm_near_limit_max_frac"] == 0.005
+          and cfgmod.default_config()["constraints"]["pid_sum_near_limit_max_frac"] == 0.001
+          and cfgmod.default_config()["pass"]["delta_improve"] == 0.02
+          and cfgmod.default_config()["pass"]["holdout_j_factor"] == 1.0,
+          "thresholds changed")
+
+    # ------------------------------------------------------------------
+    # 8. T-008: SITL evaluator conversion / validation / BBL / mocked run
+    # ------------------------------------------------------------------
+    from pid_tuning import sitl_eval
+    base_ctrl = json.loads((repo / "presets" / "control" / "drone_5_racing.json").read_text(encoding="utf-8"))
+    flat_3 = {
+        "pid_p": [45.4, 55.2, 62.9], "pid_i": [60.0, 64.0, 12.6],
+        "pid_d": [54.4, 59.5, 69.0], "pid_ff": [82.0, 86.0, 108.0],
+        "d_min": [54.0, 60.9, 0.0],
+        "tpa_rate_pct": 28.4, "anti_gravity_gain": 36.0,
+        "gyro_lpf1_max_hz": 500.0, "dterm_lpf1_max_hz": 149.6,
+        "ff_smooth_pct": 42.0, "motor_idle": 0.07, "motor_range": 0.93,
+    }
+    c3 = sitl_eval.profile_to_control(flat_3, "drone_3_cinewhoop",
+                                      json.loads((repo / "presets" / "control" /
+                                                  "drone_3_cinewhoop.json").read_text(encoding="utf-8")))
+    sitl_eval.validate_control(c3)
+    check(c3["pid"]["p"] == [45, 55, 63] and c3["pid"]["d"] == [54, 60, 69],
+          f"flat PID integer conversion {c3['pid']}")
+    check(c3["pid"]["d_min"] == [54, 60, 0],
+          f"d_min>D rounding not clamped: {c3['pid']['d_min']} vs {c3['pid']['d']}")
+    check(c3["pid_advanced"]["tpa_rate_pct"] == 28 and c3["filters"]["dterm_lpf_max_hz"] == 150,
+          "flat scalar/filter mapping")
+    check(c3["format_version"] == 1 and c3["drone_id"] == "drone_3_cinewhoop",
+          "control v1 header")
+    bad_ctrl = copy.deepcopy(c3)
+    bad_ctrl["pid"]["d_min"][0] = bad_ctrl["pid"]["d"][0] + 1
+    try:
+        sitl_eval.validate_control(bad_ctrl)
+        bad_rejected = False
+    except ValueError:
+        bad_rejected = True
+    check(bad_rejected, "validate_control accepted d_min > D")
+
+    c5 = sitl_eval.profile_to_control(base_ctrl, "drone_5_racing", base_ctrl)
+    sitl_eval.validate_control(c5)
+    check(c5["pid"] == base_ctrl["pid"] and
+          c5["pid_advanced"]["pid_sum_limit"] == base_ctrl["pid_advanced"]["pid_sum_limit"] and
+          c5["filters"]["dterm_lpf_max_hz"] == base_ctrl["filters"]["dterm_lpf_max_hz"],
+          "control-format roundtrip lost nested fields")
+    exp_bbl = sitl_eval.expected_bbl_profile(c5)
+    ok_bbl, mm_bbl = sitl_eval.bbl_profile_matches({"bbl_profile": dict(exp_bbl, _source="bbl_header")}, c5)
+    check(ok_bbl and not mm_bbl, f"BBL match false negative: {mm_bbl}")
+    bad_bbl = dict(exp_bbl)
+    bad_bbl["pid_p"] = list(bad_bbl["pid_p"])
+    bad_bbl["pid_p"][0] += 1
+    ok_bad, mm_bad = sitl_eval.bbl_profile_matches({"bbl_profile": bad_bbl}, c5)
+    check(not ok_bad and any("pid_p" in x for x in mm_bad), "BBL mismatch not detected")
+
+    sitl_seen = []
+
+    def fake_runner(ctrl, drone_id, scenario, frames, throttle_us, build_dir, log_root,
+                    data_work_dir, descriptor, cfg):
+        sitl_seen.append((drone_id, scenario, frames, throttle_us))
+        is_cand = ctrl["pid"]["p"][0] != base_ctrl["pid"]["p"][0]
+        summary = {
+            "available": True, "step_os_pct": 10.0, "rebound_ratio_pct": 5.0,
+            "settle_ms": 100.0, "tracking_rms_dps": 18.0 if is_cand else 20.0,
+            "noise_hf_rms_dps": 0.1, "top_sat_high_frac": 0.5, "iterm_near_frac": 0.0,
+            "pidsum_near_frac": 0.0, "pidsum_near_settle_frac": 0.0,
+            "current_peak_a": 50.0, "sag_p99_v": 1.0, "overflow_rows": 0,
+            "overflow_rate": 0.0, "bottom_sat_frac": 0.0, "tracking_corr_min": 0.9,
+            "max_peak_ratio": 1.0, "has_peak": False,
+        }
+        return {"available": True, "bbl_matched": True, "mismatches": [],
+                "summary": summary, "rc": 0, "applied_bf_pid": "bf_pid=fake"}
+    cand_flat = copy.deepcopy(flat_3)
+    cand_flat["pid_p"][0] = 50.0
+    ev = sitl_eval.evaluate_candidate(cand_flat, "drone_5_racing", base_ctrl,
+                                      [{"name": "autotest-axes", "frames": 1900}],
+                                      cfg_fast, build_dir=Path("fake_build"),
+                                      work_dir=work, descriptor=d2, throttle_us=1242,
+                                      runner=fake_runner)
+    sc = ev["scenarios"]["autotest-axes"]
+    check(ev["all_bbl_matched"] and ev["all_acceptable"] and sc["j_improvement_pct"] > 0,
+          f"mocked SITL evaluate_candidate: {sc}")
+    check(len(sitl_seen) == 2 and sitl_seen[0][1] == "autotest-axes", "fake runner calls")
+    check(sitl_seen[0][3] == 1242 and sitl_seen[1][2] == 1900, "scenario framing")
+    check(cfgmod.default_config()["constraints"]["iterm_near_limit_max_frac"] == 0.005
+          and cfgmod.default_config()["pass"]["delta_improve"] == 0.02,
+          "SITL evaluator threshold drift")
+    check(sitl_eval.SITL_EVAL_VERSION == "pid_sitl_eval_v1.0", "SITL evaluator version")
+
     print(f"PID_TUNING_TEST checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
 

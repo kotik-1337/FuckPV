@@ -584,9 +584,10 @@ static void test_drone_control_switch(void) {
         "switch: embedded shipped profile loads without FS");
 }
 
-/* T-250: миграция старого fuckpv.calibration.v1 (switch_count=1, ARM на
- * button0) в runtime: настройки не теряются, additive auto-AUX добавляет оси
- * 4..7; приоритет web-источников WebHID > Gamepad. */
+/* T-250/T-006: миграция старого fuckpv.calibration.v1 (switch_count=1, ARM на
+ * button0) в runtime: настройки не теряются, additive auto-AUX добавляет
+ * свободные оси 5..7 (AUX1 занят явным ARM, ось 4 не перекрывает его);
+ * приоритет web-источников WebHID > Gamepad. */
 static void test_t250_auto_aux_migration_and_priority(void) {
     app_web_storage_state st;
     mem_io io;
@@ -644,19 +645,23 @@ static void test_t250_auto_aux_migration_and_priority(void) {
               strcmp(mig.name, "old-pocket") == 0 &&
               mig.failsafe_timeout_ms == before.failsafe_timeout_ms,
           "migrate: user calibration settings preserved");
+    /* T-006: AUX1 занят явным ARM (button0); auto-ось 4 не перекрывает его,
+     * свободные оси 5..7 добавлены -> AUX2..4; auto-кнопки не добавляются. */
+    check(mig.switch_count == 4u, "migrate: only free auto axes added");
     for (i = 4; i < 8; i++) {
         int present = 0;
         for (j = 0; j < (int)mig.switch_count; j++) {
             if (mig.switches[j].source == 0u && mig.switches[j].index == (uint8_t)i) {
                 present = 1;
+                check(i != 4, "migrate: axis 4 does not override explicit ARM AUX1");
                 check(mig.switches[j].aux_channel == (uint8_t)(i - 4),
-                      "migrate: axis maps to AUX1..4");
+                      "migrate: free axis maps to AUX2..4");
             }
         }
         if (present)
             found_axes++;
     }
-    check(found_axes == 4, "migrate: все оси 4..7 добавлены");
+    check(found_axes == 3, "migrate: оси 5..7 добавлены (AUX1 у явного ARM)");
     for (i = 0; i < (int)mig.switch_count; i++) {
         for (j = i + 1; j < (int)mig.switch_count; j++) {
             check(!(mig.switches[i].source == mig.switches[j].source &&

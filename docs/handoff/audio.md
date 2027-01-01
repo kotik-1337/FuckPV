@@ -723,3 +723,47 @@ desc) и затем второй `rt_audio_apply_desc()` — двойной desc
   random/потоков нет.
 - Осталось: ручное прослушивание/калибровка T-260 (при необходимости скорректировать
   HPF/пороги по §15.6); полный `ctest -LE slow` и CI на `main` после слияния волны.
+
+## 11. T-264: слышимый armed idle на всех 5 пресетах (2027-01-02)
+
+**Ветка:** `task/T-264-audio-idle` (worktree `C:\Temp\fpv-wt-T-264-audio-idle`, база `main` `9c50922`).
+**Зона:** `src/audio/as_voice.c`, `src/app/app_audio_output.c`, `tests/unit/test_audio_layers.c`,
+`tests/unit/test_app_audio_output.c`, этот файл, `audio_postfx.md`, `docs/perf/audio.md`.
+`include/mt_api/audio_synth.h`, UI/настройки, события/удары/ветер, HPF-коэффициенты T-263 не менялись.
+
+**Диагностика (BF SITL, throttle=1000, AUX1 ARM, 8 кГц, 2 с idle после калибровки):** все 5 пресетов
+армятся с `dshot=143`, `motor_cmd_applied≈0.05284`; реальные механические обороты и BPF (3·rpm/60):
+
+| Пресет | idle RPM | BPF, Гц | HPF@BPF (Medium 180), дБ | gate baseline → T-264 | RMS baseline → T-264 (Medium), дБ | Δ к 3" |
+|---|---:|---:|---:|---|---|---:|
+| 3" cinewhoop (4600KV 4S) | 3736 | 186.8 | −2.70 | 0.1141 → 0.1141 | −51.97* → −52.05 | 0 |
+| 5" freestyle (1750KV 6S) | 2222 | 111.1 | −8.97 | 0 → 0.1365 | −∞ → −51.43 | +0.62 |
+| 5" racing (1980KV 6S) | 2499 | 125.0 | −7.25 | 0 → 0.1299 | −∞ → −52.55 | −0.50 |
+| 7" long-range (1000KV 6S) | 1295 | 64.8 | −17.84 | 0 → 0.1762 | −∞ → −53.29 | −1.24 |
+| 7" racing (1500KV 6S) | 1889 | 94.5 | −11.52 | 0 → 0.1469 | −∞ → −53.70 | −1.65 |
+
+\* baseline 3" измерен с legacy `rpm_max=0→40000` (desktop до фикса); после фикса `rpm_max` реальный (`54096`).
+Причины: T-263 smoothstep 3000–6500 даёт **ровно 0** для 4 пресетов (idle 1295–2499 об/мин); BPF у них
+64.8–125 Гц, где Medium-HPF 180 Гц режет −7.25…−17.84 дБ (у 3" BPF 186.8 Гц — лишь −2.70 дБ). 3" слышен,
+потому что 3736>3000 (gate 0.114) и BPF около среза; слои motor/prop/шум гейтятся одинаково. Доля
+idle/rpm_max у всех пресетов 6.9–7.3% (`rpm_max = kv·cells·4.2·0.70`).
+
+**Решение (preset-aware idle floor, без изменения API/UI):** в `as_voice.c` при `0.01 < cmd ≤ 0.12`
+и `rpm>0` считается оценка idle `norm = rpm/rpm_max` (рампа 0.85·0.0715 → 0.0715, smoothstep; ниже
+0.85·idle — 0, 0/дизарм — 0). Floor: `0.114 · (ref_mag/mag(BPF, hpf_hz))^(1/4)`, где HPF-магнитуда
+2-го порядка Q=0.7071 на частоте профиля (`Low 120/Medium 180/High 210`), `ref` — на 186.8 Гц; берётся
+`max(T-263 smoothstep, idle_gate)`. Корень 4-й степени выбран по измерениям: полная компенсация
+переусиливала гармоники/шум (+5.3 дБ 5F, +10.0 дБ 7LR), корень даёт −1.65…+0.62 дБ относительно 3".
+Desktop `app_audio_output.c` теперь передаёт реальный `rpm_max` пресета (та же формула, что web уже
+использовал; раньше было `0→40000`); fallback без пресета — 40000/30870 по контракту. Hover/высокие
+обороты (`cmd>0.12`) идут по неизменённому T-263-пути; низкие обороты ниже 0.85·idle и 0 об/мин тихи;
+события/удары/ветер и impact-моды не затронуты.
+
+**Тесты/проверки:** `test_t264_armed_idle` в `test_audio_layers.c` — все 5 пресетов: `gate>0.05`,
+`RMS>5e-4`, `E150_4k > 4·E20_120`, уровень ±3 дБ от 3" (факт −1.65…+0.62), 0/дизарм и 0.7·idle тихи,
+бит-в-бит детерминизм; T-263 HPF/gate-тесты не менялись и проходят. `test_audio_layers` OK (580 checks),
+`test_app_audio_output` OK (223 checks, ожидание `rpm_max` обновлено с 0 на 30870 fallback). WASM-сборка
+и audio-тесты (включая app/web audio) — PASS; `check_flags` windows 144/wasm 143 OK, `check_mojibake`
+OK, `git diff --check` чисто, `llvm-nm -u audio_synth.lib` без libm/malloc/time/random (только `mt_*`,
+CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прослушивание T-260; полный `ctest -LE slow`
+не запускался в этой сессии.

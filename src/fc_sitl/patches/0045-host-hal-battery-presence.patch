@@ -1,0 +1,54 @@
+diff --git a/src/main/sensors/voltage.c b/src/main/sensors/voltage.c
+--- a/src/main/sensors/voltage.c
++++ b/src/main/sensors/voltage.c
+@@ -396,5 +396,13 @@
+ // voltage is stable when it was within VOLTAGE_STABLE_MAX_DELTA for 10 update periods
+ bool voltageIsStable(voltageMeter_t* vm)
+ {
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    /* T-003-pid-fix: host-HAL SITL подаёт точное напряжение батареи каждый тик
++     * (патч 0006); окно стабилизации ~1 с не нужно. Иначе быстрый ARM после
++     * fc_reset оставляет batteryCellCount=0 и токовый метр сбрасывается весь
++     * полёт (OSD STATS MAX CURRENT 0A). */
++    return vm->displayFiltered != 0u;
++#else
+     return __builtin_popcount(vm->voltageStableBits & (BIT(VOLTAGE_STABLE_BITS_TOTAL + 1) - 1)) >= VOLTAGE_STABLE_BITS_THRESHOLD;
+-}
++#endif
++}
+diff --git a/src/main/fc/tasks.c b/src/main/fc/tasks.c
+--- a/src/main/fc/tasks.c
++++ b/src/main/fc/tasks.c
+@@ -150,10 +150,17 @@
+ 
+ static void taskBatteryAlerts(timeUs_t currentTimeUs)
+ {
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    /* T-003-pid-fix: в SITL батарея всегда подключена (напряжение из host);
++     * presence обновляется и на ARMED, чтобы быстрый ARM/re-arm после fc_reset
++     * не оставлял batteryCellCount=0 до самого дизарма. */
++    batteryUpdatePresence();
++#else
+     if (!ARMING_FLAG(ARMED)) {
+         // the battery *might* fall out in flight, but if that happens the FC will likely be off too unless the user has battery backup.
+         batteryUpdatePresence();
+     }
++#endif
+     batteryUpdateStates(currentTimeUs);
+     batteryUpdateAlarms();
+ }
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -1764,6 +1764,11 @@
+         featureEnableImmediate(FEATURE_AIRMODE);
+     }
+     useDshotTelemetry = (motorConfig()->dev.useDshotTelemetry != 0u) ? true : false;
++    /* T-003-pid-fix: точное число банок из пресета — presence/детект батареи
++     * не зависит от 1-с окна стабилизации и просадки напряжения в полёте. */
++    if (cfg->cell_count >= 1u && cfg->cell_count <= 6u) {
++        batteryConfigMutable()->forceBatteryCellCount = cfg->cell_count;
++    }
+     batteryInit();
+ 
+     mixerInit(mixerConfig()->mixerMode);

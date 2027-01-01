@@ -204,3 +204,118 @@ garage/unseen конфигураций нужны:
   свежая батарея, полный provenance, `manifest.json`), прогон `analyze` на кандидате и unseen/garage,
   `docs/acceptance/T-225-pid-final.md`. Запрос логов — `docs/acceptance/T-224-pid-tuning/t225-log-request.md`.
   Для 5R нужна доработка/замена offline-оценщика (отдельная задача T-223) или реальный BF SITL/re-fly.
+
+## T-225-pid-fix — новые логи, исправления алгоритма v2.2 и кандидаты (2027-01-01)
+
+**Задача:** T-225-pid-fix (локальный ID ветки `task/T-225-pid-fix-log-tuning`, база `pid-fix` `bc55483`),
+worktree `C:\Temp\fpv-wt-pid-T225`. **Зона:** `tools/pid_tuning/*`, `tools/pid_tune.py`,
+`tests/tooling/test_pid_tuning.py`, `docs/acceptance/T-225-pid-fix*`, handoff/perf. Полётный C-код,
+пресеты, golden/MSP-фикстуры не менялись.
+
+- **Логи:** сборка `270101-112224-main` (`git_commit=01802dea1bbe`): 11 протокольных папок → 15
+  сегментов (5 папок с `flight_2.*`), `not_in_protocol` 18 папок → 23 сегмента. Мета без
+  `role`/`profile_version`/`build_sha256`/`manifest.json`; baseline θ0 подтверждён BBL-заголовками
+  (совпадение с T-224 round4 и текущими `fc_parity.c`/`fc_parity_bf_defaults.h`), `git diff` между
+  `01802dea1bbe` и `bc55483` по профилям/пресетам/tooling пуст. Роли: детерминированно по
+  длительности armed (validation — самый длинный сегмент, holdout — второй, train — остаток),
+  зафиксированы в `docs/acceptance/T-225-pid-fix/log_inventory.json`.
+- **Исправленные дефекты (v2.2: detectors/plant/evaluator/logio):**
+  - `logio`: setpoint BBL `/10^high_res` и знаки `gyro_sign`; multi-block — общая абсолютная шкала
+    времени без двойного сдвига и с сохранением разрывов; выравнивание BBL↔CSV по корреляции
+    |gyro| (на реальных логах `bbl_csv_offset_s=0.121`), gap-aware интерполяция (NaN в разрывах,
+    строки с NaN setpoint исключаются); моторы BBL `(pwm-1000)/1000` (idle 1070→0.07);
+    multi-segment (`<folder>-sN`), `roles.json`/per-segment meta/end_reason, извлечение профиля из
+    BBL-заголовка и сверка с θ0.
+  - `metrics`/`plant`: просадка АКБ по `OCV(SoC)·S − vbat` с fallback на максимум сессии;
+    `r_dynamic_ohm` и cross-check по `ibat_p99`; NaN/пустые PID-строки и PSD quiet-окна;
+    `sag_reference` в combine.
+  - `evaluator`: микшер BF 4.5.1 с airmode scaling/throttle shift/clamp и проекцией моторов на оси
+    (прежний `headroom=2·min(thr,1−thr)` давал нулевой авторитет на 0/100 % газа); субшаги на
+    `tick_rate_hz` (8 кГц); лимит тока `i_limit_burst`; windup `iterm_windup_pct`, yaw-I ×2.5,
+    TPA по breakpoint/low-rate, anti-gravity (gain/p_gain/cutoff), D_MIN-модуляция.
+  - `pipeline`: активное armed-окно сценария (не первые 6 с); дефициты по validation (fallback
+    train); authority по p99.5 производной setpoint; `_fails_acceptable` для baseline с уже
+    проваленным hard-constraint (без ослабления порогов/PASS); coarse-at-bound + fine поиск в
+    бюджете ≤40 (границы от θ0); провенанс/роли в отчёте.
+- **Результаты (`docs/acceptance/T-225-pid-fix.md`, `summary.json`, `reports/`, `candidates/`,
+  `deltas.md`):** все 5 дронов прогнаны baseline + full; `model_log_mismatch=[]`,
+  `profile_header_check.matched=true`, descriptor-конфликтов нет, P0/P1/P5 PASS. Вердикты —
+  `inconclusive`: 3" `j_improvement_insufficient` (J 6.90→6.829); 5F `holdout_j_worse`,
+  `j_improvement_insufficient` (6.90→6.811); 7LR `hard_constraints_failed` (holdout
+  `H9_rebound_growth`), `holdout_j_worse` (7.60→7.412); 5R `holdout_j_worse` (7.60→7.077);
+  7R `hard_constraints_failed` (holdout `H8_peak_growth`), `holdout_j_worse`,
+  `j_improvement_insufficient` (6.90→6.801). Кандидаты сохранены как unconfirmed;
+  интеграция профилей — T-002-pid-fix, подтверждение — re-fly/новые логи.
+- **`not_in_protocol`:** 23 сегмента использованы только для диагностики симптомов (высокие
+  step OS 27–52 %, rebound 9–35 %, top_sat_high 0.74–0.99, overflow 169–1625 строк на дрон,
+  пик 5R 17.6 Гц), в baseline-роли не смешивались (`not_in_protocol.json`).
+- **Ток/дизарм (для T-003-pid-fix):** в 38 CSV-сегментах нет строк с `ibat==0` и сессий с
+  max current 0; в 22 сегментах после дизарма `ibat` остаётся ненулевым (заморожена), 15 сегментов
+  заканчиваются без disarm-строки (`armed=1`).
+- **Проверки:** `python tests/tooling/test_pid_tuning.py --repo-root . --tool tools/pid_tune.py
+  --workdir <tmp>` — 163/0; `check_mojibake.py` и `git diff --check` OK; детерминизм JSON при
+  `PYTHONHASHSEED=1/987` совпал (`7fc780d1…` на `analyze --search none`, 3"); сырые логи не в git.
+  C-код не менялся, сборка/ctest не требовались.
+- **Открыто:** подтверждение кандидатов re-fly (≥3 сессии на дрон) и T-225-pid-final; калибровка
+  offline-модели/мульти-оконная validation для устранения `holdout_j_worse` и hard-fail; полный
+  провенанс meta (`role`, `profile_version`, `build_sha256`, `manifest.json`); T-003-pid-fix по
+  телеметрии после дизарма.
+
+## T-005-pid-fix (pass 2, 2027-01-01) — модель v2.3, multi-window, калибровка по train
+
+**Ветка:** `task/T-005-pid-fix-tuning-pass2` (worktree `C:\Temp\fpv-wt-pid-T005`, база `pid-fix`
+`21e7b51`). **Отчёт:** `docs/acceptance/T-005-pid-fix.md`; артефакты:
+`docs/acceptance/T-005-pid-fix/{summary.json,deltas.json,deltas.md,candidates/,reports/}`,
+кандидаты также в `docs/acceptance/T-225-pid-fix/candidates_pass2/`.
+
+- **Модель/оценщик v2.3** (`pid_detectors_v2.3`, `pid_plant_v2.3`, `pid_offline_model_v2.3`,
+  `pid_logio_v2.2`):
+  - `evaluator.py`: калиброванные дефолты (`plant_alpha_scale=0.55`, `rate_damping_s=0.90`,
+    `noise_dps=0.07`, `dterm_gain=0.00040`, `feedforward_gain=0.049`); динамические gyro/dterm
+    LPF1 + вторые ступени LPF2; BF-формула dynamic cutoff; D_MIN после LPF2; `iterm_relax`
+    (RP/RPY/R/P/Y, cutoff, SETPOINT/GYRO); FF-сглаживание по `ff_smooth_pct`; калибруемый
+    `current_i_full_a`; `evaluate_profile_multi()` для списка окон с агрегацией `combine_metrics`.
+  - `pipeline.py`: детерминированный выбор до 3 непересекающихся активных окон
+    (`_pick_scenario_windows`, `scenario_windows=3`), multi-window для поиска, holdout,
+    обобщения и A/B (`_eval_profile`); `_calibrate_evaluator` по **train-only** логам
+    (current proxy p90 `ibat/mean_motor²`; регрессии `pid_d`/`pid_f`, fallback при недостатке
+    возбуждения); `calibration` и `validation_windows` в отчёте; `physically_limited` только без
+    hard-fail/mismatch/конфликтов; cfg deepcopy.
+  - `config.py`: `scenario_windows=3`, `current_i_full_a=0` (калибруется), `iterm_relax_rate_dps=150`,
+    `ff_smooth_tau_s=0.004`.
+- **Результаты 5 дронов (pass 2):** все **inconclusive** (P0/P1/P5 PASS, `model_log_mismatch=[]`,
+  `profile_header_check.matched=true`): 3" `j_improvement_insufficient` (J 7.60→7.489, −1.46 %,
+  holdout J 7.54, val/hold fails нет); 5F `hard_constraints_failed` (holdout `H8_peak_growth`
+  43.44→46.79) + `j_improvement_insufficient` (6.90→6.848); 7LR `hard_constraints_failed`
+  (holdout `H2_iterm_near_limit` 0.213; offline baseline holdout 0.228) + `j_improvement_insufficient`
+  (7.411→7.319); 5R `hard_constraints_failed` (holdout `H8_peak_growth` 229.68→243.90),
+  `holdout_j_worse` (7.60→7.92), `j_improvement_insufficient` (6.90→6.763, −1.98 %); 7R
+  `hard_constraints_failed` (holdout `H8_peak_growth` 241.97→248.72), `holdout_j_worse`
+  (6.90→14.01, артефакт нормировки pidsum), `j_improvement_insufficient` (7.60→7.507).
+  Пороги PASS не менялись, holdout в поиске/калибровке не использовался.
+- **5R A-001:** `yaw_lpf_hz` baseline/кандидат 160.0 (не меняется); кандидат меняет yaw
+  P2 56→64.4, D2 58→49.3, FF2 116→133.4, I2 14→12.6. Порог `r5_step_yaw_0.4` settle вернуть к
+  **560 мс** и проверить parity/re-fly в T-002-pid-fix; offline-совместимость не подтверждена.
+- **Проверки:** `tests/tooling/test_pid_tuning.py` → **178 checks, 0 fails** (добавлены v2.3
+  multi-window/калибровка/iterm_relax тесты; CLI JSON детерминизм при `PYTHONHASHSEED=1/987`
+  входит в набор); `scripts/check_mojibake.py --root .` OK; `git diff --check` OK. Сырые логи не
+  коммитились; C-код/`fc_parity`/пресеты не менялись.
+- **Открыто:** для PASS нужны устранение артефактов offline-модели (ложные PSD-пики/`iterm_near`
+  на holdout), робастная оптимизация по окнам/train и/или реальный BF SITL/re-fly; бюджет 40
+  оценок исчерпан; 3"/5R близки к порогу 2 %; интеграция кандидатов и A-001 — T-002-pid-fix.
+
+## T-007-pid-fix (pass 3, 2027-01-01) — model v2.4, SITL re-fly
+
+- **Ветка:** `task/T-007-pid-fix-tuning-pass3` (worktree `C:\Temp\fpv-wt-pid-T007`), база `f542a56` (T-005 merged); коммит `c520b4d` — `pid_offline_model_v2.4`, train-калибровка `iterm_scale` (3" 0.080475, 5F 0.095471, 7LR 0.04859, 5R 0.059688, 7R 0.076121), нормировка J при нулевом baseline для `iterm_near_frac`/`pidsum_near_frac` по hard-limit; тесты 182/0.
+- **Offline pass 3:** все `inconclusive`/`physically_limited`: 3" J 7.6→7.418 (+2.39 %, P3 PASS) но holdout `H9_tracking_corr` 0.90934→0.892626; 5F J 6.9→6.847 (+0.77 %), holdout `H8_peak_growth` 41.225→41.852, holdout J 6.900→6.914; 7LR J 7.375→7.313 (+0.84 %), constraints/holdout pass, holdout J 7.600→7.198, `physically_limited`; 5R J 6.9→6.886 (+0.20 %), holdout J 7.600→7.665, P5 fail `prop_plus5_c_rate_minus10`; 7R J 7.6→7.571 (+0.38 %), holdout H9 corr/rebound + J 6.900→7.040. Отчёт `docs/acceptance/T-007-pid-fix.md`; артефакты `docs/acceptance/T-007-pid-fix/{summary.json,deltas.json,deltas.md,candidates/,reports/,sitl_results*.json}`.
+- **SITL re-fly:** временная копия сборки `01802dea1bbe`, control v1 с integer PID, `mt_app --autotest` axes/acro для baseline/candidate 5 дронов. Кандидаты v2.4 и T-005 **не подтверждены**: 3" профиль отклонён (`d_min > D`); 5F acro J −90 %, 7LR acro J −25.7 %, 5R acro H9 rebound, 7R acro H1/H9 и др. Сырые логи/сборка не в git.
+- **Открыто:** не устранены автоколебания offline-модели (ложные PSD-пики, не шум); нужны доработка модели привода/фильтров, робастный поиск, исправление округления control-профиля и повторный SITL до PASS; A-001 (5R 560 мс) — parity в T-002.
+
+## T-008-pid-fix (pass 4, 2027-01-02) — SITL-поиск на race_ring
+
+- **Ветка:** `task/T-008-pid-fix-tuning-pass4` (worktree `C:\Temp\fpv-wt-pid-T008`), PR #304, база `pid-fix` `944a25e`; SITL-оценщик — коммит `aed3a00` (`tools/pid_tuning/sitl_eval.py`, `pid_sitl_eval_v1.0`, `SITL_EVAL_VERSION`, BBL-сверка, clean temp `--data-dir`, `evaluate_candidate`).
+- **Сценарии:** `levels/race_ring/race_ring.mtlvl`, `autotest-axes` 1900 / `autotest-acro` 3000; газы 3"=1300, 5F=1240, 5R=1160, 7LR=1200; 7R clean 1020 + holdout axes 1160. Реальные BF SITL-прогоны build `01802dea1bbe`, все BBL matched; сырые логи/build не в git.
+- **Допустимые SITL-кандидаты (без новых/выросших hard-fail):** 3" `tpa_up2_dterm_down7p5` (TPA +2, dterm LPF −7.5%) axes J +0.2267%, acro +7.3669%, `acceptable=True` (axes унаследованный H2 улучшен); альтернатива `tpa_up2_dterm_down10` +0.3010%/+0.3857%; 5F `i_down15_tpa_up1` (I −15%, TPA +1) axes +0.0045%, acro +16.8708%, `acceptable=True` (axes H2, acro clean); 5R `tpa_up2_dterm_down10` axes +1.2814%, acro +2.5499%; 7LR `i_down1` (I −1%) axes +4.5477%, acro +13.0834%; 7R допустимого нет (84 конфигурации/226 сценарных прогонов, блокеры H1/H2/H3/H8/H9; holdout-кандидаты без допустимого на clean).
+- **Ограничение:** полного PASS с нулём hard-fail нет из-за унаследованных baseline `H2_iterm_near_limit`/`H3`; пороги не ослаблялись, `acceptable=True` — допуск `_fails_acceptable`. Кандидаты — основа для T-002-pid-fix с обязательным сравнением/parity; A-001 (5R 560 мс) проверять в T-002. `src/fc_sitl/fc_parity*`, `presets/*`, golden/MSP, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, `main`/`pid-fix` не менялись.
+- **Артефакты:** `docs/acceptance/T-008-pid-fix.md`, `docs/acceptance/T-008-pid-fix/{summary.json,sitl_results.json,deltas.json,deltas.md,candidates/<drone>.json}` (кандидаты — полный flat offline-профиль в формате T-007; 7R — baseline с пометкой `unconfirmed/no acceptable`).
+- **Проверки:** `test_pid_tuning.py` 195/0, `check_mojibake.py` OK, `git diff --check` OK.

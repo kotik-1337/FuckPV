@@ -419,41 +419,41 @@ static void test_class_profiles(void) {
     CHECK(p3.rate[0] == 60.0f && p3.rate[2] == 62.0f && p3.pid_p[0] == 45.0f &&
               p3.pid_p[2] == 74.0f && p3.pid_i[0] == 60.0f && p3.pid_i[2] == 14.0f &&
               p3.pid_d[2] == 60.0f && p3.pid_d[0] == 64.0f && p3.yaw_lpf_hz == 180.0f &&
-              p3.pid_ff[1] == 86.0f && p3.d_min[1] == 58.0f && p3.tpa_rate_pct == 28.0f &&
-              p3.dterm_lpf_max_hz == 150.0f && p3.iterm_relax_cutoff_hz == 16.0f &&
+              p3.pid_ff[1] == 86.0f && p3.d_min[1] == 58.0f && p3.tpa_rate_pct == 30.0f &&
+              p3.dterm_lpf_max_hz == 139.0f && p3.iterm_relax_cutoff_hz == 16.0f &&
               p3.pid_sum_limit_yaw == 450.0f &&
               p3.feedforward_smooth_pct == 42.0f &&
               p3.feedforward_jitter == 6.0f && p3.feedforward_boost == 1.0f &&
               p3.anti_gravity_gain == 36.0f && p3.anti_gravity_p_gain == 36.0f &&
               p3.throttle_boost_pct == 1.0f,
-          "T-212 round4 3in expected PID/rates/FF/D_MIN/TPA/filters");
+          "T-008 3in expected PID/rates/FF/D_MIN/TPA30/dterm139/filters");
     CHECK(p7.rate[0] == 55.0f && p7.rate[2] == 65.0f && p7.pid_p[2] == 78.0f &&
               p7.pid_d[0] == 48.0f && p7.pid_d[1] == 52.0f && p7.pid_d[2] == 54.0f &&
-              p7.yaw_lpf_hz == 170.0f && p7.pid_i[0] == 90.0f && p7.pid_i[2] == 18.0f &&
+              p7.yaw_lpf_hz == 170.0f && p7.pid_i[0] == 89.0f && p7.pid_i[2] == 17.0f &&
               p7.pid_ff[0] == 130.0f && p7.pid_ff[2] == 136.0f &&
               p7.d_min[1] == 42.0f && p7.tpa_rate_pct == 32.0f &&
               p7.gyro_lpf_max_hz == 400.0f && p7.dterm_lpf_max_hz == 140.0f &&
               p7.iterm_relax_cutoff_hz == 20.0f && p7.pid_sum_limit_yaw == 450.0f &&
               p7.feedforward_boost == 10.0f &&
               p7.anti_gravity_gain == 65.0f && p7.anti_gravity_p_gain == 65.0f,
-          "T-212 round4 7in baseline expected PID/rates/FF/D_MIN/TPA/filters");
+          "T-008 7in baseline expected PID(I89/94/17)/rates/FF/D_MIN/TPA/filters");
     CHECK(p5.rate[0] == 67.0f && p5.rate[2] == 70.0f && p5.pid_p[0] == 36.0f &&
-              p5.pid_p[2] == 58.0f && p5.pid_i[0] == 66.0f && p5.pid_i[2] == 16.0f &&
+              p5.pid_p[2] == 58.0f && p5.pid_i[0] == 56.0f && p5.pid_i[2] == 16.0f &&
               p5.pid_d[0] == 50.0f && p5.pid_d[2] == 54.0f && p5.yaw_lpf_hz == 160.0f &&
               p5.pid_ff[0] == 104.0f && p5.pid_ff[2] == 120.0f &&
-              p5.d_min[0] == 42.0f && p5.tpa_rate_pct == 24.0f &&
+              p5.d_min[0] == 42.0f && p5.tpa_rate_pct == 25.0f &&
               p5.dterm_lpf_max_hz == 150.0f && p5.iterm_relax_cutoff_hz == 16.0f &&
               p5.pid_sum_limit_yaw == 450.0f &&
               p5.feedforward_smooth_pct == 32.0f &&
               p5.feedforward_jitter == 8.0f && p5.feedforward_boost == 6.0f &&
               p5.anti_gravity_gain == 60.0f && p5.anti_gravity_p_gain == 60.0f &&
               p5.throttle_boost_pct == 2.0f,
-          "T-212 round4 5in baseline profile (yawrate70, P36/38/58, I66/70/16, D50/56/54, D_MIN42/46, TPA24, FF32/8/6, AG60/60, TB2)");
+          "T-008 5in baseline profile (yawrate70, P36/38/58, I56/60/16, D50/56/54, D_MIN42/46, TPA25, FF32/8/6, AG60/60, TB2)");
     CHECK(pun.rate[0] == p5.rate[0] && pun.pid_p[0] == p5.pid_p[0] &&
               pun.pid_i[2] == p5.pid_i[2] && pun.pid_ff[0] == p5.pid_ff[0],
           "T-191 unknown craft_name equals 5in baseline");
     CHECK(p3.rate[0] != p5.rate[0] && p7.rate[0] != p5.rate[0] &&
-              p3.pid_i[2] != p5.pid_i[2] && p7.pid_p[2] != p5.pid_p[2] &&
+              p3.pid_i[0] != p5.pid_i[0] && p7.pid_p[2] != p5.pid_p[2] &&
               p3.dterm_lpf_min_hz != p5.dterm_lpf_min_hz &&
               p7.gyro_lpf_max_hz != p5.gyro_lpf_max_hz,
           "T-191 classes 3/5/7 give different profiles");

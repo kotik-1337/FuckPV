@@ -1,0 +1,61 @@
+{
+  "anti_gravity_cutoff_hz": 5.0,
+  "anti_gravity_gain": 63.25,
+  "anti_gravity_p_gain": 55.0,
+  "d_min": [
+    48.0,
+    52.0,
+    0.0
+  ],
+  "d_min_advance": 20.0,
+  "d_min_gain": 37.0,
+  "dterm_lpf1_dyn_expo": 5.0,
+  "dterm_lpf1_max_hz": 142.5,
+  "dterm_lpf1_min_hz": 75.0,
+  "dterm_lpf2_static_hz": 150.0,
+  "ff_boost_pct": 4.0,
+  "ff_jitter_pct": 8.0,
+  "ff_max_rate_limit": 90.0,
+  "ff_smooth_pct": 32.0,
+  "gyro_lpf1_dyn_expo": 5.0,
+  "gyro_lpf1_max_hz": 500.0,
+  "gyro_lpf1_min_hz": 250.0,
+  "gyro_lpf2_static_hz": 500.0,
+  "iterm_limit": 400.0,
+  "iterm_relax": "RP",
+  "iterm_relax_cutoff_hz": 16.0,
+  "iterm_relax_type": "SETPOINT",
+  "iterm_windup_pct": 85.0,
+  "motor_idle": 0.07,
+  "motor_range": 0.93,
+  "pid_d": [
+    56.0,
+    62.0,
+    58.0
+  ],
+  "pid_ff": [
+    100.0,
+    104.0,
+    116.0
+  ],
+  "pid_i": [
+    62.0,
+    66.0,
+    12.6
+  ],
+  "pid_p": [
+    39.1,
+    36.0,
+    56.0
+  ],
+  "pid_sum_limit": 500.0,
+  "pid_sum_limit_yaw": 450.0,
+  "profile_version": "t212-round4-fc_parity",
+  "rate_limit_dps": 1998.0,
+  "tpa_breakpoint_us": 1350.0,
+  "tpa_low_breakpoint_us": 1050.0,
+  "tpa_low_rate_pct": 20.0,
+  "tpa_mode": "D",
+  "tpa_rate_pct": 22.0,
+  "yaw_lpf_hz": 160.0
+}

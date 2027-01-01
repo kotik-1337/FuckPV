@@ -508,3 +508,22 @@ T-132 пересмотрен PO в T-133 до 3.6 рад/с (только пор
   `check_deps` (14), `check_flags` (32 CR / 141 BF), `check_symbols` (9/77 723 CR,
   10/146 249 BF), `check_mojibake` (706), `py_compile`, `git diff --check` PASS.
   CI в GitHub не проверялся по указанию PO (один прогон после T-144/T-145/T-135).
+
+## T-002-pid-fix (2027-01-02): профили T-008 + A-001 (5R yaw 560 мс)
+
+- Изменены только значения профилей (`fc_parity.c`, `fc_parity_bf_defaults.h`,
+  `presets/control/*.json`); горячий путь `fc_step` и бюджеты не менялись (≤60 мкс/тик).
+  `flight_control_parity` full — 105/492, 0 fail; `r5_step_yaw_0.4` settle 544.1 мс
+  (overshoot 20.7%, rms 0.0234), `r5_yaw_high_1.0` settle 685.8 мс; `flight_control_e2e` 226/0.
+- Golden `hover_bf` перегенерирован по `docs/perf/mt_sim.md` (две генерации replay
+  байт-в-байт, SHA-256 `E027B676C4AE7F25B71329A398C64D1F258F7AEFD51BCB16F35A0A24BA99195D`;
+  три replay бит-в-бит): финальный хеш `0xc7e1ac953d75071a` → **`0xa5c2d82a9f9f8518`**;
+  golden 4801 хеш, SHA-256 `4E6C7EFB7EE226681882F6B8CFC08C881CA627C0D08B413CBDE88364C0834F41`,
+  `platform=windows-gcc-local`, `replay_crc32=0xe7b28a59`; `run_determinism` → OK (4801 hashes),
+  `det_hover_bf` PASS.
+- MSP-фикстура: транскрипт 3121 Б, `diff all` 2073 Б, LF SHA-256
+  `4C81F8F730482E52B97434A4AC60F5A6310C51E897978E888A10745C9B1EEFAE`; отличия только
+  `i_pitch`/`i_roll`/`tpa_rate` профиля 5F.
+- Гейты: `ctest -LE slow` 99/99 PASS (`mt_app_gl_smoke` SKIP), `ctest -L slow` 3/3 PASS;
+  `check_deps`/`check_flags` (144 clang-cl)/`check_symbols` (10/154365)/`check_mojibake`
+  (1070)/`git diff --check` OK.

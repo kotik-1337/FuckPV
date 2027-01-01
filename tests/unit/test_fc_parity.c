@@ -36,8 +36,8 @@ static void test_defaults(void) {
      * демпфировании yaw 2 1/с обеспечивает устойчивое слежение до 670 dps. */
     CHECK(p.pid_p[0] == 36.0f && p.pid_p[1] == 38.0f && p.pid_p[2] == 58.0f,
           "pid P defaults all axes (T-212 round4 5in)");
-    CHECK(p.pid_i[0] == 66.0f && p.pid_i[1] == 70.0f && p.pid_i[2] == 16.0f,
-          "pid I defaults all axes (T-212 round4 5in)");
+    CHECK(p.pid_i[0] == 56.0f && p.pid_i[1] == 60.0f && p.pid_i[2] == 16.0f,
+          "pid I defaults all axes (T-008 5F i_down15: 56/60/16, yaw I retained)");
     CHECK(p.pid_d[0] == 50.0f && p.pid_d[1] == 56.0f && p.pid_d[2] == 54.0f,
           "pid D defaults all axes (T-212 round4 5in)");
     CHECK(p.pid_ff[0] == 104.0f && p.pid_ff[1] == 108.0f && p.pid_ff[2] == 120.0f,
@@ -183,8 +183,8 @@ static void test_default_matrix(void) {
     }
     CHECK(p.pid_p[0] == 36.0f && p.pid_p[1] == 38.0f && p.pid_p[2] == 58.0f,
           "matrix: PID P 36/38/58 (T-212 round4)");
-    CHECK(p.pid_i[0] == 66.0f && p.pid_i[1] == 70.0f && p.pid_i[2] == 16.0f,
-          "matrix: PID I 66/70/16 (T-212 round4)");
+    CHECK(p.pid_i[0] == 56.0f && p.pid_i[1] == 60.0f && p.pid_i[2] == 16.0f,
+          "matrix: PID I 56/60/16 (T-008 5F i_down15, yaw I retained)");
     CHECK(p.pid_d[0] == 50.0f && p.pid_d[1] == 56.0f && p.pid_d[2] == 54.0f,
           "matrix: PID D 50/56/54 (T-212 round4)");
     CHECK(p.pid_ff[0] == 104.0f && p.pid_ff[1] == 108.0f && p.pid_ff[2] == 120.0f,
@@ -196,8 +196,8 @@ static void test_default_matrix(void) {
     CHECK(p.iterm_relax_cutoff_hz == 16.0f,
           "matrix: iterm_relax_cutoff 16 Hz (T-212 round2 parity-safe)");
     CHECK(p.tpa_mode == 0u, "matrix: tpa_mode D (ADR encoding)");
-    CHECK(p.tpa_rate_pct == 24.0f && p.tpa_breakpoint_us == 1350.0f,
-          "matrix: TPA 24% @1350 (T-212 round4)");
+    CHECK(p.tpa_rate_pct == 25.0f && p.tpa_breakpoint_us == 1350.0f,
+          "matrix: TPA 25% @1350 (T-008 5F tpa_up1)");
     CHECK(p.tpa_low_rate_pct == 20.0f && p.tpa_low_breakpoint_us == 1050.0f &&
               p.tpa_low_always == 0u,
           "matrix: TPA low 20% @1050, fade");
@@ -493,9 +493,10 @@ static void test_t191_class_profiles(void) {
     CHECK(fc_parity_validate(&p3, err, sizeof(err)) == 0, "T-191 3in profile valid");
     CHECK(fc_parity_validate(&p7, err, sizeof(err)) == 0, "T-191 7in profile valid");
 
-    /* 3": T-212 round4: rates 60/60/62, P 45/48/74, I 60/64/14, D 64/70/60,
-     * D_MIN 54/58/0, FF 82/86/108, TPA 28%, AG 36/36, yaw LPF 180,
-     * gyro 250/500/500, D-term 80/150/150, FF smooth 42 / jitter 6 / boost 1, relax 16. */
+    /* 3": T-212 round4 + T-008 (tpa_up2_dterm_down7p5): rates 60/60/62,
+     * P 45/48/74, I 60/64/14, D 64/70/60, D_MIN 54/58/0, FF 82/86/108,
+     * TPA 30%, AG 36/36, yaw LPF 180, gyro 250/500/500, D-term 80/139/150,
+     * FF smooth 42 / jitter 6 / boost 1, relax 16. */
     CHECK(p3.rate[0] == 60.0f && p3.rate[1] == 60.0f && p3.rate[2] == 62.0f &&
               p3.rc_rate[0] == 7.0f && p3.rate_limit[0] == 1998.0f,
           "T-212 phys 3in rates 7/60/7/62, limit 1998");
@@ -510,13 +511,13 @@ static void test_t191_class_profiles(void) {
               p3.pid_ff[0] == 82.0f && p3.pid_ff[1] == 86.0f && p3.pid_ff[2] == 108.0f &&
               p3.d_min[0] == 54.0f && p3.d_min[1] == 58.0f && p3.d_min[2] == 0.0f,
           "T-212 round4 3in PID/FF/D_MIN");
-    CHECK(p3.tpa_rate_pct == 28.0f && p3.tpa_breakpoint_us == 1350.0f &&
+    CHECK(p3.tpa_rate_pct == 30.0f && p3.tpa_breakpoint_us == 1350.0f &&
               p3.yaw_lpf_hz == 180.0f && p3.gyro_lpf_min_hz == 250.0f &&
               p3.gyro_lpf_max_hz == 500.0f && p3.gyro_lpf2_hz == 500.0f &&
-              p3.dterm_lpf_min_hz == 80.0f && p3.dterm_lpf_max_hz == 150.0f &&
+              p3.dterm_lpf_min_hz == 80.0f && p3.dterm_lpf_max_hz == 139.0f &&
               p3.dterm_lpf2_hz == 150.0f && p3.iterm_relax_cutoff_hz == 16.0f &&
               p3.anti_gravity_gain == 36.0f && p3.anti_gravity_p_gain == 36.0f,
-          "T-212 round4 3in TPA/yaw/gyro/D-term/iterm_relax/AG");
+          "T-008 3in TPA30/dterm139/yaw/gyro/iterm_relax/AG");
     CHECK(p3.feedforward_smooth_pct == 42.0f && p3.feedforward_jitter == 6.0f &&
               p3.feedforward_boost == 1.0f && p3.feedforward_max_rate_pct == 90.0f &&
               p3.throttle_boost_pct == 1.0f,
@@ -524,9 +525,10 @@ static void test_t191_class_profiles(void) {
     CHECK(p3.pid_sum_limit == 500.0f && p3.pid_sum_limit_yaw == 450.0f,
           "T-212 phys 3in pidSum limits 500/450");
 
-    /* 7": T-212 round4 baseline (7LR): rates 55/55/65, P 50/52/78, I 90/95/18,
-     * D 48/52/54, FF 130/135/136, D_MIN 37/42/0, TPA 32%/1350, AG 65/65,
-     * yaw LPF 170, gyro 200/400/400, D-term 70/140/140, FF 30/8/10, relax 20. */
+    /* 7": T-212 round4 + T-008 i_down1 (7LR): rates 55/55/65, P 50/52/78,
+     * I 89/94/17, D 48/52/54, FF 130/135/136, D_MIN 37/42/0, TPA 32%/1350,
+     * AG 65/65, yaw LPF 170, gyro 200/400/400, D-term 70/140/140,
+     * FF 30/8/10, relax 20. */
     CHECK(p7.rate[0] == 55.0f && p7.rate[1] == 55.0f && p7.rate[2] == 65.0f &&
               p7.rc_rate[0] == 7.0f && p7.rate_limit[0] == 1998.0f,
           "T-212 phys 7in rates 7/55/7/65, limit 1998");
@@ -536,7 +538,7 @@ static void test_t191_class_profiles(void) {
               fc_parity_rates_actual_dps(2, 1.0f, &p7) < 650.1f,
           "T-212 phys 7in full stick roll 550 / yaw 650 dps");
     CHECK(p7.pid_p[0] == 50.0f && p7.pid_p[1] == 52.0f && p7.pid_p[2] == 78.0f &&
-              p7.pid_i[0] == 90.0f && p7.pid_i[1] == 95.0f && p7.pid_i[2] == 18.0f &&
+              p7.pid_i[0] == 89.0f && p7.pid_i[1] == 94.0f && p7.pid_i[2] == 17.0f &&
               p7.pid_d[0] == 48.0f && p7.pid_d[1] == 52.0f && p7.pid_d[2] == 54.0f &&
               p7.pid_ff[0] == 130.0f && p7.pid_ff[1] == 135.0f && p7.pid_ff[2] == 136.0f &&
               p7.d_min[0] == 37.0f && p7.d_min[1] == 42.0f && p7.d_min[2] == 0.0f,
@@ -555,17 +557,17 @@ static void test_t191_class_profiles(void) {
           "T-212 phys 7in pidSum limits 500/450");
     CHECK(p5.rate[0] == 67.0f && p5.rate[1] == 67.0f && p5.rate[2] == 70.0f &&
               p5.pid_p[0] == 36.0f && p5.pid_p[1] == 38.0f && p5.pid_p[2] == 58.0f &&
-              p5.pid_i[0] == 66.0f && p5.pid_i[1] == 70.0f && p5.pid_i[2] == 16.0f &&
+              p5.pid_i[0] == 56.0f && p5.pid_i[1] == 60.0f && p5.pid_i[2] == 16.0f &&
               p5.pid_d[0] == 50.0f && p5.pid_d[1] == 56.0f && p5.pid_d[2] == 54.0f &&
               p5.pid_ff[0] == 104.0f && p5.pid_ff[1] == 108.0f && p5.pid_ff[2] == 120.0f &&
               p5.d_min[0] == 42.0f && p5.d_min[1] == 46.0f && p5.d_min[2] == 0.0f &&
-              p5.tpa_rate_pct == 24.0f && p5.yaw_lpf_hz == 160.0f &&
+              p5.tpa_rate_pct == 25.0f && p5.yaw_lpf_hz == 160.0f &&
               p5.iterm_relax_cutoff_hz == 16.0f &&
               p5.feedforward_smooth_pct == 32.0f && p5.feedforward_jitter == 8.0f &&
               p5.feedforward_boost == 6.0f && p5.pid_sum_limit_yaw == 450.0f &&
               p5.anti_gravity_gain == 60.0f && p5.anti_gravity_p_gain == 60.0f &&
               p5.throttle_boost_pct == 2.0f,
-          "T-212 round4 5in baseline (P36/38/58 I66/70/16 D50/56/54 D_MIN42/46 TPA24 LPF160 FF32/8/6 AG60/60)");
+          "T-008 5in baseline (P36/38/58 I56/60/16 D50/56/54 D_MIN42/46 TPA25 LPF160 FF32/8/6 AG60/60)");
 
     /* T-212 round4: per-preset 7" Racing override (класс 8); P 47/49 и
      * D_MIN 42/46 — компромисс по Level A full comparator r7_sine_roll_2.0_0.50. */
@@ -595,18 +597,18 @@ static void test_t191_class_profiles(void) {
     fc_parity_profile p5r = fc_parity_default_for_class(FC_DRONE_CLASS_5IN_RACING);
     CHECK(fc_parity_validate(&p5r, err, sizeof(err)) == 0, "T-212 round4 5inR profile valid");
     CHECK(p5r.rate[0] == 67.0f && p5r.rate[1] == 67.0f && p5r.rate[2] == 70.0f &&
-              p5r.pid_p[0] == 34.0f && p5r.pid_p[1] == 36.0f && p5r.pid_p[2] == 56.0f &&
-              p5r.pid_i[0] == 62.0f && p5r.pid_i[1] == 66.0f && p5r.pid_i[2] == 14.0f &&
+              p5r.pid_p[0] == 34.0f && p5r.pid_p[1] == 36.0f && p5r.pid_p[2] == 60.0f &&
+              p5r.pid_i[0] == 62.0f && p5r.pid_i[1] == 66.0f && p5r.pid_i[2] == 16.0f &&
               p5r.pid_d[0] == 56.0f && p5r.pid_d[1] == 62.0f && p5r.pid_d[2] == 58.0f &&
               p5r.pid_ff[0] == 100.0f && p5r.pid_ff[1] == 104.0f && p5r.pid_ff[2] == 116.0f &&
               p5r.d_min[0] == 48.0f && p5r.d_min[1] == 52.0f && p5r.d_min[2] == 0.0f,
-          "T-212 round4 5inR PID/FF/D_MIN/rates");
-    CHECK(p5r.tpa_rate_pct == 22.0f && p5r.tpa_breakpoint_us == 1350.0f &&
+          "T-008 5inR PID/FF/D_MIN/rates (A-001 yaw P60/I16)");
+    CHECK(p5r.tpa_rate_pct == 24.0f && p5r.tpa_breakpoint_us == 1350.0f &&
               p5r.anti_gravity_gain == 55.0f && p5r.anti_gravity_p_gain == 55.0f &&
               p5r.yaw_lpf_hz == 160.0f && p5r.dterm_lpf_min_hz == 75.0f &&
-              p5r.dterm_lpf_max_hz == 150.0f && p5r.iterm_relax_cutoff_hz == 16.0f &&
+              p5r.dterm_lpf_max_hz == 135.0f && p5r.iterm_relax_cutoff_hz == 16.0f &&
               p5r.pid_sum_limit == 500.0f && p5r.pid_sum_limit_yaw == 450.0f,
-          "T-212 round4 5inR TPA/AG/yaw/filters/limits");
+          "T-008 5inR TPA24/dterm135/AG/yaw/filters/limits");
     CHECK(p5r.feedforward_smooth_pct == 32.0f && p5r.feedforward_jitter == 8.0f &&
               p5r.feedforward_boost == 4.0f && p5r.throttle_boost_pct == 1.0f,
           "T-212 round4 5inR FF 32/8/4 throttle_boost 1");
@@ -651,8 +653,8 @@ static void test_t191_class_profiles(void) {
           "T-191 tune scales 3in pid_p[0] x1.25 only (T-212 round4 base 45)");
     CHECK(p3t.gyro_lpf_min_hz == 125.0f && p3t.gyro_lpf_max_hz == 250.0f,
           "T-191 tune scales 3in gyro LPF x0.5");
-    CHECK(p3t.dterm_lpf_min_hz == 40.0f && p3t.dterm_lpf_max_hz == 75.0f,
-          "T-191 tune scales 3in dterm LPF x0.5 (T-212 round2 base 80/150)");
+    CHECK(p3t.dterm_lpf_min_hz == 40.0f && p3t.dterm_lpf_max_hz == 69.5f,
+          "T-191 tune scales 3in dterm LPF x0.5 (T-008 base 80/139)");
     CHECK(b3.pid_p[0] == p3t.pid_p[0] && b3.pid_p[1] == p3t.pid_p[1] &&
               b3.pid_i[0] == p3t.pid_i[0] && b3.pid_d[0] == p3t.pid_d[0] &&
               b3.pid_ff[0] == p3t.pid_ff[0] &&
@@ -672,11 +674,11 @@ static void test_known_parity_diagnostics(void) {
            "dshot=round(cmd*2047), motor_rpm=0 telemetry off / eRPM/pole_pairs on\n");
     printf("DIAG T-191 fixed: per-class profiles 3\"/5\"/7\" (canonical craft_name) and "
            "shared legacy cfg.tune apply in CR+BF; baseline 5in unchanged\n");
-    printf("DIAG T-212 round4 PID/FF/TPA/AG/boost 3\"/5F/5R/7LR/7R: "
-           "5F P36/38/58 I66/70/16 D50/56/54 D_MIN42/46 TPA24 FF104/108/120 32/8/6 AG60/60 TB2, "
-           "5R P34/36/56 I62/66/14 D56/62/58 D_MIN48/52 TPA22 FF100/104/116 32/8/4 AG55/55 TB1, "
-           "3in P45/48/74 I60/64/14 D64/70/60 D_MIN54/58 TPA28 FF82/86/108 42/6/1 AG36/36 TB1, "
-           "7LR P50/52/78 I90/95/18 D48/52/54 FF130/135/136 TPA32 AG65/65 TB2, "
+    printf("DIAG T-212 round4 + T-008-pid-fix PID/FF/TPA/AG/boost 3\"/5F/5R/7LR/7R: "
+           "5F P36/38/58 I56/60/16 D50/56/54 D_MIN42/46 TPA25 FF104/108/120 32/8/6 AG60/60 TB2, "
+           "5R P34/36/60 I62/66/16 D56/62/58 D_MIN48/52 TPA24 dterm135 FF100/104/116 32/8/4 AG55/55 TB1, "
+           "3in P45/48/74 I60/64/14 D64/70/60 D_MIN54/58 TPA30 dterm139 FF82/86/108 42/6/1 AG36/36 TB1, "
+           "7LR P50/52/78 I89/94/17 D48/52/54 FF130/135/136 TPA32 AG65/65 TB2, "
            "7R P47/49/78 I78/82/18 D56/60/54 D_MIN42/46 TPA20 FF108/112/136 32/9/4 AG45/45 TB2 "
            "(P/D_MIN compromise for Level A full comparator); "
            "rates/LPF/relax/sums/D-gain/advance without changes; "

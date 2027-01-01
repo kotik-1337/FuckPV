@@ -1,0 +1,2109 @@
+{
+ "algorithm": "pid_algorithm_v2",
+ "drones": {
+  "drone_3_cinewhoop": {
+   "verdict": "inconclusive",
+   "verdict_reasons": [
+    "j_improvement_insufficient"
+   ],
+   "baseline_verdict": "inconclusive",
+   "criteria": {
+    "P0_data": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P1_tool_determinism": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P2_hard_constraints": {
+     "passed": true,
+     "reasons": null,
+     "status": null
+    },
+    "P3_improvement": {
+     "passed": false,
+     "reasons": [
+      "j_improvement_insufficient"
+     ],
+     "status": null
+    },
+    "P4_holdout": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P5_generalization": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P6_integration": {
+     "passed": null,
+     "reasons": null,
+     "status": "pending_T-224"
+    }
+   },
+   "search": {
+    "evaluations": 40,
+    "budget": 40,
+    "method": "coordinate_descent",
+    "j_baseline_val": {
+     "regularization": 0.0,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 1.0,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.0,
+      "top_sat_high_frac": 1.0,
+      "tracking_rms_dps": 1.0
+     },
+     "value": 6.9
+    },
+    "j_candidate_val": {
+     "regularization": 0.022812,
+     "terms": {
+      "current_peak_ratio": 1.00004,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.022349,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 0.985975,
+      "sag_v": 0.999787,
+      "settle_ms": 1.0,
+      "step_os_pct": 0.966655,
+      "top_sat_high_frac": 0.999453,
+      "tracking_rms_dps": 0.877013
+     },
+     "value": 6.828714
+    },
+    "delta_parameters": {
+     "d_min[1]": {
+      "baseline": 58.0,
+      "candidate": 56.55,
+      "delta": -1.45
+     },
+     "pid_d[1]": {
+      "baseline": 70.0,
+      "candidate": 59.5,
+      "delta": -10.5
+     },
+     "pid_i[1]": {
+      "baseline": 64.0,
+      "candidate": 70.4,
+      "delta": 6.4
+     },
+     "pid_i[2]": {
+      "baseline": 14.0,
+      "candidate": 12.6,
+      "delta": -1.4
+     },
+     "pid_p[0]": {
+      "baseline": 45.0,
+      "candidate": 51.75,
+      "delta": 6.75
+     },
+     "pid_p[1]": {
+      "baseline": 48.0,
+      "candidate": 55.2,
+      "delta": 7.2
+     }
+    },
+    "candidate_metrics_validation": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 71.196175,
+     "current_peak_a": 71.47777,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.824039,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.0,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 47.2363,
+     "sag_p99_v": 1.075061,
+     "settle_ms": 453.0,
+     "step_os_pct": 50.0264,
+     "top_sat_frac": 0.631034,
+     "top_sat_high_frac": 0.950091,
+     "tracking_corr_min": 0.978822,
+     "tracking_rms_dps": 15.664486,
+     "vbat_min_v": 15.72069
+    },
+    "candidate_metrics_holdout": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 71.113788,
+     "current_peak_a": 71.41419,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.789651,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.0,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 18.3836,
+     "sag_p99_v": 1.07382,
+     "settle_ms": 490.0,
+     "step_os_pct": 44.97395,
+     "top_sat_frac": 0.523456,
+     "top_sat_high_frac": 0.966784,
+     "tracking_corr_min": 0.967545,
+     "tracking_rms_dps": 16.7761,
+     "vbat_min_v": 15.72165
+    },
+    "validation_fails": [],
+    "holdout_fails": []
+   },
+   "deficits": {
+    "authority_ratio": 0.834456,
+    "d_current": 0.931529,
+    "d_latency": 2.75,
+    "d_osc": 0.0,
+    "d_sag": 0.182353,
+    "d_sat": 0.964526,
+    "d_spring": 0.450065,
+    "d_yaw_I": 0.008654
+   },
+   "family_order": [
+    "filters",
+    "D_MIN_TPA",
+    "P_D",
+    "FF",
+    "I_relax",
+    "AG_yaw"
+   ],
+   "model_log_mismatch": [],
+   "profile_header_matched": true,
+   "baseline_validation_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 69.2525,
+    "current_peak_a": 118.77,
+    "has_peak": false,
+    "iterm_near_frac": 0.008654,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.114772,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.036919,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 28.0026,
+    "sag_p99_v": 1.24,
+    "settle_ms": 550.0,
+    "step_os_pct": 45.0065,
+    "top_sat_frac": 0.200357,
+    "top_sat_high_frac": 0.964526,
+    "tracking_corr_min": 0.726794,
+    "tracking_rms_dps": 43.432764,
+    "vbat_min_v": 14.33
+   },
+   "baseline_train_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 63.2278,
+    "current_peak_a": 98.74,
+    "has_peak": true,
+    "iterm_near_frac": 0.003742,
+    "low_sample": false,
+    "max_peak_ratio": 1159.465,
+    "noise_hf_rms_dps": 0.122894,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.028059,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 33.3163,
+    "sag_p99_v": 1.2036,
+    "settle_ms": 499.0,
+    "step_os_pct": 40.0778,
+    "top_sat_frac": 0.204747,
+    "top_sat_high_frac": 0.971115,
+    "tracking_corr_min": 0.663608,
+    "tracking_rms_dps": 50.180092,
+    "vbat_min_v": 14.6
+   },
+   "baseline_holdout_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 66.2745,
+    "current_peak_a": 99.58,
+    "has_peak": false,
+    "iterm_near_frac": 0.004853,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.060667,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.032693,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 28.7315,
+    "sag_p99_v": 1.226,
+    "settle_ms": 506.5,
+    "step_os_pct": 42.76375,
+    "top_sat_frac": 0.195302,
+    "top_sat_high_frac": 0.977644,
+    "tracking_corr_min": 0.673829,
+    "tracking_rms_dps": 45.947402,
+    "vbat_min_v": 14.49
+   },
+   "generalization": {
+    "passed": true,
+    "perturbations": [
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.828714,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "mass_plus15"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.829309,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "resistance_plus50_kv_plus5"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.844812,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "prop_plus5_c_rate_minus10"
+     }
+    ],
+    "reasons": []
+   },
+   "conservative_mode": true,
+   "constraints_meta": {
+    "conflicts": []
+   },
+   "sessions": {
+    "count": 3,
+    "items": [
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-101140",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_3_cinewhoop.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "holdout",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-101310",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_3_cinewhoop.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "train",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-101414",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_3_cinewhoop.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "validation",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     }
+    ],
+    "roles": {
+     "holdout": 1,
+     "train": 1,
+     "validation": 1
+    },
+    "valid": 3,
+    "warnings": [
+     "20270101-101140:merged_setpoint_gaps",
+     "20270101-101310:merged_setpoint_gaps",
+     "20270101-101414:merged_setpoint_gaps"
+    ]
+   }
+  },
+  "drone_5_freestyle": {
+   "verdict": "inconclusive",
+   "verdict_reasons": [
+    "holdout_j_worse",
+    "j_improvement_insufficient"
+   ],
+   "baseline_verdict": "inconclusive",
+   "criteria": {
+    "P0_data": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P1_tool_determinism": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P2_hard_constraints": {
+     "passed": true,
+     "reasons": null,
+     "status": null
+    },
+    "P3_improvement": {
+     "passed": false,
+     "reasons": [
+      "j_improvement_insufficient"
+     ],
+     "status": null
+    },
+    "P4_holdout": {
+     "passed": false,
+     "reasons": [
+      "holdout_j_worse"
+     ],
+     "status": null
+    },
+    "P5_generalization": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P6_integration": {
+     "passed": null,
+     "reasons": null,
+     "status": "pending_T-224"
+    }
+   },
+   "search": {
+    "evaluations": 40,
+    "budget": 40,
+    "method": "coordinate_descent",
+    "j_baseline_val": {
+     "regularization": 0.0,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 1.0,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.0,
+      "top_sat_high_frac": 1.0,
+      "tracking_rms_dps": 1.0
+     },
+     "value": 6.9
+    },
+    "j_candidate_val": {
+     "regularization": 0.02379,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.000364,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 1.009386,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 0.931705,
+      "top_sat_high_frac": 0.998018,
+      "tracking_rms_dps": 0.898013
+     },
+     "value": 6.81117
+    },
+    "delta_parameters": {
+     "anti_gravity_gain": {
+      "baseline": 60.0,
+      "candidate": 51.0,
+      "delta": -9.0
+     },
+     "d_min[0]": {
+      "baseline": 42.0,
+      "candidate": 46.2,
+      "delta": 4.2
+     },
+     "pid_ff[0]": {
+      "baseline": 104.0,
+      "candidate": 119.6,
+      "delta": 15.6
+     },
+     "pid_i[0]": {
+      "baseline": 66.0,
+      "candidate": 59.4,
+      "delta": -6.6
+     },
+     "pid_p[0]": {
+      "baseline": 36.0,
+      "candidate": 41.4,
+      "delta": 5.4
+     },
+     "pid_p[1]": {
+      "baseline": 38.0,
+      "candidate": 38.95,
+      "delta": 0.95
+     }
+    },
+    "candidate_metrics_validation": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 117.0,
+     "current_peak_a": 117.0,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.805177,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.0,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 20.4761,
+     "sag_p99_v": 1.19291,
+     "settle_ms": 432.0,
+     "step_os_pct": 40.5698,
+     "top_sat_frac": 0.354138,
+     "top_sat_high_frac": 0.763457,
+     "tracking_corr_min": 0.942119,
+     "tracking_rms_dps": 11.028656,
+     "vbat_min_v": 24.0066
+    },
+    "candidate_metrics_holdout": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 117.0,
+     "current_peak_a": 117.0,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.840632,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.000172,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 11.3743,
+     "sag_p99_v": 1.19332,
+     "settle_ms": 539.5,
+     "step_os_pct": 51.8615,
+     "top_sat_frac": 0.426699,
+     "top_sat_high_frac": 0.86049,
+     "tracking_corr_min": 0.988407,
+     "tracking_rms_dps": 13.603985,
+     "vbat_min_v": 24.0066
+    },
+    "validation_fails": [],
+    "holdout_fails": []
+   },
+   "deficits": {
+    "authority_ratio": 0.540705,
+    "d_current": 0.99906,
+    "d_latency": 2.58,
+    "d_osc": 0.0,
+    "d_sag": 0.130196,
+    "d_sat": 0.900424,
+    "d_spring": 0.516232,
+    "d_yaw_I": 0.004361
+   },
+   "family_order": [
+    "filters",
+    "D_MIN_TPA",
+    "P_D",
+    "FF",
+    "I_relax",
+    "AG_yaw"
+   ],
+   "model_log_mismatch": [],
+   "profile_header_matched": true,
+   "baseline_validation_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 102.0416,
+    "current_peak_a": 116.89,
+    "has_peak": false,
+    "iterm_near_frac": 0.004361,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.159151,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.017971,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 25.4081,
+    "sag_p99_v": 1.328,
+    "settle_ms": 516.0,
+    "step_os_pct": 51.6232,
+    "top_sat_frac": 0.217084,
+    "top_sat_high_frac": 0.900424,
+    "tracking_corr_min": 0.772253,
+    "tracking_rms_dps": 41.248305,
+    "vbat_min_v": 21.9
+   },
+   "baseline_train_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 32.09,
+    "current_peak_a": 59.83,
+    "has_peak": false,
+    "iterm_near_frac": 0.0,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.181648,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.011781,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 10.913,
+    "sag_p99_v": 0.438,
+    "settle_ms": 551.0,
+    "step_os_pct": 46.9409,
+    "top_sat_frac": 0.0,
+    "top_sat_high_frac": 0.0,
+    "tracking_corr_min": 0.882904,
+    "tracking_rms_dps": 29.112688,
+    "vbat_min_v": 24.08
+   },
+   "baseline_holdout_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 114.35,
+    "current_peak_a": 116.98,
+    "has_peak": true,
+    "iterm_near_frac": 0.003593,
+    "low_sample": false,
+    "max_peak_ratio": 229.686,
+    "noise_hf_rms_dps": 0.151782,
+    "overflow_rate": 0.004323,
+    "overflow_rows": 348,
+    "pidsum_near_frac": 0.010644,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 24.4434,
+    "sag_p99_v": 1.4308,
+    "settle_ms": 600.5,
+    "step_os_pct": 37.4714,
+    "top_sat_frac": 0.167549,
+    "top_sat_high_frac": 0.923019,
+    "tracking_corr_min": 0.868007,
+    "tracking_rms_dps": 29.213599,
+    "vbat_min_v": 22.66
+   },
+   "generalization": {
+    "passed": true,
+    "perturbations": [
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.81117,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "mass_plus15"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.819249,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "resistance_plus50_kv_plus5"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.824125,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "prop_plus5_c_rate_minus10"
+     }
+    ],
+    "reasons": []
+   },
+   "conservative_mode": true,
+   "constraints_meta": {
+    "conflicts": []
+   },
+   "sessions": {
+    "count": 3,
+    "items": [
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "exit_flight",
+      "id": "20270101-101545",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_freestyle.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "holdout",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "restart",
+      "id": "20270101-102706-s1",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_freestyle.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "train",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-102706-s2",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_freestyle.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "validation",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 2,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     }
+    ],
+    "roles": {
+     "holdout": 1,
+     "train": 1,
+     "validation": 1
+    },
+    "valid": 3,
+    "warnings": [
+     "20270101-101545:merged_setpoint_gaps",
+     "20270101-102706-s1:merged_setpoint_gaps",
+     "20270101-102706-s2:merged_setpoint_gaps"
+    ]
+   }
+  },
+  "drone_7_longrange": {
+   "verdict": "inconclusive",
+   "verdict_reasons": [
+    "hard_constraints_failed",
+    "holdout_j_worse"
+   ],
+   "baseline_verdict": "physically_limited",
+   "criteria": {
+    "P0_data": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P1_tool_determinism": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P2_hard_constraints": {
+     "passed": false,
+     "reasons": null,
+     "status": null
+    },
+    "P3_improvement": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P4_holdout": {
+     "passed": false,
+     "reasons": [
+      "hard_fail",
+      "holdout_j_worse"
+     ],
+     "status": null
+    },
+    "P5_generalization": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P6_integration": {
+     "passed": null,
+     "reasons": null,
+     "status": "pending_T-224"
+    }
+   },
+   "search": {
+    "evaluations": 40,
+    "budget": 40,
+    "method": "coordinate_descent",
+    "j_baseline_val": {
+     "regularization": 0.0,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.0,
+      "pidsum_near_frac": 1.0,
+      "rebound_ratio_pct": 1.0,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.0,
+      "top_sat_high_frac": 1.0,
+      "tracking_rms_dps": 1.0
+     },
+     "value": 7.6
+    },
+    "j_candidate_val": {
+     "regularization": 0.027745,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.001021,
+      "pidsum_near_frac": 0.840139,
+      "rebound_ratio_pct": 0.94771,
+      "sag_v": 1.000048,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.007438,
+      "top_sat_high_frac": 0.996925,
+      "tracking_rms_dps": 0.889986
+     },
+     "value": 7.41211
+    },
+    "delta_parameters": {
+     "anti_gravity_gain": {
+      "baseline": 65.0,
+      "candidate": 55.25,
+      "delta": -9.75
+     },
+     "d_min[0]": {
+      "baseline": 37.0,
+      "candidate": 36.075,
+      "delta": -0.925
+     },
+     "pid_ff[0]": {
+      "baseline": 130.0,
+      "candidate": 110.5,
+      "delta": -19.5
+     },
+     "pid_i[0]": {
+      "baseline": 90.0,
+      "candidate": 81.0,
+      "delta": -9.0
+     },
+     "pid_p[0]": {
+      "baseline": 50.0,
+      "candidate": 57.5,
+      "delta": 7.5
+     },
+     "pid_p[1]": {
+      "baseline": 52.0,
+      "candidate": 59.8,
+      "delta": 7.8
+     },
+     "tpa_rate_pct": {
+      "baseline": 32.0,
+      "candidate": 32.5,
+      "delta": 0.5
+     }
+    },
+    "candidate_metrics_validation": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 59.85,
+     "current_peak_a": 59.85,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.682498,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.003621,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 20.33085,
+     "sag_p99_v": 3.31935,
+     "settle_ms": 484.0,
+     "step_os_pct": 41.9356,
+     "top_sat_frac": 0.571379,
+     "top_sat_high_frac": 0.949341,
+     "tracking_corr_min": 0.970252,
+     "tracking_rms_dps": 25.110088,
+     "vbat_min_v": 21.87833
+    },
+    "candidate_metrics_holdout": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 59.85,
+     "current_peak_a": 59.85,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.880872,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.033287,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 11.6308,
+     "sag_p99_v": 3.32078,
+     "settle_ms": 507.5,
+     "step_os_pct": 53.078,
+     "top_sat_frac": 0.372542,
+     "top_sat_high_frac": 0.849558,
+     "tracking_corr_min": 0.945703,
+     "tracking_rms_dps": 32.579495,
+     "vbat_min_v": 21.87833
+    },
+    "validation_fails": [],
+    "holdout_fails": [
+     {
+      "baseline": 10.6129,
+      "candidate": 11.6308,
+      "code": "H9_rebound_growth"
+     }
+    ]
+   },
+   "deficits": {
+    "authority_ratio": 1.591259,
+    "d_current": 1.0,
+    "d_latency": 2.415,
+    "d_osc": 0.0,
+    "d_sag": 0.300758,
+    "d_sat": 1.591259,
+    "d_spring": 0.322001,
+    "d_yaw_I": 0.016871
+   },
+   "family_order": [
+    "filters",
+    "D_MIN_TPA",
+    "P_D",
+    "FF",
+    "I_relax",
+    "AG_yaw"
+   ],
+   "model_log_mismatch": [],
+   "profile_header_matched": true,
+   "baseline_validation_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 59.38,
+    "current_peak_a": 59.85,
+    "has_peak": false,
+    "iterm_near_frac": 0.016871,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.140721,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.061964,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 15.3315,
+    "sag_p99_v": 3.97,
+    "settle_ms": 483.0,
+    "step_os_pct": 32.2001,
+    "top_sat_frac": 0.102784,
+    "top_sat_high_frac": 0.9168,
+    "tracking_corr_min": 0.747435,
+    "tracking_rms_dps": 58.801367,
+    "vbat_min_v": 21.13
+   },
+   "baseline_train_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 59.66,
+    "current_peak_a": 59.85,
+    "has_peak": true,
+    "iterm_near_frac": 0.0,
+    "low_sample": true,
+    "max_peak_ratio": 3061241.793,
+    "noise_hf_rms_dps": 0.000264,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.0,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 0.0,
+    "sag_p99_v": 3.622,
+    "settle_ms": 0.0,
+    "step_os_pct": 0.0,
+    "top_sat_frac": 0.030133,
+    "top_sat_high_frac": 0.743902,
+    "tracking_corr_min": 0.620436,
+    "tracking_rms_dps": 3.171965,
+    "vbat_min_v": 21.52
+   },
+   "baseline_holdout_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 59.52,
+    "current_peak_a": 59.85,
+    "has_peak": false,
+    "iterm_near_frac": 0.025193,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.195739,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.055016,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 16.47945,
+    "sag_p99_v": 3.96,
+    "settle_ms": 532.0,
+    "step_os_pct": 38.8159,
+    "top_sat_frac": 0.041796,
+    "top_sat_high_frac": 0.799045,
+    "tracking_corr_min": 0.688419,
+    "tracking_rms_dps": 59.333174,
+    "vbat_min_v": 21.17
+   },
+   "generalization": {
+    "passed": true,
+    "perturbations": [
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.41211,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "mass_plus15"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.420525,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "resistance_plus50_kv_plus5"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.402154,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "prop_plus5_c_rate_minus10"
+     }
+    ],
+    "reasons": []
+   },
+   "conservative_mode": true,
+   "constraints_meta": {
+    "conflicts": []
+   },
+   "sessions": {
+    "count": 3,
+    "items": [
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-103248",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_longrange.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "validation",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "bbl_block_gaps",
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "restart",
+      "id": "20270101-103456-s1",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_longrange.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "train",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.1205,
+      "end_reason": "disarm",
+      "id": "20270101-103456-s2",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_longrange.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "holdout",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 2,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "bbl_block_gaps",
+       "merged_setpoint_gaps"
+      ]
+     }
+    ],
+    "roles": {
+     "holdout": 1,
+     "train": 1,
+     "validation": 1
+    },
+    "valid": 3,
+    "warnings": [
+     "20270101-103248:bbl_block_gaps",
+     "20270101-103248:merged_setpoint_gaps",
+     "20270101-103456-s1:merged_setpoint_gaps",
+     "20270101-103456-s2:bbl_block_gaps",
+     "20270101-103456-s2:merged_setpoint_gaps"
+    ]
+   }
+  },
+  "drone_5_racing": {
+   "verdict": "inconclusive",
+   "verdict_reasons": [
+    "holdout_j_worse"
+   ],
+   "baseline_verdict": "inconclusive",
+   "criteria": {
+    "P0_data": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P1_tool_determinism": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P2_hard_constraints": {
+     "passed": true,
+     "reasons": null,
+     "status": null
+    },
+    "P3_improvement": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P4_holdout": {
+     "passed": false,
+     "reasons": [
+      "holdout_j_worse"
+     ],
+     "status": null
+    },
+    "P5_generalization": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P6_integration": {
+     "passed": null,
+     "reasons": null,
+     "status": "pending_T-224"
+    }
+   },
+   "search": {
+    "evaluations": 40,
+    "budget": 40,
+    "method": "coordinate_descent",
+    "j_baseline_val": {
+     "regularization": 0.0,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.0,
+      "pidsum_near_frac": 1.0,
+      "rebound_ratio_pct": 1.0,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.0,
+      "top_sat_high_frac": 1.0,
+      "tracking_rms_dps": 1.0
+     },
+     "value": 7.6
+    },
+    "j_candidate_val": {
+     "regularization": 0.039892,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 0.980651,
+      "pidsum_near_frac": 0.498551,
+      "rebound_ratio_pct": 0.843061,
+      "sag_v": 1.000008,
+      "settle_ms": 1.0,
+      "step_os_pct": 0.993821,
+      "top_sat_high_frac": 0.996277,
+      "tracking_rms_dps": 0.940641
+     },
+     "value": 7.076955
+    },
+    "delta_parameters": {
+     "anti_gravity_gain": {
+      "baseline": 55.0,
+      "candidate": 63.25,
+      "delta": 8.25
+     },
+     "dterm_lpf1_max_hz": {
+      "baseline": 150.0,
+      "candidate": 135.0,
+      "delta": -15.0
+     },
+     "gyro_lpf1_max_hz": {
+      "baseline": 500.0,
+      "candidate": 400.0,
+      "delta": -100.0
+     },
+     "pid_d[0]": {
+      "baseline": 56.0,
+      "candidate": 47.6,
+      "delta": -8.4
+     },
+     "pid_ff[0]": {
+      "baseline": 100.0,
+      "candidate": 85.0,
+      "delta": -15.0
+     },
+     "pid_i[0]": {
+      "baseline": 62.0,
+      "candidate": 68.2,
+      "delta": 6.2
+     },
+     "pid_p[0]": {
+      "baseline": 34.0,
+      "candidate": 36.55,
+      "delta": 2.55
+     },
+     "pid_p[1]": {
+      "baseline": 36.0,
+      "candidate": 41.4,
+      "delta": 5.4
+     },
+     "pid_p[2]": {
+      "baseline": 56.0,
+      "candidate": 64.4,
+      "delta": 8.4
+     }
+    },
+    "candidate_metrics_validation": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 130.0,
+     "current_peak_a": 130.0,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 1.184733,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.000172,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 5.72,
+     "sag_p99_v": 1.32105,
+     "settle_ms": 536.0,
+     "step_os_pct": 57.04945,
+     "top_sat_frac": 0.282241,
+     "top_sat_high_frac": 0.785714,
+     "tracking_corr_min": 0.992763,
+     "tracking_rms_dps": 14.526764,
+     "vbat_min_v": 23.874
+    },
+    "candidate_metrics_holdout": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 130.0,
+     "current_peak_a": 130.0,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.661501,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.003966,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 19.7702,
+     "sag_p99_v": 1.32599,
+     "settle_ms": 500.0,
+     "step_os_pct": 44.9194,
+     "top_sat_frac": 0.541724,
+     "top_sat_high_frac": 0.916178,
+     "tracking_corr_min": 0.988357,
+     "tracking_rms_dps": 16.725955,
+     "vbat_min_v": 23.874
+    },
+    "validation_fails": [],
+    "holdout_fails": []
+   },
+   "deficits": {
+    "authority_ratio": 0.598993,
+    "d_current": 0.999154,
+    "d_latency": 2.65,
+    "d_osc": 2.0,
+    "d_sag": 0.157529,
+    "d_sat": 0.909889,
+    "d_spring": 0.453856,
+    "d_yaw_I": 0.002426
+   },
+   "family_order": [
+    "filters",
+    "P_D",
+    "D_MIN_TPA",
+    "FF",
+    "I_relax",
+    "AG_yaw"
+   ],
+   "model_log_mismatch": [],
+   "profile_header_matched": true,
+   "baseline_validation_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 118.98,
+    "current_peak_a": 129.89,
+    "has_peak": true,
+    "iterm_near_frac": 0.002426,
+    "low_sample": false,
+    "max_peak_ratio": 10007.104,
+    "noise_hf_rms_dps": 0.08424,
+    "overflow_rate": 0.000791,
+    "overflow_rows": 71,
+    "pidsum_near_frac": 0.02584,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 14.8518,
+    "sag_p99_v": 1.6068,
+    "settle_ms": 530.0,
+    "step_os_pct": 45.3856,
+    "top_sat_frac": 0.090516,
+    "top_sat_high_frac": 0.909889,
+    "tracking_corr_min": 0.731866,
+    "tracking_rms_dps": 49.104776,
+    "vbat_min_v": 21.81
+   },
+   "baseline_train_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 76.397,
+    "current_peak_a": 129.77,
+    "has_peak": false,
+    "iterm_near_frac": 0.00091,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.19853,
+    "overflow_rate": 0.002595,
+    "overflow_rows": 171,
+    "pidsum_near_frac": 0.024425,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 21.6786,
+    "sag_p99_v": 1.0068,
+    "settle_ms": 494.5,
+    "step_os_pct": 35.41035,
+    "top_sat_frac": 4.7e-05,
+    "top_sat_high_frac": 0.0,
+    "tracking_corr_min": 0.742507,
+    "tracking_rms_dps": 47.702828,
+    "vbat_min_v": 23.11
+   },
+   "baseline_holdout_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 125.5677,
+    "current_peak_a": 129.98,
+    "has_peak": true,
+    "iterm_near_frac": 0.002418,
+    "low_sample": false,
+    "max_peak_ratio": 382.906,
+    "noise_hf_rms_dps": 0.099558,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.038528,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 14.8877,
+    "sag_p99_v": 1.6034,
+    "settle_ms": 501.0,
+    "step_os_pct": 39.50255,
+    "top_sat_frac": 0.152711,
+    "top_sat_high_frac": 0.918999,
+    "tracking_corr_min": 0.741309,
+    "tracking_rms_dps": 55.380661,
+    "vbat_min_v": 21.54
+   },
+   "generalization": {
+    "passed": true,
+    "perturbations": [
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.076955,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "mass_plus15"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.072373,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "resistance_plus50_kv_plus5"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 7.6,
+      "j_candidate": 7.099157,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "prop_plus5_c_rate_minus10"
+     }
+    ],
+    "reasons": []
+   },
+   "conservative_mode": true,
+   "constraints_meta": {
+    "conflicts": []
+   },
+   "sessions": {
+    "count": 3,
+    "items": [
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-103702",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "holdout",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "restart",
+      "id": "20270101-103957-s1",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "validation",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.1205,
+      "end_reason": "disarm",
+      "id": "20270101-103957-s2",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_5_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "train",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 2,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "bbl_block_gaps",
+       "merged_setpoint_gaps"
+      ]
+     }
+    ],
+    "roles": {
+     "holdout": 1,
+     "train": 1,
+     "validation": 1
+    },
+    "valid": 3,
+    "warnings": [
+     "20270101-103702:merged_setpoint_gaps",
+     "20270101-103957-s1:merged_setpoint_gaps",
+     "20270101-103957-s2:bbl_block_gaps",
+     "20270101-103957-s2:merged_setpoint_gaps"
+    ]
+   }
+  },
+  "drone_7_racing": {
+   "verdict": "inconclusive",
+   "verdict_reasons": [
+    "hard_constraints_failed",
+    "holdout_j_worse",
+    "j_improvement_insufficient"
+   ],
+   "baseline_verdict": "inconclusive",
+   "criteria": {
+    "P0_data": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P1_tool_determinism": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P2_hard_constraints": {
+     "passed": false,
+     "reasons": null,
+     "status": null
+    },
+    "P3_improvement": {
+     "passed": false,
+     "reasons": [
+      "j_improvement_insufficient"
+     ],
+     "status": null
+    },
+    "P4_holdout": {
+     "passed": false,
+     "reasons": [
+      "hard_fail",
+      "holdout_j_worse"
+     ],
+     "status": null
+    },
+    "P5_generalization": {
+     "passed": true,
+     "reasons": [],
+     "status": null
+    },
+    "P6_integration": {
+     "passed": null,
+     "reasons": null,
+     "status": "pending_T-224"
+    }
+   },
+   "search": {
+    "evaluations": 40,
+    "budget": 40,
+    "method": "coordinate_descent",
+    "j_baseline_val": {
+     "regularization": 0.0,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.0,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 1.0,
+      "sag_v": 1.0,
+      "settle_ms": 1.0,
+      "step_os_pct": 1.0,
+      "top_sat_high_frac": 1.0,
+      "tracking_rms_dps": 1.0
+     },
+     "value": 6.9
+    },
+    "j_candidate_val": {
+     "regularization": 0.032572,
+     "terms": {
+      "current_peak_ratio": 1.0,
+      "iterm_near_frac": 0.0,
+      "noise_hf_rms_dps": 1.000048,
+      "pidsum_near_frac": 0.0,
+      "rebound_ratio_pct": 0.932136,
+      "sag_v": 0.999985,
+      "settle_ms": 1.0,
+      "step_os_pct": 0.978893,
+      "top_sat_high_frac": 0.999127,
+      "tracking_rms_dps": 0.917073
+     },
+     "value": 6.800854
+    },
+    "delta_parameters": {
+     "anti_gravity_gain": {
+      "baseline": 45.0,
+      "candidate": 51.75,
+      "delta": 6.75
+     },
+     "d_min[1]": {
+      "baseline": 46.0,
+      "candidate": 42.55,
+      "delta": -3.45
+     },
+     "pid_d[1]": {
+      "baseline": 60.0,
+      "candidate": 51.0,
+      "delta": -9.0
+     },
+     "pid_ff[0]": {
+      "baseline": 108.0,
+      "candidate": 124.2,
+      "delta": 16.2
+     },
+     "pid_ff[1]": {
+      "baseline": 112.0,
+      "candidate": 128.8,
+      "delta": 16.8
+     },
+     "pid_i[1]": {
+      "baseline": 82.0,
+      "candidate": 90.2,
+      "delta": 8.2
+     },
+     "pid_i[2]": {
+      "baseline": 18.0,
+      "candidate": 16.2,
+      "delta": -1.8
+     },
+     "pid_p[0]": {
+      "baseline": 47.0,
+      "candidate": 48.175,
+      "delta": 1.175
+     },
+     "pid_p[1]": {
+      "baseline": 49.0,
+      "candidate": 56.35,
+      "delta": 7.35
+     }
+    },
+    "candidate_metrics_validation": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 160.0,
+     "current_peak_a": 160.0,
+     "has_peak": false,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 1.0,
+     "noise_hf_rms_dps": 0.649272,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.0,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 12.80745,
+     "sag_p99_v": 1.34397,
+     "settle_ms": 596.5,
+     "step_os_pct": 74.44245,
+     "top_sat_frac": 0.399448,
+     "top_sat_high_frac": 0.916067,
+     "tracking_corr_min": 0.980786,
+     "tracking_rms_dps": 14.893071,
+     "vbat_min_v": 23.856
+    },
+    "candidate_metrics_holdout": {
+     "available": true,
+     "bottom_sat_frac": 0.0,
+     "current_p99_a": 160.0,
+     "current_peak_a": 160.0,
+     "has_peak": true,
+     "iterm_near_frac": 0.0,
+     "low_sample": false,
+     "max_peak_ratio": 86.269,
+     "noise_hf_rms_dps": 0.714494,
+     "overflow_rate": 0.0,
+     "overflow_rows": 0,
+     "pidsum_near_frac": 0.001207,
+     "pidsum_near_settle_frac": 0.0,
+     "rebound_ratio_pct": 15.2454,
+     "sag_p99_v": 1.34396,
+     "settle_ms": 482.0,
+     "step_os_pct": 51.2838,
+     "top_sat_frac": 0.545705,
+     "top_sat_high_frac": 0.931954,
+     "tracking_corr_min": 0.993762,
+     "tracking_rms_dps": 14.244934,
+     "vbat_min_v": 23.856
+    },
+    "validation_fails": [],
+    "holdout_fails": [
+     {
+      "baseline": 83.953,
+      "candidate": 86.269,
+      "code": "H8_peak_growth"
+     }
+    ]
+   },
+   "deficits": {
+    "authority_ratio": 0.279821,
+    "d_current": 0.999687,
+    "d_latency": 2.425,
+    "d_osc": 0.0,
+    "d_sag": 0.174647,
+    "d_sat": 0.980912,
+    "d_spring": 0.420073,
+    "d_yaw_I": 0.0
+   },
+   "family_order": [
+    "filters",
+    "D_MIN_TPA",
+    "P_D",
+    "FF",
+    "I_relax",
+    "AG_yaw"
+   ],
+   "model_log_mismatch": [],
+   "profile_header_matched": true,
+   "baseline_validation_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 159.95,
+    "current_peak_a": 159.95,
+    "has_peak": false,
+    "iterm_near_frac": 0.0,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.102571,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.00598,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 27.1099,
+    "sag_p99_v": 1.7814,
+    "settle_ms": 485.0,
+    "step_os_pct": 42.0073,
+    "top_sat_frac": 0.122606,
+    "top_sat_high_frac": 0.980912,
+    "tracking_corr_min": 0.670303,
+    "tracking_rms_dps": 36.333151,
+    "vbat_min_v": 21.45
+   },
+   "baseline_train_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 127.176,
+    "current_peak_a": 159.95,
+    "has_peak": true,
+    "iterm_near_frac": 0.0,
+    "low_sample": false,
+    "max_peak_ratio": 523.503,
+    "noise_hf_rms_dps": 0.172057,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.000375,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 3.9226,
+    "sag_p99_v": 1.236,
+    "settle_ms": 395.0,
+    "step_os_pct": 43.3838,
+    "top_sat_frac": 0.0,
+    "top_sat_high_frac": 0.0,
+    "tracking_corr_min": 0.762151,
+    "tracking_rms_dps": 24.144138,
+    "vbat_min_v": 23.71
+   },
+   "baseline_holdout_summary": {
+    "available": true,
+    "bottom_sat_frac": 0.0,
+    "current_p99_a": 159.95,
+    "current_peak_a": 159.95,
+    "has_peak": false,
+    "iterm_near_frac": 0.008576,
+    "low_sample": false,
+    "max_peak_ratio": 1.0,
+    "noise_hf_rms_dps": 0.171125,
+    "overflow_rate": 0.0,
+    "overflow_rows": 0,
+    "pidsum_near_frac": 0.105461,
+    "pidsum_near_settle_frac": 0.0,
+    "rebound_ratio_pct": 15.8631,
+    "sag_p99_v": 1.778,
+    "settle_ms": 505.5,
+    "step_os_pct": 29.54085,
+    "top_sat_frac": 0.146655,
+    "top_sat_high_frac": 0.961274,
+    "tracking_corr_min": 0.742945,
+    "tracking_rms_dps": 74.837629,
+    "vbat_min_v": 21.6
+   },
+   "generalization": {
+    "passed": true,
+    "perturbations": [
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.800854,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "mass_plus15"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.818858,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "resistance_plus50_kv_plus5"
+     },
+     {
+      "hard_fails": [],
+      "j_baseline": 6.9,
+      "j_candidate": 6.801233,
+      "non_regression": true,
+      "passed": true,
+      "perturbation": "prop_plus5_c_rate_minus10"
+     }
+    ],
+    "reasons": []
+   },
+   "conservative_mode": true,
+   "constraints_meta": {
+    "conflicts": []
+   },
+   "sessions": {
+    "count": 3,
+    "items": [
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "disarm",
+      "id": "20270101-104355",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "validation",
+      "role_source": "roles.json",
+      "segment_count": 1,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.121,
+      "end_reason": "restart",
+      "id": "20270101-104542-s1",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "train",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 1,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     },
+     {
+      "bbl_csv_offset_s": 0.1205,
+      "end_reason": "disarm",
+      "id": "20270101-104542-s2",
+      "meta": {
+       "app_version": "0.1.0",
+       "backend": "betaflight",
+       "closed": true,
+       "git_commit": "01802dea1bbe",
+       "limit_reached": false,
+       "preset": "C:/Users/Kot/Documents/MultiTool/FuckPV/output/build/270101-112224-main/windows-x64/presets/drone_7_racing.json",
+       "profile_version": null,
+       "soc_start": null
+      },
+      "provenance_warnings": [
+       "missing_build_sha256",
+       "missing_manifest",
+       "missing_profile_version"
+      ],
+      "reasons": [],
+      "role": "holdout",
+      "role_source": "roles.json",
+      "segment_count": 2,
+      "segment_index": 2,
+      "sources": {
+       "bbl": true,
+       "csv": true
+      },
+      "valid": true,
+      "warnings": [
+       "merged_setpoint_gaps"
+      ]
+     }
+    ],
+    "roles": {
+     "holdout": 1,
+     "train": 1,
+     "validation": 1
+    },
+    "valid": 3,
+    "warnings": [
+     "20270101-104355:merged_setpoint_gaps",
+     "20270101-104542-s1:merged_setpoint_gaps",
+     "20270101-104542-s2:merged_setpoint_gaps"
+    ]
+   }
+  }
+ },
+ "current_facts": {
+  "sessions_total": 29,
+  "segments_total": 38,
+  "rows_with_zero_current_armed": 0,
+  "rows_with_zero_current_any": 0,
+  "sessions_max_current_zero": 0,
+  "sessions_after_disarm_current_nonzero": 22,
+  "sessions_end_without_disarm_row": 15,
+  "sessions_with_armed_zero_rows": 0,
+  "notes": []
+ }
+}
