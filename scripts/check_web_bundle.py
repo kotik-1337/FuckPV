@@ -357,6 +357,11 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
     chk.check(contract.get("webgl_max_version") == 2, "контракт: MAX_WEBGL_VERSION=2")
     chk.check(contract.get("max_level_bytes") == 64 * MIB,
               "контракт: max_level_bytes 64 МиБ")
+    max_level_bytes = contract.get("max_level_bytes")
+    if isinstance(max_level_bytes, int) and max_level_bytes > 0:
+        for li in level_infos:
+            chk.check(li["file_size"] <= max_level_bytes,
+                      f"уровень {li['path']} <= max_level_bytes ({li['file_size']} Б)")
 
     html_path = bundle / "index.html"
     if html_path.is_file():
@@ -479,7 +484,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Проверка браузерного WASM-бандла (T-229)")
     ap.add_argument("--bundle", type=Path, required=True)
     ap.add_argument("--require-levels", default="",
-                    help="список id уровней через запятую (например race_ring,bando)")
+                    help="список id уровней через запятую (например race_ring,bando,bando_v2)")
     ap.add_argument("--max-mib", type=float, default=100.0)
     ap.add_argument("--budget", default=DEFAULT_BUDGETS)
     ap.add_argument("--size-report", type=Path, default=None)

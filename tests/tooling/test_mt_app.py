@@ -260,6 +260,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     app = str(Path(args.app))
     level = str(Path(args.level))
     level_bando = str(Path(args.level_bando))
+    level_bando_v2 = str(Path(args.level_bando_v2))
     presets = Path(args.presets_dir)
     preset5 = str(presets / "drone_5_freestyle.json")
     preset3 = str(presets / "drone_3_cinewhoop.json")
@@ -336,6 +337,11 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "name_ru=Бандо v2: Северный узел" in basic_out and
               "name_en=Bando V2: North Node" in basic_out,
               "T-206 headless: RU/EN level metadata not loaded")
+    meta_bv2 = next((ln for ln in basic_out.splitlines()
+                     if "LEVEL_META index=2 id=bando_v2" in ln), "")
+    chk.check(bool(meta_bv2) and "difficulty=3" in meta_bv2 and
+              "mode=freestyle" in meta_bv2 and "bando_v2.mtlvl" in meta_bv2,
+              f"T-007 headless: bando_v2 LEVEL_META metadata wrong: {meta_bv2!r}")
     # T-086: спавн на земле (не в воздухе), без падений/респавнов; OSD реальный.
     chk.check(extract_field(basic_out, "respawns") == "0",
               f"headless basic: respawns={extract_field(basic_out, 'respawns')}")
@@ -545,6 +551,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         ("3in", preset3, level, 0.055),
         ("7in", preset7, level, 0.110),
         ("bando", preset5, level_bando, 0.085),
+        ("bando_v2", preset5, level_bando_v2, 0.085),
     ):
         rr = run([app, "--headless", "--frames", "60", "--width", "320", "--height", "180",
                   "--level", lvl, "--preset", preset], work)
@@ -569,6 +576,27 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
                   f"headless {label}: menu must not tick/render scene "
                   f"(ticks={extract_field(rr.stdout, 'ticks')} "
                   f"scene_frames={extract_field(rr.stdout, 'scene_frames')})")
+
+    # 3b) T-007: полёт на bando_v2 (18 МБ .mtlvl, 286 коллайдеров): прямой старт
+    #     --start-flight, спавн на земле, FC armed, без NaN/respawn/crash.
+    rfv = run([app, "--headless", "--start-flight", "--frames", "60",
+               "--width", "320", "--height", "180", "--level", level_bando_v2,
+               "--preset", preset5, "--no-save"], work, timeout=180)
+    chk.check(rfv.returncode == 0,
+              f"T-007 bando_v2 flight rc={rfv.returncode}: {rfv.stderr.strip()}")
+    chk.check("mt_app: OK" in rfv.stdout and "nan=0" in rfv.stdout,
+              "T-007 bando_v2 flight: bad summary")
+    chk.check("FLIGHT_START level=" in rfv.stdout and "bando_v2.mtlvl" in rfv.stdout,
+              "T-007 bando_v2 flight: FLIGHT_START bando_v2 missing")
+    chk.check(_num(rfv.stdout, "flight_starts") == 1 and
+              (_num(rfv.stdout, "flight_ticks") or 0) > 0,
+              f"T-007 bando_v2 flight: flight_starts={extract_field(rfv.stdout, 'flight_starts')} "
+              f"flight_ticks={extract_field(rfv.stdout, 'flight_ticks')}")
+    chk.check(extract_field(rfv.stdout, "respawns") == "0" and
+              extract_field(rfv.stdout, "crashes") == "0",
+              "T-007 bando_v2 flight: respawn/crash on ground")
+    chk.check("COLLIDERS count=286" in rfv.stdout,
+              "T-007 bando_v2 flight: 286 colliders not in physics")
 
     # 4) Ошибки аргументов/ввода/IO.
     bad_level = work / "bad_level.mtlvl"
@@ -835,6 +863,50 @@ def run_gl(chk: Checker, args: argparse.Namespace, work: Path) -> int:
             chk.check(n_osd_px > 100, f"gl stage4: OSD fg pixels={n_osd_px} (want >100)")
         except Exception as exc:  # noqa: BLE001
             chk.check(False, f"gl stage4: OSD pixel check failed: {exc}")
+
+    # T-007: реальный GL-рендер bando_v2 (третий уровень из меню: t206-levels =
+    # 2×DOWN + CONFIRM на реальном каталоге race_ring/bando/bando_v2).
+    bv2_png = work / "mt_app_bando_v2.png"
+    if bv2_png.exists():
+        bv2_png.unlink()
+    rbv2 = run([app, "--scenario", "t206-levels", "--frames", "120", "--width", "640",
+                "--height", "360", "--vsync", "0", "--no-save",
+                "--screenshot", str(bv2_png), "--force"], work, timeout=300)
+    chk.check(rbv2.returncode == 0, f"gl bando_v2 rc={rbv2.returncode}: {rbv2.stderr.strip()}")
+    chk.check("LEVELS dir=" in rbv2.stdout and "count=3 skipped=0" in rbv2.stdout,
+              "gl bando_v2: 3 levels not scanned")
+    chk.check("LEVEL_META index=2 id=bando_v2" in rbv2.stdout and
+              "LEVEL_I18N index=2 id=bando_v2" in rbv2.stdout,
+              "gl bando_v2: bando_v2 metadata/i18n missing")
+    chk.check("SCREEN from=main to=levels" in rbv2.stdout and
+              "SCREEN from=levels to=flight" in rbv2.stdout,
+              "gl bando_v2: UI navigation failed")
+    chk.check("FLIGHT_START level=" in rbv2.stdout and "bando_v2.mtlvl" in rbv2.stdout,
+              "gl bando_v2: FLIGHT_START bando_v2 missing")
+    chk.check("COLLIDERS count=286" in rbv2.stdout,
+              "gl bando_v2: 286 colliders not in physics")
+    chk.check("ui_screen=flight" in rbv2.stdout and
+              extract_field(rbv2.stdout, "frame_scene") == "1" and
+              (_num(rbv2.stdout, "scene_frames") or 0) > 0,
+              f"gl bando_v2: not rendering flight scene "
+              f"(frame_scene={extract_field(rbv2.stdout, 'frame_scene')} "
+              f"scene_frames={extract_field(rbv2.stdout, 'scene_frames')})")
+    chk.check("nan=0" in rbv2.stdout and
+              extract_field(rbv2.stdout, "respawns") == "0" and
+              extract_field(rbv2.stdout, "fc_armed") == "1",
+              "gl bando_v2: nan/respawn/armed")
+    chk.check(extract_field(rbv2.stdout, "gl_assets") == "1",
+              "gl bando_v2: UI assets not uploaded")
+    bv2_draws = _num(rbv2.stdout, "draw_calls")
+    bv2_tris = _num(rbv2.stdout, "triangles")
+    chk.check(bv2_draws is not None and bv2_draws > 0 and
+              bv2_tris is not None and bv2_tris > 1000,
+              f"gl bando_v2: draw_calls/triangles={bv2_draws}/{bv2_tris}")
+    ok_bv2, w_bv2, h_bv2, sz_bv2 = check_png(bv2_png)
+    chk.check(ok_bv2, f"gl bando_v2: invalid PNG {bv2_png}")
+    chk.check(ok_bv2 and w_bv2 == 640 and h_bv2 == 360,
+              f"gl bando_v2: PNG size {w_bv2}x{h_bv2}")
+    chk.check(ok_bv2 and sz_bv2 > 5000, f"gl bando_v2: PNG too small ({sz_bv2} bytes)")
 
     # T-148: кадр меню паузы (сценарий input, кадр 80 = PAUSE) — сцена уровня не
     # рендерится (только UI): draw_calls/triangles меньше полётного кадра,
@@ -4785,6 +4857,34 @@ def run_t206_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -
     chk.check(extract_field(out2, "ui_preset") == "1",
               f"T-206 levels: ui_preset={extract_field(out2, 'ui_preset')} (want 1)")
 
+    # 3) T-007: реальный каталог (race_ring=0, bando=1, bando_v2=2): тот же
+    #    сценарий t206-levels (2×DOWN + CONFIRM) выбирает третий уровень
+    #    bando_v2 и запускает полёт на нём.
+    r3 = run([app, "--headless", "--scenario", "t206-levels", "--frames", "120",
+              "--width", "1280", "--height", "720", "--no-save"], work, timeout=180)
+    out3 = r3.stdout
+    chk.check(r3.returncode == 0, f"T-007 levels rc={r3.returncode}: {r3.stderr.strip()}")
+    chk.check("SCENARIO name=t206-levels" in out3,
+              "T-007 levels: scenario log missing")
+    chk.check("LEVELS dir=" in out3 and "count=3 skipped=0" in out3,
+              "T-007 levels: 3 repo levels not scanned")
+    chk.check("LEVEL_META index=2 id=bando_v2" in out3 and
+              "LEVEL_I18N index=2 id=bando_v2" in out3 and
+              "name_ru=Бандо v2: Северный узел" in out3 and
+              "name_en=Bando V2: North Node" in out3,
+              "T-007 levels: bando_v2 metadata/i18n missing")
+    chk.check("SCREEN from=main to=levels" in out3 and
+              "SCREEN from=levels to=flight" in out3,
+              "T-007 levels: UI navigation failed")
+    chk.check("bando_v2.mtlvl" in out3 and "FLIGHT_START" in out3,
+              "T-007 levels: 3rd level bando_v2 not selected/started")
+    chk.check(_num(out3, "flight_starts") == 1 and
+              extract_field(out3, "respawns") == "0" and
+              "nan=0" in out3 and "ui_dropped=0" in out3,
+              f"T-007 levels: flight summary wrong "
+              f"(flight_starts={extract_field(out3, 'flight_starts')} "
+              f"respawns={extract_field(out3, 'respawns')})")
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -4792,6 +4892,7 @@ def main() -> int:
     ap.add_argument("--app", required=True)
     ap.add_argument("--level", required=True)
     ap.add_argument("--level-bando", required=True)
+    ap.add_argument("--level-bando-v2", required=True)
     ap.add_argument("--presets-dir", required=True)
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--fc-backend", choices=("betaflight",), default="betaflight")
