@@ -254,6 +254,45 @@ float as_post_comp_gain_for_env(const as_post_state* p, float env) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* T-261: polyphase FIR для x4 oversampling нелинейной цепи (fc=21.5 кГц)     */
+/* ------------------------------------------------------------------------- */
+static void as__post_build_os_coefs(as_post_state* p) {
+    const int N = 48;
+    const int M = N - 1;
+    const float fs_post = (float)AS_FS * 2.0f;
+    const float fc = 21500.0f;
+    const float k = 2.0f * fc / fs_post;
+    float h[48];
+    float sum = 0.0f;
+    for (int n = 0; n < N; ++n) {
+        float x = (float)n - 0.5f * (float)M;
+        float arg = k * x;
+        float s;
+        if (mt_fabsf(arg) < 1.0e-7f) {
+            s = 1.0f;
+        } else {
+            float pa = AS_POST_PI * arg;
+            s = mt_sin(pa) / pa;
+        }
+        float w = 0.42f - 0.5f * mt_cos(2.0f * AS_POST_PI * (float)n / (float)M) +
+                  0.08f * mt_cos(4.0f * AS_POST_PI * (float)n / (float)M);
+        h[n] = k * s * w;
+        sum += h[n];
+    }
+    if (!(mt_fabsf(sum) > 1.0e-9f)) sum = 1.0f;
+    float inv = 1.0f / sum;
+    for (int n = 0; n < N; ++n) {
+        float v = h[n] * inv;
+        p->down_coef[n] = v;
+        p->up_coef[n & 1][n >> 1] = 2.0f * v;
+    }
+    for (int ch = 0; ch < 6; ++ch)
+        for (int t = 0; t < 24; ++t) p->up_hist[ch][t] = 0.0f;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int t = 0; t < 48; ++t) p->down_hist[ch][t] = 0.0f;
+}
+
+/* ------------------------------------------------------------------------- */
 /* Сброс состояния                                                            */
 /* ------------------------------------------------------------------------- */
 void as__post_reset(as_state* s) {
@@ -269,6 +308,9 @@ void as__post_reset(as_state* s) {
     s->post.last_master_gain = 1.0f;
     s->post.lim_ceiling = AS_POST_CEILING_MINUS_1DB;
     s->post.lim_effective = AS_POST_CEILING_MINUS_1DB;
+    s->post.dc_pole = 0.998f;
+    s->post.os_factor = 2u;
+    as__post_build_os_coefs(&s->post);
     s->peak_abs_local = 0.0f;
 }
 
@@ -310,6 +352,18 @@ static float as__smooth_param(float cur, float target, float alpha) {
 
 static void as__post_prepare_block(as_state* s, uint32_t n) {
     as_post_state* p = &s->post;
+    uint32_t osf = s->post_os_cur;
+    if (osf != 1u) osf = AS_POST_OS_DEFAULT;
+    float fs_post = (float)AS_FS * (float)osf;
+    if (p->os_factor != osf) {
+        p->os_factor = osf;
+        p->hpf_ready = 0;
+        p->coef_transition = 0;
+        for (int ch = 0; ch < 6; ++ch)
+            for (int t = 0; t < 24; ++t) p->up_hist[ch][t] = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int t = 0; t < 48; ++t) p->down_hist[ch][t] = 0.0f;
+    }
     as_post_profile_params tgt;
     uint32_t prof = (uint32_t)s->profile_cur;
     if (prof > (uint32_t)AS_PROFILE_HIGH) prof = (uint32_t)AS_PROFILE_HIGH;
@@ -347,14 +401,13 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
         as_post_bq_coef old_coef[AS_POST_BANDS];
         int had_coef = p->hpf_ready;
         if (had_coef) memcpy(old_coef, p->coef, sizeof(old_coef));
-        as_post_design_hpf(&p->coef[AS_POST_HPF], AS_POST_HPF_HZ, AS_POST_Q_BUTTER,
-                           (float)AS_FS);
+        as_post_design_hpf(&p->coef[AS_POST_HPF], AS_POST_HPF_HZ, AS_POST_Q_BUTTER, fs_post);
         as_post_design_lowshelf(&p->coef[AS_POST_LOWSHELF], AS_POST_LOW_SHELF_HZ,
-                                p->low_shelf_db, AS_POST_Q_BUTTER, (float)AS_FS);
+                                p->low_shelf_db, AS_POST_Q_BUTTER, fs_post);
         as_post_design_peak(&p->coef[AS_POST_PEAK], AS_POST_PEAK_HZ, p->peak_db,
-                            AS_POST_PEAK_Q, (float)AS_FS);
+                            AS_POST_PEAK_Q, fs_post);
         as_post_design_highshelf(&p->coef[AS_POST_HIGHSHELF], AS_POST_HIGH_SHELF_HZ,
-                                 p->high_shelf_db, AS_POST_Q_BUTTER, (float)AS_FS);
+                                 p->high_shelf_db, AS_POST_Q_BUTTER, fs_post);
         if (had_coef) {
             memcpy(p->coef_prev, old_coef, sizeof(old_coef));
             p->coef_transition = 1;
@@ -370,11 +423,11 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
         p->coef_transition = 0;
     }
 
-    /* Коэффициенты атаки/релиза компрессора (на отсчёт). */
+    /* Коэффициенты атаки/релиза компрессора (на отсчёт fs_post). */
     float atk_s = mt_clampf(p->comp_attack_ms * 0.001f, 0.0005f, 1.0f);
     float rel_s = mt_clampf(p->comp_release_ms * 0.001f, 0.002f, 2.0f);
-    p->comp_atk_coef = 1.0f - mt_exp(-1.0f / (atk_s * (float)AS_FS));
-    p->comp_rel_coef = 1.0f - mt_exp(-1.0f / (rel_s * (float)AS_FS));
+    p->comp_atk_coef = 1.0f - mt_exp(-1.0f / (atk_s * fs_post));
+    p->comp_rel_coef = 1.0f - mt_exp(-1.0f / (rel_s * fs_post));
 
     /* Sidechain ducking. */
     if (p->duck_db <= 0.0001f) {
@@ -385,9 +438,11 @@ static void as__post_prepare_block(as_state* s, uint32_t n) {
         if (p->duck_target < 0.01f) p->duck_target = 0.01f;
     }
     float hold_ms = mt_clampf(p->duck_hold_ms, 0.0f, 1000.0f);
-    p->duck_hold_samples = (uint32_t)(hold_ms * 48.0f + 0.5f);
-    p->sc_atk_coef = 1.0f - mt_exp(-1.0f / (0.003f * (float)AS_FS));
-    p->sc_rel_coef = 1.0f - mt_exp(-1.0f / (0.015f * (float)AS_FS));
+    p->duck_hold_samples = (uint32_t)(hold_ms * fs_post * 0.001f + 0.5f);
+    p->sc_atk_coef = 1.0f - mt_exp(-1.0f / (0.003f * fs_post));
+    p->sc_rel_coef = 1.0f - mt_exp(-1.0f / (0.015f * fs_post));
+    p->dc_pole = 1.0f - 0.002f * ((float)AS_FS / fs_post);
+    if (!(p->dc_pole > 0.9f) || p->dc_pole > 1.0f) p->dc_pole = 0.998f;
 
     /* Лимитер: потолок профиля, но не выше as_config.limiter_ceiling. */
     p->lim_ceiling = mt_clampf(p->profile_ceiling, 0.1f, 1.0f);
@@ -422,6 +477,39 @@ static float as__sanitize(float x) {
     return mt_is_finite(x) ? x : 0.0f;
 }
 
+/* Полифазная интерполяция x2: один базовый отсчёт -> 2 отсчёта на 2*Fs. */
+static void as__os_up_channel(float hist[24], const float coef[2][24], float x, float out[2]) {
+    for (int t = 23; t > 0; --t) hist[t] = hist[t - 1];
+    hist[0] = x;
+    for (int r = 0; r < 2; ++r) {
+        float s = 0.0f;
+        for (int t = 0; t < 24; ++t) s += coef[r][t] * hist[t];
+        out[r] = s;
+    }
+}
+
+static int as__up_active(const float hist[24], const float* buf, uint32_t n) {
+    for (int t = 0; t < 24; ++t) {
+        if (mt_fabsf(hist[t]) > 1.0e-9f) return 1;
+    }
+    if (buf != NULL) {
+        for (uint32_t j = 0; j < n; ++j) {
+            if (buf[j] != 0.0f) return 1;
+        }
+    }
+    return 0;
+}
+
+/* Полифазная децимация x2: 2 высокочастотных отсчёта -> 1 базовый (FIR 48 taps). */
+static float as__os_down_channel(float hist[48], const float coef[48], const float in[2]) {
+    for (int t = 47; t >= 2; --t) hist[t] = hist[t - 2];
+    hist[0] = in[1];
+    hist[1] = in[0];
+    float s = 0.0f;
+    for (int k = 0; k < 48; ++k) s += coef[k] * hist[k];
+    return s;
+}
+
 void as__post_process_mix(as_state* s, const as_post_mix_in* mix, uint32_t n, uint32_t channels,
                           float* interleaved_out) {
     if (s == NULL || mix == NULL || interleaved_out == NULL || n == 0u) return;
@@ -442,18 +530,16 @@ void as__post_process_mix(as_state* s, const as_post_mix_in* mix, uint32_t n, ui
     int block_limited = 0;
     float block_peak = 0.0f;
 
-    for (uint32_t i = 0; i < n; ++i) {
-        float t = (float)(i + 1u) * inv_n;
-        float g = m_start + m_delta * t;
-        if (!mt_is_finite(g)) g = 0.0f;
-        p->last_master_gain = g;
-
-        float rl = as__sanitize(mix->rotor_l[i]);
-        float rr = (stereo && mix->rotor_r != NULL) ? as__sanitize(mix->rotor_r[i]) : 0.0f;
-
-        if (!postfx) {
-            /* Bypass: сумма шин без EQ/сатурации/компрессора/sidechain/лимитера/DC-block,
-             * мастер и финальный clamp к ceiling остаются. */
+    if (!postfx) {
+        /* Bypass: сумма шин без EQ/сатурации/компрессора/sidechain/DC-block/лимитера;
+         * мастер и финальный clamp к ceiling остаются (точный проходной тракт 48 кГц). */
+        for (uint32_t i = 0; i < n; ++i) {
+            float t = (float)(i + 1u) * inv_n;
+            float g = m_start + m_delta * t;
+            if (!mt_is_finite(g)) g = 0.0f;
+            p->last_master_gain = g;
+            float rl = as__sanitize(mix->rotor_l[i]);
+            float rr = (stereo && mix->rotor_r != NULL) ? as__sanitize(mix->rotor_r[i]) : 0.0f;
             float xl = rl;
             float xr = rr;
             if (mix->event_l != NULL) xl += as__sanitize(mix->event_l[i]);
@@ -468,159 +554,278 @@ void as__post_process_mix(as_state* s, const as_post_mix_in* mix, uint32_t n, ui
             float axr = stereo ? mt_fabsf(xr) : 0.0f;
             float pk = (axr > axl) ? axr : axl;
             if (pk > block_peak) block_peak = pk;
-
             float zl = xl * g;
             if (zl > cfg_ceiling) zl = cfg_ceiling;
             if (zl < -cfg_ceiling) zl = -cfg_ceiling;
-            zl = as__sanitize(zl);
-            interleaved_out[(size_t)i * channels] = mt_flushf(zl);
+            interleaved_out[(size_t)i * channels] = mt_flushf(as__sanitize(zl));
             if (stereo) {
                 float zr = xr * g;
                 if (zr > cfg_ceiling) zr = cfg_ceiling;
                 if (zr < -cfg_ceiling) zr = -cfg_ceiling;
-                zr = as__sanitize(zr);
-                interleaved_out[(size_t)i * channels + 1u] = mt_flushf(zr);
+                interleaved_out[(size_t)i * channels + 1u] = mt_flushf(as__sanitize(zr));
             }
             p->last_comp_gain = 1.0f;
             p->last_duck_gain = 1.0f;
-            continue;
+        }
+        if (block_peak > s->peak_abs_local) {
+            s->peak_abs_local = block_peak;
+            as_atomic_store_u32(&s->peak_bits, as_f32_bits(block_peak));
+        }
+        p->master_applied = p->master_end;
+        return;
+    }
+
+    /* T-261: нелинейная цепь (EQ/сатурация/компрессор/sidechain/DC/лимитер/мастер)
+     * выполняется на 2*Fs = 96 кГц с polyphase FIR входом/выходом; alias-продукты
+     * сатурации и лимитера подавляются до децимации. os_factor=1 — тестовый x1. */
+    const uint32_t P = (p->os_factor == 2u) ? 2u : 1u;
+    const uint32_t n_os = n * P;
+    const float inv_n_os = 1.0f / (float)n_os;
+    float out_ceil = p->lim_effective;
+    if (out_ceil > cfg_ceiling) out_ceil = cfg_ceiling;
+    if (!(out_ceil > 0.0f)) out_ceil = cfg_ceiling;
+
+    /* Активные шины: не тратим polyphase FIR на заведомо нулевые event/impact. */
+    int ev_active = 1, im_active = 1, im_same = 0;
+    if (P == 2u) {
+        ev_active = 0;
+        im_active = 0;
+        ev_active = (as__up_active(p->up_hist[2], mix->event_l, n) ||
+                     (stereo && as__up_active(p->up_hist[3], mix->event_r, n)))
+                        ? 1
+                        : 0;
+        im_active = (as__up_active(p->up_hist[4], mix->impact_l, n) ||
+                     (stereo && as__up_active(p->up_hist[5], mix->impact_r, n)))
+                        ? 1
+                        : 0;
+        if (im_active && stereo && mix->impact_l != NULL && mix->impact_r != NULL) {
+            im_same = 1;
+            for (uint32_t j = 0; j < n; ++j) {
+                if (mix->impact_l[j] != mix->impact_r[j]) {
+                    im_same = 0;
+                    break;
+                }
+            }
+        }
+        if (!ev_active) {
+            memset(p->up_hist[2], 0, sizeof(p->up_hist[2]));
+            memset(p->up_hist[3], 0, sizeof(p->up_hist[3]));
+        }
+        if (!im_active) {
+            memset(p->up_hist[4], 0, sizeof(p->up_hist[4]));
+            memset(p->up_hist[5], 0, sizeof(p->up_hist[5]));
+        }
+    }
+
+    for (uint32_t j = 0; j < n; ++j) {
+        float rl0 = as__sanitize(mix->rotor_l[j]);
+        float rr0 = (stereo && mix->rotor_r != NULL) ? as__sanitize(mix->rotor_r[j]) : 0.0f;
+        float el0 = (ev_active && mix->event_l != NULL) ? as__sanitize(mix->event_l[j]) : 0.0f;
+        float er0 = (ev_active && stereo && mix->event_r != NULL) ? as__sanitize(mix->event_r[j])
+                                                                 : 0.0f;
+        float il0 = (im_active && mix->impact_l != NULL) ? as__sanitize(mix->impact_l[j]) : 0.0f;
+        float ir0 = (im_active && stereo && mix->impact_r != NULL)
+                        ? as__sanitize(mix->impact_r[j])
+                        : 0.0f;
+
+        float rl_h[2] = {0.0f, 0.0f};
+        float rr_h[2] = {0.0f, 0.0f};
+        float el_h[2] = {0.0f, 0.0f};
+        float er_h[2] = {0.0f, 0.0f};
+        float il_h[2] = {0.0f, 0.0f};
+        float ir_h[2] = {0.0f, 0.0f};
+        if (P == 2u) {
+            as__os_up_channel(p->up_hist[0], p->up_coef, rl0, rl_h);
+            as__os_up_channel(p->up_hist[1], p->up_coef, rr0, rr_h);
+            if (ev_active) {
+                as__os_up_channel(p->up_hist[2], p->up_coef, el0, el_h);
+                as__os_up_channel(p->up_hist[3], p->up_coef, er0, er_h);
+            }
+            if (im_active) {
+                as__os_up_channel(p->up_hist[4], p->up_coef, il0, il_h);
+                if (im_same) {
+                    ir_h[0] = il_h[0];
+                    ir_h[1] = il_h[1];
+                } else {
+                    as__os_up_channel(p->up_hist[5], p->up_coef, ir0, ir_h);
+                }
+            }
+        } else {
+            rl_h[0] = rl0;
+            rr_h[0] = rr0;
+            el_h[0] = el0;
+            er_h[0] = er0;
+            il_h[0] = il0;
+            ir_h[0] = ir0;
         }
 
-        /* --- Шина роторов: 4 биквада (коэффициенты интерполируются при смене профиля) --- */
-        as_post_bq_coef cf[AS_POST_BANDS];
-        const as_post_bq_coef* cptr = p->coef;
-        if (p->coef_transition) {
-            for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
-                const as_post_bq_coef* a = &p->coef_prev[b];
-                const as_post_bq_coef* d = &p->coef[b];
-                cf[b].b0 = a->b0 + (d->b0 - a->b0) * t;
-                cf[b].b1 = a->b1 + (d->b1 - a->b1) * t;
-                cf[b].b2 = a->b2 + (d->b2 - a->b2) * t;
-                cf[b].a1 = a->a1 + (d->a1 - a->a1) * t;
-                cf[b].a2 = a->a2 + (d->a2 - a->a2) * t;
-            }
-            cptr = cf;
-        }
-        float xl = rl;
-        for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
-            xl = as__bq_run(&cptr[b], &p->bq[b][0], xl);
-        }
-        float xr = 0.0f;
-        if (stereo) {
-            xr = rr;
-            for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
-                xr = as__bq_run(&cptr[b], &p->bq[b][1], xr);
-            }
-        }
+        float os_l[2] = {0.0f, 0.0f};
+        float os_r[2] = {0.0f, 0.0f};
+        for (uint32_t r = 0; r < P; ++r) {
+            const float t = (float)(j * P + r + 1u) * inv_n_os;
+            float g = m_start + m_delta * t;
+            if (!mt_is_finite(g)) g = 0.0f;
+            p->last_master_gain = g;
 
-        /* --- Мягкая tanh-сатурация (drive, dry/wet по sat_amount) --- */
-        float sat_amt = p->prev_sat_amount + (p->sat_amount - p->prev_sat_amount) * t;
-        float sat_drv = p->prev_sat_drive + (p->sat_drive - p->prev_sat_drive) * t;
-        float sl = xl;
-        float sr = xr;
-        if (sat_amt > 0.0f) {
-            float drive = (sat_drv > 1.0e-3f) ? sat_drv : 1.0f;
-            float inv_drive = 1.0f / drive;
-            float wet_l = as_post_tanh_fast(drive * xl) * inv_drive;
-            sl = xl + (wet_l - xl) * sat_amt;
+            float rl = as__sanitize(rl_h[r]);
+            float rr = as__sanitize(rr_h[r]);
+            float evl = as__sanitize(el_h[r]);
+            float evr = as__sanitize(er_h[r]);
+            float iml = as__sanitize(il_h[r]);
+            float imr = as__sanitize(ir_h[r]);
+
+            /* --- Шина роторов: 4 биквада (коэффициенты интерполируются при смене профиля) --- */
+            as_post_bq_coef cf[AS_POST_BANDS];
+            const as_post_bq_coef* cptr = p->coef;
+            if (p->coef_transition) {
+                for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
+                    const as_post_bq_coef* a = &p->coef_prev[b];
+                    const as_post_bq_coef* d = &p->coef[b];
+                    cf[b].b0 = a->b0 + (d->b0 - a->b0) * t;
+                    cf[b].b1 = a->b1 + (d->b1 - a->b1) * t;
+                    cf[b].b2 = a->b2 + (d->b2 - a->b2) * t;
+                    cf[b].a1 = a->a1 + (d->a1 - a->a1) * t;
+                    cf[b].a2 = a->a2 + (d->a2 - a->a2) * t;
+                }
+                cptr = cf;
+            }
+            float xl = rl;
+            for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
+                xl = as__bq_run(&cptr[b], &p->bq[b][0], xl);
+            }
+            float xr = 0.0f;
             if (stereo) {
-                float wet_r = as_post_tanh_fast(drive * xr) * inv_drive;
-                sr = xr + (wet_r - xr) * sat_amt;
+                xr = rr;
+                for (uint32_t b = 0; b < AS_POST_BANDS; ++b) {
+                    xr = as__bq_run(&cptr[b], &p->bq[b][1], xr);
+                }
+            }
+
+            /* --- Мягкая tanh-сатурация (drive, dry/wet по sat_amount) --- */
+            float sat_amt = p->prev_sat_amount + (p->sat_amount - p->prev_sat_amount) * t;
+            float sat_drv = p->prev_sat_drive + (p->sat_drive - p->prev_sat_drive) * t;
+            float sl = xl;
+            float sr = xr;
+            if (sat_amt > 0.0f) {
+                float drive = (sat_drv > 1.0e-3f) ? sat_drv : 1.0f;
+                float inv_drive = 1.0f / drive;
+                float wet_l = as_post_tanh_fast(drive * xl) * inv_drive;
+                sl = xl + (wet_l - xl) * sat_amt;
+                if (stereo) {
+                    float wet_r = as_post_tanh_fast(drive * xr) * inv_drive;
+                    sr = xr + (wet_r - xr) * sat_amt;
+                }
+            }
+
+            /* --- Компрессор: linked-детектор max(|L|,|R|), attack/release --- */
+            float axl = mt_fabsf(sl);
+            float axr = stereo ? mt_fabsf(sr) : 0.0f;
+            float det = (axr > axl) ? axr : axl;
+            float env = p->comp_env;
+            if (det > env) {
+                env += (det - env) * p->comp_atk_coef;
+            } else {
+                env += (det - env) * p->comp_rel_coef;
+            }
+            env = mt_flushf(as__sanitize(env));
+            p->comp_env = env;
+            float ratio_t = p->prev_comp_ratio + (p->comp_ratio - p->prev_comp_ratio) * t;
+            float cgain = as__comp_gain_ratio(ratio_t, env);
+            p->last_comp_gain = cgain;
+            float cl = sl * cgain;
+            float cr = sr * cgain;
+
+            /* --- Шины событий/ударов (после компрессора) и sidechain-ducking --- */
+            float act = mt_fabsf(evl);
+            float a = mt_fabsf(evr);
+            if (a > act) act = a;
+            a = mt_fabsf(iml);
+            if (a > act) act = a;
+            a = mt_fabsf(imr);
+            if (a > act) act = a;
+            if (duck_on && act > 1.0e-5f && p->duck_hold_samples > 0u) {
+                p->duck_hold_left = p->duck_hold_samples;
+            }
+            float dg = p->duck_gain;
+            if (duck_on) {
+                float dtarget = 1.0f;
+                if (p->duck_hold_left > 0u) {
+                    p->duck_hold_left--;
+                    dtarget = duck_target;
+                }
+                float coef = (dtarget < dg) ? p->sc_atk_coef : p->sc_rel_coef;
+                dg += (dtarget - dg) * coef;
+                if (mt_fabsf(dg - 1.0f) < 1.0e-4f) dg = 1.0f;
+                if (!mt_is_finite(dg)) dg = 1.0f;
+                p->duck_gain = dg;
+            } else {
+                dg = 1.0f;
+                p->duck_gain = 1.0f;
+                p->duck_hold_left = 0u;
+            }
+            p->last_duck_gain = dg;
+
+            float ml = as__sanitize(cl * dg + evl + iml);
+            float mr = as__sanitize(cr * dg + evr + imr);
+
+            /* --- DC-block (до soft limiter) --- */
+            float dcl = ml - p->dc_xprev[0] + p->dc_pole * p->dc_yprev[0];
+            p->dc_xprev[0] = ml;
+            p->dc_yprev[0] = mt_flushf(as__sanitize(dcl));
+            float dl = p->dc_yprev[0];
+            float dr = 0.0f;
+            if (stereo) {
+                float dcr = mr - p->dc_xprev[1] + p->dc_pole * p->dc_yprev[1];
+                p->dc_xprev[1] = mr;
+                p->dc_yprev[1] = mt_flushf(as__sanitize(dcr));
+                dr = p->dc_yprev[1];
+            }
+
+            /* --- Soft limiter (ceil_eff <= as_config.limiter_ceiling) --- */
+            float ceil_eff = p->prev_lim_effective + (p->lim_effective - p->prev_lim_effective) * t;
+            if (ceil_eff > cfg_ceiling) ceil_eff = cfg_ceiling;
+            if (ceil_eff < 0.1f) ceil_eff = 0.1f;
+            float ll = as__soft_limit(dl, ceil_eff, &block_limited);
+            float lr = stereo ? as__soft_limit(dr, ceil_eff, &block_limited) : 0.0f;
+
+            /* Peak после лимитера, до мастера (как в T-257). */
+            float pk = mt_fabsf(ll);
+            a = stereo ? mt_fabsf(lr) : 0.0f;
+            if (a > pk) pk = a;
+            if (pk > block_peak) block_peak = pk;
+
+            /* --- Мастер-громкость (ramp внутри блока) --- */
+            float ol = ll * g;
+            if (ol > cfg_ceiling) ol = cfg_ceiling;
+            if (ol < -cfg_ceiling) ol = -cfg_ceiling;
+            ol = as__sanitize(ol);
+            float orr = 0.0f;
+            if (stereo) {
+                orr = lr * g;
+                if (orr > cfg_ceiling) orr = cfg_ceiling;
+                if (orr < -cfg_ceiling) orr = -cfg_ceiling;
+                orr = as__sanitize(orr);
+            }
+            if (P == 2u) {
+                os_l[r] = ol;
+                os_r[r] = orr;
+            } else {
+                interleaved_out[(size_t)j * channels] = mt_flushf(ol);
+                if (stereo) interleaved_out[(size_t)j * channels + 1u] = mt_flushf(orr);
             }
         }
 
-        /* --- Компрессор: linked-детектор max(|L|,|R|), attack/release --- */
-        float axl = mt_fabsf(sl);
-        float axr = stereo ? mt_fabsf(sr) : 0.0f;
-        float det = (axr > axl) ? axr : axl;
-        float env = p->comp_env;
-        if (det > env) {
-            env += (det - env) * p->comp_atk_coef;
-        } else {
-            env += (det - env) * p->comp_rel_coef;
-        }
-        env = mt_flushf(as__sanitize(env));
-        p->comp_env = env;
-        float ratio_t = p->prev_comp_ratio + (p->comp_ratio - p->prev_comp_ratio) * t;
-        float cgain = as__comp_gain_ratio(ratio_t, env);
-        p->last_comp_gain = cgain;
-        float cl = sl * cgain;
-        float cr = sr * cgain;
-
-        /* --- Шины событий/ударов (после компрессора) и sidechain-ducking --- */
-        float evl = (mix->event_l != NULL) ? as__sanitize(mix->event_l[i]) : 0.0f;
-        float evr = (stereo && mix->event_r != NULL) ? as__sanitize(mix->event_r[i]) : 0.0f;
-        float iml = (mix->impact_l != NULL) ? as__sanitize(mix->impact_l[i]) : 0.0f;
-        float imr = (stereo && mix->impact_r != NULL) ? as__sanitize(mix->impact_r[i]) : 0.0f;
-        float act = mt_fabsf(evl);
-        float a = mt_fabsf(evr);
-        if (a > act) act = a;
-        a = mt_fabsf(iml);
-        if (a > act) act = a;
-        a = mt_fabsf(imr);
-        if (a > act) act = a;
-        if (duck_on && act > 1.0e-5f && p->duck_hold_samples > 0u) {
-            p->duck_hold_left = p->duck_hold_samples;
-        }
-        float dg = p->duck_gain;
-        if (duck_on) {
-            float dtarget = 1.0f;
-            if (p->duck_hold_left > 0u) {
-                p->duck_hold_left--;
-                dtarget = duck_target;
+        if (P == 2u) {
+            float zl = as__os_down_channel(p->down_hist[0], p->down_coef, os_l);
+            if (zl > out_ceil) zl = out_ceil;
+            if (zl < -out_ceil) zl = -out_ceil;
+            interleaved_out[(size_t)j * channels] = mt_flushf(as__sanitize(zl));
+            if (stereo) {
+                float zr = as__os_down_channel(p->down_hist[1], p->down_coef, os_r);
+                if (zr > out_ceil) zr = out_ceil;
+                if (zr < -out_ceil) zr = -out_ceil;
+                interleaved_out[(size_t)j * channels + 1u] = mt_flushf(as__sanitize(zr));
             }
-            float coef = (dtarget < dg) ? p->sc_atk_coef : p->sc_rel_coef;
-            dg += (dtarget - dg) * coef;
-            if (mt_fabsf(dg - 1.0f) < 1.0e-4f) dg = 1.0f;
-            if (!mt_is_finite(dg)) dg = 1.0f;
-            p->duck_gain = dg;
-        } else {
-            dg = 1.0f;
-            p->duck_gain = 1.0f;
-            p->duck_hold_left = 0u;
-        }
-        p->last_duck_gain = dg;
-
-        float ml = as__sanitize(cl * dg + evl + iml);
-        float mr = as__sanitize(cr * dg + evr + imr);
-
-        /* --- DC-block (до soft limiter: one-pole HPF после лимитера даёт до ~2x
-         * перерегулирования на резких перепадах и ломает гарантию ceiling). --- */
-        float dcl = ml - p->dc_xprev[0] + 0.998f * p->dc_yprev[0];
-        p->dc_xprev[0] = ml;
-        p->dc_yprev[0] = mt_flushf(as__sanitize(dcl));
-        float dl = p->dc_yprev[0];
-        float dr = 0.0f;
-        if (stereo) {
-            float dcr = mr - p->dc_xprev[1] + 0.998f * p->dc_yprev[1];
-            p->dc_xprev[1] = mr;
-            p->dc_yprev[1] = mt_flushf(as__sanitize(dcr));
-            dr = p->dc_yprev[1];
-        }
-
-        /* --- Soft limiter (ceil_eff <= as_config.limiter_ceiling) --- */
-        float ceil_eff = p->prev_lim_effective + (p->lim_effective - p->prev_lim_effective) * t;
-        if (ceil_eff > cfg_ceiling) ceil_eff = cfg_ceiling;
-        if (ceil_eff < 0.1f) ceil_eff = 0.1f;
-        float ll = as__soft_limit(dl, ceil_eff, &block_limited);
-        float lr = stereo ? as__soft_limit(dr, ceil_eff, &block_limited) : 0.0f;
-
-        /* Peak после лимитера, до мастера (как в T-254). */
-        float pk = mt_fabsf(ll);
-        a = stereo ? mt_fabsf(lr) : 0.0f;
-        if (a > pk) pk = a;
-        if (pk > block_peak) block_peak = pk;
-
-        /* --- Мастер-громкость (ramp внутри блока) и финальный clamp --- */
-        float zl = ll * g;
-        if (zl > cfg_ceiling) zl = cfg_ceiling;
-        if (zl < -cfg_ceiling) zl = -cfg_ceiling;
-        interleaved_out[(size_t)i * channels] = mt_flushf(as__sanitize(zl));
-        if (stereo) {
-            float zr = lr * g;
-            if (zr > cfg_ceiling) zr = cfg_ceiling;
-            if (zr < -cfg_ceiling) zr = -cfg_ceiling;
-            interleaved_out[(size_t)i * channels + 1u] = mt_flushf(as__sanitize(zr));
         }
     }
 
@@ -628,7 +833,7 @@ void as__post_process_mix(as_state* s, const as_post_mix_in* mix, uint32_t n, ui
         s->peak_abs_local = block_peak;
         as_atomic_store_u32(&s->peak_bits, as_f32_bits(block_peak));
     }
-    if (postfx && block_limited) {
+    if (block_limited) {
         as_atomic_fetch_add_u32(&s->limiter_blocks, 1u);
     }
     p->master_applied = p->master_end;

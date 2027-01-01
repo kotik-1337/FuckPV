@@ -238,3 +238,38 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 2. T-258/T-259: wall-clock `max_block_us`/`cpu_load` в реальном выводе; T-260 — калибровка
    по железу/прослушивание PO; проверка sidechain/приоритета на реальных стартовых писках
    (уже покрыто интеграционным тестом `test_render_bus_integration`).
+
+---
+
+# handoff: postfx T-261 — anti-aliased нелинейная цепь (x2 oversampling)
+
+**Дата:** 2027-01-01. **Ветка:** `task/T-261-audio-layers`. **Зона:** `src/audio/as_post.c`,
+`src/audio/as_post_internal.h`, `src/audio/audio_internal.h`, `tests/unit/test_audio_post.c`,
+`docs/handoff/audio_postfx.md`, `docs/handoff/audio.md`, `docs/perf/audio.md`.
+
+- Вся нелинейная цепь (`EQ`/`tanh`-сатурация/linked-компрессор/sidechain-ducking/
+  сложение шин/DC-block/soft limiter/мастер) выполняется на **2·Fs = 96 кГц** с
+  polyphase FIR интерполяцией/децимацией (prototype 48 taps, Blackman windowed-sinc
+  fc=21.5 кГц @96 кГц, DC gain 1; множитель 2 на интерполяции). `os_factor` в
+  `as_post_state` = 2 (рабочий) или 1 (тестовый x1 override через
+  `as__g.post_os_cur=1` / `as__g.os_override=1`). Фактор x2 фиксирован для Low/
+  Medium/High — отклонение от x8 на High зафиксировано в `docs/perf/audio.md`
+  (приоритет CPU-бюджета; alias-sweep показывает ~73 дБ подавления).
+- Bypass (`AS_FLAG_DISABLE_POSTFX`) остаётся точным проходным трактом 48 кГц (без
+  polyphase/линейных фильтров). При `channels=1` обрабатывается только L; mono/stereo
+  эквивалентность сохранена.
+- Оптимизации: полифазные FIR пропускаются для нулевых event/impact шин; одинаковые
+  L/R impact-каналы (как в `as_render`) интерполируются один раз и дублируются;
+  декватные состояния/коэффициенты — детерминированные, только float32; коэффициенты
+  FIR строятся в `as_post_reset` через `mt_sin/mt_cos` (без аллокаций).
+- Задержка/фаза: FIR N=48 линейно-фазный, задержка 23.5 отсчёта на 96 кГц на каждую
+  сторону (интерполяция + децимация) ≈ **0,49 мс** (~23,5 отсчёта 48 кГц); с
+  per-layer дециматорами суммарно ~0,5–0,6 мс; `test_audio_post` и
+  `test_audio_layers` учитывают задержку в окнах анализа.
+- Тест `test_post_nonlinear_alias_sweep` (тона 11/13/15/17 кГц, алиас 3-й гармоники
+  tanh): x1=6.29e-06, x2=2.97e-13 (отношение 4.7e-8, ~73 дБ). THD/peak/компрессор/
+  sidechain/anti-zipper/bypass детерминизм — все 267 checks PASS (Windows и WASM).
+- CPU: Windows `audio_post` Low/Medium/High — 54.0/78.5/77.5 мкс/блок (1.01/1.47/
+  1.45 % бюджета 5.33 мс); полный `as_render` Medium — 186–210 мкс/блок (3.5–3.9 %,
+  ≤4.5 %); WASM Low `audio_layers` — 135 мкс/блок (2.53 %, ≤6 %). Подробная таблица —
+  `docs/perf/audio.md`.

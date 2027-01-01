@@ -307,3 +307,156 @@ Medium ≈30–35 мкс/блок (0.6 % бюджета 5.33 мс), High ≈40�
    телеметрии/событий/пресетных `prop_pitch_m`/`beep_firmware`/`melody`, стартовые писки.
 4. T-260 — калибровка по записям реального ESC/стенда, A/B-баланс, приёмка; при остаточном
    питч-сдвиге — явный коэффициент (не молча).
+
+---
+
+# handoff: audio_synth — T-261 (слои/суперпила, per-layer oversampling, disarm-шум, писки v1.2 и PCM прошивки)
+
+**Дата:** 2027-01-01. **Задача:** T-261 (ADR-049, пункты PO 1/3/5 + per-layer oversampling).
+**Ветка:** `task/T-261-audio-layers` (worktree `C:\Temp\fpv-wt-T-261-audio-layers`, база `main`
+`9e75831`). **Зона:** `include/mt_api/audio_synth.h`, `src/audio/**`,
+`tests/unit/test_audio_synth.c`, `tests/unit/test_audio_layers.c`,
+`tests/unit/test_audio_post.c`, `docs/handoff/audio.md`, `docs/handoff/audio_postfx.md`,
+`docs/perf/audio.md`. Не менялись: app/web/ui-файлы (зона T-262), `research/`,
+`docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, `docs/adr/ADR-049-*`, `MT_API_VERSION`.
+
+## 1. Append-only API v1.2 (`include/mt_api/audio_synth.h`)
+
+- `AS_API_VERSION 0x0110 -> 0x0120`; `MT_API_VERSION` не менялся.
+- `as_drone_desc` 348 -> **356 байт**: в конец после `melody[128]` добавлены
+  `float prop_gain` (offset 348; 0 => 1.0, диапазон 0..10 как у `motor_gain`) и
+  `uint32_t beep_source` (offset 352; `AS_BEEP_SOURCE_SYNTH=0` дефолт,
+  `AS_BEEP_SOURCE_FIRMWARE=1`; иное => `MT_ERR_INVALID`).
+- Legacy `208` (v1) и `348` (v1.1) принимаются: новые поля получают дефолты
+  `prop_gain=1.0`, `beep_source=SYNTH`; legacy 208 дополнительно заполняет поля v1.1
+  дефолтами (Bluejay, strength 40, startup/beacon on, delay 600, melody=0).
+- `AS_BEEP_PCM_RING_FRAMES 32768u` (моно 48 кГц, ~683 мс) и
+  `uint32_t as_push_beep_pcm(const float* samples, uint32_t frames);` — SPSC-кольцо
+  статической памяти (`pcm_buf[32768]` в `as_state`, +128 КБ BSS), без аллокаций и
+  блокировок; значения санитизируются (NaN/±Inf => 0) и клампятся в `[-1, 1]`;
+  возвращается число принятых фреймов, при переполнении новые фреймы теряются
+  (принимается столько, сколько помещается).
+- Поведение `beep_source`:
+  - `SYNTH` (дефолт): встроенный синтез ESC-событий как раньше; кольцо PCM не
+    воспроизводится (но `as_push_beep_pcm` принимает данные).
+  - `FIRMWARE`: встроенные ESC-события не синтезируются, но состояние disarm/
+    auto-beacon обновляется; принятый PCM подаётся в event-шину с gain
+    `clamp(beep_strength/40, 0..2)` и с учётом `AS_FLAG_DISABLE_BEEP`; FC buzzer
+    `as_trigger_beeper` остаётся встроенным при любом `beep_source`.
+  - `as_init`/`as_reset`/`AS_EVENT_RESPAWN` очищают кольцо и состояние PCM
+    детерминированно; `as_reset` применяет очистку на границе блока.
+- `as_core.c`: `struct_size` 208/348/356, дефолты и валидация v1.2; `as_events.c`:
+  `as_push_beep_pcm`, очистка кольца; `as_voice.c`: firmware-режим и PCM в event-шине
+  (потребление 1 фрейма на 1 выходной фрейм 48 кГц).
+
+### Как будущая прошивка моторов подаёт PCM
+
+Прошивка/мост (sim или любой поток-производитель, **единственный производитель**)
+формирует моно float32 PCM 48 кГц (startup/arm/disarm/beacon и т.п. — по своим
+событиям), санитизирует значения и вызывает `as_push_beep_pcm(samples, frames)`.
+В `as_drone_desc.beep_source` выставляется `AS_BEEP_SOURCE_FIRMWARE` (с обязательным
+`struct_size=356`), после чего встроенные ESC-события синтаксически молчат, а
+`as_render` (аудио-поток) сам забирает фреймы из SPSC-кольца и микширует их в
+event-шину с gain `clamp(beep_strength/40, 0..2)`. При переполнении кольца
+производитель получает меньшее число принятых фреймов и должен отбросить остаток
+(новые фреймы теряются). `AS_FLAG_DISABLE_BEEP` глушит и PCM, и встроенные события/
+бузер; FC buzzer (`as_trigger_beeper`) остаётся встроенным. Сброс/респавн/повторный
+`as_init` очищают кольцо. Внутри `as_render` нет wall-clock/аллокаций: тайминг
+генерации PCM — забота внешнего производителя.
+
+## 2. Два слоя вращения и supersaw (PO п.1)
+
+- **Моторный слой** (`motor_gain`): BLDC/ESC-партиалы `f_e`, `2f_e`, `3f_e`, `6f_e`,
+  `84f_m`, `f_m`, ШИМ-алиас `f_esc` + gyro-модуляция. `prop_gain` его не масштабирует.
+- **Пропеллерный слой** (`prop_gain`): BPF-гармоники `f_bp=B*f_m` (B-зависимые веса
+  сохранены), умеренный band-limited supersaw-банк (3 голоса Low/Medium, 5 High;
+  слегка расстроенные голоса вокруг `f_bp`, центральный доминирует; гармоники
+  ограничены профилем K=2/4/6 через wavetable), широкополосный аэро-шум, whistle и
+  prop-wash. `motor_gain` его не масштабирует.
+- **Ветер/ambient** — отдельный слой `wind_gain_coeff`; ambient гейтится движением.
+- Моды рамы возбуждаются prop-слоем, gyro и ударами; при `prop_gain=0` вклад роторного
+  возбуждения отсутствует, удар/gyro независимы (проверено тестом).
+- Дефолтный микс пропеллер-доминантный: RMS prop/motor = **4.17** на тесте разделения;
+  cross-gain тест подтверждает независимость `motor_gain`/`prop_gain`.
+- `prop_gain=0` в публичном API трактуется как дефолт 1.0 (как `motor_gain`, ADR-049);
+  для «выключения» слоя приложение передаёт минимальный ненулевой gain (в тестах
+  используется `1e-7`).
+
+## 3. Per-layer oversampling (PO новое требование) — фактические факторы/оптимизации
+
+- Профили: Low x2, Medium x4, High x8; `Auto` разрешается ядром (desktop Medium,
+  WASM Low), факторы видны в `as__g.os_factor_cur` (тесты проверяют 2/4/8).
+- **Пропеллерный слой** (BPF+supersaw) — OS x2/x4/x8, собственный anti-alias
+  дециматор (4-й порядок Баттерворта, fc=20 кГц, 2 RBJ-биквада на канал, состояние в
+  `as_decim_state`).
+- **События/писки**, **удары/касание**, **моды рамы** — OS x2/x4/x8 с теми же
+  дециматорами; событийный слой и его дециматор пропускаются, когда молчат.
+- **Осознанные оптимизации стоимости (разрешены ADR-049, подавление алиасинга
+  сохранено):**
+  1. **Моторный слой** — чисто аддитивные синусы `<0.45*Fs` (алиасинга не создают
+     математически); генерируется на базовой 48 кГц без дециматора (экономия CPU).
+     Это отклонение от буквального «каждый слой на Fs*OSF»; фактические OS-факторы
+     моторного слоя — 1 (base), при этом prop/event/impact/modal остаются x2/x4/x8.
+  2. **Линейные шумовые под-слои prop-слоя** (аэро-шум, LOW-общий шум, whistle,
+     prop-wash) и **ветер/ambient** — линейная фильтрация белого шума, алиасинга не
+     создаёт; генерируются на 48 кГц (уровень PSD согласован). Это снижает стоимость
+     x4/x8 без ухудшения спектра.
+  3. Дециматор слоёв — 4-й порядок (2 биквада), fc=20 кГц (вместо 6-го порядка) для
+     бюджета CPU; sweep-тест подтверждает подавление алиаса.
+- **Нелинейная постобработка** (tanh-сатурация, компрессор/лимитер/мастер) — вся
+  цепь на **x2 (96 кГц)** с polyphase FIR 48 taps (fc=21.5 кГц @96 кГц) и обратной
+  децимацией; фактор x2 фиксирован для всех профилей (отклонение от x8 для High
+  зафиксировано; обусловлено бюджетом CPU). Подробности и sweep — в
+  `docs/handoff/audio_postfx.md` и `docs/perf/audio.md`.
+- Детерминизм: только float32, целочисленные фазы, таблицы синусов/saw; коэффициенты
+  на границе блока; 0 malloc/libm/wall-clock в `as_render`.
+
+## 4. Белый шум / disarm / static-contact (PO п.3)
+
+- `contact`/скрейп теперь гейтится движением (`airspeed` и `gyro_body`), а также
+  `arm_gate`; статическое касание/стояние на земле (`contact=1`, airspeed=0, gyro=0)
+  даёт точную тишину.
+- `ambient` гейтится движением (airspeed); при стоянке/в disarm не шумит. Ветер уже
+  масштабируется `airspeed^2`; аэро-шум/prop-wash зависят от rpm/cmd и гаснут.
+- `arm_gate` (tau≈50 мс) плавно гасит моторный/пропеллерный/ветер/контакт после
+  `AS_EVENT_DISARM`/`STARTUP`, даже если приходят stale-телеметрии; `AS_EVENT_ARM`/
+  respawn возвращают звук; писки/beacon/FC buzzer и удары независимы.
+- Регрессионные тесты: disarmed stationary `contact=1` + rpm/cmd/airspeed=0 => пик 0;
+  disarm-переход затухает (`late=0.000000`); скрейп при движении слышен (RMS 0.067);
+  `contact=0` — тишина.
+- **T-262 (app/web-файлы не правились):** правка app-телеметрии для устранения шума
+  **не требуется** — синтезатор сам гейтит static contact/ambient/wind; существующие
+  `app_audio_output.c`/`app_web_audio.c` передают `contact`, `contact_flags`,
+  `airspeed_m_s`, `gyro_body`, `wind_gain`, `ambient=0` корректно. T-262 должен:
+  (а) провести настройки `motors`/`props` в `motor_gain`/`prop_gain` (для 0 % —
+  минимальный ненулевой gain; fallback старого `rotors` на оба), 9 строк UI,
+  `settings_audio.json`/`fuckpv.audio.v1` (`format_version 1`); (б) при включении
+  firmware-режима выставлять `as_drone_desc.beep_source=AS_BEEP_SOURCE_FIRMWARE` и
+  подключить производителя PCM через `as_push_beep_pcm` (desktop/web мост), не
+  включая кольцо при SYNTH; (в) обновить app/web тесты и диагностику под v1.2
+  (struct_size 356; `prop_gain`, `beep_source`), не меняя `MT_API_VERSION`.
+
+## 5. Писки (PO п.4)
+
+- Встроенный синтез событий: 12 гармоник (`AS_MAX_EV_HARM=12`, профили Low 6 /
+  Medium 9 / High 12), спад `1/k^0.7` (HNORM 0.23077) вместо `1/k`; партиалы
+  `<0.45*Fs` (базового 48 кГц) пропускаются; частоты/тайминги BLHeli_S/Bluejay
+  сохранены (существующие FFT/time тесты ±1.5 % проходят); кликов/перегрузки нет
+  (max delta buzzer 0.109, peak 0.159).
+- Тест ВЧ: `HF/fund` (2–10 кГц / 1 кГц) = **0.919** (порог >0.75; прежний спектр ~0.49);
+  энергия >0.45·Fs = 5.4e-15; высокий бипер 6000 Гц и удар не дают алиасных пиков.
+
+## 6. Проверки T-261 (фактические)
+
+- `test_audio_synth`: 352 checks PASS (Windows и WASM); `test_audio_layers`: 383 checks
+  PASS; `test_audio_post`: 267 checks PASS. `headers_compile`/`api_version_contract` — PASS.
+- `git diff --check` чисто; `check_mojibake` OK; `check_flags` windows/wasm OK (144/143
+  файла); ручной `llvm-nm -u audio_synth.lib`: только `mt_sin/mt_cos/mt_exp/mt_sincos/
+  mt_sqrt`, `memcpy/memset/memmove`, `_fltused`/security/`__chkstk`, внутренние `as__*`;
+  без libm/malloc/time/random/потоков.
+- Bench: `docs/perf/audio.md` (Windows Medium 3.5–3.9 % бюджета блока < 4.5 %;
+  WASM Low 2.53 % < 6 %; High x8 5.81 % desktop / 7.60 % WASM зафиксировано).
+- Alias sweep (prop-слой, RPM 27000..31000): x1=1.09e-09, OS=5.38e-16 (подавление
+  >60 дБ); postfx sweep (тона 11–17 кГц): x1=6.29e-06, x2=2.97e-13 (~73 дБ).
+- Следующий шаг: ревью/приёмка T-261; затем T-262 (UI/app/web/settings/PCM-мост),
+  финальный CI на `main` после слияния волны.

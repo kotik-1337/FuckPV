@@ -5,21 +5,21 @@
  * as_shutdown, as_push_telemetry, as_render сохранены. as_config/as_stats расширены
  * полями из api_contracts.md Agent 01 (§13) и добавленными в конец.
  *
- * Версия заголовка: AS_API_VERSION 0x0110 (v1.1, T-254, ADR-048) — append-only
- * расширения:
- *   - as_telemetry: thrust_n[4], v_ax_m_s[4] (в конец; 96 -> 128 байт);
- *   - as_drone_desc: prop_pitch_m, beep_firmware, beep_strength, startup_beep_enable,
- *     beacon_enable, beacon_delay_s, melody[128] (в конец после _reserved[3];
- *     208 -> 348 байт; legacy-префикс по struct_size = 208 принимается, новые поля
- *     получают дефолты; _reserved[3] сохраняет семантику «0»);
- *   - as_event + as_push_event (SPSC-очередь 16 записей, типы startup/arm/disarm/
- *     beacon/respawn), счётчики dropped_events/events_processed в as_stats;
- *   - as_config.flags: AS_FLAG_DISABLE_BEEP, AS_FLAG_DISABLE_POSTFX;
- *   - as_set_profile(as_profile), AS_PROFILE_AUTO = 0xFF;
- *   - as_stats: dropped_events, events_processed (в конец; 56 -> 72 байт; legacy
- *     префикс по struct_size = 56 принимается в as_get_stats).
- * Глобальный MT_API_VERSION (mt_types.h) не меняется (0x0120); v1.1 — расширение
- * конкретного заголовка, совместимое с прежними полями/именами/порядком.
+ * Версия заголовка: AS_API_VERSION 0x0120 (v1.2, T-261, ADR-049) — append-only
+ * расширения поверх v1.1 (T-254, ADR-048):
+ *   - v1.1: as_telemetry.thrust_n[4]/v_ax_m_s[4] (96 -> 128 байт); as_drone_desc
+ *     (prop_pitch_m, beep_firmware, beep_strength, startup_beep_enable,
+ *     beacon_enable, beacon_delay_s, melody[128]; 208 -> 348 байт); as_event +
+ *     as_push_event; as_config.flags DISABLE_BEEP/DISABLE_POSTFX; as_set_profile;
+ *     as_stats dropped_events/events_processed (56 -> 72 байт);
+ *   - v1.2: as_drone_desc.prop_gain (0 => 1.0, 0..10) и beep_source
+ *     (AS_BEEP_SOURCE_SYNTH=0 / AS_BEEP_SOURCE_FIRMWARE=1) в конец после melody[128]
+ *     (348 -> 356 байт; legacy 208/348 принимаются с дефолтами);
+ *     AS_BEEP_PCM_RING_FRAMES 32768u и as_push_beep_pcm() — SPSC-кольцо моно PCM
+ *     48 кГц статической памяти для прошивки моторов (без аллокаций).
+ * Глобальный MT_API_VERSION (mt_types.h) не меняется (0x0120); версии заголовка
+ * v1.1/v1.2 — append-only расширения конкретного заголовка, совместимые с прежними
+ * полями/именами/порядком.
  *
  * Инварианты:
  *  - Симуляция (sim-поток) только ПИШЕТ: as_push_telemetry() (seqlock-снапшот последнего
@@ -55,7 +55,7 @@ extern "C" {
 /* ------------------------------------------------------------------------- */
 /* Константы                                                                  */
 /* ------------------------------------------------------------------------- */
-#define AS_API_VERSION          0x0110u /* v1.1: append-only расширения T-254 (ADR-048) */
+#define AS_API_VERSION          0x0120u /* v1.2: append-only расширения T-261 (ADR-049) */
 #define AS_SAMPLE_RATE_DEFAULT  48000u
 #define AS_BLOCK_FRAMES_DEFAULT 256u   /* 5.33 мс; допустимо 256..512 (512 = 10.67 мс) */
 #define AS_MOTORS               4u
@@ -66,6 +66,7 @@ extern "C" {
 #define AS_BEEP_QUEUE_CAP       8u     /* SPSC-очередь/почтовый ящик бипера; последняя команда
                                           перекрывает предыдущую (монофонический голос) */
 #define AS_BEEP_MELODY_BYTES    128u   /* v1.1: Bluejay-блоб мелодии (4 метаданных + 62 пары) */
+#define AS_BEEP_PCM_RING_FRAMES 32768u /* v1.2: SPSC-кольцо моно PCM 48 кГц (~683 мс) */
 #define AS_MIC_RING_FRAMES      65536u /*~1.37 с стерео 48 кГц для виртуального микрофона */
 #define AS_TELEMETRY_TIMEOUT_MS 500u   /*старше => плавное затухание (underrun) */
 
@@ -94,6 +95,10 @@ typedef enum {
 #define AS_BEEP_FIRMWARE_BLUEJAY  2u /* Bluejay: мелодия по умолчанию 492.4..983.0 Гц */
 #define AS_BEEP_FIRMWARE_AM32     3u /* AM32 (данные; синтез — T-256) */
 #define AS_BEEP_FIRMWARE_CUSTOM   4u /* пользовательский блоб melody[128] */
+
+/* as_drone_desc.beep_source (v1.2) */
+#define AS_BEEP_SOURCE_SYNTH     0u /* встроенный синтез ESC-событий (дефолт) */
+#define AS_BEEP_SOURCE_FIRMWARE  1u /* внешние PCM-сэмплы через as_push_beep_pcm() */
 
 /* as_event.type (v1.1) */
 #define AS_EVENT_STARTUP 1u /* подключение аккумулятора / старт сцены: стартовые писки ESC */
@@ -155,14 +160,17 @@ typedef struct {
 } as_event;
 
 /* Параметры конкретного дрона (константы на полёт). Префикс полей — v1 (208 байт),
- * v1.1 — 348 байт (append-only, ADR-048). struct_size валидируется явно:
- *   sizeof(as_drone_desc) (348) — полная v1.1-структура;
- *   208 — legacy-префикс v1: новые поля получают дефолты (prop_pitch_m=0.11684,
+ * v1.1 — 348 байт (append-only, ADR-048), v1.2 — 356 байт (append-only, ADR-049).
+ * struct_size валидируется явно:
+ *   sizeof(as_drone_desc) (356) — полная v1.2-структура;
+ *   348 — legacy-префикс v1.1: prop_gain=1.0, beep_source=SYNTH;
+ *   208 — legacy-префикс v1: дополнительно дефолты v1.1 (prop_pitch_m=0.11684,
  *         beep_firmware=BLUEJAY, beep_strength=40, startup_beep_enable=1,
  *         beacon_enable=1, beacon_delay_s=600, melody=0/встроенная);
  *   иное — MT_ERR_INVALID. _reserved[3] сохраняет семантику «0» (ненулевое => ошибка).
  * Нулевые значения скалярных полей трактуются как дефолт (см. комментарии), кроме
- * явных выключателей (beep_firmware=0 NONE, startup_beep_enable=0, beacon_enable=0). */
+ * явных выключателей (beep_firmware=0 NONE, startup_beep_enable=0, beacon_enable=0,
+ * beep_source=0 SYNTH). */
 typedef struct {
     uint32_t struct_size;
     uint8_t  pole_pairs[AS_MOTORS]; /* 7 для 14P (12N14P); 0 => 7 */
@@ -176,7 +184,8 @@ typedef struct {
     float    frame_modes_hz[AS_FRAME_MODES_MAX];   /* {118, 214, 342, 520, 760, 1040} */
     float    frame_modes_q[AS_FRAME_MODES_MAX];    /* {12, 14, 16, 18, 16, 14} */
     float    frame_modes_gain[AS_FRAME_MODES_MAX]; /* {1.0, 0.75, 0.6, 0.45, 0.3, 0.2} */
-    float    motor_gain;            /* 1.0 (общий множитель моторов); 0 => 1.0 */
+    float    motor_gain;            /* 1.0 (громкость моторного слоя BLDC/ESC); 0 => 1.0;
+                                       диапазон 0..10 (v1.2: не масштабирует пропеллеры) */
     float    wind_gain_coeff;       /* 1/900: g = wind_gain * min(v^2 / 900, 1); 0 => 1/900 */
     float    wind_lp_hz_min;        /* 250 Гц; 0 => 250 */
     float    wind_lp_hz_per_ms;     /* 16 Гц на м/с; 0 => 16 */
@@ -198,6 +207,12 @@ typedef struct {
     uint8_t  melody[AS_BEEP_MELODY_BYTES]; /* Bluejay-блоб (4 метаданных + 62 пары
                                        Temp4/Temp3); все 0 => встроенная мелодия;
                                        применяется для BLUEJAY/CUSTOM (T-256) */
+    /* --- extensions v1.2 (append-only, ADR-049, T-261) --- */
+    float    prop_gain;             /* громкость пропеллерного слоя (BPF/supersaw/аэро-шум/
+                                       whistle/prop-wash); 0 => 1.0; диапазон 0..10 (как
+                                       motor_gain); НЕ масштабирует моторный слой/ветер */
+    uint32_t beep_source;           /* AS_BEEP_SOURCE_SYNTH (0, дефолт) или
+                                       AS_BEEP_SOURCE_FIRMWARE (1); иное => MT_ERR_INVALID */
 } as_drone_desc;
 
 /* Префикс полей — api_contracts.md Agent 01 §13; расширения — после.
@@ -275,11 +290,13 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices);
 void as_shutdown(void);
 
 /* Устанавливает описание дрона (копируется в двойной буфер; применяется на границе
- * следующего блока). Валидирует struct_size (sizeof(as_drone_desc)=348 или legacy 208),
- * _reserved=0, диапазоны (частоты мод 0 < f < 0.45*Fs, Q 1..64, конечность значений,
- * pwm 24|48|96, spin_dir 0|1, beep_firmware 0..4, булевы 0|1, prop_pitch/beacon_delay >= 0
- * и т.п.). Нулевые скаляры получают дефолты (см. as_drone_desc); legacy 208 заполняет
- * новые поля дефолтами (Bluejay, сила 40, старт/маяк вкл, задержка 600 с).
+ * следующего блока). Валидирует struct_size (sizeof(as_drone_desc)=356, legacy 348 или
+ * legacy 208), _reserved=0, диапазоны (частоты мод 0 < f < 0.45*Fs, Q 1..64, конечность
+ * значений, pwm 24|48|96, spin_dir 0|1, beep_firmware 0..4, beep_source 0|1, булевы 0|1,
+ * prop_pitch/beacon_delay >= 0, motor_gain/prop_gain 0..10 и т.п.). Нулевые скаляры
+ * получают дефолты (см. as_drone_desc); legacy 348 заполняет prop_gain=1.0 и
+ * beep_source=SYNTH; legacy 208 дополнительно заполняет поля v1.1 дефолтами (Bluejay,
+ * сила 40, старт/маяк вкл, задержка 600 с).
  * thread: main. deterministic: да (входит в конфиг).
  * Возвращает MT_OK (0) или MT_ERR_INVALID/MT_ERR_CONFIG (>0). */
 int as_set_drone_desc(const as_drone_desc* d);
@@ -351,8 +368,24 @@ void  as_reset(void);                       /* сброс состояния к 
 /* Короткий звуковой сигнал (бипер: arm, low battery, menu). Очередь/почтовый ящик SPSC
  * (AS_BEEP_QUEUE_CAP = 8, последняя команда перекрывает предыдущую; монофонический
  * голос). freq_hz: 500..6000; duration_ms: 10..2000 (клампятся в диапазон).
+ * v1.2: FC buzzer остаётся встроенным при любом beep_source.
  * thread: sim/main. 0 аллокаций. */
 void as_trigger_beeper(uint16_t freq_hz, uint16_t duration_ms);
+
+/* v1.2 (append-only, ADR-049, T-261): публикация моно PCM-сэмплов прошивки моторов
+ * (48 кГц) в статическое SPSC-кольцо AS_BEEP_PCM_RING_FRAMES фреймов (~683 мс).
+ * Единственный производитель — sim/any-поток; потребитель — аудио-поток в as_render.
+ * Не блокирует и не аллоцирует. Значения санитизируются (NaN/±Inf => 0) и клампятся
+ * в [-1, 1]. Возвращает число принятых фреймов; при переполнении новые фреймы
+ * теряются (принимается столько, сколько помещается). Звучание PCM — только при
+ * as_drone_desc.beep_source == AS_BEEP_SOURCE_FIRMWARE: сэмплы подаются в event-шину
+ * с gain clamp(beep_strength/40, 0..2) и с учётом AS_FLAG_DISABLE_BEEP; встроенные
+ * ESC-события при этом не синтезируются (состояние disarm/auto-beacon обновляется),
+ * FC buzzer as_trigger_beeper остаётся встроенным. При SYNTH кольцо не звучит.
+ * as_init/as_reset/respawn очищают кольцо детерминированно.
+ * thread: sim/any (единственный производитель). deterministic: да.
+ * 0 аллокаций. */
+uint32_t as_push_beep_pcm(const float* samples, uint32_t frames);
 
 /* Неблокирующая согласованная копия последнего снапшота телеметрии (для UI/тестов).
  * thread: any. 1 = скопировано, 0 = не удалось за 4 попытки (out не изменён). */

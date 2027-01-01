@@ -162,3 +162,52 @@ web_runtime_unit|web_audio` — **8/8 PASS** (1.32 с). Windows ctest-фильт
 инструкций), WASM `check_symbols` — PENDING (нет `wasm-objdump`); `check_flags` Windows OK
 (144 файла) / WASM OK (143), `check_deps` OK (13 модулей), `check_mojibake` OK (1005 файлов),
 `git diff --check` чисто.
+
+---
+
+# perf: audio_synth T-261 (слои/supersaw, per-layer oversampling x2/x4/x8, disarm-шум, яркие писки)
+
+**Дата:** 2027-01-01. **Окружение:** Windows 10/11 x64, clang-cl 23.1.3, Release (`/O2`,
+strict-FP); WASM — Emscripten 7.0.5 / Node 26.15.1; виртуализированная машина (разброс
+несколько прогонов). Замеры — harness `clock()/CLOCKS_PER_SEC`: `test_audio_synth`
+(2000×256 stereo), `test_audio_layers` (600×256 stereo), `test_audio_post` (2000×256).
+
+| Сценарий | Замер | Бюджет блока 5.33 мс | Статус |
+|---|---|---|---|
+| Windows `as_render` Medium (после T-261), 2000×256 stereo | **186–210 мкс/блок** (3.5–3.9 %) | Medium ≤4.5 % CPU desktop | PASS (запас) |
+| Windows `audio_layers` Low / Medium / High, 600×256 stereo | **100.00 / 188.33 / 310.00 мкс/блок** (1.88 / 3.53 / 5.81 %) | Medium ≤4.5 %; High x8 — фиксируется | PASS Medium; High x8 5.81 % зафиксировано |
+| Windows `audio_post` Low / Medium / High, 2000×256 stereo | **54.00 / 78.50 / 77.50 мкс/блок** (1.01 / 1.47 / 1.45 %) | — | PASS |
+| WASM `audio_layers` Low / Medium / High, 600×256 stereo | **135.06 / 238.45 / 405.48 мкс/блок** (2.53 / 4.47 / 7.60 %) | Low ≤6 % CPU WASM | PASS Low; High x8 7.60 % зафиксировано |
+| WASM `audio_synth` AUTO (=Low), 2000×256 stereo | **153.68 мкс/блок** (2.88 %) | Low ≤6 % | PASS (запас ×2) |
+| WASM `audio_post` Low / Medium / High, 2000×256 stereo | **64.67 / 88.19 / 90.50 мкс/блок** (1.21 / 1.65 / 1.70 %) | — | PASS |
+| Память (статические данные BSS) | **~0.66 МБ** (mic ring 512 КБ + PCM ring 128 КБ + sine/saw ~16 КБ + состояние/фильтры ~few КБ); heap 0 | C6 < 100 МБ | PASS |
+| Аллокации в `as_render` | 0 (`malloc/free` отсутствуют) | 0 | PASS |
+
+**Факторы и осознанные отклонения/оптимизации:** Low/Medium/High для синтезных слоёв
+**x2/x4/x8** (prop BPF+supersaw, events/beeps, impact/contact, modal); моторный слой
+(аддитивные синусы `<0.45*Fs`) и линейные шумовые под-слои (аэро-шум/whistle/prop-wash/
+low-noise, wind/ambient) — на базовой 48 кГц (алиасинга не создают; стоимость снижена);
+дециматор слоёв — 4-й порядок Баттерворта, fc=20 кГц; нелинейная постобработка — x2
+(96 кГц) фиксированно на всех профилях (polyphase FIR 48 taps, fc=21.5 кГц @96 кГц).
+High x8 не укладывается в ориентир Medium 4.5 % (факт 5.81 % desktop / 7.60 % WASM),
+но отдельного бюджета High в ADR-048 нет; фактор x8 сохранён и зафиксирован явно.
+**Задержка/фаза:** линейно-фазный FIR постобработки 48 taps @96 кГц даёт ~23.5 отсчёта
+на интерполяцию + ~23.5 на децимацию = ~47/96 кГц ≈ **0,49 мс** (~23,5 базовых отсчёта
+48 кГц); per-layer IIR-дециматоры (4-й порядок, минимально-фазные) добавляют ~0,05–
+0,1 мс; суммарно ~0,5–0,6 мс. `as_stats.cpu_load/max_block_us` остаются `0.0`
+(wall-clock в `as_render` запрещён).
+
+**Функциональные метрики T-261:** alias sweep prop-слоя (RPM 27000–31000, 5 точек):
+x1=1.09e-09, OS=5.38e-16 (подавление >60 дБ); postfx alias sweep (тона 11/13/15/17 кГц):
+x1=6.29e-06, x2=2.97e-13 (~73 дБ); `HF/fund` писков = 0.919 (прежний ~0.49), >0.45·Fs
+= 5.4e-15; RMS prop/motor = 4.17 (prop-доминантный дефолт), cross-gain независимость;
+моды при prop_gain=0: 3.5e-14 vs 5.8e-6 (impact modes 2.47e3); disarmed stationary
+contact=1 — пик 0; disarm decay late 0.000000; scrape RMS 0.067.
+
+**Проверки T-261:** Windows ctest `audio_(synth|layers|post)_unit|headers_compile|
+api_version` 5/5 PASS; полный audio-фильтр 9/9 PASS; WASM тот же фильтр 5/5 PASS;
+Windows/WASM тесты: `test_audio_synth` 352 checks, `test_audio_layers` 383 checks,
+`test_audio_post` 267 checks — PASS; `check_flags` Windows OK (144 файла) / WASM OK
+(143), `check_mojibake` OK (1002 файла), `git diff --check` чисто; ручной
+`llvm-nm -u audio_synth.lib`: только `mt_*`, `memcpy/memmove/memset`, CRT/security/
+`__chkstk` и внутренние `as__*` — без libm/malloc/time/random/потоков.

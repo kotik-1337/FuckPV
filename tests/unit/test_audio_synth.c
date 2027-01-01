@@ -24,7 +24,7 @@ _Static_assert(sizeof(as_impact) == 32u, "as_impact size");
 _Static_assert(sizeof(as_event) == 32u, "as_event size");
 _Static_assert(offsetof(as_event, type) == 8u, "as_event.type offset");
 _Static_assert(offsetof(as_event, strength) == 16u, "as_event.strength offset");
-_Static_assert(sizeof(as_drone_desc) == 348u, "as_drone_desc v1.1 size");
+_Static_assert(sizeof(as_drone_desc) == 356u, "as_drone_desc v1.2 size");
 _Static_assert(offsetof(as_drone_desc, rotor_pos_frd) == 20u, "rotor_pos offset");
 _Static_assert(offsetof(as_drone_desc, _reserved) == 196u, "desc reserved offset");
 _Static_assert(offsetof(as_drone_desc, prop_pitch_m) == 208u, "prop_pitch offset");
@@ -34,7 +34,11 @@ _Static_assert(offsetof(as_drone_desc, startup_beep_enable) == 214u, "startup of
 _Static_assert(offsetof(as_drone_desc, beacon_enable) == 215u, "beacon offset");
 _Static_assert(offsetof(as_drone_desc, beacon_delay_s) == 216u, "beacon_delay offset");
 _Static_assert(offsetof(as_drone_desc, melody) == 220u, "melody offset");
+_Static_assert(offsetof(as_drone_desc, prop_gain) == 348u, "prop_gain offset");
+_Static_assert(offsetof(as_drone_desc, beep_source) == 352u, "beep_source offset");
 _Static_assert(AS_LEGACY_DRONE_DESC_SIZE == 208u, "legacy desc size");
+_Static_assert(AS_LEGACY_V11_DRONE_DESC_SIZE == 348u, "legacy v1.1 desc size");
+_Static_assert(AS_BEEP_PCM_RING_FRAMES == 32768u, "beep pcm ring frames");
 _Static_assert(sizeof(as_config) == 40u, "as_config size");
 _Static_assert(offsetof(as_config, flags) == 20u, "as_config.flags offset");
 _Static_assert(offsetof(as_config, limiter_ceiling) == 24u, "as_config.ceiling offset");
@@ -45,7 +49,7 @@ _Static_assert(offsetof(as_stats, _pad) == 52u, "stats pad offset");
 _Static_assert(offsetof(as_stats, dropped_events) == 56u, "stats dropped_events offset");
 _Static_assert(offsetof(as_stats, events_processed) == 64u, "stats events_processed offset");
 _Static_assert(sizeof(as_mic_config) == 12u, "as_mic_config size");
-_Static_assert(AS_API_VERSION == 0x0110u, "AS_API_VERSION");
+_Static_assert(AS_API_VERSION == 0x0120u, "AS_API_VERSION v1.2");
 
 static int checks = 0;
 static int fails = 0;
@@ -149,6 +153,16 @@ static void test_init_shutdown_reinit(void) {
     CHECK(as__g.desc_cur.beep_strength == 40u, "default beep strength 40");
     CHECK(as__g.desc_cur.prop_pitch_m == 0.11684f, "default prop pitch");
     CHECK(as__g.desc_cur.beacon_delay_s == 600.0f, "default beacon delay 600");
+    CHECK(as__g.desc_cur.prop_gain == 1.0f, "default prop_gain 1");
+    CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH, "default beep_source SYNTH");
+#ifdef __EMSCRIPTEN__
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_LOW, "WASM AUTO resolves Low");
+    CHECK(as__g.os_factor_cur == 2u, "WASM AUTO Low => OS x2");
+#else
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_MEDIUM, "desktop AUTO resolves Medium");
+    CHECK(as__g.os_factor_cur == 4u, "AUTO desktop => Medium OS x4");
+#endif
+    CHECK(as__g.post_os_cur == AS_POST_OS_DEFAULT, "postfx OS x4 default");
     CHECK(as__g.desc_cur._reserved[0] == 0.0f, "default desc reserved 0");
 
     /* Таблица синусов: 1024+1, ключевые точки. */
@@ -303,19 +317,37 @@ static void test_desc_validation(void) {
     CHECK(as__g.desc_cur.startup_beep_enable == 0u, "full desc startup 0 stays off");
     CHECK(as__g.desc_cur.beacon_enable == 0u, "full desc beacon 0 stays off");
     CHECK(as__g.desc_cur.beacon_delay_s == 600.0f, "desc default beacon delay 600");
+    CHECK(as__g.desc_cur.prop_gain == 1.0f, "full zero prop_gain => 1.0");
+    CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH, "full beep_source 0 => SYNTH");
 
-    /* Legacy-префикс 208: новые поля получают дефолты Bluejay/старт/маяк. */
+    /* Legacy-префикс 208: новые поля получают дефолты Bluejay/старт/маяк/v1.2. */
     memset(&d, 0, sizeof(d));
     d.struct_size = AS_LEGACY_DRONE_DESC_SIZE;
     d.motor_gain = 1.0f;
     CHECK(as_set_drone_desc(&d) == MT_OK, "legacy 208 desc accepted");
     as_render(tmp, 256u, 2u);
+    CHECK(as__g.desc_cur.struct_size == sizeof(as_drone_desc), "legacy 208 normalized size");
     CHECK(as__g.desc_cur.beep_firmware == AS_BEEP_FIRMWARE_BLUEJAY, "legacy desc Bluejay");
     CHECK(as__g.desc_cur.startup_beep_enable == 1u, "legacy desc startup on");
     CHECK(as__g.desc_cur.beacon_enable == 1u, "legacy desc beacon on");
     CHECK(as__g.desc_cur.beep_strength == 40u, "legacy desc strength 40");
     CHECK(as__g.desc_cur.prop_pitch_m == 0.11684f, "legacy desc prop_pitch default");
     CHECK(as__g.desc_cur.beacon_delay_s == 600.0f, "legacy desc delay 600");
+    CHECK(as__g.desc_cur.prop_gain == 1.0f, "legacy 208 prop_gain default 1.0");
+    CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH, "legacy 208 beep_source SYNTH");
+
+    /* Legacy-префикс 348 (v1.1): только новые поля v1.2 получают дефолты. */
+    memset(&d, 0, sizeof(d));
+    d.struct_size = AS_LEGACY_V11_DRONE_DESC_SIZE;
+    d.beep_firmware = AS_BEEP_FIRMWARE_BLHELI_S;
+    d.beep_strength = 80u;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "legacy 348 desc accepted");
+    as_render(tmp, 256u, 2u);
+    CHECK(as__g.desc_cur.struct_size == sizeof(as_drone_desc), "legacy 348 normalized size");
+    CHECK(as__g.desc_cur.beep_firmware == AS_BEEP_FIRMWARE_BLHELI_S, "legacy 348 keeps firmware");
+    CHECK(as__g.desc_cur.beep_strength == 80u, "legacy 348 keeps strength");
+    CHECK(as__g.desc_cur.prop_gain == 1.0f, "legacy 348 prop_gain default 1.0");
+    CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH, "legacy 348 beep_source SYNTH");
 
     /* Явная v1.1 конфигурация. */
     memset(&d, 0, sizeof(d));
@@ -412,6 +444,32 @@ static void test_desc_validation(void) {
     d.struct_size = (uint32_t)sizeof(d);
     d.rotor_pos_frd[0][1] = MT_INF;
     CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "desc Inf rotor pos rejected");
+
+    /* v1.2: prop_gain диапазон/дефолт и beep_source 0|1. */
+    d = (as_drone_desc){0};
+    d.struct_size = (uint32_t)sizeof(d);
+    d.prop_gain = 2.5f;
+    d.beep_source = AS_BEEP_SOURCE_FIRMWARE;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "v1.2 custom prop_gain/firmware accepted");
+    as_render(tmp, 256u, 2u);
+    CHECK(as__g.desc_cur.prop_gain == 2.5f, "prop_gain applied");
+    CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_FIRMWARE, "beep_source applied");
+    d = (as_drone_desc){0};
+    d.struct_size = (uint32_t)sizeof(d);
+    d.prop_gain = -0.1f;
+    CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "negative prop_gain rejected");
+    d = (as_drone_desc){0};
+    d.struct_size = (uint32_t)sizeof(d);
+    d.prop_gain = 10.5f;
+    CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "prop_gain > 10 rejected");
+    d = (as_drone_desc){0};
+    d.struct_size = (uint32_t)sizeof(d);
+    d.prop_gain = MT_NAN;
+    CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "NaN prop_gain rejected");
+    d = (as_drone_desc){0};
+    d.struct_size = (uint32_t)sizeof(d);
+    d.beep_source = 2u;
+    CHECK(as_set_drone_desc(&d) == MT_ERR_INVALID, "unknown beep_source rejected");
 }
 
 /* -------------------------------------------------------------- seqlock */
@@ -547,6 +605,168 @@ static void test_impact_event_queues(void) {
     CHECK(st.events_processed == 17u, "valid clamped event processed");
     CHECK(as__g.events[0].type == AS_EVENT_ARM || as__g.event_head >= as__g.event_tail,
           "event ring indices sane");
+}
+
+/* ---------------------------------------------------- v1.2 PCM/firmware */
+
+static void set_firmware_desc(uint8_t strength) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    d.prop_gain = 1.0f;
+    d.beep_source = AS_BEEP_SOURCE_FIRMWARE;
+    d.beep_strength = strength;
+    d.startup_beep_enable = 1u;
+    d.beacon_enable = 1u;
+    d.beacon_delay_s = 600.0f;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "set firmware desc");
+}
+
+static float pcm_src[AS_BEEP_PCM_RING_FRAMES + 512u];
+static float pcm_out[256u * 2u];
+
+static void fill_pcm_const(float* buf, uint32_t frames, float v) {
+    for (uint32_t i = 0; i < frames; ++i) buf[i] = v;
+}
+
+static void test_beep_pcm_firmware(void) {
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm synth mode");
+    float vals[5] = {MT_NAN, MT_INF, -2.0f, 2.0f, 0.25f};
+    CHECK(as_push_beep_pcm(NULL, 4u) == 0u, "push pcm NULL returns 0");
+    CHECK(as_push_beep_pcm(vals, 0u) == 0u, "push pcm 0 frames returns 0");
+    CHECK(as_push_beep_pcm(vals, 5u) == 5u, "push pcm accepts 5 frames");
+    CHECK(as__g.pcm_buf[0] == 0.0f && as__g.pcm_buf[1] == 0.0f, "pcm NaN/Inf sanitized to 0");
+    CHECK(as__g.pcm_buf[2] == -1.0f && as__g.pcm_buf[3] == 1.0f, "pcm clamped to [-1,1]");
+    CHECK(as__g.pcm_buf[4] == 0.25f, "pcm finite value preserved");
+
+    /* SYNTH: кольцо принимается, но не воспроизводится. */
+    fill_pcm_const(pcm_src, 256u, 0.5f);
+    as_reset();
+    as_push_telemetry(&(as_telemetry){0});
+    as_push_beep_pcm(pcm_src, 256u);
+    for (uint32_t b = 0; b < 4u; ++b) as_render(pcm_out, 256u, 2u);
+    CHECK(all_zero(pcm_out, 256u * 2u), "SYNTH mode pcm ring silent");
+
+    /* Переполнение: принимается 32768, новые теряются. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm overflow");
+    fill_pcm_const(pcm_src, AS_BEEP_PCM_RING_FRAMES + 100u, 0.1f);
+    uint32_t acc = as_push_beep_pcm(pcm_src, AS_BEEP_PCM_RING_FRAMES + 100u);
+    CHECK(acc == AS_BEEP_PCM_RING_FRAMES, "pcm overflow accepts ring capacity");
+    CHECK(as_push_beep_pcm(pcm_src, 100u) == 0u, "pcm overflow drops new frames");
+    uint32_t used = as__g.pcm_head - as__g.pcm_tail;
+    CHECK(used == AS_BEEP_PCM_RING_FRAMES, "pcm ring filled to capacity");
+
+    /* as_reset очищает кольцо (применяется на границе блока). */
+    as_reset();
+    as_render(pcm_out, 256u, 2u);
+    CHECK(as__g.pcm_head == 0u && as__g.pcm_tail == 0u, "as_reset clears pcm ring");
+
+    /* FIRMWARE: PCM звучит в event-шине с gain beep_strength/40. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm firmware");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u); /* применить desc */
+    fill_pcm_const(pcm_src, 4096u, 0.5f);
+    CHECK(as_push_beep_pcm(pcm_src, 4096u) == 4096u, "push firmware pcm");
+    as_telemetry zero;
+    memset(&zero, 0, sizeof(zero));
+    for (uint32_t b = 0; b < 4u; ++b) {
+        as_push_telemetry(&zero);
+        as_render(pcm_out, 256u, 2u);
+    }
+    float peak40 = max_abs(pcm_out, 256u * 2u);
+    CHECK(peak40 > 0.05f && all_finite(pcm_out, 256u * 2u), "firmware pcm audible");
+    CHECK(as__g.pcm_head - as__g.pcm_tail == 4096u - 4u * 256u,
+          "firmware pcm consumed one frame per 48k output frame");
+
+    /* beep_strength 80 => gain x2. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm firmware x2");
+    set_firmware_desc(80u);
+    as_render(pcm_out, 256u, 2u);
+    CHECK(as_push_beep_pcm(pcm_src, 4096u) == 4096u, "push firmware pcm x2");
+    for (uint32_t b = 0; b < 4u; ++b) {
+        as_push_telemetry(&zero);
+        as_render(pcm_out, 256u, 2u);
+    }
+    float peak80 = max_abs(pcm_out, 256u * 2u);
+    printf("Firmware PCM peak: strength40=%.4f strength80=%.4f\n", (double)peak40,
+           (double)peak80);
+    CHECK(peak80 > peak40 * 1.5f, "pcm gain scales with beep_strength/40");
+
+    /* FIRMWARE: встроенные ESC-события не синтезируются, состояние обновляется. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init firmware events");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u);
+    as_event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = AS_EVENT_STARTUP;
+    ev.strength = 1.0f;
+    as_push_event(&ev);
+    for (uint32_t b = 0; b < 4u; ++b) {
+        as_push_telemetry(&zero);
+        as_render(pcm_out, 256u, 2u);
+    }
+    CHECK(all_zero(pcm_out, 256u * 2u), "firmware mode built-in startup silent");
+    CHECK(as__g.ev_active == 0, "firmware mode no built-in event voice");
+    CHECK(as__g.disarmed == 1, "firmware mode startup updates disarmed state");
+    as_stats st;
+    memset(&st, 0, sizeof(st));
+    st.struct_size = (uint32_t)sizeof(st);
+    as_get_stats(&st);
+    CHECK(st.events_processed == 1u, "firmware mode event counted processed");
+
+    /* FC buzzer остаётся встроенным при FIRMWARE. */
+    as_trigger_beeper(2000u, 100u);
+    as_push_telemetry(&zero);
+    as_render(pcm_out, 256u, 2u);
+    CHECK(max_abs(pcm_out, 256u * 2u) > 1.0e-3f, "FC buzzer stays built-in in firmware mode");
+
+    /* DISABLE_BEEP глушит PCM и встроенные события/buzzer. */
+    as_config c = base_cfg();
+    c.flags = AS_FLAG_DISABLE_BEEP;
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "init firmware disable beep");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u);
+    as_push_beep_pcm(pcm_src, 1024u);
+    as_render(pcm_out, 256u, 2u);
+    as_trigger_beeper(2000u, 100u);
+    as_render(pcm_out, 256u, 2u);
+    CHECK(all_zero(pcm_out, 256u * 2u), "DISABLE_BEEP suppresses firmware pcm/buzzer");
+
+    /* RESPAWN очищает кольцо PCM детерминированно. */
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm respawn");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u);
+    as_push_beep_pcm(pcm_src, 2048u);
+    ev = (as_event){0};
+    ev.type = AS_EVENT_RESPAWN;
+    ev.strength = 1.0f;
+    as_push_event(&ev);
+    as_push_telemetry(&zero);
+    as_render(pcm_out, 256u, 2u);
+    CHECK(as__g.pcm_head == 0u && as__g.pcm_tail == 0u, "respawn clears pcm ring");
+
+    /* Детерминизм PCM-пути: одинаковые входы => одинаковые байты. */
+    static float a[4u * 256u * 2u];
+    static float b[4u * 256u * 2u];
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm determinism 1");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u);
+    for (uint32_t i = 0; i < 1024u; ++i)
+        pcm_src[i] = 0.25f * mt_sin(MT_TWO_PI * 500.0f * (float)i / 48000.0f);
+    as_push_beep_pcm(pcm_src, 1024u);
+    for (uint32_t k = 0; k < 4u; ++k) {
+        as_push_telemetry(&zero);
+        as_render(a + (size_t)k * 512u, 256u, 2u);
+    }
+    CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init pcm determinism 2");
+    set_firmware_desc(40u);
+    as_render(pcm_out, 256u, 2u);
+    as_push_beep_pcm(pcm_src, 1024u);
+    for (uint32_t k = 0; k < 4u; ++k) {
+        as_push_telemetry(&zero);
+        as_render(b + (size_t)k * 512u, 256u, 2u);
+    }
+    CHECK(memcmp(a, b, sizeof(a)) == 0, "firmware pcm deterministic bytes");
 }
 
 /* -------------------------------------------------------------- beep */
@@ -1130,6 +1350,7 @@ int main(void) {
     test_desc_validation();
     test_seqlock_peek();
     test_impact_event_queues();
+    test_beep_pcm_firmware();
     test_beep_and_events();
     test_determinism_and_reset();
     test_mute_master_profile();

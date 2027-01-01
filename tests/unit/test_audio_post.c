@@ -1150,6 +1150,39 @@ static void test_render_bus_integration(void) {
     CHECK(imp_peak > 0.005f, "as_render impact audible on impact bus");
 }
 
+/* ------------------------------------------------- T-261: alias sweep postfx */
+static double post_alias_sweep_energy(uint32_t single_rate) {
+    static const double freqs[4] = {11000.0, 13000.0, 15000.0, 17000.0};
+    static float in[12000];
+    static float out[12000];
+    double sum = 0.0;
+    for (uint32_t k = 0; k < 4u; ++k) {
+        CHECK(init_cfg((uint8_t)AS_PROFILE_MEDIUM, 0u, 1.0f, 0.89f, 1u) == MT_OK,
+              "init post alias sweep");
+        if (single_rate) as__g.post_os_cur = 1u;
+        gen_tone(in, 12000u, freqs[k], 0.35);
+        zero_buf(out, 12000u);
+        post_buses(in, NULL, NULL, NULL, NULL, NULL, 12000u, 1u, 256u, out);
+        CHECK(all_finite(out, 12000u), "post alias sweep finite");
+        double f3 = 3.0 * freqs[k];
+        if (f3 > 24000.0) f3 = fabs(48000.0 - f3);
+        double a = tone_amp(out, 4096u, 4800u, f3);
+        printf("  post sweep %s f=%.0f alias=%.0f amp=%.6g\n", single_rate ? "x1" : "x2",
+               freqs[k], f3, a);
+        sum += a * a;
+    }
+    return sum;
+}
+
+static void test_post_nonlinear_alias_sweep(void) {
+    double e1 = post_alias_sweep_energy(1u);
+    double e2 = post_alias_sweep_energy(0u);
+    printf("Postfx alias sweep: x1=%.3g x2=%.3g ratio=%.4f\n", e1, e2,
+           (e1 > 0.0) ? e2 / e1 : 0.0);
+    CHECK(e1 > 1.0e-10, "postfx single-rate alias measurable");
+    CHECK(e2 < e1 * 0.2, "postfx x2 oversampling suppresses nonlinear alias");
+}
+
 /* ------------------------------------------------------------------ CPU bench */
 static void test_bench(void) {
     static const uint32_t blocks = 2000u;
@@ -1209,6 +1242,7 @@ int main(void) {
     test_mono_stereo();
     test_gain_ceiling_edges();
     test_render_bus_integration();
+    test_post_nonlinear_alias_sweep();
     test_bench();
     as_shutdown();
     if (fails != 0) {

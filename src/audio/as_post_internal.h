@@ -140,9 +140,19 @@ typedef struct {
     float last_master_gain;
     int master_synced;
 
-    /* DC-block (одно-полюсный, после мастера). */
+    /* DC-block (одно-полюсный). */
     float dc_xprev[2];
     float dc_yprev[2];
+    float dc_pole;
+
+    /* T-261: anti-aliased нелинейная цепь — x2 oversampling с polyphase FIR
+     * интерполяцией/децимацией (prototype 48 taps, fc=21.5 кГц @96 кГц).
+     * os_factor = 2 (рабочий) или 1 (тестовый x1 override). */
+    uint32_t os_factor;
+    float up_coef[2][24];   /* [phase][tap] (DC-нормировка с множителем 2) */
+    float up_hist[6][24];   /* 6 шин/каналов: rotor L/R, event L/R, impact L/R */
+    float down_coef[48];    /* prototype, DC gain 1 */
+    float down_hist[2][48]; /* [channel][0=current high-rate .. 47=past] */
 } as_post_state;
 
 /* Значения по умолчанию для профиля (AS_PROFILE_LOW/MEDIUM/HIGH, 0..2). */

@@ -36,13 +36,23 @@
 /* T-256: границы слоёв/событийного голоса. */
 #define AS_MAX_BPF_HARM     6u  /* гармоник BPF: Low 2 / Medium 4 / High 6 */
 #define AS_MAX_BLDC_PART    7u  /* f_e, 2f_e, 3f_e, 6f_e, 84f_m, f_m, f_esc */
-#define AS_MAX_EV_HARM      8u  /* гармоник событийного тона (1..8) */
+#define AS_MAX_EV_HARM      12u /* гармоник событийного тона: Low 6 / Medium 9 / High 12 */
 #define AS_EV_MAX_SEG       64u /* сегментов в очереди (62 пары мелодии + pre/post) */
 #define AS_EV_VOICES        4u  /* 4 ESC с расстройкой/задержкой старта */
 
-/* Legacy-размеры публичных структур (v1 до T-254) для явной валидации struct_size. */
-#define AS_LEGACY_DRONE_DESC_SIZE 208u
-#define AS_LEGACY_STATS_SIZE      56u
+/* T-261: per-layer oversampling (Low x2 / Medium x4 / High x8, ADR-049 п.2). */
+#define AS_OS_MAX           8u
+#define AS_OS_BIQUADS       2u  /* 4-й порядок Баттерворта в дециматоре слоя (cost/alias) */
+#define AS_MAX_SAW_VOICES   7u  /* умеренный supersaw-банк: Low 3 / Medium 5 / High 7 */
+#define AS_OS_DECIM_HZ      20000.0f /* частота среза anti-alias ФНЧ дециматора */
+#define AS_POST_OS_DEFAULT  2u  /* T-261: нелинейная цепь постобработки x2 (все профили) */
+#define AS_POST_OS_N        48u /* polyphase FIR prototype (24 taps/phase x2) */
+#define AS_POST_OS_NP       24u /* taps per phase / history length */
+
+/* Legacy-размеры публичных структур (v1/v1.1) для явной валидации struct_size. */
+#define AS_LEGACY_DRONE_DESC_SIZE     208u
+#define AS_LEGACY_V11_DRONE_DESC_SIZE 348u
+#define AS_LEGACY_STATS_SIZE          56u
 
 /* ------------------------------------------------------------------------- */
 /* Атомарные примитивы (без публичного <stdatomic.h>)                        */
@@ -137,12 +147,32 @@ typedef struct {
     uint32_t dur; /* сэмплов */
 } as_ev_seg;
 
-/* Состояние одного ротора (T-256): BPF-гармоники, BLDC/ESC, широкополосный шум. */
+/* Дециматор слоя (T-261): 6-й порядок Баттерворта (3 RBJ-биквада) на частоте Fs*OSF.
+ * Состояние на канал слоя; коэффициенты общие (пересчёт на границе блока). */
+typedef struct {
+    float b0[AS_OS_BIQUADS], b1[AS_OS_BIQUADS], b2[AS_OS_BIQUADS];
+    float a1[AS_OS_BIQUADS], a2[AS_OS_BIQUADS];
+} as_decim_coef;
+
+typedef struct {
+    float z1[AS_OS_BIQUADS];
+    float z2[AS_OS_BIQUADS];
+} as_decim_state;
+
+/* Состояние одного ротора (T-256 + T-261): BPF-гармоники/суперпила (prop-слой),
+ * BLDC/ESC-партиалы (motor-слой), широкополосный аэро-шум (prop-слой). */
 typedef struct {
     uint32_t bp_phase[AS_MAX_BPF_HARM];
     uint32_t bp_inc[AS_MAX_BPF_HARM];
     float bp_weight[AS_MAX_BPF_HARM];
     int bp_count;
+
+    /* T-261: supersaw-банк (band-limited wavetable-голоса вокруг f_bp). */
+    uint32_t saw_phase[AS_MAX_SAW_VOICES];
+    uint32_t saw_inc[AS_MAX_SAW_VOICES];
+    float saw_w[AS_MAX_SAW_VOICES];
+    int saw_count;
+    float saw_amp;
 
     uint32_t e_phase[AS_MAX_BLDC_PART];
     uint32_t e_inc[AS_MAX_BLDC_PART];
@@ -157,11 +187,13 @@ typedef struct {
     float lfo_phase[2];
     uint32_t lfo_inc[2];
 
-    float tone_amp;
+    float tone_amp;      /* BPF-амплитуда prop-слоя (включает prop_gain) */
     float pan_l, pan_r;
     float cmd_prev;
     float boost;
-    int active;
+    int active;          /* активен prop- или motor-слой (для active_voices) */
+    int motor_active;    /* T-261: motor-слой активен */
+    int prop_active;     /* T-261: prop-слой активен */
 } as_rotor;
 
 typedef struct {
@@ -213,6 +245,31 @@ typedef struct {
 
     /* Таблица синусов 1024+1 (генерируется в as_init через mt_sin). */
     float sine[AS_SINE_ENTRIES];
+    /* T-261: band-limited saw-таблицы supersaw для K=2 (Low), K=4 (Medium), K=6 (High);
+     * 1025 значений на таблицу, генерируются в as_init через mt_sin. */
+    float saw_tbl[3][AS_SINE_ENTRIES];
+
+    /* T-261: per-layer oversampling. os_factor_cur — фактор синтезных слоёв
+     * (Low 2 / Medium 4 / High 8); os_override != 0 — тестовый hook (1/2/4/8). */
+    uint32_t os_factor_cur;
+    uint32_t post_os_cur;
+    uint32_t os_override;
+    as_decim_coef decim_coef;
+    as_decim_state decim_motor[2];
+    as_decim_state decim_prop[2];
+    as_decim_state decim_event[2];
+    as_decim_state decim_impact;
+    as_decim_state decim_modal;
+
+    /* T-261: disarm-гейт непрерывных слоёв (вращение/ветер/касание); события/писки и
+     * удар независимы. init/reset/respawn => 1.0; DISARM/STARTUP => цель 0; ARM => 1. */
+    float arm_gate;
+    float arm_target;
+
+    /* T-261: SPSC-кольцо моно PCM 48 кГц для beep_source=FIRMWARE (статические данные). */
+    uint32_t pcm_head;
+    uint32_t pcm_tail;
+    float pcm_buf[AS_BEEP_PCM_RING_FRAMES];
 
     /* SPSC-кольца impact/event (индексы свободного хода, степень двойки). */
     as_impact impacts[AS_IMPACT_QUEUE_CAP];
@@ -376,6 +433,7 @@ void as__events_begin_block(as_state* s);
 
 /* as_voice.c */
 void as__voice_reset(as_state* s);
+void as__voice_design_decimators(as_state* s);
 void as__voice_update_block(as_state* s, uint32_t frames);
 /* Раздельный рендер шин (T-257): rotor (роторы/аэро/BLDC/ветер/моды), event
  * (ESC-события/FC-бузер), impact (удары/касание). as__voice_render — legacy-обёртка
@@ -410,6 +468,54 @@ static inline uint32_t as_freq_to_inc(float f_hz) {
     float x = f_hz * (4294967296.0f / (float)AS_FS);
     if (x >= 2147483648.0f) return 2147483647u;
     return (uint32_t)(x + 0.5f);
+}
+
+static inline uint32_t as_freq_to_inc_os(float f_hz, uint32_t osf) {
+    /* inc = f/(Fs*osf) * 2^32. */
+    if (!(f_hz > 0.0f) || osf == 0u) return 0u;
+    float x = f_hz * (4294967296.0f / ((float)AS_FS * (float)osf));
+    if (x >= 2147483648.0f) return 2147483647u;
+    return (uint32_t)(x + 0.5f);
+}
+
+static inline float as_decim_step(as_decim_state* st, const as_decim_coef* c, float x) {
+    /* 3 последовательных RBJ-биквада (DF2T) на частоте Fs*OSF. */
+    float y = x;
+    for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) {
+        float r = c->b0[b] * y + st->z1[b];
+        st->z1[b] = mt_flushf(c->b1[b] * y - c->a1[b] * r + st->z2[b]);
+        st->z2[b] = mt_flushf(c->b2[b] * y - c->a2[b] * r);
+        y = r;
+    }
+    return y;
+}
+
+static inline void as_decim_reset(as_decim_state* st) {
+    for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) {
+        st->z1[b] = 0.0f;
+        st->z2[b] = 0.0f;
+    }
+}
+
+static inline int as_decim_is_zero(const as_decim_state* st) {
+    for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) {
+        if (st->z1[b] != 0.0f || st->z2[b] != 0.0f) return 0;
+    }
+    return 1;
+}
+
+static inline void as_decim_clear_tiny(as_decim_state* st) {
+    for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) {
+        if (mt_fabsf(st->z1[b]) < 1.0e-9f) st->z1[b] = 0.0f;
+        if (mt_fabsf(st->z2[b]) < 1.0e-9f) st->z2[b] = 0.0f;
+    }
+}
+
+/* T-261: фактор OS слоёв по профилю (Low 2 / Medium 4 / High 8). */
+static inline uint32_t as_profile_os_factor(uint32_t profile) {
+    if (profile == (uint32_t)AS_PROFILE_LOW) return 2u;
+    if (profile == (uint32_t)AS_PROFILE_HIGH) return 8u;
+    return 4u;
 }
 
 static inline uint32_t as_xorshift32(uint32_t* state) {
