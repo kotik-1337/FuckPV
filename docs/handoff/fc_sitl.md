@@ -3070,3 +3070,29 @@ build-каталоги вне репозитория):**
 ### T-250 (2026-12-31): свежий ARM при высоком AUX1 (`fix/T-250-flight-calib-parity`)
 
 - `fc_betaflight.c`: при `arm_lock=0` (свежий полёт/старт) первый тик держит AUX1 low, затем при AUX1 > 1300 и чистом наборе прочих `arming_flags` снимает boot/RXLOSS-защёлку `ARM_SWITCH` через `unsetArmingDisabled` и удерживает снятие до фактического ARM — ARM на старте с AUX1 high работает без ручного low→high. При `arm_lock` (force disarm после crash/respawn/quick restart) защёлка и прежний путь low→high сохранены. Тест: `test_fc_sitl_bf_smoke` (свежий ARM после `fc_reset` с AUX1 high; защита после `arm_lock`).
+
+### T-003-pid-fix (2027-01-01): MAX CURRENT 0A после дизарма/краша (`fix/T-003-pid-fix-max-current-zero`)
+
+- **Причина.** После `fc_reset` (restart/quick restart после краша) `bf_mem_reset()`/`batteryInit()` сбрасывают
+  `batteryCellCount=0` и `voltageState=BATTERY_INIT`. `batteryUpdatePresence()` вызывается только при
+  `!ARMING_FLAG(ARMED)` (`tasks.c`) и требует `voltageIsStable()` ~1 с (10 бит × 100 мс). T-250 разрешает
+  свежий ARM по AUX1 high уже через ~0.65 с; при быстром ARM/re-arm до детекта батареи `batteryCellCount`
+  остаётся 0 весь полёт, `batteryUpdateCurrentMeter()` делает early-return `currentMeterReset(&currentMeter)`,
+  `getAmperage()==0`, `osdUpdateStats()` не накапливает `stats.max_current` → OSD STATS `MAX CURRENT 0A`
+  (и `USED MAH 0mAh`). Доказательство: `output/build/270101-112224-main/windows-x64/output/logs/20270101-104542/flight_2.bbl`
+  (сегмент после crash→restart): `amperageLatest=0` все 71 447 кадров при физическом `ibat` до 159.95 А в CSV;
+  в остальных сессиях `amperageLatest>0`.
+- **Исправление.** Новый патч `src/fc_sitl/patches/0045-host-hal-battery-presence.patch` (`FC_SITL_VIRTUAL_CLOCK`):
+  `src/main/sensors/voltage.c` — `voltageIsStable()` для host-инъекции считает напряжение стабильным сразу при
+  ненулевом `displayFiltered`; `src/main/fc/tasks.c` — `batteryUpdatePresence()` вызывается и на ARMED;
+  `src/main/target/SITL/fc_host.c` — `batteryConfig()->forceBatteryCellCount` из `bf_host_init_cfg.cell_count`.
+  Приватные `src/fc_sitl/bf_host/bf_host.h` и `src/fc_sitl/fc_betaflight.c`: поле `cell_count` =
+  `cfg.board.cell_count` (число банок пресета 1..6). Публичный `include/mt_api/*` не менялся.
+- **Тесты/артефакты.** `tests/unit/test_fc_sitl_bf_osd_bb.c`:
+  `test_osd_stats_fast_arm_after_reset` — `fc_reset` + `fc_force_disarm` → быстрый re-arm (AUX low 2 тика →
+  high) → 7 А → OSD STATS `MAX CURRENT == 7A`, `USED MAH > 0` (до фикса 0A/0mAh). Обновлены ожидаемые
+  артефакты поведения SITL: `tests/fixtures/bf_configurator_e2e_transcript.hex` (`6S battery - OK`,
+  `set force_battery_cell_count = 6`), `tests/replays/hover_bf.mtreplay` (манифест/CRC32) и
+  `tests/determinism/golden/hover_bf.hashes` (ранний детект батареи меняет состояние FC с тика 1800).
+  Проверки: headless Windows clang-cl `ctest -LE slow` 99/99 PASS (`mt_app_gl_smoke` SKIP);
+  WASM/Node `fc_sitl_bf_osd_bb` и `fc_sitl_bf_msp` PASS; `fc_sitl_bf_osd_bb` 305/0.
