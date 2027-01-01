@@ -40,6 +40,7 @@
 #include "app_flight_log.h"
 #include "cp_world_battery.h" /* T-207: private battery restore hook */
 #include "app_settings.h"
+#include "app_audio_output.h"
 #include "app_ui_assets.h"
 #include "platform_hid_internal.h"
 #include "ui_ext.h"
@@ -216,6 +217,7 @@ typedef struct {
     int throttle_us;
     int demo_sticks; /* T-134: явные демо-стики только по --demo-sticks */
     int no_save;
+    int no_audio; /* T-258: полностью отключить звук/вывод (тесты) */
     int start_flight; /* сразу запустить выбранный уровень/пресет без главного меню */
     int autotest;     /* пометить логи как снятые автотестом */
     int settings_explicit;
@@ -297,6 +299,7 @@ typedef struct {
     ui_state uist;
     app_ui_assets assets;
     app_settings_state settings;
+    app_audio_output audio_out; /* T-258: синтезатор/вывод звука (desktop SDL3 Audio) */
     app_drone_control_state drone_control; /* T-218: сервис профилей/применения/dirty */
     int drone_control_started;  /* T-219: первый scene commit прошёл */
     int drone_control_external; /* T-219: BF изменён извне (Configurator/CLI) */
@@ -1302,6 +1305,9 @@ static int app_audio_ui_sync(app_ctx *ctx, int force_save) {
                (unsigned)a->enabled, (unsigned)a->master, (unsigned)a->rotors, (unsigned)a->wind,
                (unsigned)a->beeps, (unsigned)a->beep_profile, (unsigned)a->quality,
                (unsigned)a->mute_unfocused, (unsigned)ctx->settings.audio.rev, saved);
+        /* T-258: применить изменения настроек звука к синтезатору/выводу сразу
+         * (master/profile/desc — сглаженно на границе блока). */
+        app_audio_output_apply_settings(&ctx->audio_out, a);
     }
     return changed;
 }
@@ -2683,6 +2689,11 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
     s->fc_tick++;
     s->tick_count++;
     app_flight_log_on_tick(ctx);
+    /* T-258: телеметрия/события звука каждый тик (8 кГц): as_push_telemetry,
+     * ARM/DISARM, краш/удар/респавн, failsafe/батарея -> бипер. */
+    app_audio_output_push_tick(&ctx->audio_out, &s->st, (mt_tick_t)ctx->app_tick,
+                               (s->fcout.status_flags & FC_STATUS_ARMED) ? 1 : 0,
+                               s->fcout.status_flags, ctx->desc.body.crash_energy_j);
     if (s->st.nan_count > 0)
         s->nan_count = (uint32_t)s->st.nan_count;
 }
@@ -3636,6 +3647,8 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
         cp_destroy(ctx->sim.world);
     ctx->sim.world = nw;
     ctx->desc = *desc;
+    /* T-258: дескриптор дрона для звука (prop_dia/pitch/blades/pole_pairs/spin_dir). */
+    app_audio_output_set_preset(&ctx->audio_out, &ctx->desc);
     ctx->fcfg = *fcfg;
     ctx->scene.pvl = *pvl;
     ctx->scene.home = *home;
@@ -3815,6 +3828,8 @@ static int app_load_step_rebind(app_ctx *ctx, char *err, size_t err_cap) {
 static int app_load_step_ready(app_ctx *ctx) {
     ctx->flight_active = 1;
     ctx->flight_starts++;
+    /* T-258: старт полёта (уровень загружен) — сброс фаз и стартовые писки АКБ. */
+    app_audio_output_mark_flight_start(&ctx->audio_out);
     return 0;
 }
 
@@ -6134,6 +6149,8 @@ static void app_reset_flight(app_ctx *ctx) {
     mt_cam_vib_init(&ctx->scene.vib);
     ctx->font_loaded = 0;
     ctx->last_font_rev = 0xFFFFFFFFu;
+    /* T-258: рестарт — сброс синтезатора + RESPAWN/STARTUP писки. */
+    app_audio_output_restart(&ctx->audio_out);
     app_bf_request_info(ctx);
 }
 
@@ -6840,6 +6857,11 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
     }
 
     in_menu = app_menu_active(ctx);
+    /* T-258: состояние звука кадра (mute/пауза/фокус/отложенные события) и
+     * headless null-sink насос (768 фреймов/кадр при активном полёте). */
+    app_audio_output_update_state(&ctx->audio_out, in_menu, ctx->focus_lost,
+                                  ctx->sim_minimized, ctx->flight_active);
+    app_audio_output_frame(&ctx->audio_out);
     app_log_render_mode(ctx, in_menu, frame_no);
     app_hid_calibration_apply_state(ctx, 1);
     if (!app_build_ui_frame(ctx, width, height, gl_ready, &ui_present))
@@ -6881,8 +6903,8 @@ static void usage(FILE *out) {
              "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
              "rx-bridge|flight-log|optics-off-load|optics-off-resume|off-reload|bando5-off|"
              "post-screen|hud-f3]\n"
-            "              [--settings <file>] [--calibration <file>] [--no-save] [--snr <dB>]\n"
-            "              [--start-flight] [--autotest]\n"
+            "              [--settings <file>] [--calibration <file>] [--no-save] [--no-audio]\n"
+            "              [--snr <dB>] [--start-flight] [--autotest]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
             "              [--screenshot <out.png> [--force]] [--vsync 0|1]\n"
@@ -6908,6 +6930,8 @@ static void usage(FILE *out) {
             "         (по умолчанию 5761; 0 — эфемерный; только betaflight-сборка)\n"
             "  --data-dir: каталог с levels/, presets/, assets/ui/ (по умолчанию рядом с mt_app)\n"
             "  --settings: settings_ui.json (по умолчанию рядом с mt_app)\n"
+            "  --no-audio: полностью отключить звук и SDL3 Audio (тесты/headless);\n"
+            "         по умолчанию в окне — SDL3 Audio, в headless — null-sink без устройства\n"
             "  --calibration: settings_calibration.json (по умолчанию "
             "settings_calibration.json)\n"
             "  --snr: постоянный SNR видеотракта, дБ (-10..60, по умолчанию 40);\n"
@@ -7462,6 +7486,11 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                           double fps, double ms, int vsync_eff) {
     int hid_connected = 0;
     app_bf_bridge_info bfi;
+    as_stats ast;
+    memset(&ast, 0, sizeof(ast));
+    ast.struct_size = (uint32_t)sizeof(ast);
+    if (ctx->audio_out.initialized)
+        as_get_stats(&ast);
     memset(&bfi, 0, sizeof(bfi));
     if (ctx->bf_bridge)
         app_bf_bridge_get_info(ctx->bf_bridge, &bfi);
@@ -7566,7 +7595,11 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "bf_bridge_errors=%u bf_bridge_clients=%u "
         "audio_loaded=%d audio_corrupt=%d audio_enabled=%u audio_master=%u audio_rotors=%u "
         "audio_wind=%u audio_beeps=%u audio_profile=%u audio_quality=%u audio_mute=%u "
-        "audio_saves=%u\n",
+        "audio_saves=%u "
+        "audio_device=%s audio_synth=%d audio_blocks=%llu audio_events=%llu "
+        "audio_dropped_events=%llu audio_impacts=%u audio_beeps_played=%u "
+        "audio_telemetry=%u audio_desc=%u audio_apply=%u audio_mutes=%u audio_startups=%u "
+        "audio_muted=%d audio_peak=%.4f\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
         (unsigned)ctx->ui_stats.cmds, (unsigned)ctx->ui_stats.quads, (unsigned)ctx->ui_stats.texts,
         (unsigned)ctx->ui_stats.lines, (unsigned)ctx->ui_stats.text_bytes,
@@ -7631,7 +7664,14 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.audio.s.rotors, (unsigned)ctx->settings.audio.s.wind,
         (unsigned)ctx->settings.audio.s.beeps, (unsigned)ctx->settings.audio.s.beep_profile,
         (unsigned)ctx->settings.audio.s.quality, (unsigned)ctx->settings.audio.s.mute_unfocused,
-        (unsigned)ctx->settings.audio.saves);
+        (unsigned)ctx->settings.audio.saves, app_audio_output_device_name(&ctx->audio_out),
+        ctx->audio_out.initialized ? 1 : 0, (unsigned long long)ast.blocks_rendered,
+        (unsigned long long)ast.events_processed, (unsigned long long)ast.dropped_events,
+        (unsigned)ctx->audio_out.stat_impacts, (unsigned)ctx->audio_out.stat_beepers,
+        (unsigned)ctx->audio_out.stat_telemetry, (unsigned)ctx->audio_out.stat_desc_updates,
+        (unsigned)ctx->audio_out.stat_settings_applied, (unsigned)ctx->audio_out.stat_mutes,
+        (unsigned)ctx->audio_out.stat_startups, ctx->audio_out.last_muted,
+        (double)ast.peak_abs);
 }
 
 /* --------------------------------------------------------------- main */
@@ -7794,6 +7834,8 @@ int main(int argc, char **argv) {
             o->autotest = 1;
         } else if (strcmp(a, "--no-save") == 0) {
             o->no_save = 1;
+        } else if (strcmp(a, "--no-audio") == 0) {
+            o->no_audio = 1;
         } else if (strcmp(a, "--profile") == 0) {
             o->profile = 1;
         } else if (strcmp(a, "--profile-cpu") == 0) {
@@ -8052,6 +8094,10 @@ int main(int argc, char **argv) {
     app_apply_settings_to_options(&ctx);
     /* T-165: лог полёта — после загрузки settings_ui.json (по умолчанию ВЫКЛ). */
     app_init_flight_log(&ctx);
+    /* T-258: звук — после загрузки settings_audio.json (app_audio_get);
+     * в окне вывод через SDL3 Audio (при наличии), в headless — null-sink. */
+    (void)app_audio_output_start(&ctx.audio_out, app_audio_get(&ctx.settings.audio), &ctx.desc,
+                                 o->no_audio, o->headless ? 0 : 1, o->headless ? 1 : 0);
 
     /* T-102 (PP5, Q9): контроллер горячего моста Betaflight Configurator. */
     ctx.bf_bridge = app_bf_bridge_create((uint16_t)o->bf_bridge_port);
@@ -8101,6 +8147,8 @@ int main(int argc, char **argv) {
                     app_service_rc(&ctx);
                     app_bg_service(&ctx, 8);
                     app_bf_service_ui_msp(&ctx);
+                    app_audio_output_update_state(&ctx.audio_out, app_menu_active(&ctx),
+                                                  ctx.focus_lost, 1, ctx.flight_active);
                     mt_app_sleep_ms(10u);
                     executed++;
                     if (ctx.quit_requested)
@@ -8376,6 +8424,8 @@ int main(int argc, char **argv) {
                 app_service_rc(&ctx);
                 app_bg_service(&ctx, 8);
                 app_bf_service_ui_msp(&ctx);
+                app_audio_output_update_state(&ctx.audio_out, app_menu_active(&ctx),
+                                              ctx.focus_lost, 1, ctx.flight_active);
                 mt_app_sleep_ms(10u);
                 continue;
             }
@@ -8501,6 +8551,7 @@ done:
     if (win_up)
         mt_app_window_destroy(win);
     app_hid_shutdown(&ctx);
+    app_audio_output_shutdown(&ctx.audio_out);
     if (platform_up)
         mt_app_sdl_shutdown();
     if (ctx.bf_bridge)

@@ -414,6 +414,29 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               "36/66/50" in (extract_field(basic_out, "bf_pid") or ""),
               f"headless basic: bf_pid_valid={extract_field(basic_out, 'bf_pid_valid')} "
               f"bf_pid={extract_field(basic_out, 'bf_pid')} (want BF PID round4 5F)")
+    # T-258: headless-звук — синтезатор инициализирован, вывод null-sink (без SDL
+    # устройства), в меню приглушён, без событий/рендера и без ошибок.
+    chk.check("AUDIO_INIT ok=1" in basic_out and
+              "AUDIO_DEVICE state=null headless=1" in basic_out and
+              "AUDIO_INIT ok=0" not in basic_out,
+              "T-258 headless: AUDIO_INIT/AUDIO_DEVICE null missing")
+    chk.check(extract_field(basic_out, "audio_device") == "null" and
+              extract_field(basic_out, "audio_synth") == "1" and
+              extract_field(basic_out, "audio_blocks") == "0" and
+              extract_field(basic_out, "audio_muted") == "1" and
+              extract_field(basic_out, "audio_startups") == "0",
+              f"T-258 headless: audio summary wrong "
+              f"(device={extract_field(basic_out, 'audio_device')} "
+              f"synth={extract_field(basic_out, 'audio_synth')} "
+              f"blocks={extract_field(basic_out, 'audio_blocks')} "
+              f"muted={extract_field(basic_out, 'audio_muted')})")
+    chk.check("AUDIO_DESC prop_dia=0.12954 prop_pitch=0.11684 blades=3 pole_pairs=7 pwm_khz=24 "
+              "beep_fw=2" in basic_out,
+              "T-258 headless: 5\" AUDIO_DESC (prop/pitch/pwm/beep) missing")
+    chk.check("AUDIO_MUTE muted=1 reason=menu" in basic_out and
+              "AUDIO_EVENT" not in basic_out,
+              "T-258 headless: menu must be muted without events")
+    chk.check("AUDIO_SHUTDOWN" in basic_out, "T-258 headless: AUDIO_SHUTDOWN missing")
 
     # T-093: профиль главного цикла headless — без периодических фризов.
     rp = run([app, "--headless", "--frames", "600", "--width", "640", "--height", "360",
@@ -4609,6 +4632,10 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # графики, битый файл (дефолты без перезаписи), --no-save.
     run_t255_audio_e2e(chk, app, args, work)
 
+    # T-258: desktop-интеграция звука — стартовые писки/ARM/телеметрия/пресеты
+    # 3"/5"/7", применение настроек, --no-audio, headless null-sink.
+    run_t258_audio_e2e(chk, app, args, work)
+
     # T-206: динамические пресеты, локализованные уровни, список >2 уровней.
     run_t206_e2e(chk, app, args, work)
 
@@ -4733,6 +4760,104 @@ def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check(r.returncode == 0, f"T-255 no-save audio rc={r.returncode}: {r.stderr.strip()}")
     chk.check(not (nd / "settings_audio.json").exists() and not nsettings.exists(),
               "T-255: --no-save wrote audio/settings files")
+
+
+def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-258: звук desktop-интеграции в headless (null-sink): стартовые писки,
+    ARM/телеметрия, дескриптор пресетов 3"/5"/7", применение настроек, --no-audio."""
+    d = work / "t258_audio"
+    if d.exists():
+        shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True, exist_ok=True)
+    preset3 = str(Path(args.presets_dir) / "drone_3_cinewhoop.json")
+    preset5 = str(Path(args.presets_dir) / "drone_5_freestyle.json")
+    preset7 = str(Path(args.presets_dir) / "drone_7_longrange.json")
+
+    # 1) Старт полёта 5": STARTUP (АКБ) -> ARM, телеметрия/блоки, без потерь.
+    r = run([app, "--headless", "--start-flight", "--frames", "130",
+             "--width", "640", "--height", "360", "--no-save",
+             "--level", str(args.level), "--preset", preset5], d, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-258 start-flight 5\" rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("AUDIO_INIT ok=1 profile=255 block_frames=256 master_gain=0.70" in out,
+              "T-258: AUDIO_INIT defaults (Auto->256/master 0.70) missing")
+    chk.check("AUDIO_DEVICE state=null headless=1" in out,
+              "T-258: headless AUDIO_DEVICE null missing")
+    chk.check("AUDIO_DESC prop_dia=0.12954 prop_pitch=0.11684 blades=3 pole_pairs=7 "
+              "pwm_khz=24 beep_fw=2 beep_strength=40 startup=1 beacon=1 "
+              "motor_gain=1.0000 wind_coeff=0.00066667" in out,
+              "T-258: 5\" AUDIO_DESC mapping wrong")
+    chk.check("AUDIO_MUTE muted=1 reason=menu" in out and
+              "AUDIO_MUTE muted=0 reason=active" in out,
+              "T-258: menu->flight mute transitions missing")
+    chk.check("AUDIO_EVENT type=startup" in out and "AUDIO_EVENT type=arm" in out,
+              "T-258: startup/arm audio events missing")
+    startup_pos = out.find("AUDIO_EVENT type=startup")
+    arm_pos = out.find("AUDIO_EVENT type=arm")
+    chk.check(0 <= startup_pos < arm_pos, "T-258: startup event must precede ARM")
+    chk.check(extract_field(out, "audio_device") == "null" and
+              extract_field(out, "audio_synth") == "1" and
+              (_num(out, "audio_startups") or 0) == 1 and
+              (_num(out, "audio_events") or 0) >= 2 and
+              (_num(out, "audio_blocks") or 0) > 0 and
+              (_num(out, "audio_telemetry") or 0) > 0 and
+              _num(out, "audio_dropped_events") == 0 and
+              (extract_float(out, "audio_peak") or 0.0) > 0.0,
+              f"T-258: audio summary wrong: device={extract_field(out, 'audio_device')} "
+              f"blocks={extract_field(out, 'audio_blocks')} "
+              f"events={extract_field(out, 'audio_events')} "
+              f"telemetry={extract_field(out, 'audio_telemetry')} "
+              f"peak={extract_field(out, 'audio_peak')}")
+    chk.check("AUDIO_SHUTDOWN" in out, "T-258: AUDIO_SHUTDOWN missing")
+
+    # 2) Пресеты 3"/7": дескриптор prop_dia/prop_pitch и стартовые писки.
+    r3 = run([app, "--headless", "--start-flight", "--frames", "100",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset3], d, timeout=120)
+    chk.check(r3.returncode == 0, f"T-258 3\" rc={r3.returncode}: {r3.stderr.strip()}")
+    chk.check("AUDIO_DESC prop_dia=0.07620 prop_pitch=0.06350 blades=3 pole_pairs=7" in r3.stdout,
+              "T-258: 3\" cinewhoop AUDIO_DESC wrong")
+    chk.check("AUDIO_EVENT type=startup" in r3.stdout,
+              "T-258: 3\" startup event missing")
+    r7 = run([app, "--headless", "--start-flight", "--frames", "100",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset7], d, timeout=120)
+    chk.check(r7.returncode == 0, f"T-258 7\" rc={r7.returncode}: {r7.stderr.strip()}")
+    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.08890 blades=3 pole_pairs=7" in r7.stdout,
+              "T-258: 7\" longrange AUDIO_DESC wrong (preset pitch 0.0889)")
+    chk.check("AUDIO_EVENT type=startup" in r7.stdout,
+              "T-258: 7\" startup event missing")
+
+    # 3) Изменения настроек из UI (T-255 scenario): AUDIO_APPLY/новый AUDIO_DESC.
+    ad = d / "settings"
+    ad.mkdir(parents=True, exist_ok=True)
+    sfile = ad / "settings_ui.json"
+    rs = run([app, "--headless", "--scenario", "audio-settings", "--frames", "135",
+              "--width", "640", "--height", "360", "--no-save",
+              "--settings", str(sfile)], ad, timeout=120)
+    chk.check(rs.returncode == 0, f"T-258 audio-settings rc={rs.returncode}: {rs.stderr.strip()}")
+    chk.check("AUDIO_APPLY enabled=" in rs.stdout and
+              "quality=1" in rs.stdout and "profile=0" in rs.stdout,
+              "T-258: AUDIO_APPLY quality Low -> profile 0 missing")
+    chk.check("AUDIO_DESC" in rs.stdout and "beep_fw=1" in rs.stdout and
+              "motor_gain=0.9500" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout,
+              "T-258: UI settings (BLHeli_S 95%/65%) did not rebuild desc")
+    chk.check(not (ad / "settings_audio.json").exists(),
+              "T-258: --no-save created settings_audio.json")
+
+    # 4) --no-audio: звук полностью отключён, сценарий не ломается.
+    rn = run([app, "--headless", "--start-flight", "--frames", "80", "--no-audio",
+              "--width", "640", "--height", "360", "--no-save",
+              "--level", str(args.level), "--preset", preset5], d, timeout=120)
+    outn = rn.stdout
+    chk.check(rn.returncode == 0, f"T-258 --no-audio rc={rn.returncode}: {rn.stderr.strip()}")
+    chk.check("AUDIO_INIT ok=0 reason=no-audio" in outn and
+              extract_field(outn, "audio_device") == "off" and
+              extract_field(outn, "audio_synth") == "0",
+              "T-258: --no-audio not reflected in init/summary")
+    chk.check("AUDIO_EVENT" not in outn and "AUDIO_IMPACT" not in outn and
+              "AUDIO_DESC" not in outn,
+              "T-258: --no-audio emitted audio events/desc")
 
 
 def run_t219_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:

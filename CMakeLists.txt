@@ -194,10 +194,11 @@ elseif(MT_ENABLE_SDL AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL/CMa
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
   set(SDL_HIDAPI ON CACHE BOOL "" FORCE)
   set(SDL_HIDAPI_LIBUSB OFF CACHE BOOL "" FORCE)
-  # T-110: проект использует только video/events/joystick/hidapi/thread/timer
-  # (ADR-037); остальные подсистемы SDL3 не вызываются и отключаются для
-  # ускорения configure/сборки.
-  set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
+  # T-110/T-258: desktop-сборка использует video/events/joystick/hidapi/thread/timer
+  # и SDL3 Audio (ADR-048, вывод звука 48 кГц); остальные подсистемы SDL3 не
+  # вызываются и отключаются для ускорения configure/сборки. Для Emscripten
+  # (web-рантайм, T-259) SDL3 не собирается и SDL_AUDIO не включается.
+  set(SDL_AUDIO ON CACHE BOOL "" FORCE)
   set(SDL_GPU OFF CACHE BOOL "" FORCE)
   set(SDL_RENDER OFF CACHE BOOL "" FORCE)
   set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
@@ -260,6 +261,31 @@ if(NOT EMSCRIPTEN)
   else()
     target_compile_definitions(mt_window_sdl PRIVATE MT_WINDOW_SDL_HAVE_SDL=0)
   endif()
+endif()
+
+# T-258 (ADR-048): приватный адаптер вывода звука desktop — SDL3 AudioStream
+# 48 кГц float32 stereo (SDL_AUDIO=ON только в desktop-сборке с SDL3), в
+# headless/без SDL/Emscripten — заглушка MT_AUDIO_SDL=0 (без ссылок на SDL).
+add_library(mt_audio_device STATIC src/platform/mt_audio_device.c)
+target_include_directories(mt_audio_device PUBLIC src/platform)
+target_link_libraries(mt_audio_device PUBLIC mt_platform)
+target_compile_definitions(mt_audio_device PRIVATE _CRT_SECURE_NO_WARNINGS)
+set_target_properties(mt_audio_device PROPERTIES
+  C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MT_WERROR)
+  target_compile_options(mt_audio_device PRIVATE ${MT_WARN_AS_ERROR_FLAGS})
+endif()
+if(NOT EMSCRIPTEN AND MT_HID_BACKEND STREQUAL "desktop")
+  target_compile_definitions(mt_audio_device PRIVATE MT_AUDIO_SDL=1 SDL_MAIN_HANDLED=1)
+  if(TARGET SDL3::SDL3-static)
+    target_link_libraries(mt_audio_device PUBLIC SDL3::SDL3-static)
+  elseif(TARGET SDL3-static)
+    target_link_libraries(mt_audio_device PUBLIC SDL3-static)
+  else()
+    message(FATAL_ERROR "mt_audio_device: не найдена статическая цель SDL3-static (T-258)")
+  endif()
+else()
+  target_compile_definitions(mt_audio_device PRIVATE MT_AUDIO_SDL=0)
 endif()
 
 # T-074: UI layer (ui_layer.h v2, ADR-038) — night-crt-osd / Phosphor screens,
@@ -702,6 +728,7 @@ if(NOT EMSCRIPTEN)
     src/app/mt_sim_fc.c
     src/app/app_graphics.c
     src/app/app_audio.c
+    src/app/app_audio_output.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c
@@ -717,7 +744,8 @@ if(NOT EMSCRIPTEN)
   target_include_directories(mt_app PRIVATE src/app src/render src/platform src/ui
     src/platform/hid src/core/physics src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
   target_link_libraries(mt_app PRIVATE render_retro video_link camera
-    core_physics fc_sitl core_math mt_api mt_window_sdl ui_layer platform_hid)
+    core_physics fc_sitl core_math mt_api mt_window_sdl ui_layer platform_hid
+    audio_synth mt_audio_device)
   # T-174: runtime-ресурсы разрешаются относительно каталога mt_app;
   # compile-time абсолютные пути сюда НЕ передаются.
   target_compile_definitions(mt_app PRIVATE
@@ -1444,6 +1472,25 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_audio_unit COMMAND test_app_audio)
+  # T-258: маппинг настроек/телеметрии/событий app_audio_output (без устройства;
+  # mt_audio_device собирается в stub-режиме MT_AUDIO_SDL=0).
+  add_executable(test_app_audio_output
+    tests/unit/test_app_audio_output.c
+    src/app/app_audio_output.c
+    src/platform/mt_audio_device.c)
+  target_include_directories(test_app_audio_output PRIVATE src/app src/platform src/ui
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_audio_output PRIVATE audio_synth core_math)
+  target_compile_definitions(test_app_audio_output PRIVATE MT_AUDIO_SDL=0)
+  if(NOT WIN32)
+    target_link_libraries(test_app_audio_output PRIVATE m)
+  endif()
+  set_target_properties(test_app_audio_output PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_audio_output PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_audio_output_unit COMMAND test_app_audio_output)
   # T-144: settings_calibration.json v2 по устройствам, миграция v1, ключи и политика.
   add_executable(test_app_calibration
     tests/unit/test_app_calibration.c
