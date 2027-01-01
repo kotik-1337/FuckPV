@@ -483,6 +483,121 @@ def main() -> int:
         check(rep_p["verdict"] in ("PASS", "inconclusive", "blocked", "physically_limited"),
               f"{pf} verdict {rep_p.get('verdict')}")
 
+    # ------------------------------------------------------------------
+    # 6. T-225 regression tests: BBL high-res units/signs, motors, multi-segment,
+    #    roles.json, OCV sag, scenario window selection, constraint feasibility
+    # ------------------------------------------------------------------
+    tr_hi = synth.write_session(work / "hi_src", d2, profile_good, session_id="s",
+                                role="validation", duration_s=1.6)
+    hi_bbl = work / "hi.bbl"
+    synth.write_bbl(hi_bbl, tr_hi, minthrottle=1070, maxthrottle=2000,
+                    high_resolution=True)
+    bbl_hi = logio.read_bbl_trace(hi_bbl)
+    max_g_err = max(abs(bbl_hi["gyro_dps"][k][a] - tr_hi["gyro_dps"][k][a])
+                    for k in range(0, len(tr_hi["t"]), 97) for a in range(3))
+    max_sp_err = max(abs(bbl_hi["setpoint_dps"][k][a] - tr_hi["setpoint_dps"][k][a])
+                     for k in range(0, len(tr_hi["t"]), 97) for a in range(3))
+    max_m_err = max(abs(bbl_hi["motors"][k][a] - tr_hi["motors"][k][a])
+                    for k in range(0, len(tr_hi["t"]), 97) for a in range(4))
+    check(max_g_err < 0.06, f"high-res gyro roundtrip err {max_g_err}")
+    check(max_sp_err < 0.06, f"high-res setpoint roundtrip err {max_sp_err}")
+    check(max_m_err < 0.003, f"motor normalization roundtrip err {max_m_err}")
+    check(abs(bbl_hi["rc"][10][2] - tr_hi["rc"][10][2]) < 0.06, "high-res rc throttle")
+    # merged synthetic BBL/CSV alignment offset is ~0
+    check(abs(float(sess_good.get("bbl_csv_offset_s") or 0.0)) < 0.01,
+          f"bbl/csv offset nonzero: {sess_good.get('bbl_csv_offset_s')}")
+
+    # multi-segment session + roles.json
+    seed2 = work / "seg2_seed"
+    synth.write_session(seed2, d2, profile_good, session_id="s2", role="train",
+                        duration_s=1.2)
+    mdir = work / "sessions_multi" / "multi"
+    mdir.mkdir(parents=True, exist_ok=True)
+    for fn in ("flight.bbl", "flight.csv"):
+        (mdir / fn).write_bytes((sdir_good / "s1" / fn).read_bytes())
+    for fn in ("flight.bbl", "flight.csv"):
+        (mdir / fn.replace(".", "_2.", 1)).write_bytes((seed2 / "s2" / fn).read_bytes())
+    meta_m = json.loads((sdir_good / "s1" / "meta.json").read_text(encoding="utf-8"))
+    meta_m.pop("role", None)
+    meta_m["segments"] = 2
+    meta_m["segments_detail"] = [
+        {"index": 1, "csv_file": "flight.csv", "bbl_file": "flight.bbl",
+         "end_reason": "restart", "closed": True},
+        {"index": 2, "csv_file": "flight_2.csv", "bbl_file": "flight_2.bbl",
+         "end_reason": "disarm", "closed": True},
+    ]
+    (mdir / "meta.json").write_text(json.dumps(meta_m, sort_keys=True), encoding="utf-8")
+    (work / "sessions_multi" / "roles.json").write_text(json.dumps(
+        {"multi-s1": "train", "multi-s2": "validation"}, sort_keys=True), encoding="utf-8")
+    sm = logio.load_sessions_dir(work / "sessions_multi")
+    check([s["id"] for s in sm] == ["multi-s1", "multi-s2"], f"multi ids {[s['id'] for s in sm]}")
+    check([s["role"] for s in sm] == ["train", "validation"], f"multi roles {[s['role'] for s in sm]}")
+    check(all(s["role_source"] == "roles.json" for s in sm), "roles.json source")
+    check(sm[0]["segment_end_reason"] == "restart" and sm[1]["segment_end_reason"] == "disarm",
+          "segment end reasons")
+
+    # OCV-referenced sag (real-log path) vs session-max fallback
+    sess_ocv = copy.deepcopy(sess_good)
+    n_ocv = len(sess_ocv["t"])
+    bat_desc = d2["battery"]
+    cells_s = float(bat_desc["cells_series"])
+    ibat_ocv = []
+    vbat_ocv = []
+    soc_ocv = []
+    r_test = 0.005
+    for i in range(n_ocv):
+        s_i = 1.0 - 0.2 * i / max(1, n_ocv - 1)
+        cur_i = 2.0 + (70.0 if (i % 500) < 80 else 0.0)
+        ocv = met._ocv_cell_at_soc(bat_desc, s_i) * cells_s
+        soc_ocv.append(s_i)
+        ibat_ocv.append(cur_i)
+        vbat_ocv.append(ocv - cur_i * r_test)
+    sess_ocv["soc"] = soc_ocv
+    sess_ocv["ibat_a"] = ibat_ocv
+    sess_ocv["vbat_v"] = vbat_ocv
+    m_ocv = met.analyze_session(sess_ocv, d2, profile_good, cfg)
+    check(m_ocv["battery"].get("sag_reference") == "ocv_soc",
+          f"OCV sag reference {m_ocv['battery'].get('sag_reference')}")
+    exp_sag = met.quantile(ibat_ocv, 0.99) * r_test
+    check(abs(m_ocv["battery"]["sag_p99_v"] - exp_sag) < 0.02,
+          f"OCV sag {m_ocv['battery']['sag_p99_v']} vs {exp_sag}")
+    check(m_good["battery"].get("sag_reference") == "session_max", "fallback sag reference")
+
+    # scenario window picks the active region, not the first seconds
+    n_sw = 4000
+    t_sw = [i * 0.001 for i in range(n_sw)]
+    sp_sw = [[0.0, 0.0, 0.0] for _ in range(n_sw)]
+    for i in range(n_sw):
+        if 2500 <= i < 2950:
+            sp_sw[i] = [220.0 if i < 2600 else 0.0, 0.0, 0.0]
+    rc_sw = [[1500.0, 1500.0, 1500.0, 1500.0] for _ in range(n_sw)]
+    sess_sw = {"t": t_sw, "setpoint_dps": sp_sw, "rc": rc_sw,
+               "throttle_us": [1500.0] * n_sw, "has_setpoint": True, "armed": [1] * n_sw}
+    cfg_sw = cfgmod.default_config({"evaluator": {"scenario_max_s": 0.8}})
+    scen_sw = pipeline._pick_scenario_window(sess_sw, cfg_sw)
+    check(scen_sw is not None and scen_sw.get("window_end_s", 0.0) >= 2.5
+          and scen_sw.get("window_start_s", 0.0) >= 1.0,
+          f"scenario window not active region: {scen_sw and (scen_sw.get('window_start_s'), scen_sw.get('window_end_s'))}")
+
+    # constraint feasibility relative to an infeasible baseline
+    bf = [{"code": "H2_iterm_baseline", "candidate": 0.01, "limit": 0.005}]
+    check(pipeline._fails_acceptable([{"code": "H2_iterm_baseline", "candidate": 0.008, "limit": 0.005}], bf),
+          "constraint improvement rejected")
+    check(not pipeline._fails_acceptable([{"code": "H2_iterm_baseline", "candidate": 0.012, "limit": 0.005}], bf),
+          "constraint worsening accepted")
+    check(not pipeline._fails_acceptable([{"code": "H1_new_fail", "candidate": 1, "limit": 0}], bf),
+          "new constraint fail accepted")
+
+    # profile provenance check against BBL header snapshot
+    sess_ph = {"id": "ph", "bbl_profile": {"pid_p": [36.0, 38.0, 58.0],
+                                           "pid_i": [66.0, 70.0, 16.0]}}
+    ph_ok = pipeline._profile_header_check(profile_good, [sess_ph], [{"valid": True}])
+    check(ph_ok["matched"] and ph_ok["checked_sessions"] == 1, "profile header matched")
+    prof_mm = copy.deepcopy(profile_good)
+    prof_mm["pid_p"][0] = 40.0
+    ph_bad = pipeline._profile_header_check(prof_mm, [sess_ph], [{"valid": True}])
+    check(not ph_bad["matched"] and ph_bad["mismatches"], "profile header mismatch not detected")
+
     print(f"PID_TUNING_TEST checks={checks} fails={fails}")
     return 0 if fails == 0 else 1
 

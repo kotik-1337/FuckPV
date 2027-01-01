@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 
-from . import DETECTOR_VERSION, PLANT_MODEL_VERSION
+from . import DETECTOR_VERSION, EVALUATOR_VERSION, PLANT_MODEL_VERSION
 
 # Generic Betaflight 4.5.1 PG defaults used only when profile.json is absent.
 # These are BF defaults, not class tables; profile_source records their origin.
@@ -46,11 +46,15 @@ BF_451_DEFAULT_PROFILE = {
     "dterm_lpf1_dyn_expo": 5.0,
     "dterm_lpf2_static_hz": 150.0,
     "yaw_lpf_hz": 100.0,
+    "d_min_gain": 37.0,
+    "d_min_advance": 20.0,
     "iterm_limit": 400.0,
     "iterm_windup_pct": 85.0,
     "pid_sum_limit": 500.0,
     "pid_sum_limit_yaw": 400.0,
     "rate_limit_dps": 1998.0,
+    "motor_idle": 0.070,
+    "motor_range": 0.930,
 }
 
 # Search families.  Order is only a deterministic tie-break fallback; the
@@ -223,11 +227,12 @@ DEFAULT_CONFIG = {
         "max_evals": 40,
         "step_scale_conservative": 0.5,
         "max_step_scale": 1.0,
+        "coarse_at_bound": True,
         "enabled_families": list(FAMILY_ORDER),
         "allow_limit_changes": False,
     },
     "evaluator": {
-        "version": "pid_offline_model_v2.1" if PLANT_MODEL_VERSION else "pid_offline_model_v2.1",
+        "version": EVALUATOR_VERSION,
         "scenario_max_s": 6.0,
         "actuator_tau_s": 0.020,
         "rate_damping_s": 0.30,
@@ -243,6 +248,9 @@ DEFAULT_CONFIG = {
         "gyro_lpf2_hz": 500.0,
         "dterm_lpf2_hz": 150.0,
         "sim_dt_max_hz": 2000.0,
+        "use_tick_rate_substeps": True,
+        "max_substeps": 8,
+        "current_limit_clamp": True,
         "windup_frac": 0.85,
     },
 }

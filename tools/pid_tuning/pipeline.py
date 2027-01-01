@@ -18,7 +18,8 @@ import json
 import math
 from pathlib import Path
 
-from . import ALGORITHM_VERSION, DESCRIPTOR_VERSION, DETECTOR_VERSION, EVALUATOR_VERSION, PLANT_MODEL_VERSION
+from . import (ALGORITHM_VERSION, DESCRIPTOR_VERSION, DETECTOR_VERSION, EVALUATOR_VERSION,
+               LOGIO_VERSION, PLANT_MODEL_VERSION)
 from . import config as cfgmod
 from . import descriptor as descm
 from . import evaluator as evmod
@@ -117,17 +118,39 @@ def _validate_session(session: dict, cfg: dict) -> dict:
         reasons.append("session_not_closed")
     if meta.get("limit_reached") is True:
         reasons.append("limit_reached")
-    role = meta.get("role")
+    role = session.get("role")
+    role_source = session.get("role_source")
+    if role not in ("train", "validation", "holdout"):
+        role = meta.get("role")
+        role_source = "meta.role" if role in ("train", "validation", "holdout") else None
     if role not in ("train", "validation", "holdout"):
         role = None
+    prov_warnings = []
+    if not meta.get("profile_version"):
+        prov_warnings.append("missing_profile_version")
+    if not meta.get("build_sha256"):
+        prov_warnings.append("missing_build_sha256")
+    if not session.get("manifest"):
+        prov_warnings.append("missing_manifest")
+    if role is None:
+        prov_warnings.append("missing_role")
     return {
         "valid": not reasons,
         "reasons": reasons,
         "role": role,
+        "role_source": role_source,
         "backend": backend,
         "profile_version": meta.get("profile_version"),
         "git_commit": meta.get("git_commit"),
         "soc_start": meta.get("soc_start"),
+        "end_reason": session.get("segment_end_reason") or meta.get("end_reason"),
+        "segment_index": session.get("segment_index", 1),
+        "segment_count": session.get("segment_count", 1),
+        "preset": meta.get("preset"),
+        "app_version": meta.get("app_version"),
+        "closed": meta.get("closed"),
+        "limit_reached": meta.get("limit_reached"),
+        "provenance_warnings": sorted(set(prov_warnings)),
         "warnings": session.get("warnings", []),
     }
 
@@ -164,15 +187,25 @@ def _session_summary(session: dict, role: str | None, v: dict, m: dict | None) -
     out = {
         "id": session["id"],
         "role": role,
+        "role_source": v.get("role_source"),
         "valid": v["valid"],
         "reasons": v["reasons"],
         "sources": session.get("sources", {}),
         "warnings": v.get("warnings", []),
+        "provenance_warnings": v.get("provenance_warnings", []),
+        "segment_index": v.get("segment_index", 1),
+        "segment_count": v.get("segment_count", 1),
+        "end_reason": v.get("end_reason"),
+        "bbl_csv_offset_s": session.get("bbl_csv_offset_s"),
         "meta": {
             "backend": v.get("backend"),
+            "preset": v.get("preset"),
+            "app_version": v.get("app_version"),
             "profile_version": v.get("profile_version"),
             "git_commit": v.get("git_commit"),
             "soc_start": v.get("soc_start"),
+            "closed": v.get("closed"),
+            "limit_reached": v.get("limit_reached"),
         },
     }
     if m is not None:
@@ -444,44 +477,243 @@ def check_constraints(cand: dict, base: dict, plant: dict, cfg: dict,
     return fails
 
 
-def _scenario_authority(session: dict, plant: dict) -> dict:
-    """Compute max |d(setpoint)/dt| vs alpha_max (authority utilisation)."""
+def _fail_severity(fail: dict) -> float:
+    """Positive violation magnitude of one hard-constraint failure."""
+    code = str(fail.get("code", ""))
+    if code in ("H7_nonfinite", "H11_no_metrics", "H11_candidate_unavailable",
+                "H11_holdout_unavailable"):
+        return 1e9
+    cand = fail.get("candidate")
+    base = fail.get("baseline")
+    limit = fail.get("limit")
+    if code == "H9_tracking_corr":
+        if cand is None or base is None:
+            return 0.0
+        return max(0.0, float(base) - float(cand))
+    if cand is None:
+        return 0.0
+    if limit is not None and base is None:
+        return max(0.0, float(cand) - float(limit))
+    if base is not None:
+        return max(0.0, float(cand) - float(base))
+    if limit is not None:
+        return max(0.0, float(cand) - float(limit))
+    return 1.0
+
+
+def _fails_acceptable(cand_fails: list[dict], base_fails: list[dict]) -> bool:
+    """Candidate feasibility relative to an already-infeasible baseline.
+
+    A candidate may not introduce a new hard-fail code and may not worsen any
+    hard-fail already present in the baseline (its violation must decrease or
+    stay equal).  Absolute thresholds themselves are unchanged; final PASS
+    still requires zero hard-fails.
+    """
+    if not cand_fails:
+        return True
+    base_by_code: dict[str, float] = {}
+    for f in base_fails:
+        code = str(f.get("code", ""))
+        sev = _fail_severity(f)
+        if code not in base_by_code or sev > base_by_code[code]:
+            base_by_code[code] = sev
+    for f in cand_fails:
+        code = str(f.get("code", ""))
+        if code not in base_by_code:
+            return False
+        if _fail_severity(f) > base_by_code[code] + 1e-9:
+            return False
+    return True
+
+
+def _profile_header_check(profile: dict, sessions: list[dict], validations: list[dict]) -> dict:
+    """Compare the baseline profile theta0 with the profile recorded in BBL headers.
+
+    This is a provenance check only: it proves which profile actually flew the
+    session.  It never feeds the tuning math.
+    """
+    fields = ["pid_p", "pid_i", "pid_d", "pid_ff", "d_min", "tpa_rate_pct",
+              "anti_gravity_gain", "anti_gravity_p_gain", "ff_smooth_pct",
+              "ff_jitter_pct", "ff_boost_pct", "gyro_lpf1_max_hz",
+              "dterm_lpf1_max_hz", "yaw_lpf_hz", "iterm_relax_cutoff_hz",
+              "pid_sum_limit", "pid_sum_limit_yaw"]
+    checked = 0
+    mismatches: list[dict] = []
+    per_session = []
+    for s, v in zip(sessions, validations):
+        if not v["valid"]:
+            continue
+        bp = s.get("bbl_profile") or {}
+        if not bp:
+            per_session.append({"id": s["id"], "checked": False, "reason": "no_bbl_header_profile"})
+            continue
+        checked += 1
+        sess_mism = []
+        for field in fields:
+            if field not in bp or field not in profile:
+                continue
+            pv = profile[field]
+            bv = bp[field]
+            if isinstance(pv, list):
+                if not isinstance(bv, list) or len(pv) != len(bv):
+                    sess_mism.append({"field": field, "baseline": pv, "bbl_header": bv})
+                    continue
+                if any(abs(float(a) - float(b)) > 1e-6 for a, b in zip(pv, bv)):
+                    sess_mism.append({"field": field, "baseline": pv, "bbl_header": bv})
+            else:
+                try:
+                    if abs(float(pv) - float(bv)) > 1e-6:
+                        sess_mism.append({"field": field, "baseline": pv, "bbl_header": bv})
+                except (TypeError, ValueError):
+                    continue
+        for mm in sess_mism:
+            mismatches.append({"session_id": s["id"], **mm})
+        per_session.append({"id": s["id"], "checked": True, "matched": not sess_mism})
+    return {
+        "checked_sessions": checked,
+        "matched": checked > 0 and not mismatches,
+        "mismatches": mismatches[:30],
+        "sessions": per_session,
+    }
+
+
+def _scenario_authority(session: dict, plant: dict, cfg: dict | None = None) -> dict:
+    """Compute |d(setpoint)/dt| vs alpha_max (authority utilisation).
+
+    Uses armed rows with finite setpoint and excludes abnormal time gaps; the
+    ratio is reported at p99.5 of the per-row acceleration (a single noised
+    sample does not define the requirement) together with the max.
+    """
     t = session.get("t") or []
     sp = session.get("setpoint_dps") or []
+    armed = session.get("armed") or [1] * len(t)
     if len(t) < 3 or not sp:
-        return {"max_ratio": 0.0, "alpha_req_rad_s2": [0.0, 0.0, 0.0]}
+        return {"max_ratio": 0.0, "p995_ratio": 0.0,
+                "alpha_req_rad_s2": [0.0, 0.0, 0.0], "per_axis_ratio": [0.0, 0.0, 0.0]}
     alpha_max = plant.get("alpha_max_rad_s2") or [1.0, 1.0, 1.0]
-    max_rad = [0.0, 0.0, 0.0]
     dps2rad = math.pi / 180.0
+    acc_vals = [[], [], []]
     for i in range(1, len(t)):
+        if armed is not None and i < len(armed) and not armed[i]:
+            continue
         dt = t[i] - t[i - 1]
-        if dt <= 1e-6 or dt > 0.2:
+        if dt <= 1e-6 or dt > 0.05:
             continue
         for a in range(3):
             a0, a1 = sp[i - 1][a], sp[i][a]
             if a0 is None or a1 is None or math.isnan(a0) or math.isnan(a1):
                 continue
             acc = abs(a1 - a0) / dt * dps2rad
-            if acc > max_rad[a]:
-                max_rad[a] = acc
+            acc_vals[a].append(acc)
+    max_rad = [max(v) if v else 0.0 for v in acc_vals]
+    p995_rad = [met.quantile(v, 0.995) if v else 0.0 for v in acc_vals]
     ratios = [max_rad[a] / max(1e-9, float(alpha_max[a])) for a in range(3)]
-    return {"max_ratio": max(ratios) if ratios else 0.0,
+    p_ratios = [p995_rad[a] / max(1e-9, float(alpha_max[a])) for a in range(3)]
+    return {"max_ratio": _r(max(p_ratios)) if p_ratios else 0.0,
+            "raw_max_ratio": _r(max(ratios)) if ratios else 0.0,
+            "p995_ratio": _r(max(p_ratios)) if p_ratios else 0.0,
             "alpha_req_rad_s2": [_r(x) for x in max_rad],
-            "per_axis_ratio": [_r(x) for x in ratios]}
+            "alpha_req_p995_rad_s2": [_r(x) for x in p995_rad],
+            "per_axis_ratio": [_r(x) for x in p_ratios]}
+
+
+def _pick_scenario_window(session: dict, cfg: dict) -> dict | None:
+    """Pick a deterministic stimulus-rich contiguous window from a session.
+
+    Uses only armed rows with valid setpoint; windows never span time gaps or
+    disarmed/crash regions.  The window maximizes sum of |d(setpoint)| and
+    throttle activity, so step/release/throttle-punch stimuli are represented
+    instead of an arbitrary first-seconds slice.
+    """
+    t = session.get("t") or []
+    sp = session.get("setpoint_dps") or []
+    rc = session.get("rc") or []
+    n = len(t)
+    if n < 20 or len(sp) != n or not session.get("has_setpoint", False):
+        return None
+    armed = session.get("armed") or [1] * n
+    thr_list = session.get("throttle_us") or [r[2] for r in rc]
+    max_s = float(cfg["evaluator"].get("scenario_max_s", 6.0))
+    valid = [False] * n
+    for i in range(n):
+        if armed is not None and i < len(armed) and not armed[i]:
+            continue
+        spv = sp[i]
+        if spv is None or any(v is None or v != v for v in spv):
+            continue
+        valid[i] = True
+    # split into contiguous runs (time gap <= max(0.05, 5*median dt))
+    runs: list[list[int]] = []
+    cur: list[int] = []
+    gap_lim = 0.05
+    for i in range(n):
+        if not valid[i]:
+            if cur:
+                runs.append(cur)
+                cur = []
+            continue
+        if cur and t[i] - t[cur[-1]] > max(gap_lim, 0.005 * (i - cur[-1])):
+            runs.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        runs.append(cur)
+    if not runs:
+        return None
+    # activity per row (setpoint change + throttle change)
+    act = [0.0] * n
+    for i in range(1, n):
+        if not (valid[i] and valid[i - 1]):
+            continue
+        dt = t[i] - t[i - 1]
+        if dt <= 0 or dt > max(gap_lim, 0.005):
+            continue
+        dsp = sum(abs(sp[i][a] - sp[i - 1][a]) for a in range(3))
+        dthr = abs(float(thr_list[i]) - float(thr_list[i - 1]))
+        act[i] = dsp + 0.5 * dthr
+    best = None  # (score, start_i, end_i)
+    for run in runs:
+        if len(run) < 5:
+            continue
+        # two-pointer window within run with duration <= max_s
+        lo = 0
+        prefix = [0.0]
+        for idx in run:
+            prefix.append(prefix[-1] + act[idx])
+        for hi in range(len(run)):
+            while lo <= hi and t[run[hi]] - t[run[lo]] > max_s:
+                lo += 1
+            score = prefix[hi + 1] - prefix[lo]
+            if best is None or score > best[0] + 1e-12 or (
+                    abs(score - best[0]) <= 1e-12 and run[lo] < best[1]):
+                best = (score, run[lo], run[hi])
+    if best is None:
+        return None
+    _, i0, i1 = best
+    if t[i1] - t[i0] < 0.25:
+        return None
+    idxs = list(range(i0, i1 + 1))
+    raw = {
+        "t": [t[k] for k in idxs],
+        "sp": [sp[k] for k in idxs],
+        "rc": [rc[k] for k in idxs],
+        "throttle_us": [thr_list[k] for k in idxs],
+    }
+    scen = evmod.build_scenario_from_trace(raw, cfg)
+    scen["window_start_s"] = _r(t[i0])
+    scen["window_end_s"] = _r(t[i1])
+    return scen
 
 
 def _make_scenario(sessions: list[dict], roles: list[str | None], valid: list[dict],
                    role: str, cfg: dict) -> dict:
     for s, r, v in zip(sessions, roles, valid):
         if r == role and v["valid"]:
-            # build trace from raw session arrays (first contiguous valid region)
-            raw = {
-                "t": s["t"], "sp": s["setpoint_dps"], "rc": s["rc"],
-                "throttle_us": s.get("throttle_us") or [row[2] for row in s["rc"]],
-            }
             if not s.get("has_setpoint"):
                 continue
-            return evmod.build_scenario_from_trace(raw, cfg)
+            scen = _pick_scenario_window(s, cfg)
+            if scen is not None:
+                return scen
     return evmod.synthetic_protocol(3.0, 1000.0)
 
 
@@ -581,8 +813,12 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
     valid_info = [_validate_session(s, cfg) for s in sessions]
     roles, role_warnings = _assign_roles(sessions, valid_info)
     n_valid = sum(1 for v in valid_info if v["valid"])
-    roles_present = {roles[i] for i, v in enumerate(valid_info) if v["valid"] and roles[i]}
     data_warnings = list(role_warnings)
+    profile_header = _profile_header_check(profile_base, sessions, valid_info)
+    if profile_header["checked_sessions"] > 0 and not profile_header["matched"]:
+        for mm in profile_header["mismatches"]:
+            data_warnings.append(f"{mm['session_id']}:profile_header_mismatch:{mm['field']}")
+    roles_present = {roles[i] for i, v in enumerate(valid_info) if v["valid"] and roles[i]}
     if any(s.get("warnings") for s in sessions):
         for s in sessions:
             for w in s.get("warnings", []):
@@ -677,10 +913,12 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
     scenario_hold = _make_scenario(sessions, roles, valid_info, "holdout", cfg)
     authority = _scenario_authority(
         next((s for s, r, v in zip(sessions, roles, valid_info)
-              if r == "validation" and v["valid"]), sessions[0] if sessions else {}), plant)
-    deficits = _deficits(base_summary if base_summary.get("available") else val_summary,
+              if r == "validation" and v["valid"]), sessions[0] if sessions else {}), plant, cfg)
+    # Research §5.7: baseline = aggregate(train); deficits are measured on
+    # validation (fall back to train only if validation metrics are missing).
+    deficits = _deficits(val_summary if val_summary.get("available") else base_summary,
                          plant, authority, cfg,
-                         metrics=train_m if train_m.get("available") else val_m)
+                         metrics=val_m if val_m.get("available") else train_m)
     family_order = _order_families(deficits, cfg)
 
     # Evaluator baseline (theta0) on validation and holdout scenarios
@@ -807,7 +1045,7 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
     physically_limited = False
     physical_evidence = {}
     if not blocked_reasons:
-        top_sat = float(base_summary.get("top_sat_high_frac", 0.0) or 0.0)
+        top_sat = float(val_summary.get("top_sat_high_frac", 0.0) or 0.0)
         auth_ratio = float(authority.get("max_ratio", 0.0) or 0.0)
         if top_sat >= 0.80 and auth_ratio >= 1.0 and "j_improvement_insufficient" in p3_reasons:
             physically_limited = True
@@ -835,6 +1073,7 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
             "plant_model_version": PLANT_MODEL_VERSION,
             "evaluator_version": EVALUATOR_VERSION,
             "descriptor_version": DESCRIPTOR_VERSION,
+            "logio_version": LOGIO_VERSION,
             "seed": cfg["seed"],
             "config_digest": _config_digest(cfg),
             "evaluator": "builtin",
@@ -916,6 +1155,7 @@ def run_analysis(descriptor: dict, sessions: list[dict], profile: dict,
             "descriptor_sha256": desc_sha,
             "profile_source": profile_source,
             "session_source": session_source,
+            "profile_header_check": profile_header,
             "synthetic": bool(any(str(s.get("meta", {}).get("synthetic", "")).lower() in ("true", "1", "yes")
                                   for s in sessions)),
             "sessions_manifest": [
@@ -1006,60 +1246,89 @@ def run_search(profile_base: dict, descriptor: dict, plant: dict, scenario: dict
     current_j = _j_total(current_eval["summary"], eval_base["summary"],
                          current_profile, profile_base, plant, cfg)["value"]
     base_summary = eval_base["summary"]
+    base_fails = check_constraints(base_summary, base_summary, plant, cfg)
     history = []
     if not current_eval.get("available"):
         return {"best_profile": current_profile, "best_eval": current_eval,
                 "evaluations": 0, "accepted_steps": [], "history": history}
+    # Ordered (family, spec) list respecting family triggers; bounds are always
+    # relative to the baseline profile theta0 (never drift across passes).
+    param_seq: list[tuple[str, dict]] = []
     for family in family_order:
-        if evals >= max_evals:
-            break
         if not _check_family_trigger(family, deficits, cfg):
             continue
-        params = [p for p in cfgmod.SEARCH_PARAMS if p["family"] == family]
-        for spec in params:
+        for spec in cfgmod.SEARCH_PARAMS:
+            if spec["family"] == family:
+                param_seq.append((family, spec))
+    coarse = bool(cfg["search"].get("coarse_at_bound", True))
+
+    def try_target(family: str, spec: dict, target: float) -> tuple[bool, dict | None]:
+        nonlocal evals, current_profile, current_eval, current_j
+        if evals >= max_evals:
+            return False, None
+        old_val = _get_param(current_profile, spec["name"])
+        if abs(target - old_val) < 1e-9:
+            return False, None
+        cand_profile = _set_param(current_profile, spec["name"], target)
+        cand_eval = evmod.evaluate_profile(cand_profile, descriptor, plant, scenario, cfg)
+        evals += 1
+        if not cand_eval.get("available"):
+            return False, None
+        fails = check_constraints(cand_eval["summary"], base_summary, plant, cfg)
+        j = _j_total(cand_eval["summary"], base_summary, cand_profile, profile_base,
+                     plant, cfg)["value"]
+        feasible = _fails_acceptable(fails, base_fails)
+        history.append({
+            "param": spec["name"], "value": _r(target), "family": family,
+            "j": j, "feasible": feasible, "hard_fails": [f["code"] for f in fails],
+        })
+        if feasible and j is not None and current_j is not None and j < current_j - 1e-9:
+            current_profile = cand_profile
+            current_eval = cand_eval
+            current_j = j
+            accepted_steps.append({
+                "family": family, "param": spec["name"],
+                "from": _r(old_val), "to": _r(target), "j": _r(j),
+            })
+            return True, {"j": j}
+        return False, None
+
+    if coarse:
+        # Coarse coordinate pass: test the +/- bound of each parameter once
+        # (first direction that improves is accepted).  Guarantees coverage of
+        # every enabled parameter/family within the <=40 evaluation budget.
+        for family, spec in param_seq:
             if evals >= max_evals:
                 break
-            step, lo, hi = _param_bounds(current_profile, spec, conservative, cfg)
-            base_val = _get_param(current_profile, spec["name"])
-            # line search: try +step; if it improves, continue in that direction
-            # (within bounds and budget); only if it does not improve try -step.
+            step, lo, hi = _param_bounds(profile_base, spec, conservative, cfg)
+            cur_val = _get_param(current_profile, spec["name"])
+            targets = []
+            for t in (hi, lo):
+                if abs(t - cur_val) > 1e-9 and all(abs(t - x) > 1e-9 for x in targets):
+                    targets.append(t)
+            for t in targets:
+                ok, _ = try_target(family, spec, t)
+                if ok or evals >= max_evals:
+                    break
+    # Fine pass with remaining budget: local +-step line search around the
+    # current values for parameters that did not use the whole bound range.
+    for family, spec in param_seq:
+        while evals < max_evals:
+            step, lo, hi = _param_bounds(profile_base, spec, conservative, cfg)
+            cur_val = _get_param(current_profile, spec["name"])
+            moved = False
             for direction in (+1.0, -1.0):
                 if evals >= max_evals:
                     break
-                accepted_any = False
-                while evals < max_evals:
-                    target = base_val + direction * step
-                    target = max(lo, min(hi, target))
-                    if abs(target - base_val) < 1e-9:
-                        break
-                    cand_profile = _set_param(current_profile, spec["name"], target)
-                    cand_eval = evmod.evaluate_profile(cand_profile, descriptor, plant, scenario, cfg)
-                    evals += 1
-                    if not cand_eval.get("available"):
-                        break
-                    fails = check_constraints(cand_eval["summary"], base_summary, plant, cfg)
-                    j = _j_total(cand_eval["summary"], base_summary, cand_profile, profile_base,
-                                 plant, cfg)["value"]
-                    feasible = not fails
-                    history.append({
-                        "param": spec["name"], "value": _r(target), "family": family,
-                        "j": j, "feasible": feasible, "hard_fails": [f["code"] for f in fails],
-                    })
-                    if feasible and j is not None and current_j is not None and j < current_j - 1e-9:
-                        prev_val = base_val
-                        current_profile = cand_profile
-                        current_eval = cand_eval
-                        current_j = j
-                        base_val = target
-                        accepted_steps.append({
-                            "family": family, "param": spec["name"],
-                            "from": _r(prev_val), "to": _r(target), "j": _r(j),
-                        })
-                        accepted_any = True
-                        continue
+                target = max(lo, min(hi, cur_val + direction * step))
+                if abs(target - cur_val) < 1e-9:
+                    continue
+                ok, _ = try_target(family, spec, target)
+                if ok:
+                    moved = True
                     break
-                if accepted_any:
-                    break
+            if not moved:
+                break
     return {"best_profile": current_profile, "best_eval": current_eval,
             "evaluations": evals, "accepted_steps": accepted_steps,
             "history": history}
