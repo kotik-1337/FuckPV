@@ -3263,3 +3263,15 @@
 - decisions: T-003/T-005 приняты; T-002-pid-fix (интеграция профилей + golden + восстановление порога 560 мс) — после T-007-pid-fix; T-006 — доработка CI; `main` не меняется.
 - next: дождаться отчётов T-006 (CI fix) и T-007 (pass 3), проверить диффы/гейты; при подтверждённом PASS — запустить T-002-pid-fix, затем полные сборки/тесты/приёмка.
 - refs: PR #298; PR #301; PR #299; `7a80d2e`; `f542a56`; T-003-pid-fix; T-005-pid-fix; T-006-pid-fix; T-007-pid-fix; T-002-pid-fix; L-310
+
+## L-312 — 2027-01-01 — T-006 принят (PR #299); T-007 pass 3: model v2.4 и отрицательный SITL re-fly T-005-кандидатов, работа продолжена
+
+- actor: orchestrator (deepseek/deepseek-v4.1-flash), субагенты T-006 (`ses_e5d2eb83751ffeJVkIqGZcxjRUdY`) и T-007 (`ses_e5d2f17b6ecffeCHI03ekai3qj1C`)
+- accepted:
+  - **T-006-pid-fix** (PR #299, squash/merge `ff973d0`): исправлен A-002 — `platform_hid.c` резервирует AUX-каналы явных свитчей профиля (auto-оси/кнопки их не перекрывают и не объединяются по max; fallback для профилей без явных свитчей сохранён); регрессия `test_t250_explicit_priority_over_auto_buttons`; попутно исправлена изоляция `--data-dir` в `flight_log_e2e` (`69f587a`), лечившая падение linux-x64 CI; CI всех платформ зелёный (`linux-x64`, `betaflight-desktop`, `betaflight-windows`, `wasm-node`, `llvmpipe-smoke`); golden/фикстуры/include не менялись.
+- ongoing:
+  - **T-007-pid-fix** (ветка `task/T-007-pid-fix-tuning-pass3`, worktree `C:\Temp\fpv-wt-pid-T007`, коммит `c520b4d`): model v2.4 — train-калибровка `iterm_scale` (7LR 0.04859, holdout `iterm_near_frac` 0.2278→0.0), нормировка J при нулевом baseline для `iterm_near_frac`/`pidsum_near_frac` по hard-limit, тесты `182 checks, 0 fails`. Реальный BF SITL re-fly (временная копия сборки `01802de`, `--data-dir`, `--autotest --input synthetic`, `autotest-axes`/`autotest-acro`, baseline vs кандидаты T-005 с integer PID) показал: кандидаты T-005 не подтверждены — hard-fail H2/H9/H8/H1, overflow/rebound/tracking хуже на части сценариев. Не завершено: поиск кандидатов pass 3, устранение автоколебаний offline-модели (ложные PSD-пики), отчёт `docs/acceptance/T-007-pid-fix.md`, артефакты, PR. Субагент перезапущен «продолжай» (фоновая задача).
+- checks: `gh pr view 299` — MERGED в `pid-fix` (`ff973d0`); `git fetch origin pid-fix` — синхронизировано; worktree T-007 чистый на `c520b4d`; `docs/STATUS.md` строка T-006 обновлена на done; `git diff --check` OK.
+- decisions: T-006 закрыт; T-002-pid-fix остаётся planned до завершения T-007; никаких новых субагентов для уже идущей работы не запущать; `main` не меняется.
+- next: дождаться итогового отчёта T-007, проверить дифф/тесты/PR, принять в `pid-fix`; затем T-002-pid-fix (интеграция профилей, golden/MSP, порог 5R yaw 560 мс) и финальные гейты.
+- refs: PR #299; `ff973d0`; `69f587a`; `c520b4d`; T-006-pid-fix; T-007-pid-fix; T-002-pid-fix; L-311
