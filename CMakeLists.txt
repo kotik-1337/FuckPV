@@ -104,6 +104,14 @@ mt_add_deterministic_module(mt_api SOURCES src/app/mt_api_version.c)
 mt_add_deterministic_module(core_math SOURCES
   src/core/math/core_math.c src/core/math/mt_xxh64.c)
 
+# T-254 (ADR-048): audio_synth — процедурный синтезатор (каркас/инфраструктура v1.1):
+# синглтон, seqlock-телеметрия, SPSC impact/event, beep mailbox, mic ring, базовый рендер.
+mt_add_deterministic_module(audio_synth DEPS core_math SOURCES
+  src/audio/as_core.c
+  src/audio/as_events.c
+  src/audio/as_voice.c
+  src/audio/as_post.c)
+
 mt_add_deterministic_module(core_body SOURCES
   src/core/body/cb_world.c
   src/core/body/cb_aero.c
@@ -1316,6 +1324,20 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME camera_unit COMMAND test_camera)
 
+  # T-254: audio_synth unit/contract (v1.1 append-only API, очереди, seqlock, детерминизм,
+  # профили/mute/master, mic ring, границы блоков/каналов). Тест видит приватное состояние
+  # (src/audio/audio_internal.h) только для проверки seqlock-ретраев и счётчиков.
+  add_executable(test_audio_synth tests/unit/test_audio_synth.c)
+  target_include_directories(test_audio_synth PRIVATE src/audio)
+  target_link_libraries(test_audio_synth PRIVATE audio_synth core_math)
+  set_target_properties(test_audio_synth PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_audio_synth PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME audio_synth_unit COMMAND test_audio_synth)
+
   # T-069: camera profiles P1-P5 (+16:9 variants) golden test.
   add_executable(test_camera_profiles tests/unit/test_camera_profiles.c)
   target_include_directories(test_camera_profiles PRIVATE src/ui/camera)
@@ -2114,7 +2136,7 @@ if(EMSCRIPTEN)
   endforeach()
   foreach(tgt test_detmath test_core_math_extra test_headers test_api_version
           test_rr_shader test_rr_core test_camera test_camera_profiles
-          test_platform_hid)
+          test_audio_synth test_platform_hid)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS})
   endforeach()
   foreach(tgt test_core_body test_core_powertrain test_core_physics test_core_physics_refs)
