@@ -4765,11 +4765,13 @@ def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check(aj.get("$schema") == "urn:fuckpv:schema:settings_audio:v1" and
               aj.get("format_version") == 1,
               f"T-255: audio header wrong ({aj.get('format_version')})")
-    for key, want in (("enabled", True), ("master", 75), ("rotors", 95), ("wind", 65),
-                      ("beeps", 75), ("beep_profile", "blheli_s"), ("quality", "low"),
-                      ("mute_unfocused", False)):
+    for key, want in (("enabled", True), ("master", 75), ("motors", 65), ("props", 95),
+                      ("wind", 65), ("beeps", 75), ("beep_profile", "blheli_s"),
+                      ("quality", "low"), ("mute_unfocused", False)):
         chk.check(aobj.get(key) == want,
-                  f"T-255: audio {key}={aobj.get(key)!r} (want {want!r})")
+                  f"T-262: audio {key}={aobj.get(key)!r} (want {want!r})")
+    chk.check("rotors" not in aobj,
+              "T-262: settings_audio.json must not write legacy rotors key")
     ui_content = settings.read_text(encoding="utf-8") if settings.exists() else ""
     chk.check('"audio"' not in ui_content and '"master"' not in ui_content,
               "T-255: audio fields leaked into settings_ui.json")
@@ -4786,10 +4788,11 @@ def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "T-255: audio not loaded on restart")
     chk.check("audio_loaded=1" in out and "audio_corrupt=0" in out and
               "audio_enabled=1" in out and "audio_master=75" in out and
-              "audio_rotors=95" in out and "audio_wind=65" in out and
-              "audio_beeps=75" in out and "audio_profile=2" in out and
-              "audio_quality=1" in out and "audio_mute=0" in out,
-              f"T-255: loaded audio summary wrong: {out.splitlines()[-1] if out else ''}")
+              "audio_motors=65" in out and "audio_props=95" in out and
+              "audio_wind=65" in out and "audio_beeps=75" in out and
+              "audio_profile=2" in out and "audio_quality=1" in out and
+              "audio_mute=0" in out and "audio_rotors=" not in out,
+              f"T-262: loaded audio summary wrong: {out.splitlines()[-1] if out else ''}")
 
     # Настройки звука не сбрасываются пресетом/сохранением графики.
     before_audio = audio_file.read_text(encoding="utf-8") if audio_file.exists() else ""
@@ -4861,9 +4864,9 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check("AUDIO_DEVICE state=null headless=1" in out,
               "T-258: headless AUDIO_DEVICE null missing")
     chk.check("AUDIO_DESC prop_dia=0.12954 prop_pitch=0.11684 blades=3 pole_pairs=7 "
-              "pwm_khz=24 beep_fw=2 beep_strength=40 startup=1 beacon=1 "
-              "motor_gain=1.0000 wind_coeff=0.00066667" in out,
-              "T-258: 5\" AUDIO_DESC mapping wrong")
+              "pwm_khz=24 beep_fw=2 beep_strength=40 beep_source=0 startup=1 beacon=1 "
+              "motor_gain=0.7000 prop_gain=1.0000 wind_coeff=0.00066667" in out,
+              "T-258/T-262: 5\" AUDIO_DESC mapping wrong")
     chk.check("AUDIO_MUTE muted=1 reason=menu" in out and
               "AUDIO_MUTE muted=0 reason=active" in out,
               "T-258: menu->flight mute transitions missing")
@@ -4914,11 +4917,14 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "--settings", str(sfile)], ad, timeout=120)
     chk.check(rs.returncode == 0, f"T-258 audio-settings rc={rs.returncode}: {rs.stderr.strip()}")
     chk.check("AUDIO_APPLY enabled=" in rs.stdout and
-              "quality=1" in rs.stdout and "profile=0" in rs.stdout,
-              "T-258: AUDIO_APPLY quality Low -> profile 0 missing")
+              "motors=65" in rs.stdout and "props=95" in rs.stdout and
+              "quality=1" in rs.stdout and "profile=0" in rs.stdout and
+              "motor_gain=0.6500" in rs.stdout and "prop_gain=0.9500" in rs.stdout,
+              "T-258/T-262: AUDIO_APPLY motors/props/quality Low -> profile 0 missing")
     chk.check("AUDIO_DESC" in rs.stdout and "beep_fw=1" in rs.stdout and
-              "motor_gain=0.9500" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout,
-              "T-258: UI settings (BLHeli_S 95%/65%) did not rebuild desc")
+              "motor_gain=0.6500" in rs.stdout and "prop_gain=0.9500" in rs.stdout and
+              "beep_source=0" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout,
+              "T-258/T-262: UI settings (BLHeli_S motors 65/props 95/wind 65%) did not rebuild desc")
     chk.check(not (ad / "settings_audio.json").exists(),
               "T-258: --no-save created settings_audio.json")
 
@@ -4935,6 +4941,56 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check("AUDIO_EVENT" not in outn and "AUDIO_IMPACT" not in outn and
               "AUDIO_DESC" not in outn,
               "T-258: --no-audio emitted audio events/desc")
+
+    # 5) T-262: миграция старого settings_audio.json с ключом rotors ->
+    #    motors+props=85; старый файл не перезаписывается без правки.
+    md = work / "t262_audio_legacy"
+    if md.exists():
+        shutil.rmtree(md, ignore_errors=True)
+    md.mkdir(parents=True, exist_ok=True)
+    msettings = md / "settings_ui.json"
+    msettings.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+    mf = md / "settings_audio.json"
+    legacy = ('{"format_version": 1, "audio": {"enabled": true, "master": 70, '
+              '"rotors": 85, "wind": 60, "beeps": 80, "beep_profile": "bluejay", '
+              '"quality": "auto", "mute_unfocused": true}}\n')
+    mf.write_text(legacy, encoding="utf-8")
+    rl = run([app, "--headless", "--frames", "5", "--settings", str(msettings)],
+             md, timeout=60)
+    chk.check(rl.returncode == 0, f"T-262 legacy rotors rc={rl.returncode}: {rl.stderr.strip()}")
+    chk.check("loaded=1 corrupt=0" in rl.stdout and
+              "audio_motors=85" in rl.stdout and "audio_props=85" in rl.stdout and
+              "motor_gain=0.8500" in rl.stdout and "prop_gain=0.8500" in rl.stdout,
+              "T-262: legacy rotors must map to both motors and props (85%)")
+    chk.check(mf.read_text(encoding="utf-8") == legacy,
+              "T-262: legacy settings_audio.json overwritten without edit")
+
+    # 6) T-262: новые ключи motors/props раздельно + quality High + beeps=0 ->
+    #    profile HIGH, x8 (на старте AUDIO_INIT profile=2), писки выключены.
+    nd = work / "t262_audio_new"
+    if nd.exists():
+        shutil.rmtree(nd, ignore_errors=True)
+    nd.mkdir(parents=True, exist_ok=True)
+    nsettings = nd / "settings_ui.json"
+    nsettings.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+    (nd / "settings_audio.json").write_text(
+        '{"format_version": 1, "audio": {"enabled": true, "master": 50, '
+        '"motors": 40, "props": 80, "wind": 30, "beeps": 0, '
+        '"beep_profile": "blheli_s", "quality": "high", "mute_unfocused": true}}\n',
+        encoding="utf-8")
+    rn2 = run([app, "--headless", "--frames", "5", "--settings", str(nsettings)],
+              nd, timeout=60)
+    outn2 = rn2.stdout
+    chk.check(rn2.returncode == 0, f"T-262 new settings rc={rn2.returncode}: {rn2.stderr.strip()}")
+    chk.check("AUDIO_INIT ok=1 profile=2 block_frames=256 master_gain=0.50" in outn2,
+              "T-262: quality High must init profile=2/256/master 0.50")
+    chk.check("audio_motors=40" in outn2 and "audio_props=80" in outn2 and
+              "audio_quality=3" in outn2 and "audio_beeps=0" in outn2,
+              "T-262: new motors/props/quality/beeps not in summary")
+    chk.check("AUDIO_DESC" in outn2 and
+              "motor_gain=0.4000" in outn2 and "prop_gain=0.8000" in outn2 and
+              "beep_fw=0 beep_strength=1 beep_source=0 startup=0 beacon=0" in outn2,
+              "T-262: motors/props/beeps=0 mapping to desc wrong")
 
 
 def run_t219_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:

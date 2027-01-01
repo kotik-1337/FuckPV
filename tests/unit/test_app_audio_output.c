@@ -4,6 +4,7 @@
  * mt_audio_device собирается с MT_AUDIO_SDL=0 (stub). */
 #include "app_audio_output.h"
 
+#include "audio_internal.h" /* T-262: проверка os_factor_cur/profile_cur/desc_cur */
 #include "mt_api/audio_synth.h"
 #include "mt_api/core_math.h"
 #include "mt_api/core_physics.h"
@@ -30,7 +31,8 @@ static ui_audio_settings make_defaults(void) {
     memset(&s, 0, sizeof(s));
     s.enabled = 1u;
     s.master = (uint8_t)UI_AUDIO_MASTER_DEFAULT;
-    s.rotors = (uint8_t)UI_AUDIO_ROTORS_DEFAULT;
+    s.motors = (uint8_t)UI_AUDIO_MOTORS_DEFAULT;
+    s.props = (uint8_t)UI_AUDIO_PROPS_DEFAULT;
     s.wind = (uint8_t)UI_AUDIO_WIND_DEFAULT;
     s.beeps = (uint8_t)UI_AUDIO_BEEPS_DEFAULT;
     s.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
@@ -69,16 +71,17 @@ static void test_mapping(void) {
     ui_audio_settings s = make_defaults();
     app_audio_mapping m;
     app_audio_mapping_from_settings(&s, &m);
-    CHECK(m.enabled == 1u && m.master == 70u && m.rotors == 100u && m.wind == 60u &&
-              m.beeps == 80u && m.mute_unfocused == 1u,
-          "mapping defaults percentages (ADR-048 §5)");
+    CHECK(m.enabled == 1u && m.master == 70u && m.motors == 70u && m.props == 100u &&
+              m.wind == 60u && m.beeps == 80u && m.mute_unfocused == 1u,
+          "mapping defaults percentages (ADR-049 §4: motors 70/props 100)");
     CHECK(m.profile == (uint8_t)AS_PROFILE_AUTO && m.block_frames == 256u,
           "mapping default profile=AUTO desktop block=256");
     CHECK(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && m.startup_beep_enable == 1u &&
               m.beacon_enable == 1u && m.beep_strength == 40u,
           "mapping default beep firmware Bluejay/strength 40/enabled");
     CHECK(fabsf(m.master_gain - 0.70f) < 1e-6f, "mapping master_gain 0.70");
-    CHECK(fabsf(m.motor_gain - 1.0f) < 1e-6f, "mapping motor_gain 1.0 at rotors 100%");
+    CHECK(fabsf(m.motor_gain - 0.70f) < 1e-6f, "mapping motor_gain 0.70 at motors 70%");
+    CHECK(fabsf(m.prop_gain - 1.0f) < 1e-6f, "mapping prop_gain 1.0 at props 100%");
     CHECK(fabsf(m.wind_gain_coeff - (0.6f / 900.0f)) < 1e-8f, "mapping wind coeff 0.6/900");
 
     CHECK(app_audio_map_profile(UI_AUDIO_QUALITY_AUTO) == (uint8_t)AS_PROFILE_AUTO,
@@ -107,17 +110,21 @@ static void test_mapping(void) {
     s.quality = (uint8_t)UI_AUDIO_QUALITY_LOW;
     s.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     s.master = 0u;
-    s.rotors = 0u;
+    s.motors = 0u;
+    s.props = 0u;
     s.wind = 0u;
     s.beeps = 0u;
     app_audio_mapping_from_settings(&s, &m);
     CHECK(m.profile == (uint8_t)AS_PROFILE_LOW && m.block_frames == 512u, "Low -> block 512");
-    CHECK(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S, "BLHeli_S firmware");
+    CHECK(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_NONE,
+          "beeps=0 -> firmware NONE (silences startup/arm/disarm/beacon)");
     CHECK(m.startup_beep_enable == 0u && m.beacon_enable == 0u && m.beep_strength == 1u,
           "beeps=0 disables startup/beacon, strength min 1");
     CHECK(m.master_gain == 0.0f, "master 0% -> gain 0");
     CHECK(m.motor_gain == APP_AUDIO_OUTPUT_MIN_GAIN && m.motor_gain > 0.0f,
-          "rotors 0% -> minimum nonzero motor_gain");
+          "motors 0% -> minimum nonzero motor_gain");
+    CHECK(m.prop_gain == APP_AUDIO_OUTPUT_MIN_GAIN && m.prop_gain > 0.0f,
+          "props 0% -> minimum nonzero prop_gain");
     CHECK(fabsf(m.wind_gain_coeff - (APP_AUDIO_OUTPUT_MIN_GAIN / 900.0f)) < 1e-9f,
           "wind 0% -> minimum nonzero wind coeff");
 
@@ -187,7 +194,8 @@ static void test_desc(void) {
 
     make_preset5(&preset);
     CHECK(app_audio_build_desc(&preset, &s, &d) == 0, "build_desc 5\" ok");
-    CHECK(d.struct_size == (uint32_t)sizeof(as_drone_desc), "desc struct_size 348");
+    CHECK(d.struct_size == (uint32_t)sizeof(as_drone_desc) && sizeof(as_drone_desc) == 356u,
+          "desc struct_size 356 (v1.2)");
     for (i = 0u; i < AS_MOTORS; i++) {
         CHECK(d.pole_pairs[i] == 7u, "desc pole_pairs 7");
         CHECK(d.blades[i] == 3u, "desc blades 3 from preset");
@@ -199,7 +207,9 @@ static void test_desc(void) {
           "desc spin_dir CW/CW/CCW/CCW from preset +1/-1");
     CHECK(fabsf(d.prop_dia_m - 0.12954f) < 1e-6f, "desc prop_dia from 5\" preset");
     CHECK(fabsf(d.prop_pitch_m - 0.11684f) < 1e-6f, "desc prop_pitch from 5\" preset");
-    CHECK(fabsf(d.motor_gain - 1.0f) < 1e-6f, "desc motor_gain 1.0 default");
+    CHECK(fabsf(d.motor_gain - 0.7f) < 1e-6f, "desc motor_gain 0.7 default (motors 70%)");
+    CHECK(fabsf(d.prop_gain - 1.0f) < 1e-6f, "desc prop_gain 1.0 default (props 100%)");
+    CHECK(d.beep_source == AS_BEEP_SOURCE_SYNTH, "desc beep_source SYNTH (v1.2)");
     CHECK(fabsf(d.wind_gain_coeff - (0.6f / 900.0f)) < 1e-8f, "desc wind coeff 0.6/900");
     CHECK(d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && d.beep_strength == 40u &&
               d.startup_beep_enable == 1u && d.beacon_enable == 1u,
@@ -260,27 +270,32 @@ static void test_desc(void) {
               fabsf(d.prop_pitch_m - 0.127f) < 1e-6f,
           "fallback pitch 7\" = 0.127");
 
-    /* Настройки: rotors/wind/beeps/beep_profile. */
-    s.rotors = 50u;
+    /* Настройки: motors/props/wind/beeps/beep_profile (раздельно). */
+    s.motors = 50u;
+    s.props = 30u;
     s.wind = 30u;
     s.beeps = 0u;
     s.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     CHECK(app_audio_build_desc(&preset, &s, &d) == 0, "build_desc with custom settings");
-    CHECK(fabsf(d.motor_gain - 0.5f) < 1e-6f, "desc motor_gain scales rotors 50%");
+    CHECK(fabsf(d.motor_gain - 0.5f) < 1e-6f, "desc motor_gain scales motors 50%");
+    CHECK(fabsf(d.prop_gain - 0.3f) < 1e-6f, "desc prop_gain scales props 30%");
     CHECK(fabsf(d.wind_gain_coeff - (0.3f / 900.0f)) < 1e-8f,
           "desc wind_gain_coeff scales wind 30%");
-    CHECK(d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S, "desc beep BLHeli_S");
+    CHECK(d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_NONE,
+          "desc beeps=0 -> firmware NONE");
     CHECK(d.beep_strength == 1u && d.startup_beep_enable == 0u && d.beacon_enable == 0u,
           "desc beeps=0 -> min strength/disabled");
     CHECK(as_set_drone_desc(&d) == MT_OK, "as_set_drone_desc accepts scaled desc");
 
     s = make_defaults();
-    s.rotors = 0u;
+    s.motors = 0u;
+    s.props = 0u;
     s.wind = 0u;
     CHECK(app_audio_build_desc(&preset, &s, &d) == 0 &&
               d.motor_gain == APP_AUDIO_OUTPUT_MIN_GAIN &&
+              d.prop_gain == APP_AUDIO_OUTPUT_MIN_GAIN &&
               fabsf(d.wind_gain_coeff - (APP_AUDIO_OUTPUT_MIN_GAIN / 900.0f)) < 1e-9f,
-          "desc 0% rotors/wind uses minimum nonzero gain");
+          "desc 0% motors/props/wind uses minimum nonzero gain");
     CHECK(as_set_drone_desc(&d) == MT_OK, "as_set_drone_desc accepts min gains");
 
     /* NULL preset -> дефолты класса. */
@@ -538,9 +553,14 @@ static void test_stateful(void) {
           "drained events processed without drops");
     CHECK(stats.dropped_impacts == 0u, "no dropped impacts");
 
-    /* Настройки: master/profile/desc применяются сразу. */
+    /* Настройки: master/profile/desc применяются сразу и доходят до ядра. */
     {
         ui_audio_settings s2 = s;
+        float buf[APP_AUDIO_OUTPUT_BLOCK_MEDIUM * APP_AUDIO_OUTPUT_CHANNELS];
+        uint32_t auto_profile = (uint32_t)AS_PROFILE_MEDIUM;
+#if defined(__EMSCRIPTEN__)
+        auto_profile = (uint32_t)AS_PROFILE_LOW;
+#endif
         s2.master = 50u;
         app_audio_output_apply_settings(&ao, &s2);
         CHECK(ao.stat_settings_applied == 1u, "apply_settings counted");
@@ -550,14 +570,75 @@ static void test_stateful(void) {
         app_audio_output_apply_settings(&ao, &s2);
         CHECK(ao.stat_desc_updates == desc_before + 1u, "settings change rebuilds desc");
         CHECK(ao.last_block_frames == 256u, "HIGH keeps block 256");
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH &&
+                  as__g.os_factor_cur == 8u,
+              "quality HIGH applies profile HIGH / oversampling x8");
         app_audio_output_apply_settings(&ao, &s2);
         CHECK(ao.stat_settings_applied == 2u, "same settings no-op");
+        s2.quality = (uint8_t)UI_AUDIO_QUALITY_LOW;
+        app_audio_output_apply_settings(&ao, &s2);
+        CHECK(ao.last_block_frames == 512u, "LOW uses block 512");
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_LOW && as__g.os_factor_cur == 2u,
+              "quality LOW applies profile LOW / oversampling x2");
+        s2.quality = (uint8_t)UI_AUDIO_QUALITY_MEDIUM;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_MEDIUM && as__g.os_factor_cur == 4u,
+              "quality MEDIUM applies profile MEDIUM / oversampling x4");
+        s2.quality = (uint8_t)UI_AUDIO_QUALITY_AUTO;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)auto_profile &&
+                  as__g.os_factor_cur ==
+                      ((auto_profile == (uint32_t)AS_PROFILE_LOW) ? 2u : 4u),
+              "quality AUTO resolves desktop Medium x4 / WASM Low x2");
+        uint32_t applied_before = ao.stat_settings_applied;
         s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
-        s2.rotors = 50u;
+        s2.motors = 50u;
+        s2.props = 30u;
         s2.wind = 30u;
         s2.beeps = 0u;
         app_audio_output_apply_settings(&ao, &s2);
-        CHECK(ao.stat_settings_applied == 3u, "beep/rotors/wind settings applied");
+        CHECK(ao.stat_settings_applied == applied_before + 1u,
+              "beep/motors/props/wind settings applied");
+        (void)applied_before;
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(fabsf(as__g.desc_cur.motor_gain - 0.5f) < 1e-6f &&
+                  fabsf(as__g.desc_cur.prop_gain - 0.3f) < 1e-6f,
+              "motors/props reach core desc separately (0.5 / 0.3)");
+        CHECK(fabsf(as__g.desc_cur.wind_gain_coeff - (0.3f / 900.0f)) < 1e-8f,
+              "wind reaches core desc (0.3/900)");
+        CHECK(as__g.desc_cur.beep_firmware == AS_BEEP_FIRMWARE_NONE &&
+                  as__g.desc_cur.beep_strength == 1u &&
+                  as__g.desc_cur.startup_beep_enable == 0u &&
+                  as__g.desc_cur.beacon_enable == 0u,
+              "beeps=0 silences ESC events in core desc");
+        CHECK(as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH &&
+                  as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc),
+              "core desc v1.2: beep_source SYNTH / struct_size 356");
+        /* Раздельность: изменение motors не трогает prop_gain и наоборот. */
+        s2.motors = 40u;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(fabsf(as__g.desc_cur.motor_gain - 0.4f) < 1e-6f &&
+                  fabsf(as__g.desc_cur.prop_gain - 0.3f) < 1e-6f,
+              "motors change leaves prop_gain intact (cross-gain)");
+        s2.props = 80u;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(fabsf(as__g.desc_cur.motor_gain - 0.4f) < 1e-6f &&
+                  fabsf(as__g.desc_cur.prop_gain - 0.8f) < 1e-6f,
+              "props change leaves motor_gain intact (cross-gain)");
+        /* 0 % -> минимальный ненулевой gain в ядре (не дефолт 1.0). */
+        s2.motors = 0u;
+        s2.props = 0u;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.desc_cur.motor_gain == APP_AUDIO_OUTPUT_MIN_GAIN &&
+                  as__g.desc_cur.prop_gain == APP_AUDIO_OUTPUT_MIN_GAIN,
+              "0% motors/props -> min nonzero gains in core desc");
         /* beeps=0 -> beeper подавлен. */
         app_audio_output_push_tick(&ao, &st, (mt_tick_t)120u, 0, FC_STATUS_FAILSAFE, 6.0f);
         CHECK(ao.stat_beepers == 2u, "beeps=0 suppresses beeper");
@@ -642,6 +723,169 @@ static void test_stateful(void) {
     app_audio_output_shutdown(&ao);
 }
 
+/* T-263: серия изменений настроек при остановленном/приглушённом в меню выводе
+ * должна примениться на первом же рендер-блоке после возобновления полёта
+ * (включая as_reset на старте полёта и set_preset). */
+static void test_live_settings_paused_menu(void) {
+    app_audio_output ao;
+    ui_audio_settings base = make_defaults();
+    ui_audio_settings s1, s2, final;
+    cp_desc preset5, preset3;
+    app_audio_mapping m;
+    as_stats stats;
+    uint32_t desc_before;
+
+    make_preset5(&preset5);
+    app_audio_output_init(&ao);
+    CHECK(app_audio_output_start(&ao, &base, &preset5, 0, 0, 1) == 0,
+          "live: start headless ok");
+    app_audio_output_update_state(&ao, 1, 0, 0, 0); /* меню: muted/pause, рендера нет */
+    CHECK(ao.last_muted == 1 && ao.last_active == 0, "live: menu muted/paused");
+    memset(&stats, 0, sizeof(stats));
+    stats.struct_size = (uint32_t)sizeof(stats);
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live: no render blocks while paused in menu");
+
+    /* 3 изменения подряд без рендера: нечётное число desc-обновлений после
+     * старта (при старом parity последний desc терялся). Меняем все 9 полей. */
+    s1 = base;
+    s1.enabled = 0u;
+    s1.master = 20u;
+    s1.motors = 20u;
+    s1.props = 20u;
+    s1.wind = 20u;
+    s1.beeps = 20u;
+    s1.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF;
+    s1.quality = (uint8_t)UI_AUDIO_QUALITY_LOW;
+    s1.mute_unfocused = 0u;
+    desc_before = ao.stat_desc_updates;
+    app_audio_output_apply_settings(&ao, &s1);
+    CHECK(ao.stat_settings_applied == 1u && ao.stat_desc_updates == desc_before + 1u &&
+              ao.last_block_frames == 512u,
+          "live: settings #1 applied while menu paused");
+
+    s2 = s1;
+    s2.enabled = 1u;
+    s2.master = 35u;
+    s2.motors = 40u;
+    s2.props = 30u;
+    s2.wind = 40u;
+    s2.beeps = 100u;
+    s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
+    s2.quality = (uint8_t)UI_AUDIO_QUALITY_MEDIUM;
+    s2.mute_unfocused = 1u;
+    app_audio_output_apply_settings(&ao, &s2);
+    CHECK(ao.stat_settings_applied == 2u && ao.stat_desc_updates == desc_before + 2u &&
+              ao.last_block_frames == 256u,
+          "live: settings #2 applied while menu paused");
+
+    final = s2;
+    final.enabled = 1u;
+    final.master = 65u;
+    final.motors = 50u;
+    final.props = 40u;
+    final.wind = 30u;
+    final.beeps = 60u;
+    final.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    final.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    final.mute_unfocused = 0u;
+    app_audio_output_apply_settings(&ao, &final);
+    CHECK(ao.stat_settings_applied == 3u && ao.stat_desc_updates == desc_before + 3u &&
+              ao.last_block_frames == 256u && ao.last_muted == 1,
+          "live: settings #3 applied while menu paused (no unmute/no render)");
+    CHECK(ao.stat_pumps == 0u, "live: no pump while menu paused");
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live: still no render before resume");
+
+    /* Старт полёта: as_reset + снятие mute/pause; первый же рендер-блок должен
+     * применить последние master/profile/desc (а не потерять из-за parity). */
+    app_audio_output_mark_flight_start(&ao); /* as_reset(), pending STARTUP */
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    CHECK(ao.last_muted == 0 && ao.last_active == 1, "live: flight resume unmuted");
+    app_audio_output_frame(&ao);
+    CHECK(ao.stat_pumps == 1u && ao.stat_blocks_pumped == 3u, "live: resumed frame pumped");
+    app_audio_mapping_from_settings(&final, &m);
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered >= 3u, "live: render blocks processed after resume");
+    CHECK(fabsf(as_get_master_gain() - m.master_gain) < 1e-6f &&
+              fabsf(as__g.out_gain_cur - m.master_gain) < 1e-4f,
+          "live: master gain applied on first resumed block (65%)");
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "live: quality HIGH applied on resume (x8)");
+    CHECK(as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc) &&
+              fabsf(as__g.desc_cur.motor_gain - 0.50f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_gain - 0.40f) < 1e-6f &&
+              fabsf(as__g.desc_cur.wind_gain_coeff - (0.30f / 900.0f)) < 1e-8f,
+          "live: final desc motor/prop/wind applied on resume (0.50/0.40/0.30)");
+    CHECK(as__g.desc_cur.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S &&
+              as__g.desc_cur.beep_strength == m.beep_strength &&
+              as__g.desc_cur.startup_beep_enable == m.startup_beep_enable &&
+              as__g.desc_cur.beacon_enable == m.beacon_enable &&
+              as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH,
+          "live: final desc beep profile/strength/events/source applied");
+    CHECK(as_atomic_load_u32(&as__g.muted) == 0u, "live: core unmuted after resume");
+    CHECK(ao.stat_events[AS_EVENT_STARTUP] == 1u && ao.pending_startup == 0,
+          "live: pending STARTUP flushed after resume");
+
+    /* mute_unfocused (0 в финале): потеря фокуса не глушит; переключение в 1
+     * приоритетно на следующем update_state. */
+    app_audio_output_update_state(&ao, 0, 1, 0, 1);
+    CHECK(ao.last_muted == 0 && as_atomic_load_u32(&as__g.muted) == 0u,
+          "live: mute_unfocused=0 keeps sound on focus loss");
+    final.mute_unfocused = 1u;
+    app_audio_output_apply_settings(&ao, &final);
+    app_audio_output_update_state(&ao, 0, 1, 0, 1);
+    CHECK(ao.last_muted == 1 && as_atomic_load_u32(&as__g.muted) == 1u,
+          "live: mute_unfocused=1 mutes on focus loss next update");
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    CHECK(ao.last_muted == 0, "live: focus regain unmutes");
+    app_audio_output_shutdown(&ao);
+
+    /* set_preset в паузе меню + несколько изменений настроек подряд (3 desc-сета
+     * без рендера): после возобновления применяются финальные настройки и пресет. */
+    base = make_defaults();
+    app_audio_output_init(&ao);
+    CHECK(app_audio_output_start(&ao, &base, &preset5, 0, 0, 1) == 0,
+          "live preset: start headless ok");
+    app_audio_output_update_state(&ao, 1, 0, 0, 0);
+    s1 = base;
+    s1.master = 40u;
+    s1.motors = 60u;
+    s1.props = 70u;
+    s1.beeps = 50u;
+    s1.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    app_audio_output_apply_settings(&ao, &s1);
+    s2 = s1;
+    s2.master = 75u;
+    s2.motors = 35u;
+    s2.props = 55u;
+    s2.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    app_audio_output_apply_settings(&ao, &s2);
+    make_preset5(&preset3);
+    for (uint32_t i = 0u; i < 4u; i++) {
+        preset3.powertrain.prop[i].diameter_m = 0.0762f;
+        preset3.powertrain.prop[i].pitch_m = 0.0635f;
+    }
+    desc_before = ao.stat_desc_updates;
+    app_audio_output_set_preset(&ao, &preset3);
+    CHECK(ao.stat_desc_updates == desc_before + 1u && ao.last_muted == 1,
+          "live preset: set_preset rebuilds desc while paused");
+    as_get_stats(&stats);
+    CHECK(stats.blocks_rendered == 0u, "live preset: still no render while paused");
+    app_audio_output_update_state(&ao, 0, 0, 0, 1);
+    app_audio_output_frame(&ao);
+    CHECK(fabsf(as_get_master_gain() - 0.75f) < 1e-6f &&
+              as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "live preset: master 75%/HIGH applied on resume");
+    CHECK(fabsf(as__g.desc_cur.prop_dia_m - 0.0762f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_pitch_m - 0.0635f) < 1e-6f &&
+              fabsf(as__g.desc_cur.motor_gain - 0.35f) < 1e-6f &&
+              fabsf(as__g.desc_cur.prop_gain - 0.55f) < 1e-6f &&
+              as__g.desc_cur.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S,
+          "live preset: final 3\" preset + latest settings applied on resume");
+    app_audio_output_shutdown(&ao);
+}
+
 int main(void) {
     test_mapping();
     test_config();
@@ -649,6 +893,7 @@ int main(void) {
     test_telemetry();
     test_event_builders();
     test_stateful();
+    test_live_settings_paused_menu();
     if (fails != 0) {
         printf("test_app_audio_output: %d failure(s) of %d checks\n", fails, checks);
         return 1;

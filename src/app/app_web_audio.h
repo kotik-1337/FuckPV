@@ -39,6 +39,7 @@ typedef struct {
 typedef struct {
     uint32_t beep_firmware;
     uint32_t beep_strength;
+    uint32_t beep_source; /* AS_BEEP_SOURCE_* (v1.2: SYNTH) */
     uint32_t startup_beep_enable;
     uint32_t beacon_enable;
     uint32_t blades0;
@@ -49,6 +50,7 @@ typedef struct {
     uint32_t prop_dia_mm;
     uint32_t prop_pitch_mm;
     uint32_t motor_gain_permille;
+    uint32_t prop_gain_permille;
     uint32_t wind_gain_coeff_micro; /* coeff * 1e6 */
 } app_web_audio_desc_diag;
 
@@ -60,10 +62,11 @@ uint8_t app_web_audio_map_beep_firmware(uint8_t beep_profile, uint8_t beeps_pct,
                                         uint8_t *beep_strength);
 int app_web_audio_build_mix(const ui_audio_settings *s, app_web_audio_mix *out);
 
-/* Собрать as_drone_desc (v1.1, 348 Б) из cp_desc пресета и ui_audio_settings.
- * rotors -> motor_gain, wind -> wind_gain_coeff, beeps/beep_profile ->
- * beep_firmware/beep_strength; prop/двигатели/ESC — из пресета, rpm_max —
- * оценка RESEARCH-16 (kv * cells * 4.2 * 0.70, кламп 5000..80000).
+/* Собрать as_drone_desc (v1.2, 356 Б) из cp_desc пресета и ui_audio_settings.
+ * motors -> motor_gain, props -> prop_gain, wind -> wind_gain_coeff,
+ * beeps/beep_profile -> beep_firmware/beep_strength, beep_source=SYNTH;
+ * prop/двигатели/ESC — из пресета, rpm_max — оценка RESEARCH-16
+ * (kv * cells * 4.2 * 0.70, кламп 5000..80000).
  * Возвращает 1 при успехе, 0 при некорректном входе. */
 int app_web_audio_build_desc(const cp_desc *drone, const ui_audio_settings *ua,
                              as_drone_desc *out, app_web_audio_desc_diag *diag);

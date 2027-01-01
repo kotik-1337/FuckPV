@@ -26,7 +26,8 @@ void ui_audio_defaults(ui_audio_settings *out) {
     memset(out, 0, sizeof(*out));
     out->enabled = 1u;
     out->master = (uint8_t)UI_AUDIO_MASTER_DEFAULT;
-    out->rotors = (uint8_t)UI_AUDIO_ROTORS_DEFAULT;
+    out->motors = (uint8_t)UI_AUDIO_MOTORS_DEFAULT;
+    out->props = (uint8_t)UI_AUDIO_PROPS_DEFAULT;
     out->wind = (uint8_t)UI_AUDIO_WIND_DEFAULT;
     out->beeps = (uint8_t)UI_AUDIO_BEEPS_DEFAULT;
     out->beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
@@ -39,7 +40,8 @@ void ui_audio_clamp(ui_audio_settings *io) {
         return;
     io->enabled = io->enabled ? 1u : 0u;
     io->master = audio_pct_clamp((int)io->master);
-    io->rotors = audio_pct_clamp((int)io->rotors);
+    io->motors = audio_pct_clamp((int)io->motors);
+    io->props = audio_pct_clamp((int)io->props);
     io->wind = audio_pct_clamp((int)io->wind);
     io->beeps = audio_pct_clamp((int)io->beeps);
     if (io->beep_profile >= (uint8_t)UI_AUDIO_BEEP_PROFILE_COUNT)
@@ -60,14 +62,17 @@ int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir) {
         io->enabled = io->enabled ? 0u : 1u;
         break;
     case UI_AUDIO_FIELD_MASTER:
-    case UI_AUDIO_FIELD_ROTORS:
+    case UI_AUDIO_FIELD_MOTORS:
+    case UI_AUDIO_FIELD_PROPS:
     case UI_AUDIO_FIELD_WIND:
     case UI_AUDIO_FIELD_BEEPS: {
         int cur;
         if (field == UI_AUDIO_FIELD_MASTER)
             cur = (int)io->master;
-        else if (field == UI_AUDIO_FIELD_ROTORS)
-            cur = (int)io->rotors;
+        else if (field == UI_AUDIO_FIELD_MOTORS)
+            cur = (int)io->motors;
+        else if (field == UI_AUDIO_FIELD_PROPS)
+            cur = (int)io->props;
         else if (field == UI_AUDIO_FIELD_WIND)
             cur = (int)io->wind;
         else
@@ -79,8 +84,10 @@ int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir) {
             cur = (int)UI_AUDIO_PCT_MAX;
         if (field == UI_AUDIO_FIELD_MASTER)
             io->master = (uint8_t)cur;
-        else if (field == UI_AUDIO_FIELD_ROTORS)
-            io->rotors = (uint8_t)cur;
+        else if (field == UI_AUDIO_FIELD_MOTORS)
+            io->motors = (uint8_t)cur;
+        else if (field == UI_AUDIO_FIELD_PROPS)
+            io->props = (uint8_t)cur;
         else if (field == UI_AUDIO_FIELD_WIND)
             io->wind = (uint8_t)cur;
         else
@@ -195,16 +202,17 @@ void ui_audio_screen_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick) {
 
 const char *ui_audio_row_title_key(uint16_t row) {
     static const char *keys[UI_AUDIO_ROW_COUNT] = {
-        "audio.enabled",       "audio.master",       "audio.rotors", "audio.wind",
-        "audio.beeps",         "audio.beep_profile", "audio.quality", "audio.mute_unfocused"};
+        "audio.enabled",       "audio.master",       "audio.motors",      "audio.props",
+        "audio.wind",          "audio.beeps",        "audio.beep_profile", "audio.quality",
+        "audio.mute_unfocused"};
     return row < (uint16_t)UI_AUDIO_ROW_COUNT ? keys[row] : "";
 }
 
 static const char *audio_tip_key(uint16_t row) {
     static const char *keys[UI_AUDIO_ROW_COUNT] = {
-        "audio.enabled_tip",       "audio.master_tip",       "audio.rotors_tip",
-        "audio.wind_tip",          "audio.beeps_tip",        "audio.beep_profile_tip",
-        "audio.quality_tip",       "audio.mute_unfocused_tip"};
+        "audio.enabled_tip",       "audio.master_tip",       "audio.motors_tip",
+        "audio.props_tip",         "audio.wind_tip",         "audio.beeps_tip",
+        "audio.beep_profile_tip",  "audio.quality_tip",      "audio.mute_unfocused_tip"};
     return row < (uint16_t)UI_AUDIO_ROW_COUNT ? keys[row] : NULL;
 }
 
@@ -232,8 +240,11 @@ void ui_audio_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row
     case UI_AUDIO_FIELD_MASTER:
         snprintf(buf, cap, "%u %%", (unsigned)ctx->audio.master);
         break;
-    case UI_AUDIO_FIELD_ROTORS:
-        snprintf(buf, cap, "%u %%", (unsigned)ctx->audio.rotors);
+    case UI_AUDIO_FIELD_MOTORS:
+        snprintf(buf, cap, "%u %%", (unsigned)ctx->audio.motors);
+        break;
+    case UI_AUDIO_FIELD_PROPS:
+        snprintf(buf, cap, "%u %%", (unsigned)ctx->audio.props);
         break;
     case UI_AUDIO_FIELD_WIND:
         snprintf(buf, cap, "%u %%", (unsigned)ctx->audio.wind);

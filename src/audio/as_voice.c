@@ -1,50 +1,75 @@
-/* as_voice.c — процедурная модель слоёв audio_synth (T-256).
+/* as_voice.c — процедурная модель слоёв audio_synth (T-256, T-261/ADR-049).
  *
- * Слои (на блоке считаются частоты/амплитуды/коэффициенты, на фрейме — генерация):
- *   1) роторы (4): BPF-гармоники f_bp = B*rpm/60 с весами для B=2/3/4+ и зависимостью
- *      от диаметра/шага/нагрузки; широкополосный аэро-шум (xorshift32 на ротор, полоса
- *      0.15–3.2 кГц, амплитуда от cmd/RPM/числа лопастей/tip Mach/нагрузки, турбулентное
- *      AM, boost по Δcmd); BLDC/ESC-партиалы f_e, 2f_e, 3f_e, 6f_e, 84f_m, f_m и ШИМ-алиас
- *      f_esc = |N*f_e - f_pwm|; equal-power панорама по rotor_pos_frd;
- *   2) общие слои: ветер/порывы (airspeed_m_s/wind_gain), prop-wash (cmd^2.5), резонансы
- *      рамы (моды из as_drone_desc.frame_modes_*, возбуждение rotor bus/gyro_body/удары),
- *      свист (SVF BPF 2*f_bp_mean), касание/скрейп (contact), удары (тон+шум+моды+декей),
- *      респавн fade-in;
- *   3) событийный голос: стартовые последовательности BLHeli_S (835.6/972.0/1107.5/1220.9 Гц)
- *      и Bluejay (мелодия 492.4/661.5/492.4/733.5/661.5/983.0/983.0 Гц из блоба melody[128] или
- *      встроенной таблицы), arm/disarm/beacon (в т.ч. авто-маяк по beacon_delay_s), 4 ESC с
- *      расстройкой ±0.4–0.6 % и стартом +0/+4/+8/+12 мс; FC buzzer (as_trigger_beeper).
+ * Слои:
+ *   1) МОТОРНЫЙ слой (громкость motor_gain): BLDC/ESC-партиалы f_e, 2f_e, 3f_e, 6f_e,
+ *      84f_m, f_m, ШИМ-алиас f_esc + gyro-модуляция; НЕ масштабируется prop_gain;
+ *   2) ПРОПЕЛЛЕРНЫЙ слой (громкость prop_gain): BPF-гармоники f_bp = B*f_m, умеренный
+ *      supersaw-банк (3/5/7 слегка расстроенных band-limited saw-голосов вокруг f_bp,
+ *      гармоники ограничены профилем K=2/4/6), широкополосный аэро-шум, whistle и
+ *      prop-wash; motor_gain его не масштабирует;
+ *   3) ВЕТЕР/ambient — отдельный слой wind_gain_coeff (линейный шум 48 кГц);
+ *   4) моды рамы (вход — только prop-слой, gyro и удары; при prop_gain=0 вклад
+ *      роторного возбуждения отсутствует), касание/удары, событийный голос ESC/бузер.
  *
- * Детерминизм: фиксированные PRNG-сиды xorshift32, целочисленные фазовые аккумуляторы,
- * коэффициенты фильтров/амплитуды — на границе блока (mt_sin/mt_cos/mt_exp/mt_sqrt),
- * в горячем цикле только float32 + таблица синусов; 0 malloc/libm/wall-clock.
- * Профили: LOW — 2 гармоники BPF, общий моно-шум, 3 моды, без свиста/порыв/6f_e/84f_m и
- * компонент >10 кГц; MEDIUM — 4 гармоники, 4 шумовых голоса роторов, 6 мод, свист,
- * 4 ESC, порывы; HIGH — 6 гармоник, дополнительный «горб» 0.9–1.8 кГц, доп. партиалы
- * 3f_e/f_m, 8 гармоник событий, лёгкая ширина событий. */
+ * T-261: каждые синтезные слои (моторы, пропеллеры/supersaw, события/писки, удары/
+ * касание, моды) генерируются на Fs*OSF (Low x2 / Medium x4 / High x8) и проходят
+ * собственный anti-alias ФНЧ-дециматор (6-й порядок Баттерворта, 20 кГц) перед
+ * суммированием в шины/postfx. Ветер/ambient — линейный шумовой слой без алиасинга
+ * (оптимизация зафиксирована в docs/perf/audio.md) на 48 кГц.
+ *
+ * T-261: disarm/STARTUP плавно гасят непрерывные слои (arm_gate, tau 50 мс); события/
+ * писки/beacon и FC buzzer независимы. Статическое касание (airspeed=0, gyro=0) не
+ * шумит; ambient гейтится движением. При beep_source=FIRMWARE встроенные ESC-события не
+ * синтезируются (состояние disarm/auto-beacon обновляется), PCM идёт в event-шину.
+ * T-263: per-rotor RPM-гейт (smoothstep 3000..6500 об/мин, attack/release 40/120 мс)
+ * масштабирует motor+prop слои (БПФ/суперпила/BLDC/аэро-шум/свист/prop-wash); ветер,
+ * события/писки, касание/удары и gyro-моды RPM-гейтом не затрагиваются.
+ *
+ * Детерминизм: фиксированные PRNG-сиды xorshift32, целочисленные фазы, только float32
+ * + таблица синусов/saw; коэффициенты на границе блока (mt_sin/mt_cos/mt_exp/mt_sqrt).
+ * 0 malloc/libm/wall-clock в as_render. */
 #include "audio_internal.h"
 
-#define AS_BB_COEFF       0.30f /* базовая амплитуда широкополосного аэро-шума (калибр. по тону) */
-#define AS_BPF_HARM_NORM  1.0f
+#define AS_BB_COEFF       0.36f /* базовая амплитуда широкополосного аэро-шума */
 #define AS_MODE_MIX       0.600f
 #define AS_MODE_IMP_SCALE 0.500f
 #define AS_EVENT_BASE_AMP 0.160f
 #define AS_EVENT_BEACON_X 1.40f
 #define AS_BEACON_REPEAT_S 3u
-#define AS_EV_ATK         192u /* 4 мс */
-#define AS_EV_REL         384u /* 8 мс */
-#define AS_ESC_START_STEP 192u /* 4 мс */
+#define AS_EV_ATK         192u  /* 4 мс в базовых сэмплах 48 кГц */
+#define AS_EV_REL         384u  /* 8 мс */
+#define AS_ESC_START_STEP 192u  /* 4 мс */
+#define AS_ARM_TAU_S      0.050f
+#define AS_SAW_MIX        0.80f /* уровень supersaw-банка относительно BPF tone */
+/* T-263: RPM-гейт громкости motor/prop слоёв (абсолютные об/мин, smoothstep). */
+#define AS_RPM_GATE_LO     3000.0f
+#define AS_RPM_GATE_HI     6500.0f
+#define AS_RPM_GATE_TAU_ATT 0.040f
+#define AS_RPM_GATE_TAU_REL 0.120f
 
+/* V1.2: более яркий спектр писков (более пологий спад 1/k^0.7, до 12 гармоник,
+ * сумма весов 4.3334; нормировка сохраняет суммарный пик ~1 как у прежней таблицы). */
+static const float AS_EV_HW[AS_MAX_EV_HARM] = {
+    1.0000f, 0.6156f, 0.4635f, 0.3789f, 0.3241f, 0.2853f,
+    0.2561f, 0.2333f, 0.2148f, 0.1995f, 0.1867f, 0.1756f};
+static const float AS_EV_HNORM = 0.23077f;
 static const float AS_BPF_W2[AS_MAX_BPF_HARM] = {1.0f, 0.34f, 0.16f, 0.08f, 0.04f, 0.02f};
 static const float AS_BPF_W3[AS_MAX_BPF_HARM] = {1.0f, 0.45f, 0.24f, 0.13f, 0.07f, 0.04f};
 static const float AS_BPF_W4[AS_MAX_BPF_HARM] = {1.0f, 0.55f, 0.31f, 0.18f, 0.10f, 0.06f};
-static const float AS_EV_HW[AS_MAX_EV_HARM] = {1.0f, 0.5f, 0.33f, 0.25f, 0.2f, 0.16f, 0.12f, 0.10f};
-static const float AS_EV_HNORM = 1.0f / 2.66f;
 static const uint32_t AS_ROTOR_SEEDS[AS_MOTORS] = {0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u,
                                                    0x27D4EB2Fu};
 static const float AS_ESC_DETUNE[AS_EV_VOICES] = {1.0f, 0.994f, 1.005f, 0.996f};
 static const float AS_ESC_GAIN[AS_EV_VOICES] = {1.0f, 0.90f, 0.95f, 0.88f};
 static const float AS_ESC_PAN[AS_EV_VOICES] = {-0.35f, 0.35f, -0.15f, 0.15f};
+
+/* Умеренный supersaw: центральный голос доминирует, боковые — мягкий расстроенный
+ * банк без чрезмерного хора/биений. */
+static const float AS_SAW_OFF3[3] = {-0.006f, 0.0f, 0.006f};
+static const float AS_SAW_W3[3] = {0.22f, 1.0f, 0.22f};
+static const float AS_SAW_OFF5[5] = {-0.012f, -0.006f, 0.0f, 0.006f, 0.012f};
+static const float AS_SAW_W5[5] = {0.10f, 0.18f, 1.0f, 0.18f, 0.10f};
+static const float AS_SAW_OFF7[7] = {-0.018f, -0.012f, -0.006f, 0.0f, 0.006f, 0.012f, 0.018f};
+static const float AS_SAW_W7[7] = {0.06f, 0.10f, 0.16f, 1.0f, 0.16f, 0.10f, 0.06f};
 
 /* Встроенная мелодия Bluejay по умолчанию (128-байтный блоб: 4 метаданных + пары
  * Temp4/Temp3; 13,0 — пауза 13 мс; 211,0 — пауза 211 мс; ноты B4/E5/B4/F#5/E5/B5/B5). */
@@ -52,6 +77,8 @@ static const uint8_t AS_DEF_MELODY[AS_BEEP_MELODY_BYTES] = {
     2u, 58u, 4u, 32u,
     52u, 66u, 13u, 0u, 69u, 45u, 13u, 0u, 52u, 66u, 13u, 0u, 78u, 39u,
     211u, 0u, 69u, 45u, 208u, 25u, 52u, 25u, 0u};
+
+static const float AS_DECIM_Q[AS_OS_BIQUADS] = {0.54119610f, 1.30656296f};
 
 /* ------------------------------------------------------------------------- */
 /* Мелкие детерминированные хелперы                                           */
@@ -74,14 +101,14 @@ static float as_soft_gate(uint32_t pos, uint32_t dur, uint32_t atk, uint32_t rel
     return e;
 }
 
-/* Гармонический тон события: h_k = {1,0.5,0.33,0.25,0.2,0.16,0.12,0.10}, фазы 0.17k;
- * партиалы >= 0.45*Fs пропускаются (без алиасинга). phase — база (f), k-я гармоника
- * читает phase*k + offset[k-1]. */
+/* Гармонический тон события: до 12 гармоник (профиль задаёт 6/9/12), фазы 0.17k;
+ * партиалы >= 0.45*Fs (базового 48 кГц) пропускаются. */
 static float as_harm_tone(const float* tbl, uint32_t phase, float freq_hz, int harm_max,
                           const uint32_t* offs) {
     const float fmax = 0.45f * (float)AS_FS;
     float v = 0.0f;
     if (!(freq_hz > 0.0f) || harm_max <= 0) return 0.0f;
+    if (harm_max > (int)AS_MAX_EV_HARM) harm_max = (int)AS_MAX_EV_HARM;
     for (int k = 1; k <= harm_max; ++k) {
         float fk = (float)k * freq_hz;
         if (!(fk > 0.0f) || fk >= fmax) break;
@@ -115,10 +142,11 @@ static int as_partial_allowed(float f, int is_low) {
     return 1;
 }
 
-static void as_set_partial(as_rotor* r, uint32_t idx, float f, float amp, int is_low) {
+static void as_set_partial(as_rotor* r, uint32_t idx, float f, float amp, int is_low,
+                           uint32_t osf) {
     if (idx >= AS_MAX_BLDC_PART) return;
     if (amp > 0.0f && as_partial_allowed(f, is_low)) {
-        r->e_inc[idx] = as_freq_to_inc(f);
+        r->e_inc[idx] = as_freq_to_inc_os(f, osf);
         r->e_amp[idx] = amp;
     } else {
         r->e_inc[idx] = 0u;
@@ -133,7 +161,10 @@ static void as_set_partial(as_rotor* r, uint32_t idx, float f, float amp, int is
 static void as_ev_add_seg(as_state* s, int* count, float freq_hz, float dur_ms) {
     if (count == NULL || *count >= (int)AS_EV_MAX_SEG) return;
     if (!(dur_ms > 0.0f) || !mt_is_finite(dur_ms)) return;
-    uint32_t dur = (uint32_t)(dur_ms * 48.0f + 0.5f);
+    uint32_t osf = s->os_factor_cur;
+    if (osf != 1u && osf != 2u && osf != 4u && osf != 8u) osf = 1u;
+    float dur_f = dur_ms * 48.0f * (float)osf + 0.5f;
+    uint32_t dur = (dur_f > 0.0f) ? (uint32_t)dur_f : 1u;
     if (dur == 0u) dur = 1u;
     if (freq_hz < 0.0f || !mt_is_finite(freq_hz)) freq_hz = 0.0f;
     s->ev_seg[*count].freq_hz = freq_hz;
@@ -141,9 +172,6 @@ static void as_ev_add_seg(as_state* s, int* count, float freq_hz, float dur_ms) 
     (*count)++;
 }
 
-/* Разбор Bluejay-блоба: 4 метаданных + до 62 пар (Temp4, Temp3). Temp4=0 — конец;
- * Temp3=0 — пауза Temp4 мс; иначе f = 1e6/(24.72*Temp3+399.3) Гц, длительность
- * Temp4*period. Возвращает число добавленных сегментов. */
 static int as_ev_parse_blob(as_state* s, const uint8_t* m, int* count) {
     int built = 0;
     for (uint32_t p = 0; p < 62u; ++p) {
@@ -175,13 +203,10 @@ static void as_ev_build_melody(as_state* s, const uint8_t* blob, int* count) {
     }
     int built = 0;
     if (any) built = as_ev_parse_blob(s, blob, count);
-    if (built == 0) built = as_ev_parse_blob(s, AS_DEF_MELODY, count);
-    (void)built;
+    if (built == 0) (void)as_ev_parse_blob(s, AS_DEF_MELODY, count);
 }
 
 static void as_ev_build_blheli_s(as_state* s, int* count) {
-    /* §5.4: 0.20 с -> f1 -> 30 -> f2 -> 30 -> f3 -> 30 -> 350 мс -> 3×f1 -> 200 мс ->
-     * 3×f4 -> 150 мс; итого ≈2.3624 с. */
     as_ev_add_seg(s, count, 0.0f, 200.0f);
     as_ev_add_seg(s, count, 835.6f, 143.6f);
     as_ev_add_seg(s, count, 0.0f, 30.0f);
@@ -206,21 +231,21 @@ static void as_ev_short_tone(float fw, uint32_t type, float* freq, float* dur) {
     int blue = (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM);
     if (type == AS_EVENT_ARM) {
         if (fw == AS_BEEP_FIRMWARE_BLHELI_S) { *freq = 1220.9f; *dur = 163.8f; }
-        else if (blue) { *freq = 661.5f; *dur = 66.3f; } /* beep_f2_short */
-        else { *freq = 700.0f; *dur = 80.0f; }            /* AM32 placeholder */
+        else if (blue) { *freq = 661.5f; *dur = 66.3f; }
+        else { *freq = 700.0f; *dur = 80.0f; }
     } else if (type == AS_EVENT_DISARM) {
         if (fw == AS_BEEP_FIRMWARE_BLHELI_S) { *freq = 835.6f; *dur = 143.6f; }
-        else if (blue) { *freq = 492.4f; *dur = 60.9f; }  /* beep_f1_short */
+        else if (blue) { *freq = 492.4f; *dur = 60.9f; }
         else { *freq = 600.0f; *dur = 80.0f; }
-    } else { /* BEACON */
+    } else {
         if (fw == AS_BEEP_FIRMWARE_BLHELI_S) { *freq = 1220.9f; *dur = 163.8f; }
-        else if (blue) { *freq = 983.0f; *dur = 211.6f; } /* f4 (Temp3=25) */
+        else if (blue) { *freq = 983.0f; *dur = 211.6f; }
         else { *freq = 1000.0f; *dur = 150.0f; }
     }
 }
 
 /* ------------------------------------------------------------------------- */
-/* Reset                                                                      */
+/* Reset и коэффициенты дециматоров                                           */
 /* ------------------------------------------------------------------------- */
 
 void as__voice_reset(as_state* s) {
@@ -231,6 +256,8 @@ void as__voice_reset(as_state* s) {
         memset(r, 0, sizeof(*r));
         for (uint32_t k = 0; k < AS_MAX_BPF_HARM; ++k)
             r->bp_phase[k] = 0x9E3779B9u * (i * 7u + k + 1u);
+        for (uint32_t v = 0; v < AS_MAX_SAW_VOICES; ++v)
+            r->saw_phase[v] = 0x9E3779B9u * (i * 17u + v + 5u);
         for (uint32_t p = 0; p < AS_MAX_BLDC_PART; ++p)
             r->e_phase[p] = 0x85EBCA6Bu * (i * 13u + p + 3u);
         r->rng = AS_ROTOR_SEEDS[i];
@@ -256,6 +283,8 @@ void as__voice_reset(as_state* s) {
         s->mode_z1[m] = 0.0f;
         s->mode_z2[m] = 0.0f;
         s->mode_imp[m] = 0.0f;
+        s->mode_imp_z1[m] = 0.0f;
+        s->mode_imp_z2[m] = 0.0f;
         s->mode_gain[m] = 0.0f;
     }
     s->mode_active_count = 0;
@@ -293,10 +322,10 @@ void as__voice_reset(as_state* s) {
 
     s->impact_env = 0.0f;
     s->impact_noise_env = 0.0f;
-    s->impact_decay = mt_exp(-1.0f / (0.08f * (float)AS_FS));
-    s->impact_noise_decay = mt_exp(-1.0f / (0.02f * (float)AS_FS));
+    s->impact_decay = 1.0f;
+    s->impact_noise_decay = 1.0f;
     s->impact_phase = 0u;
-    s->impact_inc = as_freq_to_inc(90.0f);
+    s->impact_inc = 0u;
     s->impact_rng = 0x165667B1u;
     s->impact_lp = 0.0f;
     s->impact_lp_a = 0.0f;
@@ -346,7 +375,53 @@ void as__voice_reset(as_state* s) {
         s->ev_harm_off[k] = (uint32_t)ph;
     }
 
+    s->arm_gate = 1.0f;
+    s->arm_target = 1.0f;
+
+    for (uint32_t c = 0; c < 2u; ++c) {
+        as_decim_reset(&s->decim_motor[c]);
+        as_decim_reset(&s->decim_prop[c]);
+        as_decim_reset(&s->decim_event[c]);
+    }
+    as_decim_reset(&s->decim_impact);
+    as_decim_reset(&s->decim_modal);
+
+    as_atomic_store_u32(&s->pcm_head, 0u);
+    as_atomic_store_u32(&s->pcm_tail, 0u);
+
     s->block_active_voices = 0u;
+}
+
+void as__voice_design_decimators(as_state* s) {
+    if (s == NULL) return;
+    uint32_t osf = s->os_factor_cur;
+    int identity = !(osf == 2u || osf == 4u || osf == 8u);
+    memset(&s->decim_coef, 0, sizeof(s->decim_coef));
+    if (identity) {
+        for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) s->decim_coef.b0[b] = 1.0f;
+    } else {
+        float fs_os = (float)AS_FS * (float)osf;
+        float w0 = MT_TWO_PI * AS_OS_DECIM_HZ / fs_os;
+        float cw = mt_cos(w0);
+        float sw = mt_sin(w0);
+        for (uint32_t b = 0; b < AS_OS_BIQUADS; ++b) {
+            float alpha = sw / (2.0f * AS_DECIM_Q[b]);
+            float a0 = 1.0f + alpha;
+            float inv = 1.0f / a0;
+            s->decim_coef.b0[b] = (1.0f - cw) * 0.5f * inv;
+            s->decim_coef.b1[b] = (1.0f - cw) * inv;
+            s->decim_coef.b2[b] = s->decim_coef.b0[b];
+            s->decim_coef.a1[b] = (-2.0f * cw) * inv;
+            s->decim_coef.a2[b] = (1.0f - alpha) * inv;
+        }
+    }
+    for (uint32_t c = 0; c < 2u; ++c) {
+        as_decim_reset(&s->decim_motor[c]);
+        as_decim_reset(&s->decim_prop[c]);
+        as_decim_reset(&s->decim_event[c]);
+    }
+    as_decim_reset(&s->decim_impact);
+    as_decim_reset(&s->decim_modal);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -356,16 +431,21 @@ void as__voice_reset(as_state* s) {
 void as__voice_start_beep(as_state* s, float freq_hz, float duration_ms, float amp_scale) {
     if (s == NULL || (s->flags & AS_FLAG_DISABLE_BEEP) != 0u) return;
     if (!mt_is_finite(freq_hz) || !mt_is_finite(duration_ms)) return;
+    uint32_t osf = s->os_factor_cur;
+    if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
     float f = mt_clampf(freq_hz, 20.0f, 0.45f * (float)AS_FS);
     float d = mt_clampf(duration_ms, 10.0f, 2000.0f);
-    uint32_t total = (uint32_t)(d * 48.0f + 0.5f);
-    if (total < 480u) total = 480u;
-    if (total > 96000u) total = 96000u;
+    float total_f = d * 48.0f * (float)osf + 0.5f;
+    uint32_t total = (total_f > 0.0f) ? (uint32_t)total_f : 480u;
+    if (total < 480u * osf) total = 480u * osf;
+    if (total > 96000u * osf) total = 96000u * osf;
     uint32_t atk = total / 4u;
-    if (atk > 192u) atk = 192u;
+    uint32_t atk_cap = 192u * osf;
+    if (atk > atk_cap) atk = atk_cap;
     if (atk < 1u) atk = 1u;
     uint32_t rel = total / 4u;
-    if (rel > 384u) rel = 384u;
+    uint32_t rel_cap = 384u * osf;
+    if (rel > rel_cap) rel = rel_cap;
     if (rel < 1u) rel = 1u;
 
     float bs = (float)s->desc_cur.beep_strength;
@@ -375,7 +455,7 @@ void as__voice_start_beep(as_state* s, float freq_hz, float duration_ms, float a
     if (amp > 1.0f) amp = 1.0f;
 
     s->beep_freq_hz = f;
-    s->beep_inc = as_freq_to_inc(f);
+    s->beep_inc = as_freq_to_inc_os(f, osf);
     s->beep_phase = 0u;
     s->beep_pos = 0u;
     s->beep_total = total;
@@ -413,7 +493,6 @@ void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface,
         uint32_t mc = s->desc_cur.frame_mode_count;
         if (mc > AS_FRAME_MODES_MAX) mc = AS_FRAME_MODES_MAX;
         for (uint32_t m = 0; m < mc; ++m) {
-            /* Целевая начальная амплитуда моды; делится на b0 в update_block. */
             float imp = add * s->desc_cur.frame_modes_gain[m] * sdir * surf_m *
                         AS_MODE_IMP_SCALE;
             s->mode_imp[m] += imp;
@@ -425,8 +504,6 @@ void as__voice_trigger_impact(as_state* s, float strength, uint8_t surface,
 void as__voice_trigger_respawn(as_state* s) {
     if (s == NULL) return;
     as__voice_reset(s);
-    /* T-257: сброс состояния постобработки (фильтры/компрессор/DC), чтобы
-     * respawn fade-in стартовал с чистой цепи без остаточного хвоста. */
     as__post_reset(s);
     s->respawn_gain = 0.0f;
     s->respawn_left = (uint32_t)(0.100f * (float)AS_FS + 0.5f);
@@ -444,19 +521,21 @@ void as__voice_trigger_event(as_state* s, uint32_t type, float strength) {
         as__voice_trigger_respawn(s);
         return;
     }
-    if ((s->flags & AS_FLAG_DISABLE_BEEP) != 0u) return;
-
-    uint8_t fw = s->desc_cur.beep_firmware;
     const as_drone_desc* d = &s->desc_cur;
+    uint8_t fw = d->beep_firmware;
 
+    /* Состояние disarm/auto-beacon обновляется всегда (в т.ч. FIRMWARE/DISABLE_BEEP). */
     if (type == AS_EVENT_ARM) {
         s->disarmed = 0;
+        s->arm_target = 1.0f;
         s->beacon_timer_left = 0u;
     } else if (type == AS_EVENT_STARTUP) {
         s->disarmed = 1;
+        s->arm_target = 0.0f;
         s->beacon_timer_left = 0u;
     } else if (type == AS_EVENT_DISARM) {
         s->disarmed = 1;
+        s->arm_target = 0.0f;
         if (d->beacon_enable != 0u && d->beacon_delay_s > 0.0f && fw != AS_BEEP_FIRMWARE_NONE) {
             float ds = mt_clampf(d->beacon_delay_s, 0.0f, 86400.0f);
             float samples = ds * (float)AS_FS;
@@ -471,8 +550,14 @@ void as__voice_trigger_event(as_state* s, uint32_t type, float strength) {
         return;
     }
 
+    if ((s->flags & AS_FLAG_DISABLE_BEEP) != 0u) return;
     if (fw == AS_BEEP_FIRMWARE_NONE) return;
+    /* T-261: при beep_source=FIRMWARE встроенные ESC-события не синтезируются. */
+    if (d->beep_source == AS_BEEP_SOURCE_FIRMWARE) return;
     if (type == AS_EVENT_STARTUP && d->startup_beep_enable == 0u) return;
+
+    uint32_t osf = s->os_factor_cur;
+    if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
 
     int count = 0;
     s->ev_is_beacon = 0;
@@ -508,7 +593,7 @@ void as__voice_trigger_event(as_state* s, uint32_t type, float strength) {
     for (uint32_t v = 0; v < AS_EV_VOICES; ++v) {
         s->ev_voice[v].seg_idx = 0u;
         s->ev_voice[v].seg_pos = 0u;
-        s->ev_voice[v].delay_left = v * AS_ESC_START_STEP; /* +0/+4/+8/+12 мс */
+        s->ev_voice[v].delay_left = v * AS_ESC_START_STEP * osf;
         s->ev_voice[v].phase = 0u;
         s->ev_voice[v].inc = 0u;
         s->ev_voice[v].cur_seg = -1;
@@ -534,6 +619,10 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     float fmax = 0.45f * (float)AS_FS;
     float block_dur = (frames > 0u) ? ((float)frames / (float)AS_FS) : (1.0f / (float)AS_FS);
 
+    uint32_t osf = s->os_factor_cur;
+    if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
+    float fs_os = (float)AS_FS * (float)osf;
+
     int disable_noise = (s->flags & AS_FLAG_DISABLE_NOISE) != 0u;
     int disable_wind = (s->flags & AS_FLAG_DISABLE_WIND) != 0u;
     int disable_whistle = (s->flags & AS_FLAG_DISABLE_WHISTLE) != 0u;
@@ -543,7 +632,14 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     int whistle_on = !disable_whistle && noise_on && !is_low;
     int prop_on = noise_on && !is_low;
 
-    /* Авто-маяк: отсчёт по сэмплам (без wall-clock) после disarm. */
+    /* Firmware PCM / выключенные писки: встроенный ESC-голос молчит. */
+    if (d->beep_source == AS_BEEP_SOURCE_FIRMWARE || (s->flags & AS_FLAG_DISABLE_BEEP) != 0u) {
+        s->ev_active = 0;
+        s->ev_seg_count = 0;
+    }
+    if ((s->flags & AS_FLAG_DISABLE_BEEP) != 0u) s->beep_active = 0;
+
+    /* Авто-маяк: отсчёт по базовым сэмплам 48 кГц (без wall-clock) после disarm. */
     if (s->disarmed != 0 && d->beacon_enable != 0u && d->beep_firmware != AS_BEEP_FIRMWARE_NONE &&
         s->beacon_timer_left > 0u) {
         if (s->beacon_timer_left > frames) {
@@ -555,11 +651,24 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         }
     }
 
-    /* Коэффициенты шумовых фильтров (на блоке). */
+    /* T-261: disarm-гейт непрерывных слоёв (плавное затухание к тишине). */
+    {
+        float alpha = 1.0f - mt_exp(-block_dur / AS_ARM_TAU_S);
+        if (!(alpha > 0.0f) || alpha > 1.0f) alpha = 1.0f;
+        s->arm_gate += (s->arm_target - s->arm_gate) * alpha;
+        if (mt_fabsf(s->arm_gate - s->arm_target) < 1.0e-4f) s->arm_gate = s->arm_target;
+        if (!mt_is_finite(s->arm_gate)) s->arm_gate = 0.0f;
+        s->arm_gate = mt_clampf(s->arm_gate, 0.0f, 1.0f);
+    }
+    float g_arm = s->arm_gate;
+
+    /* Коэффициенты шумовых фильтров: аэро-шум/prop-wash/whistle — линейные
+     * под-слои, генерируются на базовой 48 кГц (алиасинга не создают; оптимизация
+     * стоимости зафиксирована в handoff/perf); lp4k_a для bus^2 — на fs_os. */
     s->noise_hp_a = 1.0f / (1.0f + MT_TWO_PI * 150.0f / (float)AS_FS);
     s->noise_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 3200.0f / (float)AS_FS));
     s->noise_turb_a = 1.0f - mt_exp(-(MT_TWO_PI * 30.0f / (float)AS_FS));
-    s->lp4k_a = 1.0f - mt_exp(-(MT_TWO_PI * 4000.0f / (float)AS_FS));
+    s->lp4k_a = 1.0f - mt_exp(-(MT_TWO_PI * 4000.0f / fs_os));
 
     float pitch = (d->prop_pitch_m > 0.0f) ? d->prop_pitch_m : 0.11684f;
     float dia = (d->prop_dia_m > 0.0f) ? d->prop_dia_m : 0.127f;
@@ -572,7 +681,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         float sw = mt_sin(ww);
         float g = (cw > 1.0e-3f) ? (sw / cw) : 0.1f;
         if (g > 1.5f) g = 1.5f;
-        float k = 1.0f / 0.9f; /* Q≈0.9 — широкий «горб» */
+        float k = 1.0f / 0.9f;
         float a1 = 1.0f / (1.0f + g * (g + k));
         s->hump_a1 = a1;
         s->hump_a2 = g * a1;
@@ -581,7 +690,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         s->hump_a1 = s->hump_a2 = s->hump_a3 = 0.0f;
     }
 
-    /* Моды рамы: Low 3, Medium/High 6; коэффициенты BPF (constant peak gain). */
+    /* Моды рамы: Low 3, Medium/High 6; BPF на fs_os. */
     int mode_count = is_low ? 3 : (int)d->frame_mode_count;
     if (mode_count > (int)AS_FRAME_MODES_MAX) mode_count = (int)AS_FRAME_MODES_MAX;
     if (disable_modal) mode_count = 0;
@@ -591,7 +700,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             float q = d->frame_modes_q[m];
             if (!mt_is_finite(f) || f <= 0.0f || f >= fmax) f = 100.0f;
             if (!mt_is_finite(q) || q < 1.0f) q = 1.0f;
-            float w0 = MT_TWO_PI * f / (float)AS_FS;
+            float w0 = MT_TWO_PI * f / fs_os;
             float sw = mt_sin(w0);
             float cw = mt_cos(w0);
             float alpha = sw / (2.0f * q);
@@ -601,7 +710,6 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             s->mode_a1[m] = (-2.0f * cw) / a0;
             s->mode_a2[m] = (1.0f - alpha) / a0;
             s->mode_gain[m] = d->frame_modes_gain[m];
-            /* Импульс удара хранит целевую амплитуду отклика y[0]; переводим в x[0]=y[0]/b0. */
             if (s->mode_imp[m] != 0.0f) {
                 if (b0 > 1.0e-7f) {
                     s->mode_imp[m] /= b0;
@@ -618,74 +726,94 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             s->mode_z1[m] = 0.0f;
             s->mode_z2[m] = 0.0f;
             s->mode_imp[m] = 0.0f;
+            s->mode_imp_z1[m] = 0.0f;
+            s->mode_imp_z2[m] = 0.0f;
         }
     }
     s->mode_active_count = mode_count;
 
-    /* gyro_body: лёгкая AM-модуляция и возбуждение модов. */
+    /* gyro_body: AM-модуляция motor-слоя и независимое возбуждение модов. */
+    float gyro_mag = 0.0f;
     {
         float gx = mt_clampf(s->sm.gyro_body[0], -100.0f, 100.0f);
         float gy = mt_clampf(s->sm.gyro_body[1], -100.0f, 100.0f);
         float gz = mt_clampf(s->sm.gyro_body[2], -100.0f, 100.0f);
-        float gmag = mt_sqrt(gx * gx + gy * gy + gz * gz);
-        if (!mt_is_finite(gmag)) gmag = 0.0f;
-        s->gyro_mod = 1.0f + 0.10f * mt_clampf(gmag / 20.0f, 0.0f, 1.0f);
-        s->gyro_term = 0.01f * mt_clampf((gx + gy + gz) * (1.0f / 40.0f), -1.0f, 1.0f);
+        gyro_mag = mt_sqrt(gx * gx + gy * gy + gz * gz);
+        if (!mt_is_finite(gyro_mag)) gyro_mag = 0.0f;
+        s->gyro_mod = 1.0f + 0.10f * mt_clampf(gyro_mag / 20.0f, 0.0f, 1.0f);
+        s->gyro_term =
+            0.01f * mt_clampf((gx + gy + gz) * (1.0f / 40.0f), -1.0f, 1.0f) * g_arm;
     }
 
-    /* Ветер/порывы/фон. */
+    /* Ветер/порывы/фон (отдельный слой, 48 кГц, линейный шум). */
+    float airspeed = mt_clampf(s->sm.airspeed_m_s, 0.0f, 80.0f);
     {
-        float v = mt_clampf(s->sm.airspeed_m_s, 0.0f, 80.0f);
         float wg = mt_clampf(s->sm.wind_gain, 0.0f, 2.0f);
         float wc = (d->wind_gain_coeff > 0.0f) ? d->wind_gain_coeff : (1.0f / 900.0f);
-        float v2 = v * v * wc;
+        float v2 = airspeed * airspeed * wc;
         if (v2 > 1.0f) v2 = 1.0f;
-        float g = wg * v2;
-        if (!wind_on) {
-            g = 0.0f;
-        }
+        float g = wg * v2 * g_arm;
+        if (!wind_on) g = 0.0f;
         s->wind_gain_cur = mt_is_finite(g) ? g : 0.0f;
-        float amb = mt_clampf(s->sm.ambient, 0.0f, 1.0f) * 0.12f;
+        /* ambient гейтится движением: стоянка/static contact не даёт белого шума. */
+        float motion = mt_clampf(airspeed / 3.0f, 0.0f, 1.0f);
+        float amb = mt_clampf(s->sm.ambient, 0.0f, 1.0f) * 0.12f * motion * g_arm;
         s->wind_ambient_cur = (wind_on && mt_is_finite(amb)) ? amb : 0.0f;
         float min_hz = (d->wind_lp_hz_min > 0.0f) ? d->wind_lp_hz_min : 250.0f;
         float per_ms = (d->wind_lp_hz_per_ms > 0.0f) ? d->wind_lp_hz_per_ms : 16.0f;
-        float fc = mt_clampf(min_hz + per_ms * v, min_hz, 2500.0f);
+        float fc = mt_clampf(min_hz + per_ms * airspeed, min_hz, 2500.0f);
         s->wind_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * fc / (float)AS_FS));
         s->gust_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 2.0f / (float)AS_FS));
         s->gust_inc[0] = as_freq_to_inc(0.11f);
         s->gust_inc[1] = as_freq_to_inc(0.23f);
     }
 
-    /* Prop-wash / касание: коэффициенты и усиления. */
+    /* Prop-wash / касание: коэффициенты на fs_os; контакт гейтится движением. */
+    float pg = mt_clampf(d->prop_gain, 0.0f, 10.0f);
+    float mg = mt_clampf(d->motor_gain, 0.0f, 10.0f);
+    float prop_gate_base = pg * g_arm;
+    float motor_gate_base = mg * g_arm;
     {
-        float pw_sum = 0.0f;
-        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
-            float c = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
-            pw_sum += c * c * mt_sqrt(c);
-        }
-        float pwg = prop_on ? (0.05f * pw_sum) : 0.0f;
-        s->pw_gain = mt_is_finite(pwg) ? pwg : 0.0f;
         s->pw_hp_a = 1.0f / (1.0f + MT_TWO_PI * 300.0f / (float)AS_FS);
         s->pw_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 2500.0f / (float)AS_FS));
 
         float ct = mt_clampf(s->sm.contact, 0.0f, 1.0f);
-        float vn = mt_clampf(s->sm.airspeed_m_s / 15.0f, 0.0f, 1.0f);
-        float ctg = noise_on ? (ct * (0.15f + 0.25f * vn)) : 0.0f;
+        float vn = mt_clampf(airspeed / 15.0f, 0.0f, 1.0f);
+        float slide = mt_clampf(airspeed / 3.0f, 0.0f, 1.0f);
+        float rot = mt_clampf(gyro_mag / 3.0f, 0.0f, 1.0f);
+        float move = (slide > 0.65f * rot) ? slide : 0.65f * rot;
+        if (move < 1.0e-5f) move = 0.0f;
+        /* Контакт генерируется на fs_os: белый шум на повышенной частоте имеет
+         * меньшую PSD — компенсируем sqrt(OSF) для сохранения уровня. */
+        float os_sqrt = mt_sqrt((float)osf);
+        float ctg = (noise_on && move > 0.0f)
+                        ? (g_arm * ct * move * (0.15f + 0.25f * vn) * os_sqrt)
+                        : 0.0f;
         s->ct_gain = mt_is_finite(ctg) ? ctg : 0.0f;
-        s->ct_hp_a = 1.0f / (1.0f + MT_TWO_PI * 400.0f / (float)AS_FS);
-        s->ct_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 1600.0f / (float)AS_FS));
-        s->ct_am_a = 1.0f - mt_exp(-(MT_TWO_PI * 60.0f / (float)AS_FS));
+        s->ct_hp_a = 1.0f / (1.0f + MT_TWO_PI * 400.0f / fs_os);
+        s->ct_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * 1600.0f / fs_os));
+        s->ct_am_a = 1.0f - mt_exp(-(MT_TWO_PI * 60.0f / fs_os));
     }
 
-    /* Impact: коэффициенты/частота тона. */
+    /* Impact: коэффициенты/частота тона на fs_os. */
     {
         float cf = (s->impact_surface == 2) ? 2200.0f : 600.0f;
-        s->impact_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * cf / (float)AS_FS));
-        s->impact_decay = mt_exp(-1.0f / (0.08f * (float)AS_FS));
-        s->impact_noise_decay = mt_exp(-1.0f / (0.020f * (float)AS_FS));
+        s->impact_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * cf / fs_os));
+        s->impact_decay = mt_exp(-1.0f / (0.08f * fs_os));
+        s->impact_noise_decay = mt_exp(-1.0f / (0.020f * fs_os));
         float ifreq = 70.0f + 45.0f * mt_clampf(s->impact_env, 0.0f, 1.0f);
-        s->impact_inc = as_freq_to_inc(ifreq);
+        s->impact_inc = as_freq_to_inc_os(ifreq, osf);
     }
+
+    /* Supersaw-банк: число голосов/весов и harmonics по профилю. */
+    int saw_n = is_high ? 5 : 3;
+    const float* saw_off = is_high ? AS_SAW_OFF5 : AS_SAW_OFF3;
+    const float* saw_w = is_high ? AS_SAW_W5 : AS_SAW_W3;
+    (void)AS_SAW_OFF7;
+    (void)AS_SAW_W7;
+    float saw_wsq = 0.0f;
+    for (int v = 0; v < saw_n; ++v) saw_wsq += saw_w[v] * saw_w[v];
+    float saw_wnorm = (saw_wsq > 1.0e-8f) ? (1.0f / mt_sqrt(saw_wsq)) : 1.0f;
 
     /* Роторы. */
     uint32_t n_active = 0u;
@@ -693,6 +821,8 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     float vtip_sum = 0.0f;
     float cmd_sum = 0.0f;
     float low_amp_sum = 0.0f;
+    float gate_sum = 0.0f;
+    float pw_sum = 0.0f;
     float ibat = mt_clampf(s->sm.ibat_a, 0.0f, 200.0f);
     float ibat_n = ibat / 60.0f;
 
@@ -701,11 +831,32 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         float arpm = s->sm.rpm[i];
         if (!mt_is_finite(arpm)) arpm = 0.0f;
         arpm = mt_clampf(mt_fabsf(arpm), 0.0f, 100000.0f);
+        /* T-263: per-rotor RPM-гейт: smoothstep 3000..6500 об/мин; stale/0 => 0. */
+        float gt = mt_clampf((arpm - AS_RPM_GATE_LO) / (AS_RPM_GATE_HI - AS_RPM_GATE_LO),
+                             0.0f, 1.0f);
+        float gate_target = gt * gt * (3.0f - 2.0f * gt);
+        float gate_cur = r->rpm_gate;
+        if ((s->flags & AS_FLAG_NO_SMOOTHING) != 0u) {
+            gate_cur = gate_target;
+        } else if (gate_target != gate_cur) {
+            float tau = (gate_target > gate_cur) ? AS_RPM_GATE_TAU_ATT : AS_RPM_GATE_TAU_REL;
+            float ga = 1.0f - mt_exp(-block_dur / tau);
+            if (!(ga > 0.0f) || ga > 1.0f) ga = 1.0f;
+            gate_cur += (gate_target - gate_cur) * ga;
+            if (mt_fabsf(gate_cur - gate_target) < 1.0e-4f) gate_cur = gate_target;
+        }
+        if (!mt_is_finite(gate_cur)) gate_cur = gate_target;
+        gate_cur = mt_clampf(gate_cur, 0.0f, 1.0f);
+        r->rpm_gate = gate_cur;
+        float g_rpm = gate_cur;
+        float prop_gate_i = prop_gate_base * g_rpm;
+        float motor_gate_i = motor_gate_base * g_rpm;
         float rpm_max = d->rpm_max[i];
         if (!(rpm_max > 0.0f)) rpm_max = 40000.0f;
         float norm = mt_clampf(arpm / rpm_max, 0.0f, 1.0f);
         float cmd = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
-        int active = (arpm > 500.0f || cmd > 0.01f) ? 1 : 0;
+        pw_sum += cmd * cmd * mt_sqrt(cmd) * g_rpm;
+        int base_active = (arpm > 500.0f || cmd > 0.01f) ? 1 : 0;
         float fm = arpm / 60.0f;
         float s_cmd = mt_sqrt(cmd);
         uint32_t blades = (uint32_t)d->blades[i];
@@ -739,28 +890,28 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         r->cmd_prev = cmd;
         float boost_mod = 1.0f + 0.10f * r->boost;
 
-        float load_mod = 1.0f + 0.12f * load_est + 0.06f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
-        float amp = 0.0f;
-        if (active) {
-            float base = 0.28f * cmd * (0.3f + 0.7f * norm) + 0.02f * cmd;
+        float load_mod = 1.0f + 0.16f * load_est + 0.06f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
+        float base = 0.0f;
+        if (base_active) {
+            base = 0.28f * cmd * (0.3f + 0.7f * norm) + 0.02f * cmd;
             if (arpm > 500.0f) base += 0.02f;
-            amp = d->motor_gain * base * load_mod * boost_mod;
         }
-        if (!mt_is_finite(amp) || amp < 0.0f) amp = 0.0f;
-        r->tone_amp = amp;
-        r->active = (amp > 0.0f) ? 1 : 0;
+        float amp_prop = prop_gate_i * base * load_mod * boost_mod;
+        if (!mt_is_finite(amp_prop) || amp_prop < 0.0f) amp_prop = 0.0f;
+        r->tone_amp = amp_prop;
+        r->saw_amp = amp_prop * AS_SAW_MIX;
 
-        /* BPF-гармоники. */
+        /* BPF-гармоники (prop-слой). */
         float bw[AS_MAX_BPF_HARM];
         as_bpf_weights(blades, bright, bw);
         int nb = 0;
-        if (r->active) {
-            float fbp = (float)blades * fm;
+        float fbp = (float)blades * fm;
+        if (base_active && amp_prop > 0.0f) {
             for (int k = 0; k < bp_harm && k < (int)AS_MAX_BPF_HARM; ++k) {
                 float fk = fbp * (float)(k + 1);
                 if (fk > 0.0f && fk < fmax) {
-                    r->bp_inc[nb] = as_freq_to_inc(fk);
-                    r->bp_weight[nb] = bw[k] * AS_BPF_HARM_NORM;
+                    r->bp_inc[nb] = as_freq_to_inc_os(fk, osf);
+                    r->bp_weight[nb] = bw[k];
                     nb++;
                 } else {
                     break;
@@ -773,23 +924,45 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         }
         r->bp_count = nb;
 
-        /* BLDC/ESC-партиалы: 0 f_e, 1 2f_e, 2 3f_e, 3 6f_e, 4 84f_m, 5 f_m, 6 f_esc. */
+        /* Supersaw-банк (prop-слой): band-limited saw-голоса вокруг f_bp. */
+        int nsaw = 0;
+        if (base_active && amp_prop > 0.0f && fbp > 0.0f) {
+            for (int v = 0; v < saw_n && v < (int)AS_MAX_SAW_VOICES; ++v) {
+                float fv = fbp * (1.0f + saw_off[v]);
+                if (fv > 0.0f && fv < fmax) {
+                    r->saw_inc[nsaw] = as_freq_to_inc_os(fv, osf);
+                    r->saw_w[nsaw] = saw_w[v] * saw_wnorm;
+                    nsaw++;
+                }
+            }
+        }
+        for (int v = nsaw; v < (int)AS_MAX_SAW_VOICES; ++v) {
+            r->saw_inc[v] = 0u;
+            r->saw_w[v] = 0.0f;
+        }
+        r->saw_count = nsaw;
+
+        /* BLDC/ESC-партиалы (motor-слой; только motor_gain). */
         for (uint32_t p = 0; p < AS_MAX_BLDC_PART; ++p) {
             r->e_inc[p] = 0u;
             r->e_amp[p] = 0.0f;
         }
-        if (r->active) {
+        int motor_active = 0;
+        if (base_active && motor_gate_i > 0.0f) {
             float c075 = s_cmd * mt_sqrt(s_cmd);
             float load_bldc = 1.0f + 0.15f * mt_clampf(load_est, 0.0f, 2.0f);
-            float base_e = d->motor_gain * 0.075f * c075 * load_bldc;
+            float base_e = motor_gate_i * 0.075f * c075 * load_bldc;
             float fe = (float)d->pole_pairs[i] * fm;
-            float mg = d->motor_gain;
-            as_set_partial(r, 0u, fe, base_e, is_low);
-            if (!is_low) as_set_partial(r, 1u, 2.0f * fe, base_e * 0.35f, is_low);
-            if (is_high) as_set_partial(r, 2u, 3.0f * fe, base_e * 0.18f, is_low);
-            if (!is_low) as_set_partial(r, 3u, 6.0f * fe, mg * 0.045f * c075 * load_bldc, is_low);
-            if (!is_low) as_set_partial(r, 4u, 84.0f * fm, mg * 0.010f * s_cmd, is_low);
-            if (is_high) as_set_partial(r, 5u, fm, base_e * 0.15f, is_low);
+            float gm = motor_gate_i;
+            /* T-261 оптимизация: моторный слой — аддитивные синусы < 0.45*Fs;
+             * алиасинга не создаёт, поэтому генерируется на базовой 48 кГц. */
+            as_set_partial(r, 0u, fe, base_e, is_low, 1u);
+            if (!is_low) as_set_partial(r, 1u, 2.0f * fe, base_e * 0.35f, is_low, 1u);
+            if (is_high) as_set_partial(r, 2u, 3.0f * fe, base_e * 0.18f, is_low, 1u);
+            if (!is_low)
+                as_set_partial(r, 3u, 6.0f * fe, gm * 0.045f * c075 * load_bldc, is_low, 1u);
+            if (!is_low) as_set_partial(r, 4u, 84.0f * fm, gm * 0.010f * s_cmd, is_low, 1u);
+            if (is_high) as_set_partial(r, 5u, fm, base_e * 0.15f, is_low, 1u);
 
             uint32_t pwm_khz = d->pwm_khz[i];
             float fpwm = (float)pwm_khz * 1000.0f;
@@ -798,18 +971,21 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             if (nn < 1) nn = 1;
             float fesc = mt_fabsf((float)nn * fe - fpwm);
             float w_pwm = (pwm_khz == 24u) ? 1.0f : ((pwm_khz == 48u) ? 0.6f : 0.3f);
-            float amp_esc = d->esc_gain * w_pwm * cmd * cmd * mg * load_bldc;
+            float amp_esc = d->esc_gain * w_pwm * cmd * cmd * gm * load_bldc;
             if (cmd <= 0.01f) amp_esc = 0.0f;
             if (amp_esc > 0.0f && fesc >= 60.0f && fesc < fmax &&
                 !(is_low && fesc >= 10000.0f)) {
                 r->e_inc[6] = as_freq_to_inc(fesc);
                 r->e_amp[6] = amp_esc;
             }
+            for (uint32_t p = 0; p < AS_MAX_BLDC_PART; ++p) {
+                if (r->e_amp[p] > 0.0f) motor_active = 1;
+            }
         }
 
-        /* Широкополосный аэро-шум. */
+        /* Широкополосный аэро-шум (prop-слой). */
         float bb = 0.0f;
-        if (r->active && noise_on) {
+        if (base_active && noise_on && prop_gate_i > 0.0f) {
             float bb_weight;
             if (blades <= 2u) bb_weight = 0.80f;
             else if (blades == 3u) bb_weight = 1.00f;
@@ -817,9 +993,9 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             else bb_weight = mt_clampf(1.20f + 0.08f * (float)(blades - 4u), 1.20f, 1.60f);
             float cmd_noise = cmd * (0.5f + 0.5f * s_cmd);
             float mach_mod = 0.6f + 0.4f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
-            float load_noise = 1.0f + 0.15f * mt_clampf(ibat_n, 0.0f, 2.0f) + 0.05f * load_est;
+            float load_noise = 1.0f + 0.18f * mt_clampf(ibat_n, 0.0f, 2.0f) + 0.05f * load_est;
             bb = AS_BB_COEFF * bb_weight * cmd_noise * (0.3f + 0.7f * norm) * mach_mod *
-                 load_noise * jmod * boost_mod;
+                 load_noise * jmod * boost_mod * prop_gate_i;
             if (!mt_is_finite(bb) || bb < 0.0f) bb = 0.0f;
         }
         r->noise_amp = bb;
@@ -831,12 +1007,24 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         r->pan_l = mt_cos(ang);
         r->pan_r = mt_sin(ang);
 
-        if (r->active) {
+        int prop_active = (amp_prop > 0.0f || r->saw_amp > 0.0f || bb > 0.0f) ? 1 : 0;
+        r->motor_active = motor_active;
+        r->prop_active = prop_active;
+        r->active = (motor_active || prop_active) ? 1 : 0;
+
+        if (base_active) {
             n_active++;
-            fbp_sum += (float)blades * fm;
+            gate_sum += g_rpm;
+            fbp_sum += fbp;
             vtip_sum += v_tip;
             cmd_sum += cmd;
         }
+    }
+
+    /* T-263: prop-wash (BPF-шум) использует cmd-взвешенный RPM-гейт. */
+    {
+        float pwg = prop_on ? (0.05f * pw_sum * prop_gate_base) : 0.0f;
+        s->pw_gain = mt_is_finite(pwg) ? pwg : 0.0f;
     }
 
     if (is_low && noise_on) {
@@ -846,9 +1034,10 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         s->low_noise_amp = 0.0f;
     }
 
-    /* Свист (Medium/High): fc = ratio*mean(f_bp), Q из дескриптора; w от v_tip. */
-    if (whistle_on && n_active > 0u) {
+    /* Свист (Medium/High, prop-слой, линейный шум — базовая 48 кГц). */
+    if (whistle_on && n_active > 0u && prop_gate_base > 0.0f && gate_sum > 0.0f) {
         float inv_n = 1.0f / (float)n_active;
+        float gate_mean = gate_sum * inv_n;
         float fbp_mean = fbp_sum * inv_n;
         float vtip_mean = vtip_sum * inv_n;
         float cmd_mean = cmd_sum * inv_n;
@@ -863,7 +1052,8 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         if (g > 2.0f) g = 2.0f;
         float k = 1.0f / q;
         float a1 = 1.0f / (1.0f + g * (g + k));
-        float gain = d->whistle_gain * w * w * (0.5f + 0.5f * cmd_mean);
+        float gain =
+            prop_gate_base * gate_mean * d->whistle_gain * w * w * (0.5f + 0.5f * cmd_mean);
         if (fc >= fmax || !mt_is_finite(gain) || gain < 0.0f) gain = 0.0f;
         s->wh_a1 = a1;
         s->wh_a2 = g * a1;
@@ -889,7 +1079,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     /* Активные голоса: 4 ротора + событийный голос + FC-бипер + удар. */
     uint32_t active_count = 0u;
     for (uint32_t i = 0; i < AS_MOTORS; ++i) {
-        if (s->rotor[i].tone_amp > 0.0f) active_count++;
+        if (s->rotor[i].active != 0) active_count++;
     }
     if (s->ev_active != 0) {
         int esc_sound = 0;
@@ -913,8 +1103,90 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Пофреймовый рендер                                                         */
+/* Пофреймовый рендер (OSF субсэмплов на базовый фрейм + дециматоры)          */
 /* ------------------------------------------------------------------------- */
+
+static float as_events_render_os(as_state* s, const float* tbl, int is_low, int is_high,
+                                 int beep_on, float* out_l, float* out_r) {
+    /* Возвращает 1, если событийный слой активен; ev_l/ev_r — приращение за OS-сэмпл. */
+    float ev_l = 0.0f;
+    float ev_r = 0.0f;
+    int ev_harm = is_low ? 6 : (is_high ? 12 : 9);
+    uint32_t osf = s->os_factor_cur;
+    if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
+    uint32_t atk = AS_EV_ATK * osf;
+    uint32_t rel = AS_EV_REL * osf;
+
+    if (s->ev_active != 0 && s->ev_seg_count > 0 && s->desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH &&
+        (s->flags & AS_FLAG_DISABLE_BEEP) == 0u) {
+        for (uint32_t v = 0; v < AS_EV_VOICES; ++v) {
+            if (s->ev_voice[v].delay_left > 0u) {
+                s->ev_voice[v].delay_left--;
+                continue;
+            }
+            while (s->ev_voice[v].seg_idx < (uint32_t)s->ev_seg_count) {
+                uint32_t si = s->ev_voice[v].seg_idx;
+                if (s->ev_voice[v].seg_pos >= s->ev_seg[si].dur) {
+                    s->ev_voice[v].seg_idx = si + 1u;
+                    s->ev_voice[v].seg_pos = 0u;
+                    s->ev_voice[v].cur_seg = -1;
+                    continue;
+                }
+                break;
+            }
+            if (s->ev_voice[v].seg_idx >= (uint32_t)s->ev_seg_count) continue;
+            uint32_t si = s->ev_voice[v].seg_idx;
+            if (s->ev_voice[v].cur_seg != (int32_t)si) {
+                s->ev_voice[v].cur_seg = (int32_t)si;
+                float f = s->ev_seg[si].freq_hz;
+                if (f > 0.0f) {
+                    float df = f * s->ev_voice[v].detune;
+                    s->ev_voice[v].freq_hz = df;
+                    s->ev_voice[v].inc = as_freq_to_inc_os(df, osf);
+                    s->ev_voice[v].phase = 0u;
+                } else {
+                    s->ev_voice[v].freq_hz = 0.0f;
+                    s->ev_voice[v].inc = 0u;
+                }
+            }
+            if (s->ev_voice[v].freq_hz > 0.0f && s->ev_voice[v].inc != 0u) {
+                uint32_t dur = s->ev_seg[si].dur;
+                uint32_t pos = s->ev_voice[v].seg_pos;
+                float tone = as_harm_tone(tbl, s->ev_voice[v].phase, s->ev_voice[v].freq_hz,
+                                          ev_harm, s->ev_harm_off);
+                float env = as_soft_gate(pos, dur, atk, rel);
+                float smp = tone * env * s->ev_amp * s->ev_voice[v].gain;
+                ev_l += smp * s->ev_voice[v].pan_l;
+                ev_r += smp * s->ev_voice[v].pan_r;
+                s->ev_voice[v].phase += s->ev_voice[v].inc;
+            }
+            s->ev_voice[v].seg_pos++;
+        }
+    }
+
+    if (beep_on && s->beep_active && (s->flags & AS_FLAG_DISABLE_BEEP) == 0u) {
+        float env = 1.0f;
+        if (s->beep_pos < s->beep_atk) {
+            env = (float)(s->beep_pos + 1u) / (float)s->beep_atk;
+        }
+        uint32_t rem = s->beep_total - s->beep_pos;
+        if (rem <= s->beep_rel) {
+            float rv = (float)rem / (float)s->beep_rel;
+            if (rv < env) env = rv;
+        }
+        float tone = as_harm_tone(tbl, s->beep_phase, s->beep_freq_hz, ev_harm, s->ev_harm_off);
+        float v = tone * s->beep_amp * env;
+        ev_l += v;
+        ev_r += v;
+        s->beep_phase += s->beep_inc;
+        s->beep_pos++;
+        if (s->beep_pos >= s->beep_total) s->beep_active = 0;
+    }
+
+    *out_l = ev_l;
+    *out_r = ev_r;
+    return (ev_l != 0.0f || ev_r != 0.0f) ? 1.0f : 0.0f;
+}
 
 void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* event_l,
                             float* event_r, float* impact_l, float* impact_r, uint32_t n) {
@@ -925,9 +1197,13 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
     int prof = (int)s->profile_cur;
     int is_low = (prof == (int)AS_PROFILE_LOW);
     int is_high = (prof == (int)AS_PROFILE_HIGH);
-    int ev_harm = is_low ? 4 : (is_high ? 8 : 6);
     int beep_on = (s->flags & AS_FLAG_DISABLE_BEEP) == 0u;
     int mode_count = s->mode_active_count;
+    int saw_tbl_idx = is_low ? 0 : (is_high ? 2 : 1);
+    const float* saw_tbl = s->saw_tbl[saw_tbl_idx];
+
+    uint32_t osf = s->os_factor_cur;
+    if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
 
     float mode_imp_local[AS_FRAME_MODES_MAX];
     for (uint32_t m = 0; m < AS_FRAME_MODES_MAX; ++m) {
@@ -938,35 +1214,168 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
     int wind_active = (s->wind_gain_cur > 0.0f || s->wind_ambient_cur > 0.0f);
     int low_noise_active = (s->low_noise_amp > 0.0f);
 
-    for (uint32_t j = 0; j < n; ++j) {
-        float l = 0.0f; /* rotor bus */
-        float r = 0.0f;
-        float evl = 0.0f; /* event bus */
-        float evr = 0.0f;
-        float iml = 0.0f; /* impact bus */
-        float imr = 0.0f;
-        float bus = 0.0f;
+    /* PCM-путь FIRMWARE: читаем кольцо на блок (SPSC: один производитель). */
+    uint32_t pcm_head_b = 0u;
+    uint32_t pcm_tail_b = 0u;
+    uint32_t pcm_avail = 0u;
+    int pcm_on = (s->desc_cur.beep_source == AS_BEEP_SOURCE_FIRMWARE) &&
+                 ((s->flags & AS_FLAG_DISABLE_BEEP) == 0u);
+    if (pcm_on) {
+        pcm_head_b = as_atomic_load_u32(&s->pcm_head);
+        pcm_tail_b = as_atomic_load_relaxed_u32(&s->pcm_tail);
+        pcm_avail = pcm_head_b - pcm_tail_b;
+        if (pcm_avail > n) pcm_avail = n;
+    }
+    float pcm_gain = mt_clampf((float)s->desc_cur.beep_strength / 40.0f, 0.0f, 2.0f);
+    uint32_t pcm_taken = 0u;
+    const uint32_t pcm_mask = AS_BEEP_PCM_RING_FRAMES - 1u;
 
-        /* --- 4 ротора: BPF + BLDC/ESC + аэро-шум + панорама --- */
+    /* T-261: событийный слой/дециматор не считаем, когда он молчит и хвост затух. */
+    as_decim_clear_tiny(&s->decim_event[0]);
+    as_decim_clear_tiny(&s->decim_event[1]);
+    int event_synth_active = (s->ev_active != 0 || s->beep_active ||
+                              !as_decim_is_zero(&s->decim_event[0]) ||
+                              !as_decim_is_zero(&s->decim_event[1]))
+                                 ? 1
+                                 : 0;
+
+    for (uint32_t j = 0; j < n; ++j) {
+        float out_p_l = 0.0f, out_p_r = 0.0f;
+        float out_e_l = 0.0f, out_e_r = 0.0f;
+        float out_i = 0.0f;
+        float out_mod = 0.0f;
+        float mot_l = 0.0f, mot_r = 0.0f;
+
+        /* --- Моторный слой (base 48 кГц, аддитивные синусы <0.45*Fs, без алиасинга) --- */
         for (uint32_t i = 0; i < AS_MOTORS; ++i) {
             as_rotor* ro = &s->rotor[i];
-            if (ro->tone_amp <= 0.0f && ro->noise_amp <= 0.0f) continue;
-            float v = 0.0f;
-            if (ro->tone_amp > 0.0f) {
-                float tone = 0.0f;
-                for (int k = 0; k < ro->bp_count; ++k) {
-                    tone += ro->bp_weight[k] * as_sine_lookup(tbl, ro->bp_phase[k]);
-                    ro->bp_phase[k] += ro->bp_inc[k];
-                }
-                v += tone * ro->tone_amp;
-                for (uint32_t p = 0; p < AS_MAX_BLDC_PART; ++p) {
-                    if (ro->e_amp[p] != 0.0f) {
-                        v += ro->e_amp[p] * as_sine_lookup(tbl, ro->e_phase[p]);
-                        ro->e_phase[p] += ro->e_inc[p];
-                    }
+            if (ro->motor_active == 0) continue;
+            float mv = 0.0f;
+            for (uint32_t p = 0; p < AS_MAX_BLDC_PART; ++p) {
+                if (ro->e_amp[p] != 0.0f) {
+                    mv += ro->e_amp[p] * as_sine_lookup(tbl, ro->e_phase[p]);
+                    ro->e_phase[p] += ro->e_inc[p];
                 }
             }
-            if (!is_low && ro->noise_amp > 0.0f) {
+            mv *= s->gyro_mod;
+            mot_l += mv * ro->pan_l;
+            mot_r += mv * ro->pan_r;
+        }
+
+        for (uint32_t os = 0; os < osf; ++os) {
+            float p_l = 0.0f, p_r = 0.0f, p_bus = 0.0f;
+            float im = 0.0f;
+            float mod = 0.0f;
+
+            /* --- Пропеллерный слой: BPF + supersaw --- */
+            for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+                as_rotor* ro = &s->rotor[i];
+                if (ro->prop_active == 0) continue;
+                float pv = 0.0f;
+                if (ro->tone_amp > 0.0f) {
+                    float tone = 0.0f;
+                    for (int k = 0; k < ro->bp_count; ++k) {
+                        tone += ro->bp_weight[k] * as_sine_lookup(tbl, ro->bp_phase[k]);
+                        ro->bp_phase[k] += ro->bp_inc[k];
+                    }
+                    pv += tone * ro->tone_amp;
+                }
+                if (ro->saw_amp > 0.0f) {
+                    float sw = 0.0f;
+                    for (int v = 0; v < ro->saw_count; ++v) {
+                        sw += ro->saw_w[v] * as_sine_lookup(saw_tbl, ro->saw_phase[v]);
+                        ro->saw_phase[v] += ro->saw_inc[v];
+                    }
+                    pv += sw * ro->saw_amp;
+                }
+                p_bus += pv;
+                p_l += pv * ro->pan_l;
+                p_r += pv * ro->pan_r;
+            }
+
+            /* --- моды рамы: роторное возбуждение (prop bus + nonlinear + gyro)
+             * идёт в rotor-шину; impact-возбуждение mode_imp — в отдельный банк
+             * и impact-шину (T-263: без rotor HPF/EQ). --- */
+            s->bus_sq_lp += (p_bus * p_bus - s->bus_sq_lp) * s->lp4k_a;
+            float m_in = p_bus + 0.25f * s->bus_sq_lp + s->gyro_term;
+            if (mode_count > 0) {
+                float mout = 0.0f;
+                float mimp = 0.0f;
+                const int imp_now = (j == 0u && os == 0u);
+                for (int m = 0; m < mode_count; ++m) {
+                    float x = m_in;
+                    float y = s->mode_b0[m] * x + s->mode_z1[m];
+                    s->mode_z1[m] = -s->mode_a1[m] * y + s->mode_z2[m];
+                    s->mode_z2[m] = -s->mode_b0[m] * x - s->mode_a2[m] * y;
+                    mout += y * s->mode_gain[m];
+
+                    float xi = imp_now ? mode_imp_local[m] : 0.0f;
+                    float yi = s->mode_b0[m] * xi + s->mode_imp_z1[m];
+                    s->mode_imp_z1[m] = -s->mode_a1[m] * yi + s->mode_imp_z2[m];
+                    s->mode_imp_z2[m] = -s->mode_b0[m] * xi - s->mode_a2[m] * yi;
+                    mimp += yi * s->mode_gain[m];
+                }
+                mod = mout * AS_MODE_MIX;
+                if (mimp != 0.0f) im += mimp * AS_MODE_MIX;
+            }
+
+            /* --- касание/скрейп (impact-шина, гейт по движению/arm) --- */
+            if (s->ct_gain > 0.0f) {
+                float white = as_white_from_u32(as_xorshift32(&s->ct_rng));
+                float hp = s->ct_hp_a * (s->ct_hp_y + white - s->ct_hp_x);
+                s->ct_hp_x = white;
+                s->ct_hp_y = mt_flushf(hp);
+                s->ct_lp += (hp - s->ct_lp) * s->ct_lp_a;
+                s->ct_am += (white - s->ct_am) * s->ct_am_a;
+                float am = 1.0f + 0.6f * s->ct_am;
+                im += s->ct_lp * am * s->ct_gain * 1.5f;
+            }
+
+            /* --- удары: тон с падением частоты + шумовой импульс + декей --- */
+            if (s->impact_env > 0.0f || s->impact_noise_env > 0.0f) {
+                float white = as_white_from_u32(as_xorshift32(&s->impact_rng));
+                s->impact_lp += (white - s->impact_lp) * s->impact_lp_a;
+                if (s->impact_env > 0.0f) {
+                    s->impact_phase += s->impact_inc;
+                    float osc = as_sine_lookup(tbl, s->impact_phase);
+                    im += s->impact_env * (0.45f * osc + 0.30f * s->impact_lp);
+                    s->impact_env *= s->impact_decay;
+                    if (s->impact_env < 1.0e-4f) s->impact_env = 0.0f;
+                }
+                if (s->impact_noise_env > 0.0f) {
+                    im += s->impact_noise_env * 0.9f * s->impact_lp;
+                    s->impact_noise_env *= s->impact_noise_decay;
+                    if (s->impact_noise_env < 1.0e-4f) s->impact_noise_env = 0.0f;
+                }
+            }
+
+            /* --- событийный голос ESC/FC buzzer (event-шина, OS) --- */
+            float evl = 0.0f, evr = 0.0f;
+            if (event_synth_active) {
+                (void)as_events_render_os(s, tbl, is_low, is_high, beep_on, &evl, &evr);
+            }
+
+            /* --- anti-alias дециматоры слоёв (Fs*OSF -> Fs) --- */
+            out_p_l = as_decim_step(&s->decim_prop[0], &s->decim_coef, p_l);
+            out_p_r = as_decim_step(&s->decim_prop[1], &s->decim_coef, p_r);
+            if (event_synth_active) {
+                out_e_l = as_decim_step(&s->decim_event[0], &s->decim_coef, evl);
+                out_e_r = as_decim_step(&s->decim_event[1], &s->decim_coef, evr);
+            } else {
+                out_e_l = 0.0f;
+                out_e_r = 0.0f;
+            }
+            out_i = as_decim_step(&s->decim_impact, &s->decim_coef, im);
+            out_mod = as_decim_step(&s->decim_modal, &s->decim_coef, mod);
+        }
+
+        /* --- линейные шумовые под-слои prop-слоя (базовая 48 кГц, без алиасинга;
+         * оптимизация стоимости: PSD/уровень совпадают с 48 кГц-генерацией) --- */
+        float extra_l = 0.0f, extra_r = 0.0f;
+        if (!is_low) {
+            for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+                as_rotor* ro = &s->rotor[i];
+                if (ro->noise_amp <= 0.0f) continue;
                 float white = as_white_from_u32(as_xorshift32(&ro->rng));
                 float hp = s->noise_hp_a * (ro->n_hp_y + white - ro->n_hp_x);
                 ro->n_hp_x = white;
@@ -979,35 +1388,27 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
                 if (is_high && s->hump_on != 0) {
                     float v3 = nz - ro->n_hump_ic2;
                     float v1 = s->hump_a1 * ro->n_hump_ic1 + s->hump_a2 * v3;
-                    float v2 = ro->n_hump_ic2 + s->hump_a2 * ro->n_hump_ic1 + s->hump_a3 * v3;
+                    float v2 =
+                        ro->n_hump_ic2 + s->hump_a2 * ro->n_hump_ic1 + s->hump_a3 * v3;
                     ro->n_hump_ic1 = 2.0f * v1 - ro->n_hump_ic1;
                     ro->n_hump_ic2 = 2.0f * v2 - ro->n_hump_ic2;
                     nz = nz * 0.75f + v1 * 0.45f;
                 }
                 ro->n_turb += (white - ro->n_turb) * s->noise_turb_a;
-                float tmod = 1.0f + 0.15f * ro->n_turb;
-                v += nz * ro->noise_amp * tmod;
+                float v = nz * ro->noise_amp * (1.0f + 0.15f * ro->n_turb);
+                extra_l += v * ro->pan_l;
+                extra_r += v * ro->pan_r;
             }
-            v *= s->gyro_mod;
-            bus += v;
-            l += v * ro->pan_l;
-            r += v * ro->pan_r;
-        }
-
-        /* --- LOW: общий моно-шум вместо 4 шумовых голосов --- */
-        if (is_low && low_noise_active) {
+        } else if (low_noise_active) {
             float white = as_white_from_u32(as_xorshift32(&s->low_rng));
             float hp = s->noise_hp_a * (s->low_hp_y + white - s->low_hp_x);
             s->low_hp_x = white;
             s->low_hp_y = mt_flushf(hp);
             s->low_lp += (hp - s->low_lp) * s->noise_lp_a;
             float nz = s->low_lp * s->low_noise_amp;
-            bus += nz;
-            l += nz * 0.70710678f;
-            r += nz * 0.70710678f;
+            extra_l += nz * 0.70710678f;
+            extra_r += nz * 0.70710678f;
         }
-
-        /* --- prop-wash --- */
         if (s->pw_gain > 0.0f) {
             float white = as_white_from_u32(as_xorshift32(&s->pw_rng));
             float hp = s->pw_hp_a * (s->pw_hp_y + white - s->pw_hp_x);
@@ -1018,25 +1419,23 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
             s->pw_lp3 += (s->pw_lp2 - s->pw_lp3) * s->pw_lp_a;
             s->pw_lp4 += (s->pw_lp3 - s->pw_lp4) * s->pw_lp_a;
             float v = s->pw_lp4 * s->pw_gain * 1.6f;
-            l += v;
-            r += v;
+            extra_l += v;
+            extra_r += v;
+        }
+        if (s->wh_gain > 0.0f) {
+            float white = as_white_from_u32(as_xorshift32(&s->wh_rng));
+            float v3 = white - s->wh_ic2;
+            float v1 = s->wh_a1 * s->wh_ic1 + s->wh_a2 * v3;
+            float v2 = s->wh_ic2 + s->wh_a2 * s->wh_ic1 + s->wh_a3 * v3;
+            s->wh_ic1 = 2.0f * v1 - s->wh_ic1;
+            s->wh_ic2 = 2.0f * v2 - s->wh_ic2;
+            float v = v1 * s->wh_gain * 2.0f;
+            extra_l += v;
+            extra_r += v;
         }
 
-        /* --- касание/скрейп --- */
-        if (s->ct_gain > 0.0f) {
-            float white = as_white_from_u32(as_xorshift32(&s->ct_rng));
-            float hp = s->ct_hp_a * (s->ct_hp_y + white - s->ct_hp_x);
-            s->ct_hp_x = white;
-            s->ct_hp_y = mt_flushf(hp);
-            s->ct_lp += (hp - s->ct_lp) * s->ct_lp_a;
-            s->ct_am += (white - s->ct_am) * s->ct_am_a;
-            float am = 1.0f + 0.6f * s->ct_am;
-            float v = s->ct_lp * am * s->ct_gain * 1.5f;
-            iml += v;
-            imr += v;
-        }
-
-        /* --- ветер/порывы/фон --- */
+        /* --- ветер/ambient (отдельный слой, 48 кГц) --- */
+        float wl = 0.0f, wr = 0.0f;
         if (wind_active) {
             float gust = 1.0f;
             if (!is_low) {
@@ -1054,145 +1453,35 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
                 s->wind_z1[0] += (white - s->wind_z1[0]) * s->wind_lp_a;
                 s->wind_z2[0] += (s->wind_z1[0] - s->wind_z2[0]) * s->wind_lp_a;
                 float v = s->wind_z2[0] * gain * 0.9f;
-                l += v * 0.70710678f;
-                r += v * 0.70710678f;
+                wl += v * 0.70710678f;
+                wr += v * 0.70710678f;
             } else {
                 for (uint32_t ch = 0; ch < 2u; ++ch) {
                     float white = as_white_from_u32(as_xorshift32(&s->wind_rng[ch]));
                     s->wind_z1[ch] += (white - s->wind_z1[ch]) * s->wind_lp_a;
                     s->wind_z2[ch] += (s->wind_z1[ch] - s->wind_z2[ch]) * s->wind_lp_a;
                     float v = s->wind_z2[ch] * gain * 0.9f;
-                    if (ch == 0u) l += v;
-                    else r += v;
+                    if (ch == 0u) wl += v;
+                    else wr += v;
                 }
             }
         }
 
-        /* --- свист --- */
-        if (s->wh_gain > 0.0f) {
-            float white = as_white_from_u32(as_xorshift32(&s->wh_rng));
-            float v3 = white - s->wh_ic2;
-            float v1 = s->wh_a1 * s->wh_ic1 + s->wh_a2 * v3;
-            float v2 = s->wh_ic2 + s->wh_a2 * s->wh_ic1 + s->wh_a3 * v3;
-            s->wh_ic1 = 2.0f * v1 - s->wh_ic1;
-            s->wh_ic2 = 2.0f * v2 - s->wh_ic2;
-            float v = v1 * s->wh_gain * 2.0f;
-            l += v;
-            r += v;
+        float bus_l = mot_l + out_p_l + extra_l + out_mod + wl;
+        float bus_r = mot_r + out_p_r + extra_r + out_mod + wr;
+
+        /* PCM прошивки (моно 48 кГц) в event-шину с gain clamp(beep_strength/40,0..2). */
+        float ev_l = out_e_l;
+        float ev_r = out_e_r;
+        if (pcm_on && pcm_taken < pcm_avail) {
+            uint32_t slot = (pcm_tail_b + pcm_taken) & pcm_mask;
+            float pcm = s->pcm_buf[slot] * pcm_gain;
+            ev_l += pcm;
+            ev_r += pcm;
+            pcm_taken++;
         }
 
-        /* --- моды рамы + интермодуляция + gyro/удар --- */
-        s->bus_sq_lp += (bus * bus - s->bus_sq_lp) * s->lp4k_a;
-        float m_in = bus + 0.25f * s->bus_sq_lp + s->gyro_term;
-        if (mode_count > 0) {
-            float mout = 0.0f;
-            for (int m = 0; m < mode_count; ++m) {
-                float x = m_in;
-                if (j == 0u) x += mode_imp_local[m];
-                float y = s->mode_b0[m] * x + s->mode_z1[m];
-                s->mode_z1[m] = -s->mode_a1[m] * y + s->mode_z2[m];
-                s->mode_z2[m] = -s->mode_b0[m] * x - s->mode_a2[m] * y;
-                mout += y * s->mode_gain[m];
-            }
-            mout *= AS_MODE_MIX;
-            l += mout;
-            r += mout;
-        }
-
-        /* --- удары: тон с падением тона + шумовой импульс + декей --- */
-        if (s->impact_env > 0.0f || s->impact_noise_env > 0.0f) {
-            float white = as_white_from_u32(as_xorshift32(&s->impact_rng));
-            s->impact_lp += (white - s->impact_lp) * s->impact_lp_a;
-            float iv = 0.0f;
-            if (s->impact_env > 0.0f) {
-                s->impact_phase += s->impact_inc;
-                float osc = as_sine_lookup(tbl, s->impact_phase);
-                iv += s->impact_env * (0.45f * osc + 0.30f * s->impact_lp);
-                s->impact_env *= s->impact_decay;
-                if (s->impact_env < 1.0e-4f) s->impact_env = 0.0f;
-            }
-            if (s->impact_noise_env > 0.0f) {
-                iv += s->impact_noise_env * 0.9f * s->impact_lp;
-                s->impact_noise_env *= s->impact_noise_decay;
-                if (s->impact_noise_env < 1.0e-4f) s->impact_noise_env = 0.0f;
-            }
-            iml += iv;
-            imr += iv;
-        }
-
-        /* --- событийный голос ESC (4 голоса, гейт attack/release) --- */
-        if (s->ev_active != 0 && s->ev_seg_count > 0) {
-            float ev_l = 0.0f;
-            float ev_r = 0.0f;
-            for (uint32_t v = 0; v < AS_EV_VOICES; ++v) {
-                if (s->ev_voice[v].delay_left > 0u) {
-                    s->ev_voice[v].delay_left--;
-                    continue;
-                }
-                while (s->ev_voice[v].seg_idx < (uint32_t)s->ev_seg_count) {
-                    uint32_t si = s->ev_voice[v].seg_idx;
-                    if (s->ev_voice[v].seg_pos >= s->ev_seg[si].dur) {
-                        s->ev_voice[v].seg_idx = si + 1u;
-                        s->ev_voice[v].seg_pos = 0u;
-                        s->ev_voice[v].cur_seg = -1;
-                        continue;
-                    }
-                    break;
-                }
-                if (s->ev_voice[v].seg_idx >= (uint32_t)s->ev_seg_count) continue;
-                uint32_t si = s->ev_voice[v].seg_idx;
-                if (s->ev_voice[v].cur_seg != (int32_t)si) {
-                    s->ev_voice[v].cur_seg = (int32_t)si;
-                    float f = s->ev_seg[si].freq_hz;
-                    if (f > 0.0f) {
-                        float df = f * s->ev_voice[v].detune;
-                        s->ev_voice[v].freq_hz = df;
-                        s->ev_voice[v].inc = as_freq_to_inc(df);
-                        s->ev_voice[v].phase = 0u;
-                    } else {
-                        s->ev_voice[v].freq_hz = 0.0f;
-                        s->ev_voice[v].inc = 0u;
-                    }
-                }
-                if (s->ev_voice[v].freq_hz > 0.0f && s->ev_voice[v].inc != 0u) {
-                    uint32_t dur = s->ev_seg[si].dur;
-                    uint32_t pos = s->ev_voice[v].seg_pos;
-                    float tone = as_harm_tone(tbl, s->ev_voice[v].phase, s->ev_voice[v].freq_hz,
-                                              ev_harm, s->ev_harm_off);
-                    float env = as_soft_gate(pos, dur, AS_EV_ATK, AS_EV_REL);
-                    float smp = tone * env * s->ev_amp * s->ev_voice[v].gain;
-                    ev_l += smp * s->ev_voice[v].pan_l;
-                    ev_r += smp * s->ev_voice[v].pan_r;
-                    s->ev_voice[v].phase += s->ev_voice[v].inc;
-                }
-                s->ev_voice[v].seg_pos++;
-            }
-            evl += ev_l;
-            evr += ev_r;
-        }
-
-        /* --- FC buzzer (as_trigger_beeper): гармонический тон + огибающая --- */
-        if (beep_on && s->beep_active) {
-            float env = 1.0f;
-            if (s->beep_pos < s->beep_atk) {
-                env = (float)(s->beep_pos + 1u) / (float)s->beep_atk;
-            }
-            uint32_t rem = s->beep_total - s->beep_pos;
-            if (rem <= s->beep_rel) {
-                float rv = (float)rem / (float)s->beep_rel;
-                if (rv < env) env = rv;
-            }
-            float tone = as_harm_tone(tbl, s->beep_phase, s->beep_freq_hz, ev_harm,
-                                      s->ev_harm_off);
-            float v = tone * s->beep_amp * env;
-            evl += v;
-            evr += v;
-            s->beep_phase += s->beep_inc;
-            s->beep_pos++;
-            if (s->beep_pos >= s->beep_total) s->beep_active = 0;
-        }
-
-        /* --- respawn fade-in --- */
+        /* --- respawn fade-in (базовые сэмплы) --- */
         if (s->respawn_left > 0u) {
             s->respawn_gain += s->respawn_step;
             if (s->respawn_gain > 1.0f) s->respawn_gain = 1.0f;
@@ -1200,12 +1489,16 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
         }
         float fade = s->respawn_gain;
         if (!mt_is_finite(fade)) fade = 1.0f;
-        rotor_l[j] = l * fade;
-        rotor_r[j] = r * fade;
-        event_l[j] = evl * fade;
-        event_r[j] = evr * fade;
-        impact_l[j] = iml * fade;
-        impact_r[j] = imr * fade;
+        rotor_l[j] = bus_l * fade;
+        rotor_r[j] = bus_r * fade;
+        event_l[j] = ev_l * fade;
+        event_r[j] = ev_r * fade;
+        impact_l[j] = out_i * fade;
+        impact_r[j] = out_i * fade;
+    }
+
+    if (pcm_on && pcm_taken > 0u) {
+        as_atomic_store_u32(&s->pcm_tail, pcm_tail_b + pcm_taken);
     }
 
     /* Завершение событийной последовательности. */

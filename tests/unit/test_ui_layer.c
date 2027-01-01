@@ -7332,7 +7332,8 @@ static void test_t252_crosshair_setting(void) {
     ui_destroy(ctx);
 }
 
-/* T-255/ADR-048 §5: подэкран «Звук» (SETTINGS tab 5, 8 строк, settings_audio.json). */
+/* T-255/T-262/ADR-048 §5, ADR-049 §4: подэкран «Звук» (SETTINGS tab 5,
+ * 9 строк motors/props, settings_audio.json). */
 static void test_t255_audio_settings(void) {
     ui_state st;
     ui_ctx *ctx = new_ctx_with_defaults(&st);
@@ -7342,11 +7343,12 @@ static void test_t255_audio_settings(void) {
     char val[128];
     char tip1[UI_TIP_TEXT_CAP];
     char tip2[UI_TIP_TEXT_CAP];
-    static const char *want_titles[8] = {
-        "audio.enabled",       "audio.master",       "audio.rotors", "audio.wind",
-        "audio.beeps",         "audio.beep_profile", "audio.quality", "audio.mute_unfocused"};
-    static const char *want_defaults_ru[8] = {"ВКЛ", "70 %", "100 %", "60 %",
-                                              "80 %",  "Bluejay melody", "Авто", "ВКЛ"};
+    static const char *want_titles[9] = {
+        "audio.enabled",       "audio.master",       "audio.motors",      "audio.props",
+        "audio.wind",          "audio.beeps",        "audio.beep_profile", "audio.quality",
+        "audio.mute_unfocused"};
+    static const char *want_defaults_ru[9] = {"ВКЛ", "70 %", "70 %", "100 %", "60 %",
+                                              "80 %", "Bluejay melody", "Авто", "ВКЛ"};
     int i;
     mt_tick_t t = 5000;
 
@@ -7355,10 +7357,11 @@ static void test_t255_audio_settings(void) {
         ui_audio_settings a;
         ui_audio_defaults(&a);
         ui_audio_get(ctx, &a);
-        CHECK(a.enabled == 1u && a.master == 70u && a.rotors == 100u && a.wind == 60u &&
-                  a.beeps == 80u && a.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
+        CHECK(a.enabled == 1u && a.master == 70u && a.motors == 70u && a.props == 100u &&
+                  a.wind == 60u && a.beeps == 80u &&
+                  a.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
                   a.quality == UI_AUDIO_QUALITY_AUTO && a.mute_unfocused == 1u,
-              "T-255: audio defaults in ui_ctx");
+              "T-255/T-262: audio defaults in ui_ctx (9 fields)");
     }
 
     /* вкладка «Система» (tab 5) строка 3 — action «Звук», 6 вкладок сохранены */
@@ -7385,31 +7388,32 @@ static void test_t255_audio_settings(void) {
     CHECK(ui_audio_screen_active(ctx) && ctx->audio_screen && st.screen == UI_SCREEN_SETTINGS &&
               st.tab == 5u,
           "T-255: audio screen opened from System row 3");
-    CHECK(st.focus == 0u && st.scroll == 0u && st.focus_count == 8u && st.visible_rows == 8u,
-          "T-255: audio screen focus 0, 8 rows visible");
+    CHECK(st.focus == 0u && st.scroll == 0u && st.focus_count == 9u && st.visible_rows == 9u,
+          "T-255/T-262: audio screen focus 0, 9 rows visible");
     CHECK(st.tab_count == 6u, "T-255: audio sub-screen keeps 6 tabs");
 
-    /* 8 строк: порядок, ключи заголовков, типы/стрелки, подсказки, дефолты */
+    /* 9 строк: порядок, ключи заголовков, типы/стрелки, подсказки, дефолты */
     {
-        const char *tips[8];
-        for (i = 0; i < 8; i++) {
+        const char *tips[9];
+        for (i = 0; i < 9; i++) {
             ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
             CHECK(strcmp(ui_settings_row_title_key(8, (uint16_t)i), want_titles[i]) == 0,
-                  "T-255: audio row title key order");
+                  "T-255/T-262: audio row title key order");
             CHECK(meta.arrows == 1 && meta.action == 0 && meta.disabled == 0,
-                  "T-255: audio row editable arrows");
-            CHECK(strcmp(val, want_defaults_ru[i]) == 0, "T-255: audio row default value RU");
+                  "T-255/T-262: audio row editable arrows");
+            CHECK(strcmp(val, want_defaults_ru[i]) == 0,
+                  "T-255/T-262: audio row default value RU");
             CHECK(meta.tip_key != NULL && strncmp(meta.tip_key, "audio.", 6) == 0,
-                  "T-255: audio row tip key");
+                  "T-255/T-262: audio row tip key");
             tips[i] = meta.tip_key;
         }
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             int j;
-            for (j = i + 1; j < 8; j++)
-                CHECK(strcmp(tips[i], tips[j]) != 0, "T-255: audio tip keys unique");
+            for (j = i + 1; j < 9; j++)
+                CHECK(strcmp(tips[i], tips[j]) != 0, "T-255/T-262: audio tip keys unique");
         }
         ui_settings_row_get(ctx, &st, 8, 9, val, sizeof(val), &meta);
-        CHECK(meta.arrows == 0 && val[0] == '\0', "T-255: audio row 8 out of range");
+        CHECK(meta.arrows == 0 && val[0] == '\0', "T-255/T-262: audio row 9 out of range");
     }
 
     /* RU/EN-ключи и подсказки: переключение языка */
@@ -7420,21 +7424,23 @@ static void test_t255_audio_settings(void) {
                   strcmp(en_enabled, "audio.enabled_tip") != 0 &&
                   strcmp(ru_enabled, en_enabled) != 0,
               "T-255: RU/EN tooltip audio.enabled_tip exists and differs");
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < 9; i++) {
             const char *rk = ui_audio_row_title_key((uint16_t)i);
             const char *ru = ui_tr_static(UI_LANG_RU, rk);
             const char *en = ui_tr_static(UI_LANG_EN, rk);
             CHECK(ru && en && strcmp(ru, rk) != 0 && strcmp(en, rk) != 0,
-                  "T-255: audio title RU/EN present");
+                  "T-255/T-262: audio title RU/EN present");
         }
         CHECK(ui_set_lang(ctx, &st, UI_LANG_EN) == UI_OK, "T-255: set EN");
         ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
         CHECK(strcmp(val, "ON") == 0, "T-255: audio enabled EN");
-        ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
-        CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile EN");
+        ui_settings_row_get(ctx, &st, 8, 2, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "70 %") == 0, "T-262: motors 70 % RU/EN");
         ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
-        CHECK(strcmp(val, "Auto") == 0, "T-255: quality EN");
+        CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile EN");
         ui_settings_row_get(ctx, &st, 8, 7, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "Auto") == 0, "T-255: quality EN");
+        ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
         CHECK(strcmp(val, "ON") == 0, "T-255: mute EN");
         (void)ui_set_lang(ctx, &st, UI_LANG_RU);
     }
@@ -7446,6 +7452,13 @@ static void test_t255_audio_settings(void) {
         CHECK(tip1[0] != '\0' && tip2[0] != '\0' && strcmp(tip1, tip2) != 0,
               "T-255: audio tooltip text RU/EN non-empty");
     }
+    ui_settings_row_get(ctx, &st, 8, 3, val, sizeof(val), &meta);
+    if (meta.tip_key) {
+        snprintf(tip1, sizeof(tip1), "%s", ui_tr(ctx, meta.tip_key));
+        snprintf(tip2, sizeof(tip2), "%s", ui_tr_static(UI_LANG_EN, meta.tip_key));
+        CHECK(tip1[0] != '\0' && tip2[0] != '\0' && strcmp(tip1, tip2) != 0,
+              "T-262: props tooltip text RU/EN non-empty");
+    }
 
     /* LEFT/RIGHT меняет значения: шаг 5 %, enum-цикл, bool-toggle */
     st.focus = 1u; /* master 70 */
@@ -7455,23 +7468,31 @@ static void test_t255_audio_settings(void) {
     tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
     ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
     CHECK(strcmp(val, "70 %") == 0, "T-255: master LEFT -5");
-    st.focus = 5u; /* beep_profile Bluejay -> BLHeli_S */
-    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
-    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
-    CHECK(strcmp(val, "BLHeli_S classic") == 0, "T-255: beep profile RIGHT -> BLHeli_S");
-    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
-    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
-    CHECK(strcmp(val, "Выкл") == 0, "T-255: beep profile RIGHT wraps -> Off");
-    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
-    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
-    CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile wraps -> Bluejay");
-    st.focus = 6u; /* quality Auto -> Low */
+    st.focus = 2u; /* motors 70 */
+    tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 2, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "65 %") == 0, "T-262: motors LEFT -5");
+    st.focus = 3u; /* props 100 */
+    tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 3, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "95 %") == 0, "T-262: props LEFT -5");
+    st.focus = 6u; /* beep_profile Bluejay -> BLHeli_S */
     tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
     ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "BLHeli_S classic") == 0, "T-255: beep profile RIGHT -> BLHeli_S");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Выкл") == 0, "T-255: beep profile RIGHT wraps -> Off");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: beep profile wraps -> Bluejay");
+    st.focus = 7u; /* quality Auto -> Low */
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 7, val, sizeof(val), &meta);
     CHECK(strcmp(val, "Low") == 0, "T-255: quality RIGHT -> Low");
-    st.focus = 4u; /* beeps 80 -> confirm +5 */
+    st.focus = 5u; /* beeps 80 -> confirm +5 */
     tap_key(ctx, &st, UI_KEY_CONFIRM, t += 10);
-    ui_settings_row_get(ctx, &st, 8, 4, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
     CHECK(strcmp(val, "85 %") == 0, "T-255: CONFIRM steps slider +5");
     {
         ui_audio_settings a;
@@ -7486,14 +7507,14 @@ static void test_t255_audio_settings(void) {
     ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
     CHECK(strcmp(val, "100 %") == 0, "T-255: master clamps at 100 %");
 
-    /* enabled=off: строки 1..7 неактивны/не редактируются, значения сохраняются */
+    /* enabled=off: строки 1..8 неактивны/не редактируются, значения сохраняются */
     st.focus = 0u;
     tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
     ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
     CHECK(strcmp(val, "ВЫКЛ") == 0, "T-255: enabled off via LEFT");
-    for (i = 1; i < 8; i++) {
+    for (i = 1; i < 9; i++) {
         ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
-        CHECK(meta.disabled == 1, "T-255: rows 1..7 disabled when enabled off");
+        CHECK(meta.disabled == 1, "T-255/T-262: rows 1..8 disabled when enabled off");
     }
     {
         char before[128];
@@ -7505,9 +7526,9 @@ static void test_t255_audio_settings(void) {
         ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
         CHECK(strcmp(val, before) == 0 && strcmp(val, "100 %") == 0,
               "T-255: disabled row values unchanged by keys");
-        st.focus = 5u;
+        st.focus = 6u;
         tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
-        ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
+        ui_settings_row_get(ctx, &st, 8, 6, val, sizeof(val), &meta);
         CHECK(strcmp(val, "Bluejay melody") == 0, "T-255: disabled enum unchanged");
     }
     st.focus = 0u;
@@ -7518,7 +7539,7 @@ static void test_t255_audio_settings(void) {
     CHECK(meta.disabled == 0 && strcmp(val, "100 %") == 0,
           "T-255: values preserved after off/on");
 
-    /* отрисовка подэкрана: 8 строк, без overflow */
+    /* отрисовка подэкрана: 9 строк, без overflow */
     make_frame(&fi, t += 10, 1280, 720);
     CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-255: build audio screen ok");
     ui_build_stats_get(ctx, &stats);
@@ -7527,8 +7548,10 @@ static void test_t255_audio_settings(void) {
     (void)rr_draw_list_begin(RR_PASS_UI);
     CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-255: emit audio screen ok");
     CHECK(strstr(g_dl.text_buf, ui_tr(ctx, "audio.master")) != NULL &&
+              strstr(g_dl.text_buf, ui_tr(ctx, "audio.motors")) != NULL &&
+              strstr(g_dl.text_buf, ui_tr(ctx, "audio.props")) != NULL &&
               strstr(g_dl.text_buf, "Процедурный") != NULL,
-          "T-255: audio screen draws rows and note");
+          "T-255/T-262: audio screen draws all 9 rows and note");
 
     /* BACK/ESC закрывает подэкран, возвращает фокус на строку set.audio и просит сохранение */
     st.focus = 2u;

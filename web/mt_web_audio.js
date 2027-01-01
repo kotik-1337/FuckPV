@@ -30,8 +30,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var INFO_WORDS = 60;
-  var INFO_BYTES = 368; /* sizeof(mt_web_audio_info) */
+  var INFO_WORDS = 64;
+  var INFO_BYTES = 384; /* sizeof(mt_web_audio_info) (T-262: motors/props, os_factor) */
   var SAMPLE_RATE = 48000;
   var CHANNELS = 2;
   var WORKLET_CHUNK = 512;   /* ~10.67 мс; Low block_frames=512 */
@@ -46,21 +46,22 @@
     size: 0, initialized: 1, enabled: 2, output_active: 3, muted: 4, paused: 5,
     visible: 6, window_focus: 7, mute_unfocused: 8, flight_active: 9,
     profile: 10, profile_target: 11, quality_ui: 12, channels: 13, block_frames: 14,
-    sample_rate: 15, master_pct: 16, rotors_pct: 17, wind_pct: 18, beeps_pct: 19,
-    beep_profile_ui: 20, beep_firmware: 21, beep_strength: 22, desc_blades0: 23,
-    desc_pole_pairs0: 24, desc_pwm_khz0: 25, desc_spin_dir0: 26,
-    desc_startup_enable: 27, desc_beacon_enable: 28, desc_sets: 29, config_rev: 30,
-    last_error_code: 31, render_calls: 32, render_frames: 33, telemetry_pushes: 34,
-    event_pushes: 35, impact_pushes: 36, beeper_triggers: 37, events_startup: 38,
-    events_arm: 39, events_disarm: 40, events_respawn: 41, events_beacon: 42,
-    as_blocks_rendered: 43, as_events_processed: 44, as_dropped_events: 45,
-    as_dropped_impacts: 46, as_underruns: 47, as_active_voices: 48,
-    as_limiter_blocks: 49, armed: 50, startup_sent: 51, last_event_type: 52,
-    last_impact_milli: 53, desc_prop_dia_mm: 54, desc_prop_pitch_mm: 55,
-    desc_rpm_max0: 56, desc_motor_gain_permille: 57,
-    desc_wind_gain_coeff_micro: 58, master_gain_permille: 59
+    sample_rate: 15, master_pct: 16, motors_pct: 17, props_pct: 18, wind_pct: 19,
+    beeps_pct: 20, beep_profile_ui: 21, beep_firmware: 22, beep_strength: 23,
+    desc_blades0: 24, desc_pole_pairs0: 25, desc_pwm_khz0: 26, desc_spin_dir0: 27,
+    desc_startup_enable: 28, desc_beacon_enable: 29, desc_sets: 30, config_rev: 31,
+    last_error_code: 32, render_calls: 33, render_frames: 34, telemetry_pushes: 35,
+    event_pushes: 36, impact_pushes: 37, beeper_triggers: 38, events_startup: 39,
+    events_arm: 40, events_disarm: 41, events_respawn: 42, events_beacon: 43,
+    as_blocks_rendered: 44, as_events_processed: 45, as_dropped_events: 46,
+    as_dropped_impacts: 47, as_underruns: 48, as_active_voices: 49,
+    as_limiter_blocks: 50, armed: 51, startup_sent: 52, last_event_type: 53,
+    last_impact_milli: 54, desc_prop_dia_mm: 55, desc_prop_pitch_mm: 56,
+    desc_rpm_max0: 57, desc_motor_gain_permille: 58, desc_prop_gain_permille: 59,
+    desc_wind_gain_coeff_micro: 60, master_gain_permille: 61,
+    desc_beep_source: 62, os_factor: 63
   };
-  var INFO_ERROR_OFFSET = INFO_WORDS * 4; /* 240 байт */
+  var INFO_ERROR_OFFSET = INFO_WORDS * 4; /* 256 байт */
 
   function create(env) {
     env = env || (typeof globalThis !== 'undefined' ? globalThis : {});

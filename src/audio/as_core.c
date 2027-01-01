@@ -69,6 +69,9 @@ static void as__default_desc(as_drone_desc* d) {
     d->startup_beep_enable = 1u;
     d->beacon_enable = 1u;
     d->beacon_delay_s = 600.0f;
+    /* v1.2 */
+    d->prop_gain = 1.0f;
+    d->beep_source = AS_BEEP_SOURCE_SYNTH;
 }
 
 static int as__norm_ranged(float* v, float def, float lo, float hi) {
@@ -79,7 +82,7 @@ static int as__norm_ranged(float* v, float def, float lo, float hi) {
     return MT_OK;
 }
 
-/* Валидация и нормализация as_drone_desc (legacy 208 и полный 348). */
+/* Валидация и нормализация as_drone_desc (legacy 208, legacy 348 и полный 356). */
 static int as__normalize_desc(const as_drone_desc* in, as_drone_desc* out) {
     if (in == NULL || out == NULL) return MT_ERR_INVALID;
     if (in->struct_size == AS_LEGACY_DRONE_DESC_SIZE) {
@@ -95,6 +98,16 @@ static int as__normalize_desc(const as_drone_desc* in, as_drone_desc* out) {
         out->beacon_enable = def.beacon_enable;
         out->beacon_delay_s = def.beacon_delay_s;
         memcpy(out->melody, def.melody, AS_BEEP_MELODY_BYTES);
+        out->prop_gain = def.prop_gain;
+        out->beep_source = def.beep_source;
+    } else if (in->struct_size == AS_LEGACY_V11_DRONE_DESC_SIZE) {
+        as_drone_desc def;
+        as__default_desc(&def);
+        memset(out, 0, sizeof(*out));
+        memcpy(out, in, AS_LEGACY_V11_DRONE_DESC_SIZE);
+        out->struct_size = (uint32_t)sizeof(as_drone_desc);
+        out->prop_gain = def.prop_gain;
+        out->beep_source = def.beep_source;
     } else if (in->struct_size == (uint32_t)sizeof(as_drone_desc)) {
         *out = *in;
     } else {
@@ -166,6 +179,10 @@ static int as__normalize_desc(const as_drone_desc* in, as_drone_desc* out) {
     if (out->beacon_enable > 1u) return MT_ERR_INVALID;
     if (as__norm_ranged(&out->beacon_delay_s, 600.0f, 0.0f, 86400.0f) != MT_OK)
         return MT_ERR_INVALID;
+
+    /* v1.2 поля */
+    if (as__norm_ranged(&out->prop_gain, 1.0f, 0.0f, 10.0f) != MT_OK) return MT_ERR_INVALID;
+    if (out->beep_source > AS_BEEP_SOURCE_FIRMWARE) return MT_ERR_INVALID;
     return MT_OK;
 }
 
@@ -259,9 +276,8 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices) {
     s->profile_cur = (uint8_t)prof_cur;
 
     as__default_desc(&s->desc_cur);
-    s->desc_buf[0] = s->desc_cur;
-    s->desc_buf[1] = s->desc_cur;
-    s->desc_requested = 0u;
+    s->desc_buf = s->desc_cur;
+    s->desc_seq = 0u;
     s->desc_applied = 0u;
 
     for (uint32_t k = 0; k < AS_SINE_SIZE; ++k) {
@@ -270,7 +286,35 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices) {
     }
     s->sine[AS_SINE_SIZE] = s->sine[0];
 
+    /* T-261: band-limited saw-таблицы supersaw для K=2/4/6 (RMS-нормировка
+     * 1/sqrt(sum_{h<=K} 1/h^2); h-я гармоника с весом 1/h). */
+    {
+        float norm2 = 1.0f / mt_sqrt(1.25f);
+        float norm4 =
+            1.0f / mt_sqrt(1.0f + 0.25f + (1.0f / 9.0f) + (1.0f / 16.0f));
+        float norm6 = 1.0f / mt_sqrt(1.0f + 0.25f + (1.0f / 9.0f) +
+                                     (1.0f / 16.0f) + 0.04f + (1.0f / 36.0f));
+        for (uint32_t k = 0; k < AS_SINE_SIZE; ++k) {
+            float angle = MT_TWO_PI * ((float)k / (float)AS_SINE_SIZE);
+            float s2 = 0.0f, s4 = 0.0f, s6 = 0.0f;
+            for (int h = 1; h <= 6; ++h) {
+                float v = mt_sin(angle * (float)h) / (float)h;
+                if (h <= 2) s2 += v;
+                if (h <= 4) s4 += v;
+                s6 += v;
+            }
+            s->saw_tbl[0][k] = s2 * norm2;
+            s->saw_tbl[1][k] = s4 * norm4;
+            s->saw_tbl[2][k] = s6 * norm6;
+        }
+        for (uint32_t t = 0; t < 3u; ++t) s->saw_tbl[t][AS_SINE_SIZE] = s->saw_tbl[t][0];
+    }
+
+    s->os_override = 0u;
+    s->os_factor_cur = as_profile_os_factor((uint32_t)s->profile_cur);
+    s->post_os_cur = AS_POST_OS_DEFAULT;
     as__voice_reset(s);
+    as__voice_design_decimators(s);
     as__post_reset(s);
     as__events_reset(s);
     as__stats_clear(s);
@@ -337,10 +381,14 @@ int as_set_drone_desc(const as_drone_desc* d) {
     as_drone_desc norm;
     int rc = as__normalize_desc(d, &norm);
     if (rc != MT_OK) return rc;
-    uint32_t req = as_atomic_load_u32(&s->desc_requested);
-    uint32_t w = 1u - (req & 1u);
-    s->desc_buf[w] = norm;
-    as_atomic_store_u32(&s->desc_requested, w);
+    /* T-263: seqlock-публикация с монотонной генерацией (без ABA parity).
+     * Серия обновлений без рендера всегда оставляет в desc_buf последний desc. */
+    uint64_t seq = as_atomic_load_u64(&s->desc_seq);
+    as_atomic_store_u64(&s->desc_seq, seq + 1ull);
+    as_atomic_fence_release();
+    s->desc_buf = norm;
+    as_atomic_fence_release();
+    as_atomic_store_u64(&s->desc_seq, seq + 2ull);
     return MT_OK;
 }
 
@@ -418,6 +466,8 @@ static void as__apply_reset(as_state* s) {
     /* SPSC-очереди impact/event не очищаем (потокобезопасность: писатель мог уже
      * поставить события после as_reset); старую команду бипера считаем применённой. */
     s->beep_applied_seq = as_atomic_load_u32(&s->beep_seq);
+    as_atomic_store_u32(&s->pcm_head, 0u);
+    as_atomic_store_u32(&s->pcm_tail, 0u);
     as__stats_clear(s);
     as_atomic_store_u32(&s->mic_head, 0u);
     as_atomic_store_u32(&s->mic_tail, 0u);
@@ -483,10 +533,34 @@ static void as__update_controls(as_state* s, uint32_t n) {
     uint32_t pt = as_atomic_load_u32(&s->profile_target);
     uint32_t resolved = as__resolve_profile(pt);
     if (resolved != (uint32_t)s->profile_cur) s->profile_cur = (uint8_t)resolved;
-    uint32_t req = as_atomic_load_u32(&s->desc_requested);
-    if (req != s->desc_applied) {
-        memcpy(&s->desc_cur, &s->desc_buf[req & 1u], sizeof(as_drone_desc));
-        s->desc_applied = req;
+    /* T-263: читаем консистентный снимок desc по seqlock (ретраи без блокировок);
+     * применяем на границе блока, если генерация отличается от применённой. */
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        uint64_t seq0 = as_atomic_load_u64(&s->desc_seq);
+        if ((seq0 & 1ull) != 0ull) continue;
+        if (seq0 == s->desc_applied) break;
+        as_drone_desc next;
+        memcpy(&next, &s->desc_buf, sizeof(next));
+        as_atomic_fence_acquire();
+        if (as_atomic_load_u64(&s->desc_seq) == seq0) {
+            s->desc_cur = next;
+            s->desc_applied = seq0;
+            break;
+        }
+    }
+
+    /* T-261: факторы per-layer OS по профилю (тестовый override 1/2/4/8). */
+    {
+        uint32_t ov = s->os_override;
+        uint32_t osf = (ov == 1u || ov == 2u || ov == 4u || ov == 8u)
+                           ? ov
+                           : as_profile_os_factor((uint32_t)s->profile_cur);
+        uint32_t posf = (ov == 1u) ? 1u : AS_POST_OS_DEFAULT;
+        if (osf != s->os_factor_cur) {
+            s->os_factor_cur = osf;
+            as__voice_design_decimators(s);
+        }
+        s->post_os_cur = posf;
     }
 
     /* Master/mute: одно-полюсное сглаживание на блоке (~12 мс). */

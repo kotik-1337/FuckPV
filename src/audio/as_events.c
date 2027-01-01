@@ -81,7 +81,29 @@ void as__events_reset(as_state* s) {
     as_atomic_store_u32(&s->impact_tail, 0u);
     as_atomic_store_u32(&s->event_head, 0u);
     as_atomic_store_u32(&s->event_tail, 0u);
+    as_atomic_store_u32(&s->pcm_head, 0u);
+    as_atomic_store_u32(&s->pcm_tail, 0u);
     s->beep_applied_seq = as_atomic_load_u32(&s->beep_seq);
+}
+
+uint32_t as_push_beep_pcm(const float* samples, uint32_t frames) {
+    as_state* s = &as__g;
+    if (!s->initialized || samples == NULL || frames == 0u) return 0u;
+    uint32_t head = as_atomic_load_relaxed_u32(&s->pcm_head);
+    uint32_t tail = as_atomic_load_u32(&s->pcm_tail);
+    uint32_t used = head - tail;
+    uint32_t space = (used < AS_BEEP_PCM_RING_FRAMES) ? (AS_BEEP_PCM_RING_FRAMES - used) : 0u;
+    if (space == 0u) return 0u;
+    uint32_t take = (frames < space) ? frames : space;
+    const uint32_t mask = AS_BEEP_PCM_RING_FRAMES - 1u;
+    for (uint32_t i = 0; i < take; ++i) {
+        float v = samples[i];
+        if (!mt_is_finite(v)) v = 0.0f;
+        v = mt_clampf(v, -1.0f, 1.0f);
+        s->pcm_buf[(head + i) & mask] = v;
+    }
+    as_atomic_store_u32(&s->pcm_head, head + take);
+    return take;
 }
 
 static void as__handle_event(as_state* s, uint32_t type, float strength) {
@@ -91,7 +113,8 @@ static void as__handle_event(as_state* s, uint32_t type, float strength) {
         as__voice_trigger_respawn(s);
         return;
     }
-    if ((s->flags & AS_FLAG_DISABLE_BEEP) != 0u) return;
+    /* T-261: состояние disarm/auto-beacon обновляется даже при DISABLE_BEEP или
+     * beep_source=FIRMWARE; подавление встроенного синтеза — в as_voice.c. */
     as__voice_trigger_event(s, type, strength);
 }
 

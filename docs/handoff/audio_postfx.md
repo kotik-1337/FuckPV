@@ -19,7 +19,8 @@ T-256/T-257), `tests/unit/test_audio_post.c`, `CMakeLists.txt` (цели/тес�
 (профили Low/Medium/High, см. §2):
 
 ```
-rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
+rotor_l/r -> HPF профильный 120/180/210 Гц (T-263; RBJ biquad Q=0.7071)
+          -> low shelf 0 дБ (T-263; ранее +2 дБ @120 Гц в Medium/High)
           -> peaking +1.5 дБ @1.2 кГц (Q0.9) -> high shelf -3 дБ @6 кГц (Q~0.707)
           -> tanh(drive*x)/drive (drive 1.15 Medium / 1.2 High)
           -> linked-компрессор -18 dBFS (2:1 Medium / 2.5:1 High; attack 5/4 мс,
@@ -33,13 +34,14 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
           -> финальный clamp к as_config.limiter_ceiling
 ```
 
-- **Low:** HPF 25 Гц + high shelf −2 дБ @6 кГц + soft limiter; low shelf/peak = 0 дБ
+- **Low:** HPF 120 Гц (T-263) + high shelf −2 дБ @6 кГц + soft limiter; low shelf/peak = 0 дБ
   (identity-биквады), сатурация выключена (`sat_amount=0`), компрессор 1:1, sidechain
   выключен.
-- **Medium:** полная цепочка §8.1 (low shelf +2 дБ, peak +1.5 дБ, high shelf −3 дБ,
-  сатурация drive 1.15, компрессор −18 dBFS 2:1 5/80 мс, duck −3 дБ/80 мс, ceiling −1.0 dBFS).
-- **High:** те же 4 полосы EQ, сатурация drive 1.2, компрессор 2.5:1 4/100 мс, duck −6 дБ/100 мс,
-  ceiling профиля −0.8 dBFS.
+- **Medium:** полная цепочка §8.1 (T-263: HPF 180 Гц, low shelf 0 дБ, peak +1.5 дБ,
+  high shelf −3 дБ, сатурация drive 1.15, компрессор −18 dBFS 2:1 5/80 мс, duck −3 дБ/80 мс,
+  ceiling −1.0 dBFS).
+- **High:** те же 4 полосы EQ (T-263: HPF 210 Гц, low shelf 0 дБ, peak +1.5 дБ, high shelf −3 дБ),
+  сатурация drive 1.2, компрессор 2.5:1 4/100 мс, duck −6 дБ/100 мс, ceiling профиля −0.8 dBFS.
 - **`AS_FLAG_DISABLE_POSTFX`** обходит всю цепочку: сумма шин rotor+event+impact без
   EQ/сатуры/компрессора/sidechain/DC-block/лимитера, остаются мастер-громкость и финальный
   clamp к `as_config.limiter_ceiling`; `limiter_blocks` не инкрементится (совместимо с T-254).
@@ -58,15 +60,15 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 ## 2. Алгоритмы, коэффициенты, детерминизм
 
 - **RBJ-биквады** (нормировка `a0=1`, форма Direct Form II Transposed, состояние на канал):
-  - HPF 25 Гц, Q = 1/√2: `alpha = sin(w0)/(2Q)`, `b0=(1+c)/2, b1=-(1+c), b2=(1+c)/2,
-    a0=1+alpha, a1=-2c, a2=1-alpha`.
+  - HPF профильный 120/180/210 Гц (T-263), Q = 1/√2: `alpha = sin(w0)/(2Q)`,
+    `b0=(1+c)/2, b1=-(1+c), b2=(1+c)/2, a0=1+alpha, a1=-2c, a2=1-alpha`.
   - Low shelf 120 Гц, high shelf 6 кГц, Q≈0.707 (alpha = sin(w0)/(2Q); для Q=1/√2 это
     совпадает с RBJ shelf S=1), `A=10^(dB/40)`, `sqrtA=sqrt(A)`: формулы RBJ low/high shelf.
     При 0 дБ полка вырождается в тождественный биквад.
   - Peaking 1.2 кГц, Q=0.9, `A=10^(dB/40)`, `alpha=sin(w0)/(2Q)`: формулы RBJ peaking.
   - Расчёт коэффициентов — на границе блока (`mt_sincos`, `mt_exp`, `mt_sqrt` из `core_math`);
-    в пофреймовом цикле только float32-арифметика. Коэффициенты пересчитываются только при
-    изменении dB-параметров (кэш `c_low_db/c_peak_db/c_high_db`).
+  в пофреймовом цикле только float32-арифметика. Коэффициенты пересчитываются только при
+  изменении `hpf_hz`/dB-параметров (кэш `c_hpf_hz/c_low_db/c_peak_db/c_high_db`).
 - **Сатурация:** `tanh_fast(x)` — Padé [7/6] (`x·(135135 + 17325x² + 378x⁴ + x⁶) /
   (135135 + 62370x² + 3150x⁴ + 28x⁶)`), аргумент клампится к ±4 (|tanh(4)|≈0.99933),
   результат ограничен ±1; только арифметика/деление. Выход `tanh(drive·x)/drive`
@@ -238,3 +240,77 @@ rotor_l/r -> HPF 25 Гц (RBJ biquad) -> low shelf +2 дБ @120 Гц (Q~0.707)
 2. T-258/T-259: wall-clock `max_block_us`/`cpu_load` в реальном выводе; T-260 — калибровка
    по железу/прослушивание PO; проверка sidechain/приоритета на реальных стартовых писках
    (уже покрыто интеграционным тестом `test_render_bus_integration`).
+
+---
+
+# handoff: postfx T-261 — anti-aliased нелинейная цепь (x2 oversampling)
+
+**Дата:** 2027-01-01. **Ветка:** `task/T-261-audio-layers`. **Зона:** `src/audio/as_post.c`,
+`src/audio/as_post_internal.h`, `src/audio/audio_internal.h`, `tests/unit/test_audio_post.c`,
+`docs/handoff/audio_postfx.md`, `docs/handoff/audio.md`, `docs/perf/audio.md`.
+
+- Вся нелинейная цепь (`EQ`/`tanh`-сатурация/linked-компрессор/sidechain-ducking/
+  сложение шин/DC-block/soft limiter/мастер) выполняется на **2·Fs = 96 кГц** с
+  polyphase FIR интерполяцией/децимацией (prototype 48 taps, Blackman windowed-sinc
+  fc=21.5 кГц @96 кГц, DC gain 1; множитель 2 на интерполяции). `os_factor` в
+  `as_post_state` = 2 (рабочий) или 1 (тестовый x1 override через
+  `as__g.post_os_cur=1` / `as__g.os_override=1`). Фактор x2 фиксирован для Low/
+  Medium/High — отклонение от x8 на High зафиксировано в `docs/perf/audio.md`
+  (приоритет CPU-бюджета; alias-sweep показывает ~73 дБ подавления).
+- Bypass (`AS_FLAG_DISABLE_POSTFX`) остаётся точным проходным трактом 48 кГц (без
+  polyphase/линейных фильтров). При `channels=1` обрабатывается только L; mono/stereo
+  эквивалентность сохранена.
+- Оптимизации: полифазные FIR пропускаются для нулевых event/impact шин; одинаковые
+  L/R impact-каналы (как в `as_render`) интерполируются один раз и дублируются;
+  декватные состояния/коэффициенты — детерминированные, только float32; коэффициенты
+  FIR строятся в `as_post_reset` через `mt_sin/mt_cos` (без аллокаций).
+- Задержка/фаза: FIR N=48 линейно-фазный, задержка 23.5 отсчёта на 96 кГц на каждую
+  сторону (интерполяция + децимация) ≈ **0,49 мс** (~23,5 отсчёта 48 кГц); с
+  per-layer дециматорами суммарно ~0,5–0,6 мс; `test_audio_post` и
+  `test_audio_layers` учитывают задержку в окнах анализа.
+- Тест `test_post_nonlinear_alias_sweep` (тона 11/13/15/17 кГц, алиас 3-й гармоники
+  tanh): x1=6.29e-06, x2=2.97e-13 (отношение 4.7e-8, ~73 дБ). THD/peak/компрессор/
+  sidechain/anti-zipper/bypass детерминизм — все 267 checks PASS (Windows и WASM).
+- CPU: Windows `audio_post` Low/Medium/High — 54.0/78.5/77.5 мкс/блок (1.01/1.47/
+  1.45 % бюджета 5.33 мс); полный `as_render` Medium — 186–210 мкс/блок (3.5–3.9 %,
+  ≤4.5 %); WASM Low `audio_layers` — 135 мкс/блок (2.53 %, ≤6 %). Подробная таблица —
+  `docs/perf/audio.md`.
+
+---
+
+# T-263: профильный HPF 120/180/210 Гц, снятие low shelf и bypass impact-мод (мини-ресерч §15)
+
+**Дата:** 2027-01-02. **Ветка:** `task/T-263-bass-hpf-rpm` (worktree
+`C:\Temp\fpv-wt-T-263-bass-hpf-rpm`, база `main` `1f26e16`). **Зона:** `src/audio/as_post.c`,
+`src/audio/as_post_internal.h`, `src/audio/audio_internal.h`, `src/audio/as_voice.c`,
+`tests/unit/test_audio_{layers,post,synth}.c`, этот файл, `docs/handoff/audio.md`,
+`docs/perf/audio.md`. `include/mt_api/audio_synth.h` не менялся.
+
+- В `as_post_profile_params` добавлен `hpf_hz`: **Low 120, Medium 180, High 210 Гц**;
+  в `as_post_state` — сглаженный `hpf_hz`, кэш `c_hpf_hz` и пересчёт коэффициентов на
+  границе блока при изменении частоты/полок (`coef_transition` уже даёт anti-zipper).
+  HPF — RBJ high-pass 2-го порядка Q=0.7071 (12 дБ/окт) на `fs_post` (96 кГц).
+- `low_shelf_db` Medium/High снят: **+2 → 0 дБ** (identity-полка); Low остаётся 0 дБ.
+  Peak +1.5 дБ @1.2 кГц и high shelf −3 дБ @6 кГц (Low −2 дБ) сохранены. Фильтры
+  применяются только к шине роторов до сатурации/компрессора; event/impact добавляются
+  после них и HPF/EQ не проходят; bypass/DC-block/лимитер/профили не затронуты.
+- **Impact-моды отдельно от rotor HPF/EQ:** `mode_imp` (возбуждение мод ударом)
+  обрабатывается отдельным банком `mode_imp_z1/z2` и суммируется в impact-шину;
+  роторное возбуждение (`p_bus`/`bus_sq_lp`/gyro) остаётся в `mode_z1/z2` и rotor-шине.
+  Это сохраняет impact thump 70–115 Гц (без HPF/EQ) при поднятом HPF роторной шины.
+- Диагностика причины доводки: мода 118 Гц пренебрежимо мала в 20–150 Гц
+  (`DISABLE_MODAL`: 271→274 у 7H, 155→169 у 5M); 5"/Medium 20–120 Гц — аэро-шум
+  пропеллера (`prop_only` 43.3 из 41.9; `DISABLE_NOISE` 0.005), 7"/High 20–150 Гц —
+  High-партиала `f_m` 121.75 Гц (`motor_only` 247 из 271).
+- Фактические метрики против `main` до T-263: 5"/Medium висение 20–150 Гц **−9.07 дБ**,
+  20–120 Гц **−12.85 дБ**; 7"/High висение 20–150 Гц **−10.28 дБ**, 20–120 Гц
+  **−12.75 дБ**; 250–1000 Гц ±1.5 дБ (+0.07/−0.08), 1–4 кГц ±1 дБ (+0.09…+0.15);
+  BPF +0.07/−0.39 дБ (freq без сдвига, ±0.5 %), high-RPM RMS −0.13/−0.05 дБ. Критерии
+  §15.4/§15.5 выполнены; отклонений не осталось.
+- Тесты: `test_filter_design_response` обновлён на HPF 120/180/210 и identity полки 0 дБ;
+  `test_profiles_low_medium_high` — hpfs 120/180/210, low_shelf 0, Medium vs Low на
+  120 Гц −4.80 дБ; `test_t263_bass_hpf` в `test_audio_layers.c` — строгие критерии
+  §15.4/§15.5, BPF/high-RPM/event-impact без фильтра. `test_audio_post` OK (282 checks),
+  `test_audio_layers` OK (496 checks). CPU postfx (последний прогон): Windows
+  52.50/90.00/83.00 мкс/блок (0.98/1.69/1.56 %); WASM 67.07/92.17/91.63 мкс
+  (1.26/1.73/1.72 %) — см. `docs/perf/audio.md`.

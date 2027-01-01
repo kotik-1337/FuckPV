@@ -246,7 +246,8 @@ int app_audio_build_json(const ui_audio_settings *s, char *buf, size_t cap, size
                  "  \"audio\": {\n"
                  "    \"enabled\": %s,\n"
                  "    \"master\": %u,\n"
-                 "    \"rotors\": %u,\n"
+                 "    \"motors\": %u,\n"
+                 "    \"props\": %u,\n"
                  "    \"wind\": %u,\n"
                  "    \"beeps\": %u,\n"
                  "    \"beep_profile\": \"%s\",\n"
@@ -255,8 +256,8 @@ int app_audio_build_json(const ui_audio_settings *s, char *buf, size_t cap, size
                  "  }\n"
                  "}\n",
                  APP_AUDIO_SCHEMA, APP_AUDIO_FORMAT_VERSION, c.enabled ? "true" : "false",
-                 (unsigned)c.master, (unsigned)c.rotors, (unsigned)c.wind, (unsigned)c.beeps,
-                 aa_profile_name(c.beep_profile), aa_quality_name(c.quality),
+                 (unsigned)c.master, (unsigned)c.motors, (unsigned)c.props, (unsigned)c.wind,
+                 (unsigned)c.beeps, aa_profile_name(c.beep_profile), aa_quality_name(c.quality),
                  c.mute_unfocused ? "true" : "false");
     if (n < 0 || (size_t)n >= cap)
         return -1;
@@ -345,8 +346,20 @@ int app_audio_parse_json(const char *json, ui_audio_settings *out, char *err, si
         s.enabled = (uint8_t)(v ? 1 : 0);
     if (aa_get_int(src, "master", &v))
         s.master = aa_parse_pct(v);
-    if (aa_get_int(src, "rotors", &v))
-        s.rotors = aa_parse_pct(v);
+    {
+        /* T-262/ADR-049 §4: motors/props; старый ключ rotors — fallback для
+         * обоих, если новых ключей нет (или отсутствует один из них). */
+        int v_rotors = 0;
+        int has_rotors = aa_get_int(src, "rotors", &v_rotors);
+        if (aa_get_int(src, "motors", &v))
+            s.motors = aa_parse_pct(v);
+        else if (has_rotors)
+            s.motors = aa_parse_pct(v_rotors);
+        if (aa_get_int(src, "props", &v))
+            s.props = aa_parse_pct(v);
+        else if (has_rotors)
+            s.props = aa_parse_pct(v_rotors);
+    }
     if (aa_get_int(src, "wind", &v))
         s.wind = aa_parse_pct(v);
     if (aa_get_int(src, "beeps", &v))
@@ -490,7 +503,8 @@ void app_audio_set_callback(app_audio_state *as, app_audio_change_fn fn, void *u
 
 const ui_audio_settings *app_audio_get(const app_audio_state *as) {
     static const ui_audio_settings def = {1u, (uint8_t)UI_AUDIO_MASTER_DEFAULT,
-                                          (uint8_t)UI_AUDIO_ROTORS_DEFAULT,
+                                          (uint8_t)UI_AUDIO_MOTORS_DEFAULT,
+                                          (uint8_t)UI_AUDIO_PROPS_DEFAULT,
                                           (uint8_t)UI_AUDIO_WIND_DEFAULT,
                                           (uint8_t)UI_AUDIO_BEEPS_DEFAULT,
                                           (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT,

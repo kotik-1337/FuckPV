@@ -24,8 +24,9 @@ extern "C" {
 #define APP_AUDIO_OUTPUT_BLOCK_MEDIUM 256u
 #define APP_AUDIO_OUTPUT_BLOCK_LOW 512u
 #define APP_AUDIO_OUTPUT_PWM_KHZ 24u
-/* motor_gain/wind_gain_coeff == 0 в as_drone_desc означают дефолт (1.0 / 1/900),
- * поэтому нулевой регулятор передаём минимальным ненулевым значением. */
+/* motor_gain/prop_gain/wind_gain_coeff == 0 в as_drone_desc означают дефолт
+ * (1.0 / 1.0 / 1/900), поэтому нулевой регулятор передаём минимальным
+ * ненулевым значением. */
 #define APP_AUDIO_OUTPUT_MIN_GAIN 0.0001f
 /* Headless null-sink: 768 фреймов/кадр = 16 мс при 48 кГц и 60 FPS (3x256). */
 #define APP_AUDIO_OUTPUT_NULL_FRAMES_PER_FRAME 768u
@@ -36,7 +37,8 @@ typedef struct {
     uint8_t quality;           /* UI_AUDIO_QUALITY_* */
     uint8_t beep_profile;      /* UI_AUDIO_BEEP_PROFILE_* */
     uint8_t master;            /* 0..100 % */
-    uint8_t rotors;            /* 0..100 % */
+    uint8_t motors;            /* 0..100 % (моторный слой) */
+    uint8_t props;             /* 0..100 % (пропеллерный слой) */
     uint8_t wind;              /* 0..100 % */
     uint8_t beeps;             /* 0..100 % */
     uint8_t mute_unfocused;    /* 0/1 */
@@ -47,7 +49,8 @@ typedef struct {
     uint8_t beacon_enable;     /* 0/1 */
     uint8_t beep_strength;     /* 1..255 (40 при 80 %) */
     float master_gain;         /* master/100 (0..1) */
-    float motor_gain;          /* rotors/100, min APP_AUDIO_OUTPUT_MIN_GAIN */
+    float motor_gain;          /* motors/100, min APP_AUDIO_OUTPUT_MIN_GAIN */
+    float prop_gain;           /* props/100, min APP_AUDIO_OUTPUT_MIN_GAIN */
     float wind_gain_coeff;     /* (wind/100)/900, min APP_AUDIO_OUTPUT_MIN_GAIN/900 */
 } app_audio_mapping;
 

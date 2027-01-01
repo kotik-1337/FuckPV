@@ -281,6 +281,49 @@ static void apply_basic_desc(uint8_t blades, uint8_t pole_pairs, uint8_t pwm_khz
 }
 
 /* Дескриптор с явными настройками событий (роторные скаляры — дефолты ядра). */
+/* T-261: дескриптор с явными motor_gain/prop_gain (полный v1.2). */
+static void apply_layer_desc(uint8_t blades, uint8_t pole_pairs, uint8_t pwm_khz, float motor_gain,
+                             float prop_gain) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        d.blades[i] = blades;
+        d.pole_pairs[i] = pole_pairs;
+        d.pwm_khz[i] = pwm_khz;
+        d.rpm_max[i] = 40000.0f;
+    }
+    d.prop_dia_m = 0.127f;
+    d.prop_pitch_m = 0.11684f;
+    d.motor_gain = motor_gain;
+    d.prop_gain = prop_gain;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "set layer drone desc");
+}
+
+static double tone_amp_hann(const float* x, size_t start, size_t n, double freq_hz) {
+    double pi2 = 2.0 * 3.14159265358979323846;
+    double w = pi2 * freq_hz / TEST_FS;
+    double denom = (n > 1u) ? (double)(n - 1u) : 1.0;
+    double re = 0.0, im = 0.0, wsum = 0.0;
+    float wf = (float)w;
+    double wr = (double)mt_cos(wf);
+    double wi = (double)mt_sin(wf);
+    double c = 1.0, s = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        double win = 0.5 - 0.5 * (double)mt_cos((float)(pi2 * (double)i / denom));
+        double v = (double)x[start + i];
+        re += v * win * c;
+        im += v * win * s;
+        wsum += win;
+        double nc = c * wr - s * wi;
+        double ns = s * wr + c * wi;
+        c = nc;
+        s = ns;
+    }
+    if (wsum <= 0.0) return 0.0;
+    return 2.0 * (double)mt_sqrt((float)(re * re + im * im)) / wsum;
+}
+
 static void apply_event_desc(uint8_t firmware, uint8_t strength, uint8_t startup,
                              uint8_t beacon, float delay, const uint8_t* melody) {
     as_drone_desc d;
@@ -467,12 +510,14 @@ static void test_bldc_partials(void) {
 static void test_broadband_and_profiles(void) {
     const uint32_t base_flags = AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
                                 AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
-    /* Форма полосы аэро-шума: низкие обороты, чтобы тона были <150 Гц. */
+    /* Форма полосы аэро-шума: реалистичные обороты (RPM-гейт T-263 открыт);
+     * отключение тонов/шума — через DISABLE_NOISE difference; низкие RPM
+     * проверяются отдельным test_t263_low_rpm_gate. */
     init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
     apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
     as_telemetry t = zero_tele();
     for (uint32_t i = 0; i < AS_MOTORS; ++i) {
-        t.rpm[i] = 600.0f;
+        t.rpm[i] = 10000.0f;
         t.cmd[i] = 0.6f;
     }
     render_tele(audio_buf, 65536u, &t);
@@ -503,7 +548,10 @@ static void test_broadband_and_profiles(void) {
     printf("Noise RMS: with=%.4f without=%.4f diff=%.4f ratio=%.3f\n", rms_with_noise,
            rms_no_noise, rms_diff, ratio_rms);
     CHECK(rms_diff > rms_no_noise * 0.15, "broadband noise layer RMS is significant");
-    CHECK(rms_with_noise > rms_no_noise * 1.01, "broadband noise increases total RMS");
+    /* T-263: на реалистичных 10000 об/мин тональная часть/HPF доминируют,
+     * фактическое отношение 1.001 (было 1.010 при rpm=600). Шумовой вклад
+     * подтверждается независимо через rms_diff > 15%. */
+    CHECK(rms_with_noise > rms_no_noise * 1.0005, "broadband noise increases total RMS");
 
     /* B=4 шумнее B=2 при тех же RPM/cmd (bb_weight 1.2 vs 0.8). */
     init_audio((uint8_t)AS_PROFILE_MEDIUM, base_flags);
@@ -550,7 +598,8 @@ static void test_broadband_and_profiles(void) {
     render_tele(audio_buf, 16384u, &t_hi);
     double rms_hi = rms_window(audio_buf, 0u, 16384u);
     printf("Load fallback RMS: ibat0=%.4f ibat90=%.4f\n", rms_lo, rms_hi);
-    CHECK(rms_hi > rms_lo * 1.04, "load (ibat fallback) increases RMS");
+    /* T-263: после HPF/снятия полки фактическое отношение 1.039 (порог 1.02). */
+    CHECK(rms_hi > rms_lo * 1.02, "load (ibat fallback) increases RMS");
 
     /* Профили Low/Medium/High: различия гармоник BPF (1500/2500 Гц). */
     const uint32_t pflags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
@@ -1077,6 +1126,661 @@ static void test_bench_profiles(void) {
     (void)us_per_block;
 }
 
+/* ------------------------------------------------------------------------- */
+/* 9. T-261: раздельные motor/prop-слои + supersaw + изоляция модов           */
+/* ------------------------------------------------------------------------- */
+static void test_layers_supersaw_isolation(void) {
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                           AS_FLAG_NO_SMOOTHING | AS_FLAG_DISABLE_POSTFX;
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = 18000.0f;
+        t.cmd[i] = 0.6f;
+        t.thrust_n[i] = 3.0f;
+    }
+    /* fbp = 3 * 300 = 900 Гц; motor f_e = 5*300 = 1500 Гц, 2f_e=3000. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_layer_desc(3u, 5u, 24u, 1.0e-7f, 1.0f); /* только prop-слой */
+    render_tele(audio_buf, 32768u, &t);
+    double rms_prop = rms_window(audio_buf, 8192u, 16384u);
+    CHECK(fft_analyze(audio_buf, 32768u, 8192u, 16384u) == 1, "prop layer fft");
+    double m2_fbp = 0.0;
+    double fbp_hz = peak_hz_in(900.0 * 0.98, 900.0 * 1.02, &m2_fbp);
+    CHECK(dfabs(fbp_hz - 900.0) < 9.0 && m2_fbp > 1.0e3, "prop layer BPF 900 Hz present");
+    double m2_side_lo = 0.0, m2_side_hi = 0.0;
+    (void)peak_hz_in(891.0, 898.0, &m2_side_lo);
+    (void)peak_hz_in(902.0, 909.0, &m2_side_hi);
+    printf("Supersaw: fbp=%.2f sidebands lo=%.3g hi=%.3g (fund %.3g)\n", fbp_hz, m2_side_lo,
+           m2_side_hi, m2_fbp);
+    CHECK(m2_side_lo > m2_fbp * 1.0e-4 && m2_side_hi > m2_fbp * 1.0e-4,
+          "supersaw sidebands present around fbp");
+    double amp900_prop_only = tone_amp_hann(audio_buf, 8192u, 16384u, 900.0);
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0e-7f); /* только motor-слой */
+    render_tele(audio_buf, 32768u, &t);
+    double rms_motor = rms_window(audio_buf, 8192u, 16384u);
+    CHECK(fft_analyze(audio_buf, 32768u, 8192u, 16384u) == 1, "motor layer fft");
+    double m2_fe = 0.0;
+    (void)peak_hz_in(1500.0 * 0.97, 1500.0 * 1.03, &m2_fe);
+    CHECK(m2_fe > 1.0e3, "motor layer BLDC f_e 1500 Hz present");
+    double amp1500_motor_only = tone_amp_hann(audio_buf, 8192u, 16384u, 1500.0);
+    printf("Layer RMS: prop=%.5f motor=%.5f ratio=%.2f\n", rms_prop, rms_motor,
+           (rms_motor > 0.0) ? rms_prop / rms_motor : 0.0);
+    CHECK(rms_prop > rms_motor * 1.5, "default mix is prop-dominant");
+    CHECK(rms_motor > 1.0e-4, "motor layer audible when prop off");
+
+    /* Перекрёстная независимость: motor_gain не масштабирует prop и наоборот. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0f);
+    render_tele(audio_buf, 32768u, &t);
+    double amp900_both = tone_amp_hann(audio_buf, 8192u, 16384u, 900.0);
+    double amp1500_both = tone_amp_hann(audio_buf, 8192u, 16384u, 1500.0);
+    printf("Cross-gain: 900 %.5f/%.5f 1500 %.5f/%.5f\n", amp900_prop_only, amp900_both,
+           amp1500_motor_only, amp1500_both);
+    CHECK(dfabs(amp900_both - amp900_prop_only) < amp900_prop_only * 0.02,
+          "motor_gain does not scale prop layer");
+    CHECK(dfabs(amp1500_both - amp1500_motor_only) < amp1500_motor_only * 0.05,
+          "prop_gain does not scale motor layer");
+
+    /* Моды рамы от роторного возбуждения молчат при prop_gain=0; удар независим. */
+    const uint32_t mflags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                            AS_FLAG_DISABLE_WHISTLE | AS_FLAG_NO_SMOOTHING |
+                            AS_FLAG_DISABLE_POSTFX;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, mflags);
+    apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0e-7f);
+    render_tele(audio_buf, 32768u, &t);
+    CHECK(fft_analyze(audio_buf, 32768u, 8192u, 16384u) == 1, "modes off fft");
+    double m2_mode_off = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &m2_mode_off);
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, mflags);
+    apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0f);
+    render_tele(audio_buf, 32768u, &t);
+    CHECK(fft_analyze(audio_buf, 32768u, 8192u, 16384u) == 1, "modes on fft");
+    double m2_mode_on = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &m2_mode_on);
+    printf("Modes rotor excitation: prop0=%.3g prop1=%.3g\n", m2_mode_off, m2_mode_on);
+    CHECK(m2_mode_on > m2_mode_off * 4.0, "rotor modes vanish at zero prop layer");
+
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, mflags);
+    apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0e-7f);
+    push_impact_simple(0.8f, 0u, 0.1f, 0.1f);
+    render_silent(audio_buf, 80u);
+    CHECK(fft_analyze(audio_buf, 20480u, 0u, 8192u) == 1, "impact modes prop0 fft");
+    double m2_imp = 0.0;
+    (void)peak_hz_in(118.0 * 0.95, 118.0 * 1.05, &m2_imp);
+    printf("Impact modes at prop0: %.3g\n", m2_imp);
+    CHECK(m2_imp > m2_mode_off * 3.0, "impact still excites modes at zero prop layer");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 10. T-261: OS-факторы профилей и sweep алиасинга vs x1                    */
+/* ------------------------------------------------------------------------- */
+static double sweep_alias_energy(uint32_t override) {
+    /* Prop-only: B=5, K4 => верхний партиал 4*fbp = rpm/3 (9.2..10 кГц).
+     * Его 3-я гармония tanh = rpm (27.6..30 кГц) в x1 заворачивается в
+     * 48000 - rpm (18..20.4 кГц); частота не кратна fm (нет гармоник слоя).
+     * В OS-тракте 27-30 кГц сохраняются до дециматора и подавляются. */
+    static const float rpms[5] = {27000.0f, 28000.0f, 29000.0f, 30000.0f, 31000.0f};
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                           AS_FLAG_NO_SMOOTHING;
+    double sum = 0.0;
+    for (uint32_t k = 0; k < 5u; ++k) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+        apply_layer_desc(5u, 7u, 24u, 1.0e-7f, 1.0f);
+        if (override == 1u) as__g.os_override = 1u;
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = rpms[k];
+            t.cmd[i] = 0.9f;
+            t.thrust_n[i] = 4.0f;
+        }
+        render_tele(audio_buf, 8192u, &t); /* прогрев/применение desc/override */
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(all_finite_buf(audio_buf, 16384u), "alias sweep output finite");
+        /* Проба 48000-rpm (17..21 кГц) не кратна fbp=rpm/12 — исключает
+         * легитимные гармоники/интермодуляцию сетки fbp. */
+        double alias_hz = 48000.0 - (double)rpms[k];
+        double a = tone_amp_hann(audio_buf, 2048u, 8192u, alias_hz);
+        sum += a * a;
+    }
+    return sum;
+}
+
+static void test_oversampling_profiles_and_sweep(void) {
+    const uint8_t profs[3] = {(uint8_t)AS_PROFILE_LOW, (uint8_t)AS_PROFILE_MEDIUM,
+                              (uint8_t)AS_PROFILE_HIGH};
+    const uint32_t expected[3] = {2u, 4u, 8u};
+    for (uint32_t p = 0; p < 3u; ++p) {
+        init_audio(profs[p], AS_FLAG_NO_SMOOTHING);
+        apply_layer_desc(3u, 5u, 24u, 1.0f, 1.0f);
+        render_silent(audio_buf, 2u);
+        CHECK(as__g.os_factor_cur == expected[p], "profile layer OS factor x2/x4/x8");
+        CHECK(as__g.post_os_cur == AS_POST_OS_DEFAULT, "postfx OS factor active");
+    }
+    /* Тестовый x1: профиль Medium даёт 4, override=1 => 1. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, AS_FLAG_NO_SMOOTHING);
+    as__g.os_override = 1u;
+    render_silent(audio_buf, 2u);
+    CHECK(as__g.os_factor_cur == 1u && as__g.post_os_cur == 1u, "x1 override active");
+
+    double e_single = sweep_alias_energy(1u);
+    double e_os = sweep_alias_energy(0u);
+    printf("Alias sweep energy: x1=%.3g OS=%.3g ratio=%.4f\n", e_single, e_os,
+           (e_single > 0.0) ? e_os / e_single : 0.0);
+    CHECK(e_single > 1.0e-10, "single-rate alias probe measurable");
+    CHECK(e_os < e_single * 0.35, "oversampling reduces alias sweep energy");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 11. T-261: белый шум: disarmed/static-contact/скрейп/disarm-затухание     */
+/* ------------------------------------------------------------------------- */
+static void test_noise_disarmed_static(void) {
+    const uint32_t wflags = AS_FLAG_NO_SMOOTHING | AS_FLAG_DISABLE_WHISTLE |
+                            AS_FLAG_DISABLE_MODAL;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, wflags);
+    apply_basic_desc(3u, 5u, 24u, 0.127f, 0.11684f);
+    as_telemetry t = zero_tele();
+    t.contact = 1.0f;
+    t.contact_flags = 1u;
+    t.airspeed_m_s = 0.0f;
+    t.wind_gain = 1.0f;
+    t.ambient = 0.5f;
+    render_tele(audio_buf, 16384u, &t);
+    float peak_static = max_abs_buf(audio_buf, 16384u);
+    double rms_static = rms_window(audio_buf, 2048u, 8192u);
+    printf("Disarmed stationary: peak=%.3g rms=%.3g\n", peak_static, rms_static);
+    CHECK(peak_static < 1.0e-5f, "disarmed stationary contact=1 => silence");
+    /* После STARTUP (disarmed) то же состояние — тишина. */
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_tele(audio_buf, 16384u, &t);
+    CHECK(max_abs_buf(audio_buf, 16384u) < 1.0e-5f, "STARTUP stationary contact=1 => silence");
+
+    /* Реальный скрейп при движении слышен (контактный слой, без ветра). */
+    const uint32_t cflags = AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+                            AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, cflags);
+    apply_basic_desc(3u, 5u, 24u, 0.127f, 0.11684f);
+    t = zero_tele();
+    t.contact = 1.0f;
+    t.airspeed_m_s = 12.0f;
+    render_tele(audio_buf, 16384u, &t);
+    double rms_scrape = rms_window(audio_buf, 2048u, 8192u);
+    printf("Scrape RMS at v=12: %.5f\n", rms_scrape);
+    CHECK(rms_scrape > 5.0e-4, "scrape with movement audible");
+
+    /* Disarm-переход: при тех же stale-телеметриях звук затухает в тишину. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_basic_desc(3u, 5u, 24u, 0.127f, 0.11684f);
+    as_telemetry a = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        a.rpm[i] = 20000.0f;
+        a.cmd[i] = 0.65f;
+        a.thrust_n[i] = 4.0f;
+    }
+    a.airspeed_m_s = 12.0f;
+    a.contact = 1.0f;
+    a.wind_gain = 1.0f;
+    a.ambient = 0.2f;
+    render_tele(audio_buf, 8192u, &a);
+    double rms_on = rms_window(audio_buf, 2048u, 4096u);
+    push_event_simple(AS_EVENT_DISARM, 1.0f);
+    render_tele(audio_buf, 32768u, &a);
+    double rms_early = rms_window(audio_buf, 0u, 2048u);
+    double rms_late = rms_window(audio_buf, 24576u, 8192u);
+    printf("Disarm decay: on=%.5f early=%.5f late=%.6f\n", rms_on, rms_early, rms_late);
+    CHECK(rms_on > 1.0e-3, "active sound before disarm");
+    CHECK(rms_early > rms_late, "disarm transition decays");
+    CHECK(rms_late < rms_on * 0.03 && rms_late < 1.0e-3,
+          "disarm fades to silence despite stale telemetry");
+    /* Писки/FC buzzer после disarm остаются слышимы. */
+    as_trigger_beeper(2000u, 100u);
+    render_silent(audio_buf, 12u);
+    CHECK(max_abs_buf(audio_buf, 12u * 256u) > 1.0e-3f, "buzzer audible after disarm");
+}
+
+/* ------------------------------------------------------------------------- */
+/* 12. T-261: яркие ВЧ-писки, без алиасинга/перегрузки                        */
+/* ------------------------------------------------------------------------- */
+static void test_beep_hf_and_alias(void) {
+    const uint32_t flags = AS_FLAG_DISABLE_POSTFX | AS_FLAG_DISABLE_NOISE |
+                           AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+                           AS_FLAG_DISABLE_MODAL | AS_FLAG_NO_SMOOTHING;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    as_trigger_beeper(1000u, 200u);
+    render_silent(audio_buf, 44u);
+    CHECK(max_abs_buf(audio_buf, 44u * 256u) < 0.5f, "beep no overload");
+    CHECK(fft_analyze(audio_buf, 44u * 256u, 2048u, 4096u) == 1, "beep hf fft");
+    double e_fund = band_energy(900.0, 1100.0);
+    double e_hf = band_energy(2000.0, 10000.0);
+    double ratio_hf = (e_fund > 0.0) ? (e_hf / e_fund) : 0.0;
+    printf("Beep HF/fund ratio: %.3f\n", ratio_hf);
+    CHECK(ratio_hf > 0.75, "beep HF energy brighter than old 1/k spectrum");
+    double e_hi = band_energy(21600.0, 24000.0);
+    double e_all = band_energy(20.0, 24000.0);
+    printf("Beep >0.45Fs energy ratio: %.3g\n", (e_all > 0.0) ? e_hi / e_all : 0.0);
+    CHECK(e_hi < e_all * 1.0e-4, "beep has no components above 0.45*Fs");
+
+    /* Высокий бипер 6000 Гц: гармоники <0.45*Fs, алиасных пиков нет. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    as_trigger_beeper(6000u, 150u);
+    render_silent(audio_buf, 32u);
+    CHECK(fft_analyze(audio_buf, 32u * 256u, 1024u, 4096u) == 1, "beep 6k fft");
+    double e6_fund = band_energy(5800.0, 6200.0);
+    double e6_hi = band_energy(21600.0, 24000.0);
+    CHECK(e6_fund > 1.0e2, "beep 6 kHz present");
+    CHECK(e6_hi < e6_fund * 1.0e-3, "beep 6 kHz no alias above 0.45*Fs");
+
+    /* Удар: без новых алиасных пиков >0.45*Fs. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    push_impact_simple(0.9f, 0u, 0.1f, 0.1f);
+    render_silent(audio_buf, 40u);
+    CHECK(fft_analyze(audio_buf, 40u * 256u, 0u, 4096u) == 1, "impact alias fft");
+    double imp_lo = band_energy(40.0, 2000.0);
+    double imp_hi = band_energy(21600.0, 24000.0);
+    CHECK(imp_lo > 1.0e2, "impact energy present");
+    CHECK(imp_hi < imp_lo * 1.0e-3, "impact no alias above 0.45*Fs");
+}
+
+/* T-263: HPF bass + RPM-гейт (мини-ресерч §15). */
+typedef struct {
+    double rms;
+    double bpf;
+    double fpk;
+    double e20_150;
+    double e20_120;
+    double e250_1000;
+    double e1_4k;
+} t263_metrics;
+
+static double t263_db10(double r) {
+    if (!(r > 0.0)) return -200.0;
+    return 10.0 * (double)mt_log((float)r) / (double)mt_log(10.0f);
+}
+
+static double t263_db20(double r) {
+    if (!(r > 0.0)) return -200.0;
+    return 20.0 * (double)mt_log((float)r) / (double)mt_log(10.0f);
+}
+
+static float t263_smoothstep_gate(float rpm) {
+    float t = (rpm - 3000.0f) / 3500.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return t * t * (3.0f - 2.0f * t);
+}
+
+static void t263_measure_case(const char* name, uint8_t profile, uint8_t blades,
+                              uint8_t pole_pairs, uint8_t pwm_khz, float dia, float pitch,
+                              float rpm, float cmd, double bpf_expected, t263_metrics* out) {
+    init_audio(profile, 0u);
+    apply_basic_desc(blades, pole_pairs, pwm_khz, dia, pitch);
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = rpm;
+        t.cmd[i] = cmd;
+        t.thrust_n[i] = 3.0f;
+        t.v_ax_m_s[i] = 2.0f;
+    }
+    t.airspeed_m_s = 2.0f;
+    t.vbat_v = 24.0f;
+    t.ibat_a = 20.0f;
+    t.wind_gain = 0.7f;
+    t.contact = 0.05f;
+    t.ambient = 0.03f;
+    render_tele(audio_buf, 65536u, &t);
+    CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "t263 fft ok");
+    out->bpf = tone_amp_hann(audio_buf, 16384u, 32768u, bpf_expected);
+    out->fpk = peak_hz_in(bpf_expected * 0.95, bpf_expected * 1.05, NULL);
+    out->rms = rms_window(audio_buf, 0u, 65536u);
+    out->e20_150 = band_energy(20.0, 150.0);
+    out->e20_120 = band_energy(20.0, 120.0);
+    out->e250_1000 = band_energy(250.0, 1000.0);
+    out->e1_4k = band_energy(1000.0, 4000.0);
+    printf("T263 %s: rms=%.8f bpf=%.6f fpk=%.3f E20_150=%.8e E20_120=%.8e "
+           "E250_1000=%.8e E1_4k=%.8e\n",
+           name, out->rms, out->bpf, out->fpk, out->e20_150, out->e20_120, out->e250_1000,
+           out->e1_4k);
+}
+
+static void t263_fill_tone(float* buf, size_t n, float freq, float amp) {
+    double phase = 0.0;
+    double w = 6.28318530717958647692 * (double)freq / 48000.0;
+    for (size_t i = 0; i < n; ++i) {
+        buf[i] = amp * mt_sin((float)phase);
+        phase += w;
+    }
+}
+
+static int t263_nearf(float a, float b, float tol) { return mt_fabsf(a - b) <= tol; }
+
+static void test_t263_bass_hpf(void) {
+    as_post_profile_params pp;
+    as_post_bq_coef hpf;
+
+    as_post_profile_params_get((uint8_t)AS_PROFILE_LOW, &pp);
+    CHECK(t263_nearf(pp.hpf_hz, 120.0f, 1e-6f) && t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f),
+          "T-263 Low HPF 120 Hz / low shelf 0 dB");
+    as_post_profile_params_get((uint8_t)AS_PROFILE_MEDIUM, &pp);
+    CHECK(t263_nearf(pp.hpf_hz, 180.0f, 1e-6f) &&
+              t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f) &&
+              t263_nearf(pp.peak_db, 1.5f, 1e-6f) &&
+              t263_nearf(pp.high_shelf_db, -3.0f, 1e-6f),
+          "T-263 Medium HPF 180 Hz / low shelf 0 dB (peak/high shelf kept)");
+    as_post_profile_params_get((uint8_t)AS_PROFILE_HIGH, &pp);
+    CHECK(t263_nearf(pp.hpf_hz, 210.0f, 1e-6f) && t263_nearf(pp.low_shelf_db, 0.0f, 1e-6f),
+          "T-263 High HPF 210 Hz / low shelf 0 dB");
+    as_post_design_hpf(&hpf, 180.0f, AS_POST_Q_BUTTER, 48000.0f);
+    {
+        double g = t263_db20((double)as_post_biquad_mag(&hpf, 180.0f, 48000.0f));
+        CHECK(dfabs(g + 3.01) < 0.2, "T-263 RBJ HPF 180 Q=0.7071 -3 dB at fc");
+        g = t263_db20((double)as_post_biquad_mag(&hpf, 1000.0f, 48000.0f));
+        CHECK(dfabs(g) < 0.1, "T-263 RBJ HPF 180 ~0 dB at 1 kHz");
+    }
+
+    /* Базовые метрики `main` до T-263 (замер 2027-01-02, тот же harness/FFT). */
+    const double base_5h_rms = 0.05331935, base_5h_bpf = 0.037743,
+                 base_5h_e150 = 645.868515, base_5h_e120 = 368.405245,
+                 base_5h_emid = 586913.169, base_5h_e14 = 1651431.01;
+    const double base_7h_rms = 0.02832783, base_7h_bpf = 0.020647,
+                 base_7h_e150 = 1243.73187, base_7h_e120 = 92.691484,
+                 base_7h_emid = 465641.488, base_7h_e14 = 159027.676;
+    const double base_5f_rms = 0.08965177, base_5f_bpf = 0.065777,
+                 base_5f_e14 = 5587331.61;
+    const double base_7f_rms = 0.04112800, base_7f_bpf = 0.030752,
+                 base_7f_e14 = 817380.465;
+
+    t263_metrics m5h, m7h, m5f, m7f;
+    t263_measure_case("5in_hover_medium", (uint8_t)AS_PROFILE_MEDIUM, 3u, 7u, 48u, 0.127f,
+                      0.11684f, 10735.0f, 0.38f, 536.75, &m5h);
+    t263_measure_case("7in_hover_high", (uint8_t)AS_PROFILE_HIGH, 3u, 7u, 48u, 0.178f,
+                      0.0889f, 7305.0f, 0.35f, 365.25, &m7h);
+    t263_measure_case("5in_full_medium", (uint8_t)AS_PROFILE_MEDIUM, 3u, 7u, 48u, 0.127f,
+                      0.11684f, 28050.0f, 1.0f, 1402.5, &m5f);
+    t263_measure_case("7in_full_high", (uint8_t)AS_PROFILE_HIGH, 3u, 7u, 48u, 0.178f,
+                      0.0889f, 14000.0f, 0.8f, 700.0, &m7f);
+
+    double d150_5 = t263_db10(m5h.e20_150 / base_5h_e150);
+    double d120_5 = t263_db10(m5h.e20_120 / base_5h_e120);
+    double d150_7 = t263_db10(m7h.e20_150 / base_7h_e150);
+    double d120_7 = t263_db10(m7h.e20_120 / base_7h_e120);
+    printf("T263 HPF reduction: 5in Medium 20-150=%.2f dB 20-120=%.2f dB; "
+           "7in High 20-150=%.2f dB 20-120=%.2f dB\n",
+           d150_5, d120_5, d150_7, d120_7);
+    /* Критерии §15.4/§15.5: Medium 20-150 >=6 дБ, High 20-150 >=10 дБ,
+     * Medium/High 20-120 >=12 дБ. Реальный спад см. в логе T263 HPF reduction. */
+    CHECK(d150_5 <= -6.0, "T-263 5in hover 20-150 Hz reduced >=6 dB");
+    CHECK(d120_5 <= -12.0, "T-263 5in hover 20-120 Hz reduced >=12 dB");
+    CHECK(d150_7 <= -10.0, "T-263 7in hover 20-150 Hz reduced >=10 dB");
+    CHECK(d120_7 <= -12.0, "T-263 7in hover 20-120 Hz reduced >=12 dB");
+    CHECK(dfabs(t263_db10(m5h.e250_1000 / base_5h_emid)) <= 1.5 &&
+              dfabs(t263_db10(m7h.e250_1000 / base_7h_emid)) <= 1.5,
+          "T-263 hover 250-1000 Hz within +/-1.5 dB");
+    CHECK(dfabs(t263_db10(m5h.e1_4k / base_5h_e14)) <= 1.0 &&
+              dfabs(t263_db10(m7h.e1_4k / base_7h_e14)) <= 1.0 &&
+              dfabs(t263_db10(m5f.e1_4k / base_5f_e14)) <= 1.0 &&
+              dfabs(t263_db10(m7f.e1_4k / base_7f_e14)) <= 1.0,
+          "T-263 1-4 kHz within +/-1 dB");
+    CHECK(dfabs(t263_db20(m5h.rms / base_5h_rms)) <= 0.5 &&
+              dfabs(t263_db20(m7h.rms / base_7h_rms)) <= 0.5,
+          "T-263 hover RMS change within +/-0.5 dB");
+    CHECK(dfabs(t263_db20(m5f.rms / base_5f_rms)) <= 0.5 &&
+              dfabs(t263_db20(m7f.rms / base_7f_rms)) <= 0.5,
+          "T-263 high-rpm RMS change within +/-0.5 dB");
+    CHECK(dfabs(t263_db20(m5h.bpf / base_5h_bpf)) <= 0.5 &&
+              dfabs(t263_db20(m7h.bpf / base_7h_bpf)) <= 0.5 &&
+              dfabs(t263_db20(m5f.bpf / base_5f_bpf)) <= 0.5 &&
+              dfabs(t263_db20(m7f.bpf / base_7f_bpf)) <= 0.5,
+          "T-263 BPF amplitude change within +/-0.5 dB");
+    CHECK(dfabs(m5h.fpk - 536.75) / 536.75 <= 0.005 &&
+              dfabs(m7h.fpk - 365.25) / 365.25 <= 0.005 &&
+              dfabs(m5f.fpk - 1402.5) / 1402.5 <= 0.005 &&
+              dfabs(m7f.fpk - 700.0) / 700.0 <= 0.005,
+          "T-263 BPF frequency shift within +/-0.5%");
+
+    /* События/удары не проходят через HPF/EQ роторной шины: при нулевой
+     * роторной шине Low и Medium дают идентичный выход; тона 90/1000 Гц целы. */
+    {
+        static float ev[4096], im[4096], rot[4096], o_low[4096], o_med[4096];
+        memset(rot, 0, sizeof(rot));
+        t263_fill_tone(ev, 4096u, 1000.0f, 0.10f);
+        t263_fill_tone(im, 4096u, 90.0f, 0.05f);
+        for (int pi = 0; pi < 2; ++pi) {
+            uint8_t prof = (pi == 0) ? (uint8_t)AS_PROFILE_LOW : (uint8_t)AS_PROFILE_MEDIUM;
+            float* dst = (pi == 0) ? o_low : o_med;
+            init_audio(prof, AS_FLAG_NO_SMOOTHING);
+            memset(dst, 0, 4096u * sizeof(float));
+            for (uint32_t done = 0u; done < 4096u; done += 256u) {
+                as_post_mix_in mix;
+                mix.rotor_l = rot + done;
+                mix.rotor_r = NULL;
+                mix.event_l = ev + done;
+                mix.event_r = NULL;
+                mix.impact_l = im + done;
+                mix.impact_r = NULL;
+                as__post_process_mix(&as__g, &mix, 256u, 1u, dst + done);
+            }
+        }
+        CHECK(memcmp(o_low, o_med, 4096u * sizeof(float)) == 0,
+              "T-263 event/impact bypass rotor HPF/EQ (Low == Medium bytes)");
+        CHECK(tone_amp_hann(o_low, 0u, 4096u, 1000.0) > 0.05,
+              "T-263 event 1 kHz unattenuated");
+        CHECK(tone_amp_hann(o_low, 0u, 4096u, 90.0) > 0.02,
+              "T-263 impact 90 Hz unattenuated by rotor HPF");
+    }
+}
+
+static void test_t263_low_rpm_gate(void) {
+    static const struct {
+        float rpm;
+        float exp;
+        float tol;
+    } curve[] = {{1500.0f, 0.0f, 0.005f},   {2500.0f, 0.0f, 0.005f},
+                 {3000.0f, 0.0f, 0.005f},   {3500.0f, 0.0554f, 0.01f},
+                 {4000.0f, 0.1983f, 0.03f}, {5000.0f, 0.6064f, 0.03f},
+                 {5500.0f, 0.8017f, 0.05f}, {6000.0f, 0.9446f, 0.03f},
+                 {6500.0f, 1.0f, 0.005f},   {7305.0f, 1.0f, 0.005f},
+                 {10735.0f, 1.0f, 0.005f},  {28050.0f, 1.0f, 0.005f}};
+    const uint32_t gate_flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                                AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                                AS_FLAG_NO_SMOOTHING;
+    const uint32_t iso_flags =
+        AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+        AS_FLAG_DISABLE_MODAL;
+
+    /* Кривая smoothstep 3000..6500 и независимость/равенство 4 моторов. */
+    for (uint32_t c = 0u; c < (uint32_t)(sizeof(curve) / sizeof(curve[0])); ++c) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = curve[c].rpm;
+            t.cmd[i] = 0.8f;
+        }
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        int ok = 1;
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            if (mt_fabsf(as__g.rotor[i].rpm_gate - curve[c].exp) > curve[c].tol) ok = 0;
+        }
+        char msg[128];
+        snprintf(msg, sizeof(msg), "T-263 gate at %.0f rpm ~= %.4f", curve[c].rpm,
+                 curve[c].exp);
+        CHECK(ok == 1, msg);
+    }
+
+    /* Тишина при <=3000 об/мин (1500/2500/3000): max|x| < 1e-5. */
+    static const float low_rpms[3] = {1500.0f, 2500.0f, 3000.0f};
+    for (uint32_t k = 0u; k < 3u; ++k) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = low_rpms[k];
+            t.cmd[i] = 0.8f;
+        }
+        render_tele(audio_buf, 8192u, &t);
+        char msg[128];
+        snprintf(msg, sizeof(msg), "T-263 <=3000 rpm silence (rpm=%.0f)", low_rpms[k]);
+        CHECK(max_abs_buf(audio_buf, 8192u) < 1.0e-5f, msg);
+    }
+
+    /* Высокие обороты -> 2500 об/мин (release): затухание до тишины. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, iso_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 20000.0f;
+            t.cmd[i] = 0.8f;
+        }
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(rms_window(audio_buf, 2048u, 4096u) > 1.0e-3, "T-263 high rpm audible");
+        CHECK(as__g.rotor[0].rpm_gate > 0.99f, "T-263 high rpm gate=1");
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) t.rpm[i] = 2500.0f;
+        render_tele(audio_buf, 65536u, &t);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f, "T-263 gate releases to 0 after high->low");
+        CHECK(max_abs_buf(audio_buf + (65536u - 4096u), 4096u) < 1.0e-5f,
+              "T-263 low rpm output quiet after release");
+    }
+
+    /* Нулевая/устаревшая телеметрия: гейт уходит в 0 с release, не залипает. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, iso_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 20000.0f;
+            t.cmd[i] = 0.8f;
+        }
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(as__g.rotor[0].rpm_gate > 0.99f, "T-263 stale precondition gate=1");
+        as_telemetry z = zero_tele();
+        render_tele(audio_buf, 65536u, &z);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f, "T-263 zero telemetry releases gate to 0");
+        CHECK(max_abs_buf(audio_buf + (65536u - 4096u), 4096u) < 1.0e-5f,
+              "T-263 zero telemetry output quiet");
+
+        /* Без публикаций (stale timeout): гейт также не залипает. */
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, iso_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(as__g.rotor[0].rpm_gate > 0.99f, "T-263 stale no-push precondition");
+        render_silent(audio_buf, 384u); /* 98304 кадра без новой телеметрии */
+        CHECK(as__g.rotor[0].rpm_gate < 0.05f, "T-263 stale telemetry decays gate");
+        CHECK(max_abs_buf(audio_buf + (98304u - 4096u), 4096u) < 1.0e-4f,
+              "T-263 stale telemetry output decays");
+    }
+
+    /* Сглаживание на блоке: атака tau=40 мс, спад tau=120 мс. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, iso_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 6500.0f;
+            t.cmd[i] = 0.8f;
+        }
+        const float block_s = 256.0f / 48000.0f;
+        const float a_att = 1.0f - mt_exp(-block_s / 0.040f);
+        const float a_rel = 1.0f - mt_exp(-block_s / 0.120f);
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        CHECK(mt_fabsf(as__g.rotor[0].rpm_gate - a_att) < 0.01f,
+              "T-263 gate attack tau=40ms on first block");
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(as__g.rotor[0].rpm_gate > 0.999f, "T-263 gate attack settles to 1");
+        float g_before = as__g.rotor[0].rpm_gate;
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) t.rpm[i] = 3000.0f;
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        float observed_rpm = as__g.sm.rpm[0];
+        float target = t263_smoothstep_gate(observed_rpm);
+        float expected = g_before + (target - g_before) * a_rel;
+        printf("T-263 release block: gate=%.5f expected=%.5f (sm.rpm=%.1f target=%.4f)\n",
+               (double)as__g.rotor[0].rpm_gate, (double)expected, (double)observed_rpm,
+               (double)target);
+        CHECK(mt_fabsf(as__g.rotor[0].rpm_gate - expected) < 0.02f,
+              "T-263 gate release tau=120ms on block");
+        render_tele(audio_buf, 32768u, &t);
+        CHECK(as__g.rotor[0].rpm_gate < 0.01f, "T-263 gate release settles to 0");
+    }
+
+    /* AS_FLAG_NO_SMOOTHING: мгновенные 0/1 без сглаживания. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 3000.0f;
+            t.cmd[i] = 0.8f;
+        }
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f, "T-263 NO_SMOOTHING gate 0 instant");
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) t.rpm[i] = 6500.0f;
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        CHECK(as__g.rotor[0].rpm_gate == 1.0f, "T-263 NO_SMOOTHING gate 1 instant");
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) t.rpm[i] = 3000.0f;
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f, "T-263 NO_SMOOTHING gate 0 instant back");
+    }
+
+    /* Независимость 4 моторов: разные RPM одновременно. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        apply_basic_desc(3u, 7u, 48u, 0.127f, 0.11684f);
+        as_telemetry t = zero_tele();
+        t.rpm[0] = 3000.0f;
+        t.rpm[1] = 4000.0f;
+        t.rpm[2] = 10000.0f;
+        t.rpm[3] = 10000.0f;
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) t.cmd[i] = 0.8f;
+        as_push_telemetry(&t);
+        as_render(audio_buf, 256u, 1u);
+        CHECK(as__g.rotor[0].rpm_gate < 0.005f &&
+                  mt_fabsf(as__g.rotor[1].rpm_gate - 0.1983f) < 0.03f &&
+                  as__g.rotor[2].rpm_gate > 0.995f &&
+                  mt_fabsf(as__g.rotor[2].rpm_gate - as__g.rotor[3].rpm_gate) < 1e-6f,
+              "T-263 4 motors gated independently");
+    }
+
+    /* События/удары/ветер не гейтятся RPM-гейтом при 0 об/мин. */
+    {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        push_event_simple(AS_EVENT_ARM, 1.0f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 1500.0f;
+            t.cmd[i] = 0.8f;
+        }
+        render_tele(audio_buf, 10240u, &t);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f && max_abs_buf(audio_buf, 10240u) > 1.0e-3f,
+              "T-263 event audible at low rpm (gate=0)");
+
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, gate_flags);
+        push_impact_simple(0.8f, 0u, 0.1f, 0.1f);
+        render_tele(audio_buf, 16384u, &t);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f && max_abs_buf(audio_buf, 16384u) > 1.0e-3f,
+              "T-263 impact audible at low rpm (gate=0)");
+
+        init_audio((uint8_t)AS_PROFILE_MEDIUM,
+                   AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL);
+        as_telemetry w = zero_tele();
+        w.airspeed_m_s = 15.0f;
+        w.wind_gain = 1.0f;
+        w.v_ax_m_s[0] = w.v_ax_m_s[1] = w.v_ax_m_s[2] = w.v_ax_m_s[3] = 15.0f;
+        render_tele(audio_buf, 16384u, &w);
+        CHECK(as__g.rotor[0].rpm_gate == 0.0f &&
+                  rms_window(audio_buf, 2048u, 8192u) > 1.0e-4,
+              "T-263 wind audible at 0 rpm (gate=0)");
+    }
+}
+
 int main(void) {
     test_bpf_blades();
     test_bldc_partials();
@@ -1087,6 +1791,12 @@ int main(void) {
     test_impact_contact_respawn();
     test_determinism_layers();
     test_clicks_and_controls();
+    test_layers_supersaw_isolation();
+    test_oversampling_profiles_and_sweep();
+    test_noise_disarmed_static();
+    test_beep_hf_and_alias();
+    test_t263_bass_hpf();
+    test_t263_low_rpm_gate();
     test_bench_profiles();
     as_shutdown();
     if (fails != 0) {

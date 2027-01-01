@@ -1,4 +1,4 @@
-# perf: desktop-вывод звука (T-258)
+# perf: desktop-вывод звука (T-258, T-262)
 
 **Дата:** 2027-01-01. **Окружение:** Windows 10/11 x64, clang-cl 23.1.3, Release (`-O2`,
 strict-FP для `audio_synth`/`core_math`), виртуализированное окружение; SDL3 3.4.22
@@ -6,6 +6,14 @@ strict-FP для `audio_synth`/`core_math`), виртуализированно�
 в этой среде недоступны (headless/CI), поэтому цифры ниже — по unit-тесту синтезатора
 (`audio_synth_unit`, T-254) и по headless null-sink прогонам `mt_app`; ручной замер в
 аудио-колбэке на реальной карте — **PENDING (T-260)**.
+
+**T-262:** проводка настроек/UI/web не добавляет работы в `as_render`: `motors`/`props` →
+`motor_gain`/`prop_gain` в существующих полях v1.2; смена `quality` идёт через
+`as_set_profile` (без перезапуска устройства/колбэка), ядро применяет профиль и per-layer
+OSF на границе блока (Low x2 / Medium x4 / High x8; Auto desktop → Medium x4). Unit-тест
+`test_app_audio_output` подтверждает достижение `as__g.profile_cur`/`os_factor_cur` и всех
+полей `desc_cur`, включая `beep_source=SYNTH` и `beeps=0` → `NONE`. Web-диагностика
+`mt_web_audio_info` расширена до 384 Б (64 слова, `os_factor` из ядра).
 
 | Показатель | Значение | Бюджет/примечание | Статус |
 |---|---|---|---|
@@ -42,15 +50,22 @@ python scripts/check_mojibake.py --root .
 git diff --check
 ```
 
-**Фактические результаты (2027-01-01):**
-- `windows-clangcl`: SDL `Audio: ON` (`disk dsound dummy wasapi`), `mt_app` собран, ctest subset
-  **7/7 PASS**: `mt_app_smoke` 9.66 s, `mt_app_e2e` 149.86 s (1121 проверка; включая T-258:
-  startup→arm, 3"/5"/7" дескрипторы, `--no-audio`, `AUDIO_APPLY`), `app_audio_output_unit`
-  181 проверка, `audio_synth_unit`, `app_audio_unit`, `headers_compile`, `api_version_contract`.
-- `windows-headless-nosdl`: `mt_app_smoke` 8.29 s, `app_audio_output_unit` 0.01 s — PASS.
-- Гейты: `check_deps` OK (13 модулей), `check_flags` OK (144 файла, clang-cl),
-  `check_symbols` OK (9 библиотек, 149058 инструкций), `check_mojibake` OK (981 файл, бинарных
-  175), `git diff --check` чисто.
+**Фактические результаты (2027-01-01, T-262):**
+- `windows-clangcl`: полная сборка PASS; полный default-набор `ctest -LE slow -j 4` —
+  **105/105 PASS** (270.37 s): `mt_app_smoke` PASS, `mt_app_e2e` PASS (1130 проверок,
+  129.13 s; включая T-262 audio-settings на 9 строках, reload, миграцию `rotors`,
+  quality High/Low, `beeps=0`), `ui_layer_unit` OK (2984 checks), `app_audio_unit` OK
+  (62 checks), `app_audio_output_unit` OK (198 checks; в т.ч. `os_factor_cur` x2/x4/x8),
+  `web_audio_unit` PASS (80 checks), `web_runtime_unit` PASS (186 checks),
+  `web_audio_js_test` PASS (46 checks), `web_runtime_js_test` PASS (194 checks),
+  `audio_synth_unit`/`audio_layers_unit`/`audio_post_unit` PASS, `headers_compile`/
+  `api_version_contract` PASS.
+- WASM: `ctest --test-dir build/wasm-release -LE slow -j 4` — **87/87 PASS** (107.79 s);
+  бандл 49 файлов 30 627 943 Б (29.21 MiB); браузерный `web_audio_e2e.js` — **PASS 24/24**.
+- Гейты: `check_deps` OK (13 модулей), `check_flags` windows OK (144 файла, clang-cl) /
+  wasm OK (143 файла, emcc), `check_symbols` windows OK (10 библиотек, 154370 инструкций),
+  `check_symbols` wasm — PENDING (нет `wasm-objdump`), `check_mojibake` OK (1002 файла,
+  бинарных 175), `git diff --check` чисто.
 
 **Бюджет и что остаётся измерить:**
 - Целевой бюджет звука — RESEARCH-16 §10/§4: Medium ≈ 2.5–4.5 % CPU одного ядра 2.4 ГГц,

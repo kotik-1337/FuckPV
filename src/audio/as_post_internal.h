@@ -2,7 +2,8 @@
  * RESEARCH-16 §8.1).
  *
  * Цепочка (профили Low/Medium/High):
- *   шина роторов: HPF 25 Гц (RBJ biquad) -> low shelf/peaking/high shelf ->
+ *   шина роторов: HPF профильный 120/180/210 Гц (T-263, RBJ biquad Q=0.7071) ->
+ *   low shelf (T-263: 0 дБ, снят в Medium/High)/peaking/high shelf ->
  *   tanh-сатурация -> linked-компрессор -> sidechain ducking (Medium/High) ->
  *   + шина событий/ударов (после компрессора, с приоритетом) -> DC-block ->
  *   soft limiter (tanh, ceiling профиля) -> мастер-громкость (сглаживание) ->
@@ -65,6 +66,7 @@ typedef struct {
 
 /* Целевые параметры профиля постобработки. */
 typedef struct {
+    float hpf_hz;         /* T-263: HPF роторной шины (Low 120 / Medium 180 / High 210 Гц) */
     float low_shelf_db;   /* low shelf @120 Гц (0 => выкл) */
     float peak_db;        /* peaking @1.2 кГц Q0.9 (0 => выкл) */
     float high_shelf_db;  /* high shelf @6 кГц */
@@ -89,6 +91,7 @@ typedef struct {
     as_post_bq_state bq[AS_POST_BANDS][2];
 
     /* Сглаженные на границе блока параметры профиля. */
+    float hpf_hz;
     float low_shelf_db;
     float peak_db;
     float high_shelf_db;
@@ -103,6 +106,7 @@ typedef struct {
     int params_ready;
 
     /* Кэш последних рассчитанных коэффициентов (чтобы не звать mt_* каждый блок). */
+    float c_hpf_hz;
     float c_low_db;
     float c_peak_db;
     float c_high_db;
@@ -140,9 +144,19 @@ typedef struct {
     float last_master_gain;
     int master_synced;
 
-    /* DC-block (одно-полюсный, после мастера). */
+    /* DC-block (одно-полюсный). */
     float dc_xprev[2];
     float dc_yprev[2];
+    float dc_pole;
+
+    /* T-261: anti-aliased нелинейная цепь — x2 oversampling с polyphase FIR
+     * интерполяцией/децимацией (prototype 48 taps, fc=21.5 кГц @96 кГц).
+     * os_factor = 2 (рабочий) или 1 (тестовый x1 override). */
+    uint32_t os_factor;
+    float up_coef[2][24];   /* [phase][tap] (DC-нормировка с множителем 2) */
+    float up_hist[6][24];   /* 6 шин/каналов: rotor L/R, event L/R, impact L/R */
+    float down_coef[48];    /* prototype, DC gain 1 */
+    float down_hist[2][48]; /* [channel][0=current high-rate .. 47=past] */
 } as_post_state;
 
 /* Значения по умолчанию для профиля (AS_PROFILE_LOW/MEDIUM/HIGH, 0..2). */
@@ -166,7 +180,6 @@ float as_post_comp_gain_for_env(const as_post_state* p, float env);
 #define AS_POST_COMP_THRESH_LIN 0.12589254f /* 10^(-18/20) */
 
 /* Постоянные частоты/добротности фильтров цепочки. */
-#define AS_POST_HPF_HZ 25.0f
 #define AS_POST_Q_BUTTER 0.70710678f /* Q = 1/sqrt(2) (~0.707), RBJ S=1 shelf */
 #define AS_POST_LOW_SHELF_HZ 120.0f
 #define AS_POST_PEAK_HZ 1200.0f
