@@ -1034,6 +1034,63 @@ static void test_osd_stats_stick_dismiss_force_disarm(void) {
     fc_destroy(c);
 }
 
+/* T-003-pid-fix: MAX CURRENT не должен оставаться 0A, если после fc_reset
+ * (restart/quick restart после краша) ARM/re-arm происходит раньше, чем BF
+ * успевает определить батарею (~1 с стабильного напряжения при disarmed). */
+static void test_osd_stats_fast_arm_after_reset(void) {
+    printf("-- T-003: OSD STATS MAX CURRENT после быстрого ARM после fc_reset --\n");
+    fc_config cfg = make_cfg((uint8_t)FC_OSD_MODE_MAX7456, (uint8_t)FC_VIDEO_PAL,
+                             0u, 16384u, 4u, 1u);
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "stats fast: create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    CHECK(arm_warmed(c, &t, &out), "stats fast: warm armed");
+    fc_rc_input rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 5.0f);
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f1;
+    memset(&f1, 0, sizeof(f1));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f1),
+          "stats fast: first STATS screen");
+    int max1 = -1;
+    CHECK(frame_stat_int(&f1, "MAX CURRENT", &max1) && max1 == 5,
+          "stats fast: first flight MAX CURRENT 5A");
+
+    /* T-212/T-250: restart после краша = fc_reset + fc_force_disarm, затем
+     * быстрый re-arm (AUX1 low->high) ДО ~1 с стабильного напряжения. */
+    fc_reset(c, &cfg);
+    t = 0u;
+    memset(&out, 0, sizeof(out));
+    CHECK(fc_force_disarm(c) == 1, "stats fast: fc_force_disarm returns 1");
+    rc = make_rc(1000u, 1000u);
+    step_ticks_ibat(c, &t, &rc, 2u, &out, 0.0f); /* снять arm_lock по AUX low */
+    rc = make_rc(1000u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 6000u, &out, 0.0f); /* свежий ARM до прогрева */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats fast: quick re-arm after reset/fc_force_disarm");
+    rc = make_rc(1600u, 2000u);
+    step_ticks_ibat(c, &t, &rc, 16000u, &out, 7.0f); /* 2 с на 7 А */
+    CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED,
+          "stats fast: still armed");
+    rc = make_rc(1000u, 1000u);
+    fc_osd_frame f2;
+    memset(&f2, 0, sizeof(f2));
+    CHECK(wait_stats_frame(c, &t, &rc, 60000u, &out, &f2),
+          "stats fast: STATS screen after final disarm");
+    int max2 = -1;
+    int mah2 = -1;
+    CHECK(frame_stat_int(&f2, "MAX CURRENT", &max2),
+          "stats fast: MAX CURRENT after restart parsed");
+    CHECK(frame_stat_int(&f2, "USED MAH", &mah2),
+          "stats fast: USED MAH after restart parsed");
+    CHECK(max2 == 7, "stats fast: MAX CURRENT after restart == 7A (not 0)");
+    CHECK(mah2 > 0, "stats fast: USED MAH after restart > 0mAh");
+    fc_destroy(c);
+}
+
 /* --------------------------------------------------------------------- */
 /* W25Q128 / Blackbox                                                    */
 /* --------------------------------------------------------------------- */
@@ -1466,6 +1523,7 @@ int main(void) {
     test_osd_stats_normal_disarm_resets();
     test_osd_stats_sticks_do_not_dismiss();
     test_osd_stats_stick_dismiss_force_disarm();
+    test_osd_stats_fast_arm_after_reset();
     test_flash_vspi_registers();
     test_flash_capacity_config();
     test_blackbox_api_and_header();

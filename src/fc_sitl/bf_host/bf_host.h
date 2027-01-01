@@ -113,6 +113,7 @@ typedef struct {
     uint32_t loop_rate_hz; /* 2000 / 4000 / 8000 (сетка fc_step 8 kHz) */
     uint8_t motor_count;   /* ожидается 4 (quad X)                 */
     uint8_t motor_pole_pairs;
+    uint8_t cell_count;    /* T-003: число банок батареи (1..6, 0 => авто) */
 
     /* T-011: vSPI + регистровые модели ICM42688P/BMI270. */
     uint8_t gyro_model;   /* fc_gyro_model: 0 ideal(ICM), 1 ICM, 2 BMI */
