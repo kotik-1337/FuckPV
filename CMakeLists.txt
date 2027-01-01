@@ -1387,6 +1387,20 @@ if(MT_BUILD_TESTS)
   endif()
   add_test(NAME audio_layers_unit COMMAND test_audio_layers)
 
+  # T-257 (ADR-048 §4, RESEARCH-16 §8.1): постобработка audio_synth — фильтры/сатурация,
+  # компрессор (статика/attack/release/linked), шины событий/ударов и sidechain-приоритет,
+  # профили Low/Medium/High, bypass, peak ceiling, THD, детерминизм, anti-zipper, CPU-bench.
+  add_executable(test_audio_post tests/unit/test_audio_post.c)
+  target_include_directories(test_audio_post PRIVATE src/audio)
+  target_link_libraries(test_audio_post PRIVATE audio_synth core_math)
+  set_target_properties(test_audio_post PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_audio_post PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME audio_post_unit COMMAND test_audio_post)
+
   # T-069: camera profiles P1-P5 (+16:9 variants) golden test.
   add_executable(test_camera_profiles tests/unit/test_camera_profiles.c)
   target_include_directories(test_camera_profiles PRIVATE src/ui/camera)
@@ -2238,7 +2252,7 @@ if(EMSCRIPTEN)
   endforeach()
   foreach(tgt test_detmath test_core_math_extra test_headers test_api_version
           test_rr_shader test_rr_core test_camera test_camera_profiles
-          test_audio_synth test_audio_layers test_platform_hid)
+          test_audio_synth test_audio_layers test_audio_post test_platform_hid)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS})
   endforeach()
   foreach(tgt test_core_body test_core_powertrain test_core_physics test_core_physics_refs)

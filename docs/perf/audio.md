@@ -47,3 +47,118 @@ budget (2000 blocks x 256, stereo, Medium)`; повторные прогоны 9
 - После T-256/T-257 обязательны повторные замеры по профилям LOW/MEDIUM/HIGH на x86_64
   и WASM/Node, проверки peak ≤ −1 dBFS при 4 ESC+ударе, THD/спектр, а также `max_block_us`
   и `cpu_load` в реальном аудио-колбэке.
+
+---
+
+# perf: postfx audio_synth (T-257)
+
+**Дата:** 2027-01-01. **Задача:** T-257 — цепочка постобработки (HPF/EQ/сатурация/
+linked-компрессор/шины событий/sidechain/soft limiter/мастер/DC-block), профили
+Low/Medium/High. **Окружение:** то же (Windows 11 x64, clang-cl 23.1.3, Release, strict-FP;
+WASM — Emscripten 7.0.5 / Node 26.15.1; виртуализированное окружение). Замеры — harness
+`tests/unit/test_audio_post.c` (`BENCH audio_post`, `clock()/CLOCKS_PER_SEC`, 2000 блоков ×
+256 фреймов, stereo, синтетические роторные шины; профиль фиксирован) и
+`tests/unit/test_audio_synth.c` (`BENCH audio_synth`, полный `as_render` с новой
+постобработкой). Точные замеры зависят от загрузки виртуализированной машины (разброс
+±15–25 %), поэтому приведены диапазоны нескольких прогонов.
+
+| Сценарий | Замер | Бюджет блока 5.33 мс | Статус |
+|---|---|---|---|
+| Windows x64 clang-cl, `audio_post` Low (direct chain), 2000×256 stereo | **9.5–14.0 мкс/блок** (0.037–0.055 мкс/фрейм) | 0.18–0.26 % | PASS |
+| Windows x64 clang-cl, `audio_post` Medium (direct chain), 2000×256 stereo | **24.0–27.5 мкс/блок** (0.094–0.107 мкс/фрейм) | 0.45–0.52 % | PASS |
+| Windows x64 clang-cl, `audio_post` High (direct chain), 2000×256 stereo | **26.0–26.5 мкс/блок** (0.102–0.104 мкс/фрейм) | 0.49–0.50 % | PASS |
+| Windows x64 clang-cl, полный `as_render` Medium после T-257, 2000×256 stereo | **29.5–38.5 мкс/блок** (0.115–0.150 мкс/фрейм) | 0.55–0.72 % | PASS (запас >100× к бюджету блока; цель Medium ≤4.5 % CPU) |
+| WASM Emscripten/Node, `audio_post` Low, 2000×256 stereo | **21.02 мкс/блок** (0.0821 мкс/фрейм) | 0.39 % | PASS |
+| WASM Emscripten/Node, `audio_post` Medium, 2000×256 stereo | **64.76 мкс/блок** (0.2530 мкс/фрейм) | 1.21 % | PASS |
+| WASM Emscripten/Node, `audio_post` High, 2000×256 stereo | **72.67 мкс/блок** (0.2839 мкс/фрейм) | 1.36 % | PASS |
+| WASM Emscripten/Node, полный `as_render` Medium после T-257 | **75.64 мкс/блок** (0.2955 мкс/фрейм) | 1.42 % | PASS (справочно; таймер Node грубый; ориентир Low WASM ≤6 % CPU) |
+| Память postfx | ~0.4–0.5 КБ в `as_state` (коэффициенты/состояния 4 биквадов на 2 канала, prev-коэффициенты, огибающие/duck/master/DC; статический BSS) | C6 < 100 МБ; куча не используется | PASS (0 аллокаций, сэмплов нет) |
+
+**Команды замера:**
+
+```bash
+build/windows-clangcl/test_audio_post.exe        # строки BENCH audio_post Low/Medium/High
+build/windows-clangcl/test_audio_synth.exe      # строка BENCH audio_synth (полный as_render)
+node build/wasm-release/test_audio_post.js
+ctest --test-dir build/windows-clangcl -R audio_post_unit --output-on-failure
+```
+
+Пример вывода (Windows, последний прогон):
+`BENCH audio_post Low: 14.00 us/block, 0.0547 us/frame, 0.26% of block budget`;
+`Medium: 27.50 us/block, 0.1074 us/frame, 0.52%`; `High: 26.50 us/block, 0.1035 us/frame,
+0.50%`; `BENCH audio_synth: 38.50 us/block, 0.1504 us/frame, 0.72%`. WASM:
+`Low 21.02 / Medium 64.76 / High 72.67 us/block`; `audio_synth 75.64 us/block`.
+
+**Функциональные метрики (фактические, `test_audio_post`):**
+
+- **THD (1 кГц, амплитуда 0.25, steady-окно 0.5 с, гармоники 2..10):** Low −138.75 дБ
+  (без сатурации), Medium −40.73 дБ, High −40.02 дБ — все выше порога −35 дБ по
+  RESEARCH-16 §8.1; компонента 20 кГц относительно 1 кГц −173.24 дБ.
+- **Худший случай (4 ESC-бип с гармониками + удар 90 Гц/τ80мс + 4 ротора полный газ):**
+  Low (ceil 0.5) peak 0.47222; Medium (ceil 0.89) peak 0.84056; High (ceil 1.0,
+  profile cap 0.91201) peak 0.86134; всё finite, `limiter_blocks > 0`, `peak_abs <= ceiling`;
+  публичный `as_render` (телеметрия 4×40000 rpm + impact + startup, ceil 0.5) — ≤0.5 для всех
+  профилей. Моно-худший случай ≤0.89.
+- **Компрессор:** attack 5 мс даёт 0.531 от steady-огибающей; steady gain Medium ≈0.519;
+  release 80 мс — 0.369, 200 мс — 0.082; Medium 2:1 (−3 дБ при +6 дБ env, −6 дБ при +12 дБ),
+  High 2.5:1 (0.5^0.6 / 0.25^0.6), Low 1:1. Интегрально Medium peak 0.2430 против Low 0.4003
+  на 1 кГц 0.4.
+- **Linked stereo:** тихий R (1300 Гц 0.04) один 0.04735 → при громком L (300 Гц 0.5) 0.02596
+  (−5.22 дБ) — общий detector давит оба канала.
+- **Sidechain-приоритет:** Medium duck −3.00 дБ (hold −2.99 дБ, восстановление −0.02 дБ к
+  +140..160 мс); High −6.00 дБ (hold −5.98, восстановление −0.11); Low 0.00 дБ; событие
+  1 кГц амплитудой 0.300 слышно; impact-шина триггерит duck −4.48 дБ; без шин duck=1.
+- **Профили (Low→Medium, малый уровень):** 120 Гц +1.02 дБ (середина полки +1 дБ), 1.2 кГц
+  +1.50 дБ, 10 кГц −0.90 дБ; хеши выхода трёх профилей различаются.
+- **Anti-zipper:** смена профиля Low→Medium на границе блока: boundary delta 0.00248 при
+  interior max 0.00388; смена master 1.0→0.25: boundary 0.00217 при interior max 0.03474.
+- **Детерминизм:** публичный сценарий и прямая цепочка — одинаковый FNV-хеш и побайтово
+  одинаковый выход после `as_reset`/reinit.
+
+**`cpu_load`/`max_block_us`:** в `as_stats` остаются `0.0` (T-254: wall-clock в `as_render`
+запрещён, детерминизм); измерение выполняет внешний harness. Подключение реальных метрик —
+интеграционная задача T-258/T-259. Символы `audio_synth.lib` (ручной `llvm-nm -u`):
+запрещённых libm/malloc/time/clock/pthread нет; `mt_sin/mt_cos/mt_exp/mt_sincos/mt_sqrt`
+используются только на границе блока/при расчёте коэффициентов. `check_symbols.py` пока
+не сканирует `src/audio` (как отмечено в T-254); WASM `check_symbols` — PENDING
+(отсутствует `wasm-objdump`).
+
+**Итог бюджета:** постобработка Medium занимает ~0.45–0.52 % бюджета блока на Windows
+(полный `as_render` ~0.55–0.72 %) и ~1.2 % на WASM/Node; цель Medium ≤4.5 % CPU desktop и
+Low WASM ≤6 % имеет большой запас, однако окончательные CPU-проценты в реальном
+аудио-колбэке и на целевом железе — после T-258/T-259.
+
+---
+
+## Постобработка после merge T-256/T-258/T-259 и интеграции шин (T-257, фактические)
+
+После merge `origin/main` `84a6632` (T-256 слои синтеза, T-258 desktop-вывод, T-259 web-вывод)
+и разделения `as__voice_render_buses` на шины rotor/event/impact (sidechain/приоритет
+работают в реальном `as_render`) перезамерены:
+
+| Сценарий | Замер | Бюджет блока 5.33 мс | Статус |
+|---|---|---|---|
+| Windows `audio_post` direct Low / Medium / High, 2000×256 stereo | **9.5–13.5 / 23.0–27.5 / 23.0–26.5 мкс/блок** (0.18–0.26 / 0.43–0.52 / 0.43–0.50 %) | — | PASS |
+| Windows полный `as_render` Medium (T-256+T-257), 2000×256 stereo | **60.00 мкс/блок** (0.2344 мкс/фрейм, 1.12 %) | — | PASS |
+| Windows `audio_layers` профили Low / Medium / High, 600×256 stereo | **28.33 / 63.33 / 86.67 мкс/блок** (0.53 / 1.19 / 1.63 %) | — | PASS |
+| WASM `audio_post` direct Low / Medium / High, 2000×256 stereo | **11.65 / 25.76 / 22.27 мкс/блок** (0.22 / 0.48 / 0.42 %) | — | PASS |
+| WASM полный `as_render` Medium | **35.12 мкс/блок** (0.1372 мкс/фрейм, 0.66 %) | — | PASS |
+| WASM `audio_layers` Low / Medium / High, 600×256 stereo | **27.43 / 65.72 / 89.19 мкс/блок** (0.51 / 1.23 / 1.67 %) | — | PASS |
+
+**Интеграционный тест шин в реальном `as_render` (`test_render_bus_integration`,
+total 249 checks test_audio_post):** ARM-событие (Bluejay 661.5 Гц) — rotor 500 Гц
+**−3.91 дБ**, event 0.0815 (ref 0.0475); FC-бузер 2700 Гц — rotor **−3.00 дБ**, buzzer
+0.1054; `as_push_impact` — rotor **−2.56 дБ**, impact peak 0.4283; восстановление после
+hold/релиза — PASS. Всего `test_audio_post`: 249 checks PASS (Windows и WASM),
+`test_audio_synth`: 290 checks PASS, `test_audio_layers`: 285 checks PASS.
+WASM ctest-фильтр `audio_synth|audio_layers|audio_post|headers_compile|api_version|
+web_runtime_unit|web_audio` — **8/8 PASS** (1.32 с). Windows ctest-фильтр с `app_audio` и
+`mt_app_smoke` — **7/8 PASS**: единственный отказ `mt_app_smoke` на проверке `bf_pid`
+(`bf_pid_valid=1`, факт `45/60/64,48/64/70,74/14/60`, ожидается `36/66/50`) вне audio-зоны
+(звук в меню не рендерится, `audio_blocks=0`); требует проверки на `main`/оркестратором.
+
+**`cpu_load`/`max_block_us`** по-прежнему `0.0` в `as_stats` (wall-clock в рендере
+запрещён; замеры — harness `clock()`); `check_symbols` Windows OK (10 библиотек, 154370
+инструкций), WASM `check_symbols` — PENDING (нет `wasm-objdump`); `check_flags` Windows OK
+(144 файла) / WASM OK (143), `check_deps` OK (13 модулей), `check_mojibake` OK (1005 файлов),
+`git diff --check` чисто.

@@ -546,19 +546,36 @@ void as_render(float* interleaved_out, uint32_t frames, uint32_t channels) {
     uint32_t nch = channels;
     if (s->base_channels == 1u || (s->flags & AS_FLAG_FORCE_MONO) != 0u) nch = 1u;
 
-    float mix_l[AS_MAX_BLOCK_FRAMES];
-    float mix_r[AS_MAX_BLOCK_FRAMES];
+    float rotor_l[AS_MAX_BLOCK_FRAMES];
+    float rotor_r[AS_MAX_BLOCK_FRAMES];
+    float event_l[AS_MAX_BLOCK_FRAMES];
+    float event_r[AS_MAX_BLOCK_FRAMES];
+    float impact_l[AS_MAX_BLOCK_FRAMES];
+    float impact_r[AS_MAX_BLOCK_FRAMES];
     uint32_t done = 0u;
     while (done < frames) {
         uint32_t n = frames - done;
         if (n > (uint32_t)s->block_frames) n = (uint32_t)s->block_frames;
         as__block_begin(s, n);
-        as__voice_render(s, mix_l, mix_r, n);
+        /* T-257: раздельные шины T-256 — rotor (роторы/аэро/BLDC/ветер/моды),
+         * event (ESC-события/FC-бузер), impact (удары/касание). */
+        as__voice_render_buses(s, rotor_l, rotor_r, event_l, event_r, impact_l, impact_r, n);
         if (nch == 1u) {
-            for (uint32_t i = 0; i < n; ++i) mix_l[i] = 0.5f * (mix_l[i] + mix_r[i]);
+            for (uint32_t i = 0; i < n; ++i) {
+                rotor_l[i] = 0.5f * (rotor_l[i] + rotor_r[i]);
+                event_l[i] = 0.5f * (event_l[i] + event_r[i]);
+                impact_l[i] = 0.5f * (impact_l[i] + impact_r[i]);
+            }
         }
         float* dst = interleaved_out + (size_t)done * (size_t)nch;
-        as__post_process(s, mix_l, mix_r, n, nch, dst);
+        as_post_mix_in mix;
+        mix.rotor_l = rotor_l;
+        mix.rotor_r = rotor_r;
+        mix.event_l = event_l;
+        mix.event_r = event_r;
+        mix.impact_l = impact_l;
+        mix.impact_r = impact_r;
+        as__post_process_mix(s, &mix, n, nch, dst);
         as__mic_push_block(s, dst, n, nch);
         as_atomic_fetch_add_u64(&s->blocks_rendered, 1u);
         done += n;
