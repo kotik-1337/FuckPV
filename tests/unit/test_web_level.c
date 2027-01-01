@@ -1,7 +1,7 @@
 /* test_web_level.c — T-229: unit/smoke-проверки web-точки входа и загрузки .mtlvl.
  *
  * Покрывает: контракт ошибок (пусто/NULL/слишком большой/повреждённый), загрузку
- * реальных уровней race_ring/bando/bando_v2 через mt_web_level_submit() (тот же
+ * реальных уровней race_ring/bando/bando_v3 через mt_web_level_submit() (тот же
  * путь, что использует JS-мост fetch -> HEAPU8), информацию об уровне, выгрузку/повтор.
  */
 #include "mt_web.h"
@@ -139,9 +139,9 @@ int main(int argc, char **argv) {
         check(0, "передан путь bando.mtlvl");
     }
     if (argc > 3) {
-        test_level_file(argv[3], 1000, "bando_v2");
+        test_level_file(argv[3], 1000, "bando_v3");
     } else {
-        check(0, "передан путь bando_v2.mtlvl");
+        check(0, "передан путь bando_v3.mtlvl");
     }
 
     mt_web_shutdown();
