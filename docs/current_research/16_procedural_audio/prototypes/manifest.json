@@ -1,0 +1,362 @@
+{
+  "format_version": 1,
+  "title": "Аудио-прототипы исследования 16 (процедурная генерация звука FPV-дрона)",
+  "warning": "Сгенерированные аудио-прототипы — иллюстративные исследовательские артефакты упрощённой Python-модели с оценочными коэффициентами, не откалиброваны по реальному железу. Во время реализации НЕЛЬЗЯ брать их за единственный источник истины: источник истины — физическая модель/телеметрия RPM/нагрузки, реальные записи/измерения, пресеты и тесты/калибровка. Прототипы нужны для прослушивания и качественной сверки направления звука и не являются эталонными записями.",
+  "generated_by": "docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+  "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+  "sample_rate": 48000,
+  "bits": 16,
+  "channels": 1,
+  "file_count": 10,
+  "total_bytes": 2589560,
+  "files": [
+    {
+      "file": "01_flight_5in_freestyle_hover.wav",
+      "description": "5\" freestyle на висении: аэро тональный + широкополосный + BLDC/ESC + ветер",
+      "preset": "5\" freestyle (2306 1750KV, 6S, 51466)",
+      "rpm": "10 735 об/мин (висение, оценка)",
+      "throttle": "0.38 (висение)",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 144000,
+      "duration_s": 3.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -13.97,
+      "sha256": "4d75094f4c9e7defe2ceae389762125ac61df39130681ecc987996984eb3edf1",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "4 ротора с малой расстройкой RPM (±0.4 %), моно-микс; слои и амплитуды — прототип."
+    },
+    {
+      "file": "02_flight_5in_freestyle_throttle_sweep.wav",
+      "description": "5\" freestyle, плавный throttle sweep 6 000 → 10 735 → 28 050 → 10 735 об/мин (без кликов)",
+      "preset": "5\" freestyle (2306 1750KV, 6S, 51466)",
+      "rpm": "6 000 → 10 735 → 28 050 → 10 735 об/мин",
+      "throttle": "плавно 0.05 → 1.0 → 0.38",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 192000,
+      "duration_s": 4.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -18.9,
+      "sha256": "ffd3b0d91a22d90803a2bffea1e8fa7f3f8766df08cbc0763cc644876476a8ba",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Непрерывные фазы (cumsum), косинусные рампы; иллюстрация плавности перестройки, не реальный профиль газа."
+    },
+    {
+      "file": "03_flight_3in_cinewhoop_hover.wav",
+      "description": "3\" cinewhoop на висении: аэро + BLDC/ESC + ветер",
+      "preset": "3\" cinewhoop (GEPRC Cinelog30 class, 4S)",
+      "rpm": "22 693 об/мин (висение, оценка)",
+      "throttle": "0.40 (висение)",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 144000,
+      "duration_s": 3.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -14.67,
+      "sha256": "687ed930bed4ee2461d12092a872909945fb9320020faa6bcd47bc20128437d1",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "D=0.0762 м; шаг/защиты не моделируются отдельно (прототип)."
+    },
+    {
+      "file": "04_flight_7in_longrange_hover.wav",
+      "description": "7\" long-range на висении: аэро + BLDC/ESC + ветер",
+      "preset": "7\" long-range (2807 1000KV, 6S Li-Ion, 7x3.5x3)",
+      "rpm": "7 305 об/мин (висение, оценка)",
+      "throttle": "0.35 (висение)",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias",
+        "wind"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 144000,
+      "duration_s": 3.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -15.26,
+      "sha256": "4f73a6f4609f0d73dd47ac48f517dddfa0936d86d44ec736ddcae1fe1e5f6bfe",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "D=0.1778 м; пониженные обороты и низкий BPF (≈365 Гц)."
+    },
+    {
+      "file": "05_blades_2_30000rpm.wav",
+      "description": "Сравнение числа лопастей: 2 лопасти, 30 000 об/мин, 1 ротор (равные прочие параметры)",
+      "preset": "5\" класс (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "30 000 об/мин (фиксировано)",
+      "throttle": "0.8",
+      "blades": 2,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 96000,
+      "duration_s": 2.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -11.32,
+      "sha256": "3e9e99bb75b6efd7379719a701f90c38204406fd5283e64d238ae9457d4ef8aa",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "BPF ≈ 1000 Гц (f_bp = B·f_m); 1 ротор для чистого сравнения тембра и гармоник."
+    },
+    {
+      "file": "06_blades_3_30000rpm.wav",
+      "description": "Сравнение числа лопастей: 3 лопасти, 30 000 об/мин, 1 ротор (равные прочие параметры)",
+      "preset": "5\" класс (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "30 000 об/мин (фиксировано)",
+      "throttle": "0.8",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 96000,
+      "duration_s": 2.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -12.77,
+      "sha256": "6e9ca886b87f3e1cc910ad19413f05410831b5393c8964b183470d255dc53b5c",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "BPF ≈ 1500 Гц (f_bp = B·f_m); 1 ротор для чистого сравнения тембра и гармоник."
+    },
+    {
+      "file": "07_blades_4_30000rpm.wav",
+      "description": "Сравнение числа лопастей: 4 лопасти, 30 000 об/мин, 1 ротор (равные прочие параметры)",
+      "preset": "5\" класс (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "30 000 об/мин (фиксировано)",
+      "throttle": "0.8",
+      "blades": 4,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 96000,
+      "duration_s": 2.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -13.33,
+      "sha256": "09028cbc97ecaaa71ed291bf7e4448d583cb992558e8c7cdea1106ee6a475f16",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "BPF ≈ 2000 Гц (f_bp = B·f_m); 1 ротор для чистого сравнения тембра и гармоник."
+    },
+    {
+      "file": "08_esc_blheli_s_startup.wav",
+      "description": "Стартовые писки BLHeli_S при подключении аккумулятора: f1→f2→f3, 3×f1 (сигнал), 3×f4 (arm), 4 ESC",
+      "preset": "BLHeli_S rev16.7-класс (расчёт по asm)",
+      "rpm": "ротор не вращается",
+      "throttle": "0 (armed)",
+      "blades": 0,
+      "layers": [
+        "esc_startup_beeps"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 96000,
+      "duration_s": 2.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -18.01,
+      "sha256": "79676af24d6df7cb28819f1a4e3c695fede8807ea0a21ceb16874773d71f615f",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Частоты/длительности — расчёт по BLHeli_S.asm (1670.8/1943.2/2214.0/2440.7 Гц), не запись реального ESC; 4 ESC с расстройкой ±0.3–0.7 %.",
+      "beep_plan_segments": [
+        {
+          "t_s": 0.2,
+          "freq_hz": 1670.8,
+          "dur_ms": 71.8,
+          "tag": "f1"
+        },
+        {
+          "t_s": 0.3018,
+          "freq_hz": 1943.2,
+          "dur_ms": 72.0,
+          "tag": "f2"
+        },
+        {
+          "t_s": 0.4039,
+          "freq_hz": 2214.0,
+          "dur_ms": 81.3,
+          "tag": "f3"
+        },
+        {
+          "t_s": 0.8652,
+          "freq_hz": 1670.8,
+          "dur_ms": 71.8,
+          "tag": "f1_sig"
+        },
+        {
+          "t_s": 0.937,
+          "freq_hz": 1670.8,
+          "dur_ms": 71.8,
+          "tag": "f1_sig"
+        },
+        {
+          "t_s": 1.0088,
+          "freq_hz": 1670.8,
+          "dur_ms": 71.8,
+          "tag": "f1_sig"
+        },
+        {
+          "t_s": 1.2806,
+          "freq_hz": 2440.7,
+          "dur_ms": 81.9,
+          "tag": "f4_arm"
+        },
+        {
+          "t_s": 1.3626,
+          "freq_hz": 2440.7,
+          "dur_ms": 81.9,
+          "tag": "f4_arm"
+        },
+        {
+          "t_s": 1.4445,
+          "freq_hz": 2440.7,
+          "dur_ms": 81.9,
+          "tag": "f4_arm"
+        }
+      ]
+    },
+    {
+      "file": "09_esc_bluejay_startup.wav",
+      "description": "Стартовая мелодия Bluejay (по умолчанию) при подключении аккумулятора, 4 ESC с расстройкой",
+      "preset": "Bluejay 0.21.x-класс (расчёт по asm)",
+      "rpm": "ротор не вращается",
+      "throttle": "0 (armed)",
+      "blades": 0,
+      "layers": [
+        "esc_startup_melody"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 96000,
+      "duration_s": 2.0,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -17.78,
+      "sha256": "619ae0630357bf0dcdc4b1e5d71b60c18f3074335b866f66a7bf20b3a9ed3563",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Мелодия из 6 нот (764/1044/764/1167/1044/1606 Гц, ≈0.82 с) — расчёт по Eep_Pgm_Beep_Melody/Fx.asm, не запись реального ESC.",
+      "beep_plan_segments": [
+        {
+          "t_s": 0.1,
+          "freq_hz": 763.7,
+          "dur_ms": 68.1,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.1811,
+          "freq_hz": 1044.1,
+          "dur_ms": 66.1,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.2602,
+          "freq_hz": 763.7,
+          "dur_ms": 68.1,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.3413,
+          "freq_hz": 1166.5,
+          "dur_ms": 66.9,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.6191,
+          "freq_hz": 1044.1,
+          "dur_ms": 66.1,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.6852,
+          "freq_hz": 1605.8,
+          "dur_ms": 129.5,
+          "tag": "melody"
+        },
+        {
+          "t_s": 0.8148,
+          "freq_hz": 1605.8,
+          "dur_ms": 32.4,
+          "tag": "melody"
+        }
+      ]
+    },
+    {
+      "file": "10_layers_aero_vs_bldc_5in_hover.wav",
+      "description": "Демо слоёв 5\" на висении: 0–2 с только аэро (тональный+широкополосный), 2–4 с только BLDC/ESC",
+      "preset": "5\" freestyle (D=0.12954 м, 14P, Bluejay 48 кГц)",
+      "rpm": "10 735 об/мин (фиксировано)",
+      "throttle": "0.5",
+      "blades": 3,
+      "layers": [
+        "aero_tonal",
+        "aero_broadband",
+        "bldc",
+        "esc_alias"
+      ],
+      "sample_rate": 48000,
+      "bits": 16,
+      "channels": 1,
+      "frames": 190560,
+      "duration_s": 3.97,
+      "peak_dbfs": -1.5,
+      "rms_dbfs": -16.44,
+      "sha256": "910865f73cf7dbc596e8fcd215fa65e7f67929cedcb07091730b8acca7d71a2e",
+      "generate_command": "python docs/current_research/16_procedural_audio/scripts/generate_audio_prototypes.py",
+      "warning": "Иллюстративный исследовательский артефакт; не единственный источник истины.",
+      "notes": "Кроссфейд 30 мс в середине; демонстрирует раздельно аэродинамический и электрический вклады; уровни не калиброваны."
+    }
+  ]
+}
