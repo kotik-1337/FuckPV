@@ -1,0 +1,125 @@
+{
+  "format_version": "1.0",
+  "level": "bando_v3",
+  "concept": "Завод «Восход» — поздняя осень, пасмурные ранние сумерки",
+  "date": "2027-01-01",
+  "note": "world-цвета движка линейные (sRGB hex → linear по формуле sRGB). Материальные tint — линейные множители; подбирать по mt_ref_render.",
+  "world": {
+    "sky": {
+      "kind": "gradient",
+      "zenith_color_hex": "#6e7780",
+      "zenith_color": [0.1559, 0.1845, 0.2159],
+      "horizon_color_hex": "#9aa0a3",
+      "horizon_color": [0.3231, 0.3515, 0.3663],
+      "ground_color_hex": "#56584f",
+      "ground_color": [0.0931, 0.0976, 0.0782],
+      "sun": {
+        "direction": [0.280, 0.429, 0.859],
+        "color_hex": "#d2d5d8",
+        "color": [0.6445, 0.6654, 0.6867],
+        "intensity": 1.25,
+        "angular_radius_deg": 1.0,
+        "disc": false
+      },
+      "clouds": {
+        "coverage": 0.85,
+        "scale": 1.8,
+        "speed_m_s": 2.0,
+        "height_m": 700.0
+      },
+      "stars": false
+    },
+    "fog": {
+      "mode": "linear",
+      "start_m": 85.0,
+      "end_m": 540.0,
+      "color_hex": "#8b8f90",
+      "color": [0.2582, 0.2747, 0.2789],
+      "density": 0.0028,
+      "height_falloff": 0.12,
+      "ground_z": 0.0
+    },
+    "ambient": {
+      "color_hex": "#6b737b",
+      "color": [0.1470, 0.1714, 0.1981],
+      "intensity": 1.35
+    },
+    "lightmap": {
+      "page_size": 512,
+      "format": "rgb565",
+      "max_pages": 8,
+      "default_luxels_per_meter": 2.0,
+      "overbright_scale": 1.7,
+      "bounce": 1
+    },
+    "out_of_bounds": {
+      "enabled": true,
+      "hard_wall": true,
+      "warning_distance_m": 8.0,
+      "respawn_after_s": 7.0,
+      "respawn_point": "sp_respawn",
+      "warning_message_key": "oob.return_to_bounds"
+    }
+  },
+  "palette": {
+    "asphalt": [
+      {"name": "asphalt_dark", "hex": "#3f4143", "srgb": [63, 65, 67], "linear": [0.0497, 0.0529, 0.0561]},
+      {"name": "asphalt_worn", "hex": "#56585a", "srgb": [86, 88, 90], "linear": [0.0931, 0.0976, 0.1022]}
+    ],
+    "ground_dirt": [
+      {"name": "dirt", "hex": "#5c4f3e", "srgb": [92, 79, 62], "linear": [0.1070, 0.0782, 0.0482]},
+      {"name": "dirt_dry", "hex": "#6b5d48", "srgb": [107, 93, 72], "linear": [0.1470, 0.1095, 0.0648]},
+      {"name": "dirt_wet", "hex": "#433b31", "srgb": [67, 59, 49], "linear": [0.0561, 0.0437, 0.0307]}
+    ],
+    "grass_weeds": [
+      {"name": "grass_dry", "hex": "#8a7f52", "srgb": [138, 127, 82], "linear": [0.2542, 0.2122, 0.0844]},
+      {"name": "grass_dry_light", "hex": "#9b8f63", "srgb": [155, 143, 99], "linear": [0.3278, 0.2747, 0.1248]},
+      {"name": "grass_dusty", "hex": "#6e6f4a", "srgb": [110, 111, 74], "linear": [0.1559, 0.1590, 0.0685]}
+    ],
+    "concrete_gray": [
+      {"name": "concrete", "hex": "#8c8d88", "srgb": [140, 141, 136], "linear": [0.2623, 0.2664, 0.2462]},
+      {"name": "concrete_light", "hex": "#a09f97", "srgb": [160, 159, 151], "linear": [0.3515, 0.3467, 0.3095]},
+      {"name": "concrete_dark", "hex": "#666762", "srgb": [102, 103, 98], "linear": [0.1329, 0.1356, 0.1221]}
+    ],
+    "brick": [
+      {"name": "brick", "hex": "#7f4c3a", "srgb": [127, 76, 58], "linear": [0.2122, 0.0723, 0.0423]},
+      {"name": "brick_light", "hex": "#8a5a45", "srgb": [138, 90, 69], "linear": [0.2542, 0.1022, 0.0595]},
+      {"name": "brick_burnt", "hex": "#6e4334", "srgb": [110, 67, 52], "linear": [0.1559, 0.0561, 0.0343]}
+    ],
+    "rust": [
+      {"name": "rust", "hex": "#7a4526", "srgb": [122, 69, 38], "linear": [0.1946, 0.0595, 0.0194]},
+      {"name": "rust_light", "hex": "#a05a2c", "srgb": [160, 90, 44], "linear": [0.3515, 0.1022, 0.0252]},
+      {"name": "roof_rust", "hex": "#5a4634", "srgb": [90, 70, 52], "linear": [0.1022, 0.0612, 0.0343]}
+    ],
+    "peeled_paint": [
+      {"name": "paint_green", "hex": "#5f7a63", "srgb": [95, 122, 99], "linear": [0.1144, 0.1946, 0.1248]},
+      {"name": "paint_green_light", "hex": "#6a8270", "srgb": [106, 130, 112], "linear": [0.1441, 0.2232, 0.1620]},
+      {"name": "paint_blue", "hex": "#5b7d8c", "srgb": [91, 125, 140], "linear": [0.1046, 0.2051, 0.2623]},
+      {"name": "paint_yellow", "hex": "#b9a45a", "srgb": [185, 164, 90], "linear": [0.4851, 0.3712, 0.1022]},
+      {"name": "corr_teal_faded", "hex": "#6f8a8c", "srgb": [111, 138, 140], "linear": [0.1590, 0.2542, 0.2623]}
+    ],
+    "slate": [
+      {"name": "slate", "hex": "#6c7375", "srgb": [108, 115, 117], "linear": [0.1500, 0.1714, 0.1779]}
+    ],
+    "metal": [
+      {"name": "metal", "hex": "#4a5054", "srgb": [74, 80, 84], "linear": [0.0685, 0.0802, 0.0887]},
+      {"name": "galvanized", "hex": "#8b9296", "srgb": [139, 146, 150], "linear": [0.2582, 0.2874, 0.3050]}
+    ],
+    "wood_glass_water": [
+      {"name": "wood_fence", "hex": "#6b5a45", "srgb": [107, 90, 69], "linear": [0.1470, 0.1022, 0.0595]},
+      {"name": "wood_grey", "hex": "#7a7062", "srgb": [122, 112, 98], "linear": [0.1946, 0.1620, 0.1221]},
+      {"name": "glass_dark", "hex": "#2b3336", "srgb": [43, 51, 54], "linear": [0.0242, 0.0331, 0.0369]},
+      {"name": "puddle", "hex": "#2f3a3d", "srgb": [47, 58, 61], "linear": [0.0284, 0.0423, 0.0467]}
+    ],
+    "signs": [
+      {"name": "sign_white", "hex": "#d8d4c4", "srgb": [216, 212, 196], "linear": [0.6867, 0.6584, 0.5520]},
+      {"name": "sign_yellow", "hex": "#c9a646", "srgb": [201, 166, 70], "linear": [0.5841, 0.3813, 0.0612]},
+      {"name": "sign_red", "hex": "#b23a2e", "srgb": [178, 58, 46], "linear": [0.4452, 0.0423, 0.0273]}
+    ],
+    "light_emissive": [
+      {"name": "sodium_warm", "hex": "#ffb45a", "srgb": [255, 180, 90], "linear": [1.0000, 0.4564, 0.1022]},
+      {"name": "fluorescent_cold", "hex": "#cfe0ea", "srgb": [207, 224, 234], "linear": [0.6240, 0.7454, 0.8228]},
+      {"name": "beacon_red", "hex": "#ff5a4a", "srgb": [255, 90, 74], "linear": [1.0000, 0.1022, 0.0685]}
+    ]
+  }
+}
