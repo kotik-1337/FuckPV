@@ -114,12 +114,13 @@ typedef struct mt_web_hid_info {
     uint16_t fc_rc_us[16];
 } mt_web_hid_info;
 
-/* T-259: диагностика web-аудио (as_render/настройки/события/телеметрия).
+/* T-259/T-262: диагностика web-аудио (as_render/настройки/события/телеметрия).
  * Все числовые поля — 32-битные (int32/uint32/float-в-виде-целых), поэтому JS
- * читает их Int32Array[60] от начала структуры; last_error[128] идёт после
- * (смещение 240 байт, sizeof == 368). */
-#define MT_WEB_AUDIO_INFO_WORDS 60u
-#define MT_WEB_AUDIO_INFO_SIZE 368u
+ * читает их Int32Array[64] от начала структуры; last_error[128] идёт после
+ * (смещение 256 байт, sizeof == 384). T-262: motors_pct/props_pct (вместо
+ * rotors_pct), desc_prop_gain_permille, desc_beep_source, os_factor (x2/x4/x8). */
+#define MT_WEB_AUDIO_INFO_WORDS 64u
+#define MT_WEB_AUDIO_INFO_SIZE 384u
 typedef struct mt_web_audio_info {
     uint32_t struct_size;
     int32_t  initialized;
@@ -138,7 +139,8 @@ typedef struct mt_web_audio_info {
     int32_t  block_frames;
     int32_t  sample_rate;
     int32_t  master_pct;
-    int32_t  rotors_pct;
+    int32_t  motors_pct;
+    int32_t  props_pct;
     int32_t  wind_pct;
     int32_t  beeps_pct;
     int32_t  beep_profile_ui;
@@ -179,8 +181,11 @@ typedef struct mt_web_audio_info {
     int32_t  desc_prop_pitch_mm;
     int32_t  desc_rpm_max0;
     int32_t  desc_motor_gain_permille;
+    int32_t  desc_prop_gain_permille;
     int32_t  desc_wind_gain_coeff_micro;
     int32_t  master_gain_permille;
+    int32_t  desc_beep_source;
+    int32_t  os_factor;        /* per-layer oversampling factor x2/x4/x8 (0 до init) */
     char     last_error[128];
 } mt_web_audio_info;
 

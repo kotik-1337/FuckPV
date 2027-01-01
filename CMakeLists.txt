@@ -810,7 +810,8 @@ add_library(mt_web_core STATIC
   "${MT_DRONE_CONTROL_GEN_H}")
 target_include_directories(mt_web_core PUBLIC src/app "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_include_directories(mt_web_core PRIVATE src/render src/platform src/platform/hid src/ui
-  src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host "${MT_DRONE_CONTROL_GEN_DIR}")
+  src/core/math src/core/physics src/fc_sitl src/fc_sitl/bf_host src/audio
+  "${MT_DRONE_CONTROL_GEN_DIR}")
 target_link_libraries(mt_web_core PUBLIC render_retro fc_sitl core_physics camera video_link
   ui_layer platform_hid mt_platform core_math mt_api audio_synth)
 target_compile_definitions(mt_web_core PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -1502,7 +1503,7 @@ if(MT_BUILD_TESTS)
     tests/unit/test_app_audio_output.c
     src/app/app_audio_output.c
     src/platform/mt_audio_device.c)
-  target_include_directories(test_app_audio_output PRIVATE src/app src/platform src/ui
+  target_include_directories(test_app_audio_output PRIVATE src/app src/platform src/ui src/audio
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_app_audio_output PRIVATE audio_synth core_math)
   target_compile_definitions(test_app_audio_output PRIVATE MT_AUDIO_SDL=0)
@@ -2064,7 +2065,7 @@ if(MT_BUILD_TESTS)
   # T-259: web-аудио — маппинг настроек/дескриптора/телеметрии/событий
   # (чистые функции app_web_audio + контракт mt_web_audio_info).
   add_executable(test_web_audio tests/unit/test_web_audio.c)
-  target_include_directories(test_web_audio PRIVATE src/app src/ui
+  target_include_directories(test_web_audio PRIVATE src/app src/ui src/audio
     src/core/math src/core/physics "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_web_audio PRIVATE mt_web_core)
   set_target_properties(test_web_audio PROPERTIES

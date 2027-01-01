@@ -253,11 +253,12 @@ static const ui_tr_entry g_tr[] = {
     {"set.audio", "Звук", "Audio"},
     {"set.audio_off", "ВЫКЛ · POST-MVP", "OFF · POST-MVP"},
     {"set.audio_tip",
-     "Процедурный звук: моторы и аэродинамика, ветер, стартовые писки и бипер, общая громкость. "
+     "Процедурный звук: моторы и пропеллеры, ветер, стартовые писки и бипер, общая громкость. "
      "Открывается в отдельном подэкране; хранится в settings_audio.json независимо от пресетов "
      "графики.",
-     "Procedural sound: motors and aero, wind, start-up beeps and buzzer, master volume. Opens in "
-     "a separate sub-screen; stored in settings_audio.json independently of graphics presets."},
+     "Procedural sound: motors and propellers, wind, start-up beeps and buzzer, master volume. "
+     "Opens in a separate sub-screen; stored in settings_audio.json independently of graphics "
+     "presets."},
     {"set.audio_note_title", "ЗВУК", "AUDIO"},
     {"set.audio_note",
      "Процедурный звук без сэмплов. Изменения применяются сразу и сохраняются в settings_audio.json "
@@ -275,11 +276,18 @@ static const ui_tr_entry g_tr[] = {
     {"audio.master_tip",
      "Общая громкость 0–100 % (шаг 5 %); 100 % — номинальный уровень.",
      "Master volume 0–100 % (step 5 %); 100 % is nominal level."},
-    {"audio.rotors", "Двигатели и аэро", "Motors & aero"},
-    {"audio.rotors_tip",
-     "Громкость шины моторов и аэродинамики (аэро, BLDC/ESC, алиас ШИМ); не влияет на ветер и "
-     "события.",
-     "Motor and aero bus gain (aero, BLDC/ESC, PWM alias); does not affect wind or events."},
+    {"audio.motors", "Моторы", "Motors"},
+    {"audio.motors_tip",
+     "Громкость моторного слоя (BLDC/ESC-партиалы и алиас ШИМ); не влияет на пропеллеры, ветер и "
+     "события. 0 — выключить слой.",
+     "Motor layer gain (BLDC/ESC partials and PWM alias); does not affect propellers, wind or "
+     "events. 0 disables the layer."},
+    {"audio.props", "Пропеллеры", "Propellers"},
+    {"audio.props_tip",
+     "Громкость пропеллерного слоя (BPF/supersaw, аэро-шум, свист и prop-wash); не влияет на "
+     "моторы, ветер и события. 0 — выключить слой.",
+     "Propeller layer gain (BPF/supersaw, aero noise, whistle and prop-wash); does not affect "
+     "motors, wind or events. 0 disables the layer."},
     {"audio.wind", "Ветер", "Wind"},
     {"audio.wind_tip", "Громкость ветрового голоса; 0 — выключить ветер.",
      "Wind voice gain; 0 disables wind."},
@@ -298,9 +306,9 @@ static const ui_tr_entry g_tr[] = {
     {"audio.quality", "Качество звука", "Audio quality"},
     {"audio.quality_tip",
      "Качество синтеза: Авто (Medium на desktop, Low в web/WASM), Low/Medium/High задают число "
-     "гармоник, мод и состав постобработки.",
+     "гармоник, мод, состав постобработки и oversampling слоёв (x2/x4/x8).",
      "Synthesis quality: Auto (Medium on desktop, Low in web/WASM); Low/Medium/High set harmonics, "
-     "modes and post-processing."},
+     "modes, post-processing and per-layer oversampling (x2/x4/x8)."},
     {"audio.mute_unfocused", "Глушить без фокуса", "Mute when unfocused"},
     {"audio.mute_unfocused_tip",
      "Плавно глушить звук при потере фокуса окна; при возврате — плавный fade-in.",

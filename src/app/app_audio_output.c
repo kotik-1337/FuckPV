@@ -50,7 +50,8 @@ static ui_audio_settings aao_defaults(void) {
     ui_audio_settings s;
     s.enabled = 1u;
     s.master = (uint8_t)UI_AUDIO_MASTER_DEFAULT;
-    s.rotors = (uint8_t)UI_AUDIO_ROTORS_DEFAULT;
+    s.motors = (uint8_t)UI_AUDIO_MOTORS_DEFAULT;
+    s.props = (uint8_t)UI_AUDIO_PROPS_DEFAULT;
     s.wind = (uint8_t)UI_AUDIO_WIND_DEFAULT;
     s.beeps = (uint8_t)UI_AUDIO_BEEPS_DEFAULT;
     s.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
@@ -127,7 +128,8 @@ void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mappi
                             ? s->beep_profile
                             : (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
     out->master = aao_clamp_pct(s->master);
-    out->rotors = aao_clamp_pct(s->rotors);
+    out->motors = aao_clamp_pct(s->motors);
+    out->props = aao_clamp_pct(s->props);
     out->wind = aao_clamp_pct(s->wind);
     out->beeps = aao_clamp_pct(s->beeps);
     out->mute_unfocused = s->mute_unfocused ? 1u : 0u;
@@ -137,6 +139,9 @@ void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mappi
     out->startup_beep_enable =
         (out->beeps > 0u && out->beep_profile != (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF) ? 1u : 0u;
     out->beacon_enable = out->startup_beep_enable;
+    /* beeps=0 % глушит все ESC-события (startup/arm/disarm/beacon), как в web. */
+    if (out->beeps == 0u)
+        out->beep_firmware = (uint8_t)AS_BEEP_FIRMWARE_NONE;
     {
         uint32_t bs = ((uint32_t)out->beeps * 40u + 40u) / 80u;
         if (bs < 1u)
@@ -147,7 +152,9 @@ void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mappi
     }
     out->master_gain = (float)out->master / 100.0f;
     out->motor_gain =
-        (out->rotors > 0u) ? ((float)out->rotors / 100.0f) : APP_AUDIO_OUTPUT_MIN_GAIN;
+        (out->motors > 0u) ? ((float)out->motors / 100.0f) : APP_AUDIO_OUTPUT_MIN_GAIN;
+    out->prop_gain =
+        (out->props > 0u) ? ((float)out->props / 100.0f) : APP_AUDIO_OUTPUT_MIN_GAIN;
     out->wind_gain_coeff =
         ((out->wind > 0u) ? ((float)out->wind / 100.0f) : APP_AUDIO_OUTPUT_MIN_GAIN) / 900.0f;
 }
@@ -266,12 +273,14 @@ static void aao_fill_desc(const aao_preset *p, const ui_audio_settings *s, as_dr
     out->prop_pitch_m = p->prop_pitch;
     out->frame_mode_count = 0u; /* 0 => 6 мод по умолчанию */
     out->motor_gain = m.motor_gain;
+    out->prop_gain = m.prop_gain;
     out->wind_gain_coeff = m.wind_gain_coeff;
     out->beep_firmware = m.beep_firmware;
     out->beep_strength = m.beep_strength;
     out->startup_beep_enable = m.startup_beep_enable;
     out->beacon_enable = m.beacon_enable;
     out->beacon_delay_s = 0.0f; /* 0 => 600 с */
+    out->beep_source = AS_BEEP_SOURCE_SYNTH; /* v1.2: встроенный синтез писков T-261 */
     /* melody[] и _reserved[] — нули (встроенная мелодия/дефолты). */
 }
 
@@ -425,12 +434,13 @@ static void aao_build_ao_desc(const app_audio_output *ao, as_drone_desc *out) {
 
 static void aao_log_desc(const as_drone_desc *d) {
     printf("mt_app: AUDIO_DESC prop_dia=%.5f prop_pitch=%.5f blades=%u pole_pairs=%u "
-           "pwm_khz=%u beep_fw=%u beep_strength=%u startup=%u beacon=%u motor_gain=%.4f "
-           "wind_coeff=%.8f\n",
+           "pwm_khz=%u beep_fw=%u beep_strength=%u beep_source=%u startup=%u beacon=%u "
+           "motor_gain=%.4f prop_gain=%.4f wind_coeff=%.8f\n",
            (double)d->prop_dia_m, (double)d->prop_pitch_m, (unsigned)d->blades[0],
            (unsigned)d->pole_pairs[0], (unsigned)d->pwm_khz[0], (unsigned)d->beep_firmware,
-           (unsigned)d->beep_strength, (unsigned)d->startup_beep_enable,
-           (unsigned)d->beacon_enable, (double)d->motor_gain, (double)d->wind_gain_coeff);
+           (unsigned)d->beep_strength, (unsigned)d->beep_source,
+           (unsigned)d->startup_beep_enable, (unsigned)d->beacon_enable,
+           (double)d->motor_gain, (double)d->prop_gain, (double)d->wind_gain_coeff);
 }
 
 static int aao_rebuild_desc(app_audio_output *ao) {
@@ -651,12 +661,13 @@ void app_audio_output_apply_settings(app_audio_output *ao, const ui_audio_settin
     else
         oldm = m;
     ao->stat_settings_applied++;
-    printf("mt_app: AUDIO_APPLY enabled=%u master=%u rotors=%u wind=%u beeps=%u beep_profile=%u "
-           "quality=%u mute_unfocused=%u profile=%u master_gain=%.2f beep_fw=%u\n",
-           (unsigned)m.enabled, (unsigned)m.master, (unsigned)m.rotors, (unsigned)m.wind,
-           (unsigned)m.beeps, (unsigned)m.beep_profile, (unsigned)m.quality,
+    printf("mt_app: AUDIO_APPLY enabled=%u master=%u motors=%u props=%u wind=%u beeps=%u "
+           "beep_profile=%u quality=%u mute_unfocused=%u profile=%u master_gain=%.2f "
+           "motor_gain=%.4f prop_gain=%.4f beep_fw=%u\n",
+           (unsigned)m.enabled, (unsigned)m.master, (unsigned)m.motors, (unsigned)m.props,
+           (unsigned)m.wind, (unsigned)m.beeps, (unsigned)m.beep_profile, (unsigned)m.quality,
            (unsigned)m.mute_unfocused, (unsigned)m.profile, (double)m.master_gain,
-           (unsigned)m.beep_firmware);
+           (double)m.motor_gain, (double)m.prop_gain, (unsigned)m.beep_firmware);
     if (!ao->started || !ao->initialized || ao->cli_off)
         return;
     as_set_master_gain(m.master_gain);

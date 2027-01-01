@@ -176,7 +176,10 @@
       var parts = [mode, (st.sampleRate || 0) + ' Гц',
         (inf.output_active ? 'вывод вкл' : 'вывод выкл'),
         'громкость ' + (inf.master_pct !== undefined ? inf.master_pct : '—') + '%',
-        'профиль ' + (inf.profile !== undefined ? inf.profile : '—')];
+        'моторы ' + (inf.motors_pct !== undefined ? inf.motors_pct : '—') + '%',
+        'пропеллеры ' + (inf.props_pct !== undefined ? inf.props_pct : '—') + '%',
+        'профиль ' + (inf.profile !== undefined ? inf.profile : '—') +
+        (inf.os_factor ? '·x' + inf.os_factor : '')];
       if (st.error) parts.push('ошибка: ' + st.error);
       return 'звук: ' + parts.join(' · ');
     }

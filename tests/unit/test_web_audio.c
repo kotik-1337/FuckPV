@@ -2,6 +2,7 @@
  * as_config/as_drone_desc, телеметрия/события, контракт mt_web_audio_info).
  */
 #include "app_web_audio.h"
+#include "audio_internal.h" /* T-262: profile_cur/os_factor_cur */
 #include "mt_api/audio_synth.h"
 #include "mt_api/core_math.h"
 #include "mt_web.h"
@@ -24,10 +25,17 @@ static void check(int cond, const char *msg) {
 
 static void test_info_contract(void) {
     mt_web_audio_info info;
+    check(MT_WEB_AUDIO_INFO_WORDS == 64u && MT_WEB_AUDIO_INFO_SIZE == 384u,
+          "T-262: info contract words 64 / bytes 384");
     check(sizeof(mt_web_audio_info) == (size_t)MT_WEB_AUDIO_INFO_SIZE,
-          "sizeof(mt_web_audio_info) == 368");
+          "sizeof(mt_web_audio_info) == 384");
     check(offsetof(mt_web_audio_info, last_error) == MT_WEB_AUDIO_INFO_WORDS * 4u,
-          "last_error offset == 240");
+          "last_error offset == 256");
+    check(offsetof(mt_web_audio_info, motors_pct) == 17u * 4u &&
+              offsetof(mt_web_audio_info, props_pct) == 18u * 4u &&
+              offsetof(mt_web_audio_info, desc_prop_gain_permille) == 59u * 4u &&
+              offsetof(mt_web_audio_info, os_factor) == 63u * 4u,
+          "T-262: motors/props/prop_gain/os_factor word offsets");
     memset(&info, 0, sizeof(info));
     check(mt_web_get_audio_info(NULL) == MT_WEB_ERR_INVALID, "audio_info: NULL -> invalid");
     check(mt_web_get_audio_info(&info) == MT_WEB_ERR_INVALID,
@@ -65,7 +73,8 @@ static void test_mix_mapping(void) {
     check(p == (uint32_t)AS_PROFILE_AUTO, "quality auto -> AUTO");
     s.quality = UI_AUDIO_QUALITY_LOW;
     s.master = 45u;
-    s.rotors = 0u;
+    s.motors = 0u;
+    s.props = 0u;
     s.wind = 0u;
     s.beeps = 100u;
     s.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
@@ -86,6 +95,57 @@ static void test_mix_mapping(void) {
     s.beeps = 5u;
     app_web_audio_build_mix(&s, &m);
     check(m.beep_strength == 3u, "mix: 5% -> strength 3");
+}
+
+/* T-262: quality UI -> profile + per-layer OS factor x2/x4/x8 в ядре (web-путь). */
+static void test_quality_profile_osf(void) {
+    ui_audio_settings s;
+    app_web_audio_mix m;
+    as_config cfg;
+    float buf[512u * 2u];
+    uint32_t auto_resolved = (uint32_t)AS_PROFILE_MEDIUM;
+#if defined(__EMSCRIPTEN__)
+    auto_resolved = (uint32_t)AS_PROFILE_LOW;
+#endif
+    ui_audio_defaults(&s);
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.struct_size = (uint32_t)sizeof(cfg);
+    cfg.sample_rate = 48000u;
+    cfg.channels = 2u;
+    cfg.profile = (uint8_t)AS_PROFILE_AUTO;
+    cfg.block_frames = 0u;
+    check(as_init(&cfg, 48000u, 0u) == MT_OK, "osf: as_init AUTO ok");
+    /* AUTO (дефолт): Low на WASM / Medium на desktop. */
+    check(app_web_audio_build_mix(&s, &m) == 1 && m.profile == (uint32_t)AS_PROFILE_AUTO,
+          "osf: default AUTO mix");
+    as_set_profile((as_profile)m.profile);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)auto_resolved &&
+              as__g.os_factor_cur == ((auto_resolved == (uint32_t)AS_PROFILE_LOW) ? 2u : 4u),
+          "osf: AUTO resolves x2 (WASM Low) / x4 (desktop Medium)");
+    s.quality = UI_AUDIO_QUALITY_LOW;
+    check(app_web_audio_build_mix(&s, &m) == 1 && m.profile == (uint32_t)AS_PROFILE_LOW &&
+              m.block_frames == 512u,
+          "osf: Low mix -> profile LOW block 512");
+    as_set_profile((as_profile)m.profile);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_LOW && as__g.os_factor_cur == 2u,
+          "osf: Low applies x2");
+    s.quality = UI_AUDIO_QUALITY_MEDIUM;
+    check(app_web_audio_build_mix(&s, &m) == 1 && m.profile == (uint32_t)AS_PROFILE_MEDIUM,
+          "osf: Medium mix");
+    as_set_profile((as_profile)m.profile);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_MEDIUM && as__g.os_factor_cur == 4u,
+          "osf: Medium applies x4");
+    s.quality = UI_AUDIO_QUALITY_HIGH;
+    check(app_web_audio_build_mix(&s, &m) == 1 && m.profile == (uint32_t)AS_PROFILE_HIGH,
+          "osf: High mix");
+    as_set_profile((as_profile)m.profile);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
+          "osf: High applies x8");
+    as_shutdown();
 }
 
 static void test_desc_and_validate(void) {
@@ -110,12 +170,14 @@ static void test_desc_and_validate(void) {
     }
     drone.powertrain.battery.cells_series = 4u;
     ui_audio_defaults(&ua);
-    ua.rotors = 85u;
+    ua.motors = 85u;
+    ua.props = 55u;
     ua.wind = 35u;
     ua.beeps = 80u;
     ua.beep_profile = UI_AUDIO_BEEP_PROFILE_BLUEJAY;
     check(app_web_audio_build_desc(&drone, &ua, &d, &diag) == 1, "desc: build ok");
-    check(d.struct_size == (uint32_t)sizeof(as_drone_desc), "desc: struct_size v1.1");
+    check(d.struct_size == (uint32_t)sizeof(as_drone_desc) && sizeof(as_drone_desc) == 356u,
+          "desc: struct_size v1.2 (356)");
     check(d.blades[0] == 3u && d.pole_pairs[0] == 7u && d.pwm_khz[0] == 48u,
           "desc: blades/poles/pwm from preset");
     check(d.spin_dir[0] == 0u && d.spin_dir[2] == 1u, "desc: spin_dir sign mapping");
@@ -123,13 +185,17 @@ static void test_desc_and_validate(void) {
               d.prop_pitch_m < 0.064f, "desc: prop dia/pitch");
     check(d.rpm_max[0] > 50000.0f && d.rpm_max[0] < 56000.0f, "desc: rpm_max estimate 4S 4600KV");
     check(d.motor_gain > 0.849f && d.motor_gain < 0.851f, "desc: motor_gain 0.85");
+    check(d.prop_gain > 0.549f && d.prop_gain < 0.551f, "desc: prop_gain 0.55");
     check(d.wind_gain_coeff > 0.000385f && d.wind_gain_coeff < 0.000392f,
           "desc: wind_gain_coeff 0.35/900");
-    check(d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && d.beep_strength == 40u,
-          "desc: beep Bluejay/40");
-    check(diag.prop_dia_mm == 76u && diag.prop_pitch_mm == 64u && diag.blades0 == 3u,
-          "desc: diag mm/fields");
-    /* Проверка, что заполненный desc принимается API v1.1. */
+    check(d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && d.beep_strength == 40u &&
+              d.beep_source == AS_BEEP_SOURCE_SYNTH,
+          "desc: beep Bluejay/40/SYNTH");
+    check(diag.prop_dia_mm == 76u && diag.prop_pitch_mm == 64u && diag.blades0 == 3u &&
+              diag.motor_gain_permille == 850u && diag.prop_gain_permille == 550u &&
+              diag.beep_source == AS_BEEP_SOURCE_SYNTH,
+          "desc: diag mm/fields/motors/props/beep_source");
+    /* Проверка, что заполненный desc принимается API v1.2. */
     memset(&cfg, 0, sizeof(cfg));
     cfg.struct_size = (uint32_t)sizeof(cfg);
     cfg.sample_rate = 48000u;
@@ -138,14 +204,33 @@ static void test_desc_and_validate(void) {
     check(as_init(&cfg, 48000u, 0u) == MT_OK, "desc: as_init low ok");
     check(as_set_drone_desc(&d) == MT_OK, "desc: as_set_drone_desc accepts mapped desc");
 
-    /* 0 % rotors/wind -> ненулевые эпсилоны (иначе API трактует 0 как дефолт). */
-    ua.rotors = 0u;
+    /* 0 % motors/props/wind -> ненулевые эпсилоны (иначе API трактует 0 как дефолт). */
+    ua.motors = 0u;
+    ua.props = 0u;
     ua.wind = 0u;
     check(app_web_audio_build_desc(&drone, &ua, &d, &diag) == 1, "desc: zero build ok");
-    check(d.motor_gain > 0.0f && d.motor_gain <= 0.001f, "desc: rotors 0 -> epsilon");
+    check(d.motor_gain > 0.0f && d.motor_gain <= 0.001f, "desc: motors 0 -> epsilon");
+    check(d.prop_gain > 0.0f && d.prop_gain <= 0.001f, "desc: props 0 -> epsilon");
     check(d.wind_gain_coeff >= 1.0e-9f && d.wind_gain_coeff < 2.0e-9f,
           "desc: wind 0 -> minimal epsilon");
     check(as_set_drone_desc(&d) == MT_OK, "desc: zero settings accepted by API");
+    /* cross-gain: motors не меняет prop_gain и наоборот. */
+    ua.motors = 100u;
+    ua.props = 20u;
+    check(app_web_audio_build_desc(&drone, &ua, &d, &diag) == 1 &&
+              d.motor_gain > 0.999f && d.prop_gain > 0.199f && d.prop_gain < 0.201f,
+          "desc: motors/props independent");
+    ua.motors = 20u;
+    ua.props = 100u;
+    check(app_web_audio_build_desc(&drone, &ua, &d, &diag) == 1 &&
+              d.motor_gain > 0.199f && d.motor_gain < 0.201f && d.prop_gain > 0.999f,
+          "desc: props/motors independent");
+    /* beeps=0 -> события выключены (firmware NONE), профиль Off -> NONE. */
+    ua.beeps = 0u;
+    ua.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
+    check(app_web_audio_build_desc(&drone, &ua, &d, &diag) == 1 &&
+              d.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_NONE,
+          "desc: beeps=0 -> firmware NONE");
     as_shutdown();
 }
 
@@ -231,6 +316,7 @@ static void test_gate_telemetry_impact(void) {
 int main(void) {
     test_info_contract();
     test_mix_mapping();
+    test_quality_profile_osf();
     test_desc_and_validate();
     test_gate_telemetry_impact();
     if (g_fails) {

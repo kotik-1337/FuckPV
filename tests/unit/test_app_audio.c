@@ -65,28 +65,33 @@ static char *read_file_raw(const char *path) {
 static void test_defaults_and_clamp(void) {
     ui_audio_settings s;
     ui_audio_defaults(&s);
-    CHECK(s.enabled == 1u && s.master == 70u && s.rotors == 100u && s.wind == 60u &&
-              s.beeps == 80u && s.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
+    CHECK(s.enabled == 1u && s.master == 70u && s.motors == 70u && s.props == 100u &&
+              s.wind == 60u && s.beeps == 80u &&
+              s.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
               s.quality == UI_AUDIO_QUALITY_AUTO && s.mute_unfocused == 1u,
-          "audio defaults (ADR-048 §5)");
+          "audio defaults (ADR-049 §4: 9 fields, motors 70/props 100)");
     s.enabled = 7u;
     s.master = 105u;
-    s.rotors = 250u;
+    s.motors = 250u;
+    s.props = 3u;
     s.wind = 72u;
     s.beeps = 73u;
     s.beep_profile = 9u;
     s.quality = 9u;
     s.mute_unfocused = 3u;
     ui_audio_clamp(&s);
-    CHECK(s.enabled == 1u && s.master == 100u && s.rotors == 100u && s.wind == 70u &&
-              s.beeps == 75u && s.beep_profile == UI_AUDIO_BEEP_PROFILE_DEFAULT &&
+    CHECK(s.enabled == 1u && s.master == 100u && s.motors == 100u && s.props == 5u &&
+              s.wind == 70u && s.beeps == 75u &&
+              s.beep_profile == UI_AUDIO_BEEP_PROFILE_DEFAULT &&
               s.quality == UI_AUDIO_QUALITY_DEFAULT && s.mute_unfocused == 1u,
           "audio clamp: bool/pct(step 5)/enum");
     s.master = 0u;
-    s.rotors = 3u;
+    s.motors = 3u;
+    s.props = 255u;
     s.wind = 255u;
     ui_audio_clamp(&s);
-    CHECK(s.master == 0u && s.rotors == 5u && s.wind == 100u, "audio clamp: edge rounding");
+    CHECK(s.master == 0u && s.motors == 5u && s.props == 100u && s.wind == 100u,
+          "audio clamp: edge rounding");
     {
         ui_audio_settings a, b;
         ui_audio_defaults(&a);
@@ -104,6 +109,13 @@ static void test_defaults_and_clamp(void) {
         a = b;
         CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_MASTER, -1) == 1 && a.master == 65u,
               "step master down");
+        a = b;
+        CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_MOTORS, 1) == 1 && a.motors == 75u &&
+                  a.props == 100u,
+              "step motors +5 independent of props");
+        CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_PROPS, -1) == 1 && a.props == 95u &&
+                  a.motors == 75u,
+              "step props -5 independent of motors");
         a.beep_profile = UI_AUDIO_BEEP_PROFILE_OFF;
         CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_BEEP_PROFILE, -1) == 1 &&
                   a.beep_profile == UI_AUDIO_BEEP_PROFILE_BLHELI_S,
@@ -131,7 +143,8 @@ static void test_json(void) {
     ui_audio_defaults(&s);
     s.enabled = 0u;
     s.master = 45u;
-    s.rotors = 85u;
+    s.motors = 85u;
+    s.props = 65u;
     s.wind = 20u;
     s.beeps = 95u;
     s.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
@@ -142,28 +155,56 @@ static void test_json(void) {
               strstr(buf, "\"$schema\": \"urn:fuckpv:schema:settings_audio:v1\"") != NULL &&
               strstr(buf, "\"enabled\": false") != NULL &&
               strstr(buf, "\"master\": 45") != NULL &&
+              strstr(buf, "\"motors\": 85") != NULL &&
+              strstr(buf, "\"props\": 65") != NULL &&
+              strstr(buf, "\"rotors\"") == NULL &&
               strstr(buf, "\"beep_profile\": \"blheli_s\"") != NULL &&
               strstr(buf, "\"quality\": \"high\"") != NULL &&
               strstr(buf, "\"mute_unfocused\": false") != NULL,
-          "json contents");
+          "json contents (motors/props, no rotors)");
     CHECK(app_audio_parse_json(buf, &out, err, sizeof(err)) == 0, "parse roundtrip");
     CHECK(memcmp(&s, &out, sizeof(s)) == 0, "json roundtrip equal");
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"master\": 33, "
                                "\"unknown_future\": [1, 2, 3], \"quality\": \"medium\"}}",
                                &out, err, sizeof(err)) == 0,
           "parse partial + unknown fields");
-    CHECK(out.master == 35u && out.rotors == 100u && out.wind == 60u && out.beeps == 80u &&
-              out.enabled == 1u && out.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
+    CHECK(out.master == 35u && out.motors == 70u && out.props == 100u && out.wind == 60u &&
+              out.beeps == 80u && out.enabled == 1u &&
+              out.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
               out.quality == UI_AUDIO_QUALITY_MEDIUM && out.mute_unfocused == 1u,
           "partial defaults + clamp 33->35 + unknown ignored");
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"master\": -5, \"rotors\": 500, "
                                "\"beep_profile\": \"off\", \"quality\": 1, \"enabled\": 0}",
                                &out, err, sizeof(err)) == 0,
           "parse legacy flat object");
-    CHECK(out.master == 0u && out.rotors == 100u &&
+    CHECK(out.master == 0u && out.motors == 100u && out.props == 100u &&
               out.beep_profile == UI_AUDIO_BEEP_PROFILE_OFF &&
               out.quality == UI_AUDIO_QUALITY_LOW && out.enabled == 0u,
           "legacy flat values");
+    /* T-262: миграция старого ключа rotors -> motors+props. */
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"rotors\": 85}}", &out, err,
+                               sizeof(err)) == 0,
+          "migrate rotors JSON");
+    CHECK(out.motors == 85u && out.props == 85u, "rotors fallback to both motors and props");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"motors\": 60, "
+                               "\"rotors\": 85}}",
+                               &out, err, sizeof(err)) == 0 &&
+              out.motors == 60u && out.props == 85u,
+          "only motors present -> props falls back to rotors");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"props\": 40, "
+                               "\"rotors\": 85}}",
+                               &out, err, sizeof(err)) == 0 &&
+              out.motors == 85u && out.props == 40u,
+          "only props present -> motors falls back to rotors");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"motors\": 60}}", &out, err,
+                               sizeof(err)) == 0 &&
+              out.motors == 60u && out.props == 100u,
+          "only motors without rotors -> props default 100");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"motors\": 60, "
+                               "\"props\": 20, \"rotors\": 85}}",
+                               &out, err, sizeof(err)) == 0 &&
+              out.motors == 60u && out.props == 20u,
+          "new motors/props win over legacy rotors");
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"bogus\": true}", &out, err,
                                sizeof(err)) == 0,
           "old json without fields accepted");
@@ -304,15 +345,18 @@ static void test_callback_and_fields(void) {
     g_cb_count = 0;
     memset(&g_cb_last, 0, sizeof(g_cb_last));
     app_audio_set_callback(&as, audio_cb, &g_cb_count);
-    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_ROTORS, -1) == 1, "step_field rotors");
-    CHECK(g_cb_count == 1 && g_cb_last.rotors == 95u && as.s.rotors == 95u,
-          "change callback fired with new settings");
-    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_ROTORS, -1) == 1 && g_cb_count == 2,
-          "second change callback");
+    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_MOTORS, -1) == 1, "step_field motors");
+    CHECK(g_cb_count == 1 && g_cb_last.motors == 65u && g_cb_last.props == 100u &&
+              as.s.motors == 65u && as.s.props == 100u,
+          "change callback fired with new settings (motors only)");
+    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_PROPS, -1) == 1 && g_cb_count == 2,
+          "second change callback (props)");
+    CHECK(g_cb_last.motors == 65u && g_cb_last.props == 95u, "motors/props independent");
     CHECK(app_audio_step_field(&as, 99u, 1) == 0 && g_cb_count == 2, "invalid field ignored");
-    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_ROTORS, 0) == 0 && g_cb_count == 2,
+    CHECK(app_audio_step_field(&as, UI_AUDIO_FIELD_PROPS, 0) == 0 && g_cb_count == 2,
           "zero dir ignored");
-    CHECK(app_audio_get(&as) != NULL && app_audio_get(&as)->rotors == as.s.rotors,
+    CHECK(app_audio_get(&as) != NULL && app_audio_get(&as)->motors == as.s.motors &&
+              app_audio_get(&as)->props == as.s.props,
           "getter returns current mirror");
 }
 

@@ -16,6 +16,7 @@
 #include "app_web_gfx.h"
 #include "app_web_storage.h"
 #include "mt_api/audio_synth.h"
+#include "audio_internal.h" /* T-262: os_factor_cur для диагностики */
 #include "camera/camera_profiles.h"
 #include "fc_sitl_ext.h"
 #include "mt_api/camera.h"
@@ -876,6 +877,10 @@ static void rt_audio_push_event(uint32_t type, float strength) {
 static void rt_audio_trigger_beeper(uint16_t freq_hz, uint16_t duration_ms) {
     if (!g_rt.audio_inited)
         return;
+    /* T-262: beeps=0 или профиль писков Off глушит FC-бипер (как desktop). */
+    if (g_rt.audio_settings.beeps == 0u ||
+        g_rt.audio_settings.beep_profile == (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF)
+        return;
     as_trigger_beeper(freq_hz, duration_ms);
     g_rt.audio_beeper_triggers++;
 }
@@ -994,7 +999,8 @@ int mt_web_rt_audio_info(struct mt_web_audio_info *out) {
     out->block_frames = g_rt.audio_block_frames;
     out->sample_rate = (int32_t)APP_WEB_AUDIO_SAMPLE_RATE;
     out->master_pct = (int32_t)g_rt.audio_settings.master;
-    out->rotors_pct = (int32_t)g_rt.audio_settings.rotors;
+    out->motors_pct = (int32_t)g_rt.audio_settings.motors;
+    out->props_pct = (int32_t)g_rt.audio_settings.props;
     out->wind_pct = (int32_t)g_rt.audio_settings.wind;
     out->beeps_pct = (int32_t)g_rt.audio_settings.beeps;
     out->beep_profile_ui = (int32_t)g_rt.audio_settings.beep_profile;
@@ -1038,11 +1044,14 @@ int mt_web_rt_audio_info(struct mt_web_audio_info *out) {
     out->desc_prop_pitch_mm = (int32_t)g_rt.audio_diag.prop_pitch_mm;
     out->desc_rpm_max0 = (int32_t)g_rt.audio_diag.rpm_max0;
     out->desc_motor_gain_permille = (int32_t)g_rt.audio_diag.motor_gain_permille;
+    out->desc_prop_gain_permille = (int32_t)g_rt.audio_diag.prop_gain_permille;
     out->desc_wind_gain_coeff_micro = (int32_t)g_rt.audio_diag.wind_gain_coeff_micro;
     out->master_gain_permille = (int32_t)(g_rt.audio_mix.master_gain * 1000.0f + 0.5f);
+    out->desc_beep_source = (int32_t)g_rt.audio_diag.beep_source;
     memset(&st, 0, sizeof(st));
     st.struct_size = (uint32_t)sizeof(st);
     if (g_rt.audio_inited) {
+        out->os_factor = (int32_t)as__g.os_factor_cur;
         as_get_stats(&st);
         out->as_blocks_rendered = (uint32_t)(st.blocks_rendered > 0xFFFFFFFFu
                                                  ? 0xFFFFFFFFu

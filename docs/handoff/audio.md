@@ -460,3 +460,121 @@ event-шину с gain `clamp(beep_strength/40, 0..2)`. При переполн�
   >60 дБ); postfx sweep (тона 11–17 кГц): x1=6.29e-06, x2=2.97e-13 (~73 дБ).
 - Следующий шаг: ревью/приёмка T-261; затем T-262 (UI/app/web/settings/PCM-мост),
   финальный CI на `main` после слияния волны.
+
+## 7. T-262: UI/настройки/проводка T-261 API v1.2 (ветка `task/T-262-audio-layers`)
+
+**Дата:** 2027-01-01. **База:** `main` `a5b3fb8` (T-261/ADR-049). **Ядро `src/audio/**` и
+`include/mt_api/audio_synth.h` не менялись** — T-262 только проводит настройки, UI и
+диагностику к готовому API v1.2; багов ядра при проводке не выявлено.
+
+### 7.1 Настройки и UI (9 строк вместо 8)
+- `ui_audio_settings`: `enabled`, `master`, `motors`, `props`, `wind`, `beeps`,
+  `beep_profile`, `quality`, `mute_unfocused` (вместо `rotors` — два поля).
+  Дефолты: master 70, **motors 70**, **props 100**, wind 60, beeps 80, Bluejay, Auto,
+  mute_unfocused 1; шаг 5 %, клампы 0..100, enum-циклы как раньше.
+- `ui_audio.c`: defaults/clamp/step/row_title_key/tip/row_get на 9 строк;
+  `ui_text.c`: ключи `audio.motors`/`audio.props` (+tips) RU/EN, обновлены
+  `set.audio_tip`/`audio.quality_tip` (OSF x2/x4/x8); `ui_draw_screens2.c`: подэкран
+  показывает все 9 строк (`UI_AUDIO_VISIBLE_ROWS=9`, при уменьшении окна — скролл);
+  `ui_keys/ui_input/ui_calib` работают через `UI_AUDIO_ROW_COUNT`/`FIELD_COUNT=9` без
+  жёстких 8. Сценарий `audio-settings` в `mt_app.c` обновлён: master 75, **motors 65**,
+  **props 95**, wind 65, beeps 75, BLHeli_S, quality Low, mute OFF.
+- `settings_audio.json` / `fuckpv.audio.v1` (`format_version 1`): пишутся `motors` и
+  `props`; старый `rotors` — fallback для обоих (если новых ключей нет; при наличии только
+  одного нового второй берёт `rotors`/дефолт). `app_audio_get`/все использования обновлены.
+
+### 7.2 Desktop (`app_audio_output`, `mt_app`)
+- `motors -> as_drone_desc.motor_gain`, `props -> as_drone_desc.prop_gain` (0 % → `1e-4`,
+  т.к. 0 в API = дефолт 1.0), `beep_source = AS_BEEP_SOURCE_SYNTH`,
+  `struct_size = sizeof(as_drone_desc)` (356). `wind/beeps/beep_profile/master/quality/
+  enabled/mute_unfocused` маппятся как раньше, с двумя исправлениями:
+  - `beeps=0` (и `beep_profile=Off`) теперь дают `beep_firmware=NONE` — 0 % глушит и
+    startup/arm/disarm/beacon, и FC-бипер (раньше ARM/DISARM оставались слышны на
+    минимальной strength); `beep_profile=Off` уже давал NONE.
+  - Смена `quality` на лету вызывает `as_set_profile`; ядро на границе блока применяет
+    `profile_cur` и пересчитывает per-layer OSF (Low x2 / Medium x4 / High x8; Auto на
+    desktop → Medium x4). Проверено `test_app_audio_output` через `as__g.profile_cur`/
+    `as__g.os_factor_cur` после `as_render`.
+- Логи/сводка: `AUDIO_CHANGE`/`AUDIO_APPLY` с `motors`/`props`/`motor_gain`/`prop_gain`,
+  `AUDIO_DESC` с `beep_source` и `prop_gain`; `mt_app: OK` — `audio_motors`/`audio_props`
+  вместо `audio_rotors`.
+- Тесты: `test_ui_layer` (9 строк, значения/подсказки/отключение rows 1..8),
+  `test_app_audio` (defaults/clamp/step/JSON/миграция `rotors`/fallback),
+  `test_app_audio_output` (маппинг, 0 %, раздельность motors/props, достижение ядра,
+  `beep_source`/struct_size 356, OSF x2/x4/x8/Auto, `beeps=0`), `test_mt_app.py`
+  (UI-сценарий на 9 строк, reload, legacy `rotors` → `motors=props=85`, новые ключи +
+  `quality=High` → `profile=2`/`block_frames=256`/`master_gain=0.50`, `beeps=0` → NONE).
+
+### 7.3 Web (`app_web_audio`, `mt_web_runtime`, JS)
+- `app_web_audio_build_desc`: `motors -> motor_gain`, `props -> prop_gain` (0 % → `1e-4`),
+  `beep_source=SYNTH`, `struct_size=356`; diag: `prop_gain_permille`, `beep_source`.
+- `mt_web_audio_info` расширен до **384 Б / 64 слов** (`last_error` на смещении 256):
+  `rotors_pct` заменён на `motors_pct`(17) и `props_pct`(18); добавлены
+  `desc_prop_gain_permille`(59), `desc_beep_source`(62), `os_factor`(63, из
+  `as__g.os_factor_cur` через `audio_internal.h`); `mt_web_audio.js` обновлён
+  (`INFO_WORDS=64`, `INFO_BYTES=384`, индексы), `mt_web_app.js` показывает
+  моторы/пропеллеры и xN в статусе звука.
+- Web-путь настроек: UI-события подэкрана «Звук» (`0x1600+field` для 9 полей и `0x1621`)
+  → `rt_audio_ui_sync` → `rt_audio_sync_from_settings`/`rt_audio_apply_desc`/
+  `rt_audio_refresh_gate` → `as_set_master_gain`/`as_set_profile`/`as_set_drone_desc`/
+  `as_set_muted`; сохранение в `fuckpv.audio.v1`. Смена `quality` с изменением resolved
+  профиля/блока переинициализирует синтезатор (`as_init` с новым profile/block), смена
+  только target — через `as_set_profile`; в обоих случаях OSF обновляется (Low x2,
+  Medium x4, High x8; Auto WASM → Low x2). Исправлено: `rt_audio_trigger_beeper` теперь
+  не вызывает `as_trigger_beeper` при `beeps=0`/`beep_profile=Off` (паритет с desktop).
+- `fuckpv.audio.v1`: формат версии 1 с `motors`/`props`; старый `rotors` мигрирует в оба
+  при чтении (проверено `test_web_runtime` и e2e reload).
+- Тесты: `test_web_audio` (`test_info_contract` 384/64 и смещения, `test_quality_profile_osf`
+  — профиль/OSF 2/4/8/Auto в ядре, desc v1.2, 0 %/раздельность/`beeps=0`, diag),
+  `test_web_runtime` (defaults, roundtrip motors/props, миграция `rotors`),
+  `web_audio_test.js` (INFO 384/64, чтение motors/props/os_factor, error@256),
+  `web_runtime_test.js` (статус-строка `motors_pct`/`props_pct`/`os_factor`),
+  `tests/e2e/web_audio_e2e.js` (новые индексы/384 Б, дефолты motors 70/props 100/OS x2,
+  reload motors 85/props 70/Medium x4, legacy `rotors`+High → 65/65 x8, saved JSON без
+  `rotors`).
+
+### 7.4 Будущий FIRMWARE-путь писков (как app/web вызовут `as_push_beep_pcm`)
+Сейчас app и web выставляют `beep_source=AS_BEEP_SOURCE_SYNTH` (встроенный синтез T-261);
+API v1.2 и `test_web_audio`/`test_audio_synth` уже проверяют приём/release PCM. При
+будущем переходе на писки прошивки моторов:
+1. Поставщик PCM (sim/прошивка-мост или отдельный поток-производитель, **единственный**)
+   формирует моно float32 48 кГц (`startup/arm/disarm/beacon`), санитизирует значения и
+   вызывает `as_push_beep_pcm(samples, frames)`; при переполнении кольца (32768 фреймов ≈
+   683 мс) отбрасывает непринятый остаток.
+2. App (`app_audio_output`/`mt_app`) или web (`mt_web_runtime`/JS-мост) при получении
+   образов/событий от прошивки кладёт их в это кольцо и в дескрипторе выставляет
+   `beep_source=AS_BEEP_SOURCE_FIRMWARE` (`struct_size=356` сохраняется). Встроенные
+   ESC-писки при этом автоматически молчат; FC-бипер `as_trigger_beeper` остаётся
+   встроенным. `as_reset`/`as_init` очищают кольцо; `AS_FLAG_DISABLE_BEEP` глушит PCM.
+3. Текущий код готов к этому без правок контракта: `beep_source` уже в `as_drone_desc`,
+   `beep_source`/`beep_strength` прокинуты в диагностику; при SYNTH кольцо не
+   воспроизводится, поэтому безопасно оставить его пустым до включения FIRMWARE.
+4. `src/app/*` и `web/mt_web_runtime.c` не должны вызывать `as_push_beep_pcm` из
+   аудио-потока рендера; только main/sim-поток-производитель (при необходимости — по
+   накоплению событий/буферов прошивки), чтобы сохранить SPSC-контракт.
+
+### 7.5 Фактические проверки T-262 (2027-01-01)
+
+- Windows `windows-clangcl`: полная сборка PASS; `ctest --test-dir build/windows-clangcl
+  --output-on-failure -LE slow -j 4` — **105/105 PASS** (270.37 s), в т.ч.
+  `ui_layer_unit` OK (2984 checks), `app_audio_unit` OK (62 checks),
+  `app_audio_output_unit` OK (198 checks), `web_audio_unit` PASS (80 checks),
+  `web_runtime_unit` PASS (186 checks), `web_audio_js_test` PASS (46 checks),
+  `web_runtime_js_test` PASS (194 checks), `mt_app_smoke` PASS, `mt_app_e2e` PASS
+  (1130 проверок, 129.13 s), `audio_synth_unit`/`audio_layers_unit`/`audio_post_unit` PASS.
+- WASM `wasm-release`: сборка `mt_web`/`mt_web_bundle`/тестов PASS; бандл 49 файлов
+  30 627 943 Б (29.21 MiB); `ctest --test-dir build/wasm-release -LE slow -j 4` —
+  **87/87 PASS** (107.79 s); `node build/wasm-release/test_web_audio.js` PASS checks=80,
+  `test_web_runtime.js` PASS checks=186.
+- Браузерный e2e `web_audio_e2e.js` (Chrome headless) — **PASS 24/24** (включая новые
+  motors/props/OSF 2/4/8, legacy `rotors` миграцию и отсутствие `rotors` в saved JSON).
+- Гейты: `check_flags` windows OK (144 файла), wasm OK (143 файла); `check_mojibake` OK
+  (1002 файла, 175 бинарных); `check_deps` OK (13 модулей); `check_symbols` windows OK
+  (10 библиотек, 154370 инструкций); `check_symbols` wasm — PENDING (нет `wasm-objdump`);
+  `git diff --check` чисто.
+- Отклонение: `check_symbols --platform wasm` без `wasm-objdump` проверяет только
+  наличие/экспорт библиотек (0 инструкций); как и в T-261/T-259 — PENDING на среде с
+  `wasm-objdump`. Ядро `src/audio/**`/`include/mt_api/audio_synth.h` не правилось;
+  выявленных багов ядра при проводке нет. Новые ключи `motors`/`props` и миграция
+  `rotors` работают в desktop `settings_audio.json` и web `fuckpv.audio.v1`
+  (`format_version 1`).

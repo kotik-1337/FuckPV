@@ -142,32 +142,33 @@ const PAGE_HELPERS = `
   function cinfo() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_audio_info !== 'function' || !m._malloc) return null;
-    const ptr = m._malloc(368);
+    const ptr = m._malloc(384);
     if (!ptr) return null;
     try {
       const h = m.HEAPU8;
-      const i32 = new Int32Array(h.buffer, ptr, 60);
-      i32[0] = 368;
+      const i32 = new Int32Array(h.buffer, ptr, 64);
+      i32[0] = 384;
       const rc = m._mt_web_get_audio_info(ptr);
       if (rc !== 0) return { rc: rc };
-      const v = Array.from(new Int32Array(h.buffer, ptr, 60));
-      let end = ptr + 240;
-      const lim = ptr + 368;
+      const v = Array.from(new Int32Array(h.buffer, ptr, 64));
+      let end = ptr + 256;
+      const lim = ptr + 384;
       while (end < lim && h[end] !== 0) end++;
       let err = '';
-      try { err = new TextDecoder('utf-8').decode(h.subarray(ptr + 240, end)); } catch (e) {}
+      try { err = new TextDecoder('utf-8').decode(h.subarray(ptr + 256, end)); } catch (e) {}
       const names = ['struct_size','initialized','enabled','output_active','muted','paused','visible',
         'window_focus','mute_unfocused','flight_active','profile','profile_target','quality_ui',
-        'channels','block_frames','sample_rate','master_pct','rotors_pct','wind_pct','beeps_pct',
-        'beep_profile_ui','beep_firmware','beep_strength','desc_blades0','desc_pole_pairs0',
-        'desc_pwm_khz0','desc_spin_dir0','desc_startup_enable','desc_beacon_enable','desc_sets',
-        'config_rev','last_error_code','render_calls','render_frames','telemetry_pushes',
-        'event_pushes','impact_pushes','beeper_triggers','events_startup','events_arm',
-        'events_disarm','events_respawn','events_beacon','as_blocks_rendered',
-        'as_events_processed','as_dropped_events','as_dropped_impacts','as_underruns',
-        'as_active_voices','as_limiter_blocks','armed','startup_sent','last_event_type',
-        'last_impact_milli','desc_prop_dia_mm','desc_prop_pitch_mm','desc_rpm_max0',
-        'desc_motor_gain_permille','desc_wind_gain_coeff_micro','master_gain_permille'];
+        'channels','block_frames','sample_rate','master_pct','motors_pct','props_pct','wind_pct',
+        'beeps_pct','beep_profile_ui','beep_firmware','beep_strength','desc_blades0',
+        'desc_pole_pairs0','desc_pwm_khz0','desc_spin_dir0','desc_startup_enable',
+        'desc_beacon_enable','desc_sets','config_rev','last_error_code','render_calls',
+        'render_frames','telemetry_pushes','event_pushes','impact_pushes','beeper_triggers',
+        'events_startup','events_arm','events_disarm','events_respawn','events_beacon',
+        'as_blocks_rendered','as_events_processed','as_dropped_events','as_dropped_impacts',
+        'as_underruns','as_active_voices','as_limiter_blocks','armed','startup_sent',
+        'last_event_type','last_impact_milli','desc_prop_dia_mm','desc_prop_pitch_mm',
+        'desc_rpm_max0','desc_motor_gain_permille','desc_prop_gain_permille',
+        'desc_wind_gain_coeff_micro','master_gain_permille','desc_beep_source','os_factor'];
       const o = {};
       for (let i = 0; i < names.length; i++) o[names[i]] = v[i];
       o.last_error = err;
@@ -336,17 +337,20 @@ async function main() {
       js0.chunksPosted > 0 && js0.framesRendered > 0 && c0.render_calls > 0 &&
       c0.as_blocks_rendered > 0, { chunks: js0.chunksPosted, frames: js0.framesRendered,
         render_calls: c0.render_calls, blocks: c0.as_blocks_rendered });
-    check('audio: настройки по умолчанию применены к as_config (48k stereo, LOW/512, master 70%)',
+    check('audio: настройки по умолчанию применены к as_config (48k stereo, LOW/512, master 70%, OS x2)',
       c0.initialized === 1 && c0.enabled === 1 && c0.channels === 2 && c0.sample_rate === 48000 &&
       c0.profile === 0 && c0.profile_target === 255 && c0.quality_ui === 0 && c0.block_frames === 512 &&
-      c0.master_pct === 70 && c0.master_gain_permille === 700,
-      { profile: c0.profile, target: c0.profile_target, block: c0.block_frames, master: c0.master_pct });
-    check('audio: роторы/ветер/писки и дескриптор 5" пресета применены',
-      c0.rotors_pct === 100 && c0.wind_pct === 60 && c0.beeps_pct === 80 &&
+      c0.master_pct === 70 && c0.master_gain_permille === 700 && c0.os_factor === 2,
+      { profile: c0.profile, target: c0.profile_target, block: c0.block_frames,
+        master: c0.master_pct, os: c0.os_factor });
+    check('audio: моторы/пропеллеры/ветер/писки и дескриптор 5" пресета применены (v1.2)',
+      c0.motors_pct === 70 && c0.props_pct === 100 && c0.wind_pct === 60 && c0.beeps_pct === 80 &&
       c0.beep_profile_ui === 1 && c0.beep_firmware === 2 && c0.beep_strength === 40 &&
+      c0.desc_beep_source === 0 &&
       c0.desc_blades0 === 3 && c0.desc_pole_pairs0 === 7 && c0.desc_pwm_khz0 === 48 &&
       c0.desc_prop_dia_mm === 130 && c0.desc_prop_pitch_mm === 117 &&
-      c0.desc_motor_gain_permille === 1000 && c0.desc_wind_gain_coeff_micro >= 660 &&
+      c0.desc_motor_gain_permille === 700 && c0.desc_prop_gain_permille === 1000 &&
+      c0.desc_wind_gain_coeff_micro >= 660 &&
       c0.desc_wind_gain_coeff_micro <= 673 && c0.desc_rpm_max0 >= 25000 && c0.desc_rpm_max0 <= 35000 &&
       c0.desc_sets >= 1, c0);
     check('audio: телеметрия и стартовое событие идут из web-рана',
@@ -406,11 +410,11 @@ async function main() {
       !!v2 && v2.cinfo && v2.cinfo.visible === 1 && v2.cinfo.output_active === 1 &&
       v2.cinfo.muted === 0, v2 && { visible: v2.cinfo.visible, output: v2.cinfo.output_active });
 
-    /* Reload с fuckpv.audio.v1: master=45, rotors=85, wind=30, beeps=20,
+    /* Reload с fuckpv.audio.v1: master=45, motors=85, props=70, wind=30, beeps=20,
      * beep_profile=blheli_s, quality=medium, mute_unfocused=false. */
     const custom = JSON.stringify({
       format_version: 1,
-      audio: { enabled: true, master: 45, rotors: 85, wind: 30, beeps: 20,
+      audio: { enabled: true, master: 45, motors: 85, props: 70, wind: 30, beeps: 20,
         beep_profile: 'blheli_s', quality: 'medium', mute_unfocused: false }
     });
     await cdp.eval('localStorage.setItem("fuckpv.audio.v1", ' + JSON.stringify(custom) + ')');
@@ -425,20 +429,24 @@ async function main() {
     noteScenario('reload_custom_audio', b);
     const c = b && b.cinfo ? b.cinfo : {};
     const js1 = b && b.js ? b.js : {};
-    check('fuckpv.audio.v1 reload: громкость/роторы/ветер/писки/профиль/качество применены',
+    check('fuckpv.audio.v1 reload: громкость/моторы/пропеллеры/ветер/писки/профиль/качество применены',
       c.initialized === 1 && c.enabled === 1 && c.master_pct === 45 && c.master_gain_permille === 450 &&
-      c.rotors_pct === 85 && c.wind_pct === 30 && c.beeps_pct === 20 &&
+      c.motors_pct === 85 && c.props_pct === 70 && c.wind_pct === 30 && c.beeps_pct === 20 &&
       c.beep_profile_ui === 2 && c.beep_firmware === 1 && c.beep_strength === 10 &&
       c.quality_ui === 2 && c.profile === 1 && c.profile_target === 1 && c.block_frames === 256 &&
-      c.desc_motor_gain_permille === 850 && c.desc_wind_gain_coeff_micro === 333 &&
+      c.os_factor === 4 &&
+      c.desc_motor_gain_permille === 850 && c.desc_prop_gain_permille === 700 &&
+      c.desc_wind_gain_coeff_micro === 333 &&
       c.mute_unfocused === 0 && c.desc_sets >= 1, c);
-    check('fuckpv.audio.v1 reload: вывод идёт на новом профиле (Medium/256, BLHeli_S)',
+    check('fuckpv.audio.v1 reload: вывод идёт на новом профиле (Medium/256 x4, BLHeli_S)',
       js1.mode === 'worklet' && js1.contextState === 'running' && js1.chunksPosted > 0 &&
       c.render_calls > 0, { mode: js1.mode, state: js1.contextState, chunks: js1.chunksPosted });
     const savedAudio = await cdp.eval('(() => { try { return JSON.parse(localStorage.getItem("fuckpv.audio.v1")); } catch (e) { return null; } })()');
     check('fuckpv.audio.v1 сохранён в localStorage без искажения',
       !!savedAudio && savedAudio.format_version === 1 && savedAudio.audio &&
-      savedAudio.audio.master === 45 && savedAudio.audio.beep_profile === 'blheli_s' &&
+      savedAudio.audio.master === 45 && savedAudio.audio.motors === 85 &&
+      savedAudio.audio.props === 70 && savedAudio.audio.rotors === undefined &&
+      savedAudio.audio.beep_profile === 'blheli_s' &&
       savedAudio.audio.quality === 'medium' && savedAudio.audio.beeps === 20,
       savedAudio);
     /* mute_unfocused=false: gate не глушит по blur; проверяем сразу (до авто-паузы UI). */
@@ -451,12 +459,40 @@ async function main() {
     await sleep(150);
     await cdp.eval('window.__a.blurFocus(true)');
 
+    /* T-262: миграция старого ключа rotors -> motors+props через reload;
+     * quality=high => профиль HIGH / OSF x8. */
+    const legacy = JSON.stringify({
+      format_version: 1,
+      audio: { enabled: true, master: 70, rotors: 65, wind: 60, beeps: 80,
+        beep_profile: 'bluejay', quality: 'high', mute_unfocused: true }
+    });
+    /* Seed через addScriptToEvaluateOnNewDocument: beforeunload текущей страницы
+     * мог бы перезаписать ключ своим (custom) снимком. */
+    const legacySeed = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'try { localStorage.setItem("fuckpv.audio.v1", ' + JSON.stringify(legacy) + '); } catch (e) {}'
+    });
+    await cdp.eval('window.__a.clearErrors()');
+    await cdp.send('Page.reload');
+    await sleep(300);
+    try { await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: legacySeed.identifier }); } catch (e) {}
+    w = await waitRunning(TIMEOUT_MS);
+    await clickCanvas();
+    a = await waitAudioActive(12000);
+    b = a && a.b ? a.b : await bridge();
+    noteScenario('reload_legacy_rotors_high', b);
+    const cm = b && b.cinfo ? b.cinfo : {};
+    check('T-262: старый rotors мигрирован в motors+props, quality High -> x8',
+      cm.initialized === 1 && cm.motors_pct === 65 && cm.props_pct === 65 &&
+      cm.desc_motor_gain_permille === 650 && cm.desc_prop_gain_permille === 650 &&
+      cm.quality_ui === 3 && cm.profile === 2 && cm.profile_target === 2 &&
+      cm.block_frames === 256 && cm.os_factor === 8, cm);
+
     /* enabled=off: as_set_muted(1)/output_active=0, as_render не обязан вызываться, игра идёт.
      * Seed через addScriptToEvaluateOnNewDocument, чтобы beforeunload старой страницы
      * не перезаписал тестовый ключ. */
     const disabled = JSON.stringify({
       format_version: 1,
-      audio: { enabled: false, master: 45, rotors: 85, wind: 30, beeps: 20,
+      audio: { enabled: false, master: 45, motors: 85, props: 70, wind: 30, beeps: 20,
         beep_profile: 'blheli_s', quality: 'medium', mute_unfocused: false }
     });
     const seed = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {

@@ -1,27 +1,40 @@
-# handoff: web audio (T-259)
+# handoff: web audio (T-259, T-262)
 
-**Дата:** 2027-01-01. **Задача:** T-259 — WebAudio-вывод `as_render` (WASM, 48 кГц stereo)
-и интеграция звука в web-рантайм. **Ветка:** `task/T-259-audio-web` (worktree
-`C:\Temp\fpv-wt-T-259-audio-web`, база `main` `bc55483`). **Модель:** DeepSeek v4.1 Flash,
-класс T2.
-**Зона:** `src/app/mt_web*.c/.h`, `src/app/app_web_audio.c/.h`, `web/**` (аудио JS/Worklet/оболочка),
-`scripts/package_web_bundle.py`, `scripts/check_web_bundle.py`, `tests/e2e/web_audio_e2e.js`,
-`tests/unit/test_web_audio.c`, `tests/tooling/web_audio_test.js`/`test_web_audio_js.py`,
-`CMakeLists.txt` (подключение целей/экспортов), `docs/handoff/audio_web.md`,
-`docs/handoff/web_runtime.md` (минимально). `src/audio/*`, `include/mt_api/*`, desktop/UI-файлы,
-`research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md` не менялись; T-256/T-257 идут
-параллельно, использован только API v1.1 и базовый `as_render`.
+**Дата:** 2027-01-01. **Задачи:**
+- **T-259** — WebAudio-вывод `as_render` (WASM, 48 кГц stereo) и интеграция звука в
+  web-рантайм. **Ветка:** `task/T-259-audio-web` (worktree `C:\Temp\fpv-wt-T-259-audio-web`,
+  база `main` `bc55483`).
+- **T-262** (ADR-049 §4) — web-настройки `motors`/`props` вместо `rotors` (9 полей,
+  миграция `fuckpv.audio.v1`, `format_version 1`), `app_web_audio` v1.2 (`prop_gain`,
+  `beep_source=SYNTH`, `struct_size=356`), диагностика `mt_web_audio_info` 384 Б / 64 слова
+  (`motors_pct`/`props_pct`, `desc_prop_gain_permille`, `desc_beep_source`, `os_factor`),
+  качество/профиль/OSF x2/x4/x8 и подавление FC-бипера при `beeps=0`/профиле Off.
+  **Ветка:** `task/T-262-audio-layers` (worktree `C:\Temp\fpv-wt-T-262-audio-layers`, база
+  `main` `a5b3fb8`). **Модель:** DeepSeek v4.1 Flash, класс T2.
+**Зона T-262:** `src/app/app_web_audio.*`, `src/app/mt_web.h`, `src/app/mt_web_runtime.c`,
+`web/mt_web_audio.js`, `web/mt_web_app.js`, `CMakeLists.txt` (include `src/audio` для
+`mt_web_core`/тестов), `tests/unit/test_web_audio.c`, `tests/unit/test_web_runtime.c`,
+`tests/tooling/web_audio_test.js`, `tests/tooling/web_runtime_test.js`,
+`tests/e2e/web_audio_e2e.js`, эта документация. `src/audio/**`,
+`include/mt_api/audio_synth.h`, ADR, `research/`, `docs/STATUS.md`,
+`docs/ORCHESTRATOR_LOG.md` не менялись; использован API v1.2 (T-261).
 
 ## 1. Архитектура
 
 - **`src/app/app_web_audio.c/.h`** — приватный чистый слой (без GL/браузера), покрыт unit-тестом:
   - `ui_audio_settings` → `app_web_audio_mix`: `quality` → `as_profile`/`block_frames`,
     `master` → `master_gain`, `beeps`/`beep_profile` → `beep_firmware`/`beep_strength`;
-  - `app_web_audio_build_desc`: `cp_desc` пресета + настройки → `as_drone_desc` v1.1 (348 Б):
+    профили качества: Low x2, Medium x4, High x8, Auto в WASM → Low x2 (desktop-тесты →
+    Medium x4); смена профиля доходит до ядра через `as_set_profile` (или `as_init` при
+    смене `block_frames`) и обновляет `as__g.os_factor_cur` на границе блока;
+  - `app_web_audio_build_desc`: `cp_desc` пресета + настройки → `as_drone_desc` v1.2 (356 Б):
     `prop_dia_m`/`prop_pitch_m`/лопасти/`pole_pairs`/`pwm_khz`/`spin_dir`/позиции роторов из
-    пресета; `rotors` → `motor_gain`, `wind` → `wind_gain_coeff`,
-    `beeps`/`beep_profile` → `beep_firmware`/`beep_strength`; `rpm_max` — оценка RESEARCH-16
-    `kv * cells * 4.2 * 0.70` (кламп 5000..80000; 5" ≈ 30.9k, 3" ≈ 54.1k, 7" ≈ 17.6k);
+    пресета; `motors` → `motor_gain` (0 % → `1e-4`), `props` → `prop_gain` (0 % → `1e-4`),
+    `wind` → `wind_gain_coeff` (0 % → `1e-6/900`), `beeps`/`beep_profile` →
+    `beep_firmware`/`beep_strength` (`beeps=0`/Off → `NONE`), `beep_source=SYNTH`;
+    `rpm_max` — оценка RESEARCH-16 `kv * cells * 4.2 * 0.70` (кламп 5000..80000;
+    5" ≈ 30.9k, 3" ≈ 54.1k, 7" ≈ 17.6k); diagonal содержит `prop_gain_permille` и
+    `beep_source`;
   - `app_web_audio_output_wanted` — условие вывода (enabled, flight, screen=FLIGHT,
     modal=NONE, !loading, visible, !paused, focus или `mute_unfocused=0`);
   - `app_web_audio_fill_telemetry` — телеметрия из `cp_state` (rpm[4], cmd[4], airspeed,
@@ -45,13 +58,19 @@
     `AS_EVENT_ARM`/`DISARM` по фронту `FC_STATUS_ARMED`; `AS_EVENT_RESPAWN` по фронту
     `CP_STATE_FLAG_RESPAWNED` (плюс `fc_on_respawn` уже в рантайме); `AS_EVENT_BEACON`
     по 600 с симуляции в disarm (далее каждые 2 с, по тикам, не wall clock);
-    `as_trigger_beeper(2700 Гц, 200 мс)` на фронт `FC_STATUS_FAILSAFE`;
+    `as_trigger_beeper(2700 Гц, 200 мс)` на фронт `FC_STATUS_FAILSAFE` (T-262: не
+    вызывается при `beeps=0` или `beep_profile=Off` — как desktop);
   - гейт вывода: `mt_web_rt_set_focus`, `mt_web_rt_audio_set_page_state(visible, paused)`,
     события UI/пауза/меню/старт/стоп, `mt_web_rt_frame` — пересчёт `output_active` и
     `as_set_muted(1/0)`; `mt_web_rt_audio_render` отдаёт interleaved `float32[frames][2]`
     из статического буфера (≤ 2048 фреймов) после `as_render` (0 malloc сохраняется);
-  - диагностика `mt_web_get_audio_info` (`mt_web_audio_info`, 368 Б = 60×int32/uint32 +
-    `last_error[128]` смещение 240).
+  - диагностика `mt_web_get_audio_info` (`mt_web_audio_info`, **384 Б** = 64×int32/uint32 +
+    `last_error[128]` смещение **256**); T-262: `motors_pct`/`props_pct` (слова 17/18),
+    `desc_prop_gain_permille` (59), `desc_beep_source` (62), `os_factor` (63, из
+    `as__g.os_factor_cur` — x2/x4/x8);
+  - настройки из UI подэкрана «Звук» (события `0x1600+field` для 9 полей и `0x1621`)
+    доходят до `as_set_*`/`as_set_drone_desc`/`rt_audio_refresh_gate` и сохраняются в
+    `fuckpv.audio.v1`; при `beeps=0`/профиле Off глушится и FC-бипер.
 - **`web/mt_web_audio.js`** — UMD-мост (browser: `MTWebAudio`, Node: `module.exports`):
   - создаёт `AudioContext({sampleRate:48000, latencyHint:'interactive'})`; при
     недоступности/неверном sampleRate/ошибке устройства → `mode='unavailable'`, ошибка в
@@ -81,26 +100,41 @@
   worklet 512 фреймов (≈10.67 мс), fallback 1024 (≈21.3 мс); максимум C-буфера 2048.
 - Новые экспорты WASM: `_mt_web_get_audio_info`, `_mt_web_audio_set_page_state`,
   `_mt_web_audio_sync`, `_mt_web_audio_render`.
-- `mt_web_audio_info` (368 Б): индексы 0..59 (все 4-байтные) — `struct_size`, `initialized`,
-  `enabled`, `output_active`, `muted`, `paused`, `visible`, `window_focus`,
-  `mute_unfocused`, `flight_active`, `profile`, `profile_target`, `quality_ui`, `channels`,
-  `block_frames`, `sample_rate`, `master_pct`, `rotors_pct`, `wind_pct`, `beeps_pct`,
-  `beep_profile_ui`, `beep_firmware`, `beep_strength`, `desc_blades0`, `desc_pole_pairs0`,
-  `desc_pwm_khz0`, `desc_spin_dir0`, `desc_startup_enable`, `desc_beacon_enable`, `desc_sets`,
-  `config_rev`, `last_error_code`, `render_calls`, `render_frames`, `telemetry_pushes`,
-  `event_pushes`, `impact_pushes`, `beeper_triggers`, `events_startup/arm/disarm/respawn/beacon`,
-  `as_blocks_rendered`, `as_events_processed`, `as_dropped_events`, `as_dropped_impacts`,
-  `as_underruns`, `as_active_voices`, `as_limiter_blocks`, `armed`, `startup_sent`,
-  `last_event_type`, `last_impact_milli`, `desc_prop_dia_mm`, `desc_prop_pitch_mm`,
-  `desc_rpm_max0`, `desc_motor_gain_permille`, `desc_wind_gain_coeff_micro`,
-  `master_gain_permille`; далее `char last_error[128]`.
-- Настройки: `fuckpv.audio.v1` (T-255) без изменения формата; маппинг:
+- `mt_web_audio_info` (**384 Б / 64 слова**, T-262): индексы 0..63 (все 4-байтные) —
+  `struct_size`(0), `initialized`(1), `enabled`(2), `output_active`(3), `muted`(4),
+  `paused`(5), `visible`(6), `window_focus`(7), `mute_unfocused`(8), `flight_active`(9),
+  `profile`(10), `profile_target`(11), `quality_ui`(12), `channels`(13), `block_frames`(14),
+  `sample_rate`(15), `master_pct`(16), `motors_pct`(17), `props_pct`(18), `wind_pct`(19),
+  `beeps_pct`(20), `beep_profile_ui`(21), `beep_firmware`(22), `beep_strength`(23),
+  `desc_blades0`(24), `desc_pole_pairs0`(25), `desc_pwm_khz0`(26), `desc_spin_dir0`(27),
+  `desc_startup_enable`(28), `desc_beacon_enable`(29), `desc_sets`(30), `config_rev`(31),
+  `last_error_code`(32), `render_calls`(33), `render_frames`(34), `telemetry_pushes`(35),
+  `event_pushes`(36), `impact_pushes`(37), `beeper_triggers`(38),
+  `events_startup`(39)/`arm`(40)/`disarm`(41)/`respawn`(42)/`beacon`(43),
+  `as_blocks_rendered`(44), `as_events_processed`(45), `as_dropped_events`(46),
+  `as_dropped_impacts`(47), `as_underruns`(48), `as_active_voices`(49),
+  `as_limiter_blocks`(50), `armed`(51), `startup_sent`(52), `last_event_type`(53),
+  `last_impact_milli`(54), `desc_prop_dia_mm`(55), `desc_prop_pitch_mm`(56),
+  `desc_rpm_max0`(57), `desc_motor_gain_permille`(58), `desc_prop_gain_permille`(59),
+  `desc_wind_gain_coeff_micro`(60), `master_gain_permille`(61), `desc_beep_source`(62),
+  `os_factor`(63); далее `char last_error[128]` (смещение 256).
+  `web/mt_web_audio.js`: `INFO_WORDS=64`, `INFO_BYTES=384`, индексы `motors_pct`/`props_pct`/
+  `desc_prop_gain_permille`/`desc_beep_source`/`os_factor`; `web/mt_web_app.js` показывает
+  моторы/пропеллеры/OSF в строке статуса звука.
+- Настройки: `fuckpv.audio.v1` (`format_version 1`); пишутся ключи `motors` и `props`;
+  старый `rotors` при чтении — fallback для обоих (если новых ключей нет; если задан только
+  один новый — второй берёт `rotors`, иначе дефолт 70/100). Маппинг:
   `quality auto/low/med/high` → `AS_PROFILE_AUTO/LOW/MEDIUM/HIGH`,
   `block_frames` 0 (auto) / 512 (low) / 256 (med/high); `master` → `master_gain = pct/100`;
-  `rotors` → `motor_gain` (0 % → `1e-4`, т.к. 0 в API означает дефолт 1.0);
-  `wind` → `wind_gain_coeff` (0 % → `1e-6/900`, минимум > `1e-9`);
-  `beeps`/`beep_profile` → `beep_firmware` (`off` или `beeps=0` → `NONE`) и
-  `beep_strength = (beeps+1)/2` (80 % → 40 — дефолт API, 100 % → 50).
+  `motors` → `motor_gain`, `props` → `prop_gain` (0 % → `1e-4`, т.к. 0 в API означает
+  дефолт 1.0; раздельность подтверждена тестами); `wind` → `wind_gain_coeff`
+  (0 % → `1e-6/900`, минимум > `1e-9`); `beeps`/`beep_profile` → `beep_firmware`
+  (`off` или `beeps=0` → `NONE`) и `beep_strength = (beeps+1)/2` (80 % → 40 — дефолт API,
+  100 % → 50); `beep_source=SYNTH`; `struct_size=356` (v1.2). Качество на лету:
+  изменение `quality` переинициализирует синтезатор при смене resolved-профиля/блока
+  (Low/WASM Auto 512, Medium/High 256), иначе вызывает `as_set_profile`; фактический
+  `profile_cur`/`os_factor_cur` (Low x2, Medium x4, High x8) проверяются unit-тестом и
+  e2e через `os_factor`.
 
 ## 3. Упаковка и проверки
 
@@ -149,6 +183,30 @@
   **PENDING**).
 - `python scripts/check_mojibake.py --root .` и `git diff --check` — **OK** (см. итог задачи).
 
+### Фактические проверки T-262 (2027-01-01, worktree `C:\Temp\fpv-wt-T-262-audio-layers`)
+
+- WASM-сборка `cmake --preset wasm-release && cmake --build build/wasm-release -j 4` —
+  **PASS**; бандл 49 файлов, 30 627 943 Б (29.21 MiB).
+- `ctest --test-dir build/wasm-release -LE slow -j 4` — **87/87 PASS** (107.79 s), включая
+  `web_audio_unit`, `web_runtime_unit`, `web_runtime_js_test`, `web_audio_js_test`,
+  `web_bundle_unit_test`, `web_bundle_check_test`, `app_audio_unit`, `app_audio_output_unit`,
+  `ui_layer_unit`, `audio_synth_unit`, `audio_layers_unit`.
+- `node build/wasm-release/test_web_audio.js` — **PASS checks=80**;
+  `node build/wasm-release/test_web_runtime.js` — **PASS checks=186**.
+- `tests/tooling/web_audio_test.js` — **PASS checks=46**; `tests/tooling/web_runtime_test.js`
+  — **PASS checks=194**.
+- Браузерный e2e `node tests/e2e/web_audio_e2e.js --bundle build/wasm-release/web-bundle
+  --out build/wasm-release/web-audio-e2e --chrome ... --timeout 60000` — **PASS 24/24**:
+  дефолты (info 384/64 слов, motors 70 / props 100, motor_gain 700, prop_gain 1000,
+  beep_source 0, os_factor 2 = Auto/WASM Low x2), reload `motors=85`/`props=70`/
+  `quality=medium` → profile=1/block=256/os_factor=4, legacy `rotors=65`+`quality=high`
+  → motors=props=65/os_factor=8/profile=2, сохранённый JSON без `rotors`, enabled=off,
+  stop().
+- Desktop `ctest --test-dir build/windows-clangcl -LE slow -j 4` — **105/105 PASS**
+  (270.37 s); `mt_app_e2e` PASS (1130 проверок).
+- `check_flags` wasm OK (143 файла), windows OK (144 файла); `check_mojibake` OK;
+  `git diff --check` чисто; `check_symbols` wasm — PENDING (нет `wasm-objdump`).
+
 ## 4. Ограничения и что осталось
 
 - **Фактический акустический вывод** в headless Chrome не проверяется: нет/фиктивное
@@ -166,12 +224,12 @@
   при `mute_unfocused=0` звук всё равно замолкает на паузе/меню; сам гейт
   `mute_unfocused` проверен unit-тестом и e2e до авто-паузы. Это существующее поведение UI,
   не менявшееся в T-259.
-- `sun`/`src/audio` слои T-256/T-257 ещё доделываются параллельно; интеграция использует
-  API v1.1 (`as_push_telemetry`, `as_push_impact`, `as_push_event`, `as_trigger_beeper`,
-  `as_set_drone_desc`) и базовый `as_render`. После слияния T-256/T-257 нужен повторный
-  прогон e2e и прослушивание (стартовые писки/тембры/постобработка).
-- Нули в `as_drone_desc` трактуются API как дефолт (rotors/wind/beep_strength), поэтому
-  0 % соответствующих регуляторов маппятся в минимальные ненулевые эпсилоны/`NONE`;
+- T-262 использует API v1.2 (`as_drone_desc` 356 Б: `prop_gain`, `beep_source=SYNTH`) и
+  T-261-ядро (`src/audio/**` не менялось). После слияния волны — ручное прослушивание в
+  Chrome/Edge (стартовые писки/тембры/постобработка) и повторный e2e на реальной карте.
+- Нули в `as_drone_desc` трактуются API как дефолт (motor_gain/prop_gain/wind/beep_strength),
+  поэтому 0 % соответствующих регуляторов маппятся в минимальные ненулевые эпсилоны
+  (`1e-4` для motors/props, `1e-6/900` для wind) / `NONE` (beeps=0 или профиль Off);
   см. `app_web_audio.c`.
 - `check_symbols` wasm без `wasm-objdump` проверяет только наличие/экспорт библиотек (0
   инструкций) — PENDING на среде с `wasm-objdump`. `git submodule`/копии исходников

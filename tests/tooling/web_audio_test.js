@@ -20,7 +20,7 @@ const mod = require(path.resolve(audioPath));
 const workletText = fs.readFileSync(path.resolve(workletPath), 'utf8');
 
 check(typeof mod.create === 'function', 'audio: create()');
-check(mod.INFO_BYTES === 368 && mod.INFO_WORDS === 60, 'audio: INFO 368/60');
+check(mod.INFO_BYTES === 384 && mod.INFO_WORDS === 64, 'audio: INFO 384/64 (T-262)');
 check(mod.SAMPLE_RATE === 48000 && mod.CHANNELS === 2, 'audio: 48000/2ch');
 for (const tok of ['AudioWorkletProcessor', 'registerProcessor', 'mt-web-audio', 'underruns', 'postMessage']) {
   check(workletText.indexOf(tok) >= 0, 'worklet содержит ' + tok);
@@ -31,26 +31,27 @@ function makeMockModule() {
   const f32 = new Float32Array(heap.buffer);
   const state = {
     enabled: 1, outputActive: 1, flight: 1, initialized: 1, profile: 0,
-    masterPct: 70, blockFrames: 512, rev: 1, error: 'none',
-    renderResult: 4096 /* byte offset */, renderCalls: 0, renderNull: false
+    masterPct: 70, motorsPct: 70, propsPct: 100, blockFrames: 512, rev: 1, error: 'none',
+    osFactor: 2, renderResult: 4096 /* byte offset */, renderCalls: 0, renderNull: false
   };
   const infoPtr = 512;
   const mod = {
     HEAPU8: heap, HEAPF32: f32, state, infoPtr,
-    _malloc(bytes) { return bytes <= 368 ? infoPtr : 0; },
+    _malloc(bytes) { return bytes <= 384 ? infoPtr : 0; },
     _free() {},
     _mt_web_get_audio_info(ptr) {
-      const i32 = new Int32Array(heap.buffer, ptr, 60);
+      const i32 = new Int32Array(heap.buffer, ptr, 64);
       i32.fill(0);
-      i32[0] = 368;
+      i32[0] = 384;
       i32[1] = state.initialized; i32[2] = state.enabled; i32[3] = state.outputActive;
       i32[4] = state.outputActive ? 0 : 1; i32[9] = state.flight;
       i32[10] = state.profile; i32[11] = state.profile; i32[13] = 2;
       i32[14] = state.blockFrames; i32[15] = 48000; i32[16] = state.masterPct;
-      i32[30] = state.rev;
+      i32[17] = state.motorsPct; i32[18] = state.propsPct;
+      i32[31] = state.rev; i32[63] = state.osFactor;
       const bytes = new TextEncoder().encode(state.error);
-      heap.fill(0, ptr + 240, ptr + 368);
-      heap.set(bytes.subarray(0, 127), ptr + 240);
+      heap.fill(0, ptr + 256, ptr + 384);
+      heap.set(bytes.subarray(0, 127), ptr + 256);
       return 0;
     },
     _mt_web_audio_render(frames) {
@@ -180,6 +181,20 @@ async function main() {
   check(st.mode === 'worklet', 'worklet: выбран AudioWorklet-путь');
   check(st.sampleRate === 48000, 'worklet: context rate 48000');
   check(st.info && st.info.output_active === 1, 'info: output_active прочитан');
+  check(st.info && st.info.motors_pct === 70 && st.info.props_pct === 100 &&
+        st.info.master_pct === 70 && st.info.os_factor === 2 &&
+        st.info.last_error === 'none',
+        'info T-262: motors_pct/props_pct/os_factor/last_error@256');
+  mod1.state.motorsPct = 65;
+  mod1.state.propsPct = 95;
+  mod1.state.osFactor = 8;
+  a.tick();
+  check(a.status().info && a.status().info.motors_pct === 65 &&
+        a.status().info.props_pct === 95 && a.status().info.os_factor === 8,
+        'info T-262: motors/props/os_factor обновляются из C');
+  mod1.state.motorsPct = 70;
+  mod1.state.propsPct = 100;
+  mod1.state.osFactor = 2;
   const ctx = env1._getContext();
   check(ctx.resumeCount >= 1, 'autoplay: resume запрошен при ensure/tick');
   check(ctx.audioWorklet.addModuleCalls.length === 1 &&

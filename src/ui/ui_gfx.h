@@ -339,26 +339,30 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 #define UI_CTRL_ROW_COUNT 22u /* 4 действия + 18 редактируемых allowlist-полей */
 #define UI_CTRL_VISIBLE_ROWS 10u
 
-/* T-255/ADR-048 §5: настройки звука (RESEARCH-16 §9.2). Приватная модель
- * ui_layer и приложения (app_audio): 8 строк подэкрана «Звук», отдельный
- * settings_audio.json (format_version 1), web — fuckpv.audio.v1. Не входит в
- * пресеты графики и не хранится в settings_graphics.json/settings_ui.json. */
-#define UI_AUDIO_ROW_COUNT 8u
-#define UI_AUDIO_VISIBLE_ROWS 8u
-#define UI_AUDIO_FIELD_COUNT 8u
+/* T-255/T-262/ADR-048 §5, ADR-049 §4: настройки звука (RESEARCH-16 §9.2).
+ * Приватная модель ui_layer и приложения (app_audio): 9 строк подэкрана «Звук»
+ * (enabled, master, motors, props, wind, beeps, beep_profile, quality,
+ * mute_unfocused), отдельный settings_audio.json (format_version 1), web —
+ * fuckpv.audio.v1. Не входит в пресеты графики и не хранится в
+ * settings_graphics.json/settings_ui.json. */
+#define UI_AUDIO_ROW_COUNT 9u
+#define UI_AUDIO_VISIBLE_ROWS 9u
+#define UI_AUDIO_FIELD_COUNT 9u
 #define UI_AUDIO_FIELD_ENABLED 0u
 #define UI_AUDIO_FIELD_MASTER 1u
-#define UI_AUDIO_FIELD_ROTORS 2u
-#define UI_AUDIO_FIELD_WIND 3u
-#define UI_AUDIO_FIELD_BEEPS 4u
-#define UI_AUDIO_FIELD_BEEP_PROFILE 5u
-#define UI_AUDIO_FIELD_QUALITY 6u
-#define UI_AUDIO_FIELD_MUTE_UNFOCUSED 7u
+#define UI_AUDIO_FIELD_MOTORS 2u
+#define UI_AUDIO_FIELD_PROPS 3u
+#define UI_AUDIO_FIELD_WIND 4u
+#define UI_AUDIO_FIELD_BEEPS 5u
+#define UI_AUDIO_FIELD_BEEP_PROFILE 6u
+#define UI_AUDIO_FIELD_QUALITY 7u
+#define UI_AUDIO_FIELD_MUTE_UNFOCUSED 8u
 #define UI_AUDIO_PCT_MIN 0u
 #define UI_AUDIO_PCT_MAX 100u
 #define UI_AUDIO_PCT_STEP 5u
 #define UI_AUDIO_MASTER_DEFAULT 70u
-#define UI_AUDIO_ROTORS_DEFAULT 100u
+#define UI_AUDIO_MOTORS_DEFAULT 70u
+#define UI_AUDIO_PROPS_DEFAULT 100u
 #define UI_AUDIO_WIND_DEFAULT 60u
 #define UI_AUDIO_BEEPS_DEFAULT 80u
 #define UI_AUDIO_BEEP_PROFILE_COUNT 3u
@@ -376,7 +380,8 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 typedef struct {
     uint8_t enabled;        /* 0/1, по умолчанию 1 */
     uint8_t master;         /* 0..100 %, шаг 5, дефолт 70 */
-    uint8_t rotors;         /* 0..100 %, шаг 5, дефолт 100 */
+    uint8_t motors;         /* 0..100 %, шаг 5, дефолт 70 (моторный слой) */
+    uint8_t props;          /* 0..100 %, шаг 5, дефолт 100 (пропеллерный слой) */
     uint8_t wind;           /* 0..100 %, шаг 5, дефолт 60 */
     uint8_t beeps;          /* 0..100 %, шаг 5, дефолт 80 */
     uint8_t beep_profile;   /* UI_AUDIO_BEEP_PROFILE_*: 0 off, 1 bluejay, 2 blheli_s */
@@ -388,7 +393,7 @@ void ui_audio_defaults(ui_audio_settings *out);
 /* Валидация/клампы: bool -> 0/1, проценты 0..100 с округлением к шагу 5,
  * enum-поля вне диапазона -> дефолт. */
 void ui_audio_clamp(ui_audio_settings *io);
-/* Шаг одного поля (0..7) на dir (-1/+1): BOOL переключается, ENUM циклически,
+/* Шаг одного поля (0..8) на dir (-1/+1): BOOL переключается, ENUM циклически,
  * SLIDER — ±5 % с клампом 0..100. Возвращает 1, если значение изменилось. */
 int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir);
 const char *ui_audio_beep_profile_key(uint8_t profile);

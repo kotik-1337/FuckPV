@@ -147,8 +147,10 @@ int app_web_audio_build_desc(const cp_desc *drone, const ui_audio_settings *ua,
     d.prop_pitch_m = clampf_local(prop_pitch, 0.001f, 1.0f);
     /* frame_mode_count=0 -> as_set_drone_desc подставит 6 мод по умолчанию. */
     d.frame_mode_count = 0u;
-    /* rotors: 0 % нельзя передать нулём (as__norm_ranged 0 => 1.0) — 1e-4. */
-    d.motor_gain = (c.rotors == 0u) ? 1.0e-4f : (float)c.rotors / 100.0f;
+    /* T-262/ADR-049 §4: motors/props раздельно; 0 % нельзя передать нулём
+     * (as__norm_ranged 0 => 1.0) — минимальный ненулевой 1e-4. */
+    d.motor_gain = (c.motors == 0u) ? 1.0e-4f : (float)c.motors / 100.0f;
+    d.prop_gain = (c.props == 0u) ? 1.0e-4f : (float)c.props / 100.0f;
     /* wind: 0 % -> минимальный допустимый коэффициент (1e-6/900 > 1e-9). */
     d.wind_gain_coeff = ((c.wind == 0u) ? 1.0e-6f : (float)c.wind / 100.0f) / 900.0f;
     if (d.wind_gain_coeff < 1.0e-9f) d.wind_gain_coeff = 1.0e-9f;
@@ -159,6 +161,7 @@ int app_web_audio_build_desc(const cp_desc *drone, const ui_audio_settings *ua,
     d.beep_firmware = app_web_audio_map_beep_firmware(c.beep_profile, c.beeps,
                                                       &d.beep_strength);
     if (d.beep_strength == 0u) d.beep_strength = 40u;
+    d.beep_source = AS_BEEP_SOURCE_SYNTH; /* v1.2: встроенный синтез писков T-261 */
     d.startup_beep_enable = 1u;
     d.beacon_enable = 1u;
     d.beacon_delay_s = 600.0f;
@@ -168,6 +171,7 @@ int app_web_audio_build_desc(const cp_desc *drone, const ui_audio_settings *ua,
         memset(diag, 0, sizeof(*diag));
         diag->beep_firmware = (uint32_t)d.beep_firmware;
         diag->beep_strength = (uint32_t)d.beep_strength;
+        diag->beep_source = (uint32_t)d.beep_source;
         diag->startup_beep_enable = (uint32_t)d.startup_beep_enable;
         diag->beacon_enable = (uint32_t)d.beacon_enable;
         diag->blades0 = (uint32_t)d.blades[0];
@@ -178,6 +182,7 @@ int app_web_audio_build_desc(const cp_desc *drone, const ui_audio_settings *ua,
         diag->prop_dia_mm = (uint32_t)(d.prop_dia_m * 1000.0f + 0.5f);
         diag->prop_pitch_mm = (uint32_t)(d.prop_pitch_m * 1000.0f + 0.5f);
         diag->motor_gain_permille = (uint32_t)(d.motor_gain * 1000.0f + 0.5f);
+        diag->prop_gain_permille = (uint32_t)(d.prop_gain * 1000.0f + 0.5f);
         diag->wind_gain_coeff_micro = (uint32_t)(d.wind_gain_coeff * 1000000.0f + 0.5f);
     }
     return 1;

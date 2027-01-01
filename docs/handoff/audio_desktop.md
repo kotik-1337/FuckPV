@@ -1,15 +1,21 @@
-# handoff: desktop-вывод звука и интеграция `mt_app` (T-258)
+# handoff: desktop-вывод звука и интеграция `mt_app` (T-258, T-262)
 
-**Дата:** 2027-01-01. **Задача:** T-258 (ADR-048, RESEARCH-16 §7.1/§10/§13) — реальный вывод
-звука на desktop (SDL3 Audio), подключение `as_init`/`as_render`/телеметрии/событий/
-дескриптора дрона к `mt_app` и настройкам `app_audio_get()`.
-**Ветка:** `task/T-258-audio-desktop` (worktree `C:\Temp\fpv-wt-T-258-audio-desktop`, база
-`main` `bc55483`). **Зона:** `CMakeLists.txt`, `src/platform/mt_audio_device.*`,
-`src/app/app_audio_output.*`, минимальные правки `src/app/mt_app.c`,
-`tests/unit/test_app_audio_output.c`, `tests/tooling/test_mt_app.py`,
-`docs/handoff/audio_desktop.md`, `docs/perf/audio_desktop.md`.
-**Не менялись:** `src/audio/*` (T-256/T-257 идут параллельно), `include/mt_api/*`, UI-файлы,
-web-рантайм, `research/`, `docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`.
+**Дата:** 2027-01-01. **Задачи:**
+- **T-258** (ADR-048, RESEARCH-16 §7.1/§10/§13) — реальный вывод звука на desktop (SDL3
+  Audio), подключение `as_init`/`as_render`/телеметрии/событий/дескриптора дрона к `mt_app`
+  и настройкам `app_audio_get()`.
+- **T-262** (ADR-049 §4) — настройки `motors`/`props` вместо `rotors` (9 строк UI,
+  `settings_audio.json`/`fuckpv.audio.v1` с миграцией старого `rotors`), маппинг в
+  `as_drone_desc` v1.2 (356 Б: `prop_gain`, `beep_source=SYNTH`), проверка/проводка
+  `quality` → профиль/OSF x2/x4/x8 на лету, обновление сводки/логов и тестов.
+**Ветка T-258:** `task/T-258-audio-desktop`; **ветка T-262:** `task/T-262-audio-layers`
+(worktree `C:\Temp\fpv-wt-T-262-audio-layers`, база `main` `a5b3fb8`).
+**Зона T-262:** `src/app/app_audio.*`, `src/app/app_audio_output.*`, `src/app/mt_app.c`,
+`src/ui/ui_audio.c`/`ui_gfx.h`/`ui_text.c`/`ui_draw_screens2.c`/`ui_internal.h`,
+тесты `test_ui_layer.c`, `test_app_audio.c`, `test_app_audio_output.c`, `test_mt_app.py`,
+`CMakeLists.txt` (include dirs тестов), эта документация и `docs/perf/audio_desktop.md`.
+**Не менялись:** `src/audio/**`, `include/mt_api/audio_synth.h`, `docs/adr/*`, `research/`,
+`docs/STATUS.md`, `docs/ORCHESTRATOR_LOG.md`, пользовательские JSON.
 
 ## 1. Архитектура
 
@@ -93,16 +99,19 @@ mt_app.c ──settings(app_audio_get)──► app_audio_output (маппинг
 
 ## 2. Маппинг настроек и телеметрии
 
-### Настройки `ui_audio_settings` (`app_audio_get()`)
+### Настройки `ui_audio_settings` (`app_audio_get()`, 9 полей T-262)
+Дефолты: enabled=1, master=70, motors=70, props=100, wind=60, beeps=80,
+beep_profile=Bluejay, quality=Auto, mute_unfocused=1; шаг 5 %, кламп 0..100.
 | Настройка | Куда | Правило |
 |---|---|---|
-| `quality` Auto/Low/Medium/High | `as_config.profile`, `as_set_profile`, block | Auto→`AS_PROFILE_AUTO` (desktop Medium), Low→`LOW` (block 512), Medium→`MEDIUM` (256), High→`HIGH` (256) |
-| `enabled` | mute/пауза | 0 → `as_set_muted(1)` + пауза/закрытие вывода (устройство не создаётся); 1 → unmute/resume при активном полёте |
+| `quality` Auto/Low/Medium/High | `as_config.profile`, `as_set_profile`, block | Auto→`AS_PROFILE_AUTO` (desktop Medium), Low→`LOW` (block 512), Medium→`MEDIUM` (256), High→`HIGH` (256). Смена профиля на лету через `as_set_profile` (без перезапуска вывода); ядро на границе блока обновляет `profile_cur` и per-layer OSF: Low **x2**, Medium **x4**, High **x8**, Auto desktop→Medium x4 (проверено тестом по `as__g.os_factor_cur`) |
+| `enabled` | mute/пауза | 0 → `as_set_muted(1)` + пауза/закрытие вывода (устройство не создаётся); 1 → unmute/resume при активном полёте (применяется через `update_state`) |
 | `master` 0..100 % | `master_gain` | `master/100` (0..1) в `as_config.master_gain` и `as_set_master_gain` |
-| `rotors` 0..100 % | `as_drone_desc.motor_gain` | `rotors/100`; при 0 % — `APP_AUDIO_OUTPUT_MIN_GAIN=1e-4` (0 в API = дефолт 1.0) |
+| `motors` 0..100 % | `as_drone_desc.motor_gain` | `motors/100`; при 0 % — `APP_AUDIO_OUTPUT_MIN_GAIN=1e-4` (0 в API = дефолт 1.0); не влияет на `prop_gain` |
+| `props` 0..100 % | `as_drone_desc.prop_gain` | `props/100`; при 0 % — `1e-4`; не влияет на `motor_gain` |
 | `wind` 0..100 % | `as_drone_desc.wind_gain_coeff` | `(wind/100)/900`; при 0 % — `1e-4/900` (0 в API = дефолт 1/900); `telemetry.wind_gain` = 1.0 + `|wind_world|/6` (кламп 0..2) |
-| `beeps` 0..100 % | `startup_beep_enable`, `beacon_enable`, `beep_strength`, beeper | enable = `beeps>0 && beep_profile!=Off`; `beep_strength = clamp(round(40*beeps/80), 1..255)` (80 % → 40, 100 % → 50, 0 % → 1); при 0 % `as_trigger_beeper` не вызывается |
-| `beep_profile` Off/Bluejay/BLHeli_S | `as_drone_desc.beep_firmware` | `AS_BEEP_FIRMWARE_NONE` (0) / `BLUEJAY` (2) / `BLHELI_S` (1) |
+| `beeps` 0..100 % | `beep_firmware`, `startup_beep_enable`, `beacon_enable`, `beep_strength`, beeper | firmware = `beeps>0 ? map(profile) : NONE` (0 % глушит startup/arm/disarm/beacon); enable = `beeps>0 && beep_profile!=Off`; `beep_strength = clamp(round(40*beeps/80), 1..255)` (80 % → 40, 100 % → 50, 0 % → 1); при 0 % `as_trigger_beeper` не вызывается |
+| `beep_profile` Off/Bluejay/BLHeli_S | `as_drone_desc.beep_firmware` | `AS_BEEP_FIRMWARE_NONE` (0) / `BLUEJAY` (2) / `BLHELI_S` (1); Off глушит все ESC-события |
 | `mute_unfocused` | mute при фокусе | при `focus_lost` и 1 → `as_set_muted(1)` (поток не останавливается — плавное затухание); при 0 звук остаётся; `focus_gained` → unmute |
 
 ### Активный дрон (`cp_desc` пресета, `app_scene_commit`/`start`)
@@ -116,13 +125,25 @@ mt_app.c ──settings(app_audio_get)──► app_audio_output (маппинг
 | `rpm_max[4]` | 0 → дефолт 40000 | 40000 | 40000 | 40000 |
 | `prop_dia_m` | `powertrain.prop[0].diameter_m`, fallback 0.127 | 0.0762 | 0.12954 | 0.1778 |
 | `prop_pitch_m` | `powertrain.prop[0].pitch_m`, fallback 0.075/0.114/0.127 по диаметру | 0.0635 | 0.11684 | 0.0889 |
-| `motor_gain`, `wind_gain_coeff` | из настроек (таблица выше) | из настроек | из настроек | из настроек |
-| `beep_firmware/strength/startup/beacon` | из настроек (таблица выше) | из настроек | из настроек | из настроек |
+| `motor_gain`, `prop_gain`, `wind_gain_coeff` | из настроек (таблица выше) | из настроек | из настроек | из настроек |
+| `beep_firmware/strength/startup/beacon`, `beep_source` | из настроек (таблица выше) | из настроек | из настроек | из настроек |
 | `frame_mode_*`, `wind_lp_*`, `whistle_*`, `esc_gain`, `beacon_delay_s`, `melody` | 0 → дефолты контракта | дефолты | дефолты | дефолты |
 
-`struct_size = sizeof(as_drone_desc)` (348, v1.1), `_reserved` = 0. При смене пресета/дрона
-дескриптор пересобирается в `app_scene_commit`; настройки — сразу по `AUDIO_CHANGE`
-(применение синтезатором на границе блока).
+`struct_size = sizeof(as_drone_desc)` (**356, v1.2**), `beep_source = AS_BEEP_SOURCE_SYNTH`
+(`0`, встроенный синтез T-261), `_reserved` = 0. При смене пресета/дрона дескриптор
+пересобирается в `app_scene_commit`; настройки — сразу по `AUDIO_CHANGE`
+(применение синтезатором на границе блока). Логи: `AUDIO_CHANGE`/`AUDIO_APPLY` содержат
+`motors`/`props`/`motor_gain`/`prop_gain`; `AUDIO_DESC` содержит `beep_source`, `prop_gain`;
+сводка `mt_app: OK` — `audio_motors`/`audio_props` (вместо `audio_rotors`).
+
+**T-262 — как это применяется на лету:** `app_audio_output_apply_settings` при каждом
+изменении настроек вызывает `as_set_master_gain` (master), `as_set_profile` (quality →
+profile/OSF), пересобирает `as_drone_desc` (`motors`/`props`/`wind`/`beeps`/`beep_profile` →
+`as_set_drone_desc`), а `enabled`/`mute_unfocused` срабатывают через `update_state` →
+`as_set_muted`/пауза. `as_set_profile` не перезапускает вывод: ядро на границе блока
+меняет `profile_cur` и пересчитывает дециметоры слоёв (`Low x2 / Medium x4 / High x8`,
+`Auto` → Medium x4 на desktop), что подтверждено unit-тестом
+`test_app_audio_output` (доходит до `as__g.profile_cur`/`as__g.os_factor_cur`).
 
 ### Телеметрия (`cp_state` → `as_telemetry`, каждый тик 8 кГц)
 - `rpm[i]` ← `motor_cmd_applied`? нет: `st.rpm[i]` (кламп ±40000, NaN→0); `cmd[i]` ←
@@ -198,15 +219,48 @@ mt_app.c ──settings(app_audio_get)──► app_audio_output (маппинг
 - `check_mojibake.py --root .`: OK (981 файл, бинарных пропущено 175).
 - `git diff --check`: чисто.
 
+## 4a. Проверки T-262 (фактические)
+
+- `ui_layer_unit` — **OK (2984 checks)**: 9 строк, порядок/подсказки/дефолты
+  (`motors 70`, `props 100`), шаги, отключение rows 1..8 при `enabled=off`, отрисовка
+  всех 9 строк.
+- `app_audio_unit` — **OK (62 checks)**: defaults/clamp/step 9 полей, JSON пишет
+  `motors`/`props` без `rotors`, миграция `rotors` (оба; только один новый + fallback;
+  новые ключи приоритетнее), callback-поля.
+- `app_audio_output_unit` — **OK (198 checks)**: маппинг 9 полей, 0 % → `1e-4`,
+  раздельность `motors`/`props` (cross-gain), достижение `as__g.desc_cur`/`profile_cur`/
+  `os_factor_cur` (High x8, Low x2, Medium x4, Auto desktop x4), `beep_source=SYNTH`,
+  `struct_size=356`, `beeps=0` → `beep_firmware=NONE` и подавление бипера.
+- `mt_app_smoke` — PASS (6.16 s); `mt_app_e2e` — **PASS (1130 проверок, 129.13 s)**:
+  UI-сценарий `audio-settings` на 9 строках (`master=75`, `motors=65`, `props=95`,
+  `wind=65`, `beeps=75`, BLHeli_S, quality Low → `profile=0`/`block=512`), reload,
+  legacy `rotors` → `motors=props=85` без перезаписи файла, новые ключи +
+  `quality=High` → `profile=2`/`block_frames=256`/`master_gain=0.50`, `beeps=0` →
+  `beep_fw=0`/`beep_strength=1`/`startup=0`/`beacon=0`.
+- Полный default-набор Windows: `ctest --test-dir build/windows-clangcl -LE slow -j 4` —
+  **105/105 PASS** (270.37 s). WASM: `ctest --test-dir build/wasm-release -LE slow -j 4`
+  — **87/87 PASS** (107.79 s). Браузерный e2e `web_audio_e2e.js` — **PASS 24/24**.
+- Гейты: `check_flags` windows OK (144 файла), wasm OK (143 файла); `check_mojibake`
+  OK (1002 файла); `check_deps` OK (13 модулей); `check_symbols` windows OK (10 библиотек,
+  154370 инструкций); wasm `check_symbols` — PENDING (нет `wasm-objdump`);
+  `git diff --check` чисто.
+
 ## 5. Отклонения/ограничения
 - **`pwm_khz=24`** для `as_drone_desc` задан константой (Bluejay, требование T-258);
   `powertrain.esc[].pwm_khz=48` из пресетов — параметр физики/ESC-модели, в аудио-дескриптор не
   переносится (отмечено, при необходимости меняется одной константой `APP_AUDIO_OUTPUT_PWM_KHZ`).
 - **`prop_pitch_m` 7"** берётся из пресета `drone_7_longrange.json` = **0.0889 м** (не 0.127):
   fallback 0.075/0.114/0.127 применяется только при отсутствии/нулевом `pitch_m`.
-- **Нулевые регуляторы**: `motor_gain=0` и `wind_gain_coeff=0` в API v1.1 означают дефолт
-  (1.0 и 1/900), поэтому для 0 % передаются минимальные ненулевые значения 1e-4 и 1e-4/900
-  (opaque fallback; 0 % на слух ≈ тишина соответствующего слоя).
+- **Нулевые регуляторы (T-262)**: `motor_gain=0`, `prop_gain=0`, `wind_gain_coeff=0` в API
+  v1.2 означают дефолт (1.0 / 1.0 / 1/900), поэтому для 0 % передаются минимальные ненулевые
+  значения `1e-4` / `1e-4` / `1e-4/900` (0 % на слух ≈ тишина соответствующего слоя; в ядре
+  `motor_gain` и `prop_gain` независимы). `beeps=0` и `beep_profile=Off` дополнительно
+  маппятся в `beep_firmware=NONE` (глушит startup/arm/disarm/beacon) и подавляют
+  FC-бипер (`as_trigger_beeper`).
+- **Миграция `rotors` (T-262)**: `settings_audio.json`/`fuckpv.audio.v1` версии 1 теперь
+  пишут `motors` и `props`; при чтении старый `rotors` — fallback для обоих (если нового
+  ключа нет; при наличии только одного нового второй берёт `rotors`, затем дефолт).
+  Файл без изменений не перезаписывается.
 - **T-256/T-257** идут параллельно: использован `as_render`/API v1.1 каркаса T-254; `src/audio/*`
   и `include/mt_api/*` не менялись. Новые слои/постобработка подключатся без изменений интеграции.
 - **Beacon**: `AS_EVENT_BEACON` не генерируется (нет существующего события/таймера маяка в
