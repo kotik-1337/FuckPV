@@ -1,0 +1,84 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_scaffolding",
+  "title": "Scaffolding",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/buildings/scaffolding/",
+  "source_files_api": "https://grab3d.com/api/v1/models/scaffolding.json",
+  "download_url": "https://grab3d.com/dl/scaffolding/scaffolding.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "scaffolding",
+  "source_sha256": "96f182c541c792b6a3f9e7267f098ea2fd51d1d99797fd75c106570f171ace11",
+  "source_md5": "65b4b311ef47a7bd8201fb056c75f659",
+  "raw_triangles": 13592,
+  "raw_dimensions_m": [
+    5.36,
+    0.99,
+    5.2
+  ],
+  "target_triangles": 3000,
+  "final_triangles": 3000,
+  "vertex_count": 9000,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 3000,
+    "before": 13592,
+    "after": 3000,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~3000 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z08",
+    "Z02"
+  ],
+  "usage": "Two-bay two-lift scaffolding modules.",
+  "parts": [
+    {
+      "part": "scaffolding_body_pbr",
+      "material": "scaffolding_body_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_scaffolding/g3d_scaffolding.obj",
+      "file": "levels/bando_v2/cc0/g3d_scaffolding/g3d_scaffolding__scaffolding_body_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_scaffolding/g3d_scaffolding__scaffolding_body_pbr.mtmesh",
+      "triangles": 3000,
+      "vertices": 9000,
+      "aabb_min": [
+        -2.677419,
+        0.0,
+        -0.49242
+      ],
+      "aabb_max": [
+        2.677419,
+        5.19742,
+        0.49242
+      ]
+    }
+  ],
+  "material_textures": {
+    "scaffolding_body_pbr": "g3d_scaffolding__scaffolding_body_pbr.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_scaffolding__scaffolding_body_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_scaffolding/g3d_scaffolding__scaffolding_body_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "scaffolding_body_pbr"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_scaffolding/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_overhead_crane",
+  "title": "Overhead Crane",
+  "author": "Timothy3D",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/overhead_crane",
+  "source_files_api": "https://api.polyhaven.com/files/overhead_crane",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/overhead_crane/overhead_crane_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "overhead_crane",
+  "source_sha256": "a1ed11c117f76b5cc2cce7489feed3091d7120cdca78380c4ff65cf269e479e0",
+  "source_md5": "b68b869d62ca8797d7060ed2b7b76ac1",
+  "raw_triangles": 89964,
+  "raw_dimensions_m": [
+    12.4917,
+    4.0,
+    5.1326
+  ],
+  "target_triangles": 4500,
+  "final_triangles": 4500,
+  "vertex_count": 13500,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 4500,
+    "before": 89964,
+    "after": 4500,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~4500 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z02"
+  ],
+  "usage": "Overhead bridge crane beam + hoist for Hangar A.",
+  "parts": [
+    {
+      "part": "overhead_crane",
+      "material": "overhead_crane",
+      "obj": "levels/bando_v2/src/cc0/ph_overhead_crane/ph_overhead_crane.obj",
+      "file": "levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane.mtmesh",
+      "triangles": 2532,
+      "vertices": 7596,
+      "aabb_min": [
+        -6.109682,
+        0.0,
+        -0.466591
+      ],
+      "aabb_max": [
+        6.109682,
+        5.125967,
+        1.644166
+      ]
+    },
+    {
+      "part": "overhead_crane_trim",
+      "material": "overhead_crane_trim",
+      "obj": "levels/bando_v2/src/cc0/ph_overhead_crane/ph_overhead_crane.obj",
+      "file": "levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane_trim.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane_trim.mtmesh",
+      "triangles": 1968,
+      "vertices": 5904,
+      "aabb_min": [
+        -6.24583,
+        0.718566,
+        -2.0
+      ],
+      "aabb_max": [
+        6.24583,
+        5.093959,
+        2.0
+      ]
+    }
+  ],
+  "material_textures": {
+    "overhead_crane_trim": "ph_overhead_crane__overhead_crane_trim.png",
+    "overhead_crane": "ph_overhead_crane__overhead_crane.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_overhead_crane__overhead_crane.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "overhead_crane"
+      ]
+    },
+    {
+      "file": "ph_overhead_crane__overhead_crane_trim.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_overhead_crane/ph_overhead_crane__overhead_crane_trim.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "overhead_crane_trim"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_overhead_crane/convert.py --download",
+  "origin_note": null
+}

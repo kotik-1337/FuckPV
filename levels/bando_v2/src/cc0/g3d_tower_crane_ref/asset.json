@@ -1,0 +1,228 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_tower_crane_ref",
+  "title": "Construction Crane",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/buildings/construction-crane/",
+  "source_files_api": "https://grab3d.com/api/v1/models/construction-crane.json",
+  "download_url": "https://grab3d.com/dl/construction-crane/construction-crane.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "construction-crane",
+  "source_sha256": "737a2cfe8327cfafcbae39acd67423f757ffc81f0611968757702774c66d266e",
+  "source_md5": "122acd786f932ef2e75b55152028613c",
+  "raw_triangles": 15254,
+  "raw_dimensions_m": [
+    4.624,
+    18.331,
+    14.41
+  ],
+  "target_triangles": 2200,
+  "final_triangles": 2200,
+  "vertex_count": 6600,
+  "part_count": 8,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 2200,
+    "before": 15254,
+    "after": 2200,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~2200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z04",
+    "reference"
+  ],
+  "usage": "Tower crane proportions reference and optional small decor crane; hero 112m crane is custom (parallel agent).",
+  "parts": [
+    {
+      "part": "construction-crane_body_pbr",
+      "material": "construction-crane_body_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_body_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_body_pbr.mtmesh",
+      "triangles": 1169,
+      "vertices": 3507,
+      "aabb_min": [
+        -2.312,
+        0.0,
+        1.452568
+      ],
+      "aabb_max": [
+        2.312,
+        10.523411,
+        6.076569
+      ]
+    },
+    {
+      "part": "construction-crane_frame_charcoal_x",
+      "material": "construction-crane_frame_charcoal_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_frame_charcoal_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_frame_charcoal_x.mtmesh",
+      "triangles": 71,
+      "vertices": 213,
+      "aabb_min": [
+        -0.570493,
+        7.049372,
+        -4.864028
+      ],
+      "aabb_max": [
+        0.570493,
+        10.75679,
+        -3.994939
+      ]
+    },
+    {
+      "part": "construction-crane_steel_x",
+      "material": "construction-crane_steel_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_steel_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_steel_x.mtmesh",
+      "triangles": 51,
+      "vertices": 153,
+      "aabb_min": [
+        -0.394038,
+        5.94716,
+        -4.521392
+      ],
+      "aabb_max": [
+        0.092065,
+        6.399372,
+        -4.349471
+      ]
+    },
+    {
+      "part": "construction-crane_trim_white_x",
+      "material": "construction-crane_trim_white_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_trim_white_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_trim_white_x.mtmesh",
+      "triangles": 24,
+      "vertices": 72,
+      "aabb_min": [
+        -0.268002,
+        6.469372,
+        -4.665431
+      ],
+      "aabb_max": [
+        0.268002,
+        7.029372,
+        -4.205431
+      ]
+    },
+    {
+      "part": "construction-crane_upper_pbr",
+      "material": "construction-crane_upper_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_upper_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_upper_pbr.mtmesh",
+      "triangles": 804,
+      "vertices": 2412,
+      "aabb_min": [
+        -1.768612,
+        9.089152,
+        -9.156569
+      ],
+      "aabb_max": [
+        1.020904,
+        14.284426,
+        9.156569
+      ]
+    },
+    {
+      "part": "construction-crane_warn_orange_x",
+      "material": "construction-crane_warn_orange_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warn_orange_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warn_orange_x.mtmesh",
+      "triangles": 52,
+      "vertices": 156,
+      "aabb_min": [
+        -0.268001,
+        6.40673,
+        -4.699433
+      ],
+      "aabb_max": [
+        0.268001,
+        7.092013,
+        -4.159871
+      ]
+    },
+    {
+      "part": "construction-crane_warning_light_glow_x",
+      "material": "construction-crane_warning_light_glow_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warning_light_glow_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_warning_light_glow_x.mtmesh",
+      "triangles": 25,
+      "vertices": 75,
+      "aabb_min": [
+        -0.074232,
+        10.899371,
+        -9.151973
+      ],
+      "aabb_max": [
+        0.094996,
+        14.417536,
+        3.831438
+      ]
+    },
+    {
+      "part": "construction-crane_window_glass_x",
+      "material": "construction-crane_window_glass_x",
+      "obj": "levels/bando_v2/src/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref.obj",
+      "file": "levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_window_glass_x.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_window_glass_x.mtmesh",
+      "triangles": 4,
+      "vertices": 12,
+      "aabb_min": [
+        -1.711617,
+        9.545162,
+        2.538659
+      ],
+      "aabb_max": [
+        -1.064314,
+        10.732475,
+        3.679531
+      ]
+    }
+  ],
+  "material_textures": {
+    "construction-crane_body_pbr": "g3d_tower_crane_ref__construction-crane_body_pbr.png",
+    "construction-crane_upper_pbr": "g3d_tower_crane_ref__construction-crane_upper_pbr.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_tower_crane_ref__construction-crane_body_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_body_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "construction-crane_body_pbr"
+      ]
+    },
+    {
+      "file": "g3d_tower_crane_ref__construction-crane_upper_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_tower_crane_ref/g3d_tower_crane_ref__construction-crane_upper_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "construction-crane_upper_pbr"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_tower_crane_ref/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}
