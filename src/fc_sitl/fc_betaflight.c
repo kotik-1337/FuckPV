@@ -473,6 +473,7 @@ static int bf_boot(fc_ctx *c) {
     hc.loop_rate_hz = c->cfg.loop_rate_hz;
     hc.motor_count = 4u;
     hc.motor_pole_pairs = c->cfg.board.motor_pole_pairs;
+    hc.cell_count = c->cfg.board.cell_count;
     hc.gyro_model = c->cfg.gyro_model;
     hc.imu_mode = c->cfg.imu_mode;
     hc.gyro_spi_bus = c->cfg.board.gyro_spi_bus;
