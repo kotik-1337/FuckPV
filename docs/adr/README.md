@@ -31,3 +31,4 @@
 - [ADR-045 — Удаление cleanroom-версии; Betaflight — единственный backend (T-213)](ADR-045-remove-cleanroom-bf-only.md)
 - [ADR-046 — UI как представление настроек Betaflight; единый источник настроек дрона](ADR-046-ui-betaflight-settings-projection.md)
 - [ADR-047 — Хранение настроек дронов: общий EEPROM Betaflight + версионируемые per-drone профили управления (предложено, T-217)](ADR-047-drone-settings-storage.md)
+- [ADR-048 — Процедурный звук в MVP v0.1: модель, постобработка, UI и контракт `audio_synth`](ADR-048-procedural-audio-in-mvp.md)
