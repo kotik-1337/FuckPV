@@ -11,26 +11,49 @@
 
 ## Статус
 
-**На 2026-12-30:** Stage 0–4 закрыты (`AUDIT-002`/`AUDIT-003`, `AUDIT-004-stage1`, `AUDIT-006`
-Stage 2 — 2026-12-16, `AUDIT-008` Stage 3 — 2026-12-17, `AUDIT-014` Stage 4 — 2026-12-30).
-**Stage 4 «Камера, OSD, UI, ввод» закрыт:** финальный `AUDIT-010a/b/c` был **FAIL**,
-P0/P1-находки исправлены в T-245/T-246 (PR #257/#258, `42ef6ae`/`663227f`); CI на финальном
-`main` `d7dcc5b` зелёный (`ci` 52762697308, `betaflight-desktop` 52762697398); повторный аудит
-`AUDIT-014-stage4-reaudit.md` — **PASS WITH FINDINGS** (BLOCKER/MAJOR нет, все P0/P1 подтверждены
-fixed-verified). T-122 закрыт решением PO 2026-12-30 (powered-приёмка 9600 GT 1920×1080: 39/39
-точек, 60+ FPS / p95 ≤ 16,7 мс, `docs/acceptance/T-122-graphics-acceptance.md` §7); HR-003
-(Human-Review экрана калибровки HID) перенесён на Stage 5 решением PO 2026-12-30. Stage 5
-(T-217…T-237) — `planned` (старт по отдельному указанию PO). Ручной GUI e2e Configurator/Blackbox
-Explorer выполнен 2026-12-17 (T-054, `AUDIT-006` A-001 fixed-verified).
+**На 2027-01-02 (`main` `daca36d`, после слияния `frames-fix` `56c833b`):** Stage 0–4 закрыты
+(`AUDIT-002`/`AUDIT-003`, `AUDIT-004-stage1`, `AUDIT-006` Stage 2 — 2026-12-16, `AUDIT-008`
+Stage 3 — 2026-12-17, `AUDIT-014` Stage 4 — 2026-12-30, **PASS WITH FINDINGS**;
+P0/P1 финального `AUDIT-010a/b/c` исправлены в T-245/T-246, PR #257/#258, CI на `d7dcc5b` зелёный).
+T-122 закрыт решением PO 2026-12-30 (powered-приёмка 9600 GT 1920×1080: 39/39 точек, 60+ FPS /
+p95 ≤ 16,7 мс, `docs/acceptance/T-122-graphics-acceptance.md` §7); HR-003 перенесён на Stage 5.
+**Stage 5 «MVP v0.1» начат 2026-12-30 и в работе; MVP v0.1 не закрыт** — часть задач ещё
+`planned` (хранение настроек T-217…T-219, финальный PID-тюнинг T-223…T-225, финализация UI и
+геймплея T-226…T-228, уровни T-233…T-236, финальная упаковка T-237, финальный гейт `AUDIT-012`).
+Выполнены: T-222/T-251 (универсальный алгоритм PID-тюнинга, RESEARCH-15 v2), T-229 (браузерный
+WASM-бандл), T-230/T-231/T-232/T-248 (web-текстуры, WebGL1-рантайм, браузерная приёмка
+**PASS WITH FINDINGS**, 28/28), T-250 (паритет графики WASM), T-252/T-253 (прицел), **звук в MVP**
+— T-254…T-264, T-266 (ADR-048/049/050), T-265 (OSD-вкладка в Betaflight App); T-260 (ручная
+калибровка и прослушивание на реальном ESC) остаётся открытой. Влиты ветки `pid-fix` (`9c50922`)
+и `frames-fix` (`56c833b`): физика/powertrain исправлены по `AUDIT-001-frames-fix` (2 MAJOR
+закрыты), 5 пресетов перекалиброваны по реальным сборкам, 5R/7R — регламентные по ФГДР; T-267 —
+fix сравнения строк для Linux CI (`d24980c`, PR #324).
+
+**Пресеты дронов (6):** 3" cinewhoop (GEPRC Cinelog30 V3), 5" freestyle, 5" racing (ФГДР,
+класс 200 мм), 7" long-range, 7" racing (ФГДР, класс 330 мм), **tinywhoop 75 мм ФГДР** (≤50 г,
+цель ~40 г, 1S 550 LiHV ≤4,35 В, рама 65–75 мм, `presets/drone_tinywhoop_75.json`, класс
+`FC_DRONE_CLASS_TINYWHOOP`); у каждого — control-профиль в `presets/control/`. Добавлена **модель
+защит пропеллеров (duct)**: `duct_thrust_gain`, `duct_ref_speed_m_s`, `duct_drag_area_m2[3]`,
+`duct_momentum_drag_k` (ADR-051 — перенумерация локального ADR ветки `frames-fix`, задача T-269;
+CB API 0x0210, CP API 0x0120).
+
+**Звук в MVP (ADR-048, 2027-01-01):** процедурный синтез без сэмплов — модуль `src/audio`
+(`audio_synth`, `include/mt_api/audio_synth.h`, API v1.3): слои моторов/пропеллеров/аэродинамики,
+ветер, удары, стартовые писки BLHeli_S/Bluejay, постобработка (HPF 120/180/210 Гц по профилям,
+per-rotor RPM-гейт, лимитер) и per-layer oversampling (ADR-049/ADR-050); desktop — SDL3 Audio
+(`SDL_AUDIO=ON`, `--no-audio`), web — WebAudio/AudioWorklet; настройки — `settings_audio.json` /
+`fuckpv.audio.v1`, подэкран «Звук» (10 строк).
+
 **Betaflight 4.5.1 SITL — единственный FC backend** для всех сборок, включая WASM (ADR-045, с
 коммита `2fdd3be`): реальный цикл FC в `fc_step` 8 кГц, vSPI + ICM42688P/BMI270, OSD MAX7456 и
 MSP DisplayPort, W25Q128/Blackbox `.bbl`, MSP/CLI (`diff all`), CRSF RX, eRPM/DShot-телеметрия,
-модель IMU-шума/вибраций, оригинальный OSD-шрифт (MIT, R-12), `hover_bf` 60 с; в Stage 4
-реализованы аналоговый видеотракт и постобработка, UI (`night-crt-osd`), HID/геймпад/клавиатура,
+модель IMU-шума/вибраций, оригинальный OSD-шрифт (MIT, R-12), `hover_bf` 60 с; реализованы
+аналоговый видеотракт и постобработка, UI (`night-crt-osd`), HID/геймпад/клавиатура,
 калибровка/привязки, настройки графики (7 пресетов + Custom), рендер-оптимизации и исследование
-9600 GT. Полный статус, доска задач и планы — `docs/STATUS.md`; последний аудит —
-`docs/audit/AUDIT-014-stage4-reaudit.md` (2026-12-30, **PASS WITH FINDINGS**). Ограничения web
-перечислены в `docs/handoff/fc_sitl.md`.
+9600 GT. Полный статус, доска задач и планы — `docs/STATUS.md`; аудиты —
+`docs/audit/AUDIT-014-stage4-reaudit.md` (Stage 4, 2026-12-30), `docs/audit/AUDIT-001-frames-fix.md`
+(физика/пресеты, 2027-01-02) и `docs/audit/AUDIT-015-main-docs-actualization.md` (актуализация
+документации, 2027-01-02). Ограничения web перечислены в `docs/handoff/fc_sitl.md`.
 
 ## Быстрый старт (локально)
 
@@ -45,7 +68,7 @@ cmake --preset windows-clangcl
 cmake --build --preset windows-clangcl
 ctest --test-dir build/windows-clangcl --output-on-failure -LE slow -j 4
 python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands build/windows-clangcl/compile_commands.json --platform windows
+python scripts/check_flags.py --compile-commands build/windows-clangcl/compile_commands.json
 python scripts/check_symbols.py --build-dir build/windows-clangcl --platform windows
 ```
 
@@ -71,8 +94,10 @@ ctest --test-dir build/windows-x86-clangcl --output-on-failure -LE slow -j 4
 ## Структура
 - `include/mt_api/` — замороженная публичная поверхность `mt_api v1.2` (`MT_API_VERSION 0x0120`,
   строка версии `"1.2"`; ADR-030, ADR-043/ADR-044);
-- `src/` — модули (`app`, `core` (`math`/`body`/`physics`/`powertrain`), `fc_sitl`, `platform`,
-  `render`, `ui`);
+- `src/` — модули (13 в `modules.json`: `app`, `core` (`math`/`body`/`physics`/`powertrain`),
+  `fc_sitl`, `audio` (`audio_synth`), `platform`, `render`, `ui`);
+- `presets/` — 6 пресетов дронов (`drone_*.json`, включая tinywhoop 75 мм) и 6 control-профилей
+  (`presets/control/drone_*.json`);
 - `tests/` — unit, заголовочные тесты, эталонные реплеи и golden-хеши;
 - `tools/` — генераторы, спайк-страницы, зонды; `tools/mtool.py` и `tools/mtlvl_build.py` —
   инструменты уровней (JSON и YAML через restricted-загрузчик `tools/level_yaml.py`, ADR-042);
@@ -101,7 +126,7 @@ ctest --test-dir build/windows-x86-clangcl --output-on-failure -LE slow -j 4
 `/proc/self/exe` на Linux, `_NSGetExecutablePath` на macOS, fallback `.` для WASM):
 
 - `levels/`, `presets/`, `assets/ui/` — рядом с `mt_app.exe`;
-- `settings_ui.json`, `settings_graphics.json`, `settings_hid.json`,
+- `settings_ui.json`, `settings_graphics.json`, `settings_audio.json`, `settings_hid.json`,
   `settings_calibration.json`, `input_profile_custom.json`, `betaflight_eeprom.bin`,
   `betaflight_osd_font.bin` — рядом с `mt_app.exe` (если явно не заданы CLI-флагами);
 - логи полёта по умолчанию — `<каталог mt_app>/output/logs` (при явном `--settings`
@@ -121,7 +146,7 @@ CMake post-build автоматически складывает `levels/`, `pre
 
 ```
 mt_app --help
-mt_app --data-dir <dir> --level <id|file> --preset <file|3|5|7>
+mt_app --data-dir <dir> --level <id|file> --preset <file|3|5|7|75>
 ```
 
 ## Логи полёта
