@@ -63,6 +63,12 @@ GROUND_SLABS = [
 
 
 def ground_decal(sc: Scene, mat, x, z, w, d, y=0.06):
+    # T-017: decals stay flat quads on a local flat spot of the new terrain
+    try:
+        import bv3_ground as _G
+        _G.note_flat(x, z, 0.5 * math.hypot(w, d) + 1.2)
+    except Exception:
+        pass
     sc.g.quad_face("fx_decal", mat, x, y, z, w, d, "+y",
                    uv_rect=(0.0, 0.0, 1.0, 1.0), tile=1.0)
 
@@ -158,10 +164,10 @@ def _fence_segment(sc: Scene, orient, fixed, a, b, tags, idx0):
         cm = (c0 + c1) * 0.5
         cid = "%s_%d_%d" % (tags, int(round(cm)), int(round(fixed)))
         if orient == "x":
-            sc.collider(cid, cm, 3.05, fixed, seg * 0.5, 3.05, 0.25,
+            sc.collider(cid, cm, 3.05, fixed, seg * 0.5, 3.05, 0.10,
                         surface="wood", prio=3)
         else:
-            sc.collider(cid, fixed, 3.05, cm, 0.25, 3.05, seg * 0.5,
+            sc.collider(cid, fixed, 3.05, cm, 0.10, 3.05, seg * 0.5,
                         surface="wood", prio=3)
 
 
@@ -203,6 +209,7 @@ def build_z01(sc: Scene):
                    skip_groups=("signs_yellow",), surface="brick",
                    prefix="arch")
     sc.merge_model("z01", "bv3_checkpoint", (14.0, 0.0, 156.0), yaw=0.0,
+                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="concrete", prefix="kp")
     sc.merge_model("z01", "bv3_stele", (-11.0, 0.0, 155.0), yaw=0.0,
                    skip_groups=("signs_yellow",), surface="concrete",
@@ -256,6 +263,7 @@ def build_z01(sc: Scene):
 def build_z02(sc: Scene):
     g = sc.g
     sc.merge_model("z02", "bv3_admin", (-62.0, 0.0, 117.0), yaw=0.0,
+                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="brick", prefix="admin")
     sc.cc0_prop("z02_fire_escape", "g3d_fire_escape", (-50.5, 0.0, 124.45),
                 yaw=0.0, surface="metal")
@@ -291,8 +299,10 @@ def build_z02(sc: Scene):
 
 def build_z03(sc: Scene):
     g = sc.g
+    # T-017: the model floor slab (top at y=0) is skipped - the terrain
+    # concrete floor rect covers it without coplanar overlap.
     sc.merge_model("z03", "bv3_cex1", (40.0, 0.0, 4.0), yaw=0.0,
-                   skip_groups=("signs_yellow",),
+                   skip_groups=("signs_yellow", "floor"),
                    surface="concrete", prefix="cex")
     # Roof colliders follow the real 3-bay gabled roof (eaves y=14 at
     # z=+-36 local, ridge y=21 at z=+-2, ridge monitors up to y=23.7) instead
@@ -313,13 +323,16 @@ def build_z03(sc: Scene):
             xa, xb = cxa + la, cxa + lb
             cx = (xa + xb) * 0.5
             hx = (xb - xa) * 0.5
-            # two roof halves: 4 steps of 2.5 m in z from ridge edge (|dz|=2,
-            # y=21) down to the eave (|dz|=12, y=14); slab ry=0.16 -> collider
-            # box matches the slope within +-0.22 m.
+            # two roof halves: 12 thin steps in z from ridge edge (|dz|=2,
+            # y=21) down to the eave (|dz|=12, y=14).  T-017: 4 coarse steps
+            # let horizontal boxes stick up to 1.5 m above/below the sloped
+            # roof; 12 steps keep the box within ~0.4 m of the visible slope
+            # (slab ry=0.16).
+            nsteps = 12
             for side in (-1.0, 1.0):
-                for k in range(4):
-                    d0 = 2.0 + k * 2.5
-                    d1 = d0 + 2.5
+                for k in range(nsteps):
+                    d0 = 2.0 + k * 10.0 / nsteps
+                    d1 = 2.0 + (k + 1) * 10.0 / nsteps
                     z0 = zw + side * d0
                     z1 = zw + side * d1
                     y0 = 21.0 - (d0 - 2.0) * 0.7
@@ -327,7 +340,7 @@ def build_z03(sc: Scene):
                     sc.collider("cex_roof_%d_%d_%s_%d" % (
                         bi, si, "s" if side > 0 else "n", k),
                         cx, (y0 + y1) * 0.5, (z0 + z1) * 0.5,
-                        hx, abs(y1 - y0) * 0.5 + 0.22,
+                        hx, abs(y1 - y0) * 0.5 + 0.05,
                         abs(z1 - z0) * 0.5, surface="concrete", prio=2)
             # ridge monitor cap (glazed sides are thin and kept visual)
             sc.collider("cex_mon_cap_%d_%d" % (bi, si),
@@ -341,6 +354,27 @@ def build_z03(sc: Scene):
                     bi, 0 if xg < 40.0 else 1, k),
                     xg, (14.0 + top) * 0.5, zw + dz, 0.3,
                     (top - 14.0) * 0.5, 1.8, surface="concrete", prio=2)
+    # T-017: mezzanine/gallery stair colliders follow each flight as thin
+    # stepped boxes instead of one 10 m solid box per flight (which was an
+    # invisible wall in the open air beside the steps).
+    def _stair_boxes(prefix, lx, z0, z1, y0, y1, width_half=0.7,
+                     seg=0.5, margin=0.05):
+        length = abs(z1 - z0)
+        n = max(2, int(math.ceil(length / seg)))
+        for k in range(n):
+            za = z0 + (z1 - z0) * k / n
+            zb = z0 + (z1 - z0) * (k + 1) / n
+            ya = y0 + (y1 - y0) * k / n
+            yb = y0 + (y1 - y0) * (k + 1) / n
+            sc.collider("%s_%02d" % (prefix, k),
+                        cxa + lx, (ya + yb) * 0.5, cza + (za + zb) * 0.5,
+                        width_half, abs(yb - ya) * 0.5 + margin,
+                        abs(zb - za) * 0.5, surface="metal", prio=3)
+    # mezzanine flights (local z -28 y=7 -> -18 y=0)
+    _stair_boxes("cex_stair_a", -36.0, -28.0, -18.0, 7.0, 0.0)
+    _stair_boxes("cex_stair_b", 24.0, -28.0, -18.0, 7.0, 0.0)
+    # south gallery flight (local z 24 y=0 -> 33.25 y=4)
+    _stair_boxes("cex_gstair", 48.0, 24.0, 33.25, 0.0, 4.0)
     # crane trolleys + hook blocks and mezzanine/gallery railings (visible
     # obstacles inside the hall that had no collision; T-016 world audit)
     for ci, (lbx, ltz, hook_y) in enumerate(((-28.0, 3.0, 6.4),
@@ -412,7 +446,8 @@ def build_z03(sc: Scene):
 def build_z04(sc: Scene):
     g = sc.g
     sc.merge_model("z04", "bv3_boiler", (-102.0, 0.0, -117.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_yellow"),
+                   skip_groups=("signs_red", "signs_yellow", "floor"),
+                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="brick", prefix="boiler")
     sc.merge_model("z04", "bv3_chimney", (-120.0, 0.0, -134.0), yaw=0.0,
                    surface="brick", prefix="chimney")
@@ -442,10 +477,6 @@ def build_z04(sc: Scene):
         g.mound("z04", "mat_coal", mx, mz, r, h, sides=9, yaw=13.0 * i)
     sc.merge_model("z04", "bv3_brick_pile", (-78.0, 0.0, -100.0), yaw=20.0,
                    surface="brick", prefix="brick_a")
-    sc.merge_model("z04", "bv3_brick_pile", (-120.0, 0.0, -100.5), yaw=-15.0,
-                   surface="brick", prefix="brick_b")
-    sc.merge_model("z04", "bv3_concrete_rings", (-79.0, 0.0, -112.0), yaw=10.0,
-                   surface="concrete", prefix="rings")
     sc.merge_model("z04", "bv3_trash_pile", (-110.0, 0.0, -99.5), yaw=40.0,
                    surface="dirt", prefix="trash")
     sc.merge_model("z04", "bv3_scrap_metal", (-127.0, 0.0, -112.0), yaw=25.0,
@@ -561,16 +592,20 @@ def build_z06(sc: Scene):
 
 def build_z07(sc: Scene):
     g = sc.g
+    # T-017: entrance_canopies kept visible so the porch/canopy colliders
+    # match real geometry (they were skipped while still carrying colliders).
     p5_skip = ("signs_white", "signs_red", "signs_yellow",
-               "balcony_rails", "roof_metal", "entrance_canopies",
+               "balcony_rails", "roof_metal",
                "sign_panels", "doors", "panel_seams")
     for tag, pos, yw in (("a", (-185.0, 0.0, 112.0), 0.0),
                          ("b", (-150.0, 0.0, 112.0), 0.0),
                          ("c", (-180.0, 0.0, 158.0), 180.0)):
         sc.custom_prop("p5_%s" % tag, "bv3_panel5", pos, yaw=yw,
-                       skip_groups=p5_skip, surface="concrete", prio=2)
+                       skip_groups=p5_skip, surface="concrete", prio=2,
+                       mat_overrides={"windows": "mat_window_lit"})
     sc.merge_model("z07", "bv3_panel9", (-125.0, 0.0, 150.0), yaw=180.0,
                    skip_groups=("signs_white", "signs_yellow"),
+                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="concrete", prefix="p9")
     # house / entrance plates and posters
     sign_at(sc, 21, -185.0, 2.45, 118.14, 1.2, 0.6, "+z")        # ДОМ 1

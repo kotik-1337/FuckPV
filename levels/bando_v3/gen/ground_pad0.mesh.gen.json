@@ -1,5 +1,5 @@
 {
-  "id": "levels/bando_v3/ground/g010",
+  "id": "levels/bando_v3/ground/pad0",
   "lod": 1,
   "params": {
     "amp_m": 0.0,
@@ -9,17 +9,17 @@
       1
     ],
     "origin_m": [
-      168.0,
-      -115.0
+      -120.0,
+      -108.0
     ],
     "size_m": [
-      42.0,
-      7.0
+      36.0,
+      10.0
     ],
-    "tile_m": 10.0
+    "tile_m": 8.0
   },
   "schema": "mt_meshgen-1.0",
-  "seed": 12011,
+  "seed": 12100,
   "type": "terrain",
   "vertex_format": "world"
 }

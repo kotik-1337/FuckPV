@@ -56,67 +56,56 @@ def _smoothstep(e0: float, e1: float, x: float) -> float:
 # (T-016 review: E/S/W/N must read as rolling terrain in the extra frames,
 # not a flat plain).  (cx, cz, radius_m, height_m).
 _STEPPE_HUMPS = (
+    # T-017: much higher, varied ridges on every side just behind the fence
+    # (visible above the 6 m fence from ground level inside and from above).
     # south (+Z)
-    (-150.0, 225.0, 44.0, 8.5),
-    (-90.0, 246.0, 52.0, 12.5),
-    (-10.0, 224.0, 40.0, 9.0),
-    (72.0, 238.0, 50.0, 11.0),
-    (150.0, 226.0, 42.0, 9.0),
-    (240.0, 300.0, 72.0, 14.5),
+    (-170.0, 212.0, 40.0, 15.0), (-115.0, 236.0, 52.0, 24.0),
+    (-55.0, 214.0, 44.0, 18.0), (10.0, 240.0, 56.0, 26.0),
+    (75.0, 218.0, 46.0, 19.0), (135.0, 246.0, 58.0, 27.0),
+    (195.0, 216.0, 44.0, 18.0),
     # north (-Z)
-    (-190.0, -228.0, 44.0, 9.0),
-    (-112.0, -248.0, 56.0, 12.5),
-    (-34.0, -216.0, 36.0, 8.0),
-    (44.0, -240.0, 50.0, 11.0),
-    (128.0, -224.0, 42.0, 10.0),
-    (214.0, -252.0, 58.0, 13.0),
+    (-190.0, -214.0, 42.0, 16.0), (-128.0, -242.0, 54.0, 25.0),
+    (-62.0, -216.0, 40.0, 16.0), (0.0, -244.0, 56.0, 27.0),
+    (66.0, -220.0, 44.0, 18.0), (132.0, -248.0, 56.0, 26.0),
+    (196.0, -218.0, 44.0, 17.0),
     # east (+X)
-    (252.0, -146.0, 40.0, 9.0),
-    (278.0, -104.0, 48.0, 12.5),
-    (286.0, -56.0, 54.0, 13.0),
-    (248.0, 8.0, 36.0, 8.0),
-    (296.0, 84.0, 60.0, 14.5),
-    (258.0, 162.0, 42.0, 10.0),
+    (218.0, -150.0, 40.0, 16.0), (250.0, -112.0, 50.0, 24.0),
+    (232.0, -52.0, 40.0, 15.0), (262.0, -8.0, 54.0, 26.0),
+    (222.0, 42.0, 38.0, 14.0), (256.0, 92.0, 50.0, 23.0),
+    (230.0, 142.0, 42.0, 17.0), (262.0, 176.0, 48.0, 22.0),
     # west (-X)
-    (-252.0, -150.0, 40.0, 9.0),
-    (-280.0, -108.0, 48.0, 12.5),
-    (-286.0, -56.0, 54.0, 13.0),
-    (-248.0, 20.0, 36.0, 8.0),
-    (-284.0, 62.0, 50.0, 13.0),
-    (-300.0, 112.0, 60.0, 14.5),
-    (-258.0, 174.0, 44.0, 10.0),
+    (-218.0, -150.0, 40.0, 16.0), (-250.0, -108.0, 50.0, 24.0),
+    (-232.0, -50.0, 40.0, 15.0), (-262.0, -4.0, 54.0, 26.0),
+    (-222.0, 48.0, 38.0, 14.0), (-256.0, 96.0, 50.0, 23.0),
+    (-230.0, 146.0, 42.0, 17.0), (-262.0, 178.0, 48.0, 22.0),
     # corners
-    (-280.0, -236.0, 58.0, 13.0),
-    (282.0, -240.0, 60.0, 14.0),
-    (-284.0, 242.0, 58.0, 13.0),
-    (286.0, 246.0, 62.0, 14.0),
+    (-266.0, -226.0, 56.0, 25.0), (268.0, -228.0, 58.0, 26.0),
+    (-270.0, 228.0, 56.0, 25.0), (272.0, 232.0, 60.0, 27.0),
 )
 
 
 def steppe_height(x: float, z: float) -> float:
-    """Deterministic steppe relief 0..30 m; 0 on the fence rectangle.
+    """Deterministic outer steppe relief; 0 on the fence rectangle.
 
-    T-016 review: low humps/ridges (3.5-8.5 m, radius 36-60 m) sit on every
-    side just behind the fence, a far rolling back (5-15 m) carries the
-    terrain to the fog horizon, and the whole thing ramps smoothly from
-    y=0 on the fence line.
+    T-017: pronounced ridges 14-27 m high 30-110 m behind the fence on all
+    sides, a high rolling back (16-34 m) towards the fog horizon and a
+    gentle ramp from y=0 at the fence line.
     """
     dx = max(0.0, abs(x) - FENCE_RECT["x"][1])
     dz = max(0.0, abs(z) - FENCE_RECT["z"][1])
     if dx <= 0.0 and dz <= 0.0:
         return 0.0
     d = math.hypot(dx, dz)
-    env = _smoothstep(0.0, 64.0, d)          # gentle ramp from the fence
-    # multi-directional non-commensurate waves + a ridged component
+    env = _smoothstep(0.0, 48.0, d)
     a = math.sin(x * 0.029 + 0.7) * math.cos(z * 0.023 - 0.4)
     b = math.sin(x * 0.017 - z * 0.019 + 1.9)
     c = math.sin((x + z) * 0.041 + 0.3)
     ridge = abs(math.sin(x * 0.0155 + z * 0.0113 + 0.5))
     roll = (a + 0.75 * b + 0.45 * c) / 2.2
-    near = 1.6 + 1.8 * roll + 1.6 * (1.0 - ridge)     # ~0..5 m rolling
-    far_w = _smoothstep(120.0, 380.0, d)
+    near = 2.2 + 2.6 * roll + 2.2 * (1.0 - ridge)      # ~0..7 m rolling
+    far_w = _smoothstep(110.0, 360.0, d)
     wave = 0.5 + 0.5 * math.sin(x * 0.0113 - z * 0.0131 + 2.1)
-    back = 9.5 + 7.5 * wave + 6.0 * ridge             # ~9.5..23 m backs
+    back = 15.0 + 11.0 * wave + 8.0 * ridge            # ~15..34 m backs
     humps = 0.0
     for (cx, cz, r, hh) in _STEPPE_HUMPS:
         ddx = x - cx
@@ -126,7 +115,7 @@ def steppe_height(x: float, z: float) -> float:
         if r2 < cut * cut:
             humps += hh * math.exp(-r2 / (r * r))
     h = env * (near + far_w * back + humps)
-    return round(max(0.0, min(44.0, h)), 4)
+    return round(max(0.0, min(58.0, h)), 4)
 
 
 def steppe_ca(x: float, z: float) -> float:
@@ -171,9 +160,9 @@ def _steppe_uv(x: float, z: float):
 # fog horizon (+580 m) so the terrain reaches the horizon in every direction.
 # T-016: NX/NZ trimmed 36x28 -> 28x22 so the finer ring set stays inside the
 # 100 000 tri target (steppe ring: 8 bands x 2 x 100 = 1 600 tris).
-TERRAIN_RINGS = (0.0, 12.0, 28.0, 52.0, 86.0, 134.0, 210.0, 330.0, 580.0)
-TERRAIN_NX = 28
-TERRAIN_NZ = 22
+TERRAIN_RINGS = (0.0, 16.0, 36.0, 64.0, 104.0, 160.0, 240.0, 360.0, 580.0)
+TERRAIN_NX = 32
+TERRAIN_NZ = 26
 
 
 def _ring_points(d: float):
@@ -227,13 +216,24 @@ def _build_steppe(g: GeoBuilder):
 
 
 def scene():
-    """Build (once) the shared Scene: geometry, props, colliders."""
+    """Build (once) the shared Scene: geometry, props, colliders.
+
+    T-017 two-pass build: pass 1 collects ground occupancy (low geometry,
+    colliders, decal flat spots) so bv3_ground.configure() can build the
+    height field; pass 2 emits steppe, the organic ground mesh and all
+    zones (weeds/mounds/decals then follow the final terrain heights).
+    """
     global _SCENE
     if _SCENE is None:
         from bv3_layout import Scene
         from bv3_zones_b import build_all
+        import bv3_ground
+        sc0 = Scene()
+        build_all(sc0)
+        bv3_ground.configure(sc0)
         sc = Scene()
         _build_steppe(sc.g)
+        bv3_ground.build_ground(sc.g)
         build_all(sc)
         _SCENE = sc
     return _SCENE

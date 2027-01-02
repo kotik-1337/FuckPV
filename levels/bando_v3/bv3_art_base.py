@@ -58,6 +58,16 @@ MAT_SPECS = {
     "ground_rail": dict(variant="lightmap", tex="bv3_rail",
                         tint=[1.0, 1.0, 1.0, 1.0], tile=3.0,
                         uv_scale=[8.0, 4.0], detail=True, bake=True),
+    # T-017: interior ground is a non-planar heightfield -> vertexlit (no
+    # planar lightmap chart can fit it); textures/tints reused from ground_*.
+    "gv_dirt": dict(tex="bv3_dirt", tint=[1.10, 1.05, 0.96, 1.0], tile=9.0),
+    "gv_dirt_grass": dict(tex="bv3_dirt_grass", tint=[1.08, 1.03, 0.92, 1.0], tile=10.0),
+    "gv_grass_dry": dict(tex="bv3_grass_dry", tint=[1.08, 1.03, 0.90, 1.0], tile=9.0),
+    "gv_asphalt": dict(tex="bv3_asphalt_cracked", tint=[1.22, 1.22, 1.19, 1.0], tile=9.0),
+    "gv_asphalt_old": dict(tex="bv3_asphalt_old", tint=[1.22, 1.22, 1.19, 1.0], tile=9.0),
+    "gv_asphalt_patch": dict(tex="bv3_asphalt_patch", tint=[1.16, 1.16, 1.14, 1.0], tile=9.0),
+    "gv_concrete": dict(tex="bv3_concrete_floor", tint=[1.08, 1.08, 1.05, 1.0], tile=8.0),
+    "gv_gravel": dict(tex="bv3_gravel", tint=[1.14, 1.12, 1.05, 1.0], tile=7.0),
     # steppe hills are non-planar -> vertexlit (no single planar LM chart);
     # T-016 review: the outer steppe uses a 56 m tile with warped UVs, a
     # 1024 px source and per-vertex ca macro variation (see bv3_art.py) so
@@ -90,7 +100,7 @@ MAT_SPECS = {
     "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8f3d32"), tile=2.5),
+    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8b8272"), tile=2.5),
     "mat_paint_white": dict(tex="bv3_detail_noise", tint=lin("#c4c1b2"), tile=2.5),
     "mat_corr_rust": dict(tex="bv3_corr_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
     "mat_corr_teal_faded": dict(tex="bv3_corr_teal_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
@@ -114,28 +124,30 @@ MAT_SPECS = {
                            tile=1.0),
     "mat_sign_yellow": dict(tex="bv3_detail_noise", tint=lin("#c9a646"),
                             tile=1.0),
-    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#9c372c"),
+    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#c7bfa8"),
                          tile=1.0),
     "mat_sign_dark": dict(tex="bv3_detail_noise", tint=lin("#1f2426"), tile=1.0),
     "mat_sign_white_lit": dict(tex="bv3_detail_noise",
-                               tint=lin("#d6d1bf"), tile=1.0),
+                               tint=lin("#d6d1bf"), tile=1.0, emissive=0.35),
     "mat_sign_yellow_lit": dict(tex="bv3_detail_noise",
-                                tint=lin("#c4b170"), tile=1.0),
+                                tint=lin("#c4b170"), tile=1.0, emissive=0.25),
     # ---- lamps / beacons / glow -----------------------------------------
     "mat_sodium_lamp": dict(variant="emissive", tex="bv3_detail_noise",
-                            tint=lin("#ffb45a"), emissive=1.4, tile=1.0),
+                            tint=lin("#ffb45a"), emissive=2.3, tile=1.0),
     "mat_cold_lamp": dict(variant="emissive", tex="bv3_detail_noise",
-                          tint=lin("#cfe0ea"), emissive=1.1, tile=1.0),
+                          tint=lin("#cfe0ea"), emissive=1.8, tile=1.0),
     # unlit dark red lens: the level is an overcast dusk scene, beacons are
     # dead (no red glow / flashing; PO T-016).
-    "mat_beacon_red": dict(tex="bv3_detail_noise", tint=lin("#5c2a24"),
+    "mat_beacon_red": dict(tex="bv3_detail_noise", tint=lin("#3f4548"),
                            tile=1.0),
     "mat_glow_warm": dict(variant="glow", tex="bv3_glow_radial",
-                          tint=lin("#ffb45a"), emissive=1.1, tile=1.0),
+                          tint=lin("#ffb45a"), emissive=1.7, tile=1.0),
     "mat_glow_cold": dict(variant="glow", tex="bv3_glow_radial",
-                          tint=lin("#cfe0ea"), emissive=0.9, tile=1.0),
+                          tint=lin("#cfe0ea"), emissive=1.5, tile=1.0),
+    "mat_window_lit": dict(variant="emissive", tex="bv3_detail_noise",
+                           tint=lin("#c89a63"), emissive=0.78, tile=1.5),
     "mat_glow_red": dict(variant="glow", tex="bv3_glow_radial",
-                         tint=lin("#ff5a4a"), emissive=0.0, tile=1.0),
+                         tint=lin("#c8c2ae"), emissive=0.0, tile=1.0),
     # ---- alpha-tested cards / decals -------------------------------------
     "mat_weed_card": dict(variant="masked", tex="bv3_weed_atlas",
                           tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
@@ -169,7 +181,7 @@ MAT_SPECS = {
     "flat_rust": dict(tex="bv3_detail_noise", tint=lin("#7a4526"), tile=2.0),
     "flat_yellow": dict(tex="bv3_detail_noise", tint=lin("#b9a45a"), tile=2.0),
     "flat_green": dict(tex="bv3_detail_noise", tint=lin("#5f7a63"), tile=2.0),
-    "flat_red": dict(tex="bv3_detail_noise", tint=lin("#b23a2e"), tile=2.0),
+    "flat_red": dict(tex="bv3_detail_noise", tint=lin("#b7b1a0"), tile=2.0),
     "flat_white": dict(tex="bv3_detail_noise", tint=lin("#d8d4c4"), tile=2.0),
     "flat_cable": dict(tex="bv3_detail_noise", tint=lin("#22262a"), tile=1.0),
     "flat_crane": dict(tex="bv3_detail_noise", tint=lin("#b9a45a"), tile=2.0),
@@ -501,13 +513,20 @@ class GeoBuilder:
               tile=None, yaw=0.0):
         """Low cone/pile for coal/slag/sand heaps (closed fan)."""
         t = tile if tile is not None else tile_of(mat)
-        apex = (cx, height, cz)
+        try:
+            import bv3_ground as _G
+            base_y = _G.height(cx, cz)
+        except Exception:
+            _G = None
+            base_y = 0.0
+        apex = (cx, base_y + height, cz)
         ring = []
         for i in range(sides):
             a = 2.0 * math.pi * i / sides + math.radians(yaw)
             px = cx + radius * math.cos(a)
             pz = cz + radius * math.sin(a)
-            ring.append((px, 0.0, pz))
+            ry = _G.height(px, pz) - 0.08 if (_G is not None and _G._READY) else 0.0
+            ring.append((px, ry, pz))
         for i in range(sides):
             p0 = ring[i]
             p1 = ring[(i + 1) % sides]
@@ -722,6 +741,11 @@ def merge_asset(g: GeoBuilder, mesh: str, kind: str, asset_id: str,
                 mat_map: dict | None = None, material_override: str | None = None,
                 skip_groups=(), skip_materials=(), only_groups=None):
     """Merge a neutral custom/CC0 OBJ (or skill parts) into world buckets."""
+    # T-017 triangle budget (product target <= 100k): model mesh-text signs
+    # in signs_red duplicate the recoloured atlas plates and cost >5k tris;
+    # they are skipped in every merged model (white/yellow/lit signs stay).
+    if "signs_red" not in skip_groups:
+        skip_groups = tuple(skip_groups) + ("signs_red",)
     px, py, pz = pos
     added = 0
     for path, axes, _grp, part_mat in asset_obj_files(

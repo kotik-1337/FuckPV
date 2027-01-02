@@ -65,6 +65,10 @@ def main(argv=None) -> int:
                  if mat_key == "steppe" else None)
         nrm_fn = ((lambda pos: bv3_art.steppe_normal(pos[0], pos[2]))
                   if mat_key == "steppe" else None)
+        if mat_key.startswith("gv_"):
+            import bv3_ground as _G
+            ca_fn = lambda pos: _G.ca(pos[0], pos[2])
+            nrm_fn = lambda pos: _G.normal(pos[0], pos[2])
         obj_path.write_text(B.obj_bytes(g, mesh, mat_key, ca_fn=ca_fn,
                                         nrm_fn=nrm_fn),
                             encoding="utf-8", newline="\n")

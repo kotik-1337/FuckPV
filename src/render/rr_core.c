@@ -4969,6 +4969,14 @@ static int frame_item_less(const rr_frame_item* a, const rr_frame_item* b) {
     if (a->material_class != b->material_class) {
         return a->material_class < b->material_class;
     }
+    /* T-017: static SURF items (kind 0, RR_VF_WORLD / ca in a_color.x) and
+     * prop instances (kind 1/2, RR_VF_PROP) must never share a batch: the
+     * vertexlit shader picks its static vs prop branch from u_static, which
+     * frame_set_batch_uniforms derives from the first item's kind.  Sorting
+     * static first keeps them contiguous regardless of camera distance. */
+    if ((a->kind == 0u) != (b->kind == 0u)) {
+        return a->kind == 0u;
+    }
     if (a->dist2 != b->dist2) {
         if (a->pass == (uint8_t)RR_PASS_TRANSPARENT) {
             return a->dist2 > b->dist2;
@@ -4997,6 +5005,10 @@ static void frame_sort_items(uint32_t count) {
 }
 
 static int frame_same_batch(const rr_frame_item* a, const rr_frame_item* b) {
+    /* T-017: never mix static SURF (kind 0) and prop/merged (kind 1/2)
+     * items in one batch: u_static is per batch (see frame_set_batch_uniforms)
+     * and the two vertex layouts carry different a_color meanings. */
+    if ((a->kind == 0u) != (b->kind == 0u)) return 0;
     return a->pass == b->pass && a->material_class == b->material_class &&
            a->material_id == b->material_id &&
            a->lightmap_page == b->lightmap_page &&
