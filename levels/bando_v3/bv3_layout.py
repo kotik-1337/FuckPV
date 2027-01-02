@@ -476,8 +476,8 @@ def scatter_weeds(sc: Scene, rects, count, seed, exclude=(), min_dist=0.0):
     """Scatter deterministic weed/bush cards in given xz rectangles."""
     g = sc.g
     for i in range(count):
-        if i % 4 == 3:
-            continue  # deterministic 25% thinning (T-021 V-42 budget)
+        if i % 3 == 0:
+            continue  # deterministic thinning (T-021/T-023 V-42 budget)
         x0, z0, x1, z1 = rects[i % len(rects)]
         x = x0 + (x1 - x0) * h01(i, seed + 1)
         z = z0 + (z1 - z0) * h01(i, seed + 2)

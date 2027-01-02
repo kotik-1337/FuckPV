@@ -138,7 +138,7 @@ BUILDING_RECTS = [
     (-140.15, 154.85, -137.85, 157.15),   # toilet z07
     (178.75, -38.25, 185.25, -33.75),     # fuel depot pump house (GMS)
     (200.4, -35.6, 203.6, -32.4),         # guard booth
-    (26.75, 82.75, 33.25, 87.25),         # transformer substation TP
+    (26.10, 81.10, 33.90, 88.90),         # transformer substation TP (7.2x7.2, T-023)
     (129.65, 38.85, 150.35, 49.15),       # storage shed
     (101.75, 13.75, 114.25, 22.25),       # loading dock
     (134.75, 94.75, 165.25, 115.25),      # ruins
@@ -715,15 +715,9 @@ def _build_cell(g, x0, z0, size, cm, depth):
             _clip_leaf(g, x0, z0, size, cm)
             return
     if size <= MIN_SIZE + 1e-9:
-        if size > 2.5 + 1e-9:
-            allm = set(cm) | {mc, mn, ms, mw, me}
-            if any(m.startswith("gv_asphalt") for m in allm):
-                half = size * 0.5
-                _build_cell(g, x0, z0, half, (cm[0], mn, mc, mw), depth + 1)
-                _build_cell(g, xm, z0, half, (mn, cm[1], me, mc), depth + 1)
-                _build_cell(g, xm, zm, half, (mc, me, cm[2], ms), depth + 1)
-                _build_cell(g, x0, zm, half, (mw, mc, ms, cm[3]), depth + 1)
-                return
+        # T-023 budget: the former 2.5 m asphalt-only sub-leaf split nearly
+        # doubled ground triangles; mixed 5 m leaves are still clipped along
+        # the exact material contour (_clip_leaf), keeping the organic borders.
         _clip_leaf(g, x0, z0, size, cm)
         return
     half = size * 0.5

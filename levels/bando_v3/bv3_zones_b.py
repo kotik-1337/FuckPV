@@ -76,6 +76,15 @@ def build_z08(sc: Scene):
           sides=10, caps=True)
     g.box("z08", "mat_concrete", 174.0, 0.22, 76.0, 1.6, 0.44, 0.9)
     g.box("z08", "mat_concrete", 174.1, 0.66, 76.1, 1.2, 0.44, 0.7)
+    # T-023: PO-2 concrete fence remnants along the western approach
+    for i, pz in enumerate((84.0, 86.5, 89.0, 91.5)):
+        sc.merge_model("z08", "bv3_po2_section", (127.0, 0.0, pz),
+                       yaw=90.0, surface="concrete", prefix="po2_%d" % i)
+    # T-023: two concrete road slabs thrown on the debris field
+    g.box("z08", "mat_concrete", 120.0, 0.085, 89.0, 3.0, 0.17, 1.75,
+          tile=2.0)
+    g.box("z08", "mat_concrete", 122.6, 0.085, 91.4, 3.0, 0.17, 1.75,
+          tile=2.0)
     scatter_weeds(sc, [(106.0, 56.0, 192.0, 152.0)], 48, 801,
                   exclude=[(133.0, 93.0, 167.0, 117.0),
                            (112.0, 18.0, 172.0, 51.0),
@@ -155,6 +164,17 @@ def build_z09(sc: Scene):
     sc.custom_prop("z09_mast", "bv_light_mast", (198.0, 0.0, -84.0),
                    yaw=0.0, surface="metal", prio=3)
     g.halo("mat_glow_warm", 198.0, 20.3, -84.0, 3.0, 3.0)
+    # T-023: two-wing railway semaphore at the siding throat, KTPN-250 by the
+    # fuel yard, PO-2 fence remnants behind the guard booth, GMS lamp halo
+    sc.merge_model("z09", "bv3_semaphore", (173.2, 0.0, -18.0), yaw=0.0,
+                   surface="metal", prefix="semaphore")
+    sc.merge_model("z09", "bv3_ktp", (197.0, 0.0, -24.0), yaw=0.0,
+                   surface="concrete", prefix="ktp")
+    sign_at(sc, 10, 197.0, 1.65, -22.915, 1.30, 0.65, "+z")
+    for i, pz in enumerate((-42.0, -44.5, -47.0)):
+        sc.merge_model("z09", "bv3_po2_section", (205.0, 0.0, pz),
+                       yaw=90.0, surface="concrete", prefix="po2_%d" % i)
+    g.halo("mat_glow_cold", 183.0, 2.80, -35.72, 1.1, 1.1)
     street_lamp(sc, 170.0, -30.0, yaw=180.0, prefix="lp_z09a")
     street_lamp(sc, 170.0, -92.0, yaw=180.0, prefix="lp_z09b")
     puddle(sc, 165.0, -50.0, 3.0, 2.1, y=0.09)
@@ -245,6 +265,14 @@ def build_z10(sc: Scene):
         g.halo("mat_glow_cold", lx, 3.52, lz, 1.0, 1.0)
     street_lamp(sc, 118.0, 14.0, yaw=180.0, prefix="lp_z10a")
     street_lamp(sc, 166.0, 52.0, yaw=0.0, prefix="lp_z10b")
+    # T-023: ShR cabinet by the shed east wall + two stacked road slabs
+    sc.merge_model("z10", "bv3_shr_cabinet", (151.8, 0.0, 45.0), yaw=0.0,
+                   surface="metal", prefix="shr")
+    sign_at(sc, 10, 151.8, 1.10, 45.242, 0.50, 0.25, "+z")
+    g.box("z10", "mat_concrete", 121.0, 0.085, 36.0, 3.0, 0.17, 1.75,
+          tile=2.0)
+    g.box("z10", "mat_concrete", 124.6, 0.085, 34.0, 3.0, 0.17, 1.75,
+          tile=2.0)
     puddle(sc, 142.0, 28.0, 3.4, 2.2, y=0.09)
     puddle(sc, 160.0, 40.0, 3.0, 2.1, y=0.09)
     crack_decal(sc, 134.0, 18.0, 3.0, 2.1, y=0.09)
@@ -263,6 +291,33 @@ def build_z11(sc: Scene):
                    surface="brick", prefix="tp")
     sc.merge_model("z11", "bv3_bus_stop", (12.0, 0.0, 115.0), yaw=90.0,
                    surface="metal", prefix="busstop")
+    # T-023: glass-block end screens of the bus stop shelter
+    sc.merge_model("z11", "bv3_glass_block_section", (12.0, 0.15, 112.82),
+                   yaw=0.0, surface="glass", prefix="gb_a")
+    sc.merge_model("z11", "bv3_glass_block_section", (12.0, 0.15, 117.18),
+                   yaw=0.0, surface="glass", prefix="gb_b")
+    # T-023: cold halo of the TP ceiling lamp (model box at y 4.04)
+    g.halo("mat_glow_cold", 30.0, 4.00, 85.55, 1.2, 1.1)
+    # T-023: KTPN-250 next to the substation + brick heat distribution chamber
+    sc.merge_model("z11", "bv3_ktp", (22.0, 0.0, 89.0), yaw=0.0,
+                   surface="concrete", prefix="ktp")
+    sign_at(sc, 10, 22.0, 1.65, 90.085, 1.30, 0.65, "+z")
+    sc.merge_model("z11", "bv3_heat_node", (-34.0, 0.0, -30.8), yaw=0.0,
+                   surface="brick", prefix="heatnode")
+    sign_at(sc, 27, -35.755, 1.55, -30.8, 1.60, 0.80, "-x")  # ПАР — ОПАСНО
+    # T-023: concrete SV 95-2 line poles + 2-wire 0.4 kV span along z=42
+    for i, px in enumerate((-92.0, -72.0, -52.0, -32.0)):
+        sc.merge_model("z11", "bv3_lv_pole", (px, 0.0, 42.0), yaw=0.0,
+                       surface="concrete", prefix="lvpole_%d" % i)
+    for i, sx in enumerate((-82.0, -62.0, -42.0)):
+        g.box("z11", "mat_metal_dark", sx, 8.93, 42.65, 20.0, 0.045, 0.045,
+              tile=2.0)
+        g.box("z11", "mat_metal_dark", sx, 8.93, 41.35, 20.0, 0.045, 0.045,
+              tile=2.0)
+    g.box("z11", "mat_concrete", 12.0, 0.085, 138.0, 3.0, 0.17, 1.75,
+          tile=2.0)
+    g.box("z11", "mat_concrete", 16.0, 0.085, 136.5, 3.0, 0.17, 1.75,
+          tile=2.0)
     # T-019: the TP and bus-stop models carry their own front-facing mesh
     # signs (one per facade); removed the duplicate TP atlas decals and the
     # backwards «ОСТАНОВКА» plate on the bus-stop rear wall (was mirrored
@@ -332,7 +387,8 @@ def build_z11(sc: Scene):
     street_lamp(sc, 9.4, 92.0, yaw=180.0, prefix="lp_z11c")
     street_lamp(sc, 9.4, 66.0, yaw=180.0, prefix="lp_z11d")
     street_lamp(sc, -9.4, 104.0, yaw=0.0, prefix="lp_z11e")
-    street_lamp(sc, 34.0, 88.0, yaw=0.0, prefix="lp_z11f")
+    # T-023: the lamp was 0.4 m from the enlarged 7.2x7.2 TP corner
+    street_lamp(sc, 37.5, 91.0, yaw=0.0, prefix="lp_z11f")
     puddle(sc, 2.0, 134.0, 3.4, 2.2, y=0.09)
     puddle(sc, -3.0, 110.0, 2.8, 2.0, y=0.09)
     puddle(sc, -60.0, 70.0, 3.0, 2.1, y=0.09)
@@ -507,6 +563,29 @@ def build_z13(sc: Scene):
     g.box("z13", "mat_brick", 6.0, 0.55, -50.0, 3.4, 1.1, 0.4)
     sc.collider("z13_wall_b", 6.0, 0.55, -50.0, 1.7, 0.55, 0.2,
                 surface="concrete", prio=3)
+    # T-023: broken elevated pipe-line segment on three T-shaped supports
+    for i, sx in enumerate((10.0, 18.0, 26.0)):
+        sc.merge_model("z13", "bv3_pipe_support", (sx, 0.0, -42.0),
+                       yaw=90.0, surface="concrete", prefix="psup_%d" % i)
+    g.cyl_x("z13", "mat_rust", 18.0, 5.42, -42.45, 20.4, 0.18, sides=6,
+            caps=True)
+    g.cyl_x("z13", "mat_rust", 18.0, 5.42, -41.55, 20.4, 0.18, sides=6,
+            caps=True)
+    sc.collider("z13_pipe_a", 18.0, 5.42, -42.45, 10.2, 0.20, 0.20,
+                surface="metal", prio=3)
+    sc.collider("z13_pipe_b", 18.0, 5.42, -41.55, 10.2, 0.20, 0.20,
+                surface="metal", prio=3)
+    # T-023: KTPN-250 at the coal-yard road, PO-2 sections and flat slabs
+    sc.merge_model("z13", "bv3_ktp", (48.0, 0.0, -48.0), yaw=0.0,
+                   surface="concrete", prefix="ktp")
+    sign_at(sc, 10, 48.0, 1.65, -46.915, 1.30, 0.65, "+z")
+    for i, px in enumerate((8.75, 11.25)):
+        sc.merge_model("z13", "bv3_po2_section", (px, 0.0, -76.0),
+                       yaw=0.0, surface="concrete", prefix="po2_%d" % i)
+    g.box("z13", "mat_concrete", 62.0, 0.085, -58.0, 3.0, 0.17, 1.75,
+          tile=2.0)
+    g.box("z13", "mat_concrete", 64.5, 0.085, -56.5, 3.0, 0.17, 1.75,
+          tile=2.0)
     scatter_weeds(sc, [(-68.0, -146.0, 122.0, -34.0)], 66, 1301,
                   exclude=[(-22.0, -34.0, 102.0, 42.0),
                            (34.0, -112.0, 46.0, -32.0),
