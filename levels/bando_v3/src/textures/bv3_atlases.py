@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""bv3_atlases.py - non-tileable atlas/decal generators for bando_v3 (T-011).
+"""bv3_atlases.py - non-tileable atlas/decal generators for bando_v3.
 
-All lettering is Russian (Cyrillic), drawn with the project 5x7 pixel font
-plus local extra glyphs (№ « » „ “ —).  No Latin text, no neon.
+All lettering is Russian (Cyrillic), rendered offline from the vendored
+OFL-1.1 fonts (PT Sans Narrow Bold, Russo One, PT Mono) under
+``src/textures/fonts/`` per ADR-003-nemotron-new-levels.  No Latin text,
+no neon, no 5x7 pixel font.
 Provides: bv3_puddle, bv3_crack_decal, bv3_weed_atlas (4x4 cells),
 bv3_soviet_signs_atlas (4x8 cells of 256x128 = 32 sign plates),
+bv3_sign_cex1_hero (1024x256 hero facade strip «ЦЕХ №1»),
 bv3_posters_atlas (4x4 cells of 128x128 = 16 paper notices).
+
+The sign/poster/hero renderers need Pillow (offline authoring only); the
+procedural puddle/crack/weed generators remain pure stdlib + texcore.
 """
 from __future__ import annotations
 
@@ -31,96 +37,62 @@ if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
 from mtgen import texcore as tc  # noqa: E402
-from mtgen import font5x7 as f5  # noqa: E402
 
 COLOR_RGB = tc.COLOR_RGB
 COLOR_RGBA = tc.COLOR_RGBA
 
-# muted post-soviet palette (palette.md)
+# OFL-1.1 authoring-only fonts (ADR-003): files + license live next to the
+# generator in src/textures/fonts/<family>/OFL.txt.
+FONT_ROOT = HERE / "fonts"
+FONTS = {
+    "pt": {
+        "family": "PT Sans Narrow Bold",
+        "author": "ParaType Ltd / Google Fonts",
+        "license": "OFL-1.1",
+        "file": "ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+        "ofl": "ptsansnarrow/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+        "page": "https://fonts.google.com/specimen/PT+Sans+Narrow",
+    },
+    "russo": {
+        "family": "Russo One",
+        "author": "Jovanny Lemonad / Google Fonts",
+        "license": "OFL-1.1",
+        "file": "russoone/RussoOne-Regular.ttf",
+        "ofl": "russoone/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf",
+        "page": "https://fonts.google.com/specimen/Russo+One",
+    },
+    "mono": {
+        "family": "PT Mono",
+        "author": "ParaType Ltd / Google Fonts",
+        "license": "OFL-1.1",
+        "file": "ptmono/PTM55FT.ttf",
+        "ofl": "ptmono/OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptmono/PTM55FT.ttf",
+        "page": "https://fonts.google.com/specimen/PT+Mono",
+    },
+}
+
+# muted post-soviet palette (research 18 palette.json)
 P = {
-    "plate_dark": "#2e3536", "plate_blue": "#3f5560",
-    "plate_green": "#4c5f50", "plate_grey": "#6c716e",
+    "plate_dark": "#2e3536", "enamel_blue": "#3f5560",
+    "enamel_blue_deep": "#334854", "enamel_green": "#445546",
+    "plate_grey": "#6c716e", "enamel_ivory": "#d8d4c4",
+    "ivory_light": "#e4dfcd", "warn_yellow": "#c9a646",
+    "accent_red": "#96342b", "fire_red": "#8f3d32",
+    "ink_dark": "#22262a", "paper": "#cfc9b6", "paper2": "#bdb6a2",
+    "rich_rust": "#7a4526", "rust": "#7a4526",
+    # legacy aliases kept for existing code/tests
+    "plate_blue": "#3f5560", "plate_green": "#445546",
     "plate_white": "#d8d4c4", "plate_yellow": "#c9a646",
     "plate_red": "#b7b1a0", "ink": "#1c2022",
     "text_white": "#e2ddcd", "text_dark": "#22262a",
-    "text_yellow": "#d6b55a", "text_red": "#2f3336",
+    "text_yellow": "#d6b55a", "text_red": "#22262a",
     "grass_dry": "#8a7f52", "grass_light": "#9b8f63",
     "grass_dusty": "#6e6f4a", "twig": "#5c5140",
     "puddle": "#2f3a3d", "crack": "#222526",
-    "paper": "#cfc9b6", "paper2": "#bdb6a2",
-    "rust": "#7a4526",
 }
-
-_EXTRA = {
-    "№": ("##..#", "#.#.#", "#.#.#", "#.#.#", "#.#.#", "##.#.", "....."),
-    "«": ("...#.", "..#..", ".#...", "..#..", "...#.", ".....", "....."),
-    "»": (".#...", "..#..", "...#.", "..#..", ".#...", ".....", "....."),
-    "„": (".....", ".....", ".....", ".....", ".#.#.", ".#.#.", "....."),
-    "“": (".....", ".#.#.", ".#.#.", ".....", ".....", ".....", "....."),
-    "—": (".....", ".....", ".....", "#####", ".....", ".....", "....."),
-    "–": (".....", ".....", ".....", "#####", ".....", ".....", "....."),
-    '"': (".#.#.", ".#.#.", ".....", ".....", ".....", ".....", "....."),
-    "(": ("...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."),
-    ")": (".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."),
-    "%": ("##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"),
-}
-
-
-def _glyph(ch):
-    if ch in _EXTRA:
-        return _EXTRA[ch]
-    return f5.glyph(ch)
-
-
-def text_width(text: str, scale: int) -> int:
-    s = str(text)
-    if not s:
-        return 0
-    return len(s) * 6 * scale - scale
-
-
-def draw_text(c: "tc.Canvas", x: int, y: int, text: str, col, scale: int = 1,
-              anchor: str = "left") -> None:
-    s = str(text)
-    if not s:
-        return
-    if anchor == "center":
-        x = x - text_width(s, scale) // 2
-    elif anchor == "right":
-        x = x - text_width(s, scale)
-    cw = 6 * scale
-    for ci, ch in enumerate(s):
-        rows = _glyph(ch)
-        gx = x + ci * cw
-        for ry, row in enumerate(rows):
-            for rx, bit in enumerate(row):
-                if bit == "#":
-                    px = gx + rx * scale
-                    py = y + ry * scale
-                    for yy in range(py, py + scale):
-                        for xx in range(px, px + scale):
-                            c.set(xx, yy, col)
-
-
-def fit_scale(lines, max_w, max_h, max_scale=4):
-    """Largest integer scale fitting all lines in max_w x max_h."""
-    for s in range(max_scale, 0, -1):
-        if all(text_width(ln, s) <= max_w for ln in lines):
-            line_h = 7 * s
-            gap = max(2, 2 * s)
-            total_h = len(lines) * line_h + (len(lines) - 1) * gap
-            if total_h <= max_h:
-                return s, line_h, gap
-    return 1, 7, 2
-
-
-def draw_text_block(c, cx, cy, lines, col, max_w, max_h, max_scale=4):
-    s, line_h, gap = fit_scale(lines, max_w, max_h, max_scale)
-    total_h = len(lines) * line_h + (len(lines) - 1) * gap
-    y = cy - total_h // 2
-    for ln in lines:
-        draw_text(c, cx, y, ln, col, s, "center")
-        y += line_h + gap
 
 
 def hx(key: str):
@@ -130,6 +102,100 @@ def hx(key: str):
 def rgba(key: str, a: int = 255):
     r, g, b = hx(key)
     return (r, g, b, a)
+
+
+def _pil():
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except Exception as exc:  # pragma: no cover - authoring-only offline tool
+        raise SystemExit(
+            "bv3_atlases: Pillow is required for OFL sign atlas generation "
+            "(offline authoring only; generated PNGs are committed): %s" % exc)
+    return Image, ImageDraw, ImageFont
+
+
+def _font(kind: str, size: int):
+    _, _, ImageFont = _pil()
+    path = FONT_ROOT / FONTS[kind]["file"]
+    if not path.is_file():
+        raise SystemExit("bv3_atlases: missing OFL font %s (run from repo)"
+                         % path)
+    return ImageFont.truetype(str(path), int(size))
+
+
+def _fit_lines(lines, font_kind, max_w, max_h, max_size, min_size=10,
+               line_gap=0.12):
+    """Largest pixel size where all lines fit max_w x max_h."""
+    Image, ImageDraw, ImageFont = _pil()
+    dummy = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    for size in range(int(max_size), int(min_size) - 1, -1):
+        fnt = _font(font_kind, size)
+        boxes = [dummy.textbbox((0, 0), ln, font=fnt) for ln in lines]
+        widths = [b[2] - b[0] for b in boxes]
+        heights = [b[3] - b[1] for b in boxes]
+        gap = max(2, int(round(size * line_gap)))
+        total_h = sum(heights) + gap * (len(lines) - 1)
+        if max(widths or [0]) <= max_w and total_h <= max_h:
+            return fnt, boxes, gap
+    fnt = _font(font_kind, min_size)
+    boxes = [dummy.textbbox((0, 0), ln, font=fnt) for ln in lines]
+    return fnt, boxes, max(2, int(round(min_size * line_gap)))
+
+
+def _draw_lines(draw, cx, cy, lines, font_kind, color, max_w, max_h,
+                max_size, anchor="mm", min_size=10, line_gap=0.12):
+    fnt, boxes, gap = _fit_lines(lines, font_kind, max_w, max_h, max_size,
+                                 min_size, line_gap)
+    heights = [b[3] - b[1] for b in boxes]
+    total_h = sum(heights) + gap * (len(lines) - 1)
+    y = cy - total_h / 2.0
+    for ln, b, h in zip(lines, boxes, heights):
+        w = b[2] - b[0]
+        draw.text((cx, y + h / 2.0), ln, font=fnt, fill=color, anchor="mm")
+        y += h + gap
+    return fnt
+
+
+def font_provenance():
+    """Deterministic provenance record for texture_manifest.json (ADR-003)."""
+    import hashlib
+    try:
+        import PIL
+        raster = "Pillow %s (FreeType, offline authoring-only)" % \
+            getattr(PIL, "__version__", "?")
+    except Exception:
+        raster = "Pillow (FreeType, offline authoring-only)"
+    out = []
+    for kind in ("pt", "russo", "mono"):
+        meta = FONTS[kind]
+        ttf = FONT_ROOT / meta["file"]
+        ofl = FONT_ROOT / meta["ofl"]
+        out.append({
+            "id": kind,
+            "family": meta["family"],
+            "author": meta["author"],
+            "license": meta["license"],
+            "source_url": meta["url"],
+            "source_page": meta["page"],
+            "ttf_file": "levels/bando_v3/src/textures/fonts/" + meta["file"],
+            "ttf_sha256": hashlib.sha256(ttf.read_bytes()).hexdigest(),
+            "ofl_file": "levels/bando_v3/src/textures/fonts/" + meta["ofl"],
+            "ofl_sha256": hashlib.sha256(ofl.read_bytes()).hexdigest(),
+            "usage": "authoring-only offline rasterisation of sign atlases; "
+                     "not shipped in .mtlvl / runtime / CI dependencies",
+            "rasterizer": raster,
+        })
+    return out
+
+
+def draw_text_block(c, cx, cy, lines, col, max_w, max_h, max_scale=4):
+    """Legacy 5x7 entry point kept only as a hard error (removed in T-019).
+
+    Sign/poster generators use OFL Pillow rendering below; any caller still
+    trying to draw 5x7 text must be migrated instead of silently rendering
+    the old pixel font.
+    """
+    raise RuntimeError("5x7 text removed in T-019 (see ADR-003)")
 
 
 # ------------------------------------------------------------------ puddle
@@ -321,73 +387,280 @@ def weed_atlas(w: int, h: int, seed: int, p: dict):
 
 
 # ---------------------------------------------------------- soviet sign atlas
+# 32 plates per docs/current_research/18_soviet_typography-nemotron-new-levels/
+# plate_inventory.csv (recommended_plate / text / accent) rendered with OFL
+# PT Sans Narrow Bold (main) and PT Mono (technical tag).
 SIGN_CELLS = [
     # (lines, plate_key, text_key)
-    (["ЦЕХ №1"], "plate_blue", "text_white"),
-    (["ПРОХОДНАЯ"], "plate_blue", "text_white"),
-    (["ЗАВОДОУПРАВЛЕНИЕ"], "plate_blue", "text_white"),
-    (["КОТЕЛЬНАЯ"], "plate_dark", "text_white"),
-    (["СТОЛОВАЯ"], "plate_green", "text_white"),
-    (["ГАРАЖИ"], "plate_green", "text_white"),
-    (["ГСМ", "ОГНЕОПАСНО"], "plate_red", "text_dark"),
-    (["ПОСТОРОННИМ", "ВХОД ВОСПРЕЩЁН"], "plate_white", "text_red"),
-    (["НЕ ВЛЕЗАЙ", "УБЬЁТ!"], "plate_yellow", "text_dark"),
-    (["ОПАСНО", "ДЛЯ ЖИЗНИ"], "plate_yellow", "text_dark"),
-    (["ВЫСОКОЕ", "НАПРЯЖЕНИЕ"], "plate_red", "text_dark"),
-    (["ШТРАФ"], "plate_red", "text_dark"),
-    (["РЕЖИМНЫЙ ОБЪЕКТ"], "plate_white", "text_dark"),
-    (["ВОДОНАПОРНАЯ", "БАШНЯ"], "plate_blue", "text_white"),
-    (["СКЛАД", "ГОРЮЧЕГО"], "plate_red", "text_dark"),
-    (["БЕТОННЫЕ", "ИЗДЕЛИЯ"], "plate_grey", "text_white"),
-    (["ЗАВОД", "«ВОСХОД»"], "plate_blue", "text_white"),
-    (["ОСТАНОВКА", "«ЗАВОДСКАЯ»"], "plate_blue", "text_white"),
-    (["ТП №4"], "plate_yellow", "text_dark"),
-    (["АВТОПАРК"], "plate_green", "text_dark"),
-    (["ПОДЪЕЗД 1"], "plate_blue", "text_white"),
-    (["ДОМ 1"], "plate_white", "text_dark"),
-    (["УЛ. ЗАВОДСКАЯ"], "plate_blue", "text_white"),
-    (["ПРОХОД ЗАПРЕЩЁН"], "plate_red", "text_dark"),
-    (["ОПАСНАЯ ЗОНА"], "plate_yellow", "text_dark"),
-    (["ОГНЕОПАСНО"], "plate_red", "text_dark"),
-    (["НЕ КУРИТЬ!"], "plate_white", "text_red"),
-    (["ПАР — ОПАСНО"], "plate_yellow", "text_dark"),
-    (["ВОДА"], "plate_blue", "text_white"),
-    (["СКЛАД №2"], "plate_green", "text_white"),
-    (["ПОГРУЗКА", "РАЗГРУЗКА"], "plate_grey", "text_white"),
-    (["БОКС №1"], "plate_white", "text_dark"),
+    (["ЦЕХ №1"], "enamel_blue", "enamel_ivory"),
+    (["ПРОХОДНАЯ"], "enamel_blue", "enamel_ivory"),
+    (["ЗАВОДОУПРАВЛЕНИЕ"], "enamel_blue", "enamel_ivory"),
+    (["КОТЕЛЬНАЯ"], "plate_dark", "enamel_ivory"),
+    (["СТОЛОВАЯ"], "enamel_green", "enamel_ivory"),
+    (["ГАРАЖИ"], "enamel_blue", "enamel_ivory"),
+    (["ГСМ", "ОГНЕОПАСНО"], "enamel_ivory", "ink_dark"),
+    (["ПОСТОРОННИМ", "ВХОД ВОСПРЕЩЁН"], "enamel_ivory", "ink_dark"),
+    (["НЕ ВЛЕЗАЙ", "УБЬЁТ!"], "warn_yellow", "ink_dark"),
+    (["ОПАСНО", "ДЛЯ ЖИЗНИ"], "warn_yellow", "ink_dark"),
+    (["ВЫСОКОЕ", "НАПРЯЖЕНИЕ"], "enamel_ivory", "ink_dark"),
+    (["МЕДПУНКТ"], "enamel_green", "enamel_ivory"),
+    (["РЕЖИМНЫЙ ОБЪЕКТ"], "enamel_ivory", "ink_dark"),
+    (["ВОДОНАПОРНАЯ", "БАШНЯ"], "enamel_blue", "enamel_ivory"),
+    (["СКЛАД", "ГОРЮЧЕГО"], "enamel_ivory", "ink_dark"),
+    (["БЕТОННЫЕ", "ИЗДЕЛИЯ"], "plate_grey", "enamel_ivory"),
+    (["ЗАВОД", "«ВОСХОД»"], "enamel_blue", "enamel_ivory"),
+    (["ОСТАНОВКА", "«ЗАВОДСКАЯ»"], "enamel_blue", "enamel_ivory"),
+    (["ТП №4"], "warn_yellow", "ink_dark"),
+    (["АВТОПАРК"], "enamel_blue", "enamel_ivory"),
+    (["ПОДЪЕЗД 1"], "enamel_blue", "enamel_ivory"),
+    (["ДОМ 1"], "enamel_ivory", "ink_dark"),
+    (["УЛ. ЗАВОДСКАЯ"], "enamel_blue", "enamel_ivory"),
+    (["ПРОХОД ЗАПРЕЩЁН"], "enamel_ivory", "ink_dark"),
+    (["ОПАСНАЯ ЗОНА"], "warn_yellow", "ink_dark"),
+    (["ОГНЕОПАСНО"], "enamel_ivory", "ink_dark"),
+    (["НЕ КУРИТЬ!"], "enamel_ivory", "ink_dark"),
+    (["ПАР — ОПАСНО"], "warn_yellow", "ink_dark"),
+    (["ВОДА"], "enamel_green", "enamel_ivory"),
+    (["СКЛАД №2"], "enamel_blue", "enamel_ivory"),
+    (["ПОГРУЗКА", "РАЗГРУЗКА"], "plate_grey", "enamel_ivory"),
+    (["БОКС №1"], "plate_grey", "enamel_ivory"),
 ]
 
-_SIGN_KEYS = ["plates"]
+# per-cell accent / icon / font overrides (idx -> spec)
+_SIGN_SPEC = {
+    0: {"icon": None, "accent_line": 0},
+    2: {"font": "pt", "max_frac": 0.92},
+    6: {"accent_line": 1, "accent_color": "accent_red", "icon": "fire"},
+    7: {"icon": "prohibit"},
+    8: {"icon": "lightning"},
+    9: {"icon": "hazard_stripe", "accent_line": None},
+    10: {"icon": "lightning_red"},
+    11: {"icon": "cross"},
+    14: {"accent_line": 1, "accent_color": "accent_red"},
+    18: {"font": "mono", "icon": "lightning"},
+    23: {"icon": "prohibit"},
+    24: {"icon": None, "hazard_border": True},
+    25: {"accent_line": 0, "accent_color": "accent_red", "icon": "fire"},
+    26: {"icon": "no_smoke"},
+    27: {"icon": "steam"},
+    31: {"font": "pt"},
+}
+
+_SIGN_FONT_BY_IDX = {18: "mono"}
 
 
-def _sign_cell(idx: int, seed: int) -> "tc.Canvas":
+def _li(v):
+    return int(round(v))
+
+
+def _rgb(key, a=255):
+    r, g, b = tc.hexrgb(P[key])
+    return (r, g, b, a)
+
+
+def _shade(col, k):
+    return (max(0, min(255, _li(col[0] * k))),
+            max(0, min(255, _li(col[1] * k))),
+            max(0, min(255, _li(col[2] * k))),
+            col[3] if len(col) > 3 else 255)
+
+
+def _draw_icon(draw, kind, cx, cy, r, ink, accent, img_w, img_h):
+    """Simple deterministic GOST-style pictograms (line art, no red fill)."""
+    if kind is None:
+        return
+    if kind == "prohibit":
+        # red ring + diagonal bar (white/ivory interior, GOST 12.4.026)
+        w = max(3, _li(r * 0.28))
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=accent, width=w)
+        d = int(r * 0.70)
+        draw.line((cx - d, cy - d, cx + d, cy + d), fill=accent,
+                  width=max(2, _li(r * 0.24)))
+        return
+    if kind == "lightning":
+        pts = [(cx + r * 0.10, cy - r * 0.95),
+               (cx - r * 0.55, cy + r * 0.05),
+               (cx - r * 0.05, cy + r * 0.05),
+               (cx - r * 0.20, cy + r * 0.95),
+               (cx + r * 0.60, cy - r * 0.15),
+               (cx + r * 0.10, cy - r * 0.15)]
+        draw.polygon(pts, fill=ink)
+        return
+    if kind == "lightning_red":
+        pts = [(cx + r * 0.10, cy - r * 0.95),
+               (cx - r * 0.55, cy + r * 0.05),
+               (cx - r * 0.05, cy + r * 0.05),
+               (cx - r * 0.20, cy + r * 0.95),
+               (cx + r * 0.60, cy - r * 0.15),
+               (cx + r * 0.10, cy - r * 0.15)]
+        draw.polygon(pts, fill=accent)
+        return
+    if kind == "hazard_stripe":
+        # small black/yellow triangle with exclamation mark
+        pts = [(cx, cy - r * 0.95),
+               (cx - r * 0.95, cy + r * 0.75),
+               (cx + r * 0.95, cy + r * 0.75)]
+        draw.polygon(pts, fill=ink)
+        inner = [(cx, cy - r * 0.45),
+                 (cx - r * 0.52, cy + r * 0.48),
+                 (cx + r * 0.52, cy + r * 0.48)]
+        draw.polygon(inner, fill=_rgb("warn_yellow"))
+        draw.rectangle((cx - max(1, _li(r * 0.09)), cy - r * 0.12,
+                        cx + max(1, _li(r * 0.09)), cy + r * 0.25), fill=ink)
+        draw.ellipse((cx - max(1, _li(r * 0.10)),
+                      cy + r * 0.33,
+                      cx + max(1, _li(r * 0.10)),
+                      cy + r * 0.50), fill=ink)
+        return
+    if kind == "fire":
+        # stylised flame (accent red, thin)
+        pts = [(cx, cy - r * 0.95),
+               (cx - r * 0.45, cy - r * 0.20),
+               (cx - r * 0.30, cy + r * 0.55),
+               (cx + r * 0.05, cy + r * 0.85),
+               (cx + r * 0.55, cy + r * 0.35),
+               (cx + r * 0.40, cy - r * 0.35),
+               (cx + r * 0.15, cy + r * 0.05),
+               (cx + r * 0.05, cy - r * 0.45)]
+        draw.polygon(pts, fill=accent)
+        inner = [(cx - r * 0.02, cy - r * 0.15),
+                 (cx - r * 0.16, cy + r * 0.30),
+                 (cx + r * 0.04, cy + r * 0.55),
+                 (cx + r * 0.22, cy + r * 0.20),
+                 (cx + r * 0.10, cy + r * 0.02)]
+        draw.polygon(inner, fill=_rgb("enamel_ivory"))
+        return
+    if kind == "cross":
+        # medical cross (ivory on green plate)
+        t = r * 0.34
+        draw.rectangle((cx - t, cy - r * 0.9, cx + t, cy + r * 0.9),
+                       fill=ink)
+        draw.rectangle((cx - r * 0.9, cy - t, cx + r * 0.9, cy + t),
+                       fill=ink)
+        return
+    if kind == "no_smoke":
+        # prohibition ring + cigarette
+        w = max(3, _li(r * 0.24))
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=accent, width=w)
+        draw.rectangle((cx - r * 0.62, cy - r * 0.10,
+                        cx + r * 0.35, cy + r * 0.12), fill=ink)
+        draw.rectangle((cx + r * 0.40, cy - r * 0.10,
+                        cx + r * 0.55, cy + r * 0.12), fill=ink)
+        d = int(r * 0.70)
+        draw.line((cx - d, cy - d, cx + d, cy + d), fill=accent,
+                  width=max(2, _li(r * 0.22)))
+        return
+    if kind == "steam":
+        # three wavy steam lines
+        for k in (-0.45, 0.0, 0.45):
+            x0 = cx + r * k
+            pts = []
+            for i in range(9):
+                yy = cy - r * 0.8 + i * r * 0.2
+                pts.append((x0 + (r * 0.18 if i % 2 else -r * 0.18), yy))
+            draw.line(pts, fill=ink, width=max(2, _li(r * 0.13)))
+        return
+
+
+def _sign_cell(idx: int, seed: int):
+    """Render one 256x128 enamel plate as RGBA bytes (deterministic)."""
+    Image, ImageDraw, _ = _pil()
     CW, CH = 256, 128
-    c = tc.Canvas(CW, CH, 4, (0, 0, 0, 0))
     lines, plate_k, text_k = SIGN_CELLS[idx % len(SIGN_CELLS)]
-    plate = rgba(plate_k)
-    text = rgba(text_k)
-    # plate with border
-    c.fill_rect(4, 4, CW - 5, CH - 5, rgba("ink"))
-    c.fill_rect(7, 7, CW - 8, CH - 8, plate)
-    c.fill_rect(11, 11, CW - 12, 14, tc.scale(hx(plate_k), 120)[:3] + (255,))
-    # chipped/worn corners
-    for (x0, y0, w, h) in ((7, 7, 6, 3), (CW - 13, 7, 4, 3),
-                           (7, CH - 11, 4, 4), (CW - 12, CH - 12, 5, 3)):
-        c.fill_rect(x0, y0, x0 + w, y0 + h, rgba("rich_rust"))
-    # rivets
-    for rx, ry in ((15, 15), (CW - 16, 15), (15, CH - 16), (CW - 16, CH - 16)):
-        c.fill_rect(rx - 2, ry - 2, rx + 2, ry + 2, rgba("ink"))
-        c.set(rx - 1, ry - 1, rgba("plate_grey"))
-    draw_text_block(c, CW // 2, CH // 2, lines, text, CW - 40, CH - 34, 4)
-    # subtle wear specks
-    for y in range(8, CH - 8):
-        for x in range(8, CW - 8):
-            if tc.speckle(seed, 6301 + idx, x, y) > 249:
-                px = c.get(x, y)
-                if px and px[3] > 0:
-                    c.set(x, y, (max(0, px[0] - 26), max(0, px[1] - 26),
-                                 max(0, px[2] - 26), px[3]))
-    return c
+    spec = _SIGN_SPEC.get(idx, {})
+    img = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    plate = _rgb(plate_k)
+    ink = _rgb(text_k)
+    accent = _rgb("accent_red")
+    border_dark = _shade(plate, 0.62)
+    border_hi = _shade(plate, 1.18)
+
+    # plate body with dark rim and bevel
+    draw.rectangle((3, 3, CW - 4, CH - 4), fill=(18, 20, 21, 255))
+    draw.rectangle((6, 6, CW - 7, CH - 7), fill=border_dark)
+    draw.rectangle((9, 9, CW - 10, CH - 10), fill=plate)
+    draw.rectangle((9, 9, CW - 10, 13), fill=border_hi)
+    draw.rectangle((9, CH - 14, CW - 10, CH - 10), fill=border_dark)
+    if spec.get("hazard_border"):
+        # black-yellow warning border (GOST 12.4.026)
+        for x in range(10, CW - 12, 16):
+            draw.rectangle((x, 9, x + 8, 14), fill=_rgb("ink_dark"))
+            draw.rectangle((x, CH - 15, x + 8, CH - 10),
+                           fill=_rgb("ink_dark"))
+
+    # chipped corners / wear along the rim only (never over the text)
+    for (x0, y0, w, h) in ((6, 6, 9, 4), (CW - 17, 6, 8, 4),
+                           (6, CH - 12, 7, 5), (CW - 16, CH - 13, 9, 5)):
+        draw.rectangle((x0, y0, x0 + w, y0 + h), fill=_rgb("rich_rust"))
+    for (x0, y0) in ((16, 15), (CW - 18, 15), (16, CH - 17),
+                     (CW - 18, CH - 17)):
+        draw.ellipse((x0 - 3, y0 - 3, x0 + 3, y0 + 3),
+                     fill=_rgb("ink_dark"))
+        draw.ellipse((x0 - 2, y0 - 2, x0 + 0, y0 + 0),
+                     fill=_rgb("plate_grey"))
+
+    # icon block on the left/right where present
+    icon = spec.get("icon")
+    text_x0, text_x1 = 16, CW - 16
+    icon_cx = None
+    if icon in ("prohibit", "lightning", "lightning_red", "hazard_stripe",
+                "fire", "cross", "no_smoke", "steam"):
+        r_icon = 26 if icon != "steam" else 24
+        if idx in (25, 11):  # single-line text + left icon
+            icon_cx = 42
+            text_x0 = 74
+        elif idx in (6, 14):  # two lines, icon top-left small
+            icon_cx = 36
+            text_x0 = 62
+            r_icon = 19
+        else:
+            icon_cx = 44
+            text_x0 = 78
+        _draw_icon(draw, icon, icon_cx, CH // 2, r_icon, ink, accent, CW, CH)
+
+    # text with optional per-line accent colour
+    font_kind = spec.get("font") or _SIGN_FONT_BY_IDX.get(idx, "pt")
+    max_w = text_x1 - text_x0
+    max_h = CH - 34
+    fnt, boxes, gap = _fit_lines(lines, font_kind, max_w, max_h,
+                                 max_size=46 if len(lines) == 1 else 34,
+                                 min_size=12, line_gap=0.10)
+    heights = [b[3] - b[1] for b in boxes]
+    total_h = sum(heights) + gap * (len(lines) - 1)
+    y = (CH - total_h) / 2.0
+    cx = (text_x0 + text_x1) / 2.0
+    for li, (ln, b, h) in enumerate(zip(lines, boxes, heights)):
+        col = ink
+        if spec.get("accent_line") == li and spec.get("accent_color"):
+            col = _rgb(spec["accent_color"])
+        draw.text((cx, y + h / 2.0), ln, font=fnt, fill=col, anchor="mm")
+        y += h + gap
+
+    # subtle deterministic wear specks, rim-biased (no text damage)
+    px = img.load()
+    for yy in range(6, CH - 6):
+        for xx in range(6, CW - 6):
+            d = min(xx - 6, CW - 7 - xx, yy - 6, CH - 7 - yy)
+            if d < 16 and tc.speckle(seed, 6301 + idx, xx, yy) > 250:
+                r, g, b, a = px[xx, yy]
+                if a > 0:
+                    px[xx, yy] = (max(0, r - 22), max(0, g - 22),
+                                  max(0, b - 22), a)
+    return img
+
+
+def _paste_cell(atlas, cell, x0, y0):
+    """Paste an RGBA PIL image into an RGBA bytearray at (x0,y0)."""
+    cw, ch = cell.size
+    raw = cell.tobytes()
+    W = atlas.w
+    # tc.Canvas stores RGBA tightly in buf
+    buf = atlas.buf
+    for yy in range(ch):
+        dst = ((y0 + yy) * W + x0) * 4
+        src = yy * cw * 4
+        buf[dst:dst + cw * 4] = raw[src:src + cw * 4]
 
 
 def soviet_signs_atlas(w: int, h: int, seed: int, p: dict):
@@ -396,69 +669,116 @@ def soviet_signs_atlas(w: int, h: int, seed: int, p: dict):
     cw, chh = w // cols, h // rows
     for i in range(cols * rows):
         cell = _sign_cell(i, seed + i * 41)
-        for y in range(chh):
-            for x in range(cw):
-                px = cell.get(x, y)
-                if px is not None:
-                    atlas.set((i % cols) * cw + x, (i // cols) * chh + y, px)
+        if cell.size != (cw, chh):
+            cell = cell.resize((cw, chh))
+        _paste_cell(atlas, cell, (i % cols) * cw, (i // cols) * chh)
     return COLOR_RGBA, bytes(atlas.buf)
+
+
+# ------------------------------------------------------- hero ЦЕХ №1 strip
+def sign_cex1_hero(w: int, h: int, seed: int, p: dict):
+    """1024x256 hero facade strip «ЦЕХ №1» (Russo One, blue enamel)."""
+    Image, ImageDraw, _ = _pil()
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    plate = _rgb("enamel_blue")
+    ivory = _rgb("enamel_ivory")
+    ink = _rgb("ink_dark")
+    m = 6
+    draw.rectangle((0, 0, w - 1, h - 1), fill=(18, 20, 21, 255))
+    draw.rectangle((m, m, w - 1 - m, h - 1 - m), fill=_shade(plate, 0.62))
+    draw.rectangle((m + 4, m + 4, w - m - 5, h - m - 5), fill=plate)
+    draw.rectangle((m + 4, m + 4, w - m - 5, m + 9),
+                   fill=_shade(plate, 1.20))
+    draw.rectangle((m + 4, h - m - 10, w - m - 5, h - m - 5),
+                   fill=_shade(plate, 0.72))
+    # thin inner ivory pinstripe
+    draw.rectangle((m + 16, m + 16, w - m - 17, h - m - 17),
+                   outline=_shade(plate, 0.72), width=2)
+    # rivets in the corners
+    for (x0, y0) in ((28, 28), (w - 29, 28), (28, h - 29),
+                     (w - 29, h - 29)):
+        draw.ellipse((x0 - 6, y0 - 6, x0 + 6, y0 + 6), fill=ink)
+        draw.ellipse((x0 - 4, y0 - 4, x0 - 1, y0 - 1), fill=_rgb("plate_grey"))
+    _draw_lines(draw, w // 2, h // 2, ["ЦЕХ №1"], "russo", ivory,
+                w - 150, h - 56, 178, line_gap=0.0)
+    # rim wear: corners only
+    for (x0, y0, ww, hh) in ((6, 6, 22, 8), (w - 28, 6, 22, 8),
+                             (6, h - 14, 18, 8), (w - 24, h - 14, 18, 8)):
+        draw.rectangle((x0, y0, x0 + ww, y0 + hh), fill=_rgb("rich_rust"))
+    return COLOR_RGBA, img.tobytes()
 
 
 # ------------------------------------------------------------ posters atlas
 POSTER_CELLS = [
-    (["ОБЪЯВЛЕНИЕ"], "paper", "text_dark"),
-    (["ВОДЫ", "НЕТ"], "paper2", "text_red"),
-    (["ДОСКА", "ПОЧЁТА"], "paper", "text_dark"),
-    (["РАСПИСАНИЕ", "РАБОТЫ"], "paper", "text_dark"),
-    (["ПРОФКОМ"], "paper2", "text_dark"),
-    (["ДИРЕКЦИЯ"], "paper", "text_dark"),
-    (["СУББОТНИК"], "paper2", "text_dark"),
-    (["ОСТОРОЖНО"], "paper", "text_red"),
-    (["КУРИТЬ", "ЗАПРЕЩЕНО"], "paper", "text_red"),
-    (["НЕ ШУМЕТЬ"], "paper2", "text_dark"),
-    (["ПРИЁМ", "ГРАЖДАН"], "paper", "text_dark"),
-    (["ТЕЛЕФОН", "НЕ РАБОТАЕТ"], "paper2", "text_dark"),
-    (["ВЫХОД"], "plate_green", "text_white"),
-    (["ВХОД"], "plate_green", "text_white"),
-    (["ПЛАН", "ЭВАКУАЦИИ"], "paper", "text_dark"),
-    (["ОПЛАЧЕНО"], "paper2", "text_dark"),
+    (["ОБЪЯВЛЕНИЕ"], "paper", "ink_dark"),
+    (["ВОДЫ", "НЕТ"], "paper2", "accent_red"),
+    (["ДОСКА", "ПОЧЁТА"], "paper", "ink_dark"),
+    (["РАСПИСАНИЕ", "РАБОТЫ"], "paper", "ink_dark"),
+    (["ПРОФКОМ"], "paper2", "ink_dark"),
+    (["ДИРЕКЦИЯ"], "paper", "ink_dark"),
+    (["СУББОТНИК"], "paper2", "ink_dark"),
+    (["ОСТОРОЖНО"], "paper", "ink_dark"),
+    (["КУРИТЬ", "ЗАПРЕЩЕНО"], "paper", "ink_dark"),
+    (["НЕ ШУМЕТЬ"], "paper2", "ink_dark"),
+    (["ПРИЁМ", "ГРАЖДАН"], "paper", "ink_dark"),
+    (["ТЕЛЕФОН", "НЕ РАБОТАЕТ"], "paper2", "ink_dark"),
+    (["ВЫХОД"], "enamel_green", "enamel_ivory"),
+    (["ВХОД"], "enamel_green", "enamel_ivory"),
+    (["ПЛАН", "ЭВАКУАЦИИ"], "paper", "ink_dark"),
+    (["ОПЛАЧЕНО"], "paper2", "ink_dark"),
 ]
 
 
-def _poster_cell(idx: int, seed: int) -> "tc.Canvas":
+def _poster_cell(idx: int, seed: int):
+    Image, ImageDraw, _ = _pil()
     S = 128
-    c = tc.Canvas(S, S, 4, (0, 0, 0, 0))
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
     lines, bg_k, text_k = POSTER_CELLS[idx % len(POSTER_CELLS)]
-    bg = rgba(bg_k)
-    c.fill_rect(6, 6, S - 7, S - 7, (30, 32, 32, 255))
-    c.fill_rect(8, 8, S - 9, S - 9, bg)
-    # header line / icon placeholder
-    if idx in (1,):
-        draw_text_block(c, S // 2, S // 2, lines, rgba(text_k), S - 28, S - 34, 3)
-    elif idx == 12 or idx == 13:
-        # exit / entrance arrow
-        col = rgba("plategreen" if False else "plate_green")
-        draw_text_block(c, S // 2, S // 2, lines, rgba(text_k), S - 28, S - 34, 3)
+    bg = _rgb(bg_k)
+    ink = _rgb(text_k)
+    draw.rectangle((5, 5, S - 6, S - 6), fill=(30, 32, 32, 255))
+    draw.rectangle((8, 8, S - 9, S - 9), fill=bg)
+    is_plate = bg_k in ("enamel_green", "enamel_blue")
+    if is_plate:
+        draw.rectangle((11, 11, S - 12, S - 12), outline=_shade(bg, 0.65),
+                       width=2)
+        _draw_lines(draw, S // 2, S // 2, lines, "pt", ink,
+                    S - 34, S - 44, 34, min_size=12)
     else:
-        c.fill_rect(16, 16, S - 17, 18, rgba("ink"))
-        draw_text_block(c, S // 2, S // 2 + 6, lines, rgba(text_k), S - 26, S - 38, 2)
-        # handwritten scribble lines
+        # paper notice: dark header bar + text + scribble lines
+        draw.rectangle((16, 15, S - 17, 21), fill=_rgb("ink_dark"))
+        fnt = None
+        if idx in (1, 11, 8, 14, 15):
+            _draw_lines(draw, S // 2, S // 2 - 6, lines, "pt", ink,
+                        S - 34, S - 52, 26, min_size=11)
+        else:
+            _draw_lines(draw, S // 2, S // 2 + 4, lines, "pt", ink,
+                        S - 32, S - 52, 32, min_size=12)
         for k in range(3):
-            yy = 86 + k * 9
-            c.fill_rect(18, yy, 50 + ((tc.cell_hash(seed, 6401, idx, k) & 31)), yy + 1, (60, 56, 48, 255))
-    # torn corner
-    for y in range(S - 18, S - 8):
-        for x in range(8, 26):
-            if x + y > S + 32:
-                c.set(x, y, (0, 0, 0, 0))
-    for y in range(8, S - 8):
-        for x in range(8, S - 8):
-            if tc.speckle(seed, 6402 + idx, x, y) > 248:
-                px = c.get(x, y)
-                if px and px[3] > 0:
-                    c.set(x, y, (max(0, px[0] - 24), max(0, px[1] - 24),
-                                 max(0, px[2] - 24), px[3]))
-    return c
+            yy = 92 + k * 8
+            wdt = 34 + ((tc.cell_hash(seed, 6401, idx, k) & 31))
+            draw.rectangle((20, yy, 20 + wdt, yy + 2),
+                           fill=(60, 56, 48, 255))
+        # a couple of small red-accent lines (never a red plate)
+        if idx in (1, 8):
+            draw.rectangle((20, 86, 58, 88), fill=_rgb("accent_red"))
+    # torn corner (deterministic)
+    px = img.load()
+    for yy in range(S - 20, S - 8):
+        for xx in range(8, 28):
+            if xx + yy > S + 30:
+                px[xx, yy] = (0, 0, 0, 0)
+    # paper grain
+    for yy in range(8, S - 8):
+        for xx in range(8, S - 8):
+            if tc.speckle(seed, 6402 + idx, xx, yy) > 249:
+                r, g, b, a = px[xx, yy]
+                if a > 0:
+                    px[xx, yy] = (max(0, r - 18), max(0, g - 18),
+                                  max(0, b - 18), a)
+    return img
 
 
 def posters_atlas(w: int, h: int, seed: int, p: dict):
@@ -467,13 +787,7 @@ def posters_atlas(w: int, h: int, seed: int, p: dict):
     cw = chh = w // cols
     for i in range(cols * rows):
         cell = _poster_cell(i, seed + i * 53)
-        for y in range(chh):
-            for x in range(cw):
-                px = cell.get(x, y)
-                if px is not None:
-                    atlas.set((i % cols) * cw + x, (i // cols) * chh + y, px)
+        if cell.size != (cw, chh):
+            cell = cell.resize((cw, chh))
+        _paste_cell(atlas, cell, (i % cols) * cw, (i // cols) * chh)
     return COLOR_RGBA, bytes(atlas.buf)
-
-
-# fix missing palette key used in _sign_cell
-P["rich_rust"] = "#7a4526"
