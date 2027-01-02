@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 1944,
+    "input_triangles": 1980,
     "mode": "none",
-    "output_triangles": 1944,
+    "output_triangles": 1980,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -383,14 +383,14 @@
     {
       "aabb": {
         "max": [
-          4.54,
+          4.7,
           0.8,
-          2.54
+          2.7
         ],
         "min": [
-          -4.54,
-          0.0,
-          -2.54
+          -4.7,
+          -0.05,
+          -2.7
         ]
       },
       "group": "plinth",
@@ -401,9 +401,9 @@
       ],
       "mesh_ref": "mesh://plinth__mat_concrete_dark.mtmesh",
       "obj": "plinth__mat_concrete_dark.obj",
-      "sha256": "ab07efa13bd5957577255d6ea7319496543ce6a3e21bca967f6bc4900f0bc800",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "6e8eca8d944944cc8becde330f63fcbd439444dc58bae401f1dfdffd403772f2",
+      "triangles": 72,
+      "vertex_count": 144
     },
     {
       "aabb": {
@@ -583,14 +583,14 @@
     {
       "aabb": {
         "max": [
-          3.48,
-          1.2,
-          2.79
+          4.73,
+          2.53,
+          2.74
         ],
         "min": [
-          -3.48,
+          -4.73,
           1.08,
-          2.65
+          -1.38
         ]
       },
       "group": "window_frames",
@@ -601,19 +601,19 @@
       ],
       "mesh_ref": "mesh://window_frames__mat_concrete_light.mtmesh",
       "obj": "window_frames__mat_concrete_light.obj",
-      "sha256": "27f87bdfa8b70a868bd65619c4848b766780d7c81d5e025e4b889fb264b0f1c6",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "56124a5401dfc062ec27b1e341c8e7310146453d86ceaaad7a00ef63c184a7d3",
+      "triangles": 40,
+      "vertex_count": 64
     },
     {
       "aabb": {
         "max": [
-          4.75,
+          4.7,
           2.45,
-          2.75
+          2.7
         ],
         "min": [
-          -4.75,
+          -4.7,
           1.2,
           -1.3
         ]
@@ -626,16 +626,16 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "83edc8c2513a371fcfb159d389b342f7cf1cb8ca2aab309d2da87fada7f0687b",
-      "triangles": 48,
-      "vertex_count": 96
+      "sha256": "5877ecbab9df0b82d54bbd69fabe855afa476ab5ad2e547b893da7c6ea01228d",
+      "triangles": 8,
+      "vertex_count": 16
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_checkpoint.blend",
     "format": ".blend",
-    "sha256": "608c6fab252b7053caa6f14a000fa61b74a7424acf160e797f6adb98326252db"
+    "sha256": "00c3864fa92e91cc2bb6084a68c475a7b5fb939bea2aae9c1fe9161fc9080637"
   },
   "split_materials": true,
   "textures": [],

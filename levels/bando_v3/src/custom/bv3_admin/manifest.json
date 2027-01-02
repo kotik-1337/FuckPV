@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 3058,
+    "input_triangles": 2730,
     "mode": "none",
-    "output_triangles": 3058,
+    "output_triangles": 2730,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -705,14 +705,14 @@
     {
       "aabb": {
         "max": [
-          17.0,
+          18.379999,
           16.0,
-          7.4
+          7.39
         ],
         "min": [
-          -17.0,
+          -18.379999,
           1.68,
-          2.0
+          -7.38
         ]
       },
       "group": "window_frames",
@@ -723,9 +723,9 @@
       ],
       "mesh_ref": "mesh://window_frames__mat_concrete_light.mtmesh",
       "obj": "window_frames__mat_concrete_light.obj",
-      "sha256": "36e41a6a502fad5947259f28c1a7b9c7ebdba6f436619985788b1cd67addb771",
-      "triangles": 132,
-      "vertex_count": 264
+      "sha256": "de11f149cc98b16c5dda0d4357065aae93ab43efd057da645c300121039577a5",
+      "triangles": 504,
+      "vertex_count": 868
     },
     {
       "aabb": {
@@ -735,9 +735,9 @@
           11.78
         ],
         "min": [
-          -18.370001,
+          -18.32,
           1.6,
-          -7.37
+          -7.32
         ]
       },
       "group": "windows",
@@ -748,16 +748,16 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "d51cc691149fc295e7d3dba9a0eff81842a4076811a28b865f41f854f11add88",
-      "triangles": 888,
-      "vertex_count": 1776
+      "sha256": "572e2c25e1641b92bd9cdbb1ea56dc41ddb5796994fb9607505921b247354c94",
+      "triangles": 188,
+      "vertex_count": 376
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_admin.blend",
     "format": ".blend",
-    "sha256": "522adee6be5b957434f41d29041d3ea2007f69dbbf6a26a48dc196989b50f513"
+    "sha256": "6d548bde9f8e1616f3c1067411110033455dd46a8526acbd1fdd7c57adb7e2e0"
   },
   "split_materials": true,
   "textures": [],

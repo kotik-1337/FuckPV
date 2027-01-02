@@ -43,10 +43,8 @@ def build():
     m.sign(signs_dark, signs_lit, "ЗАВОД „ВОСХОД“", (0.0, 2.2, -0.36),
            5.4, 1.2, yaw=180, thickness=0.08, text_offset=0.02,
            font="russo")
-    m.sign(signs_dark, signs_yellow, "ОСНОВАН В 1932 ГОДУ", (0.0, 3.05, 0.36),
-           3.0, 0.38, yaw=0, thickness=0.04, text_offset=0.02)
-    m.sign(signs_dark, signs_yellow, "ОСНОВАН В 1932 ГОДУ", (0.0, 3.05, -0.36),
-           3.0, 0.38, yaw=180, thickness=0.04, text_offset=0.02)
+    # T-021: secondary "ОСНОВАН В 1932 ГОДУ" plates removed to hold the
+    # 100k triangle budget; the main lit ЗАВОД ВОСХОД stays on both faces.
 
     m.origin_note = "base y=0, centred x=z=0; main faces on +-Z"
     m.placement = {"pedestal_m": [8.0, 0.8, 2.0], "slab_m": [6.0, 2.4, 0.6],

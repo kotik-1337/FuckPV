@@ -99,8 +99,8 @@ def build():
         m.cylinder(flanges, (vx, 6.2 + 1.1, z_big - 0.05),
                    (vx, 6.2 + 1.1, z_big + 0.45), 0.22, seg=10)
     # warning plate on a portal near x=-18
-    m.sign(signs_dark, signs_yellow, "ПАР — ОПАСНО", (-18.0, 3.4, 1.93),
-           2.2, 0.45, yaw=0)
+    # T-021: floating plate removed (the model sign is skipped in the level
+    # to keep the triangle budget; no blank panel remains).
 
     m.origin_note = "x -45..45 along X, z -1.75..1.75, y 0..7.2; base y=0"
     m.placement = {"length_m": LEN, "supports_x": list(range(-45, 46, 9)),

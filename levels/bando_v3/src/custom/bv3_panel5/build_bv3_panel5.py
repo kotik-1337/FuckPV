@@ -78,7 +78,46 @@ def build():
             m.box_bounds(seams, x - 0.03, x + 0.03, PLINTH, ROOF_Y,
                          vx - 0.06, vx + 0.06)
 
-    # window grid on long facades: 3 sections x 3 windows per floor
+    # window grid on long facades: 3 sections x 3 windows per floor.
+    # T-021: real panel-building windows - dark glass quad + flat concrete
+    # frame strips (jambs, sill, lintel); 10 tris/window keeps the total
+    # level triangle budget under 100k.
+    def quad_z(part, x0, x1, y0, y1, z, nrm, tile=4.0):
+        if nrm > 0:
+            pts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+        else:
+            pts = [(x1, y0, z), (x0, y0, z), (x0, y1, z), (x1, y1, z)]
+        uvs = [(p[0] / tile, p[1] / tile) for p in pts]
+        m.quad(part, pts, uvs)
+
+    def quad_x(part, x, z0, z1, y0, y1, nrm, tile=4.0):
+        if nrm > 0:
+            pts = [(x, y0, z1), (x, y0, z0), (x, y1, z0), (x, y1, z1)]
+        else:
+            pts = [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)]
+        uvs = [(p[2] / tile, p[1] / tile) for p in pts]
+        m.quad(part, pts, uvs)
+
+    def frame_z(xc, y0, y1, face, sgn):
+        x0, x1 = xc - 0.72, xc + 0.72
+        zg = face + sgn * 0.025
+        zf = face + sgn * 0.06
+        quad_z(windows, x0, x1, y0, y1, zg, sgn)
+        quad_z(frames, x0 - 0.10, x0, y0 - 0.10, y1 + 0.10, zf, sgn)
+        quad_z(frames, x1, x1 + 0.10, y0 - 0.10, y1 + 0.10, zf, sgn)
+        quad_z(frames, x0, x1, y1, y1 + 0.10, zf, sgn)
+        quad_z(frames, x0, x1, y0 - 0.10, y0, zf, sgn)
+
+    def frame_x(xface, y0, y1, zc, sgn):
+        z0, z1 = zc - 0.72, zc + 0.72
+        xg = xface + sgn * 0.025
+        xf = xface + sgn * 0.06
+        quad_x(windows, xg, z0, z1, y0, y1, sgn)
+        quad_x(frames, xf, z0 - 0.10, z0, y0 - 0.10, y1 + 0.10, sgn)
+        quad_x(frames, xf, z1, z1 + 0.10, y0 - 0.10, y1 + 0.10, sgn)
+        quad_x(frames, xf, z0, z1, y1, y1 + 0.10, sgn)
+        quad_x(frames, xf, z0, z1, y0 - 0.10, y0, sgn)
+
     sections = (-10.0, 0.0, 10.0)
     for fi in range(5):
         yb = PLINTH + fi * FLOOR_H
@@ -86,22 +125,12 @@ def build():
             for dx in (-3.1, 0.0, 3.1):
                 if fi == 0 and dx == 0.0:
                     continue  # entrance
-                # south facade
-                m.box_bounds(windows, sc + dx - 0.72, sc + dx + 0.72,
-                             yb + 0.95, yb + 2.35, Z1 - 0.02, Z1 + 0.08)
-                m.box_bounds(frames, sc + dx - 0.82, sc + dx + 0.82,
-                             yb + 0.85, yb + 0.95, Z1 - 0.02, Z1 + 0.14)
-                # north facade
-                m.box_bounds(windows, sc + dx - 0.72, sc + dx + 0.72,
-                             yb + 0.95, yb + 2.35, Z0 - 0.08, Z0 + 0.02)
-                m.box_bounds(frames, sc + dx - 0.82, sc + dx + 0.82,
-                             yb + 0.85, yb + 0.95, Z0 - 0.14, Z0 + 0.02)
+                xc = sc + dx
+                frame_z(xc, yb + 0.95, yb + 2.35, Z1, 1.0)
+                frame_z(xc, yb + 0.95, yb + 2.35, Z0, -1.0)
         # end facade windows (1 per floor)
         for xe, sgn in ((X0, -1.0), (X1, 1.0)):
-            m.box_bounds(windows, xe + sgn * 0.02 - 0.01, xe + sgn * 0.02 + 0.07,
-                         yb + 0.95, yb + 2.35, -0.72, 0.72)
-            m.box_bounds(frames, xe + sgn * 0.0 - 0.03, xe + sgn * 0.0 + 0.12,
-                         yb + 0.85, yb + 0.95, -0.82, 0.82)
+            frame_x(xe, yb + 0.95, yb + 2.35, 0.0, sgn)
 
     # balconies on selected south facade columns (sections -10 and +10)
     for fi in range(1, 5):

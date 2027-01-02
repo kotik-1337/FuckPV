@@ -115,6 +115,46 @@ FLOOR_RECTS = [
     ("gv_concrete", -119.25, -126.25, -84.75, -107.75),  # boiler house
 ]
 
+# T-021: footprints of all ground-standing buildings / large props
+# (world x0, z0, x1, z1, yaw-aligned AABB).  The coarse height-field nodes
+# covering these rectangles are forced to 0 so the terrain never rises into
+# a building plinth / floor (D-17 «утопленное в склоне здание»), and the
+# ground mesh under them is lowered 5 cm below the model floors to avoid
+# coplanar z-fighting (double-floor audit).
+BUILDING_RECTS = [
+    (-20.25, -32.25, 100.25, 40.25),      # CEX No.1
+    (-119.25, -126.25, -84.75, -107.75),  # boiler house
+    (-122.9, -136.9, -117.1, -131.1),     # chimney base
+    (-200.0, 106.25, -170.0, 117.75),     # panel 5 A
+    (-165.0, 106.25, -135.0, 117.75),     # panel 5 B
+    (-195.0, 152.25, -165.0, 163.75),     # panel 5 C (yaw 180)
+    (-134.0, 144.0, -116.0, 156.0),       # panel 9 (yaw 180)
+    (-80.25, 109.75, -43.75, 124.25),     # admin main block
+    (-44.25, 118.25, -28.25, 128.75),     # admin canteen annex
+    (-143.25, 31.75, -116.75, 44.25),     # autopark
+    (-168.05, 82.65, -142.75, 89.15),     # garages row A (yaw 180)
+    (-168.05, 70.45, -142.75, 76.95),     # garages row B
+    (-171.65, 56.85, -169.35, 59.15),     # toilet z06
+    (-140.15, 154.85, -137.85, 157.15),   # toilet z07
+    (178.75, -38.25, 185.25, -33.75),     # fuel depot pump house (GMS)
+    (200.4, -35.6, 203.6, -32.4),         # guard booth
+    (26.75, 82.75, 33.25, 87.25),         # transformer substation TP
+    (129.65, 38.85, 150.35, 49.15),       # storage shed
+    (101.75, 13.75, 114.25, 22.25),       # loading dock
+    (134.75, 94.75, 165.25, 115.25),      # ruins
+    (-170.1, -47.1, -159.2, -42.9),       # water tower base + booth
+    (9.0, 153.0, 19.0, 159.0),            # checkpoint + barrier/bollards
+    (-15.2, 153.9, -6.8, 156.1),          # entrance stele pedestal
+    (-17.4, 162.5, -14.6, 163.5),         # notice board
+    (10.4, 112.6, 13.6, 117.4),           # bus stop (yaw 90)
+    (-193.4, 143.7, -186.6, 148.3),       # greenhouse
+]
+
+# ground under building footprints is lowered 5 cm below the model floors
+LOWER_RECTS = [(x0, z0, x1, z1) for (_m, x0, z0, x1, z1) in FLOOR_RECTS]
+for (_x0, _z0, _x1, _z1) in BUILDING_RECTS:
+    LOWER_RECTS.append((_x0, _z0, _x1, _z1))
+
 
 def _smooth(a: float) -> float:
     """Smooth 1D pseudo-noise in [-1, 1]."""
@@ -421,6 +461,19 @@ def configure(sc) -> None:
             x = FX0 + i * COARSE
             row.append(round(_hill(x, z) * fac_at(x, z), 4))
         hn.append(row)
+    # T-021: zero every coarse node whose 10 m cell can touch a building
+    # footprint, so bilinear interpolation is exactly 0 inside it.  Without
+    # this, terrain in the cell corner nodes rose up to 0.8 m into plinths
+    # and lower floors (D-17).
+    for (x0, z0, x1, z1) in BUILDING_RECTS:
+        i0 = max(0, int(math.floor((x0 - FX0) / COARSE)))
+        i1 = min(NX, int(math.ceil((x1 - FX0) / COARSE)))
+        j0 = max(0, int(math.floor((z0 - FZ0) / COARSE)))
+        j1 = min(NZ, int(math.ceil((z1 - FZ0) / COARSE)))
+        for j in range(j0, j1 + 1):
+            row = hn[j]
+            for i in range(i0, i1 + 1):
+                row[i] = 0.0
     _HN = hn
     _READY = True
 
@@ -621,8 +674,9 @@ def _hpt(x, z):
     h = height(x, z)
     # Keep the ground-floor mesh 5 cm below the building model floors
     # (which top out at y=0 and cover the exact same footprints): no
-    # coplanar z-fighting inside CEX / boiler (T-016 item 2).
-    for (_m, x0, z0, x1, z1) in FLOOR_RECTS:
+    # coplanar z-fighting inside CEX / boiler / every house (T-021 double
+    # floor audit).
+    for (x0, z0, x1, z1) in LOWER_RECTS:
         if x0 + 1e-6 < x < x1 - 1e-6 and z0 + 1e-6 < z < z1 - 1e-6:
             h -= 0.05
             break

@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z; front doors on south (+Z)"
   },
-  "tris": 2552,
+  "tris": 2828,
   "part_count": 17,
   "parts": [
     "walls",
@@ -72,7 +72,7 @@
       "part_id": "metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 372,
+      "triangles": 504,
       "collider_hint": false
     },
     {
@@ -136,7 +136,7 @@
       "part_id": "stairs__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 168,
+      "triangles": 312,
       "collider_hint": false
     },
     {
@@ -320,7 +320,7 @@
     -9.37
   ],
   "aabb_max": [
-    17.5,
+    17.3,
     13.8,
     10.9
   ],
@@ -431,6 +431,84 @@
     },
     {
       "center": [
+        -12.0,
+        10.3,
+        0.0
+      ],
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "note": "roof truss -12"
+    },
+    {
+      "center": [
+        -4.0,
+        10.3,
+        0.0
+      ],
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "note": "roof truss -4"
+    },
+    {
+      "center": [
+        4.0,
+        10.3,
+        0.0
+      ],
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "note": "roof truss 4"
+    },
+    {
+      "center": [
+        12.0,
+        10.3,
+        0.0
+      ],
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "note": "roof truss 12"
+    },
+    {
+      "center": [
+        0.0,
+        11.18,
+        -3.0
+      ],
+      "half_extents": [
+        4.4,
+        0.12,
+        0.14
+      ],
+      "note": "breach edge beam n"
+    },
+    {
+      "center": [
+        0.0,
+        11.18,
+        3.0
+      ],
+      "half_extents": [
+        4.4,
+        0.12,
+        0.14
+      ],
+      "note": "breach edge beam s"
+    },
+    {
+      "center": [
         -9.0,
         2.0,
         -5.0
@@ -454,6 +532,149 @@
         1.5
       ],
       "note": "boiler unit 2"
+    },
+    {
+      "center": [
+        -9.0,
+        9.1,
+        -5.0
+      ],
+      "half_extents": [
+        0.36,
+        4.7,
+        0.36
+      ],
+      "note": "flue pipe -9"
+    },
+    {
+      "center": [
+        9.0,
+        9.1,
+        -5.0
+      ],
+      "half_extents": [
+        0.36,
+        4.7,
+        0.36
+      ],
+      "note": "flue pipe 9"
+    },
+    {
+      "center": [
+        0.0,
+        9.5,
+        -7.5
+      ],
+      "half_extents": [
+        16.5,
+        0.3,
+        0.3
+      ],
+      "note": "horizontal pipe"
+    },
+    {
+      "center": [
+        -15.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket -15"
+    },
+    {
+      "center": [
+        -11.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket -11"
+    },
+    {
+      "center": [
+        -7.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket -7"
+    },
+    {
+      "center": [
+        -3.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket -3"
+    },
+    {
+      "center": [
+        1.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket 1"
+    },
+    {
+      "center": [
+        5.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket 5"
+    },
+    {
+      "center": [
+        9.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket 9"
+    },
+    {
+      "center": [
+        13.0,
+        3.75,
+        -7.75
+      ],
+      "half_extents": [
+        0.07,
+        0.62,
+        0.95
+      ],
+      "note": "gallery bracket 13"
     },
     {
       "center": [

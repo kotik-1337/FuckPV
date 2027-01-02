@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 2255,
+    "input_triangles": 2295,
     "mode": "none",
-    "output_triangles": 2255,
+    "output_triangles": 2295,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -293,12 +293,12 @@
         "max": [
           7.8,
           2.0,
-          1.52
+          1.67
         ],
         "min": [
           6.9,
           1.2,
-          1.45
+          1.6
         ]
       },
       "group": "booth_windows",
@@ -309,7 +309,7 @@
       ],
       "mesh_ref": "mesh://booth_windows__mat_glass_dark.mtmesh",
       "obj": "booth_windows__mat_glass_dark.obj",
-      "sha256": "7fd8b47e1cac4a2ffcbb51a4e4cfe9a4f5221e0ddd2d150e00802de69fe565df",
+      "sha256": "4859ccdb7aa71eb79d40d30fc1b7d1503dfdad1c2be39eabff3c5395056812cc",
       "triangles": 12,
       "vertex_count": 24
     },
@@ -321,8 +321,8 @@
           1.15
         ],
         "min": [
-          -1.91,
-          1.2,
+          -1.7,
+          1.0,
           -1.15
         ]
       },
@@ -334,9 +334,9 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "a80bd59e2373189755352e3c80ee868bcc50b9379ce8d742f9e457c77dc1c526",
-      "triangles": 744,
-      "vertex_count": 1594
+      "sha256": "1a4129ab6aa0570a6e8172317cb309e0743ee038b8a6352a519181a45a6a6a04",
+      "triangles": 900,
+      "vertex_count": 1914
     },
     {
       "aabb": {
@@ -416,14 +416,14 @@
     {
       "aabb": {
         "max": [
-          6.5,
-          17.950001,
-          1.54
+          8.2,
+          2.53,
+          2.03
         ],
         "min": [
-          -1.64,
-          1.75,
-          -0.2
+          -1.2,
+          0.09,
+          -0.5
         ]
       },
       "group": "sign_panels",
@@ -434,21 +434,21 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "d0065f9538766116290ae24fc0755161f81fba21da83970b672e53b54a1b71eb",
-      "triangles": 48,
-      "vertex_count": 96
+      "sha256": "ba4458ec256733200a96f6275ff8887d017fd1b92c2b29e033685b3daff60805",
+      "triangles": 36,
+      "vertex_count": 72
     },
     {
       "aabb": {
         "max": [
-          -1.67,
-          17.816999,
-          1.137198
+          7.844491,
+          2.454,
+          1.66
         ],
         "min": [
-          -1.67,
-          17.382999,
-          0.062802
+          4.36,
+          1.445,
+          -0.383713
         ]
       },
       "group": "signs_white",
@@ -459,21 +459,21 @@
       ],
       "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
       "obj": "signs_white__mat_sign_white.obj",
-      "sha256": "7bcfddbd37efc43420d4097ebd58d4e0247ba4edf81a03d8a42e88bffc139bc6",
-      "triangles": 104,
-      "vertex_count": 192
+      "sha256": "5fdaaf89b3a9b545b3fb76d478b5f8d0e9a044c4c9f242caa68c7a72dd551b2c",
+      "triangles": 441,
+      "vertex_count": 815
     },
     {
       "aabb": {
         "max": [
-          6.245576,
-          12.726906,
-          1.57
+          1.032,
+          0.429403,
+          2.05
         ],
         "min": [
-          -1.376,
-          1.880597,
-          0.77
+          -1.032,
+          0.190597,
+          2.05
         ]
       },
       "group": "signs_yellow",
@@ -484,9 +484,9 @@
       ],
       "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
       "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "4b98d521fa76032377be9276d99235cd3a974e1837fdc34bddc36bfa1e8dab81",
-      "triangles": 723,
-      "vertex_count": 1336
+      "sha256": "d3c78ff9405bd35c3769ed0ed599f037557bf58d40409c1e15faa35e513c222a",
+      "triangles": 282,
+      "vertex_count": 515
     },
     {
       "aabb": {
@@ -543,7 +543,7 @@
   "source": {
     "file": "bv3_watertower.blend",
     "format": ".blend",
-    "sha256": "f11b385d81ed3c07dfef391e966367fc69733b7a1da0a276a94b7c3b567fcbdd"
+    "sha256": "bc5b21c97bfb42bbda9fd9eb14241132bdcfe84125f70959f582980df36c97cd"
   },
   "split_materials": true,
   "textures": [],

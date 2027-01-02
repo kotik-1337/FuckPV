@@ -2599,6 +2599,35 @@
       }
     },
     {
+      "id": "sg_z01_mat_glass_dark",
+      "mesh": "mesh://levels/bando_v3/art/z01__mat_glass_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
+        "tint": [
+          0.62,
+          0.66,
+          0.7,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z01_mat_metal",
       "mesh": "mesh://levels/bando_v3/art/z01__mat_metal__art.mtmesh",
       "material": {
@@ -2918,36 +2947,6 @@
       }
     },
     {
-      "id": "sg_z01_mat_window_lit",
-      "mesh": "mesh://levels/bando_v3/art/z01__mat_window_lit__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
-          1.0
-        ],
-        "emissive": 0.78
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
-      }
-    },
-    {
       "id": "sg_z01_mat_wood_dark",
       "mesh": "mesh://levels/bando_v3/art/z01__mat_wood_dark__art.mtmesh",
       "material": {
@@ -3180,6 +3179,35 @@
       }
     },
     {
+      "id": "sg_z02_mat_glass_dark",
+      "mesh": "mesh://levels/bando_v3/art/z02__mat_glass_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
+        "tint": [
+          0.62,
+          0.66,
+          0.7,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z02_mat_roof_rust",
       "mesh": "mesh://levels/bando_v3/art/z02__mat_roof_rust__art.mtmesh",
       "material": {
@@ -3381,36 +3409,6 @@
         "mode": "flat",
         "cast_shadow": false,
         "receive_shadow": false
-      }
-    },
-    {
-      "id": "sg_z02_mat_window_lit",
-      "mesh": "mesh://levels/bando_v3/art/z02__mat_window_lit__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
-          1.0
-        ],
-        "emissive": 0.78
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
       }
     },
     {
@@ -4170,6 +4168,35 @@
       }
     },
     {
+      "id": "sg_z04_mat_glass_dark",
+      "mesh": "mesh://levels/bando_v3/art/z04__mat_glass_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
+        "tint": [
+          0.62,
+          0.66,
+          0.7,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z04_mat_metal",
       "mesh": "mesh://levels/bando_v3/art/z04__mat_metal__art.mtmesh",
       "material": {
@@ -4489,36 +4516,6 @@
       }
     },
     {
-      "id": "sg_z04_mat_window_lit",
-      "mesh": "mesh://levels/bando_v3/art/z04__mat_window_lit__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
-          1.0
-        ],
-        "emissive": 0.78
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
-      }
-    },
-    {
       "id": "sg_z04_mat_wood_dark",
       "mesh": "mesh://levels/bando_v3/art/z04__mat_wood_dark__art.mtmesh",
       "material": {
@@ -4819,6 +4816,64 @@
           0.0273,
           0.0356,
           0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z05_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z05__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z05_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z05__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -5477,6 +5532,35 @@
       }
     },
     {
+      "id": "sg_z07_mat_glass_dark",
+      "mesh": "mesh://levels/bando_v3/art/z07__mat_glass_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
+        "tint": [
+          0.62,
+          0.66,
+          0.7,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z07_mat_grass_dry",
       "mesh": "mesh://levels/bando_v3/art/z07__mat_grass_dry__art.mtmesh",
       "material": {
@@ -5736,36 +5820,6 @@
         "mode": "flat",
         "cast_shadow": false,
         "receive_shadow": false
-      }
-    },
-    {
-      "id": "sg_z07_mat_window_lit",
-      "mesh": "mesh://levels/bando_v3/art/z07__mat_window_lit__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
-          1.0
-        ],
-        "emissive": 0.78
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
       }
     },
     {
@@ -6214,35 +6268,6 @@
           0.86,
           0.81,
           0.73,
-          1.0
-        ]
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
-      }
-    },
-    {
-      "id": "sg_z08_mat_sign_dark",
-      "mesh": "mesh://levels/bando_v3/art/z08__mat_sign_dark__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_dark",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.0273,
-          0.0356,
-          0.0369,
           1.0
         ]
       },
@@ -8640,35 +8665,6 @@
       }
     },
     {
-      "id": "sg_z13_mat_sign_dark",
-      "mesh": "mesh://levels/bando_v3/art/z13__mat_sign_dark__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_dark",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.0273,
-          0.0356,
-          0.0369,
-          1.0
-        ]
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
-      }
-    },
-    {
       "id": "sg_z13_mat_slate",
       "mesh": "mesh://levels/bando_v3/art/z13__mat_slate__art.mtmesh",
       "material": {
@@ -9260,7 +9256,7 @@
       "transform": {
         "position": [
           -154.4,
-          0.0,
+          0.1774,
           -52.0
         ],
         "rotation": [
@@ -9293,7 +9289,7 @@
       "transform": {
         "position": [
           -161.0,
-          0.0,
+          0.0943,
           -38.5
         ],
         "rotation": [
@@ -9326,7 +9322,7 @@
       "transform": {
         "position": [
           -132.0,
-          0.0,
+          0.3563,
           62.0
         ],
         "rotation": [
@@ -9612,6 +9608,39 @@
       }
     },
     {
+      "id": "p5_a_balcony_rails",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -185.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_a_body",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__body.mtmesh",
       "material": {
@@ -9645,6 +9674,39 @@
       }
     },
     {
+      "id": "p5_a_doors",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rust",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_rust.mttex",
+        "tint": [
+          0.78,
+          0.76,
+          0.72,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -185.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_a_entrance_canopies",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh",
       "material": {
@@ -9655,6 +9717,39 @@
           0.82,
           0.82,
           0.79,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -185.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "p5_a_panel_seams",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_concrete_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
+        "tint": [
+          0.82,
+          0.81,
+          0.78,
           1.0
         ]
       },
@@ -9744,6 +9839,39 @@
       }
     },
     {
+      "id": "p5_a_roof_metal",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -185.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_a_window_frames",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__window_frames.mtmesh",
       "material": {
@@ -9780,16 +9908,15 @@
       "id": "p5_a_windows",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
         "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
+          0.62,
+          0.66,
+          0.7,
           1.0
-        ],
-        "emissive": 0.78
+        ]
       },
       "transform": {
         "position": [
@@ -9821,6 +9948,39 @@
           0.82,
           0.82,
           0.79,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -150.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "p5_b_balcony_rails",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
           1.0
         ]
       },
@@ -9877,6 +10037,39 @@
       }
     },
     {
+      "id": "p5_b_doors",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rust",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_rust.mttex",
+        "tint": [
+          0.78,
+          0.76,
+          0.72,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -150.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_b_entrance_canopies",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh",
       "material": {
@@ -9887,6 +10080,39 @@
           0.82,
           0.82,
           0.79,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -150.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "p5_b_panel_seams",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_concrete_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
+        "tint": [
+          0.82,
+          0.81,
+          0.78,
           1.0
         ]
       },
@@ -9976,6 +10202,39 @@
       }
     },
     {
+      "id": "p5_b_roof_metal",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -150.0,
+          0.0,
+          112.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_b_window_frames",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__window_frames.mtmesh",
       "material": {
@@ -10012,16 +10271,15 @@
       "id": "p5_b_windows",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
         "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
+          0.62,
+          0.66,
+          0.7,
           1.0
-        ],
-        "emissive": 0.78
+        ]
       },
       "transform": {
         "position": [
@@ -10053,6 +10311,39 @@
           0.82,
           0.82,
           0.79,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -180.0,
+          0.0,
+          158.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "p5_c_balcony_rails",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
           1.0
         ]
       },
@@ -10109,6 +10400,39 @@
       }
     },
     {
+      "id": "p5_c_doors",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rust",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_rust.mttex",
+        "tint": [
+          0.78,
+          0.76,
+          0.72,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -180.0,
+          0.0,
+          158.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_c_entrance_canopies",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh",
       "material": {
@@ -10119,6 +10443,39 @@
           0.82,
           0.82,
           0.79,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -180.0,
+          0.0,
+          158.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "p5_c_panel_seams",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_concrete_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
+        "tint": [
+          0.82,
+          0.81,
+          0.78,
           1.0
         ]
       },
@@ -10208,6 +10565,39 @@
       }
     },
     {
+      "id": "p5_c_roof_metal",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -180.0,
+          0.0,
+          158.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "p5_c_window_frames",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__window_frames.mtmesh",
       "material": {
@@ -10244,16 +10634,15 @@
       "id": "p5_c_windows",
       "mesh": "mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_window_lit",
-        "variant": "emissive",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "id": "mat://bv3/mat_glass_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_glass_broken.mttex",
         "tint": [
-          0.5776,
-          0.3231,
-          0.1248,
+          0.62,
+          0.66,
+          0.7,
           1.0
-        ],
-        "emissive": 0.78
+        ]
       },
       "transform": {
         "position": [
@@ -10324,7 +10713,7 @@
       "transform": {
         "position": [
           -171.0,
-          0.0,
+          0.0338,
           147.0
         ],
         "rotation": [
@@ -10428,7 +10817,7 @@
       "transform": {
         "position": [
           125.5,
-          0.0,
+          0.3566,
           99.0
         ],
         "rotation": [
@@ -10461,7 +10850,7 @@
       "transform": {
         "position": [
           176.0,
-          0.0,
+          0.5039,
           124.0
         ],
         "rotation": [
@@ -10494,7 +10883,7 @@
       "transform": {
         "position": [
           138.0,
-          0.0,
+          0.0693,
           88.0
         ],
         "rotation": [
@@ -10527,7 +10916,7 @@
       "transform": {
         "position": [
           137.5,
-          0.0,
+          0.0543,
           88.4
         ],
         "rotation": [
@@ -10560,7 +10949,7 @@
       "transform": {
         "position": [
           144.0,
-          0.0,
+          0.3094,
           122.0
         ],
         "rotation": [
@@ -10593,7 +10982,7 @@
       "transform": {
         "position": [
           122.5,
-          0.0,
+          0.5923,
           116.5
         ],
         "rotation": [
@@ -10631,7 +11020,7 @@
       "transform": {
         "position": [
           169.0,
-          0.0,
+          0.3523,
           130.0
         ],
         "rotation": [
@@ -11423,7 +11812,7 @@
       "transform": {
         "position": [
           187.0,
-          0.0,
+          0.1667,
           -28.5
         ],
         "rotation": [
@@ -11489,7 +11878,7 @@
       "transform": {
         "position": [
           172.0,
-          0.0,
+          0.0495,
           -44.0
         ],
         "rotation": [
@@ -11555,7 +11944,7 @@
       "transform": {
         "position": [
           180.4,
-          0.0,
+          0.0496,
           -45.6
         ],
         "rotation": [
@@ -11588,7 +11977,7 @@
       "transform": {
         "position": [
           188.0,
-          0.0,
+          1.1062,
           -57.0
         ],
         "rotation": [
@@ -11626,7 +12015,7 @@
       "transform": {
         "position": [
           196.0,
-          0.0,
+          0.4787,
           -72.0
         ],
         "rotation": [
@@ -11758,7 +12147,7 @@
       "transform": {
         "position": [
           166.0,
-          0.0,
+          0.1027,
           32.0
         ],
         "rotation": [
@@ -12393,7 +12782,7 @@
       "transform": {
         "position": [
           -84.0,
-          0.0,
+          1.1806,
           44.0
         ],
         "rotation": [
@@ -12459,7 +12848,7 @@
       "transform": {
         "position": [
           16.0,
-          0.0,
+          0.044,
           126.0
         ],
         "rotation": [
@@ -12492,7 +12881,7 @@
       "transform": {
         "position": [
           52.0,
-          0.0,
+          1.557,
           140.0
         ],
         "rotation": [
@@ -12525,7 +12914,7 @@
       "transform": {
         "position": [
           52.5,
-          0.0,
+          1.5367,
           140.4
         ],
         "rotation": [
@@ -12558,7 +12947,7 @@
       "transform": {
         "position": [
           -70.0,
-          0.0,
+          2.2537,
           90.0
         ],
         "rotation": [
@@ -12591,7 +12980,7 @@
       "transform": {
         "position": [
           -76.0,
-          0.0,
+          0.9779,
           66.0
         ],
         "rotation": [
@@ -12657,7 +13046,7 @@
       "transform": {
         "position": [
           56.0,
-          0.0,
+          1.21,
           102.0
         ],
         "rotation": [
@@ -12695,7 +13084,7 @@
       "transform": {
         "position": [
           58.0,
-          0.0,
+          1.1109,
           103.0
         ],
         "rotation": [
@@ -12857,39 +13246,6 @@
           1.0
         ],
         "emissive": 2.3
-      },
-      "transform": {
-        "position": [
-          -200.0,
-          0.0,
-          160.0
-        ],
-        "rotation": [
-          0.0,
-          -0.0,
-          0.0,
-          1.0
-        ]
-      },
-      "static": true,
-      "shadow": "none",
-      "collider": {
-        "type": "none"
-      }
-    },
-    {
-      "id": "tower_0_signs_yellow",
-      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_yellow",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5841,
-          0.3813,
-          0.0612,
-          1.0
-        ]
       },
       "transform": {
         "position": [
@@ -13143,39 +13499,6 @@
       }
     },
     {
-      "id": "tower_1_signs_yellow",
-      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_yellow",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5841,
-          0.3813,
-          0.0612,
-          1.0
-        ]
-      },
-      "transform": {
-        "position": [
-          200.0,
-          0.0,
-          160.0
-        ],
-        "rotation": [
-          0.0,
-          -0.7071068,
-          0.0,
-          0.7071068
-        ]
-      },
-      "static": true,
-      "shadow": "none",
-      "collider": {
-        "type": "none"
-      }
-    },
-    {
       "id": "tower_1_tower_deck",
       "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__tower_deck.mtmesh",
       "material": {
@@ -13408,39 +13731,6 @@
       }
     },
     {
-      "id": "tower_2_signs_yellow",
-      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_yellow",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5841,
-          0.3813,
-          0.0612,
-          1.0
-        ]
-      },
-      "transform": {
-        "position": [
-          200.0,
-          0.0,
-          -160.0
-        ],
-        "rotation": [
-          0.0,
-          -1.0,
-          0.0,
-          0.0
-        ]
-      },
-      "static": true,
-      "shadow": "none",
-      "collider": {
-        "type": "none"
-      }
-    },
-    {
       "id": "tower_2_tower_deck",
       "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__tower_deck.mtmesh",
       "material": {
@@ -13652,39 +13942,6 @@
           1.0
         ],
         "emissive": 2.3
-      },
-      "transform": {
-        "position": [
-          -200.0,
-          0.0,
-          -160.0
-        ],
-        "rotation": [
-          0.0,
-          -0.7071068,
-          0.0,
-          -0.7071068
-        ]
-      },
-      "static": true,
-      "shadow": "none",
-      "collider": {
-        "type": "none"
-      }
-    },
-    {
-      "id": "tower_3_signs_yellow",
-      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_yellow",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.5841,
-          0.3813,
-          0.0612,
-          1.0
-        ]
       },
       "transform": {
         "position": [
@@ -14052,7 +14309,7 @@
       "transform": {
         "position": [
           70.0,
-          0.0,
+          0.2622,
           -124.0
         ],
         "rotation": [
@@ -14085,7 +14342,7 @@
       "transform": {
         "position": [
           -70.0,
-          0.0,
+          0.3581,
           -132.0
         ],
         "rotation": [
@@ -14118,7 +14375,7 @@
       "transform": {
         "position": [
           96.0,
-          0.0,
+          1.1098,
           -116.0
         ],
         "rotation": [
@@ -14184,7 +14441,7 @@
       "transform": {
         "position": [
           -40.0,
-          0.0,
+          0.8546,
           -92.0
         ],
         "rotation": [
@@ -14217,7 +14474,7 @@
       "transform": {
         "position": [
           -48.0,
-          0.0,
+          0.6737,
           -70.0
         ],
         "rotation": [
@@ -14250,7 +14507,7 @@
       "transform": {
         "position": [
           96.0,
-          0.0,
+          0.2557,
           -42.0
         ],
         "rotation": [
@@ -14283,7 +14540,7 @@
       "transform": {
         "position": [
           96.8,
-          0.0,
+          0.3767,
           -42.6
         ],
         "rotation": [
@@ -14316,7 +14573,7 @@
       "transform": {
         "position": [
           66.0,
-          0.0,
+          1.7085,
           -102.0
         ],
         "rotation": [
@@ -14349,7 +14606,7 @@
       "transform": {
         "position": [
           67.0,
-          0.0,
+          1.7401,
           -101.4
         ],
         "rotation": [
@@ -15606,6 +15863,30 @@
       "transform": {
         "position": [
           14.0,
+          2.615,
+          159.025
+        ]
+      },
+      "half_extents": [
+        3.8,
+        0.065,
+        0.375
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "kp_08",
+      "type": "box",
+      "transform": {
+        "position": [
+          14.0,
           3.475,
           156.0
         ]
@@ -15625,7 +15906,7 @@
       ]
     },
     {
-      "id": "kp_08",
+      "id": "kp_09",
       "type": "box",
       "transform": {
         "position": [
@@ -15649,7 +15930,7 @@
       ]
     },
     {
-      "id": "kp_09",
+      "id": "kp_10",
       "type": "box",
       "transform": {
         "position": [
@@ -15673,7 +15954,7 @@
       ]
     },
     {
-      "id": "kp_10",
+      "id": "kp_11",
       "type": "box",
       "transform": {
         "position": [
@@ -16686,7 +16967,7 @@
       "transform": {
         "position": [
           -91.9599,
-          1.5,
+          1.541,
           131.0359
         ]
       },
@@ -16710,7 +16991,7 @@
       "transform": {
         "position": [
           -28.0401,
-          1.5,
+          1.9025,
           132.9641
         ]
       },
@@ -17357,6 +17638,198 @@
       "type": "box",
       "transform": {
         "position": [
+          15.65,
+          20.455,
+          2.3815
+        ]
+      },
+      "half_extents": [
+        0.41,
+        0.725,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_62",
+      "type": "box",
+      "transform": {
+        "position": [
+          15.2,
+          20.53,
+          5.6185
+        ]
+      },
+      "half_extents": [
+        0.36,
+        0.69,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_63",
+      "type": "box",
+      "transform": {
+        "position": [
+          24.35,
+          20.455,
+          2.3815
+        ]
+      },
+      "half_extents": [
+        0.41,
+        0.725,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_64",
+      "type": "box",
+      "transform": {
+        "position": [
+          24.8,
+          20.53,
+          5.6185
+        ]
+      },
+      "half_extents": [
+        0.36,
+        0.69,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_65",
+      "type": "box",
+      "transform": {
+        "position": [
+          65.65,
+          20.455,
+          2.3815
+        ]
+      },
+      "half_extents": [
+        0.41,
+        0.725,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_66",
+      "type": "box",
+      "transform": {
+        "position": [
+          65.2,
+          20.53,
+          5.6185
+        ]
+      },
+      "half_extents": [
+        0.36,
+        0.69,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_67",
+      "type": "box",
+      "transform": {
+        "position": [
+          74.35,
+          20.455,
+          2.3815
+        ]
+      },
+      "half_extents": [
+        0.41,
+        0.725,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_68",
+      "type": "box",
+      "transform": {
+        "position": [
+          74.8,
+          20.53,
+          5.6185
+        ]
+      },
+      "half_extents": [
+        0.36,
+        0.69,
+        0.3785
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "cex_69",
+      "type": "box",
+      "transform": {
+        "position": [
           40.1265,
           9.5,
           -8.0
@@ -17377,7 +17850,7 @@
       ]
     },
     {
-      "id": "cex_62",
+      "id": "cex_70",
       "type": "box",
       "transform": {
         "position": [
@@ -17401,7 +17874,7 @@
       ]
     },
     {
-      "id": "cex_63",
+      "id": "cex_71",
       "type": "box",
       "transform": {
         "position": [
@@ -17425,7 +17898,7 @@
       ]
     },
     {
-      "id": "cex_64",
+      "id": "cex_72",
       "type": "box",
       "transform": {
         "position": [
@@ -17449,7 +17922,7 @@
       ]
     },
     {
-      "id": "cex_65",
+      "id": "cex_73",
       "type": "box",
       "transform": {
         "position": [
@@ -17473,7 +17946,7 @@
       ]
     },
     {
-      "id": "cex_66",
+      "id": "cex_74",
       "type": "box",
       "transform": {
         "position": [
@@ -17497,7 +17970,7 @@
       ]
     },
     {
-      "id": "cex_67",
+      "id": "cex_75",
       "type": "box",
       "transform": {
         "position": [
@@ -17521,7 +17994,7 @@
       ]
     },
     {
-      "id": "cex_68",
+      "id": "cex_76",
       "type": "box",
       "transform": {
         "position": [
@@ -17545,7 +18018,7 @@
       ]
     },
     {
-      "id": "cex_69",
+      "id": "cex_77",
       "type": "box",
       "transform": {
         "position": [
@@ -17569,7 +18042,7 @@
       ]
     },
     {
-      "id": "cex_70",
+      "id": "cex_78",
       "type": "box",
       "transform": {
         "position": [
@@ -17593,7 +18066,7 @@
       ]
     },
     {
-      "id": "cex_71",
+      "id": "cex_79",
       "type": "box",
       "transform": {
         "position": [
@@ -17617,7 +18090,7 @@
       ]
     },
     {
-      "id": "cex_72",
+      "id": "cex_80",
       "type": "box",
       "transform": {
         "position": [
@@ -17641,7 +18114,7 @@
       ]
     },
     {
-      "id": "cex_73",
+      "id": "cex_81",
       "type": "box",
       "transform": {
         "position": [
@@ -17665,7 +18138,7 @@
       ]
     },
     {
-      "id": "cex_74",
+      "id": "cex_82",
       "type": "box",
       "transform": {
         "position": [
@@ -17689,7 +18162,7 @@
       ]
     },
     {
-      "id": "cex_75",
+      "id": "cex_83",
       "type": "box",
       "transform": {
         "position": [
@@ -17713,7 +18186,7 @@
       ]
     },
     {
-      "id": "cex_76",
+      "id": "cex_84",
       "type": "box",
       "transform": {
         "position": [
@@ -17737,7 +18210,7 @@
       ]
     },
     {
-      "id": "cex_77",
+      "id": "cex_85",
       "type": "box",
       "transform": {
         "position": [
@@ -17761,7 +18234,7 @@
       ]
     },
     {
-      "id": "cex_78",
+      "id": "cex_86",
       "type": "box",
       "transform": {
         "position": [
@@ -17785,7 +18258,7 @@
       ]
     },
     {
-      "id": "cex_79",
+      "id": "cex_87",
       "type": "box",
       "transform": {
         "position": [
@@ -18557,13 +19030,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           20.7083,
           1.5833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18581,13 +19054,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           20.125,
           0.75
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18605,13 +19078,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           19.5417,
           -0.0833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18629,13 +19102,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           18.9583,
           -0.9167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18653,13 +19126,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           18.375,
           -1.75
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18677,13 +19150,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           17.7917,
           -2.5833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18701,13 +19174,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           17.2083,
           -3.4167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18725,13 +19198,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           16.625,
           -4.25
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18749,13 +19222,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           16.0417,
           -5.0833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18773,13 +19246,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           15.4583,
           -5.9167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18797,13 +19270,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           14.875,
           -6.75
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18821,13 +19294,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           14.3182,
           -7.5833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3152,
         0.4167
       ],
@@ -18845,13 +19318,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           20.7083,
           6.4167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18869,13 +19342,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           20.125,
           7.25
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18893,13 +19366,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           19.5417,
           8.0833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18917,13 +19390,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           18.9583,
           8.9167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18941,13 +19414,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           18.375,
           9.75
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18965,13 +19438,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           17.7917,
           10.5833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -18989,13 +19462,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           17.2083,
           11.4167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -19013,13 +19486,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           16.625,
           12.25
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -19037,13 +19510,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           16.0417,
           13.0833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -19061,13 +19534,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           15.4583,
           13.9167
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -19085,13 +19558,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           14.875,
           14.75
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3417,
         0.4167
       ],
@@ -19109,13 +19582,13 @@
       "type": "box",
       "transform": {
         "position": [
-          -3.0,
+          40.0,
           14.3182,
           15.5833
         ]
       },
       "half_extents": [
-        17.0,
+        60.0,
         0.3152,
         0.4167
       ],
@@ -19153,582 +19626,6 @@
       ]
     },
     {
-      "id": "cex_roof_1_1_n_0",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          20.7083,
-          1.5833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_1",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          20.125,
-          0.75
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_2",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          19.5417,
-          -0.0833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_3",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          18.9583,
-          -0.9167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_4",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          18.375,
-          -1.75
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_5",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          17.7917,
-          -2.5833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_6",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          17.2083,
-          -3.4167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_7",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          16.625,
-          -4.25
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_8",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          16.0417,
-          -5.0833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_9",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          15.4583,
-          -5.9167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_10",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          14.875,
-          -6.75
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_n_11",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          14.3182,
-          -7.5833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3152,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_0",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          20.7083,
-          6.4167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_1",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          20.125,
-          7.25
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_2",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          19.5417,
-          8.0833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_3",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          18.9583,
-          8.9167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_4",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          18.375,
-          9.75
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_5",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          17.7917,
-          10.5833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_6",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          17.2083,
-          11.4167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_7",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          16.625,
-          12.25
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_8",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          16.0417,
-          13.0833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_9",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          15.4583,
-          13.9167
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_10",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          14.875,
-          14.75
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_1_s_11",
-      "type": "box",
-      "transform": {
-        "position": [
-          45.0,
-          14.3182,
-          15.5833
-        ]
-      },
-      "half_extents": [
-        19.0,
-        0.3152,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
       "id": "cex_mon_cap_1_1",
       "type": "box",
       "transform": {
@@ -19747,582 +19644,6 @@
         "surface": "metal",
         "friction": 0.45,
         "restitution": 0.25
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_0",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          20.7083,
-          1.5833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_1",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          20.125,
-          0.75
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_2",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          19.5417,
-          -0.0833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_3",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          18.9583,
-          -0.9167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_4",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          18.375,
-          -1.75
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_5",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          17.7917,
-          -2.5833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_6",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          17.2083,
-          -3.4167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_7",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          16.625,
-          -4.25
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_8",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          16.0417,
-          -5.0833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_9",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          15.4583,
-          -5.9167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_10",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          14.875,
-          -6.75
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_n_11",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          14.3182,
-          -7.5833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3152,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_0",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          20.7083,
-          6.4167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_1",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          20.125,
-          7.25
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_2",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          19.5417,
-          8.0833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_3",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          18.9583,
-          8.9167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_4",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          18.375,
-          9.75
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_5",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          17.7917,
-          10.5833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_6",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          17.2083,
-          11.4167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_7",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          16.625,
-          12.25
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_8",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          16.0417,
-          13.0833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_9",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          15.4583,
-          13.9167
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_10",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          14.875,
-          14.75
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3417,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_roof_1_2_s_11",
-      "type": "box",
-      "transform": {
-        "position": [
-          88.0,
-          14.3182,
-          15.5833
-        ]
-      },
-      "half_extents": [
-        12.0,
-        0.3152,
-        0.4167
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
       },
       "flags": [
         "solid"
@@ -23021,6 +22342,102 @@
       "type": "box",
       "transform": {
         "position": [
+          -114.0,
+          10.3,
+          -117.0
+        ]
+      },
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_10",
+      "type": "box",
+      "transform": {
+        "position": [
+          -106.0,
+          10.3,
+          -117.0
+        ]
+      },
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_11",
+      "type": "box",
+      "transform": {
+        "position": [
+          -98.0,
+          10.3,
+          -117.0
+        ]
+      },
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_12",
+      "type": "box",
+      "transform": {
+        "position": [
+          -90.0,
+          10.3,
+          -117.0
+        ]
+      },
+      "half_extents": [
+        0.12,
+        0.12,
+        8.2
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_15",
+      "type": "box",
+      "transform": {
+        "position": [
           -111.0,
           2.0,
           -122.0
@@ -23041,7 +22458,7 @@
       ]
     },
     {
-      "id": "boiler_10",
+      "id": "boiler_16",
       "type": "box",
       "transform": {
         "position": [
@@ -23065,7 +22482,79 @@
       ]
     },
     {
-      "id": "boiler_11",
+      "id": "boiler_17",
+      "type": "box",
+      "transform": {
+        "position": [
+          -111.0,
+          7.7,
+          -122.0
+        ]
+      },
+      "half_extents": [
+        0.36,
+        3.3,
+        0.36
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_18",
+      "type": "box",
+      "transform": {
+        "position": [
+          -93.0,
+          7.7,
+          -122.0
+        ]
+      },
+      "half_extents": [
+        0.36,
+        3.3,
+        0.36
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_19",
+      "type": "box",
+      "transform": {
+        "position": [
+          -102.0,
+          9.5,
+          -124.5
+        ]
+      },
+      "half_extents": [
+        16.5,
+        0.3,
+        0.3
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "boiler_28",
       "type": "box",
       "transform": {
         "position": [
@@ -23089,7 +22578,7 @@
       ]
     },
     {
-      "id": "boiler_12",
+      "id": "boiler_29",
       "type": "box",
       "transform": {
         "position": [
@@ -23502,13 +22991,13 @@
       "transform": {
         "position": [
           -168.0,
-          8.2235,
+          8.1735,
           -45.0
         ]
       },
       "half_extents": [
         0.75,
-        7.2235,
+        7.1735,
         0.75
       ],
       "material": {
@@ -23532,7 +23021,7 @@
       },
       "half_extents": [
         1.65,
-        2.55,
+        2.65,
         1.65
       ],
       "material": {
@@ -23569,7 +23058,127 @@
       ]
     },
     {
+      "id": "tower_05",
+      "type": "box",
+      "transform": {
+        "position": [
+          -168.0,
+          13.96,
+          -44.05
+        ]
+      },
+      "half_extents": [
+        1.15,
+        0.08,
+        0.2
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
       "id": "tower_06",
+      "type": "box",
+      "transform": {
+        "position": [
+          -168.0,
+          13.96,
+          -45.95
+        ]
+      },
+      "half_extents": [
+        1.15,
+        0.08,
+        0.2
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "tower_07",
+      "type": "box",
+      "transform": {
+        "position": [
+          -167.05,
+          13.96,
+          -45.0
+        ]
+      },
+      "half_extents": [
+        0.2,
+        0.08,
+        0.75
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "tower_09",
+      "type": "box",
+      "transform": {
+        "position": [
+          -168.86,
+          8.1735,
+          -45.0
+        ]
+      },
+      "half_extents": [
+        0.1,
+        7.1735,
+        0.3
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "tower_10",
+      "type": "box",
+      "transform": {
+        "position": [
+          -169.7115,
+          17.95,
+          -45.0
+        ]
+      },
+      "half_extents": [
+        0.0585,
+        2.55,
+        0.3
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "tower_12",
       "type": "box",
       "transform": {
         "position": [
@@ -23593,7 +23202,7 @@
       ]
     },
     {
-      "id": "tower_08",
+      "id": "tower_14",
       "type": "box",
       "transform": {
         "position": [
@@ -24942,7 +24551,7 @@
       "transform": {
         "position": [
           -176.0017,
-          1.5,
+          1.926,
           47.0538
         ]
       },
@@ -25182,14 +24791,14 @@
       "transform": {
         "position": [
           -130.0,
-          4.25,
+          4.3215,
           86.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -25206,14 +24815,14 @@
       "transform": {
         "position": [
           -130.0,
-          4.25,
+          4.3792,
           56.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3761,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -26790,7 +26399,7 @@
       "transform": {
         "position": [
           -166.0,
-          0.42,
+          0.4764,
           137.5
         ]
       },
@@ -26838,7 +26447,7 @@
       "transform": {
         "position": [
           -178.0,
-          0.42,
+          0.44,
           138.0
         ]
       },
@@ -26862,7 +26471,7 @@
       "transform": {
         "position": [
           -175.9599,
-          1.5,
+          1.5301,
           144.0359
         ]
       },
@@ -27222,14 +26831,14 @@
       "transform": {
         "position": [
           -172.0,
-          4.25,
+          4.3485,
           135.4
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3455,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -27246,14 +26855,14 @@
       "transform": {
         "position": [
           -146.0,
-          4.25,
+          4.3215,
           124.6
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -27270,14 +26879,14 @@
       "transform": {
         "position": [
           -112.0,
-          4.25,
+          4.3215,
           140.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -28542,7 +28151,7 @@
       "transform": {
         "position": [
           125.5,
-          0.66,
+          1.0166,
           99.0
         ]
       },
@@ -28566,7 +28175,7 @@
       "transform": {
         "position": [
           176.1897,
-          1.0,
+          1.5039,
           123.1753
         ]
       },
@@ -28590,7 +28199,7 @@
       "transform": {
         "position": [
           176.0,
-          1.0,
+          1.5039,
           124.0
         ]
       },
@@ -28614,7 +28223,7 @@
       "transform": {
         "position": [
           175.8103,
-          1.0,
+          1.5039,
           124.8247
         ]
       },
@@ -28926,7 +28535,7 @@
       "transform": {
         "position": [
           176.0,
-          2.1,
+          2.5741,
           -60.0
         ]
       },
@@ -28950,7 +28559,7 @@
       "transform": {
         "position": [
           176.0,
-          0.4235,
+          0.8976,
           -60.0
         ]
       },
@@ -29406,7 +29015,7 @@
       "transform": {
         "position": [
           187.0,
-          1.03,
+          1.1967,
           -28.5
         ]
       },
@@ -29454,7 +29063,7 @@
       "transform": {
         "position": [
           172.0,
-          0.405,
+          0.4545,
           -44.0
         ]
       },
@@ -29478,7 +29087,7 @@
       "transform": {
         "position": [
           196.0,
-          1.0,
+          1.4787,
           -72.0
         ]
       },
@@ -29502,14 +29111,14 @@
       "transform": {
         "position": [
           170.0,
-          4.25,
+          4.3215,
           -30.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -29526,14 +29135,14 @@
       "transform": {
         "position": [
           170.0,
-          4.25,
+          4.3215,
           -92.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -29934,7 +29543,7 @@
       "transform": {
         "position": [
           166.0,
-          1.2955,
+          1.3982,
           32.0
         ]
       },
@@ -29958,13 +29567,13 @@
       "transform": {
         "position": [
           166.0,
-          3.8955,
+          3.9439,
           32.0
         ]
       },
       "half_extents": [
         3.064,
-        1.2955,
+        1.2472,
         1.22
       ],
       "material": {
@@ -30150,14 +29759,14 @@
       "transform": {
         "position": [
           118.0,
-          4.25,
+          4.3215,
           14.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -30174,14 +29783,14 @@
       "transform": {
         "position": [
           166.0,
-          4.25,
+          4.7105,
           52.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.39,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31230,7 +30839,7 @@
       "transform": {
         "position": [
           16.0,
-          0.66,
+          0.704,
           126.0
         ]
       },
@@ -31254,14 +30863,14 @@
       "transform": {
         "position": [
           9.4,
-          4.25,
+          4.3883,
           148.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3853,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31278,14 +30887,14 @@
       "transform": {
         "position": [
           9.4,
-          4.25,
+          4.3215,
           120.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31302,14 +30911,14 @@
       "transform": {
         "position": [
           9.4,
-          4.25,
+          4.4221,
           92.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.39,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31326,14 +30935,14 @@
       "transform": {
         "position": [
           9.4,
-          4.25,
+          4.3595,
           66.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3565,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31350,14 +30959,14 @@
       "transform": {
         "position": [
           -9.4,
-          4.25,
+          4.4391,
           104.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.39,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -31374,14 +30983,14 @@
       "transform": {
         "position": [
           34.0,
-          4.25,
+          4.3215,
           88.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3185,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -32142,7 +31751,7 @@
       "transform": {
         "position": [
           -89.8288,
-          2.75,
+          3.0926,
           -103.8589
         ]
       },
@@ -32166,7 +31775,7 @@
       "transform": {
         "position": [
           -92.2069,
-          2.75,
+          3.0926,
           -101.2908
         ]
       },
@@ -32190,7 +31799,7 @@
       "transform": {
         "position": [
           -90.0748,
-          5.5615,
+          5.9041,
           -103.702
         ]
       },
@@ -32214,7 +31823,7 @@
       "transform": {
         "position": [
           -90.6699,
-          5.46,
+          5.8026,
           -102.9506
         ]
       },
@@ -32238,7 +31847,7 @@
       "transform": {
         "position": [
           -91.3657,
-          5.46,
+          5.8026,
           -102.1992
         ]
       },
@@ -32262,7 +31871,7 @@
       "transform": {
         "position": [
           -91.9609,
-          5.5615,
+          5.9041,
           -101.4478
         ]
       },
@@ -32286,7 +31895,7 @@
       "transform": {
         "position": [
           -83.2253,
-          2.75,
+          3.0926,
           -97.7439
         ]
       },
@@ -32310,7 +31919,7 @@
       "transform": {
         "position": [
           -85.6033,
-          2.75,
+          3.0926,
           -95.1759
         ]
       },
@@ -32334,7 +31943,7 @@
       "transform": {
         "position": [
           -83.4712,
-          5.5615,
+          5.9041,
           -97.587
         ]
       },
@@ -32358,7 +31967,7 @@
       "transform": {
         "position": [
           -84.0664,
-          5.46,
+          5.8026,
           -96.8356
         ]
       },
@@ -32382,7 +31991,7 @@
       "transform": {
         "position": [
           -84.7622,
-          5.46,
+          5.8026,
           -96.0842
         ]
       },
@@ -32406,7 +32015,7 @@
       "transform": {
         "position": [
           -85.3573,
-          5.5615,
+          5.9041,
           -95.3328
         ]
       },
@@ -32430,7 +32039,7 @@
       "transform": {
         "position": [
           -76.6217,
-          2.75,
+          3.0926,
           -91.6289
         ]
       },
@@ -32454,7 +32063,7 @@
       "transform": {
         "position": [
           -78.9997,
-          2.75,
+          3.0926,
           -89.0609
         ]
       },
@@ -32478,7 +32087,7 @@
       "transform": {
         "position": [
           -76.8677,
-          5.5615,
+          5.9041,
           -91.472
         ]
       },
@@ -32502,7 +32111,7 @@
       "transform": {
         "position": [
           -77.4628,
-          5.46,
+          5.8026,
           -90.7206
         ]
       },
@@ -32526,7 +32135,7 @@
       "transform": {
         "position": [
           -78.1586,
-          5.46,
+          5.8026,
           -89.9692
         ]
       },
@@ -32550,7 +32159,7 @@
       "transform": {
         "position": [
           -78.7537,
-          5.5615,
+          5.9041,
           -89.2178
         ]
       },
@@ -32574,7 +32183,7 @@
       "transform": {
         "position": [
           -70.0181,
-          2.75,
+          3.0926,
           -85.514
         ]
       },
@@ -32598,7 +32207,7 @@
       "transform": {
         "position": [
           -72.3962,
-          2.75,
+          3.0926,
           -82.9459
         ]
       },
@@ -32622,7 +32231,7 @@
       "transform": {
         "position": [
           -70.2641,
-          5.5615,
+          5.9041,
           -85.357
         ]
       },
@@ -32646,7 +32255,7 @@
       "transform": {
         "position": [
           -70.8592,
-          5.46,
+          5.8026,
           -84.6056
         ]
       },
@@ -32670,7 +32279,7 @@
       "transform": {
         "position": [
           -71.555,
-          5.46,
+          5.8026,
           -83.8542
         ]
       },
@@ -32694,7 +32303,7 @@
       "transform": {
         "position": [
           -72.1502,
-          5.5615,
+          5.9041,
           -83.1028
         ]
       },
@@ -32718,7 +32327,7 @@
       "transform": {
         "position": [
           -63.4145,
-          2.75,
+          3.0926,
           -79.399
         ]
       },
@@ -32742,7 +32351,7 @@
       "transform": {
         "position": [
           -65.7926,
-          2.75,
+          3.0926,
           -76.8309
         ]
       },
@@ -32766,7 +32375,7 @@
       "transform": {
         "position": [
           -63.6605,
-          5.5615,
+          5.9041,
           -79.2421
         ]
       },
@@ -32790,7 +32399,7 @@
       "transform": {
         "position": [
           -64.2557,
-          5.46,
+          5.8026,
           -78.4907
         ]
       },
@@ -32814,7 +32423,7 @@
       "transform": {
         "position": [
           -64.9515,
-          5.46,
+          5.8026,
           -77.7393
         ]
       },
@@ -32838,7 +32447,7 @@
       "transform": {
         "position": [
           -65.5466,
-          5.5615,
+          5.9041,
           -76.9879
         ]
       },
@@ -32862,7 +32471,7 @@
       "transform": {
         "position": [
           -56.811,
-          2.75,
+          3.0926,
           -73.284
         ]
       },
@@ -32886,7 +32495,7 @@
       "transform": {
         "position": [
           -59.189,
-          2.75,
+          3.0926,
           -70.716
         ]
       },
@@ -32910,7 +32519,7 @@
       "transform": {
         "position": [
           -57.057,
-          5.5615,
+          5.9041,
           -73.1271
         ]
       },
@@ -32934,7 +32543,7 @@
       "transform": {
         "position": [
           -57.6521,
-          5.46,
+          5.8026,
           -72.3757
         ]
       },
@@ -32958,7 +32567,7 @@
       "transform": {
         "position": [
           -58.3479,
-          5.46,
+          5.8026,
           -71.6243
         ]
       },
@@ -32982,7 +32591,7 @@
       "transform": {
         "position": [
           -58.943,
-          5.5615,
+          5.9041,
           -70.8729
         ]
       },
@@ -33006,7 +32615,7 @@
       "transform": {
         "position": [
           -50.2074,
-          2.75,
+          3.0926,
           -67.1691
         ]
       },
@@ -33030,7 +32639,7 @@
       "transform": {
         "position": [
           -52.5855,
-          2.75,
+          3.0926,
           -64.601
         ]
       },
@@ -33054,7 +32663,7 @@
       "transform": {
         "position": [
           -50.4534,
-          5.5615,
+          5.9041,
           -67.0121
         ]
       },
@@ -33078,7 +32687,7 @@
       "transform": {
         "position": [
           -51.0485,
-          5.46,
+          5.8026,
           -66.2607
         ]
       },
@@ -33102,7 +32711,7 @@
       "transform": {
         "position": [
           -51.7443,
-          5.46,
+          5.8026,
           -65.5093
         ]
       },
@@ -33126,7 +32735,7 @@
       "transform": {
         "position": [
           -52.3395,
-          5.5615,
+          5.9041,
           -64.7579
         ]
       },
@@ -33150,7 +32759,7 @@
       "transform": {
         "position": [
           -43.6038,
-          2.75,
+          3.0926,
           -61.0541
         ]
       },
@@ -33174,7 +32783,7 @@
       "transform": {
         "position": [
           -45.9819,
-          2.75,
+          3.0926,
           -58.486
         ]
       },
@@ -33198,7 +32807,7 @@
       "transform": {
         "position": [
           -43.8498,
-          5.5615,
+          5.9041,
           -60.8972
         ]
       },
@@ -33222,7 +32831,7 @@
       "transform": {
         "position": [
           -44.445,
-          5.46,
+          5.8026,
           -60.1458
         ]
       },
@@ -33246,7 +32855,7 @@
       "transform": {
         "position": [
           -45.1408,
-          5.46,
+          5.8026,
           -59.3944
         ]
       },
@@ -33270,7 +32879,7 @@
       "transform": {
         "position": [
           -45.7359,
-          5.5615,
+          5.9041,
           -58.643
         ]
       },
@@ -33294,7 +32903,7 @@
       "transform": {
         "position": [
           -37.0003,
-          2.75,
+          3.0926,
           -54.9391
         ]
       },
@@ -33318,7 +32927,7 @@
       "transform": {
         "position": [
           -39.3783,
-          2.75,
+          3.0926,
           -52.3711
         ]
       },
@@ -33342,7 +32951,7 @@
       "transform": {
         "position": [
           -37.2463,
-          5.5615,
+          5.9041,
           -54.7822
         ]
       },
@@ -33366,7 +32975,7 @@
       "transform": {
         "position": [
           -37.8414,
-          5.46,
+          5.8026,
           -54.0308
         ]
       },
@@ -33390,7 +32999,7 @@
       "transform": {
         "position": [
           -38.5372,
-          5.46,
+          5.8026,
           -53.2794
         ]
       },
@@ -33414,7 +33023,7 @@
       "transform": {
         "position": [
           -39.1323,
-          5.5615,
+          5.9041,
           -52.528
         ]
       },
@@ -33438,7 +33047,7 @@
       "transform": {
         "position": [
           -30.3967,
-          2.75,
+          3.0926,
           -48.8241
         ]
       },
@@ -33462,7 +33071,7 @@
       "transform": {
         "position": [
           -32.7747,
-          2.75,
+          3.0926,
           -46.2561
         ]
       },
@@ -33486,7 +33095,7 @@
       "transform": {
         "position": [
           -30.6427,
-          5.5615,
+          5.9041,
           -48.6672
         ]
       },
@@ -33510,7 +33119,7 @@
       "transform": {
         "position": [
           -31.2378,
-          5.46,
+          5.8026,
           -47.9158
         ]
       },
@@ -33534,7 +33143,7 @@
       "transform": {
         "position": [
           -31.9336,
-          5.46,
+          5.8026,
           -47.1644
         ]
       },
@@ -33558,7 +33167,7 @@
       "transform": {
         "position": [
           -32.5288,
-          5.5615,
+          5.9041,
           -46.413
         ]
       },
@@ -33582,7 +33191,7 @@
       "transform": {
         "position": [
           -23.7931,
-          2.75,
+          3.0926,
           -42.7092
         ]
       },
@@ -33606,7 +33215,7 @@
       "transform": {
         "position": [
           -26.1712,
-          2.75,
+          3.0926,
           -40.1411
         ]
       },
@@ -33630,7 +33239,7 @@
       "transform": {
         "position": [
           -24.0391,
-          5.5615,
+          5.9041,
           -42.5522
         ]
       },
@@ -33654,7 +33263,7 @@
       "transform": {
         "position": [
           -24.6343,
-          5.46,
+          5.8026,
           -41.8008
         ]
       },
@@ -33678,7 +33287,7 @@
       "transform": {
         "position": [
           -25.3301,
-          5.46,
+          5.8026,
           -41.0494
         ]
       },
@@ -33702,7 +33311,7 @@
       "transform": {
         "position": [
           -25.9252,
-          5.5615,
+          5.9041,
           -40.298
         ]
       },
@@ -33918,7 +33527,7 @@
       "transform": {
         "position": [
           70.0,
-          1.0,
+          1.2622,
           -124.0
         ]
       },
@@ -33942,7 +33551,7 @@
       "transform": {
         "position": [
           -71.6852,
-          0.465,
+          0.8231,
           -132.4099
         ]
       },
@@ -33966,7 +33575,7 @@
       "transform": {
         "position": [
           -70.8426,
-          0.465,
+          0.8231,
           -132.2258
         ]
       },
@@ -33990,7 +33599,7 @@
       "transform": {
         "position": [
           -70.0,
-          0.465,
+          0.8231,
           -132.0
         ]
       },
@@ -34014,7 +33623,7 @@
       "transform": {
         "position": [
           -69.1574,
-          0.465,
+          0.8231,
           -131.7742
         ]
       },
@@ -34038,7 +33647,7 @@
       "transform": {
         "position": [
           -68.3148,
-          0.465,
+          0.8231,
           -131.5901
         ]
       },
@@ -34062,7 +33671,7 @@
       "transform": {
         "position": [
           95.5901,
-          0.465,
+          1.5748,
           -117.6852
         ]
       },
@@ -34086,7 +33695,7 @@
       "transform": {
         "position": [
           95.7742,
-          0.465,
+          1.5748,
           -116.8426
         ]
       },
@@ -34110,7 +33719,7 @@
       "transform": {
         "position": [
           96.0,
-          0.465,
+          1.5748,
           -116.0
         ]
       },
@@ -34134,7 +33743,7 @@
       "transform": {
         "position": [
           96.2258,
-          0.465,
+          1.5748,
           -115.1574
         ]
       },
@@ -34158,7 +33767,7 @@
       "transform": {
         "position": [
           96.4099,
-          0.465,
+          1.5748,
           -114.3148
         ]
       },
@@ -34374,14 +33983,14 @@
       "transform": {
         "position": [
           44.0,
-          4.25,
+          4.6518,
           -108.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.39,
+        0.24
       ],
       "material": {
         "surface": "metal",
@@ -34398,14 +34007,14 @@
       "transform": {
         "position": [
           36.0,
-          4.25,
+          4.3533,
           -54.0
         ]
       },
       "half_extents": [
-        0.2,
-        4.25,
-        0.2
+        0.24,
+        4.3503,
+        0.24
       ],
       "material": {
         "surface": "metal",

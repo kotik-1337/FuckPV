@@ -76,24 +76,52 @@ def build():
             m.box_bounds(seams, x + sgn * 0.02 - 0.03, x + sgn * 0.02 + 0.03,
                          PLINTH, ROOF_Y, vz - 0.05, vz + 0.05)
 
-    # windows: south/north 4 columns, floors 0..8 (ground centre skipped)
+    # windows: south/north 4 columns, floors 0..8 (ground centre skipped).
+    # T-021: dark glass quad + flat concrete frame strips (jambs/sill/
+    # lintel), 10 tris per window.
+    def quad_z(part, x0, x1, y0, y1, z, nrm, tile=4.0):
+        if nrm > 0:
+            pts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+        else:
+            pts = [(x1, y0, z), (x0, y0, z), (x0, y1, z), (x1, y1, z)]
+        m.quad(part, pts, [(p[0] / tile, p[1] / tile) for p in pts])
+
+    def quad_x(part, x, z0, z1, y0, y1, nrm, tile=4.0):
+        if nrm > 0:
+            pts = [(x, y0, z1), (x, y0, z0), (x, y1, z0), (x, y1, z1)]
+        else:
+            pts = [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)]
+        m.quad(part, pts, [(p[2] / tile, p[1] / tile) for p in pts])
+
+    def frame_z(xc, y0, y1, face, sgn):
+        x0, x1 = xc - 0.68, xc + 0.68
+        zg, zf = face + sgn * 0.025, face + sgn * 0.06
+        quad_z(windows, x0, x1, y0, y1, zg, sgn)
+        quad_z(frames, x0 - 0.10, x0, y0 - 0.10, y1 + 0.10, zf, sgn)
+        quad_z(frames, x1, x1 + 0.10, y0 - 0.10, y1 + 0.10, zf, sgn)
+        quad_z(frames, x0, x1, y1, y1 + 0.10, zf, sgn)
+        quad_z(frames, x0, x1, y0 - 0.10, y0, zf, sgn)
+
+    def frame_x(xface, y0, y1, zc, sgn):
+        z0, z1 = zc - 0.68, zc + 0.68
+        xg, xf = xface + sgn * 0.025, xface + sgn * 0.06
+        quad_x(windows, xg, z0, z1, y0, y1, sgn)
+        quad_x(frames, xf, z0 - 0.10, z0, y0 - 0.10, y1 + 0.10, sgn)
+        quad_x(frames, xf, z1, z1 + 0.10, y0 - 0.10, y1 + 0.10, sgn)
+        quad_x(frames, xf, z0, z1, y1, y1 + 0.10, sgn)
+        quad_x(frames, xf, z0, z1, y0 - 0.10, y0, sgn)
+
     xs = (-6.4, -2.2, 2.2, 6.4)
     for fi in range(9):
         yb = PLINTH + fi * FLOOR_H
         for xi, xc in enumerate(xs):
             if fi == 0 and xi in (1, 2):
                 continue
-            for z, sgn in ((Z1, 1.0), (Z0, -1.0)):
-                m.box_bounds(windows, xc - 0.68, xc + 0.68, yb + 0.95,
-                             yb + 2.35, z - 0.02 * sgn, z + 0.08 * sgn)
-                m.box_bounds(frames, xc - 0.78, xc + 0.78, yb + 0.85,
-                             yb + 0.95, z - 0.02 * sgn, z + 0.14 * sgn)
+            frame_z(xc, yb + 0.95, yb + 2.35, Z1, 1.0)
+            frame_z(xc, yb + 0.95, yb + 2.35, Z0, -1.0)
         # end windows
         for xe, sgn in ((X0, -1.0), (X1, 1.0)):
-            m.box_bounds(windows, xe + sgn * 0.02 - 0.03, xe + sgn * 0.02 + 0.08,
-                         yb + 0.95, yb + 2.35, -0.68, 0.68)
-            m.box_bounds(frames, xe + sgn * 0.0 - 0.02, xe + sgn * 0.0 + 0.14,
-                         yb + 0.85, yb + 0.95, -0.78, 0.78)
+            frame_x(xe, yb + 0.95, yb + 2.35, 0.0, sgn)
 
     # balconies on south facade at x=-2.2 / 2.2 columns (floors 1..8)
     for fi in range(1, 9):

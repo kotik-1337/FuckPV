@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "x -45..45 along X, z -1.75..1.75, y 0..7.2; base y=0"
   },
-  "tris": 2453,
-  "part_count": 11,
+  "tris": 2292,
+  "part_count": 9,
   "parts": [
     "supports",
     "footings",
@@ -24,9 +24,7 @@
     "pipe_600",
     "flanges_valves",
     "platform",
-    "ladder",
-    "sign_panels",
-    "signs_yellow"
+    "ladder"
   ],
   "part_info": [
     {
@@ -99,22 +97,6 @@
       "material": "mat_metal",
       "material_key": "mat_metal",
       "triangles": 192,
-      "collider_hint": false
-    },
-    {
-      "group": "sign_panels",
-      "part_id": "sign_panels__mat_sign_dark",
-      "material": "mat_sign_dark",
-      "material_key": "mat_sign_dark",
-      "triangles": 12,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_yellow",
-      "part_id": "signs_yellow__mat_sign_yellow",
-      "material": "mat_sign_yellow",
-      "material_key": "mat_sign_yellow",
-      "triangles": 149,
       "collider_hint": false
     }
   ],

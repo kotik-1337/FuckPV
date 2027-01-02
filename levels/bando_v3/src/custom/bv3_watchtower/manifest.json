@@ -314,13 +314,13 @@
       "aabb": {
         "max": [
           1.0,
-          2.61,
-          -1.94
+          17.110001,
+          1.63
         ],
         "min": [
           -1.0,
-          2.19,
-          -2.0
+          16.690001,
+          1.59
         ]
       },
       "group": "sign_panels",
@@ -331,7 +331,7 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "9250957165e3ede67c1509607672c07a342290d0f0a905814739379d0c2f1d9c",
+      "sha256": "3f8d556b474477c984ea69a955e36bc9f8e38ddfef8c4700a6b91facfd32ab2a",
       "triangles": 12,
       "vertex_count": 24
     },
@@ -339,13 +339,13 @@
       "aabb": {
         "max": [
           0.86,
-          2.499502,
-          -2.03
+          16.999502,
+          1.65
         ],
         "min": [
           -0.86,
-          2.300498,
-          -2.03
+          16.800497,
+          1.65
         ]
       },
       "group": "signs_yellow",
@@ -356,9 +356,9 @@
       ],
       "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
       "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "2c65467dcf9d166b90c8433e556ef86f574b1cd7f1817d8b80775b9e3f660958",
+      "sha256": "87085c0e12d9c738a1070364dc5d1ad4bbfdb3a884c3bc83d9ab298c0c0cd958",
       "triangles": 282,
-      "vertex_count": 558
+      "vertex_count": 540
     },
     {
       "aabb": {
@@ -415,7 +415,7 @@
   "source": {
     "file": "bv3_watchtower.blend",
     "format": ".blend",
-    "sha256": "978b635a3cb6f8296ad38759758cf215ce5e672717ba929f66a98091763f8cf0"
+    "sha256": "0ff95847aa03b5186c0dccc61509ca70e51c3b3b191cd38f6789b16589bae7fa"
   },
   "split_materials": true,
   "textures": [],

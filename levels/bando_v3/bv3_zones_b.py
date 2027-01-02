@@ -17,13 +17,15 @@ from bv3_zones import (sign_at, puddle, crack_decal, ground_decal)
 def build_z08(sc: Scene):
     g = sc.g
     sc.merge_model("z08", "bv3_ruins", (150.0, 0.0, 105.0), yaw=0.0,
-                   skip_groups=("signs_white", "signs_yellow"),
+                   skip_groups=("signs_white", "signs_yellow",
+                                "sign_panels"),
                    surface="brick", prefix="ruins")
-    # atlas plates on the ruin walls (world footprint x[134.8,165.2] z[94.8,115.2])
-    sign_at(sc, 24, 157.5, 2.6, 115.28, 2.4, 1.2, "+z")          # ОПАСНАЯ ЗОНА
-    sign_at(sc, 23, 143.0, 2.6, 115.28, 2.4, 1.2, "+z")          # ПРОХОД ЗАПРЕЩЁН
-    sign_at(sc, 15, 134.72, 2.5, 104.0, 2.4, 1.2, "-x")          # БЕТОННЫЕ ИЗДЕЛИЯ
-    sign_at(sc, 8, 158.0, 2.4, 94.72, 2.2, 1.1, "-z")            # НЕ ВЛЕЗАЙ
+    # T-021: atlas plates on the ruin walls (model sign meshes/blank panels
+    # skipped - keeps the 100k triangle budget and removes empty dark plates)
+    sign_at(sc, 24, 157.5, 2.6, 115.28, 2.4, 1.2, "+z")
+    sign_at(sc, 23, 143.0, 2.6, 115.28, 2.4, 1.2, "+z")
+    sign_at(sc, 15, 134.72, 2.5, 104.0, 2.4, 1.2, "-x")
+    sign_at(sc, 8, 158.0, 2.4, 94.72, 2.2, 1.1, "-z")
     # T-019: floating plate at (168.4, 118.0) removed (no building there).
     # debris field
     for i, (x, z, yw) in enumerate((
@@ -99,7 +101,6 @@ def build_z09(sc: Scene):
     sc.merge_model("z09", "bv3_gms", (182.0, 0.0, -36.0), yaw=0.0,
                    surface="brick", prefix="gms")
     sc.merge_model("z09", "bv3_guard_booth", (202.0, 0.0, -34.0), yaw=0.0,
-                   skip_groups=("signs_white",),
                    surface="wood", prefix="guard")
     # rail track (rails + sleepers) along z at x=176
     for sx in (-0.72, 0.72):
@@ -127,8 +128,7 @@ def build_z09(sc: Scene):
     # attached, no duplicates); removed the floating plates at x=196
     # («СКЛАД ГОРЮЧЕГО») and x=186 z=-51.95 («ГСМ»), and the backwards
     # guard-booth plate embedded in its wall (was mirrored, D-02).
-    # guard booth south wall outer face z=-32.41: one plate above the window
-    sign_at(sc, 7, 202.0, 2.36, -32.345, 2.0, 0.38, "+z")         # ПОСТОРОННИМ
+    # T-021: guard booth signs are attached model meshes (no atlas overlay).
     # east perimeter fence inner face x=209.97
     sign_at(sc, 12, 209.905, 3.2, -28.0, 2.4, 1.2, "-x")          # РЕЖИМНЫЙ ОБЪЕКТ
     # props
@@ -368,7 +368,7 @@ def build_z11(sc: Scene):
 def build_z12(sc: Scene):
     from bv3_art import steppe_height
     g = sc.g
-    tower_skip = ("sign_panels",)
+    tower_skip = ("sign_panels", "signs_yellow")
     for i, (tx, tz, yw) in enumerate(((-200.0, 160.0, 0.0),
                                       (200.0, 160.0, 90.0),
                                       (200.0, -160.0, 180.0),
@@ -446,8 +446,8 @@ def build_z13(sc: Scene):
                 surface="metal", prio=2)
     # pipe rack from the boiler towards CEX No.1 (diagonal)
     sc.merge_model("z13", "bv3_pipe_rack", (-58.0, 0.0, -72.0), yaw=42.8,
-                   skip_groups=("signs_yellow",), surface="concrete",
-                   prefix="piperack")
+                   skip_groups=("sign_panels", "signs_yellow"),
+                   surface="concrete", prefix="piperack")
     # coal heaps and narrow-gauge track with mine carts
     for i, (mx, mz, r, h) in enumerate(((-14.0, -124.0, 6.0, 1.8),
                                         (0.0, -132.0, 4.2, 1.25),

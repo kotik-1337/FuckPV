@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "main block centred x -18..18, z -7..7; canteen annex attached east x 18..34, z 1.5..11.5"
   },
-  "tris": 3058,
+  "tris": 2730,
   "part_count": 21,
   "parts": [
     "walls",
@@ -108,7 +108,7 @@
       "part_id": "windows__mat_glass_dark",
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
-      "triangles": 888,
+      "triangles": 188,
       "collider_hint": false
     },
     {
@@ -116,7 +116,7 @@
       "part_id": "window_frames__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 132,
+      "triangles": 504,
       "collider_hint": false
     },
     {
@@ -343,7 +343,7 @@
   "aabb_min": [
     -18.38,
     -0.15,
-    -7.37
+    -7.38
   ],
   "aabb_max": [
     34.34,

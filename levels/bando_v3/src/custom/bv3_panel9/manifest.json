@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 3745,
+    "input_triangles": 2541,
     "mode": "none",
-    "output_triangles": 3745,
+    "output_triangles": 2541,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -502,14 +502,14 @@
     {
       "aabb": {
         "max": [
-          9.14,
-          23.35,
-          6.14
+          9.06,
+          24.85,
+          6.06
         ],
         "min": [
-          -9.02,
+          -9.06,
           1.65,
-          -6.14
+          -6.06
         ]
       },
       "group": "window_frames",
@@ -520,21 +520,21 @@
       ],
       "mesh_ref": "mesh://window_frames__mat_concrete_light.mtmesh",
       "obj": "window_frames__mat_concrete_light.obj",
-      "sha256": "460c00ac17a10e2bde114827a6eb5cfd4f462087a80a6b5cbc2e5d7fd67f3caa",
-      "triangles": 1032,
-      "vertex_count": 2064
+      "sha256": "562a052ce49d7db42601aac77ffe5440aacaade7c4096a1453cc3a90d8684ba2",
+      "triangles": 688,
+      "vertex_count": 1032
     },
     {
       "aabb": {
         "max": [
-          9.1,
+          9.025,
           24.75,
-          6.08
+          6.025
         ],
         "min": [
-          -9.05,
+          -9.025,
           1.75,
-          -6.08
+          -6.025
         ]
       },
       "group": "windows",
@@ -545,16 +545,16 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "3eccf0d3a0b1f1e49c250cfccb487529c3203ade1b0596347d84a69f69a63deb",
-      "triangles": 1032,
-      "vertex_count": 2064
+      "sha256": "ac4706b858c465b08eda4ee57c92366fc15648eaec6f9473f97bd0f104dc4ac6",
+      "triangles": 172,
+      "vertex_count": 344
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_panel9.blend",
     "format": ".blend",
-    "sha256": "a5cfbb736d211ee029ca8d681556f19c372a197f4cd9a085fee46f8dddefab70"
+    "sha256": "7078e612d112fe54ffa1e4d2c900a9e120e91c00ee90b958e3727bc292de03a4"
   },
   "split_materials": true,
   "textures": [],

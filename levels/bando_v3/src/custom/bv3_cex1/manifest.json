@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 12090,
+    "input_triangles": 12618,
     "mode": "none",
-    "output_triangles": 12090,
+    "output_triangles": 12618,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -804,9 +804,9 @@
       ],
       "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
       "obj": "roof__mat_roof_rust.obj",
-      "sha256": "1b4a8d95dccb4b84e99ef6cfaff645a3e24802eb8bf255cefbcb10528baa97be",
-      "triangles": 120,
-      "vertex_count": 244
+      "sha256": "396036ecdbf8dca480015e6d7f2508df16b97e16fd361b32f2de54b2d5981b9c",
+      "triangles": 168,
+      "vertex_count": 286
     },
     {
       "aabb": {
@@ -836,14 +836,14 @@
     {
       "aabb": {
         "max": [
-          36.506817,
-          21.2033,
-          2.06418
+          35.088066,
+          21.123274,
+          2.070698
         ],
         "min": [
-          -26.409912,
-          19.802181,
-          -2.069184
+          -25.088066,
+          19.788645,
+          -2.072726
         ]
       },
       "group": "roof_debris",
@@ -854,9 +854,9 @@
       ],
       "mesh_ref": "mesh://roof_debris__mat_metal.mtmesh",
       "obj": "roof_debris__mat_metal.obj",
-      "sha256": "9695e581fe8d8258756f21667d3739d9c3d228024889eb95e0d9bb2300398f6b",
-      "triangles": 144,
-      "vertex_count": 396
+      "sha256": "d1cbbd425dc44748b50a290ea0926082108a12c6b8ae274b66686e1b5604e914",
+      "triangles": 96,
+      "vertex_count": 286
     },
     {
       "aabb": {
@@ -867,7 +867,7 @@
         ],
         "min": [
           -60.07,
-          20.92,
+          20.9,
           -25.959999
         ]
       },
@@ -879,9 +879,9 @@
       ],
       "mesh_ref": "mesh://roof_frames__mat_metal.mtmesh",
       "obj": "roof_frames__mat_metal.obj",
-      "sha256": "b059a64dfcfcc7f2489251c9c61d9e94bda83fba02447a8be41a5566289a956e",
-      "triangles": 1704,
-      "vertex_count": 3408
+      "sha256": "1b1379f090aff2166bc635c71ac7190e2819630ad44840100ead3ea3f29805c1",
+      "triangles": 1800,
+      "vertex_count": 3600
     },
     {
       "aabb": {
@@ -986,14 +986,14 @@
     {
       "aabb": {
         "max": [
-          48.700001,
-          7.0,
-          33.25
+          48.779999,
+          8.004577,
+          33.29763
         ],
         "min": [
-          -36.700001,
+          -36.779999,
           0.0,
-          -28.0
+          -28.068815
         ]
       },
       "group": "stairs",
@@ -1004,9 +1004,9 @@
       ],
       "mesh_ref": "mesh://stairs__mat_metal.mtmesh",
       "obj": "stairs__mat_metal.obj",
-      "sha256": "a6b25971e045c0f2232e6df07677fcb4d958fb72df2951e9dd50447b290fff8f",
-      "triangles": 576,
-      "vertex_count": 972
+      "sha256": "d6e46d6f5468682253b72c9d49c7cc59d2be88f379cbde3b716c3a00e88de670",
+      "triangles": 1008,
+      "vertex_count": 1920
     },
     {
       "aabb": {
@@ -1113,7 +1113,7 @@
   "source": {
     "file": "bv3_cex1.blend",
     "format": ".blend",
-    "sha256": "8cabce2bcae796c6bc5135fe7ce84adeb452488b5e520e1fca30f0af6ba7a6b9"
+    "sha256": "cd9b392caac3759c61fb6df95f77abe2ec79c2f9d794e7e16aafc366d06bdfe3"
   },
   "split_materials": true,
   "textures": [],

@@ -52,10 +52,11 @@ def build():
     # small stove pipe on roof
     m.cylinder(metal, (0.9, H, -0.8), (0.9, H + 0.65, -0.8), 0.07, seg=6)
 
-    m.sign(signs_dark, signs_white, "ГСМ", (0.68, 2.36, hz + 0.20), 0.9,
-           0.36, yaw=0)
-    m.sign(signs_dark, signs_yellow, "НЕ КУРИТЬ!", (-0.8, 1.9, hz + 0.20),
-           1.2, 0.32, yaw=0)
+    m.sign(signs_dark, signs_white, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+           (0.0, 2.36, hz + 0.20), 2.4, 0.34, yaw=0, thickness=0.04,
+           text_offset=0.02)
+    m.sign(signs_dark, signs_yellow, "НЕ КУРИТЬ!", (-0.85, 1.9, hz + 0.20),
+           1.2, 0.32, yaw=0, thickness=0.04, text_offset=0.02)
 
     m.origin_note = "base y=0, centred x=z=0; door/window on +Z"
     m.placement = {"size_m": [3.0, 2.8, 3.0], "door": [-0.85, 0.0, hz],

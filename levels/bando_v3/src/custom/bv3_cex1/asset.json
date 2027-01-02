@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=-60..60, z=-36..36; local -Z = north (bays z -36..-12, -12..12, 12..36)"
   },
-  "tris": 12090,
+  "tris": 12618,
   "part_count": 33,
   "parts": [
     "walls",
@@ -88,7 +88,7 @@
       "part_id": "roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 120,
+      "triangles": 168,
       "collider_hint": false
     },
     {
@@ -104,7 +104,7 @@
       "part_id": "roof_frames__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 1704,
+      "triangles": 1800,
       "collider_hint": false
     },
     {
@@ -120,7 +120,7 @@
       "part_id": "roof_debris__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 144,
+      "triangles": 96,
       "collider_hint": false
     },
     {
@@ -200,7 +200,7 @@
       "part_id": "stairs__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 576,
+      "triangles": 1008,
       "collider_hint": false
     },
     {
@@ -1308,6 +1308,110 @@
         0.3
       ],
       "note": "column 0.6x0.6"
+    },
+    {
+      "center": [
+        -24.35,
+        20.455,
+        -1.7
+      ],
+      "half_extents": [
+        0.41,
+        0.725,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        -24.8,
+        20.53,
+        1.7
+      ],
+      "half_extents": [
+        0.36,
+        0.69,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        -15.65,
+        20.455,
+        -1.7
+      ],
+      "half_extents": [
+        0.41,
+        0.725,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        -15.2,
+        20.53,
+        1.7
+      ],
+      "half_extents": [
+        0.36,
+        0.69,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        25.65,
+        20.455,
+        -1.7
+      ],
+      "half_extents": [
+        0.41,
+        0.725,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        25.2,
+        20.53,
+        1.7
+      ],
+      "half_extents": [
+        0.36,
+        0.69,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        34.35,
+        20.455,
+        -1.7
+      ],
+      "half_extents": [
+        0.41,
+        0.725,
+        0.46
+      ],
+      "note": "roof debris beam"
+    },
+    {
+      "center": [
+        34.8,
+        20.53,
+        1.7
+      ],
+      "half_extents": [
+        0.36,
+        0.69,
+        0.46
+      ],
+      "note": "roof debris beam"
     },
     {
       "center": [

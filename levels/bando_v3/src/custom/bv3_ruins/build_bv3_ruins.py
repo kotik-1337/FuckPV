@@ -107,13 +107,15 @@ def build():
     m.collider((7.5, 0.9, -5.5), (2.5, 0.9, 2.0), "rubble heap")
 
     # ---- signs on south/west remnants
+    # T-021: west-wall plates moved from x=-11.18 (4 m inside the ruins,
+    # floating) to the outer wall face x=-15.225.
     m.sign(signs_dark, signs_yellow, "ОПАСНАЯ ЗОНА", (-4.0, 4.2, 10.28),
            3.0, 0.55, yaw=0)
     m.sign(signs_dark, signs_yellow, "ПРОХОД ЗАПРЕЩЁН", (4.0, 3.4, 10.28),
            2.4, 0.48, yaw=0)
-    m.sign(signs_dark, signs_white, "БЕТОННЫЕ ИЗДЕЛИЯ", (-11.18, 3.7, -6.5),
+    m.sign(signs_dark, signs_white, "БЕТОННЫЕ ИЗДЕЛИЯ", (-15.225, 3.7, -6.5),
            3.2, 0.5, yaw=-90)
-    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (-11.18, 2.6, 6.8),
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (-15.225, 2.6, 6.8),
            2.2, 0.45, yaw=-90)
 
     m.origin_note = "base y=0, x -15..15, z -10..10; roof-less brick shell"
