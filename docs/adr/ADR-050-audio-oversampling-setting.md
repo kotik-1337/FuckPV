@@ -48,8 +48,11 @@
 
 3. **Диагностика.** `mt_web_audio_info` расширяется полями `os_setting` (UI-значение
    0..3) и `os_factor` (фактически применённый x2/x4/x8; существующее поле
-   сохранено). Desktop логирует выбранный/фактический фактор в `AUDIO_INIT`/
-   `AUDIO_APPLY`/`AUDIO_DESC` и хранит его в `app_audio_mapping`.
+   сохранено). Desktop логирует выбранный UI-режим и целевой фактор
+   (`oversampling`/`os_factor`) в `AUDIO_INIT`/`AUDIO_APPLY`/`AUDIO_DESC`, хранит
+   его в `app_audio_mapping`, а в сводку `mt_app: OK` добавлены
+   `audio_oversampling`/`audio_os_factor`; фактически применённый после блока
+   фактор доступен через `as_get_oversampling()`.
 
 4. **Проверки.** Unit-тесты: `as_set_oversampling` валидирует значения, `Auto`
    сохраняет прежнюю привязку к профилю, явные x2/x4/x8 видны в

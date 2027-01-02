@@ -1504,12 +1504,12 @@ static const scen_key g_keys_drone_control[] = {
     SCEN_KEY_PAIR(190, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(195, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(199, MT_APP_KEY_CONFIRM)};
 
-/* T-255/T-262: сценарий «audio-settings» — меню → Настройки → вкладка
- * «Система» → строка 3 «Звук» → подэкран «Звук» (9 строк): выключение звука
- * (строки 1..8 неактивны, RIGHT по громкости игнорируется), включение обратно,
- * правка строк 1..8 (master 75, motors 65, props 95, wind 65, beeps 75,
- * profile BLHeli_S, quality Low, mute OFF), BACK закрывает подэкран
- * (сохранение), BACK выходит из настроек. */
+/* T-255/T-262/T-266: сценарий «audio-settings» — меню → Настройки → вкладка
+ * «Система» → строка 3 «Звук» → подэкран «Звук» (10 строк): выключение звука
+ * (строки 1..9 неактивны, RIGHT по громкости игнорируется), включение обратно,
+ * правка строк 1..9 (master 75, motors 65, props 95, wind 65, beeps 75,
+ * profile BLHeli_S, quality Low, oversampling x2, mute OFF), BACK закрывает
+ * подэкран (сохранение), BACK выходит из настроек. */
 static const scen_key g_keys_audio_settings[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
     SCEN_KEY_PAIR(12, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(16, MT_APP_KEY_TAB_NEXT),
@@ -1527,7 +1527,8 @@ static const scen_key g_keys_audio_settings[] = {
     SCEN_KEY_PAIR(101, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(104, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(108, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(111, MT_APP_KEY_RIGHT),
     SCEN_KEY_PAIR(115, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(118, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(125, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(131, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(121, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(124, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(127, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(132, MT_APP_KEY_BACK)};
 
 static const scen_key g_keys_post_screen[] = {
     SCEN_KEY_PAIR(5, MT_APP_KEY_DOWN),      SCEN_KEY_PAIR(7, MT_APP_KEY_CONFIRM),
@@ -7598,7 +7599,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "bf_bridge_errors=%u bf_bridge_clients=%u "
         "audio_loaded=%d audio_corrupt=%d audio_enabled=%u audio_master=%u audio_motors=%u "
         "audio_props=%u audio_wind=%u audio_beeps=%u audio_profile=%u audio_quality=%u "
-        "audio_mute=%u audio_saves=%u "
+        "audio_oversampling=%u audio_os_factor=%u audio_mute=%u audio_saves=%u "
         "audio_device=%s audio_synth=%d audio_blocks=%llu audio_events=%llu "
         "audio_dropped_events=%llu audio_impacts=%u audio_beeps_played=%u "
         "audio_telemetry=%u audio_desc=%u audio_apply=%u audio_mutes=%u audio_startups=%u "
@@ -7667,6 +7668,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->settings.audio.s.motors, (unsigned)ctx->settings.audio.s.props,
         (unsigned)ctx->settings.audio.s.wind, (unsigned)ctx->settings.audio.s.beeps,
         (unsigned)ctx->settings.audio.s.beep_profile, (unsigned)ctx->settings.audio.s.quality,
+        (unsigned)ctx->settings.audio.s.oversampling,
+        (unsigned)app_audio_map_oversampling(ctx->settings.audio.s.oversampling),
         (unsigned)ctx->settings.audio.s.mute_unfocused, (unsigned)ctx->settings.audio.saves,
         app_audio_output_device_name(&ctx->audio_out),
         ctx->audio_out.initialized ? 1 : 0, (unsigned long long)ast.blocks_rendered,

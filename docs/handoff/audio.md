@@ -834,7 +834,8 @@ CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прос
   `"oversampling": "auto|x2|x4|x8"` при `format_version: 1`, старые файлы без ключа => Auto; web
   `fuckpv.audio.v1` тем же парсером; desktop `app_audio_output` и web `mt_web_runtime` применяют на лету;
   диагностика: web `mt_web_audio_info` (65 слов/388 Б) — `os_setting` (0..3) и эффективный `os_factor`
-  (x2/x4/x8), desktop логи `AUDIO_INIT/AUDIO_APPLY` (`oversampling`, `os_factor`).
+  (x2/x4/x8), desktop логи `AUDIO_INIT/AUDIO_APPLY/AUDIO_DESC` (`oversampling`, `os_factor`),
+  сводка `mt_app: OK` — `audio_oversampling` (UI 0..3) и `audio_os_factor` (целевой 0/2/4/8).
 - **Проверка факторов/алиасинга/CPU:** `as_set_oversampling` валидирует (1/3/16 => `MT_ERR_INVALID`),
   Auto следует профилю (2/4/8), явные X2/X4/X8 видны в `as_get_oversampling()`/`as__g.os_factor_cur`.
   Alias sweep публичным API (Medium, prop-only): x2=3.57e-13, x8=2.13e-13 (**−40 %, ratio 0.60**; общий
@@ -879,6 +880,13 @@ CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прос
   `test_t266_low_noise_spectrum`, `test_t266_oversampling_public`, `test_t266_timbre_throttle_blades`),
   `test_audio_post` OK (282), `test_app_audio` OK (67), `test_app_audio_output` OK (228), `test_ui_layer`
   OK (3005), `test_web_audio` PASS (114), `test_web_runtime` PASS (167).
+- **Desktop e2e (после доработки PR #312):** сценарий `audio-settings` в `mt_app.c` обновлён под 10 строк
+  (добавлены `DOWN`→oversampling, `RIGHT` Auto→x2, `DOWN`→mute, `RIGHT` mute ON→OFF; 135 кадров).
+  `test_mt_app.py` проверяет `oversampling="x2"` в `settings_audio.json`, `audio_oversampling=1`/
+  `audio_os_factor=2` в сводке reload, `oversampling=1 os_factor=2` в `AUDIO_APPLY`/`AUDIO_DESC`, а также
+  Auto (`0`/`0`) для legacy-файлов без ключа. Фактически: `mt_app_smoke` **PASS** (6.25 s),
+  `mt_app_e2e` **PASS (1142 проверки, 118.03 s)**; unit `audio_synth`/`audio_layers`/`audio_post`/
+  `app_audio`/`app_audio_output`/`ui_layer`/`web_runtime`/`web_audio` — 8/8 PASS.
 - JS: `python tests/tooling/test_web_audio_js.py` → PASS 46 checks (mock обновлён на 388 Б/65 слов/os_setting).
 - WASM `wasm-release`: сборка PASS; `ctest --test-dir build/wasm-release -R "audio|headers_compile|
   api_version|web_audio|web_runtime" -LE slow` **11/11 PASS**; Node: `test_audio_layers` OK 687,

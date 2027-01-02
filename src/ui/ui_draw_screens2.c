@@ -1101,9 +1101,10 @@ static void ui_d_screen_post(struct ui_ctx *ctx, const ui_state *st, const ui_fr
     ui_d_hintbar(ctx, st, in, keys, labels, 5);
 }
 
-/* T-255/T-262/ADR-048 §5, ADR-049 §4: подэкран «Звук» (SETTINGS tab 5 →
- * строка set.audio). 9 строк (BOOL/SLIDER/ENUM), при enabled=off строки 1..8
- * неактивны; окно UI_AUDIO_VISIBLE_ROWS (9) со скроллом при уменьшении. */
+/* T-255/T-262/T-266/ADR-048 §5, ADR-049 §4, ADR-050 §2: подэкран «Звук»
+ * (SETTINGS tab 5 → строка set.audio). 10 строк (BOOL/SLIDER/ENUM), при
+ * enabled=off строки 1..9 неактивны; окно UI_AUDIO_VISIBLE_ROWS (10) со
+ * скроллом при уменьшении. */
 static void ui_d_screen_audio(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
     static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",

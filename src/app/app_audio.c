@@ -345,10 +345,8 @@ static uint8_t aa_parse_oversampling(const char *src) {
             return (uint8_t)UI_AUDIO_OVERSAMPLING_X8;
         return (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
     }
-    /* Legacy/external numeric form: 0 auto, 2/4/8 factor, 1/2/3 UI-индексы
-     * неоднозначны — принимаем только 0/2/4/8 как факторы и 1..3 как индексы
-     * (кроме 2 = X2 по фактору совпадает с индексом X4? нет: 2 = x2, 4 = x4,
-     * 8 = x8; 1/3 => auto как неизвестное). */
+    /* Числовая форма: 0 = auto, 2/4/8 = фактор x2/x4/x8; иные значения
+     * (включая 1/3) неоднозначны и трактуются как Auto. */
     if (aa_get_int(src, "oversampling", &v)) {
         if (v == 0)
             return (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO;

@@ -462,15 +462,16 @@ static void aao_build_ao_desc(const app_audio_output *ao, as_drone_desc *out) {
     aao_fill_desc(&p, &ao->settings, out);
 }
 
-static void aao_log_desc(const as_drone_desc *d) {
+static void aao_log_desc(const as_drone_desc *d, const app_audio_mapping *m) {
     printf("mt_app: AUDIO_DESC prop_dia=%.5f prop_pitch=%.5f blades=%u pole_pairs=%u "
            "pwm_khz=%u beep_fw=%u beep_strength=%u beep_source=%u startup=%u beacon=%u "
-           "motor_gain=%.4f prop_gain=%.4f wind_coeff=%.8f\n",
+           "motor_gain=%.4f prop_gain=%.4f wind_coeff=%.8f oversampling=%u os_factor=%u\n",
            (double)d->prop_dia_m, (double)d->prop_pitch_m, (unsigned)d->blades[0],
            (unsigned)d->pole_pairs[0], (unsigned)d->pwm_khz[0], (unsigned)d->beep_firmware,
            (unsigned)d->beep_strength, (unsigned)d->beep_source,
            (unsigned)d->startup_beep_enable, (unsigned)d->beacon_enable,
-           (double)d->motor_gain, (double)d->prop_gain, (double)d->wind_gain_coeff);
+           (double)d->motor_gain, (double)d->prop_gain, (double)d->wind_gain_coeff,
+           (unsigned)m->oversampling, (unsigned)m->os_factor);
 }
 
 static int aao_rebuild_desc(app_audio_output *ao) {
@@ -485,7 +486,7 @@ static int aao_rebuild_desc(app_audio_output *ao) {
     rc = as_set_drone_desc(&d);
     if (rc == MT_OK)
         ao->stat_desc_updates++;
-    aao_log_desc(&d);
+    aao_log_desc(&d, &m);
     return rc;
 }
 
