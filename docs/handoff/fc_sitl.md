@@ -3149,3 +3149,19 @@ build-каталоги вне репозитория):**
   OK (10 библиотек, 154376 инструкций; WASM — `wasm-objdump` отсутствует), `check_mojibake` OK,
   `git diff --check` OK, prepare BF host идемпотентен (повторный configure: stamp совпадает,
   подготовка пропущена).
+
+## T-008-frames-fix — синхронизация control-профиля 3" (2027-01-02)
+
+- **Профиль 3" (класс `FC_DRONE_CLASS_3IN`):** yaw I 14→8 (P 74/D 60/FF 108/yaw LPF 180/rate 62
+  без изменений), синхронно `presets/control/drone_3_cinewhoop.json`, `fc_parity_default_for_class()`
+  (`src/fc_sitl/fc_parity.c`) и `bf_host_parity_default_for_class()` (`fc_parity_bf_defaults.h`);
+  ожидания `test_fc_parity`, `test_fc_sitl_bf_smoke`, `test_flight_control_e2e` синхронизированы.
+  `r3_step_yaw_0.4` overshoot 25.4→13.6 %, settle 512.0→470.6 мс; `r3_yaw_high_0.8` settle
+  993.6→751.6 мс (FAIL→PASS); `r3_yaw_high_1.0` 1170.4→786.6 мс. 7LR/5F/5R/7R не менялись.
+- **Golden/MSP:** не менялись — `det_hover_bf` PASS на прежних хешах, `fc_sitl_bf_msp` 268/0
+  (транскрипт 3121 Б); перегенерация не требовалась (класс 3IN не входит в golden).
+- **Проверки:** `flight_control_parity` 105/492/0 (full), `ctest -L slow` 3/3, default
+  `ctest -LE slow` 103/104 (единственный FAIL `flight_log_e2e` воспроизводится на baseline
+  HEAD `6823965`, 5" default, не связан с правкой); гейты `check_deps`/`check_flags`/
+  `check_symbols`/`check_mojibake`/`git diff --check` OK. Подробности — `docs/handoff/pid_tuning.md`
+  (раздел T-008-frames-fix).
