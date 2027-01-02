@@ -222,3 +222,77 @@ void pt_motor_coast_step(pt_motor* m, float omega, float dt, pt_motor_out* out) 
     out->t_bell_c = tb;
     out->kt_eff = kt_eff;
 }
+
+/* T-002-esc_simulation_bluejay: damped brake (Braking_Strength 0..255 /
+ * Brake_On_Stop). Доля торможения brake_frac 0..1 задаёт долю короткозамкнутого
+ * тока якоря (-brake_frac * ke*omega / R_eq); механика/тепло/угол — как в шаге. */
+void pt_motor_brake_step(pt_motor* m, float omega, float brake_frac, float dt,
+                         pt_motor_out* out) {
+    if (!m || !out || m->magic != PT_MOTOR_MAGIC) {
+        if (out) memset(out, 0, sizeof(*out));
+        return;
+    }
+    const pt_motor_desc* d = &m->desc;
+    pt_sanitize_f(&omega);
+    pt_sanitize_f(&brake_frac);
+    pt_sanitize_f(&dt);
+    if (!(dt > 0.0f)) dt = PT_DT_S;
+    omega = mt_clampf(omega, -PT_OMEGA_MAX, PT_OMEGA_MAX);
+    brake_frac = mt_saturate(brake_frac);
+
+    float kt = motor_kt_from_desc(d);
+    float kt_eff = kt * pt_motor_derate(d, m->t_bell_c);
+    float ke = kt_eff;
+    float r_eq = motor_r_eq(d, m->t_winding_c);
+    if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
+    float l_eq = 2.0f * d->l_phase_h;
+    if (!(l_eq > 1.0e-9f)) l_eq = 1.0e-9f;
+    float v_bemf = ke * omega;
+    float i_ss = -brake_frac * v_bemf / r_eq;
+    float tau = l_eq / r_eq;
+    float a_e = 1.0f - pt_1mexp(dt / tau);
+    float i_new = i_ss + (m->current_a - i_ss) * a_e;
+    i_new = pt_flush(i_new);
+
+    float theta = m->theta_e + omega * (float)(d->pole_pairs ? d->pole_pairs : 1u) * dt;
+    theta = mt_wrap_pi(theta);
+    float cog = 0.0f;
+    if (d->cogging_nm > 0.0f) cog = -d->cogging_nm * mt_sin(6.0f * theta);
+    float torque = kt_eff * i_new + cog;
+
+    float p_cu = i_new * i_new * r_eq;
+    float f_e = (float)(d->pole_pairs ? d->pole_pairs : 1u) * mt_fabsf(omega) / PT_TWO_PI_F;
+    float p_fe = (d->k_hyst_w_per_hz * f_e + d->k_eddy_w_per_hz2 * f_e * f_e) *
+                 (1.0f + d->k_arm * i_new * i_new);
+    if (p_fe < 0.0f) p_fe = 0.0f;
+    float p_mech_loss = d->viscous_nm_s * omega * omega + d->friction_nm * mt_fabsf(omega);
+
+    float tw = m->t_winding_c;
+    float tb = m->t_bell_c;
+    motor_thermal_step(d, omega, p_cu, p_fe, p_mech_loss, dt, &tw, &tb);
+
+    m->omega = omega;
+    m->current_a = i_new;
+    m->theta_e = theta;
+    m->t_winding_c = tw;
+    m->t_bell_c = tb;
+    m->copper_loss_w = p_cu;
+    m->iron_loss_w = p_fe;
+    m->mech_loss_w = p_mech_loss;
+    m->v_back_emf_v = v_bemf;
+    m->step_count++;
+
+    out->torque_nm = torque;
+    out->current_a = i_new;
+    out->omega = omega;
+    out->rpm = omega * 60.0f / PT_TWO_PI_F;
+    out->back_emf_v = v_bemf;
+    out->v_terminal_v = 0.0f;
+    out->copper_loss_w = p_cu;
+    out->iron_loss_w = p_fe;
+    out->mech_loss_w = p_mech_loss;
+    out->out_power_w = torque * omega;
+    out->t_winding_c = tw;
+    out->t_bell_c = tb;
+    out->kt_eff = kt_eff;
+}

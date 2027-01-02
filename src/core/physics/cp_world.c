@@ -20,6 +20,7 @@
 #include "mt_api/mt_constants.h"
 #include "cp_world_geom.h"
 #include "cp_world_battery.h"
+#include "cp_world_esc.h"
 
 #include <string.h>
 
@@ -39,6 +40,12 @@ extern void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float
 extern void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2]);
 /* T-212: per-preset токовые пределы (pt_internal.h). */
 extern void pt_world_set_limits(pt_world* w, float esc_limit_a, float bat_burst_window_s);
+/* T-002-esc_simulation_bluejay: приватный мост настроек/событий ESC. */
+extern int pt_world_set_esc_cfg_raw(pt_world* w, int esc_index, const void* cfg, size_t sz);
+extern int pt_world_get_esc_cfg_raw(const pt_world* w, int esc_index, void* cfg, size_t sz);
+extern int pt_world_poll_esc_event_raw(pt_world* w, void* ev, size_t sz);
+extern int pt_world_esc_cfg_default_raw(void* cfg, size_t sz);
+extern void pt_world_clear_esc_events(pt_world* w);
 
 #define CP_ENV_TURB_W20_M_S 6.0f
 #define CP_ENV_H_REF_M      10.0f
@@ -329,6 +336,36 @@ int cp_world_set_powertrain_limits(cp_world* w, float esc_limit_a,
     if (!mt_is_finite(esc_limit_a) || esc_limit_a < 0.0f) return -1;
     if (!mt_is_finite(bat_burst_window_s) || bat_burst_window_s < 0.0f) return -1;
     pt_world_set_limits(w->pt, esc_limit_a, bat_burst_window_s);
+    return 0;
+}
+
+/* ---------------- private ESC Bluejay extension (cp_world_esc.h, T-002) ---------------- */
+
+void cp_world_esc_cfg_default(cp_esc_cfg* out) {
+    if (!out) return;
+    if (pt_world_esc_cfg_default_raw(out, sizeof(*out)) != 0) memset(out, 0, sizeof(*out));
+}
+
+int cp_world_set_esc_cfg(cp_world* w, int esc_index, const cp_esc_cfg* cfg) {
+    if (!w || !w->pt || !cfg) return -1;
+    if (pt_world_set_esc_cfg_raw(w->pt, esc_index, cfg, sizeof(*cfg)) != 0) return -1;
+    cp_fill_state(w, NULL, &w->last_state);
+    return 0;
+}
+
+int cp_world_get_esc_cfg(const cp_world* w, int esc_index, cp_esc_cfg* out) {
+    if (!w || !w->pt || !out) return -1;
+    return pt_world_get_esc_cfg_raw(w->pt, esc_index, out, sizeof(*out)) == 0 ? 0 : -1;
+}
+
+int cp_world_poll_esc_event(cp_world* w, cp_esc_event* out) {
+    if (!w || !w->pt || !out) return -1;
+    return pt_world_poll_esc_event_raw(w->pt, out, sizeof(*out));
+}
+
+int cp_world_clear_esc_events(cp_world* w) {
+    if (!w || !w->pt) return -1;
+    pt_world_clear_esc_events(w->pt);
     return 0;
 }
 

@@ -754,7 +754,7 @@ static uint64_t run_world_world(pt_desc* d, int with_nan) {
     pt_out out;
     /* arming: 0 tроттл 300+ мс */
     uint16_t fzero = thr_frame(0u, 1u);
-    int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    int arm_ticks = (int)(0.34f * PT_STEP_HZ);
     for (int k = 0; k < arm_ticks; k++) {
         for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
         pt_step(w, &in, &out);
@@ -817,7 +817,7 @@ static void test_full_throttle_demag(void) {
     pt_out out;
     uint16_t fzero = thr_frame(0u, 1u);
     for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
-    int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    int arm_ticks = (int)(0.34f * PT_STEP_HZ);
     for (int k = 0; k < arm_ticks; k++) pt_step(w, &in, &out);
     CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "full-throttle armed");
 
@@ -922,7 +922,7 @@ static void test_respawn_reset(void) {
     pt_out out;
     uint16_t fzero = thr_frame(0u, 1u);
     for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
-    const int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    const int arm_ticks = (int)(0.34f * PT_STEP_HZ);
     for (int k = 0; k < arm_ticks; k++) pt_step(w, &in, &out);
     CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u, "respawn reset: armed");
     uint16_t fgas = thr_frame(1500u, 1u);
@@ -1077,7 +1077,7 @@ static void test_battery_cutoff_t203(void) {
             in.dshot_valid = 0x0Fu;
             pt_out wo;
             for (int i = 0; i < 4; i++) in.dshot[i] = thr_frame(0u, 1u);
-            for (int k = 0; k < (int)(0.31f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
+            for (int k = 0; k < (int)(0.34f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
             for (int i = 0; i < 4; i++) in.dshot[i] = thr_frame(1500u, 1u);
             int cut_seen = 0;
             for (int k = 0; k < 10 * (int)PT_STEP_HZ; k++) {
@@ -1137,18 +1137,18 @@ static void test_esc_arming_a001(void) {
 
     /* 300 мс валидных нулевых кадров -> armed; затем газ запускает мотор. */
     uint16_t fzero = pt_dshot_encode(0u, 0u, 1u);
-    int arm_ticks = (int)(0.31f * (float)PT_STEP_HZ);
+    int arm_ticks = (int)(0.34f * (float)PT_STEP_HZ);
     for (int k = 0; k < arm_ticks; k++) {
         pt_esc_dshot_rx(&e, fzero);
         pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
     }
     CHECK(eo.armed == 1u, "A-001 esc: armed after 300ms valid zero frames");
-    for (int k = 0; k < 10; k++) {
+    for (int k = 0; k < (int)(0.12f * (float)PT_STEP_HZ); k++) {
         pt_esc_dshot_rx(&e, fgas);
         pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
     }
     CHECK(eo.state == (uint8_t)PT_ESC_ST_STARTUP && eo.duty > 0.0f,
-          "A-001 esc: gas after valid arming starts motor");
+          "A-001 esc: gas after 100ms glitch starts motor (STARTUP)");
 
     /* pt_world: 0.5 с esc_enable=1, dshot_valid=0; затем 50 мс полного газа. */
     pt_desc d;
@@ -1736,7 +1736,7 @@ static void test_benchmark(void) {
     pt_out out;
     uint16_t fzero = thr_frame(0u, 1u);
     for (int i = 0; i < 4; i++) in.dshot[i] = fzero;
-    int arm_ticks = (int)(0.31f * PT_STEP_HZ);
+    int arm_ticks = (int)(0.34f * PT_STEP_HZ);
     for (int k = 0; k < arm_ticks; k++) pt_step(w, &in, &out);
     uint16_t fgas = thr_frame(1800u, 1u);
     for (int i = 0; i < 4; i++) in.dshot[i] = fgas;

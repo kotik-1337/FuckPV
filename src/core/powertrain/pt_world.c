@@ -281,13 +281,21 @@ void pt_reset(pt_world* w, const pt_desc* desc, uint64_t seed) {
     w->esc_limit_ticks = 0u;
     w->bat_limit_time_s = 0.0f;
     w->esc_limit_time_s = 0.0f;
+    w->evq_head = 0u;
+    w->evq_tail = 0u;
+    w->evq_count = 0u;
+    w->evq_dropped = 0u;
 
     pt_battery_init(&w->bat, &d->battery);
     w->bat.soc = 1.0f;
     for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
         pt_motor_init(&w->motor[i], &d->motor[i]);
         pt_esc_init(&w->esc[i], &d->esc[i]);
+        pt_esc_ext_init(&w->esc_ext[i], &d->esc[i], d->motor[i].pole_pairs,
+                        (uint8_t)i);
+        w->esc_ext[i].tick = 0u;
     }
+    pt_esc_ext_drain_events(w);
     w->v_bus_v = pt_battery_ocv(&w->bat, w->bat.soc);
     memset(&w->in, 0, sizeof(w->in));
     memset(&w->out, 0, sizeof(w->out));
@@ -435,7 +443,17 @@ void pt_respawn_reset(pt_world* w) {
         e->frames_ok = frames_ok;
         e->crc_errors = crc_errors;
         e->desync_count = desync_count;
+        pt_esc_ext_reset_runtime(e, &w->esc_ext[i]);
+        if (!w->esc_ext[i].flag_user_reverse) {
+            w->esc_ext[i].flag_ext_tele = 0u;
+            e->desc.edt_enable = 0u;
+        }
+        w->esc_ext[i].tick = w->tick;
     }
+    w->evq_head = 0u;
+    w->evq_tail = 0u;
+    w->evq_count = 0u;
+    w->evq_dropped = 0u;
     /* Сохранить АКБ (кроме тока моторов), обнулить силовые/моторные поля. */
     pt_out saved = w->out;
     const float i_idle = w->desc.idle_current_a;
@@ -705,6 +723,7 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     }
 
     /* 1. DShot RX */
+    for (uint32_t i = 0; i < n; i++) w->esc_ext[i].tick = w->tick;
     for (uint32_t i = 0; i < n; i++) {
         if (ci.dshot_valid & (1u << i)) {
             uint16_t frame = ci.dshot[i];
@@ -727,7 +746,7 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
                                             e->desc.bidirectional_telemetry);
                 }
             }
-            pt_esc_dshot_rx(e, frame);
+            pt_esc_ext_dshot_rx(e, &w->esc_ext[i], frame);
         }
     }
 
@@ -759,9 +778,10 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
             metric = t_demag / t_window;
         }
         e->demag_metric = mt_clampf(metric, 0.0f, 10.0f);
-        pt_esc_set_operating_point(e, w->v_bus_v, m->omega);
+        e->v_bus_v = w->v_bus_v;
+        e->omega_rad_s = m->omega;
         e->erpm_meas = erpm;
-        pt_esc_step(e, dt, &eo[i]);
+        pt_esc_ext_step(e, &w->esc_ext[i], dt, &eo[i]);
         float sign = e->reverse ? -1.0f : 1.0f;
         drive[i] = eo[i].duty * sign;
         if (bat_cut) {
@@ -773,6 +793,7 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
             drive[i] = 0.0f;
         }
     }
+    pt_esc_ext_drain_events(w);
 
     /* 3. Алгебра шины */
     pt_battery* bat = &w->bat;
@@ -939,11 +960,29 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
 
     for (uint32_t i = 0; i < n; i++) {
         pt_motor* m = &w->motor[i];
+        pt_esc* e = &w->esc[i];
+        const pt_esc_ext* ex = &w->esc_ext[i];
         float old_omega = m->omega;
+        int drive_mode = 1; /* 0=coast, 1=pwm drive, 2=brake */
         if (bat_cut) {
-            /* A-009: без шины обмотки не замкнуты накоротко (было
-             * i_ss=-ke*ω/R_eq — десятки ампер и нагрев): coast. */
+            drive_mode = 0;
+        } else if (e->state == PT_ESC_ST_STARTUP || e->state == PT_ESC_ST_RUN) {
+            if (e->demag_cut || (e->state == PT_ESC_ST_STARTUP && ex->retry_wait_s > 0.0f))
+                drive_mode = 0;
+        } else if (e->state == PT_ESC_ST_BRAKE) {
+            drive_mode = 2;
+        } else {
+            drive_mode = ex->brake_active ? 2 : 0;
+        }
+        if (drive_mode == 0) {
+            /* A-009 + Bluejay switch_power_off: без шины/при снятом питании
+             * обмотки разомкнуты, момент только от коггинга; механику и
+             * тепло интегрирует pt_world. */
             pt_motor_coast_step(m, old_omega, dt, &mo[i]);
+        } else if (drive_mode == 2) {
+            float bf = 1.0f;
+            if (ex->brake_dir_change) bf = (float)ex->cfg.braking_strength / 255.0f;
+            pt_motor_brake_step(m, old_omega, bf, dt, &mo[i]);
         } else {
             pt_motor_step(m, v_bus, drive_eff[i], old_omega, dt, &mo[i]);
         }
@@ -1119,10 +1158,13 @@ static void h_put_f32(uint8_t* p, size_t* n, float v) {
     memcpy(&u, &v, 4);
     h_put_u32(p, n, u);
 }
+static void h_put_bytes(uint8_t* p, size_t* n, const uint8_t* src, size_t len) {
+    for (size_t i = 0; i < len; i++) p[(*n)++] = src[i];
+}
 
 uint64_t pt_hash(const pt_world* w) {
     if (!w || w->magic != PT_WORLD_MAGIC) return 0u;
-    uint8_t buf[512];
+    uint8_t buf[2048];
     size_t n = 0;
     h_put_u64(buf, &n, (uint64_t)w->tick);
     h_put_f32(buf, &n, w->v_bus_v);
@@ -1175,6 +1217,148 @@ uint64_t pt_hash(const pt_world* w) {
         h_put_u8(buf, &n, e->desc.edt_enable);
         h_put_u8(buf, &n, e->desc.bidirectional_telemetry);
         h_put_u8(buf, &n, e->edt_phase);
+        /* T-002-esc_simulation_bluejay: приватные настройки/состояние Bluejay;
+         * очередь событий — выход, в хеш не входит (не зависит от вычитывания). */
+        const pt_esc_ext* x = &w->esc_ext[i];
+        const pt_esc_cfg* c = &x->cfg;
+        h_put_u8(buf, &n, c->startup_power_min);
+        h_put_u8(buf, &n, c->startup_power_max);
+        h_put_u8(buf, &n, c->commutation_timing);
+        h_put_u8(buf, &n, c->demag_compensation);
+        h_put_u8(buf, &n, c->direction);
+        h_put_u8(buf, &n, c->pwm_khz);
+        h_put_u8(buf, &n, c->rpm_power_slope);
+        h_put_u8(buf, &n, c->braking_strength);
+        h_put_u8(buf, &n, c->brake_on_stop);
+        h_put_u8(buf, &n, c->temperature_protection);
+        h_put_u8(buf, &n, c->beep_strength);
+        h_put_u8(buf, &n, c->beacon_strength);
+        h_put_u8(buf, &n, c->beacon_delay);
+        h_put_u8(buf, &n, c->power_rating);
+        h_put_u8(buf, &n, c->safety_arm_edt);
+        h_put_u8(buf, &n, c->led_control);
+        h_put_u8(buf, &n, c->startup_beep);
+        h_put_u8(buf, &n, c->mcu_class);
+        h_put_u16(buf, &n, c->startup_melody_wait_ms);
+        h_put_u8(buf, &n, c->startup_melody_len);
+        h_put_bytes(buf, &n, c->startup_melody, PT_ESC_MELODY_SIZE);
+        h_put_u8(buf, &n, x->pole_pairs);
+        h_put_u8(buf, &n, x->flag_pgm_dir_rev);
+        h_put_u8(buf, &n, x->flag_pgm_bidir);
+        h_put_u8(buf, &n, x->flag_ext_tele);
+        h_put_u8(buf, &n, x->flag_user_reverse);
+        h_put_u8(buf, &n, x->flag_startup_phase);
+        h_put_u8(buf, &n, x->flag_initial_run_phase);
+        h_put_u8(buf, &n, x->flag_motor_started);
+        h_put_u8(buf, &n, x->flag_motor_running);
+        h_put_u8(buf, &n, x->flag_demag_notify);
+        h_put_u8(buf, &n, x->flag_desync_notify);
+        h_put_u8(buf, &n, x->flag_stall_notify);
+        h_put_u8(buf, &n, x->flag_high_rpm);
+        h_put_u8(buf, &n, x->signal_seen);
+        h_put_u8(buf, &n, x->glitch_blocked);
+        h_put_u8(buf, &n, x->startup_stall_cnt);
+        h_put_u8(buf, &n, x->initial_rot_req);
+        h_put_u8(buf, &n, x->temp_setpoint);
+        h_put_u8(buf, &n, x->pwm_limit_beg);
+        h_put_u8(buf, &n, x->pwm_limit_by_rpm);
+        h_put_u8(buf, &n, x->pwm_limit);
+        h_put_u8(buf, &n, x->demag_metric_u8);
+        h_put_u8(buf, &n, x->demag_metric_max_u8);
+        h_put_u8(buf, &n, x->demag_cut_pending);
+        h_put_u8(buf, &n, x->brake_active);
+        h_put_u8(buf, &n, x->brake_dir_change);
+        h_put_u8(buf, &n, x->ext_tele_h);
+        h_put_u8(buf, &n, x->ext_tele_l);
+        h_put_u8(buf, &n, x->ext_tele_pending_valid);
+        h_put_f32(buf, &n, x->startup_comm_acc);
+        h_put_f32(buf, &n, x->initial_rot_acc);
+        h_put_f32(buf, &n, x->retry_wait_s);
+        h_put_f32(buf, &n, x->glitch_s);
+        h_put_f32(buf, &n, x->demag_comm_acc);
+        h_put_f32(buf, &n, x->brake_timer_s);
+        h_put_f32(buf, &n, x->sched_tick_acc_s);
+        h_put_u32(buf, &n, x->sched_counter);
+        h_put_f32(buf, &n, x->beacon_tick_acc_s);
+        h_put_u16(buf, &n, x->beacon_timer_x);
+        h_put_u32(buf, &n, x->beacon_delay_cnt);
     }
     return mt_xxh64(buf, n, 0u);
+}
+
+/* ---------------- T-002: приватный API настроек/событий ESC ---------------- */
+int pt_world_apply_esc_cfg(pt_world* w, int esc_index, const pt_esc_cfg* cfg) {
+    if (!w || w->magic != PT_WORLD_MAGIC || !cfg || !pt_esc_cfg_valid(cfg)) return -1;
+    uint32_t n = w->desc.motor_count;
+    if (n > PT_MAX_MOTORS) n = PT_MAX_MOTORS;
+    if (esc_index < -1) return -1;
+    if (esc_index >= 0 && (uint32_t)esc_index >= n) return -1;
+    for (uint32_t i = 0; i < n; i++) {
+        if (esc_index >= 0 && (uint32_t)esc_index != i) continue;
+        pt_esc_ext_apply_cfg(&w->esc[i], &w->esc_ext[i], cfg);
+        pt_esc_cfg_sync_desc(cfg, &w->desc.esc[i]);
+    }
+    return 0;
+}
+
+int pt_world_get_esc_cfg(const pt_world* w, int esc_index, pt_esc_cfg* cfg) {
+    if (!w || w->magic != PT_WORLD_MAGIC || !cfg) return -1;
+    uint32_t n = w->desc.motor_count;
+    if (n > PT_MAX_MOTORS) n = PT_MAX_MOTORS;
+    if (esc_index < 0 || (uint32_t)esc_index >= n) return -1;
+    *cfg = w->esc_ext[esc_index].cfg;
+    return 0;
+}
+
+int pt_world_set_esc_cfg_raw(pt_world* w, int esc_index, const void* cfg, size_t sz) {
+    if (!cfg || sz != sizeof(pt_esc_cfg)) return -1;
+    pt_esc_cfg c;
+    memcpy(&c, cfg, sizeof(c));
+    return pt_world_apply_esc_cfg(w, esc_index, &c);
+}
+
+int pt_world_get_esc_cfg_raw(const pt_world* w, int esc_index, void* cfg, size_t sz) {
+    if (!cfg || sz != sizeof(pt_esc_cfg)) return -1;
+    pt_esc_cfg c;
+    if (pt_world_get_esc_cfg(w, esc_index, &c) != 0) return -1;
+    memcpy(cfg, &c, sizeof(c));
+    return 0;
+}
+
+int pt_world_poll_esc_event(pt_world* w, pt_esc_event* out) {
+    if (!w || w->magic != PT_WORLD_MAGIC || !out) return -1;
+    if (w->evq_count == 0u) return 0;
+    *out = w->evq[w->evq_head];
+    w->evq_head = (w->evq_head + 1u) % PT_WORLD_EVQ_CAP;
+    w->evq_count--;
+    return 1;
+}
+
+int pt_world_poll_esc_event_raw(pt_world* w, void* ev, size_t sz) {
+    if (!ev || sz != sizeof(pt_esc_event)) return -1;
+    pt_esc_event e;
+    int r = pt_world_poll_esc_event(w, &e);
+    if (r == 1) memcpy(ev, &e, sizeof(e));
+    return r;
+}
+
+int pt_world_esc_cfg_default_raw(void* cfg, size_t sz) {
+    if (!cfg || sz != sizeof(pt_esc_cfg)) return -1;
+    pt_esc_cfg c;
+    pt_esc_cfg_default(&c);
+    memcpy(cfg, &c, sizeof(c));
+    return 0;
+}
+
+void pt_world_clear_esc_events(pt_world* w) {
+    if (!w || w->magic != PT_WORLD_MAGIC) return;
+    w->evq_head = 0u;
+    w->evq_tail = 0u;
+    w->evq_count = 0u;
+    w->evq_dropped = 0u;
+    for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
+        w->esc_ext[i].evq_head = 0u;
+        w->esc_ext[i].evq_tail = 0u;
+        w->esc_ext[i].evq_count = 0u;
+    }
 }

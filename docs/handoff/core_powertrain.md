@@ -131,3 +131,62 @@ tinywhoop 75 мм — T-007-frames-fix.)*
   DShot-команды для BIDIR* (поля `turtle_mode` в замороженном `pt_esc` нет), для
   NORMAL/REVERSED флаг игнорируется; A-009 сохраняет ESC FAULT/BROWNOUT на обесточенной
   шине как штатную защиту (моторы не RUN, а coast); `docs/perf/mt_sim.md` не изменялся.
+
+## T-002-esc_simulation_bluejay (2027-01-02): достоверная модель Bluejay v0.21
+
+- **Модель (`pt_esc.c`, `pt_internal.h`, `pt_world.c`, `pt_motor.c`):** добавлен приватный
+  sidecar `pt_esc_ext` на каждый ESC (`pt_esc_cfg` — raw-layout 208 Б, дефолты v0.21.0,
+  флаги/таймеры, EDT-планировщик 8 шагов, очередь событий до 8). Реализованы DShot-команды
+  1..21, arming по 10 тикам T2 (0.321 с) валидных нулевых кадров, glitch-фильтр 100 мс,
+  startup/initial-run/stall-retry, RPM protection и high-RPM лимитер (`rpm_power_slope`),
+  демодуляция и demag cut, температурная ADC-шкала Bluejay (база 49 для 2S+, 92 для 1S,
+  9 отсч./10 °C) и `temp_prot_c`, brake/3D и `brake_on_stop` (новый
+  `pt_motor_brake_step`), телеметрия, маяк, стартовая мелодия и очередь событий писков.
+  В `pt_world.c` — выбор режима мотора coast/drive/brake, потери/тепло ESC; `pt_esc`
+  сохраняет упрощённый автономный путь для совместимости публичного ABI.
+- **Скважность:** `esc_apply_duty_ext` пишет целую часть кода 8/9/10-битного ШИМ (без
+  округления вверх), чтобы фактическая скважность не превышала лимит ESC/АКБ; dithering в
+  Bluejay v0.21 не реализован.
+- **Приватный мост (`src/core/physics/cp_world_esc.h`, `cp_world.c`, без изменения
+  `include/mt_api/`):** POD `cp_esc_cfg` (208 Б, побитово равен `pt_esc_cfg`), `cp_esc_event`
+  (tick, esc_index, kind, tone_id, strength, freq_hz, duration_ms), `cp_esc_event_kind`:
+  `NONE=0, BEEP=1, STARTUP_MELODY=2, F1_SHORT=3, F2_SHORT=4, BEACON=5, SIGNAL_LOST=6,
+  MOTOR_STALLED=7, SAVE_SETTINGS=8`; функции:
+  `cp_world_esc_cfg_default(out)`, `cp_world_set_esc_cfg(w, esc_index, cfg)`,
+  `cp_world_get_esc_cfg(w, esc_index, out)`, `cp_world_poll_esc_event(w, out)` (1/0/−1),
+  `cp_world_clear_esc_events(w)`. `esc_index=-1` применяет ко всем ESC; невалидные
+  настройки отклоняются (возврат −1) без частичного применения; вызов только между тиками.
+  События — детерминированная FIFO-очередь фиксированного размера (64 в мире), в `pt_hash`
+  не входят; `pt_world.clear`/reset очищают очередь. `pt_hash` расширен настройками и
+  состоянием `pt_esc_ext` (буфер 2048 Б).
+- **Тесты:** новый `tests/unit/test_core_powertrain_bluejay.c` (234 проверки: дефолты,
+  команды/arming/глитчи, startup/stall, RPM/demag, EDT, температура, brake/3D, маяк,
+  мелодия/события, хеш-чувствительность и двойной прогон); в `test_core_physics.c` добавлен
+  `test_esc_bridge` (дефолты, 4 события мелодии, clear без изменения `cp_state_hash`,
+  set/get roundtrip, невалидный индекс/cfg, `esc_index=-1`), HV3 порог `0.17`, ESC0
+  `startup_power_min=20`; `test_core_powertrain` 300/300; `test_powertrain_current_limit`
+  87/87; `test_core_physics` 125/125. `tests/unit/test_core_powertrain.c` и
+  `test_powertrain_current_limit.c` переведены на время arming 0.34 с (10 тиков T2), A-001 —
+  100 мс глитча. `tests/tooling/test_flight_log_e2e.py`: для 5 Racing steady-окно очищено
+  от переходного процесса после re-arm (800 мс), допуск приведён к реальному полётному току
+  ~137 А (125..150 А; статически на стенде ~170 А); для 7LR settle после re-arm увеличен до
+  1000 мс (частичное восстановление burst-бюджета АКБ на disarm, transient >45 А длится
+  ~0,9 с). Это изменение тестового инструмента вне зоны core — осознанное, с сохранением
+  проверок лимитов/канала; 3cine-окно не ослаблялось.
+- **Golden/replay (ADR-040):** двойная генерация replay и 3 replay байт-в-байт совпали
+  (`windows-gcc-local`, `--hash-every 100`); новые финалы: `free_fall`
+  `0x8868a76436da40fa` (crc `0xfe453d7d`, hashes `2F1941E2…6764`), `hover`
+  `0xe7188b1bdd26c545` (crc `0x96c85d74`, hashes `CB1CC082…2537`, replay SHA `094327D9…24C77`),
+  `step` `0xbdc1698369323116` (crc `0xc509f0fd`, hashes `99860A0C…794B`, replay SHA
+  `5BD02DA9…3E3E`), `terminal` `0x2afc338cad36a806` (crc `0x005af999`, hashes `DB096CE0…4631`),
+  `crash` `0xea93d0bec9938a9e` (crc `0x081b78a6`, hashes `3957D448…0217`), `hover_bf`
+  `0x9a9548cf73507f7b` (crc `0x2e0731ad`, hashes `74ADA16A…22E4`); полные SHA-256 — в
+  `docs/perf/core_powertrain.md` §T-002-esc_simulation_bluejay. Прежние финалы: `0xe2330cbc…`,
+  `0x00ffe912…`, `0x6f96984e…`, `0xc6e0a7c0…`, `0x5797a9ca…`, `0x3df5f957…`.
+- **Проверки:** сборка `windows-headless-nosdl`, unit/ctest, детерминизм, `check_deps`,
+  `check_flags`, `check_symbols`, `check_mojibake`, `git diff --check` — см. отчёт PR/итог
+  задачи; `encoding_hygiene_test` PASS; `flight_log_e2e` PASS (9393 проверки, 0 FAIL).
+- **Открытые вопросы/ограничения:** в `test_flight_log_e2e.py` изменены только окна
+  установления и допуск 5 Racing; поведение ESC при полном газе в полёте определяется
+  набегающим потоком; dithering Bluejay v0.21 не реализован (ШИМ-код — целая часть);
+  события писков — выходной канал, не влияющий на хеш/физику.

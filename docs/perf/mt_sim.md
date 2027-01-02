@@ -1,17 +1,17 @@
 # perf: mt_sim (Stage 2, T-004 — ZOH-вход FC, ADR-023; после T-006/ADR-024, T-010 и T-014)
 
-> **Актуальные эталоны (актуализировано 2027-01-02; перегенерация — `b574b8c`,
-> T-002-frames-fix, расширение `pt_hash`):** `hover_bf` `0x3df5f957218af683` (4801 хеш),
-> `hover` `0x00ffe912330d844a` (801), `step` `0x6f96984e072492db` (321), `free_fall`
-> `0xe2330cbc2a017189` (81), `terminal` `0xc6e0a7c0b32784c1` (961), `crash`
-> `0x5797a9ca043029c2` (121); `hover_fc` и его golden/replay удалены в T-213
+> **Актуальные эталоны (актуализировано 2027-01-02; перегенерация — T-002-esc_simulation_bluejay,
+> модель Bluejay v0.21):** `hover_bf` `0x9a9548cf73507f7b` (4801 хеш),
+> `hover` `0xe7188b1bdd26c545` (801), `step` `0xbdc1698369323116` (321), `free_fall`
+> `0x8868a76436da40fa` (81), `terminal` `0x2afc338cad36a806` (961), `crash`
+> `0xea93d0bec9938a9e` (121); `hover_fc` и его golden/replay удалены в T-213
 > (`0c85522`, cleanroom удалён; ADR-045: Betaflight 4.5.1 — единственный backend).
 > Разделы T-004/T-010/T-014/T-016/T-092/T-127/T-128/T-130/T-131/T-133/T-146/T-158…T-212 и
 > T-135 ниже — исторические срезы на дату задачи (в т.ч. хеши `0x848083…`, `0xe722f9…`,
 > `0xfc2df4…`, `0x56cdab…`, `0x3aa251…`, `0x1de1f2…`, `0xa5c2d8…` и метрики
 > `T_HOVER=1256`/ARM 2600 не являются текущими).
 > Процедура перегенерации golden — ниже и в `docs/handoff/fc_sitl.md` (T-135); сводка и
-> SHA-256 — `docs/perf/core_powertrain.md` §T-002-frames-fix.
+> SHA-256 — `docs/perf/core_powertrain.md` §T-002-esc_simulation_bluejay.
 
 **Дата:** 2026-12-15 (замеры), обновлено 2026-12-16 (T-010 — новый `fc_state_hash`;
 T-014 — сценарий `hover_bf` на Betaflight).
@@ -397,3 +397,27 @@ rates 55/55/62, yaw LPF 170, iterm_relax_cutoff 20; синхронно `pid_sum_
   comparator CR↔BF fast 37/509 PASS, full 105/1387 PASS, Level A/B 0; гейты
   `check_deps`/`check_flags`/`check_symbols`/`check_mojibake`/`git diff --check` OK;
   отчёт — `docs/acceptance/T-212-pid-tuning-round2.md`.
+
+## T-002-esc_simulation_bluejay (2027-01-02): перегенерация golden после Bluejay v0.21
+
+Причина: `core_powertrain` переведён на полный приватный путь Bluejay v0.21 (`pt_esc_ext_*`),
+`pt_hash` расширен настройками и состоянием `pt_esc_ext` (буфер 2048 Б), изменена модель
+скважности/ограничений и торможения ESC; очередь событий писков в хеш не входит. Процедура
+ADR-040 / `docs/perf/mt_sim.md`: двойная генерация replay (byte-в-байт совпала) + 3 replay
+(byte-в-байт совпали), `--hash-every 100`, платформа `windows-gcc-local`:
+
+| Сценарий | Тиков | Хешей | replay SHA-256 | replay_crc32 | hashes SHA-256 | Финальный хеш |
+|---|---|---|---|---|---|---|
+| free_fall | 8000 | 81 | `FACDED3C…3598F` | `0xfe453d7d` | `2F1941E2…6764` | `0x8868a76436da40fa` |
+| hover | 80000 | 801 | `094327D9…24C77` | `0x96c85d74` | `CB1CC082…2537` | `0xe7188b1bdd26c545` |
+| step | 32000 | 321 | `5BD02DA9…3E3E` | `0xc509f0fd` | `99860A0C…794B` | `0xbdc1698369323116` |
+| terminal | 96000 | 961 | `8BC39489…A1F2` | `0x005af999` | `DB096CE0…4631` | `0x2afc338cad36a806` |
+| crash | 12000 | 121 | `0606C250…7475` | `0x081b78a6` | `3957D448…0217` | `0xea93d0bec9938a9e` |
+| hover_bf | 480000 | 4801 | `7E0C4F8C…42AB2` | `0x2e0731ad` | `74ADA16A…22E4` | `0x9a9548cf73507f7b` |
+
+Прежние финальные хеши (T-002-frames-fix): `free_fall` `0xe2330cbc2a017189`,
+`hover` `0x00ffe912330d844a`, `step` `0x6f96984e072492db`, `terminal` `0xc6e0a7c0b32784c1`,
+`crash` `0x5797a9ca043029c2`, `hover_bf` `0x3df5f957218af683`. Для `hover` и `step` изменился
+также manifest replay (SHA-256); остальные replay байт-в-байт совпали с прежними.
+Проверка: 6/6 `det_*`, `replay_v1_v2` и unit-тесты powertrain/physics/current_limit — PASS.
+Подробности API/отклонений — `docs/handoff/core_powertrain.md` §T-002-esc_simulation_bluejay.
