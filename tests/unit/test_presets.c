@@ -429,6 +429,15 @@ static void test_equiv_5(const cp_desc* jd) {
                  sizeof(dd.powertrain.battery.ocv_v)) == 0, "eq battery OCV");
     CHECK(memcmp(jd->powertrain.arm_pos_m, dd.powertrain.arm_pos_m,
                  sizeof(dd.powertrain.arm_pos_m)) == 0, "eq pt arm_pos");
+    /* ADR-001-frames-fix: default desc and legacy 5in preset have zero duct fields. */
+    CHECK(dd.body.duct_thrust_gain == 0.0f && dd.body.duct_ref_speed_m_s == 0.0f &&
+          dd.body.duct_drag_area_m2[0] == 0.0f && dd.body.duct_drag_area_m2[1] == 0.0f &&
+          dd.body.duct_drag_area_m2[2] == 0.0f && dd.body.duct_momentum_drag_k == 0.0f,
+          "default desc duct_* zeros");
+    CHECK(jd->body.duct_thrust_gain == 0.0f && jd->body.duct_ref_speed_m_s == 0.0f &&
+          jd->body.duct_drag_area_m2[0] == 0.0f && jd->body.duct_drag_area_m2[1] == 0.0f &&
+          jd->body.duct_drag_area_m2[2] == 0.0f && jd->body.duct_momentum_drag_k == 0.0f,
+          "5in preset duct_* zeros");
 }
 
 /* ---------------- негативные кейсы ---------------- */
@@ -667,9 +676,79 @@ static void test_all_presets(void) {
         if (st == MT_OK) {
             CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK,
                   "5 presets: cp_validate MT_OK");
+            /* ADR-001-frames-fix: legacy presets have no duct_* keys -> zeros. */
+            CHECK(d.body.duct_thrust_gain == 0.0f &&
+                  d.body.duct_ref_speed_m_s == 0.0f &&
+                  d.body.duct_drag_area_m2[0] == 0.0f &&
+                  d.body.duct_drag_area_m2[1] == 0.0f &&
+                  d.body.duct_drag_area_m2[2] == 0.0f &&
+                  d.body.duct_momentum_drag_k == 0.0f,
+                  "5 presets: duct_* default zeros");
         }
     }
     printf("all 5 presets validated\n");
+}
+
+/* ---------------- ADR-001-frames-fix: duct_* preset keys ---------------- */
+
+static void test_duct_presets(const char* text) {
+    /* Пресет с новыми необязательными ключами body.duct_* мапится в cb_desc. */
+    char* dj = replace_once(text, "\"body\": {",
+                            "\"body\": {\n"
+                            "    \"duct_thrust_gain\": 0.10,\n"
+                            "    \"duct_ref_speed_m_s\": 4.0,\n"
+                            "    \"duct_drag_area_m2\": [0.0012, 0.0015, 0.0018],\n"
+                            "    \"duct_momentum_drag_k\": 0.5,");
+    checks++;
+    if (!dj) {
+        printf("FAIL: duct keys mutation pattern missing\n");
+        fails++;
+        return;
+    }
+    cp_desc d;
+    char err[512];
+    err[0] = '\0';
+    mt_status st = mt_preset_load_text(dj, strlen(dj), &d, err, sizeof(err));
+    if (st != MT_OK) printf("duct preset load: status=%d err=%s\n", (int)st, err);
+    CHECK(st == MT_OK, "duct preset loads");
+    if (st == MT_OK) {
+        CHECK_NEAR(d.body.duct_thrust_gain, 0.10, 1e-7, "duct_thrust_gain mapped");
+        CHECK_NEAR(d.body.duct_ref_speed_m_s, 4.0, 1e-7, "duct_ref_speed_m_s mapped");
+        CHECK_NEAR(d.body.duct_drag_area_m2[0], 0.0012, 1e-8, "duct_drag_area_m2[0]");
+        CHECK_NEAR(d.body.duct_drag_area_m2[1], 0.0015, 1e-8, "duct_drag_area_m2[1]");
+        CHECK_NEAR(d.body.duct_drag_area_m2[2], 0.0018, 1e-8, "duct_drag_area_m2[2]");
+        CHECK_NEAR(d.body.duct_momentum_drag_k, 0.5, 1e-7, "duct_momentum_drag_k mapped");
+        /* core validation accepts the loaded descriptor */
+        CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK, "duct preset cp_validate");
+    }
+    /* Негативные кейсы: тип, размер массива, диапазоны/конечность. */
+    mut_fail("duct: gain type", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": \"x\"", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: ref type", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": \"fast\"", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: drag not array", dj, "[0.0012, 0.0015, 0.0018]",
+             "0.0012", MT_ERR_INVALID, "array of 3");
+    mut_fail("duct: drag len", dj, "[0.0012, 0.0015, 0.0018]",
+             "[0.0012, 0.0015]", MT_ERR_INVALID, "array of 3");
+    mut_fail("duct: drag elem type", dj, "[0.0012, 0.0015, 0.0018]",
+             "[0.0012, \"x\", 0.0018]", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: gain range", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": 0.6", MT_ERR_CONFIG, "duct_thrust_gain");
+    mut_fail("duct: gain neg", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": -0.1", MT_ERR_CONFIG, "duct_thrust_gain");
+    mut_fail("duct: gain NaN", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": NaN", MT_ERR_INVALID, "unexpected character");
+    mut_fail("duct: ref zero with gain", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": 0.0", MT_ERR_CONFIG, "duct_ref_speed_m_s");
+    mut_fail("duct: ref negative", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": -1.0", MT_ERR_CONFIG, "duct_ref_speed_m_s");
+    mut_fail("duct: drag neg", dj, "[0.0012, 0.0015, 0.0018]",
+             "[-0.0012, 0.0015, 0.0018]", MT_ERR_CONFIG, "duct_drag_area_m2");
+    mut_fail("duct: momentum range", dj, "\"duct_momentum_drag_k\": 0.5",
+             "\"duct_momentum_drag_k\": 2.5", MT_ERR_CONFIG, "duct_momentum_drag_k");
+    mut_fail("duct: momentum neg", dj, "\"duct_momentum_drag_k\": 0.5",
+             "\"duct_momentum_drag_k\": -0.5", MT_ERR_CONFIG, "duct_momentum_drag_k");
+    free(dj);
 }
 
 /* ---------------- детерминизм и общие объекты ---------------- */
@@ -872,6 +951,7 @@ int main(int argc, char** argv) {
     }
     test_negative(text5);
     test_cross_validation(text5);
+    test_duct_presets(text5);
     test_determinism(text5, len5, &presets[1]);
     test_shared_objects(text5, &presets[1]);
     for (int p = 0; p < 3; p++) {

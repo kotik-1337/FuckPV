@@ -31,7 +31,7 @@
 extern "C" {
 #endif
 
-#define CB_API_VERSION 0x0200u
+#define CB_API_VERSION 0x0210u   /* v2.1, ADR-001-frames-fix: append-only duct fields */
 #define CB_MAX_MOTORS 4u
 #define CB_WORLD_MAGIC 0x4342574Cu /* "CBWL" */
 
@@ -120,6 +120,13 @@ typedef struct {
     uint8_t contact_iterations;           /* 8                              */
     uint8_t auto_respawn;                /* 1 = respawn to checkpoint after crash_time */
     uint8_t _pad[2];
+
+    /* Duct / prop-guard model (ADR-001-frames-fix): all zero = disabled. */
+    float duct_thrust_gain;        /* 0..0.5, hover thrust gain (fraction)          */
+    float duct_ref_speed_m_s;      /* V0, m/s: speed where thrust gain -> 0;        */
+                                   /* 0 allowed when duct_thrust_gain == 0          */
+    float duct_drag_area_m2[3];    /* extra CdA x/y/z from ducts/guards, m^2        */
+    float duct_momentum_drag_k;    /* 0..2, momentum drag coefficient (whole craft) */
 } cb_desc;
 
 enum {

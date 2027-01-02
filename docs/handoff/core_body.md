@@ -91,3 +91,44 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
   если в будущем появится прямая мутация `cb_obb` вне этих функций, потребуется вызов
   `cb_obb_update_bounds()`. Кинематические OBB в уровнях MVP не используются; проверено
   только статическое `COLL`-геометрией уровней.
+
+**T-006-frames-fix (2027-01-02): модель защит пропеллеров (duct / prop guard) по ADR-001-frames-fix.**
+
+- **Контракт (`include/mt_api/core_body.h`, `CB_API_VERSION 0x0200 -> 0x0210`):** в конец
+  `cb_desc` (после `_pad[2]`) append-only добавлены `float duct_thrust_gain` (0..0.5, прирост
+  тяги в висении, доля), `float duct_ref_speed_m_s` (`V0`, м/с, скорость спада прироста до 0;
+  0 допустим при `duct_thrust_gain == 0`), `float duct_drag_area_m2[3]` (доп. CdA x/y/z, м²) и
+  `float duct_momentum_drag_k` (0..2, коэффициент momentum drag). Все поля = 0 по умолчанию
+  (`memset` в `mt_default_desc.c` и `map_body`); существующие пресеты не содержат `duct_*`.
+- **Физика (`src/core/body/cb_aero.c`):**
+  1. прирост тяги на моторе: после `Tcmd = clamp(...)` вычисляется
+     `f_duct = 1 + duct_thrust_gain * max(0, 1 - (|v_ax[i]| / V0)^2)` при
+     `duct_thrust_gain > 0 && V0 > 0` (иначе 1), `T = Tcmd * f_duct`; `T` используется далее
+     во всех силах/моментах, `thrust_n`/`thrust_eff_n`, ratio, ground effect/VRS/interference/
+     propwash и индукции (направление по `thrust_axis` не меняется);
+  2. сопротивление: `(drag_area_m2[axis] + duct_drag_area_m2[axis])` в блоке `kx/ky/kz`
+     (множитель `wash` — как раньше);
+  3. momentum drag (только горизонтальные x/y FRD): при `duct_momentum_drag_k > 0`
+     `A_disk = CB_MAX_MOTORS * pi * R^2`, `Vxy = sqrtf(vrel_b.x^2 + vrel_b.y^2)`,
+     `k_m = duct_momentum_drag_k * rho * A_disk * Vxy`, из `Fdx/Fdy` вычитается
+     `k_m * vrel_b.x / k_m * vrel_b.y`; вертикальная составляющая не вводится.
+- **Валидация (`cb_validate`, `cb_world.c`):** диапазоны и конечность по ADR §3; при
+  `duct_thrust_gain > 0` требуется `duct_ref_speed_m_s > 0`; отрицательные/NaN/Inf отклоняются.
+  При `duct_thrust_gain == 0` допустимы ненулевые drag/momentum и любой `>= 0` `ref_speed`.
+- **Совместимость/детерминизм:** при нулевых duct-полях `f_duct = 1` (точное умножение на 1),
+  добавки сопротивления и momentum drag нулевые — силы/траектории бит-в-бит прежние,
+  golden/реплеи не менялись (`cb_hash` считается только по состоянию, duct-поля — конфигурация).
+  Новых состояний, libm и аллокаций в тике нет.
+- **Тесты:** `core_body_unit` (`test_duct_model`: прирост при `v_ax=0` ×(1+gain), при
+  `|v_ax| >= V0` ×1 и бит-в-бит как без дукта, монотонность, симметрия `|v_ax|`, неизменность
+  направления/отсутствие момента, чувствительность поведения при равенстве хеша после reset,
+  добавка drag по осям, momentum drag ∝ `|v_xy|·v_xy` и 0 при k=0/вертикальном потоке,
+  негативы валидации и границы); `preset_loader` (старые пресеты → нули, пресет с `duct_*`
+  мапится, негативы типов/массива/диапазонов). `MT_API_VERSION` не менялся.
+- **Ограничения/вне MVP:** отдельный момент от дукта (центр давления выше ЦТ), потери на
+  кромке/зазоре, модель колец в столкновениях (`prop_hit_radius_m` остаётся) — пост-MVP;
+  momentum drag учитывается только в горизонтальных осях аппарата (вертикаль — без него).
+  Калибровка параметров пресетов 3" cinewhoop / tinywhoop — T-005/T-007-frames-fix.
+- **Производительность:** `cb_step` пустой мир 0.72–0.87 мкс/тик (100k, `test_core_body`,
+  бюджет ≤25 мкс/тик); duct-ветки добавляют несколько операций на мотор только при ненулевых
+  полях — `docs/perf/core_body.md`.

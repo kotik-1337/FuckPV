@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define CP_API_VERSION 0x0110u   /* v1.1, ADR-030: append-only spawn/флаги/pt_err_count */
+#define CP_API_VERSION 0x0120u   /* v1.2, ADR-001-frames-fix: cb_desc duct_* (append-only) */
 
 typedef struct cp_world cp_world;
 
