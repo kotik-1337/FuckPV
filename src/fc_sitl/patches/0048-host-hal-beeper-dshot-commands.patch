@@ -1,0 +1,455 @@
+diff --git a/src/main/target/SITL/target.h b/src/main/target/SITL/target.h
+--- a/src/main/target/SITL/target.h
++++ b/src/main/target/SITL/target.h
+@@ -169,6 +169,11 @@
+ #define USE_DSHOT_TELEMETRY
+ #define USE_DSHOT_TELEMETRY_STATS
+ #define USE_RPM_FILTER
++/* T-006-esc_simulation_bluejay: реальные последовательности FC-бипера Betaflight. */
++#define USE_BEEPER
++#ifndef BEEPER_PWM_HZ
++#define BEEPER_PWM_HZ 2700
++#endif
+ /* host-HAL: eRPM/температура идут через bidir DShot telemetry, ESC sensor не нужен */
+ #undef USE_ESC_SENSOR
+ #undef USE_ESC_SENSOR_INFO
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -88,6 +88,10 @@
+ #include "pg/rx.h"
+ #include "pg/scheduler.h"
+ #include "pg/vcd.h"
++#include "pg/beeper.h"
++#include "pg/beeper_dev.h"
++#include "drivers/sound_beeper.h"
++#include "io/beeper.h"
+ 
+ #include "rx/crsf.h"
+ #include "fc_rc_parity.h"
+@@ -1369,19 +1373,254 @@
+ }
+ 
+ /* --------------------------------------------------------------------- */
+-/* DShot command layer: host-заглушки (аппаратный таймер/DMA не моделируется) */
+-/* --------------------------------------------------------------------- */
++/* T-006-esc_simulation_bluejay: host-бипер и DShot-команды               */
++/* --------------------------------------------------------------------- */
++
++/* Очередь фронтов BF-бипера: {virtual_time_us, on, freq, mode}. Без malloc,
++ * детерминирована; в fc_state_hash/sim_state_hash не входит. */
++#define HOST_BEEPER_Q_CAP 256u
++#define HOST_BEEPER_DEFAULT_FREQ_HZ 2700u
++static bf_host_beeper_event host_beeper_q[HOST_BEEPER_Q_CAP];
++static uint32_t host_beeper_q_head;
++static uint32_t host_beeper_q_tail;
++static uint32_t host_beeper_dropped_count;
++static uint32_t host_beeper_edges_count;
++static uint32_t host_beeper_mode_value;
++static uint32_t host_beeper_mode_changes_count;
++static uint16_t host_beeper_frequency = HOST_BEEPER_DEFAULT_FREQ_HZ;
++static uint8_t host_beeper_is_on;
++
++void host_beeper_init(uint16_t frequency) {
++    host_beeper_frequency = frequency ? frequency : (uint16_t)HOST_BEEPER_DEFAULT_FREQ_HZ;
++    host_beeper_is_on = 0u;
++}
++
++void host_beeper_mode(uint8_t mode) {
++    if (mode != host_beeper_mode_value) {
++        host_beeper_mode_value = mode;
++        host_beeper_mode_changes_count++;
++    }
++}
++
++void host_beeper_set(bool on) {
++    const uint8_t want = on ? 1u : 0u;
++    if (want == host_beeper_is_on) return;
++    host_beeper_is_on = want;
++    const uint32_t head = host_beeper_q_head;
++    if ((uint32_t)(head - host_beeper_q_tail) >= HOST_BEEPER_Q_CAP) {
++        host_beeper_dropped_count++;
++        return;
++    }
++    bf_host_beeper_event *ev = &host_beeper_q[head & (HOST_BEEPER_Q_CAP - 1u)];
++    ev->time_us = micros();
++    ev->freq_hz = host_beeper_frequency;
++    ev->on = want;
++    ev->mode = (uint8_t)host_beeper_mode_value;
++    host_beeper_q_head = head + 1u;
++    host_beeper_edges_count++;
++}
++
++void host_beeper_toggle(void) {
++    host_beeper_set(host_beeper_is_on == 0u);
++}
++
++int bf_host_beeper_pop(bf_host_beeper_event *out) {
++    if (!out) return 0;
++    if (host_beeper_q_tail == host_beeper_q_head) return 0;
++    *out = host_beeper_q[host_beeper_q_tail & (HOST_BEEPER_Q_CAP - 1u)];
++    host_beeper_q_tail++;
++    return 1;
++}
++
++uint32_t bf_host_beeper_dropped(void) { return host_beeper_dropped_count; }
++uint32_t bf_host_beeper_edges_total(void) { return host_beeper_edges_count; }
++uint32_t bf_host_beeper_mode_changes(void) { return host_beeper_mode_changes_count; }
++
++const char *bf_host_beeper_mode_name(uint8_t mode) {
++    switch ((beeperMode_e)mode) {
++    case BEEPER_SILENCE: return "silence";
++    case BEEPER_GYRO_CALIBRATED: return "gyro_calibrated";
++    case BEEPER_RX_LOST: return "rx_lost";
++    case BEEPER_RX_LOST_LANDING: return "rx_lost_landing";
++    case BEEPER_DISARMING: return "disarming";
++    case BEEPER_ARMING: return "arming";
++    case BEEPER_ARMING_GPS_FIX: return "arming_gps_fix";
++    case BEEPER_BAT_CRIT_LOW: return "bat_crit_low";
++    case BEEPER_BAT_LOW: return "bat_low";
++    case BEEPER_GPS_STATUS: return "gps_status";
++    case BEEPER_RX_SET: return "rx_set";
++    case BEEPER_ACC_CALIBRATION: return "acc_calibration";
++    case BEEPER_ACC_CALIBRATION_FAIL: return "acc_calibration_fail";
++    case BEEPER_READY_BEEP: return "ready_beep";
++    case BEEPER_MULTI_BEEPS: return "multi_beeps";
++    case BEEPER_DISARM_REPEAT: return "disarm_repeat";
++    case BEEPER_ARMED: return "armed";
++    case BEEPER_SYSTEM_INIT: return "system_init";
++    case BEEPER_USB: return "usb";
++    case BEEPER_BLACKBOX_ERASE: return "blackbox_erase";
++    case BEEPER_CRASH_FLIP_MODE: return "crash_flip_mode";
++    case BEEPER_CAM_CONNECTION_OPEN: return "cam_connection_open";
++    case BEEPER_CAM_CONNECTION_CLOSE: return "cam_connection_close";
++    case BEEPER_RC_SMOOTHING_INIT_FAIL: return "rc_smoothing_init_fail";
++    case BEEPER_ARMING_GPS_NO_FIX: return "arming_gps_no_fix";
++    case BEEPER_ALL: return "all";
++    default: return "unknown";
++    }
++}
++
++/* DShot-команды (beacon 1..5, save settings и т.п.): минимальная host-очередь
++ * по семантике drivers/dshot_command.c 4.5.1. Кадры команд — выходной канал
++ * приложения (передаются в cp_esc_input), в хеш состояния не входят. */
++#define HOST_DSHOT_JOB_CAP 4u
++#define HOST_DSHOT_FRAME_CAP 64u
++#define HOST_DSHOT_INITIAL_DELAY_US 10000u
++#define HOST_DSHOT_COMMAND_DELAY_US 1000u
++#define HOST_DSHOT_PROTOCOL_DETECTION_MS 3000u
++
++typedef struct {
++    uint8_t command;
++    uint8_t motor_mask;
++    uint8_t repeats_left;
++    uint8_t active;
++    uint32_t next_us;
++} host_dshot_job;
++
++static host_dshot_job host_dshot_jobs[HOST_DSHOT_JOB_CAP];
++static uint8_t host_dshot_job_head;
++static uint8_t host_dshot_job_tail;
++static uint8_t host_dshot_job_active;
++static bf_host_dshot_cmd_frame host_dshot_frame_q[HOST_DSHOT_FRAME_CAP];
++static uint32_t host_dshot_frame_head;
++static uint32_t host_dshot_frame_tail;
++static uint32_t host_dshot_dropped_count;
++static uint32_t host_dshot_total_count;
+ 
+ bool useDshotTelemetry = false;
+ dshotDMAHandlerCycleCounters_t dshotDMAHandlerCycleCounters;
+-static uint8_t host_last_dshot_cmd;
++
++static uint8_t host_dshot_job_count(void) {
++    return (uint8_t)((host_dshot_job_head + HOST_DSHOT_JOB_CAP - host_dshot_job_tail) % HOST_DSHOT_JOB_CAP);
++}
++
++static void host_dshot_activate_if_idle(uint32_t now_us) {
++    if (host_dshot_job_active) return;
++    if (host_dshot_job_tail == host_dshot_job_head) return;
++    host_dshot_job *job = &host_dshot_jobs[host_dshot_job_tail];
++    job->active = 1u;
++    if (job->next_us == 0u) job->next_us = now_us + HOST_DSHOT_INITIAL_DELAY_US;
++    host_dshot_job_active = 1u;
++}
++
++static void host_dshot_service(void) {
++    const uint32_t now = micros();
++    host_dshot_activate_if_idle(now);
++    while (host_dshot_job_active) {
++        host_dshot_job *job = &host_dshot_jobs[host_dshot_job_tail];
++        if ((int32_t)(now - job->next_us) < 0) break;
++        const uint32_t head = host_dshot_frame_head;
++        if ((uint32_t)(head - host_dshot_frame_tail) >= HOST_DSHOT_FRAME_CAP) {
++            host_dshot_dropped_count++;
++        } else {
++            bf_host_dshot_cmd_frame *fr = &host_dshot_frame_q[head & (HOST_DSHOT_FRAME_CAP - 1u)];
++            fr->time_us = now;
++            fr->command = job->command;
++            fr->motor_mask = job->motor_mask;
++            host_dshot_frame_head = head + 1u;
++            host_dshot_total_count++;
++        }
++        if (job->repeats_left > 1u) {
++            job->repeats_left--;
++            job->next_us += HOST_DSHOT_COMMAND_DELAY_US;
++        } else {
++            job->active = 0u;
++            host_dshot_job_tail = (uint8_t)((host_dshot_job_tail + 1u) % HOST_DSHOT_JOB_CAP);
++            host_dshot_job_active = 0u;
++            if (host_dshot_job_tail != host_dshot_job_head) {
++                host_dshot_jobs[host_dshot_job_tail].next_us = now + HOST_DSHOT_COMMAND_DELAY_US;
++                host_dshot_activate_if_idle(now);
++            }
++        }
++    }
++}
++
++static void host_events_reset(void) {
++    host_beeper_q_head = 0u;
++    host_beeper_q_tail = 0u;
++    host_beeper_dropped_count = 0u;
++    host_beeper_edges_count = 0u;
++    host_beeper_mode_value = 0u;
++    host_beeper_mode_changes_count = 0u;
++    host_beeper_frequency = HOST_BEEPER_DEFAULT_FREQ_HZ;
++    host_beeper_is_on = 0u;
++    host_dshot_job_head = 0u;
++    host_dshot_job_tail = 0u;
++    host_dshot_job_active = 0u;
++    memset(host_dshot_jobs, 0, sizeof(host_dshot_jobs));
++    host_dshot_frame_head = 0u;
++    host_dshot_frame_tail = 0u;
++    host_dshot_dropped_count = 0u;
++    host_dshot_total_count = 0u;
++}
++
++int bf_host_dshot_cmd_pop(bf_host_dshot_cmd_frame *out) {
++    if (!out) return 0;
++    if (host_dshot_frame_tail == host_dshot_frame_head) return 0;
++    *out = host_dshot_frame_q[host_dshot_frame_tail & (HOST_DSHOT_FRAME_CAP - 1u)];
++    host_dshot_frame_tail++;
++    return 1;
++}
++
++uint32_t bf_host_dshot_cmd_dropped(void) { return host_dshot_dropped_count; }
++uint32_t bf_host_dshot_cmd_total(void) { return host_dshot_total_count; }
++
++/* T-006: тестовые хуки (вне тика): прямой вызов BF beeper()/dshotCommandWrite(). */
++void bf_host_test_beeper_mode(uint8_t mode) {
++    beeper((beeperMode_e)mode);
++}
++
++void bf_host_test_dshot_command(uint8_t index, uint8_t motorCount, uint8_t command,
++                                uint8_t blocking) {
++    dshotCommandWrite(index, motorCount, command,
++                      blocking ? DSHOT_CMD_TYPE_BLOCKING : DSHOT_CMD_TYPE_INLINE);
++}
++int bf_host_dshot_cmd_queue_empty(void) {
++    return (host_dshot_frame_tail == host_dshot_frame_head) ? 1 : 0;
++}
+ 
+ void dshotCommandWrite(uint8_t index, uint8_t motorCount, uint8_t command, dshotCommandType_e commandType) {
+-    UNUSED(index);
+-    UNUSED(motorCount);
+-    UNUSED(commandType);
+-    host_last_dshot_cmd = command;
+-    (void)host_last_dshot_cmd; /* clang 23: -Wunused-but-set-global */
++    (void)commandType;
++    if (command > DSHOT_MAX_COMMAND) return;
++    if (host_dshot_job_count() >= HOST_DSHOT_JOB_CAP - 1u) return;
++    uint8_t mask = 0u;
++    if (motorCount > MAX_SUPPORTED_MOTORS) motorCount = MAX_SUPPORTED_MOTORS;
++    for (uint8_t i = 0; i < motorCount; i++) {
++        if (index == ALL_MOTORS || index == i) mask |= (uint8_t)(1u << i);
++    }
++    if (mask == 0u) return;
++    uint8_t repeats = 1u;
++    switch (command) {
++    case DSHOT_CMD_SPIN_DIRECTION_1:
++    case DSHOT_CMD_SPIN_DIRECTION_2:
++    case DSHOT_CMD_3D_MODE_OFF:
++    case DSHOT_CMD_3D_MODE_ON:
++    case DSHOT_CMD_SAVE_SETTINGS:
++    case DSHOT_CMD_SPIN_DIRECTION_NORMAL:
++    case DSHOT_CMD_SPIN_DIRECTION_REVERSED:
++    case DSHOT_CMD_EXTENDED_TELEMETRY_ENABLE:
++    case DSHOT_CMD_EXTENDED_TELEMETRY_DISABLE:
++        repeats = 10u;
++        break;
++    default:
++        break;
++    }
++    host_dshot_job *job = &host_dshot_jobs[host_dshot_job_head];
++    memset(job, 0, sizeof(*job));
++    job->command = command;
++    job->motor_mask = mask;
++    job->repeats_left = repeats;
++    job->next_us = 0u; /* активируется с DSHOT_INITIAL_DELAY_US */
++    host_dshot_job_head = (uint8_t)((host_dshot_job_head + 1u) % HOST_DSHOT_JOB_CAP);
++    host_dshot_activate_if_idle(micros());
+ }
+ 
+ void dshotSetPidLoopTime(uint32_t pidLoopTime) {
+@@ -1389,25 +1628,29 @@
+ }
+ 
+ bool dshotCommandQueueEmpty(void) {
+-    return true;
++    return (host_dshot_job_active == 0u && host_dshot_job_head == host_dshot_job_tail) ? true : false;
+ }
+ 
+ bool dshotCommandIsProcessing(void) {
+-    return false;
++    return host_dshot_job_active != 0u;
+ }
+ 
+ uint8_t dshotCommandGetCurrent(uint8_t index) {
+-    UNUSED(index);
+-    return 0u;
++    if (!host_dshot_job_active || index >= MAX_SUPPORTED_MOTORS) return 0u;
++    const host_dshot_job *job = &host_dshot_jobs[host_dshot_job_tail];
++    return (job->motor_mask & (uint8_t)(1u << index)) ? job->command : 0u;
+ }
+ 
+ bool dshotCommandOutputIsEnabled(uint8_t motorCount) {
+     UNUSED(motorCount);
++    host_dshot_service();
+     return true;
+ }
+ 
+ bool dshotStreamingCommandsAreEnabled(void) {
+-    return false;
++    /* host: PWM-протокол моторного слоя (PWM_TYPE_STANDARD), но DShot-команды
++     * доставляются в виртуальные ESC; ждём 3 с после инициализации как BF. */
++    return motorIsEnabled() && millis() > HOST_DSHOT_PROTOCOL_DETECTION_MS;
+ }
+ 
+ /* Аппаратный DShot-вывод (DMA/bitbang) на host не реализован: моторный
+@@ -1567,7 +1810,7 @@
+     host_msp_connected = 0u;
+     host_dshot_frames = 0u;
+     host_dshot_temp_phase = 0u;
+-    host_last_dshot_cmd = 0u;
++    host_events_reset();
+     for (int i = 0; i < 4; i++) {
+         host_esc_erpm[i] = 0.0f;
+         host_esc_temp_c[i] = 0.0f;
+@@ -1849,6 +2092,9 @@
+     if (cfg->imu_mode == 1u && cfg->gyro_model != 0u) {
+         gyroStartCalibration(false);
+     }
++#ifdef USE_BEEPER
++    beeperInit(beeperDevConfig());
++#endif
+     tasksInit();
+ 
+     return 0;
+@@ -1970,6 +2216,7 @@
+     }
+ 
+     scheduler();
++    host_dshot_service();
+ }
+ 
+ /* T-164: обновление RC-входа в BF без шага планировщика/физики — используется
+diff --git a/src/main/drivers/sound_beeper.c b/src/main/drivers/sound_beeper.c
+--- a/src/main/drivers/sound_beeper.c
++++ b/src/main/drivers/sound_beeper.c
+@@ -30,7 +30,15 @@
+ 
+ #include "sound_beeper.h"
+ 
+-#ifdef USE_BEEPER
++#ifdef FC_SITL_VIRTUAL_CLOCK
++/* T-006-esc_simulation_bluejay: host-реализация без GPIO/PWM (очередь событий
++ * {virtual_time_us, on, freq} в target/SITL/fc_host.c). */
++extern void host_beeper_init(uint16_t frequency);
++extern void host_beeper_set(bool on);
++extern void host_beeper_toggle(void);
++#endif
++
++#if defined(USE_BEEPER) && !defined(FC_SITL_VIRTUAL_CLOCK)
+ static IO_t beeperIO = DEFIO_IO(NONE);
+ static bool beeperInverted = false;
+ static uint16_t beeperFrequency = 0;
+@@ -80,6 +88,9 @@
+ 
+ void systemBeep(bool onoff)
+ {
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    host_beeper_set(onoff);
++#else
+ #ifdef USE_BEEPER
+     if (beeperFrequency == 0) {
+         IOWrite(beeperIO, beeperInverted ? onoff : !onoff);
+@@ -92,10 +103,14 @@
+ #else
+     UNUSED(onoff);
+ #endif
++#endif
+ }
+ 
+ void systemBeepToggle(void)
+ {
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    host_beeper_toggle();
++#else
+ #ifdef USE_BEEPER
+     if (beeperFrequency == 0) {
+         IOToggle(beeperIO);
+@@ -106,10 +121,14 @@
+     }
+ #endif
+ #endif
++#endif
+ }
+ 
+ void beeperInit(const beeperDevConfig_t *config)
+ {
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    host_beeper_init(config ? config->frequency : 0u);
++#else
+ #ifdef USE_BEEPER
+     beeperFrequency = config->frequency;
+     if (beeperFrequency == 0) {
+@@ -130,4 +149,5 @@
+ #else
+     UNUSED(config);
+ #endif
++#endif
+ }
+diff --git a/src/main/io/beeper.c b/src/main/io/beeper.c
+--- a/src/main/io/beeper.c
++++ b/src/main/io/beeper.c
+@@ -59,6 +59,11 @@
+ #include "sensors/sensors.h"
+ 
+ #include "beeper.h"
++
++#ifdef FC_SITL_VIRTUAL_CLOCK
++/* T-006-esc_simulation_bluejay: хук смены режима бипера (причина/диагностика). */
++extern void host_beeper_mode(uint8_t mode);
++#endif
+ 
+ #ifdef BEEPER_INVERTED
+ #define IS_OPEN_DRAIN   false
+@@ -280,6 +285,9 @@
+ 
+     beeperPos = 0;
+     beeperNextToggleTime = 0;
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    host_beeper_mode((uint8_t)selectedCandidate->mode);
++#endif
+ }
+ 
+ void beeperSilence(void)
+@@ -294,6 +302,9 @@
+     beeperPos = 0;
+ 
+     currentBeeperEntry = NULL;
++#ifdef FC_SITL_VIRTUAL_CLOCK
++    host_beeper_mode((uint8_t)BEEPER_SILENCE);
++#endif
+ }
+ 
+ /*

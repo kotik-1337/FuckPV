@@ -478,6 +478,41 @@ int bf_host_dshot_codec_test(uint16_t value12, uint16_t *decoded_out);
 const char *bf_host_rx_provider_name(void);
 void bf_host_parity_diag_get(bf_host_parity_diag *out);
 
+/* T-006-esc_simulation_bluejay: очередь фронтов FC-бипера Betaflight
+ * ({virtual_time_us, on, freq_hz, mode}) и очередь DShot-команд для ESC.
+ * Очереди фиксированного размера, вне fc_state_hash/sim_state_hash;
+ * сбрасываются в bf_host_init(). motor_mask в BF-порядке моторов
+ * (0=RR,1=FR,2=RL,3=FL); мост fc_sitl_events.h переводит в контрактный. */
+typedef struct bf_host_beeper_event_s {
+    uint32_t time_us;
+    uint16_t freq_hz;
+    uint8_t on;
+    uint8_t mode; /* beeperMode_e (BF) */
+} bf_host_beeper_event;
+
+int bf_host_beeper_pop(bf_host_beeper_event *out);
+uint32_t bf_host_beeper_dropped(void);
+uint32_t bf_host_beeper_edges_total(void);
+uint32_t bf_host_beeper_mode_changes(void);
+const char *bf_host_beeper_mode_name(uint8_t mode);
+
+typedef struct bf_host_dshot_cmd_frame_s {
+    uint32_t time_us;
+    uint8_t command;
+    uint8_t motor_mask; /* BF motor bit mask */
+    uint8_t _pad[2];
+} bf_host_dshot_cmd_frame;
+
+int bf_host_dshot_cmd_pop(bf_host_dshot_cmd_frame *out);
+uint32_t bf_host_dshot_cmd_dropped(void);
+uint32_t bf_host_dshot_cmd_total(void);
+int bf_host_dshot_cmd_queue_empty(void);
+
+/* T-006: тестовые хуки (вне тика) для проверки реальных BF путей. */
+void bf_host_test_beeper_mode(uint8_t mode);
+void bf_host_test_dshot_command(uint8_t index, uint8_t motorCount, uint8_t command,
+                                uint8_t blocking);
+
 #ifdef __cplusplus
 }
 #endif

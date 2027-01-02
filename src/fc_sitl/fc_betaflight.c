@@ -29,6 +29,7 @@
 #include "mt_api/core_math.h"
 
 #include "bf_host/bf_host.h"
+#include "bf_host/fc_sitl_events.h"
 #include "bf_host/fc_parity_bf_defaults.h"
 #include "bf_host/fc_sitl_ext.h"
 #include "fc_parity_test_hooks.h"
@@ -1495,3 +1496,46 @@ const char *fc_version_string(void) {
 uint32_t fc_abi_version(void) {
     return FC_SITL_ABI_VERSION;
 }
+
+/* ---------------- T-006-esc_simulation_bluejay: события писков ----------------
+ * Очереди BF-бипера и DShot-команд живут в host-HAL (fc_host.c); мост
+ * переводит маску моторов BF (0=RR,1=FR,2=RL,3=FL) в контрактный порядок
+ * FR(0),RL(1),FL(2),RR(3). Очереди не входят в fc_state_hash. */
+static const uint8_t bf_events_bf_to_contract[4] = {3u, 0u, 1u, 2u};
+
+int fc_sitl_beeper_pop(fc_sitl_beeper_event *out) {
+    bf_host_beeper_event ev;
+    if (!out) return 0;
+    if (!bf_host_beeper_pop(&ev)) return 0;
+    out->time_us = ev.time_us;
+    out->freq_hz = ev.freq_hz;
+    out->on = ev.on;
+    out->mode = ev.mode;
+    return 1;
+}
+
+const char *fc_sitl_beeper_mode_name(uint8_t mode) {
+    return bf_host_beeper_mode_name(mode);
+}
+
+uint32_t fc_sitl_beeper_dropped(void) { return bf_host_beeper_dropped(); }
+uint32_t fc_sitl_beeper_edges_total(void) { return bf_host_beeper_edges_total(); }
+uint32_t fc_sitl_beeper_mode_changes(void) { return bf_host_beeper_mode_changes(); }
+
+int fc_sitl_dshot_cmd_pop(fc_sitl_dshot_cmd *out) {
+    bf_host_dshot_cmd_frame fr;
+    if (!out) return 0;
+    if (!bf_host_dshot_cmd_pop(&fr)) return 0;
+    uint8_t mask = 0u;
+    for (uint8_t i = 0u; i < 4u; i++) {
+        if (fr.motor_mask & (uint8_t)(1u << i))
+            mask |= (uint8_t)(1u << bf_events_bf_to_contract[i]);
+    }
+    out->time_us = fr.time_us;
+    out->command = fr.command;
+    out->motor_mask = mask;
+    return 1;
+}
+
+uint32_t fc_sitl_dshot_cmd_dropped(void) { return bf_host_dshot_cmd_dropped(); }
+uint32_t fc_sitl_dshot_cmd_total(void) { return bf_host_dshot_cmd_total(); }
