@@ -47,57 +47,37 @@ def _r(v, n=4):
 
 
 # --------------------------------------------------------------------------
-# ground -> planar partition -> gen specs + static_geometry entries
+# baked ground apron -> organic mesh authored in build_art_assets.py
+# (T-017 review: no rectangular gen-mesh pad anymore; the organic mesh
+# carries a planar uv1 chart for the lightmap baker)
 # --------------------------------------------------------------------------
 
 GEN_DIR = HERE / "gen"
-BAKE_PADS = [
-    ("pad0", "ground_concrete", -120.0, -108.0, 36.0, 10.0, 8.0),
-]
 
 
 def emit_gen_specs():
     GEN_DIR.mkdir(parents=True, exist_ok=True)
     for old in GEN_DIR.glob("ground_*.mesh.gen.json"):
         old.unlink()
-    for i, (name, key, x0, z0, w, d, tile) in enumerate(BAKE_PADS):
-        spec = {
-            "schema": "mt_meshgen-1.0",
-            "id": "levels/bando_v3/ground/%s" % name,
-            "type": "terrain",
-            "seed": 12100 + i,
-            "lod": 1,
-            "params": {
-                "origin_m": [x0, z0],
-                "size_m": [w, d],
-                "base_y_m": 0.0,
-                "amp_m": 0.0,
-                "cells": [1, 1],
-                "tile_m": tile,
-            },
-            "vertex_format": "world",
-        }
-        path = GEN_DIR / ("ground_%s.mesh.gen.json" % name)
-        path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n",
-                        encoding="utf-8", newline="\n")
 
 
 def ground_entries():
     out = []
-    for (name, key, x0, z0, w, d, _tile) in BAKE_PADS:
-        mat = dict(B.material(key))
-        mat["id"] = "mat://bv3/gw_%s" % key
-        mat["uv_scale"] = [1.0, 1.0]
-        out.append({
-            "id": "sg_ground_%s" % name,
-            "mesh": "mesh://levels/bando_v3/ground/%s.mtmesh" % name,
-            "material": mat,
-            "transform": {"position": [0.0, 0.0, 0.0]},
-            "lightmap": {"mode": "bake", "luxels_per_meter": 2.0,
-                         "cast_shadow": True, "receive_shadow": True},
-            "collision": "none",
-            "flags": [],
-        })
+    name = "pad0"
+    key = "ground_concrete"
+    mat = dict(B.material(key))
+    mat["id"] = "mat://bv3/gw_%s" % key
+    mat["uv_scale"] = [1.0, 1.0]
+    out.append({
+        "id": "sg_ground_%s" % name,
+        "mesh": "mesh://levels/bando_v3/ground/%s.mtmesh" % name,
+        "material": mat,
+        "transform": {"position": [0.0, 0.0, 0.0]},
+        "lightmap": {"mode": "bake", "luxels_per_meter": 2.0,
+                     "cast_shadow": True, "receive_shadow": True},
+        "collision": "none",
+        "flags": [],
+    })
     return out
 
 
@@ -325,7 +305,7 @@ def build_world():
             "sun": {
                 "direction": [0.280, 0.429, 0.859],
                 "color": [0.7800, 0.8000, 0.8200],
-                "intensity": 1.75,
+                "intensity": 2.15,
                 "angular_radius_deg": 1.0,
                 "disc": False,
             },
@@ -343,7 +323,7 @@ def build_world():
             "color": [0.2779, 0.3115, 0.3428], "density": 0.0022,
             "height_falloff": 0.12, "ground_z": 0.0,
         },
-        "ambient": {"color": [0.2150, 0.2450, 0.2750], "intensity": 1.95},
+        "ambient": {"color": [0.2150, 0.2450, 0.2750], "intensity": 1.70},
         # schema minimum for the world default is 4.0; ground slabs override
         # luxels_per_meter=2.0 per surface (T-010 bake budget).
         "lightmap": {

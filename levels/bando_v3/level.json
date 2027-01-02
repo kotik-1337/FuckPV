@@ -88,7 +88,7 @@
           0.8,
           0.82
         ],
-        "intensity": 1.75,
+        "intensity": 2.15,
         "angular_radius_deg": 1.0,
         "disc": false
       },
@@ -119,7 +119,7 @@
         0.245,
         0.275
       ],
-      "intensity": 1.95
+      "intensity": 1.7
     },
     "lightmap": {
       "page_size": 512,
@@ -1964,9 +1964,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          1.02,
-          0.98,
-          0.86,
+          0.97,
+          0.96,
+          0.84,
           1.0
         ]
       },
@@ -1994,9 +1994,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          1.02,
-          0.98,
-          0.86,
+          0.97,
+          0.96,
+          0.84,
           1.0
         ]
       },
@@ -2024,9 +2024,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          1.02,
-          0.98,
-          0.86,
+          0.97,
+          0.96,
+          0.84,
           1.0
         ]
       },
@@ -2054,9 +2054,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          1.02,
-          0.98,
-          0.86,
+          0.97,
+          0.96,
+          0.84,
           1.0
         ]
       },

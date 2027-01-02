@@ -10,7 +10,7 @@
   "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
   "slot_count": 51,
   "texture_count": 51,
-  "png_total_bytes": 4650700,
+  "png_total_bytes": 4648196,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -395,14 +395,15 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#8a7f52",
+        "base": "#67634a",
+        "light": "#7c785a",
         "soil_amt": 44,
-        "soil": "#6b5d48",
+        "soil": "#5a523f",
         "gentle": true
       },
-      "notes": "Steppe grass, near-stationary grain, 1024 px / 56 m tile (T-016).",
-      "png_bytes": 265820,
-      "sha256": "456887dc7801e26f26d98fa531d15178f3403b124906985e8253ba6b3e2778ee"
+      "notes": "Muted dry-grass/olive-brown steppe, 1024 px / 56 m tile (T-017 review).",
+      "png_bytes": 263316,
+      "sha256": "63cf5dc897fb76f510620df044773ad337138d5ff39b67b38dfb88f1876d4190"
     },
     {
       "id": "bv3_steppe_b",

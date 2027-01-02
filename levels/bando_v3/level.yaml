@@ -34,7 +34,7 @@ world:
     sun:
       direction: [0.28, 0.429, 0.859]
       color: [0.78, 0.8, 0.82]
-      intensity: 1.75
+      intensity: 2.15
       angular_radius_deg: 1.0
       disc: false
     clouds: {coverage: 0.85, scale: 1.8, speed_m_s: 2.0, height_m: 700.0}
@@ -49,7 +49,7 @@ world:
     ground_z: 0.0
   ambient:
     color: [0.215, 0.245, 0.275]
-    intensity: 1.95
+    intensity: 1.7
   lightmap: {page_size: 512, format: rgb565, max_pages: 8, default_luxels_per_meter: 4.0, overbright_scale: 2.0, bounce: 1}
   detail_props: {enabled: false}
   wind_volumes: []
@@ -637,7 +637,7 @@ static_geometry:
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_steppe.mttex
     detail: tex://levels/bando_v3/bv3_detail_noise.mttex
-    tint: [1.02, 0.98, 0.86, 1.0]
+    tint: [0.97, 0.96, 0.84, 1.0]
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none

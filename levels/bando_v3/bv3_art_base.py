@@ -73,7 +73,7 @@ MAT_SPECS = {
     # 1024 px source and per-vertex ca macro variation (see bv3_art.py) so
     # the 580 m field shows no repeating wallpaper pattern.
     "steppe": dict(tex="bv3_steppe",
-                   tint=[1.02, 0.98, 0.86, 1.0], tile=56.0, detail=True),
+                   tint=[0.97, 0.96, 0.84, 1.0], tile=56.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
     "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=6.0),
     "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=6.0),

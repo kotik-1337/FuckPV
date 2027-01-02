@@ -33,6 +33,11 @@ BLEND_M = 8.0                # flat->hill blend around objects
 _READY = False
 _HN = None                   # coarse node heights [iz][ix], (NZ+1) x (NX+1)
 _EXTRA_FLATS = []
+# keep the five spawn spots flat at y=0 so fixed spawn heights stay valid
+SPAWN_FLATS = [
+    (0.0, 158.0, 5.0), (0.0, 150.0, 5.0), (-105.0, 155.0, 5.0),
+    (160.0, -5.0, 5.0), (-50.0, -115.0, 5.0),
+]
 
 # --- organic shapes --------------------------------------------------------
 # curved roads: (material, half_width_m, [(x,z)...])
@@ -92,13 +97,47 @@ def _en(x, z):
             + 0.22 * math.sin(x * 0.53 - z * 0.47 + 2.0))
 
 
-def _base_patch(x, z):
-    edge = _en(x, z)
-    for (mat, cx, cz, hx, hz) in PATCHES:
-        lx, lz = abs(x - cx), abs(z - cz)
-        if lx > hx * 1.35 + 2.0 or lz > hz * 1.35 + 2.0:
+# T-017 review: no axis-aligned rectangles/squircles on the ground. Every
+# pad/patch is a union of rotated lobed ellipses with angular harmonics and
+# world-space ragged noise, so the borders read as organic worn shapes.
+_BLOB_LOBES = (
+    (0.00, 0.00, 1.00, 1.00),
+    (0.42, -0.28, 0.42, 0.46),
+    (-0.38, 0.30, 0.40, 0.44),
+)
+
+
+def _blob_contains(x, z, cx, cz, hx, hz, idx, amp):
+    dx = x - cx
+    dz = z - cz
+    lim = 1.95 + 0.35 * amp
+    if abs(dx) > hx * lim + 3.0 or abs(dz) > hz * lim + 3.0:
+        return False
+    ang = ((idx * 53 + int(cx * 3.0) + int(cz * 5.0)) % 58 - 29) * (math.pi / 180.0)
+    ca, sa = math.cos(ang), math.sin(ang)
+    ux = (dx * ca + dz * sa) / hx
+    uz = (-dx * sa + dz * ca) / hz
+    for li, (ox, oz, sr, st) in enumerate(_BLOB_LOBES):
+        lx = (ux - ox) / sr
+        lz = (uz - oz) / st
+        d = math.hypot(lx, lz)
+        if d > 1.55:
             continue
-        if (lx / hx) ** 4 + (lz / hz) ** 4 <= 1.0 + 0.32 * edge:
+        th = math.atan2(lz, lx)
+        ph = idx * 1.73 + li * 2.17 + cx * 0.11 + cz * 0.07
+        rad = (1.0
+               + amp * (0.55 * math.sin(3.0 * th + ph)
+                        + 0.30 * math.sin(5.0 * th + ph * 1.4)
+                        + 0.15 * math.sin(8.0 * th + ph * 0.7))
+               + 0.55 * amp * _en(x * 0.62 + ph, z * 0.62 - ph))
+        if d <= rad:
+            return True
+    return False
+
+
+def _base_patch(x, z):
+    for i, (mat, cx, cz, hx, hz) in enumerate(PATCHES):
+        if _blob_contains(x, z, cx, cz, hx, hz, 40 + i, 0.52):
             return mat
     return "gv_dirt_grass"
 
@@ -119,12 +158,8 @@ def _road_mat(x, z, edge):
     for (mat, x0, z0, x1, z1) in FLOOR_RECTS:
         if x0 <= x <= x1 and z0 <= z <= z1:
             return mat
-    for (mat, cx, cz, hx, hz) in PADS:
-        lx, lz = abs(x - cx), abs(z - cz)
-        if lx > hx * 1.35 + 2.0 or lz > hz * 1.35 + 2.0:
-            continue
-        val = (lx / hx) ** 4 + (lz / hz) ** 4
-        if val <= 1.0 + 0.30 * edge:
+    for i, (mat, cx, cz, hx, hz) in enumerate(PADS):
+        if _blob_contains(x, z, cx, cz, hx, hz, 10 + i, 0.36):
             return mat
     for (mat, hw, pts) in ROADS:
         # quick bbox reject
@@ -164,7 +199,7 @@ def _hill(x, z):
          + 0.26 * math.sin(x * 0.079 + z * 0.061 + 1.7)
          + 0.18 * math.sin((x - z) * 0.097 + 0.2)
          + 0.12 * math.sin(x * 0.17 + 0.4) * math.sin(z * 0.15 + 1.1))
-    return 2.0 * (0.5 + 0.5 * n)           # gentle 0..2 m relief, short ripples
+    return 3.2 * (0.5 + 0.5 * n)           # 0..3.2 m gentle relief (T-017 review)
 
 
 def note_flat(x: float, z: float, r: float) -> None:
@@ -237,9 +272,13 @@ def configure(sc) -> None:
             if xmax < FX0 or xmin > FX1 or zmax < FZ0 or zmin > FZ1:
                 continue
             mark_rect(xmin, zmin, xmax, zmax)
-    # decal flat spots
+    # decal flat spots + spawn spots + baked boiler apron
     for (x, z, r) in _EXTRA_FLATS:
         mark_rect(x - r, z - r, x + r, z + r)
+    for (x, z, r) in SPAWN_FLATS:
+        mark_rect(x - r, z - r, x + r, z + r)
+    mark_rect(BAKE_PAD_CENTER[0] - 26.0, BAKE_PAD_CENTER[1] - 9.5,
+              BAKE_PAD_CENTER[0] + 26.0, BAKE_PAD_CENTER[1] + 9.5)
     # roads/pads/floors
     nxg, nzg = GNX, GNZ
     for j in range(nzg):
@@ -366,11 +405,37 @@ def _chunk(x, z):
     return "gnd_%d_%d" % (j, i)
 
 
-# planar baked apron (T-017): one rectangular lightmapped concrete pad in
-# front of the boiler house keeps the bake pipeline (>=1 lightmap page) while
-# the rest of the interior terrain is a vertexlit heightfield.  Terrain
-# triangles are clipped exactly along this rectangle (no coplanar overlap).
-BAKE_RECTS = [(-120.0, -108.0, -84.0, -98.0)]
+# T-017 review: the baked concrete apron in front of the boiler is an
+# organic ragged polygon mesh (authored in build_art_assets.py directly via
+# MeshBuilder, planar uv1 chart for the baker) lifted 6 cm above the flat
+# terrain; no rectangular hole/clip in the terrain is needed anymore.
+BAKE_PAD_CENTER = (-102.0, -103.0)
+BAKE_PAD_RX, BAKE_PAD_RZ = 15.2, 5.0
+BAKE_PAD_Y = 0.06
+BAKE_RECTS = []
+
+
+def bake_pad_ring(n=56):
+    """Organic ragged outline of the baked boiler apron (CCW from +Y)."""
+    cx, cz = BAKE_PAD_CENTER
+    pts = []
+    for i in range(n):
+        th = 2.0 * math.pi * i / n
+        rad = (1.0 + 0.14 * math.sin(3.0 * th + 0.9)
+               + 0.08 * math.sin(5.0 * th + 2.2)
+               + 0.04 * math.sin(9.0 * th + 0.4))
+        x = cx + BAKE_PAD_RX * rad * math.cos(th)
+        z = cz + BAKE_PAD_RZ * rad * math.sin(th)
+        rad2 = 1.0 + 0.12 * _en(x * 0.7, z * 0.7)
+        pts.append((cx + (x - cx) * rad2, cz + (z - cz) * rad2))
+    area = 0.0
+    for i in range(n):
+        x1, z1 = pts[i]
+        x2, z2 = pts[(i + 1) % n]
+        area += x1 * z2 - x2 * z1
+    if area < 0.0:
+        pts.reverse()
+    return pts
 
 
 def _clip_half(poly, axis, bound, keep_le):
