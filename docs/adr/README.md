@@ -38,3 +38,4 @@
 - [ADR-001-esc_simulation_bluejay — Эмуляция ESC Bluejay v0.21 и хранение настроек](ADR-001-esc_simulation_bluejay-bluejay-esc-model.md) (локальный ID ветки `esc_simulation_bluejay`)
 - [ADR-002-esc_simulation_bluejay — Подключение к ESC: движок 4-way, TCP-мост, встроенный редактор](ADR-002-esc_simulation_bluejay-esc-bridge.md) (локальный ID ветки `esc_simulation_bluejay`)
 - [ADR-003-esc_simulation_bluejay — Реальные писки моторов (BF/Bluejay) и RPM в BF Configurator](ADR-003-esc_simulation_bluejay-real-beeps-rpm.md) (локальный ID ветки `esc_simulation_bluejay`)
+- [ADR-004-esc_simulation_bluejay — Append-only `audio_synth` v1.4: реальные события ESC Bluejay (T-006)](ADR-004-esc_simulation_bluejay-audio-v14-events.md) (локальный ID ветки `esc_simulation_bluejay`)
