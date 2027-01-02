@@ -75,14 +75,25 @@
 
 ## 2. Продуктовая рамка (не пересматривать без product-owner)
 
-- FPV-симулятор: 3" cinewhoop (класс Cinelog30, 4S), 5" freestyle (6S 1300), 7" long-range;
+- FPV-симулятор (6 готовых пресетов дрона): 3" cinewhoop (класс Cinelog30 V3, 4S), 5" freestyle
+  (5F, 6S 1300), 5" racing (5R, регламентный класс ФГДР 200 мм), 7" long-range (7LR), 7" racing
+  (7R, регламентный класс ФГДР 330 мм), tinywhoop 75 мм (класс 75 мм ФГДР, 1S 550 LiHV ≤4,35 В,
+  ≤50 г с АКБ, защита пропеллеров); 5R/7R — регламентные по ФГДР (приказ Минспорта 28.10.2024
+  № 1063 в ред. 22.07.2025 № 581); модель защит пропеллеров (duct) входит в MVP по ADR-051
+  (`duct_thrust_gain`, `duct_ref_speed_m_s`, `duct_drag_area_m2[3]`, `duct_momentum_drag_k`) для
+  3" cinewhoop и tinywhoop 75 мм;
 - MVP: 2 уровня (`race_ring`, `bando`), **свободный полёт**, всё доступно сразу, RU/EN;
-- вне MVP: гонка/таймер, гараж и комплектующие, звук, тинивупы 65/75 мм, HD OSD, мультиплеер;
+- звук в MVP (ADR-048/049/050): процедурный `audio_synth` без сэмплов (раздельные слои моторов и
+  пропеллеров, supersaw, стартовые писки ESC/аккумулятора, постобработка, подэкран «Звук»: 10
+  строк, оверсэмплинг Авто/x2/x4/x8), desktop SDL3 Audio и web WebAudio/AudioWorklet;
+- вне MVP: гонка/таймер, глубокий гараж и комплектующие, тинивупы 65 мм и прочие классы вне MVP,
+  HD OSD, мультиплеер;
 - десктоп и web: Betaflight 4.5.1 SITL — единственный FC backend (ADR-045; OSD, MSP/CLI, Blackbox);
   web: WebGL1, Chrome/Edge; C10 действует для всех сборок через Betaflight 4.5.1 SITL (B2, ADR-045;
   окончательная приёмка Configurator/Blackbox Explorer — на desktop), C7 (≤4 мс) — только desktop;
-- стек: C17 + C ABI, SDL3 3.4.22, glad2 (GL 2.1), собственный `render_retro`, CMake 3.28+/Ninja,
-  Emscripten 7.0.5; Windows — clang-cl (MSVC — контрольная сборка без FC);
+- стек: C17 + C ABI, SDL3 3.4.22 (включая SDL3 Audio; `SDL_AUDIO=ON` для desktop), glad2 (GL 2.1),
+  собственный `render_retro`, CMake 3.28+/Ninja, Emscripten 7.0.5; Windows — clang-cl (MSVC —
+  контрольная сборка без FC);
 - лицензия продукта GPL-3.0-or-later (из-за Betaflight), собственные модули MIT; бесплатно;
 - железо: GPU 2012+ класса GT 8600 (бюджет 60+ FPS на 1280×720 сохраняется), CPU 2 ядра 2,4 ГГц;
 - стиль: ретро 2000–2005 — осознанная идентичность; приоритет физике, атмосфере и летабельности.
@@ -138,16 +149,17 @@
 |---|---|---|
 | **0. Фундамент** (4–5 дн) | `include/mt_api/` v1.0; каркас репо; CMakePresets, DeterminismFlags, CheckDeps; стабы; `det_math` + golden-векторы; `.mtreplay` v2; `mt_sim --headless`; CI-скелет | сборка и `ctest` на доступных целях; реплей `free_fall` даёт одинаковый хеш на Windows/Linux/WASM; include-граф без циклов |
 | **Спайки** (параллельно, 1–4 дн) | SPIKE-W1 (Betaflight SITL под Emscripten без pthread + clang-cl); SPIKE-G1 (GPU класса GT 8600, GL 2.1/FBO, замер); SPIKE-W2 (WebHID/аудио в Chrome) | протоколы в `docs/spikes/`; Betaflight SITL в WASM подтверждён |
-| **1. Ядро симуляции** (12–16 дн) | `core_math`, `core_powertrain`, `core_body`, `core_physics`; unit/физические эталоны; stub-FC; пресеты 3"/5"/7" + калибровка под класс Cinelog30 | 5 реплеев проходят `determinism_gate`; 0,95–2,27 мкс/тик; NaN-тест; висение ±2 % |
+| **1. Ядро симуляции** (12–16 дн) | `core_math`, `core_powertrain`, `core_body`, `core_physics`; unit/физические эталоны; stub-FC; 6 пресетов дрона (3" cinewhoop, 5F, 5R, 7LR, 7R, tinywhoop 75 мм), калибровка по реальным сборкам/ФГДР, модель дукт (ADR-051) | 6 реплеев проходят `determinism_gate`; 0,95–2,27 мкс/тик; NaN-тест; висение ±2 % |
 | **2. FC SITL** (10–14 дн) | Betaflight 4.5.1 submodule + патчи, host-HAL, vSPI + ICM-42688P/BMI270/MAX7456/W25Q128, MSP/CLI, Blackbox, OSD, IMU-шум (desktop и WASM) | `fc_step` 8 кГц; hover-реплей 60 с детерминирован; Configurator читает `diff all`; `.bbl` открывается |
 | **3. Рендер и уровни** (14–18 дн) | `render_retro` (GL 2.1), генератор шейдеров, `.mtlvl` загрузчик/компилятор, lightmaps, `rr_ref`, уровни `race_ring` и `bando`, замер | ≤250 draw calls, ≤150k tris; 60 FPS на целевом GPU; `rr_ref` SSIM ≥0,98; llvmpipe smoke |
-| **4. Камера, OSD, UI, ввод** (8–12 дн) | 2 прохода постобработки, аналоговый канал/помехи, OSD-композит (2 режима), UI (меню/выбор пресета 3"/5"/7"/выбор уровня/полёт/пауза/настройки), HID + геймпад + клавиатура; **без звука** | сценарий «меню → пресет → уровень → полёт → пауза» на Windows; ввод ≤4 мс (desktop) |
-| **5. WASM и контент** (8–10 дн) | WebGL1-сборка, WebHID/Gamepad, fetch `.mtlvl`, `mtool` (`validate`, `gen-*`, `bake-level`), генераторы, `mtbake`, два уровня | web-сценарий полёта в Chrome; `determinism_gate` на WASM; `mtool validate` 0 ошибок; пакет <100 МиБ |
-| **6. Стабилизация и релиз** (6–8 дн) | профили Low/Medium/High + автовыбор, soak-тесты, ASan/UBSan, лицензии, упаковка, документация, tag `v0.1` | все DoD; CI зелёный; пакет <100 МиБ; reproducible build |
+| **4. Камера, OSD, UI, ввод** (8–12 дн) | 2 прохода постобработки, аналоговый канал/помехи, OSD-композит (2 режима), UI (меню/выбор пресета (6 пресетов)/выбор уровня/полёт/пауза/настройки, подэкран «Звук»), HID + геймпад + клавиатура; **звук в MVP** (ADR-048/049/050: `audio_synth`, desktop SDL3 Audio и web WebAudio/AudioWorklet, 10 настроек звука) | сценарий «меню → пресет → уровень → полёт → пауза» на Windows; звук (подэкран «Звук», 10 строк) применяется на лету; ввод ≤4 мс (desktop) |
+| **5. WASM и контент** (8–10 дн) | WebGL1-сборка, WebHID/Gamepad, WebAudio/AudioWorklet, fetch `.mtlvl`, `mtool` (`validate`, `gen-*`, `bake-level`), генераторы, `mtbake`, два уровня | web-сценарий полёта в Chrome (со звуком); `determinism_gate` на WASM; `mtool validate` 0 ошибок; пакет <100 МиБ |
+| **6. Стабилизация и релиз** (6–8 дн) | профили Low/Medium/High + автовыбор (графика и звук), soak-тесты, ASan/UBSan, лицензии, упаковка, финальная приёмка звука, документация, tag `v0.1` | все DoD; CI зелёный; пакет <100 МиБ; reproducible build |
 
-**После MVP (backlog):** гонка/таймер/рекорды, глубокий гараж и комплектующие, `audio_synth`
-(проект готов: `research/07_hid_audio/`), тинивупы 65/75 мм + мини-ресёрч насадок, HD OSD,
-мультиплеер, AI-гонщики, апгрейд Betaflight.
+**После MVP (backlog):** гонка/таймер/рекорды, глубокий гараж и комплектующие, тинивупы 65 мм и
+прочие классы вне MVP (мини-ресёрч насадок), HD OSD, мультиплеер, AI-гонщики, апгрейд Betaflight;
+по звуку — пользовательские мелодии/редактор, профили AM32/BLHeli_32 и пространственное аудио
+(ADR-048).
 
 ---
 
