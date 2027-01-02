@@ -62,15 +62,41 @@ GROUND_SLABS = [
 ]
 
 
-def ground_decal(sc: Scene, mat, x, z, w, d, y=0.06):
-    # T-017: decals stay flat quads on a local flat spot of the new terrain
+def _decal_hash(x, z, salt=0):
+    h = (int(round(x * 37.0 + salt * 11.0)) * 73856093
+         ^ int(round(z * 53.0 + salt * 17.0)) * 19349663)
+    h &= 0x7FFFFFFF
+    h ^= h >> 13
+    h = (h * 1274126177) & 0x7FFFFFFF
+    return h
+
+
+def ground_decal(sc: Scene, mat, x, z, w, d, y=0.06, cell=0,
+                 rot_deg=0.0, cols=2, rows=2):
+    """Flat ground decal quad (2x2 atlas cell, random orientation)."""
     try:
         import bv3_ground as _G
         _G.note_flat(x, z, 0.5 * math.hypot(w, d) + 1.2)
     except Exception:
         pass
-    sc.g.quad_face("fx_decal", mat, x, y, z, w, d, "+y",
-                   uv_rect=(0.0, 0.0, 1.0, 1.0), tile=1.0)
+    col = int(cell) % cols
+    row = (int(cell) // cols) % rows
+    u0, u1 = col / float(cols), (col + 1) / float(cols)
+    v0, v1 = row / float(rows), (row + 1) / float(rows)
+    hw, hd = w * 0.5, d * 0.5
+    a = math.radians(float(rot_deg))
+    ca, sa = math.cos(a), math.sin(a)
+
+    def pt(lx, lz):
+        return (x + lx * ca - lz * sa, y, z + lx * sa + lz * ca)
+
+    p0 = pt(-hw, hd)
+    p1 = pt(hw, hd)
+    p2 = pt(hw, -hd)
+    p3 = pt(-hw, -hd)
+    g = sc.g
+    g.tri("fx_decal", mat, p0, p1, p2, (u0, v1), (u1, v1), (u1, v0))
+    g.tri("fx_decal", mat, p0, p2, p3, (u0, v1), (u1, v0), (u0, v0))
 
 
 def _sign_backing(sc: Scene, x, y, z, w, h, facing):
@@ -109,11 +135,20 @@ def hero_sign_at(sc: Scene, x, y, z, w, h, facing, backing=True):
 
 
 def puddle(sc: Scene, x, z, w, d, y=0.065):
-    ground_decal(sc, "decal_puddle", x, z, w, d, y=y)
+    # T-020: organic 2x2 atlas variant, random heading, no giant ovals
+    w = min(float(w), 3.8)
+    d = min(float(d), 2.6)
+    h = _decal_hash(x, z, 3)
+    ground_decal(sc, "decal_puddle", x, z, w, d, y=y,
+                 cell=h % 4, rot_deg=float((h >> 5) % 360))
 
 
 def crack_decal(sc: Scene, x, z, w, d, y=0.065):
-    ground_decal(sc, "decal_crack", x, z, w, d, y=y)
+    w = min(float(w), 3.6)
+    d = min(float(d), 2.4)
+    h = _decal_hash(x, z, 9)
+    ground_decal(sc, "decal_crack", x, z, w, d, y=y,
+                 cell=h % 4, rot_deg=float((h >> 4) % 360))
 
 
 # --------------------------------------------------------------------------
@@ -278,12 +313,11 @@ def build_z01(sc: Scene):
     scatter_weeds(sc, [(-24.0, 140.0, 24.0, 168.0)], 18, 101,
                   exclude=[(-8.0, 140.0, 8.0, 168.0),
                            (-18.0, 152.0, 20.0, 168.0)])
-    # puddles / cracks on the entrance road
-    puddle(sc, 3.5, 152.0, 5.5, 3.8)
-    puddle(sc, -4.0, 140.0, 4.0, 3.0)
-    puddle(sc, 1.5, 120.0, 6.0, 3.6, y=0.10)
-    crack_decal(sc, 4.8, 135.0, 4.5, 3.2, y=0.10)
-    crack_decal(sc, -3.0, 146.0, 3.8, 2.8, y=0.10)
+    # puddles / cracks on the entrance road (T-020: few, organic, smaller)
+    puddle(sc, 3.5, 152.0, 3.4, 2.2)
+    puddle(sc, -4.0, 140.0, 2.8, 2.0)
+    puddle(sc, 1.5, 120.0, 3.6, 2.2, y=0.10)
+    crack_decal(sc, 4.8, 135.0, 3.4, 2.3, y=0.10)
 
 
 # --------------------------------------------------------------------------
@@ -312,9 +346,8 @@ def build_z02(sc: Scene):
     sign_at(sc, 0, -74.4, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
     sign_at(sc, 4, -73.8, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
     sign_at(sc, 8, -61.8, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
-    puddle(sc, -64.0, 131.5, 4.5, 3.0)
-    puddle(sc, -46.0, 127.0, 3.2, 2.4)
-    crack_decal(sc, -80.0, 130.0, 4.0, 2.6)
+    puddle(sc, -64.0, 131.5, 3.0, 2.0)
+    crack_decal(sc, -80.0, 130.0, 3.0, 2.0)
     # weeds between the alley and the administrative yard
     scatter_weeds(sc, [(-88.0, 126.0, -26.0, 136.0)], 34, 201,
                   exclude=[(-82.0, 108.0, -26.0, 129.5),
@@ -452,10 +485,8 @@ def build_z03(sc: Scene):
     for (hx, hz) in ((-21.4, 4.0), (101.4, 4.0)):
         g.halo("mat_glow_warm", hx, 6.45, hz, 1.5, 1.5)
     # puddles along the gates
-    puddle(sc, 40.0, 47.0, 5.0, 4.0, y=0.10)
-    puddle(sc, 106.0, 4.0, 4.5, 3.5, y=0.10)
-    puddle(sc, -24.0, 4.0, 4.0, 3.2)
-    puddle(sc, 40.0, -36.0, 4.5, 3.5, y=0.10)
+    puddle(sc, 40.0, 47.0, 3.4, 2.3, y=0.10)
+    puddle(sc, 106.0, 4.0, 3.0, 2.2, y=0.10)
     scatter_weeds(sc, [(2.0, 42.0, 96.0, 58.0)], 22, 301,
                   exclude=[(34.0, 40.0, 46.0, 52.0),
                            (-8.0, 52.0, 40.0, 60.0)])
@@ -510,8 +541,7 @@ def build_z04(sc: Scene):
     # atlas decals were embedded INSIDE the wall (z=-108.28) and read
     # mirrored from inside — removed, no duplicates.  The floating chimney
     # plate is removed too (the chimney has no usable wall face).
-    puddle(sc, -102.0, -99.0, 4.0, 2.8, y=0.10)
-    puddle(sc, -86.0, -119.0, 3.5, 2.6)
+    puddle(sc, -86.0, -119.0, 2.6, 1.9)
     scatter_weeds(
         sc, [(-138.0, -145.0, -68.0, -92.0)], 34, 401,
         exclude=[(-122.0, -128.0, -82.0, -106.0),
@@ -543,7 +573,7 @@ def build_z05(sc: Scene):
     sc.cc0_prop("z05_tyre", "ph_old_tyre", (-161.0, 0.0, -38.5), yaw=70.0)
     g.box("z05", "mat_concrete", -159.5, 0.25, -40.0, 1.3, 0.5, 0.8)
     g.box("z05", "mat_concrete", -159.6, 0.7, -40.1, 0.9, 0.4, 0.6)
-    puddle(sc, -163.0, -34.0, 4.2, 3.0)
+    puddle(sc, -163.0, -34.0, 2.8, 1.9)
     scatter_weeds(sc, [(-195.0, -88.0, -140.0, -18.0)], 30, 501,
                   exclude=[(-178.0, -56.0, -152.0, -32.0)])
 
@@ -596,8 +626,7 @@ def build_z06(sc: Scene):
     # lamps along the access road
     street_lamp(sc, -130.0, 86.0, yaw=0.0, prefix="lp_z06a")
     street_lamp(sc, -130.0, 56.0, yaw=180.0, prefix="lp_z06b")
-    puddle(sc, -124.0, 78.0, 4.0, 3.0, y=0.09)
-    puddle(sc, -148.0, 79.8, 5.0, 2.4, y=0.09)
+    puddle(sc, -124.0, 78.0, 2.8, 2.0, y=0.09)
     scatter_weeds(sc, [(-178.0, 45.0, -88.0, 95.0)], 42, 601,
                   exclude=[(-172.0, 70.0, -138.0, 92.0),
                            (-144.0, 31.0, -116.0, 60.0),
@@ -692,9 +721,7 @@ def build_z07(sc: Scene):
     street_lamp(sc, -172.0, 135.4, yaw=0.0, prefix="lp_z07a")
     street_lamp(sc, -146.0, 124.6, yaw=90.0, prefix="lp_z07b")
     street_lamp(sc, -112.0, 140.0, yaw=180.0, prefix="lp_z07c")
-    puddle(sc, -176.0, 130.0, 5.0, 3.2, y=0.09)
-    puddle(sc, -150.0, 141.0, 4.0, 3.0)
-    puddle(sc, -190.0, 140.0, 4.4, 3.2)
+    puddle(sc, -150.0, 141.0, 2.8, 2.0)
     scatter_weeds(sc, [(-208.0, 95.0, -102.0, 168.0)], 58, 701,
                   exclude=[(-201.0, 104.0, -169.0, 119.0),
                            (-166.0, 104.0, -134.0, 119.0),

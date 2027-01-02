@@ -450,9 +450,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_0_0_gv_dirt",
+      "mesh": "mesh://levels/bando_v3/art/gnd_0_0__gv_dirt__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_dirt",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
+        "tint": [
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -479,9 +508,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -508,9 +537,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -537,9 +566,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
           1.0
         ]
       },
@@ -566,9 +595,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -595,9 +624,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -624,9 +653,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -653,9 +682,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          1.14,
-          1.12,
-          1.05,
+          1.08,
+          1.06,
+          1.0,
           1.0
         ]
       },
@@ -682,9 +711,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_0_2_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_0_2__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -711,9 +769,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -740,9 +798,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -769,9 +827,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -798,9 +856,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          1.14,
-          1.12,
-          1.05,
+          1.08,
+          1.06,
+          1.0,
           1.0
         ]
       },
@@ -827,9 +885,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_0_3_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_0_3__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -856,9 +943,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -885,9 +972,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -914,9 +1001,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          1.14,
-          1.12,
-          1.05,
+          1.08,
+          1.06,
+          1.0,
           1.0
         ]
       },
@@ -943,9 +1030,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -972,9 +1059,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
           1.0
         ]
       },
@@ -1001,9 +1088,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1030,9 +1117,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1059,9 +1146,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
           1.0
         ]
       },
@@ -1088,9 +1175,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1117,9 +1204,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1146,9 +1233,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_cracked.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -1175,9 +1262,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_1_2_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_1_2__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -1204,9 +1320,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
           1.0
         ]
       },
@@ -1233,9 +1349,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1262,9 +1378,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1291,9 +1407,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -1320,9 +1436,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_cracked.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -1349,9 +1465,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_1_3_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_1_3__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -1378,9 +1523,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
           1.0
         ]
       },
@@ -1407,9 +1552,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1436,9 +1581,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1465,9 +1610,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -1494,9 +1639,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          1.14,
-          1.12,
-          1.05,
+          1.08,
+          1.06,
+          1.0,
           1.0
         ]
       },
@@ -1523,9 +1668,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_cracked.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -1552,9 +1697,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -1581,9 +1726,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
         "tint": [
-          1.16,
-          1.16,
-          1.14,
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -1610,9 +1755,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
         "tint": [
-          1.08,
-          1.08,
           1.05,
+          1.02,
+          0.93,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_2_0_gv_dirt",
+      "mesh": "mesh://levels/bando_v3/art/gnd_2_0__gv_dirt__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_dirt",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
+        "tint": [
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1639,9 +1813,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1668,9 +1842,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_cracked.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
           1.0
         ]
       },
@@ -1697,9 +1871,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_2_1_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_2_1__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -1726,9 +1929,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1755,9 +1958,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1784,9 +1987,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -1813,9 +2016,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_asphalt_old.mttex",
         "tint": [
-          1.22,
-          1.22,
-          1.19,
+          1.14,
+          1.14,
+          1.11,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_2_2_gv_asphalt_patch",
+      "mesh": "mesh://levels/bando_v3/art/gnd_2_2__gv_asphalt_patch__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_asphalt_patch",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_asphalt_patch.mttex",
+        "tint": [
+          1.08,
+          1.08,
+          1.06,
           1.0
         ]
       },
@@ -1842,9 +2074,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
         "tint": [
-          1.1,
-          1.05,
-          0.96,
+          1.04,
+          1.0,
+          0.9,
           1.0
         ]
       },
@@ -1871,9 +2103,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1900,8 +2132,66 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
+          0.98,
+          0.95,
+          0.82,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_2_3_gv_concrete",
+      "mesh": "mesh://levels/bando_v3/art/gnd_2_3__gv_concrete__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_concrete",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_floor.mttex",
+        "tint": [
+          1.05,
+          1.02,
+          0.93,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_gnd_2_3_gv_dirt",
+      "mesh": "mesh://levels/bando_v3/art/gnd_2_3__gv_dirt__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/gv_dirt",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_dirt.mttex",
+        "tint": [
+          1.04,
+          1.0,
           0.9,
           1.0
         ]
@@ -1929,9 +2219,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_dirt_grass.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.92,
+          1.0,
+          0.98,
+          0.87,
           1.0
         ]
       },
@@ -1958,9 +2248,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_grass_dry.mttex",
         "tint": [
-          1.08,
-          1.03,
-          0.9,
+          0.98,
+          0.95,
+          0.82,
           1.0
         ]
       },
@@ -2023,7 +2313,7 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.97,
+          0.98,
           0.96,
           0.84,
           1.0
@@ -2053,7 +2343,7 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.97,
+          0.98,
           0.96,
           0.84,
           1.0
@@ -2083,7 +2373,7 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.97,
+          0.98,
           0.96,
           0.84,
           1.0
@@ -2113,7 +2403,7 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.97,
+          0.98,
           0.96,
           0.84,
           1.0
@@ -2345,9 +2635,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -3364,9 +3654,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -3742,9 +4032,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.159,
-          0.2122,
-          0.1812,
+          0.1878,
+          0.1746,
+          0.1384,
           1.0
         ]
       },
@@ -3769,11 +4059,11 @@
       "material": {
         "id": "mat://bv3/mat_coal",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          0.0194,
-          0.0194,
-          0.0212,
+          0.52,
+          0.52,
+          0.55,
           1.0
         ]
       },
@@ -3945,9 +4235,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -3974,9 +4264,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.013,
-          0.016,
-          0.0176,
+          0.0685,
+          0.0802,
+          0.0844,
           1.0
         ]
       },
@@ -5049,9 +5339,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.159,
-          0.2122,
-          0.1812,
+          0.1878,
+          0.1746,
+          0.1384,
           1.0
         ]
       },
@@ -5631,9 +5921,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.159,
-          0.2122,
-          0.1812,
+          0.1878,
+          0.1746,
+          0.1384,
           1.0
         ]
       },
@@ -5834,9 +6124,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.013,
-          0.016,
-          0.0176,
+          0.0685,
+          0.0802,
+          0.0844,
           1.0
         ]
       },
@@ -6965,9 +7255,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.159,
-          0.2122,
-          0.1812,
+          0.1878,
+          0.1746,
+          0.1384,
           1.0
         ]
       },
@@ -6992,11 +7282,11 @@
       "material": {
         "id": "mat://bv3/mat_coal",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          0.0194,
-          0.0194,
-          0.0212,
+          0.52,
+          0.52,
+          0.55,
           1.0
         ]
       },
@@ -7313,9 +7603,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.013,
-          0.016,
-          0.0176,
+          0.0685,
+          0.0802,
+          0.0844,
           1.0
         ]
       },
@@ -7951,9 +8241,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.159,
-          0.2122,
-          0.1812,
+          0.1878,
+          0.1746,
+          0.1384,
           1.0
         ]
       },
@@ -7978,11 +8268,11 @@
       "material": {
         "id": "mat://bv3/mat_coal",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_gravel.mttex",
         "tint": [
-          0.0194,
-          0.0194,
-          0.0212,
+          0.52,
+          0.52,
+          0.55,
           1.0
         ]
       },
@@ -8212,9 +8502,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.013,
-          0.016,
-          0.0176,
+          0.0685,
+          0.0802,
+          0.0844,
           1.0
         ]
       },
@@ -9031,9 +9321,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -9963,9 +10253,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -10100,9 +10390,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -11529,9 +11819,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_container.mttex",
         "tint": [
-          0.159,
-          0.2542,
-          0.2623,
+          0.1329,
+          0.1981,
+          0.2016,
           1.0
         ]
       },
@@ -11798,9 +12088,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -12131,9 +12421,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -12433,9 +12723,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -12698,9 +12988,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -12963,9 +13253,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },
@@ -13228,9 +13518,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_green.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.46,
+          0.48,
+          0.45,
           1.0
         ]
       },

@@ -198,83 +198,193 @@ def draw_text_block(c, cx, cy, lines, col, max_w, max_h, max_scale=4):
     raise RuntimeError("5x7 text removed in T-019 (see ADR-003)")
 
 
-# ------------------------------------------------------------------ puddle
+# ------------------------------------------------- puddle / crack atlases
+import math as _math
+
+
+def _put(buf, W: int, x: int, y: int, r: int, g: int, b: int, a: int):
+    if x < 0 or y < 0 or x >= W:
+        return
+    i = (y * W + x) * 4
+    if i < 0 or i + 3 >= len(buf):
+        return
+    buf[i] = 0 if r < 0 else (255 if r > 255 else r)
+    buf[i + 1] = 0 if g < 0 else (255 if g > 255 else g)
+    buf[i + 2] = 0 if b < 0 else (255 if b > 255 else b)
+    buf[i + 3] = 0 if a < 0 else (255 if a > 255 else a)
+
+
+def _mix3(a, b, t):
+    if t <= 0.0:
+        return a
+    if t >= 1.0:
+        return b
+    return (int(a[0] + (b[0] - a[0]) * t + 0.5),
+            int(a[1] + (b[1] - a[1]) * t + 0.5),
+            int(a[2] + (b[2] - a[2]) * t + 0.5))
+
+
+# Per-cell shape parameters: (rx, ry, ((harmonic, amp, phase), ...), noise_amp)
+_PUDDLE_CELLS = (
+    (84.0, 70.0, ((2, 0.18, 0.4), (3, 0.13, 1.7), (5, 0.06, 0.9)), 0.22),
+    (98.0, 56.0, ((2, 0.20, 2.2), (3, 0.10, 0.3), (4, 0.08, 1.4)), 0.20),
+    (84.0, 74.0, ((2, 0.14, 1.1), (3, 0.18, 2.7), (6, 0.06, 0.2)), 0.24),
+    (88.0, 62.0, ((2, 0.22, 1.6), (3, 0.15, 0.5), (5, 0.08, 2.1)), 0.20),
+)
+
+
 def puddle(w: int, h: int, seed: int, p: dict):
-    """Irregular flat puddle decal: dark bluish-grey water with soft edge."""
-    c = tc.Canvas(w, h, 4, (0, 0, 0, 0))
-    base = hx("puddle")
-    rng = tc.Rand(seed ^ 0x51D1)
-    cx, cy = w // 2, h // 2
-    # a few overlapping elliptical lobes
-    lobes = [(cx, cy, w * 0.36, h * 0.28)]
-    for _ in range(4):
-        lobes.append((cx + rng.rng(w // 3) - w // 6,
-                      cy + rng.rng(h // 3) - h // 6,
-                      w * (0.12 + rng.rng(10) / 100.0),
-                      h * (0.1 + rng.rng(8) / 100.0)))
-    for y in range(h):
-        for x in range(w):
-            inside = False
-            edge = 0.0
-            for (lx, ly, rx, ry) in lobes:
-                dx = (x - lx) / max(1.0, rx)
-                dy = (y - ly) / max(1.0, ry)
-                d = dx * dx + dy * dy
-                n = tc.fbm(x, y, w, h, 6, 2, seed, 6101)
-                if d < 1.0 + (n - 128) / 420.0:
-                    inside = True
-                    edge = max(edge, 1.0 - d)
-            if inside:
-                n = tc.fbm(x, y, w, h, 5, 2, seed, 6102)
-                col = tc.scale(base, 150 + n // 3)
-                a = 215
-                if edge < 0.12:
-                    a = 120 + int(max(0.0, edge) * 700)
-                # faint sky reflection band
-                r = tc.fbm_aniso(x, y, w, h, 32, 3, 2, seed, 6103)
-                if r > 170:
-                    col = tc.mix(col, hx("plate_grey"), (r - 170) * 2)
-                c.set(x, y, (col[0], col[1], col[2], min(235, a)))
-    return COLOR_RGBA, bytes(c.buf)
+    """2x2 atlas of organic puddles with overcast sky sheen (T-020).
+
+    Each 256 px cell has an irregular harmonic+noise contour, a stochastic
+    (dithered) alpha-test border that reads as a soft wet edge at distance,
+    a lighter sky-reflection sheen on the upper/central sheet and a darker
+    damp rim.  No flat ideal ovals, no black holes, no blood-red tint.
+    """
+    W, H = w, h
+    cw, ch = W // 2, H // 2
+    buf = bytearray(W * H * 4)
+    water_dark = (46, 57, 63)
+    water_mid = (60, 74, 81)
+    sky_lo = (98, 111, 119)
+    sky_hi = (132, 145, 152)
+    rim = (44, 52, 57)
+    for k in range(4):
+        ox = (k % 2) * cw
+        oy = (k // 2) * ch
+        rx, ry, harms, namp = _PUDDLE_CELLS[k]
+        cell_seed = seed ^ (0x51D1 + k * 7919)
+        cx, cy = cw * 0.5, ch * 0.5
+        for y in range(ch):
+            dy0 = (y - cy) / ry
+            for x in range(cw):
+                dx = (x - cx) / rx
+                dy = dy0
+                d = (dx * dx + dy * dy) ** 0.5
+                th = _math.atan2(dy, dx)
+                rad = 1.0
+                for (hn, ha, hp) in harms:
+                    rad += ha * _math.sin(hn * th + hp + k * 0.7)
+                nlo = (tc.fbm(x, y, cw, ch, 4, 3, cell_seed, 6101) - 128) / 128.0
+                nhi = (tc.fbm(x, y, cw, ch, 22, 2, cell_seed, 6102) - 128) / 128.0
+                f = rad - d + nlo * namp + nhi * 0.055
+                if f < -0.10:
+                    continue
+                cov = f * 6.5 + 0.5
+                if cov <= 0.0:
+                    continue
+                if cov < 1.0:
+                    u = tc.speckle(cell_seed, 6110, x, y) / 255.0
+                    if u > cov:
+                        continue
+                rr = (x / float(cw)) * 0.55 + (1.0 - y / float(ch)) * 0.25
+                sh = (tc.fbm(x, y, cw, ch, 5, 2, cell_seed, 6103) - 128) / 128.0
+                sheen = rr + sh * 0.45
+                if sheen < 0.0:
+                    sheen = 0.0
+                elif sheen > 1.2:
+                    sheen = 1.2
+                if sheen < 0.55:
+                    col = _mix3(water_dark, water_mid, sheen / 0.55)
+                elif sheen < 0.95:
+                    col = _mix3(water_mid, sky_lo, (sheen - 0.55) / 0.40)
+                else:
+                    col = _mix3(sky_lo, sky_hi, (sheen - 0.95) / 0.25)
+                if f < 0.11:
+                    col = _mix3(col, rim, (0.11 - f) * 5.5)
+                _put(buf, W, ox + x, oy + y, col[0], col[1], col[2], 255)
+    return COLOR_RGBA, bytes(buf)
 
 
-# --------------------------------------------------------------- crack decal
+_CRACK_CELLS = (
+    ((0.18, 0.24), (0.82, 0.72), 3),
+    ((0.80, 0.20), (0.22, 0.78), 3),
+    ((0.16, 0.78), (0.78, 0.26), 4),
+    ((0.50, 0.12), (0.46, 0.88), 3),
+)
+
+
+def _draw_crack_line(buf, W, x0, y0, ang, length, width, rng, ink):
+    x, y = float(x0), float(y0)
+    a = ang
+    for step in range(int(length)):
+        if x < 12 or y < 12 or x >= W - 12 or y >= W - 12:
+            break
+        wd = max(1, int(round(width * (1.0 - 0.55 * step / max(1.0, length)))))
+        xi, yi = int(x), int(y)
+        for oy in range(-wd, wd + 1):
+            for ox in range(-wd, wd + 1):
+                if ox * ox + oy * oy <= wd * wd + 1:
+                    d = (ox * ox + oy * oy) ** 0.5 / max(1.0, wd)
+                    shade = int(255 - 70 * d)
+                    _put(buf, W, xi + ox, yi + oy,
+                         ink[0] * shade // 255, ink[1] * shade // 255,
+                         ink[2] * shade // 255, 255)
+        r = rng.rng(100)
+        if r < 14:
+            a += 0.22
+        elif r < 28:
+            a -= 0.22
+        elif r < 33:
+            a += 0.42
+        elif r < 38:
+            a -= 0.42
+        x += _math.cos(a)
+        y += _math.sin(a)
+    return x, y, a
+
+
 def crack_decal(w: int, h: int, seed: int, p: dict):
-    c = tc.Canvas(w, h, 4, (0, 0, 0, 0))
-    ink = rgba("crack")
-    rng = tc.Rand(seed ^ 0xC4AC)
-    dxs = (1, 1, 0, -1, -1, -1, 0, 1)
-    dys = (0, 1, 1, 1, 0, -1, -1, -1)
-    for _ in range(9):
-        x = rng.rng(w)
-        y = rng.rng(h)
-        ang = rng.rng(8)
-        length = 30 + rng.rng(70)
-        for _step in range(length):
-            if 0 <= x < w and 0 <= y < h:
-                c.set(x, y, ink)
-                if 0 <= x + 1 < w:
-                    c.set(x + 1, y, ink)
-                    c.set(x + 1, y, (30, 34, 36, 190))
-            d = rng.rng(10)
-            if d < 3:
-                ang = (ang + 1) & 7
-            elif d < 6:
-                ang = (ang + 7) & 7
-            x += dxs[ang]
-            y += dys[ang]
-            if x < 0 or y < 0 or x >= w or y >= h:
-                break
-    # a few small chips
-    for _ in range(24):
-        cx = rng.rng(w)
-        cy = rng.rng(h)
-        r = 2 + rng.rng(3)
-        for yy in range(-r, r + 1):
-            for xx in range(-r, r + 1):
-                if xx * xx + yy * yy <= r * r:
-                    c.set(cx + xx, cy + yy, (46, 48, 48, 150))
-    return COLOR_RGBA, bytes(c.buf)
+    """2x2 atlas of branching asphalt cracks (T-020).
+
+    Each cell has one main meandering fracture with 2-4 forked branches,
+    thin tapered strokes in muted dark grey (not pure black) and a few
+    chipped flakes; no straight random confetti."""
+    W, H = w, h
+    cw, ch = W // 2, H // 2
+    buf = bytearray(W * H * 4)
+    ink = (44, 47, 48)
+    ink2 = (58, 61, 60)
+    for k in range(4):
+        ox = (k % 2) * cw
+        oy = (k // 2) * ch
+        cell_buf = bytearray(cw * ch * 4)
+        (sx, sy), (ex, ey), nbranch = _CRACK_CELLS[k]
+        rng = tc.Rand(seed ^ (0xC4AC + k * 3571))
+        x0, y0 = sx * cw, sy * ch
+        ex_, ey_ = ex * cw, ey * ch
+        ang0 = _math.atan2(ey_ - y0, ex_ - x0)
+        main_len = ((ex_ - x0) ** 2 + (ey_ - y0) ** 2) ** 0.5
+        stack = [(x0, y0, ang0, main_len, 2.0)]
+        branches_left = nbranch
+        while stack:
+            x, y, a, ln, wd = stack.pop()
+            ex2, ey2, a_end = _draw_crack_line(cell_buf, cw, x, y, a, ln,
+                                               wd, rng, ink)
+            if branches_left > 0 and ln > 30:
+                for _ in range(2 if branches_left > 1 else 1):
+                    if branches_left <= 0:
+                        break
+                    side = 1.0 if rng.rng(2) else -1.0
+                    a2 = a_end + side * (0.45 + 0.25 * rng.rng(10) / 10.0)
+                    bl = ln * (0.28 + 0.28 * rng.rng(10) / 10.0)
+                    stack.append((x + (ex2 - x) * 0.3, y + (ey2 - y) * 0.3,
+                                  a2, bl, max(1.0, wd - 0.8)))
+                    branches_left -= 1
+        for _ in range(10):
+            cx = 20 + rng.rng(cw - 40)
+            cy = 20 + rng.rng(ch - 40)
+            r = 1 + rng.rng(3)
+            for yy in range(-r, r + 1):
+                for xx in range(-r, r + 1):
+                    if xx * xx + yy * yy <= r * r:
+                        _put(cell_buf, cw, cx + xx, cy + yy,
+                             ink2[0], ink2[1], ink2[2], 255)
+        for y in range(ch):
+            src = y * cw * 4
+            dst = ((oy + y) * W + ox) * 4
+            buf[dst:dst + cw * 4] = cell_buf[src:src + cw * 4]
+    return COLOR_RGBA, bytes(buf)
 
 
 # --------------------------------------------------------------- weed atlas
