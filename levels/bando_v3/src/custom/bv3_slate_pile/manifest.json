@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 144,
-    "mode": "none",
-    "output_triangles": 144,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 72,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -108,9 +108,9 @@
       ],
       "mesh_ref": "mesh://sheet_edges__mat_roof_rust.mtmesh",
       "obj": "sheet_edges__mat_roof_rust.obj",
-      "sha256": "211ff46e34aa6c1f870b678a38843697d4c10dc3f5ca616d7c9344b2b84fd42f",
-      "triangles": 36,
-      "vertex_count": 86
+      "sha256": "9b8de3f3060bdaad0fda648a068b3b8d4fc79714839271367a0682ff91a85ecc",
+      "triangles": 18,
+      "vertex_count": 40
     },
     {
       "aabb": {
@@ -133,16 +133,16 @@
       ],
       "mesh_ref": "mesh://slate_sheets__mat_slate.mtmesh",
       "obj": "slate_sheets__mat_slate.obj",
-      "sha256": "3c1f2badd5b1bda0ed78530b63738e5d27078676ad30ab6c2c95327fd9e75c80",
-      "triangles": 108,
-      "vertex_count": 236
+      "sha256": "cf1e4cf47b91b5841805f23dc210646f7d7b75ab60a47b9e1b17665030118152",
+      "triangles": 54,
+      "vertex_count": 114
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_slate_pile.blend",
     "format": ".blend",
-    "sha256": "843a587a1d90943609aa41507d4337a79b53ed0b6d6a901fcd3dfcd6683d429c"
+    "sha256": "b15520446ed0489cc72827fd4b8e33e80562a66808bce21af7c100fae23c8549"
   },
   "split_materials": true,
   "textures": [],

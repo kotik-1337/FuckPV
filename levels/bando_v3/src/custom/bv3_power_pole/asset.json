@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; traverse along Z, line along X"
   },
-  "tris": 280,
+  "tris": 140,
   "part_count": 4,
   "parts": [
     "foundation",
@@ -27,7 +27,7 @@
       "part_id": "foundation__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -35,7 +35,7 @@
       "part_id": "pole__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 52,
+      "triangles": 26,
       "collider_hint": false
     },
     {
@@ -43,7 +43,7 @@
       "part_id": "crossarms__mat_metal_light",
       "material": "mat_metal_light",
       "material_key": "mat_metal_light",
-      "triangles": 96,
+      "triangles": 48,
       "collider_hint": false
     },
     {
@@ -51,7 +51,7 @@
       "part_id": "insulators__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 120,
+      "triangles": 60,
       "collider_hint": false
     }
   ],
@@ -174,5 +174,5 @@
     ],
     "ground_wire_y": 19.5
   },
-  "notes": "Pole + foundation colliders; crossarms/insulators visual. Pair with bv3_power_wire (60 m span)."
+  "notes": "Pole + foundation colliders; crossarms/insulators visual. Pair with bv3_power_wire (60 m span). T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

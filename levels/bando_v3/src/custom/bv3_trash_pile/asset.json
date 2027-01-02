@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z"
   },
-  "tris": 332,
+  "tris": 166,
   "part_count": 6,
   "parts": [
     "bags_dark",
@@ -29,7 +29,7 @@
       "part_id": "bags_dark__mat_plain_dark",
       "material": "mat_plain_dark",
       "material_key": "mat_plain_dark",
-      "triangles": 112,
+      "triangles": 56,
       "collider_hint": false
     },
     {
@@ -37,7 +37,7 @@
       "part_id": "bags_grey__mat_canvas",
       "material": "mat_canvas",
       "material_key": "mat_canvas",
-      "triangles": 112,
+      "triangles": 56,
       "collider_hint": false
     },
     {
@@ -45,7 +45,7 @@
       "part_id": "boards__mat_wood_grey",
       "material": "mat_wood_grey",
       "material_key": "mat_wood_grey",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -53,7 +53,7 @@
       "part_id": "board_dark__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -61,7 +61,7 @@
       "part_id": "tin_cans__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 72,
+      "triangles": 36,
       "collider_hint": false
     },
     {
@@ -69,7 +69,7 @@
       "part_id": "ground_stain__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     }
   ],
@@ -167,5 +167,5 @@
       3.0
     ]
   },
-  "notes": "One box collider; bags are low-poly squashed cylinders."
+  "notes": "One box collider; bags are low-poly squashed cylinders. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

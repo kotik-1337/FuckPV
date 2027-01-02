@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z; stack 6 x 0.25 = 1.5 m + leaning slab"
   },
-  "tris": 180,
+  "tris": 90,
   "part_count": 3,
   "parts": [
     "slabs",
@@ -26,7 +26,7 @@
       "part_id": "slabs__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 48,
+      "triangles": 24,
       "collider_hint": false
     },
     {
@@ -34,7 +34,7 @@
       "part_id": "slab_edges__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 36,
+      "triangles": 18,
       "collider_hint": false
     },
     {
@@ -42,7 +42,7 @@
       "part_id": "rebar__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 96,
+      "triangles": 48,
       "collider_hint": false
     }
   ],
@@ -122,5 +122,5 @@
     "layers": 6,
     "stack_height_m": 1.5
   },
-  "notes": "Leaning slab is visual; stack has one box collider."
+  "notes": "Leaning slab is visual; stack has one box collider. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

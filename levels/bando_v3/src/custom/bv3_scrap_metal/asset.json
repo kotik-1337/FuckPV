@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z"
   },
-  "tris": 168,
+  "tris": 84,
   "part_count": 5,
   "parts": [
     "beams",
@@ -28,7 +28,7 @@
       "part_id": "beams__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -36,7 +36,7 @@
       "part_id": "beams_dark__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -44,7 +44,7 @@
       "part_id": "rust_pipes__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 84,
+      "triangles": 42,
       "collider_hint": false
     },
     {
@@ -52,7 +52,7 @@
       "part_id": "rust_light__mat_rust_light",
       "material": "mat_rust_light",
       "material_key": "mat_rust_light",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -60,7 +60,7 @@
       "part_id": "sheets__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 36,
+      "triangles": 18,
       "collider_hint": false
     }
   ],
@@ -148,5 +148,5 @@
       4.0
     ]
   },
-  "notes": "One box collider; beams/pipes/sheets visual."
+  "notes": "One box collider; beams/pipes/sheets visual. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

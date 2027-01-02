@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 368,
-    "mode": "none",
-    "output_triangles": 368,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 184,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -136,9 +136,9 @@
       ],
       "mesh_ref": "mesh://rebar__mat_metal.mtmesh",
       "obj": "rebar__mat_metal.obj",
-      "sha256": "cfa95d73bff5a0365cb9e627e376d3e4a02f86cdc8226f9331760c1ee47d0e49",
-      "triangles": 32,
-      "vertex_count": 88
+      "sha256": "b9da247631285fdda54842e5fab6456530d4cf3097d0cca7a64338bfd2d731f1",
+      "triangles": 16,
+      "vertex_count": 48
     },
     {
       "aabb": {
@@ -161,9 +161,9 @@
       ],
       "mesh_ref": "mesh://rings__mat_concrete.mtmesh",
       "obj": "rings__mat_concrete.obj",
-      "sha256": "0b85c3f6ab0e86451a7f92b1fd013b00f7739cd55edb7d92085fc3c0f42fdfe5",
-      "triangles": 112,
-      "vertex_count": 194
+      "sha256": "0015d824569e4bf7f2c3ba6ea8c425121bae6a0a1212182ac175d6c9463ace30",
+      "triangles": 56,
+      "vertex_count": 128
     },
     {
       "aabb": {
@@ -186,9 +186,9 @@
       ],
       "mesh_ref": "mesh://rings_dark__mat_concrete_dark.mtmesh",
       "obj": "rings_dark__mat_concrete_dark.obj",
-      "sha256": "7e4ba125c6f2a785e59a58e820ea6854711f9dd0a14fa7086f0dab1f1203e0c9",
-      "triangles": 112,
-      "vertex_count": 220
+      "sha256": "ad703d2ed2ae86df4332f7891e0b41ffdaeb6db78535812b2998d8609a927e67",
+      "triangles": 56,
+      "vertex_count": 122
     },
     {
       "aabb": {
@@ -211,16 +211,16 @@
       ],
       "mesh_ref": "mesh://rings_light__mat_concrete_light.mtmesh",
       "obj": "rings_light__mat_concrete_light.obj",
-      "sha256": "3ed6392206d2cafcb081647d2b8d9b7015ca0aed0e3e30663adfd96a052b9342",
-      "triangles": 112,
-      "vertex_count": 213
+      "sha256": "d52d0bd6adf286d80813afd7c28347f9280765fc683df7d92ea6924cff63929c",
+      "triangles": 56,
+      "vertex_count": 138
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_concrete_rings.blend",
     "format": ".blend",
-    "sha256": "1143165eafff9231afb1b81ffe0a79cfb8a6a9890c932d7deaefbd455784305c"
+    "sha256": "d9a499c5318bb1fcf69c2a6d51709789a5657a66f52c0e524a6f89f8517ef801"
   },
   "split_materials": true,
   "textures": [],

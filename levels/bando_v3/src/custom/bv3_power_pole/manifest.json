@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 280,
-    "mode": "none",
-    "output_triangles": 280,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 140,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -136,9 +136,9 @@
       ],
       "mesh_ref": "mesh://crossarms__mat_metal_light.mtmesh",
       "obj": "crossarms__mat_metal_light.obj",
-      "sha256": "4ad80062275191f12e9250d335b0bd6fbc7873ebb7dfb0b3ed58bc329b702e65",
-      "triangles": 96,
-      "vertex_count": 196
+      "sha256": "d1784250ce1277cc0721532a0262058986b6aabe1af89d24aa5ccb60beb30408",
+      "triangles": 48,
+      "vertex_count": 100
     },
     {
       "aabb": {
@@ -161,9 +161,9 @@
       ],
       "mesh_ref": "mesh://foundation__mat_concrete.mtmesh",
       "obj": "foundation__mat_concrete.obj",
-      "sha256": "ee2a7f9237c0da1a3306058c07f27c1e6ba76615c7c9f75e21965af9b42bf901",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "3bc2fb1fe63a73f9108a8a55eb91423f117e2671f13aef1255a08d4f9a8c8bae",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -186,15 +186,15 @@
       ],
       "mesh_ref": "mesh://insulators__mat_metal_dark.mtmesh",
       "obj": "insulators__mat_metal_dark.obj",
-      "sha256": "a6dd0e1f711660a74461241ebd2f93b62dfe0a330482b937ee163bed091ddc2f",
-      "triangles": 120,
-      "vertex_count": 314
+      "sha256": "fc45efd34c801af42e2e04b6e25ff948b073d23f3a54853c0074fb5d1b2fd759",
+      "triangles": 60,
+      "vertex_count": 167
     },
     {
       "aabb": {
         "max": [
           0.34,
-          19.5,
+          19.1,
           0.34
         ],
         "min": [
@@ -211,16 +211,16 @@
       ],
       "mesh_ref": "mesh://pole__mat_metal.mtmesh",
       "obj": "pole__mat_metal.obj",
-      "sha256": "42507700a557524dabfe203784a0f1e97cfe12fe4d7df066edf3918d3cba6349",
-      "triangles": 52,
-      "vertex_count": 120
+      "sha256": "5c2537e8a63e55309e1b455cc46b934c730c910f1439ef22a353b38f50f85d1f",
+      "triangles": 26,
+      "vertex_count": 59
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_power_pole.blend",
     "format": ".blend",
-    "sha256": "27d6a9a2e95f4894ce6379f6609f793bffb7adafba152a4e1e2cfd6214b507bc"
+    "sha256": "b0b422c3d46c6039f8d3d4d40db27641605d3cdbeaab7c5bc5f56c427d63897c"
   },
   "split_materials": true,
   "textures": [],

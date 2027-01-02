@@ -82,25 +82,27 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 | Метрика | Факт |
 |---|---:|
-| `tri_count` | **109 914** (арт-бакеты 93 907 + пропы/модели 16 007) |
+| `tri_count` | **98 817** (арт-бакеты 82 810 + пропы/модели 16 007) |
 | static_geometry | **313** (312 арт-бакетов + 1 ground) |
 | props | **185** |
 | colliders | **918** (box) |
 | mesh_count / texture_count | **355** / **38** (17 826 520 Б) |
-| geometry_bytes | **11 209 200** Б |
-| lightmap | **1** страница 512² rgb565 (524 288 Б), `pages_hash=0x510b866387a3fabc` |
-| `.mtlvl` | **29 765 800** Б, SHA-256 `a99632294b733f394efb8048c4cfa90c0aed8f2d4c145acfc0ca596b16f19ae1` |
-| hashes | `content_hash=0x356211b51f7e114f`, `source_hash=0xc2ae98e8691055c7`, `file_hash=0x571dcffa48540f59`, `header_hash=0x24283045b33e1b60` |
+| geometry_bytes | **10 077 632** Б |
+| lightmap | **1** страница 512² rgb565 (524 288 Б), `pages_hash=0x3a5897169cc8fea2` |
+| `.mtlvl` | **28 634 152** Б, SHA-256 `12addc2e7bb3cc3bc2a3882199651ee6e44fba963e4ce725ac1bbfc699b8c09b` |
+| hashes | `content_hash=0xc7279fd7969a060d`, `source_hash=0xc2ae98e8691055c7`, `file_hash=0x736e24c6fd36c3ac`, `header_hash=0xe1c17e06bb352312` |
 
-`validate --asset-dir`: **0 ошибок**, 2 предупреждения: `V-37` (mesh-коллайдеры
-пропускаются — все 918 коллайдеров box) и `V-42` (109 914 tris > целевых 100 000;
-осознанное превышение ≤110k ради плотности наполнения, hard limit 150 000 не нарушен).
+`validate --asset-dir`: **0 ошибок**, 1 предупреждение `V-37` (mesh-коллайдеры
+пропускаются — все 918 коллайдеров box); `V-42` отсутствует (98 817 < 100 000).
+Бюджет достигнут децимацией второстепенных sign-free частей 17 моделей
+(Collapse-ratio 0.50–0.85; `bv3_cex1` — 0.85 для не-надписных частей): надписи и
+hero-наполнение ЦЕХ №1 не децимировались.
 `info --json`: все `checks.* = true`.
 `bake-level` детерминирован (два прогона — одинаковый SHA-256 `.mtlvl` и lightmap).
 `check-source` по JSON и YAML даёт один `source_hash`. `test_level_fast`: **35/0**.
 `check_mojibake`: OK (1610 файлов); `encoding_hygiene`: 71/0; `git diff --check`: чисто.
 `test_render_golden`: 569/0; `test_mt_app` headless: 141/0, gl: 394/0. Web-safe
-`mtlvl_web convert --profile safe`: **65 242 268 Б** (62,2 MiB), `web_ok=true`,
+`mtlvl_web convert --profile safe`: **64 110 620 Б** (61,1 MiB), `web_ok=true`,
 `core_webgl1=true`, `requires_extensions=[]`. Headless `mt_app` на `bando_v3.mtlvl`:
 `mt_app: OK`, `spawn_y=0.085`, `pos_z=158.0000`, `nan=0`, `crashes=0`, `respawns=0`.
 
@@ -149,7 +151,9 @@ python tools\mtool.py emit-yaml levels\bando_v3\level.json -o levels\bando_v3\le
   Blender 5.3 authoring через `build_<id>.py` + `_common.py` → `tools/blender/export_scene.py`
   → канонические OBJ/MTL + `manifest.json` + `asset.json`) + **3 переиспользованных
   legacy-модели** `bando_v2` (`bv_glow_cross_unit`, `bv_light_mast`, `bv_gantry_crane`).
-  Всего custom: **62 013 tris**, 449 частей/мешей (включая legacy 2 290 tris).
+  Всего custom: **53 656 tris**, 449 частей/мешей (включая legacy 2 290 tris);
+  ревью-раунд 3 T-022: sign-free части 17 моделей децимированы Collapse-экспортом
+  (надписи и hero-наполнение ЦЕХ №1 сохранены).
 - `src/cc0/` — 30 CC0-моделей (Grab3D / Poly Haven), скопированных из архива `bando_v2`;
   T-022: 7 тяжёлых CC0-мешей децимированы в исходниках (`g3d_trailer`, `g3d_container_20ft`,
   `g3d_fire_escape`, `g3d_beam_stack`, `g3d_rusty_car`, `g3d_dumpster`, `g3d_barrel_stack`)
@@ -237,9 +241,9 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 `bv3_dry_tree`, `bv3_stump`, `bv3_log` — см. `src/custom/ATTRIBUTION.md`.
 
 Бюджеты T-010: весь уровень 220–280k tris (≤300k), текстур 48–72 (≤80–96).
-Здесь: фактический `tri_count` сборки — **109 914** (арт-бакеты 93 907 + пропы/модели
-16 007; плотность ЦЕХ №1 в ревью-раунде 2, допустимый предел ~105–110k); `.mtlvl`
-содержит 38 текстур (новых текстур в ревью-раунде нет).
+Здесь: фактический `tri_count` сборки — **98 817** (арт-бакеты 82 810 + пропы/модели
+16 007; плотность ЦЕХ №1 сохранена, бюджет <100k достигнут оптимизацией вторичной
+геометрии); `.mtlvl` содержит 38 текстур (новых текстур в ревью-раунде нет).
 Источников `bando_v3` — **50 `.mttex`** (+39 cc0-текстур в каталоге cc0).
 
 ## Контракт для T-012

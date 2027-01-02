@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 1748,
-    "mode": "none",
-    "output_triangles": 1748,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 874,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -178,9 +178,9 @@
       ],
       "mesh_ref": "mesh://base__mat_concrete.mtmesh",
       "obj": "base__mat_concrete.obj",
-      "sha256": "b64b36841cdca66fc43661a54ea8a375d372adc439a8ecd357ac207b5643b0e5",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "0b0188bed4ec05f0cdcb8a1bab5a4e53e7d332334009961cc6091647f6a0f29e",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -191,7 +191,7 @@
         ],
         "min": [
           -0.22,
-          47.330002,
+          47.394436,
           -0.22
         ]
       },
@@ -203,19 +203,19 @@
       ],
       "mesh_ref": "mesh://beacon__mat_beacon_red.mtmesh",
       "obj": "beacon__mat_beacon_red.obj",
-      "sha256": "dd1e81bc5408878f1556e6137101715f325d171b08854a5634a3b847458135c3",
-      "triangles": 48,
-      "vertex_count": 144
+      "sha256": "4d596b9b4153695fd0d2917f67f62afd00dfa494b992d4a81efe6415aa72dfb5",
+      "triangles": 24,
+      "vertex_count": 72
     },
     {
       "aabb": {
         "max": [
-          2.529286,
+          2.525328,
           47.400002,
           2.564286
         ],
         "min": [
-          -2.529286,
+          -2.525328,
           1.2,
           -2.564286
         ]
@@ -228,9 +228,9 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "3918d500066f924ad74f6956ed68bec055ff328b74e5037718dca4c5a7bf685f",
-      "triangles": 928,
-      "vertex_count": 2040
+      "sha256": "08ce2e9eb151b60b5ddc740b7eaaebea197fa78b204070ffeeb186d9cdbcea33",
+      "triangles": 464,
+      "vertex_count": 1068
     },
     {
       "aabb": {
@@ -253,15 +253,15 @@
       ],
       "mesh_ref": "mesh://rust__mat_rust.mtmesh",
       "obj": "rust__mat_rust.obj",
-      "sha256": "0998b8aa41de8e9e39d34ef6ad6a16de858d9c423b8523c38ce179c16ead32fa",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "678b2128cef4f1c4bc5ecd6e3daf623284465b4a09680e8dfc35f5f7fa98adfa",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
         "max": [
           1.119867,
-          44.299999,
+          42.0,
           1.137143
         ],
         "min": [
@@ -278,15 +278,15 @@
       ],
       "mesh_ref": "mesh://shaft_bands__mat_plain_white.mtmesh",
       "obj": "shaft_bands__mat_plain_white.obj",
-      "sha256": "12bb2f8a6fc6273d5fd3d1df6628701d861434275d821d351092dba497c1b5a2",
-      "triangles": 180,
-      "vertex_count": 496
+      "sha256": "7828ea1ddb5348c7f3a274cb46c4b58692a2828ba3bdd13fe15bc9e6523f30a9",
+      "triangles": 90,
+      "vertex_count": 246
     },
     {
       "aabb": {
         "max": [
           1.533486,
-          45.900002,
+          27.0,
           1.557143
         ],
         "min": [
@@ -303,15 +303,15 @@
       ],
       "mesh_ref": "mesh://shaft_brick__mat_brick.mtmesh",
       "obj": "shaft_brick__mat_brick.obj",
-      "sha256": "908d594bd8357877b702d2c1ad58c25b77f86a0f90952facb450eafbc69b5ccd",
-      "triangles": 468,
-      "vertex_count": 1140
+      "sha256": "30385dc0ca5d01e3478d1bea3d9d8088ae36c8627e1c4d1600aefe8e0573cbae",
+      "triangles": 234,
+      "vertex_count": 566
     },
     {
       "aabb": {
         "max": [
           2.05,
-          6.0,
+          3.0,
           2.05
         ],
         "min": [
@@ -328,16 +328,16 @@
       ],
       "mesh_ref": "mesh://shaft_soot__mat_brick_soot.mtmesh",
       "obj": "shaft_soot__mat_brick_soot.obj",
-      "sha256": "edaaccb343d850012c042cbae363feb0686a7af08c6b1640ade6a015b144cab1",
-      "triangles": 100,
-      "vertex_count": 214
+      "sha256": "54057081a5853f127f9e63ace66ba91414b90576a5fa24acda112901ee39189e",
+      "triangles": 50,
+      "vertex_count": 116
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_chimney.blend",
     "format": ".blend",
-    "sha256": "35bfd9057e3e1434cd9cc89d8eecac637d4c9531c27f0db5e0a293e9af43d652"
+    "sha256": "d6e3f1c3491066ed729f70cd8b06a1891830b8b6b4eff5440f0e1074d4141897"
   },
   "split_materials": true,
   "textures": [],

@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0"
   },
-  "tris": 1748,
+  "tris": 874,
   "part_count": 7,
   "parts": [
     "shaft_brick",
@@ -30,7 +30,7 @@
       "part_id": "shaft_brick__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 468,
+      "triangles": 234,
       "collider_hint": false
     },
     {
@@ -38,7 +38,7 @@
       "part_id": "shaft_soot__mat_brick_soot",
       "material": "mat_brick_soot",
       "material_key": "mat_brick_soot",
-      "triangles": 100,
+      "triangles": 50,
       "collider_hint": false
     },
     {
@@ -46,7 +46,7 @@
       "part_id": "shaft_bands__mat_plain_white",
       "material": "mat_plain_white",
       "material_key": "mat_plain_white",
-      "triangles": 180,
+      "triangles": 90,
       "collider_hint": false
     },
     {
@@ -54,7 +54,7 @@
       "part_id": "base__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -62,7 +62,7 @@
       "part_id": "metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 928,
+      "triangles": 464,
       "collider_hint": false
     },
     {
@@ -70,7 +70,7 @@
       "part_id": "rust__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -78,7 +78,7 @@
       "part_id": "beacon__mat_beacon_red",
       "material": "mat_beacon_red",
       "material_key": "mat_beacon_red",
-      "triangles": 48,
+      "triangles": 24,
       "collider_hint": false
     }
   ],
@@ -277,5 +277,5 @@
     "platform_y": 30.0,
     "beacon_y": 47.55
   },
-  "notes": "Single collider box approximates the shaft for power loop R>=6 m."
+  "notes": "Single collider box approximates the shaft for power loop R>=6 m. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

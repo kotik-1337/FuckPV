@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 332,
-    "mode": "none",
-    "output_triangles": 332,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 166,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -164,9 +164,9 @@
       ],
       "mesh_ref": "mesh://bags_dark__mat_plain_dark.mtmesh",
       "obj": "bags_dark__mat_plain_dark.obj",
-      "sha256": "6555a1daa0005710e26d489fbeb2eef6d6494d9cdfc77b91d22a18d46e433822",
-      "triangles": 112,
-      "vertex_count": 254
+      "sha256": "2090fba2c8df1b03bae7d8ae3e0538893467cd176352e2cbf846991d0359389a",
+      "triangles": 56,
+      "vertex_count": 144
     },
     {
       "aabb": {
@@ -189,9 +189,9 @@
       ],
       "mesh_ref": "mesh://bags_grey__mat_canvas.mtmesh",
       "obj": "bags_grey__mat_canvas.obj",
-      "sha256": "5055f1b1fb305c6ff66a14ad640480aaa16eb7f8f3b7393e230439132905ab15",
-      "triangles": 112,
-      "vertex_count": 260
+      "sha256": "9ac3f3f41fefe9eef1dfc54b2776e230a5718558a8f0d1169baa822e83ee0e10",
+      "triangles": 56,
+      "vertex_count": 144
     },
     {
       "aabb": {
@@ -214,9 +214,9 @@
       ],
       "mesh_ref": "mesh://board_dark__mat_wood_dark.mtmesh",
       "obj": "board_dark__mat_wood_dark.obj",
-      "sha256": "9811cf5fc48d1833a76f29edaa29182d3c8902b7d75cbdce68b3f20b1554d287",
-      "triangles": 12,
-      "vertex_count": 32
+      "sha256": "724f985f6bc43a2e6e1724f0fb9831ecaf2d618cd10a93a438693fa8a3a7fcfb",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -239,9 +239,9 @@
       ],
       "mesh_ref": "mesh://boards__mat_wood_grey.mtmesh",
       "obj": "boards__mat_wood_grey.obj",
-      "sha256": "0c7bfd9b127ff2af15f73c1f624b340bb6b3f5f7637a7307f474dc8838101279",
-      "triangles": 12,
-      "vertex_count": 36
+      "sha256": "6310725926a14ca87d80629021484cd544354edb188af8bae10de27f59bb4d1f",
+      "triangles": 6,
+      "vertex_count": 18
     },
     {
       "aabb": {
@@ -264,9 +264,9 @@
       ],
       "mesh_ref": "mesh://ground_stain__mat_concrete_dark.mtmesh",
       "obj": "ground_stain__mat_concrete_dark.obj",
-      "sha256": "e147ce40cb56e57b9467616d32899c79182c3fa3ceb36dcf296e1a30be211cbb",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "eb6d1b2fad0da6964d0b558cf237427f23017a62f82cb9a56ee13360930b129a",
+      "triangles": 6,
+      "vertex_count": 12
     },
     {
       "aabb": {
@@ -289,16 +289,16 @@
       ],
       "mesh_ref": "mesh://tin_cans__mat_rust.mtmesh",
       "obj": "tin_cans__mat_rust.obj",
-      "sha256": "2c40c350b96add1df34f4649ddb2bd17791c40fccf29ed0a7acfda7126dc802d",
-      "triangles": 72,
-      "vertex_count": 177
+      "sha256": "8ce37ef54374d5bb736b3fb86aa8500e420736f4c29d2140e2cb3dd27c76e00f",
+      "triangles": 36,
+      "vertex_count": 92
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_trash_pile.blend",
     "format": ".blend",
-    "sha256": "27f26577267eb74fd4f427810e7d7899725fd5b667b706ecf5f13ab5c3751d2d"
+    "sha256": "9c83a220ee7917e6a0cfd7af55491d4df34bdfa836204903679acfc281f47578"
   },
   "split_materials": true,
   "textures": [],

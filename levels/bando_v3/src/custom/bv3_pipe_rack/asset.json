@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "x -45..45 along X, z -1.75..1.75, y 0..7.2; base y=0"
   },
-  "tris": 2292,
+  "tris": 1146,
   "part_count": 9,
   "parts": [
     "supports",
@@ -32,7 +32,7 @@
       "part_id": "supports__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 528,
+      "triangles": 264,
       "collider_hint": false
     },
     {
@@ -40,7 +40,7 @@
       "part_id": "footings__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 264,
+      "triangles": 132,
       "collider_hint": false
     },
     {
@@ -48,7 +48,7 @@
       "part_id": "crossbeams__mat_metal_light",
       "material": "mat_metal_light",
       "material_key": "mat_metal_light",
-      "triangles": 252,
+      "triangles": 126,
       "collider_hint": false
     },
     {
@@ -56,7 +56,7 @@
       "part_id": "pipe_1200__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 40,
+      "triangles": 20,
       "collider_hint": false
     },
     {
@@ -64,7 +64,7 @@
       "part_id": "pipe_800__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 32,
+      "triangles": 16,
       "collider_hint": false
     },
     {
@@ -72,7 +72,7 @@
       "part_id": "pipe_600__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 32,
+      "triangles": 16,
       "collider_hint": false
     },
     {
@@ -80,7 +80,7 @@
       "part_id": "flanges_valves__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 940,
+      "triangles": 470,
       "collider_hint": false
     },
     {
@@ -88,7 +88,7 @@
       "part_id": "platform__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -96,7 +96,7 @@
       "part_id": "ladder__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 192,
+      "triangles": 96,
       "collider_hint": false
     }
   ],
@@ -667,5 +667,5 @@
     ],
     "collider_portal_pitch_m": 9
   },
-  "notes": "Per-portal leg + cross-beam colliders only (T-017: thin pipes have no colliders, no 90 m box); ladder/valves/railings visual. 90 m total; scale/rotate along route Z11->Z04."
+  "notes": "Per-portal leg + cross-beam colliders only (T-017: thin pipes have no colliders, no 90 m box); ladder/valves/railings visual. 90 m total; scale/rotate along route Z11->Z04. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

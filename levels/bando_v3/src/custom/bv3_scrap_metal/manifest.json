@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 168,
-    "mode": "none",
-    "output_triangles": 168,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 84,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -133,7 +133,7 @@
       "aabb": {
         "max": [
           2.856796,
-          1.920991,
+          0.460962,
           1.139616
         ],
         "min": [
@@ -150,9 +150,9 @@
       ],
       "mesh_ref": "mesh://beams__mat_metal.mtmesh",
       "obj": "beams__mat_metal.obj",
-      "sha256": "ced8544318873d5f8131b8c606f4bdf2148e0f49016ba9722a80955941de02dc",
-      "triangles": 24,
-      "vertex_count": 62
+      "sha256": "9507f0dc48ee55b7b329189d4ffa1b790052318aabccfeaf49fe1551f86d7ae8",
+      "triangles": 12,
+      "vertex_count": 26
     },
     {
       "aabb": {
@@ -175,9 +175,9 @@
       ],
       "mesh_ref": "mesh://beams_dark__mat_metal_dark.mtmesh",
       "obj": "beams_dark__mat_metal_dark.obj",
-      "sha256": "b91d4a1e293d04d64f9de768a6f30f0b17c52d0c2719069b44036237f5eba404",
-      "triangles": 12,
-      "vertex_count": 26
+      "sha256": "39540f9b8c98fdd3109637aa12533e0845591cabde5ae034894ffd671ba4a202",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -200,9 +200,9 @@
       ],
       "mesh_ref": "mesh://rust_light__mat_rust_light.mtmesh",
       "obj": "rust_light__mat_rust_light.obj",
-      "sha256": "4a8e1bbb71a06fbdd8bb6d177c6b0edeb516a43f80cd1dc854c1ea840da73866",
-      "triangles": 12,
-      "vertex_count": 30
+      "sha256": "a42dd18bf919fc2634c11e48d4af6ee51bf63e8744f4df07ea276a583ee23615",
+      "triangles": 6,
+      "vertex_count": 16
     },
     {
       "aabb": {
@@ -225,9 +225,9 @@
       ],
       "mesh_ref": "mesh://rust_pipes__mat_rust.mtmesh",
       "obj": "rust_pipes__mat_rust.obj",
-      "sha256": "40393ab2174978772da4839cf5e08bb105e92e533e14368958abf40f9f6b30be",
-      "triangles": 84,
-      "vertex_count": 230
+      "sha256": "162fb9164aff8a97193f1b6f3a1a1cb1e9ca4ce36fd6995dd546c7d930a90c70",
+      "triangles": 42,
+      "vertex_count": 115
     },
     {
       "aabb": {
@@ -250,16 +250,16 @@
       ],
       "mesh_ref": "mesh://sheets__mat_roof_rust.mtmesh",
       "obj": "sheets__mat_roof_rust.obj",
-      "sha256": "53cbdf2fbc0e90a61eed46589513e408dce94de2cdd37449bf68f7b3716fd0c5",
-      "triangles": 36,
-      "vertex_count": 90
+      "sha256": "5dfb704615b807d7cfe4477204fcb96fe6d8023229c8e5f7d16b68d0ec1b3720",
+      "triangles": 18,
+      "vertex_count": 40
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_scrap_metal.blend",
     "format": ".blend",
-    "sha256": "b8bd504fa65e5270566ad8692204103559cf4de87f1fc4431979d6b4c6df9a65"
+    "sha256": "49442670f11f112f4c92475a959882e957731bcc5ef07a6666f7c18a9bbca230"
   },
   "split_materials": true,
   "textures": [],

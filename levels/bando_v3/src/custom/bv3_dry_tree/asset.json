@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z; height ~4.1 m"
   },
-  "tris": 204,
+  "tris": 121,
   "part_count": 3,
   "parts": [
     "trunk_branches",
@@ -26,7 +26,7 @@
       "part_id": "trunk_branches__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 28,
+      "triangles": 16,
       "collider_hint": false
     },
     {
@@ -34,7 +34,7 @@
       "part_id": "branches_light__mat_wood_grey",
       "material": "mat_wood_grey",
       "material_key": "mat_wood_grey",
-      "triangles": 160,
+      "triangles": 96,
       "collider_hint": false
     },
     {
@@ -42,7 +42,7 @@
       "part_id": "twig_cards__mat_weed_card",
       "material": "mat_weed_card",
       "material_key": "mat_weed_card",
-      "triangles": 16,
+      "triangles": 9,
       "collider_hint": false
     }
   ],
@@ -118,5 +118,5 @@
     ],
     "collider": "trunk only"
   },
-  "notes": "Trunk box collider; branches/twigs visual."
+  "notes": "Trunk box collider; branches/twigs visual. T-022 budget decimation: Collapse ratio 0.6 applied to non-sign source OBJ"
 }

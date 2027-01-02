@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z"
   },
-  "tris": 168,
+  "tris": 84,
   "part_count": 5,
   "parts": [
     "heap_brick",
@@ -28,7 +28,7 @@
       "part_id": "heap_brick__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 36,
+      "triangles": 18,
       "collider_hint": false
     },
     {
@@ -36,7 +36,7 @@
       "part_id": "heap_soot__mat_brick_soot",
       "material": "mat_brick_soot",
       "material_key": "mat_brick_soot",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -44,7 +44,7 @@
       "part_id": "heap_light__mat_brick_light",
       "material": "mat_brick_light",
       "material_key": "mat_brick_light",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -52,7 +52,7 @@
       "part_id": "base_rubble__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -60,7 +60,7 @@
       "part_id": "loose_bricks__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 96,
+      "triangles": 48,
       "collider_hint": false
     }
   ],
@@ -148,5 +148,5 @@
       5.0
     ]
   },
-  "notes": "Stepped low-poly rubble pyramid; one box collider."
+  "notes": "Stepped low-poly rubble pyramid; one box collider. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

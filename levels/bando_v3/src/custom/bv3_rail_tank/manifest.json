@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 1359,
-    "mode": "none",
-    "output_triangles": 1359,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 787,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -178,9 +178,9 @@
       ],
       "mesh_ref": "mesh://bogies__mat_metal.mtmesh",
       "obj": "bogies__mat_metal.obj",
-      "sha256": "9100a17d9bffd67eda0aaedf0a63d89e6297e2ffbbc77536a021c1a34c04bab4",
-      "triangles": 120,
-      "vertex_count": 264
+      "sha256": "a97d153d553e0351c4ece608cdb36256836cc6e41b22768c4d382bdc758445bc",
+      "triangles": 60,
+      "vertex_count": 134
     },
     {
       "aabb": {
@@ -203,9 +203,9 @@
       ],
       "mesh_ref": "mesh://frame__mat_metal_dark.mtmesh",
       "obj": "frame__mat_metal_dark.obj",
-      "sha256": "16611496f9de506e24d9a28fcae762689d14310001f9e164dfd9be2dc3338ce2",
-      "triangles": 120,
-      "vertex_count": 240
+      "sha256": "b41a5b59552f39ae0b7087441e813b4a75798704941a8046b896d3da481a76d5",
+      "triangles": 60,
+      "vertex_count": 120
     },
     {
       "aabb": {
@@ -228,9 +228,9 @@
       ],
       "mesh_ref": "mesh://ladder_handrails__mat_metal.mtmesh",
       "obj": "ladder_handrails__mat_metal.obj",
-      "sha256": "d168544e1b090c63210ae99fa7ac46a90799793bb1cc48151bf1c3d19b5edba2",
-      "triangles": 120,
-      "vertex_count": 266
+      "sha256": "cc4f6c337cdc682cccb303846609d89d05599f7c37a18d44dcab19783bd37022",
+      "triangles": 60,
+      "vertex_count": 144
     },
     {
       "aabb": {
@@ -253,9 +253,9 @@
       ],
       "mesh_ref": "mesh://rust_details__mat_rust.mtmesh",
       "obj": "rust_details__mat_rust.obj",
-      "sha256": "5924de152ddbc249ad83449b168a0dfcf9574b3da5487502a63352f4cdd0d117",
-      "triangles": 80,
-      "vertex_count": 202
+      "sha256": "3ddfe5bf7a0daea8cafab798755c7d7549469c59a12f5472af4bfb96418118d4",
+      "triangles": 40,
+      "vertex_count": 94
     },
     {
       "aabb": {
@@ -328,19 +328,19 @@
       ],
       "mesh_ref": "mesh://tank_bands__mat_metal.mtmesh",
       "obj": "tank_bands__mat_metal.obj",
-      "sha256": "03928e1deae841005124579ff8b7a691b67328f41e2fe10155f8190fc107d4b4",
-      "triangles": 152,
-      "vertex_count": 376
+      "sha256": "9dd0346132c95d645be97561addd4e102274e70f52464dca692b7d83a29dcfa9",
+      "triangles": 76,
+      "vertex_count": 212
     },
     {
       "aabb": {
         "max": [
-          5.75,
+          5.2,
           3.15,
           1.364899
         ],
         "min": [
-          -5.75,
+          -5.2,
           0.35,
           -1.364899
         ]
@@ -353,9 +353,9 @@
       ],
       "mesh_ref": "mesh://tank_body__mat_roof_rust.mtmesh",
       "obj": "tank_body__mat_roof_rust.obj",
-      "sha256": "3acd1e7643bce19519d618c407a4f7783da43079a3b8ddacbc588234a9926463",
-      "triangles": 168,
-      "vertex_count": 398
+      "sha256": "308e9454a92f84ad6bc30f286492656a7ee14f93fedfbbd5a0fe41fe78d6313d",
+      "triangles": 84,
+      "vertex_count": 180
     },
     {
       "aabb": {
@@ -378,16 +378,16 @@
       ],
       "mesh_ref": "mesh://wheels__mat_metal_light.mtmesh",
       "obj": "wheels__mat_metal_light.obj",
-      "sha256": "07ff666531213098b2fa3a101bee1bbe83b789096a691059e18302e1b937a716",
-      "triangles": 384,
-      "vertex_count": 848
+      "sha256": "b824f0984ee210ea440ae255580880d699e964ca550c62c8b367338b0f03ea23",
+      "triangles": 192,
+      "vertex_count": 408
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_rail_tank.blend",
     "format": ".blend",
-    "sha256": "69cd50f23a8db83785a26319b949500a6ab31092e45d137e0a8c58f80863ef4d"
+    "sha256": "65f3f998e3e94e8c417ae83136081f8f79822acf07f1b715a5c67734c5076fcc"
   },
   "split_materials": true,
   "textures": [],

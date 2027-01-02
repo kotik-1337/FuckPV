@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 204,
-    "mode": "none",
-    "output_triangles": 204,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 121,
+    "requested_ratio": 0.6,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -122,9 +122,9 @@
       ],
       "mesh_ref": "mesh://branches_light__mat_wood_grey.mtmesh",
       "obj": "branches_light__mat_wood_grey.obj",
-      "sha256": "d204f4fae91eea3d5c6de475fdceb2674ca175f70969185b25fc3733abc1a15e",
-      "triangles": 160,
-      "vertex_count": 473
+      "sha256": "543b492cc87aaa2eca29488563085d65e7ab25957926a2c5ba2619112cfcd40e",
+      "triangles": 96,
+      "vertex_count": 284
     },
     {
       "aabb": {
@@ -147,16 +147,16 @@
       ],
       "mesh_ref": "mesh://trunk_branches__mat_wood_dark.mtmesh",
       "obj": "trunk_branches__mat_wood_dark.obj",
-      "sha256": "4c2530293138ce70b609c3e4732b44518fb52fb66170ee9e5b3e7b5810ac25f1",
-      "triangles": 28,
-      "vertex_count": 66
+      "sha256": "8950c79ecbc61e5deb19a5793b92e47abab35fd48e02698756d5b7cfd17d00b8",
+      "triangles": 16,
+      "vertex_count": 41
     },
     {
       "aabb": {
         "max": [
           1.956763,
           5.1,
-          1.306435
+          1.106763
         ],
         "min": [
           -1.653538,
@@ -172,16 +172,16 @@
       ],
       "mesh_ref": "mesh://twig_cards__mat_weed_card.mtmesh",
       "obj": "twig_cards__mat_weed_card.obj",
-      "sha256": "8f8ef020a0a60f200c24c71642efd888140da5d0c6c6c7a480efa870b5b1f079",
-      "triangles": 16,
-      "vertex_count": 34
+      "sha256": "2f4f0ff209a8a962bbb2536655137db13dc11abe3e020f1f25c55a5239866405",
+      "triangles": 9,
+      "vertex_count": 21
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_dry_tree.blend",
     "format": ".blend",
-    "sha256": "02995f6c89425f3505574475fa2c038de40070a1ecc4ba895b5f4d9a070f12fb"
+    "sha256": "5fb1f185cb6d3f83433c2474b6665d2c4eb46de89d26ddd4cbbbb8d42f01e72c"
   },
   "split_materials": true,
   "textures": [],
