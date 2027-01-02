@@ -152,6 +152,22 @@ static void ui_licenses_scroll_step(struct ui_ctx *ctx, ui_state *st, int delta,
     }
 }
 
+/* T-005: общее число строк окна настроек с учётом приватных подэкранов
+ * (профиль управления, постобработка, звук, редактор ESC). */
+static int ui_settings_total_rows(const ui_ctx *ctx, const ui_state *st) {
+    if (st->screen != UI_SCREEN_SETTINGS)
+        return ui_settings_row_count((int)st->tab);
+    if (ctx->control_screen)
+        return (int)UI_CTRL_ROW_COUNT;
+    if (ctx->post_screen)
+        return (int)UI_POST_ROW_COUNT;
+    if (ctx->audio_screen)
+        return (int)UI_AUDIO_ROW_COUNT;
+    if (ctx->esc_editor)
+        return (int)UI_ESC_ROW_COUNT;
+    return ui_settings_row_count((int)st->tab);
+}
+
 void ui_scroll_action(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int dir, int page,
                       uint8_t from_track, mt_tick_t tick) {
     (void)from_track;
@@ -227,13 +243,7 @@ void ui_scroll_set(struct ui_ctx *ctx, ui_state *st, uint8_t scroll_id, int scro
         return;
     }
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = (ctx->control_screen && st->screen == UI_SCREEN_SETTINGS)
-                        ? (int)UI_CTRL_ROW_COUNT
-                        : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
-                              ? (int)UI_POST_ROW_COUNT
-                              : (ctx->audio_screen && st->screen == UI_SCREEN_SETTINGS)
-                                    ? (int)UI_AUDIO_ROW_COUNT
-                                    : ui_settings_row_count((int)st->tab);
+        int total = ui_settings_total_rows(ctx, st);
         int vis = (int)st->visible_rows;
         int max_scroll = (total > vis) ? (total - vis) : 0;
         int s = scroll;
@@ -716,6 +726,8 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
                 ui_post_settings_step(ctx, st, hit->row, hit->aux, tick);
             else if (ctx->audio_screen)
                 ui_audio_step(ctx, st, hit->row, hit->aux, tick);
+            else if (ctx->esc_editor)
+                ui_esc_editor_step(ctx, st, hit->row, hit->aux, tick);
             else
                 ui_settings_step(ctx, st, hit->row, hit->aux, tick);
         } else if (st->screen == UI_SCREEN_CALIBRATION) {
@@ -747,6 +759,8 @@ void ui_pointer_click_hit(struct ui_ctx *ctx, ui_state *st, const ui_hit *hit, u
                 ui_post_settings_activate(ctx, st, hit->row, tick);
             else if (ctx->audio_screen)
                 ui_audio_activate(ctx, st, hit->row, tick);
+            else if (ctx->esc_editor)
+                ui_esc_editor_activate(ctx, st, hit->row, tick);
             else
                 ui_settings_activate(ctx, st, hit->row, tick);
             return;
@@ -812,13 +826,7 @@ static int ui_scroll_max_for(const ui_ctx *ctx, const ui_state *st, uint8_t scro
     if (scroll_id == UI_SCROLL_BINDINGS_AUX)
         return (int)UI_BIND_AUX_COUNT - (int)UI_BIND_AUX_VISIBLE;
     if (scroll_id == UI_SCROLL_SETTINGS) {
-        int total = (ctx->control_screen && st->screen == UI_SCREEN_SETTINGS)
-                        ? (int)UI_CTRL_ROW_COUNT
-                        : (ctx->post_screen && st->screen == UI_SCREEN_SETTINGS)
-                              ? (int)UI_POST_ROW_COUNT
-                              : (ctx->audio_screen && st->screen == UI_SCREEN_SETTINGS)
-                                    ? (int)UI_AUDIO_ROW_COUNT
-                                    : ui_settings_row_count((int)st->tab);
+        int total = ui_settings_total_rows(ctx, st);
         int max_scroll = total - (int)st->visible_rows;
         return max_scroll > 0 ? max_scroll : 0;
     }

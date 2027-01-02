@@ -131,6 +131,56 @@ void ui_settings_get(const struct ui_ctx *ctx, void *out_ui_settings);
 void ui_pointer_input(struct ui_ctx *ctx, void *st, const void *pointer, uint64_t tick);
 int ui_control_screen_get(const struct ui_ctx *ctx);
 
+/* T-005: ESC Bluejay (esimulation_bluejay) — приватный канал моста 4-way
+ * (127.0.0.1:5762) и встроенного редактора 4 ESC (SETTINGS → Дрон/VTX →
+ * строка 9 «ESC (Bluejay)»). Публичный include/mt_api/ui_layer.h не меняется. */
+#define UI_ESC_FIELD_COUNT 20u      /* порядок = app_esc_field (0..19) */
+#define UI_ESC_MELODY_MAX 128u
+#define UI_ESC_ROW_COUNT 24u        /* 0 motor, 1 bridge, 2 save, 3 reset, 4..23 поля */
+#define UI_ESC_VISIBLE_ROWS 9u
+
+/* Коды ошибок моста ESC для строки статуса (ui_ctx.esc_bridge_error). */
+#define UI_ESC_ERR_NONE 0u
+#define UI_ESC_ERR_PORT_BUSY 1u
+#define UI_ESC_ERR_GENERAL 2u
+#define UI_ESC_ERR_UNAVAILABLE 3u
+
+/* Локальное уведомление (тост на UI_TOAST_TICKS). */
+typedef enum {
+    UI_ESC_NOTICE_NONE = 0,
+    UI_ESC_NOTICE_STARTED = 1,
+    UI_ESC_NOTICE_STOPPED = 2,
+    UI_ESC_NOTICE_ERR_BUSY = 3,
+    UI_ESC_NOTICE_ERR_START = 4,
+    UI_ESC_NOTICE_ERR_UNAVAILABLE = 5,
+    UI_ESC_NOTICE_SAVED = 6,
+    UI_ESC_NOTICE_SAVE_ERR = 7,
+    UI_ESC_NOTICE_RESET = 8
+} ui_esc_notice;
+
+/* Приватные события UI_EVT_VALUE_CHANGED (не публичный контракт):
+ * 0x1309 — CONFIRM на строке 9 «ESC (Bluejay)» (открытие редактора);
+ * 0x1320.. — открытие/закрытие редактора, выбор ESC, действия, правки. */
+#define UI_ESC_EVT_ROW 0x1309u
+#define UI_ESC_EVT_OPEN 0x1320u
+#define UI_ESC_EVT_CLOSE 0x1321u
+#define UI_ESC_EVT_MOTOR 0x1322u
+#define UI_ESC_EVT_SAVE 0x1323u
+#define UI_ESC_EVT_RESET 0x1324u
+#define UI_ESC_EVT_MELODY 0x1325u
+#define UI_ESC_EVT_BRIDGE_TOGGLE 0x1326u
+#define UI_ESC_EVT_FIELD_BASE 0x1340u /* + field index (0..19), b = новое значение */
+
+void ui_esc_bridge_set_state(struct ui_ctx *ctx, uint8_t available, uint8_t running,
+                             uint8_t error_code, uint16_t port, uint8_t notice);
+/* Обновляет модель редактора: эффективные значения выбранного ESC (20 полей,
+ * мелодия отдельно) и статус settings_esc.json. Не входит в ui_state_hash. */
+void ui_esc_settings_set_state(struct ui_ctx *ctx, uint8_t dirty, uint8_t corrupt, uint8_t saved,
+                               uint8_t loaded, uint8_t active, uint8_t disabled, uint32_t saves,
+                               const uint32_t *fields, uint8_t melody_len, uint8_t melody_on);
+/* Выбранный ESC в редакторе: 0 = все (1–4), 1..4 = ESC 1..4 (FR/RL/FL/RR). */
+uint8_t ui_esc_selected_motor(const struct ui_ctx *ctx);
+
 #ifdef __cplusplus
 }
 #endif
