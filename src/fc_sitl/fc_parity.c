@@ -132,11 +132,15 @@ fc_parity_profile fc_parity_default_for_class(int class_id) {
     /* T-191: per-class раскладка; 5" — baseline (здесь T-212 round2). */
     p.rate[2] = 70.0f; /* T-212 phys: 5" yaw rate 70 (диапазон 70..72) */
     if (class_id == FC_DRONE_CLASS_3IN) {
-        /* T-212 round4 + T-008-pid-fix (3"): P 45/48/74, I 60/64/14, D 64/70/60,
+        /* T-212 round4 + T-008-pid-fix (3") + T-008-frames-fix yaw tuning:
+         * P 45/48/74, I 60/64/8 (yaw I 14→8), D 64/70/60,
          * D_MIN 54/58/0, FF 82/86/108, smooth 42 / jitter 6 / boost 1,
          * TPA 30% (tpa_up2_dterm_down7p5: 28→30; dterm 150→139),
          * AG gain/p_gain 36/36, rates 60/60/62, yaw LPF 180,
-         * dterm 80/139/150, iterm_relax 16, throttle_boost 1%. */
+         * dterm 80/139/150, iterm_relax 16, throttle_boost 1%.
+         * После T-005 Izz 3" = 7.0e-4: снижение yaw I убирает
+         * перерегулирование/звон yaw (r3_step_yaw_0.4 ov 25.4→13.6 %,
+         * settle 512→470.6 мс; r3_yaw_high_0.8 settle 993.6→751.6 мс). */
         p.rate[0] = 60.0f;
         p.rate[1] = 60.0f;
         p.rate[2] = 62.0f;
@@ -145,7 +149,7 @@ fc_parity_profile fc_parity_default_for_class(int class_id) {
         p.pid_p[2] = 74.0f;
         p.pid_i[0] = 60.0f;
         p.pid_i[1] = 64.0f;
-        p.pid_i[2] = 14.0f;
+        p.pid_i[2] = 8.0f;
         p.pid_d[0] = 64.0f;
         p.pid_d[1] = 70.0f;
         p.pid_d[2] = 60.0f;
@@ -167,6 +171,47 @@ fc_parity_profile fc_parity_default_for_class(int class_id) {
         p.dterm_lpf_max_hz = 139.0f;
         p.dterm_lpf2_hz = 150.0f;
         p.feedforward_smooth_pct = 42.0f;
+        p.feedforward_jitter = 6.0f;
+        p.feedforward_boost = 1.0f;
+        p.iterm_relax_cutoff_hz = 16.0f;
+        p.throttle_boost_pct = 1.0f;
+    } else if (class_id == FC_DRONE_CLASS_TINYWHOOP) {
+        /* T-007-frames-fix: класс 75 мм tinywhoop (ФГДР). База — 3" профиль,
+         * адаптирован под малую инерцию (Ixx 2.0e-5, Izz 3.5e-5) и шумные
+         * 40-мм пропы: умеренные P/D/FF, yaw I 12 (не перекачанный), AG 32/32,
+         * TPA 28%, rates 65/65/67, dterm LPF 75/125/140 (ниже 3"), FF 44/6/1,
+         * throttle_boost 1%; синхронно с presets/control/drone_tinywhoop_75.json
+         * и fc_parity_bf_defaults.h. */
+        p.rate[0] = 65.0f;
+        p.rate[1] = 65.0f;
+        p.rate[2] = 67.0f;
+        p.pid_p[0] = 42.0f;
+        p.pid_p[1] = 44.0f;
+        p.pid_p[2] = 66.0f;
+        p.pid_i[0] = 58.0f;
+        p.pid_i[1] = 62.0f;
+        p.pid_i[2] = 12.0f;
+        p.pid_d[0] = 54.0f;
+        p.pid_d[1] = 60.0f;
+        p.pid_d[2] = 52.0f;
+        p.pid_ff[0] = 88.0f;
+        p.pid_ff[1] = 92.0f;
+        p.pid_ff[2] = 108.0f;
+        p.d_min[0] = 44.0f;
+        p.d_min[1] = 48.0f;
+        p.d_min[2] = 0.0f;
+        p.tpa_rate_pct = 28.0f;
+        p.tpa_breakpoint_us = 1350.0f;
+        p.anti_gravity_gain = 32.0f;
+        p.anti_gravity_p_gain = 32.0f;
+        p.yaw_lpf_hz = 175.0f;
+        p.gyro_lpf_min_hz = 250.0f;
+        p.gyro_lpf_max_hz = 500.0f;
+        p.gyro_lpf2_hz = 500.0f;
+        p.dterm_lpf_min_hz = 75.0f;
+        p.dterm_lpf_max_hz = 125.0f;
+        p.dterm_lpf2_hz = 140.0f;
+        p.feedforward_smooth_pct = 44.0f;
         p.feedforward_jitter = 6.0f;
         p.feedforward_boost = 1.0f;
         p.iterm_relax_cutoff_hz = 16.0f;

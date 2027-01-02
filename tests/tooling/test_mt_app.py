@@ -316,14 +316,19 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     chk.check(extract_field(basic_out, "fc_hash") is not None, "headless basic: no fc_hash")
     # T-206: динамические списки из levels/ и presets/ + локализация уровней.
     chk.check("mt_app: PRESETS dir=" in basic_out and
-              "count=5 skipped=0" in basic_out,
-              "T-206 headless: dynamic presets scan (5 valid) missing")
+              "count=6 skipped=0" in basic_out,
+              "T-206 headless: dynamic presets scan (6 valid) missing")
     chk.check("PRESET_META index=0 id=drone_3_cinewhoop" in basic_out and
               "PRESET_META index=1 id=drone_5_freestyle" in basic_out and
               "PRESET_META index=2 id=drone_7_longrange" in basic_out and
               "PRESET_META index=3 id=drone_5_racing" in basic_out and
-              "PRESET_META index=4 id=drone_7_racing" in basic_out,
+              "PRESET_META index=4 id=drone_7_racing" in basic_out and
+              "PRESET_META index=5 id=drone_tinywhoop_75" in basic_out,
               "T-206 headless: dynamic preset metadata/order missing")
+    chk.check("PRESET_META index=5 id=drone_tinywhoop_75" in basic_out and
+              "auw=39" in next((ln for ln in basic_out.splitlines()
+                                if "id=drone_tinywhoop_75" in ln), ""),
+              "T-007 headless: tinywhoop preset meta AUW 39 g missing")
     chk.check("mt_app: LEVELS dir=" in basic_out and
               "count=2 skipped=0" in basic_out,
               "T-206 headless: levels scan count changed")
@@ -4897,7 +4902,7 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "--width", "640", "--height", "360", "--no-save",
               "--level", str(args.level), "--preset", preset3], d, timeout=120)
     chk.check(r3.returncode == 0, f"T-258 3\" rc={r3.returncode}: {r3.stderr.strip()}")
-    chk.check("AUDIO_DESC prop_dia=0.07620 prop_pitch=0.06350 blades=3 pole_pairs=7" in r3.stdout,
+    chk.check("AUDIO_DESC prop_dia=0.07600 prop_pitch=0.07620 blades=3 pole_pairs=6" in r3.stdout,
               "T-258: 3\" cinewhoop AUDIO_DESC wrong")
     chk.check("AUDIO_EVENT type=startup" in r3.stdout,
               "T-258: 3\" startup event missing")
@@ -4905,8 +4910,8 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "--width", "640", "--height", "360", "--no-save",
               "--level", str(args.level), "--preset", preset7], d, timeout=120)
     chk.check(r7.returncode == 0, f"T-258 7\" rc={r7.returncode}: {r7.stderr.strip()}")
-    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.08890 blades=3 pole_pairs=7" in r7.stdout,
-              "T-258: 7\" longrange AUDIO_DESC wrong (preset pitch 0.0889)")
+    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.10160 blades=3 pole_pairs=7" in r7.stdout,
+              "T-258: 7\" longrange AUDIO_DESC wrong (preset 7x4x3 pitch 0.1016)")
     chk.check("AUDIO_EVENT type=startup" in r7.stdout,
               "T-258: 7\" startup event missing")
 
@@ -5076,11 +5081,12 @@ def run_t206_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -
     chk.check(r.returncode == 0, f"T-206 presets rc={r.returncode}: {r.stderr.strip()}")
     chk.check("SCENARIO name=t206-presets" in out,
               "T-206 presets: scenario log missing")
-    chk.check("PRESETS dir=" in out and "count=5 skipped=0" in out,
-              "T-206 presets: dynamic 5 presets not scanned")
+    chk.check("PRESETS dir=" in out and "count=6 skipped=0" in out,
+              "T-206 presets: dynamic 6 presets not scanned")
     chk.check("PRESET_META index=3 id=drone_5_racing" in out and
-              "PRESET_META index=4 id=drone_7_racing" in out,
-              "T-206 presets: racing presets not in dynamic list")
+              "PRESET_META index=4 id=drone_7_racing" in out and
+              "PRESET_META index=5 id=drone_tinywhoop_75" in out,
+              "T-206 presets: racing/tinywhoop presets not in dynamic list")
     chk.check("SCREEN from=main to=levels" in out and
               "SCREEN from=levels to=flight" in out,
               "T-206 presets: UI navigation failed")
@@ -5144,7 +5150,7 @@ def run_t206_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -
     chk.check(r2.returncode == 0, f"T-206 levels rc={r2.returncode}: {r2.stderr.strip()}")
     chk.check("SCENARIO name=t206-levels" in out2,
               "T-206 levels: scenario log missing")
-    chk.check("PRESETS dir=" in out2 and "count=5 skipped=1" in out2 and
+    chk.check("PRESETS dir=" in out2 and "count=6 skipped=1" in out2 and
               "PRESETS_WARN" in out2 and "drone_bad.json" in out2,
               "T-206 levels: invalid preset not skipped with warning")
     chk.check("LEVELS dir=" in out2 and "count=3 skipped=0" in out2,

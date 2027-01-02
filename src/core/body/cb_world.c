@@ -147,6 +147,23 @@ mt_status cb_validate(const cb_desc* desc, char* err, size_t err_cap) {
         desc->ground_h_min_frac > 5.0f)
         return cb_err(err, err_cap, "ground_h_min_frac out of range");
 
+    /* ADR-001-frames-fix §3: duct / prop-guard model parameters. */
+    if (!fin(desc->duct_thrust_gain) || desc->duct_thrust_gain < 0.0f ||
+        desc->duct_thrust_gain > 0.5f)
+        return cb_err(err, err_cap, "duct_thrust_gain out of range [0,0.5]");
+    if (!fin(desc->duct_ref_speed_m_s) || desc->duct_ref_speed_m_s < 0.0f)
+        return cb_err(err, err_cap, "duct_ref_speed_m_s must be >= 0 and finite");
+    if (desc->duct_thrust_gain > 0.0f && !(desc->duct_ref_speed_m_s > 0.0f))
+        return cb_err(err, err_cap,
+                      "duct_ref_speed_m_s must be > 0 when duct_thrust_gain > 0");
+    for (int i = 0; i < 3; i++) {
+        if (!fin(desc->duct_drag_area_m2[i]) || desc->duct_drag_area_m2[i] < 0.0f)
+            return cb_err(err, err_cap, "duct_drag_area_m2 must be >= 0 and finite");
+    }
+    if (!fin(desc->duct_momentum_drag_k) || desc->duct_momentum_drag_k < 0.0f ||
+        desc->duct_momentum_drag_k > 2.0f)
+        return cb_err(err, err_cap, "duct_momentum_drag_k out of range [0,2]");
+
     if (!fin(desc->gravity_m_s2) || desc->gravity_m_s2 <= 0.0f ||
         desc->gravity_m_s2 > 100.0f)
         return cb_err(err, err_cap, "gravity_m_s2 out of range");

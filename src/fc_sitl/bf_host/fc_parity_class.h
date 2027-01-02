@@ -31,6 +31,7 @@ extern "C" {
 #define FC_DRONE_CLASS_7IN 7
 #define FC_DRONE_CLASS_7IN_RACING 8 /* T-212 round3: приватный подкласс 7" Racing */
 #define FC_DRONE_CLASS_5IN_RACING 9 /* T-212 round4: приватный подкласс 5" Racing */
+#define FC_DRONE_CLASS_TINYWHOOP 10 /* T-007-frames-fix: класс 75 мм tinywhoop (ФГДР) */
 #define FC_DRONE_CLASS_DEFAULT FC_DRONE_CLASS_5IN
 
 /* Канонические имена craft_name, по которым FC выбирает профиль класса. */
@@ -44,6 +45,8 @@ static inline const char *fc_parity_class_craft_name(int class_id) {
         return "FuckPV 7inR";
     case FC_DRONE_CLASS_5IN_RACING:
         return "FuckPV 5inR";
+    case FC_DRONE_CLASS_TINYWHOOP:
+        return "FuckPV 75mm";
     case FC_DRONE_CLASS_5IN:
     default:
         return "FuckPV 5in";
@@ -58,6 +61,8 @@ static inline int fc_parity_class_from_craft_name(const char *name) {
     if (strcmp(name, "FuckPV 3in") == 0 || strcmp(name, "3in") == 0 ||
         strncmp(name, "FuckPV 3in ", 11u) == 0)
         return FC_DRONE_CLASS_3IN;
+    if (strcmp(name, "FuckPV 75mm") == 0 || strcmp(name, "75mm") == 0)
+        return FC_DRONE_CLASS_TINYWHOOP;
     if (strcmp(name, "FuckPV 7inR") == 0 || strcmp(name, "FuckPV 7in R") == 0)
         return FC_DRONE_CLASS_7IN_RACING;
     if (strcmp(name, "FuckPV 5inR") == 0 || strcmp(name, "FuckPV 5in R") == 0)
@@ -71,12 +76,14 @@ static inline int fc_parity_class_from_craft_name(const char *name) {
     return FC_DRONE_CLASS_DEFAULT;
 }
 
-/* Класс по диаметру пропеллера пресета: 3" (0.0762 м), 5" (0.12954 м),
- * 7" (0.1778 м). Пороги 0.10/0.155 м разделяют классы с запасом; неизвестный
- * диаметр — baseline 5". */
+/* Класс по диаметру пропеллера пресета: 75 мм (0.040 м), 3" (0.0762 м),
+ * 5" (0.12954 м), 7" (0.1778 м). Пороги 0.06/0.10/0.155 м разделяют классы с
+ * запасом; неизвестный диаметр — baseline 5". */
 static inline int fc_parity_class_from_prop_diameter_m(float diameter_m) {
     if (!(diameter_m == diameter_m) || diameter_m <= 0.0f)
         return FC_DRONE_CLASS_DEFAULT;
+    if (diameter_m < 0.060f)
+        return FC_DRONE_CLASS_TINYWHOOP;
     if (diameter_m < 0.10f)
         return FC_DRONE_CLASS_3IN;
     if (diameter_m > 0.155f)

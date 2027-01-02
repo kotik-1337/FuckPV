@@ -477,7 +477,19 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
             Tcmd = mt_clampf(t, 0.0f, tmax);
             if (!mt_is_finite(Tcmd)) Tcmd = 0.0f;
         }
-        w->thrust_n[i] = Tcmd;
+        /* ADR-001-frames-fix 2.1: duct thrust gain, fades to 1 at |v_ax| >= V0. */
+        float f_duct = 1.0f;
+        if (d->duct_thrust_gain > 0.0f && d->duct_ref_speed_m_s > 0.0f) {
+            float spd = mt_fabsf(v_ax[i]);
+            float r = spd / d->duct_ref_speed_m_s;
+            float fall = 1.0f - r * r;
+            if (!(fall > 0.0f)) fall = 0.0f;
+            f_duct = 1.0f + d->duct_thrust_gain * fall;
+            if (!mt_is_finite(f_duct) || f_duct < 1.0f) f_duct = 1.0f;
+        }
+        float T = Tcmd * f_duct;
+        if (!mt_is_finite(T) || T < 0.0f) T = 0.0f;
+        w->thrust_n[i] = T;
 
         float f_ge = 1.0f;
         float hc = h;
@@ -491,12 +503,12 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
         if (f_ge > ge_max) f_ge = ge_max;
         if (f_ge > 1.001f) w->flags |= CB_FLAG_GROUND_EFF;
 
-        float ratio_i = Tcmd / hover;
+        float ratio_i = T / hover;
         if (!mt_is_finite(ratio_i)) ratio_i = 0.0f;
 
         float v_h = 0.0f;
-        if (Tcmd > 0.0f && A > 1e-9f) {
-            float arg = Tcmd / (2.0f * rho * A);
+        if (T > 0.0f && A > 1e-9f) {
+            float arg = T / (2.0f * rho * A);
             if (arg > 0.0f) v_h = mt_sqrt(arg);
         }
         float f_vrs = 1.0f;
@@ -505,7 +517,7 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
         if (v_h > 1e-4f) r_vrs = v_down / v_h;
         if (!mt_is_finite(r_vrs)) r_vrs = 0.0f;
         w->vrs_state[i] = r_vrs;
-        if (Tcmd > 0.0f && v_h > 1e-4f && d->vrs_gain > 0.0f) {
+        if (T > 0.0f && v_h > 1e-4f && d->vrs_gain > 0.0f) {
             if (r_vrs >= 0.45f && r_vrs <= 1.9f) {
                 float dr = (r_vrs - 1.1f) / 0.45f;
                 float ex = mt_exp(-(dr * dr));
@@ -546,7 +558,7 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
 
         float pd = w->prop_damage[i];
         if (!(pd >= 0.0f) || !mt_is_finite(pd)) pd = 0.0f;
-        float Teff = Tcmd * f_ge;
+        float Teff = T * f_ge;
         Teff = Teff * f_vrs;
         float pw_mul = 1.0f + delta_pw;
         Teff = Teff * pw_mul;
@@ -584,10 +596,10 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
 
         /* induced velocity from previous/current thrust */
         float vi = 0.0f;
-        if (rotors && Tcmd > 0.0f && A > 1e-9f) {
+        if (rotors && T > 0.0f && A > 1e-9f) {
             float va = v_ax[i];
             float va2 = va * va;
-            float arg = 2.0f * Tcmd / (rho * A);
+            float arg = 2.0f * T / (rho * A);
             float sarg = va2 + arg;
             if (sarg < 0.0f) sarg = 0.0f;
             float sq = mt_sqrt(sarg);
@@ -630,12 +642,25 @@ void cb_aero_step(cb_world* w, const cb_actuation* act, float dt, int rotors,
         tr = mt_clampf(tr, 0.0f, 4.0f);
         float wash = 1.0f + d->k_wash * tr;
         float qdyn = 0.5f * rho * speed;
-        float kx = qdyn * (d->drag_area_m2[0] * wash);
-        float ky = qdyn * (d->drag_area_m2[1] * wash);
-        float kz = qdyn * (d->drag_area_m2[2] * wash);
+        /* ADR-001-frames-fix 2.2: duct/guard CdA adds to body drag per axis. */
+        float da_x = d->drag_area_m2[0] + d->duct_drag_area_m2[0];
+        float da_y = d->drag_area_m2[1] + d->duct_drag_area_m2[1];
+        float da_z = d->drag_area_m2[2] + d->duct_drag_area_m2[2];
+        float kx = qdyn * (da_x * wash);
+        float ky = qdyn * (da_y * wash);
+        float kz = qdyn * (da_z * wash);
         float fdx = -(kx * vrel_b.x);
         float fdy = -(ky * vrel_b.y);
         float fdz = -(kz * vrel_b.z);
+        /* ADR-001-frames-fix 2.3: horizontal momentum drag of ducted disks. */
+        if (d->duct_momentum_drag_k > 0.0f) {
+            float A_disk = (float)CB_MAX_MOTORS * CB_PI_F * (R * R);
+            float vxy2 = vrel_b.x * vrel_b.x + vrel_b.y * vrel_b.y;
+            float vxy = mt_sqrt(vxy2);
+            float k_m = d->duct_momentum_drag_k * rho * A_disk * vxy;
+            fdx = fdx - k_m * vrel_b.x;
+            fdy = fdy - k_m * vrel_b.y;
+        }
         mt_vec3 Fd = cb_v3(fdx, fdy, fdz);
         if (!cb_vec_finite(Fd)) Fd = cb_v3(0.0f, 0.0f, 0.0f);
         F = cb_v3_add(F, Fd);

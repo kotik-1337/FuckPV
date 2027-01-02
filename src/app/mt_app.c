@@ -648,6 +648,8 @@ static void app_update_drone_info(app_ctx *ctx) {
             tw = " · 9.3";
         else if (strcmp(pid, "drone_7_longrange") == 0)
             tw = " · ≈5.2";
+        else if (strcmp(pid, "drone_tinywhoop_75") == 0)
+            tw = " · ≈4.5";
     } else if (ctx->uist.drone_preset_id == 0u)
         tw = " · ≈5.6";
     else if (ctx->uist.drone_preset_id == 1u)
@@ -2867,6 +2869,11 @@ static int preset_id_from_path(const app_ctx *ctx, const char *path) {
                 if (idx >= 0)
                     return idx;
             }
+            if (strcmp(path, "75") == 0 || strstr(path, "drone_tinywhoop_75")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_tinywhoop_75");
+                if (idx >= 0)
+                    return idx;
+            }
         }
         idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
         return idx >= 0 ? idx : 0;
@@ -3120,10 +3127,16 @@ static void app_drone_id_for_path(app_ctx *ctx, const char *preset_path, char *o
             idx = app_presets_find_id(&ctx->presets, "drone_7_longrange");
         if (idx < 0 && strcmp(preset_path, "5") == 0)
             idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
+        if (idx < 0 && strcmp(preset_path, "75") == 0)
+            idx = app_presets_find_id(&ctx->presets, "drone_tinywhoop_75");
         if (idx >= 0) {
             snprintf(out, cap, "%s", ctx->presets.items[idx].id);
             return;
         }
+    }
+    if (preset_path && strcmp(preset_path, "75") == 0) {
+        snprintf(out, cap, "%s", "drone_tinywhoop_75");
+        return;
     }
     if (preset_path && preset_path[0]) {
         const char *b = strrchr(preset_path, '/');
@@ -5236,7 +5249,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
             const int early = (ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH);
             const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH || early);
             /* T-212: cycle-crash — 5.0 с, чтобы после crash (~3.9 с) успеть
-             * respawn (0.35 с) + AUX low->high re-arm (0.3 с) до конца полёта. */
+             * respawn (0.35 с) + AUX low->high re-arm (0.3 с) до конца полёта.
+             * T-009-frames-fix: после калибровки 5F (T-005, T/W 8.74, AUW 0.628 кг)
+             * начало импульса сдвинуто раньше (см. pulse) — crash снова после
+             * материализации лога (~3.86 с), respawn/re-arm укладываются в 5.0 с. */
             const uint64_t hold = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH)
                                       ? 40000ull
                                       : (early ? 36000ull : arm_hold);
@@ -5258,16 +5274,23 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                     /* T-192: короткий импульс полного газа на ~3.0 с (сессия лога
                      * уже материализована), затем падение/крэш/авто-респавн.
                      * T-205: early — импульс на ~1.0 с, crash и respawn приходятся
-                     * на первые <3 с, до материализации сессии, а полёт длится 4.5 с. */
-                    /* T-209: с согласованным токовым пределом powertrain
+                     * на первые <3 с, до материализации сессии, а полёт длится 4.5 с.
+                     * T-209: с согласованным токовым пределом powertrain
                      * (АКБ burst 195 А / ESC 60 А на мотор) короткий импульс
                      * 75 мс даёт недостаточную энергию удара для crash_energy_j;
                      * 100 мс и начало чуть раньше (2.75 с) сохраняют сценарий
-                     * крэша/респавна после материализации лога (>=3 с). */
-                    const uint64_t pulse = early ? 8000ull : 22000ull;
-                    /* T-212: новая батарея 5" Freestyle 45C/90C и ESC/burst-лимиты
+                     * крэша/респавна после материализации лога (>=3 с).
+                     * T-212: новая батарея 5" Freestyle 45C/90C и ESC/burst-лимиты
                      * снижают импульс тяги; длительность подобрана под энергию удара
-                     * > crash_energy_j и тайминги cycle/early crash. */
+                     * > crash_energy_j и тайминги cycle/early crash.
+                     * T-009-frames-fix: после калибровки 5F (T-005: T/W 6.53→8.74,
+                     * AUW 0.628 кг, 2306.5 1750KV, 51466 C_T 0.169/C_P 0.093) импульс
+                     * поднимает дрон выше и падение длится ~1.7 с вместо ~1.0 с;
+                     * начало импульса (1200 тиков = 150 мс) сдвинуто раньше:
+                     * early 1.0→0.65 с (crash ~2.45 с, respawn ~2.80 с < 3 с),
+                     * cycle 2.75→2.0 с (crash ~3.86 с после материализации,
+                     * respawn ~4.21 с, re-arm ~4.54 с в пределах hold 5.0 с и 720 кадров). */
+                    const uint64_t pulse = early ? 5200ull : 16000ull;
                     thr = (p >= pulse && p < pulse + 1200ull) ? 2000u : 1000u;
                 } else {
                     thr = (uint16_t)ctx->opt.throttle_us;
@@ -6898,7 +6921,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
 
 static void usage(FILE *out) {
     fprintf(out,
-            "usage: mt_app [--level <file.mtlvl|id>] [--preset <file|3|5|7>] [--data-dir <dir>]\n"
+            "usage: mt_app [--level <file.mtlvl|id>] [--preset <file|3|5|7|75>] [--data-dir <dir>]\n"
             "              [--width W] [--height H] [--frames N]\n"
             "              [--headless | --smoke]\n"
             "              [--scenario "
@@ -6967,7 +6990,7 @@ static void usage(FILE *out) {
 
 static int resolve_preset_path(app_options *o) {
     if (o->preset_path && (strcmp(o->preset_path, "3") == 0 || strcmp(o->preset_path, "5") == 0 ||
-                           strcmp(o->preset_path, "7") == 0)) {
+                           strcmp(o->preset_path, "7") == 0 || strcmp(o->preset_path, "75") == 0)) {
         const char *name = NULL;
         char rel[256];
         if (strcmp(o->preset_path, "3") == 0)
@@ -6976,6 +6999,8 @@ static int resolve_preset_path(app_options *o) {
             name = "drone_5_freestyle.json";
         if (strcmp(o->preset_path, "7") == 0)
             name = "drone_7_longrange.json";
+        if (strcmp(o->preset_path, "75") == 0)
+            name = "drone_tinywhoop_75.json";
         if (snprintf(rel, sizeof(rel), "%s/%s", MT_PRESETS_DIR, name) >= (int)sizeof(rel))
             return 0;
         if (!app_paths_resolve(o->preset_buf, sizeof(o->preset_buf), rel))

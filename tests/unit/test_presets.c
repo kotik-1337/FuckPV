@@ -108,6 +108,37 @@ static char* remove_line_with(const char* src, const char* needle) {
     return out;
 }
 
+static char* replace_all(const char* src, const char* find, const char* repl) {
+    size_t flen = strlen(find);
+    size_t rlen = strlen(repl);
+    if (flen == 0u) return NULL;
+    size_t out_len = 0u;
+    size_t hits = 0u;
+    const char* p = src;
+    const char* hit = NULL;
+    while ((hit = strstr(p, find)) != NULL) {
+        out_len += (size_t)(hit - p) + rlen;
+        p = hit + flen;
+        hits++;
+    }
+    if (hits == 0u) return NULL;
+    out_len += strlen(p);
+    char* out = (char*)malloc(out_len + 1u);
+    if (!out) return NULL;
+    char* q = out;
+    p = src;
+    while ((hit = strstr(p, find)) != NULL) {
+        size_t pre = (size_t)(hit - p);
+        memcpy(q, p, pre);
+        q += pre;
+        memcpy(q, repl, rlen);
+        q += rlen;
+        p = hit + flen;
+    }
+    strcpy(q, p);
+    return out;
+}
+
 static size_t skip_ws_at(const char* s, size_t len, size_t i) {
     while (i < len) {
         char c = s[i];
@@ -209,14 +240,15 @@ typedef struct {
     double prop_d;
 } preset_expect;
 
-static const preset_expect PRESETS[3] = {
-    { "presets/drone_3_cinewhoop.json", "3in_cine", 0.180, 0.095, 4, 4600.0, 0.0762 },
-    { "presets/drone_5_freestyle.json", "5in_free", 0.385, 0.215, 6, 1750.0, 0.12954 },
-    { "presets/drone_7_longrange.json", "7in_lr", 0.520, 0.420, 6, 1000.0, 0.1778 },
+static const preset_expect PRESETS[4] = {
+    { "presets/drone_3_cinewhoop.json", "3in_cine", 0.190, 0.092, 4, 3850.0, 0.076 },
+    { "presets/drone_5_freestyle.json", "5in_free", 0.425, 0.203, 6, 1750.0, 0.12954 },
+    { "presets/drone_7_longrange.json", "7in_lr", 0.640, 0.455, 6, 1300.0, 0.1778 },
+    { "presets/drone_tinywhoop_75.json", "75mm_whoop", 0.025, 0.014, 1, 25000.0, 0.040 },
 };
 
-static void test_load_all(cp_desc out[3], const char* const paths[3]) {
-    for (int p = 0; p < 3; p++) {
+static void test_load_all(cp_desc out[4], const char* const paths[4]) {
+    for (int p = 0; p < 4; p++) {
         const preset_expect* ex = &PRESETS[p];
         size_t len = 0;
         char* text = slurp(paths[p], &len);
@@ -361,10 +393,14 @@ static void test_equiv_5(const cp_desc* jd) {
                dd.powertrain.esc[0].thermal_r_static_k_per_w, &diffs);
     printf("5in preset vs default: %d field differences listed above\n", diffs);
 
-    CHECK(jd->body.dry_mass_kg == dd.body.dry_mass_kg, "eq dry_mass");
-    CHECK(jd->body.battery_mass_kg == dd.body.battery_mass_kg, "eq battery_mass");
-    CHECK(memcmp(jd->body.inertia_kgm2, dd.body.inertia_kgm2, sizeof(dd.body.inertia_kgm2))
-          == 0, "eq inertia");
+    /* T-005-frames-fix: 5" freestyle перекалиброван по реальной сборке (Apex 5,
+     * 2306.5 1750KV, 6S 1300 130C/160C) и больше не равен легаси mt_default_desc
+     * по массам/геометрии/инерции/моторам/пропам/АКБ (A-014); общие константы
+     * аэродинамики и согласованные значения проверяются явно. */
+    CHECK(jd->body.dry_mass_kg == 0.425f, "5F dry_mass calibrated 0.425");
+    CHECK(jd->body.battery_mass_kg == 0.203f, "5F battery_mass calibrated 0.203");
+    CHECK(jd->body.inertia_kgm2[0] == 0.0020f && jd->body.inertia_kgm2[1] == 0.0020f &&
+          jd->body.inertia_kgm2[2] == 0.0031f, "5F inertia component estimate");
     CHECK(memcmp(jd->body.drag_area_m2, dd.body.drag_area_m2, sizeof(dd.body.drag_area_m2))
           == 0, "eq drag_area");
     CHECK(jd->body.k_wash == dd.body.k_wash, "eq k_wash");
@@ -380,14 +416,31 @@ static void test_equiv_5(const cp_desc* jd) {
     CHECK(jd->body.crash_energy_j == dd.body.crash_energy_j, "eq crash_energy");
     CHECK(jd->body.prop_crash_energy_j == dd.body.prop_crash_energy_j,
           "eq prop_crash_energy");
-    CHECK(memcmp(jd->body.arm_pos_m, dd.body.arm_pos_m, sizeof(dd.body.arm_pos_m)) == 0,
-          "eq body arm_pos");
+    CHECK(jd->body.arm_pos_m[0][0] == 0.07955f && jd->body.arm_pos_m[0][1] == 0.07955f &&
+          jd->body.arm_pos_m[1][0] == -0.07955f && jd->body.arm_pos_m[1][1] == -0.07955f,
+          "5F arm_pos calibrated (Apex 5, 225 mm)");
     CHECK(memcmp(jd->body.thrust_axis, dd.body.thrust_axis, sizeof(dd.body.thrust_axis))
           == 0, "eq thrust_axis");
-    CHECK(memcmp(jd->powertrain.motor, dd.powertrain.motor,
-                 sizeof(dd.powertrain.motor)) == 0, "eq 4 motors");
-    CHECK(memcmp(jd->powertrain.prop, dd.powertrain.prop,
-                 sizeof(dd.powertrain.prop)) == 0, "eq 4 props");
+    int motors_equal = 1, props_equal = 1;
+    for (int i = 1; i < 4; i++) {
+        if (memcmp(&jd->powertrain.motor[i], &jd->powertrain.motor[0],
+                   sizeof(jd->powertrain.motor[0])) != 0) motors_equal = 0;
+        if (memcmp(&jd->powertrain.prop[i], &jd->powertrain.prop[0],
+                   sizeof(jd->powertrain.prop[0])) != 0) props_equal = 0;
+    }
+    CHECK(motors_equal, "5F 4 motors equal");
+    CHECK(props_equal, "5F 4 props equal");
+    CHECK(jd->powertrain.motor[0].kv == 1750.0f &&
+          jd->powertrain.motor[0].kt == 0.005457f &&
+          jd->powertrain.motor[0].pole_pairs == 7u,
+          "5F motor 2306.5 1750KV 12N14P");
+    CHECK(jd->powertrain.prop[0].diameter_m == 0.12954f &&
+          jd->powertrain.prop[0].mass_kg == 0.0042f &&
+          jd->powertrain.prop[0].inertia_kgm2 == 0.0000110f &&
+          jd->powertrain.prop[0].gyro_inertia_kgm2 == 0.0000088f &&
+          jd->powertrain.prop[0].ct[0] == 0.169f &&
+          jd->powertrain.prop[0].cp[0] == 0.093f,
+          "5F prop 51466V2 calibrated");
     CHECK(jd->powertrain.battery.chemistry == dd.powertrain.battery.chemistry,
           "eq battery chemistry");
     CHECK(jd->powertrain.battery.cells_series == dd.powertrain.battery.cells_series,
@@ -396,8 +449,17 @@ static void test_equiv_5(const cp_desc* jd) {
           "eq battery cap");
     CHECK(memcmp(jd->powertrain.battery.ocv_v, dd.powertrain.battery.ocv_v,
                  sizeof(dd.powertrain.battery.ocv_v)) == 0, "eq battery OCV");
-    CHECK(memcmp(jd->powertrain.arm_pos_m, dd.powertrain.arm_pos_m,
-                 sizeof(dd.powertrain.arm_pos_m)) == 0, "eq pt arm_pos");
+    CHECK(memcmp(jd->powertrain.arm_pos_m, jd->body.arm_pos_m,
+                 sizeof(jd->body.arm_pos_m)) == 0, "5F pt arm_pos == body arm_pos");
+    /* ADR-001-frames-fix: default desc and legacy 5in preset have zero duct fields. */
+    CHECK(dd.body.duct_thrust_gain == 0.0f && dd.body.duct_ref_speed_m_s == 0.0f &&
+          dd.body.duct_drag_area_m2[0] == 0.0f && dd.body.duct_drag_area_m2[1] == 0.0f &&
+          dd.body.duct_drag_area_m2[2] == 0.0f && dd.body.duct_momentum_drag_k == 0.0f,
+          "default desc duct_* zeros");
+    CHECK(jd->body.duct_thrust_gain == 0.0f && jd->body.duct_ref_speed_m_s == 0.0f &&
+          jd->body.duct_drag_area_m2[0] == 0.0f && jd->body.duct_drag_area_m2[1] == 0.0f &&
+          jd->body.duct_drag_area_m2[2] == 0.0f && jd->body.duct_momentum_drag_k == 0.0f,
+          "5in preset duct_* zeros");
 }
 
 /* ---------------- негативные кейсы ---------------- */
@@ -440,6 +502,19 @@ static void mut_fail(const char* label, const char* base, const char* find,
     free(s);
 }
 
+static void mut_fail_all(const char* label, const char* base, const char* find,
+                         const char* repl, mt_status want, const char* needle) {
+    char* s = replace_all(base, find, repl);
+    checks++;
+    if (!s) {
+        printf("FAIL: mutate_all %s: pattern not found: %s\n", label, find);
+        fails++;
+        return;
+    }
+    expect_fail(label, s, want, needle);
+    free(s);
+}
+
 static void test_negative(const char* text) {
     cp_desc d;
     char err[64];
@@ -459,13 +534,13 @@ static void test_negative(const char* text) {
     expect_fail("leading zero", "{\"a\": 01}", MT_ERR_INVALID, "leading zero");
     expect_fail("root not object", "[1,2,3]", MT_ERR_INVALID, "root");
 
-    mut_fail("NaN literal", text, "\"dry_mass_kg\": 0.385", "\"dry_mass_kg\": NaN",
+    mut_fail("NaN literal", text, "\"dry_mass_kg\": 0.425", "\"dry_mass_kg\": NaN",
              MT_ERR_INVALID, "unexpected character");
-    mut_fail("Infinity literal", text, "\"dry_mass_kg\": 0.385",
+    mut_fail("Infinity literal", text, "\"dry_mass_kg\": 0.425",
              "\"dry_mass_kg\": Infinity", MT_ERR_INVALID, "unexpected character");
-    mut_fail("number overflow", text, "\"dry_mass_kg\": 0.385",
+    mut_fail("number overflow", text, "\"dry_mass_kg\": 0.425",
              "\"dry_mass_kg\": 1e999", MT_ERR_INVALID, "out of float range");
-    mut_fail("number as string", text, "\"dry_mass_kg\": 0.385",
+    mut_fail("number as string", text, "\"dry_mass_kg\": 0.425",
              "\"dry_mass_kg\": \"heavy\"", MT_ERR_INVALID, "must be a number");
     mut_fail("unknown body field", text, "\"body\": {",
              "\"body\": {\n    \"bogus_field\": 1,", MT_ERR_INVALID,
@@ -488,7 +563,7 @@ static void test_negative(const char* text) {
              "\"thrust_axis\": [0.0, -1.0]", MT_ERR_INVALID, "array of 3");
     mut_fail("thrust_axis not unit", text, "\"thrust_axis\": [0.0, 0.0, -1.0]",
              "\"thrust_axis\": [0.0, 0.0, -2.0]", MT_ERR_CONFIG, "thrust_axis");
-    mut_fail("negative dry mass", text, "\"dry_mass_kg\": 0.385",
+    mut_fail("negative dry mass", text, "\"dry_mass_kg\": 0.425",
              "\"dry_mass_kg\": -1.0", MT_ERR_CONFIG, "dry_mass_kg");
     mut_fail("bad pole_pairs", text, "\"pole_pairs\": 7,", "\"pole_pairs\": 0,",
              MT_ERR_INVALID, "out of range");
@@ -573,6 +648,319 @@ static void test_negative(const char* text) {
         }
         CHECK(guard_ok, "small err buffer no overflow");
     }
+}
+
+/* ---------------- A-007: перекрёстная валидация body <-> powertrain ---------------- */
+
+static void test_cross_validation(const char* text) {
+    /* Классы рассинхрона дублирующихся полей body/powertrain: загрузчик
+     * обязан вернуть ошибку валидации (MT_ERR_CONFIG/MT_ERR_INVALID), а не MT_OK. */
+    mut_fail("x: battery_mass", text, "\"battery_mass_kg\": 0.203,",
+             "\"battery_mass_kg\": 0.205,", MT_ERR_CONFIG, "battery_mass_kg");
+    mut_fail("x: arm_pos body", text, "[0.07955, 0.07955, 0.0],",
+             "[0.0900, 0.07955, 0.0],", MT_ERR_CONFIG, "arm_pos_m");
+    mut_fail("x: spin_dir body", text, "\"spin_dir\": [1.0, 1.0, -1.0, -1.0],",
+             "\"spin_dir\": [-1.0, -1.0, 1.0, 1.0],", MT_ERR_CONFIG, "spin_dir");
+    mut_fail("x: prop_radius", text, "\"prop_radius_m\": 0.06477,",
+             "\"prop_radius_m\": 0.07000,", MT_ERR_CONFIG, "prop_radius_m");
+    mut_fail("x: arm_len", text, "\"arm_len_m\": 0.1125,", "\"arm_len_m\": 0.130,",
+             MT_ERR_CONFIG, "arm_len_m");
+    mut_fail("x: motor_count", text, "\"motor_count\": 4,", "\"motor_count\": 3,",
+             MT_ERR_INVALID, "must be 4");
+    mut_fail("x: spin_dir len", text, "\"spin_dir\": [1.0, 1.0, -1.0, -1.0],",
+             "\"spin_dir\": [1.0, 1.0, -1.0],", MT_ERR_INVALID, "array of 4");
+    mut_fail("x: arm_pos row len", text, "[0.07955, 0.07955, 0.0],",
+             "[0.07955, 0.07955],", MT_ERR_INVALID, "array of 3");
+    mut_fail("x: motor_order", text, "\"motor_order\": \"FR,RL,FL,RR\",",
+             "\"motor_order\": \"FR,FL,RL,RR\",", MT_ERR_INVALID, "motor_order");
+    mut_fail_all("x: arm_pos degenerate", text, "[-0.07955, -0.07955, 0.0],",
+                 "[0.07955, 0.07955, 0.0],", MT_ERR_CONFIG, "arm_pos_m");
+}
+
+/* ---------------- все 5 пресетов проходят загрузку и cp_validate ---------------- */
+
+static const char* ALL_PRESETS[6] = {
+    "presets/drone_3_cinewhoop.json",
+    "presets/drone_5_freestyle.json",
+    "presets/drone_5_racing.json",
+    "presets/drone_7_longrange.json",
+    "presets/drone_7_racing.json",
+    "presets/drone_tinywhoop_75.json",
+};
+
+static void test_all_presets(void) {
+    for (int i = 0; i < 6; i++) {
+        cp_desc d;
+        char err[512];
+        err[0] = '\0';
+        mt_status st = mt_preset_load_file(ALL_PRESETS[i], &d, err, sizeof(err));
+        if (st != MT_OK) printf("all6 load %s: status=%d err=%s\n", ALL_PRESETS[i], (int)st, err);
+        CHECK(st == MT_OK, "6 presets: load_file MT_OK");
+        if (st == MT_OK) {
+            CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK,
+                  "6 presets: cp_validate MT_OK");
+            if (i == 0) {
+                /* 3" cinewhoop: duct/prop-guard model per ADR-001-frames-fix. */
+                CHECK(d.body.duct_thrust_gain > 0.0f && d.body.duct_thrust_gain <= 0.10f,
+                      "3in: duct_thrust_gain in (0, 0.10]");
+                CHECK(d.body.duct_ref_speed_m_s > 0.0f,
+                      "3in: duct_ref_speed_m_s > 0");
+                CHECK(d.body.duct_drag_area_m2[0] > 0.0f &&
+                      d.body.duct_drag_area_m2[1] > 0.0f &&
+                      d.body.duct_drag_area_m2[2] > 0.0f,
+                      "3in: duct_drag_area_m2 positive");
+                CHECK(d.body.duct_momentum_drag_k >= 0.4f &&
+                      d.body.duct_momentum_drag_k <= 0.8f,
+                      "3in: duct_momentum_drag_k in [0.4, 0.8]");
+            } else if (i == 5) {
+                /* T-007-frames-fix: 75 мм tinywhoop — защиты пропеллеров
+                 * обязательны (ФГДР), модель через duct_* (ADR-001-frames-fix). */
+                CHECK(d.body.duct_thrust_gain >= 0.05f && d.body.duct_thrust_gain <= 0.15f,
+                      "75mm: duct_thrust_gain in [0.05, 0.15]");
+                CHECK(d.body.duct_ref_speed_m_s > 0.0f, "75mm: duct_ref_speed_m_s > 0");
+                CHECK(d.body.duct_drag_area_m2[0] > 0.0f &&
+                      d.body.duct_drag_area_m2[1] > 0.0f &&
+                      d.body.duct_drag_area_m2[2] > 0.0f,
+                      "75mm: duct_drag_area_m2 positive");
+                CHECK(d.body.duct_momentum_drag_k >= 0.3f &&
+                      d.body.duct_momentum_drag_k <= 0.7f,
+                      "75mm: duct_momentum_drag_k in [0.3, 0.7]");
+            } else {
+                /* 5F/5R/7LR/7R — без насадок: duct_* нулевые. */
+                CHECK(d.body.duct_thrust_gain == 0.0f &&
+                      d.body.duct_ref_speed_m_s == 0.0f &&
+                      d.body.duct_drag_area_m2[0] == 0.0f &&
+                      d.body.duct_drag_area_m2[1] == 0.0f &&
+                      d.body.duct_drag_area_m2[2] == 0.0f &&
+                      d.body.duct_momentum_drag_k == 0.0f,
+                      "non-duct presets have zero duct_*");
+            }
+        }
+    }
+    printf("all 6 presets validated\n");
+}
+
+/* T-005-frames-fix: геометрия/электрика согласованы: kt=60/(2*pi*kv),
+ * prop_radius=D/2, arm_len=|arm_pos|, диагональ = 2*arm_len. */
+static void test_geometry_consistency(void) {
+    for (int p = 0; p < 6; p++) {
+        cp_desc d;
+        char err[512];
+        if (mt_preset_load_file(ALL_PRESETS[p], &d, err, sizeof(err)) != MT_OK) {
+            CHECK(0, "geom: preset loads");
+            continue;
+        }
+        double arm0 = 0.0;
+        for (int i = 0; i < 4; i++) {
+            double kv = (double)d.powertrain.motor[i].kv;
+            double kt_want = 60.0 / (2.0 * 3.14159265358979323846 * kv);
+            CHECK_NEAR(d.powertrain.motor[i].kt, kt_want, kt_want * 1e-3,
+                       "geom: kt = 60/(2*pi*kv)");
+            CHECK_NEAR(d.body.prop_radius_m, d.powertrain.prop[i].diameter_m * 0.5f,
+                       d.body.prop_radius_m * 1e-3, "geom: prop_radius = D/2");
+            double ax = d.body.arm_pos_m[i][0];
+            double ay = d.body.arm_pos_m[i][1];
+            double az = d.body.arm_pos_m[i][2];
+            double arm = mt_sqrt((float)(ax * ax + ay * ay + az * az));
+            if (i == 0) arm0 = arm;
+            CHECK_NEAR(arm, arm0, arm0 * 1e-3 + 1e-5, "geom: |arm_pos| equal for 4 arms");
+            double pax = d.powertrain.arm_pos_m[i][0];
+            double pay = d.powertrain.arm_pos_m[i][1];
+            double paz = d.powertrain.arm_pos_m[i][2];
+            CHECK(ax == pax && ay == pay && az == paz, "geom: body/pt arm_pos equal");
+        }
+        double diag = 2.0 * arm0;
+        if (strstr(ALL_PRESETS[p], "tinywhoop") != NULL)
+            CHECK(diag >= 0.065 - 1e-6 && diag <= 0.075 + 1e-6,
+                  "geom: tinywhoop diagonal 65..75 mm");
+        else
+            CHECK(diag > 0.10 && diag < 0.40, "geom: diagonal plausible (2*|arm_pos|)");
+    }
+}
+
+/* T-005-frames-fix: регламентные ограничения ФГДР для 5R (класс 200 мм) и 7R (330 мм).
+ * Источник: приказ Минспорта 28.10.2024 № 1063 в ред. 22.07.2025 № 581, п. 5.12,
+ * Таблица № 10 (классы 200 мм и 330 мм). Проверка по полям пресета. */
+static void test_fgd_classes(void) {
+    static const char* P5R = "presets/drone_5_racing.json";
+    static const char* P7R = "presets/drone_7_racing.json";
+    cp_desc d;
+    char err[512];
+    if (mt_preset_load_file(P5R, &d, err, sizeof(err)) == MT_OK) {
+        double auw = (double)d.body.dry_mass_kg + (double)d.body.battery_mass_kg;
+        double diag = 2.0 * mt_sqrt((float)(d.body.arm_pos_m[0][0] * d.body.arm_pos_m[0][0] +
+                                            d.body.arm_pos_m[0][1] * d.body.arm_pos_m[0][1] +
+                                            d.body.arm_pos_m[0][2] * d.body.arm_pos_m[0][2]));
+        CHECK(auw > 0.0 && auw <= 0.650 + 1e-6, "FGD 5R: AUW <= 0.650 kg");
+        CHECK(diag >= 0.180 - 1e-6 && diag <= 0.250 + 1e-6,
+              "FGD 5R: diagonal 0.180..0.250 m");
+        for (int i = 0; i < 4; i++) {
+            CHECK(d.powertrain.prop[i].diameter_m <= 0.12954 + 1e-6,
+                  "FGD 5R: prop <= 5.1 in (D <= 0.12954 m)");
+        }
+        CHECK(d.powertrain.battery.chemistry == 0u, "FGD 5R: LiPo chemistry");
+        CHECK(d.powertrain.battery.cells_series == 6u, "FGD 5R: LiPo 6S");
+        CHECK(d.powertrain.battery.cap_ah_cell <= 1.5 + 1e-6,
+              "FGD 5R: capacity <= 1.5 Ah");
+        float vmax = 0.0f;
+        for (uint32_t i = 0; i < PT_OCV_POINTS; i++) {
+            if (d.powertrain.battery.ocv_v[i] > vmax) vmax = d.powertrain.battery.ocv_v[i];
+        }
+        CHECK(vmax <= 4.20f + 1e-5f, "FGD 5R: max cell OCV <= 4.20 V");
+    } else {
+        CHECK(0, "FGD 5R: preset loads");
+    }
+    if (mt_preset_load_file(P7R, &d, err, sizeof(err)) == MT_OK) {
+        double auw = (double)d.body.dry_mass_kg + (double)d.body.battery_mass_kg;
+        double diag = 2.0 * mt_sqrt((float)(d.body.arm_pos_m[0][0] * d.body.arm_pos_m[0][0] +
+                                            d.body.arm_pos_m[0][1] * d.body.arm_pos_m[0][1] +
+                                            d.body.arm_pos_m[0][2] * d.body.arm_pos_m[0][2]));
+        CHECK(auw >= 0.850 - 1e-6, "FGD 7R: AUW >= 0.850 kg");
+        CHECK(diag >= 0.300 - 1e-6 && diag <= 0.350 + 1e-6,
+              "FGD 7R: diagonal 0.300..0.350 m");
+        for (int i = 0; i < 4; i++) {
+            CHECK(d.powertrain.motor[i].kv <= 2000.0 + 1e-3,
+                  "FGD 7R: motor KV <= 2000");
+            CHECK(d.powertrain.prop[i].diameter_m <= 0.1778 + 1e-6,
+                  "FGD 7R: prop <= 7 in (D <= 0.1778 m)");
+        }
+        CHECK(d.powertrain.battery.chemistry == 0u, "FGD 7R: LiPo chemistry");
+        CHECK(d.powertrain.battery.cells_series == 6u, "FGD 7R: LiPo 6S");
+        CHECK(d.powertrain.battery.cap_ah_cell <= 2.2 + 1e-6,
+              "FGD 7R: capacity <= 2.2 Ah");
+        float vmax = 0.0f;
+        for (uint32_t i = 0; i < PT_OCV_POINTS; i++) {
+            if (d.powertrain.battery.ocv_v[i] > vmax) vmax = d.powertrain.battery.ocv_v[i];
+        }
+        CHECK(vmax <= 4.20f + 1e-5f, "FGD 7R: max cell OCV <= 4.20 V");
+    } else {
+        CHECK(0, "FGD 7R: preset loads");
+    }
+    /* T-007-frames-fix: ФГДР класс 75 мм (приказ № 1063 в ред. № 581,
+     * п. 5.12.5, Таблица № 10): AUW <= 50 г, диагональ 65–75 мм, защита
+     * пропеллеров обязательна (duct_*), 1S LiPo/LiHV <= 550 мА·ч, <= 4.35 В/эл. */
+    {
+        static const char* P75 = "presets/drone_tinywhoop_75.json";
+        if (mt_preset_load_file(P75, &d, err, sizeof(err)) == MT_OK) {
+            double auw = (double)d.body.dry_mass_kg + (double)d.body.battery_mass_kg;
+            double diag =
+                2.0 * mt_sqrt((float)(d.body.arm_pos_m[0][0] * d.body.arm_pos_m[0][0] +
+                                      d.body.arm_pos_m[0][1] * d.body.arm_pos_m[0][1] +
+                                      d.body.arm_pos_m[0][2] * d.body.arm_pos_m[0][2]));
+            CHECK(auw > 0.0 && auw <= 0.050 + 1e-6, "FGD 75: AUW <= 0.050 kg");
+            CHECK(auw >= 0.035 - 1e-6 && auw <= 0.045 + 1e-6,
+                  "FGD 75: AUW target ~40 g (0.035..0.045)");
+            CHECK(diag >= 0.065 - 1e-6 && diag <= 0.075 + 1e-6,
+                  "FGD 75: diagonal 0.065..0.075 m");
+            CHECK(d.body.duct_thrust_gain > 0.0f && d.body.duct_ref_speed_m_s > 0.0f &&
+                      d.body.duct_drag_area_m2[0] > 0.0f &&
+                      d.body.duct_momentum_drag_k > 0.0f,
+                  "FGD 75: prop guards mandatory (duct_* non-zero)");
+            CHECK(d.powertrain.battery.chemistry == 1u, "FGD 75: LiHV chemistry");
+            CHECK(d.powertrain.battery.cells_series == 1u, "FGD 75: 1S");
+            CHECK(d.powertrain.battery.cap_ah_cell <= 0.55 + 1e-6,
+                  "FGD 75: capacity <= 550 mAh");
+            float vmax = 0.0f;
+            for (uint32_t i = 0; i < PT_OCV_POINTS; i++) {
+                if (d.powertrain.battery.ocv_v[i] > vmax) vmax = d.powertrain.battery.ocv_v[i];
+            }
+            CHECK(vmax <= 4.35f + 1e-5f && vmax >= 4.30f, "FGD 75: max cell OCV 4.35 V LiHV");
+            for (int i = 0; i < 4; i++) {
+                CHECK(d.powertrain.motor[i].kv >= 15000.0f &&
+                          d.powertrain.motor[i].kv <= 27000.0f,
+                      "FGD 75: motor KV in class range (0802)");
+                CHECK(d.powertrain.prop[i].diameter_m <= 0.040 + 1e-6,
+                      "FGD 75: prop <= 40 mm");
+            }
+            CHECK(d.body.k_wash > 0.0f && d.body.k_wash <= 0.20f,
+                  "FGD 75: k_wash class-small");
+        } else {
+            CHECK(0, "FGD 75: preset loads");
+        }
+    }
+}
+
+/* T-007-frames-fix: метаданные tinywhoop 75 (данные video_link / powertrain_limits;
+ * сам видеотракт не меняется): VTX 25 мВт = 14 dBm, AIO 12 А, burst 2 с. */
+static void test_tinywhoop_meta(void) {
+    static const char* P75 = "presets/drone_tinywhoop_75.json";
+    mt_preset_video_link vl;
+    mt_preset_limits lim;
+    char err[512];
+    err[0] = '\0';
+    CHECK(mt_preset_load_video_link_file(P75, &vl, err, sizeof(err)) == MT_OK,
+          "75mm: video_link loads");
+    CHECK_NEAR(vl.tx_power_dbm, 14.0, 1e-4, "75mm: VTX 25 mW = 14 dBm");
+    CHECK_NEAR(vl.freq_mhz, 5800.0, 1e-3, "75mm: VTX 5.8 GHz");
+    CHECK_NEAR(vl.tx_gain_dbi, 2.0, 1e-5, "75mm: tx gain preset field");
+    CHECK_NEAR(vl.rx_gain_dbi, 2.0, 1e-5, "75mm: rx gain preset field");
+    err[0] = '\0';
+    CHECK(mt_preset_load_limits_file(P75, &lim, err, sizeof(err)) == MT_OK,
+          "75mm: powertrain_limits loads");
+    CHECK_NEAR(lim.esc_current_limit_a, 12.0, 1e-5, "75mm: ESC limit 12 A (AIO X12)");
+    CHECK_NEAR(lim.bat_burst_window_s, 2.0, 1e-5, "75mm: battery burst window 2 s");
+}
+
+/* ---------------- ADR-001-frames-fix: duct_* preset keys ---------------- */
+
+static void test_duct_presets(const char* text) {
+    /* Пресет с новыми необязательными ключами body.duct_* мапится в cb_desc. */
+    char* dj = replace_once(text, "\"body\": {",
+                            "\"body\": {\n"
+                            "    \"duct_thrust_gain\": 0.10,\n"
+                            "    \"duct_ref_speed_m_s\": 4.0,\n"
+                            "    \"duct_drag_area_m2\": [0.0012, 0.0015, 0.0018],\n"
+                            "    \"duct_momentum_drag_k\": 0.5,");
+    checks++;
+    if (!dj) {
+        printf("FAIL: duct keys mutation pattern missing\n");
+        fails++;
+        return;
+    }
+    cp_desc d;
+    char err[512];
+    err[0] = '\0';
+    mt_status st = mt_preset_load_text(dj, strlen(dj), &d, err, sizeof(err));
+    if (st != MT_OK) printf("duct preset load: status=%d err=%s\n", (int)st, err);
+    CHECK(st == MT_OK, "duct preset loads");
+    if (st == MT_OK) {
+        CHECK_NEAR(d.body.duct_thrust_gain, 0.10, 1e-7, "duct_thrust_gain mapped");
+        CHECK_NEAR(d.body.duct_ref_speed_m_s, 4.0, 1e-7, "duct_ref_speed_m_s mapped");
+        CHECK_NEAR(d.body.duct_drag_area_m2[0], 0.0012, 1e-8, "duct_drag_area_m2[0]");
+        CHECK_NEAR(d.body.duct_drag_area_m2[1], 0.0015, 1e-8, "duct_drag_area_m2[1]");
+        CHECK_NEAR(d.body.duct_drag_area_m2[2], 0.0018, 1e-8, "duct_drag_area_m2[2]");
+        CHECK_NEAR(d.body.duct_momentum_drag_k, 0.5, 1e-7, "duct_momentum_drag_k mapped");
+        /* core validation accepts the loaded descriptor */
+        CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK, "duct preset cp_validate");
+    }
+    /* Негативные кейсы: тип, размер массива, диапазоны/конечность. */
+    mut_fail("duct: gain type", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": \"x\"", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: ref type", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": \"fast\"", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: drag not array", dj, "[0.0012, 0.0015, 0.0018]",
+             "0.0012", MT_ERR_INVALID, "array of 3");
+    mut_fail("duct: drag len", dj, "[0.0012, 0.0015, 0.0018]",
+             "[0.0012, 0.0015]", MT_ERR_INVALID, "array of 3");
+    mut_fail("duct: drag elem type", dj, "[0.0012, 0.0015, 0.0018]",
+             "[0.0012, \"x\", 0.0018]", MT_ERR_INVALID, "must be a number");
+    mut_fail("duct: gain range", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": 0.6", MT_ERR_CONFIG, "duct_thrust_gain");
+    mut_fail("duct: gain neg", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": -0.1", MT_ERR_CONFIG, "duct_thrust_gain");
+    mut_fail("duct: gain NaN", dj, "\"duct_thrust_gain\": 0.10",
+             "\"duct_thrust_gain\": NaN", MT_ERR_INVALID, "unexpected character");
+    mut_fail("duct: ref zero with gain", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": 0.0", MT_ERR_CONFIG, "duct_ref_speed_m_s");
+    mut_fail("duct: ref negative", dj, "\"duct_ref_speed_m_s\": 4.0",
+             "\"duct_ref_speed_m_s\": -1.0", MT_ERR_CONFIG, "duct_ref_speed_m_s");
+    mut_fail("duct: drag neg", dj, "[0.0012, 0.0015, 0.0018]",
+             "[-0.0012, 0.0015, 0.0018]", MT_ERR_CONFIG, "duct_drag_area_m2");
+    mut_fail("duct: momentum range", dj, "\"duct_momentum_drag_k\": 0.5",
+             "\"duct_momentum_drag_k\": 2.5", MT_ERR_CONFIG, "duct_momentum_drag_k");
+    mut_fail("duct: momentum neg", dj, "\"duct_momentum_drag_k\": 0.5",
+             "\"duct_momentum_drag_k\": -0.5", MT_ERR_CONFIG, "duct_momentum_drag_k");
+    free(dj);
 }
 
 /* ---------------- детерминизм и общие объекты ---------------- */
@@ -688,8 +1076,10 @@ static void run_hover(const cp_desc* src, const char* label) {
         cp_step(w, &in, &st);
         if (!st_finite(&st)) finite_ok = 0;
         if (k >= n_total - n_last) {
+            /* T-005-frames-fix: учитываем эффективную тягу (duct_thrust_gain,
+             * ground effect/VRS/propwash), которой балансируется mg. */
             float ts = 0.0f;
-            for (int i = 0; i < 4; i++) ts += st.thrust_n[i];
+            for (int i = 0; i < 4; i++) ts += st.thrust_eff_n[i];
             sum_thrust += (double)ts;
             float ay = mt_fabsf(st.pose.vel.y);
             if (ay > max_abs_vy) max_abs_vy = ay;
@@ -756,15 +1146,19 @@ static void run_full_throttle(const cp_desc* src, const char* label) {
 /* ---------------- main ---------------- */
 
 int main(int argc, char** argv) {
-    const char* paths[3];
-    for (int i = 0; i < 3; i++) {
+    const char* paths[4];
+    for (int i = 0; i < 4; i++) {
         paths[i] = (argc > 1 + i) ? argv[1 + i] : PRESETS[i].path;
     }
     mt_fp_env_init();
     printf("== preset loader tests ==\n");
-    cp_desc presets[3];
+    cp_desc presets[4];
     memset(presets, 0, sizeof(presets));
     test_load_all(presets, paths);
+    test_all_presets();
+    test_geometry_consistency();
+    test_fgd_classes();
+    test_tinywhoop_meta();
     test_equiv_5(&presets[1]);
     size_t len5 = 0;
     char* text5 = slurp(paths[1], &len5);
@@ -773,9 +1167,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     test_negative(text5);
+    test_cross_validation(text5);
+    test_duct_presets(text5);
     test_determinism(text5, len5, &presets[1]);
     test_shared_objects(text5, &presets[1]);
-    for (int p = 0; p < 3; p++) {
+    for (int p = 0; p < 4; p++) {
         if (presets[p].struct_size == (uint32_t)sizeof(cp_desc)) {
             run_hover(&presets[p], PRESETS[p].label);
             run_full_throttle(&presets[p], PRESETS[p].label);

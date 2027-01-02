@@ -1844,3 +1844,44 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `gfx-presets`, битый файл, `--no-save`) — PASS. `check_deps` OK (13 модулей),
   `check_flags` OK (144 файла, clang-cl), `check_mojibake` OK (969 файлов, 175 бинарных),
   `git diff --check` чисто. WASM-сборка — см. отчёт оркестратору/`web_runtime.md`.
+
+## T-009-frames-fix (2027-01-02): тайминги flight-log crash-сценариев под 5F после T-005
+
+- После калибровки пресета 5" freestyle (T-005-frames-fix: T/W 6.53→8.74, AUW 0.628 кг,
+  2306.5 1750KV, 51466 C_T 0.169/C_P 0.093) импульс полного газа 150 мс в сценариях
+  `flight-log-early-crash`/`flight-log-cycle-crash` поднимает дрон выше: падение после
+  импульса длится ~1.7 с вместо ~1.0 с. В `src/app/mt_app.c` сдвинуто начало импульса
+  (`pulse`): early 8000→5200 тиков (1.0→0.65 с) — crash 2493–2511 мс, respawn
+  2843–2861 мс (<3 с, до материализации сессии); cycle 22000→16000 тиков (2.75→2.0 с) —
+  crash 3786–3802 мс (после материализации), respawn 4137–4152 мс, re-arm 4449–4460 мс,
+  disarm на 5.0 с; `hold`/`gap` не менялись.
+- Проверки `tests/tooling/test_flight_log_e2e.py` не ослаблялись (строгие `==1`,
+  `<3000.0`, 2 сессии/2 disarm-полёта): `flight_log_e2e` PASS на свежей сборке
+  `windows-headless-nosdl` со staged-пресетами (`PRESET_META index=1 ... auw=628`).
+
+## T-007-frames-fix (2027-01-02): пресет tinywhoop 75 мм ФГДР + класс `FC_DRONE_CLASS_TINYWHOOP`
+
+- Новый пресет `presets/drone_tinywhoop_75.json` (id `drone_tinywhoop_75`, class
+  `tinywhoop_75_1s_lihv`): рама 75 мм (диагональ 74.9 мм, arm_len 0.03745, arm_pos 0.02648),
+  сухая 0.025 кг + АКБ 1S 550 LiHV 0.014 кг = AUW 0.039 кг (≤50 г ФГДР); 4× 0802 25000KV
+  (9N12P, pole_pairs=6, R_phase 0.12), проп 40 мм 3 лопасти (1614-3, C_T 0.10/C_P 0.065),
+  ESC/AIO 12 А (лимит 12 А, max_erpm 700k), дукты через `duct_*` (gain 0.10, ref 18 м/с,
+  drag [0.0014,0.0016,0.0018], momentum 0.5) по ADR-001-frames-fix; `video_link` 14 dBm
+  (25 мВт), остальные поля как у 3". Метрики харнесса: статика 2 с T/W 4.19 (eff 4.70),
+  hover 35.9 %, вперёд 37.1 км/ч, подъём 49.7 км/ч (max_speed 13.8 м/с), ресурс ховера >10 мин
+  (смешанный ~4–7 мин); подробности — `notes` пресета.
+- Класс контроля: `FC_DRONE_CLASS_TINYWHOOP = 10`, craft_name `FuckPV 75mm`, диаметр
+  пропа <0.06 м → tinywhoop (3" порог 0.10 сохранён); ветка профиля в `fc_parity.c` и
+  `fc_parity_bf_defaults.h` (синхронно), поставляемый профиль
+  `presets/control/drone_tinywhoop_75.json` (rates 65/65/67, P 42/44/66, I 58/62/12,
+  D 54/60/52, D_MIN 44/48/0, FF 88/92/108, TPA 28 %, AG 32/32, dterm 75/125/140).
+  Дефолтный класс 5F, golden и реплеи не менялись.
+- Интеграция: `app_presets` (сортировка: tinywhoop 6-й, индексы 0..4 сохранены),
+  `app_drone_control` (класс/имя/дефолт), `mt_sim_fc` (класс по диаметру 0.040 → whoop),
+  `mt_app` (`--preset 75`, T/W в инфо), `mt_sim` (`--preset-name 75`), web-runtime
+  fallback-каталог (+tinywhoop, 14 dBm), UI `preset_tw_str/time_str`, CMake preset_loader
+  (4-й путь). Тесты: `test_presets` (6 пресетов, ФГДР 75 мм, VTX/лимиты, hover/full throttle),
+  `test_app_presets` (5 temp-пресетов, метаданные 39 г/14 dBm), `test_app_drone_control`
+  (6 профилей/переключений), `test_fc_parity` (класс 10 + sync 6 классов),
+  `test_fc_sitl_bf_smoke` (PG round-trip и фасад `FuckPV 75mm`), `test_web_runtime`
+  (встроенный профиль tinywhoop), `test_mt_app.py` (count=6, PRESET_META index=5, AUW 39).

@@ -452,6 +452,27 @@ mt_status cp_validate(const cp_desc* desc, char* err, size_t err_cap) {
     mt_status sb = cb_validate(&desc->body, eb, sizeof(eb));
     mt_status sp = pt_validate(&desc->powertrain, ep, sizeof(ep));
 
+    /* --- A-013: единый шаг dt тела и powertrain ---
+     * cp_step интегрирует тело всегда с MT_DT_S (1/8000 с, контракт
+     * «1 вызов = 1/8000 с»), а pt_world допускает profile=1 (1/4000) и
+     * dt_override_s (1/4000|1/8000). Эффективный шаг powertrain (та же
+     * логика выбора, что в pt_reset) обязан совпадать с MT_DT_S; иначе
+     * частоты интегрирования тела и силовой установки расходятся. */
+    int dt_ok = 1;
+    const char* dt_msg = "dt mismatch";
+    if (sp == MT_OK) {
+        float pt_dt = MT_DT_S;
+        if (desc->powertrain.profile == 1u) pt_dt = 1.0f / 4000.0f;
+        if (desc->powertrain.dt_override_s > 0.0f) pt_dt = desc->powertrain.dt_override_s;
+        float dtd = pt_dt - MT_DT_S;
+        if (dtd < 0.0f) dtd = -dtd;
+        if (!(dtd <= 1.0e-7f)) {
+            dt_ok = 0;
+            dt_msg =
+                "profile=1/dt_override_s must yield dt=1/8000 (MT_DT_S) to match cp_step";
+        }
+    }
+
     /* --- ADR-030 §1: spawn-поза --- */
     int spawn_ok = 1;
     const char* spawn_msg = "invalid";
@@ -474,7 +495,7 @@ mt_status cp_validate(const cp_desc* desc, char* err, size_t err_cap) {
         }
     }
 
-    if (sb == MT_OK && sp == MT_OK && spawn_ok) return MT_OK;
+    if (sb == MT_OK && sp == MT_OK && spawn_ok && dt_ok) return MT_OK;
 
     size_t pos = 0u;
     if (err && err_cap) err[0] = '\0';
@@ -491,6 +512,12 @@ mt_status cp_validate(const cp_desc* desc, char* err, size_t err_cap) {
         if (sb != MT_OK || sp != MT_OK) pos = cp_err_append(err, err_cap, pos, "; ");
         pos = cp_err_append(err, err_cap, pos, "spawn: ");
         pos = cp_err_append(err, err_cap, pos, spawn_msg);
+    }
+    if (!dt_ok) {
+        if (sb != MT_OK || sp != MT_OK || !spawn_ok)
+            pos = cp_err_append(err, err_cap, pos, "; ");
+        pos = cp_err_append(err, err_cap, pos, "powertrain: ");
+        pos = cp_err_append(err, err_cap, pos, dt_msg);
     }
     (void)pos;
     return MT_ERR_CONFIG;

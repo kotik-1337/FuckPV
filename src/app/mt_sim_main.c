@@ -2,7 +2,7 @@
  * эталонных реплеев по детерминированным сценариям (free_fall/hover/step/terminal/crash).
  * Линкуется core_math + core_physics (реальный фасад) + fc_sitl (Betaflight).
  * cp_desc: по умолчанию — захардкоженный пресет 5" freestyle (mt_default_desc);
- * с --preset <file> или --preset-name <3|5|7> — JSON-пресет через mt_preset (T-002).
+ * с --preset <file> или --preset-name <3|5|7|75> — JSON-пресет через mt_preset (T-002).
  *
  * Сценарии детерминированы (без time/rand): вход ESC формируется по сценарию и состоянию,
  * а не из реплей-семплов. Входы на каждом тике:
@@ -157,10 +157,9 @@ static void print_usage(void) {
     printf("usage:\n"
            "  mt_sim --headless --replay <file.mtreplay> [--ticks N] [--hash-every K]\n"
            "         [--out hashes.txt] [--platform LABEL] [--scenario NAME] [--allow-nan]\n"
-           "         [--preset <preset.json> | --preset-name <3|5|7>]\n"
-           "  mt_sim --headless --gen-replay <file.mtreplay> [--ticks N] [--hash-every K]\n"
-           "         [--seed S] [--config-hash H] [--level-hash H] [--scenario NAME]\n"
-           "         [--preset <preset.json> | --preset-name <3|5|7>]\n"
+           "         [--preset <preset.json> | --preset-name <3|5|7|75>]\n"
+           "         [--out hashes.txt] [--platform LABEL] [--scenario NAME] [--allow-nan]\n"
+           "         [--preset <preset.json> | --preset-name <3|5|7|75>]\n"
            "scenario: free_fall | hover | step | terminal | crash | hover_bf (default free_fall)\n");
 }
 
@@ -169,6 +168,7 @@ static const char* preset_name_file(const char* name) {
     if (!strcmp(name, "3")) return "drone_3_cinewhoop.json";
     if (!strcmp(name, "5")) return "drone_5_freestyle.json";
     if (!strcmp(name, "7")) return "drone_7_longrange.json";
+    if (!strcmp(name, "75")) return "drone_tinywhoop_75.json";
     return NULL;
 }
 
@@ -400,7 +400,7 @@ int main(int argc, char** argv) {
     if (preset_name) {
         const char* fn = preset_name_file(preset_name);
         if (!fn) {
-            fprintf(stderr, "unknown preset name: %s (use 3|5|7)\n", preset_name);
+            fprintf(stderr, "unknown preset name: %s (use 3|5|7|75)\n", preset_name);
             print_usage();
             return 2;
         }

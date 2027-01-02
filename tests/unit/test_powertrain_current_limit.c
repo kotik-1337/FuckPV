@@ -165,8 +165,11 @@ static void test_presets(void) {
     run_stats s;
     cp_desc cd;
 
-    /* 3" cinewhoop: предел конверта 4S 850 мАч 100C/150C = 85/127.5 А;
-     * установившийся полный газ ~57 А, ESC 60 А на мотор не достигнут. */
+    /* 3" cinewhoop: предел конверта 4S 850 мАч 100C/150C = 85/127.5 А.
+     * A-003 (T-002-frames-fix): max_erpm=250000 стал жёстким потолком (ранее
+     * 3" на полном газу уходил к ~326k eRPM); установившийся ток теперь ~28 А
+     * при скважности ~0.5 (перекалибровка 3" пресета — T-004/п.1, сам preset
+     * не менялся). ESC 60 А на мотор не достигнут. */
     if (load_preset("presets/drone_3_cinewhoop.json", &cd, "3cine")) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "3cine create");
@@ -186,7 +189,14 @@ static void test_presets(void) {
             CHECK(s.max_ibat < 1.5f * 127.5f - 0.5f, "3cine: no 1.5*burst plateau");
             CHECK(s.max_ibat <= 127.5f + 0.2f, "3cine: ibat <= burst 127.5 A");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 40.0f && tail < 85.0f, "3cine: steady full throttle sane");
+            CHECK(tail > 20.0f && tail < 45.0f,
+                  "3cine: steady full throttle sane with hard max_erpm cap");
+            pt_out oout;
+            pt_get_out(w, &oout);
+            CHECK(f_abs(oout.erpm[0]) <= 250000.0f * 1.05f,
+                  "3cine: full throttle respects hard max_erpm=250000");
+            CHECK(oout.duty[0] < 0.99f,
+                  "3cine: hard max_erpm cap reduces duty below full gas");
             pt_destroy(w);
         }
     }
@@ -209,10 +219,11 @@ static void test_presets(void) {
             CHECK(s.limit_viol == 0, "5free: ibat <= active battery limit");
             CHECK(s.esc_viol == 0, "5free: ESC current <= per-preset 55 A");
             CHECK(s.diag.esc_limit_a == 55.0f, "5free: per-preset ESC limit 55 A");
-            CHECK(s.max_ibat < 1.5f * 117.0f - 0.5f, "5free: no 1.5*burst plateau");
-            CHECK(s.max_ibat <= 117.0f + 0.2f, "5free: ibat <= burst 117 A");
+            CHECK(s.max_ibat < 1.5f * 208.0f - 0.5f, "5free: no 1.5*burst plateau");
+            CHECK(s.max_ibat <= 208.0f + 0.2f, "5free: ibat <= burst 208 A (160C)");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 45.0f && tail < 62.0f, "5free: sustained full throttle ~58.5 A");
+            CHECK(tail > 100.0f && tail < 125.0f,
+                  "5free: sustained full throttle ~113 A (motor/prop equilibrium, 130C)");
             pt_destroy(w);
         }
     }
@@ -233,14 +244,14 @@ static void test_presets(void) {
                    (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks);
             CHECK(s.inv_mismatch == 0, "5racing: ibat == idle + sum motor");
             CHECK(s.limit_viol == 0, "5racing: ibat <= active battery limit");
-            CHECK(s.esc_viol == 0, "5racing: ESC current <= per-preset 45 A");
-            CHECK(s.diag.esc_limit_a == 45.0f, "5racing: per-preset ESC limit 45 A");
-            CHECK(s.max_ibat < 1.5f * 130.0f - 0.5f, "5racing: no hidden clamp 195 A");
-            CHECK(s.max_ibat <= 130.0f + 0.2f, "5racing: ibat <= burst 130 A");
+            CHECK(s.esc_viol == 0, "5racing: ESC current <= per-preset 60 A");
+            CHECK(s.diag.esc_limit_a == 60.0f, "5racing: per-preset ESC limit 60 A");
+            CHECK(s.max_ibat < 1.5f * 236.8f - 0.5f, "5racing: no hidden clamp 355.2 A");
+            CHECK(s.max_ibat <= 236.8f + 0.2f, "5racing: ibat <= burst 236.8 A (160C)");
             CHECK(s.diag.ibat_req_max_a > 200.0f, "5racing: ibat_req diagnostic");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 85.0f && tail < 95.0f,
-                  "5racing: steady full throttle ~91 A continuous (70C)");
+            CHECK(tail > 160.0f && tail < 180.0f,
+                  "5racing: steady full throttle ~169.8 A continuous (130C)");
             pt_destroy(w);
         }
     }
@@ -292,15 +303,15 @@ static void test_presets(void) {
                    (double)s.diag.esc_limit_time_s, (double)s.diag.esc_limit_a);
             CHECK(s.inv_mismatch == 0, "7racing: ibat == idle + sum motor");
             CHECK(s.limit_viol == 0, "7racing: ibat <= active battery limit");
-            CHECK(s.esc_viol == 0, "7racing: ESC current <= per-preset 40 A");
-            CHECK(s.diag.esc_limit_a == 40.0f, "7racing: per-preset ESC limit 40 A");
-            CHECK(s.max_ibat < 1.5f * 220.0f - 0.5f, "7racing: no hidden clamp 330 A");
-            CHECK(s.max_ibat <= 160.0f, "7racing: strict ibat <= 4x40=160.0 A (idle included)");
+            CHECK(s.esc_viol == 0, "7racing: ESC current <= per-preset 60 A");
+            CHECK(s.diag.esc_limit_a == 60.0f, "7racing: per-preset ESC limit 60 A");
+            CHECK(s.max_ibat < 1.5f * 330.0f - 0.5f, "7racing: no hidden clamp 495 A");
+            CHECK(s.max_ibat <= 240.5f, "7racing: strict ibat <= 4x60=240.5 A (idle included)");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 145.0f && tail < 160.0f,
-                  "7racing: steady full throttle ~154 A continuous (70C)");
+            CHECK(tail > 195.0f && tail < 215.0f,
+                  "7racing: steady full throttle ~204 A (ESC 60 A limit/sag)");
             CHECK(s.diag.esc_limit_ticks > 1000u, "7racing: ESC limit tick diagnostic");
-            CHECK(s.diag.esc_current_max_a <= 40.1f, "7racing: ESC current max diag <=40");
+            CHECK(s.diag.esc_current_max_a <= 60.1f, "7racing: ESC current max diag <=60");
             CHECK(s.diag.ibat_req_max_a > 300.0f, "7racing: ibat_req diagnostic");
             pt_destroy(w);
         }
@@ -322,8 +333,8 @@ static void test_asymmetry(void) {
            (unsigned)s.diag.bat_limit_ticks, (unsigned)s.diag.esc_limit_ticks);
     CHECK(s.inv_mismatch == 0, "asym: ibat == idle + sum motor");
     CHECK(s.limit_viol == 0, "asym: ibat <= active battery limit");
-    CHECK(s.esc_viol == 0, "asym: ESC current <= 45 A");
-    CHECK(f_abs(s.max_ibat) < 130.5f, "asym: ibat <= burst 130 A");
+    CHECK(s.esc_viol == 0, "asym: ESC current <= 60 A");
+    CHECK(f_abs(s.max_ibat) < 237.0f, "asym: ibat <= burst 236.8 A");
     pt_out out;
     pt_get_out(w, &out);
     CHECK(out.current_a[0] > out.current_a[3] + 1.0f,
@@ -393,10 +404,10 @@ static void test_esc_limit_only(void) {
     printf("T209 esc-only max_ibat=%.2f max_motor=%.2f esc_limits=%u\n",
            (double)s.max_ibat, (double)s.max_motor, (unsigned)s.diag.esc_limit_ticks);
     CHECK(s.inv_mismatch == 0, "esc-only: ibat == idle + sum motor");
-    CHECK(s.esc_viol == 0, "esc-only: each ESC <= 45 A");
-    CHECK(s.max_msum <= 4.0f * 45.0f + 0.2f, "esc-only: total <= 4x45 A");
+    CHECK(s.esc_viol == 0, "esc-only: each ESC <= 60 A");
+    CHECK(s.max_msum <= 4.0f * 60.0f + 0.2f, "esc-only: total <= 4x60 A");
     CHECK(s.diag.esc_limit_ticks > 100u, "esc-only: ESC limit ticks diagnostic");
-    CHECK(s.max_motor > 44.0f && s.max_motor <= 45.1f, "esc-only: current held at 45 A");
+    CHECK(s.max_motor > 59.0f && s.max_motor <= 60.1f, "esc-only: current held at 60 A");
     pt_destroy(w);
 }
 

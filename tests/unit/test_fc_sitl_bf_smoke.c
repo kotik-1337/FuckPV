@@ -797,11 +797,11 @@ int main(void) {
                       got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
                   "T-212 phys BF 3in rates PG round-trip (7/60/7/62)");
             CHECK(got.pid_p[0] == 45.0f && got.pid_p[1] == 48.0f && got.pid_p[2] == 74.0f &&
-                      got.pid_i[0] == 60.0f && got.pid_i[1] == 64.0f && got.pid_i[2] == 14.0f &&
+                      got.pid_i[0] == 60.0f && got.pid_i[1] == 64.0f && got.pid_i[2] == 8.0f &&
                       got.pid_d[0] == 64.0f && got.pid_d[1] == 70.0f && got.pid_d[2] == 60.0f &&
                       got.pid_ff[0] == 82.0f && got.pid_ff[1] == 86.0f &&
                       got.pid_ff[2] == 108.0f && got.d_min[0] == 54.0f && got.d_min[1] == 58.0f,
-                  "T-212 round4 BF 3in PID/FF/D_MIN PG round-trip");
+                  "T-008-frames-fix BF 3in PID/FF/D_MIN PG round-trip");
             CHECK(got.tpa_rate_pct == 30.0f && got.tpa_breakpoint_us == 1350.0f &&
                       got.yaw_lpf_hz == 180.0f && got.gyro_lpf_min_hz == 250.0f &&
                       got.gyro_lpf_max_hz == 500.0f && got.gyro_lpf2_hz == 500.0f &&
@@ -866,6 +866,29 @@ int main(void) {
                       got.feedforward_boost == 4.0f && got.anti_gravity_gain == 55.0f &&
                       got.anti_gravity_p_gain == 55.0f && got.throttle_boost_pct == 1.0f,
                   "T-008 BF 5inR override TPA24/dterm135/yaw P60/I16 PG round-trip");
+
+            /* T-007-frames-fix: класс 75 мм tinywhoop -> PG -> readback. */
+            bf_host_parity_cfg c75 = bf_host_parity_default_for_class(FC_DRONE_CLASS_TINYWHOOP);
+            bf_host_parity_apply(&c75);
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 65.0f && got.rate[1] == 65.0f && got.rate[2] == 67.0f &&
+                      got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
+                  "T-007 BF 75mm rates PG round-trip (7/65/7/67)");
+            CHECK(got.pid_p[0] == 42.0f && got.pid_p[1] == 44.0f && got.pid_p[2] == 66.0f &&
+                      got.pid_i[0] == 58.0f && got.pid_i[1] == 62.0f && got.pid_i[2] == 12.0f &&
+                      got.pid_d[0] == 54.0f && got.pid_d[1] == 60.0f && got.pid_d[2] == 52.0f &&
+                      got.pid_ff[0] == 88.0f && got.pid_ff[1] == 92.0f &&
+                      got.pid_ff[2] == 108.0f && got.d_min[0] == 44.0f && got.d_min[1] == 48.0f &&
+                      got.d_min[2] == 0.0f,
+                  "T-007 BF 75mm PID/FF/D_MIN PG round-trip");
+            CHECK(got.tpa_rate_pct == 28.0f && got.tpa_breakpoint_us == 1350.0f &&
+                      got.yaw_lpf_hz == 175.0f && got.dterm_lpf_min_hz == 75.0f &&
+                      got.dterm_lpf_max_hz == 125.0f && got.dterm_lpf2_hz == 140.0f &&
+                      got.feedforward_smooth_pct == 44.0f && got.feedforward_jitter == 6.0f &&
+                      got.feedforward_boost == 1.0f && got.anti_gravity_gain == 32.0f &&
+                      got.anti_gravity_p_gain == 32.0f && got.throttle_boost_pct == 1.0f &&
+                      got.iterm_relax_cutoff_hz == 16.0f && got.pid_sum_limit_yaw == 450.0f,
+                  "T-007 BF 75mm TPA28/dterm125/yaw/FF/AG PG round-trip");
         }
         /* Вернуть дефолтный профиль: последующие тесты создают свежий ctx, но
          * PG обязаны остаться в каноническом состоянии. */
@@ -888,6 +911,20 @@ int main(void) {
                       got.pid_p[1] == 48.0f && got.pid_i[0] == 60.0f,
                   "T-212 round4 BF facade applies 3in class profile and legacy tune x2");
             fc_destroy(fc3);
+        }
+        fc_config c75 = cfg;
+        strncpy(c75.board.craft_name, "FuckPV 75mm", sizeof(c75.board.craft_name) - 1u);
+        fc_ctx *fc75 = fc_create(&c75, NULL);
+        CHECK(fc75 != NULL, "T-007 BF create with 75mm whoop craft_name");
+        if (fc75) {
+            memset(&got, 0, sizeof(got));
+            bf_host_parity_readback(&got);
+            CHECK(got.rate[0] == 65.0f && got.rate[2] == 67.0f && got.pid_p[0] == 42.0f &&
+                      got.pid_i[2] == 12.0f && got.d_min[0] == 44.0f &&
+                      got.dterm_lpf_max_hz == 125.0f && got.yaw_lpf_hz == 175.0f &&
+                      got.tpa_rate_pct == 28.0f && got.anti_gravity_gain == 32.0f,
+                  "T-007 BF facade applies 75mm tinywhoop class profile");
+            fc_destroy(fc75);
         }
         fc_config c7 = cfg;
         strncpy(c7.board.craft_name, "FuckPV 7in", sizeof(c7.board.craft_name) - 1u);
