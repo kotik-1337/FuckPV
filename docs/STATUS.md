@@ -85,9 +85,36 @@ PASS WITH FINDINGS). Пресеты — JSON-загрузчик (T-002, PR #2).
 | T-265 | OSD-вкладка в Betaflight App (`USE_OSD_SD`, аналоговый MAX7456) | done — PR #310 `218f58a`, merge `84fe2e6` | L-314 |
 | T-266 | 5 пунктов ревью звука: idle −36…−37 dBFS, Low-шум, оверсэмплинг отдельной настройкой (ADR-050, API v1.3), supersaw, лопасти; UI 10 строк | done — PR #312 (`715769d`, `d01eb4b`) | L-315 |
 | T-267 | Fix Linux CI `-Werror=string-compare` в `fc_parity_class.h` (удалён недостижимый алиас `"FuckPV 75mm whoop"`) | done — PR #324 `d24980c` (base `frames-fix`) | L-317 |
-| T-268…T-273 | Фиксы AUDIT-015 по документации: T-268 PRODUCT_DECISIONS/ORCHESTRATOR, T-269 глобальный ADR-051, T-270 STATUS/журнал, T-271 README/DEV_SETUP, T-272 handoff/perf/research/audit, T-273 реестр ID | T-268/T-271 — ветки в работе (`task/T-268-main-docs-policy`, `task/T-271-main-readme-setup`); T-269/T-272/T-273 — planned; T-270 — эта задача | L-319 |
+| T-268…T-273 | Фиксы AUDIT-015 по документации: T-268 PRODUCT_DECISIONS/ORCHESTRATOR, T-269 глобальный ADR-051, T-270 STATUS/журнал, T-271 README/DEV_SETUP, T-272 handoff/perf/research/audit, T-273 реестр ID | T-268/T-269/T-270/T-271 — done (PR #328 `5de1f02`, PR #330 `be39c25`, PR #329 `9e471c3`, PR #327 `68bb3f0`); T-272 — planned/в работе (`task/T-272-main-handoff-docs`, не влита); T-273 — эта задача (`task/T-273-main-id-registry`) | L-319 |
 
 **Слияния веток в `main`:** `pid-fix` — fast-forward на merge `9c50922` (PR #295/#297/#298/#299/#301/#303/#304/#308; CI `main` `9c50922` зелёный: `ci` 53181758755, `betaflight-desktop` 53181758714); `frames-fix` — merge `56c833b` (PR #323; CI PR #323 зелёный: `ci` 53270359203, `betaflight-desktop` 53270359206; CI `main` `56c833b` зелёный: `ci` 53271275944, `betaflight-desktop` 53271275910; сборки `output/build/270102-143932-frames-fix`). Подробности и соответствие локальных ID (`-pid-fix`, `-frames-fix`) — в разделах ниже и записях журнала `L-316…L-319`.
+
+## Реестр уникальных ID и нумерация (с 2027-01-02; правило — `docs/ORCHESTRATOR.md` §15.6)
+
+**Правило (кратко):** глобальные `T-NNN` / `AUDIT-NNN` / `ADR-NNN` / `L-NNN` выдаёт только оркестратор `main` из одного счётчика (следующий свободный после максимума; повторное использование номера запрещено). Локальные ID веток `T-NNN-<BRANCH_NAME>`, `L-NNN-<BRANCH_NAME>`, `ADR-NNN-<BRANCH_NAME>`, `AUDIT-NNN-<BRANCH_NAME>` не занимают глобальный номер и сохраняются в истории с суффиксом; при слиянии оркестратор `main` присваивает глобальный номер или фиксирует сохранение локального ID, а сопоставление заносится в журнал (`L-NNN`) и в эту таблицу. Старые записи не переписываются.
+
+| Глобальный ID | Суть | Статус / PR / коммит |
+|---|---|---|
+| T-267 | Fix Linux CI `-Werror=string-compare` в `fc_parity_class.h` (ветка `fix/T-267-linux-string-compare` от `frames-fix`) | done — PR #324 `d24980c`; L-317 |
+| T-268 | Docs-фикс AUDIT-015: PRODUCT_DECISIONS/ORCHESTRATOR (A-002/A-003) | done — PR #328 `5de1f02` |
+| T-269 | Docs-фикс AUDIT-015: глобальный ADR-051 (A-004/A-015; локальный `ADR-001-frames-fix` → ADR-051) | done — PR #330 `be39c25` |
+| T-270 | Docs-фикс AUDIT-015: STATUS/журнал (A-001/A-005/A-006/A-016) | done — PR #329 `9e471c3` |
+| T-271 | Docs-фикс AUDIT-015: README/DEV_SETUP (A-007/A-012) | done — PR #327 `68bb3f0` |
+| T-272 | Docs-фикс AUDIT-015: handoff/perf/current_research/acceptance/audit (A-008…A-011/A-013/A-014) | planned/в работе — ветка `task/T-272-main-handoff-docs` (не влита) |
+| T-273 | Docs-фикс AUDIT-015: реестр уникальных ID и нумерация (A-015) | эта задача — ветка `task/T-273-main-id-registry` |
+| AUDIT-015 | Аудит актуализации документации `main` (`docs/audit/AUDIT-015-main-docs-actualization.md`) | done — PR #326 `daca36d`; PASS WITH FINDINGS |
+| ADR-051 | Модель защит пропеллеров (duct / prop guard) для `core_body` | accepted — T-269/T-006-frames-fix (локальный `ADR-001-frames-fix`) |
+
+**Локальные ID веток (сохраняются в истории с суффиксами, глобальные номера не присваивались):**
+
+| Ветка | Локальные ID | Сопоставление |
+|---|---|---|
+| `frames-fix` (merge `56c833b`, PR #323) | `T-001-frames-fix`…`T-009-frames-fix`; `L-001-frames-fix`…`L-007-frames-fix`; `AUDIT-001-frames-fix`; `ADR-001-frames-fix` | задачи/журнал — в истории с суффиксом, без глобальных номеров; `AUDIT-001-frames-fix` — локальный аудит (`docs/audit/AUDIT-001-frames-fix.md`); `ADR-001-frames-fix` → **ADR-051**; см. L-318 |
+| `pid-fix` (fast-forward на merge `9c50922`) | `T-225-pid-fix`, `T-002-pid-fix`…`T-008-pid-fix`; `L-309-pid-fix`…`L-316-pid-fix` | `T-225-pid-fix` → T-225; `T-002-pid-fix`…`T-008-pid-fix` → T-002…T-008 (те же числа, что исторические глобальные T-002…T-008 Stage 1–3; различаются суффиксом `-pid-fix`); журнал — с суффиксами; см. L-316 |
+
+**Следующие свободные глобальные номера (на 2027-01-02):** `T-NNN` — **T-274**; `AUDIT-NNN` — **AUDIT-016**; `ADR-NNN` — **ADR-052**; следующая запись журнала main — **L-320** (последняя — `L-319`).
+
+**Проверка дублей:** глобальные T-268…T-273 существуют в единственном экземпляре (T-268/T-269/T-270/T-271 — PR #327–#330; T-272/T-273 — текущая волна), AUDIT-015 — единственный отчёт с этим номером (PR #326), ADR-051 — единственный ADR с этим номером; номеров T-274+, AUDIT-016+, ADR-052 ещё нет.
 
 ---
 
