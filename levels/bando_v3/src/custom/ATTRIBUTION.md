@@ -11,9 +11,13 @@ third-party asset library.
   plus the shared `_common.py`; neutral export via
   `tools/blender/export_scene.py` (skill contract `.opencode/skills/
   blender-level-assets/SKILL.md`) -> canonical OBJ/MTL + `manifest.json` +
-  `asset.json`. Authoring uses Blender's bundled **DejaVu Sans Mono** font
-  for Cyrillic mesh text (converted to triangles; font file not
-  redistributed; Blender is authoring-only, CI/rebuild does not need it).
+  `asset.json`. Authoring uses OFL-1.1 **PT Sans Narrow Bold / Russo One /
+  PT Mono** fonts (authoring-only, ADR-003; vendored with provenance in
+  `../textures/fonts/`, `../textures/ATTRIBUTION.md`,
+  `../textures/texture_manifest.json`) for Cyrillic mesh text and text
+  atlases; `DejaVu Sans Mono` and the old 5×7 font are not used. Mesh text is
+  converted to triangles; fonts are not redistributed in `.mtlvl`, and
+  Blender is authoring-only (CI/rebuild does not need it).
 - **Axis/scale:** canonical mtlvl frame (Y up, -Z forward, 1 unit = 1 m),
   imported with `mtool import-mesh --axes canonical --vertex-format prop`.
 - **Signs:** all lettering is Russian (Cyrillic), no Latin text, no neon;

@@ -256,6 +256,8 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 
 - `levels/bando_v2/**` не изменялся (только чтение/копирование исходников CC0 и 3 legacy-моделей).
 - Все надписи в новых моделях и текстурах — по-русски (кириллица), латиницы/неона нет.
-- Шрифт меш-текста: DejaVu Sans Mono из поставки Blender (authoring-only; в репозиторий не
-  копируется; геометрия букв запечена в OBJ); текстовые атласы — проектный 5×7 шрифт.
+- Шрифты надписей: OFL-1.1 **PT Sans Narrow Bold / Russo One / PT Mono** (authoring-only,
+  ADR-003); меш-текст и текстовые атласы используют эти шрифты, `DejaVu Sans Mono` и шрифт
+  5×7 не используются. Шрифты и провенанс — `src/textures/fonts/`, `src/textures/ATTRIBUTION.md`,
+  `src/textures/texture_manifest.json`; геометрия букв запечена в OBJ, PNG-атласы закоммичены.
 - Blender в сборке уровня/CI не требуется.
