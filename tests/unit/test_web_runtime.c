@@ -32,8 +32,9 @@ typedef struct {
     char gfx[8192];
     char cal[8192];
     char audio[8192];
+    char esc[24576];
     char drone[24576];
-    int has_ui, has_gfx, has_cal, has_audio, has_drone;
+    int has_ui, has_gfx, has_cal, has_audio, has_esc, has_drone;
     int fail_get;
     int fail_set;
     int sets;
@@ -55,6 +56,10 @@ static char *key_slot(mem_io *m, int *has, const char *key) {
     if (strcmp(key, APP_WEB_STORAGE_KEY_AUDIO) == 0) {
         if (has) *has = m->has_audio;
         return m->audio;
+    }
+    if (strcmp(key, APP_WEB_STORAGE_KEY_ESC) == 0) {
+        if (has) *has = m->has_esc;
+        return m->esc;
     }
     if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) {
         if (has) *has = m->has_drone;
@@ -98,6 +103,7 @@ static int mem_set(void *user, const char *key, const char *data, size_t len) {
     else if (strcmp(key, APP_WEB_STORAGE_KEY_GFX) == 0) m->has_gfx = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_CAL) == 0) m->has_cal = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_AUDIO) == 0) m->has_audio = 1;
+    else if (strcmp(key, APP_WEB_STORAGE_KEY_ESC) == 0) m->has_esc = 1;
     else if (strcmp(key, APP_WEB_STORAGE_KEY_DRONE_CONTROL) == 0) m->has_drone = 1;
     m->sets++;
     return 0;
@@ -106,7 +112,8 @@ static int mem_set(void *user, const char *key, const char *data, size_t len) {
 static void test_defaults(void) {
     app_web_storage_state st;
     app_web_storage_init(&st);
-    check(st.have_ui == 0 && st.have_gfx == 0 && st.have_hid == 0 && st.have_audio == 0,
+    check(st.have_ui == 0 && st.have_gfx == 0 && st.have_hid == 0 && st.have_audio == 0 &&
+              st.have_esc == 0,
           "init: дефолты без загруженных ключей");
     check(st.ui.struct_size == (uint32_t)sizeof(st.ui), "init: ui_settings валиден");
     check(st.gfx.quality <= 2u && st.gfx.internal_scale_pct >= 25u &&
@@ -119,6 +126,9 @@ static void test_defaults(void) {
           "init: audio defaults (T-266: 10 fields, oversampling auto)");
     check(st.hid.channel_count > 0u && st.hid.channel_count <= HID_MAX_CHANNELS,
           "init: HID-профиль по умолчанию");
+    check(st.esc.defaults.pwm_khz_variant == 48u && st.esc.defaults.direction == 1u &&
+              st.esc.defaults.startup_power_min == 21u,
+          "init: ESC defaults Bluejay v0.21");
 }
 
 static void test_roundtrip(void) {
@@ -156,6 +166,8 @@ static void test_roundtrip(void) {
     a.audio.quality = UI_AUDIO_QUALITY_HIGH;
     a.audio.mute_unfocused = 0u;
     a.audio.oversampling = UI_AUDIO_OVERSAMPLING_X8;
+    a.esc.defaults.direction = 3u;
+    a.esc.defaults.startup_power_min = 44u;
     strcpy(a.hid.name, "web-test");
     a.hid.channel_count = 8u;
 
@@ -164,8 +176,8 @@ static void test_roundtrip(void) {
     check(app_web_storage_save(&a, &(app_web_storage_io){ &io, mem_get, mem_set },
                                err, sizeof(err)) == 0,
           "save: 0");
-    check(io.sets == 4, "save: четыре ключа записаны");
-    check(io.has_ui && io.has_gfx && io.has_cal && io.has_audio,
+    check(io.sets == 5, "save: пять ключей записаны");
+    check(io.has_ui && io.has_gfx && io.has_cal && io.has_audio && io.has_esc,
           "save: все ключи присутствуют");
     check(strstr(io.audio, "\"format_version\": 1") != NULL &&
               strstr(io.audio, "\"master\": 45") != NULL &&
@@ -179,8 +191,9 @@ static void test_roundtrip(void) {
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
                              err, sizeof(err));
-    check(n == 4, "load: четыре ключа загружены");
-    check(b.have_ui && b.have_gfx && b.have_hid && b.have_audio, "load: флаги have_*");
+    check(n == 5, "load: пять ключей загружены");
+    check(b.have_ui && b.have_gfx && b.have_hid && b.have_audio && b.have_esc,
+          "load: флаги have_*");
     check(b.audio.enabled == 0u && b.audio.master == 45u && b.audio.motors == 85u &&
               b.audio.props == 65u && b.audio.wind == 35u && b.audio.beeps == 75u &&
               b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLHELI_S &&
@@ -195,8 +208,11 @@ static void test_roundtrip(void) {
           "load: graphics roundtrip");
     check(strcmp(b.hid.name, "web-test") == 0 && b.hid.channel_count == 8u,
           "load: калибровка/HID roundtrip");
-    check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0 && b.corrupt_audio == 0,
+    check(b.corrupt_ui == 0 && b.corrupt_gfx == 0 && b.corrupt_hid == 0 &&
+              b.corrupt_audio == 0 && b.corrupt_esc == 0,
           "load: без corrupt");
+    check(b.esc.defaults.direction == 3u && b.esc.defaults.startup_power_min == 44u,
+          "load: esc roundtrip");
 
     /* T-250: layout_override и ARM-свитч сохраняются/читаются через localStorage-формат. */
     {
@@ -225,7 +241,7 @@ static void test_roundtrip(void) {
               "layout/switch JSON contains layout_override и ARM");
         app_web_storage_init(&d);
         check(app_web_storage_load(&d, &(app_web_storage_io){&io2, mem_get, mem_set}, err,
-                                   sizeof(err)) == 4 &&
+                                   sizeof(err)) == 5 &&
                   d.have_hid && d.corrupt_hid == 0 && d.hid.layout.axis_count == 8u &&
                   d.hid.switch_count == 1u && d.hid.switches[0].source == 1u &&
                   d.hid.switches[0].aux_channel == 0u,
@@ -250,13 +266,18 @@ static void test_corrupt(void) {
     io.has_cal = 1;
     strcpy(io.audio, "{\"format_version\": 1, \"audio\": {");
     io.has_audio = 1;
+    strcpy(io.esc, "{\"format_version\": 1, \"defaults\": {");
+    io.has_esc = 1;
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
                              err, sizeof(err));
     check(n == 0, "corrupt: ничего не загружено");
     check(b.corrupt_ui == 1 && b.corrupt_gfx == 1 && b.corrupt_hid == 1 &&
-              b.corrupt_audio == 1,
+              b.corrupt_audio == 1 && b.corrupt_esc == 1,
           "corrupt: флаги выставлены");
+    check(b.have_esc == 0u && b.esc.defaults.direction == 1u &&
+              b.esc.defaults.startup_power_min == 21u,
+          "corrupt: esc остались дефолты");
     check(b.audio.enabled == 1u && b.audio.master == 70u && b.have_audio == 0u,
           "corrupt: audio остались дефолты");
     check(b.ui.units == 0u, "corrupt: ui остались дефолты");
@@ -342,7 +363,8 @@ static void test_t255_audio_key(void) {
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
                              sizeof(err));
-    check(n == 4 && b.have_audio && b.corrupt_audio == 0, "audio key: loaded (4 keys)");
+    check(n == 5 && b.have_audio && b.corrupt_audio == 0 && b.have_esc,
+          "audio key: loaded (5 keys)");
     check(b.audio.master == 55u && b.audio.wind == 25u &&
               b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_OFF &&
               b.audio.quality == UI_AUDIO_QUALITY_MEDIUM && b.audio.mute_unfocused == 0u &&
@@ -378,7 +400,7 @@ static void test_t255_audio_key(void) {
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
                              sizeof(err));
-    check(n == 3 && b.corrupt_audio == 1 && b.have_audio == 0,
+    check(n == 4 && b.corrupt_audio == 1 && b.have_audio == 0,
           "audio key: corrupt detected (others loaded)");
     check(b.audio.enabled == 1u && b.audio.master == 70u && b.audio.motors == 70u &&
               b.audio.props == 100u,
@@ -401,6 +423,110 @@ static void test_t255_audio_key(void) {
                              sizeof(err));
     check(n == 0 && b.corrupt_audio == 0 && b.audio.master == 70u,
           "audio key: absent -> defaults");
+}
+
+/* T-001-esc_simulation_bluejay: ключ fuckpv.esc.v1 — формат settings_esc.json v1,
+ * независимость от остальных ключей, битый ключ не перезаписывается. */
+static void test_esc_key(void) {
+    app_web_storage_state a, b;
+    app_esc_settings_state es;
+    mem_io io;
+    char err[160];
+    char bad_esc[256] = "{\"format_version\":1,\"defaults\":{";
+    char ui_before[8192];
+    int n;
+
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&a);
+    a.ui.lang = UI_LANG_EN;
+    check(app_web_storage_save(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0 &&
+              io.has_esc && io.has_ui && io.has_audio && io.has_gfx && io.has_cal,
+          "esc key: initial save ok");
+    strcpy(ui_before, io.ui);
+    app_esc_settings_init(&es, "unused", 1);
+    (void)app_esc_settings_set_field(&es, APP_ESC_SCOPE_DEFAULTS, NULL, -1,
+                                     APP_ESC_FIELD_PWM_KHZ, 96u);
+    (void)app_esc_settings_set_field(&es, APP_ESC_SCOPE_DRONE, "drone_5_freestyle", -1,
+                                     APP_ESC_FIELD_STARTUP_POWER_MIN, 40u);
+    (void)app_esc_settings_set_field(&es, APP_ESC_SCOPE_MOTOR, NULL, 1,
+                                     APP_ESC_FIELD_DIRECTION, 2u);
+    a.esc = es.settings;
+    check(app_web_storage_save(&a, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0,
+          "esc key: save ok");
+    check(strstr(io.esc, "\"format_version\": 1") != NULL &&
+              strstr(io.esc, "\"firmware\": \"bluejay\"") != NULL &&
+              strstr(io.esc, "\"layout_revision\": 208") != NULL &&
+              strstr(io.esc, "\"pwm_khz_variant\": 96") != NULL &&
+              strstr(io.esc, "\"drone_5_freestyle\"") != NULL &&
+              strstr(io.esc, "\"by_motor\"") != NULL,
+          "esc key: JSON format");
+    check(strcmp(io.ui, ui_before) == 0, "esc key: saving esc does not alter ui key");
+
+    app_web_storage_init(&b);
+    memset(&io, 0, sizeof(io));
+    strcpy(io.esc, "{\"format_version\":1,\"defaults\":{\"pwm_khz\":24,"
+                   "\"startup_power_min\":33},\"by_motor\":[{},{\"direction\":3}]}");
+    io.has_esc = 1;
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 1 && b.have_esc && b.corrupt_esc == 0, "esc key: loaded");
+    {
+        cp_esc_cfg c;
+        check(app_esc_settings_effective(&b.esc, "drone_5_freestyle", 1, &c) == 0 &&
+                  c.pwm_khz == 24u && c.startup_power_min == 33u && c.direction == 3u,
+              "esc key: roundtrip values");
+        check(app_esc_settings_effective(&b.esc, "drone_5_freestyle", 2, &c) == 0 &&
+                  c.pwm_khz == 24u && c.direction == 1u,
+              "esc key: motor 1 independent");
+    }
+
+    /* Битый ключ: дефолты в памяти, ключ не перезаписывается. */
+    memset(&io, 0, sizeof(io));
+    strcpy(io.esc, bad_esc);
+    io.has_esc = 1;
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 0 && b.corrupt_esc == 1 && b.have_esc == 0, "esc key: corrupt detected");
+    check(b.esc.defaults.direction == 1u && b.esc.defaults.startup_power_min == 21u,
+          "esc key: corrupt -> defaults");
+    check(strcmp(io.esc, bad_esc) == 0, "esc key: corrupt kept after load");
+    check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0 &&
+              strcmp(io.esc, bad_esc) == 0,
+          "esc key: corrupt not overwritten by save");
+    b.corrupt_esc = 0u;
+    check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0 &&
+              strstr(io.esc, "\"format_version\": 1") != NULL,
+          "esc key: written after explicit repair");
+
+    /* Отсутствие ключа -> дефолты; сохранение создаёт ключ. */
+    memset(&io, 0, sizeof(io));
+    app_web_storage_init(&b);
+    n = app_web_storage_load(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                             sizeof(err));
+    check(n == 0 && b.have_esc == 0 && b.corrupt_esc == 0 &&
+              b.esc.defaults.direction == 1u,
+          "esc key: absent -> defaults");
+    check(app_web_storage_save(&b, &(app_web_storage_io){&io, mem_get, mem_set}, err,
+                               sizeof(err)) == 0 &&
+              io.has_esc == 1 && strstr(io.esc, "\"format_version\": 1") != NULL,
+          "esc key: save creates key");
+    {
+        char out[32768];
+        char jerr[128];
+        size_t len = 0u;
+        app_esc_settings parsed;
+        check(app_web_storage_esc_to_json(&b.esc, out, sizeof(out), &len) == 0 &&
+                  len > 50u,
+              "esc to_json helper");
+        check(app_web_storage_esc_from_json(out, len, &parsed, jerr, sizeof(jerr)) == 0 &&
+                  parsed.defaults.pwm_khz_variant == 48u,
+              "esc from_json helper");
+    }
 }
 
 /* T-248 / D-4, D-7: контракт mt_web_status (struct_size == 60) и статуса
@@ -935,6 +1061,7 @@ int main(void) {
     test_corrupt();
     test_io_errors();
     test_t255_audio_key();
+    test_esc_key();
     test_drone_control_key();
     test_drone_control_switch();
     test_level_selection_sync();

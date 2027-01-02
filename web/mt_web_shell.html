@@ -80,7 +80,10 @@
                 громкость/профиль/писки — в «Настройки → Звук» (<code>fuckpv.audio.v1</code>). Context
                 запускается по первому жесту/вводу (autoplay policy); без аудиоустройства игра работает без звука.</div>
             <div><b>Хранилище:</b> localStorage (fuckpv.ui.v1 / fuckpv.graphics.v1 / fuckpv.calibration.v1 /
-                fuckpv.audio.v1).</div>
+                fuckpv.audio.v1 / fuckpv.esc.v1).</div>
+            <div><b>ESC (Bluejay):</b> общие настройки регуляторов Bluejay v0.21 хранятся в
+                <code>fuckpv.esc.v1</code> (тот же формат, что <code>settings_esc.json</code> v1 в desktop);
+                на web применяются к виртуальным ESC in-process (TCP-мост 5762 доступен только в desktop).</div>
             <div><b>Ограничения:</b> калибровка HID — один активный профиль (мульти-устройственная T-144/T-218 — открытый вопрос);
                 фактический вывод в headless/без устройства недоступен (проверяются состояние/буферы/ошибки).</div>
           </div>

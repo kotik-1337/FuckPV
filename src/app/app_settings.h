@@ -14,6 +14,7 @@
 #include "mt_api/ui_layer.h"
 #include "ui_gfx.h"
 #include "app_audio.h"
+#include "app_esc_settings.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,6 +41,9 @@ typedef struct {
     /* T-255: отдельный settings_audio.json рядом с settings_ui.json/графикой. */
     char audio_path[1024];
     app_audio_state audio;
+    /* T-001-esc_simulation_bluejay: settings_esc.json рядом с settings_ui.json. */
+    char esc_path[1024];
+    app_esc_settings_state esc;
     char hid_out[1024];
     char calibration_path[1024];
     char graphics_warn[256]; /* предупреждение загрузки settings_graphics.json */
@@ -71,6 +75,9 @@ typedef struct {
 void app_settings_init(app_settings_state *ss, const char *path, const char *hid_out, int disabled);
 /* T-099: отдельный файл калибровки settings_calibration.json. */
 void app_settings_set_calibration_path(app_settings_state *ss, const char *path);
+/* T-001: отдельный файл настроек ESC settings_esc.json (по умолчанию рядом с
+ * settings_ui.json; явный путь из CLI --esc-settings). */
+void app_settings_set_esc_path(app_settings_state *ss, const char *path);
 /* Загрузка/применение калибровки активного устройства к профилю HID:
  * 1 — запись найдена и применена, 0 — записи нет/файла нет (профиль сброшен к
  * базовому), -1 — ошибка (профиль не изменён). Поддерживает v1→v2 миграцию

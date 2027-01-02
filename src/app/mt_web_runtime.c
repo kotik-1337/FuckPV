@@ -1796,6 +1796,34 @@ static void rt_apply_stored_drone_control(void) {
     rt_control_push_ui();
 }
 
+/* T-001: активный drone_id для effective-настроек ESC (localStorage). */
+static void rt_esc_drone_id(char *out, size_t cap) {
+    int pid;
+    if (!out || cap == 0u)
+        return;
+    out[0] = '\0';
+    if (g_rt.storage.active_drone_id[0]) {
+        rt_copy_str(out, cap, g_rt.storage.active_drone_id);
+        return;
+    }
+    pid = (int)g_rt.uist.drone_preset_id;
+    if (pid >= 0 && pid < g_rt.preset_count && g_rt.presets[pid].id[0]) {
+        rt_copy_str(out, cap, g_rt.presets[pid].id);
+        return;
+    }
+    rt_copy_str(out, cap, "drone_5_freestyle");
+}
+
+/* T-001: применить fuckpv.esc.v1 к 4 ESC мира (детерминированная точка). */
+static void rt_esc_apply_world(cp_world *w) {
+    char drone[APP_ESC_DRONE_ID_MAX];
+    if (!w || !g_rt.storage.have_esc || g_rt.storage.corrupt_esc)
+        return;
+    rt_esc_drone_id(drone, sizeof(drone));
+    if (app_esc_settings_apply_to_world(&g_rt.storage.esc, w, drone) != 0)
+        rt_set_error("esc settings apply failed");
+}
+
 static int rt_build_scene(void) {
     cp_desc desc;
     cp_desc desc_sp;
@@ -1869,6 +1897,7 @@ static int rt_build_scene(void) {
         return MT_WEB_RT_ERR_CONFIG;
     }
     cp_reset(nw, &desc, desc.master_seed);
+    rt_esc_apply_world(nw);
     if (g_rt.world)
         cp_destroy(g_rt.world);
     g_rt.world = nw;
@@ -1938,8 +1967,10 @@ int mt_web_rt_menu_start(void) {
 }
 
 static void rt_reset_flight_state(void) {
-    if (g_rt.world)
+    if (g_rt.world) {
         cp_reset(g_rt.world, &g_rt.desc, g_rt.desc.master_seed);
+        rt_esc_apply_world(g_rt.world);
+    }
     if (g_rt.fc) {
         fc_reset(g_rt.fc, &g_rt.fcfg);
         /* T-250: quick restart — как desktop app_reset_flight: arm_lock до
@@ -2023,8 +2054,10 @@ static void rt_sim_tick(void) {
         } else {
             g_rt.was_crashed = 0u;
         }
-        if ((g_rt.st.flags & CP_STATE_FLAG_RESPAWNED) != 0u)
+        if ((g_rt.st.flags & CP_STATE_FLAG_RESPAWNED) != 0u) {
+            rt_esc_apply_world(g_rt.world);
             (void)fc_on_respawn(g_rt.fc);
+        }
         mt_sim_fc_fill_sensors(&g_rt.st, g_rt.fc_tick, &fs);
         fc_step(g_rt.fc, &fs, &g_rt.fcout);
         g_rt.have_out = 1;

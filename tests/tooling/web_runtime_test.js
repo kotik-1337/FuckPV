@@ -436,6 +436,16 @@ async function main() {
           'storage: localStorage getItem');
     check(st.removeItem('fuckpv.graphics.v1') === true && st.getItem('fuckpv.graphics.v1') === null,
           'storage: localStorage removeItem');
+    // T-001: ключ fuckpv.esc.v1 (settings_esc.json v1) — round-trip через адаптер.
+    const escJson = '{"$schema":"urn:fuckpv:schema:settings_esc:v1","format_version":1,' +
+      '"firmware":"bluejay","fw_revision":"0.21","layout_revision":208,' +
+      '"defaults":{"startup_power_min":33}}';
+    check(st.setItem('fuckpv.esc.v1', escJson) === true, 'storage: esc key setItem');
+    check(st.getItem('fuckpv.esc.v1') === escJson, 'storage: esc key getItem round-trip');
+    check(st.getItem('fuckpv.audio.v1') === null && st.getItem('fuckpv.ui.v1') === null,
+          'storage: esc key независим от других ключей');
+    check(st.removeItem('fuckpv.esc.v1') === true && st.getItem('fuckpv.esc.v1') === null,
+          'storage: esc key removeItem');
   }
 
   // 8) T-248: app lifecycle (struct_size 60, pause/resume/exit по P/Escape).

@@ -729,6 +729,8 @@ if(NOT EMSCRIPTEN)
     src/app/app_graphics.c
     src/app/app_audio.c
     src/app/app_audio_output.c
+    src/app/app_esc_settings.c
+    src/app/esc_4way_engine.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c
@@ -800,6 +802,8 @@ add_library(mt_web_core STATIC
   src/app/app_web_storage.c
   src/app/app_graphics.c
   src/app/app_audio.c
+  src/app/app_esc_settings.c
+  src/app/esc_4way_engine.c
   src/app/app_ui_assets.c
   src/app/app_level_colliders.c
   src/app/mt_preset.c
@@ -1509,6 +1513,25 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_audio PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_audio_unit COMMAND test_app_audio)
+  # T-001-esc_simulation_bluejay: settings_esc.json — формат/валидация/клампы/
+  # round-trip defaults/by_drone/by_motor, атомарная запись, corrupt, приоритет
+  # overrides, 4 независимых ESC, применение к cp_world/esc_4way_engine,
+  # конвертеры и детерминизм.
+  add_executable(test_app_esc_settings
+    tests/unit/test_app_esc_settings.c
+    src/app/app_esc_settings.c
+    src/app/esc_4way_engine.c
+    src/app/mt_default_desc.c)
+  target_include_directories(test_app_esc_settings PRIVATE src/app src/core/physics
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_esc_settings PRIVATE core_physics core_powertrain core_body
+    core_math)
+  set_target_properties(test_app_esc_settings PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_esc_settings PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_esc_settings_test COMMAND test_app_esc_settings)
   # T-258: маппинг настроек/телеметрии/событий app_audio_output (без устройства;
   # mt_audio_device собирается в stub-режиме MT_AUDIO_SDL=0).
   add_executable(test_app_audio_output
@@ -1533,10 +1556,13 @@ if(MT_BUILD_TESTS)
     tests/unit/test_app_calibration.c
     src/app/app_settings.c
     src/app/app_graphics.c
-    src/app/app_audio.c)
+    src/app/app_audio.c
+    src/app/app_esc_settings.c
+    src/app/esc_4way_engine.c)
   target_include_directories(test_app_calibration PRIVATE src/app src/ui src/platform/hid
-    src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
-  target_link_libraries(test_app_calibration PRIVATE ui_layer core_math platform_hid)
+    src/core/physics src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_calibration PRIVATE ui_layer core_math platform_hid
+    core_physics core_powertrain core_body)
   set_target_properties(test_app_calibration PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(MT_WERROR)
@@ -2101,7 +2127,7 @@ if(MT_BUILD_TESTS)
   # T-231: storage-адаптер браузерных настроек (UI/graphics/HID-профиль).
   add_executable(test_web_runtime tests/unit/test_web_runtime.c)
   target_include_directories(test_web_runtime PRIVATE src/app src/ui src/platform/hid
-    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    src/core/physics "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_web_runtime PRIVATE mt_web_core)
   set_target_properties(test_web_runtime PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
@@ -2288,7 +2314,7 @@ if(EMSCRIPTEN)
   foreach(tgt mt_sim test_replay test_presets test_powertrain_current_limit
           test_render_retro_level test_rr_ref
           test_video_link test_flight_control_parity test_fc_sitl_bf_msp
-          test_web_level test_app_drone_control)
+          test_web_level test_app_drone_control test_app_esc_settings)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS}
       -sFILESYSTEM=1 -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1
       -sINITIAL_MEMORY=67108864 -sMAXIMUM_MEMORY=268435456

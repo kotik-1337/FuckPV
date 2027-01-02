@@ -1134,6 +1134,9 @@ void app_settings_init(app_settings_state *ss, const char *path, const char *hid
                                   sizeof(ss->audio_path)))
         snprintf(ss->audio_path, sizeof(ss->audio_path), "%s", APP_AUDIO_FILE);
     app_audio_init(&ss->audio, ss->audio_path, disabled ? 1 : 0);
+    if (!sibling_calibration_path(ss->path, APP_ESC_FILE, ss->esc_path, sizeof(ss->esc_path)))
+        snprintf(ss->esc_path, sizeof(ss->esc_path), "%s", APP_ESC_FILE);
+    app_esc_settings_init(&ss->esc, ss->esc_path, disabled ? 1 : 0);
     ss->disabled = disabled ? 1 : 0;
     ss->source = ss->disabled ? 2 : 0;
 }
@@ -1142,6 +1145,13 @@ void app_settings_set_calibration_path(app_settings_state *ss, const char *path)
     if (!ss || !path || !path[0])
         return;
     snprintf(ss->calibration_path, sizeof(ss->calibration_path), "%s", path);
+}
+
+void app_settings_set_esc_path(app_settings_state *ss, const char *path) {
+    if (!ss || !path || !path[0])
+        return;
+    snprintf(ss->esc_path, sizeof(ss->esc_path), "%s", path);
+    app_esc_settings_init(&ss->esc, ss->esc_path, ss->disabled);
 }
 
 int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *err, size_t cap) {
@@ -1165,6 +1175,7 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
         ui_flight_log_set(ui, 0u);
         app_audio_init(&ss->audio, ss->audio_path, 1);
         ui_audio_set(ui, app_audio_get(&ss->audio));
+        app_esc_settings_init(&ss->esc, ss->esc_path, 1);
         ss->graphics_loaded = 0;
         ss->graphics_migrated = 0;
         ss->graphics_corrupt = 0;
@@ -1257,6 +1268,12 @@ int app_settings_load(app_settings_state *ss, ui_ctx *ui, ui_state *st, char *er
     {
         int arc = app_audio_load(&ss->audio, NULL, 0u);
         if (arc > 0)
+            any = 1;
+    }
+    /* T-001-esc_simulation_bluejay: отдельный settings_esc.json рядом. */
+    {
+        int erc = app_esc_settings_load(&ss->esc, NULL, 0u);
+        if (erc > 0)
             any = 1;
     }
     /* Публичные ui_settings.hud_scale_pct/osd_alpha_pct остаются зеркалом
@@ -1401,6 +1418,13 @@ int app_settings_save(app_settings_state *ss, ui_state *st, char *err, size_t ca
         char aerr[160];
         if (app_audio_save(&ss->audio, aerr, sizeof(aerr)) != 0) {
             set_err(err, cap, aerr);
+            return -1;
+        }
+    }
+    if (ss->esc_path[0]) {
+        char eerr[160];
+        if (app_esc_settings_save(&ss->esc, eerr, sizeof(eerr)) != 0) {
+            set_err(err, cap, eerr);
             return -1;
         }
     }

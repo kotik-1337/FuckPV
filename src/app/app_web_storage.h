@@ -23,6 +23,7 @@
 #include "mt_api/ui_layer.h"
 #include "ui_gfx.h"
 #include "app_drone_control.h"
+#include "app_esc_settings.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,6 +33,7 @@ extern "C" {
 #define APP_WEB_STORAGE_KEY_GFX "fuckpv.graphics.v1"
 #define APP_WEB_STORAGE_KEY_CAL "fuckpv.calibration.v1"
 #define APP_WEB_STORAGE_KEY_AUDIO "fuckpv.audio.v1"
+#define APP_WEB_STORAGE_KEY_ESC "fuckpv.esc.v1"
 
 typedef struct {
     void *user;
@@ -45,6 +47,7 @@ typedef struct {
     ui_settings ui;
     ui_gfx_settings gfx;
     ui_audio_settings audio; /* T-255: fuckpv.audio.v1 (независим от graphics/ui) */
+    app_esc_settings esc;    /* T-001: fuckpv.esc.v1 (settings_esc.json v1) */
     hid_profile hid;
     /* T-250: UI-local поля (как в settings_ui.json desktop): доступность, лог
      * полёта, VTX/SNR. Хранятся в ключе fuckpv.ui.v1 (обратно совместимо). */
@@ -53,6 +56,7 @@ typedef struct {
     uint8_t have_ui, have_gfx, have_hid;
     uint8_t corrupt_ui, corrupt_gfx, corrupt_hid;
     uint8_t have_audio, corrupt_audio;
+    uint8_t have_esc, corrupt_esc;
     /* T-218: карта per-drone профилей управления (fuckpv.drone_control.v1) + активный id. */
     app_drone_control_profile drones[APP_DRONE_CONTROL_STORE_MAX];
     int drone_count;
@@ -79,6 +83,11 @@ int app_web_storage_audio_to_json(const ui_audio_settings *s, char *out, size_t 
                                   size_t *out_len);
 int app_web_storage_audio_from_json(const char *json, size_t len, ui_audio_settings *out,
                                     char *err, size_t err_cap);
+/* T-001: ключ fuckpv.esc.v1 — тот же JSON/валидация, что settings_esc.json v1. */
+int app_web_storage_esc_to_json(const app_esc_settings *s, char *out, size_t cap,
+                                size_t *out_len);
+int app_web_storage_esc_from_json(const char *json, size_t len, app_esc_settings *out,
+                                  char *err, size_t err_cap);
 
 /* Загрузка всех ключей: отсутствующие/битые оставляют дефолты (битый ключ не
  * перезаписывается). Возвращает число успешно загруженных ключей (>=0). */
