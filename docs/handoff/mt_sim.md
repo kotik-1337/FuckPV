@@ -16,8 +16,9 @@
 > CRSF 250 Гц/16, `tune=0`, T-134), газ `MT_SIM_FC_HOVER_THROTTLE_US=1242`, таймлайн
 > `MT_SIM_FC_SCEN_ARM_TICKS=5200` / `_THROTTLE_TICKS=5800`. Fixture
 > `tests/fixtures/bf_configurator_e2e_transcript.hex` — LF SHA-256
-> `4c81f8f730482e52b97434a4ac60f5a6310c51e897978e888a10745c9b1eefae` (T-002-pid-fix,
-> `5b2744c`). Старые значения (`hover_fc` `0x3aa251d1f7b2bc05`, `hover_bf`
+> `46326c7facbc10c7e8e9238dc50f518c0667a56e37c919d995d5d9146d826f63`
+> (T-003-esc_simulation_bluejay, 2027-01-02; ранее T-002-pid-fix `4c81f8f7…1eefae`, `5b2744c`).
+> Старые значения (`hover_fc` `0x3aa251d1f7b2bc05`, `hover_bf`
 > `0x1de1f2f6b52d129d` и др.) — исторические (T-135/T-146/T-134); сводка и SHA-256 —
 > `docs/perf/core_powertrain.md` §T-002-frames-fix.
 
@@ -295,3 +296,18 @@ replay-прогона байт-идентичны; `run_determinism.py --scenari
   `tests/unit/test_presets.c` (на момент T-003 — 269 проверок, 0 fail). `cp_validate` не менялся
   по A-007 (легаси `mt_default_desc` несогласован, A-014); A-013 (`cp_validate`: единый dt
   1/8000) — в `docs/handoff/core_physics.md`.
+
+## T-003-esc_simulation_bluejay (2027-01-02): DShot telemetry RPM (app/web)
+
+- `src/app/mt_app.c`, `src/app/mt_web_runtime.c`: после `mt_sim_fc_default_config` выставляются
+  `enable_dshot_telemetry=1`, `enable_rpm_filter=1` (игровое app/web); `mt_sim_fc_default_config`
+  и golden `hover_bf` не менялись. `mt_app: OK` дополнен полями `fc_dshot_telemetry=`,
+  `fc_rpm_filter=`, `fc_pole_pairs=`.
+- RPM-цепочка: `cp_state.erpm` → `mt_sim_fc_fill_sensors` (`esc_erpm`, `esc_temp_c`) → FC →
+  `dshotTelemetryState` → `MSP_MOTOR_TELEMETRY` (139); `invalidPct=0` через
+  `USE_DSHOT_TELEMETRY_STATS` + `host_dshot_emit_telemetry` (патч 0047 host-HAL), см.
+  `docs/handoff/fc_sitl.md`.
+- MSP-фикстура `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована `--emit`:
+  транскрипт 3253 Б, `diff all` 2065 Б, LF 6919 Б, LF SHA-256
+  `46326c7facbc10c7e8e9238dc50f518c0667a56e37c919d995d5d9146d826f63`; `fc_sitl_bf_msp` 313/0,
+  `det_hover_bf` PASS без перегенерации.
