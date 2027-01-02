@@ -961,9 +961,13 @@ def main() -> int:
     chk.check(level_bando.exists(), f"autotest-rearm: level not found: {level_bando}")
     if preset5r.exists() and level_bando.exists():
         logroot = work / "logs_autotest_rearm"
+        # T-005-frames-fix: базовый газ сценария autotest-axes привязан к hover
+        # пресета 5R: старый 5R имел hover ~20.6% (1206 мкс), новый калиброванный
+        # 5R — ~18.6% (1186 мкс); 1210 мкс (как +24 мкс к hover) даёт ровно один
+        # crash/respawn и rearm, 1242 мкс на новой динамике даёт повторный crash.
         r = run([app, "--headless", "--start-flight", "--autotest",
                  "--input", "synthetic", "--no-save", "--scenario", "autotest-axes",
-                 "--frames", "800", "--throttle-us", "1242",
+                 "--frames", "800", "--throttle-us", "1210",
                  "--preset", str(preset5r), "--level", str(level_bando),
                  f"--flight-log={logroot}"], work, timeout=240)
         chk.check(r.returncode == 0,
@@ -1000,7 +1004,7 @@ def main() -> int:
                 ev_t = event_times(lines)
                 crash_ev = [t for k, t in ev_t if k == "crash"]
                 respawn_ev = [t for k, t in ev_t if k == "respawn"]
-                chk.check(len(crash_ev) >= 1 and len(respawn_ev) >= 1,
+                chk.check(len(crash_ev) == 1 and len(respawn_ev) == 1,
                           f"autotest-rearm: event_times crash={crash_ev} respawn={respawn_ev}")
                 transitions = []
                 prev_armed = rows[0]["armed"] >= 0.5 if rows else False
