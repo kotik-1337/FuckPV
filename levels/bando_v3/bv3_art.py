@@ -168,9 +168,11 @@ def _steppe_uv(x: float, z: float):
 # fog horizon (+580 m) so the terrain reaches the horizon in every direction.
 # T-016: NX/NZ trimmed 36x28 -> 28x22 so the finer ring set stays inside the
 # 100 000 tri target (steppe ring: 8 bands x 2 x 100 = 1 600 tris).
+# T-023: 32x26 -> 26x20 (smooth gradient normals keep the broad ridges soft;
+# frees 480 tris for the Soviet props/interiors; ring = 1 840 tris).
 TERRAIN_RINGS = (0.0, 16.0, 36.0, 52.0, 64.0, 84.0, 104.0, 160.0, 240.0, 360.0, 580.0)
-TERRAIN_NX = 32
-TERRAIN_NZ = 26
+TERRAIN_NX = 26
+TERRAIN_NZ = 20
 
 
 def _ring_points(d: float):

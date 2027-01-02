@@ -1,0 +1,77 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_po2_section",
+  "title": "Concrete fence section PO-2 2.5x0.15x3.0",
+  "display_name": "Concrete fence section PO-2 2.5x0.15x3.0",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, section along X -1.25..1.25, thickness Z 0.15"
+  },
+  "tris": 60,
+  "part_count": 1,
+  "parts": [
+    "panel"
+  ],
+  "part_info": [
+    {
+      "group": "panel",
+      "part_id": "panel__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 60,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.28,
+    0.0,
+    -0.1
+  ],
+  "aabb_max": [
+    1.28,
+    2.98,
+    0.1
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.49,
+        0.0
+      ],
+      "half_extents": [
+        1.28,
+        1.49,
+        0.1
+      ],
+      "note": "po2 fence section"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.56,
+      2.98,
+      0.2
+    ],
+    "pitch_x_m": 2.5
+  },
+  "notes": "PO-2 concrete fence section; single box collider per section."
+}

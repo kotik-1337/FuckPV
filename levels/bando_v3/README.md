@@ -10,9 +10,9 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 ## Уровень `bando_v3` (T-012)
 
-- **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`, 678 544 Б),
-  `level.yaml` (dual-format, 310 859 Б), `level.i18n.json` (1 198 Б), `golden.json` (1 144 Б),
-  `bando_v3.mtlvl` (28 724 648 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`,
+- **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`, 785 623 Б),
+  `level.yaml` (dual-format, 361 643 Б), `level.i18n.json` (1 198 Б), `golden.json` (1 146 Б),
+  `bando_v3.mtlvl` (28 328 392 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`,
   `bv3_zones_b.py`, `update_golden.py`.
 - **Мир:** bounds `[-240,-8,-200]..[240,292,200]`, `geometry_mode=grid` (ячейка 24 м,
   heightfield-PVS); пасмурные сумерки: zenith `[0.1559,0.1845,0.2159]`, horizon
@@ -36,8 +36,9 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
   0–44 м (clamp; фактический максимум ~26 м), плавный рамп от забора 64 м; 29 пологих
   бугров 8–14.5 м (радиусы 36–72 м) и дальние гряды 9.5–23 м со всех сторон (восток/юг/
   запад/север + углы), гладкие нормали `vn` из градиента высот, per-vertex `ca`-модуляция
-  0.76–1.0 (низкочастотные пятна 150–480 м); сетка `TERRAIN_NX=28 / TERRAIN_NZ=22`
-  (1 600 tris), 4 bucket-меша `steppe_n/s/e/w` (`vertexlit`, материал `steppe`):
+  0.76–1.0 (низкочастотные пятна 150–480 м); сетка `TERRAIN_NX=26 / TERRAIN_NZ=20`
+  (T-023: упрощена с 32×26 для бюджета), 4 bucket-меша `steppe_n/s/e/w` (`vertexlit`,
+  материал `steppe`):
   тайл 56 м, 1024² dxt1-текстура со стационарным мелким зерном (без крупных пятен),
   искажённые UV (≤8% локальный стрейч) — «обоев» и видимого тайлинга нет; горизонт
   уходит в туман без края платформы; в полях 5 отдельных мелких горок (`z_hills`).
@@ -69,40 +70,81 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 - **Спавны (5):** `sp_free_start` (0, 1.7, 158) yaw 0, `sp_respawn` (0, 1.8, 150) yaw 0,
   `sp_town` (-105, 1.8, 155) yaw -25, `sp_fuel` (160, 1.8, -5) yaw 0,
   `sp_boiler` (-50, 1.8, -115) yaw -90.
-- **Коллайдеры:** 918 box-коллайдеров (75 перекрытий разведено/отброшено при сборке);
+- **Коллайдеры:** 1056 box-коллайдеров (74 перекрытия разведено/отброшено при сборке);
   self-check: `overlap_pairs=0`, спавны свободны, id уникальны. T-016: коллайдеры
   приведены к видимой геометрии (ступенчатые скаты крыши ЦЕХ и монитора, стены с
   проёмами, трубы/опоры теплотрассы и эстакады, балконы/козырьки панелек, крыши и
   лестница котельной, краны и ограждения ЦЕХ, горки); невидимые боксы убраны.
+  T-023: коллайдеры новых объектов/интерьеров — по видимой геометрии (котлы ДКВР,
+  оборудование котельной, мебель/перегородки АБК и КПП, трансформаторы/КСО ТП,
+  насос/бак ГСМ, стеллажи/барабаны навеса, грузовик/трактор/автобус, семафор,
+  опоры, КТП, ШР, стеклоблоки, ПО-2); мелкий декор — без коллайдеров.
 - **Камеры/снимки:** 32 `editor_hints.camera_bookmarks` (`bv3_01..bv3_32`, лимит схемы 32)
   + 4 render-only кадра `EXTRA_SHOTS` (`bv3_33..bv3_36`) = **36 снимков приёмки** (960×540,
   `mt_ref_render`).
 
 ### Бюджеты (факт)
 
-| Метрика | Факт |
+| Метрика | Факт (T-023) |
 |---|---:|
-| `tri_count` | **98 817** (арт-бакеты 82 810 + пропы/модели 16 007) |
-| static_geometry | **313** (312 арт-бакетов + 1 ground) |
+| `tri_count` | **95 252** (арт-бакеты 85 358 + ground pad0 56 + пропы/модели 9 838) |
+| static_geometry | **330** (329 арт-бакетов + 1 ground) |
 | props | **185** |
-| colliders | **918** (box) |
-| mesh_count / texture_count | **355** / **38** (17 826 520 Б) |
-| geometry_bytes | **10 077 632** Б |
-| lightmap | **1** страница 512² rgb565 (524 288 Б), `pages_hash=0x3a5897169cc8fea2` |
-| `.mtlvl` | **28 634 152** Б, SHA-256 `12addc2e7bb3cc3bc2a3882199651ee6e44fba963e4ce725ac1bbfc699b8c09b` |
-| hashes | `content_hash=0xc7279fd7969a060d`, `source_hash=0xc2ae98e8691055c7`, `file_hash=0x736e24c6fd36c3ac`, `header_hash=0xe1c17e06bb352312` |
+| colliders | **1056** (box) |
+| mesh_count / texture_count | **372** / **39** (17 870 232 Б) |
+| geometry_bytes | **9 714 096** Б |
+| lightmap | **1** страница 512² rgb565 (524 288 Б), `pages_hash=0xa0c409768de3c0c6` |
+| `.mtlvl` | **28 328 392** Б, SHA-256 `d63d4bbb7b661a4c00934966828f31531e2b3d67902961cb0000b4c7a6923b75` |
+| hashes | `content_hash=0xd1a2a5f3244bb38a`, `source_hash=0x10aed870521fe814`, `file_hash=0xa9af10f6b9718d6b`, `header_hash=0xd4a20b6be2eb66a2` |
 
 `validate --asset-dir`: **0 ошибок**, 1 предупреждение `V-37` (mesh-коллайдеры
-пропускаются — все 918 коллайдеров box); `V-42` отсутствует (98 817 < 100 000).
-Бюджет достигнут децимацией второстепенных sign-free частей 17 моделей
-(Collapse-ratio 0.50–0.85; `bv3_cex1` — 0.85 для не-надписных частей): надписи и
-hero-наполнение ЦЕХ №1 не децимировались.
+пропускаются — все 1056 коллайдеров box); `V-42` отсутствует (95 252 < 100 000).
+T-023: бюджет высвобожден децимацией 13 CC0-пропов (Collapse-ratio 0.38–0.58,
+UV/материалы сохранены), отказом от 2.5-м подразбиения асфальтовых листьев земли
+(9742→6500 tris), степного кольца 32×26→26×20 и более редким бурьяном; T-022
+децимация (17 моделей, ratio 0.50–0.85) и надписи/hero-наполнение ЦЕХ №1 сохранены.
+
+### T-023 — советские наружные объекты и здания с проходимым интерьером
+
+- **Новые модели (12, авторские CC0, Blender 5.3 headless):** `bv3_ktp` (КТПН-250,
+  3.24×2.38×2.36), `bv3_shr_cabinet` (ШР11), `bv3_rsp_lamp` (РСП-05-400),
+  `bv3_po2_section` (ПО-2 2.5×3.0), `bv3_pipe_support` (Т-образная опора эстакады
+  h 5.3), `bv3_glass_block_section` (стеклоблочная панель 2×2), `bv3_semaphore`
+  (двукрылый ж/д семафор h 10.9, крылья `mat_paint_yellow` — охристые, без
+  красного), `bv3_zil130` (ЗИЛ-130 6.68×2.5×2.44),
+  `bv3_mtz80` (МТЗ-80), `bv3_bus_liaz677` (ЛиАЗ-677), `bv3_heat_node` (кирпичный
+  теплоузел 3.2×2.4 с проходной дверью), `bv3_lv_pole` (СВ 95-2, 9.5 м).
+  Новая текстура `bv3_glass_blocks` (256², 8×8 блоков, dxt1) — одна, 39-я.
+- **Интерьеры (переработаны 8 зданий):** котельная — 2 котла ДКВР-6,5-13
+  8.5×4.7×5.2, деаэратор, питательные насосы, зольник, дымосос, тельфер, галерея
+  y=4.5 на южной стене + лестница x=14 (старые внешние коллайдеры лестницы
+  удалены), 4 лампы РСП; автопарк — верстаки/шкафы/стеллаж/покрышки/лампы и
+  ЗИЛ-130 в среднем боксе; гаражи — 6 открытых боксов (добавлены i=0,3) с
+  верстаком/покрышкой/канистрой/ящиком; АБК — 5 комнат 1 этажа с мебелью
+  (дирекция, бухгалтерия, профком, приёмная, склад), столовая с кухонной
+  перегородкой x=29 (дверь, раздаточное окно, стеклоблоки), 6 столов-скамей,
+  раздача, оборудование кухни, лампы; ГСМ — насос на раме, бак, трубопроводы,
+  задвижки, пожарный щит на восточной стене (охристый `mat_paint_yellow`, без
+  красного), лампа; ТП — 7.2×7.2×4.2, 2
+  трансформатора, ряд КСО-10 (4 ячейки), щит 0.4 кВ, кабельный канал, вводы на
+  кровле, лампа; КПП — перегородка x=-0.8 с проёмом 1.0×2.05, комната дежурного
+  (стол, стул, шкаф, скамья) и восточный холл (шкаф, стеллаж, скамья), 2 лампы;
+  навес-склад — 2 стеллажа у боковых стен, 3 барабана, 4-м проход свободен.
+- **Наружные объекты по зонам:** КТПН-250 у ТП/ГСМ/угольного двора/автопарка;
+  ШР11 у КПП, котельной, автопарка, склада; семафор у ж/д тупика; ЛиАЗ-677 у
+  остановки; МТЗ-80 в автопарке; опоры + 2 трубопровода (z13); теплоузел у
+  теплотрассы (z11) с табличкой «ПАР — ОПАСНО»; 4 опоры СВ 95-2 с 2 проводами
+  (z11); секции ПО-2 (z08/z09/z13/z06); стеклоблоки в торцах остановки; лампы
+  РСП в котельной; плоские дорожные плиты, вентдефлекторы АБК, ТВ-антенны на
+  панельках; таблички «ВЫСОКОЕ НАПРЯЖЕНИЕ» на КТП/ШР (атлас, без пересвета).
+- **Свет:** только тёплые/холодные лампы и гало (без красного/розового/неона,
+  без мигания); существующие знаки/шрифты OFL и backface-политика сохранены.
 `info --json`: все `checks.* = true`.
 `bake-level` детерминирован (два прогона — одинаковый SHA-256 `.mtlvl` и lightmap).
-`check-source` по JSON и YAML даёт один `source_hash`. `test_level_fast`: **35/0**.
-`check_mojibake`: OK (1610 файлов); `encoding_hygiene`: 71/0; `git diff --check`: чисто.
+`check-source` по JSON и YAML даёт один `source_hash`. `test_level_fast`: **36/0**.
+`check_mojibake`: OK (1670 файлов); `encoding_hygiene`: 71/0; `git diff --check`: чисто.
 `test_render_golden`: 569/0; `test_mt_app` headless: 141/0, gl: 394/0. Web-safe
-`mtlvl_web convert --profile safe`: **64 110 620 Б** (61,1 MiB), `web_ok=true`,
+`mtlvl_web convert --profile safe`: **64 110 684 Б** (61,1 MiB), `web_ok=true`,
 `core_webgl1=true`, `requires_extensions=[]`. Headless `mt_app` на `bando_v3.mtlvl`:
 `mt_app: OK`, `spawn_y=0.085`, `pos_z=158.0000`, `nan=0`, `crashes=0`, `respawns=0`.
 
@@ -144,31 +186,34 @@ python tools\mtool.py emit-yaml levels\bando_v3\level.json -o levels\bando_v3\le
 
 ## Состав (самодостаточно; `levels/bando_v2/**` не изменялся)
 
-- `src/custom/` — **61 собственная модель** `bv3_*` (46 из T-011 + **15 новых в T-022**:
+- `src/custom/` — **73 собственные модели** `bv3_*` (46 из T-011 + 15 новых в T-022:
   `bv3_lathe_1k62`, `bv3_lathe_16k20`, `bv3_lathe_16k20f3`, `bv3_mill_6r82`, `bv3_drill_2n135`,
   `bv3_grinder_3b722`, `bv3_press_kd2120`, `bv3_robot_mp9s`, `bv3_rack`, `bv3_welding_post`,
   `bv3_gas_cylinders`, `bv3_techpanel`, `bv3_operator_cabin`, `bv3_rubble_heap`, `bv3_telfer`;
-  Blender 5.3 authoring через `build_<id>.py` + `_common.py` → `tools/blender/export_scene.py`
-  → канонические OBJ/MTL + `manifest.json` + `asset.json`) + **3 переиспользованных
-  legacy-модели** `bando_v2` (`bv_glow_cross_unit`, `bv_light_mast`, `bv_gantry_crane`).
-  Всего custom: **53 656 tris**, 449 частей/мешей (включая legacy 2 290 tris);
-  ревью-раунд 3 T-022: sign-free части 17 моделей децимированы Collapse-экспортом
+  + **12 новых в T-023**: `bv3_ktp`, `bv3_shr_cabinet`, `bv3_rsp_lamp`, `bv3_po2_section`,
+  `bv3_pipe_support`, `bv3_glass_block_section`, `bv3_semaphore`, `bv3_zil130`, `bv3_mtz80`,
+  `bv3_bus_liaz677`, `bv3_heat_node`, `bv3_lv_pole`; Blender 5.3 authoring через
+  `build_<id>.py` + `_common.py` → `tools/blender/export_scene.py` → канонические
+  OBJ/MTL + `manifest.json` + `asset.json`) + **3 переиспользованных legacy-модели**
+  `bando_v2` (`bv_glow_cross_unit`, `bv_light_mast`, `bv_gantry_crane`).
+  Всего custom: **57 640 tris**, 505 частей/мешей (включая legacy 2 290 tris);
+  T-022/T-023: sign-free части 17 моделей децимированы Collapse-экспортом
   (надписи и hero-наполнение ЦЕХ №1 сохранены).
 - `src/cc0/` — 30 CC0-моделей (Grab3D / Poly Haven), скопированных из архива `bando_v2`;
-  T-022: 7 тяжёлых CC0-мешей децимированы в исходниках (`g3d_trailer`, `g3d_container_20ft`,
-  `g3d_fire_escape`, `g3d_beam_stack`, `g3d_rusty_car`, `g3d_dumpster`, `g3d_barrel_stack`)
-  для бюджета tri_count ≤100k; `build_cc0_assets.py` собирает **61 `.mtmesh`**
-  (35 910 tris) и 39 `.mttex`.
-- `src/textures/` — **50 процедурных PNG-текстур** (`gen_bv3_textures.py` +
+  T-022/T-023: 13 тяжёлых CC0-мешей децимированы в исходниках (Collapse-ratio 0.38–0.58,
+  UV/материалы сохранены) для бюджета tri_count ≤100k; `build_cc0_assets.py` собирает
+  **61 `.mtmesh`** (29 797 tris) и 39 `.mttex`.
+- `src/textures/` — **53 процедурных PNG-текстуры** (`gen_bv3_textures.py` +
   `bv3_atlases.py`): разбитый асфальт/заплатки, грунт/колея, сухая трава/степь, серый бетон,
   старый кирпич, ржавчина, облупившаяся краска, шифер, кровельное железо, дерево забора,
-  битые стёкла, hazard, рельсы, атласы: кириллические таблички (32 шт.), объявления (16 шт.),
-  бурьян/кусты/ветки (16 карточек), лужи, трещины, glow radial/flare.
+  битые стёкла, стеклоблоки (`bv3_glass_blocks`, T-023), hazard, рельсы, атласы:
+  кириллические таблички (32 шт.), объявления (16 шт.), бурьян/кусты/ветки (16 карточек),
+  лужи, трещины, glow radial/flare.
 - `bv3_art_base.py` + `bv3_art.py` + `build_art_assets.py` — базовая версия world-арта для T-012:
   палитра материалов `MAT_SPECS` (все ключи `mat_*` новых моделей + `ground_*`/`steppe`/
   `container_*`/`decal_*`/`glow_*`), `GeoBuilder`, `merge_asset()` для слияния neutral-исходников,
   справочник зон `ZONES`, базовая степь-полоса по периметру за забором (4 чанка,
-  **1,632 tris**, `mesh://levels/bando_v3/art/steppe_<n|s|e|w>__steppe__art.mtmesh`).
+  **1 840 tris**, `mesh://levels/bando_v3/art/steppe_<n|s|e|w>__steppe__art.mtmesh`).
 - `preview_render.py` — authoring-помощник тестовых рендеров (Blender → PNG; в CI не нужен).
 
 ## Сборка (без Blender, детерминированно)
@@ -183,7 +228,7 @@ python levels/bando_v3/build_art_assets.py --asset-dir build/bv3_assets
 ```
 
 Проверено: две сборки в разные каталоги дают побайтово одинаковые `.mtmesh`/`.mttex`
-(561 файл: 407 custom + 61 cc0 + 39 cc0-tex + 50 текстур bv3 + 4 art).
+(749 файлов: 506 custom + 61 cc0 + 39 cc0-tex + 53 текстуры bv3 + 330 art).
 
 Authoring-пересборка исходников моделей (нужен Blender 5.3, только для авторов):
 
@@ -202,19 +247,19 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 
 | id | габариты / назначение | tris | parts |
 |---|---|---:|---:|
-| `bv3_admin` | Factory management 36x14x15 (4 floors) with canteen annex | 5808 | 21 |
-| `bv3_autopark` | Motor pool 26x12x6 with 3 bays and 4x4 gates | 2948 | 12 |
-| `bv3_boiler` | Brick boiler house 34x18x11 with boilers and roof breach | 3984 | 18 |
+| `bv3_admin` | Factory management 36x14x15 (4 floors) with canteen annex and furnished ground-floor rooms/canteen | 2648 | 27 |
+| `bv3_autopark` | Motor pool 26x12x6 with 3 bays, 4x4 gates and interior (T-023) | 1553 | 14 |
+| `bv3_boiler` | Brick boiler house 34x18x11 with two DKVR-6,5-13 boilers and roof breach (T-023) | 2118 | 17 |
 | `bv3_bus_stop` | Bus stop shelter 4.5x2x2.5 with sign ОСТАНОВКА ЗАВОДСКАЯ | 2260 | 11 |
 | `bv3_cex1` | Main production hall CEX No.1 120x72x24 with interior | 19568 | 35 |
-| `bv3_checkpoint` | Checkpoint 9x5x3.6 with barrier 5 m and bollard | 4812 | 16 |
+| `bv3_checkpoint` | Checkpoint 9x5x3.6 with barrier 5 m, bollard and duty room interior (T-023) | 2208 | 20 |
 | `bv3_chimney` | Brick chimney 45 m (D3.2->2.0), bands, platform, beacon | 1748 | 7 |
 | `bv3_fence_gate` | Service gate 7 m in wooden fence with brick pillars and signs | 3352 | 11 |
 | `bv3_fence_wood` | High wooden fence section 4 m, h 5.5-6.0, post 0.25x6.2 | 1720 | 8 |
 | `bv3_garages` | Garage box module 3.6x6.2x2.7 with closed gate | 912 | 9 |
-| `bv3_garages_open` | Open garage box module 3.6x6.2x2.7 (fly-in interior) | 1704 | 10 |
+| `bv3_garages_open` | Open garage box module 3.6x6.2x2.7 (fly-in interior with clutter) | 853 | 10 |
 | `bv3_gate_arch` | Entrance arch ЗАВОД ВОСХОД (span 12 m, h 6.5) with gate leaves | 2908 | 11 |
-| `bv3_gms` | Fuel depot pump house 6x4x3 with pipes and fire-safety signs | 2660 | 10 |
+| `bv3_gms` | Fuel depot pump house 6x4x3 with pump-room interior and fire shield (T-023) | 1310 | 12 |
 | `bv3_greenhouse` | Greenhouse 6x3x2.2 with metal frame and torn film | 540 | 4 |
 | `bv3_guard_booth` | Guard booth 3x3x2.8 with window, door, signs | 764 | 9 |
 | `bv3_heat_pipe` | Heat main module 30 m: 2 insulated pipes D0.5 on supports h=1.2 | 1344 | 5 |
@@ -226,14 +271,26 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 | `bv3_power_wire` | Sagging 110 kV wire span 60 m (3 phases + ground wire) | 256 | 2 |
 | `bv3_rail_tank` | Railway tank car 12x2.8x3.2 (60 m3) on bogies | 1788 | 10 |
 | `bv3_ruins` | Ruins of old brick workshop 30x20, walls 3-8 m, no roof | 4056 | 12 |
-| `bv3_shed` | Storage shed / canopy 20x10x5 with open front | 1696 | 12 |
+| `bv3_shed` | Storage shed / canopy 20x10x5 with racks/drums interior (T-023) | 1046 | 12 |
 | `bv3_stele` | Factory stele ЗАВОД ВОСХОД 6x2.4 on 8x2x0.8 pedestal | 4148 | 7 |
 | `bv3_street_lamp` | Sodium street lamp h=9 m with 1.5 m console and HPS lens | 116 | 6 |
 | `bv3_tank_rgs` | Horizontal RGS tank D2.8x12 m on two saddles | 1192 | 8 |
-| `bv3_tp` | Transformer substation TP No.4 6x4x3 brick | 3344 | 11 |
+| `bv3_tp` | Transformer substation TP No.4 7.2x7.2x4.2 with transformers/KSO-10 interior (T-023) | 1307 | 13 |
 | `bv3_unloading` | Loading dock 8x12x3 with ramp and canopy | 1816 | 9 |
 | `bv3_watchtower` | 16 m braced watchtower with booth, ladder, searchlight, beacon | 2514 | 9 |
 | `bv3_watertower` | Rozhnovsky VBR-50 water tower 21.5 m with water booth | 3884 | 14 |
+| `bv3_bus_liaz677` | LiAZ-677 bus 10.57x2.5x3.03 (T-023) | 260 | 4 |
+| `bv3_glass_block_section` | Glass-block wall section 2.0x2.0 m (T-023) | 12 | 1 |
+| `bv3_heat_node` | Brick heat distribution chamber 3.2x2.4x2.5 (T-023) | 240 | 4 |
+| `bv3_ktp` | KTPN-250 kiosk transformer substation 3.02x2.1x2.4 (T-023) | 144 | 4 |
+| `bv3_lv_pole` | Concrete line pole SV 95-2 h 9.5 m (T-023) | 84 | 2 |
+| `bv3_mtz80` | MTZ-80 Belarus tractor 3.82x1.97x2.78 (T-023) | 296 | 4 |
+| `bv3_pipe_support` | T-shaped pipe-rack support h 5.3 m (T-023) | 60 | 2 |
+| `bv3_po2_section` | Concrete fence section PO-2 2.5x3.0 m (T-023) | 60 | 1 |
+| `bv3_rsp_lamp` | Hanging bell lamp RSP-05-400 (T-023) | 44 | 2 |
+| `bv3_semaphore` | Two-wing railway semaphore h 10.9 m (T-023) | 244 | 4 |
+| `bv3_shr_cabinet` | Street distribution cabinet ShR11 (T-023) | 120 | 3 |
+| `bv3_zil130` | ZIL-130 flatbed truck 6.68x2.5x2.44 (T-023) | 332 | 4 |
 
 Остальные (завалы, мелкие пропсы, природа): `bv3_slab_stack`, `bv3_slate_pile`,
 `bv3_brick_pile`, `bv3_scrap_metal`, `bv3_concrete_rings`, `bv3_trash_pile`,
@@ -241,10 +298,14 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 `bv3_dry_tree`, `bv3_stump`, `bv3_log` — см. `src/custom/ATTRIBUTION.md`.
 
 Бюджеты T-010: весь уровень 220–280k tris (≤300k), текстур 48–72 (≤80–96).
-Здесь: фактический `tri_count` сборки — **98 817** (арт-бакеты 82 810 + пропы/модели
-16 007; плотность ЦЕХ №1 сохранена, бюджет <100k достигнут оптимизацией вторичной
-геометрии); `.mtlvl` содержит 38 текстур (новых текстур в ревью-раунде нет).
-Источников `bando_v3` — **50 `.mttex`** (+39 cc0-текстур в каталоге cc0).
+Здесь (T-023): фактический `tri_count` сборки — **95 252** (арт-бакеты 85 358 +
+ground pad0 56 + пропы/модели 9 838; плотность ЦЕХ №1 сохранена, бюджет <100k
+достигнут оптимизацией вторичной геометрии и CC0); `.mtlvl` содержит 39 текстур
+(добавлена одна `bv3_glass_blocks`, 256² dxt1).
+Источников `bando_v3` — **53 `.mttex`** (+39 cc0-текстур в каталоге cc0).
+T-023: новые модели — `bv3_ktp`, `bv3_shr_cabinet`, `bv3_rsp_lamp`, `bv3_po2_section`,
+`bv3_pipe_support`, `bv3_glass_block_section`, `bv3_semaphore` (охристые крылья,
+без красного), `bv3_zil130`, `bv3_mtz80`, `bv3_bus_liaz677`, `bv3_heat_node`, `bv3_lv_pole`.
 
 ## Контракт для T-012
 

@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; open gate on +Z front"
   },
-  "tris": 761,
-  "part_count": 9,
+  "tris": 853,
+  "part_count": 10,
   "parts": [
     "walls",
     "plinth",
@@ -23,6 +23,7 @@
     "gate_open",
     "gate_frame",
     "shelf",
+    "tyres",
     "sign_panels",
     "signs_yellow"
   ],
@@ -72,7 +73,7 @@
       "part_id": "gate_frame__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 36,
+      "triangles": 48,
       "collider_hint": false
     },
     {
@@ -80,7 +81,15 @@
       "part_id": "shelf__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 36,
+      "triangles": 84,
+      "collider_hint": false
+    },
+    {
+      "group": "tyres",
+      "part_id": "tyres__mat_rubber",
+      "material": "mat_rubber",
+      "material_key": "mat_rubber",
+      "triangles": 32,
       "collider_hint": false
     },
     {
@@ -161,6 +170,16 @@
       "variant": "prop",
       "emissive": 0.0
     },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
     "mat_sign_dark": {
       "hex": "#2e3536",
       "rgb": [
@@ -203,6 +222,19 @@
     3.25
   ],
   "colliders": [
+    {
+      "center": [
+        -1.27,
+        0.45,
+        1.0
+      ],
+      "half_extents": [
+        0.28,
+        0.45,
+        0.82
+      ],
+      "note": "garage workbench"
+    },
     {
       "center": [
         -1.675,
@@ -312,5 +344,5 @@
       5.76
     ]
   },
-  "notes": "Fly-in box: colliders only walls/roof; gate folded outside east wall."
+  "notes": "Fly-in box: walls/roof/workbench colliders; gate folded outside east wall; T-023 interior clutter (workbench, tyre, canister, crate, shelf with signs)."
 }

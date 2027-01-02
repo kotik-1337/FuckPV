@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x -13..13, z -6..6; gates on south (+Z)"
   },
-  "tris": 1329,
-  "part_count": 11,
+  "tris": 1553,
+  "part_count": 14,
   "parts": [
     "walls",
     "plinth",
@@ -24,6 +24,9 @@
     "gate_open",
     "gate_frames",
     "windows",
+    "furniture",
+    "rubber",
+    "lamps",
     "sign_panels",
     "signs_white",
     "signs_yellow"
@@ -82,7 +85,7 @@
       "part_id": "gate_frames__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 108,
+      "triangles": 132,
       "collider_hint": false
     },
     {
@@ -91,6 +94,30 @@
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
       "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "furniture",
+      "part_id": "furniture__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 132,
+      "collider_hint": false
+    },
+    {
+      "group": "rubber",
+      "part_id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "material_key": "mat_rubber",
+      "triangles": 32,
+      "collider_hint": false
+    },
+    {
+      "group": "lamps",
+      "part_id": "lamps__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "material_key": "mat_cold_lamp",
+      "triangles": 36,
       "collider_hint": false
     },
     {
@@ -128,6 +155,16 @@
       ],
       "variant": "prop",
       "emissive": 0.0
+    },
+    "mat_cold_lamp": {
+      "hex": "#cfe0ea",
+      "rgb": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant": "emissive",
+      "emissive": 1.7
     },
     "mat_concrete": {
       "hex": "#8c8d88",
@@ -189,6 +226,16 @@
       "variant": "prop",
       "emissive": 0.0
     },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
     "mat_rust": {
       "hex": "#7a4526",
       "rgb": [
@@ -225,6 +272,16 @@
         0.584078,
         0.381326,
         0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
       ],
       "variant": "prop",
       "emissive": 0.0
@@ -487,6 +544,71 @@
         0.1
       ],
       "note": "raised gate bay 2"
+    },
+    {
+      "center": [
+        -10.7,
+        0.45,
+        -5.39
+      ],
+      "half_extents": [
+        1.1,
+        0.45,
+        0.28
+      ],
+      "note": "bay1 workbench"
+    },
+    {
+      "center": [
+        -7.7,
+        0.95,
+        -5.43
+      ],
+      "half_extents": [
+        0.5,
+        0.95,
+        0.24
+      ],
+      "note": "bay1 cabinet"
+    },
+    {
+      "center": [
+        2.95,
+        0.975,
+        -5.43
+      ],
+      "half_extents": [
+        0.55,
+        0.95,
+        0.24
+      ],
+      "note": "bay2 cabinet"
+    },
+    {
+      "center": [
+        8.0,
+        1.1,
+        -5.38
+      ],
+      "half_extents": [
+        1.55,
+        1.1,
+        0.28
+      ],
+      "note": "bay3 rack"
+    },
+    {
+      "center": [
+        12.3,
+        0.45,
+        -0.75
+      ],
+      "half_extents": [
+        0.32,
+        0.45,
+        1.28
+      ],
+      "note": "bay3 workbench"
     }
   ],
   "placement": {
@@ -512,7 +634,35 @@
     "partition_doors_m": [
       1.6,
       2.6
-    ]
+    ],
+    "interior": {
+      "bay1_workbench": [
+        -10.7,
+        0.0,
+        -5.4
+      ],
+      "bay2_cabinet": [
+        2.95,
+        0.0,
+        -5.4
+      ],
+      "bay3_rack": [
+        8.0,
+        0.0,
+        -5.4
+      ],
+      "bay3_workbench": [
+        12.3,
+        0.0,
+        -0.75
+      ],
+      "truck_slot": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "lamps_y": 5.56
+    }
   },
-  "notes": "Hollow bays with partitions (doorways 2x2.6); bay 1 gate closed, bay 2 raised 2 m, bay 3 open leaf -> fly-in access."
+  "notes": "Hollow bays with partitions (doorways 2x2.6); bay 1 gate closed, bay 2 raised 2 m, bay 3 open leaf -> fly-in access. T-023: interior workbenches, cabinets, rack, tyres, cold lamp boxes; ZIL-130 truck parked in bay 2 (merged in zone); colliders by visible furniture."
 }

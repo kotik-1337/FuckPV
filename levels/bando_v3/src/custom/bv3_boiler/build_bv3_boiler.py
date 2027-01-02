@@ -1,9 +1,11 @@
-"""Build bv3_boiler - brick boiler house 34x18x11 with interior (T-011).
+"""Build bv3_boiler - brick boiler house 34x18x11 with DKVR boilers (T-023).
 
-Brick shell with 4 arched-tall windows (decorative), 2 doors 2.2x2.1, 8x6
-roof breach with fallen trusses, two boiler units 6x3x4 inside, service
-gallery y=4.5 with stairs, pipes, brick rubble, signs "КОТЕЛЬНАЯ",
-"ТОПОЧНАЯ", "ПАР — ОПАСНО", "НЕ ВХОДИТЬ", "ГАЗ — ОПАСНО".
+T-023 rework: two DKVR-6,5-13 boilers 8.5x4.7x5.2 along the north wall,
+deaerator + feed pumps + ash bin on the west side, smoke exhauster on the
+east side, service gallery moved to the south wall (y=4.5) with a stair at
+x=14, steam risers / flues, telfer beam over the boiler fronts.
+T-021 fixes kept: roof trusses anchored, 8x6 roof breach, gallery brackets
+and stair stringers/handrails, wall-attached mesh signs; no red plates.
 Local frame: x -17..17 (east), z -9..9 (south), y 0..11.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ WT = 0.5
 
 
 def build():
-    m = C.Model(ASSET_ID, "Brick boiler house 34x18x11 with boilers and roof breach",
+    m = C.Model(ASSET_ID, "Brick boiler house 34x18x11 with two DKVR boilers",
                 ["mat_brick", "mat_brick_soot", "mat_concrete",
                  "mat_concrete_dark", "mat_metal", "mat_metal_dark",
                  "mat_rust", "mat_roof_rust", "mat_glass_dark",
@@ -53,9 +55,6 @@ def build():
                  Z0 - 0.25, Z1 + 0.25, tile=6.0)
 
     # walls with 2 doors (2.2x2.1) on south facade and 8x6 roof breach in roof.
-    # T-016: tall windows are real openings in the visual walls with the dark
-    # glazing recessed at the wall centreline (the old glass box sat 1 cm in
-    # front of the outer face and z-fought with it in 16-bit depth).
     south_holes = [(-12.0, -9.8, 0.0, 2.1), (9.8, 12.0, 0.0, 2.1)]
     win_s = [-5.8, 5.8]
     win_n = [-10.5, -3.5, 3.5, 10.5]
@@ -71,7 +70,7 @@ def build():
     m.colliders_wall_z(Z1, X0, X1, 0.0, H, WT, south_holes)
     m.colliders_wall_z(Z0, X0, X1, 0.0, H, WT)
 
-    # tall arched-ish windows: 2 on south between doors, 4 on north
+    # tall windows (decorative dark glazing recessed in the openings)
     for zi, sgn, wxs in ((Z1, 1.0, win_s), (Z0, -1.0, win_n)):
         for wx in wxs:
             m.box_bounds(glass, wx - 1.0, wx + 1.0, 3.2, 8.2,
@@ -100,9 +99,7 @@ def build():
     m.box_bounds(roof, bx1, X1 + 0.3, H - 0.05, H + 0.25, Z0 - 0.3, Z1 + 0.3)
     m.box_bounds(roof, bx0, bx1, H - 0.05, H + 0.25, Z0 - 0.3, bz0)
     m.box_bounds(roof, bx0, bx1, H - 0.05, H + 0.25, bz1, Z1 + 0.3)
-    # roof truss remnants around the breach.  T-021: every beam is anchored
-    # at both ends (wall-to-wall trusses or beams resting on the breach rim
-    # / rubble); the old diagonal beams with free ends in mid-air are gone.
+    # roof trusses anchored wall-to-wall
     for tx in (-12.0, -4.0, 4.0, 12.0):
         m.beam(metal, (tx, H - 0.7, Z0 + 0.4), (tx, H - 0.7, Z1 - 0.4), 0.22)
         m.collider((tx, H - 0.7, 0.0), (0.12, 0.12, 8.2),
@@ -111,60 +108,108 @@ def build():
     m.beam(metal, (bx0 - 0.4, H + 0.25, bz1), (bx1 + 0.4, H + 0.25, bz1), 0.18)
     m.collider((0.0, H + 0.18, bz0), (4.4, 0.12, 0.14), "breach edge beam n")
     m.collider((0.0, H + 0.18, bz1), (4.4, 0.12, 0.14), "breach edge beam s")
-    # edge trim around the 8x6 breach so the cut in the roof reads intended
     for zz in (bz0 - 0.12, bz1 + 0.12):
         m.box_bounds(metal, bx0 - 0.12, bx1 + 0.12, H - 0.08, H + 0.22,
                      zz - 0.10, zz + 0.10)
     for xx in (bx0 - 0.12, bx1 + 0.12):
         m.box_bounds(metal, xx - 0.10, xx + 0.10, H - 0.08, H + 0.22,
                      bz0 - 0.12, bz1 + 0.12)
-    m.box_bounds(rubble, -4.5, 4.5, 0.0, 1.2, -2.0, 3.2)
 
-    # boiler units 6x3x4 (two), inside along north side
-    for bi, bx in enumerate((-9.0, 9.0)):
-        m.box_bounds(boiler_metal, bx - 3.0, bx + 3.0, 0.0, 0.7,
-                     -6.5, -3.5)
-        m.box_bounds(boilers, bx - 2.6, bx + 2.6, 0.7, 3.6,
-                     -6.2, -3.8)
-        m.cylinder(boiler_metal, (bx - 2.6, 2.6, -5.0),
-                   (bx - 4.2, 2.6, -5.0), 0.75, seg=10)
-        m.box_bounds(dark_metal, bx - 0.7, bx + 0.7, 1.3, 2.3,
-                     -3.82, -3.68)
-        m.box_bounds(metal, bx - 0.4, bx + 0.4, 3.6, 4.6,
-                     -5.5, -4.5)
-        m.collider((bx, 2.0, -5.0), (3.0, 2.0, 1.5),
-                   "boiler unit %d" % (bi + 1))
-    # flue pipes from boilers through roof (colliders hug the visible pipes)
-    for bx in (-9.0, 9.0):
-        m.cylinder(pipes, (bx, 4.4, -5.0), (bx, H + 2.8, -5.0), 0.45, seg=8)
-        m.collider((bx, 9.1, -5.0), (0.36, 4.7, 0.36),
+    # ---- two DKVR-6,5-13 boilers 8.5 x 4.7 x 5.2 along the north wall
+    zc = -5.8
+    for bi, bx in enumerate((-8.25, 8.25)):
+        m.box_bounds(boiler_metal, bx - 4.1, bx + 4.1, 0.0, 0.35,
+                     zc - 2.15, zc + 2.15, tile=4.0)
+        m.box_bounds(boilers, bx - 3.9, bx + 3.9, 0.35, 2.70,
+                     zc - 1.95, zc + 1.95, tile=4.0)
+        m.box_bounds(boilers, bx - 3.6, bx + 3.6, 2.70, 4.35,
+                     zc - 1.75, zc + 1.75, tile=4.0)
+        # upper steam drum along X
+        m.cylinder(boiler_metal, (bx - 3.95, 4.75, zc),
+                   (bx + 3.95, 4.75, zc), 0.55, seg=10, caps=True, tile=4.0)
+        # front furnace hatches / ash door on the aisle (+Z) face
+        for hx in (-2.2, 0.0, 2.2):
+            m.box_bounds(dark_metal, bx + hx - 0.40, bx + hx + 0.40,
+                         1.15, 1.70, zc + 1.95, zc + 2.03, tile=2.0)
+        m.box_bounds(dark_metal, bx - 1.2, bx + 1.2, 0.35, 0.95,
+                     zc + 1.95, zc + 2.04, tile=2.0)
+        # flue pipe up through the roof + steam riser
+        m.cylinder(pipes, (bx, 4.35, -7.55), (bx, H + 2.8, -7.55), 0.42,
+                   seg=8, caps=True, tile=4.0)
+        m.collider((bx, (H + 2.8) * 0.5 + 2.2, -7.55), (0.30, 5.0, 0.30),
                    "flue pipe %.0f" % bx)
-    # T-021: long horizontal pipe used to end in mid-air at x=0; now spans
-    # wall-to-wall and is anchored at both ends.
-    m.cylinder(pipes, (X0 + 0.5, 9.5, -7.5), (X1 - 0.5, 9.5, -7.5), 0.35,
-               seg=8)
-    m.collider((0.0, 9.5, -7.5), (16.5, 0.30, 0.30), "horizontal pipe")
+        m.cylinder(pipes, (bx, 5.25, zc), (bx, 9.45, zc), 0.16,
+                   seg=6, caps=False, tile=2.0)
+        m.box_bounds(dark_metal, bx - 0.22, bx + 0.22, 6.2, 6.6,
+                     zc - 0.22, zc + 0.22, tile=1.0)
+        m.collider((bx, 2.65, zc), (4.1, 2.65, 2.15),
+                   "DKVR boiler %d" % (bi + 1))
+    # horizontal main steam/water header (anchored wall-to-wall)
+    m.cylinder(pipes, (X0 + 0.5, 9.5, -7.8), (X1 - 0.5, 9.5, -7.8), 0.35,
+               seg=8, caps=True, tile=4.0)
+    m.collider((0.0, 9.5, -7.8), (16.5, 0.30, 0.30), "horizontal pipe")
+    # second lower header along the front of the boilers
+    m.cylinder(pipes, (-12.5, 6.2, -3.3), (12.5, 6.2, -3.3), 0.22,
+               seg=6, caps=False, tile=2.0)
 
-    # service gallery y=4.5 along north wall + stair (T-021: visible
-    # support brackets under the cantilevered slab, stringers + handrails
-    # on the stairs; no floating platform / dark steps)
-    m.box_bounds(gallery, X0 + 0.3, X1 - 0.3, 4.35, 4.5, Z0 + 0.3, Z0 + 2.3)
+    # ---- service gallery on the south wall (y=4.5) + stair at x=14
+    GZ0, GZ1 = 6.35, 8.35
+    m.box_bounds(gallery, X0 + 0.3, X1 - 0.3, 4.35, 4.50, GZ0, GZ1)
     for bx in (-15.0, -11.0, -7.0, -3.0, 1.0, 5.0, 9.0, 13.0):
-        m.beam(metal, (bx, 3.15, Z0 + 0.35), (bx, 4.35, Z0 + 2.15), 0.10)
-        m.collider((bx, 3.75, Z0 + 1.25), (0.07, 0.62, 0.95),
+        m.beam(metal, (bx, 3.15, Z1 - 0.35), (bx, 4.35, GZ0 + 0.15), 0.10)
+        m.collider((bx, 3.75, 7.5), (0.07, 0.62, 0.80),
                    "gallery bracket %.0f" % bx)
-    m.railing(metal, X0 + 0.5, Z0 + 2.3, X1 - 0.5, Z0 + 2.3, 4.5,
+    m.railing(metal, X0 + 0.5, GZ0, X1 - 0.5, GZ0, 4.50,
               height=0.95, spacing=2.5)
-    m.stairs(stairs, 14.0, 1.2, 3.0, -7.0, 0.0, 4.5, steps=14)
-    m.collider((0.0, 4.42, Z0 + 1.3), (16.7, 0.2, 1.0), "service gallery")
-    # T-016: rubble pile is box x -4.5..4.5, y 0..1.2, z -2..3.2 under the
-    # roof breach; the old collider sat at x -13..-6 where nothing is visible
-    # (invisible box) while the real rubble had no collider.
-    m.collider((0.0, 0.6, 0.6), (4.6, 0.6, 2.7), "brick rubble")
+    m.stairs(stairs, 14.0, 1.2, -0.6, 6.25, 0.0, 4.50, steps=12)
+    m.collider((0.0, 4.42, 7.35), (16.6, 0.18, 1.0), "service gallery")
+    m.collider((14.0, 0.75, 0.6), (0.62, 0.75, 1.5), "gallery stair lower")
+    m.collider((14.0, 2.05, 3.7), (0.62, 1.2, 1.6), "gallery stair upper")
 
-    # brick rubble inside (under breach)
+    # ---- equipment: deaerator, feed pumps, ash bin, smoke exhauster
+    # deaerator D1.2 x 3 m on stands along the west wall
+    m.cylinder(metal, (-14.7, 3.0, -2.2), (-14.7, 3.0, 0.8), 0.62,
+               seg=8, caps=True, tile=3.0)
+    m.collider((-14.7, 3.0, -0.7), (0.64, 0.64, 1.52), "deaerator")
+    for zc2 in (-1.8, 0.4):
+        m.box_bounds(metal, -15.1, -14.3, 0.0, 2.55, zc2 - 0.2,
+                     zc2 + 0.2, tile=2.0)
+        m.collider((-14.7, 1.275, zc2), (0.40, 1.275, 0.20),
+                   "deaerator stand")
+    # two feed pumps on a skid
+    for pz in (1.85, 3.05):
+        m.box_bounds(boiler_metal, -15.4, -14.0, 0.0, 0.20,
+                     pz - 0.45, pz + 0.45, tile=2.0)
+        m.box_bounds(metal, -15.2, -14.2, 0.20, 0.85,
+                     pz - 0.32, pz + 0.32, tile=2.0)
+        m.cylinder(pipes, (-14.55, 0.55, pz), (-14.55, 0.55, pz + 0.65),
+                   0.09, seg=6, caps=False, tile=1.5)
+    m.collider((-14.7, 0.43, 2.45), (0.72, 0.43, 1.10), "feed pumps")
+    # ash/coal bin near the west wall
+    m.box_bounds(dark_metal, -15.4, -13.8, 0.0, 1.25, -4.1, -2.9,
+                 tile=2.0)
+    m.collider((-14.6, 0.625, -3.5), (0.80, 0.625, 0.60), "ash bin")
+    # smoke exhauster + motor on the east side
+    m.box_bounds(boiler_metal, 13.8, 15.8, 0.0, 0.30, -3.2, -1.4,
+                 tile=3.0)
+    m.cylinder(metal, (14.2, 0.85, -2.3), (15.4, 0.85, -2.3), 0.55,
+               seg=8, caps=True, tile=3.0)
+    m.box_bounds(metal, 14.9, 15.7, 0.30, 1.25, -2.75, -1.85, tile=2.0)
+    m.collider((14.8, 0.78, -2.3), (1.05, 0.78, 0.95), "smoke exhauster")
+    # telfer beam over the boiler fronts + trolley/hook
+    m.box_bounds(metal, -15.8, 15.8, 7.52, 7.74, -4.32, -4.08, tile=4.0)
+    m.box_bounds(dark_metal, -10.3, -9.5, 7.10, 7.52, -4.42, -3.98,
+                 tile=2.0)
+    m.box_bounds(metal, -9.98, -9.82, 5.60, 7.10, -4.25, -4.09, tile=1.0)
+    m.box_bounds(dark_metal, -10.06, -9.74, 5.30, 5.60, -4.25, -3.93,
+                 tile=1.0)
+    m.collider((0.0, 7.63, -4.2), (15.8, 0.12, 0.14), "telfer beam")
+
+    # rubble under the roof breach
+    m.box_bounds(rubble, -4.5, 4.5, 0.0, 1.2, -2.0, 3.2)
     m.box_bounds(rubble, -6.0, -2.0, 0.0, 0.9, 2.0, 5.5)
     m.box_bounds(rubble, 2.5, 6.0, 0.0, 0.6, 1.0, 4.0)
+    m.collider((0.0, 0.6, 0.6), (4.6, 0.6, 2.7), "brick rubble")
 
     # signs (T-019: wall-attached flat front-facing OFL text; no red plates)
     m.sign(signs_dark, signs_lit, "КОТЕЛЬНАЯ", (0.0, 9.4, Z1 + 0.31),
@@ -186,11 +231,14 @@ def build():
     m.placement = {
         "door_centers": [[-10.9, 0.0, 9.0], [10.9, 0.0, 9.0]],
         "roof_breach_8x6": {"x": [-4.0, 4.0], "z": [-3.0, 3.0], "y": 11.0},
-        "boiler_units": [[-9.0, 0.0, -5.0], [9.0, 0.0, -5.0]],
-        "gallery_y": 4.5,
+        "dkvr_boilers": [[-8.25, 0.0, -5.8, 8.5, 4.7, 5.2],
+                         [8.25, 0.0, -5.8, 8.5, 4.7, 5.2]],
+        "gallery_y": 4.5, "gallery_z": [6.35, 8.35],
     }
-    m.notes = ("Doors and 8x6 roof breach provide flight paths; boiler colliders "
-               "and gallery slab included. Tall windows are decorative dark glass.")
+    m.notes = ("Two DKVR-6,5-13 boilers (8.5x4.7x5.2), deaerator, feed pumps, "
+               "ash bin, smoke exhauster, south-wall service gallery y=4.5, "
+               "stair x=14, flues and telfer beam. Doors + 8x6 roof breach are "
+               "the flight paths; colliders hug visible geometry.")
     return m
 
 

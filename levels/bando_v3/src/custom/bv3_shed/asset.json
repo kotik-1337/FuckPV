@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, x -10..10, z -5..5; open front +Z"
   },
-  "tris": 806,
+  "tris": 1046,
   "part_count": 12,
   "parts": [
     "walls_corrugated",
@@ -83,7 +83,7 @@
       "part_id": "crates__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 72,
+      "triangles": 216,
       "collider_hint": false
     },
     {
@@ -99,7 +99,7 @@
       "part_id": "rusty__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 12,
+      "triangles": 108,
       "collider_hint": false
     },
     {
@@ -389,6 +389,45 @@
         0.7
       ],
       "note": "crate stack"
+    },
+    {
+      "center": [
+        -9.55,
+        1.21,
+        -2.0
+      ],
+      "half_extents": [
+        0.32,
+        1.21,
+        2.0
+      ],
+      "note": "west shelf rack"
+    },
+    {
+      "center": [
+        9.55,
+        1.21,
+        1.71
+      ],
+      "half_extents": [
+        0.32,
+        1.21,
+        1.49
+      ],
+      "note": "east shelf rack"
+    },
+    {
+      "center": [
+        8.4,
+        0.56,
+        -4.35
+      ],
+      "half_extents": [
+        0.98,
+        0.56,
+        0.36
+      ],
+      "note": "steel drums"
     }
   ],
   "placement": {
@@ -399,7 +438,36 @@
     ],
     "open_front": "+Z",
     "clear_height_front_m": 4.3,
-    "clear_height_rear_m": 5.0
+    "clear_height_rear_m": 5.0,
+    "interior": {
+      "west_rack": [
+        -9.55,
+        0.0,
+        -2.0
+      ],
+      "east_rack": [
+        9.55,
+        0.0,
+        1.71
+      ],
+      "drums": [
+        [
+          7.75,
+          0.0,
+          -4.35
+        ],
+        [
+          8.4,
+          0.0,
+          -4.35
+        ],
+        [
+          9.05,
+          0.0,
+          -4.35
+        ]
+      ]
+    }
   },
-  "notes": "Semi-open canopy; roof/walls/posts/crate stacks have box colliders."
+  "notes": "Semi-open canopy; roof/walls/posts/crate stacks/shelf racks/drums have box colliders; 4 m central passage stays clear."
 }

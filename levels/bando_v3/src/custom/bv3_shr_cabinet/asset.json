@@ -1,0 +1,120 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_shr_cabinet",
+  "title": "Street distribution cabinet ShR11 0.8x0.4x1.6",
+  "display_name": "Street distribution cabinet ShR11 0.8x0.4x1.6",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, front +Z (doors), x -0.48..0.48"
+  },
+  "tris": 120,
+  "part_count": 3,
+  "parts": [
+    "base",
+    "body",
+    "doors"
+  ],
+  "part_info": [
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "body",
+      "part_id": "body__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "doors",
+      "part_id": "doors__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 96,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.48,
+    0.0,
+    -0.28
+  ],
+  "aabb_max": [
+    0.48,
+    2.01,
+    0.32
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "half_extents": [
+        0.48,
+        1.0,
+        0.3
+      ],
+      "note": "shr cabinet"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      0.96,
+      2.01,
+      0.6
+    ],
+    "door_face": "+Z",
+    "sign_center": [
+      0.0,
+      1.05,
+      0.24
+    ]
+  },
+  "notes": "ShR11 street cabinet; one box collider; atlas plate in zone."
+}

@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; door on +Z at x 0.5..2.5"
   },
-  "tris": 1110,
-  "part_count": 9,
+  "tris": 1310,
+  "part_count": 12,
   "parts": [
     "walls",
     "plinth",
@@ -22,6 +22,9 @@
     "door",
     "pipes",
     "valves",
+    "equipment",
+    "fire_shield",
+    "lamp",
     "sign_panels",
     "signs_white",
     "signs_yellow"
@@ -56,7 +59,7 @@
       "part_id": "door__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 36,
+      "triangles": 72,
       "collider_hint": false
     },
     {
@@ -64,7 +67,7 @@
       "part_id": "pipes__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 152,
+      "triangles": 232,
       "collider_hint": false
     },
     {
@@ -72,7 +75,31 @@
       "part_id": "valves__mat_paint_yellow",
       "material": "mat_paint_yellow",
       "material_key": "mat_paint_yellow",
-      "triangles": 64,
+      "triangles": 88,
+      "collider_hint": false
+    },
+    {
+      "group": "equipment",
+      "part_id": "equipment__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "fire_shield",
+      "part_id": "fire_shield__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "material_key": "mat_paint_yellow",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "lamp",
+      "part_id": "lamp__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "material_key": "mat_cold_lamp",
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -110,6 +137,16 @@
       ],
       "variant": "prop",
       "emissive": 0.0
+    },
+    "mat_cold_lamp": {
+      "hex": "#cfe0ea",
+      "rgb": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant": "emissive",
+      "emissive": 1.7
     },
     "mat_concrete": {
       "hex": "#8c8d88",
@@ -303,6 +340,32 @@
         2.2
       ],
       "note": "gms roof"
+    },
+    {
+      "center": [
+        -0.9,
+        0.525,
+        -0.95
+      ],
+      "half_extents": [
+        1.05,
+        0.475,
+        0.45
+      ],
+      "note": "gms pump unit"
+    },
+    {
+      "center": [
+        1.9,
+        0.62,
+        -1.0
+      ],
+      "half_extents": [
+        0.38,
+        0.58,
+        0.38
+      ],
+      "note": "gms fuel tank"
     }
   ],
   "placement": {
@@ -316,7 +379,29 @@
       0.0,
       2.0
     ],
-    "pipes_exit_west": true
+    "pipes_exit_west": true,
+    "interior": {
+      "pump_unit": [
+        -0.9,
+        0.0,
+        -0.95
+      ],
+      "fuel_tank": [
+        1.9,
+        0.0,
+        -1.0
+      ],
+      "lamp": [
+        1.0,
+        2.86,
+        0.28
+      ],
+      "fire_shield_east": [
+        3.2,
+        1.5,
+        -0.2
+      ]
+    }
   },
-  "notes": "Door opening 2.0x2.1 flyable; pipes decorative."
+  "notes": "Door opening 2.0x2.1 flyable; T-023 pump room: pump unit on skid, fuel tank, pipes/valves, fire shield on east wall, cold lamp; colliders for pump/tank; pipes decorative."
 }

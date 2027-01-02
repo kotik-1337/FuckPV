@@ -22,7 +22,8 @@ def build():
     m = C.Model(ASSET_ID, "Open garage box module 3.6x6.2x2.7 (fly-in interior)",
                 ["mat_brick", "mat_concrete_dark", "mat_concrete",
                  "mat_roof_rust", "mat_corr_rust", "mat_metal",
-                 "mat_wood_dark", "mat_sign_dark", "mat_sign_yellow"])
+                 "mat_wood_dark", "mat_rubber", "mat_sign_dark",
+                 "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     floor = m.part("floor", "mat_concrete")
@@ -30,6 +31,7 @@ def build():
     gate = m.part("gate_open", "mat_corr_rust")
     frame = m.part("gate_frame", "mat_metal")
     shelf = m.part("shelf", "mat_wood_dark")
+    rubber = m.part("tyres", "mat_rubber")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
 
@@ -60,6 +62,16 @@ def build():
                  -hz + WT + 0.5)
     m.box_bounds(shelf, 1.24, 1.3, 0.0, 1.4, -hz + WT + 0.02,
                  -hz + WT + 0.5)
+    # T-023 garage clutter: workbench on the west wall, tyre stack, canister,
+    # wooden crate (small decor - no colliders; workbench gets one)
+    m.box_bounds(shelf, -hz * 0.0 - 1.52, -1.02, 0.80, 0.86, 0.2, 1.8)
+    for bz in (0.25, 1.70):
+        m.box_bounds(shelf, -1.48, -1.36, 0.05, 0.80, bz, bz + 0.10)
+    m.cylinder(rubber, (0.95, 0.05, -1.90), (0.95, 0.39, -1.90), 0.32,
+               seg=8, caps=True, tile=1.5)
+    m.box_bounds(frame, 0.60, 0.95, 0.05, 0.60, -0.45, -0.15)
+    m.box_bounds(shelf, -0.25, 0.45, 0.05, 0.65, 0.60, 1.25)
+    m.collider((-1.27, 0.45, 1.0), (0.28, 0.45, 0.82), "garage workbench")
     # colliders around the opening + hollow interior
     m.colliders_wall_z(hz, -hx, hx, 0.0, H, WT, gate_holes)
     m.colliders_wall_z(-hz, -hx, hx, 0.0, H, WT)
@@ -75,7 +87,9 @@ def build():
     m.placement = {"size_m": [W, H, D], "pitch_x_m": W,
                    "opening_m": [3.0, 2.2],
                    "interior_m": [W - 2 * WT, 2.4, D - 2 * WT]}
-    m.notes = "Fly-in box: colliders only walls/roof; gate folded outside east wall."
+    m.notes = ("Fly-in box: walls/roof/workbench colliders; gate folded outside "
+               "east wall; T-023 interior clutter (workbench, tyre, canister, "
+               "crate, shelf with signs).")
     return m
 
 

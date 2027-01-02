@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "building centred x -4.5..4.5, z -2.5..2.5; barrier post at (-5.6, 3.2), boom along +X"
   },
-  "tris": 1980,
-  "part_count": 15,
+  "tris": 2208,
+  "part_count": 20,
   "parts": [
     "walls",
     "plinth",
@@ -30,7 +30,12 @@
     "sign_panels",
     "signs_white",
     "signs_yellow",
-    "signs_lit"
+    "signs_lit",
+    "partition",
+    "furniture",
+    "furniture_top",
+    "lockers",
+    "lamps"
   ],
   "part_info": [
     {
@@ -152,6 +157,46 @@
       "material_key": "mat_sign_white_lit",
       "triangles": 192,
       "collider_hint": false
+    },
+    {
+      "group": "partition",
+      "part_id": "partition__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "furniture",
+      "part_id": "furniture__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 144,
+      "collider_hint": false
+    },
+    {
+      "group": "furniture_top",
+      "part_id": "furniture_top__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "lockers",
+      "part_id": "lockers__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "lamps",
+      "part_id": "lamps__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "material_key": "mat_cold_lamp",
+      "triangles": 24,
+      "collider_hint": false
     }
   ],
   "materials": {
@@ -164,6 +209,16 @@
       ],
       "variant": "prop",
       "emissive": 0.0
+    },
+    "mat_cold_lamp": {
+      "hex": "#cfe0ea",
+      "rgb": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant": "emissive",
+      "emissive": 1.7
     },
     "mat_concrete": {
       "hex": "#8c8d88",
@@ -304,6 +359,26 @@
       ],
       "variant": "prop",
       "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
     }
   },
   "aabb_min": [
@@ -423,6 +498,97 @@
     },
     {
       "center": [
+        -0.8,
+        1.705,
+        -0.95
+      ],
+      "half_extents": [
+        0.09,
+        1.645,
+        1.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -0.8,
+        2.73,
+        0.8
+      ],
+      "half_extents": [
+        0.09,
+        0.62,
+        0.5
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -0.8,
+        1.705,
+        1.75
+      ],
+      "half_extents": [
+        0.09,
+        1.645,
+        0.45
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -2.72,
+        0.45,
+        -1.85
+      ],
+      "half_extents": [
+        0.8,
+        0.45,
+        0.32
+      ],
+      "note": "duty desk"
+    },
+    {
+      "center": [
+        -3.925,
+        0.955,
+        0.3
+      ],
+      "half_extents": [
+        0.225,
+        0.955,
+        0.55
+      ],
+      "note": "duty cabinet"
+    },
+    {
+      "center": [
+        3.8,
+        0.98,
+        -1.55
+      ],
+      "half_extents": [
+        0.35,
+        0.98,
+        0.45
+      ],
+      "note": "duty locker"
+    },
+    {
+      "center": [
+        1.4,
+        0.86,
+        -1.875
+      ],
+      "half_extents": [
+        1.0,
+        0.86,
+        0.23
+      ],
+      "note": "lobby shelf"
+    },
+    {
+      "center": [
         -5.6,
         0.62,
         3.2
@@ -499,7 +665,36 @@
         0.0,
         3.5
       ]
-    ]
+    ],
+    "duty_room": {
+      "partition_x": -0.8,
+      "doorway_z": [
+        0.3,
+        1.3
+      ],
+      "desk": [
+        -2.72,
+        0.0,
+        -1.85
+      ],
+      "cabinet": [
+        -3.925,
+        0.0,
+        0.3
+      ],
+      "lamps": [
+        [
+          -2.55,
+          3.31,
+          0.0
+        ],
+        [
+          1.75,
+          3.31,
+          0.0
+        ]
+      ]
+    }
   },
-  "notes": "Barrier boom is non-colliding (thin); building, post, bollards have box colliders. Window band decorative."
+  "notes": "Barrier boom is non-colliding (thin); building, post, bollards and interior furniture have box colliders. T-023: duty room west (desk, chair, cabinet, bench) separated by a partition x=-0.8 with a 1.0x2.05 doorway from the east lobby (locker, shelf, bench); window band decorative."
 }

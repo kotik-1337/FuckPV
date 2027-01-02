@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 2730,
+    "input_triangles": 4026,
     "mode": "ratio",
-    "output_triangles": 2000,
+    "output_triangles": 2648,
     "requested_ratio": 0.5,
     "target_tris": null
   },
@@ -87,6 +87,20 @@
     {
       "alpha": 1.0,
       "diffuse_png": null,
+      "emissive": 1.7,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_cold_lamp",
+      "source_name": "mat_cold_lamp",
+      "tint": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant_hint": "emissive"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
       "emissive": 0.0,
       "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
       "id": "mat_concrete",
@@ -123,6 +137,20 @@
         0.351533,
         0.346704,
         0.309469
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_glass_blocks",
+      "source_name": "mat_glass_blocks",
+      "tint": [
+        0.205079,
+        0.296138,
+        0.278894
       ],
       "variant_hint": "prop"
     },
@@ -221,6 +249,34 @@
         0.584078,
         0.381326,
         0.061246
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_grey",
+      "source_name": "mat_wood_grey",
+      "tint": [
+        0.194618,
+        0.162029,
+        0.122139
       ],
       "variant_hint": "prop"
     }
@@ -330,14 +386,14 @@
     {
       "aabb": {
         "max": [
-          17.75,
-          3.3,
-          1.3
+          29.1,
+          5.0,
+          11.3
         ],
         "min": [
           -17.75,
           0.0,
-          -1.3
+          -6.5
         ]
       },
       "group": "corridor_walls",
@@ -348,9 +404,9 @@
       ],
       "mesh_ref": "mesh://corridor_walls__mat_concrete.mtmesh",
       "obj": "corridor_walls__mat_concrete.obj",
-      "sha256": "d904be93e5f620df9e8c54397fb244863a5f82f99556b2d4304ca1d5f54633c8",
-      "triangles": 12,
-      "vertex_count": 28
+      "sha256": "f59e271ff14f59de81e59c99e042f71885a7bc27f4d1e86b8a88343c0c55aac9",
+      "triangles": 132,
+      "vertex_count": 234
     },
     {
       "aabb": {
@@ -380,6 +436,106 @@
     {
       "aabb": {
         "max": [
+          33.799999,
+          0.0,
+          11.3
+        ],
+        "min": [
+          -17.5,
+          -0.12,
+          -6.5
+        ]
+      },
+      "group": "floors",
+      "id": "floors__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://floors__mat_concrete.mtmesh",
+      "obj": "floors__mat_concrete.obj",
+      "sha256": "ef1ed893a48008628c41bcb685e2b4b53fb3be75234f51177754b27978106244",
+      "triangles": 18,
+      "vertex_count": 38
+    },
+    {
+      "aabb": {
+        "max": [
+          32.299999,
+          2.1,
+          9.4
+        ],
+        "min": [
+          -17.200001,
+          0.0,
+          -6.3
+        ]
+      },
+      "group": "furniture",
+      "id": "furniture__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://furniture__mat_wood_dark.mtmesh",
+      "obj": "furniture__mat_wood_dark.obj",
+      "sha256": "3be94fa437cdf364384f78964fd66a17cbb0b6af6b67e0fc4165410c475cae35",
+      "triangles": 264,
+      "vertex_count": 528
+    },
+    {
+      "aabb": {
+        "max": [
+          32.150002,
+          1.04,
+          9.45
+        ],
+        "min": [
+          -13.6,
+          0.42,
+          -6.2
+        ]
+      },
+      "group": "furniture_light",
+      "id": "furniture_light__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "materials": [
+        "mat_wood_grey"
+      ],
+      "mesh_ref": "mesh://furniture_light__mat_wood_grey.mtmesh",
+      "obj": "furniture_light__mat_wood_grey.obj",
+      "sha256": "f88ffb0dfba9a95c7c0e51d35bd9e5809460285dba8385392af75a1a983ffe58",
+      "triangles": 150,
+      "vertex_count": 304
+    },
+    {
+      "aabb": {
+        "max": [
+          29.040001,
+          3.1,
+          9.2
+        ],
+        "min": [
+          28.959999,
+          2.2,
+          6.8
+        ]
+      },
+      "group": "glass_blocks",
+      "id": "glass_blocks__mat_glass_blocks",
+      "material": "mat_glass_blocks",
+      "materials": [
+        "mat_glass_blocks"
+      ],
+      "mesh_ref": "mesh://glass_blocks__mat_glass_blocks.mtmesh",
+      "obj": "glass_blocks__mat_glass_blocks.obj",
+      "sha256": "3bb17cd16dfd93cb5ecb8779fa94af4adec47d0ef9efb657b0ab0aca8124d162",
+      "triangles": 6,
+      "vertex_count": 12
+    },
+    {
+      "aabb": {
+        "max": [
           9.25,
           2.9,
           7.35
@@ -401,6 +557,56 @@
       "sha256": "2e482967bc70937a61dcd26b9d5135a12847a30f602c11bece5809c71979b42d",
       "triangles": 6,
       "vertex_count": 14
+    },
+    {
+      "aabb": {
+        "max": [
+          33.75,
+          2.16,
+          10.6
+        ],
+        "min": [
+          31.200001,
+          0.0,
+          3.2
+        ]
+      },
+      "group": "kitchen",
+      "id": "kitchen__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "materials": [
+        "mat_concrete_dark"
+      ],
+      "mesh_ref": "mesh://kitchen__mat_concrete_dark.mtmesh",
+      "obj": "kitchen__mat_concrete_dark.obj",
+      "sha256": "faa18fb2933637607f8d274a6df24bd6abc884198f92dace98adb91b4a5142ca",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          31.5,
+          4.92,
+          9.09
+        ],
+        "min": [
+          -12.1,
+          3.36,
+          -3.99
+        ]
+      },
+      "group": "lamps",
+      "id": "lamps__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "materials": [
+        "mat_cold_lamp"
+      ],
+      "mesh_ref": "mesh://lamps__mat_cold_lamp.mtmesh",
+      "obj": "lamps__mat_cold_lamp.obj",
+      "sha256": "ab783f650d2cd2d295d9c53680536ea2090c87770f42158dbccecce49ed35f31",
+      "triangles": 66,
+      "vertex_count": 154
     },
     {
       "aabb": {
@@ -757,7 +963,7 @@
   "source": {
     "file": "bv3_admin.blend",
     "format": ".blend",
-    "sha256": "a6368c29f03eb8b6cd66c5ae5be3a750b5102e646cea5bfaa18acf7cbe53eeaa"
+    "sha256": "6dbf0661ca4f0e689f65b7105efeb533a4fe1d463045d6c36a96a84cbdc22bbb"
   },
   "split_materials": true,
   "textures": [],

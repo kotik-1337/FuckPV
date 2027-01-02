@@ -63,14 +63,21 @@ def build():
     m = C.Model(ASSET_ID, "Factory management 36x14x15 (4 floors) with canteen annex",
                 ["mat_brick_light", "mat_brick", "mat_concrete",
                  "mat_concrete_dark", "mat_concrete_light", "mat_roof_rust",
-                 "mat_glass_dark", "mat_metal", "mat_rust",
-                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_white_lit"])
+                 "mat_glass_dark", "mat_glass_blocks", "mat_metal",
+                 "mat_rust", "mat_wood_dark", "mat_wood_grey",
+                 "mat_cold_lamp", "mat_sign_dark", "mat_sign_white",
+                 "mat_sign_yellow", "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick_light")
     seams = m.part("panel_seams", "mat_concrete_dark")
     plinth = m.part("plinth", "mat_brick")
     corridor_walls = m.part("corridor_walls", "mat_concrete")
     ceiling = m.part("corridor_ceiling", "mat_concrete_dark")
+    floor_slabs = m.part("floors", "mat_concrete")
+    furniture = m.part("furniture", "mat_wood_dark")
+    furniture_light = m.part("furniture_light", "mat_wood_grey")
+    kitchen = m.part("kitchen", "mat_concrete_dark")
+    glass_blocks = m.part("glass_blocks", "mat_glass_blocks")
+    lamps = m.part("lamps", "mat_cold_lamp")
     upper = m.part("upper_block", "mat_brick")
     roof = m.part("roof", "mat_roof_rust")
     roof_booth = m.part("roof_booth", "mat_concrete")
@@ -101,12 +108,79 @@ def build():
     m.colliders_wall_z(Z1, X0, X1, 0.0, H, WT, south_holes)
     m.colliders_wall_z(Z0, X0, X1, 0.0, H, WT)
 
-    # ground floor through-corridor along X, z -1.2..1.2, height 3.3
-    m.wall_z(corridor_walls, 1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2)
-    m.wall_z(corridor_walls, -1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2)
-    m.collider((0.0, 1.65, 1.2), (17.75, 1.65, 0.1), "corridor wall south")
-    m.collider((0.0, 1.65, -1.2), (17.75, 1.65, 0.1), "corridor wall north")
+    # ground floor through-corridor along X, z -1.2..1.2, height 3.3.
+    # T-023: door openings into five ground-floor rooms on both sides.
+    north_doors = [(-11.5, -10.5, 0.0, 2.05), (-0.5, 0.5, 0.0, 2.05),
+                   (10.5, 11.5, 0.0, 2.05)]
+    south_doors = [(-8.5, -7.5, 0.0, 2.05), (7.5, 8.5, 0.0, 2.05)]
+    m.wall_z(corridor_walls, 1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2,
+             holes=south_doors)
+    m.wall_z(corridor_walls, -1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2,
+             holes=north_doors)
+    m.colliders_wall_z(1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2, south_doors)
+    m.colliders_wall_z(-1.2, X0 + 0.25, X1 - 0.25, 0.0, 3.3, 0.2, north_doors)
     m.box_bounds(ceiling, X0 + 0.25, X1 - 0.25, 3.3, 3.5, -1.35, 1.35)
+    # room floors (top 1 cm below the corridor slab; no coplanar overlap)
+    m.box_bounds(floor_slabs, X0 + WT, X1 - WT, -0.12, -0.01, Z0 + WT, -1.30)
+    m.box_bounds(floor_slabs, X0 + WT, X1 - WT, -0.12, -0.01, 1.30, Z1 - WT)
+    # room partitions: 3 north rooms, 2 south rooms
+    for px in (-6.0, 6.0):
+        m.wall_x(corridor_walls, px, Z0 + WT, -1.30, 0.0, 3.5, 0.2)
+        m.colliders_wall_x(px, Z0 + WT, -1.30, 0.0, 3.5, 0.2)
+    m.wall_x(corridor_walls, 0.0, 1.30, Z1 - WT, 0.0, 3.5, 0.2)
+    m.colliders_wall_x(0.0, 1.30, Z1 - WT, 0.0, 3.5, 0.2)
+    # ---- ground-floor room furniture (дирекция, бухгалтерия, профком,
+    # приёмная, склад)
+    # дирекция (N-left)
+    m.box_bounds(furniture_light, -13.6, -11.9, 0.72, 0.79, -4.1, -3.3)
+    for dx in (-13.55, -12.07):
+        m.box_bounds(furniture, dx, dx + 0.12, 0.0, 0.72, -4.05, -3.35)
+    m.box_bounds(furniture, -12.9, -12.45, 0.42, 0.48, -2.95, -2.5)
+    m.box_bounds(furniture, -12.95, -12.45, 0.48, 0.98, -2.50, -2.44)
+    m.box_bounds(furniture, -17.2, -16.5, 0.0, 1.9, -6.1, -5.1)
+    m.box_bounds(furniture, -17.2, -16.6, 0.0, 1.2, -4.9, -4.3)
+    m.collider((-12.75, 0.4, -3.7), (0.95, 0.4, 0.45), "director desk")
+    m.collider((-16.85, 0.95, -5.6), (0.38, 0.95, 0.52), "director cabinet")
+    # бухгалтерия (N-mid)
+    for xc in (-4.55, 4.55):
+        m.box_bounds(furniture_light, xc - 0.85, xc + 0.85, 0.72, 0.79,
+                     -6.2, -5.4)
+        for dx in (xc - 0.80, xc + 0.70):
+            m.box_bounds(furniture, dx, dx + 0.10, 0.0, 0.72,
+                         -6.15, -5.45)
+        m.box_bounds(furniture, xc - 0.22, xc + 0.22, 0.42, 0.48,
+                     -4.95, -4.50)
+        m.box_bounds(furniture, xc - 0.24, xc + 0.24, 0.48, 0.96,
+                     -4.50, -4.44)
+    for cx in (-2.15, 1.85):
+        m.box_bounds(furniture, cx, cx + 0.70, 0.0, 1.8, -6.3, -5.7)
+    m.collider((-4.55, 0.4, -5.8), (0.9, 0.4, 0.45), "accounting desk W")
+    m.collider((4.55, 0.4, -5.8), (0.9, 0.4, 0.45), "accounting desk E")
+    # профком / архив (N-right)
+    m.box_bounds(furniture_light, 8.0, 10.6, 0.72, 0.79, -5.8, -5.0)
+    for dx in (8.05, 10.45):
+        m.box_bounds(furniture, dx, dx + 0.12, 0.0, 0.72, -5.75, -5.05)
+    m.box_bounds(furniture, 14.2, 16.8, 0.0, 2.1, -6.3, -5.8)
+    m.box_bounds(furniture, 14.2, 16.8, 0.0, 2.1, -5.3, -4.8)
+    m.collider((9.3, 0.4, -5.4), (1.35, 0.4, 0.42), "profkom table")
+    # приёмная (S-left)
+    m.box_bounds(furniture_light, -10.5, -8.5, 0.72, 0.79, 4.2, 5.0)
+    for dx in (-10.45, -8.65):
+        m.box_bounds(furniture, dx, dx + 0.12, 0.0, 0.72, 4.25, 4.95)
+    m.box_bounds(furniture, -10.4, -8.6, 0.42, 0.48, 5.3, 5.7)
+    m.box_bounds(furniture, -17.0, -16.3, 0.0, 1.8, 4.5, 5.6)
+    m.collider((-9.5, 0.4, 4.6), (1.05, 0.4, 0.42), "reception table")
+    # склад (S-right)
+    for rx in (1.0, 4.0):
+        m.box_bounds(furniture, rx, rx + 2.2, 0.0, 2.0, 5.6, 6.2)
+    m.box_bounds(furniture, 12.0, 12.8, 0.0, 0.8, 5.2, 6.0)
+    m.box_bounds(furniture, 13.0, 13.7, 0.0, 0.7, 5.3, 6.0)
+    m.collider((3.6, 1.0, 5.9), (2.6, 1.0, 0.32), "storage racks")
+    # room ceiling lamps (geometry; halos added in zone)
+    for (lx, lz) in ((-11.8, -3.9), (0.0, -3.9), (11.8, -3.9),
+                     (-8.8, 3.9), (8.8, 3.9)):
+        m.box_bounds(lamps, lx - 0.30, lx + 0.30, 3.36, 3.42,
+                     lz - 0.09, lz + 0.09)
     # solid upper block y 3.5..14.8 (floors 2-4 + roof deck)
     m.box_bounds(upper, X0 + WT, X1 - WT, 3.5, 14.8, Z0 + WT, Z1 - WT)
     m.collider((0.0, 9.15, 0.0), (17.5, 5.65, 6.5), "upper floors block")
@@ -200,6 +274,55 @@ def build():
     m.colliders_wall_x(ax1, az0, az1, 0.0, ah, aw)
     m.colliders_wall_x(ax0, az0, az1, 0.0, ah, aw)
 
+    # ---- T-023 canteen interior (fly-in through the 2.0x2.15 south door):
+    # concrete floor, kitchen partition at x=29 with door + serving hatch,
+    # glass-block band above the hatch, 6 dining table/bench sets, serving
+    # counter, kitchen equipment and ceiling lamps.
+    m.box_bounds(floor_slabs, 18.2, 33.8, -0.12, 0.0, az0 + 0.2, az1 - 0.2)
+    part_holes = [(4.2, 5.2, 0.0, 2.05), (6.8, 9.2, 1.05, 2.0),
+                  (6.8, 9.2, 2.2, 3.1)]
+    m.wall_x(corridor_walls, 29.0, az0 + 0.2, az1 - 0.2, 0.0, ah, 0.2,
+             holes=part_holes)
+    m.colliders_wall_x(29.0, az0 + 0.2, az1 - 0.2, 0.0, ah, 0.2,
+                       [(4.2, 5.2, 0.0, 2.05), (6.8, 9.2, 1.05, 2.0)])
+    m.box_bounds(glass_blocks, 28.96, 29.04, 2.2, 3.1, 6.8, 9.2, tile=2.0)
+    # dining hall tables: 2 columns x 3 rows (picnic-style table + 2 benches)
+    for xc in (21.5, 25.5):
+        for zc in (3.2, 5.6, 8.0):
+            m.box_bounds(furniture, xc - 0.95, xc - 0.87, 0.02, 0.78,
+                         zc - 0.78, zc + 0.78)
+            m.box_bounds(furniture, xc + 0.87, xc + 0.95, 0.02, 0.78,
+                         zc - 0.78, zc + 0.78)
+            m.box_bounds(furniture_light, xc - 0.95, xc + 0.95, 0.72, 0.78,
+                         zc - 0.33, zc + 0.33)
+            m.box_bounds(furniture_light, xc - 0.95, xc + 0.95, 0.42, 0.48,
+                         zc - 0.72, zc - 0.36)
+            m.box_bounds(furniture_light, xc - 0.95, xc + 0.95, 0.42, 0.48,
+                         zc + 0.36, zc + 0.72)
+    for xc in (21.5, 25.5):
+        for zc in (3.2, 5.6, 8.0):
+            m.collider((xc, 0.4, zc), (0.98, 0.4, 0.80), "canteen table")
+    # serving counter (kitchen side of the hatch) + kitchen equipment
+    m.box_bounds(furniture, 29.15, 30.35, 0.0, 0.98, 6.7, 9.3)
+    m.box_bounds(furniture_light, 29.15, 30.45, 0.98, 1.04, 6.65, 9.35)
+    m.collider((29.8, 0.52, 8.0), (0.65, 0.52, 1.35), "serving counter")
+    m.box_bounds(kitchen, 31.2, 33.2, 0.0, 0.9, 3.2, 4.8)
+    m.box_bounds(kitchen, 32.0, 33.4, 0.0, 1.25, 6.0, 7.2)
+    m.box_bounds(kitchen, 32.6, 33.75, 1.60, 1.66, 7.8, 10.6)
+    m.box_bounds(kitchen, 32.6, 33.75, 2.10, 2.16, 7.8, 10.6)
+    m.box_bounds(furniture, 30.3, 32.1, 0.0, 0.86, 8.2, 9.4)
+    m.box_bounds(furniture_light, 30.25, 32.15, 0.86, 0.92, 8.15, 9.45)
+    m.box_bounds(furniture, 30.6, 31.4, 0.0, 0.75, 2.6, 3.3)
+    m.box_bounds(furniture, 31.6, 32.3, 0.0, 0.7, 2.7, 3.3)
+    m.collider((32.2, 0.45, 4.0), (1.0, 0.45, 0.8), "kitchen stove")
+    m.collider((32.7, 0.62, 6.6), (0.7, 0.62, 0.6), "kitchen boiler")
+    m.collider((31.2, 0.43, 8.8), (0.9, 0.43, 0.6), "kitchen worktable")
+    # canteen ceiling lamps (geometry; halos added in zone)
+    for (lx, lz) in ((21.5, 3.2), (25.5, 3.2), (21.5, 7.0),
+                     (25.5, 7.0), (31.2, 5.2), (31.2, 9.0)):
+        m.box_bounds(lamps, lx - 0.30, lx + 0.30, 4.86, 4.92,
+                     lz - 0.09, lz + 0.09)
+
     # ---- "ДОСКА ПОЧЁТА" board 2.5x1.5 at south facade x=8, y 1.4..2.9
     m.box_bounds(board, 6.75, 9.25, 1.4, 2.9, Z1 + 0.26, Z1 + 0.35)
     for i in range(3):
@@ -230,13 +353,29 @@ def build():
     m.placement = {
         "main_block": {"x": [X0, X1], "z": [Z0, Z1], "h": H},
         "annex": {"x": [ax0, ax1], "z": [az0, az1], "h": ah},
+        "canteen": {"dining_x": [18.2, 28.9], "kitchen_x": [29.1, 33.8],
+                    "partition_x": 29.0,
+                    "door": [23.6, 0.0, az1],
+                    "kitchen_door_z": [4.2, 5.2],
+                    "serving_hatch_z": [6.8, 9.2],
+                    "tables": [[21.5, 3.2], [21.5, 5.6], [21.5, 8.0],
+                               [25.5, 3.2], [25.5, 5.6], [25.5, 8.0]]},
         "corridor": {"y": [0.0, 3.3], "z": [-1.2, 1.2],
-                     "doors_x": [X0, X1], "door_size": [2.2, 2.1]},
+                     "doors_x": [X0, X1], "door_size": [2.2, 2.1],
+                     "room_doors_north_x": [[-11.5, -10.5], [-0.5, 0.5],
+                                            [10.5, 11.5]],
+                     "room_doors_south_x": [[-8.5, -7.5], [7.5, 8.5]]},
+        "rooms": {"north": [[-17.5, -6.1], [-5.9, 5.9], [6.1, 17.5]],
+                  "south": [[-17.5, -0.1], [0.1, 17.5]]},
         "entrance": {"x": [-7.2, -4.8], "z": Z1},
     }
     m.notes = ("Through-corridor along X at z -1.2..1.2 height 3.3 m with open "
-               "2.2x2.1 doors at x=-18 and x=+18; upper floors solid. Annex is "
-               "a closed volume with door on its south facade.")
+               "2.2x2.1 doors at x=-18 and x=+18 and five ground-floor room "
+               "doorways (director/accounting/profkom/reception/storage rooms "
+               "furnished). Canteen annex interior: floor, kitchen partition "
+               "x=29 with door + serving hatch + glass-block band, 6 dining "
+               "table sets, serving counter, kitchen equipment, cold lamps. "
+               "Upper floors solid.")
     return m
 
 

@@ -1,0 +1,83 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_rsp_lamp",
+  "title": "Hanging industrial bell lamp RSP-05-400 D0.47x0.5",
+  "display_name": "Hanging industrial bell lamp RSP-05-400 D0.47x0.5",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "origin at ceiling mount y=0, lamp hangs to y=-0.505"
+  },
+  "tris": 44,
+  "part_count": 2,
+  "parts": [
+    "shade",
+    "lens"
+  ],
+  "part_info": [
+    {
+      "group": "shade",
+      "part_id": "shade__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 40,
+      "collider_hint": false
+    },
+    {
+      "group": "lens",
+      "part_id": "lens__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "material_key": "mat_cold_lamp",
+      "triangles": 4,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_cold_lamp": {
+      "hex": "#cfe0ea",
+      "rgb": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant": "emissive",
+      "emissive": 1.7
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.235,
+    -0.505,
+    -0.235
+  ],
+  "aabb_max": [
+    0.235,
+    0.0,
+    0.235
+  ],
+  "colliders": [],
+  "placement": {
+    "size_m": [
+      0.47,
+      0.51,
+      0.47
+    ],
+    "mount_y": 0.0,
+    "lens_y": -0.505
+  },
+  "notes": "RSP-05-400 bell lamp for interiors; no collider; lens can be overridden to mat_sodium_lamp for warm fixtures."
+}

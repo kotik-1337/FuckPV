@@ -90,6 +90,7 @@ _MAT_DEFS = {
     "mat_corr_green_faded": ("#677a66", "prop", 0.0, 1.0),
     "mat_slate": ("#6c7375", "prop", 0.0, 1.0),
     "mat_glass_dark": ("#2b3336", "prop", 0.0, 1.0),
+    "mat_glass_blocks": ("#7d9490", "prop", 0.0, 1.0),
     "mat_puddle": ("#2f3a3d", "prop", 0.0, 1.0),
     "mat_rubber": ("#1c1d1e", "prop", 0.0, 1.0),
     "mat_car_rust": ("#6b4a38", "prop", 0.0, 1.0),

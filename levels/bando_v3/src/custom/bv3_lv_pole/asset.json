@@ -1,0 +1,96 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_lv_pole",
+  "title": "Concrete line pole SV 95-2 h 9.5 m",
+  "display_name": "Concrete line pole SV 95-2 h 9.5 m",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, pole centre x=z=0, crossarms along X"
+  },
+  "tris": 84,
+  "part_count": 2,
+  "parts": [
+    "pole",
+    "crossarms"
+  ],
+  "part_info": [
+    {
+      "group": "pole",
+      "part_id": "pole__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "crossarms",
+      "part_id": "crossarms__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 60,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.85,
+    0.0,
+    -0.15
+  ],
+  "aabb_max": [
+    0.85,
+    9.5,
+    0.15
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        4.75,
+        0.0
+      ],
+      "half_extents": [
+        0.16,
+        4.75,
+        0.16
+      ],
+      "note": "lv pole"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      1.7,
+      9.5,
+      0.3
+    ],
+    "wire_span_hint_m": 20.0
+  },
+  "notes": "SV 95-2 concrete line pole; one box collider for the shaft."
+}

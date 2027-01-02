@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 1329,
+    "input_triangles": 1553,
     "mode": "none",
-    "output_triangles": 1329,
+    "output_triangles": 1553,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -69,6 +69,20 @@
         0.042311
       ],
       "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 1.7,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_cold_lamp",
+      "source_name": "mat_cold_lamp",
+      "tint": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant_hint": "emissive"
     },
     {
       "alpha": 1.0,
@@ -159,6 +173,20 @@
       "diffuse_png": null,
       "emissive": 0.0,
       "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rubber",
+      "source_name": "mat_rubber",
+      "tint": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
       "id": "mat_sign_dark",
       "source_name": "mat_sign_dark",
       "tint": [
@@ -195,6 +223,20 @@
         0.061246
       ],
       "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
     }
   ],
   "name": "bv3_autopark",
@@ -223,6 +265,31 @@
       "sha256": "b01b091819f2446867d8ca4c0b01ebc3703141ceb6e6cbecc64b684bf186c6c1",
       "triangles": 12,
       "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          12.6,
+          2.2,
+          0.5
+        ],
+        "min": [
+          -11.8,
+          0.05,
+          -5.65
+        ]
+      },
+      "group": "furniture",
+      "id": "furniture__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://furniture__mat_wood_dark.mtmesh",
+      "obj": "furniture__mat_wood_dark.obj",
+      "sha256": "ebccb3fc537df32396fb50f4152b7506e70b68bc32fd62bbcdd1cdba4e5ed922",
+      "triangles": 132,
+      "vertex_count": 264
     },
     {
       "aabb": {
@@ -259,7 +326,7 @@
         "min": [
           -10.44,
           0.0,
-          5.92
+          -5.65
         ]
       },
       "group": "gate_frames",
@@ -270,9 +337,9 @@
       ],
       "mesh_ref": "mesh://gate_frames__mat_metal.mtmesh",
       "obj": "gate_frames__mat_metal.obj",
-      "sha256": "6726475ef1aa64e2ee8fc88bdc6b4b0191ace1fb4a694e539557d0a7f82c4b64",
-      "triangles": 108,
-      "vertex_count": 216
+      "sha256": "067e19e9891b0c9e16eff8ca2008c8261fa8888137a6166385aec26e1267bb8a",
+      "triangles": 132,
+      "vertex_count": 264
     },
     {
       "aabb": {
@@ -298,6 +365,31 @@
       "sha256": "fced37740990e1733e98d9e39ad1f2f89b26ff8b9bd152f25106ae2e21f7ce51",
       "triangles": 12,
       "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          8.68,
+          5.6,
+          0.12
+        ],
+        "min": [
+          -8.68,
+          5.52,
+          -0.12
+        ]
+      },
+      "group": "lamps",
+      "id": "lamps__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "materials": [
+        "mat_cold_lamp"
+      ],
+      "mesh_ref": "mesh://lamps__mat_cold_lamp.mtmesh",
+      "obj": "lamps__mat_cold_lamp.obj",
+      "sha256": "89f33830afca536eab791826f11cdf82236949e8855034eef577aba6eed923ec",
+      "triangles": 36,
+      "vertex_count": 72
     },
     {
       "aabb": {
@@ -348,6 +440,31 @@
       "sha256": "38983e789a41c2193b478f0dbbea9d50b7138e83cfa4490ae468ac4f3f214f10",
       "triangles": 24,
       "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          7.32,
+          0.38,
+          -4.03
+        ],
+        "min": [
+          6.68,
+          0.05,
+          -4.67
+        ]
+      },
+      "group": "rubber",
+      "id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "materials": [
+        "mat_rubber"
+      ],
+      "mesh_ref": "mesh://rubber__mat_rubber.mtmesh",
+      "obj": "rubber__mat_rubber.obj",
+      "sha256": "a96e337818a0acf7d9c9307782e22322ea23d2d91d9bf65760f511cc7b2ce207",
+      "triangles": 32,
+      "vertex_count": 70
     },
     {
       "aabb": {
@@ -479,7 +596,7 @@
   "source": {
     "file": "bv3_autopark.blend",
     "format": ".blend",
-    "sha256": "1fc79d05208906a17530bc14355906ebbb60a442cb469a5d85c2bc5bd8ee9ff4"
+    "sha256": "ee61a4e1edb10f5e5aed6376cd637212fe6d6d12517318abd9a44becd8b75547"
   },
   "split_materials": true,
   "textures": [],

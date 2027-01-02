@@ -1,8 +1,8 @@
 {
   "schema": "bv3_custom_asset-1.0",
   "id": "bv3_boiler",
-  "title": "Brick boiler house 34x18x11 with boilers and roof breach",
-  "display_name": "Brick boiler house 34x18x11 with boilers and roof breach",
+  "title": "Brick boiler house 34x18x11 with two DKVR boilers",
+  "display_name": "Brick boiler house 34x18x11 with two DKVR boilers",
   "author": "FuckPV content (T-011-nemotron-new-levels)",
   "license": "CC0-1.0",
   "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x/z; front doors on south (+Z)"
   },
-  "tris": 1954,
+  "tris": 2118,
   "part_count": 17,
   "parts": [
     "walls",
@@ -72,7 +72,7 @@
       "part_id": "metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 252,
+      "triangles": 314,
       "collider_hint": false
     },
     {
@@ -80,7 +80,7 @@
       "part_id": "metal_dark__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 12,
+      "triangles": 78,
       "collider_hint": false
     },
     {
@@ -104,7 +104,7 @@
       "part_id": "boilers__mat_paint_green",
       "material": "mat_paint_green",
       "material_key": "mat_paint_green",
-      "triangles": 12,
+      "triangles": 24,
       "collider_hint": false
     },
     {
@@ -112,7 +112,7 @@
       "part_id": "boiler_metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 52,
+      "triangles": 70,
       "collider_hint": false
     },
     {
@@ -136,7 +136,7 @@
       "part_id": "stairs__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 156,
+      "triangles": 132,
       "collider_hint": false
     },
     {
@@ -144,7 +144,7 @@
       "part_id": "pipes__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 48,
+      "triangles": 78,
       "collider_hint": false
     },
     {
@@ -509,61 +509,61 @@
     },
     {
       "center": [
-        -9.0,
-        2.0,
-        -5.0
-      ],
-      "half_extents": [
-        3.0,
-        2.0,
-        1.5
-      ],
-      "note": "boiler unit 1"
-    },
-    {
-      "center": [
-        9.0,
-        2.0,
-        -5.0
-      ],
-      "half_extents": [
-        3.0,
-        2.0,
-        1.5
-      ],
-      "note": "boiler unit 2"
-    },
-    {
-      "center": [
-        -9.0,
+        -8.25,
         9.1,
-        -5.0
+        -7.55
       ],
       "half_extents": [
-        0.36,
-        4.7,
-        0.36
+        0.3,
+        5.0,
+        0.3
       ],
-      "note": "flue pipe -9"
+      "note": "flue pipe -8"
     },
     {
       "center": [
-        9.0,
-        9.1,
-        -5.0
+        -8.25,
+        2.65,
+        -5.8
       ],
       "half_extents": [
-        0.36,
-        4.7,
-        0.36
+        4.1,
+        2.65,
+        2.15
       ],
-      "note": "flue pipe 9"
+      "note": "DKVR boiler 1"
+    },
+    {
+      "center": [
+        8.25,
+        9.1,
+        -7.55
+      ],
+      "half_extents": [
+        0.3,
+        5.0,
+        0.3
+      ],
+      "note": "flue pipe 8"
+    },
+    {
+      "center": [
+        8.25,
+        2.65,
+        -5.8
+      ],
+      "half_extents": [
+        4.1,
+        2.65,
+        2.15
+      ],
+      "note": "DKVR boiler 2"
     },
     {
       "center": [
         0.0,
         9.5,
-        -7.5
+        -7.8
       ],
       "half_extents": [
         16.5,
@@ -576,12 +576,12 @@
       "center": [
         -15.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket -15"
     },
@@ -589,12 +589,12 @@
       "center": [
         -11.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket -11"
     },
@@ -602,12 +602,12 @@
       "center": [
         -7.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket -7"
     },
@@ -615,12 +615,12 @@
       "center": [
         -3.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket -3"
     },
@@ -628,12 +628,12 @@
       "center": [
         1.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket 1"
     },
@@ -641,12 +641,12 @@
       "center": [
         5.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket 5"
     },
@@ -654,12 +654,12 @@
       "center": [
         9.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket 9"
     },
@@ -667,12 +667,12 @@
       "center": [
         13.0,
         3.75,
-        -7.75
+        7.5
       ],
       "half_extents": [
         0.07,
         0.62,
-        0.95
+        0.8
       ],
       "note": "gallery bracket 13"
     },
@@ -680,14 +680,131 @@
       "center": [
         0.0,
         4.42,
-        -7.7
+        7.35
       ],
       "half_extents": [
-        16.7,
-        0.2,
+        16.6,
+        0.18,
         1.0
       ],
       "note": "service gallery"
+    },
+    {
+      "center": [
+        14.0,
+        0.75,
+        0.6
+      ],
+      "half_extents": [
+        0.62,
+        0.75,
+        1.5
+      ],
+      "note": "gallery stair lower"
+    },
+    {
+      "center": [
+        14.0,
+        2.05,
+        3.7
+      ],
+      "half_extents": [
+        0.62,
+        1.2,
+        1.6
+      ],
+      "note": "gallery stair upper"
+    },
+    {
+      "center": [
+        -14.7,
+        3.0,
+        -0.7
+      ],
+      "half_extents": [
+        0.64,
+        0.64,
+        1.52
+      ],
+      "note": "deaerator"
+    },
+    {
+      "center": [
+        -14.7,
+        1.275,
+        -1.8
+      ],
+      "half_extents": [
+        0.4,
+        1.275,
+        0.2
+      ],
+      "note": "deaerator stand"
+    },
+    {
+      "center": [
+        -14.7,
+        1.275,
+        0.4
+      ],
+      "half_extents": [
+        0.4,
+        1.275,
+        0.2
+      ],
+      "note": "deaerator stand"
+    },
+    {
+      "center": [
+        -14.7,
+        0.43,
+        2.45
+      ],
+      "half_extents": [
+        0.72,
+        0.43,
+        1.1
+      ],
+      "note": "feed pumps"
+    },
+    {
+      "center": [
+        -14.6,
+        0.625,
+        -3.5
+      ],
+      "half_extents": [
+        0.8,
+        0.625,
+        0.6
+      ],
+      "note": "ash bin"
+    },
+    {
+      "center": [
+        14.8,
+        0.78,
+        -2.3
+      ],
+      "half_extents": [
+        1.05,
+        0.78,
+        0.95
+      ],
+      "note": "smoke exhauster"
+    },
+    {
+      "center": [
+        0.0,
+        7.63,
+        -4.2
+      ],
+      "half_extents": [
+        15.8,
+        0.12,
+        0.14
+      ],
+      "note": "telfer beam"
     },
     {
       "center": [
@@ -727,19 +844,29 @@
       ],
       "y": 11.0
     },
-    "boiler_units": [
+    "dkvr_boilers": [
       [
-        -9.0,
+        -8.25,
         0.0,
-        -5.0
+        -5.8,
+        8.5,
+        4.7,
+        5.2
       ],
       [
-        9.0,
+        8.25,
         0.0,
-        -5.0
+        -5.8,
+        8.5,
+        4.7,
+        5.2
       ]
     ],
-    "gallery_y": 4.5
+    "gallery_y": 4.5,
+    "gallery_z": [
+      6.35,
+      8.35
+    ]
   },
-  "notes": "Doors and 8x6 roof breach provide flight paths; boiler colliders and gallery slab included. Tall windows are decorative dark glass. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
+  "notes": "Two DKVR-6,5-13 boilers (8.5x4.7x5.2), deaerator, feed pumps, ash bin, smoke exhauster, south-wall service gallery y=4.5, stair x=14, flues and telfer beam. Doors + 8x6 roof breach are the flight paths; colliders hug visible geometry. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
 }

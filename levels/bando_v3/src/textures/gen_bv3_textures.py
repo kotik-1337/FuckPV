@@ -993,6 +993,78 @@ def car_paint(w: int, h: int, seed: int, p: dict):
     return COLOR_RGB, bytes(out)
 
 
+def glass_blocks(w: int, h: int, seed: int, p: dict):
+    """Soviet glass-block wall: 8x8 square glass blocks with cement joints.
+
+    T-023: muted green-grey ribbed glass, per-block brightness variation,
+    a few cracked / bricked-in replacements (1990s repairs). Tileable.
+    """
+    cols = rows = 8
+    joint = max(2, w // 96)          # 3 px cement joint on 256 px
+    buf = bytearray(w * h * 3)
+    for by in range(rows):
+        for bx in range(cols):
+            hsh = ((bx + 13) * 73856093 ^ (by + 29) * 19349663
+                   ^ (seed + 7) * 83492791) & 0xFFFFFFFF
+            hsh ^= hsh >> 13
+            hsh = (hsh * 1274126177) & 0xFFFFFFFF
+            r = (hsh >> 8) & 0xFF
+            kind = r % 23
+            # 0..20 intact greenish glass, 21 bricked-in, 22 dark broken
+            if kind == 21:
+                base = (104, 72, 56)
+                alt = (86, 58, 45)
+                rib = 10
+            elif kind == 22:
+                base = (46, 58, 60)
+                alt = (34, 44, 46)
+                rib = 14
+            else:
+                g = 108 + (r % 29)
+                base = (g - 14, g + 8, g + 4)
+                alt = (g - 26, g - 4, g - 6)
+                rib = 18 + (r >> 4) % 14
+            x0 = bx * w // cols
+            x1 = (bx + 1) * w // cols
+            y0 = by * h // rows
+            y1 = (by + 1) * h // rows
+            for y in range(y0, y1):
+                for x in range(x0, x1):
+                    i = (y * w + x) * 3
+                    if (x - x0 < joint or x1 - 1 - x < joint
+                            or y - y0 < joint or y1 - 1 - y < joint):
+                        m = 104 + ((x * 7 + y * 13 + seed) % 17) - 8
+                        buf[i] = _clamp(m - 6)
+                        buf[i + 1] = _clamp(m - 3)
+                        buf[i + 2] = _clamp(m - 9)
+                        continue
+                    lx = (x - x0 - joint) / float(max(1, x1 - x0 - 2 * joint))
+                    ly = (y - y0 - joint) / float(max(1, y1 - y0 - 2 * joint))
+                    # ribbed profile + diagonal sheen + bevel edge darkening
+                    wave = (1.0 - abs(((lx * 4.0) % 1.0) - 0.5) * 2.0)
+                    sheen = max(0.0, 1.0 - abs(lx - 0.30 - ly * 0.45) * 3.2)
+                    edge = min(1.0, min(lx, 1.0 - lx, ly, 1.0 - ly) * 7.0)
+                    t = 0.30 + 0.42 * wave + 0.28 * sheen
+                    t = 0.55 + (t - 0.55) * (0.45 + 0.55 * edge)
+                    t += 0.10 * ((y * 3 + x + seed) % 7 - 3) / 3.0
+                    if kind == 22 and abs(lx - ly) < 0.06:
+                        t *= 0.45
+                    col = (base[0] * (1.0 - t) + alt[0] * t,
+                           base[1] * (1.0 - t) + alt[1] * t,
+                           base[2] * (1.0 - t) + alt[2] * t)
+                    if kind == 21:
+                        grain = ((x * 5 + y * 11 + seed) % 9) - 4
+                        col = (col[0] + grain, col[1] + grain // 2,
+                               col[2] + grain // 3)
+                    if rib and kind < 21:
+                        d = int((wave - 0.5) * rib)
+                        col = (col[0] + d, col[1] + d, col[2] + d)
+                    buf[i] = _clamp(col[0])
+                    buf[i + 1] = _clamp(col[1])
+                    buf[i + 2] = _clamp(col[2])
+    return COLOR_RGB, bytes(buf)
+
+
 def glow_radial(w: int, h: int, seed: int, p: dict):
     flare = bool(p.get("flare", False))
     buf = bytearray(w * h * 4)
@@ -1050,6 +1122,7 @@ GEN = {
     "detail_noise": detail_noise,
     "car_paint": car_paint,
     "glow_radial": glow_radial,
+    "glass_blocks": glass_blocks,
     "puddle": BA.puddle,
     "crack_decal": BA.crack_decal,
     "weed_atlas": BA.weed_atlas,
@@ -1258,6 +1331,9 @@ SLOTS = [
               "%02d %s" % (i, "/".join(c[0]))
               for i, c in enumerate(BA.POSTER_CELLS)]),
           notes="16 paper notices / plaques (OFL PT Sans Narrow Bold)."),
+    _slot("bv3_glass_blocks", "glass_blocks", 256, 256, 31601,
+          notes="T-023 glass-block wall 8x8 blocks, green-grey ribbed glass, "
+                "cement joints, a few bricked/dark replacements (2 m tile)."),
 ]
 
 

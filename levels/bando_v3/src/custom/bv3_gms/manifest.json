@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 1110,
+    "input_triangles": 1310,
     "mode": "none",
-    "output_triangles": 1110,
+    "output_triangles": 1310,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -69,6 +69,20 @@
         0.042311
       ],
       "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 1.7,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_cold_lamp",
+      "source_name": "mat_cold_lamp",
+      "tint": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant_hint": "emissive"
     },
     {
       "alpha": 1.0,
@@ -188,14 +202,14 @@
     {
       "aabb": {
         "max": [
-          2.58,
+          3.25,
           2.15,
           3.75
         ],
         "min": [
           0.42,
           0.0,
-          2.15
+          -0.7
         ]
       },
       "group": "door",
@@ -206,21 +220,96 @@
       ],
       "mesh_ref": "mesh://door__mat_metal.mtmesh",
       "obj": "door__mat_metal.obj",
-      "sha256": "fbe9c0cd224a494c2fe06964258701b276de3f98ae6e80c67774ed9e5df19abc",
+      "sha256": "a3c3989b5953ea772a6f08fed858d84f3dabefc689132f08be044df813a0b4ed",
+      "triangles": 72,
+      "vertex_count": 144
+    },
+    {
+      "aabb": {
+        "max": [
+          0.1,
+          0.95,
+          -0.55
+        ],
+        "min": [
+          -1.9,
+          0.05,
+          -1.35
+        ]
+      },
+      "group": "equipment",
+      "id": "equipment__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://equipment__mat_metal.mtmesh",
+      "obj": "equipment__mat_metal.obj",
+      "sha256": "279c64ba353c812333ba572b0aef5a579c1d301099eed4e43d6dc79538c15406",
       "triangles": 36,
       "vertex_count": 72
     },
     {
       "aabb": {
         "max": [
-          -1.696077,
+          3.21,
+          1.95,
+          0.5
+        ],
+        "min": [
+          3.15,
+          1.1,
+          -0.9
+        ]
+      },
+      "group": "fire_shield",
+      "id": "fire_shield__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "materials": [
+        "mat_paint_yellow"
+      ],
+      "mesh_ref": "mesh://fire_shield__mat_paint_yellow.mtmesh",
+      "obj": "fire_shield__mat_paint_yellow.obj",
+      "sha256": "35a3bc09a9ebe190115d9c40844f19f30a9d92f2c59a9c4093264487e9c8b1f1",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.3,
+          2.9,
+          0.4
+        ],
+        "min": [
+          0.7,
+          2.82,
+          0.15
+        ]
+      },
+      "group": "lamp",
+      "id": "lamp__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "materials": [
+        "mat_cold_lamp"
+      ],
+      "mesh_ref": "mesh://lamp__mat_cold_lamp.mtmesh",
+      "obj": "lamp__mat_cold_lamp.obj",
+      "sha256": "5aa838490b274401a503da67502fe258081513b935a459c68bbd85446cda4f76",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          2.6,
           4.0,
           0.32
         ],
         "min": [
           -4.72,
           0.0,
-          -1.12
+          -1.35
         ]
       },
       "group": "pipes",
@@ -231,9 +320,9 @@
       ],
       "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
       "obj": "pipes__mat_rust.obj",
-      "sha256": "2cca67495c560c79f3ce12aef62a20f1a59dbf532ba1bf44e8d3dabc0db09c9d",
-      "triangles": 152,
-      "vertex_count": 378
+      "sha256": "539e1edf167f30af632b3053fcdd562722dfa59feec0780e55488ea396532350",
+      "triangles": 232,
+      "vertex_count": 580
     },
     {
       "aabb": {
@@ -363,14 +452,14 @@
     {
       "aabb": {
         "max": [
-          -3.75,
-          1.97,
+          1.19,
+          2.56,
           0.37
         ],
         "min": [
           -3.9,
           1.03,
-          -0.97
+          -1.12
         ]
       },
       "group": "valves",
@@ -381,9 +470,9 @@
       ],
       "mesh_ref": "mesh://valves__mat_paint_yellow.mtmesh",
       "obj": "valves__mat_paint_yellow.obj",
-      "sha256": "65963fe25346fb89882ef88991085d85e5649c1fd567838bd3d5e6c3a1691148",
-      "triangles": 64,
-      "vertex_count": 160
+      "sha256": "ca63cd15f96693729083fd027ed8ddab5cf4854345a0afa702ec13de92cb5940",
+      "triangles": 88,
+      "vertex_count": 208
     },
     {
       "aabb": {
@@ -415,7 +504,7 @@
   "source": {
     "file": "bv3_gms.blend",
     "format": ".blend",
-    "sha256": "d6771535027836eac1de2ec04e2f173d3165496d98ab79cd6847a81a5287c914"
+    "sha256": "7f8d166a17a21cdd2ff7efa5471d92a0c5067f9a1e96e4b5cc5e10aac690c49c"
   },
   "split_materials": true,
   "textures": [],

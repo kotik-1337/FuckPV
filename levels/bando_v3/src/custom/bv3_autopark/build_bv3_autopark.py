@@ -24,7 +24,8 @@ def build():
     m = C.Model(ASSET_ID, "Motor pool 26x12x6 with 3 bays and 4x4 gates",
                 ["mat_brick", "mat_concrete", "mat_concrete_dark",
                  "mat_roof_rust", "mat_corr_rust", "mat_metal",
-                 "mat_rust", "mat_glass_dark", "mat_sign_dark",
+                 "mat_rust", "mat_glass_dark", "mat_wood_dark",
+                 "mat_rubber", "mat_cold_lamp", "mat_sign_dark",
                  "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
@@ -35,6 +36,9 @@ def build():
     frame = m.part("gate_frames", "mat_metal")
     rust = m.part("rust", "mat_rust")
     windows = m.part("windows", "mat_glass_dark")
+    furniture = m.part("furniture", "mat_wood_dark")
+    rubber = m.part("rubber", "mat_rubber")
+    lamps = m.part("lamps", "mat_cold_lamp")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
@@ -90,6 +94,34 @@ def build():
         m.box_bounds(windows, -HX - 0.27, -HX - 0.18, 3.6, 4.8, wz - 1.2,
                      wz + 1.2)
 
+    # ---- T-023 bay interiors: workbenches, cabinets, rack, tyres, lamps.
+    # Bay 1 (left, closed gate): workbench + wall shelf + cabinet
+    m.box_bounds(furniture, -11.8, -9.6, 0.80, 0.86, -5.65, -5.12)
+    for bx in (-11.75, -9.77):
+        m.box_bounds(furniture, bx, bx + 0.12, 0.05, 0.80, -5.60, -5.17)
+    m.box_bounds(furniture, -11.8, -10.2, 1.55, 1.60, -5.65, -5.30)
+    m.box_bounds(frame, -8.2, -7.2, 0.05, 1.85, -5.65, -5.20)
+    m.collider((-10.70, 0.45, -5.39), (1.10, 0.45, 0.28), "bay1 workbench")
+    m.collider((-7.70, 0.95, -5.43), (0.50, 0.95, 0.24), "bay1 cabinet")
+    # Bay 2 (middle): tool cabinet against the back wall (truck bay)
+    m.box_bounds(frame, 2.4, 3.5, 0.05, 1.90, -5.65, -5.20)
+    m.collider((2.95, 0.975, -5.43), (0.55, 0.95, 0.24), "bay2 cabinet")
+    # Bay 3 (right, open gate): rack, tyre stack, workbench on the east wall
+    m.box_bounds(furniture, 6.5, 9.5, 0.80, 0.86, -5.60, -5.15)
+    m.box_bounds(furniture, 6.5, 9.5, 1.70, 1.76, -5.60, -5.15)
+    for bx in (6.5, 9.40):
+        m.box_bounds(furniture, bx, bx + 0.10, 0.05, 2.20, -5.60, -5.20)
+    m.cylinder(rubber, (7.0, 0.05, -4.35), (7.0, 0.38, -4.35), 0.32,
+               seg=8, caps=True, tile=1.5)
+    m.box_bounds(furniture, 12.0, 12.6, 0.80, 0.86, -2.0, 0.5)
+    for bz in (-1.95, 0.40):
+        m.box_bounds(furniture, 12.08, 12.20, 0.05, 0.80, bz, bz + 0.10)
+    m.collider((8.0, 1.10, -5.38), (1.55, 1.10, 0.28), "bay3 rack")
+    m.collider((12.30, 0.45, -0.75), (0.32, 0.45, 1.28), "bay3 workbench")
+    # hanging cold lamp boxes (halos added in zone)
+    for lx in (-8.4, 0.0, 8.4):
+        m.box_bounds(lamps, lx - 0.28, lx + 0.28, 5.52, 5.60, -0.12, 0.12)
+
     # T-019: flush on the south wall outer face (HZ+WT/2 = 6.175; +0.06)
     m.sign(signs_dark, signs_white, "АВТОПАРК", (0.0, 5.15, HZ + 0.235),
            4.2, 0.8, yaw=0, font="russo")
@@ -104,9 +136,18 @@ def build():
     m.placement = {"size_m": [26.0, H, 12.0],
                    "gates_x": list(GATE_XS), "gate_m": [4.0, 4.0],
                    "bays_open": [False, True, True],
-                   "partition_doors_m": [1.6, 2.6]}
+                   "partition_doors_m": [1.6, 2.6],
+                   "interior": {"bay1_workbench": [-10.7, 0.0, -5.4],
+                                "bay2_cabinet": [2.95, 0.0, -5.4],
+                                "bay3_rack": [8.0, 0.0, -5.4],
+                                "bay3_workbench": [12.3, 0.0, -0.75],
+                                "truck_slot": [0.0, 0.0, -1.0],
+                                "lamps_y": 5.56}}
     m.notes = ("Hollow bays with partitions (doorways 2x2.6); bay 1 gate closed, "
-               "bay 2 raised 2 m, bay 3 open leaf -> fly-in access.")
+               "bay 2 raised 2 m, bay 3 open leaf -> fly-in access. T-023: "
+               "interior workbenches, cabinets, rack, tyres, cold lamp boxes; "
+               "ZIL-130 truck parked in bay 2 (merged in zone); colliders by "
+               "visible furniture.")
     return m
 
 

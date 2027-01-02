@@ -114,6 +114,8 @@ MAT_SPECS = {
     "mat_corr_green_faded": dict(tex="bv3_corr_green_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
     "mat_slate": dict(tex="bv3_slate", tint=[1.0, 1.0, 1.0, 1.0], tile=4.5),
     "mat_glass_dark": dict(tex="bv3_glass_broken", tint=[0.62, 0.66, 0.70, 1.0], tile=2.5),
+    # T-023: Soviet glass-block wall (8x8 blocks, 2 m tile, green-grey ribbed glass)
+    "mat_glass_blocks": dict(tex="bv3_glass_blocks", tint=[0.94, 0.98, 0.96, 1.0], tile=2.0),
     "mat_roof_bitumen": dict(tex="bv3_roof_bitumen", tint=[1.0, 1.0, 1.0, 1.0], tile=5.0),
     "mat_car_rust": dict(tex="bv3_rust", tint=[0.60, 0.58, 0.55, 1.0], tile=3.0),
     # CC0 Grab3D "rusty car": its own baked colour atlas (body paint, glass,

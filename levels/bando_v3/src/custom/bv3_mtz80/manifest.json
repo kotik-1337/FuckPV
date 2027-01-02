@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 296,
+    "mode": "none",
+    "output_triangles": 296,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_mtz80.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_glass_dark",
+      "source_name": "mat_glass_dark",
+      "tint": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_blue",
+      "source_name": "mat_paint_blue",
+      "tint": [
+        0.104616,
+        0.205079,
+        0.262251
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rubber",
+      "source_name": "mat_rubber",
+      "tint": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_mtz80",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.98,
+          2.72,
+          1.85
+        ],
+        "min": [
+          -0.98,
+          0.95,
+          -1.6
+        ]
+      },
+      "group": "body",
+      "id": "body__mat_paint_blue",
+      "material": "mat_paint_blue",
+      "materials": [
+        "mat_paint_blue"
+      ],
+      "mesh_ref": "mesh://body__mat_paint_blue.mtmesh",
+      "obj": "body__mat_paint_blue.obj",
+      "sha256": "6c5e4ab6066b6feed158b0405ff27622a93b10cb39d1323172aebe9732f5fc99",
+      "triangles": 60,
+      "vertex_count": 120
+    },
+    {
+      "aabb": {
+        "max": [
+          0.86,
+          2.42,
+          0.4
+        ],
+        "min": [
+          -0.86,
+          1.75,
+          -1.2
+        ]
+      },
+      "group": "glass",
+      "id": "glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "materials": [
+        "mat_glass_dark"
+      ],
+      "mesh_ref": "mesh://glass__mat_glass_dark.mtmesh",
+      "obj": "glass__mat_glass_dark.obj",
+      "sha256": "405eb21675c53b6c39228bf93d071dad8804fb2df8b297f3b3051ae8ab72af65",
+      "triangles": 48,
+      "vertex_count": 96
+    },
+    {
+      "aabb": {
+        "max": [
+          0.9,
+          2.55,
+          1.92
+        ],
+        "min": [
+          -0.9,
+          0.42,
+          -1.8
+        ]
+      },
+      "group": "metal",
+      "id": "metal__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://metal__mat_metal.mtmesh",
+      "obj": "metal__mat_metal.obj",
+      "sha256": "39ba4b299c5855378714dbd1943d105ca222fbd2c6b3252f9211779c564b0a66",
+      "triangles": 60,
+      "vertex_count": 134
+    },
+    {
+      "aabb": {
+        "max": [
+          0.98,
+          1.44,
+          1.69
+        ],
+        "min": [
+          -0.98,
+          0.0,
+          -1.57
+        ]
+      },
+      "group": "rubber",
+      "id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "materials": [
+        "mat_rubber"
+      ],
+      "mesh_ref": "mesh://rubber__mat_rubber.mtmesh",
+      "obj": "rubber__mat_rubber.obj",
+      "sha256": "b05746c973608d18138ef4cdc454accee2b701334b833e07d61cd5fa59582f70",
+      "triangles": 128,
+      "vertex_count": 292
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_mtz80.blend",
+    "format": ".blend",
+    "sha256": "bc98155ec5f166d303e9041ff4cb16da3b542aff471366b8801d54a27c87e191"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

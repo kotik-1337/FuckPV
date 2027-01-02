@@ -1,0 +1,76 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_glass_block_section",
+  "title": "Glass-block wall section 2.0x2.0 m",
+  "display_name": "Glass-block wall section 2.0x2.0 m",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, panel along X -1..1, thickness Z 0.08"
+  },
+  "tris": 12,
+  "part_count": 1,
+  "parts": [
+    "glass"
+  ],
+  "part_info": [
+    {
+      "group": "glass",
+      "part_id": "glass__mat_glass_blocks",
+      "material": "mat_glass_blocks",
+      "material_key": "mat_glass_blocks",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_glass_blocks": {
+      "hex": "#7d9490",
+      "rgb": [
+        0.205079,
+        0.296138,
+        0.278894
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.0,
+    0.0,
+    -0.04
+  ],
+  "aabb_max": [
+    1.0,
+    2.0,
+    0.04
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "half_extents": [
+        1.0,
+        1.0,
+        0.05
+      ],
+      "note": "glass block panel"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.0,
+      2.0,
+      0.08
+    ]
+  },
+  "notes": "Glass-block wall section (2 m tile texture), one box collider."
+}

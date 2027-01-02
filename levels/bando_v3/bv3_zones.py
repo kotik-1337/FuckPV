@@ -321,6 +321,10 @@ def build_z01(sc: Scene):
     puddle(sc, -4.0, 140.0, 2.8, 2.0)
     puddle(sc, 1.5, 120.0, 3.6, 2.2, y=0.10)
     crack_decal(sc, 4.8, 135.0, 3.4, 2.3, y=0.10)
+    # T-023: street distribution cabinet (ShR11) by the checkpoint
+    sc.merge_model("z01", "bv3_shr_cabinet", (8.2, 0.0, 151.5), yaw=0.0,
+                   surface="metal", prefix="shr")
+    sign_at(sc, 10, 8.2, 1.10, 151.742, 0.50, 0.25, "+z")  # ВЫСОКОЕ НАПРЯЖЕНИЕ
 
 
 # --------------------------------------------------------------------------
@@ -357,6 +361,10 @@ def build_z02(sc: Scene):
                            (-10.0, 60.0, 10.0, 160.0),
                            (-210.0, 126.0, -8.0, 134.0)])
     g.mound("z02", "mat_dirt", -90.0, 138.0, 2.8, 0.7, sides=8, yaw=15.0)
+    # T-023: two roof ventilator deflectors on the admin flat roof (y=14.95)
+    for (vx, vz) in ((-73.0, 114.0), (-51.0, 116.0)):
+        g.box("z02", "mat_rust", vx, 15.45, vz, 0.72, 1.00, 0.72, tile=2.0)
+        g.box("z02", "mat_rust", vx, 16.02, vz, 0.94, 0.14, 0.94, tile=2.0)
 
 
 # --------------------------------------------------------------------------
@@ -1301,12 +1309,20 @@ def build_z04(sc: Scene):
     for i, (cx, cz, w, d) in enumerate(rboxes):
         sc.collider("boiler_roof_%d" % i, cx, 11.1, cz, w * 0.5, 0.24,
                     d * 0.5, surface="concrete", prio=2)
-    # external steel stair on the east wall (local x 13.4..14.6,
-    # z 3..-7, y 0..4.5) as three stepped boxes (T-016: was fly-through)
-    for i, (zc, h) in enumerate(((-115.67, 1.5), (-119.0, 3.0),
-                                 (-122.33, 4.5))):
-        sc.collider("boiler_stair_%d" % i, -88.0, h * 0.5, zc,
-                    0.65, h * 0.5, 1.7, surface="metal", prio=2)
+    # T-023: the interior stair (x=14, z -0.6..6.25) and south-wall service
+    # gallery now carry their own colliders in bv3_boiler asset.json (the old
+    # external-stair boxes at z -115.67..-122.33 no longer matched geometry
+    # and were removed to avoid an invisible wall).
+    # T-023: four RSP-05-400 bell lamps inside the boiler house + cold halos
+    for i, (lx, lz) in enumerate(((-113.0, -115.5), (-91.0, -115.5),
+                                  (-113.0, -111.5), (-91.0, -111.5))):
+        sc.merge_model("z04", "bv3_rsp_lamp", (lx, 10.94, lz), yaw=0.0,
+                       colliders=False, prefix="rsp_%d" % i)
+        g.halo("mat_glow_cold", lx, 10.44, lz, 1.5, 1.5)
+    # T-023: ShR cabinet on the boiler south-east corner
+    sc.merge_model("z04", "bv3_shr_cabinet", (-86.8, 0.0, -105.5), yaw=0.0,
+                   surface="metal", prefix="shr")
+    sign_at(sc, 10, -86.8, 1.10, -105.258, 0.50, 0.25, "+z")
     # (chimney beacon is unlit: no red halo; overcast dusk, PO T-016)
     # coal heaps and rubble
     for i, (mx, mz, r, h) in enumerate(((-88.0, -128.0, 5.0, 1.6),
@@ -1372,21 +1388,28 @@ def build_z06(sc: Scene):
     # north row gate face z=82.69 (no duplicates: the model signs are skipped)
     sign_at(sc, 5, -148.2, 2.52, 76.975, 1.7, 0.34, "+z")         # ГАРАЖИ
     sign_at(sc, 31, -162.6, 2.52, 82.625, 1.5, 0.34, "-z")        # БОКС №1
-    # two rows of 7 garage boxes, 4 open for fly-in
+    # two rows of 7 garage boxes, 6 open for fly-in (T-023: +i=0 row A,
+    # +i=3 row B, with workbench/tyre/canister/crate clutter inside)
     xs = (-166.2, -162.6, -159.0, -155.4, -151.8, -148.2, -144.6)
     for i, gx in enumerate(xs):
-        open_a = i in (2, 5)
+        open_a = i in (0, 2, 5)
         sc.merge_model("z06", "bv3_garages_open" if open_a else "bv3_garages",
                        (gx, 0.0, 85.9), yaw=180.0,
                        skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_a_%d" % i)
-        open_b = i in (1, 4)
+        open_b = i in (1, 3, 4)
         sc.merge_model("z06", "bv3_garages_open" if open_b else "bv3_garages",
                        (gx, 0.0, 73.7), yaw=0.0,
                        skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_b_%d" % i)
+    # T-023: ZIL-130 truck in autopark bay 2 (autopark centre (-130,38),
+    # bay 2 local centre (0, -1.0)) and MTZ-80 tractor in the yard
+    sc.merge_model("z06", "bv3_zil130", (-130.0, 0.0, 37.0), yaw=0.0,
+                   surface="metal", prefix="zil")
+    sc.merge_model("z06", "bv3_mtz80", (-147.0, 0.0, 52.0), yaw=15.0,
+                   surface="metal", prefix="mtz")
     sc.merge_model("z06", "bv3_toilet", (-170.5, 0.0, 58.0), yaw=0.0,
                    surface="brick", prefix="toilet")
     sc.merge_model("z06", "bv3_dry_tree", (-176.0, 0.0, 47.0), yaw=70.0,
@@ -1405,6 +1428,19 @@ def build_z06(sc: Scene):
     sc.cc0_prop("z06_pallet_b", "g3d_pallet", (-139.1, 0.14, 80.1), yaw=8.0)
     sc.cc0_prop("z06_crate", "ph_wooden_crate", (-157.0, 0.0, 73.7),
                 yaw=20.0, scale=2.2)
+    # T-023: KTPN-250 kiosk at the motor pool, ShR cabinet, PO-2 fence pair
+    sc.merge_model("z06", "bv3_ktp", (-112.0, 0.0, 58.0), yaw=0.0,
+                   surface="concrete", prefix="ktp")
+    sign_at(sc, 10, -112.0, 1.65, 59.085, 1.30, 0.65, "+z")
+    sc.merge_model("z06", "bv3_shr_cabinet", (-115.2, 0.0, 45.0), yaw=0.0,
+                   surface="metal", prefix="shr")
+    sign_at(sc, 10, -115.2, 1.10, 45.242, 0.50, 0.25, "+z")
+    for i, pz in enumerate((67.0, 69.5)):
+        sc.merge_model("z06", "bv3_po2_section", (-112.0, 0.0, pz),
+                       yaw=90.0, surface="concrete", prefix="po2_%d" % i)
+    # T-023: cold halos of the three autopark bay lamps (model boxes)
+    for hx in (-138.4, -130.0, -121.6):
+        g.halo("mat_glow_cold", hx, 5.48, 38.0, 1.6, 1.4)
     # lamps along the access road
     street_lamp(sc, -130.0, 86.0, yaw=0.0, prefix="lp_z06a")
     street_lamp(sc, -130.0, 56.0, yaw=180.0, prefix="lp_z06b")
@@ -1500,6 +1536,14 @@ def build_z07(sc: Scene):
     street_lamp(sc, -146.0, 124.6, yaw=90.0, prefix="lp_z07b")
     street_lamp(sc, -112.0, 140.0, yaw=180.0, prefix="lp_z07c")
     puddle(sc, -150.0, 141.0, 2.8, 2.0)
+    # T-023: TV antennas on panel-5 A roof and panel-9 roof (thin masts)
+    for (ax, ay, az) in ((-184.0, 15.05, 111.0), (-124.0, 26.85, 149.0)):
+        g.box("z07", "mat_metal_dark", ax, ay + 1.25, az, 0.06, 2.5, 0.06,
+              tile=1.0)
+        g.box("z07", "mat_metal_dark", ax + 0.45, ay + 2.20, az,
+              1.10, 0.05, 0.05, tile=1.0)
+        g.box("z07", "mat_metal_dark", ax + 0.30, ay + 1.75, az,
+              0.80, 0.05, 0.05, tile=1.0)
     scatter_weeds(sc, [(-208.0, 95.0, -102.0, 168.0)], 58, 701,
                   exclude=[(-201.0, 104.0, -169.0, 119.0),
                            (-166.0, 104.0, -134.0, 119.0),
