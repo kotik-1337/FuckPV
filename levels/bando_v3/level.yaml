@@ -6720,42 +6720,42 @@ colliders:
   type: box
   transform:
     position: [-120.0, 9.335, -134.0]
-  half_extents: [1.279, 3.335, 1.279]
+  half_extents: [1.2792, 3.335, 1.2792]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_03
   type: box
   transform:
     position: [-120.0, 16.0, -134.0]
-  half_extents: [1.187, 3.33, 1.187]
+  half_extents: [1.1874, 3.33, 1.1874]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_04
   type: box
   transform:
     position: [-120.0, 22.665, -134.0]
-  half_extents: [1.096, 3.335, 1.096]
+  half_extents: [1.0963, 3.335, 1.0963]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_05
   type: box
   transform:
     position: [-120.0, 29.335, -134.0]
-  half_extents: [1.004, 3.335, 1.004]
+  half_extents: [1.0045, 3.335, 1.0045]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_06
   type: box
   transform:
     position: [-120.0, 36.0, -134.0]
-  half_extents: [0.913, 3.33, 0.913]
+  half_extents: [0.9127, 3.33, 0.9127]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_07
   type: box
   transform:
     position: [-120.0, 42.665, -134.0]
-  half_extents: [0.822, 3.335, 0.822]
+  half_extents: [0.8216, 3.335, 0.8216]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: chimney_08

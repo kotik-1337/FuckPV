@@ -22828,9 +22828,9 @@
         ]
       },
       "half_extents": [
-        1.279,
+        1.2792,
         3.335,
-        1.279
+        1.2792
       ],
       "material": {
         "surface": "concrete",
@@ -22852,9 +22852,9 @@
         ]
       },
       "half_extents": [
-        1.187,
+        1.1874,
         3.33,
-        1.187
+        1.1874
       ],
       "material": {
         "surface": "concrete",
@@ -22876,9 +22876,9 @@
         ]
       },
       "half_extents": [
-        1.096,
+        1.0963,
         3.335,
-        1.096
+        1.0963
       ],
       "material": {
         "surface": "concrete",
@@ -22900,9 +22900,9 @@
         ]
       },
       "half_extents": [
-        1.004,
+        1.0045,
         3.335,
-        1.004
+        1.0045
       ],
       "material": {
         "surface": "concrete",
@@ -22924,9 +22924,9 @@
         ]
       },
       "half_extents": [
-        0.913,
+        0.9127,
         3.33,
-        0.913
+        0.9127
       ],
       "material": {
         "surface": "concrete",
@@ -22948,9 +22948,9 @@
         ]
       },
       "half_extents": [
-        0.822,
+        0.8216,
         3.335,
-        0.822
+        0.8216
       ],
       "material": {
         "surface": "concrete",
