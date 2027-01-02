@@ -28,36 +28,28 @@ def build_z08(sc: Scene):
     # debris field
     for i, (x, z, yw) in enumerate((
             (128.0, 98.0, 10.0), (132.0, 116.0, -20.0),
-            (170.0, 92.0, 30.0), (171.0, 124.0, 5.0),
             (154.0, 128.0, 70.0))):
         sc.merge_model("z08", "bv3_slab_stack", (x, 0.0, z), yaw=yw,
                        surface="concrete", prefix="slab_%d" % i)
     for i, (x, z, yw) in enumerate(((136.0, 122.0, 15.0),
-                                    (162.0, 90.0, 55.0),
-                                    (144.0, 85.5, 100.0))):
+                                    (162.0, 90.0, 55.0))):
         sc.merge_model("z08", "bv3_slate_pile", (x, 0.0, z), yaw=yw,
                        surface="concrete", prefix="slate_%d" % i)
     for i, (x, z, yw) in enumerate(((156.0, 121.0, 25.0),
-                                    (134.0, 107.0, 110.0),
-                                    (171.5, 110.0, 5.0),
-                                    (146.0, 128.0, 50.0))):
+                                    (134.0, 107.0, 110.0))):
         sc.merge_model("z08", "bv3_brick_pile", (x, 0.0, z), yaw=yw,
                        surface="brick", prefix="brick_%d" % i)
     for i, (x, z, yw) in enumerate(((122.0, 112.0, 40.0),
-                                    (176.5, 100.0, -15.0),
-                                    (158.0, 133.0, 80.0))):
+                                    (176.5, 100.0, -15.0))):
         sc.merge_model("z08", "bv3_scrap_metal", (x, 0.0, z), yaw=yw,
                        surface="metal", prefix="scrap_%d" % i)
-    for i, (x, z, yw) in enumerate(((127.0, 88.0, 15.0),
-                                    (165.0, 129.0, 65.0))):
+    for i, (x, z, yw) in enumerate(((165.0, 129.0, 65.0),)):
         sc.merge_model("z08", "bv3_concrete_rings", (x, 0.0, z), yaw=yw,
                        surface="concrete", prefix="rings_%d" % i)
-    for i, (x, z, yw) in enumerate(((141.0, 134.0, 20.0),
-                                    (172.5, 86.0, 200.0))):
+    for i, (x, z, yw) in enumerate(((172.5, 86.0, 200.0),)):
         sc.merge_model("z08", "bv3_trash_pile", (x, 0.0, z), yaw=yw,
                        surface="dirt", prefix="trash_%d" % i)
-    for i, (x, z, yw) in enumerate(((131.0, 106.0, 30.0),
-                                    (167.0, 96.0, 140.0))):
+    for i, (x, z, yw) in enumerate(((131.0, 106.0, 30.0),)):
         sc.merge_model("z08", "bv3_log", (x, 0.0, z), yaw=yw,
                        surface="wood", prefix="log_%d" % i)
     sc.cc0_prop("z08_car", "g3d_rusty_car", (161.0, 0.0, 118.0), yaw=15.0,
@@ -317,14 +309,8 @@ def build_z11(sc: Scene):
     # debris
     sc.merge_model("z11", "bv3_slab_stack", (74.0, 0.0, 104.0), yaw=20.0,
                    surface="concrete", prefix="slab")
-    sc.merge_model("z11", "bv3_brick_pile", (48.0, 0.0, 136.0), yaw=5.0,
-                   surface="brick", prefix="brick")
     sc.merge_model("z11", "bv3_trash_pile", (22.0, 0.0, 132.0), yaw=70.0,
                    surface="dirt", prefix="trash_a")
-    sc.merge_model("z11", "bv3_trash_pile", (-50.0, 0.0, 78.0), yaw=10.0,
-                   surface="dirt", prefix="trash_b")
-    sc.merge_model("z11", "bv3_concrete_rings", (-22.0, 0.0, 62.0), yaw=25.0,
-                   surface="concrete", prefix="rings")
     sc.merge_model("z11", "bv3_scrap_metal", (-64.0, 0.0, 58.0), yaw=60.0,
                    surface="metal", prefix="scrap")
     # props
@@ -479,7 +465,7 @@ def build_z13(sc: Scene):
                                         (0.0, -132.0, 4.2, 1.25),
                                         (-26.0, -130.0, 3.6, 1.0))):
         g.mound("z13", "mat_coal", mx, mz, r, h, sides=9, yaw=17.0 * i)
-    sc.collider("coal_a", -14.0, 0.7, -124.0, 4.0, 0.7, 4.0,
+    sc.collider("coal_a", -14.0, 0.7, -124.0, 2.6, 0.7, 2.6,
                 surface="dirt", prio=4)
     sc.collider("coal_b", 0.0, 0.5, -132.0, 2.8, 0.5, 2.8,
                 surface="dirt", prio=4)
@@ -492,20 +478,12 @@ def build_z13(sc: Scene):
     # debris
     sc.merge_model("z13", "bv3_slab_stack", (76.0, 0.0, -128.0), yaw=15.0,
                    surface="concrete", prefix="slab_a")
-    sc.merge_model("z13", "bv3_slab_stack", (28.0, 0.0, -118.0), yaw=80.0,
-                   surface="concrete", prefix="slab_b")
     sc.merge_model("z13", "bv3_slate_pile", (90.0, 0.0, -52.0), yaw=35.0,
                    surface="concrete", prefix="slate")
     sc.merge_model("z13", "bv3_scrap_metal", (-42.0, 0.0, -112.0), yaw=50.0,
                    surface="metal", prefix="scrap_a")
-    sc.merge_model("z13", "bv3_scrap_metal", (90.0, 0.0, -96.0), yaw=-20.0,
-                   surface="metal", prefix="scrap_b")
-    sc.merge_model("z13", "bv3_brick_pile", (-62.0, 0.0, -118.0), yaw=10.0,
-                   surface="brick", prefix="brick")
     sc.merge_model("z13", "bv3_trash_pile", (-34.0, 0.0, -96.0), yaw=30.0,
                    surface="dirt", prefix="trash")
-    sc.merge_model("z13", "bv3_log", (-52.0, 0.0, -56.0), yaw=70.0,
-                   surface="wood", prefix="log")
     sc.cc0_prop("z13_pipes", "g3d_concrete_pipes", (70.0, 0.0, -124.0),
                 yaw=15.0, mat_override="mat_concrete", surface="concrete")
     sc.cc0_prop("z13_beam_a", "g3d_beam_stack", (-70.0, 0.0, -132.0),
@@ -590,4 +568,5 @@ def build_all(sc: Scene):
     build_z11(sc)
     build_z12(sc)
     build_z13(sc)
-    build_hills(sc)
+    # T-017: the 5 isolated hills were replaced by the continuous
+    # interior relief built by bv3_ground (see bv3_art.scene).

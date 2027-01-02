@@ -1521,32 +1521,6 @@
     },
     {
       "center": [
-        -36.0,
-        3.5,
-        -23.0
-      ],
-      "half_extents": [
-        0.8,
-        3.5,
-        5.0
-      ],
-      "note": "mezzanine stair 1 (approx)"
-    },
-    {
-      "center": [
-        24.0,
-        3.5,
-        -23.0
-      ],
-      "half_extents": [
-        0.8,
-        3.5,
-        5.0
-      ],
-      "note": "mezzanine stair 2 (approx)"
-    },
-    {
-      "center": [
         0.0,
         3.925,
         34.5
@@ -1557,19 +1531,6 @@
         1.25
       ],
       "note": "south gallery slab"
-    },
-    {
-      "center": [
-        48.0,
-        2.0,
-        28.6
-      ],
-      "half_extents": [
-        0.8,
-        2.0,
-        4.7
-      ],
-      "note": "gallery stair (approx)"
     },
     {
       "center": [

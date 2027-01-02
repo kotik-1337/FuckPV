@@ -10,7 +10,7 @@
   "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
   "slot_count": 51,
   "texture_count": 51,
-  "png_total_bytes": 4650708,
+  "png_total_bytes": 4648196,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -395,14 +395,15 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#8a7f52",
+        "base": "#67634a",
+        "light": "#7c785a",
         "soil_amt": 44,
-        "soil": "#6b5d48",
+        "soil": "#5a523f",
         "gentle": true
       },
-      "notes": "Steppe grass, near-stationary grain, 1024 px / 56 m tile (T-016).",
-      "png_bytes": 265820,
-      "sha256": "456887dc7801e26f26d98fa531d15178f3403b124906985e8253ba6b3e2778ee"
+      "notes": "Muted dry-grass/olive-brown steppe, 1024 px / 56 m tile (T-017 review).",
+      "png_bytes": 263316,
+      "sha256": "63cf5dc897fb76f510620df044773ad337138d5ff39b67b38dfb88f1876d4190"
     },
     {
       "id": "bv3_steppe_b",
@@ -1256,8 +1257,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "32 Russian sign plates (\u0426\u0415\u0425 \u21161, \u041f\u0420\u041e\u0425\u041e\u0414\u041d\u0410\u042f...).",
-      "png_bytes": 69430,
-      "sha256": "9ca27e52e17ba0fe4996256f1dfd98b32cb87b25d84184dc2b57960a301f0afd"
+      "png_bytes": 69421,
+      "sha256": "a1538533426523dccae69bb0013d8bc9bdf6095fa22f2893cc0a391cb9ea4f8d"
     },
     {
       "id": "bv3_posters_atlas",
@@ -1302,8 +1303,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "16 paper notices / plaques (Russian).",
-      "png_bytes": 18738,
-      "sha256": "bf03b6464c0c4f5d63f72aca9cbd7c578bd234627da9bbc38da4767c5d9e270b"
+      "png_bytes": 18739,
+      "sha256": "0a60051f1771d16e26dd4dfecbe1e1102b8e41cef47812bcd589bce325d517c1"
     }
   ]
 }

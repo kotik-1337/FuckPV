@@ -314,8 +314,6 @@ def build():
     # two stairs to mezzanine (local x=-36, +24), rise 7 m over 10 m
     for sx in (-36.0, 24.0):
         m.stairs(stairs, sx, 1.4, -18.0, -28.0, 0.0, 7.0, steps=18)
-    m.collider((-36.0, 3.5, -23.0), (0.8, 3.5, 5.0), "mezzanine stair 1 (approx)")
-    m.collider((24.0, 3.5, -23.0), (0.8, 3.5, 5.0), "mezzanine stair 2 (approx)")
 
     # ------------------------------------------------------- south gallery y=4
     m.box_bounds(gallery, X0 + 0.25, X1 - 0.25, 3.85, 4.0, 33.25, Z1 - 0.25,
@@ -325,7 +323,6 @@ def build():
     m.railing(gallery_rail, X0 + 0.6, 33.25, X1 - 0.6, 33.25, 4.0,
               height=1.0, spacing=2.4)
     m.stairs(stairs, 48.0, 1.4, 24.0, 33.25, 0.0, 4.0, steps=12)
-    m.collider((48.0, 2.0, 28.6), (0.8, 2.0, 4.7), "gallery stair (approx)")
 
     # --------------------------------------------------------------- gates
     # west gate (x=-60, z -4..4, y 0..6)
@@ -471,8 +468,8 @@ def build():
     m.notes = ("Interior is free-flight: 120 m through-bay (bay 2 z -12..12), "
                "mezzanine y=7 (rooms under), south gallery y=4, two 12x4 roof "
                "openings at local (-20,0) and (30,0); colliders exclude gates, "
-               "doors and roof openings. Stair colliders are approximate boxes; "
-               "use visual stairs or split as needed. Signs are mesh text "
+               "doors and roof openings. Stair colliders are stepped boxes built "
+               "in build_z03 (T-017). Signs are mesh text "
                "(Cyrillic, DejaVu Sans Mono via Blender).")
     return m
 

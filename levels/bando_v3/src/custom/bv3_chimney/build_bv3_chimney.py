@@ -68,7 +68,16 @@ def build():
                    caps=False)
     m.cylinder(metal, (0, 31.15, 0), (0, 31.25, 0), rp + 1.32, rp + 1.32,
                seg=18, caps=False)
-    m.collider((0, 23.0, 0), (1.7, 23.0, 1.7), "chimney shaft (box approx)")
+    # T-017: stacked boxes follow the tapered shaft (D3.2 -> 2.0); one
+    # 46 m box had corners 1.5 m out in empty air.
+    for i, (y0, y1, r0) in enumerate(((1.2, 6.0, 2.05),
+            (6.0, 12.67, 1.56), (12.67, 19.33, 1.448),
+            (19.33, 26.0, 1.337), (26.0, 32.67, 1.225),
+            (32.67, 39.33, 1.113), (39.33, 46.0, 1.002))):
+        h = 0.82 * r0
+        m.collider((0.0, (y0 + y1) * 0.5, 0.0),
+                   (h, (y1 - y0) * 0.5, h),
+                   "chimney shaft segment %d" % i)
     m.collider((0, 0.6, 0), (2.75, 0.6, 2.75), "chimney base")
 
     # ladder with safety hoops on +X side from y=1.2 to y=30

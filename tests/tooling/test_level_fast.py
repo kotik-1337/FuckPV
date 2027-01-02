@@ -142,9 +142,14 @@ def main() -> int:
             for spec, ok, detail in tex_results:
                 check(ok, f"gen-texture exit 0 {spec.name}: {detail}")
 
-    r = run_tool(mtool, ["gen-mesh"] + [str(p) for p in mesh_specs] +
-                 ["--asset-dir", str(assets), "--force"])
-    check(r.returncode == 0, f"gen-mesh exit 0: {r.stderr[:300]}")
+    if mesh_specs:
+        r = run_tool(mtool, ["gen-mesh"] + [str(p) for p in mesh_specs] +
+                     ["--asset-dir", str(assets), "--force"])
+        check(r.returncode == 0, f"gen-mesh exit 0: {r.stderr[:300]}")
+    else:
+        # T-017 review: ground_pad0 is now an organic mesh built directly by
+        # build_art_assets.py, so the level may legitimately have no gen spec.
+        check(True, "no gen-mesh specs; organic assets built by level builders")
 
     r = run_tool(mtool, ["bake-lightmaps", "--level", str(level_json),
                          "--asset-dir", str(assets), "--out", str(bake),

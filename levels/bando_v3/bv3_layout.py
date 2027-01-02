@@ -47,12 +47,22 @@ CC0_PARTS = {
     "ph_wooden_table": [("wooden_table_02", "mat_wood_grey")],
 }
 
+# T-017: low decorative ground debris; their tight boxes still stuck out
+# into empty air at the irregular pile corners, so they carry no colliders
+# (PO: small decorative details may be sacrificed; no invisible walls).
+NO_COLLIDER_ASSETS = frozenset((
+    "bv3_slab_stack", "bv3_slate_pile", "bv3_brick_pile", "bv3_scrap_metal",
+    "bv3_trash_pile", "bv3_log", "bv3_concrete_rings",
+    "ph_old_tyre", "ph_wooden_crate", "g3d_pallet", "ph_barrel",
+    "g3d_rusty_car",
+))
+
 # CC0 collider boxes (canonical local): asset -> [(cx, cy, cz, hx, hy, hz)]
 CC0_BOXES = {
     "g3d_container_20ft": [(0.0, 1.2955, 0.0, 3.064, 1.2955, 1.22)],
     "g3d_dumpster": [(0.0, 0.66, 0.0, 0.69, 0.66, 0.53)],
     "g3d_rusty_car": [(0.02, 0.835, 0.075, 1.30, 0.835, 2.60)],
-    "g3d_concrete_pipes": [(0.0, 1.0, 0.0, 1.16, 1.0, 1.38)],
+    "g3d_concrete_pipes": [(0.0, 1.0, 0.0, 0.80, 1.0, 0.95)],
     "g3d_beam_stack": [(0.0, 0.465, 0.0, 2.02, 0.465, 0.60)],
     "g3d_barrel_stack": [(0.0, 1.03, 0.0, 0.61, 1.03, 0.62)],
     "g3d_concrete_barrier": [(0.0, 0.405, 0.0, 3.0, 0.405, 0.30)],
@@ -73,6 +83,99 @@ def _aabb_half(hx, hy, hz, yaw):
     a = math.radians(float(yaw))
     c, s = abs(math.cos(a)), abs(math.sin(a))
     return (c * hx + s * hz, hy, s * hx + c * hz)
+
+
+def _clip_poly_x(poly, xa, xb):
+    """Clip a 2D (x,z) convex polygon to the vertical slab xa <= x <= xb."""
+    def clip_edge(pts, keep_ge, bound):
+        out = []
+        n = len(pts)
+        if n == 0:
+            return out
+        for i in range(n):
+            p = pts[i]
+            q = pts[(i + 1) % n]
+            pin = (p[0] >= bound - 1e-9) if keep_ge else (p[0] <= bound + 1e-9)
+            qin = (q[0] >= bound - 1e-9) if keep_ge else (q[0] <= bound + 1e-9)
+            if pin:
+                out.append(p)
+            if pin != qin:
+                den = (q[0] - p[0])
+                t = (bound - p[0]) / den if abs(den) > 1e-12 else 0.0
+                out.append((bound, p[1] + t * (q[1] - p[1])))
+        return out
+    return clip_edge(clip_edge(list(poly), True, xa), False, xb)
+
+
+def _clip_poly_z(poly, za, zb):
+    """Clip a 2D (x,z) convex polygon to the slab za <= z <= zb."""
+    def clip_edge(pts, keep_ge, bound):
+        out = []
+        n = len(pts)
+        if n == 0:
+            return out
+        for i in range(n):
+            p = pts[i]
+            q = pts[(i + 1) % n]
+            pin = (p[1] >= bound - 1e-9) if keep_ge else (p[1] <= bound + 1e-9)
+            qin = (q[1] >= bound - 1e-9) if keep_ge else (q[1] <= bound + 1e-9)
+            if pin:
+                out.append(p)
+            if pin != qin:
+                den = (q[1] - p[1])
+                t = (bound - p[1]) / den if abs(den) > 1e-12 else 0.0
+                out.append((p[0] + t * (q[0] - p[0]), bound))
+        return out
+    return clip_edge(clip_edge(list(poly), True, za), False, zb)
+
+
+def _obb_aabb_cover(lcx, lcz, lhx, lhz, yaw, step=0.9):
+    """Disjoint axis-aligned boxes covering a yaw-rotated local rectangle.
+
+    T-017: slicing the rotated OBB into consecutive X (or Z) columns and
+    taking each clipped polygon's bounding box gives tight AABBs that never
+    overlap each other (adjacent columns only touch), unlike inflated
+    per-cell AABBs which the V-09 overlap resolver dropped/shrunk.
+    Returns [(cx, cz, hx, hz)] in rotated (world-local) coordinates.
+    """
+    corners = [rot_canonical(lcx - lhx, lcz - lhz, yaw),
+               rot_canonical(lcx + lhx, lcz - lhz, yaw),
+               rot_canonical(lcx + lhx, lcz + lhz, yaw),
+               rot_canonical(lcx - lhx, lcz + lhz, yaw)]
+    xs = [p[0] for p in corners]
+    zs = [p[1] for p in corners]
+    out = []
+    if (max(xs) - min(xs)) >= (max(zs) - min(zs)):
+        x0, x1 = min(xs), max(xs)
+        n = max(1, int(math.ceil((x1 - x0) / step)))
+        for i in range(n):
+            xa = x0 + (x1 - x0) * i / n
+            xb = x0 + (x1 - x0) * (i + 1) / n
+            poly = _clip_poly_x(corners, xa, xb)
+            if len(poly) < 3:
+                continue
+            zlo = min(p[1] for p in poly)
+            zhi = max(p[1] for p in poly)
+            if zhi - zlo < 1e-4:
+                continue
+            out.append(((xa + xb) * 0.5, (zlo + zhi) * 0.5,
+                        (xb - xa) * 0.5, (zhi - zlo) * 0.5))
+    else:
+        z0, z1 = min(zs), max(zs)
+        n = max(1, int(math.ceil((z1 - z0) / step)))
+        for i in range(n):
+            za = z0 + (z1 - z0) * i / n
+            zb = z0 + (z1 - z0) * (i + 1) / n
+            poly = _clip_poly_z(corners, za, zb)
+            if len(poly) < 3:
+                continue
+            xlo = min(p[0] for p in poly)
+            xhi = max(p[0] for p in poly)
+            if xhi - xlo < 1e-4:
+                continue
+            out.append(((xlo + xhi) * 0.5, (za + zb) * 0.5,
+                        (xhi - xlo) * 0.5, (zb - za) * 0.5))
+    return out
 
 
 class Scene:
@@ -101,7 +204,16 @@ class Scene:
 
     def model_colliders(self, aid, prefix, pos, yaw=0.0, scale=1.0,
                         asset_ids=None, surface="concrete", prio=1):
-        """Add colliders from custom asset.json (or CC0 table) transformed."""
+        """Add colliders from custom asset.json (or CC0 table) transformed.
+
+        T-017: a rotated collider's AABB can stick metres into empty air
+        (the 90 m pipe rack at yaw 42.8 produced 66 m invisible slabs).
+        For non-90-degree yaws a long local box is split into short local
+        cells whose AABBs hug the rotated OBB; tiny overhangs are kept as a
+        single box.  Small ground debris assets carry no colliders at all.
+        """
+        if aid in NO_COLLIDER_ASSETS:
+            return 0
         if asset_ids is None:
             asset_ids = [aid]
         items = []
@@ -110,6 +222,8 @@ class Scene:
                 items.append((cx, cy, cz, hx, hy, hz, ""))
         else:
             p = B.SRC_CUSTOM / aid / "asset.json"
+            if not p.is_file():
+                return 0
             data = json.loads(p.read_text(encoding="utf-8"))
             for col in data.get("colliders", []):
                 c = col["center"]
@@ -117,13 +231,9 @@ class Scene:
                 items.append((c[0], c[1], c[2], h[0], h[1], h[2],
                               col.get("note", "")))
         n = 0
-        for (cx, cy, cz, hx, hy, hz, _note) in items:
-            rx, rz = rot_canonical(cx * scale, cz * scale, yaw)
-            wx = pos[0] + rx
-            wy = pos[1] + cy * scale
-            wz = pos[2] + rz
-            whx, why, whz = _aabb_half(hx * scale, hy * scale, hz * scale,
-                                       yaw)
+
+        def emit(wx, wy, wz, whx, why, whz):
+            nonlocal n
             n += 1
             base = "%s_%02d" % (prefix, n)
             cid = base
@@ -133,6 +243,29 @@ class Scene:
                 k += 1
             self.collider(cid, wx, wy, wz, whx, why, whz,
                           surface=surface, prio=prio)
+
+        a = math.radians(float(yaw))
+        # yaw multiple of 90 deg -> axis-aligned box stays exact
+        snap = (abs(math.sin(2.0 * a)) < 1e-6)
+        for (cx, cy, cz, hx, hy, hz, _note) in items:
+            lcx, lcy, lcz = cx * scale, cy * scale, cz * scale
+            lhx, lhy, lhz = abs(hx * scale), abs(hy * scale), abs(hz * scale)
+            if snap:
+                rx, rz = rot_canonical(lcx, lcz, yaw)
+                whx, why, whz = _aabb_half(lhx, lhy, lhz, yaw)
+                emit(pos[0] + rx, pos[1] + lcy, pos[2] + rz,
+                     whx, why, whz)
+                continue
+            ax, _ay, az = _aabb_half(lhx, lhy, lhz, yaw)
+            over = max(ax - lhx, az - lhz)
+            if over <= 0.30:
+                rx, rz = rot_canonical(lcx, lcz, yaw)
+                emit(pos[0] + rx, pos[1] + lcy, pos[2] + rz, ax, lhy, az)
+                continue
+            for (wx, wz, whx, whz) in _obb_aabb_cover(lcx, lcz, lhx, lhz,
+                                                       yaw):
+                emit(pos[0] + wx, pos[1] + lcy, pos[2] + wz,
+                     whx, lhy, whz)
         return n
 
     # ---------------------------------------------------------------- props
@@ -329,4 +462,10 @@ def scatter_weeds(sc: Scene, rects, count, seed, exclude=(), min_dist=0.0):
             h = 0.8 + 0.5 * h01(i, seed + 6)
             mk = "mat_weed_card_b"
         yaw = 360.0 * h01(i, seed + 7)
-        g.card(mk, x, 0.01, z, w, h, cell, 4, 4, yaw=yaw)
+        try:
+            import bv3_ground as _G
+            gy = _G.height(x, z) - 0.03
+        except Exception:
+            gy = 0.01
+        g.card(mk, x, max(0.0, gy) if gy != 0.01 else 0.01, z, w, h,
+               cell, 4, 4, yaw=yaw)

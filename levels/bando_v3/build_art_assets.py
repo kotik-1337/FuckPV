@@ -26,13 +26,63 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 MTOOL = REPO_ROOT / "tools" / "mtool.py"
+_TOOLS = REPO_ROOT / "tools"
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
 import bv3_art_base as B          # noqa: E402
 import bv3_art                    # noqa: E402
+import bv3_ground as G            # noqa: E402
 
 MAX_TRIS_PER_PART = 20000
+
+
+def write_bake_pad(asset_dir: Path) -> tuple:
+    """Write the organic baked concrete apron (boiler front) mesh.
+
+    T-017 review: replaces the old 36x10 axis-aligned terrain gen-mesh.
+    Flat fan polygon with ragged outline, raised BAKE_PAD_Y above the flat
+    terrain, tile UV0 and a planar [0,1] uv1 chart required by bake-lightmaps.
+    """
+    from mtgen.meshlib import MeshBuilder, write_mtmesh
+    ring = G.bake_pad_ring(56)
+    xs = [p[0] for p in ring]
+    zs = [p[1] for p in ring]
+    x0, x1 = min(xs), max(xs)
+    z0, z1 = min(zs), max(zs)
+    y = G.BAKE_PAD_Y
+    cx = sum(xs) / float(len(xs))
+    cz = sum(zs) / float(len(zs))
+    tile = 8.0
+
+    def uv1(x, z):
+        return ((x - x0) / (x1 - x0), (z - z0) / (z1 - z0))
+
+    b = MeshBuilder(vertex_format=0)
+    nrm = (0.0, 1.0, 0.0)
+    ca = 15 << 4
+    cidx = b.add_vertex((cx, y, cz), nrm, (cx / tile, cz / tile),
+                        uv1(cx, cz), ca=ca)
+    ridx = []
+    for (x, z) in ring:
+        ridx.append(b.add_vertex((x, y, z), nrm, (x / tile, z / tile),
+                                 uv1(x, z), ca=ca))
+    n = len(ridx)
+    for i in range(n):
+        x1p, z1p = ring[i]
+        x2p, z2p = ring[(i + 1) % n]
+        ny = (z1p - cz) * (x2p - cx) - (x1p - cx) * (z2p - cz)
+        if ny >= 0.0:
+            b.add_tri_idx(cidx, ridx[i], ridx[(i + 1) % n])
+        else:
+            b.add_tri_idx(cidx, ridx[(i + 1) % n], ridx[i])
+    blob, info = write_mtmesh(b, lod_count=1)
+    out_dir = asset_dir / "levels" / "bando_v3" / "ground"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "pad0.mtmesh").write_bytes(blob)
+    return info, len(ring)
 
 
 def main(argv=None) -> int:
@@ -65,6 +115,10 @@ def main(argv=None) -> int:
                  if mat_key == "steppe" else None)
         nrm_fn = ((lambda pos: bv3_art.steppe_normal(pos[0], pos[2]))
                   if mat_key == "steppe" else None)
+        if mat_key.startswith("gv_"):
+            import bv3_ground as _G
+            ca_fn = lambda pos: _G.ca(pos[0], pos[2])
+            nrm_fn = lambda pos: _G.normal(pos[0], pos[2])
         obj_path.write_text(B.obj_bytes(g, mesh, mat_key, ca_fn=ca_fn,
                                         nrm_fn=nrm_fn),
                             encoding="utf-8", newline="\n")
@@ -99,6 +153,10 @@ def main(argv=None) -> int:
         print("[art] %-34s tris=%6d verts=%7d" %
               (name_tok, int(mf["total_triangles"]),
                int(mf["total_vertices"])))
+
+    pad_info, pad_verts = write_bake_pad(asset_dir)
+    print("[art] ground_pad0 (organic baked apron) verts=%d tris=%d" %
+          (pad_verts + 1, pad_verts))
 
     summary = {
         "schema": "bv3_art_build-1.0",

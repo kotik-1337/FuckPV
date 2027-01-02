@@ -3,12 +3,9 @@
 """build_level.py - T-012 deterministic level generator for bando_v3.
 
 Generates:
-  * ``levels/bando_v3/gen/ground_*.mesh.gen.json`` - flat lightmapped ground
-    pieces (mtgen "terrain", amp 0, vertex_format world): the fence interior
-    is flattened into a non-overlapping planar partition of rectangles (one
-    single y=0 layer; no coplanar overlaps -> no z-fighting in the 16-bit
-    reference depth buffer at distance).  uv0 is world/tile (seamless across
-    pieces), uv1 is the per-piece [0,1] planar lightmap chart;
+  * T-017: no flat ground partition / gen specs any more - the interior
+    ground is built by bv3_ground.build_ground() into the art buckets
+    (adaptive heightfield mesh, vertexlit gv_* materials);
   * ``levels/bando_v3/level.json`` (schema 1.1):
       - static_geometry: merged zone art buckets (bv3_art.world_entries) +
         ground partition pieces sharing one lightmap material per key;
@@ -39,7 +36,6 @@ if str(HERE) not in sys.path:
 
 import bv3_art_base as B          # noqa: E402
 import bv3_art                    # noqa: E402
-import bv3_zones                  # noqa: E402
 
 LEVEL_ID = "bando_v3"
 GEN_DIR = HERE / "gen"
@@ -51,191 +47,37 @@ def _r(v, n=4):
 
 
 # --------------------------------------------------------------------------
-# ground -> planar partition -> gen specs + static_geometry entries
+# baked ground apron -> organic mesh authored in build_art_assets.py
+# (T-017 review: no rectangular gen-mesh pad anymore; the organic mesh
+# carries a planar uv1 chart for the lightmap baker)
 # --------------------------------------------------------------------------
 
-BASE_NAMES = ("base_nw", "base_ne", "base_sw", "base_se")
-
-
-def ground_material(key: str) -> dict:
-    """One shared world-UV lightmap material per ground key."""
-    mat = dict(B.material(key))
-    mat["id"] = "mat://bv3/gw_%s" % key
-    mat["uv_scale"] = [1.0, 1.0]
-    return mat
-
-
-def _ground_layers():
-    base = []
-    overlays = []
-    for entry in bv3_zones.GROUND_SLABS:
-        name, key, cx, cz, w, d, _y = entry
-        rect = (round(cx - w * 0.5, 4), round(cz - d * 0.5, 4),
-                round(cx + w * 0.5, 4), round(cz + d * 0.5, 4))
-        if name in BASE_NAMES:
-            base.append((name, key, rect))
-        else:
-            overlays.append((name, key, rect))
-    if not base:
-        raise ValueError("GROUND_SLABS needs base_* background entries")
-    return base, overlays
-
-
-@functools.lru_cache(maxsize=1)
-def ground_pieces():
-    """Non-overlapping planar partition of the fence interior (all y=0).
-
-    The four base_* quadrants form the background; overlay slabs replace the
-    background where they cover it (later entries win).  Building footprints
-    in ``bv3_zones.GROUND_HOLES`` are left empty (their own model floors
-    cover the opening).  Output is a tuple of (name, material_key, x0, z0,
-    x1, z1), deterministic and exact-covering.
-    """
-    base, overlays = _ground_layers()
-    x0 = min(r[2][0] for r in base)
-    z0 = min(r[2][1] for r in base)
-    x1 = max(r[2][2] for r in base)
-    z1 = max(r[2][3] for r in base)
-    for name, _key, (rx0, rz0, rx1, rz1) in overlays:
-        if (rx0 < x0 - 1e-6 or rx1 > x1 + 1e-6 or
-                rz0 < z0 - 1e-6 or rz1 > z1 + 1e-6):
-            raise ValueError("ground slab %s lies outside fence interior"
-                             % name)
-    holes = []
-    for (hx0, hz0, hx1, hz1) in getattr(bv3_zones, "GROUND_HOLES", ()):
-        if (hx0 < x0 - 1e-6 or hx1 > x1 + 1e-6 or
-                hz0 < z0 - 1e-6 or hz1 > z1 + 1e-6):
-            raise ValueError("ground hole lies outside fence interior")
-        holes.append((hx0, hz0, hx1, hz1))
-    xs = {x0, x1}
-    zs = {z0, z1}
-    for _name, _key, (rx0, rz0, rx1, rz1) in base:
-        xs.add(rx0); xs.add(rx1); zs.add(rz0); zs.add(rz1)
-    for _name, _key, (rx0, rz0, rx1, rz1) in overlays:
-        xs.add(rx0); xs.add(rx1); zs.add(rz0); zs.add(rz1)
-    for (hx0, hz0, hx1, hz1) in holes:
-        xs.add(hx0); xs.add(hx1); zs.add(hz0); zs.add(hz1)
-    xs = sorted(xs)
-    zs = sorted(zs)
-    nx, nz = len(xs) - 1, len(zs) - 1
-    cell = [[None] * nx for _ in range(nz)]
-    rev = list(reversed(overlays))
-    for j in range(nz):
-        zc = (zs[j] + zs[j + 1]) * 0.5
-        for i in range(nx):
-            xc = (xs[i] + xs[i + 1]) * 0.5
-            if any(hx0 < xc < hx1 and hz0 < zc < hz1
-                   for (hx0, hz0, hx1, hz1) in holes):
-                cell[j][i] = None
-                continue
-            key = None
-            for _name, okey, (rx0, rz0, rx1, rz1) in rev:
-                if rx0 < xc < rx1 and rz0 < zc < rz1:
-                    key = okey
-                    break
-            if key is None:
-                for _bname, bkey, (rx0, rz0, rx1, rz1) in base:
-                    if rx0 < xc < rx1 and rz0 < zc < rz1:
-                        key = bkey
-                        break
-            if key is None:
-                raise ValueError("no ground key for cell (%.3f, %.3f)"
-                                 % (xc, zc))
-            cell[j][i] = key
-    # horizontal runs per row, then vertical merge of identical runs
-    active = {}
-    rects = []
-    for j in range(nz):
-        row = cell[j]
-        runs = []
-        i = 0
-        while i < nx:
-            key = row[i]
-            i2 = i
-            while i2 + 1 < nx and row[i2 + 1] == key:
-                i2 += 1
-            if key is not None:
-                runs.append((xs[i], xs[i2 + 1], zs[j], zs[j + 1], key))
-            i = i2 + 1
-        new_active = {}
-        for (ax, bx, az, bz, key) in runs:
-            k = (ax, bx, key)
-            if k in active:
-                rect = active[k]
-                rect[3] = bz
-                new_active[k] = rect
-            else:
-                rect = [ax, bx, az, bz, key]
-                new_active[k] = rect
-                rects.append(rect)
-        active = new_active
-    # T-016: split any piece larger than 200 m so its 2 luxel/m planar
-    # lightmap chart fits one 512x512 page (+padding).
-    split = []
-    for r in rects:
-        ax0, bx0, az0, bz0, key = r
-        nx = max(1, int(math.ceil((bx0 - ax0) / 200.0 - 1e-9)))
-        nz = max(1, int(math.ceil((bz0 - az0) / 200.0 - 1e-9)))
-        for ix in range(nx):
-            xa = ax0 + (bx0 - ax0) * ix / nx
-            xb = ax0 + (bx0 - ax0) * (ix + 1) / nx
-            for iz in range(nz):
-                za = az0 + (bz0 - az0) * iz / nz
-                zb = az0 + (bz0 - az0) * (iz + 1) / nz
-                split.append([xa, xb, za, zb, key])
-    rects = split
-    area = sum((r[1] - r[0]) * (r[3] - r[2]) for r in rects)
-    hole_area = sum((hx1 - hx0) * (hz1 - hz0)
-                    for (hx0, hz0, hx1, hz1) in holes)
-    expected = (x1 - x0) * (z1 - z0) - hole_area
-    if abs(area - expected) > 1e-3:
-        raise ValueError("ground partition covers %.3f of %.3f m2"
-                         % (area, expected))
-    return tuple(("g%03d" % i, r[4], round(r[0], 4), round(r[2], 4),
-                  round(r[1], 4), round(r[3], 4))
-                 for i, r in enumerate(rects))
+GEN_DIR = HERE / "gen"
 
 
 def emit_gen_specs():
     GEN_DIR.mkdir(parents=True, exist_ok=True)
     for old in GEN_DIR.glob("ground_*.mesh.gen.json"):
         old.unlink()
-    for i, (name, key, x0, z0, x1, z1) in enumerate(ground_pieces()):
-        spec = {
-            "schema": "mt_meshgen-1.0",
-            "id": "levels/bando_v3/ground/%s" % name,
-            "type": "terrain",
-            "seed": 12001 + i,
-            "lod": 1,
-            "params": {
-                "origin_m": [x0, z0],
-                "size_m": [_r(x1 - x0, 4), _r(z1 - z0, 4)],
-                "base_y_m": 0.0,
-                "amp_m": 0.0,
-                "cells": [1, 1],
-                "tile_m": B.tile_of(key),
-            },
-            "vertex_format": "world",
-        }
-        path = GEN_DIR / ("ground_%s.mesh.gen.json" % name)
-        path.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n",
-                        encoding="utf-8", newline="\n")
 
 
 def ground_entries():
     out = []
-    for (name, key, x0, z0, x1, z1) in ground_pieces():
-        entry = {
-            "id": "sg_ground_%s" % name,
-            "mesh": "mesh://levels/bando_v3/ground/%s.mtmesh" % name,
-            "material": ground_material(key),
-            "transform": {"position": [0.0, 0.0, 0.0]},
-            "lightmap": {"mode": "bake", "luxels_per_meter": 2.0,
-                         "cast_shadow": True, "receive_shadow": True},
-            "collision": "none",
-            "flags": [],
-        }
-        out.append(entry)
+    name = "pad0"
+    key = "ground_concrete"
+    mat = dict(B.material(key))
+    mat["id"] = "mat://bv3/gw_%s" % key
+    mat["uv_scale"] = [1.0, 1.0]
+    out.append({
+        "id": "sg_ground_%s" % name,
+        "mesh": "mesh://levels/bando_v3/ground/%s.mtmesh" % name,
+        "material": mat,
+        "transform": {"position": [0.0, 0.0, 0.0]},
+        "lightmap": {"mode": "bake", "luxels_per_meter": 2.0,
+                     "cast_shadow": True, "receive_shadow": True},
+        "collision": "none",
+        "flags": [],
+    })
     return out
 
 
@@ -416,15 +258,15 @@ CAMERAS = [
 ]
 
 # Four extra render-only frames (schema camera_bookmarks maxItems = 32).
-# T-016 review: the three terrain frames are eye-level shots ~4 m above
-# the local ground just outside the fence (y = steppe_height + 4.0), so
-# the low humps/ridges on every side read as a rolling silhouette against
-# the overcast sky instead of flattening into a plain from 15+ m up.
+# T-017 review: the three terrain frames are eye-level shots from just
+# inside the fence looking outward at the high outer ridges on every side
+# (y ~4-4.5 m above the gentle inner ground), so the rolling skyline reads
+# clearly against the overcast sky instead of a bare outer plain.
 EXTRA_SHOTS = [
     ("bv3_33_horizon_south", [-100.0, 7.0, 168.0], 180.0, -1.0, 100.0),
-    ("bv3_34_terrain_nw", [-226.0, 6.9, -186.0], -45.0, -1.0, 100.0),
-    ("bv3_35_terrain_west", [-236.0, 8.2, 60.0], -90.0, -1.0, 100.0),
-    ("bv3_36_terrain_east", [232.0, 7.3, -100.0], 90.0, -1.0, 100.0),
+    ("bv3_34_terrain_nw", [-170.0, 4.0, -140.0], 50.0, -2.0, 100.0),
+    ("bv3_35_terrain_west", [-190.0, 4.5, 60.0], 90.0, -1.0, 100.0),
+    ("bv3_36_terrain_east", [190.0, 4.5, -100.0], -90.0, -1.0, 100.0),
 ]
 
 I18N = {
@@ -457,13 +299,13 @@ def build_world():
                  "pvs_eye_height_m": 1.5, "pvs_compress": "rle"},
         "sky": {
             "kind": "gradient",
-            "zenith_color": [0.1559, 0.1845, 0.2159],
-            "horizon_color": [0.3231, 0.3515, 0.3663],
-            "ground_color": [0.0931, 0.0976, 0.0782],
+            "zenith_color": [0.2150, 0.2500, 0.2900],
+            "horizon_color": [0.4300, 0.4600, 0.4700],
+            "ground_color": [0.1250, 0.1300, 0.1050],
             "sun": {
                 "direction": [0.280, 0.429, 0.859],
-                "color": [0.6445, 0.6654, 0.6867],
-                "intensity": 1.25,
+                "color": [0.7800, 0.8000, 0.8200],
+                "intensity": 2.15,
                 "angular_radius_deg": 1.0,
                 "disc": False,
             },
@@ -477,16 +319,16 @@ def build_world():
             # (mix(horizon, zenith, sqrt(0.5)) = horizon*0.2929 +
             # zenith*0.7071) so the fully fogged far terrain dissolves into
             # the sky instead of cutting a light horizontal band.
-            "mode": "linear", "start_m": 85.0, "end_m": 540.0,
-            "color": [0.2049, 0.2334, 0.2599], "density": 0.0028,
+            "mode": "linear", "start_m": 110.0, "end_m": 660.0,
+            "color": [0.2779, 0.3115, 0.3428], "density": 0.0022,
             "height_falloff": 0.12, "ground_z": 0.0,
         },
-        "ambient": {"color": [0.1470, 0.1714, 0.1981], "intensity": 1.35},
+        "ambient": {"color": [0.2150, 0.2450, 0.2750], "intensity": 1.70},
         # schema minimum for the world default is 4.0; ground slabs override
         # luxels_per_meter=2.0 per surface (T-010 bake budget).
         "lightmap": {
             "page_size": 512, "format": "rgb565", "max_pages": 8,
-            "default_luxels_per_meter": 4.0, "overbright_scale": 1.7,
+            "default_luxels_per_meter": 4.0, "overbright_scale": 2.0,
             "bounce": 1,
         },
         "detail_props": {"enabled": False},
