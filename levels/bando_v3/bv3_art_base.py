@@ -124,10 +124,6 @@ MAT_SPECS = {
                            tile=1.0),
     "mat_sign_yellow": dict(tex="bv3_detail_noise", tint=lin("#c9a646"),
                             tile=1.0),
-    # T-019: red is only the muted accent colour #96342b (never a red plate,
-    # never emissive); legacy name kept for model material keys.
-    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#96342b"),
-                         tile=1.0),
     "mat_sign_dark": dict(tex="bv3_detail_noise", tint=lin("#2e3536"), tile=1.0),
     "mat_sign_white_lit": dict(tex="bv3_detail_noise",
                                tint=lin("#d8d4c4"), tile=1.0),
@@ -746,11 +742,6 @@ def merge_asset(g: GeoBuilder, mesh: str, kind: str, asset_id: str,
                 mat_map: dict | None = None, material_override: str | None = None,
                 skip_groups=(), skip_materials=(), only_groups=None):
     """Merge a neutral custom/CC0 OBJ (or skill parts) into world buckets."""
-    # T-017 triangle budget (product target <= 100k): model mesh-text signs
-    # in signs_red duplicate the recoloured atlas plates and cost >5k tris;
-    # they are skipped in every merged model (white/yellow/lit signs stay).
-    if "signs_red" not in skip_groups:
-        skip_groups = tuple(skip_groups) + ("signs_red",)
     px, py, pz = pos
     added = 0
     for path, axes, _grp, part_mat in asset_obj_files(
