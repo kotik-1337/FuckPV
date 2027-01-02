@@ -1844,3 +1844,17 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `gfx-presets`, битый файл, `--no-save`) — PASS. `check_deps` OK (13 модулей),
   `check_flags` OK (144 файла, clang-cl), `check_mojibake` OK (969 файлов, 175 бинарных),
   `git diff --check` чисто. WASM-сборка — см. отчёт оркестратору/`web_runtime.md`.
+
+## T-009-frames-fix (2027-01-02): тайминги flight-log crash-сценариев под 5F после T-005
+
+- После калибровки пресета 5" freestyle (T-005-frames-fix: T/W 6.53→8.74, AUW 0.628 кг,
+  2306.5 1750KV, 51466 C_T 0.169/C_P 0.093) импульс полного газа 150 мс в сценариях
+  `flight-log-early-crash`/`flight-log-cycle-crash` поднимает дрон выше: падение после
+  импульса длится ~1.7 с вместо ~1.0 с. В `src/app/mt_app.c` сдвинуто начало импульса
+  (`pulse`): early 8000→5200 тиков (1.0→0.65 с) — crash 2493–2511 мс, respawn
+  2843–2861 мс (<3 с, до материализации сессии); cycle 22000→16000 тиков (2.75→2.0 с) —
+  crash 3786–3802 мс (после материализации), respawn 4137–4152 мс, re-arm 4449–4460 мс,
+  disarm на 5.0 с; `hold`/`gap` не менялись.
+- Проверки `tests/tooling/test_flight_log_e2e.py` не ослаблялись (строгие `==1`,
+  `<3000.0`, 2 сессии/2 disarm-полёта): `flight_log_e2e` PASS на свежей сборке
+  `windows-headless-nosdl` со staged-пресетами (`PRESET_META index=1 ... auw=628`).
