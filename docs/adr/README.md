@@ -39,3 +39,4 @@
 
 - [ADR-001-nemotron-new-levels — Внешний импорт 3D-ассетов (OBJ/PNG) и Blender-пайплайн; политика исходников; parity desktop/wasm](ADR-001-nemotron-new-levels-asset-import.md)
 - [ADR-002-nemotron-new-levels — Светящиеся объекты (emissive+halo), закатный свет, высотные границы/OOB и регистрация `bando_v2`](ADR-002-nemotron-new-levels-glow-sunset-bounds.md)
+- [ADR-003-nemotron-new-levels — OFL-шрифты для генерации советских табличек `bando_v3`](ADR-003-nemotron-new-levels-ofl-sign-fonts.md)
