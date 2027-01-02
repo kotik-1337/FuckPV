@@ -234,6 +234,36 @@
       }
     },
     {
+      "id": "sg_fx_decal_decal_sign_hero",
+      "mesh": "mesh://levels/bando_v3/art/fx_decal__decal_sign_hero__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/decal_sign_hero",
+        "variant": "masked",
+        "diffuse": "tex://levels/bando_v3/bv3_sign_cex1_hero.mttex",
+        "tint": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha_ref": 0.4
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "flat",
+        "cast_shadow": false,
+        "receive_shadow": false
+      }
+    },
+    {
       "id": "sg_fx_decal_decal_signs",
       "mesh": "mesh://levels/bando_v3/art/fx_decal__decal_signs__art.mtmesh",
       "material": {
@@ -321,6 +351,35 @@
         "mode": "flat",
         "cast_shadow": false,
         "receive_shadow": false
+      }
+    },
+    {
+      "id": "sg_fx_sign_back_mat_sign_dark",
+      "mesh": "mesh://levels/bando_v3/art/fx_sign_back__mat_sign_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
       }
     },
     {
@@ -2315,9 +2374,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.2582,
-          0.2232,
-          0.1683,
+          0.2747,
+          0.0467,
+          0.0319,
           1.0
         ]
       },
@@ -2460,9 +2519,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -2518,12 +2577,11 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.6724,
-          0.6376,
-          0.521,
+          0.6867,
+          0.6584,
+          0.552,
           1.0
-        ],
-        "emissive": 0.35
+        ]
       },
       "transform": {
         "position": [
@@ -2897,9 +2955,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -2955,12 +3013,11 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.6724,
-          0.6376,
-          0.521,
+          0.6867,
+          0.6584,
+          0.552,
           1.0
-        ],
-        "emissive": 0.35
+        ]
       },
       "transform": {
         "position": [
@@ -3423,9 +3480,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -3474,19 +3531,18 @@
       }
     },
     {
-      "id": "sg_z03_mat_sign_white_lit",
-      "mesh": "mesh://levels/bando_v3/art/z03__mat_sign_white_lit__art.mtmesh",
+      "id": "sg_z03_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_sign_yellow__art.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_sign_white_lit",
+        "id": "mat://bv3/mat_sign_yellow",
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.6724,
-          0.6376,
-          0.521,
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
-        ],
-        "emissive": 0.35
+        ]
       },
       "transform": {
         "position": [
@@ -4063,9 +4119,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -4092,12 +4148,40 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.6724,
-          0.6376,
-          0.521,
+          0.6867,
+          0.6584,
+          0.552,
           1.0
-        ],
-        "emissive": 0.35
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z04_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z04__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
+          1.0
+        ]
       },
       "transform": {
         "position": [
@@ -4442,9 +4526,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -4761,9 +4845,67 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z06_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z06__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z06_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z06__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -5197,9 +5339,67 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z07_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z07__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z07_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z07__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -5750,9 +5950,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -6156,9 +6356,67 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z09_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z09__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z09_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z09__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -6533,9 +6791,67 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z10_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z10__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z10_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z10__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -7113,9 +7429,67 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z11_mat_sign_white",
+      "mesh": "mesh://levels/bando_v3/art/z11__mat_sign_white__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_white",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.6867,
+          0.6584,
+          0.552,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z11_mat_sign_yellow",
+      "mesh": "mesh://levels/bando_v3/art/z11__mat_sign_yellow__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
           1.0
         ]
       },
@@ -7348,35 +7722,6 @@
           0.78,
           0.76,
           0.72,
-          1.0
-        ]
-      },
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ]
-      },
-      "collision": "none",
-      "flags": [],
-      "lightmap": {
-        "mode": "vertex",
-        "cast_shadow": true,
-        "receive_shadow": true
-      }
-    },
-    {
-      "id": "sg_z12_mat_sign_dark",
-      "mesh": "mesh://levels/bando_v3/art/z12__mat_sign_dark__art.mtmesh",
-      "material": {
-        "id": "mat://bv3/mat_sign_dark",
-        "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
-        "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
           1.0
         ]
       },
@@ -7983,9 +8328,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.0137,
-          0.0176,
-          0.0194,
+          0.0273,
+          0.0356,
+          0.0369,
           1.0
         ]
       },
@@ -12214,6 +12559,39 @@
       }
     },
     {
+      "id": "tower_0_signs_yellow",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -200.0,
+          0.0,
+          160.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "tower_0_tower_deck",
       "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__tower_deck.mtmesh",
       "material": {
@@ -12425,6 +12803,39 @@
           1.0
         ],
         "emissive": 2.3
+      },
+      "transform": {
+        "position": [
+          200.0,
+          0.0,
+          160.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068,
+          0.0,
+          0.7071068
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "tower_1_signs_yellow",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
+          1.0
+        ]
       },
       "transform": {
         "position": [
@@ -12678,6 +13089,39 @@
       }
     },
     {
+      "id": "tower_2_signs_yellow",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          200.0,
+          0.0,
+          -160.0
+        ],
+        "rotation": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
       "id": "tower_2_tower_deck",
       "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__tower_deck.mtmesh",
       "material": {
@@ -12889,6 +13333,39 @@
           1.0
         ],
         "emissive": 2.3
+      },
+      "transform": {
+        "position": [
+          -200.0,
+          0.0,
+          -160.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068,
+          0.0,
+          -0.7071068
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "tower_3_signs_yellow",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_sign_yellow",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.5841,
+          0.3813,
+          0.0612,
+          1.0
+        ]
       },
       "transform": {
         "position": [
@@ -14959,9 +15436,9 @@
         ]
       },
       "half_extents": [
-        0.8033,
+        0.8,
         1.0,
-        0.2641
+        0.1
       ],
       "material": {
         "surface": "wood",
