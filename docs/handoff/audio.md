@@ -724,14 +724,15 @@ desc) и затем второй `rt_audio_apply_desc()` — двойной desc
 - Осталось: ручное прослушивание/калибровка T-260 (при необходимости скорректировать
   HPF/пороги по §15.6); полный `ctest -LE slow` и CI на `main` после слияния волны.
 
-## 11. T-264: слышимый armed idle на всех 5 пресетах (2027-01-02)
+## 11. T-264: слышимый armed idle на 5 исходных пресетах (2027-01-02; tinywhoop 75 мм — T-007-frames-fix, не входил)
 
 **Ветка:** `task/T-264-audio-idle` (worktree `C:\Temp\fpv-wt-T-264-audio-idle`, база `main` `9c50922`).
 **Зона:** `src/audio/as_voice.c`, `src/app/app_audio_output.c`, `tests/unit/test_audio_layers.c`,
 `tests/unit/test_app_audio_output.c`, этот файл, `audio_postfx.md`, `docs/perf/audio.md`.
 `include/mt_api/audio_synth.h`, UI/настройки, события/удары/ветер, HPF-коэффициенты T-263 не менялись.
 
-**Диагностика (BF SITL, throttle=1000, AUX1 ARM, 8 кГц, 2 с idle после калибровки):** все 5 пресетов
+**Диагностика (BF SITL, throttle=1000, AUX1 ARM, 8 кГц, 2 с idle после калибровки):** все 5 исходных пресетов
+(3", 5F, 5R, 7LR, 7R; 6-й пресет — tinywhoop 75 мм — добавлен T-007-frames-fix позже и в замер T-264 не входил)
 армятся с `dshot=143`, `motor_cmd_applied≈0.05284`; реальные механические обороты и BPF (3·rpm/60):
 
 | Пресет | idle RPM | BPF, Гц | HPF@BPF (Medium 180), дБ | gate baseline → T-264 | RMS baseline → T-264 (Medium), дБ | Δ к 3" |
@@ -759,7 +760,7 @@ Desktop `app_audio_output.c` теперь передаёт реальный `rpm
 обороты (`cmd>0.12`) идут по неизменённому T-263-пути; низкие обороты ниже 0.85·idle и 0 об/мин тихи;
 события/удары/ветер и impact-моды не затронуты.
 
-**Тесты/проверки:** `test_t264_armed_idle` в `test_audio_layers.c` — все 5 пресетов: `gate>0.05`,
+**Тесты/проверки:** `test_t264_armed_idle` в `test_audio_layers.c` — 5 исходных пресетов (T-264; tinywhoop 75 мм в тест не входит, всего поставляемых пресетов — 6): `gate>0.05`,
 `RMS>5e-4`, `E150_4k > 4·E20_120`, уровень ±3 дБ от 3" (факт −1.65…+0.62), 0/дизарм и 0.7·idle тихи,
 бит-в-бит детерминизм; T-263 HPF/gate-тесты не менялись и проходят. `test_audio_layers` OK (580 checks),
 `test_app_audio_output` OK (223 checks, ожидание `rpm_max` обновлено с 0 на 30870 fallback). WASM-сборка
@@ -863,8 +864,9 @@ CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прос
 ### 12.5 Число лопастей и низкий газ (PO п.5)
 
 - **Проверка тракта:** `f_bp = B·rpm/60` (`fbp = blades·fm`), `rpm` в `cp_state`/`as_telemetry` — механические
-  об/мин (`core_physics.h`), `blades` из `presets/drone_*.json` (все 5 пресетов, включая оба 7" (7x3.5x3 и
-  7x4x3) — **B=3**), `app_audio_output`/`app_web_audio` передают `blades[i]` и `rpm_max` без сдвигов индексов;
+  об/мин (`core_physics.h`), `blades` из `presets/drone_*.json` (на момент T-266 — 5 пресетов, включая оба 7" (7x3.5x3 и
+  7x4x3) — **B=3**; после T-007-frames-fix добавлен tinywhoop 75 мм с 3 лопастями — всего 6 пресетов),
+  `app_audio_output`/`app_web_audio` передают `blades[i]` и `rpm_max` без сдвигов индексов;
   `pole_pairs` используется только для `f_e = pp·f_m` (моторный слой, не BPF). 5" idle 2222 об/мин, B=3 =>
   f_bp=111.1 Гц — корректно.
 - **Низкий газ/реализм:** прежняя «слишком высокая» окраска возникала из-за фиксированно яркого saw без

@@ -6,8 +6,13 @@
 > `MT_SIM_FC_HOVER_THROTTLE_US=1242`, таймлайн ARM 5200 / газ 5800, `FC_GYRO_ICM42688P` +
 > `FC_IMU_INTERNAL` — T-134), калибровка HID по устройствам с блокировкой
 > неоткалиброванного пульта (T-144), HID hot plug и безопасное состояние (T-145).
-> Golden/fixture в T-135 не перегенерировались (`hover_fc` `0x3aa251d1f7b2bc05`,
-> `hover_bf` `0x1de1f2f6b52d129d`; см. `docs/handoff/fc_sitl.md`, раздел T-135).
+> Golden/fixture в T-135 не перегенерировались (историческое: `hover_fc` `0x3aa251d1f7b2bc05`,
+> `hover_bf` `0x1de1f2f6b52d129d`; см. `docs/handoff/fc_sitl.md`, раздел T-135). Актуально на
+> 2027-01-02 (T-002-frames-fix, `b574b8c`, расширение `pt_hash`): `hover_bf`
+> `0x3df5f957218af683`, `hover` `0x00ffe912330d844a`, `step` `0x6f96984e072492db`,
+> `free_fall` `0xe2330cbc2a017189`, `terminal` `0xc6e0a7c0b32784c1`, `crash`
+> `0x5797a9ca043029c2`; `hover_fc` и cleanroom удалены T-213 (`0c85522`, ADR-045); 6 пресетов
+> (включая tinywhoop 75 мм — T-007-frames-fix).
 > `docs/STATUS.md` и `docs/ORCHESTRATOR_LOG.md` обновляет оркестратор.
 
 **Состояние (T-076, историческое):** `mt_app` интегрирует `ui_layer` v2 (`src/ui`) и

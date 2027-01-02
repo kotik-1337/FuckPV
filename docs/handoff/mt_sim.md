@@ -1,20 +1,27 @@
 # handoff: mt_sim / .mtreplay (Stage 1–2)
 
 
-> **Актуальное состояние (T-135, 2026-12-22):** нижние разделы — исторические срезы
-> T-004/T-010/T-014/T-066/T-092/T-126/T-134; актуальные дефолты и эталоны — в разделе
-> **T-134** и **T-135** в конце файла. Единый конфиг сценариев `hover_fc`/`hover_bf`:
+> **Актуальное состояние (актуализировано 2027-01-02 по `main`; база — T-135):**
+> нижние разделы — исторические срезы T-004/T-010/T-014/T-066/T-092/T-126/T-134/T-135;
+> актуальные дефолты — T-134/T-135, актуальные эталоны — по файлам golden/replays после
+> перегенерации **`b574b8c`** (T-002-frames-fix, 2027-01-02, расширение `pt_hash`, причина —
+> A-008 AUDIT-001-frames-fix): `hover` `0x00ffe912330d844a` (801 хеш), `step`
+> `0x6f96984e072492db` (321), `hover_bf` `0x3df5f957218af683` (4801), `free_fall`
+> `0xe2330cbc2a017189` (81), `terminal` `0xc6e0a7c0b32784c1` (961), `crash`
+> `0x5797a9ca043029c2` (121). Сценарий `hover_fc` и его golden/replay удалены в T-213
+> (`0c85522`, cleanroom удалён; ADR-045: Betaflight 4.5.1 — единственный backend), поэтому
+> в `tests/determinism/golden/` и `tests/replays/` — 6 сценариев
+> (free_fall/hover/step/terminal/crash/hover_bf). Единый конфиг `hover_bf`:
 > `mt_sim_fc_default_config` (High 8k/8k, `FC_GYRO_ICM42688P` + `FC_IMU_INTERNAL`,
 > CRSF 250 Гц/16, `tune=0`, T-134), газ `MT_SIM_FC_HOVER_THROTTLE_US=1242`, таймлайн
-> `MT_SIM_FC_SCEN_ARM_TICKS=5200` / `_THROTTLE_TICKS=5800`. Актуальные финальные хеши:
-> `hover` `0x195ddfcff020b547`, `step` `0xd4bd77b9bbf625f1`, `hover_fc`
-> `0x3aa251d1f7b2bc05`, `hover_bf` `0x1de1f2f6b52d129d`, `free_fall`
-> `0x467187f2a9315499`, `terminal` `0x827490f4ed74694c`, `crash` `0x5e795a66d27d90e8`;
-> fixture `tests/fixtures/bf_configurator_e2e_transcript.hex` (LF SHA-256
-> `67073ac319d098adc90445bca75f48507c38881522abe776fa30dc7df5009254`). В T-135 сверка
-> показала, что перегенерация golden/replays/fixture не требуется.
+> `MT_SIM_FC_SCEN_ARM_TICKS=5200` / `_THROTTLE_TICKS=5800`. Fixture
+> `tests/fixtures/bf_configurator_e2e_transcript.hex` — LF SHA-256
+> `4c81f8f730482e52b97434a4ac60f5a6310c51e897978e888a10745c9b1eefae` (T-002-pid-fix,
+> `5b2744c`). Старые значения (`hover_fc` `0x3aa251d1f7b2bc05`, `hover_bf`
+> `0x1de1f2f6b52d129d` и др.) — исторические (T-135/T-146/T-134); сводка и SHA-256 —
+> `docs/perf/core_powertrain.md` §T-002-frames-fix.
 
-**Состояние (историческое, T-004/T-010/T-014; актуальное — выше и разделы T-134/T-135):**
+**Состояние (историческое, T-004/T-010/T-014; актуальное — в шапке выше, 2027-01-02):**
 - `src/app/mt_replay.c/.h` — `.mtreplay` v2 writer/reader (заголовок 96 Б, сэмплы 48 Б Q15,
   hash-манифест, трейлер 16 Б, CRC-32C заголовка/файла, чтение v1); формат не изменялся.
 - `src/app/mt_sim_main.c` — CLI `--headless --replay <f> [--ticks N] [--hash-every K] [--out file]
@@ -61,16 +68,17 @@
   `-DMT_FC_BACKEND=stub` собирается и проходит 18/18 (T-010; ранее 15/15). Сценарий `hover_fc`
   `MT_FC_BACKEND=betaflight` (`MT_FC_BACKEND_BETAFLIGHT=1`).
 - **Артефакты (историческое, T-010 после изменения `fc_state_hash`; актуальные значения —
-  раздел T-134/T-135 в конце):**
+  шапка файла (2027-01-02) и `docs/perf/core_powertrain.md` §T-002-frames-fix):**
   `tests/replays/hover_fc.mtreplay` (38 528 Б, манифест 4801 хеш),
   `tests/determinism/golden/hover_fc.hashes` (4801 строка, meta
   scenario=hover_fc/hash_every=100/ticks=480000, platform=windows-gcc-local),
   финальный хеш **`0x84808355567409fc`** (до T-010 был `0x9b70b5bed256498a`); SHA-256 реплея
   **`9ba31a19517627a13cb8dcd69516b63950fcf8e9d9bc4a183d88ffe0be7ff658`** (был `12ac0122…`);
   повторная генерация/прогон бит-в-бит совпадают. Сгенерированы после T-006/ADR-024 и
-  с betaflight-бэкендом); физические метрики полёта не изменились. *Актуально (T-134):
+  с betaflight-бэкендом); физические метрики полёта не изменились. *Историческое (T-134/T-135):
   `hover_fc` `0x3aa251d1f7b2bc05`, replay SHA-256 `B5F87A34…E41C`, hashes `1320c31e…e04`
   (LF); `hover_bf` `0x1de1f2f6b52d129d`, replay `22ee2aa1…5d4c`, hashes `976220e1…1f8`.*
+  *Актуальные эталоны на 2027-01-02 — в шапке файла (`hover_bf` `0x3df5f957218af683` и др.).*
 - `src/app/mt_default_desc.c/.h`, `mt_preset.c/.h` — без изменений в T-004 (взяты из main
   после T-006); сценарий `hover_fc` использует тот же пресет (default 5" или
   `--preset`/`--preset-name`).
@@ -281,6 +289,9 @@ replay-прогона байт-идентичны; `run_determinism.py --scenari
   `prop_radius_m == prop[i].diameter_m/2` (отн. 0.1 %), `arm_len_m ≈ |arm_pos_m[i]|`
   (отн. 0.1 % + 1e-5 м), `motor_count == 4`/длины массивов, невырожденность геометрии и
   соответствие `motor_order` «FR,RL,FL,RR». Ошибка — `MT_ERR_CONFIG` с текстом `cross: ...`.
-  Все 5 пресетов `presets/drone_*.json` проходят; негативные тесты — `tests/unit/test_presets.c`
-  (269 проверок, 0 fail). `cp_validate` не менялся по A-007 (легаси `mt_default_desc` несогласован,
-  A-014); A-013 (`cp_validate`: единый dt 1/8000) — в `docs/handoff/core_physics.md`.
+  Все 6 поставляемых пресетов `presets/drone_*.json` проходят (на момент T-003-frames-fix
+  было 5; 6-й, `drone_tinywhoop_75.json`, добавлен T-007-frames-fix; актуально
+  `test_presets` 517/0 — `ALL_PRESETS[6]` в `tests/unit/test_presets.c`); негативные тесты —
+  `tests/unit/test_presets.c` (на момент T-003 — 269 проверок, 0 fail). `cp_validate` не менялся
+  по A-007 (легаси `mt_default_desc` несогласован, A-014); A-013 (`cp_validate`: единый dt
+  1/8000) — в `docs/handoff/core_physics.md`.

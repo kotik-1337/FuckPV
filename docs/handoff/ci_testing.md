@@ -598,7 +598,9 @@ git submodule update` и тот же SHA после клона. Во всех п
 (встроенный HIDAPI), потоки/мьютексы/атомики (`SDL_CreateThread`, `SDL_Mutex`, `SDL_AtomicInt`),
 таймер (`SDL_GetTicks*`, `SDL_Delay`); вызовов Audio/GPU/Render/Camera/Haptic/Dialog/Power/Sensor/
 Tray нет. `SDL_HIDAPI=ON`, `SDL_HIDAPI_LIBUSB=OFF`, `SDL_VIDEO/JOYSTICK/EVENTS` сохранены.
-Важно: для будущего `platform_audio`/`audio_synth` (post-MVP) `SDL_AUDIO` нужно вернуть в `ON`.
+Важно (историческое на момент T-110): для будущего `platform_audio`/`audio_synth` (тогда post-MVP) `SDL_AUDIO` нужно было вернуть в `ON`.
+
+**Актуализировано 2027-01-02 (T-272):** звук вошёл в MVP (ADR-048/049/050, волна T-254…T-266): `audio_synth` реализован (`src/audio/`, 13 модулей; `include/mt_api/audio_synth.h` v1.3), desktop-сборка с SDL3 включает `SDL_AUDIO=ON` (`CMakeLists.txt:201`), web-рантайм SDL3 не собирает. `check_deps --root . --modules modules.json` → OK (13 модулей); единственный WARN — `platform_fs` (`src/platform/fs` не найден), `audio_synth` в графе есть. Audio-тесты зарегистрированы в ctest (`audio_synth_unit`, `audio_layers_unit`, `audio_post_unit`, `app_audio_unit`, `app_audio_output_unit`, `web_audio_unit`, `web_audio_js_test` — `CMakeLists.txt:1376,1389,1408,1499,1518,2077,2086`) и входят в общие прогоны job'ов (`linux-x64`, `wasm-node`, `betaflight-desktop`, `betaflight-windows`).
 
 `--parallel 8`, SDL3 submodule 4efb4a0):**
 
