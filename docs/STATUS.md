@@ -1979,6 +1979,14 @@ gh авторизован как `kotik-1337`, scopes: `gist`, `read:org`, `repo
 - **п.2:** до tinywhoop приняты ADR-001-frames-fix и модель дукт (T-006, PR #317: `duct_thrust_gain`, `duct_ref_speed_m_s`, `duct_drag_area_m2[3]`, `duct_momentum_drag_k`; CB 0x0210/CP 0x0120); создан пресет tinywhoop 75 мм ФГДР (≤50 г, цель ~40 г, 1S 550 LiHV 4.35 В, 65–75 мм, защиты через `duct_*`, 25 мВт) + control-профиль + интеграция (T-007, PR #322).
 - **Приёмка:** merged frames-fix `217cb1b`: полный default ctest 104/104 PASS (1 штатный skip), slow 3/3 PASS (T-009/T-008/T-005); golden/реплеи не изменены (кроме T-002 по ADR-040); гейты check_* OK; ветка запушена в `origin` и `gitverse`. `main` не изменялся — слияние `frames-fix` в `main` и финальный CI-прогон на `main` — за оркестратором main.
 
+### Сборка `frames-fix` (HEAD `9ce29fa`)
+
+- `C:\Users\Kot\Documents\MultiTool\FuckPV\output\build\270102-143932-frames-fix` (+ `BUILD_INFO.txt`): всего 385 файлов / 61 450 545 Б.
+  - `windows-x64` (166 файлов, 15 497 078 Б): `mt_app.exe` SHA-256 `D600F6913EF76260F6D7A04CC08724D8EC0B569FE54857834EA04A835D514AAC`, `mt_sim.exe` `3219BA134EA9DDCF6795AF2ECF5368C228523C84FF6E5C6FEE522A83D4FD017F`;
+  - `windows-x86` (166 файлов, 15 296 374 Б): `mt_app.exe` `91D460AA227ECDF86663058AA4D9689549EFB5EA5D5535DEC920893A04607548`, `mt_sim.exe` `D07028D35AFE6A0CE6978C8953BD275BA7FE3E25BE542733BD6199E1580F1F02`;
+  - `wasm-release/web-bundle` (52 файла, 30 652 327 Б; `check_web_bundle` OK).
+- `mt_app.exe --version` (обе Windows-сборки) = `app=0.1.0 commit=9ce29fa697f41a9aaa93b7348a4965a393e1495a`, `--help` exit 0; в пакетах 6 пресетов дронов/6 control-профилей (включая tinywhoop 75 мм, AUW 0.039 кг); целевые ctest: x64 4/4, x86 4/4, WASM 5/5 PASS; гейты OK (`check_deps` 13, `check_flags` 144/143, `check_symbols` 10 библ./155 324, `check_mojibake` 1097, `git diff --check`). Полный default/slow ctest на артефактах не запускался (подтверждены на merged дереве); Linux/Linux ARM64 на Windows-хосте не собирались; браузерный web-e2e и WASM `check_symbols` — не запускались (`wasm-objdump` отсутствует).
+
 ### Регламенты ФГДР (веб-ресёрч, 2027-01-02)
 
 Действующая редакция — приказ Минспорта России от 28.10.2024 № 1063 в ред. приказа от 22.07.2025 № 581 (п. 5.12.5, Таблица № 10; подтверждено Положением на 2026 год от 20.02.2026):
