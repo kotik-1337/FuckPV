@@ -1844,6 +1844,9 @@ static int rt_build_scene(void) {
     desc = desc_sp;
     g_rt.desc = desc;
     mt_sim_fc_default_config(&desc, desc.master_seed, &fcfg);
+    /* T-003-esc_simulation_bluejay: bidir DShot telemetry + RPM filter в web. */
+    fcfg.enable_dshot_telemetry = 1u;
+    fcfg.enable_rpm_filter = 1u;
     fcfg.osd.mode = (uint8_t)FC_OSD_MODE_MAX7456;
     fcfg.osd.cols = (uint8_t)FC_OSD_COLS;
     fcfg.osd.rows = (uint8_t)FC_OSD_ROWS;

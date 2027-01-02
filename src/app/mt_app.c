@@ -3035,6 +3035,10 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
         desc = desc_sp;
     }
     mt_sim_fc_default_config(&desc, desc.master_seed, &fcfg);
+    /* T-003-esc_simulation_bluejay: bidir DShot telemetry + RPM filter включены
+     * по умолчанию в игровом FC (RPM/Err/Temp в Betaflight Configurator, MSP 139). */
+    fcfg.enable_dshot_telemetry = 1u;
+    fcfg.enable_rpm_filter = 1u;
     /* T-134/T-191: приложение не обходит parity-профиль ADR-040 и не обнуляет
      * tune поверх адаптера: per-class профиль 3"/5"/7" выбирается по пресету
      * (канонический board.craft_name из mt_sim_fc_default_config) и одинаково
@@ -7557,6 +7561,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                "spawn_y=%.4f pos_x=%.4f pos_y=%.4f pos_z=%.4f vel_y=%.4f flight_starts=%u "
                "respawns=%u crashes=%u nan=%u "
                "fc_gyro_model=%u fc_imu_mode=%u fc_loop_hz=%u fc_tune_zero=%u "
+               "fc_dshot_telemetry=%u fc_rpm_filter=%u fc_pole_pairs=%u "
                "rc_roll_us=%u rc_pitch_us=%u rc_yaw_us=%u demo_sticks=%d ",
                mode, mt_app_window_mode_name(ctx->opt.window_mode), ctx->opt.internal_scale_pct,
                visibility_mode_name(ctx->opt.visibility_mode),
@@ -7581,6 +7586,8 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                (unsigned)ctx->respawn_count, (unsigned)ctx->crash_count,
                (unsigned)ctx->sim.nan_count, (unsigned)ctx->fcfg.gyro_model,
                (unsigned)ctx->fcfg.imu_mode, (unsigned)ctx->fcfg.loop_rate_hz, (unsigned)tune_zero,
+               (unsigned)ctx->fcfg.enable_dshot_telemetry, (unsigned)ctx->fcfg.enable_rpm_filter,
+               (unsigned)ctx->fcfg.board.motor_pole_pairs,
                (unsigned)ctx->sim.rc.rc_us[0], (unsigned)ctx->sim.rc.rc_us[1],
                (unsigned)ctx->sim.rc.rc_us[3], ctx->opt.demo_sticks);
     }
