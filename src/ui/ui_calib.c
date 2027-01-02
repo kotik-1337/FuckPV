@@ -536,6 +536,10 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
     int changed = 0;
     if (!ctx || !st || dir == 0)
         return;
+    if (ctx->esc_editor) {
+        ui_esc_editor_step(ctx, st, row, dir, tick);
+        return;
+    }
     if (ctx->audio_screen) {
         ui_audio_step(ctx, st, row, dir, tick);
         return;
@@ -806,18 +810,19 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
             ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1302u, (uint32_t)vals[idx], tick);
             return;
         }
-        if (row == 9 || row == 10) {
-            /* T-159: FOV (60..150°) / угол подъёма (0..60°), независимые поля. */
-            int v = (row == 9) ? (int)ctx->gfx.camera_fov_deg : (int)ctx->gfx.camera_tilt_deg;
+        if (row == 10 || row == 11) {
+            /* T-159: FOV (60..150°) / угол подъёма (0..60°), независимые поля;
+             * T-005: строки сдвинуты на +1 после «ESC (Bluejay)» (строка 9). */
+            int v = (row == 10) ? (int)ctx->gfx.camera_fov_deg : (int)ctx->gfx.camera_tilt_deg;
             int step = dir > 0 ? (int)UI_GFX_CAM_FOV_STEP : -(int)UI_GFX_CAM_FOV_STEP;
-            int lo = (row == 9) ? (int)UI_GFX_CAM_FOV_MIN : (int)UI_GFX_CAM_TILT_MIN;
-            int hi = (row == 9) ? (int)UI_GFX_CAM_FOV_MAX : (int)UI_GFX_CAM_TILT_MAX;
+            int lo = (row == 10) ? (int)UI_GFX_CAM_FOV_MIN : (int)UI_GFX_CAM_TILT_MIN;
+            int hi = (row == 10) ? (int)UI_GFX_CAM_FOV_MAX : (int)UI_GFX_CAM_TILT_MAX;
             v += step;
             if (v < lo)
                 v = lo;
             if (v > hi)
                 v = hi;
-            if (row == 9)
+            if (row == 10)
                 ctx->gfx.camera_fov_deg = (uint8_t)v;
             else
                 ctx->gfx.camera_tilt_deg = (uint8_t)v;
@@ -830,7 +835,7 @@ void ui_settings_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, m
                           tick);
             return;
         }
-        if (row == 11) {
+        if (row == 12) {
             /* T-186: «VTX SNR (дБ)» — постоянный SNR видеотракта, ±1 дБ,
              * диапазон -10..60, дефолт 40 (MT_VL_SNR_FIXED_*). */
             int v = (int)ctx->vtx_snr_db + (dir > 0 ? (int)UI_VTX_SNR_STEP : -(int)UI_VTX_SNR_STEP);
@@ -884,6 +889,10 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
     char tmp[8];
     if (!ctx || !st)
         return;
+    if (ctx->esc_editor) {
+        ui_esc_editor_activate(ctx, st, row, tick);
+        return;
+    }
     if (ctx->audio_screen) {
         ui_audio_activate(ctx, st, row, tick);
         return;
@@ -981,6 +990,13 @@ void ui_settings_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tic
             ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1308u, ctx->bf_bridge_running ? 1u : 0u,
                           tick);
             st->state_rev++;
+            return;
+        }
+        if (st->tab == 3 && row == 9) {
+            /* T-005: «ESC (Bluejay)» → приватный редактор 4 ESC (событие 0x1309
+             * ловит mt_app для лога; публичный контракт ui_layer.h не меняется). */
+            ui_emit_event(ctx, UI_EVT_VALUE_CHANGED, 0x1309u, 0u, tick);
+            ui_esc_editor_open(ctx, st, tick);
             return;
         }
         return;

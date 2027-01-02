@@ -324,6 +324,25 @@ struct ui_ctx {
     mt_tick_t bf_bridge_notice_until;
     uint32_t bf_bridge_state_rev;
 
+    /* T-005: ESC Bluejay bridge and editor state (UI-local; not in ui_state_hash). */
+    uint8_t esc_bridge_available;
+    uint8_t esc_bridge_running;
+    uint8_t esc_bridge_error;  /* UI_ESC_ERR_* */
+    uint8_t esc_bridge_notice; /* ui_esc_notice */
+    uint16_t esc_bridge_port;
+    mt_tick_t esc_bridge_notice_until;
+    uint32_t esc_bridge_state_rev;
+    uint8_t esc_editor;
+    uint16_t esc_return_focus;
+    uint8_t esc_motor; /* 0 = all, 1..4 = ESC index+1 */
+    uint8_t esc_confirm_reset;
+    uint8_t esc_dirty, esc_corrupt, esc_saved, esc_loaded, esc_active, esc_disabled;
+    uint32_t esc_saves;
+    uint32_t esc_fields[UI_ESC_FIELD_COUNT];
+    uint8_t esc_melody_len;
+    uint8_t esc_melody_on;
+    uint8_t esc_melody[UI_ESC_MELODY_MAX];
+
     /* T-114: полные графические настройки/пресет/Custom (UI-local; зеркало
      * settings_graphics.json через ui_gfx_get/set). */
     ui_gfx_settings gfx;
@@ -495,6 +514,19 @@ void ui_audio_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row
                       size_t cap, ui_row_meta *meta);
 void ui_audio_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
 void ui_audio_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
+
+/* T-005: подэкран «ESC (Bluejay)» (SETTINGS tab 3, строка 9). 24 строки:
+ * 0 выбор ESC (Все/1–4), 1 TCP-мост 4-way, 2 сохранить, 3 сброс к дефолтам
+ * v0.21 (двухшаговое подтверждение), 4..23 — поля Bluejay v0.21. */
+void ui_esc_init(struct ui_ctx *ctx);
+int ui_esc_editor_active(const struct ui_ctx *ctx);
+void ui_esc_editor_open(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+void ui_esc_editor_close(struct ui_ctx *ctx, ui_state *st, mt_tick_t tick);
+const char *ui_esc_row_title_key(uint16_t row);
+void ui_esc_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row, char *buf,
+                    size_t cap, ui_row_meta *meta);
+void ui_esc_editor_step(struct ui_ctx *ctx, ui_state *st, uint16_t row, int dir, mt_tick_t tick);
+void ui_esc_editor_activate(struct ui_ctx *ctx, ui_state *st, uint16_t row, mt_tick_t tick);
 
 /* T-240/T-242: экран «Постобработка» (подэкран настроек графики) — 21 строка:
  * 0 master [x/17]; 1 проход оптика [x/3], 2..5 линзовая виньетка/CA/motion

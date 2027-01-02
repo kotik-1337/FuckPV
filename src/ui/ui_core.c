@@ -317,8 +317,9 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
     case UI_SCREEN_SETTINGS: {
         /* T-176: UI 7 строк (HUD в полёте), GFX 14 строк (HUD перенесён).
          * T-186: DRONE/VTX 12 строк (добавлена «VTX SNR (дБ)», строка 11).
-         * T-252: UI 8 строк (добавлен «Прицел», строка 7). */
-        static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 12u, 2u, 7u};
+         * T-252: UI 8 строк (добавлен «Прицел», строка 7).
+         * T-005: DRONE/VTX 13 строк (строка 9 «ESC (Bluejay)», SNR → строка 12). */
+        static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 13u, 2u, 7u};
         return (tab < UI_MAX_TABS) ? rows[tab] : rows[0];
     }
     case UI_SCREEN_CALIBRATION:
@@ -331,7 +332,7 @@ uint16_t ui_focus_count_for(const struct ui_ctx *ctx, ui_screen s, uint8_t tab) 
 }
 
 int ui_settings_row_count(int tab) {
-    static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 12u, 2u, 7u};
+    static const uint8_t rows[UI_MAX_TABS] = {8u, 14u, 19u, 13u, 2u, 7u};
     if (tab < 0 || tab >= (int)UI_MAX_TABS)
         return rows[0];
     return rows[tab];
@@ -413,6 +414,10 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         /* T-255: подэкран «Звук» — 8 строк (ADR-048 §5). */
         fc = UI_AUDIO_ROW_COUNT;
     }
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->esc_editor) {
+        /* T-005: подэкран «ESC (Bluejay)» — 24 строки, окно 9 со скроллом. */
+        fc = UI_ESC_ROW_COUNT;
+    }
     st->focus_count = fc;
     if (fc == 0u)
         st->focus = 0u;
@@ -425,6 +430,8 @@ void ui_state_sync_meta(const struct ui_ctx *ctx, ui_state *st) {
         vr = UI_CTRL_VISIBLE_ROWS;
     if (st->screen == UI_SCREEN_SETTINGS && ctx->audio_screen)
         vr = UI_AUDIO_VISIBLE_ROWS;
+    if (st->screen == UI_SCREEN_SETTINGS && ctx->esc_editor)
+        vr = UI_ESC_VISIBLE_ROWS;
     if (vr < 2u)
         vr = 2u;
     if (vr > UI_MAX_ROWS)
@@ -917,6 +924,7 @@ ui_ctx *ui_create(const ui_config *cfg, const mt_alloc *alloc) {
     ctx->audio_screen = 0u;
     ctx->audio_return_focus = 3u;
     ui_gfx_defaults(&ctx->gfx);
+    ui_esc_init(ctx); /* T-005: дефолты Bluejay v0.21 для редактора ESC */
     ctx->camera_fov_deg = (uint8_t)UI_GFX_CAM_FOV_DEFAULT;
     ctx->camera_tilt_deg = (uint8_t)UI_GFX_CAM_TILT_DEFAULT;
     ctx->gfx_gpu_tier = UI_GPU_TIER_UNKNOWN;

@@ -4417,6 +4417,185 @@ static void test_t102_bf_bridge_ui(void) {
 }
 
 /* T-100 (HR-002-8j1): привязка по фронту меньшее->большее, порог ~15%. */
+/* T-005: ESC Bluejay — строка 9 на вкладке «Дрон/VTX», приватный редактор
+ * 4 ESC (выбор ESC, поля, сохранение/сброс, мост 4-way), события 0x1309/0x1320+
+ * и независимость ui_state_hash от приватного состояния моста/редактора. */
+static void test_t005_esc_ui(void) {
+    ui_state st;
+    ui_ctx *ctx;
+    ui_frame_in fi;
+    ui_input_frame inp;
+    ui_event ev[64];
+    uint32_t n;
+    uint64_t h0;
+    mt_tick_t t = 100;
+    int i;
+    reset_stubs();
+    ctx = new_ctx_with_defaults(&st);
+    tap_key(ctx, &st, UI_KEY_DOWN, t);
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t + 5);
+    t += 10;
+    for (i = 0; i < 3; i++) {
+        tap_key(ctx, &st, UI_KEY_TAB_NEXT, t);
+        t += 10;
+    }
+    CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 3u, "T-005: DRONE/VTX tab");
+    CHECK(ui_settings_row_count(3) == 13, "T-005: DRONE tab has 13 rows");
+    CHECK(st.focus_count == 13u, "T-005: focus_count 13");
+    for (i = 0; i < 9; i++) {
+        tap_key(ctx, &st, UI_KEY_DOWN, t);
+        t += 5;
+    }
+    CHECK(st.focus == 9u, "T-005: ESC (Bluejay) row 9 focused");
+    (void)poll_events(ctx, ev, 64);
+    st.pending_request = 0u;
+
+    /* Приватное состояние не входит в ui_state_hash. */
+    h0 = ui_state_hash(&st);
+    ui_esc_bridge_set_state(ctx, 1u, 0u, UI_ESC_ERR_NONE, 5762u, UI_ESC_NOTICE_NONE);
+    ui_esc_settings_set_state(ctx, 1u, 0u, 0u, 1u, 1u, 0u, 2u, NULL, 27u, 1u);
+    CHECK(ui_state_hash(&st) == h0, "T-005: ESC state not in ui_state_hash");
+    ui_esc_settings_set_state(ctx, 0u, 1u, 0u, 0u, 0u, 0u, 0u, NULL, 27u, 1u);
+
+    make_input(&inp, t);
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-005: build DRONE");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-005: emit DRONE");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "ESC (Bluejay)") != NULL, "T-005: row 9 title");
+    CHECK(strstr(g_dl.text_buf, "НАСТРОИТЬ") != NULL, "T-005: configure action");
+    CHECK(strstr(g_dl.text_buf, "127.0.0.1:5762") != NULL, "T-005: status port 5762");
+    CHECK(strstr(g_dl.text_buf, "ESC BLUEJAY") != NULL, "T-005: status title");
+
+    /* CONFIRM на строке 9 → событие 0x1309 и открытие редактора. */
+    ui_esc_bridge_set_state(ctx, 1u, 0u, UI_ESC_ERR_NONE, 5762u, UI_ESC_NOTICE_STARTED);
+    ui_esc_settings_set_state(ctx, 0u, 0u, 0u, 0u, 0u, 0u, 0u, NULL, 27u, 1u);
+    (void)poll_events(ctx, ev, 64);
+    st.pending_request = 0u;
+    tap_key(ctx, &st, UI_KEY_CONFIRM, t + 2);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1309u), "T-005: row 9 emits 0x1309");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_OPEN),
+          "T-005: editor open event");
+    CHECK(ui_esc_editor_active(ctx), "T-005: editor active");
+    CHECK(st.focus == 0u && st.focus_count == UI_ESC_ROW_COUNT &&
+              st.visible_rows == UI_ESC_VISIBLE_ROWS,
+          "T-005: editor focus/meta");
+    CHECK(st.pending_request == 0u, "T-005: public contract untouched");
+    CHECK(st.screen == UI_SCREEN_SETTINGS, "T-005: stays on settings");
+
+    /* Экран редактора: заголовок, выбор ESC, кнопка моста, поля Bluejay. */
+    t += 5;
+    make_input(&inp, t);
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-005: build editor");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-005: emit editor");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "ESC BLUEJAY v0.21") != NULL, "T-005: editor title");
+    CHECK(strstr(g_dl.text_buf, "ВСЕ (1–4)") != NULL, "T-005: motor All");
+    CHECK(strstr(g_dl.text_buf, "ЗАПУСТИТЬ МОСТ") != NULL, "T-005: bridge start label");
+    CHECK(strstr(g_dl.text_buf, "Частота PWM") != NULL, "T-005: PWM field title");
+    CHECK(strstr(g_dl.text_buf, "48 kHz") != NULL, "T-005: PWM default 48 kHz");
+    CHECK(strstr(g_dl.text_buf, "esc-configurator.com") != NULL, "T-005: honest limit note");
+
+    /* Выбор ESC: RIGHT на строке 0 → ESC 1 · FR, событие MOTOR. */
+    (void)poll_events(ctx, ev, 64);
+    tap_key(ctx, &st, UI_KEY_RIGHT, t + 1);
+    n = poll_events(ctx, ev, 64);
+    CHECK(ui_esc_selected_motor(ctx) == 1u, "T-005: motor selected");
+    CHECK(events_contains_ab(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_MOTOR, 1u),
+          "T-005: motor event");
+
+    /* Поле PWM (строка 4): 48 → 96 → событие FIELD_BASE+0. */
+    ui_esc_editor_step(ctx, &st, 4u, 1, t + 2);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains_ab(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_FIELD_BASE + 0u, 96u),
+          "T-005: field PWM event 96");
+    /* Startup power min (строка 5): 21 → 22. */
+    ui_esc_editor_step(ctx, &st, 5u, 1, t + 3);
+    CHECK(ctx->esc_fields[1] == 22u, "T-005: startup_power_min edited");
+    /* Направление (строка 9) и температура (строка 13) клампятся. */
+    for (i = 0; i < 6; i++)
+        ui_esc_editor_step(ctx, &st, 9u, 1, t + 4);
+    CHECK(ctx->esc_fields[5] == 4u, "T-005: direction clamp 4");
+    for (i = 0; i < 10; i++)
+        ui_esc_editor_step(ctx, &st, 13u, 1, t + 4);
+    CHECK(ctx->esc_fields[9] == 7u, "T-005: temp protection clamp 7");
+    /* Мелодия (строка 21): toggle on/off → событие MELODY. */
+    (void)poll_events(ctx, ev, 64);
+    ui_esc_editor_step(ctx, &st, 21u, -1, t + 5);
+    n = poll_events(ctx, ev, 64);
+    CHECK(ctx->esc_melody_on == 0u, "T-005: melody off");
+    CHECK(events_contains_ab(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_MELODY, 0u),
+          "T-005: melody event");
+
+    /* Сброс (строка 3): двухшаговое подтверждение (сначала без события RESET). */
+    (void)poll_events(ctx, ev, 64);
+    ui_esc_editor_activate(ctx, &st, 3u, t + 6);
+    n = poll_events(ctx, ev, 64);
+    CHECK(!events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_RESET),
+          "T-005: reset needs confirm");
+    CHECK(ctx->esc_confirm_reset == 1u, "T-005: reset confirm armed");
+    ui_esc_editor_activate(ctx, &st, 3u, t + 7);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_RESET),
+          "T-005: reset event");
+
+    /* Сохранение (строка 2) и мост (строка 1). */
+    (void)poll_events(ctx, ev, 64);
+    ui_esc_editor_activate(ctx, &st, 2u, t + 8);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_SAVE), "T-005: save event");
+    ui_esc_editor_activate(ctx, &st, 1u, t + 9);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains_ab(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_BRIDGE_TOGGLE, 0u),
+          "T-005: bridge toggle event");
+    ui_esc_bridge_set_state(ctx, 1u, 1u, UI_ESC_ERR_NONE, 5762u, UI_ESC_NOTICE_STARTED);
+    ui_esc_editor_activate(ctx, &st, 1u, t + 10);
+    n = poll_events(ctx, ev, 64);
+    CHECK(events_contains_ab(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_BRIDGE_TOGGLE, 1u),
+          "T-005: bridge toggle event (stop)");
+
+    /* WASM/недоступно: строка моста disabled, события нет. */
+    ui_esc_bridge_set_state(ctx, 0u, 0u, UI_ESC_ERR_NONE, 5762u, UI_ESC_NOTICE_ERR_UNAVAILABLE);
+    (void)poll_events(ctx, ev, 64);
+    ui_esc_editor_activate(ctx, &st, 1u, t + 11);
+    n = poll_events(ctx, ev, 64);
+    CHECK(!events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_BRIDGE_TOGGLE),
+          "T-005: unavailable bridge emits no toggle");
+
+    /* Статус/уведомление и ошибка видны в UI. */
+    ui_esc_bridge_set_state(ctx, 0u, 0u, UI_ESC_ERR_NONE, 5762u, UI_ESC_NOTICE_ERR_UNAVAILABLE);
+    ui_esc_settings_set_state(ctx, 1u, 0u, 0u, 0u, 1u, 0u, 0u, NULL, 27u, 1u);
+    t += 5;
+    make_input(&inp, t);
+    (void)ui_update(ctx, &st, &inp);
+    make_frame(&fi, t, 1280, 720);
+    CHECK(ui_build(ctx, &st, &fi) == UI_OK, "T-005: build editor (unavailable)");
+    (void)rr_draw_list_begin(RR_PASS_UI);
+    CHECK(ui_emit(ctx, &g_dl) == UI_OK, "T-005: emit editor (unavailable)");
+    rr_draw_list_end(&g_dl);
+    CHECK(strstr(g_dl.text_buf, "НЕДОСТУПНО") != NULL, "T-005: bridge unavailable label");
+    CHECK(strstr(g_dl.text_buf, "ЕСТЬ ИЗМЕНЕНИЯ") != NULL, "T-005: dirty status");
+    CHECK(strstr(g_dl.text_buf, "НЕДОСТУПНО: TCP-МОСТ НЕДОСТУПЕН В WASM") != NULL,
+          "T-005: unavailable notice");
+
+    /* BACK закрывает редактор и возвращает фокус на строку 9. */
+    (void)poll_events(ctx, ev, 64);
+    tap_key(ctx, &st, UI_KEY_BACK, t + 2);
+    n = poll_events(ctx, ev, 64);
+    CHECK(!ui_esc_editor_active(ctx), "T-005: editor closed");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, UI_ESC_EVT_CLOSE), "T-005: close event");
+    CHECK(st.screen == UI_SCREEN_SETTINGS && st.tab == 3u, "T-005: back to DRONE tab");
+    CHECK(st.focus == 9u, "T-005: focus restored to row 9");
+    CHECK(ui_state_hash(&st) != 0u, "T-005: state hash sane");
+    ui_destroy(ctx);
+}
+
 static void test_t100_bindings_rise_algorithm(void) {
     ui_state st;
     ui_ctx *ctx;
@@ -5201,39 +5380,39 @@ static void test_t159_camera_fov_tilt(void) {
     CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_MAX && g.camera_tilt_deg == 0u,
           "T-159: clamp FOV high 150 / tilt low 0");
 
-    /* DRONE tab rows 9/10: FOV and tilt are editable with arrows. */
+    /* DRONE tab rows 10/11 (T-005: row 9 = «ESC (Bluejay)»): FOV and tilt. */
     ui_gfx_defaults(&g);
     ui_gfx_set(ctx, &g);
-    CHECK(strcmp(ui_settings_row_title_key(3, 9), "set.camera_fov") == 0 &&
-              strcmp(ui_settings_row_title_key(3, 10), "set.camera_tilt") == 0,
+    CHECK(strcmp(ui_settings_row_title_key(3, 10), "set.camera_fov") == 0 &&
+              strcmp(ui_settings_row_title_key(3, 11), "set.camera_tilt") == 0,
           "T-159: DRONE row titles FOV/tilt");
     ui_state_init(ctx, &st);
     (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
     st.tab = 3u;
     (void)ui_state_sync_meta(ctx, &st);
-    CHECK(st.focus_count == 12u, "T-186: DRONE tab 12 rows (VTX SNR added)");
-    ui_settings_row_get(ctx, &st, 3, 9, val, sizeof(val), &meta);
+    CHECK(st.focus_count == 13u, "T-186/T-005: DRONE tab 13 rows (ESC + VTX SNR)");
+    ui_settings_row_get(ctx, &st, 3, 10, val, sizeof(val), &meta);
     CHECK(strstr(val, "110") != NULL && strstr(val, "°") != NULL && meta.arrows != 0,
           "T-159: FOV row shows 110 deg");
-    ui_settings_row_get(ctx, &st, 3, 10, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
     CHECK(strstr(val, "30") != NULL && strstr(val, "°") != NULL && meta.arrows != 0,
           "T-159: tilt row shows 30 deg");
     (void)poll_events(ctx, ev, 64);
-    ui_settings_step(ctx, &st, 9, 1, 110);
+    ui_settings_step(ctx, &st, 10, 1, 110);
     ui_gfx_get(ctx, &g);
     CHECK(g.camera_fov_deg == 111u, "T-159: settings FOV +1 -> 111");
     n = poll_events(ctx, ev, 64);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x1309u), "T-159: FOV row event");
-    ui_settings_step(ctx, &st, 10, 1, 112);
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Au), "T-159: FOV row event");
+    ui_settings_step(ctx, &st, 11, 1, 112);
     ui_gfx_get(ctx, &g);
     CHECK(g.camera_tilt_deg == 31u, "T-159: settings tilt +1 -> 31");
     n = poll_events(ctx, ev, 64);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Au), "T-159: tilt row event");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Bu), "T-159: tilt row event");
     g.camera_fov_deg = UI_GFX_CAM_FOV_MIN;
     g.camera_tilt_deg = UI_GFX_CAM_TILT_MIN;
     ui_gfx_set(ctx, &g);
-    ui_settings_step(ctx, &st, 9, -1, 114);
-    ui_settings_step(ctx, &st, 10, -1, 116);
+    ui_settings_step(ctx, &st, 10, -1, 114);
+    ui_settings_step(ctx, &st, 11, -1, 116);
     ui_gfx_get(ctx, &g);
     CHECK(g.camera_fov_deg == UI_GFX_CAM_FOV_MIN && g.camera_tilt_deg == UI_GFX_CAM_TILT_MIN,
           "T-159: settings step clamps at min");
@@ -6708,54 +6887,54 @@ static void test_t186_vtx_snr_setting(void) {
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == -10, "T-186: VTX SNR set clamps low -10");
 
-    CHECK(ui_settings_row_count(3) == 12, "T-186: DRONE row_count 12");
-    CHECK(strcmp(ui_settings_row_title_key(3, 11), "set.vtx_snr") == 0,
-          "T-186: DRONE row 11 title key");
+    CHECK(ui_settings_row_count(3) == 13, "T-186/T-005: DRONE row_count 13");
+    CHECK(strcmp(ui_settings_row_title_key(3, 12), "set.vtx_snr") == 0,
+          "T-186: DRONE row 12 title key (T-005 shift)");
     ui_state_init(ctx, &st);
     (void)ui_go(ctx, &st, UI_SCREEN_SETTINGS, 100);
     st.tab = 3u;
     ui_state_sync_meta(ctx, &st);
-    CHECK(st.focus_count == 12u, "T-186: DRONE focus_count 12");
+    CHECK(st.focus_count == 13u, "T-186/T-005: DRONE focus_count 13");
     ui_vtx_defaults(&vx);
     ui_vtx_set(ctx, &vx);
-    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
+    ui_settings_row_get(ctx, &st, 3, 12, val, sizeof(val), &meta);
     CHECK(strstr(val, "40") != NULL && strstr(val, "дБ") != NULL && meta.arrows != 0 &&
               meta.disabled == 0 && meta.tip_key != NULL &&
               strcmp(meta.tip_key, "set.vtx_snr_tip") == 0,
-          "T-186: row 11 shows 40 дБ with arrows and tooltip");
+          "T-186: row 12 shows 40 дБ with arrows and tooltip");
     (void)ui_set_lang(ctx, &st, UI_LANG_EN);
-    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
-    CHECK(strstr(val, "40 dB") != NULL, "T-186: EN row 11 shows 40 dB");
+    ui_settings_row_get(ctx, &st, 3, 12, val, sizeof(val), &meta);
+    CHECK(strstr(val, "40 dB") != NULL, "T-186: EN row 12 shows 40 dB");
     (void)ui_set_lang(ctx, &st, UI_LANG_RU);
 
     (void)poll_events(ctx, ev, 64);
-    ui_settings_step(ctx, &st, 11, 1, 110);
+    ui_settings_step(ctx, &st, 12, 1, 110);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == 41, "T-186: step +1 -> 41 dB");
     n = poll_events(ctx, ev, 64);
-    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Bu), "T-186: row 11 event 0x130B");
+    CHECK(events_contains(ev, n, UI_EVT_VALUE_CHANGED, 0x130Cu), "T-186: row 12 event 0x130C");
     CHECK((st.flags & UI_STATE_FLAG_DIRTY) != 0u, "T-186: SNR edit marks dirty");
-    ui_settings_row_get(ctx, &st, 3, 11, val, sizeof(val), &meta);
-    CHECK(strstr(val, "41") != NULL, "T-186: row 11 shows 41 дБ");
-    ui_settings_step(ctx, &st, 11, -1, 112);
-    ui_settings_step(ctx, &st, 11, -1, 114);
+    ui_settings_row_get(ctx, &st, 3, 12, val, sizeof(val), &meta);
+    CHECK(strstr(val, "41") != NULL, "T-186: row 12 shows 41 дБ");
+    ui_settings_step(ctx, &st, 12, -1, 112);
+    ui_settings_step(ctx, &st, 12, -1, 114);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == 39, "T-186: step -1 twice -> 39 dB");
 
     vx.vtx_snr_db = 59;
     ui_vtx_set(ctx, &vx);
-    ui_settings_step(ctx, &st, 11, 1, 116);
+    ui_settings_step(ctx, &st, 12, 1, 116);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == 60, "T-186: step +1 clamps at 60 dB");
-    ui_settings_step(ctx, &st, 11, 1, 118);
+    ui_settings_step(ctx, &st, 12, 1, 118);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == 60, "T-186: clamp stays at 60 dB");
     vx.vtx_snr_db = -9;
     ui_vtx_set(ctx, &vx);
-    ui_settings_step(ctx, &st, 11, -1, 120);
+    ui_settings_step(ctx, &st, 12, -1, 120);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == -10, "T-186: step -1 clamps at -10 dB");
-    ui_settings_step(ctx, &st, 11, -1, 122);
+    ui_settings_step(ctx, &st, 12, -1, 122);
     ui_vtx_get(ctx, &vx);
     CHECK(vx.vtx_snr_db == -10, "T-186: clamp stays at -10 dB");
 
@@ -7636,6 +7815,7 @@ int main(void) {
     test_navigation_and_modals();
     test_t097_ui_layout_interaction();
     test_t102_bf_bridge_ui();
+    test_t005_esc_ui();
     test_hr001_levels_selection();
     test_settings_navigation();
     test_t098_gfx_drone_settings();

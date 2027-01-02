@@ -1930,3 +1930,75 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   (5 ключей, `fuckpv.esc.v1`), новый `run_t001_esc_settings_e2e` в `tests/tooling/test_mt_app.py`,
   JS-тест round-trip `fuckpv.esc.v1` в `tests/tooling/web_runtime_test.js`. Подробно —
   `docs/handoff/esc_settings.md`.
+
+### T-005 (2027-01-02): UI настроек ESC Bluejay и интеграция моста 4-way в приложение
+
+- **Новые исходники:** `src/app/app_esc_bridge.c` добавлен в `mt_app` (источники и `ws2_32` уже
+  были настроены для T-102); `src/ui/ui_esc.c` добавлен в `ui_layer` (`CMakeLists.txt`).
+  Публичный `include/mt_api/ui_layer.h` не менялся.
+- **`app_ctx` / опции:** `esc_4way_engine esc_engine` (+`esc_engine_ready`),
+  `app_esc_bridge *esc_bridge`, `uint16_t esc_bridge_port`, опция `--esc-bridge-port <0..65535>`
+  (по умолчанию `APP_ESC_BRIDGE_DEFAULT_PORT = 5762`, 0 — эфемерный для тестов).
+  Движок инициализируется 4 дефолтами Bluejay v0.21 после `setup_ui` (когда загружен
+  `settings_esc.json`), затем `app_esc_sync_engine()` применяет эффективные настройки активного
+  дрона (`app_esc_settings_apply_to_engine`). `app_esc_apply_world()` теперь также синхронизирует
+  движок (до проверки `active`), поэтому смена пресета/ресет/респавн держат EEPROM 4-way
+  согласованным с JSON.
+- **Сервис моста:** `app_esc_bridge_poll()` вызывается каждый кадр вне 8-кГц тика
+  (`app_process_frame` после тиков, а также в ветках свёрнутого/неактивного окна и в
+  headless-цикле `sim_minimized`). Логи: `ESC_BRIDGE_START host=127.0.0.1 port=<N>`,
+  `ESC_BRIDGE_CLIENT connected=1 port=<N>` / `connected=0` (+`reason=stop` при остановке с
+  клиентом), `ESC_BRIDGE_STOP port=<N>`, `ESC_BRIDGE_ERROR reason=<name> detail=<...>`.
+  При `available=0` (WASM) `ESC_BRIDGE_ERROR reason=unavailable`. Трафик/состояние моста не
+  входят в `ui_state_hash`/`fc_state_hash`/`cp_state_hash`; в headless-сценарии с активным
+  мостом кадры идут в реальном темпе 60 Гц (как для BF-моста), чтобы клиент успел подключиться.
+  В `print_summary` добавлены поля `esc_bridge=<state> esc_bridge_port=<N> esc_bridge_starts=`
+  `esc_bridge_stops= esc_bridge_errors= esc_bridge_clients= esc_bridge_passthroughs=`
+  `esc_bridge_frames4way=` (существующие поля сохранены).
+- **UI-события редактора ESC (приватные, `ui_ext.h`):** строка 9 вкладки «Дрон/VTX» при
+  CONFIRM испускает `UI_EVT_VALUE_CHANGED` `0x1309` и открывает подэкран через
+  `ui_esc_editor_open` (`UI_ESC_EVT_OPEN=0x1320`); закрытие — `0x1321`; выбор ESC — `0x1322`
+  (b=0 «Все» / 1..4); сохранение — `0x1323`; сброс (2 подтверждения) — `0x1324`; мелодия —
+  `0x1325` (b=1/0); переключатель моста — `0x1326` (b=текущее running); поля — `0x1340 + field`
+  (b = новое значение, `field` в порядке `app_esc_field`). `mt_app` обрабатывает их в
+  `app_poll_ui_events`: `ESC_EDITOR_ROW9/OPEN/CLOSE dirty=`, `ESC_MOTOR motor=`,
+  `ESC_EDIT field=<n> value=<v> changed=<0/1>` (для мелодии `field=melody value=<on> len=<n>`),
+  `ESC_SETTINGS_SAVED path=... ok= skipped= saves= dirty= corrupt=`,
+  `ESC_SETTINGS_RESET changed= dirty= active=`, `ESC_SETTINGS_SAVE_ERR`.
+- **Синхронизация модели редактора:** `app_esc_sync_ui()` передаёт в UI состояние моста
+  (`ui_esc_bridge_set_state`) и эффективные значения 20 полей + мелодии выбранного ESC
+  (`app_esc_settings_get_field/get_melody`, `app_esc_settings_info_get`; выбор ESC —
+  `ui_esc_selected_motor`; для «Все» показываются эффективные значения ESC 0). Правки пишутся
+  в `APP_ESC_SCOPE_DEFAULTS` (общие настройки для всех дронов), клампятся в `app_esc_settings` и
+  после изменения применяются к движку и миру (только вне полёта: экран настроек — меню,
+  между тиками); сохранение — `app_esc_settings_save` (атомарно, создаёт `settings_esc.json`),
+  сброс — `app_esc_settings_reset_to_defaults` (очищает `by_drone`/`by_motor`).
+  При отсутствии файла/`--no-save`/битом файле без явных правок `active=0` и поведение/golden не
+  меняются; `--no-save` оставляет правки в памяти, `ESC_SETTINGS_SAVED ... skipped=1`,
+  `esc_settings_saves=0`, файл не создаётся; при shutdown dirty-настройки сохраняются (как T-001).
+- **Сценарии (`--scenario`):** `esc-config` (открыть строку 9 → PWM 48→96, startup_power_min
+  21→22 → сохранить), `esc-reset` (PWM 48→96 → сброс к дефолтам v0.21, 2 подтверждения),
+  `esc-bridge` (открыть редактор → строка 1 «TCP-МОСТ 4-WAY» → старт моста; CONFIRM на кадре 160
+  — остановка). Навигация: MAIN → SETTINGS → «Дрон/VTX» (3×TAB_NEXT) → 9×DOWN → CONFIRM.
+- **Сдвиг строк «Дрон/VTX»:** строка 9 — «ESC (Bluejay)», бывшие 9/10/11 (FOV/tilt/VTX SNR)
+  стали 10/11/12, всего 13 строк (`ui_settings_row_count`, `t_dr[]`, `ui_settings_row_get/step`,
+  `ui_screen_focus_count`). Сценарии `camera`, `vtx-snr`, `vtx-snr-reset` обновлены (+1 DOWN),
+  события строк — `0x130A/0x130B/0x130C` соответственно.
+- **Тесты:** `test_ui_layer.c` — новый `test_t005_esc_ui` (строка 9/13 строк, статус/порт 5762,
+  открытие по CONFIRM/события 0x1309/0x1320, редактор, выбор ESC, поля/клампы, мелодия,
+  двухшаговый сброс, сохранение, мост/недоступность, BACK, независимость `ui_state_hash` от
+  приватного состояния; обновлены T-159/T-186 под сдвиг строк);
+  `tests/tooling/test_mt_app.py` — новый `run_t005_esc_e2e`: loopback `esc-bridge`
+  (MSP_SET_PASSTHROUGH → count=4 → DeviceInitFlash/Read/Name/поля → PageErase/DeviceWrite/
+  readback → ESC1 не изменён → InterfaceExit → повторный MSP → disconnect/stop), `esc-config`
+  (правки/сохранение/JSON/reload), `esc-reset` (сброс → shutdown сохраняет дефолты),
+  `--no-save` (файл не создаётся, save skipped), занятый порт (`ESC_BRIDGE_ERROR reason=port_busy`).
+- **Проверки (2027-01-02):** `windows-headless-nosdl` сборка OK; полный default
+  `ctest --test-dir build/windows-headless-nosdl --output-on-failure -LE slow -j 4` — 108/108
+  passed (1 skipped: `mt_app_gl_smoke`, headless); `wasm-release` сборка + `ctest -LE slow` —
+  91/91 passed; `check_deps` OK, `check_flags` OK, `check_symbols --platform windows` OK,
+  `check_mojibake` OK, `git diff --check` OK.
+- **Ограничения:** в WASM TCP-мост недоступен (`available=0`), редактор работает локально;
+  веб-персистентность правок редактора в `fuckpv.esc.v1` (обработка событий 0x132x/0x134x в
+  `mt_web_runtime.c`) не входила в зону T-005 и остаётся следующим шагом; браузерный
+  `esc-configurator.com` по TCP не подключается (нужен COM/PTY), это честно указано в UI.

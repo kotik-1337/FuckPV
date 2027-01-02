@@ -301,6 +301,7 @@ mt_add_deterministic_module(ui_layer DEPS core_math render_retro core_physics fc
   src/ui/ui_input.c
   src/ui/ui_keys.c
   src/ui/ui_bf_bridge.c
+  src/ui/ui_esc.c
   src/ui/ui_control.c
   src/ui/ui_audio.c
   src/ui/ui_draw_core.c
@@ -731,6 +732,7 @@ if(NOT EMSCRIPTEN)
     src/app/app_audio_output.c
     src/app/app_esc_settings.c
     src/app/esc_4way_engine.c
+    src/app/app_esc_bridge.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c

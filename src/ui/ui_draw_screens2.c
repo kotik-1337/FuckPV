@@ -67,10 +67,11 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
         "set.dz_pitch", "set.dz_yaw",     "set.dz_thr",       "set.trim_roll",  "set.trim_pitch",
         "set.trim_yaw", "set.trim_thr",   "set.inv_roll",     "set.inv_pitch",  "set.inv_yaw",
         "set.inv_thr",  "set.reset_cal",  "set.repeat_delay", "set.repeat_rate"};
-    static const char *t_dr[12] = {"set.preset",    "set.camera_profile", "set.vtx_power",
-                                   "set.antenna",   "set.frequency",      "set.mass_tw",
-                                   "set.pid_rates", "set.garage_parts",   "set.bf_bridge",
-                                   "set.camera_fov", "set.camera_tilt",   "set.vtx_snr"};
+    static const char *t_dr[13] = {"set.preset",     "set.camera_profile", "set.vtx_power",
+                                   "set.antenna",    "set.frequency",      "set.mass_tw",
+                                   "set.pid_rates",  "set.garage_parts",   "set.bf_bridge",
+                                   "set.esc_bridge", "set.camera_fov",     "set.camera_tilt",
+                                   "set.vtx_snr"};
     static const char *t_a11y[2] = {"set.flicker", "set.flashes"};
     static const char *t_sys[7] = {"set.version",  "set.engine", "set.fc",  "set.audio",
                                    "set.licenses", "set.reset",  "set.quit"};
@@ -82,13 +83,15 @@ const char *ui_settings_row_title_key(int tab, uint16_t row) {
     case 2:
         return row < 19u ? t_in[row] : "";
     case 3:
-        return row < 12u ? t_dr[row] : "";
+        return row < 13u ? t_dr[row] : "";
     case 4:
         return row < 2u ? t_a11y[row] : "";
     case 5:
         return row < 7u ? t_sys[row] : "";
     case 6:
         return ui_post_row_title_key(row);
+    case 9:
+        return ui_esc_row_title_key(row);
     default:
         return "";
     }
@@ -183,6 +186,10 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
     }
     if (tab == 7) {
         ui_control_row_get(ctx, st, row, buf, cap, meta);
+        return;
+    }
+    if (tab == 9) {
+        ui_esc_row_get(ctx, st, row, buf, cap, meta);
         return;
     }
     switch (tab) {
@@ -485,19 +492,26 @@ void ui_settings_row_get(const struct ui_ctx *ctx, const ui_state *st, int tab, 
                 meta->action = 1;
             }
             break;
-        case 9: /* T-159: FOV камеры, 60..150° */
+        case 9:
+            /* T-005: «ESC (Bluejay)» — action-строка → приватный редактор 4 ESC. */
+            ui_s2_cat(buf, cap, ui_tr(ctx, "set.esc_configure"));
+            if (ctx->esc_dirty)
+                ui_s2_cat(buf, cap, " *");
+            meta->action = 1;
+            break;
+        case 10: /* T-159: FOV камеры, 60..150° */
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.camera_fov_deg);
             ui_s2_cat(buf, cap, " °");
             meta->arrows = 1;
             meta->tip_key = "set.camera_fov_tip";
             break;
-        case 10: /* T-159: угол подъёма камеры, 0..60° */
+        case 11: /* T-159: угол подъёма камеры, 0..60° */
             ui_s2_cat_int(buf, cap, (int32_t)ctx->gfx.camera_tilt_deg);
             ui_s2_cat(buf, cap, " °");
             meta->arrows = 1;
             meta->tip_key = "set.camera_tilt_tip";
             break;
-        case 11: { /* T-186: постоянный SNR видеотракта, -10..60 дБ */
+        case 12: { /* T-186: постоянный SNR видеотракта, -10..60 дБ */
             int snr = (int)ctx->vtx_snr_db;
             if (snr < UI_VTX_SNR_MIN)
                 snr = UI_VTX_SNR_MIN;
@@ -767,7 +781,7 @@ static void ui_draw_tabs_simple(struct ui_ctx *ctx, const ui_state *st, int menu
 }
 
 /* T-102: статус/уведомление моста Betaflight Configurator на вкладке «Дрон/VTX». */
-static void ui_s2_draw_bf_status(struct ui_ctx *ctx, float xv, float yv, float wv) {
+static float ui_s2_draw_bf_status(struct ui_ctx *ctx, float xv, float yv, float wv) {
     char body[160];
     char notice_line[96];
     uint32_t col = UI_COL_DIM;
@@ -849,6 +863,126 @@ static void ui_s2_draw_bf_status(struct ui_ctx *ctx, float xv, float yv, float w
         float ny = yv + 30.0f + (float)lines * 18.0f + 4.0f;
         ui_d_text_wrap(ctx, xv + 12.0f, ny, wv - 24.0f, notice_line, 1, ncol, UI_LAYER_CONTENT, 0);
     }
+    return h;
+}
+
+/* T-005: компактный статус/уведомление ESC Bluejay (мост 4-way + settings_esc)
+ * на вкладке «Дрон/VTX» под блоком Betaflight Configurator. */
+static float ui_s2_draw_esc_status(struct ui_ctx *ctx, float xv, float yv, float wv) {
+    char body[192];
+    char state_line[96];
+    char notice_line[96];
+    uint32_t col = UI_COL_DIM;
+    uint32_t ncol = UI_COL_OK;
+    int lines;
+    int slines;
+    float h;
+    body[0] = '\0';
+    state_line[0] = '\0';
+    notice_line[0] = '\0';
+    if (!ctx->esc_bridge_available) {
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_status_unavail"));
+        col = UI_COL_DIM;
+    } else if (ctx->esc_bridge_error == UI_ESC_ERR_PORT_BUSY) {
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_status_err"));
+        ui_s2_cat(body, sizeof(body), ": ");
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_err_busy"));
+        col = UI_COL_ERR;
+    } else if (ctx->esc_bridge_error == UI_ESC_ERR_GENERAL) {
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_status_err"));
+        ui_s2_cat(body, sizeof(body), ": ");
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_err_start"));
+        col = UI_COL_ERR;
+    } else if (ctx->esc_bridge_running || ctx->esc_bridge_error == UI_ESC_ERR_UNAVAILABLE) {
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_status_on"));
+        ui_s2_cat(body, sizeof(body), " · 127.0.0.1:");
+        ui_s2_cat_int(body, sizeof(body), (int32_t)ctx->esc_bridge_port);
+        col = UI_COL_OK;
+    } else {
+        ui_s2_cat(body, sizeof(body), ui_tr(ctx, "set.esc_status_off"));
+        ui_s2_cat(body, sizeof(body), " · 127.0.0.1:");
+        ui_s2_cat_int(body, sizeof(body), (int32_t)ctx->esc_bridge_port);
+        col = UI_COL_DIM;
+    }
+    /* Статус settings_esc.json (dirty/corrupt/saved/disabled). */
+    if (ctx->esc_disabled)
+        ui_s2_cat(state_line, sizeof(state_line), ui_tr(ctx, "esc.st_disabled"));
+    else if (ctx->esc_dirty)
+        ui_s2_cat(state_line, sizeof(state_line), ui_tr(ctx, "esc.st_dirty"));
+    else if (ctx->esc_corrupt)
+        ui_s2_cat(state_line, sizeof(state_line), ui_tr(ctx, "esc.st_corrupt"));
+    else if (ctx->esc_saved)
+        ui_s2_cat(state_line, sizeof(state_line), ui_tr(ctx, "esc.st_saved"));
+    lines = ui_d_wrap_count(ctx, body, wv - 24.0f, 1);
+    if (lines < 1)
+        lines = 1;
+    slines = state_line[0] != '\0' ? 1 : 0;
+    h = 8.0f + 18.0f + 4.0f + (float)lines * 18.0f + (float)slines * 18.0f + 8.0f;
+    if (ctx->esc_bridge_notice != (uint8_t)UI_ESC_NOTICE_NONE &&
+        ctx->now_tick < ctx->esc_bridge_notice_until) {
+        const char *nk = "set.esc_notice_stopped";
+        int nlines;
+        switch (ctx->esc_bridge_notice) {
+        case UI_ESC_NOTICE_STARTED:
+            nk = "set.esc_notice_started";
+            ncol = UI_COL_OK;
+            break;
+        case UI_ESC_NOTICE_STOPPED:
+            nk = "set.esc_notice_stopped";
+            ncol = UI_COL_AMBER;
+            break;
+        case UI_ESC_NOTICE_ERR_BUSY:
+            nk = "set.esc_notice_busy";
+            ncol = UI_COL_ERR;
+            break;
+        case UI_ESC_NOTICE_ERR_START:
+            nk = "set.esc_notice_start";
+            ncol = UI_COL_ERR;
+            break;
+        case UI_ESC_NOTICE_ERR_UNAVAILABLE:
+            nk = "set.esc_notice_unavail";
+            ncol = UI_COL_WARN;
+            break;
+        case UI_ESC_NOTICE_SAVED:
+            nk = "set.esc_notice_saved";
+            ncol = UI_COL_OK;
+            break;
+        case UI_ESC_NOTICE_SAVE_ERR:
+            nk = "set.esc_notice_save_err";
+            ncol = UI_COL_ERR;
+            break;
+        case UI_ESC_NOTICE_RESET:
+            nk = "set.esc_notice_reset";
+            ncol = UI_COL_AMBER;
+            break;
+        default:
+            nk = NULL;
+            break;
+        }
+        if (nk) {
+            ui_s2_cat(notice_line, sizeof(notice_line), ui_tr(ctx, nk));
+            nlines = ui_d_wrap_count(ctx, notice_line, wv - 24.0f, 1);
+            if (nlines < 1)
+                nlines = 1;
+            h += 4.0f + (float)nlines * 18.0f;
+        }
+    }
+    ui_d_well(ctx, xv, yv, wv, h);
+    ui_d_text(ctx, xv + 12.0f, yv + 8.0f, ui_tr(ctx, "set.esc_note_title"), 1, UI_COL_CYAN,
+              UI_LAYER_CONTENT, 0);
+    ui_d_text_wrap(ctx, xv + 12.0f, yv + 30.0f, wv - 24.0f, body, 1, col, UI_LAYER_CONTENT, 0);
+    {
+        float ly = yv + 30.0f + (float)lines * 18.0f;
+        if (state_line[0] != '\0') {
+            ui_d_text_wrap(ctx, xv + 12.0f, ly, wv - 24.0f, state_line, 1, UI_COL_DIM,
+                           UI_LAYER_CONTENT, 0);
+            ly += 18.0f;
+        }
+        if (notice_line[0] != '\0')
+            ui_d_text_wrap(ctx, xv + 12.0f, ly + 4.0f, wv - 24.0f, notice_line, 1, ncol,
+                           UI_LAYER_CONTENT, 0);
+    }
+    return h;
 }
 
 /* T-114: блок подсказок/предупреждений на вкладке «Графика/Видео»: первый
@@ -1136,6 +1270,67 @@ static void ui_d_screen_audio(struct ui_ctx *ctx, const ui_state *st, const ui_f
     ui_d_hintbar(ctx, st, in, keys, labels, 5);
 }
 
+/* T-005: подэкран «ESC (Bluejay)» (SETTINGS tab 3, строка 9): выбор ESC,
+ * мост 4-way, сохранение/сброс и поля Bluejay v0.21 (окно UI_ESC_VISIBLE_ROWS
+ * со скроллом). */
+static void ui_d_screen_esc(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
+    static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
+                                    "hint.back"};
+    int visible = (int)st->visible_rows;
+    int i;
+    float row_y = 146.0f;
+    char title[128];
+    char note[512];
+    float nh;
+    if (visible < 2)
+        visible = 2;
+    if (visible > (int)UI_ESC_VISIBLE_ROWS)
+        visible = (int)UI_ESC_VISIBLE_ROWS;
+    ui_d_header(ctx, st, "esc.title", NULL, "L RU/EN");
+    ui_d_panel(ctx, 64.0f, 98.0f, 1152.0f, 524.0f);
+    title[0] = '\0';
+    ui_s2_cat(title, sizeof(title), ui_tr(ctx, "esc.title"));
+    if (ctx->esc_dirty)
+        ui_s2_cat(title, sizeof(title), " *");
+    ui_d_text(ctx, 92.0f, 116.0f, title, 1, UI_COL_OK, UI_LAYER_CONTENT, 0);
+    for (i = 0; i < visible; i++) {
+        int row = (int)st->scroll + i;
+        if (row >= (int)UI_ESC_ROW_COUNT)
+            break;
+        ui_draw_setting_row(ctx, st, 9, (uint16_t)row, 92.0f, row_y + (float)i * 44.0f, 600.0f,
+                            44.0f);
+    }
+    if ((int)UI_ESC_ROW_COUNT > visible) {
+        ui_d_scrollbar(ctx, 700.0f, row_y, 16.0f, (float)visible * 44.0f, st->scroll,
+                       (uint16_t)visible, (uint16_t)UI_ESC_ROW_COUNT, 0x3A00u,
+                       UI_SCROLL_SETTINGS);
+    }
+    /* Правая панель: статус settings_esc.json, моста и честное ограничение. */
+    note[0] = '\0';
+    if (ctx->esc_disabled)
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.st_disabled"));
+    else if (ctx->esc_dirty)
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.st_dirty"));
+    else if (ctx->esc_corrupt)
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.st_corrupt"));
+    else if (ctx->esc_saved)
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.st_saved"));
+    else
+        ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.st_clean"));
+    ui_s2_cat(note, sizeof(note), " · 127.0.0.1:");
+    ui_s2_cat_int(note, sizeof(note), (int32_t)ctx->esc_bridge_port);
+    ui_s2_cat(note, sizeof(note), "\n");
+    ui_s2_cat(note, sizeof(note), ui_tr(ctx, "esc.note"));
+    nh = ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, "esc.note_title"), note);
+    {
+        float by = 146.0f + nh + 10.0f;
+        if (by < 540.0f)
+            (void)ui_s2_draw_esc_status(ctx, 740.0f, by, 452.0f);
+    }
+    ui_d_hintbar(ctx, st, in, keys, labels, 5);
+}
+
 static void ui_d_screen_control(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
     static const char *keys[5] = {"↑↓", "←→", "PgUp/PgDn", "Enter", "Esc"};
     static const char *labels[5] = {"hint.select", "hint.value", "hint.page", "hint.confirm",
@@ -1227,6 +1422,10 @@ static void ui_d_control_confirm(struct ui_ctx *ctx, const ui_state *st) {
 }
 
 void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame_in *in) {
+    if (ctx->esc_editor) {
+        ui_d_screen_esc(ctx, st, in);
+        return;
+    }
     if (ctx->audio_screen) {
         ui_d_screen_audio(ctx, st, in);
         return;
@@ -1344,10 +1543,15 @@ void ui_d_screen_settings(struct ui_ctx *ctx, const ui_state *st, const ui_frame
         float nh = ui_d_note_box(ctx, 740.0f, 146.0f, 452.0f, ui_tr(ctx, note_titles[tab]),
                                  ui_tr(ctx, note_bodies[tab]));
         if (tab == 3) {
-            /* T-102: статус/уведомление Betaflight Configurator под заметкой. */
+            /* T-102: статус/уведомление Betaflight Configurator под заметкой;
+             * T-005: компактный блок ESC Bluejay рядом (ниже). */
             float by = 146.0f + nh + 10.0f;
-            if (by < 560.0f)
-                ui_s2_draw_bf_status(ctx, 740.0f, by, 452.0f);
+            if (by < 560.0f) {
+                float bh = ui_s2_draw_bf_status(ctx, 740.0f, by, 452.0f);
+                float ey = by + bh + 8.0f;
+                if (ey < 536.0f)
+                    (void)ui_s2_draw_esc_status(ctx, 740.0f, ey, 452.0f);
+            }
         } else if (tab == 1) {
             /* T-114: подсказки/предупреждения пресетов и Custom. */
             float by = 146.0f + nh + 10.0f;

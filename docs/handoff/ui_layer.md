@@ -966,3 +966,44 @@ v2, ADR-038) и ассетов `assets/ui/` по дизайну PO «night-crt-o
 - Проверки: `ui_layer_unit` (`test_ui_layer`: OK, 2966 checks), новый `test_t255_audio_settings`
   (открытие с tab 5, 8 строк/порядок/типы/шаги/дефолты, disabled при off, BACK/RU-EN/tooltip/
   сборка/emit, NO_SAVE); `cmake --build build/windows-clangcl` и `ctest` — PASS.
+
+### T-005 (2027-01-02): «ESC (Bluejay)» — строка 9 «Дрон/VTX» и приватный редактор 4 ESC
+
+- **Вкладка «Дрон/VTX»:** 13 строк (`ui_settings_row_count(3) == 13`,
+  `ui_screen_focus_count`), строка 9 — `set.esc_bridge` «ESC (Bluejay)», action-строка
+  «НАСТРОИТЬ/CONFIGURE» (+ ` *` при несохранённых правках), бывшие строки 9/10/11 (FOV/tilt/
+  VTX SNR) сдвинуты на 10/11/12 (события строк `0x130A/0x130B/0x130C`, сценарии `camera`,
+  `vtx-snr`, `vtx-snr-reset` обновлены). Под BF-статусом рисуется компактный блок статуса ESC
+  (`ui_s2_draw_esc_status`): состояние моста/ошибка/порт 127.0.0.1:5762, статус
+  `settings_esc.json` (dirty/corrupt/saved/disabled), уведомления (`UI_ESC_NOTICE_*`), честное
+  ограничение про `esc-configurator.com` (COM/PTY, по TCP не подключается) — в редакторе и
+  текстах `set.esc_note`/`esc.note`.
+- **Приватное состояние (`ui_ctx`, не входит в `ui_state_hash`) и канал `ui_ext.h`:**
+  `ui_esc_bridge_set_state(ctx, available, running, error_code, port, notice)`,
+  `ui_esc_settings_set_state(ctx, dirty, corrupt, saved, loaded, active, disabled, saves,
+  fields[20], melody_len, melody_on)`, `ui_esc_selected_motor(ctx)`.
+  События `UI_EVT_VALUE_CHANGED` (приватные, публичный контракт не меняется):
+  `0x1309` (CONFIRM на строке 9), `UI_ESC_EVT_OPEN=0x1320`, `CLOSE=0x1321`, `MOTOR=0x1322`,
+  `SAVE=0x1323`, `RESET=0x1324`, `MELODY=0x1325`, `BRIDGE_TOGGLE=0x1326`,
+  `FIELD_BASE=0x1340 + field` (b = новое значение).
+- **Подэкран «ESC (Bluejay)» (`ui_esc.c`, 24 строки, окно 9 со скроллом):**
+  0 — выбор ESC «ВСЕ (1–4)» / ESC 1..4 (FR/RL/FL/RR), 1 — TCP-мост 4-way
+  («ЗАПУСТИТЬ/ОСТАНОВИТЬ МОСТ», disabled при `available=0`), 2 — сохранить (индикатор
+  нет изменений / есть изменения / сохранено / файл повреждён / сохранение отключено), 3 — сброс
+  к дефолтам Bluejay v0.21 (двухшаговое подтверждение, `esc_confirm_reset`), 4..23 — 20 полей
+  Bluejay v0.21 в человеческих единицах (PWM 24/48/96 кГц, startup power min/max, commutation
+  timing 1..5 с °, demag 1..3, direction 1..4, RPM power slope 0..13, braking strength 0..255
+  с %, brake on stop, temperature protection 0..7 с °C, beep/beacon strength, beacon delay 1..5,
+  power rating 1/2, safety arm EDT, LED 0..63, startup beep, startup melody вкл/выкл, melody wait
+  мс, MCU BB2/BB1). Шаги/клампы совпадают с диапазонами ADM-001/app_esc_settings; правки
+  локально отражаются сразу, приложение применяет их к `app_esc_settings` (scope DEFAULTS) и
+  синхронизирует эффективные значения обратно через `ui_esc_settings_set_state`.
+- **Навигация/ввод:** `ui_keys.c` (↑↓/←→/PgUp/PgDn/Enter/Esc), `ui_input.c`
+  (`ui_settings_total_rows`, hit-зоны стрелок/action), `ui_calib.c` (`ui_settings_step/activate`
+  маршрутизируют в редактор), `ui_draw_screens2.c` (`ui_d_screen_esc`), `ui_core.c`
+  (`ui_state_sync_meta`: 24 строки/9 видимых, `ui_esc_init` в `ui_create`).
+- **Тексты RU/EN (`ui_text.c`):** `set.esc_*`, `esc.*` (заголовки/поля/значения/статусы/
+  подсказки/честное ограничение).
+- **Проверки:** `test_ui_layer.c` — новый `test_t005_esc_ui` (OK, 3055 checks суммарно);
+  обновлены T-159/T-186 под сдвиг строк и 13 строк; `ui_layer_unit` PASS в
+  `windows-headless-nosdl` и `wasm-release` (91/91 ctest).
