@@ -559,22 +559,25 @@ static void rt_catalog_defaults(void) {
     if (g_rt.preset_count == 0) {
         static const struct {
             const char *id, *name, *sub, *path;
-        } dp[3] = {{"drone_3_cinewhoop", "3\" Cinewhoop", "4S · Cinelog30",
-                    "presets/drone_3_cinewhoop.json"},
+            uint8_t tx_dbm;
+        } dp[4] = {{"drone_3_cinewhoop", "3\" Cinewhoop", "4S · Cinelog30",
+                    "presets/drone_3_cinewhoop.json", 27u},
                    {"drone_5_freestyle", "5\" Freestyle", "6S 1300 · 51466",
-                    "presets/drone_5_freestyle.json"},
+                    "presets/drone_5_freestyle.json", 27u},
                    {"drone_7_longrange", "7\" Long-Range", "6S · 7\" LR",
-                    "presets/drone_7_longrange.json"}};
+                    "presets/drone_7_longrange.json", 27u},
+                   {"drone_tinywhoop_75", "Tinywhoop 75", "1S LiHV 550 · 75 мм",
+                    "presets/drone_tinywhoop_75.json", 14u}};
         int i;
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < 4; i++) {
             memset(&g_rt.presets[i], 0, sizeof(g_rt.presets[i]));
             rt_copy_str(g_rt.presets[i].id, sizeof(g_rt.presets[i].id), dp[i].id);
             rt_copy_str(g_rt.presets[i].name, sizeof(g_rt.presets[i].name), dp[i].name);
             rt_copy_str(g_rt.presets[i].subtitle, sizeof(g_rt.presets[i].subtitle), dp[i].sub);
             rt_copy_str(g_rt.presets[i].path, sizeof(g_rt.presets[i].path), dp[i].path);
-            g_rt.presets[i].tx_power_dbm = 27u;
+            g_rt.presets[i].tx_power_dbm = dp[i].tx_dbm;
         }
-        g_rt.preset_count = 3;
+        g_rt.preset_count = 4;
     }
 }
 

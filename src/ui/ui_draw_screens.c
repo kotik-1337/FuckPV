@@ -84,6 +84,8 @@ static const char *preset_tw_str(struct ui_ctx *ctx, uint32_t id) {
             return "9.3";
         if (strcmp(d->id, "drone_7_longrange") == 0)
             return "≈5.2";
+        if (strcmp(d->id, "drone_tinywhoop_75") == 0)
+            return "≈4.5";
     }
     return "—";
 }
@@ -100,6 +102,8 @@ static const char *preset_time_str(struct ui_ctx *ctx, uint32_t id) {
         const ui_preset_desc *d = ui_presets_get(ctx, id);
         if (d && strcmp(d->id, "drone_5_freestyle") == 0)
             return "~3.0 min";
+        if (d && strcmp(d->id, "drone_tinywhoop_75") == 0)
+            return "~5.0 min";
     }
     return "—";
 }

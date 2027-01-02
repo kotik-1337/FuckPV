@@ -574,6 +574,12 @@ static void test_drone_control_switch(void) {
             strcmp(emb.source, "preset") == 0 && app_drone_control_cfg_matches(
                 &emb, &(bf_host_parity_cfg){0}) == 0,
         "switch: embedded shipped profile loads without FS");
+    /* T-007-frames-fix: встроенный профиль tinywhoop 75 доступен без ФС. */
+    check(app_drone_control_load_for_drone(NULL, NULL, "drone_tinywhoop_75", &emb, err,
+                                           sizeof(err), NULL, 0u) == 2 &&
+              strcmp(emb.source, "preset") == 0 && strcmp(emb.class_name, "tinywhoop_75") == 0 &&
+              emb.p[0] == 42 && emb.i[2] == 12,
+          "switch: embedded tinywhoop shipped profile loads without FS");
 }
 
 /* T-250/T-006: миграция старого fuckpv.calibration.v1 (switch_count=1, ARM на
