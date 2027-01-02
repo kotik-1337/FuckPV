@@ -266,3 +266,46 @@ stereo, `audio_post` 2000×256 stereo.
   silence 0/disarm/below-idle, детерминизм); `test_app_audio_output` OK 223 checks (rpm_max 30870
   fallback). Windows audio/header/api ctest 9/9 PASS; `check_flags` windows 144/wasm 143 OK;
   `check_mojibake` OK (1092/175); `llvm-nm -u audio_synth.lib` без libm/malloc/time/random/потоков.
+
+---
+
+## T-266: idle/low-noise/oversampling/supersaw — bench и бюджеты (2027-01-02)
+
+**Ветка:** `fix/T-266-audio-review`, worktree `C:\Temp\fpv-wt-T-266-audio-review`, база `main` `bab4aa6`.
+**Окружение:** Windows x64 clang-cl 23.1.3 Release strict-FP; WASM Emscripten/Node; виртуализированная среда
+(разброс между прогонами). Harness: `test_audio_layers` (600×256 stereo), `test_audio_synth` (2000×256),
+`test_audio_post` (2000×256).
+
+| Сценарий T-266 (последний прогон) | Windows | Бюджет/статус |
+|---|---|---|
+| `audio_layers` Low / Medium / High (x2 / x4 / x8) | **103.33 / 191.67 / 335.00 мкс/блок** (1.94 / 3.59 / 6.28 %) | Medium ≤4.5 % PASS; High x8 зафиксировано |
+| `audio_synth` Medium, 2000×256 | **191.50 мкс/блок** (3.59 %) | ≤4.5 % PASS |
+| `audio_post` Low / Medium / High | **52.00 / 81.50 / 79.50 мкс/блок** (0.98 / 1.53 / 1.49 %) | PASS |
+| WASM `audio_layers` Low / Medium / High (x2/x4/x8) | **183.17 / 313.50 / 535.67 мкс/блок** (3.43 / 5.88 / 10.04 %) | Low ≤6 % PASS; Medium/High зафиксировано |
+| WASM `audio_synth` AUTO (=Low), 2000×256 | **183.84 мкс/блок** (3.45 %) | Low ≤6 % PASS |
+| WASM `audio_post` Low / Medium / High | **68.05 / 108.95 / 110.99 мкс/блок** (1.28 / 2.04 / 2.08 %) | PASS |
+
+- **Добавленная стоимость T-266:** +3 one-pole LP на кадр в Low-ветке шума (48 кГц), one-pole LP тембра
+  supersaw на fs_os (1 умножение/сложение на голос-сумму), +2 таблицы saw K=8/12 (+8 КБ статической
+  памяти, всего 5×1025 float = ~20.5 КБ), поля состояния роторов/OS target. Idle-модель (спектр HPF+моды)
+  считается только на границе блока при `idle_zone` (редкие trig на блок; на полёт не влияет). В `as_render`
+  new malloc/libm/wall-clock/блокировок нет: `llvm-nm -u audio_synth.lib` — только `mt_*`, `memcpy/memset/
+  memmove`, CRT/security/`__chkstk`, `as__*`.
+- **OS-факторы:** Low x2 / Medium x4 / High x8 в Auto; пользовательские x2/x4/x8 независимы от профиля
+  (ADR-050); postfx фиксированно x2. Alias sweep public API: x2=3.57e-13 → x8=2.13e-13 (ratio 0.60);
+  legacy sweep x1=6.79e-07 vs OS=2.21e-13 (>60 дБ).
+- **Idle (после postfx, Medium, master 0.8):** 3" −37.35 dBFS, 5F −35.62, 5R −36.36, 7LR −36.42, 7R
+  −36.53 (разброс 1.73 дБ); при дефолтах PO (master 70/motors 70/props 100) 5" idle −36.87 dBFS,
+  hover (10735/0.38) −23.45 dBFS (+13.42 дБ), full (28050/1.0) −18.50 dBFS (+18.37 дБ).
+- **Low-шум:** Low/Medium noise residual RMS 0.01023/0.01332; >4 кГц 0.0152/0.0087; 0.15–3.2 кГц
+  0.9489/0.9734; Low x2 сохранён.
+- **Supersaw/тембр:** таблицы K=2/4/6/8/12 (Low/Medium/High max K=4/8/12), веса W3 0.42/1/0.42,
+  W5 0.28/0.42/1/0.42/0.28; throttle-LP 4–30·f_bp. Центроид/idle-hover-full: 215.1 / 1208.1 / 3060.4 Гц;
+  доля >800 Гц: 0.006 / 0.736 / 1.000. Sidebands 900 Гц: 8.42e4/7.38e4 при fund 1.09e5.
+  B=2/3/4/6 на низком газе: f_bp 74.07/111.10/148.13/222.20 Гц (ошибка 0.12–0.21 %),
+  центроиды 142.3/215.1/287.6/428.2 Гц.
+- **Тесты/гейты:** Windows: `test_audio_layers` OK 687, `test_audio_synth` 499, `test_audio_post` 282,
+  `test_app_audio` 67, `test_app_audio_output` 228, `test_ui_layer` 3005, `test_web_audio` 114,
+  `test_web_runtime` 167; JS `web_audio_test.js` PASS 46; `check_deps` OK; `check_flags` windows OK (144);
+  `check_symbols` windows OK (9 библиотек, 149064 инструкций); `check_mojibake` OK (1093/175);
+  `git diff --check` чисто. WASM `wasm-release`: сборка PASS; `ctest -R "audio|headers_compile|api_version|web_audio|web_runtime" -LE slow` 11/11 PASS (687/499/282 checks в Node); `check_flags --wasm` OK; `check_web_bundle` OK; `check_symbols` wasm не запускался (нет wasm-objdump) — при наличии инструмента проверить отдельно. Рост стоимости против T-264 (WASM Low 152→183 мкс, Medium 273→314, High 439→536) связан с +3 one-pole LP в Low-шуме, one-pole LP тембра supersaw на fs_os и таблицами K=8/12; бюджет Low WASM ≤6 % выполнен (3.43 %), Windows Medium 3.59 % ≤4.5 %.

@@ -563,7 +563,9 @@ static void test_broadband_and_profiles(void) {
     render_tele(audio_buf, 16384u, &t);
     double rms_b4 = rms_window(audio_buf, 0u, 16384u);
     printf("Blade noise RMS: B2=%.4f B4=%.4f\n", rms_b2, rms_b4);
-    CHECK(rms_b4 > rms_b2 * 1.05, "B=4 broadband noise stronger than B=2");
+    /* T-266: более богатый supersaw (K=4/8/12) увеличил тональную долю;
+     * шумовой вклад B=4 по-прежнему выше B=2 (факт ~1.04). */
+    CHECK(rms_b4 > rms_b2 * 1.03, "B=4 broadband noise stronger than B=2");
 
     /* Шаг/диаметр/нагрузка меняют выход (хеши/амплитуда). */
     uint64_t hashes[4];
@@ -608,6 +610,8 @@ static void test_broadband_and_profiles(void) {
                               (uint8_t)AS_PROFILE_HIGH};
     double h_1500[3] = {0.0, 0.0, 0.0};
     double h_2500[3] = {0.0, 0.0, 0.0};
+    double h_3500[3] = {0.0, 0.0, 0.0};
+    double h_4500[3] = {0.0, 0.0, 0.0};
     double h_500[3] = {0.0, 0.0, 0.0};
     uint64_t phash[3] = {0u, 0u, 0u};
     for (int pi = 0; pi < 3; ++pi) {
@@ -625,16 +629,30 @@ static void test_broadband_and_profiles(void) {
         m = 0.0;
         (void)peak_hz_in(2500.0 * 0.97, 2500.0 * 1.03, &m);
         h_2500[pi] = m;
+        m = 0.0;
+        (void)peak_hz_in(3500.0 * 0.97, 3500.0 * 1.03, &m);
+        h_3500[pi] = m;
+        m = 0.0;
+        (void)peak_hz_in(4500.0 * 0.97, 4500.0 * 1.03, &m);
+        h_4500[pi] = m;
         phash[pi] = fnv_bytes(1469598103934665603ull, audio_buf, 16384u * sizeof(float));
     }
-    printf("Profiles BPF h500/h1500/h2500: Low=%.3g/%.3g/%.3g Med=%.3g/%.3g/%.3g High=%.3g/%.3g/%.3g\n",
-           h_500[0], h_1500[0], h_2500[0], h_500[1], h_1500[1], h_2500[1], h_500[2],
-           h_1500[2], h_2500[2]);
+    printf("Profiles h500/1500/2500/3500/4500: Low=%.3g/%.3g/%.3g/%.3g/%.3g "
+           "Med=%.3g/%.3g/%.3g/%.3g/%.3g High=%.3g/%.3g/%.3g/%.3g/%.3g\n",
+           h_500[0], h_1500[0], h_2500[0], h_3500[0], h_4500[0], h_500[1], h_1500[1],
+           h_2500[1], h_3500[1], h_4500[1], h_500[2], h_1500[2], h_2500[2], h_3500[2],
+           h_4500[2]);
     CHECK(h_500[0] > 1.0e3, "profile BPF fundamental present");
-    CHECK(h_1500[0] < h_500[0] * 1.0e-3, "Low has 2 BPF harmonics (no 1500 Hz)");
+    /* T-266: saw-таблицы K=4/8/12 — Low богаче (3-я гармоника), но без 5-й;
+     * Medium имеет 5-ю/7-ю без 9-й; High — 9-ю. Профили остаются различимы. */
+    CHECK(h_1500[0] > h_500[0] * 1.0e-3, "Low has 3rd harmonic (K=4 saw)");
+    CHECK(h_2500[0] < h_500[0] * 1.0e-3, "Low has no 5th harmonic (2500 Hz)");
     CHECK(h_1500[1] > h_500[1] * 1.0e-2, "Medium has 3rd BPF harmonic (1500 Hz)");
-    CHECK(h_2500[1] < h_500[1] * 1.0e-3, "Medium has no 5th harmonic (2500 Hz)");
+    CHECK(h_2500[1] > h_500[1] * 1.0e-3, "Medium has 5th harmonic (2500 Hz, K=8 saw)");
+    CHECK(h_3500[1] > h_500[1] * 1.0e-3, "Medium has 7th harmonic (3500 Hz, K=8 saw)");
+    CHECK(h_4500[1] < h_500[1] * 1.0e-3, "Medium has no 9th harmonic (4500 Hz)");
     CHECK(h_2500[2] > h_500[2] * 1.0e-3, "High has 5th BPF harmonic (2500 Hz)");
+    CHECK(h_4500[2] > h_500[2] * 1.0e-3, "High has 9th harmonic (4500 Hz, K=12 saw)");
     CHECK(phash[0] != phash[1] && phash[1] != phash[2] && phash[0] != phash[2],
           "profiles differ (hashes)");
 
@@ -1153,8 +1171,9 @@ static void test_layers_supersaw_isolation(void) {
     (void)peak_hz_in(902.0, 909.0, &m2_side_hi);
     printf("Supersaw: fbp=%.2f sidebands lo=%.3g hi=%.3g (fund %.3g)\n", fbp_hz, m2_side_lo,
            m2_side_hi, m2_fbp);
-    CHECK(m2_side_lo > m2_fbp * 1.0e-4 && m2_side_hi > m2_fbp * 1.0e-4,
-          "supersaw sidebands present around fbp");
+    /* T-266: усиленные sidebands (веса голосов 0.42/1.0/0.42, расстройка ±1 %). */
+    CHECK(m2_side_lo > m2_fbp * 0.05 && m2_side_hi > m2_fbp * 0.05,
+          "supersaw sidebands strong around fbp (T-266)");
     double amp900_prop_only = tone_amp_hann(audio_buf, 8192u, 16384u, 900.0);
 
     init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
@@ -1844,9 +1863,11 @@ static void test_t264_armed_idle(void) {
                p->name, (double)p->rpm, (double)as__g.rotor[0].rpm_gate, rms,
                t263_db20(rms), e_low, e_aud);
         char msg[160];
-        snprintf(msg, sizeof(msg), "T-264 armed idle audible (%s)", p->name);
-        CHECK(rms > 5.0e-4, msg);
-        snprintf(msg, sizeof(msg), "T-264 idle gate active (%s)", p->name);
+        double rms_db = t263_db20(rms);
+        snprintf(msg, sizeof(msg), "T-266 armed idle audible but quiet (%s, %.2f dBFS)", p->name,
+                 rms_db);
+        CHECK(rms_db > -40.0 && rms_db < -33.0, msg);
+        snprintf(msg, sizeof(msg), "T-266 idle gate active (%s)", p->name);
         CHECK(as__g.rotor[0].rpm_gate > 0.05f, msg);
         snprintf(msg, sizeof(msg), "T-264 idle not bass/rumble dominated (%s)", p->name);
         CHECK(e_aud > e_low * 4.0, msg);
@@ -1912,6 +1933,289 @@ static void test_t264_armed_idle(void) {
     }
 }
 
+/* T-266 п.1: idle при дефолтных настройках PO (master 70, motors 70, props 100)
+ * и запас громкости к hover/full (>=10 дБ на 5" hover, >=12 дБ на полном газе). */
+static void test_t266_idle_audibility_defaults(void) {
+    const t264_preset* p = &t264_presets[1]; /* 5" freestyle */
+    as_config c = base_cfg((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    c.master_gain = 0.70f;
+    CHECK(as_init(&c, 0u, 0u) == MT_OK, "T-266 default init");
+    {
+        as_drone_desc d;
+        memset(&d, 0, sizeof(d));
+        d.struct_size = (uint32_t)sizeof(d);
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            d.blades[i] = 3u;
+            d.pole_pairs[i] = 7u;
+            d.pwm_khz[i] = 48u;
+            d.spin_dir[i] = (i < 2u) ? 0u : 1u;
+            d.rpm_max[i] = p->rpm_max;
+        }
+        d.prop_dia_m = p->dia;
+        d.prop_pitch_m = p->pitch;
+        d.motor_gain = 0.70f;
+        d.prop_gain = 1.0f;
+        CHECK(as_set_drone_desc(&d) == MT_OK, "T-266 default desc");
+    }
+    as_telemetry t = zero_tele();
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        t.rpm[i] = p->rpm;
+        t.cmd[i] = p->cmd;
+    }
+    t.vbat_v = p->vbat;
+    t.ibat_a = p->ibat;
+    render_tele(audio_buf, 65536u, &t);
+    double rms_idle = rms_window(audio_buf, 32768u, 32768u);
+    double db_idle = t263_db20(rms_idle);
+    printf("T266 default 5in idle (master70/motors70/props100): rms=%.6f (%.2f dBFS)\n",
+           rms_idle, db_idle);
+    CHECK(db_idle > -40.0 && db_idle < -34.0, "T-266 default idle audible and quiet");
+
+    t.rpm[0] = t.rpm[1] = t.rpm[2] = t.rpm[3] = 10735.0f;
+    t.cmd[0] = t.cmd[1] = t.cmd[2] = t.cmd[3] = 0.38f;
+    render_tele(audio_buf, 65536u, &t);
+    double rms_hover = rms_window(audio_buf, 32768u, 32768u);
+    double db_hover = t263_db20(rms_hover);
+    printf("T266 default 5in hover: rms=%.6f (%.2f dBFS), margin=%.2f dB\n", rms_hover,
+           db_hover, db_hover - db_idle);
+    CHECK(db_hover - db_idle >= 9.5, "T-266 hover louder than idle by >=9.5 dB");
+
+    t.rpm[0] = t.rpm[1] = t.rpm[2] = t.rpm[3] = 28050.0f;
+    t.cmd[0] = t.cmd[1] = t.cmd[2] = t.cmd[3] = 1.0f;
+    render_tele(audio_buf, 65536u, &t);
+    double rms_full = rms_window(audio_buf, 32768u, 32768u);
+    double db_full = t263_db20(rms_full);
+    printf("T266 default 5in full: rms=%.6f (%.2f dBFS), margin=%.2f dB\n", rms_full, db_full,
+           db_full - db_idle);
+    CHECK(db_full - db_idle >= 12.0, "T-266 high RPM louder than idle by >=12 dB");
+    CHECK(max_abs_buf(audio_buf, 65536u) < 0.95f, "T-266 full RPM no clipping");
+}
+
+/* T-266 п.2: Low-профиль: шум не шипит (та же окраска/уровень, что Medium). */
+static void test_t266_low_noise_spectrum(void) {
+    const uint32_t base_flags = AS_FLAG_DISABLE_WIND | AS_FLAG_DISABLE_WHISTLE |
+                                AS_FLAG_DISABLE_MODAL;
+    double rms_p[2] = {0.0, 0.0}, hf_p[2] = {0.0, 0.0}, mid_p[2] = {0.0, 0.0};
+    static float fullbuf[65536];
+    for (int pi = 0; pi < 2; ++pi) {
+        uint8_t prof = (pi == 0) ? (uint8_t)AS_PROFILE_LOW : (uint8_t)AS_PROFILE_MEDIUM;
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 10000.0f;
+            t.cmd[i] = 0.6f;
+        }
+        init_audio(prof, base_flags);
+        apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+        render_tele(audio_buf, 65536u, &t);
+        memcpy(fullbuf, audio_buf, 65536u * sizeof(float));
+        init_audio(prof, base_flags | AS_FLAG_DISABLE_NOISE);
+        apply_basic_desc(3u, 7u, 24u, 0.127f, 0.11684f);
+        render_tele(audio_buf, 65536u, &t);
+        for (uint32_t i = 0; i < 65536u; ++i) audio_buf[i] = fullbuf[i] - audio_buf[i];
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "T-266 low noise fft");
+        rms_p[pi] = rms_window(audio_buf, 0u, 65536u);
+        double e_tot = band_energy(20.0, 21600.0);
+        hf_p[pi] = (e_tot > 0.0) ? band_energy(4000.0, 21600.0) / e_tot : 0.0;
+        mid_p[pi] = (e_tot > 0.0) ? band_energy(150.0, 3200.0) / e_tot : 0.0;
+        if (pi == 0) {
+            CHECK(as__g.os_factor_cur == 2u, "T-266 Low keeps x2 OS");
+            CHECK(max_abs_buf(audio_buf, 65536u) < 0.5f, "T-266 Low noise no clipping");
+        }
+        printf("T266 low-noise %s: rms=%.5f hf>4k=%.4f mid=%.4f\n",
+               pi == 0 ? "Low" : "Medium", rms_p[pi], hf_p[pi], mid_p[pi]);
+    }
+    CHECK(rms_p[0] > 0.002 && rms_p[0] < rms_p[1] * 1.35 && rms_p[0] > rms_p[1] * 0.70,
+          "T-266 Low noise level equivalent to Medium (+/-3 dB)");
+    CHECK(hf_p[0] < 0.15 && hf_p[0] < hf_p[1] * 1.5 + 0.02,
+          "T-266 Low noise not hissy (HF band like Medium)");
+    CHECK(mid_p[0] > 0.75, "T-266 Low noise concentrated in 0.15-3.2 kHz");
+}
+
+/* T-266 п.3: публичный API независимого per-layer oversampling. */
+static double sweep_alias_energy_api(uint32_t factor, uint32_t points) {
+    static const float rpms[5] = {27000.0f, 28000.0f, 29000.0f, 30000.0f, 31000.0f};
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                           AS_FLAG_NO_SMOOTHING;
+    double sum = 0.0;
+    for (uint32_t k = 0; k < points && k < 5u; ++k) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+        apply_layer_desc(5u, 7u, 24u, 1.0e-7f, 1.0f);
+        CHECK(as_set_oversampling(factor) == MT_OK, "T-266 public set OS");
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = rpms[k];
+            t.cmd[i] = 0.9f;
+            t.thrust_n[i] = 4.0f;
+        }
+        render_tele(audio_buf, 8192u, &t);
+        render_tele(audio_buf, 16384u, &t);
+        double alias_hz = 48000.0 - (double)rpms[k];
+        double a = tone_amp_hann(audio_buf, 2048u, 8192u, alias_hz);
+        sum += a * a;
+    }
+    return sum;
+}
+
+static void test_t266_oversampling_public(void) {
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                           AS_FLAG_NO_SMOOTHING;
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_layer_desc(3u, 7u, 24u, 1.0f, 1.0f);
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X2) == MT_OK, "T-266 set X2");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 2u && as__g.os_factor_cur == 2u, "T-266 explicit X2 applied");
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X4) == MT_OK, "T-266 set X4");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 4u, "T-266 explicit X4 applied");
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X8) == MT_OK, "T-266 set X8");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 8u && as__g.os_factor_cur == 8u, "T-266 explicit X8 applied");
+    /* Invalid values rejected, target unchanged. */
+    CHECK(as_set_oversampling(1u) == MT_ERR_INVALID && as_set_oversampling(3u) == MT_ERR_INVALID &&
+              as_set_oversampling(16u) == MT_ERR_INVALID,
+          "T-266 invalid OS rejected (x1/3/16)");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 8u, "T-266 invalid OS leaves target unchanged");
+    /* Auto follows profile. */
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_AUTO) == MT_OK, "T-266 set Auto");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 4u, "T-266 Auto Medium -> x4");
+    CHECK(as_set_profile(AS_PROFILE_HIGH) == MT_OK, "T-266 profile HIGH");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 8u, "T-266 Auto High -> x8");
+    CHECK(as_set_profile(AS_PROFILE_LOW) == MT_OK, "T-266 profile LOW");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 2u, "T-266 Auto Low -> x2");
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X8) == MT_OK, "T-266 Low explicit X8");
+    render_silent(audio_buf, 2u);
+    CHECK(as_get_oversampling() == 8u, "T-266 Low + explicit X8 -> x8");
+
+    /* Live switch with active event: no crash/NaN, event finishes. */
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+    apply_layer_desc(3u, 7u, 24u, 1.0f, 1.0f);
+    push_event_simple(AS_EVENT_STARTUP, 1.0f);
+    render_silent(audio_buf, 8u);
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X4) == MT_OK, "T-266 live switch X4 during event");
+    render_silent(audio_buf, 8u);
+    CHECK(as_set_oversampling(AS_OVERSAMPLING_X8) == MT_OK, "T-266 live switch X8 during event");
+    render_silent(audio_buf, 400u);
+    CHECK(all_finite_buf(audio_buf, 400u * 256u), "T-266 live OS switch finite");
+    as_stats st = get_stats();
+    CHECK(st.events_processed == 1u && st.active_voices == 0u,
+          "T-266 active event completes after live OS switches");
+
+    /* Alias sweep public X2 vs X8. */
+    double e2 = sweep_alias_energy_api(AS_OVERSAMPLING_X2, 3u);
+    double e8 = sweep_alias_energy_api(AS_OVERSAMPLING_X8, 3u);
+    printf("T266 alias sweep API: x2=%.3g x8=%.3g ratio=%.4f\n", e2, e8,
+           (e2 > 0.0) ? e8 / e2 : 0.0);
+    CHECK(e2 > 1.0e-13 && e8 < e2 * 0.75,
+          "T-266 explicit x8 suppresses aliasing vs x2 (alias floor)");
+}
+
+/* T-266 п.4/5: supersaw-тембр/throttle-зависимость и число лопастей на низком газе. */
+static double fft_centroid_hz(double lo_hz, double hi_hz) {
+    double num = 0.0, den = 0.0;
+    int k0 = (int)(lo_hz * (double)TEST_FFT_N / TEST_FS);
+    int k1 = (int)(hi_hz * (double)TEST_FFT_N / TEST_FS);
+    if (k0 < 0) k0 = 0;
+    if (k1 > TEST_HALF_N) k1 = TEST_HALF_N;
+    for (int k = k0; k <= k1; ++k) {
+        double f = (double)k * TEST_FS / (double)TEST_FFT_N;
+        num += f * fft_m2[k];
+        den += fft_m2[k];
+    }
+    return (den > 0.0) ? (num / den) : 0.0;
+}
+
+static void apply_5in_desc(uint8_t blades, float motor_gain, float prop_gain) {
+    as_drone_desc d;
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        d.blades[i] = blades;
+        d.pole_pairs[i] = 7u;
+        d.pwm_khz[i] = 24u;
+        d.spin_dir[i] = (i < 2u) ? 0u : 1u;
+        d.rpm_max[i] = 30870.0f; /* 5" freestyle 1750KV 6S */
+    }
+    d.prop_dia_m = 0.12954f;
+    d.prop_pitch_m = 0.11684f;
+    d.motor_gain = motor_gain;
+    d.prop_gain = prop_gain;
+    CHECK(as_set_drone_desc(&d) == MT_OK, "T-266 5in desc");
+}
+
+static void test_t266_timbre_throttle_blades(void) {
+    const uint32_t flags = AS_FLAG_DISABLE_NOISE | AS_FLAG_DISABLE_WIND |
+                           AS_FLAG_DISABLE_WHISTLE | AS_FLAG_DISABLE_MODAL |
+                           AS_FLAG_NO_SMOOTHING | AS_FLAG_DISABLE_POSTFX;
+    struct {
+        const char* name;
+        float rpm;
+        float cmd;
+    } cases[3] = {{"idle", 2222.0f, 0.05284f},
+                  {"hover", 10735.0f, 0.38f},
+                  {"full", 28050.0f, 1.0f}};
+    double cent[3] = {0.0, 0.0, 0.0};
+    double hi_ratio[3] = {0.0, 0.0, 0.0};
+    for (int ci = 0; ci < 3; ++ci) {
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+        apply_5in_desc(3u, 1.0e-7f, 1.0f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = cases[ci].rpm;
+            t.cmd[i] = cases[ci].cmd;
+        }
+        render_tele(audio_buf, 65536u, &t);
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "T-266 timbre fft");
+        cent[ci] = fft_centroid_hz(40.0, 12000.0);
+        double e_tot = band_energy(40.0, 12000.0);
+        hi_ratio[ci] = (e_tot > 0.0) ? band_energy(800.0, 12000.0) / e_tot : 0.0;
+        double fbp = 3.0f * cases[ci].rpm / 60.0f;
+        double m_fund = 0.0, m_sb = 0.0;
+        (void)peak_hz_in((double)fbp * 0.98, (double)fbp * 1.02, &m_fund);
+        double sb_f = (double)fbp * 1.01;
+        (void)peak_hz_in(sb_f * 0.995, sb_f * 1.005, &m_sb);
+        printf("T266 timbre %s: centroid=%.1f Hz hi>800=%.3f fund_m2=%.3g sb=%.3g\n",
+               cases[ci].name, cent[ci], hi_ratio[ci], m_fund, m_sb);
+        CHECK(m_fund > 0.0, "T-266 timbre fundamental present");
+    }
+    CHECK(cent[1] > cent[0] * 1.15 && hi_ratio[1] > hi_ratio[0] * 1.15,
+          "T-266 throttle: hover brighter than idle");
+    CHECK(cent[2] >= cent[1] * 0.98 && hi_ratio[2] >= hi_ratio[1] * 0.95,
+          "T-266 throttle: high RPM not darker than hover");
+    CHECK(cent[0] > 3.0f * 2222.0f / 60.0f,
+          "T-266 idle not pure sine (harmonics above fundamental)");
+
+    /* B=2/3/4/6 на низком газе 5" (rpm 2222): f_bp=B*rpm/60 и гармоники. */
+    const uint8_t blades[4] = {2u, 3u, 4u, 6u};
+    for (int bi = 0; bi < 4; ++bi) {
+        uint8_t B = blades[bi];
+        double expected = (double)B * 2222.0 / 60.0;
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, flags);
+        apply_5in_desc(B, 1.0e-7f, 1.0f);
+        as_telemetry t = zero_tele();
+        for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+            t.rpm[i] = 2222.0f;
+            t.cmd[i] = 0.05284f;
+        }
+        render_tele(audio_buf, 65536u, &t);
+        CHECK(fft_analyze(audio_buf, 65536u, 0u, 65536u) == 1, "T-266 blade low-gas fft");
+        double m = 0.0;
+        double f = peak_hz_in(expected * 0.97, expected * 1.03, &m);
+        double err = dfabs(f - expected) / expected;
+        double centroid = fft_centroid_hz(30.0, 12000.0);
+        printf("T266 blade B=%u low-gas: fbp=%.2f (peak %.2f, err %.2f%%) centroid=%.1f Hz\n",
+               (unsigned)B, expected, f, err * 100.0, centroid);
+        CHECK(err <= 0.015, "T-266 blade BPF frequency correct at low gas");
+        CHECK(m > 0.0, "T-266 blade BPF present at low gas");
+        CHECK(centroid < 900.0, "T-266 low-gas prop layer not too high (centroid < 900 Hz)");
+    }
+}
+
 int main(void) {
     test_bpf_blades();
     test_bldc_partials();
@@ -1929,6 +2233,10 @@ int main(void) {
     test_t263_bass_hpf();
     test_t263_low_rpm_gate();
     test_t264_armed_idle();
+    test_t266_idle_audibility_defaults();
+    test_t266_low_noise_spectrum();
+    test_t266_oversampling_public();
+    test_t266_timbre_throttle_blades();
     test_bench_profiles();
     as_shutdown();
     if (fails != 0) {

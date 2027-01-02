@@ -837,12 +837,14 @@ static void rt_audio_sync_from_settings(int force) {
         g_rt.audio_muted = 1;
         g_rt.audio_output_active = 0;
         as_set_master_gain(mix.master_gain);
+        (void)as_set_oversampling((uint32_t)mix.os_factor);
         as_set_muted(1u);
         g_rt.audio_last_error_code = 0;
         g_rt.audio_config_rev++;
     } else {
         as_set_master_gain(mix.master_gain);
         (void)as_set_profile((as_profile)mix.profile);
+        (void)as_set_oversampling((uint32_t)mix.os_factor);
         g_rt.audio_config_rev++;
     }
     g_rt.audio_applied_settings = s;
@@ -1058,6 +1060,7 @@ int mt_web_rt_audio_info(struct mt_web_audio_info *out) {
     out->desc_beep_source = (int32_t)g_rt.audio_diag.beep_source;
     memset(&st, 0, sizeof(st));
     st.struct_size = (uint32_t)sizeof(st);
+    out->os_setting = (int32_t)g_rt.audio_settings.oversampling;
     if (g_rt.audio_inited) {
         out->os_factor = (int32_t)as__g.os_factor_cur;
         as_get_stats(&st);

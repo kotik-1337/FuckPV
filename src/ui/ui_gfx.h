@@ -339,15 +339,15 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 #define UI_CTRL_ROW_COUNT 22u /* 4 действия + 18 редактируемых allowlist-полей */
 #define UI_CTRL_VISIBLE_ROWS 10u
 
-/* T-255/T-262/ADR-048 §5, ADR-049 §4: настройки звука (RESEARCH-16 §9.2).
- * Приватная модель ui_layer и приложения (app_audio): 9 строк подэкрана «Звук»
- * (enabled, master, motors, props, wind, beeps, beep_profile, quality,
- * mute_unfocused), отдельный settings_audio.json (format_version 1), web —
- * fuckpv.audio.v1. Не входит в пресеты графики и не хранится в
- * settings_graphics.json/settings_ui.json. */
-#define UI_AUDIO_ROW_COUNT 9u
-#define UI_AUDIO_VISIBLE_ROWS 9u
-#define UI_AUDIO_FIELD_COUNT 9u
+/* T-255/T-262/T-266/ADR-048 §5, ADR-049 §4, ADR-050: настройки звука
+ * (RESEARCH-16 §9.2). Приватная модель ui_layer и приложения (app_audio):
+ * 10 строк подэкрана «Звук» (enabled, master, motors, props, wind, beeps,
+ * beep_profile, quality, oversampling, mute_unfocused), отдельный
+ * settings_audio.json (format_version 1), web — fuckpv.audio.v1. Не входит в
+ * пресеты графики и не хранится в settings_graphics.json/settings_ui.json. */
+#define UI_AUDIO_ROW_COUNT 10u
+#define UI_AUDIO_VISIBLE_ROWS 10u
+#define UI_AUDIO_FIELD_COUNT 10u
 #define UI_AUDIO_FIELD_ENABLED 0u
 #define UI_AUDIO_FIELD_MASTER 1u
 #define UI_AUDIO_FIELD_MOTORS 2u
@@ -356,7 +356,8 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 #define UI_AUDIO_FIELD_BEEPS 5u
 #define UI_AUDIO_FIELD_BEEP_PROFILE 6u
 #define UI_AUDIO_FIELD_QUALITY 7u
-#define UI_AUDIO_FIELD_MUTE_UNFOCUSED 8u
+#define UI_AUDIO_FIELD_OVERSAMPLING 8u
+#define UI_AUDIO_FIELD_MUTE_UNFOCUSED 9u
 #define UI_AUDIO_PCT_MIN 0u
 #define UI_AUDIO_PCT_MAX 100u
 #define UI_AUDIO_PCT_STEP 5u
@@ -376,6 +377,14 @@ void ui_control_info_get(const ui_ctx *ctx, ui_control_info *out);
 #define UI_AUDIO_QUALITY_MEDIUM 2u
 #define UI_AUDIO_QUALITY_HIGH 3u
 #define UI_AUDIO_QUALITY_DEFAULT UI_AUDIO_QUALITY_AUTO
+/* T-266/ADR-050: независимый per-layer oversampling (ENUM; маппится в
+ * AS_OVERSAMPLING_* в app_audio/app_web_audio). */
+#define UI_AUDIO_OVERSAMPLING_COUNT 4u
+#define UI_AUDIO_OVERSAMPLING_AUTO 0u
+#define UI_AUDIO_OVERSAMPLING_X2 1u
+#define UI_AUDIO_OVERSAMPLING_X4 2u
+#define UI_AUDIO_OVERSAMPLING_X8 3u
+#define UI_AUDIO_OVERSAMPLING_DEFAULT UI_AUDIO_OVERSAMPLING_AUTO
 
 typedef struct {
     uint8_t enabled;        /* 0/1, по умолчанию 1 */
@@ -387,6 +396,7 @@ typedef struct {
     uint8_t beep_profile;   /* UI_AUDIO_BEEP_PROFILE_*: 0 off, 1 bluejay, 2 blheli_s */
     uint8_t quality;        /* UI_AUDIO_QUALITY_*: 0 auto, 1 low, 2 medium, 3 high */
     uint8_t mute_unfocused; /* 0/1, по умолчанию 1 */
+    uint8_t oversampling;   /* T-266: UI_AUDIO_OVERSAMPLING_* (0 auto..3 x8) */
 } ui_audio_settings;
 
 void ui_audio_defaults(ui_audio_settings *out);
@@ -398,6 +408,7 @@ void ui_audio_clamp(ui_audio_settings *io);
 int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir);
 const char *ui_audio_beep_profile_key(uint8_t profile);
 const char *ui_audio_quality_key(uint8_t quality);
+const char *ui_audio_oversampling_key(uint8_t ov);
 /* Доступ к состоянию в ui_ctx (зеркало app_audio; см. app_audio.c). */
 void ui_audio_get(const ui_ctx *ctx, ui_audio_settings *out);
 void ui_audio_set(ui_ctx *ctx, const ui_audio_settings *in);

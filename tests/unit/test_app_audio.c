@@ -68,8 +68,9 @@ static void test_defaults_and_clamp(void) {
     CHECK(s.enabled == 1u && s.master == 70u && s.motors == 70u && s.props == 100u &&
               s.wind == 60u && s.beeps == 80u &&
               s.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
-              s.quality == UI_AUDIO_QUALITY_AUTO && s.mute_unfocused == 1u,
-          "audio defaults (ADR-049 §4: 9 fields, motors 70/props 100)");
+              s.quality == UI_AUDIO_QUALITY_AUTO && s.mute_unfocused == 1u &&
+              s.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+          "audio defaults (ADR-049/ADR-050: 10 fields, oversampling auto)");
     s.enabled = 7u;
     s.master = 105u;
     s.motors = 250u;
@@ -79,11 +80,13 @@ static void test_defaults_and_clamp(void) {
     s.beep_profile = 9u;
     s.quality = 9u;
     s.mute_unfocused = 3u;
+    s.oversampling = 9u;
     ui_audio_clamp(&s);
     CHECK(s.enabled == 1u && s.master == 100u && s.motors == 100u && s.props == 5u &&
               s.wind == 70u && s.beeps == 75u &&
               s.beep_profile == UI_AUDIO_BEEP_PROFILE_DEFAULT &&
-              s.quality == UI_AUDIO_QUALITY_DEFAULT && s.mute_unfocused == 1u,
+              s.quality == UI_AUDIO_QUALITY_DEFAULT && s.mute_unfocused == 1u &&
+              s.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
           "audio clamp: bool/pct(step 5)/enum");
     s.master = 0u;
     s.motors = 3u;
@@ -132,6 +135,17 @@ static void test_defaults_and_clamp(void) {
         CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_MUTE_UNFOCUSED, -1) == 1 &&
                   a.mute_unfocused == 0u,
               "step mute toggle");
+        a = b;
+        CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_OVERSAMPLING, 1) == 1 &&
+                  a.oversampling == UI_AUDIO_OVERSAMPLING_X2,
+              "step oversampling Auto -> x2");
+        CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_OVERSAMPLING, -1) == 1 &&
+                  a.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+              "step oversampling x2 -> Auto");
+        a.oversampling = UI_AUDIO_OVERSAMPLING_X8;
+        CHECK(ui_audio_step_value(&a, UI_AUDIO_FIELD_OVERSAMPLING, 1) == 1 &&
+                  a.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+              "step oversampling x8 wraps to Auto");
     }
 }
 
@@ -150,6 +164,7 @@ static void test_json(void) {
     s.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     s.quality = UI_AUDIO_QUALITY_HIGH;
     s.mute_unfocused = 0u;
+    s.oversampling = UI_AUDIO_OVERSAMPLING_X4;
     CHECK(app_audio_build_json(&s, buf, sizeof(buf), &len) == 0 && len > 50u, "build json");
     CHECK(strstr(buf, "\"format_version\": 1") != NULL &&
               strstr(buf, "\"$schema\": \"urn:fuckpv:schema:settings_audio:v1\"") != NULL &&
@@ -160,8 +175,10 @@ static void test_json(void) {
               strstr(buf, "\"rotors\"") == NULL &&
               strstr(buf, "\"beep_profile\": \"blheli_s\"") != NULL &&
               strstr(buf, "\"quality\": \"high\"") != NULL &&
+              strstr(buf, "\"oversampling\": \"x4\"") != NULL &&
+              strstr(buf, "\"format_version\": 1") != NULL &&
               strstr(buf, "\"mute_unfocused\": false") != NULL,
-          "json contents (motors/props, no rotors)");
+          "json contents (motors/props/oversampling, no rotors)");
     CHECK(app_audio_parse_json(buf, &out, err, sizeof(err)) == 0, "parse roundtrip");
     CHECK(memcmp(&s, &out, sizeof(s)) == 0, "json roundtrip equal");
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"master\": 33, "
@@ -171,8 +188,9 @@ static void test_json(void) {
     CHECK(out.master == 35u && out.motors == 70u && out.props == 100u && out.wind == 60u &&
               out.beeps == 80u && out.enabled == 1u &&
               out.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
-              out.quality == UI_AUDIO_QUALITY_MEDIUM && out.mute_unfocused == 1u,
-          "partial defaults + clamp 33->35 + unknown ignored");
+              out.quality == UI_AUDIO_QUALITY_MEDIUM && out.mute_unfocused == 1u &&
+              out.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+          "partial defaults + clamp 33->35 + unknown ignored (oversampling auto legacy)");
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"master\": -5, \"rotors\": 500, "
                                "\"beep_profile\": \"off\", \"quality\": 1, \"enabled\": 0}",
                                &out, err, sizeof(err)) == 0,
@@ -208,6 +226,17 @@ static void test_json(void) {
     CHECK(app_audio_parse_json("{\"format_version\": 1, \"bogus\": true}", &out, err,
                                sizeof(err)) == 0,
           "old json without fields accepted");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"oversampling\": \"x8\"}}",
+                               &out, err, sizeof(err)) == 0 &&
+              out.oversampling == UI_AUDIO_OVERSAMPLING_X8,
+          "parse oversampling x8");
+    CHECK(app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"oversampling\": 2}}",
+                               &out, err, sizeof(err)) == 0 &&
+              out.oversampling == UI_AUDIO_OVERSAMPLING_X2 &&
+              app_audio_parse_json("{\"format_version\": 1, \"audio\": {\"oversampling\": \"bogus\"}}",
+                                   &out, err, sizeof(err)) == 0 &&
+              out.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+          "parse oversampling numeric x2 / unknown -> auto");
     CHECK(app_audio_parse_json("{\"format_version\": 2, \"audio\": {}}", &out, err,
                                sizeof(err)) == -1,
           "unsupported format_version rejected");
@@ -252,6 +281,7 @@ static void test_files_and_state(void) {
     s.beep_profile = UI_AUDIO_BEEP_PROFILE_OFF;
     s.quality = UI_AUDIO_QUALITY_MEDIUM;
     s.mute_unfocused = 0u;
+    s.oversampling = UI_AUDIO_OVERSAMPLING_X8;
     CHECK(app_audio_set(&as, &s) == 1 && as.dirty == 1 && as.rev == 1u, "state set changed");
     CHECK(app_audio_set(&as, &s) == 0 && as.rev == 1u, "state set equal no rev");
     CHECK(app_audio_save(&as, err, sizeof(err)) == 0 && as.saves == 1u && as.loaded == 1 &&
@@ -261,6 +291,7 @@ static void test_files_and_state(void) {
         char *txt = read_file_raw(path);
         CHECK(txt != NULL && strstr(txt, "\"master\": 55") != NULL &&
                   strstr(txt, "\"beep_profile\": \"off\"") != NULL &&
+                  strstr(txt, "\"oversampling\": \"x8\"") != NULL &&
                   strstr(txt, "\"format_version\": 1") != NULL,
               "saved audio file contents");
         free(txt);

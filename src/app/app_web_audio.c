@@ -51,6 +51,20 @@ float app_web_audio_master_gain(uint8_t master_pct) {
     return (float)master_pct / 100.0f;
 }
 
+uint32_t app_web_audio_map_oversampling(uint8_t oversampling) {
+    switch (oversampling) {
+    case UI_AUDIO_OVERSAMPLING_X2:
+        return AS_OVERSAMPLING_X2;
+    case UI_AUDIO_OVERSAMPLING_X4:
+        return AS_OVERSAMPLING_X4;
+    case UI_AUDIO_OVERSAMPLING_X8:
+        return AS_OVERSAMPLING_X8;
+    case UI_AUDIO_OVERSAMPLING_AUTO:
+    default:
+        return AS_OVERSAMPLING_AUTO;
+    }
+}
+
 uint8_t app_web_audio_map_beep_firmware(uint8_t beep_profile, uint8_t beeps_pct,
                                         uint8_t *beep_strength) {
     uint8_t fw = (uint8_t)AS_BEEP_FIRMWARE_NONE;
@@ -87,6 +101,8 @@ int app_web_audio_build_mix(const ui_audio_settings *s, app_web_audio_mix *out) 
     app_web_audio_map_quality(c.quality, &out->profile, &out->profile_resolved,
                               &out->block_frames);
     out->api_block_frames = (c.quality == UI_AUDIO_QUALITY_AUTO) ? 0u : out->block_frames;
+    out->oversampling = c.oversampling;
+    out->os_factor = app_web_audio_map_oversampling(c.oversampling);
     out->master_gain = app_web_audio_master_gain(c.master);
     out->beep_firmware = app_web_audio_map_beep_firmware(c.beep_profile, c.beeps,
                                                          &out->beep_strength);

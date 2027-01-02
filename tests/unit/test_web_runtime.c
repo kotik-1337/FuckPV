@@ -114,8 +114,9 @@ static void test_defaults(void) {
     check(st.audio.enabled == 1u && st.audio.master == 70u && st.audio.motors == 70u &&
           st.audio.props == 100u && st.audio.wind == 60u && st.audio.beeps == 80u &&
           st.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
-          st.audio.quality == UI_AUDIO_QUALITY_AUTO && st.audio.mute_unfocused == 1u,
-          "init: audio defaults (T-262: 9 fields motors 70/props 100)");
+              st.audio.quality == UI_AUDIO_QUALITY_AUTO && st.audio.mute_unfocused == 1u &&
+              st.audio.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+          "init: audio defaults (T-266: 10 fields, oversampling auto)");
     check(st.hid.channel_count > 0u && st.hid.channel_count <= HID_MAX_CHANNELS,
           "init: HID-профиль по умолчанию");
 }
@@ -154,6 +155,7 @@ static void test_roundtrip(void) {
     a.audio.beep_profile = UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     a.audio.quality = UI_AUDIO_QUALITY_HIGH;
     a.audio.mute_unfocused = 0u;
+    a.audio.oversampling = UI_AUDIO_OVERSAMPLING_X8;
     strcpy(a.hid.name, "web-test");
     a.hid.channel_count = 8u;
 
@@ -170,8 +172,9 @@ static void test_roundtrip(void) {
               strstr(io.audio, "\"motors\": 85") != NULL &&
               strstr(io.audio, "\"props\": 65") != NULL &&
               strstr(io.audio, "\"rotors\"") == NULL &&
-              strstr(io.audio, "\"beep_profile\": \"blheli_s\"") != NULL,
-          "save: fuckpv.audio.v1 JSON/валидация (motors/props, no rotors)");
+              strstr(io.audio, "\"beep_profile\": \"blheli_s\"") != NULL &&
+              strstr(io.audio, "\"oversampling\": \"x8\"") != NULL,
+          "save: fuckpv.audio.v1 JSON/валидация (motors/props/oversampling, no rotors)");
 
     app_web_storage_init(&b);
     n = app_web_storage_load(&b, &(app_web_storage_io){ &io, mem_get, mem_set },
@@ -181,8 +184,9 @@ static void test_roundtrip(void) {
     check(b.audio.enabled == 0u && b.audio.master == 45u && b.audio.motors == 85u &&
               b.audio.props == 65u && b.audio.wind == 35u && b.audio.beeps == 75u &&
               b.audio.beep_profile == UI_AUDIO_BEEP_PROFILE_BLHELI_S &&
-              b.audio.quality == UI_AUDIO_QUALITY_HIGH && b.audio.mute_unfocused == 0u,
-          "load: audio roundtrip (motors/props separate)");
+              b.audio.quality == UI_AUDIO_QUALITY_HIGH && b.audio.mute_unfocused == 0u &&
+              b.audio.oversampling == UI_AUDIO_OVERSAMPLING_X8,
+          "load: audio roundtrip (motors/props/oversampling separate)");
     check(b.ui.lang == UI_LANG_EN && b.ui.units == 1u && b.ui.show_hints == 0u &&
           b.ui.show_fps == 1u && b.ui.stick_mode == 2u && b.ui.deadzone_permille == 120u &&
           b.ui.repeat_delay_ms == 300u && b.ui.repeat_rate_ms == 80u, "load: ui roundtrip");

@@ -25,17 +25,18 @@ static void check(int cond, const char *msg) {
 
 static void test_info_contract(void) {
     mt_web_audio_info info;
-    check(MT_WEB_AUDIO_INFO_WORDS == 64u && MT_WEB_AUDIO_INFO_SIZE == 384u,
-          "T-262: info contract words 64 / bytes 384");
+    check(MT_WEB_AUDIO_INFO_WORDS == 65u && MT_WEB_AUDIO_INFO_SIZE == 388u,
+          "T-266: info contract words 65 / bytes 388");
     check(sizeof(mt_web_audio_info) == (size_t)MT_WEB_AUDIO_INFO_SIZE,
-          "sizeof(mt_web_audio_info) == 384");
+          "sizeof(mt_web_audio_info) == 388");
     check(offsetof(mt_web_audio_info, last_error) == MT_WEB_AUDIO_INFO_WORDS * 4u,
-          "last_error offset == 256");
+          "last_error offset == 260");
     check(offsetof(mt_web_audio_info, motors_pct) == 17u * 4u &&
               offsetof(mt_web_audio_info, props_pct) == 18u * 4u &&
               offsetof(mt_web_audio_info, desc_prop_gain_permille) == 59u * 4u &&
-              offsetof(mt_web_audio_info, os_factor) == 63u * 4u,
-          "T-262: motors/props/prop_gain/os_factor word offsets");
+              offsetof(mt_web_audio_info, os_factor) == 63u * 4u &&
+              offsetof(mt_web_audio_info, os_setting) == 64u * 4u,
+          "T-266: motors/props/prop_gain/os_factor/os_setting word offsets");
     memset(&info, 0, sizeof(info));
     check(mt_web_get_audio_info(NULL) == MT_WEB_ERR_INVALID, "audio_info: NULL -> invalid");
     check(mt_web_get_audio_info(&info) == MT_WEB_ERR_INVALID,
@@ -57,6 +58,14 @@ static void test_mix_mapping(void) {
     ui_audio_defaults(&s);
     check(app_web_audio_build_mix(&s, &m) == 1, "mix: defaults ok");
     check(m.profile == (uint32_t)AS_PROFILE_AUTO && m.api_block_frames == 0u, "mix: auto profile");
+    check(m.oversampling == UI_AUDIO_OVERSAMPLING_AUTO && m.os_factor == 0u,
+          "mix: default oversampling auto / os_factor 0");
+    check(app_web_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_AUTO) == AS_OVERSAMPLING_AUTO &&
+              app_web_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X2) == AS_OVERSAMPLING_X2 &&
+              app_web_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X4) == AS_OVERSAMPLING_X4 &&
+              app_web_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X8) == AS_OVERSAMPLING_X8 &&
+              app_web_audio_map_oversampling(99) == AS_OVERSAMPLING_AUTO,
+          "mix: oversampling UI -> factor mapping");
     check(m.master_gain > 0.699f && m.master_gain < 0.701f, "mix: master 70% -> 0.70");
     check(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && m.beep_strength == 40u,
           "mix: default Bluejay/40");
@@ -72,6 +81,7 @@ static void test_mix_mapping(void) {
     app_web_audio_map_quality(UI_AUDIO_QUALITY_AUTO, &p, &res, &bf);
     check(p == (uint32_t)AS_PROFILE_AUTO, "quality auto -> AUTO");
     s.quality = UI_AUDIO_QUALITY_LOW;
+    s.oversampling = UI_AUDIO_OVERSAMPLING_X8;
     s.master = 45u;
     s.motors = 0u;
     s.props = 0u;
@@ -82,8 +92,9 @@ static void test_mix_mapping(void) {
     check(m.profile == (uint32_t)AS_PROFILE_LOW && m.block_frames == 512u &&
               m.api_block_frames == 512u && m.master_gain > 0.449f &&
               m.master_gain < 0.451f && m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLHELI_S &&
-              m.beep_strength == 50u,
-          "mix: custom values low/45%/BLHeli_S/50");
+              m.beep_strength == 50u && m.oversampling == UI_AUDIO_OVERSAMPLING_X8 &&
+              m.os_factor == AS_OVERSAMPLING_X8,
+          "mix: custom values low/45%/BLHeli_S/50/oversampling x8");
     s.beeps = 0u;
     app_web_audio_build_mix(&s, &m);
     check(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_NONE, "mix: beeps=0 -> NONE");
@@ -145,6 +156,21 @@ static void test_quality_profile_osf(void) {
     as_render(buf, 256u, 2u);
     check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
           "osf: High applies x8");
+    /* T-266: независимая настройка oversampling переопределяет профиль. */
+    s.oversampling = UI_AUDIO_OVERSAMPLING_X2;
+    check(app_web_audio_build_mix(&s, &m) == 1 && m.profile == (uint32_t)AS_PROFILE_HIGH &&
+              m.os_factor == AS_OVERSAMPLING_X2,
+          "osf: High + explicit x2 mix");
+    as_set_oversampling(m.os_factor);
+    as_render(buf, 256u, 2u);
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 2u &&
+              as_get_oversampling() == 2u,
+          "osf: quality High + explicit x2 -> x2");
+    s.oversampling = UI_AUDIO_OVERSAMPLING_AUTO;
+    app_web_audio_build_mix(&s, &m);
+    as_set_oversampling(m.os_factor);
+    as_render(buf, 256u, 2u);
+    check(as__g.os_factor_cur == 8u, "osf: explicit auto returns High x8");
     as_shutdown();
 }
 
@@ -180,6 +206,7 @@ static int web_apply_live(const cp_desc *drone, const ui_audio_settings *s) {
     if (app_web_audio_build_mix(s, &m) != 1) return 0;
     as_set_master_gain(m.master_gain);
     as_set_profile((as_profile)m.profile);
+    (void)as_set_oversampling(m.os_factor);
     if (app_web_audio_build_desc(drone, s, &d, &diag) != 1) return 0;
     return as_set_drone_desc(&d) == MT_OK ? 1 : 0;
 }
@@ -236,6 +263,7 @@ static void test_live_settings_core(void) {
     s2.beeps = 100u;
     s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
     s2.mute_unfocused = 1u;
+    s2.oversampling = UI_AUDIO_OVERSAMPLING_X2;
     check(web_apply_live(&drone, &s2) == 1, "live web: update #2 queued");
     final = s2;
     final.master = 65u;
@@ -245,6 +273,7 @@ static void test_live_settings_core(void) {
     final.beeps = 60u;
     final.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     final.mute_unfocused = 0u;
+    final.oversampling = UI_AUDIO_OVERSAMPLING_X8;
     check(web_apply_live(&drone, &final) == 1, "live web: update #3 queued");
     check(web_near(as_get_master_gain(), 0.65f, 1e-6f) &&
               as_atomic_load_u32(&as__g.muted) == 1u,
@@ -268,7 +297,9 @@ static void test_live_settings_core(void) {
     check(app_web_audio_build_mix(&final, &mix) == 1 &&
               app_web_audio_build_desc(&drone, &final, &d, &diag) == 1,
           "live web: expected final mapping");
-    expected_osf = (mix.profile_resolved == (uint32_t)AS_PROFILE_LOW) ? 2u : 4u;
+    expected_osf = mix.os_factor ? mix.os_factor
+                                 : ((mix.profile_resolved == (uint32_t)AS_PROFILE_LOW) ? 2u : 4u);
+    check(expected_osf == 8u, "live web: explicit oversampling x8 in mix");
     as_get_stats(&stats);
     check(stats.blocks_rendered >= 1u, "live web: render processed after gate opens");
     check(web_near(as_get_master_gain(), mix.master_gain, 1e-6f) &&
@@ -276,7 +307,7 @@ static void test_live_settings_core(void) {
           "live web: master 65% applied on first resumed block");
     check(as__g.profile_cur == (uint8_t)mix.profile_resolved &&
               as__g.os_factor_cur == expected_osf,
-          "live web: AUTO profile resolved/os factor applied");
+          "live web: AUTO profile resolved / explicit OS x8 applied");
     check(as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc) &&
               web_near(as__g.desc_cur.motor_gain, 0.50f, 1e-6f) &&
               web_near(as__g.desc_cur.prop_gain, 0.40f, 1e-6f) &&
@@ -311,9 +342,11 @@ static void test_live_settings_core(void) {
     sh.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
     sh.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
     sh.mute_unfocused = 1u;
+    sh.oversampling = UI_AUDIO_OVERSAMPLING_X2;
     check(app_web_audio_build_mix(&sh, &mix_h) == 1 &&
-              mix_h.profile == (uint32_t)AS_PROFILE_HIGH && mix_h.block_frames == 256u,
-          "live web: HIGH mix profile/block 256");
+              mix_h.profile == (uint32_t)AS_PROFILE_HIGH && mix_h.block_frames == 256u &&
+              mix_h.os_factor == AS_OVERSAMPLING_X2,
+          "live web: HIGH mix profile/block 256 + explicit x2");
     memset(&cfg, 0, sizeof(cfg));
     cfg.struct_size = (uint32_t)sizeof(cfg);
     cfg.sample_rate = 48000u;
@@ -323,6 +356,7 @@ static void test_live_settings_core(void) {
     cfg.block_frames = (uint16_t)mix_h.api_block_frames;
     check(as_init(&cfg, 48000u, 0u) == MT_OK, "live web: HIGH reinit ok");
     as_set_master_gain(mix_h.master_gain);
+    (void)as_set_oversampling(mix_h.os_factor);
     as_set_muted(1u);
     check(app_web_audio_build_desc(&drone, &sh, &d, &diag) == 1 &&
               as_set_drone_desc(&d) == MT_OK,
@@ -331,8 +365,8 @@ static void test_live_settings_core(void) {
           "live web: mute_unfocused=1 closes gate on focus loss");
     as_set_muted(0u);
     as_render(buf, 256u, 2u);
-    check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
-          "live web: quality HIGH applied profile HIGH / x8");
+    check(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 2u,
+          "live web: quality HIGH + explicit x2 applied (profile HIGH / x2)");
     check(web_near(as_get_master_gain(), 0.45f, 1e-6f) &&
               web_near(as__g.out_gain_cur, 0.45f, 1e-4f),
           "live web: master 45% applied after quality change");

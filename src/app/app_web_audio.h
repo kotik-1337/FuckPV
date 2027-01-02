@@ -30,6 +30,8 @@ typedef struct {
     uint32_t profile_resolved; /* LOW/MEDIUM/HIGH (AUTO -> LOW в WASM, MEDIUM на desktop) */
     uint32_t block_frames;  /* 256/512 по профилю/качеству */
     uint32_t api_block_frames; /* 0 для AUTO (по профилю в as_init), иначе block_frames */
+    uint8_t oversampling;   /* T-266: UI_AUDIO_OVERSAMPLING_* */
+    uint32_t os_factor;     /* T-266: AS_OVERSAMPLING_* (0/2/4/8) */
     float master_gain;      /* 0..1 */
     uint8_t beep_firmware;  /* AS_BEEP_FIRMWARE_* (с учётом beeps=0/off) */
     uint8_t beep_strength;  /* 1..255 (80 % -> 40, как дефолт Beep_Strength) */
@@ -58,6 +60,8 @@ typedef struct {
 void app_web_audio_map_quality(uint8_t quality, uint32_t *profile, uint32_t *resolved,
                                uint32_t *block_frames);
 float app_web_audio_master_gain(uint8_t master_pct);
+/* T-266: oversampling UI (0 auto..3 x8) -> AS_OVERSAMPLING_* (0/2/4/8). */
+uint32_t app_web_audio_map_oversampling(uint8_t oversampling);
 uint8_t app_web_audio_map_beep_firmware(uint8_t beep_profile, uint8_t beeps_pct,
                                         uint8_t *beep_strength);
 int app_web_audio_build_mix(const ui_audio_settings *s, app_web_audio_mix *out);

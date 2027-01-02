@@ -232,6 +232,19 @@ static const char *aa_quality_name(uint8_t quality) {
     }
 }
 
+static const char *aa_oversampling_name(uint8_t ov) {
+    switch (ov) {
+    case UI_AUDIO_OVERSAMPLING_X2:
+        return "x2";
+    case UI_AUDIO_OVERSAMPLING_X4:
+        return "x4";
+    case UI_AUDIO_OVERSAMPLING_X8:
+        return "x8";
+    default:
+        return "auto";
+    }
+}
+
 int app_audio_build_json(const ui_audio_settings *s, char *buf, size_t cap, size_t *out_len) {
     ui_audio_settings c;
     int n;
@@ -252,13 +265,14 @@ int app_audio_build_json(const ui_audio_settings *s, char *buf, size_t cap, size
                  "    \"beeps\": %u,\n"
                  "    \"beep_profile\": \"%s\",\n"
                  "    \"quality\": \"%s\",\n"
+                 "    \"oversampling\": \"%s\",\n"
                  "    \"mute_unfocused\": %s\n"
                  "  }\n"
                  "}\n",
                  APP_AUDIO_SCHEMA, APP_AUDIO_FORMAT_VERSION, c.enabled ? "true" : "false",
                  (unsigned)c.master, (unsigned)c.motors, (unsigned)c.props, (unsigned)c.wind,
                  (unsigned)c.beeps, aa_profile_name(c.beep_profile), aa_quality_name(c.quality),
-                 c.mute_unfocused ? "true" : "false");
+                 aa_oversampling_name(c.oversampling), c.mute_unfocused ? "true" : "false");
     if (n < 0 || (size_t)n >= cap)
         return -1;
     if (out_len)
@@ -312,6 +326,39 @@ static uint8_t aa_parse_quality(const char *src) {
     if (aa_get_int(src, "quality", &v) && v >= 0 && v < (int)UI_AUDIO_QUALITY_COUNT)
         return (uint8_t)v;
     return (uint8_t)UI_AUDIO_QUALITY_DEFAULT;
+}
+
+static uint8_t aa_parse_oversampling(const char *src) {
+    char str[32];
+    int v;
+    if (aa_get_str(src, "oversampling", str, sizeof(str))) {
+        if (strcmp(str, "auto") == 0)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO;
+        if (strcmp(str, "x2") == 0 || strcmp(str, "2") == 0 ||
+            strcmp(str, "2x") == 0)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X2;
+        if (strcmp(str, "x4") == 0 || strcmp(str, "4") == 0 ||
+            strcmp(str, "4x") == 0)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X4;
+        if (strcmp(str, "x8") == 0 || strcmp(str, "8") == 0 ||
+            strcmp(str, "8x") == 0)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X8;
+        return (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
+    }
+    /* Числовая форма: 0 = auto, 2/4/8 = фактор x2/x4/x8; иные значения
+     * (включая 1/3) неоднозначны и трактуются как Auto. */
+    if (aa_get_int(src, "oversampling", &v)) {
+        if (v == 0)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO;
+        if (v == 2)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X2;
+        if (v == 4)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X4;
+        if (v == 8)
+            return (uint8_t)UI_AUDIO_OVERSAMPLING_X8;
+        return (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
+    }
+    return (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
 }
 
 int app_audio_parse_json(const char *json, ui_audio_settings *out, char *err, size_t cap) {
@@ -368,6 +415,8 @@ int app_audio_parse_json(const char *json, ui_audio_settings *out, char *err, si
         s.beep_profile = aa_parse_profile(src);
     if (aa_find_key(src, "quality") != NULL)
         s.quality = aa_parse_quality(src);
+    if (aa_find_key(src, "oversampling") != NULL)
+        s.oversampling = aa_parse_oversampling(src);
     if (aa_get_bool(src, "mute_unfocused", &v))
         s.mute_unfocused = (uint8_t)(v ? 1 : 0);
     ui_audio_clamp(&s);
@@ -508,7 +557,8 @@ const ui_audio_settings *app_audio_get(const app_audio_state *as) {
                                           (uint8_t)UI_AUDIO_WIND_DEFAULT,
                                           (uint8_t)UI_AUDIO_BEEPS_DEFAULT,
                                           (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT,
-                                          (uint8_t)UI_AUDIO_QUALITY_DEFAULT, 1u};
+                                          (uint8_t)UI_AUDIO_QUALITY_DEFAULT, 1u,
+                                          (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT};
     return as ? &as->s : &def;
 }
 

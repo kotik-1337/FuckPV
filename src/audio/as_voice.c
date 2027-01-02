@@ -41,19 +41,32 @@
 #define AS_ESC_START_STEP 192u  /* 4 мс */
 #define AS_ARM_TAU_S      0.050f
 #define AS_SAW_MIX        0.80f /* уровень supersaw-банка относительно BPF tone */
+/* T-266: throttle-зависимый LP тембра supersaw (на низком газе темнее/мягче,
+ * на высоком ярче; cutoff = fbp * (base + span * cmd), Гц). */
+#define AS_SAW_LP_BASE    4.0f
+#define AS_SAW_LP_SPAN    26.0f
+#define AS_SAW_LP_MIN_HZ  180.0f
+#define AS_SAW_LP_MAX_HZ  18000.0f
+/* T-266: низкий газ — до hover; выше 0.33 газа тембр максимально яркий
+ * (T-263 hover/full метрики сохраняются, низкий газ остаётся темнее). */
+#define AS_GAS_DARK_LO    0.08f
+#define AS_GAS_DARK_HI    0.33f
 /* T-263: RPM-гейт громкости motor/prop слоёв (абсолютные об/мин, smoothstep). */
 #define AS_RPM_GATE_LO     3000.0f
 #define AS_RPM_GATE_HI     6500.0f
 #define AS_RPM_GATE_TAU_ATT 0.040f
 #define AS_RPM_GATE_TAU_REL 0.120f
-/* T-264: armed-idle floor (громкость холостого хода как у 3" cinewhoop).
+/* T-264/T-266: armed idle — калиброванный по спектру/HPF уровень.
  * Порог определяется RPM-профилем rpm_max (idle ~7.15% rpm_max), cmd около idle;
- * усиление компенсирует профильный HPF на BPF (RBJ Q=0.7071). */
+ * idle_gain рассчитывается из спектральной мощности BPF+supersaw после
+ * профильного HPF (120/180/210 Гц) так, чтобы пост-HPF RMS до мастера был
+ * одинаковым по пресетам (~AS_IDLE_TARGET_RMS, до мастера; master 70 % => ~-36 dBFS). */
 #define AS_IDLE_CMD_MAX     0.12f
 #define AS_IDLE_RPM_FRAC    0.0715f
 #define AS_IDLE_RAMP_LO     0.85f
-#define AS_IDLE_FLOOR       0.114f
-#define AS_IDLE_REF_BPF_HZ  186.8f
+#define AS_IDLE_TARGET_RMS  0.0175f
+#define AS_IDLE_NOISE_RMS   0.137f /* RMS uniform white через HP150+4xLP3200 (без HPF) */
+#define AS_IDLE_NOISE_HZ    500.0f /* центроид шумовой полосы для оценки HPF */
 
 /* V1.2: более яркий спектр писков (более пологий спад 1/k^0.7, до 12 гармоник,
  * сумма весов 4.3334; нормировка сохраняет суммарный пик ~1 как у прежней таблицы). */
@@ -70,14 +83,16 @@ static const float AS_ESC_DETUNE[AS_EV_VOICES] = {1.0f, 0.994f, 1.005f, 0.996f};
 static const float AS_ESC_GAIN[AS_EV_VOICES] = {1.0f, 0.90f, 0.95f, 0.88f};
 static const float AS_ESC_PAN[AS_EV_VOICES] = {-0.35f, 0.35f, -0.15f, 0.15f};
 
-/* Умеренный supersaw: центральный голос доминирует, боковые — мягкий расстроенный
- * банк без чрезмерного хора/биений. */
-static const float AS_SAW_OFF3[3] = {-0.006f, 0.0f, 0.006f};
-static const float AS_SAW_W3[3] = {0.22f, 1.0f, 0.22f};
-static const float AS_SAW_OFF5[5] = {-0.012f, -0.006f, 0.0f, 0.006f, 0.012f};
-static const float AS_SAW_W5[5] = {0.10f, 0.18f, 1.0f, 0.18f, 0.10f};
-static const float AS_SAW_OFF7[7] = {-0.018f, -0.012f, -0.006f, 0.0f, 0.006f, 0.012f, 0.018f};
-static const float AS_SAW_W7[7] = {0.06f, 0.10f, 0.16f, 1.0f, 0.16f, 0.10f, 0.06f};
+/* T-266: supersaw-банк с более выраженными sidebands (PO: низкий газ звучал
+ * синусоидно/органом). Центральный голос остаётся ведущим, но боковые веса и
+ * расстройка заметно усилены; число голосов: Low/Medium 3, High 5. */
+static const float AS_SAW_OFF3[3] = {-0.010f, 0.0f, 0.010f};
+static const float AS_SAW_W3[3] = {0.42f, 1.0f, 0.42f};
+static const float AS_SAW_OFF5[5] = {-0.016f, -0.008f, 0.0f, 0.008f, 0.016f};
+static const float AS_SAW_W5[5] = {0.28f, 0.42f, 1.0f, 0.42f, 0.28f};
+static const float AS_SAW_OFF7[7] = {-0.020f, -0.014f, -0.007f, 0.0f, 0.007f, 0.014f, 0.020f};
+static const float AS_SAW_W7[7] = {0.14f, 0.20f, 0.30f, 1.0f, 0.30f, 0.20f, 0.14f};
+static const int AS_SAW_K[AS_SAW_TABLES] = {2, 4, 6, 8, 12};
 
 /* Встроенная мелодия Bluejay по умолчанию (128-байтный блоб: 4 метаданных + пары
  * Temp4/Temp3; 13,0 — пауза 13 мс; 211,0 — пауза 211 мс; ноты B4/E5/B4/F#5/E5/B5/B5). */
@@ -141,6 +156,49 @@ static void as_bpf_weights(uint32_t blades, float bright, float* out) {
         }
         out[k] = base[k] * bpow * dpow;
     }
+}
+
+/* T-266: магнитуда RBJ HPF 2-го порядка Q=0.7071 (как в as_post.c/T-263). */
+static float as_hpf_mag(float f_hz, float hpf_hz) {
+    if (!(f_hz > 0.0f) || !(hpf_hz > 0.0f)) return 0.0f;
+    float r = f_hz / hpf_hz;
+    float rr = r * r;
+    return rr / mt_sqrt(1.0f + rr * rr);
+}
+
+/* T-266: комплексная передача банка мод рамы на частоте f (коэффициенты
+ * mode_b0/a1/a2 рассчитаны на fs_os; H = b0(1-z^-2)/(1+a1 z^-1+a2 z^-2)). */
+static void as_mode_transfer(const as_state* s, int mode_count, float f_hz, float fs_os,
+                             float* out_r, float* out_i) {
+    float tr = 0.0f, ti = 0.0f;
+    if (f_hz > 0.0f) {
+        float w = MT_TWO_PI * f_hz / fs_os;
+        float c = mt_cos(w);
+        float sn = mt_sin(w);
+        float c2 = c * c - sn * sn;
+        float s2 = 2.0f * sn * c;
+        for (int m = 0; m < mode_count && m < (int)AS_FRAME_MODES_MAX; ++m) {
+            float nr = s->mode_b0[m] * (1.0f - c2);
+            float ni = s->mode_b0[m] * s2;
+            float dr = 1.0f + s->mode_a1[m] * c + s->mode_a2[m] * c2;
+            float di = -s->mode_a1[m] * sn - s->mode_a2[m] * s2;
+            float d2 = dr * dr + di * di;
+            if (d2 <= 1.0e-20f) continue;
+            float hr = (nr * dr + ni * di) / d2;
+            float hi = (ni * dr - nr * di) / d2;
+            float g = s->mode_gain[m] * AS_MODE_MIX;
+            tr += g * hr;
+            ti += g * hi;
+        }
+    }
+    if (out_r) *out_r = tr;
+    if (out_i) *out_i = ti;
+}
+
+/* T-266: фаза из 32-битного аккумулятора (0x9E3779B9 * mult, turns) в радианах. */
+static float as_phase_rad(uint32_t mult) {
+    uint32_t ph = 0x9E3779B9u * mult;
+    return MT_TWO_PI * ((float)ph * (1.0f / 4294967296.0f));
 }
 
 static int as_partial_allowed(float f, int is_low) {
@@ -273,9 +331,13 @@ void as__voice_reset(as_state* s) {
         r->lfo_phase[1] = 0x7654321u * (i + 1u);
         r->pan_l = AS_SQRT_HALF;
         r->pan_r = AS_SQRT_HALF;
+        r->saw_tbl_idx = 0;
+        r->saw_lp = 0.0f;
+        r->saw_lp_a = 0.0f;
     }
     s->low_rng = 0x7F4A7C15u;
-    s->low_hp_x = s->low_hp_y = s->low_lp = 0.0f;
+    s->low_hp_x = s->low_hp_y = 0.0f;
+    s->low_lp1 = s->low_lp2 = s->low_lp3 = s->low_lp4 = 0.0f;
     s->low_noise_amp = 0.0f;
 
     s->noise_hp_a = s->noise_lp_a = s->noise_turb_a = 0.0f;
@@ -398,6 +460,38 @@ void as__voice_reset(as_state* s) {
     as_atomic_store_u32(&s->pcm_tail, 0u);
 
     s->block_active_voices = 0u;
+}
+
+/* T-266: смена per-layer OS на границе блока — детерминированно масштабируем
+ * длительности/позиции активных event/beep-голосов и пересчитываем inc. */
+void as__voice_rescale_os(as_state* s, uint32_t old_osf, uint32_t new_osf) {
+    if (s == NULL || old_osf == 0u || new_osf == 0u || old_osf == new_osf) return;
+    float ratio = (float)new_osf / (float)old_osf;
+    for (int i = 0; i < s->ev_seg_count && i < (int)AS_EV_MAX_SEG; ++i) {
+        float d = (float)s->ev_seg[i].dur * ratio + 0.5f;
+        if (d < 1.0f) d = 1.0f;
+        s->ev_seg[i].dur = (uint32_t)d;
+    }
+    if (s->beep_total > 0u) {
+        float tot = (float)s->beep_total * ratio + 0.5f;
+        float pos = (float)s->beep_pos * ratio + 0.5f;
+        float atk = (float)s->beep_atk * ratio + 0.5f;
+        float rel = (float)s->beep_rel * ratio + 0.5f;
+        s->beep_total = (tot > 1.0f) ? (uint32_t)tot : 1u;
+        s->beep_pos = (pos > 0.0f) ? (uint32_t)pos : 0u;
+        if (s->beep_pos > s->beep_total) s->beep_pos = s->beep_total;
+        s->beep_atk = (atk > 1.0f) ? (uint32_t)atk : 1u;
+        s->beep_rel = (rel > 1.0f) ? (uint32_t)rel : 1u;
+        if (s->beep_freq_hz > 0.0f) s->beep_inc = as_freq_to_inc_os(s->beep_freq_hz, new_osf);
+    }
+    for (uint32_t v = 0; v < AS_EV_VOICES; ++v) {
+        float dl = (float)s->ev_voice[v].delay_left * ratio + 0.5f;
+        float sp = (float)s->ev_voice[v].seg_pos * ratio + 0.5f;
+        s->ev_voice[v].delay_left = (dl > 0.0f) ? (uint32_t)dl : 0u;
+        s->ev_voice[v].seg_pos = (sp > 0.0f) ? (uint32_t)sp : 0u;
+        if (s->ev_voice[v].freq_hz > 0.0f)
+            s->ev_voice[v].inc = as_freq_to_inc_os(s->ev_voice[v].freq_hz, new_osf);
+    }
 }
 
 void as__voice_design_decimators(as_state* s) {
@@ -828,11 +922,22 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     float fbp_sum = 0.0f;
     float vtip_sum = 0.0f;
     float cmd_sum = 0.0f;
-    float low_amp_sum = 0.0f;
+    float low_amp_sq = 0.0f;
     float gate_sum = 0.0f;
     float pw_sum = 0.0f;
     float ibat = mt_clampf(s->sm.ibat_a, 0.0f, 200.0f);
     float ibat_n = ibat / 60.0f;
+    int saw_prof_max = is_low ? 1 : (is_high ? 4 : 3); /* K=4 / 8 / 12 */
+    float hpf_idle_hz = is_low ? 120.0f : (is_high ? 210.0f : 180.0f);
+    /* T-266: коэффициенты панорамы для idle-калибровки (4 ротора, синхронные
+     * тоны складываются когерентно, шум — некогерентно). */
+    float pan_l_sq_sum = 0.0f;
+    for (uint32_t i = 0; i < AS_MOTORS; ++i) {
+        float p = mt_clampf(d->rotor_pos_frd[i][1] / 0.30f, -0.6f, 0.6f);
+        float a = (p + 1.0f) * (MT_PI_F * 0.25f);
+        float pl = mt_cos(a);
+        pan_l_sq_sum += pl * pl;
+    }
 
     for (uint32_t i = 0; i < AS_MOTORS; ++i) {
         as_rotor* r = &s->rotor[i];
@@ -843,56 +948,20 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         float gt = mt_clampf((arpm - AS_RPM_GATE_LO) / (AS_RPM_GATE_HI - AS_RPM_GATE_LO),
                              0.0f, 1.0f);
         float gate_target = gt * gt * (3.0f - 2.0f * gt);
-        float cmd_i = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
-        float rpm_max_i = d->rpm_max[i];
-        if (!(rpm_max_i > 0.0f)) rpm_max_i = 40000.0f;
-        float norm_i = mt_clampf(arpm / rpm_max_i, 0.0f, 1.0f);
-        /* T-264: armed idle: cmd в околозайдловой зоне и обороты около 7.15% rpm_max.
-         * Ниже 0.85*idle floor=0 (низкие обороты до idle не гудят); 0/дизарм => 0. */
-        if (cmd_i > 0.01f && cmd_i <= AS_IDLE_CMD_MAX && arpm > 0.0f) {
-            float idle_lo = AS_IDLE_RPM_FRAC * AS_IDLE_RAMP_LO;
-            float idle_rpm = AS_IDLE_RPM_FRAC;
-            float it = mt_clampf((norm_i - idle_lo) / (idle_rpm - idle_lo), 0.0f, 1.0f);
-            it = it * it * (3.0f - 2.0f * it);
-            uint32_t bl_idle = (uint32_t)d->blades[i];
-            if (bl_idle == 0u) bl_idle = 3u;
-            float fbp_idle = (float)bl_idle * arpm / 60.0f;
-            float hpf_idle = is_low ? 120.0f : (is_high ? 210.0f : 180.0f);
-            float rr = (fbp_idle > 0.0f) ? (fbp_idle / hpf_idle) : 1.0f;
-            rr *= rr;
-            float mag = rr / mt_sqrt(1.0f + rr * rr);
-            float ref = (AS_IDLE_REF_BPF_HZ / hpf_idle);
-            ref *= ref;
-            ref = ref / mt_sqrt(1.0f + ref * ref);
-            /* Полная компенсация HPF на фундаментали переусилила бы гармоники/шум:
-             * корень 4-й степени даёт равную слышимую громкость по 5 пресетам (±2 дБ). */
-            float comp = (mag > 1.0e-4f && ref > 0.0f) ? (ref / mag) : 1.0f;
-            comp = mt_sqrt(mt_sqrt(comp));
-            float idle_gate = AS_IDLE_FLOOR * comp * it;
-            if (idle_gate > 1.0f) idle_gate = 1.0f;
-            if (idle_gate > gate_target) gate_target = idle_gate;
-        }
-        float gate_cur = r->rpm_gate;
-        if ((s->flags & AS_FLAG_NO_SMOOTHING) != 0u) {
-            gate_cur = gate_target;
-        } else if (gate_target != gate_cur) {
-            float tau = (gate_target > gate_cur) ? AS_RPM_GATE_TAU_ATT : AS_RPM_GATE_TAU_REL;
-            float ga = 1.0f - mt_exp(-block_dur / tau);
-            if (!(ga > 0.0f) || ga > 1.0f) ga = 1.0f;
-            gate_cur += (gate_target - gate_cur) * ga;
-            if (mt_fabsf(gate_cur - gate_target) < 1.0e-4f) gate_cur = gate_target;
-        }
-        if (!mt_is_finite(gate_cur)) gate_cur = gate_target;
-        gate_cur = mt_clampf(gate_cur, 0.0f, 1.0f);
-        r->rpm_gate = gate_cur;
-        float g_rpm = gate_cur;
-        float prop_gate_i = prop_gate_base * g_rpm;
-        float motor_gate_i = motor_gate_base * g_rpm;
+        float cmd = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
         float rpm_max = d->rpm_max[i];
         if (!(rpm_max > 0.0f)) rpm_max = 40000.0f;
         float norm = mt_clampf(arpm / rpm_max, 0.0f, 1.0f);
-        float cmd = mt_clampf(s->sm.cmd[i], 0.0f, 1.0f);
-        pw_sum += cmd * cmd * mt_sqrt(cmd) * g_rpm;
+        /* T-264/T-266: armed idle — cmd в околозайдловой зоне и обороты около
+         * 7.15% rpm_max. Ниже 0.85*idle idle_gain=0 (не гудит); 0/дизарм => 0. */
+        int idle_zone = (cmd > 0.01f && cmd <= AS_IDLE_CMD_MAX && arpm > 0.0f) ? 1 : 0;
+        float idle_it = 0.0f;
+        if (idle_zone) {
+            float idle_lo = AS_IDLE_RPM_FRAC * AS_IDLE_RAMP_LO;
+            float idle_rpm = AS_IDLE_RPM_FRAC;
+            idle_it = mt_clampf((norm - idle_lo) / (idle_rpm - idle_lo), 0.0f, 1.0f);
+            idle_it = idle_it * idle_it * (3.0f - 2.0f * idle_it);
+        }
         int base_active = (arpm > 500.0f || cmd > 0.01f) ? 1 : 0;
         float fm = arpm / 60.0f;
         float s_cmd = mt_sqrt(cmd);
@@ -900,8 +969,13 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
         if (blades == 0u) blades = 3u;
         float v_tip = MT_PI_F * dia * fm;
         float mach = v_tip / 343.0f;
+        /* T-266: яркость BPF-гармоник зависит от газа (низкий газ темнее,
+         * высокий ярче) — не постоянный яркий хор. */
+        float gas_bright = mt_clampf((cmd - AS_GAS_DARK_LO) / (AS_GAS_DARK_HI - AS_GAS_DARK_LO),
+                                     0.0f, 1.0f);
         float bright = mt_clampf(0.65f + 0.35f * (pitch_ratio / 0.92f), 0.55f, 1.5f) *
-                       (0.9f + 0.1f * mt_clampf(mach / 0.55f, 0.0f, 1.5f));
+                       (0.9f + 0.1f * mt_clampf(mach / 0.55f, 0.0f, 1.5f)) *
+                       (0.85f + 0.15f * gas_bright);
 
         float thrust = s->sm.thrust_n[i];
         if (!mt_is_finite(thrust)) thrust = 0.0f;
@@ -933,16 +1007,171 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             base = 0.28f * cmd * (0.3f + 0.7f * norm) + 0.02f * cmd;
             if (arpm > 500.0f) base += 0.02f;
         }
+
+        float fbp = (float)blades * fm;
+        float bw[AS_MAX_BPF_HARM];
+        as_bpf_weights(blades, bright, bw);
+
+        /* T-266: выбор band-limited saw-таблицы с учётом профиля и fmax
+         * (гармоники таблицы не должны превышать 0.45*Fs). */
+        int saw_sel = -1;
+        if (fbp > 0.0f) {
+            for (int t = saw_prof_max; t >= 0; --t) {
+                if ((float)AS_SAW_K[t] * fbp < fmax) {
+                    saw_sel = t;
+                    break;
+                }
+            }
+        }
+        float saw_fc = fbp * (AS_SAW_LP_BASE + AS_SAW_LP_SPAN * gas_bright);
+        saw_fc = mt_clampf(saw_fc, AS_SAW_LP_MIN_HZ, AS_SAW_LP_MAX_HZ);
+        float saw_lp_a = 1.0f - mt_exp(-(MT_TWO_PI * saw_fc / fs_os));
+
+        /* Широкополосный аэро-шум: амплитуда на единицу gate (без g_arm/gate). */
+        float bb_u = 0.0f;
+        if (base_active && noise_on) {
+            float bb_weight;
+            if (blades <= 2u) bb_weight = 0.80f;
+            else if (blades == 3u) bb_weight = 1.00f;
+            else if (blades == 4u) bb_weight = 1.20f;
+            else bb_weight = mt_clampf(1.20f + 0.08f * (float)(blades - 4u), 1.20f, 1.60f);
+            float cmd_noise = cmd * (0.5f + 0.5f * s_cmd);
+            float mach_mod = 0.6f + 0.4f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
+            float load_noise = 1.0f + 0.18f * mt_clampf(ibat_n, 0.0f, 2.0f) + 0.05f * load_est;
+            bb_u = AS_BB_COEFF * bb_weight * cmd_noise * (0.3f + 0.7f * norm) * mach_mod *
+                   load_noise * jmod * boost_mod * pg;
+            if (!mt_is_finite(bb_u) || bb_u < 0.0f) bb_u = 0.0f;
+        }
+
+        /* T-266: калиброванный idle gain по спектральной мощности после HPF.
+         * Оцениваем пост-HPF RMS роторной шины на единицу gate:
+         *  - BPF-гармоники + центральный saw-голос когерентны (с фазой LP);
+         *  - боковые saw-голоса — некогерентная мощность;
+         *  - 4 синхронных ротора складываются когерентно (pan_sum), шум — нет;
+         *  - моды рамы возбуждаются p_bus (4 ротора) и проходят HPF;
+         *  - broadband шум — HP150+4xLP3200 (RMS 0.137 белого uniform) + HPF.
+         * Масштабируем к AS_IDLE_TARGET_RMS: громкость равна на всех пресетах
+         * (BPF 65..187 Гц) без переусиления баса на полёте (T-263 не меняется). */
+        if (idle_zone && base_active && idle_it > 0.0f && pg > 0.0f) {
+            float tone_u = pg * base * load_mod * boost_mod;
+            float saw_u = tone_u * AS_SAW_MIX;
+            int K = (saw_sel >= 0) ? AS_SAW_K[saw_sel] : 0;
+            int harm_lim = bp_harm;
+            if (K > harm_lim) harm_lim = K;
+            if (harm_lim > 16) harm_lim = 16;
+            float inv_sum = 0.0f;
+            if (K > 0) {
+                for (int h = 1; h <= K; ++h) inv_sum += 1.0f / ((float)h * (float)h);
+            }
+            int vc = saw_n / 2;
+            float wc = saw_w[vc] * saw_wnorm;
+            float side_frac = 1.0f - wc * wc;
+            if (side_frac < 0.0f) side_frac = 0.0f;
+            float power = 0.0f;
+            for (int h = 1; h <= harm_lim; ++h) {
+                float fh = fbp * (float)h;
+                if (!(fh > 0.0f) || fh >= fmax) break;
+                float hm = as_hpf_mag(fh, hpf_idle_hz);
+                float bpf_amp = (h <= bp_harm && h <= (int)AS_MAX_BPF_HARM)
+                                    ? (tone_u * bw[h - 1])
+                                    : 0.0f;
+                float saw_amp = 0.0f;
+                float saw_lp = 0.0f;
+                float saw_lpr = 0.0f;
+                float side_pow_peak = 0.0f;
+                if (K > 0 && saw_u > 0.0f && inv_sum > 0.0f && h <= K) {
+                    saw_lpr = fh / saw_fc;
+                    saw_lp = 1.0f / mt_sqrt(1.0f + saw_lpr * saw_lpr);
+                    float coef = (1.0f / (float)h) / mt_sqrt(inv_sum);
+                    saw_amp = saw_u * wc * coef;
+                    side_pow_peak = saw_u * saw_u * side_frac * coef * coef * saw_lp * saw_lp;
+                }
+                float hr = 0.0f, hi = 0.0f;
+                as_mode_transfer(s, mode_count, fh, fs_os, &hr, &hi);
+                float mode_pow = hr * hr + hi * hi;
+                float dir_r = 0.0f, dir_i = 0.0f;
+                float bus_r = 0.0f, bus_i = 0.0f;
+                for (uint32_t ri = 0; ri < AS_MOTORS; ++ri) {
+                    float phb = as_phase_rad(ri * 7u + (uint32_t)h);
+                    float cb = mt_cos(phb);
+                    float sb = mt_sin(phb);
+                    float br = bpf_amp * cb;
+                    float bi = bpf_amp * sb;
+                    if (saw_amp > 0.0f) {
+                        uint32_t mult = (uint32_t)h * (ri * 17u + (uint32_t)vc + 5u);
+                        float phs = as_phase_rad(mult);
+                        float cs = mt_cos(phs);
+                        float ss = mt_sin(phs);
+                        /* H_lp(f)=1/(1+j f/fc): Re=lp^2, Im=-lp^2*(f/fc). */
+                        float hlr = saw_lp * saw_lp;
+                        float hli = -hlr * saw_lpr;
+                        float sr = saw_amp * (cs * hlr - ss * hli);
+                        float si = saw_amp * (cs * hli + ss * hlr);
+                        br += sr;
+                        bi += si;
+                    }
+                    float pl = s->rotor[ri].pan_l;
+                    dir_r += br * pl;
+                    dir_i += bi * pl;
+                    bus_r += br;
+                    bus_i += bi;
+                }
+                /* Моды добавляются в обе шины; учитываем когерентность с тоном. */
+                float mr = bus_r * hr - bus_i * hi;
+                float mi = bus_r * hi + bus_i * hr;
+                float tot_r = dir_r + mr;
+                float tot_i = dir_i + mi;
+                float harm_p = 0.5f * (tot_r * tot_r + tot_i * tot_i);
+                /* Боковые расстроенные голоса ортогональны во времени:
+                 * мощность (pan + моды) без кросс-члена с тоном. */
+                if (side_pow_peak > 0.0f) {
+                    harm_p += 0.5f * side_pow_peak *
+                              (pan_l_sq_sum + (float)AS_MOTORS * mode_pow);
+                }
+                power += harm_p * hm * hm;
+            }
+            float noise_power = 0.0f;
+            if (bb_u > 0.0f) {
+                float hn = as_hpf_mag(AS_IDLE_NOISE_HZ, hpf_idle_hz);
+                float n = AS_IDLE_NOISE_RMS * bb_u * hn;
+                noise_power = n * n * pan_l_sq_sum;
+            }
+            power += noise_power;
+            float rms_u = (power > 0.0f) ? mt_sqrt(power) : 0.0f;
+            if (rms_u > 1.0e-7f) {
+                float idle_gate = (AS_IDLE_TARGET_RMS / rms_u) * idle_it;
+                if (idle_gate > AS_IDLE_GAIN_MAX) idle_gate = AS_IDLE_GAIN_MAX;
+                if (idle_gate > gate_target) gate_target = idle_gate;
+            }
+        }
+
+        float gate_cur = r->rpm_gate;
+        if ((s->flags & AS_FLAG_NO_SMOOTHING) != 0u) {
+            gate_cur = gate_target;
+        } else if (gate_target != gate_cur) {
+            float tau = (gate_target > gate_cur) ? AS_RPM_GATE_TAU_ATT : AS_RPM_GATE_TAU_REL;
+            float ga = 1.0f - mt_exp(-block_dur / tau);
+            if (!(ga > 0.0f) || ga > 1.0f) ga = 1.0f;
+            gate_cur += (gate_target - gate_cur) * ga;
+            if (mt_fabsf(gate_cur - gate_target) < 1.0e-4f) gate_cur = gate_target;
+        }
+        if (!mt_is_finite(gate_cur)) gate_cur = gate_target;
+        gate_cur = mt_clampf(gate_cur, 0.0f, AS_IDLE_GAIN_MAX);
+        r->rpm_gate = gate_cur;
+        float g_rpm = gate_cur;
+        float prop_gate_i = prop_gate_base * g_rpm;
+        float motor_gate_i = motor_gate_base * g_rpm;
+        pw_sum += cmd * cmd * mt_sqrt(cmd) * g_rpm;
         float amp_prop = prop_gate_i * base * load_mod * boost_mod;
         if (!mt_is_finite(amp_prop) || amp_prop < 0.0f) amp_prop = 0.0f;
         r->tone_amp = amp_prop;
         r->saw_amp = amp_prop * AS_SAW_MIX;
+        r->saw_tbl_idx = saw_sel;
+        r->saw_lp_a = saw_lp_a;
+        if (saw_sel < 0 || !base_active || amp_prop <= 0.0f) r->saw_lp = 0.0f;
 
         /* BPF-гармоники (prop-слой). */
-        float bw[AS_MAX_BPF_HARM];
-        as_bpf_weights(blades, bright, bw);
         int nb = 0;
-        float fbp = (float)blades * fm;
         if (base_active && amp_prop > 0.0f) {
             for (int k = 0; k < bp_harm && k < (int)AS_MAX_BPF_HARM; ++k) {
                 float fk = fbp * (float)(k + 1);
@@ -963,7 +1192,7 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
 
         /* Supersaw-банк (prop-слой): band-limited saw-голоса вокруг f_bp. */
         int nsaw = 0;
-        if (base_active && amp_prop > 0.0f && fbp > 0.0f) {
+        if (base_active && amp_prop > 0.0f && fbp > 0.0f && saw_sel >= 0) {
             for (int v = 0; v < saw_n && v < (int)AS_MAX_SAW_VOICES; ++v) {
                 float fv = fbp * (1.0f + saw_off[v]);
                 if (fv > 0.0f && fv < fmax) {
@@ -1020,23 +1249,13 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
             }
         }
 
-        /* Широкополосный аэро-шум (prop-слой). */
-        float bb = 0.0f;
-        if (base_active && noise_on && prop_gate_i > 0.0f) {
-            float bb_weight;
-            if (blades <= 2u) bb_weight = 0.80f;
-            else if (blades == 3u) bb_weight = 1.00f;
-            else if (blades == 4u) bb_weight = 1.20f;
-            else bb_weight = mt_clampf(1.20f + 0.08f * (float)(blades - 4u), 1.20f, 1.60f);
-            float cmd_noise = cmd * (0.5f + 0.5f * s_cmd);
-            float mach_mod = 0.6f + 0.4f * mt_clampf(mach / 0.55f, 0.0f, 1.5f);
-            float load_noise = 1.0f + 0.18f * mt_clampf(ibat_n, 0.0f, 2.0f) + 0.05f * load_est;
-            bb = AS_BB_COEFF * bb_weight * cmd_noise * (0.3f + 0.7f * norm) * mach_mod *
-                 load_noise * jmod * boost_mod * prop_gate_i;
-            if (!mt_is_finite(bb) || bb < 0.0f) bb = 0.0f;
-        }
+        /* Широкополосный аэро-шум (prop-слой): bb_u * g_arm * gate. */
+        float bb = (base_active && noise_on && prop_gate_i > 0.0f)
+                       ? (bb_u * g_arm * g_rpm)
+                       : 0.0f;
+        if (!mt_is_finite(bb) || bb < 0.0f) bb = 0.0f;
         r->noise_amp = bb;
-        low_amp_sum += bb;
+        low_amp_sq += bb * bb;
 
         /* Панорама equal-power по rotor_pos_frd.y. */
         float pan = mt_clampf(d->rotor_pos_frd[i][1] / 0.30f, -0.6f, 0.6f);
@@ -1065,8 +1284,10 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     }
 
     if (is_low && noise_on) {
-        s->low_noise_amp = low_amp_sum * 0.75f;
-        if (!mt_is_finite(s->low_noise_amp) || s->low_noise_amp < 0.0f) s->low_noise_amp = 0.0f;
+        /* T-266: эквивалент некогерентной суммы 4 роторов Medium/High;
+         * общий шум Low проходит тот же HP150 + 4-полюсный LP3200. */
+        float amp = (low_amp_sq > 0.0f) ? mt_sqrt(low_amp_sq) : 0.0f;
+        s->low_noise_amp = mt_is_finite(amp) ? amp : 0.0f;
     } else {
         s->low_noise_amp = 0.0f;
     }
@@ -1236,8 +1457,6 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
     int is_high = (prof == (int)AS_PROFILE_HIGH);
     int beep_on = (s->flags & AS_FLAG_DISABLE_BEEP) == 0u;
     int mode_count = s->mode_active_count;
-    int saw_tbl_idx = is_low ? 0 : (is_high ? 2 : 1);
-    const float* saw_tbl = s->saw_tbl[saw_tbl_idx];
 
     uint32_t osf = s->os_factor_cur;
     if (!(osf == 1u || osf == 2u || osf == 4u || osf == 8u)) osf = 1u;
@@ -1317,13 +1536,16 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
                     }
                     pv += tone * ro->tone_amp;
                 }
-                if (ro->saw_amp > 0.0f) {
+                if (ro->saw_amp > 0.0f && ro->saw_count > 0 && ro->saw_tbl_idx >= 0 &&
+                    ro->saw_tbl_idx < (int)AS_SAW_TABLES) {
+                    const float* saw_tbl = s->saw_tbl[ro->saw_tbl_idx];
                     float sw = 0.0f;
                     for (int v = 0; v < ro->saw_count; ++v) {
                         sw += ro->saw_w[v] * as_sine_lookup(saw_tbl, ro->saw_phase[v]);
                         ro->saw_phase[v] += ro->saw_inc[v];
                     }
-                    pv += sw * ro->saw_amp;
+                    ro->saw_lp += (sw - ro->saw_lp) * ro->saw_lp_a;
+                    pv += ro->saw_lp * ro->saw_amp;
                 }
                 p_bus += pv;
                 p_l += pv * ro->pan_l;
@@ -1441,8 +1663,11 @@ void as__voice_render_buses(as_state* s, float* rotor_l, float* rotor_r, float* 
             float hp = s->noise_hp_a * (s->low_hp_y + white - s->low_hp_x);
             s->low_hp_x = white;
             s->low_hp_y = mt_flushf(hp);
-            s->low_lp += (hp - s->low_lp) * s->noise_lp_a;
-            float nz = s->low_lp * s->low_noise_amp;
+            s->low_lp1 += (hp - s->low_lp1) * s->noise_lp_a;
+            s->low_lp2 += (s->low_lp1 - s->low_lp2) * s->noise_lp_a;
+            s->low_lp3 += (s->low_lp2 - s->low_lp3) * s->noise_lp_a;
+            s->low_lp4 += (s->low_lp3 - s->low_lp4) * s->noise_lp_a;
+            float nz = s->low_lp4 * s->low_noise_amp;
             extra_l += nz * 0.70710678f;
             extra_r += nz * 0.70710678f;
         }
