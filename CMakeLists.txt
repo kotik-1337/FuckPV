@@ -1558,6 +1558,42 @@ if(MT_BUILD_TESTS)
     target_compile_options(test_app_bf_bridge PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME app_bf_bridge_test COMMAND test_app_bf_bridge)
+  # T-004-esc_simulation_bluejay: транспортно-независимый движок 4-way/EEPROM
+  # Bluejay v0.21 (layout 208) — CRC/кадры/4 канала/round-trip/детерминизм.
+  add_executable(test_esc_4way
+    tests/unit/test_esc_4way.c
+    src/app/esc_4way_engine.c)
+  target_include_directories(test_esc_4way PRIVATE src/app)
+  set_target_properties(test_esc_4way PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_esc_4way PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME esc_4way_engine_test COMMAND test_esc_4way)
+  # T-004-esc_simulation_bluejay: TCP-мост ESC 127.0.0.1:5762 (MSP_SET_PASSTHROUGH
+  # → 4-way → InterfaceExit), loopback-тест по образцу app_bf_bridge.
+  add_executable(test_app_esc_bridge
+    tests/unit/test_app_esc_bridge.c
+    src/app/app_esc_bridge.c
+    src/app/esc_4way_engine.c)
+  target_include_directories(test_app_esc_bridge PRIVATE src/app
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_sources(test_app_esc_bridge PRIVATE
+    src/app/fc_bridge_io.c
+    src/app/fc_bridge_transport.c)
+  target_compile_definitions(test_app_esc_bridge PRIVATE FC_BRIDGE_IO_NO_LEGACY=1)
+  if(WIN32)
+    target_link_libraries(test_app_esc_bridge PRIVATE ws2_32)
+  else()
+    set_source_files_properties(src/app/fc_bridge_transport.c PROPERTIES
+      COMPILE_DEFINITIONS "_POSIX_C_SOURCE=200809L")
+  endif()
+  set_target_properties(test_app_esc_bridge PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_app_esc_bridge PRIVATE ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME app_esc_bridge_test COMMAND test_app_esc_bridge)
   if(TRUE)
     # T-183: транспорт MSP-моста — raw TCP + WebSocket (RFC6455), 16/64-бит
     # исходящие фреймы, backpressure.
@@ -2249,7 +2285,7 @@ if(EMSCRIPTEN)
   # TCP/MSP-мост в WASM/Node: реальный node:net вместо WebSocket-эмуляции
   # Emscripten (которая требует npm-пакет ws).
   foreach(tgt test_fc_sitl_bf_bridge test_app_bf_bridge test_fc_bridge_transport
-          fc_e2e_bridge)
+          test_app_esc_bridge fc_e2e_bridge)
     target_link_options(${tgt} PRIVATE -sNODERAWSOCKETS=1)
   endforeach()
   # Тесты моста используют ожидание событий в цикле: в Node/WASM нужен
@@ -2259,7 +2295,8 @@ if(EMSCRIPTEN)
   endforeach()
   foreach(tgt test_detmath test_core_math_extra test_headers test_api_version
           test_rr_shader test_rr_core test_camera test_camera_profiles
-          test_audio_synth test_audio_layers test_audio_post test_platform_hid)
+          test_audio_synth test_audio_layers test_audio_post test_platform_hid
+          test_esc_4way)
     target_link_options(${tgt} PRIVATE ${MT_WASM_NODE_FLAGS})
   endforeach()
   foreach(tgt test_core_body test_core_powertrain test_core_physics test_core_physics_refs)
