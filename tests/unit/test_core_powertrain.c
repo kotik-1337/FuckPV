@@ -6,6 +6,9 @@
 #include "mt_api/core_powertrain.h"
 #include "mt_api/core_math.h"
 #include "mt_api/mt_constants.h"
+/* A-008: приватный заголовок модуля нужен для чувствительности pt_hash к
+ * внутренним полям состояния и white-box проверок coast/порогов. */
+#include "../../src/core/powertrain/pt_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1089,7 +1092,9 @@ static void test_battery_cutoff_t203(void) {
                 CHECK((wo.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u,
                       "T-203 world BAT_CUTOFF flag propagated");
             }
-            for (int k = 0; k < (int)(0.5f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
+            /* A-009: при отсечке моторы coast (без короткозамкнутого
+             * торможения) — ждём выбега винтов; порог тяги прежний. */
+            for (int k = 0; k < (int)(2.0f * PT_STEP_HZ); k++) pt_step(w, &in, &wo);
             check_out_finite(&wo);
             CHECK(wo.esc_fault[0] == (uint8_t)PT_FAULT_BROWNOUT,
                   "T-203 ESC brownout on cutoff bus");
@@ -1098,6 +1103,623 @@ static void test_battery_cutoff_t203(void) {
         }
     }
     printf("T-203 battery cutoff: ok\n");
+}
+
+/* A-001: ESC arming — 300 мс нулевого газа только по валидным принятым
+ * DShot-кадрам; SIGNAL_LOST/таймаут сбрасывает arming; первый кадр >48 без
+ * валидной нулевой паузы не запускает мотор; частичная маска dshot_valid. */
+static void test_esc_arming_a001(void) {
+    const float dt = PT_DT_S;
+    pt_esc_desc ed;
+    make_esc(&ed);
+    pt_esc e;
+    pt_esc_out eo;
+    pt_esc_init(&e, &ed);
+
+    /* Нет кадров >=300 мс: не armed; состояние SIGNAL_LOST после таймаута. */
+    for (int k = 0; k < 4000; k++) pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
+    CHECK(eo.armed == 0u, "A-001 esc: no frames -> not armed");
+    CHECK(eo.state == (uint8_t)PT_ESC_ST_SIGNAL_LOST,
+          "A-001 esc: no frames -> SIGNAL_LOST");
+    CHECK(eo.duty == 0.0f, "A-001 esc: no frames -> duty 0");
+    CHECK(e.t_arm_zero_s == 0.0f, "A-001 esc: arm timer did not grow without frames");
+
+    /* Первый кадр >48 после тишины: мотор не крутится. */
+    uint16_t fgas = pt_dshot_encode(1500u, 0u, 1u);
+    for (int k = 0; k < 400; k++) {
+        pt_esc_dshot_rx(&e, fgas);
+        pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
+    }
+    CHECK(eo.armed == 0u, "A-001 esc: first >48 after silence stays disarmed");
+    CHECK(eo.duty == 0.0f && eo.state != (uint8_t)PT_ESC_ST_STARTUP &&
+              eo.state != (uint8_t)PT_ESC_ST_RUN,
+          "A-001 esc: gas without 300ms valid zero does not start");
+
+    /* 300 мс валидных нулевых кадров -> armed; затем газ запускает мотор. */
+    uint16_t fzero = pt_dshot_encode(0u, 0u, 1u);
+    int arm_ticks = (int)(0.31f * (float)PT_STEP_HZ);
+    for (int k = 0; k < arm_ticks; k++) {
+        pt_esc_dshot_rx(&e, fzero);
+        pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
+    }
+    CHECK(eo.armed == 1u, "A-001 esc: armed after 300ms valid zero frames");
+    for (int k = 0; k < 10; k++) {
+        pt_esc_dshot_rx(&e, fgas);
+        pt_esc_step_ex(&e, 16.0f, 0.0f, dt, &eo);
+    }
+    CHECK(eo.state == (uint8_t)PT_ESC_ST_STARTUP && eo.duty > 0.0f,
+          "A-001 esc: gas after valid arming starts motor");
+
+    /* pt_world: 0.5 с esc_enable=1, dshot_valid=0; затем 50 мс полного газа. */
+    pt_desc d;
+    make_desc(&d, 4u);
+    pt_world* w = pt_create(&d, NULL);
+    CHECK(w != NULL, "A-001 world create");
+    if (w) {
+        pt_in in;
+        memset(&in, 0, sizeof(in));
+        in.esc_enable = 1u;
+        in.rho_kg_m3 = 1.225f;
+        in.ambient_c = 25.0f;
+        in.dshot_valid = 0u;
+        uint16_t fg = thr_frame(1500u, 1u);
+        for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+        pt_out out;
+        for (int k = 0; k < (int)(0.5f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+        CHECK((out.flags & PT_OUT_FLAG_ARMED) == 0u,
+              "A-001 world: no frames -> not armed");
+        CHECK(out.esc_state[0] == (uint8_t)PT_ESC_ST_SIGNAL_LOST,
+              "A-001 world: ESC SIGNAL_LOST on frame timeout");
+        in.dshot_valid = 0x0Fu;
+        for (int k = 0; k < (int)(0.05f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+        CHECK((out.flags & PT_OUT_FLAG_ARMED) == 0u,
+              "A-001 world: gas frames do not arm");
+        CHECK(out.duty[0] == 0.0f && out.rpm[0] == 0.0f && out.thrust_n[0] == 0.0f,
+              "A-001 world: motor not spinning without valid zero arming");
+        pt_destroy(w);
+    }
+
+    /* Частичная маска: мотор 0 без кадров, остальные валидны; затем
+     * SIGNAL_LOST→recovery: первый >48 после потери не крутит, re-arm 300 мс. */
+    pt_world* w2 = pt_create(&d, NULL);
+    CHECK(w2 != NULL, "A-001 partial world create");
+    if (w2) {
+        pt_in in;
+        pt_out out;
+        memset(&in, 0, sizeof(in));
+        in.esc_enable = 1u;
+        in.rho_kg_m3 = 1.225f;
+        in.ambient_c = 25.0f;
+        uint16_t fz = thr_frame(0u, 1u);
+        uint16_t fg = thr_frame(1500u, 1u);
+        for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+        in.dshot_valid = 0x0Eu; /* бит 0 = мотор 0 без валидных кадров */
+        for (int k = 0; k < (int)(0.36f * (float)PT_STEP_HZ); k++) pt_step(w2, &in, &out);
+        CHECK((out.flags & PT_OUT_FLAG_ARMED) == 0u,
+              "A-001 partial mask: ALL_ARMED not set with motor0 silent");
+        CHECK(out.esc_state[0] == (uint8_t)PT_ESC_ST_SIGNAL_LOST,
+              "A-001 partial mask: silent motor0 SIGNAL_LOST");
+        int others_armed = 1;
+        for (int i = 1; i < 4; i++) {
+            if (out.esc_state[i] != (uint8_t)PT_ESC_ST_IDLE) others_armed = 0;
+        }
+        CHECK(others_armed, "A-001 partial mask: valid motors armed idle");
+
+        /* Все получают газ (мотор 0 — валидные кадры >48 после таймаута). */
+        in.dshot_valid = 0x0Fu;
+        for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+        for (int k = 0; k < (int)(0.2f * (float)PT_STEP_HZ); k++) pt_step(w2, &in, &out);
+        CHECK(out.duty[0] == 0.0f && out.rpm[0] == 0.0f,
+              "A-001 recovery: motor0 with gas-only frames stays stopped");
+        CHECK(out.duty[1] > 0.0f && out.rpm[1] > 500.0f,
+              "A-001 partial mask: valid motors spin under gas");
+
+        /* Валидные нулевые кадры: до 300 мс motor0 ещё не armed. */
+        for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+        for (int k = 0; k < (int)(0.20f * (float)PT_STEP_HZ); k++) pt_step(w2, &in, &out);
+        CHECK((out.flags & PT_OUT_FLAG_ARMED) == 0u,
+              "A-001 recovery: motor0 not armed before 300ms valid zero");
+        CHECK(out.esc_state[0] != (uint8_t)PT_ESC_ST_SIGNAL_LOST,
+              "A-001 recovery: signal restored after valid frames");
+        for (int k = 0; k < (int)(0.15f * (float)PT_STEP_HZ); k++) pt_step(w2, &in, &out);
+        CHECK((out.flags & PT_OUT_FLAG_ARMED) != 0u,
+              "A-001 recovery: re-armed after 300ms valid zero frames");
+        for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+        for (int k = 0; k < (int)(0.30f * (float)PT_STEP_HZ); k++) pt_step(w2, &in, &out);
+        check_out_finite(&out);
+        CHECK(out.rpm[0] > 500.0f, "A-001 recovery: motor0 spins after re-arm");
+        pt_destroy(w2);
+    }
+    printf("A-001 ESC arming: ok\n");
+}
+
+/* A-003: max_erpm — жёсткий потолок eRPM (скважность снижается при
+ * превышении), а не только запрет роста. */
+static void test_max_erpm_a003(void) {
+    pt_desc d_lim, d_ref;
+    make_desc(&d_lim, 4u);
+    make_desc(&d_ref, 4u);
+    for (int i = 0; i < 4; i++) {
+        d_lim.esc[i].max_erpm = 120000.0f;
+        d_lim.esc[i].rpm_power_slope = 9.0f;
+        d_ref.esc[i].max_erpm = 1000000.0f;
+        d_ref.esc[i].rpm_power_slope = 9.0f;
+    }
+    pt_world* wl = pt_create(&d_lim, NULL);
+    pt_world* wr = pt_create(&d_ref, NULL);
+    CHECK(wl != NULL && wr != NULL, "A-003 worlds create");
+    if (!wl || !wr) {
+        if (wl) pt_destroy(wl);
+        if (wr) pt_destroy(wr);
+        return;
+    }
+    pt_in in;
+    pt_out ol, orr;
+    memset(&in, 0, sizeof(in));
+    in.esc_enable = 1u;
+    in.rho_kg_m3 = 1.225f;
+    in.ambient_c = 25.0f;
+    in.dshot_valid = 0x0Fu;
+    uint16_t fz = thr_frame(0u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+    int arm = (int)(0.36f * (float)PT_STEP_HZ);
+    for (int k = 0; k < arm; k++) {
+        pt_step(wl, &in, &ol);
+        pt_step(wr, &in, &orr);
+    }
+    uint16_t fg = thr_frame(2047u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+    float max_erpm_lim = 0.0f;
+    int n = (int)(2.0f * (float)PT_STEP_HZ);
+    int settle = (int)(1.0f * (float)PT_STEP_HZ);
+    for (int k = 0; k < n; k++) {
+        pt_step(wl, &in, &ol);
+        pt_step(wr, &in, &orr);
+        if (k >= settle) {
+            float ae = f_abs(ol.erpm[0]);
+            if (ae > max_erpm_lim) max_erpm_lim = ae;
+        }
+    }
+    check_out_finite(&ol);
+    check_out_finite(&orr);
+    printf("  A-003 max_erpm cap: lim erpm=%.0f (max %.0f) duty=%.3f rmp=%.0f | "
+           "ref erpm=%.0f duty=%.3f\n",
+           (double)ol.erpm[0], (double)max_erpm_lim, (double)ol.duty[0],
+           (double)ol.rpm[0], (double)orr.erpm[0], (double)orr.duty[0]);
+    CHECK(orr.erpm[0] > 150000.0f, "A-003 reference reaches above 120k eRPM");
+    CHECK(f_abs(ol.erpm[0]) <= 120000.0f * 1.05f,
+          "A-003 capped motor stays within 5% of max_erpm");
+    CHECK(max_erpm_lim <= 120000.0f * 1.08f,
+          "A-003 capped eRPM peak bounded by max_erpm");
+    CHECK(ol.duty[0] < 0.98f, "A-003 cap reduces duty below full throttle");
+    CHECK(ol.esc_state[0] == (uint8_t)PT_ESC_ST_RUN && ol.esc_fault[0] == 0u,
+          "A-003 ESC stays RUN without fault under cap");
+    CHECK(ol.thrust_n[0] < 0.90f * orr.thrust_n[0],
+          "A-003 capped thrust lower than unrestricted");
+    pt_destroy(wl);
+    pt_destroy(wr);
+    printf("A-003 max_erpm cap: ok\n");
+}
+
+/* A-005: перегрев АКБ (T > temp_max_c) поднимает R в физике (r0/R1/R2),
+ * увеличивает просадку и снижает доступную мощность. */
+static void test_battery_overtemp_a005(void) {
+    const float dt = PT_DT_S;
+    pt_battery_desc d;
+    pt_battery_desc_default(&d, PT_CHEM_LIPO, 6, 1, 1.3f);
+    pt_battery_desc d_ref = d;
+    d_ref.temp_max_c = 200.0f; /* тот же перегрев, но без множителя */
+    pt_battery b_hot, b_ref;
+    pt_battery_out o_hot, o_ref;
+    pt_battery_init(&b_hot, &d);
+    pt_battery_reset(&b_hot, 0.8f, 95.0f);
+    pt_battery_init(&b_ref, &d_ref);
+    pt_battery_reset(&b_ref, 0.8f, 95.0f);
+    float r0_hot = pt_battery_r0_pack(&b_hot, 0.8f, 95.0f);
+    float r0_ref = pt_battery_r0_pack(&b_ref, 0.8f, 95.0f);
+    CHECK_NEAR(r0_hot / r0_ref, 1.5f, 0.02f, "A-005 r0_pack overheat factor 1.5 at 95C");
+    int ticks = (int)(0.5f * (float)PT_STEP_HZ);
+    for (int k = 0; k < ticks; k++) {
+        pt_battery_step(&b_hot, 30.0f, dt, &o_hot);
+        pt_battery_step(&b_ref, 30.0f, dt, &o_ref);
+    }
+    printf("  A-005 overtemp: r_total hot=%.4f ref=%.4f vterm=%.3f/%.3f p=%.1f/%.1f "
+           "vrc=%.3f/%.3f\n",
+           (double)o_hot.r_total_ohm, (double)o_ref.r_total_ohm,
+           (double)o_hot.v_terminal_v, (double)o_ref.v_terminal_v,
+           (double)o_hot.p_w, (double)o_ref.p_w, (double)o_hot.v_rc_v,
+           (double)o_ref.v_rc_v);
+    CHECK((o_hot.flags & PT_BAT_FLAG_OVERTEMP) != 0u,
+          "A-005 OVERTEMP flag above temp_max");
+    CHECK((o_ref.flags & PT_BAT_FLAG_OVERTEMP) == 0u,
+          "A-005 reference has no OVERTEMP");
+    CHECK(o_hot.r_total_ohm > 1.3f * o_ref.r_total_ohm,
+          "A-005 r_total_ohm reflects overheat factor");
+    CHECK(o_hot.v_rc_v > o_ref.v_rc_v * 1.2f,
+          "A-005 R1/R2 physics uses overheat factor (v_rc higher)");
+    CHECK(o_hot.v_terminal_v < o_ref.v_terminal_v - 0.05f,
+          "A-005 actual terminal sag deeper under overheat");
+    CHECK(o_hot.p_w < o_ref.p_w - 1.0f,
+          "A-005 available power lower under overheat");
+    /* На пороге temp_max нагрева ещё нет; выше — флаг и множитель R
+     * относительно той же температуры без перегрева (Arrhenius сам по себе
+     * снижает R с ростом T, поэтому проверяется именно множитель перегрева). */
+    pt_battery b70, b90, b90_ref;
+    pt_battery_out o70, o90, o90r;
+    pt_battery_init(&b70, &d);
+    pt_battery_reset(&b70, 0.8f, d.temp_max_c);
+    pt_battery_step(&b70, 30.0f, dt, &o70);
+    pt_battery_init(&b90, &d);
+    pt_battery_reset(&b90, 0.8f, d.temp_max_c + 20.0f);
+    pt_battery_step(&b90, 30.0f, dt, &o90);
+    pt_battery_init(&b90_ref, &d_ref);
+    pt_battery_reset(&b90_ref, 0.8f, d.temp_max_c + 20.0f);
+    pt_battery_step(&b90_ref, 30.0f, dt, &o90r);
+    CHECK((o70.flags & PT_BAT_FLAG_OVERTEMP) == 0u, "A-005 no OVERTEMP at temp_max");
+    CHECK((o90.flags & PT_BAT_FLAG_OVERTEMP) != 0u, "A-005 OVERTEMP above temp_max");
+    float r0_90 = pt_battery_r0_pack(&b90, 0.8f, d.temp_max_c + 20.0f);
+    float r0_90r = pt_battery_r0_pack(&b90_ref, 0.8f, d.temp_max_c + 20.0f);
+    CHECK_NEAR(r0_90 / r0_90r, 1.4f, 0.02f,
+               "A-005 r0_pack overheat factor 1.4 at temp_max+20");
+    printf("A-005 battery overtemp: ok\n");
+}
+
+/* A-006: turtle_mode инвертирует знак throttle_norm для BIDIR/BIDIR_REVERSED,
+ * для NORMAL/REVERSED флаг игнорируется. */
+static void test_turtle_mode_a006(void) {
+    pt_desc d;
+    make_desc(&d, 4u);
+    for (int i = 0; i < 4; i++) d.esc[i].direction = PT_DIR_BIDIR;
+    pt_world* wf = pt_create(&d, NULL);
+    pt_world* wr = pt_create(&d, NULL);
+    CHECK(wf != NULL && wr != NULL, "A-006 BIDIR worlds create");
+    if (wf && wr) {
+        pt_in in;
+        pt_out of, orv;
+        memset(&in, 0, sizeof(in));
+        in.esc_enable = 1u;
+        in.rho_kg_m3 = 1.225f;
+        in.ambient_c = 25.0f;
+        in.dshot_valid = 0x0Fu;
+        uint16_t fz = thr_frame(0u, 1u);
+        for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+        int arm = (int)(0.36f * (float)PT_STEP_HZ);
+        for (int k = 0; k < arm; k++) {
+            pt_step(wf, &in, &of);
+            pt_step(wr, &in, &orv);
+        }
+        uint16_t fg = thr_frame(1500u, 1u); /* 3D forward ~0.452 */
+        for (int i = 0; i < 4; i++) {
+            in.dshot[i] = fg;
+            in.turtle_mode[i] = 1u;
+        }
+        int run = (int)(1.0f * (float)PT_STEP_HZ);
+        for (int k = 0; k < run; k++) {
+            pt_step(wf, &in, &of); /* turtle=1 */
+            in.turtle_mode[0] = 0u;
+            in.turtle_mode[1] = 0u;
+            in.turtle_mode[2] = 0u;
+            in.turtle_mode[3] = 0u;
+            pt_step(wr, &in, &orv); /* turtle=0 */
+            for (int i = 0; i < 4; i++) in.turtle_mode[i] = 1u;
+        }
+        check_out_finite(&of);
+        check_out_finite(&orv);
+        printf("  A-006 turtle: fwd rpm=%.0f thrust=%.2f | turtle rpm=%.0f thrust=%.2f\n",
+               (double)orv.rpm[0], (double)orv.thrust_n[0], (double)of.rpm[0],
+               (double)of.thrust_n[0]);
+        CHECK(orv.rpm[0] > 1000.0f && orv.thrust_n[0] > 0.0f,
+              "A-006 BIDIR forward spins positive");
+        CHECK(of.rpm[0] < -1000.0f && of.thrust_n[0] < 0.0f,
+              "A-006 turtle inverts throttle_norm (reverse spin/thrust)");
+        CHECK(of.duty[0] > 0.0f && of.esc_state[0] == (uint8_t)PT_ESC_ST_RUN,
+              "A-006 turtle reverse ESC in RUN");
+
+        /* Реверс на ходу: turtle=1 переключает направление за ~0.8 с. */
+        uint16_t fg2 = fg;
+        for (int i = 0; i < 4; i++) {
+            in.dshot[i] = fg2;
+            in.turtle_mode[i] = 0u;
+        }
+        for (int k = 0; k < run; k++) pt_step(wr, &in, &orv);
+        CHECK(orv.rpm[0] > 1000.0f, "A-006 forward before reversal");
+        for (int i = 0; i < 4; i++) in.turtle_mode[i] = 1u;
+        for (int k = 0; k < (int)(0.8f * (float)PT_STEP_HZ); k++) pt_step(wr, &in, &orv);
+        check_out_finite(&orv);
+        CHECK(orv.rpm[0] < -500.0f, "A-006 turtle mid-run reverses spin");
+        pt_destroy(wf);
+        pt_destroy(wr);
+    } else {
+        if (wf) pt_destroy(wf);
+        if (wr) pt_destroy(wr);
+    }
+
+    /* Для NORMAL turtle_mode игнорируется (состояние и хеш совпадают). */
+    pt_desc dn;
+    make_desc(&dn, 4u);
+    pt_world* a = pt_create(&dn, NULL);
+    pt_world* b = pt_create(&dn, NULL);
+    CHECK(a != NULL && b != NULL, "A-006 NORMAL worlds create");
+    if (a && b) {
+        pt_in in;
+        pt_out oa, ob;
+        memset(&in, 0, sizeof(in));
+        in.esc_enable = 1u;
+        in.rho_kg_m3 = 1.225f;
+        in.ambient_c = 25.0f;
+        in.dshot_valid = 0x0Fu;
+        uint16_t fz = thr_frame(0u, 1u);
+        for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+        for (int k = 0; k < (int)(0.36f * (float)PT_STEP_HZ); k++) {
+            pt_step(a, &in, &oa);
+            pt_step(b, &in, &ob);
+        }
+        uint16_t fg = thr_frame(1500u, 1u);
+        for (int i = 0; i < 4; i++) {
+            in.dshot[i] = fg;
+            in.turtle_mode[i] = 1u;
+        }
+        for (int k = 0; k < 2000; k++) {
+            pt_step(a, &in, &oa);
+            in.turtle_mode[0] = 0u;
+            pt_step(b, &in, &ob);
+            in.turtle_mode[0] = 1u;
+        }
+        CHECK(memcmp(&oa, &ob, sizeof(oa)) == 0 && pt_hash(a) == pt_hash(b),
+              "A-006 NORMAL ignores turtle_mode");
+        pt_destroy(a);
+        pt_destroy(b);
+    } else {
+        if (a) pt_destroy(a);
+        if (b) pt_destroy(b);
+    }
+    printf("A-006 turtle_mode: ok\n");
+}
+
+/* A-008: pt_hash чувствителен к каждому добавленному полю состояния. */
+static void test_hash_sensitivity_a008(void) {
+    pt_desc d;
+    make_desc(&d, 4u);
+    pt_world* w = pt_create(&d, NULL);
+    CHECK(w != NULL, "A-008 world create");
+    if (!w) return;
+    pt_in in;
+    pt_out out;
+    memset(&in, 0, sizeof(in));
+    in.esc_enable = 1u;
+    in.rho_kg_m3 = 1.225f;
+    in.ambient_c = 25.0f;
+    in.dshot_valid = 0x0Fu;
+    uint16_t fz = thr_frame(0u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+    for (int k = 0; k < (int)(0.36f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+    uint16_t fg = thr_frame(1500u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+    for (int k = 0; k < 2000; k++) pt_step(w, &in, &out);
+    uint64_t h0 = pt_hash(w);
+    CHECK(h0 != 0u, "A-008 base hash nonzero");
+
+    float fd = w->esc[0].duty_target;
+    w->esc[0].duty_target = fd + 0.01f;
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to duty_target");
+    w->esc[0].duty_target = fd;
+
+    uint16_t lc = w->esc[0].last_cmd;
+    w->esc[0].last_cmd = (uint16_t)(lc + 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to last_cmd");
+    w->esc[0].last_cmd = lc;
+
+    uint32_t cr = w->esc[0].cmd_repeat;
+    w->esc[0].cmd_repeat = cr + 1u;
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to cmd_repeat");
+    w->esc[0].cmd_repeat = cr;
+
+    uint8_t dir = w->esc[0].desc.direction;
+    w->esc[0].desc.direction = (uint8_t)(dir ^ 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to desc.direction");
+    w->esc[0].desc.direction = dir;
+
+    uint8_t ee = w->esc[0].desc.edt_enable;
+    w->esc[0].desc.edt_enable = (uint8_t)(ee ^ 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to desc.edt_enable");
+    w->esc[0].desc.edt_enable = ee;
+
+    uint8_t bt = w->esc[0].desc.bidirectional_telemetry;
+    w->esc[0].desc.bidirectional_telemetry = (uint8_t)(bt ^ 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to desc.bidirectional_telemetry");
+    w->esc[0].desc.bidirectional_telemetry = bt;
+
+    float ct = w->bat.cutoff_timer_s;
+    w->bat.cutoff_timer_s = ct + 0.01f;
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to bat.cutoff_timer_s");
+    w->bat.cutoff_timer_s = ct;
+
+    float crs = w->bat.cutoff_recover_s;
+    w->bat.cutoff_recover_s = crs + 0.01f;
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to bat.cutoff_recover_s");
+    w->bat.cutoff_recover_s = crs;
+
+    uint8_t ca = w->bat.cutoff_active;
+    w->bat.cutoff_active = (uint8_t)(ca ^ 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to bat.cutoff_active");
+    w->bat.cutoff_active = ca;
+
+    uint8_t ep = w->esc[0].edt_phase;
+    w->esc[0].edt_phase = (uint8_t)(ep ^ 1u);
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to esc.edt_phase");
+    w->esc[0].edt_phase = ep;
+
+    uint32_t ec = w->err_count;
+    w->err_count = ec + 1u;
+    CHECK(pt_hash(w) != h0, "A-008 hash sensitive to err_count");
+    w->err_count = ec;
+
+    CHECK(pt_hash(w) == h0, "A-008 hash restored after undo");
+    pt_destroy(w);
+    printf("A-008 pt_hash sensitivity: ok\n");
+}
+
+/* A-009: при отсечке АКБ моторы coast (нет короткозамкнутого торможения),
+ * скважность 0, ESC brownout/FAULT, ток/нагрев мотора не растут. */
+static void test_battery_cutoff_coast_a009(void) {
+    pt_desc d;
+    make_desc(&d, 4u);
+    pt_world* w = pt_create(&d, NULL);
+    CHECK(w != NULL, "A-009 world create");
+    if (!w) return;
+    pt_in in;
+    pt_out out;
+    memset(&in, 0, sizeof(in));
+    in.esc_enable = 1u;
+    in.rho_kg_m3 = 1.225f;
+    in.ambient_c = 25.0f;
+    in.dshot_valid = 0x0Fu;
+    uint16_t fz = thr_frame(0u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fz;
+    for (int k = 0; k < (int)(0.36f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+    uint16_t fg = thr_frame(1500u, 1u);
+    for (int i = 0; i < 4; i++) in.dshot[i] = fg;
+    for (int k = 0; k < (int)(1.0f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+    CHECK(out.rpm[0] > 2000.0f && out.duty[0] > 0.2f, "A-009 motors spinning before cutoff");
+    CHECK(out.esc_state[0] == (uint8_t)PT_ESC_ST_RUN, "A-009 ESC RUN before cutoff");
+
+    /* White-box: разряженная АКБ с остаточной поляризацией — отсечка под
+     * нагрузкой при вращающихся моторах. */
+    w->bat.soc = 0.05f;
+    w->bat.v_rc1 = 1.5f;
+    w->bat.v_rc2 = 1.5f;
+    int cut_seen = 0;
+    for (int k = 0; k < (int)(0.2f * (float)PT_STEP_HZ); k++) {
+        pt_step(w, &in, &out);
+        if ((out.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u) {
+            cut_seen = 1;
+            break;
+        }
+    }
+    CHECK(cut_seen, "A-009 cutoff reached while motors spinning");
+    /* Несколько тиков на переход ESC brownout/FAULT и обнуление скважности. */
+    for (int k = 0; k < 8; k++) pt_step(w, &in, &out);
+    CHECK((out.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u, "A-009 BAT_CUTOFF flag active");
+    CHECK(out.ibat_a == 0.0f && out.power_w == 0.0f, "A-009 battery current/power 0");
+    CHECK(is_finite_f(out.vbat_v) && out.vbat_v > 10.0f,
+          "A-009 vbat_v is finite resting voltage");
+    float temp0[4], rpm0[4];
+    for (int i = 0; i < 4; i++) {
+        temp0[i] = out.motor_temp_c[i];
+        rpm0[i] = out.rpm[i];
+        CHECK(out.duty[i] == 0.0f, "A-009 ESC duty 0 at cutoff");
+        CHECK(out.esc_state[i] == (uint8_t)PT_ESC_ST_FAULT &&
+                  out.esc_fault[i] == (uint8_t)PT_FAULT_BROWNOUT,
+              "A-009 ESC brownout FAULT on dead bus");
+        CHECK(f_abs(out.current_a[i]) < 0.01f,
+              "A-009 no short-circuit motor current at cutoff");
+        CHECK(f_abs(out.motor_torque_nm[i]) < 0.05f,
+              "A-009 no short-circuit motor torque at cutoff");
+    }
+    CHECK(rpm0[0] > 1000.0f, "A-009 motor still rotating at cutoff (coast)");
+    for (int k = 0; k < (int)(0.25f * (float)PT_STEP_HZ); k++) pt_step(w, &in, &out);
+    check_out_finite(&out);
+    CHECK((out.flags & PT_OUT_FLAG_BAT_CUTOFF) != 0u, "A-009 cutoff persists");
+    for (int i = 0; i < 4; i++) {
+        CHECK(f_abs(out.current_a[i]) < 0.01f, "A-009 motor current stays 0 in coast");
+        float dt_temp = out.motor_temp_c[i] - temp0[i];
+        CHECK(dt_temp < 2.0f, "A-009 motor winding does not heat from short circuit");
+        CHECK(out.duty[i] == 0.0f, "A-009 duty stays 0 during cutoff");
+    }
+    CHECK(f_abs(out.rpm[0]) < f_abs(rpm0[0]) * 0.98f,
+          "A-009 motor coasts down (prop drag) without braking current");
+    pt_destroy(w);
+    printf("A-009 battery cutoff coast: ok (temp delta < 2C, current 0)\n");
+}
+
+/* A-010: ke/kt масштабируются де-рейтом магнитов одинаково, predict_current
+ * учитывает де-рейт, p_mech_loss входит в тепло, энергобаланс на горячем. */
+static void test_motor_energy_derate_a010(void) {
+    pt_motor_desc md;
+    make_motor(&md);
+    md.cogging_nm = 0.0f;
+    md.viscous_nm_s = 0.0f;
+    md.friction_nm = 0.001f;
+    pt_motor m_cold, m_hot;
+    pt_motor_init(&m_cold, &md);
+    pt_motor_init(&m_hot, &md);
+    m_hot.t_bell_c = 130.0f;
+    float v_bus = 20.0f;
+    float duty = 0.9f;
+    float om = 2500.0f;
+    pt_motor_out oc, oh;
+    for (int k = 0; k < 4000; k++) {
+        pt_motor_step(&m_cold, v_bus, duty, om, PT_DT_S, &oc);
+        pt_motor_step(&m_hot, v_bus, duty, om, PT_DT_S, &oh);
+    }
+    float kt = md.kt;
+    /* Колокол к концу прогона остывает от 130 °C — де-рейт берём по его
+     * фактической температуре (та же формула, что в pt_motor_step). */
+    float derate = pt_motor_derate(&md, oh.t_bell_c);
+    float kt_eff = kt * derate;
+    printf("  A-010 derate: kt=%.6f t_bell=%.2f kt_eff=%.6f got=%.6f "
+           "bemf=%.3f/%.3f bal=%.4f\n",
+           (double)kt, (double)oh.t_bell_c, (double)kt_eff, (double)oh.kt_eff,
+           (double)oh.back_emf_v, (double)oc.back_emf_v,
+           (double)(oh.v_terminal_v * oh.current_a -
+                    (oh.out_power_w + oh.copper_loss_w)));
+    CHECK(oh.t_bell_c > 100.0f, "A-010 hot bell stays above 100C for derate");
+    CHECK(oh.kt_eff < kt * 0.99f, "A-010 hot kt_eff derated below kt");
+    CHECK_NEAR(oh.kt_eff, kt_eff, 1.0e-5f, "A-010 kt_eff derated at bell temp");
+    CHECK_NEAR(oh.back_emf_v, kt_eff * om, 1.0e-3f, "A-010 ke derated (back_emf)");
+    CHECK_NEAR(oh.torque_nm, oh.kt_eff * oh.current_a, 1.0e-4f,
+               "A-010 torque uses derated kt_eff");
+    CHECK_NEAR(oc.kt_eff, kt, 1.0e-6f, "A-010 cold kt_eff = kt");
+    CHECK(f_abs(oh.back_emf_v) < f_abs(oc.back_emf_v) * 0.99f,
+          "A-010 hot back-emf lower than cold at same omega");
+    CHECK(oh.current_a > 1.0f && oc.current_a > 1.0f, "A-010 operating current nonzero");
+
+    /* predict_current учитывает де-рейт и совпадает с шагом. */
+    pt_motor mp = m_hot;
+    float i_pred = pt_motor_predict_current(&mp, v_bus, duty, om, PT_DT_S);
+    pt_motor mn = m_hot;
+    pt_motor_out on;
+    pt_motor_step(&mn, v_bus, duty, om, PT_DT_S, &on);
+    CHECK_NEAR(i_pred, on.current_a, 1.0e-4f * f_abs(on.current_a) + 1.0e-4f,
+               "A-010 predict_current matches step at high temp");
+    pt_motor mc2 = m_cold;
+    float i_pred_c = pt_motor_predict_current(&mc2, v_bus, duty, om, PT_DT_S);
+    pt_motor mc3 = m_cold;
+    pt_motor_out oc2;
+    pt_motor_step(&mc3, v_bus, duty, om, PT_DT_S, &oc2);
+    CHECK_NEAR(i_pred_c, oc2.current_a, 1.0e-4f * f_abs(oc2.current_a) + 1.0e-4f,
+               "A-010 predict_current matches step at cold temp");
+
+    /* Энергобаланс на горячем моторе: P_elec = P_out + P_cu (ke == kt_eff). */
+    float p_elec = oh.v_terminal_v * oh.current_a;
+    float bal = p_elec - (oh.out_power_w + oh.copper_loss_w);
+    CHECK(f_abs(bal) < 0.01f * (f_abs(p_elec) + 1.0f),
+          "A-010 energy balance v_term*i = torque*omega + P_cu at high temp");
+
+    /* p_mech_loss входит в тепловой узел (колокол): при том же ω и нулевом
+     * токе мотор с трением греет колокол сильнее. */
+    pt_motor_desc m_no = md;
+    m_no.friction_nm = 0.0f;
+    pt_motor_desc m_fr = md;
+    m_fr.friction_nm = 0.004f;
+    pt_motor a, b;
+    pt_motor_init(&a, &m_no);
+    pt_motor_init(&b, &m_fr);
+    float om2 = 1800.0f;
+    float vb2 = md.kt * om2; /* duty=1: v_term = ke*omega -> i ~ 0 */
+    pt_motor_out oa, ob;
+    for (int k = 0; k < 8000; k++) {
+        pt_motor_step(&a, vb2, 1.0f, om2, PT_DT_S, &oa);
+        pt_motor_step(&b, vb2, 1.0f, om2, PT_DT_S, &ob);
+    }
+    CHECK(f_abs(oa.current_a) < 0.05f && f_abs(ob.current_a) < 0.05f,
+          "A-010 mech-loss test near zero current");
+    CHECK(oa.mech_loss_w == 0.0f && ob.mech_loss_w > 5.0f,
+          "A-010 mechanical loss computed");
+    float da = a.t_bell_c - 25.0f;
+    float db = b.t_bell_c - 25.0f;
+    CHECK(db > da + 0.3f, "A-010 p_mech_loss included in bell heat node");
+    printf("A-010 motor energy/derate: ok (bell dT %.3f vs %.3f)\n", (double)da, (double)db);
 }
 
 static void test_benchmark(void) {
@@ -1159,6 +1781,13 @@ int main(void) {
     test_full_throttle_demag();
     test_respawn_reset();
     test_battery_cutoff_t203();
+    test_esc_arming_a001();
+    test_max_erpm_a003();
+    test_battery_overtemp_a005();
+    test_turtle_mode_a006();
+    test_hash_sensitivity_a008();
+    test_battery_cutoff_coast_a009();
+    test_motor_energy_derate_a010();
     test_benchmark();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");

@@ -106,7 +106,16 @@ static float pack_ocv_cell(const pt_battery* b, float soc) {
     return mt_lerp(b->desc.ocv_v[i], b->desc.ocv_v[i + 1], frac);
 }
 
-/* Множитель R(T, SoC) без учёта r_scale (battery_model.md §3). */
+/* A-005 (battery_model.md §10): при T > temp_max_c перегрев поднимает R
+ * (мягкая деградация; раньше множитель был только в справочном r_total_ohm). */
+static float r_overheat_factor(const pt_battery_desc* d, float temp_c) {
+    if (temp_c > d->temp_max_c) {
+        return 1.0f + 0.02f * (temp_c - d->temp_max_c);
+    }
+    return 1.0f;
+}
+
+/* Множитель R(T, SoC) без учёта r_scale (battery_model.md §3, §10). */
 static float r_ts_factor(const pt_battery_desc* d, float soc, float temp_c, float r_scale) {
     float t_k = temp_c + 273.15f;
     if (!(t_k > 1.0f)) t_k = 1.0f;
@@ -117,7 +126,7 @@ static float r_ts_factor(const pt_battery_desc* d, float soc, float temp_c, floa
     float s = mt_saturate(soc);
     float om = 1.0f - s;
     float f_soc = 1.0f + 0.9f * om * om * om;
-    float f = arr * f_soc * r_scale;
+    float f = arr * f_soc * r_scale * r_overheat_factor(d, temp_c);
     if (!(f > 0.0f)) f = 1.0f;
     return f;
 }
@@ -184,10 +193,6 @@ float pt_battery_r_total(const pt_battery* b, float soc, float temp_c) {
     float r_cell = (d->r0_ohm + d->r1_ohm + d->r2_ohm) * f;
     float np = (float)(d->cells_parallel > 0u ? d->cells_parallel : 1u);
     float r_pack = ((float)d->cells_series / np) * r_cell + d->r_harness_ohm;
-    /* перегрев поднимает R (мягкая деградация) */
-    if (b->temp_c > d->temp_max_c) {
-        r_pack *= 1.0f + 0.02f * (b->temp_c - d->temp_max_c);
-    }
     return r_pack;
 }
 
