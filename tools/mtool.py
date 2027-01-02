@@ -72,6 +72,7 @@ from pathlib import Path
 TOOL_VERSION = "1.3.0"
 BUILD_COMMANDS = ("validate", "compile", "info", "check-source", "decode")
 GEN_COMMANDS = ("gen-texture", "gen-mesh")
+IMPORT_COMMANDS = ("import-mesh", "pack-texture")
 LIGHTMAP_COMMANDS = ("bake-lightmaps", "bake-level")
 EMIT_COMMANDS = ("emit-yaml",)
 MAGIC_MTLVL = b"MTLVL\x00\x00\x00"
@@ -1921,6 +1922,8 @@ def build_parser():
             ("decode", "decode .mtlvl v1 into JSON representation"),
             ("gen-texture", "generate .mttex v1 from mt_texgen-1.0 spec"),
             ("gen-mesh", "generate .mtmesh v1 from mt_meshgen-1.0 spec"),
+            ("import-mesh", "import Wavefront OBJ into per-part .mtmesh v1 files"),
+            ("pack-texture", "convert a PNG into a POT .mttex v1 texture"),
             ("bake-lightmaps", "build .mtbs v1 and run mtbake lightmap baker"),
             ("bake-level", "validate -> bake-lightmaps -> compile .mtlvl -> checks"),
             ("emit-yaml", "emit author YAML from level source (anchors >=75 B)")):
@@ -1972,6 +1975,16 @@ def _delegate_gen(command, argv) -> int:
     return mod.main(argv)
 
 
+def _delegate_import(argv) -> int:
+    # asset_import.main expects the full argv with argv[0] == command name,
+    # the same convention as mtlvl_build.main.
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    mod = importlib.import_module("asset_import")
+    return mod.main(argv)
+
+
 def _delegate_lightmap(command, argv) -> int:
     tools_dir = str(Path(__file__).resolve().parent)
     if tools_dir not in sys.path:
@@ -2008,6 +2021,14 @@ def main(argv=None) -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"error: MT-E-INTERNAL: {type(exc).__name__}: {exc}", file=sys.stderr)
             return 4
+    if argv and argv[0] in IMPORT_COMMANDS:
+        try:
+            return _delegate_import(argv)
+        except SystemExit:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            print(f"error: MT-E-INTERNAL: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 4
     if argv and argv[0] in LIGHTMAP_COMMANDS:
         try:
             return _delegate_lightmap(argv[0], argv[1:])
@@ -2030,7 +2051,7 @@ def main(argv=None) -> int:
         parser.print_help(sys.stderr)
         print("error: MT-E-ARG: command required "
               "(preview|validate|compile|info|check-source|decode|gen-texture|gen-mesh|"
-              "bake-lightmaps|bake-level|emit-yaml)",
+              "import-mesh|pack-texture|bake-lightmaps|bake-level|emit-yaml)",
               file=sys.stderr)
         return 1
     try:

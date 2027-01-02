@@ -95,10 +95,11 @@ GATE_KIND = {"race": 0, "freestyle": 1, "start_finish": 2}
 CHECKPOINT_KIND = {"gate": 0, "waypoint": 1}
 SPAWN_KIND = {"race": 0, "freestyle": 1, "respawn": 2}
 MAT_CLASS = {"": 0, "lightmap": 0, "world": 0, "vertexlit": 1, "prop": 1,
-             "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
+             "glow": 1, "masked": 2, "alpha_test": 2, "emissive": 3, "sky": 4,
              "sprite": 5, "particle": 6, "decal": 7}
 MAT_FLAGS = {"twosided": 1, "two_sided": 1, "unlit": 2, "emissive": 4,
-             "masked": 8, "alpha_test": 8, "additive": 16, "decal": 32}
+             "masked": 8, "alpha_test": 8, "additive": 16, "glow": 16,
+             "decal": 32}
 
 
 class CompileError(Exception):
@@ -1437,7 +1438,7 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
     gates = _by_id(doc.get("gates") or [])
     checkpoints = sorted(doc.get("checkpoints") or [],
                          key=lambda c: (int(c.get("index", 0)), str(c.get("gate_id", ""))))
-    spawns = _by_id(doc.get("spawn_points") or [])
+    spawns = schema_mod.order_spawns(doc.get("spawn_points") or [])
     triggers = _by_id(doc.get("triggers") or [])
     colliders = _by_id(doc.get("colliders") or [])
     audios = _by_id(doc.get("audio_emitters") or [])
@@ -1600,13 +1601,13 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
     difficulty = int(meta.get("difficulty", 1))
     laps = int(race.get("laps", 3))
     spawn_default = 0xFFFFFFFF
-    spawn_freestyle = 0xFFFFFFFF
     for i, sp in enumerate(spawns):
         k = sp.get("kind")
         if k == "race" and spawn_default == 0xFFFFFFFF:
             spawn_default = i
-        if k == "freestyle" and spawn_freestyle == 0xFFFFFFFF:
-            spawn_freestyle = i
+    # T-008a: `sp_free_start` is the authored main start (design §5), placed
+    # first in SPWN; otherwise the first freestyle spawn.
+    spawn_freestyle = schema_mod.spawn_freestyle_index(spawns)
     fog = world.get("fog") if isinstance(world.get("fog"), dict) else {}
     sun = sky.get("sun") if isinstance(sky.get("sun"), dict) else {}
     sun_dir = _norm3(sun.get("direction"), (0.0, 1.0, 0.0))
@@ -1620,6 +1621,11 @@ def compile_level(doc: dict, build_flags: int = 0, asset_dir=None,
         race_flags |= 2
     if mode != 0:
         race_flags |= 4
+    # T-016 (F-002): bit 3 = sky sun disc/halo disabled (world.sky.sun.disc
+    # false, overcast levels).  Cleared by default so levels that do not set
+    # it keep bit-identical INFO bytes and their golden hashes.
+    if sun.get("disc", True) is False:
+        race_flags |= 8
     sky_kind = 1 if str(sky.get("kind", "gradient")) == "cubemap" else 0
     clouds = sky.get("clouds") if isinstance(sky.get("clouds"), dict) else {}
 

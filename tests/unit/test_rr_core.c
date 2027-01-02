@@ -235,6 +235,7 @@ static int mock_live_buf;
 static int mock_live_shaders;
 static int mock_live_programs;
 static int mock_saw_detail_shader;
+static int mock_saw_glow_shader;
 static int mock_saw_motion_shader;
 static int mock_saw_roll_shader;
 /* T-115: detected post shader variants in compiled mock sources. */
@@ -367,6 +368,7 @@ static void reset_mock(void) {
     mock_live_shaders = 0;
     mock_live_programs = 0;
     mock_saw_detail_shader = 0;
+    mock_saw_glow_shader = 0;
     mock_saw_motion_shader = 0;
     mock_saw_roll_shader = 0;
     mock_saw_optics_ca = 0;
@@ -530,6 +532,9 @@ static void RR_GL_APIENTRY mock_shader_source(rr_gl_uint shader, rr_gl_sizei cou
         rr_gl_int len = length[i];
         if (s && len > 0 && mock_src_has(s, len, "u_detail")) {
             mock_saw_detail_shader = 1;
+        }
+        if (s && len > 0 && mock_src_has(s, len, "1.0 - v_fog")) {
+            mock_saw_glow_shader = 1;
         }
         if (s && len > 0 && mock_src_has(s, len, "muv = u_motion")) {
             mock_saw_motion_shader = 1;
@@ -4913,8 +4918,11 @@ static void test_frame_synthetic_render(void) {
     CHECK(mock_calls[EV_UNIFORM_MATRIX3FV] == 1,
           "render uploads 1 mat3 normal uniform");
     CHECK(mock_calls[EV_UNIFORM1I] == 4, "render sets 4 sampler uniforms");
-    CHECK(mock_calls[EV_UNIFORM4F] == 19,
-          "render sets 19 vec4 uniforms (incl. sky u_horizon)");
+    CHECK(mock_calls[EV_UNIFORM4F] == 20,
+          "render sets 20 vec4 uniforms (incl. class1 u_emissive and sky u_horizon)");
+    CHECK(mock_u4_seen[mock_loc_of("u_emissive")] &&
+              mock_u4_by_loc[mock_loc_of("u_emissive")][3] == 0.0f,
+          "render binds class1 u_emissive with material.emissive (0 by default)");
     CHECK(!mock_saw_detail_shader,
           "synthetic level without detail_tex uses world_lightmap base variant");
     CHECK(test_near_f(mock_last_u4[0], 0.7f) &&
@@ -6375,6 +6383,96 @@ static void test_frame_detail_variant(void) {
     }
     CHECK(rr__core_unbind_gl() == RR_OK, "detail unbind");
     free(data);
+}
+
+/* T-004: emissive parity for class 1 and additive glow transparent batch. */
+static void test_frame_glow_and_emissive(void) {
+    rr_gl_api gl;
+    rr_config cfg;
+    rr_frame_desc fd;
+    rr_stats st;
+    int mode;
+    for (mode = 0; mode < 2; mode++) {
+        unsigned char* data = NULL;
+        size_t size = 0;
+        size_t matl_off = 0u;
+        uint32_t matl_cnt = 0u;
+        rr_level_gpu* lvl = NULL;
+        uint32_t id;
+        float em = 2.0f;
+        float ta = 0.75f;
+        int blend_on = 0;
+        int sf = (int)RR_GL_SRC_ALPHA;
+        int df = (int)RR_GL_ONE_MINUS_SRC_ALPHA;
+        int additive_draws = 0;
+        int i;
+        const char* label = (mode == 0) ? "emissive prop" : "glow halo";
+
+        ensure_clean();
+        gl = make_mock_gl();
+        CHECK(rr__core_bind_gl(&gl) == RR_OK, "glow bind");
+        reset_mock();
+        cfg = make_cfg(320, 240, RR_QUALITY_MEDIUM, 100, RR_SHADER_GLSL120);
+        CHECK(rr_init(&cfg) == (mt_status)RR_OK, "glow init");
+        CHECK(fixture_load("tests/fixtures/rr_ref/synthetic_assets.mtlvl",
+                           &data, &size),
+              "glow fixture bytes");
+        if (!data) return;
+        CHECK(test_find_sec(data, "MATL", &matl_off, &matl_cnt) &&
+                  matl_cnt >= 2u,
+              "glow MATL found");
+        /* MATL 1 = prop (class 1). MAT_FLAGS ADDITIVE(16) selects glow. */
+        test_wr_u32(data + matl_off + 64u * 1u + 16u,
+                    (mode == 0) ? 0u : 16u);
+        memcpy(data + matl_off + 64u * 1u + 40u, &em, 4u);
+        memcpy(data + matl_off + 64u * 1u + 36u, &ta, 4u);
+        test_fix_level_hashes(data, size);
+        CHECK((rr_status)rr_level_load(data, size, &lvl) == RR_OK,
+              "glow patched fixture parses");
+        free(data);
+        CHECK(lvl != NULL, "glow level handle");
+        if (!lvl) return;
+        CHECK(rr_upload_level(lvl) == (mt_status)RR_OK, "glow upload");
+        id = rr_level_id();
+        reset_event_log();
+        mock_saw_glow_shader = 0;
+        test_make_frame(&fd, id, 0.0f, 1.5f, 7.0f, 0, 0u);
+        CHECK(rr_render_frame(&fd) == (mt_status)RR_OK, label);
+        fetch_frame_stats(&st);
+        CHECK(st.draw_calls == 3u && st.triangles == 26u && st.batches == 3u,
+              "glow stats draw calls/triangles/batches");
+        CHECK(mock_u4_seen[mock_loc_of("u_emissive")] &&
+                  test_near_f(mock_u4_by_loc[mock_loc_of("u_emissive")][3], 2.0f),
+              "glow binds class1 u_emissive to material.emissive");
+        CHECK(mock_saw_glow_shader == (mode == 1 ? 1 : 0),
+              "glow shader variant compiled only for glow material");
+        for (i = 0; i < mock_event_count; i++) {
+            int k = mock_events[i].kind;
+            if (k == EV_ENABLE && mock_events[i].a == (int)RR_GL_BLEND) {
+                blend_on = 1;
+            } else if (k == EV_DISABLE &&
+                       mock_events[i].a == (int)RR_GL_BLEND) {
+                blend_on = 0;
+            } else if (k == EV_BLEND_FUNC) {
+                sf = mock_events[i].a;
+                df = mock_events[i].b;
+            } else if (blend_on &&
+                       (k == EV_DRAW_ELEMENTS || k == EV_DRAW_ARRAYS)) {
+                if (sf == (int)RR_GL_SRC_ALPHA && df == (int)RR_GL_ONE) {
+                    additive_draws++;
+                }
+            }
+        }
+        CHECK(additive_draws == (mode == 1 ? 1 : 0),
+              "additive blend active only on glow draw");
+        CHECK(mock_blend == 0 && mock_cull == 1 && mock_depth_mask_val == 1 &&
+                  mock_blend_df == (int)RR_GL_ONE_MINUS_SRC_ALPHA,
+              "glow restores blend/cull/depth state");
+        CHECK(mock_protocol_errors == 0, "glow protocol errors");
+        rr_shutdown();
+        rr_level_free(lvl);
+        CHECK(rr__core_unbind_gl() == RR_OK, "glow unbind");
+    }
 }
 #endif /* !__EMSCRIPTEN__ */
 
@@ -9902,6 +10000,7 @@ int main(void) {
     test_capture();
     test_frame_alpha_transparent_passes();
     test_frame_detail_variant();
+    test_frame_glow_and_emissive();
     test_frame_post_analog_ui();
     test_frame_osd_composite();
     test_frame_motion_roll();
@@ -9921,6 +10020,7 @@ int main(void) {
      * frame test), but the mock flag is set on every build; keep it read here
      * so Emscripten -Wunused-but-set-global stays clean. */
     (void)mock_saw_detail_shader;
+    (void)mock_saw_glow_shader;
     /* Native-only post/UI/capture assertions read these mock flags; on
      * Emscripten they are still set by mocks but not read by a test. */
     (void)mock_read_pixels_fbo;

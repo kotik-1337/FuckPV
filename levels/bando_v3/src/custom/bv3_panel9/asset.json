@@ -1,0 +1,427 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_panel9",
+  "title": "9-storey 1-464 tower panel block 18x12x27",
+  "display_name": "9-storey 1-464 tower panel block 18x12x27",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x=z=0; entrance on south (+Z)"
+  },
+  "tris": 4820,
+  "part_count": 14,
+  "parts": [
+    "body",
+    "panel_seams",
+    "plinth",
+    "windows",
+    "window_frames",
+    "balconies",
+    "balcony_rails",
+    "entrance_canopy",
+    "doors",
+    "roof",
+    "roof_metal",
+    "sign_panels",
+    "signs_white",
+    "signs_yellow"
+  ],
+  "part_info": [
+    {
+      "group": "body",
+      "part_id": "body__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "panel_seams",
+      "part_id": "panel_seams__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 648,
+      "collider_hint": false
+    },
+    {
+      "group": "plinth",
+      "part_id": "plinth__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "windows",
+      "part_id": "windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 1032,
+      "collider_hint": false
+    },
+    {
+      "group": "window_frames",
+      "part_id": "window_frames__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 1032,
+      "collider_hint": false
+    },
+    {
+      "group": "balconies",
+      "part_id": "balconies__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "balcony_rails",
+      "part_id": "balcony_rails__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 288,
+      "collider_hint": false
+    },
+    {
+      "group": "entrance_canopy",
+      "part_id": "entrance_canopy__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "doors",
+      "part_id": "doors__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_metal",
+      "part_id": "roof_metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 816,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 764,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_light": {
+      "hex": "#a09f97",
+      "rgb": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    }
+  },
+  "aabb_min": [
+    -9.05,
+    0.0,
+    -6.14
+  ],
+  "aabb_max": [
+    9.14,
+    27.0,
+    7.3127
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        13.5,
+        0.0
+      ],
+      "half_extents": [
+        9.0,
+        13.5,
+        6.0
+      ],
+      "note": "panel tower 9"
+    },
+    {
+      "center": [
+        2.2,
+        3.92,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        6.62,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        9.32,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        12.02,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        14.72,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        17.42,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        2.2,
+        20.12,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        -2.2,
+        22.82,
+        6.45
+      ],
+      "half_extents": [
+        1.0,
+        0.54,
+        0.46
+      ],
+      "note": "balcony"
+    },
+    {
+      "center": [
+        0.0,
+        1.2,
+        6.4
+      ],
+      "half_extents": [
+        1.1,
+        1.2,
+        0.5
+      ],
+      "note": "entrance porch"
+    },
+    {
+      "center": [
+        0.0,
+        2.45,
+        6.625
+      ],
+      "half_extents": [
+        1.2,
+        0.1,
+        0.625
+      ],
+      "note": "entrance canopy"
+    }
+  ],
+  "placement": {
+    "floors": 9,
+    "floor_height_m": 2.7,
+    "plinth_m": 0.8,
+    "entrance": [
+      0.0,
+      0.0,
+      6.0
+    ],
+    "roof_y": 25.1
+  },
+  "notes": "Single box collider; windows decorative."
+}

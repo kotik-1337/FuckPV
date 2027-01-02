@@ -555,7 +555,15 @@ static void rt_catalog_defaults(void) {
     rt_copy_str(g_rt.levels[1].name_en, sizeof(g_rt.levels[1].name_en), "Bando");
     rt_copy_str(g_rt.levels[1].path, sizeof(g_rt.levels[1].path),
                 "levels/bando/bando.mtlvl");
-    g_rt.level_count = 2;
+    memset(&g_rt.levels[2], 0, sizeof(g_rt.levels[2]));
+    rt_copy_str(g_rt.levels[2].id, sizeof(g_rt.levels[2].id), "bando_v3");
+    rt_copy_str(g_rt.levels[2].name, sizeof(g_rt.levels[2].name), "Bando V3: Zavod Voskhod");
+    rt_copy_str(g_rt.levels[2].name_ru, sizeof(g_rt.levels[2].name_ru),
+                "Завод „Восход“");
+    rt_copy_str(g_rt.levels[2].name_en, sizeof(g_rt.levels[2].name_en), "Voskhod Factory");
+    rt_copy_str(g_rt.levels[2].path, sizeof(g_rt.levels[2].path),
+                "levels/bando_v3/bando_v3.mtlvl");
+    g_rt.level_count = 3;
     if (g_rt.preset_count == 0) {
         static const struct {
             const char *id, *name, *sub, *path;

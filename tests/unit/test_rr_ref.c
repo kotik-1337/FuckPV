@@ -173,6 +173,63 @@ static void ref_fix_hashes(uint8_t* b, size_t size) {
     ref_wr_u64(b + size - 8u, file);
 }
 
+/* T-004: patch the synthetic fixture into a front-facing prop card with a
+ * radial RGBA halo texture and selectable MATL flags/emissive, so rr_ref's
+ * emissive parity and additive blending can be checked with exact pixels. */
+static uint8_t* make_glow_level(const uint8_t* base, size_t size,
+                                uint32_t flags, float emissive,
+                                uint8_t cr, uint8_t cg, uint8_t cb) {
+    uint8_t* b = (uint8_t*)malloc(size);
+    size_t matl_off = 0u, texd_off = 0u, prop_off = 0u;
+    uint32_t matl_cnt = 0u, texd_cnt = 0u, prop_cnt = 0u;
+    uint8_t* m;
+    uint8_t* p;
+    float ta = 0.75f;
+    float zero = 0.0f, pos_y = 1.5f, zpos = 4.0f;
+    float sx = 2.6f, sy = 2.6f, sz = 0.05f;
+    if (!b) return NULL;
+    if (!ref_find_sec(base, "MATL", &matl_off, &matl_cnt) ||
+        !ref_find_sec(base, "TEXD", &texd_off, &texd_cnt) ||
+        !ref_find_sec(base, "PROP", &prop_off, &prop_cnt) ||
+        matl_cnt < 2u || texd_cnt < 1u || prop_cnt < 1u) {
+        free(b);
+        return NULL;
+    }
+    memcpy(b, base, size);
+    /* TEXD entry 0: 64x64 RGBA8 radial gradient (alpha fades to 0 at edge). */
+    for (int y = 0; y < 64; y++) {
+        for (int x = 0; x < 64; x++) {
+            float dx = ((float)x + 0.5f) * (1.0f / 32.0f) - 1.0f;
+            float dy = ((float)y + 0.5f) * (1.0f / 32.0f) - 1.0f;
+            float r2 = dx * dx + dy * dy;
+            uint8_t texel[4];
+            texel[0] = cr;
+            texel[1] = cg;
+            texel[2] = cb;
+            texel[3] = (r2 < 1.0f)
+                           ? (uint8_t)(255.0f * (1.0f - r2) * (1.0f - r2) + 0.5f)
+                           : 0u;
+            memcpy(b + texd_off + (size_t)(y * 64 + x) * 4u, texel, 4u);
+        }
+    }
+    /* MATL 1 = prop (class 1): bind diffuse tex0, set additive flag/emissive. */
+    m = b + matl_off + 64u;
+    ref_wr_u32(m + 8u, 0u);
+    ref_wr_u32(m + 16u, flags);
+    memcpy(m + 36u, &ta, 4u);
+    memcpy(m + 40u, &emissive, 4u);
+    /* PROP 0: move in front of the static box and scale as a quad. */
+    p = b + prop_off;
+    memcpy(p + 12u, &zero, 4u);
+    memcpy(p + 16u, &pos_y, 4u);
+    memcpy(p + 20u, &zpos, 4u);
+    memcpy(p + 40u, &sx, 4u);
+    memcpy(p + 44u, &sy, 4u);
+    memcpy(p + 48u, &sz, 4u);
+    ref_fix_hashes(b, size);
+    return b;
+}
+
 int main(int argc, char** argv) {
     if (argc != 3) {
         fprintf(stderr, "usage: %s <example.mtlvl> <synthetic_assets.mtlvl>\n", argv[0]);
@@ -580,6 +637,87 @@ int main(int argc, char** argv) {
             }
             free(patched);
         }
+    }
+
+    /* ---- T-004: emissive parity and additive glow halo -------------------- */
+    {
+        uint8_t* em0_bytes = make_glow_level(syn_bytes, syn_size, 0u, 0.0f,
+                                            80u, 60u, 40u);
+        uint8_t* em2_bytes = make_glow_level(syn_bytes, syn_size, 0u, 2.0f,
+                                             80u, 60u, 40u);
+        uint8_t* glow_bytes = make_glow_level(syn_bytes, syn_size, 16u, 1.5f,
+                                              255u, 190u, 100u);
+        rr_level_gpu* em0_lvl = NULL;
+        rr_level_gpu* em2_lvl = NULL;
+        rr_level_gpu* glow_lvl = NULL;
+        CHECK(em0_bytes && em2_bytes && glow_bytes, "glow fixtures built");
+        if (em0_bytes && em2_bytes && glow_bytes) {
+            CHECK((rr_status)rr_level_load(em0_bytes, syn_size, &em0_lvl) == RR_OK &&
+                      (rr_status)rr_level_load(em2_bytes, syn_size, &em2_lvl) == RR_OK &&
+                      (rr_status)rr_level_load(glow_bytes, syn_size, &glow_lvl) == RR_OK,
+                  "glow fixtures load");
+            if (em0_lvl && em2_lvl && glow_lvl) {
+                rr_ref* ref_em0 = NULL;
+                rr_ref* ref_em2 = NULL;
+                rr_ref* ref_glow = NULL;
+                CHECK((rr_status)rr_ref_create(em0_lvl, &ref_em0) == RR_OK &&
+                          (rr_status)rr_ref_create(em2_lvl, &ref_em2) == RR_OK &&
+                          (rr_status)rr_ref_create(glow_lvl, &ref_glow) == RR_OK,
+                      "glow ref instances created");
+                if (ref_em0 && ref_em2 && ref_glow) {
+                    rr_frame_desc fd;
+                    rr_image ia, ib;
+                    const uint8_t* c0;
+                    const uint8_t* c2;
+                    const uint8_t* cg;
+                    const uint8_t* edge;
+                    uint8_t base_c[3];
+                    make_frame(&fd, &cam_front);
+                    make_image(&ia, buf_a, W, H, W * 4, 0u, (size_t)W * H * 4u);
+                    make_image(&ib, buf_b, W, H, W * 4, 0u, (size_t)W * H * 4u);
+                    CHECK((rr_status)rr_ref_render(ref_em0, &fd, &ia) == RR_OK,
+                          "emissive=0 prop render OK");
+                    CHECK((rr_status)rr_ref_render(ref_em2, &fd, &ib) == RR_OK,
+                          "emissive=2 prop render OK");
+                    c0 = buf_a + ((size_t)(H / 2) * W + W / 2) * 4u;
+                    c2 = buf_b + ((size_t)(H / 2) * W + W / 2) * 4u;
+                    base_c[0] = c0[0];
+                    base_c[1] = c0[1];
+                    base_c[2] = c0[2];
+                    CHECK(c2[0] > c0[0] + 30 && c2[1] > c0[1] + 20,
+                          "class1 emissive brightens prop pixels (GL parity)");
+                    CHECK(c0[3] == 255u && c2[3] == 255u,
+                          "opaque prop stays alpha 255");
+                    CHECK(rr_ref_hash(&ia) != rr_ref_hash(&ib),
+                          "emissive changes rr_ref_hash");
+
+                    make_image(&ia, buf_a, W, H, W * 4, 0u, (size_t)W * H * 4u);
+                    CHECK((rr_status)rr_ref_render(ref_glow, &fd, &ia) == RR_OK,
+                          "glow halo render OK");
+                    cg = buf_a + ((size_t)(H / 2) * W + W / 2) * 4u;
+                    edge = buf_a + ((size_t)(H / 2) * W + W / 2 + 10) * 4u;
+                    CHECK(cg[0] > base_c[0] + 40 && cg[1] > base_c[1] + 30,
+                          "additive glow brightens centre pixel");
+                    CHECK(cg[0] > edge[0] + 25,
+                          "radial halo fades towards quad edge");
+                    CHECK(cg[3] == 255u, "glow output keeps opaque alpha");
+                    make_image(&ib, buf_b, W, H, W * 4, 0u, (size_t)W * H * 4u);
+                    CHECK((rr_status)rr_ref_render(ref_glow, &fd, &ib) == RR_OK,
+                          "glow halo repeat OK");
+                    CHECK(rr_ref_hash(&ia) == rr_ref_hash(&ib),
+                          "glow frame deterministic");
+                }
+                rr_ref_destroy(ref_em0);
+                rr_ref_destroy(ref_em2);
+                rr_ref_destroy(ref_glow);
+            }
+            rr_level_free(em0_lvl);
+            rr_level_free(em2_lvl);
+            rr_level_free(glow_lvl);
+        }
+        free(em0_bytes);
+        free(em2_bytes);
+        free(glow_bytes);
     }
 
     rr_level_free(ex_lvl);

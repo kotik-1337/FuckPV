@@ -1,0 +1,86 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_power_wire",
+  "title": "Sagging 110 kV wire span 60 m (3 phases + ground wire)",
+  "display_name": "Sagging 110 kV wire span 60 m (3 phases + ground wire)",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "x -30..30 along X, end attachments at x=+-30"
+  },
+  "tris": 256,
+  "part_count": 2,
+  "parts": [
+    "wires",
+    "ground_wire"
+  ],
+  "part_info": [
+    {
+      "group": "wires",
+      "part_id": "wires__mat_plain_dark",
+      "material": "mat_plain_dark",
+      "material_key": "mat_plain_dark",
+      "triangles": 192,
+      "collider_hint": false
+    },
+    {
+      "group": "ground_wire",
+      "part_id": "ground_wire__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 64,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_plain_dark": {
+      "hex": "#1e2224",
+      "rgb": [
+        0.012983,
+        0.015996,
+        0.017642
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -30.0037,
+    12.265,
+    -2.835
+  ],
+  "aabb_max": [
+    30.0037,
+    19.1299,
+    2.835
+  ],
+  "colliders": [],
+  "placement": {
+    "span_m": 60.0,
+    "phase_z": [
+      -2.8,
+      0.0,
+      2.8
+    ],
+    "end_y": 14.1,
+    "sag_m": 1.8,
+    "ground_y": 19.1,
+    "colliders": 0
+  },
+  "notes": "Pure decor; no colliders. Place between poles spaced 60 m along X."
+}

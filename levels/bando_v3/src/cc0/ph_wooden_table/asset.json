@@ -1,0 +1,83 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_wooden_table",
+  "title": "Wooden Table 02",
+  "author": "Serhii Khromov",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/wooden_table_02",
+  "source_files_api": "https://api.polyhaven.com/files/wooden_table_02",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_table_02/wooden_table_02_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "wooden_table_02",
+  "source_sha256": "bb38e301840cb629d72c43c83fdb7fb308518efe2d0bc01e1ed0e9a9e43ed9d3",
+  "source_md5": "957c5d94784eed976cb4c6f0256a85e7",
+  "raw_triangles": 196,
+  "raw_dimensions_m": [
+    1.1344,
+    0.706,
+    0.7995
+  ],
+  "target_triangles": 196,
+  "final_triangles": 196,
+  "vertex_count": 588,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 196,
+    "before": 196,
+    "after": 196,
+    "passes": 0,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~196 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01"
+  ],
+  "usage": "Club yard table (very low poly).",
+  "parts": [
+    {
+      "part": "wooden_table_02",
+      "material": "wooden_table_02",
+      "obj": "levels/bando_v2/src/cc0/ph_wooden_table/ph_wooden_table.obj",
+      "file": "levels/bando_v2/cc0/ph_wooden_table/ph_wooden_table__wooden_table_02.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_wooden_table/ph_wooden_table__wooden_table_02.mtmesh",
+      "triangles": 196,
+      "vertices": 588,
+      "aabb_min": [
+        -0.567208,
+        0.0,
+        -0.353012
+      ],
+      "aabb_max": [
+        0.567208,
+        0.799543,
+        0.353012
+      ]
+    }
+  ],
+  "material_textures": {
+    "wooden_table_02": "ph_wooden_table__wooden_table_02.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_wooden_table__wooden_table_02.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_wooden_table/ph_wooden_table__wooden_table_02.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "wooden_table_02"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_wooden_table/convert.py --download",
+  "origin_note": null
+}

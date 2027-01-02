@@ -663,7 +663,7 @@ static int build_rr_camera(const char* spec, float lens_k1, float lens_k2,
     float fovx;
     float fy;
     const float near_m = 0.05f;
-    const float far_m = 400.0f;
+    const float far_m = 2000.0f;
     if (!parse_camera_spec(spec, pos, f, &fov_deg)) return 0;
     vec3_norm(f);
     if (f[0] == 0.0f && f[1] == 0.0f && f[2] == 0.0f) return 0;

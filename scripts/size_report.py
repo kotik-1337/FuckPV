@@ -12,7 +12,8 @@
   * debug     — *.pdb, *.map, *.debug, *.dSYM (в гейт НЕ входит, но показывается в отчёте).
 
 Гейт: сумма всех категорий, кроме debug, <= --max-mib (по умолчанию 100 МиБ = 104 857 600 Б).
-Дополнительно проверяются подбюджеты по категориям (--budget wasm=12,levels=32,assets=40,binaries=40,data=2).
+Дополнительно проверяются подбюджеты по категориям (--budget wasm=12,levels=96,assets=40,binaries=40,data=2).
+T-013/ADR-002 D5: levels поднят 64 -> 96 МиБ для третьего уровня bando_v3 (safe).
 Байты считаются на диске (несжатые); отдельно выводится brotli/gzip-размер wasm-бандла, если --brotli.
 
 Пример:
@@ -27,7 +28,8 @@ import sys
 from pathlib import Path
 
 MIB = 1024 * 1024
-DEFAULT_BUDGETS = {"wasm": 12.0, "levels": 32.0, "assets": 40.0, "binaries": 40.0, "data": 2.0}
+# T-013/ADR-002 D5: levels=96 МиБ (safe-уровни race_ring+bando+bando_v3 = 75.47 МиБ).
+DEFAULT_BUDGETS = {"wasm": 12.0, "levels": 96.0, "assets": 40.0, "binaries": 40.0, "data": 2.0}
 DEBUG_SUFFIXES = {".pdb", ".map", ".dmp", ".debug"}
 WASM_SUFFIXES = {".wasm", ".js", ".mjs", ".html", ".data"}
 BIN_SUFFIXES = {".exe", ".dll", ".so", ".dylib"}
@@ -101,7 +103,7 @@ def main() -> int:
     ap.add_argument("--root", type=Path, required=True, help="каталог пакета (результат cmake --install / staging)")
     ap.add_argument("--label", default=None)
     ap.add_argument("--max-mib", type=float, default=100.0, help="жёсткий гейт, МиБ (1024^2), по умолчанию 100")
-    ap.add_argument("--budget", default="wasm=12,levels=32,assets=40,binaries=40,data=2",
+    ap.add_argument("--budget", default="wasm=12,levels=96,assets=40,binaries=40,data=2",
                     help="подбюджеты category=MiB через запятую; пусто — отключить")
     ap.add_argument("--top", type=int, default=10)
     ap.add_argument("--json-out", type=Path, default=None)

@@ -1,0 +1,84 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_toolbox",
+  "title": "Metal Toolbox",
+  "author": "Mateusz Sadek",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/metal_toolbox",
+  "source_files_api": "https://api.polyhaven.com/files/metal_toolbox",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_toolbox/metal_toolbox_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "metal_toolbox",
+  "source_sha256": "9b8d240f1e41e83119771a063e4f4b4bb9ddfefd47f9f5baeda998107aa135c5",
+  "source_md5": "bffa3fc13c4599e731df432257f11e3a",
+  "raw_triangles": 14228,
+  "raw_dimensions_m": [
+    0.4,
+    0.2923,
+    0.3471
+  ],
+  "target_triangles": 1200,
+  "final_triangles": 1200,
+  "vertex_count": 3600,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1200,
+    "before": 14228,
+    "after": 1200,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01",
+    "Z03"
+  ],
+  "usage": "Metal toolbox.",
+  "parts": [
+    {
+      "part": "metal_toolbox",
+      "material": "metal_toolbox",
+      "obj": "levels/bando_v2/src/cc0/ph_toolbox/ph_toolbox.obj",
+      "file": "levels/bando_v2/cc0/ph_toolbox/ph_toolbox__metal_toolbox.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_toolbox/ph_toolbox__metal_toolbox.mtmesh",
+      "triangles": 1200,
+      "vertices": 3600,
+      "aabb_min": [
+        -0.200005,
+        0.0,
+        -0.135809
+      ],
+      "aabb_max": [
+        0.200005,
+        0.305465,
+        0.135809
+      ]
+    }
+  ],
+  "material_textures": {
+    "metal_toolbox": "ph_toolbox__metal_toolbox.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_toolbox__metal_toolbox.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_toolbox/ph_toolbox__metal_toolbox.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "metal_toolbox"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_toolbox/convert.py --download",
+  "origin_note": null
+}

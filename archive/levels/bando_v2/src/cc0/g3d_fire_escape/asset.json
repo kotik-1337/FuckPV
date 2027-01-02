@@ -1,0 +1,84 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_fire_escape",
+  "title": "Metal Fire Escape",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/city/fire-escape/",
+  "source_files_api": "https://grab3d.com/api/v1/models/fire-escape.json",
+  "download_url": "https://grab3d.com/dl/fire-escape/fire-escape.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "fire-escape",
+  "source_sha256": "baa266c4a9407a408aeda88ad39707aed2eea27a84aa8f858e879de109bcfc56",
+  "source_md5": "c1c68c973a770989a4719d6191028209",
+  "raw_triangles": 3300,
+  "raw_dimensions_m": [
+    5.08,
+    1.03,
+    4
+  ],
+  "target_triangles": 1200,
+  "final_triangles": 1200,
+  "vertex_count": 3600,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1200,
+    "before": 3300,
+    "after": 1200,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z02",
+    "Z14"
+  ],
+  "usage": "Metal fire escape / catwalk stair.",
+  "parts": [
+    {
+      "part": "fire-escape_body_pbr",
+      "material": "fire-escape_body_pbr",
+      "obj": "levels/bando_v2/src/cc0/g3d_fire_escape/g3d_fire_escape.obj",
+      "file": "levels/bando_v2/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mtmesh",
+      "triangles": 1200,
+      "vertices": 3600,
+      "aabb_min": [
+        -2.540807,
+        0.0,
+        -0.513275
+      ],
+      "aabb_max": [
+        2.540807,
+        4.0,
+        0.515
+      ]
+    }
+  ],
+  "material_textures": {
+    "fire-escape_body_pbr": "g3d_fire_escape__fire-escape_body_pbr.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_fire_escape__fire-escape_body_pbr.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "fire-escape_body_pbr"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_fire_escape/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

@@ -1,0 +1,429 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 1816,
+    "mode": "none",
+    "output_triangles": 1816,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_unloading.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete_dark",
+      "source_name": "mat_concrete_dark",
+      "tint": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete_light",
+      "source_name": "mat_concrete_light",
+      "tint": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_corr_rust",
+      "source_name": "mat_corr_rust",
+      "tint": [
+        0.14996,
+        0.07036,
+        0.038204
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_sign_dark",
+      "source_name": "mat_sign_dark",
+      "tint": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_white",
+      "source_name": "mat_sign_white",
+      "tint": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.45,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_sign_yellow",
+      "source_name": "mat_sign_yellow",
+      "tint": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_unloading",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          4.08,
+          1.9,
+          0.8
+        ],
+        "min": [
+          -4.08,
+          1.22,
+          -6.08
+        ]
+      },
+      "group": "canopy_corrugated",
+      "id": "canopy_corrugated__mat_corr_rust",
+      "material": "mat_corr_rust",
+      "materials": [
+        "mat_corr_rust"
+      ],
+      "mesh_ref": "mesh://canopy_corrugated__mat_corr_rust.mtmesh",
+      "obj": "canopy_corrugated__mat_corr_rust.obj",
+      "sha256": "918ef861992762044b0f366ce19f5513eadff4db8429f4d25392223699456a87",
+      "triangles": 36,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          4.1,
+          3.02,
+          1.03
+        ],
+        "min": [
+          -4.1,
+          0.0,
+          -6.03
+        ]
+      },
+      "group": "canopy_frame",
+      "id": "canopy_frame__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://canopy_frame__mat_metal.mtmesh",
+      "obj": "canopy_frame__mat_metal.obj",
+      "sha256": "1659e0b665ec7045a2db6f1f77660949e87e381f3e40fe883c5627e16c355401",
+      "triangles": 216,
+      "vertex_count": 432
+    },
+    {
+      "aabb": {
+        "max": [
+          4.2,
+          3.295909,
+          1.149878
+        ],
+        "min": [
+          -4.2,
+          2.864091,
+          -6.049878
+        ]
+      },
+      "group": "canopy_roof",
+      "id": "canopy_roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://canopy_roof__mat_roof_rust.mtmesh",
+      "obj": "canopy_roof__mat_roof_rust.obj",
+      "sha256": "4dc17451850dcf6d5c8127321778a85a01b1c0ef497a8e602ed5d5e35efd7bf2",
+      "triangles": 12,
+      "vertex_count": 28
+    },
+    {
+      "aabb": {
+        "max": [
+          4.06,
+          1.22,
+          1.06
+        ],
+        "min": [
+          -4.06,
+          1.15,
+          -6.06
+        ]
+      },
+      "group": "edges",
+      "id": "edges__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "materials": [
+        "mat_concrete_light"
+      ],
+      "mesh_ref": "mesh://edges__mat_concrete_light.mtmesh",
+      "obj": "edges__mat_concrete_light.obj",
+      "sha256": "490c497f8b796dd3b73e0107a5b9fed015a65cd56b11d1dbcba38e266fd9a841",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          4.0,
+          1.15,
+          1.0
+        ],
+        "min": [
+          -4.0,
+          0.0,
+          -6.0
+        ]
+      },
+      "group": "platform",
+      "id": "platform__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://platform__mat_concrete.mtmesh",
+      "obj": "platform__mat_concrete.obj",
+      "sha256": "c14391640ad6b17921715f78b37e280cb6eafed6162ca2ac65973eeff668e6c5",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          3.9,
+          1.226098,
+          6.078381
+        ],
+        "min": [
+          -3.9,
+          -0.126098,
+          0.921619
+        ]
+      },
+      "group": "ramp",
+      "id": "ramp__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "materials": [
+        "mat_concrete_dark"
+      ],
+      "mesh_ref": "mesh://ramp__mat_concrete_dark.mtmesh",
+      "obj": "ramp__mat_concrete_dark.obj",
+      "sha256": "b0c4836b3167c4307752106f16adf3a22ae09f8768604c6015dec43bf58cbc94",
+      "triangles": 12,
+      "vertex_count": 32
+    },
+    {
+      "aabb": {
+        "max": [
+          1.8,
+          2.77,
+          1.02
+        ],
+        "min": [
+          -1.8,
+          2.35,
+          -6.1
+        ]
+      },
+      "group": "sign_panels",
+      "id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "materials": [
+        "mat_sign_dark"
+      ],
+      "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
+      "obj": "sign_panels__mat_sign_dark.obj",
+      "sha256": "146f190fcb87b3eca1b2e8db5bf1f04a55df0c61e82cd576aa6f22f8a8fb9416",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          0.675103,
+          2.6902,
+          -6.125128
+        ],
+        "min": [
+          -0.675103,
+          2.4298,
+          -6.134872
+        ]
+      },
+      "group": "signs_white",
+      "id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "materials": [
+        "mat_sign_white"
+      ],
+      "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
+      "obj": "signs_white__mat_sign_white.obj",
+      "sha256": "7924c3f1afab2c6655247a0b5aa49cd1672bc479c44f99f4ef970b66574b17d2",
+      "triangles": 488,
+      "vertex_count": 1020
+    },
+    {
+      "aabb": {
+        "max": [
+          1.548,
+          2.668894,
+          1.054846
+        ],
+        "min": [
+          -1.548,
+          2.451106,
+          1.045154
+        ]
+      },
+      "group": "signs_yellow",
+      "id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "materials": [
+        "mat_sign_yellow"
+      ],
+      "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
+      "obj": "signs_yellow__mat_sign_yellow.obj",
+      "sha256": "36df9d01b39c89ed6c7d3f0962685465b765e183a41678c91909c3e4fbf20e4a",
+      "triangles": 1004,
+      "vertex_count": 2101
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_unloading.blend",
+    "format": ".blend",
+    "sha256": "c03cc255166c791fe9388718c717ab517f96e03af747c82a9c99407c7d7be206"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

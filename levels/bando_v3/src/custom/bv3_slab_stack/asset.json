@@ -1,0 +1,126 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_slab_stack",
+  "title": "Stack of concrete slabs 6x1.5x0.25 (6 layers)",
+  "display_name": "Stack of concrete slabs 6x1.5x0.25 (6 layers)",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x/z; stack 6 x 0.25 = 1.5 m + leaning slab"
+  },
+  "tris": 180,
+  "part_count": 3,
+  "parts": [
+    "slabs",
+    "slab_edges",
+    "rebar"
+  ],
+  "part_info": [
+    {
+      "group": "slabs",
+      "part_id": "slabs__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "slab_edges",
+      "part_id": "slab_edges__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "rebar",
+      "part_id": "rebar__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 96,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_light": {
+      "hex": "#a09f97",
+      "rgb": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -3.1,
+    -0.1132,
+    -0.85
+  ],
+  "aabb_max": [
+    3.9744,
+    1.8132,
+    0.83
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.75,
+        0.0
+      ],
+      "half_extents": [
+        3.05,
+        0.75,
+        0.82
+      ],
+      "note": "slab stack"
+    }
+  ],
+  "placement": {
+    "slab_m": [
+      6.0,
+      0.25,
+      1.5
+    ],
+    "layers": 6,
+    "stack_height_m": 1.5
+  },
+  "notes": "Leaning slab is visual; stack has one box collider."
+}

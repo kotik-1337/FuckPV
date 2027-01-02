@@ -1,0 +1,83 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_chinese_sofa",
+  "title": "Chinese Sofa",
+  "author": "Kirill Sannikov",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/chinese_sofa",
+  "source_files_api": "https://api.polyhaven.com/files/chinese_sofa",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/chinese_sofa/chinese_sofa_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "chinese_sofa",
+  "source_sha256": "33f9f1bf014bea843f24944ed5ed2b0de0ba0ba1728ddac85fc79eb5aa2e6dce",
+  "source_md5": "6ccb6fbfbedbb2a5c3ded708448d0784",
+  "raw_triangles": 704,
+  "raw_dimensions_m": [
+    2.2854,
+    0.9689,
+    0.86
+  ],
+  "target_triangles": 704,
+  "final_triangles": 704,
+  "vertex_count": 2112,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 704,
+    "before": 704,
+    "after": 704,
+    "passes": 0,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~704 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01"
+  ],
+  "usage": "Club yard sofa.",
+  "parts": [
+    {
+      "part": "chinese_sofa",
+      "material": "chinese_sofa",
+      "obj": "levels/bando_v2/src/cc0/ph_chinese_sofa/ph_chinese_sofa.obj",
+      "file": "levels/bando_v2/cc0/ph_chinese_sofa/ph_chinese_sofa__chinese_sofa.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_chinese_sofa/ph_chinese_sofa__chinese_sofa.mtmesh",
+      "triangles": 704,
+      "vertices": 2112,
+      "aabb_min": [
+        -1.142716,
+        0.0,
+        -0.484426
+      ],
+      "aabb_max": [
+        1.142716,
+        0.860019,
+        0.484426
+      ]
+    }
+  ],
+  "material_textures": {
+    "chinese_sofa": "ph_chinese_sofa__chinese_sofa.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_chinese_sofa__chinese_sofa.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_chinese_sofa/ph_chinese_sofa__chinese_sofa.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "chinese_sofa"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_chinese_sofa/convert.py --download",
+  "origin_note": null
+}

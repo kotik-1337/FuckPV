@@ -1,0 +1,177 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_street_lamp",
+  "title": "Sodium street lamp h=9 m with 1.5 m console and HPS lens",
+  "display_name": "Sodium street lamp h=9 m with 1.5 m console and HPS lens",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, pole at x=z=0; console toward +X"
+  },
+  "tris": 116,
+  "part_count": 6,
+  "parts": [
+    "base",
+    "pole",
+    "console",
+    "head",
+    "rust",
+    "lens"
+  ],
+  "part_info": [
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "pole",
+      "part_id": "pole__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 32,
+      "collider_hint": false
+    },
+    {
+      "group": "console",
+      "part_id": "console__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "head",
+      "part_id": "head__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "rust",
+      "part_id": "rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "lens",
+      "part_id": "lens__mat_sodium_lamp",
+      "material": "mat_sodium_lamp",
+      "material_key": "mat_sodium_lamp",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sodium_lamp": {
+      "hex": "#ffb45a",
+      "rgb": [
+        1.0,
+        0.456411,
+        0.102242
+      ],
+      "variant": "emissive",
+      "emissive": 2.0
+    }
+  },
+  "aabb_min": [
+    -0.25,
+    0.0,
+    -0.25
+  ],
+  "aabb_max": [
+    2.05,
+    9.0,
+    0.25
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        4.5,
+        0.0
+      ],
+      "half_extents": [
+        0.22,
+        4.5,
+        0.22
+      ],
+      "note": "lamp pole"
+    },
+    {
+      "center": [
+        0.0,
+        0.35,
+        0.0
+      ],
+      "half_extents": [
+        0.25,
+        0.35,
+        0.25
+      ],
+      "note": "lamp base"
+    }
+  ],
+  "placement": {
+    "height_m": 9.0,
+    "console_m": 1.5,
+    "lamp_head": [
+      1.7,
+      8.885,
+      0.0
+    ],
+    "lens_material": "mat_sodium_lamp"
+  },
+  "notes": "Lamp lens is emissive (2.0); add glow_warm card in T-012 at head (>=1.5 m from any sign)."
+}

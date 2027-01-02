@@ -1,0 +1,87 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_weeds",
+  "title": "Dry weeds cluster (5 crossed cards, 4x4 atlas cells)",
+  "display_name": "Dry weeds cluster (5 crossed cards, 4x4 atlas cells)",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, cluster ~2x2 m around origin; cards are vertical cross quads"
+  },
+  "tris": 20,
+  "part_count": 1,
+  "parts": [
+    "weed_cards"
+  ],
+  "part_info": [
+    {
+      "group": "weed_cards",
+      "part_id": "weed_cards__mat_weed_card",
+      "material": "mat_weed_card",
+      "material_key": "mat_weed_card",
+      "triangles": 20,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_weed_card": {
+      "hex": "#8a7f52",
+      "rgb": [
+        0.254152,
+        0.212231,
+        0.084376
+      ],
+      "variant": "masked",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.0249,
+    0.0,
+    -0.8986
+  ],
+  "aabb_max": [
+    0.845,
+    1.35,
+    1.0019
+  ],
+  "colliders": [],
+  "placement": {
+    "atlas": "bv3_weed_atlas",
+    "cells": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        0
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "height_m": [
+      0.85,
+      1.35
+    ],
+    "colliders": 0,
+    "material_variant": "masked",
+    "two_sided": true
+  },
+  "notes": "Use alpha-test masked material with bv3_weed_atlas; no collider. Tint variations via level material tint."
+}

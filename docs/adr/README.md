@@ -34,3 +34,9 @@
 - [ADR-048 — Процедурный звук в MVP v0.1: модель, постобработка, UI и контракт `audio_synth`](ADR-048-procedural-audio-in-mvp.md)
 - [ADR-049 — Раздельные слои моторов/пропеллеров, настройки и подготовка писков к прошивке (`audio_synth` v1.2)](ADR-049-audio-layers-supersaw-firmware-beeps.md)
 - [ADR-050 — Независимая настройка per-layer oversampling (`audio_synth` v1.3, T-266)](ADR-050-audio-oversampling-setting.md)
+
+### Ветка `nemotron-new-levels` (локальные ADR, при слиянии получают глобальные номера)
+
+- [ADR-001-nemotron-new-levels — Внешний импорт 3D-ассетов (OBJ/PNG) и Blender-пайплайн; политика исходников; parity desktop/wasm](ADR-001-nemotron-new-levels-asset-import.md)
+- [ADR-002-nemotron-new-levels — Светящиеся объекты (emissive+halo), закатный свет, высотные границы/OOB и регистрация `bando_v2`](ADR-002-nemotron-new-levels-glow-sunset-bounds.md)
+- [ADR-003-nemotron-new-levels — OFL-шрифты для генерации советских табличек `bando_v3`](ADR-003-nemotron-new-levels-ofl-sign-fonts.md)

@@ -101,29 +101,55 @@ def main() -> int:
 
     tex_specs = sorted((level_dir / "gen").glob("*.tex.gen.json"))
     mesh_specs = sorted((level_dir / "gen").glob("*.mesh.gen.json"))
-    if "texture_count" in golden:
-        check(len(tex_specs) == golden["texture_count"],
-              f"{golden['texture_count']} texture specs (got {len(tex_specs)})")
-    if "mesh_count" in golden:
-        check(len(mesh_specs) == golden["mesh_count"],
-              f"{golden['mesh_count']} mesh specs (got {len(mesh_specs)})")
+    # Levels that carry their own deterministic asset builders (T-006b
+    # bando_v2: cc0/custom src OBJ/PNG -> .mtmesh/.mttex + merged art chunks)
+    # rebuild their assets through those scripts instead of gen/*.tex specs.
+    builder_names = ("build_cc0_assets.py", "build_custom_assets.py",
+                     "build_textures.py", "build_art_assets.py")
+    builders = [level_dir / n for n in builder_names
+                if (level_dir / n).is_file()]
+    if not builders:
+        if "texture_count" in golden:
+            check(len(tex_specs) == golden["texture_count"],
+                  f"{golden['texture_count']} texture specs (got {len(tex_specs)})")
+        if "mesh_count" in golden:
+            check(len(mesh_specs) == golden["mesh_count"],
+                  f"{golden['mesh_count']} mesh specs (got {len(mesh_specs)})")
 
     # ---------------------------------------------------------- single run
     assets = root / "assets"
     bake = root / "bake"
     assets.mkdir(parents=True, exist_ok=True)
 
-    if tex_specs:
-        # T-049: fast mode reuses a content-addressed gen-texture cache entry
-        # (keyed by generator sources + spec bytes, SHA-256 verified).
-        tex_results = ensure_textures(mtool, tex_specs, assets,
-                                      use_cache=True)
-        for spec, ok, detail in tex_results:
-            check(ok, f"gen-texture exit 0 {spec.name}: {detail}")
+    if builders:
+        ok = True
+        for builder in builders:
+            r = run_tool(builder, ["--asset-dir", str(assets)])
+            if r.returncode != 0:
+                ok = False
+                print(f"FAIL builder {builder.name}: {r.stderr[:300]}")
+        check(ok, "level asset builders exit 0")
+        n_mesh = len(list(assets.rglob("*.mtmesh")))
+        n_tex = len(list(assets.rglob("*.mttex")))
+        check(n_mesh > 0 and n_tex > 0,
+              f"level asset builders produced assets ({n_mesh} mesh, {n_tex} tex)")
+    else:
+        if tex_specs:
+            # T-049: fast mode reuses a content-addressed gen-texture cache entry
+            # (keyed by generator sources + spec bytes, SHA-256 verified).
+            tex_results = ensure_textures(mtool, tex_specs, assets,
+                                          use_cache=True)
+            for spec, ok, detail in tex_results:
+                check(ok, f"gen-texture exit 0 {spec.name}: {detail}")
 
-    r = run_tool(mtool, ["gen-mesh"] + [str(p) for p in mesh_specs] +
-                 ["--asset-dir", str(assets), "--force"])
-    check(r.returncode == 0, f"gen-mesh exit 0: {r.stderr[:300]}")
+    if mesh_specs:
+        r = run_tool(mtool, ["gen-mesh"] + [str(p) for p in mesh_specs] +
+                     ["--asset-dir", str(assets), "--force"])
+        check(r.returncode == 0, f"gen-mesh exit 0: {r.stderr[:300]}")
+    else:
+        # T-017 review: ground_pad0 is now an organic mesh built directly by
+        # build_art_assets.py, so the level may legitimately have no gen spec.
+        check(True, "no gen-mesh specs; organic assets built by level builders")
 
     r = run_tool(mtool, ["bake-lightmaps", "--level", str(level_json),
                          "--asset-dir", str(assets), "--out", str(bake),

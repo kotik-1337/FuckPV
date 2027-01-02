@@ -1,0 +1,195 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 142,
+    "mode": "none",
+    "output_triangles": 142,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_log.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_dirt",
+      "source_name": "mat_dirt",
+      "tint": [
+        0.107023,
+        0.078187,
+        0.048172
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_dark",
+      "source_name": "mat_wood_dark",
+      "tint": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_wood_grey",
+      "source_name": "mat_wood_grey",
+      "tint": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_log",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          2.02,
+          0.54,
+          0.275746
+        ],
+        "min": [
+          -1.96,
+          -0.003114,
+          -0.275746
+        ]
+      },
+      "group": "cut_end",
+      "id": "cut_end__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "materials": [
+        "mat_wood_grey"
+      ],
+      "mesh_ref": "mesh://cut_end__mat_wood_grey.mtmesh",
+      "obj": "cut_end__mat_wood_grey.obj",
+      "sha256": "fb8d88b68b6d959cb3a1c75ca3ac00aefc51c85089b0fe60207eaafe4510fe90",
+      "triangles": 72,
+      "vertex_count": 170
+    },
+    {
+      "aabb": {
+        "max": [
+          2.0,
+          0.04,
+          0.45
+        ],
+        "min": [
+          -2.0,
+          0.0,
+          -0.45
+        ]
+      },
+      "group": "ground",
+      "id": "ground__mat_dirt",
+      "material": "mat_dirt",
+      "materials": [
+        "mat_dirt"
+      ],
+      "mesh_ref": "mesh://ground__mat_dirt.mtmesh",
+      "obj": "ground__mat_dirt.obj",
+      "sha256": "e68f4bc609e39d0eb01dad0c99ff701be8d0f11917fb2f3f5cf8704303b8208f",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.801556,
+          0.971213,
+          0.475571
+        ],
+        "min": [
+          -1.801253,
+          -0.00311,
+          -0.518277
+        ]
+      },
+      "group": "trunk",
+      "id": "trunk__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "materials": [
+        "mat_wood_dark"
+      ],
+      "mesh_ref": "mesh://trunk__mat_wood_dark.mtmesh",
+      "obj": "trunk__mat_wood_dark.obj",
+      "sha256": "0ccb8f8662dabfabc43ff01677829ae6d4a81f40bd15c3ef9aff297083147012",
+      "triangles": 58,
+      "vertex_count": 156
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_log.blend",
+    "format": ".blend",
+    "sha256": "6f3bc632f39b32c86f5511a98f23c62a85ad877839bf32c555511a188232ad4e"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

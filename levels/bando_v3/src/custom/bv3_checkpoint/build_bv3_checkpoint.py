@@ -1,0 +1,133 @@
+"""Build bv3_checkpoint - checkpoint / pass-through 9x5x3.6 + barrier + bollard.
+
+Single-storey brick/plaster booth with window band, side door, flat roof with
+overhang, barrier post with 5 m striped boom at local x -5.6..-0.6, concrete
+bollard, Russian signs "КПП", "ПРОХОДНАЯ", "БЮРО ПРОПУСКОВ",
+"ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН", "РЕЖИМ РАБОТЫ: 7:00-19:00".
+Local: building x -4.5..4.5, z -2.5..2.5, front window on +Z.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import _common as C  # noqa: E402
+
+ASSET_ID = "bv3_checkpoint"
+X0, X1 = -4.5, 4.5
+Z0, Z1 = -2.5, 2.5
+H = 3.6
+WT = 0.3
+
+
+def build():
+    m = C.Model(ASSET_ID, "Checkpoint 9x5x3.6 with barrier 5 m and bollard",
+                ["mat_brick_light", "mat_concrete", "mat_concrete_dark",
+                 "mat_concrete_light", "mat_roof_rust", "mat_glass_dark",
+                 "mat_metal", "mat_rust", "mat_paint_red", "mat_paint_white",
+                 "mat_paint_green", "mat_sign_dark", "mat_sign_white",
+                 "mat_sign_yellow", "mat_sign_red", "mat_sign_white_lit"])
+    walls = m.part("walls", "mat_brick_light")
+    plinth = m.part("plinth", "mat_concrete_dark")
+    roof = m.part("roof", "mat_roof_rust")
+    trim = m.part("trim", "mat_concrete_light")
+    windows = m.part("windows", "mat_glass_dark")
+    frames = m.part("window_frames", "mat_concrete_light")
+    door = m.part("door", "mat_paint_green")
+    barrier_metal = m.part("barrier_metal", "mat_metal")
+    barrier_red = m.part("barrier_red", "mat_paint_red")
+    barrier_white = m.part("barrier_white", "mat_paint_white")
+    bollard = m.part("bollard", "mat_concrete")
+    signs_dark = m.part("sign_panels", "mat_sign_dark")
+    signs_white = m.part("signs_white", "mat_sign_white")
+    signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
+    signs_red = m.part("signs_red", "mat_sign_red")
+    signs_lit = m.part("signs_lit", "mat_sign_white_lit")
+
+    # walls with side door on west (x=-4.5) 0.9x2.1
+    west_holes = [(-0.45, 0.45, 0.0, 2.1)]
+    m.wall_x(walls, X0, Z0, Z1, 0.0, H - 0.25, WT, holes=west_holes)
+    m.wall_x(walls, X1, Z0, Z1, 0.0, H - 0.25, WT)
+    m.wall_z(walls, Z1, X0, X1, 0.0, H - 0.25, WT)
+    m.wall_z(walls, Z0, X0, X1, 0.0, H - 0.25, WT)
+    m.colliders_wall_x(X0, Z0, Z1, 0.0, H - 0.25, WT, west_holes)
+    m.colliders_wall_x(X1, Z0, Z1, 0.0, H - 0.25, WT)
+    m.colliders_wall_z(Z1, X0, X1, 0.0, H - 0.25, WT)
+    m.colliders_wall_z(Z0, X0, X1, 0.0, H - 0.25, WT)
+    # plinth
+    m.box_bounds(plinth, X0 - 0.04, X1 + 0.04, 0.0, 0.8, Z0 - 0.04, Z1 + 0.04)
+    # roof with overhang
+    m.box_bounds(roof, X0 - 0.5, X1 + 0.5, H - 0.25, H, Z0 - 0.5, Z1 + 0.5)
+    m.box_bounds(trim, X0 - 0.55, X1 + 0.55, H - 0.35, H - 0.25,
+                 Z0 - 0.55, Z1 + 0.55)
+    m.collider((0.0, H - 0.125, 0.0),
+               ((X1 - X0) * 0.5 + 0.5, 0.125, (Z1 - Z0) * 0.5 + 0.5),
+               "checkpoint roof")
+
+    # window band on south (+Z) and west/east small window; wall outer faces
+    # are +-0.15 (WT=0.3) beyond the centrelines
+    for wx0, wx1 in ((-3.4, -0.4), (0.4, 3.4)):
+        m.box_bounds(windows, wx0, wx1, 1.2, 2.45, Z1 + 0.16, Z1 + 0.25)
+        m.box_bounds(frames, wx0 - 0.08, wx1 + 0.08, 1.08, 1.2,
+                     Z1 + 0.15, Z1 + 0.29)
+    m.box_bounds(windows, X1 + 0.16, X1 + 0.25, 1.2, 2.3, -1.3, 1.3)
+    m.box_bounds(windows, X0 - 0.25, X0 - 0.16, 1.2, 2.3, 1.0, 2.0)
+    # door leaf swung outward beside the west door
+    m.box_bounds(door, X0 - 0.24, X0 - 0.16, 0.05, 2.05, 0.45, 1.35)
+    # window sill/counter canopy over south window
+    m.box_bounds(trim, -3.8, 3.8, 2.55, 2.68, Z1 + 0.15, Z1 + 0.9)
+
+    # barrier post at x=-5.6, z=3.2 (front-left), boom 5 m along +X
+    bx, bz = -5.6, 3.2
+    m.box_bounds(barrier_metal, bx - 0.16, bx + 0.16, 0.0, 1.25, bz - 0.16,
+                 bz + 0.16)
+    m.box_bounds(barrier_metal, bx - 0.22, bx + 0.22, 0.0, 0.12, bz - 0.22,
+                 bz + 0.22)
+    m.box_bounds(barrier_red, bx - 0.08, bx + 0.08, 1.25, 1.5, bz - 0.08,
+                 bz + 0.08)
+    # boom: red/white striped segments from x=-5.5 to -0.5 at y=1.1
+    for i in range(10):
+        xa = bx + 0.1 + i * 0.5
+        xb = xa + 0.5
+        part = barrier_red if i % 2 == 0 else barrier_white
+        m.box_bounds(part, xa, xb, 1.04, 1.18, bz - 0.05, bz + 0.05)
+    m.collider((bx, 0.62, bz), (0.22, 0.62, 0.22), "barrier post")
+    # concrete bollard / tumba
+    m.box_bounds(bollard, -6.3, -5.6, 0.0, 0.85, 1.6, 2.3)
+    m.box_bounds(bollard, 5.4, 6.0, 0.0, 0.85, 3.2, 3.8)
+    m.collider((-5.95, 0.42, 1.95), (0.35, 0.42, 0.35), "bollard 1")
+    m.collider((5.7, 0.42, 3.5), (0.3, 0.42, 0.3), "bollard 2")
+
+    # signs (on the outer wall face + 0.08 margin)
+    m.sign(signs_dark, signs_lit, "КПП", (0.0, 3.15, Z1 + 0.24), 2.4, 0.75,
+           yaw=0)
+    m.sign(signs_dark, signs_lit, "ПРОХОДНАЯ", (-2.0, 2.82, Z1 + 0.24),
+           2.6, 0.5, yaw=0)
+    m.sign(signs_dark, signs_yellow, "БЮРО ПРОПУСКОВ", (2.0, 2.82, Z1 + 0.24),
+           2.6, 0.48, yaw=0)
+    m.sign(signs_dark, signs_red, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+           (-2.0, 1.85, Z1 + 0.28), 3.0, 0.45, yaw=0, backing=True)
+    m.sign(signs_dark, signs_white, "РЕЖИМ РАБОТЫ: 7:00-19:00",
+           (2.2, 1.85, Z1 + 0.28), 2.6, 0.4, yaw=0)
+    m.sign(signs_dark, signs_white, "ВХОД", (X0 - 0.24, 2.45, 0.0), 1.0, 0.35,
+           yaw=-90)
+
+    m.origin_note = ("building centred x -4.5..4.5, z -2.5..2.5; barrier post "
+                     "at (-5.6, 3.2), boom along +X")
+    m.placement = {
+        "building": {"x": [X0, X1], "z": [Z0, Z1], "h": H},
+        "barrier": {"post": [bx, 0.0, bz], "boom_length_m": 5.0,
+                    "boom_y_m": 1.1, "open_dir": "+X"},
+        "door_west": [X0, 0.0, 0.0],
+        "bollards": [[-5.95, 0.0, 1.95], [5.7, 0.0, 3.5]],
+    }
+    m.notes = ("Barrier boom is non-colliding (thin); building, post, bollards "
+               "have box colliders. Window band decorative.")
+    return m
+
+
+if __name__ == "__main__":
+    out_dir, blend_out = C.parse_common_args()
+    C.finish(build(), out_dir, blend_out)

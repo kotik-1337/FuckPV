@@ -1,0 +1,163 @@
+{
+  "id": "bv_watchtower",
+  "title": "original procedural",
+  "display_name": "h14 braced watchtower with booth, ladder, searchlight and beacon",
+  "author": "FuckPV content (T-005b-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless script (bv_common.py)",
+  "task": "T-005b-nemotron-new-levels",
+  "obj": "bv_watchtower.obj",
+  "mtl": "bv_watchtower.mtl",
+  "axis": {
+    "source": "Blender default frame, Z up, metres",
+    "import": "mtool import-mesh --axes blender --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_b -> (-x,z,y)_c",
+    "origin": "leg bases z=0; platform centred x=y=0 at z=14",
+    "note": "Blender Z-up source; import with --axes blender (x,y,z)_b -> (-x,z,y)_c"
+  },
+  "tris": 1402,
+  "part_count": 6,
+  "parts": [
+    "tower_structure",
+    "tower_deck",
+    "booth",
+    "booth_glass",
+    "search_lens",
+    "beacon"
+  ],
+  "part_info": [
+    {
+      "name": "tower_structure",
+      "material": "mat_tower_steel",
+      "triangles": 1256,
+      "intended_variant": "vertexlit",
+      "collider": "see collider_zones"
+    },
+    {
+      "name": "tower_deck",
+      "material": "mat_wood_old",
+      "triangles": 12,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "booth",
+      "material": "mat_booth",
+      "triangles": 24,
+      "intended_variant": "vertexlit",
+      "collider": "box"
+    },
+    {
+      "name": "booth_glass",
+      "material": "mat_cab_glass",
+      "triangles": 36,
+      "intended_variant": "vertexlit",
+      "collider": "none"
+    },
+    {
+      "name": "search_lens",
+      "material": "mat_warm_lamp",
+      "triangles": 2,
+      "intended_variant": "emissive",
+      "emissive": 3.0,
+      "tint": [
+        1.0,
+        0.85,
+        0.62
+      ],
+      "collider": "none"
+    },
+    {
+      "name": "beacon",
+      "material": "mat_red_beacon",
+      "triangles": 72,
+      "intended_variant": "emissive",
+      "emissive": 4.0,
+      "tint": [
+        1.0,
+        0.05,
+        0.05
+      ],
+      "blink_hz": 1,
+      "collider": "none"
+    }
+  ],
+  "materials": {
+    "mat_tower_steel": [
+      0.34,
+      0.38,
+      0.39
+    ],
+    "mat_wood_old": [
+      0.42,
+      0.28,
+      0.15
+    ],
+    "mat_booth": [
+      0.34,
+      0.38,
+      0.31
+    ],
+    "mat_cab_glass": [
+      0.07,
+      0.15,
+      0.21
+    ],
+    "mat_warm_lamp": [
+      1.0,
+      0.86,
+      0.62
+    ],
+    "mat_red_beacon": [
+      1.0,
+      0.05,
+      0.04
+    ]
+  },
+  "placement": {
+    "platform_height_m": 14.0,
+    "platform_size_m": [
+      4.2,
+      4.2
+    ],
+    "collider_zones": [
+      {
+        "id": "legs",
+        "shape": "4 boxes at x/y=+/-1.8",
+        "half_extents": [
+          0.2,
+          7,
+          0.2
+        ]
+      },
+      {
+        "id": "platform",
+        "shape": "box",
+        "center": [
+          0,
+          14.1,
+          0
+        ],
+        "half_extents": [
+          2.1,
+          0.2,
+          2.1
+        ]
+      },
+      {
+        "id": "booth",
+        "shape": "box",
+        "center": [
+          0,
+          15.26,
+          0.35
+        ],
+        "half_extents": [
+          1.25,
+          1.2,
+          1.1
+        ]
+      }
+    ]
+  }
+}

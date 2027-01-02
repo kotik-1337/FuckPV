@@ -1,0 +1,114 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_flood_lights",
+  "title": "Flood Lights",
+  "author": "James Ray Cock",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/flood_lights",
+  "source_files_api": "https://api.polyhaven.com/files/flood_lights",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flood_lights/flood_lights_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "flood_lights",
+  "source_sha256": "faf02ca575fa632bbd8e27d545b86b81ab1a2cc4739528166844b7e7732a0683",
+  "source_md5": "376e53168b4b87c3e99e03148ee70b98",
+  "raw_triangles": 76868,
+  "raw_dimensions_m": [
+    4.6072,
+    2.1127,
+    1.811
+  ],
+  "target_triangles": 1800,
+  "final_triangles": 1799,
+  "vertex_count": 5397,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1800,
+    "before": 76868,
+    "after": 1799,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1800 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z10",
+    "Z01"
+  ],
+  "usage": "Flood light heads on masts.",
+  "parts": [
+    {
+      "part": "flood_lights",
+      "material": "flood_lights",
+      "obj": "levels/bando_v2/src/cc0/ph_flood_lights/ph_flood_lights.obj",
+      "file": "levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights.mtmesh",
+      "triangles": 1769,
+      "vertices": 5307,
+      "aabb_min": [
+        -2.260136,
+        0.002446,
+        -0.925951
+      ],
+      "aabb_max": [
+        2.292271,
+        1.805848,
+        1.055607
+      ]
+    },
+    {
+      "part": "flood_lights_glass",
+      "material": "flood_lights_glass",
+      "obj": "levels/bando_v2/src/cc0/ph_flood_lights/ph_flood_lights.obj",
+      "file": "levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights_glass.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights_glass.mtmesh",
+      "triangles": 30,
+      "vertices": 90,
+      "aabb_min": [
+        -2.227105,
+        0.127739,
+        -0.91949
+      ],
+      "aabb_max": [
+        2.169989,
+        1.658041,
+        0.107472
+      ]
+    }
+  ],
+  "material_textures": {
+    "flood_lights": "ph_flood_lights__flood_lights.png",
+    "flood_lights_glass": "ph_flood_lights__flood_lights_glass.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_flood_lights__flood_lights.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "flood_lights"
+      ]
+    },
+    {
+      "file": "ph_flood_lights__flood_lights_glass.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_flood_lights/ph_flood_lights__flood_lights_glass.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "flood_lights_glass"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_flood_lights/convert.py --download",
+  "origin_note": null
+}

@@ -1,0 +1,142 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_traffic_cone",
+  "title": "Traffic Cone",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/city/traffic-cone/",
+  "source_files_api": "https://grab3d.com/api/v1/models/traffic-cone.json",
+  "download_url": "https://grab3d.com/dl/traffic-cone/traffic-cone.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "traffic-cone",
+  "source_sha256": "b7f5012c3a4568a57b7cdaeda83dd93c815570903512fe74644271aed4e59e09",
+  "source_md5": "a31afaae2ac0b0b5f64f67226595cbf7",
+  "raw_triangles": 5968,
+  "raw_dimensions_m": [
+    0.38,
+    0.38,
+    0.702
+  ],
+  "target_triangles": 400,
+  "final_triangles": 400,
+  "vertex_count": 1200,
+  "part_count": 4,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 400,
+    "before": 5968,
+    "after": 400,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~400 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z01",
+    "Z10",
+    "Z12"
+  ],
+  "usage": "Traffic cone.",
+  "parts": [
+    {
+      "part": "cone_inside",
+      "material": "cone_inside",
+      "obj": "levels/bando_v2/src/cc0/g3d_traffic_cone/g3d_traffic_cone.obj",
+      "file": "levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_inside.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_inside.mtmesh",
+      "triangles": 60,
+      "vertices": 180,
+      "aabb_min": [
+        -0.146612,
+        0.027959,
+        -0.144503
+      ],
+      "aabb_max": [
+        0.146319,
+        0.702477,
+        0.146113
+      ]
+    },
+    {
+      "part": "cone_orange",
+      "material": "cone_orange",
+      "obj": "levels/bando_v2/src/cc0/g3d_traffic_cone/g3d_traffic_cone.obj",
+      "file": "levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_orange.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__cone_orange.mtmesh",
+      "triangles": 68,
+      "vertices": 204,
+      "aabb_min": [
+        -0.152852,
+        0.027941,
+        -0.149367
+      ],
+      "aabb_max": [
+        0.148987,
+        0.7,
+        0.150098
+      ]
+    },
+    {
+      "part": "reflective_band",
+      "material": "reflective_band",
+      "obj": "levels/bando_v2/src/cc0/g3d_traffic_cone/g3d_traffic_cone.obj",
+      "file": "levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__reflective_band.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__reflective_band.mtmesh",
+      "triangles": 44,
+      "vertices": 132,
+      "aabb_min": [
+        -0.116845,
+        0.223732,
+        -0.112716
+      ],
+      "aabb_max": [
+        0.110453,
+        0.448195,
+        0.115012
+      ]
+    },
+    {
+      "part": "rubber_base",
+      "material": "rubber_base",
+      "obj": "levels/bando_v2/src/cc0/g3d_traffic_cone/g3d_traffic_cone.obj",
+      "file": "levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__rubber_base.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__rubber_base.mtmesh",
+      "triangles": 228,
+      "vertices": 684,
+      "aabb_min": [
+        -0.189645,
+        0.0,
+        -0.189827
+      ],
+      "aabb_max": [
+        0.189645,
+        0.048038,
+        0.189827
+      ]
+    }
+  ],
+  "material_textures": {
+    "reflective_band": "g3d_traffic_cone__reflective_band.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_traffic_cone__reflective_band.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_traffic_cone/g3d_traffic_cone__reflective_band.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "reflective_band"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_traffic_cone/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

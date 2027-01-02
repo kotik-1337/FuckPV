@@ -1,0 +1,111 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_stump",
+  "title": "Tree stump D0.78x0.75 with roots",
+  "display_name": "Tree stump D0.78x0.75 with roots",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x/z"
+  },
+  "tris": 132,
+  "part_count": 3,
+  "parts": [
+    "stump",
+    "cut_top",
+    "roots_dirt"
+  ],
+  "part_info": [
+    {
+      "group": "stump",
+      "part_id": "stump__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 80,
+      "collider_hint": false
+    },
+    {
+      "group": "cut_top",
+      "part_id": "cut_top__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 40,
+      "collider_hint": false
+    },
+    {
+      "group": "roots_dirt",
+      "part_id": "roots_dirt__mat_dirt",
+      "material": "mat_dirt",
+      "material_key": "mat_dirt",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_dirt": {
+      "hex": "#5c4f3e",
+      "rgb": [
+        0.107023,
+        0.078187,
+        0.048172
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.7555,
+    -0.0206,
+    -0.7074
+  ],
+  "aabb_max": [
+    0.8011,
+    0.75,
+    0.7956
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.38,
+        0.0
+      ],
+      "half_extents": [
+        0.42,
+        0.38,
+        0.42
+      ],
+      "note": "stump"
+    }
+  ],
+  "placement": {
+    "height_m": 0.75,
+    "diameter_m": 0.8
+  },
+  "notes": "One box collider; roots visual."
+}

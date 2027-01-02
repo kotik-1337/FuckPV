@@ -1,0 +1,156 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 256,
+    "mode": "none",
+    "output_triangles": 256,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_power_wire.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_plain_dark",
+      "source_name": "mat_plain_dark",
+      "tint": [
+        0.012983,
+        0.015996,
+        0.017642
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_power_wire",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          30.002094,
+          19.129927,
+          0.03
+        ],
+        "min": [
+          -30.002094,
+          17.870001,
+          -0.03
+        ]
+      },
+      "group": "ground_wire",
+      "id": "ground_wire__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://ground_wire__mat_metal_dark.mtmesh",
+      "obj": "ground_wire__mat_metal_dark.obj",
+      "sha256": "7690b02ae3d05b1ed550b3da964f99cec5cd498890161353a421d072f0cf7afd",
+      "triangles": 64,
+      "vertex_count": 192
+    },
+    {
+      "aabb": {
+        "max": [
+          30.003654,
+          14.134809,
+          2.835
+        ],
+        "min": [
+          -30.003654,
+          12.265,
+          -2.835
+        ]
+      },
+      "group": "wires",
+      "id": "wires__mat_plain_dark",
+      "material": "mat_plain_dark",
+      "materials": [
+        "mat_plain_dark"
+      ],
+      "mesh_ref": "mesh://wires__mat_plain_dark.mtmesh",
+      "obj": "wires__mat_plain_dark.obj",
+      "sha256": "c28444ba9c3bbfbc7c11baeb246924c4db74914a64885935ac132c9bf62e9dc0",
+      "triangles": 192,
+      "vertex_count": 574
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_power_wire.blend",
+    "format": ".blend",
+    "sha256": "de9c995f03987f85b2cbff6da32c9ca79e2ebbb9ddf09cfe7008dd7f0608e67c"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

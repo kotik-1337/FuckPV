@@ -1,0 +1,105 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_fluorescent_lamp",
+  "title": "Mounted Fluorescent Lights",
+  "author": "Ulan Cabanilla",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/mounted_fluorescent_lights",
+  "source_files_api": "https://api.polyhaven.com/files/mounted_fluorescent_lights",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/mounted_fluorescent_lights/mounted_fluorescent_lights_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "mounted_fluorescent_lights",
+  "source_sha256": "7a56f167fe7074f4e4d4f314f72c5aa8b01c191394ee5ecb0b3461a240441b4a",
+  "source_md5": "88af3c716ac36b280c60579f4b015119",
+  "raw_triangles": 17820,
+  "raw_dimensions_m": [
+    0.9122,
+    0.6454,
+    0.0354
+  ],
+  "target_triangles": 1100,
+  "final_triangles": 1100,
+  "vertex_count": 3300,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1100,
+    "before": 17820,
+    "after": 1100,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1100 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z11",
+    "Z02"
+  ],
+  "usage": "Mounted fluorescent panel lights L11.",
+  "parts": [
+    {
+      "part": "mounted_fluorescent_lights",
+      "material": "mounted_fluorescent_lights",
+      "obj": "levels/bando_v2/src/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights.mtmesh",
+      "triangles": 866,
+      "vertices": 2598,
+      "aabb_min": [
+        -0.45609,
+        0.0,
+        -0.322684
+      ],
+      "aabb_max": [
+        0.45609,
+        0.036502,
+        0.322684
+      ]
+    },
+    {
+      "part": "mounted_fluorescent_lights_glass",
+      "material": "mounted_fluorescent_lights_glass",
+      "obj": "levels/bando_v2/src/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp.obj",
+      "file": "levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights_glass.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights_glass.mtmesh",
+      "triangles": 234,
+      "vertices": 702,
+      "aabb_min": [
+        -0.451901,
+        0.000938,
+        -0.311109
+      ],
+      "aabb_max": [
+        0.451901,
+        0.025736,
+        0.321037
+      ]
+    }
+  ],
+  "material_textures": {
+    "mounted_fluorescent_lights": "ph_fluorescent_lamp__mounted_fluorescent_lights.png",
+    "mounted_fluorescent_lights_glass": "ph_fluorescent_lamp__mounted_fluorescent_lights.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_fluorescent_lamp__mounted_fluorescent_lights.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_fluorescent_lamp/ph_fluorescent_lamp__mounted_fluorescent_lights.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "mounted_fluorescent_lights",
+        "mounted_fluorescent_lights_glass"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_fluorescent_lamp/convert.py --download",
+  "origin_note": null
+}

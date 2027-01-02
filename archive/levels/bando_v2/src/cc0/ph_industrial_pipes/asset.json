@@ -1,0 +1,113 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_industrial_pipes",
+  "title": "Modular Industrial Pipes 01",
+  "author": "Jorge Camacho",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/modular_industrial_pipes_01",
+  "source_files_api": "https://api.polyhaven.com/files/modular_industrial_pipes_01",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_industrial_pipes_01/modular_industrial_pipes_01_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "modular_industrial_pipes_01",
+  "source_sha256": "455d3a0fe95b7900a08cbebb23cfb2c341672fcb67ae7355d776e53cfa3d0688",
+  "source_md5": "cb30fdf4d471374ba439bfd5a0c8105d",
+  "raw_triangles": 12340,
+  "raw_dimensions_m": [
+    1.4028,
+    0.3076,
+    1.9546
+  ],
+  "target_triangles": 1400,
+  "final_triangles": 1400,
+  "vertex_count": 4200,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1400,
+    "before": 12340,
+    "after": 1400,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1400 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z07"
+  ],
+  "usage": "Modular industrial pipe sections.",
+  "parts": [
+    {
+      "part": "modular_industrial_pipes_01_group01",
+      "material": "modular_industrial_pipes_01_group01",
+      "obj": "levels/bando_v2/src/cc0/ph_industrial_pipes/ph_industrial_pipes.obj",
+      "file": "levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group01.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group01.mtmesh",
+      "triangles": 512,
+      "vertices": 1536,
+      "aabb_min": [
+        -0.528842,
+        0.0,
+        -0.080422
+      ],
+      "aabb_max": [
+        0.708376,
+        1.956386,
+        0.162397
+      ]
+    },
+    {
+      "part": "modular_industrial_pipes_01_group02",
+      "material": "modular_industrial_pipes_01_group02",
+      "obj": "levels/bando_v2/src/cc0/ph_industrial_pipes/ph_industrial_pipes.obj",
+      "file": "levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group02.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group02.mtmesh",
+      "triangles": 888,
+      "vertices": 2664,
+      "aabb_min": [
+        -0.708376,
+        0.089442,
+        -0.162447
+      ],
+      "aabb_max": [
+        0.400967,
+        1.894681,
+        0.162447
+      ]
+    }
+  ],
+  "material_textures": {
+    "modular_industrial_pipes_01_group01": "ph_industrial_pipes__modular_industrial_pipes_01_group01.png",
+    "modular_industrial_pipes_01_group02": "ph_industrial_pipes__modular_industrial_pipes_01_group02.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_industrial_pipes__modular_industrial_pipes_01_group01.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group01.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "modular_industrial_pipes_01_group01"
+      ]
+    },
+    {
+      "file": "ph_industrial_pipes__modular_industrial_pipes_01_group02.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_industrial_pipes/ph_industrial_pipes__modular_industrial_pipes_01_group02.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "modular_industrial_pipes_01_group02"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_industrial_pipes/convert.py --download",
+  "origin_note": null
+}

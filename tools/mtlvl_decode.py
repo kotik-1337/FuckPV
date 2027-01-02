@@ -253,7 +253,8 @@ def decode_mtlvl(data: bytes) -> dict:
                 "horizon_color": horizon,
                 "clouds_coverage": cloud_cov,
                 "sun": {"direction": sun_dir, "color": sun_color,
-                        "intensity": sun_intensity},
+                        "intensity": sun_intensity,
+                        "disc": not bool(race_flags & 8)},
             },
         }
         out["race"] = {

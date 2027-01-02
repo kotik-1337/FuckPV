@@ -69,6 +69,8 @@ DEFINE_BITS = {
     "RR_GRADE_NO_OSD": 1 << 20,
     # T-243 post_optics without lens-profile distortion / border falloff.
     "RR_NO_DISTORTION": 1 << 21,
+    # T-004 halo/oreol variant of prop_vertexlit (additive transparent pass).
+    "RR_GLOW": 1 << 22,
 }
 
 # Material flag bits shared with src/render/rr_shader.h / shaders/README.md §5.
@@ -86,6 +88,7 @@ MATERIAL_FLAG_BITS = [
     ("NO_CLOUDS", 1 << 10),
     ("CUTOUT", 1 << 11),
     ("FOG_EXP2", 1 << 12),
+    ("GLOW", 1 << 13),
 ]
 
 # Ordered material class -> variant bindings (first matching rule wins).
@@ -95,6 +98,7 @@ MATERIAL_BINDINGS = [
     (0, ["DETAIL"], "world_lightmap_detail"),
     (0, ["FOG_EXP2"], "world_lightmap_fog_exp2"),
     (0, [], "world_lightmap_base"),
+    (1, ["GLOW"], "prop_vertexlit_glow"),
     (1, ["EMISSIVE"], "prop_vertexlit_emissive"),
     (1, ["FOG_EXP2"], "prop_vertexlit_fog_exp2"),
     (1, [], "prop_vertexlit_base"),

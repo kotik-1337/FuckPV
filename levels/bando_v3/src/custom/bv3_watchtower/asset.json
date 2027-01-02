@@ -1,0 +1,315 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_watchtower",
+  "title": "16 m braced watchtower with booth, ladder, searchlight, beacon",
+  "display_name": "16 m braced watchtower with booth, ladder, searchlight, beacon",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; centred on x=z=0"
+  },
+  "tris": 2514,
+  "part_count": 9,
+  "parts": [
+    "tower_structure",
+    "leg_bases",
+    "tower_deck",
+    "booth",
+    "booth_glass",
+    "search_lens",
+    "beacon",
+    "sign_panels",
+    "signs_red"
+  ],
+  "part_info": [
+    {
+      "group": "tower_structure",
+      "part_id": "tower_structure__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 1484,
+      "collider_hint": false
+    },
+    {
+      "group": "leg_bases",
+      "part_id": "leg_bases__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "tower_deck",
+      "part_id": "tower_deck__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "booth",
+      "part_id": "booth__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "booth_glass",
+      "part_id": "booth_glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "search_lens",
+      "part_id": "search_lens__mat_sodium_lamp",
+      "material": "mat_sodium_lamp",
+      "material_key": "mat_sodium_lamp",
+      "triangles": 2,
+      "collider_hint": false
+    },
+    {
+      "group": "beacon",
+      "part_id": "beacon__mat_beacon_red",
+      "material": "mat_beacon_red",
+      "material_key": "mat_beacon_red",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 848,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_beacon_red": {
+      "hex": "#ff5a4a",
+      "rgb": [
+        1.0,
+        0.102242,
+        0.068478
+      ],
+      "variant": "emissive",
+      "emissive": 2.8
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sodium_lamp": {
+      "hex": "#ffb45a",
+      "rgb": [
+        1.0,
+        0.456411,
+        0.102242
+      ],
+      "variant": "emissive",
+      "emissive": 2.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.12,
+    0.0,
+    -2.155
+  ],
+  "aabb_max": [
+    2.12,
+    19.15,
+    2.12
+  ],
+  "colliders": [
+    {
+      "center": [
+        -1.8,
+        8.0,
+        -1.8
+      ],
+      "half_extents": [
+        0.2,
+        8.0,
+        0.2
+      ],
+      "note": "leg"
+    },
+    {
+      "center": [
+        -1.8,
+        8.0,
+        1.8
+      ],
+      "half_extents": [
+        0.2,
+        8.0,
+        0.2
+      ],
+      "note": "leg"
+    },
+    {
+      "center": [
+        1.8,
+        8.0,
+        -1.8
+      ],
+      "half_extents": [
+        0.2,
+        8.0,
+        0.2
+      ],
+      "note": "leg"
+    },
+    {
+      "center": [
+        1.8,
+        8.0,
+        1.8
+      ],
+      "half_extents": [
+        0.2,
+        8.0,
+        0.2
+      ],
+      "note": "leg"
+    },
+    {
+      "center": [
+        0.0,
+        16.08,
+        0.0
+      ],
+      "half_extents": [
+        2.1,
+        0.16,
+        2.1
+      ],
+      "note": "platform"
+    },
+    {
+      "center": [
+        0.0,
+        17.34,
+        0.35
+      ],
+      "half_extents": [
+        1.35,
+        1.18,
+        1.35
+      ],
+      "note": "booth"
+    }
+  ],
+  "placement": {
+    "height_m": 16.0,
+    "platform_y": 16.0,
+    "platform_size_m": [
+      4.2,
+      4.2
+    ],
+    "booth_size_m": [
+      2.5,
+      2.5,
+      2.2
+    ],
+    "beacon_y": 18.98,
+    "searchlight_center": [
+      1.55,
+      16.62,
+      1.55
+    ]
+  },
+  "notes": "Ladder and searchlight are non-colliding; colliders: 4 legs, platform slab, booth. Height 16 m (not 14 like bando_v2)."
+}

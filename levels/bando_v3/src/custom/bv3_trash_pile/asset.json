@@ -1,0 +1,171 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_trash_pile",
+  "title": "Heap of household garbage 4x3x1.1 (bags, boxes, boards)",
+  "display_name": "Heap of household garbage 4x3x1.1 (bags, boxes, boards)",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, centred x/z"
+  },
+  "tris": 332,
+  "part_count": 6,
+  "parts": [
+    "bags_dark",
+    "bags_grey",
+    "boards",
+    "board_dark",
+    "tin_cans",
+    "ground_stain"
+  ],
+  "part_info": [
+    {
+      "group": "bags_dark",
+      "part_id": "bags_dark__mat_plain_dark",
+      "material": "mat_plain_dark",
+      "material_key": "mat_plain_dark",
+      "triangles": 112,
+      "collider_hint": false
+    },
+    {
+      "group": "bags_grey",
+      "part_id": "bags_grey__mat_canvas",
+      "material": "mat_canvas",
+      "material_key": "mat_canvas",
+      "triangles": 112,
+      "collider_hint": false
+    },
+    {
+      "group": "boards",
+      "part_id": "boards__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "board_dark",
+      "part_id": "board_dark__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "tin_cans",
+      "part_id": "tin_cans__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "ground_stain",
+      "part_id": "ground_stain__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_canvas": {
+      "hex": "#6f7f76",
+      "rgb": [
+        0.158961,
+        0.212231,
+        0.181164
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_plain_dark": {
+      "hex": "#1e2224",
+      "rgb": [
+        0.012983,
+        0.015996,
+        0.017642
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.0,
+    -0.02,
+    -1.5
+  ],
+  "aabb_max": [
+    2.0,
+    1.081,
+    1.5
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.55,
+        0.0
+      ],
+      "half_extents": [
+        2.0,
+        0.55,
+        1.5
+      ],
+      "note": "trash pile"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      4.0,
+      1.1,
+      3.0
+    ]
+  },
+  "notes": "One box collider; bags are low-poly squashed cylinders."
+}

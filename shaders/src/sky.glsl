@@ -28,7 +28,7 @@ uniform vec4 u_cam_pos;   // xyz: camera position, w: time_s
 uniform vec4 u_sun;       // xyz: direction to sun, w: intensity
 uniform vec4 u_sun_color; // rgb: sun colour, a: cloud cover 0..1
 uniform vec4 u_zenith;    // rgb: zenith colour (INFO.sky.zenith_color)
-uniform vec4 u_horizon;   // rgb: horizon colour (INFO.sky.horizon_color)
+uniform vec4 u_horizon;   // rgb: horizon colour (INFO.sky.horizon_color); w: 1 = seamless overcast horizon (T-016)
 #ifndef RR_NO_CLOUDS
 uniform sampler2D u_noise;
 #endif
@@ -43,7 +43,16 @@ void main() {
     vec3 horizon = u_horizon.rgb;
     vec3 col = mix(horizon, u_zenith.rgb, sqrt(h));
     if (dir.y < 0.0) {
-        col = mix(horizon, horizon * 0.55, clamp(-dir.y * 2.5, 0.0, 1.0));
+        if (u_horizon.w > 0.5) {
+            /* T-016: seamless overcast horizon.  The legacy branch reset to
+             * the raw horizon colour at dir.y = 0 while the upper branch was
+             * already ~70% zenith there, leaving a bright 1-4 px strip of
+             * sky below the horizon line above the far terrain silhouette.
+             * Fade from the horizon-line blend (col at dir.y = 0) instead. */
+            col = mix(col, horizon * 0.55, clamp(-dir.y * 2.5, 0.0, 1.0));
+        } else {
+            col = mix(horizon, horizon * 0.55, clamp(-dir.y * 2.5, 0.0, 1.0));
+        }
     }
 
     float sd = max(dot(dir, u_sun.xyz), 0.0);

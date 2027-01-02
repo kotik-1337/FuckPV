@@ -1,0 +1,85 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "g3d_container_20ft",
+  "title": "Shipping Container",
+  "author": "Grab3D",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "source_url": "https://grab3d.com/models/city/shipping-container-proz/",
+  "source_files_api": "https://grab3d.com/api/v1/models/shipping-container-proz.json",
+  "download_url": "https://grab3d.com/dl/shipping-container-proz/shipping-container-proz.glb",
+  "downloaded": "2027-01-01",
+  "original_format": "glb",
+  "source_id": "shipping-container-proz",
+  "source_sha256": "72a093653337bd5de1ca9c5e85c0646fd644b0ea1ad9023f8149a41ffa6c0c2a",
+  "source_md5": "ef25b13ff7b6b3ba65659df6d553d4d9",
+  "raw_triangles": 4208,
+  "raw_dimensions_m": [
+    6.128,
+    2.44,
+    2.591
+  ],
+  "target_triangles": 1500,
+  "final_triangles": 1500,
+  "vertex_count": 4500,
+  "part_count": 1,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1500,
+    "before": 4208,
+    "after": 1500,
+    "passes": 1,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1500 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z06",
+    "Z01",
+    "Z13"
+  ],
+  "usage": "20ft shipping container 6.13x2.44x2.59m, instanced for container maze.",
+  "parts": [
+    {
+      "part": "shipping-container_body_pbr_001",
+      "material": "shipping-container_body_pbr_001",
+      "obj": "levels/bando_v2/src/cc0/g3d_container_20ft/g3d_container_20ft.obj",
+      "file": "levels/bando_v2/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh",
+      "triangles": 1500,
+      "vertices": 4500,
+      "aabb_min": [
+        -3.064,
+        0.0,
+        -1.22
+      ],
+      "aabb_max": [
+        3.064,
+        2.591,
+        1.22
+      ]
+    }
+  ],
+  "material_textures": {
+    "shipping-container_body_pbr_001": "g3d_container_20ft__shipping-container_body_pbr_001.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "g3d_container_20ft__shipping-container_body_pbr_001.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "shipping-container_body_pbr_001"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/g3d_container_20ft/convert.py --download",
+  "origin_note": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly."
+}

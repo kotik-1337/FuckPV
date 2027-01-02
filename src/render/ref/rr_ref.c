@@ -73,6 +73,7 @@ typedef struct {
 
 typedef struct {
     float tint[3];
+    float tint_a;
     float uv_scale[2];
     float uv_off[2];
     float alpha_ref;
@@ -81,6 +82,8 @@ typedef struct {
     uint32_t mat_flags;
     int unlit;
     int alpha_test;
+    int glow;
+    int additive;
     rr_tex_view tex;
     rr_tex_view detail;
     int detail_on;
@@ -102,6 +105,7 @@ struct rr_ref {
     float sun_dir[3];
     float sun_color[3];
     float sun_intensity;
+    int sun_disc;
     float fog_start, fog_end, fog_density;
     float fog_color[3];
     float sky_zenith[3];
@@ -560,6 +564,7 @@ static void rr_prepare_material(const rr_ref* rr, const rr_sec* matl, uint32_t m
                                 uint32_t surf_flags, rr_mat_desc* out) {
     memset(out, 0, sizeof(*out));
     out->tint[0] = 1.0f; out->tint[1] = 1.0f; out->tint[2] = 1.0f;
+    out->tint_a = 1.0f;
     out->uv_scale[0] = 1.0f; out->uv_scale[1] = 1.0f;
     out->alpha_ref = 0.5f;
     out->lm_rect[0] = 0.0f; out->lm_rect[1] = 0.0f;
@@ -577,6 +582,7 @@ static void rr_prepare_material(const rr_ref* rr, const rr_sec* matl, uint32_t m
         out->tint[0] = rr__rd_f32(p + 24);
         out->tint[1] = rr__rd_f32(p + 28);
         out->tint[2] = rr__rd_f32(p + 32);
+        out->tint_a = rr__rd_f32(p + 36);
         out->emissive = rr__rd_f32(p + 40);
         out->uv_scale[0] = rr__rd_f32(p + 44);
         out->uv_scale[1] = rr__rd_f32(p + 48);
@@ -590,6 +596,11 @@ static void rr_prepare_material(const rr_ref* rr, const rr_sec* matl, uint32_t m
     }
     out->unlit = ((flags & 2u) != 0u) || ((surf_flags & 4u) != 0u);
     out->alpha_test = (flags & 8u) != 0u;
+    /* T-004: canonical MATF_ADDITIVE (16) on class 1 denotes a glow halo. */
+    out->glow = (out->mat_class == 1u && (flags & 16u) != 0u) ? 1 : 0;
+    out->additive = ((flags & 16u) != 0u &&
+                     (out->glow || out->mat_class == 5u ||
+                      out->mat_class == 6u)) ? 1 : 0;
     rr_load_tex_view(rr->lvl, diffuse_tex, &out->tex);
     rr_load_tex_view(rr->lvl, detail_tex, &out->detail);
     /* T-060: mirrors rr_core.c — detail variant for world materials with a
@@ -754,7 +765,7 @@ typedef struct {
 static int rr_shade_pixel(const rr_draw_ctx* ctx, float u0, float v0,
                           float u1, float v1, float ca, float cr, float cg,
                           float cb, float nx, float ny, float nz, float lod,
-                          float lod_det, float fog, uint8_t out[3]) {
+                          float lod_det, float fog, uint8_t out[4]) {
     const rr_ref* rr = ctx->rr;
     const rr_mat_desc* m = ctx->m;
     uint8_t tex[4];
@@ -787,8 +798,17 @@ static int rr_shade_pixel(const rr_draw_ctx* ctx, float u0, float v0,
         ny = 1.0f;
         nz = 0.0f;
     }
+    float f = rr_clampf(fog, 0.0f, 1.0f);
+    float alpha = 1.0f;
     float r, g, b;
-    if (m->unlit || m->mat_class == 3u) {
+    if (m->glow) {
+        float scale = (m->emissive > 0.0f) ? m->emissive : 1.0f;
+        r = alb_r * scale;
+        g = alb_g * scale;
+        b = alb_b * scale;
+        alpha = rr_clampf(((float)tex[3] / 255.0f) * m->tint_a * (1.0f - f),
+                          0.0f, 1.0f);
+    } else if (m->unlit || m->mat_class == 3u) {
         float scale = (m->mat_class == 3u)
                           ? (m->emissive > 0.0f ? m->emissive : 1.0f)
                           : (1.0f + m->emissive);
@@ -808,6 +828,11 @@ static int rr_shade_pixel(const rr_draw_ctx* ctx, float u0, float v0,
         float lr = cr + sr + ar;
         float lg = cg + sg + ag;
         float lb = cb + sb + ab;
+        if (m->emissive > 0.0f) {
+            lr += m->emissive;
+            lg += m->emissive;
+            lb += m->emissive;
+        }
         r = alb_r * lr;
         g = alb_g * lg;
         b = alb_b * lb;
@@ -841,17 +866,15 @@ static int rr_shade_pixel(const rr_draw_ctx* ctx, float u0, float v0,
             b += alb_b * m->emissive;
         }
     }
-    {
-        float f = rr_clampf(fog, 0.0f, 1.0f);
-        if (f > 0.0f) {
-            r = r + (rr->fog_color[0] - r) * f;
-            g = g + (rr->fog_color[1] - g) * f;
-            b = b + (rr->fog_color[2] - b) * f;
-        }
+    if (!m->glow && f > 0.0f) {
+        r = r + (rr->fog_color[0] - r) * f;
+        g = g + (rr->fog_color[1] - g) * f;
+        b = b + (rr->fog_color[2] - b) * f;
     }
     out[0] = (uint8_t)rr_clampf(r * 255.0f + 0.5f, 0.0f, 255.0f);
     out[1] = (uint8_t)rr_clampf(g * 255.0f + 0.5f, 0.0f, 255.0f);
     out[2] = (uint8_t)rr_clampf(b * 255.0f + 0.5f, 0.0f, 255.0f);
+    out[3] = (uint8_t)rr_clampf(alpha * 255.0f + 0.5f, 0.0f, 255.0f);
     return 1;
 }
 
@@ -1021,16 +1044,27 @@ static void rr_raster_tri(rr_ref* rr, rr_image* out, const rr_draw_ctx* ctx,
                 ny = -ny;
                 nz = -nz;
             }
-            uint8_t rgb[3];
+            uint8_t rgb[4];
             if (!rr_shade_pixel(ctx, u0, v0, u1, v1, ca, cr, cg, cb,
                                 nx, ny, nz, lod, lod_det, fg, rgb)) {
                 continue;
             }
-            rr->zbuf[zi] = dz;
             uint8_t* dst = out->data + (size_t)y * (size_t)out->stride +
                            (size_t)x * (size_t)bpp;
-            dst[0] = rgb[0]; dst[1] = rgb[1]; dst[2] = rgb[2];
-            if (with_alpha) dst[3] = 255u;
+            if (ctx->m->additive) {
+                /* T-004: additive blend SRC_ALPHA/ONE, depth test on but no
+                 * depth write (mirrors rr_core's glow transparent pass). */
+                float sa = (float)rgb[3] * (1.0f / 255.0f);
+                for (int k = 0; k < 3; k++) {
+                    float v = (float)dst[k] + (float)rgb[k] * sa + 0.5f;
+                    dst[k] = (uint8_t)rr_clampf(v, 0.0f, 255.0f);
+                }
+                if (with_alpha) dst[3] = 255u;
+            } else {
+                rr->zbuf[zi] = dz;
+                dst[0] = rgb[0]; dst[1] = rgb[1]; dst[2] = rgb[2];
+                if (with_alpha) dst[3] = 255u;
+            }
         }
     }
 }
@@ -1110,6 +1144,8 @@ mt_status rr_ref_create(const rr_level_gpu* lvl, rr_ref** out) {
     rr_read_vec3(ip + 84, r->sun_dir);
     rr_read_vec3(ip + 96, r->sun_color);
     r->sun_intensity = rr__rd_f32(ip + 108);
+    /* T-016 (F-002): race_flags bit 3 disables the sky sun disc/halo. */
+    r->sun_disc = (rr__rd_u32(ip + 124) & 8u) ? 0 : 1;
     rr_read_vec3(ip + 132, r->sky_zenith);
     rr_read_vec3(ip + 144, r->sky_horizon);
     *out = r;
@@ -1173,9 +1209,20 @@ static void rr_sky_color(const rr_ref* r, int has_sky, const float cam_pos[3],
         }
         if (dy < 0.0f) {
             float t = rr_clampf(-dy * 2.5f, 0.0f, 1.0f);
-            for (int k = 0; k < 3; k++) {
-                col[k] = horizon[k] * (1.0f - t) +
-                         (horizon[k] * 0.55f) * t;
+            if (!r->sun_disc) {
+                /* T-016 (F-002): seamless overcast horizon — fade from the
+                 * horizon-line blend (col at dy = 0) to horizon * 0.55
+                 * instead of resetting to the raw horizon colour, which
+                 * showed as a bright strip above the far terrain. */
+                for (int k = 0; k < 3; k++) {
+                    col[k] = col[k] * (1.0f - t) +
+                             (horizon[k] * 0.55f) * t;
+                }
+            } else {
+                for (int k = 0; k < 3; k++) {
+                    col[k] = horizon[k] * (1.0f - t) +
+                             (horizon[k] * 0.55f) * t;
+                }
             }
         }
         float sd = dx * r->sun_dir[0] + dy * r->sun_dir[1] +
@@ -1183,7 +1230,8 @@ static void rr_sky_color(const rr_ref* r, int has_sky, const float cam_pos[3],
         if (sd < 0.0f) sd = 0.0f;
         float s256 = rr_pow_n(sd, 256);
         float s8 = rr_pow_n(sd, 8);
-        float sun_k = (s256 * 1.5f + s8 * 0.18f) * r->sun_intensity;
+        float sun_k = (s256 * 1.5f + s8 * 0.18f) * r->sun_intensity *
+                      (r->sun_disc ? 1.0f : 0.0f);
         for (int k = 0; k < 3; k++) {
             col[k] = rr_clampf(col[k] + r->sun_color[k] * sun_k, 0.0f, 1.0f);
         }
@@ -1409,7 +1457,7 @@ mt_status rr_ref_render(rr_ref* r, const rr_frame_desc* f, rr_image* out) {
             ctx.rr = r;
             ctx.m = &mat;
             ctx.is_prop = 0;
-            ctx.cull_back = (!mat.alpha_test);
+            ctx.cull_back = (!mat.alpha_test && !mat.glow);
             ctx.flip_backface = (mat.mat_class == 2u) ? 1 : 0;
             rr_draw_mesh_triangles(r, out, &ctx, &mv, first_idx, idx_count,
                                    NULL, NULL, NULL, mvp, &mat, vx, vy, vw, vh);
@@ -1436,7 +1484,7 @@ mt_status rr_ref_render(rr_ref* r, const rr_frame_desc* f, rr_image* out) {
             ctx.rr = r;
             ctx.m = &mat;
             ctx.is_prop = 1;
-            ctx.cull_back = (!mat.alpha_test);
+            ctx.cull_back = (!mat.alpha_test && !mat.glow);
             ctx.flip_backface = (mat.mat_class == 2u) ? 1 : 0;
             rr_draw_mesh_triangles(r, out, &ctx, &mv, 0u, mv.index_count,
                                    rot, pos, scale, mvp, &mat, vx, vy, vw, vh);

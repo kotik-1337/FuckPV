@@ -1,0 +1,195 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 180,
+    "mode": "none",
+    "output_triangles": 180,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_slab_stack.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete_light",
+      "source_name": "mat_concrete_light",
+      "tint": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_slab_stack",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          3.3,
+          1.395,
+          0.505
+        ],
+        "min": [
+          2.9,
+          0.095,
+          -0.525
+        ]
+      },
+      "group": "rebar",
+      "id": "rebar__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://rebar__mat_metal.mtmesh",
+      "obj": "rebar__mat_metal.obj",
+      "sha256": "85e96bbe426aeaf9c61e0f01940883e09881194f6467c7d1cc783eb958b1c249",
+      "triangles": 96,
+      "vertex_count": 256
+    },
+    {
+      "aabb": {
+        "max": [
+          3.12,
+          1.5,
+          0.83
+        ],
+        "min": [
+          -2.94,
+          0.25,
+          -0.85
+        ]
+      },
+      "group": "slab_edges",
+      "id": "slab_edges__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "materials": [
+        "mat_concrete_light"
+      ],
+      "mesh_ref": "mesh://slab_edges__mat_concrete_light.mtmesh",
+      "obj": "slab_edges__mat_concrete_light.obj",
+      "sha256": "047c96294d0c26e662382a605b7f980d2cb53ccba74560fd0764efb78ad65f95",
+      "triangles": 36,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          3.974355,
+          1.813217,
+          0.82
+        ],
+        "min": [
+          -3.1,
+          -0.113217,
+          -0.81
+        ]
+      },
+      "group": "slabs",
+      "id": "slabs__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://slabs__mat_concrete.mtmesh",
+      "obj": "slabs__mat_concrete.obj",
+      "sha256": "ddf3c58a4dac26bdb06fc5018dc9e7474006ec27665950b5368e8e14d6ece49f",
+      "triangles": 48,
+      "vertex_count": 100
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_slab_stack.blend",
+    "format": ".blend",
+    "sha256": "6f9d70f205de95b2dc5df5f218eed55bf00b1f8409116e2d96d32114f37f0d09"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

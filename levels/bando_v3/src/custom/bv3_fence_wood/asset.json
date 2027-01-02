@@ -1,0 +1,217 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_fence_wood",
+  "title": "High wooden fence section 4 m, h 5.5-6.0, post 0.25x6.2",
+  "display_name": "High wooden fence section 4 m, h 5.5-6.0, post 0.25x6.2",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "4 m tileable section along x (-2..2), post at x=-2; repeat every 4 m along perimeter"
+  },
+  "tris": 1720,
+  "part_count": 8,
+  "parts": [
+    "boards_green",
+    "boards_grey",
+    "posts",
+    "footings",
+    "rails",
+    "barbed_wire",
+    "sign_panels",
+    "signs_red"
+  ],
+  "part_info": [
+    {
+      "group": "boards_green",
+      "part_id": "boards_green__mat_wood_fence",
+      "material": "mat_wood_fence",
+      "material_key": "mat_wood_fence",
+      "triangles": 108,
+      "collider_hint": false
+    },
+    {
+      "group": "boards_grey",
+      "part_id": "boards_grey__mat_wood_grey",
+      "material": "mat_wood_grey",
+      "material_key": "mat_wood_grey",
+      "triangles": 84,
+      "collider_hint": false
+    },
+    {
+      "group": "posts",
+      "part_id": "posts__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "footings",
+      "part_id": "footings__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "rails",
+      "part_id": "rails__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "barbed_wire",
+      "part_id": "barbed_wire__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 1396,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_fence": {
+      "hex": "#6b5a45",
+      "rgb": [
+        0.147027,
+        0.102242,
+        0.059511
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_grey": {
+      "hex": "#7a7062",
+      "rgb": [
+        0.194618,
+        0.162029,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.22,
+    0.0,
+    -0.22
+  ],
+  "aabb_max": [
+    2.001,
+    6.4725,
+    0.22
+  ],
+  "colliders": [
+    {
+      "center": [
+        -2.0,
+        3.0,
+        0.0
+      ],
+      "half_extents": [
+        0.125,
+        3.0,
+        0.125
+      ],
+      "note": "post"
+    },
+    {
+      "center": [
+        0.0,
+        2.9,
+        0.0
+      ],
+      "half_extents": [
+        2.0,
+        2.9,
+        0.12
+      ],
+      "note": "fence section"
+    }
+  ],
+  "placement": {
+    "tile_length_m": 4.0,
+    "height_min_m": 5.5,
+    "height_max_m": 6.0,
+    "post_size_m": [
+      0.25,
+      6.2,
+      0.25
+    ],
+    "tile_axis": "x",
+    "next_post_local_x": 2.0
+  },
+  "notes": "Use PROP instances every 4 m (or merge into world chunks); barbed wire has no collider; one box collider covers the section."
+}

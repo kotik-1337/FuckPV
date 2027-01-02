@@ -14,7 +14,7 @@
 | # | Программа | Проход | Назначение | VS vec4 | FS vec4 | FS tex | FS ALU | Статус |
 |---|---|---|---|---:|---:|---:|---:|---|
 | 1 | `world_lightmap` | WORLD | BSP/сетка, diffuse × (lightmap + ambient) × CAO; `u_roll` (T-083); T-120: rect LM/overbright в VS | 10 | 3 | 3 | 26 | исходник (референс) |
-| 2 | `prop_vertexlit` | PROPS | статические/динамические пропы, vertex light + 1 направленный; `u_roll` (T-083) | 10 | 5 | 1 | 18 | исходник |
+| 2 | `prop_vertexlit` | PROPS/TRANSPARENT | статические/динамические пропы, vertex light + 1 направленный; `RR_GLOW` — аддитивное halo; `u_roll` (T-083) | 10 | 9 | 1 | 20 | исходник |
 | 3 | `alpha_test` | ALPHA_TEST | листва, баннеры, сетки: discard, две стороны, ветер; `u_roll` (T-083) | 9 | 5 | 1 | 24 | исходник (референс) |
 | 4 | `sky` | SKY | fullscreen-квад: градиент zenith→horizon (INFO), солнце, процедурные облака; T-120: `sqrt(h)` и repeated-squaring солнца | 1 | 9 | 2 | 48 | исходник |
 | 5 | `sprite_gate` | TRANSPARENT | билборды: номера ворот, маркеры КП, диски пропеллеров; `u_roll` (T-083) | 7 | 4 | 1 | 14 | исходник |
@@ -29,7 +29,7 @@
 | 14 | `post_final` | POST FINAL (T-118) | fused-проход `post_vtx/clean` + identity `post_grade` в 1080p (без postB): `u_scene`, scanlines (`HIGH`, `RR_NO_SCANLINES`), dither по `v_uv` (`RR_NO_DITHER`), без runtime-ветвлений; только для clean VTX (эффекты vignette/interlace/AGC остаются в `post_vtx` на внутреннем RT); при scanlines+dither off заменяется аппаратным `glBlitFramebuffer` | 0 | 6 | 2 | 22 | T-118 |
 | 15 | `debug_line` | DEBUG | линии/боксы коллайдеров и коридоров ворот | 1 | 1 | 0 | 3 | исходник |
 
-Всего 57 линкуемых вариантов (15 программ, включая `pre_visibility`), ×2 диалекта = 114 `char[]`-блобов.
+Всего 58 линкуемых вариантов (15 программ, включая `pre_visibility`), ×2 диалекта = 116 `char[]`-блобов.
 Три референсных исходника (`world_lightmap.glsl`, `alpha_test.glsl`, `osd_glyph.glsl`)
 перенесены из `research/05_graphics_levels/shaders/src/`; `post_distort.glsl` в T-070 был
 расширен аналоговыми правками, а в T-081 (ADR-035) разделён на `post_optics.glsl` (оптика;
@@ -163,7 +163,7 @@ T-115 с runtime OSD-веткой; `*_no_osd`/`no_osd`/`no_scan_no_osd`/`no_dith
 | `rr_material_class` | Программа | Вариант по флагам материала |
 |---|---|---|
 | 0 `RR_MAT_WORLD_LIGHTMAP` | `world_lightmap` | `two_sided`→cull off; `detail`→`RR_DETAIL` |
-| 1 `RR_MAT_PROP_VERTEXLIT` | `prop_vertexlit` | `emissive`→`RR_EMISSIVE` |
+| 1 `RR_MAT_PROP_VERTEXLIT` | `prop_vertexlit` | `emissive`→`RR_EMISSIVE`; `glow`/`additive`→`RR_GLOW` + TRANSPARENT/additive blend |
 | 2 `RR_MAT_ALPHA_TEST` | `alpha_test` | `wind`→`RR_WIND`, `two_sided`→`RR_TWOSIDED` |
 | 3 `RR_MAT_EMISSIVE` | `prop_vertexlit` (`RR_EMISSIVE`) | без освещения, `u_emissive` в overbright |
 | 4 `RR_MAT_SKY` | `sky` | `clouds=false`→`RR_NO_CLOUDS` |
@@ -175,14 +175,14 @@ T-115 с runtime OSD-веткой; `*_no_osd`/`no_osd`/`no_scan_no_osd`/`no_dith
 
 | Программа | Атрибуты | Униформы VS | Униформы FS | Варианты (defines) |
 |---|---|---|---|---|
-| `prop_vertexlit` | `a_pos`, `a_nrm`, `a_uv0`, `a_color` | `u_mvp`, `u_normal`, `u_fog` | `u_albedo`, `u_sun`, `u_sun_color`, `u_ambient`, `u_emissive` (`RR_EMISSIVE`), `u_fog_color` | `base`, `RR_EMISSIVE`, `RR_FOG_EXP2` |
+| `prop_vertexlit` | `a_pos`, `a_nrm`, `a_uv0`, `a_color` | `u_mvp`, `u_normal`, `u_fog` | `u_albedo`, `u_sun`, `u_sun_color`, `u_ambient`, `u_emissive`, `u_fog_color` | `base`, `RR_EMISSIVE`, `RR_GLOW`, `RR_FOG_EXP2` |
 | `sky` | `a_pos` (vec2) | — | `u_inv_vp`, `u_cam_pos`, `u_sun`, `u_sun_color`, `u_zenith`, `u_horizon`, `u_noise` (кроме `RR_NO_CLOUDS`) | `base`, `RR_NO_CLOUDS` |
 | `sprite_gate` | `a_pos`, `a_uv0` | `u_mvp`, `u_color`, `u_fade` | `u_atlas`, `u_tint`, `u_params` | `base`, `RR_ADDITIVE` |
 | `particle` | `a_pos`, `a_uv0`, `a_color` | `u_mvp` | `u_particle`, `u_tint`, `u_params` | `alpha`, `RR_ADDITIVE` |
 | `decal` | `a_pos`, `a_uv0` | `u_mvp`, `u_decal` | `u_mask`, `u_color`, `u_params` | `blob`, `RR_CUTOUT` |
 | `ui_quad` | `a_pos`, `a_uv0`, `a_color` | `u_ortho` | `u_tex` (кроме `RR_UNLIT`), `u_tint`, `u_params` | `RR_UNLIT` (solid), `textured` |
 | `world_lightmap` | `a_pos`, `a_nrm`, `a_uv0`, `a_uv1`, `a_ca` | `u_mvp`, `u_fog`, `u_ambient`, `u_uv`, `u_roll`, `u_lm`, `u_lm_rect` (T-120) | `u_diffuse`, `u_lightmap`, `u_detail` (`RR_DETAIL`), `u_lm` (`RR_DETAIL`), `u_fog_color`, `u_tint` | `base`, `RR_DETAIL`, `RR_FOG_EXP2` |
-| `prop_vertexlit` | `a_pos`, `a_nrm`, `a_uv0`, `a_color` | `u_mvp`, `u_normal`, `u_fog`, `u_roll` | `u_albedo`, `u_sun`, `u_sun_color`, `u_ambient`, `u_emissive` (`RR_EMISSIVE`), `u_fog_color`, `u_tint`, `u_static` | `base`, `RR_EMISSIVE`, `RR_FOG_EXP2` |
+| `prop_vertexlit` | `a_pos`, `a_nrm`, `a_uv0`, `a_color` | `u_mvp`, `u_normal`, `u_fog`, `u_roll` | `u_albedo`, `u_sun`, `u_sun_color`, `u_ambient`, `u_emissive`, `u_fog_color`, `u_tint`, `u_static` | `base`, `RR_EMISSIVE`, `RR_GLOW`, `RR_FOG_EXP2` |
 | `alpha_test` | `a_pos`, `a_nrm`, `a_uv0`, `a_color` | `u_mvp`, `u_normal`, `u_wind`, `u_time`, `u_fog`, `u_sun`, `u_sun_color`, `u_roll` | `u_albedo`, `u_alpha`, `u_fog_color`, `u_ambient`, `u_sun`, `u_sun_color`, `u_tint` | `base`, `RR_WIND`, `RR_WIND`+`RR_FOG_EXP2` |
 | `sprite_gate` | `a_pos`, `a_uv0` | `u_mvp`, `u_color`, `u_fade`, `u_roll` | `u_atlas`, `u_tint`, `u_params` | `base`, `RR_ADDITIVE` |
 | `particle` | `a_pos`, `a_uv0`, `a_color` | `u_mvp`, `u_roll` | `u_particle`, `u_tint`, `u_params` | `alpha`, `RR_ADDITIVE` |
@@ -240,17 +240,17 @@ python tools/shader_gen.py [--shaders shaders] [--out build/gen/shaders]
    `dialects.glsl120|es100` → `{file, hash}`. Файлы и JSON детерминированы (два прогона
    байт-в-байт); сгенерированные заголовки — артефакт сборки, в репозиторий не коммитятся.
 8. `build/gen/shaders/shader_catalog.h` + `shader_catalog.c` (T-023): метаданные 15 программ,
-   57 вариантов × 2 диалекта (114 блобов с длиной, hash/hash64 и NUL-terminated `source`),
-   префиксы диалектов (`prefix`, `prefix_length`) и таблица material bindings (18 правил:
+   58 вариантов × 2 диалекта (116 блобов с длиной, hash/hash64 и NUL-terminated `source`),
+   префиксы диалектов (`prefix`, `prefix_length`) и таблица material bindings (19 правил:
    `material_class` 0…7 → вариант по `flags_mask/flags_value`; биты 0…5 — канонические
-   `MATL.flags`, биты 8…12 — внутренние селекторы `detail`, `wind`, `no_clouds`, `cutout`,
-   `fog_exp2`). `shader_catalog.c` включает все 114 заголовков; рантайм `src/render/rr_shader.c`
+   `MATL.flags`, биты 8…13 — внутренние селекторы `detail`, `wind`, `no_clouds`, `cutout`,
+   `fog_exp2`, `glow`). `shader_catalog.c` включает все 116 заголовков; рантайм `src/render/rr_shader.c`
    делит блоб по `//#stage fragment` и компилирует стадии через таблицу GL-функций.
    В T-083 добавлен define-бит `RR_MOTION` (`1<<12`), в T-115 — биты `RR_POST_VTX_VIGNETTE`
    (`1<<13`), `RR_POST_VTX_INTERLACE` (`1<<14`), `RR_POST_VTX_AGC` (`1<<15`),
    `RR_GRADE_IDENTITY` (`1<<16`), `RR_NO_DITHER` (`1<<17`), в T-116 — `RR_VIS_CONTRAST`
    (`1<<18`), `RR_VIS_PRESHARP` (`1<<19`), в T-118 — `RR_GRADE_NO_OSD` (`1<<20`), в T-243 — `RR_NO_DISTORTION` (`1<<21`); число
-   блобов — 114 (15 программ/57 вариантов).
+   блобов — 116 (15 программ/58 вариантов; T-004: RR_GLOW=1<<22).
 
 Запрещённые конструкции (проверяются по коду без комментариев, ошибка с файлом/строкой):
 `in`/`out`, `texture(`, `textureLod(`, `texture2DLod(`, `textureCubeLod(`, `layout(`,

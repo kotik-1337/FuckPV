@@ -11,7 +11,8 @@
   * контракт загрузки: HTML ссылается на mt_web.js и mt_web_bridge.js, нет
     необработанных {{{...}}}, JS-мост содержит fetch-обработку ошибок;
   * бюджеты C6: общий размер <= --max-mib (100 МиБ) и подбюджеты через
-    scripts/size_report.py (wasm <= 12 МиБ и др.).
+    scripts/size_report.py (wasm <= 12 МиБ, levels <= 96 МиБ и др.; T-013:
+    levels поднят 64 -> 96 МиБ по ADR-002 D5 для третьего уровня bando_v3).
 
 Коды: 0 — OK; 1 — нарушение; 2 — ошибка входа/окружения.
 """
@@ -27,7 +28,10 @@ import sys
 from pathlib import Path
 
 MIB = 1024 * 1024
-DEFAULT_BUDGETS = "wasm=12,levels=32,assets=40,binaries=40,data=2"
+# T-013/ADR-002 D5: три уровня в профиле safe дают 79 132 964 Б (75.47 МиБ):
+# race_ring 12 707 548 + bando 12 846 380 + bando_v3 53 579 036 Б; бюджет
+# levels поднят 64 -> 96 МиБ при сохранении общего потолка бандла 100 МиБ.
+DEFAULT_BUDGETS = "wasm=12,levels=96,assets=40,binaries=40,data=2"
 TOOLS_DIR = Path(__file__).resolve().parent.parent / "tools"
 
 
@@ -360,6 +364,11 @@ def run_check(bundle: Path, require_levels: list[str], max_mib: float,
     chk.check(contract.get("webgl_max_version") == 2, "контракт: MAX_WEBGL_VERSION=2")
     chk.check(contract.get("max_level_bytes") == 64 * MIB,
               "контракт: max_level_bytes 64 МиБ")
+    max_level_bytes = contract.get("max_level_bytes")
+    if isinstance(max_level_bytes, int) and max_level_bytes > 0:
+        for li in level_infos:
+            chk.check(li["file_size"] <= max_level_bytes,
+                      f"уровень {li['path']} <= max_level_bytes ({li['file_size']} Б)")
 
     html_path = bundle / "index.html"
     if html_path.is_file():
@@ -498,7 +507,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Проверка браузерного WASM-бандла (T-229)")
     ap.add_argument("--bundle", type=Path, required=True)
     ap.add_argument("--require-levels", default="",
-                    help="список id уровней через запятую (например race_ring,bando)")
+                    help="список id уровней через запятую (например race_ring,bando,bando_v3)")
     ap.add_argument("--max-mib", type=float, default=100.0)
     ap.add_argument("--budget", default=DEFAULT_BUDGETS)
     ap.add_argument("--size-report", type=Path, default=None)

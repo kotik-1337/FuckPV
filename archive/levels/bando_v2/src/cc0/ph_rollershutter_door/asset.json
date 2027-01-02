@@ -1,0 +1,114 @@
+{
+  "schema": "bv_cc0_asset-1.0",
+  "id": "ph_rollershutter_door",
+  "title": "Rollershutter Door",
+  "author": "MP",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "source_url": "https://polyhaven.com/a/rollershutter_door",
+  "source_files_api": "https://api.polyhaven.com/files/rollershutter_door",
+  "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rollershutter_door/rollershutter_door_1k.gltf",
+  "downloaded": "2027-01-01",
+  "original_format": "gltf+bin+jpg",
+  "source_id": "rollershutter_door",
+  "source_sha256": "913b2689f88f99cb75f8a6575e315ee90437e59976a2a3ce0b260d5636a14d30",
+  "source_md5": "e8ad4c4ea26db990d32301cd1f7481cf",
+  "raw_triangles": 1104,
+  "raw_dimensions_m": [
+    3.08,
+    0.3001,
+    2.4
+  ],
+  "target_triangles": 1104,
+  "final_triangles": 1104,
+  "vertex_count": 3312,
+  "part_count": 2,
+  "scale": 1.0,
+  "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
+  "decimation": {
+    "method": "Blender Decimate COLLAPSE + triangulate",
+    "target_tris": 1104,
+    "before": 1104,
+    "after": 1104,
+    "passes": 0,
+    "delimit": [
+      "MATERIAL",
+      "SHARP"
+    ]
+  },
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1104 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (2 file(s)); no normal/roughness/AO maps kept.",
+  "zones": [
+    "Z11",
+    "Z02"
+  ],
+  "usage": "Roller shutter door (already low poly).",
+  "parts": [
+    {
+      "part": "rollershutter_door",
+      "material": "rollershutter_door",
+      "obj": "levels/bando_v2/src/cc0/ph_rollershutter_door/ph_rollershutter_door.obj",
+      "file": "levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door.mtmesh",
+      "triangles": 552,
+      "vertices": 1656,
+      "aabb_min": [
+        0.46,
+        0.0,
+        -0.150043
+      ],
+      "aabb_max": [
+        1.54,
+        2.399973,
+        0.150043
+      ]
+    },
+    {
+      "part": "rollershutter_door_graffiti",
+      "material": "rollershutter_door_graffiti",
+      "obj": "levels/bando_v2/src/cc0/ph_rollershutter_door/ph_rollershutter_door.obj",
+      "file": "levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door_graffiti.mtmesh",
+      "mesh_ref": "mesh://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door_graffiti.mtmesh",
+      "triangles": 552,
+      "vertices": 1656,
+      "aabb_min": [
+        -1.54,
+        0.0,
+        -0.150043
+      ],
+      "aabb_max": [
+        -0.46,
+        2.399973,
+        0.150043
+      ]
+    }
+  ],
+  "material_textures": {
+    "rollershutter_door": "ph_rollershutter_door__rollershutter_door.png",
+    "rollershutter_door_graffiti": "ph_rollershutter_door__rollershutter_door_graffiti.png"
+  },
+  "embedded_textures": [
+    {
+      "file": "ph_rollershutter_door__rollershutter_door.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "rollershutter_door"
+      ]
+    },
+    {
+      "file": "ph_rollershutter_door__rollershutter_door_graffiti.png",
+      "tex_ref": "tex://levels/bando_v2/cc0/ph_rollershutter_door/ph_rollershutter_door__rollershutter_door_graffiti.mttex",
+      "width": 512,
+      "height": 512,
+      "alpha_used": false,
+      "materials": [
+        "rollershutter_door_graffiti"
+      ]
+    }
+  ],
+  "converter": "levels/bando_v2/src/cc0/blender_convert.py",
+  "reproduce": "python levels/bando_v2/src/cc0/ph_rollershutter_door/convert.py --download",
+  "origin_note": null
+}

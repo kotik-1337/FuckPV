@@ -1,0 +1,418 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_watertower",
+  "title": "Rozhnovsky VBR-50 water tower 21.5 m with water booth",
+  "display_name": "Rozhnovsky VBR-50 water tower 21.5 m with water booth",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "tower centre at x=z=0, base y=0; booth offset x 4.5..8.5"
+  },
+  "tris": 3884,
+  "part_count": 14,
+  "parts": [
+    "base",
+    "shaft",
+    "tank",
+    "tank_bands",
+    "roof",
+    "metal",
+    "pipes",
+    "booth_walls",
+    "booth_roof",
+    "booth_windows",
+    "sign_panels",
+    "signs_white",
+    "signs_yellow",
+    "signs_red"
+  ],
+  "part_info": [
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "shaft",
+      "part_id": "shaft__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "tank",
+      "part_id": "tank__mat_water_tank",
+      "material": "mat_water_tank",
+      "material_key": "mat_water_tank",
+      "triangles": 64,
+      "collider_hint": false
+    },
+    {
+      "group": "tank_bands",
+      "part_id": "tank_bands__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 300,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 64,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 744,
+      "collider_hint": false
+    },
+    {
+      "group": "pipes",
+      "part_id": "pipes__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 64,
+      "collider_hint": false
+    },
+    {
+      "group": "booth_walls",
+      "part_id": "booth_walls__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "booth_roof",
+      "part_id": "booth_roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "booth_windows",
+      "part_id": "booth_windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 300,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 1008,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_red",
+      "part_id": "signs_red__mat_sign_red",
+      "material": "mat_sign_red",
+      "material_key": "mat_sign_red",
+      "triangles": 1148,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_water_tank": {
+      "hex": "#6f7c7d",
+      "rgb": [
+        0.158961,
+        0.201556,
+        0.205079
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.0,
+    0.0,
+    -2.0
+  ],
+  "aabb_max": [
+    8.7,
+    21.75,
+    2.0
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.5,
+        0.0
+      ],
+      "half_extents": [
+        2.0,
+        0.5,
+        2.0
+      ],
+      "note": "tower base"
+    },
+    {
+      "center": [
+        0.0,
+        8.25,
+        0.0
+      ],
+      "half_extents": [
+        0.75,
+        7.25,
+        0.75
+      ],
+      "note": "tower shaft"
+    },
+    {
+      "center": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "half_extents": [
+        1.65,
+        2.55,
+        1.65
+      ],
+      "note": "tank"
+    },
+    {
+      "center": [
+        0.0,
+        21.0,
+        0.0
+      ],
+      "half_extents": [
+        0.45,
+        0.3,
+        0.45
+      ],
+      "note": "tank roof"
+    },
+    {
+      "center": [
+        3.4,
+        0.8,
+        0.9
+      ],
+      "half_extents": [
+        3.0,
+        0.5,
+        0.35
+      ],
+      "note": "supply pipe (approx)"
+    },
+    {
+      "center": [
+        6.5,
+        1.4,
+        0.0
+      ],
+      "half_extents": [
+        2.0,
+        1.4,
+        1.5
+      ],
+      "note": "water booth"
+    },
+    {
+      "center": [
+        6.5,
+        2.7,
+        0.0
+      ],
+      "half_extents": [
+        2.2,
+        0.1,
+        1.7
+      ],
+      "note": "booth roof"
+    },
+    {
+      "center": [
+        6.0,
+        1.05,
+        1.5
+      ],
+      "half_extents": [
+        0.6,
+        1.05,
+        0.15
+      ],
+      "note": "booth door"
+    }
+  ],
+  "placement": {
+    "height_m": 21.5,
+    "tank_y": [
+      15.5,
+      20.5
+    ],
+    "tank_diameter_m": 3.2,
+    "shaft_diameter_m": 1.4,
+    "booth": {
+      "x": [
+        4.5,
+        8.5
+      ],
+      "z": [
+        -1.5,
+        1.5
+      ],
+      "h": 2.8
+    },
+    "power_loop_radius_min_m": 6.0
+  },
+  "notes": "Booth included as part of the model; colliders cover tower and booth."
+}

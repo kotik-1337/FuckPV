@@ -1,0 +1,727 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_admin",
+  "title": "Factory management 36x14x15 (4 floors) with canteen annex",
+  "display_name": "Factory management 36x14x15 (4 floors) with canteen annex",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "main block centred x -18..18, z -7..7; canteen annex attached east x 18..34, z 1.5..11.5"
+  },
+  "tris": 5808,
+  "part_count": 21,
+  "parts": [
+    "walls",
+    "panel_seams",
+    "plinth",
+    "corridor_walls",
+    "corridor_ceiling",
+    "upper_block",
+    "roof",
+    "roof_booth",
+    "windows",
+    "window_frames",
+    "portico",
+    "portico_columns",
+    "doors",
+    "annex_walls",
+    "annex_roof",
+    "annex_frames",
+    "honor_board",
+    "sign_panels",
+    "signs_white",
+    "signs_yellow",
+    "signs_lit"
+  ],
+  "part_info": [
+    {
+      "group": "walls",
+      "part_id": "walls__mat_brick_light",
+      "material": "mat_brick_light",
+      "material_key": "mat_brick_light",
+      "triangles": 120,
+      "collider_hint": false
+    },
+    {
+      "group": "panel_seams",
+      "part_id": "panel_seams__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 216,
+      "collider_hint": false
+    },
+    {
+      "group": "plinth",
+      "part_id": "plinth__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 84,
+      "collider_hint": false
+    },
+    {
+      "group": "corridor_walls",
+      "part_id": "corridor_walls__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "corridor_ceiling",
+      "part_id": "corridor_ceiling__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "upper_block",
+      "part_id": "upper_block__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "roof_booth",
+      "part_id": "roof_booth__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "windows",
+      "part_id": "windows__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 888,
+      "collider_hint": false
+    },
+    {
+      "group": "window_frames",
+      "part_id": "window_frames__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 132,
+      "collider_hint": false
+    },
+    {
+      "group": "portico",
+      "part_id": "portico__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "portico_columns",
+      "part_id": "portico_columns__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "doors",
+      "part_id": "doors__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "annex_walls",
+      "part_id": "annex_walls__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "annex_roof",
+      "part_id": "annex_roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "annex_frames",
+      "part_id": "annex_frames__mat_concrete_light",
+      "material": "mat_concrete_light",
+      "material_key": "mat_concrete_light",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "honor_board",
+      "part_id": "honor_board__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "sign_panels",
+      "part_id": "sign_panels__mat_sign_dark",
+      "material": "mat_sign_dark",
+      "material_key": "mat_sign_dark",
+      "triangles": 84,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_white",
+      "part_id": "signs_white__mat_sign_white",
+      "material": "mat_sign_white",
+      "material_key": "mat_sign_white",
+      "triangles": 1844,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 600,
+      "collider_hint": false
+    },
+    {
+      "group": "signs_lit",
+      "part_id": "signs_lit__mat_sign_white_lit",
+      "material": "mat_sign_white_lit",
+      "material_key": "mat_sign_white_lit",
+      "triangles": 1492,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_brick_light": {
+      "hex": "#8a5a45",
+      "rgb": [
+        0.254152,
+        0.102242,
+        0.059511
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_light": {
+      "hex": "#a09f97",
+      "rgb": [
+        0.351533,
+        0.346704,
+        0.309469
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_dark": {
+      "hex": "#1f2426",
+      "rgb": [
+        0.013702,
+        0.017642,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_sign_red": {
+      "hex": "#b23a2e",
+      "rgb": [
+        0.445201,
+        0.042311,
+        0.027321
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white": {
+      "hex": "#d8d4c4",
+      "rgb": [
+        0.686685,
+        0.658375,
+        0.552011
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    },
+    "mat_sign_white_lit": {
+      "hex": "#e6e0cd",
+      "rgb": [
+        0.791298,
+        0.745404,
+        0.610496
+      ],
+      "variant": "emissive",
+      "emissive": 0.95
+    },
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
+      "rgb": [
+        0.584078,
+        0.381326,
+        0.061246
+      ],
+      "variant": "prop",
+      "emissive": 0.45
+    }
+  },
+  "aabb_min": [
+    -18.38,
+    -0.15,
+    -7.37
+  ],
+  "aabb_max": [
+    34.34,
+    17.3,
+    12.8
+  ],
+  "colliders": [
+    {
+      "center": [
+        -18.0,
+        7.5,
+        -4.05
+      ],
+      "half_extents": [
+        0.25,
+        7.5,
+        2.95
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -18.0,
+        8.55,
+        0.0
+      ],
+      "half_extents": [
+        0.25,
+        6.45,
+        1.1
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -18.0,
+        7.5,
+        4.05
+      ],
+      "half_extents": [
+        0.25,
+        7.5,
+        2.95
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        18.0,
+        7.5,
+        -4.05
+      ],
+      "half_extents": [
+        0.25,
+        7.5,
+        2.95
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        18.0,
+        8.55,
+        0.0
+      ],
+      "half_extents": [
+        0.25,
+        6.45,
+        1.1
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        18.0,
+        7.5,
+        4.05
+      ],
+      "half_extents": [
+        0.25,
+        7.5,
+        2.95
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -12.55,
+        7.5,
+        7.0
+      ],
+      "half_extents": [
+        5.45,
+        7.5,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -6.0,
+        8.7,
+        7.0
+      ],
+      "half_extents": [
+        1.1,
+        6.3,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        6.55,
+        7.5,
+        7.0
+      ],
+      "half_extents": [
+        11.45,
+        7.5,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        7.5,
+        -7.0
+      ],
+      "half_extents": [
+        18.0,
+        7.5,
+        0.25
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        1.65,
+        1.2
+      ],
+      "half_extents": [
+        17.75,
+        1.65,
+        0.1
+      ],
+      "note": "corridor wall south"
+    },
+    {
+      "center": [
+        0.0,
+        1.65,
+        -1.2
+      ],
+      "half_extents": [
+        17.75,
+        1.65,
+        0.1
+      ],
+      "note": "corridor wall north"
+    },
+    {
+      "center": [
+        0.0,
+        9.15,
+        0.0
+      ],
+      "half_extents": [
+        17.5,
+        5.65,
+        6.5
+      ],
+      "note": "upper floors block"
+    },
+    {
+      "center": [
+        -6.0,
+        0.3,
+        8.2
+      ],
+      "half_extents": [
+        2.4,
+        0.3,
+        0.9
+      ],
+      "note": "entrance steps"
+    },
+    {
+      "center": [
+        -6.0,
+        1.9,
+        8.65
+      ],
+      "half_extents": [
+        2.35,
+        1.7,
+        0.25
+      ],
+      "note": "portico"
+    },
+    {
+      "center": [
+        11.4,
+        16.03,
+        -3.15
+      ],
+      "half_extents": [
+        1.4,
+        1.08,
+        1.35
+      ],
+      "note": "roof booth"
+    },
+    {
+      "center": [
+        11.4,
+        17.2,
+        -3.15
+      ],
+      "half_extents": [
+        1.7,
+        0.1,
+        1.65
+      ],
+      "note": "roof booth cap"
+    },
+    {
+      "center": [
+        26.1,
+        5.125,
+        6.5
+      ],
+      "half_extents": [
+        8.1,
+        0.125,
+        5.2
+      ],
+      "note": "annex roof"
+    },
+    {
+      "center": [
+        20.3,
+        2.5,
+        11.5
+      ],
+      "half_extents": [
+        2.3,
+        2.5,
+        0.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        23.6,
+        3.575,
+        11.5
+      ],
+      "half_extents": [
+        1.0,
+        1.425,
+        0.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        29.3,
+        2.5,
+        11.5
+      ],
+      "half_extents": [
+        4.7,
+        2.5,
+        0.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        26.0,
+        2.5,
+        1.5
+      ],
+      "half_extents": [
+        8.0,
+        2.5,
+        0.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        34.0,
+        2.5,
+        6.5
+      ],
+      "half_extents": [
+        0.2,
+        2.5,
+        5.0
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        18.0,
+        2.5,
+        6.5
+      ],
+      "half_extents": [
+        0.2,
+        2.5,
+        5.0
+      ],
+      "note": "wall"
+    }
+  ],
+  "placement": {
+    "main_block": {
+      "x": [
+        -18.0,
+        18.0
+      ],
+      "z": [
+        -7.0,
+        7.0
+      ],
+      "h": 15.0
+    },
+    "annex": {
+      "x": [
+        18.0,
+        34.0
+      ],
+      "z": [
+        1.5,
+        11.5
+      ],
+      "h": 5.0
+    },
+    "corridor": {
+      "y": [
+        0.0,
+        3.3
+      ],
+      "z": [
+        -1.2,
+        1.2
+      ],
+      "doors_x": [
+        -18.0,
+        18.0
+      ],
+      "door_size": [
+        2.2,
+        2.1
+      ]
+    },
+    "entrance": {
+      "x": [
+        -7.2,
+        -4.8
+      ],
+      "z": 7.0
+    }
+  },
+  "notes": "Through-corridor along X at z -1.2..1.2 height 3.3 m with open 2.2x2.1 doors at x=-18 and x=+18; upper floors solid. Annex is a closed volume with door on its south facade."
+}
