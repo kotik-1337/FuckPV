@@ -5349,6 +5349,12 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "T-258: menu->flight mute transitions missing")
     chk.check("AUDIO_EVENT type=startup" in out and "AUDIO_EVENT type=arm" in out,
               "T-258: startup/arm audio events missing")
+    chk.check("AUDIO_EVENT type=startup" in out and "source=esc kind=startup_melody" in out and
+              "AUDIO_EVENT type=arm" in out and "source=esc kind=f2_short" in out and
+              "AUDIO_EVENT type=disarm" in out and "source=esc kind=f1_short" in out,
+              "T-006: real ESC events (startup/f1/f2) with source/kind missing")
+    chk.check("AUDIO_BEEPER reason=gyro_calibrated freq=2700" in out and "source=bf" in out,
+              "T-006: real BF beeper line with reason/freq/source missing")
     startup_pos = out.find("AUDIO_EVENT type=startup")
     arm_pos = out.find("AUDIO_EVENT type=arm")
     chk.check(0 <= startup_pos < arm_pos, "T-258: startup event must precede ARM")
@@ -5366,6 +5372,19 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               f"telemetry={extract_field(out, 'audio_telemetry')} "
               f"peak={extract_field(out, 'audio_peak')}")
     chk.check("AUDIO_SHUTDOWN" in out, "T-258: AUDIO_SHUTDOWN missing")
+
+    # T-006: двойной прогон — линия реальных событий BF/ESC детерминирована.
+    r_det = run([app, "--headless", "--start-flight", "--frames", "130",
+                 "--width", "640", "--height", "360", "--no-save",
+                 "--level", str(args.level), "--preset", preset5], d, timeout=120)
+    def _audio_event_lines(text):
+        return [ln.strip() for ln in text.splitlines()
+                if "mt_app: AUDIO_EVENT" in ln or "mt_app: AUDIO_BEEPER" in ln]
+    lines1 = _audio_event_lines(out)
+    lines2 = _audio_event_lines(r_det.stdout)
+    chk.check(r_det.returncode == 0 and len(lines1) >= 4 and lines1 == lines2,
+              f"T-006: real audio events not deterministic on double run "
+              f"({len(lines1)} vs {len(lines2)})")
 
     # 2) Пресеты 3"/7": дескриптор prop_dia/prop_pitch и стартовые писки.
     r3 = run([app, "--headless", "--start-flight", "--frames", "100",
@@ -5419,7 +5438,7 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               extract_field(outn, "audio_synth") == "0",
               "T-258: --no-audio not reflected in init/summary")
     chk.check("AUDIO_EVENT" not in outn and "AUDIO_IMPACT" not in outn and
-              "AUDIO_DESC" not in outn,
+              "AUDIO_BEEPER" not in outn and "AUDIO_DESC" not in outn,
               "T-258: --no-audio emitted audio events/desc")
 
     # 5) T-262: миграция старого settings_audio.json с ключом rotors ->

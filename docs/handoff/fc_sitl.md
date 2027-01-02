@@ -3222,3 +3222,39 @@ build-каталоги вне репозитория):**
   сборка OK, `ctest -LE slow` — 87/87 PASS; `check_deps` OK (13), `check_flags` OK (144 clang-cl),
   `check_symbols --platform windows` OK (10 библиотек, 155482), `check_mojibake` OK (1105),
   `git diff --check` OK.
+
+## T-006-esc_simulation_bluejay (2027-01-03): реальные писки моторов (BF beeper + DShot-команды → Bluejay ESC)
+
+- Новый патч `src/fc_sitl/patches/0048-host-hal-beeper-dshot-commands.patch` (16048 Б):
+  `src/main/target/SITL/target.h` включает `USE_BEEPER` (`BEEPER_PWM_HZ` 2700 по умолчанию);
+  `src/main/drivers/sound_beeper.c` — host-реализация `systemBeep`/`systemBeepToggle` без GPIO/PWM
+  пишет фронты в детерминированную очередь фиксированного размера
+  `{virtual_time_us, on, freq_hz, mode}`; `src/main/io/beeper.c` сообщает смену
+  `currentBeeperEntry` (mode, число смен); `src/main/target/SITL/fc_host.c` — host-очередь
+  DShot-команд `dshotCommandWrite` (beacon 1..5, save settings и т.п.) по маске моторов BF
+  (0=RR,1=FR,2=RL,3=FL) и тестовые хуки `bf_host_test_beeper_mode`,
+  `bf_host_test_dshot_command`. Очереди сбрасываются в `bf_host_init()`, в `fc_state_hash` и
+  `sim_state_hash` не входят.
+- Сборка BF (`CMakeLists.txt`): в `fc_sitl_bf` добавлены `drivers/sound_beeper.c`,
+  `io/beeper.c`, `pg/beeper.c`, `pg/beeper_dev.c` (проверено: `beeper.c` ранее не входил).
+- Приватный API для приложения: `src/fc_sitl/bf_host/fc_sitl_events.h` (`fc_sitl_beeper_pop`,
+  `fc_sitl_beeper_mode_name`, `fc_sitl_beeper_dropped/edges_total/mode_changes`,
+  `fc_sitl_dshot_cmd_pop`, `fc_sitl_dshot_cmd_dropped/total`; маска моторов — в контрактном
+  порядке FR(0),RL(1),FL(2),RR(3)); объявления очередей также в `bf_host.h`
+  (`bf_host_beeper_*`, `bf_host_dshot_cmd_*`), обёртки `fc_sitl_*` в `fc_betaflight.c`.
+  Публичный `include/mt_api/fc_sitl.h` не менялся.
+- `MSP_BEEPER_CONFIG` (184) и `MSP_SET_BEEPER_CONFIG` (185) работают; при `beaconOffFlags=0`
+  и RX_SET BF выдаёт реальный DShot beacon (тон 3, все моторы). В `diff all` появилась строка
+  `set beeper_frequency = 0`; фикстура `tests/fixtures/bf_configurator_e2e_transcript.hex`
+  перегенерирована штатным `--emit`: транскрипт 3279 Б, `diff all` 2091 Б, LF 6972 Б (0 CRLF),
+  SHA-256 `a5be53fd49bc8b484991d8887996faadefb38595c2c5403009d4fdbc5c3b27e8`.
+- Тесты: новый `tests/unit/test_fc_sitl_bf_beeper_dshot.c` (цель
+  `test_fc_sitl_bf_beeper_dshot`, 28 проверок) — пары on/off BEEPER_ARMING/DISARMING и других
+  режимов с ожидаемыми длительностями/частотой 2700 Гц, смена mode, отсутствие влияния очередей
+  на хеши/детерминизм; `dshotCommandWrite` → очередь команд с маской моторов; `test_fc_sitl_bf_msp`
+  — `test_beeper_config_and_beacon` (MSP 184/185 + RX_SET → DShot beacon 3 ALL, BF beeper edge),
+  итог 322/0.
+- Проверки: см. раздел T-006 в `docs/handoff/audio.md` и `docs/handoff/mt_app.md` (полный default
+  ctest — 109/109 passed, 1 skipped `mt_app_gl_smoke`; WASM `wasm-release` — сборка OK,
+  `ctest -LE slow` 92/92 passed, `check_flags --wasm` OK (146 emcc); гейты `check_deps`/`check_flags`/
+  `check_symbols --platform windows`/`check_mojibake`/`git diff --check` OK).

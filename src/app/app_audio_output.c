@@ -379,6 +379,20 @@ const char *app_audio_event_name(uint32_t type) {
         return "beacon";
     case AS_EVENT_RESPAWN:
         return "respawn";
+    case AS_EVENT_BEEP_1:
+        return "beep1";
+    case AS_EVENT_BEEP_2:
+        return "beep2";
+    case AS_EVENT_BEEP_3:
+        return "beep3";
+    case AS_EVENT_BEEP_4:
+        return "beep4";
+    case AS_EVENT_BEEP_5:
+        return "beep5";
+    case AS_EVENT_SIGNAL_LOST:
+        return "signal_lost";
+    case AS_EVENT_MOTOR_STALLED:
+        return "motor_stalled";
     default:
         return "unknown";
     }
@@ -460,6 +474,14 @@ static void aao_build_ao_desc(const app_audio_output *ao, as_drone_desc *out) {
     p.prop_dia = ao->preset_prop_dia;
     p.prop_pitch = ao->preset_prop_pitch;
     aao_fill_desc(&p, &ao->settings, out);
+    /* T-006: реальная мелодия/startup_beep из settings_esc.json (Bluejay v0.21). */
+    if (ao->esc_melody_set && ao->esc_melody_len > 0u) {
+        uint8_t n = ao->esc_melody_len;
+        if (n > (uint8_t)AS_BEEP_MELODY_BYTES) n = (uint8_t)AS_BEEP_MELODY_BYTES;
+        memcpy(out->melody, ao->esc_melody, n);
+    }
+    if (ao->esc_cfg_known && ao->esc_startup_beep == 0u)
+        out->startup_beep_enable = 0u;
 }
 
 static void aao_log_desc(const as_drone_desc *d, const app_audio_mapping *m) {
@@ -518,18 +540,28 @@ static void aao_try_device(app_audio_output *ao) {
     }
 }
 
-static void aao_push_event(app_audio_output *ao, mt_tick_t tick, uint32_t type, float strength) {
+static void aao_push_event_ex(app_audio_output *ao, mt_tick_t tick, uint32_t type, float strength,
+                              const char *source, const char *kind, uint8_t tone) {
     as_event ev;
     if (!ao || !ao->initialized || ao->cli_off)
         return;
     app_audio_make_event(tick, type, strength, &ev);
     as_push_event(&ev);
-    if (type < 6u)
+    if (type < 16u)
         ao->stat_events[type]++;
     if (type == AS_EVENT_STARTUP)
         ao->stat_startups++;
-    printf("mt_app: AUDIO_EVENT type=%s tick=%llu\n", app_audio_event_name(type),
-           (unsigned long long)tick);
+    printf("mt_app: AUDIO_EVENT type=%s tick=%llu source=%s", app_audio_event_name(type),
+           (unsigned long long)tick, source ? source : "app");
+    if (kind && kind[0])
+        printf(" kind=%s", kind);
+    if (tone != 0u)
+        printf(" tone=%u", (unsigned)tone);
+    printf("\n");
+}
+
+static void aao_push_event(app_audio_output *ao, mt_tick_t tick, uint32_t type, float strength) {
+    aao_push_event_ex(ao, tick, type, strength, "app", NULL, 0u);
 }
 
 static void aao_push_impact(app_audio_output *ao, mt_tick_t tick, float strength,
@@ -554,8 +586,109 @@ static void aao_push_beeper(app_audio_output *ao, uint16_t freq, uint16_t dur_ms
         return;
     as_trigger_beeper(freq, dur_ms);
     ao->stat_beepers++;
-    printf("mt_app: AUDIO_BEEPER reason=%s freq=%u duration_ms=%u\n", reason ? reason : "-",
-           (unsigned)freq, (unsigned)dur_ms);
+    printf("mt_app: AUDIO_BEEPER reason=%s freq=%u duration_ms=%u source=bf\n",
+           reason ? reason : "-", (unsigned)freq, (unsigned)dur_ms);
+}
+
+void app_audio_output_set_esc_config(app_audio_output *ao, const uint8_t *melody,
+                                     uint8_t melody_len, int startup_beep) {
+    if (!ao)
+        return;
+    memset(ao->esc_melody, 0, sizeof(ao->esc_melody));
+    if (melody && melody_len > 0u) {
+        uint8_t n = melody_len;
+        if (n > (uint8_t)sizeof(ao->esc_melody)) n = (uint8_t)sizeof(ao->esc_melody);
+        memcpy(ao->esc_melody, melody, n);
+        ao->esc_melody_len = n;
+        ao->esc_melody_set = 1u;
+    } else {
+        ao->esc_melody_len = 0u;
+        ao->esc_melody_set = 0u;
+    }
+    ao->esc_startup_beep = startup_beep ? 1u : 0u;
+    ao->esc_cfg_known = 1u;
+    if (ao->initialized && !ao->cli_off)
+        (void)aao_rebuild_desc(ao);
+}
+
+void app_audio_output_push_esc_event(app_audio_output *ao, mt_tick_t tick, uint8_t kind,
+                                     uint8_t tone_id, float freq_hz, float duration_ms,
+                                     uint8_t strength) {
+    (void)freq_hz;
+    (void)duration_ms;
+    (void)strength;
+    if (!ao || ao->cli_off)
+        return;
+    ao->stat_esc_events++;
+    /* События 4 ESC приходят одним тиком (ALL_MOTORS/стартовая мелодия): один звук. */
+    if (ao->esc_dedup_valid && ao->esc_dedup_tick == tick && ao->esc_dedup_kind == kind &&
+        ao->esc_dedup_tone == tone_id)
+        return;
+    ao->esc_dedup_valid = 1;
+    ao->esc_dedup_tick = tick;
+    ao->esc_dedup_kind = kind;
+    ao->esc_dedup_tone = tone_id;
+    switch (kind) {
+    case 1u: /* CP_ESC_EV_BEEP (CMD_BEEP1..5) */
+        if (tone_id >= 1u && tone_id <= 5u)
+            aao_push_event_ex(ao, tick, (uint32_t)AS_EVENT_BEEP_1 + (uint32_t)(tone_id - 1u),
+                              1.0f, "esc", "beep", tone_id);
+        break;
+    case 2u: /* STARTUP_MELODY */
+        aao_push_event_ex(ao, tick, AS_EVENT_STARTUP, 1.0f, "esc", "startup_melody", 0u);
+        break;
+    case 3u: /* F1_SHORT */
+        aao_push_event_ex(ao, tick, AS_EVENT_DISARM, 1.0f, "esc", "f1_short", tone_id);
+        break;
+    case 4u: /* F2_SHORT */
+        aao_push_event_ex(ao, tick, AS_EVENT_ARM, 1.0f, "esc", "f2_short", tone_id);
+        break;
+    case 5u: /* BEACON */
+        aao_push_event_ex(ao, tick, AS_EVENT_BEACON, 1.0f, "esc", "beacon", tone_id);
+        break;
+    case 6u: /* SIGNAL_LOST */
+        aao_push_event_ex(ao, tick, AS_EVENT_SIGNAL_LOST, 1.0f, "esc", "signal_lost", tone_id);
+        break;
+    case 7u: /* MOTOR_STALLED */
+        aao_push_event_ex(ao, tick, AS_EVENT_MOTOR_STALLED, 1.0f, "esc", "motor_stalled", tone_id);
+        break;
+    case 8u: /* SAVE_SETTINGS — обрабатывается app_esc_settings_on_event */
+        ao->stat_esc_save_events++;
+        break;
+    default:
+        break;
+    }
+}
+
+void app_audio_output_push_beeper_edge(app_audio_output *ao, mt_tick_t tick, uint32_t time_us,
+                                       int on, uint16_t freq_hz, const char *reason) {
+    (void)tick;
+    if (!ao || ao->cli_off)
+        return;
+    if (on) {
+        if (!ao->beeper_on) {
+            ao->beeper_on = 1;
+            ao->beeper_on_time_us = time_us;
+            ao->beeper_freq_hz = freq_hz ? freq_hz : 2700u;
+        }
+        return;
+    }
+    if (!ao->beeper_on)
+        return;
+    ao->beeper_on = 0;
+    uint32_t dur_us = (time_us >= ao->beeper_on_time_us)
+                          ? (time_us - ao->beeper_on_time_us)
+                          : 0u;
+    /* BF beeperSilence может дать on/off в одном тике (0 мкс) — не озвучиваем. */
+    if (dur_us < 1000u)
+        return;
+    uint32_t dur_ms = (dur_us + 500u) / 1000u;
+    if (dur_ms == 0u)
+        dur_ms = 1u;
+    if (dur_ms > 2000u)
+        dur_ms = 2000u;
+    uint16_t f = ao->beeper_freq_hz ? ao->beeper_freq_hz : (freq_hz ? freq_hz : 2700u);
+    aao_push_beeper(ao, f, (uint16_t)dur_ms, reason ? reason : "bf");
 }
 
 static void aao_contact_pos_frd(const cp_state *st, float out[3]) {
@@ -718,8 +851,10 @@ void app_audio_output_mark_flight_start(app_audio_output *ao) {
     if (!ao || !ao->initialized || ao->cli_off)
         return;
     as_reset();
-    ao->pending_startup = 1;
+    ao->pending_startup = 0; /* T-006: STARTUP — только реальное событие ESC */
     ao->pending_respawn = 0;
+    ao->esc_dedup_valid = 0;
+    ao->beeper_on = 0;
     ao->prev_armed_valid = 0;
     ao->prev_armed = 0;
     ao->prev_crashed = 0;
@@ -735,7 +870,9 @@ void app_audio_output_restart(app_audio_output *ao) {
         return;
     as_reset();
     ao->pending_respawn = 1;
-    ao->pending_startup = 1;
+    ao->pending_startup = 0; /* T-006: STARTUP — только реальное событие ESC */
+    ao->esc_dedup_valid = 0;
+    ao->beeper_on = 0;
     ao->prev_armed_valid = 0;
     ao->prev_armed = 0;
     ao->prev_crashed = 0;
@@ -751,9 +888,9 @@ void app_audio_output_push_tick(app_audio_output *ao, const cp_state *st, mt_tic
     as_telemetry t;
     int crashed;
     int respawned;
-    int failsafe;
-    int cutoff;
     float energy;
+    (void)armed;
+    (void)fc_status_flags;
     if (!ao || !st || !ao->initialized || ao->cli_off || !ao->settings.enabled)
         return;
     ao->last_tick = tick;
@@ -761,14 +898,8 @@ void app_audio_output_push_tick(app_audio_output *ao, const cp_state *st, mt_tic
     as_push_telemetry(&t);
     ao->stat_telemetry++;
 
-    /* ARM/DISARM по фактическому FC_STATUS_ARMED (фронты). */
-    if (!ao->prev_armed_valid) {
-        ao->prev_armed_valid = 1;
-        ao->prev_armed = armed ? 1 : 0;
-    } else if ((armed ? 1 : 0) != ao->prev_armed) {
-        ao->prev_armed = armed ? 1 : 0;
-        aao_push_event(ao, tick, ao->prev_armed ? AS_EVENT_ARM : AS_EVENT_DISARM, 1.0f);
-    }
+    /* T-006: синтетические ARM/DISARM по FC_STATUS_ARMED удалены — реальные
+     * источники: BF-бипер (BEEPER_ARMING/DISARMING) и ESC f1/f2_short. */
 
     /* Удар/краш: энергия последнего удара из cp_state, сила — доля crash_energy_j. */
     crashed = (st->flags & CP_STATE_FLAG_CRASHED) != 0u;
@@ -808,15 +939,8 @@ void app_audio_output_push_tick(app_audio_output *ao, const cp_state *st, mt_tic
         aao_push_event(ao, tick, AS_EVENT_RESPAWN, 1.0f);
     ao->prev_respawned = respawned;
 
-    /* Бипер FC по существующим событиям состояния FC/батареи (без таймеров). */
-    failsafe = (fc_status_flags & FC_STATUS_FAILSAFE) != 0u;
-    if (failsafe && !ao->prev_failsafe)
-        aao_push_beeper(ao, 1000u, 120u, "failsafe");
-    ao->prev_failsafe = failsafe;
-    cutoff = (st->flags & CP_STATE_FLAG_BAT_CUTOFF) != 0u;
-    if (cutoff && !ao->prev_bat_cutoff)
-        aao_push_beeper(ao, 800u, 120u, "bat_cutoff");
-    ao->prev_bat_cutoff = cutoff;
+    /* T-006: синтетические failsafe/bat_cutoff биперы удалены — BF-бипер
+     * выдаёт реальные последовательности через push_beeper_edge(). */
 }
 
 void app_audio_output_update_state(app_audio_output *ao, int in_menu, int focus_lost,
@@ -879,10 +1003,9 @@ void app_audio_output_update_state(app_audio_output *ao, int in_menu, int focus_
             ao->pending_respawn = 0;
             aao_push_event(ao, ao->last_tick, AS_EVENT_RESPAWN, 1.0f);
         }
-        if (ao->pending_startup) {
-            ao->pending_startup = 0;
-            aao_push_event(ao, ao->last_tick, AS_EVENT_STARTUP, 1.0f);
-        }
+        /* T-006: pending_startup больше не выставляется — startup приходит
+         * реальным событием CP_ESC_EV_STARTUP_MELODY. */
+        ao->pending_startup = 0;
     }
 }
 

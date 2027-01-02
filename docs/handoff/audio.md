@@ -904,3 +904,38 @@ CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прос
 - Bench Windows (последний прогон, виртуализированная среда): `audio_layers` Low/Medium/High
   103.33/191.67/335.00 мкс/блок (1.94/3.59/6.28 %); `audio_synth` 191.50 мкс/блок (3.59 %);
   `audio_post` 52.00/81.50/79.50 мкс/блок (0.98/1.53/1.49 %). Детали и WASM — `docs/perf/audio.md`.
+
+## 13. T-006-esc_simulation_bluejay (2027-01-03): реальные писки BF/Bluejay, без синтетического маяка
+
+- **Публичный API (append-only, ADR-004 — оформить оркестратору):** `AS_API_VERSION` поднят
+  `0x0130u` → `0x0140u` (v1.4); добавлены типы событий `AS_EVENT_BEEP_1..5` = 6..10,
+  `AS_EVENT_SIGNAL_LOST` = 11, `AS_EVENT_MOTOR_STALLED` = 12, `AS_EVENT_TYPE_LAST` = 12.
+  Старые значения 1..5 и структуры/размеры не менялись. Обоснование: существующий API не
+  выражает отчётливые тона f1..f5 Bluejay/BLHeli_S и отдельные ESC-события без потери смысла.
+  `as_events.c` принимает типы до `AS_EVENT_TYPE_LAST`.
+- **Голоса ESC (`as_voice.c`):** `as_ev_tone_id(fw, tone_id, &freq, &dur)` — Bluejay
+  bj_f {492.4, 661.5, 746.8, 983.0, 1118.9} Гц / bj_d {107.6, 116.4, 123.2, 142.4, 156.4} мс;
+  BLHeli_S bs_f {835.6, 972.0, 1107.5, 1220.9, 1220.9} Гц / bs_d {143.6, 144.0, 162.5, 163.8,
+  163.8} мс. `BEEP_1..5` играют f1..f5, `SIGNAL_LOST` — f1,f2,f3 (паузы 30 мс), `MOTOR_STALLED`
+  — f3,f2,f1. `DISARM` больше не запускает маяк; внутренний авто-маяк (`beacon_timer_left`)
+  удалён (поле сохранено, всегда 0), `BEACON` играет только по явному событию и требует
+  `beacon_enable`.
+- **Desktop (`app_audio_output.c/.h`, `mt_app.c`):** новые `app_audio_output_set_esc_config`
+  (реальная startup-мелодия и `startup_beep_enable=0` из настроек ESC),
+  `app_audio_output_push_esc_event` (kind 1..8: beep, startup_melody, f1_short, f2_short,
+  beacon, signal_lost, motor_stalled, save_settings; дедуп на `(тик, kind, tone)` для 4 ESC),
+  `app_audio_output_push_beeper_edge` (пары on/off BF-бипера, глитч <1000 мкс игнорируется,
+  длительность 1..2000 мс, `as_trigger_beeper`). Синтетические STARTUP/ARM/DISARM/BEACON,
+  failsafe/bat_cutoff бипы и `pending_startup` удалены — при отсутствии реальных событий тишина.
+  Диагностика: `AUDIO_EVENT ... source=esc kind=... tone=...`, `AUDIO_BEEPER ... source=bf`;
+  `stat_esc_events`, `stat_esc_save_events`.
+- **Web (`app_web_audio.c/.h`, `mt_web_runtime.c`):** `app_web_audio_map_esc_event`,
+  `app_web_audio_apply_esc_config`; реальные ESC-события и BF-бипер вычерпываются в
+  `rt_audio_poll_real_events`, `SAVE_SETTINGS` сохраняет `fuckpv.esc.v1`; синтетики и таймера
+  маяка нет.
+- **Тесты:** `test_audio_synth` OK (499; `_Static_assert` на 0x0140u), `test_audio_layers` OK
+  (713; авто-маяк заменён тишиной, явный BEACON, CMD_BEEP1..5 Bluejay/BLHeli_S, SIGNAL_LOST/
+  MOTOR_STALLED), `test_app_audio_output` OK (243), `test_web_audio` PASS (256; новый
+  `test_esc_events_and_melody`), `mt_app_e2e` PASS в полном default ctest (109/109 passed,
+  1 skipped `mt_app_gl_smoke`). WASM `wasm-release`: сборка OK, `ctest -LE slow` — 92/92 passed,
+  `check_flags --wasm` OK.

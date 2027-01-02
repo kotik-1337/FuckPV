@@ -10,6 +10,7 @@
  */
 #include "mt_api/fc_sitl.h"
 #include "fc_sitl_ext.h"
+#include "fc_sitl_events.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -1858,6 +1859,73 @@ static void test_rc_service_background(void) {
     fc_destroy(c);
 }
 
+
+static void test_beeper_config_and_beacon(void) {
+    printf("-- T-006: MSP_BEEPER_CONFIG (184/185) и DShot beacon --\n");
+    fc_config cfg = make_cfg();
+    cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    cfg.bb.enabled = 0u;
+    cfg.msp.enabled = 1u;
+    cfg.enable_dshot_telemetry = 0u;
+    cfg.enable_rpm_filter = 0u;
+    fc_ctx* c = fc_create(&cfg, NULL);
+    CHECK(c != NULL, "beeper cfg: fc_create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks(c, &t, &rc, 5000u, &out);
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 184u, NULL, 0u, &rep), "beeper cfg: MSP_BEEPER_CONFIG reply");
+    CHECK(rep.len == 9u, "beeper cfg: MSP 184 payload len 9");
+    if (rep.len == 9u) {
+        CHECK(mu32le(rep.payload + 0u) == 0u && rep.payload[4] == 1u &&
+                  mu32le(rep.payload + 5u) == 514u,
+              "beeper cfg: defaults off_flags=0 tone=1 beaconOffFlags=0x202");
+    }
+    uint8_t setpl[9];
+    memset(setpl, 0, sizeof(setpl));
+    setpl[4] = 3u;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 185u, setpl, 9u, &rep),
+          "beeper cfg: MSP_SET_BEEPER_CONFIG (185) ack");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call(c, &t, 184u, NULL, 0u, &rep) && rep.len == 9u,
+          "beeper cfg: MSP_BEEPER_CONFIG after set");
+    if (rep.len == 9u)
+        CHECK(rep.payload[4] == 3u && mu32le(rep.payload + 5u) == 0u,
+              "beeper cfg: tone=3 / beaconOffFlags=0 applied");
+
+    /* Много тиков: виртуальное время > guard 1.2 c и streaming 3 c. */
+    run_ticks(c, &t, &rc, 32000u, &out);
+    fc_sitl_beeper_event bev;
+    while (fc_sitl_beeper_pop(&bev)) {
+    }
+    fc_sitl_dshot_cmd cmd;
+    while (fc_sitl_dshot_cmd_pop(&cmd)) {
+    }
+    bf_host_test_beeper_mode(10u); /* BEEPER_RX_SET */
+    run_ticks(c, &t, &rc, 2500u, &out);
+    int got = 0;
+    uint8_t got_cmd = 0u;
+    uint8_t got_mask = 0u;
+    while (fc_sitl_dshot_cmd_pop(&cmd)) {
+        got++;
+        got_cmd = cmd.command;
+        got_mask = cmd.motor_mask;
+    }
+    CHECK(got >= 1 && got_cmd == 3u && got_mask == 0x0Fu,
+          "beacon: RX_SET + beaconOffFlags=0 -> DShot beacon tone 3 ALL motors");
+    int saw_beep = 0;
+    while (fc_sitl_beeper_pop(&bev)) {
+        if (bev.on && bev.freq_hz == 2700u && bev.mode == 10u) saw_beep = 1;
+    }
+    CHECK(saw_beep, "beeper: BEEPER_RX_SET emits FC beeper edge in queue");
+    fc_destroy(c);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     const char* arg = argc > 1 ? argv[1] : NULL;
@@ -1869,6 +1937,7 @@ int main(int argc, char** argv) {
     test_msp_ring_and_stats();
     test_crsf_rx();
     test_dshot_telemetry();
+    test_beeper_config_and_beacon();
     test_msp_motor_telemetry();
     test_msp_hash_invariant();
     test_bg_service_no_step();

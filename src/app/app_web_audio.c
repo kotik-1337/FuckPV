@@ -4,6 +4,55 @@
 #include <string.h>
 
 #include "mt_api/core_math.h"
+#include "cp_world_esc.h"
+
+int app_web_audio_map_esc_event(uint8_t kind, uint8_t tone_id, uint32_t *type_out) {
+    uint32_t t = 0u;
+    switch (kind) {
+    case CP_ESC_EV_BEEP:
+        if (tone_id >= 1u && tone_id <= 5u)
+            t = (uint32_t)AS_EVENT_BEEP_1 + (uint32_t)(tone_id - 1u);
+        break;
+    case CP_ESC_EV_STARTUP_MELODY:
+        t = AS_EVENT_STARTUP;
+        break;
+    case CP_ESC_EV_F1_SHORT:
+        t = AS_EVENT_DISARM;
+        break;
+    case CP_ESC_EV_F2_SHORT:
+        t = AS_EVENT_ARM;
+        break;
+    case CP_ESC_EV_BEACON:
+        t = AS_EVENT_BEACON;
+        break;
+    case CP_ESC_EV_SIGNAL_LOST:
+        t = AS_EVENT_SIGNAL_LOST;
+        break;
+    case CP_ESC_EV_MOTOR_STALLED:
+        t = AS_EVENT_MOTOR_STALLED;
+        break;
+    default:
+        break;
+    }
+    if (type_out)
+        *type_out = t;
+    return t != 0u ? 1 : 0;
+}
+
+void app_web_audio_apply_esc_config(as_drone_desc *d, const uint8_t *melody,
+                                    uint8_t melody_len, int startup_beep) {
+    if (!d)
+        return;
+    if (melody && melody_len > 0u) {
+        uint8_t n = melody_len;
+        if (n > (uint8_t)AS_BEEP_MELODY_BYTES)
+            n = (uint8_t)AS_BEEP_MELODY_BYTES;
+        memset(d->melody, 0, sizeof(d->melody));
+        memcpy(d->melody, melody, n);
+    }
+    if (!startup_beep)
+        d->startup_beep_enable = 0u;
+}
 
 static float clampf_local(float v, float lo, float hi) {
     if (!mt_is_finite(v)) return lo;

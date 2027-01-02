@@ -476,6 +476,9 @@ if(TRUE)
     "${MT_BF_SRC}/src/main/blackbox/blackbox_encoding.c"
     "${MT_BF_SRC}/src/main/blackbox/blackbox_io.c"
     "${MT_BF_SRC}/src/main/io/beeper.c"
+    "${MT_BF_SRC}/src/main/drivers/sound_beeper.c"
+    "${MT_BF_SRC}/src/main/pg/beeper.c"
+    "${MT_BF_SRC}/src/main/pg/beeper_dev.c"
     "${MT_BF_SRC}/src/main/io/serial.c"
     "${MT_BF_SRC}/src/main/io/statusindicator.c"
     "${MT_BF_SRC}/src/main/io/piniobox.c"
@@ -1351,6 +1354,18 @@ if(MT_BUILD_TESTS)
         ${MT_TEST_WARN_AS_ERROR_FLAGS})
     endif()
     add_test(NAME fc_sitl_bf_osd_upload COMMAND test_fc_sitl_bf_osd_upload)
+
+    # T-006: реальный BF-бипер (USE_BEEPER) и DShot-команды -> очередь событий.
+    add_executable(test_fc_sitl_bf_beeper_dshot tests/unit/test_fc_sitl_bf_beeper_dshot.c)
+    target_include_directories(test_fc_sitl_bf_beeper_dshot PRIVATE src/fc_sitl/bf_host)
+    target_link_libraries(test_fc_sitl_bf_beeper_dshot PRIVATE fc_sitl core_math)
+    set_target_properties(test_fc_sitl_bf_beeper_dshot PROPERTIES
+      C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MT_WERROR)
+      target_compile_options(test_fc_sitl_bf_beeper_dshot PRIVATE
+        ${MT_TEST_WARN_AS_ERROR_FLAGS})
+    endif()
+    add_test(NAME fc_sitl_bf_beeper_dshot COMMAND test_fc_sitl_bf_beeper_dshot)
   endif()
 
   add_executable(test_replay tests/unit/test_replay.c src/app/mt_replay.c src/core/math/mt_xxh64.c)

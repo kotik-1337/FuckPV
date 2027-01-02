@@ -18,7 +18,7 @@ void as_push_impact(const as_impact* ev) {
 void as_push_event(const as_event* ev) {
     as_state* s = &as__g;
     if (!s->initialized || ev == NULL) return;
-    int valid = (ev->type >= AS_EVENT_STARTUP && ev->type <= AS_EVENT_RESPAWN);
+    int valid = (ev->type >= AS_EVENT_STARTUP && ev->type <= AS_EVENT_TYPE_LAST);
     if (ev->flags != 0u) valid = 0;
     if (ev->_reserved[0] != 0.0f || ev->_reserved[1] != 0.0f || ev->_pad != 0u) valid = 0;
     if (!mt_is_finite(ev->strength)) valid = 0;

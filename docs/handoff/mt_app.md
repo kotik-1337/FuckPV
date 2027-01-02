@@ -2002,3 +2002,35 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   веб-персистентность правок редактора в `fuckpv.esc.v1` (обработка событий 0x132x/0x134x в
   `mt_web_runtime.c`) не входила в зону T-005 и остаётся следующим шагом; браузерный
   `esc-configurator.com` по TCP не подключается (нужен COM/PTY), это честно указано в UI.
+
+## T-006-esc_simulation_bluejay (2027-01-03): реальные писки BF/Bluejay → аудио (desktop и web)
+
+- **Desktop (`mt_app.c`):** `app_audio_sync_esc_config` применяет `settings_esc.json`
+  (`app_esc_settings_get_melody`, `APP_ESC_FIELD_STARTUP_BEEP`) в `app_audio_output_set_esc_config`
+  при `app_esc_apply_world` и `app_scene_commit`. В тике: команды BF (`fc_sitl_dshot_cmd_pop`)
+  кладутся в `cp_esc_input.dshot[k]` целевых моторов (лог `DSHOT_CMD`), после `cp_step`
+  вычерпываются `cp_world_poll_esc_event` → `app_audio_output_push_esc_event`; `SAVE_SETTINGS`
+  проходит через `app_esc_settings_on_event` + `app_esc_settings_save` (лог `ESC_EVENT_SAVE`);
+  после `fc_step` фронты BF-бипера (`fc_sitl_beeper_pop`) → `app_audio_output_push_beeper_edge`
+  с причиной `fc_sitl_beeper_mode_name`. Синтетические ARM/DISARM/BEACON/STARTUP удалены.
+- **Web (`mt_web_runtime.c`, `app_web_audio.c/.h`):** те же реальные источники:
+  `rt_audio_poll_real_events` (ESC-события через `app_web_audio_map_esc_event`, `SAVE_SETTINGS`
+  обновляет `g_rt.storage.esc` и сохраняет `fuckpv.esc.v1`, BF-бипер), DShot-команды BF в
+  `rt_sim_tick` → `in.dshot[k]`, `rt_audio_sync_esc_config`/`rt_audio_apply_desc` применяют
+  мелодию и `startup_beep`; синтетические события и собственный таймер маяка удалены.
+- **Наблюдаемые строки headless (`--headless --start-flight --preset
+  presets/drone_5_freestyle.json`):** `AUDIO_EVENT type=startup tick=1067 source=esc
+  kind=startup_melody`, `type=disarm tick=1068 source=esc kind=f1_short tone=1`,
+  `type=arm tick=3636 source=esc kind=f2_short tone=2`, `AUDIO_BEEPER reason=gyro_calibrated
+  freq=2700 duration_ms=200 source=bf` (×3).
+- **Тесты:** новый unit `test_fc_sitl_bf_beeper_dshot` (28 проверок), обновлён
+  `test_fc_sitl_bf_msp` (322/0, e2e-фикстура обновлена из-за `set beeper_frequency = 0`),
+  `tests/tooling/test_mt_app.py` проверяет `source=esc kind=startup_melody/f1_short/f2_short`,
+  `AUDIO_BEEPER reason=gyro_calibrated freq=2700 ... source=bf`, детерминизм двух прогонов и
+  отсутствие `AUDIO_BEEPER` при `--no-audio`.
+- **Проверки (2027-01-03):** `windows-headless-nosdl` сборка OK; полный default
+  `ctest --test-dir build/windows-headless-nosdl --output-on-failure -LE slow -j 4` — 109/109
+  passed (1 skipped `mt_app_gl_smoke`, headless); WASM `wasm-release` — сборка OK,
+  `ctest --test-dir build/wasm-release --output-on-failure -LE slow` — 92/92 passed;
+  `check_deps` OK, `check_flags` OK (windows 147 clang-cl; wasm 146 emcc),
+  `check_symbols --platform windows` OK, `check_mojibake` OK, `git diff --check` OK.

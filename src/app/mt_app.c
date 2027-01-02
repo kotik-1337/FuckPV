@@ -40,6 +40,8 @@
 #include "app_fps_window.h"
 #include "app_flight_log.h"
 #include "cp_world_battery.h" /* T-207: private battery restore hook */
+#include "cp_world_esc.h" /* T-006: события Bluejay ESC */
+#include "fc_sitl_events.h" /* T-006: BF beeper / DShot-команды */
 #include "app_settings.h"
 #include "app_audio_output.h"
 #include "app_ui_assets.h"
@@ -2724,7 +2726,44 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
             in.dshot[k] = s->fcout.dshot[k];
         in.dshot_valid = 0x0Fu;
     }
+    /* T-006: BF DShot-команды (beacon 1..5, save settings и т.п.) -> ESC на
+     * следующем тике как валидный кадр команды для целевых моторов. */
+    {
+        fc_sitl_dshot_cmd cmd;
+        while (fc_sitl_dshot_cmd_pop(&cmd)) {
+            int k;
+            for (k = 0; k < 4; k++) {
+                if (cmd.motor_mask & (uint8_t)(1u << k))
+                    in.dshot[k] = cmd.command;
+            }
+            if (cmd.motor_mask != 0u)
+                in.dshot_valid = 0x0Fu;
+            printf("mt_app: DSHOT_CMD command=%u motors=0x%02x tick=%llu\n",
+                   (unsigned)cmd.command, (unsigned)cmd.motor_mask,
+                   (unsigned long long)ctx->app_tick);
+        }
+    }
     cp_step(s->world, &in, &s->st);
+    /* T-006: реальные события Bluejay ESC -> аудио/настройки (SAVE_SETTINGS). */
+    {
+        cp_esc_event ev;
+        while (cp_world_poll_esc_event(s->world, &ev) == 1) {
+            app_audio_output_push_esc_event(&ctx->audio_out, (mt_tick_t)ctx->app_tick,
+                                            ev.kind, ev.tone_id, ev.freq_hz,
+                                            ev.duration_ms, ev.strength);
+            if (ev.kind == (uint8_t)CP_ESC_EV_SAVE_SETTINGS) {
+                int ch = app_esc_settings_on_event(&ctx->settings.esc, &ev);
+                int ok = 0;
+                if (ch > 0) {
+                    char eerr[128];
+                    eerr[0] = '\0';
+                    ok = app_esc_settings_save(&ctx->settings.esc, eerr, sizeof(eerr)) == 0 ? 1 : 0;
+                }
+                printf("mt_app: ESC_EVENT_SAVE esc=%u direction=%u changed=%d saved=%d\n",
+                       (unsigned)ev.esc_index, (unsigned)ev.tone_id, ch, ok);
+            }
+        }
+    }
     if (g_cpu_prof.enabled) {
         tb = mt_app_now_ns();
         g_cpu_prof.t_cp_ns += tb - ta;
@@ -2775,6 +2814,15 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         ta = tb;
     }
     fc_step(s->fc, &fs, &s->fcout);
+    /* T-006: реальные фронты BF-бипера -> as_trigger_beeper (FC buzzer). */
+    {
+        fc_sitl_beeper_event bev;
+        while (fc_sitl_beeper_pop(&bev)) {
+            app_audio_output_push_beeper_edge(&ctx->audio_out, (mt_tick_t)ctx->app_tick,
+                                              bev.time_us, bev.on ? 1 : 0, bev.freq_hz,
+                                              fc_sitl_beeper_mode_name(bev.mode));
+        }
+    }
     if (g_cpu_prof.enabled) {
         tb = mt_app_now_ns();
         g_cpu_prof.t_fc_ns += tb - ta;
@@ -3189,6 +3237,25 @@ static void app_esc_drone_id(app_ctx *ctx, const char *preset_path, char *out, s
         snprintf(out, cap, "%s", "drone_5_freestyle");
 }
 
+/* T-006: реальная мелодия/startup_beep ESC Bluejay из settings_esc.json -> audio. */
+static void app_audio_sync_esc_config(app_ctx *ctx) {
+    char drone_id[APP_ESC_DRONE_ID_MAX];
+    uint8_t mel[APP_ESC_MELODY_SIZE];
+    uint8_t mlen = 0u;
+    uint32_t startup_beep = 1u;
+    if (!ctx)
+        return;
+    app_esc_drone_id(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
+    memset(mel, 0, sizeof(mel));
+    (void)app_esc_settings_get_melody(&ctx->settings.esc.settings, drone_id, 0, mel,
+                                      sizeof(mel), &mlen);
+    if (!app_esc_settings_get_field(&ctx->settings.esc.settings, drone_id, 0,
+                                    APP_ESC_FIELD_STARTUP_BEEP, &startup_beep))
+        startup_beep = 1u;
+    app_audio_output_set_esc_config(&ctx->audio_out, mlen > 0u ? mel : NULL, mlen,
+                                    startup_beep != 0u ? 1 : 0);
+}
+
 /* T-005: применить настройки ESC к движку 4-way (EEPROM/сигнатуры ESC). */
 static void app_esc_sync_engine(app_ctx *ctx) {
     char drone_id[APP_ESC_DRONE_ID_MAX];
@@ -3274,6 +3341,7 @@ static int app_esc_apply_world(app_ctx *ctx, cp_world *w, const char *preset_pat
     if (!ctx || !w)
         return -1;
     app_esc_sync_engine(ctx);
+    app_audio_sync_esc_config(ctx);
     if (!app_esc_settings_is_active(&ctx->settings.esc))
         return 0;
     app_esc_drone_id(ctx, preset_path, drone_id, sizeof(drone_id));
@@ -3885,6 +3953,7 @@ static int app_scene_commit(app_ctx *ctx, const char *preset_path, const cp_desc
     ctx->desc = *desc;
     /* T-258: дескриптор дрона для звука (prop_dia/pitch/blades/pole_pairs/spin_dir). */
     app_audio_output_set_preset(&ctx->audio_out, &ctx->desc);
+    app_audio_sync_esc_config(ctx);
     ctx->fcfg = *fcfg;
     ctx->scene.pvl = *pvl;
     ctx->scene.home = *home;

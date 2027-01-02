@@ -493,14 +493,17 @@ static void test_stateful(void) {
     app_audio_output_frame(&ao);
     CHECK(ao.stat_pumps == 0u && ao.stat_blocks_pumped == 0u, "no pump in menu");
 
-    /* Старт полёта: pending STARTUP после снятия mute, затем насос 768 фреймов. */
+    /* Старт полёта: T-006 — синтетического STARTUP нет; реальное событие ESC
+     * (4 ESC одним тиком) даёт один AS_EVENT_STARTUP. */
     app_audio_output_mark_flight_start(&ao);
-    CHECK(ao.pending_startup == 1, "mark_flight_start pending startup");
+    CHECK(ao.pending_startup == 0 && ao.stat_startups == 0u,
+          "mark_flight_start no synthetic startup (T-006)");
     app_audio_output_update_state(&ao, 0, 0, 0, 1);
     CHECK(ao.last_muted == 0 && ao.last_active == 1, "flight -> unmuted/active");
-    CHECK(ao.pending_startup == 0 && ao.stat_startups == 1u &&
-              ao.stat_events[AS_EVENT_STARTUP] == 1u,
-          "flight start pushes AS_EVENT_STARTUP once");
+    app_audio_output_push_esc_event(&ao, 50u, 2u, 0u, 492.4f, 1041.0f, 40u);
+    app_audio_output_push_esc_event(&ao, 50u, 2u, 0u, 492.4f, 1041.0f, 40u);
+    CHECK(ao.stat_events[AS_EVENT_STARTUP] == 1u && ao.stat_startups == 1u,
+          "ESC STARTUP_MELODY burst -> one AS_EVENT_STARTUP");
     app_audio_output_frame(&ao);
     CHECK(ao.stat_pumps == 1u && ao.stat_blocks_pumped == 3u,
           "null-sink pumps 3x256 frames per frame");
@@ -524,10 +527,14 @@ static void test_stateful(void) {
               fabsf(t.cmd[0] - 0.4f) < 1e-6f && fabsf(t.vbat_v - 22.0f) < 1e-6f &&
               fabsf(t.airspeed_m_s - 5.0f) < 1e-6f,
           "as_peek_telemetry sees pushed state");
-    CHECK(ao.prev_armed_valid == 1 && ao.prev_armed == 0 && ao.stat_events[AS_EVENT_ARM] == 0u,
-          "first disarmed tick records state without ARM event");
+    CHECK(ao.stat_events[AS_EVENT_ARM] == 0u && ao.prev_armed_valid == 0,
+          "push_tick emits no synthetic ARM (T-006)");
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)101u, 1, 0u, 6.0f);
-    CHECK(ao.stat_events[AS_EVENT_ARM] == 1u, "ARM edge pushes AS_EVENT_ARM");
+    CHECK(ao.stat_events[AS_EVENT_ARM] == 0u, "FC armed flag does not fake AS_EVENT_ARM");
+    app_audio_output_push_esc_event(&ao, 101u, 4u, 2u, 661.5f, 66.3f, 40u);
+    app_audio_output_push_esc_event(&ao, 101u, 4u, 2u, 661.5f, 66.3f, 40u);
+    CHECK(ao.stat_events[AS_EVENT_ARM] == 1u,
+          "ESC F2_SHORT pushes AS_EVENT_ARM once per burst/tick");
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)102u, 1, 0u, 6.0f);
     CHECK(ao.stat_events[AS_EVENT_ARM] == 1u, "held ARM does not repeat event");
     st.flags = CP_STATE_FLAG_CRASHED;
@@ -543,22 +550,32 @@ static void test_stateful(void) {
     st.flags = 0;
     st.contact_flags = 0;
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)105u, 0, 0u, 6.0f);
-    CHECK(ao.stat_events[AS_EVENT_DISARM] == 1u, "DISARM edge pushes AS_EVENT_DISARM");
+    CHECK(ao.stat_events[AS_EVENT_DISARM] == 0u, "FC disarm flag does not fake AS_EVENT_DISARM");
+    app_audio_output_push_esc_event(&ao, 105u, 3u, 1u, 492.4f, 60.9f, 40u);
+    CHECK(ao.stat_events[AS_EVENT_DISARM] == 1u, "ESC F1_SHORT pushes AS_EVENT_DISARM");
     st.flags = CP_STATE_FLAG_RESPAWNED;
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)106u, 0, 0u, 6.0f);
     CHECK(ao.stat_events[AS_EVENT_RESPAWN] == 1u, "RESPAWNED pushes AS_EVENT_RESPAWN");
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)107u, 0, 0u, 6.0f);
     CHECK(ao.stat_events[AS_EVENT_RESPAWN] == 1u, "held RESPAWNED does not repeat event");
     st.flags = 0;
-    /* Failsafe и BAT_CUTOFF -> beeper по фронтам (без таймеров). */
+    /* T-006: синтетических failsafe/bat_cutoff биперов нет; BF-бипер идёт
+     * реальными фронтами on/off -> длительность и частота. */
     app_audio_output_push_tick(&ao, &st, (mt_tick_t)108u, 0, FC_STATUS_FAILSAFE, 6.0f);
-    CHECK(ao.stat_beepers == 1u, "failsafe edge triggers beeper");
-    app_audio_output_push_tick(&ao, &st, (mt_tick_t)109u, 0, FC_STATUS_FAILSAFE, 6.0f);
-    CHECK(ao.stat_beepers == 1u, "held failsafe no repeat beeper");
+    CHECK(ao.stat_beepers == 0u, "no synthetic failsafe beeper (T-006)");
     st.flags = CP_STATE_FLAG_BAT_CUTOFF;
-    app_audio_output_push_tick(&ao, &st, (mt_tick_t)110u, 0, 0u, 6.0f);
-    CHECK(ao.stat_beepers == 2u, "bat cutoff edge triggers beeper");
+    app_audio_output_push_tick(&ao, &st, (mt_tick_t)109u, 0, 0u, 6.0f);
+    CHECK(ao.stat_beepers == 0u, "no synthetic bat_cutoff beeper (T-006)");
     st.flags = 0;
+    app_audio_output_push_beeper_edge(&ao, 108u, 5000000u, 1, 2700u, "failsafe");
+    CHECK(ao.stat_beepers == 0u, "beeper on without off does not trigger yet");
+    app_audio_output_push_beeper_edge(&ao, 108u, 5020000u, 0, 2700u, "failsafe");
+    CHECK(ao.stat_beepers == 1u && ao.beeper_on == 0, "BF beeper on/off edge -> trigger");
+    app_audio_output_push_beeper_edge(&ao, 108u, 5030000u, 0, 2700u, "failsafe");
+    CHECK(ao.stat_beepers == 1u, "duplicate off edge ignored");
+    app_audio_output_push_beeper_edge(&ao, 110u, 5100000u, 1, 2800u, "bat_low");
+    app_audio_output_push_beeper_edge(&ao, 110u, 5115000u, 0, 2800u, "bat_low");
+    CHECK(ao.stat_beepers == 2u, "second BF beeper pulse triggers");
     /* Насос переваривает накопленные события без потерь. */
     ev_before = (uint32_t)stats.events_processed;
     app_audio_output_frame(&ao);
@@ -668,9 +685,20 @@ static void test_stateful(void) {
         CHECK(as__g.desc_cur.motor_gain == APP_AUDIO_OUTPUT_MIN_GAIN &&
                   as__g.desc_cur.prop_gain == APP_AUDIO_OUTPUT_MIN_GAIN,
               "0% motors/props -> min nonzero gains in core desc");
-        /* beeps=0 -> beeper подавлен. */
-        app_audio_output_push_tick(&ao, &st, (mt_tick_t)120u, 0, FC_STATUS_FAILSAFE, 6.0f);
-        CHECK(ao.stat_beepers == 2u, "beeps=0 suppresses beeper");
+        /* beeps=0 -> BF-бипер и ESC-события подавлены через beep_profile/beeps. */
+        uint32_t beepers_before = ao.stat_beepers;
+        app_audio_output_push_beeper_edge(&ao, 120u, 6000000u, 1, 2700u, "bat_low");
+        app_audio_output_push_beeper_edge(&ao, 120u, 6020000u, 0, 2700u, "bat_low");
+        CHECK(ao.stat_beepers == beepers_before, "beeps=0 suppresses BF beeper");
+        s2.beeps = 80u;
+        s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_OFF;
+        app_audio_output_apply_settings(&ao, &s2);
+        app_audio_output_push_beeper_edge(&ao, 121u, 6100000u, 1, 2700u, "bat_low");
+        app_audio_output_push_beeper_edge(&ao, 121u, 6120000u, 0, 2700u, "bat_low");
+        CHECK(ao.stat_beepers == beepers_before, "beep profile Off suppresses BF beeper");
+        s2.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLUEJAY;
+        s2.beeps = 0u;
+        app_audio_output_apply_settings(&ao, &s2);
     }
 
     /* focus/mute_unfocused, menu/pause, disabled. */
@@ -704,23 +732,72 @@ static void test_stateful(void) {
     app_audio_output_apply_settings(&ao, &s);
     app_audio_output_update_state(&ao, 0, 0, 0, 1);
     CHECK(ao.last_muted == 0, "re-enable -> unmuted");
-    CHECK(ao.prev_armed_valid == 0, "re-enable resets arm edge tracking");
-    app_audio_output_push_tick(&ao, &st, (mt_tick_t)131u, 1, 0u, 6.0f);
-    CHECK(ao.prev_armed_valid == 1 && ao.prev_armed == 1 &&
-              ao.stat_events[AS_EVENT_ARM] == 1u,
-          "first tick after re-enable records armed without duplicate ARM");
+    {
+        uint32_t arm_before = ao.stat_events[AS_EVENT_ARM];
+        app_audio_output_push_tick(&ao, &st, (mt_tick_t)131u, 1, 0u, 6.0f);
+        CHECK(ao.stat_events[AS_EVENT_ARM] == arm_before,
+              "push_tick armed state does not emit synthetic ARM");
+    }
 
-    /* Рестарт: RESPAWN + STARTUP. */
+    /* Рестарт: только RESPAWN (фазовая перезагрузка); STARTUP — реальное ESC-событие. */
     {
         uint32_t startups = ao.stat_startups;
         uint32_t respawns = ao.stat_events[AS_EVENT_RESPAWN];
         app_audio_output_restart(&ao);
-        CHECK(ao.pending_respawn == 1 && ao.pending_startup == 1, "restart pending events");
+        CHECK(ao.pending_respawn == 1 && ao.pending_startup == 0,
+              "restart pending respawn only (no synthetic startup)");
         app_audio_output_update_state(&ao, 0, 0, 0, 1);
         CHECK(ao.pending_respawn == 0 && ao.pending_startup == 0, "restart pending flushed");
-        CHECK(ao.stat_startups == startups + 1u &&
+        CHECK(ao.stat_startups == startups &&
                   ao.stat_events[AS_EVENT_RESPAWN] == respawns + 1u,
-              "restart pushes RESPAWN + STARTUP");
+              "restart pushes RESPAWN; STARTUP awaits real ESC event");
+    }
+
+    /* T-006: CMD_BEEP1..5, BEACON, SIGNAL_LOST, MOTOR_STALLED, SAVE_SETTINGS. */
+    {
+        uint32_t saves_before = ao.stat_esc_save_events;
+        uint32_t beacon_before = ao.stat_events[AS_EVENT_BEACON];
+        for (uint32_t i = 1u; i <= 5u; i++) {
+            app_audio_output_push_esc_event(&ao, 200u + i, 1u, (uint8_t)i, 0.0f, 0.0f, 40u);
+        }
+        CHECK(ao.stat_events[AS_EVENT_BEEP_1] == 1u &&
+                  ao.stat_events[AS_EVENT_BEEP_2] == 1u &&
+                  ao.stat_events[AS_EVENT_BEEP_3] == 1u &&
+                  ao.stat_events[AS_EVENT_BEEP_4] == 1u &&
+                  ao.stat_events[AS_EVENT_BEEP_5] == 1u,
+              "CMD_BEEP1..5 -> AS_EVENT_BEEP_1..5");
+        app_audio_output_push_esc_event(&ao, 205u, 1u, 5u, 0.0f, 0.0f, 40u);
+        CHECK(ao.stat_events[AS_EVENT_BEEP_5] == 1u, "same tick/tone ESC beep deduped");
+        app_audio_output_push_esc_event(&ao, 210u, 5u, 4u, 983.0f, 142.4f, 80u);
+        CHECK(ao.stat_events[AS_EVENT_BEACON] == beacon_before + 1u,
+              "CP_ESC_EV_BEACON -> AS_EVENT_BEACON");
+        app_audio_output_push_esc_event(&ao, 211u, 6u, 0u, 492.4f, 107.6f, 40u);
+        CHECK(ao.stat_events[AS_EVENT_SIGNAL_LOST] == 1u,
+              "CP_ESC_EV_SIGNAL_LOST -> AS_EVENT_SIGNAL_LOST");
+        app_audio_output_push_esc_event(&ao, 212u, 7u, 0u, 746.8f, 123.2f, 40u);
+        CHECK(ao.stat_events[AS_EVENT_MOTOR_STALLED] == 1u,
+              "CP_ESC_EV_MOTOR_STALLED -> AS_EVENT_MOTOR_STALLED");
+        app_audio_output_push_esc_event(&ao, 213u, 8u, 2u, 0.0f, 0.0f, 0u);
+        CHECK(ao.stat_esc_save_events == saves_before + 1u,
+              "SAVE_SETTINGS counted, not an audio event");
+    }
+
+    /* T-006: реальная мелодия/startup_beep ESC -> desc ядра. */
+    {
+        static const uint8_t mel[8] = {0x00u, 0x00u, 0x00u, 0x01u, 0x10u, 0x02u, 0x00u, 0x00u};
+        float buf[APP_AUDIO_OUTPUT_BLOCK_MEDIUM * APP_AUDIO_OUTPUT_CHANNELS];
+        app_audio_output_set_esc_config(&ao, mel, (uint8_t)sizeof(mel), 1);
+        CHECK(ao.esc_melody_set == 1u && ao.esc_melody_len == sizeof(mel) &&
+                  ao.stat_desc_updates > 0u,
+              "set_esc_config stores melody and rebuilds desc");
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(memcmp(as__g.desc_cur.melody, mel, sizeof(mel)) == 0,
+              "real ESC melody reaches core desc");
+        app_audio_output_set_esc_config(&ao, mel, (uint8_t)sizeof(mel), 0);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.desc_cur.startup_beep_enable == 0u,
+              "ESC startup_beep=0 disables startup melody");
+        app_audio_output_set_esc_config(&ao, mel, (uint8_t)sizeof(mel), 1);
     }
 
     /* Смена пресета: дескриптор обновляется (3" cinewhoop). */
@@ -855,8 +932,11 @@ static void test_live_settings_paused_menu(void) {
               as__g.desc_cur.beep_source == AS_BEEP_SOURCE_SYNTH,
           "live: final desc beep profile/strength/events/source applied");
     CHECK(as_atomic_load_u32(&as__g.muted) == 0u, "live: core unmuted after resume");
-    CHECK(ao.stat_events[AS_EVENT_STARTUP] == 1u && ao.pending_startup == 0,
-          "live: pending STARTUP flushed after resume");
+    CHECK(ao.pending_startup == 0 && ao.stat_events[AS_EVENT_STARTUP] == 0u,
+          "live: no synthetic STARTUP at flight resume (T-006)");
+    app_audio_output_push_esc_event(&ao, 200u, 2u, 0u, 492.4f, 1041.0f, 40u);
+    CHECK(ao.stat_events[AS_EVENT_STARTUP] == 1u,
+          "live: real ESC startup melody produces AS_EVENT_STARTUP");
 
     /* mute_unfocused (0 в финале): потеря фокуса не глушит; переключение в 1
      * приоритетно на следующем update_state. */

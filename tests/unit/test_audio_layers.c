@@ -5,7 +5,8 @@
  * отключение >10 кГц на Low, различия профилей Low/Medium/High, влияния числа лопастей/
  * шага/диаметра/нагрузки/громкости/mute, стартовые последовательности BLHeli_S/Bluejay
  * (FFT ±1.5 %, порядок/длительности/паузы, 4 ESC), data-driven melody[128], arm/disarm/
- * beacon/авто-маяк/FC buzzer, удары/касание/респавн, детерминизм (хеш+байты),
+ * beacon (реальное событие), CMD_BEEP1..5/signal_lost/motor_stalled, FC buzzer,
+ * удары/касание/респавн, детерминизм (хеш+байты),
  * отсутствие кликов на событиях/переходах, лимит active_voices, профильный CPU bench.
  *
  * FFT/анализ — только в тесте (double, офлайн); синтезатор остаётся float32. */
@@ -789,16 +790,61 @@ static void test_event_melody_and_short(void) {
     render_silent(audio_buf, 20u);
     CHECK(all_zero_buf(audio_buf, 5120u), "startup disabled => silence");
 
-    /* Авто-маяк после disarm: beacon_delay_s=0.2, затем тон f4 983 Гц. */
+    /* T-006: внутренний авто-маяк удалён — после disarm без реального события
+     * BEACON тишина (beacon_delay_s игнорируется), а явное событие играет f4. */
     init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
     apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 0.2f, NULL);
     push_event_simple(AS_EVENT_DISARM, 1.0f);
     render_silent(audio_buf, 100u); /* 25600 сэмплов = 0.533 с */
-    /* DISARM тон 492.4 (0..61 мс), затем тишина до ~0.203 с, затем beacon 983 Гц. */
-    double rms_gap = rms_window(audio_buf, 6500u, 1500u); /* ~0.135..0.167 c */
-    CHECK(rms_gap < 1.0e-4, "auto beacon gap before delay");
-    /* beacon старт ~9728 сэмплов; окно 11200..12800 внутри тона 983 Гц (211.6 мс) */
-    expect_peak("Auto-beacon f4 after delay", 11200u, 1536u, 983.0, 0.015, 0.05, 1.0);
+    /* DISARM тон 492.4 (0..61 мс), затем тишина (авто-маяка нет). */
+    double rms_gap = rms_window(audio_buf, 11200u, 1600u);
+    CHECK(rms_gap < 1.0e-4, "no auto beacon after disarm (silence)");
+    CHECK(as__g.beacon_timer_left == 0u, "beacon timer stays cleared");
+    init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+    apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 0.2f, NULL);
+    push_event_simple(AS_EVENT_BEACON, 1.0f);
+    render_silent(audio_buf, 30u);
+    expect_peak("Explicit beacon f4", 1200u, 1536u, 983.0, 0.015, 0.05, 1.0);
+
+    /* T-006: CMD_BEEP1..5 и последовательности signal_lost/motor_stalled. */
+    {
+        static const float bj_f[5] = {492.4f, 661.5f, 746.8f, 983.0f, 1118.9f};
+        for (uint32_t i = 0u; i < 5u; ++i) {
+            init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+            apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 600.0f, NULL);
+            push_event_simple(AS_EVENT_BEEP_1 + i, 1.0f);
+            render_silent(audio_buf, 1u);
+            char msg[96];
+            snprintf(msg, sizeof(msg), "CMD_BEEP%u Bluejay tone f%u", (unsigned)(i + 1u),
+                     (unsigned)(i + 1u));
+            CHECK(as__g.ev_seg_count == 1 && as__g.ev_active != 0 &&
+                      mt_fabsf(as__g.ev_seg[0].freq_hz - bj_f[i]) < 0.2f,
+                  msg);
+        }
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        apply_event_desc(AS_BEEP_FIRMWARE_BLHELI_S, 40u, 0u, 1u, 600.0f, NULL);
+        push_event_simple(AS_EVENT_BEEP_2, 1.0f);
+        render_silent(audio_buf, 1u);
+        CHECK(as__g.ev_seg_count == 1 && mt_fabsf(as__g.ev_seg[0].freq_hz - 972.0f) < 0.2f,
+              "CMD_BEEP2 BLHeli_S tone f2");
+        push_event_simple(AS_EVENT_BEEP_5, 1.0f);
+        render_silent(audio_buf, 1u);
+        CHECK(as__g.ev_seg_count == 1 && mt_fabsf(as__g.ev_seg[0].freq_hz - 1220.9f) < 0.2f,
+              "CMD_BEEP5 BLHeli_S fallback tone f4");
+        init_audio((uint8_t)AS_PROFILE_MEDIUM, 0u);
+        apply_event_desc(AS_BEEP_FIRMWARE_BLUEJAY, 40u, 0u, 1u, 600.0f, NULL);
+        push_event_simple(AS_EVENT_SIGNAL_LOST, 1.0f);
+        render_silent(audio_buf, 1u);
+        CHECK(as__g.ev_seg_count == 5 && as__g.ev_seg[0].freq_hz == 492.4f &&
+                  as__g.ev_seg[1].freq_hz == 0.0f && as__g.ev_seg[2].freq_hz == 661.5f &&
+                  as__g.ev_seg[3].freq_hz == 0.0f && as__g.ev_seg[4].freq_hz == 746.8f,
+              "SIGNAL_LOST sequence f1,f2,f3");
+        push_event_simple(AS_EVENT_MOTOR_STALLED, 1.0f);
+        render_silent(audio_buf, 1u);
+        CHECK(as__g.ev_seg_count == 5 && as__g.ev_seg[0].freq_hz == 746.8f &&
+                  as__g.ev_seg[2].freq_hz == 661.5f && as__g.ev_seg[4].freq_hz == 492.4f,
+              "MOTOR_STALLED sequence f3,f2,f1");
+    }
 
     /* FC buzzer: 2000 Гц / 100 мс, гаснет; DISABLE_BEEP глушит всё. */
     CHECK(as_init(NULL, 0u, 0u) == MT_OK, "init buzzer");
