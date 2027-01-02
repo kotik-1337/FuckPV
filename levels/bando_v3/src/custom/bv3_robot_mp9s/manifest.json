@@ -1,0 +1,273 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 236,
+    "mode": "none",
+    "output_triangles": 236,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_robot_mp9s.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_blue",
+      "source_name": "mat_paint_blue",
+      "tint": [
+        0.104616,
+        0.205079,
+        0.262251
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_yellow",
+      "source_name": "mat_paint_yellow",
+      "tint": [
+        0.48515,
+        0.371238,
+        0.102242
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rubber",
+      "source_name": "mat_rubber",
+      "tint": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_robot_mp9s",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.24,
+          0.47,
+          0.6
+        ],
+        "min": [
+          -0.24,
+          0.0,
+          -0.24
+        ]
+      },
+      "group": "dark",
+      "id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://dark__mat_metal_dark.mtmesh",
+      "obj": "dark__mat_metal_dark.obj",
+      "sha256": "ce5e6da74125429e0088a93c02cacffc08d402ff719bd450dc8cff8361e19e4a",
+      "triangles": 36,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          0.12,
+          0.625,
+          0.6
+        ],
+        "min": [
+          -0.115,
+          0.28,
+          -0.11
+        ]
+      },
+      "group": "metal",
+      "id": "metal__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://metal__mat_metal.mtmesh",
+      "obj": "metal__mat_metal.obj",
+      "sha256": "980cabc2d1f48fd183a064fd056f7e55cec4dd082bbfeaba431f8349b38dc340",
+      "triangles": 128,
+      "vertex_count": 299
+    },
+    {
+      "aabb": {
+        "max": [
+          0.16,
+          0.604024,
+          0.552613
+        ],
+        "min": [
+          -0.16,
+          0.06,
+          -0.16
+        ]
+      },
+      "group": "paint",
+      "id": "paint__mat_paint_blue",
+      "material": "mat_paint_blue",
+      "materials": [
+        "mat_paint_blue"
+      ],
+      "mesh_ref": "mesh://paint__mat_paint_blue.mtmesh",
+      "obj": "paint__mat_paint_blue.obj",
+      "sha256": "ea8b48698e077c4b9ee06b109f6ea3937787c637dc0510f3918e4d36a2e6e836",
+      "triangles": 36,
+      "vertex_count": 76
+    },
+    {
+      "aabb": {
+        "max": [
+          0.170331,
+          0.562373,
+          0.261907
+        ],
+        "min": [
+          -0.184311,
+          0.292963,
+          -0.009988
+        ]
+      },
+      "group": "rubber",
+      "id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "materials": [
+        "mat_rubber"
+      ],
+      "mesh_ref": "mesh://rubber__mat_rubber.mtmesh",
+      "obj": "rubber__mat_rubber.obj",
+      "sha256": "22ff7fc2853e5b75e16f534c8e7790beabaf9c2cd3adaeadde688305bf92de5f",
+      "triangles": 24,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          -0.13,
+          0.3,
+          0.08
+        ],
+        "min": [
+          -0.2,
+          0.12,
+          -0.1
+        ]
+      },
+      "group": "yellow",
+      "id": "yellow__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "materials": [
+        "mat_paint_yellow"
+      ],
+      "mesh_ref": "mesh://yellow__mat_paint_yellow.mtmesh",
+      "obj": "yellow__mat_paint_yellow.obj",
+      "sha256": "f4856b6d674df2efb06ba3fca50402cf7d1eb806630b2bd8f4a3c64d42e3b73b",
+      "triangles": 12,
+      "vertex_count": 24
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_robot_mp9s.blend",
+    "format": ".blend",
+    "sha256": "3c4580a2e9431f7f2aa957e9ab9d1cb45b174d362f3c0459f7422473c72227b5"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

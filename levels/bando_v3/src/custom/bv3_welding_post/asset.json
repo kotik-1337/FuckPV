@@ -1,0 +1,184 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_welding_post",
+  "title": "Arc welding post with screen and transformer",
+  "display_name": "Arc welding post with screen and transformer",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; table at -X, transformer cart at +X, screen -Z"
+  },
+  "tris": 336,
+  "part_count": 6,
+  "parts": [
+    "metal",
+    "dark",
+    "green",
+    "rust",
+    "rubber",
+    "yellow"
+  ],
+  "part_info": [
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 120,
+      "collider_hint": false
+    },
+    {
+      "group": "green",
+      "part_id": "green__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "rust",
+      "part_id": "rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "rubber",
+      "part_id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "material_key": "mat_rubber",
+      "triangles": 120,
+      "collider_hint": false
+    },
+    {
+      "group": "yellow",
+      "part_id": "yellow__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "material_key": "mat_paint_yellow",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_yellow": {
+      "hex": "#b9a45a",
+      "rgb": [
+        0.48515,
+        0.371238,
+        0.102242
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.115,
+    -0.005,
+    -0.47
+  ],
+  "aabb_max": [
+    1.03,
+    1.9,
+    0.5388
+  ],
+  "colliders": [
+    {
+      "center": [
+        -0.5,
+        0.55,
+        0.0
+      ],
+      "half_extents": [
+        0.62,
+        0.55,
+        0.42
+      ],
+      "note": "welding table"
+    },
+    {
+      "center": [
+        0.66,
+        0.45,
+        0.0
+      ],
+      "half_extents": [
+        0.36,
+        0.45,
+        0.36
+      ],
+      "note": "welding transformer cart"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.1,
+      1.86,
+      0.9
+    ]
+  },
+  "notes": "Welding station; 2 box colliders (table + transformer)."
+}

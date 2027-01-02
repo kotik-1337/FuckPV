@@ -1,0 +1,152 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_operator_cabin",
+  "title": "Gallery operator cabin 2.2x1.2x2.4",
+  "display_name": "Gallery operator cabin 2.2x1.2x2.4",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; glazing faces +Z and +X; door on -X side"
+  },
+  "tris": 324,
+  "part_count": 5,
+  "parts": [
+    "panel",
+    "frame",
+    "glass",
+    "trim",
+    "desk"
+  ],
+  "part_info": [
+    {
+      "group": "panel",
+      "part_id": "panel__mat_metal_light",
+      "material": "mat_metal_light",
+      "material_key": "mat_metal_light",
+      "triangles": 108,
+      "collider_hint": false
+    },
+    {
+      "group": "frame",
+      "part_id": "frame__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 144,
+      "collider_hint": false
+    },
+    {
+      "group": "glass",
+      "part_id": "glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "trim",
+      "part_id": "trim__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "desk",
+      "part_id": "desk__mat_wood_dark",
+      "material": "mat_wood_dark",
+      "material_key": "mat_wood_dark",
+      "triangles": 24,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_light": {
+      "hex": "#8b9296",
+      "rgb": [
+        0.258183,
+        0.287441,
+        0.304987
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_wood_dark": {
+      "hex": "#4f4335",
+      "rgb": [
+        0.078187,
+        0.056128,
+        0.035601
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.18,
+    0.0,
+    -0.68
+  ],
+  "aabb_max": [
+    1.18,
+    2.42,
+    0.68
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.2,
+        0.0
+      ],
+      "half_extents": [
+        1.14,
+        1.2,
+        0.63
+      ],
+      "note": "operator cabin"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.2,
+      1.2,
+      2.42
+    ]
+  },
+  "notes": "Gallery operator booth; one box collider."
+}

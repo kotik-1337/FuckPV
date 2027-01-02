@@ -1,0 +1,76 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_rack",
+  "title": "Warehouse shelf rack 2.4x0.9x2.5",
+  "display_name": "Warehouse shelf rack 2.4x0.9x2.5",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, width X -1.2..1.2, depth Z -0.45..0.45"
+  },
+  "tris": 120,
+  "part_count": 1,
+  "parts": [
+    "frame"
+  ],
+  "part_info": [
+    {
+      "group": "frame",
+      "part_id": "frame__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 120,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.18,
+    0.0,
+    -0.44
+  ],
+  "aabb_max": [
+    1.18,
+    2.5,
+    0.44
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.25,
+        0.0
+      ],
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "note": "storage rack"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.4,
+      0.9,
+      2.5
+    ]
+  },
+  "notes": "Reusable steel rack; one box collider 2.4x2.5x0.9."
+}

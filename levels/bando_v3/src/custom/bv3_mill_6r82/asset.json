@@ -1,0 +1,114 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_mill_6r82",
+  "title": "Console milling machine 6R82 2.5x2.0x1.95",
+  "display_name": "Console milling machine 6R82 2.5x2.0x1.95",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; column at -Z, table centred; operator side +Z"
+  },
+  "tris": 260,
+  "part_count": 3,
+  "parts": [
+    "paint",
+    "metal",
+    "dark"
+  ],
+  "part_info": [
+    {
+      "group": "paint",
+      "part_id": "paint__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 164,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 48,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.1,
+    0.0,
+    -1.02
+  ],
+  "aabb_max": [
+    1.1,
+    2.02,
+    0.95
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.86,
+        0.0
+      ],
+      "half_extents": [
+        1.12,
+        0.86,
+        0.99
+      ],
+      "note": "mill 6R82 body"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.5,
+      2.0,
+      1.95
+    ]
+  },
+  "notes": "Hero milling machine; one body box collider."
+}

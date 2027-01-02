@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 192,
+    "mode": "none",
+    "output_triangles": 192,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_rubble_heap.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick_soot",
+      "source_name": "mat_brick_soot",
+      "tint": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete_dark",
+      "source_name": "mat_concrete_dark",
+      "tint": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_rubble_heap",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          1.9577,
+          0.315,
+          1.50714
+        ],
+        "min": [
+          -2.007209,
+          0.105,
+          -1.041737
+        ]
+      },
+      "group": "brick",
+      "id": "brick__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "materials": [
+        "mat_brick_soot"
+      ],
+      "mesh_ref": "mesh://brick__mat_brick_soot.mtmesh",
+      "obj": "brick__mat_brick_soot.obj",
+      "sha256": "0d527421d5e6deb1ac6834902f82b02b00525ff06061fbe0778e737accd6c8d4",
+      "triangles": 72,
+      "vertex_count": 164
+    },
+    {
+      "aabb": {
+        "max": [
+          1.901949,
+          1.41,
+          1.47832
+        ],
+        "min": [
+          -1.901949,
+          0.11,
+          -1.47832
+        ]
+      },
+      "group": "concrete",
+      "id": "concrete__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://concrete__mat_concrete.mtmesh",
+      "obj": "concrete__mat_concrete.obj",
+      "sha256": "f3df93c80387aca863f398bc0d5a29cdc738af774d84d3ee30c8020aa7eae73c",
+      "triangles": 24,
+      "vertex_count": 54
+    },
+    {
+      "aabb": {
+        "max": [
+          2.476468,
+          1.616351,
+          1.738942
+        ],
+        "min": [
+          -2.400951,
+          0.3332,
+          -1.378203
+        ]
+      },
+      "group": "dark",
+      "id": "dark__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "materials": [
+        "mat_concrete_dark"
+      ],
+      "mesh_ref": "mesh://dark__mat_concrete_dark.mtmesh",
+      "obj": "dark__mat_concrete_dark.obj",
+      "sha256": "ad88a74a046d1f5e2cd6f02e656a657e232ba4bbbf3925b996c8932adddc3bc7",
+      "triangles": 72,
+      "vertex_count": 186
+    },
+    {
+      "aabb": {
+        "max": [
+          1.892236,
+          1.325,
+          1.976261
+        ],
+        "min": [
+          -1.775376,
+          0.775,
+          -0.285037
+        ]
+      },
+      "group": "slate",
+      "id": "slate__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://slate__mat_roof_rust.mtmesh",
+      "obj": "slate__mat_roof_rust.obj",
+      "sha256": "5edee7d43a11c8ae50f45650c70d68510df6bf950c717f669fae01e1cc0c5453",
+      "triangles": 24,
+      "vertex_count": 64
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_rubble_heap.blend",
+    "format": ".blend",
+    "sha256": "192920f85d5c4ea6cc494a03289a5e277c746e1d8cf922c5b60cd516eaa49738"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}
