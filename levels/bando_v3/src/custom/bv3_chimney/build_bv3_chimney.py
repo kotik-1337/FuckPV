@@ -22,7 +22,7 @@ def build():
     m = C.Model(ASSET_ID, "Brick chimney 45 m (D3.2->2.0), bands, platform, beacon",
                 ["mat_brick", "mat_brick_soot", "mat_concrete",
                  "mat_metal", "mat_rust", "mat_plain_white",
-                 "mat_sign_red", "mat_beacon_red"])
+                 "mat_beacon_red"])
     brick = m.part("shaft_brick", "mat_brick", collider=False)
     soot = m.part("shaft_soot", "mat_brick_soot")
     bands = m.part("shaft_bands", "mat_plain_white")

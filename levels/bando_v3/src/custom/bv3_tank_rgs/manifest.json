@@ -323,7 +323,7 @@
   "source": {
     "file": "bv3_tank_rgs.blend",
     "format": ".blend",
-    "sha256": "5a5212e65aa79c86aea1be2bbcbb6ac4ee60e92fc8d96804d090a00f530e3fec"
+    "sha256": "8f8dfdc71e3afd66fe1fa5d794c54b3e364bcbbb49c8e24549a1197e489eff05"
   },
   "split_materials": true,
   "textures": [],

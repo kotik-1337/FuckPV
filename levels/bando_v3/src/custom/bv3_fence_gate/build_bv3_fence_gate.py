@@ -21,7 +21,7 @@ def build():
                 ["mat_brick", "mat_brick_soot", "mat_concrete",
                  "mat_wood_fence", "mat_wood_grey", "mat_wood_dark",
                  "mat_metal", "mat_rust", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     pillars = m.part("pillars", "mat_brick")
     pillar_caps = m.part("pillar_caps", "mat_concrete")
     gate_wood = m.part("gate_wood", "mat_wood_fence")
@@ -32,7 +32,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # brick pillars 0.6x0.6x6.5 at x=+-3.8, z 0
     for px in (-3.8, 3.8):

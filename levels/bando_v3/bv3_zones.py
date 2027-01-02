@@ -213,11 +213,11 @@ def build_fence(sc: Scene):
     _fence_segment(sc, "z", -210.0, -170.0, 170.0, "fence_w", 0)
     # fence gate models at north (-20,-170) and east (210,-40)
     sc.merge_model("z12", "bv3_fence_gate", (-20.0, 0.0, -170.0), yaw=180.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow",
+                   skip_groups=("signs_white", "signs_yellow",
                                 "sign_panels"), surface="wood", prio=3,
                    prefix="gate_n")
     sc.merge_model("z12", "bv3_fence_gate", (210.0, 0.0, -40.0), yaw=-90.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow",
+                   skip_groups=("signs_white", "signs_yellow",
                                 "sign_panels"), surface="wood", prio=3,
                    prefix="gate_e")
     # atlas plates flush on the fence inner faces above the service gates
@@ -529,7 +529,7 @@ def build_z04(sc: Scene):
 def build_z05(sc: Scene):
     g = sc.g
     sc.merge_model("z05", "bv3_watertower", (-168.0, 0.0, -45.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_yellow", "signs_white"),
+                   skip_groups=("signs_yellow", "signs_white"),
                    surface="metal", prefix="tower")
     sc.merge_model("z05", "bv3_concrete_rings", (-158.0, 0.0, -36.0),
                    yaw=30.0, surface="concrete", prefix="rings")
@@ -566,13 +566,13 @@ def build_z06(sc: Scene):
         open_a = i in (2, 5)
         sc.merge_model("z06", "bv3_garages_open" if open_a else "bv3_garages",
                        (gx, 0.0, 85.9), yaw=180.0,
-                       skip_groups=("signs_red", "signs_white", "signs_yellow",
+                       skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_a_%d" % i)
         open_b = i in (1, 4)
         sc.merge_model("z06", "bv3_garages_open" if open_b else "bv3_garages",
                        (gx, 0.0, 73.7), yaw=0.0,
-                       skip_groups=("signs_red", "signs_white", "signs_yellow",
+                       skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_b_%d" % i)
     sc.merge_model("z06", "bv3_toilet", (-170.5, 0.0, 58.0), yaw=0.0,
@@ -617,7 +617,7 @@ def build_z07(sc: Scene):
     g = sc.g
     # T-017: entrance_canopies kept visible so the porch/canopy colliders
     # match real geometry (they were skipped while still carrying colliders).
-    p5_skip = ("signs_white", "signs_red", "signs_yellow",
+    p5_skip = ("signs_white", "signs_yellow",
                "balcony_rails", "roof_metal",
                "sign_panels", "doors", "panel_seams")
     for tag, pos, yw in (("a", (-185.0, 0.0, 112.0), 0.0),

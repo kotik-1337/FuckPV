@@ -33,7 +33,7 @@ def build():
                 ["mat_brick", "mat_brick_soot", "mat_brick_light",
                  "mat_concrete", "mat_concrete_dark", "mat_metal",
                  "mat_wood_dark", "mat_dirt", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     walls_b = m.part("walls_soot", "mat_brick_soot")
     walls_c = m.part("walls_light", "mat_brick_light")
@@ -45,7 +45,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # ---- west wall x=-15, three segments
     seg_x(m, walls, -15.0, -10.0, -3.0, 7.2, [(-8.2, -5.8, 1.8, 4.0)])

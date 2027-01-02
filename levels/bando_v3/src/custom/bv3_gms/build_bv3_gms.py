@@ -19,8 +19,7 @@ def build():
     m = C.Model(ASSET_ID, "Fuel depot pump house 6x4x3 with pipes and fire-safety signs",
                 ["mat_brick", "mat_concrete", "mat_concrete_dark",
                  "mat_roof_rust", "mat_metal", "mat_rust", "mat_paint_yellow",
-                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_red"])
+                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     roof = m.part("roof", "mat_roof_rust")
@@ -30,7 +29,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     holes = [(0.5, 2.5, 0.0, 2.1)]  # door 2.0x2.1 on south (+Z), not centered
     m.wall_x(walls, X0, Z0, Z1, 0.0, H, WT)

@@ -22,8 +22,7 @@ def build():
     m = C.Model(ASSET_ID, "Open garage box module 3.6x6.2x2.7 (fly-in interior)",
                 ["mat_brick", "mat_concrete_dark", "mat_concrete",
                  "mat_roof_rust", "mat_corr_rust", "mat_metal",
-                 "mat_wood_dark", "mat_sign_dark", "mat_sign_yellow",
-                 "mat_sign_red"])
+                 "mat_wood_dark", "mat_sign_dark", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     floor = m.part("floor", "mat_concrete")
@@ -33,7 +32,6 @@ def build():
     shelf = m.part("shelf", "mat_wood_dark")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     hx, hz = W * 0.5, D * 0.5
     gate_holes = [(-1.55, 1.55, 0.0, 2.2)]

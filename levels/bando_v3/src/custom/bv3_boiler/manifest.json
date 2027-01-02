@@ -657,7 +657,7 @@
   "source": {
     "file": "bv3_boiler.blend",
     "format": ".blend",
-    "sha256": "54d13d593eb136dc3d7c075e3d47bc0c5451b7924c2e21f7053a1cfde260071b"
+    "sha256": "c1275f0a8dc17ff4748bfac64b0bffd8c76ad294657b3b6cb72849c6e86aba53"
   },
   "split_materials": true,
   "textures": [],

@@ -28,7 +28,7 @@ def build():
                  "mat_concrete_dark", "mat_metal", "mat_metal_dark",
                  "mat_rust", "mat_roof_rust", "mat_glass_dark",
                  "mat_paint_green", "mat_sign_dark", "mat_sign_white",
-                 "mat_sign_yellow", "mat_sign_red", "mat_sign_white_lit"])
+                 "mat_sign_yellow", "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick")
     soot = m.part("soot", "mat_brick_soot")
     floor = m.part("floor", "mat_concrete_dark")
@@ -46,7 +46,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # floor reaches the outer wall faces to cover the ground-partition hole

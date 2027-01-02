@@ -181,16 +181,6 @@
       "variant": "prop",
       "emissive": 0.0
     },
-    "mat_sign_red": {
-      "hex": "#96342b",
-      "rgb": [
-        0.304987,
-        0.03434,
-        0.024158
-      ],
-      "variant": "prop",
-      "emissive": 0.0
-    },
     "mat_sign_white": {
       "hex": "#d8d4c4",
       "rgb": [

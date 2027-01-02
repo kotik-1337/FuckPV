@@ -543,7 +543,7 @@
   "source": {
     "file": "bv3_watertower.blend",
     "format": ".blend",
-    "sha256": "16fd423faef237256cc3a4e762ada766673fe2d14e7feddbb0bb1da7426bafef"
+    "sha256": "f11b385d81ed3c07dfef391e966367fc69733b7a1da0a276a94b7c3b567fcbdd"
   },
   "split_materials": true,
   "textures": [],

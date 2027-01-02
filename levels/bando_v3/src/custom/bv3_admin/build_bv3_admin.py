@@ -52,7 +52,7 @@ def build():
                  "mat_concrete_dark", "mat_concrete_light", "mat_roof_rust",
                  "mat_glass_dark", "mat_metal", "mat_rust",
                  "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_red", "mat_sign_white_lit"])
+                 "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick_light")
     seams = m.part("panel_seams", "mat_concrete_dark")
     plinth = m.part("plinth", "mat_brick")
@@ -73,7 +73,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # ---- outer walls full height with west/east corridor doors and entrance

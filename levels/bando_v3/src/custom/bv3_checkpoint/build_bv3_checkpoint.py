@@ -28,7 +28,7 @@ def build():
                  "mat_concrete_light", "mat_roof_rust", "mat_glass_dark",
                  "mat_metal", "mat_rust", "mat_paint_red", "mat_paint_white",
                  "mat_paint_green", "mat_sign_dark", "mat_sign_white",
-                 "mat_sign_yellow", "mat_sign_red", "mat_sign_white_lit"])
+                 "mat_sign_yellow", "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick_light")
     plinth = m.part("plinth", "mat_concrete_dark")
     roof = m.part("roof", "mat_roof_rust")
@@ -43,7 +43,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # walls with side door on west (x=-4.5) 0.9x2.1

@@ -635,7 +635,7 @@
   "source": {
     "file": "bv3_checkpoint.blend",
     "format": ".blend",
-    "sha256": "91b118f7bdb91e1ee34658b4c35a5856f31fe919f857353ae72bd4a8ddf6ad55"
+    "sha256": "608c6fab252b7053caa6f14a000fa61b74a7424acf160e797f6adb98326252db"
   },
   "split_materials": true,
   "textures": [],

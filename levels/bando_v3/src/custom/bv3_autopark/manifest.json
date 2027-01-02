@@ -479,7 +479,7 @@
   "source": {
     "file": "bv3_autopark.blend",
     "format": ".blend",
-    "sha256": "58ab886ed6056063c576691383fc2469b9cae58dfb4c59456158cfc72a5f380b"
+    "sha256": "1fc79d05208906a17530bc14355906ebbb60a442cb469a5d85c2bc5bd8ee9ff4"
   },
   "split_materials": true,
   "textures": [],

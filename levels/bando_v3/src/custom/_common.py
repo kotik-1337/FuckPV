@@ -99,7 +99,6 @@ _MAT_DEFS = {
     # signs; red is a muted accent #96342b only, never a full red plate).
     "mat_sign_white": ("#d8d4c4", "prop", 0.0, 1.0),
     "mat_sign_yellow": ("#c9a646", "prop", 0.0, 1.0),
-    "mat_sign_red": ("#96342b", "prop", 0.0, 1.0),
     "mat_sign_white_lit": ("#d8d4c4", "prop", 0.0, 1.0),
     "mat_sign_yellow_lit": ("#c9a646", "prop", 0.0, 1.0),
     "mat_sign_dark": ("#2e3536", "prop", 0.0, 1.0),

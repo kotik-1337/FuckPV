@@ -228,7 +228,7 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "6585dcc3106eeffba06b09763ac5573b45022d293d1d73c65ce0a1af8fe55c12",
+      "sha256": "3918d500066f924ad74f6956ed68bec055ff328b74e5037718dca4c5a7bf685f",
       "triangles": 928,
       "vertex_count": 2040
     },
@@ -337,7 +337,7 @@
   "source": {
     "file": "bv3_chimney.blend",
     "format": ".blend",
-    "sha256": "31d2c94c02c7410b871de28da2c90025064a12c8c5302dc52b29de3b35587a39"
+    "sha256": "35bfd9057e3e1434cd9cc89d8eecac637d4c9531c27f0db5e0a293e9af43d652"
   },
   "split_materials": true,
   "textures": [],

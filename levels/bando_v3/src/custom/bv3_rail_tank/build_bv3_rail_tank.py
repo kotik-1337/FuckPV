@@ -20,7 +20,7 @@ def build():
     m = C.Model(ASSET_ID, "Railway tank car 12x2.8x3.2 (60 m3) on bogies",
                 ["mat_metal", "mat_metal_dark", "mat_rust", "mat_roof_rust",
                  "mat_metal_light", "mat_rubber", "mat_sign_dark",
-                 "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_yellow"])
     tank = m.part("tank_body", "mat_roof_rust")
     tank_bands = m.part("tank_bands", "mat_metal")
     frame = m.part("frame", "mat_metal_dark")
@@ -30,7 +30,6 @@ def build():
     ladder = m.part("ladder_handrails", "mat_metal")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # tank: D2.8 (r=1.4) x 10.4 along X at y=1.75
     ty, tr, tx = 1.75, 1.4, 5.2

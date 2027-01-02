@@ -17,7 +17,7 @@ from bv3_zones import (sign_at, puddle, crack_decal, ground_decal)
 def build_z08(sc: Scene):
     g = sc.g
     sc.merge_model("z08", "bv3_ruins", (150.0, 0.0, 105.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow"),
+                   skip_groups=("signs_white", "signs_yellow"),
                    surface="brick", prefix="ruins")
     # atlas plates on the ruin walls (world footprint x[134.8,165.2] z[94.8,115.2])
     sign_at(sc, 24, 157.5, 2.6, 115.28, 2.4, 1.2, "+z")          # ОПАСНАЯ ЗОНА
@@ -93,14 +93,14 @@ def build_z09(sc: Scene):
                                   (140.0, -60.0), (152.0, -60.0))):
         sc.custom_prop("tank_%d" % i, "bv3_tank_rgs", (tx, 0.0, tz),
                        yaw=90.0,
-                       skip_groups=("signs_red", "signs_yellow", "sign_panels"),
+                       skip_groups=("signs_yellow", "sign_panels"),
                        surface="metal", prio=2)
     sc.merge_model("z09", "bv3_rail_tank", (176.0, 0.0, -60.0), yaw=90.0,
                    surface="metal", prefix="railtank")
     sc.merge_model("z09", "bv3_gms", (182.0, 0.0, -36.0), yaw=0.0,
                    surface="brick", prefix="gms")
     sc.merge_model("z09", "bv3_guard_booth", (202.0, 0.0, -34.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white"),
+                   skip_groups=("signs_white",),
                    surface="wood", prefix="guard")
     # rail track (rails + sleepers) along z at x=176
     for sx in (-0.72, 0.72):
@@ -376,7 +376,7 @@ def build_z11(sc: Scene):
 def build_z12(sc: Scene):
     from bv3_art import steppe_height
     g = sc.g
-    tower_skip = ("signs_red", "sign_panels")
+    tower_skip = ("sign_panels",)
     for i, (tx, tz, yw) in enumerate(((-200.0, 160.0, 0.0),
                                       (200.0, 160.0, 90.0),
                                       (200.0, -160.0, 180.0),

@@ -29,7 +29,7 @@ def build():
                 ["mat_concrete", "mat_concrete_light", "mat_concrete_dark",
                  "mat_brick", "mat_glass_dark", "mat_metal", "mat_rust",
                  "mat_roof_rust", "mat_wood_dark", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     body = m.part("body", "mat_concrete", collider=False)
     seams = m.part("panel_seams", "mat_concrete_dark")
     plinth = m.part("plinth", "mat_concrete_dark")
@@ -44,7 +44,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # main volume
     m.box_bounds(body, X0, X1, PLINTH, ROOF_Y, Z0, Z1)

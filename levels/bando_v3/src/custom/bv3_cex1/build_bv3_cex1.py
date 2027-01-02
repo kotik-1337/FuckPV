@@ -61,8 +61,7 @@ def build():
         "mat_metal_dark", "mat_glass_dark", "mat_corr_rust", "mat_rust",
         "mat_paint_yellow", "mat_paint_green", "mat_wood_dark",
         "mat_cold_lamp", "mat_sodium_lamp", "mat_sign_dark",
-        "mat_sign_white", "mat_sign_yellow", "mat_sign_red",
-        "mat_sign_white_lit",
+        "mat_sign_white", "mat_sign_yellow",         "mat_sign_white_lit",
     ]
     m = C.Model(ASSET_ID, "Main production hall CEX No.1 120x72x24 with interior",
                 names)
@@ -100,7 +99,6 @@ def build():
     sign_panels = m.part("sign_panels", "mat_sign_dark")
     sign_white = m.part("signs_white", "mat_sign_white")
     sign_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    sign_red = m.part("signs_red", "mat_sign_red")
     sign_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # ------------------------------------------------------------------ floor
