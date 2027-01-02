@@ -90,6 +90,14 @@ void app_web_audio_fill_telemetry(const cp_state *st, as_telemetry *out);
 int app_web_audio_impact_event(const cp_state *st, uint32_t prev_contact, int was_crashed,
                                as_impact *out);
 
+/* T-006: событие Bluejay ESC (cp_esc_event_kind) -> тип события audio_synth.
+ * 1 — есть звуковое событие (type_out), 0 — не озвучивается (SAVE_SETTINGS/NONE). */
+int app_web_audio_map_esc_event(uint8_t kind, uint8_t tone_id, uint32_t *type_out);
+
+/* T-006: применить реальную мелодию/startup_beep из настроек ESC к desc. */
+void app_web_audio_apply_esc_config(as_drone_desc *d, const uint8_t *melody,
+                                    uint8_t melody_len, int startup_beep);
+
 #ifdef __cplusplus
 }
 #endif

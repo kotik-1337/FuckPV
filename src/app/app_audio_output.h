@@ -101,11 +101,27 @@ typedef struct app_audio_output {
     int pending_startup;
     int pending_respawn;
 
+    /* T-006: реальные источники писков (BF beeper + ESC Bluejay). */
+    int         beeper_on;
+    uint32_t    beeper_on_time_us;
+    uint16_t    beeper_freq_hz;
+    int         esc_dedup_valid;
+    mt_tick_t   esc_dedup_tick;
+    uint8_t     esc_dedup_kind;
+    uint8_t     esc_dedup_tone;
+    uint8_t     esc_melody[128];
+    uint8_t     esc_melody_len;
+    uint8_t     esc_melody_set;
+    uint8_t     esc_startup_beep;
+    uint8_t     esc_cfg_known;
+
     /* Счётчики для сводки/e2e. */
     uint32_t stat_telemetry;
-    uint32_t stat_events[6]; /* по индексу AS_EVENT_* (1..5) */
+    uint32_t stat_events[16]; /* по индексу AS_EVENT_* (1..12) */
     uint32_t stat_impacts;
     uint32_t stat_beepers;
+    uint32_t stat_esc_events;
+    uint32_t stat_esc_save_events;
     uint32_t stat_settings_applied;
     uint32_t stat_desc_updates;
     uint32_t stat_mutes;
@@ -155,10 +171,22 @@ void app_audio_output_apply_settings(app_audio_output *ao, const ui_audio_settin
 void app_audio_output_mark_flight_start(app_audio_output *ao);
 /* Быстрый рестарт (R/restart): сброс фаз + RESPAWN + STARTUP. */
 void app_audio_output_restart(app_audio_output *ao);
-/* Тик симуляции (8 кГц): телеметрия as_push_telemetry + фронты ARM/DISARM,
- * CRASHED/RESPAWNED (impact/event), failsafe/bat_cutoff beeper. */
+/* Тик симуляции (8 кГц): телеметрия as_push_telemetry + CRASHED/RESPAWNED
+ * (impact/event). ARM/DISARM/BEACON/STARTUP идут только реальными событиями
+ * BF/ESC (push_esc_event / push_beeper_edge), синтетических дублей нет. */
 void app_audio_output_push_tick(app_audio_output *ao, const cp_state *st, mt_tick_t tick,
                                 int armed, uint32_t fc_status_flags, float crash_energy_j);
+/* T-006: мелодия/настройка startup-BEEP из settings_esc.json (блоб Bluejay). */
+void app_audio_output_set_esc_config(app_audio_output *ao, const uint8_t *melody,
+                                     uint8_t melody_len, int startup_beep);
+/* T-006: реальное событие ESC Bluejay (cp_esc_event): startup/arm/disarm/beacon/
+ * beep 1..5/signal_lost/motor_stalled; SAVE_SETTINGS не озвучивается. */
+void app_audio_output_push_esc_event(app_audio_output *ao, mt_tick_t tick, uint8_t kind,
+                                     uint8_t tone_id, float freq_hz, float duration_ms,
+                                     uint8_t strength);
+/* T-006: фронт BF-бипера (fc_sitl_beeper_event): on/off pairing -> as_trigger_beeper. */
+void app_audio_output_push_beeper_edge(app_audio_output *ao, mt_tick_t tick, uint32_t time_us,
+                                       int on, uint16_t freq_hz, const char *reason);
 /* Состояние кадра: mute (menu/pause/focus/disabled), пауза/возобновление
  * устройства, отложенные события при активном полёте. */
 void app_audio_output_update_state(app_audio_output *ao, int in_menu, int focus_lost,

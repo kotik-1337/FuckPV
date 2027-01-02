@@ -5,8 +5,15 @@
  * as_shutdown, as_push_telemetry, as_render сохранены. as_config/as_stats расширены
  * полями из api_contracts.md Agent 01 (§13) и добавленными в конец.
  *
- * Версия заголовка: AS_API_VERSION 0x0130 (v1.3, T-266, ADR-050) — append-only
- * расширения поверх v1.2 (T-261, ADR-049):
+ * Версия заголовка: AS_API_VERSION 0x0140 (v1.4, T-006-esc_simulation_bluejay) —
+ * append-only расширения поверх v1.3 (T-266, ADR-050): новые типы as_event.type
+ * AS_EVENT_BEEP_1..5, AS_EVENT_SIGNAL_LOST, AS_EVENT_MOTOR_STALLED (значения
+ * 1..5 и размеры/валидация структур не изменены).
+ *   - v1.3: независимый от профиля качества пользовательский per-layer oversampling;
+ *   - v1.2: as_drone_desc.prop_gain (0 => 1.0, 0..10) и beep_source;
+ *   - v1.1: as_telemetry.thrust_n[4]/v_ax_m_s[4], as_drone_desc (melody[128] и др.),
+ *     as_event + as_push_event, as_config.flags, as_stats dropped_events/events_processed;
+ * Детали v1.1..v1.3 (T-254/T-261/T-266, ADR-049/050):
  *   - v1.1: as_telemetry.thrust_n[4]/v_ax_m_s[4] (96 -> 128 байт); as_drone_desc
  *     (prop_pitch_m, beep_firmware, beep_strength, startup_beep_enable,
  *     beacon_enable, beacon_delay_s, melody[128]; 208 -> 348 байт); as_event +
@@ -58,7 +65,7 @@ extern "C" {
 /* ------------------------------------------------------------------------- */
 /* Константы                                                                  */
 /* ------------------------------------------------------------------------- */
-#define AS_API_VERSION          0x0130u /* v1.3: append-only OS-setting T-266 (ADR-050) */
+#define AS_API_VERSION          0x0140u /* v1.4: append-only ESC event types T-006 */
 #define AS_SAMPLE_RATE_DEFAULT  48000u
 #define AS_BLOCK_FRAMES_DEFAULT 256u   /* 5.33 мс; допустимо 256..512 (512 = 10.67 мс) */
 #define AS_MOTORS               4u
@@ -118,6 +125,16 @@ typedef enum {
 #define AS_EVENT_DISARM  3u /* disarm: короткие писки disarm */
 #define AS_EVENT_BEACON  4u /* маяк (по событию/таймеру тиков) */
 #define AS_EVENT_RESPAWN 5u /* респавн: сброс фаз и fade-in без клика */
+/* v1.4 (T-006-esc_simulation_bluejay, append-only): реальные события ESC Bluejay.
+ * Старые значения 1..5 не изменены; as_event/struct_size прежние. */
+#define AS_EVENT_BEEP_1       6u  /* CMD_BEEP1 (DShot 1): тон f1 Bluejay/BLHeli_S */
+#define AS_EVENT_BEEP_2       7u  /* CMD_BEEP2: тон f2 */
+#define AS_EVENT_BEEP_3       8u  /* CMD_BEEP3: тон f3 */
+#define AS_EVENT_BEEP_4       9u  /* CMD_BEEP4: тон f4 */
+#define AS_EVENT_BEEP_5       10u /* CMD_BEEP5: тон f5 */
+#define AS_EVENT_SIGNAL_LOST  11u /* потеря DShot-сигнала: f1,f2,f3 */
+#define AS_EVENT_MOTOR_STALLED 12u /* мотор заглох: f3,f2,f1 */
+#define AS_EVENT_TYPE_LAST    12u /* последний допустимый as_event.type */
 
 /* as_mic_config.source */
 #define AS_MIC_SOURCE_POST_LIMITER 0u /* после мастера/лимитера (то, что слышно) */

@@ -3,6 +3,7 @@
  */
 #include "app_web_audio.h"
 #include "audio_internal.h" /* T-262: profile_cur/os_factor_cur */
+#include "cp_world_esc.h"
 #include "mt_api/audio_synth.h"
 #include "mt_api/core_math.h"
 #include "mt_web.h"
@@ -544,6 +545,55 @@ static void test_gate_telemetry_impact(void) {
           "impact: crash без фронта -> 0");
 }
 
+static void test_esc_events_and_melody(void) {
+    cp_desc drone;
+    ui_audio_settings ua;
+    as_drone_desc d;
+    uint32_t type = 0u;
+    static const uint8_t mel[8] = {0x00u, 0x00u, 0x00u, 0x01u, 0x10u, 0x02u, 0x00u, 0x00u};
+    check(app_web_audio_map_esc_event(CP_ESC_EV_BEEP, 1u, &type) == 1 &&
+              type == AS_EVENT_BEEP_1,
+          "esc: BEEP1 -> AS_EVENT_BEEP_1");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_BEEP, 5u, &type) == 1 &&
+              type == AS_EVENT_BEEP_5,
+          "esc: BEEP5 -> AS_EVENT_BEEP_5");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_BEEP, 6u, &type) == 0,
+          "esc: BEEP tone out of range ignored");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_STARTUP_MELODY, 0u, &type) == 1 &&
+              type == AS_EVENT_STARTUP,
+          "esc: STARTUP_MELODY -> AS_EVENT_STARTUP");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_F1_SHORT, 1u, &type) == 1 &&
+              type == AS_EVENT_DISARM,
+          "esc: F1_SHORT -> AS_EVENT_DISARM");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_F2_SHORT, 2u, &type) == 1 &&
+              type == AS_EVENT_ARM,
+          "esc: F2_SHORT -> AS_EVENT_ARM");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_BEACON, 4u, &type) == 1 &&
+              type == AS_EVENT_BEACON,
+          "esc: BEACON -> AS_EVENT_BEACON");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_SIGNAL_LOST, 0u, &type) == 1 &&
+              type == AS_EVENT_SIGNAL_LOST,
+          "esc: SIGNAL_LOST -> AS_EVENT_SIGNAL_LOST");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_MOTOR_STALLED, 0u, &type) == 1 &&
+              type == AS_EVENT_MOTOR_STALLED,
+          "esc: MOTOR_STALLED -> AS_EVENT_MOTOR_STALLED");
+    check(app_web_audio_map_esc_event(CP_ESC_EV_SAVE_SETTINGS, 2u, &type) == 0,
+          "esc: SAVE_SETTINGS is not audio");
+
+    make_web_drone(&drone);
+    ui_audio_defaults(&ua);
+    check(app_web_audio_build_desc(&drone, &ua, &d, NULL) == 1, "melody: desc build");
+    app_web_audio_apply_esc_config(&d, mel, (uint8_t)sizeof(mel), 1);
+    check(memcmp(d.melody, mel, sizeof(mel)) == 0 && d.startup_beep_enable == 1u,
+          "melody: real ESC blob copied, startup stays enabled");
+    app_web_audio_apply_esc_config(&d, mel, (uint8_t)sizeof(mel), 0);
+    check(d.startup_beep_enable == 0u, "melody: startup_beep=0 disables startup");
+    check(app_web_audio_build_desc(&drone, &ua, &d, NULL) == 1, "melody: rebuild default");
+    app_web_audio_apply_esc_config(&d, NULL, 0u, 1);
+    for (uint32_t i = 0u; i < AS_BEEP_MELODY_BYTES; ++i)
+        check(d.melody[i] == 0u, "melody: NULL keeps default (zero) blob");
+}
+
 int main(void) {
     test_info_contract();
     test_mix_mapping();
@@ -551,6 +601,7 @@ int main(void) {
     test_live_settings_core();
     test_desc_and_validate();
     test_gate_telemetry_impact();
+    test_esc_events_and_melody();
     if (g_fails) {
         printf("test_web_audio: FAILED checks=%d fails=%d\n", g_checks, g_fails);
         return 1;

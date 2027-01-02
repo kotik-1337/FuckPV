@@ -293,6 +293,27 @@ static void as_ev_build_bluejay_startup(as_state* s, const uint8_t* melody, int*
     as_ev_add_seg(s, count, 0.0f, 150.0f);
 }
 
+/* T-006: тоны f1..f5 Bluejay (Fx.asm/формула RESEARCH-16 §5.4) и BLHeli_S. */
+static void as_ev_tone_id(float fw, uint32_t tone_id, float* freq, float* dur) {
+    static const float bj_f[5] = {492.4f, 661.5f, 746.8f, 983.0f, 1118.9f};
+    static const float bj_d[5] = {107.6f, 116.4f, 123.2f, 142.4f, 156.4f};
+    static const float bs_f[5] = {835.6f, 972.0f, 1107.5f, 1220.9f, 1220.9f};
+    static const float bs_d[5] = {143.6f, 144.0f, 162.5f, 163.8f, 163.8f};
+    if (tone_id < 1u) tone_id = 1u;
+    if (tone_id > 5u) tone_id = 5u;
+    uint32_t idx = tone_id - 1u;
+    if (fw == AS_BEEP_FIRMWARE_BLHELI_S) {
+        *freq = bs_f[idx];
+        *dur = bs_d[idx];
+    } else if (fw == AS_BEEP_FIRMWARE_NONE) {
+        *freq = 0.0f;
+        *dur = 0.0f;
+    } else {
+        *freq = bj_f[idx];
+        *dur = bj_d[idx];
+    }
+}
+
 static void as_ev_short_tone(float fw, uint32_t type, float* freq, float* dur) {
     int blue = (fw == AS_BEEP_FIRMWARE_BLUEJAY || fw == AS_BEEP_FIRMWARE_CUSTOM);
     if (type == AS_EVENT_ARM) {
@@ -638,16 +659,13 @@ void as__voice_trigger_event(as_state* s, uint32_t type, float strength) {
     } else if (type == AS_EVENT_DISARM) {
         s->disarmed = 1;
         s->arm_target = 0.0f;
-        if (d->beacon_enable != 0u && d->beacon_delay_s > 0.0f && fw != AS_BEEP_FIRMWARE_NONE) {
-            float ds = mt_clampf(d->beacon_delay_s, 0.0f, 86400.0f);
-            float samples = ds * (float)AS_FS;
-            s->beacon_timer_left = (samples >= 4.0e9f) ? 0xFFFFFFFFu : (uint32_t)(samples + 0.5f);
-            if (s->beacon_timer_left == 0u) s->beacon_timer_left = 1u;
-        } else {
-            s->beacon_timer_left = 0u;
-        }
+        s->beacon_timer_left = 0u; /* T-006: маяк — только реальное событие ESC */
     } else if (type == AS_EVENT_BEACON) {
         if (d->beacon_enable == 0u) return;
+    } else if (type >= AS_EVENT_BEEP_1 && type <= AS_EVENT_BEEP_5) {
+        /* CMD_BEEP1..5: тон f1..f5 без изменения состояния arming. */
+    } else if (type == AS_EVENT_SIGNAL_LOST || type == AS_EVENT_MOTOR_STALLED) {
+        /* Реальные последовательности потери сигнала/застревания. */
     } else {
         return;
     }
@@ -671,6 +689,21 @@ void as__voice_trigger_event(as_state* s, uint32_t type, float strength) {
             as_ev_build_bluejay_startup(s, d->melody, &count);
         } else {
             as_ev_add_seg(s, &count, 700.0f, 100.0f);
+        }
+    } else if (type >= AS_EVENT_BEEP_1 && type <= AS_EVENT_BEEP_5) {
+        float freq = 0.0f, dur = 0.0f;
+        as_ev_tone_id(fw, type - AS_EVENT_BEEP_1 + 1u, &freq, &dur);
+        as_ev_add_seg(s, &count, freq, dur);
+        s->ev_is_beacon = 1;
+    } else if (type == AS_EVENT_SIGNAL_LOST || type == AS_EVENT_MOTOR_STALLED) {
+        static const uint32_t seq_sig[3] = {1u, 2u, 3u};
+        static const uint32_t seq_stall[3] = {3u, 2u, 1u};
+        const uint32_t* seq = (type == AS_EVENT_SIGNAL_LOST) ? seq_sig : seq_stall;
+        for (int k = 0; k < 3; k++) {
+            float freq = 0.0f, dur = 0.0f;
+            as_ev_tone_id(fw, seq[k], &freq, &dur);
+            as_ev_add_seg(s, &count, freq, dur);
+            if (k < 2) as_ev_add_seg(s, &count, 0.0f, 30.0f);
         }
     } else {
         float freq = 0.0f, dur = 0.0f;
@@ -741,17 +774,9 @@ void as__voice_update_block(as_state* s, uint32_t frames) {
     }
     if ((s->flags & AS_FLAG_DISABLE_BEEP) != 0u) s->beep_active = 0;
 
-    /* Авто-маяк: отсчёт по базовым сэмплам 48 кГц (без wall-clock) после disarm. */
-    if (s->disarmed != 0 && d->beacon_enable != 0u && d->beep_firmware != AS_BEEP_FIRMWARE_NONE &&
-        s->beacon_timer_left > 0u) {
-        if (s->beacon_timer_left > frames) {
-            s->beacon_timer_left -= frames;
-        } else {
-            s->beacon_timer_left = 0u;
-            as__voice_trigger_event(s, AS_EVENT_BEACON, 1.0f);
-            s->beacon_timer_left = AS_BEACON_REPEAT_S * AS_FS;
-        }
-    }
+    /* T-006: внутренний авто-маяк удалён — BEACON приходит реальным событием ESC
+     * (CP_ESC_EV_BEACON от FSM Bluejay). Поле beacon_timer_left сохранено для
+     * совместимости сброса состояния и всегда 0. */
 
     /* T-261: disarm-гейт непрерывных слоёв (плавное затухание к тишине). */
     {
