@@ -451,7 +451,7 @@ static void test_equiv_5(const cp_desc* jd) {
                  sizeof(dd.powertrain.battery.ocv_v)) == 0, "eq battery OCV");
     CHECK(memcmp(jd->powertrain.arm_pos_m, jd->body.arm_pos_m,
                  sizeof(jd->body.arm_pos_m)) == 0, "5F pt arm_pos == body arm_pos");
-    /* ADR-001-frames-fix: default desc and legacy 5in preset have zero duct fields. */
+    /* ADR-051: default desc and legacy 5in preset have zero duct fields. */
     CHECK(dd.body.duct_thrust_gain == 0.0f && dd.body.duct_ref_speed_m_s == 0.0f &&
           dd.body.duct_drag_area_m2[0] == 0.0f && dd.body.duct_drag_area_m2[1] == 0.0f &&
           dd.body.duct_drag_area_m2[2] == 0.0f && dd.body.duct_momentum_drag_k == 0.0f,
@@ -700,7 +700,7 @@ static void test_all_presets(void) {
             CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK,
                   "6 presets: cp_validate MT_OK");
             if (i == 0) {
-                /* 3" cinewhoop: duct/prop-guard model per ADR-001-frames-fix. */
+                /* 3" cinewhoop: duct/prop-guard model per ADR-051. */
                 CHECK(d.body.duct_thrust_gain > 0.0f && d.body.duct_thrust_gain <= 0.10f,
                       "3in: duct_thrust_gain in (0, 0.10]");
                 CHECK(d.body.duct_ref_speed_m_s > 0.0f,
@@ -714,7 +714,7 @@ static void test_all_presets(void) {
                       "3in: duct_momentum_drag_k in [0.4, 0.8]");
             } else if (i == 5) {
                 /* T-007-frames-fix: 75 мм tinywhoop — защиты пропеллеров
-                 * обязательны (ФГДР), модель через duct_* (ADR-001-frames-fix). */
+                 * обязательны (ФГДР), модель через duct_* (ADR-051). */
                 CHECK(d.body.duct_thrust_gain >= 0.05f && d.body.duct_thrust_gain <= 0.15f,
                       "75mm: duct_thrust_gain in [0.05, 0.15]");
                 CHECK(d.body.duct_ref_speed_m_s > 0.0f, "75mm: duct_ref_speed_m_s > 0");
@@ -901,7 +901,7 @@ static void test_tinywhoop_meta(void) {
     CHECK_NEAR(lim.bat_burst_window_s, 2.0, 1e-5, "75mm: battery burst window 2 s");
 }
 
-/* ---------------- ADR-001-frames-fix: duct_* preset keys ---------------- */
+/* ---------------- ADR-051: duct_* preset keys ---------------- */
 
 static void test_duct_presets(const char* text) {
     /* Пресет с новыми необязательными ключами body.duct_* мапится в cb_desc. */

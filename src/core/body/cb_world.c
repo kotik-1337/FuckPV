@@ -147,7 +147,7 @@ mt_status cb_validate(const cb_desc* desc, char* err, size_t err_cap) {
         desc->ground_h_min_frac > 5.0f)
         return cb_err(err, err_cap, "ground_h_min_frac out of range");
 
-    /* ADR-001-frames-fix §3: duct / prop-guard model parameters. */
+    /* ADR-051 §3: duct / prop-guard model parameters. */
     if (!fin(desc->duct_thrust_gain) || desc->duct_thrust_gain < 0.0f ||
         desc->duct_thrust_gain > 0.5f)
         return cb_err(err, err_cap, "duct_thrust_gain out of range [0,0.5]");

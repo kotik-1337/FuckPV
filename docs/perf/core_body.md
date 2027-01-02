@@ -61,7 +61,7 @@ Windows и красным на Linux: `ground_support_test` (ctest #34), `cp_ste
 
 ---
 
-## T-006-frames-fix (2027-01-02): дукт/защиты пропеллеров (ADR-001-frames-fix)
+## T-006-frames-fix (2027-01-02): дукт/защиты пропеллеров (ADR-051)
 
 **Окружение:** Windows x64, clang-cl 23.1.3 + lld-link, preset `windows-headless-nosdl`
 (Release `/O2 -DNDEBUG`), worktree `C:\Temp\fpv-wt-frames-fix-T006`.
@@ -70,7 +70,7 @@ Windows и красным на Linux: `ground_support_test` (ctest #34), `cp_ste
 |---|---|---|---|
 | `cb_step` пустой мир (100 000 тиков, `test_core_body`, 3 прогона) | 0,72–0,87 мкс/тик | ≤25 мкс/тик | PASS |
 
-Добавленные в `cb_aero_step` операции (ADR-001-frames-fix): на мотор — ветка `f_duct`
+Добавленные в `cb_aero_step` операции (ADR-051): на мотор — ветка `f_duct`
 (при `duct_thrust_gain > 0 && duct_ref_speed_m_s > 0`: `fabsf`, деление, 2 умножения,
 вычитание, clamp) и одно умножение `Tcmd * f_duct`; в блоке drag — сложение `drag_area + duct_drag_area`
 по осям и ветка momentum drag (при `duct_momentum_drag_k > 0`: `sqrtf` и 3 умножения).

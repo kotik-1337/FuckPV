@@ -156,7 +156,7 @@ static void test_validate(void) {
     BAD_DESC(dd.contact_baumgarte = 1.5f, "baumgarte big");
     BAD_DESC(dd.contact_iterations = 0, "iterations zero");
     BAD_DESC(dd.auto_respawn = 2, "auto_respawn bad");
-    /* ADR-001-frames-fix §3: duct / prop-guard validation. */
+    /* ADR-051 §3: duct / prop-guard validation. */
     BAD_DESC(dd.duct_thrust_gain = -0.01f, "duct gain negative");
     BAD_DESC(dd.duct_thrust_gain = 0.6f, "duct gain > 0.5");
     BAD_DESC(dd.duct_thrust_gain = MT_NAN, "duct gain NaN");
@@ -196,7 +196,7 @@ static void test_validate(void) {
           "validate duct ref_speed with gain=0 OK");
 }
 
-/* ---------- ADR-001-frames-fix: duct / prop-guard model ---------- */
+/* ---------- ADR-051: duct / prop-guard model ---------- */
 
 typedef struct {
     mt_vec3 F;

@@ -1041,7 +1041,7 @@ static int map_body(mctx* m, const jval* o, cb_desc* b, float* arm_len_out) {
     if (!get_f32(m, o, "k_interference", 1, &b->k_interference)) return 0;
     if (!get_f32(m, o, "propwash_gain", 1, &b->propwash_gain)) return 0;
     if (!get_f32(m, o, "vrs_gain", 1, &b->vrs_gain)) return 0;
-    /* ADR-001-frames-fix: optional duct/prop-guard fields (absent = 0). */
+    /* ADR-051: optional duct/prop-guard fields (absent = 0). */
     if (!get_f32(m, o, "duct_thrust_gain", 0, &b->duct_thrust_gain)) return 0;
     if (!get_f32(m, o, "duct_ref_speed_m_s", 0, &b->duct_ref_speed_m_s)) return 0;
     if (!get_f32_vec(m, o, "duct_drag_area_m2", 0, b->duct_drag_area_m2, 3u)) return 0;

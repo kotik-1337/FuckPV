@@ -34,3 +34,4 @@
 - [ADR-048 — Процедурный звук в MVP v0.1: модель, постобработка, UI и контракт `audio_synth`](ADR-048-procedural-audio-in-mvp.md)
 - [ADR-049 — Раздельные слои моторов/пропеллеров, настройки и подготовка писков к прошивке (`audio_synth` v1.2)](ADR-049-audio-layers-supersaw-firmware-beeps.md)
 - [ADR-050 — Независимая настройка per-layer oversampling (`audio_synth` v1.3, T-266)](ADR-050-audio-oversampling-setting.md)
+- [ADR-051 — Модель защит пропеллеров (duct / prop guard) для core_body](ADR-051-duct-prop-guards.md) (локальный ID ветки `frames-fix` — `ADR-001-frames-fix`, перенумерован при слиянии в `main`, T-269)

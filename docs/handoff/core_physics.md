@@ -93,7 +93,7 @@ NaN/стресс 50k, детерминизм) PASS; `ctest -LE slow -j4` 35/35 P
   классы `x: battery_mass/arm_pos/spin_dir/prop_radius/arm_len/motor_count/spin_dir len/arm_pos row
   len/motor_order/arm_pos degenerate`), `core_physics_unit` 103/0 (`V15`–`V17`, `dt_override`).
 
-**T-006-frames-fix (2027-01-02): ADR-001-frames-fix — модель дукт/защит пропеллеров.**
+**T-006-frames-fix (2027-01-02): ADR-051 — модель дукт/защит пропеллеров.**
 
 - **Версия:** `CP_API_VERSION 0x0110 -> 0x0120` (v1.2): `cp_desc` содержит `cb_desc` с
   append-only полями `duct_thrust_gain`, `duct_ref_speed_m_s`, `duct_drag_area_m2[3]`,
