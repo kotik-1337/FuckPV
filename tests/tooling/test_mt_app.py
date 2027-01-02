@@ -4892,7 +4892,7 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "--width", "640", "--height", "360", "--no-save",
               "--level", str(args.level), "--preset", preset3], d, timeout=120)
     chk.check(r3.returncode == 0, f"T-258 3\" rc={r3.returncode}: {r3.stderr.strip()}")
-    chk.check("AUDIO_DESC prop_dia=0.07620 prop_pitch=0.06350 blades=3 pole_pairs=7" in r3.stdout,
+    chk.check("AUDIO_DESC prop_dia=0.07600 prop_pitch=0.07620 blades=3 pole_pairs=6" in r3.stdout,
               "T-258: 3\" cinewhoop AUDIO_DESC wrong")
     chk.check("AUDIO_EVENT type=startup" in r3.stdout,
               "T-258: 3\" startup event missing")
@@ -4900,8 +4900,8 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "--width", "640", "--height", "360", "--no-save",
               "--level", str(args.level), "--preset", preset7], d, timeout=120)
     chk.check(r7.returncode == 0, f"T-258 7\" rc={r7.returncode}: {r7.stderr.strip()}")
-    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.08890 blades=3 pole_pairs=7" in r7.stdout,
-              "T-258: 7\" longrange AUDIO_DESC wrong (preset pitch 0.0889)")
+    chk.check("AUDIO_DESC prop_dia=0.17780 prop_pitch=0.10160 blades=3 pole_pairs=7" in r7.stdout,
+              "T-258: 7\" longrange AUDIO_DESC wrong (preset 7x4x3 pitch 0.1016)")
     chk.check("AUDIO_EVENT type=startup" in r7.stdout,
               "T-258: 7\" startup event missing")
 

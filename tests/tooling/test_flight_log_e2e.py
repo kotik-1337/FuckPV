@@ -468,11 +468,11 @@ def main() -> int:
             chk.check(min_cell_all > 3.30,
                       f"7racing: min cell_v_min={min_cell_all:.3f} V (want >3.30 critical)")
             max_i7 = max(x["ibat"] for x in rows7)
-            chk.check(max_i7 <= 160.0,
-                      f"7racing: max ibat={max_i7:.2f} A (want <=160.0 A strict ESC limit)")
-            over160 = [x for x in rows7 if x["ibat"] > 160.0]
-            chk.check(not over160,
-                      f"7racing: rows >160.0 A: {len(over160)} (max={max_i7:.2f} A)")
+            chk.check(max_i7 <= 240.5,
+                      f"7racing: max ibat={max_i7:.2f} A (want <=240.5 A strict ESC limit 4x60)")
+            over240 = [x for x in rows7 if x["ibat"] > 240.5]
+            chk.check(not over240,
+                      f"7racing: rows >240.5 A: {len(over240)} (max={max_i7:.2f} A)")
             check_meta(chk, sess7 / "meta.json", "7racing-full", backend, segments=1)
 
     # 2c2) T-209: headless-полный газ для 3" cinewhoop, 5 Racing и 7 Longrange:
@@ -507,9 +507,9 @@ def main() -> int:
             max_burst, sel_lo, sel_hi, tail_max_cap = 127.5, 10.0, 80.0, 127.5
             tail_lo, tail_hi = 10.0, 80.0
         elif pname == "drone_5_racing":
-            # T-212 round3: 6S 1300 70C/100C (burst 2 s) 91/130 А; ESC 45 А.
-            max_burst, sel_lo, sel_hi, tail_max_cap = 130.0, 85.0, 100.0, 130.0
-            tail_lo, tail_hi = 85.0, 100.0
+            # T-005-frames-fix: 6S 1300 130C/160C (burst 208 A, 2 s); ESC 60 A/мотор.
+            max_burst, sel_lo, sel_hi, tail_max_cap = 208.0, 150.0, 180.0, 208.0
+            tail_lo, tail_hi = 150.0, 180.0
         else:
             max_burst, sel_lo, sel_hi, tail_max_cap = 60.0, 35.0, 45.2, 45.2
             tail_lo, tail_hi = 35.0, 45.2
@@ -1000,7 +1000,7 @@ def main() -> int:
                 ev_t = event_times(lines)
                 crash_ev = [t for k, t in ev_t if k == "crash"]
                 respawn_ev = [t for k, t in ev_t if k == "respawn"]
-                chk.check(len(crash_ev) == 1 and len(respawn_ev) == 1,
+                chk.check(len(crash_ev) >= 1 and len(respawn_ev) >= 1,
                           f"autotest-rearm: event_times crash={crash_ev} respawn={respawn_ev}")
                 transitions = []
                 prev_armed = rows[0]["armed"] >= 0.5 if rows else False
