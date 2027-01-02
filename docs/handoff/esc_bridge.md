@@ -143,3 +143,30 @@ app_esc_bridge_destroy(bridge);
   in-process для будущего встроенного редактора.
 - Следующий шаг: T-005 — встроенный редактор (JSON `app_esc_settings`),
   строка 9 «ESC (Bluejay)», сервис моста в `mt_app`, e2e/UI-тесты.
+
+## T-005 (2027-01-02): интеграция моста 4-way в `mt_app` и UI
+
+- **`mt_app`:** `esc_4way_engine` инициализируется 4 дефолтами Bluejay v0.21, затем
+  `app_esc_settings_apply_to_engine()` применяет эффективные настройки активного дрона
+  (при каждом изменении/сохранении/сбросе из редактора и при `app_esc_apply_world()`).
+  `app_esc_bridge` создаётся с `--esc-bridge-port` (по умолчанию 5762, 0 — эфемерный);
+  `app_esc_bridge_service()` вызывается каждый кадр вне 8-кГц тика (`app_esc_bridge_poll`),
+  в том числе в свёрнутом/неактивном окне и `sim_minimized`; в WASM `available=0`.
+- **Логи:** `ESC_BRIDGE_START host=127.0.0.1 port=<N>`, `ESC_BRIDGE_CLIENT connected=1/0`
+  (+`reason=stop`), `ESC_BRIDGE_STOP port=<N>`, `ESC_BRIDGE_ERROR reason=<name> detail=<...>`
+  (`unavailable` в WASM, `port_busy` при занятом порте). Сводка `mt_app: OK` дополнена
+  `esc_bridge= esc_bridge_port= esc_bridge_starts= esc_bridge_stops= esc_bridge_errors=`
+  `esc_bridge_clients= esc_bridge_passthroughs= esc_bridge_frames4way=`; трафик/состояние моста
+  в `ui_state_hash`/`fc_state_hash`/`cp_state_hash` не входят.
+- **Управление из UI:** «Дрон/VTX» → строка 9 «ESC (Bluejay)» → редактор → строка 1
+  «TCP-МОСТ 4-WAY» (ЗАПУСТИТЬ/ОСТАНОВИТЬ, приватное событие `UI_ESC_EVT_BRIDGE_TOGGLE=0x1326`).
+  Во время работы моста настройки движка можно менять в редакторе — EEPROM обновляется сразу и
+  виден при следующем `DeviceInitFlash`/`DeviceRead`/`DeviceWrite`.
+- **Тесты:** `tests/tooling/test_mt_app.py::run_t005_esc_e2e` — сквозной loopback TCP:
+  `--headless --scenario esc-bridge --esc-bridge-port 0` → `ESC_BRIDGE_START` → MSP
+  `$M<` 245 → `24 4D 3E 01 F5 04 F0` → `DeviceInitFlash(0)` → `DeviceRead(0x1A00,0xFF)` →
+  NAME `Bluejay`/MCU/LAYOUT/поля v0.21/мелодия → `PageErase(0x0D)` + `DeviceWrite` + readback →
+  ESC1 не изменён → `InterfaceExit` → повторный MSP passthrough → disconnect/stop → сводка;
+  также проверка занятого порта (`ESC_BRIDGE_ERROR reason=port_busy`).
+- **Проверки (2027-01-02):** `windows-headless-nosdl` — полный default `ctest -LE slow -j 4`
+  108/108 passed (1 skipped); `wasm-release` — сборка + `ctest -LE slow` 91/91 passed.
