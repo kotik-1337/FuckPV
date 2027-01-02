@@ -508,8 +508,11 @@ def main() -> int:
             tail_lo, tail_hi = 10.0, 80.0
         elif pname == "drone_5_racing":
             # T-005-frames-fix: 6S 1300 130C/160C (burst 208 A, 2 s); ESC 60 A/мотор.
-            max_burst, sel_lo, sel_hi, tail_max_cap = 208.0, 150.0, 180.0, 208.0
-            tail_lo, tail_hi = 150.0, 180.0
+            # T-002: в полёте с набегающим потоком установившийся ток полного
+            # газа ~137 A (статически на стенде ~170 A, T-209 unit); допуск 125..150 A
+            # (старая граница 150..180 A включала переходный процесс после re-arm).
+            max_burst, sel_lo, sel_hi, tail_max_cap = 208.0, 125.0, 150.0, 208.0
+            tail_lo, tail_hi = 125.0, 150.0
         else:
             max_burst, sel_lo, sel_hi, tail_max_cap = 60.0, 35.0, 45.2, 45.2
             tail_lo, tail_hi = 35.0, 45.2
@@ -524,12 +527,18 @@ def main() -> int:
                      if rows[i]["armed"] >= 0.5 and
                      (i == 0 or rows[i - 1]["armed"] < 0.5)]
         last_arm_t = arm_edges[-1] if arm_edges else 0.0
+        # T-202/T-212: после каждого re-arm (и после частичного восстановления
+        # burst-бюджета АКБ на disarm) даём приводу/лимитеру время установиться,
+        # чтобы переходный процесс пуска не попадал в steady-окно.
+        settle_ms = (1000.0 if pname == "drone_7_longrange"
+                     else 800.0 if pname == "drone_5_racing" else 0.0)
         sel = [x for x in rows
-               if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0 and x["armed"] >= 0.5]
+               if x["t_ms"] >= 3300.0 and x["rc_t"] >= 1999.0 and x["armed"] >= 0.5
+               and all(x["t_ms"] < a or x["t_ms"] >= a + settle_ms
+                       for a in arm_edges)]
         if pname == "drone_7_longrange":
-            # T-212: после re-arm лимитер/АКБ устанавливаются ~0.6 с;
-            # для 7" longrange измеряем установившийся предел 45 А.
-            sel = [x for x in sel if x["t_ms"] >= last_arm_t + 600.0]
+            # T-212: для 7" longrange измеряем установившийся предел 45 А.
+            sel = [x for x in sel if x["t_ms"] >= last_arm_t + settle_ms]
         chk.check(len(sel) > 300, f"{tag}: short full-throttle window {len(sel)}")
         if sel:
             mean_i = sum(x["ibat"] for x in sel) / len(sel)
@@ -541,7 +550,7 @@ def main() -> int:
         if pname == "drone_7_longrange":
             tail = [x for x in rows
                     if x["t_ms"] >= rows[-1]["t_ms"] - 1000.0
-                    and x["armed"] >= 0.5 and x["t_ms"] >= last_arm_t + 800.0]
+                    and x["armed"] >= 0.5 and x["t_ms"] >= last_arm_t + settle_ms]
             tail_mean = sum(x["ibat"] for x in tail) / max(1, len(tail))
             chk.check(tail_lo <= tail_mean <= tail_hi,
                       f"{tag}: sustained ibat={tail_mean:.2f} A (want <=45.2)")

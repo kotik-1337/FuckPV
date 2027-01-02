@@ -1005,6 +1005,18 @@ if(MT_BUILD_TESTS)
       ${MT_TEST_WARN_AS_ERROR_FLAGS})
   endif()
   add_test(NAME core_powertrain_unit COMMAND test_core_powertrain)
+  # T-002-esc_simulation_bluejay: модель Bluejay v0.21 (настройки/команды/EDT/
+  # демодуляция/температура/brake/события/детерминизм).
+  add_executable(test_core_powertrain_bluejay
+    tests/unit/test_core_powertrain_bluejay.c)
+  target_link_libraries(test_core_powertrain_bluejay PRIVATE core_powertrain core_math)
+  set_target_properties(test_core_powertrain_bluejay PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+  if(MT_WERROR)
+    target_compile_options(test_core_powertrain_bluejay PRIVATE
+      ${MT_TEST_WARN_AS_ERROR_FLAGS})
+  endif()
+  add_test(NAME core_powertrain_bluejay_unit COMMAND test_core_powertrain_bluejay)
   # T-207: приватное восстановление начального состояния АКБ для replay BF-лога.
   add_executable(test_replay_battery_restore tests/unit/test_replay_battery_restore.c)
   target_link_libraries(test_replay_battery_restore PRIVATE core_powertrain core_math)

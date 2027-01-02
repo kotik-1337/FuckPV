@@ -63,7 +63,7 @@ static void arm_world(pt_world* w, pt_in* in, pt_out* out) {
     in->dshot_valid = 0x0Fu;
     uint16_t fz = thr_frame(0u, 1u);
     for (int i = 0; i < 4; i++) in->dshot[i] = fz;
-    int n = (int)(0.31f * PT_STEP_HZ);
+    int n = (int)(0.34f * PT_STEP_HZ);
     for (int k = 0; k < n; k++) pt_step(w, in, out);
 }
 

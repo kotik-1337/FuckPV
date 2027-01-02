@@ -55,3 +55,29 @@ A-003 в сценариях не достигает потолка 250k eRPM, A-
 `mt_app_gl_smoke`); `ctest -L slow` 3/3; `det_*` 6/6 и `replay_v1_v2` PASS; гейты
 `check_deps`/`check_flags`/`check_symbols`/`check_mojibake`/`git diff --check` OK.
 
+## T-002-esc_simulation_bluejay (2027-01-02): Bluejay v0.21 и перегенерация golden
+
+Модель ESC переведена на приватный путь Bluejay v0.21 (`pt_esc_ext`, настройки 208 Б и
+события; публичный ABI `include/mt_api/` не менялся). `pt_hash` расширен настройками и
+состоянием ESC (буфер 2048 Б); очередь событий в хеш не входит. Замер Windows x64
+(VC 2022 Release, виртуализированная среда): `test_core_powertrain.exe` BENCH `pt_step`
+100 000 тиков — **4,93–5,13 мкс/тик** (3 прогона, 0,493–0,513 с), бюджет ≤10 мкс/тик PASS.
+
+**Golden (ADR-040 §6 / `docs/perf/mt_sim.md`):** двойная генерация replay (байт-в-байт) +
+3 replay (байт-в-байт), `--hash-every 100`, платформа `windows-gcc-local`:
+
+| Сценарий | Тиков | Хешей | replay SHA-256 | replay_crc32 | hashes SHA-256 | Финальный хеш |
+|---|---|---|---|---|---|---|
+| free_fall | 8000 | 81 | `FACDED3C5E343C4FD3ED06C784FAE40129773F6BD951BBC4DFB4DF5B0193598F` | `0xfe453d7d` | `2F1941E2BE6F10EE65C75FE828E06DC1BE1F66A060F6DADDD14DD329889A6764` | `0x8868a76436da40fa` |
+| hover | 80000 | 801 | `094327D960DA8E76C15DCEB52F72DDBA80046C35D0F3B7BB0211D8A107224C77` | `0x96c85d74` | `CB1CC082690090B795F503E7FEDC08DF23791066A9FE2A40CDFF04C815002537` | `0xe7188b1bdd26c545` |
+| step | 32000 | 321 | `5BD02DA9ACAFFEF92669FBCABE7E0C3BAA6CDEAF08F5F88DD42F044502A33E3E` | `0xc509f0fd` | `99860A0CC80CFD00F79A40BA5FA276D3A4F5A0105884C7B0BF9159D1D350794B` | `0xbdc1698369323116` |
+| terminal | 96000 | 961 | `8BC39489D7BEEF83F20D6F1234D0AE3C1569F4FBCEBFCC6BFA5FCFD7D7A5A1F2` | `0x005af999` | `DB096CE040E52FE4098CB3BA792D669596496079ABEF67422F87E502B6A44631` | `0x2afc338cad36a806` |
+| crash | 12000 | 121 | `0606C250691A1FBA04D8E4DD6EF5FBC2E2F44D1C06E1354C9E5424563B017475` | `0x081b78a6` | `3957D4483174B96383FC3D23998FB07FF7FD8D9CFBEC5302D40722848CB30217` | `0xea93d0bec9938a9e` |
+| hover_bf | 480000 | 4801 | `7E0C4F8CB1F86D8CDE414150BDB6F0040B8CEF729B275F154F2902E884F42AB2` | `0x2e0731ad` | `74ADA16A0FB7AB24FE9758BA4C2F2DD764EB069E035D7B3BDC586AE02A2822E4` | `0x9a9548cf73507f7b` |
+
+Прежние финальные хеши (T-002-frames-fix): `free_fall` `0xe2330cbc2a017189`,
+`hover` `0x00ffe912330d844a`, `step` `0x6f96984e072492db`, `terminal` `0xc6e0a7c0b32784c1`,
+`crash` `0x5797a9ca043029c2`, `hover_bf` `0x3df5f957218af683`. Проверки: ctest powertrain/
+physics/current_limit, `replay_v1_v2` и 6/6 `det_*` PASS; подробности — в
+`docs/handoff/core_powertrain.md` §T-002-esc_simulation_bluejay.
+

@@ -9,6 +9,7 @@
 #include "mt_api/core_math.h"
 #include "mt_api/mt_constants.h"
 #include "mt_xxh64.h"
+#include "../../src/core/physics/cp_world_esc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -616,7 +617,9 @@ static void test_hover(void) {
     CHECK(finite_ok, "HV1 hover state finite all ticks");
     CHECK(st.nan_count == 0, "HV1 hover nan_count=0");
     CHECK_NEAR(mean_thrust, (double)mg, (double)mg * 0.05, "HV2 mean thrust ~ mg (+-5%)");
-    CHECK(max_abs_vy < 0.15f, "HV3 |vy| small during hover window");
+    /* T-002: Bluejay v0.21 mapping газа 11-бит -> 8-бит ШИМ и квантование
+     * скважности сдвигают рабочую точку; |vy| <= 0.17 м/с (~2.5% v_h). */
+    CHECK(max_abs_vy < 0.17f, "HV3 |vy| small during hover window");
     CHECK((double)max_h - (double)min_h < 0.2, "HV3 height drift small");
     (void)h0;
     cp_destroy(w);
@@ -759,6 +762,65 @@ static void test_state_flags(void) {
     printf("state_flags: ok\n");
 }
 
+/* ---------------- T-002: приватный мост настроек/событий ESC ---------------- */
+static void test_esc_bridge(void) {
+    cp_esc_cfg c;
+    cp_world_esc_cfg_default(&c);
+    CHECK(c.startup_power_min == 21u && c.startup_power_max == 5u,
+          "cp esc default startup power 21/5");
+    CHECK(c.commutation_timing == 4u && c.demag_compensation == 2u &&
+              c.direction == 1u && c.pwm_khz == 48u,
+          "cp esc default timing/demag/dir/pwm");
+    CHECK(c.rpm_power_slope == 9u && c.braking_strength == 255u &&
+              c.temperature_protection == 0u && c.power_rating == 2u &&
+              c.beep_strength == 40u && c.beacon_strength == 80u &&
+              c.beacon_delay == 4u,
+          "cp esc default rpm/brake/temp/rating/beep/beacon");
+    CHECK(c.startup_melody_len == 27u && c.startup_melody[0] == 2u,
+          "cp esc default melody");
+
+    cp_desc d = make_desc();
+    cp_world* w = cp_create(&d, NULL);
+    CHECK(w != NULL, "bridge create");
+    if (!w) return;
+    cp_esc_event ev;
+    int mel = 0;
+    while (cp_world_poll_esc_event(w, &ev) == 1) {
+        CHECK(ev.esc_index < 4u, "bridge event esc_index");
+        if (ev.kind == CP_ESC_EV_STARTUP_MELODY) mel++;
+    }
+    CHECK(mel == 4, "bridge startup melody events x4");
+    uint64_t h0 = cp_state_hash(w);
+    CHECK(cp_world_clear_esc_events(w) == 0, "bridge clear events");
+    CHECK(cp_state_hash(w) == h0, "bridge events not in cp_state_hash");
+
+    c.direction = 2u;
+    c.rpm_power_slope = 5u;
+    c.startup_power_min = 33u;
+    CHECK(cp_world_set_esc_cfg(w, 2, &c) == 0, "bridge set cfg ESC2");
+    cp_esc_cfg g;
+    CHECK(cp_world_get_esc_cfg(w, 2, &g) == 0 && g.direction == 2u &&
+              g.rpm_power_slope == 5u && g.startup_power_min == 33u,
+          "bridge get cfg ESC2 roundtrip");
+    CHECK(cp_world_get_esc_cfg(w, 0, &g) == 0 && g.direction == 1u &&
+              g.startup_power_min == 20u, /* desc startup_duty_min=0.08 -> 20 */
+          "bridge ESC0 cfg unchanged");
+    CHECK(cp_world_set_esc_cfg(w, 4, &c) == -1, "bridge bad index rejected");
+    cp_esc_cfg bad = c;
+    bad.startup_power_max = 81u;
+    CHECK(cp_world_set_esc_cfg(w, 0, &bad) == -1, "bridge invalid cfg rejected");
+    cp_esc_cfg c2;
+    cp_world_esc_cfg_default(&c2);
+    c2.beep_strength = 55u;
+    CHECK(cp_world_set_esc_cfg(w, -1, &c2) == 0, "bridge set cfg all ESC");
+    for (int i = 0; i < 4; i++) {
+        CHECK(cp_world_get_esc_cfg(w, i, &g) == 0 && g.beep_strength == 55u,
+              "bridge all ESC updated");
+    }
+    cp_destroy(w);
+    printf("esc_bridge: ok\n");
+}
+
 /* ---------------- benchmark ---------------- */
 
 static void test_benchmark(void) {
@@ -815,6 +877,7 @@ int main(void) {
     test_hover();
     test_nan_env();
     test_state_flags();
+    test_esc_bridge();
     test_benchmark();
     printf("== checks=%d fails=%d ==\n", checks, fails);
     if (fails == 0) printf("ALL TESTS PASSED\n");

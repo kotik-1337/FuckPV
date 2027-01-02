@@ -116,6 +116,133 @@ static inline float pt_motor_derate(const pt_motor_desc* d, float t_bell_c) {
  * механику (omega) по-прежнему интегрирует pt_world. */
 void pt_motor_coast_step(pt_motor* m, float omega, float dt, pt_motor_out* out);
 
+/* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
+ * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
+ * вызывается только через приватное расширение core_physics
+ * (cp_world_restore_battery_state). have_vbat/have_ibat — валидны ли первые
+ * значения из лога (vbat и ibat). pre_idle_s — сколько секунд idle-тока
+ * (0.3 А) пройдёт до первой строки лога (ARM): состояние и RC-ветви
+ * предкомпенсируются так, чтобы к ARM совпасть с первой строкой.
+ * Для полного заряда (soc=1.0 без остаточной поляризации) результат совпадает
+ * с pt_reset до 0.65 с idle — прежняя траектория полных сессий сохраняется. */
+void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
+                              int have_vbat, int have_ibat, float pre_idle_s);
+
+/* =====================================================================
+ * T-002-esc_simulation_bluejay: приватная модель Bluejay v0.21 (layout 208).
+ * Публичный pt_esc_desc/pt_esc/include/mt_api не расширяются (ABI заморожен):
+ * настройки Bluejay и дополнительное состояние 4 ESC живут в pt_esc_ext
+ * (sidecar в pt_world) и приватной структуре pt_esc_cfg. Публичные
+ * pt_esc_* оставлены для совместимости (упрощённый автономный путь);
+ * pt_world использует полный приватный путь pt_esc_ext_*.
+ * ===================================================================== */
+#define PT_ESC_MELODY_SIZE 128u
+#define PT_ESC_EVQ_CAP     8u
+#define PT_WORLD_EVQ_CAP   64u
+
+/* Raw settings Bluejay v0.21 (EEPROM layout 208). Дефолты — v0.21.0. */
+typedef struct pt_esc_cfg_s {
+    uint8_t startup_power_min;       /* 0..255 raw, default 21 */
+    uint8_t startup_power_max;       /* 0..80 raw (fw clamp), default 5 */
+    uint8_t commutation_timing;      /* 1..5 (Low..High), default 4 */
+    uint8_t demag_compensation;      /* 1..3 (Off/Low/High), default 2 */
+    uint8_t direction;               /* 1..4 (Normal/Rev/Bidir/Bidir rev), default 1 */
+    uint8_t pwm_khz;                 /* build variant 24/48/96, default 48 */
+    uint8_t rpm_power_slope;         /* 0..13 (0=off), default 9 */
+    uint8_t braking_strength;        /* 0..255, default 255 */
+    uint8_t brake_on_stop;           /* 0/1, default 0 */
+    uint8_t temperature_protection;  /* 0..7 (0=off, 1=80..7=140 C), default 0 */
+    uint8_t beep_strength;           /* 0..255, default 40 */
+    uint8_t beacon_strength;         /* 0..255, default 80 */
+    uint8_t beacon_delay;            /* 1..5 (1/2/5/10 min/inf), default 4 */
+    uint8_t power_rating;            /* 1=1S, 2=2S+, default 2 */
+    uint8_t safety_arm_edt;          /* 0/1, default 0 */
+    uint8_t led_control;             /* 0..63, default 0 */
+    uint8_t startup_beep;            /* 0/1 legacy layout 0x05, default 1 */
+    uint8_t mcu_class;               /* 0=BB2/BB51 (target 160), 1=BB1 (228) */
+    uint16_t startup_melody_wait_ms; /* default 0 */
+    uint8_t startup_melody_len;      /* 0..128 significant bytes */
+    uint8_t _pad[3];
+    uint8_t startup_melody[PT_ESC_MELODY_SIZE];
+} pt_esc_cfg;
+
+typedef enum pt_esc_event_kind_e {
+    PT_ESC_EV_NONE = 0,
+    PT_ESC_EV_BEEP = 1,           /* DShot beep 1..5 (f1..f5, beacon_strength) */
+    PT_ESC_EV_STARTUP_MELODY = 2, /* power-on/reset melody (beep_strength) */
+    PT_ESC_EV_F1_SHORT = 3,       /* 492.4 Hz / 60.9 ms */
+    PT_ESC_EV_F2_SHORT = 4,       /* 661.5 Hz / 66.3 ms */
+    PT_ESC_EV_BEACON = 5,         /* f4 983.0 Hz, beacon_strength */
+    PT_ESC_EV_SIGNAL_LOST = 6,    /* f1,f2,f3 sequence (3 events, tone_id 1..3) */
+    PT_ESC_EV_MOTOR_STALLED = 7,  /* f3,f2,f1 sequence (3 events, tone_id 3..1) */
+    PT_ESC_EV_SAVE_SETTINGS = 8   /* DShot 12; tone_id = saved direction 1..4 */
+} pt_esc_event_kind;
+
+/* Событие писков/состояний ESC (выходной канал для audio_synth/T-006).
+ * Не влияет на физику и не входит в pt_hash (очередь — выход, а не состояние). */
+typedef struct pt_esc_event_s {
+    uint32_t tick;      /* тик мира, на котором возникло событие */
+    uint8_t esc_index;  /* 0..3 */
+    uint8_t kind;       /* pt_esc_event_kind */
+    uint8_t tone_id;    /* 0=нет, 1..5=f1..f5, для SAVE — сохранённое направление */
+    uint8_t strength;   /* beep/beacon strength 0..255 */
+    float freq_hz;      /* основная частота тона (0 для последовательности/сохранения) */
+    float duration_ms;  /* длительность тона/мелодии, мс */
+} pt_esc_event;
+
+/* Дополнительное состояние Bluejay v0.21 на один ESC (sidecar в pt_world). */
+typedef struct pt_esc_ext_s {
+    pt_esc_cfg cfg;
+    uint8_t pole_pairs;
+    /* runtime-флаги прошивки */
+    uint8_t flag_pgm_dir_rev;
+    uint8_t flag_pgm_bidir;
+    uint8_t flag_ext_tele;
+    uint8_t flag_user_reverse;
+    uint8_t flag_startup_phase;
+    uint8_t flag_initial_run_phase;
+    uint8_t flag_motor_started;
+    uint8_t flag_motor_running;
+    uint8_t flag_demag_notify;
+    uint8_t flag_desync_notify;
+    uint8_t flag_stall_notify;
+    uint8_t flag_high_rpm;
+    uint8_t signal_seen;
+    uint8_t glitch_blocked;
+    uint8_t startup_stall_cnt;
+    uint8_t initial_rot_req;
+    uint8_t temp_setpoint;
+    uint8_t pwm_limit_beg;
+    uint8_t pwm_limit_by_rpm;
+    uint8_t pwm_limit;
+    uint8_t demag_metric_u8;
+    uint8_t demag_metric_max_u8;
+    uint8_t demag_cut_pending;
+    uint8_t brake_active;
+    uint8_t brake_dir_change;
+    uint8_t ext_tele_h;
+    uint8_t ext_tele_l;
+    uint8_t ext_tele_pending_valid;
+    uint8_t _pad0;
+    float startup_comm_acc;
+    float initial_rot_acc;
+    float retry_wait_s;
+    float glitch_s;
+    float demag_comm_acc;
+    float brake_timer_s;
+    float sched_tick_acc_s;
+    uint32_t sched_counter;
+    float beacon_tick_acc_s;
+    uint16_t beacon_timer_x;
+    uint16_t _pad1;
+    uint32_t beacon_delay_cnt;
+    /* очередь событий данного ESC */
+    pt_esc_event evq[PT_ESC_EVQ_CAP];
+    uint8_t evq_head, evq_tail, evq_count;
+    uint8_t _pad2;
+    uint32_t tick;
+} pt_esc_ext;
+
 /* Полное определение приватного контура (нужно тестам модуля для проверки
  * чувствительности pt_hash; в публичный ABI не входит). */
 struct pt_world_s {
@@ -124,6 +251,14 @@ struct pt_world_s {
     pt_battery bat;
     pt_motor motor[PT_MAX_MOTORS];
     pt_esc esc[PT_MAX_MOTORS];
+    /* T-002-esc_simulation_bluejay: приватное состояние Bluejay v0.21 и
+     * детерминированная очередь событий писков (выход, в pt_hash не входит). */
+    pt_esc_ext esc_ext[PT_MAX_MOTORS];
+    pt_esc_event evq[PT_WORLD_EVQ_CAP];
+    uint32_t evq_head;
+    uint32_t evq_tail;
+    uint32_t evq_count;
+    uint32_t evq_dropped;
     pt_in in;
     pt_out out;
     float v_bus_v;
@@ -152,16 +287,37 @@ struct pt_world_s {
     float bat_recover_div;
 };
 
-/* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
- * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
- * вызывается только через приватное расширение core_physics
- * (cp_world_restore_battery_state). have_vbat/have_ibat — валидны ли первые
- * значения из лога (vbat и ibat). pre_idle_s — сколько секунд idle-тока
- * (0.3 А) пройдёт до первой строки лога (ARM): состояние и RC-ветви
- * предкомпенсируются так, чтобы к ARM совпасть с первой строкой.
- * Для полного заряда (soc=1.0 без остаточной поляризации) результат совпадает
- * с pt_reset до 0.65 с idle — прежняя траектория полных сессий сохраняется. */
-void pt_world_battery_restore(pt_world* w, float soc, float vbat_v, float ibat_a,
-                              int have_vbat, int have_ibat, float pre_idle_s);
+/* Дефолты / валидация / маппинг настроек. */
+void pt_esc_cfg_default(pt_esc_cfg* cfg);
+int pt_esc_cfg_valid(const pt_esc_cfg* cfg);
+void pt_esc_cfg_from_desc(pt_esc_cfg* cfg, const pt_esc_desc* d);
+void pt_esc_cfg_sync_desc(const pt_esc_cfg* cfg, pt_esc_desc* d);
+
+/* Полный приватный путь (используется pt_world). */
+void pt_esc_ext_init(pt_esc_ext* x, const pt_esc_desc* d, uint8_t pole_pairs,
+                     uint8_t esc_index);
+void pt_esc_ext_apply_cfg(pt_esc* e, pt_esc_ext* x, const pt_esc_cfg* cfg);
+void pt_esc_ext_reset_runtime(pt_esc* e, pt_esc_ext* x);
+void pt_esc_ext_dshot_rx(pt_esc* e, pt_esc_ext* x, uint16_t frame);
+void pt_esc_ext_step(pt_esc* e, pt_esc_ext* x, float dt, pt_esc_out* out);
+int pt_esc_ext_poll_event(pt_esc_ext* x, pt_esc_event* out);
+void pt_esc_ext_drain_events(pt_world* w); /* переносит события ESC в очередь мира */
+
+/* Приватный API применения настроек и событий через pt_world (мост core_physics/app). */
+int pt_world_apply_esc_cfg(pt_world* w, int esc_index, const pt_esc_cfg* cfg);
+int pt_world_get_esc_cfg(const pt_world* w, int esc_index, pt_esc_cfg* cfg);
+int pt_world_set_esc_cfg_raw(pt_world* w, int esc_index, const void* cfg, size_t sz);
+int pt_world_get_esc_cfg_raw(const pt_world* w, int esc_index, void* cfg, size_t sz);
+int pt_world_poll_esc_event(pt_world* w, pt_esc_event* out);
+int pt_world_poll_esc_event_raw(pt_world* w, void* ev, size_t sz);
+int pt_world_esc_cfg_default_raw(void* cfg, size_t sz);
+void pt_world_clear_esc_events(pt_world* w);
+
+/* A-010: приватный шаг торможения (damped brake с долей braking_strength). */
+void pt_motor_brake_step(pt_motor* m, float omega, float brake_frac, float dt,
+                         pt_motor_out* out);
+
+/* T-002: ADC-шкала температуры Bluejay (2S+ база 49, 1S база 92; 9 отсч./10°C). */
+float pt_esc_temp_adc(const pt_esc_cfg* cfg, float temp_c);
 
 #endif /* PT_INTERNAL_H */
