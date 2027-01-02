@@ -5235,7 +5235,10 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
             const int early = (ctx->opt.scenario == SCEN_FLIGHT_LOG_EARLY_CRASH);
             const uint64_t crash = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH || early);
             /* T-212: cycle-crash — 5.0 с, чтобы после crash (~3.9 с) успеть
-             * respawn (0.35 с) + AUX low->high re-arm (0.3 с) до конца полёта. */
+             * respawn (0.35 с) + AUX low->high re-arm (0.3 с) до конца полёта.
+             * T-009-frames-fix: после калибровки 5F (T-005, T/W 8.74, AUW 0.628 кг)
+             * начало импульса сдвинуто раньше (см. pulse) — crash снова после
+             * материализации лога (~3.86 с), respawn/re-arm укладываются в 5.0 с. */
             const uint64_t hold = (ctx->opt.scenario == SCEN_FLIGHT_LOG_CYCLE_CRASH)
                                       ? 40000ull
                                       : (early ? 36000ull : arm_hold);
@@ -5257,16 +5260,23 @@ static void app_inject_frame_hid(app_ctx *ctx, int frame_no) {
                     /* T-192: короткий импульс полного газа на ~3.0 с (сессия лога
                      * уже материализована), затем падение/крэш/авто-респавн.
                      * T-205: early — импульс на ~1.0 с, crash и respawn приходятся
-                     * на первые <3 с, до материализации сессии, а полёт длится 4.5 с. */
-                    /* T-209: с согласованным токовым пределом powertrain
+                     * на первые <3 с, до материализации сессии, а полёт длится 4.5 с.
+                     * T-209: с согласованным токовым пределом powertrain
                      * (АКБ burst 195 А / ESC 60 А на мотор) короткий импульс
                      * 75 мс даёт недостаточную энергию удара для crash_energy_j;
                      * 100 мс и начало чуть раньше (2.75 с) сохраняют сценарий
-                     * крэша/респавна после материализации лога (>=3 с). */
-                    const uint64_t pulse = early ? 8000ull : 22000ull;
-                    /* T-212: новая батарея 5" Freestyle 45C/90C и ESC/burst-лимиты
+                     * крэша/респавна после материализации лога (>=3 с).
+                     * T-212: новая батарея 5" Freestyle 45C/90C и ESC/burst-лимиты
                      * снижают импульс тяги; длительность подобрана под энергию удара
-                     * > crash_energy_j и тайминги cycle/early crash. */
+                     * > crash_energy_j и тайминги cycle/early crash.
+                     * T-009-frames-fix: после калибровки 5F (T-005: T/W 6.53→8.74,
+                     * AUW 0.628 кг, 2306.5 1750KV, 51466 C_T 0.169/C_P 0.093) импульс
+                     * поднимает дрон выше и падение длится ~1.7 с вместо ~1.0 с;
+                     * начало импульса (1200 тиков = 150 мс) сдвинуто раньше:
+                     * early 1.0→0.65 с (crash ~2.45 с, respawn ~2.80 с < 3 с),
+                     * cycle 2.75→2.0 с (crash ~3.86 с после материализации,
+                     * respawn ~4.21 с, re-arm ~4.54 с в пределах hold 5.0 с и 720 кадров). */
+                    const uint64_t pulse = early ? 5200ull : 16000ull;
                     thr = (p >= pulse && p < pulse + 1200ull) ? 2000u : 1000u;
                 } else {
                     thr = (uint16_t)ctx->opt.throttle_us;
