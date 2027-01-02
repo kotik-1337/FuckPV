@@ -878,10 +878,90 @@ static void test_tcp_osd_font_upload(void) {
     destroy_bridge(b);
 }
 
+/* T-003-esc_simulation_bluejay: полная цепочка cp_state.erpm -> fc_sensors ->
+ * bidir DShot telemetry -> MSP_MOTOR_TELEMETRY (139) через MSP-мост. */
+static uint16_t br_mu16le(const uint8_t* p) {
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+static uint32_t br_mu32le(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static void test_core_motor_telemetry(void) {
+    printf("-- core T-003: DShot telemetry RPM via MSP (131/139/134) --\n");
+    fc_msp_bridge_opts opts;
+    fc_msp_bridge_opts_default(&opts);
+    opts.arm_sim = 1u;
+    CHECK(opts.enable_dshot == 1u, "motor telem: default opts enable_dshot=1");
+    fc_msp_bridge* b = fc_msp_bridge_create(&opts);
+    CHECK(b != NULL, "motor telem: bridge create");
+    if (b) {
+        fc_msp_bridge_step(b, 12000u);
+        uint8_t pl[256];
+        size_t plen = 0u;
+        memset(pl, 0, sizeof(pl));
+        CHECK(core_msp_call(b, 131u, pl, &plen), "motor telem: MSP_MOTOR_CONFIG reply");
+        CHECK(plen == 10u && pl[6] == 4u && pl[7] == 14u && pl[8] == 1u,
+              "motor telem: MOTOR_CONFIG count=4 poles=14 use_dshot_telemetry=1");
+        memset(pl, 0, sizeof(pl));
+        CHECK(core_msp_call(b, 139u, pl, &plen), "motor telem: MSP_MOTOR_TELEMETRY reply");
+        CHECK(plen == 53u && pl[0] == 4u, "motor telem: MOTOR_TELEMETRY count=4 len=53");
+        int any_rpm = 0;
+        int inv_ok = 1;
+        int temp_ok = 0;
+        if (plen == 53u && pl[0] == 4u) {
+            for (int i = 0; i < 4; i++) {
+                const uint8_t* p = pl + 1u + (size_t)i * 13u;
+                if (br_mu32le(p + 0u) > 0u) any_rpm = 1;
+                if (br_mu16le(p + 4u) != 0u) inv_ok = 0;
+                if (p[6] > 0u) temp_ok = 1;
+            }
+        }
+        CHECK(any_rpm, "motor telem: physics eRPM reaches FC -> 139 RPM > 0");
+        CHECK(inv_ok, "motor telem: 139 invalidPct=0 (USE_DSHOT_TELEMETRY_STATS)");
+        CHECK(temp_ok, "motor telem: 139 temperature from ESC model");
+        memset(pl, 0, sizeof(pl));
+        CHECK(core_msp_call(b, 134u, pl, &plen) && plen == 13u && pl[0] == 4u,
+              "motor telem: ESC_SENSOR_DATA reply count=4");
+        destroy_bridge(b);
+    }
+
+    /* enable_dshot=0: use_dshot_telemetry=0 и нули в 139. */
+    fc_msp_bridge_opts off;
+    fc_msp_bridge_opts_default(&off);
+    off.arm_sim = 1u;
+    off.enable_dshot = 0u;
+    fc_msp_bridge* b2 = fc_msp_bridge_create(&off);
+    CHECK(b2 != NULL, "motor telem off: bridge create");
+    if (b2) {
+        fc_msp_bridge_step(b2, 400u);
+        uint8_t pl[256];
+        size_t plen = 0u;
+        memset(pl, 0, sizeof(pl));
+        CHECK(core_msp_call(b2, 131u, pl, &plen), "motor telem off: 131 reply");
+        CHECK(plen == 10u && pl[8] == 0u, "motor telem off: MOTOR_CONFIG use_dshot_telemetry=0");
+        memset(pl, 0, sizeof(pl));
+        CHECK(core_msp_call(b2, 139u, pl, &plen), "motor telem off: 139 reply");
+        CHECK(plen == 53u && pl[0] == 4u, "motor telem off: 139 count=4");
+        int all_zero = 1;
+        if (plen == 53u && pl[0] == 4u) {
+            for (int i = 0; i < 4; i++) {
+                const uint8_t* p = pl + 1u + (size_t)i * 13u;
+                if (br_mu32le(p) != 0u || br_mu16le(p + 4u) != 0u || p[6] != 0u)
+                    all_zero = 0;
+            }
+        }
+        CHECK(all_zero, "motor telem off: 139 RPM/invalid/temp zero");
+        destroy_bridge(b2);
+    }
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("== fc_sitl_bf MSP bridge test (T-019/T-078) ==\n");
     test_core_protocol();
+    test_core_motor_telemetry();
     test_core_hash_invariant();
     test_blackbox_dump();
     test_tcp_loopback();

@@ -758,6 +758,185 @@ static void test_dshot_telemetry(void) {
     CHECK(d.hash != a.hash, "telemetry enabled changes hash/state");
 }
 
+/* --- T-003-esc_simulation_bluejay: MSP 139/131/134 (DShot telemetry RPM) --- */
+static uint16_t mu16le(const uint8_t* p) {
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+static uint32_t mu32le(const uint8_t* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+           ((uint32_t)p[3] << 24);
+}
+
+static int msp_call_esc(fc_ctx* c, uint64_t* t, uint8_t cmd, const float erpm[4],
+                        const float temp[4], msp_reply* rep) {
+    uint8_t req[6 + 16];
+    const size_t rlen = msp_v1_request(cmd, NULL, 0u, req);
+    if (fc_msp_rx(c, req, rlen) != rlen) return 0;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
+    uint8_t rx[1024];
+    size_t rxlen = 0u;
+    for (int attempt = 0; attempt < 40; attempt++) {
+        run_ticks_esc(c, t, &rc, 20u, erpm, temp, &out);
+        poll_all(c, rx, sizeof(rx), &rxlen);
+        const int pr = msp_parse_v1(rx, rxlen, rep);
+        if (pr > 0) return rep->cmd == cmd;
+        if (pr < 0) return 0;
+    }
+    return 0;
+}
+
+static int rpm_close(uint32_t got, uint32_t want) {
+    const uint32_t diff = got > want ? got - want : want - got;
+    return diff <= 20u + want / 100u;
+}
+
+static int check_motor_telemetry_reply(const msp_reply* rep, const float erpm[4],
+                                       const float temp[4], float pairs, const char* tag) {
+    /* Контракт мотора FR,RL,FL,RR -> порядок BF RR,FR,RL,FL: {3,0,1,2}. */
+    static const int bf_src[4] = { 3, 0, 1, 2 };
+    int ok = 1;
+    ok = ok && rep->len == 53u;
+    ok = ok && rep->payload[0] == 4u;
+    if (rep->len != 53u || rep->payload[0] != 4u) {
+        printf("%s: len=%zu count=%u\n", tag, rep->len, (unsigned)rep->payload[0]);
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        const uint8_t* p = rep->payload + 1u + (size_t)i * 13u;
+        const uint32_t rpm = mu32le(p + 0u);
+        const uint16_t inv = mu16le(p + 4u);
+        const uint8_t tp = p[6];
+        const uint16_t volt = mu16le(p + 7u);
+        const uint16_t curr = mu16le(p + 9u);
+        const uint16_t cons = mu16le(p + 11u);
+        const uint32_t want = (uint32_t)(erpm[bf_src[i]] / pairs + 0.5f);
+        const uint8_t want_t = (uint8_t)(temp[bf_src[i]] + 0.5f);
+        if (!rpm_close(rpm, want) || inv != 0u || tp != want_t || volt != 0u ||
+            curr != 0u || cons != 0u) {
+            printf("%s[%d]: rpm=%u want=%u inv=%u temp=%u want_t=%u v=%u c=%u q=%u\n",
+                   tag, i, (unsigned)rpm, (unsigned)want, (unsigned)inv, (unsigned)tp,
+                   (unsigned)want_t, (unsigned)volt, (unsigned)curr, (unsigned)cons);
+            ok = 0;
+        }
+    }
+    return ok;
+}
+
+static void test_msp_motor_telemetry(void) {
+    printf("-- T-003: MSP_MOTOR_TELEMETRY (139), MSP_MOTOR_CONFIG (131), ESC_SENSOR_DATA (134) --\n");
+    static const float erpm[4] = { 35000.0f, 42000.0f, 28000.0f, 49000.0f };
+    static const float temp[4] = { 42.0f, 43.0f, 44.0f, 45.0f };
+
+    for (int pass = 0; pass < 2; pass++) {
+        const float pairs = pass == 0 ? 7.0f : 6.0f;
+        fc_config cfg = make_cfg();
+        cfg.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+        cfg.bb.enabled = 0u;
+        cfg.enable_dshot_telemetry = 1u;
+        cfg.enable_rpm_filter = 1u;
+        cfg.board.motor_pole_pairs = (uint8_t)pairs;
+        fc_ctx* c = fc_create(&cfg, NULL);
+        CHECK(c != NULL, "motor telem: fc_create");
+        if (!c) return;
+        uint64_t t = 0u;
+        fc_outputs out;
+        memset(&out, 0, sizeof(out));
+        fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+        run_ticks_esc(c, &t, &rc, 5000u, erpm, temp, &out);
+        rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+        run_ticks_esc(c, &t, &rc, 500u, erpm, temp, &out);
+        rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
+        run_ticks_esc(c, &t, &rc, 500u, erpm, temp, &out);
+
+        msp_reply rep;
+        memset(&rep, 0, sizeof(rep));
+        CHECK(msp_call_esc(c, &t, 131u, erpm, temp, &rep),
+              "motor telem: MSP_MOTOR_CONFIG reply");
+        CHECK(rep.len == 10u, "motor telem: MSP_MOTOR_CONFIG len 10");
+        if (rep.len == 10u) {
+            CHECK(mu16le(rep.payload + 0u) == 1070u &&
+                      mu16le(rep.payload + 2u) == 2000u &&
+                      mu16le(rep.payload + 4u) == 1000u,
+                  "motor telem: MOTOR_CONFIG throttle fields");
+            CHECK(rep.payload[6] == 4u, "motor telem: MOTOR_CONFIG motorCount 4");
+            CHECK(rep.payload[7] == (uint8_t)((int)pairs * 2),
+                  "motor telem: MOTOR_CONFIG motorPoleCount = 2*pole_pairs");
+            CHECK(rep.payload[8] == 1u, "motor telem: MOTOR_CONFIG use_dshot_telemetry=1");
+            CHECK(rep.payload[9] == 0u, "motor telem: MOTOR_CONFIG esc_sensor=0");
+        }
+
+        memset(&rep, 0, sizeof(rep));
+        CHECK(msp_call_esc(c, &t, 139u, erpm, temp, &rep),
+              "motor telem: MSP_MOTOR_TELEMETRY reply");
+        CHECK(check_motor_telemetry_reply(&rep, erpm, temp, pairs,
+                                          pass == 0 ? "motor telem 7p" : "motor telem 6p"),
+              "motor telem: 139 payload count=4, rpm=round(eRPM/pairs) BF order, invalidPct=0, temp");
+
+        memset(&rep, 0, sizeof(rep));
+        CHECK(msp_call_esc(c, &t, 134u, erpm, temp, &rep),
+              "motor telem: MSP_ESC_SENSOR_DATA reply");
+        CHECK(rep.len == 13u && rep.payload[0] == 4u,
+              "motor telem: ESC_SENSOR_DATA count 4 / len 13");
+        if (rep.len == 13u && rep.payload[0] == 4u) {
+            static const int bf_src[4] = { 3, 0, 1, 2 };
+            int ok134 = 1;
+            for (int i = 0; i < 4; i++) {
+                const uint8_t* p = rep.payload + 1u + (size_t)i * 3u;
+                const uint32_t want = (uint32_t)(erpm[bf_src[i]] / pairs + 0.5f);
+                if (p[0] != (uint8_t)(temp[bf_src[i]] + 0.5f) ||
+                    !rpm_close(mu16le(p + 1u), want)) {
+                    ok134 = 0;
+                }
+            }
+            CHECK(ok134, "motor telem: ESC_SENSOR_DATA temp + RPM (u16, BF order)");
+        }
+        fc_destroy(c);
+    }
+
+    /* Телеметрия выключена: 139 отдаёт нули, 131 use_dshot_telemetry=0, 134 unsupported. */
+    fc_config off = make_cfg();
+    off.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+    off.bb.enabled = 0u;
+    off.enable_dshot_telemetry = 0u;
+    off.enable_rpm_filter = 0u;
+    off.board.motor_pole_pairs = 7u;
+    fc_ctx* c = fc_create(&off, NULL);
+    CHECK(c != NULL, "motor telem off: fc_create");
+    if (!c) return;
+    uint64_t t = 0u;
+    fc_outputs out;
+    memset(&out, 0, sizeof(out));
+    fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+    run_ticks_esc(c, &t, &rc, 400u, erpm, temp, &out);
+
+    msp_reply rep;
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_esc(c, &t, 131u, erpm, temp, &rep), "motor telem off: 131 reply");
+    CHECK(rep.len == 10u && rep.payload[8] == 0u && rep.payload[7] == 14u,
+          "motor telem off: MOTOR_CONFIG use_dshot_telemetry=0, poles 14");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_esc(c, &t, 139u, erpm, temp, &rep), "motor telem off: 139 reply");
+    CHECK(rep.len == 53u && rep.payload[0] == 4u, "motor telem off: 139 count 4");
+    if (rep.len == 53u && rep.payload[0] == 4u) {
+        int all_zero_m = 1;
+        for (int i = 0; i < 4; i++) {
+            const uint8_t* p = rep.payload + 1u + (size_t)i * 13u;
+            if (mu32le(p) != 0u || mu16le(p + 4u) != 0u || p[6] != 0u ||
+                mu16le(p + 7u) != 0u || mu16le(p + 9u) != 0u || mu16le(p + 11u) != 0u) {
+                all_zero_m = 0;
+            }
+        }
+        CHECK(all_zero_m, "motor telem off: 139 all zero (rpm/invalid/temp/V/I/cons)");
+    }
+    memset(&rep, 0, sizeof(rep));
+    const int ok134off = msp_call_esc(c, &t, 134u, erpm, temp, &rep);
+    CHECK(!ok134off || rep.len == 0u,
+          "motor telem off: ESC_SENSOR_DATA unsupported/empty");
+    fc_destroy(c);
+}
+
 /* --- T-013: MSP/CLI трафик не меняет fc_state_hash --- */
 static uint64_t run_hash_seq(int with_msp, int* msp_bytes) {
     fc_config cfg = make_cfg();
@@ -853,6 +1032,9 @@ static void test_configurator_e2e(const char* fixture_path, int emit) {
     g_tr_len = 0u;
     g_tr_overflow = 0;
     fc_config cfg = make_cfg();
+    /* T-003-esc_simulation_bluejay: телеметрия DShot включена, как в игре/web. */
+    cfg.enable_dshot_telemetry = 1u;
+    cfg.enable_rpm_filter = 1u;
     fc_ctx* c = fc_create(&cfg, NULL);
     CHECK(c != NULL, "e2e: fc_create");
     if (!c) return;
@@ -882,6 +1064,32 @@ static void test_configurator_e2e(const char* fixture_path, int emit) {
     memset(&rep, 0, sizeof(rep));
     CHECK(msp_call_capture(c, &t, 101, &rep), "e2e: MSP_STATUS");
     CHECK(rep.len >= 8, "e2e: MSP_STATUS payload");
+
+    /* T-003: вкладка Motors Configurator — MSP_MOTOR_CONFIG (131), MSP_MOTOR
+     * (104), MSP_MOTOR_TELEMETRY (139) и устаревший MSP_ESC_SENSOR_DATA (134). */
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_capture(c, &t, 131, &rep), "e2e: MSP_MOTOR_CONFIG");
+    CHECK(rep.len == 10u && rep.payload[6] == 4u && rep.payload[7] == 14u &&
+              rep.payload[8] == 1u,
+          "e2e: MOTOR_CONFIG count=4 poles=14 use_dshot_telemetry=1");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_capture(c, &t, 104, &rep), "e2e: MSP_MOTOR");
+    CHECK(rep.len == 16u, "e2e: MSP_MOTOR 8x u16");
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_capture(c, &t, 139, &rep), "e2e: MSP_MOTOR_TELEMETRY");
+    CHECK(rep.len == 53u && rep.payload[0] == 4u,
+          "e2e: MOTOR_TELEMETRY payload 53 bytes count=4");
+    if (rep.len == 53u && rep.payload[0] == 4u) {
+        int inv_ok = 1;
+        for (int i = 0; i < 4; i++) {
+            const uint8_t* p = rep.payload + 1u + (size_t)i * 13u;
+            if (mu16le(p + 4u) != 0u) inv_ok = 0;
+        }
+        CHECK(inv_ok, "e2e: MOTOR_TELEMETRY invalidPct=0 for all motors");
+    }
+    memset(&rep, 0, sizeof(rep));
+    CHECK(msp_call_capture(c, &t, 134, &rep), "e2e: MSP_ESC_SENSOR_DATA");
+    CHECK(rep.len == 13u && rep.payload[0] == 4u, "e2e: ESC_SENSOR_DATA payload count=4");
 
     /* 2. Вход в CLI (в BF 4.5.1 Configurator шлёт '#') и команды. */
     uint8_t text[40000];
@@ -1661,6 +1869,7 @@ int main(int argc, char** argv) {
     test_msp_ring_and_stats();
     test_crsf_rx();
     test_dshot_telemetry();
+    test_msp_motor_telemetry();
     test_msp_hash_invariant();
     test_bg_service_no_step();
     test_save_reboot_persist();

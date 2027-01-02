@@ -231,6 +231,61 @@ static void smoke_free(void *ctx, void *ptr) {
     free(ptr);
 }
 
+/* T-003-esc_simulation_bluejay: enable_dshot_telemetry + enable_rpm_filter на
+ * уровне фасада FC (игровые app/web включают их по умолчанию): eRPM доходит до
+ * bidir DShot telemetry, RPM/фильтр активны, порядок моторов BF↔контракт верен. */
+static void test_dshot_telemetry_flags(void) {
+    printf("-- T-003: enable_dshot_telemetry + enable_rpm_filter (poles 7/6) --\n");
+    static const float erpm[4] = { 35000.0f, 42000.0f, 28000.0f, 49000.0f };
+    static const uint8_t pairs[2] = { 7u, 6u };
+    for (int k = 0; k < 2; k++) {
+        fc_config c2 = make_cfg();
+        c2.osd.mode = (uint8_t)FC_OSD_MODE_NONE;
+        c2.bb.enabled = 0u;
+        c2.enable_dshot_telemetry = 1u;
+        c2.enable_rpm_filter = 1u;
+        c2.board.motor_pole_pairs = pairs[k];
+        fc_ctx *c = fc_create(&c2, NULL);
+        CHECK(c != NULL, "dshot flags: create");
+        if (!c)
+            continue;
+        uint64_t t = 0;
+        fc_outputs out;
+        memset(&out, 0, sizeof(out));
+        fc_rc_input rc = make_rc(1000u, 1500u, 1500u, 1500u, 1000u);
+        for (int phase = 0; phase < 3; phase++) {
+            if (phase == 1)
+                rc = make_rc(1000u, 1500u, 1500u, 1500u, 2000u);
+            if (phase == 2)
+                rc = make_rc(1500u, 1500u, 1500u, 1500u, 2000u);
+            fc_set_rc(c, &rc);
+            const uint64_t n = phase == 0 ? 5000u : 500u;
+            for (uint64_t i = 0; i < n; i++) {
+                fc_sensors s = make_sensors(t, 0.0f, 0.0f, 0.0f);
+                for (int m = 0; m < 4; m++)
+                    s.esc_erpm[m] = erpm[m];
+                s.valid_mask |= FC_SENSOR_VALID_RPM;
+                fc_step(c, &s, &out);
+                t++;
+            }
+        }
+        CHECK(out.flight_mode == (uint8_t)FC_FLIGHT_MODE_ARMED, "dshot flags: armed");
+        bf_host_state hs;
+        memset(&hs, 0, sizeof(hs));
+        bf_host_get_state(&hs);
+        CHECK(hs.dshot_telemetry_active == 1u, "dshot flags: isDshotTelemetryActive");
+        CHECK(hs.rpm_filter_enabled == 1u, "dshot flags: RPM filter enabled");
+        for (int i = 0; i < 4; i++) {
+            /* esc_erpm[i] контракта -> BF-мотор bf_to_contract[i] -> обратно
+             * в out.motor_rpm[i] (тот же контрактный индекс). */
+            const float want = erpm[i] / (float)pairs[k];
+            CHECK(fabsf(out.motor_rpm[i] - want) <= 30.0f + 0.015f * want,
+                  "dshot flags: motor_rpm[i] = eRPM/pairs in contract order");
+        }
+        fc_destroy(c);
+    }
+}
+
 int main(void) {
     printf("== fc_sitl_bf loop test (Betaflight 4.5.1 desktop host-HAL, T-008) ==\n");
 
@@ -1004,6 +1059,9 @@ int main(void) {
             fc_destroy(c);
         }
     }
+
+    /* T-003-esc_simulation_bluejay: флаги DShot telemetry/RPM filter. */
+    test_dshot_telemetry_flags();
 
     /* T-126: контракт IMU (imu_semantics.h). */
     imu_semantics_run("betaflight", &checks, &fails, 0);
