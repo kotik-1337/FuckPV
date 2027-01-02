@@ -493,8 +493,9 @@ static void test_t191_class_profiles(void) {
     CHECK(fc_parity_validate(&p3, err, sizeof(err)) == 0, "T-191 3in profile valid");
     CHECK(fc_parity_validate(&p7, err, sizeof(err)) == 0, "T-191 7in profile valid");
 
-    /* 3": T-212 round4 + T-008 (tpa_up2_dterm_down7p5): rates 60/60/62,
-     * P 45/48/74, I 60/64/14, D 64/70/60, D_MIN 54/58/0, FF 82/86/108,
+    /* 3": T-212 round4 + T-008 (tpa_up2_dterm_down7p5) + T-008-frames-fix yaw
+     * tuning: rates 60/60/62, P 45/48/74, I 60/64/8 (yaw I 14→8),
+     * D 64/70/60, D_MIN 54/58/0, FF 82/86/108,
      * TPA 30%, AG 36/36, yaw LPF 180, gyro 250/500/500, D-term 80/139/150,
      * FF smooth 42 / jitter 6 / boost 1, relax 16. */
     CHECK(p3.rate[0] == 60.0f && p3.rate[1] == 60.0f && p3.rate[2] == 62.0f &&
@@ -506,7 +507,7 @@ static void test_t191_class_profiles(void) {
               fc_parity_rates_actual_dps(2, 1.0f, &p3) < 620.1f,
           "T-212 phys 3in full stick roll 600 / yaw 620 dps");
     CHECK(p3.pid_p[0] == 45.0f && p3.pid_p[1] == 48.0f && p3.pid_p[2] == 74.0f &&
-              p3.pid_i[0] == 60.0f && p3.pid_i[1] == 64.0f && p3.pid_i[2] == 14.0f &&
+              p3.pid_i[0] == 60.0f && p3.pid_i[1] == 64.0f && p3.pid_i[2] == 8.0f &&
               p3.pid_d[0] == 64.0f && p3.pid_d[1] == 70.0f && p3.pid_d[2] == 60.0f &&
               p3.pid_ff[0] == 82.0f && p3.pid_ff[1] == 86.0f && p3.pid_ff[2] == 108.0f &&
               p3.d_min[0] == 54.0f && p3.d_min[1] == 58.0f && p3.d_min[2] == 0.0f,
@@ -677,7 +678,7 @@ static void test_known_parity_diagnostics(void) {
     printf("DIAG T-212 round4 + T-008-pid-fix PID/FF/TPA/AG/boost 3\"/5F/5R/7LR/7R: "
            "5F P36/38/58 I56/60/16 D50/56/54 D_MIN42/46 TPA25 FF104/108/120 32/8/6 AG60/60 TB2, "
            "5R P34/36/60 I62/66/16 D56/62/58 D_MIN48/52 TPA24 dterm135 FF100/104/116 32/8/4 AG55/55 TB1, "
-           "3in P45/48/74 I60/64/14 D64/70/60 D_MIN54/58 TPA30 dterm139 FF82/86/108 42/6/1 AG36/36 TB1, "
+           "3in P45/48/74 I60/64/8 D64/70/60 D_MIN54/58 TPA30 dterm139 FF82/86/108 42/6/1 AG36/36 TB1, "
            "7LR P50/52/78 I89/94/17 D48/52/54 FF130/135/136 TPA32 AG65/65 TB2, "
            "7R P47/49/78 I78/82/18 D56/60/54 D_MIN42/46 TPA20 FF108/112/136 32/9/4 AG45/45 TB2 "
            "(P/D_MIN compromise for Level A full comparator); "

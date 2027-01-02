@@ -106,10 +106,12 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
     /* T-191: per-class раскладка, синхронно с fc_parity_default_for_class(). */
     p.rate[2] = 70.0f; /* T-212 phys: 5" yaw rate 70 */
     if (class_id == FC_DRONE_CLASS_3IN) {
-        /* T-212 round4 + T-008-pid-fix 3": P 45/48/74, I 60/64/14,
-         * D 64/70/60, D_MIN 54/58/0, FF 82/86/108, smooth 42/jitter 6/boost 1,
+        /* T-212 round4 + T-008-pid-fix 3" + T-008-frames-fix yaw tuning:
+         * P 45/48/74, I 60/64/8 (yaw I 14→8), D 64/70/60,
+         * D_MIN 54/58/0, FF 82/86/108, smooth 42/jitter 6/boost 1,
          * TPA 30% (tpa_up2_dterm_down7p5: 28→30; dterm 150→139), AG 36/36,
-         * yaw LPF 180, dterm 80/139/150, relax 16, throttle_boost 1%. */
+         * yaw LPF 180, dterm 80/139/150, relax 16, throttle_boost 1%;
+         * синхронно с fc_parity.c и presets/control/drone_3_cinewhoop.json. */
         p.rate[0] = 60.0f;
         p.rate[1] = 60.0f;
         p.rate[2] = 62.0f;
@@ -118,7 +120,7 @@ static inline bf_host_parity_cfg bf_host_parity_default_for_class(int class_id) 
         p.pid_p[2] = 74.0f;
         p.pid_i[0] = 60.0f;
         p.pid_i[1] = 64.0f;
-        p.pid_i[2] = 14.0f;
+        p.pid_i[2] = 8.0f;
         p.pid_d[0] = 64.0f;
         p.pid_d[1] = 70.0f;
         p.pid_d[2] = 60.0f;

@@ -417,7 +417,7 @@ static void test_class_profiles(void) {
     CHECK(read_applied_profile("custom-name", 0.0f, 0.0f, &pun),
           "T-191 unknown craft_name -> baseline 5in");
     CHECK(p3.rate[0] == 60.0f && p3.rate[2] == 62.0f && p3.pid_p[0] == 45.0f &&
-              p3.pid_p[2] == 74.0f && p3.pid_i[0] == 60.0f && p3.pid_i[2] == 14.0f &&
+              p3.pid_p[2] == 74.0f && p3.pid_i[0] == 60.0f && p3.pid_i[2] == 8.0f &&
               p3.pid_d[2] == 60.0f && p3.pid_d[0] == 64.0f && p3.yaw_lpf_hz == 180.0f &&
               p3.pid_ff[1] == 86.0f && p3.d_min[1] == 58.0f && p3.tpa_rate_pct == 30.0f &&
               p3.dterm_lpf_max_hz == 139.0f && p3.iterm_relax_cutoff_hz == 16.0f &&
@@ -426,7 +426,7 @@ static void test_class_profiles(void) {
               p3.feedforward_jitter == 6.0f && p3.feedforward_boost == 1.0f &&
               p3.anti_gravity_gain == 36.0f && p3.anti_gravity_p_gain == 36.0f &&
               p3.throttle_boost_pct == 1.0f,
-          "T-008 3in expected PID/rates/FF/D_MIN/TPA30/dterm139/filters");
+          "T-008-frames-fix 3in expected PID(yaw I8)/rates/FF/D_MIN/TPA30/dterm139/filters");
     CHECK(p7.rate[0] == 55.0f && p7.rate[2] == 65.0f && p7.pid_p[2] == 78.0f &&
               p7.pid_d[0] == 48.0f && p7.pid_d[1] == 52.0f && p7.pid_d[2] == 54.0f &&
               p7.yaw_lpf_hz == 170.0f && p7.pid_i[0] == 89.0f && p7.pid_i[2] == 17.0f &&

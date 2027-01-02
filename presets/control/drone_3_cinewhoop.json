@@ -15,7 +15,7 @@
   },
   "pid": {
     "p": [45, 48, 74],
-    "i": [60, 64, 14],
+    "i": [60, 64, 8],
     "d": [64, 70, 60],
     "f": [82, 86, 108],
     "d_min": [54, 58, 0]
@@ -67,5 +67,5 @@
     "maxthrottle_us": 2000,
     "mincommand_us": 1000
   },
-  "notes": "T-218 default class profile, synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+  "notes": "T-008-frames-fix 3\" yaw tuning: yaw I 14->8 (P 74/D 60/FF 108/yaw LPF 180 unchanged), synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047); after T-005 Izz 7.0e-4."
 }
