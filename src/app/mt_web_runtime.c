@@ -19,6 +19,8 @@
 #include "audio_internal.h" /* T-262: os_factor_cur для диагностики */
 #include "camera/camera_profiles.h"
 #include "fc_sitl_ext.h"
+#include "cp_world_esc.h" /* T-006: события Bluejay ESC */
+#include "fc_sitl_events.h" /* T-006: BF beeper / DShot-команды */
 #include "mt_api/camera.h"
 #include "mt_api/core_math.h"
 #include "mt_api/core_physics.h"
@@ -208,6 +210,19 @@ typedef struct {
     int audio_last_impact_milli;
     uint64_t audio_disarmed_ticks;
     uint64_t audio_next_beacon_tick;
+    /* T-006: реальные BF/ESC события писков. */
+    int audio_beeper_on;
+    uint32_t audio_beeper_on_time_us;
+    uint16_t audio_beeper_freq_hz;
+    int audio_esc_dedup_valid;
+    uint32_t audio_esc_dedup_tick;
+    uint8_t audio_esc_dedup_kind;
+    uint8_t audio_esc_dedup_tone;
+    uint8_t esc_melody[APP_ESC_MELODY_SIZE];
+    uint8_t esc_melody_len;
+    uint8_t esc_melody_set;
+    uint8_t esc_startup_beep;
+    uint32_t audio_events_esc;
     uint32_t audio_render_calls;
     uint64_t audio_render_frames;
     uint64_t audio_telemetry_pushes;
@@ -760,6 +775,35 @@ static void rt_audio_refresh_gate(void) {
     }
 }
 
+static void rt_esc_drone_id(char *out, size_t cap);
+
+/* T-006: мелодия/startup_beep из fuckpv.esc.v1 -> audio desc. */
+static void rt_audio_sync_esc_config(void) {
+    char drone[APP_ESC_DRONE_ID_MAX];
+    uint8_t mel[APP_ESC_MELODY_SIZE];
+    uint8_t mlen = 0u;
+    uint32_t sb = 1u;
+    memset(mel, 0, sizeof(mel));
+    g_rt.esc_melody_set = 0u;
+    g_rt.esc_melody_len = 0u;
+    g_rt.esc_startup_beep = 1u;
+    if (!g_rt.storage.have_esc || g_rt.storage.corrupt_esc)
+        return;
+    rt_esc_drone_id(drone, sizeof(drone));
+    (void)app_esc_settings_get_melody(&g_rt.storage.esc, drone, 0, mel, sizeof(mel), &mlen);
+    if (!app_esc_settings_get_field(&g_rt.storage.esc, drone, 0,
+                                    APP_ESC_FIELD_STARTUP_BEEP, &sb))
+        sb = 1u;
+    if (mlen > 0u) {
+        if (mlen > (uint8_t)sizeof(g_rt.esc_melody))
+            mlen = (uint8_t)sizeof(g_rt.esc_melody);
+        memcpy(g_rt.esc_melody, mel, mlen);
+        g_rt.esc_melody_len = mlen;
+        g_rt.esc_melody_set = 1u;
+    }
+    g_rt.esc_startup_beep = sb ? 1u : 0u;
+}
+
 static void rt_audio_apply_desc(void) {
     as_drone_desc d;
     app_web_audio_desc_diag diag;
@@ -768,6 +812,10 @@ static void rt_audio_apply_desc(void) {
         return;
     if (!app_web_audio_build_desc(&g_rt.desc, &g_rt.audio_settings, &d, &diag))
         return;
+    rt_audio_sync_esc_config();
+    app_web_audio_apply_esc_config(&d, g_rt.esc_melody_set ? g_rt.esc_melody : NULL,
+                                   g_rt.esc_melody_len, g_rt.esc_startup_beep ? 1 : 0);
+    diag.startup_beep_enable = (uint32_t)d.startup_beep_enable;
     rc = as_set_drone_desc(&d);
     if (rc == MT_OK) {
         g_rt.audio_diag = diag;
@@ -890,8 +938,67 @@ static void rt_audio_trigger_beeper(uint16_t freq_hz, uint16_t duration_ms) {
     g_rt.audio_beeper_triggers++;
 }
 
-/* Старт сцены/уровня (или quick restart): сброс фаз синтезатора и событие
- * STARTUP («подключение аккумулятора»). */
+/* T-006: реальные события BF-бипера и Bluejay ESC -> as_trigger_beeper/as_push_event.
+ * SAVE_SETTINGS обновляет fuckpv.esc.v1 (direction) и сохраняется. */
+static void rt_audio_poll_real_events(void) {
+    cp_esc_event ev;
+    if (g_rt.world) {
+        while (cp_world_poll_esc_event(g_rt.world, &ev) == 1) {
+            g_rt.audio_events_esc++;
+            if (ev.kind == (uint8_t)CP_ESC_EV_SAVE_SETTINGS) {
+                app_esc_settings_state st_tmp;
+                memset(&st_tmp, 0, sizeof(st_tmp));
+                st_tmp.settings = g_rt.storage.esc;
+                int ch = app_esc_settings_on_event(&st_tmp, &ev);
+                if (ch > 0) {
+                    g_rt.storage.esc = st_tmp.settings;
+                    if (g_rt.storage_bound)
+                        (void)mt_web_rt_settings_save();
+                }
+                continue;
+            }
+            if (g_rt.audio_esc_dedup_valid &&
+                g_rt.audio_esc_dedup_tick == (uint32_t)g_rt.tick &&
+                g_rt.audio_esc_dedup_kind == ev.kind &&
+                g_rt.audio_esc_dedup_tone == ev.tone_id)
+                continue;
+            g_rt.audio_esc_dedup_valid = 1;
+            g_rt.audio_esc_dedup_tick = (uint32_t)g_rt.tick;
+            g_rt.audio_esc_dedup_kind = ev.kind;
+            g_rt.audio_esc_dedup_tone = ev.tone_id;
+            uint32_t type = 0u;
+            if (app_web_audio_map_esc_event(ev.kind, ev.tone_id, &type))
+                rt_audio_push_event(type, 1.0f);
+        }
+    }
+    fc_sitl_beeper_event bev;
+    while (fc_sitl_beeper_pop(&bev)) {
+        if (bev.on) {
+            if (!g_rt.audio_beeper_on) {
+                g_rt.audio_beeper_on = 1;
+                g_rt.audio_beeper_on_time_us = bev.time_us;
+                g_rt.audio_beeper_freq_hz = bev.freq_hz ? bev.freq_hz : 2700u;
+            }
+        } else if (g_rt.audio_beeper_on) {
+            g_rt.audio_beeper_on = 0;
+            uint32_t dur_us = (bev.time_us >= g_rt.audio_beeper_on_time_us)
+                                  ? (bev.time_us - g_rt.audio_beeper_on_time_us)
+                                  : 0u;
+            if (dur_us < 1000u)
+                continue;
+            uint32_t dur_ms = (dur_us + 500u) / 1000u;
+            if (dur_ms == 0u)
+                dur_ms = 1u;
+            if (dur_ms > 2000u)
+                dur_ms = 2000u;
+            rt_audio_trigger_beeper(g_rt.audio_beeper_freq_hz ? g_rt.audio_beeper_freq_hz : 2700u,
+                                    (uint16_t)dur_ms);
+        }
+    }
+}
+
+/* Старт сцены/уровня (или quick restart): сброс фаз синтезатора. STARTUP —
+ * только реальное событие CP_ESC_EV_STARTUP_MELODY от ESC Bluejay. */
 static void rt_audio_scene_start(void) {
     rt_audio_sync_from_settings(0);
     rt_audio_apply_desc();
@@ -903,11 +1010,11 @@ static void rt_audio_scene_start(void) {
     g_rt.audio_startup_sent = 0;
     g_rt.audio_disarmed_ticks = 0u;
     g_rt.audio_next_beacon_tick = 0u;
+    g_rt.audio_esc_dedup_valid = 0;
+    g_rt.audio_beeper_on = 0;
     if (!g_rt.audio_inited)
         return;
     as_reset();
-    rt_audio_push_event(AS_EVENT_STARTUP, 1.0f);
-    g_rt.audio_startup_sent = 1;
 }
 
 /* События/телеметрия на каждом 8 кГц тике симуляции. */
@@ -915,11 +1022,11 @@ static void rt_audio_sim_tick(void) {
     as_telemetry t;
     as_impact imp;
     int crashed_now;
-    int armed_now;
-    int failsafe_now;
     uint32_t flags;
-    int event_pushed = 0;
-    if (!g_rt.audio_inited || !g_rt.fc)
+    if (!g_rt.fc)
+        return;
+    rt_audio_poll_real_events();
+    if (!g_rt.audio_inited)
         return;
     flags = g_rt.st.flags;
     crashed_now = (flags & CP_STATE_FLAG_CRASHED) != 0u ? 1 : 0;
@@ -929,51 +1036,12 @@ static void rt_audio_sim_tick(void) {
         g_rt.audio_impact_pushes++;
         g_rt.audio_last_impact_milli = (int)(imp.strength * 1000.0f + 0.5f);
         g_rt.audio_last_event_type = 0;
-        event_pushed = 1;
     }
     g_rt.audio_prev_contact = g_rt.st.contact_flags;
     g_rt.audio_prev_crashed = crashed_now;
-    if ((flags & CP_STATE_FLAG_RESPAWNED) != 0u && !g_rt.audio_prev_respawned) {
+    if ((flags & CP_STATE_FLAG_RESPAWNED) != 0u && !g_rt.audio_prev_respawned)
         rt_audio_push_event(AS_EVENT_RESPAWN, 1.0f);
-        event_pushed = 1;
-    }
     g_rt.audio_prev_respawned = (flags & CP_STATE_FLAG_RESPAWNED) != 0u ? 1 : 0;
-    armed_now = (g_rt.fcout.status_flags & FC_STATUS_ARMED) != 0u ? 1 : 0;
-    if (armed_now != g_rt.audio_armed_prev) {
-        if (armed_now) {
-            rt_audio_push_event(AS_EVENT_ARM, 1.0f);
-            g_rt.audio_disarmed_ticks = 0u;
-            g_rt.audio_next_beacon_tick = 0u;
-        } else {
-            rt_audio_push_event(AS_EVENT_DISARM, 1.0f);
-            g_rt.audio_disarmed_ticks = 0u;
-            g_rt.audio_next_beacon_tick = 0u;
-        }
-        g_rt.audio_armed_prev = armed_now;
-        event_pushed = 1;
-    }
-    failsafe_now = (g_rt.fcout.status_flags & FC_STATUS_FAILSAFE) != 0u ? 1 : 0;
-    if (failsafe_now && !g_rt.audio_prev_failsafe) {
-        /* FC buzzer (Betaflight-подобный тон) на фронт failsafe. */
-        rt_audio_trigger_beeper(2700u, 200u);
-        event_pushed = 1;
-    }
-    g_rt.audio_prev_failsafe = failsafe_now;
-    /* Маяк: 10 мин (600 с) симуляции в disarm, затем каждые 2 с (по тикам,
-     * не по wall clock — RESEARCH-16 §5.4). */
-    if (!armed_now) {
-        uint64_t delay = (uint64_t)MT_WEB_TICK_HZ * 600u;
-        g_rt.audio_disarmed_ticks++;
-        if (g_rt.audio_disarmed_ticks >= delay + g_rt.audio_next_beacon_tick) {
-            rt_audio_push_event(AS_EVENT_BEACON, 1.0f);
-            g_rt.audio_next_beacon_tick += (uint64_t)MT_WEB_TICK_HZ * 2u;
-            event_pushed = 1;
-        }
-    } else {
-        g_rt.audio_disarmed_ticks = 0u;
-        g_rt.audio_next_beacon_tick = 0u;
-    }
-    (void)event_pushed;
     app_web_audio_fill_telemetry(&g_rt.st, &t);
     as_push_telemetry(&t);
     g_rt.audio_telemetry_pushes++;
@@ -1822,6 +1890,10 @@ static void rt_esc_apply_world(cp_world *w) {
     rt_esc_drone_id(drone, sizeof(drone));
     if (app_esc_settings_apply_to_world(&g_rt.storage.esc, w, drone) != 0)
         rt_set_error("esc settings apply failed");
+    else {
+        rt_audio_sync_esc_config();
+        rt_audio_apply_desc();
+    }
 }
 
 static int rt_build_scene(void) {
@@ -2042,6 +2114,19 @@ static void rt_sim_tick(void) {
         for (k = 0; k < 4; k++)
             in.dshot[k] = g_rt.fcout.dshot[k];
         in.dshot_valid = 0x0Fu;
+    }
+    /* T-006: BF DShot-команды -> cp_esc_input (валидный кадр для целевых моторов). */
+    {
+        fc_sitl_dshot_cmd cmd;
+        while (fc_sitl_dshot_cmd_pop(&cmd)) {
+            int k;
+            for (k = 0; k < 4; k++) {
+                if (cmd.motor_mask & (uint8_t)(1u << k))
+                    in.dshot[k] = cmd.command;
+            }
+            if (cmd.motor_mask != 0u)
+                in.dshot_valid = 0x0Fu;
+        }
     }
     cp_step(g_rt.world, &in, &g_rt.st);
     /* T-250: защита после crash/respawn паритетна desktop T-212 — force disarm
