@@ -47,3 +47,80 @@ GCR round-trip, eRPM, батарея, 12 негативных `pt_validate`, м�
   `ctest -LE slow -j4`: CR 69/69 (2 SKIP), BF 78/78 (2 SKIP). Golden `hover`, `step`,
   `hover_fc`, `hover_bf` перегенерированы по ADR-040 (double-gen + 3 replay, см.
   `docs/perf/mt_sim.md`).
+
+## T-002-frames-fix (2027-01-02): исправления AUDIT-001-frames-fix (A-001, A-003, A-005, A-006, A-008, A-009, A-010)
+
+- **A-001 (MAJOR) — arming ESC только по валидным DShot-кадрам** (`pt_esc.c`, `pt_world.c`):
+  `pt_esc_step` накапливает `t_arm_zero_s` только в тике, где был валидный кадр от
+  `pt_esc_dshot_rx` (`t_since_frame_s==0 && frames_ok>0`); при `throttle_cmd>=48` таймер
+  сбрасывается; таймаут `dshot_timeout_ms`/`SIGNAL_LOST` сбрасывает `armed` и `t_arm_zero_s`.
+  При потере кадров одного мотора он disarmed, остальные продолжают работать; первый кадр >48
+  после тишины/потери не запускает мотор; re-arm — только после 300 мс валидных нулевых
+  кадров. `pt_respawn_reset` выставляет `t_since_frame_s=dt`, чтобы сброс не имитировал
+  принятый кадр. Тесты `test_esc_arming_a001`: standalone `pt_esc`, мир без кадров, частичная
+  маска `dshot_valid=0x0E`, `SIGNAL_LOST→recovery` и первый кадр >48 после потери.
+- **A-003 (MINOR) — жёсткий потолок `max_erpm`** (`pt_esc.c`): в RUN при
+  `|erpm| > max_erpm` `duty_target` не растёт и дополнительно ограничивается
+  `duty_applied * (max_erpm / |erpm|)`; после возврата под потолок ограничение снимается
+  (рост — по `rpm_power_slope`). Тест `test_max_erpm_a003`: при `max_erpm=120000` eRPM
+  удерживается ≤+5 %, скважность <1, тяга ниже, ESC остаётся RUN без fault.
+  **Влияние на 3" пресет:** `presets/drone_3_cinewhoop.json` имеет `max_erpm=250000`, но
+  ранее фактически уходил к ~326–329k eRPM; теперь полный газ упирается в потолок:
+  установившийся eRPM ~250k, ток ~28 А, скважность ~0.5 — 3" станет ещё медленнее до
+  перекалибровки пресета в T-004/п.1 (`presets/` не менялся). Ожидание
+  `powertrain_current_limit_unit` (3cine) обновлено под потолок с добавлением проверок
+  `|erpm| <= 1.05*max_erpm` и `duty < 0.99`.
+- **A-005 (MINOR) — перегрев АКБ в физике** (`pt_battery.c`): множитель
+  `1 + 0.02*(T - temp_max_c)` при `T > temp_max_c` перенесён в `r_ts_factor` (единый для
+  R0/R1/R2, `pt_battery_r0_pack`, `pt_battery_step`, RC-ветвей и тепла); из
+  `pt_battery_r_total` убран дубль. Arrhenius-база по-прежнему снижает R с ростом T, но
+  относительно той же температуры без перегрева R выше (×1.5 при 95 °C при пороге 70 °C),
+  просадка глубже, мощность ниже. Тест `test_battery_overtemp_a005`: флаг `OVERTEMP` на
+  пороге/выше, ×1.5 `r0_pack` при 95 °C, рост `v_rc`/просадки и падение `p_w` относительно
+  идентичной АКБ с отключённым порогом (`temp_max_c=200`).
+- **A-006 (MINOR) — `turtle_mode`** (`pt_world.c`): при `turtle_mode[i]=1` и
+  `esc.direction ∈ {BIDIR, BIDIR_REVERSED}` валидный кадр DShot в диапазоне 48..2047
+  преобразуется `cmd' = 48 + 2047 - cmd` (инверсия знака `throttle_norm`, §5.3
+  `bluejay_emulation.md`); команды <48 и направления NORMAL/REVERSED не затрагиваются;
+  публичный заголовок не менялся. Тест `test_turtle_mode_a006`: прямой и реверсивный
+  spin/thrust, реверс на ходу за 0.8 с, игнорирование флага для NORMAL (выход и хеш
+  совпадают).
+- **A-008 (MINOR) — канонический `pt_hash`** (`pt_world.c`): добавлены `duty_target`,
+  `last_cmd`, `cmd_repeat`, мутируемые `esc.desc.{direction, edt_enable,
+  bidirectional_telemetry}`, `bat.{cutoff_timer_s, cutoff_recover_s, cutoff_active}`,
+  `esc.edt_phase`, `w->err_count` (R14); буфер 512 Б. Тест `test_hash_sensitivity_a008`
+  проверяет чувствительность к каждому полю и восстановление хеша. **Golden:** изменение
+  раскладки хеша меняет `cp_state_hash` всех сценариев; 6 golden и replay-манифесты
+  перегенерированы по ADR-040 §6 / `docs/perf/mt_sim.md` (двойная генерация replay
+  байт-в-байт + 3 replay байт-в-байт, платформа `windows-gcc-local`), заголовки replay
+  (кроме manifest/final/CRC) не менялись; хеши/CRC — в `docs/perf/core_powertrain.md`.
+- **A-009 (MINOR) — coast при отсечке АКБ** (`pt_motor.c`, `pt_world.c`, `pt_internal.h`):
+  при активной отсечке шина `v_bus=0`, скважность ESC принудительно 0
+  (`duty_target/applied=0`), ESC уходит в штатный brownout FAULT (`v_bus < v_brownout_v`);
+  моторы считаются приватным `pt_motor_coast_step`: ток/медные потери/электрический момент
+  = 0, остаются железо, механика и тепло; механика (проп/трение) даёт выбег. Выход:
+  `ibat_a=0`, `power_w=0`, `vbat_v` — конечное напряжение покоя АКБ, активны флаги
+  `PT_OUT_FLAG_BAT_CUTOFF`/`PT_BAT_FLAG_CUTOFF`. Тест
+  `test_battery_cutoff_coast_a009`: переход в отсечку на вращающихся моторах, `current_a≈0`,
+  `motor_torque_nm≈0`, `duty=0`, ESC FAULT/BROWNOUT, прирост температуры обмотки <2 °C за
+  0.25 с, выбег rpm. Существующий T-203 обновлён по времени выбега (порог тяги прежний
+  <0.05 Н).
+- **A-010 (MINOR) — энергобаланс/тепло мотора** (`pt_motor.c`, `pt_world.c`,
+  `pt_internal.h`): `derate = pt_motor_derate(desc, t_bell_c)`; `ke` и `kt_eff` оба
+  масштабируются потоком магнитов; `pt_motor_predict_current`, демод-метрика, алгебра шины
+  и `w_esc_cap_drive` используют тот же де-рейт; `p_mech_loss` добавлен в тепловой узел
+  колокола (`motor_thermal_step`). Тест `test_motor_energy_derate_a010`: при 130→118 °C
+  `kt_eff/ke` снижены по де-рейту, `predict_current` совпадает с шагом, энергобаланс
+  `v_term*i = torque*ω + P_cu` <1 %, колокол с трением греется сильнее при том же ω и
+  нулевом токе.
+- **Проверки:** `test_core_powertrain` 300/300; полный `ctest -LE slow -j4` 104/104
+  (1 штатный skip `mt_app_gl_smoke`); `ctest -L slow` 3/3 (`level_bando_test`,
+  `level_race_ring_test_slow`, `flight_control_parity`); `replay_v1_v2` и все 6 `det_*`
+  PASS на новых golden; гейты `check_deps` OK (13 модулей, WARN platform_fs),
+  `check_flags` OK (144 clang-cl), `check_symbols` OK (10 библиотек, 154757 инструкций),
+  `check_mojibake` OK (1094 файла), `git diff --check` чисто.
+- **Открытые вопросы/ограничения:** A-003 требует перекалибровки 3" пресета (T-004/п.1,
+  `max_erpm` в `presets/` не трогался); A-006 реализован в `pt_world` через инверсию
+  DShot-команды для BIDIR* (поля `turtle_mode` в замороженном `pt_esc` нет), для
+  NORMAL/REVERSED флаг игнорируется; A-009 сохраняет ESC FAULT/BROWNOUT на обесточенной
+  шине как штатную защиту (моторы не RUN, а coast); `docs/perf/mt_sim.md` не изменялся.
