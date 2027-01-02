@@ -3700,3 +3700,12 @@
 - merge: PR #340 merged **`7c02984`** (base `nemotron-new-levels`), локальный fast-forward + push origin и gitverse; `docs/STATUS.md` обновлён (T-022 done).
 - next: T-023 (советские объекты и здания с интерьером по ресёрчам 19/20) — новая ветка/worktree от `7c02984`; затем T-024 (финальный аудит/сборка/CI/отчёт PO).
 - refs: L-026; T-022-nemotron-new-levels; PR #340; commits `b13bfa8`,`5f6889d`,`589f275`,`4bfb04f`,`215b2d3`,`c8050c1`,`e800dba`,`cdcd08a`,`7c02984`; `C:\Temp\fpv-nl-wt-T022\build\qa_t022`
+
+## L-028-nemotron-new-levels — T-023 (советские объекты и здания с интерьером) принята (PR #345, merge `e8f0c01`)
+
+- actor: оркестратор (Multitool, DeepSeek v4.1 Flash, reasoning=max) + субагент T-023 (сессия `ses_e5d284cd617ffeQ7LnlIFvUSPayT`, ветка `task/T-023-nemotron-new-levels-soviet-props`, worktree `C:\Temp\fpv-nl-wt-T023`, PR #345; принята с первого круга).
+- review: 12 новых моделей (КТПН-250, ШР11, РСП, ПО-2, опора труб, стеклоблоки, семафор с охристыми крыльями, ЗИЛ-130, МТЗ-80, ЛиАЗ-677, теплоузел, опора ЛЭП СВ 95-2) + 1 текстура `bv3_glass_blocks`; 8 проходимых интерьеров (котельная с 2 ДКВР-6,5-13/галереей/тельфером/4 РСП, автопарк с 3 боксами и ЗИЛ-130, 6 открытых гаражей, АБК/столовая с 5 комнатами/кухней/стеклоблоками, ГСМ с насосом/баком/трубами/пожарным щитом, ТП с 2 трансформаторами/КСО-10/щитом, КПП с комнатой дежурного/холлом, навес-склад); наружные объекты по зонам, таблички «ВЫСОКОЕ НАПРЯЖЕНИЕ»/«ПАР — ОПАСНО»; красные элементы семафора и щита ГСМ заменены охристыми.
+- checks оркестратора: PR #345 `MERGEABLE`; `mtool info` — tris 95 252 (<100k, V-42 нет), meshes 372, textures 39, colliders 1056, checks OK; `test_level_fast.py` 35/0; `check_mojibake` OK (1718); `test_encoding_hygiene` 71/0; `git diff --check` чист; `tests/tooling/test_level_fast.py` не изменён (0 строк диффа); `test_mt_app.py` обновлён 918→1056; QA `build/qa_t023/shots/` (45 GL-кадров) просмотрены: интерьеры/объекты читаются, новых красных/розовых табличек и крыльев нет; отмечен сохранённый красный барьер КПП из ранних задач.
+- merge: PR #345 merged **`e8f0c01`** (base `nemotron-new-levels`), локальный fast-forward + push origin и gitverse; `docs/STATUS.md` обновлён (T-023 done).
+- next: T-024 — финальный независимый аудит, полный desktop+WASM ctest/гейты, сборка Windows x64 (+WASM), CI, отчёт PO.
+- refs: L-027; T-023-nemotron-new-levels; PR #345; commits `e80ad77`,`84ea6b2`,`e8f0c01`; `C:\Temp\fpv-nl-wt-T023\build\qa_t023`
