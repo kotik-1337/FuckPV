@@ -272,10 +272,72 @@ static void test_validate(void) {
     bad.powertrain.motor[3].kv = MT_NAN;
     CHECK(cp_validate(&bad, err, sizeof(err)) == MT_ERR_CONFIG, "V13 NaN motor kv");
 
+    /* A-013: cp_step всегда 1/8000 (MT_DT_S); несовместимый шаг powertrain
+     * (profile=1 -> 1/4000, dt_override 1/4000) отклоняется cp_validate. */
+    bad = make_desc();
+    bad.powertrain.profile = 1;
+    CHECK(cp_validate(&bad, err, sizeof(err)) == MT_ERR_CONFIG, "V15 profile=1 rejected");
+    CHECK(strstr(err, "1/8000") != NULL && strstr(err, "profile") != NULL,
+          "V15 err mentions profile/1/8000");
+    CHECK(cp_create(&bad, NULL) == NULL, "V15 cp_create rejects profile=1");
+
+    bad = make_desc();
+    bad.powertrain.dt_override_s = 1.0f / 4000.0f;
+    CHECK(cp_validate(&bad, err, sizeof(err)) == MT_ERR_CONFIG,
+          "V16 dt_override=1/4000 rejected");
+    CHECK(strstr(err, "dt") != NULL, "V16 err mentions dt");
+    CHECK(cp_create(&bad, NULL) == NULL, "V16 cp_create rejects dt_override=1/4000");
+
+    bad = make_desc();
+    bad.powertrain.dt_override_s = MT_DT_S;
+    CHECK(cp_validate(&bad, err, sizeof(err)) == MT_OK,
+          "V17 dt_override=1/8000 (nonzero) accepted");
+    CHECK(cp_validate(&bad, NULL, 0) == MT_OK, "V17 accepted without err buffer");
+
     cp_world* wv = cp_create(&good, NULL);
     CHECK(wv != NULL, "V14 cp_create valid");
     cp_destroy(wv);
     printf("validate: ok\n");
+}
+
+/* A-013: dt_override == MT_DT_S даёт то же поведение, что и дефолт (0). */
+static void test_dt_override(void) {
+    cp_desc base = make_desc();
+    cp_desc d = make_desc();
+    d.powertrain.dt_override_s = MT_DT_S;
+    CHECK(cp_validate(&d, NULL, 0) == MT_OK, "DT0 dt_override=MT_DT_S valid");
+    cp_world* w0 = cp_create(&base, NULL);
+    cp_world* w1 = cp_create(&d, NULL);
+    CHECK(w0 != NULL && w1 != NULL, "DT1 create both worlds");
+    if (!w0 || !w1) {
+        if (w0) cp_destroy(w0);
+        if (w1) cp_destroy(w1);
+        return;
+    }
+    cp_esc_input in;
+    memset(&in, 0, sizeof(in));
+    in.dshot_valid = 0x0Fu;
+    for (int i = 0; i < 4; i++) in.dshot[i] = 700u;
+    cp_state s0, s1;
+    memset(&s0, 0, sizeof(s0));
+    memset(&s1, 0, sizeof(s1));
+    for (int k = 0; k < 2000; k++) {
+        cp_step(w0, &in, &s0);
+        cp_step(w1, &in, &s1);
+    }
+    CHECK(cp_state_hash(w0) == cp_state_hash(w1),
+          "DT2 dt_override=1/8000 hash equals default");
+    CHECK(memcmp(&s0, &s1, sizeof(s0)) == 0, "DT2 dt_override=1/8000 state equals default");
+
+    cp_desc badp = make_desc();
+    badp.powertrain.profile = 1;
+    CHECK(cp_create(&badp, NULL) == NULL, "DT3 cp_create rejects profile=1");
+    cp_desc badt = make_desc();
+    badt.powertrain.dt_override_s = 1.0f / 4000.0f;
+    CHECK(cp_create(&badt, NULL) == NULL, "DT4 cp_create rejects dt_override=1/4000");
+    cp_destroy(w0);
+    cp_destroy(w1);
+    printf("dt_override: ok\n");
 }
 
 /* ---------------- ADR-030: spawn-поза ---------------- */
@@ -745,6 +807,7 @@ int main(void) {
     mt_fp_env_init();
     printf("== core_physics tests ==\n");
     test_validate();
+    test_dt_override();
     test_validate_spawn();
     test_spawn_pose();
     test_hash();
