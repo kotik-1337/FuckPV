@@ -13,16 +13,15 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; main faces on +-Z"
   },
-  "tris": 1276,
-  "part_count": 7,
+  "tris": 546,
+  "part_count": 6,
   "parts": [
     "pedestal",
     "pedestal_top",
     "stele_slab",
     "stele_trim",
     "sign_panels",
-    "signs_lit",
-    "signs_yellow"
+    "signs_lit"
   ],
   "part_info": [
     {
@@ -62,7 +61,7 @@
       "part_id": "sign_panels__mat_sign_dark",
       "material": "mat_sign_dark",
       "material_key": "mat_sign_dark",
-      "triangles": 48,
+      "triangles": 24,
       "collider_hint": false
     },
     {
@@ -71,14 +70,6 @@
       "material": "mat_sign_white_lit",
       "material_key": "mat_sign_white_lit",
       "triangles": 462,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_yellow",
-      "part_id": "signs_yellow__mat_sign_yellow",
-      "material": "mat_sign_yellow",
-      "material_key": "mat_sign_yellow",
-      "triangles": 706,
       "collider_hint": false
     }
   ],

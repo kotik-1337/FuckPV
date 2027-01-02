@@ -55,8 +55,18 @@ def build():
     m.colliders_wall_x(X1, Z0, Z1, 0.0, H - 0.25, WT)
     m.colliders_wall_z(Z1, X0, X1, 0.0, H - 0.25, WT)
     m.colliders_wall_z(Z0, X0, X1, 0.0, H - 0.25, WT)
-    # plinth
-    m.box_bounds(plinth, X0 - 0.04, X1 + 0.04, 0.0, 0.8, Z0 - 0.04, Z1 + 0.04)
+    # T-021: perimeter plinth only (thin outside skirt) + interior floor
+    # slab.  The old solid 9x5 plinth block filled the whole service room to
+    # y=0.8 and blocked the lower half of the door opening.
+    m.box_bounds(plinth, X0 - 0.20, X1 + 0.20, 0.0, 0.8, Z1 + 0.15, Z1 + 0.20)
+    m.box_bounds(plinth, X0 - 0.20, X1 + 0.20, 0.0, 0.8, Z0 - 0.20, Z0 - 0.15)
+    m.box_bounds(plinth, X0 - 0.20, X0 - 0.15, 0.0, 0.8, Z0, -0.45)
+    m.box_bounds(plinth, X0 - 0.20, X0 - 0.15, 0.0, 0.8, 0.45, Z1)
+    m.box_bounds(plinth, X1 + 0.15, X1 + 0.20, 0.0, 0.8, Z0, Z1)
+    m.box_bounds(plinth, X0 + WT * 0.5, X1 - WT * 0.5, -0.05, 0.06,
+                 Z0 + WT * 0.5, Z1 - WT * 0.5)
+    m.collider((0.0, 2.615, Z1 + 0.525), (3.8, 0.065, 0.375),
+               "window sill canopy")
     # roof with overhang
     m.box_bounds(roof, X0 - 0.5, X1 + 0.5, H - 0.25, H, Z0 - 0.5, Z1 + 0.5)
     m.box_bounds(trim, X0 - 0.55, X1 + 0.55, H - 0.35, H - 0.25,
@@ -66,13 +76,41 @@ def build():
                "checkpoint roof")
 
     # window band on south (+Z) and west/east small window; wall outer faces
-    # are +-0.15 (WT=0.3) beyond the centrelines
+    # are +-0.15 (WT=0.3) beyond the centrelines.  T-021: dark glass quad +
+    # flat frame strips (low-poly, same look as panel frames).
+    def qz(part, x0, x1, y0, y1, z, tile=4.0):
+        pts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+        m.quad(part, pts, [(p[0] / tile, p[1] / tile) for p in pts])
+
+    def qx(part, x, z0, z1, y0, y1, nrm, tile=4.0):
+        if nrm > 0:
+            pts = [(x, y0, z1), (x, y0, z0), (x, y1, z0), (x, y1, z1)]
+        else:
+            pts = [(x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0)]
+        m.quad(part, pts, [(p[2] / tile, p[1] / tile) for p in pts])
+
     for wx0, wx1 in ((-3.4, -0.4), (0.4, 3.4)):
-        m.box_bounds(windows, wx0, wx1, 1.2, 2.45, Z1 + 0.16, Z1 + 0.25)
-        m.box_bounds(frames, wx0 - 0.08, wx1 + 0.08, 1.08, 1.2,
-                     Z1 + 0.15, Z1 + 0.29)
-    m.box_bounds(windows, X1 + 0.16, X1 + 0.25, 1.2, 2.3, -1.3, 1.3)
-    m.box_bounds(windows, X0 - 0.25, X0 - 0.16, 1.2, 2.3, 1.0, 2.0)
+        qz(windows, wx0, wx1, 1.2, 2.45, Z1 + 0.20)
+        zf = Z1 + 0.23
+        qz(frames, wx0 - 0.08, wx0, 1.08, 2.53, zf)
+        qz(frames, wx1, wx1 + 0.08, 1.08, 2.53, zf)
+        qz(frames, wx0, wx1, 2.45, 2.53, zf)
+        qz(frames, wx0, wx1, 1.08, 1.2, zf)
+        qz(frames, (wx0 + wx1) * 0.5 - 0.03,
+           (wx0 + wx1) * 0.5 + 0.03, 1.2, 2.45, zf + 0.01)
+        qz(frames, wx0, wx1, 1.82, 1.88, zf + 0.01)
+    qx(windows, X1 + 0.20, -1.3, 1.3, 1.2, 2.3, 1.0)
+    xf = X1 + 0.23
+    qx(frames, xf, -1.38, -1.3, 1.1, 2.38, 1.0)
+    qx(frames, xf, 1.3, 1.38, 1.1, 2.38, 1.0)
+    qx(frames, xf, -1.3, 1.3, 2.3, 2.38, 1.0)
+    qx(frames, xf, -1.3, 1.3, 1.1, 1.2, 1.0)
+    qx(windows, X0 - 0.20, 1.0, 2.0, 1.2, 2.3, -1.0)
+    xf = X0 - 0.23
+    qx(frames, xf, 0.92, 1.0, 1.1, 2.38, -1.0)
+    qx(frames, xf, 2.0, 2.08, 1.1, 2.38, -1.0)
+    qx(frames, xf, 1.0, 2.0, 2.3, 2.38, -1.0)
+    qx(frames, xf, 1.0, 2.0, 1.1, 1.2, -1.0)
     # door leaf swung outward beside the west door
     m.box_bounds(door, X0 - 0.24, X0 - 0.16, 0.05, 2.05, 0.45, 1.35)
     # window sill/counter canopy over south window

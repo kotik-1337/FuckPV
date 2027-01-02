@@ -24,26 +24,39 @@ H = 15.0
 WT = 0.5
 
 
-def add_window_grid(m, part, xs, floors, facade, fixed, skip=None, tile=4.0):
+def add_window_grid(m, part, frames, xs, floors, facade, fixed, skip=None,
+                    tile=4.0):
     skip = skip or set()
+    sgn = 1.0 if facade.endswith("+") else -1.0
+    is_z = facade[0] == "z"
+
+    def pq(prt, u0, u1, y0, y1, off):
+        a = fixed + sgn * off
+        if is_z:
+            if sgn > 0:
+                pts = [(u0, y0, a), (u1, y0, a), (u1, y1, a), (u0, y1, a)]
+            else:
+                pts = [(u1, y0, a), (u0, y0, a), (u0, y1, a), (u1, y1, a)]
+            uvs = [(p[0] / tile, p[1] / tile) for p in pts]
+        else:
+            if sgn > 0:
+                pts = [(a, y0, u1), (a, y0, u0), (a, y1, u0), (a, y1, u1)]
+            else:
+                pts = [(a, y0, u0), (a, y0, u1), (a, y1, u1), (a, y1, u0)]
+            uvs = [(p[2] / tile, p[1] / tile) for p in pts]
+        m.quad(prt, pts, uvs)
+
     for fi, yb in enumerate(floors):
         for xi, xc in enumerate(xs):
             if (xi, fi) in skip:
                 continue
             y0, y1 = yb + 1.05, yb + 2.45
-            # wall outer faces are +-WT/2 (0.25) beyond the centrelines
-            if facade == "z+":
-                m.box_bounds(part, xc - 0.75, xc + 0.75, y0, y1,
-                             fixed + 0.27, fixed + 0.37, tile=tile)
-            elif facade == "z-":
-                m.box_bounds(part, xc - 0.75, xc + 0.75, y0, y1,
-                             fixed - 0.37, fixed - 0.27, tile=tile)
-            elif facade == "x+":
-                m.box_bounds(part, fixed + 0.27, fixed + 0.37, y0, y1,
-                             xc - 0.75, xc + 0.75, tile=tile)
-            else:
-                m.box_bounds(part, fixed - 0.37, fixed - 0.27, y0, y1,
-                             xc - 0.75, xc + 0.75, tile=tile)
+            lo, hi = xc - 0.75, xc + 0.75
+            # T-021: dark glass quad + flat concrete frame strips
+            pq(part, lo, hi, y0, y1, 0.32)
+            pq(frames, lo - 0.10, lo, y0 - 0.10, y1 + 0.10, 0.38)
+            pq(frames, hi, hi + 0.10, y0 - 0.10, y1 + 0.10, 0.38)
+            pq(frames, lo, hi, y1, y1 + 0.10, 0.38)
 
 
 def build():
@@ -125,15 +138,13 @@ def build():
     # ---- window grids: floors y base 0.8 + f*2.7 (4 floors)
     floors = [0.8 + f * 2.7 for f in range(4)]
     xs = [-14.0, -9.0, -3.0, 3.0, 9.0, 14.0]
-    add_window_grid(m, windows, xs, floors, "z+", Z1)
-    add_window_grid(m, windows, xs, floors, "z-", Z0)
-    # frames/sills on south facade
-    for yb in floors:
-        m.box_bounds(frames, X0 + 1.0, X1 - 1.0, yb + 0.95, yb + 1.05,
-                     Z1 + 0.25, Z1 + 0.40)
+    add_window_grid(m, windows, frames, xs, floors, "z+", Z1)
+    add_window_grid(m, windows, frames, xs, floors, "z-", Z0)
     zs = [-3.5, 0.0, 3.5]
-    add_window_grid(m, windows, zs, floors, "x+", X1, skip={(1, 0)})
-    add_window_grid(m, windows, zs, floors, "x-", X0, skip={(1, 0)})
+    add_window_grid(m, windows, frames, zs, floors, "x+", X1,
+                    skip={(1, 0)})
+    add_window_grid(m, windows, frames, zs, floors, "x-", X0,
+                    skip={(1, 0)})
 
     # ---- main entrance portico at x -7.2..-4.8 on south facade
     m.box_bounds(portico, -8.4, -3.6, 0.0, 0.25, Z1, Z1 + 1.8, tile=2.0)

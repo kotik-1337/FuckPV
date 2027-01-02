@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "tower centre at x=z=0, base y=0; booth offset x 4.5..8.5"
   },
-  "tris": 2255,
+  "tris": 2295,
   "part_count": 13,
   "parts": [
     "base",
@@ -76,7 +76,7 @@
       "part_id": "metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 744,
+      "triangles": 900,
       "collider_hint": false
     },
     {
@@ -116,7 +116,7 @@
       "part_id": "sign_panels__mat_sign_dark",
       "material": "mat_sign_dark",
       "material_key": "mat_sign_dark",
-      "triangles": 48,
+      "triangles": 36,
       "collider_hint": false
     },
     {
@@ -124,7 +124,7 @@
       "part_id": "signs_white__mat_sign_white",
       "material": "mat_sign_white",
       "material_key": "mat_sign_white",
-      "triangles": 104,
+      "triangles": 441,
       "collider_hint": false
     },
     {
@@ -132,7 +132,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 723,
+      "triangles": 282,
       "collider_hint": false
     }
   ],
@@ -266,7 +266,7 @@
   "aabb_max": [
     8.7,
     21.75,
-    2.0
+    2.05
   ],
   "colliders": [
     {
@@ -303,7 +303,7 @@
       ],
       "half_extents": [
         1.65,
-        2.55,
+        2.65,
         1.65
       ],
       "note": "tank"
@@ -320,6 +320,84 @@
         0.45
       ],
       "note": "tank roof"
+    },
+    {
+      "center": [
+        0.0,
+        13.96,
+        0.95
+      ],
+      "half_extents": [
+        1.15,
+        0.08,
+        0.2
+      ],
+      "note": "landing platform n"
+    },
+    {
+      "center": [
+        0.0,
+        13.96,
+        -0.95
+      ],
+      "half_extents": [
+        1.15,
+        0.08,
+        0.2
+      ],
+      "note": "landing platform s"
+    },
+    {
+      "center": [
+        0.95,
+        13.96,
+        0.0
+      ],
+      "half_extents": [
+        0.2,
+        0.08,
+        0.75
+      ],
+      "note": "landing platform e"
+    },
+    {
+      "center": [
+        -0.95,
+        13.96,
+        0.0
+      ],
+      "half_extents": [
+        0.2,
+        0.08,
+        0.75
+      ],
+      "note": "landing platform w"
+    },
+    {
+      "center": [
+        -0.86,
+        8.2,
+        0.0
+      ],
+      "half_extents": [
+        0.1,
+        7.2,
+        0.3
+      ],
+      "note": "ladder shaft"
+    },
+    {
+      "center": [
+        -1.7,
+        17.95,
+        0.0
+      ],
+      "half_extents": [
+        0.07,
+        2.55,
+        0.3
+      ],
+      "note": "ladder tank"
     },
     {
       "center": [

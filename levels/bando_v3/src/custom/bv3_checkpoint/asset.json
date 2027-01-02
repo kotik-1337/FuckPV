@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "building centred x -4.5..4.5, z -2.5..2.5; barrier post at (-5.6, 3.2), boom along +X"
   },
-  "tris": 1944,
+  "tris": 1980,
   "part_count": 15,
   "parts": [
     "walls",
@@ -46,7 +46,7 @@
       "part_id": "plinth__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 12,
+      "triangles": 72,
       "collider_hint": false
     },
     {
@@ -70,7 +70,7 @@
       "part_id": "windows__mat_glass_dark",
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
-      "triangles": 48,
+      "triangles": 8,
       "collider_hint": false
     },
     {
@@ -78,7 +78,7 @@
       "part_id": "window_frames__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 24,
+      "triangles": 40,
       "collider_hint": false
     },
     {
@@ -308,7 +308,7 @@
   },
   "aabb_min": [
     -6.3,
-    0.0,
+    -0.05,
     -3.05
   ],
   "aabb_max": [
@@ -394,6 +394,19 @@
         0.15
       ],
       "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        2.615,
+        3.025
+      ],
+      "half_extents": [
+        3.8,
+        0.065,
+        0.375
+      ],
+      "note": "window sill canopy"
     },
     {
       "center": [

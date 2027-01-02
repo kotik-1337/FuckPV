@@ -707,8 +707,13 @@ class Model:
         return self
 
     def stairs(self, part, x_center, width, z0, z1, y0, y1, steps=None,
-               tread=0.28, tile=4.0):
-        """Straight staircase from (z0,y0) to (z1,y1), steps along Z."""
+               tread=0.28, tile=4.0, stringers=True, handrail=True):
+        """Straight staircase from (z0,y0) to (z1,y1), steps along Z.
+
+        T-021: solid step blocks are accompanied by two side stringers and
+        railings (posts + sloped top rail) so the flight never reads as
+        floating dark steps without supports.
+        """
         if steps is None:
             steps = max(3, int(round(abs(y1 - y0) / max(0.15, tread * 1.6))))
         dz = (z1 - z0) / steps
@@ -722,6 +727,23 @@ class Model:
                             x_center + width * 0.5,
                             min(y0, top - 0.18), top,
                             min(za, zb), max(za, zb), tile=tile)
+        if stringers:
+            for sx in (x_center - width * 0.5 - 0.04,
+                       x_center + width * 0.5 + 0.04):
+                self.beam(part, (sx, y0 + 0.12, z0), (sx, y1 + 0.12, z1),
+                          0.08, 0.24, tile=tile)
+        if handrail:
+            n_post = max(2, int(round(abs(z1 - z0) / 3.2)) + 1)
+            for sx in (x_center - width * 0.5 - 0.05,
+                       x_center + width * 0.5 + 0.05):
+                self.beam(part, (sx, y0 + 0.98, z0), (sx, y1 + 0.98, z1),
+                          0.06, tile=tile)
+                for k in range(n_post):
+                    t = k / float(n_post - 1)
+                    pz = z0 + (z1 - z0) * t
+                    py = y0 + (y1 - y0) * t
+                    self.box(part, (sx, py + 0.50, pz),
+                             (0.06, 0.96, 0.06), tile=tile)
 
     def ladder(self, part, x, z, y0, y1, width=0.6, facing="z",
                rung_step=0.4, rail=0.06, tile=4.0):

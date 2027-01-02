@@ -79,6 +79,26 @@ CC0_BOXES = {
 }
 
 
+def _ground_snap(pos):
+    """T-021: seat a ground-level object on the terrain height.
+
+    Only exact y=0 placements are snapped; stacked props keep explicit y.
+    Building footprints are zeroed in bv3_ground.configure(), so houses are
+    unaffected while barrels, debris, poles, lamps and trees no longer sink
+    into the terrain or hover above it on the noisy T-020 relief.
+    """
+    if abs(float(pos[1])) > 1e-9:
+        return pos
+    try:
+        import bv3_ground as _G
+        h = _G.height(pos[0], pos[2])
+    except Exception:
+        return pos
+    if h > 0.005:
+        return (pos[0], round(float(h), 4), pos[2])
+    return pos
+
+
 def _aabb_half(hx, hy, hz, yaw):
     a = math.radians(float(yaw))
     c, s = abs(math.cos(a)), abs(math.sin(a))
@@ -231,8 +251,18 @@ class Scene:
                 items.append((c[0], c[1], c[2], h[0], h[1], h[2],
                               col.get("note", "")))
         n = 0
+        # T-021: thin decorative additions (roof debris beams, truss beams,
+        # pipe/gallery brackets, ladder/platform strips, sign rails) must
+        # never win against structural roof/wall colliders in the V-09
+        # overlap resolver (higher priority number = loses).
+        detail_tokens = ("roof debris", "roof truss", "breach edge",
+                          "window sill canopy", "lower traverse",
+                          "upper traverse", "flue pipe", "horizontal pipe",
+                          "gallery bracket", "landing platform",
+                          "ladder shaft", "ladder tank",
+                          "sign mounting rail")
 
-        def emit(wx, wy, wz, whx, why, whz):
+        def emit(wx, wy, wz, whx, why, whz, cprio=None):
             nonlocal n
             n += 1
             base = "%s_%02d" % (prefix, n)
@@ -242,7 +272,8 @@ class Scene:
                 cid = "%s_%d" % (base, k)
                 k += 1
             self.collider(cid, wx, wy, wz, whx, why, whz,
-                          surface=surface, prio=prio)
+                          surface=surface,
+                          prio=prio if cprio is None else cprio)
 
         a = math.radians(float(yaw))
         # yaw multiple of 90 deg -> axis-aligned box stays exact
@@ -250,22 +281,24 @@ class Scene:
         for (cx, cy, cz, hx, hy, hz, _note) in items:
             lcx, lcy, lcz = cx * scale, cy * scale, cz * scale
             lhx, lhy, lhz = abs(hx * scale), abs(hy * scale), abs(hz * scale)
+            cprio = 4 if any(tok in _note for tok in detail_tokens) else None
             if snap:
                 rx, rz = rot_canonical(lcx, lcz, yaw)
                 whx, why, whz = _aabb_half(lhx, lhy, lhz, yaw)
                 emit(pos[0] + rx, pos[1] + lcy, pos[2] + rz,
-                     whx, why, whz)
+                     whx, why, whz, cprio)
                 continue
             ax, _ay, az = _aabb_half(lhx, lhy, lhz, yaw)
             over = max(ax - lhx, az - lhz)
             if over <= 0.30:
                 rx, rz = rot_canonical(lcx, lcz, yaw)
-                emit(pos[0] + rx, pos[1] + lcy, pos[2] + rz, ax, lhy, az)
+                emit(pos[0] + rx, pos[1] + lcy, pos[2] + rz, ax, lhy, az,
+                     cprio)
                 continue
             for (wx, wz, whx, whz) in _obb_aabb_cover(lcx, lcz, lhx, lhz,
                                                        yaw):
                 emit(pos[0] + wx, pos[1] + lcy, pos[2] + wz,
-                     whx, lhy, whz)
+                     whx, lhy, whz, cprio)
         return n
 
     # ---------------------------------------------------------------- props
@@ -294,6 +327,7 @@ class Scene:
                     skip_groups=(), skip_materials=(), mat_overrides=None,
                     colliders=True, surface="concrete", prio=1):
         """Reference a custom model's parts as PROP entries (+ colliders)."""
+        pos = _ground_snap(pos)
         mat_overrides = mat_overrides or {}
         parts = B.custom_parts(asset, skip_groups=skip_groups,
                                skip_materials=skip_materials)
@@ -312,6 +346,7 @@ class Scene:
     def cc0_prop(self, prefix, asset, pos, yaw=0.0, scale=None,
                  mat_override=None, mat_map=None, colliders=True,
                  surface="concrete", prio=1, shadow="none"):
+        pos = _ground_snap(pos)
         mat_map = dict(mat_map or {})
         if mat_override:
             for _tok, mk in CC0_PARTS[asset]:
@@ -331,7 +366,8 @@ class Scene:
     def merge_model(self, mesh_bucket, asset, pos, yaw=0.0, scale=1.0,
                     kind="custom", skip_groups=(), skip_materials=(),
                     mat_map=None, material_override=None, colliders=True,
-                    surface="concrete", prio=1, prefix=None):
+                     surface="concrete", prio=1, prefix=None):
+        pos = _ground_snap(pos)
         merge_asset(self.g, mesh_bucket, kind, asset, pos=pos, yaw_deg=yaw,
                     scale=scale, mat_map=mat_map,
                     material_override=material_override,
@@ -358,28 +394,40 @@ def street_lamp(sc: Scene, x, z, yaw=0.0, h=8.5, prefix="lamp",
                 lit=True):
     """Procedural sodium street lamp (pole + arm + head + lens + glow)."""
     g = sc.g
-    g.box("z_proc", "mat_metal_dark", x, h * 0.5, z, 0.22, h, 0.22)
+    # T-021: seat the lamp on the terrain and give it a concrete footing
+    # (the pole used to start at y=0 and could sink into the relief).
+    try:
+        import bv3_ground as _G
+        gy = _G.height(x, z)
+    except Exception:
+        gy = 0.0
+    gy = round(float(gy), 4)
+    pole_top = gy + h
+    g.box("z_proc", "mat_concrete", x, gy + 0.14, z, 0.58, 0.28, 0.58)
+    g.box("z_proc", "mat_metal_dark", x, (gy + 0.28 + pole_top) * 0.5, z,
+          0.22, h - 0.28, 0.22)
     ax, az = rot_canonical(1.35, 0.0, yaw)
     mx, mz = x + ax * 0.5, z + az * 0.5
     # arm as thin box oriented axis-aligned (lamps use 0/90/180/270 yaw)
     if abs(ax) >= abs(az):
-        g.box("z_proc", "mat_metal_dark", mx, h - 0.12, mz,
+        g.box("z_proc", "mat_metal_dark", mx, pole_top - 0.12, mz,
               abs(ax) + 0.22, 0.14, 0.16)
-        g.box("z_proc", "mat_metal_dark", x + ax, h - 0.30,
+        g.box("z_proc", "mat_metal_dark", x + ax, pole_top - 0.30,
               z + az, 0.55, 0.16, 0.28)
-        g.box("z_proc", "mat_sodium_lamp", x + ax, h - 0.39,
+        g.box("z_proc", "mat_sodium_lamp", x + ax, pole_top - 0.39,
               z + az, 0.42, 0.05, 0.20)
     else:
-        g.box("z_proc", "mat_metal_dark", mx, h - 0.12, mz,
+        g.box("z_proc", "mat_metal_dark", mx, pole_top - 0.12, mz,
               0.16, 0.14, abs(az) + 0.22)
-        g.box("z_proc", "mat_metal_dark", x + ax, h - 0.30,
+        g.box("z_proc", "mat_metal_dark", x + ax, pole_top - 0.30,
               z + az, 0.28, 0.16, 0.55)
-        g.box("z_proc", "mat_sodium_lamp", x + ax, h - 0.39,
+        g.box("z_proc", "mat_sodium_lamp", x + ax, pole_top - 0.39,
               z + az, 0.20, 0.05, 0.42)
     if lit:
-        g.halo("mat_glow_warm", x + ax, h - 0.55, z + az, 1.7, 1.7)
+        g.halo("mat_glow_warm", x + ax, pole_top - 0.55, z + az, 1.7, 1.7)
     sc.collider("%s_%d_%d" % (prefix, int(round(x)), int(round(z))),
-                x, h * 0.5, z, 0.2, h * 0.5, 0.2, surface="metal", prio=2)
+                x, (gy + pole_top) * 0.5, z, 0.24, h * 0.5 + 0.14, 0.24,
+                surface="metal", prio=2)
 
 
 def heat_main_x(sc: Scene, x0, x1, z, prefix, y=1.55):
@@ -428,8 +476,8 @@ def scatter_weeds(sc: Scene, rects, count, seed, exclude=(), min_dist=0.0):
     """Scatter deterministic weed/bush cards in given xz rectangles."""
     g = sc.g
     for i in range(count):
-        if i % 5 == 4:
-            continue  # deterministic ~20% thinning (V-42 triangle target)
+        if i % 4 == 3:
+            continue  # deterministic 25% thinning (T-021 V-42 budget)
         x0, z0, x1, z1 = rects[i % len(rects)]
         x = x0 + (x1 - x0) * h01(i, seed + 1)
         z = z0 + (z1 - z0) * h01(i, seed + 2)

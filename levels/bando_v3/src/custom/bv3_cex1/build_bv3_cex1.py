@@ -199,23 +199,48 @@ def build():
             mid = (xa + xb) * 0.5
             is_hole = bay_i == 1 and any(
                 abs(mid - hc) < hole_half for hc in hole_centers)
-            if is_hole:
-                # Real collapsed roof opening (T-016 fix: roof slabs were
-                # previously emitted here too, so the 12x4 openings existed
-                # only in the collider while the roof mesh still covered them).
-                for xx in (xa + 0.4, xb - 0.4):
-                    m.beam(roof_debris, (xx, RIDGE_Y + 0.1, zc - MON_W * 0.5),
-                           (xx + 0.8, RIDGE_Y - 1.1, zc - MON_W * 0.2), 0.18)
-                    m.beam(roof_debris, (xx, RIDGE_Y + 0.1, zc + MON_W * 0.5),
-                           (xx - 0.7, RIDGE_Y - 0.9, zc + MON_W * 0.2), 0.18)
-                m.beam(roof_debris, (xa, RIDGE_Y, zc - MON_W * 0.5 + 0.1),
-                       (xb, RIDGE_Y - 0.3, zc - MON_W * 0.5 + 0.1), 0.14)
-                m.beam(roof_debris, (xa, RIDGE_Y - 0.2, zc + MON_W * 0.5 - 0.1),
-                       (xb, RIDGE_Y - 0.5, zc + MON_W * 0.5 - 0.1), 0.14)
-                continue
-            # roof halves from eaves to monitor edge
+            # T-021: roof slabs always cover the two slopes; the collapsed
+            # opening is the 12x4 m ridge-monitor strip z -2..2 (was 12x24
+            # because the old `continue` skipped the whole roof halves).
             roof_slab(m, roof, xa, xb, z_a, zc - MON_W * 0.5, EAVE_Y, RIDGE_Y)
             roof_slab(m, roof, xa, xb, z_b, zc + MON_W * 0.5, EAVE_Y, RIDGE_Y)
+            if is_hole:
+                # torn monitor rim around the 12x4 opening
+                for zz in (zc - MON_W * 0.5, zc + MON_W * 0.5):
+                    m.box_bounds(roof_frames, xa, xb, RIDGE_Y - 0.10,
+                                 RIDGE_Y + 0.10, zz - 0.10, zz + 0.10)
+                for xx in (xa, xb):
+                    m.box_bounds(roof_frames, xx - 0.10, xx + 0.10,
+                                 RIDGE_Y - 0.10, RIDGE_Y + 0.18,
+                                 zc - MON_W * 0.5 - 0.10,
+                                 zc + MON_W * 0.5 + 0.10)
+                # bent sheets hang from the rim (anchored at the opening
+                # edge, colliders wrap each beam so the drone cannot pass
+                # through visible metal)
+                for k, xx in enumerate((xa + 1.4, xb - 1.4)):
+                    b0 = (xx, RIDGE_Y + 0.06, zc - MON_W * 0.5)
+                    b1 = (xx + (0.5 if k == 0 else -0.5), RIDGE_Y - 1.15,
+                          zc - MON_W * 0.35)
+                    m.beam(roof_debris, b0, b1, 0.16)
+                    m.collider(
+                        ((b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5,
+                         (b0[2] + b1[2]) * 0.5),
+                        (abs(b1[0] - b0[0]) * 0.5 + 0.16,
+                         abs(b1[1] - b0[1]) * 0.5 + 0.12,
+                         abs(b1[2] - b0[2]) * 0.5 + 0.16),
+                        "roof debris beam")
+                    b0 = (xx, RIDGE_Y + 0.06, zc + MON_W * 0.5)
+                    b1 = (xx + (-0.4 if k == 0 else 0.4), RIDGE_Y - 1.0,
+                          zc + MON_W * 0.35)
+                    m.beam(roof_debris, b0, b1, 0.16)
+                    m.collider(
+                        ((b0[0] + b1[0]) * 0.5, (b0[1] + b1[1]) * 0.5,
+                         (b0[2] + b1[2]) * 0.5),
+                        (abs(b1[0] - b0[0]) * 0.5 + 0.16,
+                         abs(b1[1] - b0[1]) * 0.5 + 0.16,
+                         abs(b1[2] - b0[2]) * 0.5 + 0.16),
+                        "roof debris beam")
+                continue
             # ridge monitor (aeration skylight): glazed sides + cap
             m.box_bounds(roof_glass, xa, xb, RIDGE_Y, MON_TOP - 0.35,
                          zc - MON_W * 0.5 + 0.05, zc - MON_W * 0.5 + 0.17)

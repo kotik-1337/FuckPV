@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; door/window on +Z"
   },
-  "tris": 399,
+  "tris": 826,
   "part_count": 9,
   "parts": [
     "walls",
@@ -88,7 +88,7 @@
       "part_id": "signs_white__mat_sign_white",
       "material": "mat_sign_white",
       "material_key": "mat_sign_white",
-      "triangles": 46,
+      "triangles": 473,
       "collider_hint": false
     },
     {

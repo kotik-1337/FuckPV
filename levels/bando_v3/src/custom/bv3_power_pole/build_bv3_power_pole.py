@@ -36,10 +36,12 @@ def build():
     m.box_bounds(arms, -0.16, 0.16, 14.25, 14.55, -3.0, 3.0)
     for zz in (-3.0, 3.0):
         m.box_bounds(arms, -0.1, 0.1, 14.0, 14.8, zz - 0.1, zz + 0.1)
+    m.collider((0.0, 14.40, 0.0), (0.18, 0.28, 3.0), "lower traverse")
     # upper traverse y=17.0 span 4.4 m
     m.box_bounds(arms, -0.14, 0.14, 16.78, 17.04, -2.2, 2.2)
     for zz in (-2.2, 2.2):
         m.box_bounds(arms, -0.08, 0.08, 16.55, 17.3, zz - 0.08, zz + 0.08)
+    m.collider((0.0, 16.91, 0.0), (0.16, 0.26, 2.2), "upper traverse")
     # diagonal braces
     for zz in (-3.0, 3.0):
         m.beam(arms, (0.0, 15.6, zz * 0.35), (0.0, 14.4, zz), 0.1)

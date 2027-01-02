@@ -13,7 +13,7 @@ meta:
   difficulty: 3
   tags: [freestyle, bando, industrial, soviet, post-soviet, overcast, autumn, large, nemotron]
   class: 5inch_freestyle
-  preview_camera: &a49
+  preview_camera: &a48
     position: [140.0, 48.0, 195.0]
     yaw_deg: -35.0
     pitch_deg: -8.4
@@ -161,7 +161,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_fx_weeds_mat_weed_card
   mesh: mesh://levels/bando_v3/art/fx_weeds__mat_weed_card__art.mtmesh
-  material: &a20
+  material: &a21
     id: mat://bv3/mat_weed_card
     variant: masked
     diffuse: tex://levels/bando_v3/bv3_weed_atlas.mttex
@@ -844,6 +844,18 @@ static_geometry:
   collision: none
   flags: []
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z01_mat_glass_dark
+  mesh: mesh://levels/bando_v3/art/z01__mat_glass_dark__art.mtmesh
+  material: &a15
+    id: mat://bv3/mat_glass_dark
+    variant: vertexlit
+    diffuse: tex://levels/bando_v3/bv3_glass_broken.mttex
+    tint: [0.62, 0.66, 0.7, 1.0]
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_metal
   mesh: mesh://levels/bando_v3/art/z01__mat_metal__art.mtmesh
   material: &a25
@@ -882,7 +894,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_paint_white
   mesh: mesh://levels/bando_v3/art/z01__mat_paint_white__art.mtmesh
-  material: &a38
+  material: &a37
     id: mat://bv3/mat_paint_white
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -906,7 +918,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z01__mat_roof_rust__art.mtmesh
-  material: &a15
+  material: &a16
     id: mat://bv3/mat_roof_rust
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_roof_rust.mttex
@@ -918,7 +930,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_rust
   mesh: mesh://levels/bando_v3/art/z01__mat_rust__art.mtmesh
-  material: &a16
+  material: &a17
     id: mat://bv3/mat_rust
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_rust.mttex
@@ -938,7 +950,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z01__mat_sign_white__art.mtmesh
-  material: &a17
+  material: &a18
     id: mat://bv3/mat_sign_white
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -950,7 +962,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_sign_white_lit
   mesh: mesh://levels/bando_v3/art/z01__mat_sign_white_lit__art.mtmesh
-  material: &a18
+  material: &a19
     id: mat://bv3/mat_sign_white_lit
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -962,24 +974,11 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z01_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z01__mat_sign_yellow__art.mtmesh
-  material: &a19
+  material: &a20
     id: mat://bv3/mat_sign_yellow
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
     tint: [0.5841, 0.3813, 0.0612, 1.0]
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
-- id: sg_z01_mat_window_lit
-  mesh: mesh://levels/bando_v3/art/z01__mat_window_lit__art.mtmesh
-  material: &a21
-    id: mat://bv3/mat_window_lit
-    variant: emissive
-    diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
-    tint: [0.5776, 0.3231, 0.1248, 1.0]
-    emissive: 0.78
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1061,9 +1060,17 @@ static_geometry:
   collision: none
   flags: []
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z02_mat_glass_dark
+  mesh: mesh://levels/bando_v3/art/z02__mat_glass_dark__art.mtmesh
+  material: *a15
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z02__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1071,7 +1078,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_rust
   mesh: mesh://levels/bando_v3/art/z02__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1087,7 +1094,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z02__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1095,7 +1102,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_sign_white_lit
   mesh: mesh://levels/bando_v3/art/z02__mat_sign_white_lit__art.mtmesh
-  material: *a18
+  material: *a19
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1103,7 +1110,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z02__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1111,20 +1118,12 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z02_mat_weed_card
   mesh: mesh://levels/bando_v3/art/z02__mat_weed_card__art.mtmesh
-  material: *a20
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: flat, cast_shadow: false, receive_shadow: false}
-- id: sg_z02_mat_window_lit
-  mesh: mesh://levels/bando_v3/art/z02__mat_window_lit__art.mtmesh
   material: *a21
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
   flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+  lightmap: {mode: flat, cast_shadow: false, receive_shadow: false}
 - id: sg_z02_mat_wood_dark
   mesh: mesh://levels/bando_v3/art/z02__mat_wood_dark__art.mtmesh
   material: *a22
@@ -1155,7 +1154,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_cold_lamp
   mesh: mesh://levels/bando_v3/art/z03__mat_cold_lamp__art.mtmesh
-  material: &a47
+  material: &a46
     id: mat://bv3/mat_cold_lamp
     variant: emissive
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1184,11 +1183,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_glass_dark
   mesh: mesh://levels/bando_v3/art/z03__mat_glass_dark__art.mtmesh
-  material: &a30
-    id: mat://bv3/mat_glass_dark
-    variant: vertexlit
-    diffuse: tex://levels/bando_v3/bv3_glass_broken.mttex
-    tint: [0.62, 0.66, 0.7, 1.0]
+  material: *a15
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1212,7 +1207,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_paint_yellow
   mesh: mesh://levels/bando_v3/art/z03__mat_paint_yellow__art.mtmesh
-  material: &a35
+  material: &a34
     id: mat://bv3/mat_paint_yellow
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_peeled_paint_yellow.mttex
@@ -1224,7 +1219,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z03__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1232,7 +1227,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_rust
   mesh: mesh://levels/bando_v3/art/z03__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1248,7 +1243,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z03__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1256,7 +1251,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z03__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1264,7 +1259,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_sodium_lamp
   mesh: mesh://levels/bando_v3/art/z03__mat_sodium_lamp__art.mtmesh
-  material: &a40
+  material: &a39
     id: mat://bv3/mat_sodium_lamp
     variant: emissive
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1285,7 +1280,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_beacon_red
   mesh: mesh://levels/bando_v3/art/z04__mat_beacon_red__art.mtmesh
-  material: &a48
+  material: &a47
     id: mat://bv3/mat_beacon_red
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1321,7 +1316,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_canvas
   mesh: mesh://levels/bando_v3/art/z04__mat_canvas__art.mtmesh
-  material: &a32
+  material: &a31
     id: mat://bv3/mat_canvas
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1333,7 +1328,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_coal
   mesh: mesh://levels/bando_v3/art/z04__mat_coal__art.mtmesh
-  material: &a36
+  material: &a35
     id: mat://bv3/mat_coal
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_gravel.mttex
@@ -1367,6 +1362,14 @@ static_geometry:
   collision: none
   flags: []
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z04_mat_glass_dark
+  mesh: mesh://levels/bando_v3/art/z04__mat_glass_dark__art.mtmesh
+  material: *a15
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_metal
   mesh: mesh://levels/bando_v3/art/z04__mat_metal__art.mtmesh
   material: *a25
@@ -1377,7 +1380,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z04__mat_metal_dark__art.mtmesh
-  material: &a31
+  material: &a30
     id: mat://bv3/mat_metal_dark
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_metal_plate.mttex
@@ -1397,7 +1400,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_plain_dark
   mesh: mesh://levels/bando_v3/art/z04__mat_plain_dark__art.mtmesh
-  material: &a33
+  material: &a32
     id: mat://bv3/mat_plain_dark
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1417,7 +1420,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z04__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1425,7 +1428,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_rust
   mesh: mesh://levels/bando_v3/art/z04__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1433,7 +1436,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_rust_light
   mesh: mesh://levels/bando_v3/art/z04__mat_rust_light__art.mtmesh
-  material: &a34
+  material: &a33
     id: mat://bv3/mat_rust_light
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_rust.mttex
@@ -1453,7 +1456,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_sign_white_lit
   mesh: mesh://levels/bando_v3/art/z04__mat_sign_white_lit__art.mtmesh
-  material: *a18
+  material: *a19
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1461,15 +1464,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z04__mat_sign_yellow__art.mtmesh
-  material: *a19
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
-- id: sg_z04_mat_window_lit
-  mesh: mesh://levels/bando_v3/art/z04__mat_window_lit__art.mtmesh
-  material: *a21
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1517,7 +1512,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z05_mat_glass_dark
   mesh: mesh://levels/bando_v3/art/z05__mat_glass_dark__art.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1533,7 +1528,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z05_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z05__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1541,7 +1536,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z05_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z05__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1549,7 +1544,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z05_mat_rust
   mesh: mesh://levels/bando_v3/art/z05__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1558,6 +1553,22 @@ static_geometry:
 - id: sg_z05_mat_sign_dark
   mesh: mesh://levels/bando_v3/art/z05__mat_sign_dark__art.mtmesh
   material: *a9
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z05_mat_sign_white
+  mesh: mesh://levels/bando_v3/art/z05__mat_sign_white__art.mtmesh
+  material: *a18
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z05_mat_sign_yellow
+  mesh: mesh://levels/bando_v3/art/z05__mat_sign_yellow__art.mtmesh
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1617,7 +1628,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_glass_dark
   mesh: mesh://levels/bando_v3/art/z06__mat_glass_dark__art.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1633,7 +1644,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z06__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1641,7 +1652,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_rust
   mesh: mesh://levels/bando_v3/art/z06__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1657,7 +1668,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z06__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1665,7 +1676,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z06__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1673,7 +1684,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z06_mat_weed_card
   mesh: mesh://levels/bando_v3/art/z06__mat_weed_card__art.mtmesh
-  material: *a20
+  material: *a21
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1705,7 +1716,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_canvas
   mesh: mesh://levels/bando_v3/art/z07__mat_canvas__art.mtmesh
-  material: *a32
+  material: *a31
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1743,6 +1754,14 @@ static_geometry:
   collision: none
   flags: []
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z07_mat_glass_dark
+  mesh: mesh://levels/bando_v3/art/z07__mat_glass_dark__art.mtmesh
+  material: *a15
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_grass_dry
   mesh: mesh://levels/bando_v3/art/z07__mat_grass_dry__art.mtmesh
   material:
@@ -1765,7 +1784,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z07__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1773,7 +1792,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z07__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1781,7 +1800,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_rust
   mesh: mesh://levels/bando_v3/art/z07__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1797,7 +1816,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z07__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1805,7 +1824,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z07__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1813,20 +1832,12 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z07_mat_weed_card
   mesh: mesh://levels/bando_v3/art/z07__mat_weed_card__art.mtmesh
-  material: *a20
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: flat, cast_shadow: false, receive_shadow: false}
-- id: sg_z07_mat_window_lit
-  mesh: mesh://levels/bando_v3/art/z07__mat_window_lit__art.mtmesh
   material: *a21
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
   flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+  lightmap: {mode: flat, cast_shadow: false, receive_shadow: false}
 - id: sg_z07_mat_wood_dark
   mesh: mesh://levels/bando_v3/art/z07__mat_wood_dark__art.mtmesh
   material: *a22
@@ -1869,7 +1880,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_canvas
   mesh: mesh://levels/bando_v3/art/z08__mat_canvas__art.mtmesh
-  material: *a32
+  material: *a31
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1917,7 +1928,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z08__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1925,7 +1936,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_plain_dark
   mesh: mesh://levels/bando_v3/art/z08__mat_plain_dark__art.mtmesh
-  material: *a33
+  material: *a32
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1933,7 +1944,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z08__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1941,7 +1952,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_rust
   mesh: mesh://levels/bando_v3/art/z08__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1949,15 +1960,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_rust_light
   mesh: mesh://levels/bando_v3/art/z08__mat_rust_light__art.mtmesh
-  material: *a34
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
-- id: sg_z08_mat_sign_dark
-  mesh: mesh://levels/bando_v3/art/z08__mat_sign_dark__art.mtmesh
-  material: *a9
+  material: *a33
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1965,7 +1968,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z08_mat_slate
   mesh: mesh://levels/bando_v3/art/z08__mat_slate__art.mtmesh
-  material: &a39
+  material: &a38
     id: mat://bv3/mat_slate
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_slate.mttex
@@ -2017,7 +2020,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_glass_dark
   mesh: mesh://levels/bando_v3/art/z09__mat_glass_dark__art.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2033,7 +2036,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z09__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2041,7 +2044,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_metal_light
   mesh: mesh://levels/bando_v3/art/z09__mat_metal_light__art.mtmesh
-  material: &a37
+  material: &a36
     id: mat://bv3/mat_metal_light
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_metal_plate.mttex
@@ -2053,7 +2056,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_paint_yellow
   mesh: mesh://levels/bando_v3/art/z09__mat_paint_yellow__art.mtmesh
-  material: *a35
+  material: *a34
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2061,7 +2064,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z09__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2069,7 +2072,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_rust
   mesh: mesh://levels/bando_v3/art/z09__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2085,7 +2088,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z09__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2093,7 +2096,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z09_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z09__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2181,7 +2184,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z10_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z10__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2189,7 +2192,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z10_mat_rubber
   mesh: mesh://levels/bando_v3/art/z10__mat_rubber__art.mtmesh
-  material: &a41
+  material: &a40
     id: mat://bv3/mat_rubber
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -2201,7 +2204,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z10_mat_rust
   mesh: mesh://levels/bando_v3/art/z10__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2217,7 +2220,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z10_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z10__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2225,7 +2228,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z10_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z10__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2257,7 +2260,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_canvas
   mesh: mesh://levels/bando_v3/art/z11__mat_canvas__art.mtmesh
-  material: *a32
+  material: *a31
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2265,7 +2268,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_coal
   mesh: mesh://levels/bando_v3/art/z11__mat_coal__art.mtmesh
-  material: *a36
+  material: *a35
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2313,7 +2316,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_glass_dark
   mesh: mesh://levels/bando_v3/art/z11__mat_glass_dark__art.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2329,7 +2332,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z11__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2337,7 +2340,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_metal_light
   mesh: mesh://levels/bando_v3/art/z11__mat_metal_light__art.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2345,7 +2348,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_paint_white
   mesh: mesh://levels/bando_v3/art/z11__mat_paint_white__art.mtmesh
-  material: *a38
+  material: *a37
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2353,7 +2356,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_plain_dark
   mesh: mesh://levels/bando_v3/art/z11__mat_plain_dark__art.mtmesh
-  material: *a33
+  material: *a32
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2361,7 +2364,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z11__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2369,7 +2372,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_rust
   mesh: mesh://levels/bando_v3/art/z11__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2377,7 +2380,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_rust_light
   mesh: mesh://levels/bando_v3/art/z11__mat_rust_light__art.mtmesh
-  material: *a34
+  material: *a33
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2393,7 +2396,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_sign_white
   mesh: mesh://levels/bando_v3/art/z11__mat_sign_white__art.mtmesh
-  material: *a17
+  material: *a18
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2401,7 +2404,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z11_mat_sign_yellow
   mesh: mesh://levels/bando_v3/art/z11__mat_sign_yellow__art.mtmesh
-  material: *a19
+  material: *a20
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2449,7 +2452,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z12_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z12__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2457,7 +2460,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z12_mat_metal_light
   mesh: mesh://levels/bando_v3/art/z12__mat_metal_light__art.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2465,7 +2468,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z12_mat_rust
   mesh: mesh://levels/bando_v3/art/z12__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2557,7 +2560,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_canvas
   mesh: mesh://levels/bando_v3/art/z13__mat_canvas__art.mtmesh
-  material: *a32
+  material: *a31
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2565,7 +2568,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_coal
   mesh: mesh://levels/bando_v3/art/z13__mat_coal__art.mtmesh
-  material: *a36
+  material: *a35
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2613,7 +2616,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z13__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2621,7 +2624,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_metal_light
   mesh: mesh://levels/bando_v3/art/z13__mat_metal_light__art.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2629,7 +2632,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_plain_dark
   mesh: mesh://levels/bando_v3/art/z13__mat_plain_dark__art.mtmesh
-  material: *a33
+  material: *a32
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2637,7 +2640,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z13__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2645,7 +2648,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_rust
   mesh: mesh://levels/bando_v3/art/z13__mat_rust__art.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2653,15 +2656,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_rust_light
   mesh: mesh://levels/bando_v3/art/z13__mat_rust_light__art.mtmesh
-  material: *a34
-  transform:
-    position: [0.0, 0.0, 0.0]
-  collision: none
-  flags: []
-  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
-- id: sg_z13_mat_sign_dark
-  mesh: mesh://levels/bando_v3/art/z13__mat_sign_dark__art.mtmesh
-  material: *a9
+  material: *a33
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2669,7 +2664,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z13_mat_slate
   mesh: mesh://levels/bando_v3/art/z13__mat_slate__art.mtmesh
-  material: *a39
+  material: *a38
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2701,7 +2696,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z_proc_mat_metal_dark
   mesh: mesh://levels/bando_v3/art/z_proc__mat_metal_dark__art.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2709,7 +2704,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z_proc_mat_metal_light
   mesh: mesh://levels/bando_v3/art/z_proc__mat_metal_light__art.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2717,7 +2712,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z_proc_mat_roof_rust
   mesh: mesh://levels/bando_v3/art/z_proc__mat_roof_rust__art.mtmesh
-  material: *a15
+  material: *a16
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2725,7 +2720,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z_proc_mat_sodium_lamp
   mesh: mesh://levels/bando_v3/art/z_proc__mat_sodium_lamp__art.mtmesh
-  material: *a40
+  material: *a39
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2734,7 +2729,7 @@ static_geometry:
 props:
 - id: z01_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: &a42
+  material: &a41
     id: mat://bv3/mat_concrete_barrier
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_concrete_wall_c.mttex
@@ -2747,7 +2742,7 @@ props:
   collider: {type: none}
 - id: z01_barrel_a_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [17.5, 0.0, 161.0]
     rotation: [0.0, -0.1045285, 0.0, 0.9945219]
@@ -2756,7 +2751,7 @@ props:
   collider: {type: none}
 - id: z01_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
     position: [-12.5, 0.0, 164.5]
     rotation: [0.0, -0.6427876, 0.0, 0.7660444]
@@ -2765,7 +2760,7 @@ props:
   collider: {type: none}
 - id: z02_fire_escape_fire-escape_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_fire_escape/g3d_fire_escape__fire-escape_body_pbr.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [-50.5, 0.0, 124.45]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2794,7 +2789,7 @@ props:
   collider: {type: none}
 - id: z03_barrel_0_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [28.5, 0.0, 27.5]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2803,7 +2798,7 @@ props:
   collider: {type: none}
 - id: z03_barrel_1_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [29.3, 0.0, 28.2]
     rotation: [0.0, -0.1478094, 0.0, 0.9890159]
@@ -2812,7 +2807,7 @@ props:
   collider: {type: none}
 - id: z03_bstack_barrel-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_barrel_stack/g3d_barrel_stack__barrel-stack_body_pbr.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [82.0, 0.0, -24.0]
     rotation: [0.0, -0.2164396, 0.0, 0.976296]
@@ -2821,7 +2816,7 @@ props:
   collider: {type: none}
 - id: z04_barrel_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [-88.0, 0.0, -102.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2830,31 +2825,31 @@ props:
   collider: {type: none}
 - id: z05_barrel_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [-154.4, 0.0, -52.0]
+    position: [-154.4, 0.1774, -52.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
   static: true
   shadow: none
   collider: {type: none}
 - id: z05_tyre_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [-161.0, 0.0, -38.5]
+    position: [-161.0, 0.0943, -38.5]
     rotation: [0.0, -0.5735764, 0.0, 0.819152]
   static: true
   shadow: none
   collider: {type: none}
 - id: z06_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: &a43
+  material: &a42
     id: mat://bv3/mat_car_paint
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_car_paint.mttex
     tint: [1.0, 1.0, 1.0, 1.0]
   transform:
-    position: [-132.0, 0.0, 62.0]
+    position: [-132.0, 0.3563, 62.0]
     rotation: [0.0, -0.2164396, 0.0, 0.976296]
   static: true
   shadow: none
@@ -2870,7 +2865,7 @@ props:
   collider: {type: none}
 - id: z06_bstack_a_barrel-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_barrel_stack/g3d_barrel_stack__barrel-stack_body_pbr.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [-147.0, 0.0, 88.0]
     rotation: [0.0, -0.258819, 0.0, 0.9659258]
@@ -2879,7 +2874,7 @@ props:
   collider: {type: none}
 - id: z06_barrier_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [-124.0, 0.0, 45.0]
     rotation: [0.0, -0.6946584, 0.0, 0.7193398]
@@ -2888,7 +2883,7 @@ props:
   collider: {type: none}
 - id: z06_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
     position: [-154.0, 0.0, 79.8]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -2932,6 +2927,15 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_a_balcony_rails
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh
+  material: *a25
+  transform:
+    position: [-185.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_a_body
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__body.mtmesh
   material: *a12
@@ -2941,9 +2945,27 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_a_doors
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh
+  material: *a17
+  transform:
+    position: [-185.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_a_entrance_canopies
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh
   material: *a14
+  transform:
+    position: [-185.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_a_panel_seams
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh
+  material: *a13
   transform:
     position: [-185.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2961,7 +2983,16 @@ props:
   collider: {type: none}
 - id: p5_a_roof
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof.mtmesh
-  material: *a15
+  material: *a16
+  transform:
+    position: [-185.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_a_roof_metal
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh
+  material: *a25
   transform:
     position: [-185.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2979,7 +3010,7 @@ props:
   collider: {type: none}
 - id: p5_a_windows
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh
-  material: *a21
+  material: *a15
   transform:
     position: [-185.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -2995,6 +3026,15 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_b_balcony_rails
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh
+  material: *a25
+  transform:
+    position: [-150.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_b_body
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__body.mtmesh
   material: *a12
@@ -3004,9 +3044,27 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_b_doors
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh
+  material: *a17
+  transform:
+    position: [-150.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_b_entrance_canopies
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh
   material: *a14
+  transform:
+    position: [-150.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_b_panel_seams
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh
+  material: *a13
   transform:
     position: [-150.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3024,7 +3082,16 @@ props:
   collider: {type: none}
 - id: p5_b_roof
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof.mtmesh
-  material: *a15
+  material: *a16
+  transform:
+    position: [-150.0, 0.0, 112.0]
+    rotation: [0.0, -0.0, 0.0, 1.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_b_roof_metal
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh
+  material: *a25
   transform:
     position: [-150.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3042,7 +3109,7 @@ props:
   collider: {type: none}
 - id: p5_b_windows
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh
-  material: *a21
+  material: *a15
   transform:
     position: [-150.0, 0.0, 112.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3058,6 +3125,15 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_c_balcony_rails
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__balcony_rails.mtmesh
+  material: *a25
+  transform:
+    position: [-180.0, 0.0, 158.0]
+    rotation: [0.0, -1.0, 0.0, 0.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_c_body
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__body.mtmesh
   material: *a12
@@ -3067,9 +3143,27 @@ props:
   static: true
   shadow: none
   collider: {type: none}
+- id: p5_c_doors
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__doors.mtmesh
+  material: *a17
+  transform:
+    position: [-180.0, 0.0, 158.0]
+    rotation: [0.0, -1.0, 0.0, 0.0]
+  static: true
+  shadow: none
+  collider: {type: none}
 - id: p5_c_entrance_canopies
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__entrance_canopies.mtmesh
   material: *a14
+  transform:
+    position: [-180.0, 0.0, 158.0]
+    rotation: [0.0, -1.0, 0.0, 0.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_c_panel_seams
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__panel_seams.mtmesh
+  material: *a13
   transform:
     position: [-180.0, 0.0, 158.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3087,7 +3181,16 @@ props:
   collider: {type: none}
 - id: p5_c_roof
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof.mtmesh
-  material: *a15
+  material: *a16
+  transform:
+    position: [-180.0, 0.0, 158.0]
+    rotation: [0.0, -1.0, 0.0, 0.0]
+  static: true
+  shadow: none
+  collider: {type: none}
+- id: p5_c_roof_metal
+  mesh: mesh://levels/bando_v3/custom/bv3_panel5__roof_metal.mtmesh
+  material: *a25
   transform:
     position: [-180.0, 0.0, 158.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3105,7 +3208,7 @@ props:
   collider: {type: none}
 - id: p5_c_windows
   mesh: mesh://levels/bando_v3/custom/bv3_panel5__windows.mtmesh
-  material: *a21
+  material: *a15
   transform:
     position: [-180.0, 0.0, 158.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3123,9 +3226,9 @@ props:
   collider: {type: none}
 - id: z07_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [-171.0, 0.0, 147.0]
+    position: [-171.0, 0.0338, 147.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
   static: true
   shadow: none
@@ -3142,7 +3245,7 @@ props:
   collider: {type: none}
 - id: z08_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: *a43
+  material: *a42
   transform:
     position: [161.0, 0.0, 118.0]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
@@ -3153,34 +3256,34 @@ props:
   mesh: mesh://levels/bando_v3/cc0/g3d_dumpster/g3d_dumpster__dumpster_body_pbr.mtmesh
   material: *a26
   transform:
-    position: [125.5, 0.0, 99.0]
+    position: [125.5, 0.3566, 99.0]
     rotation: [0.0, -0.1736482, 0.0, 0.9848078]
   static: true
   shadow: none
   collider: {type: none}
 - id: z08_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
-    position: [176.0, 0.0, 124.0]
+    position: [176.0, 0.5039, 124.0]
     rotation: [0.0, -0.3007058, 0.0, 0.953717]
   static: true
   shadow: none
   collider: {type: none}
 - id: z08_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [138.0, 0.0, 88.0]
+    position: [138.0, 0.0693, 88.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
   static: true
   shadow: none
   collider: {type: none}
 - id: z08_tyre_b_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [137.5, 0.0, 88.4]
+    position: [137.5, 0.0543, 88.4]
     rotation: [0.0, -0.6427876, 0.0, 0.7660444]
   static: true
   shadow: none
@@ -3189,7 +3292,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh
   material: *a23
   transform:
-    position: [144.0, 0.0, 122.0]
+    position: [144.0, 0.3094, 122.0]
     rotation: [0.0, -0.0871557, 0.0, 0.9961947]
   static: true
   shadow: none
@@ -3198,7 +3301,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh
   material: *a23
   transform:
-    position: [122.5, 0.0, 116.5]
+    position: [122.5, 0.5923, 116.5]
     rotation: [0.0, -0.3826834, 0.0, 0.9238795]
     scale: [2.2, 2.2, 2.2]
   static: true
@@ -3206,9 +3309,9 @@ props:
   collider: {type: none}
 - id: z08_barrel_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [169.0, 0.0, 130.0]
+    position: [169.0, 0.3523, 130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
   static: true
   shadow: none
@@ -3224,7 +3327,7 @@ props:
   collider: {type: none}
 - id: tank_0_pipes
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__pipes.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [140.0, 0.0, -85.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3251,7 +3354,7 @@ props:
   collider: {type: none}
 - id: tank_0_tank_body
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__tank_body.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [140.0, 0.0, -85.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3269,7 +3372,7 @@ props:
   collider: {type: none}
 - id: tank_1_pipes
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__pipes.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [152.0, 0.0, -85.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3296,7 +3399,7 @@ props:
   collider: {type: none}
 - id: tank_1_tank_body
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__tank_body.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [152.0, 0.0, -85.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3314,7 +3417,7 @@ props:
   collider: {type: none}
 - id: tank_2_pipes
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__pipes.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [140.0, 0.0, -60.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3341,7 +3444,7 @@ props:
   collider: {type: none}
 - id: tank_2_tank_body
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__tank_body.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [140.0, 0.0, -60.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3359,7 +3462,7 @@ props:
   collider: {type: none}
 - id: tank_3_pipes
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__pipes.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [152.0, 0.0, -60.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3386,7 +3489,7 @@ props:
   collider: {type: none}
 - id: tank_3_tank_body
   mesh: mesh://levels/bando_v3/custom/bv3_tank_rgs__tank_body.mtmesh
-  material: *a37
+  material: *a36
   transform:
     position: [152.0, 0.0, -60.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3395,7 +3498,7 @@ props:
   collider: {type: none}
 - id: z09_barrel_0_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [186.0, 0.0, -31.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3404,7 +3507,7 @@ props:
   collider: {type: none}
 - id: z09_barrel_1_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [187.0, 0.0, -31.5]
     rotation: [0.0, -0.258819, 0.0, 0.9659258]
@@ -3413,7 +3516,7 @@ props:
   collider: {type: none}
 - id: z09_barrel_2_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [190.5, 0.0, -30.6]
     rotation: [0.0, -0.5, 0.0, 0.8660254]
@@ -3422,16 +3525,16 @@ props:
   collider: {type: none}
 - id: z09_bstack_barrel-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_barrel_stack/g3d_barrel_stack__barrel-stack_body_pbr.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [187.0, 0.0, -28.5]
+    position: [187.0, 0.1667, -28.5]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
   static: true
   shadow: none
   collider: {type: none}
 - id: z09_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [172.0, 0.0, -36.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3440,16 +3543,16 @@ props:
   collider: {type: none}
 - id: z09_barrier_b_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
-    position: [172.0, 0.0, -44.0]
+    position: [172.0, 0.0495, -44.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
   static: true
   shadow: none
   collider: {type: none}
 - id: z09_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
     position: [180.0, 0.0, -46.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3458,9 +3561,9 @@ props:
   collider: {type: none}
 - id: z09_tyre_b_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [180.4, 0.0, -45.6]
+    position: [180.4, 0.0496, -45.6]
     rotation: [0.0, -0.6427876, 0.0, 0.7660444]
   static: true
   shadow: none
@@ -3469,7 +3572,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh
   material: *a23
   transform:
-    position: [188.0, 0.0, -57.0]
+    position: [188.0, 1.1062, -57.0]
     rotation: [0.0, -0.2164396, 0.0, 0.976296]
     scale: [2.2, 2.2, 2.2]
   static: true
@@ -3477,16 +3580,16 @@ props:
   collider: {type: none}
 - id: z09_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
-    position: [196.0, 0.0, -72.0]
+    position: [196.0, 0.4787, -72.0]
     rotation: [0.0, -0.0871557, 0.0, 0.9961947]
   static: true
   shadow: none
   collider: {type: none}
 - id: z10_c0_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a45
+  material: &a44
     id: mat://bv3/container_graphite
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3499,7 +3602,7 @@ props:
   collider: {type: none}
 - id: z10_c1_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a44
+  material: &a43
     id: mat://bv3/container_rust
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3512,7 +3615,7 @@ props:
   collider: {type: none}
 - id: z10_c2_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a46
+  material: &a45
     id: mat://bv3/container_ochre
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3525,16 +3628,16 @@ props:
   collider: {type: none}
 - id: z10_c3_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a44
+  material: *a43
   transform:
-    position: [166.0, 0.0, 32.0]
+    position: [166.0, 0.1027, 32.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
   static: true
   shadow: none
   collider: {type: none}
 - id: z10_c4_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a45
+  material: *a44
   transform:
     position: [166.0, 2.6, 32.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3569,7 +3672,7 @@ props:
   collider: {type: none}
 - id: z10_c7_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a46
+  material: *a45
   transform:
     position: [136.0, 0.0, 36.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3578,7 +3681,7 @@ props:
   collider: {type: none}
 - id: z10_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [154.0, 0.0, 14.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3587,7 +3690,7 @@ props:
   collider: {type: none}
 - id: z10_bstack_steel-beam-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [126.0, 0.0, 46.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3624,7 +3727,7 @@ props:
   collider: {type: none}
 - id: z10_barrel_a_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [130.8, 0.0, 25.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3642,7 +3745,7 @@ props:
   collider: {type: none}
 - id: z10_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [120.0, 0.0, 10.5]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3651,7 +3754,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_0_hanging_industrial_lamp
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [136.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3660,7 +3763,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_0_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a47
+  material: *a46
   transform:
     position: [136.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3669,7 +3772,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_1_hanging_industrial_lamp
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [140.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3678,7 +3781,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_1_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a47
+  material: *a46
   transform:
     position: [140.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3687,7 +3790,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_2_hanging_industrial_lamp
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [144.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3696,7 +3799,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_2_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a47
+  material: *a46
   transform:
     position: [144.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3705,16 +3808,16 @@ props:
   collider: {type: none}
 - id: z11_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: *a43
+  material: *a42
   transform:
-    position: [-84.0, 0.0, 44.0]
+    position: [-84.0, 1.1806, 44.0]
     rotation: [0.0, 0.1736482, 0.0, 0.9848078]
   static: true
   shadow: none
   collider: {type: none}
 - id: z11_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [7.2, 0.0, 150.8]
     rotation: [0.0, -0.6691306, 0.0, 0.7431448]
@@ -3725,34 +3828,34 @@ props:
   mesh: mesh://levels/bando_v3/cc0/g3d_dumpster/g3d_dumpster__dumpster_body_pbr.mtmesh
   material: *a26
   transform:
-    position: [16.0, 0.0, 126.0]
+    position: [16.0, 0.044, 126.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
   static: true
   shadow: none
   collider: {type: none}
 - id: z11_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [52.0, 0.0, 140.0]
+    position: [52.0, 1.557, 140.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
   static: true
   shadow: none
   collider: {type: none}
 - id: z11_tyre_b_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [52.5, 0.0, 140.4]
+    position: [52.5, 1.5367, 140.4]
     rotation: [0.0, -0.6427876, 0.0, 0.7660444]
   static: true
   shadow: none
   collider: {type: none}
 - id: z11_tyre_c_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [-70.0, 0.0, 90.0]
+    position: [-70.0, 2.2537, 90.0]
     rotation: [0.0, -0.3420201, 0.0, 0.9396926]
   static: true
   shadow: none
@@ -3761,7 +3864,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh
   material: *a23
   transform:
-    position: [-76.0, 0.0, 66.0]
+    position: [-76.0, 0.9779, 66.0]
     rotation: [0.0, -0.0871557, 0.0, 0.9961947]
   static: true
   shadow: none
@@ -3779,7 +3882,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh
   material: *a23
   transform:
-    position: [56.0, 0.0, 102.0]
+    position: [56.0, 1.21, 102.0]
     rotation: [0.0, -0.258819, 0.0, 0.9659258]
     scale: [2.2, 2.2, 2.2]
   static: true
@@ -3787,16 +3890,16 @@ props:
   collider: {type: none}
 - id: z11_barrel_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [58.0, 0.0, 103.0]
+    position: [58.0, 1.1109, 103.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
   static: true
   shadow: none
   collider: {type: none}
 - id: tower_0_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a48
+  material: *a47
   transform:
     position: [-200.0, 0.0, 160.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3814,7 +3917,7 @@ props:
   collider: {type: none}
 - id: tower_0_booth_glass
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__booth_glass.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [-200.0, 0.0, 160.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3832,16 +3935,7 @@ props:
   collider: {type: none}
 - id: tower_0_search_lens
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__search_lens.mtmesh
-  material: *a40
-  transform:
-    position: [-200.0, 0.0, 160.0]
-    rotation: [0.0, -0.0, 0.0, 1.0]
-  static: true
-  shadow: none
-  collider: {type: none}
-- id: tower_0_signs_yellow
-  mesh: mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh
-  material: *a19
+  material: *a39
   transform:
     position: [-200.0, 0.0, 160.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3868,7 +3962,7 @@ props:
   collider: {type: none}
 - id: tower_1_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a48
+  material: *a47
   transform:
     position: [200.0, 0.0, 160.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3886,7 +3980,7 @@ props:
   collider: {type: none}
 - id: tower_1_booth_glass
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__booth_glass.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [200.0, 0.0, 160.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3904,16 +3998,7 @@ props:
   collider: {type: none}
 - id: tower_1_search_lens
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__search_lens.mtmesh
-  material: *a40
-  transform:
-    position: [200.0, 0.0, 160.0]
-    rotation: [0.0, -0.7071068, 0.0, 0.7071068]
-  static: true
-  shadow: none
-  collider: {type: none}
-- id: tower_1_signs_yellow
-  mesh: mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh
-  material: *a19
+  material: *a39
   transform:
     position: [200.0, 0.0, 160.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3940,7 +4025,7 @@ props:
   collider: {type: none}
 - id: tower_2_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a48
+  material: *a47
   transform:
     position: [200.0, 0.0, -160.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3958,7 +4043,7 @@ props:
   collider: {type: none}
 - id: tower_2_booth_glass
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__booth_glass.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [200.0, 0.0, -160.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3976,16 +4061,7 @@ props:
   collider: {type: none}
 - id: tower_2_search_lens
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__search_lens.mtmesh
-  material: *a40
-  transform:
-    position: [200.0, 0.0, -160.0]
-    rotation: [0.0, -1.0, 0.0, 0.0]
-  static: true
-  shadow: none
-  collider: {type: none}
-- id: tower_2_signs_yellow
-  mesh: mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh
-  material: *a19
+  material: *a39
   transform:
     position: [200.0, 0.0, -160.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -4012,7 +4088,7 @@ props:
   collider: {type: none}
 - id: tower_3_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a48
+  material: *a47
   transform:
     position: [-200.0, 0.0, -160.0]
     rotation: [0.0, -0.7071068, 0.0, -0.7071068]
@@ -4030,7 +4106,7 @@ props:
   collider: {type: none}
 - id: tower_3_booth_glass
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__booth_glass.mtmesh
-  material: *a30
+  material: *a15
   transform:
     position: [-200.0, 0.0, -160.0]
     rotation: [0.0, -0.7071068, 0.0, -0.7071068]
@@ -4048,16 +4124,7 @@ props:
   collider: {type: none}
 - id: tower_3_search_lens
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__search_lens.mtmesh
-  material: *a40
-  transform:
-    position: [-200.0, 0.0, -160.0]
-    rotation: [0.0, -0.7071068, 0.0, -0.7071068]
-  static: true
-  shadow: none
-  collider: {type: none}
-- id: tower_3_signs_yellow
-  mesh: mesh://levels/bando_v3/custom/bv3_watchtower__signs_yellow.mtmesh
-  material: *a19
+  material: *a39
   transform:
     position: [-200.0, 0.0, -160.0]
     rotation: [0.0, -0.7071068, 0.0, -0.7071068]
@@ -4084,7 +4151,7 @@ props:
   collider: {type: none}
 - id: cart_0_couplings
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__couplings.mtmesh
-  material: *a34
+  material: *a33
   transform:
     position: [8.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4093,7 +4160,7 @@ props:
   collider: {type: none}
 - id: cart_0_frame
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__frame.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [8.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4102,7 +4169,7 @@ props:
   collider: {type: none}
 - id: cart_0_tub
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__tub.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [8.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4120,7 +4187,7 @@ props:
   collider: {type: none}
 - id: cart_1_couplings
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__couplings.mtmesh
-  material: *a34
+  material: *a33
   transform:
     position: [12.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4129,7 +4196,7 @@ props:
   collider: {type: none}
 - id: cart_1_frame
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__frame.mtmesh
-  material: *a31
+  material: *a30
   transform:
     position: [12.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4138,7 +4205,7 @@ props:
   collider: {type: none}
 - id: cart_1_tub
   mesh: mesh://levels/bando_v3/custom/bv3_mine_cart__tub.mtmesh
-  material: *a16
+  material: *a17
   transform:
     position: [12.0, 0.0, -130.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -4156,34 +4223,34 @@ props:
   collider: {type: none}
 - id: z13_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
-    position: [70.0, 0.0, -124.0]
+    position: [70.0, 0.2622, -124.0]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_beam_a_steel-beam-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh
-  material: *a31
+  material: *a30
   transform:
-    position: [-70.0, 0.0, -132.0]
+    position: [-70.0, 0.3581, -132.0]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_beam_b_steel-beam-stack_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh
-  material: *a31
+  material: *a30
   transform:
-    position: [96.0, 0.0, -116.0]
+    position: [96.0, 1.1098, -116.0]
     rotation: [0.0, -0.6087614, 0.0, 0.7933533]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_barrier_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a42
+  material: *a41
   transform:
     position: [-30.0, 0.0, -44.0]
     rotation: [0.0, -0.6755902, 0.0, 0.7372773]
@@ -4192,36 +4259,36 @@ props:
   collider: {type: none}
 - id: z13_tyre_a_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [-40.0, 0.0, -92.0]
+    position: [-40.0, 0.8546, -92.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_tyre_b_old_tyre
   mesh: mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh
-  material: *a41
+  material: *a40
   transform:
-    position: [-48.0, 0.0, -70.0]
+    position: [-48.0, 0.6737, -70.0]
     rotation: [0.0, -0.4226183, 0.0, 0.9063078]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_barrel_a_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [96.0, 0.0, -42.0]
+    position: [96.0, 0.2557, -42.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
   static: true
   shadow: none
   collider: {type: none}
 - id: z13_barrel_b_barrel_01
   mesh: mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh
-  material: *a16
+  material: *a17
   transform:
-    position: [96.8, 0.0, -42.6]
+    position: [96.8, 0.3767, -42.6]
     rotation: [0.0, -0.258819, 0.0, 0.9659258]
   static: true
   shadow: none
@@ -4230,7 +4297,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh
   material: *a23
   transform:
-    position: [66.0, 0.0, -102.0]
+    position: [66.0, 1.7085, -102.0]
     rotation: [0.0, -0.1736482, 0.0, 0.9848078]
   static: true
   shadow: none
@@ -4239,7 +4306,7 @@ props:
   mesh: mesh://levels/bando_v3/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh
   material: *a23
   transform:
-    position: [67.0, 0.0, -101.4]
+    position: [67.0, 1.7401, -101.4]
     rotation: [0.0, -0.3420201, 0.0, 0.9396926]
     scale: [2.2, 2.2, 2.2]
   static: true
@@ -4617,25 +4684,32 @@ colliders:
 - id: kp_07
   type: box
   transform:
+    position: [14.0, 2.615, 159.025]
+  half_extents: [3.8, 0.065, 0.375]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: kp_08
+  type: box
+  transform:
     position: [14.0, 3.475, 156.0]
   half_extents: [5.0, 0.125, 3.0]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: kp_08
+- id: kp_09
   type: box
   transform:
     position: [8.4, 0.62, 159.2]
   half_extents: [0.22, 0.62, 0.22]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: kp_09
+- id: kp_10
   type: box
   transform:
     position: [8.05, 0.42, 157.95]
   half_extents: [0.35, 0.42, 0.35]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: kp_10
+- id: kp_11
   type: box
   transform:
     position: [19.7, 0.42, 159.5]
@@ -4932,14 +5006,14 @@ colliders:
 - id: tree_a_01
   type: box
   transform:
-    position: [-91.9599, 1.5, 131.0359]
+    position: [-91.9599, 1.541, 131.0359]
   half_extents: [0.3204, 1.5, 0.3204]
   material: {surface: wood, friction: 0.65, restitution: 0.2}
   flags: [solid]
 - id: tree_b_01
   type: box
   transform:
-    position: [-28.0401, 1.5, 132.9641]
+    position: [-28.0401, 1.9025, 132.9641]
   half_extents: [0.3204, 1.5, 0.3204]
   material: {surface: wood, friction: 0.65, restitution: 0.2}
   flags: [solid]
@@ -5128,130 +5202,186 @@ colliders:
 - id: cex_61
   type: box
   transform:
+    position: [15.65, 20.455, 2.3815]
+  half_extents: [0.41, 0.725, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_62
+  type: box
+  transform:
+    position: [15.2, 20.53, 5.6185]
+  half_extents: [0.36, 0.69, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_63
+  type: box
+  transform:
+    position: [24.35, 20.455, 2.3815]
+  half_extents: [0.41, 0.725, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_64
+  type: box
+  transform:
+    position: [24.8, 20.53, 5.6185]
+  half_extents: [0.36, 0.69, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_65
+  type: box
+  transform:
+    position: [65.65, 20.455, 2.3815]
+  half_extents: [0.41, 0.725, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_66
+  type: box
+  transform:
+    position: [65.2, 20.53, 5.6185]
+  half_extents: [0.36, 0.69, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_67
+  type: box
+  transform:
+    position: [74.35, 20.455, 2.3815]
+  half_extents: [0.41, 0.725, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_68
+  type: box
+  transform:
+    position: [74.8, 20.53, 5.6185]
+  half_extents: [0.36, 0.69, 0.3785]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: cex_69
+  type: box
+  transform:
     position: [40.1265, 9.5, -8.0]
   half_extents: [59.8735, 0.35, 0.3]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_62
+- id: cex_70
   type: box
   transform:
     position: [39.8735, 9.5, 16.0]
   half_extents: [59.8735, 0.35, 0.3]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_63
+- id: cex_71
   type: box
   transform:
     position: [12.0, 10.4, 4.0]
   half_extents: [0.55, 0.5, 12.0]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_64
+- id: cex_72
   type: box
   transform:
     position: [64.0, 10.4, 4.0]
   half_extents: [0.55, 0.5, 12.0]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_65
+- id: cex_73
   type: box
   transform:
     position: [40.0, 6.925, -27.875]
   half_extents: [59.75, 0.2, 3.875]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_66
+- id: cex_74
   type: box
   transform:
     position: [-11.175, 3.361, -24.0]
   half_extents: [8.575, 3.361, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_67
+- id: cex_75
   type: box
   transform:
     position: [-2.0, 4.411, -24.0]
   half_extents: [0.6, 2.311, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_68
+- id: cex_76
   type: box
   transform:
     position: [19.0, 3.361, -24.0]
   half_extents: [20.4, 3.361, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_69
+- id: cex_77
   type: box
   transform:
     position: [40.0, 4.411, -24.0]
   half_extents: [0.6, 2.311, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_70
+- id: cex_78
   type: box
   transform:
     position: [61.0, 3.361, -24.0]
   half_extents: [20.4, 3.361, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_71
+- id: cex_79
   type: box
   transform:
     position: [82.0, 4.411, -24.0]
   half_extents: [0.6, 2.311, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_72
+- id: cex_80
   type: box
   transform:
     position: [91.175, 3.361, -24.0]
   half_extents: [8.575, 3.361, 0.125]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_73
+- id: cex_81
   type: box
   transform:
     position: [16.0, 3.361, -27.939]
   half_extents: [0.11, 3.361, 3.811]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_74
+- id: cex_82
   type: box
   transform:
     position: [64.0, 3.361, -27.939]
   half_extents: [0.11, 3.361, 3.811]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_75
+- id: cex_83
   type: box
   transform:
     position: [40.0, 3.925, 38.5]
   half_extents: [59.75, 0.2, 1.25]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_76
+- id: cex_84
   type: box
   transform:
     position: [10.0, 1.15, -16.0]
   half_extents: [2.0, 1.15, 0.75]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_77
+- id: cex_85
   type: box
   transform:
     position: [40.0, 1.15, -16.0]
   half_extents: [2.0, 1.15, 0.75]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_78
+- id: cex_86
   type: box
   transform:
     position: [70.0, 1.15, -16.0]
   half_extents: [2.0, 1.15, 0.75]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: cex_79
+- id: cex_87
   type: box
   transform:
     position: [70.0, 1.15, 24.0]
@@ -5478,169 +5608,169 @@ colliders:
 - id: cex_roof_1_0_n_0
   type: box
   transform:
-    position: [-3.0, 20.7083, 1.5833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 20.7083, 1.5833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_1
   type: box
   transform:
-    position: [-3.0, 20.125, 0.75]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 20.125, 0.75]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_2
   type: box
   transform:
-    position: [-3.0, 19.5417, -0.0833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 19.5417, -0.0833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_3
   type: box
   transform:
-    position: [-3.0, 18.9583, -0.9167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 18.9583, -0.9167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_4
   type: box
   transform:
-    position: [-3.0, 18.375, -1.75]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 18.375, -1.75]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_5
   type: box
   transform:
-    position: [-3.0, 17.7917, -2.5833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 17.7917, -2.5833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_6
   type: box
   transform:
-    position: [-3.0, 17.2083, -3.4167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 17.2083, -3.4167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_7
   type: box
   transform:
-    position: [-3.0, 16.625, -4.25]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 16.625, -4.25]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_8
   type: box
   transform:
-    position: [-3.0, 16.0417, -5.0833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 16.0417, -5.0833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_9
   type: box
   transform:
-    position: [-3.0, 15.4583, -5.9167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 15.4583, -5.9167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_10
   type: box
   transform:
-    position: [-3.0, 14.875, -6.75]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 14.875, -6.75]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_n_11
   type: box
   transform:
-    position: [-3.0, 14.3182, -7.5833]
-  half_extents: [17.0, 0.3152, 0.4167]
+    position: [40.0, 14.3182, -7.5833]
+  half_extents: [60.0, 0.3152, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_0
   type: box
   transform:
-    position: [-3.0, 20.7083, 6.4167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 20.7083, 6.4167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_1
   type: box
   transform:
-    position: [-3.0, 20.125, 7.25]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 20.125, 7.25]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_2
   type: box
   transform:
-    position: [-3.0, 19.5417, 8.0833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 19.5417, 8.0833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_3
   type: box
   transform:
-    position: [-3.0, 18.9583, 8.9167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 18.9583, 8.9167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_4
   type: box
   transform:
-    position: [-3.0, 18.375, 9.75]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 18.375, 9.75]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_5
   type: box
   transform:
-    position: [-3.0, 17.7917, 10.5833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 17.7917, 10.5833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_6
   type: box
   transform:
-    position: [-3.0, 17.2083, 11.4167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 17.2083, 11.4167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_7
   type: box
   transform:
-    position: [-3.0, 16.625, 12.25]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 16.625, 12.25]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_8
   type: box
   transform:
-    position: [-3.0, 16.0417, 13.0833]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 16.0417, 13.0833]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_9
   type: box
   transform:
-    position: [-3.0, 15.4583, 13.9167]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 15.4583, 13.9167]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_10
   type: box
   transform:
-    position: [-3.0, 14.875, 14.75]
-  half_extents: [17.0, 0.3417, 0.4167]
+    position: [40.0, 14.875, 14.75]
+  half_extents: [60.0, 0.3417, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_roof_1_0_s_11
   type: box
   transform:
-    position: [-3.0, 14.3182, 15.5833]
-  half_extents: [17.0, 0.3152, 0.4167]
+    position: [40.0, 14.3182, 15.5833]
+  half_extents: [60.0, 0.3152, 0.4167]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_mon_cap_1_0
@@ -5650,348 +5780,12 @@ colliders:
   half_extents: [17.1, 0.11, 2.25]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
-- id: cex_roof_1_1_n_0
-  type: box
-  transform:
-    position: [45.0, 20.7083, 1.5833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_1
-  type: box
-  transform:
-    position: [45.0, 20.125, 0.75]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_2
-  type: box
-  transform:
-    position: [45.0, 19.5417, -0.0833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_3
-  type: box
-  transform:
-    position: [45.0, 18.9583, -0.9167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_4
-  type: box
-  transform:
-    position: [45.0, 18.375, -1.75]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_5
-  type: box
-  transform:
-    position: [45.0, 17.7917, -2.5833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_6
-  type: box
-  transform:
-    position: [45.0, 17.2083, -3.4167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_7
-  type: box
-  transform:
-    position: [45.0, 16.625, -4.25]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_8
-  type: box
-  transform:
-    position: [45.0, 16.0417, -5.0833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_9
-  type: box
-  transform:
-    position: [45.0, 15.4583, -5.9167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_10
-  type: box
-  transform:
-    position: [45.0, 14.875, -6.75]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_n_11
-  type: box
-  transform:
-    position: [45.0, 14.3182, -7.5833]
-  half_extents: [19.0, 0.3152, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_0
-  type: box
-  transform:
-    position: [45.0, 20.7083, 6.4167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_1
-  type: box
-  transform:
-    position: [45.0, 20.125, 7.25]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_2
-  type: box
-  transform:
-    position: [45.0, 19.5417, 8.0833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_3
-  type: box
-  transform:
-    position: [45.0, 18.9583, 8.9167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_4
-  type: box
-  transform:
-    position: [45.0, 18.375, 9.75]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_5
-  type: box
-  transform:
-    position: [45.0, 17.7917, 10.5833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_6
-  type: box
-  transform:
-    position: [45.0, 17.2083, 11.4167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_7
-  type: box
-  transform:
-    position: [45.0, 16.625, 12.25]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_8
-  type: box
-  transform:
-    position: [45.0, 16.0417, 13.0833]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_9
-  type: box
-  transform:
-    position: [45.0, 15.4583, 13.9167]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_10
-  type: box
-  transform:
-    position: [45.0, 14.875, 14.75]
-  half_extents: [19.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_1_s_11
-  type: box
-  transform:
-    position: [45.0, 14.3182, 15.5833]
-  half_extents: [19.0, 0.3152, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
 - id: cex_mon_cap_1_1
   type: box
   transform:
     position: [45.0, 23.59, 4.0]
   half_extents: [19.1, 0.11, 2.25]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
-  flags: [solid]
-- id: cex_roof_1_2_n_0
-  type: box
-  transform:
-    position: [88.0, 20.7083, 1.5833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_1
-  type: box
-  transform:
-    position: [88.0, 20.125, 0.75]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_2
-  type: box
-  transform:
-    position: [88.0, 19.5417, -0.0833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_3
-  type: box
-  transform:
-    position: [88.0, 18.9583, -0.9167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_4
-  type: box
-  transform:
-    position: [88.0, 18.375, -1.75]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_5
-  type: box
-  transform:
-    position: [88.0, 17.7917, -2.5833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_6
-  type: box
-  transform:
-    position: [88.0, 17.2083, -3.4167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_7
-  type: box
-  transform:
-    position: [88.0, 16.625, -4.25]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_8
-  type: box
-  transform:
-    position: [88.0, 16.0417, -5.0833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_9
-  type: box
-  transform:
-    position: [88.0, 15.4583, -5.9167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_10
-  type: box
-  transform:
-    position: [88.0, 14.875, -6.75]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_n_11
-  type: box
-  transform:
-    position: [88.0, 14.3182, -7.5833]
-  half_extents: [12.0, 0.3152, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_0
-  type: box
-  transform:
-    position: [88.0, 20.7083, 6.4167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_1
-  type: box
-  transform:
-    position: [88.0, 20.125, 7.25]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_2
-  type: box
-  transform:
-    position: [88.0, 19.5417, 8.0833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_3
-  type: box
-  transform:
-    position: [88.0, 18.9583, 8.9167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_4
-  type: box
-  transform:
-    position: [88.0, 18.375, 9.75]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_5
-  type: box
-  transform:
-    position: [88.0, 17.7917, 10.5833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_6
-  type: box
-  transform:
-    position: [88.0, 17.2083, 11.4167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_7
-  type: box
-  transform:
-    position: [88.0, 16.625, 12.25]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_8
-  type: box
-  transform:
-    position: [88.0, 16.0417, 13.0833]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_9
-  type: box
-  transform:
-    position: [88.0, 15.4583, 13.9167]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_10
-  type: box
-  transform:
-    position: [88.0, 14.875, 14.75]
-  half_extents: [12.0, 0.3417, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
-  flags: [solid]
-- id: cex_roof_1_2_s_11
-  type: box
-  transform:
-    position: [88.0, 14.3182, 15.5833]
-  half_extents: [12.0, 0.3152, 0.4167]
-  material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: cex_mon_cap_1_2
   type: box
@@ -6780,25 +6574,74 @@ colliders:
 - id: boiler_09
   type: box
   transform:
+    position: [-114.0, 10.3, -117.0]
+  half_extents: [0.12, 0.12, 8.2]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_10
+  type: box
+  transform:
+    position: [-106.0, 10.3, -117.0]
+  half_extents: [0.12, 0.12, 8.2]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_11
+  type: box
+  transform:
+    position: [-98.0, 10.3, -117.0]
+  half_extents: [0.12, 0.12, 8.2]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_12
+  type: box
+  transform:
+    position: [-90.0, 10.3, -117.0]
+  half_extents: [0.12, 0.12, 8.2]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_15
+  type: box
+  transform:
     position: [-111.0, 2.0, -122.0]
   half_extents: [3.0, 2.0, 1.5]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: boiler_10
+- id: boiler_16
   type: box
   transform:
     position: [-93.0, 2.0, -122.0]
   half_extents: [3.0, 2.0, 1.5]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: boiler_11
+- id: boiler_17
+  type: box
+  transform:
+    position: [-111.0, 7.7, -122.0]
+  half_extents: [0.36, 3.3, 0.36]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_18
+  type: box
+  transform:
+    position: [-93.0, 7.7, -122.0]
+  half_extents: [0.36, 3.3, 0.36]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_19
+  type: box
+  transform:
+    position: [-102.0, 9.5, -124.5]
+  half_extents: [16.5, 0.3, 0.3]
+  material: {surface: concrete, friction: 0.7, restitution: 0.15}
+  flags: [solid]
+- id: boiler_28
   type: box
   transform:
     position: [-102.0, 4.42, -124.7]
   half_extents: [16.7, 0.2, 1.0]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
-- id: boiler_12
+- id: boiler_29
   type: box
   transform:
     position: [-102.0, 0.6, -116.4]
@@ -6920,15 +6763,15 @@ colliders:
 - id: tower_02
   type: box
   transform:
-    position: [-168.0, 8.2235, -45.0]
-  half_extents: [0.75, 7.2235, 0.75]
+    position: [-168.0, 8.1735, -45.0]
+  half_extents: [0.75, 7.1735, 0.75]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: tower_03
   type: box
   transform:
     position: [-168.0, 18.0, -45.0]
-  half_extents: [1.65, 2.55, 1.65]
+  half_extents: [1.65, 2.65, 1.65]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: tower_04
@@ -6938,14 +6781,49 @@ colliders:
   half_extents: [0.45, 0.3, 0.45]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
+- id: tower_05
+  type: box
+  transform:
+    position: [-168.0, 13.96, -44.05]
+  half_extents: [1.15, 0.08, 0.2]
+  material: {surface: metal, friction: 0.45, restitution: 0.25}
+  flags: [solid]
 - id: tower_06
+  type: box
+  transform:
+    position: [-168.0, 13.96, -45.95]
+  half_extents: [1.15, 0.08, 0.2]
+  material: {surface: metal, friction: 0.45, restitution: 0.25}
+  flags: [solid]
+- id: tower_07
+  type: box
+  transform:
+    position: [-167.05, 13.96, -45.0]
+  half_extents: [0.2, 0.08, 0.75]
+  material: {surface: metal, friction: 0.45, restitution: 0.25}
+  flags: [solid]
+- id: tower_09
+  type: box
+  transform:
+    position: [-168.86, 8.1735, -45.0]
+  half_extents: [0.1, 7.1735, 0.3]
+  material: {surface: metal, friction: 0.45, restitution: 0.25}
+  flags: [solid]
+- id: tower_10
+  type: box
+  transform:
+    position: [-169.7115, 17.95, -45.0]
+  half_extents: [0.0585, 2.55, 0.3]
+  material: {surface: metal, friction: 0.45, restitution: 0.25}
+  flags: [solid]
+- id: tower_12
   type: box
   transform:
     position: [-161.5, 1.4, -45.0]
   half_extents: [2.0, 1.4, 1.5]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
-- id: tower_08
+- id: tower_14
   type: box
   transform:
     position: [-162.0, 1.05, -43.4235]
@@ -7340,7 +7218,7 @@ colliders:
 - id: tree_01
   type: box
   transform:
-    position: [-176.0017, 1.5, 47.0538]
+    position: [-176.0017, 1.926, 47.0538]
   half_extents: [0.3204, 1.5, 0.3204]
   material: {surface: wood, friction: 0.65, restitution: 0.2}
   flags: [solid]
@@ -7410,15 +7288,15 @@ colliders:
 - id: lp_z06a_-130_86
   type: box
   transform:
-    position: [-130.0, 4.25, 86.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-130.0, 4.3215, 86.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z06b_-130_56
   type: box
   transform:
-    position: [-130.0, 4.25, 56.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-130.0, 4.3792, 56.0]
+  half_extents: [0.24, 4.3761, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: p5_a_01
@@ -7879,7 +7757,7 @@ colliders:
 - id: bench_a_01_2
   type: box
   transform:
-    position: [-166.0, 0.42, 137.5]
+    position: [-166.0, 0.4764, 137.5]
   half_extents: [0.75, 0.42, 0.26]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
@@ -7893,14 +7771,14 @@ colliders:
 - id: bench_c_01
   type: box
   transform:
-    position: [-178.0, 0.42, 138.0]
+    position: [-178.0, 0.44, 138.0]
   half_extents: [0.75, 0.42, 0.26]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: tree_0_01
   type: box
   transform:
-    position: [-175.9599, 1.5, 144.0359]
+    position: [-175.9599, 1.5301, 144.0359]
   half_extents: [0.3204, 1.5, 0.3204]
   material: {surface: wood, friction: 0.65, restitution: 0.2}
   flags: [solid]
@@ -8005,22 +7883,22 @@ colliders:
 - id: lp_z07a_-172_135
   type: box
   transform:
-    position: [-172.0, 4.25, 135.4]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-172.0, 4.3485, 135.4]
+  half_extents: [0.24, 4.3455, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z07b_-146_125
   type: box
   transform:
-    position: [-146.0, 4.25, 124.6]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-146.0, 4.3215, 124.6]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z07c_-112_140
   type: box
   transform:
-    position: [-112.0, 4.25, 140.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-112.0, 4.3215, 140.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: ruins_01
@@ -8390,28 +8268,28 @@ colliders:
 - id: z08_dumpster_01
   type: box
   transform:
-    position: [125.5, 0.66, 99.0]
+    position: [125.5, 1.0166, 99.0]
   half_extents: [0.8297, 0.66, 0.734]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z08_pipes_01
   type: box
   transform:
-    position: [176.1897, 1.0, 123.1753]
+    position: [176.1897, 1.5039, 123.1753]
   half_extents: [0.8776, 1.0, 0.4124]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z08_pipes_02
   type: box
   transform:
-    position: [176.0, 1.0, 124.0]
+    position: [176.0, 1.5039, 124.0]
   half_extents: [1.2002, 1.0, 0.4124]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z08_pipes_03
   type: box
   transform:
-    position: [175.8103, 1.0, 124.8247]
+    position: [175.8103, 1.5039, 124.8247]
   half_extents: [0.8776, 1.0, 0.4124]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
@@ -8502,14 +8380,14 @@ colliders:
 - id: railtank_01
   type: box
   transform:
-    position: [176.0, 2.1, -60.0]
+    position: [176.0, 2.5741, -60.0]
   half_extents: [1.4, 1.25, 5.6]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: railtank_02
   type: box
   transform:
-    position: [176.0, 0.4235, -60.0]
+    position: [176.0, 0.8976, -60.0]
   half_extents: [1.1, 0.4235, 4.6]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
@@ -8642,7 +8520,7 @@ colliders:
 - id: z09_bstack_01
   type: box
   transform:
-    position: [187.0, 1.03, -28.5]
+    position: [187.0, 1.1967, -28.5]
   half_extents: [0.7497, 1.03, 0.7568]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
@@ -8656,29 +8534,29 @@ colliders:
 - id: z09_barrier_b_01
   type: box
   transform:
-    position: [172.0, 0.405, -44.0]
+    position: [172.0, 0.4545, -44.0]
   half_extents: [0.3, 0.405, 3.0]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z09_pipes_01
   type: box
   transform:
-    position: [196.0, 1.0, -72.0]
+    position: [196.0, 1.4787, -72.0]
   half_extents: [0.9528, 1.0, 1.0745]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: lp_z09a_170_-30
   type: box
   transform:
-    position: [170.0, 4.25, -30.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [170.0, 4.3215, -30.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z09b_170_-92
   type: box
   transform:
-    position: [170.0, 4.25, -92.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [170.0, 4.3215, -92.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: shed_02
@@ -8796,15 +8674,15 @@ colliders:
 - id: z10_c3_01
   type: box
   transform:
-    position: [166.0, 1.2955, 32.0]
+    position: [166.0, 1.3982, 32.0]
   half_extents: [3.064, 1.2955, 1.22]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z10_c4_01
   type: box
   transform:
-    position: [166.0, 3.8955, 32.0]
-  half_extents: [3.064, 1.2955, 1.22]
+    position: [166.0, 3.9439, 32.0]
+  half_extents: [3.064, 1.2472, 1.22]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z10_c5_01
@@ -8859,15 +8737,15 @@ colliders:
 - id: lp_z10a_118_14
   type: box
   transform:
-    position: [118.0, 4.25, 14.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [118.0, 4.3215, 14.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z10b_166_52
   type: box
   transform:
-    position: [166.0, 4.25, 52.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [166.0, 4.7105, 52.0]
+  half_extents: [0.24, 4.39, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: tp_01
@@ -9174,50 +9052,50 @@ colliders:
 - id: z11_dumpster_01
   type: box
   transform:
-    position: [16.0, 0.66, 126.0]
+    position: [16.0, 0.704, 126.0]
   half_extents: [0.69, 0.66, 0.53]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11a_9_148
   type: box
   transform:
-    position: [9.4, 4.25, 148.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [9.4, 4.3883, 148.0]
+  half_extents: [0.24, 4.3853, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11b_9_120
   type: box
   transform:
-    position: [9.4, 4.25, 120.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [9.4, 4.3215, 120.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11c_9_92
   type: box
   transform:
-    position: [9.4, 4.25, 92.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [9.4, 4.4221, 92.0]
+  half_extents: [0.24, 4.39, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11d_9_66
   type: box
   transform:
-    position: [9.4, 4.25, 66.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [9.4, 4.3595, 66.0]
+  half_extents: [0.24, 4.3565, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11e_-9_104
   type: box
   transform:
-    position: [-9.4, 4.25, 104.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [-9.4, 4.4391, 104.0]
+  half_extents: [0.24, 4.39, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z11f_34_88
   type: box
   transform:
-    position: [34.0, 4.25, 88.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [34.0, 4.3215, 88.0]
+  half_extents: [0.24, 4.3185, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z11_wall_d
@@ -9440,462 +9318,462 @@ colliders:
 - id: piperack_01
   type: box
   transform:
-    position: [-89.8288, 2.75, -103.8589]
+    position: [-89.8288, 3.0926, -103.8589]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_02
   type: box
   transform:
-    position: [-92.2069, 2.75, -101.2908]
+    position: [-92.2069, 3.0926, -101.2908]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_03
   type: box
   transform:
-    position: [-90.0748, 5.5615, -103.702]
+    position: [-90.0748, 5.9041, -103.702]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_04
   type: box
   transform:
-    position: [-90.6699, 5.46, -102.9506]
+    position: [-90.6699, 5.8026, -102.9506]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_05
   type: box
   transform:
-    position: [-91.3657, 5.46, -102.1992]
+    position: [-91.3657, 5.8026, -102.1992]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_06
   type: box
   transform:
-    position: [-91.9609, 5.5615, -101.4478]
+    position: [-91.9609, 5.9041, -101.4478]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_07
   type: box
   transform:
-    position: [-83.2253, 2.75, -97.7439]
+    position: [-83.2253, 3.0926, -97.7439]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_08
   type: box
   transform:
-    position: [-85.6033, 2.75, -95.1759]
+    position: [-85.6033, 3.0926, -95.1759]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_09
   type: box
   transform:
-    position: [-83.4712, 5.5615, -97.587]
+    position: [-83.4712, 5.9041, -97.587]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_10
   type: box
   transform:
-    position: [-84.0664, 5.46, -96.8356]
+    position: [-84.0664, 5.8026, -96.8356]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_11
   type: box
   transform:
-    position: [-84.7622, 5.46, -96.0842]
+    position: [-84.7622, 5.8026, -96.0842]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_12
   type: box
   transform:
-    position: [-85.3573, 5.5615, -95.3328]
+    position: [-85.3573, 5.9041, -95.3328]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_13
   type: box
   transform:
-    position: [-76.6217, 2.75, -91.6289]
+    position: [-76.6217, 3.0926, -91.6289]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_14
   type: box
   transform:
-    position: [-78.9997, 2.75, -89.0609]
+    position: [-78.9997, 3.0926, -89.0609]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_15
   type: box
   transform:
-    position: [-76.8677, 5.5615, -91.472]
+    position: [-76.8677, 5.9041, -91.472]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_16
   type: box
   transform:
-    position: [-77.4628, 5.46, -90.7206]
+    position: [-77.4628, 5.8026, -90.7206]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_17
   type: box
   transform:
-    position: [-78.1586, 5.46, -89.9692]
+    position: [-78.1586, 5.8026, -89.9692]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_18
   type: box
   transform:
-    position: [-78.7537, 5.5615, -89.2178]
+    position: [-78.7537, 5.9041, -89.2178]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_19
   type: box
   transform:
-    position: [-70.0181, 2.75, -85.514]
+    position: [-70.0181, 3.0926, -85.514]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_20
   type: box
   transform:
-    position: [-72.3962, 2.75, -82.9459]
+    position: [-72.3962, 3.0926, -82.9459]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_21
   type: box
   transform:
-    position: [-70.2641, 5.5615, -85.357]
+    position: [-70.2641, 5.9041, -85.357]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_22
   type: box
   transform:
-    position: [-70.8592, 5.46, -84.6056]
+    position: [-70.8592, 5.8026, -84.6056]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_23
   type: box
   transform:
-    position: [-71.555, 5.46, -83.8542]
+    position: [-71.555, 5.8026, -83.8542]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_24
   type: box
   transform:
-    position: [-72.1502, 5.5615, -83.1028]
+    position: [-72.1502, 5.9041, -83.1028]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_25
   type: box
   transform:
-    position: [-63.4145, 2.75, -79.399]
+    position: [-63.4145, 3.0926, -79.399]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_26
   type: box
   transform:
-    position: [-65.7926, 2.75, -76.8309]
+    position: [-65.7926, 3.0926, -76.8309]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_27
   type: box
   transform:
-    position: [-63.6605, 5.5615, -79.2421]
+    position: [-63.6605, 5.9041, -79.2421]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_28
   type: box
   transform:
-    position: [-64.2557, 5.46, -78.4907]
+    position: [-64.2557, 5.8026, -78.4907]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_29
   type: box
   transform:
-    position: [-64.9515, 5.46, -77.7393]
+    position: [-64.9515, 5.8026, -77.7393]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_30
   type: box
   transform:
-    position: [-65.5466, 5.5615, -76.9879]
+    position: [-65.5466, 5.9041, -76.9879]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_31
   type: box
   transform:
-    position: [-56.811, 2.75, -73.284]
+    position: [-56.811, 3.0926, -73.284]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_32
   type: box
   transform:
-    position: [-59.189, 2.75, -70.716]
+    position: [-59.189, 3.0926, -70.716]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_33
   type: box
   transform:
-    position: [-57.057, 5.5615, -73.1271]
+    position: [-57.057, 5.9041, -73.1271]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_34
   type: box
   transform:
-    position: [-57.6521, 5.46, -72.3757]
+    position: [-57.6521, 5.8026, -72.3757]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_35
   type: box
   transform:
-    position: [-58.3479, 5.46, -71.6243]
+    position: [-58.3479, 5.8026, -71.6243]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_36
   type: box
   transform:
-    position: [-58.943, 5.5615, -70.8729]
+    position: [-58.943, 5.9041, -70.8729]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_37
   type: box
   transform:
-    position: [-50.2074, 2.75, -67.1691]
+    position: [-50.2074, 3.0926, -67.1691]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_38
   type: box
   transform:
-    position: [-52.5855, 2.75, -64.601]
+    position: [-52.5855, 3.0926, -64.601]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_39
   type: box
   transform:
-    position: [-50.4534, 5.5615, -67.0121]
+    position: [-50.4534, 5.9041, -67.0121]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_40
   type: box
   transform:
-    position: [-51.0485, 5.46, -66.2607]
+    position: [-51.0485, 5.8026, -66.2607]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_41
   type: box
   transform:
-    position: [-51.7443, 5.46, -65.5093]
+    position: [-51.7443, 5.8026, -65.5093]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_42
   type: box
   transform:
-    position: [-52.3395, 5.5615, -64.7579]
+    position: [-52.3395, 5.9041, -64.7579]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_43
   type: box
   transform:
-    position: [-43.6038, 2.75, -61.0541]
+    position: [-43.6038, 3.0926, -61.0541]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_44
   type: box
   transform:
-    position: [-45.9819, 2.75, -58.486]
+    position: [-45.9819, 3.0926, -58.486]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_45
   type: box
   transform:
-    position: [-43.8498, 5.5615, -60.8972]
+    position: [-43.8498, 5.9041, -60.8972]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_46
   type: box
   transform:
-    position: [-44.445, 5.46, -60.1458]
+    position: [-44.445, 5.8026, -60.1458]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_47
   type: box
   transform:
-    position: [-45.1408, 5.46, -59.3944]
+    position: [-45.1408, 5.8026, -59.3944]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_48
   type: box
   transform:
-    position: [-45.7359, 5.5615, -58.643]
+    position: [-45.7359, 5.9041, -58.643]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_49
   type: box
   transform:
-    position: [-37.0003, 2.75, -54.9391]
+    position: [-37.0003, 3.0926, -54.9391]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_50
   type: box
   transform:
-    position: [-39.3783, 2.75, -52.3711]
+    position: [-39.3783, 3.0926, -52.3711]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_51
   type: box
   transform:
-    position: [-37.2463, 5.5615, -54.7822]
+    position: [-37.2463, 5.9041, -54.7822]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_52
   type: box
   transform:
-    position: [-37.8414, 5.46, -54.0308]
+    position: [-37.8414, 5.8026, -54.0308]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_53
   type: box
   transform:
-    position: [-38.5372, 5.46, -53.2794]
+    position: [-38.5372, 5.8026, -53.2794]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_54
   type: box
   transform:
-    position: [-39.1323, 5.5615, -52.528]
+    position: [-39.1323, 5.9041, -52.528]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_55
   type: box
   transform:
-    position: [-30.3967, 2.75, -48.8241]
+    position: [-30.3967, 3.0926, -48.8241]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_56
   type: box
   transform:
-    position: [-32.7747, 2.75, -46.2561]
+    position: [-32.7747, 3.0926, -46.2561]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_57
   type: box
   transform:
-    position: [-30.6427, 5.5615, -48.6672]
+    position: [-30.6427, 5.9041, -48.6672]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_58
   type: box
   transform:
-    position: [-31.2378, 5.46, -47.9158]
+    position: [-31.2378, 5.8026, -47.9158]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_59
   type: box
   transform:
-    position: [-31.9336, 5.46, -47.1644]
+    position: [-31.9336, 5.8026, -47.1644]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_60
   type: box
   transform:
-    position: [-32.5288, 5.5615, -46.413]
+    position: [-32.5288, 5.9041, -46.413]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_61
   type: box
   transform:
-    position: [-23.7931, 2.75, -42.7092]
+    position: [-23.7931, 3.0926, -42.7092]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_62
   type: box
   transform:
-    position: [-26.1712, 2.75, -40.1411]
+    position: [-26.1712, 3.0926, -40.1411]
   half_extents: [0.3109, 2.75, 0.3109]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_63
   type: box
   transform:
-    position: [-24.0391, 5.5615, -42.5522]
+    position: [-24.0391, 5.9041, -42.5522]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_64
   type: box
   transform:
-    position: [-24.6343, 5.46, -41.8008]
+    position: [-24.6343, 5.8026, -41.8008]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_65
   type: box
   transform:
-    position: [-25.3301, 5.46, -41.0494]
+    position: [-25.3301, 5.8026, -41.0494]
   half_extents: [0.566, 0.16, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: piperack_66
   type: box
   transform:
-    position: [-25.9252, 5.5615, -40.298]
+    position: [-25.9252, 5.9041, -40.298]
   half_extents: [0.4653, 0.0585, 0.3757]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
@@ -9958,77 +9836,77 @@ colliders:
 - id: z13_pipes_01
   type: box
   transform:
-    position: [70.0, 1.0, -124.0]
+    position: [70.0, 1.2622, -124.0]
   half_extents: [1.0186, 1.0, 1.1247]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z13_beam_a_01
   type: box
   transform:
-    position: [-71.6852, 0.465, -132.4099]
+    position: [-71.6852, 0.8231, -132.4099]
   half_extents: [0.4213, 0.465, 0.6924]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_a_02
   type: box
   transform:
-    position: [-70.8426, 0.465, -132.2258]
+    position: [-70.8426, 0.8231, -132.2258]
   half_extents: [0.4213, 0.465, 0.7341]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_a_03
   type: box
   transform:
-    position: [-70.0, 0.465, -132.0]
+    position: [-70.0, 0.8231, -132.0]
   half_extents: [0.4213, 0.465, 0.7341]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_a_04
   type: box
   transform:
-    position: [-69.1574, 0.465, -131.7742]
+    position: [-69.1574, 0.8231, -131.7742]
   half_extents: [0.4213, 0.465, 0.7341]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_a_05
   type: box
   transform:
-    position: [-68.3148, 0.465, -131.5901]
+    position: [-68.3148, 0.8231, -131.5901]
   half_extents: [0.4213, 0.465, 0.6924]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_b_01
   type: box
   transform:
-    position: [95.5901, 0.465, -117.6852]
+    position: [95.5901, 1.5748, -117.6852]
   half_extents: [0.6924, 0.465, 0.4213]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_b_02
   type: box
   transform:
-    position: [95.7742, 0.465, -116.8426]
+    position: [95.7742, 1.5748, -116.8426]
   half_extents: [0.7341, 0.465, 0.4213]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_b_03
   type: box
   transform:
-    position: [96.0, 0.465, -116.0]
+    position: [96.0, 1.5748, -116.0]
   half_extents: [0.7341, 0.465, 0.4213]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_b_04
   type: box
   transform:
-    position: [96.2258, 0.465, -115.1574]
+    position: [96.2258, 1.5748, -115.1574]
   half_extents: [0.7341, 0.465, 0.4213]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_beam_b_05
   type: box
   transform:
-    position: [96.4099, 0.465, -114.3148]
+    position: [96.4099, 1.5748, -114.3148]
   half_extents: [0.6924, 0.465, 0.4213]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
@@ -10091,15 +9969,15 @@ colliders:
 - id: lp_z13a_44_-108
   type: box
   transform:
-    position: [44.0, 4.25, -108.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [44.0, 4.6518, -108.0]
+  half_extents: [0.24, 4.39, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: lp_z13b_36_-54
   type: box
   transform:
-    position: [36.0, 4.25, -54.0]
-  half_extents: [0.2, 4.25, 0.2]
+    position: [36.0, 4.3533, -54.0]
+  half_extents: [0.24, 4.3503, 0.24]
   material: {surface: metal, friction: 0.45, restitution: 0.25}
   flags: [solid]
 - id: z13_wall_b
@@ -10118,7 +9996,7 @@ editor_hints:
     №1 в (40,0,4), забор x=±210 z=±170, terrain до +580 м за bounds.'
   camera_bookmarks:
   - name: bv3_01_overview
-    pose: *a49
+    pose: *a48
   - name: bv3_02_gate_spawn
     pose:
       position: [0.0, 3.4, 172.0]

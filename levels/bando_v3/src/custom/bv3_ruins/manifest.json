@@ -332,7 +332,7 @@
           10.28
         ],
         "min": [
-          -11.18,
+          -15.225,
           2.375,
           -8.1
         ]
@@ -345,19 +345,19 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "136c9a636c5ba3d519ffe0a25ad3bc5861a323185913410ffc738c717cabc432",
+      "sha256": "278e1d5a28af12353025a7ccbea9d2799b148b6b4eaa9393e0c974acf122dbf3",
       "triangles": 48,
       "vertex_count": 96
     },
     {
       "aabb": {
         "max": [
-          -11.21,
+          -15.255,
           3.848963,
           -5.124
         ],
         "min": [
-          -11.21,
+          -15.255,
           3.551037,
           -7.876
         ]
@@ -370,9 +370,9 @@
       ],
       "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
       "obj": "signs_white__mat_sign_white.obj",
-      "sha256": "f2e8b47c94843ac332476c10f42f803b5a12e1dad8e81461e3d4c03bf704d7f9",
+      "sha256": "a0272479cce520c2093573cbda6861e5550f93c2934b582ffd61961d45baf132",
       "triangles": 267,
-      "vertex_count": 587
+      "vertex_count": 528
     },
     {
       "aabb": {
@@ -382,7 +382,7 @@
           10.31
         ],
         "min": [
-          -11.21,
+          -15.255,
           2.490547,
           5.854
         ]
@@ -395,9 +395,9 @@
       ],
       "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
       "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "5af655109e211e76dd2ba33a6f9541e17d2ef1e53afb454f0a747750acad17d5",
+      "sha256": "7b140deede2a8a66b0471fc915b5bdb63c4ad884b748fdefa94fca05f0e6b30d",
       "triangles": 742,
-      "vertex_count": 1460
+      "vertex_count": 1468
     },
     {
       "aabb": {
@@ -479,7 +479,7 @@
   "source": {
     "file": "bv3_ruins.blend",
     "format": ".blend",
-    "sha256": "520a4223ec70058e98f2047ec4d2a6bfaa29a6ed65bd6e3b524c835a6c3d9950"
+    "sha256": "a2e57cafadc6b167547de5e4d29037a58699be65635a35ddf31935c8eedf67b0"
   },
   "split_materials": true,
   "textures": [],

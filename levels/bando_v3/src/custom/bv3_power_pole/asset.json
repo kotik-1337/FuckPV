@@ -133,6 +133,32 @@
         0.4
       ],
       "note": "pole"
+    },
+    {
+      "center": [
+        0.0,
+        14.4,
+        0.0
+      ],
+      "half_extents": [
+        0.18,
+        0.28,
+        3.0
+      ],
+      "note": "lower traverse"
+    },
+    {
+      "center": [
+        0.0,
+        16.91,
+        0.0
+      ],
+      "half_extents": [
+        0.16,
+        0.26,
+        2.2
+      ],
+      "note": "upper traverse"
     }
   ],
   "placement": {

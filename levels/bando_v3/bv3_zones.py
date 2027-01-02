@@ -275,14 +275,11 @@ def build_fence(sc: Scene):
 def build_z01(sc: Scene):
     g = sc.g
     sc.merge_model("z01", "bv3_gate_arch", (0.0, 0.0, 168.5), yaw=0.0,
-                   skip_groups=("signs_yellow",), surface="brick",
-                   prefix="arch")
+                   surface="brick", prefix="arch")
     sc.merge_model("z01", "bv3_checkpoint", (14.0, 0.0, 156.0), yaw=0.0,
-                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="concrete", prefix="kp")
     sc.merge_model("z01", "bv3_stele", (-11.0, 0.0, 155.0), yaw=0.0,
-                   skip_groups=("signs_yellow",), surface="concrete",
-                   prefix="stele")
+                   surface="concrete", prefix="stele")
     sc.merge_model("z01", "bv3_board", (-16.0, 0.0, 163.0), yaw=0.0,
                    skip_groups=("signs_white", "signs_yellow"),
                    surface="wood", prefix="board")
@@ -333,7 +330,6 @@ def build_z01(sc: Scene):
 def build_z02(sc: Scene):
     g = sc.g
     sc.merge_model("z02", "bv3_admin", (-62.0, 0.0, 117.0), yaw=0.0,
-                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="brick", prefix="admin")
     sc.cc0_prop("z02_fire_escape", "g3d_fire_escape", (-50.5, 0.0, 124.45),
                 yaw=0.0, surface="metal")
@@ -385,11 +381,15 @@ def build_z03(sc: Scene):
     hole_half = 6.0
     for bi, zc in enumerate(bays):
         zw = cza + zc
+        # T-021: roof halves stay over the full bay length (the real 12x4
+        # openings are only the ridge-monitor strip |dz|<=2); before this
+        # both slopes were missing over the holes (12x24 hole).
+        roof_segs = [(-60.0, 60.0)]
         if bi == 1:
-            segs = [(-60.0, -26.0), (-14.0, 24.0), (36.0, 60.0)]
+            cap_segs = [(-60.0, -26.0), (-14.0, 24.0), (36.0, 60.0)]
         else:
-            segs = [(-60.0, 60.0)]
-        for si, (la, lb) in enumerate(segs):
+            cap_segs = [(-60.0, 60.0)]
+        for si, (la, lb) in enumerate(roof_segs):
             xa, xb = cxa + la, cxa + lb
             cx = (xa + xb) * 0.5
             hx = (xb - xa) * 0.5
@@ -412,7 +412,12 @@ def build_z03(sc: Scene):
                         cx, (y0 + y1) * 0.5, (z0 + z1) * 0.5,
                         hx, abs(y1 - y0) * 0.5 + 0.05,
                         abs(z1 - z0) * 0.5, surface="concrete", prio=2)
-            # ridge monitor cap (glazed sides are thin and kept visual)
+        # ridge monitor cap (glazed sides are thin and kept visual); on the
+        # middle bay it is missing over the two 12x4 openings
+        for si, (la, lb) in enumerate(cap_segs):
+            xa, xb = cxa + la, cxa + lb
+            cx = (xa + xb) * 0.5
+            hx = (xb - xa) * 0.5
             sc.collider("cex_mon_cap_%d_%d" % (bi, si),
                         cx, 23.59, zw, hx + 0.1, 0.11, 2.25,
                         surface="metal", prio=2)
@@ -507,7 +512,6 @@ def build_z04(sc: Scene):
     g = sc.g
     sc.merge_model("z04", "bv3_boiler", (-102.0, 0.0, -117.0), yaw=0.0,
                    skip_groups=("floor",),
-                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="brick", prefix="boiler")
     sc.merge_model("z04", "bv3_chimney", (-120.0, 0.0, -134.0), yaw=0.0,
                    surface="brick", prefix="chimney")
@@ -565,16 +569,14 @@ def build_z04(sc: Scene):
 def build_z05(sc: Scene):
     g = sc.g
     sc.merge_model("z05", "bv3_watertower", (-168.0, 0.0, -45.0), yaw=0.0,
-                   skip_groups=("signs_yellow", "signs_white"),
                    surface="metal", prefix="tower")
     sc.merge_model("z05", "bv3_concrete_rings", (-158.0, 0.0, -36.0),
                    yaw=30.0, surface="concrete", prefix="rings")
     # plates flush on the water booth south wall (face z=-43.5 + 0.065),
     # clear of the 1.2 m door opening (world x -162.6..-161.4); the old
     # decals floated 0.25..0.6 m in front of the tower base.
-    sign_at(sc, 13, -161.5, 2.32, -43.435, 2.0, 0.45, "+z")      # ВОДОНАПОРНАЯ БАШНЯ
-    sign_at(sc, 28, -163.0, 1.55, -43.435, 0.70, 0.42, "+z")     # ВОДА (green)
-    sign_at(sc, 8, -160.65, 1.55, -43.435, 0.95, 0.45, "+z")     # НЕ ВЛЕЗАЙ
+    # T-021: signs come from the rebuilt bv3_watertower model (attached to
+    # the booth wall and tower base; the floating tank plate is gone).
     sc.cc0_prop("z05_barrel", "ph_barrel", (-154.4, 0.0, -52.0), yaw=0.0)
     sc.cc0_prop("z05_tyre", "ph_old_tyre", (-161.0, 0.0, -38.5), yaw=70.0)
     g.box("z05", "mat_concrete", -159.5, 0.25, -40.0, 1.3, 0.5, 0.8)
@@ -652,17 +654,13 @@ def build_z07(sc: Scene):
     g = sc.g
     # T-017: entrance_canopies kept visible so the porch/canopy colliders
     # match real geometry (they were skipped while still carrying colliders).
-    p5_skip = ("signs_white", "signs_yellow",
-               "balcony_rails", "roof_metal",
-               "sign_panels", "doors", "panel_seams")
+    p5_skip = ("signs_white", "signs_yellow", "sign_panels")
     for tag, pos, yw in (("a", (-185.0, 0.0, 112.0), 0.0),
                          ("b", (-150.0, 0.0, 112.0), 0.0),
                          ("c", (-180.0, 0.0, 158.0), 180.0)):
         sc.custom_prop("p5_%s" % tag, "bv3_panel5", pos, yaw=yw,
-                       skip_groups=p5_skip, surface="concrete", prio=2,
-                       mat_overrides={"windows": "mat_window_lit"})
+                       skip_groups=p5_skip, surface="concrete", prio=2)
     sc.merge_model("z07", "bv3_panel9", (-125.0, 0.0, 150.0), yaw=180.0,
-                   mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="concrete", prefix="p9")
     # house / entrance plates on the panel5 walls (outer face z=117.75 /
     # 152.25, face + 0.065); the panel9 model carries its own mesh plates

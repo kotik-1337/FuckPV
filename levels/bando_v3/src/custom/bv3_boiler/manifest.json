@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 2552,
+    "input_triangles": 2828,
     "mode": "none",
-    "output_triangles": 2552,
+    "output_triangles": 2828,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -331,13 +331,13 @@
       "aabb": {
         "max": [
           16.530001,
-          10.41,
+          11.34,
           9.4
         ],
         "min": [
           -16.530001,
           0.0,
-          -8.6
+          -8.677735
         ]
       },
       "group": "metal",
@@ -348,9 +348,9 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "190bc719c8d3125d42b9e6c7f52af6b53c7ecbc602a9c5fe8a0d3d98d332fa2a",
-      "triangles": 372,
-      "vertex_count": 780
+      "sha256": "73cd11df63c55b70e8b4f00a285e756c4e69987e13944b833da69ed720c6d318",
+      "triangles": 504,
+      "vertex_count": 1086
     },
     {
       "aabb": {
@@ -380,12 +380,12 @@
     {
       "aabb": {
         "max": [
-          17.5,
+          16.5,
           13.8,
           -4.55
         ],
         "min": [
-          -9.45,
+          -16.5,
           4.4,
           -7.85
         ]
@@ -398,7 +398,7 @@
       ],
       "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
       "obj": "pipes__mat_rust.obj",
-      "sha256": "7290e203947d65aad2f9d2aac32a03652d5a2079f78672958e851b60dec59b2d",
+      "sha256": "d8aa3fbcfe34a1c79f2d9d81522588faae71b436a046677c130c5ae345af5ad4",
       "triangles": 96,
       "vertex_count": 234
     },
@@ -580,14 +580,14 @@
     {
       "aabb": {
         "max": [
-          14.6,
-          4.5,
-          3.0
+          14.68,
+          5.507358,
+          3.049244
         ],
         "min": [
-          13.4,
+          13.32,
           0.0,
-          -7.0
+          -7.049244
         ]
       },
       "group": "stairs",
@@ -598,9 +598,9 @@
       ],
       "mesh_ref": "mesh://stairs__mat_metal.mtmesh",
       "obj": "stairs__mat_metal.obj",
-      "sha256": "69028cd9e8e3a2a975b50b49d0597ce4bfaf824945ec0634e45efef9489e9e19",
-      "triangles": 168,
-      "vertex_count": 284
+      "sha256": "f05e296ec20ca23e7651c79f966fbdfc66b28838ca98aa1f598644da0a41f27c",
+      "triangles": 312,
+      "vertex_count": 604
     },
     {
       "aabb": {
@@ -657,7 +657,7 @@
   "source": {
     "file": "bv3_boiler.blend",
     "format": ".blend",
-    "sha256": "c1275f0a8dc17ff4748bfac64b0bffd8c76ad294657b3b6cb72849c6e86aba53"
+    "sha256": "ccfc4b0af2d42e045312260aea745aced2f44fa7aa424e94ecc8baf2f7052150"
   },
   "split_materials": true,
   "textures": [],

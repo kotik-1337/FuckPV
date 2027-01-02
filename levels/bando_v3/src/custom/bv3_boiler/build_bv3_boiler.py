@@ -100,12 +100,24 @@ def build():
     m.box_bounds(roof, bx1, X1 + 0.3, H - 0.05, H + 0.25, Z0 - 0.3, Z1 + 0.3)
     m.box_bounds(roof, bx0, bx1, H - 0.05, H + 0.25, Z0 - 0.3, bz0)
     m.box_bounds(roof, bx0, bx1, H - 0.05, H + 0.25, bz1, Z1 + 0.3)
-    # roof truss remnants around the breach
+    # roof truss remnants around the breach.  T-021: every beam is anchored
+    # at both ends (wall-to-wall trusses or beams resting on the breach rim
+    # / rubble); the old diagonal beams with free ends in mid-air are gone.
     for tx in (-12.0, -4.0, 4.0, 12.0):
         m.beam(metal, (tx, H - 0.7, Z0 + 0.4), (tx, H - 0.7, Z1 - 0.4), 0.22)
-    m.beam(metal, (-8.0, H - 1.5, -4.0), (-2.0, H - 3.4, -1.0), 0.2)
-    m.beam(metal, (3.0, H - 1.2, 4.0), (8.0, H - 4.2, 0.5), 0.2)
-    m.beam(metal, (-9.0, H - 2.4, 5.0), (-3.5, H - 5.0, 2.0), 0.18)
+        m.collider((tx, H - 0.7, 0.0), (0.12, 0.12, 8.2),
+                   "roof truss %.0f" % tx)
+    m.beam(metal, (bx0 - 0.4, H + 0.25, bz0), (bx1 + 0.4, H + 0.25, bz0), 0.18)
+    m.beam(metal, (bx0 - 0.4, H + 0.25, bz1), (bx1 + 0.4, H + 0.25, bz1), 0.18)
+    m.collider((0.0, H + 0.18, bz0), (4.4, 0.12, 0.14), "breach edge beam n")
+    m.collider((0.0, H + 0.18, bz1), (4.4, 0.12, 0.14), "breach edge beam s")
+    # edge trim around the 8x6 breach so the cut in the roof reads intended
+    for zz in (bz0 - 0.12, bz1 + 0.12):
+        m.box_bounds(metal, bx0 - 0.12, bx1 + 0.12, H - 0.08, H + 0.22,
+                     zz - 0.10, zz + 0.10)
+    for xx in (bx0 - 0.12, bx1 + 0.12):
+        m.box_bounds(metal, xx - 0.10, xx + 0.10, H - 0.08, H + 0.22,
+                     bz0 - 0.12, bz1 + 0.12)
     m.box_bounds(rubble, -4.5, 4.5, 0.0, 1.2, -2.0, 3.2)
 
     # boiler units 6x3x4 (two), inside along north side
@@ -122,13 +134,25 @@ def build():
                      -5.5, -4.5)
         m.collider((bx, 2.0, -5.0), (3.0, 2.0, 1.5),
                    "boiler unit %d" % (bi + 1))
-    # flue pipes from boilers through roof
+    # flue pipes from boilers through roof (colliders hug the visible pipes)
     for bx in (-9.0, 9.0):
         m.cylinder(pipes, (bx, 4.4, -5.0), (bx, H + 2.8, -5.0), 0.45, seg=8)
-    m.cylinder(pipes, (0.0, 9.5, -7.5), (17.5, 9.5, -7.5), 0.35, seg=8)
+        m.collider((bx, 9.1, -5.0), (0.36, 4.7, 0.36),
+                   "flue pipe %.0f" % bx)
+    # T-021: long horizontal pipe used to end in mid-air at x=0; now spans
+    # wall-to-wall and is anchored at both ends.
+    m.cylinder(pipes, (X0 + 0.5, 9.5, -7.5), (X1 - 0.5, 9.5, -7.5), 0.35,
+               seg=8)
+    m.collider((0.0, 9.5, -7.5), (16.5, 0.30, 0.30), "horizontal pipe")
 
-    # service gallery y=4.5 along north wall + stair
+    # service gallery y=4.5 along north wall + stair (T-021: visible
+    # support brackets under the cantilevered slab, stringers + handrails
+    # on the stairs; no floating platform / dark steps)
     m.box_bounds(gallery, X0 + 0.3, X1 - 0.3, 4.35, 4.5, Z0 + 0.3, Z0 + 2.3)
+    for bx in (-15.0, -11.0, -7.0, -3.0, 1.0, 5.0, 9.0, 13.0):
+        m.beam(metal, (bx, 3.15, Z0 + 0.35), (bx, 4.35, Z0 + 2.15), 0.10)
+        m.collider((bx, 3.75, Z0 + 1.25), (0.07, 0.62, 0.95),
+                   "gallery bracket %.0f" % bx)
     m.railing(metal, X0 + 0.5, Z0 + 2.3, X1 - 0.5, Z0 + 2.3, 4.5,
               height=0.95, spacing=2.5)
     m.stairs(stairs, 14.0, 1.2, 3.0, -7.0, 0.0, 4.5, steps=14)

@@ -123,8 +123,11 @@ def build():
     m.cylinder(steel, (0.0, H + 2.52, bz), (0.0, H + 2.85, bz), 0.05, seg=5)
     m.sphere(beacon, (0.0, H + 2.98, bz), 0.17, seg=8, rings=4)
 
-    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.4, -2.0),
-           2.0, 0.42, yaw=180, backing=True)
+    # T-021: plate mounted on the booth front wall (the old plate hovered
+    # at y=2.4 near the ladder, 14 m below the deck).
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!",
+           (0.0, H + 0.90, bz1 + 0.03), 2.0, 0.42, yaw=0,
+           thickness=0.04, text_offset=0.02)
     m.placement = {"height_m": H, "platform_y": H, "platform_size_m": [4.2, 4.2],
                    "booth_size_m": [2.5, 2.5, 2.2],
                    "beacon_y": H + 2.98, "searchlight_center": list(hc)}

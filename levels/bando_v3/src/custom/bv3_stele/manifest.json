@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 1276,
+    "input_triangles": 546,
     "mode": "none",
-    "output_triangles": 1276,
+    "output_triangles": 546,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -139,20 +139,6 @@
         0.552011
       ],
       "variant_hint": "prop"
-    },
-    {
-      "alpha": 1.0,
-      "diffuse_png": null,
-      "emissive": 0.0,
-      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
-      "id": "mat_sign_yellow",
-      "source_name": "mat_sign_yellow",
-      "tint": [
-        0.584078,
-        0.381326,
-        0.061246
-      ],
-      "variant_hint": "prop"
     }
   ],
   "name": "bv3_stele",
@@ -211,7 +197,7 @@
       "aabb": {
         "max": [
           2.7,
-          3.24,
+          2.8,
           0.36
         ],
         "min": [
@@ -228,9 +214,9 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "12be558387bf8091c1fbc2a31732c190a55a5e0d95211de5f01a28d30f3a94f6",
-      "triangles": 48,
-      "vertex_count": 96
+      "sha256": "73a1a805136b434b06bd031c29d1b03a765c2e4c5a192c7323d1aa3e76b8cf95",
+      "triangles": 24,
+      "vertex_count": 48
     },
     {
       "aabb": {
@@ -256,31 +242,6 @@
       "sha256": "964f893083163f91218dbe92dbddcc4b118e39813a270ff6b25d2020feef5bb3",
       "triangles": 462,
       "vertex_count": 680
-    },
-    {
-      "aabb": {
-        "max": [
-          1.208328,
-          3.1678,
-          0.38
-        ],
-        "min": [
-          -1.208328,
-          2.9322,
-          -0.38
-        ]
-      },
-      "group": "signs_yellow",
-      "id": "signs_yellow__mat_sign_yellow",
-      "material": "mat_sign_yellow",
-      "materials": [
-        "mat_sign_yellow"
-      ],
-      "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
-      "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "b39e36d343737fbd0517bdeb2ce54b787d4316d03c1e505d6a10929bc0cd43e7",
-      "triangles": 706,
-      "vertex_count": 1298
     },
     {
       "aabb": {
@@ -337,7 +298,7 @@
   "source": {
     "file": "bv3_stele.blend",
     "format": ".blend",
-    "sha256": "cf8dc3d79ca5990ed36a2b6e58aacdbab81bd2569b92e002a0289def0f2ab122"
+    "sha256": "29596eab83ca1789739d29d73ca3103e77f054df586e17be3e84d22b5a7c254b"
   },
   "split_materials": true,
   "textures": [],
