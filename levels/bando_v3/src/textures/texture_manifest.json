@@ -21,7 +21,7 @@
       "ttf_file": "levels/bando_v3/src/textures/fonts/ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
       "ttf_sha256": "e69d83bcf5bd647892b4e2b22f5098dabd55c989413513197722fc156fb9f00e",
       "ofl_file": "levels/bando_v3/src/textures/fonts/ptsansnarrow/OFL.txt",
-      "ofl_sha256": "2758cf7a872827f39661cf8cc24188113c030447aefb5ca7145993650076ca8c",
+      "ofl_sha256": "a073a6a150b4085ff3286b98eb68f84359fe86dd57cb6669763846fe431da884",
       "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
       "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
     },
@@ -35,7 +35,7 @@
       "ttf_file": "levels/bando_v3/src/textures/fonts/russoone/RussoOne-Regular.ttf",
       "ttf_sha256": "bc0abcc660bd8b7ad3000ecb2898a27c58a29a50f7ec81652fa12e75148d09df",
       "ofl_file": "levels/bando_v3/src/textures/fonts/russoone/OFL.txt",
-      "ofl_sha256": "3ac1301549523d9861fedca12871f24e575fbd26d520632fc00ba849b471d275",
+      "ofl_sha256": "0f687d844b3a2616ed1521dd05a914a608021b83794bede61099295f669aa5f0",
       "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
       "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
     },
@@ -49,14 +49,14 @@
       "ttf_file": "levels/bando_v3/src/textures/fonts/ptmono/PTM55FT.ttf",
       "ttf_sha256": "cbe732b3b8fd211fd986ebdfc9b870ddeca4faab0bb5425fc509b37f9b4ac804",
       "ofl_file": "levels/bando_v3/src/textures/fonts/ptmono/OFL.txt",
-      "ofl_sha256": "511125dc85198375795fdbc109d088654d3b7f9dbd3ccb7bf93d844aef0b153c",
+      "ofl_sha256": "7d6d29bb597cb03d124d9e06ff6974edac3e6b16e0508a8dea377ec2552b340a",
       "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
       "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
     }
   ],
   "slot_count": 52,
   "texture_count": 52,
-  "png_total_bytes": 4726537,
+  "png_total_bytes": 4526802,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -77,8 +77,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Grey concrete wall panels, rust streaks, efflorescence.",
-      "png_bytes": 97368,
-      "sha256": "811540ac8be6f260f4a36f18b8681f36e5abf248f707d0e397a5037fe8b982a3"
+      "png_bytes": 71916,
+      "sha256": "dce6f99d72aa7062c0eed179c0352b5bcaad705dd4f17d0c50a25fae68db75a0"
     },
     {
       "id": "bv3_concrete_wall_b",
@@ -103,8 +103,8 @@
         "light": "#b0aea6"
       },
       "notes": "Lighter concrete variant for admin / boiler upper walls.",
-      "png_bytes": 86136,
-      "sha256": "8179006e38e8243e3660212fee728e80e32d59fd9c3ab52a05614b29e3b819d2"
+      "png_bytes": 83772,
+      "sha256": "b89a8c292d74bdcb029d7aa927007e366abf844c8e6467971f323768ae289141"
     },
     {
       "id": "bv3_concrete_wall_c",
@@ -130,8 +130,8 @@
         "streak": 164
       },
       "notes": "Soot/dark concrete variant (boiler, chimney base).",
-      "png_bytes": 116792,
-      "sha256": "e523e5c7831f7ce7718974cf20fd9f3218be77dc6bc6895dac777192aef39763"
+      "png_bytes": 99862,
+      "sha256": "df91b9d4e6b1be52c5527a7f0461d0e5a5e80df7ac0d5976c747c2f37975d969"
     },
     {
       "id": "bv3_concrete_floor",
@@ -152,8 +152,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Concrete floor with joints, oil, dust.",
-      "png_bytes": 99337,
-      "sha256": "c2047571ab5e4a4c7f4c507b0194cc7f785b29a91e910d9f27cbbafae00ecb3f"
+      "png_bytes": 83056,
+      "sha256": "672186550905a4d76ab8beda582ec44878875d27f7bf0a915ba2abc2b828bdb3"
     },
     {
       "id": "bv3_concrete_floor_b",
@@ -178,8 +178,8 @@
         "oil": "#262623"
       },
       "notes": "Darker oily floor variant.",
-      "png_bytes": 112199,
-      "sha256": "0f0068ccdd7adcca48fd5e63a39309cce1a4ad9d95a978340069549c0806af2a"
+      "png_bytes": 96343,
+      "sha256": "72a150ad97737998c5c3edca6858f8d17a70ed65455a3bacfa32c38c7dd05131"
     },
     {
       "id": "bv3_concrete_block",
@@ -226,8 +226,8 @@
         "wheel": true
       },
       "notes": "Broken asphalt with cracks, patches and worn tracks.",
-      "png_bytes": 195792,
-      "sha256": "89759a34134af3ce9e877d13048d048a6abf9728b43fd5693d3b93f8e3f6d7a3"
+      "png_bytes": 146709,
+      "sha256": "eb269a73113de1e10ff4f1f295d24547ffcd9f2f4e1e291663990e2cc160293e"
     },
     {
       "id": "bv3_asphalt_old",
@@ -253,8 +253,8 @@
         "ruts": true
       },
       "notes": "Old worn asphalt with ruts/wet spots.",
-      "png_bytes": 193738,
-      "sha256": "31e5dc58adebbe45219a9447e3b5d3eaf79cf609f2500797b50a2e1087a4b887"
+      "png_bytes": 149028,
+      "sha256": "6ddf584d359472be2ce57de69118ed1c39b5dd89fc70456864685f6d1bd64c89"
     },
     {
       "id": "bv3_asphalt_patch",
@@ -279,8 +279,8 @@
         "base": "#484a4c"
       },
       "notes": "Patched asphalt variant.",
-      "png_bytes": 214639,
-      "sha256": "52a5f1c3e3d6cb36f4662263a82b688893ddb85c40b1c483ee6e7dfc40d9d68e"
+      "png_bytes": 158648,
+      "sha256": "ce0b81fb62e5be811ac4d8e49c7ac7c160d2df4d0a46970d2b9ad5c8788a8e73"
     },
     {
       "id": "bv3_gravel",
@@ -301,8 +301,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Gravel / crushed stone.",
-      "png_bytes": 57924,
-      "sha256": "8a00774e03dffd039ba4618372a54181fdd3aee9f30dfdaacf371ccfefcb9e86"
+      "png_bytes": 39539,
+      "sha256": "8b16da9e00cd05385656156f1fee18f8b00d01002b20327b6d554c29224f4c4f"
     },
     {
       "id": "bv3_dirt",
@@ -323,8 +323,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Packed dirt / yard ground.",
-      "png_bytes": 208433,
-      "sha256": "9157cb3d0505c942d84d0313eb06cf49e1c590b43fada4157ce8e6a154220643"
+      "png_bytes": 125614,
+      "sha256": "6c5397f1d1a2a8efa0b60c2a7dffb52ea5c77366b243ed3b11d6a1814562339c"
     },
     {
       "id": "bv3_dirt_dry",
@@ -348,8 +348,8 @@
         "base": "#665845"
       },
       "notes": "Dry dirt / road shoulder.",
-      "png_bytes": 69604,
-      "sha256": "d65ce04cff66da0ea13812bc8aab08c360365be8822e1b2943540b7fc6661d34"
+      "png_bytes": 46741,
+      "sha256": "60a2d0af100a6a2e8f6ad8ae542cc07dbe10aa606bf580415e7e3e1c30d65ce0"
     },
     {
       "id": "bv3_dirt_wet",
@@ -373,8 +373,8 @@
         "base": "#4c4136"
       },
       "notes": "Wet dirt / wheel ruts.",
-      "png_bytes": 61763,
-      "sha256": "e95964e39314bdb123636cafc48b4f4e9eab4d8ad0756685ccd8a4ba8346633e"
+      "png_bytes": 41202,
+      "sha256": "3ddc1b147ed72476b9d09d33dd79a69160b34e715b5a1828bb267c126601a955"
     },
     {
       "id": "bv3_dirt_grass",
@@ -395,11 +395,12 @@
       "license": "CC0-1.0",
       "params": {
         "grass_amt": 96,
-        "base": "#5f5442"
+        "base": "#5e5442",
+        "grass": "#6b6848"
       },
-      "notes": "Dirt overgrown with dry grass.",
-      "png_bytes": 218590,
-      "sha256": "1944a1d9add57eb67655d1f6de3d1b7017377cb2ae46dbaea04ce712f67bbcfa"
+      "notes": "Dirt overgrown with dry grass (stationary grain, T-020).",
+      "png_bytes": 159031,
+      "sha256": "05236472209c1a64294f964fdcca3066ae484add7fd628758f0bd8566333f913"
     },
     {
       "id": "bv3_grass_dry",
@@ -418,10 +419,15 @@
       "atlas": null,
       "source": "procedural",
       "license": "CC0-1.0",
-      "params": {},
-      "notes": "Dry autumn grass.",
-      "png_bytes": 203448,
-      "sha256": "3ff606b58a8add2f9ef3f47f553cc628c48fdb10abbff1637b3ed6b67c76a6c1"
+      "params": {
+        "base": "#807850",
+        "light": "#91875c",
+        "dusty": "#6e6b49",
+        "soil_amt": 60
+      },
+      "notes": "Muted dry autumn grass (stationary grain, T-020).",
+      "png_bytes": 98484,
+      "sha256": "f70d74610539f683bd4b08da7d5f04b8aa9ef71955b322a687d965ee9eec79e6"
     },
     {
       "id": "bv3_steppe",
@@ -441,15 +447,19 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#67634a",
-        "light": "#7c785a",
-        "soil_amt": 44,
-        "soil": "#5a523f",
+        "base": "#5c5640",
+        "light": "#70694d",
+        "dusty": "#56513c",
+        "soil_amt": 70,
+        "soil": "#4b4435",
+        "patch_soil": "#443d2f",
+        "patch_dry": "#7d7553",
+        "macro": 130,
         "gentle": true
       },
-      "notes": "Muted dry-grass/olive-brown steppe, 1024 px / 56 m tile (T-017 review).",
-      "png_bytes": 263316,
-      "sha256": "63cf5dc897fb76f510620df044773ad337138d5ff39b67b38dfb88f1876d4190"
+      "notes": "Muted dry-grass/olive-brown steppe with irregular dry/soil patches, 1024 px / 84 m tile (T-020 review).",
+      "png_bytes": 566501,
+      "sha256": "4714b6a992663289babaa5b23269eac874904e668a0d65f7206275d27e78d731"
     },
     {
       "id": "bv3_steppe_b",
@@ -469,13 +479,18 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#7e7a52",
-        "light": "#97905f",
-        "soil_amt": 60
+        "base": "#625c44",
+        "light": "#766f51",
+        "dusty": "#5b5640",
+        "soil_amt": 64,
+        "patch_soil": "#4a4234",
+        "patch_dry": "#827a58",
+        "macro": 120,
+        "gentle": true
       },
-      "notes": "Steppe grass variant (greener/dusty).",
-      "png_bytes": 178023,
-      "sha256": "4e8712ba3b085f07ec8086656a0959ea96558ca29ce8c62fe768543fb4bd27ba"
+      "notes": "Muted steppe grass variant (T-020 review).",
+      "png_bytes": 172864,
+      "sha256": "21e28fbce983fffb333ff09c657aa0bb5cc01b9bd9a11022ce6b03ac100cfee1"
     },
     {
       "id": "bv3_corr_rust",
@@ -549,14 +564,14 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#6f8a8c",
-        "alt": "#5d7577",
-        "paint": "#6f8a8c",
+        "base": "#657b7c",
+        "alt": "#56696a",
+        "paint": "#657b7c",
         "rust": 182
       },
-      "notes": "Faded teal corrugated sheets (garages).",
-      "png_bytes": 114008,
-      "sha256": "c8f6876fca6f71c8da90ccaf4cbf1114704088f432e2969f025eb2cb5be34013"
+      "notes": "Faded desaturated teal corrugated sheets (T-020 muted).",
+      "png_bytes": 108926,
+      "sha256": "854ae8b2e64160d9c74f8fd22cfe5fbd717c56d8a285237ec3633d848cc4d776"
     },
     {
       "id": "bv3_corr_green_faded",
@@ -777,10 +792,10 @@
       "id": "bv3_fence_wood",
       "file": "bv3_fence_wood.png",
       "generator": "fence_wood",
-      "w": 512,
+      "w": 1024,
       "h": 512,
       "size": [
-        512,
+        1024,
         512
       ],
       "seed": 31291,
@@ -791,21 +806,23 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "paint": "#5f7a63",
-        "paint_amt": 186
+        "base": "#564d42",
+        "grey": "#625b50",
+        "dark": "#37312a",
+        "light": "#6c6356"
       },
-      "notes": "High wooden fence boards, peeling green paint.",
-      "png_bytes": 52913,
-      "sha256": "5968d24f7db7b5fe1e90ad4e6b69424ded56aa47f4b1d4b358eedf26cff0fa50"
+      "notes": "Weathered dark grey-brown fence boards, longitudinal grain, 8 m x 6 m (T-020 review).",
+      "png_bytes": 39567,
+      "sha256": "c370377b8407cc0747ef33ce90363e6a768c7e9410d9294e34942250dfc9e49c"
     },
     {
       "id": "bv3_fence_wood_b",
       "file": "bv3_fence_wood_b.png",
       "generator": "fence_wood",
-      "w": 512,
+      "w": 1024,
       "h": 512,
       "size": [
-        512,
+        1024,
         512
       ],
       "seed": 31301,
@@ -816,12 +833,14 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "paint": "#6f7a70",
-        "paint_amt": 202
+        "base": "#5b5246",
+        "grey": "#675f53",
+        "dark": "#39332c",
+        "light": "#71685b"
       },
-      "notes": "High wooden fence boards, weathered grey.",
-      "png_bytes": 42884,
-      "sha256": "334f58e4e35dac17a0dbfcae5138185aebb38d984d29d30fdc30630b627841d3"
+      "notes": "Weathered dark grey-brown fence boards, variant B (T-020 review).",
+      "png_bytes": 41195,
+      "sha256": "c8ce2cfe1765bd57a6e868f2a9541832257919d10b4368ea1c2141f675ac47f3"
     },
     {
       "id": "bv3_roof_bitumen",
@@ -864,8 +883,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Rusty standing-seam roof iron.",
-      "png_bytes": 79361,
-      "sha256": "d0a31ec5b36374ee5badfafa78e69bcb4dc06cd369021f44c9607b317c34fb56"
+      "png_bytes": 116463,
+      "sha256": "6f6ab1d5da4ff9c0341bf516c656cb75b887b173e4a95efe8e7a6877932480d1"
     },
     {
       "id": "bv3_slate",
@@ -1027,8 +1046,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "Dark broken window panes (2x2).",
-      "png_bytes": 29615,
-      "sha256": "156f2884dd1e3e4a4fe4c5bcbd98c94260686b9790c8d439757e9839283db200"
+      "png_bytes": 31210,
+      "sha256": "befc66d34360b89fb85d033744295c3cf0c28133168ac733a0ec42fda0606a75"
     },
     {
       "id": "bv3_hazard",
@@ -1170,45 +1189,69 @@
       "id": "bv3_puddle",
       "file": "bv3_puddle.png",
       "generator": "puddle",
-      "w": 256,
-      "h": 256,
+      "w": 512,
+      "h": 512,
       "size": [
-        256,
-        256
+        512,
+        512
       ],
       "seed": 31451,
       "tileable": false,
       "format": "rgba8",
       "has_alpha": true,
-      "atlas": null,
+      "atlas": {
+        "cols": 2,
+        "rows": 2,
+        "cell_w": 256,
+        "cell_h": 256,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "0 organic puddle A (dither-feathered edge, sky sheen)",
+          "1 organic puddle B (elongated lobe)",
+          "2 organic puddle C (shallow branched puddle)",
+          "3 organic puddle D (small oval-free sheet)"
+        ]
+      },
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {},
-      "notes": "Flat puddle decal.",
-      "png_bytes": 15168,
-      "sha256": "26904818a1242e9d8326e0d1d8d92ed6b010d215419a8ab5b9ba58e6ad8994aa"
+      "notes": "2x2 soft-edge organic puddle atlas (T-020).",
+      "png_bytes": 30771,
+      "sha256": "127351594460654e247b8dd19d39bffa951ac6f45ad3d9916fcbf4079d2781a1"
     },
     {
       "id": "bv3_crack_decal",
       "file": "bv3_crack_decal.png",
       "generator": "crack_decal",
-      "w": 256,
-      "h": 256,
+      "w": 512,
+      "h": 512,
       "size": [
-        256,
-        256
+        512,
+        512
       ],
       "seed": 31461,
       "tileable": false,
       "format": "rgba8",
       "has_alpha": true,
-      "atlas": null,
+      "atlas": {
+        "cols": 2,
+        "rows": 2,
+        "cell_w": 256,
+        "cell_h": 256,
+        "order": "row-major, top-left origin",
+        "cells": [
+          "0 branching crack A",
+          "1 branching crack B",
+          "2 branching crack C",
+          "3 branching crack D"
+        ]
+      },
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {},
-      "notes": "Asphalt crack decal.",
-      "png_bytes": 1619,
-      "sha256": "9180c50fd00e72aa53c0c63e7b8f427f6ea0ab941cb1665d1affb78a50de79fb"
+      "notes": "2x2 branching asphalt crack atlas (T-020).",
+      "png_bytes": 5493,
+      "sha256": "38edb089ef3b2f596bfcc47b609a82c5c4ef6948fecccddbeb1e03a7d2e4cf9d"
     },
     {
       "id": "bv3_weed_atlas",

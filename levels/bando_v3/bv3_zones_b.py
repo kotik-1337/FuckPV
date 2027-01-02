@@ -57,7 +57,7 @@ def build_z08(sc: Scene):
     sc.cc0_prop("z08_dumpster", "g3d_dumpster", (125.5, 0.0, 99.0),
                 yaw=20.0, surface="metal")
     sc.cc0_prop("z08_pipes", "g3d_concrete_pipes", (176.0, 0.0, 124.0),
-                yaw=35.0, mat_override="mat_concrete", surface="concrete")
+                yaw=35.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z08_tyre_a", "ph_old_tyre", (138.0, 0.0, 88.0), yaw=90.0)
     sc.cc0_prop("z08_tyre_b", "ph_old_tyre", (137.5, 0.0, 88.4), yaw=80.0)
     sc.cc0_prop("z08_pallet", "g3d_pallet", (144.0, 0.0, 122.0), yaw=10.0)
@@ -68,9 +68,8 @@ def build_z08(sc: Scene):
     sc.custom_prop("z08_mast", "bv_light_mast", (177.0, 0.0, 138.0),
                    yaw=180.0, surface="metal", prio=3)
     g.halo("mat_glow_warm", 177.0, 20.3, 138.0, 3.0, 3.0)
-    puddle(sc, 152.0, 123.0, 5.0, 3.4)
-    puddle(sc, 124.0, 104.0, 4.0, 3.0)
-    crack_decal(sc, 141.0, 96.0, 4.0, 3.0)
+    puddle(sc, 152.0, 123.0, 3.2, 2.2)
+    crack_decal(sc, 141.0, 96.0, 3.0, 2.1)
     g.cyl("z08", "mat_concrete_dark", 126.0, 96.0, 0.0, 0.9, 0.6, 0.6,
           sides=10, caps=True)
     g.box("z08", "mat_concrete", 174.0, 0.22, 76.0, 1.6, 0.44, 0.9)
@@ -142,26 +141,25 @@ def build_z09(sc: Scene):
                 yaw=15.0, surface="metal")
     sc.cc0_prop("z09_barrier_a", "g3d_concrete_barrier",
                 (172.0, 0.0, -36.0), yaw=90.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z09_barrier_b", "g3d_concrete_barrier",
                 (172.0, 0.0, -44.0), yaw=90.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z09_tyre_a", "ph_old_tyre", (180.0, 0.0, -46.0), yaw=90.0)
     sc.cc0_prop("z09_tyre_b", "ph_old_tyre", (180.4, 0.0, -45.6), yaw=80.0)
     sc.cc0_prop("z09_crate", "ph_wooden_crate", (188.0, 0.0, -57.0),
                 yaw=25.0, scale=2.2)
     sc.cc0_prop("z09_pipes", "g3d_concrete_pipes", (196.0, 0.0, -72.0),
-                yaw=10.0, mat_override="mat_concrete", surface="concrete")
+                yaw=10.0, mat_override="mat_concrete_barrier", surface="concrete")
     # second light mast on the east side of the fuel yard
     sc.custom_prop("z09_mast", "bv_light_mast", (198.0, 0.0, -84.0),
                    yaw=0.0, surface="metal", prio=3)
     g.halo("mat_glow_warm", 198.0, 20.3, -84.0, 3.0, 3.0)
     street_lamp(sc, 170.0, -30.0, yaw=180.0, prefix="lp_z09a")
     street_lamp(sc, 170.0, -92.0, yaw=180.0, prefix="lp_z09b")
-    puddle(sc, 165.0, -50.0, 4.2, 3.0, y=0.09)
-    puddle(sc, 150.0, -73.0, 5.0, 3.2, y=0.09)
-    puddle(sc, 181.0, -40.0, 3.4, 2.6)
-    crack_decal(sc, 165.0, -80.0, 3.6, 2.6, y=0.09)
+    puddle(sc, 165.0, -50.0, 3.0, 2.1, y=0.09)
+    puddle(sc, 150.0, -73.0, 3.4, 2.2, y=0.09)
+    crack_decal(sc, 165.0, -80.0, 3.0, 2.1, y=0.09)
     g.box("z09", "mat_concrete", 192.0, 0.22, -64.0, 1.4, 0.44, 0.9)
     g.box("z09", "mat_concrete", 192.1, 0.66, -64.1, 1.0, 0.44, 0.7)
     scatter_weeds(sc, [(122.0, -118.0, 208.0, -22.0)], 34, 901,
@@ -226,7 +224,7 @@ def build_z10(sc: Scene):
     # container at z=30.22 are removed (no duplicates).
     # props
     sc.cc0_prop("z10_pipes", "g3d_concrete_pipes", (154.0, 0.0, 14.0),
-                yaw=0.0, mat_override="mat_concrete", surface="concrete")
+                yaw=0.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z10_bstack", "g3d_beam_stack", (126.0, 0.0, 46.0),
                 yaw=0.0, surface="metal")
     sc.cc0_prop("z10_pallet_a", "g3d_pallet", (126.0, 0.0, 28.0), yaw=5.0)
@@ -238,7 +236,7 @@ def build_z10(sc: Scene):
                 yaw=10.0, surface="metal")
     sc.cc0_prop("z10_barrier_a", "g3d_concrete_barrier",
                 (120.0, 0.0, 10.5), yaw=0.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     # hanging lamps inside the shed (3 lamps, 2 parts each)
     for i, (lx, lz) in enumerate(((136.0, 43.0), (140.0, 43.0),
                                   (144.0, 43.0))):
@@ -247,10 +245,9 @@ def build_z10(sc: Scene):
         g.halo("mat_glow_cold", lx, 3.52, lz, 1.0, 1.0)
     street_lamp(sc, 118.0, 14.0, yaw=180.0, prefix="lp_z10a")
     street_lamp(sc, 166.0, 52.0, yaw=0.0, prefix="lp_z10b")
-    puddle(sc, 142.0, 28.0, 5.5, 3.6, y=0.09)
-    puddle(sc, 126.0, 50.0, 4.0, 3.0, y=0.09)
-    puddle(sc, 160.0, 40.0, 4.4, 3.2, y=0.09)
-    crack_decal(sc, 134.0, 18.0, 4.0, 3.0, y=0.09)
+    puddle(sc, 142.0, 28.0, 3.4, 2.2, y=0.09)
+    puddle(sc, 160.0, 40.0, 3.0, 2.1, y=0.09)
+    crack_decal(sc, 134.0, 18.0, 3.0, 2.1, y=0.09)
     scatter_weeds(sc, [(106.0, 16.0, 188.0, 54.0)], 24, 1001,
                   exclude=[(112.0, 16.0, 172.0, 50.0),
                            (102.0, 8.0, 116.0, 30.0)])
@@ -312,9 +309,13 @@ def build_z11(sc: Scene):
     # props
     sc.cc0_prop("z11_car", "g3d_rusty_car", (-84.0, 0.0, 44.0), yaw=-20.0,
                 surface="metal")
+    # T-020 review: this CC0 concrete barrier sat diagonally on the road next
+    # to the entrance puddle and, with pale mat_concrete, read as a bright
+    # white slab.  Dark weathered concrete + roadside position along the
+    # right shoulder keeps the barrier but removes the white-plate artifact.
     sc.cc0_prop("z11_barrier_a", "g3d_concrete_barrier",
-                (4.0, 0.0, 150.5), yaw=12.0,
-                mat_override="mat_concrete", surface="concrete")
+                (7.2, 0.0, 150.8), yaw=84.0,
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z11_dumpster", "g3d_dumpster", (16.0, 0.0, 126.0),
                 yaw=180.0, surface="metal")
     sc.cc0_prop("z11_tyre_a", "ph_old_tyre", (52.0, 0.0, 140.0), yaw=90.0)
@@ -332,14 +333,10 @@ def build_z11(sc: Scene):
     street_lamp(sc, 9.4, 66.0, yaw=180.0, prefix="lp_z11d")
     street_lamp(sc, -9.4, 104.0, yaw=0.0, prefix="lp_z11e")
     street_lamp(sc, 34.0, 88.0, yaw=0.0, prefix="lp_z11f")
-    puddle(sc, 2.0, 134.0, 6.0, 3.6, y=0.09)
-    puddle(sc, -3.0, 110.0, 4.6, 3.2, y=0.09)
-    puddle(sc, 4.0, 84.0, 5.0, 3.4, y=0.09)
-    puddle(sc, -60.0, 70.0, 5.0, 3.6, y=0.09)
-    puddle(sc, 60.0, 120.0, 6.0, 4.0, y=0.09)
-    crack_decal(sc, 56.0, 126.0, 4.2, 3.0, y=0.09)
-    crack_decal(sc, 0.0, 102.0, 4.0, 3.0, y=0.09)
-    crack_decal(sc, -40.0, 56.0, 3.6, 2.8)
+    puddle(sc, 2.0, 134.0, 3.4, 2.2, y=0.09)
+    puddle(sc, -3.0, 110.0, 2.8, 2.0, y=0.09)
+    puddle(sc, -60.0, 70.0, 3.0, 2.1, y=0.09)
+    crack_decal(sc, 56.0, 126.0, 3.2, 2.2, y=0.09)
     # low-poly clutter fills the wasteland between the zones
     g.mound("z11", "mat_dirt", -30.0, 120.0, 3.4, 0.8, sides=8, yaw=10.0)
     g.mound("z11", "mat_coal", 40.0, 112.0, 2.6, 0.5, sides=8, yaw=40.0)
@@ -353,14 +350,9 @@ def build_z11(sc: Scene):
                 surface="concrete", prio=3)
     g.box("z11", "mat_concrete", 70.0, 0.22, 82.0, 1.6, 0.44, 0.9)
     g.box("z11", "mat_concrete", 70.1, 0.66, 82.1, 1.2, 0.44, 0.7)
-    for (px, pz, pw, pd) in ((46.0, 70.0, 4.0, 2.6),
-                             (-14.0, 142.0, 3.4, 2.2),
-                             (-70.0, 112.0, 4.2, 2.8),
-                             (88.0, 76.0, 3.6, 2.4)):
+    for (px, pz, pw, pd) in ((46.0, 70.0, 3.0, 2.0),):
         puddle(sc, px, pz, pw, pd, y=0.10)
-    for (cx, cz, cw, cd) in ((18.0, 88.0, 3.6, 2.4),
-                             (-52.0, 50.0, 3.8, 2.6),
-                             (76.0, 120.0, 3.2, 2.2)):
+    for (cx, cz, cw, cd) in ((-52.0, 50.0, 3.0, 2.0),):
         crack_decal(sc, cx, cz, cw, cd, y=0.10)
     scatter_weeds(sc, [(-102.0, -34.0, 120.0, 140.0)], 90, 1101,
                   exclude=[(-22.0, -34.0, 102.0, 42.0),
@@ -481,13 +473,13 @@ def build_z13(sc: Scene):
     sc.merge_model("z13", "bv3_trash_pile", (-34.0, 0.0, -96.0), yaw=30.0,
                    surface="dirt", prefix="trash")
     sc.cc0_prop("z13_pipes", "g3d_concrete_pipes", (70.0, 0.0, -124.0),
-                yaw=15.0, mat_override="mat_concrete", surface="concrete")
+                yaw=15.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z13_beam_a", "g3d_beam_stack", (-70.0, 0.0, -132.0),
                 yaw=15.0, surface="metal")
     sc.cc0_prop("z13_beam_b", "g3d_beam_stack", (96.0, 0.0, -116.0),
                 yaw=75.0, surface="metal")
     sc.cc0_prop("z13_barrier", "g3d_concrete_barrier", (-30.0, 0.0, -44.0),
-                yaw=85.0, mat_override="mat_concrete", surface="concrete")
+                yaw=85.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z13_tyre_a", "ph_old_tyre", (-40.0, 0.0, -92.0), yaw=90.0)
     sc.cc0_prop("z13_tyre_b", "ph_old_tyre", (-48.0, 0.0, -70.0), yaw=50.0)
     sc.cc0_prop("z13_barrel_a", "ph_barrel", (96.0, 0.0, -42.0), yaw=0.0)
@@ -502,9 +494,8 @@ def build_z13(sc: Scene):
     sign_at(sc, 24, -62.0, 1.35, -53.78, 2.2, 1.1, "+z")
     street_lamp(sc, 44.0, -108.0, yaw=0.0, prefix="lp_z13a")
     street_lamp(sc, 36.0, -54.0, yaw=0.0, prefix="lp_z13b")
-    puddle(sc, 40.0, -124.0, 4.4, 3.2, y=0.09)
-    puddle(sc, -56.0, -98.0, 4.0, 3.0)
-    crack_decal(sc, 40.0, -60.0, 4.0, 3.0, y=0.09)
+    puddle(sc, 40.0, -124.0, 3.0, 2.1, y=0.09)
+    crack_decal(sc, 40.0, -60.0, 3.0, 2.1, y=0.09)
     g.cyl("z13", "mat_concrete_dark", 10.0, -58.0, 0.0, 1.0, 0.7, 0.7,
           sides=10, caps=True)
     g.cyl("z13", "mat_concrete_dark", 92.0, -64.0, 0.0, 1.0, 0.6, 0.6,

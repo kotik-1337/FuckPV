@@ -60,36 +60,41 @@ MAT_SPECS = {
                         uv_scale=[8.0, 4.0], detail=True, bake=True),
     # T-017: interior ground is a non-planar heightfield -> vertexlit (no
     # planar lightmap chart can fit it); textures/tints reused from ground_*.
-    "gv_dirt": dict(tex="bv3_dirt", tint=[1.10, 1.05, 0.96, 1.0], tile=9.0),
-    "gv_dirt_grass": dict(tex="bv3_dirt_grass", tint=[1.08, 1.03, 0.92, 1.0], tile=10.0),
-    "gv_grass_dry": dict(tex="bv3_grass_dry", tint=[1.08, 1.03, 0.90, 1.0], tile=9.0),
-    "gv_asphalt": dict(tex="bv3_asphalt_cracked", tint=[1.22, 1.22, 1.19, 1.0], tile=9.0),
-    "gv_asphalt_old": dict(tex="bv3_asphalt_old", tint=[1.22, 1.22, 1.19, 1.0], tile=9.0),
-    "gv_asphalt_patch": dict(tex="bv3_asphalt_patch", tint=[1.16, 1.16, 1.14, 1.0], tile=9.0),
-    "gv_concrete": dict(tex="bv3_concrete_floor", tint=[1.08, 1.08, 1.05, 1.0], tile=8.0),
-    "gv_gravel": dict(tex="bv3_gravel", tint=[1.14, 1.12, 1.05, 1.0], tile=7.0),
+    # T-020: larger tiles + warped UVs + stationary low-contrast textures
+    # (see bv3_ground._uv_warp / gen_bv3_textures) kill the 9-10 m ground
+    # wallpaper; muted tints keep dry grass olive-brown, never yellow-green.
+    "gv_dirt": dict(tex="bv3_dirt", tint=[1.04, 1.00, 0.90, 1.0], tile=15.0),
+    "gv_dirt_grass": dict(tex="bv3_dirt_grass", tint=[1.00, 0.98, 0.87, 1.0], tile=16.0),
+    "gv_grass_dry": dict(tex="bv3_grass_dry", tint=[0.98, 0.95, 0.82, 1.0], tile=15.0),
+    "gv_asphalt": dict(tex="bv3_asphalt_cracked", tint=[1.14, 1.14, 1.11, 1.0], tile=14.0),
+    "gv_asphalt_old": dict(tex="bv3_asphalt_old", tint=[1.14, 1.14, 1.11, 1.0], tile=14.0),
+    "gv_asphalt_patch": dict(tex="bv3_asphalt_patch", tint=[1.08, 1.08, 1.06, 1.0], tile=13.0),
+    "gv_concrete": dict(tex="bv3_concrete_floor", tint=[1.05, 1.02, 0.93, 1.0], tile=12.0),
+    "gv_gravel": dict(tex="bv3_gravel", tint=[1.08, 1.06, 1.00, 1.0], tile=9.0),
     # steppe hills are non-planar -> vertexlit (no single planar LM chart);
-    # T-016 review: the outer steppe uses a 56 m tile with warped UVs, a
-    # 1024 px source and per-vertex ca macro variation (see bv3_art.py) so
-    # the 580 m field shows no repeating wallpaper pattern.
+    # T-020 review: 84 m warped tile + stronger multi-scale per-vertex ca
+    # patches, browner/more muted olive tint so slopes read as terrain.
     "steppe": dict(tex="bv3_steppe",
-                   tint=[0.97, 0.96, 0.84, 1.0], tile=56.0, detail=True),
+                   tint=[0.79, 0.75, 0.61, 1.0], tile=84.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
     "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=6.0),
     "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=6.0),
     "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.82, 0.81, 0.78, 1.0], tile=6.0),
     "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.80, 0.80, 0.77, 1.0], tile=7.0),
     "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.80, 0.80, 0.77, 1.0], tile=2.5),
+    # T-020 review: CC0 road barriers took the pale mat_concrete and read as
+    # bright white slabs on the entrance road; darker weathered concrete.
+    "mat_concrete_barrier": dict(tex="bv3_concrete_wall_c", tint=[0.52, 0.50, 0.46, 1.0], tile=3.0),
     "mat_brick": dict(tex="bv3_brick_old", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
     "mat_brick_light": dict(tex="bv3_brick_old_b", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
     "mat_brick_soot": dict(tex="bv3_brick_soot", tint=[0.96, 0.94, 0.92, 1.0], tile=4.5),
     "mat_asphalt": dict(tex="bv3_asphalt_old", tint=[1.0, 1.0, 1.0, 1.0], tile=7.0),
     "mat_dirt": dict(tex="bv3_dirt", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
     "mat_grass_dry": dict(tex="bv3_grass_dry", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
-    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
+    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[0.70, 0.67, 0.62, 1.0], tile=8.0),
+    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[0.68, 0.65, 0.61, 1.0], tile=8.0),
     "mat_wood_grey": dict(tex="bv3_wood_old", tint=[0.98, 0.96, 0.92, 1.0], tile=3.0),
-    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.62, 0.58, 0.52, 1.0], tile=3.0),
+    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.50, 0.46, 0.40, 1.0], tile=3.0),
     "mat_metal": dict(tex="bv3_metal_plate", tint=[0.86, 0.90, 0.94, 1.0], tile=3.0),
     "mat_metal_light": dict(tex="bv3_metal_plate", tint=[1.05, 1.05, 1.05, 1.0], tile=3.0),
     "mat_metal_dark": dict(tex="bv3_metal_plate", tint=[0.58, 0.62, 0.66, 1.0], tile=3.0),
@@ -97,8 +102,10 @@ MAT_SPECS = {
     "mat_roof_metal": dict(tex="bv3_roof_rust", tint=[0.86, 0.90, 0.94, 1.0], tile=6.0),
     "mat_rust": dict(tex="bv3_rust", tint=[0.78, 0.76, 0.72, 1.0], tile=3.0),
     "mat_rust_light": dict(tex="bv3_rust", tint=[0.86, 0.81, 0.73, 1.0], tile=3.0),
-    "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
+    # T-020: dumpsters/gates rendered as bright mint cubes (A-15/B-09/D-15);
+    # muted faded Soviet green-grey tint instead of full-bright texture.
+    "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[0.46, 0.48, 0.45, 1.0], tile=3.0),
+    "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[0.62, 0.66, 0.68, 1.0], tile=3.0),
     "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8f3d32"), tile=2.5),
     "mat_paint_white": dict(tex="bv3_detail_noise", tint=lin("#c4c1b2"), tile=2.5),
@@ -114,10 +121,13 @@ MAT_SPECS = {
     "mat_car_paint": dict(tex="bv3_car_paint", tint=[1.0, 1.0, 1.0, 1.0], tile=1.0),
     "mat_rubber": dict(tex="bv3_detail_noise", tint=lin("#1c1d1e"), tile=1.5),
     "mat_puddle": dict(tex="bv3_detail_noise", tint=lin("#2f3a3d"), tile=2.0),
-    "mat_plain_dark": dict(tex="bv3_detail_noise", tint=lin("#1e2224"), tile=1.5),
+    "mat_plain_dark": dict(tex="bv3_detail_noise", tint=lin("#4a5052"), tile=1.5),
     "mat_plain_white": dict(tex="bv3_detail_noise", tint=lin("#c9c6b8"), tile=1.5),
-    "mat_coal": dict(tex="bv3_detail_noise", tint=lin("#262628"), tile=2.0),
-    "mat_canvas": dict(tex="bv3_detail_noise", tint=lin("#6f7f76"), tile=2.0),
+    # T-020: coal heaps were flat near-black blobs (C-24); use mottled dark
+    # gravel texture instead.  Trash-bag canvas is a muted warm sack grey,
+    # not mint/teal (A-15/B-09/D-15).
+    "mat_coal": dict(tex="bv3_gravel", tint=[0.52, 0.52, 0.55, 1.0], tile=1.6),
+    "mat_canvas": dict(tex="bv3_detail_noise", tint=lin("#787468"), tile=2.0),
     "mat_water_tank": dict(tex="bv3_corr_rust", tint=[0.95, 0.93, 0.90, 1.0], tile=3.0),
     # ---- signs (research 18 palette; non-emissive, red accent only) ------
     "mat_sign_white": dict(tex="bv3_detail_noise", tint=lin("#d8d4c4"),
@@ -172,7 +182,7 @@ MAT_SPECS = {
     "container_ochre": dict(tex="bv3_container", tint=lin("#8a7a4c"), tile=6.0),
     "container_graphite": dict(tex="bv3_container", tint=lin("#4a5054"), tile=6.0),
     "container_green": dict(tex="bv3_container", tint=lin("#5f7a63"), tile=6.0),
-    "container_teal": dict(tex="bv3_container", tint=lin("#6f8a8c"), tile=6.0),
+    "container_teal": dict(tex="bv3_container", tint=lin("#667b7c"), tile=6.0),
     # ---- flat paint fallback ---------------------------------------------
     "flat_dark": dict(tex="bv3_detail_noise", tint=lin("#1e2224"), tile=2.0),
     "flat_steel": dict(tex="bv3_detail_noise", tint=lin("#4a5054"), tile=2.0),
@@ -510,9 +520,10 @@ class GeoBuilder:
                         self.tri(mesh, mat, cc, p1, p0,
                                  uv(cc), uv(p1), uv(p0))
 
-    def mound(self, mesh: str, mat: str, cx, cz, radius, height, sides=8,
+    def mound(self, mesh: str, mat, cx, cz, radius, height, sides=8,
               tile=None, yaw=0.0):
-        """Low cone/pile for coal/slag/sand heaps (closed fan)."""
+        """Low irregular heap for coal/slag/sand (T-020: lobed base + mid
+        ring so it reads as a textured pile, not a flat black oval disc)."""
         t = tile if tile is not None else tile_of(mat)
         try:
             import bv3_ground as _G
@@ -520,19 +531,38 @@ class GeoBuilder:
         except Exception:
             _G = None
             base_y = 0.0
-        apex = (cx, base_y + height, cz)
-        ring = []
+        yr = math.radians(yaw)
+        apex = (cx + radius * 0.12 * math.sin(yr + 0.7),
+                base_y + height,
+                cz + radius * 0.10 * math.cos(yr * 1.3 + 0.4))
+        base = []
+        mid = []
         for i in range(sides):
-            a = 2.0 * math.pi * i / sides + math.radians(yaw)
-            px = cx + radius * math.cos(a)
-            pz = cz + radius * math.sin(a)
-            ry = _G.height(px, pz) - 0.08 if (_G is not None and _G._READY) else 0.0
-            ring.append((px, ry, pz))
+            a = 2.0 * math.pi * i / sides + yr
+            # irregular lobed footprint (not a smooth ellipse)
+            rr = radius * (1.0 + 0.17 * math.sin(3.0 * a + yaw * 0.31)
+                           + 0.09 * math.sin(5.0 * a + 1.3 + yaw * 0.17)
+                           + 0.05 * math.sin(7.0 * a + 0.5))
+            px = cx + rr * math.cos(a)
+            pz = cz + rr * math.sin(a)
+            ry = (_G.height(px, pz) - 0.08
+                  if (_G is not None and _G._READY) else 0.0)
+            base.append((px, ry, pz))
+            mr = rr * (0.58 + 0.08 * math.sin(2.0 * a + yaw))
+            mx = cx + mr * math.cos(a)
+            mz = cz + mr * math.sin(a)
+            my = ry + (apex[1] - ry) * (0.52 + 0.10 * math.sin(3.0 * a
+                                                                + yaw * 0.5))
+            mid.append((mx, my, mz))
+        uv = lambda p: (p[0] / t, p[2] / t)
         for i in range(sides):
-            p0 = ring[i]
-            p1 = ring[(i + 1) % sides]
-            uv = lambda p: (p[0] / t, p[2] / t)
-            self.tri(mesh, mat, apex, p1, p0, uv(apex), uv(p1), uv(p0))
+            j = (i + 1) % sides
+            self.tri(mesh, mat, base[i], base[j], mid[j],
+                     uv(base[i]), uv(base[j]), uv(mid[j]))
+            self.tri(mesh, mat, base[i], mid[j], mid[i],
+                     uv(base[i]), uv(mid[j]), uv(mid[i]))
+            self.tri(mesh, mat, mid[i], mid[j], apex,
+                     uv(mid[i]), uv(mid[j]), uv(apex))
 
     def hill(self, mesh: str, mat: str, cx: float, cz: float, radius: float,
              height: float, sides: int = 14, tile=None, yaw: float = 0.0,

@@ -1,18 +1,22 @@
-# SPDX-License-Identifier: MIT
-"""bv3_ground.py - T-017 organic ground: relief, curvy roads, adaptive mesh.
+﻿# SPDX-License-Identifier: MIT
+"""bv3_ground.py - T-020 organic ground: relief, curvy ragged coatings, adaptive mesh.
 
-Replaces the old flat rectangular ground partition:
-  * interior terrain (fence rect x +-210, z +-170) has gentle hills everywhere
-    in the open fields and smooth flat pads around every object, road and pad
-    (occupancy grid built from low geometry / colliders / decals);
-  * heights live on a 10 m node grid and every mesh (coarse 10 m cells and
-    3x3 subdivided boundary cells) samples the same bilinear field, so there
-    are no T-junction cracks;
-  * roads and pads are organic noisy shapes (distance fields + edge noise)
-    instead of axis-aligned rectangles;
-  * materials are vertexlit ground_* materials (no planar lightmap chart
-    could fit a non-planar heightfield), with smooth normals and a per-vertex
-    ``ca`` macro modulation computed in build_art_assets.
+Replaces the T-017 2 m / 3.33 m stepped material grid (the "Minecraft"
+staircase borders of the PO video review) with a qualitatively different
+construction:
+  * material field = layered organic masks (exact building floors, ragged
+    concrete/gravel pads with worn dirt fringes, winding asphalt roads with
+    variable width, ragged noise shoulders, organic repair patches/potholes
+    inside the asphalt, large soft dirt/dry-grass patches) evaluated on
+    continuous noise functions, not on cells;
+  * an adaptive quadtree mesh (10 m -> 5 m -> 2.5 m -> 1.25 m) that only
+    refines cells straddling a material boundary; every leaf triangle is
+    assigned the material of its centroid, so the borders follow the noisy
+    masks at ~1.25 m instead of 3.33 m blocks;
+  * all vertices sample the same 10 m-node bilinear height field whose edges
+    are linear in x/z, so T-junctions between coarse/fine cells never crack;
+  * warped world-space UVs, larger tiles and multi-scale per-vertex ``ca``
+    variation break the 9 m wallpaper lattice on every ground material.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ NZ = 34
 GCELL = 2.0                  # occupancy grid cell
 GNX, GNZ = 210, 170
 BLEND_M = 8.0                # flat->hill blend around objects
+MIN_SIZE = 5.0              # smallest quadtree leaf near a material border
 
 _READY = False
 _HN = None                   # coarse node heights [iz][ix], (NZ+1) x (NX+1)
@@ -41,6 +46,8 @@ SPAWN_FLATS = [
 
 # --- organic shapes --------------------------------------------------------
 # curved roads: (material, half_width_m, [(x,z)...])
+# Same centre lines / nominal widths as before (access to every zone and
+# spawn is preserved); borders are now ragged noise shoulders, not grid rows.
 ROADS = [
     ("gv_asphalt_old", 6.5, [(0.0, 172.0), (0.0, 150.0), (1.5, 128.0),
                              (0.0, 108.0), (3.0, 88.0), (10.0, 72.0),
@@ -57,7 +64,8 @@ ROADS = [
     ("gv_asphalt_old", 4.0, [(40.0, -32.0), (37.0, -52.0), (43.0, -76.0),
                              (39.0, -96.0), (40.0, -113.0)]),
 ]
-# pads: (material, cx, cz, hx, hz) rounded noisy blobs
+# pads: (material, cx, cz, hx, hz) ragged lobed blobs (same footprints as
+# T-017 so buildings/props keep their flat aprons)
 PADS = [
     ("gv_concrete", -130.0, 49.0, 12.0, 5.0),
     ("gv_concrete", -148.0, 79.8, 20.0, 3.0),
@@ -73,15 +81,33 @@ PADS = [
 ]
 # large organic dirt/dry-grass patches (checked after roads/pads)
 PATCHES = [
-    ("gv_dirt", -70.0, 96.0, 22.0, 14.0),
-    ("gv_dirt", 66.0, 92.0, 26.0, 16.0),
-    ("gv_dirt", -160.0, -8.0, 20.0, 26.0),
-    ("gv_dirt", 92.0, -58.0, 18.0, 20.0),
-    ("gv_dirt", -40.0, -58.0, 24.0, 14.0),
-    ("gv_grass_dry", 108.0, 66.0, 22.0, 14.0),
-    ("gv_grass_dry", -8.0, 118.0, 18.0, 10.0),
-    ("gv_grass_dry", -172.0, -128.0, 22.0, 16.0),
-    ("gv_grass_dry", 6.0, -148.0, 26.0, 14.0),
+    ("gv_dirt", -70.0, 96.0, 24.0, 15.0),
+    ("gv_dirt", 66.0, 92.0, 28.0, 17.0),
+    ("gv_dirt", -160.0, -8.0, 22.0, 28.0),
+    ("gv_dirt", 92.0, -58.0, 20.0, 22.0),
+    ("gv_dirt", -40.0, -58.0, 26.0, 15.0),
+    ("gv_grass_dry", 108.0, 66.0, 24.0, 15.0),
+    ("gv_grass_dry", -8.0, 118.0, 20.0, 11.0),
+    ("gv_grass_dry", -172.0, -128.0, 24.0, 17.0),
+    ("gv_grass_dry", 6.0, -148.0, 28.0, 15.0),
+]
+# small organic road repair patches / mud potholes (material, cx, cz, rx, rz)
+# elongated along the road, only a handful (no repeating decal stamps).
+ROAD_PATCHES = [
+    ("gv_asphalt_patch", 0.8, 140.0, 2.1, 4.6),
+    ("gv_asphalt_patch", 3.6, 82.0, 2.0, 4.8),
+    ("gv_asphalt_patch", 26.0, 56.0, 2.6, 3.6),
+    ("gv_asphalt_patch", -70.0, 129.8, 4.5, 1.7),
+    ("gv_asphalt_patch", -122.0, 129.4, 5.0, 1.6),
+    ("gv_asphalt_patch", 150.0, 4.0, 5.2, 1.8),
+    ("gv_asphalt_patch", 163.0, -30.0, 1.8, 4.8),
+    ("gv_asphalt_patch", 164.2, -84.0, 1.8, 4.5),
+    ("gv_asphalt_patch", 39.8, -64.0, 1.9, 4.8),
+    ("gv_dirt", 1.9, 126.0, 1.4, 2.1),
+    ("gv_dirt", 8.2, 74.0, 1.5, 1.9),
+    ("gv_dirt", -110.0, 130.2, 2.1, 1.2),
+    ("gv_dirt", 163.2, -52.0, 1.2, 1.9),
+    ("gv_dirt", 40.2, -90.0, 1.3, 2.0),
 ]
 # building floors (exact rectangles, no noisy edge): (mat, x0, z0, x1, z1)
 FLOOR_RECTS = [
@@ -90,106 +116,171 @@ FLOOR_RECTS = [
 ]
 
 
-def _en(x, z):
-    """Ragged-edge noise ~[-1.2, 1.2]."""
-    return (0.60 * math.sin(x * 0.31 + 1.2) * math.cos(z * 0.27 - 0.4)
-            + 0.40 * math.sin((x + z) * 0.19 + 0.7)
-            + 0.22 * math.sin(x * 0.53 - z * 0.47 + 2.0))
+def _smooth(a: float) -> float:
+    """Smooth 1D pseudo-noise in [-1, 1]."""
+    return (0.52 * math.sin(a)
+            + 0.31 * math.sin(a * 2.17 + 1.3)
+            + 0.17 * math.sin(a * 0.53 + 0.4))
 
 
-# T-017 review: no axis-aligned rectangles/squircles on the ground. Every
-# pad/patch is a union of rotated lobed ellipses with angular harmonics and
-# world-space ragged noise, so the borders read as organic worn shapes.
-_BLOB_LOBES = (
-    (0.00, 0.00, 1.00, 1.00),
-    (0.42, -0.28, 0.42, 0.46),
-    (-0.38, 0.30, 0.40, 0.44),
-)
+def _edge_noise(x: float, z: float, s: float) -> float:
+    """Multi-scale ragged border noise ~[-1, 1], wavelengths 10..80 m."""
+    return (0.50 * math.sin(x * 0.089 + z * 0.061 + s)
+            + 0.30 * math.sin(x * 0.211 - z * 0.167 + 2.1 + s * 1.3)
+            + 0.14 * math.sin(x * 0.487 + z * 0.401 + 0.7 + s * 0.7))
 
 
-def _blob_contains(x, z, cx, cz, hx, hz, idx, amp):
+def _blob_hit(x, z, cx, cz, hx, hz, seed, amp, rag=0.5, nscale=1.0):
+    """Lobed rotated ellipse with harmonic + ragged noise contour.
+
+    nscale < 1 stretches the border noise to longer wavelengths so a coarse
+    5 m contour mesh follows a smooth organic curve without zigzag corners."""
+
     dx = x - cx
     dz = z - cz
-    lim = 1.95 + 0.35 * amp
-    if abs(dx) > hx * lim + 3.0 or abs(dz) > hz * lim + 3.0:
+    lim = 1.0 + amp * 1.15 + rag * 0.85
+    if abs(dx) > hx * lim + 2.5 or abs(dz) > hz * lim + 2.5:
         return False
-    ang = ((idx * 53 + int(cx * 3.0) + int(cz * 5.0)) % 58 - 29) * (math.pi / 180.0)
+    ang = ((int(cx * 3.0 + cz * 5.0 + seed * 7.0)) % 360) * (math.pi / 180.0)
     ca, sa = math.cos(ang), math.sin(ang)
     ux = (dx * ca + dz * sa) / hx
     uz = (-dx * sa + dz * ca) / hz
-    for li, (ox, oz, sr, st) in enumerate(_BLOB_LOBES):
-        lx = (ux - ox) / sr
-        lz = (uz - oz) / st
-        d = math.hypot(lx, lz)
-        if d > 1.55:
+    d = math.hypot(ux, uz)
+    if d > lim:
+        return False
+    th = math.atan2(uz, ux)
+    ph = seed * 1.37 + cx * 0.071 + cz * 0.113
+    rad = (1.0
+           + amp * (0.50 * math.sin(3.0 * th + ph)
+                    + 0.27 * math.sin(5.0 * th + ph * 1.9)
+                    + 0.13 * math.sin(7.0 * th + ph * 0.7))
+           - rag * 0.58 * _edge_noise(x * nscale, z * nscale, ph))
+    return d <= rad
+
+
+def _road_info():
+    """Precomputed cumulative lengths / bboxes for every road polyline."""
+    out = []
+    for (mat, hw, pts) in ROADS:
+        cum = [0.0]
+        segs = []
+        for k in range(len(pts) - 1):
+            ax, az = pts[k]
+            bx, bz = pts[k + 1]
+            dx, dz = bx - ax, bz - az
+            l = math.hypot(dx, dz)
+            segs.append((ax, az, dx, dz, max(l * l, 1e-12), l))
+            cum.append(cum[-1] + l)
+        xs = [p[0] for p in pts]
+        zs = [p[1] for p in pts]
+        out.append({
+            "mat": mat, "hw": hw, "pts": pts, "segs": segs, "cum": cum,
+            "x0": min(xs) - hw - 5.0, "x1": max(xs) + hw + 5.0,
+            "z0": min(zs) - hw - 5.0, "z1": max(zs) + hw + 5.0,
+        })
+    return out
+
+
+_ROADS = _road_info()
+
+
+def _road_eval(x, z, i):
+    """Return (road_mat or None, shoulder?) for point (x, z) against road i."""
+    info = _ROADS[i]
+    if x < info["x0"] or x > info["x1"] or z < info["z0"] or z > info["z1"]:
+        return None, False
+    hw = info["hw"]
+    best = 1e30
+    best_s = 0.0
+    for k, (ax, az, dx, dz, l2, seg_len) in enumerate(info["segs"]):
+        t = ((x - ax) * dx + (z - az) * dz) / l2
+        if t < 0.0:
+            t = 0.0
+        elif t > 1.0:
+            t = 1.0
+        qx = ax + t * dx
+        qz = az + t * dz
+        d2 = (x - qx) ** 2 + (z - qz) ** 2
+        if d2 < best:
+            best = d2
+            best_s = info["cum"][k] + t * seg_len
+    d = math.sqrt(best)
+    wfac = 0.90 + 0.17 * _smooth(best_s * 0.037 + i * 2.3)
+    # ragged edges: low-frequency meander + short torn chunks
+    edge = (1.35 * _edge_noise(x, z, i * 3.7 + 0.5)
+            + 0.55 * _edge_noise(x * 1.7, z * 1.7, i * 1.1 + 4.0))
+    body_lim = hw * wfac + edge
+    if d <= body_lim:
+        # repair patches / potholes inside the asphalt (organic blobs)
+        for pi, (pmat, pcx, pcz, prx, prz) in enumerate(ROAD_PATCHES):
+            if abs(x - pcx) > prx * 2.5 + 2.0 or abs(z - pcz) > prz * 2.5 + 2.0:
+                continue
+            if _blob_hit(x, z, pcx, pcz, prx, prz, 120 + pi, 0.42, 0.55):
+                return pmat, False
+        return info["mat"], False
+    # ragged packed-dirt verge only along intermittent stretches (worn
+    # edges come and go instead of a uniform halo around every road)
+    if _smooth(best_s * 0.021 + i * 1.7) > 0.12:
+        sh_lim = hw * wfac + 1.1 + 2.5 * max(0.0, _edge_noise(
+            x * 0.83, z * 0.83, i * 2.9 + 7.0))
+        if d <= sh_lim:
+            return None, True
+    return None, False
+
+
+def _pad_hit(x, z, i):
+    mat, cx, cz, hx, hz = PADS[i]
+    return _blob_hit(x, z, cx, cz, hx, hz, 10 + i, 0.42, 0.64, 0.92)
+
+
+def material_at(x: float, z: float) -> str:
+    for (mat, x0, z0, x1, z1) in FLOOR_RECTS:
+        if x0 <= x <= x1 and z0 <= z <= z1:
+            return mat
+    for i in range(len(PADS)):
+        if _pad_hit(x, z, i):
+            return PADS[i][0]
+    shoulder = False
+    for i in range(len(_ROADS)):
+        rm, sh = _road_eval(x, z, i)
+        if rm is not None:
+            return rm
+        if sh:
+            shoulder = True
+    if shoulder:
+        return "gv_dirt"
+    # ragged worn dirt fringe around concrete pads (soft transition)
+    for i in range(len(PADS)):
+        mat, cx, cz, hx, hz = PADS[i]
+        if mat != "gv_concrete":
             continue
-        th = math.atan2(lz, lx)
-        ph = idx * 1.73 + li * 2.17 + cx * 0.11 + cz * 0.07
-        rad = (1.0
-               + amp * (0.55 * math.sin(3.0 * th + ph)
-                        + 0.30 * math.sin(5.0 * th + ph * 1.4)
-                        + 0.15 * math.sin(8.0 * th + ph * 0.7))
-               + 0.55 * amp * _en(x * 0.62 + ph, z * 0.62 - ph))
-        if d <= rad:
-            return True
-    return False
-
-
-def _base_patch(x, z):
+        if _blob_hit(x, z, cx, cz, hx + 1.5, hz + 1.5, 60 + i, 0.42, 0.64, 0.92):
+            return "gv_dirt"
     for i, (mat, cx, cz, hx, hz) in enumerate(PATCHES):
-        if _blob_contains(x, z, cx, cz, hx, hz, 40 + i, 0.52):
+        if _blob_hit(x, z, cx, cz, hx, hz, 40 + i, 0.52, 0.70, 0.66):
             return mat
     return "gv_dirt_grass"
 
 
-def _seg_dist2(px, pz, ax, az, bx, bz):
-    dx, dz = bx - ax, bz - az
-    l2 = dx * dx + dz * dz
-    if l2 <= 1e-12:
-        return (px - ax) ** 2 + (pz - az) ** 2
-    t = ((px - ax) * dx + (pz - az) * dz) / l2
-    t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
-    qx, qz = ax + t * dx, az + t * dz
-    return (px - qx) ** 2 + (pz - qz) ** 2
-
-
-def _road_mat(x, z, edge):
-    """Return road/pad/floor material or None."""
-    for (mat, x0, z0, x1, z1) in FLOOR_RECTS:
-        if x0 <= x <= x1 and z0 <= z <= z1:
-            return mat
-    for i, (mat, cx, cz, hx, hz) in enumerate(PADS):
-        if _blob_contains(x, z, cx, cz, hx, hz, 10 + i, 0.36):
-            return mat
-    for (mat, hw, pts) in ROADS:
-        # quick bbox reject
-        xs = [p[0] for p in pts]
-        zs = [p[1] for p in pts]
-        if x < min(xs) - hw - 3.0 or x > max(xs) + hw + 3.0:
-            continue
-        if z < min(zs) - hw - 3.0 or z > max(zs) + hw + 3.0:
-            continue
-        d2 = 1e30
-        for k in range(len(pts) - 1):
-            d = _seg_dist2(x, z, pts[k][0], pts[k][1],
-                           pts[k + 1][0], pts[k + 1][1])
-            if d < d2:
-                d2 = d
-        lim = hw + 1.0 * edge
-        if lim > 0.0 and d2 <= lim * lim:
-            return mat
-    return None
-
-
-def material_at(x: float, z: float) -> str:
-    m = _road_mat(x, z, _en(x, z))
-    if m is not None:
-        return m
-    return _base_patch(x, z)
-
-
 def road_or_pad_at(x: float, z: float) -> bool:
-    return _road_mat(x, z, _en(x, z)) is not None
+    """True on building floors, pads and asphalt roads (flat terrain)."""
+    for (_m, x0, z0, x1, z1) in FLOOR_RECTS:
+        if x0 <= x <= x1 and z0 <= z <= z1:
+            return True
+    for i in range(len(PADS)):
+        if _pad_hit(x, z, i):
+            return True
+    for i in range(len(_ROADS)):
+        rm, sh = _road_eval(x, z, i)
+        if rm is not None or sh:
+            return True
+    for i in range(len(PADS)):
+        mat, cx, cz, hx, hz = PADS[i]
+        if mat == "gv_concrete" and _blob_hit(x, z, cx, cz, hx + 1.5,
+                                               hz + 1.5, 60 + i, 0.40, 0.75,
+                                               0.55):
+            return True
+    return False
 
 
 # --- height field ----------------------------------------------------------
@@ -279,7 +370,7 @@ def configure(sc) -> None:
         mark_rect(x - r, z - r, x + r, z + r)
     mark_rect(BAKE_PAD_CENTER[0] - 26.0, BAKE_PAD_CENTER[1] - 9.5,
               BAKE_PAD_CENTER[0] + 26.0, BAKE_PAD_CENTER[1] + 9.5)
-    # roads/pads/floors
+    # roads/pads/floors (their whole ragged apron stays flat under terrain)
     nxg, nzg = GNX, GNZ
     for j in range(nzg):
         z = FZ0 + (j + 0.5) * GCELL
@@ -288,7 +379,7 @@ def configure(sc) -> None:
             if occ[row + i]:
                 continue
             x = FX0 + (i + 0.5) * GCELL
-            if _road_mat(x, z, _en(x, z)) is not None:
+            if road_or_pad_at(x, z):
                 occ[row + i] = 1
     # BFS distance (in cells) to nearest occupied cell
     INF = 10000
@@ -366,9 +457,16 @@ def normal(x, z):
 
 
 def ca(x, z):
-    n = (0.5 * math.sin(x * 0.061 + 0.3) * math.cos(z * 0.053 - 0.8)
-         + 0.5 * math.sin((x + z) * 0.037 + 2.0))
-    return max(0.78, min(1.0, 0.90 + 0.10 * n))
+    """Multi-scale luminance modulation for ground vertex ``ca`` bytes.
+
+    Breaks any residual texture periodicity on large fields with smooth
+    ~30..170 m patches (0.78..1.0), bilinear-safe across the 10 m grid.
+    """
+    n = (0.50 * math.sin(x * 0.023 + 0.3) * math.cos(z * 0.021 - 0.8)
+         + 0.32 * math.sin((x + z) * 0.035 + 2.0)
+         + 0.20 * math.sin(x * 0.067 - z * 0.059 + 1.1)
+         + 0.12 * math.sin((x - z) * 0.089 + 0.5))
+    return max(0.78, min(1.0, 0.90 + 0.11 * n))
 
 
 def height_stats():
@@ -405,7 +503,7 @@ def _chunk(x, z):
     return "gnd_%d_%d" % (j, i)
 
 
-# T-017 review: the baked concrete apron in front of the boiler is an
+# T-017: the baked concrete apron in front of the boiler is an
 # organic ragged polygon mesh (authored in build_art_assets.py directly via
 # MeshBuilder, planar uv1 chart for the baker) lifted 6 cm above the flat
 # terrain; no rectangular hole/clip in the terrain is needed anymore.
@@ -426,7 +524,7 @@ def bake_pad_ring(n=56):
                + 0.04 * math.sin(9.0 * th + 0.4))
         x = cx + BAKE_PAD_RX * rad * math.cos(th)
         z = cz + BAKE_PAD_RZ * rad * math.sin(th)
-        rad2 = 1.0 + 0.12 * _en(x * 0.7, z * 0.7)
+        rad2 = 1.0 + 0.12 * _edge_noise(x * 0.7, z * 0.7, 0.5)
         pts.append((cx + (x - cx) * rad2, cz + (z - cz) * rad2))
     area = 0.0
     for i in range(n):
@@ -498,77 +596,241 @@ def _emit_clipped(g, mat, p0, p1, p2):
             _emit(g, mat, poly[0], poly[k], poly[k + 1])
 
 
+def _uv_warp(x, z):
+    """Low-frequency domain warp (<= 2.4 m) hiding the world UV lattice."""
+    wx = (2.0 * math.sin(z * 0.026 + 1.1) + 1.0 * math.sin((x + z) * 0.043 + 0.4)
+          + 0.6 * math.sin((x - z) * 0.079 + 2.3))
+    wz = (2.0 * math.sin(x * 0.023 - 0.3) + 1.0 * math.sin((x - z) * 0.048 + 1.7)
+          + 0.6 * math.sin((x + z) * 0.071 + 0.9))
+    return x + wx, z + wz
+
+
 def _emit(g, mat, p0, p1, p2):
     t = tile_of(mat)
     cx = (p0[0] + p1[0] + p2[0]) / 3.0
     cz = (p0[2] + p1[2] + p2[2]) / 3.0
     mesh = _chunk(cx, cz)
-    g.tri(mesh, mat, p0, p1, p2,
-          (p0[0] / t, p0[2] / t),
-          (p1[0] / t, p1[2] / t),
-          (p2[0] / t, p2[2] / t))
+    uvs = []
+    for p in (p0, p1, p2):
+        ux, uz = _uv_warp(p[0], p[2])
+        uvs.append((ux / t, uz / t))
+    g.tri(mesh, mat, p0, p1, p2, uvs[0], uvs[1], uvs[2])
 
 
-def _is_fine(cx0, cz0):
-    keys = set()
-    for iu in (0.15, 0.5, 0.85):
-        x = cx0 + COARSE * iu
-        for iv in (0.15, 0.5, 0.85):
-            z = cz0 + COARSE * iv
-            keys.add(material_at(x, z))
-            if len(keys) > 1:
-                return True
-    return False
+def _hpt(x, z):
+    h = height(x, z)
+    # Keep the ground-floor mesh 5 cm below the building model floors
+    # (which top out at y=0 and cover the exact same footprints): no
+    # coplanar z-fighting inside CEX / boiler (T-016 item 2).
+    for (_m, x0, z0, x1, z1) in FLOOR_RECTS:
+        if x0 + 1e-6 < x < x1 - 1e-6 and z0 + 1e-6 < z < z1 - 1e-6:
+            h -= 0.05
+            break
+    return (x, h, z)
+
+
+def _emit_cell(g, x0, z0, size, mat):
+    x1 = x0 + size
+    z1 = z0 + size
+    a = _hpt(x0, z0)
+    b = _hpt(x1, z0)
+    c = _hpt(x1, z1)
+    d = _hpt(x0, z1)
+    # CCW seen from above (+Y normal), same winding as before.
+    _emit(g, mat, a, c, b)
+    _emit(g, mat, a, d, c)
+
+
+def _build_cell(g, x0, z0, size, cm, depth):
+    """Quadtree cell: cm = materials at (x0,z0),(x1,z0),(x1,z1),(x0,z1)."""
+    x1 = x0 + size
+    z1 = z0 + size
+    xm = x0 + size * 0.5
+    zm = z0 + size * 0.5
+    mc = material_at(xm, zm)
+    mn = material_at(xm, z0)
+    ms = material_at(xm, z1)
+    mw = material_at(x0, zm)
+    me = material_at(x1, zm)
+    if (cm[0] == cm[1] == cm[2] == cm[3] == mc == mn == ms == mw == me):
+        _emit_cell(g, x0, z0, size, mc)
+        return
+    if size > MIN_SIZE + 1e-9:
+        allm = set(cm) | {mc, mn, ms, mw, me}
+        if allm <= {"gv_dirt_grass", "gv_dirt", "gv_grass_dry"}:
+            _clip_leaf(g, x0, z0, size, cm)
+            return
+    if size <= MIN_SIZE + 1e-9:
+        if size > 2.5 + 1e-9:
+            allm = set(cm) | {mc, mn, ms, mw, me}
+            if any(m.startswith("gv_asphalt") for m in allm):
+                half = size * 0.5
+                _build_cell(g, x0, z0, half, (cm[0], mn, mc, mw), depth + 1)
+                _build_cell(g, xm, z0, half, (mn, cm[1], me, mc), depth + 1)
+                _build_cell(g, xm, zm, half, (mc, me, cm[2], ms), depth + 1)
+                _build_cell(g, x0, zm, half, (mw, mc, ms, cm[3]), depth + 1)
+                return
+        _clip_leaf(g, x0, z0, size, cm)
+        return
+    half = size * 0.5
+    # children corner material cache: corners + edge mids + center
+    _build_cell(g, x0, z0, half, (cm[0], mn, mc, mw), depth + 1)
+    _build_cell(g, xm, z0, half, (mn, cm[1], me, mc), depth + 1)
+    _build_cell(g, xm, zm, half, (mc, me, cm[2], ms), depth + 1)
+    _build_cell(g, x0, zm, half, (mw, mc, ms, cm[3]), depth + 1)
+
+
+
+def _emit_poly(g, mat, pts2):
+    """Emit a convex 2D (x,z) polygon with fan triangulation (+Y normal)."""
+    n = len(pts2)
+    if n < 3:
+        return
+    p0 = _hpt(pts2[0][0], pts2[0][1])
+    for k in range(1, n - 1):
+        p1 = _hpt(pts2[k][0], pts2[k][1])
+        p2 = _hpt(pts2[k + 1][0], pts2[k + 1][1])
+        dx1, dz1 = p1[0] - p0[0], p1[2] - p0[2]
+        dx2, dz2 = p2[0] - p0[0], p2[2] - p0[2]
+        cy = dz1 * dx2 - dx1 * dz2
+        if abs(cy) < 1e-9:
+            continue
+        if cy < 0.0:
+            _emit(g, mat, p0, p2, p1)
+        else:
+            _emit(g, mat, p0, p1, p2)
+
+
+def _edge_cross(ax, az, bx, bz):
+    """Canonical bisection crossing of the material contour on an edge.
+
+    Canonical endpoint order guarantees the same point is computed from both
+    neighbouring cells (no hairline cracks between clipped cells)."""
+    if (ax, az) > (bx, bz):
+        ax, az, bx, bz = bx, bz, ax, az
+    ma = material_at(ax, az)
+    mb = material_at(bx, bz)
+    if ma == mb:
+        return ((ax + bx) * 0.5, (az + bz) * 0.5, ma)
+    for _ in range(10):
+        mx = (ax + bx) * 0.5
+        mz = (az + bz) * 0.5
+        if material_at(mx, mz) == ma:
+            ax, az = mx, mz
+        else:
+            bx, bz = mx, mz
+    return ((ax + bx) * 0.5, (az + bz) * 0.5, ma)
+
+
+def _emit_center_fan(g, x0, z0, size):
+    """Fallback leaf for 3+ material junctions: 4 centroid-labelled tris."""
+    x1 = x0 + size
+    z1 = z0 + size
+    cx = x0 + size * 0.5
+    cz = z0 + size * 0.5
+    corners = ((x0, z0), (x1, z0), (x1, z1), (x0, z1))
+    for i in range(4):
+        ax, az = corners[i]
+        bx, bz = corners[(i + 1) % 4]
+        tx = (ax + bx + cx) / 3.0
+        tz = (az + bz + cz) / 3.0
+        mat = material_at(tx, tz)
+        p0 = _hpt(cx, cz)
+        p1 = _hpt(ax, az)
+        p2 = _hpt(bx, bz)
+        dx1, dz1 = p1[0] - p0[0], p1[2] - p0[2]
+        dx2, dz2 = p2[0] - p0[0], p2[2] - p0[2]
+        if dz1 * dx2 - dx1 * dz2 < 0.0:
+            _emit(g, mat, p0, p2, p1)
+        else:
+            _emit(g, mat, p0, p1, p2)
+
+
+def _clip_leaf(g, x0, z0, size, cm):
+    """Clip a mixed leaf cell along the material contour(s).
+
+    Exact edge cross-points give smooth oblique borders instead of the
+    axis-aligned staircase of per-cell material assignment, while keeping
+    the triangle count low (5 m leaves + coarse uniform cells)."""
+    x1 = x0 + size
+    z1 = z0 + size
+    cx = x0 + size * 0.5
+    cz = z0 + size * 0.5
+    mc = material_at(cx, cz)
+    corners = ((x0, z0, cm[0]), (x1, z0, cm[1]),
+               (x1, z1, cm[2]), (x0, z1, cm[3]))
+    labels = set(c[2] for c in corners)
+    if len(labels) == 1:
+        _emit_cell(g, x0, z0, size, mc)
+        return
+    cross = [None, None, None, None]
+    for i in range(4):
+        a = corners[i]
+        b = corners[(i + 1) % 4]
+        if a[2] != b[2]:
+            cross[i] = _edge_cross(a[0], a[1], b[0], b[1])
+    present = [i for i in range(4) if cross[i] is not None]
+    if len(labels) == 2 and len(present) == 2:
+        if mc not in labels:
+            _emit_center_fan(g, x0, z0, size)
+            return
+        e1, e2 = present
+
+        def arc(s, e):
+            pts = [(cross[s][0], cross[s][1])]
+            i = (s + 1) % 4
+            while True:
+                pts.append((corners[i][0], corners[i][1]))
+                if i == e:
+                    break
+                i = (i + 1) % 4
+            pts.append((cross[e][0], cross[e][1]))
+            return pts, corners[(s + 1) % 4][2]
+
+        p1, m1 = arc(e1, e2)
+        p2, m2 = arc(e2, e1)
+        _emit_poly(g, m1, p1)
+        _emit_poly(g, m2, p2)
+        return
+    if len(labels) == 2 and len(present) == 4:
+        # checkerboard: cut off every corner triangle + centre quad
+        for i in range(4):
+            prev_e = (i + 3) % 4
+            pts = [(cross[prev_e][0], cross[prev_e][1]),
+                   (corners[i][0], corners[i][1]),
+                   (cross[i][0], cross[i][1])]
+            _emit_poly(g, corners[i][2], pts)
+        centre = [(cross[0][0], cross[0][1]), (cross[1][0], cross[1][1]),
+                  (cross[2][0], cross[2][1]), (cross[3][0], cross[3][1])]
+        _emit_poly(g, mc, centre)
+        return
+    _emit_center_fan(g, x0, z0, size)
+
+_GROUND_TRIS = None
 
 
 def build_ground(g) -> None:
     """Emit the interior ground mesh into builder g (after configure())."""
+    global _GROUND_TRIS
     if not _READY:
         raise RuntimeError("bv3_ground.configure() was not called")
+    n_tri = 0
     for iz in range(NZ):
         z0 = FZ0 + iz * COARSE
         z1 = z0 + COARSE
         for ix in range(NX):
             x0 = FX0 + ix * COARSE
             x1 = x0 + COARSE
-            if _is_fine(x0, z0):
-                # 3x3 sub-grid; every vertex samples the same bilinear field
-                n = 3
-                pts = [[(x0 + (x1 - x0) * u / n, height(x0 + (x1 - x0) * u / n,
-                                                       z0 + (z1 - z0) * v / n),
-                         z0 + (z1 - z0) * v / n)
-                        for u in range(n + 1)] for v in range(n + 1)]
-                for v in range(n):
-                    for u in range(n):
-                        mx = x0 + (x1 - x0) * (u + 0.5) / n
-                        mz = z0 + (z1 - z0) * (v + 0.5) / n
-                        mat = material_at(mx, mz)
-                        a = pts[v][u]
-                        b = pts[v + 1][u]
-                        c = pts[v + 1][u + 1]
-                        d = pts[v][u + 1]
-                        _emit_clipped(g, mat, a, b, c)
-                        _emit_clipped(g, mat, a, c, d)
-            else:
-                mat = material_at(x0 + COARSE * 0.5, z0 + COARSE * 0.5)
-                p00 = (x0, height(x0, z0), z0)
-                p10 = (x1, height(x1, z0), z0)
-                p11 = (x1, height(x1, z1), z1)
-                p01 = (x0, height(x0, z1), z1)
-                # CCW seen from above (+Y normal), same winding as fine
-                # cells: reverse-wound ground was backface-culled in GL.
-                _emit_clipped(g, mat, p00, p11, p10)
-                _emit_clipped(g, mat, p00, p01, p11)
+            cm = (material_at(x0, z0), material_at(x1, z0),
+                  material_at(x1, z1), material_at(x0, z1))
+            before = g.tri_count()
+            _build_cell(g, x0, z0, COARSE, cm, 0)
+            n_tri += g.tri_count() - before
+    _GROUND_TRIS = n_tri
 
 
 def mesh_stats():
     """Count coarse/fine cells and estimated triangles."""
-    fine = 0
-    for iz in range(NZ):
-        for ix in range(NX):
-            if _is_fine(FX0 + ix * COARSE, FZ0 + iz * COARSE):
-                fine += 1
-    coarse = NX * NZ - fine
-    return {"coarse": coarse, "fine": fine,
-            "tris": coarse * 2 + fine * 18,
-            "nodes": (NX + 1) * (NZ + 1)}
+    tri = _GROUND_TRIS
+    return {"tris": tri if tri is not None else 0,
+            "min_leaf_m": MIN_SIZE, "nodes": (NX + 1) * (NZ + 1)}
