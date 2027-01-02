@@ -56,7 +56,7 @@ def build():
 
     m.sign(signs_dark, signs_yellow, "ГСМ", (-1.0, 2.2, 1.43), 1.1, 0.45,
            yaw=0, thickness=0.04, text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ОГНЕОПАСНО", (2.5, 2.2, 1.43), 1.8, 0.4,
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (2.5, 2.2, 1.43), 1.8, 0.4,
            yaw=0, thickness=0.04, text_offset=0.02)
 
     m.origin_note = "base y=0, tank along X -6..6, axis y=2.0, z=0"

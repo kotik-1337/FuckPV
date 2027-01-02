@@ -17,7 +17,7 @@ def build():
                 ["mat_wood_dark", "mat_brick", "mat_concrete_dark",
                  "mat_roof_rust", "mat_glass_dark", "mat_rust",
                  "mat_metal", "mat_sign_dark", "mat_sign_white",
-                 "mat_sign_red"])
+                 "mat_sign_yellow"])
     walls = m.part("walls", "mat_wood_dark")
     plinth = m.part("plinth", "mat_concrete_dark")
     roof = m.part("roof", "mat_roof_rust")
@@ -26,7 +26,7 @@ def build():
     metal = m.part("metal", "mat_metal")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
-    signs_red = m.part("signs_red", "mat_sign_red")
+    signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
 
     hx = hz = 1.5
     holes = [(-1.35, -0.35, 0.0, 2.05)]
@@ -54,7 +54,7 @@ def build():
 
     m.sign(signs_dark, signs_white, "ГСМ", (0.68, 2.36, hz + 0.20), 0.9,
            0.36, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ КУРИТЬ!", (-0.8, 1.9, hz + 0.20),
+    m.sign(signs_dark, signs_yellow, "НЕ КУРИТЬ!", (-0.8, 1.9, hz + 0.20),
            1.2, 0.32, yaw=0)
 
     m.origin_note = "base y=0, centred x=z=0; door/window on +Z"

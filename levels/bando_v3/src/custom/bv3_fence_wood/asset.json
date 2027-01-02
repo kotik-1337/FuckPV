@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "4 m tileable section along x (-2..2), post at x=-2; repeat every 4 m along perimeter"
   },
-  "tris": 1720,
+  "tris": 797,
   "part_count": 8,
   "parts": [
     "boards_green",
@@ -23,7 +23,7 @@
     "rails",
     "barbed_wire",
     "sign_panels",
-    "signs_red"
+    "signs_yellow"
   ],
   "part_info": [
     {
@@ -83,11 +83,11 @@
       "collider_hint": false
     },
     {
-      "group": "signs_red",
-      "part_id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "material_key": "mat_sign_red",
-      "triangles": 1396,
+      "group": "signs_yellow",
+      "part_id": "signs_yellow__mat_sign_yellow",
+      "material": "mat_sign_yellow",
+      "material_key": "mat_sign_yellow",
+      "triangles": 473,
       "collider_hint": false
     }
   ],
@@ -113,24 +113,24 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
     },
-    "mat_sign_red": {
-      "hex": "#b23a2e",
+    "mat_sign_yellow": {
+      "hex": "#c9a646",
       "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
+        0.584078,
+        0.381326,
+        0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_wood_dark": {
       "hex": "#4f4335",

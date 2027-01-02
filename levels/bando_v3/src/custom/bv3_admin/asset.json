@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "main block centred x -18..18, z -7..7; canteen annex attached east x 18..34, z 1.5..11.5"
   },
-  "tris": 5808,
+  "tris": 3058,
   "part_count": 21,
   "parts": [
     "walls",
@@ -188,7 +188,7 @@
       "part_id": "signs_white__mat_sign_white",
       "material": "mat_sign_white",
       "material_key": "mat_sign_white",
-      "triangles": 1844,
+      "triangles": 638,
       "collider_hint": false
     },
     {
@@ -196,7 +196,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 600,
+      "triangles": 179,
       "collider_hint": false
     },
     {
@@ -204,7 +204,7 @@
       "part_id": "signs_lit__mat_sign_white_lit",
       "material": "mat_sign_white_lit",
       "material_key": "mat_sign_white_lit",
-      "triangles": 1492,
+      "triangles": 369,
       "collider_hint": false
     }
   ],
@@ -300,24 +300,24 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
     },
     "mat_sign_red": {
-      "hex": "#b23a2e",
+      "hex": "#96342b",
       "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
+        0.304987,
+        0.03434,
+        0.024158
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_sign_white": {
       "hex": "#d8d4c4",
@@ -327,17 +327,17 @@
         0.552011
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_sign_white_lit": {
-      "hex": "#e6e0cd",
+      "hex": "#d8d4c4",
       "rgb": [
-        0.791298,
-        0.745404,
-        0.610496
+        0.686685,
+        0.658375,
+        0.552011
       ],
-      "variant": "emissive",
-      "emissive": 0.95
+      "variant": "prop",
+      "emissive": 0.0
     },
     "mat_sign_yellow": {
       "hex": "#c9a646",
@@ -347,7 +347,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     }
   },
   "aabb_min": [

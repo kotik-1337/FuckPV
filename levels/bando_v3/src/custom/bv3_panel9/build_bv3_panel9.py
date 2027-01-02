@@ -120,12 +120,13 @@ def build():
     m.collider((0.0, 2.45, Z1 + 0.625), (1.2, 0.1, 0.625),
                "entrance canopy")
 
-    m.sign(signs_dark, signs_white, "ПОДЪЕЗД 1", (0.0, 2.18, Z1 + 1.28),
-           1.0, 0.3, yaw=0)
-    m.sign(signs_dark, signs_white, "ДОМ 2", (-7.5, 2.9, Z1 + 0.28),
+    # address plates flush on the wall face (Z1+0.06), clear of openings
+    m.sign(signs_dark, signs_white, "ПОДЪЕЗД 1", (1.05, 1.98, Z1 + 0.06),
+           0.8, 0.28, yaw=0)
+    m.sign(signs_dark, signs_white, "ДОМ 2", (-8.4, 2.9, Z1 + 0.06),
            0.85, 0.38, yaw=0)
-    m.sign(signs_dark, signs_yellow, "УЛ. ЗАВОДСКАЯ", (5.6, 3.2, Z1 + 0.28),
-           2.4, 0.42, yaw=0)
+    m.sign(signs_dark, signs_yellow, "УЛ. ЗАВОДСКАЯ", (5.6, 3.7, Z1 + 0.06),
+           2.2, 0.4, yaw=0)
 
     m.origin_note = "base y=0, centred x=z=0; entrance on south (+Z)"
     m.placement = {

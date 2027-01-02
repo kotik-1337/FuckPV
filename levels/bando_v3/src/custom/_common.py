@@ -95,13 +95,14 @@ _MAT_DEFS = {
     "mat_car_rust": ("#6b4a38", "prop", 0.0, 1.0),
     "mat_plain_dark": ("#1e2224", "prop", 0.0, 1.0),
     "mat_plain_white": ("#c9c6b8", "prop", 0.0, 1.0),
-    # Signs / enamel (readable in dusk: emissive 0.35..0.6 per design 11.3)
-    "mat_sign_white": ("#d8d4c4", "prop", 0.45, 1.0),
-    "mat_sign_yellow": ("#c9a646", "prop", 0.45, 1.0),
-    "mat_sign_red": ("#b23a2e", "prop", 0.45, 1.0),
-    "mat_sign_white_lit": ("#e6e0cd", "emissive", 0.95, 1.0),
-    "mat_sign_yellow_lit": ("#d8b955", "emissive", 0.95, 1.0),
-    "mat_sign_dark": ("#1f2426", "prop", 0.0, 1.0),
+    # Signs / enamel: research 18 palette, NON-emissive (T-019: no glowing
+    # signs; red is a muted accent #96342b only, never a full red plate).
+    "mat_sign_white": ("#d8d4c4", "prop", 0.0, 1.0),
+    "mat_sign_yellow": ("#c9a646", "prop", 0.0, 1.0),
+    "mat_sign_red": ("#96342b", "prop", 0.0, 1.0),
+    "mat_sign_white_lit": ("#d8d4c4", "prop", 0.0, 1.0),
+    "mat_sign_yellow_lit": ("#c9a646", "prop", 0.0, 1.0),
+    "mat_sign_dark": ("#2e3536", "prop", 0.0, 1.0),
     # Emissive lamps / beacons (design 11.2)
     "mat_sodium_lamp": ("#ffb45a", "emissive", 2.0, 1.0),
     "mat_cold_lamp": ("#cfe0ea", "emissive", 1.7, 1.0),
@@ -675,11 +676,13 @@ class Model:
     def sign(self, panel_part, text_part, body, center, width, height, yaw=0.0,
              panel_mat="mat_sign_dark", text_mat="mat_sign_white",
              thickness=0.06, font_max_width=None, font_max_height=None,
-             backing=True, text_offset=0.03):
-        """Sign panel + Cyrillic mesh text.
+             backing=True, text_offset=0.03, font="pt"):
+        """Sign panel + Cyrillic mesh text (OFL PT Sans Narrow Bold default).
 
         ``center`` is the panel face centre (mid height).  Facing normal at
         yaw=0 is +Z (south); yaw 90 = east, 180 = north, -90 = west.
+        Text meshes are flat front-facing glyphs (no back cap, no two-sided
+        faces); the dark panel behind them is the opaque back side.
         """
         if backing and panel_part is not None:
             ex, ey, ez = basis_from_axis((0.0, 0.0, 1.0))
@@ -700,7 +703,8 @@ class Model:
             self.text(text_part, body, center,
                       font_max_width if font_max_width is not None else width * 0.86,
                       font_max_height if font_max_height is not None else height * 0.62,
-                      yaw=yaw, extrude=0.012, depth_offset=text_offset)
+                      yaw=yaw, extrude=0.0, depth_offset=text_offset,
+                      font=font)
         return self
 
     def stairs(self, part, x_center, width, z0, z1, y0, y1, steps=None,
@@ -746,51 +750,57 @@ class Model:
                                 z - width * 0.5, z + width * 0.5, tile=tile)
                 y += rung_step
 
-    # -- Cyrillic mesh text (DejaVu Sans Mono bundled with Blender) -------- #
+    # -- Cyrillic mesh text (vendored OFL-1.1 fonts, ADR-003) -------------- #
 
-    def _load_font(self):
+    _FONT_FILES = {
+        "pt": "ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+        "russo": "russoone/RussoOne-Regular.ttf",
+        "mono": "ptmono/PTM55FT.ttf",
+    }
+
+    def _load_font(self, kind="pt"):
         import bpy
-        if getattr(self, "_font", None) is not None:
-            return self._font
-        base = Path(bpy.app.binary_path).parent
-        cands = []
-        for pattern in ("*/datafiles/fonts/DejaVuSansMono.woff2",
-                        "datafiles/fonts/DejaVuSansMono.woff2"):
-            cands.extend(sorted(base.glob(pattern)))
-        font = None
-        for c in cands:
-            if c.is_file():
-                try:
-                    font = bpy.data.fonts.load(str(c))
-                    break
-                except Exception:
-                    font = None
-        if font is None:
-            font = bpy.data.fonts.get("Bfont")
-        self._font = font
+        if kind not in self._FONT_FILES:
+            raise ValueError("unknown sign font %r (use pt/russo/mono)" % kind)
+        cache = getattr(self, "_fonts", None)
+        if cache is None:
+            cache = {}
+            self._fonts = cache
+        if kind in cache:
+            return cache[kind]
+        # levels/bando_v3/src/custom/_common.py -> levels/bando_v3/src/textures/fonts
+        font_root = Path(__file__).resolve().parent.parent / "textures" / "fonts"
+        path = font_root / self._FONT_FILES[kind]
+        if not path.is_file():
+            raise RuntimeError(
+                "vendored OFL font missing (ADR-003): %s" % path)
+        font = bpy.data.fonts.load(str(path), check_existing=True)
+        cache[kind] = font
         return font
 
     def text(self, part, body, center, max_width, max_height, yaw=0.0,
-             extrude=0.015, spacing=1.0, depth_offset=0.0):
+             extrude=0.0, spacing=1.0, depth_offset=0.0, font="pt"):
         """Cyrillic-capable mesh text in the canonical frame.
 
         Glyph plane faces +Z (south) at yaw=0; ``yaw`` rotates about +Y
         (90 = east, 180 = north, -90 = west).  Text is uniformly scaled to fit
         max_width x max_height and centred at ``center``.  A small depth
         offset along the facing normal avoids z-fighting with sign panels.
+        Glyphs are flat FRONT-only fills (no extrude, no back faces, no
+        mirrored back side); ``extrude`` is accepted for compatibility only.
         """
         import bpy
 
         cu = bpy.data.curves.new("bv3_text_curve", type="FONT")
         cu.body = str(body)
-        cu.font = self._load_font()
+        cu.font = self._load_font(font)
         cu.align_x = "CENTER"
         cu.align_y = "CENTER"
         cu.size = 1.0
-        cu.extrude = float(extrude)
+        cu.extrude = 0.0
         cu.resolution_u = 1
         cu.space_character = float(spacing)
-        cu.fill_mode = "BOTH"
+        cu.fill_mode = "FRONT"
         ob = bpy.data.objects.new("bv3_text_obj", cu)
         bpy.context.scene.collection.objects.link(ob)
         try:

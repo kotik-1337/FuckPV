@@ -109,9 +109,9 @@ def build():
            1.6, 0.7, yaw=-90)
     m.sign(signs_dark, signs_yellow, "ВОДОНАПОРНАЯ БАШНЯ", (0.0, 12.6, 0.74),
            3.2, 0.5, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.0, 0.74),
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.0, 0.74),
            2.4, 0.5, yaw=0)
-    m.sign(signs_dark, signs_red, "ВОДА", (6.0, 2.35, bz1 + 0.04),
+    m.sign(signs_dark, signs_yellow, "ВОДА", (6.0, 2.35, bz1 + 0.04),
            1.0, 0.32, yaw=0)
 
     m.origin_note = "tower centre at x=z=0, base y=0; booth offset x 4.5..8.5"

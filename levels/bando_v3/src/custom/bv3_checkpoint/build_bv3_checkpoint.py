@@ -100,19 +100,21 @@ def build():
     m.collider((-5.95, 0.42, 1.95), (0.35, 0.42, 0.35), "bollard 1")
     m.collider((5.7, 0.42, 3.5), (0.3, 0.42, 0.3), "bollard 2")
 
-    # signs (on the outer wall face + 0.08 margin)
-    m.sign(signs_dark, signs_lit, "КПП", (0.0, 3.15, Z1 + 0.24), 2.4, 0.75,
+    # T-019 signs: on the clear wall band above the canopy trim (y 2.72..3.30)
+    # and on the west/east walls above the door/window, flush to outer faces
+    # (WT/2 = 0.15; face+0.06 -> Z1+0.21 / X0-0.21 / X1+0.21); no red plates.
+    m.sign(signs_dark, signs_lit, "КПП", (0.0, 3.0, Z1 + 0.21), 2.2, 0.50,
            yaw=0)
-    m.sign(signs_dark, signs_lit, "ПРОХОДНАЯ", (-2.0, 2.82, Z1 + 0.24),
-           2.6, 0.5, yaw=0)
-    m.sign(signs_dark, signs_yellow, "БЮРО ПРОПУСКОВ", (2.0, 2.82, Z1 + 0.24),
-           2.6, 0.48, yaw=0)
-    m.sign(signs_dark, signs_red, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
-           (-2.0, 1.85, Z1 + 0.28), 3.0, 0.45, yaw=0, backing=True)
+    m.sign(signs_dark, signs_lit, "ПРОХОДНАЯ", (-2.6, 3.0, Z1 + 0.21),
+           1.9, 0.40, yaw=0)
+    m.sign(signs_dark, signs_yellow, "БЮРО ПРОПУСКОВ", (2.6, 3.0, Z1 + 0.21),
+           2.2, 0.40, yaw=0)
+    m.sign(signs_dark, signs_yellow, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+           (X0 - 0.21, 2.72, 0.0), 2.4, 0.45, yaw=-90)
     m.sign(signs_dark, signs_white, "РЕЖИМ РАБОТЫ: 7:00-19:00",
-           (2.2, 1.85, Z1 + 0.28), 2.6, 0.4, yaw=0)
-    m.sign(signs_dark, signs_white, "ВХОД", (X0 - 0.24, 2.45, 0.0), 1.0, 0.35,
-           yaw=-90)
+           (X1 + 0.21, 2.72, 0.0), 2.6, 0.38, yaw=90)
+    m.sign(signs_dark, signs_white, "ВХОД", (X0 - 0.21, 2.25, 0.0),
+           1.0, 0.28, yaw=-90)
 
     m.origin_note = ("building centred x -4.5..4.5, z -2.5..2.5; barrier post "
                      "at (-5.6, 3.2), boom along +X")

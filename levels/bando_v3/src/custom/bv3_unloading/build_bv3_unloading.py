@@ -64,10 +64,13 @@ def build():
     m.box_bounds(corr, -4.08, -3.98, 1.22, 1.8, -5.8, 0.8, tile=4.0)
     m.box_bounds(corr, 3.98, 4.08, 1.22, 1.8, -5.8, 0.8, tile=4.0)
 
-    m.sign(signs_dark, signs_yellow, "ПОГРУЗКА-РАЗГРУЗКА", (0.0, 2.56, 1.02),
-           3.6, 0.42, yaw=0)
-    m.sign(signs_dark, signs_white, "СКЛАД №2", (0.0, 2.56, -6.1),
-           2.2, 0.42, yaw=180)
+    # T-019: «ПОГРУЗКА-РАЗГРУЗКА» on the canopy front-beam fascia (beam face
+    # z=0.98, y 2.86..3.02), «РАЗГРУЗКА» on the back upstand outer face
+    # z=-6.08; the old signs floated 9..70 cm off the geometry.
+    m.sign(signs_dark, signs_yellow, "ПОГРУЗКА-РАЗГРУЗКА", (0.0, 2.92, 1.04),
+           3.6, 0.30, yaw=0)
+    m.sign(signs_dark, signs_white, "РАЗГРУЗКА", (0.0, 1.56, -6.14),
+           2.2, 0.34, yaw=180)
 
     m.origin_note = "base y=0, x -4..4, z -6..6; ramp descends toward +Z"
     m.placement = {"size_m": [8.0, 3.0, 12.0], "platform_y": 1.15,

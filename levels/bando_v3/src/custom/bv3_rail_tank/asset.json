@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "rail level y=0, tank along X (-6..6), centred z=0"
   },
-  "tris": 1788,
-  "part_count": 10,
+  "tris": 1359,
+  "part_count": 9,
   "parts": [
     "tank_body",
     "tank_bands",
@@ -24,8 +24,7 @@
     "rust_details",
     "ladder_handrails",
     "sign_panels",
-    "signs_yellow",
-    "signs_red"
+    "signs_yellow"
   ],
   "part_info": [
     {
@@ -97,15 +96,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 136,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_red",
-      "part_id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "material_key": "mat_sign_red",
-      "triangles": 484,
+      "triangles": 191,
       "collider_hint": false
     }
   ],
@@ -171,24 +162,24 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
     },
     "mat_sign_red": {
-      "hex": "#b23a2e",
+      "hex": "#96342b",
       "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
+        0.304987,
+        0.03434,
+        0.024158
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_sign_yellow": {
       "hex": "#c9a646",
@@ -198,7 +189,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     }
   },
   "aabb_min": [

@@ -199,20 +199,20 @@ def build():
             m.box_bounds(frames, fx - 0.02, fx + 0.55, fy - 0.02, fy + 0.42,
                          Z1 + 0.35, Z1 + 0.39)
 
-    # ---- signs
-    m.sign(signs_dark, signs_lit, "ЗАВОДОУПРАВЛЕНИЕ", (-6.0, 4.0, Z1 + 0.36),
-           6.4, 0.9, yaw=0)
-    m.sign(signs_dark, signs_white, "ДИРЕКЦИЯ", (-10.6, 2.9, Z1 + 0.36),
-           1.9, 0.45, yaw=0)
-    m.sign(signs_dark, signs_white, "ПРОФКОМ", (-1.4, 2.9, Z1 + 0.36),
-           1.9, 0.45, yaw=0)
-    m.sign(signs_dark, signs_yellow, "ДОСКА ПОЧЁТА", (8.0, 3.05, Z1 + 0.44),
-           2.5, 0.4, yaw=0)
-    m.sign(signs_dark, signs_lit, "СТОЛОВАЯ", (28.0, 4.05, az1 + 0.28),
-           4.2, 0.85, yaw=0)
-    m.sign(signs_dark, signs_white, "ВЫХОД", (X0 - 0.28, 2.65, 0.0),
-           1.2, 0.4, yaw=-90)
-    m.sign(signs_dark, signs_white, "ПРИЁМ ГРАЖДАН", (-6.0, 2.72, Z1 + 0.36),
+    # ---- signs (flush on the wall outer faces Z1+0.25 / annex az1+0.20)
+    m.sign(signs_dark, signs_lit, "ЗАВОДОУПРАВЛЕНИЕ", (-6.0, 4.0, Z1 + 0.31),
+           6.4, 0.9, yaw=0, font="russo")
+    m.sign(signs_dark, signs_white, "ДИРЕКЦИЯ", (-11.8, 2.9, Z1 + 0.31),
+           1.9, 0.42, yaw=0)
+    m.sign(signs_dark, signs_white, "ПРОФКОМ", (-1.4, 2.9, Z1 + 0.31),
+           1.9, 0.42, yaw=0)
+    m.sign(signs_dark, signs_yellow, "ДОСКА ПОЧЁТА", (8.0, 3.7, Z1 + 0.31),
+           2.3, 0.36, yaw=0)
+    m.sign(signs_dark, signs_lit, "СТОЛОВАЯ", (28.0, 4.05, az1 + 0.26),
+           4.2, 0.85, yaw=0, font="russo")
+    m.sign(signs_dark, signs_white, "ВЫХОД", (X0 - 0.31, 2.65, 0.0),
+           1.2, 0.40, yaw=-90)
+    m.sign(signs_dark, signs_white, "ПРИЁМ ГРАЖДАН", (-6.0, 2.72, Z1 + 0.31),
            2.2, 0.35, yaw=0)
 
     m.origin_note = ("main block centred x -18..18, z -7..7; canteen annex "

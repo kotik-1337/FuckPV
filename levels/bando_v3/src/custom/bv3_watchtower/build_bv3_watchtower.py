@@ -21,7 +21,7 @@ def build():
     m = C.Model(ASSET_ID, "16 m braced watchtower with booth, ladder, searchlight, beacon",
                 ["mat_metal", "mat_metal_dark", "mat_concrete", "mat_wood_grey",
                  "mat_paint_green", "mat_glass_dark", "mat_sodium_lamp",
-                 "mat_beacon_red", "mat_sign_dark", "mat_sign_red"])
+                 "mat_beacon_red", "mat_sign_dark", "mat_sign_yellow"])
     steel = m.part("tower_structure", "mat_metal")
     leg_base = m.part("leg_bases", "mat_concrete")
     deck = m.part("tower_deck", "mat_wood_grey")
@@ -30,7 +30,7 @@ def build():
     lens = m.part("search_lens", "mat_sodium_lamp")
     beacon = m.part("beacon", "mat_beacon_red")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
-    signs_red = m.part("signs_red", "mat_sign_red")
+    signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
 
     # concrete leg footings + four legs
     for sx in (-HALF, HALF):
@@ -123,7 +123,7 @@ def build():
     m.cylinder(steel, (0.0, H + 2.52, bz), (0.0, H + 2.85, bz), 0.05, seg=5)
     m.sphere(beacon, (0.0, H + 2.98, bz), 0.17, seg=8, rings=4)
 
-    m.sign(signs_dark, signs_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.4, -2.0),
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.4, -2.0),
            2.0, 0.42, yaw=180, backing=True)
     m.placement = {"height_m": H, "platform_y": H, "platform_size_m": [4.2, 4.2],
                    "booth_size_m": [2.5, 2.5, 2.2],

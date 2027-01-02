@@ -61,13 +61,14 @@ def build():
     m.cylinder(pipes, (-1.8, H + 0.2, -1.0), (-1.8, H + 1.0, -1.0), 0.12,
                seg=6)
 
-    m.sign(signs_dark, signs_red, "ГСМ — ОГНЕОПАСНО", (0.0, 2.62, Z1 + 0.25),
-           3.2, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ КУРИТЬ!", (-1.6, 1.75, Z1 + 0.25),
-           1.8, 0.4, yaw=0)
-    m.sign(signs_dark, signs_white, "СКЛАД ГОРЮЧЕГО", (X0 - 0.25, 2.3, 0.0),
+    # T-019: flush on wall outer faces (south Z1+0.15, west X0-0.15, east X1+0.15)
+    m.sign(signs_dark, signs_white, "ГСМ — ОГНЕОПАСНО", (0.0, 2.62, Z1 + 0.21),
+           3.2, 0.5, yaw=0)
+    m.sign(signs_dark, signs_yellow, "НЕ КУРИТЬ!", (-1.6, 1.75, Z1 + 0.21),
+           1.6, 0.36, yaw=0)
+    m.sign(signs_dark, signs_white, "СКЛАД ГОРЮЧЕГО", (X0 - 0.21, 2.3, 0.0),
            2.6, 0.42, yaw=-90)
-    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (X1 + 0.25, 2.2, 0.0),
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (X1 + 0.21, 2.2, 0.0),
            2.0, 0.4, yaw=90)
 
     m.origin_note = "base y=0, centred x=z=0; door on +Z at x 0.5..2.5"

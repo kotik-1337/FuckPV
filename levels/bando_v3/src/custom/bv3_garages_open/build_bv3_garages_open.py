@@ -71,7 +71,7 @@ def build():
 
     m.sign(signs_dark, signs_yellow, "БОКС №2", (0.0, 2.47, hz + 0.06),
            1.5, 0.32, yaw=0, thickness=0.04, text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ВОРОТА НЕ ЗАКРЫВАТЬ", (0.0, 2.02, -hz + WT + 0.12),
+    m.sign(signs_dark, signs_yellow, "ВОРОТА НЕ ЗАКРЫВАТЬ", (0.0, 2.02, -hz + WT + 0.12),
            2.4, 0.36, yaw=0, thickness=0.04, text_offset=0.02)
     m.origin_note = "base y=0, centred x=z=0; open gate on +Z front"
     m.placement = {"size_m": [W, H, D], "pitch_x_m": W,

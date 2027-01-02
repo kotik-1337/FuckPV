@@ -80,10 +80,10 @@ def build():
     # signs
     m.sign(signs_dark, signs_yellow, "РЕЖИМНЫЙ ОБЪЕКТ", (0.0, 4.79, 0.16),
            3.2, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+    m.sign(signs_dark, signs_yellow, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
            (-1.78, 2.6, 0.09), 2.8, 0.45, yaw=0, thickness=0.04,
            text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ШТРАФ", (3.8, 2.3, 0.34), 0.9, 0.4,
+    m.sign(signs_dark, signs_yellow, "ШТРАФ", (3.8, 2.3, 0.34), 0.9, 0.4,
            yaw=0, thickness=0.04, text_offset=0.02)
     m.sign(signs_dark, signs_white, "ШТРАФ", (3.8, 2.3, -0.34), 0.9, 0.4,
            yaw=180, thickness=0.04, text_offset=0.02)
