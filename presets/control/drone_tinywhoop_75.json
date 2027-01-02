@@ -1,0 +1,71 @@
+{
+  "$schema": "urn:fuckpv:schema:drone_control:v1",
+  "format_version": 1,
+  "drone_id": "drone_tinywhoop_75",
+  "name": "Tinywhoop 75",
+  "class": "tinywhoop_75",
+  "source": "preset",
+  "profile_version": 1,
+  "rates": {
+    "rates_type": "ACTUAL",
+    "rc_rate": [7, 7, 7],
+    "rate": [65, 65, 67],
+    "expo": [0, 0, 0],
+    "rate_limit": [1998, 1998, 1998]
+  },
+  "pid": {
+    "p": [42, 44, 66],
+    "i": [58, 62, 12],
+    "d": [54, 60, 52],
+    "f": [88, 92, 108],
+    "d_min": [44, 48, 0]
+  },
+  "pid_advanced": {
+    "d_min_gain": 37,
+    "d_min_advance": 20,
+    "iterm_relax": "RP",
+    "iterm_relax_type": "SETPOINT",
+    "iterm_relax_cutoff_hz": 16,
+    "tpa_mode": "D",
+    "tpa_rate_pct": 28,
+    "tpa_breakpoint_us": 1350,
+    "tpa_low_rate_pct": 20,
+    "tpa_low_breakpoint_us": 1050,
+    "tpa_low_always": false,
+    "anti_gravity": true,
+    "anti_gravity_gain": 32,
+    "anti_gravity_cutoff_hz": 5,
+    "anti_gravity_p_gain": 32,
+    "feedforward_smooth_pct": 44,
+    "feedforward_jitter": 6,
+    "feedforward_boost": 1,
+    "feedforward_max_rate_pct": 90,
+    "throttle_boost": true,
+    "throttle_boost_pct": 1,
+    "throttle_boost_cutoff_hz": 15,
+    "pid_sum_limit": 500,
+    "pid_sum_limit_yaw": 450,
+    "iterm_limit": 400,
+    "iterm_windup_pct": 85,
+    "yaw_lpf_hz": 175,
+    "vbat_sag_compensation": 0
+  },
+  "filters": {
+    "dyn_lpf": true,
+    "gyro_lpf_min_hz": 250,
+    "gyro_lpf_max_hz": 500,
+    "gyro_lpf_expo": 5,
+    "gyro_lpf2_hz": 500,
+    "dterm_lpf_min_hz": 75,
+    "dterm_lpf_max_hz": 125,
+    "dterm_lpf_expo": 5,
+    "dterm_lpf2_hz": 140,
+    "use_d_min": true
+  },
+  "motor": {
+    "minthrottle_us": 1070,
+    "maxthrottle_us": 2000,
+    "mincommand_us": 1000
+  },
+  "notes": "T-007-frames-fix 75mm tinywhoop (FGD): 3in profile base adapted for smaller inertia (Ixx 2.0e-5, Izz 3.5e-5) and noisy 40mm props: moderate P/D/FF, dterm LPF 75/125/140, yaw I 12, AG 32/32, TPA 28%, rates 65/65/67; synced with fc_parity* (BF 4.5.1, ADR-040/ADR-047)."
+}

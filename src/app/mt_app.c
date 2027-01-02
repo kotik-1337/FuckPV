@@ -648,6 +648,8 @@ static void app_update_drone_info(app_ctx *ctx) {
             tw = " · 9.3";
         else if (strcmp(pid, "drone_7_longrange") == 0)
             tw = " · ≈5.2";
+        else if (strcmp(pid, "drone_tinywhoop_75") == 0)
+            tw = " · ≈4.5";
     } else if (ctx->uist.drone_preset_id == 0u)
         tw = " · ≈5.6";
     else if (ctx->uist.drone_preset_id == 1u)
@@ -2866,6 +2868,11 @@ static int preset_id_from_path(const app_ctx *ctx, const char *path) {
                 if (idx >= 0)
                     return idx;
             }
+            if (strcmp(path, "75") == 0 || strstr(path, "drone_tinywhoop_75")) {
+                idx = app_presets_find_id(&ctx->presets, "drone_tinywhoop_75");
+                if (idx >= 0)
+                    return idx;
+            }
         }
         idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
         return idx >= 0 ? idx : 0;
@@ -3119,10 +3126,16 @@ static void app_drone_id_for_path(app_ctx *ctx, const char *preset_path, char *o
             idx = app_presets_find_id(&ctx->presets, "drone_7_longrange");
         if (idx < 0 && strcmp(preset_path, "5") == 0)
             idx = app_presets_find_id(&ctx->presets, "drone_5_freestyle");
+        if (idx < 0 && strcmp(preset_path, "75") == 0)
+            idx = app_presets_find_id(&ctx->presets, "drone_tinywhoop_75");
         if (idx >= 0) {
             snprintf(out, cap, "%s", ctx->presets.items[idx].id);
             return;
         }
+    }
+    if (preset_path && strcmp(preset_path, "75") == 0) {
+        snprintf(out, cap, "%s", "drone_tinywhoop_75");
+        return;
     }
     if (preset_path && preset_path[0]) {
         const char *b = strrchr(preset_path, '/');
@@ -6907,7 +6920,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
 
 static void usage(FILE *out) {
     fprintf(out,
-            "usage: mt_app [--level <file.mtlvl|id>] [--preset <file|3|5|7>] [--data-dir <dir>]\n"
+            "usage: mt_app [--level <file.mtlvl|id>] [--preset <file|3|5|7|75>] [--data-dir <dir>]\n"
             "              [--width W] [--height H] [--frames N]\n"
             "              [--headless | --smoke]\n"
             "              [--scenario "
@@ -6976,7 +6989,7 @@ static void usage(FILE *out) {
 
 static int resolve_preset_path(app_options *o) {
     if (o->preset_path && (strcmp(o->preset_path, "3") == 0 || strcmp(o->preset_path, "5") == 0 ||
-                           strcmp(o->preset_path, "7") == 0)) {
+                           strcmp(o->preset_path, "7") == 0 || strcmp(o->preset_path, "75") == 0)) {
         const char *name = NULL;
         char rel[256];
         if (strcmp(o->preset_path, "3") == 0)
@@ -6985,6 +6998,8 @@ static int resolve_preset_path(app_options *o) {
             name = "drone_5_freestyle.json";
         if (strcmp(o->preset_path, "7") == 0)
             name = "drone_7_longrange.json";
+        if (strcmp(o->preset_path, "75") == 0)
+            name = "drone_tinywhoop_75.json";
         if (snprintf(rel, sizeof(rel), "%s/%s", MT_PRESETS_DIR, name) >= (int)sizeof(rel))
             return 0;
         if (!app_paths_resolve(o->preset_buf, sizeof(o->preset_buf), rel))

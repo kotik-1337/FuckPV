@@ -1662,7 +1662,8 @@ if(MT_BUILD_TESTS)
     COMMAND test_presets
             "presets/drone_3_cinewhoop.json"
             "presets/drone_5_freestyle.json"
-            "presets/drone_7_longrange.json")
+            "presets/drone_7_longrange.json"
+            "presets/drone_tinywhoop_75.json")
   set_tests_properties(preset_loader PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
   add_executable(test_render_retro_level tests/unit/test_render_retro_level.c)

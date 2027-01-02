@@ -420,6 +420,8 @@ static const char *relax_name(int v) {
 int app_drone_control_class_for_drone_id(const char *drone_id, const char *class_name) {
     const char *s = drone_id ? drone_id : "";
     const char *cls = class_name ? class_name : "";
+    if (strstr(s, "tinywhoop") || strstr(cls, "tinywhoop") || strstr(cls, "75mm"))
+        return FC_DRONE_CLASS_TINYWHOOP;
     if (strstr(s, "drone_3") || strstr(cls, "3in"))
         return FC_DRONE_CLASS_3IN;
     if (strstr(s, "5_racing") || strstr(s, "5racing") || strstr(cls, "5in_racing") ||
@@ -512,7 +514,8 @@ void app_drone_control_default_for_class(int class_id, const char *drone_id, con
         snprintf(p.drone_id, sizeof(p.drone_id), "%s", drone_id);
     if (name)
         snprintf(p.name, sizeof(p.name), "%s", name);
-    const char *cls = class_id == FC_DRONE_CLASS_3IN          ? "3in"
+    const char *cls = class_id == FC_DRONE_CLASS_TINYWHOOP   ? "tinywhoop_75"
+                      : class_id == FC_DRONE_CLASS_3IN        ? "3in"
                       : class_id == FC_DRONE_CLASS_5IN_RACING ? "5in_racing"
                       : class_id == FC_DRONE_CLASS_7IN_RACING ? "7in_racing"
                       : class_id == FC_DRONE_CLASS_7IN        ? "7in"
@@ -530,6 +533,7 @@ void app_drone_control_default_for_drone_id(const char *drone_id, app_drone_cont
     else if (drone_id && strcmp(drone_id, "drone_5_racing") == 0) name = "5\" Racing";
     else if (drone_id && strcmp(drone_id, "drone_7_longrange") == 0) name = "7\" Long-Range";
     else if (drone_id && strcmp(drone_id, "drone_7_racing") == 0) name = "7\" Racing";
+    else if (drone_id && strcmp(drone_id, "drone_tinywhoop_75") == 0) name = "Tinywhoop 75";
     app_drone_control_default_for_class(cls, drone_id, name, out);
 }
 

@@ -49,7 +49,8 @@ RC-маппинг/протокол/failsafe, RC-настройки (`rc_smoothin
 
 ## Хранение и миграция (desktop)
 
-- Поставляемые: `presets/control/<id>.json` (5 существующих пресетов).
+- Поставляемые: `presets/control/<id>.json` (6 существующих пресетов, включая
+  `drone_tinywhoop_75` — класс `FC_DRONE_CLASS_TINYWHOOP`, T-007-frames-fix).
 - Пользовательские/снимки: `<каталог данных>/control/<id>.json` (рядом с `settings_ui.json`
   / `mt_app.exe`); пользовательские не перезаписываются обновлением приложения.
 - Запись атомарная: `.tmp` → rename; предыдущая версия — `<path>.bak`.

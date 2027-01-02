@@ -62,6 +62,14 @@ static const char *k_preset_7 =
     "\"cap_ah_cell\":4.5},\"motor\":[{\"kv\":1300.0}],"
     "\"prop\":[{\"diameter_m\":0.1778,\"pitch_m\":0.1016,\"blades\":3}]}}\n";
 
+static const char *k_preset_75 =
+    "{\"format_version\":2,\"kind\":\"pt_drone\",\"name\":\"75 Test\",\"class\":\"tinywhoop_75_1s_lihv\","
+    "\"video_link\":{\"tx_power_dbm\":14.0},"
+    "\"body\":{\"dry_mass_kg\":0.025,\"battery_mass_kg\":0.014},"
+    "\"powertrain\":{\"motor_count\":4,\"battery\":{\"chemistry\":\"lihv\",\"cells_series\":1,"
+    "\"cap_ah_cell\":0.55},\"motor\":[{\"kv\":25000.0}],"
+    "\"prop\":[{\"diameter_m\":0.040,\"pitch_m\":0.0356,\"blades\":3}]}}\n";
+
 int main(void) {
     char root[1024];
     char presets[1100];
@@ -76,7 +84,7 @@ int main(void) {
     snprintf(presets, sizeof(presets), "%s/presets", root);
     MK_DIR(presets);
 
-    /* Канонические 3/5/7 + дополнительный racing + не-drone + битый. */
+    /* Канонические 3/5/7 + дополнительный racing/tinywhoop + не-drone + битый. */
     snprintf(p, sizeof(p), "%s/drone_7_longrange.json", presets);
     write_file(p, k_preset_7);
     snprintf(p, sizeof(p), "%s/drone_5_racing.json", presets);
@@ -85,6 +93,8 @@ int main(void) {
     write_file(p, k_preset_5);
     snprintf(p, sizeof(p), "%s/drone_3_cinewhoop.json", presets);
     write_file(p, k_preset_3);
+    snprintf(p, sizeof(p), "%s/drone_tinywhoop_75.json", presets);
+    write_file(p, k_preset_75);
     snprintf(p, sizeof(p), "%s/input_profile_elrs.json", presets);
     write_file(p, "{\"format_version\":2,\"kind\":\"input_profile\"}\n");
     snprintf(p, sizeof(p), "%s/drone_bad.json", presets);
@@ -92,17 +102,20 @@ int main(void) {
 
     memset(&list, 0, sizeof(list));
     n = app_presets_scan(presets, &list, warn, sizeof(warn));
-    chk(n == 4, "scan count == 4 (3 canonical + racing)");
+    chk(n == 5, "scan count == 5 (3 canonical + racing + tinywhoop)");
     chk(list.skipped == 1, "bad preset skipped");
     chk(list.count >= 3 && strcmp(list.items[0].id, "drone_3_cinewhoop") == 0,
         "canonical 3in first");
-    if (list.count >= 5 || list.count < 4) {
-        /* no-op: count check above is authoritative */
-    }
-    if (list.count >= 4) {
+    if (list.count >= 5) {
         chk(strcmp(list.items[1].id, "drone_5_freestyle") == 0, "canonical 5in second");
         chk(strcmp(list.items[2].id, "drone_7_longrange") == 0, "canonical 7in third");
         chk(strcmp(list.items[3].id, "drone_5_racing") == 0, "extra racing fourth");
+        chk(strcmp(list.items[4].id, "drone_tinywhoop_75") == 0, "extra tinywhoop fifth");
+        chk(list.items[4].auw_g == 39u && list.items[4].tx_power_dbm == 14u,
+            "tinywhoop AUW 39 g / VTX 14 dBm parsed");
+        chk(strstr(list.items[4].meta_ru, "39") != NULL &&
+                strstr(list.items[4].meta_ru, "14") != NULL,
+            "tinywhoop meta_ru AUW/VTX");
         chk(list.items[0].auw_g == 275u && list.items[0].tx_power_dbm == 23u,
             "3in AUW/VTX parsed");
         chk(list.items[1].auw_g == 600u && list.items[1].tx_power_dbm == 27u,
@@ -141,6 +154,8 @@ int main(void) {
     snprintf(p, sizeof(p), "%s/drone_5_freestyle.json", presets);
     remove(p);
     snprintf(p, sizeof(p), "%s/drone_3_cinewhoop.json", presets);
+    remove(p);
+    snprintf(p, sizeof(p), "%s/drone_tinywhoop_75.json", presets);
     remove(p);
     snprintf(p, sizeof(p), "%s/input_profile_elrs.json", presets);
     remove(p);
