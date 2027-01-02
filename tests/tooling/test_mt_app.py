@@ -4752,6 +4752,10 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # к 4 ESC мира, приоритеты/детерминизм, битый файл, первое сохранение, --no-save.
     run_t001_esc_settings_e2e(chk, app, args, work)
 
+    # T-005-esc_simulation_bluejay: редактор «ESC (Bluejay)» (строка 9 «Дрон/VTX»),
+    # settings_esc.json из UI (edit/save/reset/--no-save) и TCP-мост 4-way (5762).
+    run_t005_esc_e2e(chk, app, args, work)
+
     # T-255/T-266: меню → Система → Звук → правка 9 строк (включая oversampling
     # и mute) → settings_audio.json → перезапуск/чтение, disabled при enabled=off,
     # независимость от пресетов графики, битый файл (дефолты без перезаписи), --no-save.
@@ -4928,6 +4932,277 @@ def run_t001_esc_settings_e2e(chk: Checker, app: str, args: argparse.Namespace, 
               "T-001 esc nosave: diagnostics wrong")
     chk.check(not (nd / "settings_esc.json").exists() and not nsettings.exists(),
               "T-001 esc nosave: --no-save wrote settings files")
+
+
+def esc4way_crc16(data: bytes) -> int:
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+
+def esc4way_frame(cmd: int, addr: int, payload: bytes) -> bytes:
+    body = bytes([0x2F, cmd & 0xFF, (addr >> 8) & 0xFF, addr & 0xFF,
+                  0 if len(payload) == 256 else len(payload)]) + payload
+    crc = esc4way_crc16(body)
+    return body + bytes([(crc >> 8) & 0xFF, crc & 0xFF])
+
+
+def esc4way_read_reply(sock: socket.socket, timeout: float = 4.0) -> tuple[int, bytes, int] | None:
+    buf = bytearray()
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        idx = buf.find(b"\x2e")
+        if idx > 0:
+            del buf[:idx]
+        if len(buf) >= 5:
+            plen = 256 if buf[4] == 0 else buf[4]
+            total = 5 + plen + 1 + 2
+            if len(buf) >= total:
+                body = bytes(buf[:5 + plen + 1])
+                crc_rx = (buf[5 + plen + 1] << 8) | buf[5 + plen + 2]
+                if esc4way_crc16(body) == crc_rx:
+                    return buf[1], bytes(buf[5:5 + plen]), buf[5 + plen]
+                del buf[:1]
+                continue
+        try:
+            chunk = sock.recv(4096)
+        except socket.timeout:
+            continue
+        if not chunk:
+            break
+        buf += chunk
+    return None
+
+
+def esc4way_cmd(sock: socket.socket, cmd: int, addr: int,
+                payload: bytes) -> tuple[int, bytes, int] | None:
+    sock.sendall(esc4way_frame(cmd, addr, payload))
+    return esc4way_read_reply(sock)
+
+
+def run_t005_esc_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-005: редактор ESC Bluejay (esc-config/esc-reset) и TCP-мост 4-way (esc-bridge)."""
+    sub = work / "t005_esc"
+    # Идемпотентность: прошлые прогоны могли оставить settings_esc.json
+    # (иначе повторный RIGHT по PWM 96→24 и startup 22→23).
+    for d in (sub, work / "t005_esc_cfg", work / "t005_esc_reset", work / "t005_esc_nosave"):
+        if d.exists():
+            shutil.rmtree(d)
+    sub.mkdir(parents=True, exist_ok=True)
+
+    # A) esc-bridge: UI открывает «Дрон/VTX» → строку 9 → редактор → строку 1
+    # (мост 4-way, порт 0). Клиент: MSP_SET_PASSTHROUGH → count=4 →
+    # DeviceInitFlash(0) → DeviceRead(0x1A00,0xFF) → NAME/поля → PageErase/
+    # DeviceWrite/readback → ESC1 не изменён → InterfaceExit → повторный MSP.
+    sp = StreamProc([app, "--headless", "--scenario", "esc-bridge", "--frames", "200",
+                     "--settings", str(sub / "bridge_ui.json"),
+                     "--esc-settings", str(sub / "bridge_esc.json"),
+                     "--esc-bridge-port", "0"], sub)
+    port = 0
+    deadline = time.time() + 20.0
+    while time.time() < deadline:
+        sp.wait_for("ESC_BRIDGE_START host=127.0.0.1 port=", 0.4)
+        m = re.search(r"ESC_BRIDGE_START host=127\.0\.0\.1 port=(\d+)", sp.seen)
+        if m:
+            port = int(m.group(1))
+            break
+    chk.check(port > 0, f"T-005 bridge: start not logged (port={port})")
+    chk.check("ESC_EDITOR_OPEN" in sp.seen, "T-005 bridge: ESC editor not opened")
+    if port > 0:
+        try:
+            sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
+            sock.settimeout(0.2)
+            sock.sendall(bytes([0x24, 0x4D, 0x3C, 0x00, 0xF5, 0xF5]))
+            reply = sock_read_until(sock, bytes([0x24, 0x4D, 0x3E, 0x01, 0xF5, 0x04]), 4.0)
+            chk.check(reply[:7] == bytes([0x24, 0x4D, 0x3E, 0x01, 0xF5, 0x04, 0xF0]),
+                      f"T-005 bridge: MSP_SET_PASSTHROUGH reply {reply[:8]!r}")
+            r = esc4way_cmd(sock, 0x37, 0, bytes([0]))
+            chk.check(r is not None and r[2] == 0 and r[1] == bytes([0xB2, 0xE8, 0x00, 0x01]),
+                      f"T-005 bridge: DeviceInitFlash {r!r}")
+            r = esc4way_cmd(sock, 0x3A, 0x1A00, bytes([0xFF]))
+            chk.check(r is not None and r[2] == 0 and len(r[1]) == 255,
+                      f"T-005 bridge: DeviceRead reply {r!r}")
+            if r is not None and r[2] == 0 and len(r[1]) == 255:
+                eep = r[1]
+                chk.check(eep[0] == 0 and eep[1] == 21 and eep[2] == 208,
+                          f"T-005 bridge: EEPROM fw/layout {eep[:3]!r}")
+                chk.check(eep[0x60:0x67] == b"Bluejay",
+                          f"T-005 bridge: NAME {eep[0x60:0x70]!r}")
+                chk.check(eep[0x50:0x5C].startswith(b"#BLHELI$EFM8"),
+                          f"T-005 bridge: MCU tag {eep[0x50:0x60]!r}")
+                chk.check(eep[0x40:0x48] == b"#G_H_30#", "T-005 bridge: LAYOUT tag")
+                chk.check(eep[0x04] == 21 and eep[0x07] == 5 and eep[0x0A] == 48 and
+                          eep[0x0B] == 1 and eep[0x15] == 4 and eep[0x10] == 255 and
+                          eep[0x1B] == 40 and eep[0x1C] == 80 and eep[0x1D] == 4 and
+                          eep[0x29] == 2,
+                          f"T-005 bridge: Bluejay v0.21 defaults {eep[4:16]!r}")
+                chk.check(eep[0x70:0x7B] == bytes([2, 58, 4, 32, 52, 66, 13, 0, 69, 45, 13]),
+                          f"T-005 bridge: startup melody {eep[0x70:0x80]!r}")
+                new_eep = bytearray(eep)
+                new_eep[0x04] = 44
+                new_eep[0x0A] = 96
+                new_eep[0x0B] = 2
+                new_eep[0x10] = 120
+                r = esc4way_cmd(sock, 0x39, 0, bytes([0x0D]))
+                chk.check(r is not None and r[2] == 0, f"T-005 bridge: PageErase {r!r}")
+                r = esc4way_cmd(sock, 0x3B, 0x1A00, bytes(new_eep))
+                chk.check(r is not None and r[2] == 0, f"T-005 bridge: DeviceWrite {r!r}")
+                r = esc4way_cmd(sock, 0x3A, 0x1A00, bytes([0xFF]))
+                chk.check(r is not None and r[2] == 0 and r[1] == bytes(new_eep),
+                          "T-005 bridge: DeviceWrite readback byte-exact")
+                # Остальные ESC не затронуты (выбор ESC1, InitFlash/Read).
+                r = esc4way_cmd(sock, 0x37, 0, bytes([1]))
+                chk.check(r is not None and r[2] == 0 and r[1][:2] == bytes([0xB2, 0xE8]),
+                          f"T-005 bridge: ESC1 InitFlash {r!r}")
+                r = esc4way_cmd(sock, 0x3A, 0x1A00, bytes([0xFF]))
+                chk.check(r is not None and r[2] == 0 and r[1][0x04] == 21 and
+                          r[1][0x0A] == 48 and r[1][0x0B] == 1,
+                          "T-005 bridge: ESC1 defaults intact")
+            r = esc4way_cmd(sock, 0x34, 0, bytes([0]))
+            chk.check(r is not None and r[2] == 0, f"T-005 bridge: InterfaceExit {r!r}")
+            # После InterfaceExit мост снова ждёт MSP_SET_PASSTHROUGH (count=4).
+            sock.sendall(bytes([0x24, 0x4D, 0x3C, 0x00, 0xF5, 0xF5]))
+            reply = sock_read_until(sock, bytes([0x24, 0x4D, 0x3E, 0x01, 0xF5, 0x04]), 4.0)
+            chk.check(reply[:7] == bytes([0x24, 0x4D, 0x3E, 0x01, 0xF5, 0x04, 0xF0]),
+                      f"T-005 bridge: MSP wait after InterfaceExit {reply[:8]!r}")
+            sock.close()
+        except OSError as exc:
+            chk.check(False, f"T-005 bridge: TCP failed: {exc}")
+    rc, out = sp.finish(timeout=30.0)
+    chk.check(rc == 0, f"T-005 bridge rc={rc}: {out[-400:]}")
+    chk.check("ESC_BRIDGE_CLIENT connected=1" in out, "T-005 bridge: connect not logged")
+    chk.check("ESC_BRIDGE_CLIENT connected=0" in out, "T-005 bridge: disconnect not logged")
+    chk.check("ESC_BRIDGE_STOP port=" in out, "T-005 bridge: stop not logged")
+    chk.check("ESC_BRIDGE_ERROR" not in out, "T-005 bridge: unexpected ESC_BRIDGE_ERROR")
+    chk.check(extract_field(out, "esc_bridge") == "stopped",
+              f"T-005 bridge: esc_bridge={extract_field(out, 'esc_bridge')}")
+    chk.check(_num(out, "esc_bridge_starts") == 1 and _num(out, "esc_bridge_stops") == 1,
+              f"T-005 bridge: starts={_num(out, 'esc_bridge_starts')} "
+              f"stops={_num(out, 'esc_bridge_stops')}")
+    chk.check((_num(out, "esc_bridge_clients") or 0) >= 1,
+              "T-005 bridge: clients not counted")
+    chk.check((_num(out, "esc_bridge_passthroughs") or 0) >= 2 and
+              (_num(out, "esc_bridge_frames4way") or 0) >= 7,
+              f"T-005 bridge: passthroughs={_num(out, 'esc_bridge_passthroughs')} "
+              f"frames4way={_num(out, 'esc_bridge_frames4way')}")
+    chk.check("ui_dropped=0" in out and "nan=0" in out, "T-005 bridge: ui_dropped/nan")
+
+    # B) esc-config: редактор ESC — PWM 48→96, startup_power_min 21→22, сохранение.
+    cfg = work / "t005_esc_cfg"
+    cfg.mkdir(parents=True, exist_ok=True)
+    esc_json = cfg / "settings_esc.json"
+    r = run([app, "--headless", "--scenario", "esc-config", "--frames", "90",
+             "--settings", str(cfg / "settings_ui.json"),
+             "--esc-settings", str(esc_json)], cfg, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-005 config rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("SCENARIO name=esc-config" in out, "T-005 config: scenario log missing")
+    chk.check("ESC_EDITOR_ROW9" in out and "ESC_EDITOR_OPEN" in out,
+              "T-005 config: ESC editor open missing")
+    chk.check("ESC_EDIT field=0 value=96 changed=1" in out,
+              "T-005 config: PWM edit 96 missing")
+    chk.check("ESC_EDIT field=1 value=22 changed=1" in out,
+              "T-005 config: startup_power_min edit 22 missing")
+    chk.check("ESC_SETTINGS_APPLY target=world" in out and "esc0_pwm=96" in out and
+              "esc0_startup_min=22" in out,
+              "T-005 config: world effective apply missing")
+    chk.check("ESC_SETTINGS_SAVED" in out and "ok=1" in out and "saves=1" in out,
+              "T-005 config: save log missing")
+    chk.check(_num(out, "esc_settings_saves") == 1 and _num(out, "esc_settings_active") == 1,
+              f"T-005 config: summary saves={_num(out, 'esc_settings_saves')} "
+              f"active={_num(out, 'esc_settings_active')}")
+    chk.check("ui_dropped=0" in out, "T-005 config: ui_dropped")
+    chk.check(esc_json.is_file(), "T-005 config: settings_esc.json not created")
+    if esc_json.is_file():
+        try:
+            data = json.loads(esc_json.read_text(encoding="utf-8"))
+            d = data.get("defaults", {})
+            chk.check(data.get("format_version") == 1 and data.get("layout_revision") == 208 and
+                      data.get("firmware") == "bluejay",
+                      "T-005 config: JSON header wrong")
+            chk.check(d.get("pwm_khz_variant") == 96 and d.get("startup_power_min") == 22 and
+                      d.get("startup_power_max") == 5 and d.get("braking_strength") == 255 and
+                      len(d.get("startup_melody", [])) == 27,
+                      f"T-005 config: JSON defaults pwm={d.get('pwm_khz_variant')} "
+                      f"startup_min={d.get('startup_power_min')}")
+        except (OSError, ValueError) as exc:
+            chk.check(False, f"T-005 config: bad settings_esc.json: {exc}")
+        # Перезапуск с тем же файлом: загружается и активен, файл не изменён.
+        before = esc_json.read_bytes()
+        r2 = run([app, "--headless", "--frames", "20",
+                  "--settings", str(cfg / "settings_ui.json"),
+                  "--esc-settings", str(esc_json)], cfg, timeout=120)
+        chk.check(r2.returncode == 0, f"T-005 config reload rc={r2.returncode}")
+        chk.check("ESC_SETTINGS loaded=1 corrupt=0 disabled=0 active=1" in r2.stdout,
+                  "T-005 config reload: ESC settings not loaded")
+        chk.check(_num(r2.stdout, "esc_settings_saves") == 0 and
+                  esc_json.read_bytes() == before,
+                  "T-005 config reload: settings_esc.json changed")
+
+    # C) esc-reset: правка PWM → сброс к дефолтам Bluejay v0.21 (2 подтверждения);
+    # dirty сохраняется на shutdown → файл с дефолтами 48/21.
+    rs = work / "t005_esc_reset"
+    rs.mkdir(parents=True, exist_ok=True)
+    res_json = rs / "settings_esc.json"
+    rr = run([app, "--headless", "--scenario", "esc-reset", "--frames", "85",
+              "--settings", str(rs / "settings_ui.json"),
+              "--esc-settings", str(res_json)], rs, timeout=120)
+    rout = rr.stdout
+    chk.check(rr.returncode == 0, f"T-005 reset rc={rr.returncode}: {rr.stderr.strip()}")
+    chk.check("SCENARIO name=esc-reset" in rout, "T-005 reset: scenario log missing")
+    chk.check("ESC_EDIT field=0 value=96 changed=1" in rout, "T-005 reset: edit before reset")
+    chk.check("ESC_SETTINGS_RESET changed=1" in rout, "T-005 reset: reset log missing")
+    chk.check(res_json.is_file(), "T-005 reset: shutdown save missing")
+    if res_json.is_file():
+        try:
+            d = json.loads(res_json.read_text(encoding="utf-8")).get("defaults", {})
+            chk.check(d.get("pwm_khz_variant") == 48 and d.get("startup_power_min") == 21,
+                      f"T-005 reset: defaults not restored "
+                      f"(pwm={d.get('pwm_khz_variant')} min={d.get('startup_power_min')})")
+        except (OSError, ValueError) as exc:
+            chk.check(False, f"T-005 reset: bad settings_esc.json: {exc}")
+
+    # D) --no-save: правки в памяти работают, файл не создаётся, save → skipped.
+    ns = work / "t005_esc_nosave"
+    ns.mkdir(parents=True, exist_ok=True)
+    rns = run([app, "--headless", "--scenario", "esc-config", "--frames", "90", "--no-save",
+               "--settings", str(ns / "settings_ui.json")], ns, timeout=120)
+    chk.check(rns.returncode == 0, f"T-005 no-save rc={rns.returncode}")
+    chk.check("ESC_EDIT field=0 value=96 changed=1" in rns.stdout,
+              "T-005 no-save: edit in memory missing")
+    chk.check("ESC_SETTINGS loaded=0 corrupt=0 disabled=1 active=0" in rns.stdout,
+              "T-005 no-save: ESC settings not disabled")
+    chk.check(_num(rns.stdout, "esc_settings_saves") == 0 and
+              "skipped=1" in rns.stdout,
+              "T-005 no-save: save not skipped")
+    chk.check(not (ns / "settings_esc.json").exists(),
+              "T-005 no-save: settings_esc.json created")
+
+    # E) Занятый порт: мост не стартует, ESC_BRIDGE_ERROR reason=port_busy.
+    busy = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    busy.bind(("127.0.0.1", 0))
+    busy.listen(1)
+    bport = busy.getsockname()[1]
+    try:
+        rb = run([app, "--headless", "--scenario", "esc-bridge", "--frames", "65",
+                  "--no-save", "--esc-bridge-port", str(bport)], sub, timeout=120)
+    finally:
+        busy.close()
+    chk.check(rb.returncode == 0, f"T-005 busy rc={rb.returncode}")
+    chk.check("ESC_BRIDGE_ERROR reason=port_busy" in rb.stdout,
+              f"T-005 busy: port_busy missing ({rb.stdout[-300:]})")
+    chk.check("ESC_BRIDGE_START" not in rb.stdout, "T-005 busy: bridge started on busy port")
+    chk.check(extract_field(rb.stdout, "esc_bridge") == "error" and
+              _num(rb.stdout, "esc_bridge_errors") == 1 and
+              _num(rb.stdout, "esc_bridge_starts") == 0,
+              f"T-005 busy: summary state={extract_field(rb.stdout, 'esc_bridge')} "
+              f"errors={_num(rb.stdout, 'esc_bridge_errors')}")
 
 
 def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
