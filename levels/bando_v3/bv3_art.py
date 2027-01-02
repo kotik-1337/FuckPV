@@ -37,10 +37,11 @@ ZONES = {
 }
 
 STEP = 8.0
-# T-016 review: 12 m was a wallpaper tile on the 580 m field.  The outer
-# steppe now maps one 1024 px texture per 56 m with warped UVs plus a
-# per-vertex ca macro modulation (see steppe_ca / _steppe_uv).
-TILE = 56.0
+# T-016 review: 12 m was a wallpaper tile on the 580 m field.  T-020 review:
+# 56 m still repeated on the hills; the outer steppe now maps one 1024 px
+# texture per 84 m with warped UVs plus strong multi-scale per-vertex ca
+# patches (see steppe_ca / _steppe_uv).
+TILE = 84.0
 
 _SCENE = None
 
@@ -119,17 +120,24 @@ def steppe_height(x: float, z: float) -> float:
 
 
 def steppe_ca(x: float, z: float) -> float:
-    """Large-scale luminance modulation for the steppe vertex ``ca`` byte.
+    """Multi-scale luminance modulation for the steppe vertex ``ca`` byte.
 
-    Smooth 150..480 m patches (0.76..1.0) break any residual tile regularity
-    in prop_vertexlit's static ``ca`` term; independent of the texture UV.
-    Kept low-frequency so bilinear interpolation across the ~15-140 m terrain
-    rings never shows triangular facets.
+    T-020 review: the former 150..480 m patches (0.76..1.0) left the
+    20..120 m slope behind the fence almost flat yellow.  Now broad 70..160 m
+    waves are combined with 25..65 m dry-grass / bare-soil patches (0.56..1.05)
+    so the hills read as mottled terrain; bilinear-safe across the 11-30 m
+    terrain rings; independent of the texture UV.
     """
-    n = (0.52 * math.sin(x * 0.0131 + 0.7) * math.cos(z * 0.0167 - 0.4)
-         + 0.30 * math.sin(x * 0.0274 - z * 0.0213 + 1.9)
-         + 0.18 * math.sin((x - z) * 0.0330 + 0.3))
-    return max(0.76, min(1.0, 0.88 + 0.13 * n))
+    n_low = (0.52 * math.sin(x * 0.0131 + 0.7) * math.cos(z * 0.0167 - 0.4)
+             + 0.30 * math.sin(x * 0.0274 - z * 0.0213 + 1.9)
+             + 0.18 * math.sin((x - z) * 0.0330 + 0.3))
+    n_mid = (0.36 * math.sin(x * 0.0781 + z * 0.0517 + 0.8)
+             * math.cos(z * 0.0713 - x * 0.0291 - 0.5)
+             + 0.28 * math.sin(x * 0.1317 - z * 0.1121 + 2.2)
+             + 0.20 * math.sin((x + z) * 0.1777 + 1.1)
+             + 0.12 * math.sin((x - z) * 0.2311 + 0.4))
+    n = 0.35 * n_low + 0.85 * n_mid
+    return max(0.46, min(1.10, 0.82 + 0.30 * n))
 
 
 def steppe_normal(x: float, z: float):
@@ -146,7 +154,7 @@ def steppe_normal(x: float, z: float):
 
 
 def _steppe_uv(x: float, z: float):
-    """Warped world-space steppe UVs: the 56 m tile lattice is never a
+    """Warped world-space steppe UVs: the 84 m tile lattice is never a
     regular grid (<=8% local stretch, smooth 60..100 m warp)."""
     u = (x / TILE + 0.050 * math.sin(z * 0.0211 + 0.6)
          + 0.028 * math.sin((x - z) * 0.0153 + 1.1))
@@ -160,7 +168,7 @@ def _steppe_uv(x: float, z: float):
 # fog horizon (+580 m) so the terrain reaches the horizon in every direction.
 # T-016: NX/NZ trimmed 36x28 -> 28x22 so the finer ring set stays inside the
 # 100 000 tri target (steppe ring: 8 bands x 2 x 100 = 1 600 tris).
-TERRAIN_RINGS = (0.0, 16.0, 36.0, 64.0, 104.0, 160.0, 240.0, 360.0, 580.0)
+TERRAIN_RINGS = (0.0, 16.0, 36.0, 52.0, 64.0, 84.0, 104.0, 160.0, 240.0, 360.0, 580.0)
 TERRAIN_NX = 32
 TERRAIN_NZ = 26
 

@@ -224,74 +224,112 @@ def _mix3(a, b, t):
             int(a[2] + (b[2] - a[2]) * t + 0.5))
 
 
-# Per-cell shape parameters: (rx, ry, ((harmonic, amp, phase), ...), noise_amp)
+# Per-cell shape: union of 2-3 irregular lobes (normalized cell coords
+# cx, cy, rx, ry), radial harmonics and noise amplitude.  T-020 review:
+# multi-lobe ragged puddles instead of one smooth oval/drop.
 _PUDDLE_CELLS = (
-    (84.0, 70.0, ((2, 0.18, 0.4), (3, 0.13, 1.7), (5, 0.06, 0.9)), 0.22),
-    (98.0, 56.0, ((2, 0.20, 2.2), (3, 0.10, 0.3), (4, 0.08, 1.4)), 0.20),
-    (84.0, 74.0, ((2, 0.14, 1.1), (3, 0.18, 2.7), (6, 0.06, 0.2)), 0.24),
-    (88.0, 62.0, ((2, 0.22, 1.6), (3, 0.15, 0.5), (5, 0.08, 2.1)), 0.20),
+    (((0.39, 0.45, 0.14, 0.13), (0.53, 0.54, 0.13, 0.11),
+      (0.65, 0.43, 0.10, 0.10), (0.34, 0.60, 0.09, 0.08)),
+     ((2, 0.20, 0.4), (3, 0.18, 1.7), (5, 0.10, 0.9), (7, 0.06, 2.1)),
+     0.22),
+    (((0.44, 0.52, 0.15, 0.12), (0.35, 0.42, 0.11, 0.11),
+      (0.63, 0.57, 0.11, 0.09), (0.67, 0.43, 0.08, 0.08)),
+     ((2, 0.22, 2.2), (3, 0.17, 0.3), (4, 0.10, 1.4), (6, 0.05, 2.6)),
+     0.22),
+    (((0.42, 0.47, 0.13, 0.13), (0.58, 0.54, 0.13, 0.11),
+      (0.36, 0.60, 0.09, 0.08), (0.66, 0.38, 0.09, 0.09)),
+     ((2, 0.18, 1.1), (3, 0.20, 2.7), (5, 0.10, 0.2), (7, 0.05, 1.2)),
+     0.24),
+    (((0.49, 0.54, 0.15, 0.11), (0.36, 0.44, 0.11, 0.10),
+      (0.63, 0.44, 0.10, 0.10), (0.56, 0.65, 0.09, 0.08)),
+     ((2, 0.20, 1.6), (3, 0.16, 0.5), (4, 0.10, 2.1), (6, 0.05, 0.9)),
+     0.22),
 )
 
 
 def puddle(w: int, h: int, seed: int, p: dict):
-    """2x2 atlas of organic puddles with overcast sky sheen (T-020).
+    """2x2 atlas of ragged organic puddles with damp asphalt halo (T-020).
 
-    Each 256 px cell has an irregular harmonic+noise contour, a stochastic
-    (dithered) alpha-test border that reads as a soft wet edge at distance,
-    a lighter sky-reflection sheen on the upper/central sheet and a darker
-    damp rim.  No flat ideal ovals, no black holes, no blood-red tint.
+    Each cell is a union of 2-3 irregular harmonic+noise lobes: muted dark
+    grey-blue water, a moderate overcast sky sheen, a dark wet rim and a
+    broad irregular halo of darker damp asphalt whose outer edge dissolves
+    via a stochastic alpha-test dither.  No smooth drop/capsule, no bright
+    cyan fill, no black hole and no blood-red tint.
     """
     W, H = w, h
     cw, ch = W // 2, H // 2
     buf = bytearray(W * H * 4)
-    water_dark = (46, 57, 63)
-    water_mid = (60, 74, 81)
-    sky_lo = (98, 111, 119)
-    sky_hi = (132, 145, 152)
-    rim = (44, 52, 57)
+    water_dark = (33, 40, 44)
+    water_mid = (43, 53, 57)
+    sky_lo = (58, 69, 75)
+    sky_hi = (76, 87, 93)
+    rim = (30, 35, 37)
+    wet_a = (30, 32, 31)
+    wet_b = (43, 45, 43)
     for k in range(4):
         ox = (k % 2) * cw
         oy = (k // 2) * ch
-        rx, ry, harms, namp = _PUDDLE_CELLS[k]
+        lobes, harms, namp = _PUDDLE_CELLS[k]
         cell_seed = seed ^ (0x51D1 + k * 7919)
-        cx, cy = cw * 0.5, ch * 0.5
         for y in range(ch):
-            dy0 = (y - cy) / ry
+            v = (y + 0.5) / float(ch)
             for x in range(cw):
-                dx = (x - cx) / rx
-                dy = dy0
-                d = (dx * dx + dy * dy) ** 0.5
-                th = _math.atan2(dy, dx)
-                rad = 1.0
-                for (hn, ha, hp) in harms:
-                    rad += ha * _math.sin(hn * th + hp + k * 0.7)
-                nlo = (tc.fbm(x, y, cw, ch, 4, 3, cell_seed, 6101) - 128) / 128.0
-                nhi = (tc.fbm(x, y, cw, ch, 22, 2, cell_seed, 6102) - 128) / 128.0
-                f = rad - d + nlo * namp + nhi * 0.055
-                if f < -0.10:
+                ux = (x + 0.5) / float(cw)
+                f = -9.0
+                for (lcx, lcy, lrx, lry) in lobes:
+                    dx = (ux - lcx) / lrx
+                    dy = (v - lcy) / lry
+                    d = (dx * dx + dy * dy) ** 0.5
+                    th = _math.atan2(dy, dx)
+                    rad = 1.0
+                    for (hn, ha, hp) in harms:
+                        rad += ha * _math.sin(hn * th + hp + k * 0.7)
+                    fl = rad - d
+                    if fl > f:
+                        f = fl
+                nlo = (tc.fbm(x, y, cw, ch, 5, 3, cell_seed, 6101) - 128) / 128.0
+                nhi = (tc.fbm(x, y, cw, ch, 24, 2, cell_seed, 6102) - 128) / 128.0
+                f = f + nlo * namp + nhi * 0.10
+                # outer border of the dark damp asphalt halo
+                if f < -0.40:
                     continue
-                cov = f * 6.5 + 0.5
+                cov = (f + 0.40) / 0.30
                 if cov <= 0.0:
                     continue
-                if cov < 1.0:
-                    u = tc.speckle(cell_seed, 6110, x, y) / 255.0
-                    if u > cov:
+                if f < -0.10 and cov < 1.0:
+                    sp = tc.speckle(cell_seed, 6110, x, y) / 255.0
+                    if sp > cov:
                         continue
-                rr = (x / float(cw)) * 0.55 + (1.0 - y / float(ch)) * 0.25
-                sh = (tc.fbm(x, y, cw, ch, 5, 2, cell_seed, 6103) - 128) / 128.0
-                sheen = rr + sh * 0.45
-                if sheen < 0.0:
-                    sheen = 0.0
-                elif sheen > 1.2:
-                    sheen = 1.2
-                if sheen < 0.55:
-                    col = _mix3(water_dark, water_mid, sheen / 0.55)
-                elif sheen < 0.95:
-                    col = _mix3(water_mid, sky_lo, (sheen - 0.55) / 0.40)
+                hn = (tc.fbm(x, y, cw, ch, 7, 2, cell_seed, 6104) - 128) / 128.0
+                if f >= 0.0:
+                    # water sheet: restrained grey-blue sheen, mostly dark
+                    sh = (tc.fbm(x, y, cw, ch, 6, 2, cell_seed, 6103) - 128) / 128.0
+                    refl = (0.20 + 0.28 * (1.0 - abs(v - 0.40) * 2.0)
+                            + 0.22 * (ux - 0.5) + 0.42 * sh)
+                    if refl < 0.0:
+                        refl = 0.0
+                    elif refl > 0.90:
+                        refl = 0.90
+                    if refl < 0.45:
+                        col = _mix3(water_dark, water_mid, refl / 0.45)
+                    elif refl < 0.78:
+                        col = _mix3(water_mid, sky_lo, (refl - 0.45) / 0.33)
+                    else:
+                        col = _mix3(sky_lo, sky_hi, (refl - 0.78) / 0.12)
+                    # darker damp rim at the water edge
+                    if f < 0.10:
+                        col = _mix3(col, rim, (0.10 - f) * 5.0)
                 else:
-                    col = _mix3(sky_lo, sky_hi, (sheen - 0.95) / 0.25)
-                if f < 0.11:
-                    col = _mix3(col, rim, (0.11 - f) * 5.5)
+                    # darker wet asphalt halo with subtle mottling
+                    t = (hn + 0.6) * 1.4
+                    if t < 0.0:
+                        t = 0.0
+                    elif t > 1.0:
+                        t = 1.0
+                    col = _mix3(wet_a, wet_b, int(t * 220))
+                    # darker toward the water edge
+                    if f > -0.14:
+                        col = _mix3(col, rim, (f + 0.14) * 3.2)
                 _put(buf, W, ox + x, oy + y, col[0], col[1], col[2], 255)
     return COLOR_RGBA, bytes(buf)
 

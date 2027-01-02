@@ -155,10 +155,14 @@ def crack_decal(sc: Scene, x, z, w, d, y=0.065):
 # Perimeter fence (procedural sections on bv3_fence_wood texture) and steppe
 # --------------------------------------------------------------------------
 
+FENCE_TEX_U = 8.0   # T-020 review: 1024x512 texture spans 8 m x 6 m
+FENCE_TEX_V = 6.0
+
+
 def _fence_quad_x(g, mat, x0, x1, z, h, u0):
-    u1 = u0 + (x1 - x0) / 4.0
+    u1 = u0 + (x1 - x0) / FENCE_TEX_U
     y0, y1 = 0.05, 0.05 + h
-    v0, v1 = 0.0, (y1 - y0) / 6.0
+    v0, v1 = 0.0, (y1 - y0) / FENCE_TEX_V
     # south (+z) face
     g.tri("z12", mat, (x0, y0, z + 0.03), (x1, y0, z + 0.03),
           (x1, y1, z + 0.03), (u0, v1), (u1, v1), (u1, v0))
@@ -172,9 +176,9 @@ def _fence_quad_x(g, mat, x0, x1, z, h, u0):
 
 
 def _fence_quad_z(g, mat, z0, z1, x, h, u0):
-    u1 = u0 + (z1 - z0) / 4.0
+    u1 = u0 + (z1 - z0) / FENCE_TEX_U
     y0, y1 = 0.05, 0.05 + h
-    v0, v1 = 0.0, (y1 - y0) / 6.0
+    v0, v1 = 0.0, (y1 - y0) / FENCE_TEX_V
     # east (+x) face
     g.tri("z12", mat, (x + 0.03, y0, z1), (x + 0.03, y0, z0),
           (x + 0.03, y1, z0), (u0, v1), (u1, v1), (u1, v0))
@@ -194,20 +198,22 @@ def _fence_segment(sc: Scene, orient, fixed, a, b, tags, idx0):
         return
     n = max(1, int(math.ceil(length / 4.0)))
     sec = length / n
-    u0 = 0.0
+    # T-020 review: continuous world-space U (8 m texture, 32 boards) with a
+    # per-side phase offset and two subtle board variants picked per section
+    # so the fence no longer repeats one stamp every 4 m.
+    u_phase = h01(int(round(fixed)) * 7 + idx0 + 3, 211) * FENCE_TEX_U
+    u0 = (a + u_phase) / FENCE_TEX_U
     k = idx0
     for i in range(n):
         s0 = a + i * sec
         s1 = s0 + sec
         h = 5.55 + 0.35 * h01(k, 71)
-        # one fence material everywhere: alternating wood_fence/wood_fence_b
-        # every 4 m section made a checkerboard along the perimeter (T-016).
-        mat = "mat_wood_fence"
+        mat = "mat_wood_fence_b" if h01(k, 73) < 0.30 else "mat_wood_fence"
         if orient == "x":
             _fence_quad_x(g, mat, s0, s1, fixed, h, u0)
         else:
             _fence_quad_z(g, mat, s0, s1, fixed, h, u0)
-        u0 += sec / 4.0
+        u0 += sec / FENCE_TEX_U
         # posts every 3rd section boundary (every 12 m) + first; sides only
         if i == 0 or k % 3 == 0:
             px, pz = (s0, fixed) if orient == "x" else (fixed, s0)
@@ -305,7 +311,7 @@ def build_z01(sc: Scene):
                         0.19, 0.42, 0.19, surface="concrete", prio=4)
     # props
     sc.cc0_prop("z01_barrier_a", "g3d_concrete_barrier", (-14.0, 0.0, 166.5),
-                yaw=6.0, mat_override="mat_concrete", surface="concrete")
+                yaw=6.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z01_barrel_a", "ph_barrel", (17.5, 0.0, 161.0), yaw=12.0)
     sc.cc0_prop("z01_tyre_a", "ph_old_tyre", (-12.5, 0.0, 164.5), yaw=80.0)
     g.box("z01", "mat_concrete", -17.5, 0.25, 148.0, 1.2, 0.5, 0.8)
@@ -617,7 +623,7 @@ def build_z06(sc: Scene):
     sc.cc0_prop("z06_bstack_a", "g3d_barrel_stack", (-147.0, 0.0, 88.0),
                 yaw=30.0, surface="metal")
     sc.cc0_prop("z06_barrier", "g3d_concrete_barrier", (-124.0, 0.0, 45.0),
-                yaw=88.0, mat_override="mat_concrete", surface="concrete")
+                yaw=88.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z06_tyre_a", "ph_old_tyre", (-154.0, 0.0, 79.8), yaw=90.0)
     sc.cc0_prop("z06_pallet_a", "g3d_pallet", (-139.0, 0.0, 80.0), yaw=5.0)
     sc.cc0_prop("z06_pallet_b", "g3d_pallet", (-139.1, 0.14, 80.1), yaw=8.0)

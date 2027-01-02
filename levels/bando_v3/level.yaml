@@ -13,7 +13,7 @@ meta:
   difficulty: 3
   tags: [freestyle, bando, industrial, soviet, post-soviet, overcast, autumn, large, nemotron]
   class: 5inch_freestyle
-  preview_camera: &a48
+  preview_camera: &a49
     position: [140.0, 48.0, 195.0]
     yaw_deg: -35.0
     pitch_deg: -8.4
@@ -742,7 +742,7 @@ static_geometry:
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_steppe.mttex
     detail: tex://levels/bando_v3/bv3_detail_noise.mttex
-    tint: [0.98, 0.96, 0.84, 1.0]
+    tint: [0.79, 0.75, 0.61, 1.0]
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -991,7 +991,7 @@ static_geometry:
     id: mat://bv3/mat_wood_dark
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_wood_old.mttex
-    tint: [0.62, 0.58, 0.52, 1.0]
+    tint: [0.5, 0.46, 0.4, 1.0]
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -1155,7 +1155,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z03_mat_cold_lamp
   mesh: mesh://levels/bando_v3/art/z03__mat_cold_lamp__art.mtmesh
-  material: &a46
+  material: &a47
     id: mat://bv3/mat_cold_lamp
     variant: emissive
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -1285,7 +1285,7 @@ static_geometry:
   lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
 - id: sg_z04_mat_beacon_red
   mesh: mesh://levels/bando_v3/art/z04__mat_beacon_red__art.mtmesh
-  material: &a47
+  material: &a48
     id: mat://bv3/mat_beacon_red
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_detail_noise.mttex
@@ -2485,7 +2485,19 @@ static_geometry:
     id: mat://bv3/mat_wood_fence
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_fence_wood.mttex
-    tint: [1.0, 1.0, 1.0, 1.0]
+    tint: [0.7, 0.67, 0.62, 1.0]
+  transform:
+    position: [0.0, 0.0, 0.0]
+  collision: none
+  flags: []
+  lightmap: {mode: vertex, cast_shadow: true, receive_shadow: true}
+- id: sg_z12_mat_wood_fence_b
+  mesh: mesh://levels/bando_v3/art/z12__mat_wood_fence_b__art.mtmesh
+  material:
+    id: mat://bv3/mat_wood_fence_b
+    variant: vertexlit
+    diffuse: tex://levels/bando_v3/bv3_fence_wood_b.mttex
+    tint: [0.68, 0.65, 0.61, 1.0]
   transform:
     position: [0.0, 0.0, 0.0]
   collision: none
@@ -2722,7 +2734,11 @@ static_geometry:
 props:
 - id: z01_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: &a42
+    id: mat://bv3/mat_concrete_barrier
+    variant: vertexlit
+    diffuse: tex://levels/bando_v3/bv3_concrete_wall_c.mttex
+    tint: [0.52, 0.5, 0.46, 1.0]
   transform:
     position: [-14.0, 0.0, 166.5]
     rotation: [0.0, -0.052336, 0.0, 0.9986295]
@@ -2832,7 +2848,7 @@ props:
   collider: {type: none}
 - id: z06_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: &a42
+  material: &a43
     id: mat://bv3/mat_car_paint
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_car_paint.mttex
@@ -2863,7 +2879,7 @@ props:
   collider: {type: none}
 - id: z06_barrier_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [-124.0, 0.0, 45.0]
     rotation: [0.0, -0.6946584, 0.0, 0.7193398]
@@ -3126,7 +3142,7 @@ props:
   collider: {type: none}
 - id: z08_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: *a42
+  material: *a43
   transform:
     position: [161.0, 0.0, 118.0]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
@@ -3144,7 +3160,7 @@ props:
   collider: {type: none}
 - id: z08_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [176.0, 0.0, 124.0]
     rotation: [0.0, -0.3007058, 0.0, 0.953717]
@@ -3415,7 +3431,7 @@ props:
   collider: {type: none}
 - id: z09_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [172.0, 0.0, -36.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3424,7 +3440,7 @@ props:
   collider: {type: none}
 - id: z09_barrier_b_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [172.0, 0.0, -44.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3461,7 +3477,7 @@ props:
   collider: {type: none}
 - id: z09_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [196.0, 0.0, -72.0]
     rotation: [0.0, -0.0871557, 0.0, 0.9961947]
@@ -3470,7 +3486,7 @@ props:
   collider: {type: none}
 - id: z10_c0_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a44
+  material: &a45
     id: mat://bv3/container_graphite
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3483,7 +3499,7 @@ props:
   collider: {type: none}
 - id: z10_c1_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a43
+  material: &a44
     id: mat://bv3/container_rust
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3496,7 +3512,7 @@ props:
   collider: {type: none}
 - id: z10_c2_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: &a45
+  material: &a46
     id: mat://bv3/container_ochre
     variant: vertexlit
     diffuse: tex://levels/bando_v3/bv3_container.mttex
@@ -3509,7 +3525,7 @@ props:
   collider: {type: none}
 - id: z10_c3_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a43
+  material: *a44
   transform:
     position: [166.0, 0.0, 32.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3518,7 +3534,7 @@ props:
   collider: {type: none}
 - id: z10_c4_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a44
+  material: *a45
   transform:
     position: [166.0, 2.6, 32.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3553,7 +3569,7 @@ props:
   collider: {type: none}
 - id: z10_c7_shipping-container_body_pbr_001
   mesh: mesh://levels/bando_v3/cc0/g3d_container_20ft/g3d_container_20ft__shipping-container_body_pbr_001.mtmesh
-  material: *a45
+  material: *a46
   transform:
     position: [136.0, 0.0, 36.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3562,7 +3578,7 @@ props:
   collider: {type: none}
 - id: z10_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [154.0, 0.0, 14.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3626,7 +3642,7 @@ props:
   collider: {type: none}
 - id: z10_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [120.0, 0.0, 10.5]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3644,7 +3660,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_0_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a46
+  material: *a47
   transform:
     position: [136.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3662,7 +3678,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_1_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a46
+  material: *a47
   transform:
     position: [140.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3680,7 +3696,7 @@ props:
   collider: {type: none}
 - id: z10_lamp_2_hanging_industrial_lamp_glass
   mesh: mesh://levels/bando_v3/cc0/ph_hanging_lamp/ph_hanging_lamp__hanging_industrial_lamp_glass.mtmesh
-  material: *a46
+  material: *a47
   transform:
     position: [144.0, 3.55, 43.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3689,7 +3705,7 @@ props:
   collider: {type: none}
 - id: z11_car_rusty-car-overgrown_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_rusty_car/g3d_rusty_car__rusty-car-overgrown_body_pbr.mtmesh
-  material: *a42
+  material: *a43
   transform:
     position: [-84.0, 0.0, 44.0]
     rotation: [0.0, 0.1736482, 0.0, 0.9848078]
@@ -3698,10 +3714,10 @@ props:
   collider: {type: none}
 - id: z11_barrier_a_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
-    position: [4.0, 0.0, 150.5]
-    rotation: [0.0, -0.1045285, 0.0, 0.9945219]
+    position: [7.2, 0.0, 150.8]
+    rotation: [0.0, -0.6691306, 0.0, 0.7431448]
   static: true
   shadow: none
   collider: {type: none}
@@ -3780,7 +3796,7 @@ props:
   collider: {type: none}
 - id: tower_0_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a47
+  material: *a48
   transform:
     position: [-200.0, 0.0, 160.0]
     rotation: [0.0, -0.0, 0.0, 1.0]
@@ -3852,7 +3868,7 @@ props:
   collider: {type: none}
 - id: tower_1_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a47
+  material: *a48
   transform:
     position: [200.0, 0.0, 160.0]
     rotation: [0.0, -0.7071068, 0.0, 0.7071068]
@@ -3924,7 +3940,7 @@ props:
   collider: {type: none}
 - id: tower_2_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a47
+  material: *a48
   transform:
     position: [200.0, 0.0, -160.0]
     rotation: [0.0, -1.0, 0.0, 0.0]
@@ -3996,7 +4012,7 @@ props:
   collider: {type: none}
 - id: tower_3_beacon
   mesh: mesh://levels/bando_v3/custom/bv3_watchtower__beacon.mtmesh
-  material: *a47
+  material: *a48
   transform:
     position: [-200.0, 0.0, -160.0]
     rotation: [0.0, -0.7071068, 0.0, -0.7071068]
@@ -4140,7 +4156,7 @@ props:
   collider: {type: none}
 - id: z13_pipes_concrete-pipe_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [70.0, 0.0, -124.0]
     rotation: [0.0, -0.1305262, 0.0, 0.9914449]
@@ -4167,7 +4183,7 @@ props:
   collider: {type: none}
 - id: z13_barrier_concrete-barrier_body_pbr
   mesh: mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh
-  material: *a12
+  material: *a42
   transform:
     position: [-30.0, 0.0, -44.0]
     rotation: [0.0, -0.6755902, 0.0, 0.7372773]
@@ -9109,50 +9125,50 @@ colliders:
 - id: z11_barrier_a_01
   type: box
   transform:
-    position: [1.4313, 0.405, 149.9673]
-  half_extents: [0.4281, 0.405, 0.3844]
+    position: [6.9317, 0.405, 148.2158]
+  half_extents: [0.3436, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_02
   type: box
   transform:
-    position: [2.2875, 0.405, 150.136]
-  half_extents: [0.4281, 0.405, 0.3977]
+    position: [7.0189, 0.405, 149.0772]
+  half_extents: [0.3469, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_03
   type: box
   transform:
-    position: [3.1438, 0.405, 150.318]
-  half_extents: [0.4281, 0.405, 0.3977]
+    position: [7.1095, 0.405, 149.9386]
+  half_extents: [0.3469, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_04
   type: box
   transform:
-    position: [4.0, 0.405, 150.5]
-  half_extents: [0.4281, 0.405, 0.3977]
+    position: [7.2, 0.405, 150.8]
+  half_extents: [0.3469, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_05
   type: box
   transform:
-    position: [4.8562, 0.405, 150.682]
-  half_extents: [0.4281, 0.405, 0.3977]
+    position: [7.2905, 0.405, 151.6614]
+  half_extents: [0.3469, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_06
   type: box
   transform:
-    position: [5.7125, 0.405, 150.864]
-  half_extents: [0.4281, 0.405, 0.3977]
+    position: [7.3811, 0.405, 152.5228]
+  half_extents: [0.3469, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_barrier_a_07
   type: box
   transform:
-    position: [6.5687, 0.405, 151.0327]
-  half_extents: [0.4281, 0.405, 0.3844]
+    position: [7.4683, 0.405, 153.3842]
+  half_extents: [0.3436, 0.405, 0.4307]
   material: {surface: concrete, friction: 0.7, restitution: 0.15}
   flags: [solid]
 - id: z11_dumpster_01
@@ -10102,7 +10118,7 @@ editor_hints:
     №1 в (40,0,4), забор x=±210 z=±170, terrain до +580 м за bounds.'
   camera_bookmarks:
   - name: bv3_01_overview
-    pose: *a48
+    pose: *a49
   - name: bv3_02_gate_spawn
     pose:
       position: [0.0, 3.4, 172.0]

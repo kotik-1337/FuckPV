@@ -72,27 +72,29 @@ MAT_SPECS = {
     "gv_concrete": dict(tex="bv3_concrete_floor", tint=[1.05, 1.02, 0.93, 1.0], tile=12.0),
     "gv_gravel": dict(tex="bv3_gravel", tint=[1.08, 1.06, 1.00, 1.0], tile=9.0),
     # steppe hills are non-planar -> vertexlit (no single planar LM chart);
-    # T-016 review: the outer steppe uses a 56 m tile with warped UVs, a
-    # 1024 px source and per-vertex ca macro variation (see bv3_art.py) so
-    # the 580 m field shows no repeating wallpaper pattern.
+    # T-020 review: 84 m warped tile + stronger multi-scale per-vertex ca
+    # patches, browner/more muted olive tint so slopes read as terrain.
     "steppe": dict(tex="bv3_steppe",
-                   tint=[0.98, 0.96, 0.84, 1.0], tile=56.0, detail=True),
+                   tint=[0.79, 0.75, 0.61, 1.0], tile=84.0, detail=True),
     # ---- textured surfaces (muted, 0.85..1.05 tint) ---------------------
     "mat_concrete": dict(tex="bv3_concrete_wall", tint=[0.78, 0.78, 0.75, 1.0], tile=6.0),
     "mat_concrete_light": dict(tex="bv3_concrete_wall_b", tint=[0.82, 0.82, 0.79, 1.0], tile=6.0),
     "mat_concrete_dark": dict(tex="bv3_concrete_wall_c", tint=[0.82, 0.81, 0.78, 1.0], tile=6.0),
     "mat_concrete_floor": dict(tex="bv3_concrete_floor", tint=[0.80, 0.80, 0.77, 1.0], tile=7.0),
     "mat_concrete_block": dict(tex="bv3_concrete_block", tint=[0.80, 0.80, 0.77, 1.0], tile=2.5),
+    # T-020 review: CC0 road barriers took the pale mat_concrete and read as
+    # bright white slabs on the entrance road; darker weathered concrete.
+    "mat_concrete_barrier": dict(tex="bv3_concrete_wall_c", tint=[0.52, 0.50, 0.46, 1.0], tile=3.0),
     "mat_brick": dict(tex="bv3_brick_old", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
     "mat_brick_light": dict(tex="bv3_brick_old_b", tint=[1.0, 0.98, 0.96, 1.0], tile=4.5),
     "mat_brick_soot": dict(tex="bv3_brick_soot", tint=[0.96, 0.94, 0.92, 1.0], tile=4.5),
     "mat_asphalt": dict(tex="bv3_asphalt_old", tint=[1.0, 1.0, 1.0, 1.0], tile=7.0),
     "mat_dirt": dict(tex="bv3_dirt", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
     "mat_grass_dry": dict(tex="bv3_grass_dry", tint=[1.0, 1.0, 1.0, 1.0], tile=8.0),
-    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
-    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[1.0, 1.0, 1.0, 1.0], tile=4.0),
+    "mat_wood_fence": dict(tex="bv3_fence_wood", tint=[0.70, 0.67, 0.62, 1.0], tile=8.0),
+    "mat_wood_fence_b": dict(tex="bv3_fence_wood_b", tint=[0.68, 0.65, 0.61, 1.0], tile=8.0),
     "mat_wood_grey": dict(tex="bv3_wood_old", tint=[0.98, 0.96, 0.92, 1.0], tile=3.0),
-    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.62, 0.58, 0.52, 1.0], tile=3.0),
+    "mat_wood_dark": dict(tex="bv3_wood_old", tint=[0.50, 0.46, 0.40, 1.0], tile=3.0),
     "mat_metal": dict(tex="bv3_metal_plate", tint=[0.86, 0.90, 0.94, 1.0], tile=3.0),
     "mat_metal_light": dict(tex="bv3_metal_plate", tint=[1.05, 1.05, 1.05, 1.0], tile=3.0),
     "mat_metal_dark": dict(tex="bv3_metal_plate", tint=[0.58, 0.62, 0.66, 1.0], tile=3.0),

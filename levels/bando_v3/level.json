@@ -2313,9 +2313,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.98,
-          0.96,
-          0.84,
+          0.79,
+          0.75,
+          0.61,
           1.0
         ]
       },
@@ -2343,9 +2343,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.98,
-          0.96,
-          0.84,
+          0.79,
+          0.75,
+          0.61,
           1.0
         ]
       },
@@ -2373,9 +2373,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.98,
-          0.96,
-          0.84,
+          0.79,
+          0.75,
+          0.61,
           1.0
         ]
       },
@@ -2403,9 +2403,9 @@
         "diffuse": "tex://levels/bando_v3/bv3_steppe.mttex",
         "detail": "tex://levels/bando_v3/bv3_detail_noise.mttex",
         "tint": [
-          0.98,
-          0.96,
-          0.84,
+          0.79,
+          0.75,
+          0.61,
           1.0
         ]
       },
@@ -2955,9 +2955,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -3421,9 +3421,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -3887,9 +3887,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -4526,9 +4526,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -4874,9 +4874,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -5252,9 +5252,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -5776,9 +5776,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -6298,9 +6298,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -6733,9 +6733,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -7168,9 +7168,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -7806,9 +7806,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -8038,9 +8038,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -8067,9 +8067,38 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_fence_wood.mttex",
         "tint": [
-          1.0,
-          1.0,
-          1.0,
+          0.7,
+          0.67,
+          0.62,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z12_mat_wood_fence_b",
+      "mesh": "mesh://levels/bando_v3/art/z12__mat_wood_fence_b__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_wood_fence_b",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_fence_wood_b.mttex",
+        "tint": [
+          0.68,
+          0.65,
+          0.61,
           1.0
         ]
       },
@@ -8676,9 +8705,9 @@
         "variant": "vertexlit",
         "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
         "tint": [
-          0.62,
-          0.58,
-          0.52,
+          0.5,
+          0.46,
+          0.4,
           1.0
         ]
       },
@@ -8878,13 +8907,13 @@
       "id": "z01_barrier_a_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -9383,13 +9412,13 @@
       "id": "z06_barrier_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -10419,13 +10448,13 @@
       "id": "z08_pipes_concrete-pipe_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -11414,13 +11443,13 @@
       "id": "z09_barrier_a_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -11447,13 +11476,13 @@
       "id": "z09_barrier_b_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -11584,13 +11613,13 @@
       "id": "z09_pipes_concrete-pipe_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -11881,13 +11910,13 @@
       "id": "z10_pipes_concrete-pipe_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -12117,13 +12146,13 @@
       "id": "z10_barrier_a_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -12384,27 +12413,27 @@
       "id": "z11_barrier_a_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
       "transform": {
         "position": [
-          4.0,
+          7.2,
           0.0,
-          150.5
+          150.8
         ],
         "rotation": [
           0.0,
-          -0.1045285,
+          -0.6691306,
           0.0,
-          0.9945219
+          0.7431448
         ]
       },
       "static": true,
@@ -14010,13 +14039,13 @@
       "id": "z13_pipes_concrete-pipe_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_pipes/g3d_concrete_pipes__concrete-pipe_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -14109,13 +14138,13 @@
       "id": "z13_barrier_concrete-barrier_body_pbr",
       "mesh": "mesh://levels/bando_v3/cc0/g3d_concrete_barrier/g3d_concrete_barrier__concrete-barrier_body_pbr.mtmesh",
       "material": {
-        "id": "mat://bv3/mat_concrete",
+        "id": "mat://bv3/mat_concrete_barrier",
         "variant": "vertexlit",
-        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall.mttex",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
         "tint": [
-          0.78,
-          0.78,
-          0.75,
+          0.52,
+          0.5,
+          0.46,
           1.0
         ]
       },
@@ -31032,15 +31061,15 @@
       "type": "box",
       "transform": {
         "position": [
-          1.4313,
+          6.9317,
           0.405,
-          149.9673
+          148.2158
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3436,
         0.405,
-        0.3844
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31056,15 +31085,15 @@
       "type": "box",
       "transform": {
         "position": [
-          2.2875,
+          7.0189,
           0.405,
-          150.136
+          149.0772
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3469,
         0.405,
-        0.3977
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31080,15 +31109,15 @@
       "type": "box",
       "transform": {
         "position": [
-          3.1438,
+          7.1095,
           0.405,
-          150.318
+          149.9386
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3469,
         0.405,
-        0.3977
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31104,15 +31133,15 @@
       "type": "box",
       "transform": {
         "position": [
-          4.0,
+          7.2,
           0.405,
-          150.5
+          150.8
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3469,
         0.405,
-        0.3977
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31128,15 +31157,15 @@
       "type": "box",
       "transform": {
         "position": [
-          4.8562,
+          7.2905,
           0.405,
-          150.682
+          151.6614
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3469,
         0.405,
-        0.3977
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31152,15 +31181,15 @@
       "type": "box",
       "transform": {
         "position": [
-          5.7125,
+          7.3811,
           0.405,
-          150.864
+          152.5228
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3469,
         0.405,
-        0.3977
+        0.4307
       ],
       "material": {
         "surface": "concrete",
@@ -31176,15 +31205,15 @@
       "type": "box",
       "transform": {
         "position": [
-          6.5687,
+          7.4683,
           0.405,
-          151.0327
+          153.3842
         ]
       },
       "half_extents": [
-        0.4281,
+        0.3436,
         0.405,
-        0.3844
+        0.4307
       ],
       "material": {
         "surface": "concrete",

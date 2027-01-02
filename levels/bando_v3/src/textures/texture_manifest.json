@@ -56,7 +56,7 @@
   ],
   "slot_count": 52,
   "texture_count": 52,
-  "png_total_bytes": 4141364,
+  "png_total_bytes": 4526802,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -447,15 +447,19 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#6b644a",
-        "light": "#817a59",
-        "soil_amt": 42,
-        "soil": "#5c5442",
+        "base": "#5c5640",
+        "light": "#70694d",
+        "dusty": "#56513c",
+        "soil_amt": 70,
+        "soil": "#4b4435",
+        "patch_soil": "#443d2f",
+        "patch_dry": "#7d7553",
+        "macro": 130,
         "gentle": true
       },
-      "notes": "Muted dry-grass/olive-brown steppe, 1024 px / 56 m tile (T-020).",
-      "png_bytes": 242407,
-      "sha256": "1ac890fce74da5f5e36ef8c68dada97c6bb3c5936330ff2845ca5bcc5d29c473"
+      "notes": "Muted dry-grass/olive-brown steppe with irregular dry/soil patches, 1024 px / 84 m tile (T-020 review).",
+      "png_bytes": 566501,
+      "sha256": "4714b6a992663289babaa5b23269eac874904e668a0d65f7206275d27e78d731"
     },
     {
       "id": "bv3_steppe_b",
@@ -475,14 +479,18 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "base": "#78714f",
-        "light": "#8c845b",
-        "soil_amt": 60,
+        "base": "#625c44",
+        "light": "#766f51",
+        "dusty": "#5b5640",
+        "soil_amt": 64,
+        "patch_soil": "#4a4234",
+        "patch_dry": "#827a58",
+        "macro": 120,
         "gentle": true
       },
-      "notes": "Muted steppe grass variant (T-020).",
-      "png_bytes": 75922,
-      "sha256": "fc96e3012701526be4704a7e4558f20f7708e6cf2b46c80fd1fa192cf1930ab3"
+      "notes": "Muted steppe grass variant (T-020 review).",
+      "png_bytes": 172864,
+      "sha256": "21e28fbce983fffb333ff09c657aa0bb5cc01b9bd9a11022ce6b03ac100cfee1"
     },
     {
       "id": "bv3_corr_rust",
@@ -784,10 +792,10 @@
       "id": "bv3_fence_wood",
       "file": "bv3_fence_wood.png",
       "generator": "fence_wood",
-      "w": 512,
+      "w": 1024,
       "h": 512,
       "size": [
-        512,
+        1024,
         512
       ],
       "seed": 31291,
@@ -798,21 +806,23 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "paint": "#5f7a63",
-        "paint_amt": 186
+        "base": "#564d42",
+        "grey": "#625b50",
+        "dark": "#37312a",
+        "light": "#6c6356"
       },
-      "notes": "High wooden fence boards, peeling green paint.",
-      "png_bytes": 52913,
-      "sha256": "5968d24f7db7b5fe1e90ad4e6b69424ded56aa47f4b1d4b358eedf26cff0fa50"
+      "notes": "Weathered dark grey-brown fence boards, longitudinal grain, 8 m x 6 m (T-020 review).",
+      "png_bytes": 39567,
+      "sha256": "c370377b8407cc0747ef33ce90363e6a768c7e9410d9294e34942250dfc9e49c"
     },
     {
       "id": "bv3_fence_wood_b",
       "file": "bv3_fence_wood_b.png",
       "generator": "fence_wood",
-      "w": 512,
+      "w": 1024,
       "h": 512,
       "size": [
-        512,
+        1024,
         512
       ],
       "seed": 31301,
@@ -823,12 +833,14 @@
       "source": "procedural",
       "license": "CC0-1.0",
       "params": {
-        "paint": "#6f7a70",
-        "paint_amt": 202
+        "base": "#5b5246",
+        "grey": "#675f53",
+        "dark": "#39332c",
+        "light": "#71685b"
       },
-      "notes": "High wooden fence boards, weathered grey.",
-      "png_bytes": 42884,
-      "sha256": "334f58e4e35dac17a0dbfcae5138185aebb38d984d29d30fdc30630b627841d3"
+      "notes": "Weathered dark grey-brown fence boards, variant B (T-020 review).",
+      "png_bytes": 41195,
+      "sha256": "c8ce2cfe1765bd57a6e868f2a9541832257919d10b4368ea1c2141f675ac47f3"
     },
     {
       "id": "bv3_roof_bitumen",
@@ -1204,8 +1216,8 @@
       "license": "CC0-1.0",
       "params": {},
       "notes": "2x2 soft-edge organic puddle atlas (T-020).",
-      "png_bytes": 51334,
-      "sha256": "7f77b3470692929c2926ae4e74a5f13dea931e930cc9689231afb5fc978531ba"
+      "png_bytes": 30771,
+      "sha256": "127351594460654e247b8dd19d39bffa951ac6f45ad3d9916fcbf4079d2781a1"
     },
     {
       "id": "bv3_crack_decal",

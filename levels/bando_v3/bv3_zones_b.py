@@ -57,7 +57,7 @@ def build_z08(sc: Scene):
     sc.cc0_prop("z08_dumpster", "g3d_dumpster", (125.5, 0.0, 99.0),
                 yaw=20.0, surface="metal")
     sc.cc0_prop("z08_pipes", "g3d_concrete_pipes", (176.0, 0.0, 124.0),
-                yaw=35.0, mat_override="mat_concrete", surface="concrete")
+                yaw=35.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z08_tyre_a", "ph_old_tyre", (138.0, 0.0, 88.0), yaw=90.0)
     sc.cc0_prop("z08_tyre_b", "ph_old_tyre", (137.5, 0.0, 88.4), yaw=80.0)
     sc.cc0_prop("z08_pallet", "g3d_pallet", (144.0, 0.0, 122.0), yaw=10.0)
@@ -141,16 +141,16 @@ def build_z09(sc: Scene):
                 yaw=15.0, surface="metal")
     sc.cc0_prop("z09_barrier_a", "g3d_concrete_barrier",
                 (172.0, 0.0, -36.0), yaw=90.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z09_barrier_b", "g3d_concrete_barrier",
                 (172.0, 0.0, -44.0), yaw=90.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z09_tyre_a", "ph_old_tyre", (180.0, 0.0, -46.0), yaw=90.0)
     sc.cc0_prop("z09_tyre_b", "ph_old_tyre", (180.4, 0.0, -45.6), yaw=80.0)
     sc.cc0_prop("z09_crate", "ph_wooden_crate", (188.0, 0.0, -57.0),
                 yaw=25.0, scale=2.2)
     sc.cc0_prop("z09_pipes", "g3d_concrete_pipes", (196.0, 0.0, -72.0),
-                yaw=10.0, mat_override="mat_concrete", surface="concrete")
+                yaw=10.0, mat_override="mat_concrete_barrier", surface="concrete")
     # second light mast on the east side of the fuel yard
     sc.custom_prop("z09_mast", "bv_light_mast", (198.0, 0.0, -84.0),
                    yaw=0.0, surface="metal", prio=3)
@@ -224,7 +224,7 @@ def build_z10(sc: Scene):
     # container at z=30.22 are removed (no duplicates).
     # props
     sc.cc0_prop("z10_pipes", "g3d_concrete_pipes", (154.0, 0.0, 14.0),
-                yaw=0.0, mat_override="mat_concrete", surface="concrete")
+                yaw=0.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z10_bstack", "g3d_beam_stack", (126.0, 0.0, 46.0),
                 yaw=0.0, surface="metal")
     sc.cc0_prop("z10_pallet_a", "g3d_pallet", (126.0, 0.0, 28.0), yaw=5.0)
@@ -236,7 +236,7 @@ def build_z10(sc: Scene):
                 yaw=10.0, surface="metal")
     sc.cc0_prop("z10_barrier_a", "g3d_concrete_barrier",
                 (120.0, 0.0, 10.5), yaw=0.0,
-                mat_override="mat_concrete", surface="concrete")
+                mat_override="mat_concrete_barrier", surface="concrete")
     # hanging lamps inside the shed (3 lamps, 2 parts each)
     for i, (lx, lz) in enumerate(((136.0, 43.0), (140.0, 43.0),
                                   (144.0, 43.0))):
@@ -309,9 +309,13 @@ def build_z11(sc: Scene):
     # props
     sc.cc0_prop("z11_car", "g3d_rusty_car", (-84.0, 0.0, 44.0), yaw=-20.0,
                 surface="metal")
+    # T-020 review: this CC0 concrete barrier sat diagonally on the road next
+    # to the entrance puddle and, with pale mat_concrete, read as a bright
+    # white slab.  Dark weathered concrete + roadside position along the
+    # right shoulder keeps the barrier but removes the white-plate artifact.
     sc.cc0_prop("z11_barrier_a", "g3d_concrete_barrier",
-                (4.0, 0.0, 150.5), yaw=12.0,
-                mat_override="mat_concrete", surface="concrete")
+                (7.2, 0.0, 150.8), yaw=84.0,
+                mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z11_dumpster", "g3d_dumpster", (16.0, 0.0, 126.0),
                 yaw=180.0, surface="metal")
     sc.cc0_prop("z11_tyre_a", "ph_old_tyre", (52.0, 0.0, 140.0), yaw=90.0)
@@ -469,13 +473,13 @@ def build_z13(sc: Scene):
     sc.merge_model("z13", "bv3_trash_pile", (-34.0, 0.0, -96.0), yaw=30.0,
                    surface="dirt", prefix="trash")
     sc.cc0_prop("z13_pipes", "g3d_concrete_pipes", (70.0, 0.0, -124.0),
-                yaw=15.0, mat_override="mat_concrete", surface="concrete")
+                yaw=15.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z13_beam_a", "g3d_beam_stack", (-70.0, 0.0, -132.0),
                 yaw=15.0, surface="metal")
     sc.cc0_prop("z13_beam_b", "g3d_beam_stack", (96.0, 0.0, -116.0),
                 yaw=75.0, surface="metal")
     sc.cc0_prop("z13_barrier", "g3d_concrete_barrier", (-30.0, 0.0, -44.0),
-                yaw=85.0, mat_override="mat_concrete", surface="concrete")
+                yaw=85.0, mat_override="mat_concrete_barrier", surface="concrete")
     sc.cc0_prop("z13_tyre_a", "ph_old_tyre", (-40.0, 0.0, -92.0), yaw=90.0)
     sc.cc0_prop("z13_tyre_b", "ph_old_tyre", (-48.0, 0.0, -70.0), yaw=50.0)
     sc.cc0_prop("z13_barrel_a", "ph_barrel", (96.0, 0.0, -42.0), yaw=0.0)

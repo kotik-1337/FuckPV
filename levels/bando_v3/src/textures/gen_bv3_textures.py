@@ -333,6 +333,9 @@ def grass_dry(w: int, h: int, seed: int, p: dict):
     soil = tc.hexrgb(p.get("soil", C["dirt"]))
     soil_amt = int(p.get("soil_amt", 60))
     gentle = bool(p.get("gentle", False))
+    macro = int(p.get("macro", 0))
+    patch_soil = tc.hexrgb(p.get("patch_soil", "#4f4839"))
+    patch_dry = tc.hexrgb(p.get("patch_dry", "#7a7253"))
     k1 = 24 if gentle else 34
     k2 = 42 if gentle else 58
     k3 = 16 if gentle else 22
@@ -356,6 +359,17 @@ def grass_dry(w: int, h: int, seed: int, p: dict):
                 d2 = tc.fbm(x, y, w, h, 9, 2, seed, 1702)
                 if d2 > 190:
                     col = tc.mix(col, dusty, _clamp((d2 - 190) // 2))
+            if macro:
+                # large irregular dry-grass / bare-soil patches for steppe
+                # slopes (T-020 review: hills must read as terrain, not a
+                # flat yellow fill).  Soft thresholds keep edges organic.
+                m1 = tc.fbm(x, y, w, h, 4, 3, seed, 1707)
+                m2 = tc.fbm(x, y, w, h, 9, 2, seed, 1708)
+                mv = ((m1 - 124) * 2 + (m2 - 128)) * macro // 100
+                if mv > 0:
+                    col = tc.mix(col, patch_soil, _clamp(mv))
+                elif mv < 0:
+                    col = tc.mix(col, patch_dry, _clamp(-mv))
             s = tc.speckle(seed, 1704, x, y)
             if s > 247:
                 col = tc.mix(col, light, 80)
@@ -638,45 +652,63 @@ def wood_old(w: int, h: int, seed: int, p: dict):
 
 # -------------------------------------------------------------- fence boards
 def fence_wood(w: int, h: int, seed: int, p: dict):
-    base = tc.hexrgb(p.get("base", C["wood_fence"]))
-    grey = tc.hexrgb(p.get("grey", C["wood_grey"]))
-    dark = tc.hexrgb(p.get("dark", C["wood_dark"]))
-    paint_hex = p.get("paint", C["paint_green"])
-    paint = tc.hexrgb(paint_hex)
-    paint_amt = int(p.get("paint_amt", 190))
-    boards = 16
-    bw = w // boards
+    """Weathered dark grey-brown fence boards (T-020 review).
+
+    1024x512 spans 8 m x 6 m (32 boards of 0.25 m).  No bright white or
+    green paint patches: muted grey-brown longitudinal grain, subtle
+    per-board tone shifts, a few dull knots/cracks and faint lower-edge
+    damp moss.  Low contrast keeps the 8 m repeat invisible along the
+    perimeter; the fence UVs are continuous world-space.
+    """
+    base = tc.hexrgb(p.get("base", "#564d42"))
+    grey = tc.hexrgb(p.get("grey", "#625b50"))
+    dark = tc.hexrgb(p.get("dark", "#37312a"))
+    light = tc.hexrgb(p.get("light", "#6c6356"))
+    moss = tc.hexrgb(p.get("moss", "#4c4f45"))
+    boards = int(p.get("boards", 32))
+    bw = max(1, w // boards)
     buf = bytearray(w * h * 3)
     for y in range(h):
         for x in range(w):
             b = x // bw
             lx = x % bw
-            # board gap every board (2px dark)
+            # narrow dark gap between boards (wraps at the U seam)
             if lx < 2:
-                col = tc.scale(dark, 110)
+                col = tc.scale(dark, 196)
                 i = (y * w + x) * 3
                 buf[i], buf[i + 1], buf[i + 2] = col
                 continue
             tone = tc.cell_hash(seed, 2501, b, 0) & 0xFF
-            g = tc.fbm_aniso(x, y, w, h, 40, 2, 3, seed, 2502)
-            col = tc.mix(dark, base, _clamp((g + tone) // 2))
-            # weathered grey wash
-            gw = tc.fbm_aniso(x, y, w, h, 14, 2, 2, seed, 2503)
-            if gw > 176:
-                col = tc.mix(col, grey, _clamp((gw - 176) * 3))
-            # peeling soviet paint
-            pf = tc.fbm(x, y, w, h, 7, 3, seed, 2504)
-            if pf > paint_amt:
-                col = tc.mix(col, paint, _clamp((255 - pf) * 2))
-            elif pf > paint_amt - 18:
-                col = tc.mix(col, tc.hexrgb("#8b9187"), 120)
-            # grain lines / cracks
+            # fine vertical grain: fast across boards, slow along height
+            g1 = tc.fbm_aniso(x, y, w, h, 96, 2, 3, seed, 2502)
+            g2 = tc.fbm_aniso(x, y, w, h, 36, 1, 2, seed, 2506)
+            val = 108 + (tone - 128) // 5 + (g1 - 128) // 6 + (g2 - 128) // 9
+            col = tc.mix(dark, base, _clamp(val))
+            # gentle sun-bleached grey variation along the boards
+            gw = tc.fbm_aniso(x, y, w, h, 18, 1, 2, seed, 2503)
+            if gw > 150:
+                col = tc.mix(col, grey, _clamp((gw - 150) // 3))
+            # faint lighter grain streaks (very low contrast, not white)
+            if g1 > 188:
+                col = tc.mix(col, light, _clamp((g1 - 188) // 3))
+            # sparse dark cracks / old knots (irregular, muted)
             cr = tc.fbm_aniso(x, y, w, h, 64, 4, 2, seed, 2505)
-            if cr > 208:
-                col = tc.scale(col, 168)
-            # nail heads near top/bottom rails
-            if (y % 160) in (28, 29, 30, 31) and lx in (4, 5, bw - 6, bw - 5):
-                col = tc.scale(col, 120)
+            if cr > 224:
+                col = tc.scale(col, 202)
+            kn = tc.fbm(x, y, w, h, 11, 2, seed, 2504)
+            if kn > 243:
+                col = tc.mix(col, dark, 110)
+            # faint damp moss only near the bottom, desaturated
+            if y > h * 2 // 3:
+                ms = tc.fbm(x, y, w, h, 6, 2, seed, 2507)
+                if ms > 172:
+                    col = tc.mix(col, moss, 46)
+            # occasional dull nail heads at the rails
+            if (y % 256) in (58, 59, 60, 61) and lx in (5, 6, bw - 7, bw - 6):
+                col = tc.scale(col, 150)
+            # subtle edge shade on the board arris
+            if lx == 2 or lx == bw - 1:
+                col = tc.scale(col, 232)
             i = (y * w + x) * 3
             buf[i], buf[i + 1], buf[i + 2] = col
     return COLOR_RGB, bytes(buf)
@@ -1092,14 +1124,17 @@ SLOTS = [
                   "dusty": "#6e6b49", "soil_amt": 60},
           notes="Muted dry autumn grass (stationary grain, T-020)."),
     _slot("bv3_steppe", "grass_dry", 1024, 1024, 31151,
-          params={"base": "#6b644a", "light": "#817a59",
-                  "soil_amt": 42, "soil": "#5c5442",
-                  "gentle": True},
-          notes="Muted dry-grass/olive-brown steppe, 1024 px / 56 m tile (T-020)."),
+          params={"base": "#5c5640", "light": "#70694d",
+                  "dusty": "#56513c", "soil_amt": 70, "soil": "#4b4435",
+                  "patch_soil": "#443d2f", "patch_dry": "#7d7553",
+                  "macro": 130, "gentle": True},
+          notes="Muted dry-grass/olive-brown steppe with irregular dry/soil patches, 1024 px / 84 m tile (T-020 review)."),
     _slot("bv3_steppe_b", "grass_dry", 512, 512, 31161,
-          params={"base": "#78714f", "light": "#8c845b", "soil_amt": 60,
-                  "gentle": True},
-          notes="Muted steppe grass variant (T-020)."),
+          params={"base": "#625c44", "light": "#766f51",
+                  "dusty": "#5b5640", "soil_amt": 64,
+                  "patch_soil": "#4a4234", "patch_dry": "#827a58",
+                  "macro": 120, "gentle": True},
+          notes="Muted steppe grass variant (T-020 review)."),
     _slot("bv3_corr_rust", "corrugated", 512, 512, 31171,
           params={"base": "#6a645c", "alt": "#524d47",
                   "paint": "#6f5a4c", "rust": 164},
@@ -1137,12 +1172,14 @@ SLOTS = [
           notes="Sooted brick (chimney, ruins)."),
     _slot("bv3_wood_old", "wood_old", 256, 256, 31281,
           notes="Old boards / pallets."),
-    _slot("bv3_fence_wood", "fence_wood", 512, 512, 31291,
-          params={"paint": "#5f7a63", "paint_amt": 186},
-          notes="High wooden fence boards, peeling green paint."),
-    _slot("bv3_fence_wood_b", "fence_wood", 512, 512, 31301,
-          params={"paint": "#6f7a70", "paint_amt": 202},
-          notes="High wooden fence boards, weathered grey."),
+    _slot("bv3_fence_wood", "fence_wood", 1024, 512, 31291,
+          params={"base": "#564d42", "grey": "#625b50",
+                  "dark": "#37312a", "light": "#6c6356"},
+          notes="Weathered dark grey-brown fence boards, longitudinal grain, 8 m x 6 m (T-020 review)."),
+    _slot("bv3_fence_wood_b", "fence_wood", 1024, 512, 31301,
+          params={"base": "#5b5246", "grey": "#675f53",
+                  "dark": "#39332c", "light": "#71685b"},
+          notes="Weathered dark grey-brown fence boards, variant B (T-020 review)."),
     _slot("bv3_roof_bitumen", "roof_bitumen", 256, 256, 31311,
           notes="Bitumen roll roof."),
     _slot("bv3_roof_rust", "roof_rust", 512, 512, 31321,
