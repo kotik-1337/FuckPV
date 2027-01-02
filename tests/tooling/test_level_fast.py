@@ -260,11 +260,8 @@ def main() -> int:
     check(not errors, f"validate 0 errors (got {errors[:2]})")
     check(not any(i.get("code") == "V-09" for i in issues),
           "validate no V-09 collider overlap")
-    # V-42 >100k is an advisory warning (T-022 review allows up to ~110k with
-    # justification); only the hard >150k error must fail this gate.
-    check(not any(i.get("code") == "V-42" and i.get("severity") == "error"
-                  for i in issues),
-          "validate no V-42 hard triangle budget error")
+    check(not any(i.get("code") == "V-42" for i in issues),
+          "validate no V-42 triangle budget issue")
 
     if c_checker is not None and c_checker.is_file():
         rc = run_exe(c_checker, ["--check", str(committed)])
