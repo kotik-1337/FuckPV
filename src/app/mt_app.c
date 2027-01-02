@@ -26,6 +26,7 @@
 #include "camera/camera_profiles.h"
 
 #include "app_bf_bridge.h"
+#include "app_esc_bridge.h"
 #include "fc_sitl_ext.h" /* T-152: fc_on_respawn (private hook; all FC backends) */
 #include "app_hid_device.h"
 #include "app_levels.h"
@@ -168,7 +169,10 @@ typedef enum {
     SCEN_AUTOTEST_AXES,     /* длинный автотест: все оси, виражи, подъёмы/спуски */
     SCEN_AUTOTEST_ACRO,     /* длинный автотест: роллы, флипы, развороты, комбинации */
     SCEN_DRONE_CONTROL,     /* T-219: профиль управления — чтение/правка/apply/смена дрона */
-    SCEN_AUDIO_SETTINGS     /* T-255: настройки звука (подэкран «Звук», settings_audio.json) */
+    SCEN_AUDIO_SETTINGS,    /* T-255: настройки звука (подэкран «Звук», settings_audio.json) */
+    SCEN_ESC_CONFIG,        /* T-005: редактор ESC Bluejay — правка полей и сохранение */
+    SCEN_ESC_RESET,         /* T-005: редактор ESC Bluejay — сброс к дефолтам v0.21 */
+    SCEN_ESC_BRIDGE         /* T-005: редактор ESC Bluejay — запуск/остановка TCP-моста 4-way */
 } app_scenario;
 
 typedef enum { APP_INPUT_AUTO = 0, APP_INPUT_SYNTHETIC, APP_INPUT_KEYBOARD } app_input_mode;
@@ -226,6 +230,7 @@ typedef struct {
     int profile;
     int profile_cpu;
     int bf_bridge_port; /* T-102: TCP-порт моста Betaflight Configurator (0=эфемерный) */
+    int esc_bridge_port; /* T-005: TCP-порт моста 4-way ESC (0=эфемерный) */
     int snr_override_set;
     float snr_override_db;
     mt_app_window_mode window_mode;      /* T-117: независимо от пресетов рендера */
@@ -310,6 +315,10 @@ typedef struct {
     app_presets_list presets; /* T-206: пресеты дрона, найденные в presets/ */
     app_bf_bridge *bf_bridge; /* T-102: горячий TCP/MSP-мост Configurator */
     uint16_t bf_bridge_port;  /* T-102: фактический/последний порт моста */
+    esc_4way_engine esc_engine; /* T-005: 4 виртуальных ESC Bluejay v0.21 */
+    int esc_engine_ready;
+    app_esc_bridge *esc_bridge; /* T-005: TCP-мост 4-way (127.0.0.1:5762) */
+    uint16_t esc_bridge_port;
     int ui_ready;
     uint64_t app_tick;
     uint64_t ui_frames;
@@ -492,6 +501,8 @@ static int app_esc_apply_world(app_ctx *ctx, cp_world *w, const char *preset_pat
 #ifdef MT_FC_BACKEND_BETAFLIGHT
 static void app_drone_id_for_path(app_ctx *ctx, const char *preset_path, char *out, size_t cap);
 #endif
+static void app_esc_sync_engine(app_ctx *ctx);
+static void app_esc_sync_ui(app_ctx *ctx, uint8_t notice);
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
 static int app_audio_ui_sync(app_ctx *ctx, int force_save);
 /* T-212: сценарии удерживают AUX low окно после crash/respawn, чтобы
@@ -1714,9 +1725,9 @@ static const scen_key g_keys_camera[] = {
     SCEN_KEY_PAIR(36, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(44, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(48, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(56, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(60, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(68, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(72, MT_APP_KEY_RIGHT),
-    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(60, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(64, MT_APP_KEY_RIGHT),
+    SCEN_KEY_PAIR(68, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(72, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(76, MT_APP_KEY_RIGHT),    SCEN_KEY_PAIR(80, MT_APP_KEY_RIGHT),
     /* T-186: строки DRONE рисуются полностью (ui_settings_row_count=12), у
      * сфокусированной строки 10 видна подсказка — BACK #1 закрывает её,
      * BACK #2 выходит из настроек (таймлайн полёта не сдвигается). */
@@ -1744,30 +1755,30 @@ static const scen_key g_keys_vtx_snr[] = {
     SCEN_KEY_PAIR(34, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     /* row 11 */
-    SCEN_KEY_PAIR(56, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
-    SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
-    SCEN_KEY_PAIR(62, MT_APP_KEY_LEFT),     /* 42 -> 41 */
-    SCEN_KEY_PAIR(65, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
-    /* BACK #1 закрывает подсказку строки 11, BACK #2 сохраняет/выходит в MAIN. */
-    SCEN_KEY_PAIR(70, MT_APP_KEY_BACK),     SCEN_KEY_PAIR(74, MT_APP_KEY_BACK),
-    SCEN_KEY_PAIR(78, MT_APP_KEY_UP),       SCEN_KEY_PAIR(82, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(86, MT_APP_KEY_CONFIRM),  /* старт полёта */
-    SCEN_KEY_PAIR(110, MT_APP_KEY_PAUSE),   /* пауза */
-    SCEN_KEY_PAIR(116, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(119, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(122, MT_APP_KEY_CONFIRM), /* пауза -> настройки */
-    SCEN_KEY_PAIR(126, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(129, MT_APP_KEY_TAB_NEXT),
-    SCEN_KEY_PAIR(132, MT_APP_KEY_TAB_NEXT),
-    SCEN_KEY_PAIR(136, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(139, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(142, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(145, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(148, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(151, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(154, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(157, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(160, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(163, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(166, MT_APP_KEY_DOWN),    /* row 11 */
-    SCEN_KEY_PAIR(170, MT_APP_KEY_LEFT),    /* 42 -> 41 (live на паузе) */
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(55, MT_APP_KEY_DOWN), /* row 12 */
+    SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
+    SCEN_KEY_PAIR(62, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
+    SCEN_KEY_PAIR(65, MT_APP_KEY_LEFT),     /* 42 -> 41 */
+    SCEN_KEY_PAIR(68, MT_APP_KEY_RIGHT),    /* 41 -> 42 */
+    /* BACK #1 закрывает подсказку строки 12, BACK #2 сохраняет/выходит в MAIN. */
+    SCEN_KEY_PAIR(73, MT_APP_KEY_BACK),     SCEN_KEY_PAIR(77, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(81, MT_APP_KEY_UP),       SCEN_KEY_PAIR(85, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(89, MT_APP_KEY_CONFIRM),  /* старт полёта */
+    SCEN_KEY_PAIR(112, MT_APP_KEY_PAUSE),   /* пауза */
+    SCEN_KEY_PAIR(118, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(121, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(124, MT_APP_KEY_CONFIRM), /* пауза -> настройки */
+    SCEN_KEY_PAIR(128, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(131, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(134, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(138, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(141, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(144, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(147, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(150, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(153, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(156, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(159, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(162, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(165, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(168, MT_APP_KEY_DOWN),    SCEN_KEY_PAIR(171, MT_APP_KEY_DOWN), /* row 12 */
+    SCEN_KEY_PAIR(175, MT_APP_KEY_LEFT),    /* 42 -> 41 (live на паузе) */
     /* BACK #1 закрывает подсказку, #2 — настройки -> пауза, #3 — пауза -> полёт. */
-    SCEN_KEY_PAIR(176, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(180, MT_APP_KEY_BACK),
-    SCEN_KEY_PAIR(184, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(180, MT_APP_KEY_BACK),    SCEN_KEY_PAIR(184, MT_APP_KEY_BACK),
+    SCEN_KEY_PAIR(188, MT_APP_KEY_BACK)};
 #undef SCEN_KEY_PAIR
 
 /* T-186: сценарий «vtx-snr-reset» — строка 11 (40 -> 41), затем вкладка
@@ -1782,15 +1793,15 @@ static const scen_key g_keys_vtx_snr_reset[] = {
     SCEN_KEY_PAIR(34, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(37, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(40, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(43, MT_APP_KEY_DOWN),
     SCEN_KEY_PAIR(46, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(49, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     /* row 11 */
-    SCEN_KEY_PAIR(56, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
-    SCEN_KEY_PAIR(60, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(63, MT_APP_KEY_TAB_NEXT),
-    SCEN_KEY_PAIR(67, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(73, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN),
-    SCEN_KEY_PAIR(79, MT_APP_KEY_DOWN),     /* SYS row 5 reset */
-    SCEN_KEY_PAIR(83, MT_APP_KEY_CONFIRM),
-    SCEN_KEY_PAIR(90, MT_APP_KEY_BACK),     /* закрыть подсказку/сохранить */
-    SCEN_KEY_PAIR(94, MT_APP_KEY_BACK)};
+    SCEN_KEY_PAIR(52, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(55, MT_APP_KEY_DOWN), /* row 12 */
+    SCEN_KEY_PAIR(59, MT_APP_KEY_RIGHT),    /* 40 -> 41 */
+    SCEN_KEY_PAIR(63, MT_APP_KEY_TAB_NEXT), SCEN_KEY_PAIR(66, MT_APP_KEY_TAB_NEXT),
+    SCEN_KEY_PAIR(70, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(73, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(76, MT_APP_KEY_DOWN),     SCEN_KEY_PAIR(79, MT_APP_KEY_DOWN),
+    SCEN_KEY_PAIR(82, MT_APP_KEY_DOWN),     /* SYS row 5 reset */
+    SCEN_KEY_PAIR(86, MT_APP_KEY_CONFIRM),
+    SCEN_KEY_PAIR(93, MT_APP_KEY_BACK),     /* закрыть подсказку/сохранить */
+    SCEN_KEY_PAIR(97, MT_APP_KEY_BACK)};
 #undef SCEN_KEY_PAIR
 
 static const scen_key g_keys_loading[] = {{10, MT_APP_KEY_CONFIRM, 1},
@@ -1963,6 +1974,63 @@ static const scen_key g_keys_bf_bridge_bg[] = {
     {38, MT_APP_KEY_DOWN, 0},     {40, MT_APP_KEY_DOWN, 1},     {41, MT_APP_KEY_DOWN, 0},
     {43, MT_APP_KEY_DOWN, 1},     {44, MT_APP_KEY_DOWN, 0},     {46, MT_APP_KEY_CONFIRM, 1},
     {47, MT_APP_KEY_CONFIRM, 0},  {390, MT_APP_KEY_CONFIRM, 1}, {391, MT_APP_KEY_CONFIRM, 0}};
+
+/* T-005: редактор ESC Bluejay (строка 9 «ESC (Bluejay)» вкладки «Дрон/VTX»).
+ * Навигация: MAIN -> SETTINGS -> «Дрон/VTX» (3×TAB_NEXT) -> 9×DOWN -> CONFIRM
+ * (открывает редактор, фокус 0). esc-bridge: строка 1 (DOWN), CONFIRM — старт
+ * моста, CONFIRM на кадре 160 — остановка. esc-config: правка PWM 48→96 и
+ * startup_power_min 21→22, сохранение; esc-reset: сброс к дефолтам v0.21. */
+static const scen_key g_keys_esc_bridge[] = {
+    {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},   {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {15, MT_APP_KEY_TAB_NEXT, 1}, {16, MT_APP_KEY_TAB_NEXT, 0}, {18, MT_APP_KEY_TAB_NEXT, 1},
+    {19, MT_APP_KEY_TAB_NEXT, 0}, {22, MT_APP_KEY_DOWN, 1},     {23, MT_APP_KEY_DOWN, 0},
+    {25, MT_APP_KEY_DOWN, 1},     {26, MT_APP_KEY_DOWN, 0},     {28, MT_APP_KEY_DOWN, 1},
+    {29, MT_APP_KEY_DOWN, 0},     {31, MT_APP_KEY_DOWN, 1},     {32, MT_APP_KEY_DOWN, 0},
+    {34, MT_APP_KEY_DOWN, 1},     {35, MT_APP_KEY_DOWN, 0},     {37, MT_APP_KEY_DOWN, 1},
+    {38, MT_APP_KEY_DOWN, 0},     {40, MT_APP_KEY_DOWN, 1},     {41, MT_APP_KEY_DOWN, 0},
+    {43, MT_APP_KEY_DOWN, 1},     {44, MT_APP_KEY_DOWN, 0},     {46, MT_APP_KEY_DOWN, 1},
+    {47, MT_APP_KEY_DOWN, 0},     {49, MT_APP_KEY_CONFIRM, 1},  {50, MT_APP_KEY_CONFIRM, 0},
+    {53, MT_APP_KEY_DOWN, 1},     {54, MT_APP_KEY_DOWN, 0},     {56, MT_APP_KEY_CONFIRM, 1},
+    {57, MT_APP_KEY_CONFIRM, 0},  {160, MT_APP_KEY_CONFIRM, 1}, {161, MT_APP_KEY_CONFIRM, 0}};
+
+static const scen_key g_keys_esc_config[] = {
+    {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},   {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {15, MT_APP_KEY_TAB_NEXT, 1}, {16, MT_APP_KEY_TAB_NEXT, 0}, {18, MT_APP_KEY_TAB_NEXT, 1},
+    {19, MT_APP_KEY_TAB_NEXT, 0}, {22, MT_APP_KEY_DOWN, 1},     {23, MT_APP_KEY_DOWN, 0},
+    {25, MT_APP_KEY_DOWN, 1},     {26, MT_APP_KEY_DOWN, 0},     {28, MT_APP_KEY_DOWN, 1},
+    {29, MT_APP_KEY_DOWN, 0},     {31, MT_APP_KEY_DOWN, 1},     {32, MT_APP_KEY_DOWN, 0},
+    {34, MT_APP_KEY_DOWN, 1},     {35, MT_APP_KEY_DOWN, 0},     {37, MT_APP_KEY_DOWN, 1},
+    {38, MT_APP_KEY_DOWN, 0},     {40, MT_APP_KEY_DOWN, 1},     {41, MT_APP_KEY_DOWN, 0},
+    {43, MT_APP_KEY_DOWN, 1},     {44, MT_APP_KEY_DOWN, 0},     {46, MT_APP_KEY_DOWN, 1},
+    {47, MT_APP_KEY_DOWN, 0},     {49, MT_APP_KEY_CONFIRM, 1},  {50, MT_APP_KEY_CONFIRM, 0},
+    {53, MT_APP_KEY_DOWN, 1},     {54, MT_APP_KEY_DOWN, 0},     {56, MT_APP_KEY_DOWN, 1},
+    {57, MT_APP_KEY_DOWN, 0},     {59, MT_APP_KEY_DOWN, 1},     {60, MT_APP_KEY_DOWN, 0},
+    {62, MT_APP_KEY_DOWN, 1},     {63, MT_APP_KEY_DOWN, 0},     {65, MT_APP_KEY_RIGHT, 1},
+    {66, MT_APP_KEY_RIGHT, 0},    {68, MT_APP_KEY_DOWN, 1},     {69, MT_APP_KEY_DOWN, 0},
+    {71, MT_APP_KEY_RIGHT, 1},    {72, MT_APP_KEY_RIGHT, 0},    {74, MT_APP_KEY_UP, 1},
+    {75, MT_APP_KEY_UP, 0},       {77, MT_APP_KEY_UP, 1},       {78, MT_APP_KEY_UP, 0},
+    {80, MT_APP_KEY_UP, 1},       {81, MT_APP_KEY_UP, 0},       {83, MT_APP_KEY_CONFIRM, 1},
+    {84, MT_APP_KEY_CONFIRM, 0}};
+
+static const scen_key g_keys_esc_reset[] = {
+    {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
+    {8, MT_APP_KEY_CONFIRM, 0},   {12, MT_APP_KEY_TAB_NEXT, 1}, {13, MT_APP_KEY_TAB_NEXT, 0},
+    {15, MT_APP_KEY_TAB_NEXT, 1}, {16, MT_APP_KEY_TAB_NEXT, 0}, {18, MT_APP_KEY_TAB_NEXT, 1},
+    {19, MT_APP_KEY_TAB_NEXT, 0}, {22, MT_APP_KEY_DOWN, 1},     {23, MT_APP_KEY_DOWN, 0},
+    {25, MT_APP_KEY_DOWN, 1},     {26, MT_APP_KEY_DOWN, 0},     {28, MT_APP_KEY_DOWN, 1},
+    {29, MT_APP_KEY_DOWN, 0},     {31, MT_APP_KEY_DOWN, 1},     {32, MT_APP_KEY_DOWN, 0},
+    {34, MT_APP_KEY_DOWN, 1},     {35, MT_APP_KEY_DOWN, 0},     {37, MT_APP_KEY_DOWN, 1},
+    {38, MT_APP_KEY_DOWN, 0},     {40, MT_APP_KEY_DOWN, 1},     {41, MT_APP_KEY_DOWN, 0},
+    {43, MT_APP_KEY_DOWN, 1},     {44, MT_APP_KEY_DOWN, 0},     {46, MT_APP_KEY_DOWN, 1},
+    {47, MT_APP_KEY_DOWN, 0},     {49, MT_APP_KEY_CONFIRM, 1},  {50, MT_APP_KEY_CONFIRM, 0},
+    {53, MT_APP_KEY_DOWN, 1},     {54, MT_APP_KEY_DOWN, 0},     {56, MT_APP_KEY_DOWN, 1},
+    {57, MT_APP_KEY_DOWN, 0},     {59, MT_APP_KEY_DOWN, 1},     {60, MT_APP_KEY_DOWN, 0},
+    {62, MT_APP_KEY_DOWN, 1},     {63, MT_APP_KEY_DOWN, 0},     {65, MT_APP_KEY_RIGHT, 1},
+    {66, MT_APP_KEY_RIGHT, 0},    {68, MT_APP_KEY_UP, 1},       {69, MT_APP_KEY_UP, 0},
+    {71, MT_APP_KEY_CONFIRM, 1},  {72, MT_APP_KEY_CONFIRM, 0},  {74, MT_APP_KEY_CONFIRM, 1},
+    {75, MT_APP_KEY_CONFIRM, 0}};
 
 static const scen_key g_keys_bf_bridge_tabs[] = {
     {5, MT_APP_KEY_DOWN, 1},      {6, MT_APP_KEY_DOWN, 0},      {7, MT_APP_KEY_CONFIRM, 1},
@@ -2246,6 +2314,12 @@ static const char *scenario_name(app_scenario s) {
         return "drone-control";
     case SCEN_AUDIO_SETTINGS:
         return "audio-settings";
+    case SCEN_ESC_CONFIG:
+        return "esc-config";
+    case SCEN_ESC_RESET:
+        return "esc-reset";
+    case SCEN_ESC_BRIDGE:
+        return "esc-bridge";
     case SCEN_HUD_F3:
         return "hud-f3";
     case SCEN_VTX_SNR:
@@ -2346,6 +2420,12 @@ static int scenario_default_frames(app_scenario s) {
         return 210;
     case SCEN_AUDIO_SETTINGS:
         return 135;
+    case SCEN_ESC_CONFIG:
+        return 90;
+    case SCEN_ESC_RESET:
+        return 85;
+    case SCEN_ESC_BRIDGE:
+        return 180;
     case SCEN_HUD_F3:
         return 90;
     case SCEN_VTX_SNR:
@@ -3094,6 +3174,96 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
     return 0;
 }
 
+/* T-005: id активного дрона для настроек ESC (как в T-001), с fallback. */
+static void app_esc_drone_id(app_ctx *ctx, const char *preset_path, char *out, size_t cap) {
+    if (!out || cap == 0u)
+        return;
+    out[0] = '\0';
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    app_drone_id_for_path(ctx, preset_path, out, cap);
+#else
+    (void)ctx;
+    (void)preset_path;
+#endif
+    if (!out[0])
+        snprintf(out, cap, "%s", "drone_5_freestyle");
+}
+
+/* T-005: применить настройки ESC к движку 4-way (EEPROM/сигнатуры ESC). */
+static void app_esc_sync_engine(app_ctx *ctx) {
+    char drone_id[APP_ESC_DRONE_ID_MAX];
+    if (!ctx || !ctx->esc_engine_ready)
+        return;
+    app_esc_drone_id(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
+    (void)app_esc_settings_apply_to_engine(app_esc_settings_get(&ctx->settings.esc),
+                                           &ctx->esc_engine, drone_id);
+}
+
+/* T-005: синхронизация состояния моста 4-way и модели редактора ESC в ui_layer
+ * (приватный канал ui_ext.h, не входит в ui_state_hash). */
+static void app_esc_sync_ui(app_ctx *ctx, uint8_t notice) {
+    app_esc_bridge_info bi;
+    app_esc_settings_info si;
+    uint8_t err_code = UI_ESC_ERR_NONE;
+    uint16_t port;
+    uint32_t fields[APP_ESC_FIELD_COUNT];
+    uint8_t mel[APP_ESC_MELODY_SIZE];
+    uint8_t mlen = 0u;
+    char drone_id[APP_ESC_DRONE_ID_MAX];
+    int esc_index;
+    uint32_t i;
+    uint8_t saved;
+    if (!ctx || !ctx->ui)
+        return;
+    memset(&bi, 0, sizeof(bi));
+    if (ctx->esc_bridge)
+        app_esc_bridge_get_info(ctx->esc_bridge, &bi);
+    if (bi.available) {
+        if (bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_PORT_BUSY)
+            err_code = UI_ESC_ERR_PORT_BUSY;
+        else if (bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_START ||
+                 bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_TRANSPORT)
+            err_code = UI_ESC_ERR_GENERAL;
+        else if (bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_UNAVAILABLE)
+            err_code = UI_ESC_ERR_UNAVAILABLE;
+    }
+    if (bi.running && bi.bound_port != 0u)
+        ctx->esc_bridge_port = bi.bound_port;
+    port = bi.running ? bi.bound_port : bi.configured_port;
+    if (port == 0u)
+        port = (uint16_t)ctx->opt.esc_bridge_port;
+    if (port == 0u && ctx->esc_bridge_port != 0u)
+        port = ctx->esc_bridge_port;
+    ui_esc_bridge_set_state(ctx->ui, bi.available, bi.running, err_code, port, notice);
+    memset(fields, 0, sizeof(fields));
+    memset(&si, 0, sizeof(si));
+    app_esc_settings_info_get(&ctx->settings.esc, &si);
+    app_esc_drone_id(ctx, ctx->preset_path_storage, drone_id, sizeof(drone_id));
+    esc_index = (int)ui_esc_selected_motor(ctx->ui);
+    if (esc_index > 0)
+        esc_index--;
+    if (esc_index < 0 || esc_index > 3)
+        esc_index = 0;
+    for (i = 0u; i < (uint32_t)APP_ESC_FIELD_COUNT; i++) {
+        uint32_t v = 0u;
+        if ((app_esc_field)i == APP_ESC_FIELD_STARTUP_MELODY)
+            continue;
+        if (app_esc_settings_get_field(&ctx->settings.esc.settings, drone_id, esc_index,
+                                       (app_esc_field)i, &v))
+            fields[i] = v;
+    }
+    mel[0] = 0u;
+    (void)app_esc_settings_get_melody(&ctx->settings.esc.settings, drone_id, esc_index, mel,
+                                      sizeof(mel), &mlen);
+    fields[APP_ESC_FIELD_STARTUP_MELODY] = mlen > 0u ? 1u : 0u;
+    saved = (uint8_t)((si.loaded && !si.dirty && !si.corrupt) || (si.saves > 0u && !si.dirty));
+    ui_esc_settings_set_state(ctx->ui, (uint8_t)(si.dirty ? 1 : 0),
+                              (uint8_t)(si.corrupt ? 1 : 0), saved,
+                              (uint8_t)(si.loaded ? 1 : 0), (uint8_t)(si.active ? 1 : 0),
+                              (uint8_t)(si.disabled ? 1 : 0), si.saves, fields, mlen,
+                              mlen > 0u ? 1u : 0u);
+}
+
 /* T-001-esc_simulation_bluejay: применить settings_esc.json к 4 ESC мира.
  * Только в детерминированной точке между тиками (create/reset/preset/respawn);
  * без загруженного/сохранённого файла поведение по умолчанию не меняется. */
@@ -3103,14 +3273,10 @@ static int app_esc_apply_world(app_ctx *ctx, cp_world *w, const char *preset_pat
     const char *src;
     if (!ctx || !w)
         return -1;
+    app_esc_sync_engine(ctx);
     if (!app_esc_settings_is_active(&ctx->settings.esc))
         return 0;
-    drone_id[0] = '\0';
-#ifdef MT_FC_BACKEND_BETAFLIGHT
-    app_drone_id_for_path(ctx, preset_path, drone_id, sizeof(drone_id));
-#endif
-    if (!drone_id[0])
-        snprintf(drone_id, sizeof(drone_id), "%s", "drone_5_freestyle");
+    app_esc_drone_id(ctx, preset_path, drone_id, sizeof(drone_id));
     src = app_esc_settings_source_name(&ctx->settings.esc);
     if (app_esc_settings_apply_to_world(&ctx->settings.esc.settings, w, drone_id) != 0) {
         printf("mt_app: ESC_SETTINGS_APPLY target=world drone=%s ok=0 source=%s\n", drone_id,
@@ -5711,6 +5877,142 @@ static void app_bf_bridge_toggle(app_ctx *ctx) {
     app_bf_bridge_sync_ui(ctx, notice);
 }
 
+/* T-005: переключение TCP-моста 4-way ESC (строка 1 редактора ESC). */
+static void app_esc_bridge_toggle(app_ctx *ctx) {
+    app_esc_bridge_info bi;
+    uint8_t notice = (uint8_t)UI_ESC_NOTICE_NONE;
+    if (!ctx || !ctx->esc_bridge || !ctx->esc_engine_ready)
+        return;
+    memset(&bi, 0, sizeof(bi));
+    app_esc_bridge_get_info(ctx->esc_bridge, &bi);
+    if (!bi.available) {
+        uint16_t dummy = 0u;
+        (void)app_esc_bridge_start(ctx->esc_bridge, &ctx->esc_engine, &dummy);
+        app_esc_bridge_get_info(ctx->esc_bridge, &bi);
+        printf("mt_app: ESC_BRIDGE_ERROR reason=unavailable detail=%s\n", bi.detail);
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_ERR_UNAVAILABLE);
+        return;
+    }
+    if (app_esc_bridge_is_running(ctx->esc_bridge)) {
+        const uint16_t old_port = ctx->esc_bridge_port;
+        const uint8_t had_client = bi.client_connected;
+        (void)app_esc_bridge_stop(ctx->esc_bridge);
+        if (had_client)
+            printf("mt_app: ESC_BRIDGE_CLIENT connected=0 reason=stop\n");
+        printf("mt_app: ESC_BRIDGE_STOP port=%u\n", (unsigned)old_port);
+        notice = (uint8_t)UI_ESC_NOTICE_STOPPED;
+    } else {
+        uint16_t port = 0u;
+        int rc;
+        app_esc_sync_engine(ctx);
+        rc = app_esc_bridge_start(ctx->esc_bridge, &ctx->esc_engine, &port);
+        app_esc_bridge_get_info(ctx->esc_bridge, &bi);
+        if (rc == 0) {
+            ctx->esc_bridge_port = port;
+            printf("mt_app: ESC_BRIDGE_START host=127.0.0.1 port=%u\n", (unsigned)port);
+            notice = (uint8_t)UI_ESC_NOTICE_STARTED;
+        } else {
+            printf("mt_app: ESC_BRIDGE_ERROR reason=%s detail=%s\n",
+                   app_esc_bridge_error_name((app_esc_bridge_err)bi.error), bi.detail);
+            if (bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_PORT_BUSY)
+                notice = (uint8_t)UI_ESC_NOTICE_ERR_BUSY;
+            else if (bi.error == (uint8_t)APP_ESC_BRIDGE_ERR_UNAVAILABLE)
+                notice = (uint8_t)UI_ESC_NOTICE_ERR_UNAVAILABLE;
+            else
+                notice = (uint8_t)UI_ESC_NOTICE_ERR_START;
+        }
+    }
+    app_esc_sync_ui(ctx, notice);
+}
+
+/* T-005: применить правку поля редактора ESC к defaults, движку и миру
+ * (экран настроек — меню, между тиками; в полёте мир не трогаем). */
+static void app_esc_apply_world_after_edit(app_ctx *ctx) {
+    app_esc_sync_engine(ctx);
+    if (ctx->sim.world && !ctx->flight_active)
+        (void)app_esc_apply_world(ctx, ctx->sim.world, ctx->preset_path_storage);
+    app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+}
+
+static void app_esc_edit_field(app_ctx *ctx, app_esc_field field, uint32_t value) {
+    int rc;
+    if (!ctx)
+        return;
+    rc = app_esc_settings_set_field(&ctx->settings.esc, APP_ESC_SCOPE_DEFAULTS, NULL, 0, field,
+                                    value);
+    printf("mt_app: ESC_EDIT field=%u value=%u changed=%d\n", (unsigned)field, (unsigned)value,
+           rc);
+    if (rc > 0)
+        app_esc_apply_world_after_edit(ctx);
+    else
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+}
+
+static void app_esc_edit_melody(app_ctx *ctx, int on) {
+    esc_bluejay_settings def;
+    uint8_t mel[APP_ESC_MELODY_SIZE];
+    size_t len = 0u;
+    int rc;
+    if (!ctx)
+        return;
+    esc_bluejay_settings_defaults(&def);
+    memset(mel, 0xFF, sizeof(mel));
+    if (on) {
+        while (len < sizeof(def.startup_melody) && def.startup_melody[len] != 0xFFu)
+            len++;
+        if (len > sizeof(mel))
+            len = sizeof(mel);
+        memcpy(mel, def.startup_melody, len);
+    }
+    rc = app_esc_settings_set_melody(&ctx->settings.esc, APP_ESC_SCOPE_DEFAULTS, NULL, 0, mel, len);
+    printf("mt_app: ESC_EDIT field=melody value=%u len=%u changed=%d\n", (unsigned)(on ? 1 : 0),
+           (unsigned)len, rc);
+    if (rc > 0)
+        app_esc_apply_world_after_edit(ctx);
+    else
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+}
+
+/* T-005: сохранение settings_esc.json из редактора ESC. */
+static void app_esc_save_from_ui(app_ctx *ctx) {
+    char eerr[160];
+    app_esc_settings_info si;
+    int rc;
+    if (!ctx)
+        return;
+    eerr[0] = '\0';
+    rc = app_esc_settings_save(&ctx->settings.esc, eerr, sizeof(eerr));
+    app_esc_settings_info_get(&ctx->settings.esc, &si);
+    printf("mt_app: ESC_SETTINGS_SAVED path=%s ok=%d skipped=%d saves=%u dirty=%d corrupt=%d\n",
+           si.path[0] ? si.path : "-", rc == 0 ? 1 : 0, si.disabled ? 1 : 0, (unsigned)si.saves,
+           si.dirty, si.corrupt);
+    if (rc != 0) {
+        printf("mt_app: ESC_SETTINGS_SAVE_ERR err=%s\n", eerr[0] ? eerr : "write error");
+        err_msg("MT-E-IO-WRITE", "ESC settings save failed: %s", eerr[0] ? eerr : "write error");
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_SAVE_ERR);
+        return;
+    }
+    app_esc_apply_world_after_edit(ctx);
+    if (!si.disabled)
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_SAVED);
+    else
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+}
+
+/* T-005: сброс к дефолтам Bluejay v0.21 из редактора ESC. */
+static void app_esc_reset_from_ui(app_ctx *ctx) {
+    int changed;
+    app_esc_settings_info si;
+    if (!ctx)
+        return;
+    changed = app_esc_settings_reset_to_defaults(&ctx->settings.esc);
+    app_esc_settings_info_get(&ctx->settings.esc, &si);
+    printf("mt_app: ESC_SETTINGS_RESET changed=%d dirty=%d active=%d\n", changed, si.dirty,
+           si.active);
+    app_esc_apply_world_after_edit(ctx);
+    app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_RESET);
+}
+
 static void app_cal_auto_abort(app_ctx *ctx, uint8_t notice, const char *reason) {
     if (!ctx || !ctx->cal_auto_active)
         return;
@@ -5775,6 +6077,32 @@ static void app_poll_ui_events(app_ctx *ctx) {
                 } else if (ea == UI_AUDIO_EVT_CLOSE) {
                     (void)app_audio_ui_sync(ctx, 1);
                     printf("mt_app: AUDIO_CLOSE saved=%u\n", (unsigned)ctx->settings.audio.saves);
+                }
+            }
+            /* T-005: редактор ESC Bluejay (строка 9 «ESC (Bluejay)») и мост 4-way. */
+            if (evs[i].type == UI_EVT_VALUE_CHANGED) {
+                uint32_t ea = evs[i].a;
+                if (ea == 0x1309u) {
+                    printf("mt_app: ESC_EDITOR_ROW9\n");
+                } else if (ea == UI_ESC_EVT_OPEN) {
+                    printf("mt_app: ESC_EDITOR_OPEN\n");
+                    app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+                } else if (ea == UI_ESC_EVT_CLOSE) {
+                    printf("mt_app: ESC_EDITOR_CLOSE dirty=%u\n", (unsigned)(evs[i].b & 1u));
+                } else if (ea == UI_ESC_EVT_MOTOR) {
+                    printf("mt_app: ESC_MOTOR motor=%u\n", (unsigned)evs[i].b);
+                    app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_NONE);
+                } else if (ea >= UI_ESC_EVT_FIELD_BASE &&
+                           ea < UI_ESC_EVT_FIELD_BASE + (uint32_t)APP_ESC_FIELD_COUNT) {
+                    app_esc_edit_field(ctx, (app_esc_field)(ea - UI_ESC_EVT_FIELD_BASE), evs[i].b);
+                } else if (ea == UI_ESC_EVT_MELODY) {
+                    app_esc_edit_melody(ctx, evs[i].b ? 1 : 0);
+                } else if (ea == UI_ESC_EVT_SAVE) {
+                    app_esc_save_from_ui(ctx);
+                } else if (ea == UI_ESC_EVT_RESET) {
+                    app_esc_reset_from_ui(ctx);
+                } else if (ea == UI_ESC_EVT_BRIDGE_TOGGLE) {
+                    app_esc_bridge_toggle(ctx);
                 }
             }
             /* T-102: кнопка «Подключить/Отключить» на вкладке «Дрон/VTX». */
@@ -6263,6 +6591,26 @@ static void app_bf_bridge_poll(app_ctx *ctx) {
     }
 }
 
+/* T-005: обслуживание TCP-моста 4-way ESC каждый кадр (вне 8-кГц тика).
+ * Трафик/состояние моста не входят в ui_state_hash/fc_state_hash/cp_state_hash. */
+static void app_esc_bridge_poll(app_ctx *ctx) {
+    app_esc_bridge_info bi;
+    int ev;
+    if (!ctx || !ctx->esc_bridge || !app_esc_bridge_is_running(ctx->esc_bridge))
+        return;
+    ev = app_esc_bridge_service(ctx->esc_bridge);
+    if (ev & APP_ESC_BRIDGE_EV_CONNECTED)
+        printf("mt_app: ESC_BRIDGE_CLIENT connected=1 port=%u\n", (unsigned)ctx->esc_bridge_port);
+    if (ev & APP_ESC_BRIDGE_EV_DISCONNECTED)
+        printf("mt_app: ESC_BRIDGE_CLIENT connected=0\n");
+    if (ev & APP_ESC_BRIDGE_EV_ERROR) {
+        app_esc_bridge_get_info(ctx->esc_bridge, &bi);
+        printf("mt_app: ESC_BRIDGE_ERROR reason=%s detail=%s\n",
+               app_esc_bridge_error_name((app_esc_bridge_err)bi.error), bi.detail);
+        app_esc_sync_ui(ctx, (uint8_t)UI_ESC_NOTICE_ERR_START);
+    }
+}
+
 /* T-147: фоновая обработка моста и FC, когда тик симуляции не идёт
  * (окно неактивно/свёрнуто/пауза): транспорт + MSP/CLI без fc_step(). */
 static void app_bg_service(app_ctx *ctx, int rounds) {
@@ -6717,6 +7065,18 @@ static void app_apply_scenario_keys(app_ctx *ctx, int frame_no) {
         keys = g_keys_audio_settings;
         n = sizeof(g_keys_audio_settings) / sizeof(g_keys_audio_settings[0]);
         break;
+    case SCEN_ESC_CONFIG:
+        keys = g_keys_esc_config;
+        n = sizeof(g_keys_esc_config) / sizeof(g_keys_esc_config[0]);
+        break;
+    case SCEN_ESC_RESET:
+        keys = g_keys_esc_reset;
+        n = sizeof(g_keys_esc_reset) / sizeof(g_keys_esc_reset[0]);
+        break;
+    case SCEN_ESC_BRIDGE:
+        keys = g_keys_esc_bridge;
+        n = sizeof(g_keys_esc_bridge) / sizeof(g_keys_esc_bridge[0]);
+        break;
     case SCEN_HUD_F3:
         keys = g_keys_hud_f3;
         n = sizeof(g_keys_hud_f3) / sizeof(g_keys_hud_f3[0]);
@@ -6896,6 +7256,7 @@ static int app_process_frame(app_ctx *ctx, int frame_no, int width, int height, 
         app_bg_service(ctx, 4);
         app_bf_service_ui_msp(ctx);
     }
+    app_esc_bridge_poll(ctx); /* T-005: TCP-мост 4-way ESC вне 8-кГц тика */
     app_bf_poll_info(ctx);
     if (g_cpu_prof.enabled) {
         pt = mt_app_now_ns();
@@ -6998,7 +7359,7 @@ static void usage(FILE *out) {
             "              [--visibility-presharp-strength <0..2>]\n"
             "              [--osd-readable] [--throttle-us N] [--demo-sticks]\n"
             "              [--profile] [--profile-cpu]\n"
-            "              [--bf-bridge-port <0..65535>]\n"
+            "              [--bf-bridge-port <0..65535>] [--esc-bridge-port <0..65535>]\n"
             "              [--flight-log[=<dir>] | --no-flight-log]\n"
             "              [--flight-log-rate <Hz>] [--flight-log-max-rows <N>]\n"
             "              [--blackbox | --no-blackbox] [--blackbox-out <file.bbl>] [--help|--version]\n"
@@ -7010,6 +7371,8 @@ static void usage(FILE *out) {
             "  --demo-sticks: явные демо-стики roll/pitch/yaw в проверочных сценариях\n"
             "  --bf-bridge-port: TCP-порт горячего моста Betaflight Configurator\n"
             "         (по умолчанию 5761; 0 — эфемерный; только betaflight-сборка)\n"
+            "  --esc-bridge-port: TCP-порт моста 4-way ESC Bluejay (127.0.0.1:5762;\n"
+            "         0 — эфемерный; запуск/остановка — «Дрон/VTX» → строка 9 → «ESC (Bluejay)»)\n"
             "  --data-dir: каталог с levels/, presets/, assets/ui/ (по умолчанию рядом с mt_app)\n"
             "  --settings: settings_ui.json (по умолчанию рядом с mt_app)\n"
             "  --esc-settings: settings_esc.json (по умолчанию рядом с settings_ui.json)\n"
@@ -7191,6 +7554,12 @@ static int parse_scenario(const char *s, app_scenario *out) {
         *out = SCEN_DRONE_CONTROL;
     else if (strcmp(s, "audio-settings") == 0 || strcmp(s, "audio_settings") == 0)
         *out = SCEN_AUDIO_SETTINGS;
+    else if (strcmp(s, "esc-config") == 0 || strcmp(s, "esc_config") == 0)
+        *out = SCEN_ESC_CONFIG;
+    else if (strcmp(s, "esc-reset") == 0 || strcmp(s, "esc_reset") == 0)
+        *out = SCEN_ESC_RESET;
+    else if (strcmp(s, "esc-bridge") == 0 || strcmp(s, "esc_bridge") == 0)
+        *out = SCEN_ESC_BRIDGE;
     else if (strcmp(s, "hud-f3") == 0 || strcmp(s, "hud_f3") == 0)
         *out = SCEN_HUD_F3;
     else if (strcmp(s, "vtx-snr") == 0 || strcmp(s, "vtx_snr") == 0)
@@ -7584,6 +7953,7 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
                           double fps, double ms, int vsync_eff) {
     int hid_connected = 0;
     app_bf_bridge_info bfi;
+    app_esc_bridge_info ebi;
     as_stats ast;
     memset(&ast, 0, sizeof(ast));
     ast.struct_size = (uint32_t)sizeof(ast);
@@ -7592,6 +7962,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
     memset(&bfi, 0, sizeof(bfi));
     if (ctx->bf_bridge)
         app_bf_bridge_get_info(ctx->bf_bridge, &bfi);
+    memset(&ebi, 0, sizeof(ebi));
+    if (ctx->esc_bridge)
+        app_esc_bridge_get_info(ctx->esc_bridge, &ebi);
     int gfx_rw = 1280, gfx_rh = 720;
     (void)ui_gfx_resolution_get(ctx->settings.gfx.resolution_idx, &gfx_rw, &gfx_rh);
     if (ctx->hid_ready) {
@@ -7694,6 +8067,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "bf_rates=%s "
         "bf_bridge=%s bf_bridge_port=%u bf_bridge_starts=%u bf_bridge_stops=%u "
         "bf_bridge_errors=%u bf_bridge_clients=%u "
+        "esc_bridge=%s esc_bridge_port=%u esc_bridge_starts=%u esc_bridge_stops=%u "
+        "esc_bridge_errors=%u esc_bridge_clients=%u esc_bridge_passthroughs=%u "
+        "esc_bridge_frames4way=%u "
         "audio_loaded=%d audio_corrupt=%d audio_enabled=%u audio_master=%u audio_motors=%u "
         "audio_props=%u audio_wind=%u audio_beeps=%u audio_profile=%u audio_quality=%u "
         "audio_oversampling=%u audio_os_factor=%u audio_mute=%u audio_saves=%u "
@@ -7762,6 +8138,12 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)(bfi.running ? bfi.bound_port
                                : (ctx->bf_bridge_port ? ctx->bf_bridge_port : bfi.configured_port)),
         (unsigned)bfi.starts, (unsigned)bfi.stops, (unsigned)bfi.errors, (unsigned)bfi.clients,
+        app_esc_bridge_state_name((app_esc_bridge_state)ebi.state),
+        (unsigned)(ebi.running ? ebi.bound_port
+                               : (ctx->esc_bridge_port ? ctx->esc_bridge_port
+                                                       : ebi.configured_port)),
+        (unsigned)ebi.starts, (unsigned)ebi.stops, (unsigned)ebi.errors, (unsigned)ebi.clients,
+        (unsigned)ebi.passthroughs, (unsigned)ebi.frames_4way,
         ctx->settings.audio.loaded, ctx->settings.audio.corrupt,
         (unsigned)ctx->settings.audio.s.enabled, (unsigned)ctx->settings.audio.s.master,
         (unsigned)ctx->settings.audio.s.motors, (unsigned)ctx->settings.audio.s.props,
@@ -7823,6 +8205,7 @@ int main(int argc, char **argv) {
     o->window_mode = MT_APP_WINDOW_WINDOW;
     o->internal_scale_pct = 100;
     o->bf_bridge_port = (int)APP_BF_BRIDGE_DEFAULT_PORT;
+    o->esc_bridge_port = (int)APP_ESC_BRIDGE_DEFAULT_PORT;
     o->visibility_mode = APP_VIS_OFF;
     o->visibility_strength = 0.0;
     o->visibility_contrast_strength = (double)RR__VIS_DEFAULT_CONTRAST;
@@ -7994,6 +8377,11 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--bf-bridge-port") == 0 && i + 1 < argc) {
             if (!parse_int_arg(argv[++i], 0, 65535, &o->bf_bridge_port)) {
                 err_msg("MT-E-ARG", "--bf-bridge-port expects 0..65535");
+                return 1;
+            }
+        } else if (strcmp(a, "--esc-bridge-port") == 0 && i + 1 < argc) {
+            if (!parse_int_arg(argv[++i], 0, 65535, &o->esc_bridge_port)) {
+                err_msg("MT-E-ARG", "--esc-bridge-port expects 0..65535");
                 return 1;
             }
         } else if (strcmp(a, "--snr") == 0 && i + 1 < argc) {
@@ -8220,6 +8608,19 @@ int main(int argc, char **argv) {
     }
     ctx.bf_bridge_port = (uint16_t)o->bf_bridge_port;
     app_bf_bridge_sync_ui(&ctx, (uint8_t)UI_BF_NOTICE_NONE);
+    /* T-005 (esc_simulation_bluejay): движок 4 виртуальных ESC Bluejay v0.21
+     * и TCP-мост 4-way (127.0.0.1:5762; WASM — available=0). */
+    esc_engine_init(&ctx.esc_engine, NULL, ESC_BLUEJAY_ESC_COUNT);
+    ctx.esc_engine_ready = 1;
+    app_esc_sync_engine(&ctx);
+    ctx.esc_bridge = app_esc_bridge_create((uint16_t)o->esc_bridge_port);
+    if (!ctx.esc_bridge) {
+        err_msg("MT-E-INTERNAL", "app_esc_bridge_create failed");
+        rc = 4;
+        goto done;
+    }
+    ctx.esc_bridge_port = (uint16_t)o->esc_bridge_port;
+    app_esc_sync_ui(&ctx, (uint8_t)UI_ESC_NOTICE_NONE);
     rc = app_hid_setup(&ctx, o->headless ? 0 : 1);
     if (rc != 0)
         goto done;
@@ -8259,6 +8660,7 @@ int main(int argc, char **argv) {
                     app_service_rc(&ctx);
                     app_bg_service(&ctx, 8);
                     app_bf_service_ui_msp(&ctx);
+                    app_esc_bridge_poll(&ctx);
                     app_audio_output_update_state(&ctx.audio_out, app_menu_active(&ctx),
                                                   ctx.focus_lost, 1, ctx.flight_active);
                     mt_app_sleep_ms(10u);
@@ -8280,7 +8682,8 @@ int main(int argc, char **argv) {
                 executed++;
                 /* T-102: при активном TCP-мосте Configurator headless-цикл
                  * идёт в реальном темпе 60 Гц (клиент успевает подключиться). */
-                if (ctx.bf_bridge && app_bf_bridge_is_running(ctx.bf_bridge))
+                if ((ctx.bf_bridge && app_bf_bridge_is_running(ctx.bf_bridge)) ||
+                    (ctx.esc_bridge && app_esc_bridge_is_running(ctx.esc_bridge)))
                     mt_app_sleep_ms(16u);
                 if (ctx.quit_requested)
                     break;
@@ -8536,6 +8939,7 @@ int main(int argc, char **argv) {
                 app_service_rc(&ctx);
                 app_bg_service(&ctx, 8);
                 app_bf_service_ui_msp(&ctx);
+                app_esc_bridge_poll(&ctx);
                 app_audio_output_update_state(&ctx.audio_out, app_menu_active(&ctx),
                                               ctx.focus_lost, 1, ctx.flight_active);
                 mt_app_sleep_ms(10u);
@@ -8668,6 +9072,11 @@ done:
         mt_app_sdl_shutdown();
     if (ctx.bf_bridge)
         app_bf_bridge_destroy(ctx.bf_bridge);
+    if (ctx.esc_bridge) {
+        if (app_esc_bridge_is_running(ctx.esc_bridge))
+            printf("mt_app: ESC_BRIDGE_STOP port=%u\n", (unsigned)ctx.esc_bridge_port);
+        app_esc_bridge_destroy(ctx.esc_bridge);
+    }
     /* T-255: сохранение настроек звука на остановке (если есть несохранённые правки). */
     if (ctx.ui && ctx.ui_ready) {
         (void)app_audio_ui_sync(&ctx, 0);
