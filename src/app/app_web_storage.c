@@ -104,6 +104,7 @@ void app_web_storage_init(app_web_storage_state *st) {
     (void)ui_settings_defaults(&st->ui);
     ui_gfx_defaults(&st->gfx);
     ui_audio_defaults(&st->audio);
+    app_esc_settings_defaults(&st->esc);
     hid__default_profile(&st->hid);
     st->a11y_flicker_reduce = 1u;
     st->a11y_flashes = 1u;
@@ -221,6 +222,34 @@ int app_web_storage_audio_from_json(const char *json, size_t len, ui_audio_setti
     memcpy(buf, json, len);
     buf[len] = '\0';
     rc = app_audio_parse_json(buf, out, err, err_cap);
+    free(buf);
+    return rc;
+}
+
+/* T-001: fuckpv.esc.v1 — идентичен settings_esc.json v1 (тот же build/parse). */
+int app_web_storage_esc_to_json(const app_esc_settings *s, char *out, size_t cap,
+                                size_t *out_len) {
+    if (!s || !out || cap == 0u)
+        return -1;
+    return app_esc_settings_build_json(s, out, cap, out_len);
+}
+
+int app_web_storage_esc_from_json(const char *json, size_t len, app_esc_settings *out,
+                                  char *err, size_t err_cap) {
+    char *buf;
+    int rc;
+    if (!json || !out || len == 0u) {
+        set_err(err, err_cap, "esc: empty input");
+        return -1;
+    }
+    buf = (char *)malloc(len + 1u);
+    if (!buf) {
+        set_err(err, err_cap, "esc: out of memory");
+        return -1;
+    }
+    memcpy(buf, json, len);
+    buf[len] = '\0';
+    rc = app_esc_settings_parse_json(buf, out, NULL, 0u, err, err_cap);
     free(buf);
     return rc;
 }
@@ -472,6 +501,25 @@ int app_web_storage_load(app_web_storage_state *st, const app_web_storage_io *io
                 snprintf(st->warn, sizeof(st->warn), "%s", aerr);
         }
     }
+    /* T-001: fuckpv.esc.v1 — тот же JSON/валидация, что settings_esc.json v1. */
+    n = load_one(io, APP_WEB_STORAGE_KEY_ESC, buf, 32768u, err, err_cap);
+    if (n < 0) {
+        st->errors++;
+    } else if (n > 0) {
+        app_esc_settings es;
+        char eerr[128];
+        app_esc_settings_defaults(&es);
+        if (app_web_storage_esc_from_json(buf, (size_t)n, &es, eerr, sizeof(eerr)) == 0) {
+            st->esc = es;
+            st->have_esc = 1u;
+            ok++;
+        } else {
+            st->corrupt_esc = 1u;
+            st->errors++;
+            if (st->warn[0] == '\0')
+                snprintf(st->warn, sizeof(st->warn), "%s", eerr);
+        }
+    }
     free(buf);
     st->loads++;
     return ok;
@@ -719,6 +767,21 @@ int app_web_storage_save(app_web_storage_state *st, const app_web_storage_io *io
         st->have_audio = 1u;
     } else {
         set_err(err, err_cap, "storage: audio write failed");
+        st->errors++;
+        rc = -1;
+    }
+    /* T-001: fuckpv.esc.v1 — повреждённый ключ не перезаписывается. */
+    if (st->corrupt_esc) {
+        /* skip: preserve corrupt esc */
+    } else if (app_web_storage_esc_to_json(&st->esc, buf, 65536u, &len) != 0) {
+        set_err(err, err_cap, "storage: esc serialize failed");
+        st->errors++;
+        rc = -1;
+    } else if (io->set(io->user, APP_WEB_STORAGE_KEY_ESC, buf, len) == 0) {
+        st->saves++;
+        st->have_esc = 1u;
+    } else {
+        set_err(err, err_cap, "storage: esc write failed");
         st->errors++;
         rc = -1;
     }

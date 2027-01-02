@@ -729,6 +729,8 @@ if(NOT EMSCRIPTEN)
     src/app/app_graphics.c
     src/app/app_audio.c
     src/app/app_audio_output.c
+    src/app/app_esc_settings.c
+    src/app/esc_4way_engine.c
     src/app/app_settings.c
     src/app/app_hid_device.c
     src/app/app_ui_assets.c
@@ -800,6 +802,8 @@ add_library(mt_web_core STATIC
   src/app/app_web_storage.c
   src/app/app_graphics.c
   src/app/app_audio.c
+  src/app/app_esc_settings.c
+  src/app/esc_4way_engine.c
   src/app/app_ui_assets.c
   src/app/app_level_colliders.c
   src/app/mt_preset.c
@@ -1533,10 +1537,13 @@ if(MT_BUILD_TESTS)
     tests/unit/test_app_calibration.c
     src/app/app_settings.c
     src/app/app_graphics.c
-    src/app/app_audio.c)
+    src/app/app_audio.c
+    src/app/app_esc_settings.c
+    src/app/esc_4way_engine.c)
   target_include_directories(test_app_calibration PRIVATE src/app src/ui src/platform/hid
-    src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
-  target_link_libraries(test_app_calibration PRIVATE ui_layer core_math platform_hid)
+    src/core/physics src/fc_sitl/bf_host "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_libraries(test_app_calibration PRIVATE ui_layer core_math platform_hid
+    core_physics core_powertrain core_body)
   set_target_properties(test_app_calibration PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
   if(MT_WERROR)
@@ -2101,7 +2108,7 @@ if(MT_BUILD_TESTS)
   # T-231: storage-адаптер браузерных настроек (UI/graphics/HID-профиль).
   add_executable(test_web_runtime tests/unit/test_web_runtime.c)
   target_include_directories(test_web_runtime PRIVATE src/app src/ui src/platform/hid
-    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    src/core/physics "${CMAKE_CURRENT_SOURCE_DIR}/include")
   target_link_libraries(test_web_runtime PRIVATE mt_web_core)
   set_target_properties(test_web_runtime PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

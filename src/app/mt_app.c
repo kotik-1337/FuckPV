@@ -188,11 +188,13 @@ typedef struct {
     char level_buf[4096];
     const char *screenshot_path;
     const char *settings_path;
+    const char *esc_settings_path; /* T-001: --esc-settings (иначе рядом с settings_ui) */
     const char *calibration_path;
     const char *hid_profile_path;
     const char *hid_profile_out;
     const char *data_dir; /* T-174: явный каталог данных (по умолчанию рядом с mt_app) */
     int calibration_explicit;
+    int esc_settings_explicit;
     int hid_out_explicit;
     char settings_buf[4096];
     char calibration_buf[4096];
@@ -330,6 +332,7 @@ typedef struct {
     uint8_t last_render_modal;
     ui_build_stats ui_stats;
     uint32_t ui_requests;
+    uint32_t esc_settings_applies; /* T-001: применений настроек ESC к миру */
     uint32_t ui_quits;
     uint32_t ui_overflows;
     int flight_active;
@@ -485,6 +488,10 @@ static void app_flight_log_begin_flight(app_ctx *ctx);
 static int app_flight_log_end_active(app_ctx *ctx, const char *reason, int restart_mode);
 static void app_flight_log_on_tick(app_ctx *ctx);
 static void app_reset_flight(app_ctx *ctx);
+static int app_esc_apply_world(app_ctx *ctx, cp_world *w, const char *preset_path);
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+static void app_drone_id_for_path(app_ctx *ctx, const char *preset_path, char *out, size_t cap);
+#endif
 static void app_sync_flight_log_from_ui(app_ctx *ctx);
 static int app_audio_ui_sync(app_ctx *ctx, int force_save);
 /* T-212: сценарии удерживают AUX low окно после crash/respawn, чтобы
@@ -2669,6 +2676,9 @@ static void sim_step_tick(app_ctx *ctx, int hid_tick_enabled) {
         snprintf(detail, sizeof(detail), "count=%u", (unsigned)ctx->respawn_count);
         app_flight_log_event(&ctx->flog, "respawn", detail);
         printf("mt_app: RESPAWN count=%u\n", (unsigned)ctx->respawn_count);
+        /* T-001: на respawn повторно применить настройки ESC (вне cp_step,
+         * детерминированная точка; при неактивных настройках — no-op). */
+        (void)app_esc_apply_world(ctx, s->world, ctx->preset_path_storage);
         /* T-152/T-212: cb_respawn() телепортирует физику без перезагрузки FC —
          * force disarm (идемпотентно) + сброс AHRS/PID/фильтров/overflow;
          * MSP-мост не рвём. Сценарии синтезируют AUX low->high. */
@@ -3084,9 +3094,47 @@ static int app_preset_prepare(app_ctx *ctx, const char *preset_path, const uint8
     return 0;
 }
 
+/* T-001-esc_simulation_bluejay: применить settings_esc.json к 4 ESC мира.
+ * Только в детерминированной точке между тиками (create/reset/preset/respawn);
+ * без загруженного/сохранённого файла поведение по умолчанию не меняется. */
+static int app_esc_apply_world(app_ctx *ctx, cp_world *w, const char *preset_path) {
+    char drone_id[APP_ESC_DRONE_ID_MAX];
+    cp_esc_cfg c0;
+    const char *src;
+    if (!ctx || !w)
+        return -1;
+    if (!app_esc_settings_is_active(&ctx->settings.esc))
+        return 0;
+    drone_id[0] = '\0';
+#ifdef MT_FC_BACKEND_BETAFLIGHT
+    app_drone_id_for_path(ctx, preset_path, drone_id, sizeof(drone_id));
+#endif
+    if (!drone_id[0])
+        snprintf(drone_id, sizeof(drone_id), "%s", "drone_5_freestyle");
+    src = app_esc_settings_source_name(&ctx->settings.esc);
+    if (app_esc_settings_apply_to_world(&ctx->settings.esc.settings, w, drone_id) != 0) {
+        printf("mt_app: ESC_SETTINGS_APPLY target=world drone=%s ok=0 source=%s\n", drone_id,
+               src);
+        return -1;
+    }
+    ctx->esc_settings_applies++;
+    if (cp_world_get_esc_cfg(w, 0, &c0) == 0) {
+        printf("mt_app: ESC_SETTINGS_APPLY target=world drone=%s ok=1 esc0_pwm=%u "
+               "esc0_startup_min=%u esc0_startup_max=%u esc0_direction=%u esc0_rpm_slope=%u "
+               "esc0_melody_len=%u source=%s\n",
+               drone_id, (unsigned)c0.pwm_khz, (unsigned)c0.startup_power_min,
+               (unsigned)c0.startup_power_max, (unsigned)c0.direction,
+               (unsigned)c0.rpm_power_slope, (unsigned)c0.startup_melody_len, src);
+    } else {
+        printf("mt_app: ESC_SETTINGS_APPLY target=world drone=%s ok=1 source=%s\n", drone_id,
+               src);
+    }
+    return 0;
+}
+
 /* T-149: этап PHYSICS — мир, коллайдеры уровня, cp_reset. */
-static cp_world *app_world_prepare(const cp_desc *desc, const rr_level_gpu *level_gpu,
-                                   const char *preset_path) {
+static cp_world *app_world_prepare(app_ctx *ctx, const cp_desc *desc,
+                                   const rr_level_gpu *level_gpu, const char *preset_path) {
     cp_world *nw;
     uint32_t ncoll = 0u;
     nw = cp_create(desc, NULL);
@@ -3111,6 +3159,7 @@ static cp_world *app_world_prepare(const cp_desc *desc, const rr_level_gpu *leve
     }
     printf("mt_app: COLLIDERS count=%u\n", (unsigned)ncoll);
     cp_reset(nw, desc, desc->master_seed);
+    (void)app_esc_apply_world(ctx, nw, preset_path);
     return nw;
 }
 
@@ -3727,7 +3776,7 @@ static int scene_rebind(app_ctx *ctx, const char *preset_path, char *err, size_t
                             &pvl, &home, &fcfg, err, err_cap);
     if (rc != 0)
         return rc;
-    nw = app_world_prepare(&desc, ctx->level, preset_path);
+    nw = app_world_prepare(ctx, &desc, ctx->level, preset_path);
     if (!nw)
         return 1;
     return app_scene_commit(ctx, preset_path, &desc, &pvl, &home, &fcfg, nw);
@@ -3809,7 +3858,8 @@ static int app_load_step_preset(app_ctx *ctx, char *err, size_t err_cap) {
 
 static int app_load_step_physics(app_ctx *ctx) {
     const rr_level_gpu *lvl = ctx->load_need_level ? ctx->load_level : ctx->level;
-    ctx->load_world = app_world_prepare(&ctx->load_desc, lvl, ctx->load_preset_path);
+    ctx->load_world =
+        app_world_prepare(ctx, &ctx->load_desc, lvl, ctx->load_preset_path);
     return ctx->load_world ? 0 : 1;
 }
 
@@ -6161,6 +6211,7 @@ static void app_reset_flight(app_ctx *ctx) {
     ctx->flog_arm_prev = 0;
     ctx->flog_was_menu = 0;
     cp_reset(ctx->sim.world, &ctx->desc, ctx->desc.master_seed);
+    (void)app_esc_apply_world(ctx, ctx->sim.world, ctx->preset_path_storage);
     fc_reset(ctx->sim.fc, &ctx->fcfg);
     /* T-212: restart — после fc_reset принудительно не armed и arm_lock до
      * явного AUX low->high (иначе удержанный ARM-тумблер ARM-ит сразу). */
@@ -6934,7 +6985,7 @@ static void usage(FILE *out) {
              "bf-bridge|bf-bridge-bg|bf-bridge-tabs|bf-bridge-save|loading|camera|rx-always|"
              "rx-bridge|flight-log|optics-off-load|optics-off-resume|off-reload|bando5-off|"
              "post-screen|hud-f3]\n"
-            "              [--settings <file>] [--calibration <file>] [--no-save] [--no-audio]\n"
+            "              [--settings <file>] [--esc-settings <file>] [--calibration <file>] [--no-save] [--no-audio]\n"
             "              [--snr <dB>] [--start-flight] [--autotest]\n"
             "              [--hid-profile <file>] [--hid-profile-out <file>]\n"
             "              [--input auto|synthetic|keyboard]\n"
@@ -6961,6 +7012,7 @@ static void usage(FILE *out) {
             "         (по умолчанию 5761; 0 — эфемерный; только betaflight-сборка)\n"
             "  --data-dir: каталог с levels/, presets/, assets/ui/ (по умолчанию рядом с mt_app)\n"
             "  --settings: settings_ui.json (по умолчанию рядом с mt_app)\n"
+            "  --esc-settings: settings_esc.json (по умолчанию рядом с settings_ui.json)\n"
             "  --no-audio: полностью отключить звук и SDL3 Audio (тесты/headless);\n"
             "         по умолчанию в окне — SDL3 Audio, в headless — null-sink без устройства\n"
             "  --calibration: settings_calibration.json (по умолчанию "
@@ -7252,6 +7304,8 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
     disabled = (ctx->opt.no_save || (ctx->opt.headless && !ctx->opt.settings_explicit)) ? 1 : 0;
     app_settings_init(&ctx->settings, ctx->opt.settings_path, ctx->opt.hid_profile_out, disabled);
     app_settings_set_calibration_path(&ctx->settings, ctx->opt.calibration_path);
+    if (ctx->opt.esc_settings_explicit && ctx->opt.esc_settings_path)
+        app_settings_set_esc_path(&ctx->settings, ctx->opt.esc_settings_path);
     (void)ui_config_defaults(&ucfg);
     ucfg.width = (uint32_t)(width > 0 ? width : 1280);
     ucfg.height = (uint32_t)(height > 0 ? height : 720);
@@ -7342,6 +7396,17 @@ static int setup_ui(app_ctx *ctx, int width, int height) {
            ctx->settings.audio.warn[0] ? ctx->settings.audio.warn : "-");
     if (ctx->settings.audio.warn[0] != '\0')
         printf("mt_app: AUDIO_WARN_LOAD text=%s\n", ctx->settings.audio.warn);
+    {
+        app_esc_settings_info esi;
+        app_esc_settings_info_get(&ctx->settings.esc, &esi);
+        printf("mt_app: ESC_SETTINGS loaded=%d corrupt=%d disabled=%d active=%d saves=%u "
+               "by_drone=%u by_motor=%u source=%s path=%s warn=%s\n",
+               esi.loaded, esi.corrupt, esi.disabled, esi.active, (unsigned)esi.saves,
+               (unsigned)esi.by_drone_count, (unsigned)esi.by_motor_count, esi.source,
+               esi.path[0] ? esi.path : "-", esi.warn[0] ? esi.warn : "-");
+        if (esi.warn[0] != '\0')
+            printf("mt_app: ESC_SETTINGS_WARN text=%s\n", esi.warn);
+    }
     pid = preset_id_from_path(ctx, ctx->opt.preset_path);
     lid = level_id_from_path(ctx, ctx->opt.level_path);
     ctx->uist.drone_preset_id = (uint32_t)pid;
@@ -7635,7 +7700,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         "audio_device=%s audio_synth=%d audio_blocks=%llu audio_events=%llu "
         "audio_dropped_events=%llu audio_impacts=%u audio_beeps_played=%u "
         "audio_telemetry=%u audio_desc=%u audio_apply=%u audio_mutes=%u audio_startups=%u "
-        "audio_muted=%d audio_peak=%.4f\n",
+        "audio_muted=%d audio_peak=%.4f "
+        "esc_settings_loaded=%d esc_settings_corrupt=%d esc_settings_active=%d "
+        "esc_settings_saves=%u esc_settings_applies=%u\n",
         scenario_name(ctx->opt.scenario), ui_screen_id(ctx->uist.screen),
         (unsigned)ctx->ui_stats.cmds, (unsigned)ctx->ui_stats.quads, (unsigned)ctx->ui_stats.texts,
         (unsigned)ctx->ui_stats.lines, (unsigned)ctx->ui_stats.text_bytes,
@@ -7710,7 +7777,9 @@ static void print_summary(app_ctx *ctx, const char *mode, int width, int height,
         (unsigned)ctx->audio_out.stat_telemetry, (unsigned)ctx->audio_out.stat_desc_updates,
         (unsigned)ctx->audio_out.stat_settings_applied, (unsigned)ctx->audio_out.stat_mutes,
         (unsigned)ctx->audio_out.stat_startups, ctx->audio_out.last_muted,
-        (double)ast.peak_abs);
+        (double)ast.peak_abs, ctx->settings.esc.loaded, ctx->settings.esc.corrupt,
+        ctx->settings.esc.active, (unsigned)ctx->settings.esc.saves,
+        (unsigned)ctx->esc_settings_applies);
 }
 
 /* --------------------------------------------------------------- main */
@@ -7740,6 +7809,7 @@ int main(int argc, char **argv) {
     o->level_path = NULL;
     o->preset_path = NULL;
     o->settings_path = MT_DEFAULT_SETTINGS;
+    o->esc_settings_path = NULL;
     o->calibration_path = APP_DEFAULT_CALIBRATION_FILE;
     o->hid_profile_out = MT_DEFAULT_HID_PROFILE_OUT;
     o->frames = 0;
@@ -7862,6 +7932,9 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--settings") == 0 && i + 1 < argc) {
             o->settings_path = argv[++i];
             o->settings_explicit = 1;
+        } else if (strcmp(a, "--esc-settings") == 0 && i + 1 < argc) {
+            o->esc_settings_path = argv[++i];
+            o->esc_settings_explicit = 1;
         } else if (strcmp(a, "--data-dir") == 0 && i + 1 < argc) {
             o->data_dir = argv[++i];
         } else if (strcmp(a, "--calibration") == 0 && i + 1 < argc) {
@@ -8603,6 +8676,12 @@ done:
             aerr[0] = '\0';
             if (app_audio_save(&ctx.settings.audio, aerr, sizeof(aerr)) != 0)
                 printf("mt_app: AUDIO_SAVE_ERR err=%s\n", aerr[0] ? aerr : "write error");
+        }
+        if (!ctx.settings.disabled && app_esc_settings_is_dirty(&ctx.settings.esc)) {
+            char eerr[160];
+            eerr[0] = '\0';
+            if (app_esc_settings_save(&ctx.settings.esc, eerr, sizeof(eerr)) != 0)
+                printf("mt_app: ESC_SETTINGS_SAVE_ERR err=%s\n", eerr[0] ? eerr : "write error");
         }
     }
     if (ctx.ui)
