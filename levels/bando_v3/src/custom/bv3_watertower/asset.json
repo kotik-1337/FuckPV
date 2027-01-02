@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "tower centre at x=z=0, base y=0; booth offset x 4.5..8.5"
   },
-  "tris": 2295,
+  "tris": 1527,
   "part_count": 13,
   "parts": [
     "base",
@@ -36,7 +36,7 @@
       "part_id": "base__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -44,7 +44,7 @@
       "part_id": "shaft__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -52,7 +52,7 @@
       "part_id": "tank__mat_water_tank",
       "material": "mat_water_tank",
       "material_key": "mat_water_tank",
-      "triangles": 64,
+      "triangles": 32,
       "collider_hint": false
     },
     {
@@ -60,7 +60,7 @@
       "part_id": "tank_bands__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 300,
+      "triangles": 150,
       "collider_hint": false
     },
     {
@@ -68,7 +68,7 @@
       "part_id": "roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 64,
+      "triangles": 32,
       "collider_hint": false
     },
     {
@@ -76,7 +76,7 @@
       "part_id": "metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 900,
+      "triangles": 450,
       "collider_hint": false
     },
     {
@@ -84,7 +84,7 @@
       "part_id": "pipes__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 64,
+      "triangles": 32,
       "collider_hint": false
     },
     {
@@ -92,7 +92,7 @@
       "part_id": "booth_walls__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 72,
+      "triangles": 36,
       "collider_hint": false
     },
     {
@@ -100,7 +100,7 @@
       "part_id": "booth_roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -108,7 +108,7 @@
       "part_id": "booth_windows__mat_glass_dark",
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -473,5 +473,5 @@
     },
     "power_loop_radius_min_m": 6.0
   },
-  "notes": "Booth included as part of the model; colliders cover tower and booth."
+  "notes": "Booth included as part of the model; colliders cover tower and booth. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
 }

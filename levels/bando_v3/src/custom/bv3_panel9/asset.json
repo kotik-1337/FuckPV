@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; entrance on south (+Z)"
   },
-  "tris": 2541,
+  "tris": 1541,
   "part_count": 14,
   "parts": [
     "body",
@@ -37,7 +37,7 @@
       "part_id": "body__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -45,7 +45,7 @@
       "part_id": "panel_seams__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 648,
+      "triangles": 324,
       "collider_hint": false
     },
     {
@@ -53,7 +53,7 @@
       "part_id": "plinth__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -61,7 +61,7 @@
       "part_id": "windows__mat_glass_dark",
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
-      "triangles": 172,
+      "triangles": 86,
       "collider_hint": false
     },
     {
@@ -69,7 +69,7 @@
       "part_id": "window_frames__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 688,
+      "triangles": 344,
       "collider_hint": false
     },
     {
@@ -77,7 +77,7 @@
       "part_id": "balconies__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 96,
+      "triangles": 48,
       "collider_hint": false
     },
     {
@@ -85,7 +85,7 @@
       "part_id": "balcony_rails__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 288,
+      "triangles": 144,
       "collider_hint": false
     },
     {
@@ -93,7 +93,7 @@
       "part_id": "entrance_canopy__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -101,7 +101,7 @@
       "part_id": "doors__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -109,7 +109,7 @@
       "part_id": "roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -117,7 +117,7 @@
       "part_id": "roof_metal__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -413,5 +413,5 @@
     ],
     "roof_y": 25.1
   },
-  "notes": "Single box collider; windows decorative."
+  "notes": "Single box collider; windows decorative. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
 }

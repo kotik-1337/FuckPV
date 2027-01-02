@@ -1,0 +1,153 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_robot_mp9s",
+  "title": "Pneumatic robot manipulator MP-9S",
+  "display_name": "Pneumatic robot manipulator MP-9S",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; arm reaches +Z; operator side -X/+X"
+  },
+  "tris": 236,
+  "part_count": 5,
+  "parts": [
+    "paint",
+    "metal",
+    "dark",
+    "rubber",
+    "yellow"
+  ],
+  "part_info": [
+    {
+      "group": "paint",
+      "part_id": "paint__mat_paint_blue",
+      "material": "mat_paint_blue",
+      "material_key": "mat_paint_blue",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 128,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 36,
+      "collider_hint": false
+    },
+    {
+      "group": "rubber",
+      "part_id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "material_key": "mat_rubber",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "yellow",
+      "part_id": "yellow__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "material_key": "mat_paint_yellow",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_blue": {
+      "hex": "#5b7d8c",
+      "rgb": [
+        0.104616,
+        0.205079,
+        0.262251
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_yellow": {
+      "hex": "#b9a45a",
+      "rgb": [
+        0.48515,
+        0.371238,
+        0.102242
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.24,
+    0.0,
+    -0.24
+  ],
+  "aabb_max": [
+    0.24,
+    0.625,
+    0.6
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.2,
+        0.0
+      ],
+      "half_extents": [
+        0.24,
+        0.2,
+        0.24
+      ],
+      "note": "robot MP-9S base"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      0.42,
+      0.42,
+      0.62
+    ],
+    "reach_m": 0.6
+  },
+  "notes": "Compact pneumatic manipulator next to press KD2120; base only collider."
+}

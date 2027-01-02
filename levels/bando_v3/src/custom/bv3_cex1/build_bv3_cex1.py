@@ -252,8 +252,8 @@ def build():
                              RIDGE_Y + 0.12, zz - 0.06, zz + 0.06)
                 m.box_bounds(roof_frames, xa, xb, MON_TOP - 0.42,
                              MON_TOP - 0.22, zz - 0.06, zz + 0.06)
-            # vertical monitor ribs every ~6 m
-            n_ribs = max(1, int(round((xb - xa) / 6.0)))
+            # vertical monitor ribs every ~12 m (T-022: V-42 tri budget)
+            n_ribs = max(1, int(round((xb - xa) / 12.0)))
             for k in range(n_ribs + 1):
                 xx = xa + (xb - xa) * k / n_ribs
                 for zz in (zc - MON_W * 0.5 + 0.11, zc + MON_W * 0.5 - 0.11):
@@ -280,7 +280,6 @@ def build():
                    0.16)
             m.beam(trusses, (xg, 13.5, z_b), (xg, 20.4, zc + MON_W * 0.5),
                    0.16)
-            m.beam(trusses, (xg, 13.4, zc), (xg, 20.4, zc), 0.14)
 
     # ------------------------------------------------------ crane runway beams
     for cz in (-12.0, 12.0):
@@ -318,7 +317,7 @@ def build():
     m.collider((0.0, 6.925, (Z0 + 0.25 - 28.0) * 0.5),
                (59.75, 0.2, (-28.0 - (Z0 + 0.25)) * 0.5), "mezzanine slab")
     m.railing(mezz_rail, X0 + 0.6, -28.0, X1 - 0.6, -28.0, 7.0,
-              height=1.05, spacing=2.4)
+              height=1.05, spacing=3.6)
     # inner wall under mezzanine with 3 doors 1.2x2.1
     door_centers = (-42.0, 0.0, 42.0)
     iw_holes = [(dc - 0.6, dc + 0.6, 0.0, 2.1) for dc in door_centers]
@@ -344,7 +343,7 @@ def build():
     m.collider((0.0, 3.925, (33.25 + Z1 - 0.25) * 0.5),
                (59.75, 0.2, (Z1 - 0.25 - 33.25) * 0.5), "south gallery slab")
     m.railing(gallery_rail, X0 + 0.6, 33.25, X1 - 0.6, 33.25, 4.0,
-              height=1.0, spacing=2.4)
+              height=1.0, spacing=3.6)
     m.stairs(stairs, 48.0, 1.4, 24.0, 33.25, 0.0, 4.0, steps=12)
 
     # --------------------------------------------------------------- gates
@@ -380,18 +379,9 @@ def build():
         m.box_bounds(doors, gx + sgn * 0.35, gx + sgn * 0.43, 0.0, 2.05,
                      zc - 2.1, zc - 0.05)
 
-    # ---------------------------------------------------- machines / furniture
-    machine_specs = ((-30.0, -20.0, 4.0, 2.0, 1.5),
-                     (0.0, -20.0, 4.0, 2.0, 1.5),
-                     (30.0, -20.0, 4.0, 2.0, 1.5),
-                     (30.0, 20.0, 4.0, 2.0, 1.5))
-    for (mx, mz, sx, sy, sz) in machine_specs:
-        m.box_bounds(machines, mx - sx * 0.5, mx + sx * 0.5, 0.0, sy,
-                     mz - sz * 0.5, mz + sz * 0.5, tile=2.0)
-        m.box_bounds(machines_paint, mx - sx * 0.35, mx + sx * 0.35,
-                     sy, sy + 0.55, mz - sz * 0.3, mz + sz * 0.3, tile=2.0)
-        m.collider((mx, sy * 0.5 + 0.15, mz), (sx * 0.5, sy * 0.5 + 0.15,
-                                               sz * 0.5), "machine base")
+    # ---------------------------------------------------- furniture
+    # T-022: the four 4x2x1.5 placeholder machine boxes (and their colliders)
+    # are replaced by the detailed machine-park models in build_z03.
     # workbenches/lockers inside rooms under the mezzanine
     for (fx, fz, fw, fh, fd) in ((-52.0, -33.8, 2.6, 0.9, 0.9),
                                  (-8.0, -33.9, 3.0, 1.9, 0.7),

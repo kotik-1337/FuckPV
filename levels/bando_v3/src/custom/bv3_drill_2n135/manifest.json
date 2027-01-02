@@ -1,0 +1,195 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 228,
+    "mode": "none",
+    "output_triangles": 228,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_drill_2n135.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal",
+      "source_name": "mat_metal",
+      "tint": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_green",
+      "source_name": "mat_paint_green",
+      "tint": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_drill_2n135",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.5,
+          2.54,
+          0.42
+        ],
+        "min": [
+          -0.5,
+          0.0,
+          -0.42
+        ]
+      },
+      "group": "dark",
+      "id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://dark__mat_metal_dark.mtmesh",
+      "obj": "dark__mat_metal_dark.obj",
+      "sha256": "6b6660ed96334936d3d8022c4406aad38a8df0cdf166cfa39a871b5144e8759f",
+      "triangles": 72,
+      "vertex_count": 150
+    },
+    {
+      "aabb": {
+        "max": [
+          0.38,
+          2.31,
+          0.34
+        ],
+        "min": [
+          -0.32,
+          0.1,
+          -0.2
+        ]
+      },
+      "group": "metal",
+      "id": "metal__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://metal__mat_metal.mtmesh",
+      "obj": "metal__mat_metal.obj",
+      "sha256": "3da4bbaf9fd822c0b53ec86f49860d679b9ca9d0c586b871a3acd63d18c728fd",
+      "triangles": 120,
+      "vertex_count": 262
+    },
+    {
+      "aabb": {
+        "max": [
+          0.28,
+          2.44,
+          0.34
+        ],
+        "min": [
+          -0.28,
+          0.1,
+          -0.52
+        ]
+      },
+      "group": "paint",
+      "id": "paint__mat_paint_green",
+      "material": "mat_paint_green",
+      "materials": [
+        "mat_paint_green"
+      ],
+      "mesh_ref": "mesh://paint__mat_paint_green.mtmesh",
+      "obj": "paint__mat_paint_green.obj",
+      "sha256": "26471388358fb2c30c7e9bda3a08e06a7bb2a202c6e8e71d1cfe8c2946c65f3a",
+      "triangles": 36,
+      "vertex_count": 72
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_drill_2n135.blend",
+    "format": ".blend",
+    "sha256": "1741a5dfef98b1e76a94dc22365e5893b5e40039b5559d4eb81762a20bac0d05"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

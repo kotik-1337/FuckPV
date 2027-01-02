@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0; stacked rings at x=z=0, third ring at x=1.9, z=0.5"
   },
-  "tris": 368,
+  "tris": 184,
   "part_count": 4,
   "parts": [
     "rings",
@@ -27,7 +27,7 @@
       "part_id": "rings__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 112,
+      "triangles": 56,
       "collider_hint": false
     },
     {
@@ -35,7 +35,7 @@
       "part_id": "rings_dark__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 112,
+      "triangles": 56,
       "collider_hint": false
     },
     {
@@ -43,7 +43,7 @@
       "part_id": "rings_light__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 112,
+      "triangles": 56,
       "collider_hint": false
     },
     {
@@ -51,7 +51,7 @@
       "part_id": "rebar__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 32,
+      "triangles": 16,
       "collider_hint": false
     }
   ],
@@ -143,5 +143,5 @@
     "rings_total": 3,
     "stack_height_m": 1.8
   },
-  "notes": "Hollow ring shells; connectors visible from above."
+  "notes": "Hollow ring shells; connectors visible from above. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

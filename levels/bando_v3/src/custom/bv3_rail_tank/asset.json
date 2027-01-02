@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "rail level y=0, tank along X (-6..6), centred z=0"
   },
-  "tris": 1359,
+  "tris": 787,
   "part_count": 9,
   "parts": [
     "tank_body",
@@ -32,7 +32,7 @@
       "part_id": "tank_body__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 168,
+      "triangles": 84,
       "collider_hint": false
     },
     {
@@ -40,7 +40,7 @@
       "part_id": "tank_bands__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 152,
+      "triangles": 76,
       "collider_hint": false
     },
     {
@@ -48,7 +48,7 @@
       "part_id": "frame__mat_metal_dark",
       "material": "mat_metal_dark",
       "material_key": "mat_metal_dark",
-      "triangles": 120,
+      "triangles": 60,
       "collider_hint": false
     },
     {
@@ -56,7 +56,7 @@
       "part_id": "bogies__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 120,
+      "triangles": 60,
       "collider_hint": false
     },
     {
@@ -64,7 +64,7 @@
       "part_id": "wheels__mat_metal_light",
       "material": "mat_metal_light",
       "material_key": "mat_metal_light",
-      "triangles": 384,
+      "triangles": 192,
       "collider_hint": false
     },
     {
@@ -72,7 +72,7 @@
       "part_id": "rust_details__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 80,
+      "triangles": 40,
       "collider_hint": false
     },
     {
@@ -80,7 +80,7 @@
       "part_id": "ladder_handrails__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 120,
+      "triangles": 60,
       "collider_hint": false
     },
     {
@@ -231,5 +231,5 @@
       4.2
     ]
   },
-  "notes": "Rail vehicle decor; bottom y=0 for rail level; 2 box colliders."
+  "notes": "Rail vehicle decor; bottom y=0 for rail level; 2 box colliders. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
 }

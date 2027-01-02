@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, x -3..3, z -1.5..1.5"
   },
-  "tris": 540,
+  "tris": 270,
   "part_count": 4,
   "parts": [
     "frame",
@@ -27,7 +27,7 @@
       "part_id": "frame__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 384,
+      "triangles": 192,
       "collider_hint": false
     },
     {
@@ -35,7 +35,7 @@
       "part_id": "film_remnants__mat_canvas",
       "material": "mat_canvas",
       "material_key": "mat_canvas",
-      "triangles": 108,
+      "triangles": 54,
       "collider_hint": false
     },
     {
@@ -43,7 +43,7 @@
       "part_id": "garden_beds__mat_wood_dark",
       "material": "mat_wood_dark",
       "material_key": "mat_wood_dark",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -51,7 +51,7 @@
       "part_id": "soil__mat_dirt",
       "material": "mat_dirt",
       "material_key": "mat_dirt",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     }
   ],
@@ -140,5 +140,5 @@
     ],
     "torn_film": true
   },
-  "notes": "Frame/torn film visual; beds inside; one box collider."
+  "notes": "Frame/torn film visual; beds inside; one box collider. T-022 budget decimation: Collapse ratio 0.5 applied to non-sign source OBJ"
 }

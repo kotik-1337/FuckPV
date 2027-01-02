@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 2295,
-    "mode": "none",
-    "output_triangles": 2295,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 1527,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -234,9 +234,9 @@
       ],
       "mesh_ref": "mesh://base__mat_concrete.mtmesh",
       "obj": "base__mat_concrete.obj",
-      "sha256": "151f509a89adc50d665e2038f27f995ac50ca2ffc289dfe1cc2a966a6ce01650",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "09a0b04c008164a95eaf56f81027dd0fe8cf5259413f6f29f9351d3309bd8726",
+      "triangles": 12,
+      "vertex_count": 26
     },
     {
       "aabb": {
@@ -259,9 +259,9 @@
       ],
       "mesh_ref": "mesh://booth_roof__mat_roof_rust.mtmesh",
       "obj": "booth_roof__mat_roof_rust.obj",
-      "sha256": "a4d229ec9789955e1ae7c6dfde3f635ff9f26b9e460abf92e9a7328f76457d47",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "1d97c32ff6b215fd96ef022159411c6a15d85b332847946fde4ae08fe4940f44",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -284,9 +284,9 @@
       ],
       "mesh_ref": "mesh://booth_walls__mat_wood_dark.mtmesh",
       "obj": "booth_walls__mat_wood_dark.obj",
-      "sha256": "1d82425b8eede4fe35169faf5f6c06c0f721b819d3599e61d3e41d7d4540d813",
-      "triangles": 72,
-      "vertex_count": 136
+      "sha256": "04a14f67d9258e22c60b8dcadf78fc5d56c978d6cc4e15a77e5a125b9b949dd0",
+      "triangles": 36,
+      "vertex_count": 68
     },
     {
       "aabb": {
@@ -309,14 +309,14 @@
       ],
       "mesh_ref": "mesh://booth_windows__mat_glass_dark.mtmesh",
       "obj": "booth_windows__mat_glass_dark.obj",
-      "sha256": "4859ccdb7aa71eb79d40d30fc1b7d1503dfdad1c2be39eabff3c5395056812cc",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "0154b8843b19d33d568dfc6a7f1e3127ad4ec3c393cce71cf484b1fe9b2c63c7",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
         "max": [
-          1.11,
+          1.093715,
           21.75,
           1.15
         ],
@@ -334,9 +334,9 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "1a4129ab6aa0570a6e8172317cb309e0743ee038b8a6352a519181a45a6a6a04",
-      "triangles": 900,
-      "vertex_count": 1914
+      "sha256": "298d6aa6391cb4469133d6fdb16981ead5eeb4022b4fdc84d5967ba06ef36afa",
+      "triangles": 450,
+      "vertex_count": 960
     },
     {
       "aabb": {
@@ -359,9 +359,9 @@
       ],
       "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
       "obj": "pipes__mat_rust.obj",
-      "sha256": "a8b6dc0506650fc21922096454b5464eaffdaee76c2417f31386178a287179bb",
-      "triangles": 64,
-      "vertex_count": 152
+      "sha256": "fae58ac93d42c6164842e15dc8a41828bfbff413987da687ef1330349dbf5cae",
+      "triangles": 32,
+      "vertex_count": 82
     },
     {
       "aabb": {
@@ -384,16 +384,16 @@
       ],
       "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
       "obj": "roof__mat_roof_rust.obj",
-      "sha256": "e9b60769d69e0cff381c4fe7dfd1eeca50157b1d139f5959d48812f1e687a978",
-      "triangles": 64,
-      "vertex_count": 170
+      "sha256": "15eacb88519ae52874326f4f66039455317c5b6300f794387d223dc595fd92dd",
+      "triangles": 32,
+      "vertex_count": 85
     },
     {
       "aabb": {
         "max": [
-          0.7,
+          0.606218,
           15.5,
-          0.7
+          0.606218
         ],
         "min": [
           -0.7,
@@ -409,9 +409,9 @@
       ],
       "mesh_ref": "mesh://shaft__mat_metal.mtmesh",
       "obj": "shaft__mat_metal.obj",
-      "sha256": "465a3aceca57efe7a624d40244f5e3e0feafa211874647421d6215a1f6efa3cc",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "3dde50de668711a24cf875e40bc91ab7fe069d9595913b0b31b5e7364c4e3d5a",
+      "triangles": 12,
+      "vertex_count": 26
     },
     {
       "aabb": {
@@ -509,21 +509,21 @@
       ],
       "mesh_ref": "mesh://tank__mat_water_tank.mtmesh",
       "obj": "tank__mat_water_tank.obj",
-      "sha256": "97a068ca6c58d9f3b4fb54de9772c7a8060d4c6a9af6e044d2e5cffb105e4df2",
-      "triangles": 64,
-      "vertex_count": 136
+      "sha256": "74f4a9392b0e14529cd85b482c27ad26cb6e9e721532569ebec28863c004d43b",
+      "triangles": 32,
+      "vertex_count": 64
     },
     {
       "aabb": {
         "max": [
-          1.64,
+          0.78,
           20.65,
-          1.64
+          0.78
         ],
         "min": [
-          -1.64,
+          -0.9,
           4.0,
-          -1.64
+          -0.78
         ]
       },
       "group": "tank_bands",
@@ -534,16 +534,16 @@
       ],
       "mesh_ref": "mesh://tank_bands__mat_metal_dark.mtmesh",
       "obj": "tank_bands__mat_metal_dark.obj",
-      "sha256": "62b6c2980e08b94eb2a0a9dba385d7a3bf545aa992cebe7002dd5dc2820de14c",
-      "triangles": 300,
-      "vertex_count": 730
+      "sha256": "6d11217125fdb0f04edcba1225f2c07ab1ca1191a06cdaa76b67a5648104973d",
+      "triangles": 150,
+      "vertex_count": 328
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_watertower.blend",
     "format": ".blend",
-    "sha256": "bc5b21c97bfb42bbda9fd9eb14241132bdcfe84125f70959f582980df36c97cd"
+    "sha256": "bf14727512db6e445f9ce8668ef139cb148e31a1eed9580ef9e28a0d22d8cbc9"
   },
   "split_materials": true,
   "textures": [],

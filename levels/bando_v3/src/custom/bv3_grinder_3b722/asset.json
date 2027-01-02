@@ -1,0 +1,146 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_grinder_3b722",
+  "title": "Surface grinder 3B722 3.3x2.0x2.29",
+  "display_name": "Surface grinder 3B722 3.3x2.0x2.29",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; column at -Z, table along X, operator +Z"
+  },
+  "tris": 296,
+  "part_count": 4,
+  "parts": [
+    "paint",
+    "metal",
+    "dark",
+    "rust"
+  ],
+  "part_info": [
+    {
+      "group": "paint",
+      "part_id": "paint__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 164,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "rust",
+      "part_id": "rust__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 12,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.6,
+    0.0,
+    -0.95
+  ],
+  "aabb_max": [
+    1.6,
+    2.29,
+    1.06
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.52,
+        0.0
+      ],
+      "half_extents": [
+        1.58,
+        0.52,
+        0.94
+      ],
+      "note": "grinder 3B722 bed"
+    },
+    {
+      "center": [
+        -0.28,
+        1.58,
+        -0.68
+      ],
+      "half_extents": [
+        0.84,
+        0.68,
+        0.25
+      ],
+      "note": "grinder 3B722 column"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      3.3,
+      2.0,
+      2.29
+    ]
+  },
+  "notes": "Hero surface grinder; 2 tight box colliders (bed + column)."
+}

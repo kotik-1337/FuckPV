@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 540,
-    "mode": "none",
-    "output_triangles": 540,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 270,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -136,9 +136,9 @@
       ],
       "mesh_ref": "mesh://film_remnants__mat_canvas.mtmesh",
       "obj": "film_remnants__mat_canvas.obj",
-      "sha256": "654428901c8e3abad11b3a02c0d64170e5533733af23c0dceed7a217fbb5d91c",
-      "triangles": 108,
-      "vertex_count": 222
+      "sha256": "d64b69f33711760dbc44c51c2ed33f591342ef0b59ed543317ab9093380b9a49",
+      "triangles": 54,
+      "vertex_count": 114
     },
     {
       "aabb": {
@@ -161,9 +161,9 @@
       ],
       "mesh_ref": "mesh://frame__mat_metal.mtmesh",
       "obj": "frame__mat_metal.obj",
-      "sha256": "ed43c98262a068be557a0f990dcefbc43fcef21469500434c28ef0af7a7e3197",
-      "triangles": 384,
-      "vertex_count": 796
+      "sha256": "37986f0b739276817dd716cb9a15ca69fd0f0430106246748256996bc72fa259",
+      "triangles": 192,
+      "vertex_count": 396
     },
     {
       "aabb": {
@@ -186,9 +186,9 @@
       ],
       "mesh_ref": "mesh://garden_beds__mat_wood_dark.mtmesh",
       "obj": "garden_beds__mat_wood_dark.obj",
-      "sha256": "df6ff674b37586a7f807a5b010932c95bb796694c3ee36bc9955ca3ea1465460",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "8a20e634ae1851c7f9d4a47c16cddcd7ddd7ed5abd37600b4da25919b20a2e65",
+      "triangles": 12,
+      "vertex_count": 26
     },
     {
       "aabb": {
@@ -211,16 +211,16 @@
       ],
       "mesh_ref": "mesh://soil__mat_dirt.mtmesh",
       "obj": "soil__mat_dirt.obj",
-      "sha256": "de935c53f55e6227d87fe4a877b9168516769c2cdfb989cbf0db8c0a13ac33c8",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "c1c336795a855688c5445eb5f6adeb9e17fb3d264cad69e3b4da8b3f6f9748d2",
+      "triangles": 12,
+      "vertex_count": 26
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_greenhouse.blend",
     "format": ".blend",
-    "sha256": "41f162dc58bde2eb19a86c957e08be8a35886c3559a81e8fc9a240d50aef4980"
+    "sha256": "01d274ee57fb570a15f87b5eb9e51113082c23bbdbc0671a06e9739e7633892b"
   },
   "split_materials": true,
   "textures": [],

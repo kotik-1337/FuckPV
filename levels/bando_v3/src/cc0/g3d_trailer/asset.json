@@ -20,8 +20,8 @@
     4
   ],
   "target_triangles": 3200,
-  "final_triangles": 3200,
-  "vertex_count": 9600,
+  "final_triangles": 1120,
+  "vertex_count": 3360,
   "part_count": 19,
   "scale": 1.0,
   "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
@@ -29,14 +29,15 @@
     "method": "Blender Decimate COLLAPSE + triangulate",
     "target_tris": 3200,
     "before": 28804,
-    "after": 3200,
+    "after": 1120,
     "passes": 1,
     "delimit": [
       "MATERIAL",
       "SHARP"
-    ]
+    ],
+    "t022_before": 3200
   },
-  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~3200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~3200 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept. T-022: re-decimated for the V-42 triangle budget (3200 -> 1120 tris) via Blender Decimate COLLAPSE; UVs/materials kept.",
   "zones": [
     "Z13"
   ],
@@ -48,17 +49,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_body_pbr.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_body_pbr.mtmesh",
-      "triangles": 1886,
-      "vertices": 5658,
+      "triangles": 741,
+      "vertices": 2223,
       "aabb_min": [
         -1.330719,
         0.008398,
-        -6.906689
+        -6.80619
       ],
       "aabb_max": [
-        1.330719,
+        1.31882,
         3.997102,
-        6.899161
+        6.881753
       ]
     },
     {
@@ -67,17 +68,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x.mtmesh",
-      "triangles": 17,
-      "vertices": 51,
+      "triangles": 10,
+      "vertices": 30,
       "aabb_min": [
         -1.098983,
-        0.40817,
-        2.341253
+        0.440778,
+        2.391364
       ],
       "aabb_max": [
-        -0.982211,
-        0.643943,
-        2.574149
+        -0.983194,
+        0.616018,
+        2.53815
       ]
     },
     {
@@ -86,17 +87,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_001.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_001.mtmesh",
-      "triangles": 17,
-      "vertices": 51,
+      "triangles": 9,
+      "vertices": 27,
       "aabb_min": [
         -1.098983,
-        0.405439,
-        3.638944
+        0.440778,
+        3.699958
       ],
       "aabb_max": [
-        -0.982846,
-        0.646249,
-        3.885746
+        -1.071243,
+        0.616018,
+        3.84815
       ]
     },
     {
@@ -105,17 +106,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_002.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_002.mtmesh",
-      "triangles": 14,
-      "vertices": 42,
+      "triangles": 8,
+      "vertices": 24,
       "aabb_min": [
         -1.098983,
-        0.4239,
-        4.946659
+        0.447451,
+        4.959491
       ],
       "aabb_max": [
-        -0.982253,
-        0.660085,
-        5.169456
+        -0.983261,
+        0.611151,
+        5.15815
       ]
     },
     {
@@ -124,16 +125,16 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_003.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_003.mtmesh",
-      "triangles": 18,
-      "vertices": 54,
+      "triangles": 12,
+      "vertices": 36,
       "aabb_min": [
-        0.991349,
-        0.407311,
-        2.338481
+        1.010727,
+        0.440778,
+        2.375135
       ],
       "aabb_max": [
         1.108497,
-        0.630458,
+        0.616018,
         2.544288
       ]
     },
@@ -143,17 +144,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_004.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_004.mtmesh",
-      "triangles": 19,
-      "vertices": 57,
+      "triangles": 12,
+      "vertices": 36,
       "aabb_min": [
-        0.992036,
-        0.407826,
-        3.648481
+        0.971509,
+        0.440779,
+        3.608995
       ],
       "aabb_max": [
         1.108497,
-        0.640236,
-        3.877038
+        0.616018,
+        3.854288
       ]
     },
     {
@@ -162,17 +163,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_005.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_paint_bau_gelb_x_005.mtmesh",
-      "triangles": 17,
-      "vertices": 51,
+      "triangles": 9,
+      "vertices": 27,
       "aabb_min": [
-        0.992524,
-        0.416266,
-        4.946659
+        1.080757,
+        0.447451,
+        4.995135
       ],
       "aabb_max": [
         1.108496,
-        0.644219,
-        5.196673
+        0.609345,
+        5.164288
       ]
     },
     {
@@ -181,17 +182,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x.mtmesh",
-      "triangles": 90,
-      "vertices": 270,
+      "triangles": 30,
+      "vertices": 90,
       "aabb_min": [
-        -1.119685,
-        0.015805,
-        1.930825
+        -1.129227,
+        0.057037,
+        1.934307
       ],
       "aabb_max": [
-        -0.730801,
-        1.044588,
-        2.97195
+        -0.70994,
+        1.029469,
+        2.994954
       ]
     },
     {
@@ -200,17 +201,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_001.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_001.mtmesh",
-      "triangles": 91,
-      "vertices": 273,
+      "triangles": 30,
+      "vertices": 90,
       "aabb_min": [
-        -1.120532,
-        0.039873,
-        3.242548
+        -1.151255,
+        -0.021355,
+        3.218346
       ],
       "aabb_max": [
-        -0.725674,
-        1.041847,
-        4.27393
+        -0.711516,
+        1.053379,
+        4.306873
       ]
     },
     {
@@ -219,17 +220,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_002.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_002.mtmesh",
-      "triangles": 90,
-      "vertices": 270,
+      "triangles": 36,
+      "vertices": 108,
       "aabb_min": [
-        -1.121463,
-        0.013728,
-        4.563648
+        -1.132406,
+        -0.032126,
+        4.543174
       ],
       "aabb_max": [
-        -0.730801,
-        1.03884,
-        5.589121
+        -0.707188,
+        1.015128,
+        5.586065
       ]
     },
     {
@@ -238,16 +239,16 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_003.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_003.mtmesh",
-      "triangles": 88,
-      "vertices": 264,
+      "triangles": 31,
+      "vertices": 93,
       "aabb_min": [
-        0.740315,
-        0.008202,
-        1.947421
+        0.718154,
+        0.003622,
+        2.011883
       ],
       "aabb_max": [
-        1.129199,
-        1.042853,
+        1.173212,
+        0.967828,
         2.976055
       ]
     },
@@ -257,17 +258,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_004.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_004.mtmesh",
-      "triangles": 88,
-      "vertices": 264,
+      "triangles": 32,
+      "vertices": 96,
       "aabb_min": [
-        0.740315,
-        0.001065,
+        0.611144,
+        0.007311,
         3.243173
       ],
       "aabb_max": [
-        1.130045,
-        1.040991,
-        4.254485
+        1.166689,
+        1.05011,
+        4.23254
       ]
     },
     {
@@ -276,17 +277,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_005.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_tire_x_005.mtmesh",
-      "triangles": 86,
-      "vertices": 258,
+      "triangles": 32,
+      "vertices": 96,
       "aabb_min": [
-        0.740315,
-        0.0,
-        4.52914
+        0.716426,
+        0.188426,
+        4.533798
       ],
       "aabb_max": [
-        1.129199,
+        1.163716,
         1.054059,
-        5.607738
+        5.585732
       ]
     },
     {
@@ -295,17 +296,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x.mtmesh",
-      "triangles": 115,
-      "vertices": 345,
+      "triangles": 23,
+      "vertices": 69,
       "aabb_min": [
-        -1.076664,
-        0.22084,
-        2.120997
+        -1.161576,
+        0.237972,
+        2.085353
       ],
       "aabb_max": [
-        -0.778892,
-        0.835956,
-        2.761346
+        -0.776085,
+        0.818825,
+        2.742144
       ]
     },
     {
@@ -314,17 +315,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_001.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_001.mtmesh",
-      "triangles": 115,
-      "vertices": 345,
+      "triangles": 22,
+      "vertices": 66,
       "aabb_min": [
-        -1.078042,
-        0.22084,
-        3.430997
+        -1.167339,
+        0.237972,
+        3.417197
       ],
       "aabb_max": [
-        -0.778861,
-        0.835956,
-        4.074852
+        -0.776085,
+        0.838773,
+        4.052144
       ]
     },
     {
@@ -333,17 +334,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_002.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_002.mtmesh",
-      "triangles": 106,
-      "vertices": 318,
+      "triangles": 21,
+      "vertices": 63,
       "aabb_min": [
-        -1.076663,
-        0.210547,
-        4.766471
+        -1.193395,
+        0.232372,
+        4.739935
       ],
       "aabb_max": [
-        -0.778861,
-        0.835385,
-        5.376252
+        -0.776085,
+        0.847187,
+        5.390526
       ]
     },
     {
@@ -352,17 +353,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_003.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_003.mtmesh",
-      "triangles": 121,
-      "vertices": 363,
+      "triangles": 20,
+      "vertices": 60,
       "aabb_min": [
-        0.788406,
-        0.22084,
-        2.120997
+        0.785599,
+        0.237972,
+        2.081098
       ],
       "aabb_max": [
-        1.087556,
-        0.835956,
-        2.761335
+        1.153245,
+        0.818825,
+        2.75473
       ]
     },
     {
@@ -371,17 +372,17 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_004.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_004.mtmesh",
-      "triangles": 116,
-      "vertices": 348,
+      "triangles": 20,
+      "vertices": 60,
       "aabb_min": [
-        0.788406,
-        0.22084,
-        3.430997
+        0.785599,
+        0.1859,
+        3.39184
       ],
       "aabb_max": [
-        1.087556,
-        0.835956,
-        4.085948
+        1.184018,
+        0.837356,
+        4.052144
       ]
     },
     {
@@ -390,16 +391,16 @@
       "obj": "levels/bando_v2/src/cc0/g3d_trailer/g3d_trailer.obj",
       "file": "levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_005.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_trailer/g3d_trailer__truck-trailer_trim_white_x_005.mtmesh",
-      "triangles": 106,
-      "vertices": 318,
+      "triangles": 22,
+      "vertices": 66,
       "aabb_min": [
-        0.788374,
-        0.22084,
-        4.755418
+        0.785599,
+        0.196304,
+        4.737186
       ],
       "aabb_max": [
-        1.086177,
-        0.846249,
+        1.193277,
+        0.818825,
         5.376252
       ]
     }

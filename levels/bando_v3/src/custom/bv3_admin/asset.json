@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "main block centred x -18..18, z -7..7; canteen annex attached east x 18..34, z 1.5..11.5"
   },
-  "tris": 2730,
+  "tris": 2000,
   "part_count": 21,
   "parts": [
     "walls",
@@ -44,7 +44,7 @@
       "part_id": "walls__mat_brick_light",
       "material": "mat_brick_light",
       "material_key": "mat_brick_light",
-      "triangles": 120,
+      "triangles": 60,
       "collider_hint": false
     },
     {
@@ -52,7 +52,7 @@
       "part_id": "panel_seams__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 216,
+      "triangles": 108,
       "collider_hint": false
     },
     {
@@ -60,7 +60,7 @@
       "part_id": "plinth__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 84,
+      "triangles": 42,
       "collider_hint": false
     },
     {
@@ -68,7 +68,7 @@
       "part_id": "corridor_walls__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -76,7 +76,7 @@
       "part_id": "corridor_ceiling__mat_concrete_dark",
       "material": "mat_concrete_dark",
       "material_key": "mat_concrete_dark",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -84,7 +84,7 @@
       "part_id": "upper_block__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -92,7 +92,7 @@
       "part_id": "roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -100,7 +100,7 @@
       "part_id": "roof_booth__mat_concrete",
       "material": "mat_concrete",
       "material_key": "mat_concrete",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -108,7 +108,7 @@
       "part_id": "windows__mat_glass_dark",
       "material": "mat_glass_dark",
       "material_key": "mat_glass_dark",
-      "triangles": 188,
+      "triangles": 94,
       "collider_hint": false
     },
     {
@@ -116,7 +116,7 @@
       "part_id": "window_frames__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 504,
+      "triangles": 252,
       "collider_hint": false
     },
     {
@@ -124,7 +124,7 @@
       "part_id": "portico__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 36,
+      "triangles": 18,
       "collider_hint": false
     },
     {
@@ -132,7 +132,7 @@
       "part_id": "portico_columns__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 48,
+      "triangles": 24,
       "collider_hint": false
     },
     {
@@ -140,7 +140,7 @@
       "part_id": "doors__mat_rust",
       "material": "mat_rust",
       "material_key": "mat_rust",
-      "triangles": 24,
+      "triangles": 12,
       "collider_hint": false
     },
     {
@@ -148,7 +148,7 @@
       "part_id": "annex_walls__mat_brick",
       "material": "mat_brick",
       "material_key": "mat_brick",
-      "triangles": 72,
+      "triangles": 36,
       "collider_hint": false
     },
     {
@@ -156,7 +156,7 @@
       "part_id": "annex_roof__mat_roof_rust",
       "material": "mat_roof_rust",
       "material_key": "mat_roof_rust",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -164,7 +164,7 @@
       "part_id": "annex_frames__mat_concrete_light",
       "material": "mat_concrete_light",
       "material_key": "mat_concrete_light",
-      "triangles": 48,
+      "triangles": 24,
       "collider_hint": false
     },
     {
@@ -172,7 +172,7 @@
       "part_id": "honor_board__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 12,
+      "triangles": 6,
       "collider_hint": false
     },
     {
@@ -713,5 +713,5 @@
       "z": 7.0
     }
   },
-  "notes": "Through-corridor along X at z -1.2..1.2 height 3.3 m with open 2.2x2.1 doors at x=-18 and x=+18; upper floors solid. Annex is a closed volume with door on its south facade."
+  "notes": "Through-corridor along X at z -1.2..1.2 height 3.3 m with open 2.2x2.1 doors at x=-18 and x=+18; upper floors solid. Annex is a closed volume with door on its south facade. T-022 budget decimation: OBJ sources exported with Collapse ratio 0.5"
 }

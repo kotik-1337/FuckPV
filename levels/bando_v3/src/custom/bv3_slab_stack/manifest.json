@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 180,
-    "mode": "none",
-    "output_triangles": 180,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 90,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -111,7 +111,7 @@
         "min": [
           2.9,
           0.095,
-          -0.525
+          -0.5
         ]
       },
       "group": "rebar",
@@ -122,9 +122,9 @@
       ],
       "mesh_ref": "mesh://rebar__mat_metal.mtmesh",
       "obj": "rebar__mat_metal.obj",
-      "sha256": "85e96bbe426aeaf9c61e0f01940883e09881194f6467c7d1cc783eb958b1c249",
-      "triangles": 96,
-      "vertex_count": 256
+      "sha256": "8bf69f1ccdd78b8eda09be738b45b7ae383ecc8e26abf42ff072440dc3dfb279",
+      "triangles": 48,
+      "vertex_count": 138
     },
     {
       "aabb": {
@@ -147,20 +147,20 @@
       ],
       "mesh_ref": "mesh://slab_edges__mat_concrete_light.mtmesh",
       "obj": "slab_edges__mat_concrete_light.obj",
-      "sha256": "047c96294d0c26e662382a605b7f980d2cb53ccba74560fd0764efb78ad65f95",
-      "triangles": 36,
-      "vertex_count": 72
+      "sha256": "d93f18147384d826dcaae5c7da81d5beaad5d0608c417675833415f958bd1d30",
+      "triangles": 18,
+      "vertex_count": 38
     },
     {
       "aabb": {
         "max": [
-          3.974355,
-          1.813217,
+          3.0,
+          1.25,
           0.82
         ],
         "min": [
           -3.1,
-          -0.113217,
+          0.0,
           -0.81
         ]
       },
@@ -172,16 +172,16 @@
       ],
       "mesh_ref": "mesh://slabs__mat_concrete.mtmesh",
       "obj": "slabs__mat_concrete.obj",
-      "sha256": "ddf3c58a4dac26bdb06fc5018dc9e7474006ec27665950b5368e8e14d6ece49f",
-      "triangles": 48,
-      "vertex_count": 100
+      "sha256": "f2e9c4efc990eb2bd3f4acda3ecca8437fbf32e4a51bebca37cd36d53f91d3e4",
+      "triangles": 24,
+      "vertex_count": 48
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_slab_stack.blend",
     "format": ".blend",
-    "sha256": "6f9d70f205de95b2dc5df5f218eed55bf00b1f8409116e2d96d32114f37f0d09"
+    "sha256": "e5eda8362e0f31d99cf3f2d58d0c2fb53b293448908056cb4967c2a895d956b5"
   },
   "split_materials": true,
   "textures": [],

@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 2541,
-    "mode": "none",
-    "output_triangles": 2541,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 1541,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -220,9 +220,9 @@
       ],
       "mesh_ref": "mesh://balconies__mat_concrete_light.mtmesh",
       "obj": "balconies__mat_concrete_light.obj",
-      "sha256": "25f75bc58838de018b6c564845ebe75776ddc4a93640ca9dc8643e9115a4ce16",
-      "triangles": 96,
-      "vertex_count": 192
+      "sha256": "d66d7d1afa96aebe573fe3f1a28876bbf8fac8fa9fc2d71afa36b09ed5b92aa7",
+      "triangles": 48,
+      "vertex_count": 106
     },
     {
       "aabb": {
@@ -245,9 +245,9 @@
       ],
       "mesh_ref": "mesh://balcony_rails__mat_metal.mtmesh",
       "obj": "balcony_rails__mat_metal.obj",
-      "sha256": "ade0b86ac7c8a390e3aed67dcbb6189d7a9750ffc2fd4efffc54318264c5d3c0",
-      "triangles": 288,
-      "vertex_count": 576
+      "sha256": "ae14171cecaf12d4609d68c3f287c880498be1bee9e0ba27f077f72cf71a7b91",
+      "triangles": 144,
+      "vertex_count": 304
     },
     {
       "aabb": {
@@ -270,16 +270,16 @@
       ],
       "mesh_ref": "mesh://body__mat_concrete.mtmesh",
       "obj": "body__mat_concrete.obj",
-      "sha256": "9a02d4cba027ba2f1122c2ba71d3b66fdcce27c6d70823b75165908cec338920",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "a1347b0233112bc24e716e103217bb1d087f66b5956ecb028a7cd6fe934c3577",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
         "max": [
           0.6,
           2.15,
-          6.2
+          6.12
         ],
         "min": [
           -0.6,
@@ -295,9 +295,9 @@
       ],
       "mesh_ref": "mesh://doors__mat_rust.mtmesh",
       "obj": "doors__mat_rust.obj",
-      "sha256": "b0496c5317004283d45ae33464fc18379e05dd65ce7d3342c4cafd91f447aa38",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "ccffdaf2370057d14e101b9134e58ec6df649e27c21f0424ec866a887d4e569b",
+      "triangles": 12,
+      "vertex_count": 24
     },
     {
       "aabb": {
@@ -320,9 +320,9 @@
       ],
       "mesh_ref": "mesh://entrance_canopy__mat_concrete_light.mtmesh",
       "obj": "entrance_canopy__mat_concrete_light.obj",
-      "sha256": "d053bcbf4d5b5ffaaf33379524f00aaf054894005729c30683d560e8be3b4edb",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "f73d2ca442cb60dd17fa44c3f342cbec48fe41c2ca390912fc540328b67c7b95",
+      "triangles": 12,
+      "vertex_count": 24
     },
     {
       "aabb": {
@@ -345,9 +345,9 @@
       ],
       "mesh_ref": "mesh://panel_seams__mat_concrete_dark.mtmesh",
       "obj": "panel_seams__mat_concrete_dark.obj",
-      "sha256": "807e07b8121b6775f4a9d180732beb8583ea19542529c2067cc0182a0a6afb92",
-      "triangles": 648,
-      "vertex_count": 1248
+      "sha256": "bedc758bf26609c8427db42e2a3aa35af96dddafed45320574a0ecc763178da4",
+      "triangles": 324,
+      "vertex_count": 666
     },
     {
       "aabb": {
@@ -370,9 +370,9 @@
       ],
       "mesh_ref": "mesh://plinth__mat_concrete_dark.mtmesh",
       "obj": "plinth__mat_concrete_dark.obj",
-      "sha256": "0f0f37df3ed7e84f6a89ab3b9e3b257c657d808468e1475eb748966fc701fd9e",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "90ee01b8478436583a825c7c05fdf824f2349507056e36af26dd9efee169dea3",
+      "triangles": 6,
+      "vertex_count": 12
     },
     {
       "aabb": {
@@ -395,21 +395,21 @@
       ],
       "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
       "obj": "roof__mat_roof_rust.obj",
-      "sha256": "f2f67be7bde3917c2e0ed54ac1c1470c399f3c249e834e0ccc42623c82f0ce3e",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "f99a28bb588a7240e2b186bdb5012add7904b6f72ea3cefbae9734bd6283bdaf",
+      "triangles": 6,
+      "vertex_count": 12
     },
     {
       "aabb": {
         "max": [
-          4.2,
+          1.6,
           27.0,
           1.4
         ],
         "min": [
           -1.6,
           25.219999,
-          -2.2
+          -1.4
         ]
       },
       "group": "roof_metal",
@@ -420,9 +420,9 @@
       ],
       "mesh_ref": "mesh://roof_metal__mat_metal.mtmesh",
       "obj": "roof_metal__mat_metal.obj",
-      "sha256": "8ab553371c248a020212b4031f63f4169367646d19312a0cc213a85834728d4a",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "3273c3f78317ff42fa42771af6f2c60a758adb711a8429df07d2adb78a510dfe",
+      "triangles": 12,
+      "vertex_count": 24
     },
     {
       "aabb": {
@@ -520,9 +520,9 @@
       ],
       "mesh_ref": "mesh://window_frames__mat_concrete_light.mtmesh",
       "obj": "window_frames__mat_concrete_light.obj",
-      "sha256": "562a052ce49d7db42601aac77ffe5440aacaade7c4096a1453cc3a90d8684ba2",
-      "triangles": 688,
-      "vertex_count": 1032
+      "sha256": "47d025c2237e71d077a83d1d078598e12124c413481024a4fa8ecfc036ce3146",
+      "triangles": 344,
+      "vertex_count": 688
     },
     {
       "aabb": {
@@ -545,16 +545,16 @@
       ],
       "mesh_ref": "mesh://windows__mat_glass_dark.mtmesh",
       "obj": "windows__mat_glass_dark.obj",
-      "sha256": "ac4706b858c465b08eda4ee57c92366fc15648eaec6f9473f97bd0f104dc4ac6",
-      "triangles": 172,
-      "vertex_count": 344
+      "sha256": "840a22bf6d95dc07bf49b15202359253e5cf3b9716b1bdd072e97a23c51e5303",
+      "triangles": 86,
+      "vertex_count": 238
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_panel9.blend",
     "format": ".blend",
-    "sha256": "7078e612d112fe54ffa1e4d2c900a9e120e91c00ee90b958e3727bc292de03a4"
+    "sha256": "2d08200cc5ca0b7b84cf1c05c7d8dc768145943be547334dd4a0507d8cf0c422"
   },
   "split_materials": true,
   "textures": [],

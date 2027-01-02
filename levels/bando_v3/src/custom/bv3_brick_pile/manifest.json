@@ -34,9 +34,9 @@
   "collider_hints": [],
   "decimation": {
     "input_triangles": 168,
-    "mode": "none",
-    "output_triangles": 168,
-    "requested_ratio": 1.0,
+    "mode": "ratio",
+    "output_triangles": 84,
+    "requested_ratio": 0.5,
     "target_tris": null
   },
   "generator": "tools/blender/export_scene.py",
@@ -136,9 +136,9 @@
       ],
       "mesh_ref": "mesh://base_rubble__mat_concrete_dark.mtmesh",
       "obj": "base_rubble__mat_concrete_dark.obj",
-      "sha256": "d1c16369ffea782920024bde0bbee90d4d5671157974f9e6369f1f58cc1d839a",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "9d8be4109837e689e43a6deb456399e879471c08db160774883698d126aecd5c",
+      "triangles": 6,
+      "vertex_count": 12
     },
     {
       "aabb": {
@@ -161,9 +161,9 @@
       ],
       "mesh_ref": "mesh://heap_brick__mat_brick.mtmesh",
       "obj": "heap_brick__mat_brick.obj",
-      "sha256": "a076911c0a98f6aadabc22f84399ee4b7cf33229b14eb3ca5a61a5ad2fd02d8b",
-      "triangles": 36,
-      "vertex_count": 72
+      "sha256": "52e45a477ebc1b77446e982489093f0be65b95cf181f571d0a57508fba0617d9",
+      "triangles": 18,
+      "vertex_count": 38
     },
     {
       "aabb": {
@@ -186,9 +186,9 @@
       ],
       "mesh_ref": "mesh://heap_light__mat_brick_light.mtmesh",
       "obj": "heap_light__mat_brick_light.obj",
-      "sha256": "a42fa4e2902736aa926c054c91839341791a3aed7eee63ac3bd536b130bf6378",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "d3a710bb25904902c8e28a9c7d05ff4cc81bff53ec1925cc01a1e96987c733b5",
+      "triangles": 6,
+      "vertex_count": 14
     },
     {
       "aabb": {
@@ -211,9 +211,9 @@
       ],
       "mesh_ref": "mesh://heap_soot__mat_brick_soot.mtmesh",
       "obj": "heap_soot__mat_brick_soot.obj",
-      "sha256": "85cb604d79ac16d66e68c619a5fde1766f1c5a5eb993c9849b159c7e093c1866",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "1cbc9995a88d7091d2da7a328e95b4b48ae32d68cc985f40ddb52244d08b36cf",
+      "triangles": 6,
+      "vertex_count": 12
     },
     {
       "aabb": {
@@ -236,16 +236,16 @@
       ],
       "mesh_ref": "mesh://loose_bricks__mat_brick.mtmesh",
       "obj": "loose_bricks__mat_brick.obj",
-      "sha256": "3e8afaa94b025d0d7c582d7300eb7b88d745052b2f0c2e950b024ba42a863777",
-      "triangles": 96,
-      "vertex_count": 228
+      "sha256": "4aeeda9cb2ee8628046876d924b1a9f3f642e767e934466c702f3730343edd16",
+      "triangles": 48,
+      "vertex_count": 108
     }
   ],
   "schema_version": "1.0",
   "source": {
     "file": "bv3_brick_pile.blend",
     "format": ".blend",
-    "sha256": "309d32fec2f819a44305a66f7b3eec31f12e931c7479255283a6295ac4a1c90d"
+    "sha256": "04c8279bbe6cc7936b2b5aaa33660dff13196fedc716c9c49bae791a0667e67a"
   },
   "split_materials": true,
   "textures": [],

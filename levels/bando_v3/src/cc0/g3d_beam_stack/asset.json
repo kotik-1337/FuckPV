@@ -20,8 +20,8 @@
     0.94
   ],
   "target_triangles": 1400,
-  "final_triangles": 1400,
-  "vertex_count": 4200,
+  "final_triangles": 854,
+  "vertex_count": 2562,
   "part_count": 1,
   "scale": 1.0,
   "axis_convention": "Committed OBJ is native Blender frame (Z up, -Y forward; exported with forward=+Y/up=Z so coordinates are unchanged). Import with mtool --axes blender, which applies the proper rotation [[-1,0,0],[0,0,1],[0,1,0]] to canonical Y-up/-Z.",
@@ -29,14 +29,15 @@
     "method": "Blender Decimate COLLAPSE + triangulate",
     "target_tris": 1400,
     "before": 11268,
-    "after": 1400,
+    "after": 854,
     "passes": 1,
     "delimit": [
       "MATERIAL",
       "SHARP"
-    ]
+    ],
+    "t022_before": 1400
   },
-  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1400 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "changes": "Imported glb into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~1400 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept. T-022: re-decimated for the V-42 triangle budget (1400 -> 854 tris) via Blender Decimate COLLAPSE; UVs/materials kept.",
   "zones": [
     "Z05",
     "Z13"
@@ -49,16 +50,16 @@
       "obj": "levels/bando_v2/src/cc0/g3d_beam_stack/g3d_beam_stack.obj",
       "file": "levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh",
       "mesh_ref": "mesh://levels/bando_v2/cc0/g3d_beam_stack/g3d_beam_stack__steel-beam-stack_body_pbr.mtmesh",
-      "triangles": 1400,
-      "vertices": 4200,
+      "triangles": 854,
+      "vertices": 2562,
       "aabb_min": [
-        -2.021566,
+        -2.027734,
         0.0,
         -0.596775
       ],
       "aabb_max": [
-        2.021566,
-        0.93462,
+        2.028691,
+        0.934884,
         0.596775
       ]
     }

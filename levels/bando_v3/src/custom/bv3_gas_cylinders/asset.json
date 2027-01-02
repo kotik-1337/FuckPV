@@ -1,0 +1,95 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_gas_cylinders",
+  "title": "Oxygen cylinder rack (4 x 40 l)",
+  "display_name": "Oxygen cylinder rack (4 x 40 l)",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0; 4 cylinders along X; front +Z"
+  },
+  "tris": 436,
+  "part_count": 2,
+  "parts": [
+    "oxygen",
+    "dark"
+  ],
+  "part_info": [
+    {
+      "group": "oxygen",
+      "part_id": "oxygen__mat_paint_blue",
+      "material": "mat_paint_blue",
+      "material_key": "mat_paint_blue",
+      "triangles": 224,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 212,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_blue": {
+      "hex": "#5b7d8c",
+      "rgb": [
+        0.104616,
+        0.205079,
+        0.262251
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.6,
+    0.02,
+    -0.22
+  ],
+  "aabb_max": [
+    0.6,
+    1.52,
+    0.22
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.78,
+        0.0
+      ],
+      "half_extents": [
+        0.6,
+        0.78,
+        0.24
+      ],
+      "note": "gas cylinder cluster"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      1.2,
+      0.5,
+      1.55
+    ]
+  },
+  "notes": "Oxygen cylinder cluster; one box collider."
+}

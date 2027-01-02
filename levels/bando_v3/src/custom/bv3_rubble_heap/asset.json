@@ -1,0 +1,133 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_rubble_heap",
+  "title": "Rubble heap 4.8x3.0x1.8",
+  "display_name": "Rubble heap 4.8x3.0x1.8",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, irregular heap over x -2.3..2.3, z -1.5..1.5"
+  },
+  "tris": 192,
+  "part_count": 4,
+  "parts": [
+    "concrete",
+    "dark",
+    "brick",
+    "slate"
+  ],
+  "part_info": [
+    {
+      "group": "concrete",
+      "part_id": "concrete__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "dark",
+      "part_id": "dark__mat_concrete_dark",
+      "material": "mat_concrete_dark",
+      "material_key": "mat_concrete_dark",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "brick",
+      "part_id": "brick__mat_brick_soot",
+      "material": "mat_brick_soot",
+      "material_key": "mat_brick_soot",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "slate",
+      "part_id": "slate__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 24,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick_soot": {
+      "hex": "#6e4334",
+      "rgb": [
+        0.155926,
+        0.056128,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete_dark": {
+      "hex": "#666762",
+      "rgb": [
+        0.132868,
+        0.135633,
+        0.122139
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -2.401,
+    0.105,
+    -1.4783
+  ],
+  "aabb_max": [
+    2.4765,
+    1.6164,
+    1.9763
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.68,
+        0.0
+      ],
+      "half_extents": [
+        2.15,
+        0.68,
+        1.32
+      ],
+      "note": "rubble pile"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      4.8,
+      3.0,
+      1.8
+    ]
+  },
+  "notes": "Reusable rubble heap; main collider matches the mound footprint."
+}
