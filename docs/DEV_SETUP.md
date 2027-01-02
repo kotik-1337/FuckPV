@@ -100,6 +100,8 @@ WASM-примечания:
   event loop Node; тесты проходят в `ctest -LE slow`.
 - Для WASM `check_symbols.py` требует `wasm-objdump` (пакет `wabt` / `wasm-objdump`
   в `PATH`); при отсутствии инструмента проверка символов не выполняется.
+  Флаги WASM-сборки проверяются как `python scripts/check_flags.py --compile-commands
+  build/wasm-release/compile_commands.json --wasm` (флага `--platform` у `check_flags.py` нет).
 
 ## 4. Тесты и гейты
 
@@ -119,15 +121,19 @@ WASM-примечания:
 
 ```bash
 python scripts/check_deps.py --root . --modules modules.json
-python scripts/check_flags.py --compile-commands build/<preset>/compile_commands.json --platform windows   # или --platform linux / --wasm
+python scripts/check_flags.py --compile-commands build/<preset>/compile_commands.json                       # для WASM: + --wasm; для debug: + --allow-debug
 python scripts/check_symbols.py --build-dir build/<preset> --platform windows                               # windows / linux / wasm
 python scripts/check_mojibake.py --root .
 git diff --check
 ```
 
 - `check_deps` проверяет DAG модулей (`modules.json`), `check_flags` — strict-FP/детерминизм
-  флаги в `compile_commands.json`, `check_symbols` — отсутствие запрещённых libm/дублей
-  и корректность платформенных объектных файлов, `check_mojibake` — UTF-8/кодировку.
+  флаги в `compile_commands.json` (платформа определяется содержимым файла; для WASM —
+  `--wasm`, для debug-пресетов — `--allow-debug`, отчёт `--json-out <file>`),
+  `check_symbols` — отсутствие запрещённых libm/дублей и корректность платформенных объектных
+  файлов, `check_mojibake` — UTF-8/кодировку.
+  Примеры: `python scripts/check_flags.py --compile-commands build/windows-clangcl/compile_commands.json`,
+  `python scripts/check_flags.py --compile-commands build/wasm-release/compile_commands.json --wasm`.
 - CI: `.github/workflows/ci.yml` — Linux x64 (`linux-x64`), slow (`linux-x64-slow`, schedule/push
   main/dispatch), WASM/Node (`wasm-node`), llvmpipe (`llvmpipe-smoke`), SDL desktop
   (`linux-x64-sdl`, schedule/dispatch); `.github/workflows/betaflight.yml` — BF на Linux x86_64 и
