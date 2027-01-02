@@ -35,3 +35,6 @@
 - [ADR-049 — Раздельные слои моторов/пропеллеров, настройки и подготовка писков к прошивке (`audio_synth` v1.2)](ADR-049-audio-layers-supersaw-firmware-beeps.md)
 - [ADR-050 — Независимая настройка per-layer oversampling (`audio_synth` v1.3, T-266)](ADR-050-audio-oversampling-setting.md)
 - [ADR-051 — Модель защит пропеллеров (duct / prop guard) для core_body](ADR-051-duct-prop-guards.md) (локальный ID ветки `frames-fix` — `ADR-001-frames-fix`, перенумерован при слиянии в `main`, T-269)
+- [ADR-001-esc_simulation_bluejay — Эмуляция ESC Bluejay v0.21 и хранение настроек](ADR-001-esc_simulation_bluejay-bluejay-esc-model.md) (локальный ID ветки `esc_simulation_bluejay`)
+- [ADR-002-esc_simulation_bluejay — Подключение к ESC: движок 4-way, TCP-мост, встроенный редактор](ADR-002-esc_simulation_bluejay-esc-bridge.md) (локальный ID ветки `esc_simulation_bluejay`)
+- [ADR-003-esc_simulation_bluejay — Реальные писки моторов (BF/Bluejay) и RPM в BF Configurator](ADR-003-esc_simulation_bluejay-real-beeps-rpm.md) (локальный ID ветки `esc_simulation_bluejay`)
