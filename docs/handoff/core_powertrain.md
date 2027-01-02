@@ -9,7 +9,7 @@
   реверс); `pt_world.c` (`pt_validate/create/destroy/reset/step/get_out/hash/gyro_torque`, шина,
   механика, `pt_out`).
 
-**Проверено (Windows GCC 16.2.0):** `test_core_powertrain` (113 проверок: кодеки U-DSH-01..15,
+**Проверено (Windows GCC 16.2.0):** `test_core_powertrain` (113 проверок на дату T-001; актуально 300/300 — T-002-frames-fix, см. ниже: кодеки U-DSH-01..15,
 GCR round-trip, eRPM, батарея, 12 негативных `pt_validate`, мотор/проп, `pt_world`/детерминизм/
 `pt_hash`, bench) PASS; WASM PASS; `check_deps/flags/symbols` OK. Приняты исправления по
 кросс-ревью (ADR-020): знак `torque_nm` в `pt_prop.c` (`+sign(ω)·Q`), carry-дитер Q16 в `pt_esc.c`.
@@ -26,7 +26,9 @@ GCR round-trip, eRPM, батарея, 12 негативных `pt_validate`, м�
 **Производительность:** `pt_step` 1,06–1,22 мкс/тик при бюджете ≤10 мкс/тик (`docs/perf/core_powertrain.md`).
 
 **Следующий шаг:** подключение пресетов JSON через загрузчик (presets/), калибровка под Cinelog30,
-при необходимости — расширение API (timing в kt_eff, torque brake) через ADR.
+при необходимости — расширение API (timing в kt_eff, torque brake) через ADR. *(Выполнено далее:
+пресеты JSON подключены (T-002), калибровка 3" под Cinelog30 V3 — T-005-frames-fix, 6-й пресет
+tinywhoop 75 мм — T-007-frames-fix.)*
 
 ## T-158 (2026-12-23): исправление demag-метрики и устойчивость на полном газу
 
@@ -67,7 +69,10 @@ GCR round-trip, eRPM, батарея, 12 негативных `pt_validate`, м�
   **Влияние на 3" пресет:** `presets/drone_3_cinewhoop.json` имеет `max_erpm=250000`, но
   ранее фактически уходил к ~326–329k eRPM; теперь полный газ упирается в потолок:
   установившийся eRPM ~250k, ток ~28 А, скважность ~0.5 — 3" станет ещё медленнее до
-  перекалибровки пресета в T-004/п.1 (`presets/` не менялся). Ожидание
+  перекалибровки пресета (на момент T-002 `presets/` не менялся; выполнено в T-004-frames-fix
+  (PR #315) и T-005-frames-fix (PR #319): 3" перекалиброван под Cinelog30 V3, `max_erpm`
+  250000 согласован в `presets/drone_3_cinewhoop.json`; T-007-frames-fix добавил tinywhoop
+  75 мм — всего 6 пресетов). Ожидание
   `powertrain_current_limit_unit` (3cine) обновлено под потолок с добавлением проверок
   `|erpm| <= 1.05*max_erpm` и `duty < 0.99`.
 - **A-005 (MINOR) — перегрев АКБ в физике** (`pt_battery.c`): множитель
@@ -119,8 +124,10 @@ GCR round-trip, eRPM, батарея, 12 негативных `pt_validate`, м�
   PASS на новых golden; гейты `check_deps` OK (13 модулей, WARN platform_fs),
   `check_flags` OK (144 clang-cl), `check_symbols` OK (10 библиотек, 154757 инструкций),
   `check_mojibake` OK (1094 файла), `git diff --check` чисто.
-- **Открытые вопросы/ограничения:** A-003 требует перекалибровки 3" пресета (T-004/п.1,
-  `max_erpm` в `presets/` не трогался); A-006 реализован в `pt_world` через инверсию
+- **Открытые вопросы/ограничения:** A-003 закрыт в T-005-frames-fix (PR #319): 3" пресет
+  перекалиброван под Cinelog30 V3, `max_erpm=250000` согласован в
+  `presets/drone_3_cinewhoop.json` (T-004-frames-fix — PR #315); T-007-frames-fix добавил
+  `presets/drone_tinywhoop_75.json` (6 пресетов); A-006 реализован в `pt_world` через инверсию
   DShot-команды для BIDIR* (поля `turtle_mode` в замороженном `pt_esc` нет), для
   NORMAL/REVERSED флаг игнорируется; A-009 сохраняет ESC FAULT/BROWNOUT на обесточенной
   шине как штатную защиту (моторы не RUN, а coast); `docs/perf/mt_sim.md` не изменялся.

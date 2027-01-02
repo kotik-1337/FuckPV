@@ -248,7 +248,7 @@ stereo, `audio_post` 2000×256 stereo.
   −0.13/−0.05 дБ — критерии §15.4/§15.5 выполнены. Impact-моды вынесены в impact-шину
   (`mode_imp_z1/z2`), роторный HPF/EQ их не фильтрует; подробности — `audio.md` §10.
 
-### T-264: armed idle всех 5 пресетов (2027-01-02)
+### T-264: armed idle 5 исходных пресетов (2027-01-02; tinywhoop 75 мм — T-007-frames-fix, вне замера)
 
 - **Причина:** T-263 RPM-гейт 3000–6500 даёт 0 для 5F/5R/7LR/7R (idle RPM 2222/2499/1295/1889);
   Medium-HPF 180 Гц дополнительно режет BPF на 111/125/65/94 Гц на −8.97/−7.25/−17.84/−11.52 дБ;
@@ -262,7 +262,7 @@ stereo, `audio_post` 2000×256 stereo.
 - **Bench (Windows, последний прогон):** `audio_layers` Low/Medium/High 95.00/226.67/328.33 мкс/блок
   (1.78/4.25/6.16 %); `audio_synth` 284.50 мкс (5.33 %); `audio_post` 56.00/137.50/145.50 мкс
   (1.05/1.58/2.73 %) — в пределах бюджета; WASM audio-тесты (включая app/web) PASS.
-- **Тесты:** `test_audio_layers` OK 580 checks (добавлен `test_t264_armed_idle`: 5 пресетов, ±3 дБ,
+- **Тесты:** `test_audio_layers` OK 580 checks (добавлен `test_t264_armed_idle`: 5 исходных пресетов, tinywhoop 75 мм в тест не входит, ±3 дБ,
   silence 0/disarm/below-idle, детерминизм); `test_app_audio_output` OK 223 checks (rpm_max 30870
   fallback). Windows audio/header/api ctest 9/9 PASS; `check_flags` windows 144/wasm 143 OK;
   `check_mojibake` OK (1092/175); `llvm-nm -u audio_synth.lib` без libm/malloc/time/random/потоков.

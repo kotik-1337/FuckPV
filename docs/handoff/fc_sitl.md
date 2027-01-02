@@ -2,7 +2,20 @@
 > Betaflight 4.5.1 — единственный backend (включая WASM). Ниже — исторические срезы
 > работ, не описание поддерживаемого backend.
 
-**Актуальное состояние (T-135, 2026-12-22 — фиксация паритета):**
+> **Актуализация 2027-01-02 (T-272, `main` после волн `pid-fix`/`frames-fix`):** блок
+> «Актуальное состояние (T-135)» ниже — исторический срез на 2026-12-22. На 2027-01-02:
+> Betaflight 4.5.1 — единственный FC backend (ADR-045), cleanroom и сценарий `hover_fc`
+> удалены в T-213 (`0c85522`); актуальные golden после перегенерации `b574b8c`
+> (T-002-frames-fix, расширение `pt_hash`, A-008 AUDIT-001-frames-fix): `hover_bf`
+> `0x3df5f957218af683` (4801 хеш), `hover` `0x00ffe912330d844a` (801), `step`
+> `0x6f96984e072492db` (321), `free_fall` `0xe2330cbc2a017189` (81), `terminal`
+> `0xc6e0a7c0b32784c1` (961), `crash` `0x5797a9ca043029c2` (121); fixture
+> `tests/fixtures/bf_configurator_e2e_transcript.hex` — LF SHA-256
+> `4c81f8f730482e52b97434a4ac60f5a6310c51e897978e888a10745c9b1eefae` (T-002-pid-fix,
+> `5b2744c`); поставляемых пресетов — 6 (включая `drone_tinywhoop_75`, T-007-frames-fix).
+> Сводка и SHA-256 — `docs/perf/core_powertrain.md` §T-002-frames-fix.
+
+**Актуальное состояние (T-135, 2026-12-22 — фиксация паритета, исторический срез):**
 `cfg.tune=0`, чистый сенсор в тестах, общий предел yaw 3.6 рад/с — только порог Level A,
 не production-лимит). Общий профиль v1: rates ACTUAL 7/67/0 (670 dps на полном стике),
 PID roll 45/80/40/FF120, pitch 47/84/46/FF125, yaw 45/**20**/0/FF120 (yaw I=20 —
@@ -15,12 +28,13 @@ ADR-039). Приложение/сценарии desktop и web (WASM) испол
 HID-калибровка по устройствам и блокировка неоткалиброванного пульта — T-144, HID
 hot plug — T-145 (вне профиля FC и golden; Golden/FC-хеши не затронуты).
 
-Golden/replays/fixtures в T-135 сверены и актуальны без перегенерации: `hover`
+Golden/replays/fixtures в T-135 (историческое, на 2026-12-22) сверены без перегенерации: `hover`
 `0x195ddfcff020b547`, `step` `0xd4bd77b9bbf625f1`, `hover_fc` `0x3aa251d1f7b2bc05`,
 `hover_bf` `0x1de1f2f6b52d129d`; `free_fall` `0x467187f2a9315499`, `terminal`
 `0x827490f4ed74694c`, `crash` `0x5e795a66d27d90e8`; fixture
 `tests/fixtures/bf_configurator_e2e_transcript.hex` (LF SHA-256
-`67073ac319d098adc90445bca75f48507c38881522abe776fa30dc7df5009254`). Гейты T-135:
+`67073ac319d098adc90445bca75f48507c38881522abe776fa30dc7df5009254`). Актуальные значения —
+в блоке «Актуализация 2027-01-02» выше. Гейты T-135:
 (3 PASS + 1 SKIP), betaflight `ctest -LE "slow|level"` 72 теста (70 PASS + 2 SKIP:
 GL smoke без SDL и compare без peer), `fc_sitl_bf_msp` 158/0 (повторная `--emit`
 эмиссия совпадает с fixture после нормализации CRLF), `flight_control_e2e` 215/0 в CR и
@@ -31,8 +45,9 @@ BF, `flight_control_parity` CR 142/0 и BF 199/0, компаратор CR↔BF f
 `py_compile`, `git diff --check` — PASS. Подробности — раздел «T-135» в конце файла.
 
 > **Исторические разделы ниже (T-003…T-146):** значения в них актуальны на дату своей
-> и ARM 2600, прежние редакции golden, предел yaw 2.8 рад/с T-132). Актуальные значения —
-> в этом блоке и разделе T-135.
+> задачи (в т.ч. устаревшие дефолты, например `T_HOVER=1256` и ARM 2600, прежние редакции
+> golden, предел yaw 2.8 рад/с T-132). Актуальные значения — в блоках выше и в
+> `docs/handoff/mt_sim.md` (шапка, 2027-01-02).
 
 осей/моторов FRD и микшер приведены к ADR-024 (задача T-006). **Бэкенд по умолчанию —
 `-DMT_FC_BACKEND=stub`) — сохраняемая заглушка для сравнения/сборки без FC; desktop-бэкенд —
@@ -126,7 +141,8 @@ rank 3), throttle-отклик, ограничение интегратора, �
 независимость от MSP), ресинхронизация тика, OSD/BB/MSP заглушки (включая исключение загрузки
 глифа из хеша), профили 2/4/8 кГц, NaN/Inf-входы с восстановлением и детерминизмом, внутренний
 IMU-шум, замер `fc_step` (бюджет ≤60 мкс). `preset_loader` проверяет канон `spin_dir` во всех
-3 пресетах и негативные кейсы (не ±1, вырожденная пара). Гейты (T-010): `ctest` **19/19**
+поставляемых пресетах (на момент T-010 — 3; сейчас 6, включая tinywhoop 75 мм — T-007-frames-fix)
+и негативные кейсы (не ±1, вырожденная пара). Гейты (T-010): `ctest` **19/19**
 OK (6 библиотек, включая `render_retro`; дизасм-счётчик и порог для x86/ARM/WASM). Замер:
 `docs/perf/fc_sitl.md` (~0.063 мкс/тик на 8к, бюджет 60).
 
@@ -3101,7 +3117,7 @@ build-каталоги вне репозитория):**
 
 - **Профили.** В `src/fc_sitl/fc_parity.c`, `src/fc_sitl/bf_host/fc_parity_bf_defaults.h` и `presets/control/drone_*.json` внесены принятые кандидаты T-008: 3" `tpa_rate_pct` 28→30 и `dterm_lpf_max_hz` 150→139; 5F `pid_i` [66,70,16]→[56,60,16] (roll/pitch −15% по T-008; yaw I сохранён 16 — при 14 `flight_control_e2e` даёт yaw ±1.00 post_max 0.3006 > 0.25, при 16 — 0.2357), `tpa_rate_pct` 24→25; 5R `tpa_rate_pct` 22→24, `dterm_lpf_max_hz` 150→135, плюс A-001 yaw P 56→60, I 14→16; 7LR `pid_i` [90,95,18]→[89,94,17]; 7R baseline без изменений (в 7R override явно `pid_i[2]=18`, чтобы не наследовать 7LR `i_down1`). `presets/drone_*.json` (дескрипторы) не менялись.
 - **A-001.** В `tests/unit/test_flight_control_parity.c` порог `r5_step_yaw_0.4` возвращён 650→560 мс. После T-008-дельт 5R settle был 592.5 мс; с 5R yaw P60/I16: `r5_step_yaw_0.4` settle 544.1 мс, overshoot 20.7%, rms 0.0234, post 0.6695; `r5_yaw_high_1.0` settle 685.8 мс (было 734.3), mean 12.5497/rms 0.4488. Полный `flight_control_parity` 105 кейсов/492 проверки, 0 fail; `r5_*` 9/70, 0 fail. Обновлены ожидания `test_fc_parity`, `test_fc_sitl_bf_smoke`, `test_flight_control_e2e`, `test_mt_app.py` (`bf_pid` 36/56/50).
-- **Golden/fixture.** `hover_bf` перегенерирован (5in-профиль изменился; первое расхождение — тик 4100): replay 38 528 Б SHA-256 `E027B676C4AE7F25B71329A398C64D1F258F7AEFD51BCB16F35A0A24BA99195D` (2 генерации байт-в-байт), golden 4801 хеш SHA-256 `4E6C7EFB7EE226681882F6B8CFC08C881CA627C0D08B413CBDE88364C0834F41` (3 replay бит-в-бит), финал `0xc7e1ac953d75071a`→`0xa5c2d82a9f9f8518`, `replay_crc32=0xe7b28a59`; `det_hover_bf` PASS, `run_determinism` → OK (4801 hashes). MSP-фикстура перегенерирована `--emit`: `diff all` 2073 Б, транскрипт 3121 Б (LF 6651 Б, SHA-256 `4C81F8F730482E52B97434A4AC60F5A6310C51E897978E888A10745C9B1EEFAE`), отличия только `set i_pitch = 60`, `set i_roll = 56`, `set tpa_rate = 25`; `fc_sitl_bf_msp` 234/0.
+- **Golden/fixture.** `hover_bf` перегенерирован (5in-профиль изменился; первое расхождение — тик 4100): replay 38 528 Б SHA-256 `E027B676C4AE7F25B71329A398C64D1F258F7AEFD51BCB16F35A0A24BA99195D` (2 генерации байт-в-байт), golden 4801 хеш SHA-256 `4E6C7EFB7EE226681882F6B8CFC08C881CA627C0D08B413CBDE88364C0834F41` (3 replay бит-в-бит), финал `0xc7e1ac953d75071a`→`0xa5c2d82a9f9f8518`, `replay_crc32=0xe7b28a59`; `det_hover_bf` PASS, `run_determinism` → OK (4801 hashes). MSP-фикстура перегенерирована `--emit`: `diff all` 2073 Б, транскрипт 3121 Б (LF 6651 Б, SHA-256 `4C81F8F730482E52B97434A4AC60F5A6310C51E897978E888A10745C9B1EEFAE`), отличия только `set i_pitch = 60`, `set i_roll = 56`, `set tpa_rate = 25`; `fc_sitl_bf_msp` 234/0. Позже (T-002-frames-fix, `b574b8c`, расширение `pt_hash`) golden `hover_bf` перегенерирован: финал `0x3df5f957218af683` (актуально, см. блок «Актуализация 2027-01-02» выше и `docs/perf/core_powertrain.md` §T-002-frames-fix).
 - **Проверки.** headless Windows clang-cl 23.1.3/lld-link: `ctest -LE slow -j4` 99/99 PASS (`mt_app_gl_smoke` SKIP); `ctest -L slow -j2` 3/3 PASS; `fc_parity_unit` 128504/0, `fc_sitl_bf_smoke` 236/0, `fc_sitl_bf_osd_bb` 305/0, `flight_control_e2e` 226/0, `app_fc_defaults` 39/0, `app_drone_control_unit` 149/0, `flight_control_parity_fast` 37/189/0; `check_deps` OK, `check_flags` OK (144 clang-cl), `check_symbols` OK (10/154365), `check_mojibake` OK (1070), `git diff --check` OK. Отчёт: `docs/acceptance/T-002-pid-fix.md`.
 
 ### T-265 (2027-01-02): вкладка OSD в app.betaflight.com — build option `USE_OSD_SD` и аналоговый MAX7456 (`fix/T-265-osd-tab`)

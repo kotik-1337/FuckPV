@@ -56,7 +56,8 @@
   коды возврата 0/1/2/3; поддержка `--input <drone_dir>` или `--descriptor/--sessions/--profile`;
   `--algorithm-version v2` (иное → exit 2).
 - **Тест `tests/tooling/test_pid_tuning.py`** (ctest `pid_tuning_test` в `CMakeLists.txt`):
-  145 проверок — дескрипторы L0/L1/L2, 5 пресетов как тестовые кейсы, garage/unknown
+  145 проверок — дескрипторы L0/L1/L2, 5 исходных пресетов как тестовые кейсы (tinywhoop 75 мм,
+  T-007-frames-fix, в набор T-223 не входил; всего поставляемых пресетов — 6), garage/unknown
   дескриптор, BBL/CSV/события/overflow/anomaly/sign correction, step/release/PSD/
   saturation/I/PID-sum/ток/просадка, PASS на синтетическом плохом baseline, blocked L0,
   blocked <3 сессий, low_sample, L1 fallback/conservative, конфликт дескриптора,
@@ -145,7 +146,7 @@ python tools/pid_tune.py ab --descriptor descriptor.json --sessions sessions/ \
 
 ## Какие реальные логи нужны для T-224/T-225
 
-Сырых BF-логов в репозитории нет; для каждого из 5 классов (3", 5F, 5R, 7LR, 7R) и для
+Сырых BF-логов в репозитории нет; для каждого из 5 классов на дату T-223 (3", 5F, 5R, 7LR, 7R; 6-й пресет — tinywhoop 75 мм — добавлен T-007-frames-fix позже) и для
 garage/unseen конфигураций нужны:
 1. `descriptor.json` ≥L1 (L2 желательно) для каждой сборки (можно сгенерировать
    `descriptor-from-preset` для пресетов и заполнить фактические поля для garage).
@@ -162,17 +163,17 @@ garage/unseen конфигураций нужны:
 
 ## Следующие шаги
 
-- T-224: прогнать реальные логи 5 классов через `tools/pid_tune.py analyze`, сверить
+- T-224: прогнать реальные логи 5 классов (на дату T-224; tinywhoop 75 мм — T-007-frames-fix — позже) через `tools/pid_tune.py analyze`, сверить
   модель↔логи и обновить профили в выбранном хранилище + зеркалах BF по ADR-040.
 - T-225: полётная приёмка PO на свежих BF-логах, отчёт `docs/acceptance/T-225-pid-final.md`.
 
-## T-224 (2026-12-31) — прогон 5 пресетов через универсальный алгоритм
+## T-224 (2026-12-31) — прогон 5 исходных пресетов через универсальный алгоритм (tinywhoop 75 мм — T-007-frames-fix, в прогон не входил)
 
 **Ветка:** `task/T-224-pid-tune` (база `main` `8415f69`). **Статус:** выполнено по имеющимся данным;
 **изменения профилей не подтверждены** (вердикты `physically_limited` / `inconclusive` / `blocked`,
 ни один кейс не PASS; `accepted_steps=[]`, `delta_parameters={}`).
 
-- Получены дескрипторы `drone_descriptor_v1` для 5 пресетов через
+- Получены дескрипторы `drone_descriptor_v1` для 5 исходных пресетов (в `presets/` на момент T-224; 6-й — tinywhoop 75 мм — T-007-frames-fix; артефакты — `docs/acceptance/T-224-pid-tuning/descriptors/`: 5 файлов) через
   `python tools/pid_tune.py descriptor-from-preset --preset presets/drone_*.json ...`: все **L2**;
   3" — `auto_flags=["frame_type:cinewhoop"]` (консервативный режим), остальные без флагов.
   Артефакты: `docs/acceptance/T-224-pid-tuning/descriptors/`, baseline-профили round4 —

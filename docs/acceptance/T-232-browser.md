@@ -225,6 +225,7 @@ fetch `.mtlvl`, WebHID/Gamepad/клавиатура, browser storage, пауза
   `render_retro_core_unit`, `web_runtime_js_test`).
 - `python scripts/check_deps.py --root . --modules modules.json` — **PASS**
   (13 модулей; WARN по отсутствующим `audio_synth`/`platform_fs`, как и до задачи).
+  *Актуализировано 2027-01-02 (T-272):* на момент T-232 (2026-12-30) `audio_synth` ещё не был реализован — модуль добавлен волной звука T-254…T-266 (ADR-048/049/050), `SDL_AUDIO=ON` для desktop; сейчас `check_deps` даёт WARN только по `platform_fs` (`src/platform/fs`).
 - `python scripts/check_flags.py --compile-commands build/wasm-release/compile_commands.json
   --wasm` — **PASS** (142 файла, emcc).
 - `python scripts/check_symbols.py --build-dir build/wasm-release --platform wasm` —

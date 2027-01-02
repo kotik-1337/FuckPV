@@ -1,6 +1,6 @@
 # handoff: core_body (Stage 1)
 
-**Состояние:** реализован по `include/mt_api/core_body.h` v0.2 в `src/core/body/`:
+**Состояние:** реализован по `include/mt_api/core_body.h` (актуально v2.1, `CB_API_VERSION 0x0210`, ADR-051: append-only поля `duct_*`; изначально v0.2) в `src/core/body/`:
 - `cb_world.c` — `cb_create/destroy/reset/validate`, геометрия мира (материалы, меши, OBB, триггеры),
   `cb_world_finalize`, `cb_world_move_obb`, `cb_get_state`, `cb_set_env`, `cb_trigger_poll`,
   `cb_set_checkpoint`, `cb_respawn`, `cb_is_crashed`, `cb_state_size/serialize/hash`;
@@ -99,7 +99,11 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
   тяги в висении, доля), `float duct_ref_speed_m_s` (`V0`, м/с, скорость спада прироста до 0;
   0 допустим при `duct_thrust_gain == 0`), `float duct_drag_area_m2[3]` (доп. CdA x/y/z, м²) и
   `float duct_momentum_drag_k` (0..2, коэффициент momentum drag). Все поля = 0 по умолчанию
-  (`memset` в `mt_default_desc.c` и `map_body`); существующие пресеты не содержат `duct_*`.
+  (`memset` в `mt_default_desc.c` и `map_body`). На момент T-006-frames-fix пресеты не
+  содержали `duct_*`; в T-005-frames-fix (PR #319) и T-007-frames-fix (PR #322) поля дукта
+  добавлены в `presets/drone_3_cinewhoop.json` (`duct_thrust_gain 0.05`,
+  `duct_ref_speed_m_s 20`, `duct_drag_area_m2 [0.004,0.004,0.006]`, `duct_momentum_drag_k 0.4`)
+  и `presets/drone_tinywhoop_75.json` (`0.10`, `18`, `[0.0014,0.0016,0.0018]`, `0.5`).
 - **Физика (`src/core/body/cb_aero.c`):**
   1. прирост тяги на моторе: после `Tcmd = clamp(...)` вычисляется
      `f_duct = 1 + duct_thrust_gain * max(0, 1 - (|v_ax[i]| / V0)^2)` при
@@ -128,7 +132,9 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
 - **Ограничения/вне MVP:** отдельный момент от дукта (центр давления выше ЦТ), потери на
   кромке/зазоре, модель колец в столкновениях (`prop_hit_radius_m` остаётся) — пост-MVP;
   momentum drag учитывается только в горизонтальных осях аппарата (вертикаль — без него).
-  Калибровка параметров пресетов 3" cinewhoop / tinywhoop — T-005/T-007-frames-fix.
+  Калибровка параметров пресетов 3" cinewhoop / tinywhoop выполнена в T-005-frames-fix /
+  T-007-frames-fix (PR #319/#322; параметры — в `notes` пресетов, всего поставляемых
+  пресетов — 6).
 - **Производительность:** `cb_step` пустой мир 0.72–0.87 мкс/тик (100k, `test_core_body`,
   бюджет ≤25 мкс/тик); duct-ветки добавляют несколько операций на мотор только при ненулевых
   полях — `docs/perf/core_body.md`.
