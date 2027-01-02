@@ -1,6 +1,6 @@
 """Build bv3_techpanel - techpunk electrical node (relay cabinet + switchboard, T-022).
 
-Soviet relay cabinet RП-21 style (1.2x0.6x1.8 m) with recessed panel, relay
+Soviet relay cabinet РП-21 style (1.2x0.6x1.8 m) with recessed panel, relay
 rows and handles, plus a 0.6x0.4x1.2 m instrument switchboard with gauges and
 a small homemade side box. Dark/green enamel, non-emissive. Local: front +Z.
 """
