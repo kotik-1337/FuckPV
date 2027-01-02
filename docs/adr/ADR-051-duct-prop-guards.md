@@ -1,6 +1,6 @@
-# ADR-001-frames-fix — Модель защит пропеллеров (duct / prop guard) для core_body
+# ADR-051 — Модель защит пропеллеров (duct / prop guard) для core_body
 
-**Дата:** 2027-01-02. **Статус:** принято оркестратором ветки `frames-fix` (локальный ADR ветки; при слиянии в `main` присваивается глобальный номер).
+**Дата:** 2027-01-02. **Статус:** принято оркестратором ветки `frames-fix`; глобальный номер ADR-051 (перенумерован из локального ADR-001-frames-fix ветки `frames-fix`, задача T-269).
 **Задача:** требование PO (2027-01-02): перед созданием пресета tinywhoop класс 75 мм (п.2) сделать модель с дактами (защитой пропов) и оформить ADR.
 **Зона:** `include/mt_api/core_body.h`, `include/mt_api/core_physics.h` (версии), `src/core/body/` (`cb_aero.c`, `cb_internal.h`, `cb_validate.c`, при необходимости `cb_core.c`), `src/app/mt_preset.c`, `tests/unit/`, `docs/handoff/core_body.md`, `docs/perf/core_body.md`.
 **Изменяет:** append-only контракт `core_body.h` (`CB_API_VERSION 0x0200 -> 0x0210`), `core_physics.h` (`CP_API_VERSION 0x0110 -> 0x0120`), ключи пресета `presets/drone_*.json` (`body.duct_*` — новые необязательные поля, по умолчанию 0). `MT_API_VERSION` остаётся `0x0120` (прецедент ADR-049: инкремент версии конкретного заголовка).
@@ -20,7 +20,7 @@
 ### 1. Поля `cb_desc` (append-only в конец структуры после `_pad[2]`)
 
 ```c
-    /* Duct / prop-guard model (ADR-001-frames-fix): 0 = disabled (default). */
+    /* Duct / prop-guard model (ADR-051): 0 = disabled (default). */
     float duct_thrust_gain;        /* 0..0.5, прирост тяги в висении (доля)         */
     float duct_ref_speed_m_s;      /* V0, м/с: скорость, при которой прирост → 0;   */
                                    /* 0 при duct_thrust_gain == 0                   */
@@ -83,7 +83,7 @@ Fdy -= k_m * vrel_b.y
 
 ### 5. Версии и заголовки
 
-- `include/mt_api/core_body.h`: `#define CB_API_VERSION 0x0210u` (v2.1, ADR-001-frames-fix — append-only поля duct), комментарии к новым полям.
+- `include/mt_api/core_body.h`: `#define CB_API_VERSION 0x0210u` (v2.1, ADR-051 — append-only поля duct), комментарии к новым полям.
 - `include/mt_api/core_physics.h`: `#define CP_API_VERSION 0x0120u` (v1.2: `cp_desc` содержит `cb_desc` нового размера; append-only по смыслу, существующие поля `cp_desc` не перемещаются относительно начала структуры, размер меняется — потребители обязаны сверять `abi_version`).
 - `MT_API_VERSION` (`mt_types.h`) остаётся `0x0120` (прецедент ADR-049); `api_version`-контракт не меняется.
 - Обновить `docs/handoff/core_body.md`, `docs/handoff/core_physics.md` (если применимо) и `docs/perf/core_body.md` (бюджет тика: операции добавляются только при ненулевых duct-полях? — допустимо вычислять f_duct всегда, бюджет проверяется).

@@ -92,7 +92,7 @@ dt 1/4000 → `0xBA893F477E7CBEAB`); `check_deps/flags/symbols` OK; WASM ctest P
   `cb_obb_update_bounds()`. Кинематические OBB в уровнях MVP не используются; проверено
   только статическое `COLL`-геометрией уровней.
 
-**T-006-frames-fix (2027-01-02): модель защит пропеллеров (duct / prop guard) по ADR-001-frames-fix.**
+**T-006-frames-fix (2027-01-02): модель защит пропеллеров (duct / prop guard) по ADR-051.**
 
 - **Контракт (`include/mt_api/core_body.h`, `CB_API_VERSION 0x0200 -> 0x0210`):** в конец
   `cb_desc` (после `_pad[2]`) append-only добавлены `float duct_thrust_gain` (0..0.5, прирост

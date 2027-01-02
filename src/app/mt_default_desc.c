@@ -6,7 +6,7 @@
 
 static void default_body(cb_desc* d) {
     memset(d, 0, sizeof(*d));
-    /* ADR-001-frames-fix: duct_* stay 0 (disabled) via memset above. */
+    /* ADR-051: duct_* stay 0 (disabled) via memset above. */
     /* Betaflight order 0=FR, 1=RL, 2=FL, 3=RR, FRD; arm_len = 0.115 m (physics_model §8) */
     d->arm_pos_m[0][0] =  0.0813f; d->arm_pos_m[0][1] =  0.0813f; d->arm_pos_m[0][2] = 0.0f;
     d->arm_pos_m[1][0] = -0.0813f; d->arm_pos_m[1][1] = -0.0813f; d->arm_pos_m[1][2] = 0.0f;
