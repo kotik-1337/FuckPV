@@ -108,6 +108,37 @@ static char* remove_line_with(const char* src, const char* needle) {
     return out;
 }
 
+static char* replace_all(const char* src, const char* find, const char* repl) {
+    size_t flen = strlen(find);
+    size_t rlen = strlen(repl);
+    if (flen == 0u) return NULL;
+    size_t out_len = 0u;
+    size_t hits = 0u;
+    const char* p = src;
+    const char* hit = NULL;
+    while ((hit = strstr(p, find)) != NULL) {
+        out_len += (size_t)(hit - p) + rlen;
+        p = hit + flen;
+        hits++;
+    }
+    if (hits == 0u) return NULL;
+    out_len += strlen(p);
+    char* out = (char*)malloc(out_len + 1u);
+    if (!out) return NULL;
+    char* q = out;
+    p = src;
+    while ((hit = strstr(p, find)) != NULL) {
+        size_t pre = (size_t)(hit - p);
+        memcpy(q, p, pre);
+        q += pre;
+        memcpy(q, repl, rlen);
+        q += rlen;
+        p = hit + flen;
+    }
+    strcpy(q, p);
+    return out;
+}
+
 static size_t skip_ws_at(const char* s, size_t len, size_t i) {
     while (i < len) {
         char c = s[i];
@@ -440,6 +471,19 @@ static void mut_fail(const char* label, const char* base, const char* find,
     free(s);
 }
 
+static void mut_fail_all(const char* label, const char* base, const char* find,
+                         const char* repl, mt_status want, const char* needle) {
+    char* s = replace_all(base, find, repl);
+    checks++;
+    if (!s) {
+        printf("FAIL: mutate_all %s: pattern not found: %s\n", label, find);
+        fails++;
+        return;
+    }
+    expect_fail(label, s, want, needle);
+    free(s);
+}
+
 static void test_negative(const char* text) {
     cp_desc d;
     char err[64];
@@ -573,6 +617,59 @@ static void test_negative(const char* text) {
         }
         CHECK(guard_ok, "small err buffer no overflow");
     }
+}
+
+/* ---------------- A-007: перекрёстная валидация body <-> powertrain ---------------- */
+
+static void test_cross_validation(const char* text) {
+    /* Классы рассинхрона дублирующихся полей body/powertrain: загрузчик
+     * обязан вернуть ошибку валидации (MT_ERR_CONFIG/MT_ERR_INVALID), а не MT_OK. */
+    mut_fail("x: battery_mass", text, "\"battery_mass_kg\": 0.215,",
+             "\"battery_mass_kg\": 0.205,", MT_ERR_CONFIG, "battery_mass_kg");
+    mut_fail("x: arm_pos body", text, "[0.0813, 0.0813, 0.0],",
+             "[0.0900, 0.0813, 0.0],", MT_ERR_CONFIG, "arm_pos_m");
+    mut_fail("x: spin_dir body", text, "\"spin_dir\": [1.0, 1.0, -1.0, -1.0],",
+             "\"spin_dir\": [-1.0, -1.0, 1.0, 1.0],", MT_ERR_CONFIG, "spin_dir");
+    mut_fail("x: prop_radius", text, "\"prop_radius_m\": 0.06477,",
+             "\"prop_radius_m\": 0.07000,", MT_ERR_CONFIG, "prop_radius_m");
+    mut_fail("x: arm_len", text, "\"arm_len_m\": 0.115,", "\"arm_len_m\": 0.130,",
+             MT_ERR_CONFIG, "arm_len_m");
+    mut_fail("x: motor_count", text, "\"motor_count\": 4,", "\"motor_count\": 3,",
+             MT_ERR_INVALID, "must be 4");
+    mut_fail("x: spin_dir len", text, "\"spin_dir\": [1.0, 1.0, -1.0, -1.0],",
+             "\"spin_dir\": [1.0, 1.0, -1.0],", MT_ERR_INVALID, "array of 4");
+    mut_fail("x: arm_pos row len", text, "[0.0813, 0.0813, 0.0],",
+             "[0.0813, 0.0813],", MT_ERR_INVALID, "array of 3");
+    mut_fail("x: motor_order", text, "\"motor_order\": \"FR,RL,FL,RR\",",
+             "\"motor_order\": \"FR,FL,RL,RR\",", MT_ERR_INVALID, "motor_order");
+    mut_fail_all("x: arm_pos degenerate", text, "[-0.0813, -0.0813, 0.0],",
+                 "[0.0813, 0.0813, 0.0],", MT_ERR_CONFIG, "arm_pos_m");
+}
+
+/* ---------------- все 5 пресетов проходят загрузку и cp_validate ---------------- */
+
+static const char* ALL_PRESETS[5] = {
+    "presets/drone_3_cinewhoop.json",
+    "presets/drone_5_freestyle.json",
+    "presets/drone_5_racing.json",
+    "presets/drone_7_longrange.json",
+    "presets/drone_7_racing.json",
+};
+
+static void test_all_presets(void) {
+    for (int i = 0; i < 5; i++) {
+        cp_desc d;
+        char err[512];
+        err[0] = '\0';
+        mt_status st = mt_preset_load_file(ALL_PRESETS[i], &d, err, sizeof(err));
+        if (st != MT_OK) printf("all5 load %s: status=%d err=%s\n", ALL_PRESETS[i], (int)st, err);
+        CHECK(st == MT_OK, "5 presets: load_file MT_OK");
+        if (st == MT_OK) {
+            CHECK(cp_validate(&d, err, sizeof(err)) == MT_OK,
+                  "5 presets: cp_validate MT_OK");
+        }
+    }
+    printf("all 5 presets validated\n");
 }
 
 /* ---------------- детерминизм и общие объекты ---------------- */
@@ -765,6 +862,7 @@ int main(int argc, char** argv) {
     cp_desc presets[3];
     memset(presets, 0, sizeof(presets));
     test_load_all(presets, paths);
+    test_all_presets();
     test_equiv_5(&presets[1]);
     size_t len5 = 0;
     char* text5 = slurp(paths[1], &len5);
@@ -773,6 +871,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     test_negative(text5);
+    test_cross_validation(text5);
     test_determinism(text5, len5, &presets[1]);
     test_shared_objects(text5, &presets[1]);
     for (int p = 0; p < 3; p++) {
