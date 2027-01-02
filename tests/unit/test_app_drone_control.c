@@ -115,12 +115,13 @@ static void test_default_profiles(const char *presets_dir) {
     static const struct {
         const char *id;
         int cls;
-    } cases[5] = {{"drone_3_cinewhoop", FC_DRONE_CLASS_3IN},
+    } cases[6] = {{"drone_3_cinewhoop", FC_DRONE_CLASS_3IN},
                   {"drone_5_freestyle", FC_DRONE_CLASS_5IN},
                   {"drone_5_racing", FC_DRONE_CLASS_5IN_RACING},
                   {"drone_7_longrange", FC_DRONE_CLASS_7IN},
-                  {"drone_7_racing", FC_DRONE_CLASS_7IN_RACING}};
-    for (int i = 0; i < 5; i++) {
+                  {"drone_7_racing", FC_DRONE_CLASS_7IN_RACING},
+                  {"drone_tinywhoop_75", FC_DRONE_CLASS_TINYWHOOP}};
+    for (int i = 0; i < 6; i++) {
         char path[1200];
         char err[160], warn[200];
         app_drone_control_profile loaded, shipped;
@@ -640,8 +641,8 @@ static void test_reconcile_external(const char *root) {
 
 /* T-219: переключение всех 5 поставляемых пресетов + неизменность общих PG. */
 static void test_all_presets_switch(void) {
-    static const char *ids[5] = {"drone_3_cinewhoop", "drone_5_freestyle", "drone_5_racing",
-                                 "drone_7_longrange", "drone_7_racing"};
+    static const char *ids[6] = {"drone_3_cinewhoop", "drone_5_freestyle", "drone_5_racing",
+                                 "drone_7_longrange", "drone_7_racing", "drone_tinywhoop_75"};
     fc_config cfg = make_cfg();
     fc_ctx *fc = fc_create(&cfg, NULL);
     bf_host_parity_cfg base, cur;
@@ -652,7 +653,7 @@ static void test_all_presets_switch(void) {
     if (!fc)
         return;
     chk(fc_control_read(fc, &base) == 0, "presets: read base shared PG");
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 6; i++) {
         app_drone_control_profile p;
         err[0] = '\0';
         chk(app_drone_control_load_for_drone(NULL, NULL, ids[i], &p, err, sizeof(err), NULL,

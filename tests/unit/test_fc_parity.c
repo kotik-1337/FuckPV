@@ -469,19 +469,23 @@ static void test_t191_class_profiles(void) {
           "T-191 craft_name 5in -> class 5");
     CHECK(fc_parity_class_from_craft_name("FuckPV 7in") == FC_DRONE_CLASS_7IN,
           "T-191 craft_name 7in -> class 7");
+    CHECK(fc_parity_class_from_craft_name("FuckPV 75mm") == FC_DRONE_CLASS_TINYWHOOP,
+          "T-007 craft_name 75mm -> tinywhoop class 10");
     CHECK(fc_parity_class_from_craft_name("custom") == FC_DRONE_CLASS_5IN,
           "T-191 unknown craft_name -> baseline 5in");
     CHECK(fc_parity_class_from_craft_name(NULL) == FC_DRONE_CLASS_5IN,
           "T-191 NULL craft_name -> baseline 5in");
     CHECK(strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_3IN), "FuckPV 3in") == 0 &&
               strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_5IN), "FuckPV 5in") == 0 &&
-              strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_7IN), "FuckPV 7in") == 0,
-          "T-191 canonical craft names");
+              strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_7IN), "FuckPV 7in") == 0 &&
+              strcmp(fc_parity_class_craft_name(FC_DRONE_CLASS_TINYWHOOP), "FuckPV 75mm") == 0,
+          "T-191/T-007 canonical craft names");
     CHECK(fc_parity_class_from_prop_diameter_m(0.0762f) == FC_DRONE_CLASS_3IN &&
               fc_parity_class_from_prop_diameter_m(0.12954f) == FC_DRONE_CLASS_5IN &&
               fc_parity_class_from_prop_diameter_m(0.1778f) == FC_DRONE_CLASS_7IN &&
+              fc_parity_class_from_prop_diameter_m(0.040f) == FC_DRONE_CLASS_TINYWHOOP &&
               fc_parity_class_from_prop_diameter_m(0.0f) == FC_DRONE_CLASS_5IN,
-          "T-191 class from preset prop diameter");
+          "T-191/T-007 class from preset prop diameter");
 
     fc_parity_profile p5 = fc_parity_default();
     fc_parity_profile p5b = fc_parity_default_for_class(FC_DRONE_CLASS_5IN);
@@ -620,10 +624,39 @@ static void test_t191_class_profiles(void) {
               memcmp(&p7, &p5, sizeof(p7)) != 0,
           "T-191 class profiles differ 3/5/7");
 
+    /* T-007-frames-fix: класс 75 мм tinywhoop (10): rates 65/65/67, P 42/44/66,
+     * I 58/62/12, D 54/60/52, D_MIN 44/48/0, FF 88/92/108, TPA 28%, AG 32/32,
+     * yaw LPF 175, dterm 75/125/140, FF 44/6/1, throttle_boost 1%. */
+    fc_parity_profile p75 = fc_parity_default_for_class(FC_DRONE_CLASS_TINYWHOOP);
+    CHECK(fc_parity_validate(&p75, err, sizeof(err)) == 0, "T-007 75mm profile valid");
+    CHECK(p75.rate[0] == 65.0f && p75.rate[1] == 65.0f && p75.rate[2] == 67.0f &&
+              p75.rc_rate[0] == 7.0f && p75.rate_limit[0] == 1998.0f,
+          "T-007 75mm rates 7/65/7/67, limit 1998");
+    CHECK(p75.pid_p[0] == 42.0f && p75.pid_p[1] == 44.0f && p75.pid_p[2] == 66.0f &&
+              p75.pid_i[0] == 58.0f && p75.pid_i[1] == 62.0f && p75.pid_i[2] == 12.0f &&
+              p75.pid_d[0] == 54.0f && p75.pid_d[1] == 60.0f && p75.pid_d[2] == 52.0f &&
+              p75.pid_ff[0] == 88.0f && p75.pid_ff[1] == 92.0f && p75.pid_ff[2] == 108.0f &&
+              p75.d_min[0] == 44.0f && p75.d_min[1] == 48.0f && p75.d_min[2] == 0.0f,
+          "T-007 75mm PID/FF/D_MIN");
+    CHECK(p75.tpa_rate_pct == 28.0f && p75.tpa_breakpoint_us == 1350.0f &&
+              p75.yaw_lpf_hz == 175.0f && p75.dterm_lpf_min_hz == 75.0f &&
+              p75.dterm_lpf_max_hz == 125.0f && p75.dterm_lpf2_hz == 140.0f &&
+              p75.anti_gravity_gain == 32.0f && p75.anti_gravity_p_gain == 32.0f &&
+              p75.feedforward_smooth_pct == 44.0f && p75.feedforward_jitter == 6.0f &&
+              p75.feedforward_boost == 1.0f && p75.throttle_boost_pct == 1.0f &&
+              p75.iterm_relax_cutoff_hz == 16.0f,
+          "T-007 75mm TPA/AG/yaw/dterm/FF/boost");
+    CHECK(memcmp(&p75, &p3, sizeof(p75)) != 0 && memcmp(&p75, &p5, sizeof(p75)) != 0 &&
+              memcmp(&p75, &p7, sizeof(p75)) != 0,
+          "T-007 75mm profile distinct from 3/5/7");
+    CHECK(p5b.rate[0] == 67.0f && p5b.pid_p[0] == 36.0f,
+          "T-007 baseline 5in unchanged");
+
     /* Синхронизация per-class дефолтов CR <-> BF поле-в-поле. */
-    const int classes[5] = {FC_DRONE_CLASS_3IN, FC_DRONE_CLASS_5IN, FC_DRONE_CLASS_5IN_RACING,
-                            FC_DRONE_CLASS_7IN, FC_DRONE_CLASS_7IN_RACING};
-    for (int k = 0; k < 5; k++) {
+    const int classes[6] = {FC_DRONE_CLASS_3IN, FC_DRONE_CLASS_5IN, FC_DRONE_CLASS_5IN_RACING,
+                            FC_DRONE_CLASS_7IN, FC_DRONE_CLASS_7IN_RACING,
+                            FC_DRONE_CLASS_TINYWHOOP};
+    for (int k = 0; k < 6; k++) {
         fc_parity_profile pc = fc_parity_default_for_class(classes[k]);
         bf_host_parity_cfg bc = bf_host_parity_default_for_class(classes[k]);
         check_class_sync(&pc, &bc, classes[k]);
