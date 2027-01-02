@@ -266,7 +266,7 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     preset7 = str(presets / "drone_7_longrange.json")
     work.mkdir(parents=True, exist_ok=True)
     for stale in ("settings_ui.json", "settings_graphics.json", "settings_audio.json",
-                  "settings_hid.json"):
+                  "settings_esc.json", "settings_hid.json"):
         if (work / stale).exists():
             (work / stale).unlink()
 
@@ -2586,7 +2586,7 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     app = str(Path(args.app))
     work.mkdir(parents=True, exist_ok=True)
     for stale in ("settings_ui.json", "settings_graphics.json", "settings_audio.json",
-                  "settings_hid.json"):
+                  "settings_esc.json", "settings_hid.json"):
         if (work / stale).exists():
             (work / stale).unlink()
 
@@ -4748,6 +4748,10 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # Обе сборки покрывают синхронизацию HUD: settings-gfx выше переключает
     # HUD на вкладке «Интерфейс» и сохраняет/загружает gfx_hud=0.
 
+    # T-001-esc_simulation_bluejay: settings_esc.json v1 — загрузка/применение
+    # к 4 ESC мира, приоритеты/детерминизм, битый файл, первое сохранение, --no-save.
+    run_t001_esc_settings_e2e(chk, app, args, work)
+
     # T-255/T-266: меню → Система → Звук → правка 9 строк (включая oversampling
     # и mute) → settings_audio.json → перезапуск/чтение, disabled при enabled=off,
     # независимость от пресетов графики, битый файл (дефолты без перезаписи), --no-save.
@@ -4773,6 +4777,157 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
         return 1
     print(f"mt_app_test: PASS (e2e, {chk.checks} проверок)")
     return 0
+
+
+def run_t001_esc_settings_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
+    """T-001-esc_simulation_bluejay: settings_esc.json — load/apply/corrupt/save."""
+    # Базовая линия без файла настроек ESC (--no-save): поведение по умолчанию.
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "640", "--height", "360", "--no-save"], work, timeout=120)
+    base_out = r.stdout
+    chk.check(r.returncode == 0, f"T-001 esc baseline rc={r.returncode}: {r.stderr.strip()}")
+    base_hash = extract_field(base_out, "cp_hash")
+    chk.check(base_hash not in (None, "0x0000000000000000"),
+              f"T-001 esc baseline: cp_hash={base_hash}")
+    chk.check("ESC_SETTINGS loaded=0 corrupt=0 disabled=1 active=0" in base_out,
+              "T-001 esc baseline: --no-save must disable ESC settings")
+    chk.check("ESC_SETTINGS_APPLY target=world" not in base_out,
+              "T-001 esc baseline: no-file must not apply ESC settings")
+    chk.check(extract_field(base_out, "esc_settings_loaded") == "0" and
+              extract_field(base_out, "esc_settings_active") == "0",
+              "T-001 esc baseline: summary esc fields wrong")
+
+    # Файл настроек рядом с settings_ui.json: defaults + by_drone + by_motor.
+    d = work / "t001_esc_custom"
+    if d.exists():
+        shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True, exist_ok=True)
+    settings = d / "settings_ui.json"
+    settings.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+    esc_file = d / "settings_esc.json"
+    esc_file.write_text(json.dumps({
+        "$schema": "urn:fuckpv:schema:settings_esc:v1",
+        "format_version": 1,
+        "firmware": "bluejay",
+        "fw_revision": "0.21",
+        "layout_revision": 208,
+        "defaults": {
+            "pwm_khz_variant": 96,
+            "startup_power_min": 60,
+            "direction": 3,
+            "startup_melody_wait_ms": 0,
+        },
+        "by_drone": {"drone_5_freestyle": {"startup_power_min": 45}},
+        "by_motor": [{}, {"direction": 2}, {}, {}],
+    }, indent=2) + "\n", encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "640", "--height", "360", "--settings", str(settings)],
+            d, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-001 esc custom rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("ESC_SETTINGS loaded=1 corrupt=0 disabled=0 active=1" in out and
+              "by_drone=1 by_motor=1 source=loaded" in out,
+              "T-001 esc custom: load diagnostics missing")
+    chk.check("ESC_SETTINGS_APPLY target=world drone=drone_5_freestyle ok=1 "
+              "esc0_pwm=96 esc0_startup_min=45 esc0_startup_max=5 esc0_direction=3 "
+              "esc0_rpm_slope=9 esc0_melody_len=27 source=loaded" in out,
+              "T-001 esc custom: world apply diagnostics missing/wrong")
+    chk.check(extract_field(out, "esc_settings_loaded") == "1" and
+              extract_field(out, "esc_settings_corrupt") == "0" and
+              extract_field(out, "esc_settings_active") == "1" and
+              (_num(out, "esc_settings_applies") or 0) >= 1,
+              "T-001 esc custom: summary esc fields wrong")
+    custom_hash = extract_field(out, "cp_hash")
+    chk.check(custom_hash not in (None, base_hash),
+              f"T-001 esc custom: cp_hash not changed ({custom_hash} vs {base_hash})")
+    # Повторный запуск детерминирован (тот же файл/мир).
+    r2 = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+              "--width", "640", "--height", "360", "--settings", str(settings)],
+             d, timeout=120)
+    chk.check(r2.returncode == 0 and extract_field(r2.stdout, "cp_hash") == custom_hash,
+              "T-001 esc custom: non-deterministic cp_hash on repeat")
+    # Явный --esc-settings (альтернативный путь).
+    alt = d / "alt_esc.json"
+    alt.write_text(esc_file.read_text(encoding="utf-8"), encoding="utf-8")
+    r3 = run([app, "--headless", "--frames", "3", "--settings", str(settings),
+              "--esc-settings", str(alt)], d, timeout=60)
+    chk.check(r3.returncode == 0 and
+              f"ESC_SETTINGS loaded=1 corrupt=0 disabled=0 active=1" in r3.stdout and
+              str(alt) in r3.stdout,
+              "T-001 esc --esc-settings path not loaded")
+
+    # Битый файл: дефолты в памяти (не применяются), файл не перезаписывается.
+    cd = work / "t001_esc_corrupt"
+    if cd.exists():
+        shutil.rmtree(cd, ignore_errors=True)
+    cd.mkdir(parents=True, exist_ok=True)
+    csettings = cd / "settings_ui.json"
+    csettings.write_text('{"format_version": 1, "lang": "ru"}\n', encoding="utf-8")
+    cfile = cd / "settings_esc.json"
+    broken = '{"format_version": 1, "defaults": {"direction": '
+    cfile.write_text(broken, encoding="utf-8")
+    r = run([app, "--headless", "--scenario", "stage4", "--frames", "140",
+             "--width", "640", "--height", "360", "--settings", str(csettings)],
+            cd, timeout=120)
+    out = r.stdout
+    chk.check(r.returncode == 0, f"T-001 esc corrupt rc={r.returncode}: {r.stderr.strip()}")
+    chk.check("ESC_SETTINGS loaded=0 corrupt=1" in out and
+              "active=0" in out and "ESC_SETTINGS_WARN text=" in out,
+              "T-001 esc corrupt: diagnostics missing")
+    chk.check("ESC_SETTINGS_APPLY target=world" not in out,
+              "T-001 esc corrupt: inactive settings must not apply")
+    chk.check(extract_field(out, "esc_settings_corrupt") == "1" and
+              extract_field(out, "esc_settings_active") == "0" and
+              extract_field(out, "cp_hash") == base_hash,
+              "T-001 esc corrupt: must fall back to baseline and keep corrupt flag")
+    chk.check(cfile.read_text(encoding="utf-8") == broken,
+              "T-001 esc corrupt: file was overwritten")
+
+    # Первое сохранение из UI/API создаёт settings_esc.json с дефолтами; затем читается.
+    sd = work / "t001_esc_save"
+    if sd.exists():
+        shutil.rmtree(sd, ignore_errors=True)
+    sd.mkdir(parents=True, exist_ok=True)
+    ssettings = sd / "settings_ui.json"
+    r = run([app, "--headless", "--scenario", "settings", "--frames", "70",
+             "--settings", str(ssettings)], sd, timeout=60)
+    chk.check(r.returncode == 0 and "SETTINGS_SAVED" in r.stdout,
+              f"T-001 esc save scenario rc={r.returncode}: {r.stderr.strip()}")
+    sfile = sd / "settings_esc.json"
+    chk.check(sfile.exists(), "T-001 esc: settings_esc.json not created on first save")
+    sj = {}
+    if sfile.exists():
+        try:
+            sj = json.loads(sfile.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            chk.check(False, f"T-001 esc: saved settings_esc.json invalid: {exc}")
+    sdef = sj.get("defaults", {}) if isinstance(sj, dict) else {}
+    chk.check(sj.get("$schema") == "urn:fuckpv:schema:settings_esc:v1" and
+              sj.get("format_version") == 1 and sj.get("firmware") == "bluejay" and
+              sj.get("fw_revision") == "0.21" and sj.get("layout_revision") == 208 and
+              sdef.get("pwm_khz_variant") == 48 and
+              sdef.get("startup_power_min") == 21 and sdef.get("direction") == 1 and
+              sdef.get("startup_melody_wait_ms") == 0,
+              f"T-001 esc: saved defaults/header wrong ({sj.get('$schema')}, {sdef})")
+    r = run([app, "--headless", "--frames", "3", "--settings", str(ssettings)], sd,
+            timeout=60)
+    chk.check(r.returncode == 0 and "ESC_SETTINGS loaded=1 corrupt=0 disabled=0 active=1" in
+              r.stdout and "source=loaded" in r.stdout,
+              "T-001 esc: saved file not loaded on restart")
+
+    # --no-save: файл не читается и не создаётся.
+    nd = work / "t001_esc_nosave"
+    if nd.exists():
+        shutil.rmtree(nd, ignore_errors=True)
+    nd.mkdir(parents=True, exist_ok=True)
+    nsettings = nd / "settings_ui.json"
+    r = run([app, "--headless", "--scenario", "settings", "--frames", "70",
+             "--no-save", "--settings", str(nsettings)], nd, timeout=60)
+    chk.check(r.returncode == 0 and
+              "ESC_SETTINGS loaded=0 corrupt=0 disabled=1 active=0" in r.stdout,
+              "T-001 esc nosave: diagnostics wrong")
+    chk.check(not (nd / "settings_esc.json").exists() and not nsettings.exists(),
+              "T-001 esc nosave: --no-save wrote settings files")
 
 
 def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
