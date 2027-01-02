@@ -7,6 +7,7 @@
 
 #include <float.h>
 #include <limits.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1003,7 +1004,7 @@ static const char* const BODY_KEYS[] = {
     "contact_slop_m", "contact_baumgarte", "contact_iterations", "auto_respawn"
 };
 
-static int map_body(mctx* m, const jval* o, cb_desc* b) {
+static int map_body(mctx* m, const jval* o, cb_desc* b, float* arm_len_out) {
     memset(b, 0, sizeof(*b));
     float arm_len = 0.0f;
     if (!get_f32(m, o, "arm_len_m", 1, &arm_len)) return 0;
@@ -1011,6 +1012,7 @@ static int map_body(mctx* m, const jval* o, cb_desc* b) {
         m_failf(m, o, "field 'arm_len_m' must be > 0");
         return 0;
     }
+    if (arm_len_out) *arm_len_out = arm_len;
     const char* mo = NULL;
     size_t mo_len = 0;
     if (!get_str(m, o, "motor_order", 1, &mo, &mo_len)) return 0;
@@ -1312,6 +1314,139 @@ static int map_powertrain(mctx* m, const jval* o, pt_desc* d) {
                             sizeof(POWERTRAIN_KEYS) / sizeof(POWERTRAIN_KEYS[0]));
 }
 
+/* --- A-007: перекрёстная валидация дублирующихся полей body <-> powertrain --- */
+
+/* Допуски (дублирующие поля в одном JSON-пресете должны совпадать):
+ * - масса АКБ: одинаковые кг в двух полях; 0.01 % покрывает float32-различия
+ *   десятичных записей одной величины (для 0.215 кг это 0.02 г);
+ * - arm_pos_m body vs powertrain: 1e-5 м (0.01 мм) на компоненту — значения
+ *   копируются из одного JSON, допуск покрывает только float32-округление;
+ * - prop_radius_m vs prop[i].diameter_m/2: 0.1 % (для 5" ~0.065 мм), чтобы
+ *   прощать округление радиуса в JSON до 0.1 мм;
+ * - arm_len_m vs |arm_pos_m[i]|: 0.1 % + 1e-5 м. Семантика arm_len —
+ *   радиус от центра до мотора (половина диагонали). В пресетах arm_pos_m
+ *   округлён до 0.1 мм, максимальное фактическое расхождение 0.033 % (7LR:
+ *   0.160 vs |(0.1131, 0.1131)| = 0.159947), поэтому 0.1 % проходит с запасом
+ *   и ловит реальный рассинхрон геометрии (>= 1 мм). */
+#define PRESET_MASS_REL_TOL    1.0e-4f
+#define PRESET_ARM_POS_ABS_TOL 1.0e-5f
+#define PRESET_PROP_R_REL_TOL  1.0e-3f
+#define PRESET_ARM_LEN_REL_TOL 1.0e-3f
+#define PRESET_ARM_LEN_ABS_TOL 1.0e-5f
+#define PRESET_GEOM_MIN        1.0e-5f
+
+static float preset_fabs(float x) { return x < 0.0f ? -x : x; }
+
+static int preset_near_abs(float a, float b, float abs_tol) {
+    return preset_fabs(a - b) <= abs_tol;
+}
+
+static int preset_near_rel(float a, float b, float rel_tol, float abs_tol) {
+    float m = preset_fabs(a) > preset_fabs(b) ? preset_fabs(a) : preset_fabs(b);
+    return preset_fabs(a - b) <= abs_tol + rel_tol * m;
+}
+
+static float preset_vlen3(const float v[3]) {
+    return sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+/* Проверки согласованности после map_body/map_powertrain, до cp_validate.
+ * Публичный cp_validate намеренно не содержит этих проверок: легаси
+ * mt_default_desc (A-014) исторически несогласован (battery.mass_kg 0.204 vs
+ * body.battery_mass_kg 0.215, prop_radius_m 0.065 vs D/2 0.06477), и его
+ * синхронизация — отдельная задача с перегенерацией golden. Загрузчик
+ * пресетов требует полной согласованности (A-007, AUDIT-001-frames-fix). */
+static int validate_cross(mctx* m, const jval* body, const jval* pt,
+                          const cp_desc* d, float arm_len_m) {
+    const cb_desc* b = &d->body;
+    const pt_desc* p = &d->powertrain;
+
+    /* Число моторов и массивов: пресет дрона — quad X (4 мотора); массивы
+     * motor[]/esc[]/prop[]/arm_pos_m/spin_dir в структурах имеют длину 4. */
+    if (p->motor_count != PT_MAX_MOTORS) {
+        m_failf(m, pt, "cross: powertrain.motor_count must be %u (got %u)",
+                (unsigned)PT_MAX_MOTORS, (unsigned)p->motor_count);
+        return 0;
+    }
+    if (PT_MAX_MOTORS != 4u) {
+        m_failf(m, pt, "cross: unsupported motor geometry (PT_MAX_MOTORS != 4)");
+        return 0;
+    }
+
+    /* Масса АКБ: body.battery_mass_kg == powertrain.battery.mass_kg. */
+    if (!preset_near_rel(b->battery_mass_kg, p->battery.mass_kg, PRESET_MASS_REL_TOL,
+                         1.0e-6f)) {
+        m_failf(m, body,
+                "cross: body.battery_mass_kg (%.6g) != powertrain.battery.mass_kg (%.6g)",
+                (double)b->battery_mass_kg, (double)p->battery.mass_kg);
+        return 0;
+    }
+
+    /* Плечи и направления моторов продублированы в body и powertrain. */
+    for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
+        for (int k = 0; k < 3; k++) {
+            if (!preset_near_abs(b->arm_pos_m[i][k], p->arm_pos_m[i][k],
+                                 PRESET_ARM_POS_ABS_TOL)) {
+                m_failf(m, body,
+                        "cross: body.arm_pos_m[%u][%d] (%.6g) != "
+                        "powertrain.arm_pos_m (%.6g)",
+                        (unsigned)i, k, (double)b->arm_pos_m[i][k],
+                        (double)p->arm_pos_m[i][k]);
+                return 0;
+            }
+        }
+        if (!(b->spin_dir[i] == p->spin_dir[i])) {
+            m_failf(m, body,
+                    "cross: body.spin_dir[%u] (%.3g) != powertrain.spin_dir (%.3g)",
+                    (unsigned)i, (double)b->spin_dir[i], (double)p->spin_dir[i]);
+            return 0;
+        }
+    }
+
+    /* Радиус винта в body == половина диаметра каждого prop[i]. */
+    for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
+        float half_d = 0.5f * p->prop[i].diameter_m;
+        if (!preset_near_rel(b->prop_radius_m, half_d, PRESET_PROP_R_REL_TOL, 1.0e-6f)) {
+            m_failf(m, body,
+                    "cross: body.prop_radius_m (%.6g) != powertrain.prop[%u].diameter_m/2 "
+                    "(%.6g)",
+                    (double)b->prop_radius_m, (unsigned)i, (double)half_d);
+            return 0;
+        }
+    }
+
+    /* arm_len_m (радиус центр->мотор) == |arm_pos_m[i]| для всех моторов. */
+    for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
+        float len = preset_vlen3(b->arm_pos_m[i]);
+        if (!preset_near_rel(arm_len_m, len, PRESET_ARM_LEN_REL_TOL,
+                             PRESET_ARM_LEN_ABS_TOL)) {
+            m_failf(m, body,
+                    "cross: body.arm_len_m (%.6g) != |body.arm_pos_m[%u]| (%.6g)",
+                    (double)arm_len_m, (unsigned)i, (double)len);
+            return 0;
+        }
+    }
+
+    /* motor_order = "FR,RL,FL,RR" (проверен в map_body) и квадрокоптерная
+     * геометрия: каждый мотор в своём квадранте FRD (+x вперёд, +y вправо):
+     * FR (+,+), RL (-,-), FL (+,-), RR (-,+). Вырожденные/совпавшие позиции
+     * (нулевые или коллинеарные) отсекаются. */
+    static const float sx[4] = { 1.0f, -1.0f, 1.0f, -1.0f };
+    static const float sy[4] = { 1.0f, -1.0f, -1.0f, 1.0f };
+    for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
+        float ax = sx[i] * b->arm_pos_m[i][0];
+        float ay = sy[i] * b->arm_pos_m[i][1];
+        if (!(ax > PRESET_GEOM_MIN && ay > PRESET_GEOM_MIN)) {
+            m_failf(m, body,
+                    "cross: body.arm_pos_m[%u] degenerate or inconsistent with "
+                    "motor_order \"FR,RL,FL,RR\"",
+                    (unsigned)i);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static const char* const ROOT_KEYS[] = {
     "$schema", "format_version", "kind", "name", "class", "notes", "master_seed",
     "body", "powertrain", "video_link", "powertrain_limits"
@@ -1368,9 +1503,14 @@ static mt_status map_root(mctx* m, const jval* root, cp_desc* out) {
     out->struct_size = (uint32_t)sizeof(*out);
     out->abi_version = CP_API_VERSION;
     out->master_seed = seed;
-    if (!map_body(m, body, &out->body)) return MT_ERR_INVALID;
+    float arm_len_m = 0.0f;
+    if (!map_body(m, body, &out->body, &arm_len_m)) return MT_ERR_INVALID;
     if (!map_powertrain(m, pt, &out->powertrain)) return MT_ERR_INVALID;
     if (m->failed) return MT_ERR_INVALID;
+    if (!validate_cross(m, body, pt, out, arm_len_m)) {
+        memset(out, 0, sizeof(*out));
+        return MT_ERR_CONFIG;
+    }
     if (cp_validate(out, m->err, m->err_cap) != MT_OK) {
         memset(out, 0, sizeof(*out));
         return MT_ERR_CONFIG;

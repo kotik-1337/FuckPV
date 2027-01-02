@@ -272,3 +272,15 @@ replay-прогона байт-идентичны; `run_determinism.py --scenari
   `check_deps` (14), `check_flags` (32 CR / 141 BF), `check_symbols` (9/77 723 CR,
   10/146 249 BF), `check_mojibake` (706), `py_compile`, `git diff --check` — PASS.
   CI в GitHub не проверялся по указанию PO (один прогон после T-144/T-145/T-135).
+
+## T-003-frames-fix (2027-01-02): перекрёстная валидация пресетов (A-007)
+
+- `src/app/mt_preset.c`: после `map_body`/`map_powertrain` и до `cp_validate` выполняется
+  `validate_cross` — согласованность дублирующихся полей `body`↔`powertrain`: `battery_mass_kg`
+  vs `battery.mass_kg` (отн. 0.01 %), `arm_pos_m` (1e-5 м), `spin_dir` (точно),
+  `prop_radius_m == prop[i].diameter_m/2` (отн. 0.1 %), `arm_len_m ≈ |arm_pos_m[i]|`
+  (отн. 0.1 % + 1e-5 м), `motor_count == 4`/длины массивов, невырожденность геометрии и
+  соответствие `motor_order` «FR,RL,FL,RR». Ошибка — `MT_ERR_CONFIG` с текстом `cross: ...`.
+  Все 5 пресетов `presets/drone_*.json` проходят; негативные тесты — `tests/unit/test_presets.c`
+  (269 проверок, 0 fail). `cp_validate` не менялся по A-007 (легаси `mt_default_desc` несогласован,
+  A-014); A-013 (`cp_validate`: единый dt 1/8000) — в `docs/handoff/core_physics.md`.
