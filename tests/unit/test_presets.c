@@ -822,22 +822,13 @@ static void test_fgd_classes(void) {
 /* ---------------- ADR-001-frames-fix: duct_* preset keys ---------------- */
 
 static void test_duct_presets(const char* text) {
-    /* T-005-frames-fix: 5" freestyle содержит duct_* (нулевые); подменяем на
-     * ненулевые значения и проверяем мапинг + негативы (ADR-001-frames-fix). */
-    char* dj = replace_once(text, "\"duct_thrust_gain\": 0.0,",
-                            "\"duct_thrust_gain\": 0.10,");
-    char* t2 = dj ? replace_once(dj, "\"duct_ref_speed_m_s\": 0.0,",
-                                 "\"duct_ref_speed_m_s\": 4.0,") : NULL;
-    free(dj);
-    dj = t2;
-    t2 = dj ? replace_once(dj, "\"duct_drag_area_m2\": [0.0, 0.0, 0.0],",
-                           "\"duct_drag_area_m2\": [0.0012, 0.0015, 0.0018],") : NULL;
-    free(dj);
-    dj = t2;
-    t2 = dj ? replace_once(dj, "\"duct_momentum_drag_k\": 0.0,",
-                           "\"duct_momentum_drag_k\": 0.5,") : NULL;
-    free(dj);
-    dj = t2;
+    /* Пресет с новыми необязательными ключами body.duct_* мапится в cb_desc. */
+    char* dj = replace_once(text, "\"body\": {",
+                            "\"body\": {\n"
+                            "    \"duct_thrust_gain\": 0.10,\n"
+                            "    \"duct_ref_speed_m_s\": 4.0,\n"
+                            "    \"duct_drag_area_m2\": [0.0012, 0.0015, 0.0018],\n"
+                            "    \"duct_momentum_drag_k\": 0.5,");
     checks++;
     if (!dj) {
         printf("FAIL: duct keys mutation pattern missing\n");
