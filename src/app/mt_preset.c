@@ -997,7 +997,8 @@ static const char* const BODY_KEYS[] = {
     "arm_len_m", "motor_order", "arm_pos_m", "thrust_axis", "spin_dir", "dry_mass_kg",
     "battery_mass_kg", "inertia_kgm2", "inertia_source", "inertia_offdiag",
     "aero_cp_from_cg_m", "drag_area_m2", "k_wash", "k_interference", "propwash_gain",
-    "vrs_gain", "ground_effect_enable", "ground_effect_max", "ground_h_min_frac",
+    "vrs_gain", "duct_thrust_gain", "duct_ref_speed_m_s", "duct_drag_area_m2",
+    "duct_momentum_drag_k", "ground_effect_enable", "ground_effect_max", "ground_h_min_frac",
     "gravity_m_s2", "rho_kg_m3", "ground_y_m", "max_speed_m_s", "max_rate_rad_s",
     "body_radius_m", "body_half_len_m", "prop_radius_m", "prop_hit_radius_m",
     "collision_mask", "crash_energy_j", "prop_crash_energy_j", "crash_time_s",
@@ -1040,6 +1041,11 @@ static int map_body(mctx* m, const jval* o, cb_desc* b, float* arm_len_out) {
     if (!get_f32(m, o, "k_interference", 1, &b->k_interference)) return 0;
     if (!get_f32(m, o, "propwash_gain", 1, &b->propwash_gain)) return 0;
     if (!get_f32(m, o, "vrs_gain", 1, &b->vrs_gain)) return 0;
+    /* ADR-001-frames-fix: optional duct/prop-guard fields (absent = 0). */
+    if (!get_f32(m, o, "duct_thrust_gain", 0, &b->duct_thrust_gain)) return 0;
+    if (!get_f32(m, o, "duct_ref_speed_m_s", 0, &b->duct_ref_speed_m_s)) return 0;
+    if (!get_f32_vec(m, o, "duct_drag_area_m2", 0, b->duct_drag_area_m2, 3u)) return 0;
+    if (!get_f32(m, o, "duct_momentum_drag_k", 0, &b->duct_momentum_drag_k)) return 0;
     uint8_t ge_en = 1u;
     if (!get_flag01(m, o, "ground_effect_enable", 0, &ge_en)) return 0;
     if (!get_f32(m, o, "ground_effect_max", 1, &b->ground_effect_max)) return 0;

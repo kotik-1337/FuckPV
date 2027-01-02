@@ -156,7 +156,259 @@ static void test_validate(void) {
     BAD_DESC(dd.contact_baumgarte = 1.5f, "baumgarte big");
     BAD_DESC(dd.contact_iterations = 0, "iterations zero");
     BAD_DESC(dd.auto_respawn = 2, "auto_respawn bad");
+    /* ADR-001-frames-fix §3: duct / prop-guard validation. */
+    BAD_DESC(dd.duct_thrust_gain = -0.01f, "duct gain negative");
+    BAD_DESC(dd.duct_thrust_gain = 0.6f, "duct gain > 0.5");
+    BAD_DESC(dd.duct_thrust_gain = MT_NAN, "duct gain NaN");
+    BAD_DESC(dd.duct_thrust_gain = MT_INF, "duct gain Inf");
+    BAD_DESC(dd.duct_ref_speed_m_s = -1.0f, "duct ref speed negative");
+    BAD_DESC(dd.duct_ref_speed_m_s = MT_NAN, "duct ref speed NaN");
+    BAD_DESC(dd.duct_ref_speed_m_s = MT_INF, "duct ref speed Inf");
+    BAD_DESC(dd.duct_thrust_gain = 0.1f; dd.duct_ref_speed_m_s = 0.0f,
+             "duct gain>0 ref_speed=0");
+    BAD_DESC(dd.duct_drag_area_m2[0] = -0.001f, "duct drag negative x");
+    BAD_DESC(dd.duct_drag_area_m2[1] = MT_NAN, "duct drag NaN y");
+    BAD_DESC(dd.duct_drag_area_m2[2] = MT_INF, "duct drag Inf z");
+    BAD_DESC(dd.duct_momentum_drag_k = -0.1f, "duct momentum negative");
+    BAD_DESC(dd.duct_momentum_drag_k = 2.5f, "duct momentum > 2");
+    BAD_DESC(dd.duct_momentum_drag_k = MT_NAN, "duct momentum NaN");
+    BAD_DESC(dd.duct_momentum_drag_k = MT_INF, "duct momentum Inf");
 #undef BAD_DESC
+
+    /* Valid duct configurations (boundaries and zero-gain variants). */
+    cb_desc v = base;
+    v.duct_thrust_gain = 0.5f;
+    v.duct_ref_speed_m_s = 0.01f;
+    v.duct_drag_area_m2[0] = 0.001f;
+    v.duct_drag_area_m2[1] = 0.002f;
+    v.duct_drag_area_m2[2] = 0.003f;
+    v.duct_momentum_drag_k = 2.0f;
+    CHECK(cb_validate(&v, err, sizeof(err)) == MT_OK, "validate duct boundaries OK");
+    cb_desc v2 = base;
+    v2.duct_ref_speed_m_s = 0.0f;
+    v2.duct_drag_area_m2[2] = 0.005f;
+    v2.duct_momentum_drag_k = 0.5f;
+    CHECK(cb_validate(&v2, err, sizeof(err)) == MT_OK,
+          "validate duct drag/momentum with gain=0 OK");
+    cb_desc v3 = base;
+    v3.duct_ref_speed_m_s = 5.0f; /* gain 0: ref speed allowed nonzero */
+    CHECK(cb_validate(&v3, err, sizeof(err)) == MT_OK,
+          "validate duct ref_speed with gain=0 OK");
+}
+
+/* ---------- ADR-001-frames-fix: duct / prop-guard model ---------- */
+
+typedef struct {
+    mt_vec3 F;
+    mt_vec3 M;
+    float thrust_n0;
+    float thrust_eff_n0;
+} duct_aero_res;
+
+static duct_aero_res duct_aero_at(const cb_desc* d, mt_vec3 v_frd,
+                                  const cb_actuation* act, int rotors) {
+    duct_aero_res r;
+    memset(&r, 0, sizeof(r));
+    mt_quat qid = { 0.0f, 0.0f, 0.0f, 1.0f };
+    mt_pose spawn = pose_make(0.0f, 10.0f, 0.0f, qid);
+    cb_world* w = cb_create(d, NULL);
+    if (!w) return r;
+    cb_reset(w, d, &spawn, 1u);
+    w->vel = v_frd; /* identity orientation: FRD axes == world axes */
+    cb_aero_step(w, act, 1.0f / 8000.0f, rotors, &r.F, &r.M);
+    r.thrust_n0 = w->thrust_n[0];
+    r.thrust_eff_n0 = w->thrust_eff_n[0];
+    cb_destroy(w);
+    return r;
+}
+
+static void test_duct_model(void) {
+    cb_desc base = base_desc();
+    base.ground_y_m = -100000.0f; /* ground effect exactly 1 */
+    float Tcmd = (base.dry_mass_kg + base.battery_mass_kg) * base.gravity_m_s2 * 0.25f;
+    cb_actuation act;
+    memset(&act, 0, sizeof(act));
+    for (int i = 0; i < 4; i++) act.thrust_n[i] = Tcmd;
+
+    /* --- 1/2. thrust gain: at v_ax=0 -> x(1+gain); at |v_ax|>=V0 -> x1;
+     *          monotonic decrease between; direction unchanged. --- */
+    cb_desc base_thr = base;
+    base_thr.drag_area_m2[0] = 0.0f;
+    base_thr.drag_area_m2[1] = 0.0f;
+    base_thr.drag_area_m2[2] = 0.0f;
+    cb_desc d = base_thr;
+    d.duct_thrust_gain = 0.10f;
+    d.duct_ref_speed_m_s = 5.0f;
+    cb_desc d0 = base_thr; /* duct disabled */
+    duct_aero_res r0 = duct_aero_at(&d0, (mt_vec3){ 0.0f, 0.0f, 0.0f }, &act, 1);
+    duct_aero_res rg = duct_aero_at(&d, (mt_vec3){ 0.0f, 0.0f, 0.0f }, &act, 1);
+    float F0 = 4.0f * Tcmd;
+    CHECK_NEAR(-r0.F.z, F0, F0 * 1.0e-5f, "duct: disabled hover F matches");
+    CHECK_NEAR(-rg.F.z, F0 * 1.10f, F0 * 1.0e-5f, "duct: gain 0.10 at v_ax=0");
+    CHECK_NEAR(rg.thrust_n0, Tcmd * 1.10f, Tcmd * 1.0e-5f,
+               "duct: thrust_n includes duct gain");
+    CHECK_NEAR(rg.thrust_eff_n0, Tcmd * 1.10f, Tcmd * 1.0e-5f,
+               "duct: thrust_eff_n includes duct gain");
+    CHECK(rg.F.x == 0.0f && rg.F.y == 0.0f && rg.F.z < 0.0f,
+          "duct: thrust direction unchanged");
+    CHECK(dabs((double)rg.M.x) < 1e-6 && dabs((double)rg.M.y) < 1e-6 &&
+          dabs((double)rg.M.z) < 1e-6, "duct: no extra moment");
+
+    /* Sweep along the thrust axis (negative FRD z = climbing, no VRS/propwash). */
+    float prev_f = 1.0e9f;
+    int mono_ok = 1;
+    for (int k = 0; k <= 4; k++) {
+        float V = 1.0f * (float)k; /* 0..4 < V0=5 */
+        duct_aero_res rr = duct_aero_at(&d, (mt_vec3){ 0.0f, 0.0f, -V }, &act, 1);
+        float r = V / 5.0f;
+        float expect = 1.10f - 0.10f * (r * r);
+        float fmeas = (-rr.F.z) / F0;
+        CHECK_NEAR(fmeas, expect, 2.0e-5f, "duct: gain sweep formula");
+        if (!(fmeas < prev_f)) mono_ok = 0;
+        prev_f = fmeas;
+    }
+    CHECK(mono_ok, "duct: gain monotonic decrease");
+
+    /* At and above V0 multiplier is exactly 1 (bitwise with disabled desc). */
+    duct_aero_res rv0 = duct_aero_at(&d, (mt_vec3){ 0.0f, 0.0f, -5.0f }, &act, 1);
+    duct_aero_res rv1 = duct_aero_at(&d, (mt_vec3){ 0.0f, 0.0f, -7.0f }, &act, 1);
+    duct_aero_res rb5 = duct_aero_at(&d0, (mt_vec3){ 0.0f, 0.0f, -5.0f }, &act, 1);
+    duct_aero_res rb7 = duct_aero_at(&d0, (mt_vec3){ 0.0f, 0.0f, -7.0f }, &act, 1);
+    CHECK(rv0.F.z == rb5.F.z && rv0.F.x == rb5.F.x && rv0.F.y == rb5.F.y,
+          "duct: |v_ax|=V0 force equals disabled");
+    CHECK(rv1.F.z == rb7.F.z && rv1.F.x == rb7.F.x && rv1.F.y == rb7.F.y,
+          "duct: |v_ax|>V0 force equals disabled");
+    CHECK(rv0.thrust_eff_n0 == rb5.thrust_eff_n0, "duct: V0 thrust_eff == disabled");
+
+    /* Symmetry of |v_ax|: descending with VRS disabled gives same multiplier. */
+    cb_desc d_sym = d;
+    d_sym.vrs_gain = 0.0f;
+    duct_aero_res rup = duct_aero_at(&d_sym, (mt_vec3){ 0.0f, 0.0f, -2.5f }, &act, 1);
+    duct_aero_res rdn = duct_aero_at(&d_sym, (mt_vec3){ 0.0f, 0.0f, 2.5f }, &act, 1);
+    CHECK_NEAR((-rup.F.z) / F0, (-rdn.F.z) / F0, 1.0e-5f, "duct: |v_ax| symmetric");
+
+    /* gain=0 (with ref_speed 0 or nonzero) leaves forces bitwise unchanged. */
+    cb_desc dz0 = base_thr;
+    cb_desc dz1 = base_thr;
+    dz1.duct_ref_speed_m_s = 12.0f;
+    duct_aero_res rz0 = duct_aero_at(&dz0, (mt_vec3){ 0.0f, 0.0f, -2.0f }, &act, 1);
+    duct_aero_res rz1 = duct_aero_at(&dz1, (mt_vec3){ 0.0f, 0.0f, -2.0f }, &act, 1);
+    CHECK(rz0.F.z == rz1.F.z && rz0.F.x == rz1.F.x && rz0.F.y == rz1.F.y,
+          "duct: gain=0 bitwise unchanged with ref_speed");
+
+    /* cb_hash is state-only: same reset hash, different behaviour after step. */
+    {
+        mt_pose spawn = pose_make(0.0f, 10.0f, 0.0f, q_level());
+        cb_desc dd = base_desc();
+        dd.ground_y_m = -1000.0f;
+        cb_desc dd2 = dd;
+        dd2.duct_thrust_gain = 0.10f;
+        dd2.duct_ref_speed_m_s = 5.0f;
+        cb_world* wa = cb_create(&dd, NULL);
+        cb_world* wb = cb_create(&dd2, NULL);
+        CHECK(wa && wb, "duct hash create");
+        if (wa && wb) {
+            cb_reset(wa, &dd, &spawn, 31u);
+            cb_reset(wb, &dd2, &spawn, 31u);
+            CHECK(cb_hash(wa) == cb_hash(wb), "duct: reset hash independent of duct cfg");
+            cb_step(wa, &act, 1.0f / 8000.0f);
+            cb_step(wb, &act, 1.0f / 8000.0f);
+            CHECK(cb_hash(wa) != cb_hash(wb), "duct: state hash changes with behaviour");
+            cb_state sa, sb;
+            cb_get_state(wa, &sa);
+            cb_get_state(wb, &sb);
+            CHECK(sb.thrust_eff_n[0] > sa.thrust_eff_n[0],
+                  "duct: behaviour changed (thrust gain)");
+            CHECK(sa.pose.vel.x == 0.0f && sb.pose.vel.x == 0.0f &&
+                  sa.pose.vel.z == 0.0f && sb.pose.vel.z == 0.0f,
+                  "duct: no lateral thrust component");
+        }
+        cb_destroy(wa);
+        cb_destroy(wb);
+    }
+
+    /* --- 3. duct_drag_area_m2 adds to drag per axis --- */
+    cb_desc ddrag = base;
+    ddrag.duct_drag_area_m2[0] = 0.002f;
+    ddrag.duct_drag_area_m2[1] = 0.003f;
+    ddrag.duct_drag_area_m2[2] = 0.004f;
+    const float Vd = 10.0f;
+    const float axes_duct[3] = { 0.002f, 0.003f, 0.004f };
+    for (int ax = 0; ax < 3; ax++) {
+        mt_vec3 v = { 0.0f, 0.0f, 0.0f };
+        if (ax == 0) v.x = Vd;
+        else if (ax == 1) v.y = Vd;
+        else v.z = Vd;
+        duct_aero_res rbase = duct_aero_at(&base, v, NULL, 0);
+        duct_aero_res rduct = duct_aero_at(&ddrag, v, NULL, 0);
+        float drag_base = 0.5f * base.rho_kg_m3 * Vd * base.drag_area_m2[ax] * Vd;
+        float drag_duct = 0.5f * base.rho_kg_m3 * Vd *
+                          (base.drag_area_m2[ax] + axes_duct[ax]) * Vd;
+        float comp_base = ax == 0 ? rbase.F.x : (ax == 1 ? rbase.F.y : rbase.F.z);
+        float comp_duct = ax == 0 ? rduct.F.x : (ax == 1 ? rduct.F.y : rduct.F.z);
+        CHECK_NEAR(-comp_base, drag_base, drag_base * 1.0e-5f, "duct drag: base axis");
+        CHECK_NEAR(-comp_duct, drag_duct, drag_duct * 1.0e-5f, "duct drag: added axis");
+        /* other axes remain zero */
+        if (ax == 0) {
+            CHECK(rduct.F.y == 0.0f && rduct.F.z == 0.0f, "duct drag: x only");
+        } else if (ax == 1) {
+            CHECK(rduct.F.x == 0.0f && rduct.F.z == 0.0f, "duct drag: y only");
+        } else {
+            CHECK(rduct.F.x == 0.0f && rduct.F.y == 0.0f, "duct drag: z only");
+        }
+    }
+
+    /* --- 4. momentum drag: horizontal, proportional to |v_xy|*v_xy, k=0 -> 0 --- */
+    cb_desc dk0 = base;
+    cb_desc dk = base;
+    dk.duct_momentum_drag_k = 0.5f;
+    float A_disk = (float)CB_MAX_MOTORS * MT_PI_F * base.prop_radius_m * base.prop_radius_m;
+    duct_aero_res rb_h = duct_aero_at(&base, (mt_vec3){ 4.0f, 0.0f, 0.0f }, NULL, 0);
+    duct_aero_res rk0_h = duct_aero_at(&dk0, (mt_vec3){ 4.0f, 0.0f, 0.0f }, NULL, 0);
+    duct_aero_res rk_h = duct_aero_at(&dk, (mt_vec3){ 4.0f, 0.0f, 0.0f }, NULL, 0);
+    CHECK(rb_h.F.x == rk0_h.F.x && rb_h.F.y == rk0_h.F.y && rb_h.F.z == rk0_h.F.z,
+          "duct momentum: k=0 bitwise equals base");
+    {
+        float vx = 4.0f;
+        float drag = 0.5f * base.rho_kg_m3 * vx * base.drag_area_m2[0] * vx;
+        float mom = 0.5f * base.rho_kg_m3 * A_disk * vx * vx;
+        CHECK_NEAR(-rk_h.F.x, drag + mom, (drag + mom) * 1.0e-5f,
+                   "duct momentum: force formula x");
+        CHECK(rk_h.F.x < 0.0f && rk_h.F.y == 0.0f && rk_h.F.z == 0.0f,
+               "duct momentum: opposite velocity, horizontal only");
+    }
+    /* quadratic in speed: delta(2*V)/delta(V) = 4 */
+    duct_aero_res rk2 = duct_aero_at(&dk, (mt_vec3){ 2.0f, 0.0f, 0.0f }, NULL, 0);
+    duct_aero_res rk4 = duct_aero_at(&dk, (mt_vec3){ 4.0f, 0.0f, 0.0f }, NULL, 0);
+    duct_aero_res rb2 = duct_aero_at(&base, (mt_vec3){ 2.0f, 0.0f, 0.0f }, NULL, 0);
+    duct_aero_res rb4 = duct_aero_at(&base, (mt_vec3){ 4.0f, 0.0f, 0.0f }, NULL, 0);
+    float d2 = rk2.F.x - rb2.F.x;
+    float d4 = rk4.F.x - rb4.F.x;
+    CHECK(d2 < 0.0f && d4 < 0.0f, "duct momentum: extra drag negative");
+    CHECK_NEAR(d4 / d2, 4.0f, 1.0e-4f, "duct momentum: quadratic in speed");
+    /* diagonal horizontal flow */
+    duct_aero_res rkd = duct_aero_at(&dk, (mt_vec3){ 3.0f, 4.0f, 0.0f }, NULL, 0);
+    {
+        float vx = 3.0f, vy = 4.0f, vxy = 5.0f;
+        float drag_x = 0.5f * base.rho_kg_m3 * vxy * base.drag_area_m2[0] * vx;
+        float mom_x = 0.5f * base.rho_kg_m3 * A_disk * vxy * vx;
+        float drag_y = 0.5f * base.rho_kg_m3 * vxy * base.drag_area_m2[1] * vy;
+        float mom_y = 0.5f * base.rho_kg_m3 * A_disk * vxy * vy;
+        CHECK_NEAR(-rkd.F.x, drag_x + mom_x, (drag_x + mom_x) * 1.0e-5f,
+                   "duct momentum: diagonal x");
+        CHECK_NEAR(-rkd.F.y, drag_y + mom_y, (drag_y + mom_y) * 1.0e-5f,
+                   "duct momentum: diagonal y");
+        CHECK(rkd.F.z == 0.0f, "duct momentum: no vertical component");
+    }
+    /* vertical-only flow: momentum drag is zero (no x/y components) */
+    duct_aero_res rkv = duct_aero_at(&dk, (mt_vec3){ 0.0f, 0.0f, 4.0f }, NULL, 0);
+    duct_aero_res rbv = duct_aero_at(&base, (mt_vec3){ 0.0f, 0.0f, 4.0f }, NULL, 0);
+    CHECK(rkv.F.x == rbv.F.x && rkv.F.y == rbv.F.y && rkv.F.z == rbv.F.z,
+          "duct momentum: vertical flow unchanged");
+    /* zero horizontal speed: momentum term zero */
+    duct_aero_res rzero = duct_aero_at(&dk, (mt_vec3){ 0.0f, 0.0f, 0.0f }, NULL, 0);
+    CHECK(rzero.F.x == 0.0f && rzero.F.y == 0.0f && rzero.F.z == 0.0f,
+          "duct momentum: zero at rest");
 }
 
 static void test_free_fall(void) {
@@ -940,6 +1192,7 @@ int main(void) {
     CHECK(mt_fp_env_ok() == 1, "fp env ok");
     printf("== core_body tests ==\n");
     test_validate();
+    test_duct_model();
     test_free_fall();
     test_terminal_velocity();
     test_hover();
