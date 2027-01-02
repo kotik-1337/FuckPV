@@ -17,14 +17,14 @@ from bv3_zones import (sign_at, puddle, crack_decal, ground_decal)
 def build_z08(sc: Scene):
     g = sc.g
     sc.merge_model("z08", "bv3_ruins", (150.0, 0.0, 105.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow"),
+                   skip_groups=("signs_white", "signs_yellow"),
                    surface="brick", prefix="ruins")
     # atlas plates on the ruin walls (world footprint x[134.8,165.2] z[94.8,115.2])
     sign_at(sc, 24, 157.5, 2.6, 115.28, 2.4, 1.2, "+z")          # ОПАСНАЯ ЗОНА
     sign_at(sc, 23, 143.0, 2.6, 115.28, 2.4, 1.2, "+z")          # ПРОХОД ЗАПРЕЩЁН
     sign_at(sc, 15, 134.72, 2.5, 104.0, 2.4, 1.2, "-x")          # БЕТОННЫЕ ИЗДЕЛИЯ
     sign_at(sc, 8, 158.0, 2.4, 94.72, 2.2, 1.1, "-z")            # НЕ ВЛЕЗАЙ
-    sign_at(sc, 24, 168.4, 1.9, 118.0, 2.0, 1.0, "-z")
+    # T-019: floating plate at (168.4, 118.0) removed (no building there).
     # debris field
     for i, (x, z, yw) in enumerate((
             (128.0, 98.0, 10.0), (132.0, 116.0, -20.0),
@@ -93,16 +93,14 @@ def build_z09(sc: Scene):
                                   (140.0, -60.0), (152.0, -60.0))):
         sc.custom_prop("tank_%d" % i, "bv3_tank_rgs", (tx, 0.0, tz),
                        yaw=90.0,
-                       skip_groups=("signs_red", "signs_yellow", "sign_panels"),
+                       skip_groups=("signs_yellow", "sign_panels"),
                        surface="metal", prio=2)
     sc.merge_model("z09", "bv3_rail_tank", (176.0, 0.0, -60.0), yaw=90.0,
-                   skip_groups=("signs_red", "signs_yellow"),
                    surface="metal", prefix="railtank")
     sc.merge_model("z09", "bv3_gms", (182.0, 0.0, -36.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow"),
                    surface="brick", prefix="gms")
     sc.merge_model("z09", "bv3_guard_booth", (202.0, 0.0, -34.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white"),
+                   skip_groups=("signs_white",),
                    surface="wood", prefix="guard")
     # rail track (rails + sleepers) along z at x=176
     for sx in (-0.72, 0.72):
@@ -126,13 +124,14 @@ def build_z09(sc: Scene):
                 surface="concrete", prio=3)
     sc.collider("z09_bund_e", 158.0, 0.42, -82.0, 0.15, 0.42, 10.0,
                 surface="concrete", prio=3)
-    # signs
-    sign_at(sc, 6, 182.0, 2.35, -33.72, 1.9, 0.95, "+z")          # ГСМ
-    sign_at(sc, 26, 179.2, 1.55, -33.72, 1.2, 0.6, "+z")          # НЕ КУРИТЬ
-    sign_at(sc, 14, 196.0, 2.4, -33.72, 2.2, 1.1, "+z")
-    sign_at(sc, 7, 202.0, 2.25, -32.46, 1.8, 0.9, "+z")           # ПОСТОРОННИМ
-    sign_at(sc, 12, 209.7, 3.2, -28.0, 2.4, 1.2, "-x")
-    sign_at(sc, 6, 186.0, 3.2, -51.95, 2.4, 1.2, "+z")
+    # T-019: gms / rail tank / guard booth signs come from the models (wall
+    # attached, no duplicates); removed the floating plates at x=196
+    # («СКЛАД ГОРЮЧЕГО») and x=186 z=-51.95 («ГСМ»), and the backwards
+    # guard-booth plate embedded in its wall (was mirrored, D-02).
+    # guard booth south wall outer face z=-32.41: one plate above the window
+    sign_at(sc, 7, 202.0, 2.36, -32.345, 2.0, 0.38, "+z")         # ПОСТОРОННИМ
+    # east perimeter fence inner face x=209.97
+    sign_at(sc, 12, 209.905, 3.2, -28.0, 2.4, 1.2, "-x")          # РЕЖИМНЫЙ ОБЪЕКТ
     # props
     for i, (bx, bz, yw) in enumerate(((186.0, -31.0, 0.0),
                                       (187.0, -31.5, 30.0),
@@ -180,10 +179,8 @@ def build_z09(sc: Scene):
 def build_z10(sc: Scene):
     g = sc.g
     sc.merge_model("z10", "bv3_shed", (140.0, 0.0, 44.0), yaw=0.0,
-                   skip_groups=("signs_yellow", "signs_white"),
                    surface="metal", prefix="shed")
     sc.merge_model("z10", "bv3_unloading", (108.0, 0.0, 18.0), yaw=90.0,
-                   skip_groups=("signs_yellow", "signs_white"),
                    surface="concrete", prefix="unload")
     sc.merge_model("z10", "g3d_trailer", (170.0, 0.0, 20.0), yaw=12.0,
                    kind="cc0",
@@ -223,10 +220,10 @@ def build_z10(sc: Scene):
     for (tag, cx, cy, cz, yw, mk) in cont_pos:
         sc.cc0_prop("z10_%s" % tag, "g3d_container_20ft", (cx, cy, cz),
                     yaw=yw, mat_override=mk, surface="metal", prio=2)
-    # signs
-    sign_at(sc, 29, 150.45, 3.1, 44.0, 2.6, 1.3, "+x")            # СКЛАД №2
-    sign_at(sc, 30, 108.0, 3.45, 18.0, 3.0, 1.5, "+z")            # ПОГРУЗКА
-    sign_at(sc, 15, 132.0, 3.0, 30.2 + 0.02, 2.4, 1.2, "+z")
+    # T-019: signs come from the rebuilt shed / unloading models (attached
+    # to the east wall / canopy fascia / back upstand); the old floating
+    # decals at x=150.45, z=18 (above the canopy edge) and inside the
+    # container at z=30.22 are removed (no duplicates).
     # props
     sc.cc0_prop("z10_pipes", "g3d_concrete_pipes", (154.0, 0.0, 14.0),
                 yaw=0.0, mat_override="mat_concrete", surface="concrete")
@@ -266,14 +263,13 @@ def build_z10(sc: Scene):
 def build_z11(sc: Scene):
     g = sc.g
     sc.merge_model("z11", "bv3_tp", (30.0, 0.0, 85.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow"),
                    surface="brick", prefix="tp")
     sc.merge_model("z11", "bv3_bus_stop", (12.0, 0.0, 115.0), yaw=90.0,
-                   skip_groups=("signs_yellow", "signs_white"),
                    surface="metal", prefix="busstop")
-    sign_at(sc, 18, 30.0, 2.55, 87.42, 1.7, 0.85, "+z")           # ТП №4
-    sign_at(sc, 10, 30.0, 1.55, 87.42, 2.0, 1.0, "+z")           # ВЫСОКОЕ
-    sign_at(sc, 17, 13.16, 2.0, 115.0, 2.4, 1.2, "-x")           # ОСТАНОВКА
+    # T-019: the TP and bus-stop models carry their own front-facing mesh
+    # signs (one per facade); removed the duplicate TP atlas decals and the
+    # backwards «ОСТАНОВКА» plate on the bus-stop rear wall (was mirrored
+    # from outside, D-01).
     # brick remnant wall along z=100
     g.box("z11", "mat_brick", -38.0, 1.1, 100.0, 10.0, 2.2, 0.4)
     g.box("z11", "mat_brick", -22.0, 0.95, 100.0, 6.0, 1.9, 0.4)
@@ -285,7 +281,7 @@ def build_z11(sc: Scene):
     sc.collider("z11_wall_c", -29.8, 0.5, 100.0, 0.6, 0.5, 0.2,
                 surface="concrete", prio=3)
     sign_at(sc, 23, -38.0, 1.25, 100.22, 2.2, 1.1, "+z")
-    sign_at(sc, 11, -22.0, 1.25, 100.22, 1.6, 0.8, "+z")          # ШТРАФ
+    sign_at(sc, 11, -22.0, 1.25, 100.22, 1.6, 0.8, "+z")          # МЕДПУНКТ
     # heat main L-shape
     heat_main_x(sc, -100.0, -70.0, -28.0, "heat_a")
     heat_main_x(sc, -70.0, -40.0, -28.0, "heat_b")
@@ -380,7 +376,7 @@ def build_z11(sc: Scene):
 def build_z12(sc: Scene):
     from bv3_art import steppe_height
     g = sc.g
-    tower_skip = ("signs_red", "sign_panels")
+    tower_skip = ("sign_panels",)
     for i, (tx, tz, yw) in enumerate(((-200.0, 160.0, 0.0),
                                       (200.0, 160.0, 90.0),
                                       (200.0, -160.0, 180.0),

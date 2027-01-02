@@ -33,7 +33,7 @@ def build():
                 ["mat_brick", "mat_brick_soot", "mat_brick_light",
                  "mat_concrete", "mat_concrete_dark", "mat_metal",
                  "mat_wood_dark", "mat_dirt", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     walls_b = m.part("walls_soot", "mat_brick_soot")
     walls_c = m.part("walls_light", "mat_brick_light")
@@ -45,7 +45,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # ---- west wall x=-15, three segments
     seg_x(m, walls, -15.0, -10.0, -3.0, 7.2, [(-8.2, -5.8, 1.8, 4.0)])
@@ -110,11 +109,11 @@ def build():
     # ---- signs on south/west remnants
     m.sign(signs_dark, signs_yellow, "ОПАСНАЯ ЗОНА", (-4.0, 4.2, 10.28),
            3.0, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "ПРОХОД ЗАПРЕЩЁН", (4.0, 3.4, 10.28),
+    m.sign(signs_dark, signs_yellow, "ПРОХОД ЗАПРЕЩЁН", (4.0, 3.4, 10.28),
            2.4, 0.48, yaw=0)
     m.sign(signs_dark, signs_white, "БЕТОННЫЕ ИЗДЕЛИЯ", (-11.18, 3.7, -6.5),
            3.2, 0.5, yaw=-90)
-    m.sign(signs_dark, signs_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (-11.18, 2.6, 6.8),
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (-11.18, 2.6, 6.8),
            2.2, 0.45, yaw=-90)
 
     m.origin_note = "base y=0, x -15..15, z -10..10; roof-less brick shell"

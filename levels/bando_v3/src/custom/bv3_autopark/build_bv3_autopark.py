@@ -25,7 +25,7 @@ def build():
                 ["mat_brick", "mat_concrete", "mat_concrete_dark",
                  "mat_roof_rust", "mat_corr_rust", "mat_metal",
                  "mat_rust", "mat_glass_dark", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     floor = m.part("floor", "mat_concrete")
@@ -38,7 +38,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     front_holes = [(gx - 2.0, gx + 2.0, 0.0, 4.0) for gx in GATE_XS]
     m.wall_z(walls, HZ, -HX, HX, 0.0, H, WT, holes=front_holes)
@@ -91,13 +90,15 @@ def build():
         m.box_bounds(windows, -HX - 0.27, -HX - 0.18, 3.6, 4.8, wz - 1.2,
                      wz + 1.2)
 
-    m.sign(signs_dark, signs_white, "АВТОПАРК", (0.0, 5.15, HZ + 0.27),
-           4.2, 0.8, yaw=0)
-    m.sign(signs_dark, signs_red, "ВОРОТА НЕ ЗАКРЫВАТЬ", (GATE_XS[2], 4.48, HZ + 0.27),
-           2.4, 0.38, yaw=0)
+    # T-019: flush on the south wall outer face (HZ+WT/2 = 6.175; +0.06)
+    m.sign(signs_dark, signs_white, "АВТОПАРК", (0.0, 5.15, HZ + 0.235),
+           4.2, 0.8, yaw=0, font="russo")
+    m.sign(signs_dark, signs_yellow, "ВОРОТА НЕ ЗАКРЫВАТЬ",
+           (GATE_XS[2], 4.48, HZ + 0.235), 2.4, 0.38, yaw=0)
     for i, gx in enumerate(GATE_XS, start=1):
-        m.sign(signs_dark, signs_yellow, "БОКС %d" % i, (gx, 4.45, HZ + 0.27),
-               1.1, 0.3, yaw=0, thickness=0.04, text_offset=0.02)
+        m.sign(signs_dark, signs_yellow, "БОКС %d" % i,
+               (gx, 4.45, HZ + 0.235), 1.1, 0.3, yaw=0, thickness=0.04,
+               text_offset=0.02)
 
     m.origin_note = "base y=0, centred x -13..13, z -6..6; gates on south (+Z)"
     m.placement = {"size_m": [26.0, H, 12.0],

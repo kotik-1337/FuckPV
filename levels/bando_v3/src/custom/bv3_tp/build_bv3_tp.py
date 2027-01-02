@@ -20,8 +20,7 @@ def build():
                 ["mat_brick", "mat_brick_soot", "mat_concrete",
                  "mat_concrete_dark", "mat_roof_rust", "mat_metal",
                  "mat_metal_dark", "mat_rust", "mat_glass_dark",
-                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_red"])
+                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     roof = m.part("roof", "mat_roof_rust")
@@ -32,7 +31,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     holes = [(-0.7, 0.7, 0.0, 2.1)]
     m.wall_x(walls, X0, Z0, Z1, 0.0, H, WT)
@@ -64,14 +62,14 @@ def build():
         m.cylinder(cables, (bx, H + 0.2, -1.1), (bx, 0.0, -1.1), 0.04, seg=4)
     m.box_bounds(cables, X0 - 0.02, X0 + 0.04, 0.5, 3.0, 1.2, 1.32)
 
-    m.sign(signs_dark, signs_white, "ТП №4", (0.0, 2.55, Z1 + 0.25), 1.2,
-           0.42, yaw=0)
-    m.sign(signs_dark, signs_yellow, "ВЫСОКОЕ НАПРЯЖЕНИЕ", (-1.8, 2.35, Z1 + 0.25),
-           2.2, 0.4, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (1.8, 1.45, Z1 + 0.25),
-           1.9, 0.38, yaw=0)
-    m.sign(signs_dark, signs_red, "ВЫСОКОЕ НАПРЯЖЕНИЕ", (X1 + 0.25, 2.2, 0.0),
-           2.2, 0.42, yaw=90)
+    # T-019: flush on the wall outer faces (Z1+0.15); one «ВЫСОКОЕ
+    # НАПРЯЖЕНИЕ» plate only (the east duplicate is removed)
+    m.sign(signs_dark, signs_white, "ТП №4", (0.0, 2.55, Z1 + 0.21), 1.2,
+           0.42, yaw=0, font="mono")
+    m.sign(signs_dark, signs_yellow, "ВЫСОКОЕ НАПРЯЖЕНИЕ",
+           (-1.85, 2.35, Z1 + 0.21), 1.9, 0.42, yaw=0)
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!",
+           (1.8, 1.45, Z1 + 0.21), 1.6, 0.36, yaw=0)
 
     m.origin_note = "base y=0, centred x=z=0; door on +Z front"
     m.placement = {"size_m": [6.0, 3.0, 4.0], "door": [0.0, 0.0, Z1],

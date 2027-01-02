@@ -15,15 +15,13 @@ def build():
     m = C.Model(ASSET_ID, "Horizontal RGS tank D2.8x12 m on two saddles",
                 ["mat_metal_light", "mat_metal", "mat_metal_dark",
                  "mat_rust", "mat_roof_rust", "mat_concrete",
-                 "mat_concrete_dark", "mat_sign_dark", "mat_sign_red",
-                 "mat_sign_yellow"])
+                 "mat_concrete_dark", "mat_sign_dark",                  "mat_sign_yellow"])
     tank = m.part("tank_body", "mat_metal_light")
     bands = m.part("tank_bands", "mat_metal")
     saddles = m.part("saddles", "mat_concrete_dark")
     pipes = m.part("pipes", "mat_rust")
     metal = m.part("metal_parts", "mat_metal")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
-    signs_red = m.part("signs_red", "mat_sign_red")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
 
     ty, tr, tx = 2.0, 1.4, 6.0
@@ -56,7 +54,7 @@ def build():
 
     m.sign(signs_dark, signs_yellow, "ГСМ", (-1.0, 2.2, 1.43), 1.1, 0.45,
            yaw=0, thickness=0.04, text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ОГНЕОПАСНО", (2.5, 2.2, 1.43), 1.8, 0.4,
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (2.5, 2.2, 1.43), 1.8, 0.4,
            yaw=0, thickness=0.04, text_offset=0.02)
 
     m.origin_note = "base y=0, tank along X -6..6, axis y=2.0, z=0"

@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 4200,
+    "input_triangles": 2552,
     "mode": "none",
-    "output_triangles": 4200,
+    "output_triangles": 2552,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -190,45 +190,31 @@
       "id": "mat_sign_dark",
       "source_name": "mat_sign_dark",
       "tint": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant_hint": "prop"
     },
     {
       "alpha": 1.0,
       "diffuse_png": null,
-      "emissive": 0.45,
-      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
-      "id": "mat_sign_red",
-      "source_name": "mat_sign_red",
-      "tint": [
-        0.445201,
-        0.042311,
-        0.027321
-      ],
-      "variant_hint": "prop"
-    },
-    {
-      "alpha": 1.0,
-      "diffuse_png": null,
-      "emissive": 0.95,
-      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
       "id": "mat_sign_white_lit",
       "source_name": "mat_sign_white_lit",
       "tint": [
-        0.791298,
-        0.745404,
-        0.610496
+        0.686685,
+        0.658375,
+        0.552011
       ],
-      "variant_hint": "emissive"
+      "variant_hint": "prop"
     },
     {
       "alpha": 1.0,
       "diffuse_png": null,
-      "emissive": 0.45,
-      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
       "id": "mat_sign_yellow",
       "source_name": "mat_sign_yellow",
       "tint": [
@@ -496,12 +482,12 @@
         "max": [
           12.1,
           9.95,
-          9.32
+          9.31
         ],
         "min": [
-          -16.719999,
+          -16.75,
           2.35,
-          -8.72
+          -8.75
         ]
       },
       "group": "sign_panels",
@@ -512,21 +498,21 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "54fb3233e1e054ea8d72228f8ca370a703ccf491f6033a11ddff90d0a6ce904b",
-      "triangles": 72,
-      "vertex_count": 144
+      "sha256": "51fac0cf21d11118e6b754650710d6a24e835809370dcca981bc4c9c45ee35c9",
+      "triangles": 84,
+      "vertex_count": 168
     },
     {
       "aabb": {
         "max": [
-          2.390742,
+          2.060052,
           9.741,
-          9.365174
+          9.34
         ],
         "min": [
-          -2.390742,
+          -2.060052,
           9.059,
-          9.334826
+          9.34
         ]
       },
       "group": "signs_lit",
@@ -537,46 +523,21 @@
       ],
       "mesh_ref": "mesh://signs_lit__mat_sign_white_lit.mtmesh",
       "obj": "signs_lit__mat_sign_white_lit.obj",
-      "sha256": "807dcad9ac6396d7389d90fe2e34588ead2754b1abe1414ad4987245f80db8b2",
-      "triangles": 460,
-      "vertex_count": 911
+      "sha256": "8991c8096d6e03734075fb305a44b577f8ef7691f662a9708debb31c946a7623",
+      "triangles": 150,
+      "vertex_count": 279
     },
     {
       "aabb": {
         "max": [
-          11.946,
-          5.128249,
-          9.35662
+          11.877163,
+          5.386,
+          9.34
         ],
         "min": [
-          -11.688,
-          2.456001,
-          -8.635707
-        ]
-      },
-      "group": "signs_red",
-      "id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "materials": [
-        "mat_sign_red"
-      ],
-      "mesh_ref": "mesh://signs_red__mat_sign_red.mtmesh",
-      "obj": "signs_red__mat_sign_red.obj",
-      "sha256": "adaf990fd6ddfc1c2e01aba4190459e0916c3cfc190cb2c6d8f140af7b907e07",
-      "triangles": 1288,
-      "vertex_count": 2715
-    },
-    {
-      "aabb": {
-        "max": [
-          -7.882,
-          5.378222,
-          -1.968
-        ],
-        "min": [
-          -16.634918,
-          2.789479,
-          -8.637931
+          -16.66,
+          2.445,
+          -8.66
         ]
       },
       "group": "signs_yellow",
@@ -587,9 +548,9 @@
       ],
       "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
       "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "e29a9019b2af2d3d2717a6ac007247f489eed1928cca892da237472ea9d13f58",
-      "triangles": 908,
-      "vertex_count": 1999
+      "sha256": "06c46166fbb822b5903fd08529af7baebd1720a05158df5d95efab1380ce517f",
+      "triangles": 846,
+      "vertex_count": 1602
     },
     {
       "aabb": {
@@ -696,7 +657,7 @@
   "source": {
     "file": "bv3_boiler.blend",
     "format": ".blend",
-    "sha256": "5143642dc06c38ca06982f807ddce0b2ee31531c23adca63a2b78547df226a43"
+    "sha256": "c1275f0a8dc17ff4748bfac64b0bffd8c76ad294657b3b6cb72849c6e86aba53"
   },
   "split_materials": true,
   "textures": [],

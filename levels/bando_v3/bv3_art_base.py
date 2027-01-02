@@ -100,7 +100,7 @@ MAT_SPECS = {
     "mat_paint_green": dict(tex="bv3_peeled_paint_green", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_paint_blue": dict(tex="bv3_peeled_paint_blue", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
     "mat_paint_yellow": dict(tex="bv3_peeled_paint_yellow", tint=[1.0, 1.0, 1.0, 1.0], tile=3.0),
-    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8b8272"), tile=2.5),
+    "mat_paint_red": dict(tex="bv3_detail_noise", tint=lin("#8f3d32"), tile=2.5),
     "mat_paint_white": dict(tex="bv3_detail_noise", tint=lin("#c4c1b2"), tile=2.5),
     "mat_corr_rust": dict(tex="bv3_corr_rust", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
     "mat_corr_teal_faded": dict(tex="bv3_corr_teal_faded", tint=[1.0, 1.0, 1.0, 1.0], tile=6.0),
@@ -119,18 +119,16 @@ MAT_SPECS = {
     "mat_coal": dict(tex="bv3_detail_noise", tint=lin("#262628"), tile=2.0),
     "mat_canvas": dict(tex="bv3_detail_noise", tint=lin("#6f7f76"), tile=2.0),
     "mat_water_tank": dict(tex="bv3_corr_rust", tint=[0.95, 0.93, 0.90, 1.0], tile=3.0),
-    # ---- signs (muted enamel; lit by the sky, no self-glow: PO T-016) ----
+    # ---- signs (research 18 palette; non-emissive, red accent only) ------
     "mat_sign_white": dict(tex="bv3_detail_noise", tint=lin("#d8d4c4"),
                            tile=1.0),
     "mat_sign_yellow": dict(tex="bv3_detail_noise", tint=lin("#c9a646"),
                             tile=1.0),
-    "mat_sign_red": dict(tex="bv3_detail_noise", tint=lin("#c7bfa8"),
-                         tile=1.0),
-    "mat_sign_dark": dict(tex="bv3_detail_noise", tint=lin("#1f2426"), tile=1.0),
+    "mat_sign_dark": dict(tex="bv3_detail_noise", tint=lin("#2e3536"), tile=1.0),
     "mat_sign_white_lit": dict(tex="bv3_detail_noise",
-                               tint=lin("#d6d1bf"), tile=1.0, emissive=0.35),
+                               tint=lin("#d8d4c4"), tile=1.0),
     "mat_sign_yellow_lit": dict(tex="bv3_detail_noise",
-                                tint=lin("#c4b170"), tile=1.0, emissive=0.25),
+                                tint=lin("#c9a646"), tile=1.0),
     # ---- lamps / beacons / glow -----------------------------------------
     "mat_sodium_lamp": dict(variant="emissive", tex="bv3_detail_noise",
                             tint=lin("#ffb45a"), emissive=2.3, tile=1.0),
@@ -158,6 +156,9 @@ MAT_SPECS = {
     "decal_signs": dict(variant="masked", tex="bv3_soviet_signs_atlas",
                         tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
                         tile=1.0),
+    "decal_sign_hero": dict(variant="masked", tex="bv3_sign_cex1_hero",
+                            tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
+                            tile=1.0),
     "decal_posters": dict(variant="masked", tex="bv3_posters_atlas",
                           tint=[1.0, 1.0, 1.0, 1.0], alpha_ref=0.4,
                           tile=1.0),
@@ -741,11 +742,6 @@ def merge_asset(g: GeoBuilder, mesh: str, kind: str, asset_id: str,
                 mat_map: dict | None = None, material_override: str | None = None,
                 skip_groups=(), skip_materials=(), only_groups=None):
     """Merge a neutral custom/CC0 OBJ (or skill parts) into world buckets."""
-    # T-017 triangle budget (product target <= 100k): model mesh-text signs
-    # in signs_red duplicate the recoloured atlas plates and cost >5k tris;
-    # they are skipped in every merged model (white/yellow/lit signs stay).
-    if "signs_red" not in skip_groups:
-        skip_groups = tuple(skip_groups) + ("signs_red",)
     px, py, pz = pos
     added = 0
     for path, axes, _grp, part_mat in asset_obj_files(

@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, tank along X -6..6, axis y=2.0, z=0"
   },
-  "tris": 1192,
-  "part_count": 8,
+  "tris": 763,
+  "part_count": 7,
   "parts": [
     "tank_body",
     "tank_bands",
@@ -22,7 +22,6 @@
     "pipes",
     "metal_parts",
     "sign_panels",
-    "signs_red",
     "signs_yellow"
   ],
   "part_info": [
@@ -75,19 +74,11 @@
       "collider_hint": false
     },
     {
-      "group": "signs_red",
-      "part_id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "material_key": "mat_sign_red",
-      "triangles": 484,
-      "collider_hint": false
-    },
-    {
       "group": "signs_yellow",
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 136,
+      "triangles": 191,
       "collider_hint": false
     }
   ],
@@ -163,24 +154,14 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
-    },
-    "mat_sign_red": {
-      "hex": "#b23a2e",
-      "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
-      ],
-      "variant": "prop",
-      "emissive": 0.45
     },
     "mat_sign_yellow": {
       "hex": "#c9a646",
@@ -190,7 +171,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     }
   },
   "aabb_min": [

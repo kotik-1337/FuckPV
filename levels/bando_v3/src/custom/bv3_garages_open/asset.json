@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=z=0; open gate on +Z front"
   },
-  "tris": 1704,
-  "part_count": 10,
+  "tris": 761,
+  "part_count": 9,
   "parts": [
     "walls",
     "plinth",
@@ -24,8 +24,7 @@
     "gate_frame",
     "shelf",
     "sign_panels",
-    "signs_yellow",
-    "signs_red"
+    "signs_yellow"
   ],
   "part_info": [
     {
@@ -97,15 +96,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 440,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_red",
-      "part_id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "material_key": "mat_sign_red",
-      "triangles": 1036,
+      "triangles": 533,
       "collider_hint": false
     }
   ],
@@ -171,24 +162,14 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
-    },
-    "mat_sign_red": {
-      "hex": "#b23a2e",
-      "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
-      ],
-      "variant": "prop",
-      "emissive": 0.45
     },
     "mat_sign_yellow": {
       "hex": "#c9a646",
@@ -198,7 +179,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_wood_dark": {
       "hex": "#4f4335",

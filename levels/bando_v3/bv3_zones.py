@@ -73,11 +73,39 @@ def ground_decal(sc: Scene, mat, x, z, w, d, y=0.06):
                    uv_rect=(0.0, 0.0, 1.0, 1.0), tile=1.0)
 
 
-def sign_at(sc: Scene, idx, x, y, z, w, h, facing, posters=False):
+def _sign_backing(sc: Scene, x, y, z, w, h, facing):
+    """Dark metal plate 1 cm behind a decal (support + opaque back side).
+
+    Alpha-tested decals are drawn without face culling, so every free-standing
+    or wall-mounted plate gets an opaque dark backing box: from behind one
+    sees the metal back, never mirrored text.
+    """
+    bw, bh, bt = w + 0.10, h + 0.10, 0.05
+    nx = 1.0 if facing == "+x" else (-1.0 if facing == "-x" else 0.0)
+    nz = 1.0 if facing == "+z" else (-1.0 if facing == "-z" else 0.0)
+    ox, oz = x - nx * 0.035, z - nz * 0.035
+    if nx != 0.0:
+        sc.g.box("fx_sign_back", "mat_sign_dark", ox, y, oz, bt, bh, bw)
+    else:
+        sc.g.box("fx_sign_back", "mat_sign_dark", ox, y, oz, bw, bh, bt)
+
+
+def sign_at(sc: Scene, idx, x, y, z, w, h, facing, posters=False,
+            backing=True):
     if posters:
         sc.g.decal("decal_posters", x, y, z, w, h, facing, idx, 4, 4)
     else:
         sc.g.decal("decal_signs", x, y, z, w, h, facing, idx, 4, 8)
+    if backing:
+        _sign_backing(sc, x, y, z, w, h, facing)
+
+
+def hero_sign_at(sc: Scene, x, y, z, w, h, facing, backing=True):
+    """Hero «ЦЕХ №1» facade strip (bv3_sign_cex1_hero, full UV 0..1)."""
+    sc.g.quad_face("fx_decal", "decal_sign_hero", x, y, z, w, h, facing,
+                   uv_rect=(0.0, 0.0, 1.0, 1.0), tile=1.0)
+    if backing:
+        _sign_backing(sc, x, y, z, w, h, facing)
 
 
 def puddle(sc: Scene, x, z, w, d, y=0.065):
@@ -185,18 +213,18 @@ def build_fence(sc: Scene):
     _fence_segment(sc, "z", -210.0, -170.0, 170.0, "fence_w", 0)
     # fence gate models at north (-20,-170) and east (210,-40)
     sc.merge_model("z12", "bv3_fence_gate", (-20.0, 0.0, -170.0), yaw=180.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow",
+                   skip_groups=("signs_white", "signs_yellow",
                                 "sign_panels"), surface="wood", prio=3,
                    prefix="gate_n")
     sc.merge_model("z12", "bv3_fence_gate", (210.0, 0.0, -40.0), yaw=-90.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow",
+                   skip_groups=("signs_white", "signs_yellow",
                                 "sign_panels"), surface="wood", prio=3,
                    prefix="gate_e")
-    # atlas plates above the two service gates
-    sc.g.box("z12", "mat_sign_dark", -20.0, 5.0, -169.55, 3.4, 1.3, 0.12)
-    sign_at(sc, 12, -20.0, 5.0, -169.47, 2.6, 1.3, "+z")
-    sc.g.box("z12", "mat_sign_dark", 209.55, 5.0, -40.0, 0.12, 1.3, 3.4)
-    sign_at(sc, 6, 209.47, 5.0, -40.0, 2.6, 1.3, "-x")
+    # atlas plates flush on the fence inner faces above the service gates
+    # (north fence inner face z=-169.97; east fence inner face x=209.97);
+    # sign_at adds the opaque dark backing plate.
+    sign_at(sc, 12, -20.0, 5.0, -169.905, 2.6, 1.2, "+z")
+    sign_at(sc, 6, 209.905, 5.0, -40.0, 2.6, 1.2, "-x")
 
 
 # --------------------------------------------------------------------------
@@ -214,19 +242,21 @@ def build_z01(sc: Scene):
     sc.merge_model("z01", "bv3_stele", (-11.0, 0.0, 155.0), yaw=0.0,
                    skip_groups=("signs_yellow",), surface="concrete",
                    prefix="stele")
-    sc.merge_model("z01", "bv3_board", (-16.0, 0.0, 163.0), yaw=12.0,
+    sc.merge_model("z01", "bv3_board", (-16.0, 0.0, 163.0), yaw=0.0,
                    skip_groups=("signs_white", "signs_yellow"),
                    surface="wood", prefix="board")
-    # poster sheet on the notice board
-    sign_at(sc, 0, -16.35, 1.45, 162.78, 0.52, 0.52, "+z", posters=True)
-    sign_at(sc, 3, -15.82, 1.45, 162.66, 0.52, 0.52, "+z", posters=True)
+    # poster sheets flush on the notice-board face (papers front z=163.04);
+    # the opaque board blocks the back side, no extra backing plate needed.
+    sign_at(sc, 0, -16.35, 1.45, 163.06, 0.46, 0.46, "+z", posters=True,
+            backing=False)
+    sign_at(sc, 3, -15.82, 1.45, 163.06, 0.46, 0.46, "+z", posters=True,
+            backing=False)
     # checkpoint signs: the model carries its own Russian plates (КПП,
     # ПРОХОДНАЯ, БЮРО ПРОПУСКОВ, ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН, РЕЖИМ РАБОТЫ,
     # ВХОД); no overlapping atlas decals on top of them.
     # atlas plates on the fence inside face near the arch
-    sign_at(sc, 11, 30.0, 2.6, 169.72, 2.0, 1.0, "-z")          # ШТРАФ
-    sign_at(sc, 12, -34.0, 2.9, 169.72, 2.4, 1.2, "-z")         # РЕЖИМНЫЙ
-    sign_at(sc, 7, 48.0, 2.4, 169.72, 2.4, 1.2, "-z")
+    sign_at(sc, 11, 30.0, 2.6, 169.905, 2.0, 1.0, "-z")         # МЕДПУНКТ (green)
+    sign_at(sc, 12, -34.0, 2.9, 169.905, 2.4, 1.2, "-z")        # РЕЖИМНЫЙ ОБЪЕКТ
     # The arch model already carries «ЗАВОД „ВОСХОД“» on both faces
     # (build_bv3_gate_arch.py); a one-sided atlas decal here duplicated the
     # inner sign and showed mirrored text from outside (spawn camera).
@@ -275,12 +305,13 @@ def build_z02(sc: Scene):
                    surface="wood", prefix="tree_a")
     sc.merge_model("z02", "bv3_dry_tree", (-28.0, 0.0, 133.0), yaw=200.0,
                    surface="wood", prefix="tree_b")
-    # canteen sign and entrance posters on the south facade z=124.2 / annex
-    sign_at(sc, 4, -36.0, 3.1, 128.78, 2.4, 1.2, "+z")           # СТОЛОВАЯ
-    sign_at(sc, 2, -56.0, 2.2, 124.32, 2.6, 1.3, "+z")           # ЗАВОДОУПРАВЛЕНИЕ
-    sign_at(sc, 0, -49.6, 1.75, 124.32, 0.5, 0.5, "+z", posters=True)
-    sign_at(sc, 4, -48.9, 1.75, 124.32, 0.5, 0.5, "+z", posters=True)
-    sign_at(sc, 8, -70.6, 1.75, 124.32, 0.5, 0.5, "+z", posters=True)
+    # Soviet mesh signs on the model (СТОЛОВАЯ, ЗАВОДОУПРАВЛЕНИЕ, ДИРЕКЦИЯ,
+    # ПРОФКОМ, ДОСКА ПОЧЁТА, ВЫХОД, ПРИЁМ ГРАЖДАН) are the single source:
+    # the old duplicate atlas decals are removed.  Three paper notices sit on
+    # the clear wall band below the ground-floor windows (face z=124.25).
+    sign_at(sc, 0, -74.4, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
+    sign_at(sc, 4, -73.8, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
+    sign_at(sc, 8, -61.8, 1.42, 124.315, 0.45, 0.45, "+z", posters=True)
     puddle(sc, -64.0, 131.5, 4.5, 3.0)
     puddle(sc, -46.0, 127.0, 3.2, 2.4)
     crack_decal(sc, -80.0, 130.0, 4.0, 2.6)
@@ -302,7 +333,7 @@ def build_z03(sc: Scene):
     # T-017: the model floor slab (top at y=0) is skipped - the terrain
     # concrete floor rect covers it without coplanar overlap.
     sc.merge_model("z03", "bv3_cex1", (40.0, 0.0, 4.0), yaw=0.0,
-                   skip_groups=("signs_yellow", "floor"),
+                   skip_groups=("floor",),
                    surface="concrete", prefix="cex")
     # Roof colliders follow the real 3-bay gabled roof (eaves y=14 at
     # z=+-36 local, ridge y=21 at z=+-2, ridge monitors up to y=23.7) instead
@@ -388,29 +419,21 @@ def build_z03(sc: Scene):
                 59.4, 0.52, 0.12, surface="metal", prio=3)
     sc.collider("cex_gallery_rail", cxa, 4.5, cza + 33.2,
                 59.4, 0.52, 0.12, surface="metal", prio=3)
-    # exterior facade signs (atlas; model's own signs are kept elsewhere)
-    sign_at(sc, 0, 40.0, 12.0, 40.42, 8.0, 4.0, "+z")            # ЦЕХ №1
-    sign_at(sc, 24, 16.0, 3.6, 40.42, 2.4, 1.2, "+z")            # ОПАСНАЯ ЗОНА
-    sign_at(sc, 7, 66.0, 3.6, 40.42, 2.4, 1.2, "+z")             # ПОСТОРОННИМ
-    sign_at(sc, 0, 40.0, 11.0, -32.42, 7.0, 3.5, "-z")           # ЦЕХ №1
-    sign_at(sc, 8, 24.0, 3.4, -32.42, 2.2, 1.1, "-z")
-    sign_at(sc, 26, 52.0, 3.0, -32.42, 2.0, 1.0, "-z")
-    sign_at(sc, 0, 100.42, 11.0, 16.0, 7.0, 3.5, "+x")           # ЦЕХ №1
-    sign_at(sc, 8, 100.42, 3.4, 30.0, 2.2, 1.1, "+x")
-    sign_at(sc, 0, -20.42, 8.3, 16.0, 6.8, 3.4, "-x")            # ЦЕХ №1 (west)
-    # interior wall signs (readable from inside the nave)
-    sign_at(sc, 0, 40.0, 9.2, 39.72, 6.0, 3.0, "-z")             # ЦЕХ №1
-    sign_at(sc, 8, 10.0, 6.3, 39.72, 2.2, 1.1, "-z")
-    sign_at(sc, 9, 70.0, 6.3, 39.72, 2.2, 1.1, "-z")
-    sign_at(sc, 10, -19.6, 7.0, 14.0, 2.4, 1.2, "+x")            # ВЫСОКОЕ
-    sign_at(sc, 26, 99.62, 6.8, 20.0, 2.2, 1.1, "-x")            # НЕ КУРИТЬ
-    sign_at(sc, 24, 10.0, 6.5, -31.72, 2.4, 1.2, "+z")           # ОПАСНАЯ ЗОНА
-    sign_at(sc, 25, 24.0, 5.6, 39.72, 2.0, 1.0, "-z")
-    sign_at(sc, 23, 56.0, 5.6, 39.72, 2.2, 1.1, "-z")
-    sign_at(sc, 10, 99.62, 4.2, 34.0, 2.0, 1.0, "-x")
-    sign_at(sc, 20, -19.6, 4.4, 24.0, 1.2, 0.6, "+x")
-    sign_at(sc, 9, 10.0, 4.6, -31.72, 2.0, 1.0, "+z")
-    sign_at(sc, 24, 70.0, 4.6, -31.72, 2.0, 1.0, "+z")
+    # T-019: exactly one hero «ЦЕХ №1» strip per facade (bv3_sign_cex1_hero,
+    # Russo One, 1024x256) on the outer wall faces (40.25 / -32.25 / 100.25 /
+    # -20.25) centred between columns, above the window band; all duplicate
+    # atlas cell-0 plates and the old 8x4 m stretched cell are gone.  Interior
+    # signs come from the rebuilt CEX model (one per place).
+    hero_sign_at(sc, 46.0, 12.4, 40.315, 10.0, 2.6, "+z")
+    hero_sign_at(sc, 46.0, 12.4, -32.315, 10.0, 2.6, "-z")
+    hero_sign_at(sc, 100.315, 12.4, 4.0, 10.0, 2.6, "+x")
+    hero_sign_at(sc, -20.315, 12.4, 4.0, 10.0, 2.6, "-x")
+    # exterior warning plates (clear of gates and the y 8.2..10.8 glazing)
+    sign_at(sc, 24, 16.0, 3.6, 40.315, 2.4, 1.2, "+z")           # ОПАСНАЯ ЗОНА
+    sign_at(sc, 7, 66.0, 3.6, 40.315, 2.4, 1.2, "+z")            # ПОСТОРОННИМ
+    sign_at(sc, 8, 28.0, 3.4, -32.315, 2.2, 1.1, "-z")           # НЕ ВЛЕЗАЙ
+    sign_at(sc, 26, 82.0, 3.4, -32.315, 2.0, 1.0, "-z")          # НЕ КУРИТЬ
+    sign_at(sc, 8, 100.315, 3.4, 30.0, 2.2, 1.1, "+x")
     # interior clutter (merged, low tris; clear of gates and roof openings)
     for i, (cx, cy, cz, yaw) in enumerate((
             (-8.0, 0.0, 18.0, 15.0), (-8.2, 0.56, 18.4, 40.0))):
@@ -446,7 +469,7 @@ def build_z03(sc: Scene):
 def build_z04(sc: Scene):
     g = sc.g
     sc.merge_model("z04", "bv3_boiler", (-102.0, 0.0, -117.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_yellow", "floor"),
+                   skip_groups=("floor",),
                    mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="brick", prefix="boiler")
     sc.merge_model("z04", "bv3_chimney", (-120.0, 0.0, -134.0), yaw=0.0,
@@ -482,12 +505,11 @@ def build_z04(sc: Scene):
     sc.merge_model("z04", "bv3_scrap_metal", (-127.0, 0.0, -112.0), yaw=25.0,
                    surface="metal", prefix="scrap")
     sc.cc0_prop("z04_barrel", "ph_barrel", (-88.0, 0.0, -102.0), yaw=0.0)
-    # signs on the boiler south wall (z=-108.25 faces +z)
-    sign_at(sc, 3, -102.0, 7.1, -108.28, 3.4, 1.7, "+z")         # КОТЕЛЬНАЯ
-    sign_at(sc, 27, -113.4, 3.2, -108.28, 2.2, 1.1, "+z")        # ПАР — ОПАСНО
-    sign_at(sc, 25, -89.6, 3.2, -108.28, 2.2, 1.1, "+z")         # ОГНЕОПАСНО
-    # chimney base sign
-    sign_at(sc, 8, -120.0, 1.7, -131.4, 1.8, 0.9, "+z")
+    # T-019: the boiler model carries its own wall-attached mesh signs
+    # (КОТЕЛЬНАЯ on the south facade, interior warning plates); the old
+    # atlas decals were embedded INSIDE the wall (z=-108.28) and read
+    # mirrored from inside — removed, no duplicates.  The floating chimney
+    # plate is removed too (the chimney has no usable wall face).
     puddle(sc, -102.0, -99.0, 4.0, 2.8, y=0.10)
     puddle(sc, -86.0, -119.0, 3.5, 2.6)
     scatter_weeds(
@@ -507,14 +529,16 @@ def build_z04(sc: Scene):
 def build_z05(sc: Scene):
     g = sc.g
     sc.merge_model("z05", "bv3_watertower", (-168.0, 0.0, -45.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_yellow", "signs_white"),
+                   skip_groups=("signs_yellow", "signs_white"),
                    surface="metal", prefix="tower")
     sc.merge_model("z05", "bv3_concrete_rings", (-158.0, 0.0, -36.0),
                    yaw=30.0, surface="concrete", prefix="rings")
-    # atlas plates on the booth and tower base
-    sign_at(sc, 13, -161.5, 2.15, -43.28, 2.2, 1.1, "+z")        # БАШНЯ
-    sign_at(sc, 28, -168.0, 0.6, -42.92, 1.2, 0.6, "+z")         # ВОДА
-    sign_at(sc, 8, -168.0, 1.9, -42.92, 1.4, 0.7, "+z")
+    # plates flush on the water booth south wall (face z=-43.5 + 0.065),
+    # clear of the 1.2 m door opening (world x -162.6..-161.4); the old
+    # decals floated 0.25..0.6 m in front of the tower base.
+    sign_at(sc, 13, -161.5, 2.32, -43.435, 2.0, 0.45, "+z")      # ВОДОНАПОРНАЯ БАШНЯ
+    sign_at(sc, 28, -163.0, 1.55, -43.435, 0.70, 0.42, "+z")     # ВОДА (green)
+    sign_at(sc, 8, -160.65, 1.55, -43.435, 0.95, 0.45, "+z")     # НЕ ВЛЕЗАЙ
     sc.cc0_prop("z05_barrel", "ph_barrel", (-154.4, 0.0, -52.0), yaw=0.0)
     sc.cc0_prop("z05_tyre", "ph_old_tyre", (-161.0, 0.0, -38.5), yaw=70.0)
     g.box("z05", "mat_concrete", -159.5, 0.25, -40.0, 1.3, 0.5, 0.8)
@@ -531,29 +555,28 @@ def build_z05(sc: Scene):
 def build_z06(sc: Scene):
     g = sc.g
     sc.merge_model("z06", "bv3_autopark", (-130.0, 0.0, 38.0), yaw=0.0,
-                   skip_groups=("signs_red", "signs_white", "signs_yellow"),
                    surface="brick", prefix="autopark")
-    sign_at(sc, 19, -130.0, 4.9, 44.32, 3.0, 1.5, "+z")          # АВТОПАРК
-    sign_at(sc, 5, -148.2, 2.45, 76.86, 1.9, 0.95, "+z")         # ГАРАЖИ
-    sign_at(sc, 31, -162.6, 1.25, 82.74, 1.2, 0.6, "-z")         # БОКС №1
+    # garage-row plates flush on the gate walls: south row gate face z=76.91,
+    # north row gate face z=82.69 (no duplicates: the model signs are skipped)
+    sign_at(sc, 5, -148.2, 2.52, 76.975, 1.7, 0.34, "+z")         # ГАРАЖИ
+    sign_at(sc, 31, -162.6, 2.52, 82.625, 1.5, 0.34, "-z")        # БОКС №1
     # two rows of 7 garage boxes, 4 open for fly-in
     xs = (-166.2, -162.6, -159.0, -155.4, -151.8, -148.2, -144.6)
     for i, gx in enumerate(xs):
         open_a = i in (2, 5)
         sc.merge_model("z06", "bv3_garages_open" if open_a else "bv3_garages",
                        (gx, 0.0, 85.9), yaw=180.0,
-                       skip_groups=("signs_red", "signs_white", "signs_yellow",
+                       skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_a_%d" % i)
         open_b = i in (1, 4)
         sc.merge_model("z06", "bv3_garages_open" if open_b else "bv3_garages",
                        (gx, 0.0, 73.7), yaw=0.0,
-                       skip_groups=("signs_red", "signs_white", "signs_yellow",
+                       skip_groups=("signs_white", "signs_yellow",
                                     "sign_panels"),
                        surface="brick", prefix="gar_b_%d" % i)
     sc.merge_model("z06", "bv3_toilet", (-170.5, 0.0, 58.0), yaw=0.0,
-                   skip_groups=("signs_white",), surface="brick",
-                   prefix="toilet")
+                   surface="brick", prefix="toilet")
     sc.merge_model("z06", "bv3_dry_tree", (-176.0, 0.0, 47.0), yaw=70.0,
                    surface="wood", prefix="tree")
     # props
@@ -594,7 +617,7 @@ def build_z07(sc: Scene):
     g = sc.g
     # T-017: entrance_canopies kept visible so the porch/canopy colliders
     # match real geometry (they were skipped while still carrying colliders).
-    p5_skip = ("signs_white", "signs_red", "signs_yellow",
+    p5_skip = ("signs_white", "signs_yellow",
                "balcony_rails", "roof_metal",
                "sign_panels", "doors", "panel_seams")
     for tag, pos, yw in (("a", (-185.0, 0.0, 112.0), 0.0),
@@ -604,24 +627,24 @@ def build_z07(sc: Scene):
                        skip_groups=p5_skip, surface="concrete", prio=2,
                        mat_overrides={"windows": "mat_window_lit"})
     sc.merge_model("z07", "bv3_panel9", (-125.0, 0.0, 150.0), yaw=180.0,
-                   skip_groups=("signs_white", "signs_yellow"),
                    mat_map={"mat_glass_dark": "mat_window_lit"},
                    surface="concrete", prefix="p9")
-    # house / entrance plates and posters
-    sign_at(sc, 21, -185.0, 2.45, 118.14, 1.2, 0.6, "+z")        # ДОМ 1
-    sign_at(sc, 20, -190.5, 2.3, 118.14, 1.0, 0.5, "+z")         # ПОДЪЕЗД 1
-    sign_at(sc, 22, -150.0, 2.75, 118.14, 1.8, 0.9, "+z")        # УЛ. ЗАВОДСКАЯ
-    sign_at(sc, 21, -180.0, 2.45, 151.86, 1.2, 0.6, "-z")        # ДОМ 1
-    sign_at(sc, 21, -125.0, 2.45, 143.72, 1.2, 0.6, "-z")
+    # house / entrance plates on the panel5 walls (outer face z=117.75 /
+    # 152.25, face + 0.065); the panel9 model carries its own mesh plates
+    # (ДОМ 2, ПОДЪЕЗД 1, УЛ. ЗАВОДСКАЯ), so no duplicate atlas decal there.
+    sign_at(sc, 21, -193.5, 2.85, 117.815, 0.90, 0.42, "+z")     # ДОМ 1
+    sign_at(sc, 20, -196.0, 2.05, 117.815, 0.80, 0.28, "+z")     # ПОДЪЕЗД 1
+    sign_at(sc, 22, -148.0, 3.70, 117.815, 1.80, 0.42, "+z")     # УЛ. ЗАВОДСКАЯ
+    sign_at(sc, 21, -178.5, 2.85, 152.185, 0.90, 0.42, "-z")     # ДОМ 1
+    # posters flush on the wall band below ground-floor windows (y 1.42)
     for i, (px, py, pz, fc, cell) in enumerate((
-            (-194.6, 1.65, 118.16, "+z", 0),
-            (-193.9, 1.6, 118.16, "+z", 4),
-            (-175.4, 1.65, 118.16, "+z", 8),
-            (-141.4, 1.65, 118.16, "+z", 1),
-            (-140.7, 1.6, 118.16, "+z", 9),
-            (-174.4, 1.6, 151.84, "-z", 2),
-            (-121.0, 1.7, 143.7, "-z", 5))):
-        sign_at(sc, cell, px, py, pz, 0.48, 0.48, fc, posters=True)
+            (-193.4, 1.42, 117.815, "+z", 0),
+            (-193.0, 1.42, 117.815, "+z", 4),
+            (-148.85, 1.42, 117.815, "+z", 1),
+            (-148.3, 1.42, 117.815, "+z", 9),
+            (-178.5, 1.42, 152.185, "-z", 2),
+            (-123.8, 1.60, 143.935, "-z", 5))):
+        sign_at(sc, cell, px, py, pz, 0.44, 0.44, fc, posters=True)
     # courtyard: benches, trees, playground, greenhouse, toilet
     sc.merge_model("z07", "bv3_bench", (-166.0, 0.0, 137.5), yaw=0.0,
                    surface="concrete", prefix="bench_a")
@@ -638,8 +661,7 @@ def build_z07(sc: Scene):
     sc.merge_model("z07", "bv3_greenhouse", (-190.0, 0.0, 146.0), yaw=8.0,
                    surface="wood", prefix="greenhouse")
     sc.merge_model("z07", "bv3_toilet", (-139.0, 0.0, 156.0), yaw=0.0,
-                   skip_groups=("signs_white",), surface="brick",
-                   prefix="toilet")
+                   surface="brick", prefix="toilet")
     # sandbox + swings (procedural)
     g.box("z07", "mat_wood_dark", -161.0, 0.14, 139.5, 3.2, 0.28, 0.22)
     g.box("z07", "mat_wood_dark", -161.0, 0.14, 142.7, 3.2, 0.28, 0.22)

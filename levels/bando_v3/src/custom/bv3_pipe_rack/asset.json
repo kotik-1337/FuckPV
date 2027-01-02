@@ -13,7 +13,7 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "x -45..45 along X, z -1.75..1.75, y 0..7.2; base y=0"
   },
-  "tris": 2764,
+  "tris": 2453,
   "part_count": 11,
   "parts": [
     "supports",
@@ -114,7 +114,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 460,
+      "triangles": 149,
       "collider_hint": false
     }
   ],
@@ -190,11 +190,11 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
@@ -207,7 +207,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     }
   },
   "aabb_min": [

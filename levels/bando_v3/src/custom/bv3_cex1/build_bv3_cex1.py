@@ -61,8 +61,7 @@ def build():
         "mat_metal_dark", "mat_glass_dark", "mat_corr_rust", "mat_rust",
         "mat_paint_yellow", "mat_paint_green", "mat_wood_dark",
         "mat_cold_lamp", "mat_sodium_lamp", "mat_sign_dark",
-        "mat_sign_white", "mat_sign_yellow", "mat_sign_red",
-        "mat_sign_white_lit",
+        "mat_sign_white", "mat_sign_yellow",         "mat_sign_white_lit",
     ]
     m = C.Model(ASSET_ID, "Main production hall CEX No.1 120x72x24 with interior",
                 names)
@@ -100,7 +99,6 @@ def build():
     sign_panels = m.part("sign_panels", "mat_sign_dark")
     sign_white = m.part("signs_white", "mat_sign_white")
     sign_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    sign_red = m.part("signs_red", "mat_sign_red")
     sign_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # ------------------------------------------------------------------ floor
@@ -400,46 +398,41 @@ def build():
                      6.44, 6.5, -0.16, 0.16)
 
     # -------------------------------------------------------------- signs
-    # big facade lightbox signs "ЦЕХ №1"
-    m.sign(sign_panels, sign_lit, "ЦЕХ №1", (X0 - 0.30, 11.3, 0.0),
-           12.0, 2.6, yaw=-90, backing=True, thickness=0.12,
-           text_offset=0.05)
-    m.sign(sign_panels, sign_lit, "ЦЕХ №1", (-18.0, 12.2, Z1 + 0.30),
-           10.0, 2.2, yaw=0, backing=True, thickness=0.12,
-           text_offset=0.05)
-    # gate labels
-    m.sign(sign_panels, sign_yellow, "ВОРОТА №1", (X0 - 0.30, 6.85, 0.0),
+    # T-019: facade «ЦЕХ №1» now comes from the 1024x256 hero decals placed
+    # in bv3_zones (one per facade, Russo One), so no duplicate mesh signs
+    # here.  All interior plates are flat front-facing mesh text (PT Sans
+    # Narrow Bold), attached flush to the inner wall faces, clear of
+    # columns (x = -60 + 12k, z = -36 / -12 / 12 / 36) and the glazing band
+    # y 8.2..10.8.  No red plates (yellow/ivory only).
+    m.sign(sign_panels, sign_yellow, "ВОРОТА №1", (X0 - 0.31, 6.85, 0.0),
            2.6, 0.55, yaw=-90)
-    m.sign(sign_panels, sign_yellow, "ВОРОТА №2", (X1 + 0.30, 6.85, 0.0),
+    m.sign(sign_panels, sign_yellow, "ВОРОТА №2", (X1 + 0.31, 6.85, 0.0),
            2.6, 0.55, yaw=90)
-    m.sign(sign_panels, sign_yellow, "ВОРОТА №3", (0.0, 5.75, Z1 + 0.30),
+    m.sign(sign_panels, sign_yellow, "ВОРОТА №3", (0.0, 5.75, Z1 + 0.31),
            2.6, 0.55, yaw=0)
-    m.sign(sign_panels, sign_yellow, "ВОРОТА №4", (0.0, 5.75, Z0 - 0.30),
+    m.sign(sign_panels, sign_yellow, "ВОРОТА №4", (0.0, 5.75, Z0 - 0.31),
            2.6, 0.55, yaw=180)
-    m.sign(sign_panels, sign_white, "ЦЕХ №1. СБОРОЧНЫЙ", (0.0, 6.9, Z1 + 0.32),
-           4.8, 0.7, yaw=0)
-    # interior signs
-    m.sign(sign_panels, sign_white, "ПРОЛЁТ 1", (-36.0, 10.8, Z0 + 0.34),
-           2.4, 0.55, yaw=0)
-    m.sign(sign_panels, sign_white, "ПРОЛЁТ 2", (X0 + 0.34, 10.8, -6.0),
-           2.4, 0.55, yaw=90)
-    m.sign(sign_panels, sign_white, "ПРОЛЁТ 3", (X1 - 0.34, 10.8, 6.0),
-           2.4, 0.55, yaw=-90)
-    m.sign(sign_panels, sign_yellow, "ОСТОРОЖНО: КРАН", (X0 + 0.34, 8.6, -20.0),
-           3.0, 0.55, yaw=90)
-    m.sign(sign_panels, sign_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (X1 - 0.34, 3.1, 18.0),
-           2.6, 0.55, yaw=-90)
-    m.sign(sign_panels, sign_red,
-           "ВЫСОКОЕ НАПРЯЖЕНИЕ — ОПАСНО ДЛЯ ЖИЗНИ",
-           (X1 - 0.34, 4.4, 21.2), 4.0, 0.5, yaw=-90)
-    m.sign(sign_panels, sign_yellow, "ОПАСНО", (24.0, 9.2, Z0 + 0.34),
-           1.5, 0.5, yaw=0)
-    m.sign(sign_panels, sign_white, "РАБОТАТЬ В КАСКЕ", (X0 + 0.34, 3.1, -24.0),
+    # interior bay / safety signs (inner wall faces + 0.06 panel thickness)
+    m.sign(sign_panels, sign_white, "ПРОЛЁТ 1", (-30.0, 11.7, Z0 + 0.31),
+           2.4, 0.5, yaw=0)
+    m.sign(sign_panels, sign_white, "ПРОЛЁТ 2", (X0 + 0.31, 11.7, -6.0),
            2.4, 0.5, yaw=90)
-    m.sign(sign_panels, sign_red, "КУРИТЬ ЗАПРЕЩЕНО", (X1 - 0.34, 3.1, 24.0),
-           2.6, 0.5, yaw=-90)
-    m.sign(sign_panels, sign_red, "ОГНЕОПАСНО", (-42.0, 2.75, -27.72),
-           1.8, 0.42, yaw=0)
+    m.sign(sign_panels, sign_white, "ПРОЛЁТ 3", (X1 - 0.31, 11.7, 6.0),
+           2.4, 0.5, yaw=-90)
+    m.sign(sign_panels, sign_yellow, "ОСТОРОЖНО: КРАН",
+           (X0 + 0.31, 11.7, -20.0), 3.0, 0.5, yaw=90)
+    m.sign(sign_panels, sign_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!",
+           (X1 - 0.31, 3.1, 18.0), 2.6, 0.5, yaw=-90)
+    m.sign(sign_panels, sign_yellow, "ВЫСОКОЕ НАПРЯЖЕНИЕ",
+           (X1 - 0.31, 4.4, 21.0), 3.2, 0.55, yaw=-90)
+    m.sign(sign_panels, sign_yellow, "ОПАСНО", (30.0, 11.7, Z0 + 0.31),
+           1.6, 0.45, yaw=0)
+    m.sign(sign_panels, sign_white, "РАБОТАТЬ В КАСКЕ",
+           (X0 + 0.31, 3.1, -24.0), 2.4, 0.45, yaw=90)
+    m.sign(sign_panels, sign_white, "КУРИТЬ ЗАПРЕЩЕНО",
+           (X1 - 0.31, 3.1, 24.0), 2.6, 0.45, yaw=-90)
+    m.sign(sign_panels, sign_yellow, "ОГНЕОПАСНО", (-42.0, 2.75, -27.815),
+           1.8, 0.4, yaw=0)
 
     # ------------------------------------------------------------- metadata
     m.origin_note = ("base y=0, centred x=-60..60, z=-36..36; local -Z = north "
@@ -469,8 +462,8 @@ def build():
                "mezzanine y=7 (rooms under), south gallery y=4, two 12x4 roof "
                "openings at local (-20,0) and (30,0); colliders exclude gates, "
                "doors and roof openings. Stair colliders are stepped boxes built "
-               "in build_z03 (T-017). Signs are mesh text "
-               "(Cyrillic, DejaVu Sans Mono via Blender).")
+               "in build_z03 (T-017). Signs are flat front-facing mesh text "
+               "(Cyrillic, OFL PT Sans Narrow Bold via Blender).")
     return m
 
 

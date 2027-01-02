@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=-60..60, z=-36..36; local -Z = north (bays z -36..-12, -12..12, 12..36)"
   },
-  "tris": 19856,
-  "part_count": 35,
+  "tris": 12090,
+  "part_count": 33,
   "parts": [
     "walls",
     "plinth",
@@ -48,9 +48,7 @@
     "gate_lamps",
     "sign_panels",
     "signs_white",
-    "signs_yellow",
-    "signs_red",
-    "signs_lit"
+    "signs_yellow"
   ],
   "part_info": [
     {
@@ -298,7 +296,7 @@
       "part_id": "sign_panels__mat_sign_dark",
       "material": "mat_sign_dark",
       "material_key": "mat_sign_dark",
-      "triangles": 204,
+      "triangles": 168,
       "collider_hint": false
     },
     {
@@ -306,7 +304,7 @@
       "part_id": "signs_white__mat_sign_white",
       "material": "mat_sign_white",
       "material_key": "mat_sign_white",
-      "triangles": 2780,
+      "triangles": 904,
       "collider_hint": false
     },
     {
@@ -314,23 +312,7 @@
       "part_id": "signs_yellow__mat_sign_yellow",
       "material": "mat_sign_yellow",
       "material_key": "mat_sign_yellow",
-      "triangles": 3276,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_red",
-      "part_id": "signs_red__mat_sign_red",
-      "material": "mat_sign_red",
-      "material_key": "mat_sign_red",
-      "triangles": 3936,
-      "collider_hint": false
-    },
-    {
-      "group": "signs_lit",
-      "part_id": "signs_lit__mat_sign_white_lit",
-      "material": "mat_sign_white_lit",
-      "material_key": "mat_sign_white_lit",
-      "triangles": 568,
+      "triangles": 1926,
       "collider_hint": false
     }
   ],
@@ -476,24 +458,14 @@
       "emissive": 0.0
     },
     "mat_sign_dark": {
-      "hex": "#1f2426",
+      "hex": "#2e3536",
       "rgb": [
-        0.013702,
-        0.017642,
-        0.019382
+        0.027321,
+        0.035601,
+        0.036889
       ],
       "variant": "prop",
       "emissive": 0.0
-    },
-    "mat_sign_red": {
-      "hex": "#b23a2e",
-      "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
-      ],
-      "variant": "prop",
-      "emissive": 0.45
     },
     "mat_sign_white": {
       "hex": "#d8d4c4",
@@ -503,17 +475,17 @@
         0.552011
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_sign_white_lit": {
-      "hex": "#e6e0cd",
+      "hex": "#d8d4c4",
       "rgb": [
-        0.791298,
-        0.745404,
-        0.610496
+        0.686685,
+        0.658375,
+        0.552011
       ],
-      "variant": "emissive",
-      "emissive": 0.95
+      "variant": "prop",
+      "emissive": 0.0
     },
     "mat_sign_yellow": {
       "hex": "#c9a646",
@@ -523,7 +495,7 @@
         0.061246
       ],
       "variant": "prop",
-      "emissive": 0.45
+      "emissive": 0.0
     },
     "mat_sodium_lamp": {
       "hex": "#ffb45a",
@@ -1688,5 +1660,5 @@
     },
     "crane_bridges_y": 10.4
   },
-  "notes": "Interior is free-flight: 120 m through-bay (bay 2 z -12..12), mezzanine y=7 (rooms under), south gallery y=4, two 12x4 roof openings at local (-20,0) and (30,0); colliders exclude gates, doors and roof openings. Stair colliders are approximate boxes; use visual stairs or split as needed. Signs are mesh text (Cyrillic, DejaVu Sans Mono via Blender)."
+  "notes": "Interior is free-flight: 120 m through-bay (bay 2 z -12..12), mezzanine y=7 (rooms under), south gallery y=4, two 12x4 roof openings at local (-20,0) and (30,0); colliders exclude gates, doors and roof openings. Stair colliders are stepped boxes built in build_z03 (T-017). Signs are flat front-facing mesh text (Cyrillic, OFL PT Sans Narrow Bold via Blender)."
 }

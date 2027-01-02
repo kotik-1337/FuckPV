@@ -152,16 +152,6 @@
       ],
       "variant": "prop",
       "emissive": 0.0
-    },
-    "mat_sign_red": {
-      "hex": "#b23a2e",
-      "rgb": [
-        0.445201,
-        0.042311,
-        0.027321
-      ],
-      "variant": "prop",
-      "emissive": 0.45
     }
   },
   "aabb_min": [
@@ -195,9 +185,9 @@
         0.0
       ],
       "half_extents": [
-        1.279,
+        1.2792,
         3.335,
-        1.279
+        1.2792
       ],
       "note": "chimney shaft segment 1"
     },
@@ -208,9 +198,9 @@
         0.0
       ],
       "half_extents": [
-        1.187,
+        1.1874,
         3.33,
-        1.187
+        1.1874
       ],
       "note": "chimney shaft segment 2"
     },
@@ -221,9 +211,9 @@
         0.0
       ],
       "half_extents": [
-        1.096,
+        1.0963,
         3.335,
-        1.096
+        1.0963
       ],
       "note": "chimney shaft segment 3"
     },
@@ -234,9 +224,9 @@
         0.0
       ],
       "half_extents": [
-        1.004,
+        1.0045,
         3.335,
-        1.004
+        1.0045
       ],
       "note": "chimney shaft segment 4"
     },
@@ -247,9 +237,9 @@
         0.0
       ],
       "half_extents": [
-        0.913,
+        0.9127,
         3.33,
-        0.913
+        0.9127
       ],
       "note": "chimney shaft segment 5"
     },
@@ -260,9 +250,9 @@
         0.0
       ],
       "half_extents": [
-        0.822,
+        0.8216,
         3.335,
-        0.822
+        0.8216
       ],
       "note": "chimney shaft segment 6"
     },

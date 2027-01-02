@@ -28,7 +28,7 @@ def build():
                  "mat_concrete_dark", "mat_metal", "mat_metal_dark",
                  "mat_rust", "mat_roof_rust", "mat_glass_dark",
                  "mat_paint_green", "mat_sign_dark", "mat_sign_white",
-                 "mat_sign_yellow", "mat_sign_red", "mat_sign_white_lit"])
+                 "mat_sign_yellow", "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick")
     soot = m.part("soot", "mat_brick_soot")
     floor = m.part("floor", "mat_concrete_dark")
@@ -46,7 +46,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
 
     # floor reaches the outer wall faces to cover the ground-partition hole
@@ -143,18 +142,20 @@ def build():
     m.box_bounds(rubble, -6.0, -2.0, 0.0, 0.9, 2.0, 5.5)
     m.box_bounds(rubble, 2.5, 6.0, 0.0, 0.6, 1.0, 4.0)
 
-    # signs
-    m.sign(signs_dark, signs_lit, "КОТЕЛЬНАЯ", (0.0, 9.4, Z1 + 0.32),
+    # signs (T-019: wall-attached flat front-facing OFL text; no red plates)
+    m.sign(signs_dark, signs_lit, "КОТЕЛЬНАЯ", (0.0, 9.4, Z1 + 0.31),
            7.0, 1.1, yaw=0)
-    m.sign(signs_dark, signs_red, "ОПАСНО", (-11.0, 2.9, Z1 + 0.32),
+    m.sign(signs_dark, signs_yellow, "ОПАСНО", (-11.0, 2.9, Z1 + 0.31),
            1.6, 0.5, yaw=0)
-    m.sign(signs_dark, signs_yellow, "ТОПОЧНАЯ", (-9.0, 5.2, Z0 + 0.34),
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (10.9, 2.9, Z1 + 0.31),
+           2.0, 0.5, yaw=0)
+    m.sign(signs_dark, signs_yellow, "ТОПОЧНАЯ", (-9.0, 5.2, Z0 + 0.31),
            2.6, 0.6, yaw=0)
-    m.sign(signs_dark, signs_red, "ПАР — ОПАСНО", (9.0, 5.0, Z0 + 0.34),
+    m.sign(signs_dark, signs_yellow, "ПАР — ОПАСНО", (9.0, 5.0, Z0 + 0.31),
            2.8, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ ВХОДИТЬ", (11.0, 2.6, Z0 + 0.34),
+    m.sign(signs_dark, signs_yellow, "НЕ ВХОДИТЬ", (11.0, 2.6, Z0 + 0.31),
            2.2, 0.5, yaw=0)
-    m.sign(signs_dark, signs_yellow, "ГАЗ — ОПАСНО", (X0 + 0.34, 2.9, -3.0),
+    m.sign(signs_dark, signs_yellow, "ГАЗ — ОПАСНО", (X0 + 0.31, 2.9, -3.0),
            2.4, 0.5, yaw=90)
 
     m.origin_note = "base y=0, centred x/z; front doors on south (+Z)"

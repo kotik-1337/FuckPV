@@ -29,7 +29,7 @@ def build():
                 ["mat_concrete", "mat_concrete_light", "mat_concrete_dark",
                  "mat_glass_dark", "mat_metal", "mat_rust",
                  "mat_roof_rust", "mat_sign_dark", "mat_sign_white",
-                 "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_yellow"])
     body = m.part("body", "mat_concrete")
     seams = m.part("panel_seams", "mat_concrete_dark")
     plinth = m.part("plinth", "mat_concrete_dark")
@@ -44,7 +44,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     m.box_bounds(body, X0, X1, PLINTH, ROOF_Y, Z0, Z1)
     m.box_bounds(plinth, X0 - 0.05, X1 + 0.05, 0.0, PLINTH, Z0 - 0.05,
@@ -120,12 +119,13 @@ def build():
     m.collider((0.0, 2.45, Z1 + 0.625), (1.2, 0.1, 0.625),
                "entrance canopy")
 
-    m.sign(signs_dark, signs_white, "ПОДЪЕЗД 1", (0.0, 2.18, Z1 + 1.28),
-           1.0, 0.3, yaw=0)
-    m.sign(signs_dark, signs_white, "ДОМ 2", (-7.5, 2.9, Z1 + 0.28),
+    # address plates flush on the wall face (Z1+0.06), clear of openings
+    m.sign(signs_dark, signs_white, "ПОДЪЕЗД 1", (1.05, 1.98, Z1 + 0.06),
+           0.8, 0.28, yaw=0)
+    m.sign(signs_dark, signs_white, "ДОМ 2", (-8.4, 2.9, Z1 + 0.06),
            0.85, 0.38, yaw=0)
-    m.sign(signs_dark, signs_yellow, "УЛ. ЗАВОДСКАЯ", (5.6, 3.2, Z1 + 0.28),
-           2.4, 0.42, yaw=0)
+    m.sign(signs_dark, signs_yellow, "УЛ. ЗАВОДСКАЯ", (5.6, 3.7, Z1 + 0.06),
+           2.2, 0.4, yaw=0)
 
     m.origin_note = "base y=0, centred x=z=0; entrance on south (+Z)"
     m.placement = {

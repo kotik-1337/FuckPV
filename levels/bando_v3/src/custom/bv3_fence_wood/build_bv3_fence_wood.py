@@ -23,7 +23,7 @@ H = 6.0
 def build():
     m = C.Model(ASSET_ID, "High wooden fence section 4 m, h 5.5-6.0, post 0.25x6.2",
                 ["mat_wood_fence", "mat_wood_grey", "mat_wood_dark",
-                 "mat_concrete", "mat_metal", "mat_sign_dark", "mat_sign_red"])
+                 "mat_concrete", "mat_metal", "mat_sign_dark", "mat_sign_yellow"])
     boards_g = m.part("boards_green", "mat_wood_fence")
     boards_grey = m.part("boards_grey", "mat_wood_grey")
     posts = m.part("posts", "mat_wood_dark")
@@ -31,7 +31,7 @@ def build():
     rails = m.part("rails", "mat_wood_dark")
     wire = m.part("barbed_wire", "mat_metal")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
-    signs_red = m.part("signs_red", "mat_sign_red")
+    signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
 
     # post at x=-2 (shared tiling boundary) + concrete footing
     m.box_bounds(posts, -2.12, -1.88, 0.0, 6.2, -0.125, 0.125)
@@ -70,7 +70,7 @@ def build():
         m.beam(wire, (-2.0, wy, -0.16), (2.0, wy, 0.16), 0.025)
         m.beam(wire, (-2.0, wy, 0.16), (2.0, wy, -0.16), 0.025)
 
-    m.sign(signs_dark, signs_red, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+    m.sign(signs_dark, signs_yellow, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
            (0.2, 3.1, 0.06), 2.6, 0.42, yaw=0, thickness=0.04,
            text_offset=0.02)
     m.collider((0.0, 2.9, 0.0), (2.0, 2.9, 0.12), "fence section")

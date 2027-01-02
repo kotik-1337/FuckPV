@@ -20,7 +20,7 @@ def build():
     m = C.Model(ASSET_ID, "Railway tank car 12x2.8x3.2 (60 m3) on bogies",
                 ["mat_metal", "mat_metal_dark", "mat_rust", "mat_roof_rust",
                  "mat_metal_light", "mat_rubber", "mat_sign_dark",
-                 "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_yellow"])
     tank = m.part("tank_body", "mat_roof_rust")
     tank_bands = m.part("tank_bands", "mat_metal")
     frame = m.part("frame", "mat_metal_dark")
@@ -30,7 +30,6 @@ def build():
     ladder = m.part("ladder_handrails", "mat_metal")
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # tank: D2.8 (r=1.4) x 10.4 along X at y=1.75
     ty, tr, tx = 1.75, 1.4, 5.2
@@ -81,10 +80,11 @@ def build():
     # brake wheel at east end
     m.cylinder(rust, (6.35, 1.35, 0.0), (6.45, 1.35, 0.0), 0.28, 0.28, seg=10)
 
-    m.sign(signs_dark, signs_yellow, "ГСМ", (-2.5, 2.5, 1.43), 1.2, 0.5,
+    # T-019: narrower plates follow the D2.8 tank curve (less edge gap)
+    m.sign(signs_dark, signs_yellow, "ГСМ", (-2.5, 2.5, 1.43), 1.0, 0.45,
            yaw=0, thickness=0.04, text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ОГНЕОПАСНО", (2.0, 2.5, 1.43), 1.8, 0.42,
-           yaw=0, thickness=0.04, text_offset=0.02)
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (2.0, 2.5, 1.43),
+           1.3, 0.36, yaw=0, thickness=0.04, text_offset=0.02)
     m.collider((0.0, 2.1, 0.0), (5.6, 1.25, 1.4), "rail tank body")
     m.collider((0.0, 0.55, 0.0), (4.6, 0.55, 1.1), "rail tank bogies/frame")
 

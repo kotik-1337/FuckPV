@@ -8,9 +8,55 @@
   "tex_uri_prefix": "tex://levels/bando_v3",
   "build_command": "python levels/bando_v3/build_textures.py --asset-dir <asset-dir>",
   "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
-  "slot_count": 51,
-  "texture_count": 51,
-  "png_total_bytes": 4648196,
+  "sign_palette": "docs/current_research/18_soviet_typography-nemotron-new-levels/palette.json",
+  "sign_fonts_policy": "ADR-003-nemotron-new-levels: OFL-1.1 TTF are authoring-only (offline atlas rasterisation); not shipped in .mtlvl/runtime/CI deps",
+  "fonts": [
+    {
+      "id": "pt",
+      "family": "PT Sans Narrow Bold",
+      "author": "ParaType Ltd / Google Fonts",
+      "license": "OFL-1.1",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+      "source_page": "https://fonts.google.com/specimen/PT+Sans+Narrow",
+      "ttf_file": "levels/bando_v3/src/textures/fonts/ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+      "ttf_sha256": "e69d83bcf5bd647892b4e2b22f5098dabd55c989413513197722fc156fb9f00e",
+      "ofl_file": "levels/bando_v3/src/textures/fonts/ptsansnarrow/OFL.txt",
+      "ofl_sha256": "2758cf7a872827f39661cf8cc24188113c030447aefb5ca7145993650076ca8c",
+      "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
+      "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
+    },
+    {
+      "id": "russo",
+      "family": "Russo One",
+      "author": "Jovanny Lemonad / Google Fonts",
+      "license": "OFL-1.1",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf",
+      "source_page": "https://fonts.google.com/specimen/Russo+One",
+      "ttf_file": "levels/bando_v3/src/textures/fonts/russoone/RussoOne-Regular.ttf",
+      "ttf_sha256": "bc0abcc660bd8b7ad3000ecb2898a27c58a29a50f7ec81652fa12e75148d09df",
+      "ofl_file": "levels/bando_v3/src/textures/fonts/russoone/OFL.txt",
+      "ofl_sha256": "3ac1301549523d9861fedca12871f24e575fbd26d520632fc00ba849b471d275",
+      "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
+      "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
+    },
+    {
+      "id": "mono",
+      "family": "PT Mono",
+      "author": "ParaType Ltd / Google Fonts",
+      "license": "OFL-1.1",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptmono/PTM55FT.ttf",
+      "source_page": "https://fonts.google.com/specimen/PT+Mono",
+      "ttf_file": "levels/bando_v3/src/textures/fonts/ptmono/PTM55FT.ttf",
+      "ttf_sha256": "cbe732b3b8fd211fd986ebdfc9b870ddeca4faab0bb5425fc509b37f9b4ac804",
+      "ofl_file": "levels/bando_v3/src/textures/fonts/ptmono/OFL.txt",
+      "ofl_sha256": "511125dc85198375795fdbc109d088654d3b7f9dbd3ccb7bf93d844aef0b153c",
+      "usage": "authoring-only offline rasterisation of sign atlases; not shipped in .mtlvl / runtime / CI dependencies",
+      "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
+    }
+  ],
+  "slot_count": 52,
+  "texture_count": 52,
+  "png_total_bytes": 4726537,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -1230,7 +1276,7 @@
           "08 \u041d\u0415 \u0412\u041b\u0415\u0417\u0410\u0419/\u0423\u0411\u042c\u0401\u0422!",
           "09 \u041e\u041f\u0410\u0421\u041d\u041e/\u0414\u041b\u042f \u0416\u0418\u0417\u041d\u0418",
           "10 \u0412\u042b\u0421\u041e\u041a\u041e\u0415/\u041d\u0410\u041f\u0420\u042f\u0416\u0415\u041d\u0418\u0415",
-          "11 \u0428\u0422\u0420\u0410\u0424",
+          "11 \u041c\u0415\u0414\u041f\u0423\u041d\u041a\u0422",
           "12 \u0420\u0415\u0416\u0418\u041c\u041d\u042b\u0419 \u041e\u0411\u042a\u0415\u041a\u0422",
           "13 \u0412\u041e\u0414\u041e\u041d\u0410\u041f\u041e\u0420\u041d\u0410\u042f/\u0411\u0410\u0428\u041d\u042f",
           "14 \u0421\u041a\u041b\u0410\u0414/\u0413\u041e\u0420\u042e\u0427\u0415\u0413\u041e",
@@ -1255,10 +1301,41 @@
       },
       "source": "procedural",
       "license": "CC0-1.0",
-      "params": {},
-      "notes": "32 Russian sign plates (\u0426\u0415\u0425 \u21161, \u041f\u0420\u041e\u0425\u041e\u0414\u041d\u0410\u042f...).",
-      "png_bytes": 69421,
-      "sha256": "a1538533426523dccae69bb0013d8bc9bdf6095fa22f2893cc0a391cb9ea4f8d"
+      "params": {
+        "fonts": [
+          "PT Sans Narrow Bold",
+          "PT Mono"
+        ]
+      },
+      "notes": "32 Russian sign plates (OFL PT Sans Narrow Bold / PT Mono; GOST 12.4.026 palette, red only as accent).",
+      "png_bytes": 119036,
+      "sha256": "a62a383b17c692bd9474f07873dab0b34d821830b5b2658e88ff121facea3f81"
+    },
+    {
+      "id": "bv3_sign_cex1_hero",
+      "file": "bv3_sign_cex1_hero.png",
+      "generator": "sign_cex1_hero",
+      "w": 1024,
+      "h": 256,
+      "size": [
+        1024,
+        256
+      ],
+      "seed": 31501,
+      "tileable": false,
+      "format": "rgba8",
+      "has_alpha": true,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {
+        "fonts": [
+          "Russo One"
+        ]
+      },
+      "notes": "Hero facade strip \u00ab\u0426\u0415\u0425 \u21161\u00bb (Russo One, enamel blue).",
+      "png_bytes": 9196,
+      "sha256": "abb1213c310b8e7357111cb09051f2f9befd3f32ba5a6f8c9f44de8945209849"
     },
     {
       "id": "bv3_posters_atlas",
@@ -1301,10 +1378,14 @@
       },
       "source": "procedural",
       "license": "CC0-1.0",
-      "params": {},
-      "notes": "16 paper notices / plaques (Russian).",
-      "png_bytes": 18739,
-      "sha256": "0a60051f1771d16e26dd4dfecbe1e1102b8e41cef47812bcd589bce325d517c1"
+      "params": {
+        "fonts": [
+          "PT Sans Narrow Bold"
+        ]
+      },
+      "notes": "16 paper notices / plaques (OFL PT Sans Narrow Bold).",
+      "png_bytes": 38269,
+      "sha256": "3fc41ad4d690c7d787a400a51e6c85d7bbb4ee89d3c23e0329359c7a89c7ba47"
     }
   ]
 }

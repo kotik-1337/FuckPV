@@ -111,11 +111,20 @@ def main(argv=None) -> int:
             continue
         total_tris += len(tris)
         obj_path = src_dir / (name_tok + ".obj")
-        ca_fn = ((lambda pos: bv3_art.steppe_ca(pos[0], pos[2]))
-                 if mat_key == "steppe" else None)
+        # T-019: alpha-tested (masked, class 2) materials are drawn by
+        # alpha_test.glsl, which reads a_color (RGBA) as baked irradiance.
+        # World-format vertices only carry a 1-byte luminance `ca`, which the
+        # shader interprets as R=ca, G=B=0 (pink/red decals).  Import all
+        # masked buckets as prop-format vertices with a white RGBA colour.
+        masked = B.MAT_SPECS.get(mat_key, {}).get("variant") == "masked"
+        vfmt = "prop" if masked else "world"
+        ca_fn = None
+        if not masked:
+            ca_fn = ((lambda pos: bv3_art.steppe_ca(pos[0], pos[2]))
+                     if mat_key == "steppe" else None)
         nrm_fn = ((lambda pos: bv3_art.steppe_normal(pos[0], pos[2]))
                   if mat_key == "steppe" else None)
-        if mat_key.startswith("gv_"):
+        if not masked and mat_key.startswith("gv_"):
             import bv3_ground as _G
             ca_fn = lambda pos: _G.ca(pos[0], pos[2])
             nrm_fn = lambda pos: _G.normal(pos[0], pos[2])
@@ -125,7 +134,7 @@ def main(argv=None) -> int:
         name = "levels/bando_v3/art/" + name_tok
         cmd = [sys.executable, str(MTOOL), "import-mesh", str(obj_path),
                "--asset-dir", str(asset_dir), "--name", name,
-               "--axes", "canonical", "--vertex-format", "world", "--force"]
+               "--axes", "canonical", "--vertex-format", vfmt, "--force"]
         proc = subprocess.run(cmd, capture_output=True, text=True,
                               encoding="utf-8", errors="replace")
         if proc.returncode != 0:
@@ -146,6 +155,7 @@ def main(argv=None) -> int:
             "triangles": int(mf["total_triangles"]),
             "vertices": int(mf["total_vertices"]),
             "parts": len(mf["parts"]),
+            "vertex_format": mf.get("vertex_format", vfmt),
         })
         if len(mf["parts"]) != 1:
             errors.append("%s: expected 1 part, got %d" %

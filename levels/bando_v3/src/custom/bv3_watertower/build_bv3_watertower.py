@@ -24,8 +24,7 @@ def build():
                 ["mat_concrete", "mat_concrete_dark", "mat_metal",
                  "mat_metal_dark", "mat_water_tank", "mat_roof_rust",
                  "mat_rust", "mat_wood_dark", "mat_glass_dark",
-                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_red"])
+                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow"])
     conc = m.part("base", "mat_concrete")
     shaft = m.part("shaft", "mat_metal")
     tank = m.part("tank", "mat_water_tank")
@@ -39,7 +38,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # concrete base 4x4x0.6 + plinth
     m.box_bounds(conc, -2.0, 2.0, 0.0, 0.6, -2.0, 2.0)
@@ -109,9 +107,9 @@ def build():
            1.6, 0.7, yaw=-90)
     m.sign(signs_dark, signs_yellow, "ВОДОНАПОРНАЯ БАШНЯ", (0.0, 12.6, 0.74),
            3.2, 0.5, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.0, 0.74),
+    m.sign(signs_dark, signs_yellow, "НЕ ВЛЕЗАЙ — УБЬЁТ!", (0.0, 2.0, 0.74),
            2.4, 0.5, yaw=0)
-    m.sign(signs_dark, signs_red, "ВОДА", (6.0, 2.35, bz1 + 0.04),
+    m.sign(signs_dark, signs_yellow, "ВОДА", (6.0, 2.35, bz1 + 0.04),
            1.0, 0.32, yaw=0)
 
     m.origin_note = "tower centre at x=z=0, base y=0; booth offset x 4.5..8.5"

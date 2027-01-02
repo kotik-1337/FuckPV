@@ -98,10 +98,12 @@ def build():
     m.collider((-6.5, 1.1, -3.1), (1.1, 1.1, 0.65), "crate stack")
     m.collider((3.2, 1.3, -3.3), (1.2, 1.3, 0.7), "crate stack")
 
-    m.sign(signs_dark, signs_white, "СКЛАД №2", (0.0, 4.55, 4.92),
-           3.0, 0.55, yaw=0)
-    m.sign(signs_dark, signs_yellow, "ПОДДОНЫ НЕ БРАТЬ", (-3.3, 3.5, 4.92),
-           2.4, 0.4, yaw=0)
+    # T-019: «СКЛАД №2» on the east side wall outer face x=10.06 (yaw=90),
+    # «ПОДДОНЫ НЕ БРАТЬ» on the back wall inner face z=-4.96
+    m.sign(signs_dark, signs_white, "СКЛАД №2", (10.12, 3.10, 0.0),
+           2.6, 0.70, yaw=90)
+    m.sign(signs_dark, signs_yellow, "ПОДДОНЫ НЕ БРАТЬ", (0.0, 3.40, -4.90),
+           2.4, 0.40, yaw=0)
 
     m.origin_note = "base y=0, x -10..10, z -5..5; open front +Z"
     m.placement = {"size_m": [20.0, 5.0, 10.0], "open_front": "+Z",

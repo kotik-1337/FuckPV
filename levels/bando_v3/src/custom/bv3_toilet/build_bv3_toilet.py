@@ -39,8 +39,10 @@ def build():
     m.box_bounds(door, -0.05, 0.85, 0.05, 2.05, hz - 0.04, hz + 0.04)
     m.box_bounds(metal, 0.04, 0.76, 1.0, 1.1, hz + 0.04, hz + 0.08)
     m.collider((0.0, 1.275, 0.0), (1.2, 1.275, 1.2), "toilet booth")
-    m.sign(signs_dark, signs_white, "ТУАЛЕТ", (0.0, 2.75, -0.5), 0.9, 0.32,
-           yaw=0, thickness=0.04, text_offset=0.02)
+    # T-019: on the front wall above the door (wall face z=hz+0.09),
+    # below the roof slab (underside y=2.35, door top y=2.05)
+    m.sign(signs_dark, signs_white, "ТУАЛЕТ", (0.0, 2.18, hz + 0.15),
+           0.8, 0.24, yaw=0)
 
     m.origin_note = "base y=0, centred x=z=0; door on +Z"
     m.placement = {"size_m": [2.0, 2.6, 2.0]}

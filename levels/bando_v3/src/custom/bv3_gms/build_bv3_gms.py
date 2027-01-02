@@ -19,8 +19,7 @@ def build():
     m = C.Model(ASSET_ID, "Fuel depot pump house 6x4x3 with pipes and fire-safety signs",
                 ["mat_brick", "mat_concrete", "mat_concrete_dark",
                  "mat_roof_rust", "mat_metal", "mat_rust", "mat_paint_yellow",
-                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow",
-                 "mat_sign_red"])
+                 "mat_sign_dark", "mat_sign_white", "mat_sign_yellow"])
     walls = m.part("walls", "mat_brick")
     plinth = m.part("plinth", "mat_concrete_dark")
     roof = m.part("roof", "mat_roof_rust")
@@ -30,7 +29,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     holes = [(0.5, 2.5, 0.0, 2.1)]  # door 2.0x2.1 on south (+Z), not centered
     m.wall_x(walls, X0, Z0, Z1, 0.0, H, WT)
@@ -61,13 +59,14 @@ def build():
     m.cylinder(pipes, (-1.8, H + 0.2, -1.0), (-1.8, H + 1.0, -1.0), 0.12,
                seg=6)
 
-    m.sign(signs_dark, signs_red, "ГСМ — ОГНЕОПАСНО", (0.0, 2.62, Z1 + 0.25),
-           3.2, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "НЕ КУРИТЬ!", (-1.6, 1.75, Z1 + 0.25),
-           1.8, 0.4, yaw=0)
-    m.sign(signs_dark, signs_white, "СКЛАД ГОРЮЧЕГО", (X0 - 0.25, 2.3, 0.0),
+    # T-019: flush on wall outer faces (south Z1+0.15, west X0-0.15, east X1+0.15)
+    m.sign(signs_dark, signs_white, "ГСМ — ОГНЕОПАСНО", (0.0, 2.62, Z1 + 0.21),
+           3.2, 0.5, yaw=0)
+    m.sign(signs_dark, signs_yellow, "НЕ КУРИТЬ!", (-1.6, 1.75, Z1 + 0.21),
+           1.6, 0.36, yaw=0)
+    m.sign(signs_dark, signs_white, "СКЛАД ГОРЮЧЕГО", (X0 - 0.21, 2.3, 0.0),
            2.6, 0.42, yaw=-90)
-    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (X1 + 0.25, 2.2, 0.0),
+    m.sign(signs_dark, signs_yellow, "ОГНЕОПАСНО", (X1 + 0.21, 2.2, 0.0),
            2.0, 0.4, yaw=90)
 
     m.origin_note = "base y=0, centred x=z=0; door on +Z at x 0.5..2.5"

@@ -21,7 +21,7 @@ def build():
                 ["mat_brick", "mat_brick_soot", "mat_concrete",
                  "mat_wood_fence", "mat_wood_grey", "mat_wood_dark",
                  "mat_metal", "mat_rust", "mat_sign_dark",
-                 "mat_sign_white", "mat_sign_yellow", "mat_sign_red"])
+                 "mat_sign_white", "mat_sign_yellow"])
     pillars = m.part("pillars", "mat_brick")
     pillar_caps = m.part("pillar_caps", "mat_concrete")
     gate_wood = m.part("gate_wood", "mat_wood_fence")
@@ -32,7 +32,6 @@ def build():
     signs_dark = m.part("sign_panels", "mat_sign_dark")
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
-    signs_red = m.part("signs_red", "mat_sign_red")
 
     # brick pillars 0.6x0.6x6.5 at x=+-3.8, z 0
     for px in (-3.8, 3.8):
@@ -80,10 +79,10 @@ def build():
     # signs
     m.sign(signs_dark, signs_yellow, "РЕЖИМНЫЙ ОБЪЕКТ", (0.0, 4.79, 0.16),
            3.2, 0.55, yaw=0)
-    m.sign(signs_dark, signs_red, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
+    m.sign(signs_dark, signs_yellow, "ПОСТОРОННИМ ВХОД ВОСПРЕЩЁН",
            (-1.78, 2.6, 0.09), 2.8, 0.45, yaw=0, thickness=0.04,
            text_offset=0.02)
-    m.sign(signs_dark, signs_red, "ШТРАФ", (3.8, 2.3, 0.34), 0.9, 0.4,
+    m.sign(signs_dark, signs_yellow, "ШТРАФ", (3.8, 2.3, 0.34), 0.9, 0.4,
            yaw=0, thickness=0.04, text_offset=0.02)
     m.sign(signs_dark, signs_white, "ШТРАФ", (3.8, 2.3, -0.34), 0.9, 0.4,
            yaw=180, thickness=0.04, text_offset=0.02)

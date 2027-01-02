@@ -56,10 +56,13 @@ def build():
     m.box_bounds(glass, -0.6, 0.6, 1.35, 1.95, -0.88, -0.83)
     m.box_bounds(metal, -0.68, 0.68, 1.27, 2.03, -0.88, -0.80)
 
-    m.sign(signs_dark, signs_yellow, "ОСТАНОВКА „ЗАВОДСКАЯ“", (0.0, 2.17, -0.86),
-           3.2, 0.42, yaw=0)
-    m.sign(signs_dark, signs_white, "ОСТОРОЖНО, ТРАВА", (1.2, 0.9, -0.84),
-           1.5, 0.3, yaw=0, thickness=0.04, text_offset=0.02)
+    # T-019: stop sign fits below the roof slab (underside y=2.34,
+    # timetable board top y=1.95); flat front-facing text, no rear plate.
+    m.sign(signs_dark, signs_white, "ОСТАНОВКА „ЗАВОДСКАЯ“",
+           (0.0, 2.18, -0.86), 3.0, 0.30, yaw=0, thickness=0.05,
+           text_offset=0.02)
+    m.sign(signs_dark, signs_yellow, "ОСТОРОЖНО, ТРАВА", (1.2, 0.9, -0.84),
+           1.5, 0.30, yaw=0, thickness=0.04, text_offset=0.02)
     m.collider((0.0, 0.06, 0.0), (2.25, 0.06, 1.0), "bus stop pad")
     m.collider((0.0, 1.2, -0.97), (2.15, 1.1, 0.1), "bus stop back wall")
     m.collider((0.0, 1.25, 0.8), (2.2, 1.25, 0.12), "bus stop front posts/beam")

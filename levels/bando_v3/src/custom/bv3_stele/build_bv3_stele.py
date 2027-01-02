@@ -39,9 +39,10 @@ def build():
     m.collider((0.0, 2.0, 0.0), (3.0, 1.2, 0.3), "stele slab")
     # lit signs both faces
     m.sign(signs_dark, signs_lit, "ЗАВОД „ВОСХОД“", (0.0, 2.2, 0.36),
-           5.4, 1.2, yaw=0, thickness=0.08, text_offset=0.02)
+           5.4, 1.2, yaw=0, thickness=0.08, text_offset=0.02, font="russo")
     m.sign(signs_dark, signs_lit, "ЗАВОД „ВОСХОД“", (0.0, 2.2, -0.36),
-           5.4, 1.2, yaw=180, thickness=0.08, text_offset=0.02)
+           5.4, 1.2, yaw=180, thickness=0.08, text_offset=0.02,
+           font="russo")
     m.sign(signs_dark, signs_yellow, "ОСНОВАН В 1932 ГОДУ", (0.0, 3.05, 0.36),
            3.0, 0.38, yaw=0, thickness=0.04, text_offset=0.02)
     m.sign(signs_dark, signs_yellow, "ОСНОВАН В 1932 ГОДУ", (0.0, 3.05, -0.36),

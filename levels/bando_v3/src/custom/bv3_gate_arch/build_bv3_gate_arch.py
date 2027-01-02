@@ -49,11 +49,12 @@ def build():
     # signs "ЗАВОД „ВОСХОД“" both sides
     m.sign(signs_dark, signs_lit, "ЗАВОД „ВОСХОД“", (0.0, 6.15, 0.47),
            10.5, 1.15, yaw=0, panel_mat="mat_sign_dark", thickness=0.10,
-           text_offset=0.03)
+           text_offset=0.03, font="russo")
     m.sign(signs_dark, signs_lit, "ЗАВОД „ВОСХОД“", (0.0, 6.15, -0.47),
-           10.5, 1.15, yaw=180, thickness=0.10, text_offset=0.03)
+           10.5, 1.15, yaw=180, thickness=0.10, text_offset=0.03,
+           font="russo")
     # warning plate on left pillar
-    m.sign(signs_dark, signs_yellow, "РЕЖИМНЫЙ ОБЪЕКТ", (-6.35, 4.4, 0.42),
+    m.sign(signs_dark, signs_yellow, "РЕЖИМНЫЙ ОБЪЕКТ", (-6.35, 4.4, 0.39),
            1.5, 0.95, yaw=0, thickness=0.04, text_offset=0.02)
 
     # gate frame posts inside pillars

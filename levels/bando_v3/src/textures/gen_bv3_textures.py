@@ -8,10 +8,14 @@ broken asphalt, dirt/tracks, dry grass/steppe, grey concrete, old brick,
 rust, peeling Soviet paint, slate, roof iron, wood fence, broken glass,
 signs/weeds/decals atlases.
 
-Pure stdlib + project `tools/mtgen/texcore.py` and `mtgen/font5x7.py`; no
-network, no PIL, no clock/random: every pixel is a pure function of the fixed
-seed, so two runs produce byte-identical PNGs and `texture_manifest.json`.
-All lettering in atlases is Russian (Cyrillic); no Latin text, no neon.
+Procedural textures: pure stdlib + project `tools/mtgen/texcore.py`.  Sign /
+poster / hero atlases are rendered offline by `bv3_atlases.py` from the
+vendored OFL-1.1 fonts in `src/textures/fonts/` (ADR-003; Pillow authoring
+dependency, generated PNGs + manifest are committed, tests never call this
+script).  No network, no clock/random: every pixel is a pure function of the
+fixed seed, so two runs produce byte-identical PNGs and
+`texture_manifest.json`.  All lettering in atlases is Russian (Cyrillic); no
+Latin text, no neon, no 5x7 pixel font.
 """
 from __future__ import annotations
 
@@ -1029,6 +1033,7 @@ GEN = {
     "crack_decal": BA.crack_decal,
     "weed_atlas": BA.weed_atlas,
     "soviet_signs_atlas": BA.soviet_signs_atlas,
+    "sign_cex1_hero": BA.sign_cex1_hero,
     "posters_atlas": BA.posters_atlas,
 }
 
@@ -1199,16 +1204,23 @@ SLOTS = [
           notes="16 weed/bush/twig cards (alpha)."),
     _slot("bv3_soviet_signs_atlas", "soviet_signs_atlas", 1024, 1024, 31481,
           fmt="rgba8", tileable=False, has_alpha=True,
+          params={"fonts": ["PT Sans Narrow Bold", "PT Mono"]},
           atlas=_atlas(4, 8, 256, 128, [
               "%02d %s" % (i, "/".join(c[0]))
               for i, c in enumerate(BA.SIGN_CELLS)]),
-          notes="32 Russian sign plates (ЦЕХ №1, ПРОХОДНАЯ...)."),
+          notes="32 Russian sign plates (OFL PT Sans Narrow Bold / PT Mono; "
+                "GOST 12.4.026 palette, red only as accent)."),
+    _slot("bv3_sign_cex1_hero", "sign_cex1_hero", 1024, 256, 31501,
+          fmt="rgba8", tileable=False, has_alpha=True,
+          params={"fonts": ["Russo One"]},
+          notes="Hero facade strip «ЦЕХ №1» (Russo One, enamel blue)."),
     _slot("bv3_posters_atlas", "posters_atlas", 512, 512, 31491,
           fmt="rgba8", tileable=False, has_alpha=True,
+          params={"fonts": ["PT Sans Narrow Bold"]},
           atlas=_atlas(4, 4, 128, 128, [
               "%02d %s" % (i, "/".join(c[0]))
               for i, c in enumerate(BA.POSTER_CELLS)]),
-          notes="16 paper notices / plaques (Russian)."),
+          notes="16 paper notices / plaques (OFL PT Sans Narrow Bold)."),
 ]
 
 
@@ -1246,6 +1258,9 @@ def build(out_dir: Path):
         "tex_uri_prefix": "tex://levels/bando_v3",
         "build_command": "python levels/bando_v3/build_textures.py --asset-dir <asset-dir>",
         "palette": "docs/current_research/17_bando_v3_soviet/palette.md",
+        "sign_palette": "docs/current_research/18_soviet_typography-nemotron-new-levels/palette.json",
+        "sign_fonts_policy": "ADR-003-nemotron-new-levels: OFL-1.1 TTF are authoring-only (offline atlas rasterisation); not shipped in .mtlvl/runtime/CI deps",
+        "fonts": BA.font_provenance(),
         "slot_count": len(records),
         "texture_count": len(records),
         "png_total_bytes": sum(r["png_bytes"] for r in records),
