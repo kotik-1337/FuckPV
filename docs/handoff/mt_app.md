@@ -1902,3 +1902,31 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   `MSP_MOTOR_TELEMETRY` (139) count=4/len 53 (в меню до полётных тиков invalidPct=10000,
   после — 0; полная цепочка в `test_fc_sitl_bf_bridge`), `MSP_ESC_SENSOR_DATA` (134) count=4;
   mt_app_e2e — 1148 проверок (e2e) PASS после правки.
+
+## T-001-esc_simulation_bluejay (2027-01-02): settings_esc.json / fuckpv.esc.v1
+
+- `app_settings`: `settings_esc.json` рядом с `settings_ui.json`/`settings_audio.json`
+  (аддитивно, формат `settings_ui.json` не менялся), явный путь `--esc-settings <file>`;
+  `app_settings_load` подхватывает файл, `app_settings_save` сохраняет (первое сохранение создаёт
+  файл с дефолтами/значениями).
+- `mt_app`: при старте — `mt_app: ESC_SETTINGS loaded=... corrupt=... disabled=... active=...
+  saves=... by_drone=... by_motor=... source=... path=... warn=...`; применение к 4 ESC мира в
+  `app_world_prepare` (создание/смена пресета/загрузка), `app_reset_flight` и после
+  `CP_STATE_FLAG_RESPAWNED` (вне `cp_step`) с логом `mt_app: ESC_SETTINGS_APPLY target=world
+  drone=... ok=1 esc0_pwm=... esc0_startup_min=... esc0_startup_max=... esc0_direction=...
+  esc0_rpm_slope=... esc0_melody_len=... source=...`. При отсутствии файла/`--no-save`/corrupt
+  (`active=0`) поведение по умолчанию (пресет/T-002) не меняется; golden/детерминизм не
+  затронуты. В сводке `mt_app: OK` добавлены поля `esc_settings_loaded=`,
+  `esc_settings_corrupt=`, `esc_settings_active=`, `esc_settings_saves=`,
+  `esc_settings_applies=`; старые поля без изменений. `--no-save` отключает чтение/запись;
+  shutdown сохраняет dirty-настройки ESC. `CMD_SAVE_SETTINGS` — обработчик
+  `app_esc_settings_handle_save_event/on_event` (аудио-канал T-006 не реализован).
+- `mt_web_runtime.c` / `app_web_storage.*`: ключ `fuckpv.esc.v1` (тот же JSON v1), применение к
+  миру в `rt_build_scene`/`rt_reset_flight_state`/на respawn при наличии валидного ключа;
+  отсутствие/ошибка — дефолты в памяти (поведение по умолчанию). `web/mt_web_storage.js` —
+  универсальный адаптер (список ключей не ведётся); `web/mt_web_shell.html` дополнен описанием
+  ключа.
+- Тесты: `test_app_esc_settings` (ctest `app_esc_settings_test`), обновлён `test_web_runtime`
+  (5 ключей, `fuckpv.esc.v1`), новый `run_t001_esc_settings_e2e` в `tests/tooling/test_mt_app.py`,
+  JS-тест round-trip `fuckpv.esc.v1` в `tests/tooling/web_runtime_test.js`. Подробно —
+  `docs/handoff/esc_settings.md`.
