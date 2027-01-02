@@ -767,3 +767,138 @@ Desktop `app_audio_output.c` теперь передаёт реальный `rpm
 OK, `git diff --check` чисто, `llvm-nm -u audio_synth.lib` без libm/malloc/time/random (только `mt_*`,
 CRT/security, `memcpy/memset`, `as__*`). Осталось: ручное прослушивание T-260; полный `ctest -LE slow`
 не запускался в этой сессии.
+
+## 12. T-266: слышимый armed idle, Low-шум, независимый oversampling, supersaw/throttle и проверка лопастей (2027-01-02)
+
+**Ветка:** `fix/T-266-audio-review` (worktree `C:\Temp\fpv-wt-T-266-audio-review`, база `main` `bab4aa6`).
+**Зона:** `src/audio/**`, `include/mt_api/audio_synth.h` (append-only v1.3, ADR-050), `src/ui/ui_audio.c`,
+`ui_gfx.h`, `ui_text.c`, `src/app/app_audio.c`, `app_audio_output.*`, `app_web_audio.*`, `mt_web.h`,
+`mt_web_runtime.c`, `web/mt_web_audio.js`, тесты, `docs/adr/ADR-050-*`, `docs/adr/README.md`, этот файл,
+`docs/handoff/audio_postfx.md`, `docs/perf/audio.md`. `research/`, `docs/STATUS.md`, `main` не менялись.
+
+### 12.1 Armed idle (PO п.1)
+
+- **Причина тишины:** старый T-264 floor `0.114·(ref/mag_hpf)^0.25` давал −51…−54 dBFS: idle-BPF 65–125 Гц
+  5"/7" пресетов резался HPF 180 Гц на −7…−18 дБ, а gate был мал; гармоники/шумы/моды/когерентность
+  панорамы не учитывались. В T-264 3" cinewhoop был слышен только потому, что его BPF 186.8 Гц около среза HPF.
+- **Инженерное решение (без тестового хака):** в `as_voice.c` idle_gain рассчитывается на границе блока из
+  спектральной мощности слоёв на единицу gate: BPF-гармоники + supersaw (band-limited таблица K профиля и
+  throttle-LP), боковые голоса (мощность), 4 ротора (некогерентны из-за детерминированных начальных фаз =>
+  `pan_l_sq_sum`), broadband-шум (HP150+4-полюсный LP3200, RMS uniform white 0.137, после HPF) и **моды рамы**
+  (комплексная передача банка мод на fs_os, возбуждение p_bus, HPF). Затем `idle_gate = AS_IDLE_TARGET_RMS /
+  rms_unit · smoothstep`, `AS_IDLE_TARGET_RMS = 0.0175` (до мастера). `max(T-263 smoothstep, idle_gate)`:
+  T-263 HPF/гейт на полёте не менялись; gate в idle может быть >1 (верхний предел 8, ниже idle 0.85·idle и
+  rpm=0/дизарм дают 0). HPF 120/180/210 Гц остаётся активным в idle (бас не возвращается), но RMS после
+  postfx выровнен по спектру.
+- **Замеры после postfx (Medium, master 0.8, motors 1, props 1, 65536 кадров, RMS во второй половине):**
+
+| Пресет | idle RPM | BPF, Гц | gate | RMS | dBFS | Δ к 3" |
+|---|---:|---:|---:|---:|---:|---:|
+| 3" cinewhoop | 3736 | 186.8 | 0.675 | 0.013568 | −37.35 | 0 |
+| 5" freestyle | 2222 | 111.1 | 0.821 | 0.016559 | −35.62 | +1.73 |
+| 5" racing | 2499 | 125.0 | 0.899 | 0.015199 | −36.36 | +0.99 |
+| 7" long-range | 1295 | 64.8 | 1.563 | 0.015109 | −36.42 | +0.93 |
+| 7" racing | 1889 | 94.5 | 1.139 | 0.014912 | −36.53 | +0.82 |
+
+  Разброс 1.73 дБ (цель ≤2–3 дБ); ранее было −51.4…−53.7 дБ (фактически неслышимо). 0 об/мин/дизарм и
+  0.7·idle — тишина (`test_t264_armed_idle`, детерминизм бит-в-бит).
+- **Дефолтные настройки PO (master 70, motors 70, props 100, 5" freestyle):** idle RMS **0.014335 = −36.87 dBFS**
+  (слышимо, тихо; 3"/7" в том же диапазоне ±1.5 дБ), hover (10735 об/мин, cmd 0.38) **−23.45 dBFS** (+13.42 дБ
+  к idle), полный газ 28050 об/мин **−18.50 dBFS** (+18.37 дБ), клиппинга нет. `test_t266_idle_audibility_defaults`.
+  Hover/high остаются по T-263 пути (тесты T-263 проходят без изменения базовых констант).
+
+### 12.2 Low-профиль: шум (PO п.2)
+
+- **Причина шипения:** Low использовал один общий xorshift, HP 1-го порядка + **один** LP 1-го порядка на
+  3200 Гц и амплитуду `0.75·Σbb` по роторам: мягкий спад LP пропускал ВЧ (до −17 дБ на 24 кГц), а
+  когерентная сумма 4 роторов давала +3.5 дБ. Medium/High — независимый шум на ротор через 4-полюсный LP.
+- **Исправление (без роста CPU вне бюджета):** Low использует тот же HP150 + каскад **4× LP3200** и
+  амплитуду `sqrt(Σ bb_i²)` (эквивалент некогерентной суммы роторов Medium) с equal-power панорамой 0.7071;
+  Low x2 oversampling сохранён, профильные различия (гармоники/писки/моды) не тронуты. Стоимость: +3 one-pole
+  LP на кадр в 48 кГц ветке; bench Low 103.33 мкс/блок (1.94 %) — в бюджете.
+- **Замер шумового остатка (разность «с шумом − DISABLE_NOISE», rpm 10000, cmd 0.6):** Low RMS 0.01023,
+  Medium 0.01332 (разница −2.3 дБ объясняется prop-wash Medium, который в Low по дизайну отсутствует);
+  доля >4 кГц: Low **0.0152**, Medium 0.0087; доля 0.15–3.2 кГц: Low 0.949, Medium 0.973; клиппинга нет.
+  `test_t266_low_noise_spectrum`: Low не шипит, спектр/уровень эквивалентны Medium, x2 активен.
+  До фикса одно-полюсный LP давал существенно больший ВЧ-хвост (шипящий шум).
+
+### 12.3 Независимый per-layer oversampling (PO п.3, ADR-050, API v1.3)
+
+- `include/mt_api/audio_synth.h`: `AS_API_VERSION 0x0120 -> 0x0130`, append-only `AS_OVERSAMPLING_AUTO/X2/X4/X8`,
+  `int as_set_oversampling(uint32_t)`, `uint32_t as_get_oversampling(void)`; размеры структур не менялись,
+  legacy-совместимость сохранена. `x1` — внутренний тестовый hook, в API/UI не входит.
+- `quality` теперь отвечает за профиль синтеза (гармоники/моды/постобработку), OS — отдельный фактор
+  (Auto = Low x2 / Medium x4 / High x8; явные x2/x4/x8 переопределяют). Смена OS на лету пересчитывает
+  anti-alias дециматоры и детерминированно масштабирует активные event/beep-голоса (`as__voice_rescale_os`).
+- **UI/настройки:** 10-я строка «Оверсэмплинг» (RU/EN + tooltip; Авто/x2/x4/x8), `settings_audio.json`
+  `"oversampling": "auto|x2|x4|x8"` при `format_version: 1`, старые файлы без ключа => Auto; web
+  `fuckpv.audio.v1` тем же парсером; desktop `app_audio_output` и web `mt_web_runtime` применяют на лету;
+  диагностика: web `mt_web_audio_info` (65 слов/388 Б) — `os_setting` (0..3) и эффективный `os_factor`
+  (x2/x4/x8), desktop логи `AUDIO_INIT/AUDIO_APPLY/AUDIO_DESC` (`oversampling`, `os_factor`),
+  сводка `mt_app: OK` — `audio_oversampling` (UI 0..3) и `audio_os_factor` (целевой 0/2/4/8).
+- **Проверка факторов/алиасинга/CPU:** `as_set_oversampling` валидирует (1/3/16 => `MT_ERR_INVALID`),
+  Auto следует профилю (2/4/8), явные X2/X4/X8 видны в `as_get_oversampling()`/`as__g.os_factor_cur`.
+  Alias sweep публичным API (Medium, prop-only): x2=3.57e-13, x8=2.13e-13 (**−40 %, ratio 0.60**; общий
+  floor алиасинга уже подавлен старым x2/x4 трактом). Существующий sweep x1 vs OS: 6.79e-07 vs 2.21e-13
+  (>60 дБ). CPU/bench: Low/Medium/High x2/x4/x8 — 103/192/335 мкс/блок (1.94/3.59/6.28 %); High x8
+  фиксируется явно, Medium в бюджете ≤4.5 %. Тесты: `test_t266_oversampling_public`,
+  `test_quality_profile_osf`, app/ui/web/JS/e2e (обновлены под 10 полей/388 Б и независимый OS).
+
+### 12.4 Пропеллерный слой: supersaw-тембр и throttle-зависимость (PO п.4)
+
+- **Было:** saw-таблицы K=2/4/6 (Low/Med/High), 3/5 голосов, боковые веса 0.22/0.18, расстройка ±0.6 %,
+  тембр не зависел от газа; на низком газе Low/Med звучали как орган/синус.
+- **Сделано:** таблицы K=2/4/6/8/12 (профили: Low K4, Medium K8, High K12; выбор ограничивается
+  `K·f_bp < 0.45·Fs`), боковые веса W3 {0.42,1,0.42} (±1 %), W5 {0.28,0.42,1,0.42,0.28} (±0.8/1.6 %),
+  throttle-зависимый one-pole LP тембра (`fc = f_bp·(4 + 26·gas_bright)`, `gas_bright` 0..1 на cmd
+  0.08..0.33) и лёгкое затемнение BPF на низком газе (×0.85 → 1.0); на hover/full (cmd≥0.33) LP/яркость
+  возвращаются к прежнему спектру, поэтому T-263 метрики не сдвинулись. Фазы/детерминизм сохранены.
+- **Метрики (Medium, prop-only, DISABLE_POSTFX, 65536 кадров):** спектральный центроид (40–12 кГц) и
+  доля >800 Гц: idle (2222/0.0528) **215.1 Гц / 0.006**, hover (10735/0.38) **1208.1 Гц / 0.736**,
+  full (28050/1.0) **3060.4 Гц / 1.000** — низкий газ темнее/мягче, высокий ярче (не постоянный хор).
+  Sidebands вокруг 900 Гц (rpm 18000, cmd 0.6, Medium): lo=8.42e4, hi=7.38e4 при fund=1.09e5 (порог теста
+  усилен до >0.05·fund). Профильная градация: Low K4 (3-я гармоника без 5-й), Medium K8 (5-я/7-я без 9-й),
+  High K12 (есть 9-я). Алиасинг >0.45Fs = 4.2e-05 max bin; T-263 HPF/гейт/RMS тесты проходят.
+
+### 12.5 Число лопастей и низкий газ (PO п.5)
+
+- **Проверка тракта:** `f_bp = B·rpm/60` (`fbp = blades·fm`), `rpm` в `cp_state`/`as_telemetry` — механические
+  об/мин (`core_physics.h`), `blades` из `presets/drone_*.json` (все 5 пресетов, включая оба 7" (7x3.5x3 и
+  7x4x3) — **B=3**), `app_audio_output`/`app_web_audio` передают `blades[i]` и `rpm_max` без сдвигов индексов;
+  `pole_pairs` используется только для `f_e = pp·f_m` (моторный слой, не BPF). 5" idle 2222 об/мин, B=3 =>
+  f_bp=111.1 Гц — корректно.
+- **Низкий газ/реализм:** прежняя «слишком высокая» окраска возникала из-за фиксированно яркого saw без
+  throttle-тембра; после LP/весов (п.4) центроид низкого газа 5" снижен до 215 Гц (B=3), B=2/3/4/6 на
+  rpm 2222: f_bp 74.07/111.10/148.13/222.20 Гц (ошибка пика 0.12–0.21 %), центроиды
+  142.3/215.1/287.6/428.2 Гц (<900 Гц), гармоники BPF/веса B-зависимы (тест `test_t266_timbre_throttle_blades`,
+  `test_bpf_blades` B=2/3/4/6). Ошибок единиц/маршрутизации не найдено; зафиксированы измерения и обоснование.
+
+### 12.6 Тесты/проверки T-266 (фактические)
+
+- Windows `windows-clangcl`: собраны все затронутые цели; `test_audio_synth` OK (499 checks),
+  `test_audio_layers` OK (**687 checks**, добавлены `test_t266_idle_audibility_defaults`,
+  `test_t266_low_noise_spectrum`, `test_t266_oversampling_public`, `test_t266_timbre_throttle_blades`),
+  `test_audio_post` OK (282), `test_app_audio` OK (67), `test_app_audio_output` OK (228), `test_ui_layer`
+  OK (3005), `test_web_audio` PASS (114), `test_web_runtime` PASS (167).
+- **Desktop e2e (после доработки PR #312):** сценарий `audio-settings` в `mt_app.c` обновлён под 10 строк
+  (добавлены `DOWN`→oversampling, `RIGHT` Auto→x2, `DOWN`→mute, `RIGHT` mute ON→OFF; 135 кадров).
+  `test_mt_app.py` проверяет `oversampling="x2"` в `settings_audio.json`, `audio_oversampling=1`/
+  `audio_os_factor=2` в сводке reload, `oversampling=1 os_factor=2` в `AUDIO_APPLY`/`AUDIO_DESC`, а также
+  Auto (`0`/`0`) для legacy-файлов без ключа. Фактически: `mt_app_smoke` **PASS** (6.25 s),
+  `mt_app_e2e` **PASS (1142 проверки, 118.03 s)**; unit `audio_synth`/`audio_layers`/`audio_post`/
+  `app_audio`/`app_audio_output`/`ui_layer`/`web_runtime`/`web_audio` — 8/8 PASS.
+- JS: `python tests/tooling/test_web_audio_js.py` → PASS 46 checks (mock обновлён на 388 Б/65 слов/os_setting).
+- WASM `wasm-release`: сборка PASS; `ctest --test-dir build/wasm-release -R "audio|headers_compile|
+  api_version|web_audio|web_runtime" -LE slow` **11/11 PASS**; Node: `test_audio_layers` OK 687,
+  `test_audio_synth` 499, `test_audio_post` 282; bench WASM `audio_layers` Low/Medium/High
+  183.17/313.50/535.67 мкс/блок (3.43/5.88/10.04 %), `audio_synth` 183.84 (3.45 %), `audio_post`
+  68.05/108.95/110.99 (1.28/2.04/2.08 %). e2e `tests/e2e/web_audio_e2e.js` обновлён
+  (388/65/os_setting, quality High + explicit oversampling x2 => os_factor 2, сохранение
+  `oversampling`); если e2e-стенд Chromium недоступен в сессии — отмечено в отчёте задачи.
+- Гейты: `check_deps` OK; `check_flags` windows OK (144 файла), wasm — см. ниже; `check_symbols` windows OK
+  (9 библиотек, 149064 инструкций); `llvm-nm -u audio_synth.lib` — только `mt_*`, `memcpy/memset/memmove`,
+  CRT/security/`__chkstk`/`as__*`, без libm/malloc/time/random/потоков; `check_mojibake` OK (1093 файла);
+  `git diff --check` чисто.
+- Bench Windows (последний прогон, виртуализированная среда): `audio_layers` Low/Medium/High
+  103.33/191.67/335.00 мкс/блок (1.94/3.59/6.28 %); `audio_synth` 191.50 мкс/блок (3.59 %);
+  `audio_post` 52.00/81.50/79.50 мкс/блок (0.98/1.53/1.49 %). Детали и WASM — `docs/perf/audio.md`.

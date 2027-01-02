@@ -142,20 +142,20 @@ const PAGE_HELPERS = `
   function cinfo() {
     const m = window.Module;
     if (!m || typeof m._mt_web_get_audio_info !== 'function' || !m._malloc) return null;
-    const ptr = m._malloc(384);
+    const ptr = m._malloc(388);
     if (!ptr) return null;
     try {
       const h = m.HEAPU8;
-      const i32 = new Int32Array(h.buffer, ptr, 64);
-      i32[0] = 384;
+      const i32 = new Int32Array(h.buffer, ptr, 65);
+      i32[0] = 388;
       const rc = m._mt_web_get_audio_info(ptr);
       if (rc !== 0) return { rc: rc };
-      const v = Array.from(new Int32Array(h.buffer, ptr, 64));
-      let end = ptr + 256;
-      const lim = ptr + 384;
+      const v = Array.from(new Int32Array(h.buffer, ptr, 65));
+      let end = ptr + 260;
+      const lim = ptr + 388;
       while (end < lim && h[end] !== 0) end++;
       let err = '';
-      try { err = new TextDecoder('utf-8').decode(h.subarray(ptr + 256, end)); } catch (e) {}
+      try { err = new TextDecoder('utf-8').decode(h.subarray(ptr + 260, end)); } catch (e) {}
       const names = ['struct_size','initialized','enabled','output_active','muted','paused','visible',
         'window_focus','mute_unfocused','flight_active','profile','profile_target','quality_ui',
         'channels','block_frames','sample_rate','master_pct','motors_pct','props_pct','wind_pct',
@@ -168,7 +168,7 @@ const PAGE_HELPERS = `
         'as_underruns','as_active_voices','as_limiter_blocks','armed','startup_sent',
         'last_event_type','last_impact_milli','desc_prop_dia_mm','desc_prop_pitch_mm',
         'desc_rpm_max0','desc_motor_gain_permille','desc_prop_gain_permille',
-        'desc_wind_gain_coeff_micro','master_gain_permille','desc_beep_source','os_factor'];
+        'desc_wind_gain_coeff_micro','master_gain_permille','desc_beep_source','os_factor','os_setting'];
       const o = {};
       for (let i = 0; i < names.length; i++) o[names[i]] = v[i];
       o.last_error = err;
@@ -340,7 +340,7 @@ async function main() {
     check('audio: настройки по умолчанию применены к as_config (48k stereo, LOW/512, master 70%, OS x2)',
       c0.initialized === 1 && c0.enabled === 1 && c0.channels === 2 && c0.sample_rate === 48000 &&
       c0.profile === 0 && c0.profile_target === 255 && c0.quality_ui === 0 && c0.block_frames === 512 &&
-      c0.master_pct === 70 && c0.master_gain_permille === 700 && c0.os_factor === 2,
+      c0.master_pct === 70 && c0.master_gain_permille === 700 && c0.os_factor === 2 && c0.os_setting === 0,
       { profile: c0.profile, target: c0.profile_target, block: c0.block_frames,
         master: c0.master_pct, os: c0.os_factor });
     check('audio: моторы/пропеллеры/ветер/писки и дескриптор 5" пресета применены (v1.2)',
@@ -447,7 +447,7 @@ async function main() {
       savedAudio.audio.master === 45 && savedAudio.audio.motors === 85 &&
       savedAudio.audio.props === 70 && savedAudio.audio.rotors === undefined &&
       savedAudio.audio.beep_profile === 'blheli_s' &&
-      savedAudio.audio.quality === 'medium' && savedAudio.audio.beeps === 20,
+      savedAudio.audio.quality === 'medium' && savedAudio.audio.oversampling === 'auto' && savedAudio.audio.beeps === 20,
       savedAudio);
     /* mute_unfocused=false: gate не глушит по blur; проверяем сразу (до авто-паузы UI). */
     const fu = await cdp.eval('window.__a.blurFocus(false)');
@@ -464,7 +464,7 @@ async function main() {
     const legacy = JSON.stringify({
       format_version: 1,
       audio: { enabled: true, master: 70, rotors: 65, wind: 60, beeps: 80,
-        beep_profile: 'bluejay', quality: 'high', mute_unfocused: true }
+        beep_profile: 'bluejay', quality: 'high', oversampling: 'x2', mute_unfocused: true }
     });
     /* Seed через addScriptToEvaluateOnNewDocument: beforeunload текущей страницы
      * мог бы перезаписать ключ своим (custom) снимком. */
@@ -481,11 +481,11 @@ async function main() {
     b = a && a.b ? a.b : await bridge();
     noteScenario('reload_legacy_rotors_high', b);
     const cm = b && b.cinfo ? b.cinfo : {};
-    check('T-262: старый rotors мигрирован в motors+props, quality High -> x8',
+    check('T-262/T-266: старый rotors мигрирован, quality High + oversampling x2 -> profile HIGH / OSF x2',
       cm.initialized === 1 && cm.motors_pct === 65 && cm.props_pct === 65 &&
       cm.desc_motor_gain_permille === 650 && cm.desc_prop_gain_permille === 650 &&
       cm.quality_ui === 3 && cm.profile === 2 && cm.profile_target === 2 &&
-      cm.block_frames === 256 && cm.os_factor === 8, cm);
+      cm.block_frames === 256 && cm.os_factor === 2 && cm.os_setting === 1, cm);
 
     /* enabled=off: as_set_muted(1)/output_active=0, as_render не обязан вызываться, игра идёт.
      * Seed через addScriptToEvaluateOnNewDocument, чтобы beforeunload старой страницы

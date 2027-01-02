@@ -20,7 +20,7 @@ const mod = require(path.resolve(audioPath));
 const workletText = fs.readFileSync(path.resolve(workletPath), 'utf8');
 
 check(typeof mod.create === 'function', 'audio: create()');
-check(mod.INFO_BYTES === 384 && mod.INFO_WORDS === 64, 'audio: INFO 384/64 (T-262)');
+check(mod.INFO_BYTES === 388 && mod.INFO_WORDS === 65, 'audio: INFO 388/65 (T-266)');
 check(mod.SAMPLE_RATE === 48000 && mod.CHANNELS === 2, 'audio: 48000/2ch');
 for (const tok of ['AudioWorkletProcessor', 'registerProcessor', 'mt-web-audio', 'underruns', 'postMessage']) {
   check(workletText.indexOf(tok) >= 0, 'worklet содержит ' + tok);
@@ -32,26 +32,26 @@ function makeMockModule() {
   const state = {
     enabled: 1, outputActive: 1, flight: 1, initialized: 1, profile: 0,
     masterPct: 70, motorsPct: 70, propsPct: 100, blockFrames: 512, rev: 1, error: 'none',
-    osFactor: 2, renderResult: 4096 /* byte offset */, renderCalls: 0, renderNull: false
+    osFactor: 2, osSetting: 0, renderResult: 4096 /* byte offset */, renderCalls: 0, renderNull: false
   };
   const infoPtr = 512;
   const mod = {
     HEAPU8: heap, HEAPF32: f32, state, infoPtr,
-    _malloc(bytes) { return bytes <= 384 ? infoPtr : 0; },
+    _malloc(bytes) { return bytes <= 388 ? infoPtr : 0; },
     _free() {},
     _mt_web_get_audio_info(ptr) {
-      const i32 = new Int32Array(heap.buffer, ptr, 64);
+      const i32 = new Int32Array(heap.buffer, ptr, 65);
       i32.fill(0);
-      i32[0] = 384;
+      i32[0] = 388;
       i32[1] = state.initialized; i32[2] = state.enabled; i32[3] = state.outputActive;
       i32[4] = state.outputActive ? 0 : 1; i32[9] = state.flight;
       i32[10] = state.profile; i32[11] = state.profile; i32[13] = 2;
       i32[14] = state.blockFrames; i32[15] = 48000; i32[16] = state.masterPct;
       i32[17] = state.motorsPct; i32[18] = state.propsPct;
-      i32[31] = state.rev; i32[63] = state.osFactor;
+      i32[31] = state.rev; i32[63] = state.osFactor; i32[64] = state.osSetting;
       const bytes = new TextEncoder().encode(state.error);
-      heap.fill(0, ptr + 256, ptr + 384);
-      heap.set(bytes.subarray(0, 127), ptr + 256);
+      heap.fill(0, ptr + 260, ptr + 388);
+      heap.set(bytes.subarray(0, 127), ptr + 260);
       return 0;
     },
     _mt_web_audio_render(frames) {
@@ -182,9 +182,9 @@ async function main() {
   check(st.sampleRate === 48000, 'worklet: context rate 48000');
   check(st.info && st.info.output_active === 1, 'info: output_active прочитан');
   check(st.info && st.info.motors_pct === 70 && st.info.props_pct === 100 &&
-        st.info.master_pct === 70 && st.info.os_factor === 2 &&
+        st.info.master_pct === 70 && st.info.os_factor === 2 && st.info.os_setting === 0 &&
         st.info.last_error === 'none',
-        'info T-262: motors_pct/props_pct/os_factor/last_error@256');
+        'info T-266: motors_pct/props_pct/os_factor/os_setting/last_error@260');
   mod1.state.motorsPct = 65;
   mod1.state.propsPct = 95;
   mod1.state.osFactor = 8;

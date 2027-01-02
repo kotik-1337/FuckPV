@@ -273,6 +273,7 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices) {
     as_atomic_store_u32(&s->master_gain_bits, as_f32_bits(master_gain));
     as_atomic_store_u32(&s->muted, 0u);
     as_atomic_store_u32(&s->profile_target, profile);
+    as_atomic_store_u32(&s->os_target, 0u); /* T-266: Auto по умолчанию */
     s->profile_cur = (uint8_t)prof_cur;
 
     as__default_desc(&s->desc_cur);
@@ -286,28 +287,24 @@ int as_init(const as_config* cfg, uint32_t sample_rate, uint32_t max_voices) {
     }
     s->sine[AS_SINE_SIZE] = s->sine[0];
 
-    /* T-261: band-limited saw-таблицы supersaw для K=2/4/6 (RMS-нормировка
-     * 1/sqrt(sum_{h<=K} 1/h^2); h-я гармоника с весом 1/h). */
+    /* T-261/T-266: band-limited saw-таблицы supersaw для K=2/4/6/8/12
+     * (RMS-нормировка 1/sqrt(sum_{h<=K} 1/h^2); h-я гармоника с весом 1/h). */
     {
-        float norm2 = 1.0f / mt_sqrt(1.25f);
-        float norm4 =
-            1.0f / mt_sqrt(1.0f + 0.25f + (1.0f / 9.0f) + (1.0f / 16.0f));
-        float norm6 = 1.0f / mt_sqrt(1.0f + 0.25f + (1.0f / 9.0f) +
-                                     (1.0f / 16.0f) + 0.04f + (1.0f / 36.0f));
-        for (uint32_t k = 0; k < AS_SINE_SIZE; ++k) {
-            float angle = MT_TWO_PI * ((float)k / (float)AS_SINE_SIZE);
-            float s2 = 0.0f, s4 = 0.0f, s6 = 0.0f;
-            for (int h = 1; h <= 6; ++h) {
-                float v = mt_sin(angle * (float)h) / (float)h;
-                if (h <= 2) s2 += v;
-                if (h <= 4) s4 += v;
-                s6 += v;
+        static const int k_harm[AS_SAW_TABLES] = {2, 4, 6, 8, 12};
+        for (uint32_t t = 0; t < AS_SAW_TABLES; ++t) {
+            int K = k_harm[t];
+            float sum = 0.0f;
+            for (int h = 1; h <= K; ++h) sum += 1.0f / ((float)h * (float)h);
+            float norm = 1.0f / mt_sqrt(sum);
+            for (uint32_t k = 0; k < AS_SINE_SIZE; ++k) {
+                float angle = MT_TWO_PI * ((float)k / (float)AS_SINE_SIZE);
+                float acc = 0.0f;
+                for (int h = 1; h <= K; ++h)
+                    acc += mt_sin(angle * (float)h) / (float)h;
+                s->saw_tbl[t][k] = acc * norm;
             }
-            s->saw_tbl[0][k] = s2 * norm2;
-            s->saw_tbl[1][k] = s4 * norm4;
-            s->saw_tbl[2][k] = s6 * norm6;
+            s->saw_tbl[t][AS_SINE_SIZE] = s->saw_tbl[t][0];
         }
-        for (uint32_t t = 0; t < 3u; ++t) s->saw_tbl[t][AS_SINE_SIZE] = s->saw_tbl[t][0];
     }
 
     s->os_override = 0u;
@@ -401,6 +398,23 @@ int as_set_profile(as_profile profile) {
         return MT_ERR_INVALID;
     as_atomic_store_u32(&s->profile_target, p);
     return MT_OK;
+}
+
+/* T-266/ADR-050: независимый per-layer oversampling (0 auto / 2 / 4 / 8). */
+int as_set_oversampling(uint32_t factor) {
+    as_state* s = &as__g;
+    if (!s->initialized) return MT_ERR_INVALID;
+    if (factor != AS_OVERSAMPLING_AUTO && factor != AS_OVERSAMPLING_X2 &&
+        factor != AS_OVERSAMPLING_X4 && factor != AS_OVERSAMPLING_X8)
+        return MT_ERR_INVALID;
+    as_atomic_store_u32(&s->os_target, factor);
+    return MT_OK;
+}
+
+uint32_t as_get_oversampling(void) {
+    as_state* s = &as__g;
+    if (!s->initialized) return 0u;
+    return s->os_factor_cur;
 }
 
 void as_set_master_gain(float gain) {
@@ -549,15 +563,24 @@ static void as__update_controls(as_state* s, uint32_t n) {
         }
     }
 
-    /* T-261: факторы per-layer OS по профилю (тестовый override 1/2/4/8). */
+    /* T-261/T-266: факторы per-layer OS: тестовый override 1/2/4/8 приоритетен,
+     * иначе пользовательская настройка X2/X4/X8, иначе Auto по профилю. */
     {
         uint32_t ov = s->os_override;
-        uint32_t osf = (ov == 1u || ov == 2u || ov == 4u || ov == 8u)
-                           ? ov
-                           : as_profile_os_factor((uint32_t)s->profile_cur);
+        uint32_t target = as_atomic_load_u32(&s->os_target);
+        uint32_t osf;
+        if (ov == 1u || ov == 2u || ov == 4u || ov == 8u)
+            osf = ov;
+        else if (target == AS_OVERSAMPLING_X2 || target == AS_OVERSAMPLING_X4 ||
+                 target == AS_OVERSAMPLING_X8)
+            osf = target;
+        else
+            osf = as_profile_os_factor((uint32_t)s->profile_cur);
         uint32_t posf = (ov == 1u) ? 1u : AS_POST_OS_DEFAULT;
         if (osf != s->os_factor_cur) {
+            uint32_t old_osf = s->os_factor_cur;
             s->os_factor_cur = osf;
+            as__voice_rescale_os(s, old_osf, osf);
             as__voice_design_decimators(s);
         }
         s->post_os_cur = posf;

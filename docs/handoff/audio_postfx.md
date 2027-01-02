@@ -327,3 +327,24 @@ rotor_l/r -> HPF профильный 120/180/210 Гц (T-263; RBJ biquad Q=0.70
   0 об/мин/дизарм и обороты ниже 0.85·idle тихи; hover/high RPM (`cmd>0.12`) идут прежним путём.
 - `rpm_max` в desktop-дескрипторе теперь из пресета (`kv·cells·4.2·0.70`, как в web), fallback 40000;
   подробности и таблица — `docs/handoff/audio.md` §11, bench — `docs/perf/audio.md`.
+## T-266: idle, Low-шум и независимый oversampling (2027-01-02)
+
+- **`as_post.c` и профильные фильтры не менялись:** HPF остаётся Low 120 / Medium 180 / High 210 Гц
+  (RBJ Q=0.7071), low shelf 0 дБ, peak +1.5 дБ @1.2 кГц, high shelf −3 дБ @6 кГц; нелинейная цепь — x2
+  (96 кГц) как в T-261; event/impact-шины по-прежнему после компрессора и без rotor HPF/EQ.
+- **Idle-калибровка (T-266 п.1, в `as_voice.c`):** idle_gain рассчитывается из спектральной мощности
+  BPF+supersaw(+шум+моды) **после профильного HPF** (аналитическая магнитуда 2-го порядка Q=0.7071 и
+  комплексная передача мод на fs_os), чтобы пост-HPF/пост-postfx RMS был одинаковым на всех 5 пресетах.
+  Замеры после postfx (Medium, master 0.8): 3" −37.35 dBFS, 5F −35.62, 5R −36.36, 7LR −36.42, 7R −36.53
+  (разброс 1.73 дБ; ранее −51…−54 dBFS). При дефолтах PO (master 70/motors 70/props 100) 5" idle −36.87 dBFS,
+  hover +13.42 дБ, full +18.37 дБ. T-263 метрики HPF/гейта (5in Medium −9.11/−12.94 дБ; 7in High
+  −10.38/−12.03 дБ; 1–4 кГц ±1 дБ; BPF ±0.5 дБ) сохранены.
+- **Low-шум:** 4-полюсный LP3200 + HP150 на общем шуме Low (вместо 1-полюсного) и амплитуда sqrt(Σbb²)
+  вместо 0.75·Σbb; Low x2 сохранён. Шумовой остаток: Low RMS 0.01023 vs Medium 0.01332, >4 кГц доля
+  0.0152 vs 0.0087, 0.15–3.2 кГц 0.949 vs 0.973.
+- **Независимый oversampling (ADR-050):** postfx остаётся фиксированно x2 (os_factor post = 2; только
+  внутренний тестовый override x1 даёт 1); per-layer OS синтезных слоёв управляется отдельно
+  (`Auto/x2/x4/x8`), на postfx не влияет. Public API v1.3 append-only, структуры не изменены.
+- **Проверки:** `test_audio_post` OK (282 checks), `test_audio_layers` OK (687), `test_audio_synth` OK (499);
+  алиасный postfx sweep x1=6.29e-06 / x2=2.36e-13; bench postfx Windows 52/81.5/79.5 мкс/блок
+  (0.98/1.53/1.49 %). Подробности — `docs/handoff/audio.md` §12 и `docs/perf/audio.md`.

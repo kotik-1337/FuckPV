@@ -79,6 +79,11 @@ mt_app.c ──settings(app_audio_get)──► app_audio_output (маппинг
   `audio_synth=0|1`, `audio_blocks`, `audio_events`, `audio_dropped_events`, `audio_impacts`,
   `audio_beeps_played`, `audio_telemetry`, `audio_desc`, `audio_apply`, `audio_mutes`,
   `audio_startups`, `audio_muted`, `audio_peak`.
+- **T-266 (2027-01-02):** подэкран «Звук» расширен до 10 строк (`audio.oversampling`, ADR-050),
+  `AUDIO_INIT`/`AUDIO_APPLY`/`AUDIO_DESC` логируют `oversampling=`/`os_factor=`, в сводку
+  добавлены `audio_oversampling` (UI 0..3) и `audio_os_factor` (целевой 0/2/4/8); сценарий
+  `audio-settings` настраивает x2 и mute OFF, `settings_audio.json` хранит `"oversampling"`.
+  Детали и фактические прогоны — `docs/handoff/audio.md` §12.3/§12.6.
 
 ### `src/app/mt_app.c` (минимальные правки)
 - `#include "app_audio_output.h"`; `--no-audio` в `app_options`/CLI/usage.
@@ -241,12 +246,13 @@ mute/пауза через `update_state`) проверен тестом `test_l
   раздельность `motors`/`props` (cross-gain), достижение `as__g.desc_cur`/`profile_cur`/
   `os_factor_cur` (High x8, Low x2, Medium x4, Auto desktop x4), `beep_source=SYNTH`,
   `struct_size=356`, `beeps=0` → `beep_firmware=NONE` и подавление бипера.
-- `mt_app_smoke` — PASS (6.16 s); `mt_app_e2e` — **PASS (1130 проверок, 129.13 s)**:
-  UI-сценарий `audio-settings` на 9 строках (`master=75`, `motors=65`, `props=95`,
-  `wind=65`, `beeps=75`, BLHeli_S, quality Low → `profile=0`/`block=512`), reload,
-  legacy `rotors` → `motors=props=85` без перезаписи файла, новые ключи +
+- `mt_app_smoke` — PASS (6.25 s); `mt_app_e2e` — **PASS (1142 проверки, 118.03 s)** (T-266):
+  UI-сценарий `audio-settings` на 10 строках (`master=75`, `motors=65`, `props=95`,
+  `wind=65`, `beeps=75`, BLHeli_S, quality Low → `profile=0`/`block=512`, oversampling x2,
+  mute OFF), reload с `audio_oversampling=1`/`audio_os_factor=2`, legacy `rotors` →
+  `motors=props=85` без перезаписи файла (Auto OS), новые ключи +
   `quality=High` → `profile=2`/`block_frames=256`/`master_gain=0.50`, `beeps=0` →
-  `beep_fw=0`/`beep_strength=1`/`startup=0`/`beacon=0`.
+  `beep_fw=0`/`beep_strength=1`/`startup=0`/`beacon=0` (legacy-файл без oversampling → Auto).
 - Полный default-набор Windows: `ctest --test-dir build/windows-clangcl -LE slow -j 4` —
   **105/105 PASS** (270.37 s). WASM: `ctest --test-dir build/wasm-release -LE slow -j 4`
   — **87/87 PASS** (107.79 s). Браузерный e2e `web_audio_e2e.js` — **PASS 24/24**.

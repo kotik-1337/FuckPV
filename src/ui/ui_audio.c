@@ -33,6 +33,7 @@ void ui_audio_defaults(ui_audio_settings *out) {
     out->beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
     out->quality = (uint8_t)UI_AUDIO_QUALITY_DEFAULT;
     out->mute_unfocused = 1u;
+    out->oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
 }
 
 void ui_audio_clamp(ui_audio_settings *io) {
@@ -48,6 +49,8 @@ void ui_audio_clamp(ui_audio_settings *io) {
         io->beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
     if (io->quality >= (uint8_t)UI_AUDIO_QUALITY_COUNT)
         io->quality = (uint8_t)UI_AUDIO_QUALITY_DEFAULT;
+    if (io->oversampling >= (uint8_t)UI_AUDIO_OVERSAMPLING_COUNT)
+        io->oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
     io->mute_unfocused = io->mute_unfocused ? 1u : 0u;
 }
 
@@ -109,6 +112,13 @@ int ui_audio_step_value(ui_audio_settings *io, uint8_t field, int dir) {
             io->quality =
                 (uint8_t)((io->quality + UI_AUDIO_QUALITY_COUNT - 1u) % UI_AUDIO_QUALITY_COUNT);
         break;
+    case UI_AUDIO_FIELD_OVERSAMPLING:
+        if (dir > 0)
+            io->oversampling = (uint8_t)((io->oversampling + 1u) % UI_AUDIO_OVERSAMPLING_COUNT);
+        else
+            io->oversampling = (uint8_t)((io->oversampling + UI_AUDIO_OVERSAMPLING_COUNT - 1u) %
+                                         UI_AUDIO_OVERSAMPLING_COUNT);
+        break;
     case UI_AUDIO_FIELD_MUTE_UNFOCUSED:
         io->mute_unfocused = io->mute_unfocused ? 0u : 1u;
         break;
@@ -139,6 +149,19 @@ const char *ui_audio_quality_key(uint8_t quality) {
         return "audio.quality_high";
     default:
         return "audio.quality_auto";
+    }
+}
+
+const char *ui_audio_oversampling_key(uint8_t ov) {
+    switch (ov % UI_AUDIO_OVERSAMPLING_COUNT) {
+    case UI_AUDIO_OVERSAMPLING_X2:
+        return "audio.os_x2";
+    case UI_AUDIO_OVERSAMPLING_X4:
+        return "audio.os_x4";
+    case UI_AUDIO_OVERSAMPLING_X8:
+        return "audio.os_x8";
+    default:
+        return "audio.os_auto";
     }
 }
 
@@ -204,7 +227,7 @@ const char *ui_audio_row_title_key(uint16_t row) {
     static const char *keys[UI_AUDIO_ROW_COUNT] = {
         "audio.enabled",       "audio.master",       "audio.motors",      "audio.props",
         "audio.wind",          "audio.beeps",        "audio.beep_profile", "audio.quality",
-        "audio.mute_unfocused"};
+        "audio.oversampling",  "audio.mute_unfocused"};
     return row < (uint16_t)UI_AUDIO_ROW_COUNT ? keys[row] : "";
 }
 
@@ -212,7 +235,8 @@ static const char *audio_tip_key(uint16_t row) {
     static const char *keys[UI_AUDIO_ROW_COUNT] = {
         "audio.enabled_tip",       "audio.master_tip",       "audio.motors_tip",
         "audio.props_tip",         "audio.wind_tip",         "audio.beeps_tip",
-        "audio.beep_profile_tip",  "audio.quality_tip",      "audio.mute_unfocused_tip"};
+        "audio.beep_profile_tip",  "audio.quality_tip",      "audio.oversampling_tip",
+        "audio.mute_unfocused_tip"};
     return row < (uint16_t)UI_AUDIO_ROW_COUNT ? keys[row] : NULL;
 }
 
@@ -257,6 +281,9 @@ void ui_audio_row_get(const struct ui_ctx *ctx, const ui_state *st, uint16_t row
         break;
     case UI_AUDIO_FIELD_QUALITY:
         snprintf(buf, cap, "%s", ui_tr(ctx, ui_audio_quality_key(ctx->audio.quality)));
+        break;
+    case UI_AUDIO_FIELD_OVERSAMPLING:
+        snprintf(buf, cap, "%s", ui_tr(ctx, ui_audio_oversampling_key(ctx->audio.oversampling)));
         break;
     case UI_AUDIO_FIELD_MUTE_UNFOCUSED:
         snprintf(buf, cap, "%s", ui_tr(ctx, ctx->audio.mute_unfocused ? "set.on" : "set.off"));

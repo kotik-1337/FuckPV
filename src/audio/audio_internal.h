@@ -40,11 +40,14 @@
 #define AS_EV_MAX_SEG       64u /* сегментов в очереди (62 пары мелодии + pre/post) */
 #define AS_EV_VOICES        4u  /* 4 ESC с расстройкой/задержкой старта */
 
-/* T-261: per-layer oversampling (Low x2 / Medium x4 / High x8, ADR-049 п.2). */
+/* T-261: per-layer oversampling (Low x2 / Medium x4 / High x8, ADR-049 п.2);
+ * T-266/ADR-050: независимая пользовательская настройка (Auto/x2/x4/x8). */
 #define AS_OS_MAX           8u
 #define AS_OS_BIQUADS       2u  /* 4-й порядок Баттерворта в дециматоре слоя (cost/alias) */
-#define AS_MAX_SAW_VOICES   7u  /* умеренный supersaw-банк: Low 3 / Medium 5 / High 7 */
+#define AS_MAX_SAW_VOICES   7u  /* supersaw-банк: Low/Medium 3, High 5 (AS_SAW_W3/W5) */
 #define AS_OS_DECIM_HZ      20000.0f /* частота среза anti-alias ФНЧ дециматора */
+#define AS_SAW_TABLES       5u  /* T-266: band-limited saw таблицы K=2/4/6/8/12 */
+#define AS_IDLE_GAIN_MAX    8.0f /* T-266: верхний предел калиброванного idle gain */
 #define AS_POST_OS_DEFAULT  2u  /* T-261: нелинейная цепь постобработки x2 (все профили) */
 #define AS_POST_OS_N        48u /* polyphase FIR prototype (24 taps/phase x2) */
 #define AS_POST_OS_NP       24u /* taps per phase / history length */
@@ -167,12 +170,15 @@ typedef struct {
     float bp_weight[AS_MAX_BPF_HARM];
     int bp_count;
 
-    /* T-261: supersaw-банк (band-limited wavetable-голоса вокруг f_bp). */
+    /* T-261/T-266: supersaw-банк (band-limited wavetable-голоса вокруг f_bp). */
     uint32_t saw_phase[AS_MAX_SAW_VOICES];
     uint32_t saw_inc[AS_MAX_SAW_VOICES];
     float saw_w[AS_MAX_SAW_VOICES];
     int saw_count;
     float saw_amp;
+    int saw_tbl_idx;     /* T-266: выбранная таблица K (с учётом профиля/алиасинга) */
+    float saw_lp;        /* T-266: throttle-зависимый one-pole LP тембра */
+    float saw_lp_a;      /* коэффициент LP на fs_os (граница блока) */
 
     uint32_t e_phase[AS_MAX_BLDC_PART];
     uint32_t e_inc[AS_MAX_BLDC_PART];
@@ -227,6 +233,7 @@ typedef struct {
     uint32_t master_gain_bits;
     uint32_t muted;
     uint32_t profile_target;
+    uint32_t os_target;   /* T-266/ADR-050: 0 auto, 2/4/8 явный per-layer OS */
     uint32_t reset_pending;
     uint8_t profile_cur;
 
@@ -248,9 +255,9 @@ typedef struct {
 
     /* Таблица синусов 1024+1 (генерируется в as_init через mt_sin). */
     float sine[AS_SINE_ENTRIES];
-    /* T-261: band-limited saw-таблицы supersaw для K=2 (Low), K=4 (Medium), K=6 (High);
+    /* T-261/T-266: band-limited saw-таблицы supersaw для K=2/4/6/8/12;
      * 1025 значений на таблицу, генерируются в as_init через mt_sin. */
-    float saw_tbl[3][AS_SINE_ENTRIES];
+    float saw_tbl[AS_SAW_TABLES][AS_SINE_ENTRIES];
 
     /* T-261: per-layer oversampling. os_factor_cur — фактор синтезных слоёв
      * (Low 2 / Medium 4 / High 8); os_override != 0 — тестовый hook (1/2/4/8). */
@@ -301,9 +308,10 @@ typedef struct {
     /* Голоса роторов (T-256: полная модель слоёв). */
     as_rotor rotor[AS_MOTORS];
 
-    /* Общий широкополосный шум профиля LOW. */
+    /* Общий широкополосный шум профиля LOW (T-266: 4-полюсный LP как Medium/High). */
     uint32_t low_rng;
-    float low_hp_x, low_hp_y, low_lp;
+    float low_hp_x, low_hp_y;
+    float low_lp1, low_lp2, low_lp3, low_lp4;
     float low_noise_amp;
 
     /* Коэффициенты фильтров шума/модов (пересчёт на границе блока). */
@@ -441,6 +449,7 @@ void as__events_begin_block(as_state* s);
 /* as_voice.c */
 void as__voice_reset(as_state* s);
 void as__voice_design_decimators(as_state* s);
+void as__voice_rescale_os(as_state* s, uint32_t old_osf, uint32_t new_osf);
 void as__voice_update_block(as_state* s, uint32_t frames);
 /* Раздельный рендер шин (T-257): rotor (роторы/аэро/BLDC/ветер/моды), event
  * (ESC-события/FC-бузер), impact (удары/касание). as__voice_render — legacy-обёртка

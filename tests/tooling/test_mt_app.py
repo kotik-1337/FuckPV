@@ -429,7 +429,9 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
               extract_field(basic_out, "audio_synth") == "1" and
               extract_field(basic_out, "audio_blocks") == "0" and
               extract_field(basic_out, "audio_muted") == "1" and
-              extract_field(basic_out, "audio_startups") == "0",
+              extract_field(basic_out, "audio_startups") == "0" and
+              extract_field(basic_out, "audio_oversampling") == "0" and
+              extract_field(basic_out, "audio_os_factor") == "0",
               f"T-258 headless: audio summary wrong "
               f"(device={extract_field(basic_out, 'audio_device')} "
               f"synth={extract_field(basic_out, 'audio_synth')} "
@@ -4706,9 +4708,9 @@ def run_e2e(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     # Обе сборки покрывают синхронизацию HUD: settings-gfx выше переключает
     # HUD на вкладке «Интерфейс» и сохраняет/загружает gfx_hud=0.
 
-    # T-255: меню → Система → Звук → правка 8 строк → settings_audio.json →
-    # перезапуск/чтение, disabled при enabled=off, независимость от пресетов
-    # графики, битый файл (дефолты без перезаписи), --no-save.
+    # T-255/T-266: меню → Система → Звук → правка 9 строк (включая oversampling
+    # и mute) → settings_audio.json → перезапуск/чтение, disabled при enabled=off,
+    # независимость от пресетов графики, битый файл (дефолты без перезаписи), --no-save.
     run_t255_audio_e2e(chk, app, args, work)
 
     # T-258: desktop-интеграция звука — стартовые писки/ARM/телеметрия/пресеты
@@ -4769,9 +4771,9 @@ def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               f"T-255: audio header wrong ({aj.get('format_version')})")
     for key, want in (("enabled", True), ("master", 75), ("motors", 65), ("props", 95),
                       ("wind", 65), ("beeps", 75), ("beep_profile", "blheli_s"),
-                      ("quality", "low"), ("mute_unfocused", False)):
+                      ("quality", "low"), ("oversampling", "x2"), ("mute_unfocused", False)):
         chk.check(aobj.get(key) == want,
-                  f"T-262: audio {key}={aobj.get(key)!r} (want {want!r})")
+                  f"T-262/T-266: audio {key}={aobj.get(key)!r} (want {want!r})")
     chk.check("rotors" not in aobj,
               "T-262: settings_audio.json must not write legacy rotors key")
     ui_content = settings.read_text(encoding="utf-8") if settings.exists() else ""
@@ -4793,8 +4795,11 @@ def run_t255_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               "audio_motors=65" in out and "audio_props=95" in out and
               "audio_wind=65" in out and "audio_beeps=75" in out and
               "audio_profile=2" in out and "audio_quality=1" in out and
+              "audio_oversampling=1" in out and "audio_os_factor=2" in out and
               "audio_mute=0" in out and "audio_rotors=" not in out,
-              f"T-262: loaded audio summary wrong: {out.splitlines()[-1] if out else ''}")
+              f"T-262/T-266: loaded audio summary wrong: {out.splitlines()[-1] if out else ''}")
+    chk.check("oversampling=1 os_factor=2" in out,
+              "T-266: loaded explicit x2 must be passed to audio init/apply")
 
     # Настройки звука не сбрасываются пресетом/сохранением графики.
     before_audio = audio_file.read_text(encoding="utf-8") if audio_file.exists() else ""
@@ -4920,13 +4925,16 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check(rs.returncode == 0, f"T-258 audio-settings rc={rs.returncode}: {rs.stderr.strip()}")
     chk.check("AUDIO_APPLY enabled=" in rs.stdout and
               "motors=65" in rs.stdout and "props=95" in rs.stdout and
-              "quality=1" in rs.stdout and "profile=0" in rs.stdout and
+              "quality=1" in rs.stdout and "oversampling=1" in rs.stdout and
+              "mute_unfocused=0" in rs.stdout and "profile=0" in rs.stdout and
+              "os_factor=2" in rs.stdout and
               "motor_gain=0.6500" in rs.stdout and "prop_gain=0.9500" in rs.stdout,
-              "T-258/T-262: AUDIO_APPLY motors/props/quality Low -> profile 0 missing")
+              "T-258/T-262/T-266: AUDIO_APPLY motors/props/quality Low/x2/mute off missing")
     chk.check("AUDIO_DESC" in rs.stdout and "beep_fw=1" in rs.stdout and
               "motor_gain=0.6500" in rs.stdout and "prop_gain=0.9500" in rs.stdout and
-              "beep_source=0" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout,
-              "T-258/T-262: UI settings (BLHeli_S motors 65/props 95/wind 65%) did not rebuild desc")
+              "beep_source=0" in rs.stdout and "wind_coeff=0.00072222" in rs.stdout and
+              "oversampling=1 os_factor=2" in rs.stdout,
+              "T-258/T-262/T-266: UI settings did not rebuild desc with x2 oversampling")
     chk.check(not (ad / "settings_audio.json").exists(),
               "T-258: --no-save created settings_audio.json")
 
@@ -4962,8 +4970,9 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
     chk.check(rl.returncode == 0, f"T-262 legacy rotors rc={rl.returncode}: {rl.stderr.strip()}")
     chk.check("loaded=1 corrupt=0" in rl.stdout and
               "audio_motors=85" in rl.stdout and "audio_props=85" in rl.stdout and
+              "audio_oversampling=0" in rl.stdout and "audio_os_factor=0" in rl.stdout and
               "motor_gain=0.8500" in rl.stdout and "prop_gain=0.8500" in rl.stdout,
-              "T-262: legacy rotors must map to both motors and props (85%)")
+              "T-262/T-266: legacy rotors must map to motors/props (85%) and Auto OS")
     chk.check(mf.read_text(encoding="utf-8") == legacy,
               "T-262: legacy settings_audio.json overwritten without edit")
 
@@ -4984,15 +4993,18 @@ def run_t258_audio_e2e(chk: Checker, app: str, args: argparse.Namespace, work: P
               nd, timeout=60)
     outn2 = rn2.stdout
     chk.check(rn2.returncode == 0, f"T-262 new settings rc={rn2.returncode}: {rn2.stderr.strip()}")
-    chk.check("AUDIO_INIT ok=1 profile=2 block_frames=256 master_gain=0.50" in outn2,
-              "T-262: quality High must init profile=2/256/master 0.50")
+    chk.check("AUDIO_INIT ok=1 profile=2 block_frames=256 master_gain=0.50" in outn2 and
+              "oversampling=0 os_factor=0" in outn2,
+              "T-262/T-266: quality High must init profile=2/256/master 0.50 with Auto OS")
     chk.check("audio_motors=40" in outn2 and "audio_props=80" in outn2 and
-              "audio_quality=3" in outn2 and "audio_beeps=0" in outn2,
-              "T-262: new motors/props/quality/beeps not in summary")
+              "audio_quality=3" in outn2 and "audio_beeps=0" in outn2 and
+              "audio_oversampling=0" in outn2 and "audio_os_factor=0" in outn2,
+              "T-262/T-266: new motors/props/quality/beeps/OS not in summary")
     chk.check("AUDIO_DESC" in outn2 and
               "motor_gain=0.4000" in outn2 and "prop_gain=0.8000" in outn2 and
-              "beep_fw=0 beep_strength=1 beep_source=0 startup=0 beacon=0" in outn2,
-              "T-262: motors/props/beeps=0 mapping to desc wrong")
+              "beep_fw=0 beep_strength=1 beep_source=0 startup=0 beacon=0" in outn2 and
+              "oversampling=0 os_factor=0" in outn2,
+              "T-262/T-266: motors/props/beeps=0/Auto OS mapping to desc wrong")
 
 
 def run_t219_e2e(chk: Checker, app: str, args: argparse.Namespace, work: Path) -> None:
