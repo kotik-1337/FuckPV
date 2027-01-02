@@ -61,8 +61,7 @@ static inline int fc_parity_class_from_craft_name(const char *name) {
     if (strcmp(name, "FuckPV 3in") == 0 || strcmp(name, "3in") == 0 ||
         strncmp(name, "FuckPV 3in ", 11u) == 0)
         return FC_DRONE_CLASS_3IN;
-    if (strcmp(name, "FuckPV 75mm") == 0 || strcmp(name, "75mm") == 0 ||
-        strcmp(name, "FuckPV 75mm whoop") == 0)
+    if (strcmp(name, "FuckPV 75mm") == 0 || strcmp(name, "75mm") == 0)
         return FC_DRONE_CLASS_TINYWHOOP;
     if (strcmp(name, "FuckPV 7inR") == 0 || strcmp(name, "FuckPV 7in R") == 0)
         return FC_DRONE_CLASS_7IN_RACING;
