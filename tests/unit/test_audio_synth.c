@@ -49,7 +49,7 @@ _Static_assert(offsetof(as_stats, _pad) == 52u, "stats pad offset");
 _Static_assert(offsetof(as_stats, dropped_events) == 56u, "stats dropped_events offset");
 _Static_assert(offsetof(as_stats, events_processed) == 64u, "stats events_processed offset");
 _Static_assert(sizeof(as_mic_config) == 12u, "as_mic_config size");
-_Static_assert(AS_API_VERSION == 0x0120u, "AS_API_VERSION v1.2");
+_Static_assert(AS_API_VERSION == 0x0130u, "AS_API_VERSION v1.3");
 
 static int checks = 0;
 static int fails = 0;

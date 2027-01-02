@@ -7343,12 +7343,12 @@ static void test_t255_audio_settings(void) {
     char val[128];
     char tip1[UI_TIP_TEXT_CAP];
     char tip2[UI_TIP_TEXT_CAP];
-    static const char *want_titles[9] = {
+    static const char *want_titles[10] = {
         "audio.enabled",       "audio.master",       "audio.motors",      "audio.props",
         "audio.wind",          "audio.beeps",        "audio.beep_profile", "audio.quality",
-        "audio.mute_unfocused"};
-    static const char *want_defaults_ru[9] = {"ВКЛ", "70 %", "70 %", "100 %", "60 %",
-                                              "80 %", "Bluejay melody", "Авто", "ВКЛ"};
+        "audio.oversampling",  "audio.mute_unfocused"};
+    static const char *want_defaults_ru[10] = {"ВКЛ", "70 %", "70 %", "100 %", "60 %",
+                                               "80 %", "Bluejay melody", "Авто", "Авто", "ВКЛ"};
     int i;
     mt_tick_t t = 5000;
 
@@ -7360,8 +7360,9 @@ static void test_t255_audio_settings(void) {
         CHECK(a.enabled == 1u && a.master == 70u && a.motors == 70u && a.props == 100u &&
                   a.wind == 60u && a.beeps == 80u &&
                   a.beep_profile == UI_AUDIO_BEEP_PROFILE_BLUEJAY &&
-                  a.quality == UI_AUDIO_QUALITY_AUTO && a.mute_unfocused == 1u,
-              "T-255/T-262: audio defaults in ui_ctx (9 fields)");
+                  a.quality == UI_AUDIO_QUALITY_AUTO && a.mute_unfocused == 1u &&
+                  a.oversampling == UI_AUDIO_OVERSAMPLING_AUTO,
+              "T-255/T-262/T-266: audio defaults in ui_ctx (10 fields)");
     }
 
     /* вкладка «Система» (tab 5) строка 3 — action «Звук», 6 вкладок сохранены */
@@ -7388,32 +7389,32 @@ static void test_t255_audio_settings(void) {
     CHECK(ui_audio_screen_active(ctx) && ctx->audio_screen && st.screen == UI_SCREEN_SETTINGS &&
               st.tab == 5u,
           "T-255: audio screen opened from System row 3");
-    CHECK(st.focus == 0u && st.scroll == 0u && st.focus_count == 9u && st.visible_rows == 9u,
-          "T-255/T-262: audio screen focus 0, 9 rows visible");
+    CHECK(st.focus == 0u && st.scroll == 0u && st.focus_count == 10u && st.visible_rows == 10u,
+          "T-266: audio screen focus 0, 10 rows visible");
     CHECK(st.tab_count == 6u, "T-255: audio sub-screen keeps 6 tabs");
 
-    /* 9 строк: порядок, ключи заголовков, типы/стрелки, подсказки, дефолты */
+    /* 10 строк: порядок, ключи заголовков, типы/стрелки, подсказки, дефолты */
     {
-        const char *tips[9];
-        for (i = 0; i < 9; i++) {
+        const char *tips[10];
+        for (i = 0; i < 10; i++) {
             ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
             CHECK(strcmp(ui_settings_row_title_key(8, (uint16_t)i), want_titles[i]) == 0,
-                  "T-255/T-262: audio row title key order");
+                  "T-266: audio row title key order");
             CHECK(meta.arrows == 1 && meta.action == 0 && meta.disabled == 0,
-                  "T-255/T-262: audio row editable arrows");
+                  "T-266: audio row editable arrows");
             CHECK(strcmp(val, want_defaults_ru[i]) == 0,
-                  "T-255/T-262: audio row default value RU");
+                  "T-266: audio row default value RU");
             CHECK(meta.tip_key != NULL && strncmp(meta.tip_key, "audio.", 6) == 0,
-                  "T-255/T-262: audio row tip key");
+                  "T-266: audio row tip key");
             tips[i] = meta.tip_key;
         }
-        for (i = 0; i < 9; i++) {
+        for (i = 0; i < 10; i++) {
             int j;
-            for (j = i + 1; j < 9; j++)
-                CHECK(strcmp(tips[i], tips[j]) != 0, "T-255/T-262: audio tip keys unique");
+            for (j = i + 1; j < 10; j++)
+                CHECK(strcmp(tips[i], tips[j]) != 0, "T-266: audio tip keys unique");
         }
-        ui_settings_row_get(ctx, &st, 8, 9, val, sizeof(val), &meta);
-        CHECK(meta.arrows == 0 && val[0] == '\0', "T-255/T-262: audio row 9 out of range");
+        ui_settings_row_get(ctx, &st, 8, 10, val, sizeof(val), &meta);
+        CHECK(meta.arrows == 0 && val[0] == '\0', "T-266: audio row 10 out of range");
     }
 
     /* RU/EN-ключи и подсказки: переключение языка */
@@ -7424,12 +7425,12 @@ static void test_t255_audio_settings(void) {
                   strcmp(en_enabled, "audio.enabled_tip") != 0 &&
                   strcmp(ru_enabled, en_enabled) != 0,
               "T-255: RU/EN tooltip audio.enabled_tip exists and differs");
-        for (i = 0; i < 9; i++) {
+        for (i = 0; i < 10; i++) {
             const char *rk = ui_audio_row_title_key((uint16_t)i);
             const char *ru = ui_tr_static(UI_LANG_RU, rk);
             const char *en = ui_tr_static(UI_LANG_EN, rk);
             CHECK(ru && en && strcmp(ru, rk) != 0 && strcmp(en, rk) != 0,
-                  "T-255/T-262: audio title RU/EN present");
+                  "T-266: audio title RU/EN present");
         }
         CHECK(ui_set_lang(ctx, &st, UI_LANG_EN) == UI_OK, "T-255: set EN");
         ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
@@ -7441,6 +7442,8 @@ static void test_t255_audio_settings(void) {
         ui_settings_row_get(ctx, &st, 8, 7, val, sizeof(val), &meta);
         CHECK(strcmp(val, "Auto") == 0, "T-255: quality EN");
         ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
+        CHECK(strcmp(val, "Auto") == 0, "T-266: oversampling EN");
+        ui_settings_row_get(ctx, &st, 8, 9, val, sizeof(val), &meta);
         CHECK(strcmp(val, "ON") == 0, "T-255: mute EN");
         (void)ui_set_lang(ctx, &st, UI_LANG_RU);
     }
@@ -7490,6 +7493,27 @@ static void test_t255_audio_settings(void) {
     tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
     ui_settings_row_get(ctx, &st, 8, 7, val, sizeof(val), &meta);
     CHECK(strcmp(val, "Low") == 0, "T-255: quality RIGHT -> Low");
+    st.focus = 8u; /* T-266: oversampling Auto -> x2 -> x4 -> x8 -> Auto */
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "x2") == 0, "T-266: oversampling RIGHT -> x2");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "x4") == 0, "T-266: oversampling RIGHT -> x4");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "x8") == 0, "T-266: oversampling RIGHT -> x8");
+    tap_key(ctx, &st, UI_KEY_RIGHT, t += 10);
+    ui_settings_row_get(ctx, &st, 8, 8, val, sizeof(val), &meta);
+    CHECK(strcmp(val, "Авто") == 0, "T-266: oversampling wraps to Auto");
+    {
+        ui_audio_settings a;
+        ui_audio_get(ctx, &a);
+        a.oversampling = 9u;
+        ui_audio_set(ctx, &a);
+        ui_audio_get(ctx, &a);
+        CHECK(a.oversampling == UI_AUDIO_OVERSAMPLING_AUTO, "T-266: oversampling clamp -> auto");
+    }
     st.focus = 5u; /* beeps 80 -> confirm +5 */
     tap_key(ctx, &st, UI_KEY_CONFIRM, t += 10);
     ui_settings_row_get(ctx, &st, 8, 5, val, sizeof(val), &meta);
@@ -7507,14 +7531,14 @@ static void test_t255_audio_settings(void) {
     ui_settings_row_get(ctx, &st, 8, 1, val, sizeof(val), &meta);
     CHECK(strcmp(val, "100 %") == 0, "T-255: master clamps at 100 %");
 
-    /* enabled=off: строки 1..8 неактивны/не редактируются, значения сохраняются */
+    /* enabled=off: строки 1..9 неактивны/не редактируются, значения сохраняются */
     st.focus = 0u;
     tap_key(ctx, &st, UI_KEY_LEFT, t += 10);
     ui_settings_row_get(ctx, &st, 8, 0, val, sizeof(val), &meta);
     CHECK(strcmp(val, "ВЫКЛ") == 0, "T-255: enabled off via LEFT");
-    for (i = 1; i < 9; i++) {
+    for (i = 1; i < 10; i++) {
         ui_settings_row_get(ctx, &st, 8, (uint16_t)i, val, sizeof(val), &meta);
-        CHECK(meta.disabled == 1, "T-255/T-262: rows 1..8 disabled when enabled off");
+        CHECK(meta.disabled == 1, "T-266: rows 1..9 disabled when enabled off");
     }
     {
         char before[128];
@@ -7550,8 +7574,9 @@ static void test_t255_audio_settings(void) {
     CHECK(strstr(g_dl.text_buf, ui_tr(ctx, "audio.master")) != NULL &&
               strstr(g_dl.text_buf, ui_tr(ctx, "audio.motors")) != NULL &&
               strstr(g_dl.text_buf, ui_tr(ctx, "audio.props")) != NULL &&
+              strstr(g_dl.text_buf, ui_tr(ctx, "audio.oversampling")) != NULL &&
               strstr(g_dl.text_buf, "Процедурный") != NULL,
-          "T-255/T-262: audio screen draws all 9 rows and note");
+          "T-266: audio screen draws all 10 rows and note");
 
     /* BACK/ESC закрывает подэкран, возвращает фокус на строку set.audio и просит сохранение */
     st.focus = 2u;

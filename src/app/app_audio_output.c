@@ -57,6 +57,7 @@ static ui_audio_settings aao_defaults(void) {
     s.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
     s.quality = (uint8_t)UI_AUDIO_QUALITY_DEFAULT;
     s.mute_unfocused = 1u;
+    s.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
     return s;
 }
 
@@ -111,6 +112,20 @@ uint8_t app_audio_map_beep_firmware(uint8_t beep_profile) {
     }
 }
 
+uint32_t app_audio_map_oversampling(uint8_t oversampling) {
+    switch (oversampling) {
+    case UI_AUDIO_OVERSAMPLING_X2:
+        return AS_OVERSAMPLING_X2;
+    case UI_AUDIO_OVERSAMPLING_X4:
+        return AS_OVERSAMPLING_X4;
+    case UI_AUDIO_OVERSAMPLING_X8:
+        return AS_OVERSAMPLING_X8;
+    case UI_AUDIO_OVERSAMPLING_AUTO:
+    default:
+        return AS_OVERSAMPLING_AUTO;
+    }
+}
+
 void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mapping *out) {
     ui_audio_settings d;
     if (!out)
@@ -124,6 +139,10 @@ void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mappi
     out->quality = (s->quality < (uint8_t)UI_AUDIO_QUALITY_COUNT)
                        ? s->quality
                        : (uint8_t)UI_AUDIO_QUALITY_DEFAULT;
+    out->oversampling = (s->oversampling < (uint8_t)UI_AUDIO_OVERSAMPLING_COUNT)
+                            ? s->oversampling
+                            : (uint8_t)UI_AUDIO_OVERSAMPLING_DEFAULT;
+    out->os_factor = app_audio_map_oversampling(out->oversampling);
     out->beep_profile = (s->beep_profile < (uint8_t)UI_AUDIO_BEEP_PROFILE_COUNT)
                             ? s->beep_profile
                             : (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT;
@@ -612,14 +631,15 @@ int app_audio_output_start(app_audio_output *ao, const ui_audio_settings *s,
     app_audio_mapping_from_settings(&ao->settings, &m);
     ao->last_block_frames = m.block_frames;
     as_set_master_gain(m.master_gain);
+    (void)as_set_oversampling(m.os_factor);
     as_set_muted(1u);
     ao->last_muted = -1; /* первый update_state залогирует фактическое состояние */
     (void)aao_rebuild_desc(ao);
     printf("mt_app: AUDIO_INIT ok=1 profile=%u block_frames=%u master_gain=%.2f enabled=%u "
-           "beep_fw=%u beeps=%u quality=%u\n",
+           "beep_fw=%u beeps=%u quality=%u oversampling=%u os_factor=%u\n",
            (unsigned)m.profile, (unsigned)m.block_frames, (double)m.master_gain,
            (unsigned)m.enabled, (unsigned)m.beep_firmware, (unsigned)m.beeps,
-           (unsigned)m.quality);
+           (unsigned)m.quality, (unsigned)m.oversampling, (unsigned)m.os_factor);
     if (ao->headless)
         printf("mt_app: AUDIO_DEVICE state=null headless=1\n");
     return 0;
@@ -673,17 +693,19 @@ void app_audio_output_apply_settings(app_audio_output *ao, const ui_audio_settin
         oldm = m;
     ao->stat_settings_applied++;
     printf("mt_app: AUDIO_APPLY enabled=%u master=%u motors=%u props=%u wind=%u beeps=%u "
-           "beep_profile=%u quality=%u mute_unfocused=%u profile=%u master_gain=%.2f "
-           "motor_gain=%.4f prop_gain=%.4f beep_fw=%u\n",
+           "beep_profile=%u quality=%u oversampling=%u mute_unfocused=%u profile=%u "
+           "master_gain=%.2f motor_gain=%.4f prop_gain=%.4f beep_fw=%u os_factor=%u\n",
            (unsigned)m.enabled, (unsigned)m.master, (unsigned)m.motors, (unsigned)m.props,
            (unsigned)m.wind, (unsigned)m.beeps, (unsigned)m.beep_profile, (unsigned)m.quality,
-           (unsigned)m.mute_unfocused, (unsigned)m.profile, (double)m.master_gain,
-           (double)m.motor_gain, (double)m.prop_gain, (unsigned)m.beep_firmware);
+           (unsigned)m.oversampling, (unsigned)m.mute_unfocused, (unsigned)m.profile,
+           (double)m.master_gain, (double)m.motor_gain, (double)m.prop_gain,
+           (unsigned)m.beep_firmware, (unsigned)m.os_factor);
     if (!ao->started || !ao->initialized || ao->cli_off)
         return;
     as_set_master_gain(m.master_gain);
     if (oldm.profile != m.profile)
         (void)as_set_profile((as_profile)m.profile);
+    if (oldm.os_factor != m.os_factor) (void)as_set_oversampling(m.os_factor);
     (void)aao_rebuild_desc(ao);
     if (enabled_changed) {
         ao->prev_armed_valid = 0;

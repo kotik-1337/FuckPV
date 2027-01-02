@@ -33,3 +33,4 @@
 - [ADR-047 — Хранение настроек дронов: общий EEPROM Betaflight + версионируемые per-drone профили управления (предложено, T-217)](ADR-047-drone-settings-storage.md)
 - [ADR-048 — Процедурный звук в MVP v0.1: модель, постобработка, UI и контракт `audio_synth`](ADR-048-procedural-audio-in-mvp.md)
 - [ADR-049 — Раздельные слои моторов/пропеллеров, настройки и подготовка писков к прошивке (`audio_synth` v1.2)](ADR-049-audio-layers-supersaw-firmware-beeps.md)
+- [ADR-050 — Независимая настройка per-layer oversampling (`audio_synth` v1.3, T-266)](ADR-050-audio-oversampling-setting.md)

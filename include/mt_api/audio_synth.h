@@ -5,8 +5,8 @@
  * as_shutdown, as_push_telemetry, as_render сохранены. as_config/as_stats расширены
  * полями из api_contracts.md Agent 01 (§13) и добавленными в конец.
  *
- * Версия заголовка: AS_API_VERSION 0x0120 (v1.2, T-261, ADR-049) — append-only
- * расширения поверх v1.1 (T-254, ADR-048):
+ * Версия заголовка: AS_API_VERSION 0x0130 (v1.3, T-266, ADR-050) — append-only
+ * расширения поверх v1.2 (T-261, ADR-049):
  *   - v1.1: as_telemetry.thrust_n[4]/v_ax_m_s[4] (96 -> 128 байт); as_drone_desc
  *     (prop_pitch_m, beep_firmware, beep_strength, startup_beep_enable,
  *     beacon_enable, beacon_delay_s, melody[128]; 208 -> 348 байт); as_event +
@@ -16,10 +16,13 @@
  *     (AS_BEEP_SOURCE_SYNTH=0 / AS_BEEP_SOURCE_FIRMWARE=1) в конец после melody[128]
  *     (348 -> 356 байт; legacy 208/348 принимаются с дефолтами);
  *     AS_BEEP_PCM_RING_FRAMES 32768u и as_push_beep_pcm() — SPSC-кольцо моно PCM
- *     48 кГц статической памяти для прошивки моторов (без аллокаций).
+ *     48 кГц статической памяти для прошивки моторов (без аллокаций);
+ *   - v1.3: независимый от профиля качества пользовательский per-layer
+ *     oversampling: AS_OVERSAMPLING_* и as_set_oversampling()/as_get_oversampling()
+ *     (глобальный MT_API_VERSION не меняется; размеры структур не меняются).
  * Глобальный MT_API_VERSION (mt_types.h) не меняется (0x0120); версии заголовка
- * v1.1/v1.2 — append-only расширения конкретного заголовка, совместимые с прежними
- * полями/именами/порядком.
+ * v1.1/v1.2/v1.3 — append-only расширения конкретного заголовка, совместимые с
+ * прежними полями/именами/порядком.
  *
  * Инварианты:
  *  - Симуляция (sim-поток) только ПИШЕТ: as_push_telemetry() (seqlock-снапшот последнего
@@ -55,7 +58,7 @@ extern "C" {
 /* ------------------------------------------------------------------------- */
 /* Константы                                                                  */
 /* ------------------------------------------------------------------------- */
-#define AS_API_VERSION          0x0120u /* v1.2: append-only расширения T-261 (ADR-049) */
+#define AS_API_VERSION          0x0130u /* v1.3: append-only OS-setting T-266 (ADR-050) */
 #define AS_SAMPLE_RATE_DEFAULT  48000u
 #define AS_BLOCK_FRAMES_DEFAULT 256u   /* 5.33 мс; допустимо 256..512 (512 = 10.67 мс) */
 #define AS_MOTORS               4u
@@ -76,6 +79,15 @@ typedef enum {
     AS_PROFILE_HIGH   = 2, /* 5 партиалов, 6 мод, доп. тембровые фильтры */
     AS_PROFILE_AUTO   = 0xFF /* v1.1: авто — MEDIUM на desktop, LOW в WASM (__EMSCRIPTEN__) */
 } as_profile;
+
+/* v1.3 (append-only, ADR-050): независимый от качества per-layer oversampling
+ * синтезных слоёв. 0 = Auto (как раньше: Low x2 / Medium x4 / High x8; профиль
+ * разрешается ядром), 2/4/8 — явный фиксированный фактор. x1 остаётся только
+ * внутренним тестовым hook (алиасинг), поэтому в публичный API не входит. */
+#define AS_OVERSAMPLING_AUTO 0u
+#define AS_OVERSAMPLING_X2   2u
+#define AS_OVERSAMPLING_X4   4u
+#define AS_OVERSAMPLING_X8   8u
 
 /* as_config.flags */
 #define AS_FLAG_MUTED           0x0001u /* полная тишина (reset без шума) */
@@ -305,6 +317,17 @@ int as_set_drone_desc(const as_drone_desc* d);
  * границе следующего блока. Допустимо AS_PROFILE_LOW|MEDIUM|HIGH|AUTO (0xFF).
  * thread: any. deterministic: да. Возвращает MT_OK (0) или MT_ERR_INVALID (>0). */
 int as_set_profile(as_profile profile);
+
+/* v1.3 (append-only, ADR-050): независимый от профиля per-layer oversampling.
+ * factor: AS_OVERSAMPLING_AUTO (0 — по профилю как раньше), X2/X4/X8 (2/4/8).
+ * Иное значение (включая x1) => MT_ERR_INVALID. Применяется на границе
+ * следующего блока; active event/beep-голоса масштабируются детерминированно.
+ * thread: any. deterministic: да. Возвращает MT_OK (0) или MT_ERR_INVALID. */
+int as_set_oversampling(uint32_t factor);
+
+/* v1.3 (append-only, ADR-050): фактически применённый (на последнем блоке)
+ * фактор per-layer oversampling: 2/4/8 (0 до init). thread: any. */
+uint32_t as_get_oversampling(void);
 
 /* Публикация последнего снапшота телеметрии (seqlock: нечётный seq = запись).
  * Вызывается из тика симуляции (или реже); не блокирует, не аллоцирует, ~40 нс.

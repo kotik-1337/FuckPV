@@ -306,9 +306,15 @@ static const ui_tr_entry g_tr[] = {
     {"audio.quality", "Качество звука", "Audio quality"},
     {"audio.quality_tip",
      "Качество синтеза: Авто (Medium на desktop, Low в web/WASM), Low/Medium/High задают число "
-     "гармоник, мод, состав постобработки и oversampling слоёв (x2/x4/x8).",
+     "гармоник, мод и состав постобработки. Oversampling настраивается отдельной строкой.",
      "Synthesis quality: Auto (Medium on desktop, Low in web/WASM); Low/Medium/High set harmonics, "
-     "modes, post-processing and per-layer oversampling (x2/x4/x8)."},
+     "modes and post-processing. Oversampling is a separate row."},
+    {"audio.oversampling", "Оверсэмплинг", "Oversampling"},
+    {"audio.oversampling_tip",
+     "Кратность передискретизации синтезных слоёв: Авто (по качеству: Low x2, Medium x4, High x8), "
+     "x2, x4 или x8. Больше — меньше алиасинга, выше нагрузка CPU.",
+     "Per-layer synthesis oversampling: Auto (by quality: Low x2, Medium x4, High x8), x2, x4 or "
+     "x8. Higher reduces aliasing and costs more CPU."},
     {"audio.mute_unfocused", "Глушить без фокуса", "Mute when unfocused"},
     {"audio.mute_unfocused_tip",
      "Плавно глушить звук при потере фокуса окна; при возврате — плавный fade-in.",
@@ -320,6 +326,10 @@ static const ui_tr_entry g_tr[] = {
     {"audio.quality_low", "Low", "Low"},
     {"audio.quality_medium", "Medium", "Medium"},
     {"audio.quality_high", "High", "High"},
+    {"audio.os_auto", "Авто", "Auto"},
+    {"audio.os_x2", "x2", "x2"},
+    {"audio.os_x4", "x4", "x4"},
+    {"audio.os_x8", "x8", "x8"},
     {"set.resolution", "Разрешение", "Resolution"},
     {"set.window_mode", "Режим окна", "Window mode"},
     {"set.quality", "Качество", "Quality"},

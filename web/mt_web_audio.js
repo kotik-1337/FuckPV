@@ -30,8 +30,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var INFO_WORDS = 64;
-  var INFO_BYTES = 384; /* sizeof(mt_web_audio_info) (T-262: motors/props, os_factor) */
+var INFO_WORDS = 65; /* T-266: + os_setting (388 Б) */
+var INFO_BYTES = 388; /* sizeof(mt_web_audio_info) (T-262/T-266: motors/props, os_factor, os_setting) */
   var SAMPLE_RATE = 48000;
   var CHANNELS = 2;
   var WORKLET_CHUNK = 512;   /* ~10.67 мс; Low block_frames=512 */
@@ -59,9 +59,9 @@
     last_impact_milli: 54, desc_prop_dia_mm: 55, desc_prop_pitch_mm: 56,
     desc_rpm_max0: 57, desc_motor_gain_permille: 58, desc_prop_gain_permille: 59,
     desc_wind_gain_coeff_micro: 60, master_gain_permille: 61,
-    desc_beep_source: 62, os_factor: 63
-  };
-  var INFO_ERROR_OFFSET = INFO_WORDS * 4; /* 256 байт */
+  desc_beep_source: 62, os_factor: 63, os_setting: 64
+};
+  var INFO_ERROR_OFFSET = INFO_WORDS * 4; /* 260 байт (T-266: + os_setting) */
 
   function create(env) {
     env = env || (typeof globalThis !== 'undefined' ? globalThis : {});

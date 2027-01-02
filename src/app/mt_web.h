@@ -119,8 +119,8 @@ typedef struct mt_web_hid_info {
  * читает их Int32Array[64] от начала структуры; last_error[128] идёт после
  * (смещение 256 байт, sizeof == 384). T-262: motors_pct/props_pct (вместо
  * rotors_pct), desc_prop_gain_permille, desc_beep_source, os_factor (x2/x4/x8). */
-#define MT_WEB_AUDIO_INFO_WORDS 64u
-#define MT_WEB_AUDIO_INFO_SIZE 384u
+#define MT_WEB_AUDIO_INFO_WORDS 65u
+#define MT_WEB_AUDIO_INFO_SIZE 388u
 typedef struct mt_web_audio_info {
     uint32_t struct_size;
     int32_t  initialized;
@@ -186,6 +186,7 @@ typedef struct mt_web_audio_info {
     int32_t  master_gain_permille;
     int32_t  desc_beep_source;
     int32_t  os_factor;        /* per-layer oversampling factor x2/x4/x8 (0 до init) */
+    int32_t  os_setting;       /* T-266: UI_AUDIO_OVERSAMPLING_* (0 auto..3 x8) */
     char     last_error[128];
 } mt_web_audio_info;
 

@@ -72,10 +72,17 @@ static void test_mapping(void) {
     app_audio_mapping m;
     app_audio_mapping_from_settings(&s, &m);
     CHECK(m.enabled == 1u && m.master == 70u && m.motors == 70u && m.props == 100u &&
-              m.wind == 60u && m.beeps == 80u && m.mute_unfocused == 1u,
-          "mapping defaults percentages (ADR-049 §4: motors 70/props 100)");
+              m.wind == 60u && m.beeps == 80u && m.mute_unfocused == 1u &&
+              m.oversampling == (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO && m.os_factor == 0u,
+          "mapping defaults percentages + oversampling auto (ADR-049/050)");
     CHECK(m.profile == (uint8_t)AS_PROFILE_AUTO && m.block_frames == 256u,
           "mapping default profile=AUTO desktop block=256");
+    CHECK(app_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_AUTO) == AS_OVERSAMPLING_AUTO &&
+              app_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X2) == AS_OVERSAMPLING_X2 &&
+              app_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X4) == AS_OVERSAMPLING_X4 &&
+              app_audio_map_oversampling(UI_AUDIO_OVERSAMPLING_X8) == AS_OVERSAMPLING_X8 &&
+              app_audio_map_oversampling(99u) == AS_OVERSAMPLING_AUTO,
+          "mapping oversampling UI -> AS_OVERSAMPLING_*");
     CHECK(m.beep_firmware == (uint8_t)AS_BEEP_FIRMWARE_BLUEJAY && m.startup_beep_enable == 1u &&
               m.beacon_enable == 1u && m.beep_strength == 40u,
           "mapping default beep firmware Bluejay/strength 40/enabled");
@@ -141,10 +148,18 @@ static void test_mapping(void) {
     s.quality = 99u;
     s.beep_profile = 77u;
     s.master = 150u;
+    s.oversampling = 77u;
     app_audio_mapping_from_settings(&s, &m);
     CHECK(m.quality == (uint8_t)UI_AUDIO_QUALITY_DEFAULT, "invalid quality -> default Auto");
     CHECK(m.beep_profile == (uint8_t)UI_AUDIO_BEEP_PROFILE_DEFAULT, "invalid profile -> Bluejay");
+    CHECK(m.oversampling == (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO && m.os_factor == 0u,
+          "invalid oversampling -> default Auto");
     CHECK(m.master == 100u && fabsf(m.master_gain - 1.0f) < 1e-6f, "master clamped to 100%");
+    s = make_defaults();
+    s.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_X4;
+    app_audio_mapping_from_settings(&s, &m);
+    CHECK(m.oversampling == (uint8_t)UI_AUDIO_OVERSAMPLING_X4 && m.os_factor == AS_OVERSAMPLING_X4,
+          "explicit oversampling x4 -> os_factor 4");
 
     /* NULL settings -> defaults. */
     app_audio_mapping_from_settings(NULL, &m);
@@ -574,9 +589,22 @@ static void test_stateful(void) {
         as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
         CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH &&
                   as__g.os_factor_cur == 8u,
-              "quality HIGH applies profile HIGH / oversampling x8");
+              "quality HIGH applies profile HIGH / oversampling x8 (auto)");
+        /* T-266: независимый oversampling: High + x2 -> x2, не x8. */
+        s2.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_X2;
         app_audio_output_apply_settings(&ao, &s2);
-        CHECK(ao.stat_settings_applied == 2u, "same settings no-op");
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH &&
+                  as__g.os_factor_cur == 2u && as_get_oversampling() == 2u,
+              "explicit oversampling x2 overrides High x8 while profile stays HIGH");
+        s2.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_AUTO;
+        app_audio_output_apply_settings(&ao, &s2);
+        as_render(buf, APP_AUDIO_OUTPUT_BLOCK_MEDIUM, APP_AUDIO_OUTPUT_CHANNELS);
+        CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH &&
+                  as__g.os_factor_cur == 8u,
+              "oversampling auto restores High x8");
+        app_audio_output_apply_settings(&ao, &s2);
+        CHECK(ao.stat_settings_applied == 4u, "same settings no-op");
         s2.quality = (uint8_t)UI_AUDIO_QUALITY_LOW;
         app_audio_output_apply_settings(&ao, &s2);
         CHECK(ao.last_block_frames == 512u, "LOW uses block 512");
@@ -790,6 +818,7 @@ static void test_live_settings_paused_menu(void) {
     final.beep_profile = (uint8_t)UI_AUDIO_BEEP_PROFILE_BLHELI_S;
     final.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
     final.mute_unfocused = 0u;
+    final.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_X2;
     app_audio_output_apply_settings(&ao, &final);
     CHECK(ao.stat_settings_applied == 3u && ao.stat_desc_updates == desc_before + 3u &&
               ao.last_block_frames == 256u && ao.last_muted == 1,
@@ -811,8 +840,9 @@ static void test_live_settings_paused_menu(void) {
     CHECK(fabsf(as_get_master_gain() - m.master_gain) < 1e-6f &&
               fabsf(as__g.out_gain_cur - m.master_gain) < 1e-4f,
           "live: master gain applied on first resumed block (65%)");
-    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
-          "live: quality HIGH applied on resume (x8)");
+    CHECK(as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 2u &&
+              as_get_oversampling() == 2u,
+          "live: quality HIGH + explicit oversampling x2 applied on resume (x2)");
     CHECK(as__g.desc_cur.struct_size == (uint32_t)sizeof(as_drone_desc) &&
               fabsf(as__g.desc_cur.motor_gain - 0.50f) < 1e-6f &&
               fabsf(as__g.desc_cur.prop_gain - 0.40f) < 1e-6f &&
@@ -861,6 +891,7 @@ static void test_live_settings_paused_menu(void) {
     s2.motors = 35u;
     s2.props = 55u;
     s2.quality = (uint8_t)UI_AUDIO_QUALITY_HIGH;
+    s2.oversampling = (uint8_t)UI_AUDIO_OVERSAMPLING_X4;
     app_audio_output_apply_settings(&ao, &s2);
     make_preset5(&preset3);
     for (uint32_t i = 0u; i < 4u; i++) {
@@ -876,8 +907,9 @@ static void test_live_settings_paused_menu(void) {
     app_audio_output_update_state(&ao, 0, 0, 0, 1);
     app_audio_output_frame(&ao);
     CHECK(fabsf(as_get_master_gain() - 0.75f) < 1e-6f &&
-              as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 8u,
-          "live preset: master 75%/HIGH applied on resume");
+              as__g.profile_cur == (uint8_t)AS_PROFILE_HIGH && as__g.os_factor_cur == 4u &&
+              as_get_oversampling() == 4u,
+          "live preset: master 75%/HIGH + explicit x4 applied on resume");
     CHECK(fabsf(as__g.desc_cur.prop_dia_m - 0.0762f) < 1e-6f &&
               fabsf(as__g.desc_cur.prop_pitch_m - 0.0635f) < 1e-6f &&
               fabsf(as__g.desc_cur.motor_gain - 0.35f) < 1e-6f &&

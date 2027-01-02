@@ -35,6 +35,8 @@ extern "C" {
 typedef struct {
     uint8_t enabled;           /* 0/1 */
     uint8_t quality;           /* UI_AUDIO_QUALITY_* */
+    uint8_t oversampling;      /* T-266: UI_AUDIO_OVERSAMPLING_* */
+    uint32_t os_factor;        /* T-266: AS_OVERSAMPLING_* (0/2/4/8) */
     uint8_t beep_profile;      /* UI_AUDIO_BEEP_PROFILE_* */
     uint8_t master;            /* 0..100 % */
     uint8_t motors;            /* 0..100 % (моторный слой) */
@@ -120,6 +122,8 @@ uint8_t app_audio_map_profile(uint8_t quality);
 uint16_t app_audio_effective_block_frames(uint8_t profile);
 /* beep_profile -> AS_BEEP_FIRMWARE_* (Off->NONE, Bluejay, BLHeli_S). */
 uint8_t app_audio_map_beep_firmware(uint8_t beep_profile);
+/* T-266: oversampling UI (auto/x2/x4/x8) -> AS_OVERSAMPLING_* (0/2/4/8). */
+uint32_t app_audio_map_oversampling(uint8_t oversampling);
 
 void app_audio_mapping_from_settings(const ui_audio_settings *s, app_audio_mapping *out);
 int app_audio_build_config(const ui_audio_settings *s, as_config *out);
