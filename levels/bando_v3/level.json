@@ -3558,6 +3558,35 @@
       }
     },
     {
+      "id": "sg_z03_mat_concrete_dark",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_concrete_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_concrete_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_concrete_wall_c.mttex",
+        "tint": [
+          0.82,
+          0.81,
+          0.78,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z03_mat_corr_rust",
       "mesh": "mesh://levels/bando_v3/art/z03__mat_corr_rust__art.mtmesh",
       "material": {
@@ -3645,6 +3674,93 @@
       }
     },
     {
+      "id": "sg_z03_mat_metal_dark",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_metal_dark__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal_dark",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.58,
+          0.62,
+          0.66,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z03_mat_metal_light",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_metal_light__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal_light",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          1.05,
+          1.05,
+          1.05,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z03_mat_paint_blue",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_paint_blue__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_paint_blue",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_peeled_paint_blue.mttex",
+        "tint": [
+          0.62,
+          0.66,
+          0.68,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
       "id": "sg_z03_mat_paint_green",
       "mesh": "mesh://levels/bando_v3/art/z03__mat_paint_green__art.mtmesh",
       "material": {
@@ -3713,6 +3829,35 @@
           1.0,
           1.0,
           1.0,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "collision": "none",
+      "flags": [],
+      "lightmap": {
+        "mode": "vertex",
+        "cast_shadow": true,
+        "receive_shadow": true
+      }
+    },
+    {
+      "id": "sg_z03_mat_rubber",
+      "mesh": "mesh://levels/bando_v3/art/z03__mat_rubber__art.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rubber",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.0116,
+          0.0123,
+          0.013,
           1.0
         ]
       },
@@ -9198,6 +9343,440 @@
           -0.2164396,
           0.0,
           0.976296
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_a_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          77.0,
+          0.0,
+          -21.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_b_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          82.0,
+          0.0,
+          -21.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_c_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          90.5,
+          0.0,
+          -21.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_d_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          93.8,
+          0.0,
+          -15.0
+        ],
+        "rotation": [
+          0.0,
+          -0.7071068,
+          0.0,
+          0.7071068
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_f_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          80.0,
+          0.0,
+          33.0
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_h_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          21.0,
+          0.0,
+          -30.9
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_j_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          10.0,
+          7.0,
+          -30.8
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_rack_k_frame",
+      "mesh": "mesh://levels/bando_v3/custom/bv3_rack__frame.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_metal",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_metal_plate.mttex",
+        "tint": [
+          0.86,
+          0.9,
+          0.94,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          57.5,
+          7.0,
+          -30.8
+        ],
+        "rotation": [
+          0.0,
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_pal_0_wooden-pallet_body_pbr",
+      "mesh": "mesh://levels/bando_v3/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_wood_grey",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
+        "tint": [
+          0.98,
+          0.96,
+          0.92,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          43.6,
+          0.0,
+          12.6
+        ],
+        "rotation": [
+          0.0,
+          -0.0697565,
+          0.0,
+          0.9975641
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_pal_1_wooden-pallet_body_pbr",
+      "mesh": "mesh://levels/bando_v3/cc0/g3d_pallet/g3d_pallet__wooden-pallet_body_pbr.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_wood_grey",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
+        "tint": [
+          0.98,
+          0.96,
+          0.92,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          43.6,
+          0.14,
+          12.6
+        ],
+        "rotation": [
+          0.0,
+          -0.1132032,
+          0.0,
+          0.9935719
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_cratef_0_wooden_crate_01",
+      "mesh": "mesh://levels/bando_v3/cc0/ph_wooden_crate/ph_wooden_crate__wooden_crate_01.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_wood_grey",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_wood_old.mttex",
+        "tint": [
+          0.98,
+          0.96,
+          0.92,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          43.6,
+          0.29,
+          12.6
+        ],
+        "rotation": [
+          0.0,
+          0.0610485,
+          0.0,
+          0.9981348
+        ],
+        "scale": [
+          1.35,
+          1.35,
+          1.35
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_barrelf_0_barrel_01",
+      "mesh": "mesh://levels/bando_v3/cc0/ph_barrel/ph_barrel__barrel_01.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rust",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_rust.mttex",
+        "tint": [
+          0.78,
+          0.76,
+          0.72,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          74.6,
+          0.0,
+          -22.4
+        ],
+        "rotation": [
+          0.0,
+          -0.1045285,
+          0.0,
+          0.9945219
+        ]
+      },
+      "static": true,
+      "shadow": "none",
+      "collider": {
+        "type": "none"
+      }
+    },
+    {
+      "id": "z03_tyre_0_old_tyre",
+      "mesh": "mesh://levels/bando_v3/cc0/ph_old_tyre/ph_old_tyre__old_tyre.mtmesh",
+      "material": {
+        "id": "mat://bv3/mat_rubber",
+        "variant": "vertexlit",
+        "diffuse": "tex://levels/bando_v3/bv3_detail_noise.mttex",
+        "tint": [
+          0.0116,
+          0.0123,
+          0.013,
+          1.0
+        ]
+      },
+      "transform": {
+        "position": [
+          -4.4,
+          0.0,
+          22.4
+        ],
+        "rotation": [
+          0.0,
+          -0.1736482,
+          0.0,
+          0.9848078
         ]
       },
       "static": true,
@@ -18186,102 +18765,6 @@
       ]
     },
     {
-      "id": "cex_84",
-      "type": "box",
-      "transform": {
-        "position": [
-          10.0,
-          1.15,
-          -16.0
-        ]
-      },
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_85",
-      "type": "box",
-      "transform": {
-        "position": [
-          40.0,
-          1.15,
-          -16.0
-        ]
-      },
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_86",
-      "type": "box",
-      "transform": {
-        "position": [
-          70.0,
-          1.15,
-          -16.0
-        ]
-      },
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
-      "id": "cex_87",
-      "type": "box",
-      "transform": {
-        "position": [
-          70.0,
-          1.15,
-          24.0
-        ]
-      },
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "material": {
-        "surface": "concrete",
-        "friction": 0.7,
-        "restitution": 0.15
-      },
-      "flags": [
-        "solid"
-      ]
-    },
-    {
       "id": "cex_roof_0_0_n_0",
       "type": "box",
       "transform": {
@@ -22135,6 +22618,678 @@
         0.597,
         1.03,
         0.8197
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_lathe1_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          -2.5,
+          0.67,
+          -19.0
+        ]
+      },
+      "half_extents": [
+        1.43,
+        0.67,
+        0.52
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_mill_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          10.0,
+          0.86,
+          -19.2
+        ]
+      },
+      "half_extents": [
+        1.12,
+        0.86,
+        0.99
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_lathe2_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          15.6,
+          0.74,
+          -19.0
+        ]
+      },
+      "half_extents": [
+        1.43,
+        0.74,
+        0.54
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_drill_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          11.2,
+          1.27,
+          -12.4
+        ]
+      },
+      "half_extents": [
+        0.34,
+        1.27,
+        0.36
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_grinder_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          21.0,
+          0.52,
+          -12.6
+        ]
+      },
+      "half_extents": [
+        1.58,
+        0.52,
+        0.94
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_grinder_02",
+      "type": "box",
+      "transform": {
+        "position": [
+          20.72,
+          1.6515,
+          -13.28
+        ]
+      },
+      "half_extents": [
+        0.84,
+        0.6085,
+        0.25
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_cnc_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          54.0,
+          0.83,
+          -18.0
+        ]
+      },
+      "half_extents": [
+        1.86,
+        0.83,
+        1.14
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_cnc_02",
+      "type": "box",
+      "transform": {
+        "position": [
+          55.45,
+          0.78,
+          -16.6085
+        ]
+      },
+      "half_extents": [
+        0.31,
+        0.78,
+        0.2485
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_press_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          68.2,
+          1.08,
+          25.2
+        ]
+      },
+      "half_extents": [
+        0.6,
+        1.08,
+        0.552
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_robot_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          69.9,
+          0.27,
+          26.1
+        ]
+      },
+      "half_extents": [
+        0.4306,
+        0.27,
+        0.4306
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_jig",
+      "type": "box",
+      "transform": {
+        "position": [
+          38.0,
+          0.475,
+          11.3
+        ]
+      },
+      "half_extents": [
+        4.05,
+        0.475,
+        1.5
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_weld_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          26.0,
+          0.55,
+          11.4
+        ]
+      },
+      "half_extents": [
+        0.62,
+        0.55,
+        0.42
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_weld_02",
+      "type": "box",
+      "transform": {
+        "position": [
+          27.16,
+          0.45,
+          11.4
+        ]
+      },
+      "half_extents": [
+        0.36,
+        0.45,
+        0.36
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_oxyrack_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          23.4,
+          0.78,
+          12.6
+        ]
+      },
+      "half_extents": [
+        0.6,
+        0.78,
+        0.24
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_telfer_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          39.4,
+          7.73,
+          8.3
+        ]
+      },
+      "half_extents": [
+        0.22,
+        0.34,
+        0.27
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_telfer_02",
+      "type": "box",
+      "transform": {
+        "position": [
+          39.4,
+          6.85,
+          8.3
+        ]
+      },
+      "half_extents": [
+        0.12,
+        0.18,
+        0.1
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_a_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          77.0,
+          1.25,
+          -21.0
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_b_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          82.0,
+          1.25,
+          -21.0
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_c_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          90.5,
+          1.25,
+          -21.0
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_d_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          93.8,
+          1.25,
+          -15.0
+        ]
+      },
+      "half_extents": [
+        0.44,
+        1.25,
+        1.19
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_f_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          80.0,
+          1.25,
+          33.0
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_h_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          21.0,
+          1.25,
+          -30.9
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.25,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_j_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          10.0,
+          8.314,
+          -30.8
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.186,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rack_k_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          57.5,
+          8.314,
+          -30.8
+        ]
+      },
+      "half_extents": [
+        1.19,
+        1.186,
+        0.44
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_rubble_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          -12.0,
+          0.884,
+          31.0
+        ]
+      },
+      "half_extents": [
+        2.795,
+        0.884,
+        1.716
+      ],
+      "material": {
+        "surface": "concrete",
+        "friction": 0.7,
+        "restitution": 0.15
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_techpanel_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          57.35,
+          0.9,
+          -30.88
+        ]
+      },
+      "half_extents": [
+        0.53,
+        0.9,
+        0.29
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_techpanel_02",
+      "type": "box",
+      "transform": {
+        "position": [
+          58.4,
+          0.6,
+          -30.96
+        ]
+      },
+      "half_extents": [
+        0.34,
+        0.6,
+        0.21
+      ],
+      "material": {
+        "surface": "metal",
+        "friction": 0.45,
+        "restitution": 0.25
+      },
+      "flags": [
+        "solid"
+      ]
+    },
+    {
+      "id": "z03_cabin_01",
+      "type": "box",
+      "transform": {
+        "position": [
+          10.0,
+          5.264,
+          39.02
+        ]
+      },
+      "half_extents": [
+        1.14,
+        1.136,
+        0.63
       ],
       "material": {
         "surface": "metal",

@@ -10,10 +10,10 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 ## Уровень `bando_v3` (T-012)
 
-- **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`, 626 390 Б),
-  `level.yaml` (dual-format, 274 208 Б), `level.i18n.json`, `golden.json`, `bando_v3.mtlvl`
-  (26 239 784 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`, `bv3_zones_b.py`,
-  `update_golden.py`, `gen/ground_*.mesh.gen.json` (81 terrain-спека `g000..g080`).
+- **Файлы:** `level.json` (генерируется детерминированно `build_level.py --check`, 678 544 Б),
+  `level.yaml` (dual-format, 310 859 Б), `level.i18n.json` (1 198 Б), `golden.json` (1 144 Б),
+  `bando_v3.mtlvl` (28 724 648 Б), `build_level.py`, `bv3_layout.py`, `bv3_zones.py`,
+  `bv3_zones_b.py`, `update_golden.py`.
 - **Мир:** bounds `[-240,-8,-200]..[240,292,200]`, `geometry_mode=grid` (ячейка 24 м,
   heightfield-PVS); пасмурные сумерки: zenith `[0.1559,0.1845,0.2159]`, horizon
   `[0.3231,0.3515,0.3663]`, ground `[0.0931,0.0976,0.0782]`, солнце dir `[0.280,0.429,0.859]`
@@ -42,7 +42,16 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
   искажённые UV (≤8% локальный стрейч) — «обоев» и видимого тайлинга нет; горизонт
   уходит в туман без края платформы; в полях 5 отдельных мелких горок (`z_hills`).
 - **ЦЕХ №1** (`bv3_cex1`) в (40,0,4) — доминанта с полётом внутри (3 пролёта, антресоль,
-  галерея, краны, 4 ворот, 2 проёма кровли). Остальные зоны Z01–Z13: вход/КПП/арка/стела,
+  галерея, краны, 4 ворот, 2 проёма кровли). T-022: внутреннее наполнение по ресёрчам 19/20 —
+  6 станков (1К62, 6Р82, 16К20, 2Н135, 3Б722, 16К20Ф3), робот-ячейка (КД2120 + МП-9С + пост
+  управления), сборочный стенд, сварочный пост с кислородной рамой и пропановыми баллонами,
+  кран-балка с тельфером, 8 стеллажей, техпанель в R2, ремонтные верстаки/тиски/компрессор,
+  ряд шкафчиков и душевая кабина R3, антресольный пост оператора ЧПУ, кабина оператора на
+  южной галерее, завалы (основной + обломки под двумя проёмами кровли), поддоны/ящик/бочка/
+  покрышка, 4 русские таблички атласа (СКЛАД №2, ОПАСНО ДЛЯ ЖИЗНИ, ОПАСНАЯ ЗОНА,
+  НЕ ВЛЕЗАЙ — УБЬЁТ!), холодные лампы/гало без красного/мигания и 4 напольных декали
+  (лужи/трещины). Новых lightmap-страниц, материалов и текстур нет; 20 новых box-коллайдеров
+  по видимой геометрии. Остальные зоны Z01–Z13: вход/КПП/арка/стела,
   заводоуправление, котельная+труба 45 м, башня Рожновского, ГСК/автопарк, посёлок
   (5 и 9 эт.), руины/завалы, склад ГСМ + ж/д тупик, складская площадка, пустырь/теплотрасса/ЛЭП,
   периметр (забор 5.5–6.2 м, 4 вышки, ворота), северный двор.
@@ -53,7 +62,7 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 - **Спавны (5):** `sp_free_start` (0, 1.7, 158) yaw 0, `sp_respawn` (0, 1.8, 150) yaw 0,
   `sp_town` (-105, 1.8, 155) yaw -25, `sp_fuel` (160, 1.8, -5) yaw 0,
   `sp_boiler` (-50, 1.8, -115) yaw -90.
-- **Коллайдеры:** 710 box-коллайдеров (64 перекрытий разведено/отброшено при сборке);
+- **Коллайдеры:** 829 box-коллайдеров (73 перекрытия разведено/отброшено при сборке);
   self-check: `overlap_pairs=0`, спавны свободны, id уникальны. T-016: коллайдеры
   приведены к видимой геометрии (ступенчатые скаты крыши ЦЕХ и монитора, стены с
   проёмами, трубы/опоры теплотрассы и эстакады, балконы/козырьки панелек, крыши и
@@ -66,21 +75,24 @@ ADR-001/ADR-002, `docs/handoff/level_asset_pipeline.md`.
 
 | Метрика | Факт |
 |---|---:|
-| `tri_count` | **99 975** (арт 80 526 + земля 162 + пропы 19 287) |
-| static_geometry | **314** (233 арт-бакета + 81 ground-кусок) |
-| props | **157** (36 уникальных мешей) |
-| colliders | **710** (box) |
-| mesh_count / texture_count | **350** / **35** (13 763 224 Б) |
-| geometry_bytes | **10 193 596** Б |
-| lightmap | **4** страницы 512² rgb565 (2 097 152 Б), `pages_hash=0x87c2270d360a8dda` |
-| `.mtlvl` | **26 239 784** Б, SHA-256 `22ebca0d8e0d11273060620136354327d499dbd382d38242fe31ddf92d392026` |
-| hashes | `content_hash=0x25a128ee20977d0b`, `source_hash=0x4d0b9e5ba5f17b4d` |
+| `tri_count` | **99 774** (арт-бакеты 83 767 + пропы/модели 16 007) |
+| static_geometry | **306** (305 арт-бакетов + 1 ground) |
+| props | **185** |
+| colliders | **829** (box) |
+| mesh_count / texture_count | **348** / **38** (17 826 520 Б) |
+| geometry_bytes | **10 174 928** Б |
+| lightmap | **1** страница 512² rgb565 (524 288 Б), `pages_hash=0x324d2a173fd76f9e` |
+| `.mtlvl` | **28 724 648** Б, SHA-256 `48ce0c39703139a43b622ecaa0f9a9eb4dcd6e4c6b4239d22351bf6ce5637ba4` |
+| hashes | `content_hash=0x7fa7cfeeadc3fc38`, `source_hash=0xc5bd9faa4b1ff067`, `file_hash=0x9f6e4b790184d95e`, `header_hash=0x3dc21a97fa7b3640` |
 
 `validate --asset-dir`: **0 ошибок**, 1 предупреждение `V-37` (mesh-коллайдеры
-пропускаются — все 710 коллайдеров box). `info --json`: все `checks.* = true`.
-`bake-level` детерминирован (два прогона — одинаковый SHA-256). `check-source` по JSON и
-YAML даёт один `source_hash`. `test_level_fast`: **39/0**. `check_mojibake`: OK (1581 файл);
-`encoding_hygiene`: 71/0; `git diff --check`: чисто. Headless `mt_app` на `bando_v3.mtlvl`:
+пропускаются — все 829 коллайдеров box). `info --json`: все `checks.* = true`.
+`bake-level` детерминирован (два прогона — одинаковый SHA-256 `.mtlvl` и lightmap).
+`check-source` по JSON и YAML даёт один `source_hash`. `test_level_fast`: **35/0**.
+`check_mojibake`: OK (1610 файлов); `encoding_hygiene`: 71/0; `git diff --check`: чисто.
+`test_render_golden`: 569/0; `test_mt_app` headless: 141/0, gl: 394/0. Web-safe
+`mtlvl_web convert --profile safe`: **64 201 116 Б** (61,2 MiB), `web_ok=true`,
+`core_webgl1=true`, `requires_extensions=[]`. Headless `mt_app` на `bando_v3.mtlvl`:
 `mt_app: OK`, `spawn_y=0.085`, `pos_z=158.0000`, `nan=0`, `crashes=0`, `respawns=0`.
 
 ### Сборка уровня (T-012)
@@ -121,15 +133,19 @@ python tools\mtool.py emit-yaml levels\bando_v3\level.json -o levels\bando_v3\le
 
 ## Состав (самодостаточно; `levels/bando_v2/**` не изменялся)
 
-- `src/custom/` — **46 новых собственных моделей** `bv3_*` (Blender 5.3 authoring через
-  `build_<id>.py` + `_common.py` → `tools/blender/export_scene.py` → канонические
-  OBJ/MTL + `manifest.json` + `asset.json`) + **3 переиспользованных legacy-модели**
-  `bando_v2` (`bv_glow_cross_unit`, `bv_light_mast`, `bv_gantry_crane`).
-  Новые модели: **101,316 tris** (46 шт.), legacy: **2,290 tris**;
-  всего custom: **103,606 tris**, 407 частей/мешей.
-- `src/cc0/` — 30 CC0-моделей (Grab3D / Poly Haven), скопированных из архива `bando_v2`
-  без изменения исходников; `build_cc0_assets.py` собирает **61 `.mtmesh`**
-  (41,318 tris) и 39 `.mttex`.
+- `src/custom/` — **61 собственная модель** `bv3_*` (46 из T-011 + **15 новых в T-022**:
+  `bv3_lathe_1k62`, `bv3_lathe_16k20`, `bv3_lathe_16k20f3`, `bv3_mill_6r82`, `bv3_drill_2n135`,
+  `bv3_grinder_3b722`, `bv3_press_kd2120`, `bv3_robot_mp9s`, `bv3_rack`, `bv3_welding_post`,
+  `bv3_gas_cylinders`, `bv3_techpanel`, `bv3_operator_cabin`, `bv3_rubble_heap`, `bv3_telfer`;
+  Blender 5.3 authoring через `build_<id>.py` + `_common.py` → `tools/blender/export_scene.py`
+  → канонические OBJ/MTL + `manifest.json` + `asset.json`) + **3 переиспользованных
+  legacy-модели** `bando_v2` (`bv_glow_cross_unit`, `bv_light_mast`, `bv_gantry_crane`).
+  Всего custom: **62 013 tris**, 449 частей/мешей (включая legacy 2 290 tris).
+- `src/cc0/` — 30 CC0-моделей (Grab3D / Poly Haven), скопированных из архива `bando_v2`;
+  T-022: 7 тяжёлых CC0-мешей децимированы в исходниках (`g3d_trailer`, `g3d_container_20ft`,
+  `g3d_fire_escape`, `g3d_beam_stack`, `g3d_rusty_car`, `g3d_dumpster`, `g3d_barrel_stack`)
+  для бюджета tri_count ≤100k; `build_cc0_assets.py` собирает **61 `.mtmesh`**
+  (35 910 tris) и 39 `.mttex`.
 - `src/textures/` — **50 процедурных PNG-текстур** (`gen_bv3_textures.py` +
   `bv3_atlases.py`): разбитый асфальт/заплатки, грунт/колея, сухая трава/степь, серый бетон,
   старый кирпич, ржавчина, облупившаяся краска, шифер, кровельное железо, дерево забора,
@@ -212,8 +228,9 @@ python levels/bando_v3/src/textures/gen_bv3_textures.py
 `bv3_dry_tree`, `bv3_stump`, `bv3_log` — см. `src/custom/ATTRIBUTION.md`.
 
 Бюджеты T-010: весь уровень 220–280k tris (≤300k), текстур 48–72 (≤80–96).
-Здесь: custom 103,606 + cc0 41,318 + base art 1,632 = **146,556 tris**;
-текстур `bando_v3` — **50 `.mttex`** (+39 cc0-текстур в каталоге cc0).
+Здесь: custom 62 013 + cc0 35 910 + base art 1 632 = 99 555 tris; фактический `tri_count`
+сборки — **99 774** (декор/земля/декали); `.mtlvl` содержит 38 текстур.
+Источников `bando_v3` — **50 `.mttex`** (+39 cc0-текстур в каталоге cc0).
 
 ## Контракт для T-012
 
