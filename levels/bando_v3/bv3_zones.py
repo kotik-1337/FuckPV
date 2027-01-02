@@ -488,6 +488,197 @@ def build_z03(sc: Scene):
                     yaw=17.0 * i, surface="metal")
     sc.cc0_prop("z03_bstack", "g3d_barrel_stack", (82.0, 0.0, -24.0),
                 yaw=25.0, surface="metal")
+
+    # ------------------------------------------------------------------
+    # T-022: CEX No.1 interior fill (research 19/20, 7 programmatic zones)
+    # Coordinates are world-space: local = world - (40, 4); bay 1 z -32..-8
+    # (open floor south of the mezzanine rooms z -24..-8), bay 2 z -8..16
+    # (central flight corridor z 0..7 kept free, roof openings at x 14..26
+    # and 64..76, z 2..6 kept clear), bay 3 z 16..40.
+    # ------------------------------------------------------------------
+    # A. Machine park (bay 1, 2 rows; lathes/mill shifted clear of the
+    # x=4 mezzanine stair so its landing aisle stays open; 1-2 tight box
+    # colliders per machine come from the asset.json of each hero model)
+    for (aid, mx, mz, ryaw, prefix) in (
+            ("bv3_lathe_1k62", -2.5, -19.0, 0.0, "z03_lathe1"),
+            ("bv3_mill_6r82", 10.0, -19.2, 0.0, "z03_mill"),
+            ("bv3_lathe_16k20", 15.6, -19.0, 0.0, "z03_lathe2"),
+            ("bv3_drill_2n135", 11.2, -12.4, 0.0, "z03_drill"),
+            ("bv3_grinder_3b722", 21.0, -12.6, 0.0, "z03_grinder"),
+            ("bv3_lathe_16k20f3", 54.0, -18.0, 0.0, "z03_cnc")):
+        sc.merge_model("z03", aid, (mx, 0.0, mz), yaw=ryaw,
+                       surface="metal", prefix=prefix)
+    # B. Robot cell (bay 3): press KD2120 + MP-9S manipulator + control post
+    sc.merge_model("z03", "bv3_press_kd2120", (68.2, 0.0, 25.2), yaw=0.0,
+                   scale=1.2, surface="metal", prefix="z03_press")
+    sc.merge_model("z03", "bv3_robot_mp9s", (69.9, 0.0, 26.1), yaw=115.0,
+                   scale=1.35, surface="metal", prefix="z03_robot")
+    g.box("z03", "mat_metal_dark", 71.4, 0.52, 26.9, 0.42, 1.04, 0.30)
+    g.box("z03", "mat_paint_yellow", 71.4, 1.10, 26.9, 0.48, 0.10, 0.36)
+    g.box("z03", "mat_metal", 71.4, 0.92, 27.06, 0.30, 0.16, 0.02)
+    # B. Assembly section (bay 2 south half, clear of corridor z 0..7)
+    g.box("z03", "mat_metal", 38.0, 0.355, 11.3, 8.0, 0.71, 2.9)
+    g.box("z03", "mat_paint_green", 38.0, 0.78, 11.3, 8.1, 0.14, 3.0)
+    g.box("z03", "mat_wood_dark", 38.0, 0.90, 11.3, 7.9, 0.10, 2.8)
+    for cx in (35.0, 37.5, 40.0, 42.0):
+        g.box("z03", "mat_metal_dark", cx, 1.02, 11.9, 0.28, 0.16, 0.22)
+    g.box("z03", "mat_metal", 36.8, 1.02, 10.5, 1.8, 0.12, 0.12)
+    g.box("z03", "mat_metal", 39.6, 1.02, 12.0, 1.8, 0.12, 0.12)
+    sc.collider("z03_jig", 38.0, 0.475, 11.3, 4.05, 0.475, 1.5,
+                surface="metal", prio=1)
+    # steel sheet and beam stacks east of the jig (low, no colliders)
+    for sx_ in (47.6, 49.4):
+        g.box("z03", "mat_wood_dark", sx_, 0.05, 11.4, 0.12, 0.10, 1.3)
+    for k in range(4):
+        g.box("z03", "mat_metal", 48.5, 0.125 + k * 0.05, 11.4,
+              2.4, 0.05, 1.25)
+    g.box("z03", "mat_metal_dark", 51.0, 0.08, 12.75, 2.8, 0.16, 0.16)
+    g.box("z03", "mat_metal_dark", 51.0, 0.08, 13.25, 2.8, 0.16, 0.16)
+    g.box("z03", "mat_metal_dark", 51.0, 0.24, 13.0, 2.8, 0.16, 0.16)
+    # welding post + oxygen rack + separate propane cylinders (bay 2)
+    sc.merge_model("z03", "bv3_welding_post", (26.5, 0.0, 11.4), yaw=0.0,
+                   surface="metal", prefix="z03_weld")
+    sc.merge_model("z03", "bv3_gas_cylinders", (23.4, 0.0, 12.6),
+                   yaw=0.0, surface="metal", prefix="z03_oxyrack")
+    for (px_, pz_) in ((21.6, 12.1), (21.9, 12.9)):
+        g.cyl("z03", "mat_rust", px_, pz_, 0.0, 0.96, 0.15, 0.15,
+              sides=8, caps=True, tile=1.0)
+        g.box("z03", "mat_metal_dark", px_, 1.01, pz_, 0.08, 0.10, 0.08)
+    # overhead monorail crane beam (hung from trusses x=28/40/52) + telfer
+    for (yy_, sy_, sz_) in ((8.24, 0.06, 0.30), (8.10, 0.26, 0.08),
+                            (7.96, 0.06, 0.24)):
+        g.box("z03", "mat_paint_yellow", 40.0, yy_, 8.3, 24.4, sy_, sz_)
+    for hx in (28.0, 40.0, 52.0):
+        g.box("z03", "mat_metal_dark", hx, 10.80, 8.3, 0.07, 4.96, 0.07)
+    sc.merge_model("z03", "bv3_telfer", (39.4, 8.05, 8.3), yaw=0.0,
+                   surface="metal", prefix="z03_telfer")
+    # C. Storage racks (bay 1 NE, bay 3 SE, R2, mezzanine)
+    rack_pos = (
+        ("z03_rack_a", 77.0, 0.0, -21.0, 0.0),
+        ("z03_rack_b", 82.0, 0.0, -21.0, 0.0),
+        ("z03_rack_c", 90.5, 0.0, -21.0, 0.0),
+        ("z03_rack_d", 93.8, 0.0, -15.0, 90.0),
+        ("z03_rack_f", 80.0, 0.0, 33.0, 0.0),
+        ("z03_rack_h", 21.0, 0.0, -30.9, 0.0),
+        ("z03_rack_j", 10.0, 7.0, -30.8, 0.0),
+        ("z03_rack_k", 57.5, 7.0, -30.8, 0.0),
+    )
+    for (rid, rx, ry, rz, ryaw) in rack_pos:
+        sc.custom_prop(rid, "bv3_rack", (rx, ry, rz), yaw=ryaw,
+                       surface="metal", prio=2)
+    # E. Rubble heaps: one main pile (collider) + low debris under the two
+    # collapsed roof openings (no colliders, height < 0.8 m), merged into
+    # the zone art buckets to keep PROP/draw-call count under the V-25 cap
+    sc.merge_model("z03", "bv3_rubble_heap", (-12.0, 0.0, 31.0),
+                   yaw=0.0, scale=1.3, surface="concrete", prefix="z03_rubble")
+    sc.merge_model("z03", "bv3_rubble_heap", (17.5, 0.0, 3.0),
+                   yaw=0.0, scale=0.62, colliders=False)
+    sc.merge_model("z03", "bv3_rubble_heap", (73.0, 0.0, 4.8),
+                   yaw=0.0, scale=0.55, colliders=False)
+    # D. Repair rooms under the mezzanine (R1/R2/R3) + open repair bay
+    sc.merge_model("z03", "bv3_techpanel", (58.0, 0.0, -31.15), yaw=0.0,
+                   surface="metal", prefix="z03_techpanel")
+    # G. operator cabin on the south gallery (y=4, against south wall)
+    sc.merge_model("z03", "bv3_operator_cabin", (10.0, 4.0, 39.02),
+                   yaw=0.0, surface="metal", prefix="z03_cabin")
+    # workbenches (wooden top + trestles + lower shelf)
+    benches = ((12.0, -10.2), (35.5, -13.0), (47.0, -11.0),
+               (-15.8, -30.9), (-9.5, 24.8))
+    for (wx, wz) in benches:
+        g.box("z03", "mat_wood_dark", wx, 0.82, wz, 1.8, 0.08, 0.68,
+              tile=1.0)
+        for ex in (-0.82, 0.82):
+            g.box("z03", "mat_metal_dark", wx + ex, 0.39, wz,
+                  0.08, 0.78, 0.60)
+        g.box("z03", "mat_wood_dark", wx, 0.22, wz, 1.54, 0.05, 0.48,
+              tile=1.0)
+    # bench vises on two workbenches
+    for (vx, vz) in ((12.55, -10.2), (-15.25, -30.9)):
+        g.box("z03", "mat_metal_dark", vx, 0.93, vz, 0.26, 0.14, 0.18)
+        g.box("z03", "mat_metal", vx - 0.06, 0.99, vz, 0.10, 0.10, 0.22)
+        g.box("z03", "mat_metal", vx + 0.08, 0.99, vz, 0.04, 0.08, 0.18)
+    # compressor in the open repair bay
+    g.box("z03", "mat_paint_green", -14.8, 0.32, 24.4, 0.80, 0.42, 0.50)
+    g.cyl_x("z03", "mat_metal", -14.8, 0.30, 24.72, 0.80, 0.20, sides=8,
+            caps=True, tile=1.0)
+    g.box("z03", "mat_metal_dark", -14.8, 0.72, 24.4, 0.45, 0.36, 0.36)
+    # R3 locker row (5 cabinets), bench, shower cabin
+    for i in range(5):
+        g.box("z03", "mat_paint_green", 67.0 + i * 0.52, 0.90, -31.50,
+              0.48, 1.80, 0.35)
+    g.box("z03", "mat_wood_dark", 75.0, 0.45, -30.8, 1.5, 0.06, 0.42,
+          tile=1.0)
+    for bx in (74.3, 75.7):
+        g.box("z03", "mat_metal_dark", bx, 0.21, -30.8, 0.07, 0.42, 0.36)
+    sx_, sz_ = 96.0, -30.8
+    g.box("z03", "mat_concrete_dark", sx_, 0.04, sz_, 0.90, 0.08, 0.90)
+    g.box("z03", "mat_metal_light", sx_, 1.09, sz_ - 0.44, 0.90, 2.10, 0.04)
+    g.box("z03", "mat_metal_light", sx_ - 0.44, 1.09, sz_, 0.04, 2.10, 0.90)
+    g.box("z03", "mat_metal_light", sx_ + 0.44, 1.09, sz_, 0.04, 2.10, 0.90)
+    g.box("z03", "mat_metal_dark", sx_, 2.16, sz_, 0.96, 0.06, 0.96)
+    g.box("z03", "mat_metal_dark", sx_, 0.45, sz_ + 0.45, 0.84, 0.66, 0.03)
+    g.box("z03", "mat_glass_dark", sx_, 1.39, sz_ + 0.45, 0.84, 1.14, 0.03)
+    # tiny procedural wall lamps on mezzanine / gallery + halos
+    for (wx, wy, wz, sgn) in ((6.0, 9.8, -31.65, 1.0),
+                              (70.0, 9.8, -31.65, 1.0),
+                              (20.0, 6.5, 39.68, -1.0),
+                              (70.0, 6.5, 39.68, -1.0)):
+        g.box("z03", "mat_metal_dark", wx, wy, wz, 1.15, 0.14, 0.14)
+        g.box("z03", "mat_cold_lamp", wx, wy - 0.09, wz + sgn * 0.02,
+              0.96, 0.05, 0.10)
+        g.halo("mat_glow_cold", wx, wy - 0.10, wz + sgn * 0.30, 0.78, 0.66)
+    # small cold lamps inside R2 (above tech panel) and R3 (lockers/shower)
+    for (lx, ly, lz, hw, hl) in ((58.0, 2.42, -31.60, 0.90, 0.85),
+                                 (73.0, 2.42, -31.60, 0.90, 0.85),
+                                 (96.0, 2.95, -31.60, 0.90, 0.85)):
+        g.box("z03", "mat_metal_dark", lx, ly + 0.07, lz, 0.96, 0.12, 0.12)
+        g.box("z03", "mat_cold_lamp", lx, ly, lz + 0.03, 0.80, 0.05, 0.08)
+        g.halo("mat_glow_cold", lx, ly - 0.02, lz + 0.42, hw, hl)
+    # exact non-coplanar Russian atlas plates on interior walls
+    sign_at(sc, 29, 86.0, 3.15, -23.82, 2.2, 1.1, "+z")  # СКЛАД №2
+    sign_at(sc, 9, 58.0, 10.5, -31.68, 2.4, 1.2, "+z")   # ОПАСНО ДЛЯ ЖИЗНИ
+    sign_at(sc, 24, 70.0, 2.0, 39.68, 2.2, 1.1, "-z")    # ОПАСНАЯ ЗОНА
+    sign_at(sc, 8, -19.68, 3.0, 24.5, 1.9, 0.95, "+x")   # НЕ ВЛЕЗАЙ — УБЬЁТ!
+    # F. mezzanine CNC operator post (y=7, north wall side)
+    g.box("z03", "mat_wood_dark", 67.5, 7.74, -30.8, 1.9, 0.06, 0.7,
+          tile=1.0)
+    for dx in (66.7, 68.3):
+        g.box("z03", "mat_metal_dark", dx, 7.36, -30.8, 0.06, 0.72, 0.6)
+    g.box("z03", "mat_metal", 67.5, 7.16, -30.8, 1.7, 0.04, 0.5)
+    g.box("z03", "mat_metal_dark", 66.8, 7.96, -30.62, 0.5, 0.30, 0.40)
+    g.box("z03", "mat_paint_green", 69.9, 7.50, -30.5, 0.62, 1.0, 0.50)
+    g.box("z03", "mat_metal_dark", 69.9, 7.72, -30.23, 0.50, 0.36, 0.04)
+    g.box("z03", "mat_glass_dark", 69.9, 7.74, -30.20, 0.42, 0.26, 0.02)
+    g.box("z03", "mat_metal", 69.9, 7.36, -30.21, 0.46, 0.08, 0.10)
+    # G. Small decor: pallet stack + crate, barrel, tyre (kept to 5 PROP
+    # entries so V-25 estimated draw calls stay under 250)
+    sc.cc0_prop("z03_pal_0", "g3d_pallet", (43.6, 0.0, 12.6), yaw=8.0,
+                colliders=False)
+    sc.cc0_prop("z03_pal_1", "g3d_pallet", (43.6, 0.14, 12.6), yaw=13.0,
+                colliders=False)
+    sc.cc0_prop("z03_cratef_0", "ph_wooden_crate", (43.6, 0.29, 12.6),
+                yaw=-7.0, scale=1.35, colliders=False)
+    sc.cc0_prop("z03_barrelf_0", "ph_barrel", (74.6, 0.0, -22.4),
+                yaw=12.0, colliders=False)
+    sc.cc0_prop("z03_tyre_0", "ph_old_tyre", (-4.4, 0.0, 22.4),
+                yaw=20.0, colliders=False)
+    # extra cold lamps at y 8.0-8.6: procedural shade + lens + suspension
+    # rod + halo (merged into z03 buckets; no PROP entries, no red glow)
+    lamp_specs = ((4.0, 8.0, -16.5), (28.0, 8.3, -13.5), (52.0, 8.2, -16.0),
+                  (40.0, 8.6, 11.2), (64.0, 8.3, 25.5), (4.0, 8.4, 24.5))
+    for (lx, ly, lz) in lamp_specs:
+        g.cyl("z03", "mat_metal", lx, lz, ly + 0.10, ly + 0.78,
+              0.46, 0.14, sides=8, caps=True, tile=2.0)
+        g.box("z03", "mat_cold_lamp", lx, ly + 0.06, lz, 0.30, 0.12, 0.30)
+        top_ = ly + 0.78
+        g.box("z03", "mat_metal_dark", lx, (13.4 + top_) * 0.5, lz,
+              0.05, 13.4 - top_, 0.05)
+        g.halo("mat_glow_cold", lx, ly + 0.04, lz, 1.15, 1.15)
+    # ground decals inside the hall (offset 0.045 above the terrain floor)
+    puddle(sc, 20.0, 4.0, 2.2, 1.5, y=0.045)
+    puddle(sc, 70.0, 4.0, 2.4, 1.6, y=0.045)
+    crack_decal(sc, 45.5, -11.5, 2.2, 1.5, y=0.045)
+    crack_decal(sc, 6.0, 27.0, 2.0, 1.4, y=0.045)
     # interior cold halos near the truss lamps (kept high, away from signs)
     for (hx, hz) in ((0.0, -10.0), (0.0, 20.0), (40.0, -16.0),
                      (40.0, 22.0), (72.0, 0.0), (92.0, 26.0),

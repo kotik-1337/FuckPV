@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 12618,
+    "input_triangles": 11046,
     "mode": "none",
-    "output_triangles": 12618,
+    "output_triangles": 11046,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -151,20 +151,6 @@
         0.068478,
         0.08022,
         0.088656
-      ],
-      "variant_hint": "prop"
-    },
-    {
-      "alpha": 1.0,
-      "diffuse_png": null,
-      "emissive": 0.0,
-      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
-      "id": "mat_paint_green",
-      "source_name": "mat_paint_green",
-      "tint": [
-        0.114435,
-        0.194618,
-        0.124772
       ],
       "variant_hint": "prop"
     },
@@ -504,9 +490,9 @@
       ],
       "mesh_ref": "mesh://gallery_railing__mat_metal.mtmesh",
       "obj": "gallery_railing__mat_metal.obj",
-      "sha256": "146b2378f35b9f2981206c3467e254c0803df2a86a13a07a089c91d64c1d90fd",
-      "triangles": 636,
-      "vertex_count": 1272
+      "sha256": "ba81d5f4c4bec0cbdd6c6b3dd06d59d18f39cd0befcb1fe2872386262f906a1e",
+      "triangles": 432,
+      "vertex_count": 864
     },
     {
       "aabb": {
@@ -636,56 +622,6 @@
     {
       "aabb": {
         "max": [
-          32.0,
-          2.0,
-          20.75
-        ],
-        "min": [
-          -32.0,
-          0.0,
-          -20.75
-        ]
-      },
-      "group": "machines",
-      "id": "machines__mat_metal",
-      "material": "mat_metal",
-      "materials": [
-        "mat_metal"
-      ],
-      "mesh_ref": "mesh://machines__mat_metal.mtmesh",
-      "obj": "machines__mat_metal.obj",
-      "sha256": "05ec6f952272a6a8bd7df8f70ad2b7ba7523af7323be9b2965c7c99a9e129eca",
-      "triangles": 48,
-      "vertex_count": 96
-    },
-    {
-      "aabb": {
-        "max": [
-          31.4,
-          2.55,
-          20.450001
-        ],
-        "min": [
-          -31.4,
-          2.0,
-          -20.450001
-        ]
-      },
-      "group": "machines_paint",
-      "id": "machines_paint__mat_paint_green",
-      "material": "mat_paint_green",
-      "materials": [
-        "mat_paint_green"
-      ],
-      "mesh_ref": "mesh://machines_paint__mat_paint_green.mtmesh",
-      "obj": "machines_paint__mat_paint_green.obj",
-      "sha256": "95b837cae8a50c32f3421d658e6382f0f2f152164bbae3ee77f2a3ff5d4bb79a",
-      "triangles": 48,
-      "vertex_count": 96
-    },
-    {
-      "aabb": {
-        "max": [
           59.75,
           7.0,
           -28.0
@@ -729,9 +665,9 @@
       ],
       "mesh_ref": "mesh://mezzanine_railing__mat_metal.mtmesh",
       "obj": "mezzanine_railing__mat_metal.obj",
-      "sha256": "e6cefc58c4236bee2f68440ad30aabd6da7f457cdb0936707224e40d07048e70",
-      "triangles": 636,
-      "vertex_count": 1272
+      "sha256": "bf864b6c4cac4ee65021355c58e457373e5fcc64bb8d76e50f72cebdab8aea08",
+      "triangles": 432,
+      "vertex_count": 864
     },
     {
       "aabb": {
@@ -879,9 +815,9 @@
       ],
       "mesh_ref": "mesh://roof_frames__mat_metal.mtmesh",
       "obj": "roof_frames__mat_metal.obj",
-      "sha256": "1b1379f090aff2166bc635c71ac7190e2819630ad44840100ead3ea3f29805c1",
-      "triangles": 1800,
-      "vertex_count": 3600
+      "sha256": "a7769da605ae71a319eea00ac2e926267b106d8f193389c1080c9f81c968e66d",
+      "triangles": 1128,
+      "vertex_count": 2256
     },
     {
       "aabb": {
@@ -1029,9 +965,9 @@
       ],
       "mesh_ref": "mesh://trusses__mat_metal.mtmesh",
       "obj": "trusses__mat_metal.obj",
-      "sha256": "d59d5d8f136a7d1f148733415a65833c47cb71095b563d8e98c61a628d0993e4",
-      "triangles": 1584,
-      "vertex_count": 3360
+      "sha256": "29f746bcaf803e4fd909c702e1f103d9af373aec8cd55d13bbe48a6d81d98399",
+      "triangles": 1188,
+      "vertex_count": 2568
     },
     {
       "aabb": {
@@ -1113,7 +1049,7 @@
   "source": {
     "file": "bv3_cex1.blend",
     "format": ".blend",
-    "sha256": "cd9b392caac3759c61fb6df95f77abe2ec79c2f9d794e7e16aafc366d06bdfe3"
+    "sha256": "6ef5fa783128be84d3d7c7c2a69d04135d0dcb6a1260584251c755a75a9c1691"
   },
   "split_materials": true,
   "textures": [],

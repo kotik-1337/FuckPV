@@ -13,8 +13,8 @@
     "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
     "origin": "base y=0, centred x=-60..60, z=-36..36; local -Z = north (bays z -36..-12, -12..12, 12..36)"
   },
-  "tris": 12618,
-  "part_count": 33,
+  "tris": 11046,
+  "part_count": 31,
   "parts": [
     "walls",
     "plinth",
@@ -40,8 +40,6 @@
     "doors",
     "windows",
     "window_mullions",
-    "machines",
-    "machines_paint",
     "furniture",
     "lamps_metal",
     "lamps_lens",
@@ -104,7 +102,7 @@
       "part_id": "roof_frames__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 1800,
+      "triangles": 1128,
       "collider_hint": false
     },
     {
@@ -128,7 +126,7 @@
       "part_id": "trusses__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 1584,
+      "triangles": 1188,
       "collider_hint": false
     },
     {
@@ -176,7 +174,7 @@
       "part_id": "mezzanine_railing__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 636,
+      "triangles": 432,
       "collider_hint": false
     },
     {
@@ -192,7 +190,7 @@
       "part_id": "gallery_railing__mat_metal",
       "material": "mat_metal",
       "material_key": "mat_metal",
-      "triangles": 636,
+      "triangles": 432,
       "collider_hint": false
     },
     {
@@ -241,22 +239,6 @@
       "material": "mat_metal",
       "material_key": "mat_metal",
       "triangles": 552,
-      "collider_hint": false
-    },
-    {
-      "group": "machines",
-      "part_id": "machines__mat_metal",
-      "material": "mat_metal",
-      "material_key": "mat_metal",
-      "triangles": 48,
-      "collider_hint": false
-    },
-    {
-      "group": "machines_paint",
-      "part_id": "machines_paint__mat_paint_green",
-      "material": "mat_paint_green",
-      "material_key": "mat_paint_green",
-      "triangles": 48,
       "collider_hint": false
     },
     {
@@ -1607,58 +1589,6 @@
         1.25
       ],
       "note": "south gallery slab"
-    },
-    {
-      "center": [
-        -30.0,
-        1.15,
-        -20.0
-      ],
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "note": "machine base"
-    },
-    {
-      "center": [
-        0.0,
-        1.15,
-        -20.0
-      ],
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "note": "machine base"
-    },
-    {
-      "center": [
-        30.0,
-        1.15,
-        -20.0
-      ],
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "note": "machine base"
-    },
-    {
-      "center": [
-        30.0,
-        1.15,
-        20.0
-      ],
-      "half_extents": [
-        2.0,
-        1.15,
-        0.75
-      ],
-      "note": "machine base"
     }
   ],
   "placement": {
