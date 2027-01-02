@@ -797,11 +797,11 @@ int main(void) {
                       got.rc_rate[0] == 7.0f && got.rate_limit[0] == 1998.0f,
                   "T-212 phys BF 3in rates PG round-trip (7/60/7/62)");
             CHECK(got.pid_p[0] == 45.0f && got.pid_p[1] == 48.0f && got.pid_p[2] == 74.0f &&
-                      got.pid_i[0] == 60.0f && got.pid_i[1] == 64.0f && got.pid_i[2] == 14.0f &&
+                      got.pid_i[0] == 60.0f && got.pid_i[1] == 64.0f && got.pid_i[2] == 8.0f &&
                       got.pid_d[0] == 64.0f && got.pid_d[1] == 70.0f && got.pid_d[2] == 60.0f &&
                       got.pid_ff[0] == 82.0f && got.pid_ff[1] == 86.0f &&
                       got.pid_ff[2] == 108.0f && got.d_min[0] == 54.0f && got.d_min[1] == 58.0f,
-                  "T-212 round4 BF 3in PID/FF/D_MIN PG round-trip");
+                  "T-008-frames-fix BF 3in PID/FF/D_MIN PG round-trip");
             CHECK(got.tpa_rate_pct == 30.0f && got.tpa_breakpoint_us == 1350.0f &&
                       got.yaw_lpf_hz == 180.0f && got.gyro_lpf_min_hz == 250.0f &&
                       got.gyro_lpf_max_hz == 500.0f && got.gyro_lpf2_hz == 500.0f &&
