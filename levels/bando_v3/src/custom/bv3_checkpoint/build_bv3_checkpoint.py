@@ -27,7 +27,8 @@ def build():
                 ["mat_brick_light", "mat_concrete", "mat_concrete_dark",
                  "mat_concrete_light", "mat_roof_rust", "mat_glass_dark",
                  "mat_metal", "mat_rust", "mat_paint_red", "mat_paint_white",
-                 "mat_paint_green", "mat_sign_dark", "mat_sign_white",
+                 "mat_paint_green", "mat_wood_dark", "mat_wood_grey",
+                 "mat_cold_lamp", "mat_sign_dark", "mat_sign_white",
                  "mat_sign_yellow", "mat_sign_white_lit"])
     walls = m.part("walls", "mat_brick_light")
     plinth = m.part("plinth", "mat_concrete_dark")
@@ -44,6 +45,11 @@ def build():
     signs_white = m.part("signs_white", "mat_sign_white")
     signs_yellow = m.part("signs_yellow", "mat_sign_yellow")
     signs_lit = m.part("signs_lit", "mat_sign_white_lit")
+    partition = m.part("partition", "mat_concrete_light")
+    furniture = m.part("furniture", "mat_wood_dark")
+    furniture_top = m.part("furniture_top", "mat_wood_grey")
+    lockers = m.part("lockers", "mat_metal")
+    lamps = m.part("lamps", "mat_cold_lamp")
 
     # walls with side door on west (x=-4.5) 0.9x2.1
     west_holes = [(-0.45, 0.45, 0.0, 2.1)]
@@ -113,6 +119,37 @@ def build():
     qx(frames, xf, 1.0, 2.0, 1.1, 1.2, -1.0)
     # door leaf swung outward beside the west door
     m.box_bounds(door, X0 - 0.24, X0 - 0.16, 0.05, 2.05, 0.45, 1.35)
+    # ---- T-023 duty room interior: partition x=-0.8 with doorway 1.0x2.05
+    # (z 0.3..1.3), desk + chair + cabinet + bench in the west duty room,
+    # locker + shelf + bench in the east lobby.
+    part_holes = [(0.3, 1.3, 0.06, 2.11)]
+    m.wall_x(partition, -0.8, -2.2, 2.2, 0.06, 3.35, 0.18,
+             holes=part_holes)
+    m.colliders_wall_x(-0.8, -2.2, 2.2, 0.06, 3.35, 0.18, part_holes)
+    m.box_bounds(furniture_top, -3.50, -1.95, 0.78, 0.84, -2.15, -1.55)
+    for dx in (-3.45, -2.10):
+        m.box_bounds(furniture, dx, dx + 0.10, 0.06, 0.78, -2.10, -1.60)
+    m.box_bounds(furniture, -3.05, -2.55, 0.48, 0.54, -1.30, -0.82)
+    m.box_bounds(furniture, -3.05, -2.55, 0.54, 1.00, -0.82, -0.76)
+    m.box_bounds(furniture, -4.15, -3.70, 0.06, 1.85, -0.25, 0.85)
+    m.box_bounds(furniture, -2.30, -1.20, 0.42, 0.48, 1.55, 1.90)
+    for bx in (-2.26, -1.30):
+        m.box_bounds(furniture, bx, bx + 0.06, 0.06, 0.42, 1.57, 1.88)
+    m.collider((-2.72, 0.45, -1.85), (0.80, 0.45, 0.32), "duty desk")
+    m.collider((-3.925, 0.955, 0.30), (0.225, 0.955, 0.55),
+               "duty cabinet")
+    # east lobby
+    m.box_bounds(lockers, 3.45, 4.15, 0.06, 1.90, -2.00, -1.10)
+    m.box_bounds(furniture, 0.40, 2.40, 1.60, 1.66, -2.10, -1.65)
+    for sx in (0.40, 2.30):
+        m.box_bounds(furniture, sx, sx + 0.10, 0.06, 1.66, -2.05, -1.70)
+    m.box_bounds(furniture, 1.00, 2.20, 0.42, 0.48, 1.50, 1.85)
+    m.collider((3.80, 0.98, -1.55), (0.35, 0.98, 0.45), "duty locker")
+    m.collider((1.40, 0.86, -1.875), (1.00, 0.86, 0.23), "lobby shelf")
+    # ceiling lamp boxes (halos added in zone)
+    for lx in (-2.55, 1.75):
+        m.box_bounds(lamps, lx - 0.25, lx + 0.25, 3.28, 3.34,
+                     -0.09, 0.09)
     # window sill/counter canopy over south window
     m.box_bounds(trim, -3.8, 3.8, 2.55, 2.68, Z1 + 0.15, Z1 + 0.9)
 
@@ -161,9 +198,16 @@ def build():
                     "boom_y_m": 1.1, "open_dir": "+X"},
         "door_west": [X0, 0.0, 0.0],
         "bollards": [[-5.95, 0.0, 1.95], [5.7, 0.0, 3.5]],
+        "duty_room": {"partition_x": -0.8, "doorway_z": [0.3, 1.3],
+                      "desk": [-2.72, 0.0, -1.85],
+                      "cabinet": [-3.925, 0.0, 0.3],
+                      "lamps": [[-2.55, 3.31, 0.0], [1.75, 3.31, 0.0]]},
     }
     m.notes = ("Barrier boom is non-colliding (thin); building, post, bollards "
-               "have box colliders. Window band decorative.")
+               "and interior furniture have box colliders. T-023: duty room "
+               "west (desk, chair, cabinet, bench) separated by a partition "
+               "x=-0.8 with a 1.0x2.05 doorway from the east lobby (locker, "
+               "shelf, bench); window band decorative.")
     return m
 
 

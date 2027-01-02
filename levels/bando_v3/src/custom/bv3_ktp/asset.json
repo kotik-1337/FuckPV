@@ -1,0 +1,144 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_ktp",
+  "title": "KTPN-250 kiosk transformer substation 3.02x2.1x2.4",
+  "display_name": "KTPN-250 kiosk transformer substation 3.02x2.1x2.4",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, body x -1.62..1.62, z -1.18..1.18, front +Z"
+  },
+  "tris": 144,
+  "part_count": 4,
+  "parts": [
+    "base",
+    "body",
+    "metal_dark",
+    "roof"
+  ],
+  "part_info": [
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "body",
+      "part_id": "body__mat_paint_green",
+      "material": "mat_paint_green",
+      "material_key": "mat_paint_green",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "metal_dark",
+      "part_id": "metal_dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "roof",
+      "part_id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "material_key": "mat_roof_rust",
+      "triangles": 24,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_green": {
+      "hex": "#5f7a63",
+      "rgb": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_roof_rust": {
+      "hex": "#5a4634",
+      "rgb": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.62,
+    0.0,
+    -1.18
+  ],
+  "aabb_max": [
+    1.62,
+    2.52,
+    1.42
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.19,
+        0.0
+      ],
+      "half_extents": [
+        1.62,
+        1.19,
+        1.18
+      ],
+      "note": "ktp body"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      3.24,
+      2.38,
+      2.36
+    ],
+    "door_face": "+Z",
+    "door_center": [
+      0.0,
+      0.0,
+      1.06
+    ],
+    "sign_center": [
+      0.0,
+      1.65,
+      1.065
+    ]
+  },
+  "notes": "KTPN-250 kiosk substation; one box collider; front door leaves are closed (decor). Atlas warning plate added in zone."
+}

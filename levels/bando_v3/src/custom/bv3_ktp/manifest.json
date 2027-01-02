@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 144,
+    "mode": "none",
+    "output_triangles": 144,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_ktp.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_paint_green",
+      "source_name": "mat_paint_green",
+      "tint": [
+        0.114435,
+        0.194618,
+        0.124772
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_roof_rust",
+      "source_name": "mat_roof_rust",
+      "tint": [
+        0.102242,
+        0.061246,
+        0.03434
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_ktp",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          1.55,
+          0.14,
+          1.1
+        ],
+        "min": [
+          -1.55,
+          0.0,
+          -1.1
+        ]
+      },
+      "group": "base",
+      "id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://base__mat_concrete.mtmesh",
+      "obj": "base__mat_concrete.obj",
+      "sha256": "a45b8ba3428b4526f9246577a20b14d31d0ed0199b8b1b87df1f028e0da0941f",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.45,
+          2.12,
+          1.0
+        ],
+        "min": [
+          -1.45,
+          0.14,
+          -1.0
+        ]
+      },
+      "group": "body",
+      "id": "body__mat_paint_green",
+      "material": "mat_paint_green",
+      "materials": [
+        "mat_paint_green"
+      ],
+      "mesh_ref": "mesh://body__mat_paint_green.mtmesh",
+      "obj": "body__mat_paint_green.obj",
+      "sha256": "5130634b852743e7d90751236ef5e36a0441b73a20fc4d95676c55d60d0e236f",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          1.5,
+          2.52,
+          1.42
+        ],
+        "min": [
+          -1.51,
+          0.28,
+          -0.95
+        ]
+      },
+      "group": "metal_dark",
+      "id": "metal_dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://metal_dark__mat_metal_dark.mtmesh",
+      "obj": "metal_dark__mat_metal_dark.obj",
+      "sha256": "721cbbe70b0f8c0028ce62b5c0dc3e8f422ccc8374ba30e290d20c3986b456f4",
+      "triangles": 96,
+      "vertex_count": 192
+    },
+    {
+      "aabb": {
+        "max": [
+          1.62,
+          2.38,
+          1.18
+        ],
+        "min": [
+          -1.62,
+          2.12,
+          -1.18
+        ]
+      },
+      "group": "roof",
+      "id": "roof__mat_roof_rust",
+      "material": "mat_roof_rust",
+      "materials": [
+        "mat_roof_rust"
+      ],
+      "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
+      "obj": "roof__mat_roof_rust.obj",
+      "sha256": "68b050f46df83292c1cac12a7b2671b72f8c3164c5e788c9a998234e81affd94",
+      "triangles": 24,
+      "vertex_count": 48
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_ktp.blend",
+    "format": ".blend",
+    "sha256": "db470e4f2574b5d1c502a3b30ff9ce75a50771d40c7087c3487f09d9d52b10ea"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

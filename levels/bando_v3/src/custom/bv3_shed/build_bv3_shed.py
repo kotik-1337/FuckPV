@@ -87,6 +87,28 @@ def build():
         m.box_bounds(pallets, px - 0.6, px + 0.6, 0.12, 0.26, pz - 0.5,
                      pz + 0.5, tile=2.0)
     m.box_bounds(rusty, -8.6, -7.8, 0.12, 1.0, 1.5, 2.3)
+    # T-023 shed interior: 2 shelf racks hugging the side walls (4 m through
+    # passage stays clear), shelved cargo, 3 steel drums at the back corner
+    # (west rack)
+    for bz in (-4.0, -0.08):
+        m.box_bounds(crates, -9.85, -9.25, 0.12, 2.30, bz, bz + 0.08,
+                     tile=2.0)
+    for sy in (0.70, 1.40, 2.10):
+        m.box_bounds(crates, -9.85, -9.25, sy, sy + 0.06, -3.92, -0.08,
+                     tile=2.0)
+    m.box_bounds(crates, -9.80, -9.30, 0.76, 1.25, -3.2, -2.4, tile=2.0)
+    m.box_bounds(crates, -9.80, -9.30, 1.46, 1.90, -1.8, -1.0, tile=2.0)
+    # east rack
+    for bz in (0.22, 3.12):
+        m.box_bounds(crates, 9.25, 9.85, 0.12, 2.30, bz, bz + 0.08,
+                     tile=2.0)
+    for sy in (0.70, 1.40, 2.10):
+        m.box_bounds(crates, 9.25, 9.85, sy, sy + 0.06, 0.30, 3.12,
+                     tile=2.0)
+    # three rusted drums at the rear-east corner
+    for (dx, dz) in ((7.75, -4.35), (8.40, -4.35), (9.05, -4.35)):
+        m.cylinder(rusty, (dx, 0.12, dz), (dx, 1.00, dz), 0.30,
+                   seg=8, caps=True, tile=2.0)
 
     # colliders: walls, roof, posts, large crate stacks
     m.collider((0.0, 2.56, -5.0), (10.0, 2.44, 0.1), "shed back wall")
@@ -97,6 +119,9 @@ def build():
         m.collider((px, 2.2, 4.8), (0.12, 2.2, 0.12), "shed post")
     m.collider((-6.5, 1.1, -3.1), (1.1, 1.1, 0.65), "crate stack")
     m.collider((3.2, 1.3, -3.3), (1.2, 1.3, 0.7), "crate stack")
+    m.collider((-9.55, 1.21, -2.0), (0.32, 1.21, 2.0), "west shelf rack")
+    m.collider((9.55, 1.21, 1.71), (0.32, 1.21, 1.49), "east shelf rack")
+    m.collider((8.40, 0.56, -4.35), (0.98, 0.56, 0.36), "steel drums")
 
     # T-019: «СКЛАД №2» on the east side wall outer face x=10.06 (yaw=90),
     # «ПОДДОНЫ НЕ БРАТЬ» on the back wall inner face z=-4.96
@@ -107,8 +132,14 @@ def build():
 
     m.origin_note = "base y=0, x -10..10, z -5..5; open front +Z"
     m.placement = {"size_m": [20.0, 5.0, 10.0], "open_front": "+Z",
-                   "clear_height_front_m": 4.3, "clear_height_rear_m": 5.0}
-    m.notes = "Semi-open canopy; roof/walls/posts/crate stacks have box colliders."
+                   "clear_height_front_m": 4.3, "clear_height_rear_m": 5.0,
+                   "interior": {"west_rack": [-9.55, 0.0, -2.0],
+                                "east_rack": [9.55, 0.0, 1.71],
+                                "drums": [[7.75, 0.0, -4.35],
+                                          [8.40, 0.0, -4.35],
+                                          [9.05, 0.0, -4.35]]}}
+    m.notes = ("Semi-open canopy; roof/walls/posts/crate stacks/shelf racks/"
+               "drums have box colliders; 4 m central passage stays clear.")
     return m
 
 

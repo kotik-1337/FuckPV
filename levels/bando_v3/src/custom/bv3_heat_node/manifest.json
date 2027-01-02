@@ -1,0 +1,234 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 240,
+    "mode": "none",
+    "output_triangles": 240,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_heat_node.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_brick",
+      "source_name": "mat_brick",
+      "tint": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_rust",
+      "source_name": "mat_rust",
+      "tint": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_heat_node",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          1.8,
+          2.68,
+          1.4
+        ],
+        "min": [
+          -1.8,
+          -0.06,
+          -1.4
+        ]
+      },
+      "group": "concrete",
+      "id": "concrete__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://concrete__mat_concrete.mtmesh",
+      "obj": "concrete__mat_concrete.obj",
+      "sha256": "f1257d25d8c7637e0d7c84a05adfe5fd09414830c94c517593df104d7abe96eb",
+      "triangles": 24,
+      "vertex_count": 48
+    },
+    {
+      "aabb": {
+        "max": [
+          1.086603,
+          3.45,
+          2.05
+        ],
+        "min": [
+          -0.64,
+          0.05,
+          -0.7
+        ]
+      },
+      "group": "metal_dark",
+      "id": "metal_dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://metal_dark__mat_metal_dark.mtmesh",
+      "obj": "metal_dark__mat_metal_dark.obj",
+      "sha256": "cc0bff78b1ddaba206c39cecb2c0399a080dce6f0de955ee2edd13a139e72ec0",
+      "triangles": 96,
+      "vertex_count": 206
+    },
+    {
+      "aabb": {
+        "max": [
+          1.3,
+          1.27,
+          0.177942
+        ],
+        "min": [
+          -1.3,
+          1.03,
+          -0.653923
+        ]
+      },
+      "group": "pipes",
+      "id": "pipes__mat_rust",
+      "material": "mat_rust",
+      "materials": [
+        "mat_rust"
+      ],
+      "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
+      "obj": "pipes__mat_rust.obj",
+      "sha256": "74d1f04582934b91bd5015f32b19375893c8993b1c34c00f3ecd18ca7ffe7647",
+      "triangles": 48,
+      "vertex_count": 120
+    },
+    {
+      "aabb": {
+        "max": [
+          1.725,
+          2.5,
+          1.325
+        ],
+        "min": [
+          -1.725,
+          0.0,
+          -1.325
+        ]
+      },
+      "group": "walls",
+      "id": "walls__mat_brick",
+      "material": "mat_brick",
+      "materials": [
+        "mat_brick"
+      ],
+      "mesh_ref": "mesh://walls__mat_brick.mtmesh",
+      "obj": "walls__mat_brick.obj",
+      "sha256": "8da2543fc9d5481b26a82e5efaf68778715897289333f5d68ad4929bb6993788",
+      "triangles": 72,
+      "vertex_count": 136
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_heat_node.blend",
+    "format": ".blend",
+    "sha256": "9fe01168c22ca0ae9af22e1eaa21073bef4e230e15b2c9ed2985155596a47d72"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

@@ -17,6 +17,9 @@ d 1.000000
 newmtl mat_roof_rust
 Kd 0.102242 0.061246 0.034340
 d 1.000000
+newmtl mat_rubber
+Kd 0.011612 0.012286 0.012983
+d 1.000000
 newmtl mat_sign_dark
 Kd 0.027321 0.035601 0.036889
 d 1.000000

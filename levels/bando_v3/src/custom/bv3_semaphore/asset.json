@@ -1,0 +1,177 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_semaphore",
+  "title": "Railway two-wing semaphore h 10.9 m",
+  "display_name": "Railway two-wing semaphore h 10.9 m",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0 at mast centre; wings extend +X; lenses face +Z"
+  },
+  "tris": 244,
+  "part_count": 4,
+  "parts": [
+    "base",
+    "metal",
+    "wings",
+    "lenses"
+  ],
+  "part_info": [
+    {
+      "group": "base",
+      "part_id": "base__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 12,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 204,
+      "collider_hint": false
+    },
+    {
+      "group": "wings",
+      "part_id": "wings__mat_paint_yellow",
+      "material": "mat_paint_yellow",
+      "material_key": "mat_paint_yellow",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "lenses",
+      "part_id": "lenses__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 4,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_yellow": {
+      "hex": "#b9a45a",
+      "rgb": [
+        0.48515,
+        0.371238,
+        0.102242
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.45,
+    0.0,
+    -0.45
+  ],
+  "aabb_max": [
+    1.9,
+    9.87,
+    0.45
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        0.275,
+        0.0
+      ],
+      "half_extents": [
+        0.4,
+        0.275,
+        0.4
+      ],
+      "note": "semaphore base"
+    },
+    {
+      "center": [
+        0.0,
+        4.95,
+        0.0
+      ],
+      "half_extents": [
+        0.16,
+        4.45,
+        0.16
+      ],
+      "note": "semaphore mast"
+    },
+    {
+      "center": [
+        1.02,
+        9.625,
+        0.0
+      ],
+      "half_extents": [
+        0.88,
+        0.175,
+        0.05
+      ],
+      "note": "semaphore wing upper"
+    },
+    {
+      "center": [
+        1.02,
+        8.795,
+        0.0
+      ],
+      "half_extents": [
+        0.88,
+        0.175,
+        0.05
+      ],
+      "note": "semaphore wing lower"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      2.35,
+      10.94,
+      0.9
+    ],
+    "wing_span_x": [
+      0.15,
+      1.9
+    ],
+    "mast_x": 0.0
+  },
+  "notes": "Two-wing railway semaphore; weathered ochre wings in mat_paint_yellow (no red due to T-023 palette); lenses dark (unlit); colliders for base/mast/wings."
+}

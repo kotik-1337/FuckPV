@@ -54,9 +54,9 @@
       "rasterizer": "Pillow 13.0.0 (FreeType, offline authoring-only)"
     }
   ],
-  "slot_count": 52,
-  "texture_count": 52,
-  "png_total_bytes": 4526802,
+  "slot_count": 53,
+  "texture_count": 53,
+  "png_total_bytes": 4570378,
   "slots": [
     {
       "id": "bv3_concrete_wall",
@@ -1429,6 +1429,28 @@
       "notes": "16 paper notices / plaques (OFL PT Sans Narrow Bold).",
       "png_bytes": 38269,
       "sha256": "3fc41ad4d690c7d787a400a51e6c85d7bbb4ee89d3c23e0329359c7a89c7ba47"
+    },
+    {
+      "id": "bv3_glass_blocks",
+      "file": "bv3_glass_blocks.png",
+      "generator": "glass_blocks",
+      "w": 256,
+      "h": 256,
+      "size": [
+        256,
+        256
+      ],
+      "seed": 31601,
+      "tileable": true,
+      "format": "dxt1",
+      "has_alpha": false,
+      "atlas": null,
+      "source": "procedural",
+      "license": "CC0-1.0",
+      "params": {},
+      "notes": "T-023 glass-block wall 8x8 blocks, green-grey ribbed glass, cement joints, a few bricked/dark replacements (2 m tile).",
+      "png_bytes": 43576,
+      "sha256": "3d3bf564a7ee8f34ec2ac5662e45c6bb42eb9198f9515e929d3e8e046cea4020"
     }
   ]
 }

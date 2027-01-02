@@ -1,0 +1,156 @@
+{
+  "atlas": "none",
+  "atlas_none": false,
+  "attribution": {
+    "author": "FuckPV content (T-011-nemotron-new-levels)",
+    "license": "CC0-1.0",
+    "source_url": "https://github.com/kotik-1337/FuckPV"
+  },
+  "axis_conversion": {
+    "from": "Blender: Z-up, -Y forward",
+    "matrix": [
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "obj_input_axes": null,
+    "output_axes": "canonical (no extra --axes blender needed in mtool)",
+    "rule": "(x, y, z)_blender -> (-x, z, y)_canonical; M = R_y(180) @ R_x(-90), det=+1, right-handed, winding preserved",
+    "to": "mtlvl: Y-up, -Z forward"
+  },
+  "blender_version": "5.3.0",
+  "collider_hints": [],
+  "decimation": {
+    "input_triangles": 84,
+    "mode": "none",
+    "output_triangles": 84,
+    "requested_ratio": 1.0,
+    "target_tris": null
+  },
+  "generator": "tools/blender/export_scene.py",
+  "import_hint": {
+    "command": "python tools/mtool.py import-mesh <part.obj> --asset-dir levels/<level>/assets --name levels/<level>/<category>/<asset> --axes canonical --vertex-format prop",
+    "note": "OBJ is already canonical (matrix identical to mtool --axes blender); do NOT pass --axes blender again. mtool still splits by (group, usemtl) and chunks at 60000 vertices; mesh_ref includes the .mtmesh suffix.",
+    "texture_command": "python tools/mtool.py pack-texture <diffuse.png> --out levels/<level>/assets/levels/<level>/<category>/<tex>.mttex"
+  },
+  "limits": {
+    "budget_dc": 250,
+    "budget_tris": 150000,
+    "max_verts_per_mesh": 60000,
+    "texture_pot_range": [
+      64,
+      1024
+    ]
+  },
+  "material_file": "bv3_lv_pole.mtl",
+  "materials": [
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_concrete",
+      "source_name": "mat_concrete",
+      "tint": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 0.0,
+      "hint": "diffuse-only; POT 64..1024 RGBA8/RGB565/DXT1 via pack-texture",
+      "id": "mat_metal_dark",
+      "source_name": "mat_metal_dark",
+      "tint": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant_hint": "prop"
+    }
+  ],
+  "name": "bv3_lv_pole",
+  "parts": [
+    {
+      "aabb": {
+        "max": [
+          0.85,
+          9.14,
+          0.05
+        ],
+        "min": [
+          -0.85,
+          8.15,
+          -0.05
+        ]
+      },
+      "group": "crossarms",
+      "id": "crossarms__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://crossarms__mat_metal_dark.mtmesh",
+      "obj": "crossarms__mat_metal_dark.obj",
+      "sha256": "c8afa17e1621cf6ac91e3abd4d24c1b4faff4a83537791c0643beb2437e7fcec",
+      "triangles": 60,
+      "vertex_count": 120
+    },
+    {
+      "aabb": {
+        "max": [
+          0.15,
+          9.5,
+          0.15
+        ],
+        "min": [
+          -0.15,
+          0.0,
+          -0.15
+        ]
+      },
+      "group": "pole",
+      "id": "pole__mat_concrete",
+      "material": "mat_concrete",
+      "materials": [
+        "mat_concrete"
+      ],
+      "mesh_ref": "mesh://pole__mat_concrete.mtmesh",
+      "obj": "pole__mat_concrete.obj",
+      "sha256": "1c3b4106c114d85150ba890f518dc5c9aa612bea947709cc32f2cb901a31ef6e",
+      "triangles": 24,
+      "vertex_count": 48
+    }
+  ],
+  "schema_version": "1.0",
+  "source": {
+    "file": "bv3_lv_pole.blend",
+    "format": ".blend",
+    "sha256": "8bf651bbe18619c2b86f16103cb351b23e5e374e889beb3e404dc58d6ed0942e"
+  },
+  "split_materials": true,
+  "textures": [],
+  "units": {
+    "applied_scale": 1.0,
+    "meters_per_unit": 1.0,
+    "scene_unit_settings": "forced to METRIC / scale_length=1.0 after load",
+    "system": "metric"
+  },
+  "vertex_format_hint": "prop"
+}

@@ -1,0 +1,148 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_mtz80",
+  "title": "MTZ-80 Belarus wheeled tractor 3.82x1.97x2.78",
+  "display_name": "MTZ-80 Belarus wheeled tractor 3.82x1.97x2.78",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, front +Z, x -0.98..0.98, z -1.90..1.92"
+  },
+  "tris": 296,
+  "part_count": 4,
+  "parts": [
+    "body",
+    "metal",
+    "glass",
+    "rubber"
+  ],
+  "part_info": [
+    {
+      "group": "body",
+      "part_id": "body__mat_paint_blue",
+      "material": "mat_paint_blue",
+      "material_key": "mat_paint_blue",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "metal",
+      "part_id": "metal__mat_metal",
+      "material": "mat_metal",
+      "material_key": "mat_metal",
+      "triangles": 60,
+      "collider_hint": false
+    },
+    {
+      "group": "glass",
+      "part_id": "glass__mat_glass_dark",
+      "material": "mat_glass_dark",
+      "material_key": "mat_glass_dark",
+      "triangles": 48,
+      "collider_hint": false
+    },
+    {
+      "group": "rubber",
+      "part_id": "rubber__mat_rubber",
+      "material": "mat_rubber",
+      "material_key": "mat_rubber",
+      "triangles": 128,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_glass_dark": {
+      "hex": "#2b3336",
+      "rgb": [
+        0.024158,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal": {
+      "hex": "#4a5054",
+      "rgb": [
+        0.068478,
+        0.08022,
+        0.088656
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_paint_blue": {
+      "hex": "#5b7d8c",
+      "rgb": [
+        0.104616,
+        0.205079,
+        0.262251
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rubber": {
+      "hex": "#1c1d1e",
+      "rgb": [
+        0.011612,
+        0.012286,
+        0.012983
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -0.98,
+    0.0,
+    -1.8
+  ],
+  "aabb_max": [
+    0.98,
+    2.72,
+    1.92
+  ],
+  "colliders": [
+    {
+      "center": [
+        0.0,
+        1.35,
+        -0.55
+      ],
+      "half_extents": [
+        1.0,
+        1.35,
+        1.35
+      ],
+      "note": "mtz cab and rear"
+    },
+    {
+      "center": [
+        0.0,
+        1.15,
+        1.3
+      ],
+      "half_extents": [
+        0.9,
+        1.05,
+        0.62
+      ],
+      "note": "mtz hood and front"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      1.96,
+      2.72,
+      3.82
+    ],
+    "front": "+Z",
+    "rear_wheel_radius_m": 0.72
+  },
+  "notes": "MTZ-80 tractor; two box colliders; muted blue paint, rubber wheels."
+}

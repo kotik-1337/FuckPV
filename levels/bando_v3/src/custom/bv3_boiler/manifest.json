@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 2828,
+    "input_triangles": 3156,
     "mode": "ratio",
-    "output_triangles": 1954,
+    "output_triangles": 2118,
     "requested_ratio": 0.5,
     "target_tris": null
   },
@@ -230,14 +230,14 @@
     {
       "aabb": {
         "max": [
-          12.0,
-          3.35,
-          -3.5
+          15.8,
+          5.3,
+          3.5
         ],
         "min": [
-          -13.2,
+          -15.4,
           0.0,
-          -6.5
+          -7.95
         ]
       },
       "group": "boiler_metal",
@@ -248,21 +248,21 @@
       ],
       "mesh_ref": "mesh://boiler_metal__mat_metal.mtmesh",
       "obj": "boiler_metal__mat_metal.obj",
-      "sha256": "75861606aceea138dd6bc7363dc56ff07b8d56bd4d727c59fef407c244149a27",
-      "triangles": 52,
-      "vertex_count": 124
+      "sha256": "459075a599b9a305260223f1d526e1d639b03368dd79d9bc094cf7c615e2b1bd",
+      "triangles": 70,
+      "vertex_count": 162
     },
     {
       "aabb": {
         "max": [
-          11.6,
-          3.6,
-          -3.8
+          12.15,
+          4.35,
+          -3.85
         ],
         "min": [
-          -11.6,
-          0.7,
-          -6.2
+          -12.15,
+          0.35,
+          -7.75
         ]
       },
       "group": "boilers",
@@ -273,9 +273,9 @@
       ],
       "mesh_ref": "mesh://boilers__mat_paint_green.mtmesh",
       "obj": "boilers__mat_paint_green.obj",
-      "sha256": "0383c25699367abc8f9be0e5ede7c40ab6d73697ad7821f4cf531bfa1e219e7c",
-      "triangles": 12,
-      "vertex_count": 28
+      "sha256": "fa1340a0d8b265ef6c7a4486b07b25874ca738fb6338af642d36338b6d3cf6b5",
+      "triangles": 24,
+      "vertex_count": 48
     },
     {
       "aabb": {
@@ -307,12 +307,12 @@
         "max": [
           16.700001,
           4.5,
-          -6.7
+          8.35
         ],
         "min": [
           -16.700001,
           4.35,
-          -8.7
+          6.35
         ]
       },
       "group": "gallery",
@@ -323,21 +323,21 @@
       ],
       "mesh_ref": "mesh://gallery__mat_metal.mtmesh",
       "obj": "gallery__mat_metal.obj",
-      "sha256": "c020b6e3aa34faa2315d85d3158381c268e27a294a9116d0d0d560be40bca849",
+      "sha256": "af7638e691baa1b719a92f3eafc8d72220c34633f5cf8c6edf860ea51190b45e",
       "triangles": 6,
       "vertex_count": 14
     },
     {
       "aabb": {
         "max": [
-          13.05,
+          15.8,
           11.34,
           9.4
         ],
         "min": [
-          -15.05,
+          -15.8,
           0.0,
-          -8.677735
+          -8.6
         ]
       },
       "group": "metal",
@@ -348,21 +348,21 @@
       ],
       "mesh_ref": "mesh://metal__mat_metal.mtmesh",
       "obj": "metal__mat_metal.obj",
-      "sha256": "417caa3126266d3d5f84a921033b5f0d645857c7e7b4403d4e213fc7bccb583b",
-      "triangles": 252,
-      "vertex_count": 540
+      "sha256": "dacb0b5f53fe2f479c0e0b71d0bd811f1f7bad56adae277d6901a002aa409689",
+      "triangles": 314,
+      "vertex_count": 656
     },
     {
       "aabb": {
         "max": [
-          9.7,
-          2.3,
-          -3.68
+          10.85,
+          7.52,
+          -2.9
         ],
         "min": [
-          -9.7,
-          1.3,
-          -3.82
+          -15.4,
+          0.0,
+          -6.02
         ]
       },
       "group": "metal_dark",
@@ -373,21 +373,21 @@
       ],
       "mesh_ref": "mesh://metal_dark__mat_metal_dark.mtmesh",
       "obj": "metal_dark__mat_metal_dark.obj",
-      "sha256": "d80c1872d2821456b98c7d37865bddbb7aba27bc53b573d52ad088ad23665c91",
-      "triangles": 12,
-      "vertex_count": 26
+      "sha256": "2c0a8b4c61a974946c9aadc5b7f7475aa3de631552f8b4fe03720216d8a41028",
+      "triangles": 78,
+      "vertex_count": 158
     },
     {
       "aabb": {
         "max": [
-          9.45,
+          16.5,
           13.8,
-          -4.55
+          -7.13
         ],
         "min": [
-          -9.45,
-          4.4,
-          -5.45
+          -16.5,
+          4.35,
+          -8.15
         ]
       },
       "group": "pipes",
@@ -398,9 +398,9 @@
       ],
       "mesh_ref": "mesh://pipes__mat_rust.mtmesh",
       "obj": "pipes__mat_rust.obj",
-      "sha256": "f5d32156a43bd858c4f976fe64b5ea65bd930bbb9a2ad1e094d3f6f0a6d60d61",
-      "triangles": 48,
-      "vertex_count": 118
+      "sha256": "7181766e30b1f51565985583d374c2c56681b520af9bde2c36221d51c93060b2",
+      "triangles": 78,
+      "vertex_count": 198
     },
     {
       "aabb": {
@@ -582,12 +582,12 @@
         "max": [
           14.6,
           4.5,
-          3.0
+          6.25
         ],
         "min": [
           13.4,
           0.0,
-          -7.0
+          -0.6
         ]
       },
       "group": "stairs",
@@ -598,9 +598,9 @@
       ],
       "mesh_ref": "mesh://stairs__mat_metal.mtmesh",
       "obj": "stairs__mat_metal.obj",
-      "sha256": "6abdde7e178ccdf9c0ad25fe3288fc1e996063927f8cf86b4191fb9e8483397e",
-      "triangles": 156,
-      "vertex_count": 264
+      "sha256": "7270f4ceaac57b337b3b74804239c75685cdbcbd818522a4c73403f6ac975f19",
+      "triangles": 132,
+      "vertex_count": 224
     },
     {
       "aabb": {
@@ -657,7 +657,7 @@
   "source": {
     "file": "bv3_boiler.blend",
     "format": ".blend",
-    "sha256": "31e9900d600bf9bf5f43578812d320be3946749035ab40034750725a073a9abb"
+    "sha256": "76137add1cea96e787f56b5a93155c70f574508743fa5e3e1a2967ab34cdf333"
   },
   "split_materials": true,
   "textures": [],

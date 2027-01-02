@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 806,
+    "input_triangles": 1046,
     "mode": "none",
-    "output_triangles": 806,
+    "output_triangles": 1046,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -230,14 +230,14 @@
     {
       "aabb": {
         "max": [
-          6.75,
+          9.85,
           2.92,
-          -2.45
+          3.2
         ],
         "min": [
-          -7.6,
+          -9.85,
           0.12,
-          -3.95
+          -4.0
         ]
       },
       "group": "crates",
@@ -248,9 +248,9 @@
       ],
       "mesh_ref": "mesh://crates__mat_wood_dark.mtmesh",
       "obj": "crates__mat_wood_dark.obj",
-      "sha256": "557e79c90b9d6465a00ab12b4d377d45eeaec57eac3905a22c3736781165f26d",
-      "triangles": 72,
-      "vertex_count": 128
+      "sha256": "756f8330aedd19b46496b1899bca4c6b274ef7c380f9d4bec37320558028999a",
+      "triangles": 216,
+      "vertex_count": 416
     },
     {
       "aabb": {
@@ -380,14 +380,14 @@
     {
       "aabb": {
         "max": [
-          -7.8,
+          9.35,
           1.0,
           2.3
         ],
         "min": [
           -8.6,
           0.12,
-          1.5
+          -4.65
         ]
       },
       "group": "rusty",
@@ -398,9 +398,9 @@
       ],
       "mesh_ref": "mesh://rusty__mat_rust.mtmesh",
       "obj": "rusty__mat_rust.obj",
-      "sha256": "2d1d79dcd1deb3f21042469c3150b9beec05b9401eab2fc49619e83e7e24b64e",
-      "triangles": 12,
-      "vertex_count": 24
+      "sha256": "8e3a70d2ea304f3480555e968102a5628d3cd331846111e795286e6385af19da",
+      "triangles": 108,
+      "vertex_count": 254
     },
     {
       "aabb": {
@@ -532,7 +532,7 @@
   "source": {
     "file": "bv3_shed.blend",
     "format": ".blend",
-    "sha256": "69b4efd55921e574909a20a523d725b5c1fb5c1571bc5e14611b8ed2e060f932"
+    "sha256": "7120ae5cef5e218ca1489fa5e6f3cd1d7322521f75725d68f322b615f46a0927"
   },
   "split_materials": true,
   "textures": [],

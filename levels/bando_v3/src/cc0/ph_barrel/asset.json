@@ -20,7 +20,7 @@
     0.88
   ],
   "target_triangles": 700,
-  "final_triangles": 699,
+  "final_triangles": 265,
   "vertex_count": 2097,
   "part_count": 1,
   "scale": 1.0,
@@ -29,14 +29,16 @@
     "method": "Blender Decimate COLLAPSE + triangulate",
     "target_tris": 700,
     "before": 2682,
-    "after": 699,
+    "after": 265,
     "passes": 1,
     "delimit": [
       "MATERIAL",
       "SHARP"
-    ]
+    ],
+    "t023_before": 699,
+    "t023_ratio": 0.3791
   },
-  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~700 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept.",
+  "changes": "Imported gltf+bin+jpg into Blender 5.3; baked world transforms; joined meshes; Decimate COLLAPSE to ~700 tris (material+sharp delimit, triangulated); normalized so X/Z are centred and the base is at Y=0 after the --axes blender conversion; stripped OBJ o/g groups so the importer keys parts by material; base-colour texture(s) downscaled to <=512px PNG (1 file(s)); no normal/roughness/AO maps kept. T-023: re-decimated for the Soviet props/interiors budget (699 -> 265 tris) via Blender Decimate COLLAPSE; UVs/materials kept.",
   "zones": [
     "Z01",
     "Z07"

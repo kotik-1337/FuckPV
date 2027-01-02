@@ -1,0 +1,220 @@
+{
+  "schema": "bv3_custom_asset-1.0",
+  "id": "bv3_heat_node",
+  "title": "Brick heat distribution chamber 3.2x2.4x2.5",
+  "display_name": "Brick heat distribution chamber 3.2x2.4x2.5",
+  "author": "FuckPV content (T-011-nemotron-new-levels)",
+  "license": "CC0-1.0",
+  "generator": "Blender 5.3 headless build_<id>.py (bv3 _common.py) + tools/blender/export_scene.py",
+  "task": "T-011-nemotron-new-levels",
+  "axis": {
+    "source": "canonical mtlvl frame (Y up, -Z forward, metres) via Blender skill",
+    "import": "tools/blender/export_scene.py -> tool import-mesh --axes canonical --vertex-format prop",
+    "canonical_mapping": "(x,y,z)_blender -> (-x,z,y)_canonical (skill fixed matrix)",
+    "origin": "base y=0, door on +Z at x -0.45..0.45, y 0..2.0"
+  },
+  "tris": 240,
+  "part_count": 4,
+  "parts": [
+    "walls",
+    "concrete",
+    "metal_dark",
+    "pipes"
+  ],
+  "part_info": [
+    {
+      "group": "walls",
+      "part_id": "walls__mat_brick",
+      "material": "mat_brick",
+      "material_key": "mat_brick",
+      "triangles": 72,
+      "collider_hint": false
+    },
+    {
+      "group": "concrete",
+      "part_id": "concrete__mat_concrete",
+      "material": "mat_concrete",
+      "material_key": "mat_concrete",
+      "triangles": 24,
+      "collider_hint": false
+    },
+    {
+      "group": "metal_dark",
+      "part_id": "metal_dark__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "material_key": "mat_metal_dark",
+      "triangles": 96,
+      "collider_hint": false
+    },
+    {
+      "group": "pipes",
+      "part_id": "pipes__mat_rust",
+      "material": "mat_rust",
+      "material_key": "mat_rust",
+      "triangles": 48,
+      "collider_hint": false
+    }
+  ],
+  "materials": {
+    "mat_brick": {
+      "hex": "#7f4c3a",
+      "rgb": [
+        0.212231,
+        0.072272,
+        0.042311
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_concrete": {
+      "hex": "#8c8d88",
+      "rgb": [
+        0.262251,
+        0.266356,
+        0.246201
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_metal_dark": {
+      "hex": "#2f3336",
+      "rgb": [
+        0.028426,
+        0.033105,
+        0.036889
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    },
+    "mat_rust": {
+      "hex": "#7a4526",
+      "rgb": [
+        0.194618,
+        0.059511,
+        0.019382
+      ],
+      "variant": "prop",
+      "emissive": 0.0
+    }
+  },
+  "aabb_min": [
+    -1.8,
+    -0.06,
+    -1.4
+  ],
+  "aabb_max": [
+    1.8,
+    3.45,
+    2.05
+  ],
+  "colliders": [
+    {
+      "center": [
+        -1.6,
+        1.25,
+        0.0
+      ],
+      "half_extents": [
+        0.125,
+        1.25,
+        1.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        1.6,
+        1.25,
+        0.0
+      ],
+      "half_extents": [
+        0.125,
+        1.25,
+        1.2
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        1.25,
+        -1.2
+      ],
+      "half_extents": [
+        1.6,
+        1.25,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        -1.025,
+        1.25,
+        1.2
+      ],
+      "half_extents": [
+        0.575,
+        1.25,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        2.25,
+        1.2
+      ],
+      "half_extents": [
+        0.45,
+        0.25,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        1.025,
+        1.25,
+        1.2
+      ],
+      "half_extents": [
+        0.575,
+        1.25,
+        0.125
+      ],
+      "note": "wall"
+    },
+    {
+      "center": [
+        0.0,
+        2.59,
+        0.0
+      ],
+      "half_extents": [
+        1.8,
+        0.09,
+        1.4
+      ],
+      "note": "heat node roof"
+    }
+  ],
+  "placement": {
+    "size_m": [
+      3.6,
+      2.68,
+      2.8
+    ],
+    "door": [
+      0.0,
+      0.0,
+      1.2
+    ],
+    "door_m": [
+      0.9,
+      2.0
+    ]
+  },
+  "notes": "Heat distribution chamber (\u0442\u0435\u043f\u043b\u043e\u0443\u0437\u0435\u043b) with fly-in door; walls/roof colliders, pipes/valves inside."
+}

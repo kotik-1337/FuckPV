@@ -33,9 +33,9 @@
   "blender_version": "5.3.0",
   "collider_hints": [],
   "decimation": {
-    "input_triangles": 1015,
+    "input_triangles": 1307,
     "mode": "none",
-    "output_triangles": 1015,
+    "output_triangles": 1307,
     "requested_ratio": 1.0,
     "target_tris": null
   },
@@ -69,6 +69,20 @@
         0.042311
       ],
       "variant_hint": "prop"
+    },
+    {
+      "alpha": 1.0,
+      "diffuse_png": null,
+      "emissive": 1.7,
+      "hint": "emissive core; set variant:emissive + emissive in level.json (ADR-002 D1)",
+      "id": "mat_cold_lamp",
+      "source_name": "mat_cold_lamp",
+      "tint": [
+        0.62396,
+        0.745404,
+        0.822786
+      ],
+      "variant_hint": "emissive"
     },
     {
       "alpha": 1.0,
@@ -188,14 +202,14 @@
     {
       "aabb": {
         "max": [
-          1.24,
-          4.55,
-          1.32
+          3.8,
+          4.98,
+          2.8
         ],
         "min": [
-          -3.04,
-          0.0,
-          -1.2
+          -3.8,
+          0.05,
+          -2.69
         ]
       },
       "group": "cables_bushings",
@@ -206,21 +220,21 @@
       ],
       "mesh_ref": "mesh://cables_bushings__mat_metal_dark.mtmesh",
       "obj": "cables_bushings__mat_metal_dark.obj",
-      "sha256": "1c19f7eda9cf02edeb97122313385a8c253043b468fd4e3b6074acdeda170cea",
-      "triangles": 128,
-      "vertex_count": 314
+      "sha256": "086e931957912dba85269bba5a30c3dd81daa187a04249f0f8654c493d505e07",
+      "triangles": 252,
+      "vertex_count": 598
     },
     {
       "aabb": {
         "max": [
-          0.84,
+          0.78,
           2.05,
-          3.1
+          4.85
         ],
         "min": [
-          0.75,
+          0.7,
           0.05,
-          2.16
+          3.78
         ]
       },
       "group": "door",
@@ -231,21 +245,21 @@
       ],
       "mesh_ref": "mesh://door__mat_rust.mtmesh",
       "obj": "door__mat_rust.obj",
-      "sha256": "ab471a84c2a4178e97b9db8fb98f518c6db839841af2c020db48639c94dd1957",
+      "sha256": "7fd560a8bdbd1f58539ce31fdcb18dd8cc86c291696adadd72153f50e2c9e324",
       "triangles": 12,
       "vertex_count": 24
     },
     {
       "aabb": {
         "max": [
-          0.83,
+          0.86,
           2.22,
-          2.28
+          3.91
         ],
         "min": [
-          -0.83,
+          -0.86,
           0.0,
-          2.15
+          3.775
         ]
       },
       "group": "door_frame",
@@ -256,21 +270,71 @@
       ],
       "mesh_ref": "mesh://door_frame__mat_metal.mtmesh",
       "obj": "door_frame__mat_metal.obj",
-      "sha256": "ccb48d3af1466b5b815210694029da703750fa65220cd2f3df8e55579e7322f8",
+      "sha256": "b29c11644de14b5cefc72b8218997ea89b50fa314f0367acfaa2c2e7c85d4675",
       "triangles": 36,
       "vertex_count": 72
     },
     {
       "aabb": {
         "max": [
-          3.05,
-          0.5,
-          2.05
+          0.3,
+          4.12,
+          0.7
         ],
         "min": [
-          -3.05,
+          -0.3,
+          4.04,
+          0.4
+        ]
+      },
+      "group": "lamp",
+      "id": "lamp__mat_cold_lamp",
+      "material": "mat_cold_lamp",
+      "materials": [
+        "mat_cold_lamp"
+      ],
+      "mesh_ref": "mesh://lamp__mat_cold_lamp.mtmesh",
+      "obj": "lamp__mat_cold_lamp.obj",
+      "sha256": "d46080ba5557f504a4f6700ca87a938ecb81a81b228a2d9b19079f638e21c98b",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          -2.85,
+          2.1,
+          1.7
+        ],
+        "min": [
+          -3.25,
+          0.9,
+          0.3
+        ]
+      },
+      "group": "lv_panel",
+      "id": "lv_panel__mat_metal",
+      "material": "mat_metal",
+      "materials": [
+        "mat_metal"
+      ],
+      "mesh_ref": "mesh://lv_panel__mat_metal.mtmesh",
+      "obj": "lv_panel__mat_metal.obj",
+      "sha256": "f935de818a6f66f8ee83ae618540ec09fcbd33ca1c06a404705cb893c1ba9262",
+      "triangles": 12,
+      "vertex_count": 24
+    },
+    {
+      "aabb": {
+        "max": [
+          3.8,
+          0.5,
+          3.8
+        ],
+        "min": [
+          -3.8,
           -0.05,
-          -2.05
+          -3.8
         ]
       },
       "group": "plinth",
@@ -281,21 +345,21 @@
       ],
       "mesh_ref": "mesh://plinth__mat_concrete_dark.mtmesh",
       "obj": "plinth__mat_concrete_dark.obj",
-      "sha256": "838433afea2d401f3ad6766cc8e1b7607c9f46d8ed43f234870d48efdfe98a5f",
-      "triangles": 24,
-      "vertex_count": 48
+      "sha256": "873ebc61632e765a8b2f4c7252320f0b91a1f3cb0d8b480c50caceee6a791ba8",
+      "triangles": 60,
+      "vertex_count": 120
     },
     {
       "aabb": {
         "max": [
-          3.25,
-          3.2,
-          2.25
+          3.9,
+          4.42,
+          3.9
         ],
         "min": [
-          -3.25,
-          3.0,
-          -2.25
+          -3.9,
+          4.2,
+          -3.9
         ]
       },
       "group": "roof",
@@ -306,21 +370,21 @@
       ],
       "mesh_ref": "mesh://roof__mat_roof_rust.mtmesh",
       "obj": "roof__mat_roof_rust.obj",
-      "sha256": "96113fd8916e9b3d538180c2d7a14ee7896406656c0c08a52e7163d08d372c42",
+      "sha256": "c4f4d86f9fec2d9ec2e76d2c3d67fdbb41c23ce8ffdc0d5057fcdbcfeacbea26",
       "triangles": 12,
       "vertex_count": 24
     },
     {
       "aabb": {
         "max": [
-          2.6,
-          2.76,
-          2.21
+          3.05,
+          3.81,
+          3.835
         ],
         "min": [
-          -2.8,
-          1.27,
-          2.15
+          -3.1,
+          2.27,
+          3.775
         ]
       },
       "group": "sign_panels",
@@ -331,7 +395,7 @@
       ],
       "mesh_ref": "mesh://sign_panels__mat_sign_dark.mtmesh",
       "obj": "sign_panels__mat_sign_dark.obj",
-      "sha256": "9ae5bf534488e8de0db77f29d9706dcf43e2a74b9cce8a8aa5a6ac5e525ce2ee",
+      "sha256": "a1e385b0513cc102fedce357af0c4f0ceb4b8d21983d80098ca2796fb90302dc",
       "triangles": 36,
       "vertex_count": 72
     },
@@ -339,13 +403,13 @@
       "aabb": {
         "max": [
           0.516,
-          2.674963,
-          2.24
+          3.724963,
+          3.865
         ],
         "min": [
           -0.516,
-          2.425037,
-          2.24
+          3.475037,
+          3.865
         ]
       },
       "group": "signs_white",
@@ -356,21 +420,21 @@
       ],
       "mesh_ref": "mesh://signs_white__mat_sign_white.mtmesh",
       "obj": "signs_white__mat_sign_white.obj",
-      "sha256": "e5b612d1e5835d099fd117837363ac644927b242be46f20f65fb4f367be5ed8a",
+      "sha256": "1f0fa2f1100bf55f10f701a6577528cc15fb24b68a4b9f5a6ed15604b5529142",
       "triangles": 80,
-      "vertex_count": 147
+      "vertex_count": 153
     },
     {
       "aabb": {
         "max": [
-          2.488,
-          2.416374,
-          2.24
+          2.938,
+          3.666374,
+          3.865
         ],
         "min": [
-          -2.667,
-          1.370398,
-          2.24
+          -2.967,
+          2.370398,
+          3.865
         ]
       },
       "group": "signs_yellow",
@@ -381,46 +445,71 @@
       ],
       "mesh_ref": "mesh://signs_yellow__mat_sign_yellow.mtmesh",
       "obj": "signs_yellow__mat_sign_yellow.obj",
-      "sha256": "50a0cc25a13c872f757d8fae15e1f8e0c405745a74600642de1641b83b1c9237",
+      "sha256": "18c3b8824e0f6d939e30a535cb0d908d8572686bb6f310ee966e58f81a347292",
       "triangles": 603,
-      "vertex_count": 1079
+      "vertex_count": 1076
     },
     {
       "aabb": {
         "max": [
-          1.4,
-          4.15,
-          0.5
+          3.25,
+          2.25,
+          2.6
         ],
         "min": [
-          -1.4,
-          3.2,
-          -1.1
+          2.35,
+          0.05,
+          -0.6
         ]
       },
-      "group": "transformer_box",
-      "id": "transformer_box__mat_metal",
+      "group": "switchgear",
+      "id": "switchgear__mat_metal_dark",
+      "material": "mat_metal_dark",
+      "materials": [
+        "mat_metal_dark"
+      ],
+      "mesh_ref": "mesh://switchgear__mat_metal_dark.mtmesh",
+      "obj": "switchgear__mat_metal_dark.obj",
+      "sha256": "cad3134e698701ec8f47376c50a58ad697982d033aff314540b0c367eda34e8e",
+      "triangles": 48,
+      "vertex_count": 72
+    },
+    {
+      "aabb": {
+        "max": [
+          3.1,
+          2.25,
+          -1.6
+        ],
+        "min": [
+          -3.1,
+          0.05,
+          -3.1
+        ]
+      },
+      "group": "transformers",
+      "id": "transformers__mat_metal",
       "material": "mat_metal",
       "materials": [
         "mat_metal"
       ],
-      "mesh_ref": "mesh://transformer_box__mat_metal.mtmesh",
-      "obj": "transformer_box__mat_metal.obj",
-      "sha256": "202ab27213103c1b00e4caf6223860c3e9a20e2d3cb4ce9e3fc506adaa578368",
-      "triangles": 12,
-      "vertex_count": 24
+      "mesh_ref": "mesh://transformers__mat_metal.mtmesh",
+      "obj": "transformers__mat_metal.obj",
+      "sha256": "72728399d5a5aa7b65d87520a7c8c6d7e9d91495d2f69099928aa179fb329c95",
+      "triangles": 72,
+      "vertex_count": 144
     },
     {
       "aabb": {
         "max": [
-          3.15,
-          3.0,
-          2.15
+          3.775,
+          4.2,
+          3.775
         ],
         "min": [
-          -3.15,
+          -3.775,
           0.0,
-          -2.15
+          -3.775
         ]
       },
       "group": "walls",
@@ -431,7 +520,7 @@
       ],
       "mesh_ref": "mesh://walls__mat_brick.mtmesh",
       "obj": "walls__mat_brick.obj",
-      "sha256": "b3e6b4f06a5750d93ff2b360082cf2779110cdbcf5f68e85e53b6dae730aa546",
+      "sha256": "6eb7423f0174417c9cbffdb4177dd056d8a872d316d2a1f9f56bb838d17b4975",
       "triangles": 72,
       "vertex_count": 136
     }
@@ -440,7 +529,7 @@
   "source": {
     "file": "bv3_tp.blend",
     "format": ".blend",
-    "sha256": "8ed54bc9b69594aeb29c30540d4a6af646792d6c72a5361fd0e282763f22081f"
+    "sha256": "d05764b0a860e3dcbf99a866d8adb51de70dbaf22d09219f7566d785862a076a"
   },
   "split_materials": true,
   "textures": [],
