@@ -3671,3 +3671,12 @@
 - merge: PR #325 merged `66141d8` (base `nemotron-new-levels`), запушено origin+gitverse. CI PR #325 и `workflow_dispatch` после волны — см. финальную приёмку T-024.
 - next: T-020 (земля/дороги/декали/тайлинг), затем T-021…T-024; `docs/STATUS.md` обновлён.
 - refs: L-023; T-019-nemotron-new-levels; PR #325; commits `e9f1099`,`d987d22`,`9ebca40`,`379660e`,`c35c7a4`,`8023957`,`f9773f7`,`1787889`,`3fc8f58`,`66141d8`; `C:\Temp\fpv-nl-wt-T019\build\qa_t019`
+
+## L-025-nemotron-new-levels — T-020 (земля/дорожки/декали/тайлинг) принята (PR #333, merge `6398330`)
+
+- actor: оркестратор (Multitool, DeepSeek v4.1 Flash, reasoning=max) + субагент T-020 (сессия `ses_e5d2a566382ffeIYdPYQJWG4BiFg`, ветка `task/T-020-nemotron-new-levels-ground`, worktree `C:\Temp\fpv-nl-wt-T020`, PR #333; два круга: доработка по ревью забора/склонов/лужи/плиты).
+- review: `8a8035c` — органическая земля (непрерывные маски + quadtree-меш, рваные дороги/покрытия/заплаты), перегенерация текстур/антитайлинг, лужи/трещины, деколи; возврат оркестратора: забор оставался «обоями», склоны однотонными, лужа плоской каплей, на старте лежала белая плита-барьер; второй круг `9a1da7b` — тёмный выцветший забор 1024×512 с непрерывным мировым UV и 2 вариантами, степь с крупными пятнами/усиленным `steppe_ca` + 2 кольца, 4 неровных варианта лужи с мягкой альфой, белый барьер `g3d_concrete_barrier` убран с дороги и затемнён (`mat_concrete_barrier`), остальные барьеры затемнены.
+- checks оркестратора: QA-кадры `build/qa_t020/after/{hills_north,fence_close,fence_aerial,puddle_start_close}.png` — забор без повторяющихся светлых пятен, склоны с вариацией, лужа органическая, белая плита ушла; `neon_green_pct=0`/`magenta_pct=0` во всех 29 кадрах; `mat_sign_red`/`signs_red`/`font5x7`/`DejaVu` в `bando_v3.mtlvl` 0; `validate` PASS, `bando_v3.mtlvl` 28 646 392 Б, SHA-256 `957f1d54…`, 99 483 tris, 37 textures, 832 colliders; `test_level_fast` 36/0, `test_render_golden` 569/0, `test_mt_app` headless 141/141 и gl 394/394; web safe 63 817 036 Б = 60.86 МиБ ≤64 МиБ; гейты кодировки и `diff --check` чист.
+- merge: PR #333 merged **`6398330`** (base `nemotron-new-levels`), origin+gitverse; `docs/STATUS.md` обновлён.
+- next: T-021 (коллайдеры/геометрия/двойной пол), затем T-022, T-023, T-024.
+- refs: L-024; T-020-nemotron-new-levels; PR #333; commits `8a8035c`,`9a1da7b`,`6398330`; `C:\Temp\fpv-nl-wt-T020\build\qa_t020`
