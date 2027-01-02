@@ -165,8 +165,11 @@ static void test_presets(void) {
     run_stats s;
     cp_desc cd;
 
-    /* 3" cinewhoop: предел конверта 4S 850 мАч 100C/150C = 85/127.5 А;
-     * установившийся полный газ ~57 А, ESC 60 А на мотор не достигнут. */
+    /* 3" cinewhoop: предел конверта 4S 850 мАч 100C/150C = 85/127.5 А.
+     * A-003 (T-002-frames-fix): max_erpm=250000 стал жёстким потолком (ранее
+     * 3" на полном газу уходил к ~326k eRPM); установившийся ток теперь ~28 А
+     * при скважности ~0.5 (перекалибровка 3" пресета — T-004/п.1, сам preset
+     * не менялся). ESC 60 А на мотор не достигнут. */
     if (load_preset("presets/drone_3_cinewhoop.json", &cd, "3cine")) {
         pt_world* w = pt_create(&cd.powertrain, NULL);
         CHECK(w != NULL, "3cine create");
@@ -186,7 +189,14 @@ static void test_presets(void) {
             CHECK(s.max_ibat < 1.5f * 127.5f - 0.5f, "3cine: no 1.5*burst plateau");
             CHECK(s.max_ibat <= 127.5f + 0.2f, "3cine: ibat <= burst 127.5 A");
             float tail = s.tail_n ? s.tail_sum / (float)s.tail_n : 0.0f;
-            CHECK(tail > 40.0f && tail < 85.0f, "3cine: steady full throttle sane");
+            CHECK(tail > 20.0f && tail < 45.0f,
+                  "3cine: steady full throttle sane with hard max_erpm cap");
+            pt_out oout;
+            pt_get_out(w, &oout);
+            CHECK(f_abs(oout.erpm[0]) <= 250000.0f * 1.05f,
+                  "3cine: full throttle respects hard max_erpm=250000");
+            CHECK(oout.duty[0] < 0.99f,
+                  "3cine: hard max_erpm cap reduces duty below full gas");
             pt_destroy(w);
         }
     }

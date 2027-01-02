@@ -206,6 +206,11 @@ void pt_esc_step(pt_esc* e, float dt, pt_esc_out* out) {
     float v_bus = e->v_bus_v;
     float omega = e->omega_rad_s;
 
+    /* A-001: был ли валидный DShot-кадр в интервале с прошлого шага
+     * (pt_esc_dshot_rx обнуляет t_since_frame_s; frames_ok>0 отличает
+     * первый тик после init/reset от принятого кадра). */
+    int frame_rx = (!(e->t_since_frame_s > 0.0f) && e->frames_ok > 0u) ? 1 : 0;
+
     e->t_state_s += dt;
     e->t_since_frame_s += dt;
 
@@ -213,17 +218,24 @@ void pt_esc_step(pt_esc* e, float dt, pt_esc_out* out) {
     float x = esc_throttle_x(e);
     int cmd_zero = (e->throttle_cmd < PT_DSHOT_MIN_THROTTLE);
 
-    /* таймер arming: 300 мс нулевого троттла */
+    /* таймер arming: 300 мс нулевого троттла по валидным принятым кадрам
+     * (bluejay_emulation.md §3.5; без кадров время не накапливается). */
     float arm_s = d->arm_time_ms * 1.0e-3f;
-    if (cmd_zero) e->t_arm_zero_s += dt;
-    else e->t_arm_zero_s = 0.0f;
+    if (cmd_zero) {
+        if (frame_rx) e->t_arm_zero_s += dt;
+    } else {
+        e->t_arm_zero_s = 0.0f;
+    }
     if (arm_s <= 0.0f) arm_s = 0.3f;
     if (e->t_arm_zero_s >= arm_s) e->armed = 1u;
 
-    /* потеря сигнала */
+    /* потеря сигнала: таймаут сбрасывает arming (не armed до новых
+     * 300 мс валидных нулевых кадров). */
     float timeout_s = d->dshot_timeout_ms * 1.0e-3f;
     if (timeout_s <= 0.0f) timeout_s = 0.25f;
     if (e->t_since_frame_s > timeout_s) {
+        e->armed = 0u;
+        e->t_arm_zero_s = 0.0f;
         if (e->state != PT_ESC_ST_SIGNAL_LOST) {
             e->state = PT_ESC_ST_SIGNAL_LOST;
             e->t_state_s = 0.0f;
@@ -377,8 +389,18 @@ void pt_esc_step(pt_esc* e, float dt, pt_esc_out* out) {
                 target = e->duty_applied + diff;
                 target = mt_saturate(target);
             }
-            if (d->max_erpm > 0.0f && mt_fabsf(e->erpm_meas) > d->max_erpm) {
-                if (target > e->duty_applied) target = e->duty_applied;
+            if (d->max_erpm > 0.0f) {
+                float aerpm = mt_fabsf(e->erpm_meas);
+                if (aerpm > d->max_erpm) {
+                    /* A-003: жёсткий потолок eRPM (bluejay_emulation §5.2/§6.3):
+                     * скважность не растёт и снижается пропорционально
+                     * превышению; после возврата под потолок ограничение
+                     * снимается (рост — по rpm_power_slope). */
+                    float fold = d->max_erpm / aerpm;
+                    float cap = e->duty_applied * fold;
+                    if (cap < 0.0f) cap = 0.0f;
+                    if (target > cap) target = cap;
+                }
             }
             target *= temp_mult;
             e->duty_target = mt_saturate(target);

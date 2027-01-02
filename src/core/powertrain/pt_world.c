@@ -7,40 +7,6 @@ extern void* malloc(size_t size);
 extern void free(void* ptr);
 extern uint64_t mt_xxh64(const void* data, size_t len, uint64_t seed);
 
-struct pt_world_s {
-    uint32_t magic;
-    pt_desc desc;
-    pt_battery bat;
-    pt_motor motor[PT_MAX_MOTORS];
-    pt_esc esc[PT_MAX_MOTORS];
-    pt_in in;
-    pt_out out;
-    float v_bus_v;
-    float ibat_a;
-    float dt_s;
-    mt_tick_t tick;
-    uint32_t err_count;
-    uint64_t seed;
-    mt_alloc alloc;
-    int use_alloc;
-    /* T-209: приватное состояние/диагностика токового предела (не в pt_hash,
-     * как состояние отсечки T-203; физика отражается через моторы/АКБ). */
-    float bat_burst_used_s;   /* 0..PT_BAT_BURST_WINDOW_S */
-    float ibat_req_a;
-    float ibat_req_max_a;
-    float bat_limit_a;
-    float esc_current_max_a;
-    uint32_t bat_limit_ticks;
-    uint32_t esc_limit_ticks;
-    float bat_limit_time_s;
-    float esc_limit_time_s;
-    /* T-212: per-preset пределы (приватно, без публичного ABI). По умолчанию
-     * совпадают с прежними константами T-209 (60 А / 3 с / 4x). */
-    float esc_limit_a;
-    float bat_burst_window_s;
-    float bat_recover_div;
-};
-
 /* ---------------- helpers ---------------- */
 static void set_err(char* err, size_t cap, const char* msg) {
     if (!err || cap == 0u) return;
@@ -447,7 +413,9 @@ void pt_respawn_reset(pt_world* w) {
         e->armed = armed;
         e->reverse = reverse;
         e->t_state_s = 0.0f;
-        e->t_since_frame_s = 0.0f;
+        /* A-001: не выдавать сброс за только что принятый кадр (frame_rx в
+         * pt_esc_step проверяет t_since_frame_s==0 при frames_ok>0). */
+        e->t_since_frame_s = w->dt_s;
         e->t_arm_zero_s = 0.0f;
         e->startup_attempts = 0u;
         e->duty_target = 0.0f;
@@ -605,7 +573,7 @@ static float w_esc_cap_drive(const pt_world* w, uint32_t i, float v_bus,
     const pt_motor_desc* md = &w->desc.motor[i];
     float vc = mt_clampf(v_bus, 0.0f, 200.0f);
     if (!(vc > 1.0e-6f)) return 0.0f;
-    float ke = w_motor_kt(md);
+    float ke = w_motor_kt(md) * pt_motor_derate(md, m->t_bell_c);
     float r_eq = w_motor_r_eq(md, m->t_winding_c);
     if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
     float l_eq = 2.0f * md->l_phase_h;
@@ -739,9 +707,32 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     /* 1. DShot RX */
     for (uint32_t i = 0; i < n; i++) {
         if (ci.dshot_valid & (1u << i)) {
-            pt_esc_dshot_rx(&w->esc[i], ci.dshot[i]);
+            uint16_t frame = ci.dshot[i];
+            pt_esc* e = &w->esc[i];
+            /* A-006 (bluejay_emulation.md §5.3): turtle_mode — инверсия знака
+             * throttle_norm для BIDIR/BIDIR_REVERSED. В 3D-диапазоне DShot
+             * инверсия эквивалентна cmd' = 48+2047-cmd; команды <48 не трогаем. */
+            if (ci.turtle_mode[i] &&
+                (e->desc.direction == PT_DIR_BIDIR ||
+                 e->desc.direction == PT_DIR_BIDIR_REVERSED)) {
+                uint16_t value12 = 0u;
+                uint8_t telem = 0u;
+                if (pt_dshot_decode(frame, e->desc.bidirectional_telemetry,
+                                    &value12, &telem) == MT_OK &&
+                    value12 >= PT_DSHOT_MIN_THROTTLE &&
+                    value12 <= PT_DSHOT_MAX_THROTTLE) {
+                    uint16_t inv = (uint16_t)(PT_DSHOT_MIN_THROTTLE +
+                                              PT_DSHOT_MAX_THROTTLE - value12);
+                    frame = pt_dshot_encode(inv, telem,
+                                            e->desc.bidirectional_telemetry);
+                }
+            }
+            pt_esc_dshot_rx(e, frame);
         }
     }
+
+    /* Отсечка АКБ с прошлого тика: шина обесточена, ESC/моторы — coast. */
+    int bat_cut = (w->bat.flags & (uint32_t)PT_BAT_FLAG_CUTOFF) != 0u;
 
     /* 2. ESC FSM -> скважность */
     float drive[PT_MAX_MOTORS];
@@ -755,7 +746,9 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
         float metric = 0.0f;
         if (f_e > 1.0f) {
             float t_window = 1.0f / (6.0f * f_e);
-            float e_ph = w_motor_kt(&d->motor[i]) * mt_fabsf(m->omega);
+            float e_ph = w_motor_kt(&d->motor[i]) *
+                         pt_motor_derate(&d->motor[i], m->t_bell_c) *
+                         mt_fabsf(m->omega);
             /* T-158: на свободном ходу ток фазы спадает против ЭДС и напряжения шины
              * (диоды/рекуперация), т.е. V_bus + |E|. Формула V_bus - |E| — это
              * напряжение разгона на ON-интервале; она давала ложный demag_cut на
@@ -771,6 +764,14 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
         pt_esc_step(e, dt, &eo[i]);
         float sign = e->reverse ? -1.0f : 1.0f;
         drive[i] = eo[i].duty * sign;
+        if (bat_cut) {
+            /* A-009: при отсечке АКБ скважность обнуляется (ESC brownout/
+             * FAULT по v_bus=0), моторы не получают момент. */
+            e->duty_target = 0.0f;
+            e->duty_applied = 0.0f;
+            eo[i].duty = 0.0f;
+            drive[i] = 0.0f;
+        }
     }
 
     /* 3. Алгебра шины */
@@ -781,7 +782,8 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     for (uint32_t i = 0; i < n; i++) {
         if (w->motor[i].current_a < 0.0f) continue; /* торможение не возвращает энергию */
         float D = drive[i];
-        float ke = w_motor_kt(&d->motor[i]);
+        float ke = w_motor_kt(&d->motor[i]) *
+                   pt_motor_derate(&d->motor[i], w->motor[i].t_bell_c);
         float r_eq = w_motor_r_eq(&d->motor[i], w->motor[i].t_winding_c);
         if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
         /* T-212: Rds ESC учтён в потерях ESC (п. 5), но не в DC-уравнении
@@ -795,7 +797,6 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     /* T-203: при активной отсечке АКБ шина обесточена — моторы не могут
      * создавать тягу без энергии батареи (lap: состояние отсечки пришло с
      * предыдущего тика; повторное решение принимает pt_battery_step ниже). */
-    int bat_cut = (bat->flags & (uint32_t)PT_BAT_FLAG_CUTOFF) != 0u;
     if (bat_cut) {
         v_bus = 0.0f;
     } else {
@@ -939,7 +940,13 @@ void pt_step(pt_world* w, const pt_in* in, pt_out* out) {
     for (uint32_t i = 0; i < n; i++) {
         pt_motor* m = &w->motor[i];
         float old_omega = m->omega;
-        pt_motor_step(m, v_bus, drive_eff[i], old_omega, dt, &mo[i]);
+        if (bat_cut) {
+            /* A-009: без шины обмотки не замкнуты накоротко (было
+             * i_ss=-ke*ω/R_eq — десятки ампер и нагрев): coast. */
+            pt_motor_coast_step(m, old_omega, dt, &mo[i]);
+        } else {
+            pt_motor_step(m, v_bus, drive_eff[i], old_omega, dt, &mo[i]);
+        }
         float ibus = drive_eff[i] * mo[i].current_a;
         if (ibus < 0.0f) ibus = 0.0f;
         ibus_motor[i] = ibus;
@@ -1115,7 +1122,7 @@ static void h_put_f32(uint8_t* p, size_t* n, float v) {
 
 uint64_t pt_hash(const pt_world* w) {
     if (!w || w->magic != PT_WORLD_MAGIC) return 0u;
-    uint8_t buf[384];
+    uint8_t buf[512];
     size_t n = 0;
     h_put_u64(buf, &n, (uint64_t)w->tick);
     h_put_f32(buf, &n, w->v_bus_v);
@@ -1130,6 +1137,11 @@ uint64_t pt_hash(const pt_world* w) {
      * и электрический угол мотора (коггинг) — состояния, влияющие на физику. */
     h_put_u32(buf, &n, w->bat.flags);
     h_put_f32(buf, &n, w->bat_burst_used_s);
+    /* A-008 (determinism_spec §4.1/R14): таймеры/флаг отсечки АКБ и err_count. */
+    h_put_f32(buf, &n, w->bat.cutoff_timer_s);
+    h_put_f32(buf, &n, w->bat.cutoff_recover_s);
+    h_put_u8(buf, &n, w->bat.cutoff_active);
+    h_put_u32(buf, &n, w->err_count);
     for (uint32_t i = 0; i < PT_MAX_MOTORS; i++) {
         const pt_motor* m = &w->motor[i];
         h_put_f32(buf, &n, m->omega);
@@ -1154,6 +1166,15 @@ uint64_t pt_hash(const pt_world* w) {
         h_put_u8(buf, &n, e->demag_cut);
         h_put_f32(buf, &n, e->temp_c);
         h_put_u16(buf, &n, e->telemetry_field12);
+        /* A-008: цель скважности, состояние DShot-команд, мутируемые
+         * DShot-командами поля desc и фаза EDT — от них зависит будущее. */
+        h_put_f32(buf, &n, e->duty_target);
+        h_put_u16(buf, &n, e->last_cmd);
+        h_put_u32(buf, &n, e->cmd_repeat);
+        h_put_u8(buf, &n, e->desc.direction);
+        h_put_u8(buf, &n, e->desc.edt_enable);
+        h_put_u8(buf, &n, e->desc.bidirectional_telemetry);
+        h_put_u8(buf, &n, e->edt_phase);
     }
     return mt_xxh64(buf, n, 0u);
 }

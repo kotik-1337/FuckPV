@@ -23,8 +23,30 @@ void pt_motor_init(pt_motor* m, const pt_motor_desc* d) {
     m->t_bell_c = d->temp_init_c;
 }
 
+/* Тепловой узел: обмотка/статор — колокол — среда (motor_prop_model.md §4).
+ * A-010: механические потери (трение/вязкость) входят в колокол/ротор. */
+static void motor_thermal_step(const pt_motor_desc* d, float omega, float p_cu,
+                               float p_fe, float p_mech_loss, float dt,
+                               float* t_winding_c, float* t_bell_c) {
+    float r_wb = d->r_winding_bell_k_w > 1.0e-6f ? d->r_winding_bell_k_w : 1.0e-6f;
+    float r_ba_flow = d->r_bell_amb_k_w > 1.0e-6f ? d->r_bell_amb_k_w : 1.0e-6f;
+    float r_ba_static = d->r_bell_amb_static_k_w > 1.0e-6f ? d->r_bell_amb_static_k_w : 1.0e-6f;
+    float wf = mt_saturate(mt_fabsf(omega) / 200.0f);
+    float r_ba = mt_lerp(r_ba_static, r_ba_flow, wf);
+    float c_w = d->c_winding_j_k > 1.0e-6f ? d->c_winding_j_k : 1.0e-6f;
+    float c_b = d->c_bell_j_k > 1.0e-6f ? d->c_bell_j_k : 1.0e-6f;
+    float tw = *t_winding_c;
+    float tb = *t_bell_c;
+    float d_tw = (p_cu + 0.5f * p_fe - (tw - tb) / r_wb) / c_w * dt;
+    float d_tb = ((tw - tb) / r_wb + 0.5f * p_fe + p_mech_loss - (tb - PT_AMB_C) / r_ba) /
+                 c_b * dt;
+    *t_winding_c = mt_clampf(tw + d_tw, -50.0f, 400.0f);
+    *t_bell_c = mt_clampf(tb + d_tb, -50.0f, 400.0f);
+}
+
 /* T-209: предсказание тока мотора тем же порядком операций, что в
- * pt_motor_step (используется pt_world для согласованного токового предела). */
+ * pt_motor_step (используется pt_world для согласованного токового предела).
+ * A-010: учитывает температурный де-рейт потока магнитов (ke/kt). */
 float pt_motor_predict_current(const pt_motor* m, float v_bus, float esc_duty,
                                float omega, float dt) {
     if (!m || m->magic != PT_MOTOR_MAGIC) return 0.0f;
@@ -38,7 +60,7 @@ float pt_motor_predict_current(const pt_motor* m, float v_bus, float esc_duty,
     v_bus = mt_clampf(v_bus, 0.0f, 200.0f);
     omega = mt_clampf(omega, -PT_OMEGA_MAX, PT_OMEGA_MAX);
     float kt = motor_kt_from_desc(d);
-    float ke = kt;
+    float ke = kt * pt_motor_derate(d, m->t_bell_c);
     float r_eq = motor_r_eq(d, m->t_winding_c);
     if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
     float l_eq = 2.0f * d->l_phase_h;
@@ -69,13 +91,12 @@ void pt_motor_step(pt_motor* m, float v_bus, float esc_duty, float omega, float 
     omega = mt_clampf(omega, -PT_OMEGA_MAX, PT_OMEGA_MAX);
 
     float kt = motor_kt_from_desc(d);
-    float ke = kt;
 
-    /* температурная деградация магнитов */
-    float over = m->t_bell_c > 100.0f ? (m->t_bell_c - 100.0f) : 0.0f;
-    float derate = 1.0f - d->magnet_derate_per_k * over;
-    derate = mt_clampf(derate, 0.5f, 1.0f);
+    /* температурная деградация магнитов: A-010 — kt и ke (обратная ЭДС)
+     * масштабируются потоком магнитов одинаково. */
+    float derate = pt_motor_derate(d, m->t_bell_c);
     float kt_eff = kt * derate;
+    float ke = kt_eff;
 
     float r_eq = motor_r_eq(d, m->t_winding_c);
     if (!(r_eq > 1.0e-6f)) r_eq = 1.0e-6f;
@@ -109,20 +130,10 @@ void pt_motor_step(pt_motor* m, float v_bus, float esc_duty, float omega, float 
     if (p_fe < 0.0f) p_fe = 0.0f;
     float p_mech_loss = d->viscous_nm_s * omega * omega + d->friction_nm * mt_fabsf(omega);
 
-    /* тепло: 2 узла (обмотка — колокол — среда) */
-    float r_wb = d->r_winding_bell_k_w > 1.0e-6f ? d->r_winding_bell_k_w : 1.0e-6f;
-    float r_ba_flow = d->r_bell_amb_k_w > 1.0e-6f ? d->r_bell_amb_k_w : 1.0e-6f;
-    float r_ba_static = d->r_bell_amb_static_k_w > 1.0e-6f ? d->r_bell_amb_static_k_w : 1.0e-6f;
-    float wf = mt_saturate(mt_fabsf(omega) / 200.0f);
-    float r_ba = mt_lerp(r_ba_static, r_ba_flow, wf);
-    float c_w = d->c_winding_j_k > 1.0e-6f ? d->c_winding_j_k : 1.0e-6f;
-    float c_b = d->c_bell_j_k > 1.0e-6f ? d->c_bell_j_k : 1.0e-6f;
+    /* тепло: 2 узла (обмотка — колокол — среда); A-010: + потери механики */
     float tw = m->t_winding_c;
     float tb = m->t_bell_c;
-    float d_tw = (p_cu + 0.5f * p_fe - (tw - tb) / r_wb) / c_w * dt;
-    float d_tb = ((tw - tb) / r_wb + 0.5f * p_fe - (tb - PT_AMB_C) / r_ba) / c_b * dt;
-    tw = mt_clampf(tw + d_tw, -50.0f, 400.0f);
-    tb = mt_clampf(tb + d_tb, -50.0f, 400.0f);
+    motor_thermal_step(d, omega, p_cu, p_fe, p_mech_loss, dt, &tw, &tb);
 
     /* запись состояния */
     m->omega = omega;
@@ -142,6 +153,67 @@ void pt_motor_step(pt_motor* m, float v_bus, float esc_duty, float omega, float 
     out->rpm = omega * 60.0f / PT_TWO_PI_F;
     out->back_emf_v = v_bemf;
     out->v_terminal_v = v_term;
+    out->copper_loss_w = p_cu;
+    out->iron_loss_w = p_fe;
+    out->mech_loss_w = p_mech_loss;
+    out->out_power_w = torque * omega;
+    out->t_winding_c = tw;
+    out->t_bell_c = tb;
+    out->kt_eff = kt_eff;
+}
+
+/* A-009: coast при обесточенной шине (отсечка АКБ): обмотки разомкнуты,
+ * ток и медные потери 0, электрического момента нет; железо/механика и
+ * тепло остаются. Механику (omega) интегрирует pt_world по моменту пропа. */
+void pt_motor_coast_step(pt_motor* m, float omega, float dt, pt_motor_out* out) {
+    if (!m || !out || m->magic != PT_MOTOR_MAGIC) {
+        if (out) memset(out, 0, sizeof(*out));
+        return;
+    }
+    const pt_motor_desc* d = &m->desc;
+    pt_sanitize_f(&omega);
+    pt_sanitize_f(&dt);
+    if (!(dt > 0.0f)) dt = PT_DT_S;
+    omega = mt_clampf(omega, -PT_OMEGA_MAX, PT_OMEGA_MAX);
+    float kt = motor_kt_from_desc(d);
+    float kt_eff = kt * pt_motor_derate(d, m->t_bell_c);
+    float ke = kt_eff;
+    float v_bemf = ke * omega;
+
+    float theta = m->theta_e + omega * (float)(d->pole_pairs ? d->pole_pairs : 1u) * dt;
+    theta = mt_wrap_pi(theta);
+    float torque = 0.0f;
+    if (d->cogging_nm > 0.0f) {
+        torque = -d->cogging_nm * mt_sin(6.0f * theta);
+    }
+    float p_cu = 0.0f;
+    float f_e = (float)(d->pole_pairs ? d->pole_pairs : 1u) * mt_fabsf(omega) / PT_TWO_PI_F;
+    float p_fe = (d->k_hyst_w_per_hz * f_e + d->k_eddy_w_per_hz2 * f_e * f_e);
+    if (p_fe < 0.0f) p_fe = 0.0f;
+    float p_mech_loss = d->viscous_nm_s * omega * omega + d->friction_nm * mt_fabsf(omega);
+
+    float tw = m->t_winding_c;
+    float tb = m->t_bell_c;
+    motor_thermal_step(d, omega, p_cu, p_fe, p_mech_loss, dt, &tw, &tb);
+
+    m->omega = omega;
+    m->current_a = 0.0f;
+    m->theta_e = theta;
+    m->t_winding_c = tw;
+    m->t_bell_c = tb;
+    m->copper_loss_w = p_cu;
+    m->iron_loss_w = p_fe;
+    m->mech_loss_w = p_mech_loss;
+    m->v_back_emf_v = v_bemf;
+    m->step_count++;
+
+    memset(out, 0, sizeof(*out));
+    out->torque_nm = torque;
+    out->current_a = 0.0f;
+    out->omega = omega;
+    out->rpm = omega * 60.0f / PT_TWO_PI_F;
+    out->back_emf_v = v_bemf;
+    out->v_terminal_v = 0.0f;
     out->copper_loss_w = p_cu;
     out->iron_loss_w = p_fe;
     out->mech_loss_w = p_mech_loss;

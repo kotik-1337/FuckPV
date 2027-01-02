@@ -103,6 +103,55 @@ void pt_world_get_diag_raw(const pt_world* w, float out_f[8], uint32_t out_u[2])
 void pt_world_set_limits(pt_world* w, float esc_limit_a, float bat_burst_window_s);
 float pt_world_get_esc_limit(const pt_world* w);
 
+/* A-010: температурный де-рейт потока магнитов (общий для pt_motor и pt_world):
+ * выше 100 °C kt и ke масштабируются одинаково (motor_prop_model.md §3.1). */
+static inline float pt_motor_derate(const pt_motor_desc* d, float t_bell_c) {
+    float over = t_bell_c > 100.0f ? (t_bell_c - 100.0f) : 0.0f;
+    float derate = 1.0f - d->magnet_derate_per_k * over;
+    return mt_clampf(derate, 0.5f, 1.0f);
+}
+
+/* A-009: шаг мотора в режиме coast (шина обесточена отсечкой АКБ): ток
+ * обмоток 0, электрического момента нет, потери — железо + механические;
+ * механику (omega) по-прежнему интегрирует pt_world. */
+void pt_motor_coast_step(pt_motor* m, float omega, float dt, pt_motor_out* out);
+
+/* Полное определение приватного контура (нужно тестам модуля для проверки
+ * чувствительности pt_hash; в публичный ABI не входит). */
+struct pt_world_s {
+    uint32_t magic;
+    pt_desc desc;
+    pt_battery bat;
+    pt_motor motor[PT_MAX_MOTORS];
+    pt_esc esc[PT_MAX_MOTORS];
+    pt_in in;
+    pt_out out;
+    float v_bus_v;
+    float ibat_a;
+    float dt_s;
+    mt_tick_t tick;
+    uint32_t err_count;
+    uint64_t seed;
+    mt_alloc alloc;
+    int use_alloc;
+    /* T-209: приватное состояние/диагностика токового предела (не в pt_hash,
+     * как состояние отсечки T-203; физика отражается через моторы/АКБ). */
+    float bat_burst_used_s;   /* 0..PT_BAT_BURST_WINDOW_S */
+    float ibat_req_a;
+    float ibat_req_max_a;
+    float bat_limit_a;
+    float esc_current_max_a;
+    uint32_t bat_limit_ticks;
+    uint32_t esc_limit_ticks;
+    float bat_limit_time_s;
+    float esc_limit_time_s;
+    /* T-212: per-preset пределы (приватно, без публичного ABI). По умолчанию
+     * совпадают с прежними константами T-209 (60 А / 3 с / 4x). */
+    float esc_limit_a;
+    float bat_burst_window_s;
+    float bat_recover_div;
+};
+
 /* T-207: приватное восстановление начального состояния АКБ (SoC + остаточная
  * поляризация RC-ветвей) для replay BF-лога. Не входит в публичный mt_api;
  * вызывается только через приватное расширение core_physics
