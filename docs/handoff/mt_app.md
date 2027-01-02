@@ -1890,3 +1890,15 @@ betaflight clang-cl 19.1.7 (локальный fallback, 20.1.8 в среде о
   (6 профилей/переключений), `test_fc_parity` (класс 10 + sync 6 классов),
   `test_fc_sitl_bf_smoke` (PG round-trip и фасад `FuckPV 75mm`), `test_web_runtime`
   (встроенный профиль tinywhoop), `test_mt_app.py` (count=6, PRESET_META index=5, AUW 39).
+
+## T-003-esc_simulation_bluejay (2027-01-02): DShot telemetry / RPM в Configurator
+
+- `mt_app.c` (`app_config_load`) и `mt_web_runtime.c`: `enable_dshot_telemetry=1`,
+  `enable_rpm_filter=1` для игрового app/web (после `mt_sim_fc_default_config`; golden
+  `hover_bf` не затронут). В сводке `mt_app: OK` — поля `fc_dshot_telemetry=`, `fc_rpm_filter=`,
+  `fc_pole_pairs=` (диагностика; сценарии/UI не добавлялись).
+- `test_mt_app.py`: headless basic проверяет `fc_dshot_telemetry=1 fc_rpm_filter=1
+  fc_pole_pairs=7`; bf-bridge-tabs проверяет `MSP_MOTOR_CONFIG` (131) `use_dshot_telemetry=1`,
+  `MSP_MOTOR_TELEMETRY` (139) count=4/len 53 (в меню до полётных тиков invalidPct=10000,
+  после — 0; полная цепочка в `test_fc_sitl_bf_bridge`), `MSP_ESC_SENSOR_DATA` (134) count=4;
+  mt_app_e2e — 1148 проверок (e2e) PASS после правки.

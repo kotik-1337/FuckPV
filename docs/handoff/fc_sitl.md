@@ -11,8 +11,9 @@
 > `0x6f96984e072492db` (321), `free_fall` `0xe2330cbc2a017189` (81), `terminal`
 > `0xc6e0a7c0b32784c1` (961), `crash` `0x5797a9ca043029c2` (121); fixture
 > `tests/fixtures/bf_configurator_e2e_transcript.hex` — LF SHA-256
-> `4c81f8f730482e52b97434a4ac60f5a6310c51e897978e888a10745c9b1eefae` (T-002-pid-fix,
-> `5b2744c`); поставляемых пресетов — 6 (включая `drone_tinywhoop_75`, T-007-frames-fix).
+> `46326c7facbc10c7e8e9238dc50f518c0667a56e37c919d995d5d9146d826f63` (T-003-esc_simulation_bluejay,
+> 2027-01-02; ранее T-002-pid-fix `4c81f8f7…1eefae`, `5b2744c`); поставляемых пресетов — 6
+> (включая `drone_tinywhoop_75`, T-007-frames-fix).
 > Сводка и SHA-256 — `docs/perf/core_powertrain.md` §T-002-frames-fix.
 
 **Актуальное состояние (T-135, 2026-12-22 — фиксация паритета, исторический срез):**
@@ -3181,3 +3182,43 @@ build-каталоги вне репозитория):**
   HEAD `6823965`, 5" default, не связан с правкой); гейты `check_deps`/`check_flags`/
   `check_symbols`/`check_mojibake`/`git diff --check` OK. Подробности — `docs/handoff/pid_tuning.md`
   (раздел T-008-frames-fix).
+
+## T-003-esc_simulation_bluejay (2027-01-02): DShot telemetry RPM в Betaflight Configurator
+
+- Новый патч `src/fc_sitl/patches/0047-host-hal-dshot-telemetry-stats.patch`:
+  `src/main/target/SITL/target.h` включает `USE_DSHOT_TELEMETRY_STATS`; host-эмиттер
+  `host_dshot_emit_telemetry()` (`fc_host.c`) накапливает `telemetryTypes |= types` (температурный
+  кадр не затирает eRPM-признак) и ведёт rolling quality-статистику
+  `updateDshotTelemetryQuality(&dshotTelemetryQuality[i], valid, (timeMs_t)millis())` — при
+  валидных кадрах `invalidPct == 0` (было 10000/100.00%). Формат MSP 4.5.1: `MSP_MOTOR_TELEMETRY`
+  (139) — `u8 count=4` + на мотор `u32 rpm`, `u16 invalidPct`, `u8 temp`, `u16 voltage`, `u16 current`,
+  `u16 consumption`; `MSP_MOTOR_CONFIG` (131) — 10 Б (`minthrottle/maxthrottle/mincommand`,
+  `motorCount=4`, `motorPoleCount=2*pole_pairs`, `use_dshot_telemetry`, `esc_sensor=0`);
+  `MSP_ESC_SENSOR_DATA` (134) — `count` + `u8 temp`/`u16 rpm` на мотор; `motorPwmProtocol` остаётся
+  `PWM_TYPE_STANDARD`. При `enable_dshot_telemetry=0`: 131 `use_dshot_telemetry=0`, 139 — нули
+  (rpm/invalidPct/temp/…), 134 — unsupported.
+- Игровые конфиги: `mt_app.c` (`app_config_load`) и `mt_web_runtime.c` выставляют
+  `enable_dshot_telemetry=1`, `enable_rpm_filter=1` после `mt_sim_fc_default_config` (сам
+  `mt_sim_fc_default_config` не менялся — golden `hover_bf` и `det_*` сохранены);
+  `fc_msp_bridge.c` включает их по умолчанию (`opts.enable_dshot=1`). Цепочка:
+  `cp_state.erpm` → `fc_sensors.esc_erpm` → `bf_host_set_esc_telemetry` → `host_dshot_emit_telemetry`
+  → `dshotTelemetryState` → `getDshotRpm` → MSP 139. Порядок BF↔контракт `{1,2,3,0}`
+  (BF `0=RR,1=FR,2=RL,3=FL`), `motor_pole_pairs` из пресета (6 у 3"/tinywhoop, 7 у 5"/7").
+- Тесты: `test_fc_sitl_bf_msp` — новый `test_msp_motor_telemetry` (eRPM 35000/42000/28000/49000,
+  pairs 7 и 6: 139 count=4, `rpm=round(eRPM/pairs)` в порядке BF, `invalidPct=0`, температуры;
+  131/134; выключенная телеметрия — нули/флаг 0/unsupported; e2e-фикстура дополнена кадрами
+  131/104/139/134); `test_fc_sitl_bf_smoke` — `test_dshot_telemetry_flags` (флаги, poles 7/6,
+  `isDshotTelemetryActive`, RPM filter, порядок моторов); `test_fc_sitl_bf_bridge` —
+  `test_core_motor_telemetry` (полная цепочка физика→139: RPM>0, invalidPct=0, temp>0;
+  `enable_dshot=0` → нули); `tests/tooling/test_mt_app.py` — сводка `fc_dshot_telemetry=1
+  fc_rpm_filter=1 fc_pole_pairs=7`; bf-bridge-tabs: 131 `use_dshot_telemetry=1`, 139 count=4/len 53,
+  134 count=4.
+- Фикстура `tests/fixtures/bf_configurator_e2e_transcript.hex` перегенерирована штатным `--emit`:
+  транскрипт 3253 Б, `diff all` 2065 Б, LF 6919 Б (0 CRLF), LF SHA-256
+  `46326c7facbc10c7e8e9238dc50f518c0667a56e37c919d995d5d9146d826f63`; `fc_sitl_bf_msp` 313/0.
+- Гейты (Windows x64 clang-cl, `windows-headless-nosdl`): `ctest -LE slow` — 104 теста
+  (103 PASS, 1 SKIP `mt_app_gl_smoke` — headless без GL), `ctest -L slow` не запускался
+  (golden не менялся, `det_hover_bf` PASS в default); WASM `wasm-release` (Emscripten 7.0.5):
+  сборка OK, `ctest -LE slow` — 87/87 PASS; `check_deps` OK (13), `check_flags` OK (144 clang-cl),
+  `check_symbols --platform windows` OK (10 библиотек, 155482), `check_mojibake` OK (1105),
+  `git diff --check` OK.

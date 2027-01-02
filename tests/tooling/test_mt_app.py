@@ -314,6 +314,16 @@ def run_headless(chk: Checker, args: argparse.Namespace, work: Path) -> int:
     basic_out = r.stdout
     chk.check(extract_field(basic_out, "cp_hash") is not None, "headless basic: no cp_hash")
     chk.check(extract_field(basic_out, "fc_hash") is not None, "headless basic: no fc_hash")
+    # T-003-esc_simulation_bluejay: bidir DShot telemetry + RPM filter включены
+    # в игровом app по умолчанию (RPM/Err/Temp в Betaflight Configurator).
+    chk.check(extract_field(basic_out, "fc_dshot_telemetry") == "1" and
+              extract_field(basic_out, "fc_rpm_filter") == "1",
+              f"T-003 headless: FC dshot flags "
+              f"dshot={extract_field(basic_out, 'fc_dshot_telemetry')} "
+              f"rpm_filter={extract_field(basic_out, 'fc_rpm_filter')}")
+    chk.check(extract_field(basic_out, "fc_pole_pairs") == "7",
+              f"T-003 headless: pole pairs 5in = "
+              f"{extract_field(basic_out, 'fc_pole_pairs')}")
     # T-206: динамические списки из levels/ и presets/ + локализация уровней.
     chk.check("mt_app: PRESETS dir=" in basic_out and
               "count=6 skipped=0" in basic_out,
@@ -1942,8 +1952,8 @@ def run_bf_bridge_tabs_e2e(chk: Checker, app: str, work: Path) -> None:
         return
     cmds = [1, 2, 3, 4, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112,
             113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126,
-            127, 128, 129, 130, 131, 132, 133]
-    must_ok = [1, 2, 3, 4, 101, 104, 105, 111, 112, 116, 117, 119, 124, 125, 126, 128, 129, 130, 131]
+            127, 128, 129, 130, 131, 132, 133, 134, 139]
+    must_ok = [1, 2, 3, 4, 101, 104, 105, 111, 112, 116, 117, 119, 124, 125, 126, 128, 129, 130, 131, 134, 139]
     try:
         sock = socket.create_connection(("127.0.0.1", port), timeout=3.0)
         sock.settimeout(0.2)
@@ -1955,6 +1965,36 @@ def run_bf_bridge_tabs_e2e(chk: Checker, app: str, work: Path) -> None:
         bad = [c for c in must_ok if c not in got or got[c][0] != 0x3E]
         chk.check(not bad, f"bf-bridge-tabs: expected MSP replies missing/error {bad}")
         chk.check(101 in got and len(got[101][1]) >= 8, "bf-bridge-tabs: MSP_STATUS payload")
+        # T-003-esc_simulation_bluejay: Motors tab видит use_dshot_telemetry=1 и MSP 139.
+        if 131 in got:
+            p131 = got[131][1]
+            chk.check(len(p131) == 10 and p131[6] == 4 and p131[7] == 14 and p131[8] == 1,
+                      f"bf-bridge-tabs: MSP_MOTOR_CONFIG T-003 fields {p131.hex()}")
+        if 139 in got:
+            p139 = got[139][1]
+            chk.check(len(p139) == 53 and p139[0] == 4,
+                      f"bf-bridge-tabs: MSP_MOTOR_TELEMETRY len/count {len(p139)}/{p139[:1].hex()}")
+            if len(p139) == 53 and p139[0] == 4:
+                inv = [int.from_bytes(p139[1 + i * 13 + 4:1 + i * 13 + 6], "little")
+                       for i in range(4)]
+                temps = [p139[1 + i * 13 + 6] for i in range(4)]
+                rpms = [int.from_bytes(p139[1 + i * 13:1 + i * 13 + 4], "little")
+                        for i in range(4)]
+                # В меню (сценарий вкладок) fc_step ещё не тикал -> телеметрия
+                # не эмитилась (100.00% Err); после полётных тиков invalidPct=0
+                # и температура от ESC (полная цепочка — test_fc_sitl_bf_bridge).
+                active = all(v == 0 for v in inv)
+                inactive = all(v == 10000 for v in inv)
+                chk.check(active or inactive,
+                          f"bf-bridge-tabs: MOTOR_TELEMETRY invalidPct mixed: {inv}")
+                if active:
+                    chk.check(all(t > 0 for t in temps),
+                              f"bf-bridge-tabs: MOTOR_TELEMETRY temp missing: {temps}")
+                chk.check(all(r >= 0 for r in rpms),
+                          f"bf-bridge-tabs: MOTOR_TELEMETRY rpm invalid: {rpms}")
+        if 134 in got:
+            chk.check(len(got[134][1]) == 13 and got[134][1][0] == 4,
+                      "bf-bridge-tabs: MSP_ESC_SENSOR_DATA count=4")
         # CLI-вкладка: вход, version, diff all (длинный ответ).
         sock.sendall(b"#")
         data = sock_read_until(sock, b"Entering CLI Mode", timeout=4.0)

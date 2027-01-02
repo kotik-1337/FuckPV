@@ -1,0 +1,34 @@
+diff --git a/src/main/target/SITL/fc_host.c b/src/main/target/SITL/fc_host.c
+--- a/src/main/target/SITL/fc_host.c
++++ b/src/main/target/SITL/fc_host.c
+@@ -651,8 +651,18 @@ static void host_dshot_emit_telemetry(void) {
+         const int n = host_dshot_build_gcr(value12, edges, 24u);
+         if (n <= 0) continue;
+         const uint32_t raw = host_dshot_gcr_decode(edges, (uint32_t)n);
++#ifdef USE_DSHOT_TELEMETRY_STATS
++        /* T-003-esc_simulation_bluejay: host-эмиттер — единственный источник
++         * bidir DShot-кадров, поэтому статистика качества ведётся здесь (как в
++         * pwm_output_dshot_shared.c на железе): валидные кадры дают 0.00% Err. */
++        updateDshotTelemetryQuality(&dshotTelemetryQuality[i],
++                                    raw != DSHOT_TELEMETRY_INVALID,
++                                    (timeMs_t)millis());
++#endif
+         if (raw == DSHOT_TELEMETRY_INVALID) continue;
+-        dshotTelemetryState.motorState[i].telemetryTypes = types;
++        /* Накапливать типы (BF dshotUpdateTelemetryData делает |=): температурный
++         * кадр не должен затирать признак активной eRPM-телеметрии. */
++        dshotTelemetryState.motorState[i].telemetryTypes |= types;
+         dshotTelemetryState.motorState[i].rawValue = (uint16_t)raw;
+         host_dshot_frames++;
+     }
+diff --git a/src/main/target/SITL/target.h b/src/main/target/SITL/target.h
+--- a/src/main/target/SITL/target.h
++++ b/src/main/target/SITL/target.h
+@@ -167,6 +167,7 @@
+ #define USE_SERIALRX_CRSF
+ #define USE_DSHOT
+ #define USE_DSHOT_TELEMETRY
++#define USE_DSHOT_TELEMETRY_STATS
+ #define USE_RPM_FILTER
+ /* host-HAL: eRPM/температура идут через bidir DShot telemetry, ESC sensor не нужен */
+ #undef USE_ESC_SENSOR

@@ -537,3 +537,17 @@ T-132 пересмотрен PO в T-133 до 3.6 рад/с (только пор
 - Гейты: `ctest -LE slow` 99/99 PASS (`mt_app_gl_smoke` SKIP), `ctest -L slow` 3/3 PASS;
   `check_deps`/`check_flags` (144 clang-cl)/`check_symbols` (10/154365)/`check_mojibake`
   (1070)/`git diff --check` OK.
+
+## T-003-esc_simulation_bluejay (2027-01-02): DShot telemetry RPM
+
+- Новых замеров производительности не требовалось: изменения — `telemetryTypes |= types`,
+  вызов `updateDshotTelemetryQuality` O(1) в host-эмиттере на существующем тике и флаги
+  конфигурации; golden `hover_bf`/`det_*` не менялись (`det_hover_bf` PASS).
+- MSP-фикстура перегенерирована штатным `--emit`: транскрипт 3253 Б, `diff all` 2065 Б,
+  LF 6919 Б, LF SHA-256 `46326c7facbc10c7e8e9238dc50f518c0667a56e37c919d995d5d9146d826f63`;
+  `fc_sitl_bf_msp` 313/0; хеши `hover_bf` прежние (`0x3df5f957218af683`).
+- Гейты (Windows x64 clang-cl, `windows-headless-nosdl`): `check_deps` OK (13),
+  `check_flags` OK (144 clang-cl), `check_symbols --platform windows` OK (10/155482),
+  `check_mojibake` OK (1105), `git diff --check` OK; default `ctest -LE slow` — 104 теста
+  (103 PASS, 1 SKIP `mt_app_gl_smoke` — headless-сборка без GL); WASM `wasm-release`:
+  сборка OK, `ctest -LE slow` — 87/87 PASS.
